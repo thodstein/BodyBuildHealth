@@ -758,6 +758,14 @@ export function swapCandidatesFor(ex: any): Array<{ id: string; name: string }> 
   }
 }
 const CHAR_WEIGHT_PCT: Record<string, number> = { тяж: 0.82, техника: 0.6, памп: 0.68, лёг: 0.6 };
+/** Легаси-алиасы workMax (движок читает их наравне с мышцами): ключ → русская подпись.
+ *  Exercise-id в карту не входят — их показываем как есть, не выдавая за мышцу. */
+const WORKMAX_ALIAS_RU: Record<string, string> = {
+  wrist: 'Кисть (wrist)',
+  grip: 'Хват (grip)',
+  pron: 'Пронация (pron)',
+  sup: 'Супинация (sup)',
+};
 export function applyArmEdits(
   plan: any,
   edits: Record<string, ArmExerciseEdit>,
@@ -4783,7 +4791,7 @@ export function ArmAutoConstructor() {
                               </div>
                             )}
                             {ex.comment &&
-                              /RFD speed|Contest-sim|унилатерально|Table-IQ|overcrush|negatives|🔄 Замена/.test(
+                              /RFD speed|Contest-sim|унилатерально|Table-IQ|overcrush|negatives|🔄 Замена|🧭 Техника/.test(
                                 ex.comment,
                               ) && <div className="ad-tip">💡 {ex.comment}</div>}
                             {ex.workSets?.[0]?.weight > 0 && ex.sets > 1 && (
@@ -5039,7 +5047,12 @@ export function ArmAutoConstructor() {
             <div>
               <ArmHeatmap plan={viewPlan} onToast={flash} />
             </div>
-            <ArmRulebookPanel discipline={discipline} sex={profileSnapshot.sex} />
+            <ArmRulebookPanel
+              discipline={discipline}
+              sex={profileSnapshot.sex}
+              weightKg={parseFloat(proBw) || profileSnapshot.bodyWeightKg}
+              ageYears={parseFloat(proAge) || profileSnapshot.ageYears}
+            />
             <div data-arm="pro7-card">
               <AdSec title="🩺 Готовность к нагрузке (ACWR, боль, возвращение)" hook="pro7">
                 <AdGrid cols="2">
@@ -5438,8 +5451,9 @@ export function ArmAutoConstructor() {
                     <div key={k} className="ad-stat">
                       <div className="ad-stat-v">{String(v)} кг</div>
                       {/* P2-11: латинские ключи движка — по-русски. `default` не показываем:
-                          движок больше не трактует его как максимум каждой мышцы. */}
-                      <div className="ad-stat-l">{ARM_MUSCLE_RU[k] || k}</div>
+                          движок больше не трактует его как максимум каждой мышцы.
+                          Легаси-алиасы — из локальной карты; exercise-id остаётся как есть. */}
+                      <div className="ad-stat-l">{WORKMAX_ALIAS_RU[k] || ARM_MUSCLE_RU[k] || k}</div>
                     </div>
                   ))}
               </div>
@@ -5765,6 +5779,8 @@ export function ArmAutoConstructor() {
                               `Н${w.week} (${w.phase}): ${(w.sessions || []).reduce((x: number, s: any) => x + (s.exercises || []).reduce((y: number, e: any) => y + (e.sets || 0), 0), 0)}`,
                           )
                           .join(' · '),
+                        // Заметки/видео к упражнениям — тот же источник, что у печати.
+                        ...annotationLines.map((l) => `🎥 ${l}`),
                       ];
                       // Движение схватки из диагностики (тот же diag, что у печати)
                       try {

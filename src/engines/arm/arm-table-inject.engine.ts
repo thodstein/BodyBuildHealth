@@ -36,8 +36,7 @@ function tendonSetsOf(week: any): number {
 function risersSetsOf(week: any): number {
   let n = 0;
   for (const sess of week.sessions || [])
-    for (const ex of sess.exercises || [])
-      if (ex.muscle === 'risers' || ex.muscle === 'thumb') n += ex.sets || 0;
+    for (const ex of sess.exercises || []) if (ex.muscle === 'risers' || ex.muscle === 'thumb') n += ex.sets || 0;
   return n;
 }
 
@@ -55,7 +54,9 @@ export function injectTableCorrections(plan: any, bouts: unknown, opts: TableInj
   const copy = JSON.parse(JSON.stringify(plan));
   // Фолы — процедурой, не лифтом (честно, без фейкового упражнения)
   if ((iq.foulRate ?? 0) >= 1) {
-    notes.push(`Table-IQ: фолы ${iq.foulRate}/схватку — чинится процедурой (contest-sim/foul_freeze), лифт не добавлен; side уже ×0.8.`);
+    notes.push(
+      `Table-IQ: фолы ${iq.foulRate}/схватку — чинится процедурой (contest-sim/foul_freeze), лифт не добавлен; side уже ×0.8.`,
+    );
   }
   if ((iq.slipRate ?? 0) < 40) return { plan: copy, injected: 0, notes };
   // Срывы — containment в первую не-делод неделю
@@ -73,8 +74,9 @@ export function injectTableCorrections(plan: any, bouts: unknown, opts: TableInj
     notes.push('Table-IQ: containment уже в неделе — дубль пропущен.');
     return { plan: copy, injected: 0, notes };
   }
-  const target = week.sessions.find((s: any) => s.character === 'техника' && s.exercises.length < SESSION_CAP)
-    || week.sessions.find((s: any) => s.exercises.length < SESSION_CAP);
+  const target =
+    week.sessions.find((s: any) => s.character === 'техника' && s.exercises.length < SESSION_CAP) ||
+    week.sessions.find((s: any) => s.exercises.length < SESSION_CAP);
   if (!target) {
     notes.push('Table-IQ: сессии переполнены (8) — containment пропущен.');
     return { plan: copy, injected: 0, notes };
@@ -89,7 +91,7 @@ export function injectTableCorrections(plan: any, bouts: unknown, opts: TableInj
     return { plan: copy, injected: 0, notes };
   }
   const wm = opts.workMax || {};
-  const baseValue = Number((wm as any)['risers'] ?? (wm as any)['default'] ?? 0);
+  const baseValue = Number((wm as any)['risers'] ?? 0);
   const base = Number.isFinite(baseValue) && baseValue > 0 ? baseValue : 0;
   const weight = Math.round(base * 0.6 * 2) / 2;
   target.exercises.push({
@@ -100,7 +102,14 @@ export function injectTableCorrections(plan: any, bouts: unknown, opts: TableInj
     sets: 3,
     repsRange: [15, 20],
     rir: 2,
-    workSets: [0, 1, 2].map(() => ({ reps: 15, rir: 2, weight, restSeconds: 90, tempo: '2-1-1-0', technique: 'isometric' as any })),
+    workSets: [0, 1, 2].map(() => ({
+      reps: 15,
+      rir: 2,
+      weight,
+      restSeconds: 90,
+      tempo: '2-1-1-0',
+      technique: 'isometric' as any,
+    })),
     isTable: false,
     isStatic: true,
     holdSeconds: 10,
@@ -108,7 +117,12 @@ export function injectTableCorrections(plan: any, bouts: unknown, opts: TableInj
     substitutionGroup: 'rising',
     exerciseId: CONTAIN_ID,
     equipment: (catalogEx as any).equipment,
-    loadMode: (catalogEx as any).equipment === 'bodyweight' ? 'bodyweight' : (catalogEx as any).equipment === 'band' ? 'band' : 'tool',
+    loadMode:
+      (catalogEx as any).equipment === 'bodyweight'
+        ? 'bodyweight'
+        : (catalogEx as any).equipment === 'band'
+          ? 'band'
+          : 'tool',
     provenance: 'diagnostic',
     provenanceSource: 'arm-table-inject:containment',
     comment: `Table-IQ: срывы ${iq.slipRate}% — containment пальцев, не распахивать.`,

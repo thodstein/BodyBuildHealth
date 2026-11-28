@@ -76,6 +76,13 @@ export function HubPressureTab({ H }: { H: any }) {
     flClean, setFlClean, flLosing, setFlLosing, mvFoul,
     dgLosing, setDgLosing, dgSideMax, setDgSideMax, dgFatigue, setDgFatigue,
     dgPress, setDgPress, dgElbow, setDgElbow, mvDanger } = H;
+  // Баланс кисти — только по реальному сохранённому плану; макет помечается явно,
+  // чтобы «ok» не читался как проверенный план, которого нет.
+  const wristBalance = mockGuard.mock
+    ? 'макет (реального плана нет)'
+    : mockGuard.balance.length
+      ? mockGuard.balance.join(' · ')
+      : 'ok';
   return (
     <div>
       <AdGrid cols="2">
@@ -121,7 +128,8 @@ export function HubPressureTab({ H }: { H: any }) {
       </AdSec>
       <AdGrid cols="2">
       <AdSec title="Humerus (side)">
-        <div className="ad-muted">{mockGuard.mock ? 'предпросмотр на макете (реального плана нет): ' : ''}{mockGuard.humerus.length? mockGuard.humerus.join(' · ') : '✓ Нет риска: side ≤3, RIR≥2, прогрессия ≤10%/нед'}</div>
+        <div className="ad-muted">{mockGuard.mock ? 'макет (реального плана нет): ' : ''}{mockGuard.humerus.length? mockGuard.humerus.join(' · ') : '✓ Нет риска: side ≤3, RIR≥2, прогрессия ≤10%/нед'}</div>
+        <div className="ad-muted" data-arm="wrist-balance">Баланс кисти: {wristBalance}</div>
         <div className="ad-muted">Гвард плана: side &gt;6 первые 4 нед / &gt;9 / +10%/нед — детали во вкладке P0</div>
       </AdSec>
       {/* 26.10.2026: живое видео за столом (оффлайн) — трек кисти → тип траектории */}

@@ -1,13 +1,16 @@
 /**
- * arm-pro5-core.engine.ts — PRO-5 P6 ядро-гигиена (чистый модуль без импортов).
+ * arm-pro5-core.engine.ts — PRO-5 P6 ядро-гигиена.
  *
  * Закрывает техдолги билдера без смены поведения по умолчанию:
  * - G4: taperStateFor — явный стейт хвостового окна тейпера вместо флага;
  * - G3: resolveProgressionRates — распил correctionPct на cyclePctPerWeek/mesoRatePct;
- * - G6: acwrMultFor — живой ACWR-мультипликатор вместо константы 1;
+ * - G6: acwrMultFor — живой ACWR-мультипликатор; считает канон EWMA из
+ *   pro/training-load.engine (один метод с дневником, без своих средних);
  * - G2: pedHonestyNote — честная пометка неизвестных PED-id (формула сохранена);
  * - G7/G8: weightHonestyMark + foreignPoolWarnings — честные пометки веса/пула.
  */
+import { toDailyLoads, acuteChronicRatio } from '../pro/training-load.engine';
+import { shiftIsoDate } from '../../core/local-date';
 
 /** Явный стейт тейпера: хвостовое окно = непрерывный run deload/peaking с конца. */
 export interface ArmTaperState {
@@ -65,7 +68,7 @@ export function resolveProgressionRates(input: {
   return { cyclePctPerWeek, mesoRate, migrated: cycleOk || mesoOk };
 }
 
-/** Живой ACWR-мультипликатор по sRPE-дневнику (зоны как arm-acwr: ok<1.3/caution/danger≥1.5). */
+/** Живой ACWR-мультипликатор по sRPE-дневнику (канон EWMA training-load.engine). */
 export function acwrMultFor(input: {
   diary?: Array<{ dateIso?: string; srpe?: number; sRPE?: number; durationMin?: number; minutes?: number }>;
 }): { mult: number; ratio: number | null; zone: 'ok' | 'caution' | 'danger' | 'none'; note: string | null } {
@@ -79,48 +82,52 @@ export function acwrMultFor(input: {
       return { iso: /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : null, load: rpe * mins };
     })
     .filter((v): v is { iso: string | null; load: number } => v != null);
-  if (withLoad.length < 8) return { mult: 1, ratio: null, zone: 'none', note: null };
-  const DAY = 86400000;
-  const toMs = (iso: string) => Date.parse(`${iso}T00:00:00Z`);
   // 26.10.2026 было→стало: «острая» неделя = последние 7 ЗАПИСЕЙ массива. Продюсер
   // (loadSRPESessions) отдаёт порядок вставки — запись, исправленная задним числом,
   // попадала в острую неделю → ложный danger и лишняя разгрузка первой недели.
   // Теперь окна считаются по ДАТАМ: 7 дней и 28 дней от последней записи.
-  // Легаси-вход без дат — прежнее поведение (порядок массива).
-  // 28.11.2026 было→стало: окна делились на число ТРЕНИРОВОЧНЫХ ДНЕЙ (distinctDays) —
-  // рост частоты 3→7 сессий/нед при той же нагрузке давал ratio≈1 и «ok», хотя
-  // недельный объём вырос вдвое. Канон проекта (arm-acwr.computeArmPerMuscleACWR):
-  // acute = Σ за 7 КАЛЕНДАРНЫХ дней / 7, chronic = Σ за 28 календарных дней / 28.
+  // Легаси-вход без дат — прежнее поведение порядка массива: записи раскладываются
+  // по последовательным дням, и окна считает тот же канонический движок.
+  // 28.11.2026 было→стало: план держал свой rolling-average с делением на число
+  // тренировочных дней — второй метод рядом с arm-acwr. Теперь оба идут через
+  // acuteChronicRatio (дефолт ewma_uncoupled: Impellizzeri 2020 PMID 31846477 /
+  // Williams 2017 PMID 28087502). Зона — по готовому ratio и арм-порогам
+  // arm-acwr (ok<1.3 / caution 1.3–1.5 / danger≥1.5), без своих средних.
   const hasDates = withLoad.some((x) => x.iso != null);
-  let acute: number[], chronic: number[], acuteDays: number, chronicDays: number;
-  if (hasDates) {
-    const sorted = [...withLoad].sort((a, b) =>
-      a.iso && b.iso ? toMs(a.iso) - toMs(b.iso) : withLoad.indexOf(a) - withLoad.indexOf(b),
-    );
-    const latest = Math.max(...sorted.map((x) => (x.iso ? toMs(x.iso) : 0)));
-    const acuteList = sorted.filter((x) => x.iso != null && toMs(x.iso) > latest - 7 * DAY);
-    const chronicList = sorted.filter((x) => x.iso != null && toMs(x.iso) > latest - 28 * DAY);
-    if (acuteList.length === 0 || chronicList.length === 0) return { mult: 1, ratio: null, zone: 'none', note: null };
-    acute = acuteList.map((x) => x.load);
-    chronic = chronicList.map((x) => x.load);
-    acuteDays = 7; // календарное окно: 7 дней от последней записи
-    chronicDays = 28; // календарное окно: 28 дней от последней записи
-  } else {
-    acute = withLoad.slice(-7).map((x) => x.load);
-    chronic = withLoad.map((x) => x.load);
-    acuteDays = acute.length;
-    chronicDays = chronic.length;
-  }
-  const avg = (a: number[], days: number) => a.reduce((s, v) => s + v, 0) / Math.max(1, days);
-  const ratio = Math.round((avg(acute, acuteDays) / Math.max(1, avg(chronic, chronicDays))) * 100) / 100;
+  const sessions = withLoad
+    .map((x, i) => ({
+      date: x.iso ?? (hasDates ? '' : shiftIsoDate('2000-01-01', i)),
+      sRPE: x.load,
+      durationMin: 1, // нагрузка уже посчитана как sRPE × минуты
+    }))
+    .filter((s) => /^\d{4}-\d{2}-\d{2}$/.test(s.date));
+  // Гейт «мало данных» — по ВАЛИДНЫМ датам, а не по сырым записям: иначе 8 записей
+  // с мусорными датами проходили гейт, а окно оставалось из одной точки (review 2026-11).
+  if (sessions.length < 8) return { mult: 1, ratio: null, zone: 'none', note: null };
+  const daily = toDailyLoads(sessions);
+  if (daily.length === 0) return { mult: 1, ratio: null, zone: 'none', note: null };
+  const canon = acuteChronicRatio(daily);
+  const ratio = Math.round(canon.ratio * 100) / 100;
+  // Тонкая база: канон помечает lowBase, когда хроника ниже floor. Но настоящий
+  // «скачок» с историей (хроника > 0) трогать нельзя — иначе первая тяжёлая неделя
+  // после лёгкой никогда не даёт разгрузку. Делод отменяем только при ПУСТОЙ
+  // хронике (нет истории вне острой недели), а не при низкой (review 2026-11).
+  if (canon.lowBase && !(canon.chronic > 0))
+    return {
+      mult: ratio >= 1.3 ? 0.85 : 1,
+      ratio,
+      zone: ratio >= 1.3 ? 'caution' : 'ok',
+      note: `ACWR ${ratio}: хроника пустая (lowBase) — максимум caution, без делода (EWMA).`,
+    };
   if (ratio >= 1.5)
     return {
       mult: 0.65,
       ratio,
       zone: 'danger',
-      note: `ACWR ${ratio} danger — объём ×0.65, RIR+2, делоад (дневник sRPE).`,
+      note: `ACWR ${ratio} danger — объём ×0.65, RIR+2, делоад (дневник sRPE, EWMA).`,
     };
-  if (ratio >= 1.3) return { mult: 0.85, ratio, zone: 'caution', note: `ACWR ${ratio} caution — объём ×0.85, RIR+1.` };
+  if (ratio >= 1.3)
+    return { mult: 0.85, ratio, zone: 'caution', note: `ACWR ${ratio} caution — объём ×0.85, RIR+1 (EWMA).` };
   return { mult: 1, ratio, zone: 'ok', note: null };
 }
 

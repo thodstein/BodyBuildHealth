@@ -109,3 +109,4 @@ export * from './arm-calibration.engine';
 export * from './arm-test-week.engine';
 export * from './arm-technique-curriculum.engine';
 export * from './arm-tendon-budget.engine';
+export * from './arm-indirect-rebalance.engine';

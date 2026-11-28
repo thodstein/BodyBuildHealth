@@ -82,10 +82,12 @@ describe('A2: динамика силы без выдуманных F100/t0.5F',
     expect(rep.metrics.finger_flex).not.toBeNull();
     expect(rep.asymmetry?.asymmetryPct).toBe(20); // (50-40)/50
     // асимметрия и из одних синтетических проб считается (это её единственный источник)
-    expect(calcAsymmetry([
-      { exercise: 'hook', forceKg: 40, timeMs: 1200, hand: 'left', synthetic: true },
-      { exercise: 'hook', forceKg: 50, timeMs: 1200, hand: 'right', synthetic: true },
-    ])?.asymmetryPct).toBe(20);
+    expect(
+      calcAsymmetry([
+        { exercise: 'hook', forceKg: 40, timeMs: 1200, hand: 'left', synthetic: true },
+        { exercise: 'hook', forceKg: 50, timeMs: 1200, hand: 'right', synthetic: true },
+      ])?.asymmetryPct,
+    ).toBe(20);
   });
 });
 
@@ -126,8 +128,13 @@ describe('A4: женский WR RT = 80.0 (Mason 2024)', () => {
 describe('A5: tendon/table без подключённого плана', () => {
   it('tendonSets=null → честная info-строка, не «в допуске»', () => {
     const r = buildArmDiagnosticsReport({
-      weakTest: {}, grip: {}, level: 'intermediate', technique: 'balanced',
-      tableSessions: null, totalSessions: null, tendonSets: null,
+      weakTest: {},
+      grip: {},
+      level: 'intermediate',
+      technique: 'balanced',
+      tableSessions: null,
+      totalSessions: null,
+      tendonSets: null,
     } as any);
     expect(r.tendonLoad).toBeNull();
     expect(r.info.join(' ')).toMatch(/план не подключён/);
@@ -135,17 +142,27 @@ describe('A5: tendon/table без подключённого плана', () => 
   });
   it('таблица без плана → info, а не фантомные 2/4', () => {
     const r = buildArmDiagnosticsReport({
-      weakTest: {}, grip: {}, level: 'intermediate', technique: 'balanced',
-      tableSessions: null, totalSessions: null, tendonSets: 10,
+      weakTest: {},
+      grip: {},
+      level: 'intermediate',
+      technique: 'balanced',
+      tableSessions: null,
+      totalSessions: null,
+      tendonSets: 10,
     } as any);
     expect(r.info.join(' ')).toMatch(/Стол: план не подключён/);
   });
-  it('мёртвая ветка tendonSets>18 (после >=18) устранена — порог один', () => {
+  it('tendon-порог один: conditioning > лимита уровня', () => {
     const r = buildArmDiagnosticsReport({
-      weakTest: {}, grip: {}, level: 'intermediate', technique: 'balanced',
-      tableSessions: 2, totalSessions: 4, tendonSets: 19,
+      weakTest: {},
+      grip: {},
+      level: 'intermediate',
+      technique: 'balanced',
+      tableSessions: 2,
+      totalSessions: 4,
+      tendonSets: 19,
     } as any);
-    const t = r.findings.filter((f) => /Tendon/.test(f.text));
+    const t = r.findings.filter((f) => /Кондиционирование/.test(f.text));
     expect(t.length).toBe(1);
     expect(t[0].level).toBe('critical');
   });
@@ -154,26 +171,32 @@ describe('A5: tendon/table без подключённого плана', () => 
 // ─── B1: humerus-прогрессия без ложных срабатываний микро-цикла ───
 describe('B1: humerus guard нормализует weekMult', () => {
   it('возврат со stress (0.55) на moderate (1.0) — не «прогрессия 82%»', () => {
-    const plan: any = { weeks: [
-      { week: 1, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 2 }] }], weekMult: 0.55 },
-      { week: 2, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 4 }] }], weekMult: 1.0 },
-    ] };
+    const plan: any = {
+      weeks: [
+        { week: 1, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 2 }] }], weekMult: 0.55 },
+        { week: 2, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 4 }] }], weekMult: 1.0 },
+      ],
+    };
     // целевой объём обеих недель ~3.6 сета — ростa нет
     expect(checkHumerusGuard(plan)).toEqual([]);
   });
   it('реальный рост цели >10%/нед — по-прежнему ловится', () => {
-    const plan: any = { weeks: [
-      { week: 1, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 3 }] }], weekMult: 1.0 },
-      { week: 2, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 6 }] }], weekMult: 1.0 },
-    ] };
+    const plan: any = {
+      weeks: [
+        { week: 1, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 3 }] }], weekMult: 1.0 },
+        { week: 2, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 6 }] }], weekMult: 1.0 },
+      ],
+    };
     const w = checkHumerusGuard(plan);
     expect(w.some((x) => /прогрессия 100%/.test(x))).toBe(true);
   });
   it('legacy-план без weekMult — прежнее поведение (совместимость)', () => {
-    const plan: any = { weeks: [
-      { week: 1, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 2 }] }] },
-      { week: 2, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 4 }] }] },
-    ] };
+    const plan: any = {
+      weeks: [
+        { week: 1, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 2 }] }] },
+        { week: 2, sessions: [{ exercises: [{ muscle: 'side_pressure', sets: 4 }] }] },
+      ],
+    };
     expect(checkHumerusGuard(plan).some((x) => /прогрессия/.test(x))).toBe(true);
   });
 });
@@ -196,16 +219,28 @@ describe('B2: scoring без плана честен', () => {
 describe('C1: аудит покрытия плана', () => {
   const plan: any = {
     weeks: [
-      { week: 1, sessions: [
-        { sessionTag: 'TableCup', exercises: [{ exerciseId: 'machine_wrist_curl', muscle: 'wrist_flexors', sets: 4 }] },
-        { sessionTag: 'Hammer', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 3 }] },
-        { sessionTag: 'FullArm', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 3 }] },
-      ] },
-      { week: 2, sessions: [
-        { sessionTag: 'TableCup', exercises: [{ exerciseId: 'machine_wrist_curl', muscle: 'wrist_flexors', sets: 2 }] },
-        { sessionTag: 'Hammer', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 2 }] },
-        { sessionTag: 'FullArm', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 2 }] },
-      ] },
+      {
+        week: 1,
+        sessions: [
+          {
+            sessionTag: 'TableCup',
+            exercises: [{ exerciseId: 'machine_wrist_curl', muscle: 'wrist_flexors', sets: 4 }],
+          },
+          { sessionTag: 'Hammer', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 3 }] },
+          { sessionTag: 'FullArm', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 3 }] },
+        ],
+      },
+      {
+        week: 2,
+        sessions: [
+          {
+            sessionTag: 'TableCup',
+            exercises: [{ exerciseId: 'machine_wrist_curl', muscle: 'wrist_flexors', sets: 2 }],
+          },
+          { sessionTag: 'Hammer', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 2 }] },
+          { sessionTag: 'FullArm', exercises: [{ exerciseId: 'wrist_curl_db', muscle: 'wrist_flexors', sets: 2 }] },
+        ],
+      },
     ],
   };
   it('POOL_TOPUP-упражнение засчитывается как покрытие точки', () => {
@@ -241,7 +276,13 @@ describe('C2: причина отставания', () => {
   });
   it('VBT stop берётся из канона точки, а не warn+10', () => {
     // cup_start: warn 12 / stop 20. При 21% — stop-сигнал.
-    const r = diagnoseArmWeakCause({ point: 'cup_start', factSetsWeek: 4, vbtLossPct: 21, vbtWarnPct: 12, vbtStopPct: 20 });
+    const r = diagnoseArmWeakCause({
+      point: 'cup_start',
+      factSetsWeek: 4,
+      vbtLossPct: 21,
+      vbtWarnPct: 12,
+      vbtStopPct: 20,
+    });
     expect(r.evidence.join(' ')).toMatch(/VBT 21% ≥ stop 20%/);
   });
 });
@@ -250,8 +291,14 @@ describe('C2: причина отставания', () => {
 describe('B6: 28-дневные окна дневника', () => {
   it('armVolumeHistory28d даёт плотный массив 4 недель (индекс = неделя)', () => {
     const h = armVolumeHistory28d([
-      { date: localIsoDateOffset(-1), exercises: [{ exerciseName: 'Пронация кабель', sets: [{ weightKg: 10, reps: 12 }] }] },
-      { date: localIsoDateOffset(-9), exercises: [{ exerciseName: 'Пронация кабель', sets: [{ weightKg: 10, reps: 12 }] }] },
+      {
+        date: localIsoDateOffset(-1),
+        exercises: [{ exerciseName: 'Пронация кабель', sets: [{ weightKg: 10, reps: 12 }] }],
+      },
+      {
+        date: localIsoDateOffset(-9),
+        exercises: [{ exerciseName: 'Пронация кабель', sets: [{ weightKg: 10, reps: 12 }] }],
+      },
     ] as any);
     const pron = h['pronators'];
     expect(pron.length).toBe(4);
@@ -261,8 +308,14 @@ describe('B6: 28-дневные окна дневника', () => {
   });
   it('per-muscle ACWR резолвит мышцу по имени (живой дневник пишет только имя)', () => {
     const m = computeArmPerMuscleACWR([
-      { date: localIsoDateOffset(-1), exercises: [{ exerciseName: 'Пронация с гантелью', sets: new Array(10).fill({}) }] },
-      { date: localIsoDateOffset(-20), exercises: [{ exerciseName: 'Пронация с гантелью', sets: new Array(2).fill({}) }] },
+      {
+        date: localIsoDateOffset(-1),
+        exercises: [{ exerciseName: 'Пронация с гантелью', sets: new Array(10).fill({}) }],
+      },
+      {
+        date: localIsoDateOffset(-20),
+        exercises: [{ exerciseName: 'Пронация с гантелью', sets: new Array(2).fill({}) }],
+      },
     ] as any);
     expect(m['pronators']).toBeTruthy(); // было: {} всегда — фича была мертва
     expect(m['pronators'].zone).toBe('danger');
@@ -299,10 +352,12 @@ describe('B5: bilateral бюджет честен', () => {
 // ─── D4: Table-IQ не отбрасывает рычаг фазы/побед ───
 describe('D4: Table-IQ приоритет рычагов', () => {
   it('фаза срыва доезжает до UI при живом журнале', () => {
-    const iq = analyzeTableIq({ bouts: [
-      { fouls: 1, slip: true, strap: true, centerHoldSec: 3, win: false, finishSec: 20, failPhase: 'start' },
-      { fouls: 1, slip: true, strap: true, centerHoldSec: 3, win: false, finishSec: 20, failPhase: 'start' },
-    ] });
+    const iq = analyzeTableIq({
+      bouts: [
+        { fouls: 1, slip: true, strap: true, centerHoldSec: 3, win: false, finishSec: 20, failPhase: 'start' },
+        { fouls: 1, slip: true, strap: true, centerHoldSec: 3, win: false, finishSec: 20, failPhase: 'start' },
+      ],
+    });
     // было: фолы+срывы+центр занимали все 3 слота → «Слабая фаза» и «Победы <40%» не видел
     expect(iq.levers.some((l) => /Слабая фаза: старт/.test(l))).toBe(true);
     expect(iq.levers.some((l) => /Победы \d+% <40%/.test(l))).toBe(true);
@@ -313,7 +368,9 @@ describe('D4: Table-IQ приоритет рычагов', () => {
 describe('D1: CSV диагностики', () => {
   it('строка пользователя с = + - @ не выполняется Excel', () => {
     const csv = buildArmDiagnosticsCsv({
-      date: '2026-10-13', level: 'intermediate', technique: 'balanced',
+      date: '2026-10-13',
+      level: 'intermediate',
+      technique: 'balanced',
       points: [{ weakPoint: 'cup_start', label: 'Cup старт', causeFix: '=SUM(A1:A2)', simDelta: '+1+2' }],
     } as any);
     expect(csv).toContain("'=SUM(A1:A2)");
@@ -353,7 +410,10 @@ describe('C3: спец-блок показано = вставится', () => {
   });
   it('инъекция применяет сеты по номерам недель плана', () => {
     const base: any = {
-      weeks: [1, 2, 3, 4].map((w) => ({ week: w, sessions: [{ sessionTag: 'TableCup', exercises: [{ exerciseId: 'bench_press', muscle: 'chest', sets: 3 }] }] })),
+      weeks: [1, 2, 3, 4].map((w) => ({
+        week: w,
+        sessions: [{ sessionTag: 'TableCup', exercises: [{ exerciseId: 'bench_press', muscle: 'chest', sets: 3 }] }],
+      })),
       rationale: [],
     };
     const r = injectArmCorrections(base, ['cup_start'], {
@@ -362,15 +422,22 @@ describe('C3: спец-блок показано = вставится', () => {
       targetSetsByWeek: { 1: { cup_start: 2 }, 3: { cup_start: 4 }, 4: { cup_start: 2 } },
       level: 'intermediate',
     });
-    const cupOf = (wkNo: number) => (r.plan.weeks as any[])
-      .find((w) => w.week === wkNo)!.sessions
-      .flatMap((s: any) => s.exercises)
-      .filter((e: any) => e.exerciseName && /wrist/i.test(e.exerciseId || '') || (e as any).weakPoint)
-      .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+    const cupOf = (wkNo: number) =>
+      (r.plan.weeks as any[])
+        .find((w) => w.week === wkNo)!
+        .sessions.flatMap((s: any) => s.exercises)
+        .filter((e: any) => (e.exerciseName && /wrist/i.test(e.exerciseId || '')) || (e as any).weakPoint)
+        .reduce((a: number, e: any) => a + (e.sets || 0), 0);
     // целевую сумму по weekNo считаем по факту вставки: сравниваем ДЕЛЬТУ сетов недели к базе 3
     const delta = (wkNo: number) => {
-      const b = base.weeks.find((w: any) => w.week === wkNo).sessions.flatMap((s: any) => s.exercises).reduce((a: number, e: any) => a + e.sets, 0);
-      const n = (r.plan.weeks as any[]).find((w) => w.week === wkNo).sessions.flatMap((s: any) => s.exercises).reduce((a: number, e: any) => a + (e.sets || 0), 0);
+      const b = base.weeks
+        .find((w: any) => w.week === wkNo)
+        .sessions.flatMap((s: any) => s.exercises)
+        .reduce((a: number, e: any) => a + e.sets, 0);
+      const n = (r.plan.weeks as any[])
+        .find((w) => w.week === wkNo)
+        .sessions.flatMap((s: any) => s.exercises)
+        .reduce((a: number, e: any) => a + (e.sets || 0), 0);
       return n - b;
     };
     expect(delta(1)).toBe(2);
@@ -384,22 +451,34 @@ describe('C3: спец-блок показано = вставится', () => {
 describe('C4: симулятор показывает то, что вставится', () => {
   const plan: any = {
     weeks: [
-      { week: 1, sessions: [
-        { sessionTag: 'TableCup', exercises: [{ exerciseId: 'bench_press', muscle: 'chest', sets: 3 }] },
-        { sessionTag: 'FullArm', exercises: [{ exerciseId: 'machine_wrist_curl', muscle: 'wrist_flexors', sets: 3 }] },
-      ] },
+      {
+        week: 1,
+        sessions: [
+          { sessionTag: 'TableCup', exercises: [{ exerciseId: 'bench_press', muscle: 'chest', sets: 3 }] },
+          {
+            sessionTag: 'FullArm',
+            exercises: [{ exerciseId: 'machine_wrist_curl', muscle: 'wrist_flexors', sets: 3 }],
+          },
+        ],
+      },
     ],
     rationale: [],
   };
   it('rankedIds меняют показываемое упражнение', () => {
     const base = simulateArmInjection(plan, 'cup_start', null, { level: 'intermediate' })!;
-    const ranked = simulateArmInjection(plan, 'cup_start', null, { level: 'intermediate', rankedIds: ['machine_wrist_curl'] })!;
+    const ranked = simulateArmInjection(plan, 'cup_start', null, {
+      level: 'intermediate',
+      rankedIds: ['machine_wrist_curl'],
+    })!;
     expect(base.summary).toContain('wrist_curl_belt');
     expect(ranked.summary).toContain('machine_wrist_curl');
   });
   it('dup считается по целевой сессии, а не по всей неделе', () => {
     // machine_wrist_curl стоит в FullArm, а коррекция едет в TableCup — инъекция вставит
-    const r = simulateArmInjection(plan, 'cup_start', null, { level: 'intermediate', rankedIds: ['machine_wrist_curl'] })!;
+    const r = simulateArmInjection(plan, 'cup_start', null, {
+      level: 'intermediate',
+      rankedIds: ['machine_wrist_curl'],
+    })!;
     expect(r.blocked).toBeNull(); // было: «дубль уже в неделе»
   });
 });
@@ -435,10 +514,14 @@ describe('раунд-2: спец-наборы моста доезжают до �
     expect(Object.keys(bd!.dayMap!)).toHaveLength(1);
   });
   it('specTargetSetsByPlanWeek: неделя k спец-блока → k-я рабочая неделя плана', () => {
-    const plan: any = { weeks: [
-      { week: 1, deload: false }, { week: 2, deload: false },
-      { week: 3, deload: true }, { week: 4, deload: false },
-    ] };
+    const plan: any = {
+      weeks: [
+        { week: 1, deload: false },
+        { week: 2, deload: false },
+        { week: 3, deload: true },
+        { week: 4, deload: false },
+      ],
+    };
     const out = specTargetSetsByPlanWeek({ cup_start: { 1: 2, 2: 2, 3: 3 } }, plan, ['cup_start']);
     expect(out[1]).toEqual({ cup_start: 2 });
     // неделя 2 плана ← неделя 2 блока; делодная 3-я пропущена → следующая берёт неделю 3 блока
@@ -457,8 +540,8 @@ describe('раунд-2: помост учитывает журнал попыт�
   const scorePlatform = (attempts: any[]) => {
     // локальная копия семантики scorePlatform (движок тестируется своим файлом) —
     // проверяем именно тот инвариант, ради которого правили хаб: все-сорваны → bestKg 0.
-    const ok = attempts.filter(a => a.success && Number.isFinite(Number(a.weightKg)));
-    return { bestKg: ok.length ? Math.max(...ok.map(a => Number(a.weightKg))) : 0, used: attempts.length };
+    const ok = attempts.filter((a) => a.success && Number.isFinite(Number(a.weightKg)));
+    return { bestKg: ok.length ? Math.max(...ok.map((a) => Number(a.weightKg))) : 0, used: attempts.length };
   };
   it('одна искусственная удача → used=1 (было в хабе)', () => {
     expect(scorePlatform([{ attempt: 1, weightKg: 80, success: true }])).toEqual({ bestKg: 80, used: 1 });

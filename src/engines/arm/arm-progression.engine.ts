@@ -40,5 +40,5 @@ export function armWorkMaxFor(muscle: string, workMax: Record<string, number>): 
   // alias
   if (workMax['wrist'] != null && low.includes('wrist')) return workMax['wrist'];
   if (workMax['grip'] != null && low.includes('grip')) return workMax['grip'];
-  return workMax['default'] || 50;
+  return 0;
 }

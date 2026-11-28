@@ -5,6 +5,7 @@
  * sRPE + боль (0-10) + VBT-потеря → множитель объёма, сдвиг RIR, замены.
  * Боль ≥4 в локте/запястье: side → изометрия, pron heavy → pulses.
  */
+import { armAcwrZoneFor } from './arm-acwr.engine';
 
 export interface ArmDiaryDay {
   dateIso: string;
@@ -23,12 +24,9 @@ export interface ArmAutoregResult {
   note: string;
 }
 
-export function armAcwrZone(avg7: number, avg28: number): 'ok' | 'caution' | 'danger' {
-  if (!Number.isFinite(avg7) || !Number.isFinite(avg28) || avg28 <= 0) return 'ok';
-  const ratio = avg7 / avg28;
-  if (ratio >= 1.5) return 'danger';
-  if (ratio >= 1.3) return 'caution';
-  return 'ok';
+/** Зона по ГОТОВОМУ ACWR-ratio (единый порог с arm-acwr; средние здесь не делятся). */
+export function armAcwrZone(ratio: number): 'ok' | 'caution' | 'danger' {
+  return armAcwrZoneFor(ratio);
 }
 
 export function autoregArmFromDiary(days: ArmDiaryDay[]): ArmAutoregResult {

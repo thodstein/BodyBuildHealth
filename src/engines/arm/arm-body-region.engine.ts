@@ -16,7 +16,6 @@ export const ARM_BODY_REGION_MUSCLES: Readonly<Record<string, readonly ArmBodyRe
   thumb: ['hand', 'wrist'],
   brachialis: ['elbow'],
   biceps_long: ['elbow'],
-  biceps_short: ['elbow'],
   brachioradialis: ['elbow', 'forearm'],
   back_pressure: ['elbow', 'shoulder'],
   side_pressure: ['elbow', 'shoulder'],

@@ -49,7 +49,11 @@ export function scoreArm(input: ArmScoringInput): ArmScoringResult {
   const floors: string[] = [];
 
   for (let i = 0; i < input.weakCount; i++) penalties.push(PENALTY.weak);
-  if (input.weakCount > 0) findings.push({ level: input.weakCount >= 3 ? 'critical' : 'warn', text: ruAdjCount(input.weakCount, RU_ADJ_DEAD, RU_POINTS) });
+  if (input.weakCount > 0)
+    findings.push({
+      level: input.weakCount >= 3 ? 'critical' : 'warn',
+      text: ruAdjCount(input.weakCount, RU_ADJ_DEAD, RU_POINTS),
+    });
   else findings.push({ level: 'ok', text: 'Мёртвые точки — баланс' });
 
   if (input.asymmetryPct != null) {
@@ -85,13 +89,16 @@ export function scoreArm(input: ArmScoringInput): ArmScoringResult {
     const lim = input.tendonLimit ?? 18;
     if (input.tendonSets > 22) {
       penalties.push(PENALTY.tendonCrit);
-      findings.push({ level: 'critical', text: `Tendon ${input.tendonSets} >22` });
+      findings.push({ level: 'critical', text: `Кондиционирование сухожилий ${input.tendonSets} >22` });
       floors.push('Tendon >22 — cap 49');
     } else if (input.tendonSets > lim) {
       penalties.push(input.tendonSets > lim + 4 ? PENALTY.tendonCrit : PENALTY.tendonWarn);
-      findings.push({ level: input.tendonSets > lim + 4 ? 'critical' : 'warn', text: `Tendon ${input.tendonSets} >${lim}` });
+      findings.push({
+        level: input.tendonSets > lim + 4 ? 'critical' : 'warn',
+        text: `Кондиционирование сухожилий ${input.tendonSets} >${lim}`,
+      });
     } else {
-      findings.push({ level: 'ok', text: `Tendon ${input.tendonSets} — в допуске` });
+      findings.push({ level: 'ok', text: `Кондиционирование сухожилий ${input.tendonSets}/${lim} — в допуске` });
     }
     // Аудит 2026-10: ветка beginner была мертва — общая (>lim) перехватывала все >12 раньше.
     // Теперь newcomer-проверка идёт ПЕРВОЙ по существу: лимит лимитом, но отдельная строка.
@@ -104,7 +111,7 @@ export function scoreArm(input: ArmScoringInput): ArmScoringResult {
   }
 
   if (input.gripLevel) {
-    if (['beginner','intermediate'].includes(input.gripLevel) && input.weakCount >= 2) {
+    if (['beginner', 'intermediate'].includes(input.gripLevel) && input.weakCount >= 2) {
       penalties.push(PENALTY.gripWarn);
       findings.push({ level: 'warn', text: `Bench ${input.gripLevel} + ${ruCount(input.weakCount, RU_POINTS)}` });
     }
@@ -120,7 +127,7 @@ export function scoreArm(input: ArmScoringInput): ArmScoringResult {
   let verification = 0;
   if (input.hasVideo) verification += 0.35;
   if (input.hasVbt) verification += 0.35;
-  if (input.hasGripHistory) verification += 0.30;
+  if (input.hasGripHistory) verification += 0.3;
   verification = Math.round(verification * 100) / 100;
 
   return { score, level, penalties, verification, findings, floors };

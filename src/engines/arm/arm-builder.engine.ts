@@ -289,7 +289,6 @@ function pickExerciseForMuscle(
       ulnar_deviators: ['ulnar_iso'],
       radial_deviators: ['radial_iso'],
       biceps_long: ['bicep_curl', 'hammer'],
-      biceps_short: ['bicep_curl', 'hammer'],
       brachioradialis: ['hammer', 'reverse_curl'],
     };
     const allowedSg = exactMap[mLow];
@@ -373,10 +372,7 @@ function workingAngleFor(
   history?: Record<string, ArmWorkingAngle[]>,
 ): ArmWorkingAngle {
   // Техника-специфичные РУ (Kuznetsov I+II, TAWF Hook/Toproll/Press)
-  if (
-    technique === 'hook' &&
-    ['supinators', 'brachialis', 'biceps_long', 'biceps_short', 'wrist_flexors'].includes(muscle)
-  ) {
+  if (technique === 'hook' && ['supinators', 'brachialis', 'biceps_long', 'wrist_flexors'].includes(muscle)) {
     const dirs: Array<'to_little' | 'to_middle' | 'to_thumb'> = ['to_middle', 'to_thumb', 'to_middle'];
     const elbows: Array<90 | 110 | 120> = [90, 90, 110];
     const forearms: Array<'pronated' | 'neutral' | 'supinated'> = ['supinated', 'supinated', 'neutral'];
@@ -1397,8 +1393,12 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         const loadMode = loadModeForExercise(exTpl);
 
         const sgTpl = (exTpl.substitutionGroup || '').toString();
+        // Аудит 2026-11: band ≠ стол. Стол — это спортивная специфика (пронация/
+        // супинация/cup/rising/hook/lat_drag/table), а не материал снаряда: иначе
+        // любая резина (наружная ротация плеча, разгибание кисти, kingsmove) делала
+        // сессию «столом» и раздувала tableTime/tableSessionShare — headline-метрику
+        // «специфика стола», а не буквальное время за столом.
         const isTable =
-          exTpl.equipment === 'band' ||
           sgTpl.includes('pronation') ||
           sgTpl.includes('supination') ||
           sgTpl === 'cup_iso' ||
@@ -1818,7 +1818,6 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         'thumb',
         'brachialis',
         'biceps_long',
-        'biceps_short',
         'brachioradialis',
       ]);
       for (const wk of planWeeks) {

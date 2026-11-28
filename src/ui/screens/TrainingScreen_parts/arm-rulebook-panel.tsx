@@ -46,6 +46,15 @@ export const ArmRulebookPanel: React.FC<{ discipline: string; weightKg?: number;
   const [wafSex, setWafSex] = React.useState<ArmSex>(sex === 'female' ? 'female' : 'male');
   const [wafArm, setWafArm] = React.useState<ArmSide>('right');
 
+  // Профиль может прийти позже первого рендера (useDataLink грузится асинхронно):
+  // заполняем пустые поля, но не затираем уже введённое вручную.
+  React.useEffect(() => {
+    if (weightKg && weightKg > 0) setWafWeight((prev) => (prev.trim() === '' ? String(weightKg) : prev));
+  }, [weightKg]);
+  React.useEffect(() => {
+    if (ageYears && ageYears > 0) setWafAge((prev) => (prev.trim() === '' ? String(ageYears) : prev));
+  }, [ageYears]);
+
   const [impl, setImpl] = React.useState<ArmliftingUsaImplement>('apollon_axle');
   const [startKg, setStartKg] = React.useState('');
   const [targetKg, setTargetKg] = React.useState('');

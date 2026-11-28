@@ -76,11 +76,9 @@ describe('arm-pro5 core (P6)', () => {
     const danger = acwrMultFor({ diary: [...mkFrom(5, 10, 1), ...mkFrom(13.4, 7, 11)] });
     expect(danger.zone).toBe('danger');
     expect(danger.mult).toBe(0.65);
-    // 28.11.2026 было→стало: календарные окна (Σ7/7 и Σ28/28) вместо деления на число
-    // тренировочных дней. Прежний caution-фикстур (10 дней ×5 + 7 дней ×10) теперь
-    // честно даёт danger 2.33: 7 сессий/нед при базе 10 дней — это двукратный рост.
-    // Caution держим на ровном ежедневном фоне: 21 день ×5 → 7 дней ×7.5 (ratio 1.33).
-    const caution = acwrMultFor({ diary: [...mkFrom(5, 21, 1), ...mkFrom(7.5, 7, 22)] });
+    // 28.11.2026: канон EWMA (training-load.engine) вместо rolling-average.
+    // Caution держим ровным ежедневным фоном 21 день ×5 → 7 дней ×7.4 (ratio ≈1.48).
+    const caution = acwrMultFor({ diary: [...mkFrom(5, 21, 1), ...mkFrom(7.4, 7, 22)] });
     expect(caution.zone).toBe('caution');
     expect(caution.mult).toBe(0.85);
   });
@@ -91,10 +89,11 @@ describe('arm-pro5 core (P6)', () => {
       const d = new Date(Date.UTC(2026, 0, n));
       return { dateIso: d.toISOString().slice(0, 10), srpe: rpe, durationMin: 60 };
     };
-    // 12 сессий 3/нед, ровная нагрузка → ratio ≈ 1 (acute Σ/7 == chronic Σ/28)
+    // 12 сессий 3/нед, ровная нагрузка → зона ok (EWMA: ratio около 1)
     const steady = acwrMultFor({ diary: [1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26].map((n) => day(n, 6)) });
     expect(steady.zone).toBe('ok');
-    expect(steady.ratio).toBeCloseTo(1, 2);
+    expect(steady.ratio!).toBeGreaterThan(0.8);
+    expect(steady.ratio!).toBeLessThan(1.3);
     // те же 3/нед в первые 3 недели + 7 сессий в последнюю → недельный объём ×1.75
     const spikeDays = [1, 3, 5, 8, 10, 12, 15, 17, 19, 20, 21, 22, 23, 24, 25, 26];
     const spike = acwrMultFor({ diary: spikeDays.map((n) => day(n, 6)) });

@@ -33,6 +33,8 @@ describe('PRO-6 M8: карта боли', () => {
     } catch { /* noop */ }
     const { unmount } = render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '100' } });
+    // Consent-гейт 2026-11: сохранённые зоны не уходят в мост без согласия.
+    fireEvent.click(screen.getByLabelText(/Согласие на хранение данных здоровья/));
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
     const lift = (getPlannerApply()?.data as any)?.armLifting;
     expect(lift?.diagPainZones).toEqual(['thumb']);

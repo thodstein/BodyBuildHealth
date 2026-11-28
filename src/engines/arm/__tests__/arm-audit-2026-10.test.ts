@@ -98,13 +98,12 @@ describe('P0-2: ACWR по ДАТАМ, не по порядку записей', 
     });
     expect(danger.zone).toBe('danger');
     expect(danger.mult).toBe(0.65);
-    // 28.11.2026 было→стало: календарные окна (Σ7/7 и Σ28/28). Прежний caution-фикстур
-    // (10 дней ×5 + 7 дней ×10) теперь даёт danger 2.33 — 7 сессий/нед после 10 дней базы
-    // это реальный скачок недельного объёма. Caution держим ровным фоном 21д ×5 → 7д ×7.5.
+    // 28.11.2026: канон EWMA (training-load.engine) вместо rolling-average.
+    // Caution держим ровным ежедневным фоном 21 день ×5 → 7 дней ×7.4 (ratio ≈1.48).
     const caution = acwrMultFor({
       diary: diary([
         ...Array.from({ length: 21 }, (_, i) => [i + 1, 5, 60] as [number, number, number]),
-        ...Array.from({ length: 7 }, (_, i) => [i + 22, 7.5, 60] as [number, number, number]),
+        ...Array.from({ length: 7 }, (_, i) => [i + 22, 7.4, 60] as [number, number, number]),
       ]),
     });
     expect(caution.zone).toBe('caution');
@@ -117,7 +116,8 @@ describe('P0-2: ACWR по ДАТАМ, не по порядку записей', 
       diary: diary([1, 3, 5, 8, 10, 12, 15, 17, 19, 22, 24, 26].map((d) => [d, 6, 60] as [number, number, number])),
     });
     expect(steady.zone).toBe('ok');
-    expect(steady.ratio!).toBeCloseTo(1, 2);
+    expect(steady.ratio!).toBeGreaterThan(0.8);
+    expect(steady.ratio!).toBeLessThan(1.3);
     const spike = acwrMultFor({
       diary: diary(
         [1, 3, 5, 8, 10, 12, 15, 17, 19, 20, 21, 22, 23, 24, 25, 26].map((d) => [d, 6, 60] as [number, number, number]),
@@ -415,9 +415,10 @@ describe('P2: perf + цикл-данные (остаток §7 отчёта)', (
 });
 
 describe('P2: честный порог тендона в диагностике (критик достижим)', () => {
-  it('tendon 20 при intermediate → critical (раньше порог >22 был недостижим из UI)', () => {
+  it('conditioning > лимита уровня → critical (не сумма всех tendon-сетов)', () => {
     const src = new SourceFileReader('src/engines/arm/arm-diagnostics-hub.engine.ts');
-    expect(src.text).toMatch(/input\.tendonSets >= 18\) findings\.push\(\{ level: 'critical'/);
+    expect(src.text).toMatch(/input\.tendonSets > tendonLimit/);
+    expect(src.text).toMatch(/Кондиционирование сухожилий/);
   });
 });
 

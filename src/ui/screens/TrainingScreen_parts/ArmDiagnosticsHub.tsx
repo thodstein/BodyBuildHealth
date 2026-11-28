@@ -17,6 +17,7 @@ import {
   LEGACY_TO_DETAILED,
 } from '../../../engines/arm/arm-weakpoint.engine';
 import { getArmLandmarks, tendonWeeklyLimit } from '../../../engines/arm/arm-volume-landmarks.engine';
+import { armTendonBudgetFor } from '../../../engines/arm/arm-tendon-budget.engine';
 import { checkHumerusGuard, checkWristBalance } from '../../../engines/arm/arm-injury-guard.engine';
 import { tableWeekKind } from '../../../engines/arm/arm-table.engine';
 import { buildArmDiagnosticsReport } from '../../../engines/arm/arm-diagnostics-hub.engine';
@@ -184,6 +185,10 @@ type ArmDiagState = {
   ageBand: string;
   cup: boolean;
   rising: boolean;
+  /** Слабость щипка/большого пальца (self-report, без числовых норм). */
+  thumb: boolean;
+  /** Слабость ульнарной девиации (self-report). */
+  ulnar: boolean;
   pron: boolean;
   sup: boolean;
   side: boolean;
@@ -246,6 +251,8 @@ const DEFAULT_STATE: ArmDiagState = {
   ageBand: '',
   cup: false,
   rising: false,
+  thumb: false,
+  ulnar: false,
   pron: false,
   sup: false,
   side: false,
@@ -630,6 +637,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
         weakTest: {
           cupFails: state.cup,
           risingFails: state.rising,
+          thumbFails: state.thumb,
+          ulnarFails: state.ulnar,
           pronationFails: state.pron,
           supinationFails: state.sup,
           sidePressureFails: state.side,
@@ -644,6 +653,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
     [
       state.cup,
       state.rising,
+      state.thumb,
+      state.ulnar,
       state.pron,
       state.sup,
       state.side,
@@ -863,35 +874,25 @@ export const ArmDiagnosticsHub: React.FC = () => {
         const parsed = JSON.parse(raw);
         const weeks: any[] = parsed?.plan?.weeks || parsed?.weeks || [];
         if (weeks.length) {
-          // Аудит 2026-10 было→стало: было СРЕДНЕЕ по всем неделям плана, а капы 12/18/22 —
-          // НЕДЕЛЬНЫЕ. Теперь максимум по неделям; без плана — null (раньше выдумывалось 8..22).
-          let worst = 0;
+          // Аудит 2026-11: кап применяется к КОНДИЦИОНИРОВАНИЮ (изометрия/холды), а не к
+          // сумме всех tendon-сетов. Спортивная работа (стол/пронация/кисть) — без капа.
+          let worstCond = 0;
+          let worstSport = 0;
           for (const wk of weeks) {
-            let t = 0;
-            for (const sess of wk?.sessions || [])
-              for (const ex of sess?.exercises || []) {
-                if (
-                  [
-                    'wrist_flexors',
-                    'pronators',
-                    'supinators',
-                    'risers',
-                    'thumb',
-                    'ulnar_deviators',
-                    'radial_deviators',
-                    'wrist_extensors',
-                  ].includes(ex?.muscle)
-                )
-                  t += Number(ex?.sets) || 0;
-              }
-            if (t > worst) worst = t;
+            const exercises = (wk?.sessions || []).flatMap((s: any) => s?.exercises || []);
+            const budget = armTendonBudgetFor(exercises, String(state.level || 'intermediate'));
+            if (budget.conditioningSets > worstCond) worstCond = budget.conditioningSets;
+            if (budget.sportSets > worstSport) worstSport = budget.sportSets;
           }
-          if (worst > 0) return Math.min(22, worst);
+          if (worstCond > 0 || worstSport > 0) return { conditioning: worstCond, sport: worstSport };
         }
       }
     } catch {}
     return null;
-  }, [state.cup, state.pron, state.sup, benchRes.level, forceHistoryTick, planNonce]);
+  }, [state.cup, state.pron, state.sup, benchRes.level, forceHistoryTick, planNonce, state.level]);
+
+  const derivedTendonSport = derivedTendon?.sport ?? null;
+  const derivedTendonCond = derivedTendon?.conditioning ?? null;
 
   const derivedTable = useMemo(() => {
     try {
@@ -920,18 +921,41 @@ export const ArmDiagnosticsHub: React.FC = () => {
     return null;
   }, [state.technique, state.level, forceHistoryTick, planNonce]);
 
+  // ── P0 PRO: план → аудит → причины → топ-3 → Δ → спец-блок → дневник ──
+  const armPlan = useMemo(() => {
+    try {
+      const raw =
+        typeof localStorage !== 'undefined'
+          ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
+          : null;
+      if (!raw) return null;
+      const j = JSON.parse(raw);
+      if (j?.plan?.weeks) return j.plan;
+      if (j?.weeks) return j;
+      return null;
+    } catch {
+      return null;
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [planNonce, forceHistoryTick]);
+
   const report = useMemo(
     () =>
       buildArmDiagnosticsReport({
         weakTest: {
           cupFails: state.cup,
           risingFails: state.rising,
+          thumbFails: state.thumb,
+          ulnarFails: state.ulnar,
           pronationFails: state.pron,
           supinationFails: state.sup,
           sidePressureFails: state.side,
           backPressureFails: state.back,
         },
         weakPoints: state.weakPoints as any,
+        // Аудит 2026-11: без реального плана отчёт всегда шёл в ветку «план не
+        // подключён» — humerus/balance-предупреждения были пустыми.
+        actualPlan: armPlan,
         angles: {
           elbowDeg: parseFloat(state.elbowDeg) || 110,
           wristDeg: parseFloat(state.wristDeg) || 10,
@@ -983,7 +1007,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
         technique: state.technique,
         tableSessions: derivedTable?.table ?? null,
         totalSessions: derivedTable?.total ?? null,
-        tendonSets: derivedTendon,
+        tendonSets: derivedTendonCond,
+        tendonSportSets: derivedTendonSport,
         anglesVerified,
         sex: state.sex,
         weightClass: weightClassAuto,
@@ -998,11 +1023,14 @@ export const ArmDiagnosticsHub: React.FC = () => {
     [
       state.cup,
       state.rising,
+      state.thumb,
+      state.ulnar,
       state.pron,
       state.sup,
       state.side,
       state.back,
       state.weakPoints,
+      armPlan,
       state.level,
       state.technique,
       state.elbowDeg,
@@ -1022,7 +1050,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
       state.erKg,
       state.irKg,
       derivedTable,
-      derivedTendon,
+      derivedTendonCond,
+      derivedTendonSport,
       anglesVerified,
       weightClassAuto,
       bwNum,
@@ -1030,24 +1059,6 @@ export const ArmDiagnosticsHub: React.FC = () => {
       forceHistoryTick,
     ],
   );
-
-  // ── P0 PRO: план → аудит → причины → топ-3 → Δ → спец-блок → дневник ──
-  const armPlan = useMemo(() => {
-    try {
-      const raw =
-        typeof localStorage !== 'undefined'
-          ? localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan')
-          : null;
-      if (!raw) return null;
-      const j = JSON.parse(raw);
-      if (j?.plan?.weeks) return j.plan;
-      if (j?.weeks) return j;
-      return null;
-    } catch {
-      return null;
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [planNonce, forceHistoryTick]);
 
   const armAudit = useMemo(() => {
     try {
@@ -1845,7 +1856,26 @@ export const ArmDiagnosticsHub: React.FC = () => {
         setTimeout(() => setInjectMsg(''), 3500);
         return;
       }
-      const ics = buildArmIcs(armPlan as any);
+      // P1-7: без якоря события начинались «сегодня». Берём дату старта плана
+      // (канон — inputSnapshot.planStartWeek), иначе сохранённый planStartDate.
+      const savedPlanStart = (() => {
+        try {
+          const raw = localStorage.getItem('he_arm_plan_saved') || localStorage.getItem('he_arm_last_plan');
+          const j = raw ? JSON.parse(raw) : null;
+          return String(j?.planStartDate || j?.inputSnapshot?.planStartWeek || '').slice(0, 10);
+        } catch {
+          return '';
+        }
+      })();
+      const planStartRaw = String(
+        (armPlan as any)?.inputSnapshot?.planStartWeek ||
+          (armPlan as any)?.planStartWeek ||
+          (armPlan as any)?.planStartDate ||
+          savedPlanStart ||
+          '',
+      ).slice(0, 10);
+      const planStartIso = /^\d{4}-\d{2}-\d{2}$/.test(planStartRaw) ? planStartRaw : undefined;
+      const ics = buildArmIcs(armPlan as any, planStartIso);
       const o = await saveTextFileApk(`arm-plan-${localIsoDate()}.ics`, ics, 'text/calendar;charset=utf-8');
       setInjectMsg(shareOutcomeLabel(o));
       setTimeout(() => setInjectMsg(''), 2500);
@@ -1884,22 +1914,26 @@ export const ArmDiagnosticsHub: React.FC = () => {
     // Аудит 2026-11: при реальном плане гвард humerus считается по нему, а не по 2-недельному
     // макету — иначе «✓ Нет риска» мог противоречить реальному guardsP0.
     const hasRealPlan = !!armPlan;
+    const mockWristPlan: any = {
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            {
+              exercises: [
+                { muscle: 'pronators', sets: pronOn ? 6 : 4 },
+                { muscle: 'supinators', sets: supOn ? 2 : 4 },
+              ],
+            },
+          ],
+        },
+      ],
+    };
     return {
       humerus: hasRealPlan ? guardsP0.humerus : checkHumerusGuard(mockPlan),
-      balance: checkWristBalance({
-        weeks: [
-          {
-            sessions: [
-              {
-                exercises: [
-                  { muscle: 'pronators', sets: pronOn ? 6 : 4 },
-                  { muscle: 'supinators', sets: supOn ? 2 : 4 },
-                ],
-              },
-            ],
-          },
-        ],
-      } as any),
+      // Баланс тоже по реальному плану: макет показывал соотношение только из
+      // legacy-чипов и мог расходиться с pron/sup в собранном плане.
+      balance: checkWristBalance((hasRealPlan ? armPlan : mockWristPlan) as any),
       mock: !hasRealPlan,
     };
   }, [state.side, state.pron, state.sup, state.weakPoints, armPlan, guardsP0]);
@@ -2069,7 +2103,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       vbt,
       dynamic: dynamicReport,
       bench: benchRes,
-      tendon: derivedTendon,
+      tendon: derivedTendonCond,
       findings: report.findings,
       humerus: report.humerusWarnings,
       balance: report.balanceWarnings,

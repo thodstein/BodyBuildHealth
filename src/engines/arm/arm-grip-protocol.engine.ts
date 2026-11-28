@@ -53,18 +53,31 @@ export function injectGripProtocol(plan: any, kind: GripProtocolKind, opts: Grip
   let host: any = null;
   let hostSess: any = null;
   for (const s of week.sessions || []) {
-    host = (s.exercises || []).find((e: any) => e.muscle === muscle && !/Overcrush-протокол|Negatives-протокол/.test(String(e.comment || '')));
-    if (host) { hostSess = s; break; }
+    host = (s.exercises || []).find(
+      (e: any) => e.muscle === muscle && !/Overcrush-протокол|Negatives-протокол/.test(String(e.comment || '')),
+    );
+    if (host) {
+      hostSess = s;
+      break;
+    }
   }
   if (!host) return { plan: copy, injected: false, note: `Нет ${muscle}-упражнения для протокола.` };
   const pool = getArmExercises().filter((e: any) => (e.substitutionGroup || '') === sg);
-  const equipped = Array.isArray(opts.equipment) && opts.equipment.length
-    ? pool.filter((e: any) => (opts.equipment as string[]).some((q) => String(e.equipment || '').toLowerCase().includes(String(q).toLowerCase())) || String(e.equipment || '').toLowerCase() === 'dumbbell')
-    : pool;
+  const equipped =
+    Array.isArray(opts.equipment) && opts.equipment.length
+      ? pool.filter(
+          (e: any) =>
+            (opts.equipment as string[]).some((q) =>
+              String(e.equipment || '')
+                .toLowerCase()
+                .includes(String(q).toLowerCase()),
+            ) || String(e.equipment || '').toLowerCase() === 'dumbbell',
+        )
+      : pool;
   const catalogEx = (equipped.length ? equipped : pool)[0] as any;
   if (!catalogEx) return { plan: copy, injected: false, note: `Нет упражнения ${sg} в каталоге.` };
   const wm = opts.workMax || {};
-  const baseValue = Number((wm as any)[muscle] ?? (wm as any).default ?? 0);
+  const baseValue = Number((wm as any)[muscle] ?? 0);
   const base = Number.isFinite(baseValue) && baseValue > 0 ? baseValue : 0;
   const addSets = kind === 'over' ? 3 : 4;
   const newSets = Math.min(host.sets, addSets);
@@ -79,9 +92,9 @@ export function injectGripProtocol(plan: any, kind: GripProtocolKind, opts: Grip
     sets: newSets,
     repsRange: [3, 3],
     rir: 1,
-    workSets: Array.from({ length: newSets }, () => kind === 'over'
-      ? mk({ holdSeconds: 10, tempo: '2-1-1-0' })
-      : mk({ tempo: '5-1-1-0' })),
+    workSets: Array.from({ length: newSets }, () =>
+      kind === 'over' ? mk({ holdSeconds: 10, tempo: '2-1-1-0' }) : mk({ tempo: '5-1-1-0' }),
+    ),
     isTable: false,
     isStatic: kind === 'over',
     holdSeconds: kind === 'over' ? 10 : undefined,
@@ -89,17 +102,24 @@ export function injectGripProtocol(plan: any, kind: GripProtocolKind, opts: Grip
     substitutionGroup: (catalogEx as any).substitutionGroup,
     exerciseId: (catalogEx as any).id,
     equipment: (catalogEx as any).equipment,
-    loadMode: (catalogEx as any).equipment === 'bodyweight' ? 'bodyweight' : (catalogEx as any).equipment === 'band' ? 'band' : 'tool',
+    loadMode:
+      (catalogEx as any).equipment === 'bodyweight'
+        ? 'bodyweight'
+        : (catalogEx as any).equipment === 'band'
+          ? 'band'
+          : 'tool',
     provenance: 'diagnostic',
     provenanceSource: `arm-grip-protocol:${kind}`,
-    comment: kind === 'over'
-      ? 'Overcrush-протокол пика: 3×3 hold 8–12с, 1 max-попытка главным событием.'
-      : 'Negatives-протокол: 4×3, эксцентрик 5с.',
+    comment:
+      kind === 'over'
+        ? 'Overcrush-протокол пика: 3×3 hold 8–12с, 1 max-попытка главным событием.'
+        : 'Negatives-протокол: 4×3, эксцентрик 5с.',
   };
   hostSess.exercises.splice(idx, 1, proto);
-  const note = kind === 'over'
-    ? `Grip-протокол: overcrush вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`
-    : `Grip-протокол: negatives вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`;
+  const note =
+    kind === 'over'
+      ? `Grip-протокол: overcrush вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`
+      : `Grip-протокол: negatives вместо «${host.name}» (${hostSess.sessionTag}, нед ${week.week}).`;
   if (!Array.isArray(copy.rationale)) copy.rationale = [];
   copy.rationale.push(note);
   return { plan: copy, injected: true, note };

@@ -295,6 +295,8 @@ export function HubWristTab({ H }: { H: any }) {
         ].map(([k,label]) => (
           <AdChip key={k} active={!!(state as any)[k]} onClick={()=>toggleLegacy(k as any)}>{label}</AdChip>
         ))}
+        <AdChip active={!!state.thumb} onClick={()=>setState((s: any)=>({ ...s, thumb: !s.thumb }))}>Большой палец (pinch)</AdChip>
+        <AdChip active={!!state.ulnar} onClick={()=>setState((s: any)=>({ ...s, ulnar: !s.ulnar }))}>Ульнарная девиация</AdChip>
       </div>
     </div>
   );

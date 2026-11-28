@@ -21,6 +21,10 @@ export type ArmWeakTest = {
   supinationFails?: boolean;
   sidePressureFails?: boolean;
   backPressureFails?: boolean;
+  /** Аудит 2026-11: self-report слабости щипка/большого пальца (без числового порога). */
+  thumbFails?: boolean;
+  /** Аудит 2026-11: self-report слабости ульнарной девиации (без числового порога). */
+  ulnarFails?: boolean;
 };
 
 export interface ArmWeakDiagnosis {
@@ -122,12 +126,54 @@ export function diagnoseArmWeakPoint(input: {
     priorities.push({ muscle: 'back_pressure', reason: 'Тяга на себя слабая', exercises: e.exercises });
     rationale.push('Back pressure слабая — back_pressure + brachialis');
   }
+  // Аудит 2026-11: self-report щипка/большого пальца. Числового порога нет —
+  // пользуемся только ответом атлета; rising-паттерн добавляет risers (пальцы
+  // держат линию вместе с большим пальцем).
+  if (wt.thumbFails) {
+    weakMuscles.add('thumb');
+    weakPatterns.add('thumb');
+    if (wt.risingFails || weakPatterns.has('rising')) weakMuscles.add('risers');
+    priorities.push({
+      muscle: 'thumb',
+      reason: 'Щипок/большой палец слабый (self-report)',
+      exercises: ['plate_pinch_hold', 'hub_pinch'],
+    });
+    rationale.push('Щипок слаб — plate pinch / hub (большой палец)');
+  }
+  // Аудит 2026-11: self-report ульнарной девиации. Паттерн cup — тот же вектор,
+  // что закрывают wrist_curl_belt/riser_lift; медицинских норм не добавляем.
+  if (wt.ulnarFails) {
+    weakMuscles.add('ulnar_deviators');
+    weakMuscles.add('wrist_flexors');
+    weakPatterns.add('cup');
+    priorities.push({
+      muscle: 'ulnar_deviators',
+      reason: 'Ульнарная девиация слабая (self-report)',
+      exercises: ['wrist_curl_belt', 'riser_lift'],
+    });
+    rationale.push('Ульнарная девиация слаба — wrist_curl_belt + riser_lift (cup-вектор)');
+  }
   if (wt.gripSupportMaxKg != null && wt.gripSupportMaxKg < 60) {
     const e = WEAK_MAP.support;
     e.muscles.forEach(m => weakMuscles.add(m));
     e.patterns.forEach(p => weakPatterns.add(p));
     priorities.push({ muscle: 'grip_support', reason: `Rolling Thunder ${wt.gripSupportMaxKg}кг <60`, exercises: e.exercises });
     rationale.push('Support grip слаб — Rolling Thunder / Axle');
+  }
+  // Аудит 2026-11: gripAxleMaxKg перестаёт быть мёртвым полем. Сравнение только
+  // со СВОИМ Rolling Thunder (относительное): Axle ниже RT = отставание
+  // поддержки/спины в толстом хвате, а не абсолютная норма или медицинский порог.
+  if (wt.gripAxleMaxKg != null && wt.gripSupportMaxKg != null && wt.gripAxleMaxKg < wt.gripSupportMaxKg) {
+    weakMuscles.add('grip_support');
+    weakMuscles.add('back_pressure');
+    weakPatterns.add('grip_support');
+    weakPatterns.add('back_drag');
+    priorities.push({
+      muscle: 'back_pressure',
+      reason: 'Axle ' + wt.gripAxleMaxKg + 'кг < RT ' + wt.gripSupportMaxKg + 'кг — поддержка/спина',
+      exercises: ['apollon_axle', 'lat_drag_belt'],
+    });
+    rationale.push('Axle ниже RT — поддержка/спина (относительное сравнение своих замеров, не норма)');
   }
   if (wt.pinchHoldSec != null && wt.pinchHoldSec < 10) {
     const e = WEAK_MAP.pinch;

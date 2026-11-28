@@ -25,6 +25,7 @@ import { hookVolumeOf, isHookVolumeExercise } from './arm-pro5-safety.engine';
 import { injectArmTestWeek } from './arm-test-week.engine';
 import { applyArmTechniqueCurriculum } from './arm-technique-curriculum.engine';
 import { armTendonBudgetFor } from './arm-tendon-budget.engine';
+import { rebalanceArmIndirectOverflow } from './arm-indirect-rebalance.engine';
 
 /** Последняя НЕ-тестовая сессия недели: баланс-пассы не должны доукомплектовывать
  *  калибровочную Test-сессию обычными упражнениями (review 2026-11). */
@@ -657,6 +658,9 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
   const equipment: string[] = Array.isArray(snap.equipment) ? snap.equipment : [];
   const injuries = snap.injuries;
   let addedSets = 0;
+  // Мышцы, которым даже второй слот/расширение не дали добрать floor: честная
+  // строка считается ПОСЛЕ всех объёмо-меняющих пассов (см. финал finalizeArmPlan),
+  // иначе причина «канон сессии» врёт, когда срез сделал hook-кап/rebalance.
 
   for (const wk of plan.weeks) {
     if (wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking') continue;
@@ -668,14 +672,18 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
     const totals: Record<string, number> = {};
     for (const sess of wk.sessions)
       for (const ex of sess.exercises) totals[ex.muscle] = (totals[ex.muscle] || 0) + ex.sets;
-    // Сухожильный бюджет недели: если он уже выше внутреннего ориентира (18),
-    // MEV-floor не добавляет сухожильным мышцам — иначе добор «до минимума»
-    // раздувает tendon-нагрузку и блокирует инъекции диагностики. Бюджет
-    // сухожилий связывающий: он и есть ограничение, а не MEV.
-    const weekTendon = Object.entries(totals)
-      .filter(([m]) => isArmTendonMuscle(m))
-      .reduce((a, [, v]) => a + v, 0);
-    const tendonBudgetExceeded = weekTendon >= 18;
+    // Сухожильный бюджет недели — та же модель, что в arm-tendon-budget:
+    // лимит уровня применяется ТОЛЬКО к кондиционированию (изометрия/холды/HSR),
+    // а спортивные сеты (стол/пронация/кисть) в него не входят. Старый гард
+    // суммировал все tendon-сеты и при ≥18 блокировал добор даже при
+    // conditioning 0: спортивная работа глушила MEV-floor (баг 2026-11).
+    const weekExercises = wk.sessions.flatMap((s) => s.exercises);
+    const tendonBudget = armTendonBudgetFor(weekExercises as any, level);
+    const tendonBudgetExceeded = tendonBudget.conditioningSets >= tendonBudget.limit;
+    // Фаза 1 — расширяем существующие упражнения мышцы до per-exercise cap.
+    // Кандидатов на второе упражнение собираем отдельно: слотов сессии мало
+    // (канон 6 упражнений), поэтому в фазу 2 они пойдут по величине остатка.
+    const pendingSecond: Array<{ mus: string; need: number }> = [];
     for (const mus of ARM_MUSCLES) {
       if (tendonBudgetExceeded && isArmTendonMuscle(mus)) continue;
       const lm = getArmLandmarks(level, mus);
@@ -719,8 +727,18 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
         }
         if (need <= 0) break;
       }
-      if (need <= 0) continue;
-      // 2) второе упражнение той же группы замены — в самую короткую сессию с местом
+      if (need > 0) pendingSecond.push({ mus, need });
+    }
+    // 2) второе упражнение той же группы замены — в самую короткую сессию с местом.
+    // Сначала мышцы с наибольшим остатком: слот упражнения — дефицитный ресурс,
+    // и 1-сетовая добивка не должна забирать его у мышцы с бо́льшим дефицитом
+    // (аудит 2026-11: снятый tendon-гард заполнял слоты и brachialis в Н7 падал
+    // до 5/8). При равенстве — порядок ARM_MUSCLES (детерминизм).
+    pendingSecond.sort(
+      (a, b) => b.need - a.need || ARM_MUSCLES.indexOf(a.mus as any) - ARM_MUSCLES.indexOf(b.mus as any),
+    );
+    for (const { mus, need: pendingNeed } of pendingSecond) {
+      let need = pendingNeed;
       const groups = ARM_MUSCLE_SG[mus] || [];
       // Частота ≥2 (аудит 2026-11, P0-3): сначала пробуем сессию, где мышцы ещё НЕТ —
       // это поднимает частоту стимула, а не кучу сетов в один день.
@@ -759,28 +777,54 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
         const donor = wk.sessions.flatMap((s) => s.exercises).find((e) => e.muscle === mus);
         const baseSet = donor?.workSets?.[0];
         const character = (donor?.character || 'памп') as any;
-        const workSets = Array.from({ length: sets }, () =>
-          baseSet ? { ...baseSet, rir: Math.min(5, (Number(baseSet.rir) || 0) + 1) } : { reps: 12, rir: 3, weight: 0 },
+        const tplIsIso =
+          /iso|hold/i.test(String(tpl.id || '')) ||
+          String(tpl.movementPattern || '')
+            .toLowerCase()
+            .includes('isometric');
+        const mode: ArmExercise['loadMode'] =
+          tpl.equipment === 'bodyweight'
+            ? 'bodyweight'
+            : tpl.equipment === 'band'
+              ? 'band'
+              : tplIsIso
+                ? 'isometric'
+                : 'tool';
+        const external = mode === 'tool' || mode === 'isometric';
+        const setsCount = sets;
+        const repsRange: [number, number] = tplIsIso ? [1, 1] : donor?.repsRange || [10, 15];
+        const repsValue = tplIsIso ? 1 : repsRange[0];
+        const holdSec = tplIsIso ? Number((donor as any)?.holdSeconds) || 10 : undefined;
+        const workSets = Array.from({ length: setsCount }, () =>
+          baseSet
+            ? {
+                ...baseSet,
+                rir: Math.min(5, (Number(baseSet.rir) || 0) + 1),
+                weight: external ? baseSet.weight : 0,
+                ...(tplIsIso ? { reps: repsValue, holdSeconds: holdSec } : {}),
+              }
+            : { reps: repsValue, rir: 3, weight: 0, ...(tplIsIso ? { holdSeconds: holdSec } : {}) },
         );
         // Тяжёлое упражнение с весом получает такую же разминочную рампу, как в
         // билдере: иначе добавка MEV ломает контракт «у всех тяжёлых есть разминка».
         const topW = Math.max(0, ...workSets.map((x) => Number(x.weight) || 0));
-        const warmup = character === 'тяж' && topW > 0 ? buildArmWarmupSets(topW) : [];
+        const warmup = character === 'тяж' && topW > 0 && !tplIsIso ? buildArmWarmupSets(topW) : [];
         sess.exercises.push({
           muscle: mus as any,
           name: tpl.name,
           role: 'accessory',
           character,
-          sets,
-          repsRange: donor?.repsRange || [10, 15],
+          sets: setsCount,
+          repsRange,
           rir: Math.max(2, donor?.rir ?? 3),
           workSets,
+          ...(tplIsIso ? { isStatic: true, holdSeconds: holdSec } : {}),
           ...(warmup.length ? { warmupSets: warmup } : {}),
           movementPattern: tpl.movementPattern as any,
           substitutionGroup: tpl.substitutionGroup,
           exerciseId: tpl.id,
           equipment: tpl.equipment,
-          loadMode: tpl.equipment === 'bodyweight' ? 'bodyweight' : tpl.equipment === 'band' ? 'band' : 'tool',
+          loadMode: mode,
           provenance: 'finalizer',
           provenanceSource: 'arm-finalize:mev-floor',
           comment: 'добивка до MEV (второе упражнение группы)',
@@ -877,68 +921,6 @@ function enforceHookCap(plan: ArmPlan, level: string): void {
         ? `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано и перенесено в pronation/rising ${moved} сетов (flexor-pronator, Marotta 2026).${residual}`
         : `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано ${vol - cap}, перенести некуда (нет pronation/rising в том же сеансе).${residual}`,
     );
-  }
-}
-
-/**
- * Indirect-aware баланс (roadmap P1-5).
- *
- * Проблема: target задавался по MRV мышцы, а косвенная нагрузка (pinch→thumb,
- * hammer→wrist, cupping→risers) добавлялась СВЕРХУ — thumb 13.8 при MRV 9 на
- * каждом плане. Теперь после сборки недели эффективный объём (direct+indirect)
- * сверяется с MRV, и лишние ПРЯМЫЕ сеты срезаются (accessory первыми, не ниже 1).
- */
-function rebalanceIndirectOverflow(plan: ArmPlan, level: string): void {
-  for (const wk of plan.weeks) {
-    if (wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking') continue;
-    const noted = new Set<string>();
-    const stuck = new Set<string>();
-    for (let guard = 0; guard < 40; guard++) {
-      const agg = aggregateArmVolume([wk as any]);
-      let target: { muscle: string; excess: number } | null = null;
-      for (const [m, v] of Object.entries(agg)) {
-        if (stuck.has(m)) continue;
-        const mrv = Number(plan.mrvByMuscle?.[m] ?? getArmLandmarks(level, m).mrv);
-        if (!Number.isFinite(mrv) || mrv <= 0) continue;
-        const excess = v.effectiveSets - mrv;
-        if (excess > 0.001 && v.directSets > 1 && (!target || excess > target.excess)) {
-          target = { muscle: m, excess };
-        }
-      }
-      if (!target) break;
-      const exs = wk.sessions
-        // LegsCore/Test — не арм-сессии: их объём не трогаем (review 2026-11).
-        .filter((s) => s.sessionTag !== 'LegsCore' && s.sessionTag !== 'Test')
-        .flatMap((s) => s.exercises)
-        .filter(
-          (e) =>
-            e.muscle === target!.muscle &&
-            e.sets > 1 &&
-            e.provenanceSource !== 'arm-test-week' &&
-            e.provenanceSource !== 'arm-technique',
-        );
-      if (!exs.length) {
-        // Нечего резать — фиксируем и идём к следующей мышце, а не обрываем неделю.
-        stuck.add(target.muscle);
-        if (!noted.has(target.muscle)) {
-          noted.add(target.muscle);
-          plan.rationale.push(
-            `Н${wk.week}: ${target.muscle} — косвенная нагрузка выше MRV, прямые сеты уже минимальны (перебор модели, не плана).`,
-          );
-        }
-        continue;
-      }
-      exs.sort((a, b) => (a.role === 'accessory' ? 0 : 1) - (b.role === 'accessory' ? 0 : 1) || b.sets - a.sets);
-      const ex = exs[0];
-      ex.sets -= 1;
-      ex.workSets = ex.workSets.slice(0, ex.sets);
-      if (!noted.has(target.muscle)) {
-        noted.add(target.muscle);
-        plan.rationale.push(
-          `Н${wk.week}: ${target.muscle} — эффективный объём (прямой + косвенный) > MRV, срезан прямой сет (indirect-aware).`,
-        );
-      }
-    }
   }
 }
 
@@ -1121,7 +1103,7 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
   } catch {
     plan.rationale.push('⚠ Технический курикулум недоступен — дриллы не добавлены.');
   }
-  rebalanceIndirectOverflow(plan, level);
+  rebalanceArmIndirectOverflow(plan, level);
   enforceSessionLimits(plan, level);
   orderSessionExercises(plan);
   assignHoldsAndStatics(plan);
@@ -1145,6 +1127,31 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
     }
   } catch {
     /* опционально */
+  }
+
+  // Финальная honest-строка: ниже MEV после ВСЕХ объёмо-меняющих пассов
+  // (floor → hook-кап → rebalance). Раньше причина «канон сессии» писалась до
+  // этих пассов и врала, когда сет срезал rebalance (review 2026-11).
+  try {
+    const below: Record<string, number[]> = {};
+    for (const wk of plan.weeks) {
+      if (wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking') continue;
+      const scale = Number((wk as any).weekMult);
+      if (Number.isFinite(scale) && scale > 0 && scale < 0.7) continue;
+      const agg = aggregateArmVolume([wk as any]);
+      for (const m of ARM_MUSCLES) {
+        const sets = agg[m]?.directSets || 0;
+        const mev = getArmLandmarks(level, m).mev;
+        if (sets > 0 && sets < mev) (below[m] ||= []).push(wk.week);
+      }
+    }
+    for (const [m, weeks] of Object.entries(below)) {
+      plan.rationale.push(
+        `${m}: Н${weeks.join(', Н')} ниже MEV после floor/капа/rebalance — канон сессии/кап упражнения (слоты и капы не поднимаются).`,
+      );
+    }
+  } catch {
+    /* диагностика опциональна */
   }
 
   // Итоговый пересчёт weeklyVolume (прямой + косвенный — единый источник)

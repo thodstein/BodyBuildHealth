@@ -58,7 +58,11 @@ export function blockForWeek(blocks: ArmBlockInfo[], week: number): ArmBlockInfo
 }
 
 /** Блоки именного цикла: явные (библиотека) или выведенные из фаз. */
-export function cycleBlocksFor(cycleId: string | undefined, phaseMap: Record<number, string>, weeks: number): ArmBlockInfo[] {
+export function cycleBlocksFor(
+  cycleId: string | undefined,
+  phaseMap: Record<number, string>,
+  weeks: number,
+): ArmBlockInfo[] {
   try {
     const c = cycleId ? getArmCycle(cycleId) : undefined;
     if (c?.blocks?.length) {
@@ -74,7 +78,9 @@ export function cycleBlocksFor(cycleId: string | undefined, phaseMap: Record<num
         .filter((b) => b.weekEnd >= b.weekStart);
       if (valid.length) return valid;
     }
-  } catch { /* fallback ниже */ }
+  } catch {
+    /* fallback ниже */
+  }
   return deriveArmBlocks(phaseMap, weeks);
 }
 
@@ -173,15 +179,25 @@ export function planArmPeaks(
   phaseMap: Record<number, string>,
 ): ArmPeaksRuntime {
   const runtime: ArmPeaksRuntime = {
-    windows: [], phaseOverrides: {}, volumeOverrides: {}, rirOverrides: {},
-    taperWeeks: [], recoveryWeeks: [], markers: {}, notes: [],
+    windows: [],
+    phaseOverrides: {},
+    volumeOverrides: {},
+    rirOverrides: {},
+    taperWeeks: [],
+    recoveryWeeks: [],
+    markers: {},
+    notes: [],
   };
   // 26.10.2026: пустой цикл (только комментарий внутри, 0 эффекта) удалён —
   // поведение плана не менялось, убран мёртвый код.
   if (!Array.isArray(peaks) || peaks.length === 0 || weeks <= 0) return runtime;
   const seen = new Set<number>();
   const sorted = peaks
-    .map((p) => ({ week: Math.round(Number(p?.week) || 0), priority: (p?.priority || 'B') as 'A' | 'B' | 'C', name: String(p?.name || '') }))
+    .map((p) => ({
+      week: Math.round(Number(p?.week) || 0),
+      priority: (p?.priority || 'B') as 'A' | 'B' | 'C',
+      name: String(p?.name || ''),
+    }))
     .filter((p) => p.week >= 1 && p.week <= weeks && !seen.has(p.week) && (seen.add(p.week), true))
     .sort((a, b) => a.week - b.week);
 
@@ -222,7 +238,9 @@ export function planArmPeaks(
     }
     cursor = recovery ?? p.week;
     runtime.windows.push({
-      week: p.week, priority, name,
+      week: p.week,
+      priority,
+      name,
       leadWeeks: leads.sort((a, b) => a - b),
       recoveryWeek: recovery,
       ...(skipped ? { skippedReason: skipped } : {}),
@@ -246,7 +264,10 @@ export function planArmPeaks(
  * 40–50% ×10–12 → 70% ×5 → 85% ×3. Только для weighted-работы; загрузки строго
  * возрастают и не перешагивают рабочий вес. Малые веса получают 2 ступени.
  */
-export function buildArmWarmupSets(topWeight: number, _opts?: { heavy?: boolean }): Array<{ load: number; reps: number }> {
+export function buildArmWarmupSets(
+  topWeight: number,
+  _opts?: { heavy?: boolean },
+): Array<{ load: number; reps: number }> {
   const w = Number(topWeight) || 0;
   if (w <= 0) return [];
   const out: Array<{ load: number; reps: number }> = [];
@@ -265,7 +286,12 @@ export function buildArmWarmupSets(topWeight: number, _opts?: { heavy?: boolean 
 
 /* ── База-якорь (LegsCore) ───────────────────────────────────────────────── */
 
-interface AnchorExerciseLike { id: string; name: string; sets: number; reps: string; }
+interface AnchorExerciseLike {
+  id: string;
+  name: string;
+  sets: number;
+  reps: string;
+}
 
 const ANCHOR_MUSCLE: Record<string, string> = {
   back_squat_anchor: 'core_anchor',
@@ -301,7 +327,7 @@ export function buildArmAnchorSession(
   if (!Array.isArray(anchor) || anchor.length === 0) return null;
   const exercises = anchor.map((a) => {
     const muscle = ANCHOR_MUSCLE[a.id] || 'core_anchor';
-    const max = Number(workMax[muscle] || workMax['default'] || 0);
+    const max = Number(workMax[muscle] || 0);
     const w = max > 0 ? Math.round(max * 0.75 * 2) / 2 : 0;
     const parsed = parseAnchorReps(a.reps);
     const sets = Math.max(1, Math.min(6, Math.round(Number(a.sets) || 3)));

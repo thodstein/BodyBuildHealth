@@ -72,14 +72,14 @@ export const ARM_MUSCLE_SG: Record<string, string[]> = {
   ulnar_deviators: ['ulnar_iso'],
   radial_deviators: ['radial_iso'],
   biceps_long: ['bicep_curl', 'hammer'],
-  biceps_short: ['bicep_curl', 'hammer'],
   brachioradialis: ['hammer', 'reverse_curl'],
 };
 
 /** Мышцы, которые физически покрываются одним упражнением семейства. */
 export const ARM_MUSCLE_SIBLINGS: Record<string, string[]> = {
-  biceps_long: ['biceps_short'],
-  biceps_short: ['biceps_long'],
+  // Legacy biceps_short канонизируется в biceps_long (arm-tendon-sets), отдельной
+  // планируемой мышцы нет — список соседей пуст.
+  biceps_long: [],
 };
 
 export const ARM_SESSION_TAG_LABEL: Record<string, string> = {

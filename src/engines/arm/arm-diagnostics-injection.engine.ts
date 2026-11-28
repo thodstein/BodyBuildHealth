@@ -13,8 +13,10 @@ import { doseForCauseV2, waveSetsFor, preventiveFor, roleLabel, shouldUseDoseV2 
 import type { ArmWeakCause } from './arm-weak-cause.engine';
 import { getArmLandmarks, tendonWeeklyLimit } from './arm-volume-landmarks.engine';
 import { getArmExercises } from '../../core/exercise-catalog-arm';
-import { armTendonSetForExercises, isArmTendonMuscle } from './arm-tendon-sets.engine';
+import { isArmTendonMuscle } from './arm-tendon-sets.engine';
 import { aggregateArmVolume, armWeeklyVolumeFor, sessionLimitsForArm } from './arm-volume.engine';
+import { armTendonBudgetFor } from './arm-tendon-budget.engine';
+import { rebalanceArmIndirectOverflow } from './arm-indirect-rebalance.engine';
 
 export interface ArmInjectionOpts {
   dayMap?: Record<string, string>; // weakPoint → sessionTag
@@ -176,21 +178,22 @@ function weightForExercise(exId: string, workMax: Record<string, number>, intens
     } catch {}
   }
   const low = exId.toLowerCase();
+  // 28.11.2026: `workMax.default` (масса тела из старого UI) больше не фолбэк —
+  // билдер его уже игнорирует, а мост без workMax получал вес ~0.6–0.8×BW.
   let base = 0;
   if (low.includes('wrist') || low.includes('riser') || low.includes('cup'))
-    base = Number(workMax['wrist_flexors'] || workMax['risers'] || workMax['default'] || 0);
-  else if (low.includes('pronation')) base = Number(workMax['pronators'] || workMax['default'] || 0);
-  else if (low.includes('supination')) base = Number(workMax['supinators'] || workMax['default'] || 0);
-  else if (low.includes('hammer') || low.includes('hook_drag'))
-    base = Number(workMax['brachialis'] || workMax['default'] || 0);
-  else if (low.includes('side')) base = Number(workMax['side_pressure'] || workMax['default'] || 0);
+    base = Number(workMax['wrist_flexors'] || workMax['risers'] || 0);
+  else if (low.includes('pronation')) base = Number(workMax['pronators'] || 0);
+  else if (low.includes('supination')) base = Number(workMax['supinators'] || 0);
+  else if (low.includes('hammer') || low.includes('hook_drag')) base = Number(workMax['brachialis'] || 0);
+  else if (low.includes('side')) base = Number(workMax['side_pressure'] || 0);
   else if (low.includes('lat_drag') || low.includes('row_strap') || low.includes('landmine'))
-    base = Number(workMax['back_pressure'] || workMax['default'] || 0);
+    base = Number(workMax['back_pressure'] || 0);
   else if (low.includes('rolling_thunder') || low.includes('apollon_axle') || low.includes('axle'))
-    base = Number(workMax['grip_support'] || workMax['default'] || 0);
+    base = Number(workMax['grip_support'] || 0);
   else if (low.includes('hub') || low.includes('plate_pinch') || low.includes('saxon') || low.includes('coc'))
-    base = Number(workMax['grip_pinch'] || workMax['grip_support'] || workMax['default'] || 0);
-  else base = Number(workMax['default'] || 0);
+    base = Number(workMax['grip_pinch'] || workMax['grip_support'] || 0);
+  else base = 0;
   if (!Number.isFinite(base) || base <= 0) return 0;
   return Math.round(base * intensityPct * 2) / 2;
 }
@@ -210,6 +213,7 @@ export function injectArmCorrections(
     skippedDup = 0,
     skippedHumerus = 0;
   const notes: string[] = [];
+  const injectedWeeks = new Set<number>();
   const uniq = [...new Set(weakPoints)].slice(0, 3) as ArmWeakPoint[];
   const allIdx = (copy.weeks || []).map((_, i) => i);
   const weekIdxs =
@@ -339,12 +343,17 @@ export function injectArmCorrections(
           continue;
         }
       }
-      // tendon budget check — только hard cap 26
-      const tendonSets = armTendonSetForExercises(week.sessions.flatMap((sess: any) => sess.exercises || [])).totalSets;
+      // tendon budget: лимит только на КОНДИЦИОНИРОВАНИЕ (холды/изометрия).
+      // Спортивные сеты (стол/пронация/кисть) в лимит не входят — модель §5 п.10.
+      const tendonBudget = armTendonBudgetFor(week.sessions.flatMap((sess: any) => sess.exercises || []) as any, level);
       const isTendon = Array.isArray(bio.weakMuscles) && bio.weakMuscles.some((m: string) => isArmTendonMuscle(m));
-      if (isTendon && tendonSets + addSets > 26) {
+      const addConditioning =
+        Number((dose as any).holdSeconds ?? corr.holdSeconds) > 0 || /iso|hold/i.test(String(exId));
+      if (isTendon && addConditioning && tendonBudget.conditioningSets + addSets > tendonBudget.limit) {
         skippedBudget++;
-        notes.push(`⊘ ${wp} → ${exId} tendon hard cap 26 (нед ${wi + 1}: сейчас ${tendonSets}+${addSets})`);
+        notes.push(
+          `⊘ ${wp} → ${exId} conditioning cap ${tendonBudget.limit} (нед ${wi + 1}: ${tendonBudget.conditioningSets}+${addSets})`,
+        );
         continue;
       }
       // session cap: хаб-инъекция — осознанная добавка коррекции, её лимит 8,
@@ -417,15 +426,21 @@ export function injectArmCorrections(
           'back_start',
           'back_drag',
         ].includes(wp),
-        isStatic: !!corr.holdSeconds,
-        holdSeconds: corr.holdSeconds,
+        isStatic: !!(dose.holdSeconds ?? corr.holdSeconds),
+        holdSeconds: dose.holdSeconds ?? corr.holdSeconds,
         tempoSpec: corr.tempo,
         movementPattern: catalogEx.movementPattern,
         substitutionGroup: corr.substitutionGroup,
         exerciseId: exId,
         equipment: catalogEx.equipment,
         loadMode:
-          catalogEx.equipment === 'bodyweight' ? 'bodyweight' : catalogEx.equipment === 'band' ? 'band' : 'tool',
+          catalogEx.equipment === 'bodyweight'
+            ? 'bodyweight'
+            : catalogEx.equipment === 'band'
+              ? 'band'
+              : Number(dose.holdSeconds ?? corr.holdSeconds) > 0 || /iso|hold/i.test(String(exId))
+                ? 'isometric'
+                : 'tool',
         provenance: 'diagnostic',
         provenanceSource: `arm-diagnostics:${exId}`,
         comment: `${bio.label} → ${corr.exercises.slice(0, 2).join('/')} @${Math.round(dose.intensityPct * 100)}%${dose.adjusted ? ` · доза: ${dose.note}` : ''}${(() => {
@@ -441,6 +456,7 @@ export function injectArmCorrections(
       finalSession.exercises.push(newEx);
       seenIds.add(`${exId}@${finalSession.sessionTag}`);
       injected++;
+      injectedWeeks.add(week.week);
       // 28.11.2026 (review): инъекция — осознанное действие пользователя с собственным
       // недельным бюджетом, поэтому её дозу не режем. Если сессия вышла за потолок
       // по времени — честно сообщаем, а не молча теряем сеты коррекции.
@@ -470,13 +486,32 @@ export function injectArmCorrections(
       ...(copy.rationale || []),
       `Арм-диагностика: инъецировано ${injected} коррекций (${uniq.join(', ')})`,
     ];
-    // пересчёт weeklyVolume для затронутых недель (единый источник с билдером)
+    // пересчёт недель после инъекции (единый источник с билдером)
     for (const wi of weekIdxs) {
       const week = copy.weeks[wi];
       if (!week || (week as any).deload) continue;
+      if (injectedWeeks.has(week.week)) {
+        // Инъекция идёт ПОСЛЕ финализатора: indirect-баланс её уже не видел.
+        // Гоняем ту же неделю тем же кодом (движок вынесен из arm-finalize),
+        // иначе коррекция молча оставляет effective-объём за MRV.
+        const scoped = { ...copy, weeks: [week] } as ArmPlan;
+        rebalanceArmIndirectOverflow(scoped, level, { protectDiagnostic: true });
+        // Tendon-бюджет тоже пересчитывается: инъекция могла добавить
+        // кондиционирование сверх эвристического лимита уровня.
+        const exercises = week.sessions.flatMap((s) => s.exercises);
+        if (!copy.tendonBudget) copy.tendonBudget = {};
+        const budget = armTendonBudgetFor(exercises as any, level);
+        copy.tendonBudget[week.week] = budget;
+        if (budget.overConditioning) {
+          if (!copy.safetyWarnings) copy.safetyWarnings = [];
+          const line = `Н${week.week}: ${budget.note}`;
+          if (!copy.safetyWarnings.includes(line)) copy.safetyWarnings.push(line);
+        }
+      }
       if (copy.weeklyVolume) copy.weeklyVolume[week.week] = armWeeklyVolumeFor([week as any]);
-      // Инъекция идёт ПОСЛЕ финализатора: indirect-баланс её уже не видел.
-      // Проверяем эффективный объём и честно сообщаем, если коррекция вывела мышцу за MRV.
+      if (!injectedWeeks.has(week.week)) continue;
+      // Честная строка — только если после ребаланса перегруз остался
+      // (резать уже нечего: прямые сеты на минимуме).
       try {
         const agg = aggregateArmVolume([week as any]);
         const over = Object.entries(agg)
@@ -486,7 +521,9 @@ export function injectArmCorrections(
           })
           .map(([m, v]) => `${m} ${Math.round(v.effectiveSets * 10) / 10}/${(copy as any).mrvByMuscle?.[m]}`);
         if (over.length) {
-          notes.push(`⚠ нед ${week.week}: коррекция вывела за MRV — ${over.join(', ')} (эффективный объём/кап)`);
+          notes.push(
+            `⚠ нед ${week.week}: после ребаланса остался effective-перегруз — ${over.join(', ')} (эффективный объём/кап)`,
+          );
         }
       } catch {
         /* проверка опциональна */

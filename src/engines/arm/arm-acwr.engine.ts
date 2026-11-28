@@ -4,8 +4,8 @@
  * D2: + per-muscle ACWR из дневника тренировок (нагрузка дня = сумма сетов),
  * parity BB `computePerMuscleACWR` + PL ACWR-зоны ok <1.3 / caution 1.3–1.5 / danger ≥1.5.
  */
-import { toDailyLoads, acuteChronicRatio } from '../pro/training-load.engine';
-import { localIsoDate } from '../../core/local-date';
+import { toDailyLoads, acuteChronicRatio, type DayLoad } from '../pro/training-load.engine';
+import { localIsoDate, shiftIsoDate, isIsoDate } from '../../core/local-date';
 import type { ArmPlan } from './arm-types';
 import { canonicalizeArmMuscle, isArmTendonMuscle } from './arm-tendon-sets.engine';
 import { armMuscleOfExercise } from './arm-diary-weak-detection.engine';
@@ -128,14 +128,24 @@ export function armDailyLoadsByMuscle(sessions: ArmAcwrDaySession[], referenceIs
 
 export function computeArmPerMuscleACWR(sessions: ArmAcwrDaySession[], referenceIso?: string): Record<string, ArmMuscleAcwr> {
   const out: Record<string, ArmMuscleAcwr> = {};
-  const loads = armDailyLoadsByMuscle(sessions, referenceIso);
+  const rawRef = String(referenceIso ?? '').slice(0, 10);
+  const refIso = isIsoDate(rawRef) ? rawRef : localIsoDate();
+  const loads = armDailyLoadsByMuscle(sessions, refIso);
   for (const [m, days] of Object.entries(loads)) {
-    const acuteDays = days.slice(0, 7);
-    const acute = acuteDays.reduce((a, b) => a + b, 0) / 7;
-    const chronic = days.reduce((a, b) => a + b, 0) / 28;
-    if (chronic <= 0) continue;
-    const ratio = Math.round((acute / chronic) * 100) / 100;
-    out[m] = { muscle: m, acute: Math.round(acute * 100) / 100, chronic: Math.round(chronic * 100) / 100, ratio, zone: armAcwrZoneFor(ratio) };
+    // 28.11.2026 было→стало: per-muscle ACWR считался вторым методом (средние за 7/28
+    // календарных дней) рядом с каноном training-load. Теперь ряд «сеты по дням»
+    // переводится в DayLoad и идёт через acuteChronicRatio (дефолт ewma_uncoupled).
+    // Пол 100 AU/день задан для sRPE-нагрузки; здесь load — сеты, поэтому floor=0.
+    const daily: DayLoad[] = [];
+    for (let age = 0; age < days.length; age++) {
+      const load = Number(days[age]);
+      if (!(load > 0)) continue;
+      daily.push({ date: shiftIsoDate(refIso, -age), load });
+    }
+    if (daily.length === 0) continue;
+    const r = acuteChronicRatio(daily, refIso, 7, 28, { chronicFloor: 0 });
+    if (!(r.chronic > 0)) continue;
+    out[m] = { muscle: m, acute: r.acute, chronic: r.chronic, ratio: r.ratio, zone: armAcwrZoneFor(r.ratio) };
   }
   return out;
 }

@@ -140,6 +140,8 @@ describe('W-AL UI: хаб армлифтинга', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '80' } });
+    // Аудит 2026-11: без согласия health-payload не уходит — явно даём его в тесте.
+    fireEvent.click(screen.getByLabelText(/Согласие на хранение данных здоровья/));
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
     expect(document.body.textContent).toContain('армлифтинг');
     expect(localStorage.getItem('he_training_planning_track')).toBe('arm');

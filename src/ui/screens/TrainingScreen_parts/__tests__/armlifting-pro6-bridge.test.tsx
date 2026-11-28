@@ -8,6 +8,8 @@ describe('PRO-6 M9: движение в мосте', () => {
     try { localStorage.clear(); } catch { /* noop */ }
     render(<ArmliftingDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText(/RT кг/), { target: { value: '100' } });
+    // Consent-гейт 2026-11: мост без согласия не пишет health-payload.
+    fireEvent.click(screen.getByLabelText(/Согласие на хранение данных здоровья/));
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
     const p = getPlannerApply();
     const lift = (p?.data as any)?.armLifting;
@@ -24,6 +26,8 @@ describe('PRO-6 M9: движение в мосте', () => {
     fireEvent.click(screen.getByText('Срыв с пола'));
     fireEvent.click(screen.getByText('Палец (большой)'));
     fireEvent.change(screen.getByLabelText(/Размах кисти см/), { target: { value: '19' } });
+    // Consent-гейт 2026-11: без согласия payload не покидает хаб.
+    fireEvent.click(screen.getByLabelText(/Согласие на хранение данных здоровья/));
     fireEvent.click(screen.getByText(/В Арм-конструктор/));
     const p = getPlannerApply();
     const lift = (p?.data as any)?.armLifting;

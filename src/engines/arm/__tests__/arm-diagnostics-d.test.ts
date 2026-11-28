@@ -18,11 +18,24 @@ describe('arm D2: per-muscle ACWR', () => {
     expect(m['pronators'].zone).toBe('danger');
     expect(m['pronators'].ratio).toBeGreaterThanOrEqual(1.5);
   });
-  it('умеренный рост → caution (4 vs 8 фоном)', () => {
-    const m = computeArmPerMuscleACWR([dSess(1, 'pronators', 4), dSess(10, 'pronators', 4), dSess(20, 'pronators', 4)]);
+  it('умеренный рост → caution (6×3 нед на фоне 4/нед)', () => {
+    // 28.11.2026: per-muscle ACWR переведён на канон EWMA (training-load.engine).
+    // Ровный фон 4 сета/нед + три недавние сессии по 6 → ratio ≈1.43 (caution).
+    const m = computeArmPerMuscleACWR([
+      dSess(1, 'pronators', 6),
+      dSess(3, 'pronators', 6),
+      dSess(5, 'pronators', 6),
+      dSess(8, 'pronators', 4),
+      dSess(12, 'pronators', 4),
+      dSess(16, 'pronators', 4),
+      dSess(20, 'pronators', 4),
+      dSess(24, 'pronators', 4),
+      dSess(27, 'pronators', 4),
+    ]);
     expect(m['pronators'].zone).toBe('caution');
   });
   it('ровно → ok; пусто → {}', () => {
+    // Старый фон 16 сетов даёт EWMA-ratio <1 (undertrained) — зона arm остаётся ok.
     const m = computeArmPerMuscleACWR([dSess(1, 'pronators', 4), dSess(10, 'pronators', 4), dSess(20, 'pronators', 4), dSess(27, 'pronators', 16)]);
     expect(m['pronators'].zone).toBe('ok');
     expect(computeArmPerMuscleACWR([])).toEqual({});

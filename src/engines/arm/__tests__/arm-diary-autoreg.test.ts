@@ -32,9 +32,9 @@ describe('arm-diary-autoreg (эпик G)', () => {
     expect(r.extraRestDays).toBeGreaterThan(0);
     expect(r.note).not.toContain('отдыха');
   });
-  it('ACWR-зоны', () => {
-    expect(armAcwrZone(20, 10)).toBe('danger');
-    expect(armAcwrZone(14, 10)).toBe('caution');
-    expect(armAcwrZone(10, 10)).toBe('ok');
+  it('ACWR-зоны по готовому ratio', () => {
+    expect(armAcwrZone(2)).toBe('danger');
+    expect(armAcwrZone(1.4)).toBe('caution');
+    expect(armAcwrZone(1)).toBe('ok');
   });
 });
