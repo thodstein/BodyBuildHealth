@@ -138,6 +138,23 @@ describe('Та-аудит UI', () => {
     expect(container.querySelector('[data-ss="ta-audit"]')).toBeNull();
   });
 
+  it('женский скрининг виден и без флагов (подсказки, не только жалобы)', () => {
+    const p = {
+      ...auditPlan(),
+      female: {
+        flags: [],
+        prompts: ['Восстановление: после 5×5 женщины восстанавливаются медленнее.'],
+        note: 'не диагноз',
+        source: 'PMID 30405436',
+      },
+    };
+    render(<TaAuditCards plan={p} />);
+    const text = document.body.textContent || '';
+    expect(text).toContain('Женский скрининг');
+    expect(text).toContain('без флагов');
+    expect(text).toContain('Восстановление');
+  });
+
   it('конструктор: новичок видит чек-лист готовности, женщина — скрининг', () => {
     render(<StrengthSportConstructor />);
     // params → уровень «Новичок»

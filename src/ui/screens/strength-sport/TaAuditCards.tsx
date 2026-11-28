@@ -156,14 +156,14 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
         </SectionCard>
       )}
 
-      {female && female.flags.length > 0 && (
+      {female && (
         <SectionCard
           icon="♀"
           title="Женский скрининг"
           subtitle="Подсказки, не диагноз"
           collapsible
           defaultOpen={false}
-          summary={`${female.flags.length} флаг(ов)`}
+          summary={female.flags.length ? `${female.flags.length} флаг(ов)` : 'без флагов'}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
             {female.prompts.slice(0, 4).map((p, i) => (

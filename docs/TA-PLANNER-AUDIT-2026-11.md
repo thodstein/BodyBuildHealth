@@ -21,7 +21,7 @@
 | Проверка | Было |
 |---|---|
 | `vitest src/engines/strength-sport` | 79 файлов / 1300 тестов, 0 падений |
-| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 16 файлов / 130 тестов, 0 падений |
+| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 17 файлов / 133 теста, 0 падений |
 | `tsc --noEmit` | 0 ошибок |
 | Детерминизм | план детерминирован при одинаковом входе |
 
@@ -254,10 +254,11 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 |---|---|
 | `npm run type-check` | 0 ошибок |
 | `vitest src/engines/strength-sport` | 84 файла / 1362 тестов, 0 падений |
-| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 16 файлов / 130 тестов, 0 падений |
+| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 17 файлов / 133 теста, 0 падений |
 | `npm run verify:apk-design` | OK (UI-маркеры не затронуты) |
 | Новый набор `ta-planner-audit-2026-11.test.ts` | 16 тестов: тяги, классика, 2 дня, faithful, делод-фаза, RIR, фронт-присед, rationale, стратегия, IWF-категории, Sinclair-кап, 20-кг правило |
 | `ta-pro-autoreg-youth-2026-11.test.ts` | 12 тестов: авторегуляция, youth-категории, разминка mock, заявки от прогноза |
+| `ta-real-pm-ui-2026-11.test.tsx` | 2 теста: реальный UI-прогон на ПМ — новичок/женщина/entry total 190/заявки от прогноза; полная готовность разблокирует классику |
 
 ---
 
@@ -295,5 +296,6 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 | 17 | Реестр/мёртвые поля | **отложено**: косметика, высокий churn в 32 файлах данных | — |
 | 18 | finalize/validateSync без синтетики | **сделано**: sets = факт, без клепаных подходов; faithful не ругается «cap 6» | `finalize.engine.ts`, `limits.ts` |
 | 19 | Youth-категории IWF | **сделано**: 13-17 лет — youth-шкала в отчёте и карточке попыток | `getIWFCategoryForAge` в `finalize.engine.ts` |
+| 20 | Реальный UI-прогон на ПМ | **сделано**: план на 150/125/180/85/105/60, женщина, entry total 190, projected attempts; найдено и исправлено скрытие female-карточки без флагов | `ta-real-pm-ui-2026-11.test.tsx`, `TaAuditCards.tsx` |
 
-Проверки после выполнения: `tsc --noEmit` — 0 ошибок; `vitest src/engines/strength-sport` — 84 файла / 1362 тестов; `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) — 16 файлов / 130 тестов; `verify:apk-design` — OK.
+Проверки после выполнения: `tsc --noEmit` — 0 ошибок; `vitest src/engines/strength-sport` — 84 файла / 1362 тестов; `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) — 17 файлов / 133 теста; `verify:apk-design` — OK.
