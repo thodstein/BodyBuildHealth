@@ -43,7 +43,7 @@ const DAYS = [
         ],
       },
       { name: 'Тяга блока', muscleGroup: 'back', targetSets: [{ weight: 60, reps: 12, rir: 3 }] },
-      { name: 'Разведения', muscleGroup: 'chest', targetSets: [{ weight: 12, reps: 15, rir: 2 }] },
+      { name: 'Разведения', muscleGroup: 'chest', targetSets: [{ weight: 12.5, reps: 15, rir: 2 }] },
     ],
   },
   {
@@ -102,6 +102,8 @@ describe('виджеты тренировки: один день плана', ()
     expect(workout.dayIndex).toBe(1);
     expect(training.planDays).toBe(3);
     expect(workout.planDays).toBe(3);
+    // Дробный вес (12.5 кг) доезжает до нативного «＋» без округления до 13.
+    expect(workout.exercises.find((ex) => ex.name === 'Разведения')?.weight).toBe(12.5);
 
     // Подписи описывают один и тот же день: 3 упражнения, 4 плановых подхода.
     expect(training.subtitle).toBe('3 упр. · 4 подх.');

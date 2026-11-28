@@ -1224,7 +1224,8 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
       plan: planEx ? formatPlanLine(planEx) : 'вне плана',
       done: sets.length,
       planned: planEx?.sets.length ?? sets.length,
-      weight: Math.max(0, Math.round(Number(last?.weightKg ?? firstTarget?.weight ?? 0))),
+      // Вес — до 0.1 кг: гантели/блины 12.5 не должны превращаться в 13 ещё в снапшоте.
+      weight: Math.max(0, Math.round(Number(last?.weightKg ?? firstTarget?.weight ?? 0) * 10) / 10),
       reps: Math.max(0, Math.round(Number(last?.reps ?? firstTarget?.reps ?? 0))),
       rir: snapshotRir,
       restSec: planEx?.restSec ?? 90,
