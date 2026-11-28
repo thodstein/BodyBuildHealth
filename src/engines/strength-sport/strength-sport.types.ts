@@ -34,6 +34,93 @@ export interface StrengthSportWorkMax {
   axlePress?: number;
 }
 
+/** Чек-лист IWF L1: готовность новичка к полным рывку/толчку. */
+export interface BeginnerReadinessInput {
+  powerClean?: boolean;
+  powerSnatch?: boolean;
+  powerJerk?: boolean;
+  snatchBalance?: boolean;
+  overheadSquat?: boolean;
+}
+export interface BeginnerReadinessResult {
+  assessed: boolean;
+  unlocked: boolean;
+  stage: 'power_only' | 'full';
+  missing: string[];
+  note: string;
+}
+
+/** Женский скрининг: только подсказки, без диагнозов и выдуманных порогов. */
+export interface FemaleScreenInput {
+  pelvicFloor?: boolean;
+  kneePain?: boolean;
+  shoulderPain?: boolean;
+  wristPain?: boolean;
+  menopause?: boolean;
+}
+export interface FemaleScreenResult {
+  flags: string[];
+  prompts: string[];
+  note: string;
+  source: string;
+}
+
+/** Предупреждение чекера соотношений лифтов (мягкое, без автокоррекции). */
+export interface StrengthSportLiftRatioWarning {
+  id: string;
+  label: string;
+  value: number;
+  band: [number, number];
+  text: string;
+  source: string;
+}
+/** Недельная сводка объёма/интенсивности (повторы классики, сеты, %-зоны). */
+export interface StrengthSportVolumeWeek {
+  week: number;
+  phase: string;
+  deload: boolean;
+  snatchReps: number;
+  cleanReps: number;
+  jerkReps: number;
+  squatSets: number;
+  pullSets: number;
+  totalSets: number;
+  avgPct: number | null;
+  pct70_80: number;
+  pct80_90: number;
+  pct90plus: number;
+  exposures90: number;
+}
+export interface StrengthSportVolumeAudit {
+  weeks: StrengthSportVolumeWeek[];
+  highWeeks: number[];
+  lowWeeks: number[];
+  note: string;
+}
+/** Прогноз пика и шумовая полоса прогресса. */
+export interface StrengthSportProgressForecast {
+  projectedMax: StrengthSportWorkMax;
+  totalRange: [number, number];
+  noisePct: number;
+  note: string;
+  source: string;
+}
+export interface StrengthSportMastersInfo {
+  ageGroup: string;
+  frequencyCap: number;
+  note: string;
+  source: string;
+}
+export interface StrengthSportMockMeet {
+  strategy: 'conservative' | 'balanced' | 'aggressive';
+  snatch: [number, number, number];
+  cleanJerk: [number, number, number];
+  total: number;
+  warnings: string[];
+  note: string;
+  snatchWarmup?: Array<{ pct: number; weight: number; reps: number }>;
+  cleanJerkWarmup?: Array<{ pct: number; weight: number; reps: number }>;
+}
 export interface StrengthSportInput {
   mode: StrengthSportMode;
   goal: StrengthSportGoal;
@@ -41,6 +128,15 @@ export interface StrengthSportInput {
   weeks: number;
   daysPerWeek: number; // 2-6
   workMax: StrengthSportWorkMax;
+  // Готовность новичка (IWF L1) и женский скрининг — только подсказки/гейт, не диагноз.
+  beginnerReadiness?: BeginnerReadinessInput;
+  femaleScreen?: FemaleScreenInput;
+  // Заявленный entry total для 20-кг правила IWF (пусто = сумма ПМ).
+  entryTotalKg?: number;
+  /** Заявки от прогноза пика (forecast), иначе от текущего ПМ. */
+  attemptsFromForecast?: boolean;
+  /** Зона HRV из дневника/хаба (advisory в авторегуляции). */
+  hrvZone?: string;
   // Профиль
   bodyweight?: number;
   sex?: 'male' | 'female';
@@ -142,6 +238,7 @@ export interface StrengthSportSession {
   day: number; // 1-индекс в неделе
   week: number;
   sessionTag: string; // snatch_day / clean_day / strength_day / overhead_day / event_day etc
+  date?: string; // локальная дата сессии (YYYY-MM-DD), если задан startDate
   character: 'тяж' | 'памп' | 'лёг';
   focus?: string;
   exercises: StrengthSportExercise[];
@@ -159,6 +256,14 @@ export interface StrengthSportWeek {
   totalTonnage?: number;
 }
 
+/** Слой авторегуляции: только советует, не меняет веса задним числом. */
+export interface StrengthSportAutoregulationInfo {
+  level: 'ok' | 'caution' | 'high';
+  flags: string[];
+  advice: string[];
+  note: string;
+  source: string;
+}
 export interface StrengthSportPlan {
   id: string;
   mode: StrengthSportMode;
@@ -173,6 +278,17 @@ export interface StrengthSportPlan {
   rationale: string[];
   volumeLandmarks?: any[];
   report?: any;
+  // PRO-аудит (Nov 2026): соотношения, объём/интенсивность, прогноз, гейты.
+  ratioWarnings?: StrengthSportLiftRatioWarning[];
+  volumeAudit?: StrengthSportVolumeAudit;
+  forecast?: StrengthSportProgressForecast;
+  readiness?: BeginnerReadinessResult;
+  masters?: StrengthSportMastersInfo;
+  female?: FemaleScreenResult;
+  mockMeet?: StrengthSportMockMeet | null;
+  autoregulation?: StrengthSportAutoregulationInfo;
+  attemptBasis?: 'current' | 'projected';
+  wlMeetPlan?: import('./strength-sport-attempts.engine').WLMeetPlan | null;
   inputSnapshot?: StrengthSportInput;
 }
 

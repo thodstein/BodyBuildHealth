@@ -42,6 +42,23 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
     description: 'Рывок → Толчок → Присед+Тяги. Классика 3×/нед для совместимости с внезальной нагрузкой.',
   },
   {
+    id: 'wl_2',
+    name: 'ТА 2×/нед — минимум',
+    mode: 'weightlifting',
+    rotationDays: 7, sessionsPerRotation: 2,
+    schedule: [
+      { kind: 'тренировка', character: 'тяж', sessionTag: 'snatch_day' },
+      { kind: 'отдых', character: null },
+      { kind: 'отдых', character: null },
+      { kind: 'тренировка', character: 'тяж', sessionTag: 'clean_day' },
+      { kind: 'отдых', character: null },
+      { kind: 'отдых', character: null },
+      { kind: 'отдых', character: null },
+    ],
+    level: ['beginner', 'intermediate', 'advanced', 'enhanced'],
+    description: 'Минимум 2×/нед: рывок+присед / толчок+фронт-присед. Для новичка и высокой внезальной нагрузки.',
+  },
+  {
     id: 'wl_4',
     name: 'ТА 4×/нед — расширенный',
     mode: 'weightlifting',

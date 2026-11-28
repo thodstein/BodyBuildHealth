@@ -9,23 +9,35 @@ import { sessionLimitsFor, validateSync } from './strength-sport-limits';
 import { calcDOTS, calcWilks, calcIPFGL } from '../pl-points.engine';
 import { outsideVolumeMultiplier } from '../outside-load.engine';
 import { validateContestPassports } from './strength-sport-passport.engine';
+import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 
-// Sinclair 2024 (IWF 01.06.2025) — обновлённые коэффициенты, fallback 2017 для сравнения.
-// Planner PRO P6: внешнего справочника Sinclair в проекте нет (pl-points = DOTS/Wilks/IPFGL) —
-// эта таблица остаётся каноном, дубли не заводим.
+// Sinclair: текущий цикл 01.01.2025-31.12.2028 (M. Poretti, Rev 1.0, 03.03.2025) —
+// это те же константы, что в strength-sport-ta-progress.engine.ts (один канон).
+// 2021-2024 и 2017 оставлены только для сравнения/истории. С 22.04.2026 IWF
+// официально ведёт GAMX + Robi; Sinclair — привычная метрика сравнения, не «текущий
+// официальный» показатель.
+export const SINCLAIR_2528 = {
+  male: { A: 0.700767819, b: 201.159 },
+  female: { A: 0.674107991, b: 163.918 },
+};
 export const SINCLAIR_2024 = {
   male: { A: 0.722762521, b: 193.609 },
   female: { A: 0.787004341, b: 153.757 },
 };
-export const SINCLAIR = SINCLAIR_2024;
+export const SINCLAIR_2017 = {
+  male: { A: 0.75194503, b: 175.508 },
+  female: { A: 0.783497476, b: 153.655 },
+};
+export const SINCLAIR = SINCLAIR_2528;
 // Robi points (IWF) — A_m 1000, B_m, C_m для сравнения
 export const ROBI_COEFF = {
   male: { A: 1000, B: 1.038, C: 0.009 },
   female: { A: 1000, B: 0.829, C: 0.011 },
 };
-export function calcSinclair(total: number, bw: number, sex: string, use2024 = true): number {
+export function calcSinclair(total: number, bw: number, sex: string, use2024 = false): number {
   if (total <= 0 || bw <= 0) return 0;
-  const s = (use2024 ? SINCLAIR_2024 : { male: { A: 0.751945030, b: 175.508 }, female: { A: 0.783497476, b: 153.655 } })[sex === 'female' ? 'female' : 'male'];
+  const s = (use2024 ? SINCLAIR_2024 : SINCLAIR_2528)[sex === 'female' ? 'female' : 'male'];
+  if (bw > s.b) return Math.round(total); // IWF: выше b коэффициент = 1
   const log = Math.log10(bw / s.b);
   const coeff = Math.pow(10, s.A * log * log);
   return Math.round(total * coeff);
@@ -38,22 +50,31 @@ export function calcRobi(total: number, bw: number, sex: string): number {
   return Math.round((c.A * total) / denom);
 }
 export function getIWFCategory(bw: number, sex: string): string {
-  // IWF 2025 новые категории (с 01.06.2025): M 60/65/71/79/88/94/110/110+, W 48/53/58/63/69/77/86/86+ (бюллетень IWF 2025)
-  const catsM = [60, 65, 71, 79, 88, 94, 110];
-  const catsF = [48, 53, 58, 63, 69, 77, 86];
+  // IWF senior/junior категории с 01.08.2026 (TCRR 2025 §1.2.1-1.2.2; IWF «Bodyweight
+  // categories for LA28», 03.11.2025): M 60/65/70/75/85/95/110/+110,
+  // W 49/53/57/61/69/77/86/+86. Набор 60/65/71/79/88/94/110 действовал
+  // 01.06.2025-31.07.2026 и устарел.
+  const catsM = [60, 65, 70, 75, 85, 95, 110];
+  const catsF = [49, 53, 57, 61, 69, 77, 86];
   const cats = sex === 'female' ? catsF : catsM;
   for (const c of cats) if (bw <= c) return `${c}`;
   return `+${cats[cats.length - 1]}`;
 }
-export function getMastersFactor(age: number): number {
-  if (!age || age < 35) return 1;
-  if (age < 40) return 1.02;
-  if (age < 45) return 1.05;
-  if (age < 50) return 1.09;
-  if (age < 55) return 1.14;
-  return 1.20;
-}
 
+/**
+ * Категория с учётом youth 13-17 (IWF TCRR 2025 §1.2.3-1.2.4):
+ * M 55/60/65/70/75/85/95/+95; W 45/49/53/57/61/69/77/+77.
+ * Взрослые/юниоры — обычная шкала getIWFCategory.
+ */
+export function getIWFCategoryForAge(bw: number, sex: string, age?: number | null): string {
+  const a = Number(age);
+  if (Number.isFinite(a) && a >= 13 && a <= 17) {
+    const cats = sex === 'female' ? [45, 49, 53, 57, 61, 69, 77] : [55, 60, 65, 70, 75, 85, 95];
+    for (const c of cats) if (bw <= c) return `${c}`;
+    return `+${cats[cats.length - 1]}`;
+  }
+  return getIWFCategory(bw, sex);
+}
 export interface FinalizeOptions {
   outsideLoad?: any;
 }
@@ -61,6 +82,10 @@ export interface FinalizeOptions {
 export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: FinalizeOptions): StrengthSportPlan {
   const warnings = [...(plan.validation?.warnings || [])];
   const errors = [...(plan.validation?.errors || [])];
+  // Дословный режим (cycleMode=faithful) обещает раскладку источника: не режем
+  // её финализатором. Раньше «faithful» всё равно ужимался до 50% среднего на
+  // делоде и до cap 5 сетов на упражнение (8x5 приседа в ss-ta-general-8 → 5x5).
+  const faithfulCycle = (plan.inputSnapshot as any)?.cycleMode === 'faithful';
 
   const onCourse = Array.isArray(plan.inputSnapshot?.peds) && (plan.inputSnapshot!.peds!.length>0);
   const lim = sessionLimitsFor(plan.level, plan.inputSnapshot?.trainingYears, onCourse);
@@ -68,15 +93,24 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     for (const sess of wk.sessions) {
       // P0-9: per-exercise cap enforce
       for (const ex of sess.exercises) {
-        if (ex.sets > lim.perExerciseCap) {
+        if (!faithfulCycle && ex.sets > lim.perExerciseCap) {
           warnings.push(`Нед ${wk.week} ${sess.sessionTag} ${ex.name}: ${ex.sets} > cap ${lim.perExerciseCap} — срезано.`);
           ex.sets = lim.perExerciseCap;
           ex.workSets = ex.workSets.slice(0, lim.perExerciseCap);
         }
         if (ex.workSets.length !== ex.sets) {
-          // не всегда warning — тихо синхронизируем если расхождение 1 сет из-за deload
-          ex.workSets = ex.workSets.slice(0, ex.sets);
-          while (ex.workSets.length < ex.sets) ex.workSets.push({ reps: 3, rir: 2, weight: ex.weight, pct: 75, tempo: ex.tempo, restSeconds: ex.restSeconds } as any);
+          if (ex.workSets.length > ex.sets) {
+            // Лишние сеты (deload/кап) — просто отрезаем.
+            ex.workSets = ex.workSets.slice(0, ex.sets);
+          } else if (ex.workSets.length > 0) {
+            // Раньше сюда добивались синтетические сеты (reps 3, RIR 2), и план
+            // печатал подходы, которых нет в раскладке. Теперь честно: sets = факт.
+            warnings.push(`Нед ${wk.week} ${sess.sessionTag} ${ex.name}: sets ${ex.sets} > workSets ${ex.workSets.length} — sets синхронизированы по факту (без синтетики).`);
+            ex.sets = ex.workSets.length;
+          } else {
+            warnings.push(`Нед ${wk.week} ${sess.sessionTag} ${ex.name}: нет ни одного workSet — упражнение снято.`);
+            ex.sets = 0;
+          }
         }
       }
       // P0-9: enforce maxSets — режем accessory первыми
@@ -147,7 +181,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
 
   // Deload — Helms: объём делода 45-50% среднего — enforce до 50% если перебор
   for (const wk of plan.weeksData) {
-    if (wk.deload) {
+    if (wk.deload && !faithfulCycle) {
       const avg = plan.weeksData.filter(w => !w.deload).reduce((s, w) => s + (w.totalSets || 0), 0) / Math.max(1, plan.weeksData.filter(w => !w.deload).length);
       if ((wk.totalSets || 0) > avg * 0.60) {
         warnings.push(`Делод нед ${wk.week}: объём ${wk.totalSets} > 60% среднего ${Math.round(avg)} — делод должен быть легче (Helms 45-50%).`);
@@ -215,6 +249,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     const lmDrag = getStrong(lvl,'drag');
     // PRO enforce: если перебор > MRV — режем accessory до MRV (как BB normalizeWeekMrv)
     const enforceCategory = (ids: string[], current: number, mrv: number, isLifts: boolean) => {
+      if (faithfulCycle) return; // дословный цикл: раскладку источника не режем (только предупреждаем)
       if (current <= mrv) return;
       let over = current - mrv;
       for (const sess of wk.sessions) {
@@ -560,6 +595,11 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     syncRepLabels();
   }
 
+  // Аудит объёма — ПОСЛЕ всех резок финализатора, иначе карточка показывает
+  // объём, которого в плане уже нет.
+  try {
+    plan.volumeAudit = auditVolumeAndIntensity(plan);
+  } catch { /* аудит необязателен */ }
   plan.validation = { ok: errors.length === 0, warnings: [...new Set(warnings)], errors };
   plan.rationale = [...plan.rationale, ...warnings.map(w => `⚠ ${w}`)];
   return plan;
@@ -571,8 +611,8 @@ export function buildStrengthSportReport(plan: StrengthSportPlan): string {
   if (plan.inputSnapshot?.focus) lines.push(`Фокус: ${plan.inputSnapshot.focus} · Методика: ${plan.inputSnapshot.methodology || 'compound_first'} · DUP: ${plan.inputSnapshot.dupMode || 'off'} · Техника: ${plan.inputSnapshot.intensityTech || 'none'}`);
   // P1/P3: Wilks/DOTS/IPF GL + Sinclair для ТА + IWF категория + Masters
   const bw = (plan.inputSnapshot as any)?.bodyweight as number | undefined;
-  const sex = (plan.inputSnapshot as any)?.sex as string | undefined;
   const age = (plan.inputSnapshot as any)?.age as number | undefined;
+  const sex = (plan.inputSnapshot as any)?.sex as string | undefined;
   if (typeof bw === 'number' && bw > 30) {
     const wm = plan.workMax || {};
     let total = 0;
@@ -585,10 +625,8 @@ export function buildStrengthSportReport(plan: StrengthSportPlan): string {
       const ipf = calcIPFGL(bw, total);
       if (plan.mode === 'weightlifting') {
         const sinclair = calcSinclair(total, bw, sex||'male');
-        const cat = getIWFCategory(bw, sex||'male');
-        const masters = getMastersFactor(age||0);
-        const sinM = Math.round(sinclair * masters);
-        lines.push(`Вес: ${bw}кг ${sex||''} кат. ${cat} · Тотал ~${total}кг · Sinclair ${sinclair}${masters!==1?` (Masters ${sinM})`:''} · DOTS ${dots} · Wilks ${wilks}`);
+        const cat = getIWFCategoryForAge(bw, sex||'male', age);
+        lines.push(`Вес: ${bw}кг ${sex||''} кат. ${cat} · Тотал ~${total}кг · Sinclair ${sinclair} · DOTS ${dots} · Wilks ${wilks}`);
       } else {
         lines.push(`Вес: ${bw}кг${sex?' '+sex:''} · Тотал ~${total}кг · DOTS ${dots} · Wilks ${wilks} · IPF GL ${ipf}`);
       }

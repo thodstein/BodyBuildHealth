@@ -18,13 +18,15 @@ import { isAxialLoadExerciseSS } from '../strength-sport-mobility';
 import { recommendStrengthSportPattern } from '../strength-sport-split-patterns';
 
 describe('PRO Phase6 P0 fixes', () => {
-  it('basePmFor snatch_pull -> deadlift not snatch', () => {
+  it('basePmFor snatch_pull -> % от рывка, не от становой (аудит 2026-11)', () => {
     const p = buildStrengthSportPlan({ mode:'weightlifting', goal:'strength', level:'intermediate', weeks:4, daysPerWeek:3, workMax:{ snatch:60, deadlift:120, backSquat:100 } } as any);
-    // snatch_pull should use deadlift 120, not snatch 60
-    // Find snatch_pull weight
+    // Тяга рывковая в ТА программируется в % от рывка (90-110%). Прежний тест
+    // закреплял расчёт от становой: при рывке 60 план давал тягу 90-110 кг
+    // (150-180% рывка). Это дефект, а не контракт — тест переписан.
     const pull = p.weeksData.flatMap(w=> w.sessions).flatMap(s=> s.exercises).find(e=> e.id==='snatch_pull' || e.id==='pause_pull');
     if (pull) {
-      expect(pull.weight).toBeGreaterThan(70); // not 60*0.75=45
+      expect(pull.weight).toBeGreaterThanOrEqual(40);
+      expect(pull.weight).toBeLessThanOrEqual(60 * 1.15);
     }
   });
   it('sessionLimitsFor скобки: beginner onCourse 5y -> 38 not 55', () => {
@@ -140,9 +142,9 @@ describe('PRO attempts', () => {
     expect(p?.attempts.opener).toBeGreaterThan(0);
     expect(p?.warmup.length).toBe(4);
   });
-  it('Sinclair 2024 differs from 2017', () => {
-    const s24 = calcSinclair(200, 81, 'male', true);
-    const s17 = calcSinclair(200, 81, 'male', false);
+  it('Sinclair 2021-2024 differs from 2025-2028', () => {
+    const s24 = calcSinclair(200, 81, 'male', true); // 2021-2024
+    const s17 = calcSinclair(200, 81, 'male', false); // 2025-2028 (текущий)
     expect(s24).not.toBe(s17);
   });
   it('Robi calculation', () => {

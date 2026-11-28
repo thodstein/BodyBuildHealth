@@ -8,7 +8,7 @@ import type { StrengthSportPlan } from '../../../engines/strength-sport/strength
 import type { OutsideLoad } from '../../../engines/outside-load.engine';
 import { buildStrengthSportReport } from '../../../engines/strength-sport/strength-sport-finalize.engine';
 import { buildStrengthPrintHtml, shareStrengthDigest, downloadStrengthIcs, downloadStrengthCsv, downloadStrengthXlsx } from '../../../engines/strength-sport/strength-sport-export';
-import { buildWLMeetPlan, wlAttemptRationale } from '../../../engines/strength-sport/strength-sport-attempts.engine';
+import { buildWLMeetPlan, wlAttemptRationale, WL_STRATEGY_PCT_LABEL } from '../../../engines/strength-sport/strength-sport-attempts.engine';
 import { buildSMEventPlan, smEventRationale, SM_STRATEGY_PCT } from '../../../engines/strength-sport/strength-sport-strongman-attempts.engine';
 import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event-types';
 import { TAPER_CESSATION_DAYS, cessationDaysFor, taperLengthDaysFor } from '../../../engines/strength-sport/strength-sport-taper.engine';
@@ -125,13 +125,18 @@ export const StrengthSportPlanView: React.FC<Props> = ({
       <SectionCard icon="🗓️" title="Gantt фаз" subtitle="Накопление · интенсификация · пик · taper 1-2нед перед стартом" collapsible defaultOpen={false} summary={`${plan.weeks} нед · ${ruCount(plan.weeksData.length, RU_BLOCKS)}`}>
         <StrengthGantt weeks={plan.weeksData} totalWeeks={plan.weeks} />
         <div style={{ fontSize:12, color: TEXT_3, background:'rgba(255,255,255,0.035)', padding:'10px 12px', borderRadius:12, border:'0.5px solid rgba(255,255,255,0.05)', lineHeight:1.5 }}>
-          Тапер <span style={{ color:'#30D158', fontWeight:700 }}>зелёный</span> 1-2 нед выносится отдельной фазой в Gantt. С датой старта работает <b>дат-тейпер</b>: per-event cessation (йок/камень/тяга 7-8 д, лог/фермер 5-6 д) + Winwood W-1 <b>×0.45 int ×0.50</b>, W-2 <b>×0.55 int ×0.75</b>; модель toro4 — мягче (<b>×0.65</b>). Без даты — внешний тапер <b>×0.55 → ×0.45</b>.</div>
+          Тапер <span style={{ color:'#30D158', fontWeight:700 }}>зелёный</span> 1-2 нед выносится отдельной фазой в Gantt. {plan.mode === 'weightlifting' ? <>С датой старта — дат-тейпер ТА: тяжёлая классика/приседы прекращаются за 4 дня, W-1 объём <b>×0.60</b> вес <b>×0.90</b>, W-2 <b>×0.70</b> / <b>×0.92</b> (WL_TAPER). Без даты — внешний тапер <b>×0.55 → ×0.45</b>.</> : <>С датой старта работает <b>дат-тейпер</b>: per-event cessation (йок/камень/тяга 7-8 д, лог/фермер 5-6 д) + Winwood W-1 <b>×0.45 int ×0.50</b>, W-2 <b>×0.55 int ×0.75</b>; модель toro4 — мягче (<b>×0.65</b>). Без даты — внешний тапер <b>×0.55 → ×0.45</b>.</>}</div>
       </SectionCard>
 
       {plan.mode === 'weightlifting' && (plan.workMax.snatch || 0) > 0 && (plan.workMax.cleanJerk || (plan.workMax as any).clean || 0) > 0 && (() => {
-        const meet = buildWLMeetPlan(plan.workMax.snatch as number, (plan.workMax.cleanJerk || (plan.workMax as any).clean) as number, 'balanced', { bodyweight, sex });
+        // Стратегия из сборки (раньше всегда 'balanced' — выбор пользователя игнорировался).
+        const wlStrategy = (((plan.inputSnapshot as any)?.contestStrategy || 'balanced') as 'conservative' | 'balanced' | 'aggressive');
+        const pctLabel = WL_STRATEGY_PCT_LABEL[wlStrategy] || WL_STRATEGY_PCT_LABEL.balanced;
+        const entryTotalKg = Number((plan.inputSnapshot as any)?.entryTotalKg) > 0 ? Number((plan.inputSnapshot as any).entryTotalKg) : undefined;
+        // Один канон: сначала план, который уже посчитал движок; иначе — тот же движок с теми же входами.
+        const meet = (plan as any).wlMeetPlan || buildWLMeetPlan(plan.workMax.snatch as number, (plan.workMax.cleanJerk || (plan.workMax as any).clean) as number, wlStrategy, { bodyweight, sex, entryTotalKg });
         return meet ? (
-          <div data-ss="attempts"><SectionCard icon="🏋️" title="Попытки ТА · IWF 1кг" subtitle={`Тотал ${meet.total}кг`} accent collapsible defaultOpen={false} summary={`Тотал ${meet.total}кг · 92/97/102%`}>
+          <div data-ss="attempts"><SectionCard icon="🏋️" title="Попытки ТА · IWF 1кг" subtitle={`Тотал ${meet.total}кг`} accent collapsible defaultOpen={false} summary={`Тотал ${meet.total}кг · ${pctLabel}`}>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
               <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">Тотал <Highlight color="#0a84ff">{meet.total}кг</Highlight></Badge>
               {meet.sinclair && <Badge color="#30d158" bg="rgba(48,209,88,0.10)" border="rgba(48,209,88,0.18)">Sinclair <Highlight color="#30d158">{meet.sinclair}</Highlight></Badge>}
@@ -142,18 +147,36 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               <div style={{ background:'rgba(255,255,255,0.035)', padding:'14px 16px', borderRadius:16, border:'0.5px solid rgba(255,255,255,0.07)' }}>
                 <div style={{ fontSize:13, fontWeight:700, color:'#fff', marginBottom:6, display:'flex', alignItems:'center', gap:8 }}>⚡️ Рывок <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">{meet.total? Math.round(meet.snatch.opener/meet.total*100)+'%' : ''}</Badge></div>
                 <div style={{ display:'flex', gap:8, flexWrap:'wrap', fontSize:15, fontVariantNumeric:'tabular-nums' }}><Highlight color="#30d158">{meet.snatch.opener}кг</Highlight><span style={{ color:TEXT_3 }}>→</span><Highlight color="#ff9f0a">{meet.snatch.second}кг</Highlight><span style={{ color:TEXT_3 }}>→</span><Highlight color="#ff3b30">{meet.snatch.third}кг</Highlight></div>
-                <div style={{ fontSize:12, color:TEXT_3, marginTop:6, lineHeight:1.5 }}>92% · 97% · 102% от ПМ</div>
+                <div style={{ fontSize:12, color:TEXT_3, marginTop:6, lineHeight:1.5 }}>{pctLabel} от ПМ</div>
               </div>
               <div style={{ background:'rgba(255,255,255,0.035)', padding:'14px 16px', borderRadius:16, border:'0.5px solid rgba(255,255,255,0.07)' }}>
                 <div style={{ fontSize:13, fontWeight:700, color:'#fff', marginBottom:6, display:'flex', alignItems:'center', gap:8 }}>🏋️ Толчок <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">{meet.total? Math.round(meet.cleanJerk.opener/meet.total*100)+'%' : ''}</Badge></div>
                 <div style={{ display:'flex', gap:8, flexWrap:'wrap', fontSize:15, fontVariantNumeric:'tabular-nums' }}><Highlight color="#30d158">{meet.cleanJerk.opener}кг</Highlight><span style={{ color:TEXT_3 }}>→</span><Highlight color="#ff9f0a">{meet.cleanJerk.second}кг</Highlight><span style={{ color:TEXT_3 }}>→</span><Highlight color="#ff3b30">{meet.cleanJerk.third}кг</Highlight></div>
-                <div style={{ fontSize:12, color:TEXT_3, marginTop:6, lineHeight:1.5 }}>92% · 97% · 102% от ПМ</div>
+                <div style={{ fontSize:12, color:TEXT_3, marginTop:6, lineHeight:1.5 }}>{pctLabel} от ПМ</div>
               </div>
             </div>
+            {meet.entryRuleWarning && <div style={{ fontSize:12, color:'#ff9f0a', background:'rgba(255,159,10,0.08)', padding:'8px 10px', borderRadius:10, border:'0.5px solid rgba(255,159,10,0.22)', marginBottom:8 }}>⚠ {meet.entryRuleWarning}</div>}
             <div style={{ fontSize:13, color:'#fff', background:'rgba(0,0,0,0.16)', padding:'12px 14px', borderRadius:14, border:'0.5px solid rgba(255,255,255,0.07)', lineHeight:1.5 }}>{wlAttemptRationale(meet).slice(0,3).map((t,i)=> <span key={i} style={{ marginRight:8 }}>{t.includes('кг') ? t.split(' ').map((w,j)=> /[0-9]/.test(w) ? <Highlight key={j} color="#0a84ff">{w}</Highlight> : w+' ') : t}</span>)}</div>
           </SectionCard></div>
         ) : null;
       })()}
+      {(plan as any).mockMeet ? (
+        <SectionCard icon="🏁" title="Mock-старт" subtitle="Симуляция 3+3, не реальный старт" collapsible defaultOpen={false} summary={`тотал ${(plan as any).mockMeet.total} кг`}>
+          <div style={{ display:'flex', gap:8, flexWrap:'wrap', fontSize:12 }}>
+            <Badge>Рывок <Highlight color="#30d158">{(plan as any).mockMeet.snatch.join(' / ')}</Highlight></Badge>
+            <Badge>Толчок <Highlight color="#30d158">{(plan as any).mockMeet.cleanJerk.join(' / ')}</Highlight></Badge>
+            <Badge>Тотал <Highlight color="#f59e0b">{(plan as any).mockMeet.total}</Highlight></Badge>
+          </div>
+          {((plan as any).mockMeet.snatchWarmup?.length || (plan as any).mockMeet.cleanJerkWarmup?.length) ? (
+            <div style={{ fontSize:10, color:TEXT_3, marginTop:4 }}>
+              Разминка: рывок {(plan as any).mockMeet.snatchWarmup?.map((w:any) => `${Math.round(w.pct*100)}%×${w.reps}`).join(' → ') || '—'}
+              {' · '}толчок {(plan as any).mockMeet.cleanJerkWarmup?.map((w:any) => `${Math.round(w.pct*100)}%×${w.reps}`).join(' → ') || '—'}
+            </div>
+          ) : null}
+          {((plan as any).mockMeet.warnings || []).slice(0,3).map((w:string, i:number) => <div key={i} style={{ fontSize:11, color:'#ff9f0a', marginTop:4 }}>⚠ {w}</div>)}
+          <div style={{ fontSize:10, color:TEXT_3, marginTop:4 }}>{(plan as any).mockMeet.note}</div>
+        </SectionCard>
+      ) : null}
       {(plan.inputSnapshot as any)?.contest?.events?.length ? (
         <SectionCard icon="🏆" title="Контест-пакет" subtitle={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${(plan.inputSnapshot as any).contestStrategy||'balanced'} · тапер ≈${taperLengthDaysFor(plan.mode, sex)}д`} strong collapsible defaultOpen={false} summary={`${ruCount((plan.inputSnapshot as any).contest.events.length, RU_EVENTS)} · ${(plan.inputSnapshot as any).contestStrategy||'balanced'}`}>
           <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>

@@ -147,8 +147,19 @@ export function taperDaysOutFor(competitionDate: string, sessionDateISO: string)
   } catch { return null; }
 }
 
-export function buildTaperRationale(weeks: number, competitionDate?: string): string[] {
+export function buildTaperRationale(weeks: number, competitionDate?: string, mode?: string): string[] {
   const lines: string[] = [];
+  // ТА: свой тейпер (Pritchard/IWF), а не стронговый Winwood — раньше в
+  // rationale ТА-плана печаталось «intensity 50% + йок/камень/тяга 7д».
+  if (mode === 'weightlifting') {
+    if (competitionDate) {
+      lines.push('Тейпер ТА: 10-14 дн до старта, объём −30…−40%, интенсивность 88-92% (Pritchard/IWF)');
+      lines.push('Cessation ТА: тяжёлая классика/приседы — за 4 дня; W-1 объём ×0.60, вес ×0.90 (WL_TAPER)');
+    } else if (weeks >= 8) {
+      lines.push('Тейпер ТА: W-2 объём 70% / вес 92%, W-1 объём 60% / вес 90% (WL_TAPER)');
+    }
+    return lines;
+  }
   if (competitionDate) {
     lines.push(`Taper Winwood: step 8.6д, vol -45.5% (−12.9%), cess 3.9д — последняя нед intensity 50%`);
     lines.push(`Cessation: йок/камень/тяга 7д, лог/фермер 5д, покрышка/броски 4д, сани 3д`);

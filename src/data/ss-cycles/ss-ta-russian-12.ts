@@ -40,7 +40,7 @@ function buildWeek(w: number): SSDaySpec[] {
     ),
     day('strength_day', deload ? 'лёг' : 'тяж',
       ex('back_squat', 'Присед со штангой (тяж)', 'legs', 1.2, [s(sq, sqReps, sqSets)]),
-      ex('deadlift', 'Становая тяга', 'back', 1.2, [s(Math.min(0.95, sq + 0.02), 3, deload ? 1 : 3)]),
+      ex('deadlift', 'Становая тяга', 'back', 1.2, [s(Math.min(0.95, sq + 0.02), 3, deload ? 1 : 3)], { base: 'backSquat' }),
       ex('snatch_pull', 'Рывковая тяга (сила)', 'olympic', 1.0, [s(Math.min(1.05, c + 0.25), 3, 3)], { role: 'accessory' }),
     ),
     day('technique_day', 'памп',
@@ -51,7 +51,7 @@ function buildWeek(w: number): SSDaySpec[] {
     ),
     day('pull_day', deload ? 'лёг' : 'тяж',
       ex('clean_pull', 'Толчковая тяга (сила)', 'olympic', 1.0, [s(pullPct, 3, deload ? 1 : 3)]),
-      ex('deficit_pull', 'Тяга с дефицита', 'olympic', 1.0, [s(Math.min(1.0, c + 0.15), 3, 3)], { role: 'accessory' }),
+      ex('deficit_pull', 'Тяга с дефицита', 'olympic', 1.0, [s(Math.min(1.0, c + 0.15), 3, 3)], { base: 'snatch', role: 'accessory' }),
       ex('back_squat', 'Присед (объём)', 'legs', 1.2, [s(Math.max(0.65, sq - 0.10), sqReps, deload ? 3 : 5)]),
     ),
   ];

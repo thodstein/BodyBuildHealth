@@ -38,6 +38,9 @@ import { getWL, getStrong } from '../../../engines/strength-sport/strength-sport
 import { isNativeApp } from '../../../core/app-platform';
 import { weightClassFor, weightClassLine, weightClassForInput, smWeightClassesFor, RPE_CAP_OPTIONS, SS_BLOCK_MODELS, DELOAD_VS_TAPER_NOTE, scoreCheckin, pushCheckin, loadCheckins, saveCheckins, progHashOf, autoDeloadEffective, type SsCheckin } from '../../../engines/strength-sport/strength-sport-planner-pro.engine';
 import { ROW, BTN, BTN_PRIMARY, BTN_SMALL, BTN_STRONG, INPUT, TEXT_2, ACCENT, ACCENT_STRONG, ACCENT_GRAD, STRONG_GRAD, SectionCard, Badge, InfoBanner, GroupHeading, ChipToggle, Field, Divider, Highlight, StrengthPopupSelect, StrengthPopupNumber, EventCard, LEVEL_RU, ZONE_RU, EQUIP_RU, MOBILITY_RU, MODE_RU, GOAL_RU, ruLabel } from './StrengthUI';
+import { TaAuditCards } from './TaAuditCards';
+import { TaReferencePanel } from './TaReferencePanel';
+import { mastersInfo } from '../../../engines/strength-sport/strength-sport-ta-masters.engine';
 import { BTN as T_BTN, BTN_GHOST as T_BTN_GHOST, BbRowSwitch, BbToggleChip, PlannerStepNav, usePlannerStepScroll, PLANNER_HEAD_BAR, PLANNER_HEAD_TITLE, PLANNER_STEP_NAV_WRAP, PLANNER_FLASH } from '../TrainingScreen_parts/training-ui';
 
 type Step = StrengthSportStep;
@@ -66,6 +69,8 @@ export const StrengthSportConstructor: React.FC = () => {
     sex, setSex, bodyweight, setBodyweight, age, setAge,
     competitionDate, setCompetitionDate, patternId, setPatternId,
     cycleId, setCycleId, cycleMode, setCycleMode, cycleConsent, setCycleConsent,
+    beginnerReadiness, setBeginnerReadiness, femaleScreen, setFemaleScreen, entryTotalKg, setEntryTotalKg,
+    attemptsFromForecast, setAttemptsFromForecast,
     annualCycleSel, setAnnualCycleSel,
     acwr, setAcwr, hrv, setHrv,
     lvpLift, setLvpLift, lvpPoints, setLvpPoints, lvpResult, setLvpResult,
@@ -229,6 +234,11 @@ export const StrengthSportConstructor: React.FC = () => {
       outsideLoad: outsideEnabled ? outside : null,
       equipment, injuries, mobilityRestrictions: mobility as any,
       sex, bodyweight, age,
+      beginnerReadiness: (beginnerReadiness && Object.keys(beginnerReadiness).length) ? beginnerReadiness : undefined,
+      femaleScreen: (femaleScreen && Object.keys(femaleScreen).length) ? femaleScreen : undefined,
+      entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
+      attemptsFromForecast: attemptsFromForecast || undefined,
+      hrvZone: (hrv as any)?.zone || undefined,
       competitionDate: competitionDate || undefined,
       startDate: localIsoDate(),
       acwr: acwr as any,
@@ -992,6 +1002,36 @@ export const StrengthSportConstructor: React.FC = () => {
             {(goal==='peaking' || competitionDate) && (
               <StrengthPopupSelect label="Тапер" value={String(taperWeeks)} onChange={v=> setTaperWeeks(Number(v))} options={[{id:'1',label:'1 неделя',desc:'объём −45%'},{id:'2',label:'2 недели',desc:'−35% → −55%'}]} />
             )}
+            {mode==='weightlifting' && (
+              <StrengthPopupSelect label="Стратегия попыток" value={contestStrategy} onChange={v=> setContestStrategy(v as any)} options={[{id:'conservative',label:'🛡️ Консерва',desc:'90/95/100%'},{id:'balanced',label:'⚖️ Баланс',desc:'92/97/102%'},{id:'aggressive',label:'🔥 Агрессив',desc:'93/98/102%'}]} />
+            )}
+            {mode==='weightlifting' && (
+              <Field label="Entry total (кг)"><input type="number" value={entryTotalKg} onChange={e=> setEntryTotalKg(e.target.value)} style={INPUT} placeholder="пусто = сумма ПМ" /></Field>
+            )}
+            {mode==='weightlifting' && (
+              <BbRowSwitch checked={attemptsFromForecast} onChange={setAttemptsFromForecast} icon="🎯" accent="#30d158" ariaLabel="Заявки от прогноза пика" title="Заявки от прогноза пика" desc="Иначе — от текущего ПМ" />
+            )}
+            {mode==='weightlifting' && level==='beginner' && (
+              <SectionCard icon="🎓" title="Готовность новичка (IWF L1)" subtitle="Полные рывок/толчок — после power-элементов" collapsible defaultOpen={false} summary={plan?.readiness ? (plan.readiness.stage==='full' ? 'классика разблокирована' : 'power/hang-блок') : 'не оценено'}>
+                <BbRowSwitch checked={!!beginnerReadiness?.powerClean} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), powerClean:v }))} icon="🏋️" accent="#30d158" ariaLabel="Power clean" title="Силовое взятие (power clean)" />
+                <BbRowSwitch checked={!!beginnerReadiness?.powerSnatch} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), powerSnatch:v }))} icon="🏋️" accent="#30d158" ariaLabel="Power snatch" title="Силовой рывок (power snatch)" />
+                <BbRowSwitch checked={!!beginnerReadiness?.powerJerk} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), powerJerk:v }))} icon="🏋️" accent="#30d158" ariaLabel="Power jerk" title="Силовой толчок (power jerk)" />
+                <BbRowSwitch checked={!!beginnerReadiness?.snatchBalance} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), snatchBalance:v }))} icon="⚖️" accent="#30d158" ariaLabel="Snatch balance" title="Рывковый баланс (snatch balance)" />
+                <BbRowSwitch checked={!!beginnerReadiness?.overheadSquat} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), overheadSquat:v }))} icon="🙆" accent="#30d158" ariaLabel="Overhead squat" title="Присед над головой (рекомендательно)" />
+                {plan?.readiness?.note && <div style={{ fontSize:11, color:'#fff', opacity:0.85 }}>{plan.readiness.note}</div>}
+              </SectionCard>
+            )}
+            {sex==='female' && (
+              <SectionCard icon="♀" title="Женский скрининг" subtitle="Подсказки, не диагноз" collapsible defaultOpen={false} summary={plan?.female?.flags?.length ? `${plan.female.flags.length} флаг(ов)` : 'без флагов'}>
+                <BbRowSwitch checked={!!femaleScreen?.pelvicFloor} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), pelvicFloor:v }))} icon="🩺" accent="#30d158" ariaLabel="Тазовое дно" title="Тазовое дно (скрининг)" />
+                <BbRowSwitch checked={!!femaleScreen?.kneePain} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), kneePain:v }))} icon="🦵" accent="#30d158" ariaLabel="Колено" title="Боль в колене" />
+                <BbRowSwitch checked={!!femaleScreen?.shoulderPain} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), shoulderPain:v }))} icon="🦾" accent="#30d158" ariaLabel="Плечо" title="Боль в плече" />
+                <BbRowSwitch checked={!!femaleScreen?.wristPain} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), wristPain:v }))} icon="✋" accent="#30d158" ariaLabel="Кисть" title="Боль в кисти" />
+                <BbRowSwitch checked={!!femaleScreen?.menopause} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), menopause:v }))} icon="🌡️" accent="#30d158" ariaLabel="Менопауза" title="Менопауза" />
+                {(plan?.female?.prompts || []).slice(0,3).map((pr, i) => <div key={i} style={{ fontSize:11, color:'#fff', opacity:0.85 }}>♀ {pr}</div>)}
+              </SectionCard>
+            )}
+            {(() => { const m = mastersInfo(age, sex); return m ? <InfoBanner tone="info">Masters {m.ageGroup} · частота ≤{m.frequencyCap}/нед</InfoBanner> : null; })()}
             {acwr && <InfoBanner tone={acwr.zone==='dangerous'?'warn': acwr.zone==='caution'?'warn':'info'}><Highlight color={acwr.zone==='dangerous'?'#ff3b30':acwr.zone==='caution'?'#ff9f0a':'#30d158'}>ACWR {acwr.ratio}</Highlight> · {ruLabel(ZONE_RU, acwr.zone)} {acwr.zone==='dangerous'?'— объём ×0.60, RIR+2': acwr.zone==='caution'?'— объём ×0.85, RIR+1':'— оптимум'}</InfoBanner>}
             {hrv && <InfoBanner tone={hrv.zone==='dangerous'?'warn': hrv.zone==='caution'?'warn':'info'}><Highlight color={hrv.zone==='dangerous'?'#ff3b30':hrv.zone==='caution'?'#ff9f0a':'#30d158'}>HRV {hrv.ewma ?? hrv.last} мс</Highlight> · {hrv.zone} · mean {hrv.mean}±{hrv.sd}</InfoBanner>}
             {(() => {
@@ -1005,7 +1045,8 @@ export const StrengthSportConstructor: React.FC = () => {
             <button onClick={pullFromProfile} style={{ ...BTN, flex:1 }}>⟡ Из профиля</button>
           </SectionCard>
 
-          <SectionCard icon="🏆" title="Стронг-PRO" subtitle="Класс · хват · RPE-cap · модель" collapsible defaultOpen={false} summary={`${mode === 'strongman' ? (weightClass || weightClassFor(bodyweight, sex as any)) + ' · ' : ''}RPE≤${rpeCap} · ${blockModel}`}>
+          <SectionCard icon="🏆" title="Стронг-PRO" subtitle="Класс · хват · RPE-cap · модель" collapsible defaultOpen={false} summary={cycleId ? 'не применяется к циклу' : `${mode === 'strongman' ? (weightClass || weightClassFor(bodyweight, sex as any)) + ' · ' : ''}RPE≤${rpeCap} · ${blockModel}`}>
+            {!cycleId ? (<>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
               {mode === 'strongman' && <StrengthPopupSelect label="Весовая" value={weightClass || weightClassFor(bodyweight, sex as any)} onChange={v=> setWeightClass(v)} options={[{id:'',label:`Авто (${weightClassFor(bodyweight, sex as any)})`}, ...smWeightClassesFor(sex as any).filter(c=>c.id!=='open').map(c=>({id:c.id,label:c.label})), {id:'open',label:'Open'}]} />}
               <StrengthPopupSelect label="Хват становой" value={deadliftGrip} onChange={v=> setDeadliftGrip(v as any)} options={[{id:'overhand',label:'Верхний'},{id:'straps',label:'Лямки'},{id:'mixed',label:'Разнохват'}]} />
@@ -1019,6 +1060,7 @@ export const StrengthSportConstructor: React.FC = () => {
             <BbRowSwitch checked={conditioningDay} onChange={setConditioningDay} icon="🏃" accent="#30d158" ariaLabel="Отдельный cond_day (стронг GPP)"
               title="Отдельный cond_day" desc="стронг GPP" />
             <div style={{ fontSize:10, color:'#fff', opacity:0.85 }}>{DELOAD_VS_TAPER_NOTE}</div>
+            </>) : (<div style={{ fontSize:11, color:'#fff', background:'rgba(255,255,255,0.04)', padding:'7px 10px', borderRadius:9 }}>Эти настройки не применяются к выбранному циклу — они для параметрической сборки.</div>)}
           </SectionCard>
 
           <SectionCard icon="🏋️" title="Рабочие максимумы" subtitle="Олимпийка + сила · стронг — ниже" collapsible defaultOpen={false} summary={`${(['backSquat','frontSquat','deadlift','snatch','cleanJerk','overheadPress'] as const).filter(k => ((workMax as any)[k] || 0) > 0).length}/6 ПМ`} status={(['backSquat','frontSquat','deadlift','snatch','cleanJerk','overheadPress'] as const).some(k => ((workMax as any)[k] || 0) > 0) ? 'ok' : undefined}>
@@ -1443,6 +1485,8 @@ export const StrengthSportConstructor: React.FC = () => {
       )}
 
       {step === 'plan' && plan && (
+        <>
+        <TaAuditCards plan={plan} />
         <StrengthSportPlanView
           plan={plan}
           mode={mode}
@@ -1473,6 +1517,8 @@ export const StrengthSportConstructor: React.FC = () => {
           onBuildSeason={handleBuildSeason}
           onBuildAnnualFromCycles={handleBuildAnnualFromCycles}
         />
+        <TaReferencePanel />
+        </>
       )}
       {step === 'plan' && plan && renderNavRow('split', 'quality')}
       {step === 'plan' && !plan && (

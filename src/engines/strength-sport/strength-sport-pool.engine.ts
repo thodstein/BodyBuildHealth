@@ -96,12 +96,26 @@ export function gentleFactor(id: string, injuries: any[]|undefined): number {
 }
 
 export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number {
-  if (['snatch_pull','pause_pull','deficit_pull','clean_pull'].includes(id)) return wm.deadlift || 120;
+  // Тяги классики считаются от ПМ СВОЕГО движения: в ТА-циклах рывковая тяга
+  // задаётся 85-110% от рывка, толчковая — от толчка. Раньше обе уходили в
+  // `wm.deadlift`, и при рывке 100 кг план выдавал тягу 185-220 кг (а без
+  // введённой становой — 120×pct). Это была ошибка чтения данных цикла:
+  // «тяги 90-110% от классики» превращались в «% от становой».
+  if (id === 'snatch_pull') return wm.snatch || 60;
+  if (id === 'clean_pull') return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
+  // Безликие тяги (пауза/дефицит) не привязаны к классике — остаются от тяги.
+  if (id === 'pause_pull' || id === 'deficit_pull') return wm.deadlift || 120;
   if (id.includes('pull') && (id.includes('snatch') || id.includes('clean') || id.includes('deficit') || id.includes('pause'))) return wm.deadlift || 120;
   if (['snatch','hang_snatch','power_snatch','high_hang_snatch','muscle_snatch','deficit_snatch','block_snatch','pause_snatch','snatch_balance','overhead_squat_v2'].includes(id) || id.includes('snatch')) return wm.snatch || 60;
-  if (['clean_and_jerk','hang_clean','power_clean','muscle_clean','deficit_clean','block_clean','low_block_clean','pause_clean','push_jerk','split_jerk','pause_jerk','front_squat_clean_grip','jerk_dip','jerk_recovery','behind_neck_jerk'].includes(id) || id.includes('clean') || id.includes('jerk')) return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
-  if (['squat','back_squat','front_squat','hack_squat','front_squat_clean_grip','pause_squat','tempo_squat','overhead_squat_v2'].includes(id) || id.includes('squat')) return wm.backSquat || wm.frontSquat || 100;
+  if (['clean_and_jerk','hang_clean','power_clean','muscle_clean','deficit_clean','block_clean','low_block_clean','pause_clean','push_jerk','split_jerk','pause_jerk','jerk_dip','jerk_recovery','behind_neck_jerk'].includes(id) || id.includes('clean') || id.includes('jerk')) return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
+  // front_squat_clean_grip — фронт-присед, а не взятие: раньше он попадал в
+  // ветку clean (выше) и считался от толчка, занижая фронт-присед на ~20-25%.
+  // front squat имеет СВОЙ ПМ в UI: раньше он игнорировался (брался backSquat),
+  // и введённый фронт-присед не влиял ни на один вес плана.
+  if (id === 'front_squat' || id === 'front_squat_clean_grip') return wm.frontSquat || wm.backSquat || 100;
+  if (['squat','back_squat','hack_squat','pause_squat','tempo_squat','overhead_squat_v2'].includes(id) || id.includes('squat')) return wm.backSquat || wm.frontSquat || 100;
   if (['deadlift','sumo_dl','axle_deadlift','rdl','deficit_pull','pause_pull'].includes(id) || id.includes('deadlift')) return wm.deadlift || 120;
+  // Strongman event-specific max (PRO): отдельный ввод, не фоллбэк через deadlift
   if (id === 'yoke_walk') return (wm as any).yokeWalk || wm.deadlift || 180;
   if (id === 'farmers_walk_heavy' || id === 'zercher_carry' || id === 'frame_carry' || id === 'husafell_carry' || id === 'sandbag_carry' || id === 'conan_wheel' || id === 'shield_carry' || id === 'duck_walk') return (wm as any).farmersWalk || (wm as any).frameCarry || wm.deadlift || 140;
   if (id === 'atlas_stone_load' || id === 'atlas_stone_over_bar' || id === 'natural_stone_shoulder' || id === 'stone_lift' || id === 'sandbag_shoulder' || id === 'sandbag_load' || id === 'sandbag_over_bar' || id === 'keg_over_bar' || id === 'keg_load') return (wm as any).atlasStone || (wm as any).sandbagLoad || wm.deadlift || 100;

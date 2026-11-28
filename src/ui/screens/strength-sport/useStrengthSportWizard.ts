@@ -62,6 +62,11 @@ export function useStrengthSportWizard() {
   // P1: согласие на daily-max теперь персистится. Раньше утекало при перезагрузке —
   // пользователь снова упирался в гейт болгарского цикла, хотя уже соглашался.
   const [cycleConsent, setCycleConsent] = useState<boolean>(() => { try { return localStorage.getItem('he_ss_cycle_consent_v1') === '1'; } catch { return false; } });
+  // PRO-аудит Nov 2026: готовность новичка, женский скрининг, entry total (20-кг правило).
+  const [beginnerReadiness, setBeginnerReadiness] = useState<StrengthSportInput['beginnerReadiness']>(() => { try { const raw = localStorage.getItem('he_ss_beginner_ready_v1'); return raw ? JSON.parse(raw) : {}; } catch { return {}; } });
+  const [femaleScreen, setFemaleScreen] = useState<StrengthSportInput['femaleScreen']>(() => { try { const raw = localStorage.getItem('he_ss_female_screen_v1'); return raw ? JSON.parse(raw) : {}; } catch { return {}; } });
+  const [entryTotalKg, setEntryTotalKg] = useState<string>(() => { try { return localStorage.getItem('he_ss_entry_total_v1') || ''; } catch { return ''; } });
+  const [attemptsFromForecast, setAttemptsFromForecast] = useState<boolean>(() => { try { return localStorage.getItem('he_ss_attempts_forecast_v1') === '1'; } catch { return false; } });
   // Ручной выбор циклов для годовой сборки (null = авто топ-3), персист
   const [annualCycleSel, setAnnualCycleSel] = useState<string[] | null>(() => {
     try {
@@ -243,6 +248,10 @@ export function useStrengthSportWizard() {
   useEffect(() => { try { if (cycleId) localStorage.setItem('he_ss_cycle_v1', cycleId); else localStorage.removeItem('he_ss_cycle_v1'); } catch {} }, [cycleId]);
   useEffect(() => { try { localStorage.setItem('he_ss_cycle_mode_v1', cycleMode); } catch {} }, [cycleMode]);
   useEffect(() => { try { if (cycleConsent) localStorage.setItem('he_ss_cycle_consent_v1', '1'); else localStorage.removeItem('he_ss_cycle_consent_v1'); } catch {} }, [cycleConsent]);
+  useEffect(() => { try { localStorage.setItem('he_ss_beginner_ready_v1', JSON.stringify(beginnerReadiness || {})); } catch {} }, [beginnerReadiness]);
+  useEffect(() => { try { localStorage.setItem('he_ss_female_screen_v1', JSON.stringify(femaleScreen || {})); } catch {} }, [femaleScreen]);
+  useEffect(() => { try { if (entryTotalKg) localStorage.setItem('he_ss_entry_total_v1', entryTotalKg); else localStorage.removeItem('he_ss_entry_total_v1'); } catch {} }, [entryTotalKg]);
+  useEffect(() => { try { localStorage.setItem('he_ss_attempts_forecast_v1', attemptsFromForecast ? '1' : '0'); } catch {} }, [attemptsFromForecast]);
   // Ранжирование интернет-циклов под текущие параметры (селектор ss-cycles)
   const rankedCycles = useMemo(() => {
     try {
@@ -300,6 +309,8 @@ export function useStrengthSportWizard() {
     sex, setSex, bodyweight, setBodyweight, age, setAge,
     competitionDate, setCompetitionDate, patternId, setPatternId,
     cycleId, setCycleId, cycleMode, setCycleMode, cycleConsent, setCycleConsent,
+    beginnerReadiness, setBeginnerReadiness, femaleScreen, setFemaleScreen, entryTotalKg, setEntryTotalKg,
+    attemptsFromForecast, setAttemptsFromForecast,
     annualCycleSel, setAnnualCycleSel,
     acwr, setAcwr, hrv, setHrv,
     lvpLift, setLvpLift, lvpPoints, setLvpPoints, lvpResult, setLvpResult,

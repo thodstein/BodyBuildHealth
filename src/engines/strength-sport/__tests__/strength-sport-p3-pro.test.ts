@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
-import { calcSinclair, getIWFCategory, getMastersFactor } from '../strength-sport-finalize.engine';
+import { calcSinclair, getIWFCategory } from '../strength-sport-finalize.engine';
 import { buildPhaseDistribution } from '../strength-sport-progression';
 import { getExerciseById } from '../../../core/exercise-catalog';
 
@@ -16,18 +16,12 @@ describe('P3 Sinclair/IWF/masters', () => {
     expect(m).not.toBe(f);
   });
   it('IWF categories', () => {
-    expect(getIWFCategory(80, 'male')).toBe('88');
-    expect(getIWFCategory(95, 'male')).toBe('110');
-    expect(getIWFCategory(45, 'female')).toBe('48');
+    expect(getIWFCategory(80, 'male')).toBe('85');
+    expect(getIWFCategory(95, 'male')).toBe('95');
+    expect(getIWFCategory(45, 'female')).toBe('49');
     expect(getIWFCategory(90, 'female')).toBe('+86');
     expect(getIWFCategory(110, 'male')).toBe('110');
     expect(getIWFCategory(111, 'male')).toBe('+110');
-  });
-  it('Masters factor', () => {
-    expect(getMastersFactor(30)).toBe(1);
-    expect(getMastersFactor(37)).toBe(1.02);
-    expect(getMastersFactor(42)).toBe(1.05);
-    expect(getMastersFactor(57)).toBe(1.20);
   });
   it('report contains Sinclair for weightlifting', () => {
     const p = buildStrengthSportPlan({ mode:'weightlifting', goal:'strength', level:'intermediate', weeks:4, daysPerWeek:3, workMax:{ snatch:90, cleanJerk:110 }, bodyweight:81, sex:'male', age:37 } as any);

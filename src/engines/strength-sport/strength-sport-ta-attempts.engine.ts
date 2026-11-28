@@ -1,15 +1,17 @@
 /**
  * strength-sport-ta-attempts.engine.ts — ПОПЫТКИ ТА НА СТАРТ (E12 PRO-v2, W1 PRO-v3)
  *
- * Заявка → 90/96/102% (conservative 0.97 / balanced 1.0 / aggressive 1.03 —
- * parity с contest-simulator), readiness-флаг: просадка пика >0.15 м/с
- * на стандарте → −2.5кг к заявке (PoinT GO 2026). SnatchTh из FvR (±1.5кг, Sandau)
- * используется как база заявки рывка.
+ * Канон попыток один: WL_STRATEGY_PCT / wlAttemptsFor из strength-sport-attempts.engine
+ * (balanced 92/97/102%, шаг 1 кг). Здесь остаётся только readiness-флаг: просадка
+ * пика >0.15 м/с на стандарте → −2.5кг к заявке (PoinT GO 2026). SnatchTh из FvR
+ * (±1.5кг, Sandau) используется как база заявки рывка.
  * W1: MVT-прогноз несёт ошибку, растущую с мастерством (пропорциональный bias +
  * гетероскедастичность, PMC 2025) → каждая заявка идёт с полосой ±bandKg
  * (intermediate и ниже ±2.5, advanced+ ±3.5).
  * Чистый движок, без UI/storage.
  */
+
+import { wlAttemptsFor, WL_STRATEGY_PCT_LABEL } from './strength-sport-attempts.engine';
 
 export type TAStrategy = 'conservative' | 'balanced' | 'aggressive';
 
@@ -39,8 +41,6 @@ export function attemptBandKg(level?: string | null): number {
   return l === 'advanced' || l === 'elite' || l === 'enhanced' ? 3.5 : 2.5;
 }
 
-const STRAT_MULT: Record<TAStrategy, number> = { conservative: 0.97, balanced: 1.0, aggressive: 1.03 };
-
 /** Округление заявки вниз до 1кг (минимальный блин ТА). */
 export function roundDownKg(v: number): number {
   return Math.floor(v);
@@ -49,27 +49,26 @@ export function roundDownKg(v: number): number {
 export function planTAAttempts(input: TAAttemptInput): TAAttemptPlan | null {
   const base = input.declaredMaxKg;
   if (base == null || !Number.isFinite(base) || base <= 0) return null;
-  const strategy: TAStrategy = input.strategy === 'conservative' || input.strategy === 'aggressive' ? input.strategy : 'balanced';
-  const mult = STRAT_MULT[strategy];
+  const strategy: TAStrategy =
+    input.strategy === 'conservative' || input.strategy === 'aggressive' ? input.strategy : 'balanced';
   let readinessCut = false;
   let readinessNote: string | null = null;
-  const std = input.peakVelStandard, today = input.peakVelToday;
+  const std = input.peakVelStandard,
+    today = input.peakVelToday;
   if (std != null && today != null && Number.isFinite(std) && Number.isFinite(today) && std > 0 && today > 0) {
     if (std - today > 0.15) {
       readinessCut = true;
       readinessNote = `Пик просел на ${Math.round((std - today) * 100) / 100} м/с (>0.15) — готовность низкая, −2.5кг к заявке`;
     }
   }
-  const adj = base * mult - (readinessCut ? 2.5 : 0);
-  const attempts: [number, number, number] = [
-    roundDownKg(adj * 0.9),
-    roundDownKg(adj * 0.96),
-    roundDownKg(adj * 1.02),
-  ];
+  // Один канон ТА: проценты/округление берутся из wlAttemptsFor, не дублируются здесь.
+  const declaredAfterReadiness = base - (readinessCut ? 2.5 : 0);
+  const set = wlAttemptsFor(declaredAfterReadiness, strategy);
+  const attempts: [number, number, number] = [set.opener, set.second, set.third];
   const bandKg = attemptBandKg(input.level);
   const rationale = [
-    `Заявка ${base}кг × ${strategy} ${mult} ${readinessCut ? '− 2.5кг readiness' : ''} → ${attempts[0]}/${attempts[1]}/${attempts[2]} (±${bandKg})`,
-    'Опener 90% — гарантированный подход; второй 96% — рабочий; третий 102% — рекорд.',
+    `Заявка ${base}кг → ${strategy} ${WL_STRATEGY_PCT_LABEL[strategy]}${readinessCut ? ' − 2.5кг readiness' : ''} → ${attempts[0]}/${attempts[1]}/${attempts[2]} (±${bandKg})`,
+    'Balanced 92/97/102 — канон (IWF шаг 1кг); conservative/aggressive выбираются в плане.',
     `Полоса ±${bandKg}кг: MVT-оценка, ошибка растёт с мастерством (PMC 2025).`,
   ];
   return { baseKg: base, attempts, readinessCut, readinessNote, bandKg, rationale };
@@ -90,7 +89,7 @@ export function planTAAttempts(input: TAAttemptInput): TAAttemptPlan | null {
  *    но терпимее, оптимум ≈9–11 кг;
  *  - у обоих полов 3-я попытка стабильно ХУЖЕ 2-й.
  *
- * ЧТО СДЕЛАНО: лестница заявок — фиксированные проценты (0.90/0.96/1.02), то есть прыжок = 6% от базы
+ * ЧТО СДЕЛАНО: лестница заявок — канон wlAttemptsFor (0.92/0.97/1.02), то есть прыжок = 5% от базы
  * ПРИ ЛЮБОМ ВЕСЕ. В карточке попыток теперь видно фактические прыжки в кг + оговорка.
  *
  * ЧТО НЕ СДЕЛАНО (осознанно): полосы 5–20 / ≤8 / <10 / ≤4 / 9–11 кг НЕ проверяются кодом. Эти
@@ -104,7 +103,9 @@ export function planTAAttempts(input: TAAttemptInput): TAAttemptPlan | null {
 export function taTotalsJumpNote(attempts: [number, number, number]): string {
   const j1 = attempts[1] - attempts[0];
   const j2 = attempts[2] - attempts[1];
-  return `Прыжки ${j1} и ${j2} кг — лестница считается процентами от базы, величина прыжка в процентах одинакова `
-    + 'при любом весе. Ориентир по данным IPF (6 979 соревнований) есть только для одиночных видов, '
-    + 'для ТОТАЛОВ калибровки нет; у обоих полов 3-я попытка в среднем хуже 2-й (PMID 41160036).';
+  return (
+    `Прыжки ${j1} и ${j2} кг — лестница считается процентами от базы, величина прыжка в процентах одинакова ` +
+    'при любом весе. Ориентир по данным IPF (6 979 соревнований) есть только для одиночных видов, ' +
+    'для ТОТАЛОВ калибровки нет; у обоих полов 3-я попытка в среднем хуже 2-й (PMID 41160036).'
+  );
 }

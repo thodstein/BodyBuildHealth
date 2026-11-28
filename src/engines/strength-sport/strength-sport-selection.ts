@@ -97,8 +97,8 @@ export function filterByTier(pool: string[], level: string, allowExotic?: boolea
   let out = [...pool];
   if (!allowExotic) {
     if (level === 'beginner') {
-      // beginner WL: только power/muscle, без классики и блоков
-      out = out.filter(id => !['snatch','clean_and_jerk','snatch_balance','deficit_snatch','block_snatch','pause_snatch','high_hang_snatch','deficit_clean','block_clean','low_block_clean','pause_clean','pause_jerk','atlas_stone_over_bar','conan_wheel','truck_pull','viking_press','natural_stone_shoulder'].includes(id));
+      // beginner WL: классика разрешена (техника с лёгким весом), срезаны только сложные вариации (блоки/дефицит/паузы)
+      out = out.filter(id => !['snatch_balance','deficit_snatch','block_snatch','pause_snatch','high_hang_snatch','deficit_clean','block_clean','low_block_clean','pause_clean','pause_jerk','atlas_stone_over_bar','conan_wheel','truck_pull','viking_press','natural_stone_shoulder'].includes(id));
       // но оставляем хотя бы одно если всё вырезано — power_snatch/muscle_snatch
       if (out.length === 0) out = pool.filter(id => ['power_snatch','muscle_snatch','power_clean','muscle_clean','hang_snatch','hang_clean'].includes(id));
     }
@@ -146,9 +146,14 @@ export function selectDiverse(pool: string[], tag: string, count: number, favori
     const lb = (id:string)=> ['rdl','snatch_pull','clean_pull','bulgarian','cossack','overhead_squat','snatch_balance','deficit'].some(k=> id.includes(k)) ? 10 : 0;
     return lb(b)-lb(a);
   });
+  // Классика — всегда первая в своём классе: раньше бонусный сортировщик
+  // («lb») поднимал deficit_/pause_-вариации выше snatch/clean_and_jerk, и
+  // план intermediate/advanced мог вообще не содержать классического рывка.
+  const CLASSIC_FIRST: Record<string, string[]> = { full: ['snatch', 'clean_and_jerk'], snatch: ['snatch'], clean: ['clean_and_jerk'] };
   for (const [cls, ids] of Object.entries(classes)) {
     if (chosen.length >= count) break;
-    const cand = favFirst.find(id => ids.includes(id) && !chosen.includes(id));
+    const classic = (CLASSIC_FIRST[cls] || []).find(id => pool.includes(id) && !chosen.includes(id));
+    const cand = classic || favFirst.find(id => ids.includes(id) && !chosen.includes(id));
     if (cand) { chosen.push(cand); }
   }
   for (const id of favFirst) {

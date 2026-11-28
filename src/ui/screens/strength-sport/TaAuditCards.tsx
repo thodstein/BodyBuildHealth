@@ -1,0 +1,217 @@
+/**
+ * TaAuditCards.tsx — карточки PRO-аудита ТА-плана: соотношения лифтов,
+ * объём/интенсивность, прогноз пика, готовность новичка, masters, женский
+ * скрининг и mock-старт. Только отображение уже посчитанных полей плана.
+ */
+import React from 'react';
+import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3 } from './StrengthUI';
+
+type Props = { plan: StrengthSportPlan | null };
+
+const fmt = (v: number | undefined): string => (typeof v === 'number' && Number.isFinite(v) ? `${v}` : '—');
+
+export const TaAuditCards: React.FC<Props> = ({ plan }) => {
+  if (!plan) return null;
+  const ratios = plan.ratioWarnings || [];
+  const volume = plan.volumeAudit;
+  const forecast = plan.forecast;
+  const readiness = plan.readiness;
+  const masters = plan.masters;
+  const female = plan.female;
+  const mock = plan.mockMeet;
+  const auto = plan.autoregulation;
+
+  return (
+    <div data-ss="ta-audit" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      {ratios.length > 0 && (
+        <SectionCard
+          icon="⚖️"
+          title="Соотношения лифтов"
+          subtitle="Мягкая проверка, ПМ не корректируются"
+          collapsible
+          defaultOpen={false}
+          summary={`${ratios.length} вне коридора`}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {ratios.map((r) => (
+              <InfoBanner key={r.id} tone="warn">
+                {r.text}
+              </InfoBanner>
+            ))}
+          </div>
+        </SectionCard>
+      )}
+
+      {volume && volume.weeks.length > 0 && (
+        <SectionCard
+          icon="📊"
+          title="Объём и интенсивность"
+          subtitle="Повторы классики, сеты, %-зоны"
+          collapsible
+          defaultOpen={false}
+          summary={`${volume.weeks.length} нед · high ${volume.highWeeks.join(',') || '—'} / low ${volume.lowWeeks.join(',') || '—'}`}
+        >
+          <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
+            {volume.highWeeks.map((w) => (
+              <Badge key={`h${w}`} color="#f59e0b" bg="rgba(245,158,11,0.12)" border="rgba(245,158,11,0.22)">
+                high нед {w}
+              </Badge>
+            ))}
+            {volume.lowWeeks.map((w) => (
+              <Badge key={`l${w}`} color="#7dd3fc" bg="rgba(56,189,248,0.10)" border="rgba(56,189,248,0.18)">
+                low нед {w}
+              </Badge>
+            ))}
+          </div>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11 }}>
+            {volume.weeks.map((w) => (
+              <div
+                key={w.week}
+                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.deload ? TEXT_3 : '#fff' }}
+              >
+                <b style={{ minWidth: 36 }}>Н{w.week}</b>
+                <span>рывок {w.snatchReps}</span>
+                <span>толчок {w.cleanReps}</span>
+                <span>присед {w.squatSets}с</span>
+                <span>тяги {w.pullSets}с</span>
+                <span>ср. {w.avgPct == null ? '—' : `${w.avgPct}%`}</span>
+                <span>≥90%: {w.exposures90}</span>
+                {w.deload && <span>делод</span>}
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 6 }}>{volume.note}</div>
+        </SectionCard>
+      )}
+
+      {forecast && (
+        <SectionCard
+          icon="📈"
+          title="Прогноз пика"
+          subtitle={`Шумовая полоса ±${forecast.noisePct}%`}
+          collapsible
+          defaultOpen={false}
+          summary={`тотал ${forecast.totalRange[0]}–${forecast.totalRange[1]} кг`}
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12, marginBottom: 6 }}>
+            <Badge>
+              Рывок <Highlight color="#30d158">{fmt(forecast.projectedMax.snatch)}</Highlight>
+            </Badge>
+            <Badge>
+              Толчок <Highlight color="#30d158">{fmt(forecast.projectedMax.cleanJerk)}</Highlight>
+            </Badge>
+            <Badge>
+              Присед <Highlight color="#7dd3fc">{fmt(forecast.projectedMax.backSquat)}</Highlight>
+            </Badge>
+            <Badge>
+              Тотал{' '}
+              <Highlight color="#f59e0b">
+                {forecast.totalRange[0]}–{forecast.totalRange[1]}
+              </Highlight>
+            </Badge>
+          </div>
+          <div style={{ fontSize: 10, color: TEXT_3 }}>{forecast.note}</div>
+        </SectionCard>
+      )}
+
+      {auto && (
+        <SectionCard icon="🧠" title="Авторегуляция" subtitle={`Уровень: ${auto.level}`} collapsible defaultOpen={false} summary={auto.flags.join(' · ') || '—'}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+            {auto.flags.map((f, i) => <div key={i}><b>{f}</b></div>)}
+            {auto.advice.map((a, i) => <div key={`a${i}`} style={{ color: '#ff9f0a' }}>↳ {a}</div>)}
+          </div>
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{auto.note}</div>
+        </SectionCard>
+      )}
+      {readiness?.assessed && (
+        <SectionCard
+          icon="🎓"
+          title="Готовность новичка"
+          subtitle="IWF L1: полные движения после power-элементов"
+          collapsible
+          defaultOpen={false}
+          summary={readiness.stage === 'full' ? 'классика разблокирована' : 'power/hang-блок'}
+        >
+          <div style={{ fontSize: 12, color: '#fff' }}>{readiness.note}</div>
+          {readiness.missing.length > 0 && (
+            <div style={{ fontSize: 11, color: '#ff9f0a', marginTop: 6 }}>
+              Не отмечено: {readiness.missing.join(', ')}
+            </div>
+          )}
+        </SectionCard>
+      )}
+
+      {masters && (
+        <SectionCard
+          icon="🧓"
+          title={`Masters ${masters.ageGroup}`}
+          subtitle={`Частота ≤${masters.frequencyCap}/нед`}
+          collapsible
+          defaultOpen={false}
+          summary="IWF 5-летние группы"
+        >
+          <div style={{ fontSize: 12, color: '#fff' }}>{masters.note}</div>
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{masters.source}</div>
+        </SectionCard>
+      )}
+
+      {female && female.flags.length > 0 && (
+        <SectionCard
+          icon="♀"
+          title="Женский скрининг"
+          subtitle="Подсказки, не диагноз"
+          collapsible
+          defaultOpen={false}
+          summary={`${female.flags.length} флаг(ов)`}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
+            {female.prompts.slice(0, 4).map((p, i) => (
+              <div key={i}>♀ {p}</div>
+            ))}
+          </div>
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{female.note}</div>
+        </SectionCard>
+      )}
+
+      {mock && (
+        <SectionCard
+          icon="🏁"
+          title="Mock-старт"
+          subtitle="Симуляция 3+3, не реальный старт"
+          collapsible
+          defaultOpen={false}
+          summary={`тотал ${mock.total} кг`}
+        >
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 12 }}>
+            <Badge>
+              Рывок <Highlight color="#30d158">{mock.snatch.join(' / ')}</Highlight>
+            </Badge>
+            <Badge>
+              Толчок <Highlight color="#30d158">{mock.cleanJerk.join(' / ')}</Highlight>
+            </Badge>
+            <Badge>
+              Тотал <Highlight color="#f59e0b">{mock.total}</Highlight>
+            </Badge>
+          </div>
+          {mock.warnings.length > 0 && (
+            <div style={{ marginTop: 6, display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {mock.warnings.slice(0, 3).map((w, i) => (
+                <div key={i} style={{ fontSize: 11, color: '#ff9f0a' }}>
+                  ⚠ {w}
+                </div>
+              ))}
+            </div>
+          )}
+          {(mock.snatchWarmup?.length || mock.cleanJerkWarmup?.length) ? (
+            <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
+              Разминка: рывок {mock.snatchWarmup?.map(w => `${Math.round(w.pct*100)}%×${w.reps}`).join(' → ') || '—'}
+              {' · '}толчок {mock.cleanJerkWarmup?.map(w => `${Math.round(w.pct*100)}%×${w.reps}`).join(' → ') || '—'}
+            </div>
+          ) : null}
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{mock.note}</div>
+        </SectionCard>
+      )}
+    </div>
+  );
+};

@@ -30,6 +30,16 @@ import { SM_WEAKPOINT_CORRECTION } from './strength-sport-sm-biomechanics.engine
 import { outsideFrequencyPenalty } from '../outside-load.engine';
 import { conditioningForWeek } from './strength-sport-conditioning';
 import { buildWeightCutProtocolSS, weightCutVolumeMultiplierSS, validateWeightCutProtocolSS } from './strength-sport-weight-cut.engine';
+import { sessionDateFor, daysUntil } from './strength-sport-ta-dates.engine';
+import { assessBeginnerReadiness } from './strength-sport-ta-readiness.engine';
+import { checkLiftRatios } from './strength-sport-ta-ratios.engine';
+import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
+import { forecastPeak } from './strength-sport-ta-forecast.engine';
+import { mastersInfo } from './strength-sport-ta-masters.engine';
+import { femaleScreen } from './strength-sport-ta-female.engine';
+import { buildMockMeet } from './strength-sport-ta-mock.engine';
+import { buildAutoregulation } from './strength-sport-ta-autoregulation.engine';
+import { buildWLMeetPlan, type WLStrategy } from './strength-sport-attempts.engine';
 import { hrvReport } from './strength-sport-hrv.engine';
 import { velocityWeightAdjustFactor, diagnoseVelocityLossEwma, vbtHistoryForLift } from './strength-sport-vbt.engine';
 import { getExerciseById } from '../../core/exercise-catalog';
@@ -144,15 +154,22 @@ function orderByMethodSS(exs: StrengthSportExercise[], method?: string): Strengt
 }
 
 // Дата-тейпер по дням до старта — паритет с билдером (cessation + Winwood/WL)
-function dateTaperForWeek(id: string, w: number, weeks: number, phase: string, ssMode: string, compDate: string | undefined, startDate: string | undefined): { setsMult: number; weightMult: number; rir: number; kind: 'cessation' | 'winwood'; daysOut: number } | null {
+function dateTaperForWeek(id: string, w: number, weeks: number, phase: string, ssMode: string, compDate: string | undefined, startDate: string | undefined, sessionDate?: string | null): { setsMult: number; weightMult: number; rir: number; kind: 'cessation' | 'winwood'; daysOut: number } | null {
   if (!compDate || !startDate) return null;
   try {
-    const wkStart = new Date(startDate);
-    wkStart.setDate(wkStart.getDate() + (w - 1) * 7);
-    const daysOut = Math.round((new Date(compDate).getTime() - wkStart.getTime()) / 86400000);
-    if (daysOut < 0 || daysOut > 14 || phase === 'deload') return null;
+    // Приоритет — дата конкретной сессии (per-session cessation), иначе начало недели.
+    const daysOut = sessionDate
+      ? daysUntil(compDate, sessionDate)
+      : (() => {
+          const wkStart = new Date(startDate);
+          wkStart.setDate(wkStart.getDate() + (w - 1) * 7);
+          return Math.round((new Date(compDate).getTime() - wkStart.getTime()) / 86400000);
+        })();
+    if (daysOut == null || daysOut < 0 || daysOut > 14 || phase === 'deload') return null;
     if (ssMode === 'weightlifting') {
-      if (daysOut < 4) return { setsMult: 0.60, weightMult: 0.90, rir: 2, kind: 'cessation', daysOut };
+      // 0-1 день — только техника; 2-3 дня — облегчённая сессия (модель приложения).
+      if (daysOut < 2) return { setsMult: 0.35, weightMult: 0.75, rir: 4, kind: 'cessation', daysOut };
+      if (daysOut < 4) return { setsMult: 0.45, weightMult: 0.85, rir: 2, kind: 'cessation', daysOut };
       const tw: any = daysOut <= 7 ? (WL_TAPER as any)[1] : (WL_TAPER as any)[2];
       if (!tw) return null;
       return { setsMult: tw.volumeMult, weightMult: tw.intensityPctMult, rir: tw.assistance === 'none' ? 3 : tw.assistance === 'reduced' ? 2 : -1, kind: 'winwood', daysOut };
@@ -241,6 +258,12 @@ export function buildSSCyclePlan(
   const mode = opts?.cycleMode || 'faithful';
   const weeks = t.meta.weeks;
   const goal = input.goal || 'strength';
+  // PRO-гейты (Nov 2026).
+  const readiness = t.meta.mode === 'weightlifting' && (input.level as string) === 'beginner'
+    ? assessBeginnerReadiness((input as any).beginnerReadiness)
+    : undefined;
+  const masters = mastersInfo((input as any).age, (input as any).sex);
+  const female = (input as any).sex === 'female' ? femaleScreen((input as any).femaleScreen) : null;
   const ssMode = t.meta.mode === 'hybrid' ? (input.mode || 'hybrid') : t.meta.mode;
   const tm = t.meta.tmFactor ?? 1;
   const eq = (input.equipment || []).map(s => String(s).toLowerCase());
@@ -319,8 +342,12 @@ export function buildSSCyclePlan(
   for (let w = 1; w <= weeks; w++) {
     const days: SSDaySpec[] = t.weeks[w - 1] || [];
     const fallbackPhase = phaseForWeek(w, weeks, goal, ssMode as any);
-    const phase = phaseForCycleWeek(t, w, fallbackPhase) as any;
-    const isDeload = phase === 'deload' || t.meta.deloadWeeks?.includes(w);
+    const cyclePhase = phaseForCycleWeek(t, w, fallbackPhase) as any;
+    // Делод-недели помечаем фазой deload: раньше wk.deload=true стоял рядом
+    // с phase='accumulation' (разметка цикла: base), и UI/отчёт писали
+    // «накопление» на разгрузочной неделе.
+    const isDeload = cyclePhase === 'deload' || t.meta.deloadWeeks?.includes(w);
+    const phase = (isDeload ? 'deload' : cyclePhase) as any;
     const isTaper = !!t.meta.taperWeeks?.includes(w);
     // Внешний тапер плана (taperWeeks, peaking) — как в билдере; шаблонный тейпер не дублируем
     const taperWeeksOuter = (input as any).taperWeeks ?? (goal === 'peaking' ? 1 : 0);
@@ -330,6 +357,7 @@ export function buildSSCyclePlan(
 
     for (const d of days) {
       dayNo++;
+      const sessionDate = sessionDateFor((input as any).startDate, w, dayNo);
       const exercises: StrengthSportExercise[] = [];
       for (const espec of d.exercises) {
         const meta = exMeta(espec.id, espec.name, espec.group);
@@ -340,7 +368,7 @@ export function buildSSCyclePlan(
         for (const ss of espec.sets) totalSets += ss.sets;
         // Контест-цель и дата-тейпер недели — как в билдере (оба режима)
         const ce = contestEvents.find((e: any) => e && e.id === espec.id);
-        const dateTaper = dateTaperForWeek(espec.id, w, weeks, phase, ssMode, input.competitionDate, (input as any).startDate);
+        const dateTaper = dateTaperForWeek(espec.id, w, weeks, phase, ssMode, input.competitionDate, (input as any).startDate, sessionDate);
         let contestHit = false;
 
         for (const ss of espec.sets) {
@@ -374,7 +402,14 @@ export function buildSSCyclePlan(
             contestHit = true;
           }
           let rir = ss.rir ?? rirForWeek(w, weeks, goal, isOly(espec.id));
-          if (isDeload || isTaper) rir = 4;
+          if (isDeload || isTaper) {
+            // Тест/mock/opener-синглы (90-102%) не могут иметь «RIR 4»: у попытки
+            // на пределе запас 0-1. Раньше вся тейпер-неделя получала RIR 4, и
+            // план показывал «102% RIR 4».
+            rir = ss.pct >= 0.95 ? 1 : ss.pct >= 0.9 ? 2 : 4;
+          }
+          // 95%+ — это уже попытка/тест, а не работа с запасом.
+          if (ss.pct >= 0.95 && gentle >= 1) rir = 1;
           else if (gentle < 1) rir = Math.min(4, rir + 1);
 
           // Фокус/weak-объём — паритет с билдером (оба режима: явный выбор)
@@ -530,6 +565,7 @@ export function buildSSCyclePlan(
         day: dayNo,
         week: w,
         sessionTag: d.tag,
+        date: sessionDate || undefined,
         character: d.character,
         focus: (SS_TAG_MUSCLES[d.tag] || []).join(', '),
         exercises,
@@ -654,5 +690,44 @@ export function buildSSCyclePlan(
     warnings.push('Дословный режим: DUP/интенсив-техника проигнорированы (faithful)');
     plan.validation = { ok: errors.length === 0, warnings, errors };
   }
+  // PRO-аудит поверх финальной раскладки (после DUP/intensity).
+  const strategy = (((input as any).contestStrategy || 'balanced') as WLStrategy);
+  const ratioWarnings = t.meta.mode === 'weightlifting' ? checkLiftRatios(input.workMax || {}) : [];
+  for (const rw of ratioWarnings) warnings.push(rw.text);
+  plan.ratioWarnings = ratioWarnings;
+  plan.volumeAudit = auditVolumeAndIntensity(plan);
+  plan.forecast = t.meta.mode === 'weightlifting'
+    ? forecastPeak(input.workMax || {}, { weeks, level: (input.level as string) || 'intermediate', goal, sex: (input as any).sex, peds: (input as any).peds, courseIntensity: (input as any).courseIntensity }) || undefined
+    : undefined;
+  plan.autoregulation = buildAutoregulation({ acwr, hrv: (input as any).hrvZone ? { zone: (input as any).hrvZone } : null, velocityLossPct: vLoss, diaryTrend: trends }) || undefined;
+  if (plan.autoregulation) {
+    rationale.push(`Авторегуляция: ${plan.autoregulation.flags.join(' · ')} → ${plan.autoregulation.level}`);
+    for (const a of plan.autoregulation.advice) rationale.push(`↳ ${a}`);
+  }
+  const attemptMax = ((input as any).attemptsFromForecast === true && plan.forecast) ? plan.forecast.projectedMax : (input.workMax || {});
+  plan.attemptBasis = ((input as any).attemptsFromForecast === true && plan.forecast) ? 'projected' : 'current';
+  if (plan.attemptBasis === 'projected') rationale.push('Заявки от прогноза пика (attemptsFromForecast) — не от текущего ПМ.');
+  plan.readiness = readiness;
+  plan.masters = masters || undefined;
+  plan.female = female || undefined;
+  if (t.meta.mockWeeks?.length) {
+    plan.mockMeet = buildMockMeet(input.workMax || {}, strategy, (input as any).entryTotalKg);
+    if (plan.mockMeet?.warnings.length) warnings.push(...plan.mockMeet.warnings);
+  }
+  if (t.meta.mode === 'weightlifting' && (input.workMax as any)?.snatch && (input.workMax as any)?.cleanJerk) {
+    plan.wlMeetPlan = buildWLMeetPlan((attemptMax as any).snatch, (attemptMax as any).cleanJerk, strategy, {
+      bodyweight: (input as any).bodyweight, sex: (input as any).sex, age: (input as any).age, entryTotalKg: (input as any).entryTotalKg,
+    });
+    if (plan.wlMeetPlan?.rulesWarnings?.length) warnings.push(...plan.wlMeetPlan.rulesWarnings);
+  }
+  if (readiness && readiness.assessed && !readiness.unlocked) {
+    const hasFull = weeksData.some(wk => wk.sessions.some(sess => sess.exercises.some(e => e.id === 'snatch' || e.id === 'clean_and_jerk')));
+    if (hasFull) warnings.push(`Готовность новичка: не готов к полным движениям (${readiness.missing.join(', ')}) — в цикле есть snatch/clean&jerk, начните с power/hang и техники.`);
+  }
+  if (readiness) rationale.push(`Готовность новичка: ${readiness.stage === 'full' ? 'полные движения' : 'power/hang-блок'} — ${readiness.note}`);
+  if (masters) rationale.push(`Masters ${masters.ageGroup}: частота ≤${masters.frequencyCap}/нед — ${masters.note}`);
+  if (female) for (const pr of female.prompts) rationale.push(`♀ ${pr}`);
+  if (plan.forecast) rationale.push(plan.forecast.note);
+  plan.validation = { ok: errors.length === 0, warnings, errors };
   return plan;
 }
