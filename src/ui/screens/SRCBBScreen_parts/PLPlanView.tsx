@@ -2595,10 +2595,24 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                       // План уже пишется в he_pl_runtime эффектом выше; фиксируем выбранную неделю явно.
                       localStorage.setItem(
                         'he_pl_runtime',
-                        JSON.stringify({ days: playerDays, focus: runFocus, week: srcWeek, track: 'pl', startDate: localIsoDate() }),
+                        JSON.stringify({
+                          days: playerDays,
+                          focus: runFocus,
+                          week: srcWeek,
+                          track: 'pl',
+                          startDate: localIsoDate(),
+                        }),
                       );
                       notifyPlRuntimeSaved();
                       localStorage.setItem('he_training_tab', 'runtime');
+                      // Тот же путь старта, что у дневника/виджетов: TrainingScreen
+                      // ловит he-workout-open и сразу раскрывает карточку плана
+                      // (plRunOpen), а не оставляет пользователя на свёрнутой.
+                      try {
+                        window.dispatchEvent(new Event('he-workout-open'));
+                      } catch {
+                        /* среда без window — ниже останется навигация/подсказка */
+                      }
                       if (typeof (window as any).__navigateToTrainingTab === 'function') {
                         (window as any).__navigateToTrainingTab('runtime');
                       } else {

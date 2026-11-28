@@ -218,6 +218,13 @@ public class WidgetQuickAddActivity extends Activity {
         tech4 = findViewById(R.id.qa_tech4);
         tech5 = findViewById(R.id.qa_tech5);
         pauseChip = findViewById(R.id.qa_pause);
+        // «Техника 3/4/5» ничего не говорила о смысле оценки. Подписи объясняют
+        // шкалу, а в очередь по-прежнему уходит число 3/4/5 (0 — не выбрано).
+        tech5.setText("5 · чисто");
+        tech4.setText("4 · мелкие");
+        tech3.setText("3 · заметные");
+        TextView techHint = findViewById(R.id.qa_set_label);
+        techHint.setText("Оценка техники подхода: 5 — чисто, 4 — мелкие ошибки, 3 — заметные");
 
         TextView titleLabel = findViewById(R.id.qa_title_label);
         View dateRow = findViewById(R.id.qa_date_row);
@@ -911,7 +918,7 @@ public class WidgetQuickAddActivity extends Activity {
         if (!note.isEmpty()) item.put("notes", note);
         item.put("ts", now);
         WidgetStore.enqueue(this, item);
-        WorkoutWidgetProvider.optimisticSet(this, name, (int) Math.round(weight), reps);
+        WorkoutWidgetProvider.optimisticSet(this, name, weight, reps);
         WorkoutWidgetProvider.updateAll(this);
         String w = weight == Math.floor(weight) ? String.valueOf((int) weight) : String.valueOf(weight);
         Toast.makeText(this, "Подход: " + w + " кг × " + reps, Toast.LENGTH_SHORT).show();

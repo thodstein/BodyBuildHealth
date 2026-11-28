@@ -85,6 +85,13 @@ public class WidgetBridgePlugin extends Plugin {
             obj.put("weekProgress", Math.max(0, Math.min(100, call.getInt("weekProgress", 0))));
             obj.put("lastSessionDate", call.getString("lastSessionDate", ""));
             obj.put("lastSessionVolume", Math.max(0, call.getInt("lastSessionVolume", 0)));
+            // День плана — общий с виджетом «Проведение»: подпись и «День N/M».
+            int trPlanDays = Math.max(0, call.getInt("planDays", 0));
+            int trDayIndex = Math.max(0, call.getInt("dayIndex", 0));
+            if (trPlanDays > 0) trDayIndex = Math.min(trPlanDays - 1, trDayIndex);
+            obj.put("dayLabel", clip(call.getString("dayLabel", ""), 60));
+            obj.put("dayIndex", trDayIndex);
+            obj.put("planDays", trPlanDays);
             obj.put("updatedAt", System.currentTimeMillis());
             WidgetStore.putJson(ctx, WidgetStore.KEY_TRAINING, obj);
             TrainingWidgetProvider.updateAll(ctx);
@@ -433,7 +440,13 @@ public class WidgetBridgePlugin extends Plugin {
             obj.put("setsPlanned", Math.max(0, call.getInt("setsPlanned", 0)));
             obj.put("volumeKg", Math.max(0, call.getInt("volumeKg", 0)));
             obj.put("progress", Math.max(0, Math.min(100, call.getInt("progress", 0))));
-            obj.put("dayIndex", Math.max(0, call.getInt("dayIndex", 0)));
+            // День плана: нативный виджет рисует «День N/M · label».
+            int woPlanDays = Math.max(0, call.getInt("planDays", 0));
+            int woDayIndex = Math.max(0, call.getInt("dayIndex", 0));
+            if (woPlanDays > 0) woDayIndex = Math.min(woPlanDays - 1, woDayIndex);
+            obj.put("dayLabel", clip(call.getString("dayLabel", ""), 60));
+            obj.put("dayIndex", woDayIndex);
+            obj.put("planDays", woPlanDays);
             JSArray list = call.getArray("exercises");
             obj.put("exercises", list == null ? new JSONArray() : list);
             obj.put("updatedAt", System.currentTimeMillis());

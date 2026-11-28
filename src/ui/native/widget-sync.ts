@@ -6,10 +6,10 @@
  */
 
 import { getProfile } from '../../core/profile-manager';
-import { isIsoDate } from '../../core/local-date';
+import { isIsoDate, mondayOfIso } from '../../core/local-date';
+import { planDayWithSelection } from '../../core/plan-day-selection';
 import {
   getWorkoutStats,
-  getLastSession,
   getSessionsInWeek,
   getISOWeekNumber,
   loadActiveSession,
@@ -146,7 +146,7 @@ export interface WidgetSyncResult {
   notesOk: boolean;
 }
 
-function collectTraining(): {
+export function collectTraining(): {
   title: string;
   subtitle: string;
   meta: string;
@@ -158,9 +158,23 @@ function collectTraining(): {
   weekProgress: number;
   lastSessionDate: string;
   lastSessionVolume: number;
+  /** Подпись дня плана: «День 2 · Верх». Пусто — плана нет/день не выбран. */
+  dayLabel: string;
+  /** Индекс дня плана (0-based), как в collectWorkout/resolveWorkoutPlan. */
+  dayIndex: number;
+  /** Сколько дней в плане; 0 — плана нет. По нему нативный виджет рисует «День N/M». */
+  planDays: number;
 } {
-  const last = safe(() => getLastSession(), null);
   const today = todayLocalISO();
+  // Живую сессию читаем ДО плана: пока тренировка идёт, день берём из неё
+  // (`resolveWorkoutPlanForSession`), а не из выбора/расчёта — иначе виджет
+  // переключится на другой день, а «＋» запишет не то упражнение.
+  const activeRaw = safe(() => loadActiveSession(), null);
+  const activeSummary = activeRaw ? safe(() => summarizeActiveSession(activeRaw), null) : null;
+  const plan = safe(
+    () => (activeRaw ? resolveWorkoutPlanForSession(today, activeRaw) : resolveWorkoutPlan(today)),
+    null,
+  );
   // Неделю считаем по датам Пн–Вс: у сессий плеера/виджета `weekNumber` — номер
   // недели ПЛАНА (1..N), а не ISO-неделя года, и кольцо показывало «0 из 4».
   const week = safe(() => getSessionsInWeek(today).length, 0);
@@ -169,32 +183,33 @@ function collectTraining(): {
   const weekProgress = Math.max(0, Math.min(100, Math.round((week / Math.max(1, targetDays)) * 100)));
 
   // Живая сессия: прогресс по факту подходов + действие «+ Сет».
-  try {
-    const active = summarizeActiveSession(loadActiveSession());
-    if (active) {
-      return {
-        title: `● Идёт · ${active.focus}`,
-        subtitle: `${active.currentExercise || 'Тренировка'} · ${active.setsDone} подх.`,
-        meta: `${active.volumeKg.toLocaleString()} кг · ${active.progressPct}%`,
-        progress: active.progressPct,
-        live: true,
-        actionLabel: '+ Сет',
-        actionTarget: 'training_quick',
-        nextExercise: active.currentExercise || '',
-        weekProgress,
-        lastSessionDate: '',
-        lastSessionVolume: 0,
-      };
-    }
-  } catch {
-    /* живой сессии нет — показываем историю */
+  if (activeSummary) {
+    return {
+      title: `● Идёт · ${activeSummary.focus}`,
+      subtitle: `${activeSummary.currentExercise || 'Тренировка'} · ${activeSummary.setsDone} подх.`,
+      meta: `${activeSummary.volumeKg.toLocaleString()} кг · ${activeSummary.progressPct}%`,
+      progress: activeSummary.progressPct,
+      live: true,
+      actionLabel: '+ Сет',
+      actionTarget: 'training_quick',
+      nextExercise: activeSummary.currentExercise || '',
+      weekProgress,
+      lastSessionDate: '',
+      lastSessionVolume: 0,
+      dayLabel: plan?.label || activeSummary.focus,
+      dayIndex: plan?.dayIndex ?? 0,
+      planDays: plan?.planDays ?? 0,
+    };
   }
 
-  if (!last) {
+  // Без живой сессии — ИМЕННО сегодняшний день плана (тот же, что на виджете
+  // «Проведение»), а не последняя завершённая тренировка: иначе виджет
+  // «Тренировка» предлагал начать вчерашнюю тренировку.
+  if (plan) {
     return {
-      title: 'Тренировка',
-      subtitle: week > 0 ? `На неделе: ${week}` : 'План недели ждёт',
-      meta: total > 0 ? `всего ${total}` : 'Health Engine',
+      title: plan.label,
+      subtitle: `${plan.exercises.length} упр. · ${plan.plannedSets} подх.`,
+      meta: `на неделе ${week} · всего ${total}`,
       progress: 0,
       live: false,
       actionLabel: '▶ Начать',
@@ -203,21 +218,28 @@ function collectTraining(): {
       weekProgress,
       lastSessionDate: '',
       lastSessionVolume: 0,
+      dayLabel: plan.label,
+      dayIndex: plan.dayIndex,
+      planDays: plan.planDays,
     };
   }
-  const vol = last.totalVolume > 0 ? ` · ${(last.totalVolume / 1000).toFixed(1)} т` : '';
+
+  // Ни плана, ни живой сессии: честное пустое состояние, без выдуманной тренировки.
   return {
-    title: last.focus || 'Тренировка',
-    subtitle: `${last.date} · ${ruCount(last.totalSets, RU_APPROACHES)}${vol}`,
-    meta: `на неделе ${week} · всего ${total}`,
+    title: 'Тренировка',
+    subtitle: week > 0 ? `На неделе: ${week}` : 'План недели ждёт',
+    meta: total > 0 ? `всего ${total}` : 'Health Engine',
     progress: 0,
     live: false,
     actionLabel: '▶ Начать',
     actionTarget: 'training_run',
     nextExercise: '',
     weekProgress,
-    lastSessionDate: last.date || '',
-    lastSessionVolume: last.totalVolume || 0,
+    lastSessionDate: '',
+    lastSessionVolume: 0,
+    dayLabel: '',
+    dayIndex: 0,
+    planDays: 0,
   };
 }
 
@@ -650,9 +672,19 @@ function planLabelForDate(
   training: any,
   isoDate: string,
   startDate?: unknown,
+  sessionsThisWeek = 0,
 ): { label: string; exerciseCount: number; plannedSets: number } | null {
   if (!days.length) return { label: 'Тренировка', exerciseCount: 0, plannedSets: 0 };
-  const index = pickPlanDayIndex({ iso: isoDate, training, planDays: days.length, startDate });
+  const fallback = pickPlanDayIndex({
+    iso: isoDate,
+    training,
+    planDays: days.length,
+    startDate,
+    sessionsThisWeek,
+  });
+  // Явный выбор дня в приложении действует на конкретную дату (обычно сегодня):
+  // календарь/Today/Week должны назвать ту же тренировку, что виджет и плеер.
+  const index = planDayWithSelection(isoDate, days.length, fallback);
   const day = planDayAt(days, index);
   if (!day) return null;
   const exercises = Array.isArray(day.exercises) ? day.exercises : [];
@@ -692,11 +724,22 @@ function trainingCalendarItems(from: string, to: string, playedDates: Set<string
   // раньше помечал «день 1» каждый день за прошлые 90 дней — календарь виджета
   // расходился с календарём приложения. Заодно не сканируем эти дни.
   const anchorStart = typeof startDate === 'string' && isIsoDate(startDate.slice(0, 10)) ? startDate.slice(0, 10) : '';
+  // Legacy-ротация (план без startDate) зависит от числа сессий недели. Считаем
+  // один раз на календарную неделю, а не на каждый из ~400 дней.
+  const sessionsByWeek = new Map<string, number>();
+  const sessionsForDate = (date: string): number => {
+    const week = mondayOfIso(date) ?? date;
+    const cached = sessionsByWeek.get(week);
+    if (cached !== undefined) return cached;
+    const count = safe(() => getSessionsInWeek(date).length, 0);
+    sessionsByWeek.set(week, count);
+    return count;
+  };
 
   let iso = anchorStart && anchorStart > from ? anchorStart : from;
   for (let guard = 0; guard < 400 && iso <= to; guard++) {
     if (isTrainingDay(iso)) {
-      const plan = planLabelForDate(days, training, iso, startDate);
+      const plan = planLabelForDate(days, training, iso, startDate, sessionsForDate(iso));
       if (plan) {
         const parts = [plan.label];
         if (plan.exerciseCount > 0) parts.push(`${plan.exerciseCount} упр.`);
@@ -999,7 +1042,10 @@ function planExerciseFromRuntime(raw: any): PlanExercise {
 }
 
 /** Прочитать `he_pl_runtime` и разрешить план на дату. */
-export function resolveWorkoutPlan(dateIso = todayLocalISO()): ResolvedWorkoutPlan | null {
+export function resolveWorkoutPlan(
+  dateIso = todayLocalISO(),
+  preferredDayIndex?: number | null,
+): ResolvedWorkoutPlan | null {
   const runtime = safe<{ days?: any[]; focus?: string; week?: number; startDate?: string } | null>(
     () => JSON.parse(localStorageRef()?.getItem('he_pl_runtime') ?? 'null'),
     null,
@@ -1018,15 +1064,26 @@ export function resolveWorkoutPlan(dateIso = todayLocalISO()): ResolvedWorkoutPl
   // недели ПЛАНА (1..N), поэтому поиск по ISO-номеру всегда давал 0 и ротация без
   // якоря застревала на первом дне плана.
   const sessionsThisWeek = safe(() => getSessionsInWeek(dateIso).length, 0);
-  const dayIndex = pickPlanDayIndex({
+  const engineDayIndex = pickPlanDayIndex({
     iso: dateIso,
     training,
     planDays: days.length,
     startDate: runtime?.startDate,
     sessionsThisWeek,
   });
+  // Явный выбор дня в приложении (сегодня) важнее расчёта движка — иначе виджет
+  // начинал/показывал не тот день, который пользователь выбрал в плеере. Нет
+  // выбора на эту дату — остаётся engineDayIndex (прежнее поведение).
+  // `preferredDayIndex` — день ЖИВОЙ сессии: пока тренировка идёт, виджет обязан
+  // показывать/писать её день, даже если в карточке успели выбрать другой.
+  const dayIndex =
+    preferredDayIndex != null && Number.isFinite(Number(preferredDayIndex))
+      ? Math.max(0, Math.min(days.length - 1, Math.trunc(Number(preferredDayIndex))))
+      : planDayWithSelection(dateIso, days.length, engineDayIndex);
   const day = planDayAt(days, dayIndex);
-  const exercises: PlanExercise[] = (day.exercises as any[]).slice(0, 12).map(planExerciseFromRuntime);
+  const exercises: PlanExercise[] = (day.exercises as any[])
+    .slice(0, WORKOUT_WIDGET_SAFETY_CAP)
+    .map(planExerciseFromRuntime);
   return {
     dayIndex,
     label: String(day.label || runtime?.focus || 'Тренировка').slice(0, 60),
@@ -1036,6 +1093,50 @@ export function resolveWorkoutPlan(dateIso = todayLocalISO()): ResolvedWorkoutPl
     plannedSets: exercises.reduce((s, e) => s + e.sets.length, 0),
     planDays: days.length,
   };
+}
+
+/**
+ * День плана, который реально выполняется в живой сессии.
+ *
+ * `ActiveSession` не хранит индекс дня (он появляется только в плеере), поэтому
+ * сопоставляем по составу упражнений: день с максимальным числом совпадений имён.
+ * Нужен, чтобы виджет не переключался на другой день, пока тренировка идёт, —
+ * иначе «＋» в строке дня 2 писал бы упражнение дня 1.
+ */
+function livePlanDayIndexFor(active: WorkoutSession | null): number | null {
+  if (!active || !Array.isArray(active.exercises) || active.exercises.length === 0) return null;
+  const runtime = safe<{ days?: any[] } | null>(
+    () => JSON.parse(localStorageRef()?.getItem('he_pl_runtime') ?? 'null'),
+    null,
+  );
+  const days = Array.isArray(runtime?.days) ? runtime!.days.filter((d: any) => Array.isArray(d?.exercises)) : [];
+  if (!days.length) return null;
+  const norm = (value: unknown): string =>
+    String(value ?? '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' ');
+  const names = new Set(active.exercises.map((e) => norm(e.exerciseName)).filter(Boolean));
+  if (!names.size) return null;
+  let best: number | null = null;
+  let bestScore = 0;
+  days.forEach((day, i) => {
+    const exercises = Array.isArray(day?.exercises) ? day.exercises : [];
+    const score = exercises.reduce((sum: number, e: any) => sum + (names.has(norm(e?.name)) ? 1 : 0), 0);
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return bestScore > 0 ? best : null;
+}
+
+/** План дня живой сессии (иначе — обычный resolveWorkoutPlan на дату). */
+export function resolveWorkoutPlanForSession(
+  dateIso: string,
+  active: WorkoutSession | null,
+): ResolvedWorkoutPlan | null {
+  return resolveWorkoutPlan(dateIso, livePlanDayIndexFor(active));
 }
 
 function planExerciseToSessionExercise(ex: PlanExercise) {
@@ -1070,9 +1171,16 @@ function ensurePlanExercises(session: WorkoutSession, plan: ResolvedWorkoutPlan 
 }
 
 /**
- * Сколько строк показывает нативный виджет «Проведение»: Android рисует
- * ROW_IDS 1..5. Больше строк мост всё равно не отобразит — лимитируем здесь,
- * чтобы снапшот не обещал шесть упражнений.
+ * Предохранитель размера снапшота «Проведение»: строки на виджете скроллятся
+ * (RemoteViewsService), поэтому лимита «5 строк» больше нет, но 40 упражнений —
+ * верх, чтобы SharedPreferences и RemoteViews не росли без предела.
+ */
+const WORKOUT_WIDGET_SAFETY_CAP = 40;
+
+/**
+ * @deprecated Больше не лимит виджета: список упражнений скроллится и показывает
+ * все строки дня (до `WORKOUT_WIDGET_SAFETY_CAP`). Оставлено для совместимости
+ * импортов; в collectWorkout не используется.
  */
 export const WORKOUT_WIDGET_ROWS = 5;
 
@@ -1082,12 +1190,14 @@ export const WORKOUT_WIDGET_ROWS = 5;
  */
 export function collectWorkout(): WorkoutWidgetSnapshot {
   const today = todayLocalISO();
-  const plan = safe(() => resolveWorkoutPlan(today), null);
   const activeRaw = safe(() => loadActiveSession(), null);
   // «Идёт» — ровно то, что видит домашняя карточка: брошенный вчерашний старт без
   // подходов там не живой, и виджет не должен держать «● Идёт» и «+ Сет» сутки
   // (снимался бы только новым стартом). Одна норма через summarizeActiveSession.
   const active = activeRaw && safe(() => summarizeActiveSession(activeRaw), null) ? activeRaw : null;
+  // Пока сессия жива, день — её: выбор в карточке/расчёт не должны переключать
+  // строки под идущей тренировкой.
+  const plan = safe(() => (active ? resolveWorkoutPlanForSession(today, active) : resolveWorkoutPlan(today)), null);
   const exercises: WorkoutWidgetExercise[] = [];
   const seen = new Set<string>();
 
@@ -1142,8 +1252,8 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     !plan && !active
       ? 'План не найден — откройте Тренировку'
       : live
-        ? `${setsDone}/${setsPlanned} ${ruCount(setsPlanned, RU_APPROACHES)} · ${volumeKg} кг`
-        : `${exercises.length} упр. · ${setsPlanned} ${ruCount(setsPlanned, RU_APPROACHES)}`;
+        ? `${setsDone}/${setsPlanned} подх. · ${volumeKg} кг`
+        : `${exercises.length} упр. · ${ruCount(setsPlanned, RU_APPROACHES)}`;
 
   return {
     title,
@@ -1154,29 +1264,48 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     setsPlanned,
     volumeKg,
     progress,
+    dayLabel: plan?.label || active?.focus || '',
     dayIndex: plan?.dayIndex ?? 0,
-    exercises: exercises.slice(0, WORKOUT_WIDGET_ROWS),
+    planDays: plan?.planDays ?? 0,
+    exercises: exercises.slice(0, WORKOUT_WIDGET_SAFETY_CAP),
   };
 }
 
 /**
  * Только виджет «Проведение» — дешёвое обновление во время сессии (APK):
- * пересобирает ТОЛЬКО workout-снапшот и синкает его. Параллельные вызовы
- * (подход → автосейв → событие, плюс возврат из фона) не гоняются: пока
- * предыдущий синк в полёте, новый возвращает false. Исключения не вылетают —
- * виджет необязательный слой.
+ * пересобирает ТОЛЬКО workout-снапшот и синкает его.
+ *
+ * Параллельные вызовы (подход → автосейв → событие, плюс возврат из фона) не
+ * гоняются: второй ждёт обещание первого. Но, в отличие от старого «отбросить
+ * вызов», он помечает `workoutWidgetPushPending` — после текущего прохода
+ * выполняется догоняющий проход, поэтому последний подход бурста всё-таки
+ * попадает на виджет. Контракт тот же, что у `pushTrainingWidget`.
  */
-let workoutWidgetPushInFlight = false;
-export async function pushWorkoutWidget(): Promise<boolean> {
-  if (workoutWidgetPushInFlight) return false;
-  workoutWidgetPushInFlight = true;
-  try {
-    return await syncWorkoutWidget(collectWorkout());
-  } catch {
-    return false;
-  } finally {
-    workoutWidgetPushInFlight = false;
-  }
+let workoutWidgetPushInFlight: Promise<boolean> | null = null;
+let workoutWidgetPushPending = false;
+
+export function pushWorkoutWidget(): Promise<boolean> {
+  workoutWidgetPushPending = true;
+  if (workoutWidgetPushInFlight) return workoutWidgetPushInFlight;
+  const run = async (): Promise<boolean> => {
+    let ok = true;
+    try {
+      do {
+        workoutWidgetPushPending = false;
+        ok = await syncWorkoutWidget(collectWorkout());
+      } while (workoutWidgetPushPending);
+    } catch {
+      ok = false;
+    }
+    return ok;
+  };
+  const p = run().finally(() => {
+    workoutWidgetPushInFlight = null;
+    // Вызов между последним проходом и снятием флага не должен потеряться.
+    if (workoutWidgetPushPending) void pushWorkoutWidget();
+  });
+  workoutWidgetPushInFlight = p;
+  return p;
 }
 
 /** Порядок применения: 0 — создание сущности, 1 — всё остальное. */
@@ -1500,7 +1629,6 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         }
       } else if (it.type === 'workout_start') {
         const today = todayLocalISO();
-        const plan = safe(() => resolveWorkoutPlan(today), null);
         const current = loadActiveSession();
         // «Своя» сессия — та же дата ИЛИ запись обновлялась сегодня: тренировку,
         // начатую вчера и продолженную утром, не рвём на две записи (тот же контракт,
@@ -1509,6 +1637,12 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         // на вчера и сегодняшняя работа ушла бы в прошлый день.
         const lastSavedToday =
           isActiveSessionWorthSaving(current) && !!current?.savedAt && isoFromTs(current.savedAt) === today;
+        const currentIsToday = !!current && (current.date === today || lastSavedToday);
+        // План — дня живой сессии, иначе «Начать» дополнил бы её упражнениями чужого дня.
+        const plan = safe(
+          () => (currentIsToday && current ? resolveWorkoutPlanForSession(today, current) : resolveWorkoutPlan(today)),
+          null,
+        );
         if (playerActive()) {
           // Player open: relay the start to the player instead of writing — the
           // player owns the true start time/duration/warmup while mounted.
@@ -1610,13 +1744,18 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         // более буфера повтора) может пережить полночь, и подход 23:58 попал бы в объём
         // сегодняшней тренировки. План резолвим тоже на дату подхода.
         const itemDay = isoFromTs(it.ts || Date.now());
-        const plan = safe(() => resolveWorkoutPlan(itemDay), null);
         const base = loadActiveSession();
         const today = todayLocalISO();
         // Своя ли живая сессия этому подходу: та же дата ИЛИ запись обновлялась в день
         // подхода (тренировка, начатая вчера и продолженная ночью, не рвётся на две).
         const liveSavedDay = base?.savedAt ? isoFromTs(base.savedAt) : '';
         const liveMatchesItem = !!base && (base.date === itemDay || liveSavedDay === itemDay);
+        // План — дня живой сессии (если подход принадлежит ей): иначе после смены
+        // выбора в карточке подход записался бы с предписанием чужого дня.
+        const plan = safe(
+          () => (liveMatchesItem && base ? resolveWorkoutPlanForSession(itemDay, base) : resolveWorkoutPlan(itemDay)),
+          null,
+        );
         // Подход прошлого дня, доехавший до синка сегодня (очередь пережила полночь или
         // буфер повтора ждал хранилища): он не принадлежит сегодняшней тренировке и не
         // должен подменять её живую копию. Пишется отдельной записью своей даты.
@@ -1750,6 +1889,10 @@ export function applyWidgetQueue(items: QueuedItem[]): {
               : undefined;
           const prevSets = session.exercises[index].sets || [];
           const nextSetNumber = prevSets.reduce((m, s) => Math.max(m, Number(s.setNumber) || 0), 0) + 1;
+          // Предписание — подход с ТЕМ ЖЕ номером (80/82.5/85), а не всегда первый:
+          // иначе третий подход 85 кг сверялся с планом 80 кг и давал фальшивое −5.
+          const planSets = plan?.exercises.find((ex) => ex.name === name)?.sets ?? [];
+          const planTarget = planSets.length > 0 ? planSets[Math.min(nextSetNumber - 1, planSets.length - 1)] : null;
           // Вес 0 — «свой вес» только для упражнений без отягощения (турник/брусья/отжимания).
           // Для штанги/тренажёра такой подход должен быть отклонён, а не записан с тоннажем 0.
           const bodyweight = weight <= 0 && isBodyweightExercise({ name });
@@ -1764,7 +1907,9 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             notes: String(it.notes ?? '').slice(0, 200),
             techniqueScore,
             pause: it.pause === true,
-            plannedWeight: Number(it.weight) || undefined,
+            plannedWeight: planTarget && planTarget.weight > 0 ? planTarget.weight : undefined,
+            plannedReps: planTarget && planTarget.reps > 0 ? planTarget.reps : undefined,
+            plannedRir: planTarget && planTarget.rir !== null ? planTarget.rir : undefined,
           });
           // Подход записан, только если живая сессия действительно легла в storage:
           // на квоте/в приватном режиме `saveActiveSession` вернёт false, и «+1 подход»

@@ -5,7 +5,7 @@ import React from 'react';
 import { render, cleanup } from '@testing-library/react';
 import { saveActiveSession, loadActiveSession, type WorkoutSession } from '../../../../engines/workout-logger.engine';
 import { WorkoutMiniPult } from '../WorkoutSessionWidgets';
-import { WORKOUT_WIDGET_ROWS, applyWidgetQueue, collectWorkout, pushWorkoutWidget } from '../../../native/widget-sync';
+import { applyWidgetQueue, collectWorkout, pushWorkoutWidget } from '../../../native/widget-sync';
 
 function liveSession(exerciseName = 'Жим лёжа', sets = 1): WorkoutSession {
   return {
@@ -117,13 +117,17 @@ describe('нативный виджет проведения: строки и ж
     cleanup();
   });
 
-  it('лимит строк — 5, как ROW_IDS 1..5 на Android', () => {
+  it('виджет показывает все упражнения дня плана, а не срез до 5', () => {
     seedPlan(7);
-    expect(WORKOUT_WIDGET_ROWS).toBe(5);
-    expect(collectWorkout().exercises).toHaveLength(WORKOUT_WIDGET_ROWS);
+    const snap = collectWorkout();
+    expect(snap.exercises).toHaveLength(7);
+    // Тот же день плана, что увидит виджет «Тренировка».
+    expect(snap.dayLabel).toBe('День 1');
+    expect(snap.dayIndex).toBe(0);
+    expect(snap.planDays).toBe(1);
   });
 
-  it('pushWorkoutWidget пересобирает только workout-снапшот и не гоняет параллельные вызовы', async () => {
+  it('pushWorkoutWidget коалесцирует бурст и догоняет последним состоянием', async () => {
     seedPlan(7);
     const real = globalThis.localStorage;
     let writes = 0;
@@ -142,17 +146,24 @@ describe('нативный виджет проведения: строки и ж
     } as unknown as Storage;
     const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
     try {
-      const [a, b] = await Promise.all([pushWorkoutWidget(), pushWorkoutWidget()]);
-      expect(typeof a).toBe('boolean');
-      expect(typeof b).toBe('boolean');
-      // Второй вызов отсечён флагом in-flight: снапшот записан один раз.
-      expect(writes).toBe(1);
+      const first = pushWorkoutWidget();
+      const second = pushWorkoutWidget();
+      // Пока первый проход в полёте, приходит последний подход бурста.
+      saveActiveSession(liveSession('Жим лёжа', 1), 2);
+      const [a, b] = await Promise.all([first, second]);
+      // Оба вызова получили общий результат: параллельного дрена нет.
+      expect(a).toBe(b);
+      // Первый проход + догоняющий после изменения — не два независимых.
+      expect(writes).toBe(2);
     } finally {
       spy.mockRestore();
     }
-    // Флаг снят после завершения — следующий пуш снова доходит до моста.
+    // Догоняющий проход доставил последнее состояние: live и 1 подход.
     const snapshot = JSON.parse(localStorage.getItem('he_widget_fallback_workout') || 'null');
-    expect(snapshot.exercises).toHaveLength(WORKOUT_WIDGET_ROWS);
+    expect(snapshot.exercises).toHaveLength(7);
+    expect(snapshot.live).toBe(true);
+    expect(snapshot.setsDone).toBe(1);
+    // Флаг снят после завершения — следующий пуш снова доходит до моста.
     await expect(pushWorkoutWidget()).resolves.toBe(false);
   });
 });

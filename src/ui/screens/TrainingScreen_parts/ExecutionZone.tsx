@@ -13,6 +13,7 @@ import { selectSetScheme } from '../../../engines/set-scheme.engine';
 import { selectTempo, formatTempo } from '../../../engines/tempo.engine';
 import {
   getCachedProgressForExercise,
+  getSessionsInWeek,
   localIsoDate,
   loadActiveSession,
   summarizeActiveSession,
@@ -30,6 +31,13 @@ import { todayTrainingDayIndex } from './diary-shared';
 import { resolveRuntimeDayIndex } from './runtime-day';
 import { pickPlanDayIndex } from '../../../engines/training-day.engine';
 import { getProfile } from '../../../core/profile-manager';
+import {
+  PLAN_DAY_SELECTED_EVENT,
+  planDayWithSelection,
+  selectedPlanDayFor,
+  todayPlanDate,
+  writePlanDaySelection,
+} from '../../../core/plan-day-selection';
 import { ruCount, RU_APPROACHES, RU_SESSIONS, RU_SETS, RU_TRAININGS } from '../../../engines/ru-plural';
 
 const isDumbbellEx = (n?: string) => !!(n && /гантел|dumbbell/i.test(n));
@@ -136,26 +144,119 @@ export const ExecutionZone: React.FC<Props> = (p) => {
   const plRuntime =
     _plRuntime && !Array.isArray(_plRuntime) && Array.isArray((_plRuntime as any).days) ? _plRuntime : null;
   /**
-   * День плана на сегодня — по единому правилу движка: якорь `startDate` из
-   * `he_pl_runtime` плюс график тренировок профиля. Раньше плеер всегда
-   * открывался на первом дне, хотя виджет уже показывал «сегодняшний»: на
-   * длинном BB-цикле это был чужой день.
+   * Слоты плана — ровно как у виджета (`resolveWorkoutPlan`): элемент остаётся
+   * слотом, если у него есть МАССИВ упражнений. Пустой слот (пик-неделя/отдых)
+   * сохраняет индекс: выкинуть его здесь — значит сдвинуть день относительно
+   * виджета и календаря. Раньше в приложении был сырой `plRuntime.days`.
    */
-  const initialPlanDay = React.useMemo(() => {
-    if (!plRuntime || plRuntime.days.length === 0) return 0;
+  const planDays = React.useMemo<PlayerDay[]>(
+    () => ((plRuntime?.days || []) as any[]).filter((d: any) => Array.isArray(d?.exercises)) as PlayerDay[],
+    [plRuntime],
+  );
+  // Завершённая тренировка меняет legacy-ротацию (sessionsThisWeek), но мемо о
+  // плане об этом не знает: бампим ревизию на live-update/close, иначе карточка
+  // держит день N, а виджет уже N+1.
+  const [sessionsRev, setSessionsRev] = React.useState(0);
+  /**
+   * День плана на сегодня — по единому правилу движка: якорь `startDate` из
+   * `he_pl_runtime` плюс график тренировок профиля и число сессий недели (как в
+   * `resolveWorkoutPlan`). Раньше плеер всегда открывался на первом дне, хотя
+   * виджет уже показывал «сегодняшний»: на длинном BB-цикле это был чужой день.
+   */
+  const planDayFallback = React.useMemo(() => {
+    if (!plRuntime || planDays.length === 0) return 0;
     let training: any = null;
     try {
       training = (getProfile() as any)?.settings?.training ?? null;
     } catch {
       training = null;
     }
+    const iso = localIsoDate();
     return pickPlanDayIndex({
-      iso: localIsoDate(),
+      iso,
       training,
-      planDays: plRuntime.days.length,
+      planDays: planDays.length,
       startDate: plRuntime.startDate,
+      // Та же ротация без якоря, что у виджета: иначе после завершённой сессии
+      // приложение оставалось на дне N, а виджет прыгал на N+1.
+      sessionsThisWeek: getSessionsInWeek(iso).length,
     });
-  }, [plRuntime]);
+  }, [plRuntime, planDays.length, sessionsRev]);
+  /**
+   * Выбранный день плана. Живёт отдельным состоянием, а не вычисляется на каждом
+   * рендере: ручной выбор в карточке должен доехать до уже смонтированного
+   * SessionPlayer (он переключает день в фазе ready, когда меняется проп).
+   * Источник записи один — `plan-day-selection`; здесь только чтение и реакция
+   * на событие, которое шлют и плеер, и виджеты.
+   */
+  const [planDay, setPlanDay] = React.useState<number>(() =>
+    planDayWithSelection(todayPlanDate(), planDays.length, planDayFallback),
+  );
+  React.useEffect(() => {
+    const sync = () => {
+      const selected = selectedPlanDayFor(todayPlanDate(), planDays.length);
+      setPlanDay(selected ?? planDayFallback);
+    };
+    // План пришёл/сменился — подтягиваем выбор на сегодня без перезапуска экрана.
+    sync();
+    if (typeof window === 'undefined') return () => {};
+    window.addEventListener(PLAN_DAY_SELECTED_EVENT, sync);
+    return () => window.removeEventListener(PLAN_DAY_SELECTED_EVENT, sync);
+  }, [planDays.length, planDayFallback]);
+  const initialPlanDay = planDay;
+  /** Ручной выбор дня: единственная запись — общий ключ выбора на дату. */
+  const choosePlanDay = React.useCallback((dayIndex: number) => {
+    const written = writePlanDaySelection(todayPlanDate(), dayIndex);
+    setPlanDay(written ?? dayIndex);
+    // Homescreen-виджеты не слушают localStorage: после смены дня им нужен push,
+    // иначе на рабочем столе останется вчерашний/прежний день до следующего синка.
+    void import('../../native/widget-sync')
+      .then((m) => {
+        void m.pushWorkoutWidget();
+        void m.pushTrainingWidget();
+      })
+      .catch(() => {
+        /* web/TG — виджетов нет */
+      });
+  }, []);
+  const planDayLabel = planDays[planDay]?.label || `День ${planDay + 1}`;
+  /**
+   * Живая сессия: выбор дня в карточке блокируем. Плеер уже держит свой день, а
+   * снапшоты виджетов в это время следуют живой сессии; переключение «дня» в
+   * свёрнутой карточке развело бы подпись и реально выполняемый день.
+   */
+  const [liveSessionActive, setLiveSessionActive] = React.useState(false);
+  React.useEffect(() => {
+    const sync = () => {
+      try {
+        setLiveSessionActive(!!summarizeActiveSession(loadActiveSession()));
+      } catch {
+        setLiveSessionActive(false);
+      }
+      setSessionsRev((v) => v + 1);
+    };
+    sync();
+    if (typeof window === 'undefined') return () => {};
+    window.addEventListener('he-workout-live-update', sync);
+    window.addEventListener('he-workout-close', sync);
+    return () => {
+      window.removeEventListener('he-workout-live-update', sync);
+      window.removeEventListener('he-workout-close', sync);
+    };
+  }, []);
+  /**
+   * Плеер монтируется при первом открытии и остаётся смонтированным после
+   * сворачивания: mount-time сканы истории не нужны, пока карточка закрыта, но
+   * живая сессия/записанные подходы не должны теряться при «Свернуть».
+   */
+  const [planPlayerOpened, setPlanPlayerOpened] = React.useState(false);
+  React.useEffect(() => {
+    if (plRunOpen) setPlanPlayerOpened(true);
+  }, [plRunOpen]);
+  const [runtimePlayerOpened, setRuntimePlayerOpened] = React.useState(false);
+  React.useEffect(() => {
+    if (runtimeStarted) setRuntimePlayerOpened(true);
+  }, [runtimeStarted]);
   const [timerInitialSettings, setTimerInitialSettings] = React.useState<
     { work: number; rest: number; rounds: number } | undefined
   >(undefined);
@@ -187,6 +288,12 @@ export const ExecutionZone: React.FC<Props> = (p) => {
   const safeRuntimeDay = React.useMemo(
     () => resolveRuntimeDayIndex(runtimeDay, trainingDaysList.length),
     [trainingDaysList.length, runtimeDay],
+  );
+  // Один стабильный массив дня для SessionPlayer: иначе каждый рендер родителя
+  // создаёт новый `[playerDayFromMicro(...)]`, и плеер видит «новые дни».
+  const runtimePlayerDays = React.useMemo<PlayerDay[]>(
+    () => (trainingDaysList.length > 0 ? [playerDayFromMicro(trainingDaysList[safeRuntimeDay])] : []),
+    [trainingDaysList, safeRuntimeDay],
   );
   // Мемоизация разминки — тяжёлый generateWarmup не гоняем на каждый ререндер таймера
   const warmupMemo = React.useMemo(() => {
@@ -261,9 +368,9 @@ export const ExecutionZone: React.FC<Props> = (p) => {
   /** Открыть проведение, не стирая записанное: док не должен сбрасывать подходы. */
   const openSession = React.useCallback(() => {
     // Есть план ПЛ/ББ — проведение живёт в его карточке, а не в выборе дня.
-    if (plRuntime && plRuntime.days.length > 0) setPlRunOpen(true);
+    if (planDays.length > 0) setPlRunOpen(true);
     else setRuntimeStarted(true);
-  }, [plRuntime, setPlRunOpen, setRuntimeStarted]);
+  }, [planDays.length, setPlRunOpen, setRuntimeStarted]);
   /** Виджет/панель АПК просит открыть проведение — через событие, без десятка пропсов. */
   React.useEffect(() => {
     const onOpen = () => openSession();
@@ -285,7 +392,7 @@ export const ExecutionZone: React.FC<Props> = (p) => {
           <div className="hub-exec" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             {/* Запуск построенного плана ПЛ/ББ — единая сворачиваемая карточка.
               SessionPlayer НЕ размонтируется при сворачивании: прогресс сессии сохраняется. */}
-            {plRuntime && plRuntime.days.length > 0 && (
+            {plRuntime && planDays.length > 0 && (
               <div
                 className="card"
                 style={{
@@ -321,8 +428,8 @@ export const ExecutionZone: React.FC<Props> = (p) => {
                         {plRuntime.track === 'bb' ? 'ББ' : 'ПЛ'} · {plRuntime.focus}
                       </h3>
                       <p style={{ fontSize: 10, color: '#fff', margin: '2px 0 0' }}>
-                        Неделя {plRuntime.week} · {ruCount(plRuntime.days.length, RU_TRAININGS)} · выполнение
-                        записывается в дневник
+                        Неделя {plRuntime.week} · {ruCount(planDays.length, RU_TRAININGS)} · выполнение записывается в
+                        дневник
                       </p>
                     </div>
                     <button
@@ -348,67 +455,145 @@ export const ExecutionZone: React.FC<Props> = (p) => {
                   </div>
                 ) : (
                   /* Свёрнутая карточка раньше прятала старт за кнопкой 5px высотой
-                   «Возобновить» — именно её никто не находил. Теперь старт здесь. */
-                  <button
-                    type="button"
-                    data-act="session-start"
-                    onClick={() => setPlRunOpen(true)}
-                    aria-label="Открыть проведение тренировки"
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 12,
-                      textAlign: 'left',
-                      cursor: 'pointer',
-                      padding: '12px 14px',
-                      minHeight: 60,
-                      borderRadius: 13,
-                      border: 'none',
-                      background: 'linear-gradient(135deg, var(--accent), var(--accent-2, #00c853))',
-                      color: 'var(--accent-contrast, #000)',
-                      boxShadow: '0 6px 20px rgba(0,230,138,0.24)',
-                      fontWeight: 800,
-                    }}
-                  >
-                    <span
+                   «Возобновить» — именно её никто не находил. Теперь здесь и выбор
+                   дня, и явный старт ИМЕННО этого дня: дневник и зона проведения
+                   называют одну и ту же тренировку. */
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    {planDays.length > 1 && !liveSessionActive && (
+                      <div
+                        aria-label="Выбор дня плана"
+                        style={{
+                          display: 'flex',
+                          gap: 6,
+                          overflowX: 'auto',
+                          paddingBottom: 2,
+                          WebkitOverflowScrolling: 'touch',
+                          scrollbarWidth: 'none',
+                        }}
+                      >
+                        {planDays.map((day, di) => {
+                          const active = di === planDay;
+                          const label = day.label || `День ${di + 1}`;
+                          return (
+                            <button
+                              key={di}
+                              type="button"
+                              aria-pressed={active}
+                              aria-label={`Выбрать день плана: ${label}`}
+                              onClick={() => choosePlanDay(di)}
+                              style={{
+                                flex: '0 0 auto',
+                                minWidth: 104,
+                                minHeight: 44,
+                                padding: '6px 10px',
+                                borderRadius: 11,
+                                cursor: 'pointer',
+                                textAlign: 'left',
+                                display: 'flex',
+                                flexDirection: 'column',
+                                justifyContent: 'center',
+                                gap: 2,
+                                background: active
+                                  ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
+                                  : 'rgba(255,255,255,0.04)',
+                                border: active ? '1px solid rgba(0,230,138,0.34)' : '1px solid rgba(255,255,255,0.09)',
+                                color: '#fff',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: 9,
+                                  fontWeight: 800,
+                                  letterSpacing: 0.3,
+                                  textTransform: 'uppercase',
+                                  color: active ? '#00e68a' : 'rgba(255,255,255,0.55)',
+                                }}
+                              >
+                                День {di + 1}
+                              </span>
+                              <span
+                                style={{
+                                  fontSize: 11,
+                                  fontWeight: 800,
+                                  lineHeight: 1.15,
+                                  whiteSpace: 'nowrap',
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  maxWidth: 150,
+                                }}
+                              >
+                                {label}
+                              </span>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                    <button
+                      type="button"
+                      data-act="session-start"
+                      onClick={() => setPlRunOpen(true)}
+                      aria-label={`Начать по плану ${plRuntime.track === 'bb' ? 'ББ' : 'ПЛ'} · день ${
+                        planDay + 1
+                      } · ${planDayLabel}`}
                       style={{
-                        width: 32,
-                        height: 32,
-                        borderRadius: 10,
-                        background: 'rgba(0,0,0,0.14)',
+                        width: '100%',
                         display: 'flex',
                         alignItems: 'center',
-                        justifyContent: 'center',
-                        flexShrink: 0,
+                        gap: 12,
+                        textAlign: 'left',
+                        cursor: 'pointer',
+                        padding: '12px 14px',
+                        minHeight: 60,
+                        borderRadius: 13,
+                        border: 'none',
+                        background: 'linear-gradient(135deg, var(--accent), var(--accent-2, #00c853))',
+                        color: 'var(--accent-contrast, #000)',
+                        boxShadow: '0 6px 20px rgba(0,230,138,0.24)',
+                        fontWeight: 800,
                       }}
                     >
-                      <NativeIcon name="play" size={14} />
-                    </span>
-                    <span style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
-                      <span style={{ display: 'block', fontSize: 14 }}>
-                        Начать по плану {plRuntime.track === 'bb' ? 'ББ' : 'ПЛ'}
+                      <span
+                        style={{
+                          width: 32,
+                          height: 32,
+                          borderRadius: 10,
+                          background: 'rgba(0,0,0,0.14)',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                        }}
+                      >
+                        <NativeIcon name="play" size={14} />
                       </span>
-                      <span style={{ display: 'block', fontSize: 10, fontWeight: 600, opacity: 0.78 }}>
-                        {plRuntime.focus} · неделя {plRuntime.week} · {ruCount(plRuntime.days.length, RU_TRAININGS)}
+                      <span style={{ flex: 1, minWidth: 0, lineHeight: 1.2 }}>
+                        <span style={{ display: 'block', fontSize: 14 }}>
+                          {liveSessionActive ? 'Продолжить тренировку' : `Начать день ${planDay + 1} · ${planDayLabel}`}
+                        </span>
+                        <span style={{ display: 'block', fontSize: 10, fontWeight: 600, opacity: 0.78 }}>
+                          {plRuntime.focus} · неделя {plRuntime.week} · {ruCount(planDays.length, RU_TRAININGS)}
+                        </span>
                       </span>
-                    </span>
-                    <span style={{ fontSize: 17, opacity: 0.65, flexShrink: 0 }}>→</span>
-                  </button>
+                      <span style={{ fontSize: 17, opacity: 0.65, flexShrink: 0 }}>→</span>
+                    </button>
+                  </div>
                 )}
-                <div style={{ display: plRunOpen ? 'block' : 'none' }}>
-                  <SessionPlayer
-                    days={plRuntime.days}
-                    weekNumber={plRuntime.week}
-                    focus={plRuntime.focus}
-                    initialDayIndex={initialPlanDay}
-                    onSaved={loadDiaryStats}
-                  />
+                <div data-session="player" style={{ display: plRunOpen ? 'block' : 'none' }}>
+                  {(plRunOpen || planPlayerOpened) && (
+                    <SessionPlayer
+                      days={planDays}
+                      weekNumber={plRuntime.week}
+                      focus={plRuntime.focus}
+                      initialDayIndex={initialPlanDay}
+                      onSaved={loadDiaryStats}
+                    />
+                  )}
                 </div>
               </div>
             )}
             {/* Универсальная запись из сгенерированного плана — показывается только если нет активного ПЛ/ББ плана */}
-            {plRuntime && plRuntime.days.length > 0 ? null : (
+            {planDays.length > 0 ? null : (
               <>
                 {/* Плеер не размонтируется при «Свернуть»: display:none сохраняет
                 разминку, записанные подходы и таймер отдыха до открытия заново. */}
@@ -1394,7 +1579,7 @@ export const ExecutionZone: React.FC<Props> = (p) => {
                                 gap: 6,
                               }}
                             >
-                              {dayExercises.slice(0, 6).map((ex: any, i: number) => {
+                              {(progressOpen ? dayExercises : []).map((ex: any, i: number) => {
                                 const cached = getCachedProgressForExercise(ex.name || ex.id || '');
                                 if (!cached)
                                   return (
@@ -1541,17 +1726,19 @@ export const ExecutionZone: React.FC<Props> = (p) => {
                       <NativeIcon name="pause" size={10} /> Свернуть
                     </button>
                   </div>
-                  <SessionPlayer
-                    days={trainingDaysList.length > 0 ? [playerDayFromMicro(trainingDaysList[safeRuntimeDay])] : []}
-                    weekNumber={selectedWeek}
-                    focus={
-                      trainingOutput?.splitName ||
-                      currentMicrocycle?.mesocycleType ||
-                      trainingDaysList[safeRuntimeDay]?.day ||
-                      'Тренировка'
-                    }
-                    onSaved={loadDiaryStats}
-                  />
+                  {(runtimeStarted || runtimePlayerOpened) && (
+                    <SessionPlayer
+                      days={runtimePlayerDays}
+                      weekNumber={selectedWeek}
+                      focus={
+                        trainingOutput?.splitName ||
+                        currentMicrocycle?.mesocycleType ||
+                        trainingDaysList[safeRuntimeDay]?.day ||
+                        'Тренировка'
+                      }
+                      onSaved={loadDiaryStats}
+                    />
+                  )}
                 </div>
               </>
             )}

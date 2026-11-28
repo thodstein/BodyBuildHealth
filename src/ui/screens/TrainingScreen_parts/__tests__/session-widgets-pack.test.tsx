@@ -120,7 +120,7 @@ describe('A проведение (3)', () => {
     window.removeEventListener('he-workout-open', onOpen);
     unmount();
   });
-  it('A1f карточка дня не прячет упражнения молча: «+ ещё N»', async () => {
+  it('A1f карточка дня не прячет упражнения: все 6 в скролле, без «+ ещё»', async () => {
     const { render } = await import('@testing-library/react');
     const BIG = {
       dayLabel: 'День ног',
@@ -134,10 +134,17 @@ describe('A проведение (3)', () => {
       ],
     };
     const { container, unmount } = render(<WorkoutDayCard state={BIG as never} />);
-    expect(container.querySelectorAll('[data-ex]').length).toBe(4);
-    const more = container.querySelector('[data-daycard-more]') as HTMLElement;
-    expect(more).not.toBeNull();
-    expect(more.textContent).toContain('+ ещё 2 упражнения');
+    // Никакого среза до 4: все 6 строк живут в скроллируемом боксе.
+    const scroll = container.querySelector('[data-widget-scroll]') as HTMLElement;
+    expect(scroll).not.toBeNull();
+    expect(scroll.querySelectorAll('[data-ex]').length).toBe(6);
+    expect(container.querySelectorAll('[data-ex]').length).toBe(6);
+    expect(container.querySelector('[data-daycard-more]')).toBeNull();
+    expect(scroll.style.overflowY).toBe('auto');
+    expect(parseFloat(scroll.style.maxHeight)).toBeGreaterThanOrEqual(260);
+    expect(parseFloat(scroll.style.maxHeight)).toBeLessThanOrEqual(320);
+    // Тап-цель строки не меньше 44px.
+    expect((scroll.querySelector('[data-ex]') as HTMLElement).style.minHeight).toBe('44px');
     unmount();
   });
   it('A1g BIG-режим не показывает «Нет упражнений» при смене дня', async () => {
@@ -275,10 +282,9 @@ describe('C календарь (3)', () => {
     expect(html).toContain('data-dock="train"');
     expect(html).toContain('data-dock="timers"');
     expect(html).toContain('data-dock="sched"');
-    // «Карточка дня» и BIG-режим жили в доке без обработчиков: «Начать»,
-    // «ГОТОВО» и «Завершить» молчали. Теперь в зале одна рабочая кнопка.
+    // BIG-режим в доке по-прежнему не нужен: «ГОТОВО» без обработчика молчит.
+    // Карточка дня теперь доступна под-табом зала (выбор дня + старт).
     expect(html).not.toContain('data-sub="big"');
-    expect(html).not.toContain('data-sub="day"');
     const fs = await import('node:fs');
     const css = fs.readFileSync('src/styles-native.css', 'utf-8');
     expect(css).toContain('data-widget="session-dock"');

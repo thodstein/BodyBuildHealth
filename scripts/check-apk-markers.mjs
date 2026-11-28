@@ -24,6 +24,17 @@ function mustExist(file, label) {
   if (!existsSync(join(root, file))) fails.push(`MISS file ${file} (${label})`);
 }
 
+/** Обратный гейт: маркер/старая конструкция не должна вернуться. */
+function mustNotContain(file, needle, label) {
+  const p = join(root, file);
+  if (!existsSync(p)) {
+    fails.push(`MISS file ${file} (${label})`);
+    return;
+  }
+  const text = readFileSync(p, 'utf-8');
+  if (text.includes(needle)) fails.push(`UNEXPECTED ${label} in ${file}`);
+}
+
 // 1. HeroImg в 10 точках (импорт + использование).
 const heroSites = [
   'src/App.tsx',
@@ -110,10 +121,14 @@ for (const f of [
   'android/app/src/main/res/xml/locales_config.xml',
 ]) mustExist(f, 'native res');
 
-// 6b. Виджет «Проведение тренировки»: 48dp на тап-таргетах (＋ и две нижние кнопки).
+// 6b. Виджет «Проведение тренировки»: 48dp на тап-таргетах (＋ строки и две
+// нижние кнопки). Список упражнений скроллится через RemoteViewsService, поэтому
+// «＋» живёт в item-layout, а не в пяти фиксированных строках: гейт проверяет
+// item и саму проводку ListView/сервиса, иначе тихий откат к обрезке проходит.
 // Элемент ищется по android:id и режется первым `/>`; высота берётся из minHeight
 // или layout_height (wrap_content цель не задаёт — в виджете это и был тихий откат).
 const WIDGET_WORKOUT = 'android/app/src/main/res/layout/widget_workout.xml';
+const WIDGET_WORKOUT_ITEM = 'android/app/src/main/res/layout/widget_workout_item.xml';
 function mustTapTarget(file, id, label) {
   const p = join(root, file);
   if (!existsSync(p)) {
@@ -137,14 +152,33 @@ function mustTapTarget(file, id, label) {
   }
 }
 for (const [id, label] of [
-  ['w_wo_add1', 'виджет: ＋ подход 1'],
-  ['w_wo_add2', 'виджет: ＋ подход 2'],
-  ['w_wo_add3', 'виджет: ＋ подход 3'],
-  ['w_wo_add4', 'виджет: ＋ подход 4'],
-  ['w_wo_add5', 'виджет: ＋ подход 5'],
   ['w_wo_action', 'виджет: «Начать»'],
   ['w_wo_open', 'виджет: «Открыть»'],
 ]) mustTapTarget(WIDGET_WORKOUT, id, label);
+mustTapTarget(WIDGET_WORKOUT_ITEM, 'w_wo_item_add', 'виджет: ＋ подход (строка списка)');
+
+// 6c. Список упражнений виджета «Проведение» — настоящий ListView + Service.
+// Пять строк w_wo_row1..5 молча обрезали день; гейт не должен пропустить
+// возврат к фиксированным строкам.
+mustContain(WIDGET_WORKOUT, '@+id/w_wo_list', 'виджет: список упражнений');
+mustContain(WIDGET_WORKOUT, '<ListView', 'виджет: ListView упражнений');
+mustContain(WIDGET_WORKOUT, '@+id/w_wo_empty', 'виджет: пустое состояние списка');
+mustNotContain(WIDGET_WORKOUT, 'w_wo_row1', 'виджет: фиксированные строки удалены');
+mustContain(
+  'android/app/src/main/java/com/healthengine/app/widgets/WorkoutWidgetProvider.java',
+  'setRemoteAdapter(R.id.w_wo_list',
+  'виджет: RemoteViewsService-адаптер',
+);
+mustContain(
+  'android/app/src/main/AndroidManifest.xml',
+  '.widgets.WorkoutItemsWidgetService',
+  'виджет: сервис списка в манифесте',
+);
+mustContain(
+  'android/app/src/main/AndroidManifest.xml',
+  'android.permission.BIND_REMOTEVIEWS',
+  'виджет: разрешение RemoteViewsService',
+);
 
 // 7. index.html: boot anti-flash + webp preload.
 mustContain('index.html', 'he_apk_theme_v1', 'boot theme key');

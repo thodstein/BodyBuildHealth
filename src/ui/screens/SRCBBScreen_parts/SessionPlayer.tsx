@@ -104,6 +104,18 @@ import {
 } from '../../../engines/workout-summary.engine';
 import { getVolumeLandmarks, checkVolumeStatus, MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { ruCount, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../../../engines/ru-plural';
+import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
+import { SetNumberField } from './session-player/SetNumberField';
+import {
+  ExerciseRestCard,
+  FloatingRestBar,
+  InterExTimerCard,
+  RestTimerEngine,
+  RestTimerStrip,
+} from './session-player/RestTimerViews';
+import { SessionMinutesField, SessionTimerButton } from './session-player/SessionClockViews';
+import { sessionElapsedSec, type RestClock, type SessionClock } from './session-player/clock';
+import { pushWorkoutAndTrainingWidgets } from './session-player/widget-push';
 
 // Фаза 3: карточки/кнопки/поля — из единого кита training-ui.
 const CARD = TRAIN_CARD;
@@ -314,6 +326,8 @@ export type SessionSetValue = {
   rir?: number;
   tempo?: string;
   rirMissing?: boolean;
+  /** Оценка техники 3..5 (undefined — не оценено или снято). */
+  techniqueScore?: number;
 };
 
 /**
@@ -393,6 +407,28 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     initialDayRef.current = initialDayIndex;
     setDayIdx(clampDayIndex(initialDayIndex));
   }, [initialDayIndex, days.length, phase, session]);
+  // «Сегодня» на чипе дня — снимок дня на момент монтирования. Живой dayIdx
+  // двигается при ручном выборе, а метка «сегодня» должна остаться на месте.
+  const todayDayIdxRef = useRef(clampDayIndex(initialDayIndex));
+  /**
+   * Выбор дня явный и переживает перезапуск: пишем в `he_plan_day_selected`
+   * (его читает ExecutionZone/виджет) и сразу обновляем homescreen-виджеты.
+   * Импорт виджетов ленивый и не блокирует UI: web/TG его просто не имеют.
+   */
+  const selectDay = useCallback(
+    (index: number) => {
+      const next = clampDayIndex(index);
+      hapticImpact('light');
+      setDayIdx(next);
+      try {
+        writePlanDaySelection(todayPlanDate(), next);
+      } catch {
+        /* хранилище недоступно — день всё равно выбран в этом сеансе */
+      }
+      pushWorkoutAndTrainingWidgets();
+    },
+    [days.length],
+  );
   // Последняя ошибка логирования подхода (вес 0 / сверх лимита) — показываем,
   // когда движок отказал: раньше отказ проглатывался и подход «терялся» тихо.
   const [logError, setLogError] = useState<{ key: string; msg: string } | null>(null);
@@ -497,6 +533,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   // «prefill» — ПОДСКАЗКА из прошлой сессии (вес/повторы), а не запись подхода (P0-2).
   const [actual, setActual] = useState<Record<string, SessionSetValue>>({});
   const [prefill, setPrefill] = useState<Record<string, SessionSetValue>>({});
+  // Черновики числовых полей подхода (вес/повторы) — обновляются на каждый символ
+  // БЕЗ setState родителя. Нужны путям записи до blur: хоткей Space/Enter и «OK».
+  const setDraftsRef = useRef<Record<string, { weight?: number; reps?: number }>>({});
 
   // «Подход записан» = он реально лежит в живой сессии с этим setNumber.
   // Раньше признаком было наличие ключа в actual, а туда же складывалось
@@ -518,7 +557,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   // Что показывать в редакторе подхода: введённое/подтверждённое поверх подсказки.
   const vals = useMemo(() => (Object.keys(prefill).length ? { ...prefill, ...actual } : actual), [prefill, actual]);
   const [exDone, setExDone] = useState<Record<string, boolean>>({});
-  const [interExTimerSec, setInterExTimerSec] = useState<number>(0);
+  // Переход между упражнениями: цифры тикают в листовом InterExTimerCard,
+  // родитель хранит только конец/длительность — иначе 2 минуты каждого перехода
+  // перерисовывали всё дерево плеера раз в секунду.
+  const [interExEndAt, setInterExEndAt] = useState<number>(0);
   // Сколько длится текущий переход между упражнениями — для прогресс-бара.
   const [interExTotalSec, setInterExTotalSec] = useState<number>(120);
   const [interExTimerRunning, setInterExTimerRunning] = useState<boolean>(false);
@@ -540,11 +582,14 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   // P2-1: настройки таймера отдыха ЧИТАЮТСЯ из he_timer_settings (раньше писались
   // и никогда не читались: после перезапуска снова 90 с и авто-старт). Одна
   // валидирующая точка-парсер — битые/чужие значения не ломают плеер.
-  const timerSettingsSaved: {
+  // useMemo: JSON.parse localStorage на каждый рендер (а он бывает на каждый
+  // символ/тик) — лишняя синхронная работа; настройки не меняются без перезапуска
+  // состояния таймера (свои setState ниже).
+  const timerSettingsSaved = React.useMemo<{
     preset: 'compound' | 'isolation' | 'pump' | 'custom';
     customRest: number;
     autoStart: boolean;
-  } = (() => {
+  }>(() => {
     try {
       const raw = typeof localStorage === 'undefined' ? null : localStorage.getItem('he_timer_settings');
       const parsed = raw ? JSON.parse(raw) : null;
@@ -559,7 +604,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     } catch {
       return { preset: 'compound' as const, customRest: 90, autoStart: true };
     }
-  })();
+  }, []);
   const [autoStartRest, setAutoStartRest] = useState<boolean>(timerSettingsSaved.autoStart);
   // Настройки уведомлений таймера (P2-1): звук/вибрация/голос. Хранятся в localStorage.
   const [timerSoundSettings, setTimerSoundSettings] = useState<{ sound: boolean; vibrate: boolean; voice: boolean }>(
@@ -605,8 +650,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const [sessionDur, setSessionDur] = useState<number>(60);
   // Пользователь ввёл минуты сам — не перетираем их таймером сессии.
   const durEditedRef = useRef(false);
-  // авто-таймер отдыха
-  const [timerSec, setTimerSec] = useState<number>(0);
+  // авто-таймер отдыха.
+  // ВАЖНО: секунды остатка больше НЕ живут state'ом родителя — иначе каждый тик
+  // перерисовывал всё дерево и писал localStorage. Храним только стабильные входы:
+  // момент конца/паузу и полную длительность; цифры тикают в листовых компонентах.
   const [timerRunning, setTimerRunning] = useState<boolean>(false);
   const [timerExIdx, setTimerExIdx] = useState<number>(-1);
   const [timerPreset, setTimerPreset] = useState<'compound' | 'isolation' | 'pump' | 'custom'>(
@@ -615,18 +662,40 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const [customRestSec, setCustomRestSec] = useState<number>(timerSettingsSaved.customRest);
   // Ручная добавка к отдыху («+15с» в зале) — план-цель не переписываем.
   const [restAddSec, setRestAddSec] = useState<number>(0);
-  const timerRef = useRef<number | null>(null);
-  const [sessionTimerSec, setSessionTimerSec] = useState<number>(0);
-  const [sessionTimerRunning, setSessionTimerRunning] = useState<boolean>(false);
+  const [restEndAt, setRestEndAt] = useState<number>(0);
+  const [restPausedSec, setRestPausedSec] = useState<number>(0);
+  const [restTotalSec, setRestTotalSec] = useState<number>(0);
+  const restClock: RestClock = useMemo(
+    () => ({
+      running: timerRunning,
+      endAt: restEndAt,
+      pausedRemaining: restPausedSec,
+      total: restTotalSec,
+      exIdx: timerExIdx,
+    }),
+    [timerRunning, restEndAt, restPausedSec, restTotalSec, timerExIdx],
+  );
+  // Часы сессии: база (прошедшее) + момент старта текущего отрезка. Цифры тикают
+  // в SessionTimerButton/SessionMinutesField; родитель перерисовывается только
+  // на pause/resume/старт/финиш.
+  const [sessionClock, setSessionClock] = useState<SessionClock>({ baseSec: 0, runningSince: null });
+  const sessionTimerRunning = sessionClock.runningSince !== null;
   const sessionTimerRef = useRef<number | null>(null);
+  /** Пуск/пауза часов сессии — единственные переходы, меняющие state. */
+  const setSessionTimerRunning = (running: boolean) => {
+    setSessionClock((c) => {
+      if (running) {
+        if (c.runningSince !== null) return c;
+        return { baseSec: c.baseSec, runningSince: Date.now() };
+      }
+      if (c.runningSince === null) return c;
+      return { baseSec: sessionElapsedSec(c), runningSince: null };
+    });
+  };
   // Длительность для sRPE: пока не введена вручную — реальный таймер сессии.
   // Раньше всегда уходило 60 минут, и ACWR/нагрузка считались по выдуманной
-  // длительности даже для 25-минутной тренировки.
-  React.useEffect(() => {
-    if (phase !== 'main' || durEditedRef.current) return;
-    const m = Math.max(1, Math.round(sessionTimerSec / 60));
-    setSessionDur((prev) => (prev === m ? prev : m));
-  }, [phase, sessionTimerSec]);
+  // длительности даже для 25-минутной тренировки. Значение фиксируется на
+  // финише из sessionClock (см. finish), в рендере его показывает SessionMinutesField.
 
   // Сохранение настроек таймера при изменении
   useEffect(() => {
@@ -724,112 +793,73 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     return base + restAddSec;
   }, [timerExIdx, day, timerPreset, customRestSec, restAddSec]);
 
-  // авто-таймер: обратный отсчёт
-  useEffect(() => {
-    if (!timerRunning || timerSec <= 0) return;
-    timerRef.current = window.setTimeout(() => {
-      setTimerSec((prev) => {
-        if (prev <= 1) {
-          setTimerRunning(false);
-          // Уведомление при завершении таймера
-          if (timerSoundSettings.vibrate) hapticNotify('success');
-          // Вибрация: паттерн зависит от типа таймера
-          if (timerSoundSettings.vibrate && navigator.vibrate) {
-            if (timerExIdx >= 0) {
-              navigator.vibrate([200, 100, 200]); // двойная вибрация для отдыха между подходами
-            } else {
-              navigator.vibrate([500, 200, 500]); // длинная вибрация для отдыха между упражнениями
-            }
-          }
-          // Звук
-          if (timerSoundSettings.sound)
+  /**
+   * Завершение отдыха: side-effects (вибро/звук/голос/история) — один раз,
+   * state родителя меняется только здесь (а не каждую секунду).
+   */
+  const completeRest = () => {
+    setTimerRunning(false);
+    setRestEndAt(0);
+    setRestPausedSec(0);
+    if (timerSoundSettings.vibrate) hapticNotify('success');
+    // Вибрация: паттерн зависит от типа таймера
+    if (timerSoundSettings.vibrate && navigator.vibrate) {
+      if (timerExIdx >= 0) {
+        navigator.vibrate([200, 100, 200]); // двойная вибрация для отдыха между подходами
+      } else {
+        navigator.vibrate([500, 200, 500]); // длинная вибрация для отдыха между упражнениями
+      }
+    }
+    // Звук
+    if (timerSoundSettings.sound)
+      try {
+        const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
+        if (Ctx) {
+          const ctx = new Ctx();
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.value = 880;
+          gain.gain.value = 0.18;
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start();
+          osc.stop(ctx.currentTime + 0.18);
+          osc.onended = () => {
             try {
-              const Ctx = (window as any).AudioContext || (window as any).webkitAudioContext;
-              if (Ctx) {
-                const ctx = new Ctx();
-                const osc = ctx.createOscillator();
-                const gain = ctx.createGain();
-                osc.type = 'sine';
-                osc.frequency.value = 880;
-                gain.gain.value = 0.18;
-                osc.connect(gain);
-                gain.connect(ctx.destination);
-                osc.start();
-                osc.stop(ctx.currentTime + 0.18);
-                osc.onended = () => {
-                  try {
-                    ctx.close();
-                  } catch {}
-                };
-              }
-            } catch {
-              /* browser block */
-            }
-          // Голосовое уведомление
-          if (timerSoundSettings.voice) if (timerSoundSettings.voice) speakRestComplete(timerExIdx);
-          // Запись в историю отдыха
-          if (timerExIdx >= 0 && day?.exercises[timerExIdx]) {
-            const ex = day.exercises[timerExIdx];
-            const restDuration = day.exercises[timerExIdx]?.restSec || currentRestSec;
-            setRestHistory((prev) => [
-              ...prev,
-              {
-                exercise: ex.name,
-                duration: restDuration,
-                timestamp: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
-              },
-            ]);
-          }
-        } else if (prev <= 5) {
-          // Предупреждение за 5 секунд
-          hapticImpact('light');
-          // Голосовое предупреждение
-          speakWarning(prev);
+              ctx.close();
+            } catch {}
+          };
         }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => {
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
+      } catch {
+        /* browser block */
       }
-    };
-  }, [timerRunning, timerSec, timerExIdx, day, currentRestSec]);
+    // Голосовое уведомление
+    if (timerSoundSettings.voice) speakRestComplete(timerExIdx);
+    // Запись в историю отдыха
+    if (timerExIdx >= 0 && day?.exercises[timerExIdx]) {
+      const ex = day.exercises[timerExIdx];
+      const restDuration = day.exercises[timerExIdx]?.restSec || currentRestSec;
+      setRestHistory((prev) => [
+        ...prev,
+        {
+          exercise: ex.name,
+          duration: restDuration,
+          timestamp: new Date().toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' }),
+        },
+      ]);
+    }
+  };
 
-  // таймер сессии
-  useEffect(() => {
-    if (!sessionTimerRunning) return;
-    sessionTimerRef.current = window.setTimeout(() => {
-      setSessionTimerSec((prev) => prev + 1);
-    }, 1000);
-    return () => {
-      if (sessionTimerRef.current !== null) {
-        window.clearTimeout(sessionTimerRef.current);
-        sessionTimerRef.current = null;
-      }
-    };
-  }, [sessionTimerRunning, sessionTimerSec]);
+  /** Предупреждение за 5 секунд (зовёт листовой тикер, не рендер родителя). */
+  const warnRest = (secondsLeft: number) => {
+    // Те же переключатели, что у completeRest: «голос off»/«вибрация off»
+    // не должны звучать/дрожать каждую секунду на 5…1.
+    if (timerSoundSettings.vibrate) hapticImpact('light');
+    if (timerSoundSettings.voice) speakWarning(secondsLeft);
+  };
 
-  // таймер между упражнениями
-  useEffect(() => {
-    if (!interExTimerRunning || interExTimerSec <= 0) return;
-    interExTimerRef.current = window.setTimeout(() => {
-      setInterExTimerSec((prev) => {
-        if (prev <= 1) {
-          setInterExTimerRunning(false);
-          if (timerSoundSettings.vibrate) hapticNotify('success');
-        }
-        return prev - 1;
-      });
-    }, 1000);
-    return () => {
-      if (interExTimerRef.current !== null) {
-        window.clearTimeout(interExTimerRef.current);
-        interExTimerRef.current = null;
-      }
-    };
-  }, [interExTimerRunning, interExTimerSec]);
+  // таймер между упражнениями — без тика в родителе (см. InterExTimerCard).
 
   // Wake Lock для зала — экран не гаснет во время основной фазы тренировки
   useEffect(() => {
@@ -888,9 +918,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         if (isInSuperset && supersetExercises.length > 1) {
           const exs = day?.exercises || [];
           const grp = exs[ei]?.supersetGroup;
-          const groupIndices = grp != null
-            ? supersetExercises.filter((idx) => exs[idx]?.supersetGroup === grp)
-            : supersetExercises;
+          const groupIndices =
+            grp != null ? supersetExercises.filter((idx) => exs[idx]?.supersetGroup === grp) : supersetExercises;
           const currentIdx = groupIndices.indexOf(ei);
           const isLastInSuperset = currentIdx < 0 || currentIdx === groupIndices.length - 1;
           if (!isLastInSuperset) {
@@ -898,7 +927,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             const rest = circuitMode ? 0 : getSupersetRestTime();
             if (rest > 0) {
               setTimerExIdx(ei);
-              setTimerSec(rest);
+              setRestTotalSec(rest);
+              setRestPausedSec(rest);
+              setRestEndAt(Date.now() + rest * 1000);
               setTimerRunning(true);
             }
             return;
@@ -908,7 +939,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       const rest = getRestTime(ei, si);
       setTimerExIdx(ei);
       setRestAddSec(0);
-      setTimerSec(rest);
+      setRestTotalSec(rest);
+      setRestPausedSec(rest);
+      setRestEndAt(Date.now() + rest * 1000);
       setTimerRunning(true);
       // Синхронизация виджета таймера на домашнем экране (APK) с отдыхом сессии.
       try {
@@ -922,23 +955,32 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
 
   const skipRestTimer = useCallback(() => {
     setTimerRunning(false);
-    setTimerSec(0);
+    setRestEndAt(0);
+    setRestPausedSec(0);
     setTimerExIdx(-1);
-    if (timerRef.current !== null) {
-      window.clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
   }, []);
 
+  /** «+15с» из нижней панели: продлеваем конец/длительность без тика. */
+  const addRest15 = useCallback(() => {
+    setRestAddSec((v) => v + 15);
+    setRestTotalSec((v) => v + 15);
+    if (timerRunning) {
+      setRestEndAt((v) => (v > 0 ? v + 15000 : Date.now() + 15000));
+    } else {
+      setRestPausedSec((v) => v + 15);
+    }
+  }, [timerRunning]);
+
   const startInterExTimer = useCallback((restSec: number = 120) => {
-    setInterExTimerSec(restSec);
-    setInterExTotalSec(Math.max(1, restSec));
+    const total = Math.max(1, Math.round(restSec));
+    setInterExTotalSec(total);
+    setInterExEndAt(Date.now() + total * 1000);
     setInterExTimerRunning(true);
   }, []);
 
   const skipInterExTimer = useCallback(() => {
     setInterExTimerRunning(false);
-    setInterExTimerSec(0);
+    setInterExEndAt(0);
     if (interExTimerRef.current !== null) {
       window.clearTimeout(interExTimerRef.current);
       interExTimerRef.current = null;
@@ -994,9 +1036,6 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     applyPlanSupersets();
   }, [day, applyPlanSupersets]);
 
-  const timerPct =
-    timerRunning && timerSec > 0 && currentRestSec > 0 ? ((currentRestSec - timerSec) / currentRestSec) * 100 : 0;
-
   const begin = () => {
     if (!day || !Array.isArray(day.exercises)) return;
     // Старт — последний момент перечитать чек-ин (могли заполнить до входа в плеер).
@@ -1018,7 +1057,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     srpeEditedRef.current = false;
     setRestAddSec(0);
     setTimerRunning(false);
-    setTimerSec(0);
+    setRestEndAt(0);
+    setRestPausedSec(0);
+    setRestTotalSec(0);
     setTimerExIdx(-1);
     setWarmupDone({});
     setWarmupTimer(null);
@@ -1156,14 +1197,21 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       return false;
     }
     setActual({});
+    setDraftsRef.current = {};
     setPrefill({});
-    const effectiveWeekNum = Number.isFinite(day.weekNumber) && (day.weekNumber as number) > 0 ? (day.weekNumber as number) : weekNumber;
+    const effectiveWeekNum =
+      Number.isFinite(day.weekNumber) && (day.weekNumber as number) > 0 ? (day.weekNumber as number) : weekNumber;
     let s = startSession(focus || day.label, effectiveWeekNum);
     day.exercises.forEach((ex) => {
       // P1-22: разминочные активаторы не логируются в дневник как рабочие подходы
       if (ex.warmupActivator) return;
       const canonMuscle = normalizeBBMuscle(ex.muscle || ex.muscleGroup || '');
-      s = addExerciseToSession(s, { id: ex.name, name: ex.name, pattern: canonMuscle || ex.muscleGroup, muscleGroup: canonMuscle || ex.muscleGroup });
+      s = addExerciseToSession(s, {
+        id: ex.name,
+        name: ex.name,
+        pattern: canonMuscle || ex.muscleGroup,
+        muscleGroup: canonMuscle || ex.muscleGroup,
+      });
     });
     setSession(s);
     setPhase('main');
@@ -1186,7 +1234,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         if (Array.isArray(localAll) && localAll.length > 0) {
           recentSessions.push(...localAll.slice(-14).reverse());
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
       if (recentSessions.length === 0) {
         try {
           const prevSession = await new StrengthDiary().getLastSession();
@@ -1238,8 +1288,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setRestHistory([]);
     savedRef.current = false;
     // старт таймера сессии
-    setSessionTimerSec(0);
-    setSessionTimerRunning(true);
+    setSessionClock({ baseSec: 0, runningSince: Date.now() });
     return true;
   };
   // Подписка на событие виджета живёт с узкими deps и иначе звала бы старт из
@@ -1248,16 +1297,17 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   startMainRef.current = startMain;
 
   const finish = (): boolean => {
+    // Длительность фиксируем ДО остановки часов: sRPE/заминка должны получить
+    // реальное время сессии, а не зашитые 60 минут.
+    const elapsedSecAtFinish = sessionElapsedSec(sessionClock);
+    const timerMinutes = Math.max(1, Math.round(elapsedSecAtFinish / 60));
+    const effectiveSessionDur = durEditedRef.current ? sessionDur : timerMinutes;
     // Завершение гасит таймеры: иначе отдых/сессия тикают под «Итогом» и время
     // тренировки растёт уже после сохранения.
     try {
       setTimerRunning(false);
       setInterExTimerRunning(false);
       setSessionTimerRunning(false);
-      if (timerRef.current !== null) {
-        window.clearTimeout(timerRef.current);
-        timerRef.current = null;
-      }
       if (interExTimerRef.current !== null) {
         window.clearTimeout(interExTimerRef.current);
         interExTimerRef.current = null;
@@ -1281,6 +1331,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       } catch {
         /* ignore */
       }
+      // Живой сессии больше нет — виджеты не должны висеть «● Идёт».
+      pushWorkoutAndTrainingWidgets();
       setDone(null);
       setDonePlan(null);
       savedRef.current = false;
@@ -1294,11 +1346,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       session: finished,
       saved,
       empty,
-    } = finishSessionWithSave(sess, `${focus} — ${day?.label}`, sameDayStart ? undefined : sessionDur);
+    } = finishSessionWithSave(sess, `${focus} — ${day?.label}`, sameDayStart ? undefined : effectiveSessionDur);
     if (empty) {
       // Гонка: подходы исчезли между проверкой и записью. Завершать нечего —
       // это не отказ хранилища: снимаем только свою живую копию, без «ошибки записи».
       clearActiveSession(sess.sessionId);
+      // Живой сессии больше нет — виджеты не должны висеть «● Идёт».
+      pushWorkoutAndTrainingWidgets();
       setDone(null);
       setDonePlan(null);
       savedRef.current = false;
@@ -1336,7 +1390,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       muscleGroupsUsed: Array.from(new Set(day.exercises.map((ex) => ex.muscleGroup))),
       fatigueScore: profile.fatigue / 10,
       riskFlags: finishRiskFlags,
-      sessionDuration: Math.max(finished.durationMin || 0, sessionDur) * 60,
+      sessionDuration: Math.max(finished.durationMin || 0, effectiveSessionDur) * 60,
       targetGroups: Array.from(new Set(day.exercises.map((ex) => ex.muscleGroup || '').filter(Boolean))),
     };
     setCooldownBlocks(generateCooldown(cooldownInput));
@@ -1349,6 +1403,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     } catch {
       /* ignore */
     }
+    // Тренировка сохранена, живой сессии нет: пушим сразу, иначе виджет
+    // «● Идёт»/старые подходы висят до фона или монтирования Dashboard.
+    // Fire-and-forget: запись в дневник уже состоялась, UI не блокируем.
+    pushWorkoutAndTrainingWidgets();
     // sRPE — измеренная нагрузка: пишем только после явного выбора пользователя.
     // Раньше без тапа уезжало стартовое 7/10, и в ACWR попадала выдуманная нагрузка.
     if (srpeEditedRef.current) {
@@ -1356,7 +1414,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         saveSRPESession({
           date: finished.date,
           sRPE: sessionRPE,
-          durationMin: Math.max(finished.durationMin || 0, sessionDur),
+          durationMin: Math.max(finished.durationMin || 0, effectiveSessionDur),
         });
       } catch {
         /* ignore */
@@ -1630,13 +1688,18 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   }, [phase, session]);
 
   // Автосейв таймера отдыха живой сессии (восстановление после сворачивания).
+  // Пишем только на ПЕРЕХОДАХ (старт/пауза/завершение/+15/restore), не каждый тик:
+  // секунды считаются из restEndAt в момент записи.
   React.useEffect(() => {
     if (phase !== 'main') return;
+    const remainingSec = timerRunning
+      ? Math.max(0, Math.ceil((restEndAt - Date.now()) / 1000))
+      : Math.max(0, restPausedSec);
     try {
       localStorage.setItem(
         'he_workout_rest_timer_v1',
         JSON.stringify({
-          remainingSec: timerSec,
+          remainingSec,
           running: timerRunning,
           timerExIdx,
           restAddSec,
@@ -1646,7 +1709,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     } catch {
       /* ignore */
     }
-  }, [phase, timerSec, timerRunning, timerExIdx, restAddSec]);
+  }, [phase, timerRunning, restEndAt, restPausedSec, timerExIdx, restAddSec]);
 
   // Завершение/сброс — живой сессии нет, пульт показывает последнюю тренировку.
   React.useEffect(() => {
@@ -1716,7 +1779,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const logOne = (
     ei: number,
     si: number,
-    ov?: { weight: number; reps: number; rpe?: number; rir?: number; tempo?: string },
+    ov?: { weight: number; reps: number; rpe?: number; rir?: number; tempo?: string; techniqueScore?: number },
   ): boolean => {
     if (!session || !day || !Array.isArray(day.exercises)) return false;
     hapticImpact('light');
@@ -1730,9 +1793,20 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       tempo: undefined as string | undefined,
     };
     const plannedTempo = tempoText(t.tempo);
-    const a0 = ov
+    const draft = ov ? undefined : setDraftsRef.current[keyFor(ei, si)];
+    const a0Raw = ov
       ? { weight: ov.weight, reps: ov.reps, rpe: ov.rpe ?? 0, rir: ov.rir, tempo: ov.tempo }
       : vals[keyFor(ei, si)] || { weight: vbtOverride[keyFor(ei, si)] ?? t.weight, reps: t.reps, rpe: 0 };
+    // Черновик числового поля (набран, но blur ещё не случился) — не теряем ввод:
+    // хоткей Space/Enter и тап «OK» пишут ровно то, что видно в поле.
+    const a0 =
+      draft && (draft.weight != null || draft.reps != null)
+        ? {
+            ...a0Raw,
+            ...(draft.weight != null ? { weight: draft.weight } : {}),
+            ...(draft.reps != null ? { reps: draft.reps } : {}),
+          }
+        : a0Raw;
     // RPE пишем только измеренный: явно введённый или пересчитанный из ВВЕДЁННОГО RIR.
     // За ввод считаем `actual` (или явный override), а не `vals`: там лежит ещё и
     // подсказка из прошлой тренировки, и плановый RIR — прескрипция, а не факт.
@@ -1751,9 +1825,34 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     const rirMissing = !enteredRirKnown && enteredRpe <= 0;
     const measuredRpe =
       enteredRpe > 0 ? enteredRpe : enteredRirKnown && enteredRir != null ? Math.max(0, 10 - enteredRir) : 0;
+    // Техника: правка веса/повторов не должна стирать оценку, поставленную
+    // виджетом/в предыдущей записи. Явный выбор в редакторе (3..5; undefined — снято)
+    // главнее; иначе переносим оценку из уже записанного подхода с тем же номером.
+    const enteredVal = ov ? undefined : actual[keyFor(ei, si)];
+    const techTouched = enteredVal != null && Object.prototype.hasOwnProperty.call(enteredVal, 'techniqueScore');
+    const enteredTech = Number(enteredVal?.techniqueScore);
+    const existingSet = (session.exercises[ei]?.sets || []).find((st) => Number(st.setNumber) === si + 1);
+    const existingTech = Number(existingSet?.techniqueScore);
+    const techniqueScore =
+      ov?.techniqueScore != null
+        ? ov.techniqueScore
+        : techTouched
+          ? Number.isFinite(enteredTech) && enteredTech >= 3 && enteredTech <= 5
+            ? enteredTech
+            : undefined
+          : Number.isFinite(existingTech) && existingTech >= 3 && existingTech <= 5
+            ? existingTech
+            : undefined;
     // В `actual` не наследуем плановый/прошлый RIR: иначе повторное «✓» прочитало бы
     // прескрипцию как измерение и записало RPE, которого пользователь не вводил.
-    const a = { weight: a0.weight, reps: a0.reps, rpe: measuredRpe, rir: enteredRir, tempo: a0.tempo };
+    const a = {
+      weight: a0.weight,
+      reps: a0.reps,
+      rpe: measuredRpe,
+      rir: enteredRir,
+      tempo: a0.tempo,
+      techniqueScore,
+    };
     const previousBestWeight = getCachedProgressForExercise(ex.name)?.bestWeight || undefined;
     // Повторное «✓» по тому же сету = ПРАВКА подхода, а не второй подход:
     // сначала убираем прежнюю запись с этим setNumber, потом пишем новую.
@@ -1775,6 +1874,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         // чтобы отчёты «план vs факт» считали потерю скорости ПО ФАКТУ.
         velocityMs: vel[keyFor(ei, si)],
         notes: '',
+        techniqueScore,
         plannedWeight: t.weight,
         plannedReps: t.reps,
         plannedRir: t.rir,
@@ -1789,6 +1889,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       setLogError({ key: keyFor(ei, si), msg: res.reason || 'Подход не записан' });
       return false;
     }
+    delete setDraftsRef.current[keyFor(ei, si)];
     setLogError(null);
     setSession(res.session);
     setActual((prev) => ({ ...prev, [keyFor(ei, si)]: a }));
@@ -1888,6 +1989,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         rir: st.rir,
         tempo: st.actualTempo || st.plannedTempo,
         rirMissing: st.rirMissing === true,
+        techniqueScore: st.techniqueScore,
       };
     };
     day.exercises.forEach((dex, ei) => {
@@ -1924,6 +2026,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       focus: saved.focus || rebuiltSession.focus,
     };
     setActual(rebuilt);
+    setDraftsRef.current = {};
     setExerciseProgress(progress);
     setExDone({});
     setRestHistory([]);
@@ -1932,6 +2035,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     // Честное продолжение: таймер сессии на входе — время, прошедшее с startTime,
     // но только для СЕГОДНЯШНЕЙ сессии. Вчерашняя иначе «начисляла» часы сна
     // (14 часов в дневнике и в sRPE-нагрузке): её таймер стартует с 0.
+    let resumeBaseSec = 0;
     try {
       const sameDayStart = String(saved.date || '') === localIsoDate();
       const parts = String(saved.startTime || '')
@@ -1941,23 +2045,39 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         const now = new Date();
         const start = new Date(now.getFullYear(), now.getMonth(), now.getDate(), parts[0], parts[1], 0, 0).getTime();
         const elapsed = Math.max(0, Math.min(86400, Math.round((now.getTime() - start) / 1000)));
-        if (elapsed > 0) setSessionTimerSec(elapsed);
+        if (elapsed > 0) resumeBaseSec = elapsed;
       }
     } catch {
       /* startTime — сырая строка, не фатально */
     }
-    setSessionTimerRunning(true);
+    setSessionClock({ baseSec: resumeBaseSec, runningSince: Date.now() });
     setSession(rebuiltSession);
     setResumeFrom(null);
     try {
+      // Обратная совместимость: старый формат {remainingSec,running,timerExIdx,restAddSec,savedAt}.
       const raw = localStorage.getItem('he_workout_rest_timer_v1');
       if (raw) {
         const t = JSON.parse(raw);
         if (t && typeof t.remainingSec === 'number') {
-          setTimerSec(Math.max(0, t.remainingSec));
-          setTimerRunning(!!t.running);
-          setTimerExIdx(typeof t.timerExIdx === 'number' ? t.timerExIdx : -1);
+          // Остаток честный: пока приложение было убито, отдых шёл. Без savedAt
+          // (старый формат) считаем, что время не прошло.
+          const storedRemaining = Math.max(0, t.remainingSec);
+          const savedAt = Number(t.savedAt) || 0;
+          const elapsedSec = t.running && savedAt > 0 ? Math.max(0, (Date.now() - savedAt) / 1000) : 0;
+          const remaining = t.running ? Math.max(0, storedRemaining - elapsedSec) : storedRemaining;
+          // Полная длительность — для прогресс-бара; в старом формате её нет,
+          // поэтому берём остаток (бар начнётся с 0, но цифры честные).
+          setRestTotalSec(Math.max(1, Math.round(storedRemaining)));
+          setRestPausedSec(Math.round(remaining));
           setRestAddSec(typeof t.restAddSec === 'number' ? t.restAddSec : 0);
+          setTimerExIdx(typeof t.timerExIdx === 'number' ? t.timerExIdx : -1);
+          if (t.running && remaining > 0) {
+            setRestEndAt(Date.now() + remaining * 1000);
+            setTimerRunning(true);
+          } else {
+            setRestEndAt(0);
+            setTimerRunning(false);
+          }
         }
       }
     } catch {
@@ -2019,6 +2139,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       setSession(null);
       pendingQuickRef.current = undefined;
       setActual({});
+      setDraftsRef.current = {};
       setPrefill({});
       setVel({});
       setVbtOverride({});
@@ -2037,11 +2158,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       durEditedRef.current = false;
       srpeEditedRef.current = false;
       setTimerRunning(false);
-      setTimerSec(0);
+      setRestEndAt(0);
+      setRestPausedSec(0);
+      setRestTotalSec(0);
       setTimerExIdx(-1);
       setRestAddSec(0);
       setSessionTimerRunning(false);
-      setSessionTimerSec(0);
+      setSessionClock({ baseSec: 0, runningSince: null });
       savedRef.current = false;
       try {
         setResumeFrom(loadResumeDraft());
@@ -2142,7 +2265,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       const rpe = rpeEntered ? Math.min(10, rpeRaw) : rirMissing ? 0 : Math.max(0, 10 - rir);
       const techRaw = Number(d.technique);
       const techniqueScore = Number.isFinite(techRaw) && techRaw >= 3 && techRaw <= 5 ? Math.round(techRaw) : undefined;
-      const planWeight = planned && ex ? Number(ex.targetSets?.[0]?.weight) || 0 : 0;
+      const planSet =
+        planned && ex
+          ? (ex.targetSets?.[Math.min(nextNum - 1, Math.max(0, (ex.targetSets?.length || 1) - 1))] ??
+            ex.targetSets?.[0])
+          : undefined;
+      const planWeight = planSet ? Number(planSet.weight) || 0 : 0;
       const res = logSet(live, ei, {
         setNumber: nextNum,
         weightKg: weight,
@@ -2155,6 +2283,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         techniqueScore,
         pause: d.pause === true,
         plannedWeight: planWeight || undefined,
+        plannedReps: planSet && planSet.reps > 0 ? planSet.reps : undefined,
+        plannedRir: planSet && typeof planSet.rir === 'number' ? planSet.rir : undefined,
       });
       if (!res.success) return;
       liveSessionRef.current = res.session;
@@ -2183,9 +2313,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         // Подход с пульта должен появиться в полях редактора: иначе повторный тап
         // отправил бы план вместо фактически записанного сета. У упражнения вне
         // плана дня полей редактора нет — ему нужен только сам подход.
+        delete setDraftsRef.current[keyFor(ei, nextNum - 1)];
         setActual((prev) => ({
           ...prev,
-          [keyFor(ei, nextNum - 1)]: { weight, reps, rpe, rir, tempo: undefined, rirMissing },
+          [keyFor(ei, nextNum - 1)]: { weight, reps, rpe, rir, tempo: undefined, rirMissing, techniqueScore },
         }));
         setExerciseProgress((prev) => {
           const total = ex?.targetSets?.length || prevSets.length + 1;
@@ -2296,6 +2427,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         if (loggedSet[k]) return;
         const plannedTempo = tempoText(t.tempo);
         const entered = actual[k];
+        const draft = setDraftsRef.current[k];
         // Пропуск упражнения RPE не измеряет: план (RIR) за факт не выдаём. Но и
         // `rir: 0` без метки не пишем — иначе пропущенные подходы уезжают в дневник
         // как «до отказа» и портят средний RIR и коррекцию мезоцикла.
@@ -2307,12 +2439,16 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         const measuredRpe =
           enteredRpe > 0 ? enteredRpe : enteredRirKnown && enteredRir != null ? Math.max(0, 10 - enteredRir) : 0;
         const a = {
-          weight: entered?.weight ?? t.weight,
-          reps: entered?.reps ?? t.reps,
+          weight: draft?.weight ?? entered?.weight ?? t.weight,
+          reps: draft?.reps ?? entered?.reps ?? t.reps,
           rpe: measuredRpe,
           rir: enteredRir,
           rirMissing: !enteredRirKnown && enteredRpe <= 0,
           tempo: entered?.tempo ?? plannedTempo,
+          techniqueScore:
+            typeof entered?.techniqueScore === 'number' && entered.techniqueScore >= 3 && entered.techniqueScore <= 5
+              ? entered.techniqueScore
+              : undefined,
         };
         // Массовый пропуск тоже уважает валидацию движка: сет, который он отверг
         // (вес 0 / сверх лимита), не помечается выполненным.
@@ -2325,6 +2461,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           rir: measuredRir,
           rirMissing: a.rirMissing,
           notes: '',
+          techniqueScore: a.techniqueScore,
           plannedWeight: t.weight,
           plannedReps: t.reps,
           plannedRir: t.rir,
@@ -2334,6 +2471,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         if (!r.success) return;
         s = r.session;
         newActual[k] = a;
+        delete setDraftsRef.current[k];
       });
       setSession(s);
       setActual((prev) => ({ ...prev, ...newActual }));
@@ -2359,8 +2497,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         (Array.isArray(ex.targetSets) ? ex.targetSets : []).forEach((t, si) => {
           const k = keyFor(ei, si);
           if (loggedSet[k]) return; // подход уже записан
+          const draft = setDraftsRef.current[k];
+          if (draft) delete draft.weight;
           const existing = next[k] ?? prefill[k];
-          next[k] = { weight: w, reps: existing?.reps ?? t.reps, rpe: 0 };
+          next[k] = { weight: w, reps: existing?.reps ?? t.reps, rpe: 0, techniqueScore: existing?.techniqueScore };
         });
         return next;
       });
@@ -2708,10 +2848,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                 title={locked && !active ? 'Завершите текущую тренировку, чтобы сменить день' : `Выбрать ${d.label}`}
                 aria-pressed={active}
                 aria-label={`Выбрать ${d.label}`}
-                onClick={() => {
-                  hapticImpact('light');
-                  setDayIdx(i);
-                }}
+                onClick={() => selectDay(i)}
                 style={{
                   minWidth: 122,
                   flex: '0 0 auto',
@@ -2821,6 +2958,22 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                   >
                     {ruCount(totalSets, RU_SETS)}
                   </span>
+                  {i === todayDayIdxRef.current && (
+                    <span
+                      data-pl="day-today"
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 800,
+                        padding: '2px 6px',
+                        borderRadius: 20,
+                        background: 'rgba(96,165,250,0.12)',
+                        color: '#60a5fa',
+                        border: '1px solid rgba(96,165,250,0.28)',
+                      }}
+                    >
+                      Сегодня
+                    </span>
+                  )}
                 </div>
                 {active && (
                   <span
@@ -2980,7 +3133,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                   const src = shownResume();
                   return src
                     ? `${src.focus || 'Тренировка'} · ${(src.exercises || []).reduce((sum, e) => sum + (e.sets || []).length, 0)} подх. уже записано`
-                    : `${day.label} · нед ${weekNumber} · ${day.exercises?.length ?? 0} упр.`;
+                    : `${day.label}${days.length > 1 ? ` · день ${dayIdx + 1}/${days.length}` : ''} · нед ${weekNumber} · ${day.exercises?.length ?? 0} упр.`;
                 })()}
               </span>
             </span>
@@ -4115,33 +4268,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                     <span>
                       ⚡ {doneVol.toLocaleString()} / {planned.volume.toLocaleString()} кг
                     </span>
-                    <button
-                      type="button"
-                      data-act="session-timer"
-                      onClick={() => setSessionTimerRunning((v) => !v)}
-                      title={sessionTimerRunning ? 'Пауза' : 'Продолжить'}
-                      style={{
-                        display: 'flex',
-                        alignItems: 'center',
-                        gap: 4,
-                        padding: '2px 8px',
-                        borderRadius: 20,
-                        cursor: 'pointer',
-                        background: 'transparent',
-                        color: '#fff',
-                        fontSize: 10,
-                        fontWeight: 700,
-                        border: sessionTimerRunning
-                          ? '1px solid rgba(255,255,255,0.16)'
-                          : '1px solid rgba(0,230,138,0.28)',
-                      }}
-                    >
-                      {sessionTimerRunning ? '⏸' : '▶'}{' '}
-                      <b style={{ fontVariantNumeric: 'tabular-nums' }}>
-                        {String(Math.floor(sessionTimerSec / 60)).padStart(2, '0')}:
-                        {String(sessionTimerSec % 60).padStart(2, '0')}
-                      </b>
-                    </button>
+                    <SessionTimerButton
+                      clock={sessionClock}
+                      onToggle={() => setSessionTimerRunning(!sessionTimerRunning)}
+                    />
                   </div>
                 </div>
                 <div
@@ -4169,55 +4299,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           {/* Таймер отдыха уехал вместе с прошлым упражнением (мы прокрутили экран
                 к следующему) — держим счётчик видимым строкой сверху. */}
           {timerRunning && timerExIdx >= 0 && timerExIdx !== currentExIdx && (
-            <div
-              data-session="rest-strip"
-              style={{
-                position: 'sticky',
-                top: 0,
-                zIndex: 22,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 8,
-                marginBottom: 8,
-                padding: '8px 10px',
-                borderRadius: 12,
-                background: 'linear-gradient(180deg, rgba(14,18,20,0.98), rgba(14,18,20,0.94))',
-                backdropFilter: 'blur(8px)',
-                border: `1px solid ${timerSec <= 10 ? 'rgba(245,158,11,0.45)' : 'rgba(0,230,138,0.28)'}`,
-                boxShadow: '0 6px 14px rgba(0,0,0,0.35)',
-              }}
-            >
-              <span style={{ fontSize: 11, color: '#fff', fontWeight: 700 }}>⏱ Отдых</span>
-              <b
-                style={{
-                  fontSize: 15,
-                  fontWeight: 800,
-                  color: timerSec <= 10 ? '#f59e0b' : ACCENT,
-                  fontVariantNumeric: 'tabular-nums',
-                  flex: 1,
-                }}
-              >
-                {String(Math.floor(timerSec / 60)).padStart(2, '0')}:{String(timerSec % 60).padStart(2, '0')}
-              </b>
-              <button
-                type="button"
-                data-act="rest-strip-skip"
-                onClick={skipRestTimer}
-                style={{
-                  fontSize: 10,
-                  fontWeight: 700,
-                  padding: '6px 12px',
-                  borderRadius: 8,
-                  border: '1px solid rgba(255,255,255,0.15)',
-                  background: 'transparent',
-                  color: '#fff',
-                  cursor: 'pointer',
-                  minHeight: 34,
-                }}
-              >
-                Пропустить
-              </button>
-            </div>
+            <RestTimerStrip clock={restClock} onSkip={skipRestTimer} />
           )}
           {/* Всё закрыто — следующий шаг виден сразу, искать «Завершить» не нужно. */}
           {mainProgress.totalSets > 0 && mainProgress.doneSets === mainProgress.totalSets && (
@@ -4761,13 +4843,24 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                       const plannedTempo = tempoText(ex.targetSets?.[0]?.tempo);
                       if (plannedTempo) {
                         return (
-                          <span style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }} title="Плановый темп упражнения">
+                          <span
+                            style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }}
+                            title="Плановый темп упражнения"
+                          >
                             ⏱ {plannedTempo}
                           </span>
                         );
                       }
                       const canonMuscle = normalizeBBMuscle(ex.muscle || ex.muscleGroup || '');
-                      const isCompound = ['chest', 'back', 'quads', 'hamstrings', 'shoulders', 'legs', 'glutes'].includes(canonMuscle);
+                      const isCompound = [
+                        'chest',
+                        'back',
+                        'quads',
+                        'hamstrings',
+                        'shoulders',
+                        'legs',
+                        'glutes',
+                      ].includes(canonMuscle);
                       const t = TEMPO_PRESETS[recommendTempo('hypertrophy', isCompound ? 'compound' : 'isolation')];
                       return (
                         <span style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }} title={t?.nameRu}>
@@ -4786,7 +4879,15 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                       </span>
                     )}
                     {(ex.progressionRule || ex.notes) && (
-                      <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.68)', fontWeight: 400, marginTop: 2, lineHeight: 1.35 }}>
+                      <div
+                        style={{
+                          fontSize: 10,
+                          color: 'rgba(255,255,255,0.68)',
+                          fontWeight: 400,
+                          marginTop: 2,
+                          lineHeight: 1.35,
+                        }}
+                      >
                         {ex.progressionRule ? <span>📈 {ex.progressionRule}</span> : null}
                         {ex.progressionRule && ex.notes ? ' · ' : null}
                         {ex.notes ? <span>{ex.notes.slice(0, 180)}</span> : null}
@@ -5127,9 +5228,11 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                             type="button"
                             onClick={() => {
                               hapticImpact('light');
+                              const d = setDraftsRef.current[k];
+                              if (d) delete d.weight;
                               setActual((p) => ({
                                 ...p,
-                                [k]: { ...a, weight: Math.max(0, Math.round((a.weight - 2.5) * 10) / 10) },
+                                [k]: { ...(p[k] ?? a), weight: Math.max(0, Math.round((a.weight - 2.5) * 10) / 10) },
                               }));
                             }}
                             style={{
@@ -5147,7 +5250,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                           >
                             −
                           </button>
-                          <input
+                          <SetNumberField
                             style={{
                               ...IN,
                               flex: 1,
@@ -5157,19 +5260,28 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                               fontWeight: 700,
                               padding: '6px 2px',
                             }}
-                            type="number"
+                            type="text"
                             inputMode="decimal"
+                            min={0}
                             value={a.weight}
-                            onChange={(e) => setActual((p) => ({ ...p, [k]: { ...a, weight: +e.target.value } }))}
-                            aria-label="вес"
+                            ariaLabel="вес"
+                            onDraft={(n) => {
+                              const d = setDraftsRef.current[k] || {};
+                              if (n == null) delete d.weight;
+                              else d.weight = n;
+                              setDraftsRef.current[k] = d;
+                            }}
+                            onCommit={(n) => setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), weight: n } }))}
                           />
                           <button
                             type="button"
                             onClick={() => {
                               hapticImpact('light');
+                              const d = setDraftsRef.current[k];
+                              if (d) delete d.weight;
                               setActual((p) => ({
                                 ...p,
-                                [k]: { ...a, weight: Math.round((a.weight + 2.5) * 10) / 10 },
+                                [k]: { ...(p[k] ?? a), weight: Math.round((a.weight + 2.5) * 10) / 10 },
                               }));
                             }}
                             style={{
@@ -5203,7 +5315,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                             type="button"
                             onClick={() => {
                               hapticImpact('light');
-                              setActual((p) => ({ ...p, [k]: { ...a, reps: Math.max(1, a.reps - 1) } }));
+                              const d = setDraftsRef.current[k];
+                              if (d) delete d.reps;
+                              setActual((p) => ({
+                                ...p,
+                                [k]: { ...(p[k] ?? a), reps: Math.max(1, a.reps - 1) },
+                              }));
                             }}
                             style={{
                               width: 44,
@@ -5220,7 +5337,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                           >
                             −
                           </button>
-                          <input
+                          <SetNumberField
                             style={{
                               ...IN,
                               flex: 1,
@@ -5232,15 +5349,24 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                             }}
                             type="number"
                             inputMode="numeric"
+                            min={1}
                             value={a.reps}
-                            onChange={(e) => setActual((p) => ({ ...p, [k]: { ...a, reps: +e.target.value } }))}
-                            aria-label="повт"
+                            ariaLabel="повт"
+                            onDraft={(n) => {
+                              const d = setDraftsRef.current[k] || {};
+                              if (n == null) delete d.reps;
+                              else d.reps = n;
+                              setDraftsRef.current[k] = d;
+                            }}
+                            onCommit={(n) => setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), reps: n } }))}
                           />
                           <button
                             type="button"
                             onClick={() => {
                               hapticImpact('light');
-                              setActual((p) => ({ ...p, [k]: { ...a, reps: a.reps + 1 } }));
+                              const d = setDraftsRef.current[k];
+                              if (d) delete d.reps;
+                              setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), reps: a.reps + 1 } }));
                             }}
                             style={{
                               width: 44,
@@ -5390,6 +5516,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                           onNote={(msg) => setVideoNote({ key: k, msg })}
                         />
                         <button
+                          type="button"
+                          data-act="log-set"
                           style={{
                             ...(logged
                               ? BTN_GHOST
@@ -5486,8 +5614,82 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                           </div>
                         )}
                       </div>
+                      {/* Оценка техники (3..5) — раньше её мог поставить только нативный виджет.
+                          Это НЕ `technique` (дроп-сет/отдых-пауза), а оценка качества выполнения. */}
+                      {(isCurrent || logged) && (
+                        <>
+                          <div
+                            data-pl="set-technique"
+                            style={{
+                              display: 'flex',
+                              gap: 6,
+                              alignItems: 'center',
+                              flexWrap: 'wrap',
+                              width: '100%',
+                              marginTop: 2,
+                            }}
+                          >
+                            <span style={{ fontSize: 9, fontWeight: 800, color: '#fff', letterSpacing: 0.3 }}>
+                              Техника
+                            </span>
+                            {([3, 4, 5] as const).map((v) => {
+                              const active = a.techniqueScore === v;
+                              const short = v === 5 ? 'чисто' : v === 4 ? 'мелкие' : 'заметные';
+                              return (
+                                <button
+                                  key={v}
+                                  type="button"
+                                  data-act={`set-technique-${v}`}
+                                  aria-pressed={active}
+                                  aria-label={`Оценка техники ${v} — ${v === 5 ? 'чисто' : v === 4 ? 'мелкие ошибки' : 'заметные ошибки'}`}
+                                  onClick={() => {
+                                    hapticImpact('light');
+                                    // Повторный тап снимает оценку: в сессию уйдёт undefined,
+                                    // а не «0 ошибок»/выдуманная четвёрка.
+                                    setActual((p) => ({
+                                      ...p,
+                                      [k]: {
+                                        ...(p[k] ?? a),
+                                        techniqueScore: active ? undefined : v,
+                                      },
+                                    }));
+                                  }}
+                                  style={{
+                                    minHeight: 44,
+                                    padding: '6px 10px',
+                                    borderRadius: 10,
+                                    border: active
+                                      ? '1px solid rgba(0,230,138,0.30)'
+                                      : '1px solid rgba(255,255,255,0.08)',
+                                    background: active
+                                      ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
+                                      : 'rgba(255,255,255,0.04)',
+                                    color: active ? '#00e68a' : 'rgba(255,255,255,0.75)',
+                                    fontSize: 10,
+                                    fontWeight: 700,
+                                    cursor: 'pointer',
+                                  }}
+                                >
+                                  {v} — {short}
+                                </button>
+                              );
+                            })}
+                            <span data-pl="set-technique-current" style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}>
+                              {typeof a.techniqueScore === 'number' && a.techniqueScore >= 3
+                                ? `· ${a.techniqueScore}/5`
+                                : '· не оценена'}
+                            </span>
+                          </div>
+                          <div
+                            data-pl="set-technique-legend"
+                            style={{ width: '100%', fontSize: 9, color: '#fff', opacity: 0.6 }}
+                          >
+                            Оценка техники: 5 — чисто · 4 — мелкие ошибки · 3 — заметные ошибки
+                          </div>
+                        </>
+                      )}
                     </div>
-                    {/* кнопка пропуска упражнения */}
+
                     {(() => {
                       const allLogged = ex.targetSets.every((_, si) => !!loggedSet[keyFor(ei, si)]);
                       if (allLogged || ex.targetSets.length === 0) return null;
@@ -5863,71 +6065,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                 })}
               </div>
               {/* таймер отдыха для этого упражнения */}
-              {timerRunning && timerExIdx === ei && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: 'rgba(0,230,138,0.06)',
-                    border: '1px solid rgba(0,230,138,0.15)',
-                  }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 11, color: '#fff' }}>⏱ Отдых</span>
-                    <span
-                      style={{
-                        fontSize: 20,
-                        fontWeight: 700,
-                        color: timerSec <= 10 ? '#f59e0b' : ACCENT,
-                        animation: timerSec <= 10 && timerSec > 0 ? 'pulse 1s ease-in-out infinite' : 'none',
-                        transition: 'color 0.3s ease',
-                      }}
-                    >
-                      {String(Math.floor(timerSec / 60)).padStart(2, '0')}:{String(timerSec % 60).padStart(2, '0')}
-                    </span>
-                    <button
-                      onClick={skipRestTimer}
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 10px',
-                        borderRadius: 6,
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        background: 'transparent',
-                        color: '#fff',
-                        cursor: 'pointer',
-                        minHeight: 28,
-                      }}
-                    >
-                      Пропустить
-                    </button>
-                  </div>
-                  <div
-                    style={{
-                      marginTop: 4,
-                      height: 4,
-                      borderRadius: 2,
-                      background: 'rgba(255,255,255,0.08)',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div
-                      style={{
-                        height: '100%',
-                        width: `${Math.min(100, timerPct)}%`,
-                        borderRadius: 2,
-                        background: timerSec <= 10 ? '#f59e0b' : ACCENT,
-                        transition: 'width 1s linear',
-                      }}
-                    />
-                  </div>
-                  {timerSec === 0 && (
-                    <div style={{ marginTop: 4, fontSize: 10, color: ACCENT, fontWeight: 600 }}>
-                      ✅ Отдых завершён — можно приступать к следующему подходу
-                    </div>
-                  )}
-                </div>
-              )}
+              {timerRunning && timerExIdx === ei && <ExerciseRestCard clock={restClock} onSkip={skipRestTimer} />}
 
               {/* пресеты таймера отдыха — современные пилюли */}
               <div
@@ -6176,61 +6314,18 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                 </div>
               )}
 
-              {/* таймер между упражнениями */}
+              {/* таймер между упражнениями — цифры тикают в листе, не в родителе */}
               {interExTimerRunning && (
-                <div
-                  style={{
-                    marginTop: 8,
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: 'rgba(59,130,246,0.06)',
-                    border: '1px solid rgba(59,130,246,0.15)',
+                <InterExTimerCard
+                  endAt={interExEndAt}
+                  total={interExTotalSec}
+                  onSkip={skipInterExTimer}
+                  onComplete={() => {
+                    setInterExTimerRunning(false);
+                    setInterExEndAt(0);
+                    if (timerSoundSettings.vibrate) hapticNotify('success');
                   }}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <span style={{ fontSize: 11, color: '#fff' }}>⏱ Переход к следующему</span>
-                    <span
-                      style={{ fontSize: 20, fontWeight: 700, color: interExTimerSec <= 10 ? '#f59e0b' : '#60a5fa' }}
-                    >
-                      {String(Math.floor(interExTimerSec / 60)).padStart(2, '0')}:
-                      {String(interExTimerSec % 60).padStart(2, '0')}
-                    </span>
-                    <button
-                      onClick={skipInterExTimer}
-                      style={{
-                        fontSize: 10,
-                        padding: '2px 10px',
-                        borderRadius: 6,
-                        border: '1px solid rgba(255,255,255,0.15)',
-                        background: 'transparent',
-                        color: '#fff',
-                        cursor: 'pointer',
-                        minHeight: 28,
-                      }}
-                    >
-                      Пропустить
-                    </button>
-                  </div>
-                  <div
-                    style={{
-                      marginTop: 4,
-                      height: 4,
-                      borderRadius: 2,
-                      background: 'rgba(255,255,255,0.08)',
-                      overflow: 'hidden',
-                    }}
-                  >
-                    <div
-                      style={{
-                        height: '100%',
-                        width: `${Math.min(100, ((Math.max(1, interExTotalSec) - interExTimerSec) / Math.max(1, interExTotalSec)) * 100)}%`,
-                        borderRadius: 2,
-                        background: interExTimerSec <= 10 ? '#f59e0b' : '#60a5fa',
-                        transition: 'width 1s linear',
-                      }}
-                    />
-                  </div>
-                </div>
+                />
               )}
             </div>
           ))}
@@ -6285,15 +6380,14 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             ))}
             <span style={{ fontSize: 9, fontWeight: 700, color: '#fff', marginLeft: 2 }}>·</span>
             <span style={{ fontSize: 9, fontWeight: 700, color: '#fff' }}>мин</span>
-            <input
-              style={{ ...IN, width: 58, padding: '4px 6px', borderRadius: 8, fontSize: 11, textAlign: 'center' }}
-              type="number"
+            <SessionMinutesField
+              clock={sessionClock}
               value={sessionDur}
-              onChange={(e) => {
+              edited={durEditedRef.current}
+              onChange={(minutes) => {
                 durEditedRef.current = true;
-                setSessionDur(+e.target.value);
+                setSessionDur(minutes);
               }}
-              aria-label="длительность мин"
             />
           </div>
 
@@ -7421,7 +7515,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                 setSession(null);
                 savedRef.current = false;
                 setPhase('ready');
-                setDayIdx(dayIdx + 1);
+                selectDay(dayIdx + 1);
               }}
             >
               ➡ Следующий день: {days[dayIdx + 1]?.label} ({dayIdx + 2}/{days.length})
@@ -7431,111 +7525,11 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       )}
 
       {/* Липкий нижний таймер для зала (SessionPlayer) */}
-      {phase === 'main' && timerRunning && timerSec > 0 && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 'var(--tabbar-lift, calc(var(--nav-height) + 46px))',
-            left: 12,
-            right: 12,
-            zIndex: 45,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 10,
-            padding: '12px 14px',
-            borderRadius: 16,
-            background:
-              timerSec <= 10
-                ? 'linear-gradient(135deg, #ef4444, #dc2626)'
-                : 'linear-gradient(135deg, #00e68a, #00c853)',
-            color: timerSec <= 10 ? '#fff' : '#000',
-            boxShadow: '0 10px 28px rgba(0,0,0,0.32)',
-            border: '1px solid rgba(255,255,255,0.18)',
-            backdropFilter: 'blur(12px)',
-            WebkitBackdropFilter: 'blur(12px)',
-          }}
-        >
-          <span
-            style={{
-              width: 36,
-              height: 36,
-              borderRadius: 10,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              background: 'rgba(0,0,0,0.14)',
-              fontSize: 16,
-              fontWeight: 800,
-              flexShrink: 0,
-            }}
-          >
-            ⏱
-          </span>
-          <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 10, fontWeight: 700, opacity: 0.8, lineHeight: 1 }}>
-              Отдых · {timerSec <= 10 ? 'готовьтесь!' : 'восстановление'}
-            </div>
-            <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1, fontVariantNumeric: 'tabular-nums' }}>
-              {String(Math.floor(timerSec / 60)).padStart(2, '0')}:{String(timerSec % 60).padStart(2, '0')}
-            </div>
-            <div
-              style={{ height: 4, borderRadius: 2, background: 'rgba(0,0,0,0.15)', overflow: 'hidden', marginTop: 4 }}
-            >
-              <div
-                style={{
-                  width: `${Math.max(0, Math.min(100, ((currentRestSec - timerSec) / Math.max(1, currentRestSec)) * 100))}%`,
-                  height: '100%',
-                  background: timerSec <= 10 ? '#fff' : '#000',
-                  transition: 'width 1s linear',
-                }}
-              />
-            </div>
-          </div>
-          <button
-            onClick={() => {
-              hapticImpact('light');
-              setTimerRunning(false);
-              setTimerSec(0);
-            }}
-            style={{
-              padding: '10px 14px',
-              borderRadius: 10,
-              border: 'none',
-              background: timerSec <= 10 ? '#fff' : '#000',
-              color: timerSec <= 10 ? '#ef4444' : '#fff',
-              fontWeight: 800,
-              fontSize: 12,
-              cursor: 'pointer',
-              flexShrink: 0,
-              minHeight: 44,
-            }}
-          >
-            Пропустить
-          </button>
-          <button
-            onClick={() => {
-              hapticImpact('light');
-              setRestAddSec((v) => v + 15);
-              setTimerSec((v) => v + 15);
-            }}
-            aria-label="Плюс 15 секунд отдыха"
-            style={{
-              padding: '10px 12px',
-              borderRadius: 10,
-              border: '1px solid rgba(255,255,255,0.25)',
-              background: 'transparent',
-              color: 'inherit',
-              fontWeight: 800,
-              fontSize: 12,
-              cursor: 'pointer',
-              flexShrink: 0,
-              minHeight: 44,
-            }}
-          >
-            +15
-          </button>
-        </div>
+      {phase === 'main' && timerRunning && (
+        <FloatingRestBar clock={restClock} onSkip={skipRestTimer} onAdd15={addRest15} />
       )}
+      {/* Невидимый тикер: завершает отдых/предупреждает за 5с без рендера родителя */}
+      <RestTimerEngine clock={restClock} onComplete={completeRest} onWarning={warnRest} />
       {exitConfirm && (
         <div
           data-session="exit-confirm"

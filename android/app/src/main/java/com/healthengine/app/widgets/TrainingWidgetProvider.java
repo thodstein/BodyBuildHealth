@@ -41,6 +41,12 @@ public class TrainingWidgetProvider extends AppWidgetProvider {
         String title = d.optString("title", "");
         String subtitle = d.optString("subtitle", "");
         String meta = d.optString("meta", "");
+        // День плана — общий с виджетом «Проведение»: «День N/M» перед подписью.
+        String dayLabel = d.optString("dayLabel", "");
+        int dayIndex = Math.max(0, d.optInt("dayIndex", 0));
+        int planDays = Math.max(0, d.optInt("planDays", 0));
+        // Старый снапшот без title, но с днём плана: показываем хотя бы подпись дня.
+        if (title.isEmpty() && !dayLabel.isEmpty()) title = dayLabel;
         String actionLabel = d.optString("actionLabel", "");
         String actionTarget = d.optString("actionTarget", "");
         String nextExercise = d.optString("nextExercise", "");
@@ -58,6 +64,11 @@ public class TrainingWidgetProvider extends AppWidgetProvider {
         } else {
             v.setTextViewText(R.id.w_training_title, title);
             String subLine = subtitle.isEmpty() ? " " : subtitle;
+            // Один и тот же «День N/M», что на «Проведении»: иначе два виджета
+            // показывают разные тренировки на одном рабочем столе.
+            if (planDays > 0) {
+                subLine = "День " + (dayIndex + 1) + "/" + planDays + " · " + subLine;
+            }
             if (!nextExercise.isEmpty() && live) {
                 subLine = subLine + "\n next: " + nextExercise;
             }

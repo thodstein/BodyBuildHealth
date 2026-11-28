@@ -8,9 +8,18 @@ import { ruCount, RU_PERCENTS } from '../../../engines/ru-plural';
 import {
   loadActiveSession,
   loadSessions,
+  getSessionsInWeek,
   summarizeActiveSession,
   type ActiveSessionSummary,
 } from '../../../engines/workout-logger.engine';
+import { getProfile, getSectionVersion } from '../../../core/profile-manager';
+import {
+  PLAN_DAY_SELECTED_EVENT,
+  planDayWithSelection,
+  todayPlanDate,
+  writePlanDaySelection,
+} from '../../../core/plan-day-selection';
+import { pickPlanDayIndex } from '../../../engines/training-day.engine';
 
 const WHITE = '#fff';
 const ACCENT = '#00e68a';
@@ -88,16 +97,29 @@ export function useWorkoutLive(): WorkoutWidgetState | null {
   useEffect(() => {
     const onLive = () => refresh();
     const onStorage = (e: StorageEvent) => {
-      if (e.key === 'he_workout_active_v1' || e.key === 'he_workout_log_v2' || e.key === null) refresh();
+      if (e.key === 'he_profile_v2' || e.key === 'he_workout_log_v2') invalidateWidgetPlanCache();
+      if (
+        e.key === 'he_workout_active_v1' ||
+        e.key === 'he_workout_log_v2' ||
+        e.key === 'he_pl_runtime' ||
+        e.key === 'he_plan_day_selected' ||
+        e.key === 'he_profile_v2' ||
+        e.key === null
+      )
+        refresh();
     };
     const onFocus = () => refresh();
     window.addEventListener('he-workout-live-update', onLive);
     window.addEventListener('he-workout-quick-set', onLive);
+    // Выбор дня плана меняет и подпись, и упражнения — виджет не должен
+    // ждать перезагрузки, пока карточка дня уже показывает новый день.
+    window.addEventListener(PLAN_DAY_SELECTED_EVENT, onLive);
     window.addEventListener('storage', onStorage);
     window.addEventListener('focus', onFocus);
     return () => {
       window.removeEventListener('he-workout-live-update', onLive);
       window.removeEventListener('he-workout-quick-set', onLive);
+      window.removeEventListener(PLAN_DAY_SELECTED_EVENT, onLive);
       window.removeEventListener('storage', onStorage);
       window.removeEventListener('focus', onFocus);
     };
@@ -110,81 +132,259 @@ export interface WidgetExercise {
   done: number;
   total: number;
   weight?: number;
+  /** Повторы первого планового подхода — подпись плана, не факт. */
+  reps?: number;
+  /** RIR первого подхода; null/undefined — план RIR не назначал, выдумывать нельзя. */
+  rir?: number;
 }
 export interface WorkoutWidgetState {
+  /** Подпись дня плана, например «День 2 · Верх». Без плана — фокус живой сессии. */
   dayLabel: string;
   exercises: WidgetExercise[];
   startedAt?: number;
   /** Живая (незавершённая) сессия: approaching/total считаются по факту подходов. */
   live?: ActiveSessionSummary;
+  /** 0-based индекс дня плана; -1/undefined — плана нет. */
+  planDayIndex?: number;
+  /** Сколько дней в плане (`he_pl_runtime.days.length`); 0 — плана нет. */
+  planDays?: number;
+  /** Подписи всех дней плана для чипов выбора дня. */
+  planDayLabels?: string[];
+  /** День разрешён из `he_pl_runtime` — упражнения ниже плановые, а не из истории. */
+  planned?: boolean;
+  /** Последняя завершённая тренировка — подсказка пустого состояния, не «сегодня». */
+  lastCompleted?: { date: string; focus: string };
+}
+
+/** Потолок строк виджета: план длиннее в руку не влезет, но 4/6 — это не потолок. */
+const MAX_WIDGET_EXERCISES = 40;
+
+/** «День 2 · Верх» → «Верх»: номер дня уже печатает заголовок «День N/M». */
+function stripPlanDayPrefix(label: string): string {
+  return label.replace(/^День\s*\d+(?:\s*\/\s*\d+)?\s*[·:–—-]?\s*/i, '').trim();
+}
+
+interface PlanRuntime {
+  days: any[];
+  focus: string;
+  startDate?: string;
+}
+
+function parsePlanRuntime(rawText: string): PlanRuntime | null {
+  try {
+    const raw = JSON.parse(rawText);
+    const allDays = Array.isArray(raw?.days) ? raw.days : [];
+    // Паритет с плеером/widget-sync: слот плана — день, у которого есть МАССИВ
+    // exercises (пустой массив — тоже слот: пик-неделя/отдых сохраняет индекс).
+    // Выкидывать пустые здесь нельзя — сдвинется день относительно виджета.
+    const days = allDays.filter((d: any) => Array.isArray(d?.exercises));
+    if (!days.length) return null;
+    return {
+      days,
+      focus: String(raw?.focus ?? '').trim(),
+      startDate: typeof raw?.startDate === 'string' ? raw.startDate : undefined,
+    };
+  } catch {
+    /* плана нет — план неизвестен */
+    return null;
+  }
+}
+
+function planDayLabel(day: any, dayIndex: number): string {
+  const raw = String(day?.label ?? day?.focus ?? '').trim();
+  const body = stripPlanDayPrefix(raw) || (/^День\s*\d/i.test(raw) ? '' : raw);
+  return body ? `День ${dayIndex + 1} · ${body}` : `День ${dayIndex + 1}`;
+}
+
+function widgetExerciseFromPlan(raw: any): WidgetExercise {
+  const sets = Array.isArray(raw?.targetSets) ? raw.targetSets : [];
+  const first: any = sets[0] ?? {};
+  const weightNum = Number(first?.weight);
+  const repsNum = Number(first?.reps);
+  const rirGiven =
+    first?.rir !== null && first?.rir !== undefined && first?.rir !== '' && Number.isFinite(Number(first?.rir));
+  return {
+    name: String(raw?.name ?? raw?.exerciseName ?? 'Упражнение'),
+    done: 0,
+    total: sets.length,
+    weight: Number.isFinite(weightNum) && weightNum > 0 ? weightNum : undefined,
+    reps: Number.isFinite(repsNum) && repsNum > 0 ? Math.round(repsNum) : undefined,
+    // RIR — шкала 0…10 (RPE = 10 − RIR); «RIR 15» в плане не должен попасть в виджет.
+    rir: rirGiven ? Math.max(0, Math.min(10, Math.round(Number(first.rir)))) : undefined,
+  };
+}
+
+interface ResolvedWidgetPlan {
+  dayIndex: number;
+  planDays: number;
+  dayLabel: string;
+  labels: string[];
+  exercises: WidgetExercise[];
 }
 
 /**
- * Плановое число подходов по имени упражнения из `he_pl_runtime`.
- * Виджет на главной не выбирает день плана (это делает движок), но имена
- * живой сессии — из плана: по ним и берём план, иначе прогресс делился на
- * уже сделанное (2/2 = 100%, хотя в плане восемь подходов).
+ * Сегодняшний день плана — ровно тот, который откроет проведение:
+ * `pickPlanDayIndex` (якорь `he_pl_runtime.startDate` + график профиля) и явный
+ * выбор человека на дату (`planDayWithSelection`). Раньше виджет брал последнюю
+ * завершённую тренировку и показывал не тот день (или прошлую неделю).
+ *
+ * Разбор `he_pl_runtime` кэшируется: каждое записанное подмножество шлёт
+ * `he-workout-live-update`, а план на этом пути не меняется. Ключ включает
+ * рантайм, выбор дня, дату и версию секции training профиля.
  */
-function plannedSetsByName(): Map<string, number> {
-  const out = new Map<string, number>();
+let planCache: { key: string; plan: ResolvedWidgetPlan | null } | null = null;
+
+/** Профиль/журнал поменялись в другом окне — разбор дня плана больше не актуален. */
+function invalidateWidgetPlanCache(): void {
+  planCache = null;
+}
+
+function resolveWidgetPlan(): ResolvedWidgetPlan | null {
+  let runtimeRaw = 'null';
+  let selectionRaw = 'null';
+  let logSize = 0;
   try {
-    const raw = JSON.parse(localStorage.getItem('he_pl_runtime') || 'null');
-    const days = Array.isArray(raw?.days) ? raw.days : [];
-    for (const day of days) {
-      const exercises = Array.isArray(day?.exercises) ? day.exercises : [];
-      for (const ex of exercises) {
-        const name = String(ex?.name ?? ex?.exerciseName ?? '').trim();
-        const sets = Array.isArray(ex?.targetSets) ? ex.targetSets.length : 0;
-        if (!name || sets <= 0) continue;
-        out.set(name, Math.max(out.get(name) ?? 0, sets));
-      }
-    }
+    runtimeRaw = localStorage.getItem('he_pl_runtime') || 'null';
+    selectionRaw = localStorage.getItem('he_plan_day_selected') || 'null';
+    // Ротация без якоря (`startDate`) зависит от числа сессий недели: длина
+    // журнала — дешёвый признак, что завершённая тренировка сдвинула день.
+    logSize = (localStorage.getItem('he_workout_log_v2') || '').length;
   } catch {
-    /* плана нет — план неизвестен */
+    return null;
   }
-  return out;
+  let trainingVersion = 0;
+  try {
+    trainingVersion = getSectionVersion('training');
+  } catch {
+    trainingVersion = 0;
+  }
+  const key = `${runtimeRaw}\u0000${selectionRaw}\u0000${todayPlanDate()}\u0000${trainingVersion}\u0000${logSize}`;
+  if (planCache && planCache.key === key) return planCache.plan;
+
+  const runtime = parsePlanRuntime(runtimeRaw);
+  let plan: ResolvedWidgetPlan | null = null;
+  if (runtime) {
+    const planDays = runtime.days.length;
+    const today = todayPlanDate();
+    let training: any = null;
+    try {
+      training = (getProfile() as any)?.settings?.training ?? null;
+    } catch {
+      training = null;
+    }
+    // Та же формула, что у widget-sync/ExecutionZone: якорь плана + график
+    // профиля + завершённые сессии этой недели для legacy-планов без якоря.
+    let sessionsThisWeek = 0;
+    try {
+      sessionsThisWeek = getSessionsInWeek(today).length;
+    } catch {
+      sessionsThisWeek = 0;
+    }
+    const fallback = pickPlanDayIndex({
+      iso: today,
+      training,
+      planDays,
+      startDate: runtime.startDate,
+      sessionsThisWeek,
+    });
+    const dayIndex = planDayWithSelection(today, planDays, fallback);
+    const day = runtime.days[dayIndex] ?? runtime.days[0] ?? null;
+    if (day) {
+      plan = {
+        dayIndex,
+        planDays,
+        dayLabel: planDayLabel(day, dayIndex),
+        labels: runtime.days.map((d, i) => planDayLabel(d, i)),
+        exercises: (Array.isArray(day?.exercises) ? day.exercises : []).map(widgetExerciseFromPlan),
+      };
+    }
+  }
+  planCache = { key, plan };
+  return plan;
+}
+
+function planDayMeta(s: WorkoutWidgetState | null | undefined): { dayIndex: number; planDays: number } | null {
+  const total = Math.max(0, Math.trunc(Number(s?.planDays) || 0));
+  const idx = Math.trunc(Number(s?.planDayIndex));
+  if (!(total > 0) || !Number.isFinite(idx) || idx < 0 || idx >= total) return null;
+  return { dayIndex: idx, planDays: total };
+}
+
+function hasPlan(s: WorkoutWidgetState | null | undefined): boolean {
+  return s?.planned === true || planDayMeta(s) !== null;
+}
+
+/** «День N/M · label» для заголовков; без плана — исходная подпись. */
+function planDayHeading(s: WorkoutWidgetState | null | undefined): string {
+  const meta = planDayMeta(s);
+  if (!meta) return String(s?.dayLabel ?? '').trim();
+  const body = stripPlanDayPrefix(String(s?.dayLabel ?? '').trim());
+  return body ? `День ${meta.dayIndex + 1}/${meta.planDays} · ${body}` : `День ${meta.dayIndex + 1}/${meta.planDays}`;
 }
 
 function readLastWorkout(): WorkoutWidgetState | null {
   try {
     const liveSession = loadActiveSession();
-    const planSets = plannedSetsByName();
-    let plannedTotal = 0;
-    const liveExs: WidgetExercise[] = (liveSession?.exercises ?? []).map((e) => {
-      const done = Array.isArray(e?.sets) ? e.sets.length : 0;
-      const planned = planSets.get(String(e?.exerciseName ?? '')) ?? 0;
-      const total = planned > 0 ? Math.max(done, planned) : done;
-      plannedTotal += total;
+    const plan = resolveWidgetPlan();
+    if (liveSession) {
+      const planByName = new Map((plan?.exercises ?? []).map((e) => [e.name, e]));
+      const exs: WidgetExercise[] = (liveSession.exercises ?? []).slice(0, MAX_WIDGET_EXERCISES).map((e) => {
+        const name = String(e?.exerciseName ?? 'Упражнение');
+        const done = Array.isArray(e?.sets) ? e.sets.length : 0;
+        const plannedEx = planByName.get(name);
+        const planned = plannedEx?.total ?? 0;
+        return {
+          name,
+          done,
+          total: planned > 0 ? Math.max(done, planned) : done,
+          // Фактический вес живой сессии важнее планового, иначе пульт «сбрасывал» рабочий вес.
+          weight: plannedEx?.weight ?? (Number(e?.sets?.[0]?.weightKg) || undefined),
+          reps: plannedEx?.reps,
+          rir: plannedEx?.rir,
+        };
+      });
+      // Плановые подходы — только по упражнениям живой сессии: прогресс не должен
+      // падать из-за упражнений дня, которые ещё не добавлены в сессию.
+      const plannedTotal = exs.reduce((sum, e) => sum + e.total, 0);
+      const live = summarizeActiveSession(liveSession, plannedTotal);
       return {
-        name: String(e?.exerciseName ?? 'Упражнение'),
-        done,
-        total,
-        weight: Number(e?.sets?.[0]?.weightKg ?? 0) || undefined,
-      };
-    });
-    // Плановое число подходов плана — второй аргумент сводки: без него
-    // `setsPlanned` падал до сделанного и пульт показывал 100%.
-    const live = summarizeActiveSession(liveSession, plannedTotal);
-    const arr = loadSessions();
-    const last = Array.isArray(arr) && arr.length > 0 ? arr[0] : null;
-    if (live) {
-      return {
-        dayLabel: live.currentExercise || live.focus,
-        exercises: liveExs.slice(0, 6),
-        startedAt: liveSession?.savedAt,
-        live,
+        dayLabel: plan?.dayLabel || live?.focus || String(liveSession.focus ?? 'Тренировка'),
+        exercises: exs,
+        startedAt: liveSession.savedAt,
+        live: live ?? undefined,
+        planDayIndex: plan ? plan.dayIndex : undefined,
+        planDays: plan ? plan.planDays : 0,
+        planDayLabels: plan?.labels,
+        planned: !!plan,
       };
     }
-    if (!last) return null;
-    const exs: WidgetExercise[] = Array.isArray(last?.exercises)
-      ? last.exercises.slice(0, 6).map((e: any) => ({
-          name: String(e?.exerciseName ?? 'Упражнение'),
-          done: Array.isArray(e?.sets) ? e.sets.length : 0,
-          total: Array.isArray(e?.sets) ? e.sets.length : 0,
-          weight: Number(e?.sets?.[0]?.weightKg ?? 0) || undefined,
-        }))
-      : [];
-    return { dayLabel: String(last?.focus ?? last?.date ?? 'Последняя тренировка'), exercises: exs };
+    if (plan) {
+      return {
+        dayLabel: plan.dayLabel,
+        exercises: plan.exercises.slice(0, MAX_WIDGET_EXERCISES),
+        planDayIndex: plan.dayIndex,
+        planDays: plan.planDays,
+        planDayLabels: plan.labels,
+        planned: true,
+      };
+    }
+    // История нужна только для честной подсказки пустого состояния и читается
+    // один раз: на каждом записанном сете (живая сессия) журнал не трогаем.
+    let lastCompleted: WorkoutWidgetState['lastCompleted'];
+    try {
+      const last = loadSessions()[0];
+      if (last) lastCompleted = { date: String(last.date ?? ''), focus: String(last.focus ?? 'Тренировка') };
+    } catch {
+      lastCompleted = undefined;
+    }
+    return {
+      dayLabel: 'Сессия не начата',
+      exercises: [],
+      planDayIndex: -1,
+      planDays: 0,
+      planned: false,
+      lastCompleted,
+    };
   } catch {
     return null;
   }
@@ -199,11 +399,15 @@ export const WorkoutMiniPult: React.FC<{
   const auto = useWorkoutLive();
   const s = state ?? auto;
   const live = s?.live;
-  const done = live ? live.setsDone : (s?.exercises ?? []).reduce((a, e) => a + e.done, 0);
-  const total = live
-    ? Math.max(live.setsDone, live.setsPlanned)
-    : (s?.exercises ?? []).reduce((a, e) => a + e.total, 0);
+  const exs = s?.exercises ?? [];
+  const heading = planDayHeading(s);
+  // «Готов к тренировке» — только когда стартовать действительно нечего:
+  // пустой state без плана не должен печатать «0/0» как прогресс.
+  const idle = !live && exs.length === 0 && !hasPlan(s);
+  const done = live ? live.setsDone : exs.reduce((a, e) => a + e.done, 0);
+  const total = live ? Math.max(live.setsDone, live.setsPlanned) : exs.reduce((a, e) => a + e.total, 0);
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+  const progressText = total > 0 ? `${done}/${total}` : `${done} подх.`;
   return (
     <div
       data-widget="workout-pult"
@@ -247,11 +451,11 @@ export const WorkoutMiniPult: React.FC<{
             textOverflow: 'ellipsis',
           }}
         >
-          {live
-            ? `● Идёт · ${live.focus} · ${done}/${total}`
-            : s
-              ? `${s.dayLabel || 'Тренировка'} · ${done}/${total}`
-              : 'Готов к тренировке'}
+          {idle
+            ? 'Готов к тренировке'
+            : live
+              ? `● Идёт · ${heading || live.focus} · ${progressText}`
+              : `${heading || s?.dayLabel || 'Тренировка'} · ${progressText}`}
         </div>
         <div
           role="progressbar"
@@ -267,7 +471,12 @@ export const WorkoutMiniPult: React.FC<{
             {live.volumeKg.toLocaleString()} кг{live.currentExercise ? ` · ${live.currentExercise}` : ''}
           </div>
         )}
-        {!live && !s && <div style={{ color: WHITE, fontSize: 10, marginTop: 4 }}>Сессия не начата</div>}
+        {idle && (
+          <div style={{ color: WHITE, fontSize: 10, marginTop: 4 }}>
+            Сессия не начата
+            {s?.lastCompleted?.focus ? ` · последняя: ${s.lastCompleted.focus}` : ''}
+          </div>
+        )}
       </div>
       {/* Без живой сессии «+ Сет» писать некуда — тогда это старт.
           Старт всегда рабочий: событие he-workout-open ловит ExecutionZone,
@@ -314,10 +523,6 @@ export const WorkoutMiniPult: React.FC<{
   );
 };
 
-/** Сколько упражнений показывает карточка дня: остальное — в проведении. */
-const DAY_CARD_LIMIT = 4;
-const plurEx = (n: number) => (n === 1 ? 'упражнение' : n < 5 ? 'упражнения' : 'упражнений');
-
 /* ── A2: «Карточка дня» — спокойная карточка на Главную/Дневник ────────── */
 export const WorkoutDayCard: React.FC<{
   state?: WorkoutWidgetState | null;
@@ -327,8 +532,23 @@ export const WorkoutDayCard: React.FC<{
   const auto = useWorkoutLive();
   const s = state ?? auto;
   const live = s?.live;
+  const exs = (s?.exercises ?? []).slice(0, MAX_WIDGET_EXERCISES);
+  const heading = planDayHeading(s);
+  const plan = planDayMeta(s);
+  const idle = !live && exs.length === 0 && !hasPlan(s);
+  const emptyText = hasPlan(s)
+    ? 'В плане дня нет упражнений'
+    : live
+      ? 'В сессии пока нет упражнений'
+      : 'Сессия не начата';
   return (
-    <section data-widget="workout-daycard" aria-label="Тренировка дня" style={CARD}>
+    <section
+      data-widget="workout-daycard"
+      data-plan-day={plan ? plan.dayIndex : -1}
+      data-plan-days={plan ? plan.planDays : 0}
+      aria-label="Тренировка дня"
+      style={CARD}
+    >
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
         <div
           style={{
@@ -341,39 +561,114 @@ export const WorkoutDayCard: React.FC<{
             whiteSpace: 'nowrap',
           }}
         >
-          {live ? `● Идёт · ${live.focus}` : `🏋️ ${s?.dayLabel ?? 'Сегодня — отдых или свободная'}`}
+          {live ? `● Идёт · ${heading || live.focus}` : `🏋️ ${heading || 'Сессия не начата'}`}
         </div>
         <div style={{ color: WHITE, fontSize: 12, ...TABULAR, flexShrink: 0 }}>
-          {live ? `${live.setsDone} подх. · ${live.progressPct}%` : `${(s?.exercises ?? []).length} упр.`}
+          {live ? `${live.setsDone} подх. · ${live.progressPct}%` : exs.length > 0 ? `${exs.length} упр.` : ''}
         </div>
       </div>
-      {(s?.exercises ?? []).length > DAY_CARD_LIMIT && (
-        <div data-daycard-more style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, paddingTop: 6 }}>
-          + ещё {(s?.exercises ?? []).length - DAY_CARD_LIMIT} {plurEx((s?.exercises ?? []).length - DAY_CARD_LIMIT)} —
-          в проведении
-        </div>
-      )}
-      {(s?.exercises ?? []).slice(0, DAY_CARD_LIMIT).map((e, i) => (
+      {plan && plan.planDays > 1 && !live && (
         <div
-          key={i}
-          data-ex={e.name}
+          data-day-strip
+          role="group"
+          aria-label="Выбрать день плана"
           style={{
             display: 'flex',
-            justifyContent: 'space-between',
-            padding: '8px 0',
-            borderBottom: '1px solid rgba(255,255,255,0.05)',
-            minHeight: 44,
-            alignItems: 'center',
+            gap: 8,
+            marginTop: 10,
+            overflowX: 'auto',
+            paddingBottom: 2,
+            WebkitOverflowScrolling: 'touch',
           }}
         >
-          <span style={{ color: WHITE, fontSize: 13 }}>{e.name}</span>
-          <span style={{ color: WHITE, fontSize: 12, ...TABULAR }}>
-            {live
-              ? `${e.done} подх.${e.weight ? ` · ${e.weight} кг` : ''}`
-              : `${e.done}/${e.total}${e.weight ? ` · ${e.weight} кг` : ''}`}
-          </span>
+          {Array.from({ length: plan.planDays }, (_, i) => {
+            const active = i === plan.dayIndex;
+            return (
+              <button
+                key={i}
+                type="button"
+                data-act="day-pick"
+                data-day={i}
+                aria-pressed={active}
+                aria-label={s?.planDayLabels?.[i] ?? `День ${i + 1}`}
+                title={s?.planDayLabels?.[i] ?? `День ${i + 1}`}
+                onClick={() => {
+                  // Выбор «одноразовый на день» и общий с плеером/дневником:
+                  // событие PLAN_DAY_SELECTED_EVENT перечитывает виджет.
+                  writePlanDaySelection(todayPlanDate(), i);
+                  // Homescreen-виджеты не слушают localStorage — им нужен push,
+                  // иначе на рабочем столе останется прежний день.
+                  void import('../../native/widget-sync')
+                    .then((m) => {
+                      void m.pushWorkoutWidget();
+                      void m.pushTrainingWidget();
+                    })
+                    .catch(() => {
+                      /* web/TG — виджетов нет */
+                    });
+                }}
+                style={{
+                  flex: '0 0 auto',
+                  minWidth: 68,
+                  minHeight: 44,
+                  borderRadius: 12,
+                  border: active ? `1px solid ${ACCENT}` : '1px solid rgba(255,255,255,0.12)',
+                  background: active ? 'rgba(0,230,138,0.14)' : 'transparent',
+                  color: WHITE,
+                  fontWeight: 800,
+                  fontSize: 13,
+                }}
+              >
+                День {i + 1}
+              </button>
+            );
+          })}
         </div>
-      ))}
+      )}
+      {exs.length > 0 ? (
+        <div
+          data-widget-scroll
+          style={{
+            maxHeight: 300,
+            overflowY: 'auto',
+            WebkitOverflowScrolling: 'touch',
+            marginTop: 8,
+          }}
+        >
+          {exs.map((e, i) => (
+            <div
+              key={`${e.name}-${i}`}
+              data-ex={e.name}
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                gap: 8,
+                padding: '8px 0',
+                borderBottom: '1px solid rgba(255,255,255,0.05)',
+                minHeight: 44,
+                alignItems: 'center',
+              }}
+            >
+              <span style={{ color: WHITE, fontSize: 13, minWidth: 0 }}>{e.name}</span>
+              <span style={{ color: WHITE, fontSize: 12, ...TABULAR, flexShrink: 0, textAlign: 'right' }}>
+                {live
+                  ? `${e.done} подх.${e.weight ? ` · ${e.weight} кг` : ''}`
+                  : `${e.total > 0 ? `${e.done}/${e.total}` : 'по самочувствию'}${
+                      e.weight ? ` · ${e.weight} кг` : ''
+                    }${e.rir !== undefined ? ` · RIR ${e.rir}` : ''}`}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div
+          data-daycard-empty
+          style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12, padding: '10px 0', minHeight: 44 }}
+        >
+          {emptyText}
+          {idle && s?.lastCompleted?.focus ? ` · последняя: ${s.lastCompleted.focus}` : ''}
+        </div>
+      )}
       <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
         <button
           type="button"
@@ -413,6 +708,7 @@ export const WorkoutBigMode: React.FC<{
   const auto = useWorkoutLive();
   const s = state ?? auto;
   const live = s?.live;
+  const heading = planDayHeading(s);
   const [idx, setIdx] = useState(0);
   const exs = useMemo(() => s?.exercises ?? [], [s]);
   // День сменился (другая тренировка, короче список) — индекс упирался в конец,
@@ -424,11 +720,12 @@ export const WorkoutBigMode: React.FC<{
   const cur = exs[safeIdx];
   return (
     <section data-widget="workout-big" aria-label="Крупный режим зала" style={{ ...CARD, textAlign: 'center' }}>
+      <div style={{ color: WHITE, fontSize: 12 }}>{heading || (live ? live.focus : 'Сессия не начата')}</div>
       <div style={{ color: WHITE, fontSize: 12 }}>
         Упражнение {exs.length ? safeIdx + 1 : 0} из {exs.length}
       </div>
       <div style={{ color: WHITE, fontSize: 20, fontWeight: 800, margin: '6px 0' }}>
-        {cur?.name ?? 'Нет упражнений'}
+        {cur?.name ?? (live ? 'Нет упражнений' : 'Сессия не начата')}
       </div>
       <div style={{ color: WHITE, fontSize: 28, fontWeight: 800, ...TABULAR }}>
         {cur ? (live ? cur.done : `${cur.done}/${cur.total}`) : '—'}

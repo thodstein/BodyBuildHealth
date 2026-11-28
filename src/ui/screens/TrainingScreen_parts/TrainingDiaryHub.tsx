@@ -5,7 +5,7 @@ import { Sparkline } from './Sparkline';
 import { OneRmCalcTab } from './OneRmCalcTab';
 import { PlateCalcTab } from './PlateCalcTab';
 import { StrengthDiary, type StrengthStats, type WeeklyProgress } from '../../../engines/strength-diary.engine';
-import { loadActiveSession, summarizeActiveSession } from '../../../engines/workout-logger.engine';
+import { getSessionsInWeek, loadActiveSession, summarizeActiveSession } from '../../../engines/workout-logger.engine';
 import { epley1RM } from '../../../engines/e1rm';
 import type { WorkoutLog, TrainingOutput } from '../../../core/types';
 import { computeAnalytics } from '../../../engines/analytics-engine';
@@ -119,6 +119,10 @@ import {
 import { loadWarmupLog, upsertWarmupLog, warmupLogForDate } from '../../../engines/warmup.engine';
 import { loadCooldownLog, upsertCooldownLog, cooldownLogForDate } from '../../../engines/cooldown.engine';
 import { InfoErrorBoundary } from '../../components/InfoErrorBoundary';
+import { getProfile } from '../../../core/profile-manager';
+import { pickPlanDayIndex } from '../../../engines/training-day.engine';
+import { PLAN_DAY_SELECTED_EVENT, planDayWithSelection, todayPlanDate } from '../../../core/plan-day-selection';
+import { onPlRuntimeSaved, readPlRuntime } from '../../../core/pl-runtime-events';
 
 /* ─── RecordModeSelector — sub-mode toggle for record (quick vs full) ─── */
 const RecordModeSelector: React.FC<{
@@ -550,6 +554,69 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
     const p = trainingOutput?.plan?.[todayIdx];
     return p && Array.isArray(p.exercises) && p.exercises.length > 0 ? p : null;
   }, [trainingOutput]);
+
+  // День runtime-плана (`he_pl_runtime`) — тот же источник, что у зоны проведения.
+  // Раньше подпись старта брала `trainingOutput.plan[день недели]`: дневник обещал
+  // одну тренировку, а плеер открывал другую. Пересчитываем на события плана и
+  // выбора дня, чтобы подпись не отставала от уже открытой зоны выполнения.
+  const [planDayRevision, setPlanDayRevision] = useState(0);
+  useEffect(() => {
+    const bump = () => setPlanDayRevision((n) => n + 1);
+    const off = onPlRuntimeSaved(bump);
+    if (typeof window !== 'undefined') {
+      window.addEventListener(PLAN_DAY_SELECTED_EVENT, bump);
+      // Завершённая тренировка меняет ротацию legacy-плана (sessionsThisWeek).
+      window.addEventListener('he-workout-live-update', bump);
+      window.addEventListener('he-workout-close', bump);
+    }
+    return () => {
+      off();
+      if (typeof window !== 'undefined') {
+        window.removeEventListener(PLAN_DAY_SELECTED_EVENT, bump);
+        window.removeEventListener('he-workout-live-update', bump);
+        window.removeEventListener('he-workout-close', bump);
+      }
+    };
+  }, []);
+  const runtimePlanDay = useMemo(() => {
+    // revision — явная зависимость: localStorage не реактивен.
+    void planDayRevision;
+    const runtime = readPlRuntime();
+    // Тот же фильтр слотов, что у `resolveWorkoutPlan` и ExecutionZone: пустой
+    // слот с массивом упражнений сохраняет индекс, отсутствующий — выпадает.
+    const days = Array.isArray(runtime?.days)
+      ? (((runtime as any).days as any[]).filter((d: any) => Array.isArray(d?.exercises)) as any[])
+      : [];
+    if (days.length === 0) return null;
+    const iso = todayPlanDate();
+    let training: any = null;
+    try {
+      training = (getProfile() as any)?.settings?.training ?? null;
+    } catch {
+      training = null;
+    }
+    const fallback = pickPlanDayIndex({
+      iso,
+      training,
+      planDays: days.length,
+      startDate: (runtime as any)?.startDate,
+      sessionsThisWeek: getSessionsInWeek(iso).length,
+    });
+    const dayIndex = planDayWithSelection(iso, days.length, fallback);
+    const day = days[dayIndex] || {};
+    const exercises: any[] = Array.isArray(day.exercises) ? day.exercises : [];
+    const setCount = exercises.reduce(
+      (s: number, e: any) => s + (Array.isArray(e?.targetSets) ? e.targetSets.length : Number(e?.sets) || 0),
+      0,
+    );
+    return {
+      dayIndex,
+      totalDays: days.length,
+      label: String(day.label || day.day || `День ${dayIndex + 1}`),
+      exerciseCount: exercises.length,
+      setCount,
+    };
+  }, [planDayRevision]);
 
   // Progress state
 
@@ -1235,9 +1302,11 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                   const todayIdx = (new Date().getDay() + 6) % 7;
                   const planned = trainingOutput?.plan?.[todayIdx];
                   const hasPlan = !!planned && Array.isArray(planned.exercises) && planned.exercises.length > 0;
-                  const sets = hasPlan
-                    ? (planned!.exercises as any[]).reduce((s: number, e: any) => s + (Number(e.sets) || 0), 0)
-                    : 0;
+                  const sets = runtimePlanDay
+                    ? runtimePlanDay.setCount
+                    : hasPlan
+                      ? (planned!.exercises as any[]).reduce((s: number, e: any) => s + (Number(e.sets) || 0), 0)
+                      : 0;
                   const liveSum = (() => {
                     try {
                       return summarizeActiveSession(loadActiveSession(), sets);
@@ -1246,11 +1315,16 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                     }
                   })();
                   const title = liveSum ? 'Продолжить тренировку' : 'Начать тренировку';
+                  // Подпись — из того же runtime-плана, который откроет зона выполнения.
+                  // Старый источник `trainingOutput.plan[день недели]` — другой план,
+                  // поэтому дневник и плеер называли разные тренировки.
                   const subtitle = liveSum
                     ? `● Идёт · ${liveSum.focus} · ${liveSum.setsDone} подх. · ${liveSum.progressPct}%`
-                    : hasPlan
-                      ? `${planned!.name} · ${planned!.exercises.length} упр. · ${sets} подх.${planned!.duration ? ` · ~${planned!.duration} мин` : ''}`
-                      : 'Разминка · подходы · таймер отдыха';
+                    : runtimePlanDay
+                      ? `${runtimePlanDay.label} · ${runtimePlanDay.exerciseCount} упр. · ${runtimePlanDay.setCount} подх.`
+                      : hasPlan
+                        ? `${planned!.name} · ${planned!.exercises.length} упр. · ${sets} подх.${planned!.duration ? ` · ~${planned!.duration} мин` : ''}`
+                        : 'Разминка · подходы · таймер отдыха';
                   return (
                     <button
                       type="button"
@@ -1305,6 +1379,14 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
                           {subtitle}
                         </span>
                       </span>
+                      {runtimePlanDay && (
+                        <span
+                          data-hint="plan-day"
+                          style={{ fontSize: 9, fontWeight: 800, opacity: 0.8, flexShrink: 0, whiteSpace: 'nowrap' }}
+                        >
+                          День {runtimePlanDay.dayIndex + 1}/{runtimePlanDay.totalDays}
+                        </span>
+                      )}
                       <span style={{ fontSize: 17, opacity: 0.65, flexShrink: 0 }}>→</span>
                     </button>
                   );

@@ -338,8 +338,12 @@ export interface WorkoutWidgetSnapshot {
   setsPlanned: number;
   volumeKg: number;
   progress: number;
+  /** Подпись дня плана («День 2 · Верх»); пусто — плана нет. */
+  dayLabel?: string;
   /** Индекс дня плана: по нему JS восстанавливает упражнения при записи сета. */
   dayIndex: number;
+  /** Сколько дней в плане (0 — плана нет): по нему виджет рисует «День N/M». */
+  planDays?: number;
   exercises: WorkoutWidgetExercise[];
 }
 
@@ -533,6 +537,12 @@ export interface TrainingWidgetInput {
   lastSessionDate?: string;
   /** Тоннаж последней завершённой сессии, кг. */
   lastSessionVolume?: number;
+  /** Подпись сегодняшнего дня плана: «День 2 · Верх». */
+  dayLabel?: string;
+  /** Индекс дня плана (0-based) — нативный виджет рисует «День N/M». */
+  dayIndex?: number;
+  /** Сколько дней в плане (0 — плана нет). */
+  planDays?: number;
 }
 
 export async function syncTrainingWidget(input: TrainingWidgetInput): Promise<boolean> {
@@ -548,6 +558,9 @@ export async function syncTrainingWidget(input: TrainingWidgetInput): Promise<bo
     weekProgress: clampPct(input.weekProgress ?? 0),
     lastSessionDate: (input.lastSessionDate ?? '').slice(0, 16),
     lastSessionVolume: Math.max(0, Math.round(input.lastSessionVolume ?? 0)),
+    dayLabel: (input.dayLabel ?? '').slice(0, 60),
+    dayIndex: Math.max(0, Math.round(input.dayIndex ?? 0)),
+    planDays: Math.max(0, Math.round(input.planDays ?? 0)),
   };
   const p = plugin();
   if (p) {
@@ -818,7 +831,13 @@ export async function syncWorkoutWidget(input: WorkoutWidgetSnapshot): Promise<b
     setsDone: Math.max(0, Math.round(input.setsDone || 0)),
     setsPlanned: Math.max(0, Math.round(input.setsPlanned || 0)),
     volumeKg: Math.max(0, Math.round(input.volumeKg || 0)),
-    exercises: (input.exercises ?? []).slice(0, 6).map((ex) => ({
+    dayLabel: (input.dayLabel ?? '').slice(0, 60),
+    dayIndex: Math.max(0, Math.round(input.dayIndex ?? 0)),
+    planDays: Math.max(0, Math.round(input.planDays ?? 0)),
+    // Список скроллится нативным RemoteViewsService: мост не должен резать его
+    // до 6 строк, иначе «все упражнения» на виджете не появятся. Тот же
+    // предохранитель 40, что в collectWorkout.
+    exercises: (input.exercises ?? []).slice(0, 40).map((ex) => ({
       name: String(ex.name ?? '').slice(0, 60),
       plan: String(ex.plan ?? '').slice(0, 48),
       done: Math.max(0, Math.round(ex.done || 0)),

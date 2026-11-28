@@ -1,10 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Высота = 5 строк подходов по 48dp + шапка/прогресс + ряд кнопок ≈ 400dp.
-     При 240dp/4 ячейках нижний ряд («Начать»/«Открыть») обрезался лаунчером. -->
+<!--
+    Виджет «Проведение тренировки»: шапка/прогресс + скроллящийся ListView
+    упражнений + ряд кнопок. minHeight 320dp — дефолтный размер на 5 ячеек
+    (targetCellHeight=5): строки списка больше не обязаны все влезть, остаток
+    высоты после ресайза забирает ListView.
+-->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_workout_desc"
     android:initialLayout="@layout/widget_workout"
-    android:minHeight="400dp"
+    android:minHeight="320dp"
     android:minWidth="250dp"
     android:previewLayout="@layout/widget_workout"
     android:resizeMode="horizontal|vertical"
