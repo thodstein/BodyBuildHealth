@@ -232,3 +232,33 @@ export function resolveAllExcludedFoodIds(foods: FoodItem[], allergens: string[]
   }
   return result;
 }
+
+/**
+ * FIX button-audit: профильные диеты «Веган» и «Пескетарианец» игнорировались генерацией —
+ * движок гейтил только литерал 'vegetarian', поэтому веган получал мясо/рыбу/молочку.
+ * Возвращает id продуктов, запрещённых типом диеты (мягко: только то, что точно нельзя).
+ */
+export function resolveDietTypeExclusions(
+  foods: ReadonlyArray<{ id: string; category?: string; isVegetarian?: boolean; isVegan?: boolean }>,
+  dietPrefs: readonly string[],
+): string[] {
+  const prefs = (dietPrefs || []).map((x) => String(x || '').toLowerCase());
+  const vegan = prefs.includes('vegan') || prefs.includes('veganism');
+  const pesc = prefs.includes('pescatarian') || prefs.includes('pescetarian');
+  if (!vegan && !pesc) return [];
+  const FISH = /fish|salmon|tuna|cod|sardine|mackerel|herring|shrimp|prawn|squid|seafood|trout|hake|pollock|snapper|caviar|anchov/i;
+  const out: string[] = [];
+  for (const f of foods || []) {
+    const id = String(f?.id || '');
+    if (!id) continue;
+    const isAnimalFlesh = f?.isVegetarian === false || String(f?.category || '') === 'protein';
+    const isDairyOrEgg = String(f?.category || '') === 'dairy' || /egg|milk|cheese|yogurt|kefir|curd|casein|whey/i.test(id);
+    if (vegan) {
+      if (f?.isVegan === false || isAnimalFlesh || isDairyOrEgg) out.push(id);
+      continue;
+    }
+    // Пескетарианец: рыба/морепродукты можно, мясо/птицу — нет.
+    if (isAnimalFlesh && !FISH.test(id) && !isDairyOrEgg) out.push(id);
+  }
+  return out;
+}

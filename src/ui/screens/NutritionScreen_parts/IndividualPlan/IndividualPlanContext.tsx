@@ -92,6 +92,7 @@ import {
 } from './planner-preferences'; // Bug-infra: квота-безопасная запись // Bug-4: чистая функция расчёта КБЖУ-целей
 import {
   resolveAllExcludedFoodIds,
+  resolveDietTypeExclusions,
   countExcludedByAllergens,
   matchesSelectedAllergen,
   selectedAllergenTags,
@@ -4438,7 +4439,8 @@ export const IndividualPlanProvider: React.FC<{
         targetFatG: tgt.f || 15,
         excludedIds: new Set<string>(excludedFoods || []),
         cookProfile: prof,
-        isVegetarian: dietPrefs.includes('vegetarian'),
+        isVegetarian:
+                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
         maxPrepTimeMin: budget,
         preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
         proteinSourceMode,
@@ -4556,7 +4558,8 @@ export const IndividualPlanProvider: React.FC<{
           allergenTags: selectedAllergenTags(allergens || [], dietPrefs || []),
           excludedRecipeNames: _excludedRecipeNames.size > 0 ? _excludedRecipeNames : undefined,
           categoryPref: _categoryPref,
-          isVegetarian: dietPrefs.includes('vegetarian'),
+          isVegetarian:
+                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
           maxPrepTimeMin: budget,
           preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
           proteinSourceMode,
@@ -4927,7 +4930,8 @@ export const IndividualPlanProvider: React.FC<{
             excludedRecipeNames,
             allergenTags,
             categoryPref,
-            isVegetarian: dietPrefs.includes('vegetarian'),
+            isVegetarian:
+                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
             maxPrepTimeMin: 60,
             proteinSourceMode,
             proteinAnchors,
@@ -6070,6 +6074,9 @@ export const IndividualPlanProvider: React.FC<{
           // FIX allergens-restrictions: аллергены и dietPrefs-ограничения теперь исключаются
           // единым резолвером в ОБОИХ путях генерации (раньше pro-движок их игнорировал).
           for (const fid of resolveAllExcludedFoodIds(FOOD_DB, allergens || [], dietPrefs || [])) excludedIds.add(fid);
+          // FIX button-audit: «Веган»/«Пескетарианец» из профиля теперь реально исключают
+          // мясо/рыбу/молочку (раньше генерация знала только 'vegetarian').
+          for (const fid of resolveDietTypeExclusions(FOOD_DB as any, dietPrefs || [])) excludedIds.add(fid);
           try {
             setAllergenExcludedCount(countExcludedByAllergens(FOOD_DB, allergens || []));
           } catch {}
@@ -6706,7 +6713,8 @@ export const IndividualPlanProvider: React.FC<{
                     : plannerModeRef.current === 'simple'
                       ? 'medium'
                       : budget,
-              isVegetarian: dietPrefs.includes('vegetarian'),
+              isVegetarian:
+                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
               isCutting: goal === 'cutting' || goal === 'fat_loss',
               dayOffset: offset,
               cyclePhase: phase as any,
@@ -6981,7 +6989,8 @@ export const IndividualPlanProvider: React.FC<{
                     targetFatG: tgt.f || 15,
                     excludedIds: new Set<string>([...(excludedIds as Set<string>)]),
                     cookProfile: _cookProf,
-                    isVegetarian: dietPrefs.includes('vegetarian'),
+                    isVegetarian:
+                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
                     maxPrepTimeMin: _recipeBudgetRaw,
                     proteinSourceMode,
                     proteinAnchors,
@@ -7027,7 +7036,8 @@ export const IndividualPlanProvider: React.FC<{
                 })(),
                 cookProfile: _cookProf ?? undefined,
                 maxPrepTimeMin: _recipeBudgetRaw,
-                isVegetarian: dietPrefs.includes('vegetarian'),
+                isVegetarian:
+                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
                 categoryPref: { preferred: [], excluded: excludedCategories || [] },
                 // ⭐ Избранное + «предпочтительные» рецепты из карточки предпочтений:
                 // раньше маркеры __recipe__/__user_recipe__ в preferredFoods игнорировались,
