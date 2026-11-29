@@ -75,6 +75,7 @@ import { useRenderMealList } from './MealListRender'; // P1-7: renderMealList в
 import { usePlannerReportState } from './planner-report-state'; // Хвост-1: состояние отчётов вынесено в под-хук
 import { usePlannerDerivedSync } from './planner-derived-sync'; // G2: единый конвергер закупок/готовки/рекомендаций
 import { buildWaterTimeline, sweatMlPerHour } from './planner-water-timeline';
+import { sumMicros, analyzeMicroCoverage } from './planner-micro-coverage';
 import { sodiumTargetMg } from './planner-meal-sodium';
 import { usePlannerSpecialMealState, effectiveSpecialMealTarget } from './planner-special-meal-state'; // Хвост-1: спец-режимы/рекомендации в под-хук
 import { getAutoExcludedFoodIds } from './OrganLoadBadges'; // P2-12: organ-load auto restrictions
@@ -3606,6 +3607,26 @@ export const IndividualPlanProvider: React.FC<{
     }
     setPlanDays(d);
   };
+  /** FIX button-audit: после ручной правки пересчитываем покрытие микро — иначе печать и
+   *  RDA-карточка показывали состав ДО правки (а дневная карточка — уже после). */
+  const _withFreshMicro = (day: any) => {
+    try {
+      if (!day?.meals) return day;
+      const items = day.meals.flatMap((m: any) => m.items || []);
+      if (items.length === 0) return day;
+      const totals = sumMicros(items as any, FOOD_DB as any);
+      const cov = analyzeMicroCoverage(
+        totals,
+        (sex as any) || 'male',
+        Number(weight) || 80,
+        (phase as any) || 'course',
+        !!day?.isTrainingDay,
+      );
+      return { ...day, microSummary: { ...(day.microSummary || {}), coverage: cov.coverage } };
+    } catch {
+      return day;
+    }
+  };
   const _applyDayPlanMealUpdate = (
     mealIdx: number,
     updater: (items: any[]) => any[],
@@ -3628,7 +3649,7 @@ export const IndividualPlanProvider: React.FC<{
         }),
       };
     };
-    setDayPlan((prev: any) => _applyMeta(updateMealsInPlan(prev, mealIdx, updater)));
+    setDayPlan((prev: any) => _withFreshMicro(_applyMeta(updateMealsInPlan(prev, mealIdx, updater))));
     if (weekEditDay !== null && weekPlan?.days?.[weekEditDay]) {
       updateMultiDayPlan(weekPlan, weekEditDay, mealIdx, updater, opts?.compositionChange);
     }

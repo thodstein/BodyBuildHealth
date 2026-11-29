@@ -9,20 +9,43 @@
  * бодибилдера (повышенный Mg/Zn при нагрузке, управление Fe на AAS-курсе).
  */
 
-import { getMicroFromFood } from "./planner-micro-reader";
+import { getMicroFromFood } from './planner-micro-reader';
 
-export interface FoodLike { id: string; amount: number; }
-export interface FoodDbLike { id: string; micros?: Record<string, number>; electrolytes_100g?: Record<string, number>; vitamins_100g?: Record<string, number>; trace_elements_100g?: Record<string, number>; macro_100g?: Record<string, number>; }
+export interface FoodLike {
+  id: string;
+  amount: number;
+}
+export interface FoodDbLike {
+  id: string;
+  micros?: Record<string, number>;
+  electrolytes_100g?: Record<string, number>;
+  vitamins_100g?: Record<string, number>;
+  trace_elements_100g?: Record<string, number>;
+  macro_100g?: Record<string, number>;
+}
 
 export type Sex = 'male' | 'female';
 export type CyclePhase = 'course' | 'pct' | 'cutting' | 'bridge' | 'recovery' | 'maintenance' | undefined;
 
-export interface MicroTarget { nutrient: string; target: number; unit: string; }
-export interface MicroCoverageEntry { nutrient: string; actual: number; target: number; pct: number; unit: string; status: 'deficit' | 'low' | 'ok' | 'high'; }
+export interface MicroTarget {
+  nutrient: string;
+  target: number;
+  unit: string;
+}
+export interface MicroCoverageEntry {
+  nutrient: string;
+  actual: number;
+  target: number;
+  pct: number;
+  unit: string;
+  status: 'deficit' | 'low' | 'ok' | 'high' | 'unknown';
+  /** false = в базе нет данных по нутриенту (не «ноль»): UI обязан писать «нет данных». */
+  known?: boolean;
+}
 export interface MicroCoverageResult {
   totals: Record<string, number>;
   coverage: MicroCoverageEntry[];
-  deficits: string[];   // человеко-читаемые warnings для plan notes
+  deficits: string[]; // человеко-читаемые warnings для plan notes
   surpluses: string[];
   /** ID продуктов-источников для самого дефицитного нутриента (для prefer-логики следующего дня). */
   topDeficitNutrient: string | null;
@@ -30,22 +53,22 @@ export interface MicroCoverageResult {
 
 // Канонические RDA (мужчина 19-50, бодибилдер). Размерность — единицы micros в FOOD_DB.
 export const RDA_BASE: Record<string, { male: number; female: number; unit: string; label: string }> = {
-  Ca:   { male: 1000, female: 1000, unit: 'мг', label: 'Кальций' },
-  Fe:   { male: 8,    female: 18,   unit: 'мг', label: 'Железо' },
-  Mg:   { male: 420,  female: 320,  unit: 'мг', label: 'Магний' },
-  Zn:   { male: 11,   female: 8,    unit: 'мг', label: 'Цинк' },
-  Se:   { male: 55,   female: 55,   unit: 'мкг', label: 'Селен' },
-  K:    { male: 3500, female: 3500, unit: 'мг', label: 'Калий' },
-  Na:   { male: 2300, female: 2300, unit: 'мг', label: 'Натрий' },
-  VitC: { male: 90,   female: 75,   unit: 'мг', label: 'Витамин C' },
-  VitD: { male: 15,   female: 15,   unit: 'мкг', label: 'Витамин D' },
-  VitB12:{ male: 2.4, female: 2.4,  unit: 'мкг', label: 'B12' },
-  VitB6:{ male: 1.7,  female: 1.5,  unit: 'мг', label: 'B6' },
-  VitB9:{ male: 400,  female: 400,  unit: 'мкг', label: 'Фолат' },
-  VitA: { male: 900,  female: 700,  unit: 'мкг', label: 'Витамин A' },
-  VitE: { male: 15,   female: 15,   unit: 'мг', label: 'Витамин E' },
-  VitK: { male: 120,  female: 90,   unit: 'мкг', label: 'Витамин K' },
-  Omega3:{ male: 1600, female: 1100, unit: 'мг', label: 'Омега-3' },
+  Ca: { male: 1000, female: 1000, unit: 'мг', label: 'Кальций' },
+  Fe: { male: 8, female: 18, unit: 'мг', label: 'Железо' },
+  Mg: { male: 420, female: 320, unit: 'мг', label: 'Магний' },
+  Zn: { male: 11, female: 8, unit: 'мг', label: 'Цинк' },
+  Se: { male: 55, female: 55, unit: 'мкг', label: 'Селен' },
+  K: { male: 3500, female: 3500, unit: 'мг', label: 'Калий' },
+  Na: { male: 2300, female: 2300, unit: 'мг', label: 'Натрий' },
+  VitC: { male: 90, female: 75, unit: 'мг', label: 'Витамин C' },
+  VitD: { male: 15, female: 15, unit: 'мкг', label: 'Витамин D' },
+  VitB12: { male: 2.4, female: 2.4, unit: 'мкг', label: 'B12' },
+  VitB6: { male: 1.7, female: 1.5, unit: 'мг', label: 'B6' },
+  VitB9: { male: 400, female: 400, unit: 'мкг', label: 'Фолат' },
+  VitA: { male: 900, female: 700, unit: 'мкг', label: 'Витамин A' },
+  VitE: { male: 15, female: 15, unit: 'мг', label: 'Витамин E' },
+  VitK: { male: 120, female: 90, unit: 'мкг', label: 'Витамин K' },
+  Omega3: { male: 1600, female: 1100, unit: 'мг', label: 'Омега-3' },
 };
 
 // Пороги покрытия: <70% = deficit (warning), 70-90% = low, 90-150% = ok, >upperLimit = high.
@@ -54,15 +77,15 @@ const LOW_PCT = 90;
 // Верхние пределы (только для нутриентов с риском избытка).
 // Расширено: VitC (UL 2000мг), Ca (UL 2500мг), Mg (UL 350мг из добавок), Omega3 (6000мг).
 const UPPER_LIMIT: Record<string, number> = {
-  Na: 5000,    // мг — гипертензия
-  Se: 400,     // мкг — токсичность
-  Fe: 45,      // мг — overload (особенно на AAS-курсе)
-  VitA: 3000,  // мкг — гипервитаминоз
-  VitD: 100,   // мкг
-  Zn: 40,      // мг
-  VitC: 2000,  // мг — IOM UL
-  Ca: 2500,    // мг — IOM UL
-  Mg: 350,     // мг из добавок (IOM UL)
+  Na: 5000, // мг — гипертензия
+  Se: 400, // мкг — токсичность
+  Fe: 45, // мг — overload (особенно на AAS-курсе)
+  VitA: 3000, // мкг — гипервитаминоз
+  VitD: 100, // мкг
+  Zn: 40, // мг
+  VitC: 2000, // мг — IOM UL
+  Ca: 2500, // мг — IOM UL
+  Mg: 350, // мг из добавок (IOM UL)
   Omega3: 6000, // мг EPA+DHA — FDA/EFSA
 };
 
@@ -120,7 +143,7 @@ function normalizeMicroValue(_key: string, value: number): number {
 export function sumMicros(items: FoodLike[], foodDb: FoodDbLike[]): Record<string, number> {
   const totals: Record<string, number> = {};
   for (const it of items) {
-    const food = foodDb.find(f => f.id === it.id);
+    const food = foodDb.find((f) => f.id === it.id);
     if (!food) continue;
     const r = (it.amount || 0) / 100;
     const keys = new Set<string>([
@@ -141,7 +164,7 @@ export function sumMicros(items: FoodLike[], foodDb: FoodDbLike[]): Record<strin
 }
 
 const NUTRIENT_LABEL: Record<string, string> = Object.fromEntries(
-  Object.entries(RDA_BASE).map(([k, v]) => [k, v.label])
+  Object.entries(RDA_BASE).map(([k, v]) => [k, v.label]),
 );
 
 /**
@@ -164,23 +187,38 @@ export function analyzeMicroCoverage(
   for (const t of targets) {
     if (t.nutrient === 'Ca' && calciumTargetOverride !== undefined) t.target = calciumTargetOverride;
     if (t.nutrient === 'Na' && sodiumTargetOverride !== undefined) t.target = sodiumTargetOverride;
-    const actual = microTotals[t.nutrient] || 0;
-    const pct = Math.round((actual / Math.max(1, t.target)) * 100);
+    // FIX button-audit: «нет данных» ≠ ноль. `sumMicros` кладёт ключ только если у продукта
+    // значение есть; отсутствие ключа значит «в базе нет данных», и объявлять по нему
+    // дефицит — ложный медицинский вывод (Fe 56 % в одной карточке и 125 % в другой).
+    const known = Object.prototype.hasOwnProperty.call(microTotals, t.nutrient);
+    const actual = known ? microTotals[t.nutrient] || 0 : 0;
+    const pct = known ? Math.round((actual / Math.max(1, t.target)) * 100) : 0;
     const upper = UPPER_LIMIT[t.nutrient];
     let status: MicroCoverageEntry['status'] = 'ok';
     // §3F-честность: Mg-«предел» 350 мг — UL IOM для ДОБАВОК, не для еды; на еде он
     // флагался «избытком» на каждом дне (526–1690 мг из рациона) — не применяем.
     const _supplementOnlyUL = t.nutrient === 'Mg';
-    if (pct < DEFICIT_PCT) status = 'deficit';
+    if (!known) status = 'unknown';
+    else if (pct < DEFICIT_PCT) status = 'deficit';
     else if (pct < LOW_PCT) status = 'low';
     else if (upper !== undefined && !_supplementOnlyUL && actual > upper) status = 'high';
-    coverage.push({ nutrient: t.nutrient, actual: Math.round(actual), target: t.target, pct, unit: t.unit, status });
+    coverage.push({
+      nutrient: t.nutrient,
+      actual: Math.round(actual),
+      target: t.target,
+      pct,
+      unit: t.unit,
+      status,
+      known,
+    });
 
     const label = NUTRIENT_LABEL[t.nutrient] || t.nutrient;
-    if (status === 'deficit') {
+    if (known && status === 'deficit') {
       const gap = Math.round(t.target - actual);
-      deficits.push(`⚠ ${label}: ${Math.round(actual)}${t.unit} / ${t.target}${t.unit} (${pct}%) — дефицит −${gap}${t.unit}`);
-    } else if (status === 'high') {
+      deficits.push(
+        `⚠ ${label}: ${Math.round(actual)}${t.unit} / ${t.target}${t.unit} (${pct}%) — дефицит −${gap}${t.unit}`,
+      );
+    } else if (known && status === 'high') {
       surpluses.push(`⚠ ${label}: ${Math.round(actual)}${t.unit} > верхнего предела ${upper}${t.unit} — избыток`);
     }
   }
@@ -189,7 +227,10 @@ export function analyzeMicroCoverage(
   let topDeficitNutrient: string | null = null;
   let worstPct = 100;
   for (const c of coverage) {
-    if (c.status === 'deficit' && c.pct < worstPct) { worstPct = c.pct; topDeficitNutrient = c.nutrient; }
+    if (c.status === 'deficit' && c.pct < worstPct) {
+      worstPct = c.pct;
+      topDeficitNutrient = c.nutrient;
+    }
   }
 
   return { totals: microTotals, coverage, deficits, surpluses, topDeficitNutrient };
