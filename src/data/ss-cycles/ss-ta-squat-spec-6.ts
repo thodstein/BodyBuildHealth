@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const BACK = [0.80, 0.83, 0.86, 0.84, 0.89, 0.92];
@@ -55,10 +55,9 @@ export const SS_TA_SQUAT_SPEC_6: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced'],
     period: 'build',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Спец-блок приседа: задний 5x5 → 3x3 (80→92%), фронтальный (75→88%), пауза/темп. Классика — поддержка (power 72% + тяги 95-100%). Цель — мощный присед под классику.',
-    howItWorks: 'Каждая неделя = 4 дня: задний присед / фронтальный присед / классика-power / тяги. Присед 2×/нед в центре, объём 5x5 → 3x3. Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: задний присед / фронтальный присед / классика-power / тяги. Присед 2×/нед в центре, объём 5x5 → 3x3. Прогрессия вшита.',
     conditions: ['Знать ПМ приседа', '4 д/нед', 'Слабое звено — присед'],
     tags: ['squat', 'specialization', 'legs', 'strength'],
     phases: [

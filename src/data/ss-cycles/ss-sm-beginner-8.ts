@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const MAIN = [0.60, 0.62, 0.65, 0.60, 0.68, 0.70, 0.72, 0.75];
@@ -52,11 +52,10 @@ export const SS_SM_BEGINNER_8: SSCycleTemplate = {
     sessionsPerWeek: 3,
     level: ['beginner'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell', 'log', 'farmers', 'stone'],
     needsSpecialty: true,
     description: 'Вводный блок: база со штангой (присед/жим/тяга 3x5 → 5x5, 60→75%) + знакомство с ивентами (лог, фермер, камень — техника). Без максимумов. Делод нед.4.',
-    howItWorks: 'Каждая неделя = 3 дня: база со штангой / ивенты-техника / подсобка (фронт-присед, гантели, подтягивания). Объём 3x5 → 5x5, % лёгкие. Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 3 дня: база со штангой / ивенты-техника / подсобка (фронт-присед, гантели, подтягивания). Объём 3x5 → 5x5, % лёгкие. Прогрессия вшита.',
     conditions: ['Новичок в стронге', '3 д/нед', 'Спец-снаряды или фолбэк', 'Без максимумов'],
     tags: ['beginner', 'base', 'log', 'farmers', 'stone'],
     phases: [

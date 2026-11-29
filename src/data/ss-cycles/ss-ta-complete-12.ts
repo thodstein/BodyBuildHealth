@@ -9,7 +9,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[]): SSExerciseSpec => ({ id, name, group, coef, sets });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[]): SSExerciseSpec => ({ id, name, group, sets });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const SQ = [0.65, 0.68, 0.70, 0.72, 0.75, 0.77, 0.80, 0.82]; // нед 1-8
@@ -99,10 +99,9 @@ export const SS_TA_COMPLETE_12: SSCycleTemplate = {
     sessionsPerWeek: 5,
     level: ['intermediate', 'advanced', 'enhanced'],
     period: 'mixed',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: '8 недель силы ног (присед 65%×10×3 → 80%×3×8, блочные рывки/взятия) + 4 недели предсоревновательных в болгарском стиле (синглы классики, присед вторым). Пик — тест в нед.12.',
-    howItWorks: 'Нед.1-8: присед первый, классика с блоков; нед.9-12: классика синглами 80→92%+тест 102%, присед после. Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Нед.1-8: присед первый, классика с блоков; нед.9-12: классика синглами 80→92%+тест 102%, присед после. Прогрессия вшита.',
     conditions: ['Стаж от года', '5 д/нед', 'Знать ПМ рывка/толчка/приседа'],
     tags: ['snatch', 'clean-jerk', 'squat-block', 'peaking', '12-week'],
     phases: [

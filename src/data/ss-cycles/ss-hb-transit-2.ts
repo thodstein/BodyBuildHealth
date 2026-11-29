@@ -6,7 +6,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 function buildWeek(): SSDaySpec[] {
@@ -40,7 +40,6 @@ export const SS_HB_TRANSIT_2: SSCycleTemplate = {
     sessionsPerWeek: 3,
     level: ['beginner', 'intermediate', 'advanced', 'enhanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell', 'dumbbell'],
     description: 'Мост между блоками: обе недели — разгрузка (RIR 4), техника 60-70%, короткие сессии, лёгкие переноски. Без максимумов.',
     howItWorks: '3 лёгких дня: рывок с виса / швунг+гантели / фермер+мешок. Ставится после пика или между тяжёлыми циклами в годовой сборке.',

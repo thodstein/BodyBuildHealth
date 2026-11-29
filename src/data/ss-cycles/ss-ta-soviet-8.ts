@@ -2,14 +2,14 @@
  * ss-ta-soviet-8.ts — ТА советская база 8 недель (6 д/нед).
  * Обезличенный аналог открытой советской 8-недельной программы:
  * 6 тренировочных дней, проценты от ПРОЕКТНОГО максимума конца цикла,
- * рывок/толчок/приседы фронтальный+задний/тяги/жимы; отдых каждый 3-й день
- * (в недельном виде: 6 сессий + 1 отдых). Нагрузка растёт еженедельно.
+ * рывок/толчок/приседы фронтальный+задний/тяги/жимы; 6 тренировочных дней
+ * + 1 отдых (седьмой день). Нагрузка растёт еженедельно.
  * Источник: открытый интернет-документ «Soviet 8-week weightlifting program».
  */
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[]): SSExerciseSpec => ({ id, name, group, coef, sets });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[]): SSExerciseSpec => ({ id, name, group, sets });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 // Проценты от проектного ПМ (конец цикла) — растут каждую неделю
@@ -65,10 +65,9 @@ export const SS_TA_SOVIET_8: SSCycleTemplate = {
     sessionsPerWeek: 6,
     level: ['intermediate', 'advanced', 'enhanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell'],
-    description: 'Советская 8-недельная база: 6 дней, проценты от проектного максимума (классика 70% → 88%, присед 72% → 90%), тяги 100-110% от классики. Отдых каждый 3-й день.',
-    howItWorks: 'Неделя = рывок / толчок / сила / техника-памп / классика-подход / присед-объём. Все % растут еженедельно и вшиты в таблицу; correctionPct=0. Восстановление обязательно (сон/питание).',
+    description: 'Советская 8-недельная база: 6 дней, проценты от проектного максимума (классика 70% → 88%, присед 72% → 90%), тяги 100-110% от классики. 6 тренировочных дней + 1 отдых (седьмой день).',
+    howItWorks: 'Неделя = рывок / толчок / сила / техника-памп / классика-подход / присед-объём. Все % растут еженедельно и вшиты в таблицу; Восстановление обязательно (сон/питание).',
     conditions: ['Стаж от 1-2 лет', '6 д/нед', 'Знать проектный ПМ', 'Хорошее восстановление'],
     tags: ['snatch', 'clean-jerk', 'squat', 'soviet', 'volume'],
     phases: [

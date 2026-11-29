@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 // Рампа классики и приседа по неделям (дословно волна источника)
@@ -64,10 +64,9 @@ export const SS_TA_GENERAL_8: SSCycleTemplate = {
     sessionsPerWeek: 5,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Общая 8-недельная база ТА: 3-позиционные рывки/взятия + power-варианты, тяги 90-95%, присед 5x5 → 3x3. Классика рампой 65% → 82%. Нед.1: если легко — поднять последние сеты.',
-    howItWorks: 'Каждая неделя = 5 дней: рывок / взятие+толчок / сила (присед+тяги) / техника-памп (power) / классика+объём приседа. Прогрессия вшита в недели (CLASSIC/SQUAT рампы), correctionPct=0.',
+    howItWorks: 'Каждая неделя = 5 дней: рывок / взятие+толчок / сила (присед+тяги) / техника-памп (power) / классика+объём приседа. Прогрессия вшита в недели (CLASSIC/SQUAT рампы).',
     conditions: ['Знать ПМ рывка/толчка/приседа', '5 д/нед', 'Тяги считаются от ПМ классики'],
     tags: ['snatch', 'clean-jerk', 'squat', 'technique', 'base'],
     phases: [

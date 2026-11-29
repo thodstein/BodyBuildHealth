@@ -9,7 +9,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const PRESS = [0.70, 0.73, 0.76, 0.72, 0.80, 0.83, 0.86, 0.83, 0.88, 0.90, 0.92, 0.65];
@@ -61,11 +61,10 @@ export const SS_SM_STATIC_12: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced'],
     period: 'mixed',
-    correctionPct: 0,
     equipment: ['barbell', 'log', 'stone'],
     needsSpecialty: true,
     description: 'Статический блок: лог-жим 5x5 → 2x1 (70→92%), становая (78→95%), присед (75→92%). Ивенты — автодедлифт, камни, холды рамы/хусафелл. Делоды нед.4/8, тейпер нед.12.',
-    howItWorks: 'Каждая неделя = 4 дня: лог-жим / становая+аксель / присед / статические ивенты. Объём 5x5 → 3x3 → 2x1, прогрессия вшита, correctionPct=0. Без снарядов — фолбэк через STRONG_FALLBACK_COEFF с бейджем.',
+    howItWorks: 'Каждая неделя = 4 дня: лог-жим / становая+аксель / присед / статические ивенты. Объём 5x5 → 3x3 → 2x1, прогрессия вшита. Без снарядов — фолбэк через STRONG_FALLBACK_COEFF с бейджем.',
     conditions: ['Знать ПМ лога/тяги/приседа', '4 д/нед', 'Спец-снаряды (лог/камень) или фолбэк'],
     tags: ['log', 'deadlift', 'static', 'events', 'peak'],
     phases: [

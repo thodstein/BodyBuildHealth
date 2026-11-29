@@ -10,7 +10,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 // Рампа классики/приседа по неделям (пик нед.11, нед.12 — тейпер-занижение)
@@ -32,7 +32,7 @@ function buildWeek(w: number): SSDaySpec[] {
   return [
     day('snatch_day', deload ? 'лёг' : 'тяж',
       mock
-        ? ex('snatch', 'Рывок — заявка (opener/2-й/3-й)', 'olympic', 1.4, [s(0.90, 1, 1), s(0.96, 1, 1), s(1.01, 1, 1)])
+        ? ex('snatch', 'Рывок — заявка (opener/2-й/3-й)', 'olympic', 1.4, [s(0.92, 1, 1), s(0.97, 1, 1), s(1.02, 1, 1)], { mock: true })
         : ex('snatch', 'Рывок классический', 'olympic', 1.4, [s(c, mainReps, classicSets)]),
       ex('snatch_pull', 'Рывковая тяга', 'olympic', 1.0, [s(Math.min(1.0, c + 0.12), 3, deload ? 1 : 2)]),
       ex('back_squat', 'Присед со штангой', 'legs', 1.2, [s(sq, sqReps, sqSets)]),
@@ -40,7 +40,7 @@ function buildWeek(w: number): SSDaySpec[] {
     ),
     day('clean_day', deload ? 'лёг' : 'тяж',
       mock
-        ? ex('clean_and_jerk', 'Толчок — заявка (opener/2-й/3-й)', 'olympic', 1.4, [s(0.90, 1, 1), s(0.96, 1, 1), s(1.01, 1, 1)])
+        ? ex('clean_and_jerk', 'Толчок — заявка (opener/2-й/3-й)', 'olympic', 1.4, [s(0.92, 1, 1), s(0.97, 1, 1), s(1.02, 1, 1)], { mock: true })
         : ex('clean_and_jerk', 'Толчок классический', 'olympic', 1.4, [s(c, mainReps, classicSets)]),
       ex('clean_pull', 'Толчковая тяга', 'olympic', 1.0, [s(pullPct, 3, deload ? 1 : 3)]),
       ex('front_squat', 'Фронтальный присед', 'legs', 1.1, [s(Math.max(0.62, sq - 0.10), 3, deload ? 2 : 4)]),
@@ -76,10 +76,9 @@ export const SS_TA_COMP_12: SSCycleTemplate = {
     sessionsPerWeek: 5,
     level: ['intermediate', 'advanced'],
     period: 'peak',
-    correctionPct: 0,
     equipment: ['barbell'],
-    description: 'Соревновательный блок: 4 нед объём → 4 нед интенсивность → 3 нед пик → тейпер. Классика 70→92%, присед 75→95%, объём падает к пику. Делоды нед.4/8. Нед.12 — mock-соревнование (рывок/толчок по заявкам 90/96/101%).',
-    howItWorks: 'Каждая неделя = 5 дней: рывок / толчок / сила (присед+тяга) / техника-power / тяги+объём приседа. Прогрессия вшита в недели (CLASSIC/SQUAT рампы), correctionPct=0. Заявки mock — от текущего ПМ (opener 90%, 2-й 96%, 3-й 101%).',
+    description: 'Соревновательный блок: 4 нед объём → 4 нед интенсивность → 3 нед пик → тейпер. Классика 70→92%, присед 75→95%, объём падает к пику. Делоды нед.4/8. Нед.12 — mock-соревнование (рывок/толчок по заявкам 92/97/102%).',
+    howItWorks: 'Каждая неделя = 5 дней: рывок / толчок / сила (присед+тяга) / техника-power / тяги+объём приседа. Прогрессия вшита в недели (CLASSIC/SQUAT рампы). Заявки mock — от текущего ПМ (92/97/102%).',
     conditions: ['Знать ПМ рывка/толчка/приседа', '5 д/нед', 'Соревновательный сезон'],
     tags: ['snatch', 'clean-jerk', 'competition', 'peak', 'taper', 'mock'],
     phases: [

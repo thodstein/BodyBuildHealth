@@ -213,7 +213,7 @@ describe('ss-selector weak/contest', () => {  it('слабый лог тянет
 
 describe('ss-annual из циклов', () => {
   it('два цикла → блоки 1-8 + 9-12, валидация ок', () => {
-    const annual = buildAnnualFromSSCycles(['ss-ta-general-8', 'ss-sm-531-4'], baseInput());
+    const annual = buildAnnualFromSSCycles(['ss-ta-general-8', 'ss-sm-531-4'], baseInput(), { mode: 'hybrid' });
     expect(annual.totalWeeks).toBe(12);
     expect(annual.blocks.length).toBe(2);
     expect(annual.blocks[0].startWeek).toBe(1);
@@ -221,7 +221,7 @@ describe('ss-annual из циклов', () => {
     expect(validateSSAnnual(annual).ok).toBe(true);
   });
   it('дата старта якорится на последний блок с тейпером', () => {
-    const annual = buildAnnualFromSSCycles(['ss-ta-general-8', 'ss-sm-start-12'], baseInput(), { competitionDate: '2026-10-01', taperWeeks: 1 });
+    const annual = buildAnnualFromSSCycles(['ss-ta-general-8', 'ss-sm-start-12'], baseInput(), { mode: 'hybrid', competitionDate: '2026-10-01', taperWeeks: 1 });
     const last = annual.blocks[annual.blocks.length - 1];
     expect(last.competitionDate).toBe('2026-10-01');
     expect(last.plan?.weeksData.some(w => (w as any).taper)).toBe(true);
@@ -467,6 +467,7 @@ describe('ss-r5: сессии, селектор-цели, год-52, покры�
     const annual = buildAnnualFromSSCycles(
       ['ss-sm-start-12', 'ss-sm-trio-12', 'ss-sm-cube-12', 'ss-ta-complete-12', 'ss-ta-soviet-8'],
       baseInput(),
+      { mode: 'hybrid' },
     );
     expect(annual.totalWeeks).toBeGreaterThan(52);
     expect(validateSSAnnual(annual).warnings.join(' ')).toMatch(/52/);

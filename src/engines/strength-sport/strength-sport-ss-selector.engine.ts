@@ -4,8 +4,8 @@
  * оборудованию/цели + гейт болгарского daily-max (согласие + advanced/enhanced
  * + ACWR не caution/dangerous).
  */
-import { SS_CYCLES, getSSCyclesByMode } from '../../data/ss-cycles/ss-cycle-index';
-import type { SSCycleTemplate } from '../../data/ss-cycles/ss-types';
+import { SS_CYCLES, getSSCyclesByMode } from './strength-sport-registry';
+import type { SSCycleTemplate } from './strength-sport-registry';
 
 export interface SSCycleRankInput {
   mode: 'weightlifting' | 'strongman' | 'hybrid';

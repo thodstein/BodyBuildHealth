@@ -29,8 +29,9 @@ export interface SSExerciseSpec {
   id: string; // exercise id (snatch, back_squat, yoke_walk, ...)
   name: string; // русское имя для плана/печати
   group: string; // olympic/legs/back/shoulders/strongman/accessory
-  coef: number; // коэф. тяжести (как в lms)
   sets: SSSetSpec[];
+  /** Явная mock-заявка (3+3): не тейперится датой и не дублируется mock-сессией. */
+  mock?: boolean;
   /** Роль в сессии (для methodology-порядка и accessory-first срезок). Дефолт primary. */
   role?: 'primary' | 'accessory';
   /** Переопределение базы ПМ: ключ workMax (deadlift/backSquat/...) вместо авто-определения. */
@@ -66,8 +67,6 @@ export interface SSCycleMeta {
   sessionsPerWeekMax?: number;
   level: SSCycleLevel[];
   period: SSCyclePeriod;
-  /** Недельный % корректировки ПМ для продолжения цикла (0 = явные недели, прогрессия вшита). */
-  correctionPct: number;
   /** Какое оборудование требует (barbell всегда доступен). */
   equipment: string[]; // напр. ['barbell'] или ['barbell','log','yoke','stone']
   /** true = нужны спец-снаряды; без них — фолбэк через STRONG_FALLBACK_COEFF с бейджем. */

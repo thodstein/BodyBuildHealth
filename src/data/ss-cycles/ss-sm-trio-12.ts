@@ -11,7 +11,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 interface Wave { reps: [number, number]; sets: number; load: number; char: SSDaySpec['character'] }
@@ -72,7 +72,6 @@ export const SS_SM_TRIO_12: SSCycleTemplate = {
     sessionsPerWeek: 3,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'mixed',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Трио: Д1 макс.сила (тяга+присед), Д2 взрыв (лог+жим), Д3 функционал (йок+фермер+мешок 3x20м). Волны 2+делод: 72-76% → 80-83% → 85-87% → пик 90-92%, делоды 65/74/77/85%. Нед.13 — тест.',
     howItWorks: 'Нагрузка и повторы заданы волной WAVES (в т.ч. делоды нед.3/6/9/12). Разминка 10-15 мин + заминка 5-10 мин каждый день. Без снарядов — замены через фолбэк-коэффы с бейджем.',

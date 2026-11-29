@@ -7,7 +7,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 function buildWeek(w: number): SSDaySpec[] {
@@ -99,7 +99,6 @@ export const SS_SM_PEAK_4: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced', 'enhanced'],
     period: 'peak',
-    correctionPct: 0,
     equipment: ['barbell'],
     needsSpecialty: true,
     description: 'Подводка к старту: тройки 87% → синглы 92% → mock-соревнование → тейпер −50%. Ставится после базовых 8-12 недель или соло перед стартом.',

@@ -19,6 +19,7 @@ import { estimate1RMFromVelocitySS, velocityTypeForLift } from '../../../engines
 import { calibrateLVP, saveLVPProfile, loadLVPProfiles, velocityForLVP } from '../../../engines/strength-sport/strength-sport-lvp-calibration.engine';
 import { intensityZoneFor } from '../../../engines/strength-sport/strength-sport-progression';
 import { injectTAWeakPoints, snapshotTAPlanForInject, rollbackTAPlanInject, hasTAPlanPrev, TA_PLAN_KEY } from '../../../engines/strength-sport/strength-sport-ta-injection.engine';
+import { buildDiaryTrendSS } from '../../../engines/strength-sport/strength-sport-diary.engine';
 import { buildSpecProtocols, buildSMSpecProtocols } from './sm-bridge-intake';
 import type { WLWeakPoint } from '../../../engines/strength-sport/strength-sport-weakpoint';
 import { injectSMWeakPoints, snapshotSMPlanForInject, rollbackSMPlanInject, hasSMPlanPrev, SM_INJECT_PREV_KEY } from '../../../engines/strength-sport/strength-sport-sm-injection.engine';
@@ -188,33 +189,12 @@ export const StrengthSportConstructor: React.FC = () => {
     try{
       const rawLog = localStorage.getItem('he_workout_log') || localStorage.getItem('he_training_log') || localStorage.getItem('he_workout_history') || '[]';
       const logs = JSON.parse(rawLog);
-      if(Array.isArray(logs) && logs.length){
-        const epley = (w:number,r:number)=> w*(1+r/30);
-        const now = Date.now(); const dayMs=24*3600*1000;
-        const lifts = [
-          { key:'snatch', names:['snatch','рывок'] },
-          { key:'clean', names:['clean','толчок','clean_and_jerk'] },
-          { key:'squat', names:['squat','присед','back_squat','front_squat'] },
-          { key:'deadlift', names:['deadlift','тяга'] },
-        ];
-        diaryTrend=[];
-        for(const lf of lifts){
-          const recent = logs.filter((e:any)=>{
-            const n=(e.exerciseName||e.name||'').toLowerCase();
-            return lf.names.some(k=> n.includes(k)) && Array.isArray(e.sets) && (()=>{ const d=e.date||''; const t=new Date(d).getTime(); return now-t<=28*dayMs && now-t>=0; })();
-          }).map((e:any)=> Math.max(...(e.sets as any[]).map((s:any)=> epley(s.weight||0,s.reps||0)))).filter((v:number)=> v>0);
-          const prev = logs.filter((e:any)=>{
-            const n=(e.exerciseName||e.name||'').toLowerCase();
-            const d=e.date||''; const t=new Date(d).getTime();
-            return lf.names.some(k=> n.includes(k)) && Array.isArray(e.sets) && now-t>28*dayMs && now-t<=56*dayMs;
-          }).map((e:any)=> Math.max(...(e.sets as any[]).map((s:any)=> epley(s.weight||0,s.reps||0)))).filter((v:number)=> v>0);
-          if(recent.length && prev.length){
-            const maxR=Math.max(...recent), maxP=Math.max(...prev);
-            diaryTrend.push({ lift: lf.key, changePct: Math.round(((maxR-maxP)/maxP*100)*10)/10 });
-          }
-        }
-        if(diaryTrend.length===0) diaryTrend=null;
-      }
+      // Единый движок: oly — Brzycki с cap 3 (и LVP при velocity), силовые — Epley.
+      // Раньше конструктор считал Epley вручную и терял Brzycki/VBT.
+      const trend = buildDiaryTrendSS(Array.isArray(logs) ? logs : []);
+      diaryTrend = trend && trend.length
+        ? trend.map((t:any)=> ({ lift:t.lift, changePct:t.changePct, recentMax:t.recentMax, prevMax:t.prevMax, plateau:t.plateau }))
+        : null;
     }catch{}
     // Planner PRO P4-live: скор сохранённого чекина ≤2 включает делоды на сборке (механика штатная).
     let checkinDeload = false;
@@ -296,7 +276,8 @@ export const StrengthSportConstructor: React.FC = () => {
         if (weeks !== tpl.meta.weeks) setWeeks(tpl.meta.weeks);
         const needDays = Math.min(tpl.meta.sessionsPerWeekMax ?? tpl.meta.sessionsPerWeek, 6);
         if (days !== tpl.meta.sessionsPerWeek && days !== needDays) setDays(tpl.meta.sessionsPerWeek);
-        p = buildSSCyclePlan(tpl, { ...input, weeks: tpl.meta.weeks, daysPerWeek: tpl.meta.sessionsPerWeek } as any, { cycleMode, bodyweight, sex });
+        const effectiveDays = days >= tpl.meta.sessionsPerWeek && days <= needDays ? days : needDays;
+        p = buildSSCyclePlan(tpl, { ...input, weeks: tpl.meta.weeks, daysPerWeek: effectiveDays } as any, { cycleMode, bodyweight, sex });
       } else {
         p = buildStrengthSportPlan(input);
       }

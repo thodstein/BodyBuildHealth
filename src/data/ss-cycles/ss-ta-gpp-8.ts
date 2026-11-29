@@ -9,7 +9,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const PCT = [0.70, 0.72, 0.74, 0.70, 0.76, 0.78, 0.76, 0.80];
@@ -57,7 +57,6 @@ export const SS_TA_GPP_8: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'GPP-блок тяжелоатлета: гипертрофия и работоспособность БЕЗ классики. Присед/жим/тяга 8-10 повторов (70→80%), подсобка, кор. Делод нед.4.',
     howItWorks: 'Каждая неделя = 4 дня: присед+жимы / тяга / фронт-присед+ноги / подвижность+подсобка. Объём 4x8 → 5x8, % умеренные. Ставится межсезоньем перед силовым/соревновательным блоком.',

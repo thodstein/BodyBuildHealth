@@ -24,6 +24,7 @@ import { computeRecoveryMultiplier, computeNutritionMultiplier } from '../recove
 import { EVENT_META, STRONG_FALLBACK_COEFF, isCarry as isCarryEvent } from './strength-sport-event-types';
 import { buildMedleyPlan, buildStoneLadder } from './strength-sport-strongman-attempts.engine';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
+import { buildMockMeet } from './strength-sport-ta-mock.engine';
 import { TAPER_CESSATION_DAYS, WINWOOD_TAPER, WL_TAPER, taperForWLWeekFromEnd, taperForWeekFromEnd, buildTaperRationale, isAutoDeloadWeek, autoDeloadWeeks, taperMultForWeek, cessationDaysFor, OPENER_SINGLE_NOTE } from './strength-sport-taper.engine';
 import { buildConditioningRationale, conditioningForWeek } from './strength-sport-conditioning';
 import { VBT_SS_THRESHOLDS, velocityWeightAdjustFactor, vbtEwma, diagnoseVelocityLossEwma, vbtHistoryForLift } from './strength-sport-vbt.engine';
@@ -63,6 +64,26 @@ function pctFor(phase: string, goal: string, tag?: string): number {
 }
 
 // basePmFor — единый источник: strength-sport-pool.engine.ts (здесь была копия).
+// Упражнения с весом тела: в параметрическом билдере раньше получали вес штанги
+// (basePmFor(pullup) → присед), теперь 0 кг / pct 0 — как в интернет-циклах (bodyweight:true).
+// bulgarian_split сюда не входит: в силовых планах он часто с весом; в циклах
+// флаг bodyweight задаётся явно в данных упражнения.
+const BODYWEIGHT_EXERCISE_IDS = new Set([
+  'pullup',
+  'chinup',
+  'dip',
+  'plank',
+  'plank_walkout',
+  'ab_rollout',
+  'hanging_leg_raise',
+  'box_jump',
+  'rope_climb',
+  'jump_rope',
+  'burpee',
+]);
+export function isBodyweightExerciseSS(id: string): boolean {
+  return BODYWEIGHT_EXERCISE_IDS.has(String(id).toLowerCase());
+}
 function weightForExercise(id: string, input: StrengthSportInput, pct: number, week: number): number {
   const wm = input.workMax || {};
   const base = basePmFor(id, wm);
@@ -216,10 +237,12 @@ function buildExerciseSets(id: string, tag: string, phase: string, input: Streng
     else if (preConjugate === 'dynamic') finalRir = Math.min(4, finalRir + 1);
   }
   const gentle = gentleFactor(id, input.injuries as any);
+  const isBodyweight = isBodyweightExerciseSS(id);
   let finalWeight = baseWeight;
+  if (isBodyweight) finalWeight = 0;
   let finalReps = reps;
   if (gentle < 1) {
-    finalWeight = Math.round(baseWeight * gentle / 2.5) * 2.5;
+    finalWeight = isBodyweight ? 0 : Math.round(baseWeight * gentle / 2.5) * 2.5;
     finalRir = Math.min(4, finalRir + 1);
     // щадящий: +2 повтора, меньше отказ
     finalReps = [reps[0]+1, reps[1]+2] as [number, number];
@@ -240,19 +263,7 @@ function buildExerciseSets(id: string, tag: string, phase: string, input: Streng
     if (wFactor < 1) {
       finalWeight = Math.round(finalWeight * wFactor / 2.5) * 2.5;
     }
-    // HRV dangerous → вес ×0.85 (k×0.6 эквивалент), caution → ×0.94
-    try {
-      const hrvRaw = typeof localStorage !== 'undefined' ? localStorage.getItem('he_hrv_log') : null;
-      if (hrvRaw) {
-        const hArr = JSON.parse(hrvRaw);
-        const vals = Array.isArray(hArr) ? hArr.map((s:any)=> s.hrvMs ?? s.hrv ?? s.value).filter((v:any)=> Number.isFinite(v)) as number[] : [];
-        if (vals.length >= 7) {
-          const rep = hrvReport(vals);
-          if (rep?.zone === 'dangerous') finalWeight = Math.round(finalWeight * 0.85 / 2.5) * 2.5;
-          else if (rep?.zone === 'caution') finalWeight = Math.round(finalWeight * 0.94 / 2.5) * 2.5;
-        }
-      }
-    } catch {}
+    // HRV — advisory (buildAutoregulation); вес не автоправляется.
   }
   let tempo = tempoForSS(id, isPrimary ? 'тяж' : 'памп', phase);
   if (preConjugate === 'dynamic') tempo = 'X-0-X-0';
@@ -269,7 +280,7 @@ function buildExerciseSets(id: string, tag: string, phase: string, input: Streng
     if (histLoss > 20) wsTempo = tempo + ` VBT ${Math.round(histLoss)}%`;
     // Техника: добавляем RPE badge в tempo для ТА (RPE 6-8)
     if (isOly(id) && (wsTempo && !wsTempo.includes('RPE'))) wsTempo += ` · RPE ${rpe}`;
-    const ws: StrengthSportSet = { reps: rep, rir: finalRir, weight: finalWeight, pct: Math.round(pct * 100), tempo: wsTempo, restSeconds: finalRest } as StrengthSportSet;
+    const ws: StrengthSportSet = { reps: rep, rir: finalRir, weight: finalWeight, pct: isBodyweight ? 0 : Math.round(pct * 100), tempo: wsTempo, restSeconds: finalRest } as StrengthSportSet;
     (ws as any).rpe = rpe;
     if (evMeta?.defaultDistanceM) (ws as any).distanceM = evMeta.defaultDistanceM;
     if (evMeta?.defaultTimeCapS) (ws as any).timeCapS = evMeta.defaultTimeCapS;
@@ -928,7 +939,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
           rir: finalRir,
           weight: finalWeight,
           workSets,
-          warmupSets: isPrimary ? buildWarmup(finalWeight, id) : [],
+          warmupSets: isPrimary && finalWeight > 0 ? buildWarmup(finalWeight, id) : [],
           tempo: tempoForSS(id, isPrimary ? 'тяж' : 'памп', phase),
           restSeconds: restForSS(isPrimary ? 'тяж' : 'памп', isPrimary, id, pctForSS(phase, goal)),
           comment: deload ? 'Делод — лёгкая неделя' : gentle < 1 ? 'Щадящий режим: снижен вес, +RIR' : techniqueNote,
@@ -1164,6 +1175,21 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     if (wlMeetPlan) snap.wlMeetPlan = wlMeetPlan;
     if ((wlMeetPlan as any).rulesWarnings?.length) warnings.push(...(wlMeetPlan as any).rulesWarnings);
   }
+  // Mock-старт: параметрический ТА-план с датой старта и целью peaking получает
+  // plan-level симуляцию 3+3 (раньше mock был только у интернет-циклов с mockWeeks).
+  let mockMeet: ReturnType<typeof buildMockMeet> = null;
+  if (mode === 'weightlifting' && goal === 'peaking' && input.competitionDate) {
+    try {
+      mockMeet = buildMockMeet(attemptMax, ((input as any).contestStrategy as any) || 'balanced', (input as any).entryTotalKg);
+    } catch {
+      mockMeet = null;
+    }
+    if (mockMeet) {
+      rationale.push(
+        `🏁 Mock-старт к ${input.competitionDate}: 3+3 (opener 90% / 2-й 96% / 3-й 101%, 1 кг, 20-кг правило); симуляция, не реальный старт`,
+      );
+    }
+  }
   const plan: StrengthSportPlan = {
     id: `ss_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     mode,
@@ -1178,6 +1204,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     rationale,
     inputSnapshot: snap,
     wlMeetPlan: wlMeetPlan as any,
+    mockMeet: mockMeet || undefined,
     ratioWarnings,
     volumeAudit,
     forecast: forecast || undefined,

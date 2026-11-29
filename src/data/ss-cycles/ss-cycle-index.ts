@@ -82,6 +82,7 @@ export function getSSCycleById(id: string): SSCycleTemplate | undefined {
 }
 
 export function getSSCyclesByMode(mode: string): SSCycleTemplate[] {
-  if (mode === 'hybrid') return SS_CYCLES.slice();
+  // hybrid — такой же режим, как ТА/стронг: только свои 4 цикла. Раньше здесь
+  // возвращались все 32, и гибридный подбор мог рекомендовать стронг-цикл.
   return SS_CYCLES.filter(c => c.meta.mode === mode);
 }

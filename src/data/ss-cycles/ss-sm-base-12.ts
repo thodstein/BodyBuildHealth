@@ -13,7 +13,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const pressAccessories = (): SSExerciseSpec[] => [
@@ -166,7 +166,6 @@ export const SS_SM_BASE_12: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner', 'intermediate'],
     period: 'mixed',
-    correctionPct: 0,
     equipment: ['barbell', 'dumbbell'],
     needsSpecialty: true,
     description: 'Пн взятие+жим, Вт присед с паузой + покрышка, Чт жим + йок, Сб тяга + движущийся/загрузочный ивенты. Волны 3+1 с делодом 60%; шаг +2.5-5кг на присед/тягу каждую волну. Нед.1-5 дословно, нед.6-12 — по правилу источника.',

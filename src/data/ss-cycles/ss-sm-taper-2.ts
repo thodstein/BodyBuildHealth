@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 function buildWeek(w: number): SSDaySpec[] {
@@ -48,7 +48,6 @@ export const SS_SM_TAPER_2: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced', 'enhanced'],
     period: 'peak',
-    correctionPct: 0,
     equipment: ['barbell', 'log', 'yoke', 'farmers', 'stone'],
     needsSpecialty: true,
     description: 'Острый тейпер: объём срезан, интенсивность сохранена, ивенты на opener-весах. Нед.1 — 85% 2x2 + фермер/йок 85%; нед.2 — opener 90% синглы + камни легко. Без максимумов.',

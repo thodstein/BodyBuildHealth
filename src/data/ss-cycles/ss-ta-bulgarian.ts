@@ -10,7 +10,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[]): SSExerciseSpec => ({ id, name, group, coef, sets });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[]): SSExerciseSpec => ({ id, name, group, sets });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 // Ежедневный максимум: синглы 95-100% + сбавки 85-90%
@@ -70,7 +70,6 @@ export const SS_TA_BULGARIAN: SSCycleTemplate = {
     sessionsPerWeek: 6,
     level: ['advanced', 'enhanced'],
     period: 'peak',
-    correctionPct: 0,
     equipment: ['barbell'],
     bulgarian: true,
     description: 'Daily-max: каждый день рывок + толчок + фронтальный присед до максимума дня (95-100%) со сбавками. Подсобки минимум. Нед.7 — без тяг (избирательно), нед.8 — подводка и тест.',

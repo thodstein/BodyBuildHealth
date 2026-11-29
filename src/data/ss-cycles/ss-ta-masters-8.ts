@@ -9,7 +9,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const CLASSIC = [0.70, 0.72, 0.74, 0.70, 0.76, 0.78, 0.82, 0.85];
@@ -61,10 +61,9 @@ export const SS_TA_MASTERS_8: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Щадящий блок 40+: 4 д/нед, БЕЗ максимумов, работа с блоков/виса + паузы/темп (суставная безопасность). Классика 70→85%, присед 72→86%, объём 3-4 подхода. Делод нед.4.',
-    howItWorks: 'Каждая неделя = 4 дня: рывок с блоков / взятие с блоков / присед-сила / техника (баланс, подсед, тяга к лицу). Классика с блоков снижает нагрузку на поясницу. Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: рывок с блоков / взятие с блоков / присед-сила / техника (баланс, подсед, тяга к лицу). Классика с блоков снижает нагрузку на поясницу. Прогрессия вшита.',
     conditions: ['Возраст 40+', '4 д/нед', 'Суставы — приоритет', 'Без максимумов'],
     tags: ['masters', '40+', 'snatch', 'clean', 'joint-friendly', 'base'],
     phases: [

@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 // Лёгкая техника-рампа: рывок/толчок 50→70%, присед 60→75%
@@ -55,10 +55,9 @@ export const SS_TA_TECHNIQUE_6: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Вводный блок: позиционные рывки/взятия с виса, комплексы, лёгкие % (50→70%), БЕЗ максимумов. Присед 60→75% 5x5. Цель — техника и база.',
-    howItWorks: 'Каждая неделя = 4 дня: рывок-техника / взятие-техника / сила (присед) / тяги. Классика только power-варианты до 70%, 3 повтора. Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: рывок-техника / взятие-техника / сила (присед) / тяги. Классика только power-варианты до 70%, 3 повтора. Прогрессия вшита.',
     conditions: ['Новичок в ТА', '4 д/нед', 'Без максимумов — техника'],
     tags: ['snatch', 'clean', 'technique', 'beginner', 'base'],
     phases: [

@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const SQUAT = [0.75, 0.78, 0.80, 0.78, 0.84, 0.86, 0.88, 0.90];
@@ -58,10 +58,9 @@ export const SS_TA_STRENGTH_8: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Силовой блок ТА: присед 5x5 → 3x3 (75→90%), тяга 5x5 (80→95%), жим 5x5 (70→85%). Классика — только power-варианты в поддержку. Делод нед.4.',
-    howItWorks: 'Каждая неделя = 4 дня: присед-сила / тяга-сила / жим-сила / классика-поддержка (power snatch/clean 70%). Объём 5x5 → 3x3, прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: присед-сила / тяга-сила / жим-сила / классика-поддержка (power snatch/clean 70%). Объём 5x5 → 3x3, прогрессия вшита.',
     conditions: ['Знать ПМ приседа/тяги/жима', '4 д/нед', 'База под классику'],
     tags: ['strength', 'squat', 'deadlift', 'press', 'base'],
     phases: [

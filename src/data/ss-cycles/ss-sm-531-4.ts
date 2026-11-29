@@ -11,7 +11,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 // Волна 5/3/1 от TM (доли единицы TM)
@@ -67,7 +67,6 @@ export const SS_SM_531_4: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'build',
-    correctionPct: 0,
     equipment: ['barbell'],
     tmFactor: 0.9,
     description: 'TM = 90% 1ПМ. Нед.1 3x5 (65/75/85), нед.2 3x3 (70/80/90), нед.3 5/3/1 (75/85/95, последний +AMRAP), нед.4 делод 40/50/60. Ивенты — 3xдистанция. Фронтальный присед вместо заднего (перенос на камни, легче восстановление с йоком).',

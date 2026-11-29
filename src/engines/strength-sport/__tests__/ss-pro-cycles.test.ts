@@ -147,11 +147,11 @@ describe('PRO-циклы: сборка', () => {
     const snatchDay = plan.weeksData[11].sessions.find(s => s.sessionTag === 'snatch_day')!;
     const sn = snatchDay.exercises.find(e => e.id === 'snatch')!;
     expect(sn.workSets.length).toBe(3);
-    // Заявки 90/96/101% — симуляция старта (имя в плане — каноническое из каталога)
+    // Заявки 92/97/102% — симуляция старта (канон wlAttemptsFor) (имя в плане — каноническое из каталога)
     const pcts = sn.workSets.map(s => s.pct);
-    expect(pcts[0]).toBe(90);
-    expect(pcts[1]).toBe(96);
-    expect(pcts[2]).toBe(101);
+    expect(pcts[0]).toBe(92);
+    expect(pcts[1]).toBe(97);
+    expect(pcts[2]).toBe(102);
     expect(plan.rationale.join(' ')).toMatch(/Mock-недели 12/);
   });
 

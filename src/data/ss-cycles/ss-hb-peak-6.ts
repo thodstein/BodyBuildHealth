@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const OLY = [0.78, 0.82, 0.86, 0.90, 0.90, 0.65];
@@ -66,7 +66,6 @@ export const SS_HB_PEAK_6: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced'],
     period: 'peak',
-    correctionPct: 0,
     equipment: ['barbell', 'log', 'yoke', 'farmers', 'stone'],
     needsSpecialty: true,
     description: 'Гибридный пик: классика ТА 2x1-3x2 (78→90%) + лог/становая/ивенты на соревновательных весах. Нед.5 — mock (заявки 90/96/101%), нед.6 — тейпер.',

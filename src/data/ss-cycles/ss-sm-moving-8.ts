@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const PCT = [0.75, 0.78, 0.80, 0.76, 0.83, 0.86, 0.88, 0.90];
@@ -56,11 +56,10 @@ export const SS_SM_MOVING_8: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced'],
     period: 'build',
-    correctionPct: 0,
     equipment: ['barbell', 'yoke', 'farmers'],
     needsSpecialty: true,
     description: 'Блок локомоции: йок/фермер/рама/мешок/утка — дистанция 20→40м, % 75→90%. Ножной драйв (присед/выпады/голень) + кондиция (сани/покрышка/канат). Делод нед.4.',
-    howItWorks: 'Каждая неделя = 4 дня: йок-день / фермер-рама-день / ноги / кондиция. Объём растёт через дистанцию (20→40м) и подходы (3→4). Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: йок-день / фермер-рама-день / ноги / кондиция. Объём растёт через дистанцию (20→40м) и подходы (3→4). Прогрессия вшита.',
     conditions: ['Знать ПМ йока/фермера', '4 д/нед', 'Спец-снаряды (йок/рама/сани) или фолбэк'],
     tags: ['yoke', 'farmers', 'carry', 'moving', 'conditioning'],
     phases: [

@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const PCT = [0.70, 0.73, 0.76, 0.79, 0.83, 0.88];
@@ -55,11 +55,10 @@ export const SS_SM_LOADING_6: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced'],
     period: 'build',
-    correctionPct: 0,
     equipment: ['barbell', 'stone', 'sandbag', 'keg', 'log'],
     needsSpecialty: true,
     description: 'Спец-блок загрузок: камни/мешок/бочка/лог-клин, взрывное разгибание + техника lap. Поддержка — фронт-присед, лог, тяга с дефицита. % 70→88%, время-кап как на соревновании. Делод нед.4.',
-    howItWorks: 'Каждая неделя = 4 дня: камни / мешок-бочка / ноги (фронт/задний присед) / лог + тяга. Объём 4x2 → 5x2-3, % растут. Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: камни / мешок-бочка / ноги (фронт/задний присед) / лог + тяга. Объём 4x2 → 5x2-3, % растут. Прогрессия вшита.',
     conditions: ['Опытный стронгмен', '4 д/нед', 'Спец-снаряды (камни/мешок/бочка) или фолбэк'],
     tags: ['loading', 'stones', 'sandbag', 'keg', 'log', 'events'],
     phases: [

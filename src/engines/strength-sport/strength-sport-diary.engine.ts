@@ -6,6 +6,7 @@
 
 import { estimate1RMFromVelocitySS } from './strength-sport-vbt.engine';
 import { loadHubDiaryFlatEntries } from '../hub-diary.engine';
+import { parseLocalIsoDate } from '../../core/local-date';
 
 export interface DiaryTrendSS {
   lift: string; // snatch | clean | squat | deadlift (канон)
@@ -74,7 +75,8 @@ export function buildDiaryTrendSS(logs: any[]): DiaryTrendSS[] | null {
       const workSets = (e.sets as any[]).filter((s: any) => !s.isWarmup && Number(s.weight) > 0);
       if (workSets.length === 0) continue;
       const d = String(e.date || '');
-      const t = new Date(d).getTime();
+      const parsed = parseLocalIsoDate(d);
+      const t = parsed ? parsed.getTime() : NaN;
       if (!Number.isFinite(t)) continue;
       const maxE1 = Math.max(...workSets.map((s: any) => epleyForLift(Number(s.weight) || 0, Number(s.reps) || 0, n, typeof s.velocity === 'number' ? s.velocity : typeof s.v === 'number' ? s.v : undefined))).valueOf();
       if (!maxE1 || maxE1 <= 0) continue;

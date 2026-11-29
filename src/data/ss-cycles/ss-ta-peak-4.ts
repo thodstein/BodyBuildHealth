@@ -7,7 +7,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const CLASSIC = [0.81, 0.86, 0.91, 0.72];
@@ -59,7 +59,6 @@ export const SS_TA_PEAK_4: SSCycleTemplate = {
     sessionsPerWeek: 5,
     level: ['intermediate', 'advanced', 'enhanced'],
     period: 'peak',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Подводка к помосту: классика 81% → 86% → тест 92/97/102% → разгрузка 72% на технике. Присед держится вторым номером (85-90%).',
     howItWorks: 'Нед.1-2 синглы/дубли с ростом, нед.3 проходка до 102% (считать как старт: 3 попытки), нед.4 лёгкая техника 70-75%.',

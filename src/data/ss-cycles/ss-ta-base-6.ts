@@ -7,7 +7,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const CLASSIC = [0.65, 0.69, 0.73, 0.76, 0.80, 0.62];
@@ -57,7 +57,6 @@ export const SS_TA_BASE_6: SSCycleTemplate = {
     sessionsPerWeek: 5,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'Входной блок: классика 65% → 80%, присед 70% → 85%, нед.6 — разгрузка 62-64% + проходка приседа 90%. Между стартами или перед длинным циклом.',
     howItWorks: 'Та же структура, что общая база (рывок/толчок/сила/техника/дубли), сжатая в 6 недель; нед.6 — делод с проходкой.',

@@ -10,6 +10,7 @@ import { calcDOTS, calcWilks, calcIPFGL } from '../pl-points.engine';
 import { outsideVolumeMultiplier } from '../outside-load.engine';
 import { validateContestPassports } from './strength-sport-passport.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
+import { calcGAMX } from './strength-sport-gamx.engine';
 
 // Sinclair: текущий цикл 01.01.2025-31.12.2028 (M. Poretti, Rev 1.0, 03.03.2025) —
 // это те же константы, что в strength-sport-ta-progress.engine.ts (один канон).
@@ -607,6 +608,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
 
 export function buildStrengthSportReport(plan: StrengthSportPlan): string {
   const lines: string[] = [];
+  const sexRu = (s?: string) => (s === 'female' ? 'жен' : s === 'male' ? 'муж' : s || '');
   lines.push(`Силовой экстрим/ТА: ${plan.mode} · ${plan.goal} · ${plan.level} · ${plan.weeks} нед · ${plan.patternId}`);
   if (plan.inputSnapshot?.focus) lines.push(`Фокус: ${plan.inputSnapshot.focus} · Методика: ${plan.inputSnapshot.methodology || 'compound_first'} · DUP: ${plan.inputSnapshot.dupMode || 'off'} · Техника: ${plan.inputSnapshot.intensityTech || 'none'}`);
   // P1/P3: Wilks/DOTS/IPF GL + Sinclair для ТА + IWF категория + Masters
@@ -625,13 +627,17 @@ export function buildStrengthSportReport(plan: StrengthSportPlan): string {
       const ipf = calcIPFGL(bw, total);
       if (plan.mode === 'weightlifting') {
         const sinclair = calcSinclair(total, bw, sex||'male');
+        const gamx = calcGAMX(total, bw, sex || 'male');
         const cat = getIWFCategoryForAge(bw, sex||'male', age);
-        lines.push(`Вес: ${bw}кг ${sex||''} кат. ${cat} · Тотал ~${total}кг · Sinclair ${sinclair} · DOTS ${dots} · Wilks ${wilks}`);
+        // Sinclair/GAMX здесь — по ПМ плана, не по заявкам: подпись «ПМ» снимает
+        // расхождение с карточкой попыток, где очки считаются от тотала заявок.
+        lines.push(`Вес: ${bw}кг ${sexRu(sex)} кат. ${cat} · Тотал ~${total}кг · Sinclair ${sinclair} (ПМ) · GAMX ${gamx ?? '—'} · DOTS ${dots} · Wilks ${wilks}`);
       } else {
-        lines.push(`Вес: ${bw}кг${sex?' '+sex:''} · Тотал ~${total}кг · DOTS ${dots} · Wilks ${wilks} · IPF GL ${ipf}`);
+        lines.push(`Вес: ${bw}кг ${sexRu(sex)} · Тотал ~${total}кг · DOTS ${dots} · Wilks ${wilks} · IPF GL ${ipf}`);
       }
     }
   }
+  if (plan.mockMeet) lines.push(`Mock-старт: рывок ${plan.mockMeet.snatch.join('/')} · толчок ${plan.mockMeet.cleanJerk.join('/')} · тотал ${plan.mockMeet.total}кг (симуляция 3+3, 1 кг, 20-кг правило)`);
   lines.push(`Сеты/нед: ${plan.weeksData.map(w => `Н${w.week}:${w.totalSets}${w.deload?' (делод)':''}`).join(' | ')}`);
   lines.push(`Тоннаж/нед: ${plan.weeksData.map(w => `Н${w.week}:${Math.round((w.totalTonnage || 0)/1000)}т`).join(' | ')}`);
   // heatmap per lift

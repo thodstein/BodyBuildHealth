@@ -10,7 +10,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 type Style = 'heavy' | 'explosive' | 'rep';
@@ -135,7 +135,6 @@ export const SS_SM_CUBE_12: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced', 'enhanced'],
     period: 'mixed',
-    correctionPct: 0,
     equipment: ['barbell', 'log', 'yoke', 'stone'],
     needsSpecialty: true,
     description: 'Куб-ротация: присед/лог/тяга ходят по Heavy/Explosive/Rep (в неделю лишь один день >85%). Ивенты ротируются фермер/йок/камни + agility. Волны 1-9 с ростом, нед.10 делод, нед.11 mock, нед.12 тейпер.',

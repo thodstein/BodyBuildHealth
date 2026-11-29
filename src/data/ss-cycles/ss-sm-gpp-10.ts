@@ -9,7 +9,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const PCT = [0.65, 0.68, 0.70, 0.65, 0.72, 0.74, 0.72, 0.65, 0.76, 0.78];
@@ -59,11 +59,10 @@ export const SS_SM_GPP_10: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell', 'yoke', 'farmers', 'tire'],
     needsSpecialty: true,
     description: 'GPP-блок: гипертрофия + работоспособность. Жим/становая/присед 8-10 повторов (65→78%), подсобка 10-15, кондиция (йок/фермер/покрышка). Делоды нед.4/8.',
-    howItWorks: 'Каждая неделя = 4 дня: жим-день / тяга-день / ноги / ивенты-кондиция. Объём 4-5 подходов по 8-15, % умеренные. Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: жим-день / тяга-день / ноги / ивенты-кондиция. Объём 4-5 подходов по 8-15, % умеренные. Прогрессия вшита.',
     conditions: ['Межсезонье / база', '4 д/нед', 'Спец-снаряды или фолбэк'],
     tags: ['gpp', 'hypertrophy', 'off-season', 'conditioning', 'base'],
     phases: [

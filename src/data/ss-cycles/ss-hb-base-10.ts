@@ -8,7 +8,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const MAIN = [0.70, 0.72, 0.74, 0.70, 0.76, 0.78, 0.76, 0.72, 0.80, 0.82];
@@ -60,11 +60,10 @@ export const SS_HB_BASE_10: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'base',
-    correctionPct: 0,
     equipment: ['barbell', 'log', 'yoke', 'farmers', 'stone'],
     needsSpecialty: true,
     description: 'Гибридная база: присед/жим/тяга 4x5 → 5x5 (70→82%), power-классика в поддержку, ивент-день (лог/фермер/йок/камни). Делоды нед.4/8.',
-    howItWorks: 'Каждая неделя = 4 дня: штанга (присед+жим+тяга) / power-классика / лог+аксель / ивенты (становая+переноски+камни). Прогрессия вшита, correctionPct=0.',
+    howItWorks: 'Каждая неделя = 4 дня: штанга (присед+жим+тяга) / power-классика / лог+аксель / ивенты (становая+переноски+камни). Прогрессия вшита.',
     conditions: ['База для гибрида (штанга + экстрим)', '4 д/нед', 'Спец-снаряды или фолбэк'],
     tags: ['hybrid', 'base', 'barbell', 'events'],
     phases: [

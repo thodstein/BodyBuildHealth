@@ -9,6 +9,8 @@ import type { OutsideLoad } from '../../../engines/outside-load.engine';
 import { buildStrengthSportReport } from '../../../engines/strength-sport/strength-sport-finalize.engine';
 import { buildStrengthPrintHtml, shareStrengthDigest, downloadStrengthIcs, downloadStrengthCsv, downloadStrengthXlsx } from '../../../engines/strength-sport/strength-sport-export';
 import { buildWLMeetPlan, wlAttemptRationale, WL_STRATEGY_PCT_LABEL } from '../../../engines/strength-sport/strength-sport-attempts.engine';
+import { calcGAMX } from '../../../engines/strength-sport/strength-sport-gamx.engine';
+import { attemptCardLine } from '../../../engines/strength-sport/strength-sport-ta-card.engine';
 import { buildSMEventPlan, smEventRationale, SM_STRATEGY_PCT } from '../../../engines/strength-sport/strength-sport-strongman-attempts.engine';
 import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event-types';
 import { TAPER_CESSATION_DAYS, cessationDaysFor, taperLengthDaysFor } from '../../../engines/strength-sport/strength-sport-taper.engine';
@@ -19,6 +21,23 @@ import { BTN, BTN_PRIMARY, BTN_SMALL, INPUT, TEXT_2, TEXT_3, ACCENT, ACCENT_STRO
 import { StrengthGantt, StrengthHeatmap, EventCard } from './StrengthUI';
 import { MODE_RU, LEVEL_RU, PHASE_RU, ruLabel } from './StrengthUI';
 import { ruCount, RU_SESSIONS, RU_SETS, RU_BLOCKS, RU_EVENTS, RU_EVENT_DAYS } from '../../../engines/ru-plural';
+
+const SESSION_TAG_RU: Record<string, string> = {
+  snatch_day: 'Рывок',
+  clean_day: 'Толчок',
+  strength_day: 'Сила',
+  technique_day: 'Техника',
+  pull_day: 'Тяги',
+  overhead_day: 'Жим',
+  squat_day: 'Присед',
+  deadlift_day: 'Тяга',
+  event_day: 'Ивенты',
+  accessory_day: 'Подсобка',
+  cond_day: 'Кондиция',
+  oly_day: 'Классика',
+  mock_meet: 'Mock-старт',
+};
+const sessionTagRu = (t: string) => SESSION_TAG_RU[t] || t;
 
 type Props = {
   plan: StrengthSportPlan;
@@ -139,9 +158,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           <div data-ss="attempts"><SectionCard icon="🏋️" title="Попытки ТА · IWF 1кг" subtitle={`Тотал ${meet.total}кг`} accent collapsible defaultOpen={false} summary={`Тотал ${meet.total}кг · ${pctLabel}`}>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
               <Badge color="#0a84ff" bg="rgba(10,132,255,0.12)" border="rgba(10,132,255,0.22)">Тотал <Highlight color="#0a84ff">{meet.total}кг</Highlight></Badge>
-              {meet.sinclair && <Badge color="#30d158" bg="rgba(48,209,88,0.10)" border="rgba(48,209,88,0.18)">Sinclair <Highlight color="#30d158">{meet.sinclair}</Highlight></Badge>}
+              {meet.sinclair && <Badge color="#30d158" bg="rgba(48,209,88,0.10)" border="rgba(48,209,88,0.18)">Sinclair заявок <Highlight color="#30d158">{meet.sinclair}</Highlight></Badge>}
+              {(() => { const g = calcGAMX(meet.total, bodyweight, sex); return g != null ? <Badge color="#7dd3fc" bg="rgba(125,211,252,0.10)" border="rgba(125,211,252,0.20)">GAMX заявок <Highlight color="#7dd3fc">{g}</Highlight></Badge> : null; })()}
               {(meet as any).robi && <Badge color="#a855f7" bg="rgba(168,85,247,0.10)" border="rgba(168,85,247,0.18)">Robi <Highlight color="#a855f7">{(meet as any).robi}</Highlight></Badge>}
               <Badge>вес {bodyweight}кг</Badge>
+            </div>
+            <div style={{ fontSize: 12, color: TEXT_3, lineHeight: 1.5 }}>
+              ⏱ {attemptCardLine()} · 2:00 при двух подряд · уменьшение веса — только до старта таймера (TCRR 6.6.7-6.6.12)
             </div>
             <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12 }}>
               <div style={{ background:'rgba(255,255,255,0.035)', padding:'14px 16px', borderRadius:16, border:'0.5px solid rgba(255,255,255,0.07)' }}>
@@ -279,13 +302,13 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           </button>
           {!isOpen && (
             <div style={{ padding:'0 12px 12px', display:'flex', gap:6, flexWrap:'wrap' }}>
-              {wk.sessions.map(s=> <span key={s.day} style={{ fontSize:11, fontWeight:700, padding:'3px 8px', borderRadius:6, background:'rgba(255,255,255,0.05)', border:'0.5px solid rgba(255,255,255,0.07)', color:'#fff' }}>{s.sessionTag} · {s.exercises.length}упр</span>)}
+              {wk.sessions.map(s=> <span key={s.day} style={{ fontSize:11, fontWeight:700, padding:'3px 8px', borderRadius:6, background:'rgba(255,255,255,0.05)', border:'0.5px solid rgba(255,255,255,0.07)', color:'#fff' }}>{sessionTagRu(s.sessionTag)} · {s.exercises.length}упр</span>)}
             </div>
           )}
           {isOpen && (
           <div style={{ padding:'8px 10px', borderTop:`1px solid ${tone}15`, display:'flex', flexDirection:'column', gap:10 }}>
             <div style={{ display:'flex', justifyContent:'flex-end' }}><button onClick={()=>{
-              const txt = wk.sessions.map(s=> `${s.sessionTag} (${s.character}) д${s.day}:\n` + s.exercises.map(e=> `  ${e.name} ${e.sets}x${e.reps} ${e.weight}кг RIR${e.rir}`).join('\n')).join('\n\n');
+              const txt = wk.sessions.map(s=> `${sessionTagRu(s.sessionTag)} (${s.character}) д${s.day}:\n` + s.exercises.map(e=> `  ${e.name} ${e.sets}x${e.reps} ${e.weight}кг RIR${e.rir}`).join('\n')).join('\n\n');
               navigator.clipboard?.writeText(`Неделя ${wk.week} ${wk.phase}\n`+txt); doMsg(`Неделя ${wk.week} скопирована`);
             }} style={{ ...BTN_SMALL, padding:'6px 10px', fontSize:11, background:'rgba(255,255,255,0.06)', color:'#fff', border:'0.5px solid rgba(255,255,255,0.08)' }}>⎙ Копировать неделю</button></div>
             {wk.sessions.map(sess => {
@@ -297,7 +320,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                   <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
                     <span style={{ width:36, height:36, borderRadius:10, display:'inline-flex', alignItems:'center', justifyContent:'center', background:tone, color:'#000', fontWeight:900, fontSize:14, flexShrink:0 }}>{sess.day}</span>
                     <div style={{ flex:1, minWidth:0 }}>
-                      <div style={{ fontSize:15, fontWeight:800, color:'#fff', lineHeight:1.2 }}>День {sess.day} · {sess.sessionTag}</div>
+                      <div style={{ fontSize:15, fontWeight:800, color:'#fff', lineHeight:1.2 }}>День {sess.day} · {sessionTagRu(sess.sessionTag)}</div>
                       <div style={{ fontSize:11, color:'#fff', opacity:0.85, marginTop:2, display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
                         <span style={{ padding:'2px 7px', borderRadius:6, background:`${tone}22`, color:tone, border:`1px solid ${tone}35`, fontWeight:700 }}>{sess.character}</span>
                         <span>{sess.durationMin}′ · {sess.exercises.length} упр</span>

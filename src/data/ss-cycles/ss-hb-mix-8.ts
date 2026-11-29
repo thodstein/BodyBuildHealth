@@ -9,7 +9,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const CLASSIC = [0.65, 0.68, 0.70, 0.72, 0.75, 0.77, 0.78, 0.80];
@@ -54,7 +54,6 @@ export const SS_HB_MIX_8: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['beginner', 'intermediate', 'advanced'],
     period: 'mixed',
-    correctionPct: 0,
     equipment: ['barbell', 'dumbbell'],
     needsSpecialty: true,
     description: 'Микс без помоста: Пн рывок+присед, Вт лог+жим, Чт тяга+фронт, Сб фермер/мешок/камень. Классика 65% → 80%, сила 72% → 87%. Лог/камень опциональны — фолбэк с бейджем.',

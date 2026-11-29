@@ -4,11 +4,12 @@
  */
 import React from 'react';
 import { SectionCard, Highlight, TEXT_3 } from './StrengthUI';
+import { attemptCardLine } from '../../../engines/strength-sport/strength-sport-ta-card.engine';
 
 export const TaReferencePanel: React.FC = () => (
   <SectionCard
     icon="📖"
-    title="IWF: категории, Sinclair, попытки"
+    title="IWF: категории, GAMX/Sinclair, попытки"
     subtitle="Данные проверены 28.11.2026"
     collapsible
     defaultOpen={false}
@@ -26,13 +27,19 @@ export const TaReferencePanel: React.FC = () => (
         «текущий официальный» показатель.
       </div>
       <div>
+        <b>GAMX</b> (официальная система IWF с 22.04.2026): 1000 = медиана; BCCG-модель по массе тела и полу, параметры
+        senior total. В отчёте GAMX считается по ПМ плана, в карточке попыток — по тоталу заявок.
+      </div>
+      <div>
         <b>Попытки:</b> 3 + 3; шаг 1 кг; после успеха автоматически +1 кг; <b>20-кг правило</b> — сумма первых попыток ≥
-        заявленного тотала −20 кг; 1 мин на подход (2 мин при двух подряд, 30 с предупреждение); 2 изменения в карточке;
-        взвешивание начинается за 2 ч и длится 1 ч.
+        заявленного тотала −20 кг; {attemptCardLine()}; в 2-минутной ситуации декларация в
+        первые 30 с, иначе изменения теряются; уменьшение — только до старта таймера; взвешивание начинается за 2 ч и
+        длится 1 ч.
       </div>
       <div style={{ fontSize: 11, color: TEXT_3 }}>
-        Источники: IWF TCRR 2025 §6.6.2-6.6.5, §6.4.1 (mirror worldlift.org/iwf/docs/iwf-tcrr.pdf); IWF «Bodyweight
-        categories for LA28» 03.11.2025; M. Poretti «Sinclair Coefficients 2025-2028» Rev 1.0; IMWA Handbook 2025/26.
+        Источники: IWF TCRR 2025 §6.4.1, §6.6.2-6.6.12 (зеркало worldlift.org/iwf/docs/iwf-tcrr.pdf); IWF «Bodyweight
+        categories for LA28» 03.11.2025; M. Poretti «Sinclair Coefficients 2025-2028» Rev 1.0; IWF GAMX 22.04.2026;
+        OWLCMS GAMX2 (NPOSL-3.0); IMWA Handbook 2025/26.
       </div>
     </div>
   </SectionCard>

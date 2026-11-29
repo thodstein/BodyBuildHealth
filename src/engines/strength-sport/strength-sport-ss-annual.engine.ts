@@ -6,14 +6,20 @@
  * buildAnnualWithTaper: дата старта якорится на последний блок.
  * Ядро annual (strength-sport-annual) не меняется — только композиция.
  */
-import { getSSCycleById } from '../../data/ss-cycles/ss-cycle-index';
+import { getSSCycleById } from './strength-sport-registry';
 import { buildSSCyclePlan, type SSCycleMode } from './strength-sport-ss-cycle-to-plan.engine';
 import { applyMesocycleProgression } from './strength-sport-mesocycle';
+import { addDaysIso } from './strength-sport-ta-dates.engine';
 import { buildAnnualWithTaper, validateAnnualSS, type AnnualSS } from './strength-sport-annual';
-import type { StrengthSportInput, StrengthSportPlan } from './strength-sport.types';
+import type { StrengthSportInput, StrengthSportMode, StrengthSportPlan } from './strength-sport.types';
 
 export interface SSAnnualBuildOpts {
   cycleMode?: SSCycleMode; // дефолт faithful
+  /**
+   * Спортивный режим года (weightlifting/strongman/hybrid). Дефолт — baseInput.mode.
+   * Цикл чужого режима запрещён (кроме гибридных циклов); hybrid-год может комбинировать все.
+   */
+  mode?: StrengthSportMode;
   competitionDate?: string;
   taperWeeks?: number;
   /** false = каждый блок со стартовыми ПМ (legacy); true (дефолт) = прогрессия между блоками */
@@ -28,17 +34,30 @@ export function buildAnnualFromSSCycles(
   if (!cycleIds.length) throw new Error('Нет циклов для годового плана');
   const mode = opts?.cycleMode || 'faithful';
   const progress = opts?.progressBetweenBlocks ?? true;
-  const plans: StrengthSportPlan[] = [];
-  let carryInput: StrengthSportInput = baseInput;
-  cycleIds.forEach((id, idx) => {
+  const intended = (opts?.mode ?? baseInput.mode) as StrengthSportMode;
+  // Сначала проверяем весь список (наличие/режим), потом собираем блоки: иначе
+  // первые блоки уже построены, а ошибка про чужой режим всплывает на N-м цикле.
+  const templates = cycleIds.map((id) => {
     const t = getSSCycleById(id);
     if (!t) throw new Error(`SS-цикл не найден: ${id}`);
+    // Гейт режима: год ТА не может содержать стронг-блок и наоборот. Гибридный
+    // цикл допустим в любом году, hybrid-год комбинирует все три режима.
+    if (intended !== 'hybrid' && t.meta.mode !== intended && t.meta.mode !== 'hybrid') {
+      throw new Error(`Кросс-режимный год: цикл ${t.meta.id} (${t.meta.mode}) несовместим с режимом ${intended}`);
+    }
+    return t;
+  });
+  const plans: StrengthSportPlan[] = [];
+  let carryInput: StrengthSportInput = baseInput;
+  let blockStart = (baseInput as any).startDate as string | undefined;
+  templates.forEach((t, idx) => {
     const last = idx === cycleIds.length - 1;
     const days = Math.min(t.meta.sessionsPerWeekMax ?? t.meta.sessionsPerWeek, 6);
     const blockInput = {
       ...carryInput,
       weeks: t.meta.weeks,
       daysPerWeek: days,
+      startDate: blockStart,
       competitionDate: last ? opts?.competitionDate || baseInput.competitionDate : undefined,
     } as StrengthSportInput;
     const built = buildSSCyclePlan(
@@ -47,6 +66,9 @@ export function buildAnnualFromSSCycles(
       { cycleMode: mode, bodyweight: (baseInput as any).bodyweight, sex: (baseInput as any).sex },
     );
     plans.push(built);
+    // Следующий блок стартует после предыдущего: иначе даты сессий и дат-тейпер
+    // последнего блока считаются от начала года.
+    blockStart = addDaysIso(blockStart, t.meta.weeks * 7) || blockStart;
     // Следующий блок — с прогрессией от построенного (ПМ растут, а не стоят)
     if (progress) {
       try {

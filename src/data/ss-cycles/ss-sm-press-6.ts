@@ -7,7 +7,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 const LOG = [0.75, 0.78, 0.85, 0.88, 0.92, 0.60];
@@ -48,7 +48,6 @@ export const SS_SM_PRESS_6: SSCycleTemplate = {
     sessionsPerWeek: 4,
     level: ['intermediate', 'advanced', 'enhanced'],
     period: 'build',
-    correctionPct: 0,
     equipment: ['barbell'],
     needsSpecialty: true,
     description: 'Специализация верха: лог 75% 5x5 → 88% тройки → синглы 92% → делод. Низ и тяга — поддержка без максимумов, ивенты лёгкие 1×/нед.',

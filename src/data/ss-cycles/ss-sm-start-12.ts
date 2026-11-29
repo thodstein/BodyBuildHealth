@@ -11,7 +11,7 @@
 import type { SSCycleTemplate, SSDaySpec, SSExerciseSpec, SSSetSpec } from './ss-types';
 
 const s = (pct: number, reps: number, sets = 1, extra?: Partial<SSSetSpec>): SSSetSpec => ({ pct, reps, sets, ...extra });
-const ex = (id: string, name: string, group: string, coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, coef, sets, ...extra });
+const ex = (id: string, name: string, group: string, _coef: number, sets: SSSetSpec[], extra?: Partial<SSExerciseSpec>): SSExerciseSpec => ({ id, name, group, sets, ...extra });
 const day = (tag: SSDaySpec['tag'], character: SSDaySpec['character'], ...exercises: SSExerciseSpec[]): SSDaySpec => ({ tag, character, exercises });
 
 // Фаза 1: линейный прирост (закодирован рампой %)
@@ -140,7 +140,6 @@ export const SS_SM_START_12: SSCycleTemplate = {
     sessionsPerWeekMax: 4,
     level: ['beginner', 'intermediate'],
     period: 'mixed',
-    correctionPct: 0,
     equipment: ['barbell'],
     description: 'С дивана в новички-стронг: 1-4 база штанги 3×/нед (присед/жим/тяга linear), 5-8 +ивент-день (фермер/йок/камни), 9-11 синглы 90-95% + mock в нед.11, нед.12 тейпер −50% объёма.',
     howItWorks: 'Фаза 1: 4x6/4x5 с ростом %; фаза 2: тройки 82-88% + ивенты; фаза 3: синглы и mock (отдых 15 мин между ивентами как на старте); нед.12: половина сетов, 80-85%, ивенты ≤70%. Прогрессия вшита.',
