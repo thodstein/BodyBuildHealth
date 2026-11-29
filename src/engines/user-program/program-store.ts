@@ -18,9 +18,20 @@ import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import type { BBPlan, BBWeek, BBSession, BBExercise, BBSet } from '../bb/bb-builder.engine';
 import {
-  type UserProgram, type ProgramMeta, type ProgramDirection, type ProgramSource,
-  type BBProgramBody, type PLProgramBody, type UserWeek, type UserSession, type UserBlock,
-  type UserSet, type VolumeBudget, type MicrocycleTemplate, type Phase, type ValidationIssue,
+  type UserProgram,
+  type ProgramMeta,
+  type ProgramDirection,
+  type ProgramSource,
+  type BBProgramBody,
+  type PLProgramBody,
+  type UserWeek,
+  type UserSession,
+  type UserBlock,
+  type UserSet,
+  type VolumeBudget,
+  type MicrocycleTemplate,
+  type Phase,
+  type ValidationIssue,
   newId,
 } from './user-program.types';
 
@@ -35,9 +46,13 @@ export function loadUserPrograms(): UserProgram[] {
     if (!raw) return [];
     const arr = JSON.parse(raw);
     return Array.isArray(arr)
-      ? arr.map(migrateUserProgram).filter((program): program is UserProgram => !!program && isUserProgramShape(program))
+      ? arr
+          .map(migrateUserProgram)
+          .filter((program): program is UserProgram => !!program && isUserProgramShape(program))
       : [];
-  } catch(_e) { return []; }
+  } catch (_e) {
+    return [];
+  }
 }
 
 /** Normalize programs saved before BB derived metadata was introduced. */
@@ -72,21 +87,29 @@ function migrateUserProgram(value: any): UserProgram | null {
       week: week.week || index + 1,
       phase: week.phase || 'accumulation',
       deload: Boolean(week.deload || week.phase === 'deload'),
-      sessions: Array.isArray(week.sessions) ? week.sessions.map((ses: any) => ({
-        ...ses,
-        dayOfWeek: Number.isFinite(ses.dayOfWeek) ? ses.dayOfWeek : ses.dayOfWeek,
-        phaseOverride: ses.phaseOverride,
-        blocks: Array.isArray(ses.blocks) ? ses.blocks.map((b: any) => ({
-          ...b,
-          sets: migrateSets(b.sets),
-        })) : [],
-      })) : [],
+      sessions: Array.isArray(week.sessions)
+        ? week.sessions.map((ses: any) => ({
+            ...ses,
+            dayOfWeek: Number.isFinite(ses.dayOfWeek) ? ses.dayOfWeek : ses.dayOfWeek,
+            phaseOverride: ses.phaseOverride,
+            blocks: Array.isArray(ses.blocks)
+              ? ses.blocks.map((b: any) => ({
+                  ...b,
+                  sets: migrateSets(b.sets),
+                }))
+              : [],
+          }))
+        : [],
     }));
     program.bb = {
       ...program.bb,
       weeks,
       volumeBudget: program.bb.volumeBudget || {},
-      progression: program.bb.progression || { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: ['none'] },
+      progression: program.bb.progression || {
+        loadStrategy: 'double_progression',
+        deloadProtocol: 'pump',
+        intensityTechniques: ['none'],
+      },
       constraints: program.bb.constraints || { equipment: [] },
     };
   }
@@ -98,18 +121,30 @@ function migrateUserProgram(value: any): UserProgram | null {
       week: week.week || index + 1,
       phase: week.phase || 'accumulation',
       deload: Boolean(week.deload || week.phase === 'deload'),
-      sessions: Array.isArray(week.sessions) ? week.sessions.map((ses: any) => ({
-        ...ses,
-        dayOfWeek: Number.isFinite(ses.dayOfWeek) ? ses.dayOfWeek : ses.dayOfWeek,
-        blocks: Array.isArray(ses.blocks) ? ses.blocks.map((b: any) => ({ ...b, sets: migrateSets(b.sets) })) : [],
-      })) : [],
+      sessions: Array.isArray(week.sessions)
+        ? week.sessions.map((ses: any) => ({
+            ...ses,
+            dayOfWeek: Number.isFinite(ses.dayOfWeek) ? ses.dayOfWeek : ses.dayOfWeek,
+            blocks: Array.isArray(ses.blocks) ? ses.blocks.map((b: any) => ({ ...b, sets: migrateSets(b.sets) })) : [],
+          }))
+        : [],
     }));
-    (program as any).arm = { ...armBody, weeks, volumeBudget: armBody.volumeBudget || {}, progression: armBody.progression || { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: ['none'] }, constraints: armBody.constraints || { equipment: [] } };
+    (program as any).arm = {
+      ...armBody,
+      weeks,
+      volumeBudget: armBody.volumeBudget || {},
+      progression: armBody.progression || {
+        loadStrategy: 'double_progression',
+        deloadProtocol: 'pump',
+        intensityTechniques: ['none'],
+      },
+      constraints: armBody.constraints || { equipment: [] },
+    };
   }
   if (program.pl?.customWeeks) {
     for (const w of program.pl.customWeeks as any[]) {
-      for (const d of (w.days ?? [])) {
-        for (const ex of (d.exercises ?? [])) {
+      for (const d of w.days ?? []) {
+        for (const ex of d.exercises ?? []) {
           migrateSets(ex.sets);
         }
       }
@@ -117,8 +152,8 @@ function migrateUserProgram(value: any): UserProgram | null {
   }
   if (program.hybrid?.bbWeeks) {
     for (const w of program.hybrid.bbWeeks as any[]) {
-      for (const s of (w.sessions ?? [])) {
-        for (const b of (s.blocks ?? [])) {
+      for (const s of w.sessions ?? []) {
+        for (const b of s.blocks ?? []) {
           migrateSets(b.sets);
         }
       }
@@ -128,7 +163,7 @@ function migrateUserProgram(value: any): UserProgram | null {
 }
 
 export function getUserProgram(id: string): UserProgram | null {
-  return loadUserPrograms().find(p => p.meta.id === id) ?? null;
+  return loadUserPrograms().find((p) => p.meta.id === id) ?? null;
 }
 
 export function saveUserProgram(program: UserProgram, note?: string): UserProgram[] {
@@ -144,23 +179,32 @@ export function saveUserProgram(program: UserProgram, note?: string): UserProgra
       revisions: rev ? [...(program.meta.revisions ?? []), rev].slice(-20) : program.meta.revisions,
     },
   };
-  const idx = all.findIndex(p => p.meta.id === updated.meta.id);
-  if (idx >= 0) all[idx] = updated; else all.unshift(updated);
+  const idx = all.findIndex((p) => p.meta.id === updated.meta.id);
+  if (idx >= 0) all[idx] = updated;
+  else all.unshift(updated);
   const capped = all.slice(0, MAX_PROGRAMS);
-  try { localStorage.setItem(KEY, JSON.stringify(capped)); } catch(_e) { /* ignore */ }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(capped));
+  } catch (_e) {
+    /* ignore */
+  }
   return capped;
 }
 
 export function deleteUserProgram(id: string): UserProgram[] {
-  const all = loadUserPrograms().filter(p => p.meta.id !== id);
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch(_e) { /* ignore */ }
+  const all = loadUserPrograms().filter((p) => p.meta.id !== id);
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch (_e) {
+    /* ignore */
+  }
   return all;
 }
 
 /** Удалить одну запись из meta.revisions (по индексу). Пересохраняет программу без неё. */
 export function deleteRevision(id: string, revIdx: number): UserProgram | null {
   const all = loadUserPrograms();
-  const idx = all.findIndex(p => p.meta.id === id);
+  const idx = all.findIndex((p) => p.meta.id === id);
   if (idx < 0) return null;
   const prog = all[idx];
   const revs = (prog.meta.revisions ?? []).slice();
@@ -168,7 +212,11 @@ export function deleteRevision(id: string, revIdx: number): UserProgram | null {
   revs.splice(revIdx, 1);
   const updated: UserProgram = { ...prog, meta: { ...prog.meta, revisions: revs } };
   all[idx] = updated;
-  try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { /* ignore */ }
+  try {
+    localStorage.setItem(KEY, JSON.stringify(all));
+  } catch {
+    /* ignore */
+  }
   return updated;
 }
 
@@ -177,8 +225,40 @@ import { getVolumeLandmarks, normLevel } from '../volume-landmarks.engine';
 import { computePlanQualityFor } from '../manual-constructor/manual-quality.engine';
 
 const ADULT_MEVS: Record<string, number> = {
-  chest: 8, back: 8, quads: 6, hamstrings: 6, glutes: 4, shoulders: 6, biceps: 6, triceps: 6, calves: 4, abs: 0, forearms: 0, traps: 0,
+  chest: 8,
+  back: 8,
+  quads: 6,
+  hamstrings: 6,
+  glutes: 4,
+  shoulders: 6,
+  biceps: 6,
+  triceps: 6,
+  calves: 4,
+  abs: 0,
+  forearms: 0,
+  traps: 0,
 };
+
+const MAX_SUPERSET_STEPS = 16;
+
+/**
+ * Длина кольца в графе supersetWith при обходе из `start`; 0 — кольца нет.
+ * 1 — самозамыкание (A→A), 2 — взаимная пара (A↔B, штатный суперсет), ≥3 — кольцо A→B→C→A.
+ * Обход ограничен MAX_SUPERSET_STEPS шагами, чтобы битые данные не зациклили валидацию.
+ */
+function supersetCycleLength(graph: Record<string, string>, start: string): number {
+  const firstSeenAt = new Map<string, number>();
+  let id = start;
+  for (let step = 0; step < MAX_SUPERSET_STEPS; step++) {
+    const seenAt = firstSeenAt.get(id);
+    if (seenAt !== undefined) return step - seenAt;
+    firstSeenAt.set(id, step);
+    const next: string | undefined = graph[id];
+    if (!next) return 0;
+    id = next;
+  }
+  return 0;
+}
 
 /** Валидировать UserProgram: errors (блокирующие), warnings (предупреждения), info (информация). */
 export function validateProgram(program: UserProgram): ValidationIssue[] {
@@ -191,7 +271,11 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
     issues.push({ level: 'error', code: 'NO_TITLE', message: 'Название программы пустое' });
   }
   if (meta.daysPerWeek < 1 || meta.daysPerWeek > 7) {
-    issues.push({ level: 'error', code: 'BAD_DAYS', message: `Дней/нед должно быть от 1 до 7 (сейчас ${meta.daysPerWeek})` });
+    issues.push({
+      level: 'error',
+      code: 'BAD_DAYS',
+      message: `Дней/нед должно быть от 1 до 7 (сейчас ${meta.daysPerWeek})`,
+    });
   }
   if (meta.weeks < 1 || meta.weeks > 52) {
     issues.push({ level: 'error', code: 'BAD_WEEKS', message: `Недель должно быть от 1 до 52 (сейчас ${meta.weeks})` });
@@ -210,19 +294,27 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
       for (const s of w.sessions) {
         // dayCap 10 (как в bb-finalize enforceSessionExerciseLimit)
         if (s.blocks.length > 10) {
-          issues.push({ level: 'error', code: 'DAY_CAP_EXCEEDED', message: `Нед ${w.week} ${s.name}: ${s.blocks.length} упражнений (лимит 10) — уберите лишние` });
+          issues.push({
+            level: 'error',
+            code: 'DAY_CAP_EXCEEDED',
+            message: `Нед ${w.week} ${s.name}: ${s.blocks.length} упражнений (лимит 10) — уберите лишние`,
+          });
         }
         // superset цикл и RIR/weight валидация
-        const blockIds = new Set(s.blocks.map(b => b.id));
+        const blockIds = new Set(s.blocks.map((b) => b.id));
         for (const b of s.blocks) {
           totalExercises++;
           const m = (b.muscle || 'other').toLowerCase();
           if (!m) continue;
           weekSets[m] = (weekSets[m] || 0) + (b.sets?.length || 0);
           if (b.supersetWith && !blockIds.has(b.supersetWith)) {
-            issues.push({ level: 'warning', code: 'SUPERSET_ORPHAN', message: `Нед ${w.week} ${b.exerciseName}: supersetWith указывает на несуществующий блок` });
+            issues.push({
+              level: 'warning',
+              code: 'SUPERSET_ORPHAN',
+              message: `Нед ${w.week} ${b.exerciseName}: supersetWith указывает на несуществующий блок`,
+            });
           }
-          for (const st of (b.sets ?? [])) {
+          for (const st of b.sets ?? []) {
             if (typeof st.rir === 'number' && (st.rir < 0 || st.rir > 5)) {
               issues.push({ level: 'warning', code: 'RIR_RANGE', message: `${b.exerciseName}: RIR ${st.rir} вне 0-5` });
             }
@@ -230,27 +322,28 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
               issues.push({ level: 'warning', code: 'WEIGHT_NEG', message: `${b.exerciseName}: вес ${st.weight} < 0` });
             }
             if (typeof st.pctOf1RM === 'number' && (st.pctOf1RM < 0.3 || st.pctOf1RM > 1.1)) {
-              issues.push({ level: 'warning', code: 'PCT_RANGE', message: `${b.exerciseName}: %1RM ${st.pctOf1RM} вне 0.3-1.1` });
+              issues.push({
+                level: 'warning',
+                code: 'PCT_RANGE',
+                message: `${b.exerciseName}: %1RM ${st.pctOf1RM} вне 0.3-1.1`,
+              });
             }
           }
         }
-        // superset cycle detection A→B→A
+        // superset cycle detection: A↔B (длина 2) — штатный суперсет из UI,
+        // циклом считаем только самозамыкание (A→A) и кольцо ≥3 (A→B→C→A); одно предупреждение на сессию
         const graph: Record<string, string> = {};
         for (const b of s.blocks) if (b.supersetWith) graph[b.id] = b.supersetWith;
-        const visited = new Set<string>();
-        const stack = new Set<string>();
-        const hasCycle = (id: string): boolean => {
-          if (stack.has(id)) return true;
-          if (visited.has(id)) return false;
-          visited.add(id); stack.add(id);
-          const nxt = graph[id];
-          if (nxt && hasCycle(nxt)) return true;
-          stack.delete(id);
-          return false;
-        };
-        for (const id of Object.keys(graph)) if (hasCycle(id)) {
-          issues.push({ level: 'warning', code: 'SUPERSET_CYCLE', message: `Нед ${w.week} ${s.name}: цикл суперсетов — проверьте связи` });
-          break;
+        const hasCycle = Object.keys(graph).some((id) => {
+          const len = supersetCycleLength(graph, id);
+          return len === 1 || len >= 3;
+        });
+        if (hasCycle) {
+          issues.push({
+            level: 'warning',
+            code: 'SUPERSET_CYCLE',
+            message: `Нед ${w.week} ${s.name}: цикл суперсетов — проверьте связи`,
+          });
         }
       }
       for (const [m, v] of Object.entries(weekSets)) {
@@ -272,7 +365,12 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
       const q = computePlanQualityFor(program, meta.level);
       for (const pm of q.perMuscle) {
         if (pm.status === 'over') {
-          issues.push({ level: 'warning', code: 'MRV_EXCEED', message: `${pm.muscle}: ${pm.peakSets} сетов/нед (пик) превышает MRV (${pm.mrv})`, muscle: pm.muscle });
+          issues.push({
+            level: 'warning',
+            code: 'MRV_EXCEED',
+            message: `${pm.muscle}: ${pm.peakSets} сетов/нед (пик) превышает MRV (${pm.mrv})`,
+            muscle: pm.muscle,
+          });
         } else if (pm.status === 'low' && (pm.muscle === 'chest' || pm.muscle === 'back' || pm.muscle === 'legs')) {
           // low для базовых — info, не спамим high для всех
         }
@@ -285,11 +383,19 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
       issues.push({ level: 'info', code: 'NO_DELOAD', message: 'Длинный цикл без явной делод-недели' });
     }
     if (bb.weeks.length > 0 && bb.weeks[0].sessions.length !== meta.daysPerWeek) {
-      issues.push({ level: 'info', code: 'DAYS_MISMATCH', message: `meta.daysPerWeek=${meta.daysPerWeek}, но в неделе ${ruCount(bb.weeks[0].sessions.length, RU_SESSIONS)}. Нажмите «Дней/нед» чтобы синхронизировать.` });
+      issues.push({
+        level: 'info',
+        code: 'DAYS_MISMATCH',
+        message: `meta.daysPerWeek=${meta.daysPerWeek}, но в неделе ${ruCount(bb.weeks[0].sessions.length, RU_SESSIONS)}. Нажмите «Дней/нед» чтобы синхронизировать.`,
+      });
     }
     // cycleLength 5-9
-    if ((meta as any).cycleLength && ![5,6,7,8,9].includes((meta as any).cycleLength)) {
-      issues.push({ level: 'warning', code: 'BAD_CYCLE_LENGTH', message: `cycleLength должен быть 5-9 (сейчас ${(meta as any).cycleLength})` });
+    if ((meta as any).cycleLength && ![5, 6, 7, 8, 9].includes((meta as any).cycleLength)) {
+      issues.push({
+        level: 'warning',
+        code: 'BAD_CYCLE_LENGTH',
+        message: `cycleLength должен быть 5-9 (сейчас ${(meta as any).cycleLength})`,
+      });
     }
   }
 
@@ -297,20 +403,36 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
   if (dir === 'combat' && (program as any).combat) {
     const body: any = (program as any).combat;
     if (!Array.isArray(body.weeks) || body.weeks.length === 0) {
-      issues.push({ level: 'warning', code: 'NO_WEEKS', message: 'Программа единоборств без недель — добавьте хотя бы одну' });
+      issues.push({
+        level: 'warning',
+        code: 'NO_WEEKS',
+        message: 'Программа единоборств без недель — добавьте хотя бы одну',
+      });
     } else {
       if (body.weeks.length !== meta.weeks) {
-        issues.push({ level: 'warning', code: 'COMBAT_META_MISMATCH', message: `meta.weeks=${meta.weeks}, в теле ${ruCount(body.weeks.length, RU_WEEKS)} — расхождение` });
+        issues.push({
+          level: 'warning',
+          code: 'COMBAT_META_MISMATCH',
+          message: `meta.weeks=${meta.weeks}, в теле ${ruCount(body.weeks.length, RU_WEEKS)} — расхождение`,
+        });
       }
       for (const w of body.weeks) {
-        for (const s of (w.sessions || [])) {
+        for (const s of w.sessions || []) {
           if ((s.blocks || []).length > 10) {
-            issues.push({ level: 'error', code: 'DAY_CAP_EXCEEDED', message: `Неделя ${w.week} ${s.name}: ${s.blocks.length} упражнений (лимит 10)` });
+            issues.push({
+              level: 'error',
+              code: 'DAY_CAP_EXCEEDED',
+              message: `Неделя ${w.week} ${s.name}: ${s.blocks.length} упражнений (лимит 10)`,
+            });
           }
-          for (const b of (s.blocks || [])) {
-            for (const st of (b.sets ?? [])) {
+          for (const b of s.blocks || []) {
+            for (const st of b.sets ?? []) {
               if (typeof st.rir === 'number' && (st.rir < 0 || st.rir > 5)) {
-                issues.push({ level: 'warning', code: 'RIR_RANGE', message: `${b.exerciseName}: RIR ${st.rir} вне 0-5` });
+                issues.push({
+                  level: 'warning',
+                  code: 'RIR_RANGE',
+                  message: `${b.exerciseName}: RIR ${st.rir} вне 0-5`,
+                });
               }
             }
           }
@@ -327,10 +449,14 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
     for (const w of armBody.weeks) {
       for (const s of w.sessions) {
         if (s.blocks.length > 10) {
-          issues.push({ level: 'error', code: 'DAY_CAP_EXCEEDED', message: `Нед ${w.week} ${s.name}: ${s.blocks.length} упражнений (лимит 10)` });
+          issues.push({
+            level: 'error',
+            code: 'DAY_CAP_EXCEEDED',
+            message: `Нед ${w.week} ${s.name}: ${s.blocks.length} упражнений (лимит 10)`,
+          });
         }
         for (const b of s.blocks) {
-          for (const st of (b.sets ?? [])) {
+          for (const st of b.sets ?? []) {
             if (typeof st.rir === 'number' && (st.rir < 0 || st.rir > 5)) {
               issues.push({ level: 'warning', code: 'RIR_RANGE', message: `${b.exerciseName}: RIR ${st.rir} вне 0-5` });
             }
@@ -351,10 +477,14 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
     if (program.pl.customWeeks && program.pl.customWeeks.length > 0) {
       let totalPLEx = 0;
       for (const w of program.pl.customWeeks) {
-        for (const d of w.days) totalPLEx += (d.exercises?.length || 0);
+        for (const d of w.days) totalPLEx += d.exercises?.length || 0;
       }
       if (totalPLEx === 0) {
-        issues.push({ level: 'warning', code: 'PL_NO_EXERCISES', message: 'Свой ПЛ-цикл без упражнений — добавьте упражнения' });
+        issues.push({
+          level: 'warning',
+          code: 'PL_NO_EXERCISES',
+          message: 'Свой ПЛ-цикл без упражнений — добавьте упражнения',
+        });
       }
     }
   }
@@ -365,18 +495,33 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
       issues.push({ level: 'error', code: 'NO_HYBRID_BODY', message: 'Hybrid-программа не содержит тела программы' });
     } else {
       if (!program.hybrid.plRef?.sourceCycleId) {
-      issues.push({ level: 'warning', code: 'HYBRID_NO_CYCLE', message: 'Hybrid-программа без ПЛ-цикла — только ББ' });
+        issues.push({
+          level: 'warning',
+          code: 'HYBRID_NO_CYCLE',
+          message: 'Hybrid-программа без ПЛ-цикла — только ББ',
+        });
       }
       if (!Array.isArray(program.hybrid.bbWeeks)) {
         issues.push({ level: 'error', code: 'HYBRID_BAD_BB_WEEKS', message: 'Hybrid ББ-недели имеют неверный формат' });
       } else if (program.hybrid.bbWeeks.length === 0) {
-      issues.push({ level: 'info', code: 'HYBRID_NO_BB', message: 'Hybrid без ББ-недель — добавьте ББ-аксессуары' });
+        issues.push({ level: 'info', code: 'HYBRID_NO_BB', message: 'Hybrid без ББ-недель — добавьте ББ-аксессуары' });
       } else {
-        if (typeof program.hybrid.weeksOverride === 'number' && program.hybrid.weeksOverride !== program.hybrid.bbWeeks.length) {
-          issues.push({ level: 'error', code: 'HYBRID_WEEKS_MISMATCH', message: `Hybrid weeksOverride=${program.hybrid.weeksOverride}, но bbWeeks ${program.hybrid.bbWeeks.length} — синхронизируйте (блокирует сохранение)` });
+        if (
+          typeof program.hybrid.weeksOverride === 'number' &&
+          program.hybrid.weeksOverride !== program.hybrid.bbWeeks.length
+        ) {
+          issues.push({
+            level: 'error',
+            code: 'HYBRID_WEEKS_MISMATCH',
+            message: `Hybrid weeksOverride=${program.hybrid.weeksOverride}, но bbWeeks ${program.hybrid.bbWeeks.length} — синхронизируйте (блокирует сохранение)`,
+          });
         }
         if (program.hybrid.bbWeeks.length !== meta.weeks) {
-          issues.push({ level: 'warning', code: 'HYBRID_META_MISMATCH', message: `meta.weeks=${meta.weeks}, но hybrid bbWeeks ${program.hybrid.bbWeeks.length} — проверьте` });
+          issues.push({
+            level: 'warning',
+            code: 'HYBRID_META_MISMATCH',
+            message: `meta.weeks=${meta.weeks}, но hybrid bbWeeks ${program.hybrid.bbWeeks.length} — проверьте`,
+          });
         }
       }
     }
@@ -385,7 +530,7 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
 }
 
 export function getProgramBlockingIssue(program: UserProgram): ValidationIssue | undefined {
-  return validateProgram(program).find(issue => issue.level === 'error');
+  return validateProgram(program).find((issue) => issue.level === 'error');
 }
 
 /** Проверить минимальную форму программы перед импортом из внешнего JSON. */
@@ -399,96 +544,159 @@ export function isUserProgramShape(value: unknown): value is UserProgram {
   if (!Number.isInteger(meta.daysPerWeek) || meta.daysPerWeek < 1 || meta.daysPerWeek > 7) return false;
   if (!Number.isInteger(meta.weeks) || meta.weeks < 1 || meta.weeks > 52) return false;
   if (meta.direction === 'combat') {
-    return !!candidate.combat
-      && Array.isArray(candidate.combat.weeks)
-      && candidate.combat.weeks.every(week => !!week
-        && Array.isArray(week.sessions)
-        && new Set(week.sessions.map(session => session?.id)).size === week.sessions.length
-        && week.sessions.every(session => !!session
-          && typeof session.id === 'string'
-          && Array.isArray(session.blocks)
-          && new Set(session.blocks.map(block => block?.id)).size === session.blocks.length
-          && session.blocks.every(block => !!block
-            && typeof block.id === 'string'
-            && typeof block.exerciseName === 'string'
-            && Array.isArray(block.sets))));
+    return (
+      !!candidate.combat &&
+      Array.isArray(candidate.combat.weeks) &&
+      candidate.combat.weeks.every(
+        (week) =>
+          !!week &&
+          Array.isArray(week.sessions) &&
+          new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
+          week.sessions.every(
+            (session) =>
+              !!session &&
+              typeof session.id === 'string' &&
+              Array.isArray(session.blocks) &&
+              new Set(session.blocks.map((block) => block?.id)).size === session.blocks.length &&
+              session.blocks.every(
+                (block) =>
+                  !!block &&
+                  typeof block.id === 'string' &&
+                  typeof block.exerciseName === 'string' &&
+                  Array.isArray(block.sets),
+              ),
+          ),
+      )
+    );
   }
   if (meta.direction === 'arm') {
-    return !!candidate.arm
-      && Array.isArray(candidate.arm.weeks)
-      && candidate.arm.weeks.every(week => !!week
-        && Array.isArray(week.sessions)
-        && new Set(week.sessions.map(session => session?.id)).size === week.sessions.length
-        && week.sessions.every(session => !!session
-          && typeof session.id === 'string'
-          && Array.isArray(session.blocks)
-          && new Set(session.blocks.map(block => block?.id)).size === session.blocks.length
-          && session.blocks.every(block => !!block
-            && typeof block.id === 'string'
-            && typeof block.exerciseName === 'string'
-            && Array.isArray(block.sets))));
+    return (
+      !!candidate.arm &&
+      Array.isArray(candidate.arm.weeks) &&
+      candidate.arm.weeks.every(
+        (week) =>
+          !!week &&
+          Array.isArray(week.sessions) &&
+          new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
+          week.sessions.every(
+            (session) =>
+              !!session &&
+              typeof session.id === 'string' &&
+              Array.isArray(session.blocks) &&
+              new Set(session.blocks.map((block) => block?.id)).size === session.blocks.length &&
+              session.blocks.every(
+                (block) =>
+                  !!block &&
+                  typeof block.id === 'string' &&
+                  typeof block.exerciseName === 'string' &&
+                  Array.isArray(block.sets),
+              ),
+          ),
+      )
+    );
   }
   if (meta.direction === 'bb') {
-    return !!candidate.bb
-      && Array.isArray(candidate.bb.weeks)
-      && candidate.bb.weeks.every(week => !!week
-        && Array.isArray(week.sessions)
-        && new Set(week.sessions.map(session => session?.id)).size === week.sessions.length
-        && week.sessions.every(session => !!session
-          && typeof session.id === 'string'
-          && Array.isArray(session.blocks)
-          && new Set(session.blocks.map(block => block?.id)).size === session.blocks.length
-          && session.blocks.every(block => !!block
-            && typeof block.id === 'string'
-            && typeof block.exerciseName === 'string'
-            && Array.isArray(block.sets))));
+    return (
+      !!candidate.bb &&
+      Array.isArray(candidate.bb.weeks) &&
+      candidate.bb.weeks.every(
+        (week) =>
+          !!week &&
+          Array.isArray(week.sessions) &&
+          new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
+          week.sessions.every(
+            (session) =>
+              !!session &&
+              typeof session.id === 'string' &&
+              Array.isArray(session.blocks) &&
+              new Set(session.blocks.map((block) => block?.id)).size === session.blocks.length &&
+              session.blocks.every(
+                (block) =>
+                  !!block &&
+                  typeof block.id === 'string' &&
+                  typeof block.exerciseName === 'string' &&
+                  Array.isArray(block.sets),
+              ),
+          ),
+      )
+    );
   }
   if (meta.direction === 'pl') {
-    return !!candidate.pl
-      && Array.isArray(candidate.pl.schedule)
-      && candidate.pl.schedule.every(item => item
-        && Number.isInteger(item.sessionIdx)
-        && Number.isInteger(item.dayOfWeek)
-        && item.dayOfWeek >= 0
-        && item.dayOfWeek <= 6)
-      && new Set(candidate.pl.schedule.map(item => item.sessionIdx)).size === candidate.pl.schedule.length
-      && (!candidate.pl.customWeeks || candidate.pl.customWeeks.every(week =>
-        !!week
-        && Number.isInteger(week.week)
-        && Array.isArray(week.days)
-        && week.days.every(day => !!day
-          && typeof day.name === 'string'
-          && Array.isArray(day.exercises)
-          && day.exercises.every(exercise => !!exercise
-            && typeof exercise.name === 'string'
-            && Array.isArray(exercise.sets)))));
+    return (
+      !!candidate.pl &&
+      Array.isArray(candidate.pl.schedule) &&
+      candidate.pl.schedule.every(
+        (item) =>
+          item &&
+          Number.isInteger(item.sessionIdx) &&
+          Number.isInteger(item.dayOfWeek) &&
+          item.dayOfWeek >= 0 &&
+          item.dayOfWeek <= 6,
+      ) &&
+      new Set(candidate.pl.schedule.map((item) => item.sessionIdx)).size === candidate.pl.schedule.length &&
+      (!candidate.pl.customWeeks ||
+        candidate.pl.customWeeks.every(
+          (week) =>
+            !!week &&
+            Number.isInteger(week.week) &&
+            Array.isArray(week.days) &&
+            week.days.every(
+              (day) =>
+                !!day &&
+                typeof day.name === 'string' &&
+                Array.isArray(day.exercises) &&
+                day.exercises.every(
+                  (exercise) => !!exercise && typeof exercise.name === 'string' && Array.isArray(exercise.sets),
+                ),
+            ),
+        ))
+    );
   }
-  return !!candidate.hybrid
-    && Array.isArray(candidate.hybrid.bbWeeks)
-    && candidate.hybrid.bbWeeks.every(week => !!week
-      && Array.isArray(week.sessions)
-      && new Set(week.sessions.map(session => session?.id)).size === week.sessions.length
-      && week.sessions.every(session => !!session
-        && typeof session.id === 'string'
-        && Array.isArray(session.blocks)
-        && new Set(session.blocks.map(block => block?.id)).size === session.blocks.length
-        && session.blocks.every(block => !!block
-          && typeof block.id === 'string'
-          && typeof block.exerciseName === 'string'
-          && Array.isArray(block.sets))))
-    && !!candidate.hybrid.plRef
-    && Array.isArray(candidate.hybrid.plRef.sessionIndices)
-    && candidate.hybrid.plRef.sessionIndices.every(index => Number.isInteger(index) && index >= 0)
-    && new Set(candidate.hybrid.plRef.sessionIndices).size === candidate.hybrid.plRef.sessionIndices.length;
+  return (
+    !!candidate.hybrid &&
+    Array.isArray(candidate.hybrid.bbWeeks) &&
+    candidate.hybrid.bbWeeks.every(
+      (week) =>
+        !!week &&
+        Array.isArray(week.sessions) &&
+        new Set(week.sessions.map((session) => session?.id)).size === week.sessions.length &&
+        week.sessions.every(
+          (session) =>
+            !!session &&
+            typeof session.id === 'string' &&
+            Array.isArray(session.blocks) &&
+            new Set(session.blocks.map((block) => block?.id)).size === session.blocks.length &&
+            session.blocks.every(
+              (block) =>
+                !!block &&
+                typeof block.id === 'string' &&
+                typeof block.exerciseName === 'string' &&
+                Array.isArray(block.sets),
+            ),
+        ),
+    ) &&
+    !!candidate.hybrid.plRef &&
+    Array.isArray(candidate.hybrid.plRef.sessionIndices) &&
+    candidate.hybrid.plRef.sessionIndices.every((index) => Number.isInteger(index) && index >= 0) &&
+    new Set(candidate.hybrid.plRef.sessionIndices).size === candidate.hybrid.plRef.sessionIndices.length
+  );
 }
 
 function wHasDeload(bb: BBProgramBody): boolean {
-  return bb.weeks.some(w => w.deload || w.phase === 'deload');
+  return bb.weeks.some((w) => w.deload || w.phase === 'deload');
 }
 
 /* ───────────────────────── Миграторы ───────────────────────── */
 
-function baseMeta(partial: Partial<ProgramMeta> & { direction: ProgramDirection; source: ProgramSource; title: string; weeks: number; daysPerWeek: number }): ProgramMeta {
+function baseMeta(
+  partial: Partial<ProgramMeta> & {
+    direction: ProgramDirection;
+    source: ProgramSource;
+    title: string;
+    weeks: number;
+    daysPerWeek: number;
+  },
+): ProgramMeta {
   const now = new Date().toISOString();
   return {
     id: newId('prog'),
@@ -554,11 +762,26 @@ function sessionFromLibrary(d: ProgramDay, di: number): UserSession {
   };
 }
 
-function blockFromLibrary(e: { name: string; sets: number; reps: string; rpe: number; rir: number; restSec: number; notes: string; progression: string }, ei: number): UserBlock {
+function blockFromLibrary(
+  e: {
+    name: string;
+    sets: number;
+    reps: string;
+    rpe: number;
+    rir: number;
+    restSec: number;
+    notes: string;
+    progression: string;
+  },
+  ei: number,
+): UserBlock {
   const repsNum = parseInt(String(e.reps), 10);
   const reps: number | string = isNaN(repsNum) ? e.reps : repsNum;
   const sets: UserSet[] = Array.from({ length: e.sets ?? 0 }, () => ({
-    reps, rir: e.rir ?? 2, restSec: e.restSec, note: e.notes,
+    reps,
+    rir: e.rir ?? 2,
+    restSec: e.restSec,
+    note: e.notes,
   }));
   return {
     id: newId('blk'),
@@ -578,7 +801,11 @@ function microcycleFromLibrary(program: FullProgram): MicrocycleTemplate {
     daySlots: days.map((d, i) => ({
       day: i + 1,
       label: d.name ?? `День ${i + 1}`,
-      muscles: (d.focus ?? '').split(/[,/+&]/).map(s => s.trim()).filter(Boolean).map(m => ({ muscle: m, role: 'primary' as const })),
+      muscles: (d.focus ?? '')
+        .split(/[,/+&]/)
+        .map((s) => s.trim())
+        .filter(Boolean)
+        .map((m) => ({ muscle: m, role: 'primary' as const })),
     })),
   };
 }
@@ -591,7 +818,12 @@ export function cloneFromCycle(cycleId: string): UserProgram | null {
     title: cycle.meta.title + ' (моя копия)',
     author: 'LMS/PROF',
     goal: cycle.meta.period === 'strength' ? 'powerlifting' : 'hypertrophy',
-    level: cycle.meta.level === 'novice' ? 'beginner' : cycle.meta.level === 'KMS-MS' || cycle.meta.level === 'MS-MSMK' ? 'advanced' : 'intermediate',
+    level:
+      cycle.meta.level === 'novice'
+        ? 'beginner'
+        : cycle.meta.level === 'KMS-MS' || cycle.meta.level === 'MS-MSMK'
+          ? 'advanced'
+          : 'intermediate',
     daysPerWeek: cycle.meta.sessionsPerWeek,
     weeks: cycle.meta.weeks,
     direction: 'pl',
@@ -614,12 +846,15 @@ export function cloneFromCycle(cycleId: string): UserProgram | null {
 export function createFromBuild(
   plan: BBPlan,
   params: {
-    title?: string; goal?: string; level?: string;
-    weakPoints?: string[]; equipment?: string[];
+    title?: string;
+    goal?: string;
+    level?: string;
+    weakPoints?: string[];
+    equipment?: string[];
     /** Исходная FullProgram (если план получен из клонирования библиотечной программы) — используется
      *  для восстановления phase/deload/weeks-структуры, иначе вычисляется из week.week/totalWeeks. */
     originalProgram?: FullProgram;
-  }
+  },
 ): UserProgram {
   const totalWeeks = plan.weeks?.length ?? 0;
   const weeks = (plan.weeks ?? []).map((w) => weekFromBuild(w, totalWeeks, params.originalProgram));
@@ -629,7 +864,7 @@ export function createFromBuild(
       const muscles = Array.from(new Set((s.exercises ?? []).map((e) => e.muscle).filter(Boolean)));
       return {
         day: i + 1,
-        label: s.sessionTag ?? ('День ' + (i + 1)),
+        label: s.sessionTag ?? 'День ' + (i + 1),
         muscles: muscles.map((m) => ({ muscle: m, role: 'primary' as const })),
       };
     }),
@@ -638,13 +873,18 @@ export function createFromBuild(
     direction: 'bb',
     microcycleTemplate: microcycle,
     weeks,
-    volumeBudget: Object.fromEntries(Object.entries(plan.volumeTargets || {}).map(([muscle, target]) => [muscle, {
-      muscle,
-      mev: target.mev,
-      mav: target.mav,
-      mrv: target.mrv,
-      target: target.targetSets,
-    }])),
+    volumeBudget: Object.fromEntries(
+      Object.entries(plan.volumeTargets || {}).map(([muscle, target]) => [
+        muscle,
+        {
+          muscle,
+          mev: target.mev,
+          mav: target.mav,
+          mrv: target.mrv,
+          target: target.targetSets,
+        },
+      ]),
+    ),
     progression: {
       loadStrategy: 'double_progression',
       deloadProtocol: 'pump',
@@ -654,7 +894,7 @@ export function createFromBuild(
       equipment: params.equipment ?? plan.safetyConstraints?.equipment ?? [],
       avoidAxialLoad: plan.safetyConstraints?.avoidAxialLoad,
       excludedExercises: plan.safetyConstraints?.excludedExercises,
-      injuries: plan.safetyConstraints?.excludedMuscles?.map(muscle => ({ muscle, grade: 'excluded' })),
+      injuries: plan.safetyConstraints?.excludedMuscles?.map((muscle) => ({ muscle, grade: 'excluded' })),
     },
     derived: {
       volumeTargets: plan.volumeTargets,
@@ -728,8 +968,12 @@ function sessionFromBuild(s: BBSession, si: number): UserSession {
 
 function blockFromBuild(e: BBExercise, ei: number): UserBlock {
   const sets: UserSet[] = (e.workSets ?? []).map((ws) => ({
-    reps: ws.reps, rir: ws.rir, weight: ws.weight,
-    technique: ws.technique as UserSet['technique'], tempo: ws.tempo, restSec: ws.restSeconds,
+    reps: ws.reps,
+    rir: ws.rir,
+    weight: ws.weight,
+    technique: ws.technique as UserSet['technique'],
+    tempo: ws.tempo,
+    restSec: ws.restSeconds,
   }));
   // Если у блока есть tempoSpec, кладём в sets[0].tempo (уже могло быть через ws.tempo).
   if (e.tempoSpec && sets.length > 0 && !sets[0].tempo) sets[0].tempo = e.tempoSpec;
@@ -756,8 +1000,14 @@ export function createBlank(direction: ProgramDirection): UserProgram {
     // P1-9: пустой PL с customWeeks — пользователь сам строит цикл
     return {
       meta: baseMeta({
-        title: 'Новая ПЛ-программа', goal: 'powerlifting', level: 'intermediate',
-        daysPerWeek: 3, weeks: 12, direction: 'pl', source: 'custom', tags: ['custom'],
+        title: 'Новая ПЛ-программа',
+        goal: 'powerlifting',
+        level: 'intermediate',
+        daysPerWeek: 3,
+        weeks: 12,
+        direction: 'pl',
+        source: 'custom',
+        tags: ['custom'],
       }),
       pl: {
         direction: 'pl',
@@ -771,11 +1021,25 @@ export function createBlank(direction: ProgramDirection): UserProgram {
         notes: '',
         workMax: {},
         customWeeks: [
-          { week: 1, phase: 'accumulation', deload: false, days: [
-            { name: 'Присед', exercises: [{ name: '', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }] },
-            { name: 'Жим', exercises: [{ name: '', lift: 'bench', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }] },
-            { name: 'Тяга', exercises: [{ name: '', lift: 'dead', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }] },
-          ]},
+          {
+            week: 1,
+            phase: 'accumulation',
+            deload: false,
+            days: [
+              {
+                name: 'Присед',
+                exercises: [{ name: '', lift: 'squat', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }],
+              },
+              {
+                name: 'Жим',
+                exercises: [{ name: '', lift: 'bench', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }],
+              },
+              {
+                name: 'Тяга',
+                exercises: [{ name: '', lift: 'dead', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] }],
+              },
+            ],
+          },
         ],
       },
     };
@@ -783,34 +1047,58 @@ export function createBlank(direction: ProgramDirection): UserProgram {
   if (direction === 'hybrid') {
     return {
       meta: baseMeta({
-        title: 'Новый powerbuilder-план', goal: 'powerbuilding', level: 'intermediate',
-        daysPerWeek: 4, weeks: 8, direction: 'hybrid', source: 'custom', tags: ['custom', 'powerbuilder'],
+        title: 'Новый powerbuilder-план',
+        goal: 'powerbuilding',
+        level: 'intermediate',
+        daysPerWeek: 4,
+        weeks: 8,
+        direction: 'hybrid',
+        source: 'custom',
+        tags: ['custom', 'powerbuilder'],
       }),
-      hybrid: { direction: 'hybrid', plRef: { sourceCycleId: 'cycle-01', sessionIndices: [] }, bbWeeks: [], notes: '', workMax: { squat: 120, bench: 100, deadlift: 140 }, level: 'intermediate', weeksOverride: 8 },
+      hybrid: {
+        direction: 'hybrid',
+        plRef: { sourceCycleId: 'cycle-01', sessionIndices: [] },
+        bbWeeks: [],
+        notes: '',
+        workMax: { squat: 120, bench: 100, deadlift: 140 },
+        level: 'intermediate',
+        weeksOverride: 8,
+      },
     };
   }
   if (direction === 'arm') {
     const armDays = 3;
-    const armWeeks: UserWeek[] = [{
-      week: 1,
-      phase: 'accumulation',
-      deload: false,
-      sessions: Array.from({ length: armDays }, (_, si) => ({
-        id: newId('ses'),
-        name: `Арм День ${si + 1}`,
-        focus: ['TableHeavy','GripHeavy','Support'][si] ?? '',
-        dayOfWeek: [0, 2, 4][si] ?? si,
-        blocks: [],
-      })),
-    }];
+    const armWeeks: UserWeek[] = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        sessions: Array.from({ length: armDays }, (_, si) => ({
+          id: newId('ses'),
+          name: `Арм День ${si + 1}`,
+          focus: ['TableHeavy', 'GripHeavy', 'Support'][si] ?? '',
+          dayOfWeek: [0, 2, 4][si] ?? si,
+          blocks: [],
+        })),
+      },
+    ];
     return {
       meta: baseMeta({
-        title: 'Новая Арм-программа', goal: 'strength', level: 'intermediate',
-        daysPerWeek: armDays, weeks: 8, direction: 'arm', source: 'custom', tags: ['custom', 'arm'],
+        title: 'Новая Арм-программа',
+        goal: 'strength',
+        level: 'intermediate',
+        daysPerWeek: armDays,
+        weeks: 8,
+        direction: 'arm',
+        source: 'custom',
+        tags: ['custom', 'arm'],
       }),
       arm: {
         direction: 'arm',
-        microcycleTemplate: { daySlots: armWeeks[0].sessions.map((s, i) => ({ day: i + 1, label: s.name, muscles: [] })) },
+        microcycleTemplate: {
+          daySlots: armWeeks[0].sessions.map((s, i) => ({ day: i + 1, label: s.name, muscles: [] })),
+        },
         weeks: armWeeks,
         volumeBudget: {},
         progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: ['none'] },
@@ -818,25 +1106,74 @@ export function createBlank(direction: ProgramDirection): UserProgram {
       } as any,
     };
   }
+  if (direction === 'combat') {
+    // Единоборства раньше падали в ББ-ветку: meta.direction='combat', а тела combat не было —
+    // программа становилась невалидной для любого потребителя (публикация, экспорт).
+    const combatDays = 3;
+    const combatWeeks: UserWeek[] = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        sessions: Array.from({ length: combatDays }, (_, si) => ({
+          id: newId('ses'),
+          name: `Тренировка ${si + 1}`,
+          focus: ['Техника', 'Сила', 'Спарринг'][si] ?? '',
+          dayOfWeek: [0, 2, 4][si] ?? si,
+          blocks: [],
+        })),
+      },
+    ];
+    return {
+      meta: baseMeta({
+        title: 'Новая программа единоборств',
+        goal: 'strength',
+        level: 'intermediate',
+        daysPerWeek: combatDays,
+        weeks: 8,
+        direction: 'combat',
+        source: 'custom',
+        tags: ['custom', 'combat'],
+      }),
+      combat: {
+        direction: 'combat',
+        microcycleTemplate: {
+          daySlots: combatWeeks[0].sessions.map((s, i) => ({ day: i + 1, label: s.name, muscles: [] })),
+        },
+        weeks: combatWeeks,
+        volumeBudget: {},
+        progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: ['none'] },
+        constraints: { equipment: [] },
+      },
+    };
+  }
   // ББ default: meta.daysPerWeek=4 → 4 сессии с по 1 пустому блоку, чтобы юзер сразу видел
   // редактируемую структуру вместо «программа пустая».
   const bbDays = 4;
-  const bbWeeks: UserWeek[] = [{
-    week: 1,
-    phase: 'accumulation',
-    deload: false,
-    sessions: Array.from({ length: bbDays }, (_, si) => ({
-      id: newId('ses'),
-      name: `День ${si + 1}`,
-      focus: '',
-      dayOfWeek: [0, 1, 3, 4][si] ?? si, // Пн/Вт/Чт/Пт — типичный 4д
-      blocks: [],
-    })),
-  }];
+  const bbWeeks: UserWeek[] = [
+    {
+      week: 1,
+      phase: 'accumulation',
+      deload: false,
+      sessions: Array.from({ length: bbDays }, (_, si) => ({
+        id: newId('ses'),
+        name: `День ${si + 1}`,
+        focus: '',
+        dayOfWeek: [0, 1, 3, 4][si] ?? si, // Пн/Вт/Чт/Пт — типичный 4д
+        blocks: [],
+      })),
+    },
+  ];
   return {
     meta: baseMeta({
-      title: 'Новая ББ-программа', goal: 'hypertrophy', level: 'intermediate',
-      daysPerWeek: bbDays, weeks: 6, direction: 'bb', source: 'custom', tags: ['custom'],
+      title: 'Новая ББ-программа',
+      goal: 'hypertrophy',
+      level: 'intermediate',
+      daysPerWeek: bbDays,
+      weeks: 6,
+      direction: 'bb',
+      source: 'custom',
+      tags: ['custom'],
     }),
     bb: {
       direction: 'bb',
