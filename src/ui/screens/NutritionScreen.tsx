@@ -1901,10 +1901,11 @@ function detectCuisine(name: string): string {
 }
 
 const RestaurantTab: React.FC = () => {
-  const [rtToast, setRtToast] = React.useState<string | null>(null);
-  const showRtToast = (msg: string) => {
-    setRtToast(msg);
-    setTimeout(() => setRtToast(null), 2000);
+  // FIX button-audit: тост умеет ошибку — сбой записи больше не глушится `catch {}`.
+  const [rtToast, setRtToast] = React.useState<{ msg: string; kind: 'ok' | 'error' } | null>(null);
+  const showRtToast = (msg: string, kind: 'ok' | 'error' = 'ok') => {
+    setRtToast({ msg, kind });
+    setTimeout(() => setRtToast(null), kind === 'error' ? 3200 : 2000);
   };
   const [g, setG] = React.useState<'all' | 'russian' | 'asian' | 'italian' | 'fastfood'>('all');
   const [search, setSearch] = React.useState('');
@@ -1945,20 +1946,20 @@ const RestaurantTab: React.FC = () => {
             padding: '10px 24px',
             borderRadius: 14,
             background: '#202023',
-            border: '1px solid rgba(255,255,255,0.06)',
+            border: rtToast.kind === 'error' ? '1px solid rgba(239,68,68,0.4)' : '1px solid rgba(255,255,255,0.06)',
             boxShadow: '0 4px 20px rgba(0,0,0,0.3)',
-            color: '#fff',
+            color: rtToast.kind === 'error' ? '#ef4444' : '#fff',
             fontSize: 11,
             fontWeight: 600,
           }}
         >
-          {rtToast}
+          {rtToast.msg}
         </div>
       )}
       <ModernHero
         icon="🍽"
         title="Рестораны"
-        subtitle="Фастфуд с точным КБЖУ — выбирай кухню, порцию и сразу в корзину или план. Порции не суммируются в фоне — считается только выбранное."
+        subtitle="Фастфуд с точным КБЖУ — выбирай кухню, порцию и сразу в корзину или список полезности. Порции не суммируются в фоне — считается только выбранное."
         count={restaurantDishes.length}
         stats={[
           { k: 'Позиций', v: restaurantDishes.length, sub: 'блюд', col: '#f59e0b', bg: 'rgba(245,158,11,0.08)' },
@@ -2328,7 +2329,9 @@ const RestaurantTab: React.FC = () => {
                     <button
                       onClick={() => {
                         try {
-                          const planItems = JSON.parse(localStorage.getItem('he_quick_plan_items') || '[]');
+                          const rawItems = localStorage.getItem('he_quick_plan_items');
+                          const planItems = rawItems ? JSON.parse(rawItems) : [];
+                          if (!Array.isArray(planItems)) throw new Error('he_quick_plan_items is not an array');
                           planItems.push({
                             name: food.name,
                             id: food.id,
@@ -2339,8 +2342,12 @@ const RestaurantTab: React.FC = () => {
                             c: Math.round(food.carbs * (portion || 1)),
                           });
                           localStorage.setItem('he_quick_plan_items', JSON.stringify(planItems));
-                          showRtToast('✅ В план');
-                        } catch {}
+                          // FIX button-audit: пишем в буфер «Из плана», а не в «🥗 План» —
+                          // прежний тост «✅ В план» обещал то, чего вкладка не показывает.
+                          showRtToast('→ список полезности (видно в «Из плана»)');
+                        } catch {
+                          showRtToast('⚠ Не удалось сохранить в список полезности', 'error');
+                        }
                       }}
                       style={{
                         padding: '12px 8px',
@@ -2358,7 +2365,7 @@ const RestaurantTab: React.FC = () => {
                         gap: 6,
                       }}
                     >
-                      📋 В план
+                      📋 В список полезности
                     </button>
                   </div>
                 </div>
@@ -2429,6 +2436,48 @@ const SleepGuide: React.FC = () => {
       </div>
     </>
   );
+};
+
+// FIX button-audit: полный отчёт за неделю/месяц сравнивал СУММУ калорий периода
+// с ДНЕВНЫМ TDEE (или вес×33) → движок выдавал «+11 кг/нед». Дневной TDEE считаем
+// тем же calcNutrition, что и планировщик, а период — × дни с записями (мин. 1).
+const reportPerDayTdee = (profile: any, fallbackWeight: number): number => {
+  const p: any = profile?.settings?.personal;
+  const tr: any = profile?.settings?.training;
+  if (Number(p?.weight) > 0) {
+    try {
+      const t = calcNutrition({
+        weightKg: Number(p.weight),
+        heightCm: Number(p.height) || 175,
+        age: Number(p.age) || 30,
+        sex: p.sex === 'female' ? 'female' : 'male',
+        pal: derivePAL(tr?.daysPerWeek, tr?.minutesPerSession),
+        goal: tr?.primaryGoal || 'maintenance',
+      });
+      if (Number(t?.tdee) > 0) return Math.round(Number(t.tdee));
+    } catch {}
+  }
+  return Math.round(fallbackWeight * 33);
+};
+
+// FIX button-audit: вода вообще не попадала в отчёт (движок по умолчанию 0 мл).
+// he_water_log хранит мл ЗА ДЕНЬ, поэтому движку отдаём среднее по дням с водой,
+// а не сумму периода. known=false — воды в дневнике нет, карточка скажет «нет данных».
+const readReportWater = (from: string, to: string): { known: boolean; avgMl: number | undefined; days: number } => {
+  try {
+    const raw = localStorage.getItem('he_water_log');
+    const log = raw ? JSON.parse(raw) : [];
+    const rows = Array.isArray(log)
+      ? log.filter(
+          (w: any) => w && typeof w.date === 'string' && w.date >= from && w.date <= to && Number(w.amountMl) > 0,
+        )
+      : [];
+    if (rows.length === 0) return { known: false, avgMl: undefined, days: 0 };
+    const total = rows.reduce((s: number, w: any) => s + Number(w.amountMl), 0);
+    return { known: true, avgMl: Math.round(total / rows.length), days: rows.length };
+  } catch {
+    return { known: false, avgMl: undefined, days: 0 };
+  }
 };
 
 const ReportsTab: React.FC<{
@@ -2563,6 +2612,13 @@ const ReportsTab: React.FC<{
     daysWithRecords,
     periodWindow.periodDays,
   );
+  // FIX button-audit: totals за неделю/месяц — сумма всех дней, а TDEE дневной.
+  // Периодная норма = дневной TDEE × дни с записями (минимум 1), иначе
+  // totals.kcal − дневной TDEE давал «+11 кг/нед». useMemo — calcNutrition
+  // тянет trend/адаптацию из localStorage, нельзя звать на каждый рендер.
+  const reportPerDayTdeeKcal = React.useMemo(() => reportPerDayTdee(profile, reportWeight), [profile, reportWeight]);
+  const reportDaysWithData = Math.max(1, daysWithRecords);
+  const reportPeriodTdee = reportPerDayTdeeKcal * reportDaysWithData;
   const shiftReportPeriod = (dir: number) => {
     const d = parseLocalIsoDate(safeReportDate) ?? new Date();
     if (reportMode === 'week') d.setDate(d.getDate() + dir * 7);
@@ -2649,6 +2705,11 @@ const ReportsTab: React.FC<{
   };
   const curTab = reportSubTab;
 
+  // FIX button-audit: без маркера отчёт, где воду не записывали, показывал «0 мл»
+  // и «критический дефицит». Маркер пишется при генерации и переживает архив.
+  const reportWater = (fullReport as any)?.waterTracked as { known: boolean; days: number } | undefined;
+  const reportWaterKnown = reportWater?.known === true;
+
   const tabButtons = (
     <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
       {reportBtn(curTab === 'overview', () => setReportSubTab('overview'), '📊 Обзор')}
@@ -2717,12 +2778,15 @@ const ReportsTab: React.FC<{
                               totals,
                             },
                           ];
+                    // FIX button-audit: периодная норма вместо дневной + вода из дневника.
+                    const periodWater = readReportWater(periodWindow.from, periodWindow.to);
                     const rep = generateNutritionReport({
                       meals,
                       totals,
                       targets: targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 },
                       userWeight: reportWeight,
-                      userTDEE: targets?.kcal || Math.round(reportWeight * 33),
+                      userTDEE: reportPeriodTdee,
+                      waterMl: periodWater.avgMl,
                       healthIssues: [],
                       planType: profile?.settings?.nutrition?.dietType || 'classic',
                       variety: 'max',
@@ -2734,6 +2798,7 @@ const ReportsTab: React.FC<{
                       cyclingMode: 'none',
                       goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
                     });
+                    (rep as any).waterTracked = periodWater;
                     setFullReport(rep);
                     setReportEditText(JSON.stringify(rep, null, 2));
                     setReportEditMode(false);
@@ -2972,20 +3037,23 @@ const ReportsTab: React.FC<{
                       textAlign: 'center',
                     }}
                   >
-                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>Выпито</div>
+                    <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>
+                      {reportWaterKnown && (reportWater?.days || 0) > 1 ? 'Выпито · ср./день' : 'Выпито'}
+                    </div>
                     <div
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color:
-                          fullReport.waterBalance.status === 'ok'
+                        color: !reportWaterKnown
+                          ? 'rgba(255,255,255,0.5)'
+                          : fullReport.waterBalance.status === 'ok'
                             ? '#00e68a'
                             : fullReport.waterBalance.status === 'low'
                               ? '#f59e0b'
                               : '#ef4444',
                       }}
                     >
-                      {fullReport.waterBalance.intakeMl} мл
+                      {reportWaterKnown ? `${fullReport.waterBalance.intakeMl} мл` : 'нет данных'}
                     </div>
                   </div>
                   <div
@@ -3013,15 +3081,19 @@ const ReportsTab: React.FC<{
                   >
                     <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)' }}>мл/кг</div>
                     <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
-                      {fullReport.waterBalance.intakePerKg}/{fullReport.waterBalance.targetPerKg}
+                      {reportWaterKnown
+                        ? `${fullReport.waterBalance.intakePerKg}/${fullReport.waterBalance.targetPerKg}`
+                        : '—'}
                     </div>
                   </div>
                 </div>
-                {fullReport.waterBalance.deficitMl > 0 && (
+                {reportWaterKnown && fullReport.waterBalance.deficitMl > 0 && (
                   <div style={{ fontSize: 9, color: '#f59e0b' }}>Дефицит {fullReport.waterBalance.deficitMl} мл</div>
                 )}
                 <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', marginTop: 2, lineHeight: 1.4 }}>
-                  {fullReport.waterBalance.recommendation}
+                  {reportWaterKnown
+                    ? fullReport.waterBalance.recommendation
+                    : 'Вода в дневнике за этот период не отмечена — баланс не оценивается.'}
                 </div>
               </div>
 
@@ -3814,12 +3886,15 @@ const ReportsTab: React.FC<{
                     totals,
                   },
                 ];
+                // FIX button-audit: периодная норма вместо дневной + вода из дневника.
+                const periodWater = readReportWater(periodWindow.from, periodWindow.to);
                 const rep = generateNutritionReport({
                   meals,
                   totals,
                   targets: targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 },
                   userWeight: reportWeight,
-                  userTDEE: targets?.kcal || Math.round(reportWeight * 33),
+                  userTDEE: reportPeriodTdee,
+                  waterMl: periodWater.avgMl,
                   healthIssues: [],
                   planType: profile?.settings?.nutrition?.dietType || 'classic',
                   variety: 'max',
@@ -3831,6 +3906,7 @@ const ReportsTab: React.FC<{
                   cyclingMode: 'none',
                   goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
                 });
+                (rep as any).waterTracked = periodWater;
                 setFullReport(rep);
                 setReportEditText(JSON.stringify(rep, null, 2));
                 setReportEditMode(false);
@@ -4222,13 +4298,32 @@ const FavoritesTab: React.FC = () => {
   // `he_recipes`, поэтому рецепт, созданный в планировщике, сюда не попадал.
   // Перечитываем при переключении вкладки — рецепт могли создать только что.
   const myRecipes = useMemo<any[]>(() => readUserRecipes(), [favTab]);
-  const [savedPlans] = useState<any[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('he_my_plans') || '[]');
-    } catch {
-      return [];
-    }
-  });
+  // FIX button-audit: вкладка читала he_my_plans (планы фарма-поддержки), а
+  // планировщик питания пишет в he_saved_nutrition_plans — сохранённый рацион
+  // здесь не появлялся никогда. Планы питания первыми, старый ключ — фолбэк.
+  // Ккал/дни лежат внутри dayPlan/threeDayPlan/weekPlan — вытаскиваем в поля карточки.
+  const savedPlans = useMemo<any[]>(() => {
+    const readArr = (key: string): any[] => {
+      try {
+        const v = JSON.parse(localStorage.getItem(key) || '[]');
+        return Array.isArray(v) ? v : [];
+      } catch {
+        return [];
+      }
+    };
+    const nutritionPlans = readArr('he_saved_nutrition_plans').map((p: any) => ({
+      ...p,
+      kcal: Number(p?.dayPlan?.totals?.kcal) || Number(p?.kcal) || 0,
+      days: Array.isArray(p?.weekPlan?.days)
+        ? p.weekPlan.days.length
+        : Array.isArray(p?.threeDayPlan?.days)
+          ? p.threeDayPlan.days.length
+          : p?.dayPlan
+            ? 1
+            : 0,
+    }));
+    return nutritionPlans.length > 0 ? nutritionPlans : readArr('he_my_plans');
+  }, [favTab]);
   const [savedStacks] = useState<any[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('he_finder_saved_stacks') || '[]');
@@ -4497,9 +4592,17 @@ const FavoritesTab: React.FC = () => {
                     marginBottom: 4,
                   }}
                 >
-                  <div style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>{p.name || `План ${i + 1}`}</div>
+                  <div style={{ fontSize: 11, fontWeight: 600, color: '#fff' }}>
+                    {p.name || p.date || `План ${i + 1}`}
+                  </div>
                   <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)' }}>
-                    {p.kcal ? `${Math.round(p.kcal)} ккал` : ''}
+                    {[
+                      p.name && p.date ? p.date : '',
+                      p.kcal ? `${Math.round(p.kcal)} ккал` : '',
+                      p.days ? `${p.days} дн.` : '',
+                    ]
+                      .filter(Boolean)
+                      .join(' · ') || '—'}
                   </div>
                 </div>
               ))

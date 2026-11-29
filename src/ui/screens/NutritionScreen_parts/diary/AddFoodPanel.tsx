@@ -31,6 +31,7 @@ import { customFoodToFoodItem } from '../../../../engines/meal-custom-food';
 import { useCustomFoods } from './hooks/useCustomFoods';
 import { clampItemGrams } from './portion-limits';
 import { readFavIds, toggleFavorite } from './food-favorites';
+import { per100Food } from './food-basis';
 
 interface AddFoodPanelProps {
   foodSearch: string;
@@ -231,6 +232,22 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   const query = debouncedSearch.trim();
   const hasQuery = query.length > 0;
 
+  // Снимки ⭐ не хранят servingSize, поэтому для строки FOOD_DB берём полную
+  // запись каталога: иначе пересчёт «порция → 100 г» не к чему применить.
+  const foodDbById = useMemo(() => {
+    const map = new Map<string, any>();
+    for (const f of FOOD_DB as any[]) map.set(String(f.id), f);
+    return map;
+  }, []);
+  const fullFood = (food: any) => (food?.id != null && foodDbById.get(String(food.id))) || food;
+
+  // FIX button-audit: ⭐ хранят урезанный снимок без servingSize — показываем и
+  // кладём в дневник те же КБЖУ на 100 г, что и из поиска (Big Mac: 245 ккал).
+  const favoriteFoodsPer100 = useMemo(
+    () => (favoriteFoods as any[]).map((f) => per100Food(fullFood(f))),
+    [favoriteFoods, foodDbById],
+  );
+
   // ── Мгновенная обратная связь: продукт попал в очередь ───────────────────
   const [lastQueued, setLastQueued] = useState('');
   const lastQueuedTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -243,12 +260,19 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   /** Что именно добавили — чтобы «Отменить» снимало нужную позицию. */
   const lastQueuedRef = useRef<{ name: string; idx: number } | null>(null);
   const queueFood = (food: any, qty = 100) => {
-    lastQueuedRef.current = { name: String(food?.name || ''), idx: parsedItems.length };
-    onAddFoodFromDB(food, qty);
-    setLastQueued(String(food?.name || ''));
+    // FIX button-audit: fast_food в FOOD_DB — КБЖУ порции, а очередь считает
+    // строку как «на 100 г». Кладём пересчёт на 100 г, чтобы 220 г Big Mac
+    // стоили 540 ккал, а не 1188.
+    const per100 = per100Food(food);
+    lastQueuedRef.current = { name: String(per100?.name || ''), idx: parsedItems.length };
+    onAddFoodFromDB(per100, qty);
+    setLastQueued(String(per100?.name || ''));
     if (lastQueuedTimer.current) clearTimeout(lastQueuedTimer.current);
     lastQueuedTimer.current = setTimeout(() => setLastQueued(''), 3500);
   };
+
+  /** FIX button-audit: «⚡ в дневник» тоже должен считать FOOD_DB на 100 г. */
+  const directAddNow = (food: any) => onDirectAdd?.(per100Food(food));
 
   // ── «Сколько грамм?» ─────────────────────────────────────────────────────
   // Из поиска продукт больше не падает в очередь молча на 100 г: сначала
@@ -389,7 +413,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       seen.add(key);
       out.push(f);
     }
-    return out.slice(0, 40);
+    // FIX button-audit: строки FOOD_DB нормализуем к «на 100 г» сразу, чтобы
+    // подпись «КБЖУ на 100 г», превью порции и очередь считались одинаково.
+    return out.slice(0, 40).map((f) => per100Food(f));
   }, [query, usdaFoods, customFoods]);
 
   const [history, setHistory] = useState<string[]>(() => {
@@ -534,7 +560,8 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
         if (cancelled) return;
         const found = res.hit
           ? {
-              product: productToFoodItem(res.hit.product),
+              // FIX button-audit: сканер тоже отдаёт строку в пересчёте на 100 г.
+              product: per100Food(productToFoodItem(res.hit.product)),
               incomplete: res.hit.incomplete,
               barcode: res.barcode || barcodeQuery,
             }
@@ -1835,7 +1862,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                     </button>
                     {onDirectAdd && (
                       <button
-                        onClick={() => onDirectAdd(barcodeFound.product)}
+                        onClick={() => directAddNow(barcodeFound.product)}
                         aria-label="Сразу в дневник"
                         className="nd-addnow"
                         style={{ ...nowBtnStyle, background: 'linear-gradient(135deg,#60a5fa,#3b82f6)', color: '#fff' }}
@@ -1971,7 +1998,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                       </button>
                       {onDirectAdd && (
                         <button
-                          onClick={() => onDirectAdd(f)}
+                          onClick={() => directAddNow(f)}
                           title={`Сразу в ${mealType || 'дневник'} 100г`}
                           aria-label="Сразу в дневник"
                           className="nd-addnow"
@@ -2124,7 +2151,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           </button>
                           {onDirectAdd && (
                             <button
-                              onClick={() => onDirectAdd(retailToFoodItem(p) as any)}
+                              onClick={() => directAddNow(retailToFoodItem(p))}
                               title={`Сразу в ${mealType || 'дневник'} 100г`}
                               aria-label="Сразу в дневник"
                               className="nd-addnow"
@@ -2272,7 +2299,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                         </button>
                         {onDirectAdd && (
                           <button
-                            onClick={() => onDirectAdd(f)}
+                            onClick={() => directAddNow(f)}
                             aria-label="Сразу в дневник"
                             className="nd-addnow"
                             style={{
@@ -2803,7 +2830,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                 {quickTab === 'fav' &&
                   (favoriteFoods.length > 0 ? (
                     <div style={{ display: 'grid', gap: 6 }}>
-                      {favoriteFoods.slice(0, 8).map((f) => (
+                      {favoriteFoodsPer100.slice(0, 8).map((f) => (
                         <div
                           key={f.id}
                           style={{
@@ -2860,7 +2887,7 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                           </button>
                           {onDirectAdd && (
                             <button
-                              onClick={() => onDirectAdd(f)}
+                              onClick={() => directAddNow(f)}
                               aria-label="Сразу в дневник"
                               className="nd-favnow"
                               style={{

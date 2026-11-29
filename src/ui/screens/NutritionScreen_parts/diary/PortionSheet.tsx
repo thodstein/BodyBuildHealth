@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { per100Food } from './food-basis';
 
 /**
  * PortionSheet — всплывающее окно «сколько грамм?» при добавлении продукта
@@ -21,6 +22,8 @@ export interface PortionFoodLike {
   brand?: string;
   barcode?: string;
   servingSize?: string;
+  /** Микросы на 100 г — пересчитываются вместе с КБЖУ. */
+  micros?: Record<string, number>;
   /** Типовая порция продукта, г (сухие порошки/добавки: 10 г вместо 100 г). */
   defaultPortion?: number;
 }
@@ -77,15 +80,18 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
     const base = small ? QUICK_GRAMS_SMALL : QUICK_GRAMS;
     return servingGrams ? Array.from(new Set([servingGrams, ...base])).sort((a, b) => a - b) : base;
   }, [servingGrams, food?.defaultPortion]);
+  // FIX button-audit: fast_food в FOOD_DB хранит КБЖУ порции (Big Mac — 540 ккал
+  // на 220 г). Считаем всё от пересчёта на 100 г: иначе 220 г давали 1188 ккал.
+  const baseFood = useMemo(() => per100Food(food), [food]);
   const totals = useMemo(() => {
     const f = grams / 100;
     return {
-      kcal: Math.round((food?.kcal || 0) * f),
-      p: round1((food?.protein || 0) * f),
-      f: round1((food?.fat || 0) * f),
-      c: round1((food?.carbs || 0) * f),
+      kcal: Math.round((baseFood?.kcal || 0) * f),
+      p: round1((baseFood?.protein || 0) * f),
+      f: round1((baseFood?.fat || 0) * f),
+      c: round1((baseFood?.carbs || 0) * f),
     };
-  }, [food, grams]);
+  }, [baseFood, grams]);
 
   useEffect(() => {
     if (!open) return;
@@ -97,6 +103,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
   }, [open, onClose]);
 
   if (!open || !food) return null;
+  const shownFood = baseFood ?? food;
 
   const action = (fn: () => void) => {
     fn();
@@ -157,8 +164,8 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
               {food.name || 'Продукт'}
             </div>
             <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', marginTop: 3 }}>
-              {food.brand ? `${food.brand} · ` : ''}КБЖУ на 100 г: {Math.round(food.kcal || 0)} ккал · Б{' '}
-              {round1(food.protein || 0)} · Ж {round1(food.fat || 0)} · У {round1(food.carbs || 0)}
+              {food.brand ? `${food.brand} · ` : ''}КБЖУ на 100 г: {Math.round(shownFood.kcal || 0)} ккал · Б{' '}
+              {round1(shownFood.protein || 0)} · Ж {round1(shownFood.fat || 0)} · У {round1(shownFood.carbs || 0)}
             </div>
           </div>
           <button
@@ -278,7 +285,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
         <div style={{ display: 'flex', gap: 8 }}>
           <button
             type="button"
-            onClick={() => action(() => onAddToQueue(food, grams))}
+            onClick={() => action(() => onAddToQueue(shownFood, grams))}
             aria-label="Добавить в очередь"
             className="nd-portion-add"
             style={{
@@ -298,7 +305,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
           {onAddDirect && (
             <button
               type="button"
-              onClick={() => action(() => onAddDirect(food, grams))}
+              onClick={() => action(() => onAddDirect(shownFood, grams))}
               aria-label="Сразу в дневник"
               className="nd-portion-direct"
               style={{
@@ -320,7 +327,7 @@ export const PortionSheet: React.FC<Props> = ({ open, food, onClose, onAddToQueu
 
         <button
           type="button"
-          onClick={() => action(() => onAddToBase(food))}
+          onClick={() => action(() => onAddToBase(shownFood))}
           aria-label="Добавить в мою базу продуктов"
           className="nd-portion-base"
           style={{
