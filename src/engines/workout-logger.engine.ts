@@ -52,6 +52,17 @@ export interface WorkoutSet {
    * подход без оценки уезжает в нагрузку как максимальный (RPE 10).
    */
   rirMissing?: boolean;
+  /**
+   * id элемента очереди виджета, которым записан подход (`set_add`).
+   *
+   * Нужен для идемпотентности: если процесс убили между записью подхода и
+   * `he_widget_applied_ids`, тот же элемент придёт снова. По этому id видно,
+   * что подход уже в живой сессии, и второй раз его не пишем. У подходов,
+   * записанных в приложении/плеере, поля нет.
+   */
+  queueId?: string;
+  /** Метка исходного элемента очереди (ms): fallback-дедуп retro без id. */
+  sourceTs?: number;
 }
 
 /** Лимиты валидации подходов (guard от опечаток и повреждённых данных). */
@@ -381,6 +392,12 @@ export function logSet(
   // выше — опечатка/не тот снаряд), иначе undefined.
   const rawVel = Number(set.velocityMs);
   const velocityMs = Number.isFinite(rawVel) && rawVel > 0 && rawVel <= 5 ? Math.round(rawVel * 100) / 100 : undefined;
+  // id элемента виджет-очереди: JSON-терпимо (строка ограниченной длины), иначе
+  // в подход уехало бы «undefined» или объект из битого элемента.
+  const queueIdRaw = set.queueId;
+  const queueId = typeof queueIdRaw === 'string' && queueIdRaw.trim() ? queueIdRaw.trim().slice(0, 64) : undefined;
+  const sourceTsRaw = Number(set.sourceTs);
+  const sourceTs = Number.isFinite(sourceTsRaw) && sourceTsRaw > 0 ? Math.round(sourceTsRaw) : undefined;
 
   // Подход с собственным весом (вес 0) валиден, если снаряд не предполагает
   // отягощение: раньше любой BW-подход отклонялся и день с турником нельзя было
@@ -442,6 +459,8 @@ export function logSet(
       actualTempo: set.actualTempo,
       pause: set.pause === true ? true : undefined,
       bodyweight: isBodyweight ? true : undefined,
+      queueId,
+      sourceTs,
     },
   ];
   exercises[exerciseIndex] = recomputeExerciseTotals(ex);

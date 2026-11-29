@@ -19,7 +19,14 @@ import {
 import { drainWidgetQueue, queueWaterMl, readFallbackSnapshot } from '../widget-bridge';
 import { localIsoDate } from '../local-date';
 import { writeSessionClock } from '../session-clock-store';
-import { loadActiveSession, loadSessions } from '../../engines/workout-logger.engine';
+import {
+  addExerciseToSession,
+  loadActiveSession,
+  loadSessions,
+  logSet,
+  saveSessions,
+  startSession,
+} from '../../engines/workout-logger.engine';
 
 const PLAN = {
   days: [
@@ -360,6 +367,13 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     return (active?.exercises ?? []).reduce((n, ex) => n + (ex.sets?.length ?? 0), 0);
   };
 
+  const activeSets = (): { queueId?: string }[] => {
+    const active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null') as {
+      exercises?: { sets?: { queueId?: string }[] }[];
+    } | null;
+    return (active?.exercises ?? []).flatMap((ex) => ex.sets ?? []);
+  };
+
   it('ack вызывается после применения и снимает подтверждённые id', async () => {
     let workout: Record<string, unknown>[] = [setItem('w1')];
     const appliedAtAck: number[] = [];
@@ -418,6 +432,57 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     const res = await sync.syncAllWidgets();
     expect(res.setsAdded).toBe(0);
     expect(loadActiveSession()).toBeNull();
+  });
+
+  it('kill между записью подхода и applied_ids: тот же set_add больше не пишется (queueId)', async () => {
+    const workout = [setItem('w1')];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      // ack «не дошёл»: очередь остаётся на месте, как после kill процесса.
+      ackWorkoutQueue: async () => ({ ok: false, queue: workout.length }),
+    });
+
+    const first = await sync.syncAllWidgets();
+    expect(first.setsAdded).toBe(1);
+    expect(activeSets()[0]?.queueId).toBe('w1');
+
+    // Процесс убили до записи he_widget_applied_ids: дедуп по id не сработает,
+    // поэтому подход узнаётся по queueId в живой сессии.
+    localStorage.removeItem('he_widget_applied_ids');
+
+    const second = await sync.syncAllWidgets();
+    expect(second.setsAdded).toBe(0);
+    expect(activeSetCount()).toBe(1);
+    expect(activeSets()).toHaveLength(1);
+  });
+
+  it('буфер повтора сохраняет queueId: повтор из буфера и повторная доставка не дают дубля', () => {
+    const item = setItem('w7');
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_workout_active_v1') throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    const first = (() => {
+      try {
+        return applyWidgetQueue([item]);
+      } finally {
+        quota.mockRestore();
+      }
+    })();
+    // Хранилище не приняло подход: он ждёт в буфере вместе с id элемента.
+    expect(first.setsAdded).toBe(0);
+    expect(JSON.parse(localStorage.getItem('he_widget_set_retry_v1') || '[]')[0].id).toBe('w7');
+
+    // Буфер повторяет тот же элемент: подход получает queueId из id.
+    expect(applyWidgetQueue([]).setsAdded).toBe(1);
+    expect(activeSets()[0]?.queueId).toBe('w7');
+
+    // Kill до applied_ids: элемент пришёл из нативной очереди ещё раз — дубля нет.
+    localStorage.removeItem('he_widget_applied_ids');
+    expect(applyWidgetQueue([item]).setsAdded).toBe(0);
+    expect(activeSetCount()).toBe(1);
   });
 
   it('питание из своей очереди дренится, его id уходит в ack и native его игнорирует', async () => {
@@ -541,5 +606,68 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     expect(applied).toHaveLength(200);
     expect(applied[applied.length - 1]).toBe('fresh1');
     expect(applied).not.toContain('old0');
+  });
+
+  it('retro-подход с уже записанным queueId не задваивает запись дня', async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yIso = localIsoDate(yesterday);
+    let retro = startSession('Вчера', 1);
+    retro = addExerciseToSession(retro, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    retro = logSet(retro, 0, {
+      setNumber: 1,
+      weightKg: 80,
+      reps: 8,
+      rpe: 8,
+      rir: 2,
+      queueId: 'retro-1',
+    }).session;
+    retro.date = yIso;
+    saveSessions([retro]);
+
+    const workout = [
+      {
+        type: 'set_add',
+        id: 'retro-1',
+        exerciseName: 'Жим лёжа',
+        weight: 80,
+        reps: 8,
+        ts: yesterday.getTime(),
+      },
+    ];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(0);
+    expect(loadSessions()).toHaveLength(1);
+    expect(loadSessions()[0].exercises[0].sets).toHaveLength(1);
+  });
+
+  it('retro без id: та же метка ts не задваивает подход (старая сборка)', async () => {
+    const yesterday = new Date();
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yIso = localIsoDate(yesterday);
+    const ts = yesterday.getTime() + 60_000;
+    let retro = startSession('Вчера', 1);
+    retro = addExerciseToSession(retro, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    retro = logSet(retro, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, sourceTs: ts }).session;
+    retro.date = yIso;
+    saveSessions([retro]);
+    expect(loadSessions()[0].exercises[0].sets[0].sourceTs).toBe(ts);
+
+    const workout = [{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, ts }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(0);
+    expect(loadSessions()[0].exercises[0].sets).toHaveLength(1);
   });
 });

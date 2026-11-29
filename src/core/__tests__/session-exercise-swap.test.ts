@@ -28,24 +28,45 @@ function benchSession(): WorkoutSession {
   return s;
 }
 
-describe('swapSessionExercise — переименование без потери подходов', () => {
-  it('меняет имя/id/группу, подходы и агрегаты остаются те же', () => {
-    const session = benchSession();
-    const before = session.exercises[0];
+/** Сессия с упражнением, но БЕЗ записанных подходов. */
+function emptyBenchSession(): WorkoutSession {
+  let s = startSession('Жим', 1);
+  s = addExerciseToSession(s, { id: 'bench_bar', name: BENCH.name, pattern: BENCH.pattern, muscleGroup: 'chest' });
+  return s;
+}
 
+describe('swapSessionExercise — переименование без потери подходов', () => {
+  it('без записанных подходов меняет имя/id/группу на месте', () => {
+    const session = emptyBenchSession();
     const next = swapSessionExercise(session, 0, BENCH, BENCH_DB);
     const after = next.exercises[0];
 
+    expect(next.exercises).toHaveLength(1);
     expect(after.exerciseName).toBe('Жим гантелей лёжа');
     expect(after.exerciseId).toBe('bench_db');
     expect(after.muscleGroup).toBe('chest');
-    // Подходы и производные — факт тренировки: замена их не трогает.
-    expect(after.sets).toEqual(before.sets);
-    expect(after.totalVolume).toBe(before.totalVolume);
-    expect(after.best1RM).toBe(before.best1RM);
-    expect(after.totalSets).toBe(2);
-    expect(after.totalReps).toBe(14);
+    expect(after.sets).toEqual([]);
     // Запись замены — по плановому имени.
+    expect(next.swaps).toEqual([expect.objectContaining({ from: BENCH.name, to: BENCH_DB.name })]);
+  });
+
+  it('с записанными подходами оставляет их под плановым именем и добавляет замену', () => {
+    const session = benchSession();
+    const before = session.exercises[0];
+    const next = swapSessionExercise(session, 0, BENCH, BENCH_DB);
+
+    // Старое движение не переименовано: 2 подхода и агрегаты остались с ним.
+    expect(next.exercises[0]).toMatchObject({
+      exerciseName: BENCH.name,
+      totalSets: 2,
+      totalReps: 14,
+      totalVolume: before.totalVolume,
+      best1RM: before.best1RM,
+    });
+    expect(next.exercises[0].sets).toEqual(before.sets);
+    // Замена — отдельная запись с нулём подходов.
+    const added = next.exercises.find((e) => e.exerciseName === BENCH_DB.name);
+    expect(added).toMatchObject({ muscleGroup: 'chest', sets: [] });
     expect(next.swaps).toEqual([expect.objectContaining({ from: BENCH.name, to: BENCH_DB.name })]);
   });
 
@@ -74,20 +95,25 @@ describe('swapSessionExercise — переименование без потер
     expect(next.swaps?.[0]).toMatchObject({ from: BENCH.name, to: BENCH_DB.name });
   });
 
-  it('повторная замена A→B→C держит from = A и одну запись', () => {
-    const session = benchSession();
-    const b = swapSessionExercise(session, 0, BENCH, BENCH_DB);
-    const c = swapSessionExercise(b, 0, BENCH, { id: 'pushup', name: 'Отжимания от пола', muscleGroup: 'chest' });
+  it('повторная замена A→B→C: B без подходов переименовывается в C, from = A', () => {
+    const split = swapSessionExercise(benchSession(), 0, BENCH, BENCH_DB);
+    // Плеер передаёт индекс ТЕКУЩЕЙ записи замены (0 — плановая с подходами).
+    const c = swapSessionExercise(split, 1, BENCH, {
+      id: 'pushup',
+      name: 'Отжимания от пола',
+      muscleGroup: 'chest',
+    });
 
-    expect(c.exercises[0].exerciseName).toBe('Отжимания от пола');
+    expect(c.exercises).toHaveLength(2);
+    expect(c.exercises[0]).toMatchObject({ exerciseName: BENCH.name });
+    expect(c.exercises[0].sets).toHaveLength(2);
+    expect(c.exercises[1]).toMatchObject({ exerciseName: 'Отжимания от пола', sets: [] });
     expect(c.swaps).toHaveLength(1);
     expect(c.swaps?.[0]).toMatchObject({ from: BENCH.name, to: 'Отжимания от пола' });
-    // Подходы всё ещё на месте — они писались в это же упражнение дня.
-    expect(c.exercises[0].sets).toHaveLength(2);
   });
 
   it('список замен ограничен: держим последние MAX_SESSION_SWAPS', () => {
-    let session = benchSession();
+    let session = emptyBenchSession();
     for (let i = 0; i < MAX_SESSION_SWAPS + 5; i++) {
       session = swapSessionExercise(session, 0, { name: `Плановое ${i}` }, { name: `Замена ${i}` });
     }
@@ -98,22 +124,43 @@ describe('swapSessionExercise — переименование без потер
 });
 
 describe('revertSessionExercise — «Вернуть исходное»', () => {
-  it('возвращает плановое имя/группу/паттерн и снимает запись замены', () => {
-    const session = benchSession();
-    const swapped = swapSessionExercise(session, 0, BENCH, BENCH_DB);
+  it('без подходов на замене возвращает плановое имя/группу/паттерн', () => {
+    const swapped = swapSessionExercise(emptyBenchSession(), 0, BENCH, BENCH_DB);
     expect(isSwapped(swapped, BENCH.name)).toBe(true);
 
     const reverted = revertSessionExercise(swapped, 0, BENCH);
 
+    expect(reverted.exercises).toHaveLength(1);
     expect(reverted.exercises[0]).toMatchObject({
       exerciseName: BENCH.name,
       muscleGroup: 'chest',
       pattern: 'horizontal_push',
     });
-    expect(reverted.exercises[0].sets).toHaveLength(2);
     expect(reverted.swaps ?? []).toHaveLength(0);
     expect(isSwapped(reverted, BENCH.name)).toBe(false);
     expect(swapTargetFor(reverted, BENCH.name)).toBeNull();
+  });
+
+  it('после разделения снимает пустую запись замены, подходы планового остаются', () => {
+    const swapped = swapSessionExercise(benchSession(), 0, BENCH, BENCH_DB);
+    expect(swapped.exercises).toHaveLength(2);
+
+    // Плеер передаёт индекс текущей записи замены.
+    const reverted = revertSessionExercise(swapped, 1, BENCH);
+
+    expect(reverted.exercises).toHaveLength(1);
+    expect(reverted.exercises[0].exerciseName).toBe(BENCH.name);
+    expect(reverted.exercises[0].sets).toHaveLength(2);
+    expect(reverted.swaps ?? []).toHaveLength(0);
+  });
+
+  it('не переименовывает замену, если на ней уже есть подходы', () => {
+    const swapped = swapSessionExercise(benchSession(), 0, BENCH, BENCH_DB);
+    const withSet = logSet(swapped, 1, { setNumber: 1, weightKg: 30, reps: 10, rpe: 8, rir: 2 }).session;
+
+    const reverted = revertSessionExercise(withSet, 1, BENCH);
+    // Данные не переатрибутируются: возврат заблокирован.
+    expect(reverted).toBe(withSet);
   });
 });
 

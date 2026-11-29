@@ -9,8 +9,13 @@ import { getProfile } from '../../core/profile-manager';
 import { isIsoDate, mondayOfIso } from '../../core/local-date';
 import { planDayWithSelection } from '../../core/plan-day-selection';
 import { clearActivePlanDay, readActivePlanDay, writeActivePlanDay } from '../../core/active-plan-day';
-import { clearSessionClock, elapsedFromSessionClock, readSessionClock } from '../../core/session-clock-store';
-import { onPlRuntimeSaved } from '../../core/pl-runtime-events';
+import {
+  clearRestClock,
+  clearSessionClock,
+  elapsedFromSessionClock,
+  readSessionClock,
+} from '../../core/session-clock-store';
+import { onPlRuntimeSaved, readPlRuntime, type PlRuntimeLike } from '../../core/pl-runtime-events';
 import {
   getWorkoutStats,
   getSessionsInWeek,
@@ -28,6 +33,7 @@ import {
   type WorkoutSession,
 } from '../../engines/workout-logger.engine';
 import { isBodyweightExercise } from '../../engines/movement-pattern';
+import { normalizeExerciseName } from '../../engines/set-intensity.engine';
 import { isTrainingDayFor, mondayIndex, pickPlanDayIndex, weeklyTrainingDays } from '../../engines/training-day.engine';
 import { getAdherenceStats } from '../../engines/symptom-adherence.engine';
 import { applyReadinessToDay, readPLCheckin, PL_CHECKIN_EVENT } from '../../engines/lms/pl-readiness-adjust.engine';
@@ -981,6 +987,26 @@ function localStorageRef(): Storage | null {
   }
 }
 
+/**
+ * Снять отдых завершённой сессии: резервный ключ по sessionId и основной
+ * `he_workout_rest_timer_v1` (только если он помечен ЭТОЙ сессией). Иначе после
+ * завершения с виджета «Продолжить» новой тренировки поднимал бы чужой отсчёт.
+ */
+function clearRestState(sessionId: string): void {
+  if (!sessionId) return;
+  clearRestClock(sessionId);
+  try {
+    const store = localStorageRef();
+    if (!store) return;
+    const raw = store.getItem('he_workout_rest_timer_v1');
+    if (!raw) return;
+    const parsed = JSON.parse(raw) as { sessionId?: unknown } | null;
+    if (parsed && parsed.sessionId === sessionId) store.removeItem('he_workout_rest_timer_v1');
+  } catch {
+    /* битый/недоступный ключ — не критично */
+  }
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // План тренировки дня (виджет «Проведение»)
 // ═══════════════════════════════════════════════════════════════════════════
@@ -1048,7 +1074,9 @@ function planExerciseFromRuntime(raw: any): PlanExercise {
   return {
     name: String(raw?.name ?? raw?.exerciseName ?? 'Упражнение').slice(0, 60),
     muscleGroup: String(raw?.muscleGroup ?? raw?.pattern ?? ''),
-    sets: sets.slice(0, 20).map((s: any) => {
+    // Тот же предохранитель 40, что у списка упражнений снапшота: план на 21–40
+    // подходов плеер выполняет целиком, и виджет не должен резать его сильнее.
+    sets: sets.slice(0, WORKOUT_WIDGET_SAFETY_CAP).map((s: any) => {
       const rirRaw = Number(s?.rir);
       // Пустой/нечисловой RIR — null: план RIR не назначал, выдумывать 2 нельзя.
       const rirGiven = s?.rir !== null && s?.rir !== undefined && s?.rir !== '' && Number.isFinite(rirRaw);
@@ -1261,6 +1289,27 @@ function ensurePlanExercises(session: WorkoutSession, plan: ResolvedWorkoutPlan 
 const WORKOUT_WIDGET_SAFETY_CAP = 40;
 
 /**
+ * Названия ВСЕХ дней рантайм-плана в порядке индексов — для пикера дня на
+ * виджете. Пустая строка допустима (у дня нет подписи → нативная часть рисует
+ * «День N»). План битый/отсутствует — пустой массив, снапшот не падает.
+ */
+function collectDayLabels(): string[] {
+  const runtime = safe<PlRuntimeLike | null>(() => readPlRuntime(), null);
+  const rawDays = runtime?.days;
+  // Тот же фильтр, что в `resolveWorkoutPlan`: индекс label'а обязан совпадать с
+  // `dayIndex`/`planDays` (иначе пустой/битый день сдвигал подписи в пикере).
+  const days: unknown[] = Array.isArray(rawDays)
+    ? (rawDays as unknown[]).filter((d) => Array.isArray((d as { exercises?: unknown } | null)?.exercises))
+    : [];
+  // Лимит подписей — 200: 12-недельный BB-цикл бывает 48 дней, а годовой — больше;
+  // пикер идёт окном вокруг текущего, названия не должны теряться после 64-го дня.
+  return days.slice(0, 200).map((day) => {
+    const label = (day as { label?: unknown } | null | undefined)?.label;
+    return typeof label === 'string' ? label.slice(0, 40) : '';
+  });
+}
+
+/**
  * Снапшот виджета «Проведение тренировки»: упражнения назначенной сессии.
  * Приоритет — живая сессия; иначе план дня с нулевым прогрессом.
  */
@@ -1359,6 +1408,8 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     dayLabel: plan?.label || active?.focus || '',
     dayIndex: plan?.dayIndex ?? 0,
     planDays: plan?.planDays ?? 0,
+    // Названия дней плана для виджетного пикера: индекс = день плана.
+    dayLabels: collectDayLabels(),
     exercises: exercises.slice(0, WORKOUT_WIDGET_SAFETY_CAP),
   };
 }
@@ -1887,6 +1938,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             clearActiveSession(active.sessionId);
             clearActivePlanDay(active.sessionId);
             clearSessionClock(active.sessionId);
+            clearRestState(active.sessionId);
             workoutsFinished += 1;
             // Плеер мог держать пустой черновик в состоянии — просим его закрыться.
             try {
@@ -1900,6 +1952,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             clearActiveSession(active.sessionId);
             clearActivePlanDay(active.sessionId);
             clearSessionClock(active.sessionId);
+            clearRestState(active.sessionId);
             workoutsFinished += 1;
             // Плеер держит эту сессию в состоянии — сообщаем ему, чтобы он не завершил её повторно.
             try {
@@ -1919,6 +1972,34 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         const itemDay = isoFromTs(it.ts || Date.now());
         const base = loadActiveSession();
         const today = todayLocalISO();
+        // id элемента очереди — для идемпотентности (см. WorkoutSet.queueId). Список
+        // `he_widget_applied_ids` пишется ПОСЛЕ применения: kill в этом окне вернёт
+        // элемент из нативной очереди, и без проверки подход записался бы второй раз.
+        const queueId = typeof it.id === 'string' ? it.id.trim().slice(0, 64) : '';
+        // Fallback для элементов старой сборки без id: та же метка ts не должна
+        // записаться дважды (в т.ч. retro после kill).
+        const sourceTs = Number(it.ts) > 0 ? Math.round(Number(it.ts)) : 0;
+        const itemWeight = Math.max(0, Number(it.weight) || 0);
+        const itemReps = Math.max(0, Math.round(Number(it.reps) || 0));
+        const sameItem = (
+          savedSet: { queueId?: string; sourceTs?: number; weightKg?: number; reps?: number } | null | undefined,
+          exerciseName: string,
+        ): boolean =>
+          (!!queueId && savedSet?.queueId === queueId) ||
+          (!!sourceTs &&
+            savedSet?.sourceTs === sourceTs &&
+            normalizeExerciseName(exerciseName) === normalizeExerciseName(name) &&
+            Number(savedSet?.weightKg) === itemWeight &&
+            Number(savedSet?.reps) === itemReps);
+        if (
+          (queueId || sourceTs) &&
+          base &&
+          (base.exercises || []).some((ex) => (ex.sets || []).some((savedSet) => sameItem(savedSet, ex.exerciseName)))
+        ) {
+          // Подход с этим queueId уже в живой сессии: второй раз не пишем и «+1» не
+          // врём. Элемент считается применённым — ack делает doSyncAllWidgets.
+          continue;
+        }
         // Своя ли живая сессия этому подходу: та же дата ИЛИ запись обновлялась в день
         // подхода (тренировка, начатая вчера и продолженная ночью, не рвётся на две).
         const liveSavedDay = base?.savedAt ? isoFromTs(base.savedAt) : '';
@@ -1933,6 +2014,19 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         // буфер повтора ждал хранилища): он не принадлежит сегодняшней тренировке и не
         // должен подменять её живую копию. Пишется отдельной записью своей даты.
         const retroItem = !liveMatchesItem && itemDay < today;
+        // Kill после `finishSessionWithSave` retro-подхода, но до записи
+        // `he_widget_retro_done_v1`: в журнале уже есть подход с этим queueId —
+        // второй раз не пишем (иначе запись wset_<день> задвоится).
+        if ((queueId || sourceTs) && retroItem) {
+          const alreadyInDiary = safe(
+            () =>
+              loadSessions().some((s) =>
+                (s.exercises || []).some((ex) => (ex.sets || []).some((st) => sameItem(st, ex.exerciseName))),
+              ),
+            false,
+          );
+          if (alreadyInDiary) continue;
+        }
         // Измерения из очереди нормализуются один раз — для реле плееру и для записи:
         // Java шлёт `rir: 0` и «RIR не трогали», но введённый RPE — тоже измерение,
         // поэтому RIR выводим из него (10 − RPE), как делает плеер в logOne. Иначе один
@@ -1957,6 +2051,10 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         // попал бы в открытую сегодняшнюю сессию. Он пишется в журнал своей датой ниже.
         if (playerActive() && !retroItem) {
           const relay = {
+            // queueId нужен и реле: kill после записи плеером, но до applied-ids/ack
+            // не должен задвоить подход при повторном drain.
+            queueId,
+            sourceTs: sourceTs || undefined,
             exerciseName: name,
             weight: Number(it.weight) || 0,
             reps: Number(it.reps) || 0,
@@ -2009,10 +2107,12 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             workoutsFinished += 1;
             clearActivePlanDay(base.sessionId);
             clearSessionClock(base.sessionId);
+            clearRestState(base.sessionId);
           } else {
             clearActiveSession(base.sessionId);
             clearActivePlanDay(base.sessionId);
             clearSessionClock(base.sessionId);
+            clearRestState(base.sessionId);
           }
         }
         // Прошлый день собирается в ОДНУ запись: `sessionId = wset_<день>` стабилен, и второй
@@ -2095,6 +2195,10 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             plannedWeight: planTarget && planTarget.weight > 0 ? planTarget.weight : undefined,
             plannedReps: planTarget && planTarget.reps > 0 ? planTarget.reps : undefined,
             plannedRir: planTarget && planTarget.rir !== null ? planTarget.rir : undefined,
+            // id элемента очереди: по нему повторная доставка не задвоит подход.
+            ...(queueId ? { queueId } : {}),
+            // fallback для старой сборки без id: та же метка ts = тот же подход.
+            ...(sourceTs ? { sourceTs } : {}),
           });
           // Подход записан, только если живая сессия действительно легла в storage:
           // на квоте/в приватном режиме `saveActiveSession` вернёт false, и «+1 подход»

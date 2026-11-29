@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.view.View;
 import android.widget.RemoteViews;
+import android.widget.Toast;
 
 import com.healthengine.app.MainActivity;
 import com.healthengine.app.R;
@@ -44,7 +45,12 @@ public class WaterQuickWidgetProvider extends AppWidgetProvider {
                 item.put("type", "water");
                 item.put("ml", ml);
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueue(context, item);
+                // Очередь переполнена — не пополняем счётчик и не врём «+250».
+                if (WidgetStore.enqueue(context, item) < 0) {
+                    Toast.makeText(context, "Не удалось записать воду: очередь переполнена",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 NutritionWidgetProvider.optimisticWater(context, ml);
                 updateAll(context);
                 NutritionWidgetProvider.updateAll(context);

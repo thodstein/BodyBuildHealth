@@ -34,7 +34,9 @@ describe('SessionPlayer: быстрый ввод и пульт', () => {
 
   it('подход с пульта: план ДНЯ в знаменателе и отражение в редакторе', () => {
     expect(player).toContain('saveActiveSession(res.session, dayPlanned, { plannedTotalMax: true })');
-    expect(player).toContain('const dayPlanned = (day?.exercises ?? []).reduce(');
+    // Знаменатель — рабочие подходы дня без разминочных активаторов.
+    expect(player).toContain('const dayPlanned = dayPlannedSets();');
+    expect(player).toContain('const dayPlannedSets = (): number =>');
     // после записи значения подхода видны в полях (иначе повторный тап отправит план)
     expect(player).toMatch(/setActual\(\(prev\) => \(\{\s*\.\.\.prev,\s*\[keyFor\(ei, nextNum - 1\)\]/);
   });
@@ -68,7 +70,9 @@ describe('SessionPlayer: быстрый ввод и пульт', () => {
     // Два set_add в одном дренаже очереди шли с одной и той же `session` и второй
     // затирал первый (дубль номера подхода, потерянный сет).
     expect(player).toContain('const live = liveSessionRef.current ?? session;');
-    expect(player).toContain('const res = logSet(live, ei, {');
+    // Индекс — сессии (маппинг день→сессия), иначе активатор сдвигал запись.
+    expect(player).toContain('sIdx = sessionIdxForDay(ei, live);');
+    expect(player).toContain('const res = logSet(live, sIdx, {');
   });
 
   it('автосейв не уменьшает план дня (plannedTotalMax)', () => {

@@ -811,7 +811,11 @@ public class WidgetQuickAddActivity extends Activity {
         // Продукт из каталога: дневник узнает его по id (избранное, состав).
         if (pickedFoodId != null) item.put("foodId", pickedFoodId);
         item.put("ts", now);
-        WidgetStore.enqueue(this, item);
+        // Отказ записи (очередь переполнена) — не «добавлено»: круги не рисуем.
+        if (WidgetStore.enqueue(this, item) < 0) {
+            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            return false;
+        }
         NutritionWidgetProvider.optimisticFood(this, name, meal, kcal, p, f, c, qty);
         NutritionWidgetProvider.updateAll(this);
         Toast.makeText(this, "Добавлено: " + name, Toast.LENGTH_SHORT).show();
@@ -836,7 +840,10 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("index", editIndex);
         item.put("qty", qty);
         item.put("ts", now);
-        WidgetStore.enqueue(this, item);
+        if (WidgetStore.enqueue(this, item) < 0) {
+            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            return false;
+        }
         NutritionWidgetProvider.optimisticFoodEdit(this, selectedDate, meal, editIndex, qty);
         NutritionWidgetProvider.updateAll(this);
         Toast.makeText(this, "Порция: " + qty + " г", Toast.LENGTH_SHORT).show();
@@ -857,7 +864,10 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("type", "water");
         item.put("ml", ml);
         item.put("ts", now);
-        WidgetStore.enqueue(this, item);
+        if (WidgetStore.enqueue(this, item) < 0) {
+            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            return false;
+        }
         NutritionWidgetProvider.optimisticWater(this, ml);
         NutritionWidgetProvider.updateAll(this);
         Toast.makeText(this, "Вода: " + ml + " мл", Toast.LENGTH_SHORT).show();
@@ -979,7 +989,10 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("time", time);
         item.put("priority", priority);
         item.put("ts", now);
-        WidgetStore.enqueue(this, item);
+        if (WidgetStore.enqueue(this, item) < 0) {
+            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            return false;
+        }
         CalendarWidgetProvider.optimisticTaskAdd(this, id, title, selectedDate, time, priority);
         CalendarWidgetProvider.updateAll(this);
         Toast.makeText(this, "Задача добавлена", Toast.LENGTH_SHORT).show();
@@ -1008,7 +1021,10 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("body", "");
         item.put("checklist", checklist);
         item.put("ts", now);
-        WidgetStore.enqueue(this, item);
+        if (WidgetStore.enqueue(this, item) < 0) {
+            Toast.makeText(this, "Не удалось сохранить: очередь переполнена", Toast.LENGTH_SHORT).show();
+            return false;
+        }
         NotesWidgetProvider.optimisticNoteAdd(this, id, title, n);
         NotesWidgetProvider.updateAll(this);
         Toast.makeText(this, "Заметка добавлена", Toast.LENGTH_SHORT).show();

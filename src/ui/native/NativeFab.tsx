@@ -103,7 +103,9 @@ export const NativeFab: React.FC<Props> = ({ onQuickLog, hidden = false, label }
     try {
       // Ленивый импорт: TG/web-бандл виджет-мост статически не тянет.
       const { queueWaterMl } = await import('../../core/widget-bridge');
-      await queueWaterMl(WATER_ML);
+      const queued = await queueWaterMl(WATER_ML);
+      // -1 — native не принял запись (ok:false): успех не показываем.
+      if (queued < 0) throw new Error('water queue rejected');
       toastStore.success(T.waterOk(WATER_ML));
     } catch {
       toastStore.error(T.waterFail);
@@ -125,7 +127,9 @@ export const NativeFab: React.FC<Props> = ({ onQuickLog, hidden = false, label }
             disabled={busyWater}
             onClick={() => void quickWater()}
           >
-            <span aria-hidden="true" style={{ display: 'inline-flex' }}><NativeIcon name="droplet" size={20} /></span>
+            <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+              <NativeIcon name="droplet" size={20} />
+            </span>
           </button>
           <button
             type="button"
@@ -134,7 +138,9 @@ export const NativeFab: React.FC<Props> = ({ onQuickLog, hidden = false, label }
             title={T.logTraining}
             onClick={quickTraining}
           >
-            <span aria-hidden="true" style={{ display: 'inline-flex' }}><NativeIcon name="dumbbell" size={20} /></span>
+            <span aria-hidden="true" style={{ display: 'inline-flex' }}>
+              <NativeIcon name="dumbbell" size={20} />
+            </span>
           </button>
         </>
       )}

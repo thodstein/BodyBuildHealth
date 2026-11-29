@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.RemoteViews;
+import android.widget.Toast;
 
 import com.healthengine.app.R;
 
@@ -155,7 +156,12 @@ public class CalendarWidgetProvider extends AppWidgetProvider {
                 item.put("id", taskId);
                 item.put("done", done);
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueue(context, item);
+                // Отказ записи — не «отметили»: галочку не рисуем, виджет не врёт.
+                if (WidgetStore.enqueue(context, item) < 0) {
+                    Toast.makeText(context, "Не удалось отметить задачу: очередь переполнена",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 optimisticTaskDone(context, taskId, done);
                 if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) updateWidget(context, widgetId, null);
                 else updateAll(context);

@@ -8,6 +8,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Build;
 import android.os.SystemClock;
+import android.provider.Settings;
 
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
@@ -250,6 +251,27 @@ public class WidgetBridgePlugin extends Plugin {
         return Math.max(0, Math.min(10_000_000, value));
     }
 
+    /**
+     * Названия дней плана для нативного пикера: индекс массива = день плана,
+     * поэтому пустые позиции сохраняем, а не выбрасываем. Максимум 200 подписей
+     * по 40 символов — как `syncWorkoutWidget` в widget-bridge.ts. Битый вход
+     * даёт пустой массив, а не отказ всего syncWorkout.
+     */
+    private static JSONArray cleanDayLabels(JSArray raw) {
+        JSONArray out = new JSONArray();
+        if (raw == null) return out;
+        try {
+            JSONArray arr = new JSONArray(raw.toString());
+            for (int i = 0; i < arr.length() && out.length() < 200; i++) {
+                Object value = arr.opt(i);
+                out.put(value instanceof String ? clip((String) value, 40) : "");
+            }
+        } catch (Exception ignored) {
+            return new JSONArray();
+        }
+        return out;
+    }
+
     private static final Pattern ISO_DATE = Pattern.compile("^\\d{4}-\\d{2}-\\d{2}$");
 
     /** Обрезка строки: лишние символы в RemoteViews всё равно не покажутся. */
@@ -447,6 +469,10 @@ public class WidgetBridgePlugin extends Plugin {
             obj.put("dayLabel", clip(call.getString("dayLabel", ""), 60));
             obj.put("dayIndex", woDayIndex);
             obj.put("planDays", woPlanDays);
+            // Названия дней по индексу плана: нативный пикер «День ▾» рисует
+            // «День N · Верх» вместо безликого «День N». Мусор из моста и
+            // длинные подписи в снапшот не попадают.
+            obj.put("dayLabels", cleanDayLabels(call.getArray("dayLabels")));
             JSArray list = call.getArray("exercises");
             obj.put("exercises", list == null ? new JSONArray() : list);
             obj.put("updatedAt", System.currentTimeMillis());
@@ -537,7 +563,13 @@ public class WidgetBridgePlugin extends Plugin {
     public void drainWorkoutQueue(PluginCall call) {
         try {
             Context ctx = getContext();
-            JSONArray arr = WidgetStore.drainWorkoutQueue(ctx);
+            // readOnly=true (новый JS): читаем без удаления, снимаем только по ack.
+            // Без флага (старый JS в смешанной сборке): прежний destructive drain,
+            // иначе старый код применял бы одни и те же подходы каждый синк.
+            boolean readOnly = call.getBoolean("readOnly", false);
+            JSONArray arr = readOnly
+                    ? WidgetStore.drainWorkoutQueue(ctx)
+                    : WidgetStore.takeWorkoutQueue(ctx);
             JSObject ret = new JSObject();
             ret.put("items", arr.toString());
             ret.put("count", arr.length());
@@ -584,6 +616,25 @@ public class WidgetBridgePlugin extends Plugin {
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("queueSize failed");
+        }
+    }
+
+    /**
+     * Открыть системные настройки уведомлений приложения: баннер «отдых закончится
+     * молча» должен вести туда, где это чинится (POST_NOTIFICATIONS на Android 13+).
+     */
+    @PluginMethod
+    public void openNotificationSettings(PluginCall call) {
+        try {
+            Intent i = new Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+            i.putExtra(Settings.EXTRA_APP_PACKAGE, getContext().getPackageName());
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            getContext().startActivity(i);
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("openNotificationSettings failed");
         }
     }
 

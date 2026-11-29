@@ -49,7 +49,7 @@ const playerDayFromMicro = (day: any): PlayerDay => {
   const exercises = ((day?.exercises || []) as any[]).map((ex: any, i: number) => {
     // Честные значения: план 0 не превращаем в выдуманные 3/10/90 — упражнение без
     // планового веса/повторов открывается с нулями, игрок тут же видит, что данных нет.
-    const sets = Math.min(20, Math.max(0, Math.round(Number(ex?.sets)) || 0));
+    const sets = Math.min(40, Math.max(0, Math.round(Number(ex?.sets)) || 0));
     const weight = Math.max(0, Number(ex?.weight) || 0);
     const reps = Math.max(0, Math.round(Number(ex?.reps)) || 0);
     const rir = ex?.rir == null ? 2 : Math.max(0, Math.min(6, Math.round(Number(ex.rir))));
@@ -63,6 +63,9 @@ const playerDayFromMicro = (day: any): PlayerDay => {
       targetSets,
       isBodyweight: isBWExercise(ex),
       restSec: Number(ex?.restSec) > 0 ? Math.max(20, Math.round(Number(ex.restSec))) : undefined,
+      // Разминка-активатор: не рабочий подход, плеер не должен её логировать.
+      ...(ex?.warmupActivator === true ? { warmupActivator: true } : {}),
+      ...(typeof ex?.notes === 'string' && ex.notes ? { notes: String(ex.notes).slice(0, 200) } : {}),
       // D-3: суперсет-пара из плана, если данные дошли до микроцикла.
       ...(ex?.supersetGroup != null
         ? { supersetGroup: Number(ex.supersetGroup), supersetSlot: (Number(ex.supersetSlot) === 1 ? 1 : 0) as 0 | 1 }

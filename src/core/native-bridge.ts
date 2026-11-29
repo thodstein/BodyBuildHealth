@@ -92,6 +92,9 @@ export async function notifyLocal(title: string, body: string): Promise<boolean>
   }
 }
 
+/** Последнее известное состояние exact-будильников: null — ещё не проверяли. */
+let exactAlarmAllowed: boolean | null = null;
+
 /**
  * Локальное уведомление на конкретный момент (например, конец отдыха между
  * подходами, когда приложение свёрнуто). Вне APK — no-op false: в web/TG
@@ -118,10 +121,114 @@ export async function scheduleLocalNotificationAt(
     } catch {
       /* проверка разрешений опциональна — пробуем поставить */
     }
+    // Если exact-статус ещё неизвестен, узнаём его ДО schedule: иначе Capacitor
+    // на Android 12+ при выключенных точных будильниках откроет системный экран
+    // уже на первом отдыхе.
+    if (exactAlarmAllowed === null) {
+      try {
+        const st = await LocalNotifications.checkExactNotificationSetting();
+        exactAlarmAllowed = st?.exact_alarm === 'granted';
+      } catch {
+        /* Android < 12 — точность не ограничена */
+      }
+    }
     await LocalNotifications.schedule({
-      notifications: [{ id: Math.trunc(id), title, body, schedule: { at: new Date(Math.round(when)) } }],
+      notifications: [
+        {
+          id: Math.trunc(id),
+          title,
+          body,
+          schedule: { at: new Date(Math.round(when)) },
+          // Явно: сигнал отдыха должен быть точным. Если exact-грант уже известен
+          // как выключенный, Capacitor на Android 12+ не должен каждый раз
+          // открывать системный экран «Alarms & reminders» — ставим неточный.
+          isExactNotification: exactAlarmAllowed !== false,
+        },
+      ],
     });
+    // Плагин отдаёт warning, когда точный будильник заменён неточным. Запоминаем,
+    // чтобы следующие постановки не дёргали системный экран повторно.
+    try {
+      const res = await LocalNotifications.checkExactNotificationSetting();
+      exactAlarmAllowed = res?.exact_alarm === 'granted';
+    } catch {
+      /* Android < 12 / web — точность не ограничена */
+    }
     return true;
+  } catch {
+    return false;
+  }
+}
+
+export type RestAlarmStatus = {
+  permission: 'granted' | 'denied' | 'prompt' | 'unsupported';
+  exact: 'granted' | 'denied' | 'unknown';
+};
+
+/**
+ * Состояние разрешений для уведомления об отдыхе: показывать ли баннер и какой
+ * именно (уведомления выключены / сигнал может опоздать). Вне APK — unsupported.
+ */
+export async function restAlarmStatus(): Promise<RestAlarmStatus> {
+  if (!isCapacitorNative()) return { permission: 'unsupported', exact: 'unknown' };
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    let permission: RestAlarmStatus['permission'] = 'prompt';
+    try {
+      const p = await LocalNotifications.checkPermissions();
+      permission = p?.display === 'granted' ? 'granted' : p?.display === 'denied' ? 'denied' : 'prompt';
+    } catch {
+      /* платформа без checkPermissions */
+    }
+    let exact: RestAlarmStatus['exact'] = 'unknown';
+    try {
+      const e = await LocalNotifications.checkExactNotificationSetting();
+      exact = e?.exact_alarm === 'granted' ? 'granted' : e?.exact_alarm === 'denied' ? 'denied' : 'unknown';
+    } catch {
+      /* Android < 12 / web */
+    }
+    exactAlarmAllowed = exact === 'granted' ? true : exact === 'denied' ? false : null;
+    return { permission, exact };
+  } catch {
+    return { permission: 'unsupported', exact: 'unknown' };
+  }
+}
+
+/**
+ * Куда ведёт баннер: сначала экран точных будильников (если грант есть, но
+ * точность выключена), иначе системные настройки уведомлений приложения.
+ * Вне APK — false (UI показывает текстовую подсказку).
+ */
+export async function openRestAlarmSettings(): Promise<boolean> {
+  if (!isCapacitorNative()) return false;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    // Сначала уведомления: экран «Alarms & reminders» не выдаёт POST_NOTIFICATIONS,
+    // поэтому при denied он был бы бесполезен.
+    try {
+      const perm = await LocalNotifications.checkPermissions();
+      if (perm?.display !== 'granted') {
+        const { openNotificationSettings } = await import('./widget-bridge');
+        return await openNotificationSettings();
+      }
+    } catch {
+      /* платформа без checkPermissions — идём по exact-ветке */
+    }
+    try {
+      const st = await LocalNotifications.checkExactNotificationSetting();
+      if (st?.exact_alarm !== 'granted') {
+        await LocalNotifications.changeExactNotificationSetting();
+        return true;
+      }
+    } catch {
+      /* Android < 12 — экрана нет, идём в настройки уведомлений */
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const { openNotificationSettings } = await import('./widget-bridge');
+    return await openNotificationSettings();
   } catch {
     return false;
   }

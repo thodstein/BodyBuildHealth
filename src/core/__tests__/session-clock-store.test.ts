@@ -1,9 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  REST_CLOCK_KEY,
   SESSION_CLOCK_KEY,
+  clearRestClock,
   clearSessionClock,
   elapsedFromSessionClock,
+  readRestClock,
   readSessionClock,
+  restRemainingFromClock,
+  writeRestClock,
   writeSessionClock,
 } from '../session-clock-store';
 
@@ -79,5 +84,45 @@ describe('session-clock-store: пауза переживает перезапу�
     expect(readSessionClock(SID)).not.toBeNull();
     clearSessionClock(SID);
     expect(readSessionClock(SID)).toBeNull();
+  });
+});
+
+describe('session-clock-store: резервная копия отдыха', () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => localStorage.clear());
+
+  it('пишет/читает остаток и не путает сессии', () => {
+    expect(
+      writeRestClock({
+        sessionId: SID,
+        endAt: NOW + 60000,
+        totalSec: 120,
+        timerExIdx: 2,
+        restAddSec: 15,
+        running: true,
+        date: ISO,
+        now: NOW,
+      }),
+    ).toBe(true);
+    const rest = readRestClock(SID);
+    expect(rest).toMatchObject({ sessionId: SID, totalSec: 120, timerExIdx: 2, restAddSec: 15, running: true });
+    expect(restRemainingFromClock(rest, NOW + 15000)).toBe(45);
+    expect(readRestClock('other')).toBeNull();
+  });
+
+  it('пауза отдыха восстанавливается из pausedSec, а не из endAt', () => {
+    writeRestClock({ sessionId: SID, endAt: 0, totalSec: 90, pausedSec: 37, running: false, date: ISO });
+    const rest = readRestClock(SID);
+    expect(restRemainingFromClock(rest, NOW + 5 * 60_000)).toBe(37);
+  });
+
+  it('битая запись → null; clear снимает только свою', () => {
+    localStorage.setItem(REST_CLOCK_KEY, '{bad');
+    expect(readRestClock(SID)).toBeNull();
+    writeRestClock({ sessionId: SID, totalSec: 60, running: true, endAt: NOW + 60000, date: ISO });
+    clearRestClock('other');
+    expect(readRestClock(SID)).not.toBeNull();
+    clearRestClock(SID);
+    expect(readRestClock(SID)).toBeNull();
   });
 });

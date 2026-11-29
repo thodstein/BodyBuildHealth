@@ -12,6 +12,7 @@ import android.widget.TextView;
 import com.healthengine.app.MainActivity;
 import com.healthengine.app.R;
 
+import org.json.JSONArray;
 import org.json.JSONObject;
 
 /**
@@ -42,10 +43,14 @@ public class WidgetDayPickerActivity extends Activity {
 
         int planDays = 0;
         int current = -1;
+        JSONArray labels = null;
         try {
             JSONObject d = WidgetStore.getJson(this, WidgetStore.KEY_WORKOUT);
             planDays = Math.max(0, d.optInt("planDays", 0));
             current = d.has("dayIndex") ? Math.max(0, d.optInt("dayIndex", 0)) : -1;
+            // Названия дней пишет WidgetBridgePlugin.syncWorkout; старый снапшот
+            // без них — прежние «День N».
+            labels = d.optJSONArray("dayLabels");
         } catch (Exception ignored) {
             // Битый снапшот — покажем честное «нет плана», не падаем.
         }
@@ -68,14 +73,20 @@ public class WidgetDayPickerActivity extends Activity {
                 hint.setText("Тренировка начнётся с выбранного дня");
             }
             for (int i = start; i < end; i++) {
-                list.addView(dayButton(i, i == current));
+                list.addView(dayButton(i, i == current, dayLabelOf(labels, i)));
             }
         }
 
         cancel.setOnClickListener(v -> finish());
     }
 
-    private TextView dayButton(final int dayIndex, boolean isCurrent) {
+    /** Подпись дня из снапшота: пустая или короткий массив — прежний «День N». */
+    private static String dayLabelOf(JSONArray labels, int dayIndex) {
+        if (labels == null || dayIndex < 0 || dayIndex >= labels.length()) return "";
+        return labels.optString(dayIndex, "").trim();
+    }
+
+    private TextView dayButton(final int dayIndex, boolean isCurrent, String label) {
         TextView b = new TextView(this);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
@@ -89,8 +100,11 @@ public class WidgetDayPickerActivity extends Activity {
         b.setTextSize(14);
         b.setTypeface(Typeface.DEFAULT_BOLD);
         b.setTextColor(isCurrent ? 0xFFC9F73A : 0xFFE2ECFF);
-        b.setText("День " + (dayIndex + 1) + (isCurrent ? " · сейчас" : ""));
-        b.setContentDescription("Начать день " + (dayIndex + 1) + " плана");
+        String text = "День " + (dayIndex + 1);
+        if (!label.isEmpty()) text = text + " · " + label;
+        b.setText(text + (isCurrent ? " · сейчас" : ""));
+        b.setContentDescription("Начать день " + (dayIndex + 1) + " плана"
+                + (label.isEmpty() ? "" : ": " + label));
         b.setOnClickListener(new View.OnClickListener() {
             @Override
             public void onClick(View v) {

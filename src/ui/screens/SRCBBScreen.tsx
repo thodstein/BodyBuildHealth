@@ -2581,6 +2581,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         coef: e.coef,
         mnosz: e.mnosz,
         group: e.group,
+        ...((e as any).warmupActivator === true ? { warmupActivator: true } : {}),
+        ...(Number.isFinite(Number((e as any).restSec)) && Number((e as any).restSec) > 0
+          ? { restSec: Math.round(Number((e as any).restSec)) }
+          : {}),
       })),
     }));
   }, [effectiveSrc, srcWeek, tempoAdjust]);
@@ -2626,6 +2630,16 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             name: exName,
             muscleGroup: e.muscle,
             targetSets,
+            // Флаг активатора обязан доехать до плеера: без него разминочная
+            // строка логируется как рабочий подход (и сдвигает индексы сессии).
+            ...((e as any).warmupActivator === true ? { warmupActivator: true } : {}),
+            ...(Number.isFinite(Number((e as any).restSec)) && Number((e as any).restSec) > 0
+              ? { restSec: Math.round(Number((e as any).restSec)) }
+              : {}),
+            ...((e as any).bodyweight === true ? { bodyweight: true } : {}),
+            ...(typeof (e as any).notes === 'string' && (e as any).notes
+              ? { notes: String((e as any).notes).slice(0, 200) }
+              : {}),
             // §8: суперсет — это блок A1→B1, а не бейдж на разнесённых упражнениях.
             // Раньше поля терялись при выдаче в плеер; теперь доезжают (и порядок
             // собирается arrangeSupersetBlocks, чтобы пара была рядом).

@@ -32,13 +32,16 @@ vi.mock('../../../native/widget-sync', () => ({
 }));
 
 // Уведомление об отдыхе: тест проверяет только контракт вызова (id/тексты),
-// системный планировщик в jsdom не нужен.
+// системный планировщик в jsdom не нужен. Разрешения подменяются по тестам:
+// по умолчанию — web (unsupported), чтобы баннер не появлялся.
 vi.mock('../../../../core/native-bridge', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/native-bridge')>();
   return {
     ...actual,
     scheduleLocalNotificationAt: vi.fn(async () => true),
     cancelLocalNotification: vi.fn(async () => true),
+    restAlarmStatus: vi.fn(async () => ({ permission: 'unsupported', exact: 'unknown' })),
+    openRestAlarmSettings: vi.fn(async () => true),
   };
 });
 
@@ -86,6 +89,10 @@ beforeEach(() => {
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.spyOn(StrengthDiary.prototype, 'getLastSession').mockResolvedValue(null);
+  // Разрешения уведомлений — web по умолчанию (баннера нет); тесты баннера
+  // переопределяют статус явно.
+  vi.mocked(nativeBridge.restAlarmStatus).mockResolvedValue({ permission: 'unsupported', exact: 'unknown' });
+  vi.mocked(nativeBridge.openRestAlarmSettings).mockResolvedValue(true);
 });
 
 afterEach(() => {
@@ -635,6 +642,18 @@ describe('SessionPlayer — удаление подхода', () => {
   });
 });
 
+describe('SessionPlayer — контент-видимость упражнений', () => {
+  it('свёрнутые блоки отдают отрисовку браузеру (content-visibility:auto)', () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    const block = container.querySelector('[data-pl="ex-block"]') as HTMLElement;
+    expect(block).not.toBeNull();
+    const value = block.style.getPropertyValue('content-visibility') || (block.style as any).contentVisibility;
+    expect(value).toBe('auto');
+    unmount();
+  });
+});
+
 describe('SessionPlayer — замена упражнения', () => {
   const pickDumbbell = (container: HTMLElement) => {
     fireEvent.click(container.querySelector('[data-act="swap-exercise"]') as HTMLElement);
@@ -672,11 +691,46 @@ describe('SessionPlayer — замена упражнения', () => {
     expect(active?.exercises?.[0]?.exerciseName).toBe('Жим гантелей лёжа');
     expect(active?.exercises?.[0]?.sets.map((s: { setNumber: number }) => s.setNumber)).toEqual([1, 2]);
 
-    // После записанных подходов замена/откат запрещены: переименование
-    // переатрибутировало бы e1RM/PR/объём другому движению.
+    // После записанных подходов замена по-прежнему доступна (старые подходы
+    // останутся под плановым именем), но откат уже нельзя: он переатрибутировал бы
+    // e1RM/PR/объём другому движению.
     const swapBtn = container.querySelector('[data-act="swap-exercise"]') as HTMLButtonElement;
-    expect(swapBtn.disabled).toBe(true);
-    expect(swapBtn.getAttribute('title')).toContain('до первого');
+    expect(swapBtn.disabled).toBe(false);
+    fireEvent.click(swapBtn);
+    expect((container.querySelector('[data-act="swap-revert"]') as HTMLButtonElement).disabled).toBe(true);
+    unmount();
+  });
+
+  it('замена после записанных подходов: старая работа остаётся под плановым именем', () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    fireEvent.click(btn(container, 'OK')!);
+
+    pickDumbbell(container);
+
+    let active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    const bench = active?.exercises?.find((e: { exerciseName: string }) => e.exerciseName === 'Жим штанги лёжа');
+    const db = active?.exercises?.find((e: { exerciseName: string }) => e.exerciseName === 'Жим гантелей лёжа');
+    // 2 подхода остались у штанги, замена — отдельная запись без подходов.
+    expect(bench?.sets).toHaveLength(2);
+    expect(bench?.totalVolume).toBe(80 * 8 + 82.5 * 8);
+    expect(db?.sets).toHaveLength(0);
+    expect(active?.swaps?.[0]).toMatchObject({ from: 'Жим штанги лёжа', to: 'Жим гантелей лёжа' });
+    expect(container.textContent).toContain('Ранее записано: 2 подх.');
+
+    // Новый подход пишется уже в замену, старые не переезжают.
+    fireEvent.click(btn(container, 'OK')!);
+    active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(
+      active?.exercises?.find((e: { exerciseName: string }) => e.exerciseName === 'Жим штанги лёжа')?.sets,
+    ).toHaveLength(2);
+    expect(
+      active?.exercises?.find((e: { exerciseName: string }) => e.exerciseName === 'Жим гантелей лёжа')?.sets,
+    ).toHaveLength(1);
+    // Откат заблокирован: на замене уже есть подход.
+    fireEvent.click(container.querySelector('[data-act="swap-exercise"]') as HTMLElement);
+    expect((container.querySelector('[data-act="swap-revert"]') as HTMLButtonElement).disabled).toBe(true);
     unmount();
   });
 
@@ -756,6 +810,7 @@ describe('SessionPlayer — заметка к подходу', () => {
             reps: 8,
             rir: 2,
             notes: 'пояс потуже',
+            queueId: 'relay-1',
             handled: false,
           },
         }),
@@ -763,6 +818,10 @@ describe('SessionPlayer — заметка к подходу', () => {
     });
     expect(JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null')?.exercises?.[0]?.sets?.[0]?.notes).toBe(
       'пояс потуже',
+    );
+    // queueId реле сохраняется: повторный drain после kill не задвоит сет.
+    expect(JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null')?.exercises?.[0]?.sets?.[0]?.queueId).toBe(
+      'relay-1',
     );
 
     fireEvent.click(container.querySelector('[data-act="edit-set"]') as HTMLElement);
@@ -774,6 +833,8 @@ describe('SessionPlayer — заметка к подходу', () => {
     const active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
     expect(active?.exercises?.[0]?.sets?.[0]?.weightKg).toBe(85);
     expect(active?.exercises?.[0]?.sets?.[0]?.notes).toBe('пояс потуже');
+    // Правка веса не снимает идемпотентность виджет-очереди.
+    expect(active?.exercises?.[0]?.sets?.[0]?.queueId).toBe('relay-1');
     unmount();
   });
 });
@@ -839,5 +900,85 @@ describe('SessionPlayer — уведомление об окончании от�
       );
     });
     unmount();
+  });
+});
+
+describe('SessionPlayer — баннер уведомлений об отдыхе', () => {
+  it('denied: баннер виден, настройки открываются, dismiss скрывает', async () => {
+    vi.mocked(nativeBridge.restAlarmStatus).mockResolvedValue({ permission: 'denied', exact: 'unknown' });
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+
+    await vi.waitFor(() => {
+      expect(container.querySelector('[data-session="rest-alarm-banner"]')).not.toBeNull();
+    });
+    expect(container.textContent).toContain('Уведомления об отдыхе выключены');
+
+    fireEvent.click(container.querySelector('[data-act="rest-alarm-settings"]') as HTMLElement);
+    expect(nativeBridge.openRestAlarmSettings).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(container.querySelector('[data-act="rest-alarm-dismiss"]') as HTMLElement);
+    expect(container.querySelector('[data-session="rest-alarm-banner"]')).toBeNull();
+    unmount();
+  });
+
+  it('granted + точные будильники: баннера нет', async () => {
+    vi.mocked(nativeBridge.restAlarmStatus).mockResolvedValue({ permission: 'granted', exact: 'granted' });
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.querySelector('[data-session="rest-alarm-banner"]')).toBeNull();
+    unmount();
+  });
+
+  it('web (unsupported): баннера нет', async () => {
+    vi.mocked(nativeBridge.restAlarmStatus).mockResolvedValue({ permission: 'unsupported', exact: 'unknown' });
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    await act(async () => {
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(container.querySelector('[data-session="rest-alarm-banner"]')).toBeNull();
+    unmount();
+  });
+});
+
+describe('SessionPlayer — отдых после kill WebView', () => {
+  it('резервные часы отдыха восстанавливают таймер и заново ставят уведомление 8801', async () => {
+    const first = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(first.container);
+    fireEvent.click(btn(first.container, 'OK')!);
+
+    // Отдых идёт и записан в оба ключа: основной и сессионный резервный.
+    const restClock = JSON.parse(localStorage.getItem('he_workout_rest_clock_v1') || 'null');
+    expect(restClock?.running).toBe(true);
+    expect(restClock?.endAt).toBeGreaterThan(Date.now());
+    const sessionId = loadActiveSession()?.sessionId;
+    expect(restClock?.sessionId).toBe(sessionId);
+
+    // Очистка storage потеряла основной ключ, живая сессия и часы сессии остались.
+    localStorage.removeItem('he_workout_rest_timer_v1');
+    vi.mocked(nativeBridge.scheduleLocalNotificationAt).mockClear();
+    first.unmount();
+
+    const second = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    fireEvent.click(second.container.querySelector('[data-act="resume-go"]') as HTMLElement);
+
+    // Отдых не начался заново/не пропал: виден остаток и кнопка пропуска.
+    expect(second.container.querySelector('[data-session="rest-strip"]')).not.toBeNull();
+    expect(second.container.textContent).toContain('Пропустить');
+    await vi.waitFor(() => {
+      expect(nativeBridge.scheduleLocalNotificationAt).toHaveBeenCalledWith(
+        8801,
+        'Отдых закончен',
+        'Можно приступать к следующему подходу',
+        expect.any(Number),
+      );
+    });
+    second.unmount();
   });
 });

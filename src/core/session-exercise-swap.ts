@@ -11,8 +11,10 @@
  */
 import type { SessionExerciseSwap, WorkoutExercise, WorkoutSession } from '../engines/workout-logger.engine';
 
-/** Сколько замен держим в одной сессии: страховка от неограниченного роста JSON. */
-export const MAX_SESSION_SWAPS = 30;
+/** Сколько замен держим в одной сессии: страховка от неограниченного роста JSON.
+ *  200 — с запасом: реальная тренировка не меняет упражнение 200 раз, а кап не
+ *  должен вытеснять запись, у которой уже есть подходы. */
+export const MAX_SESSION_SWAPS = 200;
 
 /** Плановое (исходное) упражнение: по `name` строится ключ отката `from`. */
 export interface SessionSwapOriginal {
@@ -100,7 +102,8 @@ export function swapSessionExercise(
 
   const exercises = session.exercises.slice();
   const existing = exercises[idx];
-  if (existing) {
+  const existingHasSets = !!existing && (existing.sets || []).length > 0;
+  if (existing && !existingHasSets) {
     exercises[idx] = {
       ...existing,
       exerciseId: targetId,
@@ -108,6 +111,34 @@ export function swapSessionExercise(
       muscleGroup: muscleGroup ?? existing.muscleGroup,
       pattern: pattern ?? existing.pattern,
     };
+  } else if (existing) {
+    // Подходы уже записаны: переименование переатрибутировало бы их другому
+    // движению. Оставляем их под плановым именем и добавляем замену отдельной
+    // записью — дневник честно сохранит обе работы.
+    const targetIdx = exercises.findIndex((e) => normName(e.exerciseName) === normName(to));
+    if (targetIdx >= 0) {
+      const t = exercises[targetIdx];
+      if ((t.sets || []).length === 0) {
+        exercises[targetIdx] = {
+          ...t,
+          exerciseId: targetId,
+          muscleGroup: muscleGroup ?? t.muscleGroup,
+          pattern: pattern ?? t.pattern,
+        };
+      }
+    } else {
+      exercises.push({
+        exerciseId: targetId,
+        exerciseName: to,
+        pattern: pattern || '',
+        muscleGroup: muscleGroup || '',
+        order: exercises.length,
+        sets: [],
+        totalVolume: 0,
+        best1RM: 0,
+        avgRPE: 0,
+      });
+    }
   } else {
     const added: WorkoutExercise = {
       exerciseId: targetId,
@@ -147,19 +178,42 @@ export function revertSessionExercise(
 
   const exercises = session.exercises.slice();
   const existing = exercises[idx];
-  if (existing) {
-    exercises[idx] = {
-      ...existing,
-      exerciseId: cleanName(original?.id) || from,
-      exerciseName: from,
-      ...(typeof original?.muscleGroup === 'string' && original.muscleGroup
-        ? { muscleGroup: original.muscleGroup }
-        : {}),
-      ...(typeof original?.pattern === 'string' && original.pattern ? { pattern: original.pattern } : {}),
-    };
+  // Подходы на замене уже записаны: вернуть имя нельзя без переатрибуции.
+  if (existing && (existing.sets || []).length > 0) return session;
+
+  const planIdx = exercises.findIndex((e) => normName(e.exerciseName) === normName(from));
+  if (planIdx >= 0 && planIdx !== idx) {
+    // Замена добавлена отдельной записью (подходы остались под плановым именем):
+    // снимаем пустую запись замены и восстанавливаем плановое упражнение.
+    exercises.splice(idx, 1);
+    const p = planIdx > idx ? planIdx - 1 : planIdx;
+    exercises[p] = applyOriginalFields(exercises[p], original, from);
+  } else if (existing) {
+    // Упражнение было переименовано на месте — возвращаем плановые поля.
+    exercises[idx] = applyOriginalFields(existing, original, from);
   }
   const swaps = validSwaps(session).filter((sw) => sw.from !== from);
   return withSwaps({ ...session, exercises }, swaps);
+}
+
+function applyOriginalFields(ex: WorkoutExercise, original: SessionSwapOriginal, from: string): WorkoutExercise {
+  return {
+    ...ex,
+    exerciseId: cleanName(original?.id) || from,
+    exerciseName: from,
+    ...(typeof original?.muscleGroup === 'string' && original.muscleGroup ? { muscleGroup: original.muscleGroup } : {}),
+    ...(typeof original?.pattern === 'string' && original.pattern ? { pattern: original.pattern } : {}),
+  };
+}
+
+/** Ключ сравнения имён: регистр/ё/пунктуация не должны плодить дубли. */
+function normName(value: unknown): string {
+  return String(value ?? '')
+    .trim()
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s+/g, ' ')
+    .replace(/[.,;:()[\]"'`«»]/g, '');
 }
 
 /** Запись замены для планового имени (последняя, если в старых данных их несколько). */

@@ -122,3 +122,120 @@ export function elapsedFromSessionClock(clock: PersistedSessionClock | null, now
   if (localIsoDate(new Date(clock.runningSince)) !== localIsoDate(new Date(now))) return Math.floor(base);
   return Math.floor(base + Math.max(0, (now - clock.runningSince) / 1000));
 }
+
+/* ------------------------------------------------------------------ */
+/* Таймер отдыха: резервная копия рядом с часами сессии                */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Зачем второй ключ: `he_workout_rest_timer_v1` — старый формат, его могли
+ * потерять (очистка storage, миграция). Тогда после kill отдых начинался заново,
+ * хотя тренировка шла. Здесь тот же остаток, привязанный к sessionId: основной
+ * ключ важнее, этот — fallback при восстановлении.
+ */
+export const REST_CLOCK_KEY = 'he_workout_rest_clock_v1';
+
+export interface PersistedRestClock {
+  sessionId: string;
+  /** Абсолютный конец отдыха (ms); 0 — таймер стоит/пауза. */
+  endAt: number;
+  /** Полная длительность отдыха, сек. */
+  totalSec: number;
+  /** Остаток на паузе, сек. */
+  pausedSec: number;
+  /** Индекс упражнения, к которому относится отдых. */
+  timerExIdx: number;
+  /** Надбавка «+15» за сессию, сек. */
+  restAddSec: number;
+  running: boolean;
+  savedAt: number;
+  date: string;
+}
+
+function cleanSec(value: unknown): number {
+  const n = Number(value);
+  return Number.isFinite(n) && n > 0 ? Math.min(86400, Math.round(n)) : 0;
+}
+
+export function readRestClock(sessionId?: string | null): PersistedRestClock | null {
+  if (!sessionId) return null;
+  const store = storage();
+  if (!store) return null;
+  try {
+    const raw = store.getItem(REST_CLOCK_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<PersistedRestClock> | null;
+    if (!parsed || parsed.sessionId !== sessionId) return null;
+    const endAt = Number(parsed.endAt);
+    const savedAt = Number(parsed.savedAt);
+    return {
+      sessionId: String(parsed.sessionId),
+      endAt: Number.isFinite(endAt) && endAt > 0 ? endAt : 0,
+      totalSec: cleanSec(parsed.totalSec),
+      pausedSec: cleanSec(parsed.pausedSec),
+      timerExIdx: Number.isFinite(Number(parsed.timerExIdx)) ? Math.trunc(Number(parsed.timerExIdx)) : -1,
+      restAddSec: cleanSec(parsed.restAddSec),
+      running: parsed.running === true,
+      savedAt: Number.isFinite(savedAt) && savedAt > 0 ? savedAt : 0,
+      date: isIsoDate(parsed.date) ? String(parsed.date) : '',
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function writeRestClock(input: {
+  sessionId: string;
+  endAt?: number;
+  totalSec?: number;
+  pausedSec?: number;
+  timerExIdx?: number;
+  restAddSec?: number;
+  running?: boolean;
+  date?: string;
+  now?: number;
+}): boolean {
+  if (!input?.sessionId) return false;
+  const store = storage();
+  if (!store) return false;
+  try {
+    const endAt = Number(input.endAt);
+    const payload: PersistedRestClock = {
+      sessionId: String(input.sessionId),
+      endAt: Number.isFinite(endAt) && endAt > 0 ? Math.round(endAt) : 0,
+      totalSec: cleanSec(input.totalSec),
+      pausedSec: cleanSec(input.pausedSec),
+      timerExIdx: Number.isFinite(Number(input.timerExIdx)) ? Math.trunc(Number(input.timerExIdx)) : -1,
+      restAddSec: cleanSec(input.restAddSec),
+      running: input.running === true,
+      savedAt: Number(input.now) || Date.now(),
+      date: isIsoDate(input.date) ? String(input.date) : '',
+    };
+    store.setItem(REST_CLOCK_KEY, JSON.stringify(payload));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Снять резервный отдых, только если он принадлежит этой сессии. */
+export function clearRestClock(sessionId?: string | null): void {
+  const store = storage();
+  if (!store) return;
+  try {
+    if (sessionId) {
+      const current = readRestClock(sessionId);
+      if (!current) return;
+    }
+    store.removeItem(REST_CLOCK_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+/** Остаток отдыха из резервной копии: running → endAt - now, пауза → pausedSec. */
+export function restRemainingFromClock(clock: PersistedRestClock | null, now = Date.now()): number {
+  if (!clock) return 0;
+  if (clock.running && clock.endAt > 0) return Math.max(0, Math.ceil((clock.endAt - now) / 1000));
+  return Math.max(0, Math.round(clock.pausedSec));
+}

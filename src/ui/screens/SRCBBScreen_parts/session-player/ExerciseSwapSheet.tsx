@@ -38,6 +38,8 @@ export interface ExerciseSwapSheetProps {
   taken?: string[];
   /** Текущая замена (если есть) — по ней показываем «Вернуть исходное». */
   swappedTo?: string;
+  /** На замене уже есть подходы: возврат заблокирован (нельзя переатрибутировать). */
+  revertLocked?: boolean;
   onPick: (pick: ExerciseSwapPick) => void;
   onRevert: () => void;
   onCancel: () => void;
@@ -86,6 +88,7 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
   group,
   taken,
   swappedTo,
+  revertLocked,
   onPick,
   onRevert,
   onCancel,
@@ -161,6 +164,8 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
           type="button"
           data-act="swap-revert"
           onClick={onRevert}
+          disabled={revertLocked}
+          title={revertLocked ? 'На замене уже есть подходы — вернуть имя нельзя' : undefined}
           style={{
             ...rowStyle,
             marginTop: 8,
@@ -168,6 +173,8 @@ export const ExerciseSwapSheet: React.FC<ExerciseSwapSheetProps> = ({
             border: '1px solid rgba(255,255,255,0.14)',
             color: 'var(--accent)',
             fontWeight: 700,
+            opacity: revertLocked ? 0.45 : 1,
+            cursor: revertLocked ? 'not-allowed' : 'pointer',
           }}
         >
           ↩ Вернуть исходное: {original}

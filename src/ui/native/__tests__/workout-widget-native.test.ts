@@ -26,6 +26,18 @@ function between(src: string, from: string, to: string): string {
   return src.slice(start, end);
 }
 
+/**
+ * Каждый `WidgetStore.enqueue(<receiver>, item)` обязан стоять в условии отказа:
+ * иначе виджет/редактор нарисует «добавлено», которого нет в очереди.
+ */
+function expectEnqueueChecked(src: string, receiver: string) {
+  const call = `WidgetStore.enqueue(${receiver}, item)`;
+  const total = src.split(call).length - 1;
+  const checked = src.split(`${call} < 0`).length - 1;
+  expect(total, `${call}: вызов не найден`).toBeGreaterThan(0);
+  expect(checked, `${call}: отказ не проверяется`).toBe(total);
+}
+
 describe('нативный виджет «Проведение»: отдельная очередь тренировки', () => {
   const store = read('WidgetStore.java');
   const provider = read('WorkoutWidgetProvider.java');
@@ -48,11 +60,12 @@ describe('нативный виджет «Проведение»: отдельн
     expect(enqueue).toContain('pushToQueue(ctx, KEY_WORKOUT_QUEUE, item, 200)');
 
     // Drain тренировки read-only: элементы остаются до ack (kill между drain и
-    // записью в localStorage больше не теряет подход).
+    // записью в localStorage больше не теряет подход). Граница — следующий метод:
+    // `takeWorkoutQueue` ниже намеренно остаётся destructive-совместимостью.
     const drain = between(
       store,
       'public static JSONArray drainWorkoutQueue',
-      'public static JSONArray ackWorkoutQueue',
+      'public static JSONArray takeWorkoutQueue',
     );
     expect(drain).toContain('readQueue(ctx, KEY_WORKOUT_QUEUE)');
     expect(drain).not.toContain('takeQueue');
@@ -396,5 +409,95 @@ describe('доступность кнопок живого виджета', () =
     expect(provider).toContain('v.setContentDescription(R.id.w_wo_action');
     expect(provider).toContain('v.setContentDescription(R.id.w_wo_open');
     expect(provider).toContain('Завершить тренировку — откроется подтверждение');
+  });
+});
+
+describe('названия дней плана в пикере', () => {
+  const bridge = read('WidgetBridgePlugin.java');
+  const picker = read('WidgetDayPickerActivity.java');
+  const layout = readMain('res/layout/activity_widget_day_picker.xml');
+
+  it('syncWorkout кладёт dayLabels в workout_json: до 200 подписей по 40 символов', () => {
+    const sync = between(bridge, 'public void syncWorkout', 'public void queueNutrition');
+    expect(sync).toContain('call.getArray("dayLabels")');
+    expect(sync).toContain('obj.put("dayLabels", cleanDayLabels(');
+
+    const clean = between(bridge, 'private static JSONArray cleanDayLabels', 'private static final Pattern ISO_DATE');
+    expect(clean).toContain('out.length() < 200');
+    expect(clean).toContain('clip((String) value, 40)');
+    // Битый/пустой вход — пустой массив, а не отказ всего syncWorkout.
+    expect(clean).toContain('return new JSONArray();');
+  });
+
+  it('диалог читает optJSONArray и показывает label в тексте и contentDescription', () => {
+    expect(picker).toContain('d.optJSONArray("dayLabels")');
+    const button = between(picker, 'private TextView dayButton', 'private void pickDay');
+    expect(button).toContain('!label.isEmpty()');
+    expect(button).toContain('" · " + label');
+    expect(button).toContain('" · сейчас"');
+    expect(button).toContain('setContentDescription(');
+    expect(button).toContain('+ label');
+    // Окно вокруг текущего дня не сузилось.
+    expect(picker).toContain('MAX_DAYS = 6');
+  });
+
+  it('w_dp_cancel остаётся тап-таргетом >= 48dp', () => {
+    expectTapTarget(layout, 'w_dp_cancel');
+  });
+});
+
+describe('отказ записи в очередь не выглядит успехом', () => {
+  const providers = ['CalendarWidgetProvider.java', 'NutritionWidgetProvider.java', 'WaterQuickWidgetProvider.java'];
+
+  it('редактор быстрого добавления проверяет enqueue до оптимистичных методов', () => {
+    const quickAdd = read('WidgetQuickAddActivity.java');
+    expectEnqueueChecked(quickAdd, 'this');
+    // Пять путей: еда, правка порции, вода, задача, заметка.
+    expect(quickAdd.match(/WidgetStore\.enqueue\(this, item\) < 0/g)?.length).toBe(5);
+    expect(quickAdd).toContain('Не удалось сохранить: очередь переполнена');
+  });
+
+  it('провайдеры календаря/питания/воды проверяют enqueue с Context', () => {
+    for (const file of providers) {
+      const src = read(file);
+      expectEnqueueChecked(src, 'context');
+      expect(src).toContain('Toast.makeText(context, "Не удалось');
+      // Ни одного «голого» enqueue: результат обязан попасть в условие.
+      expect(src).not.toMatch(/^\s*WidgetStore\.enqueue\(context, item\);/m);
+    }
+  });
+
+  it('Quick Settings тайл при отказе не обновляет UI и не показывает успех', () => {
+    const tile = readApp('WaterTileService.java');
+    expect(tile).toContain('queued = WidgetStore.enqueue(this, item)');
+    expect(tile).toContain('if (queued < 0) return;');
+    expect(tile).not.toMatch(/^\s*WidgetStore\.enqueue\(this, item\);/m);
+  });
+});
+
+describe('переполнение очередей — явный отказ', () => {
+  const store = read('WidgetStore.java');
+  const push = between(
+    store,
+    'private static int pushToQueue(Context ctx, String key, JSONObject item, int cap)',
+    'private static JSONArray takeQueue',
+  );
+
+  it('pushToQueue не вытесняет старый элемент, а возвращает -2', () => {
+    expect(push).toContain('if (arr.length() >= cap) return -2;');
+    expect(push).not.toContain('remove(0)');
+    expect(push).not.toContain('while (arr.length()');
+  });
+
+  it('лимиты очередей сохранены: питание 50, тренировка 200', () => {
+    expect(store).toContain('return pushToQueue(ctx, key, item, 50);');
+    expect(store).toContain('pushToQueue(ctx, KEY_WORKOUT_QUEUE, item, 200)');
+  });
+
+  it('enqueue и enqueueWorkout возвращают код pushToQueue как есть', () => {
+    const food = between(store, 'public static int enqueue(Context ctx', 'public static JSONArray drainQueue');
+    expect(food).toContain('return pushToQueue(ctx, KEY_QUEUE, item);');
+    const workout = between(store, 'public static int enqueueWorkout', 'public static JSONArray drainWorkoutQueue');
+    expect(workout).toContain('return pushToQueue(ctx, KEY_WORKOUT_QUEUE, item, 200);');
   });
 });

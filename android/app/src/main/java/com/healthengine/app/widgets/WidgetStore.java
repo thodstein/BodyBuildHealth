@@ -128,11 +128,14 @@ public final class WidgetStore {
     private static int pushToQueue(Context ctx, String key, JSONObject item, int cap) {
         synchronized (QUEUE_LOCK) {
             JSONArray arr = readQueue(ctx, key);
+            // Переполнение — явный отказ (-2), а не тихая потеря: старый элемент
+            // не вытесняем и новый не добавляем. Вызывающий по `<0` показывает
+            // ошибку вместо «добавлено», иначе запись исчезала бы при drain.
+            if (arr.length() >= cap) return -2;
             arr.put(item);
-            while (arr.length() > cap) arr.remove(0);
             // commit(), не apply(): hard kill сразу после тапа «＋» не должен терять
             // элемент, который виджет уже показал как записанный. Очередь тренировки
-            // живёт до ack, поэтому её потолок выше (50 терял самый старый подход).
+            // живёт до ack, поэтому её потолок выше.
             // Отказ записи возвращаем как -1: вызывающий не должен рисовать
             // оптимистичный «подход», которого нет на диске.
             boolean ok = prefs(ctx).edit().putString(key, arr.toString()).commit();
@@ -219,6 +222,15 @@ public final class WidgetStore {
             }
             return arr;
         }
+    }
+
+    /**
+     * Старый контракт для смешанной сборки (старый JS без ack): забрать очередь
+     * тренировки с удалением. Новый JS всегда просит readOnly — иначе повторный
+     * синк применял бы те же подходы второй раз.
+     */
+    public static JSONArray takeWorkoutQueue(Context ctx) {
+        return takeQueue(ctx, KEY_WORKOUT_QUEUE);
     }
 
     /**

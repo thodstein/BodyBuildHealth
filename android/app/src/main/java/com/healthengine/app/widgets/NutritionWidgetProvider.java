@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
+import android.widget.Toast;
 
 import com.healthengine.app.R;
 
@@ -95,7 +96,11 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 item.put("type", "water_remove");
                 item.put("ml", ml);
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueue(context, item);
+                if (WidgetStore.enqueue(context, item) < 0) {
+                    Toast.makeText(context, "Не удалось записать воду: очередь переполнена",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 optimisticWater(context, -ml);
                 updateAll(context);
                 try {
@@ -137,7 +142,11 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 item.put("type", "water");
                 item.put("ml", ml);
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueue(context, item);
+                if (WidgetStore.enqueue(context, item) < 0) {
+                    Toast.makeText(context, "Не удалось записать воду: очередь переполнена",
+                            Toast.LENGTH_SHORT).show();
+                    return;
+                }
                 optimisticWater(context, ml);
                 updateAll(context);
                 try {
@@ -499,7 +508,13 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
                 item.put("index", index);
             }
             item.put("ts", System.currentTimeMillis());
-            WidgetStore.enqueue(context, item);
+            // Отказ записи — не «убрали»: не трогаем круги и lastFood, иначе
+            // виджет покажет удаление, которого JS не применит.
+            if (WidgetStore.enqueue(context, item) < 0) {
+                Toast.makeText(context, "Не удалось убрать запись: очередь переполнена",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
 
             if (addressed) {
                 // Точечно: снимаем ровно ту строку, которую обещала кнопка.
@@ -563,7 +578,11 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             String foodId = q.optString("foodId", "").trim();
             if (!foodId.isEmpty()) item.put("foodId", foodId);
             item.put("ts", System.currentTimeMillis());
-            WidgetStore.enqueue(context, item);
+            if (WidgetStore.enqueue(context, item) < 0) {
+                Toast.makeText(context, "Не удалось добавить еду: очередь переполнена",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
             optimisticFood(context, name, meal, kcal, p, f, c, qty);
             updateAll(context);
         } catch (Exception ignored) {}
@@ -590,7 +609,11 @@ public class NutritionWidgetProvider extends AppWidgetProvider {
             item.put("meal", meal);
             item.put("index", index);
             item.put("ts", System.currentTimeMillis());
-            WidgetStore.enqueue(context, item);
+            if (WidgetStore.enqueue(context, item) < 0) {
+                Toast.makeText(context, "Не удалось убрать запись: очередь переполнена",
+                        Toast.LENGTH_SHORT).show();
+                return;
+            }
             optimisticRemoveItem(context, date, meal, index);
             if (widgetId != AppWidgetManager.INVALID_APPWIDGET_ID) updateWidget(context, widgetId);
             else updateAll(context);

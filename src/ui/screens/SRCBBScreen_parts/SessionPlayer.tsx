@@ -75,7 +75,7 @@ import { MobilitySessionPanel, MobilityPostPanel } from './MobilitySessionPanel'
 import { PlateCalcTab } from '../TrainingScreen_parts/PlateCalcTab';
 import { techniqueLabel, techniqueChainParts } from '../TrainingScreen_parts/bb-technique-display';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
-import { isNativeApp } from '../../../core/app-platform';
+import { isNativeApp, isCapacitorNative } from '../../../core/app-platform';
 import {
   CARD as TRAIN_CARD,
   SMALL as TRAIN_SMALL,
@@ -110,9 +110,13 @@ import { ruCount, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../../../engines/
 import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
 import { writeActivePlanDay, clearActivePlanDay } from '../../../core/active-plan-day';
 import {
+  clearRestClock,
   clearSessionClock,
   elapsedFromSessionClock,
+  readRestClock,
   readSessionClock,
+  restRemainingFromClock,
+  writeRestClock,
   writeSessionClock,
 } from '../../../core/session-clock-store';
 import { SetNumberField } from './session-player/SetNumberField';
@@ -137,7 +141,13 @@ import { pushWorkoutAndTrainingWidgets } from './session-player/widget-push';
 import { SetNoteField } from './session-player/SetNoteField';
 import { ExerciseSwapSheet, type ExerciseSwapPick } from './session-player/ExerciseSwapSheet';
 import { swapSessionExercise, revertSessionExercise, swapTargetFor } from '../../../core/session-exercise-swap';
-import { cancelLocalNotification, scheduleLocalNotificationAt } from '../../../core/native-bridge';
+import {
+  cancelLocalNotification,
+  openRestAlarmSettings,
+  restAlarmStatus,
+  scheduleLocalNotificationAt,
+} from '../../../core/native-bridge';
+import { RestAlarmBanner, type RestAlarmIssue } from './session-player/RestAlarmBanner';
 
 // Фаза 3: карточки/кнопки/поля — из единого кита training-ui.
 const CARD = TRAIN_CARD;
@@ -340,6 +350,7 @@ const loadResumeDraft = (): ActiveSession | null => {
     clearActiveSession(s.sessionId);
     clearActivePlanDay(s.sessionId);
     clearSessionClock(s.sessionId);
+    clearRestClock(s.sessionId);
     return null;
   } catch {
     return null;
@@ -556,17 +567,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   // предзаполнение весов из прошлой тренировки → весь день выглядел выполненным,
   // ни один подход не открывался, а «Все подходы записаны» закрывал сессию
   // без сохранения (P0-2). Теперь подсказка живёт в отдельном prefill.
-  const loggedSet = useMemo(() => {
-    const map: Record<string, true> = {};
-    (session?.exercises || []).forEach((ex, ei) => {
-      (ex.sets || []).forEach((st, i) => {
-        const sn = Number(st.setNumber);
-        const setNumber = Number.isFinite(sn) && sn > 0 ? sn : i + 1;
-        map[ei + '_' + (setNumber - 1)] = true;
-      });
-    });
-    return map;
-  }, [session]);
+  // Ключ — упражнение ДНЯ: активатор разминки в сессию не попадает, и индекс
+  // сессии разъезжается с днём. Маппинг — по имени (ниже, после `day`).
 
   // Что показывать в редакторе подхода: введённое/подтверждённое поверх подсказки.
   const vals = useMemo(() => (Object.keys(prefill).length ? { ...prefill, ...actual } : actual), [prefill, actual]);
@@ -684,6 +686,15 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const [restEndAt, setRestEndAt] = useState<number>(0);
   const [restPausedSec, setRestPausedSec] = useState<number>(0);
   const [restTotalSec, setRestTotalSec] = useState<number>(0);
+  // Баннер «сигнал отдыха не сработает»: проверяется на входе в основную часть.
+  // dismiss скрывает его до конца сессии (ref, а не state — чтобы эффект проверки
+  // не показывал его заново после каждого ре-рендера).
+  const [restAlarmIssue, setRestAlarmIssue] = useState<RestAlarmIssue | null>(null);
+  const restAlarmDismissedRef = useRef(false);
+  // Последнее показанное значение: проверка разрешений не должна будить рендер
+  // (и act-предупреждения в тестах) там, где баннера и так нет.
+  const restAlarmIssueRef = useRef<RestAlarmIssue | null>(null);
+  restAlarmIssueRef.current = restAlarmIssue;
   const restClock: RestClock = useMemo(
     () => ({
       running: timerRunning,
@@ -749,7 +760,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       const endAt = Date.now() + restPausedSec * 1000;
       setRestEndAt(endAt);
       setTimerRunning(true);
-      void scheduleLocalNotificationAt(REST_NOTIFICATION_ID, REST_NOTIFICATION_TITLE, REST_NOTIFICATION_BODY, endAt);
+      scheduleRestNotification(endAt);
     }
     if (interExPausedSec > 0) {
       setInterExEndAt(Date.now() + interExPausedSec * 1000);
@@ -813,6 +824,76 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     if (!readinessToday || readinessToday.verdict.level === 'green') return plannedDay;
     return { ...plannedDay, exercises: applyReadinessToDay(plannedDay.exercises ?? [], readinessToday.verdict) };
   }, [plannedDay, readinessToday]);
+
+  /** Индекс упражнения в ЖИВОЙ сессии по фактическому имени; -1 — не найдено. */
+  const sessionIdxForName = (cur: WorkoutSession | null, name: string): number => {
+    const key = normalizeExerciseName(name);
+    if (!cur || !key) return -1;
+    return cur.exercises.findIndex((e) => normalizeExerciseName(e.exerciseName) === key);
+  };
+
+  /**
+   * Имя упражнения для показа и записи: в живой сессии оно могло быть заменено
+   * (план не меняется). Ищем по записи `swaps`, а не по индексу: активаторы
+   * разминки в сессию не попадают, и индексы день/сессия могут разъезжаться.
+   */
+  const shownNameIn = (cur: WorkoutSession | null, ex: PlayerExercise | undefined): string =>
+    (ex && swapTargetFor(cur, ex.name)?.to) || ex?.name || '';
+  const shownExerciseName = (ex: PlayerExercise | undefined, _ei?: number): string => shownNameIn(session, ex);
+
+  /**
+   * День → живая сессия. `warmupActivator` и строки вне сессии дают -1:
+   * в сессию активатор не добавляется (startMain/resume его пропускают).
+   */
+  const sessionIdxForDay = (dayIdx: number, cur: WorkoutSession | null = session): number => {
+    const ex = day?.exercises?.[dayIdx];
+    if (!ex || ex.warmupActivator) return -1;
+    return sessionIdxForName(cur, shownNameIn(cur, ex));
+  };
+
+  /**
+   * Живая сессия → день (обратный маппинг для `loggedSet`/сводок).
+   * -1 — упражнение вне плана дня (замена с отдельной записью/виджет).
+   */
+  const dayIdxForSessionIdx = (sIdx: number, cur: WorkoutSession | null = session): number => {
+    const ex = cur?.exercises?.[sIdx];
+    if (!ex || !day || !Array.isArray(day.exercises)) return -1;
+    const key = normalizeExerciseName(ex.exerciseName);
+    if (!key) return -1;
+    return day.exercises.findIndex(
+      (dex) => !dex.warmupActivator && normalizeExerciseName(shownNameIn(cur, dex)) === key,
+    );
+  };
+
+  // «Подход записан» = он реально лежит в живой сессии с этим setNumber.
+  // Раньше признаком было наличие ключа в actual, а туда же складывалось
+  // предзаполнение весов из прошлой тренировки → весь день выглядел выполненным,
+  // ни один подход не открывался, а «Все подходы записаны» закрывал сессию
+  // без сохранения (P0-2). Теперь подсказка живёт в отдельном prefill.
+  // Ключ — упражнение ДНЯ (а не индекс сессии): активатор разминки в сессию
+  // не попадает, и без обратного маппинга подход «Жима» показывался у активатора.
+  const loggedSet = useMemo(() => {
+    const map: Record<string, true> = {};
+    if (!session || !day || !Array.isArray(day.exercises)) return map;
+    session.exercises.forEach((_ex, sIdx) => {
+      const ei = dayIdxForSessionIdx(sIdx, session);
+      // Внеплановое упражнение в прогресс дня не входит.
+      if (ei < 0) return;
+      (session.exercises[sIdx].sets || []).forEach((st, i) => {
+        const sn = Number(st.setNumber);
+        const setNumber = Number.isFinite(sn) && sn > 0 ? sn : i + 1;
+        map[ei + '_' + (setNumber - 1)] = true;
+      });
+    });
+    return map;
+  }, [session, day]);
+
+  /** Плановые РАБОЧИЕ подходы дня: разминочные активаторы в объём не входят. */
+  const dayPlannedSets = (): number =>
+    (day?.exercises ?? []).reduce(
+      (n, ex) => n + (ex.warmupActivator ? 0 : Array.isArray(ex.targetSets) ? ex.targetSets.length : 0),
+      0,
+    );
   const [last, setLast] = useState<WorkoutSession | null>(() => getLastSession());
   const prs = useMemo(() => getRecentPRs(3), [done]);
   // Лучший e1RM по каждому упражнению из истории — база для «% от лучшего»
@@ -992,6 +1073,43 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     return 15;
   }, [circuitMode]);
 
+  /**
+   * Разрешения → баннер: «уведомления выключены» важнее «сигнал может опоздать».
+   * Всё в порядке (или платформа не умеет) — баннера нет.
+   */
+  const applyRestAlarmStatus = useCallback((st: { permission: string; exact: string }) => {
+    // Пользователь скрыл баннер до конца сессии — поздняя проверка его не вернёт.
+    if (restAlarmDismissedRef.current) return;
+    const next: RestAlarmIssue | null =
+      st.permission === 'denied' ? 'denied' : st.permission === 'granted' && st.exact === 'denied' ? 'inexact' : null;
+    if (restAlarmIssueRef.current === next) return;
+    restAlarmIssueRef.current = next;
+    setRestAlarmIssue(next);
+  }, []);
+
+  /**
+   * Постановка уведомления об отдыхе. `false` от планировщика = разрешение
+   * отозвано/не выдано: сигнала не будет, объясняем это баннером.
+   */
+  const scheduleRestNotification = useCallback((endAt: number) => {
+    void scheduleLocalNotificationAt(REST_NOTIFICATION_ID, REST_NOTIFICATION_TITLE, REST_NOTIFICATION_BODY, endAt).then(
+      (ok) => {
+        // Отказ планировщика = разрешение не выдано/отозвано: сигнала не будет.
+        // Вне APK планировщик всегда false — это не «denied», баннер там не нужен.
+        // Dismiss пользователя уважаем до конца сессии.
+        if (
+          ok === false &&
+          isCapacitorNative() &&
+          !restAlarmDismissedRef.current &&
+          restAlarmIssueRef.current !== 'denied'
+        ) {
+          restAlarmIssueRef.current = 'denied';
+          setRestAlarmIssue('denied');
+        }
+      },
+    );
+  }, []);
+
   const startRestTimer = useCallback(
     (ei: number, si?: number) => {
       // В режиме суперсета или круга проверяем границы КОНКРЕТНОЙ суперсет-группы (P1-22:
@@ -1016,12 +1134,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
               setRestEndAt(endAt);
               setTimerRunning(true);
               // Уведомление об окончании отдыха — в фоне (APK); web/TG — no-op.
-              void scheduleLocalNotificationAt(
-                REST_NOTIFICATION_ID,
-                REST_NOTIFICATION_TITLE,
-                REST_NOTIFICATION_BODY,
-                endAt,
-              );
+              scheduleRestNotification(endAt);
             }
             return;
           }
@@ -1036,7 +1149,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       setRestEndAt(endAt);
       setTimerRunning(true);
       // Уведомление об окончании отдыха — в фоне (APK); web/TG — no-op.
-      void scheduleLocalNotificationAt(REST_NOTIFICATION_ID, REST_NOTIFICATION_TITLE, REST_NOTIFICATION_BODY, endAt);
+      scheduleRestNotification(endAt);
       // Синхронизация виджета таймера на домашнем экране (APK) с отдыхом сессии.
       try {
         void widgetTimerCommand('preset', rest);
@@ -1044,7 +1157,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         /* web/TG no-op */
       }
     },
-    [day, getRestTime, supersetMode, circuitMode, supersetExercises, getSupersetRestTime],
+    [day, getRestTime, supersetMode, circuitMode, supersetExercises, getSupersetRestTime, scheduleRestNotification],
   );
 
   const skipRestTimer = useCallback(() => {
@@ -1064,11 +1177,11 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       const endAt = (restEndAt > 0 ? restEndAt : Date.now()) + 15000;
       setRestEndAt(endAt);
       // Продлённый отдых должен закончиться тогда же, когда и таймер в приложении.
-      void scheduleLocalNotificationAt(REST_NOTIFICATION_ID, REST_NOTIFICATION_TITLE, REST_NOTIFICATION_BODY, endAt);
+      scheduleRestNotification(endAt);
     } else {
       setRestPausedSec((v) => v + 15);
     }
-  }, [timerRunning, restEndAt]);
+  }, [timerRunning, restEndAt, scheduleRestNotification]);
 
   const startInterExTimer = useCallback((restSec: number = 120) => {
     const total = Math.max(1, Math.round(restSec));
@@ -1406,6 +1519,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setExDone({});
     setRestHistory([]);
     savedRef.current = false;
+    restAlarmDismissedRef.current = false;
+    restAlarmIssueRef.current = null;
+    setRestAlarmIssue(null);
     // старт таймера сессии
     setSessionClock({ baseSec: 0, runningSince: Date.now() });
     return true;
@@ -1456,6 +1572,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       clearActiveSession(sess.sessionId);
       clearActivePlanDay(sess.sessionId);
       clearSessionClock(sess.sessionId);
+      clearRestClock(sess.sessionId);
       try {
         localStorage.removeItem('he_workout_rest_timer_v1');
       } catch {
@@ -1532,6 +1649,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     clearActiveSession(sess.sessionId);
     clearActivePlanDay(sess.sessionId);
     clearSessionClock(sess.sessionId);
+    clearRestClock(sess.sessionId);
     try {
       localStorage.removeItem('he_workout_rest_timer_v1');
     } catch {
@@ -1554,10 +1672,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         /* ignore */
       }
     }
-    // RIR-калибровка: записываем фактические RIR по подходам
+    // RIR-калибровка: записываем фактические RIR по подходам.
+    // Активаторы в план не передаём: их нет в сохранённой сессии.
     try {
       recordSessionRIR(finished, {
-        exercises: day.exercises.map((ex) => ({ name: ex.name, targetSets: ex.targetSets })),
+        exercises: day.exercises
+          .filter((ex) => !ex.warmupActivator)
+          .map((ex) => ({ name: ex.name, targetSets: ex.targetSets })),
       });
     } catch {
       /* ignore */
@@ -1590,10 +1711,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       /* ignore */
     }
     setDonePlan(
-      day.exercises.map((ex) => ({
-        name: ex.name,
-        sets: (Array.isArray(ex.targetSets) ? ex.targetSets : []).map((t) => ({ weight: t.weight, reps: t.reps })),
-      })),
+      day.exercises
+        .filter((ex) => !ex.warmupActivator)
+        .map((ex) => ({
+          name: ex.name,
+          sets: (Array.isArray(ex.targetSets) ? ex.targetSets : []).map((t) => ({ weight: t.weight, reps: t.reps })),
+        })),
     );
     setDone(finished);
     liveSessionRef.current = null;
@@ -1699,6 +1822,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     } catch {
       /* ignore */
     }
+    clearRestClock(liveSess?.sessionId);
     setPhase('done');
   };
 
@@ -1779,6 +1903,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         if (currentExIdx >= 0 && currentExIdx < day.exercises.length) order.push(currentExIdx);
         for (let i = 0; i < day.exercises.length; i++) if (i !== currentExIdx) order.push(i);
         for (const ei of order) {
+          // Активатор разминки не логируется: хоткей не должен падать в ошибку.
+          if (day.exercises[ei]?.warmupActivator) continue;
           const sets = day.exercises[ei]?.targetSets || [];
           for (let si = 0; si < sets.length; si++) {
             if (!loggedSet[keyFor(ei, si)]) {
@@ -1801,10 +1927,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   // Живая сессия: автосейв каждого подхода (переживает закрытие приложения).
   React.useEffect(() => {
     if (phase !== 'main' || !session) return;
-    const plannedSets = (day?.exercises ?? []).reduce(
-      (s, ex) => s + (Array.isArray(ex.targetSets) ? ex.targetSets.length : 0),
-      0,
-    );
+    const plannedSets = dayPlannedSets();
     // Пустой черновик автосейв не пишет (движок вернёт false) — это не отказ
     // хранилища, поэтому баннер показываем только когда подходы уже есть.
     const hasSets = session.exercises.some((ex) => (ex.sets || []).length > 0);
@@ -1837,6 +1960,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   // Автосейв таймера отдыха живой сессии (восстановление после сворачивания).
   // Пишем только на ПЕРЕХОДАХ (старт/пауза/завершение/+15/restore), не каждый тик:
   // секунды считаются из restEndAt в момент записи.
+  // Резервная копия (`he_workout_rest_clock_v1`) привязана к sessionId: если
+  // основной ключ потеряется, «Продолжить» не начнёт отдых с нуля.
   React.useEffect(() => {
     if (phase !== 'main') return;
     const remainingSec = timerRunning
@@ -1846,6 +1971,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       localStorage.setItem(
         'he_workout_rest_timer_v1',
         JSON.stringify({
+          // sessionId: старый ключ не должен восстановить отдых ЧУЖОЙ сессии
+          // (виджет завершил тренировку, пока плеер был размонтирован).
+          sessionId: session?.sessionId || '',
           remainingSec,
           running: timerRunning,
           timerExIdx,
@@ -1856,7 +1984,45 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     } catch {
       /* ignore */
     }
-  }, [phase, timerRunning, restEndAt, restPausedSec, timerExIdx, restAddSec]);
+    writeRestClock({
+      sessionId: session?.sessionId || '',
+      endAt: timerRunning ? restEndAt : 0,
+      totalSec: restTotalSec,
+      pausedSec: timerRunning ? remainingSec : restPausedSec,
+      timerExIdx,
+      restAddSec,
+      running: timerRunning,
+      date: session?.date,
+    });
+  }, [
+    phase,
+    session?.sessionId,
+    session?.date,
+    timerRunning,
+    restEndAt,
+    restPausedSec,
+    restTotalSec,
+    timerExIdx,
+    restAddSec,
+  ]);
+
+  // Разрешения на уведомление об отдыхе проверяем на входе в основную часть:
+  // отказ = сигнал не придёт в фоне, неточные будильники = сигнал может опоздать.
+  // Dismiss пользователя уважаем до конца сессии.
+  React.useEffect(() => {
+    if (phase !== 'main' || !session || restAlarmDismissedRef.current) return;
+    let alive = true;
+    void restAlarmStatus()
+      .then((st) => {
+        if (alive && !restAlarmDismissedRef.current) applyRestAlarmStatus(st);
+      })
+      .catch(() => {
+        /* статус недоступен — молчим, это не ошибка тренировки */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [phase, session?.sessionId, applyRestAlarmStatus]);
 
   // Завершение/сброс — живой сессии нет, пульт показывает последнюю тренировку.
   React.useEffect(() => {
@@ -1886,10 +2052,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const keyFor = (ei: number, si: number) => `${ei}_${si}`;
 
   // Какое упражнение идёт сейчас: первое, где остались незаписанные подходы.
-  // Остальные в зале нужны шапкой — полный редактор у них держим свёрнутым.
+  // Активатор разминки не рабочая строка: он не открывает редактор и не ловит
+  // автоскролл (его подходы в сессию не пишутся).
   const currentExIdx = useMemo(() => {
     if (!day || !Array.isArray(day.exercises)) return -1;
-    return day.exercises.findIndex((ex, ei) => (ex.targetSets || []).some((_, si) => !loggedSet[`${ei}_${si}`]));
+    return day.exercises.findIndex(
+      (ex, ei) => !ex.warmupActivator && (ex.targetSets || []).some((_, si) => !loggedSet[`${ei}_${si}`]),
+    );
   }, [day, loggedSet]);
 
   // В зале, закрыв последний подход упражнения, экран сам едет к следующему:
@@ -1961,11 +2130,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   }, [phase, day, focusTick]);
 
   // Сколько подходов дня уже записано — для явного «всё закрыто, к заминке».
+  // Активаторы разминки в total не входят: это не рабочие подходы.
   const mainProgress = useMemo(() => {
     if (!day || !Array.isArray(day.exercises)) return { totalSets: 0, doneSets: 0 };
     let totalSets = 0;
     let doneSets = 0;
     day.exercises.forEach((ex, ei) => {
+      if (ex.warmupActivator) return;
       const sets = ex.targetSets || [];
       totalSets += sets.length;
       doneSets += sets.filter((_, si) => !!loggedSet[keyFor(ei, si)]).length;
@@ -1974,21 +2145,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   }, [day, loggedSet]);
 
   /**
-   * Имя упражнения для показа и записи: в живой сессии оно могло быть заменено
-   * (план не меняется). Ищем по записи `swaps`, а не по индексу: активаторы
-   * разминки в сессию не попадают, и индексы день/сессия могут разъезжаться.
+   * Сколько подходов уже записано у строки (по фактическому имени замены).
+   * Внеплановое упражнение в прогресс дня не входит — 0.
    */
-  const shownExerciseName = (ex: PlayerExercise | undefined, _ei?: number): string =>
-    (ex && swapTargetFor(session, ex.name)?.to) || ex?.name || '';
-
-  /** Индекс упражнения в ЖИВОЙ сессии по фактическому имени; -1 — не найдено. */
-  const sessionIdxForName = (cur: WorkoutSession | null, name: string): number => {
-    const key = normalizeExerciseName(name);
-    if (!cur || !key) return -1;
-    return cur.exercises.findIndex((e) => normalizeExerciseName(e.exerciseName) === key);
-  };
-
-  /** Сколько подходов уже записано у строки (по фактическому имени замены). */
   const rowLoggedSets = (ex: PlayerExercise): number => {
     const i = sessionIdxForName(session, shownExerciseName(ex));
     return i >= 0 ? (session!.exercises[i].sets || []).length : 0;
@@ -2025,6 +2184,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     hapticImpact('light');
     const ex = day.exercises[ei];
     if (!ex) return false;
+    // Упражнение дня → упражнение живой сессии. Активатор разминки (-1) не
+    // логируется: его подходы не входят в рабочий объём.
+    const sIdx = sessionIdxForDay(ei);
+    if (sIdx < 0) {
+      setLogError({ key: keyFor(ei, si), msg: 'Разминка не входит в рабочие подходы' });
+      return false;
+    }
     // Замена упражнения в живой сессии: подсказка/«свой вес» — по фактическому имени,
     // иначе на гантельный жим подтягивалась история штанги (и наоборот).
     const shownName = shownExerciseName(ex, ei);
@@ -2090,7 +2256,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     const enteredVal = ov ? undefined : actual[keyFor(ei, si)];
     const techTouched = enteredVal != null && Object.prototype.hasOwnProperty.call(enteredVal, 'techniqueScore');
     const enteredTech = Number(enteredVal?.techniqueScore);
-    const existingSet = (session.exercises[ei]?.sets || []).find((st) => Number(st.setNumber) === si + 1);
+    const existingSet = (session.exercises[sIdx]?.sets || []).find((st) => Number(st.setNumber) === si + 1);
     const existingTech = Number(existingSet?.techniqueScore);
     // Явный techniqueScore в override: 3..5 — поставить, 0 — снять. Иначе тап
     // «снять оценку» на уже записанном сете не смог бы стереть старую оценку.
@@ -2133,12 +2299,16 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     // сначала убираем прежнюю запись с этим setNumber, потом пишем новую.
     // (logSet всегда append — без этого двойной тап удваивал подход и объём.)
     const alreadyLogged = !!loggedSet[keyFor(ei, si)];
-    const base = alreadyLogged ? withoutSetNumber(session, ei, si + 1) : session;
+    const base = alreadyLogged ? withoutSetNumber(session, sIdx, si + 1) : session;
     const res = logSet(
       base,
-      ei,
+      sIdx,
       {
         setNumber: si + 1,
+        // Правка подхода с виджета не должна терять queueId: иначе kill до
+        // applied-ids/ack задвоил бы уже исправленный подход при повторном drain.
+        queueId: existingSet?.queueId,
+        sourceTs: existingSet?.sourceTs,
         weightKg: a.weight,
         bodyweight: effectiveBodyweight(ex, t.weight) && !(Number(a.weight) > 0),
         reps: a.reps,
@@ -2225,13 +2395,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const deleteSet = (ei: number, si: number) => {
     const cur = liveSessionRef.current ?? session;
     if (!cur || !day || !Array.isArray(day.exercises)) return;
+    const sIdx = sessionIdxForDay(ei, cur);
+    // Активатор/внеплановое — удалять нечего: в сессии этой строки нет.
+    if (sIdx < 0) return;
     const k = keyFor(ei, si);
     hapticImpact('medium');
-    const next = withoutSetNumber(cur, ei, si + 1);
-    const dayPlanned = day.exercises.reduce(
-      (n, ex) => n + (Array.isArray(ex.targetSets) ? ex.targetSets.length : 0),
-      0,
-    );
+    const next = withoutSetNumber(cur, sIdx, si + 1);
+    const dayPlanned = dayPlannedSets();
     let persisted = true;
     try {
       // allowEmpty: удалили последний подход — живая копия обязана остаться без него,
@@ -2293,10 +2463,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
 
   /** Записать изменённую живую сессию тем же путём, что «Отменить подход». */
   const commitLiveSession = (next: WorkoutSession) => {
-    const dayPlanned = (day?.exercises || []).reduce(
-      (n, ex) => n + (Array.isArray(ex.targetSets) ? ex.targetSets.length : 0),
-      0,
-    );
+    const dayPlanned = dayPlannedSets();
     let persisted = true;
     try {
       // allowEmpty: замену можно сделать до первого подхода — живая копия обязана остаться.
@@ -2313,9 +2480,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   };
 
   /**
-   * Взять замену ДО первого записанного подхода. После подхода переименование
-   * переатрибутировало бы уже сделанную работу другому движению (e1RM/PR/объём),
-   * поэтому кнопка блокируется, а не «переносит» подходы.
+   * Взять замену в любой момент. Если подходы уже записаны, старые остаются
+   * отдельной записью под плановым именем, а замена добавляется с нулём подходов
+   * (см. `swapSessionExercise`): e1RM/PR/объём не переатрибутируются.
    */
   const applyExerciseSwap = (ei: number, pick: ExerciseSwapPick) => {
     const ex = day?.exercises?.[ei];
@@ -2324,10 +2491,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     const currentName = swapTargetFor(cur, ex.name)?.to || ex.name;
     const sIdx = sessionIdxForName(cur, currentName);
     if (sIdx < 0) return;
-    if ((cur.exercises[sIdx].sets || []).length > 0) return;
-    // В сессии уже есть упражнение с таким именем: два плановых ряда на одно
+    // Уже есть ДРУГОЕ упражнение с таким именем: два плановых ряда на одно
     // движение ломают восстановление (подходы «приклеятся» к первому).
-    if (sessionIdxForName(cur, pick.name) >= 0) return;
+    const dupIdx = sessionIdxForName(cur, pick.name);
+    if (dupIdx >= 0 && dupIdx !== sIdx) return;
     hapticImpact('medium');
     commitLiveSession(
       swapSessionExercise(cur, sIdx, planSwapOriginal(ex), {
@@ -2386,13 +2553,21 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       if (key && !byName.has(key)) byName.set(key, ex);
     });
     // Сессию пересобираем в порядке текущего дня: движок пишет подход по индексу
-    // упражнения дня, поэтому порядок обязан совпадать с планом.
+    // упражнения СЕССИИ (не дня). Активаторы разминки пропускаем — startMain их
+    // тоже не добавляет, поэтому порядок «продолжить» и «начать» всегда совпадает.
     // Замена упражнения живёт в сессии (`saved.swaps`), а не в плане: день собираем
     // сразу по имени замены, иначе подходы заменённого движения «приклеились» бы
     // к плановому упражнению с нулём подходов и потеряли свой индекс.
     const dayExerciseName = (dex: PlayerExercise) => swapTargetFor(saved, dex.name)?.to || dex.name;
     let rebuiltSession = startSession(saved.focus || focus || day.label, saved.weekNumber ?? weekNumber);
+    /** Индекс упражнения в пересобранной сессии по фактическому имени; -1 — нет. */
+    const rebuiltIdxForName = (name: string): number => {
+      const key = normalizeExerciseName(name);
+      if (!key) return -1;
+      return rebuiltSession.exercises.findIndex((e) => normalizeExerciseName(e.exerciseName) === key);
+    };
     day.exercises.forEach((ex) => {
+      if (ex.warmupActivator) return;
       const name = dayExerciseName(ex);
       const savedEx = byName.get(normalizeExerciseName(name));
       rebuiltSession = addExerciseToSession(rebuiltSession, {
@@ -2404,14 +2579,24 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     });
     const rebuilt: Record<string, SessionSetValue> = {};
     const progress: Record<string, { completed: number; total: number }> = {};
-    /** Подход из автосейва → пересобранная сессия: `ei` — упражнение дня, номер сета — свой. */
-    const applySavedSet = (ei: number, st: WorkoutSession['exercises'][number]['sets'][number], i: number) => {
+    /**
+     * Подход из автосейва → пересобранная сессия: `sIdx` — упражнение СЕССИИ
+     * (движок пишет по нему), `keyIdx` — упражнение дня (ключи `actual`).
+     */
+    const applySavedSet = (
+      sIdx: number,
+      keyIdx: number,
+      st: WorkoutSession['exercises'][number]['sets'][number],
+      i: number,
+    ) => {
       const sn = Number(st.setNumber);
       const si = Number.isFinite(sn) && sn > 0 ? sn - 1 : i;
       // Ключ — по setNumber, а не по индексу массива: иначе после правки сета
       // (withoutSetNumber → порядок меняется) значения попадают к чужому подходу.
-      const res = logSet(rebuiltSession, ei, {
+      const res = logSet(rebuiltSession, sIdx, {
         setNumber: si + 1,
+        queueId: st.queueId,
+        sourceTs: st.sourceTs,
         weightKg: st.weightKg,
         reps: st.reps,
         rpe: st.rpe,
@@ -2430,7 +2615,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       });
       if (!res.success) return;
       rebuiltSession = res.session;
-      rebuilt[keyFor(ei, si)] = {
+      rebuilt[keyFor(keyIdx, si)] = {
         weight: st.weightKg,
         reps: st.reps,
         rpe: st.rpe,
@@ -2438,20 +2623,29 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         tempo: st.actualTempo || st.plannedTempo,
         rirMissing: st.rirMissing === true,
         techniqueScore: st.techniqueScore,
+        notes: st.notes || '',
       };
     };
     day.exercises.forEach((dex, ei) => {
-      const source = byName.get(normalizeExerciseName(dayExerciseName(dex)));
+      // Активатор в сессию не входит: ни подходов, ни прогресса у него нет.
+      if (dex.warmupActivator) return;
+      const name = dayExerciseName(dex);
+      const sIdx = rebuiltIdxForName(name);
+      if (sIdx < 0) return;
+      const source = byName.get(normalizeExerciseName(name));
       const sets = (source?.sets || []).slice().sort((a, b) => Number(a.setNumber) - Number(b.setNumber));
-      sets.forEach((st, i) => applySavedSet(ei, st, i));
+      sets.forEach((st, i) => applySavedSet(sIdx, ei, st, i));
       const planned = dex.targetSets?.length ?? sets.length;
       progress[String(ei)] = { completed: Math.min(sets.length, planned), total: planned };
     });
     // Упражнений, которых в плане дня больше нет, не теряем: их подходы уже записаны,
     // а автосейв ниже перезапишет живую сессию. Дописываем их в конец сессии — в интерфейсе
-    // текущего дня их нет, но в дневник они попадут.
+    // текущего дня их нет, но в дневник они попадут. Активатор старой сессии не воскрешаем.
     const dayNames = new Set(
-      day.exercises.map((dex) => normalizeExerciseName(dayExerciseName(dex))).filter((n) => !!n),
+      day.exercises
+        .filter((dex) => !dex.warmupActivator)
+        .map((dex) => normalizeExerciseName(dayExerciseName(dex)))
+        .filter((n) => !!n),
     );
     (saved.exercises || []).forEach((ex) => {
       const key = normalizeExerciseName(ex.exerciseName || '');
@@ -2464,7 +2658,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         pattern: ex.pattern,
         muscleGroup: ex.muscleGroup,
       });
-      sets.forEach((st, i) => applySavedSet(ei, st, i));
+      sets.forEach((st, i) => applySavedSet(ei, ei, st, i));
     });
     // Идентичность сессии — из автосейва: иначе продолжение вчерашней тренировки
     // получало новый sessionId и дублировало запись в дневнике.
@@ -2531,12 +2725,36 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     writeActivePlanDay(rebuiltSession.sessionId, dayIdx, rebuiltSession.date);
     setSession(rebuiltSession);
     setResumeFrom(null);
+    // Отдых переживает kill WebView. Основной ключ важнее резервного: старый
+    // `he_workout_rest_timer_v1` мог потеряться при очистке storage — тогда
+    // остаток берём из `he_workout_rest_clock_v1` (привязан к sessionId).
+    let restRestored = false;
     try {
       // Обратная совместимость: старый формат {remainingSec,running,timerExIdx,restAddSec,savedAt}.
+      // sessionId обязателен для новых записей; старую запись без него принимаем только
+      // если она записана ПОСЛЕ старта этой сессии (иначе это отдых завершённой/чужой).
       const raw = localStorage.getItem('he_workout_rest_timer_v1');
       if (raw) {
         const t = JSON.parse(raw);
-        if (t && typeof t.remainingSec === 'number') {
+        const legacyOk = (() => {
+          if (!t || typeof t.remainingSec !== 'number') return false;
+          if (t.sessionId) return t.sessionId === saved.sessionId;
+          const savedAt = Number(t.savedAt) || 0;
+          if (!savedAt || Date.now() - savedAt > 6 * 60 * 60_000) return false;
+          const startMs = (() => {
+            const [y, m, d] = String(saved.date || '')
+              .split('-')
+              .map(Number);
+            const [hh, mm] = String(saved.startTime || '')
+              .split(':')
+              .map(Number);
+            if (![y, m, d, hh, mm].every((n) => Number.isFinite(n))) return 0;
+            return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
+          })();
+          // Ключ, записанный до старта сессии, принадлежит прошлой тренировке.
+          return startMs > 0 && savedAt >= startMs - 60_000;
+        })();
+        if (legacyOk) {
           // Остаток честный: пока приложение было убито, отдых шёл. Без savedAt
           // (старый формат) считаем, что время не прошло.
           const storedRemaining = Math.max(0, t.remainingSec);
@@ -2565,17 +2783,47 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             setRestEndAt(0);
             setTimerRunning(false);
           }
+          restRestored = true;
         }
       }
     } catch {
-      /* ignore */
+      /* битый основной ключ — берём резервный */
+    }
+    if (!restRestored) {
+      const rc = readRestClock(rebuiltSession.sessionId);
+      if (rc?.running && rc.endAt > 0) {
+        const remaining = restRemainingFromClock(rc);
+        if (remaining > 0) {
+          const endAt = Date.now() + remaining * 1000;
+          setRestPausedSec(remaining);
+          setRestEndAt(endAt);
+          setRestTotalSec(rc.totalSec || remaining);
+          setTimerExIdx(rc.timerExIdx);
+          setRestAddSec(rc.restAddSec);
+          setTimerRunning(true);
+          // Сигнал 8801 сняли на pause/finish до kill — ставим заново.
+          void scheduleLocalNotificationAt(
+            REST_NOTIFICATION_ID,
+            REST_NOTIFICATION_TITLE,
+            REST_NOTIFICATION_BODY,
+            endAt,
+          );
+        }
+      } else if (rc && (rc.pausedSec > 0 || rc.totalSec > 0)) {
+        // Отдых стоял на паузе: возвращаем остаток, а не запускаем отсчёт.
+        setRestPausedSec(rc.pausedSec);
+        setRestTotalSec(rc.totalSec || rc.pausedSec);
+        setTimerExIdx(rc.timerExIdx);
+        setRestAddSec(rc.restAddSec);
+        setRestEndAt(0);
+        setTimerRunning(false);
+      }
     }
     // План дня мог измениться: знаменатель прогресса берём от ТЕКУЩЕГО дня, иначе
     // 12/12 показывалось как 12/20 по старому плану. Право на max остаётся у автосейвов
     // виджета — здесь его нет осознанно.
     try {
-      const dayPlanned = day.exercises.reduce((n, ex) => n + (ex.targetSets?.length ?? 0), 0);
-      saveActiveSession(rebuiltSession, dayPlanned);
+      saveActiveSession(rebuiltSession, dayPlannedSets());
     } catch {
       /* автосейв не критичен */
     }
@@ -2597,6 +2845,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         return;
       }
       for (let ei = 0; ei < day.exercises.length; ei++) {
+        // Активатор разминки в рабочие подходы не пишется — «+ Сет» идёт дальше.
+        if (day.exercises[ei].warmupActivator) continue;
         for (let si = 0; si < day.exercises[ei].targetSets.length; si++) {
           if (!loggedSet[keyFor(ei, si)]) {
             // Пульту отвечаем только при реальной записи: отказ движка (лимит веса,
@@ -2658,6 +2908,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       // Только часы своей сессии: виджет мог завершить её и уже снял их, а чужие
       // (вторая вкладка) трогать нельзя.
       clearSessionClock(liveSessionRef.current?.sessionId);
+      clearRestClock(liveSessionRef.current?.sessionId);
+      setRestAlarmIssue(null);
+      restAlarmDismissedRef.current = false;
+      restAlarmIssueRef.current = null;
       setSwapSheet(null);
       savedRef.current = false;
       try {
@@ -2698,6 +2952,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     pendingQuickRef.current = undefined;
     if (!day || !Array.isArray(day.exercises)) return;
     for (let ei = 0; ei < day.exercises.length; ei++) {
+      // Активатор разминки пропускаем: его подходы не входят в рабочий объём.
+      if (day.exercises[ei].warmupActivator) continue;
       const sets = day.exercises[ei]?.targetSets || [];
       for (let si = 0; si < sets.length; si++) {
         if (!loggedSet[keyFor(ei, si)]) {
@@ -2722,23 +2978,36 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       // держит ref (обновляется прямо в обработчике).
       let live = liveSessionRef.current ?? session;
       const rawName = String(d.exerciseName).slice(0, 60);
+      // Идемпотентность реле: тот же queueId, что у нативного элемента, — kill до
+      // applied-ids/ack не задвоит подход при повторном drain.
+      const relayQueueId = typeof d.queueId === 'string' ? d.queueId.trim().slice(0, 64) : '';
+      const relaySourceTs = Number(d.sourceTs) > 0 ? Math.round(Number(d.sourceTs)) : 0;
       const want = normalizeExerciseName(rawName);
-      let ei = day.exercises.findIndex((ex) => normalizeExerciseName(ex.name) === want);
-      const planned = ei >= 0;
-      if (!planned) {
-        // Упражнения нет в плане дня: раньше обработчик молча выходил, `d.handled`
-        // оставался false, и подход писал сам виджет — гонка с автосейвом плеера
-        // теряла его. Открытый плеер — единственный писатель активной сессии:
-        // добавляем упражнение в живую сессию (или находим уже добавленное) и
-        // пишем подход тем же путём, что и для упражнений из плана.
-        ei = live.exercises.findIndex((e) => normalizeExerciseName(e.exerciseName) === want);
-        if (ei < 0) {
+      // Строку ищем по имени, которое видит пользователь/виджет (с учётом замены):
+      // индекс дня и индекс сессии разъезжаются на разминочном активаторе.
+      const matchDayIdx = day.exercises.findIndex((ex, i) => normalizeExerciseName(shownNameIn(live, ex)) === want);
+      // Строка активатора: его подходы в рабочий объём не пишутся и внеплановым
+      // упражнением не становятся.
+      if (matchDayIdx >= 0 && day.exercises[matchDayIdx].warmupActivator) return;
+      const planned = matchDayIdx >= 0;
+      // Для плановой строки — её индекс в СЕССИИ (sessionIdxForDay), для внеплановой —
+      // живой индекс: движок пишет подход по индексу упражнения сессии.
+      let sIdx: number;
+      let ei: number;
+      if (planned) {
+        ei = matchDayIdx;
+        sIdx = sessionIdxForDay(ei, live);
+        if (sIdx < 0) return;
+      } else {
+        sIdx = live.exercises.findIndex((e) => normalizeExerciseName(e.exerciseName) === want);
+        if (sIdx < 0) {
           live = addExerciseToSession(live, { id: rawName, name: rawName, pattern: '', muscleGroup: '' });
-          ei = live.exercises.length - 1;
+          sIdx = live.exercises.length - 1;
         }
+        ei = sIdx;
       }
       const ex = planned ? day.exercises[ei] : undefined;
-      const prevSets = live.exercises[ei]?.sets || [];
+      const prevSets = live.exercises[sIdx]?.sets || [];
       const nextNum = prevSets.reduce((m, s) => Math.max(m, Number(s.setNumber) || 0), 0) + 1;
       const weight = Math.max(0, Number(d.weight) || 0);
       const reps = Math.max(0, Math.round(Number(d.reps) || 0));
@@ -2769,8 +3038,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       // плане дня (off-plan строка): флаг авторитетен, иначе logSet отклонит 0 кг,
       // виджет-путь запишет подход сам, а следующий автосейв плеера его сотрёт.
       const relayBodyweight = (d as { bodyweight?: boolean }).bodyweight === true;
-      const res = logSet(live, ei, {
+      const res = logSet(live, sIdx, {
         setNumber: nextNum,
+        queueId: relayQueueId || undefined,
+        ...(relaySourceTs ? { sourceTs: relaySourceTs } : {}),
         weightKg: weight,
         bodyweight: weight <= 0 && (relayBodyweight || (planned && ex ? planIsBodyweight(ex, planWeight) : false)),
         reps,
@@ -2787,10 +3058,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       if (!res.success) return;
       liveSessionRef.current = res.session;
       // Пишем сразу: если приложение убьют до автосейва, подход не потеряется.
-      const dayPlanned = (day?.exercises ?? []).reduce(
-        (acc, e) => acc + (Array.isArray(e.targetSets) ? e.targetSets.length : 0),
-        0,
-      );
+      const dayPlanned = dayPlannedSets();
       let persisted = true;
       try {
         // План ДНЯ, а не подходы одного упражнения (раньше знаменатель прогресса
@@ -2814,7 +3082,17 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         delete setDraftsRef.current[keyFor(ei, nextNum - 1)];
         setActual((prev) => ({
           ...prev,
-          [keyFor(ei, nextNum - 1)]: { weight, reps, rpe, rir, tempo: undefined, rirMissing, techniqueScore },
+          [keyFor(ei, nextNum - 1)]: {
+            weight,
+            reps,
+            rpe,
+            rir,
+            tempo: undefined,
+            rirMissing,
+            techniqueScore,
+            // Заметка с виджета должна сразу показываться в строке подхода.
+            notes: String(d.notes ?? '').slice(0, 200),
+          },
         }));
         setExerciseProgress((prev) => {
           const total = ex?.targetSets?.length || prevSets.length + 1;
@@ -2917,6 +3195,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       if (!session || !day || !Array.isArray(day.exercises)) return;
       const ex = day.exercises[ei];
       if (!ex || !Array.isArray(ex.targetSets)) return;
+      // Активатор разминки и внеплановое упражнение не пропускаем: писать
+      // «планом» нечего — строки нет в живой сессии.
+      const sIdx = sessionIdxForDay(ei);
+      if (sIdx < 0) return;
       hapticImpact('light');
       let s = session;
       const newActual: Record<string, SessionSetValue> = {};
@@ -2959,7 +3241,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         };
         // Массовый пропуск тоже уважает валидацию движка: сет, который он отверг
         // (вес 0 / сверх лимита), не помечается выполненным.
-        const r = logSet(s, ei, {
+        const r = logSet(s, sIdx, {
           setNumber: si + 1,
           weightKg: a.weight,
           bodyweight: effectiveBodyweight(ex, t.weight) && !(Number(a.weight) > 0),
@@ -3015,17 +3297,18 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     [day, loggedSet, prefill],
   );
 
-  // Плановые метрики дня
+  // Плановые метрики дня (активаторы разминки в рабочий объём не входят)
   const planned = useMemo(() => {
     if (!day) return { sets: 0, volume: 0 };
     let sets = 0,
       vol = 0;
-    day.exercises.forEach((ex) =>
+    day.exercises.forEach((ex) => {
+      if (ex.warmupActivator) return;
       ex.targetSets.forEach((t) => {
         sets++;
         vol += t.weight * t.reps;
-      }),
-    );
+      });
+    });
     return { sets, volume: Math.round(vol) };
   }, [day]);
 
@@ -3070,18 +3353,26 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     }
   }, [done]);
 
-  // 1.6: per-exercise delta vs best (из кэша)
+  // 1.6: per-exercise delta vs best (из кэша). Пара «план ↔ done» — по имени:
+  // после финиша `session` уже null, замену берём из `done.swaps`, активаторы пропускаем.
   const exerciseBestDeltas = useMemo(() => {
     if (!done || !day) return [];
+    const doneByName = new Map<string, WorkoutSession['exercises'][number]>();
+    (done.exercises || []).forEach((ex) => {
+      const key = normalizeExerciseName(ex.exerciseName);
+      if (key && !doneByName.has(key)) doneByName.set(key, ex);
+    });
     return day.exercises
-      .map((ex, ei) => {
-        const cached = getCachedProgressForExercise(ex.name);
-        const sesEx = done.exercises[ei];
+      .filter((ex) => !ex.warmupActivator)
+      .map((ex) => {
+        const shown = shownNameIn(done, ex);
+        const cached = getCachedProgressForExercise(shown);
+        const sesEx = doneByName.get(normalizeExerciseName(shown));
         if (!sesEx || !sesEx.sets.length || !cached) return null;
         const bestE1RM = Math.max(...sesEx.sets.map((s) => Math.round(s.weightKg * (1 + s.reps / 30))));
         const delta = bestE1RM - cached.bestE1RM;
         return {
-          name: ex.name,
+          name: shown,
           currentBest: bestE1RM,
           prevBest: cached.bestE1RM,
           delta,
@@ -3109,20 +3400,27 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
 
   const anyDeload = nextPlan.some((s) => s.kind === 'deload');
 
-  // RIR-калибровка: фидбек по сессии
+  // RIR-калибровка: фидбек по сессии. День без активаторов: индексы сессии
+  // и плана совпадают только в этом случае.
   const rirFeedback = useMemo(() => {
     if (!done || !day) return null;
     try {
       return getSessionRIRFeedback(done, {
-        exercises: day.exercises.map((ex) => ({ name: ex.name, targetSets: ex.targetSets })),
+        exercises: day.exercises
+          .filter((ex) => !ex.warmupActivator)
+          .map((ex) => ({ name: ex.name, targetSets: ex.targetSets })),
       });
     } catch {
       return null;
     }
   }, [done, day]);
 
-  // Метрики фактической сессии (Тоннаж/КПШ/Инт.отн/УОИ/Инт.Ф+Б) — считаются для done-состояния
-  const lms = useMemo(() => computeSessionMetrics(done, day), [done, day]);
+  // Метрики фактической сессии (Тоннаж/КПШ/Инт.отн/УОИ/Инт.Ф+Б) — считаются для done-состояния.
+  // День без активаторов: движок сопоставляет упражнения сессии с планом по индексу.
+  const lms = useMemo(
+    () => (day ? computeSessionMetrics(done, { exercises: day.exercises.filter((ex) => !ex.warmupActivator) }) : null),
+    [done, day],
+  );
   // «Итог»: подробности (RIR, метрики, PR, отдых, сравнение) — под одним тогглом,
   // и только если им действительно есть что показать.
   const hasDoneDetails =
@@ -3317,18 +3615,42 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           </button>
         </div>
       )}
+      {/* Сигнал отдыха не сработает/опоздает (разрешения Android): не блокирует
+          тренировку, но честно объясняет, почему в фоне не разбудит. */}
+      {phase === 'main' && session && restAlarmIssue && (
+        <RestAlarmBanner
+          issue={restAlarmIssue}
+          onOpen={() => {
+            void openRestAlarmSettings().finally(() => {
+              // Настройки могли включить уведомления — баннер не должен врать.
+              void restAlarmStatus()
+                .then((st) => applyRestAlarmStatus(st))
+                .catch(() => {
+                  /* статус недоступен — оставляем как есть */
+                });
+            });
+          }}
+          onDismiss={() => {
+            restAlarmDismissedRef.current = true;
+            restAlarmIssueRef.current = null;
+            setRestAlarmIssue(null);
+          }}
+        />
+      )}
       {/* Шапка недели — одной строкой. Сетка 7 дней была декором (никуда не
           ведёт) и съедала ~80px перед кнопкой старта; при одном дне в плане
           строка «выбор дня» ниже тоже не нужна. */}
       {(() => {
+        // Активаторы разминки в рабочий объём недели не входят.
+        const workOf = (d: any) => (d?.exercises || []).filter((e: any) => e && !e.warmupActivator);
         const totalWeeklySets = days.reduce(
-          (s: number, d: any) => s + d.exercises.reduce((ss: number, e: any) => ss + (e.targetSets?.length || 0), 0),
+          (s: number, d: any) => s + workOf(d).reduce((ss: number, e: any) => ss + (e.targetSets?.length || 0), 0),
           0,
         );
         const totalWeeklyVol = days.reduce(
           (s: number, d: any) =>
             s +
-            d.exercises.reduce(
+            workOf(d).reduce(
               (ss: number, e: any) =>
                 ss + e.targetSets.reduce((sss: number, t: any) => sss + (t.weight || 0) * (t.reps || 0), 0),
               0,
@@ -3397,8 +3719,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           {days.map((d, i) => {
             const active = i === dayIdx;
             const locked = phase !== 'ready' && phase !== 'done';
-            const exCnt = d.exercises?.length ?? 0;
-            const totalSets = d.exercises?.reduce((s: number, e: any) => s + (e.targetSets?.length || 0), 0) ?? 0;
+            const work = (d.exercises || []).filter((e: any) => e.warmupActivator !== true);
+            const exCnt = work.length;
+            const totalSets = work.reduce((s: number, e: any) => s + (e.targetSets?.length || 0), 0);
             return (
               <button
                 key={i}
@@ -3701,14 +4024,18 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           {resumeFrom &&
             (() => {
               const src = shownResume() ?? resumeFrom;
-              const sum = summarizeActiveSession(
-                src,
-                (day?.exercises ?? []).reduce((s, ex) => s + ex.targetSets.length, 0),
-              );
+              const sum = summarizeActiveSession(src, dayPlannedSets());
               if (!sum) return null;
-              const sameDay =
-                (src.exercises || []).length === (day?.exercises ?? []).length &&
-                (src.exercises || []).every((ex, i) => (day?.exercises?.[i]?.name || '') === ex.exerciseName);
+              // Сравниваем РАБОЧИЕ имена дня (активаторы не в счёт, замена — по
+              // фактическому имени): лишние записи split-замены — не «план изменился».
+              const dayNames = new Set(
+                (day?.exercises ?? [])
+                  .filter((ex) => !ex.warmupActivator)
+                  .map((ex) => normalizeExerciseName(shownExerciseName(ex)))
+                  .filter(Boolean),
+              );
+              const srcNames = new Set((src.exercises || []).map((ex) => normalizeExerciseName(ex.exerciseName)));
+              const sameDay = dayNames.size > 0 && [...dayNames].every((name) => srcNames.has(name));
               return (
                 <div
                   data-session="resume"
@@ -3828,15 +4155,16 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             Array.isArray(day.exercises) &&
             day.exercises.length > 0 &&
             (() => {
-              const totalSets = day.exercises.reduce((s, ex) => s + ex.targetSets.length, 0);
+              const work = day.exercises.filter((ex) => !ex.warmupActivator);
+              const totalSets = work.reduce((s, ex) => s + ex.targetSets.length, 0);
               // Оценка времени, а не факт: отдых без restSec — тот же дефолт 90 с, что и у
               // таймера отдыха, иначе подпись «~N мин» обещала бы не то, что покажет таймер.
-              const avgRest = day.exercises.reduce((s, ex) => s + (ex.restSec || 90), 0) / day.exercises.length;
+              const avgRest = work.length ? work.reduce((s, ex) => s + (ex.restSec || 90), 0) / work.length : 90;
               const estMin = Math.round((totalSets * (45 + avgRest) + 300) / 60); // 45с на подход + отдых + 5 мин разминка
               return (
                 <div style={{ display: 'flex', gap: 8, marginTop: 6, flexWrap: 'wrap' }}>
                   <span style={{ fontSize: 10, color: '#fff' }}>
-                    📋 {day.exercises.length} упр. · {ruCount(totalSets, RU_SETS)} · ~{estMin} мин
+                    📋 {work.length} упр. · {ruCount(totalSets, RU_SETS)} · ~{estMin} мин
                   </span>
                   {last && last.durationMin > 0 && (
                     <span style={{ fontSize: 10, color: estMin > last.durationMin ? '#f59e0b' : '#22c55e' }}>
@@ -3887,14 +4215,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             Array.isArray(day.exercises) &&
             day.exercises.length > 0 &&
             (() => {
-              const totalSets = day.exercises.reduce((s, ex) => s + ex.targetSets.length, 0);
-              const tonnage = day.exercises.reduce(
+              const work = day.exercises.filter((ex) => !ex.warmupActivator);
+              const totalSets = work.reduce((s, ex) => s + ex.targetSets.length, 0);
+              const tonnage = work.reduce(
                 (s, ex) => s + ex.targetSets.reduce((ss, st) => ss + (st.weight || 0) * (st.reps || 0), 0),
                 0,
               );
-              const knownRest = day.exercises
-                .map((ex) => Number(ex.restSec))
-                .filter((n) => Number.isFinite(n) && n > 0);
+              const knownRest = work.map((ex) => Number(ex.restSec)).filter((n) => Number.isFinite(n) && n > 0);
               // План без restSec не получает «~90с»: незаданный отдых не выдумываем.
               const avgRest =
                 knownRest.length > 0 ? Math.round(knownRest.reduce((a, b) => a + b, 0) / knownRest.length) : null;
@@ -3914,8 +4241,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                     aria-label={`Детали дня ${day.label}`}
                   >
                     <div style={LABEL}>
-                      📋 Детали дня — {day.exercises.length} упр. · {ruCount(totalSets, RU_SETS)} ·{' '}
-                      {tonnage.toLocaleString()} кг · {avgRest != null ? `~${avgRest}с отдых` : 'отдых не задан'}
+                      📋 Детали дня — {work.length} упр. · {ruCount(totalSets, RU_SETS)} · {tonnage.toLocaleString()} кг
+                      · {avgRest != null ? `~${avgRest}с отдых` : 'отдых не задан'}
                     </div>
                     <span style={{ color: '#fff', fontSize: 11 }}>{dayDetailsOpen ? '▲' : '▼'}</span>
                   </div>
@@ -4766,15 +5093,16 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           {/* общий прогресс сессии — «цифра дня» */}
           {(() => {
             if (!day || !Array.isArray(day.exercises)) return null;
-            const totalSets = day.exercises.reduce((s, ex) => s + ex.targetSets.length, 0);
-            const doneSets = day.exercises.reduce(
-              (s, ex, ei) => s + ex.targetSets.filter((_, si) => !!loggedSet[keyFor(ei, si)]).length,
-              0,
-            );
+            // Тот же счёт, что mainProgress: активаторы разминки в total не входят.
+            const totalSets = mainProgress.totalSets;
+            const doneSets = mainProgress.doneSets;
             const pct = totalSets > 0 ? Math.round((doneSets / totalSets) * 100) : 0;
             const doneVol = day.exercises.reduce(
               (s, ex, ei) =>
-                s + ex.targetSets.reduce((ss, t, si) => ss + (loggedSet[keyFor(ei, si)] ? t.weight * t.reps : 0), 0),
+                ex.warmupActivator
+                  ? s
+                  : s +
+                    ex.targetSets.reduce((ss, t, si) => ss + (loggedSet[keyFor(ei, si)] ? t.weight * t.reps : 0), 0),
               0,
             );
             return (
@@ -4926,6 +5254,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             (() => {
               const muscleSets: Record<string, { plan: number; done: number }> = {};
               day?.exercises?.forEach((ex, ei) => {
+                // Активатор разминки — не рабочий объём мышцы дня.
+                if (ex.warmupActivator) return;
                 const g = String(ex.muscleGroup || '').trim();
                 if (!g) return;
                 const acc = muscleSets[g] || { plan: 0, done: 0 };
@@ -5259,557 +5589,365 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
               />
             </div>
           )}
-          {day.exercises.map((ex, ei) => (
-            <div
-              key={ei}
-              ref={(el) => {
-                exHeadRefs.current[ei] = el;
-              }}
-              style={{
-                marginTop: 8,
-                padding: '8px 0',
-                borderTop: '1px solid rgba(255,255,255,0.04)',
-                background: supersetExercises.includes(ei)
-                  ? supersetMode
-                    ? 'rgba(245,158,11,0.05)'
-                    : 'rgba(139,92,246,0.05)'
-                  : 'transparent',
-                borderRadius: supersetExercises.includes(ei) ? 8 : 0,
-                paddingLeft: supersetExercises.includes(ei) ? 8 : 0,
-                paddingRight: supersetExercises.includes(ei) ? 8 : 0,
-                // Автоскролл к следующему упражнению ставит шапку под липкую полосу фаз.
-                scrollMarginTop: 56,
-              }}
-            >
-              {supersetMode || circuitMode ? (
-                <button
-                  type="button"
-                  aria-pressed={supersetExercises.includes(ei)}
-                  aria-label={`${ex.name} — ${supersetExercises.includes(ei) ? 'убрать из' : 'добавить в'} ${supersetMode ? 'суперсет' : 'круг'}`}
-                  onClick={() => {
-                    hapticImpact('light');
-                    toggleExerciseInSuperset(ei);
-                  }}
+          {day.exercises.map((ex, ei) => {
+            if (ex.warmupActivator) {
+              // Разминочный активатор: в живую сессию не пишется (startMain его
+              // пропускает), поэтому у строки нет редактора подходов, OK, техники
+              // и удаления — только компактная подпись.
+              return (
+                <div
+                  key={ei}
+                  data-pl="warmup-activator"
                   style={{
+                    marginTop: 8,
+                    padding: '6px 10px',
                     display: 'flex',
-                    alignItems: 'center',
-                    gap: 10,
-                    width: '100%',
-                    padding: '8px 10px',
-                    borderRadius: 12,
-                    cursor: 'pointer',
-                    textAlign: 'left',
-                    background: supersetExercises.includes(ei)
-                      ? supersetMode
-                        ? 'linear-gradient(135deg, rgba(245,158,11,0.14), rgba(217,119,6,0.08))'
-                        : 'linear-gradient(135deg, rgba(139,92,246,0.13), rgba(99,102,241,0.08))'
-                      : 'rgba(255,255,255,0.03)',
-                    border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'rgba(245,158,11,0.32)' : 'rgba(139,92,246,0.30)') : 'rgba(255,255,255,0.07)'}`,
-                    borderLeft: `3px solid ${supersetExercises.includes(ei) ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.12)'}`,
-                    boxShadow: supersetExercises.includes(ei)
-                      ? supersetMode
-                        ? '0 3px 12px rgba(245,158,11,0.18)'
-                        : '0 3px 12px rgba(139,92,246,0.18)'
-                      : 'none',
-                    transition: 'all 0.2s',
+                    alignItems: 'baseline',
+                    gap: 8,
+                    flexWrap: 'wrap',
+                    borderTop: '1px solid rgba(56,189,248,0.14)',
                   }}
                 >
-                  <span
+                  <span style={{ color: '#38bdf8', fontSize: 13, fontWeight: 700 }}>
+                    🔥 {shownExerciseName(ex, ei)}
+                  </span>
+                  <span style={{ color: '#fff', fontSize: 11, opacity: 0.65 }}>({ex.muscleGroup})</span>
+                  <span style={{ color: '#38bdf8', fontSize: 10, fontWeight: 700 }}>
+                    Разминка · не входит в рабочий объём
+                  </span>
+                </div>
+              );
+            }
+            return (
+              <div
+                key={ei}
+                data-pl="ex-block"
+                ref={(el) => {
+                  exHeadRefs.current[ei] = el;
+                }}
+                style={{
+                  marginTop: 8,
+                  padding: '8px 0',
+                  borderTop: '1px solid rgba(255,255,255,0.04)',
+                  background: supersetExercises.includes(ei)
+                    ? supersetMode
+                      ? 'rgba(245,158,11,0.05)'
+                      : 'rgba(139,92,246,0.05)'
+                    : 'transparent',
+                  borderRadius: supersetExercises.includes(ei) ? 8 : 0,
+                  paddingLeft: supersetExercises.includes(ei) ? 8 : 0,
+                  paddingRight: supersetExercises.includes(ei) ? 8 : 0,
+                  // Автоскролл к следующему упражнению ставит шапку под липкую полосу фаз.
+                  scrollMarginTop: 56,
+                  // Слабые APK: браузер не рисует свёрнутые блоки вне вьюпорта, пока
+                  // до них не доскроллят. Высота-заглушка не даёт layout jump.
+                  contentVisibility: 'auto',
+                  containIntrinsicSize: '220px',
+                }}
+              >
+                {supersetMode || circuitMode ? (
+                  <button
+                    type="button"
+                    aria-pressed={supersetExercises.includes(ei)}
+                    aria-label={`${ex.name} — ${supersetExercises.includes(ei) ? 'убрать из' : 'добавить в'} ${supersetMode ? 'суперсет' : 'круг'}`}
+                    onClick={() => {
+                      hapticImpact('light');
+                      toggleExerciseInSuperset(ei);
+                    }}
                     style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 8,
                       display: 'flex',
                       alignItems: 'center',
-                      justifyContent: 'center',
-                      flexShrink: 0,
+                      gap: 10,
+                      width: '100%',
+                      padding: '8px 10px',
+                      borderRadius: 12,
+                      cursor: 'pointer',
+                      textAlign: 'left',
                       background: supersetExercises.includes(ei)
                         ? supersetMode
-                          ? 'linear-gradient(135deg,#f59e0b,#d97706)'
-                          : 'linear-gradient(135deg,#8b5cf6,#6366f1)'
-                        : 'rgba(255,255,255,0.08)',
-                      color: supersetExercises.includes(ei) ? '#fff' : 'rgba(255,255,255,0.45)',
-                      fontSize: 12,
-                      fontWeight: 800,
+                          ? 'linear-gradient(135deg, rgba(245,158,11,0.14), rgba(217,119,6,0.08))'
+                          : 'linear-gradient(135deg, rgba(139,92,246,0.13), rgba(99,102,241,0.08))'
+                        : 'rgba(255,255,255,0.03)',
+                      border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'rgba(245,158,11,0.32)' : 'rgba(139,92,246,0.30)') : 'rgba(255,255,255,0.07)'}`,
+                      borderLeft: `3px solid ${supersetExercises.includes(ei) ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.12)'}`,
+                      boxShadow: supersetExercises.includes(ei)
+                        ? supersetMode
+                          ? '0 3px 12px rgba(245,158,11,0.18)'
+                          : '0 3px 12px rgba(139,92,246,0.18)'
+                        : 'none',
+                      transition: 'all 0.2s',
                     }}
                   >
-                    {supersetExercises.includes(ei) ? '✓' : ei + 1}
-                  </span>
-                  <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ color: '#fff', fontSize: 13, fontWeight: 700, lineHeight: 1.2, display: 'block' }}>
-                      {shownExerciseName(ex, ei)}{' '}
-                      <span style={{ color: '#fff', fontWeight: 400, fontSize: 11 }}>({ex.muscleGroup})</span>
+                    <span
+                      style={{
+                        width: 28,
+                        height: 28,
+                        borderRadius: 8,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        flexShrink: 0,
+                        background: supersetExercises.includes(ei)
+                          ? supersetMode
+                            ? 'linear-gradient(135deg,#f59e0b,#d97706)'
+                            : 'linear-gradient(135deg,#8b5cf6,#6366f1)'
+                          : 'rgba(255,255,255,0.08)',
+                        color: supersetExercises.includes(ei) ? '#fff' : 'rgba(255,255,255,0.45)',
+                        fontSize: 12,
+                        fontWeight: 800,
+                      }}
+                    >
+                      {supersetExercises.includes(ei) ? '✓' : ei + 1}
                     </span>
-                    <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
+                    <span style={{ flex: 1, minWidth: 0 }}>
+                      <span style={{ color: '#fff', fontSize: 13, fontWeight: 700, lineHeight: 1.2, display: 'block' }}>
+                        {shownExerciseName(ex, ei)}{' '}
+                        <span style={{ color: '#fff', fontWeight: 400, fontSize: 11 }}>({ex.muscleGroup})</span>
+                      </span>
+                      <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
+                        {(() => {
+                          const t = ex.targetSets[ex.targetSets.length - 1]?.technique;
+                          const lbl = techniqueLabel(t);
+                          return lbl ? (
+                            <span style={{ fontSize: 9, color: '#f87171', fontWeight: 700 }}>💥 {lbl}</span>
+                          ) : null;
+                        })()}
+                        <span
+                          style={{
+                            fontSize: 9,
+                            fontWeight: 700,
+                            padding: '1px 6px',
+                            borderRadius: 20,
+                            background: supersetExercises.includes(ei)
+                              ? supersetMode
+                                ? 'rgba(245,158,11,0.16)'
+                                : 'rgba(139,92,246,0.16)'
+                              : 'rgba(255,255,255,0.06)',
+                            color: supersetExercises.includes(ei)
+                              ? supersetMode
+                                ? '#f59e0b'
+                                : '#a78bfa'
+                              : 'rgba(255,255,255,0.5)',
+                            border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'rgba(245,158,11,0.22)' : 'rgba(139,92,246,0.22)') : 'rgba(255,255,255,0.06)'}`,
+                          }}
+                        >
+                          {supersetExercises.includes(ei)
+                            ? supersetMode
+                              ? '🔄 в суперсете'
+                              : '⭕ в круге'
+                            : supersetMode
+                              ? 'нажать чтобы добавить в суперсет'
+                              : 'нажать чтобы добавить в круг'}
+                        </span>
+                      </span>
+                    </span>
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 700,
+                        padding: '4px 8px',
+                        borderRadius: 20,
+                        background: supersetExercises.includes(ei)
+                          ? supersetMode
+                            ? '#f59e0b'
+                            : '#8b5cf6'
+                          : 'rgba(255,255,255,0.06)',
+                        color: supersetExercises.includes(ei) ? '#fff' : 'rgba(255,255,255,0.55)',
+                        border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.08)'}`,
+                      }}
+                    >
+                      {supersetExercises.includes(ei) ? '✓ выбрано' : '+'}
+                    </span>
+                  </button>
+                ) : (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <div style={{ color: '#fff', fontSize: 13, fontWeight: 600, flex: 1 }}>
+                      {shownExerciseName(ex, ei)}{' '}
+                      <span style={{ color: '#fff', fontWeight: 400 }}>({ex.muscleGroup})</span>
+                      {shownExerciseName(ex, ei) !== ex.name && (
+                        <span
+                          data-pl="ex-swapped"
+                          title={`План: ${ex.name}`}
+                          style={{ fontSize: 9, marginLeft: 6, color: 'var(--accent)', fontWeight: 700 }}
+                        >
+                          ⇄ заменено: {ex.name}
+                        </span>
+                      )}
                       {(() => {
                         const t = ex.targetSets[ex.targetSets.length - 1]?.technique;
                         const lbl = techniqueLabel(t);
                         return lbl ? (
-                          <span style={{ fontSize: 9, color: '#f87171', fontWeight: 700 }}>💥 {lbl}</span>
+                          <span
+                            style={{ fontSize: 9, marginLeft: 6, color: '#f87171', fontWeight: 700 }}
+                            title="Техника на последнем подходе"
+                          >
+                            💥 {lbl}
+                          </span>
                         ) : null;
                       })()}
-                      <span
-                        style={{
-                          fontSize: 9,
-                          fontWeight: 700,
-                          padding: '1px 6px',
-                          borderRadius: 20,
-                          background: supersetExercises.includes(ei)
-                            ? supersetMode
-                              ? 'rgba(245,158,11,0.16)'
-                              : 'rgba(139,92,246,0.16)'
-                            : 'rgba(255,255,255,0.06)',
-                          color: supersetExercises.includes(ei)
-                            ? supersetMode
-                              ? '#f59e0b'
-                              : '#a78bfa'
-                            : 'rgba(255,255,255,0.5)',
-                          border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? 'rgba(245,158,11,0.22)' : 'rgba(139,92,246,0.22)') : 'rgba(255,255,255,0.06)'}`,
-                        }}
-                      >
-                        {supersetExercises.includes(ei)
-                          ? supersetMode
-                            ? '🔄 в суперсете'
-                            : '⭕ в круге'
-                          : supersetMode
-                            ? 'нажать чтобы добавить в суперсет'
-                            : 'нажать чтобы добавить в круг'}
-                      </span>
-                    </span>
-                  </span>
-                  <span
-                    style={{
-                      fontSize: 9,
-                      fontWeight: 700,
-                      padding: '4px 8px',
-                      borderRadius: 20,
-                      background: supersetExercises.includes(ei)
-                        ? supersetMode
-                          ? '#f59e0b'
-                          : '#8b5cf6'
-                        : 'rgba(255,255,255,0.06)',
-                      color: supersetExercises.includes(ei) ? '#fff' : 'rgba(255,255,255,0.55)',
-                      border: `1px solid ${supersetExercises.includes(ei) ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.08)'}`,
-                    }}
-                  >
-                    {supersetExercises.includes(ei) ? '✓ выбрано' : '+'}
-                  </span>
-                </button>
-              ) : (
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <div style={{ color: '#fff', fontSize: 13, fontWeight: 600, flex: 1 }}>
-                    {shownExerciseName(ex, ei)}{' '}
-                    <span style={{ color: '#fff', fontWeight: 400 }}>({ex.muscleGroup})</span>
-                    {shownExerciseName(ex, ei) !== ex.name && (
-                      <span
-                        data-pl="ex-swapped"
-                        title={`План: ${ex.name}`}
-                        style={{ fontSize: 9, marginLeft: 6, color: 'var(--accent)', fontWeight: 700 }}
-                      >
-                        ⇄ заменено: {ex.name}
-                      </span>
-                    )}
-                    {(() => {
-                      const t = ex.targetSets[ex.targetSets.length - 1]?.technique;
-                      const lbl = techniqueLabel(t);
-                      return lbl ? (
-                        <span
-                          style={{ fontSize: 9, marginLeft: 6, color: '#f87171', fontWeight: 700 }}
-                          title="Техника на последнем подходе"
-                        >
-                          💥 {lbl}
-                        </span>
-                      ) : null;
-                    })()}
-                    {(() => {
-                      const plannedTempo = tempoText(ex.targetSets?.[0]?.tempo);
-                      if (plannedTempo) {
+                      {(() => {
+                        const plannedTempo = tempoText(ex.targetSets?.[0]?.tempo);
+                        if (plannedTempo) {
+                          return (
+                            <span
+                              style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }}
+                              title="Плановый темп упражнения"
+                            >
+                              ⏱ {plannedTempo}
+                            </span>
+                          );
+                        }
+                        const canonMuscle = normalizeBBMuscle(ex.muscle || ex.muscleGroup || '');
+                        const isCompound = [
+                          'chest',
+                          'back',
+                          'quads',
+                          'hamstrings',
+                          'shoulders',
+                          'legs',
+                          'glutes',
+                        ].includes(canonMuscle);
+                        const t = TEMPO_PRESETS[recommendTempo('hypertrophy', isCompound ? 'compound' : 'isolation')];
                         return (
-                          <span
-                            style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }}
-                            title="Плановый темп упражнения"
-                          >
-                            ⏱ {plannedTempo}
+                          <span style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }} title={t?.nameRu}>
+                            ⏱ {formatTempo(t?.tempo)}
                           </span>
                         );
-                      }
-                      const canonMuscle = normalizeBBMuscle(ex.muscle || ex.muscleGroup || '');
-                      const isCompound = [
-                        'chest',
-                        'back',
-                        'quads',
-                        'hamstrings',
-                        'shoulders',
-                        'legs',
-                        'glutes',
-                      ].includes(canonMuscle);
-                      const t = TEMPO_PRESETS[recommendTempo('hypertrophy', isCompound ? 'compound' : 'isolation')];
-                      return (
-                        <span style={{ fontSize: 10, color: 'var(--text-faint)', marginLeft: 6 }} title={t?.nameRu}>
-                          ⏱ {formatTempo(t?.tempo)}
+                      })()}
+                      {ex.warmupActivator && (
+                        <span style={{ fontSize: 10, marginLeft: 6, color: '#38bdf8', fontWeight: 700 }}>
+                          🔥 Активация (не в раб. объём)
                         </span>
-                      );
-                    })()}
-                    {ex.warmupActivator && (
-                      <span style={{ fontSize: 10, marginLeft: 6, color: '#38bdf8', fontWeight: 700 }}>
-                        🔥 Активация (не в раб. объём)
-                      </span>
-                    )}
-                    {ex.side && ex.side !== 'both' && (
-                      <span style={{ fontSize: 10, marginLeft: 6, color: '#fbbf24', fontWeight: 700 }}>
-                        ↔ Слабая: {ex.side === 'left' ? 'левая' : 'правая'} первой
-                      </span>
-                    )}
-                    {(ex.progressionRule || ex.notes) && (
-                      <div
+                      )}
+                      {ex.side && ex.side !== 'both' && (
+                        <span style={{ fontSize: 10, marginLeft: 6, color: '#fbbf24', fontWeight: 700 }}>
+                          ↔ Слабая: {ex.side === 'left' ? 'левая' : 'правая'} первой
+                        </span>
+                      )}
+                      {(ex.progressionRule || ex.notes) && (
+                        <div
+                          style={{
+                            fontSize: 10,
+                            color: '#fff',
+                            fontWeight: 400,
+                            marginTop: 2,
+                            lineHeight: 1.35,
+                          }}
+                        >
+                          {ex.progressionRule ? <span>📈 {ex.progressionRule}</span> : null}
+                          {ex.progressionRule && ex.notes ? ' · ' : null}
+                          {ex.notes ? <span>{ex.notes.slice(0, 180)}</span> : null}
+                        </div>
+                      )}
+                      <button
+                        type="button"
+                        aria-expanded={!!techOpen[ex.name]}
+                        onClick={() => {
+                          hapticImpact('light');
+                          setTechOpen((p) => ({ ...p, [ex.name]: !p[ex.name] }));
+                        }}
                         style={{
-                          fontSize: 10,
-                          color: '#fff',
-                          fontWeight: 400,
-                          marginTop: 2,
-                          lineHeight: 1.35,
+                          marginLeft: 6,
+                          padding: '3px 8px',
+                          borderRadius: 8,
+                          fontSize: 9,
+                          cursor: 'pointer',
+                          border: techOpen[ex.name]
+                            ? '1px solid rgba(0,230,138,0.30)'
+                            : '1px solid rgba(255,255,255,0.10)',
+                          background: techOpen[ex.name]
+                            ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                            : 'rgba(255,255,255,0.04)',
+                          color: techOpen[ex.name] ? '#00e68a' : '#fff',
+                          fontWeight: 600,
                         }}
                       >
-                        {ex.progressionRule ? <span>📈 {ex.progressionRule}</span> : null}
-                        {ex.progressionRule && ex.notes ? ' · ' : null}
-                        {ex.notes ? <span>{ex.notes.slice(0, 180)}</span> : null}
-                      </div>
-                    )}
-                    <button
-                      type="button"
-                      aria-expanded={!!techOpen[ex.name]}
-                      onClick={() => {
-                        hapticImpact('light');
-                        setTechOpen((p) => ({ ...p, [ex.name]: !p[ex.name] }));
-                      }}
-                      style={{
-                        marginLeft: 6,
-                        padding: '3px 8px',
-                        borderRadius: 8,
-                        fontSize: 9,
-                        cursor: 'pointer',
-                        border: techOpen[ex.name]
-                          ? '1px solid rgba(0,230,138,0.30)'
-                          : '1px solid rgba(255,255,255,0.10)',
-                        background: techOpen[ex.name]
-                          ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                          : 'rgba(255,255,255,0.04)',
-                        color: techOpen[ex.name] ? '#00e68a' : '#fff',
-                        fontWeight: 600,
-                      }}
-                    >
-                      📖 {techOpen[ex.name] ? 'Скрыть' : 'Техника'}
-                    </button>
-                    {!ex.warmupActivator &&
-                      (() => {
-                        const locked = rowLoggedSets(ex) > 0;
-                        return (
-                          <button
-                            type="button"
-                            data-act="swap-exercise"
-                            aria-label="Заменить упражнение"
-                            aria-expanded={swapSheet?.ei === ei}
-                            disabled={locked}
-                            title={
-                              locked
-                                ? 'Заменить можно до первого записанного подхода'
-                                : 'Заменить упражнение (план не меняется)'
-                            }
-                            onClick={() => {
-                              hapticImpact('light');
-                              setSwapSheet((prev) => (prev?.ei === ei ? null : { ei }));
-                            }}
-                            style={{
-                              marginLeft: 6,
-                              minWidth: 44,
-                              minHeight: 44,
-                              padding: '3px 8px',
-                              borderRadius: 8,
-                              fontSize: 14,
-                              cursor: locked ? 'not-allowed' : 'pointer',
-                              opacity: locked ? 0.45 : 1,
-                              border:
-                                swapSheet?.ei === ei
-                                  ? '1px solid rgba(0,230,138,0.30)'
-                                  : '1px solid rgba(255,255,255,0.10)',
-                              background:
-                                swapSheet?.ei === ei
-                                  ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                                  : 'rgba(255,255,255,0.04)',
-                              color: swapSheet?.ei === ei ? '#00e68a' : '#fff',
-                              fontWeight: 700,
-                            }}
-                          >
-                            ⇄
-                          </button>
-                        );
-                      })()}
-                    {techOpen[ex.name] &&
-                      (() => {
-                        const cat = EXERCISE_CATALOG.find(
-                          (c) => (c.name || '').toLowerCase() === (ex.name || '').toLowerCase(),
-                        );
-                        const tech = cat?.technique;
-                        if (!tech)
+                        📖 {techOpen[ex.name] ? 'Скрыть' : 'Техника'}
+                      </button>
+                      {!ex.warmupActivator && (
+                        <button
+                          type="button"
+                          data-act="swap-exercise"
+                          aria-label="Заменить упражнение"
+                          aria-expanded={swapSheet?.ei === ei}
+                          title="Заменить упражнение (план не меняется)"
+                          onClick={() => {
+                            hapticImpact('light');
+                            setSwapSheet((prev) => (prev?.ei === ei ? null : { ei }));
+                          }}
+                          style={{
+                            marginLeft: 6,
+                            minWidth: 44,
+                            minHeight: 44,
+                            padding: '3px 8px',
+                            borderRadius: 8,
+                            fontSize: 14,
+                            cursor: 'pointer',
+                            border:
+                              swapSheet?.ei === ei
+                                ? '1px solid rgba(0,230,138,0.30)'
+                                : '1px solid rgba(255,255,255,0.10)',
+                            background:
+                              swapSheet?.ei === ei
+                                ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                                : 'rgba(255,255,255,0.04)',
+                            color: swapSheet?.ei === ei ? '#00e68a' : '#fff',
+                            fontWeight: 700,
+                          }}
+                        >
+                          ⇄
+                        </button>
+                      )}
+                      {techOpen[ex.name] &&
+                        (() => {
+                          const cat = EXERCISE_CATALOG.find(
+                            (c) => (c.name || '').toLowerCase() === (ex.name || '').toLowerCase(),
+                          );
+                          const tech = cat?.technique;
+                          if (!tech)
+                            return (
+                              <div
+                                style={{
+                                  marginTop: 6,
+                                  padding: '6px 8px',
+                                  borderRadius: 8,
+                                  background: 'rgba(255,255,255,0.03)',
+                                  border: '1px solid rgba(255,255,255,0.06)',
+                                  fontSize: 10,
+                                  color: '#fff',
+                                }}
+                              >
+                                Нет данных по технике для «{ex.name}»
+                              </div>
+                            );
                           return (
                             <div
                               style={{
                                 marginTop: 6,
-                                padding: '6px 8px',
+                                padding: '8px 10px',
                                 borderRadius: 8,
-                                background: 'rgba(255,255,255,0.03)',
-                                border: '1px solid rgba(255,255,255,0.06)',
+                                background: 'rgba(0,230,138,0.05)',
+                                border: '1px solid rgba(0,230,138,0.14)',
                                 fontSize: 10,
                                 color: '#fff',
+                                lineHeight: 1.5,
                               }}
                             >
-                              Нет данных по технике для «{ex.name}»
+                              <span style={{ color: '#00e68a', fontWeight: 700 }}>🎯 Техника:</span> {tech}
                             </div>
                           );
-                        return (
-                          <div
-                            style={{
-                              marginTop: 6,
-                              padding: '8px 10px',
-                              borderRadius: 8,
-                              background: 'rgba(0,230,138,0.05)',
-                              border: '1px solid rgba(0,230,138,0.14)',
-                              fontSize: 10,
-                              color: '#fff',
-                              lineHeight: 1.5,
-                            }}
-                          >
-                            <span style={{ color: '#00e68a', fontWeight: 700 }}>🎯 Техника:</span> {tech}
-                          </div>
-                        );
-                      })()}
-                  </div>
-                  {!(ei === currentExIdx || !!exOpen[ei]) && (
-                    <button
-                      type="button"
-                      data-act="open-exercise"
-                      onClick={() => {
-                        hapticImpact('light');
-                        setExOpen((p) => ({ ...p, [ei]: true }));
-                      }}
-                      style={{
-                        padding: '7px 10px',
-                        borderRadius: 8,
-                        border: '1px solid rgba(255,255,255,0.12)',
-                        background: 'rgba(255,255,255,0.04)',
-                        color: '#fff',
-                        fontSize: 10,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        flexShrink: 0,
-                        minHeight: 34,
-                      }}
-                    >
-                      ▶ Развернуть
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {/* Замена упражнения: лист живёт внутри блока — план не переписывается. */}
-              {swapSheet?.ei === ei && (
-                <ExerciseSwapSheet
-                  original={ex.name}
-                  group={normalizeBBMuscle(ex.muscle || ex.muscleGroup || '')}
-                  taken={[
-                    ...(day?.exercises || []).map((e, i) => (i === ei ? '' : shownExerciseName(e, i))),
-                    ...(session?.exercises || []).map((e) => e.exerciseName),
-                  ].filter(Boolean)}
-                  swappedTo={swapTargetFor(session, ex.name)?.to}
-                  onPick={(pick) => applyExerciseSwap(ei, pick)}
-                  onRevert={() => revertExerciseSwap(ei)}
-                  onCancel={() => setSwapSheet(null)}
-                />
-              )}
-
-              {/* индикатор прогресса упражнения */}
-              <div style={{ display: 'flex', gap: 4, marginTop: 4, alignItems: 'center' }}>
-                {ex.targetSets.map((_, si) => (
-                  <div
-                    key={si}
-                    style={{
-                      width: 24,
-                      height: 8,
-                      borderRadius: 4,
-                      background: loggedSet[keyFor(ei, si)] ? '#00e68a' : 'rgba(255,255,255,0.1)',
-                      transition: 'background 0.3s ease',
-                    }}
-                  />
-                ))}
-                <span style={{ fontSize: 9, color: '#fff', marginLeft: 4 }}>
-                  {ex.targetSets.filter((_, si) => loggedSet[keyFor(ei, si)]).length}/{ex.targetSets.length}
-                </span>
-              </div>
-              {(ei === currentExIdx || !!exOpen[ei]) && (
-                <MindsetApproachHint
-                  focus={focus}
-                  exerciseStarted={ex.targetSets.some((_, si) => !!loggedSet[keyFor(ei, si)])}
-                />
-              )}
-              {/* Свёрнутое упражнение: вместо редакторов — цель одной строкой. */}
-              {!(ei === currentExIdx || !!exOpen[ei]) &&
-                (() => {
-                  const t0 = ex.targetSets[0];
-                  if (!t0) return null;
-                  const tLast = ex.targetSets[ex.targetSets.length - 1];
-                  const w = t0.weight === tLast.weight ? `${t0.weight}` : `${t0.weight}–${tLast.weight}`;
-                  return (
-                    <div data-pl="ex-summary" style={{ fontSize: 10, color: '#fff', opacity: 0.72, marginTop: 3 }}>
-                      цель {ex.targetSets.length}×{t0.reps} · {w} кг
+                        })()}
                     </div>
-                  );
-                })()}
-              {/* Суперсет/круг — визуальная последовательность и отдых */}
-              {(supersetMode || circuitMode) && supersetExercises.length > 1 && (
-                <div
-                  style={{
-                    marginTop: 6,
-                    padding: '8px 10px',
-                    borderRadius: 8,
-                    background: supersetMode ? 'rgba(245,158,11,0.08)' : 'rgba(139,92,246,0.08)',
-                    border: `1px solid ${supersetMode ? 'rgba(245,158,11,0.22)' : 'rgba(139,92,246,0.22)'}`,
-                  }}
-                >
-                  <div
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      color: supersetMode ? '#f59e0b' : '#8b5cf6',
-                      marginBottom: 4,
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: 6,
-                    }}
-                  >
-                    <span>{supersetMode ? '🔄 Суперсет:' : '⭕ Круг:'}</span>
-                    <span style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}>
-                      отдых {getSupersetRestTime()}с между упр.
-                    </span>
-                  </div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {supersetExercises.map((exIdx, order) => (
-                      <span
-                        key={exIdx}
-                        style={{
-                          fontSize: 9,
-                          padding: '2px 8px',
-                          borderRadius: 12,
-                          background: exIdx === ei ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.10)',
-                          color: exIdx === ei ? '#000' : '#fff',
-                          fontWeight: exIdx === ei ? 800 : 600,
-                          border:
-                            exIdx === ei
-                              ? `1px solid ${supersetMode ? '#f59e0b' : '#8b5cf6'}`
-                              : '1px solid rgba(255,255,255,0.12)',
-                          boxShadow:
-                            exIdx === ei
-                              ? supersetMode
-                                ? '0 0 8px rgba(245,158,11,0.4)'
-                                : '0 0 8px rgba(139,92,246,0.4)'
-                              : 'none',
-                        }}
-                      >
-                        {order + 1}. {day?.exercises[exIdx]?.name || `Упр ${exIdx + 1}`}
-                        {exIdx === ei && (
-                          <span style={{ marginLeft: 4, color: supersetMode ? '#fff200' : '#fff' }}>← ТЫ</span>
-                        )}
-                      </span>
-                    ))}
-                  </div>
-                </div>
-              )}
-              {ex.targetSets.map((t, si) => {
-                const k = keyFor(ei, si);
-                const a = vals[k] || {
-                  weight: vbtOverride[k] ?? t.weight,
-                  reps: t.reps,
-                  rpe: 0,
-                  rir: undefined,
-                  tempo: undefined,
-                };
-                const plannedTempo = tempoText(t.tempo);
-                const logged = !!loggedSet[k];
-                // Заметка из уже записанного подхода: `actual` мог быть восстановлен
-                // без неё (виджет/продолжение), а показывать нужно то, что в дневнике.
-                const storedSet = logged
-                  ? (session?.exercises?.[ei]?.sets || []).find((st) => Number(st.setNumber) === si + 1)
-                  : undefined;
-                const setNote = String(a.notes ?? storedSet?.notes ?? '').trim();
-                // RIR, пришедший с виджета нулём без метки, — не «до отказа»: печатаем «нет данных».
-                const rirText = a.rirMissing === true ? ' · RIR —' : a.rir != null ? ` · RIR ${a.rir}` : '';
-                // Текущий подход — первый незаписанный (или раскрытый пользователем);
-                // остальные ждут строкой в очереди, а не полным редактором на весь экран.
-                const firstUnlogged = ex.targetSets.findIndex((_, si2) => !loggedSet[keyFor(ei, si2)]);
-                const isCurrent = (ei === currentExIdx || !!exOpen[ei]) && (si === firstUnlogged || !!openSet[k]);
-                const targetRPE = 10 - t.rir;
-                const dW = a.weight - t.weight;
-                const dR = a.reps - t.reps;
-                const rpeDelta = a.rpe > 0 ? a.rpe - targetRPE : 0;
-                const nextW =
-                  a.rpe > 0
-                    ? rpeDelta > 0
-                      ? Math.max(0, a.weight - 2.5)
-                      : rpeDelta < -1
-                        ? a.weight + 2.5
-                        : a.weight
-                    : a.weight;
-                const nextR = a.rpe > 0 ? (rpeDelta > 1 ? Math.max(1, a.reps - 1) : a.reps) : a.reps;
-                const bestForEx = exerciseBests.get(normalizeExerciseName(shownExerciseName(ex, ei)));
-                const intensity = setIntensity(a.weight, a.reps, bestForEx);
-                // Записанный подход — одной строкой: степперы уже сделанных подходов
-                // в зале только удлиняют прокрутку до текущего сета.
-                if (logged && !editSet[k]) {
-                  return (
-                    <div key={si} style={{ ...ROW, flexWrap: 'nowrap', gap: 8, alignItems: 'center' }}>
-                      <span style={{ color: '#22c55e', fontSize: 11, fontWeight: 800, width: 52 }}>✓ {si + 1}</span>
-                      <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
-                        {a.weight} кг × {a.reps}
-                        {rirText}
-                        {a.rpe ? ` · RPE ${a.rpe}` : ''}
-                        {setNote && (
-                          <span
-                            data-pl="set-note"
-                            style={{ display: 'block', color: '#fbbf24', fontSize: 10, lineHeight: 1.35 }}
-                          >
-                            📝 {setNote}
-                          </span>
-                        )}
-                      </span>
+                    {!(ei === currentExIdx || !!exOpen[ei]) && (
                       <button
                         type="button"
-                        data-act="delete-set"
-                        aria-label={`Удалить подход ${si + 1}`}
-                        title={`Удалить подход ${si + 1}`}
-                        onClick={() => deleteSet(ei, si)}
-                        style={{
-                          width: 44,
-                          height: 44,
-                          flexShrink: 0,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          borderRadius: 8,
-                          border: '1px solid rgba(248,113,113,0.28)',
-                          background: 'rgba(248,113,113,0.08)',
-                          color: '#f87171',
-                          fontSize: 15,
-                          fontWeight: 700,
-                          cursor: 'pointer',
+                        data-act="open-exercise"
+                        onClick={() => {
+                          hapticImpact('light');
+                          setExOpen((p) => ({ ...p, [ei]: true }));
                         }}
-                      >
-                        🗑
-                      </button>
-                      <button
-                        type="button"
-                        data-act="edit-set"
-                        onClick={() => setEditSet((p) => ({ ...p, [k]: true }))}
                         style={{
-                          padding: '4px 10px',
+                          padding: '7px 10px',
                           borderRadius: 8,
                           border: '1px solid rgba(255,255,255,0.12)',
                           background: 'rgba(255,255,255,0.04)',
@@ -5818,800 +5956,238 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                           fontWeight: 700,
                           cursor: 'pointer',
                           flexShrink: 0,
+                          minHeight: 34,
                         }}
                       >
-                        ✎ Изменить
+                        ▶ Развернуть
                       </button>
-                    </div>
-                  );
-                }
-                return (
-                  <div key={si} style={{ ...ROW, flexWrap: 'wrap', gap: 6, ...(isCurrent ? {} : { display: 'none' }) }}>
-                    <span style={{ color: '#fff', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
-                    <span style={{ color: '#fff', fontSize: 11, width: 90 }}>
-                      цель {t.weight}кг×{t.reps}@RIR{t.rir}
-                    </span>
-                    {t.technique && (
-                      <span
-                        style={{ fontSize: 10, color: '#f87171', fontWeight: 700 }}
-                        title={
-                          techniqueChainParts({
-                            workSets: [{ reps: t.reps, weight: t.weight, rir: t.rir, technique: t.technique }],
-                          })?.parts.join(' → ') || ''
-                        }
-                      >
-                        💥 {techniqueLabel(t.technique)}
-                      </span>
-                    )}
-                    {t.weight > 0 && (
-                      <span style={{ fontSize: 9, color: 'var(--text-faint)', width: '100%', paddingLeft: 52 }}>
-                        🏋️ {formatPlates(t.weight, ex.name)}
-                      </span>
-                    )}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
-                      {/* Предыдущая сессия — инлайн сравнение */}
-                      {(() => {
-                        const prev = last;
-                        if (!prev) return null;
-                        const prevEx = prev.exercises.find(
-                          (e) => e.exerciseName.toLowerCase() === ex.name.toLowerCase(),
-                        );
-                        if (!prevEx || !prevEx.sets.length) return null;
-                        const lastSet = prevEx.sets[prevEx.sets.length - 1];
-                        const prev1RM = Math.round(lastSet.weightKg * (1 + lastSet.reps / 30));
-                        const target1RM = Math.round(t.weight * (1 + t.reps / 30));
-                        const wDiff = lastSet.weightKg - t.weight;
-                        const rDiff = lastSet.reps - t.reps;
-                        return (
-                          <div
-                            style={{
-                              padding: '6px 8px',
-                              borderRadius: 8,
-                              background: 'rgba(59,130,246,0.06)',
-                              border: '1px solid rgba(59,130,246,0.15)',
-                              fontSize: 10,
-                            }}
-                          >
-                            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                              <span style={{ color: '#60a5fa', fontWeight: 700 }}>
-                                📅 {prev.date} · {prevEx.sets.length} подх.
-                              </span>
-                              <span style={{ color: wDiff === 0 ? '#fff' : wDiff > 0 ? '#22c55e' : '#f59e0b' }}>
-                                вес {wDiff > 0 ? '+' : ''}
-                                {wDiff}кг
-                              </span>
-                              <span style={{ color: rDiff === 0 ? '#fff' : rDiff > 0 ? '#22c55e' : '#f59e0b' }}>
-                                повт {rDiff > 0 ? '+' : ''}
-                                {rDiff}
-                              </span>
-                              <span style={{ color: '#fff' }}>RPE {lastSet.rpe}</span>
-                              <span style={{ color: '#60a5fa', fontWeight: 600 }}>1RM {prev1RM}кг</span>
-                              <span style={{ color: '#fff', opacity: 0.6 }}>цель {target1RM}кг</span>
-                            </div>
-                          </div>
-                        );
-                      })()}
-                      {/* Вес + повторы — крупные степперы для зала */}
-                      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-                        <div
-                          style={{
-                            background: 'rgba(255,255,255,0.04)',
-                            border: '1px solid rgba(255,255,255,0.08)',
-                            borderRadius: 10,
-                            padding: 6,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticImpact('light');
-                              const d = setDraftsRef.current[k];
-                              if (d) delete d.weight;
-                              setActual((p) => ({
-                                ...p,
-                                [k]: { ...(p[k] ?? a), weight: Math.max(0, Math.round((a.weight - 2.5) * 10) / 10) },
-                              }));
-                            }}
-                            style={{
-                              width: 44,
-                              height: 44,
-                              borderRadius: 10,
-                              border: '1px solid rgba(255,255,255,0.10)',
-                              background: 'rgba(255,255,255,0.06)',
-                              color: '#fff',
-                              fontSize: 18,
-                              fontWeight: 800,
-                              flexShrink: 0,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            −
-                          </button>
-                          <SetNumberField
-                            style={{
-                              ...IN,
-                              flex: 1,
-                              minWidth: 0,
-                              textAlign: 'center',
-                              fontSize: 16,
-                              fontWeight: 700,
-                              padding: '6px 2px',
-                            }}
-                            type="text"
-                            inputMode="decimal"
-                            min={0}
-                            value={a.weight}
-                            ariaLabel="вес"
-                            onDraft={(n) => {
-                              const d = setDraftsRef.current[k] || {};
-                              if (n == null) delete d.weight;
-                              else d.weight = n;
-                              setDraftsRef.current[k] = d;
-                            }}
-                            onCommit={(n) => setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), weight: n } }))}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticImpact('light');
-                              const d = setDraftsRef.current[k];
-                              if (d) delete d.weight;
-                              setActual((p) => ({
-                                ...p,
-                                [k]: { ...(p[k] ?? a), weight: Math.round((a.weight + 2.5) * 10) / 10 },
-                              }));
-                            }}
-                            style={{
-                              width: 44,
-                              height: 44,
-                              borderRadius: 10,
-                              border: '1px solid rgba(0,230,138,0.22)',
-                              background: 'rgba(0,230,138,0.12)',
-                              color: '#00e68a',
-                              fontSize: 18,
-                              fontWeight: 800,
-                              flexShrink: 0,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            +
-                          </button>
-                        </div>
-                        <div
-                          style={{
-                            background: 'rgba(255,255,255,0.04)',
-                            border: '1px solid rgba(255,255,255,0.08)',
-                            borderRadius: 10,
-                            padding: 6,
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: 4,
-                          }}
-                        >
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticImpact('light');
-                              const d = setDraftsRef.current[k];
-                              if (d) delete d.reps;
-                              setActual((p) => ({
-                                ...p,
-                                [k]: { ...(p[k] ?? a), reps: Math.max(1, a.reps - 1) },
-                              }));
-                            }}
-                            style={{
-                              width: 44,
-                              height: 44,
-                              borderRadius: 10,
-                              border: '1px solid rgba(255,255,255,0.10)',
-                              background: 'rgba(255,255,255,0.06)',
-                              color: '#fff',
-                              fontSize: 18,
-                              fontWeight: 800,
-                              flexShrink: 0,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            −
-                          </button>
-                          <SetNumberField
-                            style={{
-                              ...IN,
-                              flex: 1,
-                              minWidth: 0,
-                              textAlign: 'center',
-                              fontSize: 16,
-                              fontWeight: 700,
-                              padding: '6px 2px',
-                            }}
-                            type="number"
-                            inputMode="numeric"
-                            min={1}
-                            value={a.reps}
-                            ariaLabel="повт"
-                            onDraft={(n) => {
-                              const d = setDraftsRef.current[k] || {};
-                              if (n == null) delete d.reps;
-                              else d.reps = n;
-                              setDraftsRef.current[k] = d;
-                            }}
-                            onCommit={(n) => setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), reps: n } }))}
-                          />
-                          <button
-                            type="button"
-                            onClick={() => {
-                              hapticImpact('light');
-                              const d = setDraftsRef.current[k];
-                              if (d) delete d.reps;
-                              setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), reps: a.reps + 1 } }));
-                            }}
-                            style={{
-                              width: 44,
-                              height: 44,
-                              borderRadius: 10,
-                              border: '1px solid rgba(0,230,138,0.22)',
-                              background: 'rgba(0,230,138,0.12)',
-                              color: '#00e68a',
-                              fontSize: 18,
-                              fontWeight: 800,
-                              flexShrink: 0,
-                              cursor: 'pointer',
-                            }}
-                          >
-                            +
-                          </button>
-                        </div>
-                      </div>
-                      {!loggedSet[k] && prefill[k] && prefill[k].weight !== t.weight && (
-                        <div data-pl="set-prefill" style={{ fontSize: 10, color: '#60a5fa', paddingLeft: 2 }}>
-                          ↺ из прошлой тренировки: {prefill[k].weight} кг × {prefill[k].reps} — подтвердите «OK»
-                        </div>
-                      )}
-                      {/* Сколько это от личного лучшего: абсолютный вес без базы не читается */}
-                      {intensity.pct !== null && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10 }}>
-                          <span
-                            data-pl-set-intensity={intensity.zone}
-                            title={`e1RM подхода ${intensity.e1rm} кг · лучший ${intensity.bestE1RM} кг (${bestForEx?.weight}×${bestForEx?.reps}, ${bestForEx?.date})`}
-                            style={{
-                              padding: '2px 8px',
-                              borderRadius: 999,
-                              fontWeight: 800,
-                              color: intensity.color,
-                              background: `${intensity.color}18`,
-                              border: `1px solid ${intensity.color}3a`,
-                            }}
-                          >
-                            {intensity.isRecord ? '🏆' : '🎯'} {intensity.pct}% от лучшего
-                          </span>
-                          <span style={{ color: '#fff', opacity: 0.6 }}>
-                            {intensity.label} · лучший {intensity.bestE1RM} кг
-                          </span>
-                          {intensity.isRecord && !logged && (
-                            <span style={{ color: '#00e68a', fontWeight: 700 }}>рекорд, если запишете</span>
-                          )}
-                        </div>
-                      )}
-                      {/* RPE пилюли + VBT + кнопки */}
-                      <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
-                        <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
-                          {[6, 7, 8, 9, 10].map((v) => (
-                            <button
-                              key={v}
-                              type="button"
-                              aria-pressed={a.rpe === v}
-                              onClick={() => {
-                                hapticImpact('light');
-                                setActual((p) => ({ ...p, [k]: { ...a, rpe: v } }));
-                              }}
-                              style={{
-                                minWidth: 32,
-                                height: 32,
-                                borderRadius: 8,
-                                border:
-                                  a.rpe === v ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
-                                background:
-                                  a.rpe === v
-                                    ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
-                                    : 'rgba(255,255,255,0.04)',
-                                color: a.rpe === v ? '#00e68a' : 'rgba(255,255,255,0.70)',
-                                fontSize: 11,
-                                fontWeight: 700,
-                                cursor: 'pointer',
-                              }}
-                            >
-                              {v}
-                            </button>
-                          ))}
-                          <SetOptionalNumberField
-                            style={{ ...IN, width: 44, textAlign: 'center', padding: '6px 2px', fontSize: 11 }}
-                            type="text"
-                            inputMode="numeric"
-                            min={0}
-                            max={10}
-                            placeholder="RPE"
-                            value={a.rpe > 0 ? a.rpe : null}
-                            ariaLabel="RPE"
-                            onDraft={(v) => setOptionalDraft(k, 'rpe', v)}
-                            onCommit={(v) =>
-                              setActual((p) => ({
-                                ...p,
-                                [k]: {
-                                  ...a,
-                                  rpe: v == null ? 0 : Math.max(0, Math.min(10, v)),
-                                  // 0-RIR виджета — заполнитель: с введённым RPE он не факт.
-                                  rir: a.rirMissing ? undefined : a.rir,
-                                  rirMissing: false,
-                                },
-                              }))
-                            }
-                          />
-                          <SetOptionalNumberField
-                            style={{ ...IN, width: 48, textAlign: 'center', padding: '6px 2px', fontSize: 11 }}
-                            type="text"
-                            inputMode="numeric"
-                            min={0}
-                            max={10}
-                            placeholder="RIR"
-                            // RIR, пришедший с виджета нулём без метки, — не «до отказа»:
-                            // поле пустое, а не показывает выдуманный ноль.
-                            value={a.rirMissing === true ? null : typeof a.rir === 'number' ? a.rir : null}
-                            ariaLabel="RIR факт"
-                            onDraft={(v) => setOptionalDraft(k, 'rir', v)}
-                            onCommit={(v) =>
-                              // Ручной ввод — измерение: метка «с виджета без оценки» больше не действует.
-                              // Стёртое поле — не ноль: пустое значит «нет данных», а 0 — «до отказа».
-                              setActual((p) => ({
-                                ...p,
-                                [k]: {
-                                  ...a,
-                                  rir: v == null ? undefined : Math.max(0, Math.min(10, v)),
-                                  rirMissing: v == null,
-                                },
-                              }))
-                            }
-                          />
-                          <input
-                            style={{ ...IN, width: 74, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
-                            type="text"
-                            placeholder={plannedTempo ? `темп ${plannedTempo}` : 'темп факт'}
-                            value={a.tempo ?? ''}
-                            onChange={(e) => setActual((p) => ({ ...p, [k]: { ...a, tempo: e.target.value } }))}
-                            aria-label="темп факт"
-                          />
-                        </div>
-                        <SetOptionalNumberField
-                          style={{ ...IN, width: 56, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
-                          type="text"
-                          inputMode="decimal"
-                          placeholder="v м/с"
-                          value={typeof vel[k] === 'number' && vel[k] > 0 ? vel[k] : null}
-                          ariaLabel="скорость м/с"
-                          onDraft={(v) => setOptionalDraft(k, 'velocity', v)}
-                          onCommit={(v) =>
-                            setVel((p) => {
-                              const next = { ...p };
-                              if (v == null) delete next[k];
-                              else next[k] = v;
-                              return next;
-                            })
-                          }
-                        />
-                        <PLSetVideoButton
-                          date={localIsoDate()}
-                          exercise={ex.name}
-                          setNumber={si + 1}
-                          onNote={(msg) => setVideoNote({ key: k, msg })}
-                        />
-                        <button
-                          type="button"
-                          data-act="log-set"
-                          style={{
-                            ...(logged
-                              ? BTN_GHOST
-                              : {
-                                  ...BTN,
-                                  background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                                  boxShadow: '0 4px 14px rgba(0,230,138,0.28)',
-                                  minHeight: 44,
-                                  padding: '10px 14px',
-                                  borderRadius: 12,
-                                  fontSize: 14,
-                                }),
-                            flexShrink: 0,
-                            minWidth: 68,
-                          }}
-                          onClick={() => logOne(ei, si)}
-                        >
-                          {logged ? '✓' : 'OK'}
-                        </button>
-                        {!logged && (
-                          <button
-                            style={{
-                              ...BTN_GHOST,
-                              fontSize: 11,
-                              padding: '10px 10px',
-                              borderRadius: 12,
-                              minHeight: 44,
-                            }}
-                            onClick={() => {
-                              hapticImpact('light');
-                              // «Быстро» = сделал по плану, самооценки нет: RPE плана не
-                              // выдаём за измеренный (иначе sRPE врёт). Вес — план, при
-                              // нулевом плане — подсказка прошлой тренировки.
-                              const quickWeight = t.weight > 0 ? t.weight : weightFor(ex);
-                              setActual((p) => ({
-                                ...p,
-                                [k]: {
-                                  weight: quickWeight,
-                                  reps: t.reps,
-                                  rpe: 0,
-                                  // Плановый RIR не выдаём за введённый: иначе правка
-                                  // сета посчитала бы из него измеренный RPE.
-                                  rir: undefined,
-                                  tempo: plannedTempo,
-                                },
-                              }));
-                              // Явные значения: `setTimeout(logOne)` читал старый `vals`
-                              // и записывал план предыдущего рендера.
-                              logOne(ei, si, {
-                                weight: quickWeight,
-                                reps: t.reps,
-                                rpe: 0,
-                                rir: undefined,
-                                tempo: plannedTempo,
-                              });
-                            }}
-                          >
-                            ⚡ Быстро
-                          </button>
-                        )}
-                        {logError?.key === k && (
-                          <div
-                            role="alert"
-                            data-pl="log-error"
-                            style={{
-                              width: '100%',
-                              fontSize: 10,
-                              fontWeight: 700,
-                              color: '#f87171',
-                              background: 'rgba(248,113,113,0.10)',
-                              border: '1px solid rgba(248,113,113,0.25)',
-                              borderRadius: 8,
-                              padding: '5px 8px',
-                            }}
-                          >
-                            ⚠ {logError.msg}
-                          </div>
-                        )}
-                        {videoNote?.key === k && (
-                          <div
-                            data-pl="set-video-note"
-                            style={{
-                              width: '100%',
-                              fontSize: 10,
-                              fontWeight: 700,
-                              color: '#60a5fa',
-                              background: 'rgba(96,165,250,0.08)',
-                              border: '1px solid rgba(96,165,250,0.22)',
-                              borderRadius: 8,
-                              padding: '5px 8px',
-                            }}
-                          >
-                            {videoNote.msg}
-                          </div>
-                        )}
-                      </div>
-                      {/* Оценка техники (3..5) — раньше её мог поставить только нативный виджет.
-                          Это НЕ `technique` (дроп-сет/отдых-пауза), а оценка качества выполнения. */}
-                      {(isCurrent || logged) && (
-                        <>
-                          <div
-                            data-pl="set-technique"
-                            style={{
-                              display: 'flex',
-                              gap: 6,
-                              alignItems: 'center',
-                              flexWrap: 'wrap',
-                              width: '100%',
-                              marginTop: 2,
-                            }}
-                          >
-                            <span style={{ fontSize: 9, fontWeight: 800, color: '#fff', letterSpacing: 0.3 }}>
-                              Техника
-                            </span>
-                            {([3, 4, 5] as const).map((v) => {
-                              const active = a.techniqueScore === v;
-                              const short = v === 5 ? 'чисто' : v === 4 ? 'мелкие' : 'заметные';
-                              return (
-                                <button
-                                  key={v}
-                                  type="button"
-                                  data-act={`set-technique-${v}`}
-                                  aria-pressed={active}
-                                  aria-label={`Оценка техники ${v} — ${v === 5 ? 'чисто' : v === 4 ? 'мелкие ошибки' : 'заметные ошибки'}`}
-                                  onClick={() => {
-                                    hapticImpact('light');
-                                    // Повторный тап снимает оценку: в сессию уйдёт undefined,
-                                    // а не «0 ошибок»/выдуманная четвёрка.
-                                    if (!logged) {
-                                      setActual((p) => ({
-                                        ...p,
-                                        [k]: {
-                                          ...(p[k] ?? a),
-                                          techniqueScore: active ? undefined : v,
-                                        },
-                                      }));
-                                      return;
-                                    }
-                                    // Сет уже записан (режим правки): тап по технике — это
-                                    // правка подхода, её нужно сохранить сразу, а не держать
-                                    // только в actual до следующего «✓». 0 — снять оценку.
-                                    // Берём видимые значения полей, включая ещё не сброшенные
-                                    // в state черновики RIR/RPE/веса.
-                                    const d = setDraftsRef.current[k];
-                                    const hasDraftRpe = !!d && Object.prototype.hasOwnProperty.call(d, 'rpe');
-                                    const hasDraftRir = !!d && Object.prototype.hasOwnProperty.call(d, 'rir');
-                                    logOne(ei, si, {
-                                      weight: d?.weight ?? a.weight,
-                                      reps: d?.reps ?? a.reps,
-                                      rpe: hasDraftRpe ? (d?.rpe ?? 0) : a.rpe,
-                                      rir: hasDraftRir
-                                        ? (d?.rir ?? undefined)
-                                        : a.rirMissing === true
-                                          ? undefined
-                                          : a.rir,
-                                      tempo: a.tempo,
-                                      techniqueScore: active ? 0 : v,
-                                    });
-                                  }}
-                                  style={{
-                                    minHeight: 44,
-                                    padding: '6px 10px',
-                                    borderRadius: 10,
-                                    border: active
-                                      ? '1px solid rgba(0,230,138,0.30)'
-                                      : '1px solid rgba(255,255,255,0.08)',
-                                    background: active
-                                      ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
-                                      : 'rgba(255,255,255,0.04)',
-                                    color: active ? '#00e68a' : 'rgba(255,255,255,0.75)',
-                                    fontSize: 10,
-                                    fontWeight: 700,
-                                    cursor: 'pointer',
-                                  }}
-                                >
-                                  {v} — {short}
-                                </button>
-                              );
-                            })}
-                            <span data-pl="set-technique-current" style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}>
-                              {typeof a.techniqueScore === 'number' && a.techniqueScore >= 3
-                                ? `· ${a.techniqueScore}/5`
-                                : '· не оценена'}
-                            </span>
-                          </div>
-                          <div
-                            data-pl="set-technique-legend"
-                            style={{ width: '100%', fontSize: 9, color: '#fff', opacity: 0.6 }}
-                          >
-                            Оценка техники: 5 — чисто · 4 — мелкие ошибки · 3 — заметные ошибки
-                          </div>
-                        </>
-                      )}
-                      {/* Заметка к подходу: пишется в дневник вместе с сетом; при
-                          правке веса не стирается (фолбэк на заметку записи). */}
-                      <div data-pl="set-note-field" style={{ width: '100%', marginTop: 2 }}>
-                        <SetNoteField
-                          value={a.notes ?? storedSet?.notes ?? ''}
-                          onDraft={(v) => setNoteDraft(k, v)}
-                          onCommit={(v) => setActual((p) => ({ ...p, [k]: { ...a, notes: v } }))}
-                          ariaLabel="заметка к подходу"
-                          placeholder="Заметка к подходу (до 200 символов)"
-                          style={{ ...IN, width: '100%', fontSize: 11, padding: '8px 10px', minHeight: 44 }}
-                        />
-                      </div>
-                    </div>
-
-                    {(() => {
-                      const allLogged = ex.targetSets.every((_, si) => !!loggedSet[keyFor(ei, si)]);
-                      if (allLogged || ex.targetSets.length === 0) return null;
-                      return (
-                        <button
-                          style={{
-                            width: '100%',
-                            marginTop: 4,
-                            minHeight: 40,
-                            padding: '10px 0',
-                            borderRadius: 10,
-                            border: '1px dashed rgba(255,255,255,0.12)',
-                            background: 'transparent',
-                            color: 'var(--text-faint)',
-                            fontSize: 11,
-                            cursor: 'pointer',
-                          }}
-                          onClick={() => skipExercise(ei)}
-                        >
-                          ⏭ Пропустить упражнение (залогировать планом)
-                        </button>
-                      );
-                    })()}
-                    {logged && (
-                      <div
-                        style={{
-                          width: '100%',
-                          fontSize: 10,
-                          color: '#fff',
-                          paddingLeft: 56,
-                          display: 'flex',
-                          gap: 10,
-                          flexWrap: 'wrap',
-                          alignItems: 'center',
-                        }}
-                      >
-                        <span style={{ color: '#fff' }}>🏋️ {formatPlates(a.weight, ex.name)}</span>
-                        <span>
-                          факт{' '}
-                          <b style={{ color: '#fff' }}>
-                            {a.weight}кг×{a.reps}
-                          </b>
-                          {a.rpe > 0 ? `@RPE${a.rpe}` : ''}
-                        </span>
-                        <span style={{ color: dW === 0 ? '#fff' : dW > 0 ? '#22c55e' : '#f59e0b' }}>
-                          Δвес {dW > 0 ? '+' : ''}
-                          {dW}
-                        </span>
-                        <span style={{ color: dR === 0 ? '#fff' : dR > 0 ? '#22c55e' : '#f59e0b' }}>
-                          Δповт {dR > 0 ? '+' : ''}
-                          {dR}
-                        </span>
-                        {a.rpe > 0 && (
-                          <span style={{ color: rpeDelta > 0 ? '#ef4444' : rpeDelta < -1 ? '#22c55e' : '#fff' }}>
-                            RPE vs цели({targetRPE}): {rpeDelta > 0 ? '+' : ''}
-                            {rpeDelta}
-                          </span>
-                        )}
-                        {a.rpe > 0 && (rpeDelta > 0 || rpeDelta < -1) && (
-                          <span style={{ color: ACCENT, fontWeight: 700 }}>
-                            → след. сет: {nextW}кг×{nextR}
-                            {rpeDelta > 0 ? ' (легче)' : ' (тяжелее)'}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {/* Авто-предложение прогрессии после залогированного сета */}
-                    {logged && a.rpe > 0 && si === ex.targetSets.length - 1 && (
-                      <div
-                        style={{
-                          width: '100%',
-                          paddingLeft: 56,
-                          marginTop: 4,
-                          padding: '6px 8px',
-                          borderRadius: 8,
-                          background: 'rgba(245,158,11,0.08)',
-                          border: '1px solid rgba(245,158,11,0.18)',
-                          fontSize: 10,
-                        }}
-                      >
-                        <span style={{ color: '#f59e0b', fontWeight: 700 }}>📈 Прогрессия: </span>
-                        {(() => {
-                          const inc = a.weight >= 40 ? 2.5 : 1;
-                          if (a.rpe <= 7 && a.reps >= t.reps) {
-                            return (
-                              <span style={{ color: '#22c55e' }}>
-                                ✅ цель достигнута легко → след. сет {a.weight + inc}кг×{t.reps} (или +1-2 повт)
-                              </span>
-                            );
-                          }
-                          if (a.rpe >= 9) {
-                            return (
-                              <span style={{ color: '#ef4444' }}>
-                                ⚠ слишком тяжело → держи {a.weight}кг, добери повторы до {t.reps}
-                              </span>
-                            );
-                          }
-                          if (a.reps < t.reps) {
-                            return (
-                              <span style={{ color: '#f59e0b' }}>
-                                🔄 недобор повт → повтори {a.weight}кг, цель {t.reps}
-                              </span>
-                            );
-                          }
-                          return (
-                            <span style={{ color: '#fff' }}>
-                              ➡ держи {a.weight}кг×{t.reps}, следующая неделя +{a.weight >= 40 ? 2.5 : 1}кг
-                            </span>
-                          );
-                        })()}
-                      </div>
-                    )}
-                    {/* MMC-трекинг */}
-                    <span
-                      style={{
-                        fontSize: 8,
-                        color: '#fff',
-                        cursor: 'pointer',
-                        userSelect: 'none',
-                        borderBottom: '1px dashed rgba(255,255,255,0.15)',
-                      }}
-                      onClick={() => setMMCOpen(mmco === k ? '' : k)}
-                    >
-                      {mmco === k ? '🔼 скрыть MMC' : '🔽 MMC/Пампинг/Суставы'}
-                    </span>
-                    {mmco === k && (
-                      <div style={{ width: '100%', display: 'flex', gap: 8, padding: '4px 0' }}>
-                        {(
-                          [
-                            ['mmc', '🧠 MMC', 7],
-                            ['pump', '💪 Пампинг', 6],
-                            ['joint', '🦵 Суставы', 0],
-                            ['energy', '⚡ Энергия', 7],
-                          ] as any[]
-                        ).map((item: any[]) => {
-                          const f = item[0];
-                          const label = item[1];
-                          const def = item[2];
-                          const valKey = k + '_' + f;
-                          return (
-                            <label
-                              key={f}
-                              style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: '#fff' }}
-                            >
-                              <span style={{ minWidth: 42 }}>{label}</span>
-                              <input
-                                style={{
-                                  width: 32,
-                                  padding: '2px 4px',
-                                  borderRadius: 4,
-                                  border: '1px solid rgba(255,255,255,0.08)',
-                                  background: 'rgba(255,255,255,0.04)',
-                                  color: '#fff',
-                                  fontSize: 9,
-                                  textAlign: 'center',
-                                }}
-                                type="number"
-                                min={0}
-                                max={10}
-                                value={mmcVals[valKey] ?? def}
-                                onChange={(e) => setMMCVals((p) => ({ ...p, [valKey]: +e.target.value }))}
-                              />
-                            </label>
-                          );
-                        })}
-                      </div>
                     )}
                   </div>
-                );
-              })}
-              {/* Подходы, до которых ещё не дошли: строка вместо полного редактора. */}
-              {(() => {
-                // У свёрнутого упражнения очередь не нужна — оно живёт одной шапкой.
-                if (!(ei === currentExIdx || !!exOpen[ei])) return null;
-                const firstUnlogged = ex.targetSets.findIndex((_, si) => !loggedSet[keyFor(ei, si)]);
-                const queued = ex.targetSets
-                  .map((t, si) => ({ t, si, k: keyFor(ei, si) }))
-                  .filter(({ si, k }) => !loggedSet[k] && si !== firstUnlogged && !openSet[k]);
-                if (queued.length === 0) return null;
-                return (
-                  <div data-pl="set-queue" style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6 }}>
-                    {queued.map(({ t, si, k }) => (
-                      <div key={k} style={{ ...ROW, gap: 8, alignItems: 'center', opacity: 0.82 }}>
-                        <span style={{ color: 'var(--text-faint)', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
+                )}
+
+                {/* Замена упражнения: лист живёт внутри блока — план не переписывается. */}
+                {swapSheet?.ei === ei && (
+                  <ExerciseSwapSheet
+                    original={ex.name}
+                    group={normalizeBBMuscle(ex.muscle || ex.muscleGroup || '')}
+                    taken={[
+                      ...(day?.exercises || []).map((e, i) => (i === ei ? '' : shownExerciseName(e, i))),
+                      ...(session?.exercises || []).map((e) => e.exerciseName),
+                    ].filter(Boolean)}
+                    swappedTo={swapTargetFor(session, ex.name)?.to}
+                    revertLocked={rowLoggedSets(ex) > 0}
+                    onPick={(pick) => applyExerciseSwap(ei, pick)}
+                    onRevert={() => revertExerciseSwap(ei)}
+                    onCancel={() => setSwapSheet(null)}
+                  />
+                )}
+
+                {/* Замена после записанных подходов: старая работа остаётся под
+                    плановым именем отдельной записью — показываем, что она цела. */}
+                {(() => {
+                  const to = swapTargetFor(session, ex.name)?.to;
+                  if (!to) return null;
+                  const kept = (session?.exercises || []).find((e) => e.exerciseName === ex.name)?.sets.length || 0;
+                  if (kept <= 0) return null;
+                  return (
+                    <div
+                      data-pl="ex-swap-kept"
+                      style={{ marginTop: 4, fontSize: 10, color: 'var(--text-faint)', lineHeight: 1.35 }}
+                    >
+                      Ранее записано: {kept} подх. · {ex.name} (остаются в дневнике отдельно)
+                    </div>
+                  );
+                })()}
+
+                {/* индикатор прогресса упражнения */}
+                <div style={{ display: 'flex', gap: 4, marginTop: 4, alignItems: 'center' }}>
+                  {ex.targetSets.map((_, si) => (
+                    <div
+                      key={si}
+                      style={{
+                        width: 24,
+                        height: 8,
+                        borderRadius: 4,
+                        background: loggedSet[keyFor(ei, si)] ? '#00e68a' : 'rgba(255,255,255,0.1)',
+                        transition: 'background 0.3s ease',
+                      }}
+                    />
+                  ))}
+                  <span style={{ fontSize: 9, color: '#fff', marginLeft: 4 }}>
+                    {ex.targetSets.filter((_, si) => loggedSet[keyFor(ei, si)]).length}/{ex.targetSets.length}
+                  </span>
+                </div>
+                {(ei === currentExIdx || !!exOpen[ei]) && (
+                  <MindsetApproachHint
+                    focus={focus}
+                    exerciseStarted={ex.targetSets.some((_, si) => !!loggedSet[keyFor(ei, si)])}
+                  />
+                )}
+                {/* Свёрнутое упражнение: вместо редакторов — цель одной строкой. */}
+                {!(ei === currentExIdx || !!exOpen[ei]) &&
+                  (() => {
+                    const t0 = ex.targetSets[0];
+                    if (!t0) return null;
+                    const tLast = ex.targetSets[ex.targetSets.length - 1];
+                    const w = t0.weight === tLast.weight ? `${t0.weight}` : `${t0.weight}–${tLast.weight}`;
+                    return (
+                      <div data-pl="ex-summary" style={{ fontSize: 10, color: '#fff', opacity: 0.72, marginTop: 3 }}>
+                        цель {ex.targetSets.length}×{t0.reps} · {w} кг
+                      </div>
+                    );
+                  })()}
+                {/* Суперсет/круг — визуальная последовательность и отдых */}
+                {(supersetMode || circuitMode) && supersetExercises.length > 1 && (
+                  <div
+                    style={{
+                      marginTop: 6,
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      background: supersetMode ? 'rgba(245,158,11,0.08)' : 'rgba(139,92,246,0.08)',
+                      border: `1px solid ${supersetMode ? 'rgba(245,158,11,0.22)' : 'rgba(139,92,246,0.22)'}`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 700,
+                        color: supersetMode ? '#f59e0b' : '#8b5cf6',
+                        marginBottom: 4,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 6,
+                      }}
+                    >
+                      <span>{supersetMode ? '🔄 Суперсет:' : '⭕ Круг:'}</span>
+                      <span style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}>
+                        отдых {getSupersetRestTime()}с между упр.
+                      </span>
+                    </div>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {supersetExercises.map((exIdx, order) => (
+                        <span
+                          key={exIdx}
+                          style={{
+                            fontSize: 9,
+                            padding: '2px 8px',
+                            borderRadius: 12,
+                            background:
+                              exIdx === ei ? (supersetMode ? '#f59e0b' : '#8b5cf6') : 'rgba(255,255,255,0.10)',
+                            color: exIdx === ei ? '#000' : '#fff',
+                            fontWeight: exIdx === ei ? 800 : 600,
+                            border:
+                              exIdx === ei
+                                ? `1px solid ${supersetMode ? '#f59e0b' : '#8b5cf6'}`
+                                : '1px solid rgba(255,255,255,0.12)',
+                            boxShadow:
+                              exIdx === ei
+                                ? supersetMode
+                                  ? '0 0 8px rgba(245,158,11,0.4)'
+                                  : '0 0 8px rgba(139,92,246,0.4)'
+                                : 'none',
+                          }}
+                        >
+                          {order + 1}. {shownExerciseName(day?.exercises[exIdx], exIdx) || `Упр ${exIdx + 1}`}
+                          {exIdx === ei && (
+                            <span style={{ marginLeft: 4, color: supersetMode ? '#fff200' : '#fff' }}>← ТЫ</span>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+                {ex.targetSets.map((t, si) => {
+                  const k = keyFor(ei, si);
+                  const a = vals[k] || {
+                    weight: vbtOverride[k] ?? t.weight,
+                    reps: t.reps,
+                    rpe: 0,
+                    rir: undefined,
+                    tempo: undefined,
+                  };
+                  const plannedTempo = tempoText(t.tempo);
+                  const logged = !!loggedSet[k];
+                  // Заметка из уже записанного подхода: `actual` мог быть восстановлен
+                  // без неё (виджет/продолжение), а показывать нужно то, что в дневнике.
+                  const storedSet = (() => {
+                    if (!logged) return undefined;
+                    // Индекс сессии, а не дня: на активаторе/после split-замены они
+                    // расходятся, и заметка бралась бы у другого упражнения.
+                    const sIdx = sessionIdxForDay(ei);
+                    const source = sIdx >= 0 ? session?.exercises?.[sIdx] : undefined;
+                    return (source?.sets || []).find((st) => Number(st.setNumber) === si + 1);
+                  })();
+                  const setNote = String(a.notes ?? storedSet?.notes ?? '').trim();
+                  // RIR, пришедший с виджета нулём без метки, — не «до отказа»: печатаем «нет данных».
+                  const rirText = a.rirMissing === true ? ' · RIR —' : a.rir != null ? ` · RIR ${a.rir}` : '';
+                  // Текущий подход — первый незаписанный (или раскрытый пользователем);
+                  // остальные ждут строкой в очереди, а не полным редактором на весь экран.
+                  const firstUnlogged = ex.targetSets.findIndex((_, si2) => !loggedSet[keyFor(ei, si2)]);
+                  const isCurrent = (ei === currentExIdx || !!exOpen[ei]) && (si === firstUnlogged || !!openSet[k]);
+                  const targetRPE = 10 - t.rir;
+                  const dW = a.weight - t.weight;
+                  const dR = a.reps - t.reps;
+                  const rpeDelta = a.rpe > 0 ? a.rpe - targetRPE : 0;
+                  const nextW =
+                    a.rpe > 0
+                      ? rpeDelta > 0
+                        ? Math.max(0, a.weight - 2.5)
+                        : rpeDelta < -1
+                          ? a.weight + 2.5
+                          : a.weight
+                      : a.weight;
+                  const nextR = a.rpe > 0 ? (rpeDelta > 1 ? Math.max(1, a.reps - 1) : a.reps) : a.reps;
+                  const bestForEx = exerciseBests.get(normalizeExerciseName(shownExerciseName(ex, ei)));
+                  const intensity = setIntensity(a.weight, a.reps, bestForEx);
+                  // Записанный подход — одной строкой: степперы уже сделанных подходов
+                  // в зале только удлиняют прокрутку до текущего сета.
+                  if (logged && !editSet[k]) {
+                    return (
+                      <div key={si} style={{ ...ROW, flexWrap: 'nowrap', gap: 8, alignItems: 'center' }}>
+                        <span style={{ color: '#22c55e', fontSize: 11, fontWeight: 800, width: 52 }}>✓ {si + 1}</span>
                         <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
-                          {t.weight} кг × {t.reps} · RIR {t.rir}
+                          {a.weight} кг × {a.reps}
+                          {rirText}
+                          {a.rpe ? ` · RPE ${a.rpe}` : ''}
+                          {setNote && (
+                            <span
+                              data-pl="set-note"
+                              style={{ display: 'block', color: '#fbbf24', fontSize: 10, lineHeight: 1.35 }}
+                            >
+                              📝 {setNote}
+                            </span>
+                          )}
                         </span>
                         <button
                           type="button"
-                          data-act="open-set"
-                          onClick={() => {
-                            hapticImpact('light');
-                            setOpenSet((p) => ({ ...p, [k]: true }));
-                          }}
+                          data-act="delete-set"
+                          aria-label={`Удалить подход ${si + 1}`}
+                          title={`Удалить подход ${si + 1}`}
+                          onClick={() => deleteSet(ei, si)}
                           style={{
-                            padding: '6px 12px',
+                            width: 44,
+                            height: 44,
+                            flexShrink: 0,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            borderRadius: 8,
+                            border: '1px solid rgba(248,113,113,0.28)',
+                            background: 'rgba(248,113,113,0.08)',
+                            color: '#f87171',
+                            fontSize: 15,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          🗑
+                        </button>
+                        <button
+                          type="button"
+                          data-act="edit-set"
+                          onClick={() => setEditSet((p) => ({ ...p, [k]: true }))}
+                          style={{
+                            padding: '4px 10px',
                             borderRadius: 8,
                             border: '1px solid rgba(255,255,255,0.12)',
                             background: 'rgba(255,255,255,0.04)',
@@ -6620,441 +6196,1254 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                             fontWeight: 700,
                             cursor: 'pointer',
                             flexShrink: 0,
-                            minHeight: 34,
                           }}
                         >
-                          ▶ Открыть
+                          ✎ Изменить
                         </button>
                       </div>
-                    ))}
-                  </div>
-                );
-              })()}
-              {/* P11 + Фаза 6, п.7: VBT-замкнутый контур — скорость уже сделанных подходов
+                    );
+                  }
+                  return (
+                    <div
+                      key={si}
+                      style={{ ...ROW, flexWrap: 'wrap', gap: 6, ...(isCurrent ? {} : { display: 'none' }) }}
+                    >
+                      <span style={{ color: '#fff', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
+                      <span style={{ color: '#fff', fontSize: 11, width: 90 }}>
+                        цель {t.weight}кг×{t.reps}@RIR{t.rir}
+                      </span>
+                      {t.technique && (
+                        <span
+                          style={{ fontSize: 10, color: '#f87171', fontWeight: 700 }}
+                          title={
+                            techniqueChainParts({
+                              workSets: [{ reps: t.reps, weight: t.weight, rir: t.rir, technique: t.technique }],
+                            })?.parts.join(' → ') || ''
+                          }
+                        >
+                          💥 {techniqueLabel(t.technique)}
+                        </span>
+                      )}
+                      {t.weight > 0 && (
+                        <span style={{ fontSize: 9, color: 'var(--text-faint)', width: '100%', paddingLeft: 52 }}>
+                          🏋️ {formatPlates(t.weight, ex.name)}
+                        </span>
+                      )}
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, width: '100%' }}>
+                        {/* Предыдущая сессия — инлайн сравнение */}
+                        {(() => {
+                          const prev = last;
+                          if (!prev) return null;
+                          const prevEx = prev.exercises.find(
+                            (e) => e.exerciseName.toLowerCase() === ex.name.toLowerCase(),
+                          );
+                          if (!prevEx || !prevEx.sets.length) return null;
+                          const lastSet = prevEx.sets[prevEx.sets.length - 1];
+                          const prev1RM = Math.round(lastSet.weightKg * (1 + lastSet.reps / 30));
+                          const target1RM = Math.round(t.weight * (1 + t.reps / 30));
+                          const wDiff = lastSet.weightKg - t.weight;
+                          const rDiff = lastSet.reps - t.reps;
+                          return (
+                            <div
+                              style={{
+                                padding: '6px 8px',
+                                borderRadius: 8,
+                                background: 'rgba(59,130,246,0.06)',
+                                border: '1px solid rgba(59,130,246,0.15)',
+                                fontSize: 10,
+                              }}
+                            >
+                              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+                                <span style={{ color: '#60a5fa', fontWeight: 700 }}>
+                                  📅 {prev.date} · {prevEx.sets.length} подх.
+                                </span>
+                                <span style={{ color: wDiff === 0 ? '#fff' : wDiff > 0 ? '#22c55e' : '#f59e0b' }}>
+                                  вес {wDiff > 0 ? '+' : ''}
+                                  {wDiff}кг
+                                </span>
+                                <span style={{ color: rDiff === 0 ? '#fff' : rDiff > 0 ? '#22c55e' : '#f59e0b' }}>
+                                  повт {rDiff > 0 ? '+' : ''}
+                                  {rDiff}
+                                </span>
+                                <span style={{ color: '#fff' }}>RPE {lastSet.rpe}</span>
+                                <span style={{ color: '#60a5fa', fontWeight: 600 }}>1RM {prev1RM}кг</span>
+                                <span style={{ color: '#fff', opacity: 0.6 }}>цель {target1RM}кг</span>
+                              </div>
+                            </div>
+                          );
+                        })()}
+                        {/* Вес + повторы — крупные степперы для зала */}
+                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                          <div
+                            style={{
+                              background: 'rgba(255,255,255,0.04)',
+                              border: '1px solid rgba(255,255,255,0.08)',
+                              borderRadius: 10,
+                              padding: 6,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticImpact('light');
+                                const d = setDraftsRef.current[k];
+                                if (d) delete d.weight;
+                                setActual((p) => ({
+                                  ...p,
+                                  [k]: { ...(p[k] ?? a), weight: Math.max(0, Math.round((a.weight - 2.5) * 10) / 10) },
+                                }));
+                              }}
+                              style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 10,
+                                border: '1px solid rgba(255,255,255,0.10)',
+                                background: 'rgba(255,255,255,0.06)',
+                                color: '#fff',
+                                fontSize: 18,
+                                fontWeight: 800,
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              −
+                            </button>
+                            <SetNumberField
+                              style={{
+                                ...IN,
+                                flex: 1,
+                                minWidth: 0,
+                                textAlign: 'center',
+                                fontSize: 16,
+                                fontWeight: 700,
+                                padding: '6px 2px',
+                              }}
+                              type="text"
+                              inputMode="decimal"
+                              min={0}
+                              value={a.weight}
+                              ariaLabel="вес"
+                              onDraft={(n) => {
+                                const d = setDraftsRef.current[k] || {};
+                                if (n == null) delete d.weight;
+                                else d.weight = n;
+                                setDraftsRef.current[k] = d;
+                              }}
+                              onCommit={(n) => setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), weight: n } }))}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticImpact('light');
+                                const d = setDraftsRef.current[k];
+                                if (d) delete d.weight;
+                                setActual((p) => ({
+                                  ...p,
+                                  [k]: { ...(p[k] ?? a), weight: Math.round((a.weight + 2.5) * 10) / 10 },
+                                }));
+                              }}
+                              style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 10,
+                                border: '1px solid rgba(0,230,138,0.22)',
+                                background: 'rgba(0,230,138,0.12)',
+                                color: '#00e68a',
+                                fontSize: 18,
+                                fontWeight: 800,
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
+                          <div
+                            style={{
+                              background: 'rgba(255,255,255,0.04)',
+                              border: '1px solid rgba(255,255,255,0.08)',
+                              borderRadius: 10,
+                              padding: 6,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 4,
+                            }}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticImpact('light');
+                                const d = setDraftsRef.current[k];
+                                if (d) delete d.reps;
+                                setActual((p) => ({
+                                  ...p,
+                                  [k]: { ...(p[k] ?? a), reps: Math.max(1, a.reps - 1) },
+                                }));
+                              }}
+                              style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 10,
+                                border: '1px solid rgba(255,255,255,0.10)',
+                                background: 'rgba(255,255,255,0.06)',
+                                color: '#fff',
+                                fontSize: 18,
+                                fontWeight: 800,
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              −
+                            </button>
+                            <SetNumberField
+                              style={{
+                                ...IN,
+                                flex: 1,
+                                minWidth: 0,
+                                textAlign: 'center',
+                                fontSize: 16,
+                                fontWeight: 700,
+                                padding: '6px 2px',
+                              }}
+                              type="number"
+                              inputMode="numeric"
+                              min={1}
+                              value={a.reps}
+                              ariaLabel="повт"
+                              onDraft={(n) => {
+                                const d = setDraftsRef.current[k] || {};
+                                if (n == null) delete d.reps;
+                                else d.reps = n;
+                                setDraftsRef.current[k] = d;
+                              }}
+                              onCommit={(n) => setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), reps: n } }))}
+                            />
+                            <button
+                              type="button"
+                              onClick={() => {
+                                hapticImpact('light');
+                                const d = setDraftsRef.current[k];
+                                if (d) delete d.reps;
+                                setActual((p) => ({ ...p, [k]: { ...(p[k] ?? a), reps: a.reps + 1 } }));
+                              }}
+                              style={{
+                                width: 44,
+                                height: 44,
+                                borderRadius: 10,
+                                border: '1px solid rgba(0,230,138,0.22)',
+                                background: 'rgba(0,230,138,0.12)',
+                                color: '#00e68a',
+                                fontSize: 18,
+                                fontWeight: 800,
+                                flexShrink: 0,
+                                cursor: 'pointer',
+                              }}
+                            >
+                              +
+                            </button>
+                          </div>
+                        </div>
+                        {!loggedSet[k] && prefill[k] && prefill[k].weight !== t.weight && (
+                          <div data-pl="set-prefill" style={{ fontSize: 10, color: '#60a5fa', paddingLeft: 2 }}>
+                            ↺ из прошлой тренировки: {prefill[k].weight} кг × {prefill[k].reps} — подтвердите «OK»
+                          </div>
+                        )}
+                        {/* Сколько это от личного лучшего: абсолютный вес без базы не читается */}
+                        {intensity.pct !== null && (
+                          <div
+                            style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', fontSize: 10 }}
+                          >
+                            <span
+                              data-pl-set-intensity={intensity.zone}
+                              title={`e1RM подхода ${intensity.e1rm} кг · лучший ${intensity.bestE1RM} кг (${bestForEx?.weight}×${bestForEx?.reps}, ${bestForEx?.date})`}
+                              style={{
+                                padding: '2px 8px',
+                                borderRadius: 999,
+                                fontWeight: 800,
+                                color: intensity.color,
+                                background: `${intensity.color}18`,
+                                border: `1px solid ${intensity.color}3a`,
+                              }}
+                            >
+                              {intensity.isRecord ? '🏆' : '🎯'} {intensity.pct}% от лучшего
+                            </span>
+                            <span style={{ color: '#fff', opacity: 0.6 }}>
+                              {intensity.label} · лучший {intensity.bestE1RM} кг
+                            </span>
+                            {intensity.isRecord && !logged && (
+                              <span style={{ color: '#00e68a', fontWeight: 700 }}>рекорд, если запишете</span>
+                            )}
+                          </div>
+                        )}
+                        {/* RPE пилюли + VBT + кнопки */}
+                        <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                          <div style={{ display: 'flex', gap: 3, flexWrap: 'wrap', alignItems: 'center', flex: 1 }}>
+                            {[6, 7, 8, 9, 10].map((v) => (
+                              <button
+                                key={v}
+                                type="button"
+                                aria-pressed={a.rpe === v}
+                                onClick={() => {
+                                  hapticImpact('light');
+                                  setActual((p) => ({ ...p, [k]: { ...a, rpe: v } }));
+                                }}
+                                style={{
+                                  minWidth: 32,
+                                  height: 32,
+                                  borderRadius: 8,
+                                  border:
+                                    a.rpe === v ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
+                                  background:
+                                    a.rpe === v
+                                      ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
+                                      : 'rgba(255,255,255,0.04)',
+                                  color: a.rpe === v ? '#00e68a' : 'rgba(255,255,255,0.70)',
+                                  fontSize: 11,
+                                  fontWeight: 700,
+                                  cursor: 'pointer',
+                                }}
+                              >
+                                {v}
+                              </button>
+                            ))}
+                            <SetOptionalNumberField
+                              style={{ ...IN, width: 44, textAlign: 'center', padding: '6px 2px', fontSize: 11 }}
+                              type="text"
+                              inputMode="numeric"
+                              min={0}
+                              max={10}
+                              placeholder="RPE"
+                              value={a.rpe > 0 ? a.rpe : null}
+                              ariaLabel="RPE"
+                              onDraft={(v) => setOptionalDraft(k, 'rpe', v)}
+                              onCommit={(v) =>
+                                setActual((p) => ({
+                                  ...p,
+                                  [k]: {
+                                    ...a,
+                                    rpe: v == null ? 0 : Math.max(0, Math.min(10, v)),
+                                    // 0-RIR виджета — заполнитель: с введённым RPE он не факт.
+                                    rir: a.rirMissing ? undefined : a.rir,
+                                    rirMissing: false,
+                                  },
+                                }))
+                              }
+                            />
+                            <SetOptionalNumberField
+                              style={{ ...IN, width: 48, textAlign: 'center', padding: '6px 2px', fontSize: 11 }}
+                              type="text"
+                              inputMode="numeric"
+                              min={0}
+                              max={10}
+                              placeholder="RIR"
+                              // RIR, пришедший с виджета нулём без метки, — не «до отказа»:
+                              // поле пустое, а не показывает выдуманный ноль.
+                              value={a.rirMissing === true ? null : typeof a.rir === 'number' ? a.rir : null}
+                              ariaLabel="RIR факт"
+                              onDraft={(v) => setOptionalDraft(k, 'rir', v)}
+                              onCommit={(v) =>
+                                // Ручной ввод — измерение: метка «с виджета без оценки» больше не действует.
+                                // Стёртое поле — не ноль: пустое значит «нет данных», а 0 — «до отказа».
+                                setActual((p) => ({
+                                  ...p,
+                                  [k]: {
+                                    ...a,
+                                    rir: v == null ? undefined : Math.max(0, Math.min(10, v)),
+                                    rirMissing: v == null,
+                                  },
+                                }))
+                              }
+                            />
+                            <input
+                              style={{ ...IN, width: 74, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
+                              type="text"
+                              placeholder={plannedTempo ? `темп ${plannedTempo}` : 'темп факт'}
+                              value={a.tempo ?? ''}
+                              onChange={(e) => setActual((p) => ({ ...p, [k]: { ...a, tempo: e.target.value } }))}
+                              aria-label="темп факт"
+                            />
+                          </div>
+                          <SetOptionalNumberField
+                            style={{ ...IN, width: 56, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
+                            type="text"
+                            inputMode="decimal"
+                            placeholder="v м/с"
+                            value={typeof vel[k] === 'number' && vel[k] > 0 ? vel[k] : null}
+                            ariaLabel="скорость м/с"
+                            onDraft={(v) => setOptionalDraft(k, 'velocity', v)}
+                            onCommit={(v) =>
+                              setVel((p) => {
+                                const next = { ...p };
+                                if (v == null) delete next[k];
+                                else next[k] = v;
+                                return next;
+                              })
+                            }
+                          />
+                          <PLSetVideoButton
+                            date={localIsoDate()}
+                            exercise={ex.name}
+                            setNumber={si + 1}
+                            onNote={(msg) => setVideoNote({ key: k, msg })}
+                          />
+                          <button
+                            type="button"
+                            data-act="log-set"
+                            style={{
+                              ...(logged
+                                ? BTN_GHOST
+                                : {
+                                    ...BTN,
+                                    background: 'linear-gradient(135deg,#00e68a,#00c853)',
+                                    boxShadow: '0 4px 14px rgba(0,230,138,0.28)',
+                                    minHeight: 44,
+                                    padding: '10px 14px',
+                                    borderRadius: 12,
+                                    fontSize: 14,
+                                  }),
+                              flexShrink: 0,
+                              minWidth: 68,
+                            }}
+                            onClick={() => logOne(ei, si)}
+                          >
+                            {logged ? '✓' : 'OK'}
+                          </button>
+                          {!logged && (
+                            <button
+                              style={{
+                                ...BTN_GHOST,
+                                fontSize: 11,
+                                padding: '10px 10px',
+                                borderRadius: 12,
+                                minHeight: 44,
+                              }}
+                              onClick={() => {
+                                hapticImpact('light');
+                                // «Быстро» = сделал по плану, самооценки нет: RPE плана не
+                                // выдаём за измеренный (иначе sRPE врёт). Вес — план, при
+                                // нулевом плане — подсказка прошлой тренировки.
+                                const quickWeight = t.weight > 0 ? t.weight : weightFor(ex);
+                                setActual((p) => ({
+                                  ...p,
+                                  [k]: {
+                                    weight: quickWeight,
+                                    reps: t.reps,
+                                    rpe: 0,
+                                    // Плановый RIR не выдаём за введённый: иначе правка
+                                    // сета посчитала бы из него измеренный RPE.
+                                    rir: undefined,
+                                    tempo: plannedTempo,
+                                  },
+                                }));
+                                // Явные значения: `setTimeout(logOne)` читал старый `vals`
+                                // и записывал план предыдущего рендера.
+                                logOne(ei, si, {
+                                  weight: quickWeight,
+                                  reps: t.reps,
+                                  rpe: 0,
+                                  rir: undefined,
+                                  tempo: plannedTempo,
+                                });
+                              }}
+                            >
+                              ⚡ Быстро
+                            </button>
+                          )}
+                          {logError?.key === k && (
+                            <div
+                              role="alert"
+                              data-pl="log-error"
+                              style={{
+                                width: '100%',
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: '#f87171',
+                                background: 'rgba(248,113,113,0.10)',
+                                border: '1px solid rgba(248,113,113,0.25)',
+                                borderRadius: 8,
+                                padding: '5px 8px',
+                              }}
+                            >
+                              ⚠ {logError.msg}
+                            </div>
+                          )}
+                          {videoNote?.key === k && (
+                            <div
+                              data-pl="set-video-note"
+                              style={{
+                                width: '100%',
+                                fontSize: 10,
+                                fontWeight: 700,
+                                color: '#60a5fa',
+                                background: 'rgba(96,165,250,0.08)',
+                                border: '1px solid rgba(96,165,250,0.22)',
+                                borderRadius: 8,
+                                padding: '5px 8px',
+                              }}
+                            >
+                              {videoNote.msg}
+                            </div>
+                          )}
+                        </div>
+                        {/* Оценка техники (3..5) — раньше её мог поставить только нативный виджет.
+                          Это НЕ `technique` (дроп-сет/отдых-пауза), а оценка качества выполнения. */}
+                        {(isCurrent || logged) && (
+                          <>
+                            <div
+                              data-pl="set-technique"
+                              style={{
+                                display: 'flex',
+                                gap: 6,
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                                width: '100%',
+                                marginTop: 2,
+                              }}
+                            >
+                              <span style={{ fontSize: 9, fontWeight: 800, color: '#fff', letterSpacing: 0.3 }}>
+                                Техника
+                              </span>
+                              {([3, 4, 5] as const).map((v) => {
+                                const active = a.techniqueScore === v;
+                                const short = v === 5 ? 'чисто' : v === 4 ? 'мелкие' : 'заметные';
+                                return (
+                                  <button
+                                    key={v}
+                                    type="button"
+                                    data-act={`set-technique-${v}`}
+                                    aria-pressed={active}
+                                    aria-label={`Оценка техники ${v} — ${v === 5 ? 'чисто' : v === 4 ? 'мелкие ошибки' : 'заметные ошибки'}`}
+                                    onClick={() => {
+                                      hapticImpact('light');
+                                      // Повторный тап снимает оценку: в сессию уйдёт undefined,
+                                      // а не «0 ошибок»/выдуманная четвёрка.
+                                      if (!logged) {
+                                        setActual((p) => ({
+                                          ...p,
+                                          [k]: {
+                                            ...(p[k] ?? a),
+                                            techniqueScore: active ? undefined : v,
+                                          },
+                                        }));
+                                        return;
+                                      }
+                                      // Сет уже записан (режим правки): тап по технике — это
+                                      // правка подхода, её нужно сохранить сразу, а не держать
+                                      // только в actual до следующего «✓». 0 — снять оценку.
+                                      // Берём видимые значения полей, включая ещё не сброшенные
+                                      // в state черновики RIR/RPE/веса.
+                                      const d = setDraftsRef.current[k];
+                                      const hasDraftRpe = !!d && Object.prototype.hasOwnProperty.call(d, 'rpe');
+                                      const hasDraftRir = !!d && Object.prototype.hasOwnProperty.call(d, 'rir');
+                                      logOne(ei, si, {
+                                        weight: d?.weight ?? a.weight,
+                                        reps: d?.reps ?? a.reps,
+                                        rpe: hasDraftRpe ? (d?.rpe ?? 0) : a.rpe,
+                                        rir: hasDraftRir
+                                          ? (d?.rir ?? undefined)
+                                          : a.rirMissing === true
+                                            ? undefined
+                                            : a.rir,
+                                        tempo: a.tempo,
+                                        techniqueScore: active ? 0 : v,
+                                      });
+                                    }}
+                                    style={{
+                                      minHeight: 44,
+                                      padding: '6px 10px',
+                                      borderRadius: 10,
+                                      border: active
+                                        ? '1px solid rgba(0,230,138,0.30)'
+                                        : '1px solid rgba(255,255,255,0.08)',
+                                      background: active
+                                        ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.10))'
+                                        : 'rgba(255,255,255,0.04)',
+                                      color: active ? '#00e68a' : 'rgba(255,255,255,0.75)',
+                                      fontSize: 10,
+                                      fontWeight: 700,
+                                      cursor: 'pointer',
+                                    }}
+                                  >
+                                    {v} — {short}
+                                  </button>
+                                );
+                              })}
+                              <span
+                                data-pl="set-technique-current"
+                                style={{ fontSize: 9, color: '#fff', opacity: 0.7 }}
+                              >
+                                {typeof a.techniqueScore === 'number' && a.techniqueScore >= 3
+                                  ? `· ${a.techniqueScore}/5`
+                                  : '· не оценена'}
+                              </span>
+                            </div>
+                            <div
+                              data-pl="set-technique-legend"
+                              style={{ width: '100%', fontSize: 9, color: '#fff', opacity: 0.6 }}
+                            >
+                              Оценка техники: 5 — чисто · 4 — мелкие ошибки · 3 — заметные ошибки
+                            </div>
+                          </>
+                        )}
+                        {/* Заметка к подходу: пишется в дневник вместе с сетом; при
+                          правке веса не стирается (фолбэк на заметку записи). */}
+                        <div data-pl="set-note-field" style={{ width: '100%', marginTop: 2 }}>
+                          <SetNoteField
+                            value={a.notes ?? storedSet?.notes ?? ''}
+                            onDraft={(v) => setNoteDraft(k, v)}
+                            onCommit={(v) => setActual((p) => ({ ...p, [k]: { ...a, notes: v } }))}
+                            ariaLabel="заметка к подходу"
+                            placeholder="Заметка к подходу (до 200 символов)"
+                            style={{ ...IN, width: '100%', fontSize: 11, padding: '8px 10px', minHeight: 44 }}
+                          />
+                        </div>
+                      </div>
+
+                      {(() => {
+                        const allLogged = ex.targetSets.every((_, si) => !!loggedSet[keyFor(ei, si)]);
+                        if (allLogged || ex.targetSets.length === 0) return null;
+                        return (
+                          <button
+                            style={{
+                              width: '100%',
+                              marginTop: 4,
+                              minHeight: 40,
+                              padding: '10px 0',
+                              borderRadius: 10,
+                              border: '1px dashed rgba(255,255,255,0.12)',
+                              background: 'transparent',
+                              color: 'var(--text-faint)',
+                              fontSize: 11,
+                              cursor: 'pointer',
+                            }}
+                            onClick={() => skipExercise(ei)}
+                          >
+                            ⏭ Пропустить упражнение (залогировать планом)
+                          </button>
+                        );
+                      })()}
+                      {logged && (
+                        <div
+                          style={{
+                            width: '100%',
+                            fontSize: 10,
+                            color: '#fff',
+                            paddingLeft: 56,
+                            display: 'flex',
+                            gap: 10,
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                          }}
+                        >
+                          <span style={{ color: '#fff' }}>🏋️ {formatPlates(a.weight, ex.name)}</span>
+                          <span>
+                            факт{' '}
+                            <b style={{ color: '#fff' }}>
+                              {a.weight}кг×{a.reps}
+                            </b>
+                            {a.rpe > 0 ? `@RPE${a.rpe}` : ''}
+                          </span>
+                          <span style={{ color: dW === 0 ? '#fff' : dW > 0 ? '#22c55e' : '#f59e0b' }}>
+                            Δвес {dW > 0 ? '+' : ''}
+                            {dW}
+                          </span>
+                          <span style={{ color: dR === 0 ? '#fff' : dR > 0 ? '#22c55e' : '#f59e0b' }}>
+                            Δповт {dR > 0 ? '+' : ''}
+                            {dR}
+                          </span>
+                          {a.rpe > 0 && (
+                            <span style={{ color: rpeDelta > 0 ? '#ef4444' : rpeDelta < -1 ? '#22c55e' : '#fff' }}>
+                              RPE vs цели({targetRPE}): {rpeDelta > 0 ? '+' : ''}
+                              {rpeDelta}
+                            </span>
+                          )}
+                          {a.rpe > 0 && (rpeDelta > 0 || rpeDelta < -1) && (
+                            <span style={{ color: ACCENT, fontWeight: 700 }}>
+                              → след. сет: {nextW}кг×{nextR}
+                              {rpeDelta > 0 ? ' (легче)' : ' (тяжелее)'}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {/* Авто-предложение прогрессии после залогированного сета */}
+                      {logged && a.rpe > 0 && si === ex.targetSets.length - 1 && (
+                        <div
+                          style={{
+                            width: '100%',
+                            paddingLeft: 56,
+                            marginTop: 4,
+                            padding: '6px 8px',
+                            borderRadius: 8,
+                            background: 'rgba(245,158,11,0.08)',
+                            border: '1px solid rgba(245,158,11,0.18)',
+                            fontSize: 10,
+                          }}
+                        >
+                          <span style={{ color: '#f59e0b', fontWeight: 700 }}>📈 Прогрессия: </span>
+                          {(() => {
+                            const inc = a.weight >= 40 ? 2.5 : 1;
+                            if (a.rpe <= 7 && a.reps >= t.reps) {
+                              return (
+                                <span style={{ color: '#22c55e' }}>
+                                  ✅ цель достигнута легко → след. сет {a.weight + inc}кг×{t.reps} (или +1-2 повт)
+                                </span>
+                              );
+                            }
+                            if (a.rpe >= 9) {
+                              return (
+                                <span style={{ color: '#ef4444' }}>
+                                  ⚠ слишком тяжело → держи {a.weight}кг, добери повторы до {t.reps}
+                                </span>
+                              );
+                            }
+                            if (a.reps < t.reps) {
+                              return (
+                                <span style={{ color: '#f59e0b' }}>
+                                  🔄 недобор повт → повтори {a.weight}кг, цель {t.reps}
+                                </span>
+                              );
+                            }
+                            return (
+                              <span style={{ color: '#fff' }}>
+                                ➡ держи {a.weight}кг×{t.reps}, следующая неделя +{a.weight >= 40 ? 2.5 : 1}кг
+                              </span>
+                            );
+                          })()}
+                        </div>
+                      )}
+                      {/* MMC-трекинг */}
+                      <span
+                        style={{
+                          fontSize: 8,
+                          color: '#fff',
+                          cursor: 'pointer',
+                          userSelect: 'none',
+                          borderBottom: '1px dashed rgba(255,255,255,0.15)',
+                        }}
+                        onClick={() => setMMCOpen(mmco === k ? '' : k)}
+                      >
+                        {mmco === k ? '🔼 скрыть MMC' : '🔽 MMC/Пампинг/Суставы'}
+                      </span>
+                      {mmco === k && (
+                        <div style={{ width: '100%', display: 'flex', gap: 8, padding: '4px 0' }}>
+                          {(
+                            [
+                              ['mmc', '🧠 MMC', 7],
+                              ['pump', '💪 Пампинг', 6],
+                              ['joint', '🦵 Суставы', 0],
+                              ['energy', '⚡ Энергия', 7],
+                            ] as any[]
+                          ).map((item: any[]) => {
+                            const f = item[0];
+                            const label = item[1];
+                            const def = item[2];
+                            const valKey = k + '_' + f;
+                            return (
+                              <label
+                                key={f}
+                                style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 9, color: '#fff' }}
+                              >
+                                <span style={{ minWidth: 42 }}>{label}</span>
+                                <input
+                                  style={{
+                                    width: 32,
+                                    padding: '2px 4px',
+                                    borderRadius: 4,
+                                    border: '1px solid rgba(255,255,255,0.08)',
+                                    background: 'rgba(255,255,255,0.04)',
+                                    color: '#fff',
+                                    fontSize: 9,
+                                    textAlign: 'center',
+                                  }}
+                                  type="number"
+                                  min={0}
+                                  max={10}
+                                  value={mmcVals[valKey] ?? def}
+                                  onChange={(e) => setMMCVals((p) => ({ ...p, [valKey]: +e.target.value }))}
+                                />
+                              </label>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                {/* Подходы, до которых ещё не дошли: строка вместо полного редактора. */}
+                {(() => {
+                  // У свёрнутого упражнения очередь не нужна — оно живёт одной шапкой.
+                  if (!(ei === currentExIdx || !!exOpen[ei])) return null;
+                  const firstUnlogged = ex.targetSets.findIndex((_, si) => !loggedSet[keyFor(ei, si)]);
+                  const queued = ex.targetSets
+                    .map((t, si) => ({ t, si, k: keyFor(ei, si) }))
+                    .filter(({ si, k }) => !loggedSet[k] && si !== firstUnlogged && !openSet[k]);
+                  if (queued.length === 0) return null;
+                  return (
+                    <div data-pl="set-queue" style={{ display: 'flex', flexDirection: 'column', gap: 3, marginTop: 6 }}>
+                      {queued.map(({ t, si, k }) => (
+                        <div key={k} style={{ ...ROW, gap: 8, alignItems: 'center', opacity: 0.82 }}>
+                          <span style={{ color: 'var(--text-faint)', fontSize: 11, width: 52 }}>Сет {si + 1}</span>
+                          <span style={{ color: '#fff', fontSize: 11, flex: 1, minWidth: 0 }}>
+                            {t.weight} кг × {t.reps} · RIR {t.rir}
+                          </span>
+                          <button
+                            type="button"
+                            data-act="open-set"
+                            onClick={() => {
+                              hapticImpact('light');
+                              setOpenSet((p) => ({ ...p, [k]: true }));
+                            }}
+                            style={{
+                              padding: '6px 12px',
+                              borderRadius: 8,
+                              border: '1px solid rgba(255,255,255,0.12)',
+                              background: 'rgba(255,255,255,0.04)',
+                              color: '#fff',
+                              fontSize: 10,
+                              fontWeight: 700,
+                              cursor: 'pointer',
+                              flexShrink: 0,
+                              minHeight: 34,
+                            }}
+                          >
+                            ▶ Открыть
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                })()}
+                {/* P11 + Фаза 6, п.7: VBT-замкнутый контур — скорость уже сделанных подходов
                   пересчитывает СЛЕДУЮЩИЙ подход. Рекомендация не применяется молча:
                   пользователь видит причину и нажимает «Применить». */}
-              {(() => {
-                const samples: VBTSetSample[] = [];
-                ex.targetSets.forEach((t, si) => {
-                  const v = vel[keyFor(ei, si)];
-                  if (!v || v <= 0) return;
-                  const av = vals[keyFor(ei, si)];
-                  samples.push({ weight: av?.weight ?? t.weight, reps: av?.reps ?? t.reps, velocity: v });
-                });
-                if (samples.length === 0) return null;
-                const nextIdx = ex.targetSets.findIndex(
-                  (_, si) => !loggedSet[keyFor(ei, si)] && !(vel[keyFor(ei, si)] > 0),
-                );
-                const plannedNext = nextIdx >= 0 ? ex.targetSets[nextIdx].weight : 0;
-                const advice = adviseVBTNextSet({ samples, plannedNextWeight: plannedNext, intent: vbtIntent });
-                const thr = advice.thresholdPct;
-                const vl = velocityLoss(
-                  samples.map((v2) => v2.velocity),
-                  thr,
-                );
-                const over = !!vl?.exceeded;
-                const k2 = nextIdx >= 0 ? keyFor(ei, nextIdx) : '';
-                const applied = k2 ? vbtOverride[k2] : undefined;
-                const canApply =
-                  nextIdx >= 0 && advice.nextWeight != null && advice.deltaKg !== 0 && applied === undefined;
-                return (
-                  <div
-                    data-pl="vbt-loop"
-                    style={{
-                      marginTop: 6,
-                      padding: '6px 10px',
-                      borderRadius: 8,
-                      background: over ? 'rgba(239,68,68,0.1)' : 'rgba(0,230,138,0.08)',
-                      border: '1px solid ' + (over ? 'rgba(239,68,68,0.3)' : 'rgba(0,230,138,0.2)'),
-                    }}
-                  >
-                    {vl && (
-                      <div style={{ fontSize: 10, fontWeight: 700, color: over ? '#ef4444' : ACCENT }}>
-                        ⚡ VBT: потеря скорости {vl.lossPct}% ({vl.bestVelocity}→{vl.lastVelocity} м/с, порог {thr}%)
-                      </div>
-                    )}
-                    {vl && (
-                      <div style={{ fontSize: 10, color: '#fff' }}>
-                        {over
-                          ? '🔴 СТОП — порог превышен, заканчивайте подход'
-                          : '🟢 ещё ~' + vl.remainingReps + ' повторов до порога'}{' '}
-                        · {velocityLossZone(vl.lossPct)}
-                      </div>
-                    )}
-                    <div data-pl="vbt-advice" style={{ fontSize: 10, color: '#fff', marginTop: 3, fontWeight: 700 }}>
-                      {advice.action === 'decrease'
-                        ? '⬇ '
-                        : advice.action === 'increase'
-                          ? '⬆ '
-                          : advice.action === 'hold'
-                            ? '➡ '
-                            : '⚪ '}
-                      {advice.reason}
-                    </div>
-                    {applied !== undefined && (
-                      <div data-pl="vbt-applied" style={{ fontSize: 10, color: ACCENT, marginTop: 2 }}>
-                        ✓ применено к сету {nextIdx + 1}: {applied} кг (план {plannedNext} кг)
-                      </div>
-                    )}
-                    {canApply && (
-                      <button
-                        type="button"
-                        data-pl="vbt-apply"
-                        onClick={() => {
-                          hapticImpact('light');
-                          const w = advice.nextWeight as number;
-                          setVbtOverride((p) => ({ ...p, [k2]: w }));
-                        }}
-                        style={{
-                          marginTop: 4,
-                          minHeight: 34,
-                          padding: '6px 10px',
-                          borderRadius: 8,
-                          border: '1px solid rgba(0,230,138,0.3)',
-                          background: 'rgba(0,230,138,0.10)',
-                          color: ACCENT,
-                          fontSize: 10,
-                          fontWeight: 800,
-                          cursor: 'pointer',
-                        }}
-                      >
-                        Применить к сету {nextIdx + 1}: {advice.nextWeight} кг (план {plannedNext})
-                      </button>
-                    )}
-                    <div style={{ fontSize: 9, color: '#fff', opacity: 0.6, marginTop: 3, lineHeight: 1.4 }}>
-                      {advice.notes[0]}
-                    </div>
-                  </div>
-                );
-              })()}
-              <div
-                style={{
-                  display: 'flex',
-                  gap: 5,
-                  marginTop: 8,
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  padding: '6px 8px',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 8,
-                    fontWeight: 800,
-                    color: '#fff',
-                    letterSpacing: 0.3,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  VBT
-                </span>
-                {(['strength', 'hypertrophy', 'power_heavy', 'speed'] as VBTIntent[]).map((it) => {
-                  const active = vbtIntent === it;
-                  const label =
-                    it === 'strength'
-                      ? '💪 Сила'
-                      : it === 'hypertrophy'
-                        ? '🏋️ Гипер'
-                        : it === 'power_heavy'
-                          ? '⚡ Мощь'
-                          : '🚀 Скорость';
+                {(() => {
+                  const samples: VBTSetSample[] = [];
+                  ex.targetSets.forEach((t, si) => {
+                    const v = vel[keyFor(ei, si)];
+                    if (!v || v <= 0) return;
+                    const av = vals[keyFor(ei, si)];
+                    samples.push({ weight: av?.weight ?? t.weight, reps: av?.reps ?? t.reps, velocity: v });
+                  });
+                  if (samples.length === 0) return null;
+                  const nextIdx = ex.targetSets.findIndex(
+                    (_, si) => !loggedSet[keyFor(ei, si)] && !(vel[keyFor(ei, si)] > 0),
+                  );
+                  const plannedNext = nextIdx >= 0 ? ex.targetSets[nextIdx].weight : 0;
+                  const advice = adviseVBTNextSet({ samples, plannedNextWeight: plannedNext, intent: vbtIntent });
+                  const thr = advice.thresholdPct;
+                  const vl = velocityLoss(
+                    samples.map((v2) => v2.velocity),
+                    thr,
+                  );
+                  const over = !!vl?.exceeded;
+                  const k2 = nextIdx >= 0 ? keyFor(ei, nextIdx) : '';
+                  const applied = k2 ? vbtOverride[k2] : undefined;
+                  const canApply =
+                    nextIdx >= 0 && advice.nextWeight != null && advice.deltaKg !== 0 && applied === undefined;
                   return (
-                    <button
-                      key={it}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        hapticImpact('light');
-                        setVbtIntent(it);
-                      }}
+                    <div
+                      data-pl="vbt-loop"
                       style={{
-                        padding: '4px 9px',
-                        borderRadius: 20,
-                        fontSize: 10,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: active ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
-                        background: active
-                          ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                          : 'rgba(255,255,255,0.04)',
-                        color: active ? '#00e68a' : 'rgba(255,255,255,0.75)',
-                        boxShadow: active ? '0 2px 10px rgba(0,230,138,0.14)' : 'none',
-                        transition: 'all 0.2s',
+                        marginTop: 6,
+                        padding: '6px 10px',
+                        borderRadius: 8,
+                        background: over ? 'rgba(239,68,68,0.1)' : 'rgba(0,230,138,0.08)',
+                        border: '1px solid ' + (over ? 'rgba(239,68,68,0.3)' : 'rgba(0,230,138,0.2)'),
                       }}
                     >
-                      {label}
-                    </button>
+                      {vl && (
+                        <div style={{ fontSize: 10, fontWeight: 700, color: over ? '#ef4444' : ACCENT }}>
+                          ⚡ VBT: потеря скорости {vl.lossPct}% ({vl.bestVelocity}→{vl.lastVelocity} м/с, порог {thr}%)
+                        </div>
+                      )}
+                      {vl && (
+                        <div style={{ fontSize: 10, color: '#fff' }}>
+                          {over
+                            ? '🔴 СТОП — порог превышен, заканчивайте подход'
+                            : '🟢 ещё ~' + vl.remainingReps + ' повторов до порога'}{' '}
+                          · {velocityLossZone(vl.lossPct)}
+                        </div>
+                      )}
+                      <div data-pl="vbt-advice" style={{ fontSize: 10, color: '#fff', marginTop: 3, fontWeight: 700 }}>
+                        {advice.action === 'decrease'
+                          ? '⬇ '
+                          : advice.action === 'increase'
+                            ? '⬆ '
+                            : advice.action === 'hold'
+                              ? '➡ '
+                              : '⚪ '}
+                        {advice.reason}
+                      </div>
+                      {applied !== undefined && (
+                        <div data-pl="vbt-applied" style={{ fontSize: 10, color: ACCENT, marginTop: 2 }}>
+                          ✓ применено к сету {nextIdx + 1}: {applied} кг (план {plannedNext} кг)
+                        </div>
+                      )}
+                      {canApply && (
+                        <button
+                          type="button"
+                          data-pl="vbt-apply"
+                          onClick={() => {
+                            hapticImpact('light');
+                            const w = advice.nextWeight as number;
+                            setVbtOverride((p) => ({ ...p, [k2]: w }));
+                          }}
+                          style={{
+                            marginTop: 4,
+                            minHeight: 34,
+                            padding: '6px 10px',
+                            borderRadius: 8,
+                            border: '1px solid rgba(0,230,138,0.3)',
+                            background: 'rgba(0,230,138,0.10)',
+                            color: ACCENT,
+                            fontSize: 10,
+                            fontWeight: 800,
+                            cursor: 'pointer',
+                          }}
+                        >
+                          Применить к сету {nextIdx + 1}: {advice.nextWeight} кг (план {plannedNext})
+                        </button>
+                      )}
+                      <div style={{ fontSize: 9, color: '#fff', opacity: 0.6, marginTop: 3, lineHeight: 1.4 }}>
+                        {advice.notes[0]}
+                      </div>
+                    </div>
                   );
-                })}
-              </div>
-              {/* таймер отдыха для этого упражнения */}
-              {timerRunning && timerExIdx === ei && <ExerciseRestCard clock={restClock} onSkip={skipRestTimer} />}
-
-              {/* пресеты таймера отдыха — современные пилюли */}
-              <div
-                style={{
-                  display: 'flex',
-                  gap: 5,
-                  marginTop: 8,
-                  flexWrap: 'wrap',
-                  alignItems: 'center',
-                  padding: '6px 8px',
-                  borderRadius: 12,
-                  background: 'rgba(255,255,255,0.03)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: 8,
-                    fontWeight: 800,
-                    color: '#fff',
-                    letterSpacing: 0.3,
-                    textTransform: 'uppercase',
-                  }}
-                >
-                  Таймер
-                </span>
-                {(['compound', 'isolation', 'pump'] as const).map((p) => {
-                  const active = timerPreset === p;
-                  return (
-                    <button
-                      key={p}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => {
-                        hapticImpact('light');
-                        setTimerPreset(p);
-                      }}
-                      style={{
-                        padding: '4px 10px',
-                        borderRadius: 20,
-                        fontSize: 10,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                        border: active ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
-                        background: active
-                          ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
-                          : 'rgba(255,255,255,0.04)',
-                        color: active ? '#00e68a' : '#fff',
-                        boxShadow: active ? '0 2px 10px rgba(0,230,138,0.14)' : 'none',
-                        transition: 'all 0.2s',
-                      }}
-                    >
-                      {p === 'compound' ? '🏋️ Силовой' : p === 'isolation' ? '🎯 Изоляция' : '⚡ Пампинг'}
-                    </button>
-                  );
-                })}
-                <button
-                  type="button"
-                  aria-pressed={timerPreset === 'custom'}
-                  onClick={() => {
-                    hapticImpact('light');
-                    setTimerPreset('custom');
-                  }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 20,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border:
-                      timerPreset === 'custom' ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
-                    background:
-                      timerPreset === 'custom'
-                        ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
-                        : 'rgba(255,255,255,0.04)',
-                    color: timerPreset === 'custom' ? '#00e68a' : '#fff',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  ⏱ {customRestSec}с
-                </button>
-                {timerPreset === 'custom' && (
-                  <input
-                    style={{ ...IN, width: 52, fontSize: 10, padding: '4px 6px', borderRadius: 8 }}
-                    type="number"
-                    min={30}
-                    max={300}
-                    value={customRestSec}
-                    onChange={(e) => setCustomRestSec(Math.max(30, Math.min(300, +e.target.value)))}
-                    aria-label="свой таймер"
-                  />
-                )}
-                <button
-                  type="button"
-                  aria-pressed={autoStartRest}
-                  onClick={() => {
-                    hapticImpact('light');
-                    setAutoStartRest(!autoStartRest);
-                  }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 20,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: autoStartRest ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
-                    background: autoStartRest
-                      ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                      : 'rgba(255,255,255,0.04)',
-                    color: autoStartRest ? '#00e68a' : 'rgba(255,255,255,0.65)',
-                    boxShadow: autoStartRest ? '0 2px 10px rgba(0,230,138,0.12)' : 'none',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  {autoStartRest ? '▶ Авто' : '⏸ Ручной'}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={timerSoundSettings.sound}
-                  onClick={() => {
-                    hapticImpact('light');
-                    setTimerSoundSettings((v) => ({ ...v, sound: !v.sound }));
-                  }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 20,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: timerSoundSettings.sound
-                      ? '1px solid rgba(0,230,138,0.30)'
-                      : '1px solid rgba(255,255,255,0.08)',
-                    background: timerSoundSettings.sound
-                      ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                      : 'rgba(255,255,255,0.04)',
-                    color: timerSoundSettings.sound ? '#00e68a' : 'rgba(255,255,255,0.65)',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  {timerSoundSettings.sound ? 'Звук on' : 'Звук off'}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={timerSoundSettings.vibrate}
-                  onClick={() => {
-                    hapticImpact('light');
-                    setTimerSoundSettings((v) => ({ ...v, vibrate: !v.vibrate }));
-                  }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 20,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: timerSoundSettings.vibrate
-                      ? '1px solid rgba(0,230,138,0.30)'
-                      : '1px solid rgba(255,255,255,0.08)',
-                    background: timerSoundSettings.vibrate
-                      ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                      : 'rgba(255,255,255,0.04)',
-                    color: timerSoundSettings.vibrate ? '#00e68a' : 'rgba(255,255,255,0.65)',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  {timerSoundSettings.vibrate ? 'Вибро on' : 'Вибро off'}
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={timerSoundSettings.voice}
-                  onClick={() => {
-                    hapticImpact('light');
-                    setTimerSoundSettings((v) => ({ ...v, voice: !v.voice }));
-                  }}
-                  style={{
-                    padding: '4px 10px',
-                    borderRadius: 20,
-                    fontSize: 10,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    border: timerSoundSettings.voice
-                      ? '1px solid rgba(0,230,138,0.30)'
-                      : '1px solid rgba(255,255,255,0.08)',
-                    background: timerSoundSettings.voice
-                      ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
-                      : 'rgba(255,255,255,0.04)',
-                    color: timerSoundSettings.voice ? '#00e68a' : 'rgba(255,255,255,0.65)',
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  {timerSoundSettings.voice ? 'Голос on' : 'Голос off'}
-                </button>
-              </div>
-
-              {/* кнопка отдыха между упражнениями */}
-              <div style={{ marginTop: 6 }}>
-                <button
-                  onClick={() => startInterExTimer(120)}
-                  style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px' }}
-                >
-                  ⏱ Отдых между упражнениями (2 мин)
-                </button>
-              </div>
-
-              {/* индикация суперсета/круга */}
-              {(supersetMode || circuitMode) && supersetExercises.length > 0 && (
+                })()}
                 <div
                   style={{
+                    display: 'flex',
+                    gap: 5,
                     marginTop: 8,
-                    padding: '8px 12px',
-                    borderRadius: 8,
-                    background: supersetMode ? 'rgba(245,158,11,0.08)' : 'rgba(139,92,246,0.08)',
-                    border: `1px solid ${supersetMode ? 'rgba(245,158,11,0.3)' : 'rgba(139,92,246,0.3)'}`,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    padding: '6px 8px',
+                    borderRadius: 12,
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid rgba(255,255,255,0.06)',
                   }}
                 >
-                  <div
+                  <span
                     style={{
-                      fontSize: 11,
-                      fontWeight: 600,
-                      color: supersetMode ? '#f59e0b' : '#8b5cf6',
-                      marginBottom: 6,
+                      fontSize: 8,
+                      fontWeight: 800,
+                      color: '#fff',
+                      letterSpacing: 0.3,
+                      textTransform: 'uppercase',
                     }}
                   >
-                    {supersetMode ? '🔄 Суперсет:' : '⭕ Круг:'} {ruCount(supersetExercises.length, RU_EXERCISES)}
-                  </div>
-                  <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-                    {supersetExercises.map((exIdx, order) => (
-                      <span
-                        key={exIdx}
+                    VBT
+                  </span>
+                  {(['strength', 'hypertrophy', 'power_heavy', 'speed'] as VBTIntent[]).map((it) => {
+                    const active = vbtIntent === it;
+                    const label =
+                      it === 'strength'
+                        ? '💪 Сила'
+                        : it === 'hypertrophy'
+                          ? '🏋️ Гипер'
+                          : it === 'power_heavy'
+                            ? '⚡ Мощь'
+                            : '🚀 Скорость';
+                    return (
+                      <button
+                        key={it}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          hapticImpact('light');
+                          setVbtIntent(it);
+                        }}
                         style={{
+                          padding: '4px 9px',
+                          borderRadius: 20,
                           fontSize: 10,
-                          padding: '2px 8px',
-                          borderRadius: 4,
-                          background: 'rgba(255,255,255,0.08)',
-                          color: '#fff',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: active ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
+                          background: active
+                            ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                            : 'rgba(255,255,255,0.04)',
+                          color: active ? '#00e68a' : 'rgba(255,255,255,0.75)',
+                          boxShadow: active ? '0 2px 10px rgba(0,230,138,0.14)' : 'none',
+                          transition: 'all 0.2s',
                         }}
                       >
-                        {order + 1}. {day?.exercises[exIdx]?.name || `Упр ${exIdx + 1}`}
-                      </span>
-                    ))}
-                  </div>
-                  <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>
-                    {supersetMode
-                      ? `Короткий отдых (${getSupersetRestTime()}с) между упражнениями, полный отдых после всех`
-                      : 'Минимальный отдых между упражнениями, отдых после завершения круга'}
-                  </div>
+                        {label}
+                      </button>
+                    );
+                  })}
                 </div>
-              )}
+                {/* таймер отдыха для этого упражнения */}
+                {timerRunning && timerExIdx === ei && <ExerciseRestCard clock={restClock} onSkip={skipRestTimer} />}
 
-              {/* таймер между упражнениями — цифры тикают в листе, не в родителе */}
-              {interExTimerRunning && (
-                <InterExTimerCard
-                  endAt={interExEndAt}
-                  total={interExTotalSec}
-                  onSkip={skipInterExTimer}
-                  onComplete={() => {
-                    setInterExTimerRunning(false);
-                    setInterExEndAt(0);
-                    if (timerSoundSettings.vibrate) hapticNotify('success');
+                {/* пресеты таймера отдыха — современные пилюли */}
+                <div
+                  style={{
+                    display: 'flex',
+                    gap: 5,
+                    marginTop: 8,
+                    flexWrap: 'wrap',
+                    alignItems: 'center',
+                    padding: '6px 8px',
+                    borderRadius: 12,
+                    background: 'rgba(255,255,255,0.03)',
+                    border: '1px solid rgba(255,255,255,0.06)',
                   }}
-                />
-              )}
-            </div>
-          ))}
+                >
+                  <span
+                    style={{
+                      fontSize: 8,
+                      fontWeight: 800,
+                      color: '#fff',
+                      letterSpacing: 0.3,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    Таймер
+                  </span>
+                  {(['compound', 'isolation', 'pump'] as const).map((p) => {
+                    const active = timerPreset === p;
+                    return (
+                      <button
+                        key={p}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => {
+                          hapticImpact('light');
+                          setTimerPreset(p);
+                        }}
+                        style={{
+                          padding: '4px 10px',
+                          borderRadius: 20,
+                          fontSize: 10,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          border: active ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
+                          background: active
+                            ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
+                            : 'rgba(255,255,255,0.04)',
+                          color: active ? '#00e68a' : '#fff',
+                          boxShadow: active ? '0 2px 10px rgba(0,230,138,0.14)' : 'none',
+                          transition: 'all 0.2s',
+                        }}
+                      >
+                        {p === 'compound' ? '🏋️ Силовой' : p === 'isolation' ? '🎯 Изоляция' : '⚡ Пампинг'}
+                      </button>
+                    );
+                  })}
+                  <button
+                    type="button"
+                    aria-pressed={timerPreset === 'custom'}
+                    onClick={() => {
+                      hapticImpact('light');
+                      setTimerPreset('custom');
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 20,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border:
+                        timerPreset === 'custom'
+                          ? '1px solid rgba(0,230,138,0.30)'
+                          : '1px solid rgba(255,255,255,0.08)',
+                      background:
+                        timerPreset === 'custom'
+                          ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
+                          : 'rgba(255,255,255,0.04)',
+                      color: timerPreset === 'custom' ? '#00e68a' : '#fff',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    ⏱ {customRestSec}с
+                  </button>
+                  {timerPreset === 'custom' && (
+                    <input
+                      style={{ ...IN, width: 52, fontSize: 10, padding: '4px 6px', borderRadius: 8 }}
+                      type="number"
+                      min={30}
+                      max={300}
+                      value={customRestSec}
+                      onChange={(e) => setCustomRestSec(Math.max(30, Math.min(300, +e.target.value)))}
+                      aria-label="свой таймер"
+                    />
+                  )}
+                  <button
+                    type="button"
+                    aria-pressed={autoStartRest}
+                    onClick={() => {
+                      hapticImpact('light');
+                      setAutoStartRest(!autoStartRest);
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 20,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: autoStartRest ? '1px solid rgba(0,230,138,0.30)' : '1px solid rgba(255,255,255,0.08)',
+                      background: autoStartRest
+                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                        : 'rgba(255,255,255,0.04)',
+                      color: autoStartRest ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                      boxShadow: autoStartRest ? '0 2px 10px rgba(0,230,138,0.12)' : 'none',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {autoStartRest ? '▶ Авто' : '⏸ Ручной'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={timerSoundSettings.sound}
+                    onClick={() => {
+                      hapticImpact('light');
+                      setTimerSoundSettings((v) => ({ ...v, sound: !v.sound }));
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 20,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: timerSoundSettings.sound
+                        ? '1px solid rgba(0,230,138,0.30)'
+                        : '1px solid rgba(255,255,255,0.08)',
+                      background: timerSoundSettings.sound
+                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                        : 'rgba(255,255,255,0.04)',
+                      color: timerSoundSettings.sound ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {timerSoundSettings.sound ? 'Звук on' : 'Звук off'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={timerSoundSettings.vibrate}
+                    onClick={() => {
+                      hapticImpact('light');
+                      setTimerSoundSettings((v) => ({ ...v, vibrate: !v.vibrate }));
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 20,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: timerSoundSettings.vibrate
+                        ? '1px solid rgba(0,230,138,0.30)'
+                        : '1px solid rgba(255,255,255,0.08)',
+                      background: timerSoundSettings.vibrate
+                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                        : 'rgba(255,255,255,0.04)',
+                      color: timerSoundSettings.vibrate ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {timerSoundSettings.vibrate ? 'Вибро on' : 'Вибро off'}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={timerSoundSettings.voice}
+                    onClick={() => {
+                      hapticImpact('light');
+                      setTimerSoundSettings((v) => ({ ...v, voice: !v.voice }));
+                    }}
+                    style={{
+                      padding: '4px 10px',
+                      borderRadius: 20,
+                      fontSize: 10,
+                      fontWeight: 700,
+                      cursor: 'pointer',
+                      border: timerSoundSettings.voice
+                        ? '1px solid rgba(0,230,138,0.30)'
+                        : '1px solid rgba(255,255,255,0.08)',
+                      background: timerSoundSettings.voice
+                        ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                        : 'rgba(255,255,255,0.04)',
+                      color: timerSoundSettings.voice ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                      transition: 'all 0.2s',
+                    }}
+                  >
+                    {timerSoundSettings.voice ? 'Голос on' : 'Голос off'}
+                  </button>
+                </div>
+
+                {/* кнопка отдыха между упражнениями */}
+                <div style={{ marginTop: 6 }}>
+                  <button
+                    onClick={() => startInterExTimer(120)}
+                    style={{ ...BTN_GHOST, fontSize: 10, padding: '4px 10px' }}
+                  >
+                    ⏱ Отдых между упражнениями (2 мин)
+                  </button>
+                </div>
+
+                {/* индикация суперсета/круга */}
+                {(supersetMode || circuitMode) && supersetExercises.length > 0 && (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      padding: '8px 12px',
+                      borderRadius: 8,
+                      background: supersetMode ? 'rgba(245,158,11,0.08)' : 'rgba(139,92,246,0.08)',
+                      border: `1px solid ${supersetMode ? 'rgba(245,158,11,0.3)' : 'rgba(139,92,246,0.3)'}`,
+                    }}
+                  >
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 600,
+                        color: supersetMode ? '#f59e0b' : '#8b5cf6',
+                        marginBottom: 6,
+                      }}
+                    >
+                      {supersetMode ? '🔄 Суперсет:' : '⭕ Круг:'} {ruCount(supersetExercises.length, RU_EXERCISES)}
+                    </div>
+                    <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                      {supersetExercises.map((exIdx, order) => (
+                        <span
+                          key={exIdx}
+                          style={{
+                            fontSize: 10,
+                            padding: '2px 8px',
+                            borderRadius: 4,
+                            background: 'rgba(255,255,255,0.08)',
+                            color: '#fff',
+                          }}
+                        >
+                          {order + 1}. {shownExerciseName(day?.exercises[exIdx], exIdx) || `Упр ${exIdx + 1}`}
+                        </span>
+                      ))}
+                    </div>
+                    <div style={{ fontSize: 9, color: '#fff', marginTop: 6 }}>
+                      {supersetMode
+                        ? `Короткий отдых (${getSupersetRestTime()}с) между упражнениями, полный отдых после всех`
+                        : 'Минимальный отдых между упражнениями, отдых после завершения круга'}
+                    </div>
+                  </div>
+                )}
+
+                {/* таймер между упражнениями — цифры тикают в листе, не в родителе */}
+                {interExTimerRunning && (
+                  <InterExTimerCard
+                    endAt={interExEndAt}
+                    total={interExTotalSec}
+                    onSkip={skipInterExTimer}
+                    onComplete={() => {
+                      setInterExTimerRunning(false);
+                      setInterExEndAt(0);
+                      if (timerSoundSettings.vibrate) hapticNotify('success');
+                    }}
+                  />
+                )}
+              </div>
+            );
+          })}
           {/* P12: sRPE для мониторинга нагрузки (сохранится при завершении) */}
           <div
             style={{

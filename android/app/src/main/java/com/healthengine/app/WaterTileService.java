@@ -34,13 +34,19 @@ public class WaterTileService extends TileService {
 
     @Override
     public void onClick() {
+        int queued;
         try {
             JSONObject item = new JSONObject();
             item.put("type", "water");
             item.put("ml", ML);
             item.put("ts", System.currentTimeMillis());
-            WidgetStore.enqueue(this, item);
-        } catch (Exception ignored) {}
+            queued = WidgetStore.enqueue(this, item);
+        } catch (Exception e) {
+            queued = -1;
+        }
+        // Отказ записи (переполнение/commit) — не успех: виджет и тайл не
+        // обновляем и не показываем «+250 мл», которой нет в очереди.
+        if (queued < 0) return;
         try {
             NutritionWidgetProvider.updateAll(this);
         } catch (Exception ignored) {}

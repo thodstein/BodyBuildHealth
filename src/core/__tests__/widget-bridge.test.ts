@@ -1582,6 +1582,42 @@ describe('две очереди и точный запуск из виджета
     expect(items.map((it) => it.type)).toEqual(['food']);
   });
 
+  it('drainWorkoutQueue: новый JS просит readOnly, чтобы ack снимал применённое', async () => {
+    let seen: unknown = null;
+    const bridge = await nativeBridge({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async (o: unknown) => {
+        seen = o;
+        return { items: '[]', count: 0 };
+      },
+    });
+
+    await bridge.drainWidgetQueue();
+    // Без readOnly новый APK снял бы очередь до применения; со старым JS — наоборот.
+    expect(seen).toEqual({ readOnly: true });
+  });
+
+  it('queue*-функции: native ok:false → -1, успех → длина очереди', async () => {
+    const bridge = await nativeBridge({
+      queueWater: async () => ({ ok: false, queue: 0 }),
+      queueNutrition: async () => ({ ok: false, queue: 0 }),
+      queueTaskToggle: async () => ({ ok: false, queue: 0 }),
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+    });
+
+    expect(await bridge.queueWaterMl(250)).toBe(-1);
+    expect(await bridge.queueFood({ name: 'Творог', kcal: 200, p: 20, f: 5, c: 6, meal: 'snack' })).toBe(-1);
+    expect(await bridge.queueTaskToggle('t1', true)).toBe(-1);
+  });
+
+  it('openNotificationSettings: true только при ok:true, старый APK — false', async () => {
+    const good = await nativeBridge({ openNotificationSettings: async () => ({ ok: true }) });
+    await expect(good.openNotificationSettings()).resolves.toBe(true);
+
+    const old = await nativeBridge({});
+    await expect(old.openNotificationSettings()).resolves.toBe(false);
+  });
+
   it('consumeWidgetLaunch: target + dayIndex + exercise; старый API — только target', async () => {
     const bridge = await nativeBridge({
       getLaunchTarget: async () => ({ target: 'training_run', dayIndex: 2, exercise: '  Жим лёжа ' }),

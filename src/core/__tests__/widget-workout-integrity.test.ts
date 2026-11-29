@@ -132,6 +132,37 @@ describe('виджет: подходы и завершение', () => {
     expect(sets.map((s) => s.setNumber)).toEqual([1, 2]);
   });
 
+  it('упражнение с 25 подходами плана не режется до 20 (паритет с плеером)', () => {
+    localStorage.setItem(
+      'he_pl_runtime',
+      JSON.stringify({
+        days: [
+          {
+            label: 'Объём A',
+            exercises: [
+              {
+                name: 'Жим лёжа',
+                muscleGroup: 'chest',
+                restSec: 120,
+                targetSets: Array.from({ length: 25 }, () => ({ weight: 80, reps: 5, rir: 2 })),
+              },
+            ],
+          },
+        ],
+        focus: 'upper',
+        week: 1,
+        track: 'bb',
+      }),
+    );
+
+    const plan = resolveWorkoutPlan(localIsoDate());
+    expect(plan?.exercises[0].sets).toHaveLength(25);
+    // Снапшот «Проведения» отдаёт тот же объём: 21–40 подходов плеер выполняет целиком.
+    const snap = collectWorkout();
+    expect(snap.exercises[0].planned).toBe(25);
+    expect(snap.setsPlanned).toBe(25);
+  });
+
   it('завершение из виджета сообщает плееру и не дублирует историю', () => {
     applyWidgetQueue([{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, ts: Date.now() }]);
 
@@ -608,10 +639,14 @@ describe('виджет: замена упражнения в живой сесс
     const snap = collectWorkout();
     const names = snap.exercises.map((e) => e.name);
     expect(names.filter((n) => n === 'Жим гантелей лёжа')).toHaveLength(1);
-    expect(names).not.toContain('Жим лёжа');
+    // Подходы, сделанные ДО замены, не переатрибутируются: они остаются отдельной
+    // строкой под плановым именем, а не растворяются в новом движении.
+    const oldRow = snap.exercises.find((e) => e.name === 'Жим лёжа');
+    expect(oldRow?.done).toBe(1);
+    expect(oldRow?.plan).toBe('вне плана');
     const row = snap.exercises.find((e) => e.name === 'Жим гантелей лёжа');
     expect(row?.plan).toBe('заменено');
-    expect(row?.done).toBe(1);
+    expect(row?.done).toBe(0);
     // Подход замены — в счётчике живого дня, а не потерян.
     expect(snap.setsDone).toBe(1);
   });
@@ -1022,5 +1057,67 @@ describe('виджет: RPE без RIR и реле при открытом пл�
       window.removeEventListener('he-workout-widget-set', listener);
       setWorkoutPlayerActive(false);
     }
+  });
+});
+
+/**
+ * Пикер дня на виджете: `dayLabels` — названия ВСЕХ дней рантайм-плана по
+ * индексам (индекс = день плана), пустые допустимы. Битый план не роняет снапшот.
+ */
+describe('виджет: названия дней плана для пикера', () => {
+  const seedRuntime = (value: unknown) =>
+    localStorage.setItem('he_pl_runtime', typeof value === 'string' ? value : JSON.stringify(value));
+
+  it('collectWorkout отдаёт label всех дней по порядку', () => {
+    seedRuntime({
+      days: [
+        { label: 'Верх A', exercises: [] },
+        { label: 'Низ A', exercises: [] },
+        { label: 'Верх B', exercises: [] },
+      ],
+      focus: 'upper',
+      week: 1,
+      track: 'bb',
+    });
+
+    expect(collectWorkout().dayLabels).toEqual(['Верх A', 'Низ A', 'Верх B']);
+  });
+
+  it('день без подписи — пустая строка, а не сдвиг индексов', () => {
+    seedRuntime({
+      days: [{ label: 'Верх A', exercises: [] }, { exercises: [] }, { label: 'Низ A', exercises: [] }],
+    });
+
+    expect(collectWorkout().dayLabels).toEqual(['Верх A', '', 'Низ A']);
+  });
+
+  it('максимум 200 дней и 40 символов в подписи', () => {
+    seedRuntime({
+      days: Array.from({ length: 250 }, (_, i) => ({ label: `${'Д'.repeat(60)}${i}`, exercises: [] })),
+    });
+
+    const labels = collectWorkout().dayLabels ?? [];
+    expect(labels).toHaveLength(200);
+    expect(labels.every((label) => label.length <= 40)).toBe(true);
+  });
+
+  it('день без exercises отфильтрован так же, как в resolveWorkoutPlan (индекс не сдвигается)', () => {
+    seedRuntime({
+      days: [{ label: 'Мусор' }, { label: 'Верх A', exercises: [] }, { label: 'Низ A', exercises: [] }],
+      startDate: '2026-01-05',
+    });
+
+    const snap = collectWorkout();
+    // resolveWorkoutPlan видит 2 дня; label'ы обязаны совпадать с их индексами.
+    expect(snap.planDays).toBe(2);
+    expect(snap.dayLabels).toEqual(['Верх A', 'Низ A']);
+  });
+
+  it('битый рантайм: пустой массив, снапшот не падает', () => {
+    seedRuntime('{битый json');
+
+    const snap = collectWorkout();
+    expect(snap.dayLabels).toEqual([]);
+    expect(snap.exercises).toEqual([]);
   });
 });

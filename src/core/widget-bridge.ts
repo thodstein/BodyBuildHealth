@@ -354,6 +354,8 @@ export interface WorkoutWidgetSnapshot {
   dayIndex: number;
   /** Сколько дней в плане (0 — плана нет): по нему виджет рисует «День N/M». */
   planDays?: number;
+  /** Названия ВСЕХ дней плана (индекс = день): пикер дня показывает их вместо «День N». */
+  dayLabels?: string[];
   exercises: WorkoutWidgetExercise[];
 }
 
@@ -389,12 +391,12 @@ interface WidgetBridgeNative {
   drainQueue(): Promise<{ items: string; count: number }>;
   /**
    * Очередь подходов/тренировок отдельно от питания: «＋» на виджете не должен
-   * ждать дрена дневника. Новая сборка APK читает её БЕЗ удаления — после
-   * применения JS подтверждает элементы через `ackWorkoutQueue`. Старые сборки
-   * снимают очередь на drain; вызывающий обязан пережить отказ и продолжить с
-   * очередью питания.
+   * ждать дрена дневника. Новая сборка APK с `readOnly:true` читает её БЕЗ
+   * удаления — после применения JS подтверждает элементы через `ackWorkoutQueue`.
+   * Без флага (старый JS) native снимает очередь на drain, как раньше: смешанные
+   * версии APK/JS не должны ни терять подходы, ни применять их дважды.
    */
-  drainWorkoutQueue(): Promise<{ items: string; count: number }>;
+  drainWorkoutQueue(o?: { readOnly?: boolean }): Promise<{ items: string; count: number }>;
   /**
    * Подтвердить применённые элементы workout-очереди: native снимает только
    * перечисленные id, очередь питания не трогает. На старых сборках метода нет.
@@ -405,6 +407,8 @@ interface WidgetBridgeNative {
   getTimerState(): Promise<TimerState>;
   /** День/упражнение из строки виджета «Проведение» (опционально — старые сборки). */
   getLaunchTarget(): Promise<{ target: string | null; dayIndex?: number; exercise?: string }>;
+  /** Системные настройки уведомлений приложения (Android; опционально — старые сборки). */
+  openNotificationSettings(): Promise<{ ok: boolean }>;
   requestPinWidget(o: { kind: string }): Promise<{ requested: boolean; reason?: string }>;
   getWidgetOpacity(): Promise<{ opacity: number }>;
   setWidgetOpacity(o: { opacity: number }): Promise<{ ok: boolean; opacity: number }>;
@@ -859,6 +863,8 @@ export async function syncWorkoutWidget(input: WorkoutWidgetSnapshot): Promise<b
     dayLabel: (input.dayLabel ?? '').slice(0, 60),
     dayIndex: Math.max(0, Math.round(input.dayIndex ?? 0)),
     planDays: Math.max(0, Math.round(input.planDays ?? 0)),
+    // Названия дней — для виджетного пикера: индекс = день плана (до 200 дней).
+    dayLabels: (input.dayLabels ?? []).slice(0, 200).map((l) => String(l ?? '').slice(0, 40)),
     // Список скроллится нативным RemoteViewsService: мост не должен резать его
     // до 6 строк, иначе «все упражнения» на виджете не появятся. Тот же
     // предохранитель 40, что в collectWorkout.
@@ -898,6 +904,8 @@ export async function queueWaterMl(ml: number): Promise<number> {
   if (p) {
     try {
       const r = await p.queueWater({ ml: clean });
+      // ok:false — очередь не приняла воду (полный диск/ошибка): не выдаём успех.
+      if (r?.ok === false) return -1;
       return typeof r.queue === 'number' ? r.queue : 0;
     } catch {
       /* fallback ниже */
@@ -942,6 +950,8 @@ export async function queueFood(input: {
         meal: item.meal ?? 'snack',
         qty: item.qty ?? 0,
       });
+      // ok:false — запись не легла: -1, чтобы вызывающий не показывал «добавлено».
+      if (r?.ok === false) return -1;
       return typeof r.queue === 'number' ? r.queue : 0;
     } catch {
       /* fallback ниже */
@@ -960,6 +970,7 @@ export async function queueTaskToggle(id: string, done: boolean): Promise<number
   if (p) {
     try {
       const r = await p.queueTaskToggle({ id: taskId, done: !!done });
+      if (r?.ok === false) return -1;
       return typeof r.queue === 'number' ? r.queue : 0;
     } catch {
       /* fallback ниже */
@@ -1013,7 +1024,7 @@ export async function drainWidgetQueue(): Promise<QueuedItem[]> {
   let workout: QueuedItem[] = [];
   try {
     if (typeof p.drainWorkoutQueue === 'function') {
-      const r = await p.drainWorkoutQueue();
+      const r = await p.drainWorkoutQueue({ readOnly: true });
       workout = parseQueueItems(r.items ?? '[]');
     }
   } catch {
@@ -1043,6 +1054,21 @@ export async function ackWorkoutQueue(ids: string[]): Promise<{ ok: boolean; que
     };
   } catch {
     return { ok: false, queue: 0 };
+  }
+}
+
+/**
+ * Открыть системные настройки уведомлений приложения (APK). Нужно баннеру
+ * «отдых закончится молча»: вне native — false, UI показывает текстовую подсказку.
+ */
+export async function openNotificationSettings(): Promise<boolean> {
+  const p = plugin();
+  if (!p || typeof p.openNotificationSettings !== 'function') return false;
+  try {
+    const r = await p.openNotificationSettings();
+    return r?.ok === true;
+  } catch {
+    return false;
   }
 }
 
