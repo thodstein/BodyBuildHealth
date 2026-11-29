@@ -2645,7 +2645,8 @@ export const IndividualPlanProvider: React.FC<{
     const m = map[v];
     if (m) {
       setVariety(m.variety);
-      setVarietyStrictness(m.strict);
+      // FIX button-audit: карточка обещает «два регулятора», но уровень молча перезаписывал
+      // ручной выбор «Мягкая/Строгая». Теперь уровень задаёт только объём пула/окно повторов.
     }
   };
   // P1-fix: excludedFoods из Profile (UnifiedSettings.nutrition.excludedFoods) + legacy
@@ -6612,10 +6613,10 @@ export const IndividualPlanProvider: React.FC<{
                   })()
                 : undefined,
               trainIntensity: (trainIntensity as any) || 'medium',
-              carbAutoCycle:
-                carbPeriodization === 'carb_cycle' ||
-                carbPeriodization === 'butch' ||
-                (carbPeriodization as any) === 'auto',
+              // FIX button-audit: carbAutoCycle — ЛЕГАСИ-механизм (режим 'auto'). Для
+              // carb_cycle/butch цель дня уже пересчитана волной в buildOneDay, и движок
+              // применял второй множитель: «+30 %/−30 %» превращались в ×1.456/×0.616.
+              carbAutoCycle: (carbPeriodization as any) === 'auto',
               // P1-фикс: менструальные avoidIds — мягкий сигнал (приоритет), а не
               // hard-exclusion. Раньше лютеиновая фаза удаляла из ДНЯ белый рис/картофель/
               // хлеб целиком — на bulk-высокоуглеводном дне это выкашивало нужные носители.
@@ -6673,8 +6674,16 @@ export const IndividualPlanProvider: React.FC<{
                     severity: diaryComp.severity,
                   }
                 : undefined,
+              // FIX button-audit: в ручном КБЖУ карточка бюджета скрыта с подписью
+              // «не применяется», но значение всё равно меняло пул (премиум/элит). Держим нейтраль.
               budget:
-                plannerModeRef.current === 'minimal' ? 'low' : plannerModeRef.current === 'simple' ? 'medium' : budget,
+                kbjuMode === 'manual'
+                  ? 'medium'
+                  : plannerModeRef.current === 'minimal'
+                    ? 'low'
+                    : plannerModeRef.current === 'simple'
+                      ? 'medium'
+                      : budget,
               isVegetarian: dietPrefs.includes('vegetarian'),
               isCutting: goal === 'cutting' || goal === 'fat_loss',
               dayOffset: offset,
@@ -6906,7 +6915,11 @@ export const IndividualPlanProvider: React.FC<{
               batchCooking,
             });
             const _allRecipes = [...getRecipes(), ...(userRecipes || [])];
-            const _recipeBudget = _cookProf ? prepTimeBudgetPerMeal(_cookProf, _effMealsCount) : 60;
+            // FIX button-audit: «Готовка впрок» был мёртвым тумблером — теперь расширяет
+            // бюджет времени на блюдо (готовим партиями), а не только красит кнопку.
+            const _recipeBudget = _cookProf
+              ? prepTimeBudgetPerMeal(_cookProf, _effMealsCount) * (batchCooking ? 2 : 1)
+              : 60;
             // §7.2-Р (а): карб-лоад блюда — только в экстрим-полосе дня (чипы-подсказки включительно).
             const _filteredRecipes = filterRecipePoolForBand(
               _cookProf ? filterByCookSkill(_allRecipes, _cookProf.skill) : _allRecipes,

@@ -5475,7 +5475,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   },
                   {
                     id: 'vegan',
-                    label: '🌱 Веган',
+                    label: '🌱 Вегетарианский',
                     desc: 'Бобовые, тофу, киноа',
                     fn: () => {
                       const foods = ['tofu', 'tempeh', 'lentils', 'quinoa', 'broccoli', 'avocado'];
