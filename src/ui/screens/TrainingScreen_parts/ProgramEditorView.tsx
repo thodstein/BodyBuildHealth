@@ -8,14 +8,39 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { getAllPrograms } from '../../../engines/complete-program-library.engine';
 import { cycleTemplateToFullProgram } from '../../../engines/bb/cycle-to-plan';
 import { newId } from '../../../engines/user-program/user-program.types';
-import type { UserProgram, UserWeek, UserBlock, ProgramProgression } from '../../../engines/user-program/user-program.types';
+import type {
+  UserProgram,
+  UserWeek,
+  UserBlock,
+  ProgramProgression,
+} from '../../../engines/user-program/user-program.types';
 import { HybridPlanPanel } from './HybridPlanPanel';
 import { MacrocyclePanel } from '../SRCBBScreen_parts/MacrocyclePanel';
 import { MethodologyEncyclopedia } from './MethodologyEncyclopedia';
 import { BbContextPanel } from './program-editor-context-panels';
 import { BBEditor, ArmEditor, PLEditor, BBConstraintsPanel, TRAINING_DAY_NAMES } from './ProgramEditorComponents';
-import { PlanDiagnosticsPanel, InteractiveVolumePanel, ExerciseInfoPanel, ProgressionCoach, SplitConsultant, PlanSummaryTable, AutoPeriodizationPanel, SubstitutionPanel } from './editor-panels';
-import { LoadGuardPanel, RealMRVPanel, RIRCalibrationPanel, TonnageEstimatePanel, StickingPointPanel, PlateAutoPanel, WhatIfGuardPanel, ReadinessForecastPanel, CheckinGuardPanel, BiomechanicsPanel } from './ProGuardPanels';
+import {
+  PlanDiagnosticsPanel,
+  InteractiveVolumePanel,
+  ExerciseInfoPanel,
+  ProgressionCoach,
+  SplitConsultant,
+  PlanSummaryTable,
+  AutoPeriodizationPanel,
+  SubstitutionPanel,
+} from './editor-panels';
+import {
+  LoadGuardPanel,
+  RealMRVPanel,
+  RIRCalibrationPanel,
+  TonnageEstimatePanel,
+  StickingPointPanel,
+  PlateAutoPanel,
+  WhatIfGuardPanel,
+  ReadinessForecastPanel,
+  CheckinGuardPanel,
+  BiomechanicsPanel,
+} from './ProGuardPanels';
 import { ProPanelsGroup } from './ProPanelSection';
 import { MesoHeatmap } from './MesoHeatmap';
 import { ProgramNotes, ProgramStrengthScore } from './ProgramExtras';
@@ -32,30 +57,98 @@ import { subscribePlannerApply, clearPlannerApply, type PlannerApply } from './p
 import { applyBridgePayloadDispatch, type BridgeCtx } from './planner-bridge-handlers';
 import { autoFillDraftDispatchAsync, type AutoFillCtx } from './auto-fill-draft';
 import { calcBBPlanMetrics } from '../../../engines/bb/bb-metrics.engine';
-import { designerToUserWeeks, applyDesignPhasesToWeeks, linkDesignToProgram, isProgramDesignStale, reapplyDesignToProgram, unlinkDesignFromProgram } from '../../../engines/periodization/designer-to-program';
+import {
+  designerToUserWeeks,
+  applyDesignPhasesToWeeks,
+  linkDesignToProgram,
+  isProgramDesignStale,
+  reapplyDesignToProgram,
+  unlinkDesignFromProgram,
+} from '../../../engines/periodization/designer-to-program';
 import { macrocycleToBBProgram } from '../../../engines/lms/macrocycle-to-bb';
 import { deserializeMacro, deserializeBbMacro } from '../../../engines/lms/macrocycle.engine';
 import { loadDesigns } from '../../../engines/periodization-designer.engine';
 import type { MacrocycleDesign } from '../../../engines/periodization-designer.engine';
 import type { Macrocycle, BBMacrocycle } from '../../../engines/lms/macrocycle.engine';
-import { ACCENT, ACCENT_LINE, CARD, BTN, BTN_GHOST, SMALL, DIM, DIM_STRONG, IN, panelStyle, STEP_PILL, UI_METRICS } from './training-ui';
-import { ManualHeader, ManualStepper, Badge, ProgressBar, InfoBanner, MethodHint, CARD_BTN, MANUAL_STYLE_TAG } from './ManualUI';
+import {
+  ACCENT,
+  ACCENT_LINE,
+  CARD,
+  BTN,
+  BTN_GHOST,
+  SMALL,
+  DIM,
+  DIM_STRONG,
+  IN,
+  panelStyle,
+  STEP_PILL,
+  UI_METRICS,
+} from './training-ui';
+import {
+  ManualHeader,
+  ManualStepper,
+  Badge,
+  ProgressBar,
+  InfoBanner,
+  MethodHint,
+  CARD_BTN,
+  MANUAL_STYLE_TAG,
+} from './ManualUI';
 import { buildProgramIcs, downloadIcs } from './ManualExport';
-import { buildProgramCsv, downloadCsv, buildProgramXlsx, downloadXlsx, buildProgramJsonForCoach, downloadJson, buildProgramPrintHtmlFile, downloadHtml, buildProgramQrPayload, buildProgramQrDataUrl } from './ManualExportPro';
+import {
+  buildProgramCsv,
+  downloadCsv,
+  buildProgramXlsx,
+  downloadXlsx,
+  buildProgramJsonForCoach,
+  downloadJson,
+  buildProgramPrintHtmlFile,
+  downloadHtml,
+  buildProgramQrPayload,
+  buildProgramQrDataUrl,
+} from './ManualExportPro';
 import { labTrainingAdjust } from './lab-training-adjust';
 import { suggestFeeders } from '../../../engines/bb/bb-autocoach.engine';
 import { useDataLink } from '../../../core/data-link';
 import { localIsoDate } from '../../../core/local-date';
-import { notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
-import { detectLift } from '../../../engines/lms/lms-to-pl';
+import { notifyPlRuntimeSaved, PL_RUNTIME_KEY } from '../../../core/pl-runtime-events';
 import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 import { useOriginalPrograms } from './useOriginalPrograms';
 import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
-import { getReferencedCycle, userWeekToBBPlan, validateProgram, cloneFromCycle, cloneFromLibrary, createBlank, createFromBuild, deleteRevision } from '../../../engines/user-program/program-store';
-import { autodraftBBPlan, applyPhaseModulation, plLmsScheduleDays, computePlanQualityFor, muscleAwareSets, makeSetsFromTemplate, suggestExercisesForGroup } from '../../../engines/manual-constructor';
+import {
+  getReferencedCycle,
+  userWeekToBBPlan,
+  validateProgram,
+  cloneFromCycle,
+  cloneFromLibrary,
+  createBlank,
+  createFromBuild,
+  deleteRevision,
+} from '../../../engines/user-program/program-store';
+import { buildManualRuntimePayload, availableWeeks } from '../../../engines/user-program/program-runtime';
+import {
+  autodraftBBPlan,
+  applyPhaseModulation,
+  plLmsScheduleDays,
+  computePlanQualityFor,
+  muscleAwareSets,
+  makeSetsFromTemplate,
+  suggestExercisesForGroup,
+} from '../../../engines/manual-constructor';
 import { GROUP_RU } from './program-types';
 import { SPLIT_PATTERNS } from '../../../engines/bb/bb-split-patterns';
-import { resizeTrainingSessions, sessionDayOfWeek, trainingDayForIndex, moveWeekScheduleDay, resetScheduleToRecommended, sessionUsesRecommendedDay, firstFreeTrainingDay } from './program-editor-logic';
+import {
+  resizeTrainingSessions,
+  sessionDayOfWeek,
+  trainingDayForIndex,
+  moveWeekScheduleDay,
+  resetScheduleToRecommended,
+  sessionUsesRecommendedDay,
+  firstFreeTrainingDay,
+  syncProgramMetaWithBody,
+  resizeProgramWeeks,
+  weeksWithContentBeyond,
+} from './program-editor-logic';
 import { DAY_TEMPLATES } from './ProgramEditorComponents';
 import { BulkApplyCard } from './BulkApplyCard';
 import { useEditorToast } from './EditorToast';
@@ -72,20 +165,40 @@ import { PlDeadpointsBarPathCard } from './PlDeadpointsBarPathCard';
 import { ManualLibraryDrawer } from './ManualLibraryDrawer';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
 
-import { GOAL_OPTS_BB as CENTRAL_GOAL_BB2, GOAL_OPTS_PL as CENTRAL_GOAL_PL2, GOAL_OPTS_HYBRID as CENTRAL_GOAL_HYBRID2, goalLabelOf as centralGoalLabelOf2 } from '../../../engines/goals';
-import { ruAdjCount, ruCount, RU_ADJ_TRAINING, RU_BLOCKS, RU_DAYS, RU_ENTRIES, RU_WEEKS } from '../../../engines/ru-plural';
+import {
+  GOAL_OPTS_BB as CENTRAL_GOAL_BB2,
+  GOAL_OPTS_PL as CENTRAL_GOAL_PL2,
+  GOAL_OPTS_HYBRID as CENTRAL_GOAL_HYBRID2,
+  goalLabelOf as centralGoalLabelOf2,
+} from '../../../engines/goals';
+import {
+  ruAdjCount,
+  ruCount,
+  RU_ADJ_TRAINING,
+  RU_BLOCKS,
+  RU_DAYS,
+  RU_ENTRIES,
+  RU_WEEKS,
+} from '../../../engines/ru-plural';
 export const GOAL_OPTS_BB = CENTRAL_GOAL_BB2;
 export const GOAL_OPTS_PL = CENTRAL_GOAL_PL2;
 export const GOAL_OPTS_HYBRID = CENTRAL_GOAL_HYBRID2;
-function goalLabelOf(id: string): string { return centralGoalLabelOf2(id); }
+function goalLabelOf(id: string): string {
+  return centralGoalLabelOf2(id);
+}
 const LEVEL_OPTS = [
-  { id: 'beginner', label: 'Новичок' }, { id: 'intermediate', label: 'Средний' },
-  { id: 'advanced', label: 'Опытный' }, { id: 'enhanced', label: 'Enhanced' },
+  { id: 'beginner', label: 'Новичок' },
+  { id: 'intermediate', label: 'Средний' },
+  { id: 'advanced', label: 'Опытный' },
+  { id: 'enhanced', label: 'Enhanced' },
 ];
 const DIR_COLOR: Record<string, string> = { bb: '#00e68a', pl: '#a78bfa', hybrid: '#3b82f6', combat: '#f97316' };
 const DIR_LABEL: Record<string, string> = { bb: 'ББ', pl: 'ПЛ', hybrid: 'Hybrid', combat: '🥊 Единоборства' };
 const SOURCE_LABEL: Record<string, string> = {
-  custom: 'своя', cloned_library: 'из библиотеки', cloned_cycle: 'клон цикла', from_build: 'из сборки',
+  custom: 'своя',
+  cloned_library: 'из библиотеки',
+  cloned_cycle: 'клон цикла',
+  from_build: 'из сборки',
 };
 
 /** Внутренние шаги редактора — единый конструктор с режимами без перегрузки.
@@ -105,7 +218,12 @@ const EDITOR_STEP_LABELS: Record<EditorStep, string> = {
   tools: '🔧 Инструменты',
 };
 const EDITOR_STEP_BTN_LABELS: Record<EditorStep, string> = {
-  profile: 'Профиль', params: 'Параметры', weeks: 'Недели', analysis: 'Анализ', feedback: 'Обратная связь', tools: 'Инструменты',
+  profile: 'Профиль',
+  params: 'Параметры',
+  weeks: 'Недели',
+  analysis: 'Анализ',
+  feedback: 'Обратная связь',
+  tools: 'Инструменты',
 };
 const EDITOR_STEP_INFO: Record<EditorStep, { title: string; hint: string }> = {
   profile: { title: 'Данные атлета', hint: 'ПМ, workMax, оборудование и ограничения — основа авто-сборки' },
@@ -126,13 +244,13 @@ export function escapeHtml(value: unknown): string {
 }
 
 /** Попап карточки «🗓 Неделя — расписание»: перенос существующей сессии или назначение на свободный день. */
-type SchedulePick =
-  | { kind: 'move'; sessionIdx: number; day: number }
-  | { kind: 'assign'; day: number };
+type SchedulePick = { kind: 'move'; sessionIdx: number; day: number } | { kind: 'assign'; day: number };
 
 export interface ProgramEditorProps {
   program: UserProgram;
   onChange: (p: UserProgram) => void;
+  /** Замена состояния БЕЗ записи в историю (undo/redo). По умолчанию — onChange. */
+  onReplace?: (p: UserProgram) => void;
   onSave: (note?: string) => boolean | void;
   onBack: () => void;
   onNext?: () => void;
@@ -141,20 +259,55 @@ export interface ProgramEditorProps {
   autoFillOnMount?: boolean;
 }
 
-export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange, onSave, onBack, onNext, mode, onMode, autoFillOnMount = false }) => {
+export const ProgramEditor: React.FC<ProgramEditorProps> = ({
+  program,
+  onChange,
+  onReplace,
+  onSave,
+  onBack,
+  onNext,
+  mode,
+  onMode,
+  autoFillOnMount = false,
+}) => {
   const dir = program.meta.direction;
+  /** PL-программа, привязанная к LMS-циклу: недели задаёт цикл, а не пользователь. */
+  const plCycleLocked = dir === 'pl' && !!program.pl?.sourceCycleId;
   // UNIFIED: pro и standard объединены — все фичи доступны всем, прогрессивное раскрытие через аккордеоны.
   // mode/onMode сохранены для совместимости, но не влияют на отображение.
   const isPro = true;
-  void mode; void onMode;
+  void mode;
+  void onMode;
   // P4: Undo/Redo — snapshot перед каждым onChange, чтобы Ctrl+Z работал из редактора
-  const { pushSnapshot, undo, redo } = useProgramUndo(program, (p) => { if (p) onChange(p); });
-  const onChangeWithUndo = useCallback((p: UserProgram) => {
-    pushSnapshot(p);
-    onChange(p);
-  }, [onChange, pushSnapshot]);
-  const update = useCallback((patch: Partial<UserProgram>) => onChangeWithUndo({ ...program, ...patch }), [program, onChangeWithUndo]);
-  const updateMeta = useCallback((patch: Partial<UserProgram['meta']>) => onChangeWithUndo({ ...program, meta: { ...program.meta, ...patch } }), [program, onChangeWithUndo]);
+  // Undo/redo — это ЗАМЕНА состояния, а не правка: идти через onChange нельзя,
+  // иначе onChange пушит снапшот отменяемого состояния обратно в историю и
+  // обнуляет future (redo умирает, undo прыгает между последними двумя шагами).
+  const { pushSnapshot, undo, redo } = useProgramUndo(program, (p) => {
+    if (!p) return;
+    (onReplace ?? onChange)(p);
+  });
+  const onChangeWithUndo = useCallback(
+    (p: UserProgram) => {
+      pushSnapshot(p);
+      onChange(p);
+    },
+    [onChange, pushSnapshot],
+  );
+  const update = useCallback(
+    (patch: Partial<UserProgram>) => {
+      const next = { ...program, ...patch };
+      // Недели правятся внутри BB/PLEditor — meta.weeks/daysPerWeek обязаны следовать за телом,
+      // иначе «Недель» в параметрах, max недели выполнения и инструменты живут старым числом.
+      // updateMeta не трогаем: ручной ввод числа недель в «Параметрах» должен работать.
+      const bodyChanged = 'bb' in patch || 'arm' in patch || 'combat' in patch || 'pl' in patch || 'hybrid' in patch;
+      onChangeWithUndo(bodyChanged ? syncProgramMetaWithBody(next) : next);
+    },
+    [program, onChangeWithUndo],
+  );
+  const updateMeta = useCallback(
+    (patch: Partial<UserProgram['meta']>) => onChangeWithUndo({ ...program, meta: { ...program.meta, ...patch } }),
+    [program, onChangeWithUndo],
+  );
   const linked = useDataLink();
   const labAdjust = useMemo(() => labTrainingAdjust(linked.labAnalysis ?? null), [linked.labAnalysis]);
   const [tprofile, updateTProfile] = useTrainingProfile();
@@ -173,11 +326,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
 
   // Карточка «🗓 Неделя — расписание» (BB): попап смены/назначения дня недели
   const [schedulePick, setSchedulePick] = useState<SchedulePick | null>(null);
-  const setWeekSessionDay = useCallback((sessionIdx: number, day: number) => {
-    if (!program.bb) return;
-    update({ bb: { ...program.bb, weeks: moveWeekScheduleDay(program.bb.weeks, sessionIdx, day) } });
-    showToast(`📅 День ${sessionIdx + 1} → ${TRAINING_DAY_NAMES[day]}`);
-  }, [program, update, showToast]);
+  const setWeekSessionDay = useCallback(
+    (sessionIdx: number, day: number) => {
+      if (!program.bb) return;
+      update({ bb: { ...program.bb, weeks: moveWeekScheduleDay(program.bb.weeks, sessionIdx, day) } });
+      showToast(`📅 День ${sessionIdx + 1} → ${TRAINING_DAY_NAMES[day]}`);
+    },
+    [program, update, showToast],
+  );
   const resetScheduleRecommended = useCallback(() => {
     if (!program.bb) return;
     update({ bb: { ...program.bb, weeks: resetScheduleToRecommended(program.bb.weeks) } });
@@ -189,34 +345,48 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
   const savedDesigns = useMemo(() => {
     try {
       const list = loadDesigns();
-      return program.meta.designRef ? list.filter(d => d.id === program.meta.designRef!.id) : list;
-    } catch { return []; }
+      return program.meta.designRef ? list.filter((d) => d.id === program.meta.designRef!.id) : list;
+    } catch {
+      return [];
+    }
   }, [program.meta.designRef]);
   const linkedDesign = useMemo(() => {
     if (!program.meta.designRef) return null;
-    try { return loadDesigns().find(d => d.id === program.meta.designRef!.id) || null; } catch { return null; }
+    try {
+      return loadDesigns().find((d) => d.id === program.meta.designRef!.id) || null;
+    } catch {
+      return null;
+    }
   }, [program.meta.designRef]);
-  const handleLinkDesign = useCallback((design: MacrocycleDesign) => {
-    const linked = linkDesignToProgram(program, design);
-    updateMeta({ designRef: linked.meta.designRef });
-    showToast(`🎨 Дизайн «${design.name}» привязан — фазы недель отмечены`);
-  }, [program, updateMeta, showToast]);
+  const handleLinkDesign = useCallback(
+    (design: MacrocycleDesign) => {
+      const linked = linkDesignToProgram(program, design);
+      updateMeta({ designRef: linked.meta.designRef });
+      showToast(`🎨 Дизайн «${design.name}» привязан — фазы недель отмечены`);
+    },
+    [program, updateMeta, showToast],
+  );
   const handleUnlinkDesign = useCallback(() => {
     const linked = unlinkDesignFromProgram(program);
     updateMeta({ designRef: linked.meta.designRef });
     setDesignLinkId('');
     showToast('✕ Связь с дизайном удалена');
   }, [program, updateMeta, showToast]);
-  const handleReapplyDesign = useCallback((design: MacrocycleDesign) => {
-    const reapplied = reapplyDesignToProgram(program, design);
-    update({ bb: reapplied.bb, pl: reapplied.pl, hybrid: reapplied.hybrid, meta: reapplied.meta });
-    showToast('↻ Фазы недель переразмечены из дизайна');
-  }, [program, update, showToast]);
+  const handleReapplyDesign = useCallback(
+    (design: MacrocycleDesign) => {
+      const reapplied = reapplyDesignToProgram(program, design);
+      update({ bb: reapplied.bb, pl: reapplied.pl, hybrid: reapplied.hybrid, meta: reapplied.meta });
+      showToast('↻ Фазы недель переразмечены из дизайна');
+    },
+    [program, update, showToast],
+  );
 
   // P1-1: planner-bridge — приём рекомендаций из калькуляторов (split/pri/weakpoints/pm/tempo/rir/mrv/deload/volume/peak/methodology/program)
   const [bridgeApply, setBridgeApply] = useState<PlannerApply | null>(null);
   useEffect(() => {
-    const unsub = subscribePlannerApply((payload) => { setBridgeApply(payload); });
+    const unsub = subscribePlannerApply((payload) => {
+      setBridgeApply(payload);
+    });
     return unsub;
   }, []);
   // A3: wizard auto-fill is requested through a typed prop, not a window event.
@@ -225,25 +395,27 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
     const timer = window.setTimeout(() => autoFillDraft(), 0);
     return () => window.clearTimeout(timer);
   }, [autoFillOnMount]);
-  const applyBridgePayload = useCallback((payload: PlannerApply) => {
-    // P0-3: dispatch table replaces 14-branch if/else chain
-    const personal = linked.profile?.settings?.personal;
-    const lifestyle = linked.profile?.settings?.lifestyle;
-    const bodyFat = personal?.bodyFat;
-    const recovery = {
-      bodyFat,
-      leanMass: personal?.weight && bodyFat != null ? Math.round(personal.weight * (1 - bodyFat / 100)) : undefined,
-      hrvMs: lifestyle?.morningHRV,
-      sleepHours: lifestyle?.sleepHours,
-      stressLevel: lifestyle?.stressLevel,
-      labMrvMultiplier: labAdjust.mrvMultiplier,
-    };
-    const ctx: BridgeCtx = { program, dir, update, onChange, showToast, tprofile, recovery };
-    applyBridgePayloadDispatch(payload, ctx);
-    clearPlannerApply();
-    setBridgeApply(null);
-  }, [program, dir, onChange, update, showToast, tprofile, linked.profile, labAdjust.mrvMultiplier]);
-
+  const applyBridgePayload = useCallback(
+    (payload: PlannerApply) => {
+      // P0-3: dispatch table replaces 14-branch if/else chain
+      const personal = linked.profile?.settings?.personal;
+      const lifestyle = linked.profile?.settings?.lifestyle;
+      const bodyFat = personal?.bodyFat;
+      const recovery = {
+        bodyFat,
+        leanMass: personal?.weight && bodyFat != null ? Math.round(personal.weight * (1 - bodyFat / 100)) : undefined,
+        hrvMs: lifestyle?.morningHRV,
+        sleepHours: lifestyle?.sleepHours,
+        stressLevel: lifestyle?.stressLevel,
+        labMrvMultiplier: labAdjust.mrvMultiplier,
+      };
+      const ctx: BridgeCtx = { program, dir, update, onChange, showToast, tprofile, recovery };
+      applyBridgePayloadDispatch(payload, ctx);
+      clearPlannerApply();
+      setBridgeApply(null);
+    },
+    [program, dir, onChange, update, showToast, tprofile, linked.profile, labAdjust.mrvMultiplier],
+  );
 
   // Библиотека внутри редактора — unified drawer (bb/pl/templates/fav) + legacy bb/pl
   const [editorLibOpen, setEditorLibOpen] = useState<'bb' | 'pl' | 'methods' | 'macro' | 'library' | null>(null);
@@ -251,30 +423,42 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
   const [cardioView, setCardioView] = useState<'card' | 'constructor' | null>(null);
   // ⭐ Избранные программы (central registry)
   const [progFavs, setProgFavs] = useState<string[]>(() => {
-    try { return JSON.parse(localStorage.getItem(MANUAL_STORAGE_KEYS.PROGRAM_FAV) || '[]'); } catch { return []; }
+    try {
+      return JSON.parse(localStorage.getItem(MANUAL_STORAGE_KEYS.PROGRAM_FAV) || '[]');
+    } catch {
+      return [];
+    }
   });
   const [progFavOnly, setProgFavOnly] = useState(false);
   useEffect(() => {
-    try { localStorage.setItem(MANUAL_STORAGE_KEYS.PROGRAM_FAV, JSON.stringify(progFavs)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(MANUAL_STORAGE_KEYS.PROGRAM_FAV, JSON.stringify(progFavs));
+    } catch {
+      /* ignore */
+    }
   }, [progFavs]);
-  const toggleProgFav = (id: string) => setProgFavs(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  const toggleProgFav = (id: string) =>
+    setProgFavs((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const [icsHour, setIcsHour] = useState(9);
   const [icsDur, setIcsDur] = useState(75);
   // State для MacrocyclePanel (редактируемые level/goal макроцикла)
   const [macroLevel, setMacroLevel] = useState<string>(program.meta.level);
   const [macroGoal, setMacroGoal] = useState<'powerlifting' | 'bodybuilding' | 'general'>(
-    program.meta.goal === 'powerlifting' ? 'powerlifting'
-    : program.meta.goal === 'hypertrophy' || program.meta.goal === 'bodybuilding' ? 'bodybuilding'
-    : 'general'
+    program.meta.goal === 'powerlifting'
+      ? 'powerlifting'
+      : program.meta.goal === 'hypertrophy' || program.meta.goal === 'bodybuilding'
+        ? 'bodybuilding'
+        : 'general',
   );
 
   /** Маппинг goal UserProgram → goal MacrocyclePanel. */
   const mapGoalToMacro = (g: string): 'powerlifting' | 'bodybuilding' | 'general' => {
     if (g === 'powerlifting' || g === 'peaking' || g === 'strength') return 'powerlifting';
-    if (g === 'hypertrophy' || g === 'bodybuilding' || g === 'mass' || g === 'cut' || g === 'recomp') return 'bodybuilding';
+    if (g === 'hypertrophy' || g === 'bodybuilding' || g === 'mass' || g === 'cut' || g === 'recomp')
+      return 'bodybuilding';
     return 'general';
   };
-   const [showMore, setShowMore] = useState(false);
+  const [showMore, setShowMore] = useState(false);
   const [showTableView, setShowTableView] = useState(false);
   const [savedFlash, setSavedFlash] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
@@ -290,19 +474,28 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
         if (stored.id === program.meta.id && stored.step) {
           if (editorSteps.includes(stored.step)) return stored.step;
           // Миграция старых шагов (до унификации 6→3): analysis/feedback/tools теперь внутри weeks
-          if ((['analysis','feedback','tools'] as EditorStep[]).includes(stored.step)) return 'weeks';
+          if ((['analysis', 'feedback', 'tools'] as EditorStep[]).includes(stored.step)) return 'weeks';
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return 'profile';
   });
   const estepResetFirst = useRef(true);
   useEffect(() => {
-    if (estepResetFirst.current) { estepResetFirst.current = false; return; }
+    if (estepResetFirst.current) {
+      estepResetFirst.current = false;
+      return;
+    }
     setEstep('profile');
   }, [program.meta.id]);
   useEffect(() => {
-    try { sessionStorage.setItem(MANUAL_STORAGE_KEYS.EDITOR_STEP, JSON.stringify({ id: program.meta.id, step: estep })); } catch { /* ignore */ }
+    try {
+      sessionStorage.setItem(MANUAL_STORAGE_KEYS.EDITOR_STEP, JSON.stringify({ id: program.meta.id, step: estep }));
+    } catch {
+      /* ignore */
+    }
   }, [estep, program.meta.id]);
   const estepIdx = editorSteps.indexOf(estep);
   const isLastEditorStep = estepIdx >= editorSteps.length - 1;
@@ -317,7 +510,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
       const scroller = (root.closest('.tp-cbody') ?? root.closest('.screen.training-screen')) as HTMLElement | null;
       if (scroller && typeof scroller.scrollTo === 'function') scroller.scrollTo({ top: 0, behavior: 'smooth' });
       else if (typeof root.scrollIntoView === 'function') root.scrollIntoView({ block: 'start', behavior: 'smooth' });
-    } catch { /* jsdom и т.п. — scroll API может отсутствовать */ }
+    } catch {
+      /* jsdom и т.п. — scroll API может отсутствовать */
+    }
   }, []);
   // Компактная панель действий: её высоту отдаём в CSS (--editor-compact-h),
   // чтобы scroll-margin-top карточек учитывал не только шапку, но и панель.
@@ -340,22 +535,34 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
   // при раскрытии уводим прокрутку наверх, иначе панель раскрылась бы за кадром.
   const toggleMore = useCallback(() => {
     if (!showMore) scrollEditorTop();
-    setShowMore(v => !v);
+    setShowMore((v) => !v);
   }, [showMore, scrollEditorTop]);
   const goNextStep = useCallback(() => {
     if (isLastEditorStep) onNext?.();
-    else { setEstep(editorSteps[estepIdx + 1]); scrollEditorTop(); }
+    else {
+      setEstep(editorSteps[estepIdx + 1]);
+      scrollEditorTop();
+    }
   }, [onNext, editorSteps, estepIdx, isLastEditorStep, scrollEditorTop]);
   const goPrevStep = useCallback(() => {
-    if (estepIdx > 0) { setEstep(editorSteps[estepIdx - 1]); scrollEditorTop(); }
+    if (estepIdx > 0) {
+      setEstep(editorSteps[estepIdx - 1]);
+      scrollEditorTop();
+    }
   }, [editorSteps, estepIdx, scrollEditorTop]);
   // Клавиатурная навигация по внутренним шагам (←/→); не перехватывает ввод в полях
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-      if (e.key === 'ArrowRight') { e.preventDefault(); goNextStep(); }
-      else if (e.key === 'ArrowLeft' && estepIdx > 0) { e.preventDefault(); goPrevStep(); }
+      if (t && (t.tagName === 'INPUT' || t.tagName === 'SELECT' || t.tagName === 'TEXTAREA' || t.isContentEditable))
+        return;
+      if (e.key === 'ArrowRight') {
+        e.preventDefault();
+        goNextStep();
+      } else if (e.key === 'ArrowLeft' && estepIdx > 0) {
+        e.preventDefault();
+        goPrevStep();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -366,11 +573,17 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
   // остаётся в потоке: два ряда кнопок вместе с шапкой съедали бы экран.
   // Развёрнутая сетка «⋯ Ещё» — тоже вне шапки.
   const originalPrograms = useOriginalPrograms();
-  const libraryPrograms = useMemo(() => [...getAllPrograms(), ...WOMENS_PROGRAMS, ...CUSTOM_PROGRAMS, ...originalPrograms], [originalPrograms]);
+  const libraryPrograms = useMemo(
+    () => [...getAllPrograms(), ...WOMENS_PROGRAMS, ...CUSTOM_PROGRAMS, ...originalPrograms],
+    [originalPrograms],
+  );
   const plCycleList = useMemo(() => LMS_CYCLES, []);
   // Валидация программы: раньше вызывалась прямо в JSX и пересчитывалась на
   // каждый символ в полях заметок. Зависимость — только сама программа.
   const programIssues = useMemo(() => validateProgram(program), [program]);
+  // Блокирующие ошибки (commit() не сохранит программу) — показываем их в шаге «Недели»,
+  // иначе пользователь видит только флеш на 2.2с и не понимает, почему сохранение не прошло.
+  const blockingIssues = useMemo(() => programIssues.filter((i) => i.level === 'error'), [programIssues]);
   const loadIntoEditor = (p: UserProgram) => {
     onChange(p);
     setEditorLibOpen(null);
@@ -378,7 +591,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
   };
   const loadCycleIntoEditor = (cycleId: string) => {
     const p = cloneFromCycle(cycleId);
-    if (!p) { showToast('⚠ Цикл не найден'); return; }
+    if (!p) {
+      showToast('⚠ Цикл не найден');
+      return;
+    }
     onChange(p);
     setEditorLibOpen(null);
     showToast('📥 Загружен ПЛ-цикл: ' + (p.meta?.title ?? cycleId));
@@ -435,7 +651,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
       try {
         const current = JSON.stringify(program);
         setIsDirty(current !== lastSavedRef.current);
-      } catch { setIsDirty(true); }
+      } catch {
+        setIsDirty(true);
+      }
     }, 300);
     return () => clearTimeout(t);
   }, [program]);
@@ -461,8 +679,17 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
   const { confirm } = useConfirmDialog();
   // U4: подтверждение выхода без сохранения
   const safeBack = async () => {
-    if (!isDirty) { onBack(); return; }
-    const ok = await confirm({ title: 'Несохранённые изменения', message: 'Есть несохранённые изменения. Выйти без сохранения?', confirmLabel: 'Выйти', cancelLabel: 'Сохранить', danger: true });
+    if (!isDirty) {
+      onBack();
+      return;
+    }
+    const ok = await confirm({
+      title: 'Несохранённые изменения',
+      message: 'Есть несохранённые изменения. Выйти без сохранения?',
+      confirmLabel: 'Выйти',
+      cancelLabel: 'Сохранить',
+      danger: true,
+    });
     if (ok) {
       onBack();
     } else {
@@ -470,20 +697,26 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
     }
   };
   // U5: при ручном сохранении — обновляем baseline
-  const handleSave = useCallback((note?: string): boolean => {
-    if (onSave(note) !== false) {
-      lastSavedRef.current = JSON.stringify(program);
-      setIsDirty(false);
-      return true;
-    }
-    return false;
-  }, [program, onSave]);
+  const handleSave = useCallback(
+    (note?: string): boolean => {
+      if (onSave(note) !== false) {
+        lastSavedRef.current = JSON.stringify(program);
+        setIsDirty(false);
+        return true;
+      }
+      return false;
+    },
+    [program, onSave],
+  );
   // Ctrl+S — быстрое сохранение (как в BB-авто)
   useEffect(() => {
     const onSaveKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && (e.key === 's' || e.key === 'S')) {
         e.preventDefault();
-        if (handleSave('Ручная правка (Ctrl+S)')) { setSavedFlash(true); window.setTimeout(() => setSavedFlash(false), 1600); }
+        if (handleSave('Ручная правка (Ctrl+S)')) {
+          setSavedFlash(true);
+          window.setTimeout(() => setSavedFlash(false), 1600);
+        }
       }
     };
     window.addEventListener('keydown', onSaveKey);
@@ -493,158 +726,117 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
   // P5: «⚡ Заполнить автоматически» — реальная интеллектуальная сборка через
   // buildBBPlan (BB) + LMS-cycles (PL). Пользователь получает рабочую программу
   // с реальными упражнениями и весами, а не пустую заготовку.
-   // Читает единый профиль тренированности (equipment, weakPoints, avoidAxialLoad,
-   // workMax, onCourse, favoriteExercises, excludedExercises) + лаб. коррекцию.
-     const hasProgramContent = useCallback(() => {
-      if (program.bb?.weeks?.some(w => w.sessions.some(s => s.blocks.some(b => b.exerciseName && b.exerciseName.trim())))) return true;
-      if (program.arm?.weeks?.some(w => w.sessions.some(s => s.blocks.some(b => b.exerciseName && b.exerciseName.trim())))) return true;
-      if (program.pl?.customWeeks?.some(w => w.days.some(d => d.exercises.some(e => e.name && e.name.trim())))) return true;
-      if (program.hybrid?.bbWeeks?.some(w => w.sessions?.some(s => (s.blocks ?? []).some(b => b.exerciseName && b.exerciseName.trim())))) return true;
-      return false;
-    }, [program]);
-    const autoFillDraft = useCallback(async () => {
-      // Защита от случайной потери данных: если программа уже заполнена — спросить подтверждение
-      if (hasProgramContent()) {
-        const ok = await confirm({ title: 'Перезаписать программу?', message: 'Авто-сборка заменит текущие недели и упражнения. Несохранённые правки будут потеряны. Продолжить?', confirmLabel: 'Перезаписать', cancelLabel: 'Отмена', danger: true });
-        if (!ok) return;
-      }
-      const prof = tprofile;
-      const days = Math.max(2, Math.min(7, program.meta.daysPerWeek || 4));
-      updateMeta({ title: '[Черновик] ' + (program.meta.title || 'Моя программа') });
-      const profData = linked.profile?.settings?.personal;
-      const lifeData = linked.profile?.settings?.lifestyle;
-      const ctx: AutoFillCtx = {
-        program, prof, days,
-        bodyFat: profData?.bodyFat,
-        leanMass: (profData?.weight && profData?.bodyFat != null) ? Math.round(profData.weight * (1 - profData.bodyFat / 100)) : undefined,
-        hrvMs: lifeData?.morningHRV,
-        sleepHours: lifeData?.sleepHours,
-        stressLevel: lifeData?.stressLevel,
-        labMrvMultiplier: labAdjust.mrvMultiplier,
-        update, showToast,
-      };
-      setIsAutoFilling(true);
-      try {
-        // Сборка BB-плана (~240 мс) идёт в воркере — спиннер продолжает крутиться.
-        await autoFillDraftDispatchAsync(ctx);
-      } finally { setIsAutoFilling(false); }
-    }, [program, tprofile, linked.profile, labAdjust.mrvMultiplier, update, showToast, hasProgramContent, confirm]);
+  // Читает единый профиль тренированности (equipment, weakPoints, avoidAxialLoad,
+  // workMax, onCourse, favoriteExercises, excludedExercises) + лаб. коррекцию.
+  const hasProgramContent = useCallback(() => {
+    if (
+      program.bb?.weeks?.some((w) =>
+        w.sessions.some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+      )
+    )
+      return true;
+    if (
+      program.arm?.weeks?.some((w) =>
+        w.sessions.some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+      )
+    )
+      return true;
+    if (program.pl?.customWeeks?.some((w) => w.days.some((d) => d.exercises.some((e) => e.name && e.name.trim()))))
+      return true;
+    if (
+      program.hybrid?.bbWeeks?.some((w) =>
+        w.sessions?.some((s) => (s.blocks ?? []).some((b) => b.exerciseName && b.exerciseName.trim())),
+      )
+    )
+      return true;
+    return false;
+  }, [program]);
+  const autoFillDraft = useCallback(async () => {
+    // Защита от случайной потери данных: если программа уже заполнена — спросить подтверждение
+    if (hasProgramContent()) {
+      const ok = await confirm({
+        title: 'Перезаписать программу?',
+        message: 'Авто-сборка заменит текущие недели и упражнения. Несохранённые правки будут потеряны. Продолжить?',
+        confirmLabel: 'Перезаписать',
+        cancelLabel: 'Отмена',
+        danger: true,
+      });
+      if (!ok) return;
+    }
+    const prof = tprofile;
+    const days = Math.max(2, Math.min(7, program.meta.daysPerWeek || 4));
+    updateMeta({ title: '[Черновик] ' + (program.meta.title || 'Моя программа') });
+    const profData = linked.profile?.settings?.personal;
+    const lifeData = linked.profile?.settings?.lifestyle;
+    const ctx: AutoFillCtx = {
+      program,
+      prof,
+      days,
+      bodyFat: profData?.bodyFat,
+      leanMass:
+        profData?.weight && profData?.bodyFat != null
+          ? Math.round(profData.weight * (1 - profData.bodyFat / 100))
+          : undefined,
+      hrvMs: lifeData?.morningHRV,
+      sleepHours: lifeData?.sleepHours,
+      stressLevel: lifeData?.stressLevel,
+      labMrvMultiplier: labAdjust.mrvMultiplier,
+      update,
+      showToast,
+    };
+    setIsAutoFilling(true);
+    try {
+      // Сборка BB-плана (~240 мс) идёт в воркере — спиннер продолжает крутиться.
+      await autoFillDraftDispatchAsync(ctx);
+    } finally {
+      setIsAutoFilling(false);
+    }
+  }, [program, tprofile, linked.profile, labAdjust.mrvMultiplier, update, showToast, hasProgramContent, confirm]);
 
-
-  // «🚚 К выполнению» — поддерживает BB, ARM и PL.
-    const [execWeek, setExecWeek] = useState(1);
-    const sendToExecution = useCallback(() => {
-     let days: { label: string; exercises: { name: string; muscleGroup: string; targetSets: { weight: number; reps: number; rir: number }[] }[] }[] = [];
-
-    const executionWeeks = dir === 'bb' ? program.bb?.weeks : dir === 'arm' ? program.arm?.weeks : dir === 'combat' ? program.combat?.weeks : undefined;
-    if (executionWeeks) {
-      const wi = Math.max(0, Math.min(execWeek - 1, executionWeeks.length - 1));
-      const week = executionWeeks[wi];
-       if (!week) { showToast('Сначала добавьте хотя бы одну сессию.', 'warning'); return; }
-      for (const s of week.sessions) {
-        days.push({
-          label: s.name || 'День',
-          exercises: s.blocks
-            .filter((b) => b.exerciseName)
-            .map((b) => ({
-              name: b.exerciseName,
-              muscleGroup: b.muscle,
-              targetSets: b.sets.map((set) => ({
-                weight: set.weight ?? 0,
-                reps: typeof set.reps === 'number' ? set.reps : parseInt(String(set.reps).replace(/[^0-9]/g, '')) || 8,
-                rir: set.rir ?? 2,
-              })),
-            })),
-        });
-      }
-      if (days.length === 0 || days.every((d) => d.exercises.length === 0)) {
-         showToast('Добавьте хотя бы одно упражнение, прежде чем отправлять к выполнению.', 'warning');
-        return;
-      }
-    } else if (dir === 'pl' && program.pl) {
-      // P0-2: custom PL — конвертируем customWeeks в PlayerDay[]
-       if (program.pl.sourceCycleId == null && program.pl.customWeeks && program.pl.customWeeks.length > 0) {
-        const wm = program.pl.workMax || {};
-        const wmFor = (lift: string): number => {
-          if (lift === 'bench') return wm.bench ?? 0;
-          if (lift === 'dead') return wm.dead ?? 0;
-          if (lift === 'squat') return wm.squat ?? 0;
-          // Accessories do not have a competition-lift work max; keep their
-          // stored/manual weight rather than deriving one from squat PM.
-          return 0;
-        };
-        const wiPL = Math.max(0, Math.min(execWeek - 1, program.pl.customWeeks!.length - 1));
-        const wk0 = program.pl.customWeeks[wiPL];
-        if (!wk0 || wk0.days.length === 0) {
-           showToast('Свой ПЛ-цикл пуст — добавьте дни и упражнения.', 'warning');
-          return;
-        }
-        days = wk0.days.map((d, di) => ({
-          label: d.name || `День ${di + 1}`,
-          exercises: d.exercises.map((ex) => ({
-            name: ex.name,
-            muscleGroup: ex.muscle || ex.lift,
-            targetSets: ex.sets.map((st) => ({
-              weight: Math.round((wmFor(ex.lift) * st.pct) / 2.5) * 2.5,
-              reps: st.reps,
-              rir: st.rir ?? 2,
-            })),
-          })),
-        }));
-      } else {
-        // PL: использовать plLmsScheduleDays из manual-constructor.engine — превращает LMS-cycle в PlayerDay[].
-        const plDays = plLmsScheduleDays(program);
-        if (!plDays || plDays.length === 0) {
-           showToast('ПЛ-цикл пустой. Укажите ПМ (приседа/жима/тяги) и проверьте подключение LMS-цикла.', 'warning');
-          return;
-        }
-        const wm = program.pl.workMax || {};
-        // Используем detectLift (lms-to-pl.ts) для надёжного определения лифта по имени/группе,
-        // вместо regex по русским названиям (хрупко к вариациям имён).
-        // P1-5: accessory (null lift) не имеет 1ПМ — вес вводится вручную, не от squat PM.
-        const wmVal = (liftStr: string, group: string): number => {
-          const lift = detectLift(liftStr, group);
-          if (lift === 'bench') return wm.bench ?? 0;
-          if (lift === 'dead') return wm.dead ?? 0;
-          if (lift === 'squat') return wm.squat ?? 0;
-          return 0; // accessory: нет 1ПМ, вес не вычисляется из процентов
-        };
-        days = plDays.map((pd) => ({
-          label: pd.label,
-          exercises: (pd.exercises as Array<{ name: string; group: string; sets: Array<{ pct: number; reps: number; weight: number }> }>).map((ex) => {
-            const pmBase = wmVal(ex.name, ex.group || '');
-            return {
-              name: ex.name,
-              muscleGroup: ex.group || '',
-              targetSets: ex.sets.map((st) => {
-                const w = (st as { weight?: number }).weight;
-                const pct = (st as { pct?: number }).pct ?? ex.sets[0]?.pct ?? 0.7;
-                const computed = (typeof w === 'number' && w > 0)
-                  ? w
-                  : (pmBase > 0 ? Math.round((pmBase * pct) / 2.5) * 2.5 : 0);
-                const rir = (st as { rir?: number }).rir ?? 2;
-                return { weight: computed, reps: st.reps ?? 5, rir };
-              }),
-            };
-          }),
-        }));
-      }
-    } else {
-      showToast('Сначала выберите ББ или ПЛ программу.', 'warning');
+  // «🚚 К выполнению» — единый движок `program-runtime.ts`: неделя обязательна (включая
+  // LMS-цикл), строковые повторы не выдумываются, суперсеты и длительность доходят до
+  // плеера, а план с блокирующими ошибками не публикуется.
+  const [execWeek, setExecWeek] = useState(1);
+  // Дата старта ПУБЛИКУЕМОЙ недели (неделя 1 плана = эта дата). По умолчанию — сегодня:
+  // держать прежний якорь нельзя, иначе публикация «Недели 2» через неделю ставит дни
+  // в прошлое (календарь рисует «пропущено», плеер открывает не тот день).
+  const [execStartDate, setExecStartDate] = useState<string>(() => localIsoDate());
+  const execWeeks = availableWeeks(program);
+  const sendToExecution = useCallback(() => {
+    const built = buildManualRuntimePayload(program, {
+      week: execWeek,
+      startDate: execStartDate || undefined,
+    });
+    if (!built.ok) {
+      showToast('⚠ Не отправлено: ' + built.reason, 'warning');
       return;
     }
+    const payload = built.payload;
+    const serialized = JSON.stringify(payload);
+    let previousRaw: string | null = null;
     try {
-      localStorage.setItem('he_pl_runtime', JSON.stringify({ days, focus: program.meta.title || 'Моя программа', week: execWeek, track: dir, startDate: localIsoDate() }));
+      previousRaw = localStorage.getItem(PL_RUNTIME_KEY);
+    } catch {
+      previousRaw = null;
+    }
+    try {
+      localStorage.setItem(PL_RUNTIME_KEY, serialized);
       notifyPlRuntimeSaved();
     } catch (err) {
-      // P0: QuotaExceededError — очищаем старые данные и пробуем снова
+      // P0: QuotaExceededError — чистим прошлый план и пробуем снова.
       if (err instanceof DOMException && err.name === 'QuotaExceededError') {
         try {
-          localStorage.removeItem('he_pl_runtime');
-          localStorage.setItem('he_pl_runtime', JSON.stringify({ days, focus: program.meta.title || 'Моя программа', week: execWeek, track: dir, startDate: localIsoDate() }));
+          localStorage.removeItem(PL_RUNTIME_KEY);
+          localStorage.setItem(PL_RUNTIME_KEY, serialized);
           notifyPlRuntimeSaved();
         } catch {
-          showToast('⚠ Недостаточно места в localStorage для сохранения данных тренировки', 'warning');
+          // Не оставляем пользователя без плана: возвращаем прежний raw, если он был.
+          try {
+            if (previousRaw != null) localStorage.setItem(PL_RUNTIME_KEY, previousRaw);
+          } catch {
+            /* места нет даже на прежний план — сообщаем ниже */
+          }
+          showToast('⚠ Недостаточно места: прежний план выполнения сохранён, новый не записан', 'warning');
           return;
         }
       } else {
@@ -652,60 +844,90 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
         return;
       }
     }
-    showToast('🚚 Отправлено к выполнению — откройте зону «▶ Тренировка»');
-    }, [program, dir, showToast, execWeek]);
+    setExecWeek(built.week);
+    showToast(`🚚 Неделя ${built.week} — в выполнении (календарь, плеер, виджет)`);
+  }, [program, showToast, execWeek, execStartDate]);
 
   /** 🖨 PDF-печать программы — print-friendly окно с таблицами */
   const printProgram = useCallback(() => {
     const w = window.open('', '_blank', 'width=800,height=900');
-    if (!w) { showToast('⚠ Разрешите всплывающие окна'); return; }
+    if (!w) {
+      showToast('⚠ Разрешите всплывающие окна');
+      return;
+    }
     const safeTitle = escapeHtml(program.meta.title);
     const html: string[] = [];
-    html.push(`<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><title>${safeTitle}</title><style>`);
+    html.push(
+      `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><title>${safeTitle}</title><style>`,
+    );
     html.push('body{font-family:"Segoe UI",Arial,"Noto Sans",sans-serif;margin:20px;color:#1a1a1a;background:#fff}');
     html.push('h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:16px 0 6px;color:#333}');
     html.push('table{border-collapse:collapse;width:100%;margin:6px 0;font-size:12px}');
     html.push('th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f0f0f0}');
     html.push('.meta{color:#666;font-size:11px;margin-bottom:12px}');
-    html.push('.phase{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px}');
+    html.push(
+      '.phase{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px}',
+    );
     html.push('</style></head><body>');
     html.push(`<h1>${safeTitle}</h1>`);
-    html.push(`<div class="meta">Цель: ${goalLabelOf(program.meta.goal)} · Уровень: ${LEVEL_OPTS.find(l=>l.id===program.meta.level)?.label ?? program.meta.level} · ${program.meta.daysPerWeek} дн/нед × ${program.meta.weeks} нед</div>`);
+    html.push(
+      `<div class="meta">Цель: ${goalLabelOf(program.meta.goal)} · Уровень: ${LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level} · ${program.meta.daysPerWeek} дн/нед × ${program.meta.weeks} нед</div>`,
+    );
     // F2.5: тренерские заметки в PDF
     if (program.meta.notes) {
-       html.push(`<div style="white-space:pre-wrap;background:#f5f5f5;padding:10px;border-left:3px solid #60a5fa;margin:10px 0;font-size:11px;color:#333;">📝 <b>Заметки тренера:</b><br>${escapeHtml(program.meta.notes)}</div>`);
+      html.push(
+        `<div style="white-space:pre-wrap;background:#f5f5f5;padding:10px;border-left:3px solid #60a5fa;margin:10px 0;font-size:11px;color:#333;">📝 <b>Заметки тренера:</b><br>${escapeHtml(program.meta.notes)}</div>`,
+      );
     }
     const weekBodyWeeks = program.bb?.weeks ?? program.arm?.weeks;
     if (weekBodyWeeks) {
       for (const w of weekBodyWeeks) {
-        html.push(`<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload?'#f59e0b20':'#00e68a20'};color:${w.deload?'#f59e0b':'#00e68a'}">${w.phase}${w.deload?' · делод':''}</span></h2>`);
-        if (w.note) html.push(`<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`);
+        html.push(
+          `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#00e68a20'};color:${w.deload ? '#f59e0b' : '#00e68a'}">${w.phase}${w.deload ? ' · делод' : ''}</span></h2>`,
+        );
+        if (w.note)
+          html.push(
+            `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
+          );
         for (const s of w.sessions) {
-            html.push(`<table><thead><tr><th colspan="7">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сеты</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`);
+          html.push(
+            `<table><thead><tr><th colspan="7">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сеты</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
+          );
           for (const b of s.blocks) {
             if (!b.exerciseName) continue;
-            const setsStr = b.sets.map(st => `${st.reps}×`).join(', ');
+            const setsStr = b.sets.map((st) => `${st.reps}×`).join(', ');
             const rir = b.sets[0]?.rir ?? '-';
             const wt = b.sets[0]?.weight ?? 0;
             const tempo = b.tempoSpec || b.sets[0]?.tempo || '-';
             const sup = (b as any).supersetWith ? '⊕' : '-';
-             html.push(`<tr><td>${escapeHtml(b.exerciseName)}</td><td>${escapeHtml(GROUP_RU[b.muscle] ?? b.muscle)}</td><td>${escapeHtml(setsStr)}</td><td>${escapeHtml(rir)}</td><td>${escapeHtml(wt)} кг</td><td>${escapeHtml(tempo)}</td><td>${escapeHtml(sup)}</td></tr>`);
+            html.push(
+              `<tr><td>${escapeHtml(b.exerciseName)}</td><td>${escapeHtml(GROUP_RU[b.muscle] ?? b.muscle)}</td><td>${escapeHtml(setsStr)}</td><td>${escapeHtml(rir)}</td><td>${escapeHtml(wt)} кг</td><td>${escapeHtml(tempo)}</td><td>${escapeHtml(sup)}</td></tr>`,
+            );
           }
           html.push('</tbody></table>');
-          if (s.note) html.push(`<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`);
+          if (s.note)
+            html.push(
+              `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
+            );
         }
       }
-     } else if (program.pl) {
+    } else if (program.pl) {
       // P4-4: PL в PDF — customWeeks (таблицы) или LMS-расписание
-       if (program.pl.sourceCycleId == null && program.pl.customWeeks) {
+      if (program.pl.sourceCycleId == null && program.pl.customWeeks) {
         // Свой PL-цикл — таблицы как BB
         for (const w of program.pl.customWeeks) {
-          html.push(`<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload?'#f59e0b20':'#a78bfa20'};color:${w.deload?'#f59e0b':'#a78bfa'}">${w.phase}${w.deload?' · делод':''}</span></h2>`);
+          html.push(
+            `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#a78bfa20'};color:${w.deload ? '#f59e0b' : '#a78bfa'}">${w.phase}${w.deload ? ' · делод' : ''}</span></h2>`,
+          );
           for (const d of w.days) {
-             html.push(`<table><thead><tr><th colspan="5">${escapeHtml(d.name)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th></tr></thead><tbody>`);
+            html.push(
+              `<table><thead><tr><th colspan="5">${escapeHtml(d.name)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th></tr></thead><tbody>`,
+            );
             for (const ex of d.exercises) {
               if (!ex.name) continue;
-               html.push(`<tr><td>${escapeHtml(ex.name)}</td><td>${escapeHtml(ex.muscle || ex.lift || '')}</td><td>${Math.round((ex.sets[0]?.pct ?? 0) * 100)}%</td><td>${escapeHtml(ex.sets[0]?.reps ?? '-')}</td><td>${ex.sets.length}</td></tr>`);
+              html.push(
+                `<tr><td>${escapeHtml(ex.name)}</td><td>${escapeHtml(ex.muscle || ex.lift || '')}</td><td>${Math.round((ex.sets[0]?.pct ?? 0) * 100)}%</td><td>${escapeHtml(ex.sets[0]?.reps ?? '-')}</td><td>${ex.sets.length}</td></tr>`,
+              );
             }
             html.push('</tbody></table>');
           }
@@ -713,219 +935,1071 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({ program, onChange,
       } else {
         // LMS-цикл — расписание через plLmsScheduleDays
         const plDays = plLmsScheduleDays(program);
-         html.push(`<h2>ПЛ-цикл: ${escapeHtml(program.pl.sourceCycleId)}</h2>`);
-        html.push(`<div class="meta">ПМ: присед ${program.pl.workMax?.squat ?? '-'} · жим ${program.pl.workMax?.bench ?? '-'} · тяга ${program.pl.workMax?.dead ?? '-'} кг</div>`);
+        html.push(`<h2>ПЛ-цикл: ${escapeHtml(program.pl.sourceCycleId)}</h2>`);
+        html.push(
+          `<div class="meta">ПМ: присед ${program.pl.workMax?.squat ?? '-'} · жим ${program.pl.workMax?.bench ?? '-'} · тяга ${program.pl.workMax?.dead ?? '-'} кг</div>`,
+        );
         for (const pd of plDays) {
-           html.push(`<table><thead><tr><th colspan="4">${escapeHtml(pd.label)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Повт</th><th>Вес</th></tr></thead><tbody>`);
-          for (const ex of (pd.exercises as any[])) {
-             html.push(`<tr><td>${escapeHtml(ex.name)}</td><td>${escapeHtml(ex.muscleGroup || '')}</td><td>${escapeHtml((ex.sets ?? []).map((s:any) => s.reps).join(', '))}</td><td>${escapeHtml((ex.sets ?? []).map((s:any) => s.weight ?? 0).join(', '))} кг</td></tr>`);
+          html.push(
+            `<table><thead><tr><th colspan="4">${escapeHtml(pd.label)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Повт</th><th>Вес</th></tr></thead><tbody>`,
+          );
+          for (const ex of pd.exercises as any[]) {
+            html.push(
+              `<tr><td>${escapeHtml(ex.name)}</td><td>${escapeHtml(ex.muscleGroup || '')}</td><td>${escapeHtml((ex.sets ?? []).map((s: any) => s.reps).join(', '))}</td><td>${escapeHtml((ex.sets ?? []).map((s: any) => s.weight ?? 0).join(', '))} кг</td></tr>`,
+            );
           }
           html.push('</tbody></table>');
         }
       }
-       if (program.pl.notes) html.push(`<p>${escapeHtml(program.pl.notes)}</p>`);
-     } else if (program.hybrid) {
-       html.push(`<h2>Hybrid: ПЛ + ББ</h2>`);
-       html.push(`<div class="meta">ПЛ-цикл: ${escapeHtml(program.hybrid.plRef?.sourceCycleId || 'не выбран')} · ББ-недель: ${program.hybrid.bbWeeks?.length ?? 0}</div>`);
-for (const w of program.hybrid.bbWeeks ?? []) {
-        html.push(`<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#3b82f620'};color:${w.deload ? '#f59e0b' : '#3b82f6'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`);
-        if (w.note) html.push(`<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`);
+      if (program.pl.notes) html.push(`<p>${escapeHtml(program.pl.notes)}</p>`);
+    } else if (program.hybrid) {
+      html.push(`<h2>Hybrid: ПЛ + ББ</h2>`);
+      html.push(
+        `<div class="meta">ПЛ-цикл: ${escapeHtml(program.hybrid.plRef?.sourceCycleId || 'не выбран')} · ББ-недель: ${program.hybrid.bbWeeks?.length ?? 0}</div>`,
+      );
+      for (const w of program.hybrid.bbWeeks ?? []) {
+        html.push(
+          `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#3b82f620'};color:${w.deload ? '#f59e0b' : '#3b82f6'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
+        );
+        if (w.note)
+          html.push(
+            `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
+          );
         for (const s of w.sessions ?? []) {
-          html.push(`<table><thead><tr><th colspan="7">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сеты</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`);
+          html.push(
+            `<table><thead><tr><th colspan="7">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сеты</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
+          );
           for (const b of s.blocks ?? []) {
             if (!b.exerciseName) continue;
             const sets = b.sets ?? [];
             const tempoH = (b as any).tempoSpec || sets[0]?.tempo || '-';
             const supH = (b as any).supersetWith ? '⊕' : '-';
-            html.push(`<tr><td>${escapeHtml(b.exerciseName)}</td><td>${escapeHtml(GROUP_RU[b.muscle] ?? b.muscle)}</td><td>${escapeHtml(sets.map(st => `${st.reps}×`).join(', '))}</td><td>${escapeHtml(sets[0]?.rir ?? '-')}</td><td>${escapeHtml(sets[0]?.weight ?? 0)} кг</td><td>${escapeHtml(tempoH)}</td><td>${escapeHtml(supH)}</td></tr>`);
+            html.push(
+              `<tr><td>${escapeHtml(b.exerciseName)}</td><td>${escapeHtml(GROUP_RU[b.muscle] ?? b.muscle)}</td><td>${escapeHtml(sets.map((st) => `${st.reps}×`).join(', '))}</td><td>${escapeHtml(sets[0]?.rir ?? '-')}</td><td>${escapeHtml(sets[0]?.weight ?? 0)} кг</td><td>${escapeHtml(tempoH)}</td><td>${escapeHtml(supH)}</td></tr>`,
+            );
           }
           html.push('</tbody></table>');
-          if (s.note) html.push(`<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`);
+          if (s.note)
+            html.push(
+              `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
+            );
         }
       }
-       if (program.hybrid.notes) html.push(`<p>${escapeHtml(program.hybrid.notes)}</p>`);
-     }
+      if (program.hybrid.notes) html.push(`<p>${escapeHtml(program.hybrid.notes)}</p>`);
+    }
     html.push('</body></html>');
     w.document.write(html.join(''));
     w.document.close();
-    setTimeout(() => { w.print(); }, 300);
-    }, [program, dir, showToast]);
+    setTimeout(() => {
+      w.print();
+    }, 300);
+  }, [program, dir, showToast]);
 
-return (
-      <div
-        className="manual-constructor manual-constructor--editor"
-        ref={editorRootRef}
-        style={{
-          display: 'flex',
-          flexDirection: 'column',
-          gap: 10,
-          // Высоту панели меряет effect выше — CSS берёт её для scroll-margin-top.
-          ...(compactBarH > 0 ? ({ '--editor-compact-h': `${compactBarH}px` } as React.CSSProperties) : {}),
-        }}
-      >
-        <style>{MANUAL_STYLE_TAG}</style>
-        {/* Компактная панель действий закреплена под шапкой конструктора
+  return (
+    <div
+      className="manual-constructor manual-constructor--editor"
+      ref={editorRootRef}
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: 10,
+        // Высоту панели меряет effect выше — CSS берёт её для scroll-margin-top.
+        ...(compactBarH > 0 ? ({ '--editor-compact-h': `${compactBarH}px` } as React.CSSProperties) : {}),
+      }}
+    >
+      <style>{MANUAL_STYLE_TAG}</style>
+      {/* Компактная панель действий закреплена под шапкой конструктора
             (top = --manual-sticky-h): «Сохранить» и «⋯» всегда под рукой.
             Два ряда экспорта остаются в потоке ниже — иначе панель действий
             (~335px) вместе с шапкой съедала бы почти весь экран телефона. */}
-        <div className="editor-compactbar" ref={compactBarRef}>
+      <div className="editor-compactbar" ref={compactBarRef}>
+        <button
+          type="button"
+          className="editor-compactbar__back"
+          onClick={safeBack}
+          title="К списку программ"
+          aria-label="К списку"
+          style={{
+            ...BTN_GHOST,
+            width: 38,
+            minWidth: 38,
+            minHeight: 38,
+            padding: 0,
+            fontSize: 15,
+            borderColor: 'rgba(255,255,255,0.14)',
+            background: 'rgba(255,255,255,0.04)',
+          }}
+        >
+          ←
+        </button>
+        <span
+          className="editor-compactbar__dir"
+          style={{
+            fontSize: 11,
+            fontWeight: 850,
+            color: DIR_COLOR[dir],
+            background: DIR_COLOR[dir] + '18',
+            border: `1px solid ${DIR_COLOR[dir]}35`,
+            borderRadius: 8,
+            padding: '3px 8px',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {DIR_LABEL[dir]} · {SOURCE_LABEL[program.meta.source] ?? program.meta.source}
+        </span>
+        <span
+          className={`editor-compactbar__state${isDirty ? ' is-dirty' : ''}`}
+          title={isDirty ? 'Есть несохранённые изменения' : 'Все изменения сохранены'}
+        >
+          <span aria-hidden="true">{isDirty ? '●' : '✓'}</span>
+          <span className="editor-compactbar__state-text">{isDirty ? 'не сохранено' : 'сохранено'}</span>
+        </span>
+        <span style={{ flex: 1 }} />
+        <button
+          type="button"
+          className="editor-compactbar__save"
+          onClick={() => {
+            if (handleSave('Ручная правка')) {
+              setSavedFlash(true);
+              window.setTimeout(() => setSavedFlash(false), 1600);
+            }
+          }}
+          title="Сохранить программу (Ctrl+S)"
+          style={{
+            ...BTN,
+            padding: '7px 14px',
+            fontSize: 11,
+            minHeight: 38,
+            boxShadow: '0 4px 14px rgba(0,230,138,0.22)',
+          }}
+        >
+          {savedFlash ? '💾 Сохранено ✓' : '💾 Сохранить'}
+        </button>
+        <button
+          type="button"
+          className="editor-compactbar__more"
+          onClick={toggleMore}
+          title="Ещё действия"
+          aria-label="Ещё действия"
+          aria-expanded={showMore}
+          style={{
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            width: 38,
+            height: 38,
+            borderRadius: 10,
+            cursor: 'pointer',
+            background: showMore ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)',
+            border: showMore ? '1px solid rgba(0,230,138,0.32)' : '1px solid rgba(255,255,255,0.10)',
+            color: showMore ? '#00e68a' : 'rgba(255,255,255,0.65)',
+            fontSize: 16,
+          }}
+        >
+          ⋯
+        </button>
+      </div>
+      {/* Быстрые действия — в потоке: контекст | вид | история | экспорт | неделя → выполнение */}
+      <div
+        className="editor-topbar-shell"
+        style={{
+          display: 'flex',
+          gap: 6,
+          flexWrap: 'wrap',
+          alignItems: 'center',
+          background: 'linear-gradient(180deg, rgba(26,28,38,0.82), rgba(18,20,30,0.68))',
+          borderRadius: 14,
+          padding: '8px 10px',
+          border: '1px solid rgba(255,255,255,0.08)',
+          borderLeft: `3px solid ${DIR_COLOR[dir]}`,
+          boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)',
+          backdropFilter: 'blur(14px)',
+        }}
+      >
+        <span
+          style={{
+            fontSize: 10,
+            color: 'var(--constructor-muted, rgba(255,255,255,0.58))',
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          🎯 {goalLabelOf(program.meta.goal)} · 📶{' '}
+          {LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level} ·{' '}
+          {program.meta.daysPerWeek}д × {program.meta.weeks}н
+        </span>
+        <div
+          style={{
+            display: 'flex',
+            gap: 4,
+            alignItems: 'center',
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.06)',
+            borderRadius: 10,
+            padding: 3,
+          }}
+        >
           <button
-            type="button"
-            className="editor-compactbar__back"
-            onClick={safeBack}
-            title="К списку программ"
-            aria-label="К списку"
-            style={{ ...BTN_GHOST, width: 38, minWidth: 38, minHeight: 38, padding: 0, fontSize: 15, borderColor: 'rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.04)' }}
-          >←</button>
-          <span
-            className="editor-compactbar__dir"
-            style={{ fontSize: 11, fontWeight: 850, color: DIR_COLOR[dir], background: DIR_COLOR[dir] + '18', border: `1px solid ${DIR_COLOR[dir]}35`, borderRadius: 8, padding: '3px 8px', whiteSpace: 'nowrap' }}
-          >{DIR_LABEL[dir]} · {SOURCE_LABEL[program.meta.source] ?? program.meta.source}</span>
-          <span
-            className={`editor-compactbar__state${isDirty ? ' is-dirty' : ''}`}
-            title={isDirty ? 'Есть несохранённые изменения' : 'Все изменения сохранены'}
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 5,
+              padding: '5px 10px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: showTableView ? 'rgba(0,230,138,0.14)' : 'transparent',
+              border: showTableView ? '1px solid rgba(0,230,138,0.30)' : '1px solid transparent',
+              color: showTableView ? '#00e68a' : 'rgba(255,255,255,0.75)',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 32,
+            }}
+            onClick={() => setShowTableView((v) => !v)}
+            title={showTableView ? 'Переключить в редактор' : 'Показать таблицу плана'}
           >
-            <span aria-hidden="true">{isDirty ? '●' : '✓'}</span>
-            <span className="editor-compactbar__state-text">{isDirty ? 'не сохранено' : 'сохранено'}</span>
-          </span>
-          <span style={{ flex: 1 }} />
+            {showTableView ? '✏️ Редактор' : '📋 Таблица'}
+          </button>
+          <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.08)' }} />
           <button
-            type="button"
-            className="editor-compactbar__save"
-            onClick={() => { if (handleSave('Ручная правка')) { setSavedFlash(true); window.setTimeout(() => setSavedFlash(false), 1600); } }}
-            title="Сохранить программу (Ctrl+S)"
-            style={{ ...BTN, padding: '7px 14px', fontSize: 11, minHeight: 38, boxShadow: '0 4px 14px rgba(0,230,138,0.22)' }}
-          >{savedFlash ? '💾 Сохранено ✓' : '💾 Сохранить'}</button>
+            className="editor-undo-btn"
+            aria-label="Отменить последнее изменение"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: 'rgba(255,255,255,0.75)',
+              fontSize: 13,
+            }}
+            onClick={undo}
+            title="Отменить (Ctrl+Z)"
+          >
+            ↩
+          </button>
           <button
-            type="button"
-            className="editor-compactbar__more"
-            onClick={toggleMore}
-            title="Ещё действия"
-            aria-label="Ещё действия"
-            aria-expanded={showMore}
-            style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 38, height: 38, borderRadius: 10, cursor: 'pointer', background: showMore ? 'rgba(0,230,138,0.14)' : 'rgba(255,255,255,0.04)', border: showMore ? '1px solid rgba(0,230,138,0.32)' : '1px solid rgba(255,255,255,0.10)', color: showMore ? '#00e68a' : 'rgba(255,255,255,0.65)', fontSize: 16 }}
-          >⋯</button>
+            className="editor-undo-btn"
+            aria-label="Повторить отменённое изменение"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 32,
+              height: 32,
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: 'rgba(255,255,255,0.75)',
+              fontSize: 13,
+            }}
+            onClick={redo}
+            title="Повторить (Ctrl+Shift+Z)"
+          >
+            ↪
+          </button>
         </div>
-        {/* Быстрые действия — в потоке: контекст | вид | история | экспорт | неделя → выполнение */}
-        <div className="editor-topbar-shell" style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', background: 'linear-gradient(180deg, rgba(26,28,38,0.82), rgba(18,20,30,0.68))', borderRadius: 14, padding: '8px 10px', border: '1px solid rgba(255,255,255,0.08)', borderLeft: `3px solid ${DIR_COLOR[dir]}`, boxShadow: '0 8px 24px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.06)', backdropFilter: 'blur(14px)' }}>
-          <span style={{ fontSize: 10, color: 'var(--constructor-muted, rgba(255,255,255,0.58))', fontWeight: 600, whiteSpace: 'nowrap' }}>
-            🎯 {goalLabelOf(program.meta.goal)} · 📶 {LEVEL_OPTS.find(l => l.id === program.meta.level)?.label ?? program.meta.level} · {program.meta.daysPerWeek}д × {program.meta.weeks}н
+        <div
+          style={{
+            display: 'flex',
+            gap: 4,
+            alignItems: 'center',
+            background: 'rgba(255,255,255,0.03)',
+            border: '1px solid rgba(255,255,255,0.06)',
+            borderRadius: 10,
+            padding: 3,
+            flexWrap: 'wrap',
+          }}
+        >
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '5px 10px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: '#a78bfa',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 32,
+            }}
+            onClick={printProgram}
+            title="Печать / PDF (окно)"
+          >
+            🖨 PDF
+          </button>
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '5px 8px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: '#38bdf8',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 32,
+            }}
+            onClick={() => {
+              try {
+                const html = buildProgramPrintHtmlFile(program, program.meta.level);
+                downloadHtml((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.html', html);
+                showToast('🖨 HTML файл скачан');
+              } catch {
+                showToast('⚠ Не удалось собрать HTML', 'error');
+              }
+            }}
+            title="Скачать HTML файл для печати/отправки"
+          >
+            🖨 HTML
+          </button>
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '5px 8px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: '#f59e0b',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 32,
+            }}
+            onClick={() => {
+              try {
+                const csv = buildProgramCsv(program);
+                downloadCsv((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.csv', csv);
+                showToast('📄 CSV скачан');
+              } catch {
+                showToast('⚠ Не удалось собрать CSV', 'error');
+              }
+            }}
+            title="Скачать CSV (Неделя,День,Упражнение,Сеты×Повт,RIR,кг,%1RM,tempo)"
+          >
+            📄 CSV
+          </button>
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '5px 8px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: '#22c55e',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 32,
+            }}
+            onClick={() => {
+              try {
+                const xlsx = buildProgramXlsx(program, program.meta.level);
+                downloadXlsx((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.xlsx', xlsx);
+                showToast('📊 XLSX скачан');
+              } catch (e) {
+                showToast('⚠ Не удалось собрать XLSX: ' + (e as Error).message, 'error');
+              }
+            }}
+            title="Скачать XLSX (лист Программа + Сводка)"
+          >
+            📊 XLSX
+          </button>
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '5px 8px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: '#a78bfa',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 32,
+            }}
+            onClick={() => {
+              try {
+                const json = buildProgramJsonForCoach(program, program.meta.level);
+                downloadJson((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '-coach.json', json);
+                showToast('📤 JSON тренеру скачан');
+              } catch {
+                showToast('⚠ Не удалось собрать JSON', 'error');
+              }
+            }}
+            title="JSON для тренера (enriched + volume analysis)"
+          >
+            📤 JSON
+          </button>
+          <input
+            type="number"
+            value={icsHour}
+            min={6}
+            max={22}
+            onChange={(e) => setIcsHour(Math.max(6, Math.min(22, Number(e.target.value) || 9)))}
+            title="Час начала"
+            aria-label="Час начала тренировки"
+            style={{
+              width: 44,
+              padding: '4px 4px',
+              fontSize: 11,
+              minHeight: 30,
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(0,0,0,0.25)',
+              color: '#fff',
+              textAlign: 'center',
+            }}
+          />
+          <input
+            type="number"
+            value={icsDur}
+            min={30}
+            max={180}
+            step={15}
+            onChange={(e) => setIcsDur(Math.max(30, Math.min(180, Number(e.target.value) || 75)))}
+            title="Длительность мин"
+            aria-label="Длительность мин"
+            style={{
+              width: 50,
+              padding: '4px 4px',
+              fontSize: 11,
+              minHeight: 30,
+              borderRadius: 6,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: 'rgba(0,0,0,0.25)',
+              color: '#fff',
+              textAlign: 'center',
+            }}
+          />
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '5px 10px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid transparent',
+              color: '#00e68a',
+              fontSize: 11,
+              fontWeight: 700,
+              minHeight: 32,
+            }}
+            onClick={() => {
+              try {
+                const ics = buildProgramIcs(program, undefined, { startHour: icsHour, durationMin: icsDur });
+                downloadIcs((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.ics', ics);
+                showToast('📅 ICS скачан');
+              } catch {
+                showToast('⚠ Не удалось собрать ICS', 'error');
+              }
+            }}
+            title="Скачать календарь (.ics)"
+          >
+            📅 ICS
+          </button>
+          <button
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 4,
+              padding: '5px 8px',
+              borderRadius: 8,
+              cursor: 'pointer',
+              background: 'transparent',
+              border: '1px solid rgba(255,255,255,0.10)',
+              color: 'rgba(255,255,255,0.60)',
+              fontSize: 11,
+              minHeight: 32,
+            }}
+            onClick={async () => {
+              try {
+                const payload = buildProgramQrPayload(program);
+                await navigator.clipboard.writeText(payload);
+                const dataUrl = await buildProgramQrDataUrl(program);
+                const w = window.open('', '_blank');
+                if (w) {
+                  w.document.write(
+                    `<html><head><meta charset="utf-8"><title>QR — ${program.meta.title}</title></head><body style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;font-family:sans-serif"><h3>${program.meta.title}</h3><img src="${dataUrl}" style="width:320px;height:320px;border:1px solid #e5e7eb;border-radius:12px"/><pre style="max-width:600px;word-break:break-all;background:#f9fafb;padding:10px;border-radius:8px;font-size:11px;white-space:pre-wrap">${payload}</pre><p style="font-size:11px;color:#6b7280">Payload скопирован в буфер — отсканируйте QR для импорта</p></body></html>`,
+                  );
+                  w.document.close();
+                }
+                showToast('🔗 QR payload скопирован + QR открыт');
+              } catch {
+                showToast('⚠ Не удалось скопировать QR', 'error');
+              }
+            }}
+            title="QR payload + QR-картинка"
+          >
+            🔗 QR
+          </button>
+        </div>
+        {(dir === 'bb' || dir === 'pl' || dir === 'arm' || dir === 'combat' || dir === 'hybrid') && (
+          <span
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 4,
+              flexWrap: 'wrap',
+              background: 'rgba(59,130,246,0.06)',
+              border: '1px solid rgba(59,130,246,0.14)',
+              borderRadius: 10,
+              padding: '3px 6px',
+            }}
+          >
+            <label
+              style={{
+                fontSize: 10,
+                color: 'rgba(255,255,255,0.65)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                fontWeight: 600,
+              }}
+            >
+              Нед
+              <input
+                type="number"
+                style={{
+                  ...IN,
+                  padding: '3px 4px',
+                  fontSize: 11,
+                  width: 48,
+                  minHeight: 44,
+                  textAlign: 'center',
+                  background: 'rgba(0,0,0,0.25)',
+                }}
+                value={execWeek}
+                min={1}
+                max={Math.max(1, execWeeks)}
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) setExecWeek(Math.max(1, Math.min(Math.max(1, execWeeks), Math.round(v))));
+                }}
+                aria-label="Неделя для выполнения"
+                inputMode="numeric"
+                disabled={execWeeks === 0}
+              />
+            </label>
+            <label
+              style={{
+                fontSize: 10,
+                color: 'rgba(255,255,255,0.65)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 4,
+                fontWeight: 600,
+              }}
+            >
+              старт
+              <input
+                type="date"
+                style={{ ...IN, padding: '3px 4px', fontSize: 11, minHeight: 44, colorScheme: 'dark' }}
+                value={execStartDate}
+                onChange={(e) => setExecStartDate(e.target.value)}
+                aria-label="Дата старта опубликованной недели"
+                disabled={execWeeks === 0}
+              />
+            </label>
+            <button
+              style={{
+                ...BTN_GHOST,
+                padding: '5px 10px',
+                fontSize: 11,
+                minHeight: 44,
+                borderColor:
+                  blockingIssues.length > 0 || execWeeks === 0
+                    ? 'rgba(255,255,255,0.10)'
+                    : dir === 'pl'
+                      ? 'rgba(167,139,250,0.35)'
+                      : 'rgba(96,165,250,0.35)',
+                color:
+                  blockingIssues.length > 0 || execWeeks === 0
+                    ? 'rgba(255,255,255,0.35)'
+                    : dir === 'pl'
+                      ? '#a78bfa'
+                      : '#60a5fa',
+                background: blockingIssues.length > 0 || execWeeks === 0 ? 'transparent' : 'rgba(96,165,250,0.08)',
+                cursor: blockingIssues.length > 0 || execWeeks === 0 ? 'not-allowed' : 'pointer',
+              }}
+              onClick={sendToExecution}
+              disabled={blockingIssues.length > 0 || execWeeks === 0}
+              title={
+                blockingIssues.length > 0
+                  ? 'Сначала исправьте ошибки валидации — небезопасный план не отправляется'
+                  : execWeeks === 0
+                    ? 'В программе нет недель с упражнениями'
+                    : `Отправить неделю ${execWeek} в календарь, плеер и виджет`
+              }
+            >
+              🚚 К вып.
+            </button>
           </span>
-          <div style={{ display: 'flex', gap: 4, alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: 3 }}>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 5, padding: '5px 10px', borderRadius: 8, cursor: 'pointer', background: showTableView ? 'rgba(0,230,138,0.14)' : 'transparent', border: showTableView ? '1px solid rgba(0,230,138,0.30)' : '1px solid transparent', color: showTableView ? '#00e68a' : 'rgba(255,255,255,0.75)', fontSize: 11, fontWeight: 700, minHeight: 32 }} onClick={() => setShowTableView(v => !v)} title={showTableView ? 'Переключить в редактор' : 'Показать таблицу плана'}>{showTableView ? '✏️ Редактор' : '📋 Таблица'}</button>
-            <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.08)' }} />
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: 'rgba(255,255,255,0.75)', fontSize: 13 }} onClick={undo} title="Отменить (Ctrl+Z)">↩</button>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', width: 32, height: 32, borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: 'rgba(255,255,255,0.75)', fontSize: 13 }} onClick={redo} title="Повторить (Ctrl+Shift+Z)">↪</button>
-          </div>
-          <div style={{ display: 'flex', gap: 4, alignItems: 'center', background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: 3, flexWrap: 'wrap' }}>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '5px 10px', borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: '#a78bfa', fontSize: 11, fontWeight: 700, minHeight: 32 }} onClick={printProgram} title="Печать / PDF (окно)">🖨 PDF</button>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '5px 8px', borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: '#38bdf8', fontSize: 11, fontWeight: 700, minHeight: 32 }} onClick={() => { try { const html = buildProgramPrintHtmlFile(program, program.meta.level); downloadHtml((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.html', html); showToast('🖨 HTML файл скачан'); } catch { showToast('⚠ Не удалось собрать HTML', 'error'); } }} title="Скачать HTML файл для печати/отправки">🖨 HTML</button>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '5px 8px', borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: '#f59e0b', fontSize: 11, fontWeight: 700, minHeight: 32 }} onClick={() => { try { const csv = buildProgramCsv(program); downloadCsv((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.csv', csv); showToast('📄 CSV скачан'); } catch { showToast('⚠ Не удалось собрать CSV', 'error'); } }} title="Скачать CSV (Неделя,День,Упражнение,Сеты×Повт,RIR,кг,%1RM,tempo)">📄 CSV</button>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '5px 8px', borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: '#22c55e', fontSize: 11, fontWeight: 700, minHeight: 32 }} onClick={() => { try { const xlsx = buildProgramXlsx(program, program.meta.level); downloadXlsx((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.xlsx', xlsx); showToast('📊 XLSX скачан'); } catch(e){ showToast('⚠ Не удалось собрать XLSX: '+(e as Error).message, 'error'); } }} title="Скачать XLSX (лист Программа + Сводка)">📊 XLSX</button>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '5px 8px', borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: '#a78bfa', fontSize: 11, fontWeight: 700, minHeight: 32 }} onClick={() => { try { const json = buildProgramJsonForCoach(program, program.meta.level); downloadJson((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '-coach.json', json); showToast('📤 JSON тренеру скачан'); } catch { showToast('⚠ Не удалось собрать JSON', 'error'); } }} title="JSON для тренера (enriched + volume analysis)">📤 JSON</button>
-            <input type="number" value={icsHour} min={6} max={22} onChange={e=> setIcsHour(Math.max(6,Math.min(22,Number(e.target.value)||9)))} title="Час начала" aria-label="Час начала тренировки" style={{ width: 44, padding: '4px 4px', fontSize: 11, minHeight: 30, borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(0,0,0,0.25)', color: '#fff', textAlign: 'center' }} />
-            <input type="number" value={icsDur} min={30} max={180} step={15} onChange={e=> setIcsDur(Math.max(30,Math.min(180,Number(e.target.value)||75)))} title="Длительность мин" aria-label="Длительность мин" style={{ width: 50, padding: '4px 4px', fontSize: 11, minHeight: 30, borderRadius: 6, border: '1px solid rgba(255,255,255,0.12)', background: 'rgba(0,0,0,0.25)', color: '#fff', textAlign: 'center' }} />
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '5px 10px', borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid transparent', color: '#00e68a', fontSize: 11, fontWeight: 700, minHeight: 32 }} onClick={() => { try { const ics = buildProgramIcs(program, undefined, { startHour: icsHour, durationMin: icsDur }); downloadIcs((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.ics', ics); showToast('📅 ICS скачан'); } catch { showToast('⚠ Не удалось собрать ICS', 'error'); } }} title="Скачать календарь (.ics)">📅 ICS</button>
-            <button style={{ display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 4, padding: '5px 8px', borderRadius: 8, cursor: 'pointer', background: 'transparent', border: '1px solid rgba(255,255,255,0.10)', color: 'rgba(255,255,255,0.60)', fontSize: 11, minHeight: 32 }} onClick={async () => { try { const payload = buildProgramQrPayload(program); await navigator.clipboard.writeText(payload); const dataUrl = await buildProgramQrDataUrl(program); const w = window.open('', '_blank'); if (w) { w.document.write(`<html><head><meta charset="utf-8"><title>QR — ${program.meta.title}</title></head><body style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;font-family:sans-serif"><h3>${program.meta.title}</h3><img src="${dataUrl}" style="width:320px;height:320px;border:1px solid #e5e7eb;border-radius:12px"/><pre style="max-width:600px;word-break:break-all;background:#f9fafb;padding:10px;border-radius:8px;font-size:11px;white-space:pre-wrap">${payload}</pre><p style="font-size:11px;color:#6b7280">Payload скопирован в буфер — отсканируйте QR для импорта</p></body></html>`); w.document.close(); } showToast('🔗 QR payload скопирован + QR открыт'); } catch { showToast('⚠ Не удалось скопировать QR', 'error'); } }} title="QR payload + QR-картинка">🔗 QR</button>
-          </div>
-          {(dir === 'bb' || dir === 'pl') && (
-            <span style={{ display: 'flex', alignItems: 'center', gap: 4, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.14)', borderRadius: 10, padding: '3px 6px' }}>
-              <label style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)', display: 'flex', alignItems: 'center', gap: 4, fontWeight: 600 }}>
-                Нед
-                <input type="number" style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 44, minHeight: 30, textAlign: 'center', background: 'rgba(0,0,0,0.25)' }} value={execWeek} min={1} max={program.meta.weeks} onChange={e => { const v = Number(e.target.value); if (Number.isFinite(v)) setExecWeek(Math.max(1, Math.min(program.meta.weeks, Math.round(v)))); }} aria-label="Неделя для выполнения" inputMode="numeric" />
-              </label>
-              {dir === 'bb' && <button style={{ ...BTN_GHOST, padding: '5px 10px', fontSize: 11, minHeight: 32, borderColor: 'rgba(96,165,250,0.35)', color: '#60a5fa', background: 'rgba(96,165,250,0.08)' }} onClick={sendToExecution} title="Отправить неделю к выполнению">🚚 К вып.</button>}
-              {dir === 'pl' && program.pl && <button style={{ ...BTN_GHOST, padding: '5px 10px', fontSize: 11, minHeight: 32, borderColor: 'rgba(167,139,250,0.35)', color: '#a78bfa', background: 'rgba(167,139,250,0.08)' }} onClick={sendToExecution} title="Отправить ПЛ-неделю к выполнению">🚚 К вып.</button>}
-            </span>
-          )}
-        </div>
-        {/* «Ещё» — вне шапки: развёрнутая сетка не должна висеть третьей
-            экрана поверх контента. */}
-        {showMore && (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))', gap: 8, padding: '10px 12px', borderRadius: 14, background: 'linear-gradient(180deg, rgba(26,28,38,0.92), rgba(18,20,30,0.86))', border: '1px solid rgba(255,255,255,0.08)' }}>
-            <button disabled={isAutoFilling} style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 11px', borderRadius: 12, cursor: isAutoFilling ? 'not-allowed' : 'pointer', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.22)', color: '#00e68a', opacity: isAutoFilling ? 0.65 : 1, minHeight: 56, textAlign: 'left' }} onClick={autoFillDraft} title="Авто-черновик из профиля — соберёт недели и упражнения под ваш уровень"><span style={{ fontSize: 13 }}>⚡</span><span style={{ fontSize: 11, fontWeight: 800 }}>Авто-черновик</span><span style={{ fontSize: 10, color: 'rgba(0,230,138,0.70)' }}>из профиля</span></button>
-            <button style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 11px', borderRadius: 12, cursor: 'pointer', background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.18)', color: '#f59e0b', minHeight: 56, textAlign: 'left' }} onClick={() => setEditorLibOpen('library')}><span style={{ fontSize: 13 }}>📥</span><span style={{ fontSize: 11, fontWeight: 700 }}>Загрузить</span><span style={{ fontSize: 10, color: 'rgba(245,158,11,0.70)' }}>из библиотеки</span></button>
-            {isPro && dir === 'bb' && program.bb && (program.bb.weeks?.length ?? 0) >= 4 && (
-              <button style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 11px', borderRadius: 12, cursor: 'pointer', background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.18)', color: '#60a5fa', minHeight: 56, textAlign: 'left' }}
-                onClick={() => { const updated = { ...program.bb!, weeks: applyPhaseModulation(program.bb!.weeks!, { goal: program.meta.goal, level: program.meta.level, weeksTotal: program.meta.weeks || 4 }) }; update({ bb: updated }); showToast('📈 Фазы применены'); }}><span style={{ fontSize: 13 }}>📈</span><span style={{ fontSize: 11, fontWeight: 700 }}>Фазы</span><span style={{ fontSize: 10, color: 'rgba(96,165,250,0.70)' }}>периодизация</span></button>
-            )}
-            {isPro && <button style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 11px', borderRadius: 12, cursor: 'pointer', background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.22)', color: '#f59e0b', minHeight: 56, textAlign: 'left' }} onClick={() => { setMacroLevel(program.meta.level); setMacroGoal(mapGoalToMacro(program.meta.goal)); setEditorLibOpen('macro'); }}><span style={{ fontSize: 13 }}>🗓</span><span style={{ fontSize: 11, fontWeight: 700 }}>Годовой план</span><span style={{ fontSize: 10, color: 'rgba(245,158,11,0.70)' }}>макроцикл</span></button>}
-            {isPro && <button style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 11px', borderRadius: 12, cursor: 'pointer', background: 'rgba(167,139,250,0.08)', border: '1px solid rgba(167,139,250,0.18)', color: '#a78bfa', minHeight: 56, textAlign: 'left' }} onClick={() => setEditorLibOpen('methods')}><span style={{ fontSize: 13 }}>📚</span><span style={{ fontSize: 11, fontWeight: 700 }}>Методики</span><span style={{ fontSize: 10, color: 'rgba(167,139,250,0.70)' }}>энциклопедия</span></button>}
-            <button style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2, padding: '10px 11px', borderRadius: 12, cursor: 'pointer', background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.18)', color: '#00e68a', minHeight: 56, textAlign: 'left' }} onClick={() => setCardioView('card')}><span style={{ fontSize: 13 }}>❤️</span><span style={{ fontSize: 11, fontWeight: 700 }}>Кардио</span><span style={{ fontSize: 10, color: 'rgba(0,230,138,0.70)' }}>синергия</span></button>
-          </div>
         )}
+      </div>
+      {/* «Ещё» — вне шапки: развёрнутая сетка не должна висеть третьей
+            экрана поверх контента. */}
+      {showMore && (
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fill, minmax(132px, 1fr))',
+            gap: 8,
+            padding: '10px 12px',
+            borderRadius: 14,
+            background: 'linear-gradient(180deg, rgba(26,28,38,0.92), rgba(18,20,30,0.86))',
+            border: '1px solid rgba(255,255,255,0.08)',
+          }}
+        >
+          <button
+            disabled={isAutoFilling}
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 2,
+              padding: '10px 11px',
+              borderRadius: 12,
+              cursor: isAutoFilling ? 'not-allowed' : 'pointer',
+              background: 'rgba(0,230,138,0.08)',
+              border: '1px solid rgba(0,230,138,0.22)',
+              color: '#00e68a',
+              opacity: isAutoFilling ? 0.65 : 1,
+              minHeight: 56,
+              textAlign: 'left',
+            }}
+            onClick={autoFillDraft}
+            title="Авто-черновик из профиля — соберёт недели и упражнения под ваш уровень"
+          >
+            <span style={{ fontSize: 13 }}>⚡</span>
+            <span style={{ fontSize: 11, fontWeight: 800 }}>Авто-черновик</span>
+            <span style={{ fontSize: 10, color: 'rgba(0,230,138,0.70)' }}>из профиля</span>
+          </button>
+          <button
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 2,
+              padding: '10px 11px',
+              borderRadius: 12,
+              cursor: 'pointer',
+              background: 'rgba(245,158,11,0.06)',
+              border: '1px solid rgba(245,158,11,0.18)',
+              color: '#f59e0b',
+              minHeight: 56,
+              textAlign: 'left',
+            }}
+            onClick={() => setEditorLibOpen('library')}
+          >
+            <span style={{ fontSize: 13 }}>📥</span>
+            <span style={{ fontSize: 11, fontWeight: 700 }}>Загрузить</span>
+            <span style={{ fontSize: 10, color: 'rgba(245,158,11,0.70)' }}>из библиотеки</span>
+          </button>
+          {isPro && dir === 'bb' && program.bb && (program.bb.weeks?.length ?? 0) >= 4 && (
+            <button
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 2,
+                padding: '10px 11px',
+                borderRadius: 12,
+                cursor: 'pointer',
+                background: 'rgba(96,165,250,0.06)',
+                border: '1px solid rgba(96,165,250,0.18)',
+                color: '#60a5fa',
+                minHeight: 56,
+                textAlign: 'left',
+              }}
+              onClick={() => {
+                const updated = {
+                  ...program.bb!,
+                  weeks: applyPhaseModulation(program.bb!.weeks!, {
+                    goal: program.meta.goal,
+                    level: program.meta.level,
+                    weeksTotal: program.meta.weeks || 4,
+                  }),
+                };
+                update({ bb: updated });
+                showToast('📈 Фазы применены');
+              }}
+            >
+              <span style={{ fontSize: 13 }}>📈</span>
+              <span style={{ fontSize: 11, fontWeight: 700 }}>Фазы</span>
+              <span style={{ fontSize: 10, color: 'rgba(96,165,250,0.70)' }}>периодизация</span>
+            </button>
+          )}
+          {isPro && (
+            <button
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 2,
+                padding: '10px 11px',
+                borderRadius: 12,
+                cursor: 'pointer',
+                background: 'rgba(245,158,11,0.08)',
+                border: '1px solid rgba(245,158,11,0.22)',
+                color: '#f59e0b',
+                minHeight: 56,
+                textAlign: 'left',
+              }}
+              onClick={() => {
+                setMacroLevel(program.meta.level);
+                setMacroGoal(mapGoalToMacro(program.meta.goal));
+                setEditorLibOpen('macro');
+              }}
+            >
+              <span style={{ fontSize: 13 }}>🗓</span>
+              <span style={{ fontSize: 11, fontWeight: 700 }}>Годовой план</span>
+              <span style={{ fontSize: 10, color: 'rgba(245,158,11,0.70)' }}>макроцикл</span>
+            </button>
+          )}
+          {isPro && (
+            <button
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                alignItems: 'flex-start',
+                gap: 2,
+                padding: '10px 11px',
+                borderRadius: 12,
+                cursor: 'pointer',
+                background: 'rgba(167,139,250,0.08)',
+                border: '1px solid rgba(167,139,250,0.18)',
+                color: '#a78bfa',
+                minHeight: 56,
+                textAlign: 'left',
+              }}
+              onClick={() => setEditorLibOpen('methods')}
+            >
+              <span style={{ fontSize: 13 }}>📚</span>
+              <span style={{ fontSize: 11, fontWeight: 700 }}>Методики</span>
+              <span style={{ fontSize: 10, color: 'rgba(167,139,250,0.70)' }}>энциклопедия</span>
+            </button>
+          )}
+          <button
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'flex-start',
+              gap: 2,
+              padding: '10px 11px',
+              borderRadius: 12,
+              cursor: 'pointer',
+              background: 'rgba(0,230,138,0.08)',
+              border: '1px solid rgba(0,230,138,0.18)',
+              color: '#00e68a',
+              minHeight: 56,
+              textAlign: 'left',
+            }}
+            onClick={() => setCardioView('card')}
+          >
+            <span style={{ fontSize: 13 }}>❤️</span>
+            <span style={{ fontSize: 11, fontWeight: 700 }}>Кардио</span>
+            <span style={{ fontSize: 10, color: 'rgba(0,230,138,0.70)' }}>синергия</span>
+          </button>
+        </div>
+      )}
 
       {/* Внутренний степпер редактора — единый стиль ManualUI */}
       <ManualStepper
-        steps={editorSteps.map(s => ({ id: s, label: EDITOR_STEP_LABELS[s] }))}
+        steps={editorSteps.map((s) => ({ id: s, label: EDITOR_STEP_LABELS[s] }))}
         active={estep}
-        onChange={(id) => { setEstep(id as typeof estep); scrollEditorTop(); }}
+        onChange={(id) => {
+          setEstep(id as typeof estep);
+          scrollEditorTop();
+        }}
       />
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-        <span style={{ fontSize: 14, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>{EDITOR_STEP_INFO[estep].title}</span>
+        <span style={{ fontSize: 14, fontWeight: 800, color: '#fff', letterSpacing: -0.2 }}>
+          {EDITOR_STEP_INFO[estep].title}
+        </span>
         <span style={{ fontSize: 11, color: DIM, lineHeight: 1.3 }}>{EDITOR_STEP_INFO[estep].hint}</span>
-        <span style={{ fontSize: 10, color: DIM, fontWeight: 600, marginLeft: 'auto' }}>шаг {estepIdx + 1} из {editorSteps.length}</span>
+        <span style={{ fontSize: 10, color: DIM, fontWeight: 600, marginLeft: 'auto' }}>
+          шаг {estepIdx + 1} из {editorSteps.length}
+        </span>
       </div>
       <ProgressBar value={estepIdx + 1} max={editorSteps.length} color="#00e68a" height={4} />
 
       {/* P2-1/F5: подсказка при пустой программе — прямая CTA авто-черновика (шаг «🎛 Параметры») */}
-      {estep === 'params' && (() => {
-        const bbEmpty = !!program.bb && (program.bb.weeks ?? []).every(w => w.sessions.every(s => s.blocks.length === 0));
-        const plEmpty = !!program.pl && !program.pl.schedule.length && !(program.pl.customWeeks ?? []).length;
-        if (!bbEmpty && !plEmpty) return null;
-        const emptyDir: 'bb' | 'pl' = bbEmpty ? 'bb' : 'pl';
-        return (
-        <div className="constructor-surface constructor-surface--accent" style={{ ...CARD, padding: 14, borderLeft: '3px solid #00e68a' }}>
-          <div style={{ fontSize: 12, color: DIM_STRONG, lineHeight: 1.5, marginBottom: 8 }}>
-            💡 Пустая программа. Заполните автоматически на основе вашего профиля или возьмите готовую из библиотеки.
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN, padding: '8px 16px', fontSize: 12, minHeight: 44 }} onClick={() => autoFillDraft()} title="Автоматическая сборка на основе цели/уровня/дней">
-              {isAutoFilling ? '⏳ Создание...' : '⚡ Создать автоматически'}
-            </button>
-            <button style={{ ...BTN_GHOST, padding: '8px 16px', fontSize: 12, minHeight: 44, color: '#a78bfa', borderColor: 'rgba(167,139,250,0.3)' }} onClick={() => setEditorLibOpen('library')}>
-              📥 Загрузить из библиотеки
-            </button>
-          </div>
-        </div>
-        );
-      })()}
+      {estep === 'params' &&
+        (() => {
+          const bbEmpty =
+            !!program.bb && (program.bb.weeks ?? []).every((w) => w.sessions.every((s) => s.blocks.length === 0));
+          const plEmpty = !!program.pl && !program.pl.schedule.length && !(program.pl.customWeeks ?? []).length;
+          if (!bbEmpty && !plEmpty) return null;
+          const emptyDir: 'bb' | 'pl' = bbEmpty ? 'bb' : 'pl';
+          return (
+            <div
+              className="constructor-surface constructor-surface--accent"
+              style={{ ...CARD, padding: 14, borderLeft: '3px solid #00e68a' }}
+            >
+              <div style={{ fontSize: 12, color: DIM_STRONG, lineHeight: 1.5, marginBottom: 8 }}>
+                💡 Пустая программа. Заполните автоматически на основе вашего профиля или возьмите готовую из
+                библиотеки.
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button
+                  style={{ ...BTN, padding: '8px 16px', fontSize: 12, minHeight: 44 }}
+                  onClick={() => autoFillDraft()}
+                  title="Автоматическая сборка на основе цели/уровня/дней"
+                >
+                  {isAutoFilling ? '⏳ Создание...' : '⚡ Создать автоматически'}
+                </button>
+                <button
+                  style={{
+                    ...BTN_GHOST,
+                    padding: '8px 16px',
+                    fontSize: 12,
+                    minHeight: 44,
+                    color: '#a78bfa',
+                    borderColor: 'rgba(167,139,250,0.3)',
+                  }}
+                  onClick={() => setEditorLibOpen('library')}
+                >
+                  📥 Загрузить из библиотеки
+                </button>
+              </div>
+            </div>
+          );
+        })()}
 
       {/* P1-1: planner-bridge баннер — рекомендация от калькулятора */}
       {bridgeApply && (
-        <div className="constructor-surface constructor-surface--warning" style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', flex: 1, minWidth: 100 }}>🔗 Калькулятор рекомендует: {bridgeApply.label}</span>
-          <button style={{ ...BTN, padding: '6px 14px', fontSize: 11, minHeight: 44 }} onClick={() => applyBridgePayload(bridgeApply)}>Применить</button>
-          <button style={{ ...BTN_GHOST, padding: '6px 14px', fontSize: 11, minHeight: 44 }} onClick={() => { clearPlannerApply(); setBridgeApply(null); }}>✕</button>
+        <div
+          className="constructor-surface constructor-surface--warning"
+          style={{
+            ...CARD,
+            padding: 10,
+            borderLeft: '3px solid #f59e0b',
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            flexWrap: 'wrap',
+          }}
+        >
+          <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', flex: 1, minWidth: 100 }}>
+            🔗 Калькулятор рекомендует: {bridgeApply.label}
+          </span>
+          <button
+            style={{ ...BTN, padding: '6px 14px', fontSize: 11, minHeight: 44 }}
+            onClick={() => applyBridgePayload(bridgeApply)}
+          >
+            Применить
+          </button>
+          <button
+            style={{ ...BTN_GHOST, padding: '6px 14px', fontSize: 11, minHeight: 44 }}
+            onClick={() => {
+              clearPlannerApply();
+              setBridgeApply(null);
+            }}
+          >
+            ✕
+          </button>
         </div>
       )}
 
       {/* ═════════ ПРОФИЛЬ — сводка + редактирование в модале (не 60 полей inline) ═════════ */}
       {isPro && estep === 'profile' && (
-      <>
-      <div style={{ ...CARD, padding: 12, borderLeft: '3px solid #a78bfa', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 12, fontWeight: 850, color: '#a78bfa' }}>👤 Профиль — сводка</span>
-          <span style={{ fontSize: 10, color: DIM, background: 'rgba(167,139,250,0.10)', border: '1px solid rgba(167,139,250,0.18)', borderRadius: 20, padding: '2px 8px' }}>основа точности</span>
-          <button className="editor-inline-cta" style={{ ...BTN_GHOST, marginLeft: 'auto', padding: '6px 12px', fontSize: 11, minHeight: 34, borderColor: 'rgba(167,139,250,0.35)', color: '#a78bfa', background: 'rgba(167,139,250,0.10)' }} onClick={() => setProfileModalOpen(true)}>✏️ Редактировать профиль</button>
-        </div>
-        <div style={{ fontSize: 10, color: DIM_STRONG, lineHeight: 1.55, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px' }}>
-          ПМ/оборудование/травмы/уровень — один раз заполнили → авто-сборка и подбор упражнений становятся точными. Откройте редактирование, если меняли зал или веса.
-        </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(0,230,138,0.07)', border: '1px solid rgba(0,230,138,0.14)', display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 }}>ПМ (присед/жим/тяга)</span><span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>{tprofile.pmSquat ?? '—'} / {tprofile.pmBench ?? '—'} / {tprofile.pmDead ?? '—'} <span style={{ fontWeight: 400, color: 'rgba(255,255,255,0.45)' }}>кг</span></span></div>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.14)', display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 }}>Оборудование / слабые</span><span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{(tprofile.equipment?.length ?? 0)} шт · {(tprofile.weakPoints?.length ?? 0)} слабых</span></div>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(245,158,11,0.07)', border: '1px solid rgba(245,158,11,0.14)', display: 'flex', flexDirection: 'column', gap: 2 }}><span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.4 }}>Уровень / стаж</span><span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{tprofile.level ?? '—'} {tprofile.trainingYears ? `· ${tprofile.trainingYears} г` : ''} {tprofile.onCourse ? '· 💉' : ''}</span></div>
-        </div>
-        <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-          <span>💡 Совет: заполните ПМ и зал — «⚡ Авто-черновик» соберёт веса и упражнения 1 кликом.</span>
-          <span style={{ marginLeft: 'auto', fontSize: 10, color: '#a78bfa', cursor: 'pointer', textDecoration: 'underline' }} onClick={() => setProfileModalOpen(true)}>открыть профиль →</span>
-        </div>
-      </div>
-      {profileModalOpen && <TrainingModal title="👤 Профиль атлета — редактирование" onClose={() => setProfileModalOpen(false)} wide><TrainingProfileCard profile={tprofile} update={updateTProfile} compact /></TrainingModal>}
-      </>
+        <>
+          <div
+            style={{
+              ...CARD,
+              padding: 12,
+              borderLeft: '3px solid #a78bfa',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, fontWeight: 850, color: '#a78bfa' }}>👤 Профиль — сводка</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: DIM,
+                  background: 'rgba(167,139,250,0.10)',
+                  border: '1px solid rgba(167,139,250,0.18)',
+                  borderRadius: 20,
+                  padding: '2px 8px',
+                }}
+              >
+                основа точности
+              </span>
+              <button
+                className="editor-inline-cta"
+                style={{
+                  ...BTN_GHOST,
+                  marginLeft: 'auto',
+                  padding: '6px 12px',
+                  fontSize: 11,
+                  minHeight: 34,
+                  borderColor: 'rgba(167,139,250,0.35)',
+                  color: '#a78bfa',
+                  background: 'rgba(167,139,250,0.10)',
+                }}
+                onClick={() => setProfileModalOpen(true)}
+              >
+                ✏️ Редактировать профиль
+              </button>
+            </div>
+            <div
+              style={{
+                fontSize: 10,
+                color: DIM_STRONG,
+                lineHeight: 1.55,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(255,255,255,0.06)',
+                borderRadius: 10,
+                padding: '8px 10px',
+              }}
+            >
+              ПМ/оборудование/травмы/уровень — один раз заполнили → авто-сборка и подбор упражнений становятся точными.
+              Откройте редактирование, если меняли зал или веса.
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(0,230,138,0.07)',
+                  border: '1px solid rgba(0,230,138,0.14)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 9,
+                    color: 'rgba(255,255,255,0.45)',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.4,
+                  }}
+                >
+                  ПМ (присед/жим/тяга)
+                </span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
+                  {tprofile.pmSquat ?? '—'} / {tprofile.pmBench ?? '—'} / {tprofile.pmDead ?? '—'}{' '}
+                  <span style={{ fontWeight: 400, color: 'rgba(255,255,255,0.45)' }}>кг</span>
+                </span>
+              </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(59,130,246,0.07)',
+                  border: '1px solid rgba(59,130,246,0.14)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 9,
+                    color: 'rgba(255,255,255,0.45)',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.4,
+                  }}
+                >
+                  Оборудование / слабые
+                </span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                  {tprofile.equipment?.length ?? 0} шт · {tprofile.weakPoints?.length ?? 0} слабых
+                </span>
+              </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(245,158,11,0.07)',
+                  border: '1px solid rgba(245,158,11,0.14)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 2,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 9,
+                    color: 'rgba(255,255,255,0.45)',
+                    fontWeight: 700,
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.4,
+                  }}
+                >
+                  Уровень / стаж
+                </span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
+                  {tprofile.level ?? '—'} {tprofile.trainingYears ? `· ${tprofile.trainingYears} г` : ''}{' '}
+                  {tprofile.onCourse ? '· 💉' : ''}
+                </span>
+              </div>
+            </div>
+            <div
+              style={{
+                fontSize: 10,
+                color: 'rgba(255,255,255,0.45)',
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                alignItems: 'center',
+              }}
+            >
+              <span>💡 Совет: заполните ПМ и зал — «⚡ Авто-черновик» соберёт веса и упражнения 1 кликом.</span>
+              <span
+                style={{
+                  marginLeft: 'auto',
+                  fontSize: 10,
+                  color: '#a78bfa',
+                  cursor: 'pointer',
+                  textDecoration: 'underline',
+                }}
+                onClick={() => setProfileModalOpen(true)}
+              >
+                открыть профиль →
+              </span>
+            </div>
+          </div>
+          {profileModalOpen && (
+            <TrainingModal title="👤 Профиль атлета — редактирование" onClose={() => setProfileModalOpen(false)} wide>
+              <TrainingProfileCard profile={tprofile} update={updateTProfile} compact />
+            </TrainingModal>
+          )}
+        </>
       )}
-
 
       {/* 🗓 Годовой план — MacrocyclePanel (модал, только в про-режиме) */}
       {isPro && editorLibOpen === 'macro' && (
@@ -934,7 +2008,8 @@ return (
             {dir === 'bb'
               ? 'Постройте макроцикл ББ (4 фазы: гипертрофия → сила → contest prep → переход).'
               : 'Постройте макроцикл ПЛ (5 фаз: выносливость → сила → пик → соревнования → переход).'}
-            Клик по блоку → применить как активный цикл/программу. Текущее направление: <b style={{ color: DIR_COLOR[dir] }}>{DIR_LABEL[dir]}</b>.
+            Клик по блоку → применить как активный цикл/программу. Текущее направление:{' '}
+            <b style={{ color: DIR_COLOR[dir] }}>{DIR_LABEL[dir]}</b>.
           </div>
           <MacrocyclePanel
             level={macroLevel}
@@ -942,7 +2017,7 @@ return (
             onLevelChange={setMacroLevel}
             onGoalChange={setMacroGoal}
             storageKey={dir === 'bb' ? 'he_bb_macro' : 'he_pl_macro'}
-             onApplyCycle={(cycleId, weeks) => {
+            onApplyCycle={(cycleId, weeks) => {
               if (dir === 'pl') {
                 // PL: загрузить LMS-цикл + установить weeks
                 loadCycleIntoEditor(cycleId);
@@ -966,7 +2041,10 @@ return (
                       const mProfData = linked.profile?.settings?.personal;
                       const mLifeData = linked.profile?.settings?.lifestyle;
                       const mBodyFat = mProfData?.bodyFat;
-                      const mLeanMass = (mProfData?.weight && mBodyFat != null) ? Math.round(mProfData.weight * (1 - mBodyFat / 100)) : undefined;
+                      const mLeanMass =
+                        mProfData?.weight && mBodyFat != null
+                          ? Math.round(mProfData.weight * (1 - mBodyFat / 100))
+                          : undefined;
                       const newProg = macrocycleToBBProgram(macro, {
                         level: macroLevel,
                         goal: program.meta.goal,
@@ -974,7 +2052,12 @@ return (
                         weakPoints: (tprofile.weakPoints ?? []) as string[],
                         equipment: program.bb?.constraints?.equipment ?? [],
                         trainingFocus: program.meta.trainingFocus,
-                        bodyFat: mBodyFat, leanMass: mLeanMass, hrvMs: mLifeData?.morningHRV, sleepHours: mLifeData?.sleepHours, stressLevel: mLifeData?.stressLevel, labMrvMultiplier: labAdjust.mrvMultiplier,
+                        bodyFat: mBodyFat,
+                        leanMass: mLeanMass,
+                        hrvMs: mLifeData?.morningHRV,
+                        sleepHours: mLifeData?.sleepHours,
+                        stressLevel: mLifeData?.stressLevel,
+                        labMrvMultiplier: labAdjust.mrvMultiplier,
                       });
                       onChange(newProg);
                       setEditorLibOpen(null);
@@ -1001,7 +2084,10 @@ return (
                       const mProfData = linked.profile?.settings?.personal;
                       const mLifeData = linked.profile?.settings?.lifestyle;
                       const mBodyFat = mProfData?.bodyFat;
-                      const mLeanMass = (mProfData?.weight && mBodyFat != null) ? Math.round(mProfData.weight * (1 - mBodyFat / 100)) : undefined;
+                      const mLeanMass =
+                        mProfData?.weight && mBodyFat != null
+                          ? Math.round(mProfData.weight * (1 - mBodyFat / 100))
+                          : undefined;
                       const bbProg = macrocycleToBBProgram(macro, {
                         level: macroLevel,
                         goal: 'hypertrophy',
@@ -1009,7 +2095,12 @@ return (
                         weakPoints: (tprofile.weakPoints ?? []) as string[],
                         equipment: program.bb?.constraints?.equipment ?? [],
                         trainingFocus: program.meta.trainingFocus,
-                        bodyFat: mBodyFat, leanMass: mLeanMass, hrvMs: mLifeData?.morningHRV, sleepHours: mLifeData?.sleepHours, stressLevel: mLifeData?.stressLevel, labMrvMultiplier: labAdjust.mrvMultiplier,
+                        bodyFat: mBodyFat,
+                        leanMass: mLeanMass,
+                        hrvMs: mLifeData?.morningHRV,
+                        sleepHours: mLifeData?.sleepHours,
+                        stressLevel: mLifeData?.stressLevel,
+                        labMrvMultiplier: labAdjust.mrvMultiplier,
                       });
                       if (bbProg.bb) {
                         update({ hybrid: { ...program.hybrid!, bbWeeks: bbProg.bb.weeks } });
@@ -1021,10 +2112,10 @@ return (
                 } catch (e) {
                   showToast('⚠ Hybrid: ' + (e as Error)?.message);
                 }
-               }
-             }}
-             onApplyMacrocycle={dir === 'pl' ? undefined : applyWholeMacrocycle}
-           />
+              }
+            }}
+            onApplyMacrocycle={dir === 'pl' ? undefined : applyWholeMacrocycle}
+          />
         </TrainingModal>
       )}
 
@@ -1032,7 +2123,9 @@ return (
       {isPro && editorLibOpen === 'methods' && (
         <TrainingModal title="📚 Справочник методик" onClose={() => setEditorLibOpen(null)} wide>
           <div style={{ fontSize: 11, color: DIM, marginBottom: 8 }}>
-            Энциклопедия тренировочных методик по категориям. «Применить» → в ручном редакторе ББ-программы: если методика совпадает со стратегией прогрессии (линейная / двойная / волновая / RPE) — меняет её; иначе это карточка-подсказка (план не меняется). Клик по карточке разворачивает детали.
+            Энциклопедия тренировочных методик по категориям. «Применить» → в ручном редакторе ББ-программы: если
+            методика совпадает со стратегией прогрессии (линейная / двойная / волновая / RPE) — меняет её; иначе это
+            карточка-подсказка (план не меняется). Клик по карточке разворачивает детали.
           </div>
           <MethodologyEncyclopedia />
         </TrainingModal>
@@ -1041,11 +2134,19 @@ return (
       {/* ❤️ Кардио внутри редактора: интеграционная карточка + конструктор в модале
           (внешний трек planning-track-open больше не используется в ручном конструкторе) */}
       {cardioView && (
-        <TrainingModal title={cardioView === 'card' ? '❤️ Кардио — интеграция с силовым планом' : '❤️ Кардио-конструктор'} onClose={() => setCardioView(null)} wide>
+        <TrainingModal
+          title={cardioView === 'card' ? '❤️ Кардио — интеграция с силовым планом' : '❤️ Кардио-конструктор'}
+          onClose={() => setCardioView(null)}
+          wide
+        >
           {cardioView === 'card' ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
               <CardioLinkCard onOpenCardio={() => setCardioView('constructor')} />
-              <button style={{ ...BTN, padding: '10px 14px', fontSize: 12, minHeight: 44 }} onClick={() => setCardioView('constructor')} title="Собрать или редактировать кардио-цикл">
+              <button
+                style={{ ...BTN, padding: '10px 14px', fontSize: 12, minHeight: 44 }}
+                onClick={() => setCardioView('constructor')}
+                title="Собрать или редактировать кардио-цикл"
+              >
                 ⚙️ Перейти к конструктору →
               </button>
             </div>
@@ -1057,448 +2158,1056 @@ return (
 
       {/* Шаг «🗓 Недели»: расписание, таблица плана, редактор недель/сессий, статистика */}
       {estep === 'weeks' && (
-      <>
-      {/* P0-1: карточка связи с дизайном периодизации */}
-      {(program.meta.designRef || savedDesigns.length > 0) && (
-        <div className="constructor-surface" style={{ ...CARD, padding: 12, borderLeft: `3px solid ${program.meta.designRef ? (linkedDesign && isProgramDesignStale(program, linkedDesign) ? '#f59e0b' : ACCENT) : '#3b82f6'}` }}>
-          {program.meta.designRef && !linkedDesign && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, color: DIM_STRONG }}>
-                📁 Дизайн «{program.meta.designRef.name}» удалён — связь устарела.
-              </span>
-              <button style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 44 }} onClick={handleUnlinkDesign}>✕ Отвязать</button>
-            </div>
-          )}
-          {program.meta.designRef && linkedDesign && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, color: DIM_STRONG }}>
-                🎨 Дизайн периодизации: <b style={{ color: ACCENT }}>{linkedDesign.name}</b>
-                {isProgramDesignStale(program, linkedDesign) && (
-                  <span style={{ color: '#f59e0b', fontWeight: 700 }}> · ⚠ дизайн изменён</span>
-                )}
-              </span>
-              <button style={{ ...BTN, padding: '6px 10px', fontSize: 11, minHeight: 44 }} onClick={() => handleReapplyDesign(linkedDesign)}>↻ Переразметить фазы</button>
-              <button style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 44 }} onClick={handleUnlinkDesign}>✕ Отвязать</button>
-            </div>
-          )}
-          {!program.meta.designRef && savedDesigns.length > 0 && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, color: DIM_STRONG }}>🎨 Привязать дизайн периодизации:</span>
-              <EditorPopupSelect
-                value={designLinkId}
-                options={[{ id: '', label: '— выберите дизайн —' }, ...savedDesigns.map(d => ({ id: d.id, label: `${d.name} (${ruCount(d.blocks.length, RU_BLOCKS)})` }))]}
-                onChange={setDesignLinkId}
-                ariaLabel="Дизайн периодизации"
-                title="Дизайн периодизации"
-                placeholder="— выберите дизайн —"
-                buttonStyle={{ maxWidth: 260 }}
-              />
-              <button style={{ ...BTN, padding: '6px 10px', fontSize: 11, minHeight: 44, opacity: designLinkId ? 1 : 0.4 }}
-                disabled={!designLinkId}
-                onClick={() => {
-                  const d = savedDesigns.find(x => x.id === designLinkId);
-                  if (d) handleLinkDesign(d);
-                }}>🔗 Привязать</button>
-            </div>
-          )}
-        </div>
-      )}
-      {(() => {
-        const bbEmpty = !!program.bb && (program.bb.weeks ?? []).every(w => w.sessions.every(s => s.blocks.length === 0));
-        const armEmpty = !!program.arm && (program.arm.weeks ?? []).every(w => w.sessions.every(s => s.blocks.length === 0));
-        const combatEmpty = !!program.combat && (program.combat.weeks ?? []).every(w => w.sessions.every(s => s.blocks.length === 0));
-        const plEmpty = !!program.pl && !program.pl.schedule.length && !(program.pl.customWeeks ?? []).length;
-        if (!bbEmpty && !plEmpty && !armEmpty && !combatEmpty) return null;
-        return (
-          <div className="constructor-surface" style={{ ...CARD, padding: 12, borderLeft: '3px solid #f59e0b' }}>
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b', marginBottom: 4 }}>🗓 Недели пока пустые</div>
-            <div style={{ fontSize: 11, color: DIM_STRONG, lineHeight: 1.45, marginBottom: 8 }}>
-              {dir === 'arm' || dir === 'combat'
-                ? 'Заполните упражнения в карточках недель ниже — для этой программы автосборка не применяется.'
-                : 'Соберите программу автоматически или загрузите из библиотеки — здесь появятся расписание недели и упражнения.'}
-            </div>
-            {dir !== 'arm' && dir !== 'combat' && (
-              <button style={{ ...BTN, padding: '8px 16px', fontSize: 12, minHeight: 44 }} onClick={() => autoFillDraft()}>
-                {isAutoFilling ? '⏳ Создание...' : '⚡ Создать автоматически'}
-              </button>
-            )}
-          </div>
-        );
-      })()}
-      {showTableView && dir === 'bb' && program.bb && (
-        <PlanSummaryTable program={program} showWeek={execWeek} onShowWeekChange={setExecWeek} />
-      )}
-
-      {!showTableView && (
-      <>
-
-      {((dir === 'bb' && program.bb?.weeks?.[0]?.sessions) || (dir === 'pl' && program.pl?.schedule)) && (() => {
-        const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-        const groupColors: Record<string, string> = {
-          chest: '#22c55e', back: '#3b82f6', legs: '#f59e0b', shoulders: '#a78bfa',
-          arms: '#ef4444', core: '#06b6d4',
-        };
-        let dayLabels: Array<{ idx: number; label: string; muscles: string[]; sessionIdx?: number }> = [];
-        if (dir === 'bb' && program.bb) {
-          dayLabels = (program.bb.weeks[0]?.sessions ?? []).map((s, i) => ({
-            idx: sessionDayOfWeek(s, i),
-            label: s.name || `День ${i + 1}`,
-            muscles: Array.from(new Set((s.blocks ?? []).map((b) => b.muscle).filter(Boolean))),
-            sessionIdx: i,
-          }));
-        } else if (dir === 'pl' && program.pl) {
-          dayLabels = (program.pl.schedule ?? []).map((s, i) => ({
-            idx: s.dayOfWeek,
-            label: (s.sessionIdx != null ? `Сессия ${s.sessionIdx + 1}` : `День ${i + 1}`),
-            muscles: ['—'],
-          }));
-        }
-        const dayByDow: Record<number, { idx: number; label: string; muscles: string[]; sessionIdx?: number }> = {};
-        dayLabels.forEach((d) => { dayByDow[d.idx % 7] = d; });
-        const todayIdx = (new Date().getDay() + 6) % 7;
-        const bbEditable = dir === 'bb' && !!(program.bb?.weeks?.[0]?.sessions ?? []).length;
-        const bbSessions = bbEditable ? (program.bb?.weeks?.[0]?.sessions ?? []) : [];
-        return (
-          <div className="constructor-surface" style={{ ...CARD, padding: 10 }}>
-            <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>
-              🗓 Неделя — расписание
-              <span style={{ fontSize: 11, color: DIM, marginLeft: 6, fontWeight: 500 }}>
-                (по плану текущей редактируемой программы)
-              </span>
-              {bbEditable && (
-                <button
-                  type="button"
-                  aria-label="Вернуть рекомендованные дни недели"
-                  title="Вернуть рекомендованные дни недели (Пн·Ср·Пт…) для всех сессий"
-                  onClick={resetScheduleRecommended}
-                  style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 40, marginLeft: 6, borderColor: 'rgba(0,230,138,0.35)', color: ACCENT }}
-                >
-                  ⟳ По рекомендации
-                </button>
+        <>
+          {/* P0-1: карточка связи с дизайном периодизации */}
+          {(program.meta.designRef || savedDesigns.length > 0) && (
+            <div
+              className="constructor-surface"
+              style={{
+                ...CARD,
+                padding: 12,
+                borderLeft: `3px solid ${program.meta.designRef ? (linkedDesign && isProgramDesignStale(program, linkedDesign) ? '#f59e0b' : ACCENT) : '#3b82f6'}`,
+              }}
+            >
+              {program.meta.designRef && !linkedDesign && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, color: DIM_STRONG }}>
+                    📁 Дизайн «{program.meta.designRef.name}» удалён — связь устарела.
+                  </span>
+                  <button
+                    style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 44 }}
+                    onClick={handleUnlinkDesign}
+                  >
+                    ✕ Отвязать
+                  </button>
+                </div>
+              )}
+              {program.meta.designRef && linkedDesign && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, color: DIM_STRONG }}>
+                    🎨 Дизайн периодизации: <b style={{ color: ACCENT }}>{linkedDesign.name}</b>
+                    {isProgramDesignStale(program, linkedDesign) && (
+                      <span style={{ color: '#f59e0b', fontWeight: 700 }}> · ⚠ дизайн изменён</span>
+                    )}
+                  </span>
+                  <button
+                    style={{ ...BTN, padding: '6px 10px', fontSize: 11, minHeight: 44 }}
+                    onClick={() => handleReapplyDesign(linkedDesign)}
+                  >
+                    ↻ Переразметить фазы
+                  </button>
+                  <button
+                    style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 44 }}
+                    onClick={handleUnlinkDesign}
+                  >
+                    ✕ Отвязать
+                  </button>
+                </div>
+              )}
+              {!program.meta.designRef && savedDesigns.length > 0 && (
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 11, color: DIM_STRONG }}>🎨 Привязать дизайн периодизации:</span>
+                  <EditorPopupSelect
+                    value={designLinkId}
+                    options={[
+                      { id: '', label: '— выберите дизайн —' },
+                      ...savedDesigns.map((d) => ({
+                        id: d.id,
+                        label: `${d.name} (${ruCount(d.blocks.length, RU_BLOCKS)})`,
+                      })),
+                    ]}
+                    onChange={setDesignLinkId}
+                    ariaLabel="Дизайн периодизации"
+                    title="Дизайн периодизации"
+                    placeholder="— выберите дизайн —"
+                    buttonStyle={{ maxWidth: 260 }}
+                  />
+                  <button
+                    style={{
+                      ...BTN,
+                      padding: '6px 10px',
+                      fontSize: 11,
+                      minHeight: 44,
+                      opacity: designLinkId ? 1 : 0.4,
+                    }}
+                    disabled={!designLinkId}
+                    onClick={() => {
+                      const d = savedDesigns.find((x) => x.id === designLinkId);
+                      if (d) handleLinkDesign(d);
+                    }}
+                  >
+                    🔗 Привязать
+                  </button>
+                </div>
               )}
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(52px, 1fr))', gap: 4 }}>
-              {WEEKDAYS.map((day, wi) => {
-                const d = dayByDow[wi];
-                const isToday = wi === todayIdx;
-                const fill = d ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.02)';
-                const isRec = bbEditable && d?.sessionIdx != null && sessionUsesRecommendedDay(bbSessions[d.sessionIdx], d.sessionIdx);
-                const cellStyle: React.CSSProperties = {
-                  minHeight: 64, borderRadius: 6, padding: '6px 4px',
-                  background: fill,
-                  border: isToday ? '2px solid #00e68a' : (d ? '1px solid rgba(0,230,138,0.25)' : '1px solid rgba(255,255,255,0.05)'),
-                  textAlign: 'center',
-                  boxShadow: isToday ? '0 0 10px rgba(0,230,138,0.25)' : 'none',
-                };
-                const inner = (
-                  <>
-                    <div style={{ fontSize: 11, fontWeight: 700, color: d ? '#00e68a' : DIM }}>
-                      {day}{isRec ? '⭐' : ''}{isToday ? ' · сегодня' : ''}
-                    </div>
-                    {d ? (
-                      <>
-                        <div style={{ fontSize: 10, color: DIM_STRONG, marginTop: 4, fontWeight: 600 }}>{d.label}</div>
-                        <div style={{ fontSize: 10, color: DIM, marginTop: 2, lineHeight: 1.2 }}>
-                          {d.muscles.filter((m) => m !== '—').slice(0, 2).map((m, mi) => (
-                            <span key={mi} style={{
-                              display: 'inline-block', padding: '2px 5px', marginRight: 2,
-                              borderRadius: 3, fontSize: 10,
-                              background: (groupColors[m] ?? '#888') + '20',
-                              color: groupColors[m] ?? '#fff',
-                            }}>{GROUP_RU[m] ?? m}</span>
-                          )) ?? null}
-                        </div>
-                      </>
-                    ) : (
-                      <div style={{ fontSize: 10, color: DIM, marginTop: 12, fontStyle: 'italic' }}>отдых</div>
-                    )}
-                  </>
-                );
-                if (!bbEditable) {
-                  return <div key={wi} style={cellStyle}>{inner}</div>;
-                }
-                const isFree = !d;
-                return (
+          )}
+          {(() => {
+            const bbEmpty =
+              !!program.bb && (program.bb.weeks ?? []).every((w) => w.sessions.every((s) => s.blocks.length === 0));
+            const armEmpty =
+              !!program.arm && (program.arm.weeks ?? []).every((w) => w.sessions.every((s) => s.blocks.length === 0));
+            const combatEmpty =
+              !!program.combat &&
+              (program.combat.weeks ?? []).every((w) => w.sessions.every((s) => s.blocks.length === 0));
+            const plEmpty = !!program.pl && !program.pl.schedule.length && !(program.pl.customWeeks ?? []).length;
+            if (!bbEmpty && !plEmpty && !armEmpty && !combatEmpty) return null;
+            return (
+              <div className="constructor-surface" style={{ ...CARD, padding: 12, borderLeft: '3px solid #f59e0b' }}>
+                <div style={{ fontSize: 12, fontWeight: 800, color: '#f59e0b', marginBottom: 4 }}>
+                  🗓 Недели пока пустые
+                </div>
+                <div style={{ fontSize: 11, color: DIM_STRONG, lineHeight: 1.45, marginBottom: 8 }}>
+                  {dir === 'arm' || dir === 'combat'
+                    ? 'Заполните упражнения в карточках недель ниже — для этой программы автосборка не применяется.'
+                    : 'Соберите программу автоматически или загрузите из библиотеки — здесь появятся расписание недели и упражнения.'}
+                </div>
+                {dir !== 'arm' && dir !== 'combat' && (
                   <button
-                    key={wi}
-                    type="button"
-                    className="editor-schedule-cell"
-                    aria-label={isFree
-                      ? `Назначить тренировку на ${day}`
-                      : `Сменить день: ${d!.label}`}
-                    title={isFree ? 'Назначить тренировку на этот день' : 'Изменить день этой тренировки'}
-                    onClick={() => setSchedulePick(isFree
-                      ? { kind: 'assign', day: wi }
-                      : { kind: 'move', sessionIdx: d!.sessionIdx!, day: wi })}
-                    style={{ ...cellStyle, display: 'block', width: '100%', font: 'inherit', color: 'inherit', cursor: 'pointer', margin: 0 }}
+                    style={{ ...BTN, padding: '8px 16px', fontSize: 12, minHeight: 44 }}
+                    onClick={() => autoFillDraft()}
                   >
-                    {inner}
+                    {isAutoFilling ? '⏳ Создание...' : '⚡ Создать автоматически'}
                   </button>
-                );
-              })}
-            </div>
-            <div style={{ fontSize: 10, color: DIM, marginTop: 6, fontStyle: 'italic' }}>
-              {bbEditable
-                ? 'Нажмите на день, чтобы перенести тренировку или назначить её на свободный день. ⭐ — рекомендованный день (Пн·Ср·Пт…). Изменение применяется ко всем неделям программы.'
-                : 'Шаблон недели повторяется для всех мезоциклов. Делод-недели должны быть явно отмечены флагом «deload» в структуре.'}
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* Попап карточки «🗓 Неделя — расписание» (BB): смена/назначение дня недели */}
-      {schedulePick && dir === 'bb' && program.bb?.weeks?.[0]?.sessions && (() => {
-        const w0 = program.bb!.weeks[0]!;
-        const sessions = w0.sessions;
-        const { day } = schedulePick;
-        const closeBtnStyle: React.CSSProperties = { ...BTN_GHOST, marginTop: 8, width: '100%', fontSize: 11, minHeight: 44 };
-        return (
-          <TrainingModal
-            title={schedulePick.kind === 'move'
-              ? `📅 День: ${sessions[schedulePick.sessionIdx]?.name || `День ${schedulePick.sessionIdx + 1}`}`
-              : `📅 Назначить на ${TRAINING_DAY_NAMES[day]}`}
-            onClose={() => setSchedulePick(null)}
-          >
-            {schedulePick.kind === 'move' ? (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
-                  Выберите день недели. ⭐ — рекомендованный для этой сессии; занятые дни недоступны.
-                </div>
-                {TRAINING_DAY_NAMES.map((d, di) => {
-                  const si = schedulePick.sessionIdx;
-                  const isSel = di === day;
-                  const isOcc = sessions.some((s, i) => i !== si && sessionDayOfWeek(s, i) === di);
-                  const isRec = trainingDayForIndex(si) === di;
-                  return (
-                    <button
-                      key={di}
-                      type="button"
-                      className="editor-chip"
-                      disabled={isOcc}
-                      aria-label={`Перенести на ${d}`}
-                      onClick={() => { setWeekSessionDay(si, di); setSchedulePick(null); }}
-                      style={{
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%',
-                        padding: '10px 12px', borderRadius: 10, cursor: isOcc ? 'not-allowed' : 'pointer',
-                        textAlign: 'left', fontSize: 11, fontWeight: isSel ? 700 : 400,
-                        background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
-                        border: isSel ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
-                        color: isSel ? ACCENT : isOcc ? '#fff' : '#fff',
-                        minHeight: 44,
-                      }}
-                    >
-                      <span>{d}{isRec ? ' ⭐ рекомендованный' : ''}{isOcc ? ' · занято' : ''}</span>
-                      {isSel && <span style={{ fontSize: 10 }}>✓</span>}
-                    </button>
-                  );
-                })}
-                <button type="button" onClick={() => setSchedulePick(null)} style={closeBtnStyle}>Закрыть</button>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
-                  День {TRAINING_DAY_NAMES[day]} свободен. Выберите, какую тренировку назначить на него:
-                </div>
-                {sessions.map((s, si) => {
-                  const cur = sessionDayOfWeek(s, si);
-                  if (cur === day) return null;
-                  return (
-                    <button
-                      key={si}
-                      type="button"
-                      className="editor-chip"
-                      aria-label={`Перенести на ${TRAINING_DAY_NAMES[day]}: ${s.name || `День ${si + 1}`}`}
-                      onClick={() => { setWeekSessionDay(si, day); setSchedulePick(null); }}
-                      style={{
-                        display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%',
-                        padding: '10px 12px', borderRadius: 10, cursor: 'pointer', textAlign: 'left', fontSize: 11,
-                        background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)',
-                        color: '#fff', minHeight: 44,
-                      }}
-                    >
-                      <span>{si + 1}. {s.name || `День ${si + 1}`}</span>
-                      <span style={{ fontSize: 10, color: DIM }}>{TRAINING_DAY_NAMES[cur]} → {TRAINING_DAY_NAMES[day]}</span>
-                    </button>
-                  );
-                })}
-                {sessions.length === 0 && (
-                  <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>
-                    В неделе нет тренировочных дней — добавьте их в редакторе ниже («Как собрать программу»).
-                  </div>
                 )}
-                {sessions.length > 0 && sessions.every((s, si) => sessionDayOfWeek(s, si) === day) && (
-                  <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>
-                    Все тренировки недели уже назначены на этот день.
-                  </div>
-                )}
-                <button type="button" onClick={() => setSchedulePick(null)} style={closeBtnStyle}>Закрыть</button>
               </div>
-            )}
-          </TrainingModal>
-        );
-      })()}
+            );
+          })()}
+          {showTableView && dir === 'bb' && program.bb && (
+            <PlanSummaryTable program={program} showWeek={execWeek} onShowWeekChange={setExecWeek} />
+          )}
 
-      </> )}
-      </> )}
+          {!showTableView && (
+            <>
+              {((dir === 'bb' && program.bb?.weeks?.[0]?.sessions) || (dir === 'pl' && program.pl?.schedule)) &&
+                (() => {
+                  const WEEKDAYS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
+                  const groupColors: Record<string, string> = {
+                    chest: '#22c55e',
+                    back: '#3b82f6',
+                    legs: '#f59e0b',
+                    shoulders: '#a78bfa',
+                    arms: '#ef4444',
+                    core: '#06b6d4',
+                  };
+                  let dayLabels: Array<{ idx: number; label: string; muscles: string[]; sessionIdx?: number }> = [];
+                  if (dir === 'bb' && program.bb) {
+                    dayLabels = (program.bb.weeks[0]?.sessions ?? []).map((s, i) => ({
+                      idx: sessionDayOfWeek(s, i),
+                      label: s.name || `День ${i + 1}`,
+                      muscles: Array.from(new Set((s.blocks ?? []).map((b) => b.muscle).filter(Boolean))),
+                      sessionIdx: i,
+                    }));
+                  } else if (dir === 'pl' && program.pl) {
+                    // Свой ПЛ-цикл: `schedule` — линейный список сессий всех недель
+                    // (sessionIdx 0..N-1), поэтому `sessionIdx % 7` сталкивал дни и
+                    // карточка показывала «Сессия 36». Для custom-цикла расписание
+                    // берём из дней первой недели — как в редакторе и в экспорте.
+                    const plDays = program.pl.customWeeks?.[0]?.days ?? [];
+                    dayLabels = program.pl.customWeeks?.length
+                      ? plDays.map((d, i) => ({
+                          idx: d.dayOfWeek ?? trainingDayForIndex(i),
+                          label: d.name || `День ${i + 1}`,
+                          muscles: ['—'],
+                          sessionIdx: i,
+                        }))
+                      : (program.pl.schedule ?? []).map((s, i) => ({
+                          idx: s.dayOfWeek,
+                          label: s.sessionIdx != null ? `Сессия ${s.sessionIdx + 1}` : `День ${i + 1}`,
+                          muscles: ['—'],
+                        }));
+                  }
+                  const dayByDow: Record<
+                    number,
+                    { idx: number; label: string; muscles: string[]; sessionIdx?: number }
+                  > = {};
+                  dayLabels.forEach((d) => {
+                    dayByDow[d.idx % 7] = d;
+                  });
+                  const todayIdx = (new Date().getDay() + 6) % 7;
+                  const bbEditable = dir === 'bb' && !!(program.bb?.weeks?.[0]?.sessions ?? []).length;
+                  const bbSessions = bbEditable ? (program.bb?.weeks?.[0]?.sessions ?? []) : [];
+                  return (
+                    <div className="constructor-surface" style={{ ...CARD, padding: 10 }}>
+                      <div style={{ fontSize: 11, fontWeight: 800, color: ACCENT, marginBottom: 6 }}>
+                        🗓 Неделя — расписание
+                        <span style={{ fontSize: 11, color: DIM, marginLeft: 6, fontWeight: 500 }}>
+                          (по плану текущей редактируемой программы)
+                        </span>
+                        {bbEditable && (
+                          <button
+                            type="button"
+                            aria-label="Вернуть рекомендованные дни недели"
+                            title="Вернуть рекомендованные дни недели (Пн·Ср·Пт…) для всех сессий"
+                            onClick={resetScheduleRecommended}
+                            style={{
+                              ...BTN_GHOST,
+                              padding: '4px 8px',
+                              fontSize: 10,
+                              minHeight: 40,
+                              marginLeft: 6,
+                              borderColor: 'rgba(0,230,138,0.35)',
+                              color: ACCENT,
+                            }}
+                          >
+                            ⟳ По рекомендации
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(52px, 1fr))', gap: 4 }}
+                      >
+                        {WEEKDAYS.map((day, wi) => {
+                          const d = dayByDow[wi];
+                          const isToday = wi === todayIdx;
+                          const fill = d ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.02)';
+                          const isRec =
+                            bbEditable &&
+                            d?.sessionIdx != null &&
+                            sessionUsesRecommendedDay(bbSessions[d.sessionIdx], d.sessionIdx);
+                          const cellStyle: React.CSSProperties = {
+                            minHeight: 64,
+                            borderRadius: 6,
+                            padding: '6px 4px',
+                            background: fill,
+                            border: isToday
+                              ? '2px solid #00e68a'
+                              : d
+                                ? '1px solid rgba(0,230,138,0.25)'
+                                : '1px solid rgba(255,255,255,0.05)',
+                            textAlign: 'center',
+                            boxShadow: isToday ? '0 0 10px rgba(0,230,138,0.25)' : 'none',
+                          };
+                          const inner = (
+                            <>
+                              <div style={{ fontSize: 11, fontWeight: 700, color: d ? '#00e68a' : DIM }}>
+                                {day}
+                                {isRec ? '⭐' : ''}
+                                {isToday ? ' · сегодня' : ''}
+                              </div>
+                              {d ? (
+                                <>
+                                  <div style={{ fontSize: 10, color: DIM_STRONG, marginTop: 4, fontWeight: 600 }}>
+                                    {d.label}
+                                  </div>
+                                  <div style={{ fontSize: 10, color: DIM, marginTop: 2, lineHeight: 1.2 }}>
+                                    {d.muscles
+                                      .filter((m) => m !== '—')
+                                      .slice(0, 2)
+                                      .map((m, mi) => (
+                                        <span
+                                          key={mi}
+                                          style={{
+                                            display: 'inline-block',
+                                            padding: '2px 5px',
+                                            marginRight: 2,
+                                            borderRadius: 3,
+                                            fontSize: 10,
+                                            background: (groupColors[m] ?? '#888') + '20',
+                                            color: groupColors[m] ?? '#fff',
+                                          }}
+                                        >
+                                          {GROUP_RU[m] ?? m}
+                                        </span>
+                                      )) ?? null}
+                                  </div>
+                                </>
+                              ) : (
+                                <div style={{ fontSize: 10, color: DIM, marginTop: 12, fontStyle: 'italic' }}>
+                                  отдых
+                                </div>
+                              )}
+                            </>
+                          );
+                          if (!bbEditable) {
+                            return (
+                              <div key={wi} style={cellStyle}>
+                                {inner}
+                              </div>
+                            );
+                          }
+                          const isFree = !d;
+                          return (
+                            <button
+                              key={wi}
+                              type="button"
+                              className="editor-schedule-cell"
+                              aria-label={isFree ? `Назначить тренировку на ${day}` : `Сменить день: ${d!.label}`}
+                              title={isFree ? 'Назначить тренировку на этот день' : 'Изменить день этой тренировки'}
+                              onClick={() =>
+                                setSchedulePick(
+                                  isFree
+                                    ? { kind: 'assign', day: wi }
+                                    : { kind: 'move', sessionIdx: d!.sessionIdx!, day: wi },
+                                )
+                              }
+                              style={{
+                                ...cellStyle,
+                                display: 'block',
+                                width: '100%',
+                                font: 'inherit',
+                                color: 'inherit',
+                                cursor: 'pointer',
+                                margin: 0,
+                              }}
+                            >
+                              {inner}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div style={{ fontSize: 10, color: DIM, marginTop: 6, fontStyle: 'italic' }}>
+                        {bbEditable
+                          ? 'Нажмите на день, чтобы перенести тренировку или назначить её на свободный день. ⭐ — рекомендованный день (Пн·Ср·Пт…). Изменение применяется ко всем неделям программы.'
+                          : 'Шаблон недели повторяется для всех мезоциклов. Делод-недели должны быть явно отмечены флагом «deload» в структуре.'}
+                      </div>
+                    </div>
+                  );
+                })()}
+
+              {/* Попап карточки «🗓 Неделя — расписание» (BB): смена/назначение дня недели */}
+              {schedulePick &&
+                dir === 'bb' &&
+                program.bb?.weeks?.[0]?.sessions &&
+                (() => {
+                  const w0 = program.bb!.weeks[0]!;
+                  const sessions = w0.sessions;
+                  const { day } = schedulePick;
+                  const closeBtnStyle: React.CSSProperties = {
+                    ...BTN_GHOST,
+                    marginTop: 8,
+                    width: '100%',
+                    fontSize: 11,
+                    minHeight: 44,
+                  };
+                  return (
+                    <TrainingModal
+                      title={
+                        schedulePick.kind === 'move'
+                          ? `📅 День: ${sessions[schedulePick.sessionIdx]?.name || `День ${schedulePick.sessionIdx + 1}`}`
+                          : `📅 Назначить на ${TRAINING_DAY_NAMES[day]}`
+                      }
+                      onClose={() => setSchedulePick(null)}
+                    >
+                      {schedulePick.kind === 'move' ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
+                            Выберите день недели. ⭐ — рекомендованный для этой сессии; занятые дни недоступны.
+                          </div>
+                          {TRAINING_DAY_NAMES.map((d, di) => {
+                            const si = schedulePick.sessionIdx;
+                            const isSel = di === day;
+                            const isOcc = sessions.some((s, i) => i !== si && sessionDayOfWeek(s, i) === di);
+                            const isRec = trainingDayForIndex(si) === di;
+                            return (
+                              <button
+                                key={di}
+                                type="button"
+                                className="editor-chip"
+                                disabled={isOcc}
+                                aria-label={`Перенести на ${d}`}
+                                onClick={() => {
+                                  setWeekSessionDay(si, di);
+                                  setSchedulePick(null);
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  width: '100%',
+                                  padding: '10px 12px',
+                                  borderRadius: 10,
+                                  cursor: isOcc ? 'not-allowed' : 'pointer',
+                                  textAlign: 'left',
+                                  fontSize: 11,
+                                  fontWeight: isSel ? 700 : 400,
+                                  background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
+                                  border: isSel ? '1px solid rgba(0,230,138,0.3)' : '1px solid rgba(255,255,255,0.06)',
+                                  color: isSel ? ACCENT : isOcc ? '#fff' : '#fff',
+                                  minHeight: 44,
+                                }}
+                              >
+                                <span>
+                                  {d}
+                                  {isRec ? ' ⭐ рекомендованный' : ''}
+                                  {isOcc ? ' · занято' : ''}
+                                </span>
+                                {isSel && <span style={{ fontSize: 10 }}>✓</span>}
+                              </button>
+                            );
+                          })}
+                          <button type="button" onClick={() => setSchedulePick(null)} style={closeBtnStyle}>
+                            Закрыть
+                          </button>
+                        </div>
+                      ) : (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                          <div style={{ fontSize: 10, color: DIM, marginBottom: 2 }}>
+                            День {TRAINING_DAY_NAMES[day]} свободен. Выберите, какую тренировку назначить на него:
+                          </div>
+                          {sessions.map((s, si) => {
+                            const cur = sessionDayOfWeek(s, si);
+                            if (cur === day) return null;
+                            return (
+                              <button
+                                key={si}
+                                type="button"
+                                className="editor-chip"
+                                aria-label={`Перенести на ${TRAINING_DAY_NAMES[day]}: ${s.name || `День ${si + 1}`}`}
+                                onClick={() => {
+                                  setWeekSessionDay(si, day);
+                                  setSchedulePick(null);
+                                }}
+                                style={{
+                                  display: 'flex',
+                                  justifyContent: 'space-between',
+                                  alignItems: 'center',
+                                  width: '100%',
+                                  padding: '10px 12px',
+                                  borderRadius: 10,
+                                  cursor: 'pointer',
+                                  textAlign: 'left',
+                                  fontSize: 11,
+                                  background: 'rgba(255,255,255,0.03)',
+                                  border: '1px solid rgba(255,255,255,0.06)',
+                                  color: '#fff',
+                                  minHeight: 44,
+                                }}
+                              >
+                                <span>
+                                  {si + 1}. {s.name || `День ${si + 1}`}
+                                </span>
+                                <span style={{ fontSize: 10, color: DIM }}>
+                                  {TRAINING_DAY_NAMES[cur]} → {TRAINING_DAY_NAMES[day]}
+                                </span>
+                              </button>
+                            );
+                          })}
+                          {sessions.length === 0 && (
+                            <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>
+                              В неделе нет тренировочных дней — добавьте их в редакторе ниже («Как собрать программу»).
+                            </div>
+                          )}
+                          {sessions.length > 0 && sessions.every((s, si) => sessionDayOfWeek(s, si) === day) && (
+                            <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>
+                              Все тренировки недели уже назначены на этот день.
+                            </div>
+                          )}
+                          <button type="button" onClick={() => setSchedulePick(null)} style={closeBtnStyle}>
+                            Закрыть
+                          </button>
+                        </div>
+                      )}
+                    </TrainingModal>
+                  );
+                })()}
+            </>
+          )}
+        </>
+      )}
 
       {/* V3: compact dashboard — сигналы плана, привязаны к execWeek (шаг «📊 Анализ» в pro-режиме) */}
       {isPro && estep === 'analysis' && (
-      <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
-        <RirWaveChart program={program} />
-        {dir === 'bb' && program.bb && program.bb.weeks.length > 0 && (
-          <ProgramTimeline program={program} selectedWeek={execWeek - 1} onSelectWeek={(wi) => setExecWeek(wi + 1)} />
-        )}
-        <QualityScorePanel program={program} level={program.meta.level} tprofile={tprofile} labMrvMult={labAdjust.mrvMultiplier} />
-      </div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
+          <RirWaveChart program={program} />
+          {dir === 'bb' && program.bb && program.bb.weeks.length > 0 && (
+            <ProgramTimeline program={program} selectedWeek={execWeek - 1} onSelectWeek={(wi) => setExecWeek(wi + 1)} />
+          )}
+          <QualityScorePanel
+            program={program}
+            level={program.meta.level}
+            tprofile={tprofile}
+            labMrvMult={labAdjust.mrvMultiplier}
+          />
+        </div>
       )}
       {estep === 'weeks' && dir === 'bb' && (
         <>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📊 Статистика плана</span>
-          <span style={{ fontSize: 10, color: DIM }}>Объём, RIR и нагрузка по неделям</span>
-        </div>
-        <PlanStatsPanel program={program} execWeek={execWeek} onCourse={tprofile.onCourse ?? false} />
-        {/* Live-качество — в шаге Недели для всех режимов (раньше только в Анализе pro) */}
-        <QualityScorePanel program={program} level={program.meta.level} tprofile={tprofile} labMrvMult={labAdjust.mrvMultiplier} />
-        {/* Compact фикс объёма — 1 клик, доступен всем (standard тоже) — недобор и перегруз */}
-        {(() => {
-          try {
-            const q = computePlanQualityFor(program, program.meta.level, { onCourse: explicitOnCourseFor(tprofile), peds: tprofile.bbPeds, pedDoses: tprofile.pedDoses, courseIntensity: tprofile.courseIntensity ?? 'moderate', labMult: labAdjust.mrvMultiplier });
-            const lows = q.perMuscle.filter(m => m.status === 'low').slice(0, 2);
-            const overs = q.perMuscle.filter(m => m.status === 'over').slice(0, 2);
-            if (lows.length === 0 && overs.length === 0) return null;
-            const prof = loadTrainingProfile();
-            const addFor = (muscle: string) => {
-              if (!program.bb?.weeks[0]?.sessions?.length) return;
-              const w0 = program.bb.weeks[0] as any;
-              let targetIdx = 0; let minSets = Infinity;
-              for (let i = 0; i < w0.sessions.length; i++) {
-                const cnt = (w0.sessions[i].blocks as any[]).filter((b:any)=> b.muscle===muscle).reduce((s:number,b:any)=> s + (b.sets?.length||0),0);
-                if (cnt < minSets) { minSets = cnt; targetIdx = i; }
-              }
-              const exs = suggestExercisesForGroup(muscle, program.meta.level, 1, (prof.equipment ?? []) as any, [], [], (prof as any).avoidAxialLoad ?? false, (prof.favoriteExercises ?? []) as any, (prof.excludedExercises ?? []) as any);
-              const w = (prof.workMax ?? {} as any)[muscle] ?? 40;
-              const sets = makeSetsFromTemplate(muscleAwareSets(muscle, program.meta.level) as any, w);
-              const nb: any = { id: newId('blk'), type: 'accessory' as const, exerciseName: exs[0]?.name ?? '', muscle, role: 'accessory' as const, sets: sets.length ? sets : [{ reps: 10, rir: 2, weight: w, restSec: 90 }] };
-              const updated: any = { ...program, bb: { ...program.bb!, weeks: (program.bb!.weeks as any).map((wk: any, wi: number) => wi === 0 ? { ...wk, sessions: wk.sessions.map((s: any, si: number) => si === targetIdx ? { ...s, blocks: [...s.blocks, nb] } : s) } : wk) } };
-              onChange(updated);
-              showToast('➕ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx+1} · ` + (exs[0]?.name ?? 'упражнение'));
-            };
-            const removeFor = (muscle: string) => {
-              if (!program.bb?.weeks[0]?.sessions?.length) return;
-              const w0 = program.bb.weeks[0] as any;
-              let targetIdx = -1; let maxSets = 0;
-              for (let i = 0; i < w0.sessions.length; i++) {
-                const cnt = (w0.sessions[i].blocks as any[]).filter((b:any)=> b.muscle===muscle).reduce((s:number,b:any)=> s + (b.sets?.length||0),0);
-                if (cnt > maxSets) { maxSets = cnt; targetIdx = i; }
-              }
-              if (targetIdx < 0 || maxSets===0) return;
-              const s0 = w0.sessions[targetIdx];
-              const idx = [...s0.blocks].map((b:any,i:number)=> ({ b, i })).filter((x:any)=> x.b.muscle===muscle).pop()?.i;
-              if (idx == null) return;
-              const blk = s0.blocks[idx];
-              let newBlocks;
-              if (blk.sets.length > 1) newBlocks = s0.blocks.map((b:any,i:number)=> i===idx ? { ...b, sets: b.sets.slice(0,-1)} : b);
-              else newBlocks = s0.blocks.filter((_:any,i:number)=> i!==idx);
-              const updated: any = { ...program, bb: { ...program.bb!, weeks: program.bb!.weeks.map((wk:any, wi:number)=> wi===0 ? { ...wk, sessions: wk.sessions.map((s:any, si:number)=> si===targetIdx ? { ...s, blocks: newBlocks} : s)} : wk) } };
-              onChange(updated);
-              showToast('➖ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx+1} · −1 сет`);
-            };
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📊 Статистика плана</span>
+            <span style={{ fontSize: 10, color: DIM }}>Объём, RIR и нагрузка по неделям</span>
+          </div>
+          <PlanStatsPanel program={program} execWeek={execWeek} onCourse={tprofile.onCourse ?? false} />
+          {/* Live-качество — в шаге Недели для всех режимов (раньше только в Анализе pro) */}
+          <QualityScorePanel
+            program={program}
+            level={program.meta.level}
+            tprofile={tprofile}
+            labMrvMult={labAdjust.mrvMultiplier}
+          />
+          {/* Compact фикс объёма — 1 клик, доступен всем (standard тоже) — недобор и перегруз */}
+          {(() => {
+            try {
+              const q = computePlanQualityFor(program, program.meta.level, {
+                onCourse: explicitOnCourseFor(tprofile),
+                peds: tprofile.bbPeds,
+                pedDoses: tprofile.pedDoses,
+                courseIntensity: tprofile.courseIntensity ?? 'moderate',
+                labMult: labAdjust.mrvMultiplier,
+              });
+              const lows = q.perMuscle.filter((m) => m.status === 'low').slice(0, 2);
+              const overs = q.perMuscle.filter((m) => m.status === 'over').slice(0, 2);
+              if (lows.length === 0 && overs.length === 0) return null;
+              const prof = loadTrainingProfile();
+              const addFor = (muscle: string) => {
+                if (!program.bb?.weeks[0]?.sessions?.length) return;
+                const w0 = program.bb.weeks[0] as any;
+                let targetIdx = 0;
+                let minSets = Infinity;
+                for (let i = 0; i < w0.sessions.length; i++) {
+                  const cnt = (w0.sessions[i].blocks as any[])
+                    .filter((b: any) => b.muscle === muscle)
+                    .reduce((s: number, b: any) => s + (b.sets?.length || 0), 0);
+                  if (cnt < minSets) {
+                    minSets = cnt;
+                    targetIdx = i;
+                  }
+                }
+                const exs = suggestExercisesForGroup(
+                  muscle,
+                  program.meta.level,
+                  1,
+                  (prof.equipment ?? []) as any,
+                  [],
+                  [],
+                  (prof as any).avoidAxialLoad ?? false,
+                  (prof.favoriteExercises ?? []) as any,
+                  (prof.excludedExercises ?? []) as any,
+                );
+                const w = (prof.workMax ?? ({} as any))[muscle] ?? 40;
+                const sets = makeSetsFromTemplate(muscleAwareSets(muscle, program.meta.level) as any, w);
+                const nb: any = {
+                  id: newId('blk'),
+                  type: 'accessory' as const,
+                  exerciseName: exs[0]?.name ?? '',
+                  muscle,
+                  role: 'accessory' as const,
+                  sets: sets.length ? sets : [{ reps: 10, rir: 2, weight: w, restSec: 90 }],
+                };
+                const updated: any = {
+                  ...program,
+                  bb: {
+                    ...program.bb!,
+                    weeks: (program.bb!.weeks as any).map((wk: any, wi: number) =>
+                      wi === 0
+                        ? {
+                            ...wk,
+                            sessions: wk.sessions.map((s: any, si: number) =>
+                              si === targetIdx ? { ...s, blocks: [...s.blocks, nb] } : s,
+                            ),
+                          }
+                        : wk,
+                    ),
+                  },
+                };
+                onChange(updated);
+                showToast(
+                  '➕ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · ` + (exs[0]?.name ?? 'упражнение'),
+                );
+              };
+              const removeFor = (muscle: string) => {
+                if (!program.bb?.weeks[0]?.sessions?.length) return;
+                const w0 = program.bb.weeks[0] as any;
+                let targetIdx = -1;
+                let maxSets = 0;
+                for (let i = 0; i < w0.sessions.length; i++) {
+                  const cnt = (w0.sessions[i].blocks as any[])
+                    .filter((b: any) => b.muscle === muscle)
+                    .reduce((s: number, b: any) => s + (b.sets?.length || 0), 0);
+                  if (cnt > maxSets) {
+                    maxSets = cnt;
+                    targetIdx = i;
+                  }
+                }
+                if (targetIdx < 0 || maxSets === 0) return;
+                const s0 = w0.sessions[targetIdx];
+                const idx = [...s0.blocks]
+                  .map((b: any, i: number) => ({ b, i }))
+                  .filter((x: any) => x.b.muscle === muscle)
+                  .pop()?.i;
+                if (idx == null) return;
+                const blk = s0.blocks[idx];
+                let newBlocks;
+                if (blk.sets.length > 1)
+                  newBlocks = s0.blocks.map((b: any, i: number) =>
+                    i === idx ? { ...b, sets: b.sets.slice(0, -1) } : b,
+                  );
+                else newBlocks = s0.blocks.filter((_: any, i: number) => i !== idx);
+                const updated: any = {
+                  ...program,
+                  bb: {
+                    ...program.bb!,
+                    weeks: program.bb!.weeks.map((wk: any, wi: number) =>
+                      wi === 0
+                        ? {
+                            ...wk,
+                            sessions: wk.sessions.map((s: any, si: number) =>
+                              si === targetIdx ? { ...s, blocks: newBlocks } : s,
+                            ),
+                          }
+                        : wk,
+                    ),
+                  },
+                };
+                onChange(updated);
+                showToast('➖ ' + (GROUP_RU[muscle] ?? muscle) + ` → день ${targetIdx + 1} · −1 сет`);
+              };
+              return (
+                <div
+                  className="editor-volfix"
+                  style={{
+                    ...CARD,
+                    padding: 10,
+                    borderLeft: `3px solid ${overs.length ? '#ef4444' : '#3b82f6'}`,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ fontSize: 11, fontWeight: 800, color: overs.length ? '#ef4444' : '#3b82f6' }}>
+                    {overs.length ? '⚠ Быстрый фикс объёма' : '⬇ Быстрый фикс объёма'} — 1 клик
+                  </div>
+                  {lows.length > 0 && (
+                    <>
+                      <div style={{ fontSize: 10, color: DIM }}>Недобор до MEV:</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {lows.map((l) => (
+                          <button
+                            key={l.muscle}
+                            onClick={() => addFor(l.muscle)}
+                            style={{
+                              ...BTN_GHOST,
+                              padding: '6px 10px',
+                              fontSize: 11,
+                              minHeight: 36,
+                              borderColor: 'rgba(59,130,246,0.3)',
+                              color: '#60a5fa',
+                            }}
+                          >
+                            + {GROUP_RU[l.muscle] ?? l.muscle} ({l.avgSets}/{l.mev})
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  {overs.length > 0 && (
+                    <>
+                      <div style={{ fontSize: 10, color: DIM, marginTop: lows.length ? 4 : 0 }}>Перегруз &gt; MRV:</div>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
+                        {overs.map((o) => (
+                          <button
+                            key={o.muscle}
+                            onClick={() => removeFor(o.muscle)}
+                            style={{
+                              ...BTN_GHOST,
+                              padding: '6px 10px',
+                              fontSize: 11,
+                              minHeight: 36,
+                              borderColor: 'rgba(239,68,68,0.3)',
+                              color: '#ef4444',
+                            }}
+                          >
+                            − {GROUP_RU[o.muscle] ?? o.muscle} ({o.peakSets}/{o.mrv})
+                          </button>
+                        ))}
+                      </div>
+                    </>
+                  )}
+                  <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>
+                    Оценка: {q.score}/100 {q.grade} · стандарт — без тренеров
+                  </div>
+                </div>
+              );
+            } catch {
+              return null;
+            }
+          })()}
+          {/* Подсказка несовпадения meta.daysPerWeek vs неделя */}
+          {(() => {
+            const actual = program.bb?.weeks[0]?.sessions.length ?? 0;
+            const expected = program.meta.daysPerWeek;
+            if (!actual || actual === expected) return null;
             return (
-              <div className="editor-volfix" style={{ ...CARD, padding: 10, borderLeft: `3px solid ${overs.length ? '#ef4444' : '#3b82f6'}`, display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ fontSize: 11, fontWeight: 800, color: overs.length ? '#ef4444' : '#3b82f6' }}>{overs.length ? '⚠ Быстрый фикс объёма' : '⬇ Быстрый фикс объёма'} — 1 клик</div>
-                {lows.length > 0 && <><div style={{ fontSize: 10, color: DIM }}>Недобор до MEV:</div><div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{lows.map(l => (<button key={l.muscle} onClick={() => addFor(l.muscle)} style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 36, borderColor: 'rgba(59,130,246,0.3)', color: '#60a5fa' }}>+ {GROUP_RU[l.muscle] ?? l.muscle} ({l.avgSets}/{l.mev})</button>))}</div></>}
-                {overs.length > 0 && <><div style={{ fontSize: 10, color: DIM, marginTop: lows.length ? 4 : 0 }}>Перегруз &gt; MRV:</div><div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>{overs.map(o => (<button key={o.muscle} onClick={() => removeFor(o.muscle)} style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 36, borderColor: 'rgba(239,68,68,0.3)', color: '#ef4444' }}>− {GROUP_RU[o.muscle] ?? o.muscle} ({o.peakSets}/{o.mrv})</button>))}</div></>}
-                <div style={{ fontSize: 10, color: DIM, fontStyle: 'italic' }}>Оценка: {q.score}/100 {q.grade} · стандарт — без тренеров</div>
+              <div
+                style={{
+                  ...CARD,
+                  padding: 10,
+                  borderLeft: '3px solid #f59e0b',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                  ⚠ Дней {expected} ↔ в неделе {actual}
+                </span>
+                <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
+                  Нажмите чтобы выровнять недели под настройку (лишние дни с контентом спросят подтверждение)
+                </span>
+                <button
+                  className="editor-inline-cta"
+                  style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 32 }}
+                  onClick={async () => {
+                    const w = program.bb!.weeks;
+                    const willDelete =
+                      expected < actual &&
+                      w.some((week) =>
+                        week.sessions
+                          .slice(expected)
+                          .some((s) => (s.blocks ?? []).some((b) => b.exerciseName && b.exerciseName.trim())),
+                      );
+                    if (willDelete) {
+                      const ok = await confirm({
+                        title: `Выровнять до ${expected}д/нед?`,
+                        message: `Лишние дни с упражнениями будут удалены во всех неделях.`,
+                        confirmLabel: 'Выровнять',
+                        danger: true,
+                      });
+                      if (!ok) return;
+                    }
+                    const updated = w.map((week) => ({
+                      ...week,
+                      sessions: resizeTrainingSessions(week.sessions, expected, week.deload),
+                    }));
+                    update({ bb: { ...program.bb!, weeks: updated as any } });
+                    showToast('✓ Выровнено: ' + expected + 'д/нед');
+                  }}
+                >
+                  ↔ Выровнять
+                </button>
               </div>
             );
-          } catch { return null; }
-        })()}
-        {/* Подсказка несовпадения meta.daysPerWeek vs неделя */}
-        {(() => {
-          const actual = program.bb?.weeks[0]?.sessions.length ?? 0;
-          const expected = program.meta.daysPerWeek;
-          if (!actual || actual === expected) return null;
-          return (
-            <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>⚠ Дней {expected} ↔ в неделе {actual}</span>
-              <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>Нажмите чтобы выровнять недели под настройку (лишние дни с контентом спросят подтверждение)</span>
-               <button className="editor-inline-cta" style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 32 }} onClick={async () => {
-                const w = program.bb!.weeks;
-                const willDelete = expected < actual && w.some(week => week.sessions.slice(expected).some(s=> (s.blocks??[]).some(b=> b.exerciseName && b.exerciseName.trim())));
-                if (willDelete) {
-                  const ok = await confirm({ title: `Выровнять до ${expected}д/нед?`, message: `Лишние дни с упражнениями будут удалены во всех неделях.`, confirmLabel: 'Выровнять', danger: true });
-                  if (!ok) return;
-                }
-                const updated = w.map(week => ({ ...week, sessions: resizeTrainingSessions(week.sessions, expected, week.deload) }));
-                update({ bb: { ...program.bb!, weeks: updated as any }});
-                showToast('✓ Выровнено: ' + expected + 'д/нед');
-              }}>↔ Выровнять</button>
-            </div>
-          );
-        })()}
-        <QualityChecklistCard program={program} onChange={onChange as any} showToast={showToast} tprofile={tprofile} labMrv={labAdjust.mrvMultiplier} />
+          })()}
+          <QualityChecklistCard
+            program={program}
+            onChange={onChange as any}
+            showToast={showToast}
+            tprofile={tprofile}
+            labMrv={labAdjust.mrvMultiplier}
+          />
         </>
       )}
       {estep === 'weeks' && dir === 'pl' && program.pl && (
-        <><QualityScorePanel program={program} level={program.meta.level} tprofile={tprofile} labMrvMult={labAdjust.mrvMultiplier} /><QualityChecklistCard program={program} onChange={onChange as any} showToast={showToast} tprofile={tprofile} labMrv={labAdjust.mrvMultiplier} /></>
+        <>
+          <QualityScorePanel
+            program={program}
+            level={program.meta.level}
+            tprofile={tprofile}
+            labMrvMult={labAdjust.mrvMultiplier}
+          />
+          <QualityChecklistCard
+            program={program}
+            onChange={onChange as any}
+            showToast={showToast}
+            tprofile={tprofile}
+            labMrv={labAdjust.mrvMultiplier}
+          />
+        </>
       )}
       {estep === 'weeks' && dir === 'hybrid' && program.hybrid && (
-        <><QualityScorePanel program={program} level={program.meta.level} tprofile={tprofile} labMrvMult={labAdjust.mrvMultiplier} /><QualityChecklistCard program={program} onChange={onChange as any} showToast={showToast} tprofile={tprofile} labMrv={labAdjust.mrvMultiplier} /></>
+        <>
+          <QualityScorePanel
+            program={program}
+            level={program.meta.level}
+            tprofile={tprofile}
+            labMrvMult={labAdjust.mrvMultiplier}
+          />
+          <QualityChecklistCard
+            program={program}
+            onChange={onChange as any}
+            showToast={showToast}
+            tprofile={tprofile}
+            labMrv={labAdjust.mrvMultiplier}
+          />
+        </>
       )}
-
 
       {/* 🧭 Конструктивный помощник — следующий шаг (1 клик до качества) */}
       {estep === 'weeks' && (
-        <div style={{ ...CARD, padding: 12, borderLeft: '3px solid #00e68a', background: 'linear-gradient(180deg, rgba(0,230,138,0.08), rgba(255,255,255,0.02))', display: 'flex', flexDirection: 'column', gap: 8 }}>
+        <div
+          style={{
+            ...CARD,
+            padding: 12,
+            borderLeft: '3px solid #00e68a',
+            background: 'linear-gradient(180deg, rgba(0,230,138,0.08), rgba(255,255,255,0.02))',
+            display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <span style={{ fontSize: 12, fontWeight: 850, color: '#00e68a' }}>🧭 Что дальше?</span>
-            <span style={{ fontSize: 10, color: DIM, background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.14)', borderRadius: 20, padding: '2px 7px' }}>1 клик до качества</span>
-            <span style={{ marginLeft: 'auto', fontSize: 10, color: DIM }}>{(program.bb?.weeks ?? program.arm?.weeks ?? []).length} нед · {(program.bb?.weeks ?? program.arm?.weeks)?.[0]?.sessions.length ?? program.meta.daysPerWeek} дн</span>
+            <span
+              style={{
+                fontSize: 10,
+                color: DIM,
+                background: 'rgba(0,230,138,0.08)',
+                border: '1px solid rgba(0,230,138,0.14)',
+                borderRadius: 20,
+                padding: '2px 7px',
+              }}
+            >
+              1 клик до качества
+            </span>
+            <span style={{ marginLeft: 'auto', fontSize: 10, color: DIM }}>
+              {(program.bb?.weeks ?? program.arm?.weeks ?? []).length} нед ·{' '}
+              {(program.bb?.weeks ?? program.arm?.weeks)?.[0]?.sessions.length ?? program.meta.daysPerWeek} дн
+            </span>
           </div>
           {(() => {
             const titleOk = !!(program.meta.title && program.meta.title.trim().length >= 3);
             const guideWeeks = program.bb?.weeks ?? program.arm?.weeks ?? [];
             const hasWeeks = guideWeeks.length > 0;
-            const hasEmptySession = !!guideWeeks.some(w => w.sessions.some(s => !(s.blocks??[]).some(b=> b.exerciseName?.trim())));
+            const hasEmptySession = !!guideWeeks.some((w) =>
+              w.sessions.some((s) => !(s.blocks ?? []).some((b) => b.exerciseName?.trim())),
+            );
             const daysMismatch = !!(guideWeeks[0] && guideWeeks[0].sessions.length !== program.meta.daysPerWeek);
             let q: any = null;
             if (dir === 'bb') {
-              try { q = computePlanQualityFor(program, program.meta.level, { onCourse: explicitOnCourseFor(tprofile), peds: tprofile.bbPeds, pedDoses: tprofile.pedDoses, courseIntensity: tprofile.courseIntensity ?? 'moderate', labMult: labAdjust.mrvMultiplier }); } catch {}
+              try {
+                q = computePlanQualityFor(program, program.meta.level, {
+                  onCourse: explicitOnCourseFor(tprofile),
+                  peds: tprofile.bbPeds,
+                  pedDoses: tprofile.pedDoses,
+                  courseIntensity: tprofile.courseIntensity ?? 'moderate',
+                  labMult: labAdjust.mrvMultiplier,
+                });
+              } catch {}
             }
-            const lows = q?.perMuscle?.filter((m:any)=> m.status==='low') ?? [];
-            const overs = q?.perMuscle?.filter((m:any)=> m.status==='over') ?? [];
-            const hasDeload = !!guideWeeks.some(w=> w.deload);
+            const lows = q?.perMuscle?.filter((m: any) => m.status === 'low') ?? [];
+            const overs = q?.perMuscle?.filter((m: any) => m.status === 'over') ?? [];
+            const hasDeload = !!guideWeeks.some((w) => w.deload);
             const needDeload = program.meta.weeks >= 6 && !hasDeload;
-            let step: { icon:string; title:string; desc:string; btn:string; action:()=>void; color:string } | null = null;
-            if (!titleOk) step = { icon: '✏️', title: 'Добавьте название', desc: 'Без названия Итог не будет качественным — 3+ символов.', color: '#ef4444', btn: 'К параметрам →', action: ()=>{ setEstep('params'); scrollEditorTop(); } };
-            else if (!hasWeeks) step = { icon: '🗓', title: 'Создайте недели', desc: 'Добавьте недели и дни — каркас программы.', color: '#3b82f6', btn: 'К параметрам →', action: ()=>{ setEstep('params'); scrollEditorTop(); } };
-            else if (hasEmptySession) step = { icon: '⚡', title: 'Заполните пустые тренировки', desc: 'Есть дни без упражнений — 1 клик по «Заполнить пустые» добавит базу под ваш зал.', color: '#f59e0b', btn: 'К упражнениям ↓', action: ()=> window.scrollTo({top: document.body.scrollHeight, behavior:'smooth'}) };
-            else if (daysMismatch) step = { icon: '⚖️', title: 'Выровняйте дни', desc: `meta ${program.meta.daysPerWeek}д ↔ в неделе ${guideWeeks[0]?.sessions.length}д — нажмите Выровнять.`, color: '#f59e0b', btn: 'Выровнять', action: ()=>{ try{ const ndays=program.meta.daysPerWeek; if (dir === 'arm' && program.arm) { update({ arm: { ...program.arm, weeks: program.arm.weeks.map(w=> ({...w, sessions: w.sessions.slice(0, ndays)})) } }); } else { update({ bb: { ...program.bb!, weeks: program.bb!.weeks.map(w=> ({...w, sessions: w.sessions.slice(0, ndays)})) }}); } showToast('⚖️ Дни выровнены'); }catch{} } };
-            else if (lows.length>0) step = { icon: '⬇️', title: `Недобор: ${lows.slice(0,2).map((l:any)=> GROUP_RU[l.muscle] ?? l.muscle).join(', ')}`, desc: `MEV не достигнут — добавим 1 сет для ${GROUP_RU[lows[0].muscle] ?? lows[0].muscle}. Score ${q?.score??'—'}/100.`, color: '#3b82f6', btn: '+ Добавить сет', action: ()=>{ try{
-                  const mus = lows[0].muscle;
-                  const prof = (()=>{ try{return loadTrainingProfile();}catch{return {} as any;}})();
-                  const exs = suggestExercisesForGroup(mus, program.meta.level, 1, prof.equipment??[], prof.weakPoints??[], [], false, prof.favoriteExercises??[], prof.excludedExercises??[]);
-                  const ex = exs[0];
-                  const widx = 0; const sidx = 0;
-                  const weeks = program.bb!.weeks.map((w,wi)=> wi!==widx? w : {...w, sessions: w.sessions.map((s,si)=> si!==sidx? s : {...s, blocks: [...s.blocks, { id: newId('blk'), exerciseName: ex?.name ?? mus, muscle: mus, type: (ex?.type==='compound'?'compound':'accessory') as any, role: (ex?.type==='compound'?'primary':'accessory') as any, sets: [{reps: 10, rir: 2, weight: 40}] }]})});
-                  update({ bb: {...program.bb!, weeks}}); showToast('⬇️ + сет для '+(GROUP_RU[mus]??mus));
-                }catch{} } };
-            else if (overs.length>0) step = { icon: '⚠️', title: `Перегруз: ${overs.slice(0,2).map((o:any)=> GROUP_RU[o.muscle] ?? o.muscle).join(', ')}`, desc: `> MRV — снимем 1 сет у ${GROUP_RU[overs[0].muscle] ?? overs[0].muscle}.`, color: '#ef4444', btn: 'Снять сет', action: ()=>{ try{
-                  const mus = overs[0].muscle;
-                  const weeks = program.bb!.weeks.map(w=> ({...w, sessions: w.sessions.map(s=> ({...s, blocks: s.blocks.map(b=> b.muscle===mus ? {...b, sets: b.sets.slice(0, Math.max(1,b.sets.length-1))}: b ).filter(b=> b.sets.length>0)}))}));
-                  update({ bb: {...program.bb!, weeks}}); showToast('⚠️ − сет для '+(GROUP_RU[mus]??mus));
-                }catch{} } };
-            else if (needDeload) step = { icon: '🔄', title: 'Добавьте делод', desc: `${program.meta.weeks} нед без делода — каждая 4-я нед −30% объёма.`, color: '#f59e0b', btn: 'К неделям', action: ()=>{} };
-            else step = { icon: '✅', title: 'Готово к Итогу', desc: `Score ${q?.score ?? '—'}/100 ${q?.grade ?? ''} · можно сохранять.`, color: '#22c55e', btn: 'Далее: Итог →', action: ()=> onNext?.() };
+            let step: {
+              icon: string;
+              title: string;
+              desc: string;
+              btn: string;
+              action: () => void;
+              color: string;
+            } | null = null;
+            if (!titleOk)
+              step = {
+                icon: '✏️',
+                title: 'Добавьте название',
+                desc: 'Без названия Итог не будет качественным — 3+ символов.',
+                color: '#ef4444',
+                btn: 'К параметрам →',
+                action: () => {
+                  setEstep('params');
+                  scrollEditorTop();
+                },
+              };
+            else if (!hasWeeks)
+              step = {
+                icon: '🗓',
+                title: 'Создайте недели',
+                desc: 'Добавьте недели и дни — каркас программы.',
+                color: '#3b82f6',
+                btn: 'К параметрам →',
+                action: () => {
+                  setEstep('params');
+                  scrollEditorTop();
+                },
+              };
+            else if (hasEmptySession)
+              step = {
+                icon: '⚡',
+                title: 'Заполните пустые тренировки',
+                desc: 'Есть дни без упражнений — 1 клик по «Заполнить пустые» добавит базу под ваш зал.',
+                color: '#f59e0b',
+                btn: 'К упражнениям ↓',
+                action: () => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' }),
+              };
+            else if (daysMismatch)
+              step = {
+                icon: '⚖️',
+                title: 'Выровняйте дни',
+                desc: `meta ${program.meta.daysPerWeek}д ↔ в неделе ${guideWeeks[0]?.sessions.length}д — нажмите Выровнять.`,
+                color: '#f59e0b',
+                btn: 'Выровнять',
+                action: () => {
+                  try {
+                    const ndays = program.meta.daysPerWeek;
+                    if (dir === 'arm' && program.arm) {
+                      update({
+                        arm: {
+                          ...program.arm,
+                          weeks: program.arm.weeks.map((w) => ({ ...w, sessions: w.sessions.slice(0, ndays) })),
+                        },
+                      });
+                    } else {
+                      update({
+                        bb: {
+                          ...program.bb!,
+                          weeks: program.bb!.weeks.map((w) => ({ ...w, sessions: w.sessions.slice(0, ndays) })),
+                        },
+                      });
+                    }
+                    showToast('⚖️ Дни выровнены');
+                  } catch {}
+                },
+              };
+            else if (lows.length > 0)
+              step = {
+                icon: '⬇️',
+                title: `Недобор: ${lows
+                  .slice(0, 2)
+                  .map((l: any) => GROUP_RU[l.muscle] ?? l.muscle)
+                  .join(', ')}`,
+                desc: `MEV не достигнут — добавим 1 сет для ${GROUP_RU[lows[0].muscle] ?? lows[0].muscle}. Score ${q?.score ?? '—'}/100.`,
+                color: '#3b82f6',
+                btn: '+ Добавить сет',
+                action: () => {
+                  try {
+                    const mus = lows[0].muscle;
+                    const prof = (() => {
+                      try {
+                        return loadTrainingProfile();
+                      } catch {
+                        return {} as any;
+                      }
+                    })();
+                    const exs = suggestExercisesForGroup(
+                      mus,
+                      program.meta.level,
+                      1,
+                      prof.equipment ?? [],
+                      prof.weakPoints ?? [],
+                      [],
+                      false,
+                      prof.favoriteExercises ?? [],
+                      prof.excludedExercises ?? [],
+                    );
+                    const ex = exs[0];
+                    const widx = 0;
+                    const sidx = 0;
+                    const weeks = program.bb!.weeks.map((w, wi) =>
+                      wi !== widx
+                        ? w
+                        : {
+                            ...w,
+                            sessions: w.sessions.map((s, si) =>
+                              si !== sidx
+                                ? s
+                                : {
+                                    ...s,
+                                    blocks: [
+                                      ...s.blocks,
+                                      {
+                                        id: newId('blk'),
+                                        exerciseName: ex?.name ?? mus,
+                                        muscle: mus,
+                                        type: (ex?.type === 'compound' ? 'compound' : 'accessory') as any,
+                                        role: (ex?.type === 'compound' ? 'primary' : 'accessory') as any,
+                                        sets: [{ reps: 10, rir: 2, weight: 40 }],
+                                      },
+                                    ],
+                                  },
+                            ),
+                          },
+                    );
+                    update({ bb: { ...program.bb!, weeks } });
+                    showToast('⬇️ + сет для ' + (GROUP_RU[mus] ?? mus));
+                  } catch {}
+                },
+              };
+            else if (overs.length > 0)
+              step = {
+                icon: '⚠️',
+                title: `Перегруз: ${overs
+                  .slice(0, 2)
+                  .map((o: any) => GROUP_RU[o.muscle] ?? o.muscle)
+                  .join(', ')}`,
+                desc: `> MRV — снимем 1 сет у ${GROUP_RU[overs[0].muscle] ?? overs[0].muscle}.`,
+                color: '#ef4444',
+                btn: 'Снять сет',
+                action: () => {
+                  try {
+                    const mus = overs[0].muscle;
+                    const weeks = program.bb!.weeks.map((w) => ({
+                      ...w,
+                      sessions: w.sessions.map((s) => ({
+                        ...s,
+                        blocks: s.blocks
+                          .map((b) =>
+                            b.muscle === mus ? { ...b, sets: b.sets.slice(0, Math.max(1, b.sets.length - 1)) } : b,
+                          )
+                          .filter((b) => b.sets.length > 0),
+                      })),
+                    }));
+                    update({ bb: { ...program.bb!, weeks } });
+                    showToast('⚠️ − сет для ' + (GROUP_RU[mus] ?? mus));
+                  } catch {}
+                },
+              };
+            else if (needDeload)
+              step = {
+                icon: '🔄',
+                title: 'Добавьте делод',
+                desc: `${program.meta.weeks} нед без делода — каждая 4-я нед −30% объёма.`,
+                color: '#f59e0b',
+                btn: 'К неделям',
+                action: () => {},
+              };
+            else
+              step = {
+                icon: '✅',
+                title: 'Готово к Итогу',
+                desc: `Score ${q?.score ?? '—'}/100 ${q?.grade ?? ''} · можно сохранять.`,
+                color: '#22c55e',
+                btn: 'Далее: Итог →',
+                action: () => onNext?.(),
+              };
             return (
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '10px 12px', borderRadius: 10, background: step.color + '12', border: `1px solid ${step.color}30` }}>
-                <span style={{ width: 32, height: 32, borderRadius: 8, background: step.color + '18', border: `1px solid ${step.color}35`, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', fontSize: 14, flexShrink: 0 }}>{step.icon}</span>
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '10px 12px',
+                  borderRadius: 10,
+                  background: step.color + '12',
+                  border: `1px solid ${step.color}30`,
+                }}
+              >
+                <span
+                  style={{
+                    width: 32,
+                    height: 32,
+                    borderRadius: 8,
+                    background: step.color + '18',
+                    border: `1px solid ${step.color}35`,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 14,
+                    flexShrink: 0,
+                  }}
+                >
+                  {step.icon}
+                </span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 11, fontWeight: 800, color: step.color }}>{step.title}</div>
                   <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.72)', lineHeight: 1.4 }}>{step.desc}</div>
                 </div>
-                <button onClick={step.action} style={{ padding: '7px 12px', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', background: step.color, color: step.color==='#ef4444' ? '#fff' : step.color==='#22c55e' ? '#06281c' : '#fff', border: `1px solid ${step.color}`, whiteSpace: 'nowrap' }}>{step.btn}</button>
+                <button
+                  onClick={step.action}
+                  style={{
+                    padding: '7px 12px',
+                    borderRadius: 8,
+                    fontSize: 11,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                    background: step.color,
+                    color: step.color === '#ef4444' ? '#fff' : step.color === '#22c55e' ? '#06281c' : '#fff',
+                    border: `1px solid ${step.color}`,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {step.btn}
+                </button>
               </div>
             );
           })()}
@@ -1509,89 +3218,271 @@ return (
       {/* P2-3: extracted to BulkApplyCard with week-range selector */}
       {estep === 'weeks' && isPro && dir === 'bb' && program.bb && program.bb.weeks.length > 0 && (
         <>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🛠 Методики для всей программы</span>
-          <span style={{ fontSize: 10, color: DIM }}>Интенсивные техники и схемы объёма — на диапазон недель</span>
-        </div>
-        <BulkApplyCard program={program} onChange={onChange} showToast={showToast} />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🛠 Методики для всей программы</span>
+            <span style={{ fontSize: 10, color: DIM }}>Интенсивные техники и схемы объёма — на диапазон недель</span>
+          </div>
+          <BulkApplyCard program={program} onChange={onChange} showToast={showToast} />
         </>
       )}
       {/* 📚 Похожие из библиотеки — умный скор: цель×3 + уровень×2 + дни×1 + оборудование×1 + слабые×1 */}
-      {estep === 'weeks' && dir === 'bb' && (() => {
-        try {
-          const all = getAllPrograms();
-          const prof = (() => { try { return loadTrainingProfile(); } catch { return {} as any; } })();
-          const scored = all.map(p => {
-            let score = 0;
-            const tags: string[] = [];
-            if (p.goal === program.meta.goal) { score += 3; tags.push('цель ✓'); } else tags.push('цель · ' + p.goal);
-            if (p.level === program.meta.level) { score += 2; tags.push('уровень ✓'); }
-            if (p.daysPerWeek === program.meta.daysPerWeek) { score += 2; tags.push(p.daysPerWeek + 'д ✓'); } else tags.push(p.daysPerWeek + 'д');
-            // оборудование: если программа требует оборудование которого нет — штраф
-            const equipNeed = (p as any).equipmentNeeded ?? [];
-            const hasEquip = equipNeed.length === 0 || (prof.equipment ?? []).some((e: string) => equipNeed.includes(e));
-            if (hasEquip && equipNeed.length > 0) { score += 1; tags.push('зал ✓'); }
-            // слабые: программа бьёт по слабой группе?
-            const weakHit = (prof.weakPoints ?? []).some((w: string) => (p as any).name?.toLowerCase().includes(w) || (p as any).focus?.toLowerCase().includes(w));
-            if (weakHit) { score += 1; tags.push('слабая ✓'); }
-            return { p, score, tags };
-          }).sort((a,b) => b.score - a.score).slice(0, 3);
-          if (scored.length === 0) return null;
-          return (
-            <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa', display: 'flex', flexDirection: 'column', gap: 8 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>📚 Похожие из библиотеки</span><span style={{ fontSize: 10, color: DIM }}>умный подбор под цель·уровень·дни·зал — 1 клик</span></div>
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
-                {scored.map(({p: pr, score, tags}) => (
-                  <button key={String(pr.id ?? pr.name)} onClick={() => { const cloned = cloneFromLibrary(pr as any); onChange(cloned); showToast('📥 ' + pr.name + ' — клонировано'); }} style={{ ...CARD_BTN, minHeight: 72, borderColor: score>=5 ? 'rgba(167,139,250,0.30)' : 'rgba(167,139,250,0.16)', background: score>=5 ? 'rgba(167,139,250,0.10)' : 'rgba(167,139,250,0.05)', position: 'relative' }}>
-                    <span style={{ position: 'absolute', top: 6, right: 6, fontSize: 9, fontWeight: 800, color: score>=5 ? '#fff' : '#a78bfa', background: score>=5 ? '#a78bfa' : 'rgba(167,139,250,0.14)', borderRadius: 6, padding: '1px 5px' }}>{score>=5 ? '★' : ''} {score}/7</span>
-                    <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', paddingRight: 36 }}>{pr.name}</span>
-                    <span style={{ fontSize: 10, color: DIM }}>{pr.author} · {pr.goal} · {pr.daysPerWeek}д</span>
-                    <span style={{ fontSize: 9, color: 'rgba(167,139,250,0.70)', display: 'flex', gap: 4, flexWrap: 'wrap' }}>{tags.map(t => <span key={t} style={{ background: t.includes('✓') ? 'rgba(167,139,250,0.14)' : 'rgba(255,255,255,0.04)', border: `1px solid ${t.includes('✓') ? 'rgba(167,139,250,0.22)' : 'rgba(255,255,255,0.06)'}`, borderRadius: 6, padding: '1px 4px', color: t.includes('✓') ? '#a78bfa' : DIM }}>{t}</span>)}</span>
-                  </button>
-                ))}
+      {estep === 'weeks' &&
+        dir === 'bb' &&
+        (() => {
+          try {
+            const all = getAllPrograms();
+            const prof = (() => {
+              try {
+                return loadTrainingProfile();
+              } catch {
+                return {} as any;
+              }
+            })();
+            const scored = all
+              .map((p) => {
+                let score = 0;
+                const tags: string[] = [];
+                if (p.goal === program.meta.goal) {
+                  score += 3;
+                  tags.push('цель ✓');
+                } else tags.push('цель · ' + p.goal);
+                if (p.level === program.meta.level) {
+                  score += 2;
+                  tags.push('уровень ✓');
+                }
+                if (p.daysPerWeek === program.meta.daysPerWeek) {
+                  score += 2;
+                  tags.push(p.daysPerWeek + 'д ✓');
+                } else tags.push(p.daysPerWeek + 'д');
+                // оборудование: если программа требует оборудование которого нет — штраф
+                const equipNeed = (p as any).equipmentNeeded ?? [];
+                const hasEquip =
+                  equipNeed.length === 0 || (prof.equipment ?? []).some((e: string) => equipNeed.includes(e));
+                if (hasEquip && equipNeed.length > 0) {
+                  score += 1;
+                  tags.push('зал ✓');
+                }
+                // слабые: программа бьёт по слабой группе?
+                const weakHit = (prof.weakPoints ?? []).some(
+                  (w: string) =>
+                    (p as any).name?.toLowerCase().includes(w) || (p as any).focus?.toLowerCase().includes(w),
+                );
+                if (weakHit) {
+                  score += 1;
+                  tags.push('слабая ✓');
+                }
+                return { p, score, tags };
+              })
+              .sort((a, b) => b.score - a.score)
+              .slice(0, 3);
+            if (scored.length === 0) return null;
+            return (
+              <div
+                style={{
+                  ...CARD,
+                  padding: 10,
+                  borderLeft: '3px solid #a78bfa',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                  <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>📚 Похожие из библиотеки</span>
+                  <span style={{ fontSize: 10, color: DIM }}>умный подбор под цель·уровень·дни·зал — 1 клик</span>
+                </div>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(160px, 1fr))', gap: 6 }}>
+                  {scored.map(({ p: pr, score, tags }) => (
+                    <button
+                      key={String(pr.id ?? pr.name)}
+                      onClick={() => {
+                        const cloned = cloneFromLibrary(pr as any);
+                        onChange(cloned);
+                        showToast('📥 ' + pr.name + ' — клонировано');
+                      }}
+                      style={{
+                        ...CARD_BTN,
+                        minHeight: 72,
+                        borderColor: score >= 5 ? 'rgba(167,139,250,0.30)' : 'rgba(167,139,250,0.16)',
+                        background: score >= 5 ? 'rgba(167,139,250,0.10)' : 'rgba(167,139,250,0.05)',
+                        position: 'relative',
+                      }}
+                    >
+                      <span
+                        style={{
+                          position: 'absolute',
+                          top: 6,
+                          right: 6,
+                          fontSize: 9,
+                          fontWeight: 800,
+                          color: score >= 5 ? '#fff' : '#a78bfa',
+                          background: score >= 5 ? '#a78bfa' : 'rgba(167,139,250,0.14)',
+                          borderRadius: 6,
+                          padding: '1px 5px',
+                        }}
+                      >
+                        {score >= 5 ? '★' : ''} {score}/7
+                      </span>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa', paddingRight: 36 }}>
+                        {pr.name}
+                      </span>
+                      <span style={{ fontSize: 10, color: DIM }}>
+                        {pr.author} · {pr.goal} · {pr.daysPerWeek}д
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 9,
+                          color: 'rgba(167,139,250,0.70)',
+                          display: 'flex',
+                          gap: 4,
+                          flexWrap: 'wrap',
+                        }}
+                      >
+                        {tags.map((t) => (
+                          <span
+                            key={t}
+                            style={{
+                              background: t.includes('✓') ? 'rgba(167,139,250,0.14)' : 'rgba(255,255,255,0.04)',
+                              border: `1px solid ${t.includes('✓') ? 'rgba(167,139,250,0.22)' : 'rgba(255,255,255,0.06)'}`,
+                              borderRadius: 6,
+                              padding: '1px 4px',
+                              color: t.includes('✓') ? '#a78bfa' : DIM,
+                            }}
+                          >
+                            {t}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
-          );
-        } catch { return null; }
-      })()}
+            );
+          } catch {
+            return null;
+          }
+        })()}
 
       {/* 💡 Интеллектуальные подсказки — свернуты по умолчанию, не перегружают, но 1 клик — 6 правил */}
       {estep === 'weeks' && (
-        <div style={{ ...CARD, padding: 0, overflow: 'hidden', borderLeft: `3px solid ${showHints ? '#00e68a' : 'rgba(255,255,255,0.06)'}` }}>
-          <button onClick={() => setShowHints(v => !v)} aria-expanded={showHints} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: showHints ? 'rgba(0,230,138,0.07)' : 'transparent', border: 'none', cursor: 'pointer' }}>
+        <div
+          style={{
+            ...CARD,
+            padding: 0,
+            overflow: 'hidden',
+            borderLeft: `3px solid ${showHints ? '#00e68a' : 'rgba(255,255,255,0.06)'}`,
+          }}
+        >
+          <button
+            onClick={() => setShowHints((v) => !v)}
+            aria-expanded={showHints}
+            style={{
+              width: '100%',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              padding: '10px 12px',
+              background: showHints ? 'rgba(0,230,138,0.07)' : 'transparent',
+              border: 'none',
+              cursor: 'pointer',
+            }}
+          >
             <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <span style={{ fontSize: 13 }}>{showHints ? '▼' : '▶'}</span>
-              <span style={{ fontSize: 12, fontWeight: 800, color: showHints ? '#00e68a' : '#fff' }}>🧠 Подсказки тренера</span>
-              <span style={{ fontSize: 10, color: DIM, fontWeight: 400, display: showHints ? 'none' : 'inline' }}>6 правил без калькулятора · нажмите чтобы развернуть</span>
-              <span style={{ fontSize: 10, color: DIM, fontWeight: 400, display: showHints ? 'inline' : 'none' }}>MEV/MRV · суперсеты · DUP · делод · специализация · TUT</span>
+              <span style={{ fontSize: 12, fontWeight: 800, color: showHints ? '#00e68a' : '#fff' }}>
+                🧠 Подсказки тренера
+              </span>
+              <span style={{ fontSize: 10, color: DIM, fontWeight: 400, display: showHints ? 'none' : 'inline' }}>
+                6 правил без калькулятора · нажмите чтобы развернуть
+              </span>
+              <span style={{ fontSize: 10, color: DIM, fontWeight: 400, display: showHints ? 'inline' : 'none' }}>
+                MEV/MRV · суперсеты · DUP · делод · специализация · TUT
+              </span>
             </span>
-            <span style={{ fontSize: 10, color: showHints ? '#00e68a' : DIM, border: `1px solid ${showHints ? 'rgba(0,230,138,0.28)' : 'rgba(255,255,255,0.08)'}`, borderRadius: 20, padding: '2px 8px' }}>{showHints ? 'Скрыть' : 'Показать'}</span>
+            <span
+              style={{
+                fontSize: 10,
+                color: showHints ? '#00e68a' : DIM,
+                border: `1px solid ${showHints ? 'rgba(0,230,138,0.28)' : 'rgba(255,255,255,0.08)'}`,
+                borderRadius: 20,
+                padding: '2px 8px',
+              }}
+            >
+              {showHints ? 'Скрыть' : 'Показать'}
+            </span>
           </button>
           {showHints && (
-            <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8 }}>
-              <MethodHint icon="📊" title="Объём по MEV/MRV" text="10-20 сетов/нед на мышцу. Недобор — фидер 2 сета в другой день. Перегруз (>MRV) — снимите 1 сет." color="#22c55e" />
-              <MethodHint icon="🔥" title="Суперсеты" text="Антагонисты (грудь↔спина) без отдыха — экономят 20 мин, но -5% силы. Для пампа — да." color="#a78bfa" />
-              <MethodHint icon="📈" title="DUP без калькулятора" text="3 дн/нед: тяж 5×5, сред 3×10, лёг 3×15 — разный стимул без расчётов." color="#3b82f6" />
-              <MethodHint icon="🔄" title="Делод и ACWR" text="Каждая 4-я нед — −30%. Если RIR упал на 2 за 7 дн — следующая deload." color="#f59e0b" />
-            </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              <MethodHint icon="🎯" title="Специализация" text="Отстающую — 1.3× 6 нед за счёт других. Затем баланс." color="#ec4899" />
-              <MethodHint icon="⏱" title="Темп и TUT" text="3-1-1-0 масса (5с), 2-1-1-0 сила. TUT = повт × сек." color="#06b6d4" />
-            </div>
+            <div
+              style={{
+                padding: 10,
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                borderTop: '1px solid rgba(255,255,255,0.06)',
+              }}
+            >
+              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8 }}>
+                <MethodHint
+                  icon="📊"
+                  title="Объём по MEV/MRV"
+                  text="10-20 сетов/нед на мышцу. Недобор — фидер 2 сета в другой день. Перегруз (>MRV) — снимите 1 сет."
+                  color="#22c55e"
+                />
+                <MethodHint
+                  icon="🔥"
+                  title="Суперсеты"
+                  text="Антагонисты (грудь↔спина) без отдыха — экономят 20 мин, но -5% силы. Для пампа — да."
+                  color="#a78bfa"
+                />
+                <MethodHint
+                  icon="📈"
+                  title="DUP без калькулятора"
+                  text="3 дн/нед: тяж 5×5, сред 3×10, лёг 3×15 — разный стимул без расчётов."
+                  color="#3b82f6"
+                />
+                <MethodHint
+                  icon="🔄"
+                  title="Делод и ACWR"
+                  text="Каждая 4-я нед — −30%. Если RIR упал на 2 за 7 дн — следующая deload."
+                  color="#f59e0b"
+                />
+              </div>
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <MethodHint
+                  icon="🎯"
+                  title="Специализация"
+                  text="Отстающую — 1.3× 6 нед за счёт других. Затем баланс."
+                  color="#ec4899"
+                />
+                <MethodHint
+                  icon="⏱"
+                  title="Темп и TUT"
+                  text="3-1-1-0 масса (5с), 2-1-1-0 сила. TUT = повт × сек."
+                  color="#06b6d4"
+                />
+              </div>
             </div>
           )}
         </div>
       )}
 
       {/* PRO: Quality live над неделями (всегда виден, как MesoHeatmap) + RIR wave collapsed */}
-      {estep === 'weeks' && (dir === 'bb' && program.bb || dir === 'hybrid' && program.hybrid?.bbWeeks) && (
+      {estep === 'weeks' && ((dir === 'bb' && program.bb) || (dir === 'hybrid' && program.hybrid?.bbWeeks)) && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <QualityScorePanel program={program} level={program.meta.level} tprofile={tprofile} labMrvMult={labAdjust.mrvMultiplier} />
+          <QualityScorePanel
+            program={program}
+            level={program.meta.level}
+            tprofile={tprofile}
+            labMrvMult={labAdjust.mrvMultiplier}
+          />
           {program.meta.weeks >= 4 && (
             <details style={{ ...CARD, padding: 10 }}>
-              <summary style={{ fontSize: 11, fontWeight: 800, color: ACCENT, cursor: 'pointer' }}>📉 RIR-волна (ожидаемая vs факт) — свернуто</summary>
-              <div style={{ marginTop: 8 }}><RirWaveChart program={program} /></div>
+              <summary style={{ fontSize: 11, fontWeight: 800, color: ACCENT, cursor: 'pointer' }}>
+                📉 RIR-волна (ожидаемая vs факт) — свернуто
+              </summary>
+              <div style={{ marginTop: 8 }}>
+                <RirWaveChart program={program} />
+              </div>
             </details>
           )}
         </div>
@@ -1603,91 +3494,463 @@ return (
       {estep === 'weeks' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 2 }}>
           {/* Анализ */}
-          <div className="constructor-surface" style={{ ...CARD, padding: 0, overflow: 'hidden', borderLeft: `3px solid ${proAccAnalysis ? '#22c55e' : 'rgba(255,255,255,0.06)'}` }}>
-            <button className="proacc-head" onClick={() => setProAccAnalysis(v => !v)} aria-expanded={proAccAnalysis} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: proAccAnalysis ? 'rgba(34,197,94,0.08)' : 'transparent', border: 'none', cursor: 'pointer' }}>
+          <div
+            className="constructor-surface"
+            style={{
+              ...CARD,
+              padding: 0,
+              overflow: 'hidden',
+              borderLeft: `3px solid ${proAccAnalysis ? '#22c55e' : 'rgba(255,255,255,0.06)'}`,
+            }}
+          >
+            <button
+              className="proacc-head"
+              onClick={() => setProAccAnalysis((v) => !v)}
+              aria-expanded={proAccAnalysis}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 12px',
+                background: proAccAnalysis ? 'rgba(34,197,94,0.08)' : 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13 }}>{proAccAnalysis ? '▼' : '▶'}</span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: proAccAnalysis ? '#22c55e' : '#fff' }}>📊 Анализ</span>
-                <span style={{ fontSize: 10, color: DIM, fontWeight: 400 }}>Score, MRV, объём, периодизация, прогрессия</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: proAccAnalysis ? '#22c55e' : '#fff' }}>
+                  📊 Анализ
+                </span>
+                <span style={{ fontSize: 10, color: DIM, fontWeight: 400 }}>
+                  Score, MRV, объём, периодизация, прогрессия
+                </span>
               </span>
-              <span style={{ fontSize: 10, color: proAccAnalysis ? '#22c55e' : DIM, border: `1px solid ${proAccAnalysis ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.08)'}`, borderRadius: 20, padding: '2px 8px' }}>{proAccAnalysis ? 'Скрыть' : 'Развернуть'}</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: proAccAnalysis ? '#22c55e' : DIM,
+                  border: `1px solid ${proAccAnalysis ? 'rgba(34,197,94,0.3)' : 'rgba(255,255,255,0.08)'}`,
+                  borderRadius: 20,
+                  padding: '2px 8px',
+                }}
+              >
+                {proAccAnalysis ? 'Скрыть' : 'Развернуть'}
+              </span>
             </button>
             {proAccAnalysis && (
-              <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              <div
+                style={{
+                  padding: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  borderTop: '1px solid rgba(255,255,255,0.06)',
+                }}
+              >
                 {dir === 'bb' && program.bb && <BbContextPanel program={program} level={program.meta.level} />}
                 {dir === 'bb' && program.bb && <MesoHeatmap program={program} dir={dir} onToast={showToast} />}
-                {labAdjust.mrvMultiplier < 1 && (() => {
-                  const feeders = suggestFeeders((tprofile.weakPoints ?? []) as string[], (tprofile.equipment ?? []) as string[]);
-                  return (
-                    <div style={{ ...panelStyle('#f59e0b'), padding: 10 }}>
-                      <div style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', marginBottom: 4 }}>🧪 Лабораторная коррекция плана (MRV ×{labAdjust.mrvMultiplier.toFixed(2)})</div>
-                      {labAdjust.intensityNote && <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>{labAdjust.intensityNote}</div>}
-                      {labAdjust.warnings.length > 0 && <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>{labAdjust.warnings.map((w, i) => <div key={i}>• {w}</div>)}</div>}
-                      {labAdjust.deloadRecommended && <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginTop: 4 }}>⚠ Рекомендуется разгрузочная неделя</div>}
-                      {feeders.length > 0 && <div style={{ fontSize: 10, color: '#a78bfa', marginTop: 6, borderTop: '1px solid rgba(255,255,255,0.06)', paddingTop: 6 }}>🔥 Фидер-сеты для слабых групп: {feeders.map((f) => `${f.exercise} ${f.sets}×${f.reps}`).join(' · ')}</div>}
-                    </div>
-                  );
-                })()}
-                <ProPanelsGroup sections={[{ id: 'plan-analysis', title: '📊 Анализ плана', hint: 'Score, MRV, объём, периодизация, прогрессия', color: '#22c55e', content: <><ProgramStrengthScore program={program} dir={dir} /><PlanDiagnosticsPanel program={program} dir={dir} onChange={onChange} showToast={showToast} labMrvMult={labAdjust.mrvMultiplier} /><InteractiveVolumePanel program={program} dir={dir} onChange={onChange} showToast={showToast} labMrvMult={labAdjust.mrvMultiplier} /><ProgressionCoach program={program} dir={dir} onChange={onChange} showToast={showToast} labMrvMult={labAdjust.mrvMultiplier} onCourse={tprofile.onCourse ?? false} courseIntensity={tprofile.courseIntensity ?? 'moderate'} /><TonnageEstimatePanel program={program} dir={dir} /></> }]} />
+                {labAdjust.mrvMultiplier < 1 &&
+                  (() => {
+                    const feeders = suggestFeeders(
+                      (tprofile.weakPoints ?? []) as string[],
+                      (tprofile.equipment ?? []) as string[],
+                    );
+                    return (
+                      <div style={{ ...panelStyle('#f59e0b'), padding: 10 }}>
+                        <div style={{ fontSize: 11, fontWeight: 800, color: '#f59e0b', marginBottom: 4 }}>
+                          🧪 Лабораторная коррекция плана (MRV ×{labAdjust.mrvMultiplier.toFixed(2)})
+                        </div>
+                        {labAdjust.intensityNote && (
+                          <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>{labAdjust.intensityNote}</div>
+                        )}
+                        {labAdjust.warnings.length > 0 && (
+                          <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                            {labAdjust.warnings.map((w, i) => (
+                              <div key={i}>• {w}</div>
+                            ))}
+                          </div>
+                        )}
+                        {labAdjust.deloadRecommended && (
+                          <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginTop: 4 }}>
+                            ⚠ Рекомендуется разгрузочная неделя
+                          </div>
+                        )}
+                        {feeders.length > 0 && (
+                          <div
+                            style={{
+                              fontSize: 10,
+                              color: '#a78bfa',
+                              marginTop: 6,
+                              borderTop: '1px solid rgba(255,255,255,0.06)',
+                              paddingTop: 6,
+                            }}
+                          >
+                            🔥 Фидер-сеты для слабых групп:{' '}
+                            {feeders.map((f) => `${f.exercise} ${f.sets}×${f.reps}`).join(' · ')}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
+                <ProPanelsGroup
+                  sections={[
+                    {
+                      id: 'plan-analysis',
+                      title: '📊 Анализ плана',
+                      hint: 'Score, MRV, объём, периодизация, прогрессия',
+                      color: '#22c55e',
+                      content: (
+                        <>
+                          <ProgramStrengthScore program={program} dir={dir} />
+                          <PlanDiagnosticsPanel
+                            program={program}
+                            dir={dir}
+                            onChange={onChange}
+                            showToast={showToast}
+                            labMrvMult={labAdjust.mrvMultiplier}
+                          />
+                          <InteractiveVolumePanel
+                            program={program}
+                            dir={dir}
+                            onChange={onChange}
+                            showToast={showToast}
+                            labMrvMult={labAdjust.mrvMultiplier}
+                          />
+                          <ProgressionCoach
+                            program={program}
+                            dir={dir}
+                            onChange={onChange}
+                            showToast={showToast}
+                            labMrvMult={labAdjust.mrvMultiplier}
+                            onCourse={tprofile.onCourse ?? false}
+                            courseIntensity={tprofile.courseIntensity ?? 'moderate'}
+                          />
+                          <TonnageEstimatePanel program={program} dir={dir} />
+                        </>
+                      ),
+                    },
+                  ]}
+                />
                 <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: 8 }}>
                   <RirWaveChart program={program} />
-                  {dir === 'bb' && program.bb && program.bb.weeks.length > 0 && <ProgramTimeline program={program} selectedWeek={execWeek - 1} onSelectWeek={(wi) => setExecWeek(wi + 1)} />}
-                  <QualityScorePanel program={program} level={program.meta.level} tprofile={tprofile} labMrvMult={labAdjust.mrvMultiplier} />
+                  {dir === 'bb' && program.bb && program.bb.weeks.length > 0 && (
+                    <ProgramTimeline
+                      program={program}
+                      selectedWeek={execWeek - 1}
+                      onSelectWeek={(wi) => setExecWeek(wi + 1)}
+                    />
+                  )}
+                  <QualityScorePanel
+                    program={program}
+                    level={program.meta.level}
+                    tprofile={tprofile}
+                    labMrvMult={labAdjust.mrvMultiplier}
+                  />
                 </div>
               </div>
             )}
           </div>
           {/* Обратная связь */}
-          <div className="constructor-surface" style={{ ...CARD, padding: 0, overflow: 'hidden', borderLeft: `3px solid ${proAccFeedback ? '#3b82f6' : 'rgba(255,255,255,0.06)'}` }}>
-            <button className="proacc-head" onClick={() => setProAccFeedback(v => !v)} aria-expanded={proAccFeedback} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: proAccFeedback ? 'rgba(59,130,246,0.08)' : 'transparent', border: 'none', cursor: 'pointer' }}>
+          <div
+            className="constructor-surface"
+            style={{
+              ...CARD,
+              padding: 0,
+              overflow: 'hidden',
+              borderLeft: `3px solid ${proAccFeedback ? '#3b82f6' : 'rgba(255,255,255,0.06)'}`,
+            }}
+          >
+            <button
+              className="proacc-head"
+              onClick={() => setProAccFeedback((v) => !v)}
+              aria-expanded={proAccFeedback}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 12px',
+                background: proAccFeedback ? 'rgba(59,130,246,0.08)' : 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13 }}>{proAccFeedback ? '▼' : '▶'}</span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: proAccFeedback ? '#3b82f6' : '#fff' }}>🔄 Обратная связь</span>
-                <span style={{ fontSize: 10, color: DIM, fontWeight: 400 }}>ACWR, RIR-bias, готовность, чек-ин, what-if</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: proAccFeedback ? '#3b82f6' : '#fff' }}>
+                  🔄 Обратная связь
+                </span>
+                <span style={{ fontSize: 10, color: DIM, fontWeight: 400 }}>
+                  ACWR, RIR-bias, готовность, чек-ин, what-if
+                </span>
               </span>
-              <span style={{ fontSize: 10, color: proAccFeedback ? '#3b82f6' : DIM, border: `1px solid ${proAccFeedback ? 'rgba(59,130,246,0.3)' : 'rgba(255,255,255,0.08)'}`, borderRadius: 20, padding: '2px 8px' }}>{proAccFeedback ? 'Скрыть' : 'Развернуть'}</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: proAccFeedback ? '#3b82f6' : DIM,
+                  border: `1px solid ${proAccFeedback ? 'rgba(59,130,246,0.3)' : 'rgba(255,255,255,0.08)'}`,
+                  borderRadius: 20,
+                  padding: '2px 8px',
+                }}
+              >
+                {proAccFeedback ? 'Скрыть' : 'Развернуть'}
+              </span>
             </button>
             {proAccFeedback && (
-              <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-                <ProPanelsGroup sections={[{ id: 'feedback', title: '🔄 Обратная связь (sRPE / RIR / чек-ин)', hint: 'ACWR, RIR-bias, готовность, чек-ин, what-if', color: '#3b82f6', content: <><LoadGuardPanel program={program} dir={dir} /><RIRCalibrationPanel program={program} dir={dir} onChange={onChange} showToast={showToast} /><RealMRVPanel program={program} dir={dir} labMrvMult={labAdjust.mrvMultiplier} /><CheckinGuardPanel program={program} dir={dir} /><StrengthDiaryPanel program={program} dir={dir} /><button className="propanels-more" onClick={() => setShowFeedbackAdv(v => !v)} style={{ ...BTN_GHOST, width: '100%', minHeight: 36, fontSize: 11, borderColor: showFeedbackAdv ? 'rgba(0,230,138,0.35)' : 'rgba(255,255,255,0.10)', color: showFeedbackAdv ? '#00e68a' : DIM }}>{showFeedbackAdv ? '▲ Скрыть прогноз' : '▼ Дополнительно: прогноз готовности / what-if'}</button>{showFeedbackAdv && <><ReadinessForecastPanel program={program} dir={dir} /><WhatIfGuardPanel program={program} dir={dir} /></>}</> }]} />
+              <div
+                style={{
+                  padding: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  borderTop: '1px solid rgba(255,255,255,0.06)',
+                }}
+              >
+                <ProPanelsGroup
+                  sections={[
+                    {
+                      id: 'feedback',
+                      title: '🔄 Обратная связь (sRPE / RIR / чек-ин)',
+                      hint: 'ACWR, RIR-bias, готовность, чек-ин, what-if',
+                      color: '#3b82f6',
+                      content: (
+                        <>
+                          <LoadGuardPanel program={program} dir={dir} />
+                          <RIRCalibrationPanel program={program} dir={dir} onChange={onChange} showToast={showToast} />
+                          <RealMRVPanel program={program} dir={dir} labMrvMult={labAdjust.mrvMultiplier} />
+                          <CheckinGuardPanel program={program} dir={dir} />
+                          <StrengthDiaryPanel program={program} dir={dir} />
+                          <button
+                            className="propanels-more"
+                            onClick={() => setShowFeedbackAdv((v) => !v)}
+                            style={{
+                              ...BTN_GHOST,
+                              width: '100%',
+                              minHeight: 36,
+                              fontSize: 11,
+                              borderColor: showFeedbackAdv ? 'rgba(0,230,138,0.35)' : 'rgba(255,255,255,0.10)',
+                              color: showFeedbackAdv ? '#00e68a' : DIM,
+                            }}
+                          >
+                            {showFeedbackAdv ? '▲ Скрыть прогноз' : '▼ Дополнительно: прогноз готовности / what-if'}
+                          </button>
+                          {showFeedbackAdv && (
+                            <>
+                              <ReadinessForecastPanel program={program} dir={dir} />
+                              <WhatIfGuardPanel program={program} dir={dir} />
+                            </>
+                          )}
+                        </>
+                      ),
+                    },
+                  ]}
+                />
               </div>
             )}
           </div>
           {/* Инструменты */}
-          <div className="constructor-surface" style={{ ...CARD, padding: 0, overflow: 'hidden', borderLeft: `3px solid ${proAccTools ? '#a78bfa' : 'rgba(255,255,255,0.06)'}` }}>
-            <button className="proacc-head" onClick={() => setProAccTools(v => !v)} aria-expanded={proAccTools} style={{ width: '100%', display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 12px', background: proAccTools ? 'rgba(167,139,250,0.08)' : 'transparent', border: 'none', cursor: 'pointer' }}>
+          <div
+            className="constructor-surface"
+            style={{
+              ...CARD,
+              padding: 0,
+              overflow: 'hidden',
+              borderLeft: `3px solid ${proAccTools ? '#a78bfa' : 'rgba(255,255,255,0.06)'}`,
+            }}
+          >
+            <button
+              className="proacc-head"
+              onClick={() => setProAccTools((v) => !v)}
+              aria-expanded={proAccTools}
+              style={{
+                width: '100%',
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                padding: '10px 12px',
+                background: proAccTools ? 'rgba(167,139,250,0.08)' : 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+              }}
+            >
               <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <span style={{ fontSize: 13 }}>{proAccTools ? '▼' : '▶'}</span>
-                <span style={{ fontSize: 12, fontWeight: 800, color: proAccTools ? '#a78bfa' : '#fff' }}>🔧 Инструменты</span>
-                <span style={{ fontSize: 10, color: DIM, fontWeight: 400 }}>Сплит, замены, ПЛ-диагностика, ревизии</span>
+                <span style={{ fontSize: 12, fontWeight: 800, color: proAccTools ? '#a78bfa' : '#fff' }}>
+                  🔧 Инструменты
+                </span>
+                <span style={{ fontSize: 10, color: DIM, fontWeight: 400 }}>
+                  Сплит, замены, ПЛ-диагностика, ревизии
+                </span>
               </span>
-              <span style={{ fontSize: 10, color: proAccTools ? '#a78bfa' : DIM, border: `1px solid ${proAccTools ? 'rgba(167,139,250,0.3)' : 'rgba(255,255,255,0.08)'}`, borderRadius: 20, padding: '2px 8px' }}>{proAccTools ? 'Скрыть' : 'Развернуть'}</span>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: proAccTools ? '#a78bfa' : DIM,
+                  border: `1px solid ${proAccTools ? 'rgba(167,139,250,0.3)' : 'rgba(255,255,255,0.08)'}`,
+                  borderRadius: 20,
+                  padding: '2px 8px',
+                }}
+              >
+                {proAccTools ? 'Скрыть' : 'Развернуть'}
+              </span>
             </button>
             {proAccTools && (
-              <div style={{ padding: 10, display: 'flex', flexDirection: 'column', gap: 8, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
+              <div
+                style={{
+                  padding: 10,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 8,
+                  borderTop: '1px solid rgba(255,255,255,0.06)',
+                }}
+              >
                 {dir === 'pl' && (
                   <div style={{ ...panelStyle('#a78bfa'), padding: 10 }}>
-                    <div style={{ fontSize: 13, fontWeight: 800, color: '#c4b5fd', marginBottom: 3 }}>🏆 ПЛ PRO: диагностика, мёртвые точки и инструменты</div>
-                    <div style={{ fontSize: 10, color:'#fff', marginBottom: 8 }}>Анализ применяется только как рекомендация и добавление ассистентов. Исходные упражнения и процентовки ПЛ-цикла не изменяются.</div>
+                    <div style={{ fontSize: 13, fontWeight: 800, color: '#c4b5fd', marginBottom: 3 }}>
+                      🏆 ПЛ PRO: диагностика, мёртвые точки и инструменты
+                    </div>
+                    <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
+                      Анализ применяется только как рекомендация и добавление ассистентов. Исходные упражнения и
+                      процентовки ПЛ-цикла не изменяются.
+                    </div>
                     <PlannerToolsPanel mode="pl" />
-                    <div style={{ marginTop: 10, borderTop: '1px solid rgba(167,139,250,0.2)', paddingTop: 8 }}><PlDeadpointsBarPathCard /></div>
+                    <div style={{ marginTop: 10, borderTop: '1px solid rgba(167,139,250,0.2)', paddingTop: 8 }}>
+                      <PlDeadpointsBarPathCard />
+                    </div>
                   </div>
                 )}
-                <ProPanelsGroup sections={[{ id: 'technique', title: '🦴 Техника и биомеханика', hint: 'Срывы, bar-path, блины, инфо об упражнениях', color: '#06b6d4', content: <><PlateAutoPanel program={program} dir={dir} /><ExerciseInfoPanel program={program} dir={dir} /><button className="propanels-more" onClick={() => setShowToolsAdv(v => !v)} style={{ ...BTN_GHOST, width: '100%', minHeight: 36, fontSize: 11, borderColor: showToolsAdv ? 'rgba(6,182,212,0.35)' : 'rgba(255,255,255,0.10)', color: showToolsAdv ? '#06b6d4' : DIM }}>{showToolsAdv ? '▲ Скрыть биомеханику' : '▼ Биомеханика: срывы / bar-path'}</button>{showToolsAdv && <><StickingPointPanel program={program} dir={dir} onChange={onChange} showToast={showToast} /><BiomechanicsPanel program={program} dir={dir} /></>}</> }, { id: 'tools', title: '🔧 Инструменты тренера', hint: 'Подбор сплита, замены упражнений, история ревизий', color: '#a78bfa', content: <><SplitConsultant program={program} dir={dir} onChange={onChange} showToast={showToast} labMrvMult={labAdjust.mrvMultiplier} /><SubstitutionPanel program={program} dir={dir} onChange={onChange} showToast={showToast} labMrvMult={labAdjust.mrvMultiplier} /><ProgramRevisionsDiff program={program} /></> }]} />
+                <ProPanelsGroup
+                  sections={[
+                    {
+                      id: 'technique',
+                      title: '🦴 Техника и биомеханика',
+                      hint: 'Срывы, bar-path, блины, инфо об упражнениях',
+                      color: '#06b6d4',
+                      content: (
+                        <>
+                          <PlateAutoPanel program={program} dir={dir} />
+                          <ExerciseInfoPanel program={program} dir={dir} />
+                          <button
+                            className="propanels-more"
+                            onClick={() => setShowToolsAdv((v) => !v)}
+                            style={{
+                              ...BTN_GHOST,
+                              width: '100%',
+                              minHeight: 36,
+                              fontSize: 11,
+                              borderColor: showToolsAdv ? 'rgba(6,182,212,0.35)' : 'rgba(255,255,255,0.10)',
+                              color: showToolsAdv ? '#06b6d4' : DIM,
+                            }}
+                          >
+                            {showToolsAdv ? '▲ Скрыть биомеханику' : '▼ Биомеханика: срывы / bar-path'}
+                          </button>
+                          {showToolsAdv && (
+                            <>
+                              <StickingPointPanel
+                                program={program}
+                                dir={dir}
+                                onChange={onChange}
+                                showToast={showToast}
+                              />
+                              <BiomechanicsPanel program={program} dir={dir} />
+                            </>
+                          )}
+                        </>
+                      ),
+                    },
+                    {
+                      id: 'tools',
+                      title: '🔧 Инструменты тренера',
+                      hint: 'Подбор сплита, замены упражнений, история ревизий',
+                      color: '#a78bfa',
+                      content: (
+                        <>
+                          <SplitConsultant
+                            program={program}
+                            dir={dir}
+                            onChange={onChange}
+                            showToast={showToast}
+                            labMrvMult={labAdjust.mrvMultiplier}
+                          />
+                          <SubstitutionPanel
+                            program={program}
+                            dir={dir}
+                            onChange={onChange}
+                            showToast={showToast}
+                            labMrvMult={labAdjust.mrvMultiplier}
+                          />
+                          <ProgramRevisionsDiff program={program} />
+                        </>
+                      ),
+                    },
+                  ]}
+                />
                 {revisions.length > 0 && (
                   <div style={{ ...CARD, padding: 10 }}>
-                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}><span style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>📜 История правок</span><span style={{ fontSize: 10, color: DIM }}>({ruCount(revisions.length, RU_ENTRIES)})</span></div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 160, overflowY: 'auto' }}>
-                      {revisions.slice().reverse().map((r, i) => {
-                        const realIdx = revisions.length - 1 - i;
-                        return (
-                          <div key={r.ts} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '4px 6px', borderRadius: 6, background: 'rgba(255,255,255,0.02)' }}>
-                            <span style={{ fontSize: 10, color: DIM_STRONG, flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.note}</span>
-                            <span style={{ fontSize: 10, color: DIM }}>{new Date(r.ts).toLocaleString('ru-RU', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
-                            <button style={{ ...BTN_GHOST, padding: '2px 6px', fontSize: 11, minHeight: 44, color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }} onClick={() => removeRev(realIdx)} title="Удалить запись">✕</button>
-                          </div>
-                        );
-                      })}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
+                      <span style={{ fontSize: 11, fontWeight: 800, color: ACCENT }}>📜 История правок</span>
+                      <span style={{ fontSize: 10, color: DIM }}>({ruCount(revisions.length, RU_ENTRIES)})</span>
+                    </div>
+                    <div
+                      style={{ display: 'flex', flexDirection: 'column', gap: 4, maxHeight: 160, overflowY: 'auto' }}
+                    >
+                      {revisions
+                        .slice()
+                        .reverse()
+                        .map((r, i) => {
+                          const realIdx = revisions.length - 1 - i;
+                          return (
+                            <div
+                              key={r.ts}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                padding: '4px 6px',
+                                borderRadius: 6,
+                                background: 'rgba(255,255,255,0.02)',
+                              }}
+                            >
+                              <span
+                                style={{
+                                  fontSize: 10,
+                                  color: DIM_STRONG,
+                                  flex: 1,
+                                  minWidth: 0,
+                                  overflow: 'hidden',
+                                  textOverflow: 'ellipsis',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
+                                {r.note}
+                              </span>
+                              <span style={{ fontSize: 10, color: DIM }}>
+                                {new Date(r.ts).toLocaleString('ru-RU', {
+                                  day: '2-digit',
+                                  month: '2-digit',
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </span>
+                              <button
+                                style={{
+                                  ...BTN_GHOST,
+                                  padding: '2px 6px',
+                                  fontSize: 11,
+                                  minHeight: 44,
+                                  color: '#ef4444',
+                                  borderColor: 'rgba(239,68,68,0.3)',
+                                }}
+                                onClick={() => removeRev(realIdx)}
+                                title="Удалить запись"
+                              >
+                                ✕
+                              </button>
+                            </div>
+                          );
+                        })}
                     </div>
                   </div>
                 )}
@@ -1697,151 +3960,421 @@ return (
         </div>
       )}
 
-
       {/* Шаг «🎛 Параметры»: название/цель/уровень/дни/недели + заметки + авто-периодизация (pro) */}
       {estep === 'params' && (
-      <>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🎛 Основное</span>
-        <span style={{ fontSize: 10, color: DIM }}>Название, цель, уровень и формат недели</span>
-      </div>
-      {/* Meta — с inline-валидацией для качественного итога */}
-      <div className="constructor-surface editor-meta-card" style={{ ...CARD, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-         <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-           <input aria-label="Название программы" style={IN} value={program.meta.title} onChange={e => updateMeta({ title: e.target.value })} placeholder="Название программы (≥3 символов)" />
-           {!(program.meta.title && program.meta.title.trim().length >= 3) && <span style={{ fontSize: 10, color: '#ef4444' }}>⚠ Укажите название — без него Итог не будет качественным</span>}
-           {program.meta.title && program.meta.title.trim().length >= 3 && program.meta.title.trim().length < 12 && <span style={{ fontSize: 10, color: '#f59e0b' }}>💡 Более описательное название поможет в списке (напр. «Масса 4д × 8 нед»)</span>}
-         </div>
-         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
-            <EditorPopupSelect value={program.meta.goal} options={(program.meta.direction === 'pl' ? GOAL_OPTS_PL : program.meta.direction === 'bb' ? GOAL_OPTS_BB : program.meta.direction === 'hybrid' ? GOAL_OPTS_HYBRID : GOAL_OPTS_BB).map(o => ({ id: o.id, label: o.label }))} onChange={v => updateMeta({ goal: v })} ariaLabel="Цель программы" title="Цель программы" buttonStyle={{ width: '100%' }} />
-            <EditorPopupSelect value={program.meta.level} options={LEVEL_OPTS.map(o => ({ id: o.id, label: o.label }))} onChange={v => updateMeta({ level: v })} ariaLabel="Уровень подготовки" title="Уровень подготовки" buttonStyle={{ width: '100%' }} />
-           <label style={{ ...SMALL, display: 'flex', flexDirection: 'column', gap: 4, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px' }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.3, textTransform: 'uppercase' }}>Дней / нед</span>
-            {/* U3: meta.daysPerWeek каскад — при изменении добавляет/удаляет сессии в bb.weeks; при уменьшении с контентом — подтверждение */}
-              <input aria-label="Дней тренировок в неделю" type="number" inputMode="numeric" style={IN} value={program.meta.daysPerWeek} min={1} max={7}
-                onChange={async e => {
-                  const parsed = Number(e.target.value);
-                  if (!Number.isFinite(parsed)) return;
-                  const v = Math.max(1, Math.min(7, Math.round(parsed)));
-                  if (v < program.meta.daysPerWeek && program.bb) {
-                    const willDeleteContent = program.bb.weeks.some(w => w.sessions.slice(v).some(s => s.blocks.some(b => b.exerciseName && b.exerciseName.trim())));
-                    if (willDeleteContent) {
-                      const ok = await confirm({ title: `Уменьшить до ${v} дн/нед?`, message: `Последние ${ruAdjCount(program.meta.daysPerWeek - v, RU_ADJ_TRAINING, RU_DAYS)} с упражнениями будут удалены во всех неделях. Продолжить?`, confirmLabel: 'Удалить', danger: true });
-                      if (!ok) { e.target.value = String(program.meta.daysPerWeek); return; }
-                    }
-                  }
-                  const newMeta = { ...program.meta, daysPerWeek: v };
-                  let newProgram = { ...program, meta: newMeta };
-                  // Каскад на bb.weeks: выровнять кол-во сессий
-                   if (program.bb) {
-                     const weeks = program.bb.weeks;
-                     const updated = weeks.map(w => {
-                       const target = v;
-                       return { ...w, sessions: resizeTrainingSessions(w.sessions, target, w.deload) };
-                    });
-                    newProgram = { ...newProgram, bb: { ...program.bb, weeks: updated } };
-                  }
-                  onChangeWithUndo(newProgram);
-                }} />
-            <span style={{ fontSize: 9, color: program.meta.daysPerWeek < 2 || program.meta.daysPerWeek > 6 ? '#f59e0b' : DIM }}>{program.meta.daysPerWeek < 3 ? '💡 3д — минимум для прогрессии' : program.meta.daysPerWeek > 5 && program.meta.level !== 'advanced' && program.meta.level !== 'enhanced' ? '⚠ 6д — только для продвинутых' : '✓ ' + program.meta.daysPerWeek + 'д — оптимально'}</span>
-           </label>
-           <label style={{ ...SMALL, display: 'flex', flexDirection: 'column', gap: 4, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 10, padding: '8px 10px' }}>
-            <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.55)', letterSpacing: 0.3, textTransform: 'uppercase' }}>Недель</span>
-            {/* U3: meta.weeks каскад — при изменении добавляет/удаляет недели в bb.weeks; при уменьшении с контентом — подтверждение */}
-              <input aria-label="Количество недель программы" type="number" inputMode="numeric" style={IN} value={program.meta.weeks} min={1} max={24}
-                onChange={async e => {
-                  const parsed = Number(e.target.value);
-                  if (!Number.isFinite(parsed)) return;
-                  const v = Math.max(1, Math.min(24, Math.round(parsed)));
-                  if (v < program.meta.weeks && program.bb) {
-                    const willDeleteContent = program.bb.weeks.slice(v).some(w => w.sessions.some(s => s.blocks.some(b => b.exerciseName && b.exerciseName.trim())));
-                    if (willDeleteContent) {
-                      const ok = await confirm({ title: `Сократить до ${ruCount(v, RU_WEEKS)}?`, message: `Последние ${ruCount(program.meta.weeks - v, RU_WEEKS)} с упражнениями будут удалены. Продолжить?`, confirmLabel: 'Удалить', danger: true });
-                      if (!ok) { e.target.value = String(program.meta.weeks); return; }
-                    }
-                  }
-                  const newMeta = { ...program.meta, weeks: v };
-                  let newProgram = { ...program, meta: newMeta };
-                  if (program.bb) {
-                    const weeks = [...program.bb.weeks];
-                    while (weeks.length < v) {
-                      const n = weeks.length + 1;
-                      const template = weeks[0]?.sessions ?? [];
-                      const progression = 1 + (n - 1) * 0.025;
-                      weeks.push({ week: n, phase: 'accumulation', deload: n % 4 === 0, sessions: template.map(s => ({ ...s, id: newId('ses'), blocks: s.blocks.map(b => ({ ...b, id: newId('blk'), sets: b.sets.map(st => ({ ...st, weight: st.weight ? Math.round(st.weight * progression / 2.5) * 2.5 : st.weight })) })) })) });
-                    }
-                    while (weeks.length > v) weeks.pop();
-                    newProgram = { ...newProgram, bb: { ...program.bb, weeks } };
-                  }
-                  onChangeWithUndo(newProgram);
-                }} />
-            </label>
-         </div>
-       </div>
-       <div style={{ fontSize: 10, color: DIM, display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
-        <span style={{ color: program.meta.daysPerWeek <3 || program.meta.daysPerWeek >6 ? '#f59e0b' : DIM }}>{program.meta.daysPerWeek <3 ? '💡 3д — минимум' : program.meta.daysPerWeek >5 && program.meta.level!=='advanced' && program.meta.level!=='enhanced' ? '⚠ 6д — для продвинутых' : '✓ ' + program.meta.daysPerWeek + 'д/нед — ок'}</span>
-        <span>·</span>
-        <span style={{ color: program.meta.weeks <3 || program.meta.weeks>12 ? '#f59e0b' : DIM }}>{program.meta.weeks <4 ? '💡 4 нед — минимум' : program.meta.weeks >12 ? '⚠ ' + program.meta.weeks + ' нед — длинный' : '✓ ' + program.meta.weeks + ' нед — ок'}</span>
-        {program.meta.weeks >=6 && !program.bb?.weeks.some(w=> w.deload) && <span style={{ color: '#f59e0b' }}>· добавьте делод</span>}
-      </div>
-      <div style={{ ...CARD, padding: 12, borderLeft: '3px solid #60a5fa', display: 'flex', flexDirection: 'column', gap: 8 }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}><span style={{ fontSize: 11, fontWeight: 850, color: '#60a5fa' }}>💡 Как цель и уровень влияют на цикл</span><span style={{ fontSize: 10, color: DIM, background: 'rgba(96,165,250,0.08)', border: '1px solid rgba(96,165,250,0.14)', borderRadius: 20, padding: '2px 7px' }}>подсказка тренера</span></div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(0,230,138,0.07)', border: '1px solid rgba(0,230,138,0.16)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, color: '#00e68a' }}>🎯 Цель: {goalLabelOf(program.meta.goal)}</span>
-            <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>{(() => { const g = program.meta.goal; if (g === 'pl_endurance' || g === 'endurance') return 'Выносливость: 60-70% ×10-20, RIR 3-4, объём ×1.0, GPP/ОФП'; if (g === 'pl_strength' || g === 'powerlifting' || g === 'strength') return 'Сила: 75-90% ×1-6, RIR 0-2, Прилепин'; if (g === 'pl_speed') return 'Скорость: 50-75% ×2-5, RIR 4-5, взрыв, цепи/паузы'; if (g === 'pl_peaking' || g === 'peaking' || g === 'peak') return 'Пик: 90-105% ×1-3, taper ×0.45, RIR 0-1'; if (g === 'pb_endurance') return 'ПБ выносл.: 10-18×0.68 vol1.0 функц.'; if (g === 'pb_strength') return 'ПБ сила: 6-10→4-8×0.78-0.92 PHUL тяж+памп'; if (g === 'pb_mass') return 'ПБ масса: 8-15×0.75 гибрид ББ+ПЛ'; if (g === 'pb_peaking') return 'ПБ пик: 1-3×0.96 taper сила+сушка'; if (g === 'hypertrophy' || g === 'mass') return 'Масса: 65-85% 8-15, RIR 2→1, делод 4н'; if (g === 'cut') return 'Сушка: объём ×0.60-0.75 на дефиците, RIR 3-4'; if (g === 'recomp') return 'Рекомп: умеренный объём, RIR 2-3'; if (g === 'maintenance') return 'Поддержание: MEV, RIR 4, делод 6н'; if (g === 'strength_mass') return 'Сила+Масса: гибрид объём+интенс'; return 'Выберите ближе к задаче'; })()}</span>
-          </div>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(167,139,250,0.07)', border: '1px solid rgba(167,139,250,0.16)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa' }}>📶 Уровень: {LEVEL_OPTS.find(l=>l.id===program.meta.level)?.label ?? program.meta.level}</span>
-            <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>{program.meta.level === 'beginner' ? 'MEV ниже, RIR выше, техника приоритет' : program.meta.level === 'intermediate' ? 'Стандарт MEV/MAV, RIR 2' : program.meta.level === 'advanced' ? 'MAV выше, RIR 1–2, специализация' : 'MRV +15–30%, RIR 1, объём выше'}</span>
-          </div>
-          <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(59,130,246,0.07)', border: '1px solid rgba(59,130,246,0.16)', display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa' }}>🗓 Формат: {program.meta.daysPerWeek}д × {program.meta.weeks}н</span>
-            <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>{program.meta.daysPerWeek <3 ? '3д — минимум для прогрессии' : program.meta.daysPerWeek >5 ? '6д — для продвинутых' : 'Оптимально'} · {program.meta.weeks <4 ? '4н — минимум' : program.meta.weeks >12 ? 'Длинный цикл — делод обязателен' : 'Сбалансировано'}{program.meta.weeks >=6 && !program.bb?.weeks.some(w=> w.deload) ? ' · добавьте делод' : ''}</span>
-          </div>
-        </div>
-      </div>
-
-       {/* F2.5: тренерские заметки (отображаются в PDF) */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📝 Заметки тренера</span>
-        <span style={{ fontSize: 10, color: DIM }}>Видно в PDF и при отправке к выполнению</span>
-      </div>
-      <ProgramNotes program={program} onChange={onChange} />
-
-      {isPro && (
         <>
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📈 Авто-периодизация</span>
-          <span style={{ fontSize: 10, color: DIM }}>Распределить фазы по неделям в один клик</span>
-        </div>
-        <AutoPeriodizationPanel weeks={program.meta.weeks} goal={program.meta.goal} level={program.meta.level}
-          onApply={(phases) => {
-            if (dir !== 'bb' || !program.bb) return;
-            const weeks = program.bb.weeks.map((w) => {
-              const phase = phases.find(p => Array.isArray(p.weeks) && p.weeks.includes(w.week));
-              return { ...w, phase: (phase?.phase || w.phase) as any, deload: phase?.phase === 'deload' ? true : w.deload };
-            });
-            update({ bb: { ...program.bb!, weeks } });
-            showToast('📈 Периодизация применена: ' + phases.map(p => p.phase).join(' → '));
-          }}
-        />
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>🎛 Основное</span>
+            <span style={{ fontSize: 10, color: DIM }}>Название, цель, уровень и формат недели</span>
+          </div>
+          {/* Meta — с inline-валидацией для качественного итога */}
+          <div
+            className="constructor-surface editor-meta-card"
+            style={{ ...CARD, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <input
+                aria-label="Название программы"
+                style={IN}
+                value={program.meta.title}
+                onChange={(e) => updateMeta({ title: e.target.value })}
+                placeholder="Название программы (≥3 символов)"
+              />
+              {!(program.meta.title && program.meta.title.trim().length >= 3) && (
+                <span style={{ fontSize: 10, color: '#ef4444' }}>
+                  ⚠ Укажите название — без него Итог не будет качественным
+                </span>
+              )}
+              {program.meta.title && program.meta.title.trim().length >= 3 && program.meta.title.trim().length < 12 && (
+                <span style={{ fontSize: 10, color: '#f59e0b' }}>
+                  💡 Более описательное название поможет в списке (напр. «Масса 4д × 8 нед»)
+                </span>
+              )}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0,1fr))', gap: 8 }}>
+              <EditorPopupSelect
+                value={program.meta.goal}
+                options={(program.meta.direction === 'pl'
+                  ? GOAL_OPTS_PL
+                  : program.meta.direction === 'bb'
+                    ? GOAL_OPTS_BB
+                    : program.meta.direction === 'hybrid'
+                      ? GOAL_OPTS_HYBRID
+                      : GOAL_OPTS_BB
+                ).map((o) => ({ id: o.id, label: o.label }))}
+                onChange={(v) => updateMeta({ goal: v })}
+                ariaLabel="Цель программы"
+                title="Цель программы"
+                buttonStyle={{ width: '100%' }}
+              />
+              <EditorPopupSelect
+                value={program.meta.level}
+                options={LEVEL_OPTS.map((o) => ({ id: o.id, label: o.label }))}
+                onChange={(v) => updateMeta({ level: v })}
+                ariaLabel="Уровень подготовки"
+                title="Уровень подготовки"
+                buttonStyle={{ width: '100%' }}
+              />
+              <label
+                style={{
+                  ...SMALL,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: 10,
+                  padding: '8px 10px',
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: 'rgba(255,255,255,0.55)',
+                    letterSpacing: 0.3,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Дней / нед
+                </span>
+                {/* U3: meta.daysPerWeek каскад — при изменении добавляет/удаляет сессии в bb.weeks; при уменьшении с контентом — подтверждение */}
+                <input
+                  aria-label="Дней тренировок в неделю"
+                  type="number"
+                  inputMode="numeric"
+                  style={IN}
+                  value={program.meta.daysPerWeek}
+                  min={1}
+                  max={7}
+                  onChange={async (e) => {
+                    const parsed = Number(e.target.value);
+                    if (!Number.isFinite(parsed)) return;
+                    const v = Math.max(1, Math.min(7, Math.round(parsed)));
+                    if (v < program.meta.daysPerWeek && program.bb) {
+                      const willDeleteContent = program.bb.weeks.some((w) =>
+                        w.sessions.slice(v).some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+                      );
+                      if (willDeleteContent) {
+                        const ok = await confirm({
+                          title: `Уменьшить до ${v} дн/нед?`,
+                          message: `Последние ${ruAdjCount(program.meta.daysPerWeek - v, RU_ADJ_TRAINING, RU_DAYS)} с упражнениями будут удалены во всех неделях. Продолжить?`,
+                          confirmLabel: 'Удалить',
+                          danger: true,
+                        });
+                        if (!ok) {
+                          e.target.value = String(program.meta.daysPerWeek);
+                          return;
+                        }
+                      }
+                    }
+                    const newMeta = { ...program.meta, daysPerWeek: v };
+                    let newProgram = { ...program, meta: newMeta };
+                    // Каскад на bb.weeks: выровнять кол-во сессий
+                    if (program.bb) {
+                      const weeks = program.bb.weeks;
+                      const updated = weeks.map((w) => {
+                        const target = v;
+                        return { ...w, sessions: resizeTrainingSessions(w.sessions, target, w.deload) };
+                      });
+                      newProgram = { ...newProgram, bb: { ...program.bb, weeks: updated } };
+                    }
+                    onChangeWithUndo(newProgram);
+                  }}
+                />
+                <span
+                  style={{
+                    fontSize: 9,
+                    color: program.meta.daysPerWeek < 2 || program.meta.daysPerWeek > 6 ? '#f59e0b' : DIM,
+                  }}
+                >
+                  {program.meta.daysPerWeek < 3
+                    ? '💡 3д — минимум для прогрессии'
+                    : program.meta.daysPerWeek > 5 &&
+                        program.meta.level !== 'advanced' &&
+                        program.meta.level !== 'enhanced'
+                      ? '⚠ 6д — только для продвинутых'
+                      : '✓ ' + program.meta.daysPerWeek + 'д — оптимально'}
+                </span>
+              </label>
+              <label
+                style={{
+                  ...SMALL,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  borderRadius: 10,
+                  padding: '8px 10px',
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 10,
+                    fontWeight: 700,
+                    color: 'rgba(255,255,255,0.55)',
+                    letterSpacing: 0.3,
+                    textTransform: 'uppercase',
+                  }}
+                >
+                  Недель
+                </span>
+                {/* U3: «Недель» каскадом приводит тело программы к N неделям для ВСЕХ направлений
+                    (кроме PL-ссылки на LMS-цикл, где длину задаёт цикл). */}
+                <input
+                  aria-label="Количество недель программы"
+                  type="number"
+                  inputMode="numeric"
+                  style={{ ...IN, ...(plCycleLocked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }}
+                  value={program.meta.weeks}
+                  min={1}
+                  max={24}
+                  disabled={plCycleLocked}
+                  title={
+                    plCycleLocked
+                      ? 'Длину задаёт LMS-цикл — выберите «свой цикл», чтобы менять недели'
+                      : 'Число недель программы'
+                  }
+                  onChange={async (e) => {
+                    const parsed = Number(e.target.value);
+                    if (!Number.isFinite(parsed)) return;
+                    const v = Math.max(1, Math.min(24, Math.round(parsed)));
+                    if (v < program.meta.weeks) {
+                      const contentWeeks = weeksWithContentBeyond(program, v);
+                      if (contentWeeks > 0) {
+                        const ok = await confirm({
+                          title: `Сократить до ${ruCount(v, RU_WEEKS)}?`,
+                          message: `В ${ruCount(contentWeeks, RU_WEEKS)} после этой есть упражнения — они будут удалены. Продолжить?`,
+                          confirmLabel: 'Удалить',
+                          danger: true,
+                        });
+                        if (!ok) {
+                          e.target.value = String(program.meta.weeks);
+                          return;
+                        }
+                      }
+                    }
+                    onChangeWithUndo(resizeProgramWeeks(program, v));
+                  }}
+                />
+              </label>
+            </div>
+          </div>
+          <div style={{ fontSize: 10, color: DIM, display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 2 }}>
+            <span style={{ color: program.meta.daysPerWeek < 3 || program.meta.daysPerWeek > 6 ? '#f59e0b' : DIM }}>
+              {program.meta.daysPerWeek < 3
+                ? '💡 3д — минимум'
+                : program.meta.daysPerWeek > 5 && program.meta.level !== 'advanced' && program.meta.level !== 'enhanced'
+                  ? '⚠ 6д — для продвинутых'
+                  : '✓ ' + program.meta.daysPerWeek + 'д/нед — ок'}
+            </span>
+            <span>·</span>
+            <span style={{ color: program.meta.weeks < 3 || program.meta.weeks > 12 ? '#f59e0b' : DIM }}>
+              {program.meta.weeks < 4
+                ? '💡 4 нед — минимум'
+                : program.meta.weeks > 12
+                  ? '⚠ ' + program.meta.weeks + ' нед — длинный'
+                  : '✓ ' + program.meta.weeks + ' нед — ок'}
+            </span>
+            {program.meta.weeks >= 6 && !program.bb?.weeks.some((w) => w.deload) && (
+              <span style={{ color: '#f59e0b' }}>· добавьте делод</span>
+            )}
+          </div>
+          <div
+            style={{
+              ...CARD,
+              padding: 12,
+              borderLeft: '3px solid #60a5fa',
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 11, fontWeight: 850, color: '#60a5fa' }}>
+                💡 Как цель и уровень влияют на цикл
+              </span>
+              <span
+                style={{
+                  fontSize: 10,
+                  color: DIM,
+                  background: 'rgba(96,165,250,0.08)',
+                  border: '1px solid rgba(96,165,250,0.14)',
+                  borderRadius: 20,
+                  padding: '2px 7px',
+                }}
+              >
+                подсказка тренера
+              </span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(0,230,138,0.07)',
+                  border: '1px solid rgba(0,230,138,0.16)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 800, color: '#00e68a' }}>
+                  🎯 Цель: {goalLabelOf(program.meta.goal)}
+                </span>
+                <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                  {(() => {
+                    const g = program.meta.goal;
+                    if (g === 'pl_endurance' || g === 'endurance')
+                      return 'Выносливость: 60-70% ×10-20, RIR 3-4, объём ×1.0, GPP/ОФП';
+                    if (g === 'pl_strength' || g === 'powerlifting' || g === 'strength')
+                      return 'Сила: 75-90% ×1-6, RIR 0-2, Прилепин';
+                    if (g === 'pl_speed') return 'Скорость: 50-75% ×2-5, RIR 4-5, взрыв, цепи/паузы';
+                    if (g === 'pl_peaking' || g === 'peaking' || g === 'peak')
+                      return 'Пик: 90-105% ×1-3, taper ×0.45, RIR 0-1';
+                    if (g === 'pb_endurance') return 'ПБ выносл.: 10-18×0.68 vol1.0 функц.';
+                    if (g === 'pb_strength') return 'ПБ сила: 6-10→4-8×0.78-0.92 PHUL тяж+памп';
+                    if (g === 'pb_mass') return 'ПБ масса: 8-15×0.75 гибрид ББ+ПЛ';
+                    if (g === 'pb_peaking') return 'ПБ пик: 1-3×0.96 taper сила+сушка';
+                    if (g === 'hypertrophy' || g === 'mass') return 'Масса: 65-85% 8-15, RIR 2→1, делод 4н';
+                    if (g === 'cut') return 'Сушка: объём ×0.60-0.75 на дефиците, RIR 3-4';
+                    if (g === 'recomp') return 'Рекомп: умеренный объём, RIR 2-3';
+                    if (g === 'maintenance') return 'Поддержание: MEV, RIR 4, делод 6н';
+                    if (g === 'strength_mass') return 'Сила+Масса: гибрид объём+интенс';
+                    return 'Выберите ближе к задаче';
+                  })()}
+                </span>
+              </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(167,139,250,0.07)',
+                  border: '1px solid rgba(167,139,250,0.16)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 800, color: '#a78bfa' }}>
+                  📶 Уровень: {LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level}
+                </span>
+                <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                  {program.meta.level === 'beginner'
+                    ? 'MEV ниже, RIR выше, техника приоритет'
+                    : program.meta.level === 'intermediate'
+                      ? 'Стандарт MEV/MAV, RIR 2'
+                      : program.meta.level === 'advanced'
+                        ? 'MAV выше, RIR 1–2, специализация'
+                        : 'MRV +15–30%, RIR 1, объём выше'}
+                </span>
+              </div>
+              <div
+                style={{
+                  padding: '8px 10px',
+                  borderRadius: 10,
+                  background: 'rgba(59,130,246,0.07)',
+                  border: '1px solid rgba(59,130,246,0.16)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 800, color: '#60a5fa' }}>
+                  🗓 Формат: {program.meta.daysPerWeek}д × {program.meta.weeks}н
+                </span>
+                <span style={{ fontSize: 10, color: '#fff', lineHeight: 1.45 }}>
+                  {program.meta.daysPerWeek < 3
+                    ? '3д — минимум для прогрессии'
+                    : program.meta.daysPerWeek > 5
+                      ? '6д — для продвинутых'
+                      : 'Оптимально'}{' '}
+                  ·{' '}
+                  {program.meta.weeks < 4
+                    ? '4н — минимум'
+                    : program.meta.weeks > 12
+                      ? 'Длинный цикл — делод обязателен'
+                      : 'Сбалансировано'}
+                  {program.meta.weeks >= 6 && !program.bb?.weeks.some((w) => w.deload) ? ' · добавьте делод' : ''}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* F2.5: тренерские заметки (отображаются в PDF) */}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📝 Заметки тренера</span>
+            <span style={{ fontSize: 10, color: DIM }}>Видно в PDF и при отправке к выполнению</span>
+          </div>
+          <ProgramNotes program={program} onChange={onChange} />
+
+          {isPro && (
+            <>
+              <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+                <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📈 Авто-периодизация</span>
+                <span style={{ fontSize: 10, color: DIM }}>Распределить фазы по неделям в один клик</span>
+              </div>
+              <AutoPeriodizationPanel
+                weeks={program.meta.weeks}
+                goal={program.meta.goal}
+                level={program.meta.level}
+                onApply={(phases) => {
+                  if (dir !== 'bb' || !program.bb) return;
+                  const weeks = program.bb.weeks.map((w) => {
+                    const phase = phases.find((p) => Array.isArray(p.weeks) && p.weeks.includes(w.week));
+                    return {
+                      ...w,
+                      phase: (phase?.phase || w.phase) as any,
+                      deload: phase?.phase === 'deload' ? true : w.deload,
+                    };
+                  });
+                  update({ bb: { ...program.bb!, weeks } });
+                  showToast('📈 Периодизация применена: ' + phases.map((p) => p.phase).join(' → '));
+                }}
+              />
+            </>
+          )}
+          {/* 📚 Шаблоны циклов — используем существующие SPLIT/LMS + периодизацию */}
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📚 Шаблоны циклов</span>
+            <span style={{ fontSize: 10, color: DIM }}>1 клик — сплит ББ или цикл ПЛ из библиотеки</span>
+          </div>
+          {!isPro && (
+            <div
+              style={{
+                ...CARD,
+                padding: 10,
+                borderLeft: '3px solid #a78bfa',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+                flexWrap: 'wrap',
+              }}
+            >
+              <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>👤 Профиль для качества</span>
+              <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
+                Веса, оборудование и травмы влияют на подбор упражнений — заполните в «Профессиональном» режиме →
+                Профиль
+              </span>
+              <button
+                className="editor-inline-cta"
+                style={{
+                  ...BTN_GHOST,
+                  padding: '6px 10px',
+                  fontSize: 11,
+                  minHeight: 32,
+                  borderColor: 'rgba(167,139,250,0.3)',
+                  color: '#a78bfa',
+                }}
+                onClick={() => onMode('pro')}
+              >
+                🎓 В Pro → Профиль
+              </button>
+            </div>
+          )}
+          <CycleTemplatesPanel program={program} onChange={onChange as any} showToast={showToast} />
         </>
-      )}
-      {/* 📚 Шаблоны циклов — используем существующие SPLIT/LMS + периодизацию */}
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 4 }}>
-        <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📚 Шаблоны циклов</span>
-        <span style={{ fontSize: 10, color: DIM }}>1 клик — сплит ББ или цикл ПЛ из библиотеки</span>
-      </div>
-      {!isPro && (
-        <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>👤 Профиль для качества</span>
-          <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>Веса, оборудование и травмы влияют на подбор упражнений — заполните в «Профессиональном» режиме → Профиль</span>
-          <button className="editor-inline-cta" style={{ ...BTN_GHOST, padding: '6px 10px', fontSize: 11, minHeight: 32, borderColor: 'rgba(167,139,250,0.3)', color: '#a78bfa' }} onClick={() => onMode('pro')}>🎓 В Pro → Профиль</button>
-        </div>
-      )}
-      <CycleTemplatesPanel program={program} onChange={onChange as any} showToast={showToast} />
-      </>
       )}
 
       {/* Локальный toast для сообщений внутри редактора (авто-черновик, к выполнению и т.п.) */}
@@ -1851,22 +4384,38 @@ return (
       {editorLibOpen === 'library' && (
         <TrainingModal title="📚 Библиотека — программы, циклы, шаблоны" onClose={() => setEditorLibOpen(null)} wide>
           <ManualLibraryDrawer
-            onSelectBB={(pr) => { loadIntoEditor(cloneFromLibrary(pr)); setEditorLibOpen(null); }}
-            onSelectPL={(cycleId) => { loadCycleIntoEditor(cycleId); setEditorLibOpen(null); }}
+            onSelectBB={(pr) => {
+              loadIntoEditor(cloneFromLibrary(pr));
+              setEditorLibOpen(null);
+            }}
+            onSelectPL={(cycleId) => {
+              loadCycleIntoEditor(cycleId);
+              setEditorLibOpen(null);
+            }}
             onAddTemplate={(idx) => {
               try {
                 const tmpl = DAY_TEMPLATES[idx];
-                if (!tmpl) { setEditorLibOpen(null); return; }
+                if (!tmpl) {
+                  setEditorLibOpen(null);
+                  return;
+                }
                 if (program.bb) {
                   const weeks = [...program.bb.weeks];
-                  if (weeks.length===0) weeks.push({ week:1, phase:'accumulation', deload:false, sessions:[] });
+                  if (weeks.length === 0) weeks.push({ week: 1, phase: 'accumulation', deload: false, sessions: [] });
                   const w0 = weeks[0];
                   const newSession = {
                     id: newId('ses'),
                     name: tmpl.name,
                     dayOfWeek: firstFreeTrainingDay(w0.sessions as any),
                     focus: tmpl.focus,
-                    blocks: tmpl.blocks.map(b=> ({ id: newId('blk'), type: b.type, exerciseName: b.exerciseName, muscle: b.muscle, role: b.type==='compound'?'primary':'accessory', sets: b.sets.map(s=> ({ ...s })) })),
+                    blocks: tmpl.blocks.map((b) => ({
+                      id: newId('blk'),
+                      type: b.type,
+                      exerciseName: b.exerciseName,
+                      muscle: b.muscle,
+                      role: b.type === 'compound' ? 'primary' : 'accessory',
+                      sets: b.sets.map((s) => ({ ...s })),
+                    })),
                   } as any;
                   weeks[0] = { ...w0, sessions: [...w0.sessions, newSession] };
                   update({ bb: { ...program.bb, weeks } as any });
@@ -1885,127 +4434,338 @@ return (
       )}
       {/* Библиотека — модальное окно внутри редактора (только bb/pl; methods/macro имеют отдельные модалы) */}
       {editorLibOpen && editorLibOpen !== 'macro' && editorLibOpen !== 'methods' && editorLibOpen !== 'library' && (
-        <TrainingModal title={`📚 ${editorLibOpen === 'bb' ? 'Библиотека программ' : 'Проф. ПЛ-циклы'}`} onClose={() => setEditorLibOpen(null)}>
-            {editorLibOpen === 'bb' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: '60vh', overflow: 'auto' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <button type="button" onClick={() => setProgFavOnly(v => !v)} style={{
-                    padding: '5px 10px', borderRadius: 20, fontSize: 10, fontWeight: 600, cursor: 'pointer',
-                    background: progFavOnly ? 'var(--accent)' : 'rgba(255,255,255,0.04)', color: progFavOnly ? '#000' : '#fff', border: 'none',
-                  }}>
-                    ⭐ Избранное ({progFavs.length})
-                  </button>
-                  <span style={{ fontSize: 10, color: DIM }}>{progFavOnly ? 'Показаны избранные программы' : `${libraryPrograms.length} программ`}</span>
-                </div>
-                {libraryPrograms.filter(pr => !progFavOnly || progFavs.includes(String(pr.id ?? pr.name))).map(pr => {
+        <TrainingModal
+          title={`📚 ${editorLibOpen === 'bb' ? 'Библиотека программ' : 'Проф. ПЛ-циклы'}`}
+          onClose={() => setEditorLibOpen(null)}
+        >
+          {editorLibOpen === 'bb' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: '60vh', overflow: 'auto' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                <button
+                  type="button"
+                  onClick={() => setProgFavOnly((v) => !v)}
+                  style={{
+                    padding: '5px 10px',
+                    borderRadius: 20,
+                    fontSize: 10,
+                    fontWeight: 600,
+                    cursor: 'pointer',
+                    background: progFavOnly ? 'var(--accent)' : 'rgba(255,255,255,0.04)',
+                    color: progFavOnly ? '#000' : '#fff',
+                    border: 'none',
+                  }}
+                >
+                  ⭐ Избранное ({progFavs.length})
+                </button>
+                <span style={{ fontSize: 10, color: DIM }}>
+                  {progFavOnly ? 'Показаны избранные программы' : `${libraryPrograms.length} программ`}
+                </span>
+              </div>
+              {libraryPrograms
+                .filter((pr) => !progFavOnly || progFavs.includes(String(pr.id ?? pr.name)))
+                .map((pr) => {
                   const favId = String(pr.id ?? pr.name);
                   const isFav = progFavs.includes(favId);
                   return (
                     <div key={favId} style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                      <button onClick={() => { loadIntoEditor(cloneFromLibrary(pr)); }}
-                        style={{ flex: 1, textAlign: 'left', padding: '10px 12px', borderRadius: 10, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.18)', color: DIM_STRONG, cursor: 'pointer', fontSize: 11 }}>
+                      <button
+                        onClick={() => {
+                          loadIntoEditor(cloneFromLibrary(pr));
+                        }}
+                        style={{
+                          flex: 1,
+                          textAlign: 'left',
+                          padding: '10px 12px',
+                          borderRadius: 10,
+                          background: 'rgba(0,230,138,0.06)',
+                          border: '1px solid rgba(0,230,138,0.18)',
+                          color: DIM_STRONG,
+                          cursor: 'pointer',
+                          fontSize: 11,
+                        }}
+                      >
                         <div style={{ fontWeight: 700 }}>{pr.name}</div>
-                        <div style={{ fontSize: 11, color: DIM }}>{pr.author} · {pr.goal} · {pr.daysPerWeek}д/нед · {pr.durationWeeks}нед</div>
+                        <div style={{ fontSize: 11, color: DIM }}>
+                          {pr.author} · {pr.goal} · {pr.daysPerWeek}д/нед · {pr.durationWeeks}нед
+                        </div>
                       </button>
-                      <button aria-label={isFav ? `Убрать из избранного ${pr.name}` : `В избранное ${pr.name}`} onClick={() => toggleProgFav(favId)}
-                        style={{ minWidth: 44, minHeight: 44, border: 'none', background: 'transparent', cursor: 'pointer', fontSize: 15, filter: isFav ? 'none' : 'grayscale(1)', opacity: isFav ? 1 : 0.4 }}
-                        title={isFav ? 'Убрать из избранного' : 'В избранное'}>⭐</button>
+                      <button
+                        aria-label={isFav ? `Убрать из избранного ${pr.name}` : `В избранное ${pr.name}`}
+                        onClick={() => toggleProgFav(favId)}
+                        style={{
+                          minWidth: 44,
+                          minHeight: 44,
+                          border: 'none',
+                          background: 'transparent',
+                          cursor: 'pointer',
+                          fontSize: 15,
+                          filter: isFav ? 'none' : 'grayscale(1)',
+                          opacity: isFav ? 1 : 0.4,
+                        }}
+                        title={isFav ? 'Убрать из избранного' : 'В избранное'}
+                      >
+                        ⭐
+                      </button>
                     </div>
                   );
                 })}
-              </div>
-            )}
-            {editorLibOpen === 'pl' && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: '60vh', overflow: 'auto' }}>
-                {plCycleList.map(c => (
-                  <button key={c.meta.id} onClick={() => loadCycleIntoEditor(c.meta.id)}
-                    style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 10, background: 'rgba(167,139,250,0.06)', border: '1px solid rgba(167,139,250,0.18)', color: DIM_STRONG, cursor: 'pointer', fontSize: 11 }}>
-                    <div style={{ fontWeight: 700 }}>{c.meta.title}</div>
-                    <div style={{ fontSize: 10, color: DIM }}>{c.meta.sessionsPerWeek}д/нед · {c.meta.weeks} нед · {c.meta.level} · {c.meta.period}</div>
-                  </button>
-                ))}
-              </div>
-            )}
+            </div>
+          )}
+          {editorLibOpen === 'pl' && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: '60vh', overflow: 'auto' }}>
+              {plCycleList.map((c) => (
+                <button
+                  key={c.meta.id}
+                  onClick={() => loadCycleIntoEditor(c.meta.id)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    background: 'rgba(167,139,250,0.06)',
+                    border: '1px solid rgba(167,139,250,0.18)',
+                    color: DIM_STRONG,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                  }}
+                >
+                  <div style={{ fontWeight: 700 }}>{c.meta.title}</div>
+                  <div style={{ fontSize: 10, color: DIM }}>
+                    {c.meta.sessionsPerWeek}д/нед · {c.meta.weeks} нед · {c.meta.level} · {c.meta.period}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
         </TrainingModal>
       )}
 
       {/* P2.11: редактирование constraints (оборудование, травмы, avoidAxialLoad, любимые/исключённые) + progression — pro-only, шаг «👤 Профиль» */}
-      {isPro && estep === 'profile' && (dir === 'bb' || dir === 'arm' || dir === 'combat') && (program.bb || program.arm || program.combat) && (
+      {isPro &&
+        estep === 'profile' &&
+        (dir === 'bb' || dir === 'arm' || dir === 'combat') &&
+        (program.bb || program.arm || program.combat) && (
           <>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📋 Профиль и ограничения</span>
-            <span style={{ fontSize: 10, color: DIM }}>оборудование, травмы и настройки прогрессии</span>
-          </div>
-          <BBConstraintsPanel
-            constraints={(dir === 'arm' ? program.arm!.constraints : dir === 'combat' ? (program.combat as any)!.constraints : program.bb!.constraints) ?? { equipment: [] }}
-            progression={(dir === 'arm' ? program.arm!.progression : dir === 'combat' ? (program.combat as any)!.progression : program.bb!.progression) ?? { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: ['none'] }}
-            onChangeConstraints={(constraints) => dir === 'arm' ? update({ arm: { ...program.arm!, constraints } }) : dir === 'combat' ? update({ combat: { ...(program.combat as any)!, constraints } }) : update({ bb: { ...program.bb!, constraints } })}
-            onChangeProgression={(progression) => dir === 'arm' ? update({ arm: { ...program.arm!, progression } }) : dir === 'combat' ? update({ combat: { ...(program.combat as any)!, progression } }) : update({ bb: { ...program.bb!, progression } })}
-          />
+            <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+              <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>📋 Профиль и ограничения</span>
+              <span style={{ fontSize: 10, color: DIM }}>оборудование, травмы и настройки прогрессии</span>
+            </div>
+            <BBConstraintsPanel
+              constraints={
+                (dir === 'arm'
+                  ? program.arm!.constraints
+                  : dir === 'combat'
+                    ? (program.combat as any)!.constraints
+                    : program.bb!.constraints) ?? { equipment: [] }
+              }
+              progression={
+                (dir === 'arm'
+                  ? program.arm!.progression
+                  : dir === 'combat'
+                    ? (program.combat as any)!.progression
+                    : program.bb!.progression) ?? {
+                  loadStrategy: 'double_progression',
+                  deloadProtocol: 'pump',
+                  intensityTechniques: ['none'],
+                }
+              }
+              onChangeConstraints={(constraints) =>
+                dir === 'arm'
+                  ? update({ arm: { ...program.arm!, constraints } })
+                  : dir === 'combat'
+                    ? update({ combat: { ...(program.combat as any)!, constraints } })
+                    : update({ bb: { ...program.bb!, constraints } })
+              }
+              onChangeProgression={(progression) =>
+                dir === 'arm'
+                  ? update({ arm: { ...program.arm!, progression } })
+                  : dir === 'combat'
+                    ? update({ combat: { ...(program.combat as any)!, progression } })
+                    : update({ bb: { ...program.bb!, progression } })
+              }
+            />
           </>
         )}
 
-      {estep === 'weeks' && !showTableView && (dir === 'bb' || dir === 'pl' || dir === 'hybrid' || dir === 'arm' || dir === 'combat') && (
-        <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
-          <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>✏️ Редактор недель и дней</span>
-          <span style={{ fontSize: 10, color: DIM }}>Добавляйте дни, упражнения и настраивайте подходы</span>
-        </div>
+      {estep === 'weeks' &&
+        !showTableView &&
+        (dir === 'bb' || dir === 'pl' || dir === 'hybrid' || dir === 'arm' || dir === 'combat') && (
+          <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, marginTop: 2 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>✏️ Редактор недель и дней</span>
+            <span style={{ fontSize: 10, color: DIM }}>Добавляйте дни, упражнения и настраивайте подходы</span>
+          </div>
+        )}
+      {estep === 'weeks' &&
+        blockingIssues.length > 0 &&
+        (() => {
+          const shown = blockingIssues.slice(0, 3);
+          const rest = blockingIssues.length - shown.length;
+          return (
+            <div
+              role="alert"
+              style={{
+                background: 'rgba(239,68,68,0.10)',
+                border: '1px solid rgba(239,68,68,0.35)',
+                color: '#fca5a5',
+                fontSize: 11,
+                borderRadius: 10,
+                padding: '8px 10px',
+                lineHeight: 1.5,
+              }}
+            >
+              ⛔ Не сохранится: {shown.map((i) => i.message).join(' · ')}
+              {rest > 0 ? ` · …и ещё ${rest}` : ''}
+            </div>
+          );
+        })()}
+      {estep === 'weeks' && !showTableView && dir === 'bb' && program.bb && (
+        <BBEditor body={program.bb} level={program.meta.level} onChange={(bb) => update({ bb })} />
       )}
-      {estep === 'weeks' && !showTableView && dir === 'bb' && program.bb && <BBEditor body={program.bb} level={program.meta.level} onChange={(bb) => update({ bb })} />}
-      {estep === 'weeks' && !showTableView && dir === 'arm' && program.arm && <ArmEditor body={program.arm} level={program.meta.level} onChange={(arm) => update({ arm })} />}
-      {estep === 'weeks' && !showTableView && dir === 'combat' && program.combat && <ArmEditor body={program.combat as any} level={program.meta.level} onChange={(combat) => update({ combat: { ...combat, direction: 'combat' } as any })} />}
-      {estep === 'weeks' && !showTableView && dir === 'pl' && program.pl && <PLEditor body={program.pl} onChange={(pl) => update({ pl })} />}
+      {estep === 'weeks' && !showTableView && dir === 'arm' && program.arm && (
+        <ArmEditor body={program.arm} level={program.meta.level} onChange={(arm) => update({ arm })} />
+      )}
+      {estep === 'weeks' && !showTableView && dir === 'combat' && program.combat && (
+        <ArmEditor
+          body={program.combat as any}
+          level={program.meta.level}
+          onChange={(combat) => update({ combat: { ...combat, direction: 'combat' } as any })}
+        />
+      )}
+      {estep === 'weeks' && !showTableView && dir === 'pl' && program.pl && (
+        <PLEditor body={program.pl} onChange={(pl) => update({ pl })} />
+      )}
       {estep === 'weeks' && !showTableView && dir === 'hybrid' && program.hybrid && (
         <>
-           <div className="constructor-surface constructor-surface--info" style={{ ...CARD, padding: 10, borderLeft: '3px solid #3b82f6', background: 'rgba(59,130,246,0.06)' }}>
+          <div
+            className="constructor-surface constructor-surface--info"
+            style={{ ...CARD, padding: 10, borderLeft: '3px solid #3b82f6', background: 'rgba(59,130,246,0.06)' }}
+          >
             <div style={{ fontSize: 11, fontWeight: 800, color: '#3b82f6' }}>⚡ Powerbuilder (Hybrid)</div>
-            <div style={{ fontSize: 11, color: '#fff', marginTop: 4 }}>Гибрид ПЛ+ББ — редактируйте ПЛ и ББ части независимо. Баланс дней: {program.hybrid.plRef?.sessionIndices?.length ?? 2} ПЛ + {Math.max(1, program.meta.daysPerWeek - (program.hybrid.plRef?.sessionIndices?.length ?? 2))} ББ = {program.meta.daysPerWeek}д/нед × {program.meta.weeks} нед.</div>
+            <div style={{ fontSize: 11, color: '#fff', marginTop: 4 }}>
+              Гибрид ПЛ+ББ — редактируйте ПЛ и ББ части независимо. Баланс дней:{' '}
+              {program.hybrid.plRef?.sessionIndices?.length ?? 2} ПЛ +{' '}
+              {Math.max(1, program.meta.daysPerWeek - (program.hybrid.plRef?.sessionIndices?.length ?? 2))} ББ ={' '}
+              {program.meta.daysPerWeek}д/нед × {program.meta.weeks} нед.
+            </div>
           </div>
           {(() => {
-            const isEmptyHybridBb = (bbw: any[]) => bbw.length===0 || bbw.some(w=> (w.sessions??[]).length===0 || w.sessions.some((s:any)=> !(s.blocks??[]).some((b:any)=> b.exerciseName && b.exerciseName.trim())));
+            const isEmptyHybridBb = (bbw: any[]) =>
+              bbw.length === 0 ||
+              bbw.some(
+                (w) =>
+                  (w.sessions ?? []).length === 0 ||
+                  w.sessions.some(
+                    (s: any) => !(s.blocks ?? []).some((b: any) => b.exerciseName && b.exerciseName.trim()),
+                  ),
+              );
             if (!isEmptyHybridBb(program.hybrid.bbWeeks ?? [])) return null;
             const hasNoWeeks = (program.hybrid.bbWeeks?.length ?? 0) === 0;
             return (
-            <div style={{ ...CARD, padding: 10, borderLeft: '3px solid #00e68a', display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>{hasNoWeeks ? '⚡ Пустая ББ-часть — 1 клик' : '⚡ Пустые ББ-дни — 1 клик'}</span>
-              <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>{hasNoWeeks ? 'Добавит ББ-недели по сплиту (с учётом дней/нед и уровня)' : 'Заполнит пустые ББ-дни базовыми упражнениями'}</span>
-              <button className="editor-inline-cta" style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 32 }} onClick={() => {
-                if (hasNoWeeks) {
-                  const bbDays = Math.max(1, (program.meta.daysPerWeek ?? 4) - (program.hybrid!.plRef?.sessionIndices?.length ?? 2));
-                  const weeks = Math.max(1, program.meta.weeks ?? 4);
-                  const pattern = SPLIT_PATTERNS.find(pp => pp.sessionsPerRotation === bbDays && pp.schedule.some(d => d.kind === 'тренировка')) ?? [...SPLIT_PATTERNS].sort((a,b)=>Math.abs(a.sessionsPerRotation-bbDays)-Math.abs(b.sessionsPerRotation-bbDays))[0] ?? SPLIT_PATTERNS[0];
-                  if (!pattern) { showToast('⚠ Сплит не найден'); return; }
-                  const sessions = pattern.schedule.filter(d=>d.kind==='тренировка').map((d,si)=>({ id: newId('ses'), name: 'День '+(si+1), dayOfWeek: si as any, focus: (d as any).sessionTag ?? '', blocks: [] as any }));
-                  const bbWeeks = Array.from({ length: weeks }, (_,wi)=>({ week: wi+1, phase: 'accumulation' as const, deload: false, sessions: sessions.map(s=>({ ...s, id: newId('ses') })) }));
-                  update({ hybrid: { ...program.hybrid!, bbWeeks } });
-                  showToast('⚡ ББ-часть создана: ' + weeks + ' нед × ' + bbDays + 'д — заполните упражнения ниже');
-                } else {
-                  const prof = loadTrainingProfile();
-                  const updated = (program.hybrid!.bbWeeks ?? []).map(w=> ({
-                    ...w,
-                    sessions: w.sessions.map(s=> {
-                      if ((s.blocks??[]).some((b:any)=> b.exerciseName && b.exerciseName.trim())) return s;
-                      const focusTxt = (s.focus || s.name || '').toLowerCase();
-                      let ms: string[] = [];
-                      if (focusTxt.includes('грудь')) ms = ['chest','triceps'];
-                      else if (focusTxt.includes('спин')) ms = ['back','biceps'];
-                      else if (focusTxt.includes('ног')) ms = ['legs','shoulders'];
-                      else if (focusTxt.includes('плеч')) ms = ['shoulders','arms'];
-                      else ms = ['chest','back'];
-                      const blocks = ms.slice(0,2).map(m=> {
-                        const exs = suggestExercisesForGroup(m, program.meta.level, 1, (prof.equipment ?? []) as any, [], [], (prof as any).avoidAxialLoad ?? false, (prof.favoriteExercises ?? []) as any, (prof.excludedExercises ?? []) as any);
-                        const wgt = (prof.workMax ?? {} as any)[m] ?? 40;
-                        const sets = makeSetsFromTemplate(muscleAwareSets(m, program.meta.level) as any, wgt);
-                        return { id: newId('blk'), type: (exs[0]?.type === 'compound' ? 'compound' : 'accessory') as 'compound' | 'accessory', exerciseName: exs[0]?.name ?? '', muscle: m, role: (exs[0]?.type === 'compound' ? 'primary' : 'accessory') as 'primary' | 'accessory', sets: sets.length ? sets : [{ reps: 10, rir: 2 } as any] };
-                      });
-                      return { ...s, blocks };
-                    }),
-                  }));
-                  update({ hybrid: { ...program.hybrid!, bbWeeks: updated as any } });
-                  showToast('⚡ Пустые ББ-дни заполнены — проверьте упражнения');
-                }
-              }}>{hasNoWeeks ? '⚡ Заполнить ББ-часть' : '⚡ Заполнить пустые дни'}</button>
-            </div>
+              <div
+                style={{
+                  ...CARD,
+                  padding: 10,
+                  borderLeft: '3px solid #00e68a',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                }}
+              >
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>
+                  {hasNoWeeks ? '⚡ Пустая ББ-часть — 1 клик' : '⚡ Пустые ББ-дни — 1 клик'}
+                </span>
+                <span style={{ fontSize: 10, color: DIM, flex: '1 1 200px' }}>
+                  {hasNoWeeks
+                    ? 'Добавит ББ-недели по сплиту (с учётом дней/нед и уровня)'
+                    : 'Заполнит пустые ББ-дни базовыми упражнениями'}
+                </span>
+                <button
+                  className="editor-inline-cta"
+                  style={{ ...BTN, padding: '6px 12px', fontSize: 11, minHeight: 32 }}
+                  onClick={() => {
+                    if (hasNoWeeks) {
+                      const bbDays = Math.max(
+                        1,
+                        (program.meta.daysPerWeek ?? 4) - (program.hybrid!.plRef?.sessionIndices?.length ?? 2),
+                      );
+                      const weeks = Math.max(1, program.meta.weeks ?? 4);
+                      const pattern =
+                        SPLIT_PATTERNS.find(
+                          (pp) => pp.sessionsPerRotation === bbDays && pp.schedule.some((d) => d.kind === 'тренировка'),
+                        ) ??
+                        [...SPLIT_PATTERNS].sort(
+                          (a, b) => Math.abs(a.sessionsPerRotation - bbDays) - Math.abs(b.sessionsPerRotation - bbDays),
+                        )[0] ??
+                        SPLIT_PATTERNS[0];
+                      if (!pattern) {
+                        showToast('⚠ Сплит не найден');
+                        return;
+                      }
+                      const sessions = pattern.schedule
+                        .filter((d) => d.kind === 'тренировка')
+                        .map((d, si) => ({
+                          id: newId('ses'),
+                          name: 'День ' + (si + 1),
+                          dayOfWeek: si as any,
+                          focus: (d as any).sessionTag ?? '',
+                          blocks: [] as any,
+                        }));
+                      const bbWeeks = Array.from({ length: weeks }, (_, wi) => ({
+                        week: wi + 1,
+                        phase: 'accumulation' as const,
+                        deload: false,
+                        sessions: sessions.map((s) => ({ ...s, id: newId('ses') })),
+                      }));
+                      update({ hybrid: { ...program.hybrid!, bbWeeks } });
+                      showToast('⚡ ББ-часть создана: ' + weeks + ' нед × ' + bbDays + 'д — заполните упражнения ниже');
+                    } else {
+                      const prof = loadTrainingProfile();
+                      const updated = (program.hybrid!.bbWeeks ?? []).map((w) => ({
+                        ...w,
+                        sessions: w.sessions.map((s) => {
+                          if ((s.blocks ?? []).some((b: any) => b.exerciseName && b.exerciseName.trim())) return s;
+                          const focusTxt = (s.focus || s.name || '').toLowerCase();
+                          let ms: string[] = [];
+                          if (focusTxt.includes('грудь')) ms = ['chest', 'triceps'];
+                          else if (focusTxt.includes('спин')) ms = ['back', 'biceps'];
+                          else if (focusTxt.includes('ног')) ms = ['legs', 'shoulders'];
+                          else if (focusTxt.includes('плеч')) ms = ['shoulders', 'arms'];
+                          else ms = ['chest', 'back'];
+                          const blocks = ms.slice(0, 2).map((m) => {
+                            const exs = suggestExercisesForGroup(
+                              m,
+                              program.meta.level,
+                              1,
+                              (prof.equipment ?? []) as any,
+                              [],
+                              [],
+                              (prof as any).avoidAxialLoad ?? false,
+                              (prof.favoriteExercises ?? []) as any,
+                              (prof.excludedExercises ?? []) as any,
+                            );
+                            const wgt = (prof.workMax ?? ({} as any))[m] ?? 40;
+                            const sets = makeSetsFromTemplate(muscleAwareSets(m, program.meta.level) as any, wgt);
+                            return {
+                              id: newId('blk'),
+                              type: (exs[0]?.type === 'compound' ? 'compound' : 'accessory') as
+                                'compound' | 'accessory',
+                              exerciseName: exs[0]?.name ?? '',
+                              muscle: m,
+                              role: (exs[0]?.type === 'compound' ? 'primary' : 'accessory') as 'primary' | 'accessory',
+                              sets: sets.length ? sets : [{ reps: 10, rir: 2 } as any],
+                            };
+                          });
+                          return { ...s, blocks };
+                        }),
+                      }));
+                      update({ hybrid: { ...program.hybrid!, bbWeeks: updated as any } });
+                      showToast('⚡ Пустые ББ-дни заполнены — проверьте упражнения');
+                    }
+                  }}
+                >
+                  {hasNoWeeks ? '⚡ Заполнить ББ-часть' : '⚡ Заполнить пустые дни'}
+                </button>
+              </div>
             );
           })()}
           <HybridPlanPanel program={program} onChange={(hybrid) => update({ hybrid })} onSave={onSave} />
@@ -2016,21 +4776,52 @@ return (
       {(() => {
         const issues = programIssues;
         if (issues.length === 0) return null;
-        const errCount = issues.filter(i => i.level === 'error').length;
-        const warnCount = issues.filter(i => i.level === 'warning').length;
-        const infoCount = issues.filter(i => i.level === 'info').length;
+        const errCount = issues.filter((i) => i.level === 'error').length;
+        const warnCount = issues.filter((i) => i.level === 'warning').length;
+        const infoCount = issues.filter((i) => i.level === 'info').length;
         const color = errCount > 0 ? '#ef4444' : warnCount > 0 ? '#f59e0b' : '#3b82f6';
         const icon = errCount > 0 ? '🚫' : warnCount > 0 ? '⚠️' : 'ℹ️';
         return (
-           <div className="constructor-surface" role="status" aria-live="polite" style={{ ...CARD, padding: 10, marginTop: 4, borderLeft: `3px solid ${color}` }}>
+          <div
+            className="constructor-surface"
+            role="status"
+            aria-live="polite"
+            style={{ ...CARD, padding: 10, marginTop: 4, borderLeft: `3px solid ${color}` }}
+          >
             <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 6 }}>
               <span style={{ fontSize: 11, fontWeight: 800, color }}>{icon} Валидация</span>
-              <span style={{ fontSize: 10, color: DIM }}>({errCount} ошибок, {warnCount} предупреждений, {infoCount} инфо)</span>
+              <span style={{ fontSize: 10, color: DIM }}>
+                ({errCount} ошибок, {warnCount} предупреждений, {infoCount} инфо)
+              </span>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
               {issues.map((iss, i) => (
-                <div key={i} style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '3px 6px', borderRadius: 4, background: iss.level === 'error' ? 'rgba(239,68,68,0.08)' : iss.level === 'warning' ? 'rgba(245,158,11,0.08)' : 'rgba(59,130,246,0.08)' }}>
-                  <span style={{ fontSize: 10, color: iss.level === 'error' ? '#ef4444' : iss.level === 'warning' ? '#f59e0b' : '#3b82f6', fontWeight: 800, minWidth: 16 }}>{iss.level === 'error' ? '✕' : iss.level === 'warning' ? '!' : 'i'}</span>
+                <div
+                  key={i}
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    padding: '3px 6px',
+                    borderRadius: 4,
+                    background:
+                      iss.level === 'error'
+                        ? 'rgba(239,68,68,0.08)'
+                        : iss.level === 'warning'
+                          ? 'rgba(245,158,11,0.08)'
+                          : 'rgba(59,130,246,0.08)',
+                  }}
+                >
+                  <span
+                    style={{
+                      fontSize: 10,
+                      color: iss.level === 'error' ? '#ef4444' : iss.level === 'warning' ? '#f59e0b' : '#3b82f6',
+                      fontWeight: 800,
+                      minWidth: 16,
+                    }}
+                  >
+                    {iss.level === 'error' ? '✕' : iss.level === 'warning' ? '!' : 'i'}
+                  </span>
                   <span style={{ fontSize: 10, color: '#fff' }}>{iss.message}</span>
                   <span style={{ fontSize: 11, color: DIM, marginLeft: 'auto' }}>{iss.code}</span>
                 </div>
@@ -2040,20 +4831,56 @@ return (
         );
       })()}
 
-
-    {/* Нижняя навигация шагов — «← Назад» / сохранение / «Далее →» — в потоке */}
-      <div className="editor-bottomnav" style={{ position: 'static', display: 'flex', alignItems: 'center', gap: 8, background: 'rgba(15,17,22,0.97)', borderRadius: 12, padding: '8px 10px', border: '1px solid rgba(255,255,255,0.06)', boxShadow: 'none' }}>
+      {/* Нижняя навигация шагов — «← Назад» / сохранение / «Далее →» — в потоке */}
+      <div
+        className="editor-bottomnav"
+        style={{
+          position: 'static',
+          display: 'flex',
+          alignItems: 'center',
+          gap: 8,
+          background: 'rgba(15,17,22,0.97)',
+          borderRadius: 12,
+          padding: '8px 10px',
+          border: '1px solid rgba(255,255,255,0.06)',
+          boxShadow: 'none',
+        }}
+      >
         {estepIdx > 0 && (
-          <button style={{ ...BTN_GHOST, padding: '10px 16px', fontSize: 12, minHeight: 44 }} onClick={goPrevStep} title="Предыдущий шаг (←)">
+          <button
+            style={{ ...BTN_GHOST, padding: '10px 16px', fontSize: 12, minHeight: 44 }}
+            onClick={goPrevStep}
+            title="Предыдущий шаг (←)"
+          >
             ← Назад: {EDITOR_STEP_BTN_LABELS[editorSteps[estepIdx - 1]]}
           </button>
         )}
-        <button style={{ ...BTN_GHOST, padding: '8px 14px', fontSize: 11, minHeight: 40, borderColor: isDirty ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.08)', color: isDirty ? '#f59e0b' : DIM }} onClick={() => { if (handleSave('Ручная правка')) { setSavedFlash(true); window.setTimeout(() => setSavedFlash(false), 1600); } }} title={isDirty ? 'Сохранить изменения' : 'Все изменения сохранены'}>
+        <button
+          style={{
+            ...BTN_GHOST,
+            padding: '8px 14px',
+            fontSize: 11,
+            minHeight: 40,
+            borderColor: isDirty ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.08)',
+            color: isDirty ? '#f59e0b' : DIM,
+          }}
+          onClick={() => {
+            if (handleSave('Ручная правка')) {
+              setSavedFlash(true);
+              window.setTimeout(() => setSavedFlash(false), 1600);
+            }
+          }}
+          title={isDirty ? 'Сохранить изменения' : 'Все изменения сохранены'}
+        >
           {savedFlash ? '✓ Сохранено' : isDirty ? '💾 Сохранить' : '✓ Сохранено'}
         </button>
         <span style={{ flex: 1 }} />
         {onNext && (
-          <button style={{ ...BTN, padding: '10px 20px', fontSize: 12, minHeight: 44 }} onClick={goNextStep} title="Следующий шаг (→)">
+          <button
+            style={{ ...BTN, padding: '10px 20px', fontSize: 12, minHeight: 44 }}
+            onClick={goNextStep}
+            title="Следующий шаг (→)"
+          >
             Далее: {isLastEditorStep ? 'Итог' : EDITOR_STEP_BTN_LABELS[editorSteps[estepIdx + 1]]} →
           </button>
         )}

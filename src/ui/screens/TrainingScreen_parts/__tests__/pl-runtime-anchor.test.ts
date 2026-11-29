@@ -13,7 +13,9 @@ import { readFileSync } from 'node:fs';
  *  - `SRCBBScreen` — `anchorForWrite(readPlRuntime(), playerDays)`: экран
  *    зеркалит план при каждом монтировании, и безусловный «сегодня» сдвигал
  *    старт уже отправленного плана;
- *  - `ProgramEditorView`, `PLPlanView` — момент отправки (`localIsoDate()`).
+ *  - `PLPlanView` — момент отправки (`localIsoDate()`);
+ *  - `ProgramEditorView` — payload и `startDate` собирает движок
+ *    `program-runtime.ts` (`buildManualRuntimePayload`), файл лишь пишет его.
  *
  * Проверяем статически (исходники, а не рантайм): у каждой записи рядом есть
  * `startDate:` с ожидаемым выражением. Поведение `anchorForWrite` проверяется
@@ -22,43 +24,55 @@ import { readFileSync } from 'node:fs';
 
 type Producer = {
   file: string;
-  /** Точное выражение после `startDate:` у каждой записи. */
+  /** Точное выражение после `startDate:` у «основных» записей. */
   expr: string;
-  /** Сколько записей he_pl_runtime в файле. */
+  /** Сколько всего записей he_pl_runtime в файле. */
   writes: number;
+  /** Сколько из них используют именно `expr` (остальные обязаны иметь свой `startDate:`). */
+  anchors: number;
   /** Имя, которое обязано быть импортировано в файл (источник даты). */
   importName: string;
 };
 
 const PRODUCERS: Producer[] = [
   {
+    // 3 сборки плана (`startDate: planAnchorIso()`) + зеркало смены даты старта:
+    // оно переписывает уже опубликованный план с `startDate: startDateInput`
+    // (тот же якорь, но без хелпера — дата приходит из состояния).
     file: 'src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx',
     expr: 'planAnchorIso()',
-    writes: 2,
-    importName: 'localIsoDate',
-  },
-  {
-    file: 'src/ui/screens/TrainingScreen_parts/ProgramEditorView.tsx',
-    expr: 'localIsoDate()',
-    writes: 2,
+    writes: 4,
+    anchors: 3,
     importName: 'localIsoDate',
   },
   {
     file: 'src/ui/screens/SRCBBScreen.tsx',
     expr: 'anchorForWrite(readPlRuntime(), playerDays)',
     writes: 1,
+    anchors: 1,
     importName: 'anchorForWrite',
   },
   {
     file: 'src/ui/screens/SRCBBScreen_parts/PLPlanView.tsx',
     expr: 'localIsoDate()',
     writes: 1,
+    anchors: 1,
     importName: 'localIsoDate',
   },
 ];
 
-/** Запись плана в хранилище; перенос строки между аргументами допускается. */
-const WRITE_RE = /localStorage\.setItem\(\s*'he_pl_runtime'/g;
+/** Запись плана в хранилище: литерал ключа или общая константа; перенос строки допускается. */
+const WRITE_RE = /localStorage\.setItem\(\s*(?:'he_pl_runtime'|PL_RUNTIME_KEY)/g;
+
+/**
+ * `ProgramEditorView` пишет план через общий конвертер `program-runtime.ts`:
+ * `startDate` живёт внутри payload'а движка (обязательное поле `RuntimePayload`),
+ * а не собирается на месте. Поэтому у него отдельная проверка контракта.
+ */
+const PROGRAM_EDITOR = 'src/ui/screens/TrainingScreen_parts/ProgramEditorView.tsx';
+const BUILT_PAYLOAD_RE = /const payload = built\.payload;/;
+const SERIALIZED_RE = /const serialized = JSON\.stringify\(payload\);/;
+const ENGINE_CALL_RE = /buildManualRuntimePayload\(program,/;
 
 describe('he_pl_runtime — якорь startDate у всех продюсеров', () => {
   for (const producer of PRODUCERS) {
@@ -80,7 +94,7 @@ describe('he_pl_runtime — якорь startDate у всех продюсеро�
 
       it(`startDate пишется как ${producer.expr}`, () => {
         const uses = src.match(new RegExp(`startDate: ${escapeRe(producer.expr)}`, 'g')) || [];
-        expect(uses.length).toBe(producer.writes);
+        expect(uses.length).toBe(producer.anchors);
       });
 
       it(`источник даты (${producer.importName}) импортирован в этот файл`, () => {
@@ -88,6 +102,35 @@ describe('he_pl_runtime — якорь startDate у всех продюсеро�
       });
     });
   }
+
+  describe('ProgramEditorView (конвертер program-runtime)', () => {
+    const src = readFileSync(PROGRAM_EDITOR, 'utf8');
+
+    it('пишет he_pl_runtime трижды: запись, повтор по квоте и восстановление прежнего', () => {
+      const matches = [...src.matchAll(WRITE_RE)];
+      expect(matches.length).toBe(3);
+      // Две записи — `serialized` от payload'а движка (с anchor внутри), третья — возврат
+      // прежнего raw при провале квоты (значит, и прежний anchor на месте).
+      const serializedWrites = src.match(/localStorage\.setItem\(\s*PL_RUNTIME_KEY,\s*serialized\s*\)/g) || [];
+      expect(serializedWrites.length).toBe(2);
+      const restoreWrites = src.match(/localStorage\.setItem\(\s*PL_RUNTIME_KEY,\s*previousRaw\s*\)/g) || [];
+      expect(restoreWrites.length).toBe(1);
+    });
+
+    it('payload и дата приходят из buildManualRuntimePayload', () => {
+      expect(src).toMatch(ENGINE_CALL_RE);
+      expect(src).toMatch(BUILT_PAYLOAD_RE);
+      expect(src).toMatch(SERIALIZED_RE);
+      // Дату в этом файле не штампуют через new Date — только поле пользователя/движок.
+      expect(src).not.toMatch(/startDate:\s*new Date/);
+    });
+
+    it('при нехватке места прежний план не теряется', () => {
+      // Квота: прошлый raw сохраняется и восстанавливается при провале повторной записи.
+      expect(src).toMatch(/previousRaw/);
+      expect(src).toMatch(/localStorage\.setItem\(\s*PL_RUNTIME_KEY,\s*previousRaw\s*\)/);
+    });
+  });
 
   it('конструктор берёт якорь из даты старта мезоцикла, а не из момента клика', () => {
     const src = readFileSync('src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx', 'utf8');
