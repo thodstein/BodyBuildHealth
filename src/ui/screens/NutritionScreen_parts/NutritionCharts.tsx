@@ -317,13 +317,14 @@ export const NutritionCharts: React.FC<{
       </div>
 
       {/* Calendar — full heatmap month with navigation */}
+      {/* FIX button-audit: у клеток нет onClick — курсор default и никакого «клик — данные дня». */}
       <div style={{ ...cardBg }}>
         <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginBottom: 10 }}>
           <div style={{ display:'flex', alignItems:'center', gap:8 }}>
             <span style={{ width:26, height:26, borderRadius:8, background:'linear-gradient(135deg,#00e68a,#00c8a0)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:12 }}>📅</span>
             <div>
               <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>Календарь прогресса</div>
-              <div style={{ fontSize:9, color:'rgba(255,255,255,0.45)' }}>тепловая карта • клик — данные дня</div>
+              <div style={{ fontSize:9, color:'rgba(255,255,255,0.45)' }}>тепловая карта по дням</div>
             </div>
           </div>
           <div style={{ display:'flex', alignItems:'center', gap:6 }}>
@@ -365,7 +366,7 @@ export const NutritionCharts: React.FC<{
                   color: isToday ? '#000' : color,
                   boxShadow: isToday ? '0 4px 12px rgba(0,230,138,0.30)' : hasData ? '0 1px 4px rgba(0,0,0,0.15)' : 'none',
                   opacity: isToday ? 1 : isWeekend && !hasData ? 0.5 : 1,
-                  cursor: hasData ? 'pointer' : 'default',
+                  cursor: 'default',
                   transition:'all 0.15s',
                 }}>
                   <span>{d}</span>
@@ -387,7 +388,7 @@ export const NutritionCharts: React.FC<{
           <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:8, color:'rgba(255,255,255,0.6)' }}><span style={{ width:10, height:10, borderRadius:3, background:'rgba(239,68,68,0.16)', border:'1px solid rgba(239,68,68,0.22)' }} /> Перебор</span>
           <span style={{ display:'flex', alignItems:'center', gap:4, fontSize:8, color:'rgba(255,255,255,0.6)' }}><span style={{ width:10, height:10, borderRadius:7, background:'linear-gradient(135deg,#00e68a,#00c8a0)', border:'1px solid #00e68a' }} /> Сегодня</span>
         </div>
-        <div style={{ fontSize:8, color:'rgba(255,255,255,0.35)', textAlign:'center', marginTop:6 }}>Наведи/тап на день — подсветка • зелёный = в цели, жёлтый = недобор, красный = перебор</div>
+        <div style={{ fontSize:8, color:'rgba(255,255,255,0.35)', textAlign:'center', marginTop:6 }}>2.5k в клетке = 2500 ккал • зелёный = в цели, жёлтый = недобор, красный = перебор</div>
       </div>
     </div>
   );

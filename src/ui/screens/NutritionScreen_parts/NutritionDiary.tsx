@@ -2,6 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { findFood, quantityToGrams } from '../../../engines/nutrition-ocr-parser';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
+import { copyOrShareText } from '../../../core/apk-share';
 import {
   readDiaryV2,
   writeDiaryV2,
@@ -947,7 +948,7 @@ export const NutritionDiary: React.FC<{
                 >
                   <div style={{ fontSize: 10, fontWeight: 700, color: '#86efac' }}>🧪 Микронутриенты за день</div>
                   <button
-                    onClick={() => {
+                    onClick={async () => {
                       const txt = Object.entries(dayMicros)
                         .filter(([k]) => microLabels[k])
                         .map(([k, v]) => {
@@ -955,12 +956,12 @@ export const NutritionDiary: React.FC<{
                           return `${info.name}: ${Math.round(v * 10) / 10} ${info.unit} (${Math.round((v / info.target) * 100)}%)`;
                         })
                         .join('\n');
-                      try {
-                        void navigator.clipboard?.writeText(`Микро ${selectedDate}\n${txt}`);
-                        showToast('📋 Микро скопированы');
-                      } catch {
-                        showToast('❌ Не удалось скопировать');
-                      }
+                      // FIX button-audit: WebView без navigator.clipboard больше не врёт об успехе —
+                      // copyOrShareText пробует clipboard, затем textarea+execCommand, в APK — Share.
+                      const outcome = await copyOrShareText(`Микро ${selectedDate}\n${txt}`, 'Микронутриенты');
+                      if (outcome === 'copied') showToast('📋 Микро скопированы');
+                      else if (outcome === 'shared') showToast('📋 Микро отправлены через «Поделиться»');
+                      else showToast('❌ Не удалось скопировать');
                     }}
                     aria-label="Копировать микронутриенты"
                     style={{

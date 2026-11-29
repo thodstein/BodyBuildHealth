@@ -1,33 +1,58 @@
 export const CAT_MAP_LABEL: Record<string, string> = {
-  protein: '🥩 Мясо/Рыба', carb: '🥔 Углеводы', fat: '🧈 Жиры', dairy: '🥛 Молочка',
-  veg_fruit: '🥦 Овощи/Фрукты', grain: '🌾 Крупы', supplement: '💊 Добавки',
-  fast_food: '🍔 Фаст-фуд', other: '📦 Прочее',
+  protein: '🥩 Мясо/Рыба',
+  carb: '🥔 Углеводы',
+  fat: '🧈 Жиры',
+  dairy: '🥛 Молочка',
+  veg_fruit: '🥦 Овощи/Фрукты',
+  grain: '🌾 Крупы',
+  supplement: '💊 Добавки',
+  fast_food: '🍔 Фаст-фуд',
+  other: '📦 Прочее',
 };
 
 export const CAT_MAP_EMOJI: Record<string, string> = {
-  protein: '🥩', carb: '🥔', fat: '🧈', dairy: '🥛',
-  veg_fruit: '🥦', grain: '🌾', supplement: '💊', fast_food: '🍔', other: '📦',
+  protein: '🥩',
+  carb: '🥔',
+  fat: '🧈',
+  dairy: '🥛',
+  veg_fruit: '🥦',
+  grain: '🌾',
+  supplement: '💊',
+  fast_food: '🍔',
+  other: '📦',
 };
 
-export function addToCart(item: { name: string; kcal: number; amount?: number; category?: string }) {
+export function addToCart(item: { name: string; kcal: number; amount?: number; category?: string }): boolean {
+  // FIX button-audit: возвращаем результат записи — вызывающая сторона раньше показывала
+  // «✅ в корзине» даже когда setItem падал по квоте или store не находился.
   try {
     const storeId = localStorage.getItem('he_active_store_id') || '';
     const carts: CartStore[] = JSON.parse(localStorage.getItem('he_nutrition_carts') || '[]');
-    if (!storeId || !carts.find(s => s.id === storeId)) {
+    if (!storeId || !carts.find((s) => s.id === storeId)) {
       const id = 'store_' + Date.now();
       carts.push({ id, name: 'Основной список', notes: '', sortOrder: 0, items: [] });
       localStorage.setItem('he_active_store_id', id);
     }
-    const si = carts.findIndex(s => s.id === (storeId && carts.find(ss => ss.id === storeId) ? storeId : carts[0].id));
+    const si = carts.findIndex(
+      (s) => s.id === (storeId && carts.find((ss) => ss.id === storeId) ? storeId : carts[0].id),
+    );
     if (si >= 0) {
       carts[si].items.push({
         id: 'ci_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name: item.name, kcal: Math.round(item.kcal), amount: item.amount ?? 100,
-        category: item.category ?? 'other', price: 0, note: '',
+        name: item.name,
+        kcal: Math.round(item.kcal),
+        amount: item.amount ?? 100,
+        category: item.category ?? 'other',
+        price: 0,
+        note: '',
       });
       localStorage.setItem('he_nutrition_carts', JSON.stringify(carts));
+      return true;
     }
-  } catch {}
+    return false;
+  } catch {
+    return false;
+  }
 }
 
 export interface CartItemEnhanced {
@@ -47,12 +72,22 @@ export interface CartStore {
   items: CartItemEnhanced[];
 }
 export const CART_CAT_LABELS: Record<string, string> = {
-  protein: '🥩 Мясо/рыба', dairy: '🥛 Молочка', carb: '🍚 Крупы', grain: '🌾 Зерновые',
-  fat: '🧈 Жиры/масла', veg_fruit: '🥦 Овощи/фрукты', fast_food: '🍔 Фастфуд',
-  supplement: '💊 Добавки', other: '📦 Прочее',
+  protein: '🥩 Мясо/рыба',
+  dairy: '🥛 Молочка',
+  carb: '🍚 Крупы',
+  grain: '🌾 Зерновые',
+  fat: '🧈 Жиры/масла',
+  veg_fruit: '🥦 Овощи/фрукты',
+  fast_food: '🍔 Фастфуд',
+  supplement: '💊 Добавки',
+  other: '📦 Прочее',
 };
 export function getCarts(): CartStore[] {
-  try { return JSON.parse(localStorage.getItem('he_nutrition_carts') || '[]'); } catch { return []; }
+  try {
+    return JSON.parse(localStorage.getItem('he_nutrition_carts') || '[]');
+  } catch {
+    return [];
+  }
 }
 export function saveCarts(carts: CartStore[]) {
   localStorage.setItem('he_nutrition_carts', JSON.stringify(carts));

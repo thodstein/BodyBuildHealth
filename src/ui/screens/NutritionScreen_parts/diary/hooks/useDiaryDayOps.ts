@@ -5,7 +5,16 @@ import { addFiberMicros } from '../../../../../core/nutrition-micros';
 import { mergeMealsFromPrevious, previousDateKey } from '../diary-quick-repeat';
 import { withDiaryItemQty } from '../diary-item-qty';
 
-export function useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, safeSet }: {
+/** Снимок приёма на момент копирования: от выбранной даты больше не зависит. */
+type CopyBuffer = { sourceDate: string; meal: string; items: any[] };
+
+export function useDiaryDayOps({
+  diaryData,
+  selectedDate,
+  saveDiary,
+  showToast,
+  safeSet,
+}: {
   diaryData: Record<string, any>;
   selectedDate: string;
   saveDiary: (data: any) => void;
@@ -14,22 +23,52 @@ export function useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, 
 }) {
   const [editItem, setEditItem] = useState<{ meal: string; idx: number; item: any } | null>(null);
   const [editQty, setEditQty] = useState(100);
-  const [copySource, setCopySource] = useState<string | null>(null);
+  const [copySource, setCopySourceState] = useState<string | null>(null);
+  // FIX button-audit: «Копировать приём» запоминало только имя приёма, а вставка
+  // читала приём из ТЕКУЩЕГО дня — после смены даты копировался приём дня-получателя.
+  // Держим снимок позиций: он снят с дня-источника и от selectedDate не зависит.
+  const [copyBuffer, setCopyBuffer] = useState<CopyBuffer | null>(null);
+  // Публичный сеттер гасит и снимок: «✕» в баннере должен очищать буфер целиком.
+  const setCopySource = useCallback((meal: string | null) => {
+    setCopySourceState(meal);
+    if (!meal) setCopyBuffer(null);
+  }, []);
   const [copiedDay, setCopiedDay] = useState<string | null>(null);
   const [clearDayConfirmOpen, setClearDayConfirmOpen] = useState(false);
-  const [foodPatterns, setFoodPatterns] = useState<Record<string, string[]>>(() => { try { return JSON.parse(localStorage.getItem('he_food_patterns') || '{}'); } catch { return {}; } });
-  const [foodTriggers, setFoodTriggers] = useState<Record<string, string[]>>(() => { try { return JSON.parse(localStorage.getItem('he_food_triggers') || '{}'); } catch { return {}; } });
-  const [mealMood, setMealMood] = useState<Record<string, { satiety: number; enjoyment: number; note: string }>>(() => { try { return JSON.parse(localStorage.getItem('he_meal_mood') || '{}'); } catch { return {}; } });
+  const [foodPatterns, setFoodPatterns] = useState<Record<string, string[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('he_food_patterns') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [foodTriggers, setFoodTriggers] = useState<Record<string, string[]>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('he_food_triggers') || '{}');
+    } catch {
+      return {};
+    }
+  });
+  const [mealMood, setMealMood] = useState<Record<string, { satiety: number; enjoyment: number; note: string }>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('he_meal_mood') || '{}');
+    } catch {
+      return {};
+    }
+  });
 
-  const deleteItem = useCallback((meal: string, idx: number) => {
-    const data = { ...diaryData };
-    if (!data[selectedDate]?.meals?.[meal]) return;
-    data[selectedDate].meals[meal] = data[selectedDate].meals[meal].filter((_: any, i: number) => i !== idx);
-    if (data[selectedDate].meals[meal].length === 0) delete data[selectedDate].meals[meal];
-    if (Object.keys(data[selectedDate].meals).length === 0) delete data[selectedDate];
-    saveDiary(data);
-    showToast('🗑 Удалено');
-  }, [diaryData, selectedDate, saveDiary, showToast]);
+  const deleteItem = useCallback(
+    (meal: string, idx: number) => {
+      const data = { ...diaryData };
+      if (!data[selectedDate]?.meals?.[meal]) return;
+      data[selectedDate].meals[meal] = data[selectedDate].meals[meal].filter((_: any, i: number) => i !== idx);
+      if (data[selectedDate].meals[meal].length === 0) delete data[selectedDate].meals[meal];
+      if (Object.keys(data[selectedDate].meals).length === 0) delete data[selectedDate];
+      saveDiary(data);
+      showToast('🗑 Удалено');
+    },
+    [diaryData, selectedDate, saveDiary, showToast],
+  );
 
   const clearDay = useCallback(() => {
     if (!diaryData[selectedDate]) return;
@@ -47,9 +86,10 @@ export function useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, 
   const openEdit = useCallback((meal: string, idx: number, item: any) => {
     setEditItem({ meal, idx, item });
     // qty бывает и строкой «100 г» (продукты), и числом (рецепт из «Кухни»).
-    const match = typeof item.qty === 'number'
-      ? String(Math.round(item.qty))
-      : String(item.qty ?? '').match(/(\d+(?:[.,]\d+)?)/)?.[1];
+    const match =
+      typeof item.qty === 'number'
+        ? String(Math.round(item.qty))
+        : String(item.qty ?? '').match(/(\d+(?:[.,]\d+)?)/)?.[1];
     setEditQty(match ? Number.parseFloat(match.replace(',', '.')) : 100);
   }, []);
 
@@ -70,40 +110,77 @@ export function useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, 
     showToast('✅ Количество обновлено');
   }, [editItem, diaryData, selectedDate, editQty, saveDiary, showToast]);
 
-  const copyMeal = useCallback((meal: string) => {
-    setCopySource(meal);
-    showToast(`📋 «${meal}» скопирован. Выберите день.`);
-  }, [showToast]);
+  const copyMeal = useCallback(
+    (meal: string) => {
+      // FIX button-audit: раньше запоминалось только имя приёма — теперь снимок позиций.
+      const items = diaryData[selectedDate]?.meals?.[meal];
+      if (!Array.isArray(items) || items.length === 0) {
+        showToast('❌ Приём пуст — копировать нечего');
+        return;
+      }
+      setCopyBuffer({ sourceDate: selectedDate, meal, items: JSON.parse(JSON.stringify(items)) });
+      setCopySourceState(meal);
+      showToast(`📋 «${meal}» за ${selectedDate} скопирован. Выберите день.`);
+    },
+    [diaryData, selectedDate, showToast],
+  );
 
-  const pasteMeal = useCallback((targetDate: string) => {
-    if (!copySource || !diaryData[selectedDate]?.meals?.[copySource]) {
-      showToast('❌ Буфер пуст — скопируйте приём сначала');
-      return;
-    }
-    const data = { ...diaryData };
-    if (!data[targetDate]) data[targetDate] = { meals: {} };
-    data[targetDate].meals[copySource] = JSON.parse(JSON.stringify(diaryData[selectedDate].meals[copySource]));
-    saveDiary(data);
-    setCopySource(null);
-    showToast(`✅ Вставлено в ${targetDate}`);
-  }, [copySource, diaryData, selectedDate, saveDiary, showToast]);
+  const pasteMeal = useCallback(
+    (targetDate: string) => {
+      // Буфер — снимок дня-источника, а не поиск приёма в текущем selectedDate.
+      if (!copyBuffer) {
+        showToast('❌ Буфер пуст — скопируйте приём сначала');
+        return;
+      }
+      const data = { ...diaryData };
+      // Копируем день и meals, чтобы не мутировать объект из diaryData на месте.
+      const day = data[targetDate]
+        ? { ...data[targetDate], meals: { ...(data[targetDate].meals || {}) } }
+        : { meals: {} };
+      const _prevItems = Array.isArray(day.meals[copyBuffer.meal]) ? day.meals[copyBuffer.meal] : [];
+      // FIX button-audit (ревью-2): вставка молча ЗАМЕНЯЛА приём в целевом дне. Спрашиваем,
+      // если там уже что-то есть; «Отмена» оставляет день нетронутым.
+      if (_prevItems.length > 0) {
+        const ok =
+          typeof window === 'undefined' || typeof window.confirm !== 'function'
+            ? true
+            : window.confirm(
+                `В «${copyBuffer.meal}» за ${targetDate} уже есть ${_prevItems.length} поз. Заменить их копией из ${copyBuffer.sourceDate ?? 'дня-источника'}?`,
+              );
+        if (!ok) return;
+      }
+      day.meals[copyBuffer.meal] = JSON.parse(JSON.stringify(copyBuffer.items));
+      data[targetDate] = day;
+      saveDiary(data);
+      setCopyBuffer(null);
+      setCopySourceState(null);
+      showToast(`✅ Вставлено в ${targetDate}`);
+    },
+    [copyBuffer, diaryData, saveDiary, showToast],
+  );
 
   const copyDay = useCallback(() => {
-    if (!diaryData[selectedDate]?.meals) { showToast('❌ День пуст'); return; }
+    if (!diaryData[selectedDate]?.meals) {
+      showToast('❌ День пуст');
+      return;
+    }
     setCopiedDay(selectedDate);
     showToast(`📋 День ${selectedDate} скопирован — выберите дату и Вставить`);
   }, [diaryData, selectedDate, showToast]);
 
-  const pasteDay = useCallback((targetDate: string) => {
-    if (!copiedDay || !diaryData[copiedDay]) {
-      showToast('❌ Буфер пуст — скопируйте день сначала');
-      return;
-    }
-    const data = { ...diaryData };
-    data[targetDate] = { meals: JSON.parse(JSON.stringify(diaryData[copiedDay].meals)) };
-    saveDiary(data);
-    showToast(`✅ День ${copiedDay} → ${targetDate}`);
-  }, [copiedDay, diaryData, saveDiary, showToast]);
+  const pasteDay = useCallback(
+    (targetDate: string) => {
+      if (!copiedDay || !diaryData[copiedDay]) {
+        showToast('❌ Буфер пуст — скопируйте день сначала');
+        return;
+      }
+      const data = { ...diaryData };
+      data[targetDate] = { meals: JSON.parse(JSON.stringify(diaryData[copiedDay].meals)) };
+      saveDiary(data);
+      showToast(`✅ День ${copiedDay} → ${targetDate}`);
+    },
+    [copiedDay, diaryData, saveDiary, showToast],
+  );
 
   /**
    * «Как вчера»: переносит приёмы предыдущего дня в выбранный.
@@ -129,30 +206,46 @@ export function useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, 
     showToast(`↩ Из ${sourceDate}: +${added} поз.${skipped > 0 ? ` (${skipped} уже были)` : ''}`);
   }, [diaryData, selectedDate, saveDiary, showToast]);
 
-  const saveMealMood = useCallback((date: string, mood: { satiety: number; enjoyment: number; note: string }) => {    const upd = { ...mealMood, [date]: mood };
-    setMealMood(upd);
-    safeSet('he_meal_mood', upd);
-  }, [mealMood, safeSet]);
+  const saveMealMood = useCallback(
+    (date: string, mood: { satiety: number; enjoyment: number; note: string }) => {
+      const upd = { ...mealMood, [date]: mood };
+      setMealMood(upd);
+      safeSet('he_meal_mood', upd);
+    },
+    [mealMood, safeSet],
+  );
 
-  const savePatterns = useCallback((date: string, patterns: string[]) => {
-    const upd = { ...foodPatterns, [date]: patterns };
-    setFoodPatterns(upd);
-    safeSet('he_food_patterns', upd);
-  }, [foodPatterns, safeSet]);
+  const savePatterns = useCallback(
+    (date: string, patterns: string[]) => {
+      const upd = { ...foodPatterns, [date]: patterns };
+      setFoodPatterns(upd);
+      safeSet('he_food_patterns', upd);
+    },
+    [foodPatterns, safeSet],
+  );
 
-  const saveTriggers = useCallback((date: string, triggers: string[]) => {
-    const upd = { ...foodTriggers, [date]: triggers };
-    setFoodTriggers(upd);
-    safeSet('he_food_triggers', upd);
-  }, [foodTriggers, safeSet]);
+  const saveTriggers = useCallback(
+    (date: string, triggers: string[]) => {
+      const upd = { ...foodTriggers, [date]: triggers };
+      setFoodTriggers(upd);
+      safeSet('he_food_triggers', upd);
+    },
+    [foodTriggers, safeSet],
+  );
 
   const importFromPlan = useCallback(() => {
     try {
       const plans = JSON.parse(localStorage.getItem('he_saved_nutrition_plans') || '[]');
-      if (plans.length === 0) { showToast('❌ Нет сохранённых планов'); return; }
+      if (plans.length === 0) {
+        showToast('❌ Нет сохранённых планов');
+        return;
+      }
       const latest = plans[0];
       const meals = latest.dayPlan?.meals || [];
-      if (meals.length === 0) { showToast('❌ План пуст — нет приёмов'); return; }
+      if (meals.length === 0) {
+        showToast('❌ План пуст — нет приёмов');
+        return;
+      }
       const data = { ...diaryData };
       if (!data[selectedDate]) data[selectedDate] = { meals: {} };
       meals.forEach((m: any) => {
@@ -162,36 +255,71 @@ export function useDiaryDayOps({ diaryData, selectedDate, saveDiary, showToast, 
           // Позиции плана приходят без микросов: клетчатку берём из каталога,
           // остальные микро импорт плана не дополняет (это его прежнее поведение).
           const planFoodId = it.id || it.foodId;
-          const planFood = (planFoodId ? FOOD_DB.find((f) => f.id === planFoodId) : undefined)
-            || FOOD_DB.find((f) => f.name.toLowerCase() === String(it.name || '').toLowerCase());
-          data[selectedDate].meals[label].push({ name: it.name, qty: Number(it.amount) || 100, kcal: it.kcal || 0, p: it.p || 0, f: it.f || 0, c: it.c || 0, category: it.category, foodId: it.id || it.foodId, micros: addFiberMicros(it.micros, planFood as any, Number(it.amount) || 100) });
+          const planFood =
+            (planFoodId ? FOOD_DB.find((f) => f.id === planFoodId) : undefined) ||
+            FOOD_DB.find((f) => f.name.toLowerCase() === String(it.name || '').toLowerCase());
+          data[selectedDate].meals[label].push({
+            name: it.name,
+            qty: Number(it.amount) || 100,
+            kcal: it.kcal || 0,
+            p: it.p || 0,
+            f: it.f || 0,
+            c: it.c || 0,
+            category: it.category,
+            foodId: it.id || it.foodId,
+            micros: addFiberMicros(it.micros, planFood as any, Number(it.amount) || 100),
+          });
         });
       });
       saveDiary(data);
       showToast('✅ Импортировано из плана');
-    } catch { showToast('❌ Ошибка импорта плана'); }
+    } catch {
+      showToast('❌ Ошибка импорта плана');
+    }
   }, [diaryData, selectedDate, saveDiary, showToast]);
 
   const fillDayMicros = useCallback(() => {
     const data = { ...diaryData };
     const day = data[selectedDate];
     if (!day?.meals) return;
-    (Object.values(day.meals) as any[][]).forEach(items => items.forEach((item: any) => {
-      const food = FOOD_DB.find(f => f.id === item.foodId) || FOOD_DB.find(f => f.name === item.name);
-      const grams = quantityToGrams(String(item.qty || '100 г'), food);
-      item.micros = fillMissingMicros(item.name, grams, item.micros);
-    }));
+    (Object.values(day.meals) as any[][]).forEach((items) =>
+      items.forEach((item: any) => {
+        const food = FOOD_DB.find((f) => f.id === item.foodId) || FOOD_DB.find((f) => f.name === item.name);
+        const grams = quantityToGrams(String(item.qty || '100 г'), food);
+        item.micros = fillMissingMicros(item.name, grams, item.micros);
+      }),
+    );
     saveDiary(data);
     showToast('✨ Микронутриенты дополнены');
   }, [diaryData, selectedDate, saveDiary, showToast]);
 
   return {
-    editItem, setEditItem, editQty, setEditQty, copySource, setCopySource, copiedDay,
-    clearDayConfirmOpen, setClearDayConfirmOpen,
-    foodPatterns, foodTriggers, mealMood,
-    deleteItem, clearDay, confirmClearDay, openEdit, saveEdit,
-    copyMeal, pasteMeal, copyDay, pasteDay, repeatPreviousDay,
-    saveMealMood, savePatterns, saveTriggers,
-    importFromPlan, fillDayMicros,
+    editItem,
+    setEditItem,
+    editQty,
+    setEditQty,
+    copySource,
+    setCopySource,
+    copiedDay,
+    clearDayConfirmOpen,
+    setClearDayConfirmOpen,
+    foodPatterns,
+    foodTriggers,
+    mealMood,
+    deleteItem,
+    clearDay,
+    confirmClearDay,
+    openEdit,
+    saveEdit,
+    copyMeal,
+    pasteMeal,
+    copyDay,
+    pasteDay,
+    repeatPreviousDay,
+    saveMealMood,
+    savePatterns,
+    saveTriggers,
+    importFromPlan,
+    fillDayMicros,
   };
 }

@@ -18,10 +18,17 @@ import type { FoodItem } from '../../../../core/nutrition-database';
 import type { MealItem } from './meal-plan-engine';
 // Единый источник декомпозиции/консервов/соусов — нейтральный data-модуль (разрывает
 // цикл чанков nutrition-plan → recipe-db → nutrition-plan; см. recipe-decompose.ts).
-import { decomposeRecipeRaw, roleForFood, makeMealItem, isCannedFoodId, CANNED_SUBSTITUTE } from '../../../../data/recipe-decompose';
+import {
+  decomposeRecipeRaw,
+  roleForFood,
+  makeMealItem,
+  isCannedFoodId,
+  CANNED_SUBSTITUTE,
+} from '../../../../data/recipe-decompose';
 export { decomposeRecipeRaw, syncRecipeHeaderFromDecomposition } from '../../../../data/recipe-decompose';
 import { getFoodAllergenTags } from './planner-restrictions';
 import { matchesCategoryPref, type CategoryPref } from './planner-preferences';
+import { isFleshProteinId } from './food-availability';
 
 // C3 (Эпик C): кэш декомпозиции легаси-рецептов (парсинг строк дорогой — гейт аллергенов
 // вызывает его на каждый скоринг; WeakMap кэш делает это O(1) после первого прохода).
@@ -32,9 +39,11 @@ function legacyDecompIds(recipe: Recipe): string[] | null {
   let ids: string[] | null = null;
   try {
     const items = decomposeRecipe(recipe);
-    ids = items.map(i => i.id).filter(Boolean);
+    ids = items.map((i) => i.id).filter(Boolean);
     if (ids.length === 0) ids = null;
-  } catch { ids = null; }
+  } catch {
+    ids = null;
+  }
   _legacyDecompCache.set(recipe as any, ids);
   return ids;
 }
@@ -48,16 +57,28 @@ export type RecipeComponentClass = 'base' | 'fat' | 'seasoning' | 'veg' | 'drink
 export function recipeComponentClass(foodId: string): RecipeComponentClass {
   const id = (foodId || '').toLowerCase();
   let f: FoodItem | undefined;
-  try { f = FOOD_DB.find(x => x.id === foodId); } catch { f = undefined; }
+  try {
+    f = FOOD_DB.find((x) => x.id === foodId);
+  } catch {
+    f = undefined;
+  }
   if (/^(spice_|herb_|sauce_|seed_cumin|seed_coriander)/.test(id) || (f && f.category === 'other')) return 'seasoning';
-  if ((f && f.category === 'fat') || (/oil|butter|_nuts|nuts_|_seeds|seeds_|peanut|tahini|urbec/.test(id) && (f?.fat || 0) >= 20)) return 'fat';
+  if (
+    (f && f.category === 'fat') ||
+    (/oil|butter|_nuts|nuts_|_seeds|seeds_|peanut|tahini|urbec/.test(id) && (f?.fat || 0) >= 20)
+  )
+    return 'fat';
   // §8.97: напитки — не «база». Молоко в каше ×3 давало 535 г (тарелка 1365 г при норме 975):
   // жидкость растёт с коленом и физическим потолком порции (см. scaleComponentAmount).
-  if (/^(milk|kefir|juice|water|broth|ayran|ryazhenka|buttermilk|soy_milk|almond_milk|oat_milk|smoothie)/.test(id)
-    || /молок|кефир|айран|ряженк|сок|нектар|смузи|морс|компот|бульон/i.test(String(f?.name || ''))) return 'drink';
+  if (
+    /^(milk|kefir|juice|water|broth|ayran|ryazhenka|buttermilk|soy_milk|almond_milk|oat_milk|smoothie)/.test(id) ||
+    /молок|кефир|айран|ряженк|сок|нектар|смузи|морс|компот|бульон/i.test(String(f?.name || ''))
+  )
+    return 'drink';
   // Сладкие фрукты — углеводная база (банан в гейнере масштабируется), несладкие — овощи.
   if (f && f.category === 'veg_fruit') return (f.carbs || 0) >= 15 ? 'base' : 'veg';
-  if (/^(veg_|salad|greens_|cabbage|broccoli|cucumber|tomato|pepper|onion|mushroom|spinach|kale|carrot)/.test(id)) return 'veg';
+  if (/^(veg_|salad|greens_|cabbage|broccoli|cucumber|tomato|pepper|onion|mushroom|spinach|kale|carrot)/.test(id))
+    return 'veg';
   return 'base';
 }
 /** Потолок компонентного фактора (s ≤ 1 — всё пропорционально вниз). */
@@ -82,9 +103,9 @@ export type CookFrequency = 'daily' | 'every_3_days' | 'weekly';
 
 export interface CookProfile {
   skill: CookSkill;
-  timePerDayMin: number;       // минут на готовку в день
-  frequency: CookFrequency;    // как часто готовит
-  batchCooking: boolean;       // готовит ли впрок
+  timePerDayMin: number; // минут на готовку в день
+  frequency: CookFrequency; // как часто готовит
+  batchCooking: boolean; // готовит ли впрок
 }
 
 export interface RecipeMatchOptions {
@@ -104,9 +125,14 @@ export interface RecipeMatchOptions {
   preferredRecipeNames?: Set<string>;
   goal?: 'mass' | 'cut' | 'recomp' | 'maintenance' | 'bulk';
   athleteWeightKg?: number;
+  proteinSourceMode?: 'balanced' | 'meat_fish';
+  proteinAnchors?: string[];
 }
 
-type RecipeRestrictionOptions = Pick<RecipeMatchOptions, 'excludedIds' | 'allergenTags' | 'excludedRecipeNames' | 'isVegetarian' | 'categoryPref'>;
+type RecipeRestrictionOptions = Pick<
+  RecipeMatchOptions,
+  'excludedIds' | 'allergenTags' | 'excludedRecipeNames' | 'isVegetarian' | 'categoryPref'
+>;
 
 // ─── Декомпозиция рецепта в MealItem[] ─────────────────────────────────
 
@@ -156,7 +182,7 @@ export function recipeDecompositionFacts(recipe: Recipe): { p: number; f: number
 export function recipeDecompositionDeviationPct(recipe: Recipe): number {
   if (!recipe.ingredientIds || recipe.ingredientIds.length === 0) return 0;
   const d = recipeDecompositionFacts(recipe);
-  const dev = (a: number, b: number): number => (b > 0 ? Math.abs(a - b) / b * 100 : 0);
+  const dev = (a: number, b: number): number => (b > 0 ? (Math.abs(a - b) / b) * 100 : 0);
   return Math.round(Math.max(dev(d.p, recipe.protein), dev(d.f, recipe.fat), dev(d.c, recipe.carbs)) * 10) / 10;
 }
 
@@ -168,8 +194,8 @@ function scaleToRecipeKcal(items: MealItem[], recipe: Recipe): MealItem[] {
   if (currentKcal <= 0) return items;
   const scale = recipe.kcal / currentKcal;
   if (Math.abs(scale - 1) < 0.05) return items; // ±5% — не масштабируем
-  return items.map(it => {
-    const newAmount = Math.max(5, Math.round(it.amount * scale / 5) * 5);
+  return items.map((it) => {
+    const newAmount = Math.max(5, Math.round((it.amount * scale) / 5) * 5);
     const r2 = newAmount / (it.amount || 1);
     const p = Math.round(it.p * r2 * 10) / 10;
     const f = Math.round(it.f * r2 * 10) / 10;
@@ -187,7 +213,10 @@ function scaleToRecipeKcal(items: MealItem[], recipe: Recipe): MealItem[] {
   });
 }
 
-interface ParsedIngredient { foodName: string; grams: number; }
+interface ParsedIngredient {
+  foodName: string;
+  grams: number;
+}
 
 function parseIngredient(ing: string): ParsedIngredient | null {
   // "Куриная грудка 200г" → { foodName: "куриная грудка", grams: 200 }
@@ -201,7 +230,8 @@ function parseIngredient(ing: string): ParsedIngredient | null {
     if (/масло|oil|маргарин/.test(_lowerName)) return 10;
     if (/соус|соевый|кетчуп|горчица|майонез|sauce/.test(_lowerName)) return 20;
     if (/лимон|лайм|цитрус|лимонный сок|lemon|lime/.test(_lowerName)) return 30;
-    if (/специ|приправ|корица|куркума|паприка|перец молотый|соль|орегано|базилик|тмин|специй|spice/.test(_lowerName)) return 3;
+    if (/специ|приправ|корица|куркума|паприка|перец молотый|соль|орегано|базилик|тмин|специй|spice/.test(_lowerName))
+      return 3;
     if (/зелень|петрушк|укроп|кинз|шпинат|салат|руккол|basil|herb/.test(_lowerName)) return 30;
     if (/мёд|мед|сироп|сахар|джем/.test(_lowerName)) return 15;
     if (/чеснок|имбирь/.test(_lowerName)) return 10;
@@ -215,7 +245,8 @@ function parseIngredient(ing: string): ParsedIngredient | null {
   let grams = 100;
   if (unit === 'кг') grams = qty * 1000;
   else if (unit === 'г' || unit === 'гр' || unit === 'мл') grams = qty;
-  else if (unit === 'шт') grams = qty * 60;     // средний размер яйца/фрукта
+  else if (unit === 'шт')
+    grams = qty * 60; // средний размер яйца/фрукта
   else if (unit === 'ст.л.') grams = qty * 15;
   else if (unit === 'ч.л.') grams = qty * 5;
   else if (unit === 'стакан') grams = qty * 200;
@@ -226,41 +257,82 @@ function parseIngredient(ing: string): ParsedIngredient | null {
 function findFoodByName(name: string): FoodItem | undefined {
   const lower = name.toLowerCase().trim();
   // Точное совпадение по name
-  let food = FOOD_DB.find(f => (f.name || '').toLowerCase() === lower);
+  let food = FOOD_DB.find((f) => (f.name || '').toLowerCase() === lower);
   if (food) return food;
   // Частичное совпадение по name
-  food = FOOD_DB.find(f => (f.name || '').toLowerCase().includes(lower) || lower.includes((f.name || '').toLowerCase()));
+  food = FOOD_DB.find(
+    (f) => (f.name || '').toLowerCase().includes(lower) || lower.includes((f.name || '').toLowerCase()),
+  );
   if (food) return food;
   // По id (если name похож на id)
-  food = FOOD_DB.find(f => f.id.toLowerCase().includes(lower.replace(/\s+/g, '_')));
+  food = FOOD_DB.find((f) => f.id.toLowerCase().includes(lower.replace(/\s+/g, '_')));
   if (food) return food;
   // Ключевые слова. P2-фикс: специфичные ключи ИДУТ РАНЬШЕ общих (объект обходится в порядке
   // вставки): 'басмати' до 'рис' (иначе «Рис басмати» → rice_white), 'сладкий картофель' до
   // 'картофель', 'сливочное масло' до 'масло', 'болгарский перец' до 'перец'.
   const kwMap: Record<string, string> = {
-    'куриная грудка': 'chicken_breast', 'грудка': 'chicken_breast', 'курица': 'chicken_breast',
-    'индейка': 'turkey_breast', 'говядина': 'beef_lean', 'стейк': 'beef_steak',
-    'баскати': 'rice_basmati', 'басмати': 'rice_basmati', 'рис': 'rice_white',
-    'гречка': 'buckwheat', 'овсяные хлопья': 'oats', 'овсянка': 'oats', 'хлопья': 'corn_flakes',
-    'брокколи': 'broccoli', 'шпинат': 'spinach', 'томаты': 'tomato', 'помидор': 'tomato',
-    'яйца': 'egg_whole', 'яйцо': 'egg_whole', 'белок': 'egg_white',
-    'творог': 'cottage_cheese_5', 'молоко': 'milk', 'кефир': 'kefir', 'йогурт': 'yogurt_greek',
-    'лосось': 'salmon', 'форель': 'trout', 'тунец': 'tuna_fresh',
-    'грецкие орехи': 'walnuts', 'миндаль': 'almonds', 'орехи': 'walnuts',
-    'авокадо': 'avocado', 'банан': 'banana', 'яблоко': 'apple',
-    'сливочное масло': 'butter', 'оливковое масло': 'olive_oil', 'масло': 'butter',
-    'протеин': 'whey_isolate', 'сыворотка': 'whey_isolate', 'казеин': 'casein',
-    'семена чиа': 'chia_seeds', 'чиа': 'chia_seeds', 'льняное семя': 'flaxseed',
-    'финики': 'dates', 'курага': 'dried_apricots', 'изюм': 'raisins',
-    'чечевица': 'lentils', 'нут': 'chickpeas', 'тофу': 'tofu',
-    'сладкий картофель': 'sweet_potato', 'картофель': 'potato_boiled',
-    'болгарский перец': 'red_pepper', 'перец': 'red_pepper',
-    'лук': 'onion', 'чеснок': 'garlic', 'имбирь': 'ginger',
-    'соевый соус': 'soy_sauce', 'мед': 'honey', 'корица': 'cinnamon',
+    'куриная грудка': 'chicken_breast',
+    грудка: 'chicken_breast',
+    курица: 'chicken_breast',
+    индейка: 'turkey_breast',
+    говядина: 'beef_lean',
+    стейк: 'beef_steak',
+    баскати: 'rice_basmati',
+    басмати: 'rice_basmati',
+    рис: 'rice_white',
+    гречка: 'buckwheat',
+    'овсяные хлопья': 'oats',
+    овсянка: 'oats',
+    хлопья: 'corn_flakes',
+    брокколи: 'broccoli',
+    шпинат: 'spinach',
+    томаты: 'tomato',
+    помидор: 'tomato',
+    яйца: 'egg_whole',
+    яйцо: 'egg_whole',
+    белок: 'egg_white',
+    творог: 'cottage_cheese_5',
+    молоко: 'milk',
+    кефир: 'kefir',
+    йогурт: 'yogurt_greek',
+    лосось: 'salmon',
+    форель: 'trout',
+    тунец: 'tuna_fresh',
+    'грецкие орехи': 'walnuts',
+    миндаль: 'almonds',
+    орехи: 'walnuts',
+    авокадо: 'avocado',
+    банан: 'banana',
+    яблоко: 'apple',
+    'сливочное масло': 'butter',
+    'оливковое масло': 'olive_oil',
+    масло: 'butter',
+    протеин: 'whey_isolate',
+    сыворотка: 'whey_isolate',
+    казеин: 'casein',
+    'семена чиа': 'chia_seeds',
+    чиа: 'chia_seeds',
+    'льняное семя': 'flaxseed',
+    финики: 'dates',
+    курага: 'dried_apricots',
+    изюм: 'raisins',
+    чечевица: 'lentils',
+    нут: 'chickpeas',
+    тофу: 'tofu',
+    'сладкий картофель': 'sweet_potato',
+    картофель: 'potato_boiled',
+    'болгарский перец': 'red_pepper',
+    перец: 'red_pepper',
+    лук: 'onion',
+    чеснок: 'garlic',
+    имбирь: 'ginger',
+    'соевый соус': 'soy_sauce',
+    мед: 'honey',
+    корица: 'cinnamon',
   };
   for (const [kw, fid] of Object.entries(kwMap)) {
     if (lower.includes(kw)) {
-      const f = FOOD_DB.find(x => x.id === fid);
+      const f = FOOD_DB.find((x) => x.id === fid);
       if (f) return f;
     }
   }
@@ -286,44 +358,82 @@ export function recipeViolatesHardRestrictions(recipe: Recipe, opts: RecipeRestr
   if (opts.excludedRecipeNames?.has(recipe.name)) return true;
   const hasIds = !!(recipe.ingredientIds && recipe.ingredientIds.length > 0);
   const allIds: string[] | null = hasIds ? recipe.ingredientIds! : legacyDecompIds(recipe);
-  if (allIds && allIds.some(fid => opts.excludedIds.has(fid))) return true;
+  if (allIds && allIds.some((fid) => opts.excludedIds.has(fid))) return true;
   // P1-05: подмена консервов идёт ВНУТРИ decomposeRecipe — проверяем фактические id.
   if (allIds) {
-    const effectiveIds = allIds.map(fid => (isCannedFoodId(fid) ? (CANNED_SUBSTITUTE[fid] ?? fid) : fid));
-    if (effectiveIds.some(fid => opts.excludedIds.has(fid))) return true;
+    const effectiveIds = allIds.map((fid) => (isCannedFoodId(fid) ? (CANNED_SUBSTITUTE[fid] ?? fid) : fid));
+    if (effectiveIds.some((fid) => opts.excludedIds.has(fid))) return true;
     // P1-03: allergenTags ловит молочные белки/добавки, не попавшие в excludedIds по id.
     if (opts.allergenTags && opts.allergenTags.size > 0) {
       for (const fid of effectiveIds) {
-        if (getFoodAllergenTags(fid, FOOD_DB).some(t => opts.allergenTags!.has(t))) return true;
+        if (getFoodAllergenTags(fid, FOOD_DB).some((t) => opts.allergenTags!.has(t))) return true;
       }
     }
     if (opts.categoryPref?.excluded?.length) {
       for (const fid of effectiveIds) {
-        const food = FOOD_DB.find(f => f.id === fid);
+        const food = FOOD_DB.find((f) => f.id === fid);
         if (food && !matchesCategoryPref(food, opts.categoryPref)) return true;
       }
     }
-    if (opts.isVegetarian && allIds.some(fid => FOOD_ALLERGEN_DIET[fid]?.isVegetarian === false)) return true;
+    if (opts.isVegetarian && allIds.some((fid) => FOOD_ALLERGEN_DIET[fid]?.isVegetarian === false)) return true;
   }
   if (!allIds && opts.categoryPref?.excluded?.length) {
     const items = decomposeRecipe(recipe);
-    if (items.some(item => {
-      const food = FOOD_DB.find(f => f.id === item.id);
-      return !!food && !matchesCategoryPref(food, opts.categoryPref!);
-    })) return true;
+    if (
+      items.some((item) => {
+        const food = FOOD_DB.find((f) => f.id === item.id);
+        return !!food && !matchesCategoryPref(food, opts.categoryPref!);
+      })
+    )
+      return true;
   }
   // Строковый фолбэк для НЕраспознанных декомпозицией ингредиентов (менее точно).
   if (!hasIds && opts.isVegetarian) {
     for (const ing of recipe.ingredients) {
       const lower = ing.toLowerCase();
-      if (['кури','говядин','свин','баран','индей','утка','гусь','кролик','телятин','печен','сердце','язык','мозг','ножки','крылыш','бедро','фарш','рыб','лосос','форел','тунец','скумбри','сельд','сард','кревет','миди','кальмар','осьмин','устриц','икра','угорь'].some(k => lower.includes(k))) return true;
+      if (
+        [
+          'кури',
+          'говядин',
+          'свин',
+          'баран',
+          'индей',
+          'утка',
+          'гусь',
+          'кролик',
+          'телятин',
+          'печен',
+          'сердце',
+          'язык',
+          'мозг',
+          'ножки',
+          'крылыш',
+          'бедро',
+          'фарш',
+          'рыб',
+          'лосос',
+          'форел',
+          'тунец',
+          'скумбри',
+          'сельд',
+          'сард',
+          'кревет',
+          'миди',
+          'кальмар',
+          'осьмин',
+          'устриц',
+          'икра',
+          'угорь',
+        ].some((k) => lower.includes(k))
+      )
+        return true;
     }
   }
   return false;
 }
 
 export function filterRecipesByHardRestrictions(recipes: Recipe[], opts: RecipeRestrictionOptions): Recipe[] {
-  return recipes.filter(recipe => !recipeViolatesHardRestrictions(recipe, opts));
+  return recipes.filter((recipe) => !recipeViolatesHardRestrictions(recipe, opts));
 }
 
 /**
@@ -347,7 +457,9 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
   };
   const acceptableMeals = mealMatch[opts.mealType] || ['lunch', 'dinner'];
   if (acceptableMeals.includes(recipe.meal)) score += 20;
-  else { score -= 15; }  // непоходящий meal-тип — серьёзный штраф
+  else {
+    score -= 15;
+  } // непоходящий meal-тип — серьёзный штраф
 
   // 2. КБЖУ-соответствие (±15% — отлично, ±30% — норм).
   // Aug 28: ветка >0.80 была МЕРТВА (перекрыта >0.50), а рецепты с девиацией >55% всё равно
@@ -357,13 +469,15 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
   const kcalRatio = recipe.kcal / Math.max(50, opts.targetKcal);
   const kcalDeviation = Math.abs(kcalRatio - 1);
   if (kcalDeviation < 0.15) score += 15;
-  else if (kcalDeviation < 0.30) score += 8;
+  else if (kcalDeviation < 0.3) score += 8;
   else if (kcalDeviation < 0.55) score -= 10;
-  else { hardReject = true; }
+  else {
+    hardReject = true;
+  }
 
   const proteinRatio = recipe.protein / Math.max(10, opts.targetProteinG);
   if (Math.abs(proteinRatio - 1) < 0.25) score += 10;
-  else if (proteinRatio < 0.5) score -= 15;  // усиленный штраф (было -10)
+  else if (proteinRatio < 0.5) score -= 15; // усиленный штраф (было -10)
 
   // 3. usefulness (если задано)
   if (typeof recipe.usefulness === 'number') {
@@ -383,9 +497,10 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
       medium: ['easy', 'medium'],
       advanced: ['easy', 'medium', 'hard'],
     };
-    const diff = recipe.difficulty || (recipe.prepTimeMin <= 10 ? 'easy' : recipe.prepTimeMin <= 25 ? 'medium' : 'hard');
+    const diff =
+      recipe.difficulty || (recipe.prepTimeMin <= 10 ? 'easy' : recipe.prepTimeMin <= 25 ? 'medium' : 'hard');
     if (skillMatch[opts.cookProfile.skill].includes(diff)) score += 5;
-    else score -= 25;  // усиленный штраф (было -20)
+    else score -= 25; // усиленный штраф (было -20)
 
     // Частота готовки: weekly → предпочитаем batchFriendly
     if (opts.cookProfile.frequency === 'weekly' && recipe.batchFriendly) score += 10;
@@ -406,24 +521,64 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
   // 7. Предпочтения пользователя
   if (opts.preferredRecipeNames?.has(recipe.name)) score += 15;
 
+  // 7b. Режим «Мясо и рыба»: в главных приёмах (lunch/dinner) приоритет рецептам с мясом/рыбой и якорями режима
+  if (
+    opts.proteinSourceMode === 'meat_fish' &&
+    !opts.isVegetarian &&
+    (opts.mealType === 'lunch' || opts.mealType === 'dinner')
+  ) {
+    const rawAnchors = Array.isArray(opts.proteinAnchors) ? opts.proteinAnchors.filter(Boolean) : [];
+    const anchorSet = new Set<string>();
+    for (const id of rawAnchors) {
+      anchorSet.add(id);
+      const sub = (CANNED_SUBSTITUTE as Record<string, string>)[id];
+      if (sub) anchorSet.add(sub);
+      if (id === 'tuna_canned' || id === 'tuna_steak' || id === 'tuna_fresh') {
+        anchorSet.add('tuna_canned');
+        anchorSet.add('tuna_steak');
+        anchorSet.add('tuna_fresh');
+      }
+    }
+    const ingIds =
+      recipe.ingredientIds && recipe.ingredientIds.length > 0
+        ? recipe.ingredientIds.map((id) => (isCannedFoodId(id) ? (CANNED_SUBSTITUTE[id] ?? id) : id))
+        : decomposeRecipe(recipe).map((it) => it.id);
+    const hasAnchor = anchorSet.size > 0 && ingIds.some((id) => anchorSet.has(id));
+    const hasFlesh = ingIds.some((id) => isFleshProteinId(id));
+    if (hasAnchor) score += 22;
+    else if (hasFlesh) score += 10;
+    else score -= 18;
+  }
+
   // 8. Бонус за совпадение с продуктами в приёме — рецепт из тех же продуктов
   if (opts.currentItemIds && opts.currentItemIds.size > 0) {
     let overlap = 0;
     if (recipe.ingredientIds) {
-      for (const fid of recipe.ingredientIds) { if (opts.currentItemIds.has(fid)) overlap++; }
+      for (const fid of recipe.ingredientIds) {
+        if (opts.currentItemIds.has(fid)) overlap++;
+      }
     }
-    score += overlap * 8;  // +8 за каждый совпадающий продукт
+    score += overlap * 8; // +8 за каждый совпадающий продукт
   }
 
   // 9. Цель (масса/сушка/рекомп) — бонус за теги
   if (opts.goal) {
-    const tagsLower = (recipe.tags || []).map(t => t.toLowerCase());
-    const has = (kw: string) => tagsLower.some(t => t.includes(kw));
+    const tagsLower = (recipe.tags || []).map((t) => t.toLowerCase());
+    const has = (kw: string) => tagsLower.some((t) => t.includes(kw));
     if (opts.goal === 'mass' || opts.goal === 'bulk') {
       if (has('масса') || has('масс') || has('гейнер') || has('набор') || has('bulk') || has('meal prep')) score += 8;
       if (has('высокий белок') && recipe.protein >= 40) score += 5;
     } else if (opts.goal === 'cut') {
-      if (has('сушка') || has('сушк') || has('шред') || has('рельеф') || has('низкий жир') || has('низкий уголь') || has('леан')) score += 8;
+      if (
+        has('сушка') ||
+        has('сушк') ||
+        has('шред') ||
+        has('рельеф') ||
+        has('низкий жир') ||
+        has('низкий уголь') ||
+        has('леан')
+      )
+        score += 8;
       if (recipe.fat <= 12 && recipe.protein >= 35) score += 5;
     } else if (opts.goal === 'recomp' || opts.goal === 'maintenance') {
       if (has('рекомп') || has('поддержка') || has('пп') || has('здоровое') || has('сбалансир')) score += 6;
@@ -435,10 +590,14 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
   // E1 (Эпик E): bbScore-бонус — средний bb_quality_score декомпозиции слегка
   // смещает выбор к качественным рецептам (8+ → +4, <5 → −3), не решая исход.
   if (recipe.ingredientIds && recipe.ingredientIds.length > 0) {
-    let sum = 0; let n = 0;
+    let sum = 0;
+    let n = 0;
     for (const fid of recipe.ingredientIds) {
-      const f = FOOD_DB.find(x => x.id === fid);
-      if (f && typeof (f as any).bb_quality_score === 'number') { sum += (f as any).bb_quality_score; n++; }
+      const f = FOOD_DB.find((x) => x.id === fid);
+      if (f && typeof (f as any).bb_quality_score === 'number') {
+        sum += (f as any).bb_quality_score;
+        n++;
+      }
     }
     if (n > 0) {
       const avg = sum / n;
@@ -451,11 +610,14 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
   // (baseWeightKg; derived из тегов «масса»→110 кг / «сушка»→80 кг, если не задан явно).
   // Крупный атлет на 110-кг порции — +8, на 80-кг суша-порции — −6 (и наоборот).
   if (opts.athleteWeightKg && opts.athleteWeightKg > 0) {
-    const _tags = (recipe.tags || []).map(t => t.toLowerCase());
-    const _baseW = recipe.baseWeightKg
-      ?? (_tags.some(t => t.includes('масса') || t.includes('bulk')) ? 110
-        : _tags.some(t => t.includes('сушк') || t.includes('сушка')) ? 80
-        : undefined);
+    const _tags = (recipe.tags || []).map((t) => t.toLowerCase());
+    const _baseW =
+      recipe.baseWeightKg ??
+      (_tags.some((t) => t.includes('масса') || t.includes('bulk'))
+        ? 110
+        : _tags.some((t) => t.includes('сушк') || t.includes('сушка'))
+          ? 80
+          : undefined);
     if (_baseW) {
       const dw = Math.abs(opts.athleteWeightKg - _baseW);
       if (dw <= 10) score += 8;
@@ -467,16 +629,22 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
   // Непрерывный тай-брейк: средняя дистанция макросов от цели слегка понижает скор,
   // чтобы среди «насыщенных» 100-балльников побеждал ближайший по КБЖУ, а не первый в БД.
   const parts: Array<[number, number]> = [
-    [recipe.kcal, opts.targetKcal], [recipe.protein, opts.targetProteinG],
-    [recipe.fat, opts.targetFatG], [recipe.carbs, opts.targetCarbsG],
+    [recipe.kcal, opts.targetKcal],
+    [recipe.protein, opts.targetProteinG],
+    [recipe.fat, opts.targetFatG],
+    [recipe.carbs, opts.targetCarbsG],
   ];
-  let distSum = 0; let distN = 0;
+  let distSum = 0;
+  let distN = 0;
   for (const [val, tgt] of parts) {
-    if (tgt > 0) { distSum += Math.abs(val - tgt) / tgt; distN++; }
+    if (tgt > 0) {
+      distSum += Math.abs(val - tgt) / tgt;
+      distN++;
+    }
   }
-  if (distN > 0) score -= Math.min(8, (distSum / distN) * 100 / 12);
+  if (distN > 0) score -= Math.min(8, ((distSum / distN) * 100) / 12);
 
-  if (hardReject) score = 0;  // жёсткий reject (исключённый ингредиент / девиация >55%) — не кандидат
+  if (hardReject) score = 0; // жёсткий reject (исключённый ингредиент / девиация >55%) — не кандидат
   return Math.max(0, Math.min(100, Math.round(score)));
 }
 
@@ -484,14 +652,23 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
  * Средняя относительная дистанция макросов рецепта от цели (0..∞, меньше = ближе).
  * Используется как тай-брейк при равном скоринге.
  */
-export function recipeMacroDistance(recipe: Recipe, opts: Pick<RecipeMatchOptions, 'targetKcal' | 'targetProteinG' | 'targetCarbsG' | 'targetFatG'>): number {
+export function recipeMacroDistance(
+  recipe: Recipe,
+  opts: Pick<RecipeMatchOptions, 'targetKcal' | 'targetProteinG' | 'targetCarbsG' | 'targetFatG'>,
+): number {
   const parts: Array<[number, number]> = [
-    [recipe.kcal, opts.targetKcal], [recipe.protein, opts.targetProteinG],
-    [recipe.fat, opts.targetFatG], [recipe.carbs, opts.targetCarbsG],
+    [recipe.kcal, opts.targetKcal],
+    [recipe.protein, opts.targetProteinG],
+    [recipe.fat, opts.targetFatG],
+    [recipe.carbs, opts.targetCarbsG],
   ];
-  let sum = 0; let n = 0;
+  let sum = 0;
+  let n = 0;
   for (const [val, tgt] of parts) {
-    if (tgt > 0) { sum += Math.abs(val - tgt) / tgt; n++; }
+    if (tgt > 0) {
+      sum += Math.abs(val - tgt) / tgt;
+      n++;
+    }
   }
   return n > 0 ? sum / n : 999;
 }
@@ -510,13 +687,10 @@ function recipeRank(x: { score: number; dist: number }): number {
  * Подбирает лучший рецепт для приёма пищи.
  * Возвращает рецепт или null (если нет подходящих).
  */
-export function pickRecipeForMeal(
-  recipes: Recipe[],
-  opts: RecipeMatchOptions,
-): Recipe | null {
+export function pickRecipeForMeal(recipes: Recipe[], opts: RecipeMatchOptions): Recipe | null {
   const scored = recipes
-    .map(r => ({ recipe: r, score: scoreRecipeForMeal(r, opts), dist: recipeMacroDistance(r, opts) }))
-    .filter(x => x.score >= 40) // минимальный порог
+    .map((r) => ({ recipe: r, score: scoreRecipeForMeal(r, opts), dist: recipeMacroDistance(r, opts) }))
+    .filter((x) => x.score >= 40) // минимальный порог
     .sort((a, b) => recipeRank(b) - recipeRank(a) || a.dist - b.dist);
   return scored.length > 0 ? scored[0].recipe : null;
 }
@@ -524,17 +698,13 @@ export function pickRecipeForMeal(
 /**
  * Подбирает несколько рецептов (для выбора «несколько на выбор»).
  */
-export function pickRecipesForMeal(
-  recipes: Recipe[],
-  opts: RecipeMatchOptions,
-  count: number = 3,
-): Recipe[] {
+export function pickRecipesForMeal(recipes: Recipe[], opts: RecipeMatchOptions, count: number = 3): Recipe[] {
   return recipes
-    .map(r => ({ recipe: r, score: scoreRecipeForMeal(r, opts), dist: recipeMacroDistance(r, opts) }))
-    .filter(x => x.score >= 35)
+    .map((r) => ({ recipe: r, score: scoreRecipeForMeal(r, opts), dist: recipeMacroDistance(r, opts) }))
+    .filter((x) => x.score >= 35)
     .sort((a, b) => recipeRank(b) - recipeRank(a) || a.dist - b.dist)
     .slice(0, count)
-    .map(x => x.recipe);
+    .map((x) => x.recipe);
 }
 
 // ─── Совместимость рецептов (вкус + синергия) ──────────────────────────
@@ -552,7 +722,7 @@ export function flavorCompatibilityScore(recipeA: Recipe, recipeB: Recipe): numb
     const fpA = recipeA.flavorProfile;
     const fpB = recipeB.flavorProfile;
     let overlap = 0;
-    for (const key of ['sweet','salty','sour','spicy','umami'] as const) {
+    for (const key of ['sweet', 'salty', 'sour', 'spicy', 'umami'] as const) {
       if ((fpA[key] ?? 0) > 1 && (fpB[key] ?? 0) > 1) overlap++;
     }
     score += overlap * 5;
@@ -566,7 +736,11 @@ export function flavorCompatibilityScore(recipeA: Recipe, recipeB: Recipe): numb
   const hasChicken = (s: string) => s.includes('кури') || s.includes('грудк');
   const hasFish = (s: string) => s.includes('рыб') || s.includes('лосос') || s.includes('туне');
   const hasBeef = (s: string) => s.includes('говядин') || s.includes('стейк') || s.includes('фарш');
-  if ((hasChicken(proteinA) && hasFish(proteinB)) || (hasFish(proteinA) && hasBeef(proteinB)) || (hasChicken(proteinA) && hasBeef(proteinB))) {
+  if (
+    (hasChicken(proteinA) && hasFish(proteinB)) ||
+    (hasFish(proteinA) && hasBeef(proteinB)) ||
+    (hasChicken(proteinA) && hasBeef(proteinB))
+  ) {
     score += 10; // разные источники белка
   }
   return Math.max(0, Math.min(100, score));
@@ -575,8 +749,10 @@ export function flavorCompatibilityScore(recipeA: Recipe, recipeB: Recipe): numb
 // ─── Навык готовки и частота ───────────────────────────────────────────
 
 export function cookProfileFromSettings(s: any): CookProfile {
-  const skill: CookSkill = s?.cookingSkill === 'advanced' ? 'advanced' : s?.cookingSkill === 'medium' ? 'medium' : 'basic';
-  const freq: CookFrequency = s?.cookingFrequency === 'weekly' ? 'weekly' : s?.cookingFrequency === 'every_3_days' ? 'every_3_days' : 'daily';
+  const skill: CookSkill =
+    s?.cookingSkill === 'advanced' ? 'advanced' : s?.cookingSkill === 'medium' ? 'medium' : 'basic';
+  const freq: CookFrequency =
+    s?.cookingFrequency === 'weekly' ? 'weekly' : s?.cookingFrequency === 'every_3_days' ? 'every_3_days' : 'daily';
   return {
     skill,
     timePerDayMin: typeof s?.cookTimeMin === 'number' ? s.cookTimeMin : 30,
@@ -607,7 +783,7 @@ export function filterByCookSkill(recipes: Recipe[], skill: CookSkill): Recipe[]
     medium: ['easy', 'medium'],
     advanced: ['easy', 'medium', 'hard'],
   };
-  return recipes.filter(r => {
+  return recipes.filter((r) => {
     const diff = r.difficulty || (r.prepTimeMin <= 10 ? 'easy' : r.prepTimeMin <= 25 ? 'medium' : 'hard');
     return allowed[skill].includes(diff);
   });

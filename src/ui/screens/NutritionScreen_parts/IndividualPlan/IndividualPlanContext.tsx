@@ -1,4 +1,4 @@
-﻿import React, { useState, useMemo, useEffect, useRef, createContext, useContext, useCallback } from 'react';
+import React, { useState, useMemo, useEffect, useRef, createContext, useContext, useCallback } from 'react';
 import { applyBBNutritionToTargets } from './planner-bb-nutrition';
 import { addToCart } from '../../../../core/nutrition-utils';
 import {
@@ -498,6 +498,8 @@ export interface PlanCtx {
   setUndoStack: (v: any) => void;
   undoLast: () => void;
   weekEditDay: number | null;
+  /** B8: индекс дня, открытого для правки в 3-дневном плане (null — не открыт). */
+  threeEditDay: number | null;
   openWeekDayForEdit: (di: number) => void;
   /** B8: открыть день 3-дневного плана для правки (dayPlan = копия дня, синк обратно). */
   openThreeDayForEdit: (di: number) => void;
@@ -564,7 +566,17 @@ export interface PlanCtx {
     days: 1 | 3 | 7,
     weekIndex?: number,
     dayIndex?: number,
-    opts?: { skipUndo?: boolean; async?: boolean; overrides?: { mealsCount?: number } },
+    opts?: {
+      skipUndo?: boolean;
+      async?: boolean;
+      overrides?: {
+        mealsCount?: number;
+        /** FIX stale-closure (button-audit): ручные цели ТОЛЬКО для этого прогона.
+         *  Раньше `setManualKcal(x)` + `generatePlan(1)` в одном тике собирали план по
+         *  старым (авто) целям — замыкание генератора ещё не видело state. */
+        manualTargets?: { kcal?: number; protein?: number; fat?: number; carbs?: number };
+      };
+    },
   ) => Promise<boolean>;
   /** Режим генерации: продукты (классика) или рецепты (основные приёмы из готовых рецептов). */
   generationMode: 'products' | 'recipes';
@@ -879,12 +891,14 @@ export const IndividualPlanProvider: React.FC<{
   const [surplusPct, setSurplusPct] = useState<number>(() => {
     try {
       const v = (s as any)?.nutrition?.surplusPct;
-      if (typeof v === 'number' && v > 0) return v;
+      // FIX button-audit (J): 0 — легальное «без профицита»; `v > 0` отбрасывал его и
+      // после перезагрузки возвращалось 10 %.
+      if (typeof v === 'number' && v >= 0) return v;
       // Legacy fallback
       const legacy = localStorage.getItem('he_surplus_pct');
       if (legacy) {
         const n = parseInt(legacy);
-        if (Number.isFinite(n) && n > 0) return n;
+        if (Number.isFinite(n) && n >= 0) return n;
       }
     } catch {}
     return 10;
@@ -1139,18 +1153,23 @@ export const IndividualPlanProvider: React.FC<{
     if (!combatNutrition) return;
     try {
       const cn: any = combatNutrition;
-      if (cn.kcal) setManualKcal(Math.round(cn.kcal));
-      if (cn.proteinG) setManualP(Math.round(cn.proteinG));
-      if (cn.fatG) setManualF(Math.round(cn.fatG));
-      if (cn.carbsG) setManualC(Math.round(cn.carbsG));
+      // FIX stale-closure (button-audit): раньше setManual* шли в state, а generatePlan
+      // вызывался setTimeout'ом — пользователь видел «применено», а день собирался по
+      // прежним (авто) целям. Теперь цели передаются в генерацию явно.
+      const _mt: { kcal?: number; protein?: number; fat?: number; carbs?: number } = {};
+      if (cn.kcal) _mt.kcal = Math.round(cn.kcal);
+      if (cn.proteinG) _mt.protein = Math.round(cn.proteinG);
+      if (cn.fatG) _mt.fat = Math.round(cn.fatG);
+      if (cn.carbsG) _mt.carbs = Math.round(cn.carbsG);
+      if (_mt.kcal) setManualKcal(_mt.kcal);
+      if (_mt.protein) setManualP(_mt.protein);
+      if (_mt.fat) setManualF(_mt.fat);
+      if (_mt.carbs) setManualC(_mt.carbs);
       setKbjuMode('manual');
-      // подсказка: если есть весогонка — оставим заметку в план
-      setTimeout(() => {
-        try {
-          generatePlan(planDays as 1 | 3 | 7, undefined, selectedDayIndex);
-          setPlanTab('plan');
-        } catch {}
-      }, 0);
+      void generatePlan(planDays as 1 | 3 | 7, undefined, selectedDayIndex, {
+        overrides: { manualTargets: _mt },
+      });
+      setPlanTab('plan');
     } catch {}
   };
   const [lifeStage, setLifeStage] = useState<LifeStage>(() => {
@@ -1380,17 +1399,33 @@ export const IndividualPlanProvider: React.FC<{
           type = 'пептид';
           esterType = 'none';
         } else if (
-          substance?.class &&
-          ['testosterone', 'trenbolone', 'nandrolone', 'boldenone', 'primobolan', 'drostanolone', 'oral_aas', 'sarm'].includes(
-            substance.class,
-          ) ||
-          /dianabol|dbol|methand|anadrol|oxymeth|turinabol|tbol|winstrol|stan|anavar|oxan|superdrol|sdrol/i.test(String(substance?.id || ''))
+          (substance?.class &&
+            [
+              'testosterone',
+              'trenbolone',
+              'nandrolone',
+              'boldenone',
+              'primobolan',
+              'drostanolone',
+              'oral_aas',
+              'sarm',
+            ].includes(substance.class)) ||
+          /dianabol|dbol|methand|anadrol|oxymeth|turinabol|tbol|winstrol|stan|anavar|oxan|superdrol|sdrol/i.test(
+            String(substance?.id || ''),
+          )
         ) {
           type = 'ААС';
-          const isOral = (Array.isArray(substance?.route) ? substance.route.includes('oral' as any) : String(substance?.route || '') === 'oral') || /dianabol|dbol|methand|anadrol|oxymeth|turinabol|tbol|winstrol|stan|anavar|oxan|superdrol|sdrol/i.test(String(substance?.id || ''));
+          const isOral =
+            (Array.isArray(substance?.route)
+              ? substance.route.includes('oral' as any)
+              : String(substance?.route || '') === 'oral') ||
+            /dianabol|dbol|methand|anadrol|oxymeth|turinabol|tbol|winstrol|stan|anavar|oxan|superdrol|sdrol/i.test(
+              String(substance?.id || ''),
+            );
           const esters = substance?.esters || [];
           if (isOral) esterType = 'short';
-          else if (esters.length > 0 && (halfLife > 72 || esters.some((e: string) => /enan|cyp|dec|undec/i.test(e)))) esterType = 'long';
+          else if (esters.length > 0 && (halfLife > 72 || esters.some((e: string) => /enan|cyp|dec|undec/i.test(e))))
+            esterType = 'long';
           else esterType = 'short';
           if (esters.some((e: string) => ['propionate', 'acetate', 'phenylpropionate'].includes(e)))
             esterType = 'short';
@@ -2004,7 +2039,7 @@ export const IndividualPlanProvider: React.FC<{
   // E20/E23: применить коррекцию недельного разбора (±150 ккал).
   //  - режим НАБОРА (bulk) и НЕ manual → правим профицит %, план остаётся авто (без manual);
   //  - иначе → ручной режим КБЖУ (белок держим, жиры/углеводы масштабируем).
-  const applyKcalAdjust = (delta: number) => {
+  const applyKcalAdjust = async (delta: number) => {
     try {
       const d = Math.round(Number(delta) || 0);
       if (d === 0) return;
@@ -2047,15 +2082,32 @@ export const IndividualPlanProvider: React.FC<{
       }
       const next = Math.max(1200, Math.round((base + d) / 10) * 10);
       const scale = next / base;
-      setManualKcal(next);
-      setManualP(Math.round(effectiveP || 0));
-      setManualF(Math.max(20, Math.round((effectiveF || 0) * scale)));
-      setManualC(Math.max(50, Math.round((effectiveC || 0) * scale)));
+      const _mtAdj = {
+        kcal: next,
+        protein: Math.round(effectiveP || 0),
+        fat: Math.max(20, Math.round((effectiveF || 0) * scale)),
+        carbs: Math.max(50, Math.round((effectiveC || 0) * scale)),
+      };
+      setManualKcal(_mtAdj.kcal);
+      setManualP(_mtAdj.protein);
+      setManualF(_mtAdj.fat);
+      setManualC(_mtAdj.carbs);
       setKbjuMode('manual');
+      // FIX button-audit: тост «план пересобран» ждёт РЕЗУЛЬТАТ пересборки (generatePlan
+      // асинхронна для 3/7 дней и может вернуть false) — иначе успех объявлялся до записи.
+      let _ok = true;
+      try {
+        _ok =
+          (await generatePlan(planDays as 1 | 3 | 7, undefined, selectedDayIndex, {
+            overrides: { manualTargets: _mtAdj },
+          })) !== false;
+      } catch {}
       try {
         (window as any).showToast?.(
-          `Калории ${d > 0 ? '+' : ''}${d} → ${next} ккал/день (ручной режим; белок сохранён)`,
-          'success',
+          _ok
+            ? `Калории ${d > 0 ? '+' : ''}${d} → ${next} ккал/день (ручной режим; белок сохранён) — план пересобран`
+            : `Калории ${d > 0 ? '+' : ''}${d} → ${next} ккал/день сохранены, но план пересобрать не удалось — нажмите ✨`,
+          _ok ? 'success' : 'warning',
         );
       } catch {}
     } catch {
@@ -2279,6 +2331,22 @@ export const IndividualPlanProvider: React.FC<{
       cookingSkill,
       cookingFrequency,
       batchCooking,
+      // FIX button-audit (J): персональные/лайфстайл-поля планировщика раньше сохранялись
+      // ТОЛЬКО кнопкой «Сохранить в профиль» — правка веса/сна/стресса терялась при
+      // перезагрузке. Пишем их merge-patch'ем вместе с остальными настройками (песочница
+      // планировщика; в профиль они попадают только по «Сохранить в профиль»).
+      weight,
+      height,
+      age,
+      sex,
+      bodyFatPct,
+      dailySteps,
+      sleepHours,
+      sleepQuality,
+      stressLevel,
+      wakeTime,
+      bedTime,
+      goal,
     });
   }, [
     cookTimeMin,
@@ -2309,7 +2377,51 @@ export const IndividualPlanProvider: React.FC<{
     cookingSkill,
     cookingFrequency,
     batchCooking,
+    weight,
+    height,
+    age,
+    sex,
+    bodyFatPct,
+    dailySteps,
+    sleepHours,
+    sleepQuality,
+    stressLevel,
+    wakeTime,
+    bedTime,
+    goal,
   ]);
+
+  // FIX button-audit (J): персональные/лайфстайл-поля сохраняем в he_planner_prefs и читаем
+  // обратно при монтировании. В ПРОФИЛЬ их НЕ пишем: по контракту планировщика
+  // (`autofillFromProfile`/«Сохранить в профиль») поля — песочница, перенос в профиль только
+  // по явной кнопке, а «Из профиля» всегда возвращает значения профиля.
+  // Пишем в prefs — там же, где живут остальные настройки планировщика.
+  // Значение из prefs применяем только если оно отличается от профильного: свежее сохранение
+  // профиля (кнопкой) не должно откатываться старым снапшотом планировщика.
+  const _prefsRestoredRef = useRef(false);
+  useEffect(() => {
+    if (_prefsRestoredRef.current) return;
+    _prefsRestoredRef.current = true;
+    const p: any = _plannerPrefsRef.current || {};
+    const prof: any = s || {};
+    const num = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v > 0;
+    const diff = (profVal: unknown, prefVal: unknown) =>
+      prefVal !== undefined && prefVal !== null && prefVal !== profVal;
+    if (num(p.weight) && diff(prof.personal?.weight, p.weight)) setWeight(p.weight);
+    if (num(p.height) && diff(prof.personal?.height, p.height)) setHeight(p.height);
+    if (num(p.age) && diff(prof.personal?.age, p.age)) setAge(p.age);
+    if ((p.sex === 'male' || p.sex === 'female') && diff(prof.personal?.sex, p.sex)) setSex(p.sex);
+    if (num(p.bodyFatPct) && diff(prof.personal?.bodyFat, p.bodyFatPct)) setBodyFatPct(p.bodyFatPct);
+    if (num(p.dailySteps) && diff(prof.lifestyle?.dailySteps, p.dailySteps)) setDailySteps(p.dailySteps);
+    if (num(p.sleepHours) && diff(prof.lifestyle?.sleepHours, p.sleepHours)) setSleepHours(p.sleepHours);
+    if (num(p.sleepQuality) && diff(prof.lifestyle?.sleepQuality, p.sleepQuality)) setSleepQuality(p.sleepQuality);
+    if (num(p.stressLevel) && diff(prof.lifestyle?.stressLevel, p.stressLevel)) setStressLevel(p.stressLevel);
+    if (typeof p.wakeTime === 'string' && p.wakeTime && diff(prof.lifestyle?.wakeTime, p.wakeTime))
+      setWakeTime(p.wakeTime);
+    if (typeof p.bedTime === 'string' && p.bedTime && diff(prof.lifestyle?.bedtime, p.bedTime)) setBedTime(p.bedTime);
+    if (typeof p.goal === 'string' && p.goal && diff(prof.training?.primaryGoal, p.goal)) setGoal(p.goal as GoalId);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // P1-fix: preferredFoods из Profile (UnifiedSettings.nutrition.preferredFoods) + legacy
   const [preferredFoods, setPreferredFoods] = useState<string[]>(() => {
@@ -4261,6 +4373,8 @@ export const IndividualPlanProvider: React.FC<{
         isVegetarian: dietPrefs.includes('vegetarian'),
         maxPrepTimeMin: budget,
         preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
+        proteinSourceMode,
+        proteinAnchors,
       },
       3,
       excludeNames,
@@ -4377,6 +4491,8 @@ export const IndividualPlanProvider: React.FC<{
           isVegetarian: dietPrefs.includes('vegetarian'),
           maxPrepTimeMin: budget,
           preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
+          proteinSourceMode,
+          proteinAnchors,
         },
         3,
         seen,
@@ -4745,6 +4861,8 @@ export const IndividualPlanProvider: React.FC<{
             categoryPref,
             isVegetarian: dietPrefs.includes('vegetarian'),
             maxPrepTimeMin: 60,
+            proteinSourceMode,
+            proteinAnchors,
           };
           const picks = pickRecipesForMeal(poolForOptions as any, opts as any, 3);
           if (picks.length > 0) {
@@ -5359,6 +5477,17 @@ export const IndividualPlanProvider: React.FC<{
         if (s.lifestyle.dailySteps !== undefined) setDailySteps(s.lifestyle.dailySteps);
         if (s.lifestyle.sleepHours !== undefined) setSleepHours(s.lifestyle.sleepHours);
         if (s.lifestyle.stressLevel !== undefined) setStressLevel(s.lifestyle.stressLevel);
+        // FIX button-audit (J): качество сна в профиле читалось генерацией, но «Из профиля»
+        // его не подтягивал — карточка сна оставалась со старым значением.
+        // Профиль хранит строку 'good'|'fair'|'poor' (types.ts), плитка планировщика — число
+        // 0-10: без маппинга в state попадала строка («fair /10», слайдер 0, нота сна гасла).
+        if (s.lifestyle.sleepQuality !== undefined) {
+          const _sq: any = s.lifestyle.sleepQuality;
+          if (typeof _sq === 'number' && _sq > 0) setSleepQuality(_sq);
+          else if (_sq === 'good') setSleepQuality(9);
+          else if (_sq === 'fair') setSleepQuality(6);
+          else if (_sq === 'poor') setSleepQuality(3);
+        }
         if (s.lifestyle.bedtime) setBedTime(s.lifestyle.bedtime);
         if (s.lifestyle.wakeTime) setWakeTime(s.lifestyle.wakeTime);
       }
@@ -5369,16 +5498,18 @@ export const IndividualPlanProvider: React.FC<{
         if (_dt.length) setDietPrefs(_dt as any);
         // mealsPerDay теперь АВТО (ёмкость тарелки) — из профиля не подтягиваем.
         if (s.nutrition.foodAllergies) setAllergens(s.nutrition.foodAllergies);
-        if (s.nutrition.foodIntolerances)
+        // FIX button-audit (J): foodIntolerances — ОБЪЕКТ {lactose:true,...} в UnifiedSettings,
+        // а не массив. Старый Array.isArray превращал объект в пустоту — непереносимости
+        // из профиля молча не применялись. Массив (legacy) поддерживаем.
+        const _intolFromProf = (s.nutrition as any).foodIntolerances;
+        if (_intolFromProf && typeof _intolFromProf === 'object' && !Array.isArray(_intolFromProf)) {
+          setIntolerances({ ...intolerances, ..._intolFromProf });
+        } else if (Array.isArray(_intolFromProf) && _intolFromProf.length > 0) {
           setIntolerances({
             ...intolerances,
-            ...Object.fromEntries(
-              (Array.isArray(s.nutrition.foodIntolerances) ? s.nutrition.foodIntolerances : []).map((a: string) => [
-                a,
-                true,
-              ]),
-            ),
+            ...Object.fromEntries(_intolFromProf.map((a: string) => [a, true])),
           });
+        }
         if (s.nutrition.excludedFoods) setExcludedFoods(s.nutrition.excludedFoods);
         if (s.nutrition.preferredFoods) setPreferredFoods(s.nutrition.preferredFoods);
         if (s.nutrition.preferredByMeal) setPreferredByMeal(s.nutrition.preferredByMeal);
@@ -5431,8 +5562,20 @@ export const IndividualPlanProvider: React.FC<{
           /* stored */
         }
         if (s.nutrition.eveningLowCarb) setEveningLowCarb(s.nutrition.eveningLowCarb);
-        if (s.nutrition.surplusPct) setSurplusPct(s.nutrition.surplusPct);
-        if (s.nutrition.histamineSensitive !== undefined) setHistamineSensitive(s.nutrition.histamineSensitive);
+        if (s.nutrition.surplusPct !== undefined) setSurplusPct(s.nutrition.surplusPct);
+        // FIX button-audit (J): histamineSensitive — синхронизированный алиас
+        // intolerances.lowHistamine. Раньше писался «сырой» сеттер, и гейт генерации
+        // (читает intolerances.lowHistamine) оставался выключенным.
+        if (s.nutrition.histamineSensitive !== undefined) setHistamineSynced(s.nutrition.histamineSensitive);
+        if (
+          (s.nutrition as any).proteinSourceMode === 'meat_fish' ||
+          (s.nutrition as any).proteinSourceMode === 'balanced'
+        ) {
+          setProteinSourceMode((s.nutrition as any).proteinSourceMode);
+        }
+        if (Array.isArray((s.nutrition as any).proteinAnchors)) {
+          setProteinAnchors((s.nutrition as any).proteinAnchors.filter((x: unknown) => typeof x === 'string'));
+        }
       }
       if (s.health?.chronicConditions) setHealthIssues(s.health.chronicConditions);
       if (s.pharma?.phase)
@@ -5504,10 +5647,13 @@ export const IndividualPlanProvider: React.FC<{
       // `dietType` остаётся первым элементом — его читают другие экраны (обратная совместимость).
       Object.assign(next.nutrition, dietPrefsToNutritionPatch(dietPrefs));
       if (mealsCount) next.nutrition.mealsPerDay = mealsCount;
-      if (allergens.length) next.nutrition.foodAllergies = allergens;
-      if (excludedFoods.length) next.nutrition.excludedFoods = excludedFoods;
-      if (preferredFoods.length) next.nutrition.preferredFoods = preferredFoods;
-      if (preferredByMeal && Object.keys(preferredByMeal).length) next.nutrition.preferredByMeal = preferredByMeal;
+      // FIX button-audit (J): раньше пустые массивы НЕ записывались (`if (allergens.length)`),
+      // поэтому «очистить всё» не сохранялось — после перезагрузки старые ограничения
+      // возвращались из профиля. Пишем ВСЕГДА: пустой массив = осознанно пустой список.
+      next.nutrition.foodAllergies = allergens;
+      next.nutrition.excludedFoods = excludedFoods;
+      next.nutrition.preferredFoods = preferredFoods;
+      next.nutrition.preferredByMeal = preferredByMeal || {};
       // FIX 1.1: ручной г/кг — объект {protein,fat,carbs} пишется в отдельное поле manualGPerKgSplit,
       // НЕ в numeric proteinPerKg (раньше ломал числовое поле для ББ-авто/organ-load).
       next.nutrition.manualGPerKgSplit =
@@ -5544,10 +5690,15 @@ export const IndividualPlanProvider: React.FC<{
       // P1-фикс: режим 'profile' затирался в 'auto' (инициализатор принимает только
       // manual|profile|auto) — после перезагрузки цифры молча менялись.
       next.nutrition.kbjuMode = kbjuMode === 'manual' || kbjuMode === 'profile' ? kbjuMode : 'auto';
-      if (surplusPct) next.nutrition.surplusPct = surplusPct;
+      // FIX button-audit (J): surplusPct = 0 — легальное значение (нет профицита), а `if (surplusPct)`
+      // его не записывал: выставленный ноль возвращался старым ненулевым процентом.
+      next.nutrition.surplusPct = surplusPct;
       next.nutrition.histamineSensitive = histamineSensitive;
+      (next.nutrition as any).proteinSourceMode = proteinSourceMode;
+      (next.nutrition as any).proteinAnchors = proteinAnchors;
       if (!next.health) next.health = {};
-      if (healthIssues.length) next.health.chronicConditions = healthIssues;
+      // FIX button-audit (J): пустой список болезней тоже осознанное значение (сняли все галочки).
+      next.health.chronicConditions = healthIssues;
       if (!next.pharma) next.pharma = {};
       next.pharma.phase = phase;
       if (!next.goals) next.goals = {};
@@ -5818,7 +5969,14 @@ export const IndividualPlanProvider: React.FC<{
     days: 1 | 3 | 7,
     weekIndex?: number,
     dayIndex?: number,
-    opts?: { skipUndo?: boolean; async?: boolean; overrides?: { mealsCount?: number } },
+    opts?: {
+      skipUndo?: boolean;
+      async?: boolean;
+      overrides?: {
+        mealsCount?: number;
+        manualTargets?: { kcal?: number; protein?: number; fat?: number; carbs?: number };
+      };
+    },
   ) => {
     // ⏳ Неблокирующая генерация 3/7 дней: yield между днями, чтобы UI не фризил.
     // Многодневная генерация (3/7) ВСЕГДА неблокирующая — независимо от вызывающего
@@ -5923,7 +6081,11 @@ export const IndividualPlanProvider: React.FC<{
               if (tags.isVegetarian === false) excludedIds.add(fid);
             });
           }
-          const dayIdx = days === 1 ? selectedDayIndex : 0;
+          // FIX button-audit: явный dayIndex из вызова имеет приоритет. Раньше аргумент
+          // игнорировался, а `setSelectedDayIndex(idx)` ещё не применён в этом тике — клик по
+          // дню недели собирал ПРЕДЫДУЩИЙ день (тренировка/отдых, циклирование, фаза цикла)
+          // и подписывал его новым днём.
+          const dayIdx = days === 1 ? (dayIndex ?? selectedDayIndex) : 0;
           const isTrainingDay = isTrainDay(dayIdx);
           // Эпик-хвост (детерминизм): seeded-соль — персистентный счётчик (he_planner_gen_salt).
           // Первая генерация при равных входах всегда даёт один план (соль 0), каждая
@@ -5992,10 +6154,27 @@ export const IndividualPlanProvider: React.FC<{
           });
 
           // Адаптация по дневнику: компенсация вчерашнего отклонения для сегодняшнего дня.
-          const baseGoalKcal = Math.max(1200, effectiveKcal || weight * 30 || 2500);
-          const baseGoalP = Math.max(80, effectiveP || weight * 2 || 160);
-          const baseGoalF = Math.max(30, effectiveF || weight * 0.8 || 70);
-          const baseGoalC = Math.max(50, effectiveC || weight * 3.5 || 300);
+          // FIX stale-closure (button-audit): явные ручные цели из opts перекрывают state —
+          // иначе кнопки «Применить в КБЖУ»/«Применить к плану» собирали день по старым целям.
+          const _mtOv = opts?.overrides?.manualTargets;
+          // FIX button-audit: 0 — легальная цель (напр. жир 0 в кето-дне), поэтому «ноль» считается
+          // заданным значением, а не отсутствием; защита от мусора остаётся через isFinite.
+          const _numOv = (v: unknown): number | undefined =>
+            typeof v === 'number' && Number.isFinite(v) && v >= 0 ? Math.round(v) : undefined;
+          const _ovKcal = _numOv(_mtOv?.kcal);
+          const _ovP = _numOv(_mtOv?.protein);
+          const _ovF = _numOv(_mtOv?.fat);
+          const _ovC = _numOv(_mtOv?.carbs);
+          const _manualRun =
+            kbjuMode === 'manual' ||
+            _ovKcal !== undefined ||
+            _ovP !== undefined ||
+            _ovF !== undefined ||
+            _ovC !== undefined;
+          const baseGoalKcal = Math.max(1200, _ovKcal ?? (effectiveKcal || weight * 30 || 2500));
+          const baseGoalP = Math.max(80, _ovP ?? (effectiveP || weight * 2 || 160));
+          const baseGoalF = Math.max(30, _ovF ?? (effectiveF || weight * 0.8 || 70));
+          const baseGoalC = Math.max(50, _ovC ?? (effectiveC || weight * 3.5 || 300));
           // Эпик 5: rolling-компенсация считается ВНУТРИ buildOneDay по дате каждого дня
           // (день N компенсирует факт дня N−1) — см. ниже.
           // Smart 7-day variety: rolling window of food IDs from the last 2 built days.
@@ -6032,7 +6211,7 @@ export const IndividualPlanProvider: React.FC<{
                   kcal: dayTargets.kcal,
                   bbNote: bbNutritionNote,
                   todayDow: _dayDow,
-                  locked: kbjuMode === 'manual',
+                  locked: _manualRun,
                 })
               : null;
             const dayBaseGoalKcal = _dayBb ? Math.max(1200, _dayBb.kcal || baseGoalKcal) : baseGoalKcal;
@@ -6229,7 +6408,7 @@ export const IndividualPlanProvider: React.FC<{
             // баннер «План будет собран на: …» врёт. Что было: ручные 310 г углеводов на
             // рефиде становились 682 г (×2.2), жир 80 г → 40 г (рефид делит жир пополам),
             // тяжёлый день молча добавлял +25% углеводов к введённому числу.
-            if (kbjuMode === 'manual') {
+            if (_manualRun) {
               dayKcalMod = 1;
               dayCarbMod = 1;
               isRefeedDay = false;
@@ -6248,7 +6427,7 @@ export const IndividualPlanProvider: React.FC<{
             // суперкомпенсации (рефид/карб-лоад) и ручной режим (пользователь сам задал
             // граммы, потолок в нём уже отключён через carbCapGPerKg = 0) — исключения.
             const _waveC = applyCarbWave(dayBaseGoalC, dayCarbMod, weight, {
-              allowSupercompensation: isRefeedDay || kbjuMode === 'manual',
+              allowSupercompensation: isRefeedDay || _manualRun,
             });
             if (_waveC.waveClipped) {
               _specialNotes.push(
@@ -6262,7 +6441,8 @@ export const IndividualPlanProvider: React.FC<{
                     _bbPrepPlan,
                     {
                       kcal: Math.round(
-                        Math.max(1200, dayBaseGoalKcal * dayKcalMod) + (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
+                        Math.max(1200, dayBaseGoalKcal * dayKcalMod) +
+                          (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
                       ),
                       proteinG: Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0)),
                       fatG: Math.round(
@@ -6331,7 +6511,7 @@ export const IndividualPlanProvider: React.FC<{
               goalCarbsG: _applyPrepTargets
                 ? _peakTargets.carbsG
                 : Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0)),
-              manualTargetsLocked: kbjuMode === 'manual',
+              manualTargetsLocked: _manualRun,
               // QG52: справедливость приёмов в рецептурном контуре применяется ПОСЛЕ посадки
               // блюд (§8.51) — движку сообщаем, что день дальше пересоберётся из рецептов.
               recipeAssembly: generationModeRef.current === 'recipes',
@@ -6471,7 +6651,7 @@ export const IndividualPlanProvider: React.FC<{
               // P1-9: «Снять потолок» — 0 = явный «без потолка» в движке; без оверрайда
               // движок использует свой дефолт (байт-в-байт, как раньше). Ручной КБЖУ —
               // цели пользователя: потолок углеводов не применяем (0 = без потолка).
-              carbCapGPerKg: carbCapOverride || kbjuMode === 'manual' ? 0 : undefined,
+              carbCapGPerKg: carbCapOverride || _manualRun ? 0 : undefined,
               wakeTime,
               lunchTime,
               dinnerTime,
@@ -6730,6 +6910,8 @@ export const IndividualPlanProvider: React.FC<{
                     cookProfile: _cookProf,
                     isVegetarian: dietPrefs.includes('vegetarian'),
                     maxPrepTimeMin: _recipeBudget,
+                    proteinSourceMode,
+                    proteinAnchors,
                   },
                   3,
                 );
@@ -6774,11 +6956,23 @@ export const IndividualPlanProvider: React.FC<{
                 maxPrepTimeMin: _recipeBudget,
                 isVegetarian: dietPrefs.includes('vegetarian'),
                 categoryPref: { preferred: [], excluded: excludedCategories || [] },
-                preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
+                // ⭐ Избранное + «предпочтительные» рецепты из карточки предпочтений:
+                // раньше маркеры __recipe__/__user_recipe__ в preferredFoods игнорировались,
+                // и выбранные пользователем рецепты не получали бонус скоринга.
+                preferredRecipeNames: (() => {
+                  const _pref = new Set<string>(favoriteRecipes);
+                  for (const id of preferredFoods || []) {
+                    if (id.startsWith('__recipe__')) _pref.add(id.replace(/^__recipe__/, ''));
+                    else if (id.startsWith('__user_recipe__')) _pref.add(id.replace(/^__user_recipe__/, ''));
+                  }
+                  return _pref.size > 0 ? _pref : undefined;
+                })(),
                 usedNamesAcrossDays: _usedRecipeNames,
                 goal:
                   goal === 'cutting' || goal === 'fat_loss' ? 'cut' : goal === 'maintenance' ? 'maintenance' : 'mass',
                 athleteWeightKg: weight,
+                proteinSourceMode,
+                proteinAnchors,
                 // C2/C5 (Эпик C): peri-рецепты только в трен-день; субротация доборов по seed дня.
                 trainDay: isTrainDay(offset),
                 seed: planRandomSalt + offset,
@@ -6795,6 +6989,18 @@ export const IndividualPlanProvider: React.FC<{
                 // §8.135: рецептурный контур судит день каноном ПУТИ, а не общим 3 %. Движок
                 // отдаёт его в поле `canonPct` дня (ручной день — 2 %); fallback — предикат входа.
                 canonPct: (v2 as any)?.canonPct ?? plannerCanonPct(input as any),
+                // FIX button-audit (E): спецприём с заменой приёма не должен затираться рецептом —
+                // иначе выбранные пользователем макросы приёма исчезали после посадки блюд.
+                // Метки дополнены фактическими подписями собранных приёмов: движок отдаёт
+                // «Перекус 2» для слота snack2 и «🌙 Pre-sleep» для ночи (сравнение — по includes).
+                specialMealTargetLabels:
+                  _specialMealOverrides.length > 0
+                    ? new Set(
+                        _specialMealOverrides.flatMap((o) =>
+                          o.targetLabel === 'Перед сном' ? [o.targetLabel, 'Pre-sleep'] : [o.targetLabel],
+                        ),
+                      )
+                    : undefined,
               });
               meals.splice(0, meals.length, ...(_asm.meals as any[]));
               // Честность вердикта: ноты продуктового контура («⚠ «Не сошлось» 3.7%»,
@@ -8087,6 +8293,7 @@ export const IndividualPlanProvider: React.FC<{
       updateMealTime,
       duplicateMeal,
       weekEditDay,
+      threeEditDay,
       openWeekDayForEdit,
       openThreeDayForEdit,
       switchPlanDays,

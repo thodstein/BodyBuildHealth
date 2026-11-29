@@ -130,6 +130,9 @@ import {
   removeSpecialMeal,
   subscribeSpecialMeals,
 } from './planner-special-meals-store';
+// FIX button-audit: та же «время → метка приёма» резолюция, что в движке (Context ~6284),
+// иначе UI включал шаблон с одной целью, а план собирался с другой.
+import { effectiveSpecialMealTarget } from './planner-special-meal-state';
 import { PLANNER_BOUNDS, validatePlannerInputs } from './planner-input-validation';
 import { autoCyclePhase, getCycleLog, saveCyclePeriod, clearCycleLog, CYCLE_PHASE_RU } from './planner-cycle-calendar';
 import { computeEnergyAvailability } from './planner-female-cycle';
@@ -576,6 +579,9 @@ export const IndividualPlanSettings: React.FC = () => {
   };
   const specialMealGoalLabel = goalLabels[specialMealGoal] || specialMealGoal;
   const specialMealTimingLabel = timingLabels[specialMealTiming] || specialMealTiming;
+  // FIX button-audit: на «Перед сном» протокол казеин + Mg + мелатонин сам задаёт жир
+  // (10 г семян), поэтому поле жира не должно выглядеть редактируемым, но игнорироваться.
+  const specialMealFatLocked = specialMealTiming === 'before_bed';
   useEffect(() => {
     const templates: Record<string, { p: number; f: number; c: number }> = {
       pre_workout: { p: 25, f: 5, c: 40 },
@@ -601,6 +607,10 @@ export const IndividualPlanSettings: React.FC = () => {
   const [recentPreset, setRecentPreset] = useState<string | null>(null);
   // FIX button-audit: локальный toast вместо alert() (window.showToast нигде не определён)
   const [toastMsg, setToastMsg] = useState<string | null>(null);
+  // FIX button-audit: календарь цикла пишет ТОЛЬКО в localStorage, а карточка читает
+  // getCycleLog()/autoCyclePhase() в рендере — без версии кнопки «Отметить начало»/«Сбросить»
+  // не обновляли UI. Бампаем счётчик после записи.
+  const [, bumpCycleLog] = React.useState(0);
 
   // FIX manual-г/кг (2026-10-30, жалоба «в новую карточку данные вводятся, но не
   // применяются»): карточка «Ввод в г/кг веса» писала ТОЛЬКО в manualGPerKg, а
@@ -948,8 +958,22 @@ export const IndividualPlanSettings: React.FC = () => {
                 {applyable && (
                   <button
                     onClick={() => {
+                      // FIX stale-closure (button-audit): плитки менялись, а план не пересобирался
+                      // вовсе. Считаем цель один раз и отдаём её генератору override'ом — иначе
+                      // в том же тике замыкание видело старые авто-цели.
+                      const _nextKcal = Math.max(1200, effectiveKcal + advice.kcalDelta);
                       switchKbjuMode('manual');
-                      setManualKcal(Math.max(1200, effectiveKcal + advice.kcalDelta));
+                      setManualKcal(_nextKcal);
+                      void generatePlan(1, undefined, undefined, {
+                        overrides: {
+                          manualTargets: {
+                            kcal: _nextKcal,
+                            protein: Math.round(effectiveP || 0),
+                            fat: Math.round(effectiveF || 0),
+                            carbs: Math.round(effectiveC || 0),
+                          },
+                        },
+                      });
                     }}
                     style={{
                       display: 'block',
@@ -1303,29 +1327,42 @@ export const IndividualPlanSettings: React.FC = () => {
             >
               ✕ Скрыть
             </button>
-            <button
-              onClick={() => {
-                if (hematAdv.ironRec === 'zero') {
-                  const highIronIds = ['beef_lean', 'beef_minced', 'liver', 'pork_liver', 'beef_liver'];
+            {(hematAdv.ironRec === 'zero' || hematAdv.ironRec === 'cap_15') && (
+              <button
+                onClick={() => {
+                  // FIX button-audit: кнопка была включена для ВСЕХ ironRec, но работала только
+                  // при 'zero'. cap_15 исключает лишь самую железную печень; после применения
+                  // честно сообщаем, что план нужно перегенерировать (сам он не меняется).
+                  const _capOnly = hematAdv.ironRec === 'cap_15';
+                  // FIX button-audit: id'ы берём из FOOD_DB (подстрокой 'liver'), а не хардкодом
+                  // 'liver'/'pork_liver' — таких id в базе нет, и исключение было почти пустым
+                  // (срабатывал только beef_liver).
+                  const _liverIds = FOOD_DB.filter((f) => /liver/.test(f.id)).map((f) => f.id);
+                  const highIronIds = _capOnly ? _liverIds : ['beef_lean', 'beef_minced', ..._liverIds];
                   const cur = new Set(excludedFoods || []);
                   highIronIds.forEach((id) => cur.add(id));
                   setExcludedFoods([...cur]);
-                }
-              }}
-              style={{
-                flex: 1,
-                padding: '6px 8px',
-                borderRadius: 7,
-                border: '1px solid rgba(249,115,22,0.18)',
-                background: 'rgba(249,115,22,0.08)',
-                color: '#f97316',
-                fontSize: 9,
-                fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              🍽 Применить к плану
-            </button>
+                  setToastMsg(
+                    _capOnly
+                      ? `✓ Печень исключена из плана (HCT ${hematAdv.hct}%) — перегенерируйте план`
+                      : `✓ Красное мясо/печень исключены из плана (HCT ${hematAdv.hct}%) — перегенерируйте план`,
+                  );
+                }}
+                style={{
+                  flex: 1,
+                  padding: '6px 8px',
+                  borderRadius: 7,
+                  border: '1px solid rgba(249,115,22,0.18)',
+                  background: 'rgba(249,115,22,0.08)',
+                  color: '#f97316',
+                  fontSize: 9,
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                }}
+              >
+                🍽 Применить к плану
+              </button>
+            )}
           </div>
         </GlassCard>
       )}
@@ -1800,6 +1837,16 @@ export const IndividualPlanSettings: React.FC = () => {
                       <button
                         onClick={() => {
                           saveCyclePeriod(_toLocalIso(new Date()));
+                          // FIX button-audit: запись в localStorage не ре-рендерит карточку
+                          // (getCycleLog/autoCyclePhase читаются в рендере) — бампаем версию
+                          // и синхронизируем фазу из календаря.
+                          bumpCycleLog((v) => v + 1);
+                          // Фазу НЕ фиксируем вручную: сброс на 'none' возвращает авто-ветку
+                          // генератора, и карточка честно пишет «(авто)» (иначе значение из
+                          // календаря выглядело «ручным оверрайдом»).
+                          setCyclePhase('none' as any);
+                          // Текущий план собран под прошлую фазу — не делаем вид, что он изменился.
+                          setToastMsg('📅 Фаза из календаря применена — перегенерируйте план (✨)');
                         }}
                         style={{
                           flex: 1,
@@ -1819,6 +1866,13 @@ export const IndividualPlanSettings: React.FC = () => {
                         <button
                           onClick={() => {
                             clearCycleLog();
+                            // FIX button-audit: та же причина, что у «Отметить начало» —
+                            // без бампа версии карточка и фаза оставались со старым логом.
+                            bumpCycleLog((v) => v + 1);
+                            // см. «Отметить начало»: после очистки лога — авто-ветка, без
+                            // ложного «(ручной оверрайд)».
+                            setCyclePhase('none' as any);
+                            setToastMsg('📅 Лог цикла очищен — фаза снова определяется календарём');
                           }}
                           style={{
                             flex: 1,
@@ -1868,8 +1922,21 @@ export const IndividualPlanSettings: React.FC = () => {
                       <div style={{ fontSize: 9, color: col, lineHeight: 1.5 }}>⚠️ {_ea.note}</div>
                       <button
                         onClick={() => {
+                          // FIX stale-closure (button-audit): «+250 ккал» двигала только плитки —
+                          // план оставался на старых целях. Считаем один раз и передаём override.
+                          const _nextKcal = Math.max(1200, (manualKcal ?? effectiveKcal) + 250);
                           switchKbjuMode('manual');
-                          setManualKcal(Math.max(1200, (manualKcal ?? effectiveKcal) + 250));
+                          setManualKcal(_nextKcal);
+                          void generatePlan(1, undefined, undefined, {
+                            overrides: {
+                              manualTargets: {
+                                kcal: _nextKcal,
+                                protein: Math.round(effectiveP || 0),
+                                fat: Math.round(effectiveF || 0),
+                                carbs: Math.round(effectiveC || 0),
+                              },
+                            },
+                          });
                         }}
                         style={{
                           marginTop: 4,
@@ -4186,150 +4253,165 @@ export const IndividualPlanSettings: React.FC = () => {
         </GlassCard>
       )}
 
-      {/* Чистка-2026 (P9): в ручном КБЖУ пресет белка не действует — скрываем */}
-      {plannerMode === 'pro' && kbjuMode !== 'manual' && (
-        <GlassCard title="Белок · пресет" icon="🥩" color="#22c55e">
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 8, lineHeight: 1.5 }}>
-            Базовый диапазон белка: {PROTEIN_G_PER_KG_RANGE.min}–{PROTEIN_G_PER_KG_RANGE.max} г/кг массы. Жиры
-            фиксированы на 0.8 г/кг, угли — остаток в диетпотолке. Нужно больше или меньше — переключи «✏️ Ручное КБЖУ»
-            и введи свои граммы: ручной режим не ограничен диапазоном.
-          </div>
-          {/* 26 сен 2026 (E1.7 / A15): подпись под диапазоном. Без неё «1.8–2.4 г/кг»
-            выглядит цитатой из источника, хотя это выбранный нами коридор; и рядом стоит
-            другое число (30–35 г ДОБАВЛЕННОГО сывороточного, Li 2026), которое нельзя
-            выдавать за обоснование 2.4 г/кг. Белый текст по правилу 1 проекта. */}
-          <div
-            style={{
-              fontSize: 9,
-              color: '#fff',
-              marginBottom: 8,
-              lineHeight: 1.5,
-              padding: '5px 7px',
-              borderRadius: 6,
-              background: 'rgba(255,255,255,0.03)',
-              borderLeft: '2px solid #f59e0b',
-            }}
-          >
-            {PROTEIN_G_PER_KG_RANGE_NOTE}
-          </div>
-          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)', marginBottom: 4 }}>
-            Сейчас: {effectiveP} г белка · {weight > 0 ? (effectiveP / weight).toFixed(2) : '–'} г/кг ·{' '}
-            {PROTEIN_PRESETS.find((p) => p.id === proteinPreset)?.gPerKg || 1.8} г/кг пресет
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${PROTEIN_PRESETS.length}, 1fr)`, gap: 5 }}>
-            {PROTEIN_PRESETS.map((p) => (
-              <button
-                key={p.id}
-                onClick={() => setProteinPreset(p.id)}
-                style={{
-                  padding: '10px 6px',
-                  borderRadius: 12,
-                  cursor: 'pointer',
-                  textAlign: 'center',
-                  background: proteinPreset === p.id ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                  border: proteinPreset === p.id ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-                  color: proteinPreset === p.id ? '#000' : 'rgba(255,255,255,0.7)',
-                  fontWeight: proteinPreset === p.id ? 800 : 500,
-                  fontSize: 10,
-                  transition: 'all 0.2s',
-                }}
-              >
-                <div style={{ fontSize: 14, marginBottom: 2 }}>{p.icon}</div>
-                <div style={{ fontWeight: 700 }}>{p.label}</div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 1 }}>{p.desc}</div>
-                <div
+      {/* Чистка-2026 (P9): в ручном КБЖУ пресет г/кг не действует, но выбор «Источник белка» (Мясо и рыба + якоря) работает во всех режимах */}
+      <GlassCard
+        title={plannerMode === 'pro' && kbjuMode !== 'manual' ? 'Белок · пресет и источники' : 'Источник белка'}
+        icon="🥩"
+        color="#22c55e"
+      >
+        {plannerMode === 'pro' && kbjuMode !== 'manual' && (
+          <>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 8, lineHeight: 1.5 }}>
+              Базовый диапазон белка: {PROTEIN_G_PER_KG_RANGE.min}–{PROTEIN_G_PER_KG_RANGE.max} г/кг массы. Жиры
+              фиксированы на 0.8 г/кг, угли — остаток в диетпотолке. Нужно больше или меньше — переключи «✏️ Ручное
+              КБЖУ» и введи свои граммы: ручной режим не ограничен диапазоном.
+            </div>
+            {/* 26 сен 2026 (E1.7 / A15): подпись под диапазоном. Без неё «1.8–2.4 г/кг»
+              выглядит цитатой из источника, хотя это выбранный нами коридор; и рядом стоит
+              другое число (30–35 г ДОБАВЛЕННОГО сывороточного, Li 2026), которое нельзя
+              выдавать за обоснование 2.4 г/кг. Белый текст по правилу 1 проекта. */}
+            <div
+              style={{
+                fontSize: 9,
+                color: '#fff',
+                marginBottom: 8,
+                lineHeight: 1.5,
+                padding: '5px 7px',
+                borderRadius: 6,
+                background: 'rgba(255,255,255,0.03)',
+                borderLeft: '2px solid #f59e0b',
+              }}
+            >
+              {PROTEIN_G_PER_KG_RANGE_NOTE}
+            </div>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)', marginBottom: 4 }}>
+              Сейчас: {effectiveP} г белка · {weight > 0 ? (effectiveP / weight).toFixed(2) : '–'} г/кг ·{' '}
+              {PROTEIN_PRESETS.find((p) => p.id === proteinPreset)?.gPerKg || 1.8} г/кг пресет
+            </div>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${PROTEIN_PRESETS.length}, 1fr)`,
+                gap: 5,
+                marginBottom: 10,
+                paddingBottom: 10,
+                borderBottom: '1px solid rgba(255,255,255,0.06)',
+              }}
+            >
+              {PROTEIN_PRESETS.map((p) => (
+                <button
+                  key={p.id}
+                  onClick={() => setProteinPreset(p.id)}
                   style={{
-                    fontSize: 9,
-                    color: proteinPreset === p.id ? '#00e68a' : 'rgba(255,255,255,0.8)',
-                    marginTop: 1,
+                    padding: '10px 6px',
+                    borderRadius: 12,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                    background: proteinPreset === p.id ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
+                    border: proteinPreset === p.id ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
+                    color: proteinPreset === p.id ? '#000' : 'rgba(255,255,255,0.7)',
+                    fontWeight: proteinPreset === p.id ? 800 : 500,
+                    fontSize: 10,
+                    transition: 'all 0.2s',
                   }}
                 >
-                  {p.gPerKg} г/кг
-                </div>
-              </button>
-            ))}
-          </div>
-          {/* Источник белка: «Мясо и рыба» — мягкий приоритет flesh в обед/ужин. */}
-          <div style={{ marginTop: 10, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 6 }}>Источник белка</div>
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 6 }}>
-              {PROTEIN_SOURCE_MODES.map((m) => {
-                const active = proteinSourceMode === m.id;
-                return (
-                  <button
-                    key={m.id}
-                    onClick={() => setProteinSourceMode(m.id)}
-                    aria-pressed={active}
+                  <div style={{ fontSize: 14, marginBottom: 2 }}>{p.icon}</div>
+                  <div style={{ fontWeight: 700 }}>{p.label}</div>
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 1 }}>{p.desc}</div>
+                  <div
                     style={{
-                      padding: '9px 6px',
-                      borderRadius: 12,
-                      cursor: 'pointer',
-                      textAlign: 'center',
-                      background: active ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                      border: active ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-                      color: active ? '#000' : 'rgba(255,255,255,0.7)',
-                      fontWeight: active ? 800 : 500,
-                      fontSize: 10,
-                      transition: 'all 0.2s',
+                      fontSize: 9,
+                      color: proteinPreset === p.id ? '#00e68a' : 'rgba(255,255,255,0.8)',
+                      marginTop: 1,
                     }}
                   >
-                    <div style={{ fontSize: 14, marginBottom: 2 }}>{m.icon}</div>
-                    <div style={{ fontWeight: 800 }}>{m.label}</div>
-                    <div
+                    {p.gPerKg} г/кг
+                  </div>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {/* Источник белка: «Мясо и рыба» — мягкий приоритет flesh в обед/ужин. */}
+        <div>
+          <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 6 }}>Источник белка</div>
+          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 6 }}>
+            {PROTEIN_SOURCE_MODES.map((m) => {
+              const active = proteinSourceMode === m.id;
+              return (
+                <button
+                  key={m.id}
+                  onClick={() => setProteinSourceMode(m.id)}
+                  aria-pressed={active}
+                  style={{
+                    padding: '9px 6px',
+                    borderRadius: 12,
+                    cursor: 'pointer',
+                    textAlign: 'center',
+                    background: active ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
+                    border: active ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
+                    color: active ? '#000' : 'rgba(255,255,255,0.7)',
+                    fontWeight: active ? 800 : 500,
+                    fontSize: 10,
+                    transition: 'all 0.2s',
+                  }}
+                >
+                  <div style={{ fontSize: 14, marginBottom: 2 }}>{m.icon}</div>
+                  <div style={{ fontWeight: 800 }}>{m.label}</div>
+                  <div
+                    style={{
+                      fontSize: 8,
+                      color: active ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.75)',
+                      marginTop: 2,
+                      lineHeight: 1.35,
+                    }}
+                  >
+                    {m.desc}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+          {proteinSourceMode === 'meat_fish' && (
+            <>
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', marginBottom: 4 }}>
+                Якоря режима — с них начинается выбор белка в обед и ужин:
+              </div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
+                {PROTEIN_ANCHOR_OPTIONS.map((o) => {
+                  const on = proteinAnchors.includes(o.id);
+                  return (
+                    <button
+                      key={o.id}
+                      onClick={() =>
+                        setProteinAnchors(on ? proteinAnchors.filter((x) => x !== o.id) : [...proteinAnchors, o.id])
+                      }
+                      aria-pressed={on}
                       style={{
-                        fontSize: 8,
-                        color: active ? 'rgba(0,0,0,0.75)' : 'rgba(255,255,255,0.75)',
-                        marginTop: 2,
-                        lineHeight: 1.35,
+                        padding: '5px 8px',
+                        borderRadius: 999,
+                        cursor: 'pointer',
+                        fontSize: 9,
+                        fontWeight: on ? 800 : 600,
+                        background: on ? 'rgba(0,230,138,0.14)' : '#202023',
+                        border: on ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
+                        color: on ? '#00e68a' : 'rgba(255,255,255,0.7)',
                       }}
                     >
-                      {m.desc}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            {proteinSourceMode === 'meat_fish' && (
-              <>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', marginBottom: 4 }}>
-                  Якоря режима — с них начинается выбор белка в обед и ужин:
-                </div>
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                  {PROTEIN_ANCHOR_OPTIONS.map((o) => {
-                    const on = proteinAnchors.includes(o.id);
-                    return (
-                      <button
-                        key={o.id}
-                        onClick={() =>
-                          setProteinAnchors(on ? proteinAnchors.filter((x) => x !== o.id) : [...proteinAnchors, o.id])
-                        }
-                        aria-pressed={on}
-                        style={{
-                          padding: '5px 8px',
-                          borderRadius: 999,
-                          cursor: 'pointer',
-                          fontSize: 9,
-                          fontWeight: on ? 800 : 600,
-                          background: on ? 'rgba(0,230,138,0.14)' : '#202023',
-                          border: on ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
-                          color: on ? '#00e68a' : 'rgba(255,255,255,0.7)',
-                        }}
-                      >
-                        {o.icon} {o.label}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 5, lineHeight: 1.4 }}>
-                  Мягкий режим: завтрак и перекусы сохраняют яйца/творог/сыворотку (MPS-типология), порошок не запрещён
-                  — он просто не главный белок обеда/ужина. Если мясо/рыба исключены диетой или аллергией, день не
-                  ломается: берётся следующий доступный источник белка.
-                </div>
-              </>
-            )}
-          </div>
-        </GlassCard>
-      )}
+                      {o.icon} {o.label}
+                    </button>
+                  );
+                })}
+              </div>
+              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.5)', marginTop: 5, lineHeight: 1.4 }}>
+                Мягкий режим: завтрак и перекусы сохраняют яйца/творог/сыворотку (MPS-типология), порошок не запрещён —
+                он просто не главный белок обеда/ужина. Если мясо/рыба исключены диетой или аллергией, день не ломается:
+                берётся следующий доступный источник белка.
+              </div>
+            </>
+          )}
+        </div>
+      </GlassCard>
 
       {
         <GlassCard title="Расписание" icon="⏰" color="#06b6d4">
@@ -5710,13 +5792,18 @@ export const IndividualPlanSettings: React.FC = () => {
             .map((r) => {
               const rid = '__recipe__' + r.name;
               const urid = '__user_recipe__' + r.name;
+              // FIX button-audit: пользовательский рецепт определялся по префиксу ИМЕНИ
+              // (`user_`), а не по id/флагу — маркер __user_recipe__ не выставлялся никогда.
+              const _isUserRecipe = String((r as any).id || '').startsWith('user_') || (r as any).userCreated === true;
+              const id = _isUserRecipe ? urid : rid;
               const sel = current.includes(rid) || current.includes(urid);
               return (
                 <div
-                  key={rid}
+                  key={id}
                   onClick={() => {
-                    const id = r.name.startsWith('user_') ? urid : rid;
-                    const upd = sel ? current.filter((x) => x !== id) : [...current, id];
+                    // FIX button-audit: при наличии ОБОИХ маркеров deselect удалял только один
+                    // и рецепт оставался выбранным. Снимаем оба.
+                    const upd = sel ? current.filter((x) => x !== rid && x !== urid) : [...current, id];
                     setFn(upd);
                     persistPlannerValue(lsKey, upd);
                   }}
@@ -6753,7 +6840,20 @@ export const IndividualPlanSettings: React.FC = () => {
                   </button>
                 )}
                 <button
-                  onClick={() => setSpecialMealMode(!specialMealMode)}
+                  onClick={() => {
+                    const _next = !specialMealMode;
+                    setSpecialMealMode(_next);
+                    // FIX button-audit: включение шаблона ничего не применяло — движок берёт
+                    // спецприём только при specialMealMode && specialMealReplaceMode, а цель
+                    // выбиралась в отдельном под-попапе. ON сразу применяет приём по выбранному
+                    // времени (явная цель «Заменить приём» приоритетнее).
+                    if (_next) {
+                      setSpecialMealReplaceMode(true);
+                      setSpecialMealReplaceTarget(
+                        effectiveSpecialMealTarget(specialMealReplaceTarget, specialMealTiming),
+                      );
+                    }
+                  }}
                   style={{
                     padding: '5px 10px',
                     borderRadius: 8,
@@ -6836,7 +6936,13 @@ export const IndividualPlanSettings: React.FC = () => {
                       {Object.entries(timingLabels).map(([k, v]) => (
                         <button
                           key={k}
-                          onClick={() => setSpecialMealTiming(k)}
+                          onClick={() => {
+                            setSpecialMealTiming(k);
+                            // FIX button-audit: «Время приёма» не должно становиться мёртвым
+                            // после включения шаблона — явная цель «Заменить приём» приоритетнее
+                            // времени, поэтому при включённой замене перецеливаем слот на время.
+                            if (specialMealReplaceMode) setSpecialMealReplaceTarget(effectiveSpecialMealTarget('', k));
+                          }}
                           style={{
                             display: 'block',
                             width: '100%',
@@ -6884,6 +6990,7 @@ export const IndividualPlanSettings: React.FC = () => {
                             min={0}
                             step="any"
                             value={m.val}
+                            disabled={m.key === 'f' && specialMealFatLocked}
                             onChange={(e) => m.set(Math.max(0, Math.round(parseFloat(e.target.value) || 0)))}
                             style={{
                               width: '100%',
@@ -6897,6 +7004,10 @@ export const IndividualPlanSettings: React.FC = () => {
                               color: m.color,
                               outline: 'none',
                               boxSizing: 'border-box',
+                              // FIX button-audit: жир на «Перед сном» задаёт протокол —
+                              // поле не должно выглядеть редактируемым, но игнорироваться.
+                              opacity: m.key === 'f' && specialMealFatLocked ? 0.5 : 1,
+                              cursor: m.key === 'f' && specialMealFatLocked ? 'not-allowed' : 'text',
                             }}
                           />
                           <div
@@ -6907,10 +7018,21 @@ export const IndividualPlanSettings: React.FC = () => {
                         </div>
                       ))}
                     </div>
+                    {specialMealFatLocked && (
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 6, lineHeight: 1.45 }}>
+                        🌙 Перед сном — протокол казеин + Mg + мелатонин: применяются белок и углеводы; жир задаётся
+                        протоколом (10 г семян).
+                      </div>
+                    )}
                   </div>
                   <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.8)', textAlign: 'center', marginBottom: 12 }}>
-                    ∑ {specialMealProteinG * 4 + specialMealFatG * 9 + specialMealCarbsG * 4} ккал ·{' '}
-                    {specialMealProteinG + specialMealFatG + specialMealCarbsG}г общ.
+                    {/* FIX button-audit: для ночи жир не применяется — не показываем его в итоге,
+                        иначе Σ ккал обещает то, чего в плане не будет. */}
+                    ∑{' '}
+                    {specialMealProteinG * 4 + (specialMealFatLocked ? 0 : specialMealFatG * 9) + specialMealCarbsG * 4}{' '}
+                    ккал · {specialMealProteinG + (specialMealFatLocked ? 0 : specialMealFatG) + specialMealCarbsG}г
+                    общ.
+                    {specialMealFatLocked ? ' (без жира — протокол ночи)' : ''}
                   </div>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16 }}>
                     <button
@@ -6936,7 +7058,16 @@ export const IndividualPlanSettings: React.FC = () => {
                     </button>
                   </div>
                   <button
-                    onClick={() => setShowSpecialMealModal(false)}
+                    onClick={() => {
+                      // FIX button-audit: «Готово» только закрывала попап — шаблон не применялся,
+                      // пока пользователь не заходил в «Заменить приём». Коммитим сразу.
+                      setSpecialMealMode(true);
+                      setSpecialMealReplaceMode(true);
+                      setSpecialMealReplaceTarget(
+                        effectiveSpecialMealTarget(specialMealReplaceTarget, specialMealTiming),
+                      );
+                      setShowSpecialMealModal(false);
+                    }}
                     style={{
                       width: '100%',
                       padding: '11px',
@@ -7067,7 +7198,13 @@ export const IndividualPlanSettings: React.FC = () => {
                             Отмена
                           </button>
                           <button
-                            onClick={() => setShowReplaceMealPopup(false)}
+                            onClick={() => {
+                              // FIX button-audit: «Готово» закрывала попап в half-state —
+                              // выбранная цель не применялась, пока шаблон был выключен.
+                              // Выбор цели = включение шаблона.
+                              setSpecialMealMode(true);
+                              setShowReplaceMealPopup(false);
+                            }}
                             style={{
                               flex: 1,
                               padding: '10px',

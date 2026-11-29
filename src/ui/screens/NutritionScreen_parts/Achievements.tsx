@@ -26,11 +26,10 @@ export const Achievements: React.FC = () => {
   const display = showAll ? ACHIEVEMENTS : ACHIEVEMENTS.filter(a => state[a.id]?.progress > 0 || state[a.id]?.unlocked);
 
   const resetProgress = () => {
+    // FIX button-audit: сброс писал демо-прогресс (7 дней и разблокированное
+    // достижение) — теперь состояние действительно пустое. Рендер ниже трактует
+    // отсутствие записи как { progress: 0, unlocked: false }, NaN не появится.
     const fresh: Record<string, AchievementState> = {};
-    // Simulate some progress for demo — in real app this tracks actual user data
-    ACHIEVEMENTS.forEach((a, i) => {
-      fresh[a.id] = { progress: i === 0 ? 7 : i < 4 ? Math.min(a.target, i * 3) : 0, unlocked: i === 0 };
-    });
     setState(fresh);
     localStorage.setItem('he_achievements', JSON.stringify(fresh));
   };

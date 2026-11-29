@@ -39,6 +39,7 @@ import {
   hvStyleWidensTopups,
   HV_PRACTICAL_CARB_IDS,
   scaleQuotasForExtreme,
+  CANNED_SUBSTITUTE,
 } from './food-availability';
 import {
   applyRealisticFloors,
@@ -2963,6 +2964,12 @@ export interface AssembleRecipeDayArgs {
   categoryPref?: { preferred: string[]; excluded: string[] };
   /** ⭐ Избранные рецепты — бонус к скорингу подбора */
   preferredRecipeNames?: Set<string>;
+  /**
+   * FIX button-audit (E): метки приёмов, занятых спецприёмом пользователя (замена приёма).
+   * Такие слоты рецептурный путь НЕ переписывает — иначе введённые макросы спецприёма
+   * молча исчезали после посадки блюд.
+   */
+  specialMealTargetLabels?: Set<string>;
   goal?: RecipeMatchOptions['goal'];
   /** Имена, уже использованные в других днях генерации (разнообразие) */
   usedNamesAcrossDays?: Set<string>;
@@ -3000,6 +3007,9 @@ export interface AssembleRecipeDayArgs {
    * `canonPct` дня). Без поля — прежний общий канон 3 %.
    */
   canonPct?: number;
+  /** Режим «Мясо и рыба»: приоритет рецептам и белковым сайдам из мяса/рыбы (и якорей) на обед/ужин */
+  proteinSourceMode?: 'balanced' | 'meat_fish';
+  proteinAnchors?: string[];
 }
 
 export interface AssembleRecipeDayResult {
@@ -3382,6 +3392,14 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
   meals.forEach((m, mi) => {
     const mealAny = m as any;
     const label = mealAny.label || '';
+    // FIX button-audit (E): спецприём с заменой приёма — слот принадлежит пользователю.
+    // Сравнение по includes: цель «Перекус» должна накрывать «Перекус 2/3…», «Перед сном» —
+    // собранный «🌙 Pre-sleep» (метка из движка, а не подпись из настроек).
+    if (
+      args.specialMealTargetLabels?.size &&
+      [...args.specialMealTargetLabels].some((s) => label === s || label.includes(s))
+    )
+      return;
     const isMain = isMainMealLabel(label);
     const periType = periTypeOf(mealAny);
     // C2: peri-рецепт ставим только если тип доступен в пуле; пред/пост-трен — только в трен-день.
@@ -3425,6 +3443,8 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       preferredRecipeNames: args.preferredRecipeNames,
       goal: args.goal,
       athleteWeightKg: args.athleteWeightKg,
+      proteinSourceMode: args.proteinSourceMode,
+      proteinAnchors: args.proteinAnchors,
     };
     // Шире сеть кандидатов — финальный отбор по фактической декомпозиции ниже
     // Для тяжей 100-120кг — масштабирование до 3.0 и 2-3 порции, иначе 14г каши.
@@ -3737,9 +3757,35 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
           } else if (rel(dP, tgt.p || 30) >= rel(dF, tgt.f || 15)) {
             // PRO: в завтрак белок-сайд — только яйца/творог (курица в кашу — мусор).
             const _isBfP = /Завтрак/i.test(label || '') || (mealAny as any).type === 'breakfast';
+            const _isMainFlesh =
+              !_isBfP &&
+              args.proteinSourceMode === 'meat_fish' &&
+              !args.isVegetarian &&
+              (matchMealType === 'lunch' || matchMealType === 'dinner');
+            const _anchorSides = _isMainFlesh
+              ? (args.proteinAnchors || [])
+                  .flatMap((id) =>
+                    id === 'tuna_canned'
+                      ? ['tuna_fresh', 'tuna_steak', 'tuna_canned']
+                      : [(CANNED_SUBSTITUTE as Record<string, string>)[id] || id, id],
+                  )
+                  .filter(Boolean)
+              : [];
             const _pIds = _isBfP
               ? ['egg_whole', 'cottage_cheese_5', 'cottage_cheese_0', 'yogurt_greek']
-              : ['chicken_breast', 'cottage_cheese_5', 'turkey_breast', 'egg_whole', 'tuna_fresh'];
+              : _isMainFlesh
+                ? [
+                    ..._anchorSides,
+                    'chicken_breast',
+                    'turkey_breast',
+                    'beef_lean',
+                    'cod',
+                    'pollock',
+                    'tuna_fresh',
+                    'tuna_steak',
+                    'salmon',
+                  ]
+                : ['chicken_breast', 'cottage_cheese_5', 'turkey_breast', 'egg_whole', 'tuna_fresh'];
             pool = sidePoolFor(_pIds.filter((id) => !_isBfP || !isBreakfastBannedProtein(id)));
             macroOf = (f) => f.protein || 0;
             dMacro = dP;

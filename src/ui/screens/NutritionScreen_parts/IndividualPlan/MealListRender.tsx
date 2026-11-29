@@ -1693,15 +1693,26 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                   <span
                     onClick={() => {
                       try {
-                        // E7: локальная дата (toISOString уезжал на завтра вечером в UTC+3..+12)
+                        // FIX button-audit (ревью-2): дата берётся из ДНЯ ПЛАНА, а не «сегодня» —
+                        // иначе 📒 на «Сб» в 7-дневном виде писал субботний обед в сегодня.
+                        // dayIdx: 0 = текущий день, 1..3 = threeDay[idx-1], 7..13 = week[idx-7].
+                        const _off = dayIdx >= 7 ? dayIdx - 7 : dayIdx >= 1 ? dayIdx - 1 : 0;
                         const _d = new Date();
+                        _d.setDate(_d.getDate() + _off);
                         const _iso = `${_d.getFullYear()}-${String(_d.getMonth() + 1).padStart(2, '0')}-${String(_d.getDate()).padStart(2, '0')}`;
                         const data = readDiaryV2();
                         if (!data[_iso]) data[_iso] = { meals: {} };
                         const label = m.label || 'Приём пищи';
                         if (!data[_iso].meals[label]) data[_iso].meals[label] = [];
+                        const _list = data[_iso].meals[label] as any[];
+                        let _added = 0;
                         (m.items || []).forEach((it: any) => {
-                          (data[_iso].meals[label] as any).push({
+                          // Дедуп: повторный клик не должен удваивать приём.
+                          const _dup = _list.some(
+                            (x: any) => x?.name === it.name && Number(x?.qty) === Number(it.amount) * 1,
+                          );
+                          if (_dup) return;
+                          _list.push({
                             name: it.name,
                             qty: Number(it.amount) || 100,
                             kcal: Math.round(it.kcal || 0),
@@ -1712,10 +1723,21 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                             foodId: it.id,
                             micros: it.micros,
                           });
+                          _added++;
                         });
+                        if (_added === 0) {
+                          if (typeof (window as any).showToast === 'function')
+                            (window as any).showToast(`📒 «${label}» уже в дневнике за ${_iso}`, 'info');
+                          return;
+                        }
                         writeDiaryV2(data);
+                        // FIX button-audit: запись в дневник не перерисовывала блоки «План vs Факт»
+                        // и «Брифинг дня» (они читают дневник в рендере) — событие обновляет их.
+                        try {
+                          window.dispatchEvent(new Event('he-diary-updated'));
+                        } catch {}
                         if (typeof (window as any).showToast === 'function')
-                          (window as any).showToast(`📒 ${label} → дневник`, 'success');
+                          (window as any).showToast(`📒 ${label} → дневник за ${_iso} (${_added} поз.)`, 'success');
                       } catch {}
                     }}
                     className="plan-mact"

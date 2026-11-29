@@ -227,7 +227,9 @@ export const IndividualPlanResults: React.FC = () => {
     selectedDayIndex,
     setSelectedDayIndex,
     weekEditDay,
+    threeEditDay,
     openWeekDayForEdit,
+    openThreeDayForEdit,
     switchPlanDays,
     loadMonthWeekIntoPlan,
     DAY_LABELS,
@@ -280,6 +282,8 @@ export const IndividualPlanResults: React.FC = () => {
     injections,
     recipePickerMeal,
     setRecipePickerMeal,
+    isFavoriteRecipe,
+    toggleFavoriteRecipe,
     replaceMealWithRecipe,
     addSecondRecipeToMeal,
     secondRecipeConflict,
@@ -326,7 +330,9 @@ export const IndividualPlanResults: React.FC = () => {
     specialMealGoal,
     specialMealTiming,
     specialMealReplaceMode,
+    setSpecialMealReplaceMode,
     specialMealReplaceTarget,
+    setSpecialMealReplaceTarget,
     cravingMode,
     setCravingMode,
     lazyDayMode,
@@ -394,6 +400,14 @@ export const IndividualPlanResults: React.FC = () => {
   } = usePlanCtx();
 
   const [showCalcPopup, setShowCalcPopup] = useState(false);
+  // FIX button-audit: «📒 в дневник» из списка приёмов пишет в хранилище, а блоки
+  // «План vs Факт»/«Брифинг дня» читают дневник в рендере — событие записи их обновляет.
+  const [, setDiaryRev] = useState(0);
+  React.useEffect(() => {
+    const onDiaryUpdated = () => setDiaryRev((v) => v + 1);
+    window.addEventListener('he-diary-updated', onDiaryUpdated);
+    return () => window.removeEventListener('he-diary-updated', onDiaryUpdated);
+  }, []);
   // E7: импорт плана — модалка (замена window.prompt)
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importText, setImportText] = useState('');
@@ -886,6 +900,18 @@ export const IndividualPlanResults: React.FC = () => {
         isVegetarian: (dietPrefs || []).includes('vegetarian'),
       })
     : [];
+  // FIX button-audit (BUG D): модалка рецепта читала только dayPlan и в 3/7-дневном
+  // виде вычисляла «уже стоит рецепт» по чужому дню. dayIdx — по конвенции контекста
+  // (`_resolvePlanDay`): 0 = dayPlan, 1..3 = threeDayPlan.days[dayIdx-1],
+  // 7..13 = weekPlan.days[dayIdx-7].
+  const _pickerDayIdx = recipePickerMeal?.dayIdx ?? 0;
+  const _pickerDay =
+    _pickerDayIdx === 0
+      ? dayPlan
+      : _pickerDayIdx >= 7
+        ? (weekPlan?.days?.[_pickerDayIdx - 7] ?? dayPlan)
+        : (threeDayPlan?.days?.[_pickerDayIdx - 1] ?? weekPlan?.days?.[_pickerDayIdx - 1] ?? dayPlan);
+  const _pickerMeal = _pickerDay?.meals?.[recipePickerMeal?.mealIdx ?? -1];
 
   // FIX B25 (аудит 2026-10): «Печать/Файл тренеру» брали `dayPlan` (зеркало дня
   // редактирования), а в 3/7-дневном виде это не выбранный день — экспортировался
@@ -983,7 +1009,29 @@ export const IndividualPlanResults: React.FC = () => {
       )}
       {generated && (
         <>
-          <MealQuickControls />
+          {/* FIX button-audit: панель правит ТОЛЬКО dayPlan (dayIdx 0). В 3/7-дневном виде это
+              другой день — быстрые действия (замена/вес/дубль/удаление) выглядели успешными,
+              но видимый день не менялся. Показываем панель для дня, а для многодневного вида —
+              честную подсказку, как открыть нужный день. */}
+          {planDays === 1 ? (
+            <MealQuickControls />
+          ) : (
+            <div
+              style={{
+                marginBottom: 10,
+                padding: '8px 10px',
+                borderRadius: 10,
+                background: 'rgba(96,165,250,0.05)',
+                border: '1px solid rgba(96,165,250,0.15)',
+                fontSize: 9,
+                color: 'rgba(255,255,255,0.75)',
+                lineHeight: 1.45,
+              }}
+            >
+              🍳 Быстрые действия доступны в дне: нажмите день в переключателе выше — он откроется на редактирование
+              (список 3/7 дней останется виден).
+            </div>
+          )}
           {generated &&
             (() => {
               // E5 (встройка): вкус/комфорт — адресные замечания по дню (advisory, не режет КБЖУ).
@@ -1371,21 +1419,22 @@ export const IndividualPlanResults: React.FC = () => {
                 // Эпик E3: клик по дню = ПРОСМОТР существующего дня (из недели — без регенерации,
                 // иначе правки недели уничтожались); генерируем только если дня ещё нет.
                 const openDay = () => {
-                  setPlanDays(1);
-                  setSelectedDayIndex(idx);
+                  // FIX button-audit: читаем 3-дневку ДО setPlanDays(1), иначе ветка
+                  // `planDays === 3` недостижима; открываем день штатно, чтобы threeEditDay
+                  // выставлялся и правки синхронизировались обратно в threeDayPlan.
                   const weekDay = weekPlan?.days?.[idx];
                   const threeDay = planDays === 3 ? threeDayPlan?.days?.[idx] : null;
+                  if (threeDay) {
+                    openThreeDayForEdit(idx);
+                    return;
+                  }
                   if (weekDay) {
                     openWeekDayForEdit(idx);
-                  } else if (threeDay) {
-                    try {
-                      setDayPlan(JSON.parse(JSON.stringify(threeDay)));
-                    } catch {
-                      setDayPlan(threeDay);
-                    }
-                  } else {
-                    generatePlan(1, undefined, idx);
+                    return;
                   }
+                  setPlanDays(1);
+                  setSelectedDayIndex(idx);
+                  generatePlan(1, undefined, idx);
                 };
                 return (
                   <button
@@ -1502,8 +1551,24 @@ export const IndividualPlanResults: React.FC = () => {
             >
               <button
                 onClick={() => {
+                  // FIX button-audit: вкладки — это ВИД, а не «перегенерировать». Раньше клик по
+                  // уже активной вкладке уничтожал ручные правки дня/недели (тот же баг уже был
+                  // закрыт в компоновщике). План нужной длины берём существующий, генерим только
+                  // если его ещё нет.
+                  if (planDays === 1) return;
+                  // Ревью-2: после недели/3-дневки `dayPlan` — не день недели из сетки. Открываем
+                  // выбранный день на редактирование, чтобы показанное совпадало с подсветкой
+                  // и правки доезжали до копии недели.
+                  if (weekEditDay === null && weekPlan?.days?.[selectedDayIndex]) {
+                    openWeekDayForEdit(selectedDayIndex);
+                    return;
+                  }
+                  if (threeEditDay === null && threeDayPlan?.days?.[selectedDayIndex]) {
+                    openThreeDayForEdit(selectedDayIndex);
+                    return;
+                  }
                   setPlanDays(1);
-                  generatePlan(1);
+                  if (!dayPlan) generatePlan(1, undefined, selectedDayIndex);
                 }}
                 style={{
                   padding: '10px 6px',
@@ -1525,8 +1590,10 @@ export const IndividualPlanResults: React.FC = () => {
               </button>
               <button
                 onClick={() => {
+                  // FIX button-audit: активная вкладка не перегенерирует (правки 3-дневки целы).
+                  if (planDays === 3) return;
                   setPlanDays(3);
-                  generatePlan(3, undefined, undefined, { async: true });
+                  if (!threeDayPlan) generatePlan(3, undefined, undefined, { async: true });
                 }}
                 style={{
                   padding: '10px 6px',
@@ -1548,9 +1615,11 @@ export const IndividualPlanResults: React.FC = () => {
               </button>
               <button
                 onClick={() => {
-                  setPlanDays(7);
+                  // FIX button-audit: активная вкладка не перегенерирует неделю (правки целы).
                   setPlanView('calendar');
-                  generatePlan(7, undefined, undefined, { async: true });
+                  if (planDays === 7) return;
+                  setPlanDays(7);
+                  if (!weekPlan) generatePlan(7, undefined, undefined, { async: true });
                 }}
                 style={{
                   padding: '10px 6px',
@@ -3512,7 +3581,7 @@ export const IndividualPlanResults: React.FC = () => {
             />
             <div style={{ fontSize: 14, fontWeight: 700, color: '#fff', marginBottom: 4, letterSpacing: '-0.3px' }}>
               {(function () {
-                const _m = dayPlan?.meals?.[recipePickerMeal.mealIdx];
+                const _m = _pickerMeal;
                 return _m?.recipeApplied
                   ? _m?.recipeApplied2
                     ? '🍳 Заменить второй рецепт'
@@ -3523,7 +3592,7 @@ export const IndividualPlanResults: React.FC = () => {
             </div>
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 12 }}>
               {(function () {
-                const _m = dayPlan?.meals?.[recipePickerMeal.mealIdx];
+                const _m = _pickerMeal;
                 return _m?.recipeApplied2
                   ? `Уже: «${_m.recipeApplied}» + «${_m.recipeApplied2}» — выберите на замену второго`
                   : _m?.recipeApplied
@@ -3544,7 +3613,7 @@ export const IndividualPlanResults: React.FC = () => {
                       onClick={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        const _m = dayPlan?.meals?.[recipePickerMeal.mealIdx];
+                        const _m = _pickerMeal;
                         if (_m?.recipeApplied) {
                           addSecondRecipeToMeal(r, recipePickerMeal.mealIdx, recipePickerMeal.dayIdx);
                         } else {
@@ -3596,6 +3665,35 @@ export const IndividualPlanResults: React.FC = () => {
                       </div>
                     </button>
                     <button
+                      type="button"
+                      title={isFavoriteRecipe(r.name) ? 'Убрать из избранного' : 'В избранное (приоритет в подборе)'}
+                      onClick={(e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        toggleFavoriteRecipe(r.name);
+                      }}
+                      style={{
+                        width: 36,
+                        height: 36,
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        background: '#202023',
+                        border: `1px solid ${
+                          isFavoriteRecipe(r.name) ? 'rgba(245,158,11,0.35)' : 'rgba(255,255,255,0.06)'
+                        }`,
+                        color: isFavoriteRecipe(r.name) ? '#f59e0b' : 'rgba(255,255,255,0.4)',
+                        fontSize: 14,
+                        flexShrink: 0,
+                        alignSelf: 'flex-start',
+                        marginTop: 8,
+                      }}
+                    >
+                      {isFavoriteRecipe(r.name) ? '⭐' : '☆'}
+                    </button>
+                    <button
                       onClick={() => setRecipeDetail(r)}
                       style={{
                         width: 36,
@@ -3617,7 +3715,7 @@ export const IndividualPlanResults: React.FC = () => {
                       ℹ️
                     </button>
                     {(function () {
-                      const _m = dayPlan?.meals?.[recipePickerMeal.mealIdx];
+                      const _m = _pickerMeal;
                       return _m?.recipeApplied && !_m?.recipeApplied2 ? (
                         <button
                           type="button"
@@ -5984,7 +6082,17 @@ export const IndividualPlanResults: React.FC = () => {
             }}
           >
             <button
-              onClick={() => setSpecialMealMode(!specialMealMode)}
+              onClick={() => {
+                // FIX button-audit (E): этот тумблер включал только specialMealMode, а движок
+                // применяет спецприём при `specialMealMode && specialMealReplaceMode` — клик был
+                // мёртвым. Включаем так же, как карточка в настройках: с заменой приёма по времени.
+                const _next = !specialMealMode;
+                setSpecialMealMode(_next);
+                if (_next) {
+                  setSpecialMealReplaceMode(true);
+                  setSpecialMealReplaceTarget(effectiveSpecialMealTarget(specialMealReplaceTarget, specialMealTiming));
+                }
+              }}
               style={{
                 width: '100%',
                 padding: '10px 6px',
@@ -6451,7 +6559,7 @@ export const IndividualPlanResults: React.FC = () => {
                   🍽️ Спецприём
                   {specialMealReplaceMode
                     ? ` (замена: ${effectiveSpecialMealTarget(specialMealReplaceTarget, specialMealTiming)})`
-                    : ' (дополнительно)'}
+                    : ' (⚠ не применено — включите «Заменить приём» в настройках)'}
                 </span>
                 <span
                   onClick={() => setSpecialMealMode(false)}

@@ -5679,26 +5679,37 @@ function buildWholeMeal(params: {
   }
   // ─── Режим «Мясо и рыба» (мягкий, выбор владельца) ────────────────────────
   // Главный приём (обед/ужин) обязан нести flesh-белок: если выбранный источник —
-  // порошок/молочка/соя, заменяем его мясом/рыбой (сначала якоря режима: лосось,
-  // говядина…). Завтрак и перекусы НЕ трогаем — яйца/творог/сыворотка там уместны,
+  // порошок/молочка/соя ИЛИ не входит в явно заданные пользователем якоря режима
+  // (лосось, говядина…), заменяем его мясом/рыбой (сначала якоря режима).
+  // Завтрак и перекусы НЕ трогаем — яйца/творог/сыворотка там уместны,
   // иначе режим ломает MPS-типологию. Пула flesh нет (веган/аллергии) — оставляем
   // как есть: режим мягкий и не имеет права валить день.
   if (
     fleshFirst &&
-    proteinSource &&
     (_mealKind === 'lunch' || _mealKind === 'dinner') &&
-    !isFleshProteinId(proteinSource.id) &&
-    !(lockedIds && lockedIds.has(proteinSource.id))
+    !(proteinSource && lockedIds && lockedIds.has(proteinSource.id))
   ) {
     const _anchors = (fleshFirst.anchors || []).filter(Boolean);
     const _fleshPool = _allProteinPool.filter((f) => isFleshProteinId(f.id));
     const _anchorPool = _anchors.length > 0 ? _fleshPool.filter((f) => _anchors.includes(f.id)) : [];
-    const _pickFrom = _anchorPool.length > 0 ? _anchorPool : _fleshPool;
-    const _flesh =
-      _pickFrom.length > 0 ? pickPriority(_pickFrom, seed + 733, { lockedIds, recentIds, hardRecentIds }) : null;
-    if (_flesh) {
-      proteinSource = _flesh;
-      if (preferredIds?.has(_flesh.id)) dayUsedPreferredIds?.add(_flesh.id);
+    const _isFavFlesh =
+      !!proteinSource && !!preferredIds && preferredIds.has(proteinSource.id) && isFleshProteinId(proteinSource.id);
+    const _needReplace =
+      !proteinSource ||
+      !isFleshProteinId(proteinSource.id) ||
+      (_anchorPool.length > 0 && !_anchors.includes(proteinSource.id) && !_isFavFlesh);
+    if (_needReplace) {
+      const _basePickFrom = _anchorPool.length > 0 ? _anchorPool : _fleshPool;
+      const _freshPickFrom = _basePickFrom.filter(
+        (f) => !(recentIds && recentIds.has(f.id)) && !(hardRecentIds && hardRecentIds.has(f.id)),
+      );
+      const _pickFrom = _freshPickFrom.length > 0 ? _freshPickFrom : _basePickFrom;
+      const _flesh =
+        _pickFrom.length > 0 ? pickPriority(_pickFrom, seed + 733, { lockedIds, recentIds, hardRecentIds }) : null;
+      if (_flesh) {
+        proteinSource = _flesh;
+        if (preferredIds?.has(_flesh.id)) dayUsedPreferredIds?.add(_flesh.id);
+      }
     }
   }
   if (proteinSource) {
@@ -8394,23 +8405,66 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       'corn_flakes',
       'bread_white',
     ]);
-    _pickCtx.dayProtAnchors = _rot2([
-      'chicken_breast',
-      'turkey_breast',
-      'pollock',
-      'cod',
-      'egg_whole',
-      'cottage_cheese_5',
-      'tuna_canned',
-      'beef_lean',
-    ]);
+    const _expandedProtAnchors: string[] = [];
+    if (input.proteinSourceMode === 'meat_fish' && !input.isVegetarian) {
+      const _rawAnchors = Array.isArray(input.proteinAnchors) ? input.proteinAnchors : [];
+      for (const id of _rawAnchors) {
+        if (!id) continue;
+        const sub = (CANNED_SUBSTITUTE as Record<string, string>)[id];
+        if (sub && !_expandedProtAnchors.includes(sub)) _expandedProtAnchors.push(sub);
+        if (id === 'tuna_canned' && !_expandedProtAnchors.includes('tuna_fresh')) {
+          _expandedProtAnchors.push('tuna_fresh');
+        }
+        if (!_expandedProtAnchors.includes(id)) _expandedProtAnchors.push(id);
+      }
+      const _defaultFleshRot = [
+        'chicken_breast',
+        'turkey_breast',
+        'pollock',
+        'cod',
+        'tuna_steak',
+        'beef_lean',
+        'salmon',
+      ];
+      const _userAnchors = _rot2(_expandedProtAnchors);
+      _pickCtx.dayProtAnchors =
+        _userAnchors.length >= 2
+          ? _userAnchors
+          : [..._userAnchors, ..._rot2(_defaultFleshRot).filter((id) => !_userAnchors.includes(id))].slice(0, 2);
+    } else {
+      _pickCtx.dayProtAnchors = _rot2([
+        'chicken_breast',
+        'turkey_breast',
+        'pollock',
+        'cod',
+        'egg_whole',
+        'cottage_cheese_5',
+        'tuna_canned',
+        'beef_lean',
+      ]);
+    }
   }
   // Режим «Мясо и рыба»: конфиг для buildWholeMeal (обед/ужин flesh-first).
   // Вегетарианская диета сильнее режима — он молча отключается, а день не ломается.
   const _fleshFirstCfg =
     input.proteinSourceMode === 'meat_fish' && !input.isVegetarian
-      ? { anchors: Array.isArray(input.proteinAnchors) ? input.proteinAnchors : [] }
+      ? {
+          anchors: (() => {
+            const raw = Array.isArray(input.proteinAnchors) ? input.proteinAnchors : [];
+            const out: string[] = [];
+            for (const id of raw) {
+              if (!id) continue;
+              const sub = (CANNED_SUBSTITUTE as Record<string, string>)[id];
+              if (sub && !out.includes(sub)) out.push(sub);
+              if (id === 'tuna_canned' && !out.includes('tuna_fresh')) out.push('tuna_fresh');
+              if (!out.includes(id)) out.push(id);
+            }
+            return out;
+          })(),
+        }
       : undefined;
+  const _fleshAnchorSet: Set<string> | undefined =
+    _fleshFirstCfg && _fleshFirstCfg.anchors.length > 0 ? new Set(_fleshFirstCfg.anchors) : undefined;
   _pickCtx.allergenTags = input.allergenTags;
   const randomSalt = input.randomSalt ?? 0;
   // FIX 4: Use user-set times (fallback to defaults)
@@ -8583,6 +8637,43 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       });
     }
   })();
+
+  // Режим «Мясо и рыба»: явно выбранные пользователем якоря (лосось, говядина, треска, тунец…)
+  // не должны отсекаться бюджетным фильтром (low budget режет score > 7, т.е. лосось 9.0)
+  // или узким varietyPoolSize (min=5). Подмешиваем доступные якоря в копию пула только
+  // при активном режиме meat_fish, чтобы не затрагивать дефолтный balanced-кэш.
+  if (_fleshFirstCfg && _fleshFirstCfg.anchors.length > 0) {
+    const _allergenSet = input.allergenTags;
+    const _passesAnchor = (f: FoodItem): boolean => {
+      if (combinedExcluded.has(f.id)) return false;
+      if (!foodAvailableForPlan(f, input.preferredIds)) return false;
+      if (_allergenSet && _allergenSet.size > 0) {
+        for (const t of getFoodAllergenTags(f.id, FOOD_DB)) {
+          if (_allergenSet.has(t)) return false;
+        }
+      }
+      return true;
+    };
+    const _anchorFoods = _fleshFirstCfg.anchors
+      .map((id) => FOOD_DB.find((f) => f.id === id))
+      .filter((f): f is FoodItem => !!f && _passesAnchor(f));
+    if (_anchorFoods.length > 0) {
+      const _solidIds = new Set(pool.proteinSolid.map((f) => f.id));
+      const _fattyIds = new Set(pool.proteinFatty.map((f) => f.id));
+      const _leanIds = new Set(pool.proteinLean.map((f) => f.id));
+      const _addSolid = _anchorFoods.filter((f) => (f.fat || 0) <= 15 && !_solidIds.has(f.id));
+      const _addFatty = _anchorFoods.filter((f) => (f.fat || 0) > 5 && !_fattyIds.has(f.id));
+      const _addLean = _anchorFoods.filter((f) => (f.fat || 0) <= 5 && !_leanIds.has(f.id));
+      if (_addSolid.length > 0 || _addFatty.length > 0 || _addLean.length > 0) {
+        pool = {
+          ...pool,
+          proteinSolid: _addSolid.length > 0 ? [...pool.proteinSolid, ..._addSolid] : pool.proteinSolid,
+          proteinFatty: _addFatty.length > 0 ? [...pool.proteinFatty, ..._addFatty] : pool.proteinFatty,
+          proteinLean: _addLean.length > 0 ? [...pool.proteinLean, ..._addLean] : pool.proteinLean,
+        };
+      }
+    }
+  }
 
   // P5: PCT food preference boost — крестоцветные (DIM/I3C) + zinc-rich + flax
   let effectivePreferred = combinedPreferred;
@@ -9023,8 +9114,15 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       });
     const _insulinReserved = _insulinPlanned.reduce((s, p) => s + p.carbG, 0);
     // v3: угли ночи резервируются из дневной суммы (presleep — фиксированный бюджет, не доля).
+    // FIX button-audit (E): явный спецприём «Перед сном» задаёт угли слота — раньше движок
+    // брал только настройку «Ночь — угли» и молча игнорировал введённые граммы спецприёма.
+    const _smPreSleep = (input.specialMealOverride || []).find(
+      (o) => o && o.targetLabel === 'Перед сном' && o.kind === 'custom',
+    );
     const _nightCarbs =
-      _keep.has('preSleep') && wantPreSleep ? Math.max(0, Math.min(60, Math.round(input.nightCarbsG ?? 0))) : 0;
+      _keep.has('preSleep') && wantPreSleep
+        ? Math.max(0, Math.min(60, Math.round(_smPreSleep?.c ?? input.nightCarbsG ?? 0)))
+        : 0;
     const _carbsForRoles = Math.max(carbFloorG, carbsTotal - _insulinReserved - _nightCarbs);
     // Итерация B: флаг экстремального дня для гейтов buildWholeMeal (второй comfort,
     // лестница): обычные дни идут старым кодом бит-в-бит.
@@ -9424,22 +9522,36 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             ? 'lunch'
             : _smo.targetLabel === 'Ужин'
               ? 'dinner'
-              : _smo.targetLabel === 'Полдник'
+              : _smo.targetLabel === 'Перекус'
                 ? 'snack'
-                : // P1-fix: «Перед сном» из «Времени приёма» спецприёма — раньше падал в snack-fallback
-                  // (заменял перекус вместо вечернего слота); preSleep может отсутствовать — skip ниже.
-                  _smo.targetLabel === 'Перед сном'
-                  ? 'preSleep'
-                  : (mealBudget as any).snack2
-                    ? 'snack2'
-                    : 'snack';
+                : _smo.targetLabel === 'Полдник'
+                  ? 'snack'
+                  : // P1-fix: «Перед сном» из «Времени приёма» спецприёма — раньше падал в snack-fallback
+                    // (заменял перекус вместо вечернего слота); preSleep может отсутствовать — skip ниже.
+                    _smo.targetLabel === 'Перед сном'
+                    ? 'preSleep'
+                    : (mealBudget as any).snack2
+                      ? 'snack2'
+                      : 'snack';
       const _b = (mealBudget as any)[key];
-      if (!_b) continue;
+      if (!_b) {
+        // FIX button-audit (E): раньше приём просто пропускался — карточка обещала «замена: …»,
+        // а в плане ничего не менялось. Теперь это видно в заметках дня.
+        notes.push(
+          `⚠ Спецприём «${_smo.targetLabel}» не применён: в этом дне нет такого приёма (${input.mealsCount} осн. приёмов)`,
+        );
+        continue;
+      }
       if (_smo.kind === 'custom') {
         _b.p = _smo.p ?? _b.p;
         _b.c = _smo.c ?? _b.c;
         _b.f = _smo.f ?? _b.f;
-        notes.push(`🍽️ Спецприём заменяет «${_smo.targetLabel}»: Б${_b.p}/Ж${_b.f}/У${_b.c} (конфиг спецприёма)`);
+        // Для ночи жир задаёт протокол (казеин + Mg + мелатонин) — не обещаем его в заметке.
+        notes.push(
+          key === 'preSleep'
+            ? `🍽️ Спецприём заменяет «${_smo.targetLabel}»: Б${_b.p}/У${_b.c} (жир — протокол ночи)`
+            : `🍽️ Спецприём заменяет «${_smo.targetLabel}»: Б${_b.p}/Ж${_b.f}/У${_b.c} (конфиг спецприёма)`,
+        );
       } else if (_smo.kind === 'cheat') {
         _b.c = Math.round(_b.c * 1.6);
         _b.f = Math.round(_b.f * 2);
@@ -10894,7 +11006,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       };
       const omega3Ids = new Set(['salmon', 'mackerel', 'sardines', 'red_fish', 'flaxseed', 'chia_seeds', 'walnuts']);
       const hasOmega3 = meals.some((m) => m.items.some((it) => omega3Ids.has(it.id)));
-      if (!hasOmega3 && !input.isVegetarian) {
+      const _canSwapLunchProteinForO3 =
+        !input.isVegetarian && (!_fleshAnchorSet || _fleshAnchorSet.has('salmon') || _fleshAnchorSet.has('mackerel'));
+      if (!hasOmega3 && _canSwapLunchProteinForO3) {
         const fish = FOOD_DB.find((f) => (f.id === 'salmon' || f.id === 'mackerel') && _o3Allowed(f));
         if (fish) {
           const lunchMeal = meals.find((m) => m.type === 'lunch') || meals[1];
@@ -10929,7 +11043,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             notes.push('🐟 Омега-3 буст: лосось заменяет белок в обеде (EPA/DHA ~2.2г) — противовоспалительный жир');
           }
         }
-      } else if (!hasOmega3 && input.isVegetarian) {
+      } else if (!hasOmega3) {
         const vegOmega = [
           (f: FoodItem) => f.id === 'flaxseed',
           (f: FoodItem) => f.id === 'chia_seeds',
@@ -19234,7 +19348,15 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _pickTarget = (mm: any) => {
             if (!['lunch', 'dinner', 'snack', 'snack2'].includes(String(mm.type))) return null;
             const items = (mm.items || []).filter(
-              (x: any) => x.role === 'protein' && !x._fixedGrams && (x.p || 0) >= 15,
+              (x: any) =>
+                x.role === 'protein' &&
+                !x._fixedGrams &&
+                (x.p || 0) >= 15 &&
+                !(
+                  _fleshAnchorSet &&
+                  (mm.type === 'lunch' || mm.type === 'dinner') &&
+                  _fleshAnchorSet.has(String(x.id))
+                ),
             );
             // приоритет — уже стоящая постная рыба: рыбный день меняет «вид», а не блюдо
             return (
@@ -20710,7 +20832,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         const _lean13 = (x: any) => {
           const id = String(x.id || '');
           if (!(x.role === 'protein' || x.role === 'fast_protein')) return false;
-          if (x._fixedGrams || _fav10(id) || id === 'sardines') return false;
+          if (x._fixedGrams || _fav10(id) || (_fleshAnchorSet && _fleshAnchorSet.has(id)) || id === 'sardines')
+            return false;
           if (
             !/^(chicken_breast|chicken_thigh|turkey_breast|beef_lean|beef_minced|pollock|cod|white_fish|tuna_canned|hake|tilapia|pike_perch|zander)/.test(
               id,
@@ -21883,7 +22006,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           // не порошок (порошок — это добавка, а не тарелка) и не сама D-рыба.
           const _lean19 = (x: any) => {
             const id = String(x.id || '');
-            if (x._fixedGrams || _fav10(id)) return false;
+            if (x._fixedGrams || _fav10(id) || (_fleshAnchorSet && _fleshAnchorSet.has(id))) return false;
             if (!(x.role === 'protein' || x.role === 'fast_protein')) return false;
             if (/whey|casein|isolate|protein_powder|supp_/.test(id)) return false;
             if (_dFish19.includes(id)) return false;

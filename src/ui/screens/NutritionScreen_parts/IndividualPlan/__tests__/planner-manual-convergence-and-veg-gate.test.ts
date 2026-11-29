@@ -191,9 +191,10 @@ describe('B19-доп: ручное КБЖУ не масштабируется в
   it('в ручном режиме волна нейтрализуется (ккал/углеводы = 1, рефид снят)', () => {
     // Prettier кладёт каждое присваивание на свою строку и убирает лишние скобки —
     // замок проверяет состав блока, а не его форматирование.
-    expect(ctxSrc).toMatch(
-      /if \(kbjuMode === 'manual'\) \{\s*dayKcalMod = 1;\s*dayCarbMod = 1;\s*isRefeedDay = false;/,
-    );
+    // Источник истины «ручного дня» теперь `_manualRun` (manual-режим ИЛИ явные manualTargets
+    // одного прогона) — блок обязан остаться теми же тремя строками.
+    expect(ctxSrc).toMatch(/_manualRun =[\s\S]{0,220}kbjuMode === 'manual'/);
+    expect(ctxSrc).toMatch(/if \(_manualRun\) \{\s*dayKcalMod = 1;\s*dayCarbMod = 1;\s*isRefeedDay = false;/);
   });
 
   it('заметки, обещающие ×2.2 / «углеводы выше», в ручном режиме убираются', () => {
@@ -202,7 +203,8 @@ describe('B19-доп: ручное КБЖУ не масштабируется в
   });
 
   it('потолок волны не применяется к ручным граммам (пользователь — источник истины)', () => {
-    expect(ctxSrc).toMatch(/allowSupercompensation: isRefeedDay \|\| kbjuMode === 'manual'/);
+    // `_manualRun` = ручной режим ИЛИ manualTargets одного прогона (см. блок dayKcalMod выше).
+    expect(ctxSrc).toMatch(/allowSupercompensation: isRefeedDay \|\| _manualRun/);
     // Поведенчески: с освобождением граммы проходят как есть, без среза до 12 г/кг.
     expect(applyCarbWave(700, 1, 80, { allowSupercompensation: true }).carbsG).toBe(700);
     expect(applyCarbWave(700, 1, 80, { allowSupercompensation: true }).waveClipped).toBe(false);

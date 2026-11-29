@@ -12,6 +12,7 @@ import {
   SODIUM_RDA_MG,
 } from '../planner-meal-sodium';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
+import { scoreRecipeForMeal } from '../recipe-engine';
 import { getMicroFromFood } from '../planner-micro-reader';
 import {
   readPlannedSession,
@@ -297,6 +298,107 @@ describe('режим «Мясо и рыба»: flesh-first в главных п�
     const fleshNotes = (p.notes || []).filter((n: string) => n.includes('Мясо и рыба'));
     expect(fleshNotes.length).toBeGreaterThan(0);
     expect(devPct(p.totals?.c || 0, base().goalCarbsG!)).toBeLessThanOrEqual(3);
+  });
+
+  it('явно выбранные якоря (лосось/говядина, треска/минтай, тунец) реально попадают в обед и ужин', () => {
+    const p1 = buildDayPlan(
+      base({
+        randomSalt: 4,
+        proteinSourceMode: 'meat_fish',
+        proteinAnchors: ['salmon', 'beef_lean'],
+      }),
+    );
+    const mainIds1 = p1.meals
+      .filter((m) => m.type === 'lunch' || m.type === 'dinner')
+      .flatMap((m) => m.items.filter((it) => it.role === 'protein').map((it) => it.id));
+    expect(mainIds1).toContain('salmon');
+    expect(mainIds1).toContain('beef_lean');
+    expect(devPct(p1.totals?.kcal || 0, base().goalKcal!)).toBeLessThanOrEqual(3);
+    expect(devPct(p1.totals?.p || 0, base().goalProteinG!)).toBeLessThanOrEqual(3);
+
+    const p2 = buildDayPlan(
+      base({
+        randomSalt: 7,
+        proteinSourceMode: 'meat_fish',
+        proteinAnchors: ['cod', 'pollock'],
+      }),
+    );
+    const mainIds2 = p2.meals
+      .filter((m) => m.type === 'lunch' || m.type === 'dinner')
+      .flatMap((m) => m.items.filter((it) => it.role === 'protein').map((it) => it.id));
+    expect(mainIds2).toContain('cod');
+    expect(mainIds2).toContain('pollock');
+
+    // tuna_canned в пуле заменяется на свежий тунец (tuna_steak / tuna_fresh) — якорь должен резолвиться
+    const p3 = buildDayPlan(
+      base({
+        randomSalt: 9,
+        proteinSourceMode: 'meat_fish',
+        proteinAnchors: ['tuna_canned'],
+      }),
+    );
+    const mainIds3 = p3.meals
+      .filter((m) => m.type === 'lunch' || m.type === 'dinner')
+      .flatMap((m) => m.items.filter((it) => it.role === 'protein').map((it) => it.id));
+    expect(mainIds3.some((id) => id === 'tuna_steak' || id === 'tuna_fresh' || id === 'tuna_canned')).toBe(true);
+
+    // Даже при low budget и low variety явно выбранные якоря (лосось + говядина) не отрезаются
+    const p4 = buildDayPlan(
+      base({
+        randomSalt: 3,
+        budget: 'low',
+        variety: 'min',
+        proteinSourceMode: 'meat_fish',
+        proteinAnchors: ['salmon', 'beef_lean'],
+      }),
+    );
+    const mainIds4 = p4.meals
+      .filter((m) => m.type === 'lunch' || m.type === 'dinner')
+      .flatMap((m) => m.items.filter((it) => it.role === 'protein').map((it) => it.id));
+    expect(mainIds4).toContain('salmon');
+    expect(mainIds4).toContain('beef_lean');
+  });
+
+  it('режим «Мясо и рыба» учитывается в скоринге рецептов (lunch/dinner)', () => {
+    const fishRecipe: any = {
+      name: 'Лосось с рисом',
+      meal: 'lunch',
+      kcal: 650,
+      protein: 45,
+      fat: 20,
+      carbs: 70,
+      prepTimeMin: 20,
+      ingredientIds: ['salmon', 'rice_white', 'broccoli'],
+      portions: { salmon: 200, rice_white: 180, broccoli: 150 },
+      ingredients: ['Лосось 200г', 'Рис 180г', 'Брокколи 150г'],
+      instructions: [],
+      tags: ['бодибилдинг'],
+    };
+    const dairyRecipe: any = {
+      name: 'Творожная запеканка на обед',
+      meal: 'lunch',
+      kcal: 650,
+      protein: 45,
+      fat: 20,
+      carbs: 70,
+      prepTimeMin: 20,
+      ingredientIds: ['cottage_cheese_5', 'oats', 'berries'],
+      portions: { cottage_cheese_5: 250, oats: 80, berries: 100 },
+      ingredients: ['Творог 250г', 'Овсянка 80г', 'Ягоды 100г'],
+      instructions: [],
+      tags: ['бодибилдинг'],
+    };
+    const commonOpts: any = {
+      mealType: 'lunch',
+      targetKcal: 650,
+      targetProteinG: 45,
+      targetCarbsG: 70,
+      targetFatG: 20,
+      excludedIds: new Set<string>(),
+      proteinSourceMode: 'meat_fish',
+      proteinAnchors: ['salmon', 'beef_lean'],
+    };
+    expect(scoreRecipeForMeal(fishRecipe, commonOpts)).toBeGreaterThan(scoreRecipeForMeal(dairyRecipe, commonOpts));
   });
 
   it('вегетарианская диета отключает режим (день не ломается)', () => {

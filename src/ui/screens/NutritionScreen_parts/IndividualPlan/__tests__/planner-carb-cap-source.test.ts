@@ -108,7 +108,10 @@ describe('B33: оверрайд потолка — состояние + подп
   it('оба потребителя флага используют состояние carbCapOverride', () => {
     const src = ctx();
     expect(src).toMatch(/if \(carbCapOverride \|\| kbjuMode === 'manual'\) return false;/);
-    expect(src).toMatch(/carbCapGPerKg:\s*\(?carbCapOverride \|\| kbjuMode === 'manual'\)?\s*\?\s*0\s*:\s*undefined/);
+    // Источник истины «ручного дня» — `_manualRun` (manual-режим ИЛИ manualTargets прогона):
+    // автопотолок в этом случае снимается, как и раньше для одного ручного режима.
+    expect(src).toMatch(/_manualRun =[\s\S]{0,220}kbjuMode === 'manual'/);
+    expect(src).toMatch(/carbCapGPerKg:\s*\(?carbCapOverride \|\| _manualRun\)?\s*\?\s*0\s*:\s*undefined/);
     expect(src).not.toMatch(/_capOverride/);
   });
 

@@ -125,7 +125,11 @@ export const MealComposerMode: React.FC<Props> = ({
         </div>}
         <div
           style={mode === 'targeting' ? { ...activeCardStyle, borderColor: 'rgba(6,182,212,0.4)', background: 'rgba(6,182,212,0.08)', boxShadow: '0 0 16px rgba(6,182,212,0.06)' } : btnCardStyle}
-          onClick={() => onModeChange('targeting')}
+          onClick={() => {
+            // FIX button-audit: в simple/minimal карточка «Обычный» скрыта, поэтому повторный клик
+            // по активному «Таргетингу» — единственный путь назад (иначе пользователь заперт в режиме).
+            onModeChange(!allowAdvanced && mode === 'targeting' ? 'basic' : 'targeting');
+          }}
         >
           <span style={{ fontSize: 18 }}>🎯</span>
           <span>Таргетинг</span>

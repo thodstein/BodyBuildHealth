@@ -357,13 +357,15 @@ export const ProductUsefulnessPlanner: React.FC = () => {
   const openSourcePicker = (source: string) => {
     try {
       if (source === 'plan') {
-        const raw = JSON.parse(localStorage.getItem('he_daily_plan') || '[]');
-        const fallback = JSON.parse(localStorage.getItem('he_quick_plan_items') || '[]');
-        const list = raw.length > 0 ? raw : fallback;
-        if (list.length === 0) { showToast('Нет сохранённого плана'); return; }
+        // FIX button-audit: «Из плана» читает буфер he_quick_plan_items — его пишут
+        // кнопки ниже и коллекции рецептов. he_daily_plan — только старые записи.
+        const quick = JSON.parse(localStorage.getItem('he_quick_plan_items') || '[]');
+        const legacy = JSON.parse(localStorage.getItem('he_daily_plan') || '[]');
+        const list = quick.length > 0 ? quick : legacy;
+        if (list.length === 0) { showToast('Список пуст — добавь продукты кнопкой «В список полезности»'); return; }
         const items = list.map((i: any) => ({ foodId: i.id || i.foodId, weightGrams: normalizeAmount(i) }));
         setMealProducts(prev => [...prev, ...items]);
-        showToast(`✅ Добавлено ${items.length} продуктов из плана`);
+        showToast(`✅ Добавлено ${items.length} продуктов из списка полезности`);
         return;
       }
       if (source === 'recipe') {
@@ -575,6 +577,9 @@ const avgScore = scoredItems.length > 0 ? Math.round(scoredItems.reduce((s, x) =
             <PopupBool label={manualAAS?'💉 ААС активен':'💉 ААС выключен'} value={manualAAS} onChange={setManualAAS} />
             <PopupBool label={manualInsulin?'💉 Инсулин активен':'💉 Инсулин выключен'} value={manualInsulin} onChange={setManualInsulin} />
             <button onClick={fillFromProfile} style={{ padding:'8px 6px', borderRadius:10, cursor:'pointer', background:'rgba(0,230,138,0.08)', border:'1px solid rgba(0,230,138,0.15)', color:'#00e68a', fontWeight:600, fontSize:8 }}>📋 Авто</button>
+          </div>
+          <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.55)', marginBottom: 8, lineHeight: 1.45, padding: '6px 8px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
+            ℹ️ Цель/вес/тренировки/ААС/инсулин задают только классический режим оценки (🎯 цель также выбирает подсказки на дашборде). При включённом «🧬 v2 Скоринг» баллы продуктов, приёма и замен считаются по v2-профилю — фаза и фармакология в блоке «v2» ниже, поэтому изменения здесь видимый скор не меняют.
           </div>
           <div style={{ borderTop: '1px solid rgba(255,255,255,0.04)', paddingTop: 8, marginTop: 4 }}>
             <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.75)', marginBottom: 6 }}>Модули оценки:</div>
@@ -1337,17 +1342,22 @@ const avgScore = scoredItems.length > 0 ? Math.round(scoredItems.reduce((s, x) =
                   <div style={{ display:'flex', gap:6, marginTop:8 }}>
                     <button onClick={() => {
                       try {
-                        const plan = JSON.parse(localStorage.getItem('he_daily_plan') || '[]');
+                        // FIX button-audit: пишем в he_quick_plan_items — буфер, который
+                        // читает «Из плана» на вкладке «Приём». Реальный he_day_plan не трогаем.
+                        const plan = JSON.parse(localStorage.getItem('he_quick_plan_items') || '[]');
+                        let added = 0;
                         mealProducts.forEach(mp => {
                           const food = findFoodById(mp.foodId);
-                          if (food) plan.push({ id: food.id, name: food.name, amount: mp.weightGrams, kcal: (food.kcal || 0) * mp.weightGrams / 100, protein: (food.protein || 0) * mp.weightGrams / 100, fat: (food.fat || 0) * mp.weightGrams / 100, carbs: (food.carbs || 0) * mp.weightGrams / 100 });
+                          if (!food) return;
+                          plan.push({ name: food.name, id: food.id, amount: mp.weightGrams, kcal: (food.kcal || 0) * mp.weightGrams / 100, p: (food.protein || 0) * mp.weightGrams / 100, f: (food.fat || 0) * mp.weightGrams / 100, c: (food.carbs || 0) * mp.weightGrams / 100 });
+                          added++;
                         });
-                        localStorage.setItem('he_daily_plan', JSON.stringify(plan));
-                        showToast(`✅ Рацион (${mealProducts.length} продуктов) добавлен в план`);
-                      } catch {}
+                        localStorage.setItem('he_quick_plan_items', JSON.stringify(plan));
+                        showToast(added > 0 ? `✅ Рацион (${added} продуктов) → список полезности (виден в «Из плана»)` : '⚠️ В рационе нет продуктов из FOOD_DB');
+                      } catch { showToast('❌ Не удалось сохранить список'); }
                     }} style={{
                       padding:'6px 12px', borderRadius:8, fontSize:8, cursor:'pointer', background:'rgba(0,230,138,0.1)', border:'1px solid rgba(0,230,138,0.2)', color:'#00e68a', fontWeight:600
-                    }}>📋 Добавить рацион в план</button>
+                    }}>📋 Рацион в список полезности</button>
                   </div>
                 </div>
               )}
@@ -1502,9 +1512,9 @@ const avgScore = scoredItems.length > 0 ? Math.round(scoredItems.reduce((s, x) =
                     <button onClick={() => { try { const favs = JSON.parse(localStorage.getItem('he_food_favs') || '[]'); const updated = [food.id, ...favs.filter((f: string) => f !== food.id)].slice(0, 100); localStorage.setItem('he_food_favs', JSON.stringify(updated)); showToast(`✅ ${food.name} добавлен в избранное`); } catch {} }} style={{
                       padding:'3px 8px', borderRadius:6, fontSize:7, cursor:'pointer', background:'rgba(139,92,246,0.1)', border:'1px solid rgba(139,92,246,0.2)', color:'#8b5cf6'
                     }}>⭐ В избранное</button>
-                    <button onClick={() => { try { const plan = JSON.parse(localStorage.getItem('he_daily_plan') || '[]'); plan.push({ id: food.id, name: food.name, amount: 100, kcal: food.kcal, protein: food.protein, fat: food.fat, carbs: food.carbs }); localStorage.setItem('he_daily_plan', JSON.stringify(plan)); showToast(`✅ ${food.name} добавлен в план`); } catch {} }} style={{
+                    <button onClick={() => { try { const plan = JSON.parse(localStorage.getItem('he_quick_plan_items') || '[]'); plan.push({ name: food.name, id: food.id, amount: 100, kcal: food.kcal, p: food.protein, f: food.fat, c: food.carbs }); localStorage.setItem('he_quick_plan_items', JSON.stringify(plan)); showToast(`✅ ${food.name} → список полезности (виден в «Из плана»)`); } catch { showToast('❌ Не удалось сохранить список'); } }} style={{
                       padding:'3px 8px', borderRadius:6, fontSize:7, cursor:'pointer', background:'rgba(0,230,138,0.1)', border:'1px solid rgba(0,230,138,0.2)', color:'#00e68a'
-                    }}>📋 В план</button>
+                    }}>📋 В список полезности</button>
                   </div>
                 </div>
               ))}

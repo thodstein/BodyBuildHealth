@@ -62,7 +62,9 @@ describe('B11: волна карб-периодизации ограничена
 
   it('Context применяет предел к цели дня (все три места расчёта)', () => {
     const src = readFileSync(join(__dirname, '..', 'IndividualPlanContext.tsx'), 'utf8');
-    expect(src).toMatch(/applyCarbWave\(baseGoalC, dayCarbMod, weight/);
+    // B11: волна применяется к БАЗЕ ДНЯ (`dayBaseGoalC` после ББ-слоя; `baseGoalC` — до него).
+    // Раньше замок ждал только `baseGoalC` и падал после появления ББ-циклирования.
+    expect(src).toMatch(/applyCarbWave\((?:day)?BaseGoalC, dayCarbMod, weight/);
     // Ни одного «сырого» baseGoalC * dayCarbMod в целях движка не осталось.
     expect(src).not.toMatch(/Math\.max\(50, baseGoalC \* dayCarbMod\)/);
     // Рефид объявлен исключением явно.
