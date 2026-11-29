@@ -6017,6 +6017,13 @@ export const IndividualPlanProvider: React.FC<{
               });
           });
           getAutoExcludedFoodIds(FOOD_DB, healthIssues || []).forEach((fid) => excludedIds.add(fid));
+          // FIX button-audit: «Исключённые категории» (напр. молочка/крупы) теперь жёстко
+          // разворачиваются в id и идут тем же путём, что аллергены. Раньше категория
+          // фильтровала только пулы, а прямые FOOD_DB-добавки (микро-топ-апы, источники ночи)
+          // её игнорировали — настройка «не работала».
+          for (const f of FOOD_DB) {
+            if ((excludedCategories || []).includes(String(f.category || ''))) excludedIds.add(f.id);
+          }
           // FIX allergens-restrictions: аллергены и dietPrefs-ограничения теперь исключаются
           // единым резолвером в ОБОИХ путях генерации (раньше pro-движок их игнорировал).
           for (const fid of resolveAllExcludedFoodIds(FOOD_DB, allergens || [], dietPrefs || [])) excludedIds.add(fid);
