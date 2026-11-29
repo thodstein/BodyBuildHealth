@@ -20,6 +20,7 @@ import {
   writePlanDaySelection,
 } from '../../../core/plan-day-selection';
 import { pickPlanDayIndex } from '../../../engines/training-day.engine';
+import { readActivePlanDay } from '../../../core/active-plan-day';
 
 const WHITE = '#fff';
 const ACCENT = '#00e68a';
@@ -239,7 +240,7 @@ function invalidateWidgetPlanCache(): void {
   planCache = null;
 }
 
-function resolveWidgetPlan(): ResolvedWidgetPlan | null {
+function resolveWidgetPlan(preferredDayIndex?: number | null): ResolvedWidgetPlan | null {
   let runtimeRaw = 'null';
   let selectionRaw = 'null';
   let logSize = 0;
@@ -258,7 +259,7 @@ function resolveWidgetPlan(): ResolvedWidgetPlan | null {
   } catch {
     trainingVersion = 0;
   }
-  const key = `${runtimeRaw}\u0000${selectionRaw}\u0000${todayPlanDate()}\u0000${trainingVersion}\u0000${logSize}`;
+  const key = `${runtimeRaw}\u0000${selectionRaw}\u0000${todayPlanDate()}\u0000${trainingVersion}\u0000${logSize}\u0000${preferredDayIndex ?? ''}`;
   if (planCache && planCache.key === key) return planCache.plan;
 
   const runtime = parsePlanRuntime(runtimeRaw);
@@ -287,7 +288,15 @@ function resolveWidgetPlan(): ResolvedWidgetPlan | null {
       startDate: runtime.startDate,
       sessionsThisWeek,
     });
-    const dayIndex = planDayWithSelection(today, planDays, fallback);
+    // Явный день живой сессии важнее выбора/расчёта: пока тренировка идёт, карточка
+    // и пульт обязаны показывать её день (как homescreen-виджет).
+    const dayIndex =
+      preferredDayIndex != null &&
+      Number.isFinite(preferredDayIndex) &&
+      preferredDayIndex >= 0 &&
+      preferredDayIndex < planDays
+        ? Math.trunc(preferredDayIndex)
+        : planDayWithSelection(today, planDays, fallback);
     const day = runtime.days[dayIndex] ?? runtime.days[0] ?? null;
     if (day) {
       plan = {
@@ -325,7 +334,16 @@ function planDayHeading(s: WorkoutWidgetState | null | undefined): string {
 function readLastWorkout(): WorkoutWidgetState | null {
   try {
     const liveSession = loadActiveSession();
-    const plan = resolveWidgetPlan();
+    const liveDay = liveSession
+      ? (() => {
+          try {
+            return readActivePlanDay(liveSession.sessionId);
+          } catch {
+            return null;
+          }
+        })()
+      : null;
+    const plan = resolveWidgetPlan(liveDay?.dayIndex ?? null);
     if (liveSession) {
       const planByName = new Map((plan?.exercises ?? []).map((e) => [e.name, e]));
       const exs: WidgetExercise[] = (liveSession.exercises ?? []).slice(0, MAX_WIDGET_EXERCISES).map((e) => {
@@ -333,14 +351,20 @@ function readLastWorkout(): WorkoutWidgetState | null {
         const done = Array.isArray(e?.sets) ? e.sets.length : 0;
         const plannedEx = planByName.get(name);
         const planned = plannedEx?.total ?? 0;
+        const last = done > 0 ? e.sets[done - 1] : null;
+        const lastWeight = Number(last?.weightKg);
+        const lastReps = Number(last?.reps);
+        const lastRir = Number(last?.rir);
         return {
           name,
           done,
           total: planned > 0 ? Math.max(done, planned) : done,
-          // Фактический вес живой сессии важнее планового, иначе пульт «сбрасывал» рабочий вес.
-          weight: plannedEx?.weight ?? (Number(e?.sets?.[0]?.weightKg) || undefined),
-          reps: plannedEx?.reps,
-          rir: plannedEx?.rir,
+          // Фактический вес/повторы последнего подхода важнее плана: иначе пульт
+          // «сбрасывал» рабочий вес и в зале читался неверный снаряд.
+          weight: lastWeight > 0 ? lastWeight : plannedEx?.weight,
+          reps: lastReps > 0 ? lastReps : plannedEx?.reps,
+          rir:
+            last?.rirMissing === true ? undefined : Number.isFinite(lastRir) && lastRir >= 0 ? lastRir : plannedEx?.rir,
         };
       });
       // Плановые подходы — только по упражнениям живой сессии: прогресс не должен

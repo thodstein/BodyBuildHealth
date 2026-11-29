@@ -32,18 +32,26 @@ public class WidgetDayPickerActivity extends Activity {
     /** Сколько дней показываем за раз: окно вокруг текущего дня, а не первые N. */
     private static final int MAX_DAYS = 6;
 
+    private int planDays = 0;
+    private int current = -1;
+    private int windowStart = 0;
+    private JSONArray labels = null;
+    private LinearLayout list;
+    private TextView hint;
+    private TextView prev;
+    private TextView next;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_widget_day_picker);
 
-        final LinearLayout list = findViewById(R.id.w_dp_list);
-        TextView hint = findViewById(R.id.w_dp_hint);
+        list = findViewById(R.id.w_dp_list);
+        hint = findViewById(R.id.w_dp_hint);
         TextView cancel = findViewById(R.id.w_dp_cancel);
+        prev = findViewById(R.id.w_dp_prev);
+        next = findViewById(R.id.w_dp_next);
 
-        int planDays = 0;
-        int current = -1;
-        JSONArray labels = null;
         try {
             JSONObject d = WidgetStore.getJson(this, WidgetStore.KEY_WORKOUT);
             planDays = Math.max(0, d.optInt("planDays", 0));
@@ -57,27 +65,52 @@ public class WidgetDayPickerActivity extends Activity {
 
         if (planDays <= 0) {
             hint.setText("План не найден — откройте Тренировку");
+            prev.setVisibility(View.GONE);
+            next.setVisibility(View.GONE);
         } else {
             // Окно вокруг текущего дня: в 12-недельном цикле planDays=48, и «первые
             // 6» не давали добраться до текущей недели. current может быть вне
             // диапазона (битый снапшот) — тогда показываем начало.
             int cur = current >= 0 && current < planDays ? current : 0;
-            int start = 0;
+            windowStart = 0;
             if (planDays > MAX_DAYS) {
-                start = Math.max(0, Math.min(planDays - MAX_DAYS, cur - MAX_DAYS / 2));
+                windowStart = Math.max(0, Math.min(planDays - MAX_DAYS, cur - MAX_DAYS / 2));
             }
-            int end = Math.min(planDays, start + MAX_DAYS);
-            if (start > 0 || end < planDays) {
-                hint.setText("Дни " + (start + 1) + "–" + end + " из " + planDays);
-            } else {
-                hint.setText("Тренировка начнётся с выбранного дня");
-            }
-            for (int i = start; i < end; i++) {
-                list.addView(dayButton(i, i == current, dayLabelOf(labels, i)));
-            }
+            renderWindow();
         }
 
+        prev.setOnClickListener(v -> {
+            windowStart = Math.max(0, windowStart - MAX_DAYS);
+            renderWindow();
+        });
+        next.setOnClickListener(v -> {
+            windowStart = Math.min(maxStart(), windowStart + MAX_DAYS);
+            renderWindow();
+        });
         cancel.setOnClickListener(v -> finish());
+    }
+
+    private int maxStart() {
+        return Math.max(0, planDays - MAX_DAYS);
+    }
+
+    /** Перерисовать окно дней и состояние ‹ ›. */
+    private void renderWindow() {
+        list.removeAllViews();
+        int start = Math.max(0, Math.min(maxStart(), windowStart));
+        int end = Math.min(planDays, start + MAX_DAYS);
+        if (start > 0 || end < planDays) {
+            hint.setText("Дни " + (start + 1) + "–" + end + " из " + planDays);
+        } else {
+            hint.setText("Тренировка начнётся с выбранного дня");
+        }
+        for (int i = start; i < end; i++) {
+            list.addView(dayButton(i, i == current, dayLabelOf(labels, i)));
+        }
+        prev.setEnabled(start > 0);
+        prev.setAlpha(start > 0 ? 1f : 0.4f);
+        next.setEnabled(end < planDays);
+        next.setAlpha(end < planDays ? 1f : 0.4f);
     }
 
     /** Подпись дня из снапшота: пустая или короткий массив — прежний «День N». */

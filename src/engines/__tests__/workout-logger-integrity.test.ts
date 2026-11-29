@@ -8,7 +8,14 @@
  *  - первый подход в истории не является PR «по определению».
  */
 import { beforeEach, describe, expect, it } from 'vitest';
-import { addExerciseToSession, finishSession, loadSessions, logSet, startSession } from '../workout-logger.engine';
+import {
+  addExerciseToSession,
+  finishSession,
+  finishSessionWithSave,
+  loadSessions,
+  logSet,
+  startSession,
+} from '../workout-logger.engine';
 
 const fresh = () =>
   addExerciseToSession(startSession('Upper', 1), {

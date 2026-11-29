@@ -249,6 +249,19 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             JSONObject d = WidgetStore.getJson(context, WidgetStore.KEY_WORKOUT);
             d.put("live", true);
             d.put("startedAt", new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date()));
+            // Новая тренировка не наследует прогресс/тоннаж прошлой: иначе до синка
+            // виджет показывал «12/12» и 100% под новым стартом.
+            d.put("setsDone", 0);
+            d.put("volumeKg", 0);
+            d.put("progress", 0);
+            JSONArray exs = d.optJSONArray("exercises");
+            if (exs != null) {
+                for (int i = 0; i < exs.length(); i++) {
+                    JSONObject ex = exs.optJSONObject(i);
+                    if (ex != null) ex.put("done", 0);
+                }
+                d.put("exercises", exs);
+            }
             String title = d.optString("title", "");
             if (!title.startsWith("● ")) d.put("title", "● " + title.replace("✓ ", "").trim());
             WidgetStore.putJson(context, WidgetStore.KEY_WORKOUT, d);

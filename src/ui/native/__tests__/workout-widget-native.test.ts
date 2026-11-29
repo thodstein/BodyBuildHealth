@@ -335,6 +335,12 @@ describe('выбор дня плана с виджета «Проведение�
     expect(activity).toContain('android:theme="@style/WidgetQuickAddTheme"');
     expectTapTarget(widget, 'w_wo_day');
     expectTapTarget(layout, 'w_dp_cancel');
+    expectTapTarget(layout, 'w_dp_prev');
+    expectTapTarget(layout, 'w_dp_next');
+    // Дальние дни доступны листанием, а не только окном вокруг текущего.
+    expect(picker).toContain('w_dp_prev');
+    expect(picker).toContain('w_dp_next');
+    expect(picker).toContain('renderWindow');
   });
 });
 

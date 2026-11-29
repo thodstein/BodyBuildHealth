@@ -22,7 +22,7 @@ import {
   saveActiveSession,
   startSession,
 } from '../../../../engines/workout-logger.engine';
-import { ACTIVE_PLAN_DAY_KEY, readActivePlanDay } from '../../../../core/active-plan-day';
+import { ACTIVE_PLAN_DAY_KEY, readActivePlanDay, writeActivePlanDay } from '../../../../core/active-plan-day';
 import * as widgetSync from '../../../native/widget-sync';
 import * as nativeBridge from '../../../../core/native-bridge';
 
@@ -430,7 +430,7 @@ describe('SessionPlayer — точный день живой сессии', () =
     unmount();
   });
 
-  it('продолжение пишет текущий день плеера для той же сессии', () => {
+  it('продолжение сохраняет день САМОЙ сессии, а не текущий день плеера', () => {
     // Сохранённая сегодня сессия с подходом: карточка «Продолжить» активна.
     let saved = startSession('Сохранённая', 1);
     saved = addExerciseToSession(saved, {
@@ -441,6 +441,8 @@ describe('SessionPlayer — точный день живой сессии', () =
     });
     saved = logSet(saved, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
     expect(saveActiveSession(saved, 1)).toBe(true);
+    // Сессию начали на дне 0 (жим), а плеер открыт на дне 1 (присед).
+    writeActivePlanDay(saved.sessionId, 0, saved.date);
 
     const { container, unmount } = render(
       <SessionPlayer days={twoDays()} weekNumber={1} focus="BB" initialDayIndex={1} />,
@@ -448,7 +450,12 @@ describe('SessionPlayer — точный день живой сессии', () =
     fireEvent.click(container.querySelector('[data-act="resume-go"]') as HTMLElement);
 
     expect(loadActiveSession()?.sessionId).toBe(saved.sessionId);
-    expect(readActivePlanDay(saved.sessionId)?.dayIndex).toBe(1);
+    // День не переписан выбором вкладки; подход остался у своего упражнения.
+    expect(readActivePlanDay(saved.sessionId)?.dayIndex).toBe(0);
+    const active = loadActiveSession()!;
+    expect(active.exercises[0].exerciseName).toBe('Жим штанги лёжа');
+    expect(active.exercises[0].sets).toHaveLength(1);
+    expect(active.exercises[0].sets[0].weightKg).toBe(80);
     unmount();
   });
 

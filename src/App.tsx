@@ -29,7 +29,7 @@ import { HeroImg } from './ui/HeroImg';
  * переключение вкладок было мгновенным. В веб/TG прогреваем только при
  * наведении/тапе на вкладку (не тянем мегабайты на мобильном трафике). */
 function lazyScreen(loader: () => Promise<any>, name: string) {
-  return React.lazy(() => loader().then(m => ({ default: (m as Record<string, React.ComponentType<any>>)[name] })));
+  return React.lazy(() => loader().then((m) => ({ default: (m as Record<string, React.ComponentType<any>>)[name] })));
 }
 
 const SCREEN_LOADERS = {
@@ -100,17 +100,42 @@ function NativeAppLock({ onUnlocked }: { onUnlocked: () => void }) {
     <div
       role="alertdialog"
       aria-label="Приложение заблокировано"
-      style={{ position: 'fixed', inset: 0, zIndex: 5000, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14, padding: 24, background: '#050b16', textAlign: 'center' }}
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 5000,
+        display: 'flex',
+        flexDirection: 'column',
+        alignItems: 'center',
+        justifyContent: 'center',
+        gap: 14,
+        padding: 24,
+        background: '#050b16',
+        textAlign: 'center',
+      }}
     >
       <div style={{ fontSize: 52 }}>🔒</div>
-      <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', letterSpacing: -0.5 }}>Health Engine заблокирован</div>
+      <div style={{ fontSize: 20, fontWeight: 900, color: '#fff', letterSpacing: -0.5 }}>
+        Health Engine заблокирован
+      </div>
       <div style={{ fontSize: 12, color: 'rgba(226,236,255,0.65)', maxWidth: 300, lineHeight: 1.5 }}>
         Подтвердите личность отпечатком или лицом, чтобы продолжить
       </div>
       <button
         onClick={unlock}
         disabled={busy}
-        style={{ padding: '14px 28px', borderRadius: 16, border: 'none', cursor: 'pointer', fontSize: 15, fontWeight: 800, color: 'var(--accent-contrast, #0a1a08)', background: 'var(--accent-gradient)', minHeight: 52, minWidth: 220 }}
+        style={{
+          padding: '14px 28px',
+          borderRadius: 16,
+          border: 'none',
+          cursor: 'pointer',
+          fontSize: 15,
+          fontWeight: 800,
+          color: 'var(--accent-contrast, #0a1a08)',
+          background: 'var(--accent-gradient)',
+          minHeight: 52,
+          minWidth: 220,
+        }}
       >
         {busy ? 'Ждите…' : '🖐️ Разблокировать'}
       </button>
@@ -119,7 +144,8 @@ function NativeAppLock({ onUnlocked }: { onUnlocked: () => void }) {
   );
 }
 
-type Tab = 'home' | 'pharma' | 'training' | 'labs' | 'risks' | 'support' | 'nutrition' | 'profile' | 'articles' | 'marketplace';
+type Tab =
+  'home' | 'pharma' | 'training' | 'labs' | 'risks' | 'support' | 'nutrition' | 'profile' | 'articles' | 'marketplace';
 
 const KNOWN_TABS: readonly Tab[] = [
   'home',
@@ -147,23 +173,149 @@ function restoredStart(): { tab: Tab; subTab: string | null } {
 
 // NavTarget — куда переходить внутри блока.
 // subTab — конкретный раздел/дневник внутри блока (например, 'diary' в NutritionScreen).
-interface NavTarget { tab: Tab; subTab?: string; }
+interface NavTarget {
+  tab: Tab;
+  subTab?: string;
+}
 
 // Bottom nav: 7 primary tabs
 const PRIMARY_NAV: { id: Tab; label: string; icon: React.ReactNode }[] = [
-  { id: 'home', label: 'Главная', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg> },
-  { id: 'training', label: 'Тренинг', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M18 4l3 3-6 6-5-5-6 6-3-3"/><circle cx="8" cy="8" r="2"/><path d="M14 2v4"/><path d="M10 22v-8"/></svg> },
-  { id: 'nutrition', label: 'Питание', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 2v20"/><path d="M2 12h20"/><path d="M4.93 4.93l14.14 14.14"/><path d="M19.07 4.93L4.93 19.07"/></svg> },
-  { id: 'labs', label: 'Анализы', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M9 3h6v7l5 8H4l5-8V3z"/><line x1="9" y1="3" x2="15" y2="3"/></svg> },
-  { id: 'risks', label: 'Риски', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg> },
-  { id: 'pharma', label: 'Фарма', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg> },
-  { id: 'support', label: 'БАДы', icon: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></svg> },
+  {
+    id: 'home',
+    label: 'Главная',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />
+        <polyline points="9 22 9 12 15 12 15 22" />
+      </svg>
+    ),
+  },
+  {
+    id: 'training',
+    label: 'Тренинг',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M18 4l3 3-6 6-5-5-6 6-3-3" />
+        <circle cx="8" cy="8" r="2" />
+        <path d="M14 2v4" />
+        <path d="M10 22v-8" />
+      </svg>
+    ),
+  },
+  {
+    id: 'nutrition',
+    label: 'Питание',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M12 2v20" />
+        <path d="M2 12h20" />
+        <path d="M4.93 4.93l14.14 14.14" />
+        <path d="M19.07 4.93L4.93 19.07" />
+      </svg>
+    ),
+  },
+  {
+    id: 'labs',
+    label: 'Анализы',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M9 3h6v7l5 8H4l5-8V3z" />
+        <line x1="9" y1="3" x2="15" y2="3" />
+      </svg>
+    ),
+  },
+  {
+    id: 'risks',
+    label: 'Риски',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+        <line x1="12" y1="9" x2="12" y2="13" />
+        <line x1="12" y1="17" x2="12.01" y2="17" />
+      </svg>
+    ),
+  },
+  {
+    id: 'pharma',
+    label: 'Фарма',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
+      </svg>
+    ),
+  },
+  {
+    id: 'support',
+    label: 'БАДы',
+    icon: (
+      <svg
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+        <path d="M9 12l2 2 4-4" />
+      </svg>
+    ),
+  },
 ];
 
 function DarkBg() {
   return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 0, overflow: 'hidden', pointerEvents: 'none' }}>
-      <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(ellipse at 70% 50%, rgba(0,230,138,0.04) 0%, transparent 60%)' }} />
+      <div
+        style={{
+          position: 'absolute',
+          inset: 0,
+          background: 'radial-gradient(ellipse at 70% 50%, rgba(0,230,138,0.04) 0%, transparent 60%)',
+        }}
+      />
     </div>
   );
 }
@@ -172,32 +324,32 @@ function DarkBg() {
 // Экспортирована для тестов диплинков: каждая цель кнопок профиля обязана
 // указывать tab + subTab конкретного раздела, а не главную страницу блока.
 export const NAV_TARGETS: Record<string, NavTarget> = {
-  'dashboard': { tab: 'home' },
-  'pharma': { tab: 'pharma' },
-  'support': { tab: 'support' },
+  dashboard: { tab: 'home' },
+  pharma: { tab: 'pharma' },
+  support: { tab: 'support' },
   'support-women': { tab: 'support', subTab: 'women' },
-  'training': { tab: 'training' },
-  'labs': { tab: 'labs' },
-  'risks': { tab: 'risks' },
-  'nutrition': { tab: 'nutrition' },
-  'calendar': { tab: 'profile', subTab: 'planner' },
-  'profile': { tab: 'profile' },
-  'course': { tab: 'training' },
-  'plan': { tab: 'training' },
-  'substances': { tab: 'support' },
-  'peptides': { tab: 'support' },
-  'predictive': { tab: 'home' },
-  'marketplace': { tab: 'marketplace' },
-  'articles': { tab: 'articles' },
-  'assistant': { tab: 'home' },
-  'gamification': { tab: 'home' },
+  training: { tab: 'training' },
+  labs: { tab: 'labs' },
+  risks: { tab: 'risks' },
+  nutrition: { tab: 'nutrition' },
+  calendar: { tab: 'profile', subTab: 'planner' },
+  profile: { tab: 'profile' },
+  course: { tab: 'training' },
+  plan: { tab: 'training' },
+  substances: { tab: 'support' },
+  peptides: { tab: 'support' },
+  predictive: { tab: 'home' },
+  marketplace: { tab: 'marketplace' },
+  articles: { tab: 'articles' },
+  assistant: { tab: 'home' },
+  gamification: { tab: 'home' },
   'fertility-pct': { tab: 'support' },
   'role-management': { tab: 'profile' },
-  'recovery': { tab: 'training' },
-  'wellness': { tab: 'training' },
-  'performance': { tab: 'pharma' },
-  'bloodwork': { tab: 'labs' },
-  'toolkit': { tab: 'training' },
+  recovery: { tab: 'training' },
+  wellness: { tab: 'training' },
+  performance: { tab: 'pharma' },
+  bloodwork: { tab: 'labs' },
+  toolkit: { tab: 'training' },
   'training-tools': { tab: 'training' },
 
   // Дневники в других блоках — открываем конкретный sub-раздел
@@ -205,7 +357,7 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   'workout-log': { tab: 'training', subTab: 'diary' },
   'pharma-course': { tab: 'pharma', subTab: 'course' },
   'support-diary': { tab: 'support', subTab: 'diary' },
-  'symptoms': { tab: 'support', subTab: 'symptoms' },
+  symptoms: { tab: 'support', subTab: 'symptoms' },
   'labs-diary': { tab: 'labs', subTab: 'diary' },
 
   // Отчёты
@@ -218,10 +370,10 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   'custom-report': { tab: 'profile', subTab: 'custom-report' },
   'profile-reports': { tab: 'profile', subTab: 'reports' },
   // Режим тренера и его инструменты (общий слой профиля)
-  'coach': { tab: 'profile', subTab: 'coach' },
+  coach: { tab: 'profile', subTab: 'coach' },
   'coach-mode': { tab: 'profile', subTab: 'coach' },
-  'notes': { tab: 'profile', subTab: 'notes' },
-  'planner': { tab: 'profile', subTab: 'planner' },
+  notes: { tab: 'profile', subTab: 'notes' },
+  planner: { tab: 'profile', subTab: 'planner' },
   'athlete-log': { tab: 'profile', subTab: 'log' },
   'coach-log': { tab: 'profile', subTab: 'log' },
 
@@ -275,7 +427,9 @@ export default function App() {
     rememberScreen(tab, subTab);
   }, [tab, subTab]);
 
-  useEffect(() => { registry.init().then(() => setInitialized(true)); }, []);
+  useEffect(() => {
+    registry.init().then(() => setInitialized(true));
+  }, []);
 
   // АПК: ассеты локальные — в простое прогреваем чанки экранов, чтобы
   // переключение вкладок не показывало «Загрузка...». В веб/TG не греем
@@ -288,7 +442,7 @@ export default function App() {
     // секунды посреди чужой вкладки. Они грузятся по тапу (там ожидание
     // пользователь ждёт осознанно). «Тренинг» после сплита — 106 КБ, его греем.
     const skip: LazyTab[] = ['support', 'nutrition'];
-    const order = (Object.keys(SCREEN_LOADERS) as LazyTab[]).filter(t => t !== tab && skip.indexOf(t) < 0);
+    const order = (Object.keys(SCREEN_LOADERS) as LazyTab[]).filter((t) => t !== tab && skip.indexOf(t) < 0);
     let i = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const tick = () => {
@@ -298,7 +452,9 @@ export default function App() {
       timer = setTimeout(tick, 500);
     };
     timer = setTimeout(tick, 1200);
-    return () => { if (timer) clearTimeout(timer); };
+    return () => {
+      if (timer) clearTimeout(timer);
+    };
   }, [initialized, tab]);
 
   useEffect(() => {
@@ -357,7 +513,11 @@ export default function App() {
           }
         };
         if (typeof tg.BackButton.onClick === 'function') tg.BackButton.onClick(handler);
-        return () => { try { if (typeof tg.BackButton.offClick === 'function') tg.BackButton.offClick(handler); } catch {} };
+        return () => {
+          try {
+            if (typeof tg.BackButton.offClick === 'function') tg.BackButton.offClick(handler);
+          } catch {}
+        };
       }
     } catch (e) {
       console.warn('[App] BackButton init failed:', e);
@@ -384,47 +544,62 @@ export default function App() {
       return false; // на главной — свернуть приложение штатно
     }).then((fn) => {
       if (cancelled) {
-        try { fn(); } catch { /* ignore */ }
+        try {
+          fn();
+        } catch {
+          /* ignore */
+        }
         return;
       }
       off = fn;
     });
     return () => {
       cancelled = true;
-      try { off?.(); } catch { /* ignore */ }
-    };
-  }, [initialized]);
-
-  const go = useCallback((t: Tab, st: string | null = null) => {
-    // Чанк экрана тянем заранее: к моменту рендера он уже в памяти.
-    prefetchScreen(t);
-    // Нижний дашборд: тап по разделу без subTab — всегда возврат на главную
-    // раздела. SupportScreen персистит позицию в he_sup_nav_v1 и при ремаунте
-    // восстанавливает глубокий каталог — чистим ключ, иначе кнопка «БАДы»
-    // никогда не возвращает на hero.
-    if (t === 'support' && st == null) {
-      try { localStorage.removeItem('he_sup_nav_v1'); } catch { /* ignore */ }
-    }
-    // Тактильный отклик — ТОЛЬКО APK. В Telegram ветка не выполняется вообще.
-    if (isNativeApp() && tab !== t) {
       try {
-        void haptics('light');
+        off?.();
       } catch {
         /* ignore */
       }
-    }
-    // Повторный переход в тот же экран (в т.ч. из профиля в уже открытый блок)
-    // тоже пересобирает экран: screenKey в key гарантирует remount и отработку
-    // initialSubTab (дневник/отчёт откроются сразу, а не останутся на hero).
-    if (tab === t) {
-      setScreenKey(k => k + 1);
-    } else {
-      setTab(t);
-    }
-    setSubTab(st);
-    if (mainRef.current) mainRef.current.scrollTop = 0;
-    window.scrollTo(0, 0);
-  }, [tab]);
+    };
+  }, [initialized]);
+
+  const go = useCallback(
+    (t: Tab, st: string | null = null) => {
+      // Чанк экрана тянем заранее: к моменту рендера он уже в памяти.
+      prefetchScreen(t);
+      // Нижний дашборд: тап по разделу без subTab — всегда возврат на главную
+      // раздела. SupportScreen персистит позицию в he_sup_nav_v1 и при ремаунте
+      // восстанавливает глубокий каталог — чистим ключ, иначе кнопка «БАДы»
+      // никогда не возвращает на hero.
+      if (t === 'support' && st == null) {
+        try {
+          localStorage.removeItem('he_sup_nav_v1');
+        } catch {
+          /* ignore */
+        }
+      }
+      // Тактильный отклик — ТОЛЬКО APK. В Telegram ветка не выполняется вообще.
+      if (isNativeApp() && tab !== t) {
+        try {
+          void haptics('light');
+        } catch {
+          /* ignore */
+        }
+      }
+      // Повторный переход в тот же экран (в т.ч. из профиля в уже открытый блок)
+      // тоже пересобирает экран: screenKey в key гарантирует remount и отработку
+      // initialSubTab (дневник/отчёт откроются сразу, а не останутся на hero).
+      if (tab === t) {
+        setScreenKey((k) => k + 1);
+      } else {
+        setTab(t);
+      }
+      setSubTab(st);
+      if (mainRef.current) mainRef.current.scrollTop = 0;
+      window.scrollTo(0, 0);
+    },
+    [tab],
+  );
 
   // Свайпы между вкладками — ТОЛЬКО APK (порядок PRIMARY_NAV, с анимацией).
   // В Telegram ветка не монтируется вообще.
@@ -435,7 +610,7 @@ export default function App() {
     return () => window.clearTimeout(t);
   }, [slideDir, tab, screenKey]);
   const swipeTo = (dir: 'left' | 'right') => {
-    const ids = PRIMARY_NAV.map(i => i.id);
+    const ids = PRIMARY_NAV.map((i) => i.id);
     const idx = ids.indexOf(tab);
     if (idx < 0) return;
     const next = dir === 'left' ? ids[(idx + 1) % ids.length] : ids[(idx - 1 + ids.length) % ids.length];
@@ -450,10 +625,13 @@ export default function App() {
 
   // handleNavigate: каждая цель указывает tab + subTab (конкретный дневник/отчёт).
   // subTab пробрасывается в конкретный экран через props.
-  const handleNavigate = useCallback((screen: string) => {
-    const target = NAV_TARGETS[screen] || { tab: 'home' as Tab };
-    go(target.tab, target.subTab ?? null);
-  }, [go]);
+  const handleNavigate = useCallback(
+    (screen: string) => {
+      const target = NAV_TARGETS[screen] || { tab: 'home' as Tab };
+      go(target.tab, target.subTab ?? null);
+    },
+    [go],
+  );
 
   // APK: виджеты должны получать свежие данные при любом возврате в приложение,
   // а не только когда открыта Главная. Иначе тап по виджету «просто открывает
@@ -583,10 +761,16 @@ export default function App() {
       if (document.visibilityState === 'visible') void applyTarget();
     };
     void applyTarget();
+    // `onNewIntent` (день ▾/строка виджета при уже открытом приложении) не меняет
+    // видимость WebView, поэтому ловим one-shot target коротким опросом.
+    const poll = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void applyTarget();
+    }, 3000);
     document.addEventListener('visibilitychange', onVisible);
     window.addEventListener('focus', onVisible);
     return () => {
       alive = false;
+      window.clearInterval(poll);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('focus', onVisible);
     };
@@ -602,7 +786,11 @@ export default function App() {
         const param = typeof tgParam === 'string' && tgParam ? tgParam : hash?.[1];
         if (!param) return;
         const cycleId = decodeURIComponent(param.replace(/^pl-plan-/, ''));
-        try { sessionStorage.setItem('he_pl_deeplink_cycle', cycleId); } catch { /* ignore */ }
+        try {
+          sessionStorage.setItem('he_pl_deeplink_cycle', cycleId);
+        } catch {
+          /* ignore */
+        }
         go('training', `pl-plan:${cycleId}`);
       } catch (e) {
         console.warn('[App] deep-link failed:', e);
@@ -624,7 +812,10 @@ export default function App() {
         const b64 = m[2];
         const mime: Record<string, string> = {
           xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-          pdf: 'application/pdf', csv: 'text/csv', json: 'application/json', txt: 'text/plain',
+          pdf: 'application/pdf',
+          csv: 'text/csv',
+          json: 'application/json',
+          txt: 'text/plain',
         };
         const bin = atob(b64);
         const bytes = new Uint8Array(bin.length);
@@ -639,7 +830,13 @@ export default function App() {
         document.body.appendChild(a);
         a.click();
         a.remove();
-        setTimeout(() => { try { URL.revokeObjectURL(url); } catch { /* ignore */ } }, 500);
+        setTimeout(() => {
+          try {
+            URL.revokeObjectURL(url);
+          } catch {
+            /* ignore */
+          }
+        }, 500);
         window.history.replaceState(null, '', window.location.pathname + window.location.search);
       } catch (e) {
         console.warn('[App] auto-download failed:', e);
@@ -658,17 +855,32 @@ export default function App() {
     const key = `screen-${tab}-${subTab || 'main'}-${screenKey}`;
     const content = (() => {
       switch (tab) {
-        case 'home': return <DashboardScreen key={key} onNavigate={handleNavigate} />;
-        case 'pharma': return <PharmaScreen key={key} initialSubTab={subTab || undefined} />;
-        case 'support': return <SupportScreen key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
-        case 'training': return <TrainingScreen key={key} initialSubTab={subTab || undefined} />;
-        case 'labs': return <InfoErrorBoundary label="Лаборатория"><LabsScreen key={key} initialSubTab={subTab || undefined} /></InfoErrorBoundary>;
-        case 'risks': return <RiskScreen key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
-        case 'nutrition': return <NutritionScreen key={key} initialSubTab={subTab || undefined} />;
-        case 'marketplace': return <MarketplaceScreen key={key} />;
-        case 'profile': return <ProfileScreen_v2 key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
-        case 'articles': return <ArticlesScreen key={key} />;
-        default: return <DashboardScreen key={key} onNavigate={handleNavigate} />;
+        case 'home':
+          return <DashboardScreen key={key} onNavigate={handleNavigate} />;
+        case 'pharma':
+          return <PharmaScreen key={key} initialSubTab={subTab || undefined} />;
+        case 'support':
+          return <SupportScreen key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
+        case 'training':
+          return <TrainingScreen key={key} initialSubTab={subTab || undefined} />;
+        case 'labs':
+          return (
+            <InfoErrorBoundary label="Лаборатория">
+              <LabsScreen key={key} initialSubTab={subTab || undefined} />
+            </InfoErrorBoundary>
+          );
+        case 'risks':
+          return <RiskScreen key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
+        case 'nutrition':
+          return <NutritionScreen key={key} initialSubTab={subTab || undefined} />;
+        case 'marketplace':
+          return <MarketplaceScreen key={key} />;
+        case 'profile':
+          return <ProfileScreen_v2 key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
+        case 'articles':
+          return <ArticlesScreen key={key} />;
+        default:
+          return <DashboardScreen key={key} onNavigate={handleNavigate} />;
       }
     })();
     // Ленивый экран может отдать чанк не сразу — показываем тот же скелет,
@@ -677,11 +889,46 @@ export default function App() {
   };
 
   return (
-    <div className="app" >
+    <div className="app">
       <DarkBg />
-      <main ref={mainRef} style={{ position: 'relative', zIndex: 1, flex: 1, overflow: 'hidden', display: 'flex', flexDirection: 'column', minHeight: 0 }}>
-        <HeroImg webp="/bg-profile.webp" src="/bg-profile.png" alt="" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'fill', zIndex:0, pointerEvents:'none', opacity:0.3 }} />
-<div className={slideDir ? `tab-slide-${slideDir}` : undefined} style={{ position:'relative', zIndex:1, flex:1, display:'flex', flexDirection:'column', overflow:'hidden' }}>
+      <main
+        ref={mainRef}
+        style={{
+          position: 'relative',
+          zIndex: 1,
+          flex: 1,
+          overflow: 'hidden',
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: 0,
+        }}
+      >
+        <HeroImg
+          webp="/bg-profile.webp"
+          src="/bg-profile.png"
+          alt=""
+          style={{
+            position: 'absolute',
+            inset: 0,
+            width: '100%',
+            height: '100%',
+            objectFit: 'fill',
+            zIndex: 0,
+            pointerEvents: 'none',
+            opacity: 0.3,
+          }}
+        />
+        <div
+          className={slideDir ? `tab-slide-${slideDir}` : undefined}
+          style={{
+            position: 'relative',
+            zIndex: 1,
+            flex: 1,
+            display: 'flex',
+            flexDirection: 'column',
+            overflow: 'hidden',
+          }}
+        >
           {/* Sync + locale toggles (top-right) */}
           <div style={{ position: 'absolute', top: 8, right: 8, zIndex: 1000, display: 'flex', gap: 6 }}>
             <KvSyncButton />
@@ -714,24 +961,19 @@ export default function App() {
       <KvUpdateBanner />
       {appLocked && <NativeAppLock onUnlocked={() => setAppLocked(false)} />}
       {/* FAB быстрой записи — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
-      {isNativeApp() && !appLocked && initialized && (
-        <NativeFab onQuickLog={() => go('training', 'diary')} />
-      )}
+      {isNativeApp() && !appLocked && initialized && <NativeFab onQuickLog={() => go('training', 'diary')} />}
       {/* Офлайн-пилюля — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
       {isNativeApp() && !appLocked && initialized && <NativeOfflinePill />}
       {/* Режим тренера: угловая кнопка «в свой профиль» — пока режим включён.
           На самой вкладке тренера (и на hero профиля) она не нужна. */}
       {!appLocked && initialized && (
         <CoachCornerButton
-          hidden={
-            tab === 'profile' &&
-            (subTab == null || ['coach', 'log', 'notes', 'planner'].includes(subTab))
-          }
+          hidden={tab === 'profile' && (subTab == null || ['coach', 'log', 'notes', 'planner'].includes(subTab))}
           onOpenCoach={() => go('profile', 'coach')}
         />
       )}
       <nav className="tabs" aria-label="Основная навигация">
-        {PRIMARY_NAV.map(item => (
+        {PRIMARY_NAV.map((item) => (
           <button
             key={item.id}
             data-tab={item.id}

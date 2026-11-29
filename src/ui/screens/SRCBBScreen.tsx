@@ -117,7 +117,7 @@ import {
   plExportRows,
 } from './SRCBBScreen_parts/pl-export';
 import { periodLabelRu, directionLabelRu } from '../../data/lms-cycles/period-labels';
-import { loadSessions } from '../../engines/workout-logger.engine';
+import { loadSessions, loadActiveSession } from '../../engines/workout-logger.engine';
 import { ruCount, RU_BLOCKS, RU_EXERCISES, RU_SETS, RU_WEEKS } from '../../engines/ru-plural';
 
 const getTempo = (exerciseName: string, goal: string, isMainLift: boolean): RepTempoOutput => {
@@ -2698,18 +2698,25 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   useEffect(() => {
     if (playerDays.length > 0) {
       try {
-        localStorage.setItem(
-          'he_pl_runtime',
-          JSON.stringify({
-            days: playerDays,
-            focus: runFocus,
-            week: mainTab === 'bb' ? bbWeekSel : srcWeek,
-            track: mainTab,
-            // Зеркальная запись при монтировании/перерисовке не должна сдвигать
-            // якорь уже отправленного плана: тот же массив дней — прежний startDate.
-            startDate: anchorForWrite(readPlRuntime(), playerDays),
-          }),
-        );
+        const payload = {
+          days: playerDays,
+          focus: runFocus,
+          week: mainTab === 'bb' ? bbWeekSel : srcWeek,
+          track: mainTab,
+          // Зеркальная запись при монтировании/перерисовке не должна сдвигать
+          // якорь уже отправленного плана: тот же массив дней — прежний startDate.
+          startDate: anchorForWrite(readPlRuntime(), playerDays),
+        };
+        // План не переписываем под идущей сессией: иначе смена недели/трека в
+        // конструкторе меняет день под живыми подходами. Откладываем до финиша.
+        const live = loadActiveSession();
+        const liveHasSets = !!live && (live.exercises || []).some((ex) => (ex.sets || []).length > 0);
+        if (liveHasSets) {
+          localStorage.setItem('he_pl_runtime_pending', JSON.stringify(payload));
+          return;
+        }
+        localStorage.setItem('he_pl_runtime', JSON.stringify(payload));
+        localStorage.removeItem('he_pl_runtime_pending');
         // Своё окно `storage`-событие не получает: без сигнала календарь и плеер
         // держали старый план до перемонтирования.
         notifyPlRuntimeSaved();
@@ -2718,6 +2725,30 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       }
     }
   }, [playerDays, runFocus, srcWeek, mainTab]);
+
+  // Отложенный план применяем после финиша/закрытия сессии, когда живой сессии
+  // с подходами больше нет. Иначе изменения конструктора терялись бы до перезапуска.
+  useEffect(() => {
+    const flush = () => {
+      try {
+        const pending = localStorage.getItem('he_pl_runtime_pending');
+        if (!pending) return;
+        const live = loadActiveSession();
+        if (live && (live.exercises || []).some((ex) => (ex.sets || []).length > 0)) return;
+        localStorage.setItem('he_pl_runtime', pending);
+        localStorage.removeItem('he_pl_runtime_pending');
+        notifyPlRuntimeSaved();
+      } catch {
+        /* ignore */
+      }
+    };
+    window.addEventListener('he-workout-finished', flush);
+    window.addEventListener('he-workout-close', flush);
+    return () => {
+      window.removeEventListener('he-workout-finished', flush);
+      window.removeEventListener('he-workout-close', flush);
+    };
+  }, []);
 
   // V7: прогресс 1ПМ из дневника тренировок (StrengthDiary), Epley-оценка из реальных подходов
   const [strengthLogs, setStrengthLogs] = useState<any[]>([]);

@@ -329,4 +329,22 @@ describe('SessionPlayer — разминочный активатор не сд�
     expect(third.container.querySelector('[data-session="rest-strip"]')).toBeNull();
     third.unmount();
   });
+
+  it('после split-замены шапка считает и подходы под плановым именем', () => {
+    const { container, unmount } = render(<SessionPlayer days={[dayWithActivator()]} weekNumber={1} focus="BB" />);
+    startMain(container);
+    // Два подхода «Жима» (из трёх рабочих).
+    fireEvent.click(btn(container, 'OK')!);
+    fireEvent.click(btn(container, 'OK')!);
+    fireEvent.click(container.querySelector('[data-act="swap-exercise"]') as HTMLElement);
+    const option = Array.from(container.querySelectorAll('[data-act="swap-option"]')).find((b) =>
+      (b.textContent || '').includes('Жим гантелей лёжа'),
+    ) as HTMLElement | undefined;
+    expect(option).toBeTruthy();
+    fireEvent.click(option!);
+
+    // 2 записанных + 1 оставшийся; старые подходы не теряются из прогресса.
+    expect(container.textContent).toContain('2/3 подходов');
+    unmount();
+  });
 });

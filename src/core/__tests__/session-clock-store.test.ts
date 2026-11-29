@@ -56,6 +56,21 @@ describe('session-clock-store: пауза переживает перезапу�
     expect(elapsedFromSessionClock(clock, NOW)).toBe(600);
   });
 
+  it('простой после последнего heartbeat не начисляется', () => {
+    const started = NOW - 5 * 60_000;
+    writeSessionClock({
+      sessionId: SID,
+      baseSec: 300,
+      runningSince: started,
+      paused: false,
+      date: ISO,
+      now: started + 60_000,
+    });
+    const clock = readSessionClock(SID);
+    // Последний удар — через минуту; 6 часов без веба добавляют только 90 с запаса.
+    expect(elapsedFromSessionClock(clock, NOW + 6 * 60 * 60_000)).toBe(450);
+  });
+
   it('на паузе время после runningSince не идёт', () => {
     writeSessionClock({ sessionId: SID, baseSec: 600, runningSince: null, paused: true, date: ISO });
     const clock = readSessionClock(SID);

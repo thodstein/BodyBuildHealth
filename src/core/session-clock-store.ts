@@ -117,10 +117,12 @@ export function elapsedFromSessionClock(clock: PersistedSessionClock | null, now
   if (clock.paused || clock.runningSince == null) return Math.floor(base);
   // Отрезок добавляем, только если он начался сегодня: у вчерашней сессии
   // runningSince остался с прошлого дня, и `now - runningSince` — это ночь, а не
-  // тренировка. Для сессии, реально перешедшей полночь, следующая запись часов
-  // (на любом переходе) обновит runningSince и вернёт честный отсчёт.
+  // тренировка. Плюс не начисляем простой после последнего heartbeat: игрок
+  // пишет часы раз в минуту, поэтому 12 часов без веба не станут тренировкой.
   if (localIsoDate(new Date(clock.runningSince)) !== localIsoDate(new Date(now))) return Math.floor(base);
-  return Math.floor(base + Math.max(0, (now - clock.runningSince) / 1000));
+  const heartbeat = clock.savedAt > 0 ? clock.savedAt + 90_000 : 0;
+  const end = heartbeat > 0 && heartbeat < now ? heartbeat : now;
+  return Math.floor(base + Math.max(0, (end - clock.runningSince) / 1000));
 }
 
 /* ------------------------------------------------------------------ */

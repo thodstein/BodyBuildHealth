@@ -547,6 +547,10 @@ export function finishSessionWithSave(
     if (validStart && durationMin > 0) {
       const endTotal = startMin + durationMin;
       endTime = `${String(Math.floor((endTotal % 1440) / 60)).padStart(2, '0')}:${String(endTotal % 60).padStart(2, '0')}`;
+    } else if (validStart) {
+      // Нулевая длительность (retro-подход из очереди): конец = начало, а не
+      // «сейчас» — иначе запись вчерашней даты имела endTime сегодняшнего дня.
+      endTime = `${String(startParts[0]).padStart(2, '0')}:${String(startParts[1]).padStart(2, '0')}`;
     }
   } else durationMin = Math.min(durationMin, MAX_SESSION_DURATION_MIN);
   durationMin = Math.max(0, durationMin);

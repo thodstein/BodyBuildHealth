@@ -6,7 +6,7 @@
  */
 
 import { getProfile } from '../../core/profile-manager';
-import { isIsoDate, mondayOfIso } from '../../core/local-date';
+import { isIsoDate, localIsoDate, mondayOfIso } from '../../core/local-date';
 import { planDayWithSelection } from '../../core/plan-day-selection';
 import { clearActivePlanDay, readActivePlanDay, writeActivePlanDay } from '../../core/active-plan-day';
 import {
@@ -14,6 +14,7 @@ import {
   clearSessionClock,
   elapsedFromSessionClock,
   readSessionClock,
+  writeSessionClock,
 } from '../../core/session-clock-store';
 import { onPlRuntimeSaved, readPlRuntime, type PlRuntimeLike } from '../../core/pl-runtime-events';
 import {
@@ -181,8 +182,11 @@ export function collectTraining(): {
   // переключится на другой день, а «＋» запишет не то упражнение.
   const activeRaw = safe(() => loadActiveSession(), null);
   const activeSummary = activeRaw ? safe(() => summarizeActiveSession(activeRaw), null) : null;
+  // Старый пустой черновик не считается живым и не должен задавать день
+  // «Тренировке» (иначе два виджета показывали разные дни).
+  const activeForPlan = activeSummary ? activeRaw : null;
   const plan = safe(
-    () => (activeRaw ? resolveWorkoutPlanForSession(today, activeRaw) : resolveWorkoutPlan(today)),
+    () => (activeForPlan ? resolveWorkoutPlanForSession(today, activeForPlan) : resolveWorkoutPlan(today)),
     null,
   );
   // Неделю считаем по датам Пн–Вс: у сессий плеера/виджета `weekNumber` — номер
@@ -1252,15 +1256,33 @@ function planExerciseToSessionExercise(ex: PlanExercise) {
 }
 
 /** Живая сессия из плана: все упражнения дня уже внутри (подходов ещё нет). */
-function sessionFromPlan(plan: ResolvedWorkoutPlan | null): WorkoutSession {
-  const today = todayLocalISO();
-  // `weekNumber` в журнале — неделя ПЛАНА (1..N), не ISO-неделя года: ISO-фолбэк
-  // (≈47) ломал недельные корзины. Нет плана — честная 1.
+function sessionFromPlan(plan: ResolvedWorkoutPlan | null, startedAtMs?: number): WorkoutSession {
   let session = startSession(plan?.label || 'Тренировка', plan?.week || 1);
+  // Старт с виджета: дата/время — из метки элемента, а не момента открытия app.
+  if (Number.isFinite(Number(startedAtMs)) && Number(startedAtMs) > 0) {
+    const d = new Date(Number(startedAtMs));
+    session = {
+      ...session,
+      date: localIsoDate(d),
+      startTime: `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`,
+    };
+  }
   for (const ex of plan?.exercises ?? []) {
     session = addExerciseToSession(session, planExerciseToSessionExercise(ex));
   }
   return session;
+}
+
+/** Начало сессии (date+startTime, локально) в ms; 0 — битые поля. */
+function sessionStartMs(session: { date?: string; startTime?: string }): number {
+  const [y, m, d] = String(session?.date || '')
+    .split('-')
+    .map(Number);
+  const [hh, mm] = String(session?.startTime || '')
+    .split(':')
+    .map(Number);
+  if (![y, m, d, hh, mm].every((n) => Number.isFinite(n))) return 0;
+  return new Date(y, m - 1, d, hh, mm, 0, 0).getTime();
 }
 
 /** Дополнить сессию упражнениями плана, которых в ней ещё нет. */
@@ -1536,9 +1558,9 @@ function writeWidgetSetRetry(items: QueuedItem[]): void {
   if (!storage) return;
   try {
     if (items.length === 0) storage.removeItem(WIDGET_SET_RETRY_KEY);
-    // Держим свежие 50: при долгом отказе хранилища старые попытки уже неактуальны,
-    // а последние подходы — это текущая тренировка.
-    else storage.setItem(WIDGET_SET_RETRY_KEY, JSON.stringify(items.slice(-50)));
+    // Держим до 200 — столько же, сколько нативная очередь тренировки: иначе при
+    // долгом отказе хранилища ack уже снял бы элементы, а буфер молча терял старые.
+    else storage.setItem(WIDGET_SET_RETRY_KEY, JSON.stringify(items.slice(-200)));
   } catch {
     /* хранилище недоступно — повторять некуда, элемент останется только в памяти этого прохода */
   }
@@ -1862,9 +1884,17 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         if (!current) {
           // Явный старт: подходов ещё нет, но сессия уже идёт — пишем её, иначе тап
           // «Начать тренировку» с виджета немой (без подходов автосейв отказывает).
-          const started = sessionFromPlan(plan);
+          const started = sessionFromPlan(plan, Number(it.ts) > 0 ? Number(it.ts) : Date.now());
           if (saveActiveSession(started, plan?.plannedSets, { allowEmpty: true })) {
             if (plan) writeActivePlanDay(started.sessionId, plan.dayIndex, started.date);
+            // Часы от реального тапа: иначе финиш в том же дренаже даёт 0 минут.
+            writeSessionClock({
+              sessionId: started.sessionId,
+              baseSec: 0,
+              runningSince: Number(it.ts) > 0 ? Number(it.ts) : Date.now(),
+              paused: false,
+              date: started.date,
+            });
             workoutsStarted += 1;
           }
           void pushWorkoutWidget();
@@ -1877,9 +1907,16 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           // и начинаем сегодняшнюю, иначе тап «Начать» теряется до конца дня.
           if (!isActiveSessionWorthSaving(current)) {
             clearActiveSession(current.sessionId);
-            const started = sessionFromPlan(plan);
+            const started = sessionFromPlan(plan, Number(it.ts) > 0 ? Number(it.ts) : Date.now());
             if (saveActiveSession(started, plan?.plannedSets, { allowEmpty: true })) {
               if (plan) writeActivePlanDay(started.sessionId, plan.dayIndex, started.date);
+              writeSessionClock({
+                sessionId: started.sessionId,
+                baseSec: 0,
+                runningSince: Number(it.ts) > 0 ? Number(it.ts) : Date.now(),
+                paused: false,
+                date: started.date,
+              });
               workoutsStarted += 1;
             }
             void pushWorkoutWidget();
@@ -1925,8 +1962,20 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           // после старта), а не повод вернуться к wall-clock с ночным простоем.
           const clock = readSessionClock(active.sessionId);
           const clockSec = clock ? elapsedFromSessionClock(clock) : 0;
-          const durationOverride = clock ? Math.max(0, Math.round(clockSec / 60)) : undefined;
-          const { saved, empty } = finishSessionWithSave(active, '', durationOverride);
+          // Финиш в том же дренаже, что и старт: часы могли не успеть накопить
+          // время, поэтому берём ещё и разницу метки финиша от startTime.
+          const startMs = sessionStartMs(active);
+          const endMs = Number(it.ts) > 0 ? Number(it.ts) : 0;
+          // Без часов или когда часы «вчерашние» (день-гейт дал 0), но не на паузе:
+          // берём метку финиша, иначе переход через полночь давал 0 минут.
+          const clockPaused = !!clock && (clock.paused || clock.runningSince == null);
+          const itemSec =
+            !clockPaused && (!clock || clockSec === 0) && startMs > 0 && endMs >= startMs
+              ? (endMs - startMs) / 1000
+              : 0;
+          const effectiveSec = Math.max(clockSec, itemSec);
+          const durationOverride = clock || effectiveSec > 0 ? Math.max(0, Math.round(effectiveSec / 60)) : undefined;
+          const { saved, empty } = finishSessionWithSave(active, active.notes || '', durationOverride);
           // Запись в журнал не легла (квота/приватный режим): живая сессия — единственная
           // копия тренировки из-за переполненного хранилища. Тогда её не стираем, не считаем
           // тренировку завершённой и не перерисовываем виджет как «готово» — иначе подходы
@@ -2014,18 +2063,19 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         // буфер повтора ждал хранилища): он не принадлежит сегодняшней тренировке и не
         // должен подменять её живую копию. Пишется отдельной записью своей даты.
         const retroItem = !liveMatchesItem && itemDay < today;
-        // Kill после `finishSessionWithSave` retro-подхода, но до записи
-        // `he_widget_retro_done_v1`: в журнале уже есть подход с этим queueId —
-        // второй раз не пишем (иначе запись wset_<день> задвоится).
-        if ((queueId || sourceTs) && retroItem) {
-          const alreadyInDiary = safe(
+        // Тот же элемент уже лёг в ЖУРНАЛ (завершённая сегодня сессия или retro):
+        // applied-ids мог не сохраниться, но подход уже записан — второй раз не пишем.
+        if (
+          (queueId || sourceTs) &&
+          safe(
             () =>
               loadSessions().some((s) =>
                 (s.exercises || []).some((ex) => (ex.sets || []).some((st) => sameItem(st, ex.exerciseName))),
               ),
             false,
-          );
-          if (alreadyInDiary) continue;
+          )
+        ) {
+          continue;
         }
         // Измерения из очереди нормализуются один раз — для реле плееру и для записи:
         // Java шлёт `rir: 0` и «RIR не трогали», но введённый RPE — тоже измерение,
@@ -2516,6 +2566,12 @@ export function syncAllWidgets(): Promise<WidgetSyncResult> {
   })().finally(() => {
     draining = false;
     drainingPromise = null;
+    // Причина могла прийти между последней проверкой while и этим finally:
+    // не оставляем её до следующего ручного синка.
+    if (pendingReasons) {
+      pendingReasons = false;
+      void syncAllWidgets();
+    }
   });
   return drainingPromise;
 }

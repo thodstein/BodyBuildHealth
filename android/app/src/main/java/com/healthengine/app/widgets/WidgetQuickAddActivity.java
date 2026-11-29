@@ -143,6 +143,8 @@ public class WidgetQuickAddActivity extends Activity {
     private String pickedFoodId;
     /** true, пока поля заполняет код: вотчеры не должны считать это ручной правкой. */
     private boolean filling = false;
+    /** Двойной тап по «Сохранить» не должен создать два одинаковых подхода. */
+    private long lastSaveAt = 0;
     /** Правка порции существующей записи: адрес (приём + индекс) и режим сохранения. */
     private boolean editMode = false;
     private int editIndex = -1;
@@ -748,6 +750,9 @@ public class WidgetQuickAddActivity extends Activity {
 
     private void save() {
         long now = System.currentTimeMillis();
+        // Двойной тап: второй click приходит до finish(); 700 мс — тот же жест.
+        if (now - lastSaveAt < 700) return;
+        lastSaveAt = now;
         if (KIND_WATER.equals(kind)) {
             try {
                 if (saveWater(now)) finish();

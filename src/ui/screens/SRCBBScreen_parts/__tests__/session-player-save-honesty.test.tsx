@@ -104,7 +104,7 @@ afterEach(() => {
 });
 
 describe('SessionPlayer — провал записи при завершении', () => {
-  it('баннер + живая сессия остаётся, в журнал ничего не пишется', () => {
+  it('баннер + живая сессия остаётся, в журнал ничего не пишется', async () => {
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
     startMain(container);
     fireEvent.click(btn(container, 'OK')!);
@@ -113,6 +113,7 @@ describe('SessionPlayer — провал записи при завершени�
     failWorkoutLogWrites();
     fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-act="exit-save"]') as HTMLElement);
+    await act(async () => {});
 
     // Плеер не соврал: ошибка видна, а единственная копия тренировки — живая сессия.
     expect(container.querySelector('[data-session="save-error"]')).toBeTruthy();
@@ -120,6 +121,9 @@ describe('SessionPlayer — провал записи при завершени�
     expect(active).not.toBeNull();
     expect(active?.exercises?.[0]?.sets?.length).toBe(1);
     expect(localStorage.getItem('he_workout_log_v2')).toBeNull();
+    // Часы снова идут: иначе после неудачи длительность/sRPE навсегда обрежутся.
+    const clock = JSON.parse(localStorage.getItem('he_workout_clock_v1') || 'null');
+    expect(clock?.runningSince).toBeTypeOf('number');
     unmount();
   });
 });
