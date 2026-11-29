@@ -1325,7 +1325,16 @@ export const IndividualPlanProvider: React.FC<{
     }
     return false;
   };
-  const [selectedWeek, setSelectedWeek] = useState(0);
+  const [selectedWeek, setSelectedWeek] = useState<number>(() => {
+    // FIX button-audit: номер недели месяца персистится. Раньше monthPlan/weekPlan/monthPlanMode
+    // сохранялись, а selectedWeek — нет: после перезагрузки заголовок и вкладки говорили
+    // «Неделя 1», хотя в weekPlan лежала неделя 3 («Неделя vs план» считала чужую неделю).
+    const v = (_pf as any).selectedWeek;
+    return typeof v === 'number' && v >= 0 && v <= 3 ? v : 0;
+  });
+  useEffect(() => {
+    writePlannerPrefsPatch({ selectedWeek });
+  }, [selectedWeek]);
   // E4-sync: эффект объявлен НИЖЕ (после weekPlan/weekEditDay — TDZ-guard).
   const [goal, setGoal] = useState<GoalId>(
     ((s?.goals?.primaryGoal || s?.training?.primaryGoal) as GoalId) || 'maintenance',
@@ -5724,15 +5733,25 @@ export const IndividualPlanProvider: React.FC<{
   };
 
   const loadSavedPlan = (plan: SavedPlan) => {
-    if (plan.dayPlan) {
-      setDayPlan(plan.dayPlan);
-      setGenerated(true);
-      setPlanDays(1);
-    }
-    if (plan.threeDayPlan) setThreeDayPlan(plan.threeDayPlan);
-    if (plan.weekPlan) setWeekPlan(plan.weekPlan);
-    if (plan.shoppingList) setShoppingList(plan.shoppingList);
-    if (plan.waterCalc) setWaterCalc(plan.waterCalc);
+    // FIX button-audit: грузим ВЕСЬ план целиком. Раньше отсутствующие в сохранении поля
+    // (неделя/3 дня/закупки/вода) не сбрасывались — к загруженному 1-дневному плану
+    // прилипали чужие покупки и чужой водный баланс от предыдущего плана.
+    saveUndo();
+    setDayPlan(plan.dayPlan ?? null);
+    setThreeDayPlan(plan.threeDayPlan ?? null);
+    setWeekPlan(plan.weekPlan ?? null);
+    setShoppingList(plan.shoppingList ?? null);
+    setWaterCalc(plan.waterCalc ?? null);
+    // FIX button-audit: длина плана из сохранения, а не всегда «1 день» — недельный план
+    // выглядел как один день.
+    const _pd: 1 | 3 | 7 = plan.weekPlan ? 7 : plan.threeDayPlan ? 3 : 1;
+    setPlanDays(_pd);
+    if (plan.dayPlan) setGenerated(true);
+    // FIX button-audit: шапка Питания/дневник читают опубликованные цели — без этого они
+    // оставались от прошлого плана.
+    try {
+      publishPlanTargetsFor(plan as any);
+    } catch {}
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
@@ -7273,11 +7292,15 @@ export const IndividualPlanProvider: React.FC<{
               })(),
             };
             if (weekIndex !== undefined) {
-              setMonthPlan((prev) => {
-                const next = [...prev];
-                next[weekIndex] = weekData;
-                return next;
-              });
+              // FIX button-audit: месяц пишем и в ref синхронно. Раньше «🔄 Перегенерировать
+              // неделю N» сразу вызывал loadMonthWeekIntoPlan, который читает monthPlanRef —
+              // а тот обновлялся только в useEffect после коммита setMonthPlan, поэтому
+              // загружалась СТАРАЯ неделя (вкладка показывает новые ккал, тело — старые).
+              const _nextMonth = [...monthPlanRef.current];
+              while (_nextMonth.length <= weekIndex) _nextMonth.push(null);
+              _nextMonth[weekIndex] = weekData;
+              monthPlanRef.current = _nextMonth as any[];
+              setMonthPlan(_nextMonth as any);
             } else setWeekPlan(weekData);
           }
           // Shopping list — use already-generated plan data (not regenerate!)
