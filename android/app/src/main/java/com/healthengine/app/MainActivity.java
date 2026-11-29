@@ -80,6 +80,18 @@ public class MainActivity extends BridgeActivity {
             if (target != null && !target.isEmpty()) {
                 WidgetStore.setLaunchTarget(this, target);
             }
+            // Метаданные тапа по строке «Проведения»: день плана и упражнение.
+            // Сначала чистим прошлые значения, чтобы обычный тап по виджету не
+            // унаследовал день от неразобранного ранее deep link'а.
+            WidgetStore.clearLaunchMeta(this);
+            if (intent.hasExtra(WidgetStore.EXTRA_DAY_INDEX)) {
+                WidgetStore.setLaunchDayIndex(this,
+                        intent.getIntExtra(WidgetStore.EXTRA_DAY_INDEX, -1));
+            }
+            String exercise = intent.getStringExtra(WidgetStore.EXTRA_EXERCISE);
+            if (exercise != null && !exercise.trim().isEmpty()) {
+                WidgetStore.setLaunchExercise(this, exercise.trim());
+            }
         } catch (Exception ignored) {}
     }
 }

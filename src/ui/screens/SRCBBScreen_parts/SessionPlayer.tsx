@@ -105,7 +105,10 @@ import {
 import { getVolumeLandmarks, checkVolumeStatus, MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { ruCount, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../../../engines/ru-plural';
 import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
+import { writeActivePlanDay, clearActivePlanDay } from '../../../core/active-plan-day';
 import { SetNumberField } from './session-player/SetNumberField';
+import { SetOptionalNumberField } from './session-player/SetOptionalNumberField';
+import { ItemCountdownTimer, type ItemTimer } from './session-player/ItemCountdownTimer';
 import {
   ExerciseRestCard,
   FloatingRestBar,
@@ -311,6 +314,7 @@ const loadResumeDraft = (): ActiveSession | null => {
     if (!s) return null;
     if (isActiveSessionWorthSaving(s) || s.date === localIsoDate()) return s;
     clearActiveSession(s.sessionId);
+    clearActivePlanDay(s.sessionId);
     return null;
   } catch {
     return null;
@@ -495,47 +499,30 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       return 'standard';
     }
   });
-  const [warmupTimer, setWarmupTimer] = useState<{ i: number; j: number; remaining: number; total: number } | null>(
-    null,
-  );
-  // Таймер растяжки в фазе заминки (обратный отсчёт и автопроверка)
-  const [coolTimer, setCoolTimer] = useState<{ i: number; j: number; remaining: number; total: number } | null>(null);
-  useEffect(() => {
-    if (!coolTimer) return;
-    const t = window.setInterval(() => {
-      setCoolTimer((p) => {
-        if (!p) return p;
-        if (p.remaining <= 1) {
-          setCooldownDone((prev) => ({ ...prev, [`c_${p.i}_${p.j}`]: true }));
-          return null;
-        }
-        return { ...p, remaining: p.remaining - 1 };
-      });
-    }, 1000);
-    return () => window.clearInterval(t);
-  }, [coolTimer ? `${coolTimer.i}_${coolTimer.j}` : null]);
-  useEffect(() => {
-    if (!warmupTimer) return;
-    const t = window.setInterval(() => {
-      setWarmupTimer((p) => {
-        if (!p) return p;
-        if (p.remaining <= 1) {
-          setWarmupDone((prev) => ({ ...prev, [`w_${p.i}_${p.j}`]: true }));
-          return null;
-        }
-        return { ...p, remaining: p.remaining - 1 };
-      });
-    }, 1000);
-    return () => window.clearInterval(t);
-  }, [warmupTimer ? `${warmupTimer.i}_${warmupTimer.j}` : null]);
+  // Таймеры пунктов разминки/заминки хранят только стабильный конец отсчёта:
+  // секунды тикают в листовых ItemCountdownTimer, а не state'ом родителя.
+  const [warmupTimer, setWarmupTimer] = useState<ItemTimer | null>(null);
+  const [coolTimer, setCoolTimer] = useState<ItemTimer | null>(null);
   // фактический ввод текущего подхода: [exerciseIndex][setIndex] -> {weight,reps}
   // «actual» — то, что пользователь ввёл/подтвердил сам.
   // «prefill» — ПОДСКАЗКА из прошлой сессии (вес/повторы), а не запись подхода (P0-2).
   const [actual, setActual] = useState<Record<string, SessionSetValue>>({});
   const [prefill, setPrefill] = useState<Record<string, SessionSetValue>>({});
-  // Черновики числовых полей подхода (вес/повторы) — обновляются на каждый символ
-  // БЕЗ setState родителя. Нужны путям записи до blur: хоткей Space/Enter и «OK».
-  const setDraftsRef = useRef<Record<string, { weight?: number; reps?: number }>>({});
+  // Черновики полей подхода (вес/повторы/RPE/RIR/скорость) — обновляются на каждый
+  // символ БЕЗ setState родителя. Нужны путям записи до blur: хоткей Space/Enter и «OK».
+  // `null` у необязательных полей — явная очистка (RIR «нет данных», RPE не оценён).
+  const setDraftsRef = useRef<
+    Record<
+      string,
+      {
+        weight?: number;
+        reps?: number;
+        rpe?: number | null;
+        rir?: number | null;
+        velocity?: number | null;
+      }
+    >
+  >({});
 
   // «Подход записан» = он реально лежит в живой сессии с этим setNumber.
   // Раньше признаком было наличие ключа в actual, а туда же складывалось
@@ -1196,12 +1183,17 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       );
       return false;
     }
+    // Архивированная сессия больше не живая: её день не должен достаться новой.
+    if (archived) clearActivePlanDay(archived.sessionId);
     setActual({});
     setDraftsRef.current = {};
     setPrefill({});
     const effectiveWeekNum =
       Number.isFinite(day.weekNumber) && (day.weekNumber as number) > 0 ? (day.weekNumber as number) : weekNumber;
     let s = startSession(focus || day.label, effectiveWeekNum);
+    // Точный день плана живой сессии: виджеты читают его по sessionId, а не
+    // угадывают по совпадению имён упражнений.
+    writeActivePlanDay(s.sessionId, dayIdx, s.date);
     day.exercises.forEach((ex) => {
       // P1-22: разминочные активаторы не логируются в дневник как рабочие подходы
       if (ex.warmupActivator) return;
@@ -1326,6 +1318,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     if (!sess.exercises.some((ex) => (ex.sets || []).length > 0)) {
       // Только свою запись: в ключ мог лечь черновик другой сессии (вкладка/виджет).
       clearActiveSession(sess.sessionId);
+      clearActivePlanDay(sess.sessionId);
       try {
         localStorage.removeItem('he_workout_rest_timer_v1');
       } catch {
@@ -1339,18 +1332,19 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       setPhase('done');
       return false;
     }
-    // Для сессии, начатой сегодня, «стенные» часы точны (и включают паузы). Если её начали
-    // вчера и вернулись утром — доверяем таймеру плеера, иначе в историю уедет ~10 часов.
-    const sameDayStart = sess.date === localIsoDate();
+    // Длительность берём из часов сессии в любом случае: «стенные» часы включают
+    // время паузы ⏸ и завышают нагрузку. Для вчерашней сессии это время с момента
+    // продолжения (часы плеера стартовали с 0), а не часы сна.
     const {
       session: finished,
       saved,
       empty,
-    } = finishSessionWithSave(sess, `${focus} — ${day?.label}`, sameDayStart ? undefined : effectiveSessionDur);
+    } = finishSessionWithSave(sess, `${focus} — ${day?.label}`, effectiveSessionDur);
     if (empty) {
       // Гонка: подходы исчезли между проверкой и записью. Завершать нечего —
       // это не отказ хранилища: снимаем только свою живую копию, без «ошибки записи».
       clearActiveSession(sess.sessionId);
+      clearActivePlanDay(sess.sessionId);
       // Живой сессии больше нет — виджеты не должны висеть «● Идёт».
       pushWorkoutAndTrainingWidgets();
       setDone(null);
@@ -1398,6 +1392,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setCooldownDone({});
     // Свою живую копию: чужой черновик, легший в ключ за время записи, не трогаем.
     clearActiveSession(sess.sessionId);
+    clearActivePlanDay(sess.sessionId);
     try {
       localStorage.removeItem('he_workout_rest_timer_v1');
     } catch {
@@ -1547,6 +1542,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     // сессию и превратит её длительность в кламп 360 минут.
     if (liveSess && !hasLiveSets) {
       clearActiveSession(liveSess.sessionId);
+      clearActivePlanDay(liveSess.sessionId);
       void import('../../native/widget-sync')
         .then((m) => m.pushWorkoutWidget())
         .catch(() => {
@@ -1599,13 +1595,17 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     if (!hasSets) {
       // Пустой явный старт архивировать нечего (archiveActiveSession вернул бы null и
       // карточка застряла бы с ложной ошибкой хранилища).
-      if (stored) clearActiveSession(stored.sessionId);
+      if (stored) {
+        clearActiveSession(stored.sessionId);
+        clearActivePlanDay(stored.sessionId);
+      }
       setResumeFrom(null);
       return true;
     }
     // Заметка честная: этот путь не стартует новую тренировку (в отличие от автосейва).
     const archived = archiveActiveSession('Незавершённая тренировка: перенесена в дневник');
     if (archived) {
+      clearActivePlanDay(archived.sessionId);
       setResumeFrom(null);
       return true;
     }
@@ -1722,12 +1722,18 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
 
   const toggleWarmup = (blockIdx: number, exIdx: number) => {
     const id = `w_${blockIdx}_${exIdx}`;
-    setWarmupDone((prev) => ({ ...prev, [id]: !prev[id] }));
+    const next = !warmupDone[id];
+    setWarmupDone((prev) => ({ ...prev, [id]: next }));
+    // Отметили пункт вручную — его таймер больше не нужен: иначе после снятия
+    // галочки просроченный ItemCountdownTimer сразу снова поставит «выполнено».
+    if (next) setWarmupTimer((prev) => (prev && prev.i === blockIdx && prev.j === exIdx ? null : prev));
   };
 
   const toggleCooldown = (blockIdx: number, exIdx: number) => {
     const id = `c_${blockIdx}_${exIdx}`;
-    setCooldownDone((prev) => ({ ...prev, [id]: !prev[id] }));
+    const next = !cooldownDone[id];
+    setCooldownDone((prev) => ({ ...prev, [id]: next }));
+    if (next) setCoolTimer((prev) => (prev && prev.i === blockIdx && prev.j === exIdx ? null : prev));
   };
 
   const keyFor = (ei: number, si: number) => `${ei}_${si}`;
@@ -1758,6 +1764,48 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       /* jsdom/SSR */
     }
   }, [currentExIdx, phase]);
+
+  // Поздний фокус: если строка виджета пришла, когда плеер уже в основной части,
+  // App/Dashboard шлют `he-workout-focus-exercise` — повторяем чтение ключа.
+  const [focusTick, setFocusTick] = React.useState(0);
+  React.useEffect(() => {
+    const onFocus = () => setFocusTick((v) => v + 1);
+    window.addEventListener('he-workout-focus-exercise', onFocus);
+    return () => window.removeEventListener('he-workout-focus-exercise', onFocus);
+  }, []);
+  // Нативный виджет перед открытием плеера кладёт в sessionStorage имя упражнения,
+  // по строке которого тапнули. В основной части раскрываем его редактор и едем
+  // к шапке: иначе тап по второй строке открывал тренировку на первом упражнении.
+  useEffect(() => {
+    if (phase !== 'main') return;
+    let focusName: string | null = null;
+    try {
+      focusName = sessionStorage.getItem('he:focus-exercise');
+    } catch {
+      return; // приватный режим/нет sessionStorage
+    }
+    if (!focusName) return;
+    // Ключ одноразовый: даже если упражнения в плане уже нет, он не должен
+    // открывать чужой редактор при следующем входе в основную часть.
+    try {
+      sessionStorage.removeItem('he:focus-exercise');
+    } catch {
+      /* ключ всё равно недоступен */
+    }
+    const want = normalizeExerciseName(focusName);
+    const exs = day?.exercises;
+    if (!want || !Array.isArray(exs)) return;
+    const idx = exs.findIndex((ex) => normalizeExerciseName(ex.name) === want);
+    if (idx < 0) return;
+    setExOpen((prev) => ({ ...prev, [idx]: true }));
+    requestAnimationFrame(() => {
+      try {
+        exHeadRefs.current[idx]?.scrollIntoView?.({ block: 'start', behavior: 'smooth' as ScrollBehavior });
+      } catch {
+        /* jsdom/SSR */
+      }
+    });
+  }, [phase, day, focusTick]);
 
   // Сколько подходов дня уже записано — для явного «всё закрыто, к заминке».
   const mainProgress = useMemo(() => {
@@ -1793,7 +1841,11 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       tempo: undefined as string | undefined,
     };
     const plannedTempo = tempoText(t.tempo);
-    const draft = ov ? undefined : setDraftsRef.current[keyFor(ei, si)];
+    const drafts = setDraftsRef.current[keyFor(ei, si)];
+    const draft = ov ? undefined : drafts;
+    const draftRpe = !!drafts && Object.prototype.hasOwnProperty.call(drafts, 'rpe');
+    const draftRir = !!drafts && Object.prototype.hasOwnProperty.call(drafts, 'rir');
+    const draftVelocity = !!drafts && Object.prototype.hasOwnProperty.call(drafts, 'velocity');
     const a0Raw = ov
       ? { weight: ov.weight, reps: ov.reps, rpe: ov.rpe ?? 0, rir: ov.rir, tempo: ov.tempo }
       : vals[keyFor(ei, si)] || { weight: vbtOverride[keyFor(ei, si)] ?? t.weight, reps: t.reps, rpe: 0 };
@@ -1811,15 +1863,27 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     // За ввод считаем `actual` (или явный override), а не `vals`: там лежит ещё и
     // подсказка из прошлой тренировки, и плановый RIR — прескрипция, а не факт.
     const enteredRaw = ov ? { rpe: ov.rpe ?? 0, rir: ov.rir } : actual[keyFor(ei, si)];
-    const enteredRpe = Number(enteredRaw?.rpe) || 0;
-    const enteredRir = typeof enteredRaw?.rir === 'number' ? enteredRaw.rir : undefined;
+    // RIR/RPE, набранные до blur, живут в черновике: «OK»/Space обязан записать
+    // ровно видимое значение. Явная очистка (`null`) — это «нет данных», не ноль.
+    const entered =
+      !ov && drafts && (draftRpe || draftRir)
+        ? {
+            rpe: draftRpe ? (drafts.rpe ?? 0) : Number(enteredRaw?.rpe) || 0,
+            rir: draftRir ? (drafts.rir ?? undefined) : enteredRaw?.rir,
+            rirMissing: draftRir
+              ? drafts.rir == null
+              : (enteredRaw as SessionSetValue | undefined)?.rirMissing === true,
+          }
+        : enteredRaw;
+    const enteredRpe = Number(entered?.rpe) || 0;
+    const enteredRir = typeof entered?.rir === 'number' ? entered.rir : undefined;
     // 0 без метки значит «до отказа», поэтому «не вводили» — отдельный флаг; при
     // введённом только RPE RIR выводится из него (10 − RPE), а не пишется нулём.
     const enteredRirKnown =
       enteredRir != null &&
       enteredRir >= 0 &&
       enteredRir <= 10 &&
-      (enteredRaw as SessionSetValue | undefined)?.rirMissing !== true;
+      (entered as SessionSetValue | undefined)?.rirMissing !== true;
     const measuredRir =
       enteredRirKnown && enteredRir != null ? enteredRir : enteredRpe > 0 ? Math.max(0, 10 - enteredRpe) : 0;
     const rirMissing = !enteredRirKnown && enteredRpe <= 0;
@@ -1833,8 +1897,15 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     const enteredTech = Number(enteredVal?.techniqueScore);
     const existingSet = (session.exercises[ei]?.sets || []).find((st) => Number(st.setNumber) === si + 1);
     const existingTech = Number(existingSet?.techniqueScore);
-    const techniqueScore =
-      ov?.techniqueScore != null
+    // Явный techniqueScore в override: 3..5 — поставить, 0 — снять. Иначе тап
+    // «снять оценку» на уже записанном сете не смог бы стереть старую оценку.
+    const ovTechProvided = !!ov && Object.prototype.hasOwnProperty.call(ov, 'techniqueScore');
+    const ovTechValue = Number(ov?.techniqueScore);
+    const techniqueScore = ovTechProvided
+      ? Number.isFinite(ovTechValue) && ovTechValue >= 3 && ovTechValue <= 5
+        ? ovTechValue
+        : undefined
+      : ov?.techniqueScore != null
         ? ov.techniqueScore
         : techTouched
           ? Number.isFinite(enteredTech) && enteredTech >= 3 && enteredTech <= 5
@@ -1871,8 +1942,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         rir: measuredRir,
         rirMissing,
         // VBT-факт: скорость штанги этого подхода (м/с) — пишется в дневник,
-        // чтобы отчёты «план vs факт» считали потерю скорости ПО ФАКТУ.
-        velocityMs: vel[keyFor(ei, si)],
+        // чтобы отчёты «план vs факт» считали потерю скорости ПО ФАКТУ. Набранное
+        // до blur значение берём из черновика (иначе OK писал прошлый замер).
+        velocityMs: draftVelocity ? (drafts!.velocity ?? undefined) : vel[keyFor(ei, si)],
         notes: '',
         techniqueScore,
         plannedWeight: t.weight,
@@ -1917,6 +1989,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
 
   // logOne объявлен ниже обработчика хоткеев — держим актуальную версию в ref.
   logOneRef.current = logOne;
+
+  /** Черновик необязательного поля (RIR/RPE/скорость) — только ref, без setState. */
+  const setOptionalDraft = (k: string, field: 'rpe' | 'rir' | 'velocity', value: number | null) => {
+    const d = setDraftsRef.current[k] || {};
+    d[field] = value;
+    setDraftsRef.current[k] = d;
+  };
 
   /** Продолжить автосохранённую тренировку: восстанавливаем подходы и таймер. */
   const resumeSavedSession = (providedSaved: WorkoutSession) => {
@@ -2051,6 +2130,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       /* startTime — сырая строка, не фатально */
     }
     setSessionClock({ baseSec: resumeBaseSec, runningSince: Date.now() });
+    // Продолжение фиксирует день, на котором плеер реально работает: виджет
+    // сопоставит его с этой же сессией по sessionId.
+    writeActivePlanDay(rebuiltSession.sessionId, dayIdx, rebuiltSession.date);
     setSession(rebuiltSession);
     setResumeFrom(null);
     try {
@@ -2271,10 +2353,14 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             ex.targetSets?.[0])
           : undefined;
       const planWeight = planSet ? Number(planSet.weight) || 0 : 0;
+      // Нативная строка знает bodyweight по снапшоту, даже если упражнения нет в
+      // плане дня (off-plan строка): флаг авторитетен, иначе logSet отклонит 0 кг,
+      // виджет-путь запишет подход сам, а следующий автосейв плеера его сотрёт.
+      const relayBodyweight = (d as { bodyweight?: boolean }).bodyweight === true;
       const res = logSet(live, ei, {
         setNumber: nextNum,
         weightKg: weight,
-        bodyweight: planned && ex ? planIsBodyweight(ex, planWeight) && weight <= 0 : false,
+        bodyweight: weight <= 0 && (relayBodyweight || (planned && ex ? planIsBodyweight(ex, planWeight) : false)),
         reps,
         rpe,
         rir,
@@ -2428,12 +2514,20 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         const plannedTempo = tempoText(t.tempo);
         const entered = actual[k];
         const draft = setDraftsRef.current[k];
+        const draftRpe = !!draft && Object.prototype.hasOwnProperty.call(draft, 'rpe');
+        const draftRir = !!draft && Object.prototype.hasOwnProperty.call(draft, 'rir');
         // Пропуск упражнения RPE не измеряет: план (RIR) за факт не выдаём. Но и
         // `rir: 0` без метки не пишем — иначе пропущенные подходы уезжают в дневник
-        // как «до отказа» и портят средний RIR и коррекцию мезоцикла.
-        const enteredRpe = Number(entered?.rpe) || 0;
-        const enteredRir = typeof entered?.rir === 'number' ? entered.rir : undefined;
-        const enteredRirKnown = enteredRir != null && enteredRir <= 10 && entered?.rirMissing !== true;
+        // как «до отказа» и портят средний RIR и коррекцию мезоцикла. Набранное
+        // до blur значение берём из черновика, чтобы «Пропустить» его не терял.
+        const enteredRpe = draftRpe ? (draft!.rpe ?? 0) : Number(entered?.rpe) || 0;
+        const enteredRir = draftRir
+          ? (draft!.rir ?? undefined)
+          : typeof entered?.rir === 'number'
+            ? entered.rir
+            : undefined;
+        const enteredRirKnown =
+          enteredRir != null && enteredRir <= 10 && (draftRir ? draft!.rir != null : entered?.rirMissing !== true);
         const measuredRir =
           enteredRirKnown && enteredRir != null ? enteredRir : enteredRpe > 0 ? Math.max(0, 10 - enteredRpe) : 0;
         const measuredRpe =
@@ -4106,25 +4200,14 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                                 const isActive = warmupTimer && warmupTimer.i === i && warmupTimer.j === j;
                                 if (isActive) {
                                   return (
-                                    <span
-                                      style={{
-                                        minWidth: 48,
-                                        alignSelf: 'center',
-                                        padding: '6px 8px',
-                                        borderRadius: 10,
-                                        background:
-                                          'linear-gradient(135deg, rgba(6,182,214,0.16), rgba(14,165,233,0.10))',
-                                        color: '#22d3ee',
-                                        border: '1px solid rgba(6,182,214,0.28)',
-                                        fontSize: 11,
-                                        fontWeight: 800,
-                                        textAlign: 'center',
-                                        flexShrink: 0,
-                                        boxShadow: '0 2px 10px rgba(6,182,214,0.18)',
+                                    <ItemCountdownTimer
+                                      timer={warmupTimer!}
+                                      variant="warmup"
+                                      onComplete={() => {
+                                        setWarmupDone((prev) => ({ ...prev, [`w_${i}_${j}`]: true }));
+                                        setWarmupTimer(null);
                                       }}
-                                    >
-                                      {warmupTimer!.remaining}с
-                                    </span>
+                                    />
                                   );
                                 }
                                 return (
@@ -4133,7 +4216,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                                     onClick={(e) => {
                                       e.stopPropagation();
                                       hapticImpact('light');
-                                      setWarmupTimer({ i, j, remaining: 30, total: 30 });
+                                      setWarmupTimer({ i, j, endsAt: Date.now() + 30_000, total: 30 });
                                     }}
                                     style={{
                                       alignSelf: 'center',
@@ -5446,50 +5529,53 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                               {v}
                             </button>
                           ))}
-                          <input
+                          <SetOptionalNumberField
                             style={{ ...IN, width: 44, textAlign: 'center', padding: '6px 2px', fontSize: 11 }}
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
                             min={0}
                             max={10}
                             placeholder="RPE"
-                            value={a.rpe || ''}
-                            onChange={(e) => {
-                              const v = +e.target.value;
+                            value={a.rpe > 0 ? a.rpe : null}
+                            ariaLabel="RPE"
+                            onDraft={(v) => setOptionalDraft(k, 'rpe', v)}
+                            onCommit={(v) =>
                               setActual((p) => ({
                                 ...p,
                                 [k]: {
                                   ...a,
-                                  rpe: Number.isFinite(v) ? Math.max(0, Math.min(10, v)) : 0,
+                                  rpe: v == null ? 0 : Math.max(0, Math.min(10, v)),
                                   // 0-RIR виджета — заполнитель: с введённым RPE он не факт.
                                   rir: a.rirMissing ? undefined : a.rir,
                                   rirMissing: false,
                                 },
-                              }));
-                            }}
-                            aria-label="RPE"
+                              }))
+                            }
                           />
-                          <input
+                          <SetOptionalNumberField
                             style={{ ...IN, width: 48, textAlign: 'center', padding: '6px 2px', fontSize: 11 }}
-                            type="number"
+                            type="text"
+                            inputMode="numeric"
                             min={0}
                             max={10}
                             placeholder="RIR"
-                            value={a.rir ?? ''}
-                            onChange={(e) => {
+                            // RIR, пришедший с виджета нулём без метки, — не «до отказа»:
+                            // поле пустое, а не показывает выдуманный ноль.
+                            value={a.rirMissing === true ? null : typeof a.rir === 'number' ? a.rir : null}
+                            ariaLabel="RIR факт"
+                            onDraft={(v) => setOptionalDraft(k, 'rir', v)}
+                            onCommit={(v) =>
                               // Ручной ввод — измерение: метка «с виджета без оценки» больше не действует.
-                              // Стёртое поле — не ноль: `+'' === 0` превращал очистку в «до отказа» с RPE 10.
-                              const raw = e.target.value;
-                              const v = raw.trim() === '' ? NaN : Number(raw);
+                              // Стёртое поле — не ноль: пустое значит «нет данных», а 0 — «до отказа».
                               setActual((p) => ({
                                 ...p,
                                 [k]: {
                                   ...a,
-                                  rir: Number.isFinite(v) ? Math.max(0, Math.min(10, v)) : undefined,
-                                  rirMissing: !Number.isFinite(v),
+                                  rir: v == null ? undefined : Math.max(0, Math.min(10, v)),
+                                  rirMissing: v == null,
                                 },
-                              }));
-                            }}
-                            aria-label="RIR факт"
+                              }))
+                            }
                           />
                           <input
                             style={{ ...IN, width: 74, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
@@ -5500,14 +5586,22 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                             aria-label="темп факт"
                           />
                         </div>
-                        <input
+                        <SetOptionalNumberField
                           style={{ ...IN, width: 56, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
-                          type="number"
-                          step="0.01"
+                          type="text"
+                          inputMode="decimal"
                           placeholder="v м/с"
-                          value={vel[k] ?? ''}
-                          onChange={(e) => setVel((p) => ({ ...p, [k]: +e.target.value }))}
-                          aria-label="скорость м/с"
+                          value={typeof vel[k] === 'number' && vel[k] > 0 ? vel[k] : null}
+                          ariaLabel="скорость м/с"
+                          onDraft={(v) => setOptionalDraft(k, 'velocity', v)}
+                          onCommit={(v) =>
+                            setVel((p) => {
+                              const next = { ...p };
+                              if (v == null) delete next[k];
+                              else next[k] = v;
+                              return next;
+                            })
+                          }
                         />
                         <PLSetVideoButton
                           date={localIsoDate()}
@@ -5646,13 +5740,36 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                                     hapticImpact('light');
                                     // Повторный тап снимает оценку: в сессию уйдёт undefined,
                                     // а не «0 ошибок»/выдуманная четвёрка.
-                                    setActual((p) => ({
-                                      ...p,
-                                      [k]: {
-                                        ...(p[k] ?? a),
-                                        techniqueScore: active ? undefined : v,
-                                      },
-                                    }));
+                                    if (!logged) {
+                                      setActual((p) => ({
+                                        ...p,
+                                        [k]: {
+                                          ...(p[k] ?? a),
+                                          techniqueScore: active ? undefined : v,
+                                        },
+                                      }));
+                                      return;
+                                    }
+                                    // Сет уже записан (режим правки): тап по технике — это
+                                    // правка подхода, её нужно сохранить сразу, а не держать
+                                    // только в actual до следующего «✓». 0 — снять оценку.
+                                    // Берём видимые значения полей, включая ещё не сброшенные
+                                    // в state черновики RIR/RPE/веса.
+                                    const d = setDraftsRef.current[k];
+                                    const hasDraftRpe = !!d && Object.prototype.hasOwnProperty.call(d, 'rpe');
+                                    const hasDraftRir = !!d && Object.prototype.hasOwnProperty.call(d, 'rir');
+                                    logOne(ei, si, {
+                                      weight: d?.weight ?? a.weight,
+                                      reps: d?.reps ?? a.reps,
+                                      rpe: hasDraftRpe ? (d?.rpe ?? 0) : a.rpe,
+                                      rir: hasDraftRir
+                                        ? (d?.rir ?? undefined)
+                                        : a.rirMissing === true
+                                          ? undefined
+                                          : a.rir,
+                                      tempo: a.tempo,
+                                      techniqueScore: active ? 0 : v,
+                                    });
                                   }}
                                   style={{
                                     minHeight: 44,
@@ -6783,23 +6900,14 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                                 </span>
                               </button>
                               {isTimer ? (
-                                <span
-                                  style={{
-                                    minWidth: 48,
-                                    alignSelf: 'center',
-                                    padding: '6px 8px',
-                                    borderRadius: 10,
-                                    background: 'linear-gradient(135deg, rgba(56,189,248,0.16), rgba(6,182,214,0.10))',
-                                    color: '#38bdf8',
-                                    border: '1px solid rgba(56,189,248,0.28)',
-                                    fontSize: 11,
-                                    fontWeight: 800,
-                                    textAlign: 'center',
-                                    flexShrink: 0,
+                                <ItemCountdownTimer
+                                  timer={coolTimer!}
+                                  variant="cooldown"
+                                  onComplete={() => {
+                                    setCooldownDone((prev) => ({ ...prev, [`c_${i}_${j}`]: true }));
+                                    setCoolTimer(null);
                                   }}
-                                >
-                                  {coolTimer!.remaining}с
-                                </span>
+                                />
                               ) : (
                                 <button
                                   type="button"
@@ -6808,7 +6916,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                                     e.stopPropagation();
                                     if (!isDone) {
                                       hapticImpact('light');
-                                      setCoolTimer({ i, j, remaining: ex.durationSec, total: ex.durationSec });
+                                      setCoolTimer({
+                                        i,
+                                        j,
+                                        endsAt: Date.now() + ex.durationSec * 1000,
+                                        total: ex.durationSec,
+                                      });
                                     }
                                   }}
                                   style={{
@@ -7496,7 +7609,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
               setCooldownBlocks([]);
               setSession(null);
               savedRef.current = false;
-              if (finishedId) clearActiveSession(finishedId);
+              if (finishedId) {
+                clearActiveSession(finishedId);
+                clearActivePlanDay(finishedId);
+              }
               setPhase('ready');
             }}
           >

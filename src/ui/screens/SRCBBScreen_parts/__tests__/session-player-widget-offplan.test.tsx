@@ -87,4 +87,37 @@ describe('SessionPlayer — подход из виджета по упражне
     expect(offPlan?.sets?.[0]?.reps).toBe(10);
     unmount();
   });
+
+  it('bodyweight 0 вне плана: флаг строки виджета не теряется и подход переживает автосейв', async () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+
+    const detail: {
+      exerciseName: string;
+      weight: number;
+      reps: number;
+      rir: number;
+      bodyweight?: boolean;
+      handled: boolean;
+    } = {
+      exerciseName: 'Подтягивания',
+      weight: 0,
+      reps: 8,
+      rir: 2,
+      bodyweight: true,
+      handled: false,
+    };
+    await act(async () => {
+      window.dispatchEvent(new CustomEvent('he-workout-widget-set', { detail }));
+    });
+    expect(detail.handled).toBe(true);
+    // Автосейв состояния не должен стереть подход, записанный с флагом bodyweight.
+    await act(async () => {});
+    const active = loadActiveSession();
+    const pull = active?.exercises.find((e) => e.exerciseName === 'Подтягивания');
+    expect(pull?.sets?.length).toBe(1);
+    expect(pull?.sets?.[0]?.weightKg).toBe(0);
+    expect(pull?.sets?.[0]?.bodyweight).toBe(true);
+    unmount();
+  });
 });

@@ -158,10 +158,16 @@ describe('E12 autoregulate — упражнения', () => {
     expect(bad.exerciseAdjustments[0].adjustedSets).toBeLessThan(good.exerciseAdjustments[0].adjustedSets);
   });
 
-  it('низкая техника (< 5) предлагает замену, кроме новичка', () => {
+  it('техника 3 (проблемы) предлагает замену, 4 — ещё приемлемо, новичок — без замены', () => {
     const mid = autoregulate(baseInput({ plannedExercises: [ex({ techniqueScore: 3 })] }));
     expect(mid.exerciseAdjustments[0].substituted).toBe(true);
     expect(mid.exerciseAdjustments[0].substituteId).toBe('bench_press_variant');
+    expect(mid.exerciseAdjustments[0].rationale).toContain('3/5');
+
+    const acceptable = autoregulate(baseInput({ plannedExercises: [ex({ techniqueScore: 4 })] }));
+    expect(acceptable.exerciseAdjustments[0].substituted).toBe(false);
+    expect(acceptable.exerciseAdjustments[0].substituteId).toBeUndefined();
+
     const novice = autoregulate(baseInput({ level: 'beginner', plannedExercises: [ex({ techniqueScore: 3 })] }));
     expect(novice.exerciseAdjustments[0].substituted).toBe(false);
   });

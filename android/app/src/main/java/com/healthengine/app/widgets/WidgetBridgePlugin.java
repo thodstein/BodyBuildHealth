@@ -516,6 +516,7 @@ public class WidgetBridgePlugin extends Plugin {
         }
     }
 
+    /** Очередь питания (вода/еда/задачи/заметки) — workout-очередь сюда не входит. */
     @PluginMethod
     public void drainQueue(PluginCall call) {
         try {
@@ -531,11 +532,28 @@ public class WidgetBridgePlugin extends Plugin {
         }
     }
 
+    /** Очередь «Проведения» (set_add / workout_start / workout_finish) отдельно от питания. */
+    @PluginMethod
+    public void drainWorkoutQueue(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            JSONArray arr = WidgetStore.drainWorkoutQueue(ctx);
+            JSObject ret = new JSObject();
+            ret.put("items", arr.toString());
+            ret.put("count", arr.length());
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("drainWorkoutQueue failed");
+        }
+    }
+
     @PluginMethod
     public void queueSize(PluginCall call) {
         try {
             JSObject ret = new JSObject();
-            ret.put("queue", WidgetStore.queueSize(getContext()));
+            // Очередь для индикатора «на синке»: питание + подходы, иначе подходы
+            // с рабочего стола не видны в счётчике.
+            ret.put("queue", WidgetStore.queueSize(getContext()) + WidgetStore.workoutQueueSize(getContext()));
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("queueSize failed");
@@ -680,10 +698,16 @@ public class WidgetBridgePlugin extends Plugin {
     @PluginMethod
     public void getLaunchTarget(PluginCall call) {
         try {
-            String t = WidgetStore.consumeLaunchTarget(getContext());
+            Context ctx = getContext();
+            String t = WidgetStore.consumeLaunchTarget(ctx);
+            // Метаданные тапа по строке «Проведения»: -1/"" — обычный тап, не строка.
+            int dayIndex = WidgetStore.consumeLaunchDayIndex(ctx);
+            String exercise = WidgetStore.consumeLaunchExercise(ctx);
             JSObject ret = new JSObject();
             if (t != null) ret.put("target", t);
             else ret.put("target", null);
+            ret.put("dayIndex", dayIndex);
+            ret.put("exercise", exercise == null ? "" : exercise);
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("getLaunchTarget failed");

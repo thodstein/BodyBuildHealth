@@ -18,7 +18,9 @@ import {
   syncTrainingWidget,
   syncComplianceWidget,
   syncNutritionWidget,
+  syncWorkoutWidget,
   consumeWidgetLaunchTarget,
+  consumeWidgetLaunch,
   requestPinWidget,
   widgetTimerCommand,
   getWidgetTimerState,
@@ -44,6 +46,7 @@ import {
   watchNutritionForWidgets,
 } from '../../ui/native/widget-sync';
 import { localIsoDate } from '../local-date';
+import { notifyPlRuntimeSaved } from '../pl-runtime-events';
 import { saveSessions, startSession } from '../../engines/workout-logger.engine';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -432,6 +435,35 @@ describe('виджет «Проведение тренировки»', () => {
     expect(snap.progress).toBe(0);
   });
 
+  it('20b. bodyweight-флаг: подтягивания true, штанга false — и он доезжает до моста', async () => {
+    localStorage.setItem(
+      'he_pl_runtime',
+      JSON.stringify({
+        days: [
+          {
+            label: 'День A',
+            exercises: [
+              { name: 'Подтягивания', muscleGroup: 'back', targetSets: [{ weight: 0, reps: 8, rir: 2 }] },
+              { name: 'Жим лёжа', muscleGroup: 'chest', targetSets: [{ weight: 80, reps: 8, rir: 2 }] },
+            ],
+          },
+        ],
+      }),
+    );
+
+    const snap = collectWorkout();
+    expect(snap.exercises.find((ex) => ex.name === 'Подтягивания')?.bodyweight).toBe(true);
+    expect(snap.exercises.find((ex) => ex.name === 'Жим лёжа')?.bodyweight).toBe(false);
+
+    // Именно boolean (без округления/строк): нативный «＋» по нему разрешает 0 кг.
+    await syncWorkoutWidget(snap);
+    const stored = readFallbackSnapshot('workout') as {
+      exercises: { name: string; bodyweight?: boolean }[];
+    };
+    expect(stored.exercises.find((ex) => ex.name === 'Подтягивания')?.bodyweight).toBe(true);
+    expect(stored.exercises.find((ex) => ex.name === 'Жим лёжа')?.bodyweight).toBe(false);
+  });
+
   it('21. подход с виджета запускает сессию из плана и пишется в live-сессию', () => {
     seedPlan();
     const applied = applyWidgetQueue([
@@ -733,6 +765,27 @@ describe('аналитика питания: день, неделя, месяц'
       expect(snap.protein).toBe(30);
       expect(snap.periods.day.kcal).toBe(480);
       expect(snap.periods.day.protein).toBe(30);
+      off();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('35b. правка плана (he-pl-runtime-updated) сразу пере-пушивает оба виджета тренировки', async () => {
+    vi.useFakeTimers();
+    try {
+      const off = watchNutritionForWidgets(10);
+      // Достаточно одного снимка: syncAllWidgets пишет снапшоты всех виджетов.
+      localStorage.removeItem('he_widget_fallback_training');
+      localStorage.removeItem('he_widget_fallback_workout');
+
+      // План опубликован (так же, как из конструктора/редактора).
+      notifyPlRuntimeSaved();
+      await vi.advanceTimersByTimeAsync(80);
+
+      // Оба снапшота пересобраны без возврата приложения в фокус.
+      expect(JSON.parse(localStorage.getItem('he_widget_fallback_training') || 'null')).not.toBeNull();
+      expect(JSON.parse(localStorage.getItem('he_widget_fallback_workout') || 'null')).not.toBeNull();
       off();
     } finally {
       vi.useRealTimers();
@@ -1433,5 +1486,92 @@ describe('виджет: недельная цель и честный RIR', () =
     expect(after.exercises[0].sets[0].rir).toBe(2);
     // В журнал ничего не легло: «сохранено» не соврали.
     expect(localStorage.getItem('he_workout_log_v2')).toBeNull();
+  });
+});
+
+/**
+ * Свежий модуль моста с «нативным» плагином: статические импорты этого файла
+ * остаются веб-версией, а merge-пути проверяются без реального APK.
+ */
+async function nativeBridge(pluginImpl: Record<string, unknown>) {
+  vi.resetModules();
+  vi.doMock('@capacitor/core', () => ({
+    Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+    registerPlugin: () => pluginImpl,
+  }));
+  return import('../widget-bridge');
+}
+
+describe('две очереди и точный запуск из виджета (нативный мост)', () => {
+  afterEach(() => {
+    vi.doUnmock('@capacitor/core');
+    vi.resetModules();
+  });
+
+  it('drainWidgetQueue: питание + подходы в одном массиве, подходы в конце', async () => {
+    const bridge = await nativeBridge({
+      drainQueue: async () => ({ items: JSON.stringify([{ type: 'water', ml: 250, ts: 1 }]), count: 1 }),
+      drainWorkoutQueue: async () => ({
+        items: JSON.stringify([{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, ts: 2 }]),
+        count: 1,
+      }),
+    });
+
+    const items = await bridge.drainWidgetQueue();
+    // Ни одна очередь не потеряна: вода применяется первой, подход — после.
+    expect(items.map((it) => it.type)).toEqual(['water', 'set_add']);
+  });
+
+  it('нативный дрень питания упал: фолбэк-очередь + подходы не теряются', async () => {
+    localStorage.setItem('he_widget_fallback_queue', JSON.stringify([{ type: 'water', ml: 250, ts: 1 }]));
+    const bridge = await nativeBridge({
+      drainQueue: async () => {
+        throw new Error('native down');
+      },
+      drainWorkoutQueue: async () => ({
+        items: JSON.stringify([{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, ts: 2 }]),
+        count: 1,
+      }),
+    });
+
+    const items = await bridge.drainWidgetQueue();
+    expect(items.map((it) => it.type)).toEqual(['water', 'set_add']);
+    // Прежний фолбэк-ключ очищен, как и раньше.
+    expect(localStorage.getItem('he_widget_fallback_queue')).toBeNull();
+  });
+
+  it('drainWorkoutQueue отсутствует/падает — питание всё равно доезжает', async () => {
+    const bridge = await nativeBridge({
+      drainQueue: async () => ({ items: JSON.stringify([{ type: 'food', name: 'Овсянка', ts: 1 }]), count: 1 }),
+      drainWorkoutQueue: async () => {
+        throw new Error('old apk');
+      },
+    });
+
+    const items = await bridge.drainWidgetQueue();
+    expect(items.map((it) => it.type)).toEqual(['food']);
+  });
+
+  it('consumeWidgetLaunch: target + dayIndex + exercise; старый API — только target', async () => {
+    const bridge = await nativeBridge({
+      getLaunchTarget: async () => ({ target: 'training_run', dayIndex: 2, exercise: '  Жим лёжа ' }),
+    });
+
+    await expect(bridge.consumeWidgetLaunch()).resolves.toEqual({
+      target: 'training_run',
+      dayIndex: 2,
+      exercise: 'Жим лёжа',
+    });
+    // Старый потребитель (App/Dashboard) продолжает получать только цель.
+    await expect(bridge.consumeWidgetLaunchTarget()).resolves.toBe('training_run');
+  });
+
+  it('consumeWidgetLaunch: неизвестная цель — безопасный null', async () => {
+    const bridge = await nativeBridge({
+      getLaunchTarget: async () => ({ target: 'bogus', dayIndex: 1 }),
+    });
+
+    await expect(bridge.consumeWidgetLaunch()).resolves.toBeNull();
+    await expect(bridge.consumeWidgetLaunchTarget()).resolves.toBeNull();
   });
 });

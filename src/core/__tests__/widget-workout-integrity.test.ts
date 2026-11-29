@@ -103,6 +103,27 @@ describe('виджет: подходы и завершение', () => {
     expect(setsOf('Жим лёжа')).toBe(0);
   });
 
+  it('нативная метка bodyweight разрешает вес 0 даже для незнакомого имени', () => {
+    // Нативный редактор знает `bodyweight` из снапшота и шлёт флаг в очереди:
+    // эвристика по имени такое упражнение не узнаёт, но честный 0 терять нельзя.
+    const res = applyWidgetQueue([
+      {
+        type: 'set_add',
+        exerciseName: 'Спец-упражнение',
+        weight: 0,
+        reps: 8,
+        rir: 2,
+        bodyweight: true,
+        ts: Date.now(),
+      },
+    ]);
+    expect(res.setsAdded).toBe(1);
+    const set = loadActiveSession()?.exercises.find((e) => e.exerciseName === 'Спец-упражнение')?.sets[0];
+    expect(set?.bodyweight).toBe(true);
+    expect(set?.weightKg).toBe(0);
+    expect(set?.reps).toBe(8);
+  });
+
   it('номер подхода продолжает уже записанные, а не считается по длине массива', () => {
     applyWidgetQueue([{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, ts: Date.now() }]);
     applyWidgetQueue([{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 82.5, reps: 6, ts: Date.now() }]);

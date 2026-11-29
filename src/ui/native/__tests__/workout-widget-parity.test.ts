@@ -17,7 +17,15 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { addDaysIso, applyWidgetQueue, collectTraining, collectWorkout, resolveWorkoutPlan } from '../widget-sync';
 import { clearPlanDaySelection, writePlanDaySelection } from '../../../core/plan-day-selection';
+import { readActivePlanDay } from '../../../core/active-plan-day';
 import { localIsoDate } from '../../../core/local-date';
+import { writeActivePlanDay } from '../../../core/active-plan-day';
+import {
+  applyReadinessToDay,
+  evaluatePLReadiness,
+  writePLCheckin,
+  type PLMorningCheckin,
+} from '../../../engines/lms/pl-readiness-adjust.engine';
 import {
   addExerciseToSession,
   loadActiveSession,
@@ -161,6 +169,15 @@ describe('виджеты тренировки: один день плана', ()
     expect(workout.exercises.some((ex) => ex.name === 'Присед')).toBe(true);
   });
 
+  it('старт с виджета фиксирует точный день сессии', () => {
+    writePlanDaySelection(localIsoDate(), 1);
+    applyWidgetQueue([{ type: 'workout_start', ts: Date.now() }]);
+    const active = loadActiveSession();
+    expect(active).not.toBeNull();
+    // Выбор дня 2 применяется при старте и записывается в active-plan-day.
+    expect(readActivePlanDay(active!.sessionId)?.dayIndex).toBe(1);
+  });
+
   it('вчерашний выбор дня не переезжает на сегодня', () => {
     const today = localIsoDate();
     writePlanDaySelection(addDaysIso(today, -1), 2);
@@ -189,6 +206,71 @@ describe('виджеты тренировки: один день плана', ()
     expect(sets[1]?.weightKg).toBe(85);
     expect(sets[1]?.plannedWeight).toBe(82.5);
     expect(sets[1]?.plannedRir).toBe(1);
+  });
+
+  it('утренний чек-ин готовности: вес/RIR/подходы те же, что у плеера', () => {
+    const today = localIsoDate();
+    writePlanDaySelection(today, 1);
+
+    // Красная зона: сон 5 ч, HRV 70 %, боль и стресс 8/10.
+    const checkin: PLMorningCheckin = { sleepHours: 5, hrvRatio: 0.7, doms: 8, stress: 8 };
+    const saved = writePLCheckin(localStorage, checkin, today);
+    expect(saved?.verdict.level).toBe('red');
+    const verdict = saved!.verdict;
+    expect(verdict).toEqual(evaluatePLReadiness(checkin));
+
+    const plan = resolveWorkoutPlan(today);
+    expect(plan?.dayIndex).toBe(1);
+
+    // Ровно то, что плеер применяет к дню плана перед показом/стартом.
+    const playerDay = applyReadinessToDay(DAYS[1].exercises, verdict);
+    const asWidgetShape = (sets: { weight: number; reps: number; rir: number | null }[]) =>
+      sets.map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir }));
+    expect(plan!.exercises.map((ex) => ({ name: ex.name, sets: asWidgetShape(ex.sets) }))).toEqual(
+      playerDay.map((ex) => ({ name: ex.name, sets: asWidgetShape(ex.targetSets) })),
+    );
+    // Не identity: объём урезан, вес красной зоны пересчитан по блинным шагам.
+    expect(plan!.exercises[0].sets.length).toBe(1);
+    expect(plan!.exercises[0].sets[0]).toMatchObject({ weight: 75, reps: 8, rir: 4 });
+    expect(plan!.plannedSets).toBe(playerDay.reduce((n, ex) => n + ex.targetSets.length, 0));
+  });
+
+  it('зелёный чек-ин и вчерашняя запись план не меняют', () => {
+    const today = localIsoDate();
+    clearPlanDaySelection();
+
+    // Зелёная зона — identity: ни вес, ни RIR, ни число подходов не трогаем.
+    const green: PLMorningCheckin = { sleepHours: 9, hrvRatio: 1.1, doms: 0, stress: 0 };
+    expect(writePLCheckin(localStorage, green, today)?.verdict.level).toBe('green');
+    expect(resolveWorkoutPlan(today)!.exercises[0].sets).toEqual(DAYS[0].exercises[0].targetSets);
+
+    // Вчерашний «красный» чек-ин на сегодня не действует (readPLCheckin проверяет дату).
+    const red: PLMorningCheckin = { sleepHours: 5, hrvRatio: 0.7, doms: 8, stress: 8 };
+    writePLCheckin(localStorage, red, addDaysIso(today, -1));
+    expect(resolveWorkoutPlan(today)!.exercises[0].sets).toEqual(DAYS[0].exercises[0].targetSets);
+  });
+
+  it('точный день живой сессии важнее совпадения имён', () => {
+    const today = localIsoDate();
+    // Сессия собрана из упражнений ДНЯ 1 (индекс 1), выбор указывает на день 0,
+    // а плеер зафиксировал для неё день 2 — виджет обязан показать/писать день 2.
+    let live = startSession('Живой день', 2);
+    live = addExerciseToSession(live, {
+      id: 'bench',
+      name: 'Жим лёжа',
+      pattern: 'horizontal_push',
+      muscleGroup: 'chest',
+    });
+    live = logSet(live, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    saveActiveSession({ ...live, sessionId: 'sess_live', date: today }, 1);
+    writePlanDaySelection(today, 0);
+    writeActivePlanDay('sess_live', 2);
+
+    const training = collectTraining();
+    const workout = collectWorkout();
+    expect(training.dayIndex).toBe(2);
+    expect(workout.dayIndex).toBe(2);
+    expect(workout.dayLabel).toBe('День 3 · Тяга');
   });
 });
 

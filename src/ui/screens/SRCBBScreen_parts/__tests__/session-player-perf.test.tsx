@@ -11,9 +11,18 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render } from '@testing-library/react';
 import { readFileSync } from 'node:fs';
 import { SetNumberField } from '../session-player/SetNumberField';
+import { ItemCountdownTimer } from '../session-player/ItemCountdownTimer';
 import { SessionPlayer, type PlayerDay } from '../SessionPlayer';
 import { StrengthDiary } from '../../../../engines/strength-diary.engine';
-import { localIsoDate, loadActiveSession } from '../../../../engines/workout-logger.engine';
+import {
+  addExerciseToSession,
+  localIsoDate,
+  loadActiveSession,
+  logSet,
+  saveActiveSession,
+  startSession,
+} from '../../../../engines/workout-logger.engine';
+import { ACTIVE_PLAN_DAY_KEY, readActivePlanDay } from '../../../../core/active-plan-day';
 import * as widgetSync from '../../../native/widget-sync';
 
 vi.mock('../../../native/widget-sync', () => ({
@@ -61,6 +70,7 @@ const restWrites = (keys: string[]) => keys.filter((k) => k === 'he_workout_rest
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   vi.restoreAllMocks();
   vi.clearAllMocks();
   vi.spyOn(StrengthDiary.prototype, 'getLastSession').mockResolvedValue(null);
@@ -71,6 +81,7 @@ afterEach(() => {
   vi.restoreAllMocks();
   vi.useRealTimers();
   localStorage.clear();
+  sessionStorage.clear();
 });
 
 describe('SetNumberField — черновик без setState родителя', () => {
@@ -134,6 +145,17 @@ describe('SessionPlayer — изолированные таймеры', () => {
     expect(player).not.toContain('}, [phase, timerSec,');
   });
 
+  it('секунды разминки/заминки тикают в листе, а не state родителя', () => {
+    // Секунды в state родителя означали ререндер всего плеера раз в секунду.
+    expect(player).not.toMatch(/const \[warmupTimer, setWarmupTimer\] = useState<\{[^}]*remaining/);
+    expect(player).not.toMatch(/const \[coolTimer, setCoolTimer\] = useState<\{[^}]*remaining/);
+    expect(player).not.toMatch(/setWarmupTimer\(\(p\)/);
+    expect(player).not.toMatch(/setCoolTimer\(\(p\)/);
+    expect(player).not.toContain('warmupTimer!.remaining');
+    expect(player).not.toContain('coolTimer!.remaining');
+    expect(player).toContain('<ItemCountdownTimer');
+  });
+
   it('отдых пишется в localStorage на переходах, а не каждый тик', async () => {
     vi.useFakeTimers();
     const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
@@ -178,6 +200,61 @@ describe('SessionPlayer — изолированные таймеры', () => {
 
     expect(keys.filter((k) => k === 'he_workout_active_v1' || k === 'he_workout_rest_timer_v1')).toHaveLength(0);
     expect(weight.value).toBe('85.5');
+    unmount();
+  });
+
+  it('ввод RIR/RPE/скорости не пишет активную сессию, а OK пишет видимое значение', () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+
+    const keys: string[] = [];
+    const original = window.localStorage.setItem.bind(window.localStorage);
+    vi.spyOn(window.localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      keys.push(key);
+      original(key, value);
+    });
+
+    const rir = container.querySelector('input[aria-label="RIR факт"]') as HTMLInputElement;
+    const rpe = container.querySelector('input[aria-label="RPE"]') as HTMLInputElement;
+    const velocity = container.querySelector('input[aria-label="скорость м/с"]') as HTMLInputElement;
+    fireEvent.change(rir, { target: { value: '2' } });
+    fireEvent.change(rpe, { target: { value: '8' } });
+    fireEvent.change(velocity, { target: { value: '0.8' } });
+
+    // Ни одного автосейва на символ: значения живут в локальном черновике.
+    expect(keys.filter((k) => k === 'he_workout_active_v1')).toHaveLength(0);
+    expect(rir.value).toBe('2');
+    expect(rpe.value).toBe('8');
+    expect(velocity.value).toBe('0.8');
+
+    // OK до blur обязан записать ровно то, что видно в полях.
+    fireEvent.click(btn(container, 'OK')!);
+    const set = loadActiveSession()?.exercises?.[0]?.sets?.[0];
+    expect(set?.rir).toBe(2);
+    expect(set?.rpe).toBe(8);
+    expect(set?.velocityMs).toBe(0.8);
+    unmount();
+  });
+});
+
+describe('ItemCountdownTimer — секунды тикают в листе', () => {
+  it('по окончании один раз зовёт onComplete', async () => {
+    vi.useFakeTimers();
+    const onComplete = vi.fn();
+    const { container, unmount } = render(
+      <ItemCountdownTimer
+        timer={{ i: 0, j: 0, endsAt: Date.now() + 3000, total: 3 }}
+        variant="warmup"
+        onComplete={onComplete}
+      />,
+    );
+    expect(container.textContent).toContain('3с');
+
+    await act(async () => {
+      vi.advanceTimersByTime(3500);
+    });
+
+    expect(onComplete).toHaveBeenCalledTimes(1);
     unmount();
   });
 });
@@ -275,6 +352,170 @@ describe('SessionPlayer — оценка техники 3..5', () => {
     expect(active?.exercises?.[0]?.sets?.[0]?.techniqueScore).toBe(3);
     // Дата живой сессии — сегодняшняя, ключ действительно тот.
     expect(active?.date).toBe(localIsoDate());
+    unmount();
+  });
+
+  it('тап техники в правке уже записанного сета сохраняется без повторного OK', () => {
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    expect(JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null')?.exercises?.[0]?.sets?.[0]).toBeTruthy();
+
+    // Открываем правку записанного сета и ставим оценку 3 — она должна уйти
+    // в живую сессию сразу, а не ждать следующего «✓».
+    fireEvent.click(container.querySelector('[data-act="edit-set"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="set-technique-3"]') as HTMLElement);
+
+    let active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets?.[0]?.techniqueScore).toBe(3);
+
+    // Повторный тап снимает оценку (0 = clear) и тоже сохраняется сразу.
+    fireEvent.click(container.querySelector('[data-act="edit-set"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="set-technique-3"]') as HTMLElement);
+    active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets?.[0]?.techniqueScore).toBeUndefined();
+    unmount();
+  });
+});
+
+describe('SessionPlayer — точный день живой сессии', () => {
+  const twoDays = (): PlayerDay[] => [
+    plannedDay(),
+    {
+      label: 'День 2 · присед',
+      exercises: [
+        {
+          name: 'Приседания со штангой',
+          muscleGroup: 'quads',
+          restSec: 120,
+          targetSets: [{ weight: 100, reps: 5, rir: 2 }],
+        },
+      ],
+    },
+  ];
+
+  it('старт пишет dayIndex своей сессии, завершение снимает запись', () => {
+    const { container, unmount } = render(
+      <SessionPlayer days={twoDays()} weekNumber={1} focus="BB" initialDayIndex={1} />,
+    );
+    startMain(container);
+
+    const started = loadActiveSession()!;
+    expect(readActivePlanDay(started.sessionId)).toMatchObject({ dayIndex: 1, date: started.date });
+
+    fireEvent.click(btn(container, 'OK')!);
+    fireEvent.click(container.querySelector('[data-act="finish-session"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-session="exit-confirm"] [data-act="exit-save"]') as HTMLElement);
+
+    expect(readActivePlanDay(started.sessionId)).toBeNull();
+    unmount();
+  });
+
+  it('продолжение пишет текущий день плеера для той же сессии', () => {
+    // Сохранённая сегодня сессия с подходом: карточка «Продолжить» активна.
+    let saved = startSession('Сохранённая', 1);
+    saved = addExerciseToSession(saved, {
+      id: 'bench',
+      name: 'Жим штанги лёжа',
+      pattern: 'chest',
+      muscleGroup: 'chest',
+    });
+    saved = logSet(saved, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    expect(saveActiveSession(saved, 1)).toBe(true);
+
+    const { container, unmount } = render(
+      <SessionPlayer days={twoDays()} weekNumber={1} focus="BB" initialDayIndex={1} />,
+    );
+    fireEvent.click(container.querySelector('[data-act="resume-go"]') as HTMLElement);
+
+    expect(loadActiveSession()?.sessionId).toBe(saved.sessionId);
+    expect(readActivePlanDay(saved.sessionId)?.dayIndex).toBe(1);
+    unmount();
+  });
+
+  it('пустое завершение снимает только свой день и не трогает чужой', () => {
+    const foreign = {
+      sessionId: 'sess_foreign_day',
+      date: localIsoDate(),
+      dayIndex: 0,
+      updatedAt: Date.now(),
+    };
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    const own = loadActiveSession()!;
+    expect(readActivePlanDay(own.sessionId)).not.toBeNull();
+    // Чужая запись в ключе не должна пострадать от завершения своей пустой сессии.
+    localStorage.setItem(ACTIVE_PLAN_DAY_KEY, JSON.stringify(foreign));
+    fireEvent.click(btn(container, '⏹ Завершить')!);
+    expect(readActivePlanDay(foreign.sessionId)).not.toBeNull();
+    expect(readActivePlanDay(own.sessionId)).toBeNull();
+    unmount();
+  });
+});
+
+describe('SessionPlayer — фокус упражнения из нативного виджета', () => {
+  // Один день с двумя упражнениями: фокус должен открыть именно второе.
+  const focusDays = (): PlayerDay[] => [
+    {
+      label: 'День 1 · жим и присед',
+      exercises: [
+        {
+          name: 'Жим штанги лёжа',
+          muscleGroup: 'chest',
+          restSec: 90,
+          targetSets: [{ weight: 80, reps: 8, rir: 2 }],
+        },
+        {
+          name: 'Приседания со штангой',
+          muscleGroup: 'quads',
+          restSec: 120,
+          targetSets: [{ weight: 100, reps: 5, rir: 2 }],
+        },
+      ],
+    },
+  ];
+
+  it('раскрывает упражнение из he:focus-exercise и съедает ключ', async () => {
+    sessionStorage.setItem('he:focus-exercise', 'Приседания со штангой');
+    const { container, unmount } = render(<SessionPlayer days={focusDays()} weekNumber={1} focus="BB" />);
+    startMain(container);
+
+    await vi.waitFor(() => {
+      // Второе упражнение раскрыто: свёрнутой строки-цели у него больше нет.
+      expect(container.querySelectorAll('[data-pl="ex-summary"]')).toHaveLength(0);
+    });
+    expect(container.textContent).toContain('цель 100кг×5@RIR2');
+    expect(sessionStorage.getItem('he:focus-exercise')).toBeNull();
+    unmount();
+  });
+
+  it('поздний фокус: ключ, пришедший после входа в main, открывается по событию', async () => {
+    const { container, unmount } = render(<SessionPlayer days={focusDays()} weekNumber={1} focus="BB" />);
+    startMain(container);
+    // До события второе упражнение свёрнуто.
+    expect(container.querySelectorAll('[data-pl="ex-summary"]').length).toBe(1);
+
+    sessionStorage.setItem('he:focus-exercise', 'Приседания со штангой');
+    await act(async () => {
+      window.dispatchEvent(new Event('he-workout-focus-exercise'));
+    });
+
+    await vi.waitFor(() => {
+      expect(container.querySelectorAll('[data-pl="ex-summary"]')).toHaveLength(0);
+    });
+    expect(container.textContent).toContain('цель 100кг×5@RIR2');
+    expect(sessionStorage.getItem('he:focus-exercise')).toBeNull();
+    unmount();
+  });
+
+  it('неизвестное упражнение просто съедает ключ, не раскрывая чужих', async () => {
+    sessionStorage.setItem('he:focus-exercise', 'Упражнение вне плана');
+    const { container, unmount } = render(<SessionPlayer days={focusDays()} weekNumber={1} focus="BB" />);
+    startMain(container);
+
+    await vi.waitFor(() => expect(sessionStorage.getItem('he:focus-exercise')).toBeNull());
+    // Второе упражнение осталось свёрнутым — открыт только текущий первый сет.
+    expect(container.querySelectorAll('[data-pl="ex-summary"]')).toHaveLength(1);
     unmount();
   });
 });

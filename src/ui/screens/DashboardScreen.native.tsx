@@ -9,7 +9,8 @@
 
 import React, { useEffect, useState } from 'react';
 import { HeroImg } from '../HeroImg';
-import { consumeWidgetLaunchTarget, queueWidgetSize } from '../../core/widget-bridge';
+import { consumeWidgetLaunch, queueWidgetSize } from '../../core/widget-bridge';
+import { todayPlanDate, writePlanDaySelection } from '../../core/plan-day-selection';
 import { syncAllWidgets } from '../native/widget-sync';
 import { usePullToRefresh } from '../native/usePullToRefresh';
 import { getLocale } from '../../data/interactions-labels';
@@ -179,8 +180,21 @@ export const DashboardNative: React.FC<Props> = ({ onNavigate }) => {
         /* виджеты недоступны — тихий no-op */
       }
       try {
-        const target = await consumeWidgetLaunchTarget();
-        if (!alive || !target || target === 'home') return;
+        const launch = await consumeWidgetLaunch();
+        if (!alive || !launch || launch.target === 'home') return;
+        const target = launch.target;
+        // Строка виджета: день/упражнение — до открытия проведения.
+        if (launch.dayIndex >= 0) writePlanDaySelection(todayPlanDate(), launch.dayIndex);
+        try {
+          if (launch.exercise) sessionStorage.setItem('he:focus-exercise', launch.exercise);
+          else sessionStorage.removeItem('he:focus-exercise');
+        } catch {
+          /* ignore */
+        }
+        if (launch.exercise) {
+          // Плеер уже в main — сигнал откроет упражнение без перезапуска.
+          window.setTimeout(() => window.dispatchEvent(new Event('he-workout-focus-exercise')), 900);
+        }
         if (target === 'training_run') {
           onNavigate?.('training');
           window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));

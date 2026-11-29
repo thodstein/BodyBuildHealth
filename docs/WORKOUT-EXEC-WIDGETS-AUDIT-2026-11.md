@@ -127,13 +127,14 @@
 - Изолированный git-worktree на HEAD + только файлы этой задачи (общий worktree был занят чужим
   BB-WIP, который на момент проверки давал duplicate-функции в `src/engines/bb/*`):
   `node ./node_modules/typescript/bin/tsc --noEmit --pretty false` → **`TSC_EXIT=0`**.
-- Там же целевые vitest (26 файлов) — **406 тестов passed**:
+- Там же целевые vitest (30 файлов) — **503 теста passed**:
   `session-player-{initial-day,hardening,save-honesty,widget-offplan,perf,day-start}`,
   `workout-exec-pro`, `workout-honesty-contract`, `session-widgets-{fixes,pack}`,
   `execution-day-start`, `training-diary-start` (оба), `training-runtime-day-default`,
   `week-buckets-and-today-index`, `training-widget-open`, `workout-widgets-scroll-day`,
-  `workout-widget-parity`, `plan-day-selection`, `widget-bridge`, `widget-sync-serial`,
-  `widget-workout-integrity`, `training-compact-blocks`, `training-readiness-collapse`,
+  `workout-widget-parity`, `workout-widget-native`, `active-plan-day`, `plan-day-selection`,
+  `widget-bridge`, `widget-sync-serial`, `widget-workout-integrity`, `analytics-engine`,
+  `intelligence-autoregulation-core`, `training-compact-blocks`, `training-readiness-collapse`,
   `diary-hub-tabs-smoke`, `bb-technique-display`.
 - `npm run verify:apk-design` → `[check-apk-markers] OK`.
 - `npm run verify:apk-ci` → `[check-apk-workflow] OK`.
@@ -143,6 +144,39 @@
   незакоммиченных `src/engines/bb/*` (duplicate functions); файлы этой задачи там не меняются
   параллельным потоком. Это причина проверять в изолированном worktree.
 
+## 4.1. Второй проход: закрытые остатки
+
+- **Readiness в снапшоте.** `resolveWorkoutPlan` применяет `readPLCheckin` + `applyReadinessToDay`
+  для своей даты (жёлтая/красная зона), `plannedSets` — из скорректированных подходов.
+- **Отдельная очередь тренировки.** Нативно `workout_queue` (`WidgetStore.enqueueWorkout`,
+  `drainWorkoutQueue`, plugin-метод); JS `drainWidgetQueue` сливает питание + тренировку и
+  переживает старую сборку без метода. Подходы больше не вытесняются 50-элементной очередью еды.
+- **Push при правке плана.** `watchNutritionForWidgets` подписан на `onPlRuntimeSaved` через
+  тот же дебаунс, что дневник/цели питания.
+- **Точный день живой сессии.** `src/core/active-plan-day.ts` (`he_active_plan_day_v1`,
+  `sessionId → dayIndex`); пишется в `startMain`/resume/нативном старте/первом `set_add`,
+  читается `resolveWorkoutPlanForSession` до эвристики по именам, чистится на finish/archive.
+- **Строка виджета.** Нативный row-intent несёт `day_index` + `exercise`, `MainActivity`
+  сохраняет one-shot метаданные, `consumeWidgetLaunch` отдаёт их JS; App/Dashboard фиксируют
+  день и `he:focus-exercise`, плеер раскрывает упражнение при входе в `main`, а событие
+  `he-workout-focus-exercise` — и если плеер уже в `main`.
+- **Календарь.** Today/Week получают `sessionsThisWeek`, явный выбор дня и readiness-коррекцию
+  для сегодняшней даты — счётчики подходов совпадают с плеером/виджетом «Проведение».
+- **Bodyweight 0.** Снапшот отдаёт `bodyweight`, нативный «＋» разрешает 0 только для него,
+  очередь несёт `bodyweight:true`, JS принимает флаг как авторитетный.
+- **Ввод и таймеры.** RIR/RPE/скорость — `SetOptionalNumberField` (черновик, commit на blur/Enter),
+  разминка/заминка — `ItemCountdownTimer`; parent не тикает раз в секунду. `finish` всегда берёт
+  длительность из часов сессии (пауза не раздувает нагрузку).
+- **Техника.** Тап по чипу у уже записанного подхода пишет сразу через `logOne` (0 снимает оценку);
+  `techniqueScore` 3..5 нормализован в `analytics` (`/5`), `autoregulation` меняет упражнение
+  только при 3 (4 приемлемо) и печатает `/5`; UI-маппинги больше не теряют поле.
+- **P3 из ревью:** relay виджета несёт `bodyweight` (off-plan 0 кг не отклоняется и не стирается
+  автосейвом), переименование упражнения в нативном диалоге снимает bodyweight-флаг; отметка
+  пункта разминки/заминки гасит его таймер; retro-подход получает `startTime` из своей метки;
+  `active-plan-day` хранит отпечаток плана (`planDays/planAnchor`) и не переключает день после
+  пересборки; очередь снимается `commit()` (без повторной доставки после kill), счётчик очереди
+  суммирует питание и тренировку; `diary-insights` игнорирует легаси 0..1; неделя сессии без
+  плана — `1`, а не ISO-неделя года.
 
 ## 5. Риски и ограничения
 
@@ -151,29 +185,17 @@
   `NutritionItemsWidgetService`; компиляция — только GitHub-workflow `android-apk`.
   Первый APK после этих изменений нужно собрать в CI и проверить виджет на устройстве.
 - Реальная задержка на устройстве не измерялась приборно (нет сборки APK). Подтверждение —
-  контрактные тесты: ввод веса не коммитит состояние родителя на каждый символ, таймеры
-  не тикают state'ом родителя, persist отдыха — только на переходах.
-- Таймеры разминки/заминки всё ещё живут state'ом родителя: они вне основного hot-path
-  (не тикают всю основную часть). Отдых, часы сессии и переход между упражнениями вынесены.
-- Поля RIR/RPE/скорости (VBT) в редакторе подхода по-прежнему коммитят `actual`/`vel` на каждый
-  символ; основной тормоз (вес/повторы, 16px-поля) устранён, но эти вторичные поля можно
-  перевести на тот же `SetNumberField`-паттерн отдельным шагом.
-- Календарь (Today/Week) теперь получает `sessionsThisWeek` и учитывает явный выбор дня для
-  даты; отдельный слой календаря остаётся, но день для сегодняшней даты совпадает с плеером.
-- Пауза часов сессии не исключается из «стеночной» длительности для сессии, начатой сегодня
-  (`finishSessionWithSave(..., undefined)`): остановка таймера отображается в шапке, но нагрузка
-  считается по календарю. Это осознанно оставлено продуктовым решением.
-- Технику у уже записанного подхода можно поменять через «Изменить» + «OK»; отдельного
-  мгновенного write-through по чипу нет — это следующий шаг, не ломающий текущий контракт.
+  контрактные тесты: ввод веса/RIR/RPE/скорости не коммитит состояние родителя на каждый символ,
+  таймеры (отдых/сессия/переход/разминка/заминка) тикают в листьях, persist — на переходах.
+- Readiness в снапшоте ограничен cap 20 подходов на упражнение (как и остальной виджетный
+  `planExerciseFromRuntime`); у плана с >20 подходами плеер скорректирует больше, чем виджет.
+- Новая APK-сборка и JS должны выкатываться вместе: старый JS не знает `drainWorkoutQueue`
+  и не заберёт `workout_queue` (питание при этом продолжит работать).
 - Общий worktree может быть занят чужим BB-WIP: полный `npm run type-check` тогда падает в
   `src/engines/bb/*`; для этой задачи проверка выполнена в изолированном worktree на HEAD.
 - Смысл оценки техники 3/4/5 — внутренняя шкала приложения (средняя «/5» в
   `diary-insights`), не медицинский факт; UI получил легенду, значения не менялись.
-  Движки `autoregulation`/`autoregulation-engine` трактуют то же поле как /10 и 0–1 —
-  это отдельный долг, в этой задаче не исправлялся.
-- `WidgetQuickAddActivity` по-прежнему требует вес > 0 (bodyweight-упражнение с нулём
-  с рабочего стола не записать); это ограничение нативного диалога, не затронуто.
-- `WORKOUT_WIDGET_ROWS` остался экспортом `5` для совместимости импортов, но больше
-  не обрезает снапшот (реальный кап — 40).
+  `autoregulation` согласован (3 = замена, 4 = норма, подпись `/5`), `analytics` нормализует
+  `/5`; `autoregulation-engine` — отдельная 0..1 модель готовности, её не трогали.
 - У `SessionPlayer.tsx` остаётся дрейф форматирования, который был в HEAD до задачи;
   массовый `prettier --write` по файлу не делался, чтобы не смешивать диффы.

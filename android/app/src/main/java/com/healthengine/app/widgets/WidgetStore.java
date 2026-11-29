@@ -27,8 +27,13 @@ public final class WidgetStore {
     /** Снапшот «проведения тренировки»: упражнения дня и прогресс. */
     public static final String KEY_WORKOUT = "workout_json";
     public static final String KEY_QUEUE = "nutrition_queue";
+    /** Очередь «Проведения» (подход/старт/финиш) — отдельно от питания: JS дренит её своим методом. */
+    public static final String KEY_WORKOUT_QUEUE = "workout_queue";
     public static final String KEY_TIMER = "timer_json";
     public static final String KEY_LAUNCH_TARGET = "launch_target";
+    /** One-shot метаданные тапа по строке «Проведения»: день плана и упражнение. */
+    public static final String KEY_LAUNCH_DAY_INDEX = "launch_day_index";
+    public static final String KEY_LAUNCH_EXERCISE = "launch_exercise";
     /** Прозрачность фона виджетов в процентах: 100 / 85 / 70 / 50. */
     public static final String KEY_OPACITY = "widget_opacity";
 
@@ -52,6 +57,10 @@ public final class WidgetStore {
     /** Intent action: открыть приложение из виджета. */
     public static final String ACTION_OPEN = "com.healthengine.app.action.WIDGET_OPEN";
     public static final String EXTRA_TARGET = "target";
+    /** Индекс дня плана из тапа по строке виджета «Проведение» (0-based; −1 — не было). */
+    public static final String EXTRA_DAY_INDEX = "day_index";
+    /** Упражнение из тапа по строке виджета «Проведение». */
+    public static final String EXTRA_EXERCISE = "exercise";
 
     /** Targets for JS router (DashboardNative). */
     public static final String TARGET_TRAINING = "training";
@@ -89,35 +98,69 @@ public final class WidgetStore {
         }
     }
 
-    /** Очередь быстрого добавления (вода/еда из виджета без открытия приложения). */
-    public static JSONArray getQueue(Context ctx) {
-        String raw = prefs(ctx).getString(KEY_QUEUE, null);
+    /** Общее чтение очереди: битый/отсутствующий JSON — пустой массив, не падение виджета. */
+    private static JSONArray readQueue(Context ctx, String key) {
+        String raw = prefs(ctx).getString(key, null);
         if (raw == null) return new JSONArray();
         try {
-            JSONArray arr = new JSONArray(raw);
-            return arr;
+            return new JSONArray(raw);
         } catch (Exception e) {
             return new JSONArray();
         }
     }
 
-    public static int enqueue(Context ctx, JSONObject item) {
-        JSONArray arr = getQueue(ctx);
+    private static int pushToQueue(Context ctx, String key, JSONObject item) {
+        JSONArray arr = readQueue(ctx, key);
         arr.put(item);
         while (arr.length() > 50) arr.remove(0);
-        prefs(ctx).edit().putString(KEY_QUEUE, arr.toString()).apply();
+        prefs(ctx).edit().putString(key, arr.toString()).apply();
         return arr.length();
+    }
+
+    private static JSONArray takeQueue(Context ctx, String key) {
+        JSONArray arr = readQueue(ctx, key);
+        // commit(), не apply(): очередь должна исчезнуть с диска ДО возврата в JS.
+        // Иначе kill процесса между drain и записью в localStorage вернёт те же
+        // set_add повторно и задвоит подходы/тоннаж.
+        prefs(ctx).edit().remove(key).commit();
+        return arr;
+    }
+
+    /** Очередь быстрого добавления (вода/еда из виджета без открытия приложения). */
+    public static JSONArray getQueue(Context ctx) {
+        return readQueue(ctx, KEY_QUEUE);
+    }
+
+    public static int enqueue(Context ctx, JSONObject item) {
+        return pushToQueue(ctx, KEY_QUEUE, item);
     }
 
     /** Забрать очередь и очистить (вызывает JS при старте приложения). */
     public static JSONArray drainQueue(Context ctx) {
-        JSONArray arr = getQueue(ctx);
-        prefs(ctx).edit().remove(KEY_QUEUE).apply();
-        return arr;
+        return takeQueue(ctx, KEY_QUEUE);
     }
 
     public static int queueSize(Context ctx) {
-        return getQueue(ctx).length();
+        return readQueue(ctx, KEY_QUEUE).length();
+    }
+
+    // ---- Очередь «Проведения тренировки»: отдельно от питания ----
+
+    public static JSONArray getWorkoutQueue(Context ctx) {
+        return readQueue(ctx, KEY_WORKOUT_QUEUE);
+    }
+
+    public static int enqueueWorkout(Context ctx, JSONObject item) {
+        return pushToQueue(ctx, KEY_WORKOUT_QUEUE, item);
+    }
+
+    /** Забрать очередь тренировки и очистить (JS при старте/возврате из фона). */
+    public static JSONArray drainWorkoutQueue(Context ctx) {
+        return takeQueue(ctx, KEY_WORKOUT_QUEUE);
+    }
+
+    public static int workoutQueueSize(Context ctx) {
+        return readQueue(ctx, KEY_WORKOUT_QUEUE).length();
     }
 
     public static void setLaunchTarget(Context ctx, String target) {
@@ -130,6 +173,35 @@ public final class WidgetStore {
         String t = prefs(ctx).getString(KEY_LAUNCH_TARGET, null);
         if (t != null) prefs(ctx).edit().remove(KEY_LAUNCH_TARGET).apply();
         return t;
+    }
+
+    public static void setLaunchDayIndex(Context ctx, int dayIndex) {
+        prefs(ctx).edit().putInt(KEY_LAUNCH_DAY_INDEX, dayIndex).apply();
+    }
+
+    /** Прочитать и сразу очистить; −1 — индекса дня в deep link не было. */
+    public static int consumeLaunchDayIndex(Context ctx) {
+        SharedPreferences p = prefs(ctx);
+        int value = p.getInt(KEY_LAUNCH_DAY_INDEX, -1);
+        if (p.contains(KEY_LAUNCH_DAY_INDEX)) p.edit().remove(KEY_LAUNCH_DAY_INDEX).apply();
+        return value;
+    }
+
+    public static void setLaunchExercise(Context ctx, String exercise) {
+        if (exercise == null) return;
+        prefs(ctx).edit().putString(KEY_LAUNCH_EXERCISE, exercise).apply();
+    }
+
+    /** Прочитать и сразу очистить; null — упражнения в deep link не было. */
+    public static String consumeLaunchExercise(Context ctx) {
+        String value = prefs(ctx).getString(KEY_LAUNCH_EXERCISE, null);
+        if (value != null) prefs(ctx).edit().remove(KEY_LAUNCH_EXERCISE).apply();
+        return value;
+    }
+
+    /** Сбросить метаданные строки: обычный тап по виджету не должен унаследовать старый день. */
+    public static void clearLaunchMeta(Context ctx) {
+        prefs(ctx).edit().remove(KEY_LAUNCH_DAY_INDEX).remove(KEY_LAUNCH_EXERCISE).apply();
     }
 
     // ---- Calendar widget view state ----

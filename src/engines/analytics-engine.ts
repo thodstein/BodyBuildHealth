@@ -596,8 +596,13 @@ export function computeTechnique(sessions: SessionLogEntry[]): TechniqueMetrics 
 
   for (const sess of sessions) {
     for (const set of sess.sets) {
-      if (set.techniqueScore !== undefined) {
-        totalScore += set.techniqueScore;
+      // Дневник пишет самооценку 3..5 (5 чисто, 3 проблемы), поэтому приводим её
+      // к 0..1 как `score/5`. Легаси-значения 0..1 уже нормализованы — их не трогаем.
+      // Мусор вне диапазона не угадываем: без валидной оценки вклад 0, а не «хорошо».
+      const rawTech = set.techniqueScore;
+      if (typeof rawTech === 'number' && Number.isFinite(rawTech) && rawTech >= 0 && rawTech <= 5) {
+        const normalized = rawTech > 1 ? rawTech / 5 : rawTech;
+        totalScore += Math.max(0, Math.min(1, normalized));
         count++;
       }
       if (set.rom !== undefined && set.rom < 0.7) {

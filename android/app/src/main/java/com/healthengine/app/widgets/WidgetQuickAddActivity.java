@@ -73,6 +73,8 @@ public class WidgetQuickAddActivity extends Activity {
     public static final String EXTRA_RIR = "quick_rir";
     public static final String EXTRA_SET_NUM = "quick_set_num";
     public static final String EXTRA_REST_SEC = "quick_rest_sec";
+    /** Упражнение без отягощения (подтягивания/отжимания): вес 0 — валидный «свой вес». */
+    public static final String EXTRA_BODYWEIGHT = "quick_bodyweight";
 
     /**
      * Приёмы пищи дневника (`MEAL_PRESETS` на JS-стороне) — фолбэк, если снапшот
@@ -98,6 +100,8 @@ public class WidgetQuickAddActivity extends Activity {
     private String priority = "none";
     private String meal = "Перекус";
     private String exerciseName = "";
+    /** Снапшот помечает упражнение как bodyweight: вес 0 разрешён. */
+    private boolean bodyweight = false;
     private int setNumber = 0;
     private int restSec = 0;
     /** Оценка техники 3/4/5 (0 — не указана) и пауза на груди. */
@@ -187,6 +191,7 @@ public class WidgetQuickAddActivity extends Activity {
         if (intent != null) {
             String ex = intent.getStringExtra(EXTRA_EXERCISE);
             exerciseName = ex == null ? "" : ex.trim();
+            bodyweight = intent.getBooleanExtra(EXTRA_BODYWEIGHT, false);
             setNumber = Math.max(0, intent.getIntExtra(EXTRA_SET_NUM, 0));
             restSec = Math.max(0, intent.getIntExtra(EXTRA_REST_SEC, 0));
         }
@@ -865,7 +870,12 @@ public class WidgetQuickAddActivity extends Activity {
      */
     private boolean saveSet(String name, long now) throws Exception {
         double weight = Math.max(0, Math.min(500, parseDecimal(weightEt)));
-        if (weight <= 0) {
+        // Флаг строки действителен только для ИСХОДНОГО упражнения: если в диалоге
+        // переименовали «Подтягивания» в тягу/жим, 0 кг уже не «свой вес».
+        boolean bodyweightAllowed = bodyweight && name != null && name.trim().equals(exerciseName.trim());
+        // bodyweight: пустой вес = 0 («свой вес»). Для остальных вес обязателен:
+        // иначе подход с 0 кг молча записывался бы в журнал как настоящий тоннаж.
+        if (weight <= 0 && !bodyweightAllowed) {
             showError("Укажите вес снаряда (для собственного веса — вес тела)");
             return false;
         }
@@ -907,6 +917,8 @@ public class WidgetQuickAddActivity extends Activity {
         item.put("exerciseName", name);
         item.put("weight", weight);
         item.put("reps", reps);
+        // Метка снапшота: JS не должен считать «вес 0» ошибкой у турника/брусьев.
+        if (bodyweightAllowed) item.put("bodyweight", true);
         item.put("rpe", rpe);
         item.put("rir", rirEntered ? rir : 0);
         // Признак «RIR не вводили»: 0 — валидное «до отказа», поэтому одной величины
@@ -917,7 +929,8 @@ public class WidgetQuickAddActivity extends Activity {
         String note = setNoteEt.getText() == null ? "" : setNoteEt.getText().toString().trim();
         if (!note.isEmpty()) item.put("notes", note);
         item.put("ts", now);
-        WidgetStore.enqueue(this, item);
+        // Очередь тренировки отдельная: drainQueue остаётся очередью питания.
+        WidgetStore.enqueueWorkout(this, item);
         WorkoutWidgetProvider.optimisticSet(this, name, weight, reps);
         WorkoutWidgetProvider.updateAll(this);
         String w = weight == Math.floor(weight) ? String.valueOf((int) weight) : String.valueOf(weight);

@@ -184,10 +184,11 @@ export function autoregulate(input: AutoregulationInput): AutoregulationAdjustme
     let substituted = false;
     let substituteId: string | undefined;
     let rationale = `${ex.name}: сеты ${ex.sets}→${adjustedSets}, RIR ${ex.rir}→${adjustedRir}`;
-    if (ex.techniqueScore !== undefined && ex.techniqueScore < 5 && input.level !== 'beginner') {
+    // techniqueScore — самооценка 3..5 (5 чисто, 3 проблемы); 4 ещё приемлемо.
+    if (ex.techniqueScore !== undefined && ex.techniqueScore < 4 && input.level !== 'beginner') {
       substituted = true;
       substituteId = ex.exerciseId + '_variant';
-      rationale += `. Техника ${ex.techniqueScore}/10 → рекомендована замена`;
+      rationale += `. Техника ${ex.techniqueScore}/5 → рекомендована замена`;
     }
 
     exerciseAdjustments.push({

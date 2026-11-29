@@ -283,7 +283,8 @@ export function generateInsights(
   }
 
   // ── Technique quality (оценка 3-5 за подход) ──
-  const scored = sets.filter(s => typeof s.techniqueScore === 'number' && s.techniqueScore >= 1);
+  // Оценка техники — шкала 3..5; легаси 0..1 из старых записей не считаем за «/5».
+  const scored = sets.filter(s => typeof s.techniqueScore === 'number' && s.techniqueScore >= 3);
   if (scored.length >= 3) {
     const avgTech = scored.reduce((s, x) => s + (x.techniqueScore || 0), 0) / scored.length;
     if (avgTech < 4) {

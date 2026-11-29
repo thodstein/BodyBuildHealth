@@ -520,9 +520,24 @@ export default function App() {
     let alive = true;
     const applyTarget = async () => {
       try {
-        const { consumeWidgetLaunchTarget } = await import('./core/widget-bridge');
-        const target = await consumeWidgetLaunchTarget();
-        if (!alive || !target || target === 'home') return;
+        const { consumeWidgetLaunch } = await import('./core/widget-bridge');
+        const { writePlanDaySelection, todayPlanDate } = await import('./core/plan-day-selection');
+        const launch = await consumeWidgetLaunch();
+        if (!alive || !launch || launch.target === 'home') return;
+        const target = launch.target;
+        // Строка виджета несёт день/упражнение: фиксируем день до открытия
+        // проведения, иначе плеер откроется на дне из старого выбора.
+        if (launch.dayIndex >= 0) writePlanDaySelection(todayPlanDate(), launch.dayIndex);
+        try {
+          if (launch.exercise) sessionStorage.setItem('he:focus-exercise', launch.exercise);
+          else sessionStorage.removeItem('he:focus-exercise');
+        } catch {
+          /* sessionStorage недоступен — фокус упражнения необязателен */
+        }
+        if (launch.exercise) {
+          // Плеер мог уже быть в main: повторный сигнал обработает открытый экран.
+          window.setTimeout(() => window.dispatchEvent(new Event('he-workout-focus-exercise')), 900);
+        }
         if (target === 'training_run') {
           go('training', 'runtime');
           window.dispatchEvent(new CustomEvent('training-open-tab', { detail: 'runtime' }));

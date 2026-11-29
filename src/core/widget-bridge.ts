@@ -75,6 +75,11 @@ export interface QueuedItem {
   technique?: number;
   /** Пауза на груди (жим, IPF-стиль). */
   pause?: boolean;
+  /**
+   * Для type='set_add': нативная сторона знает, что упражнение без отягощения
+   * (snapshot `bodyweight`). Тогда вес 0 — «свой вес», даже если JS не узнал имя.
+   */
+  bodyweight?: boolean;
   notes?: string;
   /** Для type='task': id задачи и её новое состояние «сделано». */
   id?: string;
@@ -320,6 +325,11 @@ export interface WorkoutWidgetExercise {
   rir: number | null;
   /** Отдых между подходами, сек. */
   restSec: number;
+  /**
+   * Упражнение с собственным весом (подтягивания/брусья/отжимания): нативный «＋»
+   * по этому флагу разрешает вес 0, не считая его ошибкой ввода.
+   */
+  bodyweight?: boolean;
 }
 
 /**
@@ -375,11 +385,19 @@ interface WidgetBridgeNative {
     qty?: number;
   }): Promise<{ ok: boolean; queue: number }>;
   queueTaskToggle(o: { id: string; done: boolean }): Promise<{ ok: boolean; queue: number }>;
+  /** Очередь ПИТАНИЯ (вода/еда/задачи/заметки). Подходы — в `drainWorkoutQueue`. */
   drainQueue(): Promise<{ items: string; count: number }>;
+  /**
+   * Очередь подходов/тренировок отдельно от питания: «＋» на виджете не должен
+   * ждать дрена дневника. Старые сборки APK метода не имеют — вызывающий
+   * обязан пережить отказ и продолжить с очередью питания.
+   */
+  drainWorkoutQueue(): Promise<{ items: string; count: number }>;
   queueSize(): Promise<{ queue: number }>;
   timerCommand(o: { action: string; seconds: number }): Promise<TimerState>;
   getTimerState(): Promise<TimerState>;
-  getLaunchTarget(): Promise<{ target: string | null }>;
+  /** День/упражнение из строки виджета «Проведение» (опционально — старые сборки). */
+  getLaunchTarget(): Promise<{ target: string | null; dayIndex?: number; exercise?: string }>;
   requestPinWidget(o: { kind: string }): Promise<{ requested: boolean; reason?: string }>;
   getWidgetOpacity(): Promise<{ opacity: number }>;
   setWidgetOpacity(o: { opacity: number }): Promise<{ ok: boolean; opacity: number }>;
@@ -848,6 +866,8 @@ export async function syncWorkoutWidget(input: WorkoutWidgetSnapshot): Promise<b
       // иначе «не назначали» превращается в «0» (отказ до отказа).
       rir: ex.rir === null || ex.rir === undefined ? null : Math.max(0, Math.min(10, Math.round(ex.rir))),
       restSec: Math.max(0, Math.round(ex.restSec || 0)),
+      // Именно boolean: нативный «＋» разрешает вес 0 только для своего веса.
+      bodyweight: ex.bodyweight === true,
     })),
   };
   const p = plugin();
@@ -960,20 +980,40 @@ export async function queueWidgetSize(): Promise<number> {
 /**
  * Забрать очередь (виджет -> дневники). Возвращает элементы и очищает хранилище.
  * Вызывать при старте приложения и при возврате из фона.
+ *
+ * Питание и тренировка живут в ДВУХ нативных очередях: подходы не должны ждать
+ * дрена дневника. Каждую забираем независимо — отказ/старая сборка без
+ * `drainWorkoutQueue` не теряет элементы второй очереди. Если нативный дрень
+ * питания упал, работает прежний localStorage-фолбэк (`he_widget_fallback_queue`).
  */
 export async function drainWidgetQueue(): Promise<QueuedItem[]> {
   const p = plugin();
-  if (p) {
-    try {
-      const r = await p.drainQueue();
-      return parseQueueItems(r.items ?? '[]');
-    } catch {
-      /* fallback ниже */
-    }
+  if (!p) {
+    const q = fbReadQueue();
+    storageRemove(FB_QUEUE);
+    return q;
   }
-  const q = fbReadQueue();
-  storageRemove(FB_QUEUE);
-  return q;
+  let nutrition: QueuedItem[] = [];
+  try {
+    const r = await p.drainQueue();
+    nutrition = parseQueueItems(r.items ?? '[]');
+  } catch {
+    // Мост недоступен (web/старая сборка): очередь, набранная фолбэком, не теряется.
+    nutrition = fbReadQueue();
+    storageRemove(FB_QUEUE);
+  }
+  let workout: QueuedItem[] = [];
+  try {
+    if (typeof p.drainWorkoutQueue === 'function') {
+      const r = await p.drainWorkoutQueue();
+      workout = parseQueueItems(r.items ?? '[]');
+    }
+  } catch {
+    /* старая сборка/сбой — продолжаем с очередью питания */
+  }
+  // Подходы в конец: вода/еда применяются первыми, как и раньше, а `set_add`
+  // находит уже актуальную живую сессию.
+  return [...nutrition, ...workout];
 }
 
 /* ---------------- timer ---------------- */
@@ -1019,33 +1059,60 @@ export async function getWidgetTimerState(): Promise<TimerState> {
 
 /* ---------------- launch target / pin ---------------- */
 
-/** One-shot цель из тапа по виджету. null — обычный запуск. */
-export async function consumeWidgetLaunchTarget(): Promise<WidgetTarget | null> {
+/** Валидная цель глубокой ссылки виджета (та же проверка, что была в consumeWidgetLaunchTarget). */
+function isWidgetTarget(value: unknown): value is WidgetTarget {
+  return (
+    value === 'training' ||
+    value === 'training_run' ||
+    value === 'training_quick' ||
+    value === 'nutrition' ||
+    value === 'nutrition_scan' ||
+    value === 'nutrition_photo' ||
+    value === 'support' ||
+    value === 'calendar' ||
+    value === 'notes' ||
+    value === 'home'
+  );
+}
+
+/**
+ * Разобранный one-shot запуск из виджета.
+ *
+ * Нативный виджет «Проведение» шлёт не только зону, но и строку, по которой
+ * тапнули: день плана (`dayIndex`, −1 — не задан) и упражнение. По ним экран
+ * открывает именно ту тренировку/диалог, а не первый день плана.
+ */
+export interface WidgetLaunch {
+  target: WidgetTarget;
+  /** 0-based день плана; −1 — нативная сторона день не передала. */
+  dayIndex: number;
+  /** Упражнение строки виджета; пусто — не передали. */
+  exercise: string;
+}
+
+/**
+ * One-shot запуск из тапа по виджету целиком. null — обычный запуск или
+ * плагин недоступен/вернул неизвестную цель (поведение не бросает наружу).
+ */
+export async function consumeWidgetLaunch(): Promise<WidgetLaunch | null> {
   const p = plugin();
-  if (p) {
-    try {
-      const r = await p.getLaunchTarget();
-      const t = r.target;
-      if (
-        t === 'training' ||
-        t === 'training_run' ||
-        t === 'training_quick' ||
-        t === 'nutrition' ||
-        t === 'nutrition_scan' ||
-        t === 'nutrition_photo' ||
-        t === 'support' ||
-        t === 'calendar' ||
-        t === 'notes' ||
-        t === 'home'
-      ) {
-        return t;
-      }
-      return null;
-    } catch {
-      return null;
-    }
+  if (!p) return null;
+  try {
+    const r = await p.getLaunchTarget();
+    const target = r?.target;
+    if (!isWidgetTarget(target)) return null;
+    const rawDayIndex = Number(r?.dayIndex);
+    const dayIndex = Number.isFinite(rawDayIndex) && rawDayIndex >= 0 ? Math.round(rawDayIndex) : -1;
+    const exercise = typeof r?.exercise === 'string' ? r.exercise.trim() : '';
+    return { target, dayIndex, exercise };
+  } catch {
+    return null;
   }
-  return null;
+}
+
+/** One-shot цель из тапа по виджету (совместимый API). null — обычный запуск. */
+export async function consumeWidgetLaunchTarget(): Promise<WidgetTarget | null> {
+  return (await consumeWidgetLaunch())?.target ?? null;
 }
 
 /**

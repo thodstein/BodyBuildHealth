@@ -56,14 +56,14 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
                 JSONObject item = new JSONObject();
                 item.put("type", "workout_start");
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueue(context, item);
+                WidgetStore.enqueueWorkout(context, item);
                 optimisticStart(context);
                 updateAll(context);
             } else if (ACTION_FINISH.equals(action)) {
                 JSONObject item = new JSONObject();
                 item.put("type", "workout_finish");
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueue(context, item);
+                WidgetStore.enqueueWorkout(context, item);
                 optimisticFinish(context);
                 updateAll(context);
             }
@@ -200,6 +200,17 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
     }
 
     /**
+     * «＋» строки списка: снапшот пометил упражнение как bodyweight — редактор
+     * подхода получит EXTRA_BODYWEIGHT и разрешит вес 0 («свой вес»).
+     */
+    static void putBodyweightExtra(Intent intent, JSONObject exercise) {
+        if (intent == null || exercise == null) return;
+        if (exercise.optBoolean("bodyweight", false)) {
+            intent.putExtra(WidgetQuickAddActivity.EXTRA_BODYWEIGHT, true);
+        }
+    }
+
+    /**
      * Подход записан с виджета: инкремент прогресса и объёма до синка с JS.
      * Возврат объёма — weight × reps, как в журнале тренировок.
      */
@@ -225,6 +236,7 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             int done = Math.max(0, d.optInt("setsDone", 0)) + 1;
             int planned = Math.max(0, d.optInt("setsPlanned", 0));
             d.put("setsDone", done);
+            // Свой вес (weight 0) добавляет 0 кг: подход считается, тоннаж — нет.
             d.put("volumeKg", Math.max(0, d.optInt("volumeKg", 0)) + (int) Math.round(Math.max(0, weight) * Math.max(0, reps)));
             d.put("progress", planned > 0 ? Math.min(100, Math.round(done * 100f / planned)) : 100);
             WidgetStore.putJson(context, WidgetStore.KEY_WORKOUT, d);

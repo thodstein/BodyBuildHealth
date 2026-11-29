@@ -8,6 +8,7 @@ import android.net.Uri;
 import android.widget.RemoteViews;
 import android.widget.RemoteViewsService;
 
+import com.healthengine.app.MainActivity;
 import com.healthengine.app.R;
 
 import org.json.JSONArray;
@@ -46,6 +47,8 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
         private final Context ctx;
         private final int widgetId;
         private JSONArray items = new JSONArray();
+        /** День плана для тапа по строке; −1 — в снапшоте его не было. */
+        private int dayIndex = -1;
 
         ItemsFactory(Context ctx, int widgetId) {
             this.ctx = ctx;
@@ -63,8 +66,12 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
                 JSONObject d = WidgetStore.getJson(ctx, WidgetStore.KEY_WORKOUT);
                 JSONArray list = d.optJSONArray("exercises");
                 items = list == null ? new JSONArray() : list;
+                dayIndex = d.has("dayIndex") && d.optInt("planDays", 0) > 0
+                        ? Math.max(0, d.optInt("dayIndex", 0))
+                        : -1;
             } catch (Exception e) {
                 items = new JSONArray();
+                dayIndex = -1;
             }
         }
 
@@ -105,16 +112,28 @@ public class WorkoutItemsWidgetService extends RemoteViewsService {
             v.setContentDescription(R.id.w_wo_item_root, rowA11y + ". Открыть проведение тренировки");
             v.setContentDescription(R.id.w_wo_item_add, "Записать подход: " + name);
 
-            // Тап по строке — открыть проведение в приложении (тот же target, что был у ROW_IDS).
-            v.setOnClickPendingIntent(R.id.w_wo_item_root,
-                    TrainingWidgetProvider.openApp(ctx, WidgetStore.TARGET_TRAINING_RUN,
-                            widgetId * 100 + 60 + position));
+            // Тап по строке — открыть проведение сразу на дне и упражнении строки.
+            // Intent собираем сами (как TrainingWidgetProvider.openApp), но с
+            // day_index/exercise: JS по ним открывает нужный день плана.
+            Intent rowIntent = new Intent(ctx, MainActivity.class);
+            rowIntent.setAction(WidgetStore.ACTION_OPEN);
+            rowIntent.putExtra(WidgetStore.EXTRA_TARGET, WidgetStore.TARGET_TRAINING_RUN);
+            rowIntent.putExtra(WidgetStore.EXTRA_DAY_INDEX, dayIndex);
+            rowIntent.putExtra(WidgetStore.EXTRA_EXERCISE, name);
+            rowIntent.setFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            // data делает PendingIntent уникальным: extras в сравнении не участвуют.
+            rowIntent.setData(Uri.parse("he://wo-row/" + widgetId + "/" + position));
+            v.setOnClickPendingIntent(R.id.w_wo_item_root, PendingIntent.getActivity(ctx,
+                    widgetId * 100 + 60 + position, rowIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
 
             // «＋» в строке: нативный редактор подхода с подстановкой плана.
             Intent setIntent = new Intent(ctx, WidgetQuickAddActivity.class);
             setIntent.setAction(WidgetQuickAddActivity.ACTION_SET);
             setIntent.putExtra(WidgetQuickAddActivity.EXTRA_KIND, WidgetQuickAddActivity.KIND_SET);
             setIntent.putExtra(WidgetQuickAddActivity.EXTRA_EXERCISE, name);
+            // Снапшот JS помечает упражнения без отягощения: редактор разрешит вес 0.
+            WorkoutWidgetProvider.putBodyweightExtra(setIntent, ex);
             // Дробный вес (12.5 кг) не должен превращаться в 12 при подстановке.
             String weightText =
                     weight > 0

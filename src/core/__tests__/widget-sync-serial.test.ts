@@ -7,7 +7,7 @@
  *  - дрень подходов/тренировок из очереди обновляет виджеты сразу (A2);
  *  - pushTrainingWidget возвращает обещание и не гоняет параллельные вызовы (A4).
  */
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   addDaysIso,
@@ -202,5 +202,89 @@ describe('A4 pushTrainingWidget: коалесцирует, возвращает 
     const snap = readFallbackSnapshot('training') as { live: boolean; actionLabel: string };
     expect(snap.live).toBe(false);
     expect(snap.actionLabel).toBe('▶ Начать');
+  });
+});
+
+/**
+ * Нативная часть держит ДВЕ очереди: `drainQueue` — питание, `drainWorkoutQueue` —
+ * подходы/старт/финиш. Синк обязан забрать обе и применить каждый элемент ровно
+ * один раз: питание первым, подходы после.
+ */
+async function nativeModules(pluginImpl: Record<string, unknown>) {
+  vi.resetModules();
+  vi.doMock('@capacitor/core', () => ({
+    Capacitor: { isNativePlatform: () => true, getPlatform: () => 'android' },
+    registerPlugin: () => pluginImpl,
+  }));
+  const bridge = await import('../widget-bridge');
+  const sync = await import('../../ui/native/widget-sync');
+  return { bridge, sync };
+}
+
+describe('нативные очереди: syncAllWidgets забирает питание и подходы', () => {
+  afterEach(() => {
+    vi.doUnmock('@capacitor/core');
+    vi.resetModules();
+  });
+
+  it('вода и подход из разных очередей применяются в одном проходе и не задваиваются', async () => {
+    let nutrition: Record<string, unknown>[] = [{ type: 'water', ml: 250, ts: 1 }];
+    let workout: Record<string, unknown>[] = [
+      { type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, rir: 2, ts: Date.now() },
+    ];
+    const { sync } = await nativeModules({
+      drainQueue: async () => {
+        const items = JSON.stringify(nutrition);
+        const count = nutrition.length;
+        nutrition = [];
+        return { items, count };
+      },
+      drainWorkoutQueue: async () => {
+        const items = JSON.stringify(workout);
+        const count = workout.length;
+        workout = [];
+        return { items, count };
+      },
+    });
+
+    const first = await sync.syncAllWidgets();
+    expect(first.drainedWaterMl).toBe(250);
+    expect(first.setsAdded).toBe(1);
+
+    const water = JSON.parse(localStorage.getItem('he_water_log') || '[]') as { date: string; amountMl: number }[];
+    expect(water.find((row) => row.date === localIsoDate())?.amountMl).toBe(250);
+    const active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null') as {
+      exercises: { exerciseName: string; sets: unknown[] }[];
+    } | null;
+    expect(active?.exercises.find((e) => e.exerciseName === 'Жим лёжа')?.sets).toHaveLength(1);
+
+    // Второй проход: нативные очереди уже пусты — ничего не применяется повторно.
+    const second = await sync.syncAllWidgets();
+    expect(second.drainedWaterMl).toBe(0);
+    expect(second.setsAdded).toBe(0);
+    const after = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null') as {
+      exercises: { exerciseName: string; sets: unknown[] }[];
+    } | null;
+    expect(after?.exercises.find((e) => e.exerciseName === 'Жим лёжа')?.sets).toHaveLength(1);
+  });
+
+  it('упавший drainWorkoutQueue не съедает питание того же прохода', async () => {
+    let nutrition: Record<string, unknown>[] = [{ type: 'water', ml: 500, ts: 1 }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => {
+        const items = JSON.stringify(nutrition);
+        nutrition = [];
+        return { items, count: 1 };
+      },
+      drainWorkoutQueue: async () => {
+        throw new Error('workout queue unavailable');
+      },
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.drainedWaterMl).toBe(500);
+    expect(res.setsAdded).toBe(0);
+    const water = JSON.parse(localStorage.getItem('he_water_log') || '[]') as { date: string; amountMl: number }[];
+    expect(water.find((row) => row.date === localIsoDate())?.amountMl).toBe(500);
   });
 });

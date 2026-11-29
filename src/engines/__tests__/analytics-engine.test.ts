@@ -6,6 +6,7 @@ import {
   computeIntensity,
   computeAnalytics,
   computeStrength,
+  computeTechnique,
   type SetLogEntry,
   type SessionLogEntry,
 } from '../analytics-engine';
@@ -265,5 +266,37 @@ describe('analytics-engine: будущая дата не раздувает те
     const future = mkSession([mkSet('squat', 1000, 10, { date: day(30) })], day(30));
     const snap = computeAnalytics({ sessions: [...now, future], weeks: 4, now: NOW });
     expect(snap.volume.weeklyVolumeKg).toBe(500);
+  });
+});
+
+describe('analytics-engine: техника нормализуется из шкалы 3..5', () => {
+  it('оценки 5 и 4 (шкала 3..5) дают среднее 0.9, а не 4.5', () => {
+    const m = computeTechnique([
+      mkSession([mkSet('squat', 100, 5, { techniqueScore: 5 }), mkSet('bench_bar', 100, 5, { techniqueScore: 4 })]),
+    ]);
+    expect(m.avgTechniqueScore).toBe(0.9);
+  });
+
+  it('легаси-оценка 0..1 (0.8) остаётся 0.8', () => {
+    const m = computeTechnique([mkSession([mkSet('squat', 100, 5, { techniqueScore: 0.8 })])]);
+    expect(m.avgTechniqueScore).toBe(0.8);
+  });
+
+  it('без оценок техники фолбэк остаётся 0.7', () => {
+    const m = computeTechnique([mkSession([mkSet('squat', 100, 5)])]);
+    expect(m.avgTechniqueScore).toBe(0.7);
+  });
+
+  it('мусор вне 0..5 не учитывается и не даёт NaN', () => {
+    const m = computeTechnique([
+      mkSession([
+        mkSet('squat', 100, 5, { techniqueScore: 5 }),
+        mkSet('bench_bar', 100, 5, { techniqueScore: 9 }),
+        mkSet('row_bar', 100, 5, { techniqueScore: -1 }),
+        mkSet('ohp', 100, 5, { techniqueScore: Number.NaN }),
+      ]),
+    ]);
+    expect(m.avgTechniqueScore).toBe(1);
+    expect(Number.isFinite(m.avgTechniqueScore)).toBe(true);
   });
 });

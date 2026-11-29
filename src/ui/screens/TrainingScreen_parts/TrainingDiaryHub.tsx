@@ -852,6 +852,8 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
             weight: s.weight || 0,
             rpe: typeof s.rpe === 'number' && s.rpe > 0 ? s.rpe : 0,
             rir: typeof s.rir === 'number' ? s.rir : 0,
+            // Самооценка техники 3..5 из записи; нет оценки — не фабрикуем.
+            techniqueScore: typeof s.techniqueScore === 'number' ? s.techniqueScore : undefined,
             date: w.date,
             setIndex: i,
           })),

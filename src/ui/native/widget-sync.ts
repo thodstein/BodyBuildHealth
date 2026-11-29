@@ -8,10 +8,11 @@
 import { getProfile } from '../../core/profile-manager';
 import { isIsoDate, mondayOfIso } from '../../core/local-date';
 import { planDayWithSelection } from '../../core/plan-day-selection';
+import { clearActivePlanDay, readActivePlanDay, writeActivePlanDay } from '../../core/active-plan-day';
+import { onPlRuntimeSaved } from '../../core/pl-runtime-events';
 import {
   getWorkoutStats,
   getSessionsInWeek,
-  getISOWeekNumber,
   loadActiveSession,
   summarizeActiveSession,
   loadSessions,
@@ -28,6 +29,7 @@ import {
 import { isBodyweightExercise } from '../../engines/movement-pattern';
 import { isTrainingDayFor, mondayIndex, pickPlanDayIndex, weeklyTrainingDays } from '../../engines/training-day.engine';
 import { getAdherenceStats } from '../../engines/symptom-adherence.engine';
+import { applyReadinessToDay, readPLCheckin } from '../../engines/lms/pl-readiness-adjust.engine';
 import { calcNutrition } from '../../engines/nutrition.engine';
 import { derivePAL } from '../../core/energy-pal';
 import { loadWaterLog, addWater, removeWater } from '../../engines/nutrition-tracker.engine';
@@ -688,13 +690,32 @@ function planLabelForDate(
   const day = planDayAt(days, index);
   if (!day) return null;
   const exercises = Array.isArray(day.exercises) ? day.exercises : [];
-  const plannedSets = exercises.reduce(
+  // Сегодняшний чек-ин готовности меняет объём и в календаре: иначе Today/Week
+  // показывают «4 подх.», а плеер и виджет «Проведения» — скорректированные 3.
+  let counted = exercises;
+  if (isoDate === todayLocalISO()) {
+    const checkin = safe(() => readPLCheckin(localStorageRef(), isoDate), null);
+    if (checkin && checkin.verdict.level !== 'green') {
+      counted = applyReadinessToDay(
+        exercises.map((e: any) => ({
+          ...e,
+          targetSets: (Array.isArray(e?.targetSets) ? e.targetSets : []).map((s: any) => ({
+            weight: Number(s?.weight) || 0,
+            reps: Number(s?.reps) || 0,
+            rir: Number.isFinite(Number(s?.rir)) ? Number(s?.rir) : 2,
+          })),
+        })),
+        checkin.verdict,
+      ).map((e: any) => ({ ...e, targetSets: e.targetSets }));
+    }
+  }
+  const plannedSets = counted.reduce(
     (sum: number, e: any) => sum + (Array.isArray(e?.targetSets) ? e.targetSets.length : 0),
     0,
   );
   return {
     label: String(day.label || 'Тренировка').slice(0, 40),
-    exerciseCount: exercises.length,
+    exerciseCount: counted.length,
     plannedSets,
   };
 }
@@ -1025,7 +1046,7 @@ function planExerciseFromRuntime(raw: any): PlanExercise {
   return {
     name: String(raw?.name ?? raw?.exerciseName ?? 'Упражнение').slice(0, 60),
     muscleGroup: String(raw?.muscleGroup ?? raw?.pattern ?? ''),
-    sets: sets.slice(0, 12).map((s: any) => {
+    sets: sets.slice(0, 20).map((s: any) => {
       const rirRaw = Number(s?.rir);
       // Пустой/нечисловой RIR — null: план RIR не назначал, выдумывать 2 нельзя.
       const rirGiven = s?.rir !== null && s?.rir !== undefined && s?.rir !== '' && Number.isFinite(rirRaw);
@@ -1084,13 +1105,36 @@ export function resolveWorkoutPlan(
   const exercises: PlanExercise[] = (day.exercises as any[])
     .slice(0, WORKOUT_WIDGET_SAFETY_CAP)
     .map(planExerciseFromRuntime);
+  // 🌅 Утренний чек-ин готовности меняет ТОЛЬКО свою дату — ровно как плеер
+  // (`SessionPlayer` применяет `applyReadinessToDay` к `day.exercises`). Без этого
+  // виджет показывал объём/RIR/вес плана, а не скорректированные на сегодня, и
+  // «＋» подставлял предписание, которого атлет в зале не видел. Для чужой даты
+  // `readPLCheckin` вернёт null (вчерашний чек-ин не действует), зелёная зона —
+  // identity, поэтому план остаётся прежним.
+  let finalExercises = exercises;
+  const readiness = safe(() => readPLCheckin(localStorageRef(), dateIso), null);
+  if (readiness && readiness.verdict.level !== 'green') {
+    // Движок работает по форме `{ targetSets }`, а виджет хранит `sets`: туда и
+    // обратно, значения не меняя. `rir: null` («не назначали») для движка — то же
+    // отсутствие значения, что и в плеере (он берёт базовый RIR 2).
+    const withTargetSets = exercises.map((ex) => ({
+      ...ex,
+      targetSets: ex.sets.map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir as number })),
+    }));
+    finalExercises = applyReadinessToDay(withTargetSets, readiness.verdict).map((ex) => ({
+      name: ex.name,
+      muscleGroup: ex.muscleGroup,
+      restSec: ex.restSec,
+      sets: ex.targetSets.map((s) => ({ weight: s.weight, reps: s.reps, rir: s.rir })),
+    }));
+  }
   return {
     dayIndex,
     label: String(day.label || runtime?.focus || 'Тренировка').slice(0, 60),
     focus: String(runtime?.focus || day.label || 'Тренировка'),
     week: Math.max(1, Math.round(Number(runtime?.week) || 1)),
-    exercises,
-    plannedSets: exercises.reduce((s, e) => s + e.sets.length, 0),
+    exercises: finalExercises,
+    plannedSets: finalExercises.reduce((s, e) => s + e.sets.length, 0),
     planDays: days.length,
   };
 }
@@ -1105,12 +1149,34 @@ export function resolveWorkoutPlan(
  */
 function livePlanDayIndexFor(active: WorkoutSession | null): number | null {
   if (!active || !Array.isArray(active.exercises) || active.exercises.length === 0) return null;
-  const runtime = safe<{ days?: any[] } | null>(
+  const runtime = safe<{ days?: any[]; startDate?: string } | null>(
     () => JSON.parse(localStorageRef()?.getItem('he_pl_runtime') ?? 'null'),
     null,
   );
   const days = Array.isArray(runtime?.days) ? runtime!.days.filter((d: any) => Array.isArray(d?.exercises)) : [];
   if (!days.length) return null;
+  // Плеер при старте фиксирует точный день сессии. Совпадение имён — только
+  // фолбэк (на full-body планах одинаковые движения угадывают чужой день),
+  // поэтому сверяем sessionId и дату: запись от другой/вчерашней сессии не наша.
+  const stored = safe(() => readActivePlanDay(active.sessionId), null);
+  const currentAnchor =
+    typeof runtime?.startDate === 'string' && isIsoDate(runtime.startDate.slice(0, 10))
+      ? runtime.startDate.slice(0, 10)
+      : '';
+  // Отпечаток плана: пересобрали/переставили дни — старый индекс уже не тот,
+  // откатываемся на сопоставление по упражнениям. Пустой отпечаток — старая запись.
+  const planStillSame =
+    !stored?.planDays || stored.planDays === days.length
+      ? !stored?.planAnchor || (!!currentAnchor && stored.planAnchor === currentAnchor)
+      : false;
+  if (
+    stored &&
+    planStillSame &&
+    stored.dayIndex < days.length &&
+    (stored.date === active.date || stored.date === todayLocalISO())
+  ) {
+    return stored.dayIndex;
+  }
   const norm = (value: unknown): string =>
     String(value ?? '')
       .trim()
@@ -1151,7 +1217,9 @@ function planExerciseToSessionExercise(ex: PlanExercise) {
 /** Живая сессия из плана: все упражнения дня уже внутри (подходов ещё нет). */
 function sessionFromPlan(plan: ResolvedWorkoutPlan | null): WorkoutSession {
   const today = todayLocalISO();
-  let session = startSession(plan?.label || 'Тренировка', plan?.week || getISOWeekNumber(today));
+  // `weekNumber` в журнале — неделя ПЛАНА (1..N), не ISO-неделя года: ISO-фолбэк
+  // (≈47) ломал недельные корзины. Нет плана — честная 1.
+  let session = startSession(plan?.label || 'Тренировка', plan?.week || 1);
   for (const ex of plan?.exercises ?? []) {
     session = addExerciseToSession(session, planExerciseToSessionExercise(ex));
   }
@@ -1176,13 +1244,6 @@ function ensurePlanExercises(session: WorkoutSession, plan: ResolvedWorkoutPlan 
  * верх, чтобы SharedPreferences и RemoteViews не росли без предела.
  */
 const WORKOUT_WIDGET_SAFETY_CAP = 40;
-
-/**
- * @deprecated Больше не лимит виджета: список упражнений скроллится и показывает
- * все строки дня (до `WORKOUT_WIDGET_SAFETY_CAP`). Оставлено для совместимости
- * импортов; в collectWorkout не используется.
- */
-export const WORKOUT_WIDGET_ROWS = 5;
 
 /**
  * Снапшот виджета «Проведение тренировки»: упражнения назначенной сессии.
@@ -1229,6 +1290,8 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
       reps: Math.max(0, Math.round(Number(last?.reps ?? firstTarget?.reps ?? 0))),
       rir: snapshotRir,
       restSec: planEx?.restSec ?? 90,
+      // Свой вес (подтягивания/брусья): нативный «＋» по флагу разрешает 0 кг.
+      bodyweight: isBodyweightExercise({ name }),
     });
   };
 
@@ -1663,7 +1726,11 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         if (!current) {
           // Явный старт: подходов ещё нет, но сессия уже идёт — пишем её, иначе тап
           // «Начать тренировку» с виджета немой (без подходов автосейв отказывает).
-          if (saveActiveSession(sessionFromPlan(plan), plan?.plannedSets, { allowEmpty: true })) workoutsStarted += 1;
+          const started = sessionFromPlan(plan);
+          if (saveActiveSession(started, plan?.plannedSets, { allowEmpty: true })) {
+            if (plan) writeActivePlanDay(started.sessionId, plan.dayIndex, started.date);
+            workoutsStarted += 1;
+          }
           void pushWorkoutWidget();
         } else if (String(current.date || '') !== today && !lastSavedToday) {
           // Живая сессия другого дня (осталась с прошлой тренировки): дописывать в неё
@@ -1674,7 +1741,11 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           // и начинаем сегодняшнюю, иначе тап «Начать» теряется до конца дня.
           if (!isActiveSessionWorthSaving(current)) {
             clearActiveSession(current.sessionId);
-            if (saveActiveSession(sessionFromPlan(plan), plan?.plannedSets, { allowEmpty: true })) workoutsStarted += 1;
+            const started = sessionFromPlan(plan);
+            if (saveActiveSession(started, plan?.plannedSets, { allowEmpty: true })) {
+              if (plan) writeActivePlanDay(started.sessionId, plan.dayIndex, started.date);
+              workoutsStarted += 1;
+            }
             void pushWorkoutWidget();
           } else {
             // Живая сессия прошлого дня оставлена как есть: нативная сторона уже
@@ -1689,6 +1760,11 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             plannedTotalMax: true,
             allowEmpty: true,
           });
+          // Сессию могла начать старая сборка/виджет без точного дня — фиксируем
+          // один раз, чтобы следующие снапшоты не угадывали день по именам.
+          if (plan && !readActivePlanDay(current.sessionId)) {
+            writeActivePlanDay(current.sessionId, plan.dayIndex, current.date);
+          }
         }
       } else if (it.type === 'workout_finish') {
         // Плеер открыт — завершить сессию целиком умеет только он (длительность, sRPE,
@@ -1717,6 +1793,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             // черновик (явный старт с виджета) надо снять, иначе виджет навсегда покажет
             // «идёт тренировка». Это не «сохранено»: баннера о записи не показываем.
             clearActiveSession(active.sessionId);
+            clearActivePlanDay(active.sessionId);
             workoutsFinished += 1;
             // Плеер мог держать пустой черновик в состоянии — просим его закрыться.
             try {
@@ -1728,6 +1805,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           } else if (saved) {
             // Только свою запись: пока шла запись, в ключ мог лечь черновик другой сессии.
             clearActiveSession(active.sessionId);
+            clearActivePlanDay(active.sessionId);
             workoutsFinished += 1;
             // Плеер держит эту сессию в состоянии — сообщаем ему, чтобы он не завершил её повторно.
             try {
@@ -1794,6 +1872,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             technique: it.technique,
             notes: it.notes,
             pause: it.pause === true,
+            bodyweight: it.bodyweight === true,
             handled: false,
           };
           try {
@@ -1834,8 +1913,10 @@ export function applyWidgetQueue(items: QueuedItem[]): {
               continue;
             }
             workoutsFinished += 1;
+            clearActivePlanDay(base.sessionId);
           } else {
             clearActiveSession(base.sessionId);
+            clearActivePlanDay(base.sessionId);
           }
         }
         // Прошлый день собирается в ОДНУ запись: `sessionId = wset_<день>` стабилен, и второй
@@ -1862,6 +1943,11 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           // в «вчера». Уже идущая сессия свою дату сохраняет.
           session = { ...session, date: itemDay };
           if (retroSessionId) session = { ...session, sessionId: retroSessionId };
+          // Запись прошлого дня: часы старта — из метки подхода, а не «сейчас»,
+          // иначе дневник показывал вчерашнюю дату с сегодняшним временем.
+          if (retroItem && !retroExisting && it.ts) {
+            session = { ...session, startTime: new Date(it.ts).toTimeString().slice(0, 5) };
+          }
         }
         let index = session.exercises.findIndex((e) => e.exerciseName === name);
         if (index < 0) {
@@ -1896,7 +1982,9 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           const planTarget = planSets.length > 0 ? planSets[Math.min(nextSetNumber - 1, planSets.length - 1)] : null;
           // Вес 0 — «свой вес» только для упражнений без отягощения (турник/брусья/отжимания).
           // Для штанги/тренажёра такой подход должен быть отклонён, а не записан с тоннажем 0.
-          const bodyweight = weight <= 0 && isBodyweightExercise({ name });
+          // Флаг нативной стороны авторитетен: она видит `bodyweight` снапшота, а
+          // эвристика по имени может не узнать упражнение и отклонила бы честный 0.
+          const bodyweight = weight <= 0 && (it.bodyweight === true || isBodyweightExercise({ name }));
           const res = logSet(session, index, {
             setNumber: nextSetNumber,
             weightKg: weight,
@@ -1928,7 +2016,11 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             // Повторная доставка того же элемента больше подход не запишет.
             if (retroItem) appendWidgetRetroDone(retroSignature);
             // Первый подход с рабочего стола сам запускает сессию (кроме записи прошлого дня).
-            if (!reusable && !retroItem) workoutsStarted += 1;
+            if (!reusable && !retroItem) {
+              workoutsStarted += 1;
+              // Точный день сессии для следующих снапшотов (виджет не угадывает по именам).
+              if (plan) writeActivePlanDay(res.session.sessionId, plan.dayIndex, res.session.date);
+            }
           } else if (res.success) {
             keepRetry.push(it);
           }
@@ -2227,6 +2319,9 @@ export function watchNutritionForWidgets(delayMs = 1200): () => void {
     }, delayMs);
   };
   const offDiary = onDiaryChangeV2(schedule);
+  // Правка/публикация плана — тот же дебаунс: «Тренировка», «Проведение» и
+  // календарь должны увидеть новый день сразу, а не после возврата в приложение.
+  const offPlRuntime = onPlRuntimeSaved(schedule);
   try {
     window.addEventListener(PLAN_TARGETS_EVENT, schedule);
   } catch {
@@ -2235,6 +2330,7 @@ export function watchNutritionForWidgets(delayMs = 1200): () => void {
   return () => {
     if (timer) clearTimeout(timer);
     offDiary();
+    offPlRuntime();
     try {
       window.removeEventListener(PLAN_TARGETS_EVENT, schedule);
     } catch {
