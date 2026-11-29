@@ -4,6 +4,9 @@ export interface NutritionReportInput {
   targets: { kcal: number; protein: number; fats: number; carbs: number };
   userWeight: number;
   userTDEE: number;
+  /** FIX button-audit: дней в периоде отчёта (1 = день). При периоде totals — СУММА, поэтому
+   *  недельная динамика веса считается от СРЕДНЕГО дневного дефицита, а не от суммы. */
+  periodDays?: number;
   healthIssues: string[];
   planType: string;
   variety: string;
@@ -83,7 +86,7 @@ const OMEGA6_PER_100G_FAT: Record<string, number> = {
 };
 
 export function generateNutritionReport(input: NutritionReportInput): NutritionReport {
-  const { userWeight, userTDEE, planType, variety, budget, cyclingMode, goal, microTargets, allergenMatcher, waterMl, workoutTime } = input;
+  const { userWeight, userTDEE, periodDays, planType, variety, budget, cyclingMode, goal, microTargets, allergenMatcher, waterMl, workoutTime } = input;
   const meals = Array.isArray(input.meals) ? input.meals : [];
   const totals = input.totals && typeof input.totals === 'object' ? input.totals : { kcal: 0, p: 0, f: 0, c: 0 };
   const targets = input.targets && typeof input.targets === 'object' ? input.targets : { kcal: 0, protein: 0, fats: 0, carbs: 0 };
@@ -166,7 +169,10 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
 
   // ─── 4. Weight dynamics ───
   const kcalDiff = totals.kcal - effectiveTDEE;
-  const weeklyKg = Math.round((kcalDiff * 7 / 7700) * 100) / 100;
+  // FIX button-audit: при периоде (неделя/месяц) kcalDiff — дефицит ЗА ПЕРИОД; делим на число
+  // дней, иначе недельная динамика завышалась ровно в days раз («+11 кг/нед»).
+  const _days = Number(periodDays) > 0 ? Math.round(Number(periodDays)) : 1;
+  const weeklyKg = Math.round(((kcalDiff / _days) * 7 / 7700) * 100) / 100;
   const direction: 'loss' | 'gain' | 'maintenance' = weeklyKg < -0.1 ? 'loss' : weeklyKg > 0.1 ? 'gain' : 'maintenance';
   const weightDynamicsBasic = {
     weeklyKg: Math.abs(weeklyKg),
