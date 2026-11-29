@@ -1126,8 +1126,13 @@ export const CombatConstructor: React.FC = () => {
     // trySaveUserProgram честно сообщает об отказе localStorage (квота/приватный режим):
     // раньше saveUserProgram глотал исключение, и тост «Экспортировано» врал.
     const saved = trySaveUserProgram(prog);
-    if (saved.ok) setMsg('✦ Экспортировано в библиотеку (Мои программы)');
-    else setMsg('⚠ Не сохранено: нет места в хранилище');
+    if (saved.ok) {
+      setMsg('✦ Экспортировано в библиотеку (Мои программы)');
+    } else if (saved.reason === 'invalid') {
+      setMsg('⚠ Не сохранено: программа в неверном формате');
+    } else {
+      setMsg('⚠ Не сохранено: нет места в хранилище');
+    }
     setTimeout(() => setMsg(''), 2400);
     try {
       localStorage.setItem('he_last_combat_program', JSON.stringify(prog));

@@ -182,7 +182,7 @@
 
 ## 3. Что осознанно не входит в объём
 
-Дефектов и «полузакрытых» пунктов по ручному планировщику не осталось: техники в плеере проверены по коду (`SessionPlayer` рисует `technique`/`tempo`/`restSeconds`, холд — через `notes`), день недели и даты публикуются (`dayOfWeek`/`date`, якорь = первый день), «0 кг» подписан как «свой вес», квота хранилища больше не даёт ложного «Сохранено».
+Дефектов и «полузакрытых» пунктов по ручному планировщику не осталось: техники в плеере проверены по коду (`SessionPlayer` рисует `technique`/`tempo`/`restSeconds`, холд — через `notes`), день недели публикуется метаданными `dayOfWeek` (даты — сознательно нет, см. P2-5), «0 кг» подписан как «свой вес», квота хранилища больше не даёт ложного «Сохранено», Стронг+ТА сохраняется в библиотеку настоящим `UserProgram`.
 
 | Приоритет | Что | Почему не сейчас |
 | --- | --- | --- |
@@ -218,13 +218,14 @@
 **Проверено и работает:**
 - шаги 1–2–3, липкая шапка и панель «Сохранить», отсутствие горизонтального скролла (`scrollWidth = 390`);
 - тап-таргеты действий дня/недели/undo — 44×44;
-- публикация: `he_pl_runtime` = дни недели программы (`dayOfWeek` + `date`), `startDate` = первый день, `label: «Нед 1 · Грудь / Трицепс»`, `weekNumber`, `durationMin 65`, `targetSets` с весом/RIR, суперсеты `1:0`/`1:1`, тост «Неделя 1 — в выполнении».
+- публикация: `he_pl_runtime` = дни недели программы (`dayOfWeek`), `startDate` = выбранная дата старта, `label: «Нед 1 · Грудь / Трицепс»`, `weekNumber`, `durationMin 65`, `targetSets` с весом/RIR, суперсеты `1:0`/`1:1`, тост «Неделя 1 — в выполнении».
+- шапка конструктора поверх глобальных sync/EN: `.app:has(.training-constructor) main > div > div[style*='z-index: 1000'] { display:none }` — проверено живьём (`elementFromPoint` в 320/350 px даёт «← К выбору/3/3/✕», скрытый блок не виден).
 
 **Найдено и исправлено (V1–V6):**
 
 | # | Дефект | Исправление |
 | --- | --- | --- |
-| V1 | Глобальные «sync/EN» (App.tsx) перекрывали шапку конструктора: счётчик «3/3» и «✕» были под кнопками | CSS-only: `.app:has(.training-constructor) .app-global-tools { display:none !important }` — без правки `TrainingScreen` (z-index не помогает: конструктор заперт в stacking-context своей вкладки). На WebView без `:has` — прежнее поведение, без регресса |
+| V1 | Глобальные «sync/EN» (App.tsx) перекрывали шапку конструктора: счётчик «3/3» и «✕» были под кнопками | CSS-only: `.app:has(.training-constructor) main > div > div[style*='z-index: 1000'] { display:none !important }` — без правки `TrainingScreen`/`App.tsx` (z-index не помогает: конструктор заперт в stacking-context своей вкладки). На WebView без `:has` — прежнее поведение, без регресса |
 | V2 | Бейдж «★ Рекомендуем» лежал поверх заголовка шаблона («Масса 4д/нед», «Сила 4д/нед») | бейдж переведён в поток (своя строка справа) в обоих списках шаблонов |
 | V3 | Карточка сохранённой программы: колонка действий (Открыть + 4 иконки) занимала 153 из 341 px — название рвалось на 3 строки, «Заполнено… готово» ломалось по буквам | на ≤560 px действия уходят в свою строку, название получает всю ширину, кнопки 44 px |
 | V4 | Редактор подходов разваливался: микростeпперы 18×14 превращались в столбики, ✕ растягивалась на всю ширину, 🧮 наезжал на поле отдыха | сетка `28px | 1fr | 1fr` с подписями (Повторы/RIR/Вес/Отдых/%1RM), явные места ячеек; степперы повторов/RIR скрыты, у веса остались +2.5/−2.5 по 44 px, ✕ и 🧮 — 44×44; при режиме `%` поле процентов стоит в третьей колонке, блины уходят ниже |
@@ -244,14 +245,15 @@
 ```
 npm run type-check          → exit 0
 npm run verify:apk-design   → OK: all APK design markers in place
-vitest run <31 файл ручного планировщика> → Test Files 31 passed (31) · Tests 306 passed (306)
+vitest run <31 файл ручного планировщика> → Test Files 31 passed (31) · Tests 308 passed (308)
 ```
 
 Новые тесты: `program-store-superset` (4), `program-block-ops` (12), `program-meta-sync` (13),
 `program-undo-history` (10), `manual-export-ics` (10), `exercise-rotation-alternatives` (6),
-`program-runtime` (27), `program-store-cap` (3), `set-editor-weight-mode` (3),
-`useProgramUndo` на реальном хуке (4, включая дедуп Ctrl+Z на два инстанса),
+`program-runtime` (27), `program-store-cap` (4, включая `reason: invalid` без записи),
+`set-editor-weight-mode` (3), `useProgramUndo` на реальном хуке (4, включая дедуп Ctrl+Z на два инстанса),
 `strength-sport-load-edit` (12, обновлён под `trySaveUserProgram`),
-`strength-sport-user-program` (8: `isUserProgramShape` === true, `validateProgram` без error, реальное сохранение).
+`strength-sport-user-program` (8: `isUserProgramShape` === true, `validateProgram` без error, реальное сохранение),
+`combat-pro3-wave2` (+1: тост отказа различает `invalid`/`storage`).
 
 **Замечание по diff:** при правке включённый в `opencode.json` форматтер (Prettier, `.prettierrc`, printWidth 120) переформатировал затронутые файлы целиком — семантика не менялась, `prettier --check` по ним зелёный, но diff выглядит крупным (файлы не были prettier-совместимы до правки).

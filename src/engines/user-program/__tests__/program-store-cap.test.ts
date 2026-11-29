@@ -68,4 +68,16 @@ describe('saveUserProgram — потолок 30', () => {
     expect(result.ok).toBe(false);
     spy.mockRestore();
   });
+
+  it('неверный формат → reason:invalid, в хранилище ничего не появляется', () => {
+    const broken = blank('broken', '2026-11-29T00:00:00.000Z') as any;
+    broken.meta.direction = 'strength';
+
+    const result = trySaveUserProgram(broken);
+
+    expect(result.ok).toBe(false);
+    expect(result.reason).toBe('invalid');
+    expect(result.programs).toEqual([]);
+    expect(localStorage.getItem('he_user_programs')).toBeNull();
+  });
 });
