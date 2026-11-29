@@ -10,7 +10,7 @@ import { effectiveSpecialMealTarget } from './planner-special-meal-state';
 import { sumDayTotals, totalsAfterGramChange } from './planner-recipe-mode';
 import { itemSodiumMg, sumKnownNa } from './planner-meal-sodium';
 import { localIsoDate } from './planner-date-utils';
-import { buildTrainSchedule, isTrainingDayFor } from './planner-training-schedule';
+import { buildTrainSchedule, isTrainingDayFor, todayDowBase } from './planner-training-schedule';
 import { NutritionPeriodizationCard } from './NutritionPeriodizationCard';
 import { SupplementTimingCard } from './SupplementTimingCard';
 import { WeeklyReviewCard } from './WeeklyReviewCard';
@@ -919,6 +919,13 @@ export const IndividualPlanResults: React.FC = () => {
   const _visible = resolveVisibleDayPlan({ planDays, selectedDayIndex, dayPlan, threeDayPlan, weekPlan });
   const visibleDayPlan: any = _visible.day;
   const _visibleDayIdx = _visible.index;
+  // FIX button-audit: день плана — смещение ОТ СЕГОДНЯ (`_prepDate = isoAddDays(isoToday(), offset)`),
+  // поэтому подписи дней и бейдж тренировки берём по фактическому дню недели, а не по idx (idx = 0 ≠ Пн).
+  const _planDowBase = todayDowBase(); // 0 = Пн
+  const _planDowFor = (idx: number) => (_planDowBase + idx) % 7;
+  // В 1-дневном виде смещение дня живёт в selectedDayIndex (resolveVisibleDayPlan для planDays = 1 всегда даёт 0).
+  const _visibleOffset = planDays === 1 ? Math.max(0, Math.min(6, Number(selectedDayIndex) || 0)) : _visibleDayIdx;
+  const _visibleDowIdx = _planDowFor(_visibleOffset);
 
   return (
     <>
@@ -1413,8 +1420,10 @@ export const IndividualPlanResults: React.FC = () => {
               👆 Нажмите на день — откроется план на 1 день
             </div>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7,1fr)', gap: 5, marginBottom: 10 }}>
-              {DAY_LABELS.map((label, idx) => {
-                const isTrain = trainingDays[idx];
+              {DAY_LABELS.map((_label, idx) => {
+                // FIX button-audit: подпись и бейдж тренировки — по фактическому дню недели этого offset-дня.
+                const _dowIdx = _planDowFor(idx);
+                const isTrain = trainingDays[_dowIdx];
                 const isSelected = planDays === 1 && selectedDayIndex === idx;
                 // Эпик E3: клик по дню = ПРОСМОТР существующего дня (из недели — без регенерации,
                 // иначе правки недели уничтожались); генерируем только если дня ещё нет.
@@ -1508,7 +1517,7 @@ export const IndividualPlanResults: React.FC = () => {
                         letterSpacing: '0.2px',
                       }}
                     >
-                      {label}
+                      {DAY_LABELS[_dowIdx]}
                     </span>
                     <span
                       style={{
@@ -1536,6 +1545,9 @@ export const IndividualPlanResults: React.FC = () => {
                   </button>
                 );
               })}
+            </div>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.55)', textAlign: 'center', marginBottom: 8 }}>
+              Дни считаются от сегодня — подписи показывают фактический день недели
             </div>
             <div
               style={{
@@ -2666,7 +2678,9 @@ export const IndividualPlanResults: React.FC = () => {
                 }}
               >
                 <span>
-                  ✏️ Редактируете {DAY_LABELS[weekEditDay]} из недельного плана — изменения сохранятся в неделе.
+                  {/* FIX button-audit: weekEditDay — смещение от сегодня, подпись — фактический день недели. */}
+                  ✏️ Редактируете {DAY_LABELS[_planDowFor(weekEditDay)]} из недельного плана — изменения сохранятся в
+                  неделе.
                 </span>
                 <button
                   onClick={() => switchPlanDays(7)}
@@ -2999,7 +3013,8 @@ export const IndividualPlanResults: React.FC = () => {
                 >
                   <span style={{ fontSize: 12 }}>{dIsTrain ? '🏋️' : '😴'}</span>
                   <span>
-                    {DAY_LABELS[di]} · День {di + 1}
+                    {/* FIX button-audit: подпись дня — фактический день недели (di — смещение от сегодня). */}
+                    {DAY_LABELS[_planDowFor(di)]} · День {di + 1}
                   </span>
                   <span style={{ color: kcalColor, fontWeight: 800, marginLeft: 'auto' }}>
                     {dKcal}{' '}
@@ -3221,7 +3236,8 @@ export const IndividualPlanResults: React.FC = () => {
                             color: wIsTraining ? '#00e68a' : 'rgba(255,255,255,0.85)',
                           }}
                         >
-                          {DAY_LABELS[di]} · День {di + 1}
+                          {/* FIX button-audit: подпись дня — фактический день недели (di — смещение от сегодня). */}
+                          {DAY_LABELS[_planDowFor(di)]} · День {di + 1}
                         </span>
                         <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.85)', display: 'flex', gap: 4 }}>
                           <span style={{ color: '#3b82f6' }}>Б {wP}</span>
@@ -3292,7 +3308,8 @@ export const IndividualPlanResults: React.FC = () => {
                             fontWeight: 700,
                           }}
                         >
-                          {DAY_LABELS[di]}
+                          {/* FIX button-audit: колонка календаря — фактический день недели (di — смещение от сегодня). */}
+                          {DAY_LABELS[_planDowFor(di)]}
                           <div style={{ fontWeight: 400, color: 'rgba(255,255,255,0.85)' }}>
                             {Math.round(d.totals?.kcal || 0)} ккал
                           </div>
@@ -7471,8 +7488,14 @@ export const IndividualPlanResults: React.FC = () => {
                       data-ab={`save-${slot}`}
                       aria-label={`Сохранить текущий день в слот ${slot}`}
                       onClick={() => {
-                        const name = `${planDays === 1 ? DAY_LABELS[selectedDayIndex] : planDays === 3 ? '3 дня' : 'Неделя'} · ${Math.round((dayPlan as any)?.totals?.kcal || 0)} ккал`;
-                        const made = snapshotFromDayPlan(slot, dayPlan as any, { name });
+                        // FIX button-audit: снапшот — ВИДИМЫЙ день (в недельном/3-дневном виде dayPlan —
+                        // зеркало дня редактирования, а не выбранного), подпись — фактический день недели.
+                        const _abKcal = Math.round((visibleDayPlan as any)?.totals?.kcal || 0);
+                        const _abDay = DAY_LABELS[_visibleDowIdx]
+                          ? `День ${DAY_LABELS[_visibleDowIdx]}`
+                          : `День ${_visibleOffset + 1}`;
+                        const name = `${_abDay} · ${_abKcal} ккал${planDays === 7 ? ' (из недели)' : ''}`;
+                        const made = snapshotFromDayPlan(slot, visibleDayPlan as any, { name });
                         if (made && saveAbSnapshot(made)) {
                           setAbSnaps(loadAbSnapshots());
                           setAbDiff(null);
