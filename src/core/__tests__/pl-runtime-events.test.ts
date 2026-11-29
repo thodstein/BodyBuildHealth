@@ -40,10 +40,13 @@ describe('сигнал he_pl_runtime: подписка', () => {
 
 describe('сигнал he_pl_runtime: кто сообщает и кто слушает', () => {
   it('каждая запись he_pl_runtime у продюсера сопровождается сигналом', () => {
+    // Число — сколько записей `he_pl_runtime` делает продюсер: у каждого места
+    // записи обязан быть сигнал (bb-auto добавил третий путь сохранения плана,
+    // отложенный план SRCBBScreen — второй).
     const producers: [string, number][] = [
-      ['src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx', 2],
+      ['src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx', 3],
       ['src/ui/screens/TrainingScreen_parts/ProgramEditorView.tsx', 2],
-      ['src/ui/screens/SRCBBScreen.tsx', 1],
+      ['src/ui/screens/SRCBBScreen.tsx', 2],
       ['src/ui/screens/SRCBBScreen_parts/PLPlanView.tsx', 1],
     ];
     for (const [file, expected] of producers) {

@@ -16,7 +16,7 @@ describe('TrainingScreen: готовность свёрнута', () => {
   it('у сводки есть кнопка-аккордеон с aria-expanded', () => {
     expect(src).toContain('data-act="readiness-toggle"');
     expect(src).toContain('aria-expanded={readinessOpen}');
-    expect(src).toContain('onClick={() => setReadinessOpen(v => !v)}');
+    expect(src).toContain('onClick={() => setReadinessOpen((v) => !v)}');
   });
 
   it('детали скрыты, пока сводка свёрнута', () => {

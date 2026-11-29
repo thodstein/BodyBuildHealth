@@ -718,6 +718,85 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     expect(loadActiveSession()).toBeNull();
   });
 
+  // Две тренировки одной даты: в списке первой лежит утренняя (08:00–09:00),
+  // второй — вечерняя (18:00–19:00). Обе содержат «Жим лёжа».
+  const seedTwoWorkoutsToday = () => {
+    const today = localIsoDate();
+    const makeSaved = (id: string, startTime: string, weight: number) => {
+      let s = startSession('Сегодня', 1);
+      s = addExerciseToSession(s, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+      s = logSet(s, 0, { setNumber: 1, weightKg: weight, reps: 8, rpe: 8, rir: 2 }).session;
+      // sessionId фиксируем: startSession берёт Date.now(), и два вызова в одну
+      // миллисекунду дали бы одну запись вместо двух тренировок дня.
+      const res = finishSessionWithSave({ ...s, sessionId: id, date: today, startTime }, 'дневник', 60);
+      expect(res.saved).toBe(true);
+    };
+    makeSaved('sess_morning', '08:00', 70);
+    makeSaved('sess_evening', '18:00', 90);
+    expect(loadSessions()).toHaveLength(2);
+    expect(loadSessions().map((s) => s.startTime)).toEqual(['08:00', '18:00']);
+    return today;
+  };
+
+  it('две тренировки дня: поздний set идёт в ближайшую по времени, а не в первую', async () => {
+    const today = seedTwoWorkoutsToday();
+    const lateTs = new Date(`${today}T18:30:00`).getTime();
+    const workout = [{ type: 'set_add', id: 'late-2', exerciseName: 'Жим лёжа', weight: 95, reps: 5, ts: lateTs }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(1);
+    const [morning, evening] = loadSessions();
+    // Утренняя не тронута, вечерняя получила подход — рядом третьей записи нет.
+    expect(morning.sessionId).not.toBe(evening.sessionId);
+    expect(morning.exercises[0].sets).toHaveLength(1);
+    expect(evening.exercises[0].sets).toHaveLength(2);
+    expect(evening.exercises[0].sets[1].weightKg).toBe(95);
+    // Часы записи не переписаны «сейчас»: подход дописан в тот же интервал.
+    expect(evening.startTime).toBe('18:00');
+    expect(evening.endTime).toBe('19:00');
+    expect(evening.durationMin).toBe(60);
+    expect(loadSessions()).toHaveLength(2);
+    expect(loadActiveSession()).toBeNull();
+  });
+
+  it('две тренировки дня: set между ними уходит в утреннюю и не задваивается', async () => {
+    const today = seedTwoWorkoutsToday();
+    const ts = new Date(`${today}T09:30:00`).getTime();
+    const workout = [{ type: 'set_add', id: 'late-1', exerciseName: 'Жим лёжа', weight: 72.5, reps: 8, ts }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(1);
+    let [morning, evening] = loadSessions();
+    expect(morning.exercises[0].sets).toHaveLength(2);
+    expect(morning.exercises[0].sets[1].weightKg).toBe(72.5);
+    expect(morning.endTime).toBe('09:00');
+    expect(evening.exercises[0].sets).toHaveLength(1);
+
+    // Повторная доставка того же элемента (kill до ACK) второй подход не пишет.
+    const replay = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+    const res2 = await replay.sync.syncAllWidgets();
+    expect(res2.setsAdded).toBe(0);
+    [morning, evening] = loadSessions();
+    expect(loadSessions()).toHaveLength(2);
+    expect(morning.exercises[0].sets).toHaveLength(2);
+    expect(evening.exercises[0].sets).toHaveLength(1);
+    expect(loadActiveSession()).toBeNull();
+  });
+
   it('retro без id: та же метка ts не задваивает подход (старая сборка)', async () => {
     const yesterday = new Date();
     yesterday.setDate(yesterday.getDate() - 1);

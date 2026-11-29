@@ -1107,6 +1107,63 @@ function isFreshLiveSession(session: { savedAt?: number; date?: string } | null 
   return !!session.date && session.date >= addDaysIso(todayLocalISO(), -1);
 }
 
+/**
+ * Ориентир времени записи дня: конец тренировки или последний виджет-подход, иначе старт.
+ * Конец точнее последней метки подхода: в смешанной сессии подходы из приложения
+ * меток не несут и оставляли бы якорь в начале тренировки.
+ */
+function dayJournalTimeMs(saved: WorkoutSession, itemDay: string): number {
+  const startMs = sessionStartMs({ date: itemDay, startTime: saved.startTime });
+  const endMs = sessionStartMs({ date: itemDay, startTime: saved.endTime });
+  // endTime раньше startTime — переход через полночь: такой записи здесь быть не может
+  // (её дата была бы «вчера» и элемент ушёл бы в retro-путь), якорь не берём.
+  const endAnchor = endMs > 0 && (startMs === 0 || endMs >= startMs) ? endMs : 0;
+  let lastSourceTs = 0;
+  for (const ex of saved.exercises || []) {
+    for (const set of ex.sets || []) {
+      const ts = Number(set.sourceTs) || 0;
+      if (ts > lastSourceTs) lastSourceTs = ts;
+    }
+  }
+  return Math.max(endAnchor, lastSourceTs) || startMs;
+}
+
+/**
+ * Запись дня для позднего подхода. Из тренировок той же даты с тем же упражнением
+ * берём БЛИЖАЙШУЮ по времени, а не первую в списке: при двух тренировках в день
+ * подход после вечерней дописывался в утреннюю (и наоборот при обратном порядке).
+ * Неизвестное время проигрывает любому известному; между неизвестными выигрывает
+ * более поздняя запись (loadSessions отдаёт их в порядке добавления).
+ */
+function pickDayJournalForSet(
+  sessions: WorkoutSession[],
+  itemDay: string,
+  exerciseName: string,
+  itemTs: number,
+): WorkoutSession | null {
+  const target = normalizeExerciseName(exerciseName);
+  const candidates = sessions.filter(
+    (saved) =>
+      saved.date === itemDay && (saved.exercises || []).some((ex) => normalizeExerciseName(ex.exerciseName) === target),
+  );
+  if (candidates.length <= 1) return candidates[0] ?? null;
+  const refTs = Number(itemTs) > 0 ? Number(itemTs) : Date.now();
+  let picked: WorkoutSession | null = null;
+  let pickedDelta = Number.POSITIVE_INFINITY;
+  let pickedKnown = false;
+  for (const candidate of candidates) {
+    const ref = dayJournalTimeMs(candidate, itemDay);
+    const known = ref > 0;
+    const delta = known ? Math.abs(ref - refTs) : Number.POSITIVE_INFINITY;
+    if ((known && !pickedKnown) || (known === pickedKnown && delta <= pickedDelta)) {
+      picked = candidate;
+      pickedDelta = delta;
+      pickedKnown = known;
+    }
+  }
+  return picked;
+}
+
 /** Прочитать `he_pl_runtime` и разрешить план на дату. */
 export function resolveWorkoutPlan(
   dateIso = todayLocalISO(),
@@ -2199,16 +2256,9 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           : null;
         // Поздний set после финиша В ТОТ ЖЕ ДЕНЬ: живой сессии уже нет, но запись дня
         // есть. Дописываем в неё (upsert по sessionId), а не создаём новый черновик.
+        // Из нескольких тренировок дня берём ближайшую по времени подхода.
         const sameDayExisting =
-          !reusable && !retroItem
-            ? loadSessions().find(
-                (saved) =>
-                  saved.date === itemDay &&
-                  (saved.exercises || []).some(
-                    (ex) => normalizeExerciseName(ex.exerciseName) === normalizeExerciseName(name),
-                  ),
-              ) || null
-            : null;
+          !reusable && !retroItem ? pickDayJournalForSet(loadSessions(), itemDay, name, Number(it.ts)) : null;
         const existingJournal = retroExisting ?? sameDayExisting;
         let session = reusable
           ? ensurePlanExercises(reusable, plan)
