@@ -4,6 +4,7 @@ import { fillMissingMicros, quantityToGrams } from '../../../../../engines/nutri
 import { addFiberMicros } from '../../../../../core/nutrition-micros';
 import { mergeMealsFromPrevious, previousDateKey } from '../diary-quick-repeat';
 import { withDiaryItemQty } from '../diary-item-qty';
+import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 
 /** Снимок приёма на момент копирования: от выбранной даты больше не зависит. */
 type CopyBuffer = { sourceDate: string; meal: string; items: any[] };
@@ -17,7 +18,7 @@ export function useDiaryDayOps({
 }: {
   diaryData: Record<string, any>;
   selectedDate: string;
-  saveDiary: (data: any) => void;
+  saveDiary: (data: any) => boolean;
   showToast: (msg: string) => void;
   safeSet: (key: string, data: any) => void;
 }) {
@@ -60,11 +61,21 @@ export function useDiaryDayOps({
   const deleteItem = useCallback(
     (meal: string, idx: number) => {
       const data = { ...diaryData };
-      if (!data[selectedDate]?.meals?.[meal]) return;
-      data[selectedDate].meals[meal] = data[selectedDate].meals[meal].filter((_: any, i: number) => i !== idx);
-      if (data[selectedDate].meals[meal].length === 0) delete data[selectedDate].meals[meal];
-      if (Object.keys(data[selectedDate].meals).length === 0) delete data[selectedDate];
-      saveDiary(data);
+      const day = data[selectedDate];
+      if (!day?.meals?.[meal]) return;
+      // FIX button-audit: shallow-копия дня мутировала diaryData на месте —
+      // при провале записи удаление всё равно было видно до перезагрузки.
+      const meals = {
+        ...day.meals,
+        [meal]: day.meals[meal].filter((_: any, i: number) => i !== idx),
+      };
+      if (meals[meal].length === 0) delete meals[meal];
+      if (Object.keys(meals).length === 0) delete data[selectedDate];
+      else data[selectedDate] = { ...day, meals };
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
       showToast('🗑 Удалено');
     },
     [diaryData, selectedDate, saveDiary, showToast],
@@ -78,7 +89,12 @@ export function useDiaryDayOps({
   const confirmClearDay = useCallback(() => {
     const data = { ...diaryData };
     delete data[selectedDate];
-    saveDiary(data);
+    // FIX button-audit: не закрываем подтверждение и не врём «очищено», если
+    // запись не удалась — иначе день выглядит пустым только в памяти.
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
     setClearDayConfirmOpen(false);
     showToast('🗑 День очищен');
   }, [diaryData, selectedDate, saveDiary, showToast]);
@@ -105,7 +121,12 @@ export function useDiaryDayOps({
     // виджет, иначе дневник и домашний экран показывали бы разные числа.
     items[editItem.idx] = withDiaryItemQty(current, editQty);
     data[selectedDate] = { ...day, meals: { ...day.meals, [editItem.meal]: items } };
-    saveDiary(data);
+    // FIX button-audit: при провале записи редактор остаётся открытым, а
+    // «Количество обновлено» не показывается — иначе цифры расходятся.
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
     setEditItem(null);
     showToast('✅ Количество обновлено');
   }, [editItem, diaryData, selectedDate, editQty, saveDiary, showToast]);
@@ -151,7 +172,12 @@ export function useDiaryDayOps({
       }
       day.meals[copyBuffer.meal] = JSON.parse(JSON.stringify(copyBuffer.items));
       data[targetDate] = day;
-      saveDiary(data);
+      // FIX button-audit: буфер чистим только после подтверждённой записи —
+      // иначе провал quota оставлял пользователя без копии приёма.
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
       setCopyBuffer(null);
       setCopySourceState(null);
       showToast(`✅ Вставлено в ${targetDate}`);
@@ -174,9 +200,30 @@ export function useDiaryDayOps({
         showToast('❌ Буфер пуст — скопируйте день сначала');
         return;
       }
+      const targetItems = Object.values(diaryData[targetDate]?.meals || {}).reduce(
+        (n: number, items: any) => n + (Array.isArray(items) ? items.length : 0),
+        0,
+      );
+      // FIX button-audit: кнопка подписана датой-источником («Вставить 11-28»),
+      // но перезаписывает ВЫБРАННЫЙ день. Если в цели уже есть еда — спрашиваем
+      // с обеими датами, иначе повторное нажатие молча стирало новые записи.
+      if (targetItems > 0) {
+        const ok =
+          typeof window === 'undefined' || typeof window.confirm !== 'function'
+            ? true
+            : window.confirm(
+                `В дне ${targetDate} уже есть записи (${targetItems} поз.). Заменить его копией дня ${copiedDay}?`,
+              );
+        if (!ok) return;
+      }
       const data = { ...diaryData };
       data[targetDate] = { meals: JSON.parse(JSON.stringify(diaryData[copiedDay].meals)) };
-      saveDiary(data);
+      // FIX button-audit: буфер дня чистим только после подтверждённой записи.
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
+      setCopiedDay(null);
       showToast(`✅ День ${copiedDay} → ${targetDate}`);
     },
     [copiedDay, diaryData, saveDiary, showToast],
@@ -202,7 +249,11 @@ export function useDiaryDayOps({
     }
     const data = { ...diaryData };
     data[selectedDate] = { ...(data[selectedDate] || {}), meals };
-    saveDiary(data);
+    // FIX button-audit: не показываем «перенесено», если запись провалилась.
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
     showToast(`↩ Из ${sourceDate}: +${added} поз.${skipped > 0 ? ` (${skipped} уже были)` : ''}`);
   }, [diaryData, selectedDate, saveDiary, showToast]);
 
@@ -247,10 +298,14 @@ export function useDiaryDayOps({
         return;
       }
       const data = { ...diaryData };
-      if (!data[selectedDate]) data[selectedDate] = { meals: {} };
+      // FIX button-audit: план дописывался в объект дня из diaryData на месте —
+      // при провале записи импорт всё равно оставался видимым в памяти.
+      const day = data[selectedDate]
+        ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+        : { meals: {} as Record<string, any[]> };
       meals.forEach((m: any) => {
         const label = m.label || 'Приём пищи';
-        if (!data[selectedDate].meals[label]) data[selectedDate].meals[label] = [];
+        day.meals[label] = [...(day.meals[label] || [])];
         (Array.isArray(m.items) ? m.items : []).forEach((it: any) => {
           // Позиции плана приходят без микросов: клетчатку берём из каталога,
           // остальные микро импорт плана не дополняет (это его прежнее поведение).
@@ -258,7 +313,7 @@ export function useDiaryDayOps({
           const planFood =
             (planFoodId ? FOOD_DB.find((f) => f.id === planFoodId) : undefined) ||
             FOOD_DB.find((f) => f.name.toLowerCase() === String(it.name || '').toLowerCase());
-          data[selectedDate].meals[label].push({
+          day.meals[label].push({
             name: it.name,
             qty: Number(it.amount) || 100,
             kcal: it.kcal || 0,
@@ -271,7 +326,11 @@ export function useDiaryDayOps({
           });
         });
       });
-      saveDiary(data);
+      data[selectedDate] = day;
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
       showToast('✅ Импортировано из плана');
     } catch {
       showToast('❌ Ошибка импорта плана');
@@ -282,14 +341,21 @@ export function useDiaryDayOps({
     const data = { ...diaryData };
     const day = data[selectedDate];
     if (!day?.meals) return;
-    (Object.values(day.meals) as any[][]).forEach((items) =>
-      items.forEach((item: any) => {
+    // FIX button-audit: микросы писались в объекты позиций diaryData на месте —
+    // при провале записи «дополнено» оставалось только в памяти.
+    const meals: Record<string, any[]> = {};
+    (Object.entries(day.meals) as Array<[string, any[]]>).forEach(([meal, items]) => {
+      meals[meal] = items.map((item: any) => {
         const food = FOOD_DB.find((f) => f.id === item.foodId) || FOOD_DB.find((f) => f.name === item.name);
         const grams = quantityToGrams(String(item.qty || '100 г'), food);
-        item.micros = fillMissingMicros(item.name, grams, item.micros);
-      }),
-    );
-    saveDiary(data);
+        return { ...item, micros: fillMissingMicros(item.name, grams, item.micros) };
+      });
+    });
+    data[selectedDate] = { ...day, meals };
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
     showToast('✨ Микронутриенты дополнены');
   }, [diaryData, selectedDate, saveDiary, showToast]);
 

@@ -1,10 +1,11 @@
 import { useState, useCallback } from 'react';
 import { readJSONArr } from '../../diary-storage-v2';
+import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 
 export function useDiaryPresets({ diaryData, selectedDate, saveDiary, showToast, safeSet, extractQty }: {
   diaryData: Record<string, any>;
   selectedDate: string;
-  saveDiary: (data: any) => void;
+  saveDiary: (data: any) => boolean;
   showToast: (msg: string) => void;
   safeSet: (key: string, data: any) => void;
   extractQty: (item: any) => number;
@@ -77,12 +78,22 @@ export function useDiaryPresets({ diaryData, selectedDate, saveDiary, showToast,
 
   const loadDayPreset = useCallback((preset: any) => {
     const data = { ...diaryData };
-    if (!data[selectedDate]) data[selectedDate] = { meals: {} };
+    // FIX button-audit: шаблон дописывался в объект дня из diaryData на месте —
+    // при провале записи он всё равно был виден в памяти. Клонируем день/meals.
+    const day = data[selectedDate]
+      ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+      : { meals: {} as Record<string, any[]> };
     for (const [meal, items] of Object.entries(preset.meals as Record<string, any[]>)) {
-      if (!data[selectedDate].meals[meal]) data[selectedDate].meals[meal] = [];
-      (data[selectedDate].meals[meal] as any).push(...JSON.parse(JSON.stringify(items)));
+      day.meals[meal] = [...(day.meals[meal] || [])];
+      (day.meals[meal] as any).push(...JSON.parse(JSON.stringify(items)));
     }
-    saveDiary(data);
+    data[selectedDate] = day;
+    // FIX button-audit: тост «шаблон добавлен» показывался даже при провале
+    // записи — проверяем результат, как и остальные операции дня.
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
     showToast(`✅ Шаблон "${preset.name}" добавлен`);
   }, [diaryData, selectedDate, saveDiary, showToast]);
 

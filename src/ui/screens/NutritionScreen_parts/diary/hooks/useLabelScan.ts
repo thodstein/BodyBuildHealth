@@ -255,7 +255,9 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
     if (!draft) return;
     const saved = persist(draft, { keepId: savedId, silent: true });
     onAddToQueue(saved);
-    showToast(`➕ «${saved.name}» → очередь (${saved.kcal} ккал/100 г)`);
+    // FIX button-audit: кнопка теперь «В очередь», и тост говорит правду:
+    // продукт ещё не записан в день, его надо проверить и сохранить из очереди.
+    showToast(`➕ «${saved.name}» добавлено в очередь — проверьте и сохраните`);
   }, [draft, onAddToQueue, persist, savedId, showToast]);
 
   const handleScanBarcode = useCallback(async () => {

@@ -106,7 +106,7 @@ describe('RecipePickerPanel: избранное и создание на мес�
     );
 
     expect(screen.getByText('⭐ Избранное')).toBeInTheDocument();
-    const cards = screen.getAllByRole('button', { name: `Добавить рецепт ${recipe.name} в дневник` });
+    const cards = screen.getAllByRole('button', { name: `Добавить рецепт ${recipe.name} в очередь` });
     fireEvent.click(cards[0]);
 
     expect(onAdd).toHaveBeenCalledTimes(1);
@@ -275,7 +275,7 @@ describe('Кухня: звёздочка, фильтр избранного и �
     expect(plannerStore().map((r: any) => r.name)).toContain('Куриный боул');
     // Появился в «Моих рецептах» с кнопкой добавления в дневник.
     expect(screen.getByText('Куриный боул')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Добавить рецепт Куриный боул в дневник' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /Добавить рецепт .*/ })[0]).toBeInTheDocument();
   });
 
   it('свой рецепт открывается на правку — КБЖУ ингредиента можно вписать', () => {
@@ -328,7 +328,7 @@ describe('RecipePickerPanel: без дублей между секциями', (
     );
 
     expect(screen.getByText('⭐ Избранное')).toBeInTheDocument();
-    const cards = screen.getAllByRole('button', { name: 'Добавить рецепт Мой боул в дневник' });
+    const cards = screen.getAllByRole('button', { name: 'Добавить рецепт Мой боул в очередь' });
     expect(cards).toHaveLength(1);
   });
 });

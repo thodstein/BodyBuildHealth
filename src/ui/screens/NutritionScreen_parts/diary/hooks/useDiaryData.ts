@@ -13,17 +13,23 @@ export function useDiaryData({ onDiaryChange }: { onDiaryChange?: () => void }) 
 
   const bumpRefresh = useCallback(() => { setRefreshKey(k => k + 1); }, []);
 
-  const saveDiary = useCallback((data: any) => {
+  // FIX button-audit: saveDiary глотала ошибку quota/валидации и возвращала void —
+  // вызывающий код не мог отличить успех от провала и показывал «сохранено»,
+  // хотя записи в localStorage не было. Теперь true только после подтверждённой
+  // записи; storageError остаётся для красного баннера, исключение не бросаем.
+  const saveDiary = useCallback((data: any): boolean => {
     try {
       writeDiaryV2(data);
       setDiaryData(data);
       setRefreshKey(k => k + 1);
       onDiaryChange?.();
       setStorageError(null);
+      return true;
     } catch (e) {
       console.error('Diary save error:', e);
       const errorMsg = e instanceof Error ? e.message : 'неизвестная ошибка';
       setStorageError('Ошибка сохранения дневника: ' + errorMsg);
+      return false;
     }
   }, [onDiaryChange]);
 

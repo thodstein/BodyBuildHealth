@@ -201,11 +201,13 @@ export const RecipePickerPanel: React.FC<RecipePickerPanelProps> = ({ open, onCl
                 background: portion === v ? 'rgba(0,230,138,0.14)' : '#18181b',
                 color: portion === v ? '#00e68a' : 'rgba(255,255,255,0.6)' }}>×{v}</button>
           ))}
+          {/* FIX button-audit: кнопка «В дневник» только ставила рецепт в
+              очередь — честная подпись «В очередь». */}
           <button type="button" onClick={() => onAdd(recipe, portion, custom)}
-            aria-label={`Добавить рецепт ${recipe.name} в дневник`}
+            aria-label={`Добавить рецепт ${recipe.name} в очередь`}
             style={{ marginLeft: 'auto', padding: '10px 14px', borderRadius: 11, border: 'none', cursor: 'pointer', minHeight: 44,
               background: 'linear-gradient(135deg,#00e68a,#00c8a0)', color: '#000', fontSize: 12, fontWeight: 800, whiteSpace: 'nowrap' }}>
-            ＋ В дневник
+            ➕ В очередь
           </button>
         </div>
       </div>

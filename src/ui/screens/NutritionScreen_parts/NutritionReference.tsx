@@ -102,11 +102,6 @@ export const NutritionReference: React.FC = () => {
         {search && (
           <button onClick={() => setSearch('')} aria-label="Очистить поиск" style={{ marginTop: 8, width: '100%', minHeight: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)', background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>✕ Очистить поиск</button>
         )}
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8 }}>
-          {([['all', 'Все'], ['mass', 'Масса'], ['cut', 'Сушка'], ['health', 'Здоровье']] as [GoalFilter, string][]).map(([v, label]) => (
-            <ModernPill key={v} active={goal === v} onClick={() => setGoal(v)}>{label}</ModernPill>
-          ))}
-        </div>
       </div>
 
       {filtered && filtered.length > 0 && (
@@ -144,6 +139,12 @@ export const NutritionReference: React.FC = () => {
       </SectionCard>
 
       <SectionCard title={`📋 Правила питания (${visibleRules.length})`} isOpen={openSections.has('rules')} onToggle={() => toggle('rules')}>
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+          <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>Фильтр правил питания:</span>
+          {([['all', 'Все'], ['mass', 'Масса'], ['cut', 'Сушка'], ['health', 'Здоровье']] as [GoalFilter, string][]).map(([v, label]) => (
+            <ModernPill key={v} active={goal === v} onClick={() => setGoal(v)}>{label}</ModernPill>
+          ))}
+        </div>
         {goal !== 'all' && <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>Фильтр: {goal === 'mass' ? 'Масса' : goal === 'cut' ? 'Сушка' : 'Здоровье'} — общие правила + релевантные.</div>}
         {visibleRules.map((r, i) => <RuleItem key={i} rule={r} />)}
       </SectionCard>

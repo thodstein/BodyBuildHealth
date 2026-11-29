@@ -89,10 +89,15 @@ export const FrequentFoodsPanel: React.FC<FrequentFoodsPanelProps> = ({
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(160px, 1fr))', gap: 8 }}>
         {frequentFoods.map((food, idx) => {
           const qty = parseQty(food.qty);
-          const kcal = Math.round((Number(food.kcal) || 0) * qty / 100);
-          const p = Math.round(((Number(food.p) || 0) * qty / 100) * 10) / 10;
-          const f = Math.round(((Number(food.f) || 0) * qty / 100) * 10) / 10;
-          const c = Math.round(((Number(food.c) || 0) * qty / 100) * 10) / 10;
+          // FIX button-audit: запись дневника уже хранит КБЖУ на ВСЮ порцию
+          // (saveItemsToDiary/handleDirectAdd умножают на qty/100). Повторное
+          // масштабирование давало «200 г → 660 ккал» в превью, хотя в приём
+          // уходило 330. Флага per100 в diary-storage-v2 нет — старые записи
+          // трактуем как порцию (onAddFood получает item без изменений).
+          const kcal = Math.round(Number(food.kcal) || 0);
+          const p = Math.round((Number(food.p) || 0) * 10) / 10;
+          const f = Math.round((Number(food.f) || 0) * 10) / 10;
+          const c = Math.round((Number(food.c) || 0) * 10) / 10;
           return (
             <button key={`${food.name}-${idx}`} onClick={() => handleAdd(food)} className="nd-freqitem" style={{ textAlign: 'left', padding: '10px 12px', borderRadius: 12, background: 'linear-gradient(135deg, rgba(0,230,138,0.06), rgba(0,200,160,0.03))', border: '1px solid rgba(0,230,138,0.12)', backdropFilter: 'blur(8px)', cursor: 'pointer', transition: 'all 0.15s', display: 'flex', flexDirection: 'column', gap: 4, minHeight: 56 }} onMouseEnter={e => (e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(0,200,160,0.06))')} onMouseLeave={e => (e.currentTarget.style.background = 'linear-gradient(135deg, rgba(0,230,138,0.06), rgba(0,200,160,0.03))')} title={`${food.name}\n${kcal} ккал | Б: ${p} Ж: ${f} У: ${c}`}>
               <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', whiteSpace: 'normal', overflowWrap: 'anywhere', lineHeight: 1.3 }}>{food.name}</div>

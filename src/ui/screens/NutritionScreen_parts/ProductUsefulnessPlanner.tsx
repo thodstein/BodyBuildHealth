@@ -1203,7 +1203,7 @@ const avgScore = scoredItems.length > 0 ? Math.round(scoredItems.reduce((s, x) =
                   }}>
                     🧮 Рассчитать полезность
                   </button>
-                  <button onClick={() => setMealProducts([])} style={{
+                  <button onClick={() => { setMealProducts([]); setMealResult(null); }} style={{
                     padding: '7px 14px', borderRadius: 8, fontSize: 8, border: '1px solid rgba(255,255,255,0.06)',
                     background: 'rgba(255,255,255,0.02)', color: 'rgba(255,255,255,0.8)', cursor: 'pointer',
                   }}>Очистить</button>

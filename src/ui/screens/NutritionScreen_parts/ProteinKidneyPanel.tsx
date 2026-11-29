@@ -876,7 +876,18 @@ export const ProteinKidneyPanel: React.FC = () => {
           : 'rgba(255,255,255,0.6)';
 
   const onSaveSnapshot = () => {
-    const next = saveProteinKidneySnapshot(toSnapshot(input, result));
+    // FIX button-audit: saveProteinKidneySnapshot при quota/private mode глотает
+    // ошибку и возвращает прежнюю историю. Сверяем, что наш снимок реально лёг
+    // последним, иначе не врём «Замер сохранён».
+    const snapshot = toSnapshot(input, result);
+    const next = saveProteinKidneySnapshot(snapshot);
+    const persisted = next.length > 0 && next[next.length - 1] === snapshot;
+    if (!persisted) {
+      setSavedMsg('❌ Не удалось сохранить замер — хранилище переполнено или недоступно');
+      (window as any).showToast?.('❌ Замер не сохранён — хранилище переполнено или недоступно', 'error');
+      setTimeout(() => setSavedMsg(''), 3200);
+      return;
+    }
     setHistory(next);
     setSavedMsg('Замер сохранён');
     setTimeout(() => setSavedMsg(''), 2200);
@@ -1937,7 +1948,7 @@ export const ProteinKidneyPanel: React.FC = () => {
             Очистить
           </button>
         </div>
-        {savedMsg && <div style={{ fontSize: 9, color: '#22c55e', marginTop: 6 }}>{savedMsg}</div>}
+        {savedMsg && <div style={{ fontSize: 9, color: /Не удалось|не сохранён/.test(savedMsg) ? '#ef4444' : '#22c55e', marginTop: 6 }}>{savedMsg}</div>}
 
         {history.length > 0 && (
           <div style={{ marginTop: 8 }}>

@@ -17,6 +17,7 @@ import { touchFavorite } from '../food-favorites';
 import { useLabelScan } from './useLabelScan';
 import { buildRecipeDiaryEntry, recipeMicros, scaleDiaryRecipeMeta } from '../recipe-to-diary';
 import { clampItemGrams, MIN_ITEM_GRAMS } from '../portion-limits';
+import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 import type { Recipe } from '../../../../../engines/nutrition-periodization.engine';
 import type { CustomFoodEntry } from '../../../../../engines/meal-custom-food';
 
@@ -66,7 +67,7 @@ export function useDiaryQueue({
   selectedDate: string;
   mealType: string;
   usdaFoods: FoodItemLike[];
-  saveDiary: (data: any) => void;
+  saveDiary: (data: any) => boolean;
   showToast: (msg: string) => void;
   bumpRefresh: () => void;
   setShowBarcode: (v: boolean) => void;
@@ -143,7 +144,11 @@ export function useDiaryQueue({
       const entry = buildRecipeDiaryEntry(recipe, { servings, custom });
       setParsedItems((prev) => [...prev, entry]);
       bumpRefresh();
-      showToast(`🍲 ${entry.name} → очередь (${entry.recipe?.components.length || 0} прод.)`);
+      // FIX button-audit: кнопка панели теперь «В очередь» — тост говорит, что
+      // рецепт ещё надо проверить и сохранить, а не «уже в дневнике».
+      showToast(
+        `🍲 ${entry.name} добавлено в очередь — проверьте и сохраните (${entry.recipe?.components.length || 0} прод.)`,
+      );
     },
     [bumpRefresh, showToast],
   );
@@ -200,10 +205,14 @@ export function useDiaryQueue({
       const grams = Math.max(MIN_ITEM_GRAMS, Math.min(2000, Math.round(Number(qty) || 100)));
       const factor = grams / 100;
       const data = { ...diaryData };
-      if (!data[selectedDate]) data[selectedDate] = { meals: {} };
+      // FIX button-audit: push в массив из diaryData мутировал состояние на
+      // месте — при провале записи позиция всё равно появлялась, а повтор давал дубль.
+      const day = data[selectedDate]
+        ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+        : { meals: {} as Record<string, any[]> };
       const mt = mealType || 'Перекус';
-      if (!data[selectedDate].meals[mt]) data[selectedDate].meals[mt] = [];
-      (data[selectedDate].meals[mt] as any).push({
+      day.meals[mt] = [...(day.meals[mt] || [])];
+      day.meals[mt].push({
         name: food.name,
         qty: grams,
         kcal: Math.round((food.kcal || 0) * factor),
@@ -215,7 +224,13 @@ export function useDiaryQueue({
         barcode: foodBarcode(food),
         micros: addFiberMicros(scaleMicros((food as any).micros, factor), food as any, grams),
       });
-      saveDiary(data);
+      data[selectedDate] = day;
+      // FIX button-audit: без подтверждения записи не показываем «добавлено» —
+      // при quota позиция остаётся только в памяти и после перезагрузки исчезнет.
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return;
+      }
       // Сверка с действующими ограничениями программы: дневник — факт, поэтому
       // предупреждаем, а не отказываем (тихий отказ съел бы реальную еду).
       const summary = summarizeImportChecks(
@@ -550,12 +565,17 @@ export function useDiaryQueue({
   }, [ocrText, convertOCRItems]);
 
   const saveItemsToDiary = useCallback(
-    (items: DiaryItem[]) => {
-      if (items.length === 0) return;
+    (items: DiaryItem[]): boolean => {
+      if (items.length === 0) return false;
       const data = { ...diaryData };
-      if (!data[selectedDate]) data[selectedDate] = { meals: {} };
+      // FIX button-audit: push в массив из diaryData мутировал состояние на
+      // месте — при провале записи позиции выглядели сохранёнными, а повтор
+      // сохранения давал дубли.
+      const day = data[selectedDate]
+        ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+        : { meals: {} as Record<string, any[]> };
       const mt = mealType || 'Приём пищи';
-      if (!data[selectedDate].meals[mt]) data[selectedDate].meals[mt] = [];
+      day.meals[mt] = [...(day.meals[mt] || [])];
       items.forEach((item) => {
         const q = Number(item.qty) || 100;
         if (q <= 0) return;
@@ -576,7 +596,7 @@ export function useDiaryQueue({
         // У блюда нет foodId — витамины/минералы берём из состава (иначе целый
         // приём выпадает из отчёта). Состав уже пересчитан на итоговый вес.
         const recipeMicrosValue = recipeMeta ? recipeMicros(recipeMeta.components) : undefined;
-        data[selectedDate].meals[mt].push({
+        day.meals[mt].push({
           // qty — число граммов (как у полей типа DiaryMealItem.qty). Строки «250 г»
           // остаются только в старых записях: читатели понимают оба формата.
           name: item.name,
@@ -593,7 +613,14 @@ export function useDiaryQueue({
           ...(recipeMeta ? { recipe: recipeMeta } : {}),
         });
       });
-      saveDiary(data);
+      data[selectedDate] = day;
+      // FIX button-audit: на провале записи очередь и OCR-текст НЕ чистим —
+      // пользователь должен иметь возможность повторить сохранение, а не
+      // потерять распознанные позиции вместе с ложным тостом «сохранено».
+      if (saveDiary(data) === false) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return false;
+      }
       setParsedItems([]);
       setOcrText('');
       // Сверка очереди с действующими ограничениями программы. Пишем как факт
@@ -609,6 +636,7 @@ export function useDiaryQueue({
       } else {
         showToast(`✅ ${items.length} позиций → ${mt}`);
       }
+      return true;
     },
     [diaryData, selectedDate, mealType, saveDiary, showToast],
   );

@@ -193,6 +193,10 @@ const SECTION_TABS: Record<NutritionSection, string[]> = {
 };
 
 const TAB_LABELS: Record<string, string> = {
+  // FIX button-audit: у секций overview/all не было подписи — форсированный рендер
+  // показывал сырой ключ в шапке и в меню.
+  overview: '📊 Обзор',
+  all: '📚 Всё',
   diary: '📝 Дневник',
   charts: '📈 Графики',
   mealplan: '🥗 План',
@@ -218,6 +222,13 @@ const TAB_LABELS: Record<string, string> = {
   peak: '🏁 Тапер',
   periodization: '🍽 Периодизация',
 };
+
+// FIX button-audit: renderContent() умеет рисовать эти подвкладки, но бургер-меню
+// показывало только 4 группы (diary/ration/kitchen/analysis) — setNutritionSection
+// никогда не получал их, и «Обзор», «Прогресс», «Нутрициолог», «Блюдо»,
+// «Достижения», «Квесты» были недостижимы. Все шесть входят в SECTION_TABS.all,
+// поэтому клик ставит секцию 'all'.
+const EXTRA_SECTION_TABS: ActiveTab[] = ['overview', 'progress', 'nutria', 'visualize', 'achievements', 'quests'];
 
 const cardBg = {
   background: '#18181b',
@@ -5625,6 +5636,55 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
                 </div>
               </div>
             ))}
+            {/* FIX button-audit: CustomProducts.tsx нигде не смонтирован, его
+                store he_custom_products никто не читает — подключать нечего:
+                «свои продукты» открывает чип customfood (NutritionCustomFood). */}
+            <div style={{ marginTop: 4 }}>
+              <div
+                style={{
+                  fontSize: 10,
+                  fontWeight: 700,
+                  color: 'rgba(255,255,255,0.45)',
+                  letterSpacing: 0.6,
+                  textTransform: 'uppercase',
+                  padding: '4px 2px 6px',
+                }}
+              >
+                Ещё
+              </div>
+              <div className="nutrition-chips" style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {EXTRA_SECTION_TABS.map((t) => {
+                  const isActive = tab === t;
+                  return (
+                    <button
+                      key={t}
+                      onClick={() => {
+                        setTab(t);
+                        setNutritionSection('all');
+                        setNavOpen(false);
+                      }}
+                      className="nutrition-chip"
+                      data-active={isActive}
+                      style={{
+                        width: '100%',
+                        padding: '10px 12px',
+                        borderRadius: 10,
+                        cursor: 'pointer',
+                        minHeight: 44,
+                        textAlign: 'left',
+                        fontSize: 12,
+                        fontWeight: isActive ? 800 : 600,
+                        border: isActive ? '1.5px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
+                        background: isActive ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
+                        color: isActive ? '#000' : '#fff',
+                      }}
+                    >
+                      {TAB_LABELS[t] || t}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         </div>
       )}

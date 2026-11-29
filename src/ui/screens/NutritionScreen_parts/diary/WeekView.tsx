@@ -7,9 +7,21 @@ interface WeekViewProps {
   targets: { kcal: number; protein: number; fats: number; carbs: number };
   selectedDate: string;
   onSelectDate?: (date: string) => void;
+  /**
+   * FIX button-audit: сдвиг недели без переключения вкладки. Родительский
+   * onSelectDate уводит на «День», поэтому «‹ Пред / След › / Сегодня» должны
+   * идти сюда; если проп не передан — fallback на onSelectDate (старое поведение).
+   */
+  onShiftWeek?: (d: Date) => void;
 }
 
-export const WeekView: React.FC<WeekViewProps> = ({ diaryData, targets, selectedDate, onSelectDate }) => {
+export const WeekView: React.FC<WeekViewProps> = ({
+  diaryData,
+  targets,
+  selectedDate,
+  onSelectDate,
+  onShiftWeek,
+}) => {
   const weekStart = useMemo(() => {
     const d = parseDateOnly(selectedDate);
     const day = d.getDay();
@@ -65,10 +77,17 @@ export const WeekView: React.FC<WeekViewProps> = ({ diaryData, targets, selected
   );
 
   const today = formatDate(new Date());
+  // FIX button-audit: «Пред/След/Сегодня» звали onSelectDate, а родитель на
+  // него переключает вкладку на «День» — неделя визуально не сдвигалась.
+  // С onShiftWeek двигаем неделю, не меняя вкладку; без него — прежний fallback.
+  const shiftToDate = (d: Date) => {
+    if (onShiftWeek) onShiftWeek(d);
+    else onSelectDate?.(formatDate(d));
+  };
   const shiftWeek = (dir: number) => {
     const d = parseDateOnly(selectedDate);
     d.setDate(d.getDate() + dir * 7);
-    onSelectDate?.(formatDate(d));
+    shiftToDate(d);
   };
   const isThisWeek = weekDays.includes(today);
   const weekRangeLabel = (() => {
@@ -159,7 +178,7 @@ export const WeekView: React.FC<WeekViewProps> = ({ diaryData, targets, selected
             ‹ <span style={{ fontSize: 10, fontWeight: 600 }}>Пред</span>
           </button>
           <button
-            onClick={() => onSelectDate?.(today)}
+            onClick={() => shiftToDate(parseDateOnly(today))}
             aria-label="Эта неделя"
             className="nd-week-nav"
             disabled={isThisWeek}

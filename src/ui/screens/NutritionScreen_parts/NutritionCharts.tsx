@@ -65,14 +65,22 @@ export const NutritionCharts: React.FC<{
     return result;
   }, [range, dailyLogs]);
 
-  const avgKcal = realDailyData.some(d => d.kcal > 0)
-    ? Math.round(realDailyData.filter(d => d.kcal > 0).reduce((s, d) => s + d.kcal, 0) / Math.max(1, realDailyData.filter(d => d.kcal > 0).length))
-    : (kcalData.length > 0 ? Math.round(kcalData.reduce((a, b) => a + b, 0) / kcalData.length) : 2500);
-  const avgProtein = realDailyData.some(d => d.protein > 0)
-    ? Math.round(realDailyData.filter(d => d.protein > 0).reduce((s, d) => s + d.protein, 0) / Math.max(1, realDailyData.filter(d => d.protein > 0).length))
-    : (proteinData.length > 0 ? Math.round(proteinData.reduce((a, b) => a + b, 0) / proteinData.length) : 160);
-  const avgFat = Math.round(avgKcal * 0.3 / 9);
-  const avgCarbs = Math.round((avgKcal - avgProtein * 4 - avgFat * 9) / 4);
+  // FIX button-audit: средние Б/Ж/У — реальные из дневника по дням с записями.
+  // Раньше жиры считались как 30% ккал, углеводы — остатком; это были выдуманные числа.
+  const daysWithRecords = realDailyData.filter(d => d.kcal > 0);
+  const hasRecords = daysWithRecords.length > 0;
+  const realAvg = (pick: (d: DailyLog) => number): number | null => hasRecords
+    ? Math.round(daysWithRecords.reduce((s, d) => s + pick(d), 0) / daysWithRecords.length)
+    : null;
+  const realAvgKcal = realAvg(d => d.kcal);
+  const realAvgProtein = realAvg(d => d.protein);
+  const realAvgFat = realAvg(d => d.fat);
+  const realAvgCarbs = realAvg(d => d.carbs);
+  // Числа для графика и полос; без записей это только план — он так и подписан.
+  const avgKcal = realAvgKcal ?? (kcalData.length > 0 ? Math.round(kcalData.reduce((a, b) => a + b, 0) / kcalData.length) : (targets?.kcal || 2500));
+  const avgProtein = realAvgProtein ?? (proteinData.length > 0 ? Math.round(proteinData.reduce((a, b) => a + b, 0) / proteinData.length) : (targets?.protein || 160));
+  const avgFat = realAvgFat ?? 0;
+  const avgCarbs = realAvgCarbs ?? 0;
 
   const weightData = useMemo(() => {
     const today = new Date();
@@ -83,8 +91,8 @@ export const NutritionCharts: React.FC<{
     });
   }, [range, realDailyData, weightLog]);
 
-  const hasRealData = realDailyData.some(d => d.kcal > 0);
-  const daysWithData = realDailyData.filter(d => d.kcal > 0).length;
+  const hasRealData = hasRecords;
+  const daysWithData = daysWithRecords.length;
   const hasWeightData = weightData.some(d => d !== null);
 
   const diaryMap = useMemo(() => {
@@ -124,7 +132,7 @@ export const NutritionCharts: React.FC<{
     datasets: [
       { label: 'Ккал', data: chartData.kcalLine, borderColor: '#00e68a', backgroundColor: 'rgba(0,230,138,0.10)', tension: 0.42, fill: true, yAxisID: 'y', pointRadius: 4, pointHoverRadius:6, pointBackgroundColor: '#00e68a', pointBorderColor:'#18181b', pointBorderWidth:2, borderWidth:2.2 },
       { label: 'Цель', data: Array(range).fill(targetKcal), borderColor: 'rgba(0,230,138,0.45)', backgroundColor:'transparent', borderDash: [6, 4], pointRadius: 0, fill: false, yAxisID: 'y', borderWidth:1.5 },
-      { label: 'Среднее', data: Array(range).fill(chartData.avgKcal), borderColor: 'rgba(245,158,11,0.55)', borderDash: [3, 3], pointRadius: 0, fill: false, yAxisID: 'y', borderWidth:1.2 },
+      { label: hasRealData ? 'Среднее' : 'План', data: Array(range).fill(chartData.avgKcal), borderColor: 'rgba(245,158,11,0.55)', borderDash: [3, 3], pointRadius: 0, fill: false, yAxisID: 'y', borderWidth:1.2 },
       ...(hasWeightData ? [{ label: 'Вес (кг)', data: weightData, borderColor: '#f472b6', backgroundColor: 'rgba(244,114,182,0.06)', borderDash: [4, 4], pointRadius: 4, pointBackgroundColor: '#f472b6', pointBorderColor:'#18181b', pointBorderWidth:2, fill: false, tension: 0.35, yAxisID: 'y1', borderWidth:1.8 }] : []),
     ],
   };
@@ -146,8 +154,8 @@ export const NutritionCharts: React.FC<{
     <div className="nut-charts" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <ModernHero icon="📈" title="Графики" subtitle="Динамика КБЖУ и веса • цели, тренды и календарь прогресса. Выбери период и режим." stats={[
         { k:'Дней', v: range, sub:'период', col:'#00e68a', bg:'rgba(0,230,138,0.08)' },
-        { k:'Ккал', v: avgKcal, sub:'среднее', col:'#00e68a', bg:'rgba(0,230,138,0.08)' },
-        { k:'Белок', v: avgProtein+'г', sub:'среднее', col:'#3b82f6', bg:'rgba(96,165,250,0.10)' },
+        { k:'Ккал', v: realAvgKcal ?? '—', sub: realAvgKcal == null ? 'нет данных' : 'среднее', col:'#00e68a', bg:'rgba(0,230,138,0.08)' },
+        { k:'Белок', v: realAvgProtein == null ? '—' : realAvgProtein+'г', sub: realAvgProtein == null ? 'нет данных' : 'среднее', col:'#3b82f6', bg:'rgba(96,165,250,0.10)' },
         { k:'Тренд', v: trendKcal===0 ? '—' : `${trendKcal>0?'+':''}${Math.round(trendKcal)}%`, sub: trendKcal>0?'рост':'спад', col: trendKcal>5?'#ef4444': trendKcal<-5?'#22c55e':'rgba(255,255,255,0.6)', bg: trendKcal>5?'rgba(239,68,68,0.08)': trendKcal<-5?'rgba(34,197,94,0.08)':'rgba(255,255,255,0.03)' },
       ]} />
       {!hasRealData && (
@@ -217,7 +225,7 @@ export const NutritionCharts: React.FC<{
         <div style={{ display:'flex', gap:6, marginTop:8, flexWrap:'wrap' }}>
           <span style={{ fontSize:9, padding:'4px 8px', borderRadius:999, background:'rgba(0,230,138,0.08)', color:'#00e68a', border:'1px solid rgba(0,230,138,0.15)' }}>● Ккал факт</span>
           <span style={{ fontSize:9, padding:'4px 8px', borderRadius:999, background:'rgba(255,255,255,0.03)', color:'rgba(255,255,255,0.5)', border:'1px dashed rgba(255,255,255,0.08)' }}>— Цель {targetKcal}</span>
-          <span style={{ fontSize:9, padding:'4px 8px', borderRadius:999, background:'rgba(245,158,11,0.08)', color:'#f59e0b', border:'1px dashed rgba(245,158,11,0.18)' }}>╌ Среднее {avgKcal}</span>
+          <span style={{ fontSize:9, padding:'4px 8px', borderRadius:999, background:'rgba(245,158,11,0.08)', color:'#f59e0b', border:'1px dashed rgba(245,158,11,0.18)' }}>╌ {hasRealData ? 'Среднее' : 'План'} {avgKcal}</span>
           {hasWeightData && <span style={{ fontSize:9, padding:'4px 8px', borderRadius:999, background:'rgba(244,114,182,0.08)', color:'#f472b6', border:'1px dashed rgba(244,114,182,0.18)' }}>● Вес</span>}
         </div>
       </div>
@@ -228,9 +236,11 @@ export const NutritionCharts: React.FC<{
           <span style={{ width:28, height:28, borderRadius:8, background:'linear-gradient(135deg,#3b82f6,#60a5fa)', display:'flex', alignItems:'center', justifyContent:'center', fontSize:14 }}>🍽</span>
           <div>
             <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>Баланс макро</div>
-            <div style={{ fontSize:10, color:'rgba(255,255,255,0.45)' }}>среднее за {range} дн • {avgKcal} ккал</div>
+            <div style={{ fontSize:10, color:'rgba(255,255,255,0.45)' }}>среднее за {range} дн • {hasRecords ? avgKcal + ' ккал' : 'нет данных'}</div>
           </div>
         </div>
+        {hasRecords ? (
+          <>
         <div style={{ height: 22, borderRadius: 12, overflow: 'hidden', display: 'flex', marginBottom: 10, padding:2, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', gap:2 }}>
           <div style={{ flex: kcalPct, background: 'linear-gradient(90deg,#3b82f6,#60a5fa)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', borderRadius:10, boxShadow:'0 2px 8px rgba(59,130,246,0.3)' }}>Б {kcalPct}%</div>
           <div style={{ flex: fatPct, background: 'linear-gradient(90deg,#f59e0b,#fbbf24)', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 10, fontWeight: 800, color: '#fff', borderRadius:10, boxShadow:'0 2px 8px rgba(245,158,11,0.3)' }}>Ж {fatPct}%</div>
@@ -250,6 +260,13 @@ export const NutritionCharts: React.FC<{
             </div>
           ))}
         </div>
+          </>
+        ) : (
+          <div style={{ textAlign:'center', padding:14, background:'rgba(255,255,255,0.02)', borderRadius:12, border:'1px dashed rgba(255,255,255,0.06)', fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>
+            Нет данных за {range} дн — средние появятся после записей в дневнике.
+            <div style={{ marginTop:4, fontSize:10 }}>План: Б {targetProtein} г · Ж {targets?.fats || 70} г · У {targets?.carbs || 300} г</div>
+          </div>
+        )}
       </div>
 
       {/* Summary stats — modern cards */}
@@ -261,10 +278,10 @@ export const NutritionCharts: React.FC<{
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
           {[
-            { label: 'Ккал', val: chartData.avgKcal, unit: '', color: '#00e68a', icon:'🔥', bg:'rgba(0,230,138,0.08)', border:'rgba(0,230,138,0.15)' },
-            { label: 'Белки', val: chartData.avgProtein, unit: 'г', color: '#3b82f6', icon:'🥩', bg:'rgba(59,130,246,0.08)', border:'rgba(59,130,246,0.15)' },
-            { label: 'Жиры', val: chartData.avgFat, unit: 'г', color: '#f59e0b', icon:'🧈', bg:'rgba(245,158,11,0.08)', border:'rgba(245,158,11,0.15)' },
-            { label: 'Углеводы', val: chartData.avgCarbs, unit: 'г', color: '#a78bfa', icon:'🍞', bg:'rgba(167,139,250,0.08)', border:'rgba(167,139,250,0.15)' },
+            { label: 'Ккал', val: realAvgKcal ?? '—', unit: '', color: '#00e68a', icon:'🔥', bg:'rgba(0,230,138,0.08)', border:'rgba(0,230,138,0.15)' },
+            { label: 'Белки', val: realAvgProtein ?? '—', unit: realAvgProtein == null ? '' : 'г', color: '#3b82f6', icon:'🥩', bg:'rgba(59,130,246,0.08)', border:'rgba(59,130,246,0.15)' },
+            { label: 'Жиры', val: realAvgFat ?? '—', unit: realAvgFat == null ? '' : 'г', color: '#f59e0b', icon:'🧈', bg:'rgba(245,158,11,0.08)', border:'rgba(245,158,11,0.15)' },
+            { label: 'Углеводы', val: realAvgCarbs ?? '—', unit: realAvgCarbs == null ? '' : 'г', color: '#a78bfa', icon:'🍞', bg:'rgba(167,139,250,0.08)', border:'rgba(167,139,250,0.15)' },
           ].map(s => (
             <div key={s.label} style={{ background: s.bg, padding: '12px 10px', borderRadius: 14, textAlign: 'center', border: `1px solid ${s.border}`, position:'relative', overflow:'hidden' }}>
               <div style={{ position:'absolute', top:-12, right:-12, width:40, height:40, background:`radial-gradient(circle, ${s.color}14 0%, transparent 70%)`, borderRadius:'50%' }} />

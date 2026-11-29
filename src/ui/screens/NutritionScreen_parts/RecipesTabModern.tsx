@@ -1773,20 +1773,46 @@ export const RecipesTabModern: React.FC = () => {
                         m === 'Завтрак' ? 'breakfast' : m === 'Обед' ? 'lunch' : m === 'Ужин' ? 'dinner' : 'snack';
                       const rec = filteredSorted.find((r) => r.name === planPicker.name);
                       if (rec) {
+                        // FIX button-audit: в he_quick_plan_items кладём реальный состав рецепта,
+                        // а не id = название. Иначе findFoodById(recipeName) в «Из плана»
+                        // возвращает undefined и строка даёт 0 ккал / 0 белка.
                         const items = JSON.parse(localStorage.getItem('he_quick_plan_items') || '[]');
-                        items.push({
-                          name: rec.name,
-                          id: rec.name,
-                          amount: 100,
-                          kcal: rec.kcal,
-                          p: rec.protein,
-                          f: rec.fat,
-                          c: rec.carbs,
-                          meal: key,
+                        const rows: any[] = [];
+                        (rec.ingredientIds || []).forEach((fid: string) => {
+                          const grams = Number(rec.portions?.[fid]);
+                          const food = findFoodById(fid);
+                          if (!food || !Number.isFinite(grams) || grams <= 0) return;
+                          rows.push({
+                            name: food.name,
+                            id: fid,
+                            amount: grams,
+                            kcal: ((food.kcal || 0) * grams) / 100,
+                            p: ((food.protein || 0) * grams) / 100,
+                            f: ((food.fat || 0) * grams) / 100,
+                            c: ((food.carbs || 0) * grams) / 100,
+                            meal: key,
+                          });
                         });
-                        localStorage.setItem('he_quick_plan_items', JSON.stringify(items));
-                        setToast(`✅ "${rec.name.slice(0, 18)}…" сохранён в список для плана → ${m}`);
-                        setTimeout(() => setToast(null), 2000);
+                        if (rows.length > 0) {
+                          items.push(...rows);
+                          localStorage.setItem('he_quick_plan_items', JSON.stringify(items));
+                          setToast(`✅ "${rec.name.slice(0, 18)}…" → список плана (${rows.length} ингр.) → ${m}`);
+                        } else {
+                          // Рецепт без состава — не учитывается в скоринге: строка без id.
+                          items.push({
+                            name: rec.name,
+                            id: '',
+                            amount: 100,
+                            kcal: rec.kcal,
+                            p: rec.protein,
+                            f: rec.fat,
+                            c: rec.carbs,
+                            meal: key,
+                          });
+                          localStorage.setItem('he_quick_plan_items', JSON.stringify(items));
+                          setToast(`⚠️ "${rec.name.slice(0, 18)}…" без состава → ${m}: 1 строка, не учитывается в скоринге`);
+                        }
+                        setTimeout(() => setToast(null), 2600);
                       }
                     } catch {}
                     setPlanPicker(null);

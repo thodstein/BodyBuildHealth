@@ -55,6 +55,19 @@ export const Achievements: React.FC = () => {
         <button onClick={() => setShowAll(!showAll)} style={{ marginLeft: 4, padding: '2px 8px', borderRadius: 6, fontSize: 7, cursor: 'pointer', background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.1)', color: '#8b5cf6' }}>{showAll ? '✅ Все' : '🔍 В процессе'}</button>
       </div>
 
+      {display.length === 0 && (
+        // FIX button-audit: he_achievements никто не пишет, все 12 прогрессов — 0,
+        // поэтому фильтр «🔍 В процессе» показывал пустую сетку без пояснения.
+        // Честный empty state: без выдуманных процентов и разблокировок.
+        <div style={{ ...modernCardBg, padding: '12px', textAlign: 'center', marginBottom: 8 }}>
+          <div style={{ fontSize: 20 }}>🏆</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: '#fff', marginTop: 4 }}>Пока нет прогресса</div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
+            Достижения считаются из дневника и квестов.
+          </div>
+        </div>
+      )}
+
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
         {display.map(a => {
           const s = state[a.id] || { progress: 0, unlocked: false };

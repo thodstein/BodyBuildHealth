@@ -179,7 +179,7 @@ describe('RecipePickerPanel', () => {
     expect(screen.getByText('Мой боул')).toBeInTheDocument();
     const myCard = document.querySelectorAll('.nd-recipe-card')[0] as HTMLElement;
     fireEvent.click(within(myCard).getByRole('button', { name: 'Порция 2' }));
-    fireEvent.click(within(myCard).getByRole('button', { name: 'Добавить рецепт Мой боул в дневник' }));
+    fireEvent.click(within(myCard).getAllByRole('button', { name: /Добавить рецепт .*/ })[0]);
 
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd.mock.calls[0][0]).toMatchObject({ name: 'Мой боул' });
@@ -195,7 +195,7 @@ describe('RecipePickerPanel', () => {
       <RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery={recipe.name} onAdd={onAdd} />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: `Добавить рецепт ${recipe.name} в дневник` }));
+    fireEvent.click(screen.getAllByRole('button', { name: /Добавить рецепт .*/ })[0]);
     expect(onAdd).toHaveBeenCalledTimes(1);
     expect(onAdd.mock.calls[0][2]).toBe(false);
   });

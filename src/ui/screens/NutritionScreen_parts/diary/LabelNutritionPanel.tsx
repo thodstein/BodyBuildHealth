@@ -344,14 +344,16 @@ export const LabelNutritionPanel: React.FC<Props> = ({
             >
               💾 {draft.savedToBase ? 'Обновить в базе' : 'Сохранить в базу'}
             </button>
+            {/* FIX button-audit: подпись «В дневник» врала — обработчик кладёт
+                продукт только в очередь, сохранение делает пользователь. */}
             <button
               type="button"
               onClick={onAddToDiary}
-              aria-label="Добавить продукт в дневник"
+              aria-label="Добавить продукт в очередь"
               className="nd-label-add"
               style={secondaryBtn}
             >
-              ➕ В дневник
+              ➕ В очередь
             </button>
           </div>
 

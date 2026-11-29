@@ -1340,6 +1340,12 @@ export const NutritionDiary: React.FC<{
               setSelectedDate(d);
               setTab('day');
             }}
+            // FIX button-audit: «‹ Пред / След ›» листает неделю, не уводя на «День».
+            onShiftWeek={(d0: Date) =>
+              setSelectedDate(
+                `${d0.getFullYear()}-${String(d0.getMonth() + 1).padStart(2, '0')}-${String(d0.getDate()).padStart(2, '0')}`,
+              )
+            }
           />
         </DiarySection>
       )}
