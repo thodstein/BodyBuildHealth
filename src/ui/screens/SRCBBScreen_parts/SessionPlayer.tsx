@@ -1638,6 +1638,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       clearActiveSession(sess.sessionId);
       clearActivePlanDay(sess.sessionId);
       clearSessionClock(sess.sessionId);
+      clearRestClock(sess.sessionId);
+      clearRestTimerKeyFor(sess.sessionId);
+      try {
+        window.dispatchEvent(new Event('he-workout-finished'));
+      } catch {
+        /* noop */
+      }
       // Живой сессии больше нет — виджеты не должны висеть «● Идёт».
       pushWorkoutAndTrainingWidgets();
       setDone(null);
@@ -1665,12 +1672,6 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setSaveError(null);
     // Сессия в дневнике — предупреждение автосейва больше не актуально.
     setAutosaveError(null);
-    // Отложенный план (смена недели/трека во время сессии) можно применить.
-    try {
-      window.dispatchEvent(new Event('he-workout-finished'));
-    } catch {
-      /* noop */
-    }
     if (timerSoundSettings.vibrate) hapticNotify('success');
     savedRef.current = true;
     try {
@@ -1703,6 +1704,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     clearSessionClock(sess.sessionId);
     clearRestClock(sess.sessionId);
     clearRestTimerKeyFor(sess.sessionId);
+    // Отложенный план (смена недели/трека во время сессии) применяем только
+    // после снятия живой копии: иначе flush ещё видит сессию с подходами.
+    try {
+      window.dispatchEvent(new Event('he-workout-finished'));
+    } catch {
+      /* noop */
+    }
     // Тренировка сохранена, живой сессии нет: пушим сразу, иначе виджет
     // «● Идёт»/старые подходы висят до фона или монтирования Dashboard.
     // Fire-and-forget: запись в дневник уже состоялась, UI не блокируем.
@@ -1859,6 +1867,11 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       clearActiveSession(liveSess.sessionId);
       clearActivePlanDay(liveSess.sessionId);
       clearSessionClock(liveSess.sessionId);
+      try {
+        window.dispatchEvent(new Event('he-workout-finished'));
+      } catch {
+        /* noop */
+      }
       void import('../../native/widget-sync')
         .then((m) => m.pushWorkoutWidget())
         .catch(() => {
