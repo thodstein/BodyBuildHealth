@@ -7,90 +7,335 @@ import { ruCount, RU_BLOCKS, RU_EVENTS } from '../../../engines/ru-plural';
 import { useStrengthSportWizard, type StrengthSportStep } from './useStrengthSportWizard';
 import { StrengthSportPlanView } from './StrengthSportPlanView';
 import { buildStrengthSportPlan } from '../../../engines/strength-sport/strength-sport-builder.engine';
-import { finalizeStrengthSportPlan, buildStrengthSportReport } from '../../../engines/strength-sport/strength-sport-finalize.engine';
-import { STRENGTH_SPORT_PATTERNS, recommendStrengthSportPattern } from '../../../engines/strength-sport/strength-sport-split-patterns';
-import { buildStrengthCsv, downloadStrengthCsv, downloadStrengthXlsx, buildStrengthPrintHtml, shareStrengthDigest, buildStrengthTelegramUrl, buildStrengthShareHash, downloadStrengthIcs } from '../../../engines/strength-sport/strength-sport-export';
+import {
+  finalizeStrengthSportPlan,
+  buildStrengthSportReport,
+} from '../../../engines/strength-sport/strength-sport-finalize.engine';
+import {
+  STRENGTH_SPORT_PATTERNS,
+  recommendStrengthSportPattern,
+} from '../../../engines/strength-sport/strength-sport-split-patterns';
+import {
+  buildStrengthCsv,
+  downloadStrengthCsv,
+  downloadStrengthXlsx,
+  buildStrengthPrintHtml,
+  shareStrengthDigest,
+  buildStrengthTelegramUrl,
+  buildStrengthShareHash,
+  downloadStrengthIcs,
+} from '../../../engines/strength-sport/strength-sport-export';
 import { defaultOutsideLoadFor } from '../../../engines/outside-load.engine';
 import { WL_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-weakpoint';
 import { CONTEST_PRESETS, type StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
 import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event-types';
 import { syncStrengthAnnualToGeneral } from '../../../engines/strength-sport/strength-sport-annual-bridge';
-import { estimate1RMFromVelocitySS, velocityTypeForLift } from '../../../engines/strength-sport/strength-sport-vbt.engine';
-import { calibrateLVP, saveLVPProfile, loadLVPProfiles, velocityForLVP } from '../../../engines/strength-sport/strength-sport-lvp-calibration.engine';
+import {
+  estimate1RMFromVelocitySS,
+  velocityTypeForLift,
+} from '../../../engines/strength-sport/strength-sport-vbt.engine';
+import {
+  calibrateLVP,
+  saveLVPProfile,
+  loadLVPProfiles,
+  velocityForLVP,
+} from '../../../engines/strength-sport/strength-sport-lvp-calibration.engine';
 import { intensityZoneFor } from '../../../engines/strength-sport/strength-sport-progression';
-import { injectTAWeakPoints, snapshotTAPlanForInject, rollbackTAPlanInject, hasTAPlanPrev, TA_PLAN_KEY } from '../../../engines/strength-sport/strength-sport-ta-injection.engine';
+import {
+  injectTAWeakPoints,
+  snapshotTAPlanForInject,
+  rollbackTAPlanInject,
+  hasTAPlanPrev,
+  TA_PLAN_KEY,
+} from '../../../engines/strength-sport/strength-sport-ta-injection.engine';
 import { buildDiaryTrendSS } from '../../../engines/strength-sport/strength-sport-diary.engine';
 import { buildSpecProtocols, buildSMSpecProtocols } from './sm-bridge-intake';
 import type { WLWeakPoint } from '../../../engines/strength-sport/strength-sport-weakpoint';
-import { injectSMWeakPoints, snapshotSMPlanForInject, rollbackSMPlanInject, hasSMPlanPrev, SM_INJECT_PREV_KEY } from '../../../engines/strength-sport/strength-sport-sm-injection.engine';
-import { saveStrengthSportPlan, loadStrengthSportPlans, syncStrengthSportToCloud } from '../../../engines/strength-sport/strength-sport-storage';
+import {
+  injectSMWeakPoints,
+  snapshotSMPlanForInject,
+  rollbackSMPlanInject,
+  hasSMPlanPrev,
+  SM_INJECT_PREV_KEY,
+} from '../../../engines/strength-sport/strength-sport-sm-injection.engine';
+import {
+  saveStrengthSportPlan,
+  loadStrengthSportPlans,
+  syncStrengthSportToCloud,
+} from '../../../engines/strength-sport/strength-sport-storage';
 import { applyMesocycleProgression } from '../../../engines/strength-sport/strength-sport-mesocycle';
-import { buildAnnualFromSS, buildAnnualWithTaper, buildAnnualMultiPeak, saveAnnualSS } from '../../../engines/strength-sport/strength-sport-annual';
-import { saveUserProgram } from '../../../engines/user-program/program-store';
+import {
+  buildAnnualFromSS,
+  buildAnnualWithTaper,
+  buildAnnualMultiPeak,
+  saveAnnualSS,
+} from '../../../engines/strength-sport/strength-sport-annual';
+import { trySaveUserProgram } from '../../../engines/user-program/program-store';
+import { newId as newUserProgramId } from '../../../engines/user-program/user-program.types';
 import { SS_CYCLES, getSSCycleById } from '../../../data/ss-cycles/ss-cycle-index';
 import { recommendSSCycle } from '../../../engines/strength-sport/strength-sport-ss-selector.engine';
 import { buildSSCyclePlan } from '../../../engines/strength-sport/strength-sport-ss-cycle-to-plan.engine';
-import { pctForEditedWeight, pctAnchorOf, editedSetPct } from '../../../engines/strength-sport/strength-sport-load-edit.engine';
+import {
+  pctForEditedWeight,
+  pctAnchorOf,
+  editedSetPct,
+} from '../../../engines/strength-sport/strength-sport-load-edit.engine';
 import { localIsoDate } from '../../../engines/workout-logger.engine';
 import { buildAnnualFromSSCycles } from '../../../engines/strength-sport/strength-sport-ss-annual.engine';
-import { seasonPresetsFor, recommendSeasonPlan, seasonInputSignature, buildSeasonPlan, validateSeasonPeriodization, seasonSummaryLines, seasonPlanWeekCells, buildSeasonSummaryText, buildSeasonPrintHtml, buildSeasonIcs, saveSeasonPlan, loadSeasonPlan, clearSeasonPlan, SEASON_PHASE_META, type SSSeasonPlan } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
+import {
+  seasonPresetsFor,
+  recommendSeasonPlan,
+  seasonInputSignature,
+  buildSeasonPlan,
+  validateSeasonPeriodization,
+  seasonSummaryLines,
+  seasonPlanWeekCells,
+  buildSeasonSummaryText,
+  buildSeasonPrintHtml,
+  buildSeasonIcs,
+  saveSeasonPlan,
+  loadSeasonPlan,
+  clearSeasonPlan,
+  SEASON_PHASE_META,
+  type SSSeasonPlan,
+} from '../../../engines/strength-sport/strength-sport-season-planner.engine';
 import type { StrengthSportInput, StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import { getWL, getStrong } from '../../../engines/strength-sport/strength-sport-volume';
 import { isNativeApp } from '../../../core/app-platform';
-import { weightClassFor, weightClassLine, weightClassForInput, smWeightClassesFor, RPE_CAP_OPTIONS, SS_BLOCK_MODELS, DELOAD_VS_TAPER_NOTE, scoreCheckin, pushCheckin, loadCheckins, saveCheckins, progHashOf, autoDeloadEffective, type SsCheckin } from '../../../engines/strength-sport/strength-sport-planner-pro.engine';
-import { ROW, BTN, BTN_PRIMARY, BTN_SMALL, BTN_STRONG, INPUT, TEXT_2, ACCENT, ACCENT_STRONG, ACCENT_GRAD, STRONG_GRAD, SectionCard, Badge, InfoBanner, GroupHeading, ChipToggle, Field, Divider, Highlight, StrengthPopupSelect, StrengthPopupNumber, EventCard, LEVEL_RU, ZONE_RU, EQUIP_RU, MOBILITY_RU, MODE_RU, GOAL_RU, ruLabel } from './StrengthUI';
+import {
+  weightClassFor,
+  weightClassLine,
+  weightClassForInput,
+  smWeightClassesFor,
+  RPE_CAP_OPTIONS,
+  SS_BLOCK_MODELS,
+  DELOAD_VS_TAPER_NOTE,
+  scoreCheckin,
+  pushCheckin,
+  loadCheckins,
+  saveCheckins,
+  progHashOf,
+  autoDeloadEffective,
+  type SsCheckin,
+} from '../../../engines/strength-sport/strength-sport-planner-pro.engine';
+import {
+  ROW,
+  BTN,
+  BTN_PRIMARY,
+  BTN_SMALL,
+  BTN_STRONG,
+  INPUT,
+  TEXT_2,
+  ACCENT,
+  ACCENT_STRONG,
+  ACCENT_GRAD,
+  STRONG_GRAD,
+  SectionCard,
+  Badge,
+  InfoBanner,
+  GroupHeading,
+  ChipToggle,
+  Field,
+  Divider,
+  Highlight,
+  StrengthPopupSelect,
+  StrengthPopupNumber,
+  EventCard,
+  LEVEL_RU,
+  ZONE_RU,
+  EQUIP_RU,
+  MOBILITY_RU,
+  MODE_RU,
+  GOAL_RU,
+  ruLabel,
+} from './StrengthUI';
 import { TaAuditCards } from './TaAuditCards';
 import { TaReferencePanel } from './TaReferencePanel';
 import { mastersInfo } from '../../../engines/strength-sport/strength-sport-ta-masters.engine';
-import { BTN as T_BTN, BTN_GHOST as T_BTN_GHOST, BbRowSwitch, BbToggleChip, PlannerStepNav, usePlannerStepScroll, PLANNER_HEAD_BAR, PLANNER_HEAD_TITLE, PLANNER_STEP_NAV_WRAP, PLANNER_FLASH } from '../TrainingScreen_parts/training-ui';
+import {
+  BTN as T_BTN,
+  BTN_GHOST as T_BTN_GHOST,
+  BbRowSwitch,
+  BbToggleChip,
+  PlannerStepNav,
+  usePlannerStepScroll,
+  PLANNER_HEAD_BAR,
+  PLANNER_HEAD_TITLE,
+  PLANNER_STEP_NAV_WRAP,
+  PLANNER_FLASH,
+} from '../TrainingScreen_parts/training-ui';
 
 type Step = StrengthSportStep;
 /** Подписи шагов — в формате ББ-авто: номер + текст, эмодзи у шага выдачи. */
-const STEP_LABEL_RU: Record<Step,string> = { params:'1 Параметры', athlete:'2 Атлет', outside:'3 Вне зала', split:'4 Сплит', plan:'5 План', quality:'6 Качество', export:'📤 Экспорт' };
+const STEP_LABEL_RU: Record<Step, string> = {
+  params: '1 Параметры',
+  athlete: '2 Атлет',
+  outside: '3 Вне зала',
+  split: '4 Сплит',
+  plan: '5 План',
+  quality: '6 Качество',
+  export: '📤 Экспорт',
+};
 /** Группы задают ТОЛЬКО разделители, как в ББ-авто (названия не рисуются). */
-const STEP_GROUPS: Step[][] = [
-  ['params', 'athlete', 'outside', 'split'],
-  ['plan', 'quality'],
-  ['export'],
-];
+const STEP_GROUPS: Step[][] = [['params', 'athlete', 'outside', 'split'], ['plan', 'quality'], ['export']];
 
 /* Лёгкий haptic на навигации (guard — тишина вне устройства) */
 function buzzStep(): void {
-  try { (navigator as any)?.vibrate?.(8); } catch { /* no-op */ }
+  try {
+    (navigator as any)?.vibrate?.(8);
+  } catch {
+    /* no-op */
+  }
 }
-const WM_LABEL_RU: Record<string,string> = { backSquat:'Присед', frontSquat:'Фронт. присед', deadlift:'Тяга', snatch:'Рывок', cleanJerk:'Толчок', overheadPress:'Жим стоя', yokeWalk:'Йок', farmersWalk:'Фермер', frameCarry:'Рама', husafellCarry:'Хусафелл', sandbagLoad:'Мешок загр.', kegToss:'Бочка', carDeadlift:'Автотяга', axlePress:'Аксель-жим', atlasStone:'Камень', axleDeadlift:'Аксель', logPress:'Лог' };
+const WM_LABEL_RU: Record<string, string> = {
+  backSquat: 'Присед',
+  frontSquat: 'Фронт. присед',
+  deadlift: 'Тяга',
+  snatch: 'Рывок',
+  cleanJerk: 'Толчок',
+  overheadPress: 'Жим стоя',
+  yokeWalk: 'Йок',
+  farmersWalk: 'Фермер',
+  frameCarry: 'Рама',
+  husafellCarry: 'Хусафелл',
+  sandbagLoad: 'Мешок загр.',
+  kegToss: 'Бочка',
+  carDeadlift: 'Автотяга',
+  axlePress: 'Аксель-жим',
+  atlasStone: 'Камень',
+  axleDeadlift: 'Аксель',
+  logPress: 'Лог',
+};
 
 export const StrengthSportConstructor: React.FC = () => {
   const {
-    step, setStep, mode, setMode, goal, setGoal, level, setLevel, weeks, setWeeks, days, setDays,
-    focus, setFocus, methodology, setMethodology, dupMode, setDupMode, intensityTech, setIntensityTech,
-    workMax, setWorkMax, equipment, setEquipment, mobility, setMobility,
-    injuries, setInjuries, injInput, setInjInput,
-    outside, setOutside, outsideEnabled, setOutsideEnabled,
-    sex, setSex, bodyweight, setBodyweight, age, setAge,
-    competitionDate, setCompetitionDate, patternId, setPatternId,
-    cycleId, setCycleId, cycleMode, setCycleMode, cycleConsent, setCycleConsent,
-    beginnerReadiness, setBeginnerReadiness, femaleScreen, setFemaleScreen, entryTotalKg, setEntryTotalKg,
-    attemptsFromForecast, setAttemptsFromForecast,
-    annualCycleSel, setAnnualCycleSel,
-    acwr, setAcwr, hrv, setHrv,
-    lvpLift, setLvpLift, lvpPoints, setLvpPoints, lvpResult, setLvpResult,
-    taperWeeks, setTaperWeeks, contest, setContest, contestStrategy, setContestStrategy,
-    weightClass, setWeightClass, rpeCap, setRpeCap, deadliftGrip, setDeadliftGrip,
-    blockModel, setBlockModel, autoDeload, setAutoDeload, conditioningDay, setConditioningDay,
-    medleyPreview, setMedleyPreview, weakPoints, setWeakPoints, diagnosticLevel, setDiagnosticLevel,
-    swayCmBridge, setSwayCmBridge, verificationNoteBridge,
+    step,
+    setStep,
+    mode,
+    setMode,
+    goal,
+    setGoal,
+    level,
+    setLevel,
+    weeks,
+    setWeeks,
+    days,
+    setDays,
+    focus,
+    setFocus,
+    methodology,
+    setMethodology,
+    dupMode,
+    setDupMode,
+    intensityTech,
+    setIntensityTech,
+    workMax,
+    setWorkMax,
+    equipment,
+    setEquipment,
+    mobility,
+    setMobility,
+    injuries,
+    setInjuries,
+    injInput,
+    setInjInput,
+    outside,
+    setOutside,
+    outsideEnabled,
+    setOutsideEnabled,
+    sex,
+    setSex,
+    bodyweight,
+    setBodyweight,
+    age,
+    setAge,
+    competitionDate,
+    setCompetitionDate,
+    patternId,
+    setPatternId,
+    cycleId,
+    setCycleId,
+    cycleMode,
+    setCycleMode,
+    cycleConsent,
+    setCycleConsent,
+    beginnerReadiness,
+    setBeginnerReadiness,
+    femaleScreen,
+    setFemaleScreen,
+    entryTotalKg,
+    setEntryTotalKg,
+    attemptsFromForecast,
+    setAttemptsFromForecast,
+    annualCycleSel,
+    setAnnualCycleSel,
+    acwr,
+    setAcwr,
+    hrv,
+    setHrv,
+    lvpLift,
+    setLvpLift,
+    lvpPoints,
+    setLvpPoints,
+    lvpResult,
+    setLvpResult,
+    taperWeeks,
+    setTaperWeeks,
+    contest,
+    setContest,
+    contestStrategy,
+    setContestStrategy,
+    weightClass,
+    setWeightClass,
+    rpeCap,
+    setRpeCap,
+    deadliftGrip,
+    setDeadliftGrip,
+    blockModel,
+    setBlockModel,
+    autoDeload,
+    setAutoDeload,
+    conditioningDay,
+    setConditioningDay,
+    medleyPreview,
+    setMedleyPreview,
+    weakPoints,
+    setWeakPoints,
+    diagnosticLevel,
+    setDiagnosticLevel,
+    swayCmBridge,
+    setSwayCmBridge,
+    verificationNoteBridge,
     orthoNote,
-    taBridge, setTaBridge,
-    plan, setPlan, annual, setAnnual,
-    diaryLoad, setDiaryLoad, expandedWeek, setExpandedWeek, msg, setMsg,
-    building, setBuilding, buildStage, setBuildStage, tick,
-    outsideMetrics, contestSim, rankedCycles,
+    taBridge,
+    setTaBridge,
+    plan,
+    setPlan,
+    annual,
+    setAnnual,
+    diaryLoad,
+    setDiaryLoad,
+    expandedWeek,
+    setExpandedWeek,
+    msg,
+    setMsg,
+    building,
+    setBuilding,
+    buildStage,
+    setBuildStage,
+    tick,
+    outsideMetrics,
+    contestSim,
+    rankedCycles,
   } = useStrengthSportWizard();
   usePlannerStepScroll('ss', [step]);
   // Откат спец-блока: снапшот тот же, что в хабе (TA_PLAN_KEY) — кнопки в обоих местах взаимозаменяемы.
   const [hasSpecPrev, setHasSpecPrev] = React.useState<boolean>(() => {
-    try { return hasTAPlanPrev(); } catch { return false; }
+    try {
+      return hasTAPlanPrev();
+    } catch {
+      return false;
+    }
   });
 
   // Правки сета/упражнения/порядка: сохранение вынесено ИЗ updater-функции setPlan.
@@ -109,28 +354,63 @@ export const StrengthSportConstructor: React.FC = () => {
   }, [plan]);
   // SM-C5: откат волны СМ-коррекции (свой снапшот SM_INJECT_PREV_KEY).
   const [hasSMSpecPrev, setHasSMSpecPrev] = React.useState<boolean>(() => {
-    try { return hasSMPlanPrev(); } catch { return false; }
+    try {
+      return hasSMPlanPrev();
+    } catch {
+      return false;
+    }
   });
   // Planner PRO P4: чек-ин недели (дефолт 3 = норма, персист he_ss_checkin_v1 кап 12)
   const [checkin, setCheckin] = React.useState<SsCheckin>(() => {
     try {
       const l = loadCheckins();
-      if (l.length) { const { eventFatigue, grip, back, sleep, appetite } = l[l.length - 1]; return { eventFatigue, grip, back, sleep, appetite }; }
+      if (l.length) {
+        const { eventFatigue, grip, back, sleep, appetite } = l[l.length - 1];
+        return { eventFatigue, grip, back, sleep, appetite };
+      }
     } catch {}
     return { eventFatigue: 3, grip: 3, back: 3, sleep: 3, appetite: 3 };
   });
   // Весь стейт/эффекты/мемоизация — в useStrengthSportWizard; здесь только хендлеры и рендер шагов.
   // PRO-планировщик сезона: пресет + рассчитанный сезон (блоки/фазы/циклы).
   // Персист: последний сезон и пресет переживают перемонтирование.
-  const initialSeason = React.useMemo(() => { try { return loadSeasonPlan(); } catch { return null; } }, []);
+  const initialSeason = React.useMemo(() => {
+    try {
+      return loadSeasonPlan();
+    } catch {
+      return null;
+    }
+  }, []);
   const [seasonPresetId, setSeasonPresetId] = React.useState<string>(initialSeason?.presetId || '');
   const [seasonPlan, setSeasonPlan] = React.useState<SSSeasonPlan | null>(initialSeason);
   // Длина межсезонья/перехода сезона 2 пиков. Раньше в UI стояли readOnly-заглушки
   // «4»/«2», а сборка брала хардкод — вход выглядел живым, но не делал ничего.
-  const [seasonGppWeeks, setSeasonGppWeeks] = React.useState<number>(() => { try { const v = Number(localStorage.getItem('he_ss_season_gpp')); return (Number.isFinite(v) && v >= 2 && v <= 8) ? v : 4; } catch { return 4; } });
-  const [seasonTransWeeks, setSeasonTransWeeks] = React.useState<number>(() => { try { const v = Number(localStorage.getItem('he_ss_season_trans')); return (Number.isFinite(v) && v >= 1 && v <= 4) ? v : 2; } catch { return 2; } });
-  React.useEffect(() => { try { localStorage.setItem('he_ss_season_gpp', String(seasonGppWeeks)); } catch {} }, [seasonGppWeeks]);
-  React.useEffect(() => { try { localStorage.setItem('he_ss_season_trans', String(seasonTransWeeks)); } catch {} }, [seasonTransWeeks]);
+  const [seasonGppWeeks, setSeasonGppWeeks] = React.useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('he_ss_season_gpp'));
+      return Number.isFinite(v) && v >= 2 && v <= 8 ? v : 4;
+    } catch {
+      return 4;
+    }
+  });
+  const [seasonTransWeeks, setSeasonTransWeeks] = React.useState<number>(() => {
+    try {
+      const v = Number(localStorage.getItem('he_ss_season_trans'));
+      return Number.isFinite(v) && v >= 1 && v <= 4 ? v : 2;
+    } catch {
+      return 2;
+    }
+  });
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_season_gpp', String(seasonGppWeeks));
+    } catch {}
+  }, [seasonGppWeeks]);
+  React.useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_season_trans', String(seasonTransWeeks));
+    } catch {}
+  }, [seasonTransWeeks]);
   const pullFromProfile = () => {
     try {
       const raw = localStorage.getItem('he_profile_v2');
@@ -139,8 +419,8 @@ export const StrengthSportConstructor: React.FC = () => {
       const personal = p.personal || {};
       const training = p.training || p;
       const health = p.health || {};
-      if (training.workMax) setWorkMax(s => ({ ...s, ...training.workMax }));
-      if (personal.workMax) setWorkMax(s => ({ ...s, ...personal.workMax }));
+      if (training.workMax) setWorkMax((s) => ({ ...s, ...training.workMax }));
+      if (personal.workMax) setWorkMax((s) => ({ ...s, ...personal.workMax }));
       if (training.level) setLevel(training.level);
       else if (personal.level) setLevel(personal.level);
       if (personal.sex) setSex(personal.sex === 'female' ? 'female' : 'male');
@@ -156,7 +436,8 @@ export const StrengthSportConstructor: React.FC = () => {
       const sport = (training.sportType || p.goals?.primaryGoal || '').toLowerCase();
       if (sport.includes('weightlifting') || sport.includes('та')) setOutside(defaultOutsideLoadFor('weightlifting'));
       else if (sport.includes('strongman') || sport.includes('стронг')) setOutside(defaultOutsideLoadFor('strongman'));
-      setMsg('✦ Профиль подтянут'); setTimeout(()=>setMsg(''), 2200);
+      setMsg('✦ Профиль подтянут');
+      setTimeout(() => setMsg(''), 2200);
     } catch {}
   };
 
@@ -166,276 +447,452 @@ export const StrengthSportConstructor: React.FC = () => {
     setMsg('⏳ Собираем план…');
     try {
       // Даём UI отрисовать busy-строку до тяжёлого синхронного расчёта.
-      await new Promise<void>(r => setTimeout(r, 30));
-    let extra: any = {};
-    try{
-      const raw = localStorage.getItem('he_profile_v2');
-      if(raw){
-        const p = JSON.parse(raw);
-        const personal = p.personal || {};
-        const lifestyle = p.lifestyle || {};
-        extra.bodyFat = typeof personal.bodyFat === 'number' ? personal.bodyFat : undefined;
-        extra.leanMass = typeof personal.bodyFat === 'number' && typeof personal.weight === 'number' ? Math.round(personal.weight * (1 - personal.bodyFat/100)) : undefined;
-        extra.hrvMs = typeof lifestyle.morningHRV === 'number' ? lifestyle.morningHRV : typeof lifestyle.hrvMs === 'number' ? lifestyle.hrvMs : undefined;
-        extra.sleepHours = typeof lifestyle.sleepHours === 'number' ? lifestyle.sleepHours : undefined;
-        extra.stressLevel = typeof lifestyle.stressLevel === 'number' ? lifestyle.stressLevel : undefined;
-        extra.calorieSurplus = typeof p.nutrition?.calorieSurplus === 'number' ? p.nutrition.calorieSurplus : undefined;
-        extra.proteinPerKg = typeof p.nutrition?.proteinPerKg === 'number' ? p.nutrition.proteinPerKg : undefined;
-        const ph = p.pharma || {};
-        if(Array.isArray(ph.currentSubstances) && ph.currentSubstances.length) extra.peds = ph.currentSubstances;
-      }
-    }catch{}
-    let diaryTrend: any[] | null = null;
-    try{
-      const rawLog = localStorage.getItem('he_workout_log') || localStorage.getItem('he_training_log') || localStorage.getItem('he_workout_history') || '[]';
-      const logs = JSON.parse(rawLog);
-      // Единый движок: oly — Brzycki с cap 3 (и LVP при velocity), силовые — Epley.
-      // Раньше конструктор считал Epley вручную и терял Brzycki/VBT.
-      const trend = buildDiaryTrendSS(Array.isArray(logs) ? logs : []);
-      diaryTrend = trend && trend.length
-        ? trend.map((t:any)=> ({ lift:t.lift, changePct:t.changePct, recentMax:t.recentMax, prevMax:t.prevMax, plateau:t.plateau }))
-        : null;
-    }catch{}
-    // Planner PRO P4-live: скор сохранённого чекина ≤2 включает делоды на сборке (механика штатная).
-    let checkinDeload = false;
-    let checkinScore: number | null = null;
-    try {
-      const l = loadCheckins();
-      if (l.length) {
-        const last = l[l.length - 1];
-        const sc = scoreCheckin({ eventFatigue: last.eventFatigue, grip: last.grip, back: last.back, sleep: last.sleep, appetite: last.appetite });
-        checkinScore = sc.score;
-        checkinDeload = !autoDeload && sc.suggestDeload;
-      }
-    } catch {}
-    setBuildStage('Строим недели и сеты…'); await tick();
-    let input: StrengthSportInput = {
-      mode, goal, level, weeks, daysPerWeek: days, workMax, focus, methodology, dupMode, intensityTech,
-      outsideLoad: outsideEnabled ? outside : null,
-      equipment, injuries, mobilityRestrictions: mobility as any,
-      sex, bodyweight, age,
-      beginnerReadiness: (beginnerReadiness && Object.keys(beginnerReadiness).length) ? beginnerReadiness : undefined,
-      femaleScreen: (femaleScreen && Object.keys(femaleScreen).length) ? femaleScreen : undefined,
-      entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
-      attemptsFromForecast: attemptsFromForecast || undefined,
-      hrvZone: (hrv as any)?.zone || undefined,
-      competitionDate: competitionDate || undefined,
-      startDate: localIsoDate(),
-      acwr: acwr as any,
-      // VBT из UI и из снимка плана убран (решение 2026-09-27): новые планы
-      // больше не несут velocityLossPct/velocityHistory. Движки и старые
-      // планы их по-прежнему читают — обратная совместимость не сломана.
-      patternId: patternId || undefined,
-      diaryTrend: diaryTrend || undefined,
-      // Тапер: goal=peaking ИЛИ задана дата старта. Раньше селектор жил только
-      // под goal=peaking — спортсмен сборного цикла (goal='strength') с датой
-      // старта получал план без внешнего тейпера, хотя датированный cessation
-      // уже считался. Профессионально: дата старта = тейпер, независимо от цели.
-      taperWeeks: (goal==='peaking' || competitionDate) ? taperWeeks : undefined,
-      weakPoints: weakPoints.length ? weakPoints : undefined,
-      // Planner PRO P1–P7 (дефолты движка = старое поведение)
-      weightClass: weightClassForInput(mode, weightClass, bodyweight, sex as any),
-      rpeCap,
-      deadliftGrip,
-      blockModel,
-      autoDeload: (autoDeload || checkinDeload) as boolean,
-      conditioningDay,
-      openerSingles: true,
-      contest: mode==='strongman' ? contest : undefined,
-      // Стратегия попыток действует и на ТА-раскладку (раньше WL всегда считал 'balanced')
-      contestStrategy: contestStrategy || undefined,
-      diagnosticLevel: (diagnosticLevel as any) || undefined,
-      cycleId: cycleId || undefined,
-      cycleMode: cycleId ? cycleMode : undefined,
-      cycleConsent: cycleId ? cycleConsent : undefined,
-      ...extra,
-    } as any;
-    try {
-      const prev = loadStrengthSportPlans()[0];
-      // Идемпотентность пересборки: повторный клик с теми же параметрами
-      // НЕ должен снова накручивать ПМ (+2% за клик, кумулятивно). Хэш входа
-      // до прогрессии стабилен между одинаковыми сборками; смена любого
-      // параметра — новый мезоцикл, прогрессия применяется один раз.
-      const progHash = progHashOf({ mode, goal, level, weeks, days, workMax, focus, methodology, dupMode, intensityTech, equipment, injuries, mobility, sex, bodyweight, age, competitionDate, patternId, cycleId, cycleMode, weakPoints, contestStrategy, contestId: (contest as any)?.id || (contest as any)?.events?.map((e:any)=>e.id).join('+') || '', diagnosticLevel, weightClass, rpeCap, deadliftGrip, blockModel, autoDeload, conditioningDay });
-      const lastHash = (() => { try { return localStorage.getItem('he_ss_prog_hash_v1'); } catch { return null; } })();
-      if (prev && lastHash !== progHash) {
-        input = applyMesocycleProgression(prev, input) as any;
-      } else if (prev) {
-        (input as any).previousPlanId = prev.id;
-      }
-      // Хэш пишем при КАЖДОЙ сборке (а не только с прогрессией): иначе первая
-      // сборка без prev ничего не запоминала и вторая идентичная снова прогрессировала.
-      try { localStorage.setItem('he_ss_prog_hash_v1', progHash); } catch {}
-    } catch {}
-    // Интернет-цикл (ss-cycles): дословный faithful по умолчанию, иначе параметрический билдер
-    let p: StrengthSportPlan;
-    {
-      const tpl = cycleId ? getSSCycleById(cycleId) : undefined;
-      if (tpl) {
-        // Цикл задаёт свои недели/дни — синхронизируем слайдеры под шаблон
-        if (weeks !== tpl.meta.weeks) setWeeks(tpl.meta.weeks);
-        const needDays = Math.min(tpl.meta.sessionsPerWeekMax ?? tpl.meta.sessionsPerWeek, 6);
-        if (days !== tpl.meta.sessionsPerWeek && days !== needDays) setDays(tpl.meta.sessionsPerWeek);
-        const effectiveDays = days >= tpl.meta.sessionsPerWeek && days <= needDays ? days : needDays;
-        p = buildSSCyclePlan(tpl, { ...input, weeks: tpl.meta.weeks, daysPerWeek: effectiveDays } as any, { cycleMode, bodyweight, sex });
-      } else {
-        p = buildStrengthSportPlan(input);
-      }
-    }
-    setBuildStage('Финализируем объёмы…'); await tick();
-    p = finalizeStrengthSportPlan(p, { outsideLoad: outsideEnabled ? outside : null });
-    // Диагностика: инъекция коррекций с MRV-бюджетом (TA vs SM)
-    setBuildStage('Внедряем диагностику…'); await tick();
-    if (weakPoints.length) {
-      const isSM = weakPoints.some((wp: string) => /^(log_|yoke_|farmers_|stone_|grip_|core_|conditioning)/.test(String(wp)));
-      if (isSM || mode === 'strongman') {
-        // SM-C3: ⭐ хаба + дозы карточек — в инъекцию (без ⭐ — legacy-путь 1-в-1)
-        // SM-C5: + слабая сторона grip-фаз.
-        // O2: фильтры зала хаба (smCorrEquipment) приоритетнее своих — показано = вставится.
-        const smTb = taBridge as any;
-        const smHubEquip = Array.isArray(smTb?.smCorrEquipment) && smTb.smCorrEquipment.length ? smTb.smCorrEquipment : null;
-        const smProtos = buildSMSpecProtocols(weakPoints, smTb?.smPrefCorr ?? null, smTb?.smWeakCauses ?? null, smHubEquip ?? equipment, mobility);
-        const inj = injectSMWeakPoints(p, weakPoints as any, { workMax: p.workMax, preferredCorr: smTb?.smPrefCorr ?? {}, protocols: smProtos, unilateralBoost: smTb?.smUnilateral ?? {} } as any);
-        if (inj.injected > 0) p.rationale = inj.plan.rationale;
-        p = inj.plan;
-        if (inj.notes.length) { try { console.info('[SM injection]', inj.notes.join(' | ')); } catch {} }
-        // fallback TA if SM injected 0 and weakPoints look like WL
-        if (inj.injected === 0 && weakPoints.some((w: string) => /snatch|clean|jerk|squat|pull|press/.test(String(w).toLowerCase()))) {
-          const inj2 = injectTAWeakPoints(p, weakPoints as any, { workMax: p.workMax } as any);
-          if (inj2.injected > 0) p.rationale = inj2.plan.rationale;
-          p = inj2.plan;
-        }
-      } else {
-        const inj = injectTAWeakPoints(p, weakPoints as any, { workMax: p.workMax } as any);
-        if (inj.injected > 0) p.rationale = inj.plan.rationale;
-        p = inj.plan;
-        if (inj.notes.length) { try { console.info('[TA injection]', inj.notes.join(' | ')); } catch {} }
-      }
-    }
-    if (diagnosticLevel === 'critical') {
-      p.weeksData.forEach(w => { if (!w.deload) w.sessions.forEach(s => s.exercises.forEach(e => { const orig = e.workSets.length; const keep = Math.max(2, Math.round(orig * 0.85)); if (keep < orig) { e.workSets = e.workSets.slice(0, keep); e.sets = keep; e.workSets.forEach(ws => ws.rir = Math.min(4, (ws.rir ?? 2) + 1)); } })); });
-      p.rationale.push('CRITICAL gate: объём ×0.85 RIR+1 (score≤49)');
-    }
-    // Sway carry из хаба: у билдера нет sway-входа — честно фиксируем в rationale,
-    // чтобы замер не терялся молча (коридор 3/5см). Значение приходит из РУЧНОГО
-    // поля «Качание (Sway)» хаба (Kinovea-импорт убран 2026-09-27).
-    if (swayCmBridge != null && swayCmBridge > 0) {
-      p.rationale.push(`Sway ${swayCmBridge}см из диагностики (ручной замер): коридор ±3см, при >5см — стоп carries и проверка техники`);
-    }
-    // J7 орто-скрининг: сводка в rationale (паттерн sway-блока — замер не теряется молча).
-    if (orthoNote) {
-      p.rationale.push(`🦴 Орто-скрининг: ${orthoNote}`);
-    }
-    // Э0.6: полнота доказательной базы диагноза видна в плане и в печати (печать
-    // печатает весь rationale, а UI плана — только ПЕРВЫЕ 3 строки, поэтому
-    // честную оговорку кладём в начало: иначе она молча не отрисовалась бы).
-    if (verificationNoteBridge && !p.rationale.includes(verificationNoteBridge)) {
-      p.rationale.unshift(verificationNoteBridge);
-    }
-    // Planner PRO P4-live: чекин включил делоды — фиксируем причину в rationale.
-    if (checkinDeload) {
-      p.rationale.push(`📋 Чек-ин недели ${checkinScore}/5 → делоды 4/7/11 включены на сборке`);
-    }
-    // V4-добой (G8): заявки/Sinclair/спец-блок ТА-хаба — в rationale (у билдера нет входов — не теряем молча).
-    try {
-      const tb = taBridge as any;
-      if (tb?.attempts && ((tb.attempts.snatch && tb.attempts.snatch.length) || (tb.attempts.cj && tb.attempts.cj.length))) {
-        const parts: string[] = [];
-        if (tb.attempts.snatch && tb.attempts.snatch.length) parts.push(`рывок ${tb.attempts.snatch.join('/')}`);
-        if (tb.attempts.cj && tb.attempts.cj.length) parts.push(`толчок ${tb.attempts.cj.join('/')}`);
-        p.rationale.push(`Заявки из ТА-диагностики: ${parts.join(' · ')}`);
-      }
-      if (tb?.sinclair && tb.sinclair.value > 0) {
-        p.rationale.push(`Прогресс из ТА-диагностики: сумма ${tb.sinclair.total}кг · Sinclair ${tb.sinclair.value}${tb.sinclair.cycle ? ` (${tb.sinclair.cycle})` : ''}${tb.sinclair.q != null ? ` · Q-points ${tb.sinclair.q}` : ''}${tb.sinclair.qm != null ? ` · Q-masters ${tb.sinclair.qm}` : ''}`);
-      }
-      if (tb?.specWeeks != null && tb.specWeeks > 0) {
-        p.rationale.push(`Спец-блок ТА-диагностики: ${tb.specWeeks} нед коррекций слабых фаз`);
-      }
-      // V4-добой-2 (П1): остаток payload моста — в rationale, не в механику (механики у билдера нет — не выдумываем).
+      await new Promise<void>((r) => setTimeout(r, 30));
+      let extra: any = {};
       try {
-        if (tb?.causes && Object.keys(tb.causes).length) {
-          const cs = Object.entries(tb.causes).slice(0, 3).map(([k, v]) => `${k} — ${v}`).join('; ');
-          p.rationale.push(`Причины слабых фаз из ТА-диагностики: ${cs}`);
+        const raw = localStorage.getItem('he_profile_v2');
+        if (raw) {
+          const p = JSON.parse(raw);
+          const personal = p.personal || {};
+          const lifestyle = p.lifestyle || {};
+          extra.bodyFat = typeof personal.bodyFat === 'number' ? personal.bodyFat : undefined;
+          extra.leanMass =
+            typeof personal.bodyFat === 'number' && typeof personal.weight === 'number'
+              ? Math.round(personal.weight * (1 - personal.bodyFat / 100))
+              : undefined;
+          extra.hrvMs =
+            typeof lifestyle.morningHRV === 'number'
+              ? lifestyle.morningHRV
+              : typeof lifestyle.hrvMs === 'number'
+                ? lifestyle.hrvMs
+                : undefined;
+          extra.sleepHours = typeof lifestyle.sleepHours === 'number' ? lifestyle.sleepHours : undefined;
+          extra.stressLevel = typeof lifestyle.stressLevel === 'number' ? lifestyle.stressLevel : undefined;
+          extra.calorieSurplus =
+            typeof p.nutrition?.calorieSurplus === 'number' ? p.nutrition.calorieSurplus : undefined;
+          extra.proteinPerKg = typeof p.nutrition?.proteinPerKg === 'number' ? p.nutrition.proteinPerKg : undefined;
+          const ph = p.pharma || {};
+          if (Array.isArray(ph.currentSubstances) && ph.currentSubstances.length) extra.peds = ph.currentSubstances;
         }
-        if (tb?.prefCorr && Object.keys(tb.prefCorr).length) {
-          p.rationale.push(`Предпочитаемые коррекции ТА-хаба (${Object.keys(tb.prefCorr).length}): в план не вшиты — вставь кнопкой «💉 Вставить коррекции в план» в хабе`);
+      } catch {}
+      let diaryTrend: any[] | null = null;
+      try {
+        const rawLog =
+          localStorage.getItem('he_workout_log') ||
+          localStorage.getItem('he_training_log') ||
+          localStorage.getItem('he_workout_history') ||
+          '[]';
+        const logs = JSON.parse(rawLog);
+        // Единый движок: oly — Brzycki с cap 3 (и LVP при velocity), силовые — Epley.
+        // Раньше конструктор считал Epley вручную и терял Brzycki/VBT.
+        const trend = buildDiaryTrendSS(Array.isArray(logs) ? logs : []);
+        diaryTrend =
+          trend && trend.length
+            ? trend.map((t: any) => ({
+                lift: t.lift,
+                changePct: t.changePct,
+                recentMax: t.recentMax,
+                prevMax: t.prevMax,
+                plateau: t.plateau,
+              }))
+            : null;
+      } catch {}
+      // Planner PRO P4-live: скор сохранённого чекина ≤2 включает делоды на сборке (механика штатная).
+      let checkinDeload = false;
+      let checkinScore: number | null = null;
+      try {
+        const l = loadCheckins();
+        if (l.length) {
+          const last = l[l.length - 1];
+          const sc = scoreCheckin({
+            eventFatigue: last.eventFatigue,
+            grip: last.grip,
+            back: last.back,
+            sleep: last.sleep,
+            appetite: last.appetite,
+          });
+          checkinScore = sc.score;
+          checkinDeload = !autoDeload && sc.suggestDeload;
         }
-        // C9: детальные строки коррекции хаба (имя + доза + кью) — информационно, механики у билдера нет.
-        if (tb?.correctiveDetail && tb.correctiveDetail.length) {
-          const lines = tb.correctiveDetail.slice(0, 3).join(' · ');
-          p.rationale.push(`Коррекция ТА-хаба: ${lines}${tb.correctiveDetail.length > 3 ? ` (+${tb.correctiveDetail.length - 3})` : ''}`);
+      } catch {}
+      setBuildStage('Строим недели и сеты…');
+      await tick();
+      let input: StrengthSportInput = {
+        mode,
+        goal,
+        level,
+        weeks,
+        daysPerWeek: days,
+        workMax,
+        focus,
+        methodology,
+        dupMode,
+        intensityTech,
+        outsideLoad: outsideEnabled ? outside : null,
+        equipment,
+        injuries,
+        mobilityRestrictions: mobility as any,
+        sex,
+        bodyweight,
+        age,
+        beginnerReadiness: beginnerReadiness && Object.keys(beginnerReadiness).length ? beginnerReadiness : undefined,
+        femaleScreen: femaleScreen && Object.keys(femaleScreen).length ? femaleScreen : undefined,
+        entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
+        attemptsFromForecast: attemptsFromForecast || undefined,
+        hrvZone: (hrv as any)?.zone || undefined,
+        competitionDate: competitionDate || undefined,
+        startDate: localIsoDate(),
+        acwr: acwr as any,
+        // VBT из UI и из снимка плана убран (решение 2026-09-27): новые планы
+        // больше не несут velocityLossPct/velocityHistory. Движки и старые
+        // планы их по-прежнему читают — обратная совместимость не сломана.
+        patternId: patternId || undefined,
+        diaryTrend: diaryTrend || undefined,
+        // Тапер: goal=peaking ИЛИ задана дата старта. Раньше селектор жил только
+        // под goal=peaking — спортсмен сборного цикла (goal='strength') с датой
+        // старта получал план без внешнего тейпера, хотя датированный cessation
+        // уже считался. Профессионально: дата старта = тейпер, независимо от цели.
+        taperWeeks: goal === 'peaking' || competitionDate ? taperWeeks : undefined,
+        weakPoints: weakPoints.length ? weakPoints : undefined,
+        // Planner PRO P1–P7 (дефолты движка = старое поведение)
+        weightClass: weightClassForInput(mode, weightClass, bodyweight, sex as any),
+        rpeCap,
+        deadliftGrip,
+        blockModel,
+        autoDeload: (autoDeload || checkinDeload) as boolean,
+        conditioningDay,
+        openerSingles: true,
+        contest: mode === 'strongman' ? contest : undefined,
+        // Стратегия попыток действует и на ТА-раскладку (раньше WL всегда считал 'balanced')
+        contestStrategy: contestStrategy || undefined,
+        diagnosticLevel: (diagnosticLevel as any) || undefined,
+        cycleId: cycleId || undefined,
+        cycleMode: cycleId ? cycleMode : undefined,
+        cycleConsent: cycleId ? cycleConsent : undefined,
+        ...extra,
+      } as any;
+      try {
+        const prev = loadStrengthSportPlans()[0];
+        // Идемпотентность пересборки: повторный клик с теми же параметрами
+        // НЕ должен снова накручивать ПМ (+2% за клик, кумулятивно). Хэш входа
+        // до прогрессии стабилен между одинаковыми сборками; смена любого
+        // параметра — новый мезоцикл, прогрессия применяется один раз.
+        const progHash = progHashOf({
+          mode,
+          goal,
+          level,
+          weeks,
+          days,
+          workMax,
+          focus,
+          methodology,
+          dupMode,
+          intensityTech,
+          equipment,
+          injuries,
+          mobility,
+          sex,
+          bodyweight,
+          age,
+          competitionDate,
+          patternId,
+          cycleId,
+          cycleMode,
+          weakPoints,
+          contestStrategy,
+          contestId: (contest as any)?.id || (contest as any)?.events?.map((e: any) => e.id).join('+') || '',
+          diagnosticLevel,
+          weightClass,
+          rpeCap,
+          deadliftGrip,
+          blockModel,
+          autoDeload,
+          conditioningDay,
+        });
+        const lastHash = (() => {
+          try {
+            return localStorage.getItem('he_ss_prog_hash_v1');
+          } catch {
+            return null;
+          }
+        })();
+        if (prev && lastHash !== progHash) {
+          input = applyMesocycleProgression(prev, input) as any;
+        } else if (prev) {
+          (input as any).previousPlanId = prev.id;
         }
-        // SM-C3: детальные строки СМ-коррекции + счётчик ⭐ (сама вставка — выше, через injectSMWeakPoints).
-        if (tb?.smCorrectiveDetail && tb.smCorrectiveDetail.length) {
-          const lines = tb.smCorrectiveDetail.slice(0, 3).join(' · ');
-          p.rationale.push(`Коррекция СМ-хаба: ${lines}${tb.smCorrectiveDetail.length > 3 ? ` (+${tb.smCorrectiveDetail.length - 3})` : ''}`);
-        }
-        if (tb?.smPrefCorr && Object.keys(tb.smPrefCorr).length) {
-          p.rationale.push(`⭐ СМ-хаба (${Object.keys(tb.smPrefCorr).length}): вшиты дозой карточки`);
-        }
-        if (tb?.fvr && tb.fvr.snatchTh > 0) {
-          p.rationale.push(`FvR-оценка ТА-хаба: рывок ≈${tb.fvr.snatchTh}кг${tb.fvr.pmax > 0 ? ` · Pmax ${tb.fvr.pmax}Вт` : ''} — ориентир заявок`);
-        }
-        if (tb?.asymPct != null && tb.asymPct >= 7) {
-          p.rationale.push(`Асимметрия L/R ${tb.asymPct}% из ТА-диагностики (≥7%): унилатеральная добивка слабой стороны`);
-        }
-        if (tb?.ohsFailed != null && tb.ohsFailed > 0) {
-          p.rationale.push(`OHS-провалы ${tb.ohsFailed}/6 из ТА-диагностики: мобильность голеностоп/таз в разминку`);
-        }
-      } catch { /* noop */ }
-    } catch { /* noop */ }
-    setPlan(p);
-    const saved = saveStrengthSportPlan(p);
-    try {
-      const bw = (input as any).bodyweight || 80;
-      const nut = { proteinG: Math.round(bw * ((input as any).weightCutKg ? 2.3 : 2.0)), carbsG: Math.round(bw * ((input as any).weightCutKg ? 3 : 5)), note: `TA/стронг ${input.mode} ${input.weeks}нед`, bodyweight: bw, mode: input.mode };
-      localStorage.setItem('he_strength_nutrition_payload', JSON.stringify({ planId: p.id, ...nut }));
-      window.dispatchEvent(new CustomEvent('he-strength-updated', { detail: { planId: p.id, nutrition: nut } }));
-      const wc = (p as any).weightCutProtocol;
-      if (wc) localStorage.setItem('he_strength_weightcut_payload', JSON.stringify(wc));
-    } catch {}
-    let annualFailed = false;
-    // P1: статус моста SS-год → общий годовой план (отказ/пересечение недель).
-    let annualSyncNote = '';
-    try {
-      setBuildStage('Собираем год…'); await tick();
-      const hist = loadStrengthSportPlans().slice(0, 6);
-      // История пуста (или битая и не прочиталась) → год НЕ собираем. Иначе
-      // buildAnnualFromSS([]) даёт «год» из 0 блоков, он сохраняется, рассылается
-      // событием, и UI показывает «Год: 0нед · 0 блоков» как будто год собран.
-      if (!hist.length) {
-        annualFailed = true;
-      } else {
-        const ann = competitionDate ? buildAnnualWithTaper(hist, { competitionDate, taperWeeks }) : buildAnnualFromSS(hist);
-        saveAnnualSS(ann);
-        setAnnual(ann);
-        // P1: мост возвращает статус — отказ/пересечение больше не молчаливый
-        const sync = syncStrengthAnnualToGeneral(ann);
-        if (!sync.ok) annualSyncNote = ` · ⚠ год: ${sync.note || 'не синхронизирован'}`;
-        else if (sync.note) annualSyncNote = ` · ${sync.note}`;
+        // Хэш пишем при КАЖДОЙ сборке (а не только с прогрессией): иначе первая
+        // сборка без prev ничего не запоминала и вторая идентичная снова прогрессировала.
         try {
-          localStorage.setItem('he_strength_annual_sync_v1', JSON.stringify({ updatedAt: new Date().toISOString(), totalWeeks: ann.totalWeeks, blocks: ann.blocks.map(b=> ({ startWeek: b.startWeek, weeks: b.weeks, mode: b.mode })) }));
-          window.dispatchEvent(new CustomEvent('he-strength-annual-updated', { detail: ann }));
+          localStorage.setItem('he_ss_prog_hash_v1', progHash);
         } catch {}
+      } catch {}
+      // Интернет-цикл (ss-cycles): дословный faithful по умолчанию, иначе параметрический билдер
+      let p: StrengthSportPlan;
+      {
+        const tpl = cycleId ? getSSCycleById(cycleId) : undefined;
+        if (tpl) {
+          // Цикл задаёт свои недели/дни — синхронизируем слайдеры под шаблон
+          if (weeks !== tpl.meta.weeks) setWeeks(tpl.meta.weeks);
+          const needDays = Math.min(tpl.meta.sessionsPerWeekMax ?? tpl.meta.sessionsPerWeek, 6);
+          if (days !== tpl.meta.sessionsPerWeek && days !== needDays) setDays(tpl.meta.sessionsPerWeek);
+          const effectiveDays = days >= tpl.meta.sessionsPerWeek && days <= needDays ? days : needDays;
+          p = buildSSCyclePlan(tpl, { ...input, weeks: tpl.meta.weeks, daysPerWeek: effectiveDays } as any, {
+            cycleMode,
+            bodyweight,
+            sex,
+          });
+        } else {
+          p = buildStrengthSportPlan(input);
+        }
       }
-    } catch {}
-    // Итоговое сообщение — по факту записи. Раньше тут стояло безусловное «✦ План собран»,
-    // и честное предупреждение (ставилось выше) затиралось этим же кадром.
-    // Тот же принцип — с годом: его провал не должен исчезнуть под «собрано».
-    const annualNote = annualFailed ? ' · ⚠ год не собран (пустая история планов)' : annualSyncNote;
-    if (saved) { setMsg(`✦ План собран${annualNote}`); setTimeout(()=>setMsg(''), (annualFailed || annualSyncNote.startsWith(' · ⚠')) ? 4500 : 2200); }
-    else { setMsg(`⚠ План собран, но НЕ сохранён (нет места в хранилище) — после перезагрузки пропадёт${annualNote}`); setTimeout(()=>setMsg(''), 4500); }
-    setStep('plan');
-    setHasSpecPrev(false); // новый id плана — старый снапшот stale, откат его честно отклонит
-    setHasSMSpecPrev(false); // то же для волны СМ-коррекции
-    try { sessionStorage.removeItem(SM_INJECT_PREV_KEY); } catch {}
+      setBuildStage('Финализируем объёмы…');
+      await tick();
+      p = finalizeStrengthSportPlan(p, { outsideLoad: outsideEnabled ? outside : null });
+      // Диагностика: инъекция коррекций с MRV-бюджетом (TA vs SM)
+      setBuildStage('Внедряем диагностику…');
+      await tick();
+      if (weakPoints.length) {
+        const isSM = weakPoints.some((wp: string) =>
+          /^(log_|yoke_|farmers_|stone_|grip_|core_|conditioning)/.test(String(wp)),
+        );
+        if (isSM || mode === 'strongman') {
+          // SM-C3: ⭐ хаба + дозы карточек — в инъекцию (без ⭐ — legacy-путь 1-в-1)
+          // SM-C5: + слабая сторона grip-фаз.
+          // O2: фильтры зала хаба (smCorrEquipment) приоритетнее своих — показано = вставится.
+          const smTb = taBridge as any;
+          const smHubEquip =
+            Array.isArray(smTb?.smCorrEquipment) && smTb.smCorrEquipment.length ? smTb.smCorrEquipment : null;
+          const smProtos = buildSMSpecProtocols(
+            weakPoints,
+            smTb?.smPrefCorr ?? null,
+            smTb?.smWeakCauses ?? null,
+            smHubEquip ?? equipment,
+            mobility,
+          );
+          const inj = injectSMWeakPoints(
+            p,
+            weakPoints as any,
+            {
+              workMax: p.workMax,
+              preferredCorr: smTb?.smPrefCorr ?? {},
+              protocols: smProtos,
+              unilateralBoost: smTb?.smUnilateral ?? {},
+            } as any,
+          );
+          if (inj.injected > 0) p.rationale = inj.plan.rationale;
+          p = inj.plan;
+          if (inj.notes.length) {
+            try {
+              console.info('[SM injection]', inj.notes.join(' | '));
+            } catch {}
+          }
+          // fallback TA if SM injected 0 and weakPoints look like WL
+          if (
+            inj.injected === 0 &&
+            weakPoints.some((w: string) => /snatch|clean|jerk|squat|pull|press/.test(String(w).toLowerCase()))
+          ) {
+            const inj2 = injectTAWeakPoints(p, weakPoints as any, { workMax: p.workMax } as any);
+            if (inj2.injected > 0) p.rationale = inj2.plan.rationale;
+            p = inj2.plan;
+          }
+        } else {
+          const inj = injectTAWeakPoints(p, weakPoints as any, { workMax: p.workMax } as any);
+          if (inj.injected > 0) p.rationale = inj.plan.rationale;
+          p = inj.plan;
+          if (inj.notes.length) {
+            try {
+              console.info('[TA injection]', inj.notes.join(' | '));
+            } catch {}
+          }
+        }
+      }
+      if (diagnosticLevel === 'critical') {
+        p.weeksData.forEach((w) => {
+          if (!w.deload)
+            w.sessions.forEach((s) =>
+              s.exercises.forEach((e) => {
+                const orig = e.workSets.length;
+                const keep = Math.max(2, Math.round(orig * 0.85));
+                if (keep < orig) {
+                  e.workSets = e.workSets.slice(0, keep);
+                  e.sets = keep;
+                  e.workSets.forEach((ws) => (ws.rir = Math.min(4, (ws.rir ?? 2) + 1)));
+                }
+              }),
+            );
+        });
+        p.rationale.push('CRITICAL gate: объём ×0.85 RIR+1 (score≤49)');
+      }
+      // Sway carry из хаба: у билдера нет sway-входа — честно фиксируем в rationale,
+      // чтобы замер не терялся молча (коридор 3/5см). Значение приходит из РУЧНОГО
+      // поля «Качание (Sway)» хаба (Kinovea-импорт убран 2026-09-27).
+      if (swayCmBridge != null && swayCmBridge > 0) {
+        p.rationale.push(
+          `Sway ${swayCmBridge}см из диагностики (ручной замер): коридор ±3см, при >5см — стоп carries и проверка техники`,
+        );
+      }
+      // J7 орто-скрининг: сводка в rationale (паттерн sway-блока — замер не теряется молча).
+      if (orthoNote) {
+        p.rationale.push(`🦴 Орто-скрининг: ${orthoNote}`);
+      }
+      // Э0.6: полнота доказательной базы диагноза видна в плане и в печати (печать
+      // печатает весь rationale, а UI плана — только ПЕРВЫЕ 3 строки, поэтому
+      // честную оговорку кладём в начало: иначе она молча не отрисовалась бы).
+      if (verificationNoteBridge && !p.rationale.includes(verificationNoteBridge)) {
+        p.rationale.unshift(verificationNoteBridge);
+      }
+      // Planner PRO P4-live: чекин включил делоды — фиксируем причину в rationale.
+      if (checkinDeload) {
+        p.rationale.push(`📋 Чек-ин недели ${checkinScore}/5 → делоды 4/7/11 включены на сборке`);
+      }
+      // V4-добой (G8): заявки/Sinclair/спец-блок ТА-хаба — в rationale (у билдера нет входов — не теряем молча).
+      try {
+        const tb = taBridge as any;
+        if (
+          tb?.attempts &&
+          ((tb.attempts.snatch && tb.attempts.snatch.length) || (tb.attempts.cj && tb.attempts.cj.length))
+        ) {
+          const parts: string[] = [];
+          if (tb.attempts.snatch && tb.attempts.snatch.length) parts.push(`рывок ${tb.attempts.snatch.join('/')}`);
+          if (tb.attempts.cj && tb.attempts.cj.length) parts.push(`толчок ${tb.attempts.cj.join('/')}`);
+          p.rationale.push(`Заявки из ТА-диагностики: ${parts.join(' · ')}`);
+        }
+        if (tb?.sinclair && tb.sinclair.value > 0) {
+          p.rationale.push(
+            `Прогресс из ТА-диагностики: сумма ${tb.sinclair.total}кг · Sinclair ${tb.sinclair.value}${tb.sinclair.cycle ? ` (${tb.sinclair.cycle})` : ''}${tb.sinclair.q != null ? ` · Q-points ${tb.sinclair.q}` : ''}${tb.sinclair.qm != null ? ` · Q-masters ${tb.sinclair.qm}` : ''}`,
+          );
+        }
+        if (tb?.specWeeks != null && tb.specWeeks > 0) {
+          p.rationale.push(`Спец-блок ТА-диагностики: ${tb.specWeeks} нед коррекций слабых фаз`);
+        }
+        // V4-добой-2 (П1): остаток payload моста — в rationale, не в механику (механики у билдера нет — не выдумываем).
+        try {
+          if (tb?.causes && Object.keys(tb.causes).length) {
+            const cs = Object.entries(tb.causes)
+              .slice(0, 3)
+              .map(([k, v]) => `${k} — ${v}`)
+              .join('; ');
+            p.rationale.push(`Причины слабых фаз из ТА-диагностики: ${cs}`);
+          }
+          if (tb?.prefCorr && Object.keys(tb.prefCorr).length) {
+            p.rationale.push(
+              `Предпочитаемые коррекции ТА-хаба (${Object.keys(tb.prefCorr).length}): в план не вшиты — вставь кнопкой «💉 Вставить коррекции в план» в хабе`,
+            );
+          }
+          // C9: детальные строки коррекции хаба (имя + доза + кью) — информационно, механики у билдера нет.
+          if (tb?.correctiveDetail && tb.correctiveDetail.length) {
+            const lines = tb.correctiveDetail.slice(0, 3).join(' · ');
+            p.rationale.push(
+              `Коррекция ТА-хаба: ${lines}${tb.correctiveDetail.length > 3 ? ` (+${tb.correctiveDetail.length - 3})` : ''}`,
+            );
+          }
+          // SM-C3: детальные строки СМ-коррекции + счётчик ⭐ (сама вставка — выше, через injectSMWeakPoints).
+          if (tb?.smCorrectiveDetail && tb.smCorrectiveDetail.length) {
+            const lines = tb.smCorrectiveDetail.slice(0, 3).join(' · ');
+            p.rationale.push(
+              `Коррекция СМ-хаба: ${lines}${tb.smCorrectiveDetail.length > 3 ? ` (+${tb.smCorrectiveDetail.length - 3})` : ''}`,
+            );
+          }
+          if (tb?.smPrefCorr && Object.keys(tb.smPrefCorr).length) {
+            p.rationale.push(`⭐ СМ-хаба (${Object.keys(tb.smPrefCorr).length}): вшиты дозой карточки`);
+          }
+          if (tb?.fvr && tb.fvr.snatchTh > 0) {
+            p.rationale.push(
+              `FvR-оценка ТА-хаба: рывок ≈${tb.fvr.snatchTh}кг${tb.fvr.pmax > 0 ? ` · Pmax ${tb.fvr.pmax}Вт` : ''} — ориентир заявок`,
+            );
+          }
+          if (tb?.asymPct != null && tb.asymPct >= 7) {
+            p.rationale.push(
+              `Асимметрия L/R ${tb.asymPct}% из ТА-диагностики (≥7%): унилатеральная добивка слабой стороны`,
+            );
+          }
+          if (tb?.ohsFailed != null && tb.ohsFailed > 0) {
+            p.rationale.push(`OHS-провалы ${tb.ohsFailed}/6 из ТА-диагностики: мобильность голеностоп/таз в разминку`);
+          }
+        } catch {
+          /* noop */
+        }
+      } catch {
+        /* noop */
+      }
+      setPlan(p);
+      const saved = saveStrengthSportPlan(p);
+      try {
+        const bw = (input as any).bodyweight || 80;
+        const nut = {
+          proteinG: Math.round(bw * ((input as any).weightCutKg ? 2.3 : 2.0)),
+          carbsG: Math.round(bw * ((input as any).weightCutKg ? 3 : 5)),
+          note: `TA/стронг ${input.mode} ${input.weeks}нед`,
+          bodyweight: bw,
+          mode: input.mode,
+        };
+        localStorage.setItem('he_strength_nutrition_payload', JSON.stringify({ planId: p.id, ...nut }));
+        window.dispatchEvent(new CustomEvent('he-strength-updated', { detail: { planId: p.id, nutrition: nut } }));
+        const wc = (p as any).weightCutProtocol;
+        if (wc) localStorage.setItem('he_strength_weightcut_payload', JSON.stringify(wc));
+      } catch {}
+      let annualFailed = false;
+      // P1: статус моста SS-год → общий годовой план (отказ/пересечение недель).
+      let annualSyncNote = '';
+      try {
+        setBuildStage('Собираем год…');
+        await tick();
+        const hist = loadStrengthSportPlans().slice(0, 6);
+        // История пуста (или битая и не прочиталась) → год НЕ собираем. Иначе
+        // buildAnnualFromSS([]) даёт «год» из 0 блоков, он сохраняется, рассылается
+        // событием, и UI показывает «Год: 0нед · 0 блоков» как будто год собран.
+        if (!hist.length) {
+          annualFailed = true;
+        } else {
+          const ann = competitionDate
+            ? buildAnnualWithTaper(hist, { competitionDate, taperWeeks })
+            : buildAnnualFromSS(hist);
+          saveAnnualSS(ann);
+          setAnnual(ann);
+          // P1: мост возвращает статус — отказ/пересечение больше не молчаливый
+          const sync = syncStrengthAnnualToGeneral(ann);
+          if (!sync.ok) annualSyncNote = ` · ⚠ год: ${sync.note || 'не синхронизирован'}`;
+          else if (sync.note) annualSyncNote = ` · ${sync.note}`;
+          try {
+            localStorage.setItem(
+              'he_strength_annual_sync_v1',
+              JSON.stringify({
+                updatedAt: new Date().toISOString(),
+                totalWeeks: ann.totalWeeks,
+                blocks: ann.blocks.map((b) => ({ startWeek: b.startWeek, weeks: b.weeks, mode: b.mode })),
+              }),
+            );
+            window.dispatchEvent(new CustomEvent('he-strength-annual-updated', { detail: ann }));
+          } catch {}
+        }
+      } catch {}
+      // Итоговое сообщение — по факту записи. Раньше тут стояло безусловное «✦ План собран»,
+      // и честное предупреждение (ставилось выше) затиралось этим же кадром.
+      // Тот же принцип — с годом: его провал не должен исчезнуть под «собрано».
+      const annualNote = annualFailed ? ' · ⚠ год не собран (пустая история планов)' : annualSyncNote;
+      if (saved) {
+        setMsg(`✦ План собран${annualNote}`);
+        setTimeout(() => setMsg(''), annualFailed || annualSyncNote.startsWith(' · ⚠') ? 4500 : 2200);
+      } else {
+        setMsg(`⚠ План собран, но НЕ сохранён (нет места в хранилище) — после перезагрузки пропадёт${annualNote}`);
+        setTimeout(() => setMsg(''), 4500);
+      }
+      setStep('plan');
+      setHasSpecPrev(false); // новый id плана — старый снапшот stale, откат его честно отклонит
+      setHasSMSpecPrev(false); // то же для волны СМ-коррекции
+      try {
+        sessionStorage.removeItem(SM_INJECT_PREV_KEY);
+      } catch {}
     } catch (e) {
       // P0: движок вправе отказать (гейт daily-max, неизвестный цикл) — раньше
       // ошибка уходила в unhandled rejection: пользователь видел лишь «⏳» и тишину.
       const msg = e instanceof Error ? e.message : String(e);
-      try { console.warn('[SS build]', msg); } catch {}
+      try {
+        console.warn('[SS build]', msg);
+      } catch {}
       setMsg(`⛔ ${msg}`);
-      setTimeout(()=>setMsg(''), 4600);
+      setTimeout(() => setMsg(''), 4600);
     } finally {
       setBuilding(false);
     }
@@ -447,24 +904,34 @@ export const StrengthSportConstructor: React.FC = () => {
   const handleApplySpecBlock = () => {
     if (!plan || !weakPoints.length || !taBridge.specTargets?.length) {
       setMsg('Спец-блок не из чего строить — нужен план + слабые фазы + недели хаба');
-      setTimeout(()=>setMsg(''), 2500);
+      setTimeout(() => setMsg(''), 2500);
       return;
     }
-    try { snapshotTAPlanForInject(); } catch { /* noop */ }
+    try {
+      snapshotTAPlanForInject();
+    } catch {
+      /* noop */
+    }
     let r;
     try {
       const protocols = buildSpecProtocols(weakPoints, taBridge.prefCorr, taBridge.causes, equipment, mobility);
       const targetSetsByWeek = taBridge.specTargets!.map((t) => Object.fromEntries(weakPoints.map((wp) => [wp, t])));
       const weekIdxs = (plan.weeksData || []).map((_: any, i: number) => i);
-      r = injectTAWeakPoints(plan, weakPoints as WLWeakPoint[], { weekIdxs, preferredCorr: taBridge.prefCorr ?? {}, protocols, targetSetsByWeek, workMax });
+      r = injectTAWeakPoints(plan, weakPoints as WLWeakPoint[], {
+        weekIdxs,
+        preferredCorr: taBridge.prefCorr ?? {},
+        protocols,
+        targetSetsByWeek,
+        workMax,
+      });
     } catch {
       setMsg('Ошибка вставки спец-блока — план не тронут');
-      setTimeout(()=>setMsg(''), 2500);
+      setTimeout(() => setMsg(''), 2500);
       return;
     }
     if (!r.injected) {
       setMsg(`⊘ Спец-блок не вставлен (бюджет-скип: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
-      setTimeout(()=>setMsg(''), 3000);
+      setTimeout(() => setMsg(''), 3000);
       return;
     }
     let ok = false;
@@ -473,11 +940,15 @@ export const StrengthSportConstructor: React.FC = () => {
       setPlan(p2);
       ok = saveStrengthSportPlan(p2);
       setHasSpecPrev(true);
-    } catch { /* noop */ }
-    setMsg(ok
-      ? `✓ Спец-блок встроен: коррекций ${r.injected} (нед: ${r.plan.weeksData.length})`
-      : '⚠ Спец-блок встроен, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке');
-    setTimeout(()=>setMsg(''), 3000);
+    } catch {
+      /* noop */
+    }
+    setMsg(
+      ok
+        ? `✓ Спец-блок встроен: коррекций ${r.injected} (нед: ${r.plan.weeksData.length})`
+        : '⚠ Спец-блок встроен, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке',
+    );
+    setTimeout(() => setMsg(''), 3000);
   };
 
   // SM-C5: волна СМ-коррекции во все недели (opt-in, по клику — авто-сборка шьёт только нед 1).
@@ -486,19 +957,30 @@ export const StrengthSportConstructor: React.FC = () => {
     const smTb = taBridge as any;
     if (!plan || !weakPoints.length) {
       setMsg('Волну не из чего строить — нужен план + слабые фазы из СМ-хаба');
-      setTimeout(()=>setMsg(''), 2500);
+      setTimeout(() => setMsg(''), 2500);
       return;
     }
     try {
       const snap = snapshotSMPlanForInject(plan);
       sessionStorage.setItem(SM_INJECT_PREV_KEY, JSON.stringify({ id: (plan as any).id ?? null, plan: snap }));
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     let r;
     try {
-      const weekIdxs = (plan.weeksData || []).map((_: any, i: number) => i).filter((i: number) => !(plan.weeksData[i] as any)?.deload);
+      const weekIdxs = (plan.weeksData || [])
+        .map((_: any, i: number) => i)
+        .filter((i: number) => !(plan.weeksData[i] as any)?.deload);
       // O2: фильтры зала хаба приоритетнее своих (см. авто-путь выше).
-      const hubEquip = Array.isArray(smTb?.smCorrEquipment) && smTb.smCorrEquipment.length ? smTb.smCorrEquipment : null;
-      const protocols = buildSMSpecProtocols(weakPoints, smTb?.smPrefCorr ?? null, smTb?.smWeakCauses ?? null, hubEquip ?? equipment, mobility);
+      const hubEquip =
+        Array.isArray(smTb?.smCorrEquipment) && smTb.smCorrEquipment.length ? smTb.smCorrEquipment : null;
+      const protocols = buildSMSpecProtocols(
+        weakPoints,
+        smTb?.smPrefCorr ?? null,
+        smTb?.smWeakCauses ?? null,
+        hubEquip ?? equipment,
+        mobility,
+      );
       // SM-C6: понедельные сеты волны хаба (позиция среди рабочих недель → сеты 3-3-4-4…).
       const waveArr: number[] | null = smTb?.smWaveSets ?? null;
       const targetSetsByWeek: Record<number, Record<string, number>> = {};
@@ -508,15 +990,26 @@ export const StrengthSportConstructor: React.FC = () => {
           targetSetsByWeek[wi] = Object.fromEntries(weakPoints.map((wp: string) => [wp, s]));
         });
       }
-      r = injectSMWeakPoints(plan, weakPoints as any, { weekIdxs, preferredCorr: smTb?.smPrefCorr ?? {}, protocols, unilateralBoost: smTb?.smUnilateral ?? {}, targetSetsByWeek, workMax } as any);
+      r = injectSMWeakPoints(
+        plan,
+        weakPoints as any,
+        {
+          weekIdxs,
+          preferredCorr: smTb?.smPrefCorr ?? {},
+          protocols,
+          unilateralBoost: smTb?.smUnilateral ?? {},
+          targetSetsByWeek,
+          workMax,
+        } as any,
+      );
     } catch {
       setMsg('Ошибка вставки волны — план не тронут');
-      setTimeout(()=>setMsg(''), 2500);
+      setTimeout(() => setMsg(''), 2500);
       return;
     }
     if (!r.injected) {
       setMsg(`⊘ Волна не вставлена (бюджет-скип: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
-      setTimeout(()=>setMsg(''), 3000);
+      setTimeout(() => setMsg(''), 3000);
       return;
     }
     let ok = false;
@@ -525,21 +1018,29 @@ export const StrengthSportConstructor: React.FC = () => {
       setPlan(p2);
       ok = saveStrengthSportPlan(p2);
       setHasSMSpecPrev(true);
-    } catch { /* noop */ }
-    setMsg(ok
-      ? `✓ Волна коррекции встроена: ${r.injected} (нед: ${r.plan.weeksData.length})`
-      : '⚠ Волна коррекции встроена, но НЕ сохранена (нет места в хранилище) — пропадёт при перезагрузке');
-    setTimeout(()=>setMsg(''), 3000);
+    } catch {
+      /* noop */
+    }
+    setMsg(
+      ok
+        ? `✓ Волна коррекции встроена: ${r.injected} (нед: ${r.plan.weeksData.length})`
+        : '⚠ Волна коррекции встроена, но НЕ сохранена (нет места в хранилище) — пропадёт при перезагрузке',
+    );
+    setTimeout(() => setMsg(''), 3000);
   };
 
   // Откат волны СМ-коррекции (тот же снапшот; id сверяется — пересборка инвалидирует).
   const handleRollbackSMCorrective = () => {
     let raw: string | null = null;
-    try { raw = sessionStorage.getItem(SM_INJECT_PREV_KEY); } catch { /* noop */ }
+    try {
+      raw = sessionStorage.getItem(SM_INJECT_PREV_KEY);
+    } catch {
+      /* noop */
+    }
     if (!raw) {
       setHasSMSpecPrev(false);
       setMsg('Откатывать нечего — волны не было');
-      setTimeout(()=>setMsg(''), 2500);
+      setTimeout(() => setMsg(''), 2500);
       return;
     }
     let ok = false;
@@ -547,59 +1048,82 @@ export const StrengthSportConstructor: React.FC = () => {
       const snap = JSON.parse(raw);
       const curId = (plan as any)?.id ?? null;
       if (snap?.id !== curId) {
-        try { sessionStorage.removeItem(SM_INJECT_PREV_KEY); } catch {}
+        try {
+          sessionStorage.removeItem(SM_INJECT_PREV_KEY);
+        } catch {}
         setHasSMSpecPrev(false);
         setMsg('План пересобран после вставки — откат отклонён');
-        setTimeout(()=>setMsg(''), 2500);
+        setTimeout(() => setMsg(''), 2500);
         return;
       }
       const p2 = rollbackSMPlanInject(snap.plan);
       setPlan(p2);
       ok = saveStrengthSportPlan(p2);
-      try { sessionStorage.removeItem(SM_INJECT_PREV_KEY); } catch {}
+      try {
+        sessionStorage.removeItem(SM_INJECT_PREV_KEY);
+      } catch {}
     } catch {
       setMsg('Ошибка отката — план не тронут');
-      setTimeout(()=>setMsg(''), 2500);
+      setTimeout(() => setMsg(''), 2500);
       return;
     }
     setHasSMSpecPrev(false);
     setMsg(ok ? '↩ Волна коррекции откачена' : '⚠ Откат применён, но НЕ сохранён (нет места в хранилище)');
-    setTimeout(()=>setMsg(''), 2500);
+    setTimeout(() => setMsg(''), 2500);
   };
 
   // Откат вставки спец-блока (тот же снапшот, что снимает handleApplySpecBlock и хаб).
   const handleRollbackSpec = () => {
     let ok = false;
-    try { ok = rollbackTAPlanInject(); } catch { /* noop */ }
+    try {
+      ok = rollbackTAPlanInject();
+    } catch {
+      /* noop */
+    }
     if (!ok) {
       setHasSpecPrev(false);
       setMsg('Откатывать нечего или план пересобран после вставки');
-      setTimeout(()=>setMsg(''), 2500);
+      setTimeout(() => setMsg(''), 2500);
       return;
     }
     try {
       const raw = localStorage.getItem(TA_PLAN_KEY);
       if (raw) setPlan(JSON.parse(raw));
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     setHasSpecPrev(false);
     setMsg('↩ Спец-блок откачен');
-    setTimeout(()=>setMsg(''), 2500);
+    setTimeout(() => setMsg(''), 2500);
   };
 
-  const updateEx = (wkIdx: number, day: number, exId: string, patch: Partial<{ weight: number; reps: string; rir: number }>) => {
+  const updateEx = (
+    wkIdx: number,
+    day: number,
+    exId: string,
+    patch: Partial<{ weight: number; reps: string; rir: number }>,
+  ) => {
     // Валидация — ДО setPlan: updater-функция должна оставаться чистой
     // (никаких setState/сообщений внутри неё).
-    if (patch.weight != null && (patch.weight < 0 || patch.weight > 500)) { setMsg('Вес 0–500'); setTimeout(()=>setMsg(''),1800); return; }
-    if (patch.rir != null && (patch.rir < 0 || patch.rir > 5)) { setMsg('RIR 0–5'); setTimeout(()=>setMsg(''),1800); return; }
+    if (patch.weight != null && (patch.weight < 0 || patch.weight > 500)) {
+      setMsg('Вес 0–500');
+      setTimeout(() => setMsg(''), 1800);
+      return;
+    }
+    if (patch.rir != null && (patch.rir < 0 || patch.rir > 5)) {
+      setMsg('RIR 0–5');
+      setTimeout(() => setMsg(''), 1800);
+      return;
+    }
     planEditDirty.current = true;
-    setPlan(prev => {
+    setPlan((prev) => {
       if (!prev) return prev;
       const copy: StrengthSportPlan = JSON.parse(JSON.stringify(prev));
       const wk = copy.weeksData[wkIdx];
       if (!wk) return prev;
-      const sess = wk.sessions.find(s => s.day === day);
+      const sess = wk.sessions.find((s) => s.day === day);
       if (!sess) return prev;
-      const ex = sess.exercises.find(e => e.id === exId);
+      const ex = sess.exercises.find((e) => e.id === exId);
       if (!ex) return prev;
       if (patch.weight != null) {
         ex.weight = patch.weight;
@@ -608,147 +1132,363 @@ export const StrengthSportConstructor: React.FC = () => {
         // считает базой жим лёжа, махи/икры/предплечья не считают базой 100 кг.
         // Нет осмысленной пары (вес,%) — pct остаётся как был: честное «не оценивается».
         const rowPct = pctForEditedWeight(pctAnchorOf(ex.workSets), patch.weight);
-        ex.workSets = ex.workSets.map(s => ({ ...s, weight: patch.weight!, pct: rowPct ?? s.pct }));
+        ex.workSets = ex.workSets.map((s) => ({ ...s, weight: patch.weight!, pct: rowPct ?? s.pct }));
         if (rowPct != null) (ex as any).pct = rowPct;
       }
       if (patch.reps != null) {
         ex.reps = patch.reps;
-        const [a,b] = patch.reps.split('-').map(n=> parseInt(n,10));
-        const avg = Math.round(((a||5)+(b||a||5))/2);
-        ex.workSets = ex.workSets.map(s => ({ ...s, reps: avg }));
+        const [a, b] = patch.reps.split('-').map((n) => parseInt(n, 10));
+        const avg = Math.round(((a || 5) + (b || a || 5)) / 2);
+        ex.workSets = ex.workSets.map((s) => ({ ...s, reps: avg }));
       }
       if (patch.rir != null) {
         ex.rir = patch.rir;
-        ex.workSets = ex.workSets.map(s => ({ ...s, rir: patch.rir! }));
+        ex.workSets = ex.workSets.map((s) => ({ ...s, rir: patch.rir! }));
       }
       return copy;
     });
   };
 
-  const updateSet = (wkIdx: number, day: number, exId: string, setIdx: number, patch: Partial<{ weight:number; reps:number; rir:number; distanceM:number; timeCapS:number }>) => {
+  const updateSet = (
+    wkIdx: number,
+    day: number,
+    exId: string,
+    setIdx: number,
+    patch: Partial<{ weight: number; reps: number; rir: number; distanceM: number; timeCapS: number }>,
+  ) => {
     planEditDirty.current = true;
-    setPlan(prev=>{
-      if(!prev) return prev;
+    setPlan((prev) => {
+      if (!prev) return prev;
       const copy: StrengthSportPlan = JSON.parse(JSON.stringify(prev));
-      const ex = copy.weeksData[wkIdx]?.sessions.find(s=> s.day===day)?.exercises.find(e=> e.id===exId);
-      if(!ex || !ex.workSets[setIdx]) return prev;
-      if(patch.weight!=null){
-        if(patch.weight<0||patch.weight>600) return prev;
+      const ex = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day)?.exercises.find((e) => e.id === exId);
+      if (!ex || !ex.workSets[setIdx]) return prev;
+      if (patch.weight != null) {
+        if (patch.weight < 0 || patch.weight > 600) return prev;
         // Правка ОДНОГО подхода: его % ПМ пересчитывается от него же (иначе подход
         // продолжал заявлять старый процент при новом весе — таблица врала).
         const setPct = editedSetPct(ex.workSets[setIdx], patch.weight);
         (ex.workSets[setIdx] as any).weight = patch.weight;
         if (setPct != null) (ex.workSets[setIdx] as any).pct = setPct;
-        ex.weight = Math.round(ex.workSets.reduce((a,s)=>a+s.weight,0)/ex.workSets.length);
+        ex.weight = Math.round(ex.workSets.reduce((a, s) => a + s.weight, 0) / ex.workSets.length);
       }
-      if(patch.reps!=null) (ex.workSets[setIdx] as any).reps = Math.max(1, Math.min(20, patch.reps));
-      if(patch.rir!=null) (ex.workSets[setIdx] as any).rir = Math.max(0, Math.min(5, patch.rir));
-      if((patch as any).distanceM!=null) (ex.workSets[setIdx] as any).distanceM = Math.max(5, Math.min(100, (patch as any).distanceM));
-      if((patch as any).timeCapS!=null) (ex.workSets[setIdx] as any).timeCapS = Math.max(10, Math.min(300, (patch as any).timeCapS));
+      if (patch.reps != null) (ex.workSets[setIdx] as any).reps = Math.max(1, Math.min(20, patch.reps));
+      if (patch.rir != null) (ex.workSets[setIdx] as any).rir = Math.max(0, Math.min(5, patch.rir));
+      if ((patch as any).distanceM != null)
+        (ex.workSets[setIdx] as any).distanceM = Math.max(5, Math.min(100, (patch as any).distanceM));
+      if ((patch as any).timeCapS != null)
+        (ex.workSets[setIdx] as any).timeCapS = Math.max(10, Math.min(300, (patch as any).timeCapS));
       return copy;
     });
   };
-  const moveEx = (wkIdx: number, day: number, exId: string, dir: -1|1) => {
+  const moveEx = (wkIdx: number, day: number, exId: string, dir: -1 | 1) => {
     planEditDirty.current = true;
-    setPlan(prev => {
+    setPlan((prev) => {
       if (!prev) return prev;
       const copy: StrengthSportPlan = JSON.parse(JSON.stringify(prev));
-      const sess = copy.weeksData[wkIdx]?.sessions.find(s=> s.day===day);
+      const sess = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
       if (!sess) return prev;
-      const idx = sess.exercises.findIndex(e=> e.id===exId);
-      if (idx<0) return prev;
+      const idx = sess.exercises.findIndex((e) => e.id === exId);
+      if (idx < 0) return prev;
       const nIdx = idx + dir;
-      if (nIdx<0 || nIdx>=sess.exercises.length) return prev;
+      if (nIdx < 0 || nIdx >= sess.exercises.length) return prev;
       const tmp = sess.exercises[idx];
-      sess.exercises[idx]=sess.exercises[nIdx];
-      sess.exercises[nIdx]=tmp;
+      sess.exercises[idx] = sess.exercises[nIdx];
+      sess.exercises[nIdx] = tmp;
       return copy;
     });
   };
   const exportToUserProgram = () => {
     if (!plan) return;
-    const prog: any = {
-      id: plan.id,
-      meta: { id: plan.id, title: `Стронг+ТА ${plan.mode} ${plan.weeks}нед`, direction: 'strength', createdAt: new Date().toISOString(), source: 'strength-sport', mode: plan.mode, level: plan.level, focus: plan.inputSnapshot?.focus, methodology: plan.inputSnapshot?.methodology, dupMode: (plan.inputSnapshot as any)?.dupMode, intensityTech: (plan.inputSnapshot as any)?.intensityTech },
-      weeks: plan.weeksData.map(w=> ({ week: w.week, phase: w.phase, deload: w.deload, sessions: w.sessions.map(s=> ({ day: s.day, tag: s.sessionTag, character: s.character, exercises: s.exercises.map(e=> ({ id: e.id, name: e.name, sets: e.sets, reps: e.reps, weight: e.weight, rir: e.rir, tempo: e.tempo, restSeconds: e.restSeconds, technique: (e as any).technique, warmupSets: e.warmupSets, workSets: e.workSets })) })) })),
+    const now = new Date().toISOString();
+    // `isUserProgramShape` требует meta.daysPerWeek/meta.weeks и тело `bb.weeks`
+    // (UserSession/UserBlock/UserSet). Раньше объект был «своей» формы — сохранение
+    // не происходило никогда, а validateProgram этого не видел (нет program.bb).
+    const weeks = plan.weeksData.map((w) => ({
+      week: w.week,
+      phase: (['accumulation', 'intensification', 'deload', 'peaking'].includes(String(w.phase))
+        ? w.phase
+        : 'accumulation') as 'accumulation' | 'intensification' | 'deload' | 'peaking',
+      deload: !!w.deload,
+      sessions: w.sessions.map((s, si) => ({
+        id: newUserProgramId('ses'),
+        name: s.sessionTag || `День ${si + 1}`,
+        focus: s.sessionTag || '',
+        character: s.character ?? null,
+        blocks: (s.exercises ?? []).map((e) => {
+          const workSets = Array.isArray(e.workSets) ? e.workSets : [];
+          const techniqueOf = (ws?: unknown) =>
+            ((ws && (ws as { technique?: unknown }).technique) ?? (e as { technique?: unknown }).technique) as never;
+          const sets = workSets.length
+            ? workSets.map((ws) => ({
+                reps: ws.reps ?? e.reps ?? 5,
+                rir: ws.rir ?? e.rir ?? 2,
+                weight: ws.weight ?? e.weight ?? 0,
+                tempo: ws.tempo ?? e.tempo,
+                restSec: ws.restSeconds ?? e.restSeconds,
+                technique: techniqueOf(ws),
+              }))
+            : Array.from({ length: Math.max(1, Number(e.sets) || 1) }, () => ({
+                reps: e.reps ?? 5,
+                rir: e.rir ?? 2,
+                weight: e.weight ?? 0,
+                tempo: e.tempo,
+                restSec: e.restSeconds,
+                technique: techniqueOf(),
+              }));
+          return {
+            id: newUserProgramId('blk'),
+            type: 'accessory' as const,
+            exerciseName: e.name || 'Упражнение',
+            muscle: '',
+            role: 'accessory' as const,
+            sets,
+          };
+        }),
+      })),
+    }));
+    const daysPerWeek = Math.max(1, weeks[0]?.sessions.length ?? 1);
+    const prog = {
+      meta: {
+        id: plan.id,
+        title: `Стронг+ТА ${plan.mode} ${plan.weeks}нед`,
+        // `ProgramDirection` не знает 'strength': тело — ББ-недели, поэтому 'bb',
+        // дисциплина остаётся в meta.mode.
+        direction: 'bb' as const,
+        author: 'Стронг+ТА',
+        goal: 'strength',
+        level: plan.level ?? 'intermediate',
+        daysPerWeek,
+        weeks: weeks.length,
+        createdAt: now,
+        updatedAt: now,
+        source: 'from_build' as const,
+        engineVersion: '1',
+        tags: ['strength', plan.mode],
+        mode: plan.mode,
+        levelInput: plan.level,
+        focus: plan.inputSnapshot?.focus,
+        methodology: plan.inputSnapshot?.methodology,
+        dupMode: (plan.inputSnapshot as any)?.dupMode,
+        intensityTech: (plan.inputSnapshot as any)?.intensityTech,
+      },
+      bb: {
+        direction: 'bb' as const,
+        microcycleTemplate: { daySlots: [] },
+        weeks,
+        volumeBudget: {},
+        progression: {
+          loadStrategy: 'double_progression' as const,
+          deloadProtocol: 'pump' as const,
+          intensityTechniques: ['none' as const],
+        },
+        constraints: { equipment: [] },
+      },
       outside: plan.outsideMetrics,
       validation: plan.validation,
     };
-    try { saveUserProgram(prog); setMsg('✦ Экспортировано в библиотеку'); setTimeout(()=>setMsg(''),2200); } catch (e) { setMsg('⚠ Экспорт НЕ сохранён (нет места в хранилище)'); setTimeout(()=>setMsg(''),2500); }
-    try { localStorage.setItem('he_last_strength_program', JSON.stringify(prog)); } catch {}
-    try { navigator.clipboard?.writeText(JSON.stringify(prog, null, 2)); } catch {}
+    const saved = trySaveUserProgram(prog);
+    if (!saved.ok) {
+      setMsg('⚠ Не сохранено: нет места в хранилище');
+      setTimeout(() => setMsg(''), 2500);
+    } else {
+      setMsg('✦ Экспортировано в библиотеку');
+      setTimeout(() => setMsg(''), 2200);
+    }
+    try {
+      localStorage.setItem('he_last_strength_program', JSON.stringify(prog));
+    } catch {}
+    try {
+      navigator.clipboard?.writeText(JSON.stringify(prog, null, 2));
+    } catch {}
   };
 
   const handleMedleyChange = (id: string, patch: { distanceM?: number; timeCapS?: number }) => {
     // глобально правим все недели для этого ивента
-    setPlan(prev=>{
-      if(!prev) return prev;
+    setPlan((prev) => {
+      if (!prev) return prev;
       const copy: any = JSON.parse(JSON.stringify(prev));
-      for(const wk of copy.weeksData) for(const sess of wk.sessions.filter((s:any)=> s.sessionTag==='event_day')) for(const ex of sess.exercises.filter((e:any)=> e.id===id)) {
-        for(const ws of ex.workSets){ if(patch.distanceM!=null) (ws as any).distanceM = patch.distanceM; if(patch.timeCapS!=null) (ws as any).timeCapS = patch.timeCapS; }
-      }
-      try{ localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(copy)); }catch{}
+      for (const wk of copy.weeksData)
+        for (const sess of wk.sessions.filter((s: any) => s.sessionTag === 'event_day'))
+          for (const ex of sess.exercises.filter((e: any) => e.id === id)) {
+            for (const ws of ex.workSets) {
+              if (patch.distanceM != null) (ws as any).distanceM = patch.distanceM;
+              if (patch.timeCapS != null) (ws as any).timeCapS = patch.timeCapS;
+            }
+          }
+      try {
+        localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(copy));
+      } catch {}
       return copy;
     });
   };
 
   const handleBuildSeason = () => {
-    try{
-      if (!plan) { setMsg('⛔ Сначала соберите план — сезон строится от текущего блока'); setTimeout(()=>setMsg(''),2400); return; }
-      const p2 = buildStrengthSportPlan({ mode:'strongman', goal:'peaking', level, weeks:6, daysPerWeek: days, workMax, competitionDate, startDate: localIsoDate(), contest, contestStrategy } as any);
-      const ann2 = buildAnnualMultiPeak([plan, p2], { competitions: [{date: competitionDate || localIsoDate(new Date(Date.now()+ 60*86400000))}, {date: localIsoDate(new Date(Date.now()+ 150*86400000))}], gppWeeks: seasonGppWeeks, transitionWeeks: seasonTransWeeks });
-      saveAnnualSS(ann2); setAnnual(ann2); setMsg(`✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`); setTimeout(()=>setMsg(''),2400);
-    }catch(e){ const m = e instanceof Error ? e.message : String(e); try { console.warn('[SS season]', m); } catch {} setMsg(`⛔ Сезон не собран: ${m}`); setTimeout(()=>setMsg(''),3400); }
+    try {
+      if (!plan) {
+        setMsg('⛔ Сначала соберите план — сезон строится от текущего блока');
+        setTimeout(() => setMsg(''), 2400);
+        return;
+      }
+      const p2 = buildStrengthSportPlan({
+        mode: 'strongman',
+        goal: 'peaking',
+        level,
+        weeks: 6,
+        daysPerWeek: days,
+        workMax,
+        competitionDate,
+        startDate: localIsoDate(),
+        contest,
+        contestStrategy,
+      } as any);
+      const ann2 = buildAnnualMultiPeak([plan, p2], {
+        competitions: [
+          { date: competitionDate || localIsoDate(new Date(Date.now() + 60 * 86400000)) },
+          { date: localIsoDate(new Date(Date.now() + 150 * 86400000)) },
+        ],
+        gppWeeks: seasonGppWeeks,
+        transitionWeeks: seasonTransWeeks,
+      });
+      saveAnnualSS(ann2);
+      setAnnual(ann2);
+      setMsg(`✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`);
+      setTimeout(() => setMsg(''), 2400);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      try {
+        console.warn('[SS season]', m);
+      } catch {}
+      setMsg(`⛔ Сезон не собран: ${m}`);
+      setTimeout(() => setMsg(''), 3400);
+    }
   };
 
   const handleBuildAnnualFromCycles = () => {
-    try{
-      const avail = rankedCycles.filter(r=> !r.blocked);
-      const picked = (annualCycleSel && annualCycleSel.length ? annualCycleSel.filter(id=> avail.some(r=> r.cycle.meta.id===id)) : avail.slice(0, 3).map(r=> r.cycle.meta.id));
-      if (!picked.length) { setMsg('Нет доступных циклов'); setTimeout(()=>setMsg(''),1800); return; }
-      const base: any = { mode, goal, level, workMax, equipment, injuries, mobilityRestrictions: mobility, sex, bodyweight, age, cycleConsent, methodology, dupMode, intensityTech, outsideLoad: outsideEnabled ? outside : null, acwr: acwr as any, weakPoints: weakPoints.length ? weakPoints : undefined, contest: mode==='strongman' ? contest : undefined, contestStrategy: mode==='strongman' ? contestStrategy : undefined, startDate: localIsoDate() };
-      const ann3 = buildAnnualFromSSCycles(picked, base, { cycleMode, competitionDate: competitionDate || undefined, taperWeeks });
-      saveAnnualSS(ann3); setAnnual(ann3);
+    try {
+      const avail = rankedCycles.filter((r) => !r.blocked);
+      const picked =
+        annualCycleSel && annualCycleSel.length
+          ? annualCycleSel.filter((id) => avail.some((r) => r.cycle.meta.id === id))
+          : avail.slice(0, 3).map((r) => r.cycle.meta.id);
+      if (!picked.length) {
+        setMsg('Нет доступных циклов');
+        setTimeout(() => setMsg(''), 1800);
+        return;
+      }
+      const base: any = {
+        mode,
+        goal,
+        level,
+        workMax,
+        equipment,
+        injuries,
+        mobilityRestrictions: mobility,
+        sex,
+        bodyweight,
+        age,
+        cycleConsent,
+        methodology,
+        dupMode,
+        intensityTech,
+        outsideLoad: outsideEnabled ? outside : null,
+        acwr: acwr as any,
+        weakPoints: weakPoints.length ? weakPoints : undefined,
+        contest: mode === 'strongman' ? contest : undefined,
+        contestStrategy: mode === 'strongman' ? contestStrategy : undefined,
+        startDate: localIsoDate(),
+      };
+      const ann3 = buildAnnualFromSSCycles(picked, base, {
+        cycleMode,
+        competitionDate: competitionDate || undefined,
+        taperWeeks,
+      });
+      saveAnnualSS(ann3);
+      setAnnual(ann3);
       const sync = syncStrengthAnnualToGeneral(ann3);
-      setMsg(sync.ok
-        ? `✦ Год из циклов: ${ruCount(picked.length, RU_BLOCKS)} (${ann3.totalWeeks}нед)${sync.note ? ` · ${sync.note}` : ''}`
-        : `⚠ Год собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`);
+      setMsg(
+        sync.ok
+          ? `✦ Год из циклов: ${ruCount(picked.length, RU_BLOCKS)} (${ann3.totalWeeks}нед)${sync.note ? ` · ${sync.note}` : ''}`
+          : `⚠ Год собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
+      );
       setTimeout(() => setMsg(''), sync.ok ? 2200 : 3800);
-    }catch(e){ const m = e instanceof Error ? e.message : String(e); try { console.warn('[SS annual-from-cycles]', m); } catch {} setMsg(`⛔ ${m}`); setTimeout(()=>setMsg(''),4600); }
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      try {
+        console.warn('[SS annual-from-cycles]', m);
+      } catch {}
+      setMsg(`⛔ ${m}`);
+      setTimeout(() => setMsg(''), 4600);
+    }
   };
 
-  const seasonModeLabel = mode === 'weightlifting' ? 'Тяжёлая атлетика' : mode === 'strongman' ? 'Силовой экстрим' : 'Гибрид';
+  const seasonModeLabel =
+    mode === 'weightlifting' ? 'Тяжёлая атлетика' : mode === 'strongman' ? 'Силовой экстрим' : 'Гибрид';
   /** Единый вход сезона: планировщик, скорость «рассчитать/собрать» и stale-детект. */
-  const seasonInputNow = React.useMemo(() => ({
-    mode: mode as any,
-    level,
-    daysPerWeek: days,
-    weeks,
-    goal,
-    competitionDate: competitionDate || undefined,
-    startDate: competitionDate ? localIsoDate() : undefined,
-    equipment,
-    age,
-    presetId: seasonPresetId || undefined,
-    cycleConsent,
-    weakPoints: weakPoints.length ? weakPoints as any : undefined,
-  }), [mode, level, days, weeks, goal, competitionDate, equipment, age, seasonPresetId, cycleConsent, weakPoints]);
-  const seasonSigNow = React.useMemo(() => { try { return seasonInputSignature(seasonInputNow); } catch { return ''; } }, [seasonInputNow]);
+  const seasonInputNow = React.useMemo(
+    () => ({
+      mode: mode as any,
+      level,
+      daysPerWeek: days,
+      weeks,
+      goal,
+      competitionDate: competitionDate || undefined,
+      startDate: competitionDate ? localIsoDate() : undefined,
+      equipment,
+      age,
+      presetId: seasonPresetId || undefined,
+      cycleConsent,
+      weakPoints: weakPoints.length ? (weakPoints as any) : undefined,
+    }),
+    [mode, level, days, weeks, goal, competitionDate, equipment, age, seasonPresetId, cycleConsent, weakPoints],
+  );
+  const seasonSigNow = React.useMemo(() => {
+    try {
+      return seasonInputSignature(seasonInputNow);
+    } catch {
+      return '';
+    }
+  }, [seasonInputNow]);
 
   /** PRO-волна: единый вход сборки сезона (тот же набор полей, что «Год из циклов»). */
-  const ssSeasonBase = (): any => ({ mode, goal, level, workMax, equipment, injuries, mobilityRestrictions: mobility, sex, bodyweight, age, cycleConsent, methodology, dupMode, intensityTech, outsideLoad: outsideEnabled ? outside : null, acwr: acwr as any, weakPoints: weakPoints.length ? weakPoints : undefined, contest: mode==='strongman' ? contest : undefined, contestStrategy: mode==='strongman' ? contestStrategy : undefined, startDate: localIsoDate() });
+  const ssSeasonBase = (): any => ({
+    mode,
+    goal,
+    level,
+    workMax,
+    equipment,
+    injuries,
+    mobilityRestrictions: mobility,
+    sex,
+    bodyweight,
+    age,
+    cycleConsent,
+    methodology,
+    dupMode,
+    intensityTech,
+    outsideLoad: outsideEnabled ? outside : null,
+    acwr: acwr as any,
+    weakPoints: weakPoints.length ? weakPoints : undefined,
+    contest: mode === 'strongman' ? contest : undefined,
+    contestStrategy: mode === 'strongman' ? contestStrategy : undefined,
+    startDate: localIsoDate(),
+  });
 
   /** Рассчитать сезон (фазы → циклы) без записи — превью для пользователя. */
   const handleRecommendSeason = () => {
     try {
       const season = recommendSeasonPlan(seasonInputNow);
       setSeasonPlan(season);
-      try { saveSeasonPlan(season); } catch { /* квота/ssr — тихо */ }
+      try {
+        saveSeasonPlan(season);
+      } catch {
+        /* квота/ssr — тихо */
+      }
       setMsg(`🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`);
-      setTimeout(()=>setMsg(''),2400);
+      setTimeout(() => setMsg(''), 2400);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      setMsg(`⛔ ${m}`); setTimeout(()=>setMsg(''),4600);
+      setMsg(`⛔ ${m}`);
+      setTimeout(() => setMsg(''), 4600);
     }
   };
 
@@ -758,18 +1498,30 @@ export const StrengthSportConstructor: React.FC = () => {
       const season = seasonPlan || recommendSeasonPlan(seasonInputNow);
       const v = validateSeasonPeriodization(season);
       const ann = buildSeasonPlan(season, { ...ssSeasonBase(), weeks: season.totalWeeks } as StrengthSportInput, {
-        cycleMode, competitionDate: competitionDate || undefined, taperWeeks,
+        cycleMode,
+        competitionDate: competitionDate || undefined,
+        taperWeeks,
       });
-      saveAnnualSS(ann); setAnnual(ann);
+      saveAnnualSS(ann);
+      setAnnual(ann);
       const sync = syncStrengthAnnualToGeneral(ann);
       setSeasonPlan(season);
-      try { saveSeasonPlan(season); } catch { /* квота/ssr — тихо */ }
-      setMsg(`✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}`);
-      setTimeout(() => setMsg(''), (!sync.ok || v.warnings.length) ? 4200 : 3200);
+      try {
+        saveSeasonPlan(season);
+      } catch {
+        /* квота/ssr — тихо */
+      }
+      setMsg(
+        `✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}`,
+      );
+      setTimeout(() => setMsg(''), !sync.ok || v.warnings.length ? 4200 : 3200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      try { console.warn('[SS season-pro]', m); } catch {}
-      setMsg(`⛔ ${m}`); setTimeout(()=>setMsg(''),4600);
+      try {
+        console.warn('[SS season-pro]', m);
+      } catch {}
+      setMsg(`⛔ ${m}`);
+      setTimeout(() => setMsg(''), 4600);
     }
   };
 
@@ -777,40 +1529,73 @@ export const StrengthSportConstructor: React.FC = () => {
   const handleCopySeason = () => {
     if (!seasonPlan) return;
     try {
-      const txt = buildSeasonSummaryText(seasonPlan, { modeLabel: seasonModeLabel, competitionDate: competitionDate || undefined });
+      const txt = buildSeasonSummaryText(seasonPlan, {
+        modeLabel: seasonModeLabel,
+        competitionDate: competitionDate || undefined,
+      });
       navigator.clipboard?.writeText(txt);
       setMsg('📋 Сводка сезона скопирована');
-    } catch { setMsg('⚠ Не удалось скопировать'); }
-    setTimeout(()=>setMsg(''), 2000);
+    } catch {
+      setMsg('⚠ Не удалось скопировать');
+    }
+    setTimeout(() => setMsg(''), 2000);
   };
 
   /** Печать сводки сезона (HTML, XSS-esc внутри движка). */
   const handlePrintSeason = () => {
     if (!seasonPlan) return;
     try {
-      const html = buildSeasonPrintHtml(seasonPlan, { modeLabel: seasonModeLabel, competitionDate: competitionDate || undefined, startDate: localIsoDate() });
+      const html = buildSeasonPrintHtml(seasonPlan, {
+        modeLabel: seasonModeLabel,
+        competitionDate: competitionDate || undefined,
+        startDate: localIsoDate(),
+      });
       const w = window.open('', '_blank');
-      if (w) { w.document.write(html); w.document.close(); w.print(); }
-      else setMsg('⚠ Разрешите всплывающие окна для печати');
-    } catch { setMsg('⚠ Не удалось открыть печать'); }
-    setTimeout(()=>setMsg(''), 2400);
+      if (w) {
+        w.document.write(html);
+        w.document.close();
+        w.print();
+      } else setMsg('⚠ Разрешите всплывающие окна для печати');
+    } catch {
+      setMsg('⚠ Не удалось открыть печать');
+    }
+    setTimeout(() => setMsg(''), 2400);
   };
 
   /** Календарь сезона .ics (блоки + соревнование). */
   const handleSeasonIcs = () => {
     if (!seasonPlan) return;
     try {
-      const ics = buildSeasonIcs(seasonPlan, { startDate: localIsoDate(), competitionDate: competitionDate || undefined, modeLabel: seasonModeLabel });
-      if (!ics) { setMsg('⚠ Нет даты старта для календаря'); setTimeout(()=>setMsg(''), 2400); return; }
+      const ics = buildSeasonIcs(seasonPlan, {
+        startDate: localIsoDate(),
+        competitionDate: competitionDate || undefined,
+        modeLabel: seasonModeLabel,
+      });
+      if (!ics) {
+        setMsg('⚠ Нет даты старта для календаря');
+        setTimeout(() => setMsg(''), 2400);
+        return;
+      }
       const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = `ss-season-${localIsoDate()}.ics`;
-      document.body.appendChild(a); a.click(); a.remove();
-      setTimeout(() => { try { URL.revokeObjectURL(url); } catch { /* noop */ } }, 1500);
+      a.href = url;
+      a.download = `ss-season-${localIsoDate()}.ics`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => {
+        try {
+          URL.revokeObjectURL(url);
+        } catch {
+          /* noop */
+        }
+      }, 1500);
       setMsg('📅 Календарь сезона выгружен');
-    } catch { setMsg('⚠ Не удалось выгрузить календарь'); }
-    setTimeout(()=>setMsg(''), 2400);
+    } catch {
+      setMsg('⚠ Не удалось выгрузить календарь');
+    }
+    setTimeout(() => setMsg(''), 2400);
   };
 
   /** Год, собранный ИМЕННО из текущего плана сезона (сверка по циклам блоков) —
@@ -829,24 +1614,42 @@ export const StrengthSportConstructor: React.FC = () => {
   const handleOpenSeasonBlock = (idx: number) => {
     try {
       const blk = seasonAnnual?.blocks?.[idx];
-      if (!blk?.plan) { setMsg('⚠ Блок не собран — нажмите «Собрать сезон»'); setTimeout(()=>setMsg(''), 2400); return; }
+      if (!blk?.plan) {
+        setMsg('⚠ Блок не собран — нажмите «Собрать сезон»');
+        setTimeout(() => setMsg(''), 2400);
+        return;
+      }
       setPlan(blk.plan);
-      try { saveStrengthSportPlan(blk.plan); } catch { /* квота/ssr — план останется в памяти */ }
+      try {
+        saveStrengthSportPlan(blk.plan);
+      } catch {
+        /* квота/ssr — план останется в памяти */
+      }
       setMsg(`📥 Открыт блок ${idx + 1}: ${blk.plan.weeks} нед · ${blk.plan.patternId}`);
       setStep('plan');
-    } catch { setMsg('⚠ Не удалось открыть блок'); }
-    setTimeout(()=>setMsg(''), 2800);
+    } catch {
+      setMsg('⚠ Не удалось открыть блок');
+    }
+    setTimeout(() => setMsg(''), 2800);
   };
 
   const stepList: Step[] = ['params', 'athlete', 'outside', 'split', 'plan', 'quality', 'export'];
   const stepIndex = stepList.indexOf(step) + 1;
   const modeColor = mode === 'weightlifting' ? '#00e68a' : mode === 'strongman' ? '#f59e0b' : '#0ea5e9';
-  const modeGrad = mode === 'weightlifting' ? ACCENT_GRAD : mode === 'strongman' ? STRONG_GRAD : 'linear-gradient(135deg, #0ea5e9, #6366f1)';
+  const modeGrad =
+    mode === 'weightlifting'
+      ? ACCENT_GRAD
+      : mode === 'strongman'
+        ? STRONG_GRAD
+        : 'linear-gradient(135deg, #0ea5e9, #6366f1)';
   // План без плана показывает CTA-пустышку со сборкой — лочим только качество.
   const needsPlan = (s: Step) => s === 'quality' && !plan;
   const exportLocked = !plan && !annual;
 
-  const go = (s: Step) => { buzzStep(); setStep(s); };
+  const go = (s: Step) => {
+    buzzStep();
+    setStep(s);
+  };
   /** Причина блокировки шага — показывается в шапке пилюли и во флеше,
    *  чтобы «не нажимается» не выглядело поломкой. */
   const stepLockReason = (s: string): string | null => {
@@ -855,7 +1658,7 @@ export const StrengthSportConstructor: React.FC = () => {
     if (needsPlan(st)) return 'Сначала собери план';
     return null;
   };
-  const stepDefs = stepList.map(id => ({ id, label: STEP_LABEL_RU[id] }));
+  const stepDefs = stepList.map((id) => ({ id, label: STEP_LABEL_RU[id] }));
   const renderStepNav = () => (
     <div style={PLANNER_STEP_NAV_WRAP}>
       <PlannerStepNav
@@ -863,7 +1666,7 @@ export const StrengthSportConstructor: React.FC = () => {
         steps={stepDefs}
         groups={STEP_GROUPS}
         active={step}
-        onSelect={id => go(id as Step)}
+        onSelect={(id) => go(id as Step)}
         lockReason={stepLockReason}
         flash={setMsg}
       />
@@ -871,19 +1674,37 @@ export const StrengthSportConstructor: React.FC = () => {
   );
   const renderNavRow = (prev: Step | null, next: Step | null, nextLabel?: string) => (
     <div data-ss="wizard-nav" style={{ display: 'flex', gap: 8 }}>
-      {prev && <button onClick={() => go(prev)} style={{ ...T_BTN_GHOST, flex: 1 }}>← Назад</button>}
-      {next && <button onClick={() => go(next)} style={{ ...T_BTN, flex: 1.4 }}>{nextLabel || `Далее → ${STEP_LABEL_RU[next]}`}</button>}
+      {prev && (
+        <button onClick={() => go(prev)} style={{ ...T_BTN_GHOST, flex: 1 }}>
+          ← Назад
+        </button>
+      )}
+      {next && (
+        <button onClick={() => go(next)} style={{ ...T_BTN, flex: 1.4 }}>
+          {nextLabel || `Далее → ${STEP_LABEL_RU[next]}`}
+        </button>
+      )}
     </div>
   );
 
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
   const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'}`;
-  const qualitySummary = weakPoints.length ? `Слабые: ${weakPoints.length}` : injuries.length ? `Травмы: ${injuries.length}` : equipment.length ? `Инвентарь: ${equipment.length}` : 'проверки по плану';
+  const qualitySummary = weakPoints.length
+    ? `Слабые: ${weakPoints.length}`
+    : injuries.length
+      ? `Травмы: ${injuries.length}`
+      : equipment.length
+        ? `Инвентарь: ${equipment.length}`
+        : 'проверки по плану';
 
   return (
     /* Корень — 1-в-1 с ББ-авто: без своих отступов и maxWidth, их даёт
        хост окна конструктора (.tp-cbody). Иначе лента на телефоне уже ББ. */
-    <div className={isNativeApp() ? 'train-strong ss-apk' : 'train-strong'} data-ss="root" style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}>
+    <div
+      className={isNativeApp() ? 'train-strong ss-apk' : 'train-strong'}
+      data-ss="root"
+      style={{ display: 'flex', flexDirection: 'column', gap: 8, width: '100%', minWidth: 0, maxWidth: '100%' }}
+    >
       <style>{`input[type="range"]{ -webkit-appearance:none; appearance:none; height:8px; border-radius:999px; background:rgba(255,255,255,0.10); border:0.5px solid rgba(255,255,255,0.06); }
         input[type="range"]::-webkit-slider-thumb{ -webkit-appearance:none; width:26px; height:26px; border-radius:50%; background:${mode === 'strongman' ? '#f59e0b' : mode === 'hybrid' ? '#0ea5e9' : '#00e68a'}; border:3px solid #fff; box-shadow:0 2px 12px rgba(0,0,0,0.30), 0 0 0 5px ${mode === 'strongman' ? 'rgba(245,158,11,0.15)' : mode === 'hybrid' ? 'rgba(14,165,233,0.15)' : 'rgba(0,230,138,0.15)'}; cursor:pointer; }
         input[type="range"]::-moz-range-thumb{ width:22px; height:22px; border-radius:50%; background:${mode === 'strongman' ? '#f59e0b' : mode === 'hybrid' ? '#0ea5e9' : '#00e68a'}; border:3px solid #fff; box-shadow:0 2px 12px rgba(0,0,0,0.30); cursor:pointer; }
@@ -891,79 +1712,341 @@ export const StrengthSportConstructor: React.FC = () => {
 
       {/* Шапка и лента шагов — те же токены, что в ББ-авто. */}
       <div style={PLANNER_HEAD_BAR}>
-        <span style={PLANNER_HEAD_TITLE}>{mode === 'weightlifting' ? '🏋️ Тяжёлая атлетика — PRO' : mode === 'strongman' ? '🪨 Силовой экстрим — PRO' : '🔀 Гибрид — PRO'}</span>
-        <Badge color={modeColor} bg={`${modeColor}14`} border={`${modeColor}30`}>{stepIndex}/7 · {STEP_LABEL_RU[step]}</Badge>
+        <span style={PLANNER_HEAD_TITLE}>
+          {mode === 'weightlifting'
+            ? '🏋️ Тяжёлая атлетика — PRO'
+            : mode === 'strongman'
+              ? '🪨 Силовой экстрим — PRO'
+              : '🔀 Гибрид — PRO'}
+        </span>
+        <Badge color={modeColor} bg={`${modeColor}14`} border={`${modeColor}30`}>
+          {stepIndex}/7 · {STEP_LABEL_RU[step]}
+        </Badge>
       </div>
       <div data-ss="steps">{renderStepNav()}</div>
 
       {/* Статусная строка режима — без отдельной карточки: карточки начинаются
           с шагов, как в ББ-авто (единый плотный каркас планировщиков). */}
       <div data-ss="hero" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ ...ROW, justifyContent:'space-between', gap: 8 }}>
+        <div style={{ ...ROW, justifyContent: 'space-between', gap: 8 }}>
           <div style={{ ...ROW, gap: 6 }}>
-            {plan && <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`} icon="📋">План {plan.weeks}нед · {plan.patternId}</Badge>}
-            {(taBridge.attempts || taBridge.sinclair || taBridge.specWeeks != null || taBridge.causes || taBridge.fvr || (taBridge.correctiveDetail?.length ?? 0) > 0) && <Badge color="#7dd3fc" bg="rgba(56,189,248,0.10)" border="rgba(56,189,248,0.18)">📥 ТА-хаб{(taBridge.attempts?.snatch?.length || taBridge.attempts?.cj?.length) ? ' · заявки' : ''}{taBridge.sinclair ? ` · Sinclair ${taBridge.sinclair.value}` : ''}{taBridge.sinclair?.qm != null ? ` · QM ${taBridge.sinclair.qm}` : ''}{taBridge.specWeeks != null ? ` · спец ${taBridge.specWeeks}нед` : ''}{taBridge.causes ? ` · причины ${Object.keys(taBridge.causes).length}` : ''}{taBridge.fvr ? ` · FvR ${taBridge.fvr.snatchTh}` : ''}{taBridge.correctiveDetail?.length ? ` · коррекция ${taBridge.correctiveDetail.length}` : ''}</Badge>}
-            {((taBridge as any).smPrefCorr || (taBridge as any).smCorrectiveDetail?.length) && <Badge color="#f5b04c" bg="rgba(245,158,11,0.10)" border="rgba(245,158,11,0.18)">📥 СМ-хаб{(taBridge as any).smPrefCorr ? ` · ⭐ ${Object.keys((taBridge as any).smPrefCorr).length}` : ''}{(taBridge as any).smCorrectiveDetail?.length ? ` · коррекция ${(taBridge as any).smCorrectiveDetail.length}` : ''}</Badge>}
-            {plan && weakPoints.length > 0 && (taBridge.specTargets?.length ?? 0) > 0 && <button data-ss="apply-spec" onClick={handleApplySpecBlock} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(56,189,248,0.35)', background: 'rgba(56,189,248,0.14)', color: '#7dd3fc', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>📥 Спец-блок ({taBridge.specTargets!.length} нед)</button>}
-            {plan && hasSpecPrev && <button data-ss="rollback-spec" onClick={handleRollbackSpec} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Откат спец-блока</button>}
-            {plan && weakPoints.length > 0 && ((taBridge as any).smPrefCorr || (taBridge as any).smCorrectiveDetail?.length) && <button data-ss="apply-sm-corrective" onClick={handleApplySMCorrective} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(245,158,11,0.35)', background: 'rgba(245,158,11,0.14)', color: '#f5b04c', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>🌊 Волна коррекции ({weakPoints.length} фазы)</button>}
-            {plan && hasSMSpecPrev && <button data-ss="rollback-sm-corrective" onClick={handleRollbackSMCorrective} style={{ minHeight: 44, padding: '10px 14px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.14)', background: 'rgba(255,255,255,0.04)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>↩ Откат волны</button>}
-            {outsideMetrics && <Badge color="#c4b5fd" bg="rgba(168,85,247,0.10)" border="rgba(168,85,247,0.18)">Вне зала ×{outsideMetrics.volumeMultiplier}</Badge>}
-            {acwr && <Badge color={acwr.zone==='dangerous'?'#fecaca': acwr.zone==='caution'?'#fde68a': acwr.zone==='caution'?'#fde68a':'#86efac'} bg={acwr.zone==='dangerous'?'rgba(239,68,68,0.12)': acwr.zone==='caution'?'rgba(245,158,11,0.12)':'rgba(0,230,138,0.08)'} border={acwr.zone==='dangerous'?'rgba(239,68,68,0.22)': acwr.zone==='caution'?'rgba(245,158,11,0.22)':'rgba(0,230,138,0.16)'}>ACWR {acwr.ratio} · {ruLabel(ZONE_RU, acwr.zone)}</Badge>}
-            {hrv && <Badge color={hrv.zone==='dangerous'?'#fecaca': hrv.zone==='caution'?'#fde68a':'#86efac'} bg={hrv.zone==='dangerous'?'rgba(239,68,68,0.12)': hrv.zone==='caution'?'rgba(245,158,11,0.12)':'rgba(0,230,138,0.08)'} border={hrv.zone==='dangerous'?'rgba(239,68,68,0.22)': hrv.zone==='caution'?'rgba(245,158,11,0.22)':'rgba(0,230,138,0.16)'}>HRV {hrv.ewma ?? hrv.last} мс · {hrv.zone}</Badge>}
+            {plan && (
+              <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`} icon="📋">
+                План {plan.weeks}нед · {plan.patternId}
+              </Badge>
+            )}
+            {(taBridge.attempts ||
+              taBridge.sinclair ||
+              taBridge.specWeeks != null ||
+              taBridge.causes ||
+              taBridge.fvr ||
+              (taBridge.correctiveDetail?.length ?? 0) > 0) && (
+              <Badge color="#7dd3fc" bg="rgba(56,189,248,0.10)" border="rgba(56,189,248,0.18)">
+                📥 ТА-хаб{taBridge.attempts?.snatch?.length || taBridge.attempts?.cj?.length ? ' · заявки' : ''}
+                {taBridge.sinclair ? ` · Sinclair ${taBridge.sinclair.value}` : ''}
+                {taBridge.sinclair?.qm != null ? ` · QM ${taBridge.sinclair.qm}` : ''}
+                {taBridge.specWeeks != null ? ` · спец ${taBridge.specWeeks}нед` : ''}
+                {taBridge.causes ? ` · причины ${Object.keys(taBridge.causes).length}` : ''}
+                {taBridge.fvr ? ` · FvR ${taBridge.fvr.snatchTh}` : ''}
+                {taBridge.correctiveDetail?.length ? ` · коррекция ${taBridge.correctiveDetail.length}` : ''}
+              </Badge>
+            )}
+            {((taBridge as any).smPrefCorr || (taBridge as any).smCorrectiveDetail?.length) && (
+              <Badge color="#f5b04c" bg="rgba(245,158,11,0.10)" border="rgba(245,158,11,0.18)">
+                📥 СМ-хаб
+                {(taBridge as any).smPrefCorr ? ` · ⭐ ${Object.keys((taBridge as any).smPrefCorr).length}` : ''}
+                {(taBridge as any).smCorrectiveDetail?.length
+                  ? ` · коррекция ${(taBridge as any).smCorrectiveDetail.length}`
+                  : ''}
+              </Badge>
+            )}
+            {plan && weakPoints.length > 0 && (taBridge.specTargets?.length ?? 0) > 0 && (
+              <button
+                data-ss="apply-spec"
+                onClick={handleApplySpecBlock}
+                style={{
+                  minHeight: 44,
+                  padding: '10px 14px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(56,189,248,0.35)',
+                  background: 'rgba(56,189,248,0.14)',
+                  color: '#7dd3fc',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                📥 Спец-блок ({taBridge.specTargets!.length} нед)
+              </button>
+            )}
+            {plan && hasSpecPrev && (
+              <button
+                data-ss="rollback-spec"
+                onClick={handleRollbackSpec}
+                style={{
+                  minHeight: 44,
+                  padding: '10px 14px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ↩ Откат спец-блока
+              </button>
+            )}
+            {plan &&
+              weakPoints.length > 0 &&
+              ((taBridge as any).smPrefCorr || (taBridge as any).smCorrectiveDetail?.length) && (
+                <button
+                  data-ss="apply-sm-corrective"
+                  onClick={handleApplySMCorrective}
+                  style={{
+                    minHeight: 44,
+                    padding: '10px 14px',
+                    borderRadius: 999,
+                    border: '1px solid rgba(245,158,11,0.35)',
+                    background: 'rgba(245,158,11,0.14)',
+                    color: '#f5b04c',
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: 'pointer',
+                  }}
+                >
+                  🌊 Волна коррекции ({weakPoints.length} фазы)
+                </button>
+              )}
+            {plan && hasSMSpecPrev && (
+              <button
+                data-ss="rollback-sm-corrective"
+                onClick={handleRollbackSMCorrective}
+                style={{
+                  minHeight: 44,
+                  padding: '10px 14px',
+                  borderRadius: 999,
+                  border: '1px solid rgba(255,255,255,0.14)',
+                  background: 'rgba(255,255,255,0.04)',
+                  color: '#fff',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                }}
+              >
+                ↩ Откат волны
+              </button>
+            )}
+            {outsideMetrics && (
+              <Badge color="#c4b5fd" bg="rgba(168,85,247,0.10)" border="rgba(168,85,247,0.18)">
+                Вне зала ×{outsideMetrics.volumeMultiplier}
+              </Badge>
+            )}
+            {acwr && (
+              <Badge
+                color={
+                  acwr.zone === 'dangerous'
+                    ? '#fecaca'
+                    : acwr.zone === 'caution'
+                      ? '#fde68a'
+                      : acwr.zone === 'caution'
+                        ? '#fde68a'
+                        : '#86efac'
+                }
+                bg={
+                  acwr.zone === 'dangerous'
+                    ? 'rgba(239,68,68,0.12)'
+                    : acwr.zone === 'caution'
+                      ? 'rgba(245,158,11,0.12)'
+                      : 'rgba(0,230,138,0.08)'
+                }
+                border={
+                  acwr.zone === 'dangerous'
+                    ? 'rgba(239,68,68,0.22)'
+                    : acwr.zone === 'caution'
+                      ? 'rgba(245,158,11,0.22)'
+                      : 'rgba(0,230,138,0.16)'
+                }
+              >
+                ACWR {acwr.ratio} · {ruLabel(ZONE_RU, acwr.zone)}
+              </Badge>
+            )}
+            {hrv && (
+              <Badge
+                color={hrv.zone === 'dangerous' ? '#fecaca' : hrv.zone === 'caution' ? '#fde68a' : '#86efac'}
+                bg={
+                  hrv.zone === 'dangerous'
+                    ? 'rgba(239,68,68,0.12)'
+                    : hrv.zone === 'caution'
+                      ? 'rgba(245,158,11,0.12)'
+                      : 'rgba(0,230,138,0.08)'
+                }
+                border={
+                  hrv.zone === 'dangerous'
+                    ? 'rgba(239,68,68,0.22)'
+                    : hrv.zone === 'caution'
+                      ? 'rgba(245,158,11,0.22)'
+                      : 'rgba(0,230,138,0.16)'
+                }
+              >
+                HRV {hrv.ewma ?? hrv.last} мс · {hrv.zone}
+              </Badge>
+            )}
           </div>
-          {msg && <span data-ss="msg" role="status" aria-live="polite" style={{ ...PLANNER_FLASH, marginBottom: 0, fontSize: 11, color: modeColor, background: `${modeColor}14`, border: `1px solid ${modeColor}3a` }}>{msg}</span>}
+          {msg && (
+            <span
+              data-ss="msg"
+              role="status"
+              aria-live="polite"
+              style={{
+                ...PLANNER_FLASH,
+                marginBottom: 0,
+                fontSize: 11,
+                color: modeColor,
+                background: `${modeColor}14`,
+                border: `1px solid ${modeColor}3a`,
+              }}
+            >
+              {msg}
+            </span>
+          )}
         </div>
       </div>
 
       {/* Mobile lazy: только активный шаг монтируется (step==='params' &&) — 1/4 DOM, 60% меньше памяти на мобильном, как CardioUI */}
       {step === 'params' && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <SectionCard icon="🎯" title="Режим и цель" subtitle="Подбирает сплит, тоннаж и % зоны" summary={`${ruLabel(MODE_RU, mode)} · ${ruLabel(GOAL_RU, goal)} · ${ruLabel(LEVEL_RU, level)} · ${weeks}н × ${days}дн`}>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-              <StrengthPopupSelect label="Режим" value={mode} onChange={v=> setMode(v as any)} strong={mode==='strongman'} options={[
-                { id:'weightlifting', label:'🏋️ ТА', desc:'рывок/толчок/присед' },
-                { id:'strongman', label:'🪨 Стронг', desc:'йок/фермер/камни' },
-                { id:'hybrid', label:'🔀 Гибрид', desc:'микс' },
-              ]} />
-              <StrengthPopupSelect label="Цель блока" value={goal} onChange={v=> setGoal(v as any)} strong={mode==='strongman'} options={[
-                { id:'strength', label:'🏆 Сила', desc:'RIR 2-3, % 75-90' },
-                { id:'hypertrophy', label:'💪 Масса', desc:'RIR 3-4, объём' },
-                { id:'technique', label:'🎯 Техника', desc:'RIR 4, лёгкие' },
-                { id:'peaking', label:'🏁 Пик', desc:'taper, 92-97-102%' },
-                { id:'maintenance', label:'🛡️ Поддержание', desc:'минимум' },
-              ]} />
+          <SectionCard
+            icon="🎯"
+            title="Режим и цель"
+            subtitle="Подбирает сплит, тоннаж и % зоны"
+            summary={`${ruLabel(MODE_RU, mode)} · ${ruLabel(GOAL_RU, goal)} · ${ruLabel(LEVEL_RU, level)} · ${weeks}н × ${days}дн`}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <StrengthPopupSelect
+                label="Режим"
+                value={mode}
+                onChange={(v) => setMode(v as any)}
+                strong={mode === 'strongman'}
+                options={[
+                  { id: 'weightlifting', label: '🏋️ ТА', desc: 'рывок/толчок/присед' },
+                  { id: 'strongman', label: '🪨 Стронг', desc: 'йок/фермер/камни' },
+                  { id: 'hybrid', label: '🔀 Гибрид', desc: 'микс' },
+                ]}
+              />
+              <StrengthPopupSelect
+                label="Цель блока"
+                value={goal}
+                onChange={(v) => setGoal(v as any)}
+                strong={mode === 'strongman'}
+                options={[
+                  { id: 'strength', label: '🏆 Сила', desc: 'RIR 2-3, % 75-90' },
+                  { id: 'hypertrophy', label: '💪 Масса', desc: 'RIR 3-4, объём' },
+                  { id: 'technique', label: '🎯 Техника', desc: 'RIR 4, лёгкие' },
+                  { id: 'peaking', label: '🏁 Пик', desc: 'taper, 92-97-102%' },
+                  { id: 'maintenance', label: '🛡️ Поддержание', desc: 'минимум' },
+                ]}
+              />
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-              <StrengthPopupSelect label="Уровень" value={level} onChange={v=> setLevel(v as any)} options={[
-                { id:'beginner', label:'Новичок', desc:'RIR 3-4' },
-                { id:'intermediate', label:'Средний', desc:'RIR 2-3' },
-                { id:'advanced', label:'Продвинутый', desc:'RIR 1-2' },
-                { id:'enhanced', label:'💊 На курсе', desc:'+объём' },
-              ]} />
-              <StrengthPopupSelect label="Фокус зала" value={focus || ''} onChange={v=> setFocus((v || null) as any)} options={[
-                { id:'', label:'Без фокуса — баланс' },
-                { id:'snatch', label:'⚡️ Рывок' },
-                { id:'clean', label:'🏋️ Толчок / взятие' },
-                { id:'squat', label:'🦵 Присед' },
-                { id:'overhead', label:'🪵 Жим / лог' },
-                { id:'carry', label:'🚜 Переноски' },
-                { id:'stone', label:'🪨 Камни' },
-              ]} />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <StrengthPopupSelect
+                label="Уровень"
+                value={level}
+                onChange={(v) => setLevel(v as any)}
+                options={[
+                  { id: 'beginner', label: 'Новичок', desc: 'RIR 3-4' },
+                  { id: 'intermediate', label: 'Средний', desc: 'RIR 2-3' },
+                  { id: 'advanced', label: 'Продвинутый', desc: 'RIR 1-2' },
+                  { id: 'enhanced', label: '💊 На курсе', desc: '+объём' },
+                ]}
+              />
+              <StrengthPopupSelect
+                label="Фокус зала"
+                value={focus || ''}
+                onChange={(v) => setFocus((v || null) as any)}
+                options={[
+                  { id: '', label: 'Без фокуса — баланс' },
+                  { id: 'snatch', label: '⚡️ Рывок' },
+                  { id: 'clean', label: '🏋️ Толчок / взятие' },
+                  { id: 'squat', label: '🦵 Присед' },
+                  { id: 'overhead', label: '🪵 Жим / лог' },
+                  { id: 'carry', label: '🚜 Переноски' },
+                  { id: 'stone', label: '🪨 Камни' },
+                ]}
+              />
             </div>
             <Divider />
             <GroupHeading icon="📅" text="Объём цикла" desc="Недели и частота — тоннаж и восстановление" />
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-              <Field label={`Недель`} hint={`${weeks} нед — мезоцикл`}><div style={{ display:'flex', alignItems:'center', gap:8 }}><input type="range" min={2} max={16} value={weeks} onChange={e => setWeeks(Number(e.target.value))} style={{ flex:1 }} /><Highlight color={mode==='strongman'?ACCENT_STRONG:ACCENT}>{weeks}</Highlight></div></Field>
-              <Field label={`Дней / нед`} hint={`${days}× — сплит и тоннаж`}><div style={{ display:'flex', alignItems:'center', gap:8 }}><input type="range" min={2} max={6} value={days} onChange={e => setDays(Number(e.target.value))} style={{ flex:1 }} /><Highlight color={mode==='strongman'?ACCENT_STRONG:ACCENT}>{days}×</Highlight></div></Field>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <Field label={`Недель`} hint={`${weeks} нед — мезоцикл`}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="range"
+                    min={2}
+                    max={16}
+                    value={weeks}
+                    onChange={(e) => setWeeks(Number(e.target.value))}
+                    style={{ flex: 1 }}
+                  />
+                  <Highlight color={mode === 'strongman' ? ACCENT_STRONG : ACCENT}>{weeks}</Highlight>
+                </div>
+              </Field>
+              <Field label={`Дней / нед`} hint={`${days}× — сплит и тоннаж`}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <input
+                    type="range"
+                    min={2}
+                    max={6}
+                    value={days}
+                    onChange={(e) => setDays(Number(e.target.value))}
+                    style={{ flex: 1 }}
+                  />
+                  <Highlight color={mode === 'strongman' ? ACCENT_STRONG : ACCENT}>{days}×</Highlight>
+                </div>
+              </Field>
             </div>
           </SectionCard>
 
-          <SectionCard icon="🧠" title="Методика и волны" subtitle="Подсветка зон RIR/веса" collapsible defaultOpen={false} summary={methodologySummary} status={(dupMode !== 'off' || intensityTech !== 'none') ? 'ok' : undefined}>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(130px,1fr))', gap:10 }}>
-              <StrengthPopupSelect label="Порядок" value={methodology} onChange={v=> setMethodology(v as any)} options={[{id:'compound_first',label:'База первой',desc:'классика'},{id:'pre_exhaust',label:'Предутомление',desc:'изоляция → база'},{id:'post_exhaust',label:'Постутомление',desc:'база → изоляция'}]} />
-              <StrengthPopupSelect label="DUP" value={dupMode} onChange={v=> setDupMode(v as any)} options={[{id:'off',label:'Выкл',desc:'одна зона'},{id:'heavy_light',label:'Тяж/лёг',desc:'волна'},{id:'wave',label:'Волна',desc:'3-волны'}]} />
-              <StrengthPopupSelect label="Техника" value={intensityTech} onChange={v=> setIntensityTech(v as any)} options={[{id:'none',label:'Нет',desc:'чистые сеты'},{id:'cluster',label:'Кластер 3×1',desc:'база'}]} />
+          <SectionCard
+            icon="🧠"
+            title="Методика и волны"
+            subtitle="Подсветка зон RIR/веса"
+            collapsible
+            defaultOpen={false}
+            summary={methodologySummary}
+            status={dupMode !== 'off' || intensityTech !== 'none' ? 'ok' : undefined}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 10 }}>
+              <StrengthPopupSelect
+                label="Порядок"
+                value={methodology}
+                onChange={(v) => setMethodology(v as any)}
+                options={[
+                  { id: 'compound_first', label: 'База первой', desc: 'классика' },
+                  { id: 'pre_exhaust', label: 'Предутомление', desc: 'изоляция → база' },
+                  { id: 'post_exhaust', label: 'Постутомление', desc: 'база → изоляция' },
+                ]}
+              />
+              <StrengthPopupSelect
+                label="DUP"
+                value={dupMode}
+                onChange={(v) => setDupMode(v as any)}
+                options={[
+                  { id: 'off', label: 'Выкл', desc: 'одна зона' },
+                  { id: 'heavy_light', label: 'Тяж/лёг', desc: 'волна' },
+                  { id: 'wave', label: 'Волна', desc: '3-волны' },
+                ]}
+              />
+              <StrengthPopupSelect
+                label="Техника"
+                value={intensityTech}
+                onChange={(v) => setIntensityTech(v as any)}
+                options={[
+                  { id: 'none', label: 'Нет', desc: 'чистые сеты' },
+                  { id: 'cluster', label: 'Кластер 3×1', desc: 'база' },
+                ]}
+              />
             </div>
           </SectionCard>
 
@@ -974,117 +2057,529 @@ export const StrengthSportConstructor: React.FC = () => {
       {step === 'athlete' && (
         <div className="ss-pane" data-pane="athlete" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <SectionCard icon="👤" title="Атлет" subtitle="Вес и возраст — % от ПМ и SINCLAIR" summary={athleteSummary}>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-              <StrengthPopupSelect label="Пол" value={sex} onChange={v=> setSex(v as any)} options={[{id:'male',label:'Мужской'},{id:'female',label:'Женский'}]} />
-              <StrengthPopupNumber label="Вес" value={bodyweight} min={40} max={160} suffix="кг" onChange={v=> setBodyweight(v)} strong={mode==='strongman'} />
-              <StrengthPopupNumber label="Возраст" value={age} min={14} max={65} onChange={v=> setAge(v)} strong={mode==='strongman'} />
-              <Field label="Дата пика"><input type="date" value={competitionDate} onChange={e=> setCompetitionDate(e.target.value)} style={INPUT} /></Field>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <StrengthPopupSelect
+                label="Пол"
+                value={sex}
+                onChange={(v) => setSex(v as any)}
+                options={[
+                  { id: 'male', label: 'Мужской' },
+                  { id: 'female', label: 'Женский' },
+                ]}
+              />
+              <StrengthPopupNumber
+                label="Вес"
+                value={bodyweight}
+                min={40}
+                max={160}
+                suffix="кг"
+                onChange={(v) => setBodyweight(v)}
+                strong={mode === 'strongman'}
+              />
+              <StrengthPopupNumber
+                label="Возраст"
+                value={age}
+                min={14}
+                max={65}
+                onChange={(v) => setAge(v)}
+                strong={mode === 'strongman'}
+              />
+              <Field label="Дата пика">
+                <input
+                  type="date"
+                  value={competitionDate}
+                  onChange={(e) => setCompetitionDate(e.target.value)}
+                  style={INPUT}
+                />
+              </Field>
             </div>
-            {(goal==='peaking' || competitionDate) && (
-              <StrengthPopupSelect label="Тапер" value={String(taperWeeks)} onChange={v=> setTaperWeeks(Number(v))} options={[{id:'1',label:'1 неделя',desc:'объём −45%'},{id:'2',label:'2 недели',desc:'−35% → −55%'}]} />
+            {(goal === 'peaking' || competitionDate) && (
+              <StrengthPopupSelect
+                label="Тапер"
+                value={String(taperWeeks)}
+                onChange={(v) => setTaperWeeks(Number(v))}
+                options={[
+                  { id: '1', label: '1 неделя', desc: 'объём −45%' },
+                  { id: '2', label: '2 недели', desc: '−35% → −55%' },
+                ]}
+              />
             )}
-            {mode==='weightlifting' && (
-              <StrengthPopupSelect label="Стратегия попыток" value={contestStrategy} onChange={v=> setContestStrategy(v as any)} options={[{id:'conservative',label:'🛡️ Консерва',desc:'90/95/100%'},{id:'balanced',label:'⚖️ Баланс',desc:'92/97/102%'},{id:'aggressive',label:'🔥 Агрессив',desc:'93/98/102%'}]} />
+            {mode === 'weightlifting' && (
+              <StrengthPopupSelect
+                label="Стратегия попыток"
+                value={contestStrategy}
+                onChange={(v) => setContestStrategy(v as any)}
+                options={[
+                  { id: 'conservative', label: '🛡️ Консерва', desc: '90/95/100%' },
+                  { id: 'balanced', label: '⚖️ Баланс', desc: '92/97/102%' },
+                  { id: 'aggressive', label: '🔥 Агрессив', desc: '93/98/102%' },
+                ]}
+              />
             )}
-            {mode==='weightlifting' && (
-              <Field label="Entry total (кг)"><input type="number" value={entryTotalKg} onChange={e=> setEntryTotalKg(e.target.value)} style={INPUT} placeholder="пусто = сумма ПМ" /></Field>
+            {mode === 'weightlifting' && (
+              <Field label="Entry total (кг)">
+                <input
+                  type="number"
+                  value={entryTotalKg}
+                  onChange={(e) => setEntryTotalKg(e.target.value)}
+                  style={INPUT}
+                  placeholder="пусто = сумма ПМ"
+                />
+              </Field>
             )}
-            {mode==='weightlifting' && (
-              <BbRowSwitch checked={attemptsFromForecast} onChange={setAttemptsFromForecast} icon="🎯" accent="#30d158" ariaLabel="Заявки от прогноза пика" title="Заявки от прогноза пика" desc="Иначе — от текущего ПМ" />
+            {mode === 'weightlifting' && (
+              <BbRowSwitch
+                checked={attemptsFromForecast}
+                onChange={setAttemptsFromForecast}
+                icon="🎯"
+                accent="#30d158"
+                ariaLabel="Заявки от прогноза пика"
+                title="Заявки от прогноза пика"
+                desc="Иначе — от текущего ПМ"
+              />
             )}
-            {mode==='weightlifting' && level==='beginner' && (
-              <SectionCard icon="🎓" title="Готовность новичка (IWF L1)" subtitle="Полные рывок/толчок — после power-элементов" collapsible defaultOpen={false} summary={plan?.readiness ? (plan.readiness.stage==='full' ? 'классика разблокирована' : 'power/hang-блок') : 'не оценено'}>
-                <BbRowSwitch checked={!!beginnerReadiness?.powerClean} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), powerClean:v }))} icon="🏋️" accent="#30d158" ariaLabel="Power clean" title="Силовое взятие (power clean)" />
-                <BbRowSwitch checked={!!beginnerReadiness?.powerSnatch} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), powerSnatch:v }))} icon="🏋️" accent="#30d158" ariaLabel="Power snatch" title="Силовой рывок (power snatch)" />
-                <BbRowSwitch checked={!!beginnerReadiness?.powerJerk} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), powerJerk:v }))} icon="🏋️" accent="#30d158" ariaLabel="Power jerk" title="Силовой толчок (power jerk)" />
-                <BbRowSwitch checked={!!beginnerReadiness?.snatchBalance} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), snatchBalance:v }))} icon="⚖️" accent="#30d158" ariaLabel="Snatch balance" title="Рывковый баланс (snatch balance)" />
-                <BbRowSwitch checked={!!beginnerReadiness?.overheadSquat} onChange={v=> setBeginnerReadiness(st=>({ ...(st||{}), overheadSquat:v }))} icon="🙆" accent="#30d158" ariaLabel="Overhead squat" title="Присед над головой (рекомендательно)" />
-                {plan?.readiness?.note && <div style={{ fontSize:11, color:'#fff', opacity:0.85 }}>{plan.readiness.note}</div>}
+            {mode === 'weightlifting' && level === 'beginner' && (
+              <SectionCard
+                icon="🎓"
+                title="Готовность новичка (IWF L1)"
+                subtitle="Полные рывок/толчок — после power-элементов"
+                collapsible
+                defaultOpen={false}
+                summary={
+                  plan?.readiness
+                    ? plan.readiness.stage === 'full'
+                      ? 'классика разблокирована'
+                      : 'power/hang-блок'
+                    : 'не оценено'
+                }
+              >
+                <BbRowSwitch
+                  checked={!!beginnerReadiness?.powerClean}
+                  onChange={(v) => setBeginnerReadiness((st) => ({ ...(st || {}), powerClean: v }))}
+                  icon="🏋️"
+                  accent="#30d158"
+                  ariaLabel="Power clean"
+                  title="Силовое взятие (power clean)"
+                />
+                <BbRowSwitch
+                  checked={!!beginnerReadiness?.powerSnatch}
+                  onChange={(v) => setBeginnerReadiness((st) => ({ ...(st || {}), powerSnatch: v }))}
+                  icon="🏋️"
+                  accent="#30d158"
+                  ariaLabel="Power snatch"
+                  title="Силовой рывок (power snatch)"
+                />
+                <BbRowSwitch
+                  checked={!!beginnerReadiness?.powerJerk}
+                  onChange={(v) => setBeginnerReadiness((st) => ({ ...(st || {}), powerJerk: v }))}
+                  icon="🏋️"
+                  accent="#30d158"
+                  ariaLabel="Power jerk"
+                  title="Силовой толчок (power jerk)"
+                />
+                <BbRowSwitch
+                  checked={!!beginnerReadiness?.snatchBalance}
+                  onChange={(v) => setBeginnerReadiness((st) => ({ ...(st || {}), snatchBalance: v }))}
+                  icon="⚖️"
+                  accent="#30d158"
+                  ariaLabel="Snatch balance"
+                  title="Рывковый баланс (snatch balance)"
+                />
+                <BbRowSwitch
+                  checked={!!beginnerReadiness?.overheadSquat}
+                  onChange={(v) => setBeginnerReadiness((st) => ({ ...(st || {}), overheadSquat: v }))}
+                  icon="🙆"
+                  accent="#30d158"
+                  ariaLabel="Overhead squat"
+                  title="Присед над головой (рекомендательно)"
+                />
+                {plan?.readiness?.note && (
+                  <div style={{ fontSize: 11, color: '#fff', opacity: 0.85 }}>{plan.readiness.note}</div>
+                )}
               </SectionCard>
             )}
-            {sex==='female' && (
-              <SectionCard icon="♀" title="Женский скрининг" subtitle="Подсказки, не диагноз" collapsible defaultOpen={false} summary={plan?.female?.flags?.length ? `${plan.female.flags.length} флаг(ов)` : 'без флагов'}>
-                <BbRowSwitch checked={!!femaleScreen?.pelvicFloor} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), pelvicFloor:v }))} icon="🩺" accent="#30d158" ariaLabel="Тазовое дно" title="Тазовое дно (скрининг)" />
-                <BbRowSwitch checked={!!femaleScreen?.kneePain} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), kneePain:v }))} icon="🦵" accent="#30d158" ariaLabel="Колено" title="Боль в колене" />
-                <BbRowSwitch checked={!!femaleScreen?.shoulderPain} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), shoulderPain:v }))} icon="🦾" accent="#30d158" ariaLabel="Плечо" title="Боль в плече" />
-                <BbRowSwitch checked={!!femaleScreen?.wristPain} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), wristPain:v }))} icon="✋" accent="#30d158" ariaLabel="Кисть" title="Боль в кисти" />
-                <BbRowSwitch checked={!!femaleScreen?.menopause} onChange={v=> setFemaleScreen(st=>({ ...(st||{}), menopause:v }))} icon="🌡️" accent="#30d158" ariaLabel="Менопауза" title="Менопауза" />
-                {(plan?.female?.prompts || []).slice(0,3).map((pr, i) => <div key={i} style={{ fontSize:11, color:'#fff', opacity:0.85 }}>♀ {pr}</div>)}
+            {sex === 'female' && (
+              <SectionCard
+                icon="♀"
+                title="Женский скрининг"
+                subtitle="Подсказки, не диагноз"
+                collapsible
+                defaultOpen={false}
+                summary={plan?.female?.flags?.length ? `${plan.female.flags.length} флаг(ов)` : 'без флагов'}
+              >
+                <BbRowSwitch
+                  checked={!!femaleScreen?.pelvicFloor}
+                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), pelvicFloor: v }))}
+                  icon="🩺"
+                  accent="#30d158"
+                  ariaLabel="Тазовое дно"
+                  title="Тазовое дно (скрининг)"
+                />
+                <BbRowSwitch
+                  checked={!!femaleScreen?.kneePain}
+                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), kneePain: v }))}
+                  icon="🦵"
+                  accent="#30d158"
+                  ariaLabel="Колено"
+                  title="Боль в колене"
+                />
+                <BbRowSwitch
+                  checked={!!femaleScreen?.shoulderPain}
+                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), shoulderPain: v }))}
+                  icon="🦾"
+                  accent="#30d158"
+                  ariaLabel="Плечо"
+                  title="Боль в плече"
+                />
+                <BbRowSwitch
+                  checked={!!femaleScreen?.wristPain}
+                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), wristPain: v }))}
+                  icon="✋"
+                  accent="#30d158"
+                  ariaLabel="Кисть"
+                  title="Боль в кисти"
+                />
+                <BbRowSwitch
+                  checked={!!femaleScreen?.menopause}
+                  onChange={(v) => setFemaleScreen((st) => ({ ...(st || {}), menopause: v }))}
+                  icon="🌡️"
+                  accent="#30d158"
+                  ariaLabel="Менопауза"
+                  title="Менопауза"
+                />
+                {(plan?.female?.prompts || []).slice(0, 3).map((pr, i) => (
+                  <div key={i} style={{ fontSize: 11, color: '#fff', opacity: 0.85 }}>
+                    ♀ {pr}
+                  </div>
+                ))}
               </SectionCard>
             )}
-            {(() => { const m = mastersInfo(age, sex); return m ? <InfoBanner tone="info">Masters {m.ageGroup} · частота ≤{m.frequencyCap}/нед</InfoBanner> : null; })()}
-            {acwr && <InfoBanner tone={acwr.zone==='dangerous'?'warn': acwr.zone==='caution'?'warn':'info'}><Highlight color={acwr.zone==='dangerous'?'#ff3b30':acwr.zone==='caution'?'#ff9f0a':'#30d158'}>ACWR {acwr.ratio}</Highlight> · {ruLabel(ZONE_RU, acwr.zone)} {acwr.zone==='dangerous'?'— объём ×0.60, RIR+2': acwr.zone==='caution'?'— объём ×0.85, RIR+1':'— оптимум'}</InfoBanner>}
-            {hrv && <InfoBanner tone={hrv.zone==='dangerous'?'warn': hrv.zone==='caution'?'warn':'info'}><Highlight color={hrv.zone==='dangerous'?'#ff3b30':hrv.zone==='caution'?'#ff9f0a':'#30d158'}>HRV {hrv.ewma ?? hrv.last} мс</Highlight> · {hrv.zone} · mean {hrv.mean}±{hrv.sd}</InfoBanner>}
             {(() => {
-              const sn = workMax.snatch||0, cj = workMax.cleanJerk||workMax.clean||0, sq = workMax.backSquat||0, dl = workMax.deadlift||0;
+              const m = mastersInfo(age, sex);
+              return m ? (
+                <InfoBanner tone="info">
+                  Masters {m.ageGroup} · частота ≤{m.frequencyCap}/нед
+                </InfoBanner>
+              ) : null;
+            })()}
+            {acwr && (
+              <InfoBanner tone={acwr.zone === 'dangerous' ? 'warn' : acwr.zone === 'caution' ? 'warn' : 'info'}>
+                <Highlight
+                  color={acwr.zone === 'dangerous' ? '#ff3b30' : acwr.zone === 'caution' ? '#ff9f0a' : '#30d158'}
+                >
+                  ACWR {acwr.ratio}
+                </Highlight>{' '}
+                · {ruLabel(ZONE_RU, acwr.zone)}{' '}
+                {acwr.zone === 'dangerous'
+                  ? '— объём ×0.60, RIR+2'
+                  : acwr.zone === 'caution'
+                    ? '— объём ×0.85, RIR+1'
+                    : '— оптимум'}
+              </InfoBanner>
+            )}
+            {hrv && (
+              <InfoBanner tone={hrv.zone === 'dangerous' ? 'warn' : hrv.zone === 'caution' ? 'warn' : 'info'}>
+                <Highlight
+                  color={hrv.zone === 'dangerous' ? '#ff3b30' : hrv.zone === 'caution' ? '#ff9f0a' : '#30d158'}
+                >
+                  HRV {hrv.ewma ?? hrv.last} мс
+                </Highlight>{' '}
+                · {hrv.zone} · mean {hrv.mean}±{hrv.sd}
+              </InfoBanner>
+            )}
+            {(() => {
+              const sn = workMax.snatch || 0,
+                cj = workMax.cleanJerk || workMax.clean || 0,
+                sq = workMax.backSquat || 0,
+                dl = workMax.deadlift || 0;
               const warns: string[] = [];
-              if(sn && cj && sn > cj) warns.push('Рывок > толчка — проверьте ПМ');
-              if(cj && sq && cj > sq) warns.push('Толчок > приседа — редко');
-              if(sq && dl && sq > dl) warns.push('Присед > тяги — проверьте');
+              if (sn && cj && sn > cj) warns.push('Рывок > толчка — проверьте ПМ');
+              if (cj && sq && cj > sq) warns.push('Толчок > приседа — редко');
+              if (sq && dl && sq > dl) warns.push('Присед > тяги — проверьте');
               return warns.length ? <InfoBanner tone="warn">{warns.join(' · ')}</InfoBanner> : null;
             })()}
-            <button onClick={pullFromProfile} style={{ ...BTN, flex:1 }}>⟡ Из профиля</button>
+            <button onClick={pullFromProfile} style={{ ...BTN, flex: 1 }}>
+              ⟡ Из профиля
+            </button>
           </SectionCard>
 
-          <SectionCard icon="🏆" title="Стронг-PRO" subtitle="Класс · хват · RPE-cap · модель" collapsible defaultOpen={false} summary={cycleId ? 'не применяется к циклу' : `${mode === 'strongman' ? (weightClass || weightClassFor(bodyweight, sex as any)) + ' · ' : ''}RPE≤${rpeCap} · ${blockModel}`}>
-            {!cycleId ? (<>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-              {mode === 'strongman' && <StrengthPopupSelect label="Весовая" value={weightClass || weightClassFor(bodyweight, sex as any)} onChange={v=> setWeightClass(v)} options={[{id:'',label:`Авто (${weightClassFor(bodyweight, sex as any)})`}, ...smWeightClassesFor(sex as any).filter(c=>c.id!=='open').map(c=>({id:c.id,label:c.label})), {id:'open',label:'Open'}]} />}
-              <StrengthPopupSelect label="Хват становой" value={deadliftGrip} onChange={v=> setDeadliftGrip(v as any)} options={[{id:'overhand',label:'Верхний'},{id:'straps',label:'Лямки'},{id:'mixed',label:'Разнохват'}]} />
-              <StrengthPopupSelect label="RPE-cap топа" value={String(rpeCap)} onChange={v=> setRpeCap(Number(v))} options={RPE_CAP_OPTIONS.map(r=>({id:String(r),label:`RPE ${r}`,desc:r===9.5?'дефолт':''}))} />
-              <StrengthPopupSelect label="Модель" value={blockModel} onChange={v=> setBlockModel(v as any)} options={SS_BLOCK_MODELS.map(m=>({id:m.id,label:m.label,desc:m.desc}))} />
-            </div>
-            <div style={{ fontSize:11, color:'#fff', background:'rgba(255,255,255,0.04)', padding:'7px 10px', borderRadius:9 }}>{mode === 'strongman' ? weightClassLine(bodyweight, weightClass || weightClassFor(bodyweight, sex as any), sex as any) : 'Весовая категория — только для стронга (у ТА — IWF-категории)'}</div>
-            {deadliftGrip==='mixed' && <InfoBanner tone="warn">Разнохват: на ≥85% — 100% разрывов бицепса на супинированной руке (PMC8237209) → hook/лямки. Камень: руки-канаты, локти прямые.</InfoBanner>}
-            <BbRowSwitch checked={autoDeload} onChange={setAutoDeload} icon="🔄" accent="#30d158" ariaLabel="Делоды 4/7/11 (≥8 нед)"
-              title="Делоды 4/7/11 (≥8 нед)" />
-            <BbRowSwitch checked={conditioningDay} onChange={setConditioningDay} icon="🏃" accent="#30d158" ariaLabel="Отдельный cond_day (стронг GPP)"
-              title="Отдельный cond_day" desc="стронг GPP" />
-            <div style={{ fontSize:10, color:'#fff', opacity:0.85 }}>{DELOAD_VS_TAPER_NOTE}</div>
-            </>) : (<div style={{ fontSize:11, color:'#fff', background:'rgba(255,255,255,0.04)', padding:'7px 10px', borderRadius:9 }}>Эти настройки не применяются к выбранному циклу — они для параметрической сборки.</div>)}
+          <SectionCard
+            icon="🏆"
+            title="Стронг-PRO"
+            subtitle="Класс · хват · RPE-cap · модель"
+            collapsible
+            defaultOpen={false}
+            summary={
+              cycleId
+                ? 'не применяется к циклу'
+                : `${mode === 'strongman' ? (weightClass || weightClassFor(bodyweight, sex as any)) + ' · ' : ''}RPE≤${rpeCap} · ${blockModel}`
+            }
+          >
+            {!cycleId ? (
+              <>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                  {mode === 'strongman' && (
+                    <StrengthPopupSelect
+                      label="Весовая"
+                      value={weightClass || weightClassFor(bodyweight, sex as any)}
+                      onChange={(v) => setWeightClass(v)}
+                      options={[
+                        { id: '', label: `Авто (${weightClassFor(bodyweight, sex as any)})` },
+                        ...smWeightClassesFor(sex as any)
+                          .filter((c) => c.id !== 'open')
+                          .map((c) => ({ id: c.id, label: c.label })),
+                        { id: 'open', label: 'Open' },
+                      ]}
+                    />
+                  )}
+                  <StrengthPopupSelect
+                    label="Хват становой"
+                    value={deadliftGrip}
+                    onChange={(v) => setDeadliftGrip(v as any)}
+                    options={[
+                      { id: 'overhand', label: 'Верхний' },
+                      { id: 'straps', label: 'Лямки' },
+                      { id: 'mixed', label: 'Разнохват' },
+                    ]}
+                  />
+                  <StrengthPopupSelect
+                    label="RPE-cap топа"
+                    value={String(rpeCap)}
+                    onChange={(v) => setRpeCap(Number(v))}
+                    options={RPE_CAP_OPTIONS.map((r) => ({
+                      id: String(r),
+                      label: `RPE ${r}`,
+                      desc: r === 9.5 ? 'дефолт' : '',
+                    }))}
+                  />
+                  <StrengthPopupSelect
+                    label="Модель"
+                    value={blockModel}
+                    onChange={(v) => setBlockModel(v as any)}
+                    options={SS_BLOCK_MODELS.map((m) => ({ id: m.id, label: m.label, desc: m.desc }))}
+                  />
+                </div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    color: '#fff',
+                    background: 'rgba(255,255,255,0.04)',
+                    padding: '7px 10px',
+                    borderRadius: 9,
+                  }}
+                >
+                  {mode === 'strongman'
+                    ? weightClassLine(bodyweight, weightClass || weightClassFor(bodyweight, sex as any), sex as any)
+                    : 'Весовая категория — только для стронга (у ТА — IWF-категории)'}
+                </div>
+                {deadliftGrip === 'mixed' && (
+                  <InfoBanner tone="warn">
+                    Разнохват: на ≥85% — 100% разрывов бицепса на супинированной руке (PMC8237209) → hook/лямки. Камень:
+                    руки-канаты, локти прямые.
+                  </InfoBanner>
+                )}
+                <BbRowSwitch
+                  checked={autoDeload}
+                  onChange={setAutoDeload}
+                  icon="🔄"
+                  accent="#30d158"
+                  ariaLabel="Делоды 4/7/11 (≥8 нед)"
+                  title="Делоды 4/7/11 (≥8 нед)"
+                />
+                <BbRowSwitch
+                  checked={conditioningDay}
+                  onChange={setConditioningDay}
+                  icon="🏃"
+                  accent="#30d158"
+                  ariaLabel="Отдельный cond_day (стронг GPP)"
+                  title="Отдельный cond_day"
+                  desc="стронг GPP"
+                />
+                <div style={{ fontSize: 10, color: '#fff', opacity: 0.85 }}>{DELOAD_VS_TAPER_NOTE}</div>
+              </>
+            ) : (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: '#fff',
+                  background: 'rgba(255,255,255,0.04)',
+                  padding: '7px 10px',
+                  borderRadius: 9,
+                }}
+              >
+                Эти настройки не применяются к выбранному циклу — они для параметрической сборки.
+              </div>
+            )}
           </SectionCard>
 
-          <SectionCard icon="🏋️" title="Рабочие максимумы" subtitle="Олимпийка + сила · стронг — ниже" collapsible defaultOpen={false} summary={`${(['backSquat','frontSquat','deadlift','snatch','cleanJerk','overheadPress'] as const).filter(k => ((workMax as any)[k] || 0) > 0).length}/6 ПМ`} status={(['backSquat','frontSquat','deadlift','snatch','cleanJerk','overheadPress'] as const).some(k => ((workMax as any)[k] || 0) > 0) ? 'ok' : undefined}>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(130px,1fr))', gap:8 }}>
-              {(['backSquat','frontSquat','deadlift','snatch','cleanJerk','overheadPress'] as const).map(k => (
-                <Field key={k} label={WM_LABEL_RU[k]||k}><input type="number" value={(workMax as any)[k] || ''} onChange={e => setWorkMax(s => ({ ...s, [k]: Number(e.target.value)||0 }))} style={{ ...INPUT, fontVariantNumeric:'tabular-nums' }} placeholder="кг" /></Field>
+          <SectionCard
+            icon="🏋️"
+            title="Рабочие максимумы"
+            subtitle="Олимпийка + сила · стронг — ниже"
+            collapsible
+            defaultOpen={false}
+            summary={`${(['backSquat', 'frontSquat', 'deadlift', 'snatch', 'cleanJerk', 'overheadPress'] as const).filter((k) => ((workMax as any)[k] || 0) > 0).length}/6 ПМ`}
+            status={
+              (['backSquat', 'frontSquat', 'deadlift', 'snatch', 'cleanJerk', 'overheadPress'] as const).some(
+                (k) => ((workMax as any)[k] || 0) > 0,
+              )
+                ? 'ok'
+                : undefined
+            }
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 8 }}>
+              {(['backSquat', 'frontSquat', 'deadlift', 'snatch', 'cleanJerk', 'overheadPress'] as const).map((k) => (
+                <Field key={k} label={WM_LABEL_RU[k] || k}>
+                  <input
+                    type="number"
+                    value={(workMax as any)[k] || ''}
+                    onChange={(e) => setWorkMax((s) => ({ ...s, [k]: Number(e.target.value) || 0 }))}
+                    style={{ ...INPUT, fontVariantNumeric: 'tabular-nums' }}
+                    placeholder="кг"
+                  />
+                </Field>
               ))}
             </div>
             {mode !== 'weightlifting' && (
               <>
                 <Divider />
-                <GroupHeading icon="🪨" text="Стронг-ивенты" desc="Йок / фермер / рама / хус / камень / лог · отдельные ПМ" strong />
-                <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(130px,1fr))', gap:8 }}>
-                  {(['yokeWalk','farmersWalk','frameCarry','husafellCarry','atlasStone','sandbagLoad','kegToss','carDeadlift','axlePress','logPress'] as const).map(k => (
-                    <Field key={k} label={WM_LABEL_RU[k]||k}><input type="number" value={(workMax as any)[k] || ''} onChange={e => setWorkMax(s => ({ ...s, [k]: Number(e.target.value)||0 }))} style={{ ...INPUT, fontVariantNumeric:'tabular-nums', borderColor:'rgba(255,159,10,0.22)' }} placeholder="кг" /></Field>
+                <GroupHeading
+                  icon="🪨"
+                  text="Стронг-ивенты"
+                  desc="Йок / фермер / рама / хус / камень / лог · отдельные ПМ"
+                  strong
+                />
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 8 }}>
+                  {(
+                    [
+                      'yokeWalk',
+                      'farmersWalk',
+                      'frameCarry',
+                      'husafellCarry',
+                      'atlasStone',
+                      'sandbagLoad',
+                      'kegToss',
+                      'carDeadlift',
+                      'axlePress',
+                      'logPress',
+                    ] as const
+                  ).map((k) => (
+                    <Field key={k} label={WM_LABEL_RU[k] || k}>
+                      <input
+                        type="number"
+                        value={(workMax as any)[k] || ''}
+                        onChange={(e) => setWorkMax((s) => ({ ...s, [k]: Number(e.target.value) || 0 }))}
+                        style={{ ...INPUT, fontVariantNumeric: 'tabular-nums', borderColor: 'rgba(255,159,10,0.22)' }}
+                        placeholder="кг"
+                      />
+                    </Field>
                   ))}
                 </div>
               </>
             )}
           </SectionCard>
 
-          <SectionCard icon="📈" title="LVP калибровка" subtitle="Скорость — нагрузка (Wood 2026 peak) 50/65/75/90%" accent collapsible defaultOpen={false} summary={lvpResult ? `${lvpLift} · r² ${lvpResult.r2}` : 'не калиброван'} status={lvpResult ? 'ok' : undefined}>
-            <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:8 }}>
-              <StrengthPopupSelect label="Лифт" value={lvpLift} onChange={v=> setLvpLift(v)} options={[{id:'snatch',label:'🏋️ Рывок'},{id:'clean',label:'🏋️ Толчок'},{id:'squat',label:'🦵 Присед'},{id:'deadlift',label:'🏋️ Тяга'},{id:'yoke_walk',label:'🚜 Йок'},{id:'farmers_walk',label:'🚜 Фермер'}]} />
-              <div style={{ display:'flex', alignItems:'flex-end', gap:6 }}>
-                <button onClick={()=> {
-                  const res = calibrateLVP(lvpLift, lvpPoints as any);
-                  if (res) { saveLVPProfile(res); setLvpResult(res); setMsg(`✦ LVP ${lvpLift} r² ${res.r2} ${res.valid?'✅':'⚠️'}`); setTimeout(()=>setMsg(''),2000); }
-                  else { setMsg('⚠ Need ≥3 точки с покрытием 20%'); setTimeout(()=>setMsg(''),2000); }
-                }} style={{ ...BTN_PRIMARY, flex:1 }}>Калибровать</button>
-                <button onClick={()=> { const all=loadLVPProfiles(); setMsg(`LVP профилей: ${Object.keys(all).join(', ')||'—'}`); setTimeout(()=>setMsg(''),2000); }} style={BTN}>Показать</button>
+          <SectionCard
+            icon="📈"
+            title="LVP калибровка"
+            subtitle="Скорость — нагрузка (Wood 2026 peak) 50/65/75/90%"
+            accent
+            collapsible
+            defaultOpen={false}
+            summary={lvpResult ? `${lvpLift} · r² ${lvpResult.r2}` : 'не калиброван'}
+            status={lvpResult ? 'ok' : undefined}
+          >
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+              <StrengthPopupSelect
+                label="Лифт"
+                value={lvpLift}
+                onChange={(v) => setLvpLift(v)}
+                options={[
+                  { id: 'snatch', label: '🏋️ Рывок' },
+                  { id: 'clean', label: '🏋️ Толчок' },
+                  { id: 'squat', label: '🦵 Присед' },
+                  { id: 'deadlift', label: '🏋️ Тяга' },
+                  { id: 'yoke_walk', label: '🚜 Йок' },
+                  { id: 'farmers_walk', label: '🚜 Фермер' },
+                ]}
+              />
+              <div style={{ display: 'flex', alignItems: 'flex-end', gap: 6 }}>
+                <button
+                  onClick={() => {
+                    const res = calibrateLVP(lvpLift, lvpPoints as any);
+                    if (res) {
+                      saveLVPProfile(res);
+                      setLvpResult(res);
+                      setMsg(`✦ LVP ${lvpLift} r² ${res.r2} ${res.valid ? '✅' : '⚠️'}`);
+                      setTimeout(() => setMsg(''), 2000);
+                    } else {
+                      setMsg('⚠ Need ≥3 точки с покрытием 20%');
+                      setTimeout(() => setMsg(''), 2000);
+                    }
+                  }}
+                  style={{ ...BTN_PRIMARY, flex: 1 }}
+                >
+                  Калибровать
+                </button>
+                <button
+                  onClick={() => {
+                    const all = loadLVPProfiles();
+                    setMsg(`LVP профилей: ${Object.keys(all).join(', ') || '—'}`);
+                    setTimeout(() => setMsg(''), 2000);
+                  }}
+                  style={BTN}
+                >
+                  Показать
+                </button>
               </div>
             </div>
-            <div style={{ display:'grid', gridTemplateColumns:'repeat(4, 1fr)', gap:6 }}>
-              {lvpPoints.map((pt,idx)=> (
-                <div key={idx} style={{ background:'rgba(0,0,0,0.16)', padding:'10px', borderRadius:12, border:'0.5px solid rgba(255,255,255,0.07)' }}>
-                  <div style={{ fontSize:10, color:'#fff', marginBottom:4 }}>{Math.round(pt.pct*100)}% → м/с</div>
-                  <input type="number" step={0.05} value={pt.velocity||''} onChange={e=> { const v=Number(e.target.value)||0; setLvpPoints(s=> s.map((p,i)=> i===idx?{...p, velocity:v}:p)); }} style={{ ...INPUT, fontSize:14, fontWeight:700, padding:'10px 8px', minHeight:48 }} placeholder="1.80" />
-                  <div style={{ fontSize:10, color: velocityTypeForLift(lvpLift)==='peak' ? '#22c55e':'#f59e0b' }}>{velocityTypeForLift(lvpLift)==='peak'?'peak':'mpv'}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
+              {lvpPoints.map((pt, idx) => (
+                <div
+                  key={idx}
+                  style={{
+                    background: 'rgba(0,0,0,0.16)',
+                    padding: '10px',
+                    borderRadius: 12,
+                    border: '0.5px solid rgba(255,255,255,0.07)',
+                  }}
+                >
+                  <div style={{ fontSize: 10, color: '#fff', marginBottom: 4 }}>{Math.round(pt.pct * 100)}% → м/с</div>
+                  <input
+                    type="number"
+                    step={0.05}
+                    value={pt.velocity || ''}
+                    onChange={(e) => {
+                      const v = Number(e.target.value) || 0;
+                      setLvpPoints((s) => s.map((p, i) => (i === idx ? { ...p, velocity: v } : p)));
+                    }}
+                    style={{ ...INPUT, fontSize: 14, fontWeight: 700, padding: '10px 8px', minHeight: 48 }}
+                    placeholder="1.80"
+                  />
+                  <div style={{ fontSize: 10, color: velocityTypeForLift(lvpLift) === 'peak' ? '#22c55e' : '#f59e0b' }}>
+                    {velocityTypeForLift(lvpLift) === 'peak' ? 'peak' : 'mpv'}
+                  </div>
                 </div>
               ))}
             </div>
-            {lvpResult && <div style={{ fontSize:10, color: lvpResult.valid ? '#22c55e':'#f59e0b', background: lvpResult.valid?'rgba(34,197,94,0.08)':'rgba(245,158,11,0.08)', padding:'6px 8px', borderRadius:8, border:`0.5px solid ${lvpResult.valid?'rgba(34,197,94,0.18)':'rgba(245,158,11,0.18)'}` }}>r² {lvpResult.r2} slope {lvpResult.slope} intercept {lvpResult.intercept} {lvpResult.valid?'✅ валиден ≥0.85':'⚠ проверьте'} · e1RM пример {estimate1RMFromVelocitySS(80, lvpResult.valid? velocityForLVP(lvpResult,0.8)??0 : 0, lvpLift)||'—'}кг</div>}
+            {lvpResult && (
+              <div
+                style={{
+                  fontSize: 10,
+                  color: lvpResult.valid ? '#22c55e' : '#f59e0b',
+                  background: lvpResult.valid ? 'rgba(34,197,94,0.08)' : 'rgba(245,158,11,0.08)',
+                  padding: '6px 8px',
+                  borderRadius: 8,
+                  border: `0.5px solid ${lvpResult.valid ? 'rgba(34,197,94,0.18)' : 'rgba(245,158,11,0.18)'}`,
+                }}
+              >
+                r² {lvpResult.r2} slope {lvpResult.slope} intercept {lvpResult.intercept}{' '}
+                {lvpResult.valid ? '✅ валиден ≥0.85' : '⚠ проверьте'} · e1RM пример{' '}
+                {estimate1RMFromVelocitySS(80, lvpResult.valid ? (velocityForLVP(lvpResult, 0.8) ?? 0) : 0, lvpLift) ||
+                  '—'}
+                кг
+              </div>
+            )}
           </SectionCard>
 
           {renderNavRow('params', 'outside')}
@@ -1092,95 +2587,276 @@ export const StrengthSportConstructor: React.FC = () => {
       )}
 
       {step === 'outside' && (
-        <div style={{ display:'flex', flexDirection:'column', gap: 8 }}>
-          <SectionCard icon="🏃" title="Вне зала — поле / кроссфит" subtitle="ACWR и объём зала ×" accent={outsideEnabled}>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <SectionCard
+            icon="🏃"
+            title="Вне зала — поле / кроссфит"
+            subtitle="ACWR и объём зала ×"
+            accent={outsideEnabled}
+          >
             <GroupHeading icon="📊" text="Нагрузка вне зала" desc="Поле, кроссфит, GPP — декремент объёма зала" />
-            <BbRowSwitch checked={outsideEnabled} onChange={setOutsideEnabled} icon="🏃" accent="#30d158" ariaLabel="Учитывать внезальную нагрузку"
-              title="Учитывать внезальную нагрузку" desc={outsideEnabled ? 'включено — объём зала корректируется' : 'выкл — только зал'} />
+            <BbRowSwitch
+              checked={outsideEnabled}
+              onChange={setOutsideEnabled}
+              icon="🏃"
+              accent="#30d158"
+              ariaLabel="Учитывать внезальную нагрузку"
+              title="Учитывать внезальную нагрузку"
+              desc={outsideEnabled ? 'включено — объём зала корректируется' : 'выкл — только зал'}
+            />
             {outsideEnabled && outside && (
               <>
-                <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px,1fr))', gap:10 }}>
-                  <Field label="Сессий / нед" hint={`${outside.sessionsPerWeek}×`}><div style={{ display:'flex', alignItems:'center', gap:8 }}><input type="range" min={0} max={6} value={outside.sessionsPerWeek} onChange={e => setOutside(o => o ? { ...o, sessionsPerWeek: Number(e.target.value) } : o)} style={{ flex:1 }} /><Highlight>{outside.sessionsPerWeek}×</Highlight></div></Field>
-                  <Field label="Длительность" hint={`${outside.avgDurationMin} мин`}><div style={{ display:'flex', alignItems:'center', gap:8 }}><input type="range" min={30} max={180} step={10} value={outside.avgDurationMin} onChange={e => setOutside(o => o ? { ...o, avgDurationMin: Number(e.target.value) } : o)} style={{ flex:1 }} /><Highlight>{outside.avgDurationMin}′</Highlight></div></Field>
-                  <Field label="RPE" hint={`RPE ${outside.avgSRPE}`}><div style={{ display:'flex', alignItems:'center', gap:8 }}><input type="range" min={1} max={10} value={outside.avgSRPE} onChange={e => setOutside(o => o ? { ...o, avgSRPE: Number(e.target.value) } : o)} style={{ flex:1 }} /><Highlight color={outside.avgSRPE>=8?'#ff3b30': outside.avgSRPE>=6?'#ff9f0a':'#30d158'}>RPE {outside.avgSRPE}</Highlight></div></Field>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px,1fr))', gap: 10 }}>
+                  <Field label="Сессий / нед" hint={`${outside.sessionsPerWeek}×`}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="range"
+                        min={0}
+                        max={6}
+                        value={outside.sessionsPerWeek}
+                        onChange={(e) => setOutside((o) => (o ? { ...o, sessionsPerWeek: Number(e.target.value) } : o))}
+                        style={{ flex: 1 }}
+                      />
+                      <Highlight>{outside.sessionsPerWeek}×</Highlight>
+                    </div>
+                  </Field>
+                  <Field label="Длительность" hint={`${outside.avgDurationMin} мин`}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="range"
+                        min={30}
+                        max={180}
+                        step={10}
+                        value={outside.avgDurationMin}
+                        onChange={(e) => setOutside((o) => (o ? { ...o, avgDurationMin: Number(e.target.value) } : o))}
+                        style={{ flex: 1 }}
+                      />
+                      <Highlight>{outside.avgDurationMin}′</Highlight>
+                    </div>
+                  </Field>
+                  <Field label="RPE" hint={`RPE ${outside.avgSRPE}`}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                      <input
+                        type="range"
+                        min={1}
+                        max={10}
+                        value={outside.avgSRPE}
+                        onChange={(e) => setOutside((o) => (o ? { ...o, avgSRPE: Number(e.target.value) } : o))}
+                        style={{ flex: 1 }}
+                      />
+                      <Highlight
+                        color={outside.avgSRPE >= 8 ? '#ff3b30' : outside.avgSRPE >= 6 ? '#ff9f0a' : '#30d158'}
+                      >
+                        RPE {outside.avgSRPE}
+                      </Highlight>
+                    </div>
+                  </Field>
                 </div>
-                <InfoBanner tone={outsideMetrics?.interference === 'high' ? 'warn' : outsideMetrics?.interference === 'medium' ? 'info' : 'ok'}>{outsideMetrics ? <span><Highlight color={outsideMetrics.interference==='high'?'#ff9f0a':'#30d158'}>{outsideMetrics.weeklyLoad} load</Highlight> → объём <Highlight>×{outsideMetrics.volumeMultiplier}</Highlight> ({outsideMetrics.interference})</span> : 'Вне зала: нет данных — объём 100%'}</InfoBanner>
+                <InfoBanner
+                  tone={
+                    outsideMetrics?.interference === 'high'
+                      ? 'warn'
+                      : outsideMetrics?.interference === 'medium'
+                        ? 'info'
+                        : 'ok'
+                  }
+                >
+                  {outsideMetrics ? (
+                    <span>
+                      <Highlight color={outsideMetrics.interference === 'high' ? '#ff9f0a' : '#30d158'}>
+                        {outsideMetrics.weeklyLoad} load
+                      </Highlight>{' '}
+                      → объём <Highlight>×{outsideMetrics.volumeMultiplier}</Highlight> ({outsideMetrics.interference})
+                    </span>
+                  ) : (
+                    'Вне зала: нет данных — объём 100%'
+                  )}
+                </InfoBanner>
               </>
             )}
           </SectionCard>
           {diaryLoad != null && (
-            <InfoBanner tone={diaryLoad>30?'warn':'info'}>Дневник: нагрузка 7д ≈ <Highlight color={diaryLoad>30?'#ff9f0a':'#30d158'}>{diaryLoad}</Highlight> {diaryLoad>30?'— высоко, лёгкую неделю?':'— норма'} {acwr && <span>· ACWR <Highlight>{acwr.ratio}</Highlight> · {ruLabel(ZONE_RU, acwr.zone)}</span>}</InfoBanner>
+            <InfoBanner tone={diaryLoad > 30 ? 'warn' : 'info'}>
+              Дневник: нагрузка 7д ≈ <Highlight color={diaryLoad > 30 ? '#ff9f0a' : '#30d158'}>{diaryLoad}</Highlight>{' '}
+              {diaryLoad > 30 ? '— высоко, лёгкую неделю?' : '— норма'}{' '}
+              {acwr && (
+                <span>
+                  · ACWR <Highlight>{acwr.ratio}</Highlight> · {ruLabel(ZONE_RU, acwr.zone)}
+                </span>
+              )}
+            </InfoBanner>
           )}
           {renderNavRow('athlete', 'split')}
         </div>
       )}
 
       {step === 'split' && (
-        <div style={{ display:'flex', flexDirection:'column', gap: 8 }}>
-          <SectionCard icon="✨" title="Рекомендация" subtitle="Подбор сплита по режиму · дням · уровню" accent collapsible defaultOpen={false} summary={patternId ? `Выбран: ${STRENGTH_SPORT_PATTERNS.find(p=>p.id===patternId)?.name}` : recommendStrengthSportPattern(mode, days, level).name} status="ok">
-            <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
-              <span style={{ fontSize:12, color: '#fff' }}>Рекомендуем:</span><Highlight color={modeColor}>{recommendStrengthSportPattern(mode, days, level).name}</Highlight>
-              <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>{recommendStrengthSportPattern(mode, days, level).sessionsPerRotation}×/нед</Badge>
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+          <SectionCard
+            icon="✨"
+            title="Рекомендация"
+            subtitle="Подбор сплита по режиму · дням · уровню"
+            accent
+            collapsible
+            defaultOpen={false}
+            summary={
+              patternId
+                ? `Выбран: ${STRENGTH_SPORT_PATTERNS.find((p) => p.id === patternId)?.name}`
+                : recommendStrengthSportPattern(mode, days, level).name
+            }
+            status="ok"
+          >
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <span style={{ fontSize: 12, color: '#fff' }}>Рекомендуем:</span>
+              <Highlight color={modeColor}>{recommendStrengthSportPattern(mode, days, level).name}</Highlight>
+              <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>
+                {recommendStrengthSportPattern(mode, days, level).sessionsPerRotation}×/нед
+              </Badge>
             </div>
-            <div style={{ fontSize:11, color: '#fff' }}>Дней {days}× · Режим {mode==='weightlifting'?'ТА':mode==='strongman'?'Стронг':'Гибрид'} · Уровень {ruLabel(LEVEL_RU, level)} · {patternId ? 'выбран вручную' : 'авто — тапните карточку ниже'}</div>
+            <div style={{ fontSize: 11, color: '#fff' }}>
+              Дней {days}× · Режим {mode === 'weightlifting' ? 'ТА' : mode === 'strongman' ? 'Стронг' : 'Гибрид'} ·
+              Уровень {ruLabel(LEVEL_RU, level)} · {patternId ? 'выбран вручную' : 'авто — тапните карточку ниже'}
+            </div>
           </SectionCard>
-          {blockModel==='wave' && !cycleId && (
+          {blockModel === 'wave' && !cycleId && (
             <SectionCard icon="🌊" title="Превью волны" subtitle="heavy/medium/light по неделям (DUP)">
-              <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
-                {Array.from({ length: weeks }, (_, i) => i + 1).map(wn => (
-                  <span key={wn} style={{ fontSize:10, padding:'3px 7px', borderRadius:8, background:'rgba(255,255,255,0.05)', border:'0.5px solid rgba(255,255,255,0.08)', color:'#fff', fontVariantNumeric:'tabular-nums' }}>Н{wn}·{wn%3===1?'тяж':wn%3===2?'средн':'лёгк'}</span>
+              <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                {Array.from({ length: weeks }, (_, i) => i + 1).map((wn) => (
+                  <span
+                    key={wn}
+                    style={{
+                      fontSize: 10,
+                      padding: '3px 7px',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.05)',
+                      border: '0.5px solid rgba(255,255,255,0.08)',
+                      color: '#fff',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    Н{wn}·{wn % 3 === 1 ? 'тяж' : wn % 3 === 2 ? 'средн' : 'лёгк'}
+                  </span>
                 ))}
               </div>
             </SectionCard>
           )}
-          <SectionCard icon="📚" title="Интернет-цикл" subtitle="Дословные программы ТА/стронга · перекрывает сплит ниже" accent={!!cycleId}>
-            {!cycleId && rankedCycles.filter(r=> !r.blocked).length > 0 && (
-              <div style={{ fontSize:11, color:'#fff' }}>💡 Рекомендуем цикл: <Highlight color={modeColor}>{rankedCycles.filter(r=> !r.blocked)[0].cycle.meta.title}</Highlight></div>
+          <SectionCard
+            icon="📚"
+            title="Интернет-цикл"
+            subtitle="Дословные программы ТА/стронга · перекрывает сплит ниже"
+            accent={!!cycleId}
+          >
+            {!cycleId && rankedCycles.filter((r) => !r.blocked).length > 0 && (
+              <div style={{ fontSize: 11, color: '#fff' }}>
+                💡 Рекомендуем цикл:{' '}
+                <Highlight color={modeColor}>{rankedCycles.filter((r) => !r.blocked)[0].cycle.meta.title}</Highlight>
+              </div>
             )}
-            <StrengthPopupSelect label="Цикл" value={cycleId} onChange={v=> setCycleId(v)} strong={mode==='strongman'} options={[
-              { id:'', label:'Без цикла — параметрический план', desc:'сплит ниже' },
-              ...rankedCycles.filter(r=> !r.blocked).map(r=> ({
-                id: r.cycle.meta.id,
-                label: `${r.fit==='exact'?'✅ ':r.fit==='close'?'🔹 ':'▫️ '}${r.cycle.meta.title}`,
-                desc: `${r.cycle.meta.weeks}нед · ${r.cycle.meta.sessionsPerWeek}${r.cycle.meta.sessionsPerWeekMax?`→${r.cycle.meta.sessionsPerWeekMax}`:''}× · ${r.reasons.slice(0,2).join(' · ')}`,
-              })),
-            ]} />
-            {rankedCycles.some(r=> r.blocked) && (
-              <InfoBanner tone="warn">{rankedCycles.filter(r=> r.blocked).map(r=> `${r.cycle.meta.title}: ${r.blocked}`).join(' · ')}</InfoBanner>
+            <StrengthPopupSelect
+              label="Цикл"
+              value={cycleId}
+              onChange={(v) => setCycleId(v)}
+              strong={mode === 'strongman'}
+              options={[
+                { id: '', label: 'Без цикла — параметрический план', desc: 'сплит ниже' },
+                ...rankedCycles
+                  .filter((r) => !r.blocked)
+                  .map((r) => ({
+                    id: r.cycle.meta.id,
+                    label: `${r.fit === 'exact' ? '✅ ' : r.fit === 'close' ? '🔹 ' : '▫️ '}${r.cycle.meta.title}`,
+                    desc: `${r.cycle.meta.weeks}нед · ${r.cycle.meta.sessionsPerWeek}${r.cycle.meta.sessionsPerWeekMax ? `→${r.cycle.meta.sessionsPerWeekMax}` : ''}× · ${r.reasons.slice(0, 2).join(' · ')}`,
+                  })),
+              ]}
+            />
+            {rankedCycles.some((r) => r.blocked) && (
+              <InfoBanner tone="warn">
+                {rankedCycles
+                  .filter((r) => r.blocked)
+                  .map((r) => `${r.cycle.meta.title}: ${r.blocked}`)
+                  .join(' · ')}
+              </InfoBanner>
             )}
             {cycleId && (
               <>
-                <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                  <ChipToggle active={cycleMode==='faithful'} onClick={()=> setCycleMode('faithful')}>📜 Дословно (дефолт)</ChipToggle>
-                  <ChipToggle active={cycleMode==='adapt'} onClick={()=> setCycleMode('adapt')}>🛡️ Адаптировать (ACWR)</ChipToggle>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <ChipToggle active={cycleMode === 'faithful'} onClick={() => setCycleMode('faithful')}>
+                    📜 Дословно (дефолт)
+                  </ChipToggle>
+                  <ChipToggle active={cycleMode === 'adapt'} onClick={() => setCycleMode('adapt')}>
+                    🛡️ Адаптировать (ACWR)
+                  </ChipToggle>
                 </div>
-                <div style={{ fontSize:10, color:'#fff', background:'rgba(255,255,255,0.03)', padding:'6px 8px', borderRadius:8, border:'0.5px solid rgba(255,255,255,0.06)' }}>
-                  {cycleMode==='faithful'
+                <div
+                  style={{
+                    fontSize: 10,
+                    color: '#fff',
+                    background: 'rgba(255,255,255,0.03)',
+                    padding: '6px 8px',
+                    borderRadius: 8,
+                    border: '0.5px solid rgba(255,255,255,0.06)',
+                  }}
+                >
+                  {cycleMode === 'faithful'
                     ? 'Дословно: сеты/повторы/% 1-в-1 из источника, без авто-срезок объёма. Травмы и фолбэк снарядов действуют всегда.'
                     : 'Адаптировать: поверх дословного — срезки ACWR/outside и дрейф ПМ по лифту.'}
                 </div>
                 {(() => {
                   const tpl = getSSCycleById(cycleId);
                   if (!tpl) return null;
-                  const phaseShort: Record<string,string> = { base:'Б', build:'Н', peak:'П', deload:'Р', taper:'Т', test:'Тст' };
-                  const phaseOf = (wn: number) => tpl.meta.phases?.find(p=> wn >= p.weekStart && wn <= p.weekEnd)?.phase;
+                  const phaseShort: Record<string, string> = {
+                    base: 'Б',
+                    build: 'Н',
+                    peak: 'П',
+                    deload: 'Р',
+                    taper: 'Т',
+                    test: 'Тст',
+                  };
+                  const phaseOf = (wn: number) =>
+                    tpl.meta.phases?.find((p) => wn >= p.weekStart && wn <= p.weekEnd)?.phase;
                   return (
-                    <div style={{ display:'flex', flexDirection:'column', gap:6 }}>
-                      <div style={{ display:'flex', gap:4, flexWrap:'wrap' }}>
-                        {tpl.weeks.map((wkDays, wi)=> {
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                      <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+                        {tpl.weeks.map((wkDays, wi) => {
                           const wn = wi + 1;
                           const ph = phaseOf(wn);
-                          const marks = `${(tpl.meta.mockWeeks||[]).includes(wn)?' 🏁':''}${(tpl.meta.taperWeeks||[]).includes(wn)?' 📉':''}${(tpl.meta.deloadWeeks||[]).includes(wn)?' 💤':''}`;
-                          return <span key={wn} style={{ fontSize:10, padding:'3px 7px', borderRadius:8, background:'rgba(255,255,255,0.05)', border:'0.5px solid rgba(255,255,255,0.08)', color:'#fff', fontVariantNumeric:'tabular-nums' }}>Н{wn}·{wkDays.length}д·{phaseShort[ph||'']||'·'}{marks}</span>;
+                          const marks = `${(tpl.meta.mockWeeks || []).includes(wn) ? ' 🏁' : ''}${(tpl.meta.taperWeeks || []).includes(wn) ? ' 📉' : ''}${(tpl.meta.deloadWeeks || []).includes(wn) ? ' 💤' : ''}`;
+                          return (
+                            <span
+                              key={wn}
+                              style={{
+                                fontSize: 10,
+                                padding: '3px 7px',
+                                borderRadius: 8,
+                                background: 'rgba(255,255,255,0.05)',
+                                border: '0.5px solid rgba(255,255,255,0.08)',
+                                color: '#fff',
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              Н{wn}·{wkDays.length}д·{phaseShort[ph || ''] || '·'}
+                              {marks}
+                            </span>
+                          );
                         })}
                       </div>
-                      <div style={{ fontSize:11, color:'#fff', lineHeight:1.45 }}>{tpl.meta.description}</div>
-                      <div style={{ fontSize:10, color:'#fff' }}>{tpl.meta.howItWorks}</div>
-                      {tpl.meta.needsSpecialty && !(['other','specialty'].some(e=> equipment.map(x=>String(x).toLowerCase()).includes(e)) || equipment.length===0) && (
-                        <InfoBanner tone="warn">Нет спец-снарядов — ивенты заменятся (йок→фермер ×0.73, камень→мешок ×0.66) с бейджем в плане</InfoBanner>
-                      )}
+                      <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>{tpl.meta.description}</div>
+                      <div style={{ fontSize: 10, color: '#fff' }}>{tpl.meta.howItWorks}</div>
+                      {tpl.meta.needsSpecialty &&
+                        !(
+                          ['other', 'specialty'].some((e) =>
+                            equipment.map((x) => String(x).toLowerCase()).includes(e),
+                          ) || equipment.length === 0
+                        ) && (
+                          <InfoBanner tone="warn">
+                            Нет спец-снарядов — ивенты заменятся (йок→фермер ×0.73, камень→мешок ×0.66) с бейджем в
+                            плане
+                          </InfoBanner>
+                        )}
                       {competitionDate && (tpl.meta.mockWeeks?.length || tpl.meta.taperWeeks?.length) && (
-                        <InfoBanner tone="info">⚓ Якорь к старту {competitionDate}: mock нед {tpl.meta.mockWeeks?.join(',')||'—'} · тейпер нед {tpl.meta.taperWeeks?.join(',')||'—'} (порядок недель не меняем)</InfoBanner>
+                        <InfoBanner tone="info">
+                          ⚓ Якорь к старту {competitionDate}: mock нед {tpl.meta.mockWeeks?.join(',') || '—'} · тейпер
+                          нед {tpl.meta.taperWeeks?.join(',') || '—'} (порядок недель не меняем)
+                        </InfoBanner>
                       )}
                     </div>
                   );
@@ -1188,162 +2864,816 @@ export const StrengthSportConstructor: React.FC = () => {
               </>
             )}
             {(() => {
-              const bg = rankedCycles.find(r=> r.cycle.meta.bulgarian);
+              const bg = rankedCycles.find((r) => r.cycle.meta.bulgarian);
               if (!bg || !bg.blocked || !/согласие/.test(bg.blocked)) return null;
               return (
-                <BbRowSwitch checked={cycleConsent} onChange={setCycleConsent} icon="⚠️" accent="#ef4444" ariaLabel="Разблокировать болгарский цикл — понимаю риск daily-max"
-                  title="Понимаю риск daily-max (максимумы каждый день, только advanced+, сон 8ч). Разблокировать болгарский цикл." />
+                <BbRowSwitch
+                  checked={cycleConsent}
+                  onChange={setCycleConsent}
+                  icon="⚠️"
+                  accent="#ef4444"
+                  ariaLabel="Разблокировать болгарский цикл — понимаю риск daily-max"
+                  title="Понимаю риск daily-max (максимумы каждый день, только advanced+, сон 8ч). Разблокировать болгарский цикл."
+                />
               );
             })()}
           </SectionCard>
-          {mode==='strongman' && (
-            <SectionCard icon="🏆" title="Контест — пакет ивентов" subtitle="Йок/лог/камни → план строит под них" collapsible defaultOpen={false} summary={contest ? `${contest.name || 'Кастом'} · ${ruCount(contest.events.length, RU_EVENTS)}` : 'без пакета — generic 5-фаз'} status={contest ? 'ok' : undefined}>
+          {mode === 'strongman' && (
+            <SectionCard
+              icon="🏆"
+              title="Контест — пакет ивентов"
+              subtitle="Йок/лог/камни → план строит под них"
+              collapsible
+              defaultOpen={false}
+              summary={
+                contest
+                  ? `${contest.name || 'Кастом'} · ${ruCount(contest.events.length, RU_EVENTS)}`
+                  : 'без пакета — generic 5-фаз'
+              }
+              status={contest ? 'ok' : undefined}
+            >
               <Field label="Пресет контеста">
-              <div data-ss="presets" style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                {Object.entries(CONTEST_PRESETS).map(([pid, pc])=> (
-                  <button key={pid} onClick={()=> setContest(pc as StrongmanContest)} style={{ padding:'10px 14px', borderRadius:12, border: contest?.name===pc.name ? '1.5px solid #f59e0b' : '1px solid rgba(255,255,255,0.10)', background: contest?.name===pc.name ? 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(239,68,68,0.12))':'rgba(255,255,255,0.04)', color:'#fff', fontSize:12, fontWeight:700, cursor:'pointer', minHeight:44 }}>{pc.name}</button>
-                ))}
-                <button onClick={()=> setContest(null)} style={{ padding:'10px 14px', borderRadius:12, border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.04)', color:'#fff', fontSize:12, fontWeight:600, minHeight:44 }}>✕</button>
-              </div>
+                <div data-ss="presets" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {Object.entries(CONTEST_PRESETS).map(([pid, pc]) => (
+                    <button
+                      key={pid}
+                      onClick={() => setContest(pc as StrongmanContest)}
+                      style={{
+                        padding: '10px 14px',
+                        borderRadius: 12,
+                        border: contest?.name === pc.name ? '1.5px solid #f59e0b' : '1px solid rgba(255,255,255,0.10)',
+                        background:
+                          contest?.name === pc.name
+                            ? 'linear-gradient(135deg, rgba(245,158,11,0.22), rgba(239,68,68,0.12))'
+                            : 'rgba(255,255,255,0.04)',
+                        color: '#fff',
+                        fontSize: 12,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        minHeight: 44,
+                      }}
+                    >
+                      {pc.name}
+                    </button>
+                  ))}
+                  <button
+                    onClick={() => setContest(null)}
+                    style={{
+                      padding: '10px 14px',
+                      borderRadius: 12,
+                      border: '1px solid rgba(255,255,255,0.10)',
+                      background: 'rgba(255,255,255,0.04)',
+                      color: '#fff',
+                      fontSize: 12,
+                      fontWeight: 600,
+                      minHeight: 44,
+                    }}
+                  >
+                    ✕
+                  </button>
+                </div>
               </Field>
               {contest && (
-                <div data-ss="contest" style={{ background:'rgba(245,158,11,0.08)', border:'1px solid rgba(245,158,11,0.18)', borderRadius:10, padding:8, display:'flex', flexDirection:'column', gap:6 }}>
-                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}>
-                    <span style={{ fontSize:11, fontWeight:700, color:'#f59e0b' }}>{contest.name || 'Кастом'} · {contest.events.length}</span>
-                    <StrengthPopupSelect label="Стратегия" value={contestStrategy} onChange={v=> setContestStrategy(v as any)} strong options={[{id:'conservative',label:'🛡️ Консерва'},{id:'balanced',label:'⚖️ Баланс'},{id:'aggressive',label:'🔥 Агрессив'}]} />
+                <div
+                  data-ss="contest"
+                  style={{
+                    background: 'rgba(245,158,11,0.08)',
+                    border: '1px solid rgba(245,158,11,0.18)',
+                    borderRadius: 10,
+                    padding: 8,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                      {contest.name || 'Кастом'} · {contest.events.length}
+                    </span>
+                    <StrengthPopupSelect
+                      label="Стратегия"
+                      value={contestStrategy}
+                      onChange={(v) => setContestStrategy(v as any)}
+                      strong
+                      options={[
+                        { id: 'conservative', label: '🛡️ Консерва' },
+                        { id: 'balanced', label: '⚖️ Баланс' },
+                        { id: 'aggressive', label: '🔥 Агрессив' },
+                      ]}
+                    />
                   </div>
-                  {contest.events.map((ev, idx)=> (
-                    <div key={idx} style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap', background:'rgba(0,0,0,0.22)', padding:'8px 10px', borderRadius:12, border:'0.5px solid rgba(255,255,255,0.08)' }}>
-                      <span style={{ fontSize:13, fontWeight:700, color:'#fff', flex:'1 1 100px' }}>{(EVENT_META as any)[ev.id]?.label || ev.id}</span>
-                      <span style={{ fontSize:10, fontWeight:700, color:'#f5b04c', background:'rgba(245,158,11,0.12)', padding:'3px 8px', borderRadius:22, border:'0.5px solid rgba(245,158,11,0.22)', whiteSpace:'nowrap' }}>{ev.format}</span>
-                      <input type="number" value={ev.weight||''} placeholder="кг" onChange={e=> setContest(c=> c ? { ...c, events: c.events.map((x,i)=> i===idx ? { ...x, weight: Number(e.target.value)||0 } : x)} : c)} style={{ width:72, minHeight:44, padding:'8px 6px', fontSize:14, fontWeight:700, background:'rgba(255,255,255,0.06)', border:'0.5px solid rgba(255,255,255,0.12)', borderRadius:10, color:'#fff', textAlign:'center', fontVariantNumeric:'tabular-nums' }} />
-                      {(ev.id.includes('yoke')||ev.id.includes('farmers')||ev.id.includes('conan')||ev.id.includes('truck')||ev.id.includes('carry')||ev.id.includes('shield')||ev.id.includes('duck')) && <input type="number" value={ev.distanceM||''} placeholder="м" onChange={e=> setContest(c=> c ? { ...c, events: c.events.map((x,i)=> i===idx ? { ...x, distanceM: Number(e.target.value)||0 } : x)} : c)} style={{ width:60, minHeight:44, padding:'8px 6px', fontSize:14, fontWeight:700, background:'rgba(255,159,10,0.08)', border:'0.5px solid rgba(255,159,10,0.20)', borderRadius:10, color:'#fff', textAlign:'center', fontVariantNumeric:'tabular-nums' }} />}
-                      <input type="number" value={ev.timeCapS||''} placeholder="capс" onChange={e=> setContest(c=> c ? { ...c, events: c.events.map((x,i)=> i===idx ? { ...x, timeCapS: Number(e.target.value)||0 } : x)} : c)} style={{ width:64, minHeight:44, padding:'8px 6px', fontSize:14, fontWeight:700, background:'rgba(59,130,246,0.08)', border:'0.5px solid rgba(59,130,246,0.20)', borderRadius:10, color:'#fff', textAlign:'center', fontVariantNumeric:'tabular-nums' }} />
-                      <BbToggleChip checked={!!ev.turn} accent="#f59e0b" label="разв." ariaLabel="Разворот" onChange={v=> setContest(c=> c ? { ...c, events: c.events.map((x,i)=> i===idx ? { ...x, turn: v } : x)} : c)} />
-                      <input type="number" value={ev.heightCm||''} placeholder="высота" onChange={e=> setContest(c=> c ? { ...c, events: c.events.map((x,i)=> i===idx ? { ...x, heightCm: Number(e.target.value)||0 } : x)} : c)} style={{ width:76, minHeight:44, padding:'8px 6px', fontSize:12, background:'rgba(255,255,255,0.06)', border:'0.5px solid rgba(255,255,255,0.12)', borderRadius:10, color:'#fff' }} />
-                      {(ev.format==='ladder' || ev.id.includes('stone') || ev.id.includes('sandbag')) && <input type="text" value={(ev.ladderWeights||[]).join(',')} placeholder="100,110,120" onChange={e=> setContest(c=> c ? { ...c, events: c.events.map((x,i)=> i===idx ? { ...x, ladderWeights: e.target.value.split(',').map(v=> Number(v.trim())).filter(v=> v>0) } : x)} : c)} style={{ flex:1, minWidth:120, minHeight:44, padding:'8px', fontSize:12, background:'rgba(255,255,255,0.06)', border:'0.5px solid rgba(255,255,255,0.12)', borderRadius:10, color:'#fff' }} />}
-                      <button onClick={()=> setContest(c=> c ? { ...c, events: c.events.filter((_,i)=> i!==idx)} : c)} style={{ width:44, height:44, borderRadius:12, background:'rgba(239,68,68,0.14)', border:'0.5px solid rgba(239,68,68,0.24)', color:'#fecaca', cursor:'pointer', fontSize:15, fontWeight:700 }}>✕</button>
+                  {contest.events.map((ev, idx) => (
+                    <div
+                      key={idx}
+                      style={{
+                        display: 'flex',
+                        gap: 6,
+                        alignItems: 'center',
+                        flexWrap: 'wrap',
+                        background: 'rgba(0,0,0,0.22)',
+                        padding: '8px 10px',
+                        borderRadius: 12,
+                        border: '0.5px solid rgba(255,255,255,0.08)',
+                      }}
+                    >
+                      <span style={{ fontSize: 13, fontWeight: 700, color: '#fff', flex: '1 1 100px' }}>
+                        {(EVENT_META as any)[ev.id]?.label || ev.id}
+                      </span>
+                      <span
+                        style={{
+                          fontSize: 10,
+                          fontWeight: 700,
+                          color: '#f5b04c',
+                          background: 'rgba(245,158,11,0.12)',
+                          padding: '3px 8px',
+                          borderRadius: 22,
+                          border: '0.5px solid rgba(245,158,11,0.22)',
+                          whiteSpace: 'nowrap',
+                        }}
+                      >
+                        {ev.format}
+                      </span>
+                      <input
+                        type="number"
+                        value={ev.weight || ''}
+                        placeholder="кг"
+                        onChange={(e) =>
+                          setContest((c) =>
+                            c
+                              ? {
+                                  ...c,
+                                  events: c.events.map((x, i) =>
+                                    i === idx ? { ...x, weight: Number(e.target.value) || 0 } : x,
+                                  ),
+                                }
+                              : c,
+                          )
+                        }
+                        style={{
+                          width: 72,
+                          minHeight: 44,
+                          padding: '8px 6px',
+                          fontSize: 14,
+                          fontWeight: 700,
+                          background: 'rgba(255,255,255,0.06)',
+                          border: '0.5px solid rgba(255,255,255,0.12)',
+                          borderRadius: 10,
+                          color: '#fff',
+                          textAlign: 'center',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      />
+                      {(ev.id.includes('yoke') ||
+                        ev.id.includes('farmers') ||
+                        ev.id.includes('conan') ||
+                        ev.id.includes('truck') ||
+                        ev.id.includes('carry') ||
+                        ev.id.includes('shield') ||
+                        ev.id.includes('duck')) && (
+                        <input
+                          type="number"
+                          value={ev.distanceM || ''}
+                          placeholder="м"
+                          onChange={(e) =>
+                            setContest((c) =>
+                              c
+                                ? {
+                                    ...c,
+                                    events: c.events.map((x, i) =>
+                                      i === idx ? { ...x, distanceM: Number(e.target.value) || 0 } : x,
+                                    ),
+                                  }
+                                : c,
+                            )
+                          }
+                          style={{
+                            width: 60,
+                            minHeight: 44,
+                            padding: '8px 6px',
+                            fontSize: 14,
+                            fontWeight: 700,
+                            background: 'rgba(255,159,10,0.08)',
+                            border: '0.5px solid rgba(255,159,10,0.20)',
+                            borderRadius: 10,
+                            color: '#fff',
+                            textAlign: 'center',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        />
+                      )}
+                      <input
+                        type="number"
+                        value={ev.timeCapS || ''}
+                        placeholder="capс"
+                        onChange={(e) =>
+                          setContest((c) =>
+                            c
+                              ? {
+                                  ...c,
+                                  events: c.events.map((x, i) =>
+                                    i === idx ? { ...x, timeCapS: Number(e.target.value) || 0 } : x,
+                                  ),
+                                }
+                              : c,
+                          )
+                        }
+                        style={{
+                          width: 64,
+                          minHeight: 44,
+                          padding: '8px 6px',
+                          fontSize: 14,
+                          fontWeight: 700,
+                          background: 'rgba(59,130,246,0.08)',
+                          border: '0.5px solid rgba(59,130,246,0.20)',
+                          borderRadius: 10,
+                          color: '#fff',
+                          textAlign: 'center',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      />
+                      <BbToggleChip
+                        checked={!!ev.turn}
+                        accent="#f59e0b"
+                        label="разв."
+                        ariaLabel="Разворот"
+                        onChange={(v) =>
+                          setContest((c) =>
+                            c ? { ...c, events: c.events.map((x, i) => (i === idx ? { ...x, turn: v } : x)) } : c,
+                          )
+                        }
+                      />
+                      <input
+                        type="number"
+                        value={ev.heightCm || ''}
+                        placeholder="высота"
+                        onChange={(e) =>
+                          setContest((c) =>
+                            c
+                              ? {
+                                  ...c,
+                                  events: c.events.map((x, i) =>
+                                    i === idx ? { ...x, heightCm: Number(e.target.value) || 0 } : x,
+                                  ),
+                                }
+                              : c,
+                          )
+                        }
+                        style={{
+                          width: 76,
+                          minHeight: 44,
+                          padding: '8px 6px',
+                          fontSize: 12,
+                          background: 'rgba(255,255,255,0.06)',
+                          border: '0.5px solid rgba(255,255,255,0.12)',
+                          borderRadius: 10,
+                          color: '#fff',
+                        }}
+                      />
+                      {(ev.format === 'ladder' || ev.id.includes('stone') || ev.id.includes('sandbag')) && (
+                        <input
+                          type="text"
+                          value={(ev.ladderWeights || []).join(',')}
+                          placeholder="100,110,120"
+                          onChange={(e) =>
+                            setContest((c) =>
+                              c
+                                ? {
+                                    ...c,
+                                    events: c.events.map((x, i) =>
+                                      i === idx
+                                        ? {
+                                            ...x,
+                                            ladderWeights: e.target.value
+                                              .split(',')
+                                              .map((v) => Number(v.trim()))
+                                              .filter((v) => v > 0),
+                                          }
+                                        : x,
+                                    ),
+                                  }
+                                : c,
+                            )
+                          }
+                          style={{
+                            flex: 1,
+                            minWidth: 120,
+                            minHeight: 44,
+                            padding: '8px',
+                            fontSize: 12,
+                            background: 'rgba(255,255,255,0.06)',
+                            border: '0.5px solid rgba(255,255,255,0.12)',
+                            borderRadius: 10,
+                            color: '#fff',
+                          }}
+                        />
+                      )}
+                      <button
+                        onClick={() =>
+                          setContest((c) => (c ? { ...c, events: c.events.filter((_, i) => i !== idx) } : c))
+                        }
+                        style={{
+                          width: 44,
+                          height: 44,
+                          borderRadius: 12,
+                          background: 'rgba(239,68,68,0.14)',
+                          border: '0.5px solid rgba(239,68,68,0.24)',
+                          color: '#fecaca',
+                          cursor: 'pointer',
+                          fontSize: 15,
+                          fontWeight: 700,
+                        }}
+                      >
+                        ✕
+                      </button>
                     </div>
                   ))}
-                  <div style={{ display:'flex', gap:6, alignItems:'center', flexWrap:'wrap' }}>
-                    <StrengthPopupSelect label="Добавить ивент" value="" strong onChange={id => {
-                      if (!id) return;
-                      setContest(c => c ? { ...c, events: [...c.events, { id, format: (EVENT_META as any)[id]?.class === 'loading_race' ? 'loading_race' : (EVENT_META as any)[id]?.class === 'reps_60s' ? 'reps_60s' : 'max', weight: 100 } as any] } : { name:'Кастом', events:[{ id, format:'max', weight:100 } as any] });
-                    }} options={[
-                      { id: '', label: '— выбрать ивент —', desc: 'добавит в пакет с весом 100 кг' },
-                      ...Object.keys(EVENT_META).map(id => ({ id, label: (EVENT_META as any)[id]?.label || id, desc: (EVENT_META as any)[id]?.class })),
-                    ]} />
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    <StrengthPopupSelect
+                      label="Добавить ивент"
+                      value=""
+                      strong
+                      onChange={(id) => {
+                        if (!id) return;
+                        setContest((c) =>
+                          c
+                            ? {
+                                ...c,
+                                events: [
+                                  ...c.events,
+                                  {
+                                    id,
+                                    format:
+                                      (EVENT_META as any)[id]?.class === 'loading_race'
+                                        ? 'loading_race'
+                                        : (EVENT_META as any)[id]?.class === 'reps_60s'
+                                          ? 'reps_60s'
+                                          : 'max',
+                                    weight: 100,
+                                  } as any,
+                                ],
+                              }
+                            : { name: 'Кастом', events: [{ id, format: 'max', weight: 100 } as any] },
+                        );
+                      }}
+                      options={[
+                        { id: '', label: '— выбрать ивент —', desc: 'добавит в пакет с весом 100 кг' },
+                        ...Object.keys(EVENT_META).map((id) => ({
+                          id,
+                          label: (EVENT_META as any)[id]?.label || id,
+                          desc: (EVENT_META as any)[id]?.class,
+                        })),
+                      ]}
+                    />
                   </div>
                   {contestSim && (
-                    <div style={{ background:'rgba(245,158,11,0.10)', border:'1px solid rgba(245,158,11,0.22)', borderRadius:10, padding:'8px 10px', display:'flex', flexDirection:'column', gap:4 }}>
-                      {contestSim.hasEstimate
-                        ? <div style={{ fontSize:11, fontWeight:700, color:'#f59e0b' }}>🏆 Симулятор: {contestSim.totalPoints} pts → {contestSim.predictedPlace} место из 10</div>
-                        : <div style={{ fontSize:11, fontWeight:700, color:'#f59e0b' }}>🏆 Симулятор: прогноза нет — не хватает данных по ивентам</div>}
-                      {contestSim.weakEvents.length>0 && <div style={{ fontSize:10, color:'#f59e0b' }}>Слабые: {contestSim.weakEvents.join(', ')} — объём ×1.15 на них</div>}
-                      {!contestSim.hasEstimate && contestSim.noDataNote && <div style={{ fontSize:10, color:'#f59e0b' }}>{contestSim.noDataNote}</div>}
-                      {contestSim.noData.length>0 && <div style={{ fontSize:10, color:'#f59e0b' }}>⚠ Без честной базы (очки не начислены): {contestSim.noData.join(', ')} — задайте свой ПМ по этим ивентам</div>}
-                      <div style={{ fontSize:10, color:'#f59e0b' }}>Оценено ивентов: {contestSim.events.filter(e=>e.hasData).length} из {contestSim.events.length}</div>
+                    <div
+                      style={{
+                        background: 'rgba(245,158,11,0.10)',
+                        border: '1px solid rgba(245,158,11,0.22)',
+                        borderRadius: 10,
+                        padding: '8px 10px',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 4,
+                      }}
+                    >
+                      {contestSim.hasEstimate ? (
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                          🏆 Симулятор: {contestSim.totalPoints} pts → {contestSim.predictedPlace} место из 10
+                        </div>
+                      ) : (
+                        <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                          🏆 Симулятор: прогноза нет — не хватает данных по ивентам
+                        </div>
+                      )}
+                      {contestSim.weakEvents.length > 0 && (
+                        <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                          Слабые: {contestSim.weakEvents.join(', ')} — объём ×1.15 на них
+                        </div>
+                      )}
+                      {!contestSim.hasEstimate && contestSim.noDataNote && (
+                        <div style={{ fontSize: 10, color: '#f59e0b' }}>{contestSim.noDataNote}</div>
+                      )}
+                      {contestSim.noData.length > 0 && (
+                        <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                          ⚠ Без честной базы (очки не начислены): {contestSim.noData.join(', ')} — задайте свой ПМ по
+                          этим ивентам
+                        </div>
+                      )}
+                      <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                        Оценено ивентов: {contestSim.events.filter((e) => e.hasData).length} из{' '}
+                        {contestSim.events.length}
+                      </div>
                     </div>
                   )}
                 </div>
               )}
-              {!contest && <InfoBanner tone="info">Без пакета — план generic. Выбери пресет для PRO-контеста.</InfoBanner>}
+              {!contest && (
+                <InfoBanner tone="info">Без пакета — план generic. Выбери пресет для PRO-контеста.</InfoBanner>
+              )}
             </SectionCard>
           )}
-          <div data-ss="split-list" style={{ display:'flex', flexDirection:'column', gap:8, opacity: cycleId ? 0.45 : 1 }}>
-            <div style={{ fontSize:10, color:'#fff' }}>{cycleId ? 'Сплит перекрыт интернет-циклом (дни/недели из шаблона)' : 'Сплит для параметрического плана'}</div>
-            {STRENGTH_SPORT_PATTERNS.filter(p => p.mode===mode || p.mode==='any').map(p => {
-              const active = patternId ? patternId===p.id : p.id===recommendStrengthSportPattern(mode, days, level).id;
-              const preview = p.schedule.map(s=> s.kind==='тренировка' ? (s.sessionTag||'тренировка').slice(0,4) : 'отд').join(' · ');
+          <div
+            data-ss="split-list"
+            style={{ display: 'flex', flexDirection: 'column', gap: 8, opacity: cycleId ? 0.45 : 1 }}
+          >
+            <div style={{ fontSize: 10, color: '#fff' }}>
+              {cycleId ? 'Сплит перекрыт интернет-циклом (дни/недели из шаблона)' : 'Сплит для параметрического плана'}
+            </div>
+            {STRENGTH_SPORT_PATTERNS.filter((p) => p.mode === mode || p.mode === 'any').map((p) => {
+              const active = patternId
+                ? patternId === p.id
+                : p.id === recommendStrengthSportPattern(mode, days, level).id;
+              const preview = p.schedule
+                .map((s) => (s.kind === 'тренировка' ? (s.sessionTag || 'тренировка').slice(0, 4) : 'отд'))
+                .join(' · ');
               return (
-                <button key={p.id} onClick={()=> setPatternId(p.id)} style={{
-                  textAlign:'left', padding:'12px 14px', borderRadius:14, cursor:'pointer', transition:'all 0.18s ease', minHeight:72,
-                  background: active ? `linear-gradient(180deg, ${modeColor}18, rgba(20,22,28,0.55))` : 'rgba(20,22,28,0.55)',
-                  border: `1px solid ${active ? `${modeColor}55` : 'rgba(255,255,255,0.08)'}`,
-                  borderLeft: `4px solid ${active ? modeColor : 'rgba(255,255,255,0.14)'}`, color:'#fff', fontSize:12,
-                }}>
-                  <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:8 }}><b style={{ fontSize:15, color:'#fff' }}>{p.name}</b><span style={{ fontSize:12, fontWeight:800, color: active? modeColor : '#fff', background: active?`${modeColor}1F`:'rgba(255,255,255,0.06)', padding:'5px 12px', borderRadius:22, border:`1px solid ${active?`${modeColor}33`:'rgba(255,255,255,0.07)'}`}}>{p.sessionsPerRotation}×/нед</span></div>
-                  {active && (<>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:6, lineHeight:1.45 }}>{p.description}</div>
-                  <div style={{ fontSize:12, color:'#fff', marginTop:6, fontFamily:'ui-monospace, monospace', background:'rgba(0,0,0,0.18)', padding:'6px 8px', borderRadius:10, border:'1px solid rgba(255,255,255,0.05)' }}>{preview}</div>
-                  <div style={{ fontSize:12, color:modeColor, fontWeight:800, marginTop:6, display:'flex', alignItems:'center', gap:8 }}><span style={{ width:8, height:8, borderRadius:'50%', background:modeColor, boxShadow:`0 0 10px ${modeColor}`}} /> Выбран — {p.schedule.filter(s=>s.kind==='тренировка').map(s=> s.sessionTag).join(', ')}</div>
-                  </>)}
+                <button
+                  key={p.id}
+                  onClick={() => setPatternId(p.id)}
+                  style={{
+                    textAlign: 'left',
+                    padding: '12px 14px',
+                    borderRadius: 14,
+                    cursor: 'pointer',
+                    transition: 'all 0.18s ease',
+                    minHeight: 72,
+                    background: active
+                      ? `linear-gradient(180deg, ${modeColor}18, rgba(20,22,28,0.55))`
+                      : 'rgba(20,22,28,0.55)',
+                    border: `1px solid ${active ? `${modeColor}55` : 'rgba(255,255,255,0.08)'}`,
+                    borderLeft: `4px solid ${active ? modeColor : 'rgba(255,255,255,0.14)'}`,
+                    color: '#fff',
+                    fontSize: 12,
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <b style={{ fontSize: 15, color: '#fff' }}>{p.name}</b>
+                    <span
+                      style={{
+                        fontSize: 12,
+                        fontWeight: 800,
+                        color: active ? modeColor : '#fff',
+                        background: active ? `${modeColor}1F` : 'rgba(255,255,255,0.06)',
+                        padding: '5px 12px',
+                        borderRadius: 22,
+                        border: `1px solid ${active ? `${modeColor}33` : 'rgba(255,255,255,0.07)'}`,
+                      }}
+                    >
+                      {p.sessionsPerRotation}×/нед
+                    </span>
+                  </div>
+                  {active && (
+                    <>
+                      <div style={{ fontSize: 12, color: '#fff', marginTop: 6, lineHeight: 1.45 }}>{p.description}</div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: '#fff',
+                          marginTop: 6,
+                          fontFamily: 'ui-monospace, monospace',
+                          background: 'rgba(0,0,0,0.18)',
+                          padding: '6px 8px',
+                          borderRadius: 10,
+                          border: '1px solid rgba(255,255,255,0.05)',
+                        }}
+                      >
+                        {preview}
+                      </div>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          color: modeColor,
+                          fontWeight: 800,
+                          marginTop: 6,
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: 8,
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: '50%',
+                            background: modeColor,
+                            boxShadow: `0 0 10px ${modeColor}`,
+                          }}
+                        />{' '}
+                        Выбран —{' '}
+                        {p.schedule
+                          .filter((s) => s.kind === 'тренировка')
+                          .map((s) => s.sessionTag)
+                          .join(', ')}
+                      </div>
+                    </>
+                  )}
                 </button>
               );
             })}
           </div>
-          {mode==='strongman' && (
+          {mode === 'strongman' && (
             <EventCard
               title="Medley превью — до сборки"
               subtitle="Настрой дистанции/cap до генерации — 90с переход, cap 180с в плане"
-              events={medleyPreview.map(e=> ({ id:e.id, label:e.label, distanceM:e.distanceM, timeCapS:e.timeCapS }))}
-              onChange={(id,patch)=> setMedleyPreview(prev=> prev.map(p=> p.id===id ? { ...p, ...patch } : p))}
+              events={medleyPreview.map((e) => ({
+                id: e.id,
+                label: e.label,
+                distanceM: e.distanceM,
+                timeCapS: e.timeCapS,
+              }))}
+              onChange={(id, patch) =>
+                setMedleyPreview((prev) => prev.map((p) => (p.id === id ? { ...p, ...patch } : p)))
+              }
               preview
             />
           )}
-          <button data-ss="build" onClick={build} disabled={building} style={{ ...(mode==='strongman'?BTN_STRONG:BTN_PRIMARY), width:'100%', padding:'18px 22px', fontSize:17, borderRadius:18, opacity: building?0.6:1 }}>✦ Собрать план {cycleId ? `· 📚 ${cycleId} (${cycleMode==='faithful'?'дословно':'adapt'})` : patternId ? `· ${patternId}` : ''}</button>
-          {building && <div role="status" style={{ fontSize:13, fontWeight:700, color:TEXT_2, textAlign:'center', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'10px 12px', borderRadius:12 }}>⏳ {buildStage}</div>}
-          <div data-ss="wizard-nav" style={{ display:'flex', gap:8 }}>
-            <button onClick={() => setStep('outside')} style={{ ...BTN, flex:1 }}>← Назад</button>
+          <button
+            data-ss="build"
+            onClick={build}
+            disabled={building}
+            style={{
+              ...(mode === 'strongman' ? BTN_STRONG : BTN_PRIMARY),
+              width: '100%',
+              padding: '18px 22px',
+              fontSize: 17,
+              borderRadius: 18,
+              opacity: building ? 0.6 : 1,
+            }}
+          >
+            ✦ Собрать план{' '}
+            {cycleId
+              ? `· 📚 ${cycleId} (${cycleMode === 'faithful' ? 'дословно' : 'adapt'})`
+              : patternId
+                ? `· ${patternId}`
+                : ''}
+          </button>
+          {building && (
+            <div
+              role="status"
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: TEXT_2,
+                textAlign: 'center',
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.07)',
+                padding: '10px 12px',
+                borderRadius: 12,
+              }}
+            >
+              ⏳ {buildStage}
+            </div>
+          )}
+          <div data-ss="wizard-nav" style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => setStep('outside')} style={{ ...BTN, flex: 1 }}>
+              ← Назад
+            </button>
           </div>
         </div>
       )}
 
       {step === 'quality' && (
         <div className="ss-pane" data-pane="quality" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <SectionCard icon="🎯" title="Слабые точки" subtitle="Объём ×1.15 на выбранные зоны" summary={weakPoints.length ? `Выбрано: ${weakPoints.length}/2` : 'не выбраны — план сбалансирован'} status={weakPoints.length ? 'ok' : undefined}>
-            <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-              {Object.entries(WL_WEAKPOINT_LABELS).slice(0,8).map(([k,label])=> (
-                <ChipToggle key={k} active={weakPoints.includes(k)} onClick={()=> setWeakPoints(s=> s.includes(k)? s.filter(x=>x!==k): s.length>=2?s:[...s,k])}>{label}</ChipToggle>
-              ))}
+          <SectionCard
+            icon="🎯"
+            title="Слабые точки"
+            subtitle="Объём ×1.15 на выбранные зоны"
+            summary={weakPoints.length ? `Выбрано: ${weakPoints.length}/2` : 'не выбраны — план сбалансирован'}
+            status={weakPoints.length ? 'ok' : undefined}
+          >
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {Object.entries(WL_WEAKPOINT_LABELS)
+                .slice(0, 8)
+                .map(([k, label]) => (
+                  <ChipToggle
+                    key={k}
+                    active={weakPoints.includes(k)}
+                    onClick={() =>
+                      setWeakPoints((s) => (s.includes(k) ? s.filter((x) => x !== k) : s.length >= 2 ? s : [...s, k]))
+                    }
+                  >
+                    {label}
+                  </ChipToggle>
+                ))}
             </div>
-            {diagnosticLevel ? <InfoBanner tone={diagnosticLevel==='critical'?'warn':'info'}>Уровень диагностики из хаба: <Highlight>{diagnosticLevel}</Highlight>{diagnosticLevel==='critical' ? ' — объём ×0.85, RIR+1 на сборке' : ''}</InfoBanner> : <InfoBanner tone="info">Диагностика не подключена — инъекции коррекций выключены, план параметрический.</InfoBanner>}
-            {acwr && <InfoBanner tone={acwr.zone==='dangerous'?'warn': acwr.zone==='caution'?'warn':'info'}><Highlight color={acwr.zone==='dangerous'?'#ff3b30':acwr.zone==='caution'?'#ff9f0a':'#30d158'}>ACWR {acwr.ratio}</Highlight> · {ruLabel(ZONE_RU, acwr.zone)}</InfoBanner>}
-            {contestSim && mode==='strongman' && (
-              <div style={{ background:'rgba(245,158,11,0.10)', border:'1px solid rgba(245,158,11,0.22)', borderRadius:10, padding:'8px 10px', display:'flex', flexDirection:'column', gap:4 }}>
-                {contestSim.hasEstimate
-                  ? <div style={{ fontSize:11, fontWeight:700, color:'#f59e0b' }}>🏆 Симулятор: {contestSim.totalPoints} pts → прогноз {contestSim.predictedPlace} место из 10</div>
-                  : <div style={{ fontSize:11, fontWeight:700, color:'#f59e0b' }}>🏆 Симулятор: прогноза нет — не хватает данных по ивентам</div>}
-                {contestSim.weakEvents.length>0 && <div style={{ fontSize:10, color:'#f59e0b' }}>Слабые: {contestSim.weakEvents.join(', ')} — объём ×1.15 на них</div>}
-                {!contestSim.hasEstimate && contestSim.noDataNote && <div style={{ fontSize:10, color:'#f59e0b' }}>{contestSim.noDataNote}</div>}
-                {contestSim.noData.length>0 && <div style={{ fontSize:10, color:'#f59e0b' }}>⚠ Без честной базы (очки не начислены): {contestSim.noData.join(', ')} — задайте свой ПМ по этим ивентам</div>}
-                <div style={{ fontSize:10, color:'#f59e0b' }}>Оценено ивентов: {contestSim.events.filter(e=>e.hasData).length} из {contestSim.events.length}</div>
+            {diagnosticLevel ? (
+              <InfoBanner tone={diagnosticLevel === 'critical' ? 'warn' : 'info'}>
+                Уровень диагностики из хаба: <Highlight>{diagnosticLevel}</Highlight>
+                {diagnosticLevel === 'critical' ? ' — объём ×0.85, RIR+1 на сборке' : ''}
+              </InfoBanner>
+            ) : (
+              <InfoBanner tone="info">
+                Диагностика не подключена — инъекции коррекций выключены, план параметрический.
+              </InfoBanner>
+            )}
+            {acwr && (
+              <InfoBanner tone={acwr.zone === 'dangerous' ? 'warn' : acwr.zone === 'caution' ? 'warn' : 'info'}>
+                <Highlight
+                  color={acwr.zone === 'dangerous' ? '#ff3b30' : acwr.zone === 'caution' ? '#ff9f0a' : '#30d158'}
+                >
+                  ACWR {acwr.ratio}
+                </Highlight>{' '}
+                · {ruLabel(ZONE_RU, acwr.zone)}
+              </InfoBanner>
+            )}
+            {contestSim && mode === 'strongman' && (
+              <div
+                style={{
+                  background: 'rgba(245,158,11,0.10)',
+                  border: '1px solid rgba(245,158,11,0.22)',
+                  borderRadius: 10,
+                  padding: '8px 10px',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                }}
+              >
+                {contestSim.hasEstimate ? (
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                    🏆 Симулятор: {contestSim.totalPoints} pts → прогноз {contestSim.predictedPlace} место из 10
+                  </div>
+                ) : (
+                  <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b' }}>
+                    🏆 Симулятор: прогноза нет — не хватает данных по ивентам
+                  </div>
+                )}
+                {contestSim.weakEvents.length > 0 && (
+                  <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                    Слабые: {contestSim.weakEvents.join(', ')} — объём ×1.15 на них
+                  </div>
+                )}
+                {!contestSim.hasEstimate && contestSim.noDataNote && (
+                  <div style={{ fontSize: 10, color: '#f59e0b' }}>{contestSim.noDataNote}</div>
+                )}
+                {contestSim.noData.length > 0 && (
+                  <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                    ⚠ Без честной базы (очки не начислены): {contestSim.noData.join(', ')} — задайте свой ПМ по этим
+                    ивентам
+                  </div>
+                )}
+                <div style={{ fontSize: 10, color: '#f59e0b' }}>
+                  Оценено ивентов: {contestSim.events.filter((e) => e.hasData).length} из {contestSim.events.length}
+                </div>
               </div>
             )}
           </SectionCard>
 
-          <SectionCard icon="📋" title="Чек-ин недели" subtitle="Усталость · хват · спина · сон · аппетит (MyStrengthBook)" collapsible defaultOpen={false} summary={(() => { try { const s = scoreCheckin(checkin); return `${s.score}/5${s.suggestDeload ? ' · делод?' : ''}`; } catch { return ''; } })()}>
-            {((['eventFatigue','grip','back','sleep','appetite'] as const).map(k => (
-              <Field key={k} label={k==='eventFatigue'?'Усталость event-дня':k==='grip'?'Хват':k==='back'?'Поясница':k==='sleep'?'Сон':'Аппетит'} hint={`${checkin[k]}/5`}><div style={{ display:'flex', alignItems:'center', gap:8 }}><input type="range" min={1} max={5} step={1} value={checkin[k]} onChange={e=> setCheckin(s=> ({...s, [k]: Number(e.target.value)}))} style={{ flex:1 }} /><Highlight color={checkin[k]<=2?'#ff3b30':checkin[k]<=3?'#ff9f0a':'#30d158'}>{checkin[k]}</Highlight></div></Field>
-            )) as any)}
-            {(() => { try {
-              const s = scoreCheckin(checkin);
-              return s.suggestDeload
-                ? <InfoBanner tone="warn">Скор {s.score}/5 — делоды 4/7/11 включатся на следующей сборке (сохрани чек-ин) <button onClick={()=> { setAutoDeload(true); setMsg('✦ Делоды 4/7/11 включены'); setTimeout(()=>setMsg(''),2200); }} style={{ ...BTN_SMALL, marginLeft:6 }}>Включить сейчас</button></InfoBanner>
-                : <InfoBanner tone="info">Скор {s.score}/5 — восстановление в норме.</InfoBanner>;
-            } catch { return null; } })()}
-            <button onClick={()=> { try { saveCheckins(pushCheckin(loadCheckins(), checkin)); setMsg('✦ Чек-ин сохранён'); setTimeout(()=>setMsg(''),1800); } catch {} }} style={BTN_SMALL}>💾 Сохранить чек-ин</button>
+          <SectionCard
+            icon="📋"
+            title="Чек-ин недели"
+            subtitle="Усталость · хват · спина · сон · аппетит (MyStrengthBook)"
+            collapsible
+            defaultOpen={false}
+            summary={(() => {
+              try {
+                const s = scoreCheckin(checkin);
+                return `${s.score}/5${s.suggestDeload ? ' · делод?' : ''}`;
+              } catch {
+                return '';
+              }
+            })()}
+          >
+            {
+              (['eventFatigue', 'grip', 'back', 'sleep', 'appetite'] as const).map((k) => (
+                <Field
+                  key={k}
+                  label={
+                    k === 'eventFatigue'
+                      ? 'Усталость event-дня'
+                      : k === 'grip'
+                        ? 'Хват'
+                        : k === 'back'
+                          ? 'Поясница'
+                          : k === 'sleep'
+                            ? 'Сон'
+                            : 'Аппетит'
+                  }
+                  hint={`${checkin[k]}/5`}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <input
+                      type="range"
+                      min={1}
+                      max={5}
+                      step={1}
+                      value={checkin[k]}
+                      onChange={(e) => setCheckin((s) => ({ ...s, [k]: Number(e.target.value) }))}
+                      style={{ flex: 1 }}
+                    />
+                    <Highlight color={checkin[k] <= 2 ? '#ff3b30' : checkin[k] <= 3 ? '#ff9f0a' : '#30d158'}>
+                      {checkin[k]}
+                    </Highlight>
+                  </div>
+                </Field>
+              )) as any
+            }
+            {(() => {
+              try {
+                const s = scoreCheckin(checkin);
+                return s.suggestDeload ? (
+                  <InfoBanner tone="warn">
+                    Скор {s.score}/5 — делоды 4/7/11 включатся на следующей сборке (сохрани чек-ин){' '}
+                    <button
+                      onClick={() => {
+                        setAutoDeload(true);
+                        setMsg('✦ Делоды 4/7/11 включены');
+                        setTimeout(() => setMsg(''), 2200);
+                      }}
+                      style={{ ...BTN_SMALL, marginLeft: 6 }}
+                    >
+                      Включить сейчас
+                    </button>
+                  </InfoBanner>
+                ) : (
+                  <InfoBanner tone="info">Скор {s.score}/5 — восстановление в норме.</InfoBanner>
+                );
+              } catch {
+                return null;
+              }
+            })()}
+            <button
+              onClick={() => {
+                try {
+                  saveCheckins(pushCheckin(loadCheckins(), checkin));
+                  setMsg('✦ Чек-ин сохранён');
+                  setTimeout(() => setMsg(''), 1800);
+                } catch {}
+              }}
+              style={BTN_SMALL}
+            >
+              💾 Сохранить чек-ин
+            </button>
           </SectionCard>
 
-          <SectionCard icon="🛡️" title="Оборудование и здоровье" subtitle="Ограничения фильтруют пул и темп" collapsible defaultOpen={false} summary={injuries.length ? `Травмы: ${injuries.length}` : equipment.length ? `Инвентарь: ${equipment.length}` : 'всё доступно'} status={injuries.length ? 'warn' : (equipment.length || mobility.length) ? 'ok' : undefined}>
+          <SectionCard
+            icon="🛡️"
+            title="Оборудование и здоровье"
+            subtitle="Ограничения фильтруют пул и темп"
+            collapsible
+            defaultOpen={false}
+            summary={
+              injuries.length
+                ? `Травмы: ${injuries.length}`
+                : equipment.length
+                  ? `Инвентарь: ${equipment.length}`
+                  : 'всё доступно'
+            }
+            status={injuries.length ? 'warn' : equipment.length || mobility.length ? 'ok' : undefined}
+          >
             <GroupHeading icon="🏋️" text="Доступное оборудование" desc="Пусто — доступно всё; выбор фильтрует пул" />
-            <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-              {(['barbell','dumbbell','machine','cable','other'] as const).map(eq => (
-                <ChipToggle key={eq} active={equipment.includes(eq)} onClick={()=> setEquipment(s=> s.includes(eq)? s.filter(x=>x!==eq): [...s,eq])}>{(EQUIP_RU as any)[eq] || eq}</ChipToggle>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {(['barbell', 'dumbbell', 'machine', 'cable', 'other'] as const).map((eq) => (
+                <ChipToggle
+                  key={eq}
+                  active={equipment.includes(eq)}
+                  onClick={() => setEquipment((s) => (s.includes(eq) ? s.filter((x) => x !== eq) : [...s, eq]))}
+                >
+                  {(EQUIP_RU as any)[eq] || eq}
+                </ChipToggle>
               ))}
             </div>
             <Divider />
             <GroupHeading icon="🩹" text="Травмы — щадящий режим" desc="Снижает вес ×0.6 и RIR+1, прячет осевые" />
-            <div style={{ display:'flex', gap:8, alignItems:'center', flexWrap:'wrap' }}>
-              <input value={injInput} onChange={e=> setInjInput(e.target.value)} placeholder="напр.: колено, плечо" style={{ ...INPUT, flex:1, minWidth:160 }} />
-              <button onClick={() => { const parts = injInput.split(',').map(s=> s.trim()).filter(Boolean); setInjuries(parts.map(p=> ({ location: p, type: 'joint' }))); setMsg(parts.length? '✦ Травмы применены':'Список очищен'); setTimeout(()=>setMsg(''),1800); }} style={BTN_SMALL}>Применить</button>
+            <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+              <input
+                value={injInput}
+                onChange={(e) => setInjInput(e.target.value)}
+                placeholder="напр.: колено, плечо"
+                style={{ ...INPUT, flex: 1, minWidth: 160 }}
+              />
+              <button
+                onClick={() => {
+                  const parts = injInput
+                    .split(',')
+                    .map((s) => s.trim())
+                    .filter(Boolean);
+                  setInjuries(parts.map((p) => ({ location: p, type: 'joint' })));
+                  setMsg(parts.length ? '✦ Травмы применены' : 'Список очищен');
+                  setTimeout(() => setMsg(''), 1800);
+                }}
+                style={BTN_SMALL}
+              >
+                Применить
+              </button>
             </div>
-            {injuries.length>0 && <InfoBanner tone="warn"><Highlight color="#ff9f0a">Щадящий</Highlight>: {injuries.map((j:any)=> j.location).join(', ')} — вес ×0.6–0.7, RIR+1</InfoBanner>}
+            {injuries.length > 0 && (
+              <InfoBanner tone="warn">
+                <Highlight color="#ff9f0a">Щадящий</Highlight>: {injuries.map((j: any) => j.location).join(', ')} — вес
+                ×0.6–0.7, RIR+1
+              </InfoBanner>
+            )}
             <Divider />
             <GroupHeading icon="🤸" text="Мобильность" desc="Фильтрует глубокие амплитуды" />
-            <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-              {(['shoulder','hip','knee','ankle','wrist','lower_back'] as const).map(m => (
-                <ChipToggle key={m} active={mobility.includes(m)} onClick={()=> setMobility(s=> s.includes(m)? s.filter(x=> x!==m): [...s,m])}>{(MOBILITY_RU as any)[m]}</ChipToggle>
+            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+              {(['shoulder', 'hip', 'knee', 'ankle', 'wrist', 'lower_back'] as const).map((m) => (
+                <ChipToggle
+                  key={m}
+                  active={mobility.includes(m)}
+                  onClick={() => setMobility((s) => (s.includes(m) ? s.filter((x) => x !== m) : [...s, m]))}
+                >
+                  {(MOBILITY_RU as any)[m]}
+                </ChipToggle>
               ))}
             </div>
           </SectionCard>
@@ -1356,110 +3686,386 @@ export const StrengthSportConstructor: React.FC = () => {
         <div className="ss-pane" data-pane="export" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           {!plan && !annual && (
             <>
-            <SectionCard icon="📤" title="Пока пусто" subtitle="Соберите план — откроются файлы, печать и год">
-              <div style={{ fontSize:14, color:'#fff', textAlign:'center', lineHeight:1.55 }}>Выдача строится после сборки плана на шаге «5 План».</div>
-            </SectionCard>
-            {renderNavRow('quality', null)}
+              <SectionCard icon="📤" title="Пока пусто" subtitle="Соберите план — откроются файлы, печать и год">
+                <div style={{ fontSize: 14, color: '#fff', textAlign: 'center', lineHeight: 1.55 }}>
+                  Выдача строится после сборки плана на шаге «5 План».
+                </div>
+              </SectionCard>
+              {renderNavRow('quality', null)}
             </>
           )}
           {(plan || annual) && (
             <>
-            <SectionCard icon="📤" title="Экспорт и шаринг" subtitle={plan ? `${plan.weeks}нед · ${plan.patternId}` : `${(annual as any)?.totalWeeks ?? 0}нед год`} summary={qualitySummary}>
-              {plan && (
-                <>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px,1fr))', gap:8 }}>
-                    <button onClick={() => { const txt = buildStrengthSportReport(plan); navigator.clipboard?.writeText(txt); setMsg('Скопировано'); setTimeout(()=>setMsg(''),1800); }} style={BTN}>⎙ Копировать</button>
-                    <button onClick={() => { const html = buildStrengthPrintHtml(plan); const w = window.open('', '_blank'); if (w) { w.document.write(html); w.document.close(); w.print(); } setMsg('Печать'); }} style={BTN}>🖨 Печать</button>
-                    <button onClick={()=> { const d=shareStrengthDigest(plan); navigator.clipboard?.writeText(d); setMsg('Дайджест'); }} style={BTN}>📋 Дайджест</button>
-                  </div>
-                  <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(140px,1fr))', gap:8 }}>
-                    <button onClick={() => { downloadStrengthCsv(plan); setMsg('CSV'); }} style={BTN}>📊 CSV</button>
-                    <button onClick={() => { downloadStrengthXlsx(plan); setMsg('XLS'); }} style={{ ...BTN, background:'rgba(48,209,88,0.12)', color:'#30d158', border:'0.5px solid rgba(48,209,88,0.20)' }}>📗 XLSX</button>
-                    <button onClick={() => { downloadStrengthIcs(plan, (plan as any).inputSnapshot?.startDate); setMsg('ICS'); }} style={BTN}>📅 План .ics</button>
-                    <button onClick={() => { try { syncStrengthSportToCloud(); setMsg('☁ Синхронизация запущена'); } catch { setMsg('☁ Недоступно вне TG'); } setTimeout(()=>setMsg(''),1800); }} style={BTN}>☁ В облако</button>
-                    <button onClick={exportToUserProgram} style={BTN_PRIMARY}>✦ В программу</button>
-                  </div>
-                  <Divider />
-                </>
-              )}
-              <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-                <button onClick={handleBuildAnnualFromCycles} style={{ ...BTN_SMALL, background:'linear-gradient(135deg, #0A84FF, #30D158)', color:'#fff', border:'none' }}>📚 Год из циклов ({annualCycleSel?.length || 3})</button>
-                <button onClick={handleBuildSeason} style={{ ...BTN_SMALL, background:'linear-gradient(135deg, #f59e0b, #ef4444)', color:'#fff', border:'none' }}>✦ Сезон 2 пика</button>
-              </div>
-              {annual && <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}><span style={{ fontSize:12, fontWeight:700, color:'#fff' }}>Год: {annual.totalWeeks}нед · {annual.blocks.length} блоков</span></div>}
-              <SectionCard id="ss-season-pro" icon="🧭" title="Профессиональный сезон ТА/стронг" subtitle="Фазы → циклы: GPP → база → наращивание → пик → тейпер → переход" accent={!!seasonPlan} collapsible defaultOpen={false} status={seasonPlan ? (validateSeasonPeriodization(seasonPlan).warnings.length ? 'warn' : 'ok') : undefined} summary={seasonPlan ? `${ruCount(seasonPlan.blocks.length, RU_BLOCKS)} · ${seasonPlan.totalWeeks} нед · ${seasonPlan.presetLabel}` : 'подбор блоков под цель, уровень и дату старта'}>
-                <div data-ss="season-pro">
-                  <StrengthPopupSelect label="Пресет сезона" value={seasonPresetId} onChange={v => { setSeasonPresetId(v); setSeasonPlan(null); try { clearSeasonPlan(); } catch { /* noop */ } }} strong={mode==='strongman'} options={[
-                    { id: '', label: 'Авто (по цели и старту)', desc: 'планировщик выберет сам' },
-                    ...seasonPresetsFor(mode).map(p => ({ id: p.id, label: p.label, desc: p.desc })),
-                  ]} />
-                  <div style={{ display:'flex', gap:8, flexWrap:'wrap', marginTop:8 }}>
-                    <button data-ss="season-recommend" onClick={handleRecommendSeason} style={{ ...BTN, flex:1, minWidth:150 }}>🧭 Рассчитать сезон</button>
-                    <button data-ss="season-build" onClick={handleBuildSeasonPro} style={{ ...(mode==='strongman'?BTN_STRONG:BTN_PRIMARY), flex:1.2, minWidth:150 }}>✦ Собрать сезон</button>
-                  </div>
-                  {seasonPlan?.inputSig && seasonSigNow && seasonPlan.inputSig !== seasonSigNow && (
-                    <div data-ss="season-stale" role="status" style={{ marginTop:8, fontSize:11.5, fontWeight:700, color:'#fff', background:'rgba(245,158,11,0.10)', border:'1px solid rgba(245,158,11,0.28)', borderRadius:10, padding:'8px 10px', lineHeight:1.45 }}>
-                      🔁 Параметры изменились после расчёта — нажмите «Рассчитать сезон», чтобы обновить.
+              <SectionCard
+                icon="📤"
+                title="Экспорт и шаринг"
+                subtitle={plan ? `${plan.weeks}нед · ${plan.patternId}` : `${(annual as any)?.totalWeeks ?? 0}нед год`}
+                summary={qualitySummary}
+              >
+                {plan && (
+                  <>
+                    <div
+                      style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 8 }}
+                    >
+                      <button
+                        onClick={() => {
+                          const txt = buildStrengthSportReport(plan);
+                          navigator.clipboard?.writeText(txt);
+                          setMsg('Скопировано');
+                          setTimeout(() => setMsg(''), 1800);
+                        }}
+                        style={BTN}
+                      >
+                        ⎙ Копировать
+                      </button>
+                      <button
+                        onClick={() => {
+                          const html = buildStrengthPrintHtml(plan);
+                          const w = window.open('', '_blank');
+                          if (w) {
+                            w.document.write(html);
+                            w.document.close();
+                            w.print();
+                          }
+                          setMsg('Печать');
+                        }}
+                        style={BTN}
+                      >
+                        🖨 Печать
+                      </button>
+                      <button
+                        onClick={() => {
+                          const d = shareStrengthDigest(plan);
+                          navigator.clipboard?.writeText(d);
+                          setMsg('Дайджест');
+                        }}
+                        style={BTN}
+                      >
+                        📋 Дайджест
+                      </button>
                     </div>
-                  )}
-                  {seasonPlan && (
-                    <div style={{ display:'flex', flexDirection:'column', gap:6, marginTop:10 }}>
-                      <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                        {seasonPlan.blocks.map((b, i) => {
-                          const ph = SEASON_PHASE_META[b.phase];
-                          return (
-                            <span key={`${b.cycleId}_${i}`} data-ss="season-block" title={`${b.title} · ${b.note}`} style={{ fontSize:10, fontWeight:700, padding:'4px 8px', borderRadius:9, background:`${ph.color}1f`, border:`1px solid ${ph.color}55`, color:'#fff', fontVariantNumeric:'tabular-nums' }}>
-                              {ph.short}·{b.weeks}н
-                            </span>
-                          );
-                        })}
-                      </div>
-                      <div style={{ display:'flex', flexDirection:'column', gap:4 }}>
-                        {seasonSummaryLines(seasonPlan).map((line, i) => {
-                          const b = seasonPlan.blocks[i];
-                          const ph = b ? SEASON_PHASE_META[b.phase] : null;
-                          return (
-                            <div key={i} style={{ fontSize:11, color:'#fff', lineHeight:1.45, borderLeft:`3px solid ${ph?.color || 'rgba(255,255,255,0.2)'}`, paddingLeft:8, display:'flex', gap:6, alignItems:'center', flexWrap:'wrap' }}>
-                              <span style={{ flex:1, minWidth:160 }}>{line}{b?.note && <span style={{ opacity:0.85 }}> · {b.note}</span>}</span>
-                              {seasonAnnual?.blocks?.[i]?.plan && (
-                                <button data-ss="season-open" onClick={() => handleOpenSeasonBlock(i)} style={{ ...BTN_SMALL, minHeight:34, padding:'6px 10px', fontSize:11, flex:'none' }}>📥 Открыть</button>
-                              )}
-                            </div>
-                          );
-                        })}
-                      </div>
-                      {/* Таймлайн: неделя = ячейка, цвет = фаза (Gantt) */}
-                      <div data-ss="season-timeline" style={{ display:'flex', flexWrap:'wrap', gap:3 }}>
-                        {seasonPlanWeekCells(seasonPlan).map(c => (
-                          <span key={c.week} data-ss="season-week" data-phase={c.phase} title={`Нед ${c.week} · ${c.phaseLabel} — ${c.title}`}
-                            style={{ fontSize:9, width:24, height:24, display:'inline-flex', alignItems:'center', justifyContent:'center', borderRadius:7, background:`${c.color}26`, border:`1px solid ${c.color}66`, color:'#fff', fontWeight: c.blockStart ? 800 : 600, fontVariantNumeric:'tabular-nums' }}>
-                            {c.week}
-                          </span>
-                        ))}
-                      </div>
-                      <div style={{ display:'flex', gap:6, flexWrap:'wrap' }}>
-                        <button data-ss="season-copy" onClick={handleCopySeason} style={{ ...BTN_SMALL, flex:1, minWidth:120 }}>⎙ Копировать</button>
-                        <button data-ss="season-print" onClick={handlePrintSeason} style={{ ...BTN_SMALL, flex:1, minWidth:120 }}>🖨 Печать</button>
-                        <button data-ss="season-ics" onClick={handleSeasonIcs} style={{ ...BTN_SMALL, flex:1, minWidth:120 }}>📅 .ics</button>
-                        <button data-ss="season-clear" onClick={() => { setSeasonPlan(null); setSeasonPresetId(''); try { clearSeasonPlan(); } catch { /* noop */ } setMsg('Сезон сброшен'); setTimeout(()=>setMsg(''), 1600); }} style={{ ...BTN_SMALL, flex:0.7, minWidth:90 }}>✕ Сброс</button>
-                      </div>
-                      {seasonPlan.rationale.length > 0 && (
-                        <div style={{ fontSize:10.5, color:'#fff', background:'rgba(255,255,255,0.03)', padding:'7px 9px', borderRadius:9, border:'0.5px solid rgba(255,255,255,0.06)', lineHeight:1.5 }}>
-                          {seasonPlan.rationale.join(' · ')}
-                        </div>
-                      )}
-                      {seasonPlan.warnings.length > 0 && (
-                        <InfoBanner tone="warn">{seasonPlan.warnings.join(' · ')}</InfoBanner>
-                      )}
-                      {validateSeasonPeriodization(seasonPlan).warnings.length > 0 && (
-                        <InfoBanner tone="info">🧪 Методика: {validateSeasonPeriodization(seasonPlan).warnings.join(' · ')}</InfoBanner>
-                      )}
+                    <div
+                      style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 8 }}
+                    >
+                      <button
+                        onClick={() => {
+                          downloadStrengthCsv(plan);
+                          setMsg('CSV');
+                        }}
+                        style={BTN}
+                      >
+                        📊 CSV
+                      </button>
+                      <button
+                        onClick={() => {
+                          downloadStrengthXlsx(plan);
+                          setMsg('XLS');
+                        }}
+                        style={{
+                          ...BTN,
+                          background: 'rgba(48,209,88,0.12)',
+                          color: '#30d158',
+                          border: '0.5px solid rgba(48,209,88,0.20)',
+                        }}
+                      >
+                        📗 XLSX
+                      </button>
+                      <button
+                        onClick={() => {
+                          downloadStrengthIcs(plan, (plan as any).inputSnapshot?.startDate);
+                          setMsg('ICS');
+                        }}
+                        style={BTN}
+                      >
+                        📅 План .ics
+                      </button>
+                      <button
+                        onClick={() => {
+                          try {
+                            syncStrengthSportToCloud();
+                            setMsg('☁ Синхронизация запущена');
+                          } catch {
+                            setMsg('☁ Недоступно вне TG');
+                          }
+                          setTimeout(() => setMsg(''), 1800);
+                        }}
+                        style={BTN}
+                      >
+                        ☁ В облако
+                      </button>
+                      <button onClick={exportToUserProgram} style={BTN_PRIMARY}>
+                        ✦ В программу
+                      </button>
                     </div>
-                  )}
+                    <Divider />
+                  </>
+                )}
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button
+                    onClick={handleBuildAnnualFromCycles}
+                    style={{
+                      ...BTN_SMALL,
+                      background: 'linear-gradient(135deg, #0A84FF, #30D158)',
+                      color: '#fff',
+                      border: 'none',
+                    }}
+                  >
+                    📚 Год из циклов ({annualCycleSel?.length || 3})
+                  </button>
+                  <button
+                    onClick={handleBuildSeason}
+                    style={{
+                      ...BTN_SMALL,
+                      background: 'linear-gradient(135deg, #f59e0b, #ef4444)',
+                      color: '#fff',
+                      border: 'none',
+                    }}
+                  >
+                    ✦ Сезон 2 пика
+                  </button>
                 </div>
+                {annual && (
+                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+                      Год: {annual.totalWeeks}нед · {annual.blocks.length} блоков
+                    </span>
+                  </div>
+                )}
+                <SectionCard
+                  id="ss-season-pro"
+                  icon="🧭"
+                  title="Профессиональный сезон ТА/стронг"
+                  subtitle="Фазы → циклы: GPP → база → наращивание → пик → тейпер → переход"
+                  accent={!!seasonPlan}
+                  collapsible
+                  defaultOpen={false}
+                  status={
+                    seasonPlan ? (validateSeasonPeriodization(seasonPlan).warnings.length ? 'warn' : 'ok') : undefined
+                  }
+                  summary={
+                    seasonPlan
+                      ? `${ruCount(seasonPlan.blocks.length, RU_BLOCKS)} · ${seasonPlan.totalWeeks} нед · ${seasonPlan.presetLabel}`
+                      : 'подбор блоков под цель, уровень и дату старта'
+                  }
+                >
+                  <div data-ss="season-pro">
+                    <StrengthPopupSelect
+                      label="Пресет сезона"
+                      value={seasonPresetId}
+                      onChange={(v) => {
+                        setSeasonPresetId(v);
+                        setSeasonPlan(null);
+                        try {
+                          clearSeasonPlan();
+                        } catch {
+                          /* noop */
+                        }
+                      }}
+                      strong={mode === 'strongman'}
+                      options={[
+                        { id: '', label: 'Авто (по цели и старту)', desc: 'планировщик выберет сам' },
+                        ...seasonPresetsFor(mode).map((p) => ({ id: p.id, label: p.label, desc: p.desc })),
+                      ]}
+                    />
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+                      <button
+                        data-ss="season-recommend"
+                        onClick={handleRecommendSeason}
+                        style={{ ...BTN, flex: 1, minWidth: 150 }}
+                      >
+                        🧭 Рассчитать сезон
+                      </button>
+                      <button
+                        data-ss="season-build"
+                        onClick={handleBuildSeasonPro}
+                        style={{ ...(mode === 'strongman' ? BTN_STRONG : BTN_PRIMARY), flex: 1.2, minWidth: 150 }}
+                      >
+                        ✦ Собрать сезон
+                      </button>
+                    </div>
+                    {seasonPlan?.inputSig && seasonSigNow && seasonPlan.inputSig !== seasonSigNow && (
+                      <div
+                        data-ss="season-stale"
+                        role="status"
+                        style={{
+                          marginTop: 8,
+                          fontSize: 11.5,
+                          fontWeight: 700,
+                          color: '#fff',
+                          background: 'rgba(245,158,11,0.10)',
+                          border: '1px solid rgba(245,158,11,0.28)',
+                          borderRadius: 10,
+                          padding: '8px 10px',
+                          lineHeight: 1.45,
+                        }}
+                      >
+                        🔁 Параметры изменились после расчёта — нажмите «Рассчитать сезон», чтобы обновить.
+                      </div>
+                    )}
+                    {seasonPlan && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 10 }}>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          {seasonPlan.blocks.map((b, i) => {
+                            const ph = SEASON_PHASE_META[b.phase];
+                            return (
+                              <span
+                                key={`${b.cycleId}_${i}`}
+                                data-ss="season-block"
+                                title={`${b.title} · ${b.note}`}
+                                style={{
+                                  fontSize: 10,
+                                  fontWeight: 700,
+                                  padding: '4px 8px',
+                                  borderRadius: 9,
+                                  background: `${ph.color}1f`,
+                                  border: `1px solid ${ph.color}55`,
+                                  color: '#fff',
+                                  fontVariantNumeric: 'tabular-nums',
+                                }}
+                              >
+                                {ph.short}·{b.weeks}н
+                              </span>
+                            );
+                          })}
+                        </div>
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                          {seasonSummaryLines(seasonPlan).map((line, i) => {
+                            const b = seasonPlan.blocks[i];
+                            const ph = b ? SEASON_PHASE_META[b.phase] : null;
+                            return (
+                              <div
+                                key={i}
+                                style={{
+                                  fontSize: 11,
+                                  color: '#fff',
+                                  lineHeight: 1.45,
+                                  borderLeft: `3px solid ${ph?.color || 'rgba(255,255,255,0.2)'}`,
+                                  paddingLeft: 8,
+                                  display: 'flex',
+                                  gap: 6,
+                                  alignItems: 'center',
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <span style={{ flex: 1, minWidth: 160 }}>
+                                  {line}
+                                  {b?.note && <span style={{ opacity: 0.85 }}> · {b.note}</span>}
+                                </span>
+                                {seasonAnnual?.blocks?.[i]?.plan && (
+                                  <button
+                                    data-ss="season-open"
+                                    onClick={() => handleOpenSeasonBlock(i)}
+                                    style={{
+                                      ...BTN_SMALL,
+                                      minHeight: 34,
+                                      padding: '6px 10px',
+                                      fontSize: 11,
+                                      flex: 'none',
+                                    }}
+                                  >
+                                    📥 Открыть
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                        {/* Таймлайн: неделя = ячейка, цвет = фаза (Gantt) */}
+                        <div data-ss="season-timeline" style={{ display: 'flex', flexWrap: 'wrap', gap: 3 }}>
+                          {seasonPlanWeekCells(seasonPlan).map((c) => (
+                            <span
+                              key={c.week}
+                              data-ss="season-week"
+                              data-phase={c.phase}
+                              title={`Нед ${c.week} · ${c.phaseLabel} — ${c.title}`}
+                              style={{
+                                fontSize: 9,
+                                width: 24,
+                                height: 24,
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                borderRadius: 7,
+                                background: `${c.color}26`,
+                                border: `1px solid ${c.color}66`,
+                                color: '#fff',
+                                fontWeight: c.blockStart ? 800 : 600,
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
+                              {c.week}
+                            </span>
+                          ))}
+                        </div>
+                        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                          <button
+                            data-ss="season-copy"
+                            onClick={handleCopySeason}
+                            style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
+                          >
+                            ⎙ Копировать
+                          </button>
+                          <button
+                            data-ss="season-print"
+                            onClick={handlePrintSeason}
+                            style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
+                          >
+                            🖨 Печать
+                          </button>
+                          <button
+                            data-ss="season-ics"
+                            onClick={handleSeasonIcs}
+                            style={{ ...BTN_SMALL, flex: 1, minWidth: 120 }}
+                          >
+                            📅 .ics
+                          </button>
+                          <button
+                            data-ss="season-clear"
+                            onClick={() => {
+                              setSeasonPlan(null);
+                              setSeasonPresetId('');
+                              try {
+                                clearSeasonPlan();
+                              } catch {
+                                /* noop */
+                              }
+                              setMsg('Сезон сброшен');
+                              setTimeout(() => setMsg(''), 1600);
+                            }}
+                            style={{ ...BTN_SMALL, flex: 0.7, minWidth: 90 }}
+                          >
+                            ✕ Сброс
+                          </button>
+                        </div>
+                        {seasonPlan.rationale.length > 0 && (
+                          <div
+                            style={{
+                              fontSize: 10.5,
+                              color: '#fff',
+                              background: 'rgba(255,255,255,0.03)',
+                              padding: '7px 9px',
+                              borderRadius: 9,
+                              border: '0.5px solid rgba(255,255,255,0.06)',
+                              lineHeight: 1.5,
+                            }}
+                          >
+                            {seasonPlan.rationale.join(' · ')}
+                          </div>
+                        )}
+                        {seasonPlan.warnings.length > 0 && (
+                          <InfoBanner tone="warn">{seasonPlan.warnings.join(' · ')}</InfoBanner>
+                        )}
+                        {validateSeasonPeriodization(seasonPlan).warnings.length > 0 && (
+                          <InfoBanner tone="info">
+                            🧪 Методика: {validateSeasonPeriodization(seasonPlan).warnings.join(' · ')}
+                          </InfoBanner>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </SectionCard>
               </SectionCard>
-            </SectionCard>
-            {renderNavRow('quality', 'plan', 'К плану →')}
+              {renderNavRow('quality', 'plan', 'К плану →')}
             </>
           )}
         </div>
@@ -1467,50 +4073,84 @@ export const StrengthSportConstructor: React.FC = () => {
 
       {step === 'plan' && plan && (
         <>
-        <TaAuditCards plan={plan} />
-        <StrengthSportPlanView
-          plan={plan}
-          mode={mode}
-          modeColor={modeColor}
-          days={days}
-          bodyweight={bodyweight}
-          sex={sex}
-          outside={outside}
-          outsideMetrics={outsideMetrics}
-          expandedWeek={expandedWeek}
-          onToggleWeek={(w) => setExpandedWeek(w)}
-          onUpdateEx={updateEx}
-          onUpdateSet={updateSet}
-          onMoveEx={moveEx}
-          onMedleyChange={handleMedleyChange}
-          annual={annual}
-          onAnnualChange={(ann) => { try { saveAnnualSS(ann); } catch {} setAnnual(ann); }}
-          annualCycleSel={annualCycleSel}
-          onAnnualCycleSel={setAnnualCycleSel}
-          rankedCycles={rankedCycles}
-          msg={msg}
-          setMsg={setMsg}
-          seasonGppWeeks={seasonGppWeeks}
-          setSeasonGppWeeks={setSeasonGppWeeks}
-          seasonTransWeeks={seasonTransWeeks}
-          setSeasonTransWeeks={setSeasonTransWeeks}
-          onExportProgram={exportToUserProgram}
-          onBuildSeason={handleBuildSeason}
-          onBuildAnnualFromCycles={handleBuildAnnualFromCycles}
-        />
-        <TaReferencePanel />
+          <TaAuditCards plan={plan} />
+          <StrengthSportPlanView
+            plan={plan}
+            mode={mode}
+            modeColor={modeColor}
+            days={days}
+            bodyweight={bodyweight}
+            sex={sex}
+            outside={outside}
+            outsideMetrics={outsideMetrics}
+            expandedWeek={expandedWeek}
+            onToggleWeek={(w) => setExpandedWeek(w)}
+            onUpdateEx={updateEx}
+            onUpdateSet={updateSet}
+            onMoveEx={moveEx}
+            onMedleyChange={handleMedleyChange}
+            annual={annual}
+            onAnnualChange={(ann) => {
+              try {
+                saveAnnualSS(ann);
+              } catch {}
+              setAnnual(ann);
+            }}
+            annualCycleSel={annualCycleSel}
+            onAnnualCycleSel={setAnnualCycleSel}
+            rankedCycles={rankedCycles}
+            msg={msg}
+            setMsg={setMsg}
+            seasonGppWeeks={seasonGppWeeks}
+            setSeasonGppWeeks={setSeasonGppWeeks}
+            seasonTransWeeks={seasonTransWeeks}
+            setSeasonTransWeeks={setSeasonTransWeeks}
+            onExportProgram={exportToUserProgram}
+            onBuildSeason={handleBuildSeason}
+            onBuildAnnualFromCycles={handleBuildAnnualFromCycles}
+          />
+          <TaReferencePanel />
         </>
       )}
       {step === 'plan' && plan && renderNavRow('split', 'quality')}
       {step === 'plan' && !plan && (
         <SectionCard icon="📋" title="Плана пока нет" subtitle="Здесь появятся сводка, гант, попытки и недели">
-          <div style={{ textAlign:'center', fontSize:44, lineHeight:1, padding:'8px 0 4px' }} aria-hidden="true">📋</div>
-          <div style={{ fontSize:14, color:TEXT_2, textAlign:'center', lineHeight:1.55 }}>Выбери сплит и нажми «Собрать план» — выдача строится под режим, цель и слабые зоны.</div>
-          <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-            <button onClick={() => setStep('split')} style={{ ...BTN, flex:1 }}>← К сплиту</button>
-            <button data-ss="build" onClick={build} disabled={building} style={{ ...(mode==='strongman'?BTN_STRONG:BTN_PRIMARY), flex:1.4, opacity: building?0.6:1 }}>✦ Собрать план</button>
+          <div style={{ textAlign: 'center', fontSize: 44, lineHeight: 1, padding: '8px 0 4px' }} aria-hidden="true">
+            📋
           </div>
-          {building && <div role="status" style={{ fontSize:13, fontWeight:700, color:TEXT_2, textAlign:'center', background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.07)', padding:'10px 12px', borderRadius:12 }}>⏳ {buildStage}</div>}
+          <div style={{ fontSize: 14, color: TEXT_2, textAlign: 'center', lineHeight: 1.55 }}>
+            Выбери сплит и нажми «Собрать план» — выдача строится под режим, цель и слабые зоны.
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            <button onClick={() => setStep('split')} style={{ ...BTN, flex: 1 }}>
+              ← К сплиту
+            </button>
+            <button
+              data-ss="build"
+              onClick={build}
+              disabled={building}
+              style={{ ...(mode === 'strongman' ? BTN_STRONG : BTN_PRIMARY), flex: 1.4, opacity: building ? 0.6 : 1 }}
+            >
+              ✦ Собрать план
+            </button>
+          </div>
+          {building && (
+            <div
+              role="status"
+              style={{
+                fontSize: 13,
+                fontWeight: 700,
+                color: TEXT_2,
+                textAlign: 'center',
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px solid rgba(255,255,255,0.07)',
+                padding: '10px 12px',
+                borderRadius: 12,
+              }}
+            >
+              ⏳ {buildStage}
+            </div>
+          )}
         </SectionCard>
       )}
     </div>

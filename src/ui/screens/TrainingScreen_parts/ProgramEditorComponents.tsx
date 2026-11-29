@@ -4381,7 +4381,18 @@ const SetEditor: React.FC<{
     }
     del(i);
   };
-  const [weightMode, setWeightMode] = useState<'kg' | 'pct' | 'velocity'>('kg');
+  // Режим веса берём из первого подхода: блок мог быть сохранён в %1RM или VBT,
+  // а локальное 'kg' по умолчанию показывало килограммы и прятало поле процентов.
+  // Если `weightMode` не записан (старые/импортированные блоки) — выводим из полей.
+  const [weightMode, setWeightMode] = useState<'kg' | 'pct' | 'velocity'>(() => {
+    const first = sets[0];
+    const stored = first?.weightMode;
+    if (stored === 'pct' || stored === 'velocity') return stored;
+    if (stored === 'kg') return 'kg';
+    if (first && typeof first.pctOf1RM === 'number') return 'pct';
+    if (first && typeof (first as { velocityMs?: number }).velocityMs === 'number') return 'velocity';
+    return 'kg';
+  });
   const wmKey = (muscle || '').toLowerCase();
   const wm = workMax?.[wmKey] ?? workMax?.[muscle || ''] ?? 0;
   const autoCalcWeight = (setIdx: number, rir: number, reps: number) => {
@@ -4414,7 +4425,10 @@ const SetEditor: React.FC<{
       e.preventDefault();
       const form = (e.target as HTMLElement).closest('.bb-set-editor');
       if (!form) return;
-      const inputs = Array.from(form.querySelectorAll('input, button')) as HTMLElement[];
+      // Скрытые степперы (мобильная сетка их прячет) не должны ловить фокус.
+      const inputs = (Array.from(form.querySelectorAll('input, button')) as HTMLElement[]).filter(
+        (el) => el.offsetParent !== null,
+      );
       const idx = inputs.indexOf(e.target as HTMLElement);
       if (idx >= 0 && idx + 1 < inputs.length) inputs[idx + 1].focus();
     }
@@ -4425,7 +4439,8 @@ const SetEditor: React.FC<{
         <div style={{ flex: 1 }}>
           <div className="editor-kicker">СХЕМА ПОДХОДОВ</div>
           <div className="editor-sets-help">
-            Повторы × RIR @ вес · отдых · техники{sets.some((s) => s.holdSeconds != null) ? ' · холд' : ''}
+            Повторы × RIR @ вес · отдых · техники{sets.some((s) => s.holdSeconds != null) ? ' · холд' : ''} · 0 кг =
+            свой вес
           </div>
         </div>
         {/* PRO-3: удержание (изометрия шеи/кора). UserSet.holdSeconds был в типе
@@ -4535,6 +4550,7 @@ const SetEditor: React.FC<{
       {/* Header таблицы подходов — Excel-like */}
       {sets.length > 0 && (
         <div
+          className="editor-sets-table-head"
           style={{
             display: 'flex',
             alignItems: 'center',
@@ -4615,7 +4631,12 @@ const SetEditor: React.FC<{
             padding: '6px 8px',
           }}
         >
-          <div onKeyDown={handleEnterNext} style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}>
+          <div
+            className="bb-set-row"
+            data-weight-mode={weightMode}
+            onKeyDown={handleEnterNext}
+            style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}
+          >
             <span
               className="editor-set-index"
               style={{
@@ -4628,7 +4649,11 @@ const SetEditor: React.FC<{
             >
               {i + 1}
             </span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <div
+              className="bb-set-field"
+              data-label="Повторы"
+              style={{ display: 'flex', alignItems: 'center', gap: 2 }}
+            >
               <input
                 type="number"
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 42, minHeight: 44, textAlign: 'center' }}
@@ -4642,7 +4667,7 @@ const SetEditor: React.FC<{
                 aria-label={`Повторения подхода ${i + 1}`}
                 inputMode="numeric"
               />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <div className="bb-set-steppers" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <button
                   type="button"
                   onClick={() => {
@@ -4687,8 +4712,10 @@ const SetEditor: React.FC<{
                 </button>
               </div>
             </div>
-            <span style={{ fontSize: 11, color: DIM }}>×</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <span className="bb-set-sep" style={{ fontSize: 11, color: DIM }}>
+              ×
+            </span>
+            <div className="bb-set-field" data-label="RIR" style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
               <input
                 type="number"
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 38, minHeight: 44, textAlign: 'center' }}
@@ -4704,7 +4731,7 @@ const SetEditor: React.FC<{
                 aria-label={`RIR подхода ${i + 1}`}
                 inputMode="numeric"
               />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <div className="bb-set-steppers" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <button
                   type="button"
                   onClick={() => upd(i, { rir: Math.min(5, (s.rir ?? 2) + 1) })}
@@ -4743,9 +4770,15 @@ const SetEditor: React.FC<{
                 </button>
               </div>
             </div>
-            <span style={{ fontSize: 11, color: DIM }}>@</span>
+            <span className="bb-set-sep" style={{ fontSize: 11, color: DIM }}>
+              @
+            </span>
             {weightMode === 'pct' ? (
-              <>
+              <div
+                className="bb-set-field bb-set-field--pct"
+                data-label="%1RM"
+                style={{ display: 'flex', alignItems: 'center', gap: 2 }}
+              >
                 <input
                   type="number"
                   style={{ ...IN, padding: '3px 4px', fontSize: 11, width: 38, minHeight: 44, textAlign: 'center' }}
@@ -4753,15 +4786,26 @@ const SetEditor: React.FC<{
                   onChange={(e) => {
                     const v = parseFloat(e.target.value);
                     if (!isNaN(v))
-                      upd(i, { pctOf1RM: v / 100, weightMode: 'pct', weight: Math.round((wm * v) / 100 / 2.5) * 2.5 });
+                      upd(i, {
+                        pctOf1RM: v / 100,
+                        weightMode: 'pct',
+                        // Без рабочего максимума вес не пересчитываем: иначе 80% от 0
+                        // молча обнуляли сохранённый кг.
+                        ...(wm > 0 ? { weight: Math.round((wm * v) / 100 / 2.5) * 2.5 } : {}),
+                      });
                   }}
                   title="% от 1ПМ"
                   placeholder="%"
+                  aria-label={`Процент от 1ПМ подхода ${i + 1}`}
                 />
                 <span style={{ fontSize: 11, color: DIM }}>%→</span>
-              </>
+              </div>
             ) : weightMode === 'velocity' ? (
-              <>
+              <div
+                className="bb-set-field bb-set-field--pct"
+                data-label="Скорость, м/с"
+                style={{ display: 'flex', alignItems: 'center', gap: 2 }}
+              >
                 <input
                   type="number"
                   step="0.05"
@@ -4773,6 +4817,7 @@ const SetEditor: React.FC<{
                   }}
                   title="скорость м/с (VBT)"
                   placeholder="м/с"
+                  aria-label={`Скорость подхода ${i + 1}`}
                 />
                 <button
                   type="button"
@@ -4789,9 +4834,13 @@ const SetEditor: React.FC<{
                 >
                   VBT→кг
                 </button>
-              </>
+              </div>
             ) : null}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <div
+              className="bb-set-field bb-set-field--weight"
+              data-label="Вес, кг"
+              style={{ display: 'flex', alignItems: 'center', gap: 2 }}
+            >
               <input
                 type="number"
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 46, minHeight: 44, textAlign: 'center' }}
@@ -4801,7 +4850,10 @@ const SetEditor: React.FC<{
                 aria-label={`Вес подхода ${i + 1} в килограммах`}
                 placeholder="кг"
               />
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+              <div
+                className="bb-set-steppers bb-set-steppers--weight"
+                style={{ display: 'flex', flexDirection: 'column', gap: 1 }}
+              >
                 <button
                   type="button"
                   onClick={() => upd(i, { weight: Math.round(((s.weight ?? 0) + 2.5) / 2.5) * 2.5 })}
@@ -4842,6 +4894,7 @@ const SetEditor: React.FC<{
             </div>
             {typeof s.weight === 'number' && s.weight > 20 && (
               <span
+                className="bb-set-plates"
                 title="Блины на сторону (штанга 20кг)"
                 style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', minWidth: 48, textAlign: 'center' }}
               >
@@ -4857,6 +4910,7 @@ const SetEditor: React.FC<{
             )}
             {wm > 0 && typeof s.reps === 'number' && (
               <button
+                className="bb-set-calc"
                 style={{
                   border: 'none',
                   background: 'rgba(0,230,138,0.12)',
@@ -4875,7 +4929,11 @@ const SetEditor: React.FC<{
                 🧮
               </button>
             )}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 2 }}>
+            <div
+              className="bb-set-field bb-set-field--rest"
+              data-label="Отдых, с"
+              style={{ display: 'flex', alignItems: 'center', gap: 2 }}
+            >
               <input
                 type="number"
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 40, minHeight: 44, textAlign: 'center' }}
@@ -4896,16 +4954,19 @@ const SetEditor: React.FC<{
             </div>
             <input
               type="text"
+              className="bb-set-tempo"
               style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 56, minHeight: 44 }}
               value={s.tempo || ''}
               onChange={(e) => upd(i, { tempo: e.target.value })}
               placeholder="2-1-1-0"
               title="Темп (2-1-1-0)"
+              aria-label="Темп"
             />
             {s.holdSeconds != null && (
               <>
                 <input
                   type="number"
+                  className="bb-set-hold"
                   style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 42, minHeight: 44, textAlign: 'center' }}
                   value={s.holdSeconds}
                   min={3}
@@ -4923,6 +4984,7 @@ const SetEditor: React.FC<{
               </>
             )}
             <button
+              className="bb-set-delete"
               style={{
                 border: 'none',
                 background: 'rgba(239,68,68,0.08)',

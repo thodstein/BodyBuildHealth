@@ -17,7 +17,12 @@
  */
 import { describe, it, expect } from 'vitest';
 import {
-  pctForEditedWeight, pctAnchorOf, editedSetPct, isSanePct, PCT_MIN, PCT_MAX,
+  pctForEditedWeight,
+  pctAnchorOf,
+  editedSetPct,
+  isSanePct,
+  PCT_MIN,
+  PCT_MAX,
 } from '../strength-sport-load-edit.engine';
 import { readFileSync } from 'fs';
 
@@ -48,8 +53,8 @@ describe('AUDIT-2026-10 load-edit: относительный пересчёт (
     // ДО фикса цепочка давала base = overheadPress || bench || logPress || 60,
     // т.е. при ПМ жима лёжа 100 и логе 100 кг — «100%», при логе 143 кг — «143%».
     const anchor = { weight: 100, pct: 100 }; // лог реально шёл со 100% своего ПМ
-    expect(pctForEditedWeight(anchor, 110)).toBe(110);   // ровно +10% к своему весу
-    expect(pctForEditedWeight(anchor, 143)).toBe(110);   // кламп вместо «143%» (ломал экспорт)
+    expect(pctForEditedWeight(anchor, 110)).toBe(110); // ровно +10% к своему весу
+    expect(pctForEditedWeight(anchor, 143)).toBe(110); // кламп вместо «143%» (ломал экспорт)
   });
 
   it('акссессуары: мах 25 кг больше не получает «25%» от выдуманной сотни', () => {
@@ -74,8 +79,12 @@ describe('AUDIT-2026-10 load-edit: относительный пересчёт (
   it('якорь пропускает строки без pct / с нереалистичным pct / с нулевым весом', () => {
     expect(pctAnchorOf([{ weight: 100 }, { weight: 100, pct: 0 }])).toBeNull();
     expect(pctAnchorOf([{ weight: 0, pct: 80 }])).toBeNull();
-    expect(pctAnchorOf([{ weight: 100, pct: 20 }, { weight: 140, pct: 85 }]))
-      .toEqual({ weight: 140, pct: 85 });
+    expect(
+      pctAnchorOf([
+        { weight: 100, pct: 20 },
+        { weight: 140, pct: 85 },
+      ]),
+    ).toEqual({ weight: 140, pct: 85 });
     expect(pctAnchorOf(undefined)).toBeNull();
   });
 
@@ -90,9 +99,9 @@ describe('AUDIT-2026-10 load-edit: конструктор использует �
 
   it('цепочка догадок «id → чей максимум» удалена из конструктора', () => {
     // Все маркеры устранённой цепочки (жим лёжа базой для лога, 100 по умолчанию).
-    expect(src).not.toContain("wmAny.snatch || 60");
-    expect(src).not.toContain("wmAny.overheadPress || wmAny.bench || wmAny.logPress || 60");
-    expect(src).not.toContain("let base = 100");
+    expect(src).not.toContain('wmAny.snatch || 60');
+    expect(src).not.toContain('wmAny.overheadPress || wmAny.bench || wmAny.logPress || 60');
+    expect(src).not.toContain('let base = 100');
   });
 
   it('оба пути правки (строка и подход) идут через движок', () => {
@@ -102,12 +111,13 @@ describe('AUDIT-2026-10 load-edit: конструктор использует �
 
   it('отказ экспорта больше не молчаливый', () => {
     // Раньше: `try { saveUserProgram(prog); setMsg(...) } catch {}` — клик без
-    // эффекта и без объяснения (квота/приватный режим выглядят как «ничего не нажалось»).
-    const exp = src.slice(src.indexOf('exportToUserProgram'), src.indexOf('exportToUserProgram') + 1400);
-    expect(exp).toContain('saveUserProgram(prog)');
-    // именно ветка сохранения в библиотеку получила обработку (прочие try/catch
-    // в функции — пред-существующие и к этому дефекту не относятся);
-    expect(exp).toMatch(/setMsg\('✦ Экспортировано в библиотеку'\);[^}]*\} catch \(e\)/);
-    expect(exp).toContain('Экспорт НЕ сохранён');
+    // эффекта и без объяснения. Теперь результат сохранения проверяется явно.
+    // Тело функции стало длиннее (сборка настоящего UserProgram), поэтому режем до конца файла.
+    const start = src.indexOf('exportToUserProgram');
+    expect(start).toBeGreaterThan(-1);
+    const exp = src.slice(start);
+    expect(exp).toContain('trySaveUserProgram(prog)');
+    expect(exp).toMatch(/if \(!saved\.ok\)/);
+    expect(exp).toContain('Не сохранено');
   });
 });

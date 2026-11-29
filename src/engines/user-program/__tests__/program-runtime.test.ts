@@ -179,6 +179,69 @@ describe('buildManualRuntimePayload — ББ', () => {
   });
 });
 
+describe('buildManualRuntimePayload — дни недели и даты', () => {
+  /** ББ-неделя из N сессий с заданным днём недели и рабочими блоками. */
+  function bbWeekWithDays(dayOfWeeks: Array<number | undefined>): UserProgram {
+    const program = bbProgram();
+    const week = program.bb!.weeks[0];
+    week.sessions = dayOfWeeks.map((dow, index) => ({
+      ...(week.sessions[index] ?? week.sessions[0]),
+      id: `s${index + 1}`,
+      dayOfWeek: dow,
+      blocks: [makeBlock(`b${index + 1}`, 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100 }])],
+    }));
+    return program;
+  }
+
+  it('bb: день недели уходит метаданными, но даты дней не эмитятся', () => {
+    // Общий расчёт дня — `pickPlanDayIndex` по якорю и графику профиля; если бы
+    // payload писал `day.date`, календарь и плеер начали бы считать по-разному.
+    const result = expectOk(buildManualRuntimePayload(bbWeekWithDays([0, 2, 4]), { startDate: '2026-01-07' }));
+    const days = result.payload.days;
+
+    expect(days.map((day) => day.dayOfWeek)).toEqual([0, 2, 4]);
+    expect(days.every((day) => day.date === undefined)).toBe(true);
+    expect(result.payload.startDate).toBe('2026-01-07');
+  });
+
+  it('bb без dayOfWeek: день недели не выдумывается, дата не пишется', () => {
+    const result = expectOk(
+      buildManualRuntimePayload(bbWeekWithDays([undefined, undefined, undefined, undefined]), {
+        startDate: '2026-01-05',
+      }),
+    );
+    const days = result.payload.days;
+
+    expect(days.every((day) => day.dayOfWeek === undefined)).toBe(true);
+    expect(days.every((day) => day.date === undefined)).toBe(true);
+  });
+
+  it('custom ПЛ: dayOfWeek дней доходит до payload', () => {
+    const program = createBlank('pl');
+    const week = program.pl!.customWeeks![0];
+    week.days = week.days.slice(0, 2);
+    week.days[0].dayOfWeek = 1;
+    week.days[1].dayOfWeek = 3;
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+
+    expect(result.payload.days.map((day) => day.dayOfWeek)).toEqual([1, 3]);
+    expect(result.payload.days.every((day) => day.date === undefined)).toBe(true);
+  });
+
+  it('LMS cycle-01: дни недели из расписания цикла, даты не пишутся', () => {
+    const program = createBlank('pl');
+    program.pl!.sourceCycleId = 'cycle-01';
+    program.pl!.workMax = { squat: 140, bench: 100, dead: 180 };
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+
+    expect(result.payload.days.length).toBeGreaterThan(0);
+    expect(result.payload.days.every((day) => typeof day.dayOfWeek === 'number')).toBe(true);
+    expect(result.payload.days.every((day) => day.date === undefined)).toBe(true);
+  });
+});
+
 describe('buildManualRuntimePayload — ПЛ', () => {
   it('custom ПЛ: sets разворачиваются, вес = workMax × pct с округлением до 2.5 кг', () => {
     const program = createBlank('pl');

@@ -166,9 +166,24 @@ export function getUserProgram(id: string): UserProgram | null {
   return loadUserPrograms().find((p) => p.meta.id === id) ?? null;
 }
 
-export function saveUserProgram(program: UserProgram, note?: string): UserProgram[] {
+/** Результат сохранения: `ok: false` — запись не легла; `reason` отличает битый
+ *  формат от переполнения хранилища, чтобы UI не врал про «нет места». */
+export interface SaveUserProgramResult {
+  ok: boolean;
+  reason?: 'invalid' | 'storage';
+  programs: UserProgram[];
+}
+
+/**
+ * Сохранить программу и честно сообщить, легла ли запись.
+ *
+ * Раньше `localStorage.setItem` падал в `catch {}`, функция возвращала список,
+ * а экран показывал «✅ Сохранено»: при переполнении хранилища правка терялась
+ * после перезагрузки молча.
+ */
+export function trySaveUserProgram(program: UserProgram, note?: string): SaveUserProgramResult {
   const all = loadUserPrograms();
-  if (!isUserProgramShape(program)) return all;
+  if (!isUserProgramShape(program)) return { ok: false, reason: 'invalid', programs: all };
   const now = new Date().toISOString();
   const rev = note ? { ts: now, note } : undefined;
   const updated: UserProgram = {
@@ -182,13 +197,24 @@ export function saveUserProgram(program: UserProgram, note?: string): UserProgra
   const idx = all.findIndex((p) => p.meta.id === updated.meta.id);
   if (idx >= 0) all[idx] = updated;
   else all.unshift(updated);
-  const capped = all.slice(0, MAX_PROGRAMS);
+  // Потолок 30 — по свежести: `all.slice(0,30)` по порядку массива выбрасывал
+  // программу, открытую на 31-м месте, даже если её только что сохранили.
+  const capped = [...all]
+    .sort((a, b) => String(b.meta.updatedAt || '').localeCompare(String(a.meta.updatedAt || '')))
+    .slice(0, MAX_PROGRAMS);
   try {
     localStorage.setItem(KEY, JSON.stringify(capped));
-  } catch (_e) {
-    /* ignore */
+    return { ok: true, programs: capped };
+  } catch {
+    // Возвращаем ПЕРСИСТЕНТНОЕ состояние: `updated` в `all` уже вставлен, но запись
+    // не легла — отдавать его как «сохранённое» нельзя (этим и лечим ложный успех).
+    return { ok: false, reason: 'storage', programs: loadUserPrograms() };
   }
-  return capped;
+}
+
+/** Совместимый API (многие конструкторы ждут массив). Новый код — `trySaveUserProgram`. */
+export function saveUserProgram(program: UserProgram, note?: string): UserProgram[] {
+  return trySaveUserProgram(program, note).programs;
 }
 
 export function deleteUserProgram(id: string): UserProgram[] {

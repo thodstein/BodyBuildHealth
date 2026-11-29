@@ -6618,9 +6618,9 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
 /* РУЧНОЙ ПЛАНИРОВЩИК — тач-норма 44px (АПК).
    Инлайн-стили рисуют действия дня 28×28, недели — 32×32, а на телефоне это
    промахи вплоть до соседней кнопки удаления. Условие `hover: none` точнее
-   ширины экрана: оно покрывает телефон в ландшафте и планшет, где касание
-   тоже основное, и не раздувает кнопки на десктопе с мышью. */
-@media (hover: none) {
+   ширины экрана, но его не отдают некоторые WebView и стилус-устройства, поэтому
+   добавляем `pointer: coarse` и узкий экран — норма должна работать всегда. */
+@media (hover: none), (pointer: coarse), (max-width: 640px) {
   .manual-constructor--editor .editor-session-actions > button,
   .manual-constructor--editor .editor-week-actions > button,
   .manual-constructor--editor .editor-undo-btn,
@@ -6633,5 +6633,159 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
     min-width: 44px !important;
     min-height: 44px !important;
     font-size: 13px !important;
+  }
+}
+
+/* Строка подхода на телефоне: сетка с явными местами и подписями вместо
+   плоского flex-ряда. Раньше микростeпперы 18×14 при норме 44px превращались
+   в столбики, ✕ растягивалась на всю ширину, а блок «Вес + блины + отдых»
+   распадался на случайные ячейки (390px). */
+@media (max-width: 640px) {
+  .bb-set-editor .editor-sets-table-head {
+    display: none !important;
+  }
+  .bb-set-editor .bb-set-row {
+    display: grid !important;
+    grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
+    /* !important: в компоненте есть <style> с `.bb-block-list .bb-set-editor > div > div
+       { gap: 6px !important }`, который иначе перебивает этот gap. */
+    gap: 6px 8px !important;
+    align-items: end !important;
+  }
+  .bb-set-editor .bb-set-row > * {
+    min-width: 0;
+  }
+  .bb-set-editor .bb-set-sep,
+  .bb-set-editor .bb-set-field--rest > span {
+    display: none !important;
+  }
+  .bb-set-editor .bb-set-field {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 2px !important;
+  }
+  .bb-set-editor .bb-set-field::before {
+    content: attr(data-label);
+    font-size: 9px;
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    color: var(--constructor-muted, rgba(255, 255, 255, 0.5));
+    order: -1;
+  }
+  .bb-set-editor .bb-set-field input {
+    width: 100% !important;
+  }
+  /* Микростeпперы повторов/RIR на телефоне не нужны; у веса оставляем +/−2.5 —
+     это основной способ менять блинный вес одной рукой. */
+  .bb-set-editor .bb-set-steppers {
+    display: none !important;
+  }
+  .bb-set-editor .bb-set-steppers--weight {
+    display: flex !important;
+    flex-direction: row !important;
+    gap: 3px !important;
+  }
+  .bb-set-editor .bb-set-steppers--weight button {
+    flex: 1;
+    width: auto !important;
+    height: auto !important;
+    min-height: 44px !important;
+    font-size: 9px !important;
+  }
+  /* Явные места: иначе авто-раскладка ставила 🧮 в 28px-колонку и он наезжал
+     на поле отдыха, а «с» уезжало отдельной строкой. */
+  .bb-set-editor .editor-set-index {
+    grid-column: 1;
+    grid-row: 1;
+    align-self: center;
+  }
+  .bb-set-editor .bb-set-field[data-label='Повторы'] {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .bb-set-editor .bb-set-field[data-label='RIR'] {
+    grid-column: 3;
+    grid-row: 1;
+  }
+  .bb-set-editor .bb-set-field--weight {
+    grid-column: 1 / span 2;
+    grid-row: 2;
+  }
+  /* %1RM / VBT — в третью колонку второй строки; блины уезжают на свою строку,
+     иначе авто-размещение ставило поле % в 28px-колонку индекса. */
+  .bb-set-editor .bb-set-field--pct {
+    grid-column: 3;
+    grid-row: 2;
+  }
+  .bb-set-editor .bb-set-plates {
+    grid-column: 3;
+    grid-row: 2;
+    align-self: end;
+    min-width: 0 !important;
+    text-align: left;
+  }
+  .bb-set-editor .bb-set-row:not([data-weight-mode='kg']) .bb-set-plates {
+    grid-row: 5;
+  }
+  .bb-set-editor .bb-set-field--rest {
+    grid-column: 1 / span 2;
+    grid-row: 3;
+  }
+  .bb-set-editor .bb-set-calc {
+    grid-column: 3;
+    grid-row: 3;
+    justify-self: end;
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+  }
+  .bb-set-editor .bb-set-tempo {
+    grid-column: 1 / span 2;
+    grid-row: 4;
+    width: 100% !important;
+  }
+  .bb-set-editor .bb-set-delete {
+    grid-column: 3;
+    grid-row: 4;
+    justify-self: end;
+    width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+  }
+  .bb-set-editor .bb-set-hold {
+    grid-column: 1 / span 2;
+    grid-row: 5;
+    width: 100% !important;
+  }
+}
+/* Полноэкранный конструктор: глобальные «синхронизация/язык» (App.tsx) не должны
+   накрывать его шапку (счётчик шага и «✕»). Конструктор живёт в stacking-context
+   своей вкладки, поэтому z-index не помогает — скрываем по факту наличия окна
+   конструктора в дереве и по инлайн-z-index блока (тот же селектор уже использует
+   APK-слой в styles-native.css, класс в App.tsx не нужен). `:has` есть в Chrome
+   105+; на старых WebView поведение прежнее, без регресса. */
+.app:has(.training-constructor) main > div > div[style*='z-index: 1000'] {
+  display: none !important;
+}
+
+/* Карточка сохранённой программы: на телефоне действия уезжают под текст.
+   Раньше колонка действий (Открыть + 4 иконки) занимала 153px из 341, и название
+   «Тест визуала» ломалось на три строки, а «Заполнено… готово» — по буквам. */
+@media (max-width: 560px) {
+  .manual-constructor .manual-prog-row {
+    flex-wrap: wrap;
+    align-items: flex-start;
+  }
+  .manual-constructor .manual-prog-row > div:nth-child(2) {
+    flex: 1 1 calc(100% - 62px);
+  }
+  .manual-constructor .manual-prog-row .manual-prog-actions {
+    flex: 1 1 100%;
+    flex-direction: row !important;
+    align-items: center !important;
+    justify-content: space-between;
+    margin-top: 8px;
   }
 }

@@ -353,7 +353,14 @@ mustContain(
   `aria-current={isActive ? 'step' : undefined}`,
   'planner step aria-current',
 );
-mustContain(COMBAT_SRC + 'CombatConstructor.tsx', 'role="status" aria-live="polite"', 'combat toast live region');
+// Живой регион тоста: атрибуты могут стоять на одной строке или быть разбиты
+// Prettier'ом по строкам — важна пара, а не её форматирование.
+{
+  const combatSrc = readFileSync(join(root, COMBAT_SRC + 'CombatConstructor.tsx'), 'utf8');
+  if (!/role="status"[\s\S]{0,80}?aria-live="polite"/.test(combatSrc)) {
+    fails.push('MISS combat toast live region in src/ui/screens/combat/CombatConstructor.tsx');
+  }
+}
 // …и ни одного нативного <select>/checkbox в боевом UI.
 for (const f of [
   'CombatConstructor.tsx',

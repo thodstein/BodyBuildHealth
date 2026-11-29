@@ -1481,6 +1481,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 alignItems: 'center',
                 gap: 4,
                 fontWeight: 600,
+                flex: '0 0 auto',
+                whiteSpace: 'nowrap',
               }}
             >
               Нед
@@ -1515,12 +1517,23 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 alignItems: 'center',
                 gap: 4,
                 fontWeight: 600,
+                flex: '1 1 150px',
+                minWidth: 0,
+                whiteSpace: 'nowrap',
               }}
             >
               старт
               <input
                 type="date"
-                style={{ ...IN, padding: '3px 4px', fontSize: 11, minHeight: 44, colorScheme: 'dark' }}
+                style={{
+                  ...IN,
+                  padding: '3px 4px',
+                  fontSize: 11,
+                  minHeight: 44,
+                  minWidth: 0,
+                  width: '100%',
+                  colorScheme: 'dark',
+                }}
                 value={execStartDate}
                 onChange={(e) => setExecStartDate(e.target.value)}
                 aria-label="Дата старта опубликованной недели"
@@ -1530,8 +1543,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             <button
               style={{
                 ...BTN_GHOST,
-                padding: '5px 10px',
-                fontSize: 11,
+                // Кнопка — своей строкой во всю ширину: на 390px три контрола в ряд
+                // переносились лесенкой (дата уезжала под подпись).
+                flex: '1 1 100%',
+                padding: '8px 10px',
+                fontSize: 12,
                 minHeight: 44,
                 borderColor:
                   blockingIssues.length > 0 || execWeeks === 0

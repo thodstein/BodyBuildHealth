@@ -10,6 +10,9 @@
  * runtimeDaysToBridgeSessions в TrainingCalendarTab.tsx):
  *   { days, focus, week, track, startDate }
  * `weekNumber` в каждом дне — номер публикуемой недели (подпись плеера/виджета).
+ * `dayOfWeek` (0=Пн…6=Вс) и `date` (локальный ISO `YYYY-MM-DD`) — расписание программы:
+ * календарь ставит явную дату дня выше `startDate`-якоря профиля, поэтому дни
+ * не разъезжаются по чужому графику.
  *
  * НЕ ВЫДУМЫВАЕТ данные:
  *  - строковые повторы без числа → `reps: 0` + исходный текст в `notes`;
@@ -58,6 +61,12 @@ export interface RuntimeExercise {
 export interface RuntimeDay {
   label: string;
   weekNumber: number;
+  /** День недели: 0 = Пн … 6 = Вс. Есть только когда источник его знает
+   *  (`UserSession.dayOfWeek` / `PLDay.dayOfWeek` / расписание LMS); иначе не выдумываем. */
+  dayOfWeek?: number;
+  /** Локальная ISO-дата дня публикуемой недели (`YYYY-MM-DD`). Календарь отдаёт
+   *  ей приоритет над `startDate`-якорем, поэтому график профиля её не перебивает. */
+  date?: string;
   exercises: RuntimeExercise[];
   durationMin?: number;
 }
@@ -165,6 +174,36 @@ function dayLabel(weekNumber: number, name: unknown, index: number): string {
     .trim()
     .slice(0, 28);
   return `Нед ${weekNumber} · ${clean || `День ${index + 1}`}`;
+}
+
+/** День недели 0..6 или null: отсутствующее/битое значение не достраиваем. */
+function validDayOfWeek(value: unknown): number | null {
+  if (value == null) return null;
+  const dow = Number(value);
+  return Number.isInteger(dow) && dow >= 0 && dow <= 6 ? dow : null;
+}
+
+/**
+ * Проставить дням даты опубликованной недели.
+ *
+ * День с известным `dayOfWeek` получает `понедельник + dayOfWeek` — это расписание
+ * программы, а не график профиля. Старт мог прийтись на середину недели: тогда
+ * понедельник оказался бы раньше `startDate`, и календарь сгруппировал бы дни не
+ * по порядку. Поэтому в таком случае сдвигаем ВСЮ неделю на +7 дней. Дни без
+ * `dayOfWeek` идут от `startDate + index`. Даты строго локальные (см. local-date),
+ * без `toISOString()`, чтобы не уехать на сутки.
+ */
+/**
+ * Даты дней НЕ эмитим: календарь читает `day.date` первым, а плеер, виджет и
+ * агенда считают «N-й тренировочный день от `startDate` по графику профиля»
+ * (`pickPlanDayIndex`). Пока это два разных правила, `date` заставил бы их
+ * расходиться — на дефолтной 4-дневной программе при 3-дневном профиле плеер
+ * повторял бы уже сделанные дни. `dayOfWeek` остаётся метаданными недели.
+ * Переход на единое правило («дата → индекс дня») — отдельная задача в
+ * `training-day.engine` с миграцией всех потребителей.
+ */
+function assignDayDates(days: RuntimeDay[], _startDate: string): void {
+  for (const day of days) delete day.date;
 }
 
 function firstRestSec(sets: UserSet[]): number {
@@ -298,6 +337,8 @@ function runtimeDaysFromUserWeek(week: UserWeek, weekNumber: number): RuntimeDay
       weekNumber,
       exercises: runtimeExercisesFromBlocks(session?.blocks ?? []),
     };
+    const dow = validDayOfWeek(session?.dayOfWeek);
+    if (dow != null) day.dayOfWeek = dow;
     const estimated = Number(session?.estimatedMin);
     if (Number.isFinite(estimated) && estimated >= 1 && estimated <= 480) day.durationMin = estimated;
     return day;
@@ -355,11 +396,16 @@ function runtimeDaysFromPlWeek(
   weekNumber: number,
   workMax: PLProgramBody['workMax'] | undefined,
 ): RuntimeDay[] {
-  return (week.days ?? []).map((day, index) => ({
-    label: dayLabel(weekNumber, day?.name, index),
-    weekNumber,
-    exercises: (day?.exercises ?? []).map((exercise) => runtimeExerciseFromPl(exercise, workMax)),
-  }));
+  return (week.days ?? []).map((day, index) => {
+    const runtimeDay: RuntimeDay = {
+      label: dayLabel(weekNumber, day?.name, index),
+      weekNumber,
+      exercises: (day?.exercises ?? []).map((exercise) => runtimeExerciseFromPl(exercise, workMax)),
+    };
+    const dow = validDayOfWeek(day?.dayOfWeek);
+    if (dow != null) runtimeDay.dayOfWeek = dow;
+    return runtimeDay;
+  });
 }
 
 /* ───────────────────────── ПЛ (LMS-цикл) ───────────────────────── */
@@ -376,39 +422,46 @@ function runtimeDaysFromLmsCycle(program: UserProgram, weekNumber: number): Runt
   }
 
   const scheduled = lmsCycleToSchedule(pl.sourceCycleId, pl.workMax ?? {}, dayOfWeekBySession, weekNumber);
-  return scheduled.map((day, index) => ({
-    label: dayLabel(weekNumber, day.label, index),
-    weekNumber,
-    exercises: (day.exercises ?? []).map((entry) => {
-      const name = String(entry.name ?? '').trim();
+  return scheduled.map((day, index) => {
+    // `lmsCycleToSchedule` считает dow как `map[idx] ?? idx` — повторяем ту же логику,
+    // иначе дата дня разойдётся с подписью/расписанием цикла.
+    const dow = validDayOfWeek(dayOfWeekBySession[index] ?? index);
+    const runtimeDay: RuntimeDay = {
+      label: dayLabel(weekNumber, day.label, index),
+      weekNumber,
+      exercises: (day.exercises ?? []).map((entry) => {
+        const name = String(entry.name ?? '').trim();
 
-      const notes: string[] = [];
-      const pushNote = makeNoteSink(notes);
-      const targetSets: RuntimeTargetSet[] = [];
-      for (const set of entry.sets ?? []) {
-        const count = Math.max(1, Math.trunc(Number(set.sets)) || 1);
-        const weightNumber = Number(set.weight);
-        const weight = Number.isFinite(weightNumber) ? Math.max(0, weightNumber) : 0;
-        const reps = Math.max(0, Math.round(Number(set.reps) || 0));
-        const rir = clampRir(set.rir);
-        for (let i = 0; i < count; i += 1) targetSets.push({ weight, reps, rir });
-        const pct = Number(set.pct);
-        if (weight <= 0 && Number.isFinite(pct) && pct > 0) pushNote(`%1RM ${Math.round(pct * 100)}`);
-      }
+        const notes: string[] = [];
+        const pushNote = makeNoteSink(notes);
+        const targetSets: RuntimeTargetSet[] = [];
+        for (const set of entry.sets ?? []) {
+          const count = Math.max(1, Math.trunc(Number(set.sets)) || 1);
+          const weightNumber = Number(set.weight);
+          const weight = Number.isFinite(weightNumber) ? Math.max(0, weightNumber) : 0;
+          const reps = Math.max(0, Math.round(Number(set.reps) || 0));
+          const rir = clampRir(set.rir);
+          for (let i = 0; i < count; i += 1) targetSets.push({ weight, reps, rir });
+          const pct = Number(set.pct);
+          if (weight <= 0 && Number.isFinite(pct) && pct > 0) pushNote(`%1RM ${Math.round(pct * 100)}`);
+        }
 
-      const muscle = String(entry.muscleGroup ?? '');
-      const exercise: RuntimeExercise = {
-        name,
-        muscle,
-        muscleGroup: humanGroup(muscle),
-        notes: notes.join('; '),
-        targetSets,
-        restSec: 0,
-      };
-      if (looksBodyweight(name, targetSets)) exercise.isBodyweight = true;
-      return exercise;
-    }),
-  }));
+        const muscle = String(entry.muscleGroup ?? '');
+        const exercise: RuntimeExercise = {
+          name,
+          muscle,
+          muscleGroup: humanGroup(muscle),
+          notes: notes.join('; '),
+          targetSets,
+          restSec: 0,
+        };
+        if (looksBodyweight(name, targetSets)) exercise.isBodyweight = true;
+        return exercise;
+      }),
+    };
+    if (dow != null) runtimeDay.dayOfWeek = dow;
+    return runtimeDay;
+  });
 }
 
 /* ───────────────────────── Источник недель ───────────────────────── */
@@ -507,6 +560,12 @@ export function buildManualRuntimePayload(
   const hasWork = days.some((day) => day.exercises.some((exercise) => exercise.targetSets.length > 0));
   if (!hasWork) return { ok: false, reason: NO_SETS_REASON };
 
+  const requestedStart = resolveStartDate(opts);
+  // Пока даты не эмитятся (см. assignDayDates): якорь — выбранная пользователем дата,
+  // единый для календаря, плеера и виджета.
+  assignDayDates(days, requestedStart);
+  const startDate = requestedStart;
+
   return {
     ok: true,
     week,
@@ -516,7 +575,7 @@ export function buildManualRuntimePayload(
       focus: program.meta?.title ?? '',
       week,
       track: trackOf(direction),
-      startDate: resolveStartDate(opts),
+      startDate,
     },
   };
 }

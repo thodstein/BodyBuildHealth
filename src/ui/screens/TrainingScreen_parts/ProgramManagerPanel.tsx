@@ -27,6 +27,7 @@ import { getReferencedCycle } from '../../../engines/user-program/program-store'
 import {
   loadUserPrograms,
   saveUserProgram,
+  trySaveUserProgram,
   deleteUserProgram,
   deleteRevision,
   cloneFromLibrary,
@@ -789,7 +790,15 @@ export const ProgramManagerPanel: React.FC = () => {
         if (programs.some((p) => p.meta.id === prog.meta.id)) {
           prog.meta.id = prog.meta.id + '_' + Date.now().toString(36);
         }
-        saveUserProgram(prog as any, 'Импорт JSON');
+        const imported = trySaveUserProgram(prog as any, 'Импорт JSON');
+        if (!imported.ok) {
+          flash(
+            imported.reason === 'invalid'
+              ? '⚠ Импорт не сохранён: неверный формат программы'
+              : '⚠ Импорт не сохранён: нет места в хранилище',
+          );
+          return;
+        }
         refresh();
         flash('📥 Импортировано: ' + prog.meta.title);
         setEditing(prog as any);
@@ -807,7 +816,17 @@ export const ProgramManagerPanel: React.FC = () => {
       flash('⚠ Не сохранено: ' + blockingIssue.message);
       return false;
     }
-    saveUserProgram(editing, note);
+    const saved = trySaveUserProgram(editing, note);
+    if (!saved.ok) {
+      // Квота/приватный режим или битый формат: не показываем «Сохранено», иначе
+      // правка молча потеряется.
+      flash(
+        saved.reason === 'invalid'
+          ? '⚠ Не сохранено: программа в неверном формате'
+          : '⚠ Не сохранено: нет места в хранилище — освободите данные и повторите',
+      );
+      return false;
+    }
     refresh();
     // Годовой план: если программа открыта из блока (he_annual_block_pending) —
     // вернуть изменения в блок годового плана.
@@ -2080,15 +2099,16 @@ export const ProgramManagerPanel: React.FC = () => {
                         {rec && (
                           <span
                             style={{
-                              position: 'absolute',
-                              top: 6,
-                              right: 6,
+                              // В потоке, а не absolute: на 390px бейдж накрывал заголовок
+                              // «Масса 4д/нед» / «Сила 4д/нед». Теперь он своей строкой справа.
+                              alignSelf: 'flex-end',
                               fontSize: 9,
                               fontWeight: 800,
                               color: tpl.color,
                               background: 'rgba(0,0,0,0.3)',
                               padding: '2px 6px',
                               borderRadius: 6,
+                              marginBottom: 1,
                             }}
                           >
                             ★ Рекомендуем
@@ -2411,15 +2431,16 @@ export const ProgramManagerPanel: React.FC = () => {
                       {rec && (
                         <span
                           style={{
-                            position: 'absolute',
-                            top: 6,
-                            right: 6,
+                            // В потоке: absolute-бейдж на 390px накрывал заголовок
+                            // «Масса 4д/нед» / «Сила 4д/нед». Своя строка справа.
+                            alignSelf: 'flex-end',
                             fontSize: 9,
                             fontWeight: 800,
                             color: tpl.color,
                             background: 'rgba(0,0,0,0.3)',
                             padding: '2px 6px',
                             borderRadius: 6,
+                            marginBottom: 1,
                           }}
                         >
                           ★ Рекомендуем
@@ -2528,16 +2549,25 @@ export const ProgramManagerPanel: React.FC = () => {
                     const imported = JSON.parse(reader.result as string);
                     if (!Array.isArray(imported)) throw new Error('Not an array');
                     let added = 0;
+                    let failed = 0;
                     const importedIds = new Set(programs.map((program) => program.meta.id));
                     for (const p of imported) {
                       if (!isUserProgramShape(p)) continue;
                       if (importedIds.has(p.meta.id)) continue;
-                      saveUserProgram(p, 'Импорт JSON');
+                      const saved = trySaveUserProgram(p, 'Импорт JSON');
+                      if (!saved.ok) {
+                        failed += 1;
+                        continue;
+                      }
                       importedIds.add(p.meta.id);
                       added++;
                     }
                     refresh();
-                    flash('📥 Импортировано: ' + added + ' новых программ');
+                    flash(
+                      failed > 0
+                        ? `⚠ Импортировано ${added}, не сохранено ${failed}: нет места в хранилище`
+                        : '📥 Импортировано: ' + added + ' новых программ',
+                    );
                   } catch {
                     flash('⚠ Ошибка: неверный формат JSON');
                   }
@@ -2664,9 +2694,9 @@ export const ProgramManagerPanel: React.FC = () => {
           const iconBtn: React.CSSProperties = {
             ...BTN_GHOST,
             padding: '3px 6px',
-            fontSize: 10,
-            minWidth: 36,
-            minHeight: 36,
+            fontSize: 11,
+            minWidth: 44,
+            minHeight: 44,
             lineHeight: 1,
           };
           return (
@@ -2848,9 +2878,12 @@ export const ProgramManagerPanel: React.FC = () => {
                   );
                 })()}
               </div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 5, flexShrink: 0, alignItems: 'flex-end' }}>
+              <div
+                className="manual-prog-actions"
+                style={{ display: 'flex', flexDirection: 'column', gap: 5, flexShrink: 0, alignItems: 'flex-end' }}
+              >
                 <button
-                  style={{ ...BTN, padding: '6px 16px', fontSize: 12, minHeight: 40 }}
+                  style={{ ...BTN, padding: '6px 16px', fontSize: 12, minHeight: 44 }}
                   onClick={() => openExisting(p.meta.id)}
                 >
                   Открыть
@@ -2866,9 +2899,11 @@ export const ProgramManagerPanel: React.FC = () => {
                       clone.meta.createdAt = new Date().toISOString();
                       clone.meta.updatedAt = new Date().toISOString();
                       clone.meta.revisions = [{ ts: new Date().toISOString(), note: 'Клон «' + p.meta.title + '»' }];
-                      saveUserProgram(clone, 'Клонирование');
+                      const cloned = trySaveUserProgram(clone, 'Клонирование');
                       refresh();
-                      flash('📋 Клонировано: ' + clone.meta.title);
+                      flash(
+                        cloned.ok ? '📋 Клонировано: ' + clone.meta.title : '⚠ Клон не сохранён: нет места в хранилище',
+                      );
                     }}
                     title="Клонировать"
                   >
