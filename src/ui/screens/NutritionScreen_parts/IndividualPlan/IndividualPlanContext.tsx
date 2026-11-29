@@ -4113,6 +4113,19 @@ export const IndividualPlanProvider: React.FC<{
         setWeekPlan({ ...weekPlan, days, totals: sumMultiTotals(days) });
         weekDaysUpdated = days;
       }
+      // FIX button-audit: «пропустить приём» в открытом 3-дневном дне раньше жило только в
+      // dayPlan (ветки threeEditDay не было) — после возврата к «3 дня» приём возвращался.
+      if (threeEditDay !== null && threeDayPlan?.days?.[threeEditDay]) {
+        const tres = rebuildWithoutMeal(threeDayPlan.days[threeEditDay].meals);
+        if (tres.ok && tres.meals) {
+          const days3 = [...threeDayPlan.days];
+          days3[threeEditDay] = attachNotes(
+            { ...threeDayPlan.days[threeEditDay], meals: tres.meals, totals: sumDayTotals(tres.meals as any) },
+            tres.notes ?? [],
+          );
+          setThreeDayPlan({ ...threeDayPlan, days: days3, totals: sumMultiTotals(days3) });
+        }
+      }
       setDayPlan(
         attachNotes({ ...dayPlan, meals: res.meals, totals: sumDayTotals(res.meals as any) }, res.notes ?? []),
       );
