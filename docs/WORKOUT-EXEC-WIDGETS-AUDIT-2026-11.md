@@ -126,7 +126,7 @@
 
 - Изолированный git-worktree на HEAD + только файлы этой задачи (общий worktree занят чужим WIP):
   `node ./node_modules/typescript/bin/tsc --noEmit --pretty false` → **`TSC_EXIT=0`**.
-- Там же целевые vitest (35 файлов) — **608 тестов passed**:
+- Там же целевые vitest (36 файлов) — **609 тестов passed**:
   `session-player-activator`, `session-exercise-swap`, `session-clock-store`, `native-bridge-rest-alarm`,
   `session-player-{initial-day,hardening,save-honesty,widget-offplan,perf,day-start}`,
   `workout-exec-pro`, `workout-honesty-contract`, `session-widgets-{fixes,pack}`,

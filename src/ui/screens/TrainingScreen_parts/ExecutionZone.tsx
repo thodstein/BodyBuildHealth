@@ -45,7 +45,7 @@ const isDumbbellEx = (n?: string) => !!(n && /гантел|dumbbell/i.test(n));
 /** День микроцикла (plan-форма) → PlayerDay для проф-плеера SessionPlayer.
  *  Один источник логирования: тёплый код ExecutionZone больше не ведёт свой
  *  «ручной» учёт сетов (были UTC-дата, RPE=7 и 1RM от последнего подхода). */
-const playerDayFromMicro = (day: any): PlayerDay => {
+export const playerDayFromMicro = (day: any): PlayerDay => {
   const exercises = ((day?.exercises || []) as any[]).map((ex: any, i: number) => {
     // Честные значения: план 0 не превращаем в выдуманные 3/10/90 — упражнение без
     // планового веса/повторов открывается с нулями, игрок тут же видит, что данных нет.
