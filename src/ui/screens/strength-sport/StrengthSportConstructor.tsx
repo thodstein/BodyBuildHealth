@@ -71,7 +71,7 @@ import {
   saveAnnualSS,
 } from '../../../engines/strength-sport/strength-sport-annual';
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
-import { newId as newUserProgramId } from '../../../engines/user-program/user-program.types';
+import { buildUserProgramFromStrengthPlan } from '../../../engines/strength-sport/strength-sport-user-program.engine';
 import { SS_CYCLES, getSSCycleById } from '../../../data/ss-cycles/ss-cycle-index';
 import { recommendSSCycle } from '../../../engines/strength-sport/strength-sport-ss-selector.engine';
 import { buildSSCyclePlan } from '../../../engines/strength-sport/strength-sport-ss-cycle-to-plan.engine';
@@ -1199,96 +1199,22 @@ export const StrengthSportConstructor: React.FC = () => {
   };
   const exportToUserProgram = () => {
     if (!plan) return;
-    const now = new Date().toISOString();
-    // `isUserProgramShape` требует meta.daysPerWeek/meta.weeks и тело `bb.weeks`
-    // (UserSession/UserBlock/UserSet). Раньше объект был «своей» формы — сохранение
-    // не происходило никогда, а validateProgram этого не видел (нет program.bb).
-    const weeks = plan.weeksData.map((w) => ({
-      week: w.week,
-      phase: (['accumulation', 'intensification', 'deload', 'peaking'].includes(String(w.phase))
-        ? w.phase
-        : 'accumulation') as 'accumulation' | 'intensification' | 'deload' | 'peaking',
-      deload: !!w.deload,
-      sessions: w.sessions.map((s, si) => ({
-        id: newUserProgramId('ses'),
-        name: s.sessionTag || `День ${si + 1}`,
-        focus: s.sessionTag || '',
-        character: s.character ?? null,
-        blocks: (s.exercises ?? []).map((e) => {
-          const workSets = Array.isArray(e.workSets) ? e.workSets : [];
-          const techniqueOf = (ws?: unknown) =>
-            ((ws && (ws as { technique?: unknown }).technique) ?? (e as { technique?: unknown }).technique) as never;
-          const sets = workSets.length
-            ? workSets.map((ws) => ({
-                reps: ws.reps ?? e.reps ?? 5,
-                rir: ws.rir ?? e.rir ?? 2,
-                weight: ws.weight ?? e.weight ?? 0,
-                tempo: ws.tempo ?? e.tempo,
-                restSec: ws.restSeconds ?? e.restSeconds,
-                technique: techniqueOf(ws),
-              }))
-            : Array.from({ length: Math.max(1, Number(e.sets) || 1) }, () => ({
-                reps: e.reps ?? 5,
-                rir: e.rir ?? 2,
-                weight: e.weight ?? 0,
-                tempo: e.tempo,
-                restSec: e.restSeconds,
-                technique: techniqueOf(),
-              }));
-          return {
-            id: newUserProgramId('blk'),
-            type: 'accessory' as const,
-            exerciseName: e.name || 'Упражнение',
-            muscle: '',
-            role: 'accessory' as const,
-            sets,
-          };
-        }),
-      })),
-    }));
-    const daysPerWeek = Math.max(1, weeks[0]?.sessions.length ?? 1);
-    const prog = {
-      meta: {
-        id: plan.id,
-        title: `Стронг+ТА ${plan.mode} ${plan.weeks}нед`,
-        // `ProgramDirection` не знает 'strength': тело — ББ-недели, поэтому 'bb',
-        // дисциплина остаётся в meta.mode.
-        direction: 'bb' as const,
-        author: 'Стронг+ТА',
-        goal: 'strength',
-        level: plan.level ?? 'intermediate',
-        daysPerWeek,
-        weeks: weeks.length,
-        createdAt: now,
-        updatedAt: now,
-        source: 'from_build' as const,
-        engineVersion: '1',
-        tags: ['strength', plan.mode],
-        mode: plan.mode,
-        levelInput: plan.level,
-        focus: plan.inputSnapshot?.focus,
-        methodology: plan.inputSnapshot?.methodology,
-        dupMode: (plan.inputSnapshot as any)?.dupMode,
-        intensityTech: (plan.inputSnapshot as any)?.intensityTech,
-      },
-      bb: {
-        direction: 'bb' as const,
-        microcycleTemplate: { daySlots: [] },
-        weeks,
-        volumeBudget: {},
-        progression: {
-          loadStrategy: 'double_progression' as const,
-          deloadProtocol: 'pump' as const,
-          intensityTechniques: ['none' as const],
-        },
-        constraints: { equipment: [] },
-      },
-      outside: plan.outsideMetrics,
-      validation: plan.validation,
-    };
+    // Каноническая модель UserProgram собирается в движке (юнит-тест без React):
+    // раньше объект был «своей» формы, `isUserProgramShape` его отвергал, запись в
+    // библиотеку не происходила вообще, а UI рапортовал успех.
+    const prog = buildUserProgramFromStrengthPlan(plan);
+    if (!prog) {
+      setMsg('⚠ В плане нет тренировочных дней — сохранять нечего');
+      setTimeout(() => setMsg(''), 2600);
+      return;
+    }
     const saved = trySaveUserProgram(prog);
     if (!saved.ok) {
-      setMsg('⚠ Не сохранено: нет места в хранилище');
+      setMsg(
+        saved.reason === 'invalid'
+          ? '⚠ Не сохранено: программа в неверном формате'
+          : '⚠ Не сохранено: нет места в хранилище',
+      );
       setTimeout(() => setMsg(''), 2500);
     } else {
       setMsg('✦ Экспортировано в библиотеку');

@@ -164,8 +164,8 @@
 
 - **Где:** `StrengthSportConstructor.exportToUserProgram`.
 - **Суть:** объект экспорта был «своей» формы: `direction: 'strength'` (нет в `ProgramDirection`), `weeks` верхнего уровня с `exercises`, без `bb`-тела и `meta.daysPerWeek/weeks`. `isUserProgramShape` отвергал его, `validateProgram` этого не видел (проверяет ББ только при `program.bb`), UI рапортовал успех.
-- **Исправлено:** собирается настоящий `UserProgram` — `meta.daysPerWeek/weeks` из плана, тело `bb.weeks` с `UserSession`/`UserBlock`/`UserSet` (workSets или сеты по шаблону), `character`/`tempo`/`restSec` переносятся, дисциплина остаётся в `meta.mode`; сообщение различает `invalid`/`storage`.
-- **Тест:** статический `strength-sport-load-edit.test.ts` обновлён под новый контракт (`trySaveUserProgram` + ветка отказа).
+- **Исправлено:** сборка вынесена в `src/engines/strength-sport/strength-sport-user-program.engine.ts` (`buildUserProgramFromStrengthPlan`): настоящий `UserProgram` — `meta.daysPerWeek/weeks` из плана, тело `bb.weeks` с `UserSession`/`UserBlock`/`UserSet`, `character`/`tempo`/`restSec`/`warmupSets` переносятся, текстовая подсказка тренера идёт в `UserBlock.comment` (не в `UserSet.technique`), дистанция/лимит event-сетов — в `UserSet.note`, дисциплина — в `meta.tags`; сообщение различает `invalid`/`storage`/пустой план.
+- **Тест:** рантайм-тест `strength-sport-user-program.test.ts` (8): `isUserProgramShape(prog) === true`, `validateProgram` без `error`, реальное сохранение в `he_user_programs`, отображение сетов/тёплых подходов; статический `strength-sport-load-edit.test.ts` обновлён под контракт (`trySaveUserProgram` + ветка отказа).
 
 ### [P3-7] «0 кг» без объяснения
 
@@ -244,13 +244,14 @@
 ```
 npm run type-check          → exit 0
 npm run verify:apk-design   → OK: all APK design markers in place
-vitest run <30 файлов ручного планировщика> → Test Files 30 passed (30) · Tests 298 passed (298)
+vitest run <31 файл ручного планировщика> → Test Files 31 passed (31) · Tests 306 passed (306)
 ```
 
 Новые тесты: `program-store-superset` (4), `program-block-ops` (12), `program-meta-sync` (13),
 `program-undo-history` (10), `manual-export-ics` (10), `exercise-rotation-alternatives` (6),
 `program-runtime` (27), `program-store-cap` (3), `set-editor-weight-mode` (3),
 `useProgramUndo` на реальном хуке (4, включая дедуп Ctrl+Z на два инстанса),
-`strength-sport-load-edit` (12, обновлён под `trySaveUserProgram`).
+`strength-sport-load-edit` (12, обновлён под `trySaveUserProgram`),
+`strength-sport-user-program` (8: `isUserProgramShape` === true, `validateProgram` без error, реальное сохранение).
 
 **Замечание по diff:** при правке включённый в `opencode.json` форматтер (Prettier, `.prettierrc`, printWidth 120) переформатировал затронутые файлы целиком — семантика не менялась, `prettier --check` по ним зелёный, но diff выглядит крупным (файлы не были prettier-совместимы до правки).
