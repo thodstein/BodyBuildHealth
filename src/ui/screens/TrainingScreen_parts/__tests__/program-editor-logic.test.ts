@@ -1,11 +1,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   addWeakToWeekLogic,
+  applyRirWave,
   calcW,
   allBlockIdsUnique,
   cloneWeekProgression,
   firstFreeTrainingDay,
   resizeTrainingSessions,
+  rirForWeekIndex,
   sessionDayOfWeek,
   trainingDayForIndex,
   moveWeekScheduleDay,
@@ -78,7 +80,20 @@ describe('training day assignment', () => {
 
   it('resizes a week while preserving populated sessions', () => {
     const populated: UserWeek['sessions'][number] = {
-      id: 'keep', name: 'Push', dayOfWeek: 2, focus: 'chest', blocks: [{ id: 'b', type: 'accessory', exerciseName: 'Bench', muscle: 'chest', role: 'accessory', sets: [{ reps: 8, rir: 2 }] }],
+      id: 'keep',
+      name: 'Push',
+      dayOfWeek: 2,
+      focus: 'chest',
+      blocks: [
+        {
+          id: 'b',
+          type: 'accessory',
+          exerciseName: 'Bench',
+          muscle: 'chest',
+          role: 'accessory',
+          sets: [{ reps: 8, rir: 2 }],
+        },
+      ],
     };
     const result = resizeTrainingSessions([populated], 3);
     expect(result).toHaveLength(3);
@@ -90,8 +105,8 @@ describe('training day assignment', () => {
   it('creates explicit deload sessions for a deload week', () => {
     const result = resizeTrainingSessions([], 2, true);
     expect(result).toHaveLength(2);
-    expect(result.every(session => session.focus === 'deload')).toBe(true);
-    expect(result.every(session => session.blocks.length === 1)).toBe(true);
+    expect(result.every((session) => session.focus === 'deload')).toBe(true);
+    expect(result.every((session) => session.blocks.length === 1)).toBe(true);
   });
 });
 
@@ -117,7 +132,7 @@ describe('week schedule card (карточка «Неделя — расписа
   it('moveWeekScheduleDay переносит сессию во ВСЕ недели (шаблон повторяется)', () => {
     const weeks = [makeWeek(1, false, 3), makeWeek(2, false, 3), makeWeek(3, true, 3)];
     const result = moveWeekScheduleDay(weeks, 1, 5);
-    expect(result.every(w => w.sessions[1].dayOfWeek === 5)).toBe(true);
+    expect(result.every((w) => w.sessions[1].dayOfWeek === 5)).toBe(true);
     expect(sessionDayOfWeek(result[0].sessions[0], 0)).toBe(0); // остальные не тронуты
     // несуществующий индекс сессии — недели не меняются
     const noop = moveWeekScheduleDay(weeks, 9, 5);
@@ -168,7 +183,7 @@ describe('program-editor-logic', () => {
       const weeks = [
         makeWeek(1, false),
         makeWeek(2, false),
-        makeWeek(3, true),  // deload — не должен получить блоки
+        makeWeek(3, true), // deload — не должен получить блоки
         makeWeek(4, false),
       ];
       const result = addWeakToWeekLogic({
@@ -243,6 +258,68 @@ describe('program-editor-logic', () => {
 
     it('не меняет нулевой вес', () => {
       expect(cloneWeekProgression(0)).toBe(0);
+    });
+  });
+
+  describe('RIR-волна по неделям', () => {
+    function weekWithSets(week: number, deload: boolean, rirs: number[]): UserWeek {
+      const base = makeWeek(week, deload, 1);
+      base.sessions[0].blocks = [
+        {
+          id: `blk_${week}`,
+          type: 'compound',
+          exerciseName: 'Жим лёжа',
+          muscle: 'chest',
+          role: 'primary',
+          sets: rirs.map((rir, i) => ({ reps: 5 + i, rir, weight: 100, tempo: '3-1-1-0', restSec: 120 })),
+        },
+      ];
+      return base;
+    }
+
+    it('линейный шаг: 4→3→2→1, ниже нуля клампится', () => {
+      expect([0, 1, 2, 3, 4, 5].map((i) => rirForWeekIndex(4, -1, i))).toEqual([4, 3, 2, 1, 0, 0]);
+    });
+
+    it('верхний кламп 5, целые значения', () => {
+      expect(rirForWeekIndex(5, 1, 3)).toBe(5);
+      expect(rirForWeekIndex(2, 0, 0)).toBe(2);
+    });
+
+    it('ставит RIR всем рабочим подходам всех недель, кроме делода', () => {
+      const weeks = [weekWithSets(1, false, [2, 1]), weekWithSets(2, false, [3]), weekWithSets(3, true, [4])];
+
+      const out = applyRirWave(weeks, { startRir: 3, step: -1, skipDeload: true });
+
+      expect(out[0].sessions[0].blocks[0].sets.map((set) => set.rir)).toEqual([3, 3]);
+      expect(out[1].sessions[0].blocks[0].sets.map((set) => set.rir)).toEqual([2]);
+      expect(out[2]).toBe(weeks[2]); // делод пропущен и не клонирован
+    });
+
+    it('skipDeload=false — делод тоже получает RIR недели', () => {
+      const weeks = [weekWithSets(1, false, [2]), weekWithSets(2, true, [4])];
+
+      const out = applyRirWave(weeks, { startRir: 3, step: -1, skipDeload: false });
+
+      expect(out[1].sessions[0].blocks[0].sets.map((set) => set.rir)).toEqual([2]);
+    });
+
+    it('не трогает вес/повторы/темп/отдых/id и не мутирует вход', () => {
+      const weeks = [weekWithSets(1, false, [2])];
+      const snapshot = JSON.stringify(weeks);
+
+      const out = applyRirWave(weeks, { startRir: 4, step: 0 });
+
+      expect(JSON.stringify(weeks)).toBe(snapshot);
+      const before = weeks[0].sessions[0].blocks[0];
+      const after = out[0].sessions[0].blocks[0];
+      expect(after.id).toBe(before.id);
+      expect(after.sets[0]).toMatchObject({ reps: 5, weight: 100, tempo: '3-1-1-0', restSec: 120, rir: 4 });
+    });
+
+    it('неделя без подходов не ломает применение', () => {
+      const weeks = [makeWeek(1, false, 1)];
+      expect(() => applyRirWave(weeks, { startRir: 3, step: -1 })).not.toThrow();
     });
   });
 });

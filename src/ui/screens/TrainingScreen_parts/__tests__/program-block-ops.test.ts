@@ -11,7 +11,9 @@ import {
   cloneBlocksWithNewIds,
   cloneSessionDeep,
   cloneWeekDeep,
+  copySessionToWeek,
   instantiatePastedBlock,
+  MAX_SESSIONS_PER_WEEK,
   supersetPartnersFor,
 } from '../program-block-ops';
 import type { UserBlock, UserSession, UserSet, UserWeek } from '../../../../engines/user-program/user-program.types';
@@ -261,5 +263,68 @@ describe('applySupersetPartners', () => {
     expect(out[0]).toBe(p);
     expect(out[1]).toBe(q);
     expect(out[2].supersetWith).toBe('b');
+  });
+});
+
+describe('copySessionToWeek', () => {
+  function week(weekNumber: number, sessions: UserSession[], deload = false): UserWeek {
+    return { week: weekNumber, phase: 'accumulation', deload, sessions };
+  }
+
+  it('добавляет копию в конец целевой недели с новыми id и свободным днём', () => {
+    const src = makeSession({ id: 'ses_a', dayOfWeek: 0 });
+    const target = makeSession({ id: 'ses_b', name: 'День 2', dayOfWeek: 0 });
+    const weeks = [week(1, [src]), week(2, [target])];
+
+    const out = copySessionToWeek(weeks, 0, 0, 1);
+
+    expect(out).not.toBe(weeks);
+    expect(out[0].sessions).toHaveLength(1); // источник не тронут
+    expect(out[1].sessions).toHaveLength(2);
+    const copy = out[1].sessions[1];
+    expect(copy.id).not.toBe('ses_a');
+    expect(copy.blocks[0].id).not.toBe('blk_a');
+    // Первый свободный день целевой недели: 0 занят → 2 (канон Пн→Ср→Пт…).
+    expect(copy.dayOfWeek).toBe(2);
+  });
+
+  it('переназначает supersetWith на новые id внутри копии', () => {
+    const a = makeBlock('a', { supersetWith: 'b', supersetKind: 'superset' });
+    const b = makeBlock('b', { supersetWith: 'a', supersetKind: 'superset' });
+    const weeks = [week(1, [makeSession({ blocks: [a, b] })]), week(2, [])];
+
+    const copy = copySessionToWeek(weeks, 0, 0, 1)[1].sessions[0];
+    const [ca, cb] = copy.blocks;
+
+    expect(ca.supersetWith).toBe(cb.id);
+    expect(cb.supersetWith).toBe(ca.id);
+    expect(ca.supersetWith).not.toBe('b');
+  });
+
+  it('не мутирует исходные недели', () => {
+    const weeks = [week(1, [makeSession()]), week(2, [])];
+    const snapshot = JSON.stringify(weeks);
+
+    copySessionToWeek(weeks, 0, 0, 1);
+
+    expect(JSON.stringify(weeks)).toBe(snapshot);
+  });
+
+  it('та же неделя или невалидный индекс — без изменений (тот же массив)', () => {
+    const weeks = [week(1, [makeSession()]), week(2, [])];
+
+    expect(copySessionToWeek(weeks, 0, 0, 0)).toBe(weeks);
+    expect(copySessionToWeek(weeks, 0, 5, 1)).toBe(weeks);
+    expect(copySessionToWeek(weeks, 9, 0, 1)).toBe(weeks);
+    expect(copySessionToWeek(weeks, 0, 0, 9)).toBe(weeks);
+  });
+
+  it(`в целевой неделе ${MAX_SESSIONS_PER_WEEK} дней — no-op (лимит дней)`, () => {
+    const full = Array.from({ length: MAX_SESSIONS_PER_WEEK }, (_, i) =>
+      makeSession({ id: 'full_' + i, dayOfWeek: i }),
+    );
+    const weeks = [week(1, [makeSession()]), week(2, full)];
+
+    expect(copySessionToWeek(weeks, 0, 0, 1)).toBe(weeks);
   });
 });

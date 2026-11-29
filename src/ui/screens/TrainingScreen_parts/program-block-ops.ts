@@ -10,7 +10,11 @@
  */
 import type { UserBlock, UserSession, UserWeek, UserSet } from '../../../engines/user-program/user-program.types';
 import { newId } from '../../../engines/user-program/user-program.types';
-import { cloneWeekProgression } from './program-editor-logic';
+import { cloneWeekProgression, firstFreeTrainingDay } from './program-editor-logic';
+
+/** Максимум тренировочных дней в неделе: при 8+ meta.daysPerWeek становится > 7,
+ *  и `isUserProgramShape`/`validateProgram` не пропускают программу к сохранению. */
+export const MAX_SESSIONS_PER_WEEK = 7;
 
 /** Глубокий клон подходов (объекты не разделяются с оригиналом). */
 function cloneSets(sets: UserSet[] | undefined): UserSet[] {
@@ -48,6 +52,30 @@ export function cloneSessionDeep(session: UserSession, patch: Partial<UserSessio
     blocks: cloneBlocksWithNewIds(session.blocks ?? []),
     ...patch,
   };
+}
+
+/**
+ * Копия сессии из одной недели в конец другой.
+ *
+ * Возвращает ИСХОДНЫЙ массив, если копировать некуда: та же неделя, нет такой
+ * сессии/недели, в целевой уже 7 дней (иначе `meta.daysPerWeek` выйдет за 7 и
+ * программа перестанет сохраняться). Исходные недели не мутируются.
+ *
+ * День недели копии — первый свободный в целевой неделе; id сессии/блоков новые,
+ * `supersetWith` переназначен на новые id (см. cloneSessionDeep).
+ */
+export function copySessionToWeek(
+  weeks: UserWeek[],
+  fromWeekIdx: number,
+  sessionIdx: number,
+  toWeekIdx: number,
+): UserWeek[] {
+  if (fromWeekIdx === toWeekIdx) return weeks;
+  const source = weeks[fromWeekIdx]?.sessions?.[sessionIdx];
+  const target = weeks[toWeekIdx];
+  if (!source || !target || target.sessions.length >= MAX_SESSIONS_PER_WEEK) return weeks;
+  const copy = cloneSessionDeep(source, { dayOfWeek: firstFreeTrainingDay(target.sessions) });
+  return weeks.map((week, index) => (index === toWeekIdx ? { ...week, sessions: [...week.sessions, copy] } : week));
 }
 
 /** Масштабирование веса с округлением до блина 2.5 кг. 0/undefined не трогаем. */

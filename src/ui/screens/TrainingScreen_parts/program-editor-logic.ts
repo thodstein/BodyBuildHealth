@@ -194,6 +194,48 @@ export function cloneWeekProgression(weight: number, factor = 1.025): number {
   return Math.round((weight * factor) / 2.5) * 2.5;
 }
 
+export interface RirWaveOptions {
+  /** RIR первой недели (0..5). */
+  startRir: number;
+  /** Целое изменение RIR за неделю: −1 — к отказу, +1 — разгрузочнее. */
+  step: number;
+  /** Не трогать недели с `deload: true`. */
+  skipDeload?: boolean;
+}
+
+/**
+ * RIR для недели `weekIndex` (0-based): старт + шаг × индекс, кламп 0..5.
+ * Редактор подходов хранит RIR целым (`Math.round`), поэтому и волна целая.
+ */
+export function rirForWeekIndex(startRir: number, step: number, weekIndex: number): number {
+  const start = Number.isFinite(startRir) ? startRir : 3;
+  const delta = Number.isFinite(step) ? step : 0;
+  const value = Math.round(start + delta * Math.max(0, weekIndex));
+  return Math.max(0, Math.min(5, value));
+}
+
+/**
+ * Массовая волна RIR: всем рабочим подходам недели ставится её RIR
+ * (`rirForWeekIndex`). Делод-недели можно пропустить. Меняется только `rir`:
+ * reps/вес/темп/отдых/техники и id остаются как были; вход не мутируется.
+ */
+export function applyRirWave(weeks: UserWeek[], opts: RirWaveOptions): UserWeek[] {
+  return weeks.map((week, index) => {
+    if (opts.skipDeload && week.deload) return week;
+    const rir = rirForWeekIndex(opts.startRir, opts.step, index);
+    return {
+      ...week,
+      sessions: week.sessions.map((session) => ({
+        ...session,
+        blocks: session.blocks.map((block) => {
+          const sets = block.sets.map((set) => (set.rir === rir ? set : { ...set, rir }));
+          return sets.some((set, i) => set !== block.sets[i]) ? { ...block, sets } : block;
+        }),
+      })),
+    };
+  });
+}
+
 /** Самое частое число сессий в неделе (мода 1..7); при равенстве — первое встретившееся. */
 function mostCommonWeekWidth(widths: number[]): number | null {
   const counts = new Map<number, number>();

@@ -6634,6 +6634,12 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
     min-height: 44px !important;
     font-size: 13px !important;
   }
+  /* Выбор недели для копии дня — тоже тач-цель (инлайн 32px). */
+  .manual-constructor--editor .editor-copy-week-btn {
+    min-width: 44px !important;
+    min-height: 44px !important;
+    font-size: 12px !important;
+  }
 }
 
 /* Строка подхода на телефоне: сетка с явными местами и подписями вместо

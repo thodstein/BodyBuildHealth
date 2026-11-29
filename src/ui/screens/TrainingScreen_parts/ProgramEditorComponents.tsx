@@ -51,9 +51,11 @@ import {
 import { loadTrainingProfile } from './training-profile';
 import {
   addWeakToWeekLogic,
+  applyRirWave,
   calcW as calcWLogic,
   firstFreeTrainingDay,
   resizeTrainingSessions,
+  rirForWeekIndex,
   sessionDayOfWeek,
   trainingDayForIndex,
 } from './program-editor-logic';
@@ -62,7 +64,9 @@ import {
   cloneBlocksWithNewIds,
   cloneSessionDeep,
   cloneWeekDeep,
+  copySessionToWeek,
   instantiatePastedBlock,
+  MAX_SESSIONS_PER_WEEK,
   supersetPartnersFor,
 } from './program-block-ops';
 import { calcBBPlanMetrics } from '../../../engines/bb/bb-metrics.engine';
@@ -585,6 +589,131 @@ export function normalizeProgramDayOfWeek(value: number, fallback = 0): number {
 
 /* ─── ББ-редактор: недели → сессии → блоки ─── */
 
+/**
+ * Массовая волна RIR по неделям: стартовое значение + шаг за неделю.
+ * Показывает предпросмотр по каждой неделе; применяет только `rir` рабочих
+ * подходов (вес/повторы/темп/отдых не меняются). Делод можно пропустить.
+ */
+export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: UserWeek[]) => void }> = ({
+  weeks,
+  onApply,
+}) => {
+  const [open, setOpen] = useState(false);
+  const [startRir, setStartRir] = useState(3);
+  const [step, setStep] = useState(-1);
+  const [skipDeload, setSkipDeload] = useState(true);
+
+  const preview = weeks.map((week, index) =>
+    skipDeload && week.deload
+      ? `Н${week.week}: делод — пропуск`
+      : `Н${week.week}: RIR ${rirForWeekIndex(startRir, step, index)}`,
+  );
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+      <button
+        type="button"
+        aria-expanded={open}
+        aria-label="RIR-волна по неделям"
+        onClick={() => setOpen(!open)}
+        style={{ ...BTN_GHOST, alignSelf: 'flex-start', minHeight: 36, fontSize: 11, padding: '6px 10px' }}
+      >
+        ≈ RIR-волна по неделям
+      </button>
+      {open && (
+        <div data-testid="rir-wave-panel" style={{ ...CARD, padding: 10, borderLeft: '3px solid #a78bfa' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ fontSize: 12, fontWeight: 800, color: '#a78bfa', flex: 1 }}>≈ RIR-волна по неделям</span>
+            <button
+              type="button"
+              aria-label="Закрыть RIR-волну"
+              onClick={() => setOpen(false)}
+              style={{ ...BTN_GHOST, padding: '2px 8px', minHeight: 28, fontSize: 11 }}
+            >
+              ✕
+            </button>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginTop: 8 }}>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: DIM }}>
+              Старт RIR
+              <input
+                type="number"
+                min={0}
+                max={5}
+                step={1}
+                value={startRir}
+                aria-label="Стартовый RIR"
+                inputMode="numeric"
+                onChange={(e) => {
+                  const v = Number(e.target.value);
+                  if (Number.isFinite(v)) setStartRir(Math.max(0, Math.min(5, Math.round(v))));
+                }}
+                style={{ ...IN, width: 56, minHeight: 36, textAlign: 'center', padding: '4px 6px' }}
+              />
+            </label>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: DIM }}>
+              Шаг за неделю
+              <select
+                value={step}
+                aria-label="Шаг RIR за неделю"
+                onChange={(e) => setStep(Number(e.target.value))}
+                style={{ ...IN, minHeight: 36, padding: '4px 6px', fontSize: 11 }}
+              >
+                <option value={-1}>−1</option>
+                <option value={0}>0</option>
+                <option value={1}>+1</option>
+              </select>
+            </label>
+            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: DIM, minHeight: 36 }}>
+              <input
+                type="checkbox"
+                checked={skipDeload}
+                aria-label="Не менять RIR в делод-неделях"
+                onChange={(e) => setSkipDeload(e.target.checked)}
+              />
+              не трогать делод
+            </label>
+          </div>
+          <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, marginTop: 8 }}>
+            {preview.length > 0 ? preview.join(' · ') : 'Нет недель — сначала добавьте неделю'}
+          </div>
+          <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+            Меняется только RIR рабочих подходов; вес, повторы, темп и отдых остаются.
+          </div>
+          <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              aria-label="Применить RIR-волну"
+              disabled={weeks.length === 0}
+              onClick={() => {
+                onApply(applyRirWave(weeks, { startRir, step, skipDeload }));
+                setOpen(false);
+              }}
+              style={{
+                ...BTN,
+                minHeight: 40,
+                fontSize: 11,
+                padding: '6px 14px',
+                opacity: weeks.length === 0 ? 0.45 : 1,
+                cursor: weeks.length === 0 ? 'not-allowed' : 'pointer',
+              }}
+            >
+              Применить
+            </button>
+            <button
+              type="button"
+              onClick={() => setOpen(false)}
+              style={{ ...BTN_GHOST, minHeight: 40, fontSize: 11, padding: '6px 14px' }}
+            >
+              Отмена
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};
+
 const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => void; level: string }> = ({
   body,
   onChange,
@@ -679,6 +808,14 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     const cloned = cloneWeekDeep(src, { weekNumber: current.weeks.length + 1, weightFactor: 1.025 });
     setWeeks([...current.weeks, cloned]);
     setExpandedWeekIdx(current.weeks.length);
+  };
+  /** Копия дня в другую неделю: открываем целевую, чтобы копия была видна. */
+  const copySessionIntoWeek = (fromWi: number, si: number, toWi: number) => {
+    const current = bodyRef.current;
+    const next = copySessionToWeek(current.weeks, fromWi, si, toWi);
+    if (next === current.weeks) return;
+    setWeeks(next);
+    setExpandedWeekIdx(toWi);
   };
   // F2.3: swap two weeks (drag-and-drop lite — кнопка переставляет соседние недели)
   const swapWeek = (a: number, b: number) => {
@@ -850,6 +987,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
           вручную.
         </div>
       )}
+      {body.weeks.length > 0 && <RirWaveControl weeks={body.weeks} onApply={setWeeks} />}
       {/* Live качество — score + баланс, мемоизировано (liveQuality) */}
       {liveQuality &&
         (() => {
@@ -1750,6 +1888,14 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   phase={w.phase}
                   boardMode={boardMode}
                   level={level}
+                  weekTargets={body.weeks
+                    .map((other, oi) => ({
+                      index: oi,
+                      label: `Н${other.week}`,
+                      disabled: other.sessions.length >= MAX_SESSIONS_PER_WEEK,
+                    }))
+                    .filter((target) => target.index !== wi)}
+                  onCopyToWeek={(si, toWi) => copySessionIntoWeek(wi, si, toWi)}
                   onChange={(sessions) => updateWeek(wi, { sessions })}
                 />
               </div>
@@ -1906,10 +2052,14 @@ const SessionList: React.FC<{
   phase?: UserWeek['phase'];
   boardMode?: boolean;
   level?: string;
+  /** Другие недели программы для «копировать день в неделю» (текущая исключена). */
+  weekTargets?: Array<{ index: number; label: string; disabled?: boolean }>;
+  onCopyToWeek?: (si: number, targetWeekIdx: number) => void;
   onChange: (s: UserSession[]) => void;
-}> = ({ sessions, phase, boardMode, level: levelProp, onChange }) => {
+}> = ({ sessions, phase, boardMode, level: levelProp, onChange, weekTargets, onCopyToWeek }) => {
   const { confirm } = useConfirmDialog();
   const [noteOpenIdx, setNoteOpenIdx] = useState<number | null>(null);
+  const [copyOpenIdx, setCopyOpenIdx] = useState<number | null>(null);
   const addSession = () =>
     onChange([
       ...sessions,
@@ -2277,6 +2427,30 @@ const SessionList: React.FC<{
                   ⧉
                 </button>
                 <button
+                  aria-label={`Копировать тренировку ${si + 1} в другую неделю`}
+                  aria-expanded={copyOpenIdx === si}
+                  disabled={!weekTargets || weekTargets.length === 0}
+                  style={{
+                    width: 28,
+                    height: 28,
+                    borderRadius: 8,
+                    border: copyOpenIdx === si ? '1px solid rgba(96,165,250,0.45)' : '1px solid rgba(255,255,255,0.08)',
+                    background: copyOpenIdx === si ? 'rgba(96,165,250,0.16)' : 'rgba(255,255,255,0.04)',
+                    color:
+                      !weekTargets || weekTargets.length === 0
+                        ? 'rgba(255,255,255,0.25)'
+                        : copyOpenIdx === si
+                          ? '#60a5fa'
+                          : 'rgba(255,255,255,0.60)',
+                    cursor: !weekTargets || weekTargets.length === 0 ? 'not-allowed' : 'pointer',
+                    fontSize: 11,
+                  }}
+                  onClick={() => setCopyOpenIdx(copyOpenIdx === si ? null : si)}
+                  title="Копировать в неделю"
+                >
+                  ⇥
+                </button>
+                <button
                   aria-label={`Удалить тренировку ${si + 1}`}
                   style={{
                     width: 28,
@@ -2294,6 +2468,56 @@ const SessionList: React.FC<{
                 </button>
               </div>
             </div>
+            {copyOpenIdx === si && (
+              <div
+                data-testid={`copy-week-picker-${si}`}
+                style={{
+                  display: 'flex',
+                  gap: 6,
+                  flexWrap: 'wrap',
+                  alignItems: 'center',
+                  padding: '6px 10px',
+                  borderTop: '1px solid rgba(255,255,255,0.06)',
+                  background: 'rgba(96,165,250,0.06)',
+                }}
+              >
+                <span style={{ fontSize: 10, fontWeight: 700, color: 'rgba(255,255,255,0.62)' }}>Копировать в:</span>
+                {(weekTargets ?? []).map((target) => (
+                  <button
+                    key={target.index}
+                    className="editor-copy-week-btn"
+                    disabled={target.disabled}
+                    aria-label={`Копировать тренировку ${si + 1} в неделю ${target.label}`}
+                    title={target.disabled ? 'В этой неделе уже 7 дней' : `Копия дня в неделю ${target.label}`}
+                    onClick={() => {
+                      onCopyToWeek?.(si, target.index);
+                      setCopyOpenIdx(null);
+                    }}
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 700,
+                      padding: '4px 10px',
+                      minHeight: 32,
+                      borderRadius: 8,
+                      border: target.disabled ? '1px solid rgba(255,255,255,0.08)' : '1px solid rgba(96,165,250,0.35)',
+                      background: target.disabled ? 'rgba(255,255,255,0.03)' : 'rgba(96,165,250,0.14)',
+                      color: target.disabled ? 'rgba(255,255,255,0.28)' : '#60a5fa',
+                      cursor: target.disabled ? 'not-allowed' : 'pointer',
+                    }}
+                  >
+                    {target.label}
+                  </button>
+                ))}
+                {(weekTargets ?? []).length === 0 && (
+                  <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)' }}>
+                    других недель нет — добавьте неделю
+                  </span>
+                )}
+                {(weekTargets ?? []).length > 0 && (weekTargets ?? []).every((target) => target.disabled) && (
+                  <span style={{ fontSize: 10, color: '#f59e0b' }}>все недели заполнены (7 дней)</span>
+                )}
+              </div>
+            )}
             <div style={{ padding: '10px', display: 'flex', flexDirection: 'column', gap: 8 }}>
               <div className="editor-session-fields" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                 <input
