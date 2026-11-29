@@ -23,6 +23,11 @@ import {
   SODIUM_RDA_MG,
   daySodiumMg,
 } from './planner-meal-sodium';
+// FIX button-audit: карточка дня читает микро ТЕМ ЖЕ читателем, что отчёт покрытия,
+// а нормы берёт из ТОГО ЖЕ RDA-канона (getMicroTargets) — иначе Fe 8 мг в отчёте
+// и Fe 18 мг в карточке давали 125% против 56% на одной тарелке.
+import { getMicroFromFood } from './planner-micro-reader';
+import { getMicroTargets } from './planner-micro-coverage';
 
 // FIX week-perf: кэш тяжёлых метрик приёма (DIAAS/GL/II) по объекту приёма.
 // Объекты приёмов иммутабельны (заменяются при правках), поэтому WeakMap-кэш всегда валиден
@@ -30,6 +35,18 @@ import {
 // Оформление не меняется — только вычисления.
 const _mealMetricsCache = new WeakMap<object, { diaas: number; gl: number; ii: number }>();
 const _dayMicrosCache = new WeakMap<object, { visibleMicros: any[] } | null>();
+// FIX button-audit: канон микро-карточки дня — те же поля, что у отчёта покрытия.
+// Значение читает getMicroFromFood (micros + v2-контейнеры, IU→мкг для VitD), норму —
+// getMicroTargets. Самодельный `food.micros?.[field]` каскад не видел vitamins_100g,
+// а литералы Fe 18 / Mg 400 / Zn 15 расходились с RDA-карточкой (8/420/11 у мужчины).
+const DAY_MICRO_DEFS: Array<{ label: string; field: string; unit: string }> = [
+  { label: 'Ca', field: 'Ca', unit: 'мг' },
+  { label: 'Fe', field: 'Fe', unit: 'мг' },
+  { label: 'Mg', field: 'Mg', unit: 'мг' },
+  { label: 'Zn', field: 'Zn', unit: 'мг' },
+  { label: 'K', field: 'K', unit: 'мг' },
+  { label: 'Omega3', field: 'Omega3', unit: 'мг' },
+];
 // FIX week-perf: findSimilarFoods сканирует FOOD_DB+сортирует — кэш по объекту продукта
 const _similarFoodsCache = new WeakMap<object, any[]>();
 
@@ -502,6 +519,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
     removeFoodItem,
     replaceFoodItem,
     saveUndo,
+    sex,
     setDayPlan: _setDayPlan,
     setDraggedItem,
     setDropTarget,
@@ -2981,48 +2999,38 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
         </div>
         {d.meals &&
           (() => {
+            // FIX button-audit: нормы дня — из того же RDA-канона, что у RDA-карточки
+            // (NutritionScreen ReportsTab: getMicroTargets(sex, weight, 'maintenance', false)).
+            // Раньше здесь были литералы Fe 18 / Mg 400 / Zn 15: мужская тарелка показывала
+            // Fe 56% в карточке дня и 125% в отчёте покрытия.
+            const rdaByKey: Record<string, number> = Object.fromEntries(
+              getMicroTargets(sex === 'female' ? 'female' : 'male', weight > 0 ? weight : 80, 'maintenance', false).map(
+                (t) => [t.nutrient, t.target],
+              ),
+            );
             // FIX week-perf: микро-сводка дня кэшируется по объекту дня (WeakMap)
             let _mc = _dayMicrosCache.get(d);
             if (_mc === undefined) {
               const allItems = d.meals.flatMap((m: any) =>
                 (m.items || []).map((it: any) => ({ ...it, food: findFoodById(it.id) })),
               );
-              const calcMicro = (field: string, factor: number) =>
-                Math.round(
-                  allItems.reduce(
-                    (s: number, it: any) =>
-                      s +
-                      ((it.food?.micros?.[field] ||
-                        it.food?.['trace_elements_100g']?.[field] ||
-                        it.food?.electrolytes_100g?.[field] ||
-                        0) *
-                        (it.amount || 100)) /
-                        100,
-                    0,
-                  ),
-                );
-              const micros = [
-                { label: 'Ca', val: calcMicro('Ca', 1), rda: 1000, unit: 'мг' },
-                { label: 'Fe', val: calcMicro('Fe', 1), rda: 18, unit: 'мг' },
-                { label: 'Mg', val: calcMicro('Mg', 1), rda: 400, unit: 'мг' },
-                { label: 'Zn', val: calcMicro('Zn', 1), rda: 15, unit: 'мг' },
-                { label: 'K', val: calcMicro('K', 1), rda: 3500, unit: 'мг' },
-                {
-                  label: 'Omega3',
-                  val: Math.round(
-                    allItems.reduce(
-                      (s: number, it: any) =>
-                        s +
-                        ((it.food?.macro_100g?.omega_3_mg || it.food?.micros?.Omega3 || 0) * (it.amount || 100)) / 100,
-                      0,
-                    ),
-                  ),
-                  rda: 1600,
-                  unit: 'мг',
-                },
-              ];
-              const visibleMicros = micros.filter((m) => m.val > 0).slice(0, 5);
-              _mc = visibleMicros.length > 0 ? { visibleMicros } : null;
+              const values = DAY_MICRO_DEFS.map((def) => {
+                let sum = 0;
+                let known = false;
+                for (const it of allItems) {
+                  if (!it.food) continue;
+                  // FIX button-audit: единый читатель (micros + v2-контейнеры) вместо
+                  // самодельного `micros?.[field] ?? electrolytes?.[field]` каскада.
+                  const per100 = getMicroFromFood(it.food, def.field);
+                  // 0 читателя = «нет данных» (или ноль), поэтому «известно» только > 0:
+                  // иначе отсутствие микро в базе превращалось бы в ложный дефицит 0%.
+                  if (!(per100 > 0)) continue;
+                  known = true;
+                  sum += (per100 * (Number(it.amount) || 100)) / 100;
+                }
+                return { ...def, val: Math.round(sum), known };
+              });
+              _mc = values.some((v) => v.known) ? { visibleMicros: values } : null;
               _dayMicrosCache.set(d, _mc);
             }
             const visibleMicros = _mc ? _mc.visibleMicros : [];
@@ -3040,12 +3048,22 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     listStyle: 'none',
                   }}
                 >
-                  🧪 Микронутриенты ({visibleMicros.length}) · раскрыть
+                  🧪 Микронутриенты ({visibleMicros.filter((m) => m.known).length}) · раскрыть
                 </summary>
                 <div style={{ padding: '0 10px 10px', background: 'rgba(34,197,94,0.03)' }}>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                     {visibleMicros.map((m, i) => {
-                      const pct = Math.min(100, Math.round((m.val / Math.max(1, m.rda)) * 100));
+                      const rda = Number(rdaByKey[m.label]) || 0;
+                      // FIX button-audit: нет данных → «—», а не 0% / дефицит.
+                      const pct = m.known && rda > 0 ? Math.round((m.val / rda) * 100) : null;
+                      const tone =
+                        pct === null
+                          ? 'rgba(255,255,255,0.5)'
+                          : pct >= 80
+                            ? '#22c55e'
+                            : pct >= 50
+                              ? '#f59e0b'
+                              : '#ef4444';
                       return (
                         <div
                           key={i}
@@ -3062,26 +3080,12 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                             minWidth: 0,
                           }}
                         >
-                          <span
-                            style={{
-                              fontWeight: 700,
-                              color: pct >= 80 ? '#22c55e' : pct >= 50 ? '#f59e0b' : '#ef4444',
-                            }}
-                          >
-                            {m.label}
+                          <span style={{ fontWeight: 700, color: tone }}>{m.label}</span>
+                          <span style={{ color: m.known ? '#fff' : 'rgba(255,255,255,0.45)' }}>
+                            {m.known ? `${m.val}${m.unit}` : '—'}
                           </span>
-                          <span style={{ color: '#fff' }}>
-                            {m.val}
-                            {m.unit}
-                          </span>
-                          <span
-                            style={{
-                              fontSize: 10,
-                              color: pct >= 80 ? '#22c55e' : pct >= 50 ? '#f59e0b' : '#ef4444',
-                              fontWeight: 600,
-                            }}
-                          >
-                            {pct}%
+                          <span style={{ fontSize: 10, color: tone, fontWeight: 600 }}>
+                            {pct === null ? 'нет данных' : `${pct}%`}
                           </span>
                         </div>
                       );
