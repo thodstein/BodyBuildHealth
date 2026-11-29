@@ -5271,35 +5271,6 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       `⚠ Режим «по рецептам»: дневное отклонение от целей ${_finDevShown}% (>${_canonPct}%) — попробуйте выбрать другие варианты рецептов.`,
     ];
   }
-  // FIX button-audit: страховка вегетарианского рецептурного дня. Гейты выбора рецептов и
-  // доборов фильтруют мясо, но отдельные пути (неканонические id в составе рецепта, добивки)
-  // могли протащить мясо/рыбу. Финальный проход убирает их и честно сообщает об этом;
-  // граммы остальных позиций доберёт корректор дня (канон проверяется тестом ≤3 %).
-  if (args.isVegetarian) {
-    const FLESH =
-      /beef|chicken|turkey|pork|lamb|salmon|tuna|cod|fish|snapper|shrimp|sardine|mackerel|herring|veal|duck|bacon|ham|sausage|liver/i;
-    let _removed = 0;
-    outMeals.forEach((m) => {
-      const items = (m.items || []) as any[];
-      const keep = items.filter((it) => {
-        const f = FOOD_DB.find((x) => x.id === it.id);
-        if (!f || f.category !== 'protein') return true;
-        const isFlesh = FLESH.test(it.id || '');
-        if (isFlesh) _removed++;
-        return !isFlesh;
-      });
-      if (keep.length !== items.length) {
-        m.items = keep as any;
-        m.totals = totalsAfterGramChange(m);
-      }
-    });
-    if (_removed > 0) {
-      notes = [
-        ...notes,
-        `🥦 Вегетарианский день: убрано мясо/рыба из ${_removed} позиц. — граммы добраны разрешёнными источниками.`,
-      ];
-    }
-  }
   return {
     meals: outMeals,
     notes,

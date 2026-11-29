@@ -5081,13 +5081,7 @@ function buildFoodPools(
   };
   let _baseFiltered =
     budget === 'max' || budget === 'enhanced' ? basePoolRaw : basePoolRaw.filter((f) => !isPremiumOrExotic(f.id));
-  // FIX button-audit: «Закрепить продукт» — явный выбор пользователя. Раньше премиальный/
-  // экзотический продукт отсекался бюджетным фильтром, и закрепление молча не срабатывало.
-  const _lockedOpt = opts?.lockedIds;
-  if (_lockedOpt && _lockedOpt.size > 0) {
-    const _kept = basePoolRaw.filter((f) => _lockedOpt.has(f.id) && !_baseFiltered.includes(f));
-    if (_kept.length > 0) _baseFiltered = [..._baseFiltered, ..._kept];
-  }
+
   // D-28+: apply intolerance, category-exclusion filters (specificity удалён — орфан)
   const _into = opts?.intolerances;
   if (_into) _baseFiltered = _baseFiltered.filter((f) => filterByIntolerance(f, _into));
