@@ -6210,6 +6210,15 @@ export const IndividualPlanProvider: React.FC<{
             _ovP !== undefined ||
             _ovF !== undefined ||
             _ovC !== undefined;
+          // FIX button-audit: БУЧ привязан к тренировкам — «ударные» 3 дня недели
+          // (первые три тренировки окна 0..6). Остальные тренировки идут как НУ.
+          const _butchHighOffsets = (() => {
+            const set = new Set<number>();
+            for (const o of [0, 1, 2, 3, 4, 5, 6]) {
+              if (isTrainDay(o) && set.size < 3) set.add(o);
+            }
+            return set;
+          })();
           const baseGoalKcal = Math.max(1200, _ovKcal ?? (effectiveKcal || weight * 30 || 2500));
           const baseGoalP = Math.max(80, _ovP ?? (effectiveP || weight * 2 || 160));
           const baseGoalF = Math.max(30, _ovF ?? (effectiveF || weight * 0.8 || 70));
@@ -6258,7 +6267,7 @@ export const IndividualPlanProvider: React.FC<{
             const dayBaseGoalF = _dayBb ? Math.max(30, _dayBb.fats || baseGoalF) : baseGoalF;
             const dayBaseGoalC = _dayBb ? Math.max(50, _dayBb.carbs || baseGoalC) : baseGoalC;
             const isTrain = isTrainDay(offset);
-            const _perio = applyCarbPeriodizationMods(carbPeriodization, offset, isTrain);
+            const _perio = applyCarbPeriodizationMods(carbPeriodization, offset, isTrain, _butchHighOffsets);
             let dayKcalMod = _perio.dayKcalMod,
               dayCarbMod = _perio.dayCarbMod;
             let isRefeedDay = _perio.isRefeedDay;
@@ -6616,7 +6625,9 @@ export const IndividualPlanProvider: React.FC<{
               // FIX button-audit: carbAutoCycle — ЛЕГАСИ-механизм (режим 'auto'). Для
               // carb_cycle/butch цель дня уже пересчитана волной в buildOneDay, и движок
               // применял второй множитель: «+30 %/−30 %» превращались в ×1.456/×0.616.
-              carbAutoCycle: (carbPeriodization as any) === 'auto',
+              // FIX button-audit: привязка к тренировке = рацион вокруг сессии: углеводный
+              // тайминг peri (пред/интра/пост) включается и вне легаси-режима 'auto'.
+              carbAutoCycle: (carbPeriodization as any) === 'auto' || !!linkToTraining,
               // P1-фикс: менструальные avoidIds — мягкий сигнал (приоритет), а не
               // hard-exclusion. Раньше лютеиновая фаза удаляла из ДНЯ белый рис/картофель/
               // хлеб целиком — на bulk-высокоуглеводном дне это выкашивало нужные носители.

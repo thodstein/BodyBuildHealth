@@ -9558,13 +9558,19 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
                 ? 'snack'
                 : _smo.targetLabel === 'Полдник'
                   ? 'snack'
-                  : // P1-fix: «Перед сном» из «Времени приёма» спецприёма — раньше падал в snack-fallback
-                    // (заменял перекус вместо вечернего слота); preSleep может отсутствовать — skip ниже.
-                    _smo.targetLabel === 'Перед сном'
-                    ? 'preSleep'
-                    : (mealBudget as any).snack2
-                      ? 'snack2'
-                      : 'snack';
+                  : // FIX button-audit: спецприём можно привязать к ТРЕНИРОВКЕ — заменяет
+                    // пред-/пост-трен окно (раньше таких целей не было вовсе).
+                    _smo.targetLabel === 'Предтрен' || _smo.targetLabel === 'Перед тренировкой'
+                    ? 'prew'
+                    : _smo.targetLabel === 'Пост-трен' || _smo.targetLabel === 'После тренировки'
+                      ? 'postw'
+                      : // P1-fix: «Перед сном» из «Времени приёма» спецприёма — раньше падал в snack-fallback
+                        // (заменял перекус вместо вечернего слота); preSleep может отсутствовать — skip ниже.
+                        _smo.targetLabel === 'Перед сном'
+                        ? 'preSleep'
+                        : (mealBudget as any).snack2
+                          ? 'snack2'
+                          : 'snack';
       const _b = (mealBudget as any)[key];
       if (!_b) {
         // FIX button-audit (E): раньше приём просто пропускался — карточка обещала «замена: …»,

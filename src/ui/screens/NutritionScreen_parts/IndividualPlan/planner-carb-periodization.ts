@@ -40,6 +40,9 @@ export function applyCarbPeriodizationMods(
   mode: CarbPeriodization | undefined | null,
   offset: number,
   isTrain: boolean,
+  /** FIX button-audit: БУЧ привязан к тренировкам — высокие дни только у «ударных»
+   *  тренировок цикла (3 из 4), остальные тренировки идут как НУ. */
+  butchHighOffsets?: Set<number>,
 ): CarbPeriodizationMods {
   const m = mode || 'none';
   switch (m) {
@@ -53,10 +56,14 @@ export function applyCarbPeriodizationMods(
       return isTrain
         ? { dayKcalMod: 1.15, dayCarbMod: 1.3, isRefeedDay: false }
         : { dayKcalMod: 0.85, dayCarbMod: 0.7, isRefeedDay: false };
-    case 'butch':
-      return isTrain
+    case 'butch': {
+      // FIX button-audit: БУЧ = «3 высоких дня по тренировкам + НУ». Высокий день только если
+      // он в наборе ударных; тренировка вне набора идёт как НУ. Без набора — прежнее поведение.
+      const _high = butchHighOffsets ? butchHighOffsets.has(offset) : isTrain;
+      return _high
         ? { dayKcalMod: 1.1, dayCarbMod: 1.4, isRefeedDay: false }
         : { dayKcalMod: 0.85, dayCarbMod: 0.4, isRefeedDay: false };
+    }
     case 'flex_80_20':
       return { dayKcalMod: 1.05, dayCarbMod: 1.0, isRefeedDay: false };
     case 'two_one':

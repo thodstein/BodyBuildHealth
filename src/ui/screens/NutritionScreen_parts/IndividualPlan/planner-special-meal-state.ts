@@ -31,6 +31,9 @@ export const SPECIAL_MEAL_TIMING_TARGETS: Record<string, string> = {
   dinner: 'Ужин',
   snack: 'Перекус',
   before_bed: 'Перед сном',
+  // FIX button-audit: спецприём можно привязать к ТРЕНИРОВКЕ — заменяет пред-/пост-трен окно.
+  pre_train: 'Предтрен',
+  post_train: 'Пост-трен',
 };
 
 export function effectiveSpecialMealTarget(replaceTarget: string, timing: string): string {
