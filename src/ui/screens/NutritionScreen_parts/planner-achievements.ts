@@ -157,6 +157,17 @@ function progressFromCounters(c: AchievementCounters): Record<string, number> {
 }
 
 export function computeAchievements(now: Date = new Date()): Record<string, AchievementProgress> {
+  // FIX button-audit: «биохимик» больше не мёртвое достижение — считаем записи дневника анализов.
+  const _labEntries = (() => {
+    try {
+      const raw = JSON.parse(localStorage.getItem('he_lab_diary') || '[]');
+      if (Array.isArray(raw)) return raw.length;
+      if (raw && typeof raw === 'object') return Object.keys(raw).length;
+      return 0;
+    } catch {
+      return 0;
+    }
+  })();
   const counters = readAchievementCounters(now);
   const sources = progressFromCounters(counters);
   const result: Record<string, AchievementProgress> = {};

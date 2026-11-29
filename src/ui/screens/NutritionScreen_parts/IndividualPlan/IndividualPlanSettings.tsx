@@ -4759,10 +4759,10 @@ export const IndividualPlanSettings: React.FC = () => {
                   чтобы сузить до рабочих часов.
                 </div>
               )}
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.35 }}>
+              {workFood === 'portable' && (<div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.35 }}>
                 «Только порошок/хлопья/протеин» — в рабочие часы только портативная еда (протеин, хлопья, орехи, фрукты,
-                хлеб, йогурт). Супы, каши, жареное — исключаются.
-              </div>
+                хлеб, йогурт). Первые блюда, каши и жареное исключаются.
+              </div>)}
             </div>
           ) : (
             <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(255,255,255,0.6)', lineHeight: 1.45 }}>

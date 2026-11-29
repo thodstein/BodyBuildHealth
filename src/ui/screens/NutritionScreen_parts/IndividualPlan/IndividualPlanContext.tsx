@@ -3623,7 +3623,18 @@ export const IndividualPlanProvider: React.FC<{
         (phase as any) || 'course',
         !!day?.isTrainingDay,
       );
-      return { ...day, microSummary: { ...(day.microSummary || {}), coverage: cov.coverage } };
+      return {
+        ...day,
+        microSummary: { ...(day.microSummary || {}), coverage: cov.coverage },
+        // FIX button-audit: health-score движка считался на сгенерированном составе; после
+        // ручной правки он не пересчитывается — помечаем честно, чтобы UI не выдавал его
+        // за оценку текущей тарелки.
+        healthScoreStale: true,
+        proNotes: [
+          ...(day.proNotes || []),
+          '🔁 Состав дня изменён вручную — оценка health-score пересчитается при перегенерации (✨).',
+        ],
+      };
     } catch {
       return day;
     }
@@ -6931,9 +6942,6 @@ export const IndividualPlanProvider: React.FC<{
             const _recipeBudgetRaw = _cookProf
               ? prepTimeBudgetPerMeal(_cookProf, _effMealsCount) * (batchCooking ? 2 : 1)
               : 60;
-            // FIX button-audit: при «0 мин» бюджет 0 обнулял пул рецептов — держим пол,
-            // иначе режим «по рецептам» молча падал в продукты.
-            const _recipeBudgetSafe = Math.max(20, _recipeBudgetRaw);
             // §7.2-Р (а): карб-лоад блюда — только в экстрим-полосе дня (чипы-подсказки включительно).
             const _filteredRecipes = filterRecipePoolForBand(
               _cookProf ? filterByCookSkill(_allRecipes, _cookProf.skill) : _allRecipes,
@@ -6974,7 +6982,7 @@ export const IndividualPlanProvider: React.FC<{
                     excludedIds: new Set<string>([...(excludedIds as Set<string>)]),
                     cookProfile: _cookProf,
                     isVegetarian: dietPrefs.includes('vegetarian'),
-                    maxPrepTimeMin: _recipeBudgetSafe,
+                    maxPrepTimeMin: _recipeBudgetRaw,
                     proteinSourceMode,
                     proteinAnchors,
                   },
@@ -7018,7 +7026,7 @@ export const IndividualPlanProvider: React.FC<{
                   return _s.size > 0 ? _s : undefined;
                 })(),
                 cookProfile: _cookProf ?? undefined,
-                maxPrepTimeMin: _recipeBudgetSafe,
+                maxPrepTimeMin: _recipeBudgetRaw,
                 isVegetarian: dietPrefs.includes('vegetarian'),
                 categoryPref: { preferred: [], excluded: excludedCategories || [] },
                 // ⭐ Избранное + «предпочтительные» рецепты из карточки предпочтений:
