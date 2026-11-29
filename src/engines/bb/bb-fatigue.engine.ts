@@ -126,7 +126,19 @@ const ANTAGONIST_PAIRS: Array<[string, string]> = [
   ['shoulders', 'back'],
 ];
 
-export function suggestSupersetPairs(session: BBSession, maxMinutes: number): BBSupersetSuggestion {
+function isHeavyCompoundForSuperset(ex: BBExercise): boolean {
+  if (ex.role === 'primary') return true;
+  const nm = String(ex.name || ex.exerciseName || '').toLowerCase();
+  const isBar = /штанг|barbell|т-?гриф|t-?bar|ссб|ssb|safety.?squat/i.test(nm);
+  const isAxial = /присед|squat|станов|deadlift|румын|rdl|good.?morning|гудморнинг|тяга.*наклон|жим.*лёжа|жим.*лежа|армейский/i.test(nm);
+  return isBar && isAxial;
+}
+
+export function suggestSupersetPairs(
+  session: BBSession,
+  maxMinutes: number,
+  opts?: { methodology?: string },
+): BBSupersetSuggestion {
   const estimate = estimateBBSessionCost(session);
   const overSeconds = Math.max(0, estimate.timeSeconds - maxMinutes * 60);
   if (overSeconds <= 0) return { pairs: [], totalSavedSeconds: 0, estimatedMinutes: Math.round(estimate.timeSeconds / 60) };
@@ -134,6 +146,8 @@ export function suggestSupersetPairs(session: BBSession, maxMinutes: number): BB
   const byMuscle = new Map<string, BBExercise[]>();
   for (const ex of session.exercises) {
     if ((ex as any).warmupActivator || (ex as any).supersetGroup) continue; // уже в паре/разминка
+    if (isHeavyCompoundForSuperset(ex)) continue; // тяжёлую базу и осевые движения не суём в суперсеты
+    if (opts?.methodology === 'hit_heavy_duty' && (Number(ex.restSeconds) || 0) >= 180) continue;
     if (!byMuscle.has(ex.muscle)) byMuscle.set(ex.muscle, []);
     byMuscle.get(ex.muscle)!.push(ex);
   }
@@ -144,13 +158,24 @@ export function suggestSupersetPairs(session: BBSession, maxMinutes: number): BB
     if (saved >= overSeconds) break;
     const exs1 = byMuscle.get(m1) || [], exs2 = byMuscle.get(m2) || [];
     if (!exs1.length || !exs2.length) continue;
-    // Берём последнее (обычно изоляция) упражнение каждой мышцы — лучше кандидат для пары.
-    const a = exs1[exs1.length - 1];
-    const b = exs2[exs2.length - 1];
-    const sets = Math.max(a.sets || a.workSets?.length || 0, b.sets || b.workSets?.length || 0);
-    const rest = Number.isFinite(Number(b.restSeconds)) ? Number(b.restSeconds) : 60;
-    const s = sets * rest;
-    pairs.push({ a: m1, b: m2, aExercise: a.name, bExercise: b.name, savedSeconds: s });
+    // Подбираем пару с минимальной разницей в подходах (предпочтительно изоляцию в конце).
+    let bestA = exs1[exs1.length - 1];
+    let bestB = exs2[exs2.length - 1];
+    let bestDiff = Infinity;
+    for (let i = exs1.length - 1; i >= 0; i--) {
+      for (let j = exs2.length - 1; j >= 0; j--) {
+        const diff = Math.abs((exs1[i].sets || 2) - (exs2[j].sets || 2));
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          bestA = exs1[i];
+          bestB = exs2[j];
+        }
+      }
+    }
+    const sets = Math.min(bestA.sets || bestA.workSets?.length || 0, bestB.sets || bestB.workSets?.length || 0);
+    const rest = Number.isFinite(Number(bestB.restSeconds)) ? Number(bestB.restSeconds) : 60;
+    const s = Math.max(0, sets * rest);
+    pairs.push({ a: m1, b: m2, aExercise: bestA.name, bExercise: bestB.name, savedSeconds: s });
     saved += s;
   }
   return {
@@ -162,17 +187,19 @@ export function suggestSupersetPairs(session: BBSession, maxMinutes: number): BB
 
 /**
  * Применить рекомендованные пары суперсетов-антагонистов непосредственно к сессии
- * (устанавливает `supersetGroup`, `supersetSlot`, `supersetWith` и экономит отдых).
+ * (устанавливает `supersetGroup`, `supersetSlot`, `supersetWith`, переносит
+ * партнёров подряд и экономит отдых).
  */
 export function applySupersetPairsToSession(
   session: BBSession,
   maxMinutes?: number,
+  opts?: { methodology?: string },
 ): { pairsApplied: number; savedSeconds: number; estimatedMinutes: number } {
   const before = estimateSessionTimeWithSupersets(session);
   const limit = Number.isFinite(Number(maxMinutes)) && Number(maxMinutes) > 0
     ? Number(maxMinutes)
     : Math.max(20, Math.round(before.baseSeconds / 60) - 5);
-  const suggestion = suggestSupersetPairs(session, limit);
+  const suggestion = suggestSupersetPairs(session, limit, opts);
   if (!suggestion.pairs.length) {
     return {
       pairsApplied: 0,
@@ -183,17 +210,33 @@ export function applySupersetPairsToSession(
   let nextGroup = session.exercises.reduce((m, e: any) => Math.max(m, Number(e.supersetGroup || 0)), 0) + 1;
   let applied = 0;
   for (const pair of suggestion.pairs) {
-    const a = session.exercises.find((e: any) => !(e as any).supersetGroup && e.name === pair.aExercise && e.muscle === pair.a);
-    const b = session.exercises.find((e: any) => !(e as any).supersetGroup && e !== a && e.name === pair.bExercise && e.muscle === pair.b);
+    const a = session.exercises.find((e: any) => !(e as any).warmupActivator && !(e as any).supersetGroup && e.name === pair.aExercise && e.muscle === pair.a);
+    const b = session.exercises.find((e: any) => !(e as any).warmupActivator && !(e as any).supersetGroup && e !== a && e.name === pair.bExercise && e.muscle === pair.b);
     if (!a || !b) continue;
     (a as any).supersetGroup = nextGroup;
     (a as any).supersetSlot = 0;
     (a as any).supersetWith = b.name;
-    (a as any).restSeconds = 0;
-    if (Array.isArray(a.workSets)) for (const ws of a.workSets) ws.restSeconds = 0;
+    // Короткий переход к партнёру (20с вместо 0с — валидно и реалистично для смены снаряда).
+    const transRest = Math.min(20, Math.max(20, Number(a.restSeconds) || 20));
+    (a as any).restSeconds = transRest;
+    if (Array.isArray(a.workSets)) for (const ws of a.workSets) ws.restSeconds = transRest;
     (b as any).supersetGroup = nextGroup;
     (b as any).supersetSlot = 1;
     (b as any).supersetWith = a.name;
+    if (!String(a.comment || '').includes('Суперсет')) {
+      a.comment = a.comment ? `${a.comment} · 🔗 Суперсет А1 с «${b.name}»` : `🔗 Суперсет А1 с «${b.name}»`;
+    }
+    if (!String(b.comment || '').includes('Суперсет')) {
+      b.comment = b.comment ? `${b.comment} · 🔗 Суперсет А2 после «${a.name}»` : `🔗 Суперсет А2 после «${a.name}»`;
+    }
+    // Ставим партнёра B сразу после A для корректного порядка в плане/плеере.
+    const idxA = session.exercises.indexOf(a);
+    const idxB = session.exercises.indexOf(b);
+    if (idxA >= 0 && idxB >= 0 && idxB !== idxA + 1) {
+      session.exercises.splice(idxB, 1);
+      const nextA = session.exercises.indexOf(a);
+      session.exercises.splice(nextA + 1, 0, b);
+    }
     nextGroup += 1;
     applied += 1;
   }

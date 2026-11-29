@@ -14,6 +14,8 @@ import {
   type PlanQualityInput,
 } from '../../../engines/plan-quality.engine';
 import { averageWeeklyScores, gradeFor } from '../../../engines/bb/bb-quality-weekly.engine';
+import { BB_PHASE_LABEL_RU } from '../../../engines/bb/bb-visual.engine';
+import { methodologySpecFor } from '../../../engines/bb/bb-methodology-spec';
 import type { ManualResult, ManualDay } from './program-types';
 import { GROUP_RU, LEVELS, GOALS } from './program-types';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
@@ -135,10 +137,16 @@ function generateExportText(
       lines.push('');
     }
   } else if (bbPlan && Array.isArray(bbPlan.weeks)) {
+    const methKey = (bbPlan as any).methodology;
+    if (methKey && methKey !== 'compound_first') {
+      lines.push(`Методика: ${methodologySpecFor(methKey).labelRu}`);
+      lines.push('');
+    }
     for (let wi = 0; wi < bbPlan.weeks.length; wi++) {
       const wk: any = bbPlan.weeks[wi];
       const wkNum = wk.week ?? wi + 1;
-      const wkFlags = [wk.phase, wk.deload ? 'разгрузка' : ''].filter(Boolean).join(', ');
+      const phaseLabel = wk.phase ? (BB_PHASE_LABEL_RU[wk.phase] || wk.phase) : '';
+      const wkFlags = [phaseLabel, wk.deload ? 'разгрузка' : ''].filter((v, i, arr) => Boolean(v) && arr.indexOf(v) === i).join(', ');
       lines.push(`── НЕДЕЛЯ ${wkNum}${wkFlags ? ` (${wkFlags})` : ''} ──`);
       for (let si = 0; si < (wk.sessions || []).length; si++) {
         const sess = wk.sessions[si];
@@ -150,10 +158,17 @@ function generateExportText(
           const weight = ws && ws.length > 0 ? ws[0].weight : 0;
           const reps = ws && ws.length > 0 ? ws[0].reps : 10;
           const rir = (ex as any).rir ?? 2;
-          const rest = (ex as any).restSeconds;
-          const tempo = (ex as any).tempoSpec;
+          const rest = (ws && ws.length > 0 && Number.isFinite(ws[0].restSeconds)) ? ws[0].restSeconds : (ex as any).restSeconds;
+          const tempo = (ws && ws.length > 0 && ws[0].tempo) ? ws[0].tempo : ((ex as any).tempoSpec || (ex as any).tempo);
+          const supWith = (ex as any).supersetWith;
+          const tech = ws?.find((s: any) => s?.technique)?.technique;
           const wStr = weight > 0 ? ` @ ${weight} кг` : '';
-          const metaStr = [tempo ? `темп ${tempo}` : '', rest ? `отдых ${rest}с` : ''].filter(Boolean).join(', ');
+          const metaStr = [
+            tempo ? `темп ${tempo}` : '',
+            rest ? `отдых ${rest}с` : '',
+            supWith ? `суперсет с ${supWith}` : '',
+            tech ? `техника ${tech}` : '',
+          ].filter(Boolean).join(', ');
           lines.push(`    ${ex.name}: ${ex.sets}×${reps} RIR${rir}${wStr}${metaStr ? ` (${metaStr})` : ''}`);
         }
         lines.push('');
@@ -174,7 +189,7 @@ function generateExportText(
   }
   lines.push('');
   lines.push('Сеты по группам:');
-  for (const m of result.muscles.sort((a, b) => b.weeklySets - a.weeklySets)) {
+  for (const m of [...result.muscles].sort((a, b) => b.weeklySets - a.weeklySets)) {
     const statusIcon = m.status === 'exceeding_mrv' ? '🔴' : m.status === 'approaching_mrv' ? '🟡' : m.status === 'below_mev' ? '⚠' : '🟢';
     const weakMark = m.weakPoint ? ' ★' : '';
     lines.push(`  ${statusIcon} ${GROUP_RU[m.muscle] || m.muscle}: ${ruCount(m.weeklySets, RU_SETS)}/нед (${m.pctOfMav}% MAV)${weakMark}`);
@@ -388,7 +403,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
           {criticals.length > 0 && (
             <div style={{ fontSize: 10, fontWeight: 700, color: '#ef4444', marginBottom: 4 }}>
               🔴 {criticals.length} критических:
-              {criticals.slice(0, 3).map((c, i) => <div key={i} style={{ fontSize: 10, fontWeight: 400, color:'#fff', marginLeft: 12 }}>{c.message}</div>)}
+              {criticals.slice(0, 3).map((c, i) => <div key={i} style={{ fontSize: 10, fontWeight: 400, color: 'var(--text, #fff)', marginLeft: 12 }}>{c.message}</div>)}
             </div>
           )}
           {warnings.length > 0 && (
@@ -401,7 +416,7 @@ export const PlanExportCard: React.FC<PlanExportCardProps> = ({
 
       {/* Per-muscle bars */}
       <div style={{ marginBottom: 10 }}>
-        {qualityResult.muscles
+        {[...qualityResult.muscles]
           .sort((a, b) => b.weeklySets - a.weeklySets)
           .slice(0, 10)
           .map(m => {

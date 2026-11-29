@@ -76,7 +76,7 @@ export interface BbPlanStepProps {
   onApplySupersetsToSession?: (weekNo: number, sessionIdx: number) => void;
   /** Фаза 4: командировка на выбранную неделю + мастер травмы/пропуска. */
   onAdaptTravelWeek?: (weekNo: number, equipment: string[]) => void;
-  onMidMesoReplan?: (opts: { missedDays?: number; skipWeek?: boolean; newInjuries?: any[]; gymEquipment?: string[] }) => void;
+  onMidMesoReplan?: (opts: { fromWeek?: number; missedDays?: number; skipWeek?: boolean; newInjuries?: any[]; gymEquipment?: string[] }) => void;
   /** `renderActionRow(false)` — низ шага (кнопки действий). */
   actionRow: React.ReactNode;
 }
@@ -163,7 +163,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
               <span>Новая травма:</span>
-              <select value={midInjuryMuscle} onChange={e => setMidInjuryMuscle(e.target.value)} style={{ padding: '4px 6px', borderRadius: 7, background: 'rgba(15,18,24,0.85)', border: '1px solid rgba(255,255,255,0.14)', color: 'var(--text, #fff)', fontSize: 11 }}>
+              <select value={midInjuryMuscle} onChange={e => setMidInjuryMuscle(e.target.value)} style={{ padding: '4px 6px', borderRadius: 7, background: 'var(--input-bg, rgba(15,18,24,0.85))', border: '1px solid var(--border, rgba(255,255,255,0.14))', color: 'var(--text, #fff)', fontSize: 11 }}>
                 <option value="">Нет</option>
                 <option value="shoulder">Плечо (сустав)</option>
                 <option value="lower_back">Поясница</option>
@@ -183,10 +183,21 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
               type="button"
               data-bb="mid-meso-apply-btn"
               onClick={() => {
+                const injuryMap: Record<string, { muscle: string; jointSyndrome?: string }> = {
+                  shoulder: { muscle: 'shoulders', jointSyndrome: 'shoulder_impingement' },
+                  lower_back: { muscle: 'lower_back', jointSyndrome: 'lower_back' },
+                  knee: { muscle: 'quads', jointSyndrome: 'knee_patellar' },
+                  elbow: { muscle: 'forearms', jointSyndrome: 'elbow_epicondylitis' },
+                  chest: { muscle: 'chest' },
+                  hamstrings: { muscle: 'hamstrings' },
+                };
+                const mappedInj = midInjuryMuscle ? injuryMap[midInjuryMuscle] : undefined;
+                const todayIso = new Date().toISOString().slice(0, 10);
                 onMidMesoReplan({
+                  fromWeek: wk.week,
                   missedDays: midMissedDays > 0 ? midMissedDays : undefined,
                   skipWeek: midSkipWeek || undefined,
-                  newInjuries: midInjuryMuscle ? [{ muscle: midInjuryMuscle, exclude: false, weightPct: 0.7, volumePct: 0.7 }] : undefined,
+                  newInjuries: mappedInj ? [{ ...mappedInj, exclude: false, weightPct: 0.7, volumePct: 0.7, from: todayIso }] : undefined,
                   gymEquipment: midTravelEq ? ['dumbbell', 'bodyweight', 'bands'] : undefined,
                 });
                 setMidWizardOpen(false);
@@ -366,9 +377,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
             const active = w.week === wk.week;
             return <button key={w.week} onClick={() => setBbWeekSel(w.week)}
               style={{ padding:'7px 0', borderRadius:7, fontSize:11, fontWeight:700, cursor:'pointer',
-                border: active ? '2px solid ' + PHASE_COLORS[ph] : '1px solid rgba(255,255,255,0.08)',
-                background: active ? PHASE_COLORS[ph] + '30' : 'rgba(255,255,255,0.02)',
-                color: active ? PHASE_COLORS[ph] : '#fff' }}>
+                border: active ? '2px solid ' + PHASE_COLORS[ph] : '1px solid var(--border, rgba(255,255,255,0.08))',
+                background: active ? PHASE_COLORS[ph] + '30' : 'var(--surface-subtle, rgba(255,255,255,0.02))',
+                color: active ? PHASE_COLORS[ph] : 'var(--text, #fff)' }}>
               {w.week}
             </button>;
           })}
@@ -460,7 +471,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
             const maxD = Math.max(1, ...W.flatMap(ww => ww.sessions.map(s => s.exercises.reduce((ss, e) => ss + e.sets, 0))));
             return (
               <div key={w.week} onClick={() => setBbWeekSel(w.week)} style={{ display:'flex', alignItems:'center', gap:4, padding:'3px 6px', borderRadius:8, cursor:'pointer', background:active ? PHASE_COLORS[ph] + '15' : 'transparent', borderLeft: '3px solid ' + PHASE_COLORS[ph] + '60' }}>
-                <span style={{ fontSize:11, fontWeight:700, color:active ? PHASE_COLORS[ph] : '#fff', minWidth:26 }}>Н{w.week}</span>
+                <span style={{ fontSize:11, fontWeight:700, color:active ? PHASE_COLORS[ph] : 'var(--text, #fff)', minWidth:26 }}>Н{w.week}</span>
                 <div style={{ flex:1, display:'flex', gap:2 }}>{daySets.map((ds, di) => <div key={di} style={{ flex:1, height:14, borderRadius:3, background: `linear-gradient(180deg,${PHASE_COLORS[ph]},${PHASE_COLORS[ph]}88)`, opacity: 0.15 + 0.85 * (ds / maxD) }} />)}</div>
                 <span style={{ fontSize:11, color: 'var(--text, #fff)', minWidth:30, textAlign:'right' }}>{daySets.reduce((a,b)=>a+b,0)}</span>
               </div>
@@ -571,7 +582,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
                       minWidth:32, padding:'2px 4px', borderRadius:4, cursor:'pointer', fontSize:11, fontWeight:700,
                       border: x.week === bbWeekSel ? '1px solid ' + PHASE_COLORS[x.phase] : '1px solid transparent',
                       background: x.week === bbWeekSel ? PHASE_COLORS[x.phase] + '20' : 'transparent',
-                      color: x.week === bbWeekSel ? PHASE_COLORS[x.phase] : '#fff',
+                      color: x.week === bbWeekSel ? PHASE_COLORS[x.phase] : 'var(--text, #fff)',
                     }}>{x.week}</button>
                     <div style={{ fontSize:11, fontWeight:600, minWidth:56, color: PHASE_COLORS[x.phase] }}>{PHASE_LABELS[x.phase]}</div>
                     <div style={{ fontSize:11, fontWeight:700, minWidth:20, textAlign:'center', color:x.rir <= 1 ? '#ef4444' : x.rir <= 2 ? '#f59e0b' : '#22c55e' }}>RIR{x.rir.toFixed(0)}</div>
@@ -642,7 +653,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
           const dayExCount = s.exercises.length;
           return (
             <div key={si} style={{
-              background: 'rgba(20,22,28,0.55)',
+              background: 'var(--card-bg, rgba(20,22,28,0.55))',
               backdropFilter: 'blur(18px) saturate(160%)',
               WebkitBackdropFilter: 'blur(18px) saturate(160%)',
               borderRadius: 14,
@@ -650,58 +661,63 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
               borderLeft: `4px solid ${dayColor}`,
               overflow: 'hidden',
             }}>
-              {/* Красивая кнопка-заголовок дня */}
-              <button
-                onClick={() => setCollapsedDays(prev => {
-                  const next = new Set(prev);
-                  if (next.has(si)) next.delete(si);
-                  else next.add(si);
-                  return next;
-                })}
-                aria-expanded={!isDayCollapsed}
+              {/* Заголовок дня (без вложенных кнопок) */}
+              <div
                 style={{
                   width: '100%',
                   display: 'flex',
                   justifyContent: 'space-between',
                   alignItems: 'center',
                   padding: '14px 16px',
-                  cursor: 'pointer',
                   background: `linear-gradient(135deg, ${dayColor}18, rgba(255,255,255,0.02))`,
-                  border: 'none',
-                  textAlign: 'left',
                   gap: 12,
                 }}
               >
-                <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
-                  <span style={{
-                    width:36, height:36, borderRadius:10, display:'inline-flex', alignItems:'center', justifyContent:'center',
-                    background: dayColor, color:'#000', fontWeight:900, fontSize:14, flexShrink:0
-                  }}>{si+1}</span>
-                  <div style={{ flex:1, minWidth:0 }}>
-                    <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #fff)', lineHeight:1.2 }}>День {si+1} · {sessionTagLabel(s.sessionTag)}</div>
-                    <div style={{ fontSize:11, color: 'var(--text, #fff)', opacity:0.85, marginTop:2, display:'flex', gap:8, flexWrap:'wrap' }}>
-                      <span style={{ padding:'2px 7px', borderRadius:6, background: dayColor+'22', color:dayColor, border:`1px solid ${dayColor}35`, fontWeight:700 }}>{PHASE_LABELS[currentPhase]}</span>
-                      <span>{s.character} · {dayExCount} упр · {ruCount(daySets, RU_SETS)} · ⏱ ~{dayMinutes} мин · TUT {Math.round(dayCost.tutSeconds)}с{maxSessionMinutes > 0 && dayMinutes > maxSessionMinutes ? ` (лимит ${maxSessionMinutes}м!)` : ''}</span>
+                <button
+                  type="button"
+                  onClick={() => setCollapsedDays(prev => {
+                    const next = new Set(prev);
+                    if (next.has(si)) next.delete(si);
+                    else next.add(si);
+                    return next;
+                  })}
+                  aria-expanded={!isDayCollapsed}
+                  style={{
+                    flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+                    gap: 10, padding: 0, background: 'transparent', border: 'none', textAlign: 'left', cursor: 'pointer',
+                  }}
+                >
+                  <div style={{ display:'flex', alignItems:'center', gap:10, flex:1, minWidth:0 }}>
+                    <span style={{
+                      width:36, height:36, borderRadius:10, display:'inline-flex', alignItems:'center', justifyContent:'center',
+                      background: dayColor, color:'#000', fontWeight:900, fontSize:14, flexShrink:0
+                    }}>{si+1}</span>
+                    <div style={{ flex:1, minWidth:0 }}>
+                      <div style={{ fontSize:15, fontWeight:800, color: 'var(--text, #fff)', lineHeight:1.2 }}>День {si+1} · {sessionTagLabel(s.sessionTag)}</div>
+                      <div style={{ fontSize:11, color: 'var(--text, #fff)', opacity:0.85, marginTop:2, display:'flex', gap:8, flexWrap:'wrap' }}>
+                        <span style={{ padding:'2px 7px', borderRadius:6, background: dayColor+'22', color:dayColor, border:`1px solid ${dayColor}35`, fontWeight:700 }}>{PHASE_LABELS[currentPhase]}</span>
+                        <span>{s.character} · {dayExCount} упр · {ruCount(daySets, RU_SETS)} · ⏱ ~{dayMinutes} мин · TUT {Math.round(dayCost.tutSeconds)}с{maxSessionMinutes > 0 && dayMinutes > maxSessionMinutes ? ` (лимит ${maxSessionMinutes}м!)` : ''}</span>
+                      </div>
                     </div>
                   </div>
-                </div>
+                  <span style={{
+                    width:32, height:32, borderRadius:8, display:'inline-flex', alignItems:'center', justifyContent:'center',
+                    background:'rgba(255,255,255,0.06)', border:'1px solid var(--border, rgba(255,255,255,0.1))', color: 'var(--text, #fff)', fontSize:14, flexShrink:0,
+                    transform: isDayCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s'
+                  }}>▼</span>
+                </button>
                 {onApplySupersetsToSession && (
                   <button
                     type="button"
                     data-bb="apply-supersets-btn"
-                    onClick={ev => { ev.stopPropagation(); onApplySupersetsToSession(wk.week, si); }}
+                    onClick={() => onApplySupersetsToSession(wk.week, si)}
                     title="Связать антагонисты в суперсеты и сократить время сессии"
                     style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, borderColor: 'rgba(168,85,247,0.4)', color: '#c084fc', flexShrink: 0 }}
                   >
                     ⚡ Уложить в время (суперсеты)
                   </button>
                 )}
-                <span style={{
-                  width:32, height:32, borderRadius:8, display:'inline-flex', alignItems:'center', justifyContent:'center',
-                  background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.1)', color: 'var(--text, #fff)', fontSize:14, flexShrink:0,
-                  transform: isDayCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)', transition:'transform 0.2s'
-                }}>▼</span>
-              </button>
+              </div>
               {!isDayCollapsed && (
                 <div style={{ padding:'8px 10px', borderTop:`1px solid ${dayColor}15` }}>
 
@@ -732,7 +748,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
                     <div style={{ marginTop: 4, display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: 'var(--text, #fff)', lineHeight: 1.5 }}>
                       {notes.map((n, ni) => <div key={ni}>{n}</div>)}
                       {slots.length > 0 && (
-                        <div style={{ marginTop: 4, paddingTop: 4, borderTop: '1px solid rgba(255,255,255,0.08)', display: 'flex', flexDirection: 'column', gap: 2, color: 'rgba(255,255,255,0.82)' }}>
+                        <div style={{ marginTop: 4, paddingTop: 4, borderTop: '1px solid var(--border, rgba(255,255,255,0.08))', display: 'flex', flexDirection: 'column', gap: 2, color: 'var(--text-dim, rgba(255,255,255,0.82))' }}>
                           {slots.map(sl => (
                             <div key={sl.index}><b>{sl.index + 1}. {sl.name}</b> — {sl.reason}</div>
                           ))}
@@ -906,8 +922,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(({
                         <Chip label="Подходы" value={edit.sets + '×' + edit.reps} color="#22c55e" />
                         <Chip label="RIR" value={String(e.rir)} color="#f59e0b" />
                         <Chip label="Вес" value={edit.weight > 0 ? edit.weight + ' кг' : 'Свой вес'} color="#60a5fa" />
-                        {e.workSets[0]?.restSeconds && <Chip label="Отдых" value={e.workSets[0].restSeconds + 'с'} color="var(--text, #fff)" />}
-                        <Chip label="Группа" value={muscleLabel(e.muscle)} color="var(--text, #fff)" />
+                        {e.workSets[0]?.restSeconds && <Chip label="Отдых" value={e.workSets[0].restSeconds + 'с'} color="#94a3b8" />}
+                        <Chip label="Группа" value={muscleLabel(e.muscle)} color="#94a3b8" />
                       </div>
 
                       {/* Разбивка по подходам (включая дроп-цепочки финального сета) */}

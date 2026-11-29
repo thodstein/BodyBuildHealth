@@ -37,9 +37,19 @@ Pick the suite by path: `src/engines/bb` → `test:bb`, `src/ui` → `test:ui`, 
 
 ## Pitfalls
 
+- **`maxForks` without `minForks` aborts the run** (`vitest 1.6.1`, this Windows env, замерено 2026-11-24):
+  `--pool=forks --poolOptions.forks.maxForks=1` умирает до сбора тестов с
+  `RangeError: options.minThreads and options.maxThreads must not conflict` (`Test Files no tests`, exit 1),
+  потому что `minForks` по умолчанию выше выставленного максимума. `--pool=forks` без `maxForks` — работает,
+  и пара `--poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1` (именно её и передают
+  `test:bb` / `test:ui` / `test:core`) — тоже. Не «исправляй» скрипты, убирая `minForks`.
+- **`Fatal process out of memory: Re-embedded builtins` — это не упавший тест, а нехватка памяти**
+  (2026-11-24): полный `npm run test:bb` падает так, если рядом крутятся другие vitest/node-процессы
+  (параллельные агенты). Прогонять полный сьют в одиночку; для красно-зелёного вердикта при занятой машине —
+  точечно `npx vitest run <файлы>`.
 - Heavy DOM screens (cardio hub, diary, taper) exceed the default 5 s under parallel load — that is why the timeout
-  is 15 s and the suites force `--pool=forks --maxForks=1`. Don't "fix" a timeout by raising it before checking
-  whether the test awaits an unmocked promise.
+  is 15 s and the suites ask for a single fork. Don't "fix" a timeout by raising it before checking whether the test
+  awaits an unmocked promise.
 - Multiple `npm test` runs in parallel fight over memory; run one suite at a time.
 - Snapshot/DOM assertions on inline styles are fragile — prefer `data-*` hooks (`data-tab`, `data-badge`,
   `data-lift`, `data-notes`) that the APK marker check also relies on.

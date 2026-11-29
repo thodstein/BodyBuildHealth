@@ -97,6 +97,7 @@ export interface BbParamsStepProps {
   setVolumeScheme: React.Dispatch<React.SetStateAction<'standard' | 'gvt' | 'fst7' | 'gironda'>>;
   pedDoses: Record<string, number>;
   peds: PED[];
+  onCourse?: boolean;
   loadStrategy: LoadStrategy;
   setLoadStrategy: React.Dispatch<React.SetStateAction<LoadStrategy>>;
   onUserLoadStrategy: (v: string) => void;
@@ -194,7 +195,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
   bbAdaptMode, setBbAdaptMode, bbLevel, setBbLevel, bbGoal, setBbGoal, bbTrainingYears, setBbTrainingYears,
   bbDays, bbWeeks, bbSuggest, bbTrainingFocus, setBbTrainingFocus, bbMethodology, setBbMethodology,
   intensityTech, setIntensityTech, dupMode, setDupMode, dupRecommendChip, dupMuscles, setDupMuscles,
-  supersetMode, setSupersetMode, volumeScheme, setVolumeScheme, pedDoses, peds,
+  supersetMode, setSupersetMode, volumeScheme, setVolumeScheme, pedDoses, peds, onCourse,
   loadStrategy, setLoadStrategy, onUserLoadStrategy, deloadType, setDeloadType, onUserDeloadType, onUserIntensityTech,
   eccentricMult, setEccentricMult, calorieSurplus, setCalorieSurplus,
   rotationMode, setRotationMode, intensityLevel, setIntensityLevel, bbVolGoal, setBbVolGoal, onUserVolGoal, bbVolumeRamp, setBbVolumeRamp,
@@ -233,7 +234,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
         trainingYears: bbTrainingYears,
         peds,
         pedDoses,
-        onCourse: peds.length > 0 || undefined,
+        onCourse: onCourse ?? (peds.length > 0 || undefined),
         trainingVolumeMode,
       });
       return `${ruCount(l.maxWorkingSets, RU_SETS)} / ${l.maxExercises} упр.`;
@@ -287,13 +288,13 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11,
             border: planMode === 'generic_split' ? '2px solid #a855f7' : '1px solid rgba(255,255,255,0.08)',
             background: planMode === 'generic_split' ? 'rgba(168,85,247,0.15)' : 'rgba(255,255,255,0.02)',
-            color: planMode === 'generic_split' ? '#a855f7' : '#fff',
+            color: planMode === 'generic_split' ? '#a855f7' : 'var(--text, #fff)',
           }}>🧩 Генерик-сплит (авто-генерация)</button>
           <button onClick={() => setPlanMode('programs')} style={{
             flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11,
             border: planMode === 'programs' ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
             background: planMode === 'programs' ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.02)',
-            color: planMode === 'programs' ? '#00e68a' : '#fff',
+            color: planMode === 'programs' ? '#00e68a' : 'var(--text, #fff)',
           }}>📚 Программы (точно / адаптация)</button>
         </div>
 
@@ -304,13 +305,13 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 flex: 1, padding: '7px 8px', borderRadius: 9, cursor: 'pointer', fontWeight: 700, fontSize: 11,
                 border: bbSource === 'cycle' ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
                 background: bbSource === 'cycle' ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.02)',
-                color: bbSource === 'cycle' ? '#00e68a' : '#fff',
+                color: bbSource === 'cycle' ? '#00e68a' : 'var(--text, #fff)',
               }}>📋 ПРОФ-цикл</button>
               <button onClick={() => setBbSource('program')} style={{
                 flex: 1, padding: '7px 8px', borderRadius: 9, cursor: 'pointer', fontWeight: 700, fontSize: 11,
                 border: bbSource === 'program' ? '2px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
                 background: bbSource === 'program' ? 'rgba(96,165,250,0.15)' : 'rgba(255,255,255,0.02)',
-                color: bbSource === 'program' ? '#60a5fa' : '#fff',
+                color: bbSource === 'program' ? '#60a5fa' : 'var(--text, #fff)',
               }}>📚 Из библиотеки</button>
             </div>
 
@@ -365,13 +366,13 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   flex: 1, padding: '7px 8px', borderRadius: 9, cursor: 'pointer', fontWeight: 700, fontSize: 10,
                   border: bbAdaptMode === 'faithful' ? '2px solid #60a5fa' : '1px solid rgba(255,255,255,0.08)',
                   background: bbAdaptMode === 'faithful' ? 'rgba(96,165,250,0.15)' : 'rgba(255,255,255,0.02)',
-                  color: bbAdaptMode === 'faithful' ? '#60a5fa' : '#fff',
+                  color: bbAdaptMode === 'faithful' ? '#60a5fa' : 'var(--text, #fff)',
                 }}>🎯 Точно по программе</button>
                 <button onClick={() => setBbAdaptMode('adapt')} style={{
                   flex: 1, padding: '7px 8px', borderRadius: 9, cursor: 'pointer', fontWeight: 700, fontSize: 10,
                   border: bbAdaptMode === 'adapt' ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.08)',
                   background: bbAdaptMode === 'adapt' ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.02)',
-                  color: bbAdaptMode === 'adapt' ? '#00e68a' : '#fff',
+                  color: bbAdaptMode === 'adapt' ? '#00e68a' : 'var(--text, #fff)',
                 }}>🔧 Адаптировать</button>
               </div>
               <div style={{ marginTop: 6, ...NOTE, lineHeight: 1.4 }}>
@@ -479,8 +480,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
         <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(59,130,246,0.06)', border: '1px solid rgba(59,130,246,0.18)', marginBottom: 8 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: '#3b82f6', marginBottom: 6 }}>📦 Объёмный тренинг <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text, #fff)' }}>капы от уровня — новичок без фармы 60 сетов недоступно</span></div>
           <div style={{ display: 'flex', gap: 6 }}>
-            <button onClick={() => setTrainingVolumeMode('standard')} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, border: trainingVolumeMode === 'standard' ? '2px solid #3b82f6' : '1px solid rgba(255,255,255,0.08)', background: trainingVolumeMode === 'standard' ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.02)', color: trainingVolumeMode === 'standard' ? '#3b82f6' : '#fff' }}>Обычный</button>
-            <button onClick={() => { if (bbLevel === 'beginner' && peds.length === 0) flash('Объёмный для новичка: капы 24/10, объём MRV, GVT/FST-7 доступны.'); setTrainingVolumeMode('high'); }} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, border: trainingVolumeMode === 'high' ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.08)', background: trainingVolumeMode === 'high' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.02)', color: trainingVolumeMode === 'high' ? '#f59e0b' : '#fff' }}>Объёмный</button>
+            <button onClick={() => setTrainingVolumeMode('standard')} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, border: trainingVolumeMode === 'standard' ? '2px solid #3b82f6' : '1px solid rgba(255,255,255,0.08)', background: trainingVolumeMode === 'standard' ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.02)', color: trainingVolumeMode === 'standard' ? '#3b82f6' : 'var(--text, #fff)' }}>Обычный</button>
+            <button onClick={() => { if (bbLevel === 'beginner' && peds.length === 0) flash('Объёмный для новичка: капы 24/10, объём MRV, GVT/FST-7 доступны.'); setTrainingVolumeMode('high'); }} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, border: trainingVolumeMode === 'high' ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.08)', background: trainingVolumeMode === 'high' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.02)', color: trainingVolumeMode === 'high' ? '#f59e0b' : 'var(--text, #fff)' }}>Объёмный</button>
           </div>
           <div style={{ marginTop: 6, ...NOTE, lineHeight: 1.5 }}>
             {trainingVolumeMode === 'standard'
@@ -517,7 +518,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           {isGeneric && setVolumeWave ? (
             <button
               onClick={() => setVolumeWave(v => !v)}
-              style={{ ...NOTE, color: volumeWave ? '#22c55e' : '#fff', border: `1px solid ${volumeWave ? '#22c55e' : 'rgba(255,255,255,0.12)'}`, borderRadius: 10, padding: '8px 10px', background: volumeWave ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.02)', cursor: 'pointer', textAlign: 'left' }}
+              style={{ ...NOTE, color: volumeWave ? '#22c55e' : 'var(--text, #fff)', border: `1px solid ${volumeWave ? '#22c55e' : 'var(--border, rgba(255,255,255,0.12))'}`, borderRadius: 10, padding: '8px 10px', background: volumeWave ? 'rgba(34,197,94,0.12)' : 'var(--surface-subtle, rgba(255,255,255,0.02))', cursor: 'pointer', textAlign: 'left' }}
             >
               {volumeWave ? '✓ ' : ''}🌊 Волна внутри фазы: накопление → интенсификация (недельный объём волной)
             </button>
@@ -637,9 +638,9 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 return (
                   <button key={id} onClick={() => setDupMuscles(on ? dupMuscles.filter(x => x !== id) : [...dupMuscles, id])}
                     style={{ padding: '3px 7px', borderRadius: 999, fontSize: 10, fontWeight: 700, cursor: 'pointer', minHeight: 26,
-                      background: on ? 'rgba(34,211,238,0.15)' : 'rgba(255,255,255,0.03)',
-                      border: on ? '1px solid rgba(34,211,238,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                      color: on ? '#22d3ee' : '#fff' }}>
+                      background: on ? 'rgba(34,211,238,0.15)' : 'var(--surface-subtle, rgba(255,255,255,0.03))',
+                      border: on ? '1px solid rgba(34,211,238,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))',
+                      color: on ? '#22d3ee' : 'var(--text, #fff)' }}>
                     {on ? '✓ ' : ''}{l}
                   </button>
                 );
@@ -910,8 +911,8 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                 <button key={id} onClick={() => setRehabMuscles(on ? rehabMuscles.filter(x => x !== id) : [...rehabMuscles, id])}
                   style={{ padding: '3px 8px', borderRadius: 999, fontSize: 10, fontWeight: 700, cursor: 'pointer', minHeight: 28,
                     background: on ? 'rgba(16,185,129,0.15)' : 'rgba(255,255,255,0.03)',
-                    border: on ? '1px solid rgba(16,185,129,0.4)' : '1px solid rgba(255,255,255,0.08)',
-                    color: on ? '#34d399' : '#fff' }}>
+                    border: on ? '1px solid rgba(16,185,129,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))',
+                    color: on ? '#34d399' : 'var(--text, #fff)' }}>
                   {on ? '✓ ' : ''}{l}
                 </button>
               );
@@ -940,7 +941,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               return (
                 <button key={r.id} onClick={() => setMobilityRestrictions(prev => active ? prev.filter(x => x !== r.id) : [...prev, r.id])}
                   style={{ padding: '7px 10px', borderRadius: 10, fontSize: 11, cursor: 'pointer', textAlign: 'left', minWidth: '110px', flex: '1 1 auto',
-                    border: active ? '1px solid #f59e0b' : '1px solid rgba(255,255,255,0.1)', background: active ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.03)', color: active ? '#f59e0b' : '#fff' }}>
+                    border: active ? '1px solid #f59e0b' : '1px solid var(--border, rgba(255,255,255,0.1))', background: active ? 'rgba(245,158,11,0.15)' : 'var(--surface-subtle, rgba(255,255,255,0.03))', color: active ? '#f59e0b' : 'var(--text, #fff)' }}>
                   <div style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 5 }}>{r.icon} {r.label} {active && <span style={{ marginLeft: 'auto', fontSize: 10 }}>✕</span>}</div>
                   <div style={{ fontSize: 10, opacity: 0.75, marginTop: 2, lineHeight: 1.3 }}>{r.desc}</div>
                 </button>

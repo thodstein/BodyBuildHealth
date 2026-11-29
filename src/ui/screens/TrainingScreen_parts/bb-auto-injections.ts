@@ -35,11 +35,17 @@ export function canonicalMuscleOf(cat: any, fallback?: string): string {
   let m: string | null = null;
   try {
     m = trueMuscleOf({
-      id: cat.id, name: cat.name, group: cat.group, type: cat.type,
-      targetMuscle: cat.targetMuscle, movementPattern: cat.movementPattern,
+      id: cat.id,
+      name: cat.name,
+      group: cat.group,
+      type: cat.type,
+      targetMuscle: cat.targetMuscle,
+      movementPattern: cat.movementPattern,
       muscle: cat.muscle,
     } as any);
-  } catch { /* одно упражнение не роняет сборку */ }
+  } catch {
+    /* одно упражнение не роняет сборку */
+  }
   const raw = String(m || cat.group || fallback || 'chest').toLowerCase();
   // trueMuscleOf уже отдаёт канон, но для записей вне каталога оставляем страховку.
   return COMPOSITE_TO_CANON[raw] || raw;
@@ -80,28 +86,41 @@ export function estimatedWeightFor(cat: any, workMax: Record<string, number> | u
 
 /** Коэффициент пересчёта веса между снарядами (своп упражнения). */
 const EQUIPMENT_LOAD_RATIO: Record<string, number> = {
-  barbell: 1, smith: 0.9, machine: 0.85, dumbbell: 0.8, cable: 0.8, bodyweight: 0.7,
+  barbell: 1,
+  smith: 0.9,
+  machine: 0.85,
+  dumbbell: 0.8,
+  cable: 0.8,
+  bodyweight: 0,
 };
 
-export function loadRatioBetween(fromEquipment: string | string[] | undefined, toEquipment: string | string[] | undefined): number {
+export function loadRatioBetween(
+  fromEquipment: string | string[] | undefined,
+  toEquipment: string | string[] | undefined,
+): number {
   // Каталог отдаёт строку, но в планах встречаются массивы/склейки ('barbell,bench') —
   // берём первый распознанный снаряд, иначе 1 (без искажения веса).
   const pick = (v: string | string[] | undefined): number => {
     const tokens = Array.isArray(v) ? v : String(v ?? '').split(',');
     for (const t of tokens) {
       const k = String(t).trim().toLowerCase();
-      if (EQUIPMENT_LOAD_RATIO[k]) return EQUIPMENT_LOAD_RATIO[k];
+      if (k in EQUIPMENT_LOAD_RATIO) return EQUIPMENT_LOAD_RATIO[k];
     }
     return 1;
   };
-  return pick(toEquipment) / pick(fromEquipment);
+  const toRatio = pick(toEquipment);
+  if (toRatio === 0) return 0;
+  const fromRatio = pick(fromEquipment);
+  return fromRatio > 0 ? toRatio / fromRatio : 1;
 }
 
 /** Достать каталожную запись по id/имени (с нормализацией регистра). */
 export function findCatalogExercise(idOrName: string): any {
   const low = String(idOrName || '').toLowerCase();
   if (!low) return null;
-  return EXERCISE_CATALOG.find((c: any) =>
-    String(c.id || '').toLowerCase() === low || String(c.name || '').toLowerCase() === low,
-  ) || null;
+  return (
+    EXERCISE_CATALOG.find(
+      (c: any) => String(c.id || '').toLowerCase() === low || String(c.name || '').toLowerCase() === low,
+    ) || null
+  );
 }

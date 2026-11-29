@@ -594,7 +594,23 @@ export function loadCustomSplitPatterns(): SplitPattern[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((p: any) => p && typeof p.id === 'string' && Array.isArray(p.schedule) && p.schedule.length > 0);
+    return parsed
+      .filter((p: any) => p && typeof p.id === 'string' && Array.isArray(p.schedule) && p.schedule.length > 0)
+      .map((p: any) => {
+        const cleanSchedule: ScheduleDay[] = p.schedule.map((d: any) =>
+          d?.kind === 'тренировка'
+            ? { kind: 'тренировка', character: d.character ?? 'тяж', sessionTag: d.sessionTag || 'FullBody' }
+            : { kind: 'отдых', character: null }
+        );
+        const sessions = cleanSchedule.filter(d => d.kind === 'тренировка').length;
+        return {
+          ...p,
+          rotationDays: Math.max(1, Number(p.rotationDays) || cleanSchedule.length),
+          sessionsPerRotation: sessions,
+          schedule: cleanSchedule,
+        } as SplitPattern;
+      })
+      .filter((p: SplitPattern) => p.sessionsPerRotation > 0 && p.rotationDays > 0);
   } catch {
     return [];
   }
@@ -606,10 +622,21 @@ export function createCustomSplitPattern(
   schedule: ScheduleDay[],
   opts?: { id?: string; description?: string; level?: string[] },
 ): SplitPattern {
-  const safeSchedule = schedule.length > 0 ? schedule : [{ kind: 'тренировка' as const, character: 'тяж' as const, sessionTag: 'FullBody' }];
+  const normalizedInput = Array.isArray(schedule) ? schedule : [];
+  const hasTraining = normalizedInput.some(d => d?.kind === 'тренировка');
+  const safeSchedule: ScheduleDay[] = !normalizedInput.length
+    ? [{ kind: 'тренировка' as const, character: 'тяж' as const, sessionTag: 'FullBody' }]
+    : hasTraining
+      ? normalizedInput
+      : [{ kind: 'тренировка' as const, character: 'тяж' as const, sessionTag: 'FullBody' }, ...normalizedInput.slice(1)];
   const sessions = safeSchedule.filter(d => d.kind === 'тренировка').length;
+  const builtinIds = new Set(SPLIT_PATTERNS.map(p => p.id.toLowerCase()));
+  const requestedId = typeof opts?.id === 'string' ? opts.id.trim() : '';
+  const safeId = requestedId && !builtinIds.has(requestedId.toLowerCase())
+    ? requestedId
+    : `custom_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
   return {
-    id: opts?.id || `custom_${Date.now().toString(36)}`,
+    id: safeId,
     name: name.trim() || `Свой сплит ${sessions}×`,
     rotationDays: safeSchedule.length,
     sessionsPerRotation: sessions,
@@ -680,7 +707,10 @@ export function dayOfRotation(p: SplitPattern, absoluteDayIndex: number): Schedu
     console.warn(`[bb-split-patterns] dayOfRotation: invalid absoluteDayIndex=${absoluteDayIndex}, fallback 0`);
     absoluteDayIndex = 0;
   }
-  return p.schedule[absoluteDayIndex % p.rotationDays];
+  const len = p?.schedule?.length || 0;
+  if (len === 0) return { kind: 'отдых', character: null };
+  const rot = Number.isFinite(p.rotationDays) && p.rotationDays > 0 ? p.rotationDays : len;
+  return p.schedule[absoluteDayIndex % rot] || p.schedule[0];
 }
 
 /** Валидация инвариантов SPLIT_PATTERNS — schedule.length === rotationDays и training count === sessionsPerRotation */

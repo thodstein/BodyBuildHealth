@@ -2,7 +2,7 @@
  * bb-selector.engine.ts — подбор BB-сплита по параметрам (Этап BB7).
  * Scoring + rationale по аналогии с lms-selector / split-selector.
  */
-import { SPLIT_PATTERNS, type SplitPattern } from './bb-split-patterns';
+import { SPLIT_PATTERNS, getPattern, type SplitPattern } from './bb-split-patterns';
 import { ruAdjCount, ruFracCount, RU_ADJ_LEG, RU_SESSIONS } from '../ru-plural';
 import { normLevel } from '../volume-landmarks.engine';
 import { TAG_MUSCLES } from './bb-day-types';
@@ -480,7 +480,7 @@ export function splitSessionBudget(p: SplitPattern, input: Pick<BBSelectorInput,
  * честно сказать «почему не рекомендован», а не молча собирать не то.
  */
 export function splitFitWarnings(input: BBSelectorInput, patternId: string): string[] {
-  const p = SPLIT_PATTERNS.find(x => x.id === patternId);
+  const p = SPLIT_PATTERNS.find(x => x.id === patternId) || getPattern(patternId);
   if (!p) return ['сплит не найден'];
   const lvl = normLevel(input.level);
   const out: string[] = [];

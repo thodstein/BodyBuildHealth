@@ -2,7 +2,7 @@ import type { BBPlan, BBSession } from './bb-builder.engine';
 import { trueMuscleOf } from '../movement-pattern';
 import { normalizeEquipmentIds } from './bb-equipment';
 import { ruAdjCount, ruCount, RU_ADJ_WORKING, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../ru-plural';
-import { estimateBBSessionCost } from './bb-fatigue.engine';
+import { estimateBBSessionCost, estimateSessionTimeWithSupersets } from './bb-fatigue.engine';
 import { aggregateBBVolume, aggregateFractionalVolume, PUOS_SESSION_FRACTIONAL, BB_MRV_TOLERANCE, sessionLimitsFor as centralizedSessionLimits } from './bb-volume.engine';
 import { getVolumeLandmarks } from '../volume-landmarks.engine';
 import { isAxialLoadExercise } from '../exercise-selector.engine';
@@ -189,6 +189,8 @@ function validateSession(session: BBSession, week: number, sessionIndex: number,
     issues.push({ level: 'error', code: 'session_exercise_cap', message: `Сессия содержит ${ruAdjCount(workingCount, RU_ADJ_WORKING, RU_EXERCISES)} (максимум ${maxExercises}).`, week, session: sessionIndex });
   }
   const cost = estimateBBSessionCost({ ...session, exercises } as BBSession);
+  const ssTime = estimateSessionTimeWithSupersets({ ...session, exercises } as BBSession);
+  const effectiveTimeSec = ssTime.pairs > 0 ? ssTime.supersetSeconds : cost.timeSeconds;
   if (options.checkOrder) {
     const primaryIndex = exercises.findIndex(exercise => exercise.role === 'primary');
     if (primaryIndex >= 0) {
@@ -205,8 +207,8 @@ function validateSession(session: BBSession, week: number, sessionIndex: number,
       }
     }
   }
-  if (cost.timeSeconds > 100 * 60) {
-    issues.push({ level: 'warning', code: 'session_duration', message: `Расчётная длительность сессии около ${Math.round(cost.timeSeconds / 60)} мин.`, week, session: sessionIndex });
+  if (effectiveTimeSec > 100 * 60) {
+    issues.push({ level: 'warning', code: 'session_duration', message: `Расчётная длительность сессии около ${Math.round(effectiveTimeSec / 60)} мин.`, week, session: sessionIndex });
   }
   if (cost.axial > 12) {
     issues.push({ level: 'warning', code: 'axial_fatigue', message: `Высокая осевая усталость: ${cost.axial.toFixed(1)} условных единиц.`, week, session: sessionIndex });
@@ -219,7 +221,7 @@ function validateSession(session: BBSession, week: number, sessionIndex: number,
     const isIntentionalSingleSet = Boolean(
       (exercise as any).techniqueTag === 'widowmaker'
       || (exercise as any).schemeId === 'dc_rp'
-      || /widowmaker|dc.?rp|rest.?pause/i.test(String(exercise.comment || '')),
+      || /widowmaker|dc.?rp|rest.?pause|hit.?heavy.?duty/i.test(String(exercise.comment || '')),
     );
     if (sets > 0 && sets < 2 && !isIntentionalSingleSet) {
       issues.push({ level: 'warning', code: 'single_work_set', message: `${exercise.name}: только ${sets} рабочий сет.`, week, session: sessionIndex, exercise: exercise.name });

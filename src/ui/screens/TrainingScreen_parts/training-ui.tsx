@@ -88,18 +88,21 @@ export const IN: React.CSSProperties = {
 };
 
 /** Мини-чип параметра (label + value). */
-export const Chip: React.FC<{ label: string; value: string; color: string }> = ({ label, value, color }) => (
-  <div style={{
-    padding: '7px 10px', borderRadius: R.chip,
-    background: color + '1f',
-    border: `1px solid ${color}55`,
-    display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'center',
-    minWidth: 56,
-  }}>
-    <span style={{ fontSize: 11, color: '#fff', textTransform: 'uppercase', fontWeight: 700, letterSpacing: 0.3 }}>{label}</span>
-    <span style={{ fontSize: 15, fontWeight: 800, color, lineHeight: 1.1 }}>{value}</span>
-  </div>
-);
+export const Chip: React.FC<{ label: string; value: string; color: string }> = ({ label, value, color }) => {
+  const isHex = typeof color === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(color);
+  return (
+    <div style={{
+      padding: '7px 10px', borderRadius: R.chip,
+      background: isHex ? `${color}1f` : 'var(--input-bg, rgba(118,118,128,0.14))',
+      border: `1px solid ${isHex ? `${color}55` : 'var(--border, rgba(255,255,255,0.16))'}`,
+      display: 'flex', flexDirection: 'column', gap: 2, alignItems: 'center',
+      minWidth: 56,
+    }}>
+      <span style={{ fontSize: 11, color: 'var(--text, #fff)', textTransform: 'uppercase', fontWeight: 700, letterSpacing: 0.3 }}>{label}</span>
+      <span style={{ fontSize: 15, fontWeight: 800, color, lineHeight: 1.1 }}>{value}</span>
+    </div>
+  );
+};
 
 /** Цветная панель-уведомление (фрост-гласс с акцентной левой рамкой) — Apple-style. */
 export function panelStyle(color: string, bgAlpha = 0.06, borderAlpha = 0.22): React.CSSProperties {

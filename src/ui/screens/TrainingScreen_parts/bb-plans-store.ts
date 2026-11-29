@@ -76,6 +76,14 @@ export interface SavedBBPlan {
     platePreset?: string;
     targetBodyFat?: number;
     cycleDay?: number;
+    /** Профили темпа, шаблон мезоцикла, бюджет времени, старт реабилитации, фаза курса и кастомный сплит. */
+    tempoProfile?: string;
+    mesoTemplate?: 'classic' | 'resensitization' | 'metabolite';
+    maxSessionMinutes?: number;
+    rehabWeekStart?: number;
+    rehabMuscles?: string[];
+    manualPedPhase?: 'auto' | 'on' | 'cruise' | 'pct' | 'off';
+    customPattern?: any;
   };
   metrics: {
     totalSets: number;
@@ -122,8 +130,8 @@ function migrateSavedPlan(value: any): SavedBBPlan {
   const ramp = rawParams.volumeRamp ?? planRamp;
   const planWave = value.plan?.volumeWave === true || value.plan?.inputSnapshot?.volumeWave === true;
   const validFocus = ['strength', 'hypertrophy', 'endurance'].includes(rawParams.trainingFocus) ? rawParams.trainingFocus : undefined;
-  const validMethodology = ['compound_first', 'pre_exhaust', 'post_exhaust', 'mountain_dog', 'fst7', 'hyperemia'].includes(rawParams.methodology) ? rawParams.methodology : undefined;
-  const validIntensityTechnique = ['rest_pause', 'drop_set', 'myo_reps', 'pause_rep', 'mechanical_drop', 'negative', 'twenty_ones', 'none'].includes(rawParams.intensityTechnique) ? rawParams.intensityTechnique : 'none';
+  const validMethodology = ['compound_first', 'pre_exhaust', 'post_exhaust', 'mountain_dog', 'fst7', 'hyperemia', 'hit_heavy_duty', 'smh_lengthened', 'myo_rep_match'].includes(rawParams.methodology) ? rawParams.methodology : undefined;
+  const validIntensityTechnique = ['auto', 'rest_pause', 'drop_set', 'myo_reps', 'pause_rep', 'mechanical_drop', 'negative', 'twenty_ones', 'none'].includes(rawParams.intensityTechnique) ? rawParams.intensityTechnique : 'none';
   const validSource = rawParams.source === 'cycle' || rawParams.source === 'program' ? rawParams.source : undefined;
   const weeks = Number.isInteger(rawParams.weeks) && rawParams.weeks > 0 ? rawParams.weeks : value.plan.weeks.length;
   return {
@@ -174,6 +182,13 @@ function migrateSavedPlan(value: any): SavedBBPlan {
       platePreset: typeof rawParams.platePreset === 'string' && rawParams.platePreset !== 'standard' ? rawParams.platePreset : undefined,
       targetBodyFat: Number.isFinite(rawParams.targetBodyFat) ? Number(rawParams.targetBodyFat) : undefined,
       cycleDay: Number.isFinite(rawParams.cycleDay) ? Number(rawParams.cycleDay) : undefined,
+      tempoProfile: typeof rawParams.tempoProfile === 'string' && rawParams.tempoProfile !== 'auto' ? rawParams.tempoProfile : undefined,
+      mesoTemplate: ['classic', 'resensitization', 'metabolite'].includes(rawParams.mesoTemplate) ? rawParams.mesoTemplate : undefined,
+      maxSessionMinutes: Number.isFinite(rawParams.maxSessionMinutes) && Number(rawParams.maxSessionMinutes) > 0 ? Number(rawParams.maxSessionMinutes) : undefined,
+      rehabWeekStart: Number.isInteger(rawParams.rehabWeekStart) && Number(rawParams.rehabWeekStart) > 0 ? Number(rawParams.rehabWeekStart) : undefined,
+      rehabMuscles: Array.isArray(rawParams.rehabMuscles) ? rawParams.rehabMuscles.filter((item: any) => typeof item === 'string') : undefined,
+      manualPedPhase: ['auto', 'on', 'cruise', 'pct', 'off'].includes(rawParams.manualPedPhase) ? rawParams.manualPedPhase : undefined,
+      customPattern: rawParams.customPattern && typeof rawParams.customPattern === 'object' ? rawParams.customPattern : undefined,
       // 26.09.2026 (аудит): эти поля объявлены и восстанавливаются в конструкторе, но
       // migrateSavedPlan их ВЫБРАСЫВАЛ → при перезагрузке multi-block специализация
       // схлопывалась в один 5-нед блок, а DC-lite/фаза MGF-IGF1 терялись.

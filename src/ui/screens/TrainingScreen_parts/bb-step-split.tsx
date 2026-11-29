@@ -55,7 +55,10 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
     ? [...bestSplit.rationale.filter(x => x.includes('♀')), ...bestSplit.rationale.filter(x => !x.includes('♀'))].slice(0, 4)
     : [];
   const handleSaveCustomSplit = () => {
-    const sched: ScheduleDay[] = customDays.map(tag =>
+    const hasTraining = customDays.some(tag => tag !== 'Rest');
+    const normalizedDays = hasTraining ? customDays : customDays.map((t, i) => (i === 0 ? 'FullBody' : t));
+    if (!hasTraining) setCustomDays(normalizedDays);
+    const sched: ScheduleDay[] = normalizedDays.map(tag =>
       tag === 'Rest'
         ? { kind: 'отдых', character: null }
         : { kind: 'тренировка', character: /Lower|Legs|Upper|Push|Pull|FullBody|Chest|Back/i.test(tag) ? 'тяж' : 'памп', sessionTag: tag },
@@ -147,7 +150,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
                 <select
                   value={tag}
                   onChange={e => setCustomDays(prev => prev.map((v, idx) => idx === di ? e.target.value : v))}
-                  style={{ padding: '5px 6px', borderRadius: 7, background: 'rgba(15,18,24,0.85)', border: '1px solid rgba(255,255,255,0.14)', color: 'var(--text, #fff)', fontSize: 11 }}
+                  style={{ padding: '5px 6px', borderRadius: 7, background: 'var(--input-bg, rgba(15,18,24,0.85))', border: '1px solid var(--border, rgba(255,255,255,0.14))', color: 'var(--text, #fff)', fontSize: 11 }}
                 >
                   {CUSTOM_DAY_TAGS.map(opt => (
                     <option key={opt} value={opt}>{opt === 'Rest' ? 'Отдых' : (TAG_LABELS_RU[opt] || opt)}</option>
@@ -246,7 +249,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
         return <div key={r.pattern.id}
           style={{ padding:'10px 12px', borderRadius:10, border:sel?'1px solid #00e68a':isSugSplit?'1px solid rgba(245,158,11,0.25)':'1px solid rgba(255,255,255,0.06)', background:sel?'rgba(0,230,138,0.08)':isSugSplit?'rgba(245,158,11,0.04)':'rgba(255,255,255,0.02)' }}>
           <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center' }}>
-            <span style={{ fontWeight:700, fontSize:12, color:sel?'#00e68a':isSugSplit?'#f59e0b':'#fff' }}>{isSugSplit ? '★ ' : ''}{r.pattern.name}</span>
+            <span style={{ fontWeight:700, fontSize:12, color:sel?'#00e68a':isSugSplit?'#f59e0b':'var(--text, #fff)' }}>{isSugSplit ? '★ ' : ''}{r.pattern.name}</span>
             <span style={{ fontSize:11, color:ACCENT, fontWeight:700, background:'rgba(0,230,138,0.12)', padding:'2px 8px', borderRadius:8 }}>скор {r.score}</span>
           </div>
           <div style={{ ...SMALL, marginTop:4 }}>{r.pattern.description}</div>
@@ -263,10 +266,10 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
           {sel && <div style={{ marginTop:6, fontSize:11, color:'var(--text, #fff)' }}>{r.rationale.map((x,i) => <div key={i}>✓ {x}</div>)}</div>}
           <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginTop:4 }}>
             {mf.map(f => (
-              <span key={f.tag} style={{ fontSize:11, padding:'1px 6px', borderRadius:4, background:f.freq >= 2 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)', color:f.freq >= 2 ? '#00e68a' : '#fff' }}>{TAG_LABELS_RU[f.tag] || f.tag} ~ {f.freq}×/нед</span>
+              <span key={f.tag} style={{ fontSize:11, padding:'1px 6px', borderRadius:4, background:f.freq >= 2 ? 'rgba(0,230,138,0.08)' : 'rgba(255,255,255,0.03)', color:f.freq >= 2 ? '#00e68a' : 'var(--text, #fff)' }}>{TAG_LABELS_RU[f.tag] || f.tag} ~ {f.freq}×/нед</span>
             ))}
           </div>
-          <button onClick={() => onSelectSplit(r.pattern.id)} style={{ marginTop:8, padding:'6px 12px', borderRadius:8, fontSize:11, fontWeight:700, cursor:'pointer', background:sel?'#00e68a':'rgba(255,255,255,0.06)', color:sel?'#000':'#fff', border:'1px solid '+(sel?'#00e68a':'rgba(255,255,255,0.1)'), width:'100%' }}>{sel ? '✓ Выбран' : 'Выбрать этот сплит'}</button>
+          <button onClick={() => onSelectSplit(r.pattern.id)} style={{ marginTop:8, padding:'6px 12px', borderRadius:8, fontSize:11, fontWeight:700, cursor:'pointer', background:sel?'#00e68a':'rgba(255,255,255,0.06)', color:sel?'#000':'var(--text, #fff)', border:'1px solid '+(sel?'#00e68a':'rgba(255,255,255,0.1)'), width:'100%' }}>{sel ? '✓ Выбран' : 'Выбрать этот сплит'}</button>
         </div>;
       })}
     </div>

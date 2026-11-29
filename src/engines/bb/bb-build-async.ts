@@ -252,12 +252,13 @@ function submit<T = BBPlan>(req: BBTaskRequest, timeoutMs: number): Promise<T> {
     };
     const timer = setTimeout(() => {
       pending.delete(id);
-      // P1-9: зависший воркер необходимо прибить и сбросить, иначе все следующие
-      // вызовы тоже будут висеть по 30 с в его очереди.
+      // P1-9: зависший воркер необходимо прибить и сбросить, очистив оставшуюся очередь,
+      // иначе остальные ожидающие задачи будут висеть до своих таймаутов на мёртвом воркере.
       if (worker) {
         try { worker.terminate(); } catch { /* ignore */ }
         worker = null;
       }
+      if (pending.size > 0) failAll('worker-timeout');
       fallback();
     }, timeoutMs);
     pending.set(id, { req, resolve: resolve as (p: any) => void, reject, timer });

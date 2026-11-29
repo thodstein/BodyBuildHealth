@@ -105,7 +105,10 @@ export interface BBPlan {
   volumeTargets?: Record<string, BBVolumeTarget>;
   rotationReport?: BBRotationReport;
   fatigueReport?: Array<{ week: number; sessions: Array<BBSessionCost> }>;
-  weeklyVolume?: Record<number, Record<string, { directSets: number; effectiveSets: number; fatigueWeightedSets: number }>>;
+  weeklyVolume?: Record<
+    number,
+    Record<string, { directSets: number; effectiveSets: number; fatigueWeightedSets: number }>
+  >;
   report?: BBPlanReport;
   balanceReport?: import('./bb-balance.engine').BBBalanceReport;
   validation?: BBPlanValidationResult;

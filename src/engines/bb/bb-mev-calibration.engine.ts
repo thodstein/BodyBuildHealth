@@ -45,6 +45,9 @@ export interface MEVCalibration {
   resolvedAt?: string;
   /** Зафиксированный личный MEV на мышцу (после resolveMEVAfterCalibration). */
   userMevByMuscle?: Record<string, number>;
+  /** Откалиброванные MAV/MRV (например, снижение MRV при высоком RIR≤1 без роста e1RM). */
+  userMavByMuscle?: Record<string, number>;
+  userMrvByMuscle?: Record<string, number>;
 }
 
 const STORAGE_KEY = 'he_bb_mev_calibration';
@@ -157,8 +160,14 @@ export function personalLandmarksFor(
   if (!table || table.mev <= 0) return null;
   const ratio = (userMev as number) / table.mev;
   const mev = Math.max(2, Math.round(userMev as number));
-  const mav = Math.max(mev + 1, Math.round(table.mav * ratio));
-  const mrv = Math.max(mav + 1, Math.round(table.mrv * ratio));
+  const explicitMav = cal?.userMavByMuscle?.[canon];
+  const explicitMrv = cal?.userMrvByMuscle?.[canon];
+  const mav = Number.isFinite(explicitMav) && (explicitMav as number) > 0
+    ? Math.max(mev + 1, Math.round(explicitMav as number))
+    : Math.max(mev + 1, Math.round(table.mav * ratio));
+  const mrv = Number.isFinite(explicitMrv) && (explicitMrv as number) > 0
+    ? Math.max(mav + 1, Math.round(explicitMrv as number))
+    : Math.max(mav + 1, Math.round(table.mrv * ratio));
   // Потолок: не выше +30% популяционного MRV (защита капов), сохраняем инвариант mev <= mav <= mrv.
   const cap = Math.round(table.mrv * 1.3);
   const mrvFinal = Math.min(cap, mrv);
@@ -257,13 +266,13 @@ export function inferPersonalVolumeFromDiary(
   });
 
   const muscleWeekSets = new Map<string, number>();
-  const muscleEarlyE1rm = new Map<string, number>();
-  const muscleLateE1rm = new Map<string, number>();
+  const exerciseEarlyE1rm = new Map<string, number>();
+  const exerciseLateE1rm = new Map<string, number>();
   const muscleRirLow = new Map<string, number>();
   const muscleRirTotal = new Map<string, number>();
 
   const ordered = [...recent].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
-  const halfIdx = Math.floor(ordered.length / 2);
+  const halfIdx = ordered.length >= 2 ? Math.floor(ordered.length / 2) : -1;
 
   ordered.forEach((sess, idx) => {
     for (const ex of sess.exercises || []) {
@@ -272,16 +281,18 @@ export function inferPersonalVolumeFromDiary(
       const setsArr = Array.isArray(ex.sets) ? ex.sets : [];
       if (setsArr.length === 0) continue;
       muscleWeekSets.set(canon, (muscleWeekSets.get(canon) || 0) + setsArr.length);
+      const exKey = `${canon}::${String((ex as any).exerciseId || (ex as any).name || (ex as any).exerciseName || canon).toLowerCase().trim()}`;
       for (const st of setsArr) {
         const w = Number(st?.weightKg ?? (st as any)?.weight ?? 0);
         const r = Number(st?.reps ?? 0);
         const rir = Number(st?.rir);
-        if (w > 0 && r > 0) {
+        const isRirMissing = (st as any)?.rirMissing === true;
+        if (w > 0 && r > 0 && halfIdx > 0) {
           const e1rm = w * (1 + r / 30);
-          const targetMap = idx < halfIdx ? muscleEarlyE1rm : muscleLateE1rm;
-          if (e1rm > (targetMap.get(canon) || 0)) targetMap.set(canon, e1rm);
+          const targetMap = idx < halfIdx ? exerciseEarlyE1rm : exerciseLateE1rm;
+          if (e1rm > (targetMap.get(exKey) || 0)) targetMap.set(exKey, e1rm);
         }
-        if (Number.isFinite(rir)) {
+        if (!isRirMissing && Number.isFinite(rir) && rir >= 0 && rir <= 6) {
           muscleRirTotal.set(canon, (muscleRirTotal.get(canon) || 0) + 1);
           if (rir <= 1) muscleRirLow.set(canon, (muscleRirLow.get(canon) || 0) + 1);
         }
@@ -289,9 +300,33 @@ export function inferPersonalVolumeFromDiary(
     }
   });
 
-  const weeksObserved = Math.max(1, Math.min(safeWindow, Math.ceil(ordered.length / 3) || 1));
+  // Сравниваем e1RM ТОЛЬКО внутри одного и того же упражнения (без сравнения жима ногами против выпадов).
+  const gainsByMuscle = new Map<string, number[]>();
+  for (const [exKey, earlyVal] of exerciseEarlyE1rm.entries()) {
+    const lateVal = exerciseLateE1rm.get(exKey);
+    if (earlyVal > 0 && lateVal && lateVal > 0) {
+      const m = exKey.split('::')[0];
+      const gain = (lateVal - earlyVal) / earlyVal;
+      const arr = gainsByMuscle.get(m) || [];
+      arr.push(gain);
+      gainsByMuscle.set(m, arr);
+    }
+  }
+
+  const parsedDates = ordered
+    .map(s => (s.date ? Date.parse(String(s.date).slice(0, 10)) : NaN))
+    .filter(ms => Number.isFinite(ms));
+  const spanDays = parsedDates.length >= 2
+    ? Math.max(1, Math.round((Math.max(...parsedDates) - Math.min(...parsedDates)) / 86400000) + 1)
+    : 0;
+  const weeksObserved = spanDays > 0
+    ? Math.max(1, Math.min(safeWindow, Math.ceil(spanDays / 7)))
+    : Math.max(1, Math.min(safeWindow, Math.ceil(ordered.length / 3) || 1));
+
   const adjustedLandmarks: Record<string, { mev: number; mav: number; mrv: number }> = {};
   const userMevByMuscle: Record<string, number> = {};
+  const userMavByMuscle: Record<string, number> = {};
+  const userMrvByMuscle: Record<string, number> = {};
   const notes: string[] = [];
 
   for (const m of allCalibrationMuscles(level)) {
@@ -301,9 +336,9 @@ export function inferPersonalVolumeFromDiary(
     const lowRirShare = (muscleRirTotal.get(m) || 0) > 0
       ? (muscleRirLow.get(m) || 0) / (muscleRirTotal.get(m) || 1)
       : 0;
-    const early = muscleEarlyE1rm.get(m) || 0;
-    const late = muscleLateE1rm.get(m) || 0;
-    const e1rmGain = early > 0 && late > 0 ? (late - early) / early : 0;
+    const gains = gainsByMuscle.get(m) || [];
+    const sortedGains = [...gains].sort((a, b) => a - b);
+    const e1rmGain = sortedGains.length > 0 ? sortedGains[Math.floor(sortedGains.length / 2)] : 0;
 
     let mev = base.mev;
     let mav = base.mav;
@@ -311,17 +346,14 @@ export function inferPersonalVolumeFromDiary(
 
     if (totalSets >= 6) {
       if (e1rmGain >= 0.03 && weeklyAvg <= base.mav) {
-        // Растёт сила/результат на умеренном объёме → личный MEV может быть чуть ниже или подтверждён фактом
         mev = Math.max(2, Math.min(base.mav - 2, Math.round(weeklyAvg * 0.75)));
         mav = Math.max(mev + 2, Math.round((base.mav + weeklyAvg) / 2));
         notes.push(`${m}: прогресс e1RM +${Math.round(e1rmGain * 100)}% при ~${weeklyAvg.toFixed(1)} сет/нед → MEV=${mev}`);
       } else if (lowRirShare > 0.5 && e1rmGain <= 0) {
-        // Половина подходов почти в отказ без прироста → снижаем MRV на ~15%
         mrv = Math.max(base.mev + 2, Math.round(base.mrv * 0.85));
         mav = Math.min(mrv - 1, base.mav);
         notes.push(`${m}: частый отказ (RIR≤1) без роста e1RM → потолок MRV снижен до ${mrv}`);
       } else if (weeklyAvg > base.mav && e1rmGain >= 0) {
-        // Переносит повышенный объём с положительной динамикой → аккуратный +1..2 к MAV/MRV в пределах +30%
         mav = Math.min(Math.round(base.mrv * 1.15), Math.round(weeklyAvg));
         mrv = Math.min(Math.round(base.mrv * 1.25), Math.max(base.mrv, mav + 2));
       }
@@ -331,6 +363,8 @@ export function inferPersonalVolumeFromDiary(
     const clampedMev = Math.max(2, Math.min(clampedMav - 1, mev));
     adjustedLandmarks[m] = { mev: clampedMev, mav: clampedMav, mrv: clampedMrv };
     userMevByMuscle[m] = clampedMev;
+    userMavByMuscle[m] = clampedMav;
+    userMrvByMuscle[m] = clampedMrv;
   }
 
   const confidence: 'low' | 'medium' | 'high' =
@@ -353,6 +387,8 @@ export function inferPersonalVolumeFromDiary(
       weeks: [],
       resolvedAt: new Date().toISOString(),
       userMevByMuscle,
+      userMavByMuscle,
+      userMrvByMuscle,
     },
   };
 }

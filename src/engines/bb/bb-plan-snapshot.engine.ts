@@ -27,20 +27,16 @@
  * `import type`), поэтому его можно звать и из билдера, и из финализатора, и из
  * UI без циклов.
  */
+import { estimateBBSessionCost, estimateSessionTimeWithSupersets } from './bb-fatigue.engine';
 import { aggregateBBVolume } from './bb-volume.engine';
 import { validateBBPlan } from './bb-validator.engine';
 import { analyzeBBBalance } from './bb-balance.engine';
-import { estimateBBSessionCost } from './bb-fatigue.engine';
 import { buildBBPlanReport } from './bb-report.engine';
 import { buildBBExpandedSummary } from './bb-summary.engine';
 import { analyzeBBRotation } from './bb-rotation.engine';
 import { backQualityIssues, armQualityIssues } from './bb-back-quality.engine';
 import { analyzePlanStress } from './bb-injury-prevention.engine';
-import {
-  applyFrequencyDriftNote,
-  frequencyDriftNote,
-  reconcileFrequencyClaim,
-} from './bb-frequency';
+import { applyFrequencyDriftNote, frequencyDriftNote, reconcileFrequencyClaim } from './bb-frequency';
 import { ruCount, RU_ERRORS, RU_WARNINGS } from '../ru-plural';
 
 export interface BBPlanSnapshotOptions {
@@ -171,7 +167,9 @@ export function rotationRationaleLines(
   const lines = ordered.slice(0, Math.max(0, limit)).map((issue: any) => `${prefix} ${issue.message}`);
   const hidden = ordered.length - lines.length;
   if (hidden > 0) {
-    lines.push(`${prefix} …и ещё ${ruCount(hidden, RU_WARNINGS)} — ${options.hiddenHint || 'полный список в отчёте качества'}.`);
+    lines.push(
+      `${prefix} …и ещё ${ruCount(hidden, RU_WARNINGS)} — ${options.hiddenHint || 'полный список в отчёте качества'}.`,
+    );
   }
   return lines;
 }
@@ -188,7 +186,8 @@ export function rotationRationaleFor(
   // «primary_changed» сохраняем, только если финализатор уже решил его
   // показать (reorder=false); остальные строки — по фактическому составу.
   const keptPrimary = (prevLines || []).filter((line) =>
-    list.some((issue) => issue.code === 'primary_changed' && message(issue) === line));
+    list.some((issue) => issue.code === 'primary_changed' && message(issue) === line),
+  );
   // Предел 20 общий на все строки ротации: сколько заняли оставленные
   // «primary_changed», столько снимаем у остальных, чтобы список не разрастался.
   const fresh = rotationRationaleLines(
@@ -211,7 +210,11 @@ function patternSummary(weeks: any[], muscles: string[]): string {
       }
     }
   }
-  return Object.entries(acc).map(([key, value]) => `${key}=${value}`).join(', ') || 'нет прямой работы';
+  return (
+    Object.entries(acc)
+      .map(([key, value]) => `${key}=${value}`)
+      .join(', ') || 'нет прямой работы'
+  );
 }
 // P3-3 (аудит 2026-11): здесь был фильтр «промежуточных» кодов
 // (`target_volume_deficit`, `effective_mrv_overflow`) — они не попадали в строки
@@ -239,7 +242,11 @@ export function refreshBBPlanSnapshots(plan: any, opts: BBPlanSnapshotOptions = 
   plan.balanceReport = analyzeBBBalance(plan, { specTargets: opts.specTargets ?? plan.priorityMuscles ?? [] });
   plan.fatigueReport = plan.weeks.map((week: any) => ({
     week: week.week,
-    sessions: (week.sessions || []).map((session: any) => estimateBBSessionCost(session)),
+    sessions: (week.sessions || []).map((session: any) => {
+      const cost = estimateBBSessionCost(session);
+      const ss = estimateSessionTimeWithSupersets(session);
+      return ss.pairs > 0 ? { ...cost, timeSeconds: ss.supersetSeconds } : cost;
+    }),
   }));
   plan.expandedSummary = buildBBExpandedSummary(plan);
 
@@ -250,9 +257,10 @@ export function refreshBBPlanSnapshots(plan: any, opts: BBPlanSnapshotOptions = 
   // фактических; отчёт и карточка качества показывали до-финальное число.
   plan.rotationReport = analyzeBBRotation(plan);
   if (opts.refreshRotationRationale) {
-    const issues = ((plan.rotationReport.issues || []) as any[]);
-    const prev = (Array.isArray(plan.rationale) ? plan.rationale : [])
-      .filter((line: string) => String(line).startsWith(ROTATION_LINE_PREFIX));
+    const issues = (plan.rotationReport.issues || []) as any[];
+    const prev = (Array.isArray(plan.rationale) ? plan.rationale : []).filter((line: string) =>
+      String(line).startsWith(ROTATION_LINE_PREFIX),
+    );
     const lines = rotationRationaleFor(issues, prev);
     plan.rationale = (Array.isArray(plan.rationale) ? plan.rationale : [])
       .filter((line: string) => !String(line).startsWith(ROTATION_LINE_PREFIX))
@@ -265,14 +273,15 @@ export function refreshBBPlanSnapshots(plan: any, opts: BBPlanSnapshotOptions = 
   // расходилась в 14/17 планов, рук — в 9/17, «Качество рук» держало до 14
   // снятых предупреждений.
   {
-    const rationale = (Array.isArray(plan.rationale) ? plan.rationale : [])
-      .filter((line: string) => {
-        const text = String(line);
-        return !text.startsWith(BACK_SUMMARY_PREFIX)
-          && !text.startsWith(ARM_SUMMARY_PREFIX)
-          && !text.startsWith(BACK_ISSUE_PREFIX)
-          && !text.startsWith(ARM_ISSUE_PREFIX);
-      });
+    const rationale = (Array.isArray(plan.rationale) ? plan.rationale : []).filter((line: string) => {
+      const text = String(line);
+      return (
+        !text.startsWith(BACK_SUMMARY_PREFIX) &&
+        !text.startsWith(ARM_SUMMARY_PREFIX) &&
+        !text.startsWith(BACK_ISSUE_PREFIX) &&
+        !text.startsWith(ARM_ISSUE_PREFIX)
+      );
+    });
     rationale.push(`${BACK_SUMMARY_PREFIX} ${patternSummary(plan.weeks, ['back'])}`);
     for (const issue of backQualityIssues(plan.weeks)) rationale.push(`${BACK_ISSUE_PREFIX} ${issue}`);
     rationale.push(`${ARM_SUMMARY_PREFIX} ${patternSummary(plan.weeks, ['biceps', 'triceps', 'forearms'])}`);
@@ -284,8 +293,9 @@ export function refreshBBPlanSnapshots(plan: any, opts: BBPlanSnapshotOptions = 
   // считался до гарантии головок рук, гейта уровней, реализма сессии и
   // пост-финального трима — строка расходилась во всех 23 собранных планах.
   {
-    const rationale = (Array.isArray(plan.rationale) ? plan.rationale : [])
-      .filter((line: string) => !String(line).startsWith(JOINT_LINE_PREFIX));
+    const rationale = (Array.isArray(plan.rationale) ? plan.rationale : []).filter(
+      (line: string) => !String(line).startsWith(JOINT_LINE_PREFIX),
+    );
     const jointIssues = analyzePlanStress(plan).issues;
     if (jointIssues.length) rationale.push(`${JOINT_LINE_PREFIX} ${jointIssues.join(' ')}`);
     plan.rationale = rationale;
@@ -297,16 +307,16 @@ export function refreshBBPlanSnapshots(plan: any, opts: BBPlanSnapshotOptions = 
   }
 
   if (opts.refreshValidationRationale && plan.validation) {
-    const issues = ((plan.validation.issues || []) as any[]);
+    const issues = (plan.validation.issues || []) as any[];
     // Приоритет важности + честная строка «ещё N» (аудит 2026-11, P3-7): раньше
     // обрез `slice(0, 20)` в порядке выдачи валидатора скрывал дефицит объёма.
     const fresh = validationRationaleLines(issues, VALIDATION_LINE_PREFIX, { level: 'warning' });
     // Ошибки — то же обещание: цикл-путь после трима гасил их в плане, а строки
     // «🚫 Валидация» оставались (замер: 3 фантомные ошибки на 3 циклах).
     const freshErrors = validationRationaleLines(issues, ERROR_LINE_PREFIX, { level: 'error' });
-    const rationale: string[] = (Array.isArray(plan.rationale) ? plan.rationale : [])
-      .filter((line: string) => !String(line).startsWith(VALIDATION_LINE_PREFIX)
-        && !String(line).startsWith(ERROR_LINE_PREFIX));
+    const rationale: string[] = (Array.isArray(plan.rationale) ? plan.rationale : []).filter(
+      (line: string) => !String(line).startsWith(VALIDATION_LINE_PREFIX) && !String(line).startsWith(ERROR_LINE_PREFIX),
+    );
     for (const line of fresh) if (!rationale.includes(line)) rationale.push(line);
     for (const line of freshErrors) if (!rationale.includes(line)) rationale.push(line);
     plan.rationale = rationale;

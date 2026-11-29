@@ -71,7 +71,14 @@ function ruMuscle(muscle: string): string {
   return MUSCLE_LABEL_RU[muscle] || MUSCLE_RU[muscle] || muscle;
 }
 
-const PHASE_RU: Record<string, string> = { accumulation: 'Накопление', intensification: 'Интенсификация', deload: 'Разгрузка', peaking: 'Пик' };
+const PHASE_RU: Record<string, string> = {
+  accumulation: 'Накопление',
+  intensification: 'Интенсификация',
+  deload: 'Разгрузка',
+  peaking: 'Пик',
+  resensitization: 'Ресенситизация',
+  metabolite: 'Метаболит',
+};
 
 /** Распределение фаз по неделям: «Накопление: нед 1-4 · Интенсификация: нед 5-7». */
 function phaseSummary(plan: BBPlan): string {
@@ -197,14 +204,19 @@ export function buildBBMethodologySummary(plan: BBPlan): string[] {
     mountain_dog: 'активация → база → памп → растяжка',
     fst7: 'памп-финишеры в конце (FST-7)',
     hyperemia: 'памп-изоляции → тяжёлые (гиперемия)',
+    hit_heavy_duty: 'HIT Heavy Duty (1–2 отказных подхода)',
+    smh_lengthened: 'SMH (акцент на растянутую фазу)',
+    myo_rep_match: 'Myo-rep match (метаболическая изоляция)',
   };
   if (p.methodology && p.methodology !== 'compound_first' && p.methodologyApplied !== false) out.push(`Порядок: ${methodLabel[p.methodology] || p.methodology}`);
-  // Суперсеты: антагонисты vs одна группа (только 🔗 Суперсет; пре/гигант — отдельно).
+  // Суперсеты: антагонисты vs одна группа (структурный подсчёт по supersetWith/supersetGroup; пре/гигант — отдельно).
   let samePairs = 0, antaPairs = 0;
   for (const w of plan.weeks) for (const s of w.sessions || []) for (const ex of s.exercises || []) {
-    if (!(ex as any).supersetWith) continue;
-    if (!((ex.comment || '').includes('🔗 Суперсет'))) continue;
-    if ((ex.comment || '').includes('одна группа')) samePairs++;
+    const c = String(ex.comment || '');
+    if (c.includes('⚡ Пред-истощение') || c.includes('🔄 Гигант-сет')) continue;
+    const isPaired = Boolean((ex as any).supersetWith || Number((ex as any).supersetGroup || 0) > 0 || c.includes('🔗 Суперсет'));
+    if (!isPaired) continue;
+    if (c.includes('одна группа')) samePairs++;
     else antaPairs++;
   }
   if (antaPairs > 0) out.push(`Суперсеты (антагонисты): ${ruCount(antaPairs, RU_EXERCISES)} в парах`);
@@ -257,6 +269,9 @@ export function buildBBPlanReportText(plan: BBPlan): string {
     mountain_dog: 'Mountain Dog (активация → база → памп → растяжка)',
     fst7: 'FST-7 (памп-финишеры в конце)',
     hyperemia: 'Гиперемия (памп-изоляции → тяжёлые)',
+    hit_heavy_duty: 'HIT Heavy Duty (1–2 отказных подхода)',
+    smh_lengthened: 'SMH (акцент на растянутую фазу)',
+    myo_rep_match: 'Myo-rep match (метаболическая изоляция)',
   };
   const SUPER_RU: Record<string,string> = { none:'выкл', antagonist:'антагонисты (грудь↔спина, биц↔триц)', same_muscle:'одна группа (пробить мышцу)', giant:'гигант-сет (3 упр.)' };
   const SCHEME_RU: Record<string,string> = { standard:'Стандарт', gvt:'GVT 10×10', fst7:'FST-7', gironda:'8×8 Жиронда' };

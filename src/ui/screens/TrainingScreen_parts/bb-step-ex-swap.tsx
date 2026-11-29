@@ -3,7 +3,7 @@
  * вынесена из god-component `BbAutoConstructor.tsx` (§4.3, этап 3). Перенос 1-в-1:
  * логика/тексты/стили не менялись, state-ссылки и a11y-ref переданы явными props.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import { catalogByMuscle } from '../../../engines/bb/bb-catalog-index';
@@ -12,6 +12,8 @@ import { isBBJunk, type BBPlan } from '../../../engines/bb/bb-builder.engine';
 import { isAxialLoadExercise } from '../../../engines/exercise-selector.engine';
 import { isMobilityRestricted } from '../../../engines/bb/bb-mobility.engine';
 import { isPoolAllowed } from '../../../engines/bb/bb-exercise-levels.engine';
+import { normalizeEquipmentIds } from '../../../engines/bb/bb-equipment';
+import { trueMuscleOf } from '../../../engines/movement-pattern';
 
 export interface BbExSwapModalProps {
   builtPlan: BBPlan | null;
@@ -39,6 +41,9 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
   onReplace, onClose,
 }) => {
   const [showAllMuscle, setShowAllMuscle] = useState(false);
+  useEffect(() => {
+    setShowAllMuscle(false);
+  }, [exSwapModal?.si, exSwapModal?.ei, exSwapModal?.currentName]);
   if (!exSwapModal || !builtPlan) return null;
   // §4.2: жёсткая группа движка (STRICT_EXERCISE_GROUPS) — однотипные движения меняются
   // только между собой; при желании пользователь может раскрыть весь пул мышцы.
@@ -50,17 +55,26 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
   const basePool = strictIds.size > 0 && !showAllMuscle ? strict : fullMusclePool;
 
   const exclSet = new Set((excludedExercises || []).map(x => String(x || '').toLowerCase()));
-  const injSet = new Set((injuredMuscles || []).map(x => String(x || '').toLowerCase()));
-  const eqList = Array.isArray(equipment) ? equipment : [];
+  const injSet = new Set((injuredMuscles || []).map(x => {
+    const m = String(x || '').toLowerCase();
+    return m.startsWith('delt_') ? 'shoulders' : m;
+  }));
+  const eqList = normalizeEquipmentIds(Array.isArray(equipment) ? equipment : []);
 
   const isSafeCandidate = (ex: any): boolean => {
     if (!ex || isBBJunk(ex)) return false;
     if (level && !isPoolAllowed(level, ex)) return false;
     if (exclSet.has(String(ex.id || '').toLowerCase()) || exclSet.has(String(ex.name || '').toLowerCase())) return false;
+    if (injSet.size > 0) {
+      const tm = String(trueMuscleOf(ex) || ex.group || '').toLowerCase();
+      const normTm = tm.startsWith('delt_') ? 'shoulders' : tm;
+      if (injSet.has(tm) || injSet.has(normTm)) return false;
+    }
     if (avoidAxialLoad && isAxialLoadExercise(ex)) return false;
     if (mobilityRestrictions?.length && isMobilityRestricted(ex, mobilityRestrictions)) return false;
     if (eqList.length > 0) {
-      const exEq = Array.isArray(ex.equipment) ? ex.equipment : [String(ex.equipment || '')];
+      const exEqRaw = Array.isArray(ex.equipment) ? ex.equipment : [String(ex.equipment || '')];
+      const exEq = normalizeEquipmentIds(exEqRaw);
       if (exEq.length > 0 && !exEq.includes('bodyweight') && !exEq.some((q: string) => eqList.includes(q))) return false;
     }
     return true;

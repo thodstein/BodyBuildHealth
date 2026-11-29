@@ -1038,7 +1038,8 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
           if (w.week === 1) continue;
           for (let si = 0; si < e.workSets.length; si++) {
             const ws = e.workSets[si];
-            const prevWs = prevEx?.workSets?.[si] || prevEx?.workSets?.[0] || ws;
+            // При росте сетов на неделях 2..N новый хвост наследует последний сет (рабочий/back-off), а не топ-сет [0].
+            const prevWs = prevEx?.workSets?.[si] || prevEx?.workSets?.[prevEx.workSets.length - 1] || ws;
             if (prevWs.weight <= 0) continue;
             const maxW = workMax[e.muscle] || defaultWorkMax(e.muscle);
             const prescr = prescribeLoad(

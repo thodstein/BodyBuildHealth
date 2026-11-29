@@ -33,11 +33,11 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
   builtPlan, setBuiltPlan, weightEntries, setWeightEntries, weightsApplied, setWeightsApplied,
   weightsCollapsed, setWeightsCollapsed, onGoQuality, onBack, onSyncPlan,
 }) => {
-  if (!builtPlan) return null;
-  const entries = weightEntries.length ? weightEntries : collectPlanExercises(builtPlan);
   // P1-23 + Фаза 2.3: оцениваем e1RM / рабочий вес (5-10 ПМ) из дневника, а не только сырой weightKg.
+  // Хук вызывается ДО раннего `if (!builtPlan) return null;` (Rules of Hooks).
   const diaryTopWeights = useMemo(() => {
     const map: Record<string, number> = {};
+    if (!builtPlan) return map;
     try {
       const sessions = loadSessions();
       for (const s of (sessions || []).slice(-30)) {
@@ -58,6 +58,8 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
     } catch { /* ignore */ }
     return map;
   }, [builtPlan]);
+  if (!builtPlan) return null;
+  const entries = weightEntries.length ? weightEntries : collectPlanExercises(builtPlan);
   const diaryMatchesCount = entries.filter(e => {
     const k = String(e.name || '').toLowerCase().trim();
     return diaryTopWeights[k] > 0 && (e.actualWeight == null || e.actualWeight <= 0);
@@ -154,8 +156,8 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
                       {muscleLabel(g.muscle)}
                     </span>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, fontWeight: 600 }}>
-                      <span style={{ padding: '2px 8px', borderRadius: 12, background: gFilled === g.items.length ? 'rgba(34,197,94,0.2)' : gFilled > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.08)', color: gFilled === g.items.length ? '#4ade80' : gFilled > 0 ? '#fbbf24' : 'rgba(255,255,255,0.6)' }}>{gFilled}/{g.items.length}</span>
-                      <span style={{ color: 'rgba(255,255,255,0.6)' }}>{collapsed ? '▸ показать' : '▾ скрыть'}</span>
+                      <span style={{ padding: '2px 8px', borderRadius: 12, background: gFilled === g.items.length ? 'rgba(34,197,94,0.2)' : gFilled > 0 ? 'rgba(245,158,11,0.2)' : 'rgba(255,255,255,0.08)', color: gFilled === g.items.length ? '#4ade80' : gFilled > 0 ? '#fbbf24' : 'var(--text-dim, rgba(255,255,255,0.6))' }}>{gFilled}/{g.items.length}</span>
+                      <span style={{ color: 'var(--text-dim, rgba(255,255,255,0.6))' }}>{collapsed ? '▸ показать' : '▾ скрыть'}</span>
                     </span>
                   </button>
                   {!collapsed && (
@@ -176,7 +178,7 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
                               value={e.actualWeight ?? ''}
                               placeholder={String(e.referenceWeight)}
                               onChange={ev => setEntry(e, ev.target.value === '' ? null : Number(ev.target.value))}
-                              style={{ width: 84, textAlign: 'center', flexShrink: 0, background: e.actualWeight != null && e.actualWeight > 0 ? 'rgba(0,230,138,0.12)' : '#18181b', color: 'var(--text, #fff)', border: e.actualWeight != null && e.actualWeight > 0 ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.08)', borderRadius: 8, padding: '6px 8px', fontSize: 12 }}
+                              style={{ width: 84, textAlign: 'center', flexShrink: 0, background: e.actualWeight != null && e.actualWeight > 0 ? 'rgba(0,230,138,0.12)' : 'var(--input-bg, #18181b)', color: 'var(--text, #fff)', border: e.actualWeight != null && e.actualWeight > 0 ? '1px solid rgba(0,230,138,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))', borderRadius: 8, padding: '6px 8px', fontSize: 12 }}
                             />
                           </label>
                         </div>

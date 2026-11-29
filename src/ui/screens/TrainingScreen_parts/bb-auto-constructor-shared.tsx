@@ -679,7 +679,7 @@ export const chipBtn = (label: string, on = false, danger = false): React.CSSPro
   minHeight: 36, fontSize: 11, fontWeight: on ? 800 : 600,
   background: on ? (danger ? 'rgba(239,68,68,0.18)' : 'rgba(236,72,153,0.18)') : 'rgba(255,255,255,0.04)',
   border: on ? `1px solid ${danger ? '#ef4444' : '#ec4899'}66` : '1px solid rgba(255,255,255,0.1)',
-  color: on ? (danger ? '#f87171' : '#ec4899') : '#fff',
+  color: on ? (danger ? '#f87171' : '#ec4899') : 'var(--text, #fff)',
 });
 
 /**

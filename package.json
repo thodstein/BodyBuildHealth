@@ -15,6 +15,7 @@
     "cap:open": "npx cap open android",
     "vercel-build": "npm run sync-ocr-assets && npm run sync-mediapipe-assets && node --max-old-space-size=4096 ./node_modules/vite/bin/vite.js build",
     "type-check": "node --max-old-space-size=4096 ./node_modules/typescript/bin/tsc --noEmit",
+    "type-check:tests": "node --max-old-space-size=8192 ./node_modules/typescript/bin/tsc --noEmit -p tsconfig.tests.json",
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",

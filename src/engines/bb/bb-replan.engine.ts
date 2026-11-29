@@ -24,6 +24,7 @@ import { stampBBPlanFinalizeSignature } from './bb-finalize.engine';
 import { SPLIT_PATTERNS, loadCustomSplitPatterns } from './bb-split-patterns';
 import { normalizeBBMuscle } from './bb-volume.engine';
 import { adaptWeekForTravel } from './bb-gym-profiles.engine';
+import { syncBBPlanSetShape } from './bb-validator.engine';
 import type { WorkoutSession } from '../workout-logger.engine';
 
 function addDaysIsoLocal(iso: string, days: number): string {
@@ -131,18 +132,21 @@ export function replanBBMesoFromFact(
         const w = Number(st?.weightKg ?? (st as any)?.weight ?? 0);
         const r = Number(st?.reps ?? 0);
         const rirRaw = Number(st?.rir);
-        const effRir = (Number.isFinite(rirRaw) && rirRaw >= 0 && rirRaw <= 6) ? rirRaw : 0;
+        const rirMissing = (st as any)?.rirMissing === true;
+        const validRir = !rirMissing && Number.isFinite(rirRaw) && rirRaw >= 0 && rirRaw <= 6;
+        const effRir = validRir ? rirRaw : 2;
         if (m && w > 0 && r > 0 && allowWorkMaxSample) {
           const e1rm = Math.round(w * (1 + (r + effRir) / 30) * 10) / 10;
           if (e1rm > (factE1rmByMuscle[m] || 0)) factE1rmByMuscle[m] = e1rm;
         }
-        if (Number.isFinite(rirRaw) && rirRaw >= 0 && rirRaw <= 6) {
+        if (validRir) {
           actualRirSum += rirRaw;
           actualRirCount += 1;
         }
       }
     }
   }
+  const prevWorkMax = { ...baseWorkMax };
   const factChanges: string[] = [];
   let updatedMaxCount = 0;
   for (const [m, e1rm] of Object.entries(factE1rmByMuscle)) {
@@ -163,14 +167,21 @@ export function replanBBMesoFromFact(
     0,
   );
   const adherence = plannedFrozenSets > 0 && relevantSessions.length > 0 ? loggedSets / plannedFrozenSets : null;
-  let factRecoveryMult: number | undefined = Number.isFinite(snap.recoveryMultOverride) ? snap.recoveryMultOverride : undefined;
+  // Не накапливаем штраф реплана поверх прошлого штрафа при повторных пересборках.
+  const baseUserRecovery = Number.isFinite((snap as any).baseRecoveryMultOverride)
+    ? (snap as any).baseRecoveryMultOverride
+    : (Number.isFinite(snap.recoveryMultOverride) ? snap.recoveryMultOverride : undefined);
+  let factRecoveryMult: number | undefined = baseUserRecovery;
+  let factScale = 1;
   if (adherence != null && adherence < 0.70) {
+    factScale *= 0.9;
     factRecoveryMult = Math.max(0.75, Math.round(((factRecoveryMult ?? 1) * 0.9) * 100) / 100);
     factChanges.push(`📉 Факт adherence ${Math.round(adherence * 100)}% (<70%) — объём остатка смягчён (×${factRecoveryMult}).`);
   }
   if (actualRirCount >= 6) {
     const avgActualRir = actualRirSum / actualRirCount;
     if (avgActualRir < 1.0) {
+      factScale *= 0.92;
       factRecoveryMult = Math.max(0.75, Math.round(((factRecoveryMult ?? 1) * 0.92) * 100) / 100);
       factChanges.push(`🔥 Фактический средний RIR ${avgActualRir.toFixed(1)} (высокая усталость) — добавлен запас восстановления.`);
     }
@@ -178,19 +189,22 @@ export function replanBBMesoFromFact(
   if (updatedMaxCount > 0) {
     factChanges.push(`🏋️ Обновлён рабочий максимум по факту дневника (${updatedMaxCount} мышц).`);
   }
-  // Fallback для планов, собранных до расширения снапшота: buildContext/plan
-  // хранят пол, PED-адаптацию и капы, без которых реплан стартовал «натуралом».
   const ctx: any = (plan as any).buildContext || {};
   const mergedNewInjuries = Array.isArray(opts.newInjuries) && opts.newInjuries.length > 0 ? opts.newInjuries : [];
   const effEquipment = Array.isArray(opts.gymEquipment) && opts.gymEquipment.length > 0
     ? opts.gymEquipment
     : (Array.isArray(snap.equipment) ? snap.equipment : []);
 
+  const collapseInjMuscle = (raw: string): string => {
+    const m = normalizeBBMuscle(raw || '');
+    return m.startsWith('delt_') ? 'shoulders' : m;
+  };
+
   // Ветка для планов из «Программ / Циклов» (in-place адаптация недель current..total без подмены сплита):
   if (!isKnownSplitPattern) {
     let workingPlan: BBPlan = structuredClone(plan);
     const inPlaceChanges: string[] = [...factChanges];
-    const exclInj = new Set(mergedNewInjuries.filter((i: any) => i?.exclude !== false).map((i: any) => normalizeBBMuscle(i.muscle || '')));
+    const exclInj = new Set(mergedNewInjuries.filter((i: any) => i?.exclude !== false).map((i: any) => collapseInjMuscle(i.muscle || '')));
     const gradedInj = mergedNewInjuries.filter((i: any) => i?.exclude === false);
 
     if (mergedNewInjuries.length > 0) {
@@ -199,13 +213,37 @@ export function replanBBMesoFromFact(
     for (let wi = current - 1; wi < workingPlan.weeks.length; wi++) {
       const wObj = workingPlan.weeks[wi];
       if (!wObj) continue;
-      if (opts.skipWeek && wObj.week === current) {
+      const alreadyDeload = !!(wObj as any).deload || String((wObj as any).phase || '').toLowerCase() === 'deload';
+      // Пересчитываем веса и объём оставшихся рабочих недель от нового workMax и factScale.
+      if (!alreadyDeload && (updatedMaxCount > 0 || factScale < 1)) {
+        for (const s of wObj.sessions) {
+          for (const e of s.exercises) {
+            if ((e as any).warmupActivator) continue;
+            const em = normalizeBBMuscle(e.muscle || '');
+            const prevWm = Number(prevWorkMax[em]) || 0;
+            const nextWm = Number(baseWorkMax[em]) || 0;
+            const wmRatio = prevWm > 0 && nextWm > 0 && nextWm !== prevWm ? nextWm / prevWm : 1;
+            if (wmRatio !== 1 && Array.isArray(e.workSets)) {
+              for (const ws of e.workSets) {
+                if (ws.weight > 0) ws.weight = Math.max(2.5, Math.round(ws.weight * wmRatio * 2) / 2);
+              }
+            }
+            if (factScale < 1 && (e.sets || 0) > 2) {
+              e.sets = Math.max(2, Math.round((e.sets || 2) * factScale));
+              if (Array.isArray(e.workSets) && e.workSets.length > e.sets) {
+                e.workSets = e.workSets.slice(0, e.sets);
+              }
+            }
+          }
+        }
+      }
+      if (opts.skipWeek && wObj.week === current && !alreadyDeload) {
         (wObj as any).deload = true;
         (wObj as any).phase = 'deload';
         for (const s of wObj.sessions) {
           for (const e of s.exercises) {
             if ((e as any).warmupActivator) continue;
-            e.sets = Math.max(2, Math.round((e.sets || 2) * 0.6));
+            if ((e.sets || 0) > 1) e.sets = Math.max(2, Math.round((e.sets || 2) * 0.6));
             e.rir = Math.min(5, (e.rir ?? 2) + 2);
             if (Array.isArray(e.workSets)) {
               e.workSets = e.workSets.slice(0, e.sets).map(ws => ({
@@ -225,15 +263,15 @@ export function replanBBMesoFromFact(
       }
       for (const s of wObj.sessions) {
         if (exclInj.size > 0) {
-          s.exercises = s.exercises.filter(e => !exclInj.has(normalizeBBMuscle(e.muscle || '')));
+          s.exercises = s.exercises.filter(e => !exclInj.has(collapseInjMuscle(e.muscle || '')));
         }
         for (const e of s.exercises) {
-          const nm = normalizeBBMuscle(e.muscle || '');
-          const g = gradedInj.find((x: any) => normalizeBBMuscle(x.muscle || '') === nm);
+          const nm = collapseInjMuscle(e.muscle || '');
+          const g = gradedInj.find((x: any) => collapseInjMuscle(x.muscle || '') === nm);
           if (g) {
             const vPct = Number.isFinite(g.volumePct) ? Number(g.volumePct) : 0.7;
             const wPct = Number.isFinite(g.weightPct) ? Number(g.weightPct) : 0.8;
-            e.sets = Math.max(2, Math.round((e.sets || 2) * vPct));
+            if ((e.sets || 0) > 1) e.sets = Math.max(2, Math.round((e.sets || 2) * vPct));
             e.rir = Math.min(5, (e.rir ?? 2) + 1);
             if (Array.isArray(e.workSets)) {
               e.workSets = e.workSets.slice(0, e.sets).map(ws => ({
@@ -246,6 +284,7 @@ export function replanBBMesoFromFact(
         }
       }
     }
+    syncBBPlanSetShape(workingPlan);
     if (opts.gymEquipment && opts.gymEquipment.length > 0) {
       let totalReplaced = 0;
       for (let wNum = current; wNum <= total; wNum++) {
@@ -255,9 +294,12 @@ export function replanBBMesoFromFact(
       }
       inPlaceChanges.push(`✈️ Инвентарь [${opts.gymEquipment.join(', ')}] применён к неделям ${current}–${total} (заменено ${totalReplaced} упр.)`);
     }
+    (workingPlan as any).workMax = baseWorkMax;
     workingPlan.inputSnapshot = {
       ...(snap as Record<string, unknown>),
       workMax: baseWorkMax,
+      baseRecoveryMultOverride: baseUserRecovery,
+      recoveryMultOverride: factRecoveryMult,
       equipment: effEquipment,
       injuries: [...(Array.isArray(snap.injuries) ? snap.injuries : []), ...mergedNewInjuries],
     } as any;
@@ -293,8 +335,11 @@ export function replanBBMesoFromFact(
       : undefined;
 
   const tailStartWeek = baseStartIso ? addDaysIsoLocal(baseStartIso, (current - 1) * 7) : undefined;
-  const shiftedSpecSchedule = Array.isArray(snap.specializationSchedule)
+  const rawSpecBlocks = Array.isArray(snap.specializationSchedule) && snap.specializationSchedule.length > 0
     ? snap.specializationSchedule
+    : (Array.isArray((plan as any).specializationSchedule?.blocks) ? (plan as any).specializationSchedule.blocks : null);
+  const shiftedSpecSchedule = Array.isArray(rawSpecBlocks)
+    ? rawSpecBlocks
         .map((b: any) => ({
           ...b,
           weekStart: (Number(b?.weekStart) || 1) - (current - 1),
@@ -368,17 +413,14 @@ export function replanBBMesoFromFact(
     cooldownHistory: Array.isArray(snap.cooldownHistory) ? snap.cooldownHistory : undefined,
     bfrMode: snap.bfrMode,
     dcMode: snap.dcMode,
+    pedPhase: (snap as any).pedPhase,
     pedPhaseOverride: snap.pedPhaseOverride,
     blastCruiseEnabled: snap.blastCruiseEnabled,
     blastWeeks: snap.blastWeeks,
     cruiseWeeks: snap.cruiseWeeks,
-    // P0: сквозной контракт входа. Без пола реплан терял женские минимумы,
-    // без PED-доз — onCourse/MRV/DC, без техник/авторегуляции — интенсивность.
     sex: (snap.sex || (plan as any).sex || ctx.sex
       || (/^female_/i.test(String(patternId)) ? 'female' : undefined)) as BBBuilderInput['sex'],
     pedDoses,
-    // Проход 17: та же фарма и режим, что при сборке — иначе реплан остатка
-    // переводил IGF1-план в курс (или наоборот).
     peds: Array.isArray(snap.peds)
       ? snap.peds
       : (Array.isArray((plan as any).pedAdaptation?.activePEDs) ? (plan as any).pedAdaptation.activePEDs : undefined),
@@ -397,13 +439,12 @@ export function replanBBMesoFromFact(
     rehabWeekStart: Number.isFinite(snap.rehabWeekStart) ? snap.rehabWeekStart : undefined,
     bodyweightCapability: snap.bodyweightCapability,
     availablePlates: Array.isArray(snap.availablePlates) ? snap.availablePlates : undefined,
-    // Продолжение от фактического пика прожитых недель (без загрязнения невыполненным хвостом).
     previousPlan,
     previousPlans: [previousPlan],
     planStartWeek: tailStartWeek,
   } as BBBuilderInput;
   const input: BBBuilderInput = opts.overrides
-    ? { ...baseInput, ...opts.overrides, weeks: remaining, patternId }
+    ? { ...baseInput, weeks: remaining, patternId, ...opts.overrides }
     : baseInput;
 
   let rebuilt: BBPlan;
@@ -414,9 +455,6 @@ export function replanBBMesoFromFact(
   }
   if (!rebuilt || !Array.isArray(rebuilt.weeks) || rebuilt.weeks.length === 0) return null;
 
-  // Склейка: замороженный префикс (нумерация 1..current-1) + пересобранный
-  // остаток с продолжением нумерации. Фазы/мета берём у пересобранного плана,
-  // но календарь и якоря префикса сохраняем.
   const offset = frozen.length;
   const tail = rebuilt.weeks.map((w, i) => ({
     ...w,
@@ -430,19 +468,22 @@ export function replanBBMesoFromFact(
     wizardNotes.push(`✈️ Инвентарь обновлён: [${opts.gymEquipment.join(', ')}]`);
   }
   if (opts.skipWeek && tail[0]) {
-    (tail[0] as any).deload = true;
-    (tail[0] as any).phase = 'deload';
-    for (const s of tail[0].sessions) {
-      for (const e of s.exercises) {
-        if ((e as any).warmupActivator) continue;
-        e.sets = Math.max(2, Math.round((e.sets || 2) * 0.6));
-        e.rir = Math.min(5, (e.rir ?? 2) + 2);
-        if (Array.isArray(e.workSets)) {
-          e.workSets = e.workSets.slice(0, e.sets).map(ws => ({
-            ...ws,
-            rir: e.rir,
-            weight: ws.weight > 0 ? Math.max(2.5, Math.round(ws.weight * 0.8 * 2) / 2) : 0,
-          }));
+    const tailAlreadyDeload = !!(tail[0] as any).deload || String((tail[0] as any).phase || '').toLowerCase() === 'deload';
+    if (!tailAlreadyDeload) {
+      (tail[0] as any).deload = true;
+      (tail[0] as any).phase = 'deload';
+      for (const s of tail[0].sessions) {
+        for (const e of s.exercises) {
+          if ((e as any).warmupActivator) continue;
+          if ((e.sets || 0) > 1) e.sets = Math.max(2, Math.round((e.sets || 2) * 0.6));
+          e.rir = Math.min(5, (e.rir ?? 2) + 2);
+          if (Array.isArray(e.workSets)) {
+            e.workSets = e.workSets.slice(0, e.sets).map(ws => ({
+              ...ws,
+              rir: e.rir,
+              weight: ws.weight > 0 ? Math.max(2.5, Math.round(ws.weight * 0.8 * 2) / 2) : 0,
+            }));
+          }
         }
       }
     }
@@ -459,9 +500,6 @@ export function replanBBMesoFromFact(
     ...plan,
     ...rebuilt,
     weeks,
-    // Кап MRV/цели берём у пересобранного плана — он посчитан уже с учётом
-    // продолжения от фактического пика; иначе валидатор мерил бы против
-    // дорепланных капов.
     mrvByMuscle: rebuilt.mrvByMuscle || (plan as any).mrvByMuscle,
     volumeTargets: rebuilt.volumeTargets || (plan as any).volumeTargets,
     workMax: (rebuilt as any).workMax || input.workMax || (plan as any).workMax,
@@ -475,9 +513,11 @@ export function replanBBMesoFromFact(
       ...(snap as Record<string, unknown>),
       ...((rebuilt as any).inputSnapshot || {}),
       workMax: input.workMax,
+      baseRecoveryMultOverride: baseUserRecovery,
       customPattern: input.customPattern || (snap as any).customPattern,
     },
   } as BBPlan;
+  syncBBPlanSetShape(out);
 
   // Пересобрать derived-снапшоты на ВСЁМ итоговом плане: раньше weeklyVolume
   // покрывал только пересобранный остаток (8-нед план → ключи 1–6) и

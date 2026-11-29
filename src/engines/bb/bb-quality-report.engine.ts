@@ -212,9 +212,7 @@ export function buildBBQualityReport(plan: QualityPlanLike, opts: {
   const score = emptyPlan ? 0 : Math.max(0, Math.min(100, Math.round(safety.score - penaltyForUniqueCodes(errCodes, warnCodes))));
   const riskLevel: BBQualityReport['riskLevel'] = emptyPlan || !validationValid || score < 60 ? 'danger' : score < 75 ? 'caution' : 'ok';
 
-  const totalWorkingSets = typeof plan.expandedSummary?.totalWorkingSets === 'number'
-    ? plan.expandedSummary.totalWorkingSets
-    : 0;
+  const totalWorkingSets = plannedWorkingSets;
 
   const perWeek: BBQualityReport['perWeek'] = [];
   if (plan.weeklyVolume) {

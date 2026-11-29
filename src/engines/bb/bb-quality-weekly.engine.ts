@@ -365,10 +365,11 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
     const donor = donors.some(d => d === m || canonicalMuscle(d) === canonicalMuscle(m));
     const maintenance = !!(schedule?.active && !isTarget && t);
 
-    // 2. Делод/taper: дефицит не проверяем (режим восстановления/подвода).
-    if (deload || taper) {
+    const resens = String((week as any)?.phase || '').toLowerCase() === 'resensitization';
+    // 2. Делод/taper/ресенситизация: дефицит не проверяем (режим восстановления/подвода).
+    if (deload || taper || resens) {
       row.status = 'by_design';
-      row.note = deload ? 'делод (восстановление)' : 'taper/пик (подвод)';
+      row.note = deload ? 'делод (восстановление)' : resens ? 'ресенситизация (×0.65 объёма)' : 'taper/пик (подвод)';
       if (cap > 0 && factEff > cap * BB_MRV_TOLERANCE) {
         row.status = 'over';
         penalize('warning', 6, {

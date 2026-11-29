@@ -8,6 +8,8 @@ import { isCandidateAllowed } from './bb-exercise-levels.engine';
 import { trueMuscleOf } from '../movement-pattern';
 import { refreshBBPlanSnapshots } from './bb-plan-snapshot.engine';
 import type { PlatePreset } from './bb-plates.engine';
+import { getExcludedMuscles } from '../manual-plan-builder';
+import { isMobilityRestricted, resolveInjurySyndromeFilters } from './bb-mobility.engine';
 
 export const GYM_PROFILES_STORAGE_KEY = 'he_bb_gym_profiles_v1';
 
@@ -51,9 +53,20 @@ export const DEFAULT_GYM_PROFILES: GymProfile[] = [
   },
 ];
 
-function eqMatchesCatalog(allowedEq: string[], exEquipment: unknown): boolean {
+function eqMatchesCatalog(allowedEq: string[], exEquipment: unknown, exName?: string): boolean {
   if (!allowedEq || allowedEq.length === 0) return true;
   const exEq = String(exEquipment || 'bodyweight').toLowerCase();
+  const nm = String(exName || '').toLowerCase();
+  const hasDipOrBar = allowedEq.some((k) => /pullup|dip|bar|gym|турник|брус/i.test(k));
+  const needsDipOrBar = /брусь|брус|dip|турник|pull.?up|chin.?up|подтягиван|вис/i.test(nm);
+  // Для минимального набора ['bodyweight', 'bands'] без турника/брусьев — не предлагаем турник и брусья.
+  if (
+    needsDipOrBar &&
+    !hasDipOrBar &&
+    allowedEq.every((k) => ['bodyweight', 'bands', 'band'].includes(k.toLowerCase()))
+  ) {
+    return false;
+  }
   const map: Record<string, string[]> = {
     barbell: ['barbell', 'штанга', 'ez'],
     dumbbell: ['dumbbell', 'гантел'],
@@ -61,20 +74,25 @@ function eqMatchesCatalog(allowedEq: string[], exEquipment: unknown): boolean {
     machine: ['machine', 'тренаж'],
     kettlebell: ['kettlebell', 'гиря', 'гир'],
     bodyweight: ['bodyweight', 'свой вес', 'турник', 'брусь'],
-    bands: ['bands', 'резин'],
+    bands: ['bands', 'band', 'резин'],
+    band: ['bands', 'band', 'резин'],
   };
-  return allowedEq.some(key => {
+  return allowedEq.some((key) => {
     const k = key.toLowerCase();
     const tokens = map[k] || [k];
-    return tokens.some(t => exEq.includes(t));
+    return tokens.some((t) => exEq.includes(t));
   });
 }
 
 function isBodyweightCatalogItem(ex: any): boolean {
   const eq = String(ex?.equipment || '').toLowerCase();
   const nm = String(ex?.name || '').toLowerCase();
-  return /bodyweight|свой вес|резин|bands/.test(eq)
-    || /^(отжимания|подтягивания|планка|скручивания|подъём ног в висе|подъем ног|гиперэкстензия|берпи)/i.test(nm);
+  return (
+    /bodyweight|свой вес|резин|band/.test(eq) ||
+    /^(отжимания|подтягивания|планка|скручивания|подъём ног в висе|подъем ног|гиперэкстензия|берпи|брусья|обратные отжимания)/i.test(
+      nm,
+    )
+  );
 }
 
 /** Загрузить профили залов (дефолты + пользовательские из localStorage). */
@@ -85,7 +103,8 @@ export function loadGymProfiles(): GymProfile[] {
       const raw = localStorage.getItem(GYM_PROFILES_STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed)) custom = parsed.filter(p => p && typeof p.id === 'string' && typeof p.name === 'string');
+        if (Array.isArray(parsed))
+          custom = parsed.filter((p) => p && typeof p.id === 'string' && typeof p.name === 'string');
       }
     }
   } catch {
@@ -99,23 +118,28 @@ export function loadGymProfiles(): GymProfile[] {
 
 /** Сохранить или обновить профиль зала. Возвращает актуальный список. */
 export function saveGymProfile(profile: GymProfile): GymProfile[] {
-  const existing = loadGymProfiles().filter(p => !p.builtin || p.id === profile.id);
-  const customOnly = existing.filter(p => !p.builtin);
-  const idx = customOnly.findIndex(p => p.id === profile.id);
-  const saved = { ...profile, builtin: DEFAULT_GYM_PROFILES.some(d => d.id === profile.id) ? profile.builtin : false };
+  const existing = loadGymProfiles().filter((p) => !p.builtin || p.id === profile.id);
+  const customOnly = existing.filter((p) => !p.builtin);
+  const idx = customOnly.findIndex((p) => p.id === profile.id);
+  const saved = {
+    ...profile,
+    builtin: DEFAULT_GYM_PROFILES.some((d) => d.id === profile.id) ? profile.builtin : false,
+  };
   if (idx >= 0) customOnly[idx] = saved;
   else customOnly.push(saved);
   try {
     if (typeof localStorage !== 'undefined') {
       localStorage.setItem(GYM_PROFILES_STORAGE_KEY, JSON.stringify(customOnly));
     }
-  } catch { /* quota */ }
+  } catch {
+    /* quota */
+  }
   return loadGymProfiles();
 }
 
 /** Удалить пользовательский профиль зала. Встроенные профили не удаляются. */
 export function deleteGymProfile(id: string): GymProfile[] {
-  if (DEFAULT_GYM_PROFILES.some(d => d.id === id)) return loadGymProfiles();
+  if (DEFAULT_GYM_PROFILES.some((d) => d.id === id)) return loadGymProfiles();
   try {
     if (typeof localStorage !== 'undefined') {
       const raw = localStorage.getItem(GYM_PROFILES_STORAGE_KEY);
@@ -125,7 +149,9 @@ export function deleteGymProfile(id: string): GymProfile[] {
         localStorage.setItem(GYM_PROFILES_STORAGE_KEY, JSON.stringify(next));
       }
     }
-  } catch { /* noop */ }
+  } catch {
+    /* noop */
+  }
   return loadGymProfiles();
 }
 
@@ -140,52 +166,83 @@ export function adaptWeekForTravel(
   equipment: string[],
 ): { plan: BBPlan; replaced: number; rationale: string } {
   const cloned: BBPlan = structuredClone(plan);
-  const weekObj = cloned.weeks.find(w => w.week === weekNumber);
+  const weekObj = cloned.weeks.find((w) => w.week === weekNumber);
   if (!weekObj || !equipment || equipment.length === 0) {
     return { plan: cloned, replaced: 0, rationale: 'Адаптация недели не потребовалась.' };
   }
   const level = (cloned.level || cloned.inputSnapshot?.level || 'intermediate') as any;
   const allowExotic = level === 'advanced' || level === 'enhanced';
-  const exclIds = (cloned.inputSnapshot?.excludedExercises || []) as string[];
-  const mob = (cloned.inputSnapshot?.mobilityRestrictions || []) as string[];
-  const avAxial = !!cloned.inputSnapshot?.avoidAxialLoad;
+  const exclIdsBase = (cloned.inputSnapshot?.excludedExercises || []) as string[];
+  const mobBase = (cloned.inputSnapshot?.mobilityRestrictions || []) as string[];
+  const snapInjuries = (cloned.inputSnapshot?.injuries || []) as any[];
+  const weekStartDate = cloned.inputSnapshot?.planStartWeek
+    ? new Date(new Date(cloned.inputSnapshot.planStartWeek).getTime() + (weekNumber - 1) * 7 * 86400000)
+        .toISOString()
+        .slice(0, 10)
+    : new Date().toISOString().slice(0, 10);
+  const synFilters = resolveInjurySyndromeFilters(snapInjuries, weekStartDate, mobBase);
+  const injExclMuscles = getExcludedMuscles(snapInjuries, weekStartDate);
+  const mob = synFilters.mobilityRestrictions;
+  const avAxial = !!cloned.inputSnapshot?.avoidAxialLoad || synFilters.avoidAxialLoad;
+  const bannedLower = synFilters.syndromeBannedNeedles.map((s) => s.toLowerCase());
 
   let replaced = 0;
   for (const session of weekObj.sessions) {
-    const usedNames = new Set(session.exercises.map(e => (e.name || e.exerciseName || '').toLowerCase()));
+    const usedNames = new Set(session.exercises.map((e) => (e.name || e.exerciseName || '').toLowerCase()));
     for (const ex of session.exercises) {
-      const curCat = (EXERCISE_CATALOG as any[]).find(c =>
-        c.id === ex.exerciseName || c.name === ex.name || c.name === ex.exerciseName,
+      if ((ex as any).warmupActivator) continue;
+      if ((ex as any).travelAdaptedWeek === weekNumber) continue;
+      const curCat = (EXERCISE_CATALOG as any[]).find(
+        (c) => c.id === ex.exerciseName || c.name === ex.name || c.name === ex.exerciseName,
       );
-      if (curCat && eqMatchesCatalog(equipment, curCat.equipment)) continue;
-      if (!curCat && eqMatchesCatalog(equipment, /штанга|гриф|barbell/i.test(ex.name || '') ? 'barbell' : /гантел/i.test(ex.name || '') ? 'dumbbell' : /блок|кросс|тяга верх/i.test(ex.name || '') ? 'cable' : 'bodyweight')) {
-        continue;
+      if (curCat && eqMatchesCatalog(equipment, curCat.equipment, curCat.name)) continue;
+      if (!curCat) {
+        const curName = ex.name || ex.exerciseName || '';
+        const inferredEq =
+          (ex as any).equipment ||
+          (/штанга|гриф|barbell|ссб|ssb|ez/i.test(curName)
+            ? 'barbell'
+            : /гантел/i.test(curName)
+              ? 'dumbbell'
+              : /блок|кросс|тяга верх/i.test(curName)
+                ? 'cable'
+                : /тренаж|гакк|смит|хаммер/i.test(curName)
+                  ? 'machine'
+                  : 'bodyweight');
+        if (eqMatchesCatalog(equipment, inferredEq, curName)) continue;
       }
 
       const targetMuscle = ex.muscle;
-      const candidates = (EXERCISE_CATALOG as any[]).filter(c => {
-        if (!eqMatchesCatalog(equipment, c.equipment)) return false;
+      const candidates = (EXERCISE_CATALOG as any[]).filter((c) => {
+        if (!eqMatchesCatalog(equipment, c.equipment, c.name)) return false;
+        if (isMobilityRestricted(c, mob)) return false;
+        const cNameLow = String(c.name || '').toLowerCase();
+        const cIdLow = String(c.id || '').toLowerCase();
+        if (bannedLower.some((n) => cNameLow.includes(n) || cIdLow.includes(n))) return false;
         const tm = trueMuscleOf(c);
+        if (tm && injExclMuscles.has(tm)) return false;
         const matchesMuscle = tm === targetMuscle || String(c.group || '').toLowerCase() === targetMuscle;
         if (!matchesMuscle) return false;
         return isCandidateAllowed(c, {
           level,
           strictLevel: false,
           equipment,
-          excludedExercises: exclIds,
+          excludedExercises: exclIdsBase,
           avoidAxialLoad: avAxial,
           mobilityRestrictions: mob,
           maxTier: allowExotic ? 3 : 2,
         });
       });
 
-      const pick = candidates.find(c => !usedNames.has(String(c.name || '').toLowerCase())) || candidates[0];
+      const pick = candidates.find((c) => !usedNames.has(String(c.name || '').toLowerCase())) || candidates[0];
       if (!pick) continue;
 
       usedNames.add(String(pick.name || '').toLowerCase());
       const prevName = ex.name || ex.exerciseName;
       ex.name = pick.name;
-      ex.exerciseName = pick.id || pick.name;
+      ex.exerciseName = pick.name;
+      (ex as any).exerciseId = pick.id || pick.name;
+      (ex as any).equipment = pick.equipment || (isBodyweightCatalogItem(pick) ? 'bodyweight' : equipment[0]);
       if (pick.type) ex.exerciseType = pick.type;
       const bwZero = isBodyweightCatalogItem(pick);
       if (bwZero) {
@@ -196,17 +253,26 @@ export function adaptWeekForTravel(
           if (ws.weight > 0) ws.weight = Math.max(2, Math.round(ws.weight * 0.7 * 2) / 2);
         }
       }
+      (ex as any).travelAdaptedWeek = weekNumber;
+      const setsNum = ex.sets || ex.workSets?.length || 2;
+      const repsLabel = Array.isArray(ex.repsRange)
+        ? `${ex.repsRange[0]}–${ex.repsRange[1]}`
+        : `${ex.workSets?.[0]?.reps || 12}`;
       const note = `✈️ Замена под инвентарь недели ${weekNumber} (вместо «${prevName}»)`;
-      ex.comment = ex.comment ? `${note} · ${ex.comment}` : note;
+      const cue = bwZero
+        ? `${setsNum}×${repsLabel} со своим весом/резиной @ RIR ${ex.rir ?? 2} — работайте в полной амплитуде без рывков.`
+        : `${setsNum}×${repsLabel} @ RIR ${ex.rir ?? 2} — адаптировано под инвентарь [${equipment.join(', ')}].`;
+      ex.comment = `${note} · ${cue}`;
       ex.rationale = note;
       replaced++;
     }
   }
 
   const eqLabel = equipment.join(', ');
-  const rationale = replaced > 0
-    ? `✈️ Неделя ${weekNumber} адаптирована под инвентарь [${eqLabel}]: заменено ${replaced} упр.`
-    : `✈️ Неделя ${weekNumber} уже совместима с инвентарём [${eqLabel}].`;
+  const rationale =
+    replaced > 0
+      ? `✈️ Неделя ${weekNumber} адаптирована под инвентарь [${eqLabel}]: заменено ${replaced} упр.`
+      : `✈️ Неделя ${weekNumber} уже совместима с инвентарём [${eqLabel}].`;
   if (!Array.isArray(cloned.rationale)) cloned.rationale = [];
   if (replaced > 0 && !cloned.rationale.includes(rationale)) cloned.rationale.push(rationale);
 
@@ -215,7 +281,7 @@ export function adaptWeekForTravel(
       validationOptions: {
         level,
         equipment,
-        excludedExercises: exclIds,
+        excludedExercises: exclIdsBase,
         checkOrder: true,
         methodology: cloned.inputSnapshot?.methodology,
         onCourse: (cloned as any).onCourse,
@@ -225,7 +291,9 @@ export function adaptWeekForTravel(
       refreshFrequency: true,
       refreshValidationRationale: true,
     });
-  } catch { /* best effort snapshot refresh */ }
+  } catch {
+    /* best effort snapshot refresh */
+  }
 
   return { plan: cloned, replaced, rationale };
 }

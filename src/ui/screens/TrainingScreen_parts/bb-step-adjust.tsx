@@ -190,10 +190,10 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
             <div style={{ fontSize: 11, color: 'var(--text, #fff)' }}>📋 Вся таблица мезоцикла (неделя × день × упражнение):</div>
             <div style={{ overflowX: 'auto', scrollbarWidth: 'none', maxHeight: 320, overflowY: 'auto' }}>
               <table style={{ borderCollapse: 'collapse', fontSize: 10, minWidth: 520 }}>
-                <thead><tr style={{ position: 'static', top: 0, background: '#18181b' }}>
+                <thead><tr style={{ position: 'static', top: 0, background: 'var(--surface-strong, #18181b)' }}>
                   <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Нед</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Фаза</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>День</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Упражнение</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Мышца</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Сеты</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Повт</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Вес</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>RIR</th></tr></thead>
                 <tbody>{mesoTable.map((r, ri) => r.exercises.map((ex, xi) => (
-                  <tr key={`${ri}-${xi}`}><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', color: BB_PHASE_COLOR[r.phase] || '#fff' }}>{r.week}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{BB_PHASE_LABEL_RU[r.phase] || r.phase}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{r.day}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{ex.name}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{ex.muscle}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.sets}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.reps}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.weight}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.rir}</td></tr>
+                  <tr key={`${ri}-${xi}`}><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', color: BB_PHASE_COLOR[r.phase] || 'var(--text, #fff)' }}>{r.week}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{BB_PHASE_LABEL_RU[r.phase] || r.phase}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{r.day}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{ex.name}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{ex.muscle}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.sets}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.reps}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.weight}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.rir}</td></tr>
                 )))}</tbody>
               </table>
             </div>
@@ -248,9 +248,9 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                     🏋️ Сила (плановый vs фактический e1RM{fact.strength.overallDeltaPct != null ? `: ${fact.strength.overallDeltaPct > 0 ? '+' : ''}${fact.strength.overallDeltaPct.toFixed(1)}%` : ''}):
                   </div>
                   <div style={{ overflowX: 'auto', scrollbarWidth: 'none' }}>
-                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 9.5, fontVariantNumeric: 'tabular-nums' }}>
+                    <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10, fontVariantNumeric: 'tabular-nums' }}>
                       <thead>
-                        <tr style={{ color: 'rgba(255,255,255,0.6)', textAlign: 'left' }}>
+                        <tr style={{ color: 'var(--text-dim, rgba(255,255,255,0.6))', textAlign: 'left' }}>
                           <th style={{ padding: '2px 6px', borderBottom: '1px solid rgba(255,255,255,0.08)' }}>Мышца</th>
                           <th style={{ padding: '2px 6px', borderBottom: '1px solid rgba(255,255,255,0.08)', textAlign: 'right' }}>План e1RM</th>
                           <th style={{ padding: '2px 6px', borderBottom: '1px solid rgba(255,255,255,0.08)', textAlign: 'right' }}>Факт e1RM</th>
@@ -464,7 +464,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
             <button onClick={() => setBulkModal(true)} style={{ padding:'3px 8px', borderRadius:8, fontSize:11, cursor:'pointer', border:'1px solid rgba(245,158,11,0.3)', background:'rgba(245,158,11,0.1)', color:'#f59e0b' }} title="Применить ко всем упражнениям недели">⚡ Пакетно</button>
             {W.map(w => {
               const ph = ((w as any).phase || ((w as any).deload ? 'deload' : phaseForWeek(w.week, bbWeeks))) as BBPhase;
-              return <button key={w.week} onClick={() => setBbWeekSel(w.week)} style={{ padding:'3px 8px', borderRadius:8, fontSize:11, cursor:'pointer', border:w.week===bbWeekSel?'1px solid ' + PHASE_COLORS[ph]:'1px solid rgba(255,255,255,0.08)', background:w.week===bbWeekSel?PHASE_COLORS[ph]+'20':'transparent', color:w.week===bbWeekSel?PHASE_COLORS[ph]:'#fff' }}>{w.week}</button>;
+              return <button key={w.week} onClick={() => setBbWeekSel(w.week)} style={{ padding:'3px 8px', borderRadius:8, fontSize:11, cursor:'pointer', border:w.week===bbWeekSel?'1px solid ' + PHASE_COLORS[ph]:'1px solid rgba(255,255,255,0.08)', background:w.week===bbWeekSel?PHASE_COLORS[ph]+'20':'transparent', color:w.week===bbWeekSel?PHASE_COLORS[ph]:'var(--text, #fff)' }}>{w.week}</button>;
             })}
           </div>
         </div>

@@ -14,6 +14,7 @@
  *  - Цветная индикация фазы в календаре и плане
  */
 import React, { useCallback, useEffect, useMemo, useState, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { useDataLink } from '../../../core/data-link';
 import { printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { saveNativeJsonBackup, loadNativeJsonBackup } from '../../../core/native-bridge';
@@ -24,12 +25,25 @@ import { applySupersetPairsToSession } from '../../../engines/bb/bb-fatigue.engi
 import { adaptWeekForTravel } from '../../../engines/bb/bb-gym-profiles.engine';
 import { rankBBSplits, splitFitWarnings } from '../../../engines/bb/bb-selector.engine';
 import { applyMacrocycleToBBPlan, sanitizePedDosesForInput, type BBPlan } from '../../../engines/bb/bb-builder.engine';
-import { buildBBPlanAsync, prewarmBBWorker, replanBBMesoAsync, buildPrepCycleAsync, buildPrepSeasonAsync } from '../../../engines/bb/bb-build-async';
+import {
+  buildBBPlanAsync,
+  prewarmBBWorker,
+  replanBBMesoAsync,
+  buildPrepCycleAsync,
+  buildPrepSeasonAsync,
+} from '../../../engines/bb/bb-build-async';
 import { autoCalibrateFromStored, type PlanWeightEntry } from '../../../engines/bb/bb-weight-calibration.engine';
 import type { DUPMode } from '../../../engines/bb/bb-dup.engine';
 import { applyDUPOverlay, recommendDUPMode } from '../../../engines/bb/bb-dup.engine';
-import { applyExecutionCorrections, type ExecutionCorrection } from '../../../engines/bb/bb-execution-corrections.engine';
-import { validateBBPlan, generateActionableRecommendations } from '../../../engines/bb/bb-validator.engine';
+import {
+  applyExecutionCorrections,
+  type ExecutionCorrection,
+} from '../../../engines/bb/bb-execution-corrections.engine';
+import {
+  syncBBPlanSetShape,
+  validateBBPlan,
+  generateActionableRecommendations,
+} from '../../../engines/bb/bb-validator.engine';
 import { finalizeBBPlan } from '../../../engines/bb/bb-finalize.engine';
 import { prioritizeBackSessions } from '../../../engines/bb/bb-finalize.engine';
 import { refreshBBPlanSnapshots } from '../../../engines/bb/bb-plan-snapshot.engine';
@@ -37,16 +51,39 @@ import { enforceRampWeeklyCap } from '../../../engines/bb/bb-builder.engine';
 import { exerciseFeatureBadges, techniqueChainParts, canonTechniqueId } from './bb-technique-display';
 import { calcBBPlanMetrics } from '../../../engines/bb/bb-metrics.engine';
 import { buildBBPlanReportText } from '../../../engines/bb/bb-report.engine';
-import { averageWeeklyScores, scoreVolumeWeek, scoreProWeek, gradeFor } from '../../../engines/bb/bb-quality-weekly.engine';
+import {
+  averageWeeklyScores,
+  scoreVolumeWeek,
+  scoreProWeek,
+  gradeFor,
+} from '../../../engines/bb/bb-quality-weekly.engine';
 import { sessionLimitsFor } from '../../../engines/bb/bb-volume.engine';
 import { defaultTargetBodyFat } from '../../../engines/bb/bb-bodycomp.engine';
 import { bbExerciseExplanation } from '../../../engines/bb/bb-summary.engine';
-import { buildMEVCalibration, recordMEVCalibrationWeek, isMEVCalibrationComplete, saveMEVCalibration, loadMEVCalibration, clearMEVCalibration, type MEVCalibration, type MEVSignal } from '../../../engines/bb/bb-mev-calibration.engine';
+import {
+  buildMEVCalibration,
+  recordMEVCalibrationWeek,
+  isMEVCalibrationComplete,
+  saveMEVCalibration,
+  loadMEVCalibration,
+  clearMEVCalibration,
+  type MEVCalibration,
+  type MEVSignal,
+} from '../../../engines/bb/bb-mev-calibration.engine';
 import { adaptForPEDs, type PED } from '../../../engines/bb/bb-ped-adaptation.engine';
 import { volumeRegimeOf, type VolumeRegime } from '../../../engines/bb/bb-ped-profile';
-import { suggestMethodologyForStack, recommendPEDMethodology, applyPEDMethodologyToPlan } from '../../../engines/bb/bb-ped-methodology.engine';
+import {
+  suggestMethodologyForStack,
+  recommendPEDMethodology,
+  applyPEDMethodologyToPlan,
+} from '../../../engines/bb/bb-ped-methodology.engine';
 import { getAllVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
-import { canonicalMuscle, expandDonorMuscles, isSpecializationTargetConflict as isRegionConflict, normalizeSpecializationTargets } from '../../../engines/bb/bb-specialization.engine';
+import {
+  canonicalMuscle,
+  expandDonorMuscles,
+  isSpecializationTargetConflict as isRegionConflict,
+  normalizeSpecializationTargets,
+} from '../../../engines/bb/bb-specialization.engine';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { loadSessions } from '../../../engines/workout-logger.engine';
 import { acuteChronicRatio, toDailyLoads } from '../../../engines/pro/training-load.engine';
@@ -55,14 +92,50 @@ import { riskyOpenChainIds, decideBbOrthoIntake, subtractTracked } from '../../.
 import { resolveBbDiagIntakeExtras } from '../../../engines/bb/bb-diag-intake.engine';
 import { buildBbMovementPrintBlock } from '../../../engines/bb/bb-diagnostics-export.engine';
 import { replanSummary } from '../../../engines/bb/bb-replan.engine';
-import { loadTrainingProfile, saveTrainingProfile, explicitOnCourseFor, type TrainingProfile } from './training-profile';
-import { canonicalMuscleOf, exerciseKeyOf, makeWorkSets, estimatedWeightFor, loadRatioBetween, findCatalogExercise } from './bb-auto-injections';
-import { subscribePlannerApply, applyToPlanner, getPlannerApply, clearPlannerApply, type PlannerApply, type WeakpointsPayload } from './planner-bridge';
+import {
+  loadTrainingProfile,
+  saveTrainingProfile,
+  explicitOnCourseFor,
+  type TrainingProfile,
+} from './training-profile';
+import {
+  canonicalMuscleOf,
+  exerciseKeyOf,
+  makeWorkSets,
+  estimatedWeightFor,
+  loadRatioBetween,
+  findCatalogExercise,
+} from './bb-auto-injections';
+import {
+  subscribePlannerApply,
+  applyToPlanner,
+  getPlannerApply,
+  clearPlannerApply,
+  type PlannerApply,
+  type WeakpointsPayload,
+} from './planner-bridge';
 import { loadAnnualTrainingPlan } from '../../../engines/annual-training/annual-training-storage';
-import { CARD, SMALL, BTN, BTN_GHOST, H, PlannerStepNav, usePlannerStepScroll, PLANNER_HEAD_BAR, PLANNER_HEAD_TITLE, PLANNER_FLASH, PLANNER_STEP_NAV_WRAP } from './training-ui';
+import {
+  CARD,
+  SMALL,
+  BTN,
+  BTN_GHOST,
+  H,
+  PlannerStepNav,
+  usePlannerStepScroll,
+  PLANNER_HEAD_BAR,
+  PLANNER_HEAD_TITLE,
+  PLANNER_FLASH,
+  PLANNER_STEP_NAV_WRAP,
+} from './training-ui';
 import { PopupNumber } from '../SRCBBScreen_parts/TrainingPopups';
 import type { InjurySelectEntry } from './InjurySelectCard';
-import { DELOAD_PROTOCOLS, type LoadStrategy, type DeloadType, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
+import {
+  DELOAD_PROTOCOLS,
+  type LoadStrategy,
+  type DeloadType,
+  type IntensityTechnique,
+} from '../../../engines/bb/bb-autocoach.engine';
 import type { TempoProfile } from '../../../engines/bb/bb-tempo-rest';
 import type { SessionMethodology } from '../../../engines/bb/bb-session-order.engine';
 import { labTrainingAdjust, type SerumLabTrainingSignals } from './lab-training-adjust';
@@ -78,22 +151,104 @@ import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 import { useOriginalPrograms } from './useOriginalPrograms';
 
 import { PlanExportCard } from './PlanExportCard';
-import { loadSavedBBPlans, saveBBPlanVariant, deleteBBPlanVariant, renameBBPlanVariant, getLastBBPlansStoreError, type SavedBBPlan } from './bb-plans-store';
+import {
+  loadSavedBBPlans,
+  saveBBPlanVariant,
+  deleteBBPlanVariant,
+  renameBBPlanVariant,
+  getLastBBPlansStoreError,
+  type SavedBBPlan,
+} from './bb-plans-store';
 import { bbPlanSaveBlockReason } from './bb-plan-save-guard';
-import { deserializeBBPrepConfig, isoAddDays, isoToday, CATEGORY_PROFILES, buildBBContestPrepPlan, applyContestPrepToBBPlan, extendBBPlanPreparation, shrinkBBPlanPreparation, addPrepWeeks, shiftBBContestPrepShowDate, prepPhaseForDate, configFromPlan, computeReadiness, spillRiskScore, isShortCycle, saveTestPeakWeekResult, latestTestPeakWeek, planFromStored, prepWeightAdvice, syncPrepDietBreaksWithPlan, recommendBBTaperConfig, sRPEAdjustment, loadShowChecklist, type BBTaperRecommendation, buildContestPrepPrintHtml, recordPrepAdjustment, buildPrepIcs, buildPrepCoachJson, prepTrainingCompliance, buildPrepWeeklyReportHtml, buildPrepCheckinsCsv, trialCarbDoseGPerKg, type BBContestPrepConfig, type BBContestCategory, type ContestSpecialization, type BBContestPrepPlan, type BBPlanWithPrep, type ContestEventEntry, type WaterStrategy, type SodiumStrategy, type CarbLoadStrategy } from '../../../engines/bb/bb-contest-prep.engine';
-import { CONTEST_PREP_UPDATED_EVENT, migrateLegacyContestPrepIfNeeded, storeContestPrepPlan } from '../../../engines/bb/bb-contest-prep-sync';
-import { loadPeakWeekLog, peakWeekAdherence, peakWeekTrendAdvice, emergencyLines } from '../../../engines/bb/bb-peak-pro.engine';
+import {
+  deserializeBBPrepConfig,
+  isoAddDays,
+  isoToday,
+  CATEGORY_PROFILES,
+  buildBBContestPrepPlan,
+  applyContestPrepToBBPlan,
+  extendBBPlanPreparation,
+  shrinkBBPlanPreparation,
+  addPrepWeeks,
+  shiftBBContestPrepShowDate,
+  prepPhaseForDate,
+  configFromPlan,
+  computeReadiness,
+  spillRiskScore,
+  isShortCycle,
+  saveTestPeakWeekResult,
+  latestTestPeakWeek,
+  planFromStored,
+  prepWeightAdvice,
+  syncPrepDietBreaksWithPlan,
+  recommendBBTaperConfig,
+  sRPEAdjustment,
+  loadShowChecklist,
+  type BBTaperRecommendation,
+  buildContestPrepPrintHtml,
+  recordPrepAdjustment,
+  buildPrepIcs,
+  buildPrepCoachJson,
+  prepTrainingCompliance,
+  buildPrepWeeklyReportHtml,
+  buildPrepCheckinsCsv,
+  trialCarbDoseGPerKg,
+  type BBContestPrepConfig,
+  type BBContestCategory,
+  type ContestSpecialization,
+  type BBContestPrepPlan,
+  type BBPlanWithPrep,
+  type ContestEventEntry,
+  type WaterStrategy,
+  type SodiumStrategy,
+  type CarbLoadStrategy,
+} from '../../../engines/bb/bb-contest-prep.engine';
+import {
+  CONTEST_PREP_UPDATED_EVENT,
+  migrateLegacyContestPrepIfNeeded,
+  storeContestPrepPlan,
+} from '../../../engines/bb/bb-contest-prep-sync';
+import {
+  loadPeakWeekLog,
+  peakWeekAdherence,
+  peakWeekTrendAdvice,
+  emergencyLines,
+} from '../../../engines/bb/bb-peak-pro.engine';
 import type { PeakingProtocol } from '../../../engines/peaking-protocols.engine';
-import { recommendMinimalMode, getPosingCheckins, type PrepCycleConfig, type PrepCycleResult, type PrepSeasonConfig, type PrepSeasonResult } from '../../../engines/bb/bb-prep-cycle.engine';
+import {
+  recommendMinimalMode,
+  getPosingCheckins,
+  type PrepCycleConfig,
+  type PrepCycleResult,
+  type PrepSeasonConfig,
+  type PrepSeasonResult,
+} from '../../../engines/bb/bb-prep-cycle.engine';
 import { PREP_SPLIT_PROFILES, type PrepMinimalMode } from '../../../engines/bb/bb-prep-splits';
-import { optimizeMuscleFrequency, type FrequencyOptimizationResult } from '../../../engines/bb/bb-frequency-optimizer.engine';
+import {
+  optimizeMuscleFrequency,
+  type FrequencyOptimizationResult,
+} from '../../../engines/bb/bb-frequency-optimizer.engine';
 import { calculatePlanSafetyScore, type PlanSafetyScore } from '../../../engines/bb/bb-safety-score.engine';
-import { assessReadiness, calculateACWR, getAutoRegulationOverride } from '../../../engines/bb/bb-auto-regulation.engine';
-import { buildBBMuscleHeatmap, BB_PHASE_COLOR, BB_PHASE_LABEL_RU, buildBBPlanIcs, bbWeekDateRanges, buildBBPlanPrintHtml } from '../../../engines/bb/bb-visual.engine';
+import {
+  assessReadiness,
+  calculateACWR,
+  getAutoRegulationOverride,
+} from '../../../engines/bb/bb-auto-regulation.engine';
+import {
+  buildBBMuscleHeatmap,
+  BB_PHASE_COLOR,
+  BB_PHASE_LABEL_RU,
+  buildBBPlanIcs,
+  bbWeekDateRanges,
+  buildBBPlanPrintHtml,
+} from '../../../engines/bb/bb-visual.engine';
 import { buildBBQualityReport } from '../../../engines/bb/bb-quality-report.engine';
 import { bbPlanQualityV2 } from '../../../engines/bb/bb-quality-v2.engine';
 import { PLATE_SET_PRESETS } from '../../../engines/bb/bb-plates.engine';
-import { createFromBuild as createUserProgramFromBuild, saveUserProgram as saveUserProgramStore } from '../../../engines/user-program/program-store';
+import {
+  createFromBuild as createUserProgramFromBuild,
+  saveUserProgram as saveUserProgramStore,
+} from '../../../engines/user-program/program-store';
 import { getBBSuggestions } from './bb-compat';
 import { sessionTagLabel, muscleLabel, exerciseTargetNote } from './bb-labels';
 import { MacrocyclePanel } from '../SRCBBScreen_parts/MacrocyclePanel';
@@ -105,12 +260,43 @@ import { getProfile } from '../../../core/profile-manager';
 import { isIsoDate, localIsoDate } from '../../../core/local-date';
 import { notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { getWeightLog } from '../../../engines/profile-store';
-import { loadPrepWeekCheckins, savePrepWeekCheckin, prepWeekRefs, prepStrengthTrend, avgWeight7d, avgSleep7d, type PrepWeekCheckin } from '../../../engines/bb/bb-prep-weekly-log';
+import {
+  loadPrepWeekCheckins,
+  savePrepWeekCheckin,
+  prepWeekRefs,
+  prepStrengthTrend,
+  avgWeight7d,
+  avgSleep7d,
+  type PrepWeekCheckin,
+} from '../../../engines/bb/bb-prep-weekly-log';
 import { getPostShowLog } from '../../../engines/bb/bb-prep-post-show-log.engine';
 
 /* ── Вынесенный служебный слой (этап 1 §4.3): CollapsibleCard, типы шагов/фаз,
    константы групп и чистые хелперы — в `bb-auto-constructor-shared.tsx`. ── */
-import { CollapsibleCard, WEAK_GROUPS, PHASE_TECHNIQUES, backSubgroupLabel, armHeadLabel, isAbRotationActive, annualBlockCtxToPrepPatch, annualActiveBlockLine, DONOR_GROUPS, normalizeDonorTargets, computePhases, useInlineDialogA11y, BbCard, bbExerciseIdentity, applyManualSupersetTo, prepTrialDose, prepSeedFromMacrocycle, annualShowDateDecision, ANNUAL_SHOWDATE_CURSOR_KEY, type Step, type PlanMode, type BBInlineEdit } from './bb-auto-constructor-shared';
+import {
+  CollapsibleCard,
+  WEAK_GROUPS,
+  PHASE_TECHNIQUES,
+  backSubgroupLabel,
+  armHeadLabel,
+  isAbRotationActive,
+  annualBlockCtxToPrepPatch,
+  annualActiveBlockLine,
+  DONOR_GROUPS,
+  normalizeDonorTargets,
+  computePhases,
+  useInlineDialogA11y,
+  BbCard,
+  bbExerciseIdentity,
+  applyManualSupersetTo,
+  prepTrialDose,
+  prepSeedFromMacrocycle,
+  annualShowDateDecision,
+  ANNUAL_SHOWDATE_CURSOR_KEY,
+  type Step,
+  type PlanMode,
+  type BBInlineEdit,
+} from './bb-auto-constructor-shared';
 import { resolveBbAutoOpenStep, shouldFollowExternalPlan, annualBlockCtxIsFresh, clampBbWeek } from './bb-auto-nav';
 import { BbSplitStep } from './bb-step-split';
 import { BbPedWorkMaxStep } from './bb-step-ped';
@@ -121,15 +307,37 @@ import { BbPrepCycleStep } from './bb-step-prep-cycle';
 import { BbParamsStep } from './bb-step-params';
 import { BbPlanStep } from './bb-step-plan';
 import { BbQualityUnifiedCard, BbQualityPlanLogicCard, BbQualitySafetySection } from './bb-quality-sections';
-import { BbQualityLoadOverview, BbQualityLoadVolume, BbQualityLoadChecks, type BbQualityLoadCtx } from './bb-quality-load-sections';
-import { BbContestPrepParams, BbContestPrepPreview, BbContestPrepTrialSafety, BbContestPrepPost, type BbContestPrepCtx } from './bb-contest-prep-sections';
-import { ruCount, RU_CYCLES, RU_ERRORS, RU_OCCURRENCES, RU_REVEALS, RU_SETS, RU_WARNINGS } from '../../../engines/ru-plural';
+import {
+  BbQualityLoadOverview,
+  BbQualityLoadVolume,
+  BbQualityLoadChecks,
+  type BbQualityLoadCtx,
+} from './bb-quality-load-sections';
+import {
+  BbContestPrepParams,
+  BbContestPrepPreview,
+  BbContestPrepTrialSafety,
+  BbContestPrepPost,
+  type BbContestPrepCtx,
+} from './bb-contest-prep-sections';
+import {
+  ruCount,
+  RU_CYCLES,
+  RU_ERRORS,
+  RU_OCCURRENCES,
+  RU_REVEALS,
+  RU_SETS,
+  RU_WARNINGS,
+} from '../../../engines/ru-plural';
 export {
-  PHASE_TECHNIQUES, backSubgroupLabel, armHeadLabel, isAbRotationActive,
-  annualBlockCtxToPrepPatch, annualActiveBlockLine,
+  PHASE_TECHNIQUES,
+  backSubgroupLabel,
+  armHeadLabel,
+  isAbRotationActive,
+  annualBlockCtxToPrepPatch,
+  annualActiveBlockLine,
 };
 export type { AnnualBlockCtxToPrepPatch } from './bb-auto-constructor-shared';
-
 
 /* Все служебные хелперы вынесены в './bb-auto-constructor-shared' (этап 1 §4.3). */
 
@@ -141,7 +349,10 @@ export const BbAutoConstructor: React.FC = () => {
   // P0-5 + Wave 5: лабораторная коррекция MRV с сывороточными порогами (HCT/ферритин/глюкоза/Na/K/E2).
   const serumLabSignals = useMemo<SerumLabTrainingSignals>(() => {
     const labs = (linked.profile?.settings as any)?.labs || {};
-    const numOrNull = (v: unknown) => { const n = Number(v); return Number.isFinite(n) && n > 0 ? n : null; };
+    const numOrNull = (v: unknown) => {
+      const n = Number(v);
+      return Number.isFinite(n) && n > 0 ? n : null;
+    };
     return {
       hematocritPct: numOrNull(labs.hematocrit ?? labs.hct),
       ferritinNgMl: numOrNull(labs.ferritin),
@@ -152,7 +363,10 @@ export const BbAutoConstructor: React.FC = () => {
       estradiolPgMl: numOrNull(labs.estradiol ?? labs.e2),
     };
   }, [linked.profile]);
-  const labAdjust = useMemo(() => labTrainingAdjust(linked.labAnalysis ?? null, serumLabSignals), [linked.labAnalysis, serumLabSignals]);
+  const labAdjust = useMemo(
+    () => labTrainingAdjust(linked.labAnalysis ?? null, serumLabSignals),
+    [linked.labAnalysis, serumLabSignals],
+  );
 
   const [step, setStep] = useState<Step>('params');
   const [bbLevel, setBbLevel] = useState<string>(prof.level || 'intermediate');
@@ -164,12 +378,16 @@ export const BbAutoConstructor: React.FC = () => {
   const profileWeight = Number(personal?.weight) || 80;
   const prepSex = (personal?.sex === 'female' ? 'female' : 'male') as 'male' | 'female';
   const storedCatRaw = (prof as any)?.bbCategory as string | undefined;
-  const storedCatValid = storedCatRaw && CATEGORY_PROFILES[storedCatRaw as BBContestCategory]
-    && CATEGORY_PROFILES[storedCatRaw as BBContestCategory].sex === prepSex;
+  const storedCatValid =
+    storedCatRaw &&
+    CATEGORY_PROFILES[storedCatRaw as BBContestCategory] &&
+    CATEGORY_PROFILES[storedCatRaw as BBContestCategory].sex === prepSex;
   const prepDefaultCat = (prepSex === 'female' ? 'bikini' : 'mens_physique') as BBContestCategory;
   const [prepMode, setPrepMode] = useState<boolean>(false);
   const [prepStep, setPrepStep] = useState<'params' | 'accent' | 'split' | 'nutrition' | 'result'>('params');
-  const [prepCat, setPrepCat] = useState<BBContestCategory>(storedCatValid ? storedCatRaw as BBContestCategory : prepDefaultCat);
+  const [prepCat, setPrepCat] = useState<BBContestCategory>(
+    storedCatValid ? (storedCatRaw as BBContestCategory) : prepDefaultCat,
+  );
   const [pcWeeks, setPcWeeks] = useState<number>(12);
   const [prepTaper, setPrepTaper] = useState<number>(3);
   const [pcShowDate, setPcShowDate] = useState<string>(isoAddDays(isoToday(), 70));
@@ -187,9 +405,20 @@ export const BbAutoConstructor: React.FC = () => {
   const [pcBusy, setPcBusy] = useState<boolean>(false);
   const [prepComps, setPrepComps] = useState<ContestEventEntry[]>([]);
   const [prepMainId, setPrepMainId] = useState<string>('');
-  const [prepCompDraft, setPrepCompDraft] = useState<{ name: string; date: string; priority: 'A' | 'B' | 'C' }>({ name: '', date: '', priority: 'B' });
+  const [prepCompDraft, setPrepCompDraft] = useState<{ name: string; date: string; priority: 'A' | 'B' | 'C' }>({
+    name: '',
+    date: '',
+    priority: 'B',
+  });
+  const prepHydratedRef = useRef(false);
+  const prepSkipCatResetRef = useRef(false);
   // При смене категории — пресет акцента/минимума/сплита (если пользователь не настроил вручную).
   useEffect(() => {
+    if (!prepHydratedRef.current) return;
+    if (prepSkipCatResetRef.current) {
+      prepSkipCatResetRef.current = false;
+      return;
+    }
     const p = PREP_SPLIT_PROFILES[prepCat];
     if (!p) return;
     setPrepAccent(p.defaultAccent);
@@ -198,7 +427,6 @@ export const BbAutoConstructor: React.FC = () => {
     setPrepResult(null);
   }, [prepCat]);
   // P1-25: восстановление преференсов Prep-цикла при монтировании (раньше только писались в he_prep_cycle_v1).
-  const prepHydratedRef = useRef(false);
   useEffect(() => {
     if (prepHydratedRef.current) return;
     prepHydratedRef.current = true;
@@ -206,10 +434,14 @@ export const BbAutoConstructor: React.FC = () => {
       const raw = localStorage.getItem('he_prep_cycle_v1');
       if (!raw) return;
       const saved = JSON.parse(raw);
-      if (saved.cat && PREP_SPLIT_PROFILES[saved.cat as BBContestCategory]) setPrepCat(saved.cat);
+      if (saved.cat && PREP_SPLIT_PROFILES[saved.cat as BBContestCategory]) {
+        if (saved.cat !== prepCat) prepSkipCatResetRef.current = true;
+        setPrepCat(saved.cat);
+      }
       if (Number.isFinite(Number(saved.weeks)) && saved.weeks >= 4 && saved.weeks <= 26) setPcWeeks(saved.weeks);
       if (Number.isFinite(Number(saved.taper)) && saved.taper >= 1 && saved.taper <= 4) setPrepTaper(saved.taper);
-      if (typeof saved.showDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.showDate)) setPcShowDate(saved.showDate);
+      if (typeof saved.showDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(saved.showDate))
+        setPcShowDate(saved.showDate);
       if (Array.isArray(saved.accent)) setPrepAccent(saved.accent);
       if (Array.isArray(saved.minimal)) setPrepMinimal(saved.minimal);
       if (saved.minMode) setPrepMinMode(saved.minMode);
@@ -217,19 +449,47 @@ export const BbAutoConstructor: React.FC = () => {
       if (saved.bodyFat != null && Number.isFinite(Number(saved.bodyFat))) setPrepBodyFat(Number(saved.bodyFat));
       if (Array.isArray(saved.comps)) setPrepComps(saved.comps);
       if (typeof saved.mainId === 'string') setPrepMainId(saved.mainId);
-    } catch { /* silent */ }
+    } catch {
+      /* silent */
+    }
   }, []);
   // Сохранение преференсов Prep-цикла (авто-восстановление).
   useEffect(() => {
     if (!prepMode) return;
     try {
-      localStorage.setItem('he_prep_cycle_v1', JSON.stringify({
-        cat: prepCat, weeks: pcWeeks, taper: prepTaper, showDate: pcShowDate,
-        accent: prepAccent, minimal: prepMinimal, minMode: prepMinMode, split: prepSplit, bodyFat: prepBodyFat ?? null,
-        comps: prepComps, mainId: prepMainId,
-      }));
-    } catch { /* silent */ }
-  }, [prepMode, prepCat, pcWeeks, prepTaper, pcShowDate, prepAccent, prepMinimal, prepMinMode, prepSplit, prepBodyFat, prepComps, prepMainId]);
+      localStorage.setItem(
+        'he_prep_cycle_v1',
+        JSON.stringify({
+          cat: prepCat,
+          weeks: pcWeeks,
+          taper: prepTaper,
+          showDate: pcShowDate,
+          accent: prepAccent,
+          minimal: prepMinimal,
+          minMode: prepMinMode,
+          split: prepSplit,
+          bodyFat: prepBodyFat ?? null,
+          comps: prepComps,
+          mainId: prepMainId,
+        }),
+      );
+    } catch {
+      /* silent */
+    }
+  }, [
+    prepMode,
+    prepCat,
+    pcWeeks,
+    prepTaper,
+    pcShowDate,
+    prepAccent,
+    prepMinimal,
+    prepMinMode,
+    prepSplit,
+    prepBodyFat,
+    prepComps,
+    prepMainId,
+  ]);
 
   // п.18: карточка «📍 Текущий блок года» — живой план + слушатель обновлений.
   const [annualPlan, setAnnualPlan] = useState(() => loadAnnualTrainingPlan());
@@ -247,15 +507,19 @@ export const BbAutoConstructor: React.FC = () => {
   const [bbExclEx, setBbExclEx] = useState<string[]>(prof.excludedExercises || []);
   // Синхронизация параметров шага 1 в профиль тренированности (legacy + UnifiedSettings).
   const syncProf = useCallback((patch: Partial<TrainingProfile>) => {
-    try { saveTrainingProfile({ ...loadTrainingProfile(), ...patch }); } catch { /* silent */ }
+    try {
+      saveTrainingProfile({ ...loadTrainingProfile(), ...patch });
+    } catch {
+      /* silent */
+    }
   }, []);
   const [bbAnnualMacrocycle, setBbAnnualMacrocycle] = useState<BBMacrocycle | null>(null);
   const [bbVolGoal, setBbVolGoal] = useState<string>('mav');
-// G1: сценарий входа в мезоцикл (где стартует объём относительно цели).
-// 'standard' = прежнее поведение (0.85→1.10, прогрессивная перегрузка).
-const [bbVolumeRamp, setBbVolumeRamp] = useState<'standard' | 'preloaded' | 'flat'>('standard');
-// G1: волновой вход (накопление→интенсификация) — движок поддерживал, UI не передавал.
-const [bbVolumeWave, setBbVolumeWave] = useState(false);
+  // G1: сценарий входа в мезоцикл (где стартует объём относительно цели).
+  // 'standard' = прежнее поведение (0.85→1.10, прогрессивная перегрузка).
+  const [bbVolumeRamp, setBbVolumeRamp] = useState<'standard' | 'preloaded' | 'flat'>('standard');
+  // G1: волновой вход (накопление→интенсификация) — движок поддерживал, UI не передавал.
+  const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [trainingVolumeMode, setTrainingVolumeMode] = useState<'standard' | 'high'>('standard');
   // Фаза 4.28: ручные оверрайды восстановления/лаб-множителя в визарде (null = авто).
   const [labMultOverride, setLabMultOverride] = useState<number | null>(null);
@@ -280,7 +544,13 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   // Явные блоки для движка: недели рассчитываются подряд из длительностей.
   const buildSpecBlocks = useMemo(() => {
     if (specBlocks.length === 0) return undefined;
-    const blocks: { id: string; weekStart: number; weekEnd: number; targets: string[]; tradeoff?: { mode: UISpecBlock['tradeoffMode']; donorMuscles: string[]; preserveIndirect: true } }[] = [];
+    const blocks: {
+      id: string;
+      weekStart: number;
+      weekEnd: number;
+      targets: string[];
+      tradeoff?: { mode: UISpecBlock['tradeoffMode']; donorMuscles: string[]; preserveIndirect: true };
+    }[] = [];
     let cursor = 1;
     for (const b of specBlocks) {
       if (cursor > bbWeeks) break;
@@ -292,7 +562,13 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         weekEnd: end,
         targets: normalizeSpecializationTargets(b.targets),
         ...(b.tradeoffMode !== 'none' && b.donors.length > 0 && b.targets.length > 0
-          ? { tradeoff: { mode: b.tradeoffMode, donorMuscles: normalizeDonorTargets(b.donors, b.targets), preserveIndirect: true as const } }
+          ? {
+              tradeoff: {
+                mode: b.tradeoffMode,
+                donorMuscles: normalizeDonorTargets(b.donors, b.targets),
+                preserveIndirect: true as const,
+              },
+            }
           : {}),
       });
       cursor = end + 1;
@@ -308,7 +584,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const weeks = Math.max(3, Math.min(6, Math.round(b.weeks || 5)));
       const end = Math.min(bbWeeks, cursor + weeks - 1);
       if (b.targets.length > 0) {
-        parts.push(`нед ${cursor}-${end} [${b.targets.slice(0, 2).join(', ')}]${b.tradeoffMode !== 'none' && b.donors.length > 0 ? ` (доноры: ${b.donors.join(', ')})` : ''}`);
+        parts.push(
+          `нед ${cursor}-${end} [${b.targets.slice(0, 2).join(', ')}]${b.tradeoffMode !== 'none' && b.donors.length > 0 ? ` (доноры: ${b.donors.join(', ')})` : ''}`,
+        );
       } else {
         parts.push(`нед ${cursor}-${end} баланс`);
       }
@@ -320,24 +598,34 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const addSpecBlock = () => {
     const used = specBlocks.reduce((sum, b) => sum + Math.max(3, Math.min(6, Math.round(b.weeks || 5))), 0);
     const remain = bbWeeks - used;
-    if (remain < 3) { flash('Недостаточно недель: остаток меньше 3 — это баланс/переход'); return; }
-    setSpecBlocks(prev => {
+    if (remain < 3) {
+      flash('Недостаточно недель: остаток меньше 3 — это баланс/переход');
+      return;
+    }
+    setSpecBlocks((prev) => {
       const maxId = prev.reduce((m, b) => Math.max(m, parseInt(b.id.split('-')[2] || '0') || 0), 0);
-      return [...prev, { id: `spec-block-${maxId + 1}`, weeks: Math.min(5, remain), targets: [], tradeoffMode: 'none', donors: [] }];
+      return [
+        ...prev,
+        { id: `spec-block-${maxId + 1}`, weeks: Math.min(5, remain), targets: [], tradeoffMode: 'none', donors: [] },
+      ];
     });
   };
   const updateSpecBlock = (id: string, patch: Partial<UISpecBlock>) => {
-    setSpecBlocks(prev => prev.map(b => (b.id === id ? { ...b, ...patch } : b)));
+    setSpecBlocks((prev) => prev.map((b) => (b.id === id ? { ...b, ...patch } : b)));
   };
   const removeSpecBlock = (id: string) => {
-    setSpecBlocks(prev => prev.filter(b => b.id !== id));
+    setSpecBlocks((prev) => prev.filter((b) => b.id !== id));
   };
   const [bbTrainingFocus, setBbTrainingFocus] = useState<'strength' | 'hypertrophy' | 'endurance'>(
     ((prof as any).trainingFocus || 'hypertrophy') as 'strength' | 'hypertrophy' | 'endurance',
   );
-  const [planMode, setPlanMode] = useState<PlanMode>((prof.planMode === 'programs' || prof.planMode === 'bb_cycle') ? 'programs' : 'generic_split');
+  const [planMode, setPlanMode] = useState<PlanMode>(
+    prof.planMode === 'programs' || prof.planMode === 'bb_cycle' ? 'programs' : 'generic_split',
+  );
   const [selectedCycleId, setSelectedCycleId] = useState<string>(prof.bbCycleId || '');
-  const [loadStrategy, setLoadStrategy] = useState<LoadStrategy>((prof.loadStrategy as LoadStrategy) || 'double_progression');
+  const [loadStrategy, setLoadStrategy] = useState<LoadStrategy>(
+    (prof.loadStrategy as LoadStrategy) || 'double_progression',
+  );
   const [autoDeload, setAutoDeload] = useState<boolean>(true);
   const [deloadType, setDeloadType] = useState<DeloadType>('pump');
   // P6: выбор intensity technique ('auto' = авто по фазе, 'none' = явно выключено)
@@ -364,17 +652,32 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     () => recommendDUPMode(bbGoal, bbLevel === 'enhanced' ? 'advanced' : bbLevel, bbDays),
     [bbGoal, bbLevel, bbDays],
   );
-  const dupRecommendChip = (dupRecommendation.mode !== 'none' && dupMode !== dupRecommendation.mode) ? (
-    <button
-      onClick={() => setDupMode(dupRecommendation.mode)}
-      title="Рекомендация по цели, уровню и дням — нажмите, чтобы применить"
-      style={{
-        marginTop: 4, padding: '5px 9px', borderRadius: 999, fontSize: 10, fontWeight: 700, cursor: 'pointer', minHeight: 30,
-        background: 'rgba(34,211,238,0.12)', border: '1px solid rgba(34,211,238,0.35)', color: '#22d3ee',
-      }}>
-      💡 Рекомендуем: {dupRecommendation.mode === 'full_dup' ? 'Полный DUP (3 дня)' : dupRecommendation.mode === 'strength_hypertrophy' ? 'Сила/гипертрофия (2 дня)' : 'Тяж/лёг (2 дня)'}
-    </button>
-  ) : null;
+  const dupRecommendChip =
+    dupRecommendation.mode !== 'none' && dupMode !== dupRecommendation.mode ? (
+      <button
+        onClick={() => setDupMode(dupRecommendation.mode)}
+        title="Рекомендация по цели, уровню и дням — нажмите, чтобы применить"
+        style={{
+          marginTop: 4,
+          padding: '5px 9px',
+          borderRadius: 999,
+          fontSize: 10,
+          fontWeight: 700,
+          cursor: 'pointer',
+          minHeight: 30,
+          background: 'rgba(34,211,238,0.12)',
+          border: '1px solid rgba(34,211,238,0.35)',
+          color: '#22d3ee',
+        }}
+      >
+        💡 Рекомендуем:{' '}
+        {dupRecommendation.mode === 'full_dup'
+          ? 'Полный DUP (3 дня)'
+          : dupRecommendation.mode === 'strength_hypertrophy'
+            ? 'Сила/гипертрофия (2 дня)'
+            : 'Тяж/лёг (2 дня)'}
+      </button>
+    ) : null;
 
   // P-ext: calorieSurplus (ккал/день) и eccentricMult (1.0=норма, 1.1-1.2=eccentric overload).
   // calorieSurplus: из профиля nutrition (если есть) или manual input. Нет в профиле → 0 (нейтрально).
@@ -396,7 +699,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [avoidAxialLoadUi, setAvoidAxialLoadUi] = useState<boolean>(false);
   const [intensityLevel, setIntensityLevel] = useState<'light' | 'moderate' | 'high'>('moderate');
 
-  const [peds, setPeds] = useState<PED[]>((prof.bbPeds?.length ? prof.bbPeds : (prof.onCourse ? ['AAS'] : [])) as PED[]);
+  const [peds, setPeds] = useState<PED[]>((prof.bbPeds?.length ? prof.bbPeds : prof.onCourse ? ['AAS'] : []) as PED[]);
   const [autoSyncCourse, setAutoSyncCourse] = useState<boolean>(true);
   // Возрастной PED-гейт: до 18 лет курс не применяется даже если он был в профиле.
   const profileAge = Number(linked.profile?.settings?.personal?.age) || 0;
@@ -413,48 +716,68 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   useEffect(() => {
     if (isMinorProfile && peds.length > 0) setPeds([]);
   }, [isMinorProfile, peds.length]);
-  const effectivePeds = useMemo<PED[]>(() => {
-    if (isMinorProfile) return [];
-    if (autoSyncCourse && courseSync.hasActiveCourse) return courseSync.peds;
-    return peds;
-  }, [isMinorProfile, autoSyncCourse, courseSync, peds]);
   const [pedDoses, setPedDoses] = useState<Record<string, number>>({
-    AAS: 500, insulin: 10, MGF: 200, IGF1: 50, GH: 4,
+    AAS: 500,
+    insulin: 10,
+    MGF: 200,
+    IGF1: 50,
+    GH: 4,
     ...(prof.pedDoses || {}),
   });
-  const [courseIntensity, setCourseIntensity] = useState<'mild' | 'moderate' | 'heavy'>(prof.courseIntensity || 'moderate');
-  const effectiveCourseIntensity = (autoSyncCourse && courseSync.hasActiveCourse) ? courseSync.courseIntensity : courseIntensity;
-  const autoPedPhase = (autoSyncCourse && courseSync.hasActiveCourse) ? courseSync.phase : undefined;
+  const [courseIntensity, setCourseIntensity] = useState<'mild' | 'moderate' | 'heavy'>(
+    prof.courseIntensity || 'moderate',
+  );
+  const effectiveCourseIntensity =
+    autoSyncCourse && courseSync.hasActiveCourse ? courseSync.courseIntensity : courseIntensity;
+  const autoPedPhase = autoSyncCourse && courseSync.hasActiveCourse ? courseSync.phase : undefined;
   const activePedPhase = manualPedPhase !== 'auto' ? manualPedPhase : autoPedPhase;
   const builderPedPhase: 'course' | 'cruise' | 'pct' | 'off' | undefined =
     activePedPhase === 'on' ? 'course' : activePedPhase;
+  const isPedPhaseSuppressed = builderPedPhase === 'pct' || builderPedPhase === 'off';
+  const effectivePeds = useMemo<PED[]>(() => {
+    if (isMinorProfile || isPedPhaseSuppressed) return [];
+    if (autoSyncCourse && courseSync.hasActiveCourse) return courseSync.peds;
+    return peds;
+  }, [isMinorProfile, isPedPhaseSuppressed, autoSyncCourse, courseSync, peds]);
   // Проход 17: режим объёма — одно правило (`bb-ped-profile`), а не «список непуст».
   // Пептиды (MGF/IGF-1): свой MRV-тир и капы по уровню, а не курс 52/15.
   // Явный «на курсе» из профиля — только когда препаратов нет в списке.
-  const explicitOnCourse = useMemo(
-    () => {
-      if (manualPedPhase === 'off' || manualPedPhase === 'pct') return false;
-      if (manualPedPhase === 'on' || manualPedPhase === 'cruise') return true;
-      return (autoSyncCourse && courseSync.hasActiveCourse)
-        ? courseSync.onCourse
-        : explicitOnCourseFor({ onCourse: prof.onCourse, bbPeds: effectivePeds });
-    },
-    [manualPedPhase, autoSyncCourse, courseSync, prof.onCourse, effectivePeds],
-  );
+  const explicitOnCourse = useMemo(() => {
+    if (isPedPhaseSuppressed) return false;
+    if (builderPedPhase === 'course' || builderPedPhase === 'cruise') return true;
+    return autoSyncCourse && courseSync.hasActiveCourse
+      ? courseSync.onCourse
+      : explicitOnCourseFor({ onCourse: prof.onCourse, bbPeds: effectivePeds });
+  }, [isPedPhaseSuppressed, builderPedPhase, autoSyncCourse, courseSync, prof.onCourse, effectivePeds]);
   // P0-1: отфильтрованные дозы PED — натуралам и <18 всегда {}, стеку ['AAS'] — без GH/insulin/MGF/IGF1.
-  const effectivePedDoses = useMemo<Record<string, number>>(
-    () => {
-      if (isMinorProfile) return {};
-      if (autoSyncCourse && courseSync.hasActiveCourse) {
-        return sanitizePedDosesForInput({ peds: courseSync.peds, pedDoses: courseSync.pedDoses, onCourse: courseSync.onCourse, age: profileAge }) ?? {};
-      }
-      return sanitizePedDosesForInput({ peds: effectivePeds, pedDoses, onCourse: explicitOnCourse, age: profileAge }) ?? {};
-    },
-    [isMinorProfile, autoSyncCourse, courseSync, effectivePeds, pedDoses, explicitOnCourse, profileAge],
-  );
+  const effectivePedDoses = useMemo<Record<string, number>>(() => {
+    if (isMinorProfile || isPedPhaseSuppressed) return {};
+    if (autoSyncCourse && courseSync.hasActiveCourse) {
+      return (
+        sanitizePedDosesForInput({
+          peds: courseSync.peds,
+          pedDoses: courseSync.pedDoses,
+          onCourse: courseSync.onCourse,
+          age: profileAge,
+        }) ?? {}
+      );
+    }
+    return (
+      sanitizePedDosesForInput({ peds: effectivePeds, pedDoses, onCourse: explicitOnCourse, age: profileAge }) ?? {}
+    );
+  }, [
+    isMinorProfile,
+    isPedPhaseSuppressed,
+    autoSyncCourse,
+    courseSync,
+    effectivePeds,
+    pedDoses,
+    explicitOnCourse,
+    profileAge,
+  ]);
   const bbVolumeRegime = useMemo<VolumeRegime>(
-    () => volumeRegimeOf({ peds: effectivePeds, onCourse: explicitOnCourse }),
-    [effectivePeds, explicitOnCourse],
+    () => volumeRegimeOf({ peds: effectivePeds, pedDoses: effectivePedDoses, onCourse: explicitOnCourse }),
+    [effectivePeds, effectivePedDoses, explicitOnCourse],
   );
   const bbOnCourse = bbVolumeRegime === 'course';
   const [proPreset, setProPreset] = useState<string>('none');
@@ -463,18 +786,45 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [blastWeeks, setBlastWeeks] = useState<number>(8);
   const [cruiseWeeks, setCruiseWeeks] = useState<number>(4);
   const [bbWorkMax, setBbWorkMax] = useState<Record<string, number>>(() => ({
-    chest: 100, back: 110, quads: 140, hamstrings: 90, shoulders: 60, biceps: 50, triceps: 60, glutes: 160, calves: 120, abs: 60,
+    chest: 100,
+    back: 110,
+    quads: 140,
+    hamstrings: 90,
+    shoulders: 60,
+    biceps: 50,
+    triceps: 60,
+    glutes: 160,
+    calves: 120,
+    abs: 60,
     ...(prof.workMax || {}),
   }));
   const [weakPoints, setWeakPoints] = useState<string[]>(prof.weakPoints || []);
   const [preferredExerciseIds, setPreferredExerciseIds] = useState<string[]>(() => {
-    try { const raw = localStorage.getItem('he_bb_preferred_exercises'); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr.slice(0, 8) : []; } catch { return []; }
+    try {
+      const raw = localStorage.getItem('he_bb_preferred_exercises');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr.slice(0, 8) : [];
+    } catch {
+      return [];
+    }
   });
   const [exerciseSwaps, setExerciseSwaps] = useState<Array<{ oldId: string; newId: string }>>(() => {
-    try { const raw = localStorage.getItem('he_bb_exercise_swaps'); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch { return []; }
+    try {
+      const raw = localStorage.getItem('he_bb_exercise_swaps');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
   });
   const [executionCorrections, setExecutionCorrections] = useState<Array<any>>(() => {
-    try { const raw = localStorage.getItem('he_bb_execution_corrections'); const arr = raw ? JSON.parse(raw) : []; return Array.isArray(arr) ? arr : []; } catch { return []; }
+    try {
+      const raw = localStorage.getItem('he_bb_execution_corrections');
+      const arr = raw ? JSON.parse(raw) : [];
+      return Array.isArray(arr) ? arr : [];
+    } catch {
+      return [];
+    }
   });
   // PRO-3 R2: L/R-добивка слабой стороны из ББ-диагностики (применяется в автосборке поверх плана)
   const [lrTopUp, setLrTopUp] = useState<Record<string, { side: 'left' | 'right'; sets: number }>>(() => {
@@ -484,15 +834,22 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       if (!j || typeof j !== 'object') return {};
       const out: Record<string, { side: 'left' | 'right'; sets: number }> = {};
       for (const [k, v] of Object.entries(j as Record<string, any>)) {
-        if (v && (v.side === 'left' || v.side === 'right')) out[String(k)] = { side: v.side, sets: Math.max(1, Math.min(3, Math.round(Number(v.sets) || 1))) };
+        if (v && (v.side === 'left' || v.side === 'right'))
+          out[String(k)] = { side: v.side, sets: Math.max(1, Math.min(3, Math.round(Number(v.sets) || 1))) };
       }
       return out;
-    } catch { return {}; }
+    } catch {
+      return {};
+    }
   });
   // G5: боль/крепатура из монитора боли хаба. Раньше хаб присылал только
   // текстовую строку, и движок (applyRecoveryRelief) не получал ни уровня,
   // ни локации — срез объёма при красном вердикте не применялся.
-  const [bbPain, setBbPain] = useState<{ level: 'green' | 'yellow' | 'red' | null; location: string | null; soreness010: number | null }>(() => {
+  const [bbPain, setBbPain] = useState<{
+    level: 'green' | 'yellow' | 'red' | null;
+    location: string | null;
+    soreness010: number | null;
+  }>(() => {
     try {
       const raw = localStorage.getItem('he_bb_last_pain');
       const j = raw ? JSON.parse(raw) : null;
@@ -500,24 +857,47 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const loc = typeof j?.location === 'string' && j.location ? j.location : null;
       const sore = Number.isFinite(Number(j?.soreness010)) ? Math.max(0, Math.min(10, Number(j.soreness010))) : null;
       return { level: lvl, location: loc, soreness010: sore };
-    } catch { return { level: null, location: null, soreness010: null }; }
+    } catch {
+      return { level: null, location: null, soreness010: null };
+    }
   });
   // PRO-4 S3: активная ступень возврата — влияет на вставку и автосборку (0% на ступени 1)
-  const [returnAction, setReturnAction] = useState<{ volumeMult: number; rirShift: number; bannedPatterns: string[] } | null>(() => {
+  const [returnAction, setReturnAction] = useState<{
+    volumeMult: number;
+    rirShift: number;
+    bannedPatterns: string[];
+  } | null>(() => {
     try {
       const raw = localStorage.getItem('he_bb_return_action');
       const j = raw ? JSON.parse(raw) : null;
       if (!j || typeof j !== 'object') return null;
       const vm = Number(j.volumeMult);
       if (!Number.isFinite(vm)) return null;
-      return { volumeMult: Math.max(0, Math.min(1, vm)), rirShift: Math.max(0, Math.min(3, Math.round(Number(j.rirShift) || 0))), bannedPatterns: Array.isArray(j.bannedPatterns) ? j.bannedPatterns.map((x: any) => String(x)) : [] };
-    } catch { return null; }
+      return {
+        volumeMult: Math.max(0, Math.min(1, vm)),
+        rirShift: Math.max(0, Math.min(3, Math.round(Number(j.rirShift) || 0))),
+        bannedPatterns: Array.isArray(j.bannedPatterns) ? j.bannedPatterns.map((x: any) => String(x)) : [],
+      };
+    } catch {
+      return null;
+    }
   });
   // Epic A: персональная калибровка MEV (личный минимум объёма). Хранится в he_bb_mev_calibration.
   const [mevCal, setMevCal] = useState<MEVCalibration | null>(() => loadMEVCalibration());
   const [mevDraft, setMevDraft] = useState<MEVSignal>({ pump: 4, soreness: 2, performance: 4 });
   const startMEVCalibration = () => {
-    const cal = buildMEVCalibration(bbLevel, ['chest', 'back', 'quads', 'hamstrings', 'shoulders', 'biceps', 'triceps', 'glutes', 'calves', 'abs']);
+    const cal = buildMEVCalibration(bbLevel, [
+      'chest',
+      'back',
+      'quads',
+      'hamstrings',
+      'shoulders',
+      'biceps',
+      'triceps',
+      'glutes',
+      'calves',
+      'abs',
+    ]);
     saveMEVCalibration(cal);
     setMevCal(cal);
     flash('🧪 Калибровка MEV запущена — старт MEV−2, после каждой недели вводите сигнал');
@@ -527,16 +907,26 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const next = recordMEVCalibrationWeek(mevCal, mevDraft);
     saveMEVCalibration(next);
     setMevCal(next);
-    flash(isMEVCalibrationComplete(next) ? '✅ MEV калиброван — личный минимум зафиксирован' : `📈 Неделя ${next.weeks.length} записана`);
+    flash(
+      isMEVCalibrationComplete(next)
+        ? '✅ MEV калиброван — личный минимум зафиксирован'
+        : `📈 Неделя ${next.weeks.length} записана`,
+    );
   };
-  const resetMEVCalibration = () => { clearMEVCalibration(); setMevCal(null); flash('🧪 Калибровка MEV сброшена'); };
+  const resetMEVCalibration = () => {
+    clearMEVCalibration();
+    setMevCal(null);
+    flash('🧪 Калибровка MEV сброшена');
+  };
   // Шаг «Реальные веса»: фактический ввод весов по упражнениям плана + число применённых
   const [weightEntries, setWeightEntries] = useState<PlanWeightEntry[]>([]);
   const [weightsApplied, setWeightsApplied] = useState(0);
   // Фаза 0: свёрнутые группы мышц в шаге «Реальные веса» (muscle -> collapsed).
   const [weightsCollapsed, setWeightsCollapsed] = useState<Record<string, boolean>>({});
   // weakPoints — зеркало specTargets (единый источник выбора в UI).
-  useEffect(() => { setWeakPoints(specTargets); }, [specTargets]);
+  useEffect(() => {
+    setWeakPoints(specTargets);
+  }, [specTargets]);
   const [injuries, setInjuries] = useState<InjurySelectEntry[]>(prof.injuries || []);
   // R1: мышцы для реабилитации (прогрессивная рампа возврата). По умолчанию — щадящие травмы.
   const [rehabMuscles, setRehabMuscles] = useState<string[]>([]);
@@ -560,7 +950,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       if (Number.isFinite(g)) return Number(g);
       // BB-22: ввод из шага «Параметры» переживает перезагрузку (раньше — нет).
       return Number.isFinite(prof.targetBodyFat) ? Number(prof.targetBodyFat) : fallback;
-    } catch { return fallback; }
+    } catch {
+      return fallback;
+    }
   });
   // BB-22: пишем оба параметра в профиль при изменении. Профиль недоступен —
   // молча оставляем состояние (сборка от него не зависит).
@@ -569,15 +961,28 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const cur = loadTrainingProfile();
       if (cur.platePreset === platePreset && cur.targetBodyFat === targetBodyFat) return;
       saveTrainingProfile({ ...cur, platePreset, targetBodyFat });
-    } catch { /* профиль недоступен — не роняем шаг */ }
+    } catch {
+      /* профиль недоступен — не роняем шаг */
+    }
   }, [platePreset, targetBodyFat]);
   // P2 D: дневные данные носимого (he_wearable_daily) — учитываются в recovery.
   // P0-13 (аудит 2026-09): tick — ручной ввод ниже пишет в localStorage, но без
   // ре-рендера сборка видела СТАРЫЕ данные. Tick форсит пересчёт.
   const [wearableTick, setWearableTick] = useState(0);
-  const wearableData = useMemo(() => { try { const raw = localStorage.getItem('he_wearable_daily'); return raw ? JSON.parse(raw) : null; } catch { return null; } }, [wearableTick]);
+  const wearableData = useMemo(() => {
+    try {
+      const raw = localStorage.getItem('he_wearable_daily');
+      return raw ? JSON.parse(raw) : null;
+    } catch {
+      return null;
+    }
+  }, [wearableTick]);
   // P1: VBT — ввод скорости лучшего/последнего повтора для рекомендации нагрузки.
-  const [vbtInput, setVbtInput] = useState<{ lift: string; best: string; last: string }>({ lift: 'bench', best: '', last: '' });
+  const [vbtInput, setVbtInput] = useState<{ lift: string; best: string; last: string }>({
+    lift: 'bench',
+    best: '',
+    last: '',
+  });
   // PRO: mobility restrictions — biomechanics-based exercise filtering (живая подписка на profile-updated из Диагностики)
   const [mobilityRestrictions, setMobilityRestrictions] = useState<string[]>(prof.mobilityRestrictions || []);
   useEffect(() => {
@@ -585,7 +990,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       try {
         const fresh = loadTrainingProfile();
         if (Array.isArray(fresh.mobilityRestrictions)) setMobilityRestrictions(fresh.mobilityRestrictions);
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     };
     window.addEventListener('profile-updated', syncMob);
     return () => window.removeEventListener('profile-updated', syncMob);
@@ -618,29 +1025,30 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [editMode, setEditMode] = useState<{ dayIdx: number; exIdx: number } | null>(null);
   const [exerciseEdits, setExerciseEdits] = useState<Record<string, BBInlineEdit>>({});
   // Фаза 4.26: undo/redo + bulk-редактирование упражнений.
-  const editsRef = useRef(exerciseEdits); editsRef.current = exerciseEdits;
+  const editsRef = useRef(exerciseEdits);
+  editsRef.current = exerciseEdits;
   const [editsHistory, setEditsHistory] = useState<Array<Record<string, any>>>([]);
   const [redosHistory, setRedosHistory] = useState<Array<Record<string, any>>>([]);
   const commitEdits = (next: Record<string, any>) => {
     const prev = editsRef.current;
     editsRef.current = next as any;
     setRedosHistory([]);
-    setEditsHistory(h => [...h.slice(-9), prev]);
+    setEditsHistory((h) => [...h.slice(-9), prev]);
     setExerciseEdits(next as any);
   };
   const undoEdits = () => {
     if (!editsHistory.length) return;
     const prev = editsHistory[editsHistory.length - 1];
-    setRedosHistory(r => [...r.slice(-9), editsRef.current]);
-    setEditsHistory(h => h.slice(0, -1));
+    setRedosHistory((r) => [...r.slice(-9), editsRef.current]);
+    setEditsHistory((h) => h.slice(0, -1));
     editsRef.current = prev as any;
     setExerciseEdits(prev as any);
   };
   const redoEdits = () => {
     if (!redosHistory.length) return;
     const next = redosHistory[redosHistory.length - 1];
-    setEditsHistory(h => [...h.slice(-9), editsRef.current]);
-    setRedosHistory(r => r.slice(0, -1));
+    setEditsHistory((h) => [...h.slice(-9), editsRef.current]);
+    setRedosHistory((r) => r.slice(0, -1));
     editsRef.current = next as any;
     setExerciseEdits(next as any);
   };
@@ -651,7 +1059,12 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [bulkValue, setBulkValue] = useState('');
   const [bulkMode, setBulkMode] = useState<'set' | 'mult'>('set');
   const [subTarget, setSubTarget] = useState<{ dayIdx: number; exIdx: number; sessionIdx: number } | null>(null);
-  const [exSwapModal, setExSwapModal] = useState<{ si: number; ei: number; muscle: string; currentName: string } | null>(null);
+  const [exSwapModal, setExSwapModal] = useState<{
+    si: number;
+    ei: number;
+    muscle: string;
+    currentName: string;
+  } | null>(null);
   const [exSwapSearch, setExSwapSearch] = useState('');
   // Фаза 7: Фильтр оборудования
   const [bbEquipment, setBbEquipment] = useState<string[]>(() => prof.equipment || []);
@@ -668,7 +1081,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const flash = useCallback((m: string) => {
     setBridgeMsg(m);
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
-    flashTimerRef.current = setTimeout(() => { setBridgeMsg(''); flashTimerRef.current = null; }, 4000);
+    flashTimerRef.current = setTimeout(() => {
+      setBridgeMsg('');
+      flashTimerRef.current = null;
+    }, 4000);
   }, []);
   // P1.6: авто-выбор методики порядка по PED-стеку — применяем ТОЛЬКО поверх
   // дефолта (ручной выбор не затираем). Чип ручного применения — в PED-карте.
@@ -680,14 +1096,21 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         setBbMethodology(sug);
         flash('Методика порядка обновлена под PED-стек');
       }
-    } catch { /* suggest не должен ломать UI */ }
+    } catch {
+      /* suggest не должен ломать UI */
+    }
   }, [effectivePeds, effectivePedDoses]);
   // Имя для сохранения (модалка вместо prompt — prompt не работает в Telegram Mini App).
-  const [namePrompt, setNamePrompt] = useState<{ title: string; value: string; onOk: (name: string) => void } | null>(null);
+  const [namePrompt, setNamePrompt] = useState<{ title: string; value: string; onOk: (name: string) => void } | null>(
+    null,
+  );
   const confirmName = () => {
     if (!namePrompt) return;
     const v = namePrompt.value.trim();
-    if (!v) { flash('Введите название'); return; }
+    if (!v) {
+      flash('Введите название');
+      return;
+    }
     const cb = namePrompt.onOk;
     setNamePrompt(null);
     cb(v);
@@ -697,28 +1120,41 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [showCompare, setShowCompare] = useState(false);
   // Фаза 4.27: по-недельный дифф текущего плана против выбранного варианта.
   const [diffVariantId, setDiffVariantId] = useState<string | null>(null);
-  const diffPlan = diffVariantId ? savedPlans.find(v => v.id === diffVariantId)?.plan : null;
+  const diffPlan = diffVariantId ? savedPlans.find((v) => v.id === diffVariantId)?.plan : null;
   // Фаза 4.23 + Wave 6: дата старта мезоцикла — персистится в planStartWeek и he_pl_runtime при сдвиге ±1д/±1н.
   const [startDateInput, setStartDateInput] = useState<string>(() => {
     try {
       const saved = localStorage.getItem('he_bb_start_date');
       if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved)) return saved;
       return localIsoDate();
-    } catch { return ''; }
+    } catch {
+      return '';
+    }
   });
   useEffect(() => {
     if (!startDateInput || !/^\d{4}-\d{2}-\d{2}$/.test(startDateInput)) return;
-    try { localStorage.setItem('he_bb_start_date', startDateInput); } catch { /* ignore */ }
-    setBuiltPlan(prev => (prev && prev.planStartWeek !== startDateInput ? { ...prev, planStartWeek: startDateInput } : prev));
+    try {
+      localStorage.setItem('he_bb_start_date', startDateInput);
+    } catch {
+      /* ignore */
+    }
+    setBuiltPlan((prev) =>
+      prev && prev.planStartWeek !== startDateInput ? { ...prev, planStartWeek: startDateInput } : prev,
+    );
     try {
       const rawRt = localStorage.getItem('he_pl_runtime');
       if (rawRt) {
         const rt = JSON.parse(rawRt);
-        if (rt && rt.source === 'bb_auto' && rt.startDate !== startDateInput) {
-          localStorage.setItem('he_pl_runtime', JSON.stringify({ ...rt, startDate: startDateInput }));
+        if (rt && (rt.source === 'bb_auto' || rt.track === 'bb') && rt.startDate !== startDateInput) {
+          localStorage.setItem(
+            'he_pl_runtime',
+            JSON.stringify({ ...rt, source: rt.source || 'bb_auto', startDate: startDateInput }),
+          );
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   }, [startDateInput]);
   /**
    * Якорь выполнения плана (`he_pl_runtime.startDate`) — выбранная здесь дата
@@ -729,7 +1165,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   // 🔄 «Начать заново»: подтверждение сброса сборки.
   const [resetAsk, setResetAsk] = useState(false);
   // 4.4: a11y inline-модалок (фокус на диалог, Escape закрывает, возврат фокуса).
-  const exSwapDialogRef = useInlineDialogA11y(!!exSwapModal, () => { setExSwapModal(null); setExSwapSearch(''); });
+  const exSwapDialogRef = useInlineDialogA11y(!!exSwapModal, () => {
+    setExSwapModal(null);
+    setExSwapSearch('');
+  });
   const namePromptDialogRef = useInlineDialogA11y(!!namePrompt, () => setNamePrompt(null));
   const resetAskDialogRef = useInlineDialogA11y(!!resetAsk, () => setResetAsk(false));
   // PRO: cross-mesocycle continuity — auto-load последнего сохранённого плана
@@ -745,7 +1184,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const stored = prof?.goals?.bbPeakConfig ? deserializeBBPrepConfig(prof.goals.bbPeakConfig) : null;
       if (stored?.showDate) return stored.showDate;
       if (prof?.goals?.peakShowDay) return String(prof.goals.peakShowDay);
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return isoAddDays(isoToday(), 8 * 7);
   });
   const [prepWeeks, setPrepWeeks] = useState<number>(12);
@@ -766,14 +1207,29 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [prepVolumeMode, setPrepVolumeMode] = useState<number>(1.0);
   // 📋 Контроль готовности (P2): чек-лист по дням, localStorage he_prep_checkin.
   const [prepCheckin, setPrepCheckin] = useState<Record<string, boolean>>(() => {
-    try { return JSON.parse(localStorage.getItem('he_prep_checkin') || '{}'); } catch { return {}; }
+    try {
+      return JSON.parse(localStorage.getItem('he_prep_checkin') || '{}');
+    } catch {
+      return {};
+    }
   });
-  const PREP_CHECKIN_ITEMS = ['Вес записан (утро)', 'Сон ≥ 7 ч', 'Тренировка выполнена', 'Шаги/кардио по плану', 'Пищеварение ок', 'Фото/форма оценены'] as const;
+  const PREP_CHECKIN_ITEMS = [
+    'Вес записан (утро)',
+    'Сон ≥ 7 ч',
+    'Тренировка выполнена',
+    'Шаги/кардио по плану',
+    'Пищеварение ок',
+    'Фото/форма оценены',
+  ] as const;
   const togglePrepCheckin = (idx: number) => {
     const key = `${isoToday()}_${idx}`;
     const next = { ...prepCheckin, [key]: !prepCheckin[key] };
     setPrepCheckin(next);
-    try { localStorage.setItem('he_prep_checkin', JSON.stringify(next)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('he_prep_checkin', JSON.stringify(next));
+    } catch {
+      /* ignore */
+    }
   };
   const prepCheckinDone = PREP_CHECKIN_ITEMS.filter((_, i) => prepCheckin[`${isoToday()}_${i}`]).length;
   // 📊 Недельный луп подготовки (Э4): форма чек-ина недели + тик обновления ленты.
@@ -795,14 +1251,22 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const weekRefs = useMemo(() => (prepPlan ? prepWeekRefs(prepPlan) : []), [prepPlan]);
   const strengthDowns = useMemo(() => {
     if (!prepPlan) return [];
-    try { return prepStrengthTrend(loadSessions() as any, prepPlan); } catch { return []; }
+    try {
+      return prepStrengthTrend(loadSessions() as any, prepPlan);
+    } catch {
+      return [];
+    }
   }, [prepPlan, weeklyTick]);
   const currentPrepWeek = useMemo(() => {
     if (!prepPlan) return 1;
     try {
-      const d = Math.floor((new Date(isoToday()).getTime() - new Date(prepPlan.preparation.startDate).getTime()) / 864e5);
+      const d = Math.floor(
+        (new Date(isoToday()).getTime() - new Date(prepPlan.preparation.startDate).getTime()) / 864e5,
+      );
       return Math.min(prepPlan.preparation.weeks, Math.max(1, Math.floor(d / 7) + 1));
-    } catch { return 1; }
+    } catch {
+      return 1;
+    }
   }, [prepPlan]);
   const handleSaveWeekCheckin = () => {
     if (!prepPlan) return;
@@ -812,14 +1276,26 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       return Number.isFinite(v) ? v : undefined;
     };
     let weightLog: Array<{ date: string; weight: number }> = [];
-    try { weightLog = getWeightLog().map(e => ({ date: e.date, weight: e.weight })); } catch { /* ignore */ }
+    try {
+      weightLog = getWeightLog().map((e) => ({ date: e.date, weight: e.weight }));
+    } catch {
+      /* ignore */
+    }
     // PRO-3 Э10: сон из дневника сна (Retos 2025: сон ↔ FM/SMM), если поле не заполнено вручную.
     let sleepFallback: number | undefined;
     try {
       const raw = localStorage.getItem('he_sleep_diary');
       const arr = raw ? JSON.parse(raw) : [];
-      if (Array.isArray(arr)) sleepFallback = avgSleep7d(arr.filter((e: any) => e && typeof e.date === 'string').map((e: any) => ({ date: e.date, hours: Number(e.hours) })), isoToday());
-    } catch { /* ignore */ }
+      if (Array.isArray(arr))
+        sleepFallback = avgSleep7d(
+          arr
+            .filter((e: any) => e && typeof e.date === 'string')
+            .map((e: any) => ({ date: e.date, hours: Number(e.hours) })),
+          isoToday(),
+        );
+    } catch {
+      /* ignore */
+    }
     const entry: PrepWeekCheckin = {
       week: w,
       date: isoToday(),
@@ -834,21 +1310,35 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       advice: (weightAdvice?.status as PrepWeekCheckin['advice']) ?? 'no_data',
     };
     savePrepWeekCheckin(prepPlan.id, entry);
-    setWeeklyTick(t => t + 1);
-    setWkWeight(''); setWkWaist(''); setWkSleep(''); setWkSessions(''); setWkPsyche(''); setWkCycle(''); setWkSteps(''); setWkNote(''); setWkWeek(null);
+    setWeeklyTick((t) => t + 1);
+    setWkWeight('');
+    setWkWaist('');
+    setWkSleep('');
+    setWkSessions('');
+    setWkPsyche('');
+    setWkCycle('');
+    setWkSteps('');
+    setWkNote('');
+    setWkWeek(null);
     flash(`📊 Чек-ин недели ${w} сохранён`);
   };
   const [prepConfirmedManip, setPrepConfirmedManip] = useState(false);
   const [prepBusy, setPrepBusy] = useState(false);
   // 📋 Чек-лист шоу D-10…D-0 (Э5) + live-adjust вводы.
   const [showCheck, setShowCheck] = useState<Record<string, boolean>>(() => {
-    try { return loadShowChecklist(); } catch { return {}; }
+    try {
+      return loadShowChecklist();
+    } catch {
+      return {};
+    }
   });
   const [liveFull, setLiveFull] = useState(3);
   const [liveWater, setLiveWater] = useState(3);
   // PRO-2 P2-доводка: live-пересчёт оставшихся load-дней по визуалу (персист по дате шоу).
   const [liveVisual, setLiveVisual] = useState<'flat' | 'full' | 'spill'>('full');
-  const [recarb, setRecarb] = useState<Array<{ day: number; phase: string; carbsG: number; kcal: number }> | null>(null);
+  const [recarb, setRecarb] = useState<Array<{ day: number; phase: string; carbsG: number; kcal: number }> | null>(
+    null,
+  );
   // PRO-2 P6: лог восстановления post-show (6 нед) — вводы формы.
   const [postLogTick, setPostLogTick] = useState(0);
   const [postLogWeek, setPostLogWeek] = useState<number>(1);
@@ -857,7 +1347,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const [postLogHunger, setPostLogHunger] = useState(3);
   const [postLogCycle, setPostLogCycle] = useState<'restored' | 'irregular' | 'absent' | 'na'>('na');
   const [postLogStrength, setPostLogStrength] = useState('');
-  const [contestWizard, setContestWizard] = useState<1|2|3|4|5>(1);
+  const [contestWizard, setContestWizard] = useState<1 | 2 | 3 | 4 | 5>(1);
   // P2-8 (audit 2026-08): категория peak week — ранее хардкод 'mens_physique'.
   const [peakWeekCategory, setPeakWeekCategory] = useState<BBContestCategory>('mens_physique');
   // ⭐ Специализация (упор мышцы к старту) — из профильного конфига, с override в UI.
@@ -866,25 +1356,40 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const raw = (linked.profile?.settings as any)?.goals?.bbPeakConfig;
       const cfg = raw ? deserializeBBPrepConfig(raw) : null;
       return cfg?.specialization ?? 'none';
-    } catch { return 'none'; }
+    } catch {
+      return 'none';
+    }
   });
   const prepContra = useMemo(() => {
     try {
-      const health = (linked.profile?.settings as any)?.health as { chronicConditions?: string[]; contraindications?: Record<string, boolean> } | undefined;
+      const health = (linked.profile?.settings as any)?.health as
+        { chronicConditions?: string[]; contraindications?: Record<string, boolean> } | undefined;
       const out: string[] = [...(health?.chronicConditions ?? [])];
       const ci = health?.contraindications ?? {};
       if (ci.diabetes) out.push('diabetes');
       if (ci.kidneyDisease) out.push('kidney');
       if (ci.cvd) out.push('heart');
       return out;
-    } catch { return []; }
+    } catch {
+      return [];
+    }
   }, [linked.profile?.settings]);
   const [prepContraExtra, setPrepContraExtra] = useState<string[]>([]);
-  const allPrepContra = useMemo(() => Array.from(new Set([...prepContra, ...prepContraExtra])), [prepContra, prepContraExtra]);
+  const allPrepContra = useMemo(
+    () => Array.from(new Set([...prepContra, ...prepContraExtra])),
+    [prepContra, prepContraExtra],
+  );
 
   /** Тренировочный стаж для contest prep (из bbTrainingYears / bbLevel). */
   const expYearsForPrep = useMemo(
-    () => (Number(bbTrainingYears) > 0 ? Number(bbTrainingYears) : (bbLevel === 'advanced' ? 7 : bbLevel === 'beginner' ? 1 : 3)),
+    () =>
+      Number(bbTrainingYears) > 0
+        ? Number(bbTrainingYears)
+        : bbLevel === 'advanced'
+          ? 7
+          : bbLevel === 'beginner'
+            ? 1
+            : 3,
     [bbTrainingYears, bbLevel],
   );
   const buildContestPrepConfig = (): BBContestPrepConfig => {
@@ -894,18 +1399,29 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     // Тренировочный стаж → опыт для prep (влияет на стратегию пик-недели и предупреждения).
     const expYears = expYearsForPrep;
     const experienceLevel: 'beginner' | 'intermediate' | 'advanced' =
-      expYears >= 5 || bbLevel === 'advanced' ? 'advanced'
-        : expYears < 2 || bbLevel === 'beginner' ? 'beginner'
+      expYears >= 5 || bbLevel === 'advanced'
+        ? 'advanced'
+        : expYears < 2 || bbLevel === 'beginner'
+          ? 'beginner'
           : 'intermediate';
     const heightCm = Number(prof?.personal?.height) > 120 ? Number(prof.personal.height) : undefined;
-    const cycleDay = (() => { try { const v = Number(localStorage.getItem('he_cycle_day')); return Number.isFinite(v) && v>=1 && v<=35 ? v : undefined; } catch { return undefined; } })();
+    const cycleDay = (() => {
+      try {
+        const v = Number(localStorage.getItem('he_cycle_day'));
+        return Number.isFinite(v) && v >= 1 && v <= 35 ? v : undefined;
+      } catch {
+        return undefined;
+      }
+    })();
     // PRO-3 Э3: high-water разблокирует только УСПЕШНЫЙ trial (verdict tested_ok/conservative);
     // провальный прогон (adjust — залив/плоскость) — это не «репетиция состоялась», а урок.
     const hasTrial = (() => {
       try {
         const trial = prepPlan ? latestTestPeakWeek(prepPlan.id) : null;
         return trial?.verdict === 'tested_ok' ? true : undefined;
-      } catch { return undefined; }
+      } catch {
+        return undefined;
+      }
     })();
     const base: BBContestPrepConfig = {
       sex,
@@ -939,12 +1455,15 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       competitions: prepCompetitions,
       mainCompetitionId: prepMainCompetitionId,
       schedule: { wake: '07:00', stage: '12:00' },
-      pedContext: effectivePeds.length > 0 ? {
-        ghIU: (effectivePedDoses.GH ?? effectivePedDoses.gh ?? 0) || undefined,
-        trenMg: (effectivePedDoses.tren ?? effectivePedDoses.trenbolone ?? 0) || undefined,
-        insulinIU: (effectivePedDoses.insulin ?? 0) || undefined,
-        diuretic: false,
-      } : undefined,
+      pedContext:
+        effectivePeds.length > 0
+          ? {
+              ghIU: (effectivePedDoses.GH ?? effectivePedDoses.gh ?? 0) || undefined,
+              trenMg: (effectivePedDoses.tren ?? effectivePedDoses.trenbolone ?? 0) || undefined,
+              insulinIU: (effectivePedDoses.insulin ?? 0) || undefined,
+              diuretic: false,
+            }
+          : undefined,
     };
     return base;
   };
@@ -954,39 +1473,78 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   // конфиг один раз по всем его входам, а оценки — по конфигу: рассинхрон
   // «показано ≠ считается» на этом исключён.
   const prepConfig = useMemo(() => {
-    try { return buildContestPrepConfig(); } catch { return null; }
+    try {
+      return buildContestPrepConfig();
+    } catch {
+      return null;
+    }
   }, [
-    peakWeekCategory, bbLevel, expYearsForPrep, prepExperience, prepGlycogenLevel,
-    effectivePeds, pedDoses, prepShowDate, prepTaperWeeks, prepCarbMode, prepWaterMode,
-    prepSodiumMode, prepTrainingProtocol, prepPreferLowFiber, prepCreatineStop,
-    prepConfirmedManip, allPrepContra, peakSpec, prepCompetitions, prepMainCompetitionId,
-    prepPlan, linked.profile?.settings,
+    peakWeekCategory,
+    bbLevel,
+    expYearsForPrep,
+    prepExperience,
+    prepGlycogenLevel,
+    effectivePeds,
+    pedDoses,
+    prepShowDate,
+    prepTaperWeeks,
+    prepCarbMode,
+    prepWaterMode,
+    prepSodiumMode,
+    prepTrainingProtocol,
+    prepPreferLowFiber,
+    prepCreatineStop,
+    prepConfirmedManip,
+    allPrepContra,
+    peakSpec,
+    prepCompetitions,
+    prepMainCompetitionId,
+    prepPlan,
+    linked.profile?.settings,
   ]);
   const spillRisk = useMemo(() => {
-    try { return prepConfig ? spillRiskScore(prepConfig) : { level:'low' as const, note:'' }; }
-    catch { return { level:'low' as const, note:'' }; }
+    try {
+      return prepConfig ? spillRiskScore(prepConfig) : { level: 'low' as const, note: '' };
+    } catch {
+      return { level: 'low' as const, note: '' };
+    }
   }, [prepConfig]);
   const readiness = useMemo(() => {
     try {
       return prepConfig
         ? computeReadiness(prepConfig)
-        : { verdict:'on_track' as const, gap:null, targetBf:null, note:'' };
+        : { verdict: 'on_track' as const, gap: null, targetBf: null, note: '' };
     } catch {
-      return { verdict:'on_track' as const, gap:null, targetBf:null, note:'' };
+      return { verdict: 'on_track' as const, gap: null, targetBf: null, note: '' };
     }
   }, [prepConfig]);
 
   /** Собрать единый prep-план, применить к текущему плану и сохранить в профиль. */
   const assembleContestPrep = (applyToPlan: boolean) => {
-    if (!builtPlan) { flash('Сначала соберите план тренировок'); return; }
+    if (!builtPlan) {
+      flash('Сначала соберите план тренировок');
+      return;
+    }
     setPrepBusy(true);
     try {
       const cfg = buildContestPrepConfig();
       // PRO gates
       const risk = spillRiskScore(cfg);
-      if (risk.level==='high' && (cfg.carbLoadStrategy==='back' || cfg.carbLoadStrategy==='front')) { flash(`⛔ ${risk.note}`); setPrepBusy(false); return; }
-      if (cfg.waterStrategy==='high' && (!cfg.hasTrialPeak || !cfg.confirmedManipulation)) { flash('⛔ High water требует успешный trial peak за 21-28д + явное подтверждение'); setPrepBusy(false); return; }
-      if (isShortCycle(prepWeeks + prepTaperWeeks + 1) && cfg.carbLoadStrategy==='back') { flash('⛔ ShortCycle 4-6 нед: берите linear/moderate, не back'); setPrepBusy(false); return; }
+      if (risk.level === 'high' && (cfg.carbLoadStrategy === 'back' || cfg.carbLoadStrategy === 'front')) {
+        flash(`⛔ ${risk.note}`);
+        setPrepBusy(false);
+        return;
+      }
+      if (cfg.waterStrategy === 'high' && (!cfg.hasTrialPeak || !cfg.confirmedManipulation)) {
+        flash('⛔ High water требует успешный trial peak за 21-28д + явное подтверждение');
+        setPrepBusy(false);
+        return;
+      }
+      if (isShortCycle(prepWeeks + prepTaperWeeks + 1) && cfg.carbLoadStrategy === 'back') {
+        flash('⛔ ShortCycle 4-6 нед: берите linear/moderate, не back');
+        setPrepBusy(false);
+        return;
+      }
       // PRO-2 P2: персональная доза загрузки из trial (без trial — коридор по умолчанию).
       const trialDose = lastTest ? trialCarbDoseGPerKg(lastTest, cfg.category, cfg.sex) : undefined;
       // PRO-2 P5: трек post-show не сбрасывается пересборкой (берём из текущего плана).
@@ -1028,7 +1586,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         if (planFinal !== plan) setPrepPlan(planFinal);
         // Подготовка в плане НЕ переделывается: taper накладывается поверх последних недель.
         const metaWarnings = ((updated as any).contestPrep?.warnings ?? []) as string[];
-        const shortPrep = metaWarnings.find(w => w.includes('короче полной подготовки'));
+        const shortPrep = metaWarnings.find((w) => w.includes('короче полной подготовки'));
         if (shortPrep) flash(`⚠ ${shortPrep.replace(/^⚠ /, '')}`);
       }
       savePrepToProfile(planFinal, cfg);
@@ -1052,14 +1610,18 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
    * приходит из фонового эффекта).
    */
   const applyPrepShowDate = (d: string): { changedFrozen: boolean; warnings: string[] } | null => {
-    if (!prepPlan) { setPrepShowDate(d); return null; }
+    if (!prepPlan) {
+      setPrepShowDate(d);
+      return null;
+    }
     const { plan, changedFrozen, warnings } = shiftBBContestPrepShowDate(prepPlan, d);
     // Аудит UI (P2): персональная доза trial пик-недели не теряется при переносе даты —
     // доза едет в плане (`peakWeek.carbDoseGPerKg`), но её нужно явно передать в оверлей.
     const dose = prepTrialDose(plan, lastTest);
-    const planWithDose = dose != null && Number(plan.peakWeek?.carbDoseGPerKg) !== dose
-      ? { ...plan, peakWeek: { ...plan.peakWeek, carbDoseGPerKg: dose } }
-      : plan;
+    const planWithDose =
+      dose != null && Number(plan.peakWeek?.carbDoseGPerKg) !== dose
+        ? { ...plan, peakWeek: { ...plan.peakWeek, carbDoseGPerKg: dose } }
+        : plan;
     setPrepPlan(planWithDose);
     setPrepShowDate(d);
     // PRO-3 Э1/D1: персист под НОВУЮ дату: cfg с явной датой (state prepShowDate ещё stale —
@@ -1104,10 +1666,16 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     try {
       const block = (annualPlan.blocks || []).find((b: any) => b.ref?.phase === 'contest_prep' && b.status === 'built');
       blockDate = (block?.result as any)?.showDate;
-    } catch { return; }
+    } catch {
+      return;
+    }
     if (!blockDate) return;
     let lastSynced: string | undefined;
-    try { lastSynced = localStorage.getItem(ANNUAL_SHOWDATE_CURSOR_KEY) ?? undefined; } catch { /* ignore */ }
+    try {
+      lastSynced = localStorage.getItem(ANNUAL_SHOWDATE_CURSOR_KEY) ?? undefined;
+    } catch {
+      /* ignore */
+    }
     const decision = annualShowDateDecision({
       blockShowDate: blockDate,
       lastSyncedShowDate: lastSynced,
@@ -1115,7 +1683,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     });
     if (!decision) return;
     if (decision.action === 'apply') applyPrepShowDate(decision.date);
-    try { localStorage.setItem(ANNUAL_SHOWDATE_CURSOR_KEY, decision.date); } catch { /* ignore */ }
+    try {
+      localStorage.setItem(ANNUAL_SHOWDATE_CURSOR_KEY, decision.date);
+    } catch {
+      /* ignore */
+    }
   }, [annualPlan, prepPlan?.showDate, prepShowDate, prepApplied, builtPlan]);
 
   /** Расширить только подготовительный блок (+/- недели). */
@@ -1129,9 +1701,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     // Аудит UI (P2): та же доза trial, что и при сборке prep, — иначе «±неделя» теряла
     // персональную дозу углеводов пик-недели в плане и питании.
     const dose = prepTrialDose(replanned, lastTest);
-    const planWithDose = dose != null && Number(replanned.peakWeek?.carbDoseGPerKg) !== dose
-      ? { ...replanned, peakWeek: { ...replanned.peakWeek, carbDoseGPerKg: dose } }
-      : replanned;
+    const planWithDose =
+      dose != null && Number(replanned.peakWeek?.carbDoseGPerKg) !== dose
+        ? { ...replanned, peakWeek: { ...replanned.peakWeek, carbDoseGPerKg: dose } }
+        : replanned;
     setPrepPlan(planWithDose);
     // PRO-3 Э1/D2: персист расширения (раньше state/план менялись, профиль — нет, флеш врал).
     const cfg = buildContestPrepConfig();
@@ -1158,26 +1731,32 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       setRedosHistory([]);
     }
     savePrepToProfile(planWithDose, cfg);
-    flash(delta > 0
-      ? `Подготовка расширена до ${newWeeks} нед (пик и тапер не тронуты)`
-      : `Подготовка сокращена до ${newWeeks} нед (тапер и пик не тронуты)${planNote}`);
+    flash(
+      delta > 0
+        ? `Подготовка расширена до ${newWeeks} нед (пик и тапер не тронуты)`
+        : `Подготовка сокращена до ${newWeeks} нед (тапер и пик не тронуты)${planNote}`,
+    );
   };
 
   /** 🖨 Печать полной сводки contest prep (фазы/тапер/пик-неделя/шоу-день/post-show + история + выполнение). */
   const handlePrintPrepSummary = () => {
     if (!prepPlan) return;
     try {
-      const compliance = (prepApplied && builtPlan)
-        ? prepTrainingCompliance(
-            prepPlan,
-            applyEditsToPlan(builtPlan).weeks.map((w: any) => ({
-              week: (w as any).week,
-              contestPhase: (w as any).contestPhase,
-              plannedSets: w.sessions.reduce((a: number, s: any) => a + s.exercises.reduce((b: number, e: any) => b + (e.sets || 0), 0), 0),
-            })),
-            loadSessions().map(s => ({ date: s.date, totalSets: s.totalSets })),
-          )
-        : undefined;
+      const compliance =
+        prepApplied && builtPlan
+          ? prepTrainingCompliance(
+              prepPlan,
+              applyEditsToPlan(builtPlan).weeks.map((w: any) => ({
+                week: (w as any).week,
+                contestPhase: (w as any).contestPhase,
+                plannedSets: w.sessions.reduce(
+                  (a: number, s: any) => a + s.exercises.reduce((b: number, e: any) => b + (e.sets || 0), 0),
+                  0,
+                ),
+              })),
+              loadSessions().map((s) => ({ date: s.date, totalSets: s.totalSets })),
+            )
+          : undefined;
       // PRO-4: монитор пик-недели + экстренная карточка — в печатную сводку (тренеру/на шоу).
       let monitorLines: string[] | undefined;
       try {
@@ -1190,13 +1769,23 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
               (adh.waterPct != null ? ` · вода ${Math.round(adh.waterPct * 100)}% плана` : '') +
               (adh.sodiumPct != null ? ` · Na ${Math.round(adh.sodiumPct * 100)}%` : '') +
               (adh.carbsPct != null ? ` · углеводы ${Math.round(adh.carbsPct * 100)}%` : ''),
-            ...log.map(e => `${e.date}: вес ${e.weightKg ?? '—'} кг · вода ${e.waterLiters ?? '—'} л · Na ${e.sodiumMg ?? '—'} мг · углеводы ${e.carbsG ?? '—'} г · визуал ${e.visual ?? '—'} · самочувствие ${e.wellbeing ?? '—'}`),
+            ...log.map(
+              (e) =>
+                `${e.date}: вес ${e.weightKg ?? '—'} кг · вода ${e.waterLiters ?? '—'} л · Na ${e.sodiumMg ?? '—'} мг · углеводы ${e.carbsG ?? '—'} г · визуал ${e.visual ?? '—'} · самочувствие ${e.wellbeing ?? '—'}`,
+            ),
             `Тренд: ${tr.advice.join(' ')}`,
           ];
         }
-      } catch { /* нет стора — без секции */ }
-      const html = buildContestPrepPrintHtml(prepPlan, { compliance, postShowLog: getPostShowLog(prepPlan.id), monitor: monitorLines, emergency: emergencyLines() });
-      void printHtmlApk(html, `contest-prep-${prepPlan.showDate}.html`).then(res => {
+      } catch {
+        /* нет стора — без секции */
+      }
+      const html = buildContestPrepPrintHtml(prepPlan, {
+        compliance,
+        postShowLog: getPostShowLog(prepPlan.id),
+        monitor: monitorLines,
+        emergency: emergencyLines(),
+      });
+      void printHtmlApk(html, `contest-prep-${prepPlan.showDate}.html`).then((res) => {
         if (res === 'failed') flash('Не удалось открыть окно печати — разрешите всплывающие окна');
       });
     } catch (e) {
@@ -1208,7 +1797,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const handleExportPrepIcs = () => {
     if (!prepPlan) return;
     try {
-      void saveTextFileApk(`contest-prep-${prepPlan.showDate}.ics`, buildPrepIcs(prepPlan), 'text/calendar;charset=utf-8');
+      void saveTextFileApk(
+        `contest-prep-${prepPlan.showDate}.ics`,
+        buildPrepIcs(prepPlan),
+        'text/calendar;charset=utf-8',
+      );
     } catch (e) {
       flash(`Не удалось создать календарь: ${(e as Error).message}`);
     }
@@ -1218,7 +1811,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const handleExportPrepJson = () => {
     if (!prepPlan) return;
     try {
-      void saveTextFileApk(`contest-prep-${prepPlan.showDate}.json`, buildPrepCoachJson(prepPlan, { postShowLog: getPostShowLog(prepPlan.id) }), 'application/json;charset=utf-8');
+      void saveTextFileApk(
+        `contest-prep-${prepPlan.showDate}.json`,
+        buildPrepCoachJson(prepPlan, { postShowLog: getPostShowLog(prepPlan.id) }),
+        'application/json;charset=utf-8',
+      );
     } catch (e) {
       flash(`Не удалось экспортировать: ${(e as Error).message}`);
     }
@@ -1228,9 +1825,17 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const prepReportInput = () => {
     if (!prepPlan) return null;
     let checkins: PrepWeekCheckin[] = [];
-    try { checkins = loadPrepWeekCheckins(prepPlan.id); } catch { /* ignore */ }
+    try {
+      checkins = loadPrepWeekCheckins(prepPlan.id);
+    } catch {
+      /* ignore */
+    }
     let strengthDowns: Array<{ exercise: string; before: number; after: number; deltaPct: number }> = [];
-    try { strengthDowns = prepStrengthTrend(loadSessions() as any, prepPlan); } catch { /* ignore */ }
+    try {
+      strengthDowns = prepStrengthTrend(loadSessions() as any, prepPlan);
+    } catch {
+      /* ignore */
+    }
     return { checkins, strengthDowns };
   };
   const handleExportWeeklyReport = () => {
@@ -1238,7 +1843,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const input = prepReportInput();
     if (!input) return;
     try {
-      void saveTextFileApk(`contest-prep-report-${prepPlan.showDate}.html`, buildPrepWeeklyReportHtml(prepPlan, input), 'text/html;charset=utf-8');
+      void saveTextFileApk(
+        `contest-prep-report-${prepPlan.showDate}.html`,
+        buildPrepWeeklyReportHtml(prepPlan, input),
+        'text/html;charset=utf-8',
+      );
     } catch (e) {
       flash(`Не удалось экспортировать отчёт: ${(e as Error).message}`);
     }
@@ -1274,9 +1883,13 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       return;
     }
     setLastTest(t);
-    setPrepPlan(p => p ? { ...p, testPeakWeekId: t.id, updatedAt: new Date().toISOString() } : p);
+    setPrepPlan((p) => (p ? { ...p, testPeakWeekId: t.id, updatedAt: new Date().toISOString() } : p));
     const saved = savePrepToProfile({ ...prepPlan, testPeakWeekId: t.id }, buildContestPrepConfig());
-    flash(saved ? `✅ Тест пик-недели сохранён: ${t.verdict === 'tested_ok' ? 'протокол можно использовать' : t.verdict === 'adjust' ? 'нужна коррекция' : 'консервативный режим'}` : '⚠ Тест сохранён в журнал, но профиль не обновлён: хранилище переполнено.');
+    flash(
+      saved
+        ? `✅ Тест пик-недели сохранён: ${t.verdict === 'tested_ok' ? 'протокол можно использовать' : t.verdict === 'adjust' ? 'нужна коррекция' : 'консервативный режим'}`
+        : '⚠ Тест сохранён в журнал, но профиль не обновлён: хранилище переполнено.',
+    );
   };
 
   // ⚖️ Ступенчатая адаптация подготовки по весу (одна переменная за раз).
@@ -1285,8 +1898,14 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     try {
       const goals = (linked.profile?.settings as any)?.goals;
       const targetW = Number(goals?.targetWeight) > 30 ? Number(goals.targetWeight) : undefined;
-      return prepWeightAdvice(getWeightLog().map(e => ({ date: e.date, weight: e.weight })), prepPlan, { targetWeightKg: targetW });
-    } catch { return null; }
+      return prepWeightAdvice(
+        getWeightLog().map((e) => ({ date: e.date, weight: e.weight })),
+        prepPlan,
+        { targetWeightKg: targetW },
+      );
+    } catch {
+      return null;
+    }
   }, [prepPlan, linked.profile?.settings]);
   const allSrpeSessions = useMemo(() => loadSRPESessions(), []);
   const recentSrpeSessions = useMemo(() => allSrpeSessions.slice(-28), [allSrpeSessions]);
@@ -1301,19 +1920,23 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const rec: BBTaperRecommendation = recommendBBTaperConfig({
         fatigue: typeof fatigue === 'number' ? fatigue : undefined,
         acwrRatio,
-        recentSessions: srpe.map(s => ({ sRPE: s.sRPE })),
+        recentSessions: srpe.map((s) => ({ sRPE: s.sRPE })),
         baseWeeksOut: prepTaperWeeks,
       });
-      const srpeStat = sRPEAdjustment(srpe.map(s => ({ sRPE: s.sRPE })));
+      const srpeStat = sRPEAdjustment(srpe.map((s) => ({ sRPE: s.sRPE })));
       return { rec, acwrRatio, srpeN: srpe.length, srpeStat };
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, [prepPlan, prepTaperWeeks, linked.readiness]);
   const handleApplyAdaptiveTaper = () => {
     if (!adaptiveTaper) return;
     const { rec } = adaptiveTaper;
     setPrepTaperWeeks(rec.weeksOut);
     if (rec.volumeMult < 1) setPrepVolumeMode(0.85);
-    flash(`🤖 Адаптивный тапер применён: ${rec.weeksOut} нед${rec.volumeMult < 1 ? ' · режим ×0.85' : ''}. Пересоберите prep («Собрать и применить»).`);
+    flash(
+      `🤖 Адаптивный тапер применён: ${rec.weeksOut} нед${rec.volumeMult < 1 ? ' · режим ×0.85' : ''}. Пересоберите prep («Собрать и применить»).`,
+    );
   };
   const handleApplyWeightAdjustment = (caloriesDelta: number, cardioDelta: number) => {
     if (!prepPlan || !weightAdvice || weightAdvice.status === 'no_data') return;
@@ -1335,7 +1958,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         weightStatus: weightAdvice.status,
         source: 'user',
       });
-    } catch { /* history — не критично для применения */ }
+    } catch {
+      /* history — не критично для применения */
+    }
     setPrepPlan(next);
     savePrepToProfile(next, buildContestPrepConfig());
     const parts: string[] = [];
@@ -1371,7 +1996,12 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     } catch {}
     try {
       const prof = (linked.profile?.settings ?? {}) as any;
-      const stored = planFromStored(prof?.goals?.bbContestPrepPlan, prof?.goals?.bbPeakConfig, prof?.goals, prof?.personal);
+      const stored = planFromStored(
+        prof?.goals?.bbContestPrepPlan,
+        prof?.goals?.bbPeakConfig,
+        prof?.goals,
+        prof?.personal,
+      );
       if (!stored) return;
       setPrepPlan(stored);
       setPrepShowDate(stored.showDate);
@@ -1404,7 +2034,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           if (cfg.specialization) setPeakSpec(cfg.specialization);
         }
       } catch {}
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -1419,35 +2051,89 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   useEffect(() => {
     const persist = () => {
       try {
-        localStorage.setItem('he_bb_auto_state_v1', JSON.stringify({
-          selectedSplitId, bbDays, bbWeeks, bbLevel, bbGoal, bbTrainingFocus,
-          bbMethodology, bbVolGoal, trainingVolumeMode, loadStrategy,
-          autoDeload, deloadType, specBlocks, pedPhaseOverride, dcMode, volumeScheme,
-          // Полный снимок настроек шагов 1–2 (раньше терялись после F5).
-          bbEquipment, pedDoses, proPreset, autoRegOn,
-          intensityTech, dupMode, dupMuscles, supersetMode,
-          bbVolumeRamp, bbVolumeWave, bfrMode,
-          blastCruiseEnabled, blastWeeks, cruiseWeeks,
-          calorieSurplus, eccentricMult, rotationMode, intensityLevel,
-          labMultOverride, recoveryOverride, rehabMuscles,
-          avoidAxialLoadUi, fewerCompound, allowStrengthLifts, abRotation, packingV2,
-          usePreviousPlan, platePreset, targetBodyFat,
-          injuries, mobilityRestrictions,
-          // Аудит навигации 2026-11: позиция в конструкторе. Без неё любой
-          // ремаунт (тап по нижнему меню, возврат из плеера, F5) открывал
-          // «Параметры» и через кадр сам перескакивал на «План».
-          step, bbWeekSel,
-        }));
+        localStorage.setItem(
+          'he_bb_auto_state_v1',
+          JSON.stringify({
+            selectedSplitId,
+            bbDays,
+            bbWeeks,
+            bbLevel,
+            bbGoal,
+            bbTrainingFocus,
+            bbMethodology,
+            bbVolGoal,
+            trainingVolumeMode,
+            loadStrategy,
+            autoDeload,
+            deloadType,
+            specBlocks,
+            pedPhaseOverride,
+            dcMode,
+            volumeScheme,
+            // Полный снимок настроек шагов 1–2 (раньше терялись после F5).
+            bbEquipment,
+            pedDoses,
+            proPreset,
+            autoRegOn,
+            intensityTech,
+            dupMode,
+            dupMuscles,
+            supersetMode,
+            bbVolumeRamp,
+            bbVolumeWave,
+            bfrMode,
+            blastCruiseEnabled,
+            blastWeeks,
+            cruiseWeeks,
+            calorieSurplus,
+            eccentricMult,
+            rotationMode,
+            intensityLevel,
+            labMultOverride,
+            recoveryOverride,
+            rehabMuscles,
+            avoidAxialLoadUi,
+            fewerCompound,
+            allowStrengthLifts,
+            abRotation,
+            packingV2,
+            usePreviousPlan,
+            platePreset,
+            targetBodyFat,
+            injuries,
+            mobilityRestrictions,
+            tempoProfile,
+            mesoTemplate,
+            maxSessionMinutes,
+            rehabWeekStart,
+            manualPedPhase,
+            customPattern,
+            autoSyncCourse,
+            bbSource,
+            selectedProgramId,
+            bbAdaptMode,
+            planMode,
+            // Аудит навигации 2026-11: позиция в конструкторе. Без неё любой
+            // ремаунт (тап по нижнему меню, возврат из плеера, F5) открывал
+            // «Параметры» и через кадр сам перескакивал на «План».
+            step,
+            bbWeekSel,
+          }),
+        );
         // BUG-FIX (выбор сплита): НЕ пишем he_bb_plan_saved отсюда — эффект срабатывает
         // на КАЖДУЮ смену параметров (в т.ч. selectedSplitId) и сохранял СТАРЫЙ builtPlan,
         // который потом авто-загружался (FIX-19) вместо только что выбранного сплита.
         // План сохраняется явно при сборке/сохранении/экспорте.
-      } catch { /* storage may be unavailable */ }
+      } catch {
+        /* storage may be unavailable */
+      }
     };
     // Первый проход — ДО восстановления из хранилища: не затираем сохранённое.
     if (persistReadyRef.current) persist();
     else persistReadyRef.current = true;
-    const onHidden = () => { if (document.visibilityState === 'hidden') persist(); };
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') persist();
+    };
     window.addEventListener('beforeunload', persist);
     document.addEventListener('visibilitychange', onHidden);
     return () => {
@@ -1455,26 +2141,88 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       window.removeEventListener('beforeunload', persist);
       document.removeEventListener('visibilitychange', onHidden);
     };
-  }, [selectedSplitId, bbDays, bbWeeks, bbLevel, bbGoal, bbTrainingFocus, bbMethodology, bbVolGoal, trainingVolumeMode, loadStrategy, autoDeload, deloadType, specBlocks, builtPlan, pedPhaseOverride, dcMode, volumeScheme,
-    bbEquipment, pedDoses, proPreset, autoRegOn, intensityTech, dupMode, dupMuscles, supersetMode,
-    bbVolumeRamp, bbVolumeWave, bfrMode, blastCruiseEnabled, blastWeeks, cruiseWeeks,
-    calorieSurplus, eccentricMult, rotationMode, intensityLevel, labMultOverride, recoveryOverride,
-    rehabMuscles, avoidAxialLoadUi, fewerCompound, allowStrengthLifts, abRotation, packingV2,
-    usePreviousPlan, platePreset, targetBodyFat, injuries, mobilityRestrictions, step, bbWeekSel]);
+  }, [
+    selectedSplitId,
+    bbDays,
+    bbWeeks,
+    bbLevel,
+    bbGoal,
+    bbTrainingFocus,
+    bbMethodology,
+    bbVolGoal,
+    trainingVolumeMode,
+    loadStrategy,
+    autoDeload,
+    deloadType,
+    specBlocks,
+    builtPlan,
+    pedPhaseOverride,
+    dcMode,
+    volumeScheme,
+    bbEquipment,
+    pedDoses,
+    proPreset,
+    autoRegOn,
+    intensityTech,
+    dupMode,
+    dupMuscles,
+    supersetMode,
+    bbVolumeRamp,
+    bbVolumeWave,
+    bfrMode,
+    blastCruiseEnabled,
+    blastWeeks,
+    cruiseWeeks,
+    calorieSurplus,
+    eccentricMult,
+    rotationMode,
+    intensityLevel,
+    labMultOverride,
+    recoveryOverride,
+    rehabMuscles,
+    avoidAxialLoadUi,
+    fewerCompound,
+    allowStrengthLifts,
+    abRotation,
+    packingV2,
+    usePreviousPlan,
+    platePreset,
+    targetBodyFat,
+    injuries,
+    mobilityRestrictions,
+    tempoProfile,
+    mesoTemplate,
+    maxSessionMinutes,
+    rehabWeekStart,
+    manualPedPhase,
+    customPattern,
+    autoSyncCourse,
+    bbSource,
+    selectedProgramId,
+    bbAdaptMode,
+    planMode,
+    step,
+    bbWeekSel,
+  ]);
   // Кросс-синхронизация: правки/удаление из питания (saveContestPrepEverywhere / clearContestPrepEverywhere) → обновить локальные состояния из актуального профиля.
   useEffect(() => {
     const handler = () => {
       try {
         const freshProfile = getProfile();
         const prof = (freshProfile?.settings ?? {}) as any;
-        const stored = planFromStored(prof?.goals?.bbContestPrepPlan, prof?.goals?.bbPeakConfig, prof?.goals, prof?.personal);
+        const stored = planFromStored(
+          prof?.goals?.bbContestPrepPlan,
+          prof?.goals?.bbPeakConfig,
+          prof?.goals,
+          prof?.personal,
+        );
         if (!stored) {
           setPrepPlan(null);
           setPrepApplied(false);
           return;
         }
         // Не трогаем builtPlan — только мета-состояния шага contest
-        setPrepPlan(prev => {
+        setPrepPlan((prev) => {
           if (prev && prev.id === stored.id && prev.updatedAt === stored.updatedAt) return prev;
           return stored;
         });
@@ -1520,7 +2268,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   // PRO: per-muscle frequency optimization
   const [freqOptResult, setFreqOptResult] = useState<FrequencyOptimizationResult | null>(null);
   const refreshSavedPlans = useCallback(() => setSavedPlans(loadSavedBBPlans()), []);
-  useEffect(() => { refreshSavedPlans(); }, [refreshSavedPlans]);
+  useEffect(() => {
+    refreshSavedPlans();
+  }, [refreshSavedPlans]);
 
   // Smart suggestions: матрица совместимости параметров (цепочка выборов)
   const bbSuggest = useMemo(() => getBBSuggestions(bbGoal, bbLevel), [bbGoal, bbLevel]);
@@ -1534,7 +2284,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       setBbVolGoal(best);
     }
     // Авто-применить loadStrategy
-    if (!userTouched.current.loadStrategy && !bbSuggest.loadStrategy.has(loadStrategy) && bbSuggest.loadStrategy.size > 0) {
+    if (
+      !userTouched.current.loadStrategy &&
+      !bbSuggest.loadStrategy.has(loadStrategy) &&
+      bbSuggest.loadStrategy.size > 0
+    ) {
       const best = Array.from(bbSuggest.loadStrategy)[0];
       setLoadStrategy(best as LoadStrategy);
     }
@@ -1544,16 +2298,32 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       setDeloadType(best as DeloadType);
     }
     // Авто-применить intensityTechnique
-    if (!userTouched.current.intensityTech && !bbSuggest.intensityTechnique.has(intensityTech) && bbSuggest.intensityTechnique.size > 0) {
+    if (
+      !userTouched.current.intensityTech &&
+      !bbSuggest.intensityTechnique.has(intensityTech) &&
+      bbSuggest.intensityTechnique.size > 0
+    ) {
       const best = Array.from(bbSuggest.intensityTechnique)[0];
       setIntensityTech(best as IntensityTechnique);
     }
   }, [bbSuggest]);
   // Обёртки onChange с пометкой userTouched
-  const onUserVolGoal = (v: string) => { userTouched.current.volGoal = true; setBbVolGoal(v); };
-  const onUserLoadStrategy = (v: string) => { userTouched.current.loadStrategy = true; setLoadStrategy(v as LoadStrategy); };
-  const onUserDeloadType = (v: string) => { userTouched.current.deloadType = true; setDeloadType(v as DeloadType); };
-  const onUserIntensityTech = (v: string) => { userTouched.current.intensityTech = true; setIntensityTech(v as IntensityTechnique); };
+  const onUserVolGoal = (v: string) => {
+    userTouched.current.volGoal = true;
+    setBbVolGoal(v);
+  };
+  const onUserLoadStrategy = (v: string) => {
+    userTouched.current.loadStrategy = true;
+    setLoadStrategy(v as LoadStrategy);
+  };
+  const onUserDeloadType = (v: string) => {
+    userTouched.current.deloadType = true;
+    setDeloadType(v as DeloadType);
+  };
+  const onUserIntensityTech = (v: string) => {
+    userTouched.current.intensityTech = true;
+    setIntensityTech(v as IntensityTechnique);
+  };
 
   // Подписка на planner-bridge: приём программ + слабые группы/ПМ для ББ-авто (маршрутизация по источнику)
   useEffect(() => {
@@ -1586,21 +2356,40 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         } else {
           flash('⚠ Программа не распознана (пустой payload)');
         }
-      } else if (payload.kind === 'weakpoints' && (() => {
-        const d = payload.data as WeakpointsPayload;
-        // 3.9: принимаем любой из источников групп (гранулярные → канонические → общие).
-        const hasGroups = Array.isArray(d.weakZonesGranular) || Array.isArray(d.weakMusclesCanonical)
-          || Array.isArray(d.weakPoints) || Array.isArray(d.groups);
-        // AUDIT 2026-11: орто-скрининг (OrthoScreenCard) шлёт ТОЛЬКО orthoGuards/teenNote.
-        // Раньше гейт требовал группы → payload молча отбрасывался, а блок ниже снимал
-        // ранее применённые орто-гарды — защита исчезала именно после орто-отправки.
-        const hasBbOnlyInfo = !!(
-          d.orthoGuards || d.orthoFlags || d.teenNote || d.painLevel || d.painMon
-          || d.bench || d.posterior || d.erir || d.scapPain || d.ybt || d.shoulder
-          || d.hinge || d.movementDriver || d.singleLeg || d.diagStatus || d.correctiveDetail
-        );
-        return hasGroups || hasBbOnlyInfo;
-      })()) {
+      } else if (
+        payload.kind === 'weakpoints' &&
+        (() => {
+          const d = payload.data as WeakpointsPayload;
+          // 3.9: принимаем любой из источников групп (гранулярные → канонические → общие).
+          const hasGroups =
+            Array.isArray(d.weakZonesGranular) ||
+            Array.isArray(d.weakMusclesCanonical) ||
+            Array.isArray(d.weakPoints) ||
+            Array.isArray(d.groups);
+          // AUDIT 2026-11: орто-скрининг (OrthoScreenCard) шлёт ТОЛЬКО orthoGuards/teenNote.
+          // Раньше гейт требовал группы → payload молча отбрасывался, а блок ниже снимал
+          // ранее применённые орто-гарды — защита исчезала именно после орто-отправки.
+          const hasBbOnlyInfo = !!(
+            d.orthoGuards ||
+            d.orthoFlags ||
+            d.teenNote ||
+            d.painLevel ||
+            d.painMon ||
+            d.bench ||
+            d.posterior ||
+            d.erir ||
+            d.scapPain ||
+            d.ybt ||
+            d.shoulder ||
+            d.hinge ||
+            d.movementDriver ||
+            d.singleLeg ||
+            d.diagStatus ||
+            d.correctiveDetail
+          );
+          return hasGroups || hasBbOnlyInfo;
+        })()
+      ) {
         const bbDiag = payload.data as WeakpointsPayload;
         // D1 (§9 плана BB-AUTO-EXHAUSTIVE-PRO): движения диагностики (driver/singleLeg) — чистое
         // решение в движке (unit-тест); сборку НЕ меняет: bits → строка «диагностика», persist →
@@ -1643,52 +2432,77 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             const soreRaw = bbDiag.soreness010;
             const sore = Number.isFinite(Number(soreRaw)) ? Math.max(0, Math.min(10, Number(soreRaw))) : null;
             setBbPain({ level: lvl, location: loc, soreness010: sore });
-            try { localStorage.setItem('he_bb_last_pain', JSON.stringify({ level: lvl, location: loc, soreness010: sore })); } catch {}
-            setBridgeMsg((prev: string) => prev
-              ? `${prev} · боль: ${lvl}`
-              : `🔗 Боль из хаба: ${lvl}${loc ? ` (${loc})` : ''}${sore != null ? ` · крепатура ${sore}/10` : ''}`);
+            try {
+              localStorage.setItem('he_bb_last_pain', JSON.stringify({ level: lvl, location: loc, soreness010: sore }));
+            } catch {}
+            setBridgeMsg((prev: string) =>
+              prev
+                ? `${prev} · боль: ${lvl}`
+                : `🔗 Боль из хаба: ${lvl}${loc ? ` (${loc})` : ''}${sore != null ? ` · крепатура ${sore}/10` : ''}`,
+            );
             setTimeout(() => setBridgeMsg(''), 5000);
           }
         }
         // 3.9: гранулярные зоны приоритетны, но канонические/общие группы — честный fallback.
         // AUDIT 2026-11: payload может не нести групп вообще (орто/боль/скрининг) — раньше
         // здесь был non-null assert и `.slice` падал на undefined.
-        const groups = (
-          bbDiag.weakZonesGranular ?? bbDiag.weakMusclesCanonical ?? bbDiag.weakPoints ?? bbDiag.groups ?? []
-        ) as string[];
+        const groups = (bbDiag.weakZonesGranular ??
+          bbDiag.weakMusclesCanonical ??
+          bbDiag.weakPoints ??
+          bbDiag.groups ??
+          []) as string[];
         const normalized = normalizeSpecializationTargets((Array.isArray(groups) ? groups : []).slice(0, 2));
         if (normalized.length > 0) {
-          setSpecBlocks([{ id: 'spec-block-1', weeks: 5, targets: normalized, tradeoffMode: 'none' as const, donors: [] }]);
+          setSpecBlocks([
+            { id: 'spec-block-1', weeks: 5, targets: normalized, tradeoffMode: 'none' as const, donors: [] },
+          ]);
           setBridgeMsg(`🔗 Слабые группы → ББ-авто: ${normalized.join(', ')}`);
           setTimeout(() => setBridgeMsg(''), 4000);
         }
         const pref = bbDiag.preferredExerciseIds;
         if (Array.isArray(pref) && pref.length) {
-          const clean = pref.map(s => String(s).toLowerCase().trim()).filter(Boolean).slice(0, 8);
+          const clean = pref
+            .map((s) => String(s).toLowerCase().trim())
+            .filter(Boolean)
+            .slice(0, 8);
           setPreferredExerciseIds(clean);
-          try { localStorage.setItem('he_bb_preferred_exercises', JSON.stringify(clean)); } catch {}
-          setBridgeMsg((prev: string) => prev ? `${prev} · упр: ${clean.join(', ')}` : `🔗 Упражнения → ББ-авто: ${clean.join(', ')}`);
+          try {
+            localStorage.setItem('he_bb_preferred_exercises', JSON.stringify(clean));
+          } catch {}
+          setBridgeMsg((prev: string) =>
+            prev ? `${prev} · упр: ${clean.join(', ')}` : `🔗 Упражнения → ББ-авто: ${clean.join(', ')}`,
+          );
           setTimeout(() => setBridgeMsg(''), 5000);
         }
         const swap = bbDiag.exerciseSwap;
         if (swap && swap.oldId && swap.newId) {
           const entry = { oldId: String(swap.oldId).toLowerCase(), newId: String(swap.newId).toLowerCase() };
-          setExerciseSwaps(prev => {
-            const next = [...prev.filter(p => p.oldId !== entry.oldId), entry].slice(-8);
-            try { localStorage.setItem('he_bb_exercise_swaps', JSON.stringify(next)); } catch {}
+          setExerciseSwaps((prev) => {
+            const next = [...prev.filter((p) => p.oldId !== entry.oldId), entry].slice(-8);
+            try {
+              localStorage.setItem('he_bb_exercise_swaps', JSON.stringify(next));
+            } catch {}
             return next;
           });
-          setBridgeMsg((prev: string) => prev ? `${prev} · замена ${entry.oldId}→${entry.newId}` : `🔗 Замена → ББ-авто: ${entry.oldId}→${entry.newId}`);
+          setBridgeMsg((prev: string) =>
+            prev
+              ? `${prev} · замена ${entry.oldId}→${entry.newId}`
+              : `🔗 Замена → ББ-авто: ${entry.oldId}→${entry.newId}`,
+          );
           setTimeout(() => setBridgeMsg(''), 5000);
         }
         // Lab-добивка 7 + п.2: labDelta персистим, показываем и дописываем в rationale
         // уже собранного плана (порядок «сборка→применение» иначе терял Δ; дедуп по строке).
         const labDelta = bbDiag.labDelta as { summary?: unknown } | null | undefined;
         if (labDelta && typeof labDelta === 'object') {
-          try { localStorage.setItem('he_bb_last_lab_delta', JSON.stringify(labDelta)); } catch {}
+          try {
+            localStorage.setItem('he_bb_last_lab_delta', JSON.stringify(labDelta));
+          } catch {}
           if (typeof labDelta.summary === 'string' && labDelta.summary) {
             const deltaLine = `Δ лаб. коррекции: ${labDelta.summary}`;
-            setBridgeMsg((prev: string) => prev ? `${prev} · Δ ${labDelta.summary}` : `🔗 Δ-коррекция из лаборатории: ${labDelta.summary}`);
+            setBridgeMsg((prev: string) =>
+              prev ? `${prev} · Δ ${labDelta.summary}` : `🔗 Δ-коррекция из лаборатории: ${labDelta.summary}`,
+            );
             setTimeout(() => setBridgeMsg(''), 5000);
             try {
               setBuiltPlan((prev) => {
@@ -1699,42 +2513,71 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
                 if (rat.some((r) => r === deltaLine)) return prev;
                 return { ...prev, rationale: [...rat, deltaLine] };
               });
-            } catch { /* план тронется при следующей сборке (build-time ветка) */ }
+            } catch {
+              /* план тронется при следующей сборке (build-time ветка) */
+            }
           }
         }
         const labCorr = bbDiag.labCorrection;
         if (labCorr && labCorr.type) {
-          setExecutionCorrections(prev => {
-            const next = [...prev.filter(p => p.type !== labCorr.type || p.targetId !== labCorr.targetId), labCorr].slice(-8);
-            try { localStorage.setItem('he_bb_execution_corrections', JSON.stringify(next)); } catch {}
+          setExecutionCorrections((prev) => {
+            const next = [
+              ...prev.filter((p) => p.type !== labCorr.type || p.targetId !== labCorr.targetId),
+              labCorr,
+            ].slice(-8);
+            try {
+              localStorage.setItem('he_bb_execution_corrections', JSON.stringify(next));
+            } catch {}
             return next;
           });
-          setBridgeMsg((prev: string) => prev ? `${prev} · корр ${labCorr.type}` : `🔗 Коррекция → ББ-авто: ${labCorr.type}${labCorr.targetName ? ` ${labCorr.targetName}` : ''}`);
+          setBridgeMsg((prev: string) =>
+            prev
+              ? `${prev} · корр ${labCorr.type}`
+              : `🔗 Коррекция → ББ-авто: ${labCorr.type}${labCorr.targetName ? ` ${labCorr.targetName}` : ''}`,
+          );
           setTimeout(() => setBridgeMsg(''), 5000);
         }
         // MAX PRO: спец-блок из диагностики (недели/доноры/dayMap) + причины.
         // Форма свободная (unknown) — валидируем перед применением.
-        const specRaw = bbDiag.specBlock as { lengthWeeks?: unknown; donors?: unknown; rationale?: unknown } | null | undefined;
+        const specRaw = bbDiag.specBlock as
+          { lengthWeeks?: unknown; donors?: unknown; rationale?: unknown } | null | undefined;
         if (specRaw && typeof specRaw === 'object' && normalized.length > 0) {
           const requested = Math.round(Number(specRaw.lengthWeeks) || 5);
           const wks = Math.max(3, Math.min(6, requested));
           const donors = Array.isArray(specRaw.donors) ? specRaw.donors.map((d) => String(d)).slice(0, 2) : [];
-          setSpecBlocks([{ id: 'spec-block-1', weeks: wks, targets: normalized, tradeoffMode: donors.length ? 'reduce_direct_to_floor' as const : 'none' as const, donors }]);
+          setSpecBlocks([
+            {
+              id: 'spec-block-1',
+              weeks: wks,
+              targets: normalized,
+              tradeoffMode: donors.length ? ('reduce_direct_to_floor' as const) : ('none' as const),
+              donors,
+            },
+          ]);
           // BB-D-24: конструктор держит один блок 3–6 нед. Хаб уже просит 4–6, но
           // если пришёл старый payload на 8+ нед — говорим об усечении честно, а не молчим.
           const truncated = requested > wks;
           const why = Array.isArray(specRaw.rationale) ? specRaw.rationale.slice(0, 1).map(String).join('') : '';
-          setBridgeMsg((prev: string) => prev
-            ? `${prev} · спец-блок ${wks} нед${truncated ? ` (просили ${requested})` : ''}`
-            : `🔗 Спец-блок → ББ-авто: ${wks} нед${truncated ? ` — конструктор держит 3–6, обрезано с ${requested}` : ''}${why ? ` · ${why}` : ''}`);
+          setBridgeMsg((prev: string) =>
+            prev
+              ? `${prev} · спец-блок ${wks} нед${truncated ? ` (просили ${requested})` : ''}`
+              : `🔗 Спец-блок → ББ-авто: ${wks} нед${truncated ? ` — конструктор держит 3–6, обрезано с ${requested}` : ''}${why ? ` · ${why}` : ''}`,
+          );
           setTimeout(() => setBridgeMsg(''), 5000);
         }
         // Слабые головки стимула — persist для будущих сборок и смены углов
         const heads = bbDiag.weakHeads;
         if (Array.isArray(heads) && heads.length) {
-          const clean = heads.map((h) => String(h).toLowerCase().trim()).filter(Boolean).slice(0, 2);
-          try { localStorage.setItem('he_bb_last_weak_heads', JSON.stringify(clean)); } catch {}
-          setBridgeMsg((prev: string) => prev ? `${prev} · головки ${clean.join(', ')}` : `🔗 Головки → ББ-авто: ${clean.join(', ')}`);
+          const clean = heads
+            .map((h) => String(h).toLowerCase().trim())
+            .filter(Boolean)
+            .slice(0, 2);
+          try {
+            localStorage.setItem('he_bb_last_weak_heads', JSON.stringify(clean));
+          } catch {}
+          setBridgeMsg((prev: string) =>
+            prev ? `${prev} · головки ${clean.join(', ')}` : `🔗 Головки → ББ-авто: ${clean.join(', ')}`,
+          );
           setTimeout(() => setBridgeMsg(''), 5000);
         }
         // PRO-2: L/R, готовность, флаги, штанга, поза, teen — только сохраняем, сборку не меняем
@@ -1743,10 +2586,18 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           const worst = bbDiag.lrVerdicts.filter((v) => v && (v.verdict === 'topup' || v.verdict === 'watch'))[0];
           if (worst) pro2parts.push(`L/R ${worst.group}: ${worst.text}`);
         }
-        if (bbDiag.readiness && typeof bbDiag.readiness === 'object' && (bbDiag.readiness as { level?: unknown }).level) {
+        if (
+          bbDiag.readiness &&
+          typeof bbDiag.readiness === 'object' &&
+          (bbDiag.readiness as { level?: unknown }).level
+        ) {
           pro2parts.push(`готовность ${(bbDiag.readiness as { level: string }).level}`);
         }
-        if (bbDiag.redFlags && typeof bbDiag.redFlags === 'object' && Array.isArray((bbDiag.redFlags as { items?: unknown }).items)) {
+        if (
+          bbDiag.redFlags &&
+          typeof bbDiag.redFlags === 'object' &&
+          Array.isArray((bbDiag.redFlags as { items?: unknown }).items)
+        ) {
           if ((bbDiag.redFlags as { blocked?: boolean }).blocked) pro2parts.push('⛔ флаги — только техника');
         }
         if (typeof bbDiag.teenNote === 'string' && bbDiag.teenNote) {
@@ -1756,47 +2607,59 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         // Решение — чистая decideBbOrthoIntake (прямой тест); здесь только сеттеры/персист/тост.
         // pauseOverhead/limitDeepSquat → mobilityRestrictions (живой фильтр пула);
         // Beighton closedChainOnly / teen → light + без отказных + повторы + раскрытия из пула + авто-делод.
-        const dec = decideBbOrthoIntake({ orthoGuards: (bbDiag as any).orthoGuards, teenNote: (bbDiag as any).teenNote }, loadStrategy);
+        const dec = decideBbOrthoIntake(
+          { orthoGuards: (bbDiag as any).orthoGuards, teenNote: (bbDiag as any).teenNote },
+          loadStrategy,
+        );
         if (dec.active) {
-            if (dec.mobAdd.length) {
-              setMobilityRestrictions((prev) => Array.from(new Set([...prev, ...dec.mobAdd])));
-              try { localStorage.setItem('he_bb_ortho_mobility', JSON.stringify(dec.mobAdd)); } catch {}
-              pro2parts.push(`🦴 орто-гарды: ${dec.mobAdd.join('+')} → фильтр пула`);
-            }
-            if (dec.light) setIntensityLevel('light');
-            if (dec.deload) setAutoDeload(true);
-            if (dec.techNone) setIntensityTech('none');
-            // Э4 teen hard ban: только standard-объём (никаких GVT/FST-памп-схем подростку)
-            if (dec.stdVolume && volumeScheme !== 'standard') {
-              setVolumeScheme('standard');
-              pro2parts.push('🧒 teen: только standard-объём');
-            }
-            if (dec.forceDouble) {
-              setLoadStrategy('double_progression');
-              try { userTouched.current.loadStrategy = true; } catch {}
-            }
-            if (dec.excludeRisky) {
-              const risky = riskyOpenChainIds(EXERCISE_CATALOG as any, 40);
-              if (risky.length) {
-                setBbExclEx((prev) => Array.from(new Set([...prev, ...risky])));
-                try { localStorage.setItem('he_bb_ortho_excluded', JSON.stringify(risky)); } catch {}
-              }
-              pro2parts.push(`🦴 Beighton+: light + без отказных + повторы + ${ruCount(risky.length, RU_REVEALS)} исключено`);
-            }
+          if (dec.mobAdd.length) {
+            setMobilityRestrictions((prev) => Array.from(new Set([...prev, ...dec.mobAdd])));
+            try {
+              localStorage.setItem('he_bb_ortho_mobility', JSON.stringify(dec.mobAdd));
+            } catch {}
+            pro2parts.push(`🦴 орто-гарды: ${dec.mobAdd.join('+')} → фильтр пула`);
           }
+          if (dec.light) setIntensityLevel('light');
+          if (dec.deload) setAutoDeload(true);
+          if (dec.techNone) setIntensityTech('none');
+          // Э4 teen hard ban: только standard-объём (никаких GVT/FST-памп-схем подростку)
+          if (dec.stdVolume && volumeScheme !== 'standard') {
+            setVolumeScheme('standard');
+            pro2parts.push('🧒 teen: только standard-объём');
+          }
+          if (dec.forceDouble) {
+            setLoadStrategy('double_progression');
+            try {
+              userTouched.current.loadStrategy = true;
+            } catch {}
+          }
+          if (dec.excludeRisky) {
+            const risky = riskyOpenChainIds(EXERCISE_CATALOG as any, 40);
+            if (risky.length) {
+              setBbExclEx((prev) => Array.from(new Set([...prev, ...risky])));
+              try {
+                localStorage.setItem('he_bb_ortho_excluded', JSON.stringify(risky));
+              } catch {}
+            }
+            pro2parts.push(
+              `🦴 Beighton+: light + без отказных + повторы + ${ruCount(risky.length, RU_REVEALS)} исключено`,
+            );
+          }
+        }
         if (Array.isArray(bbDiag.orthoFlags) && bbDiag.orthoFlags.length) {
-          if (typeof bbDiag.orthoSummary === 'string' && bbDiag.orthoSummary) pro2parts.push(`🦴 ${bbDiag.orthoSummary.slice(0, 80)}`);
+          if (typeof bbDiag.orthoSummary === 'string' && bbDiag.orthoSummary)
+            pro2parts.push(`🦴 ${bbDiag.orthoSummary.slice(0, 80)}`);
         }
         // Э3: мост без орто-полей снимает ранее отслеженные гарды (только свои id — чужое/своё юзера цело).
         // BB-D-19: снимаем ТОЛЬКО когда payload явно принёс орто-секцию. Иначе обычная
         // ББ-диагностика/интеллект (они орто-полей не шлют) молча стирали ограничения,
         // выставленные на орто-экране, — пользователь узнавал об этом постфактум.
-        const orthoPayloadPresent = !!bbDiag && (
-          (bbDiag as any).orthoGuards !== undefined
-          || (bbDiag as any).orthoFlags !== undefined
-          || (bbDiag as any).orthoSummary !== undefined
-          || (bbDiag as any).teenNote !== undefined
-        );
+        const orthoPayloadPresent =
+          !!bbDiag &&
+          ((bbDiag as any).orthoGuards !== undefined ||
+            (bbDiag as any).orthoFlags !== undefined ||
+            (bbDiag as any).orthoSummary !== undefined ||
+            (bbDiag as any).teenNote !== undefined);
         if (!dec.active && orthoPayloadPresent) {
           let cleaned = 0;
           try {
@@ -1830,7 +2693,8 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         }
         if (bbDiag.readinessAction && typeof bbDiag.readinessAction === 'object') {
           const ra = bbDiag.readinessAction as { level?: string; volumeMult?: number; rirShift?: number };
-          if (ra.level === 'red') pro2parts.push(`готовность red → вставка ×${ra.volumeMult ?? 0.75} RIR+${ra.rirShift ?? 1}`);
+          if (ra.level === 'red')
+            pro2parts.push(`готовность red → вставка ×${ra.volumeMult ?? 0.75} RIR+${ra.rirShift ?? 1}`);
         }
         // LEGACY-канал L/R (старый мост): новые payloads движения этих полей не несут
         // (их закрывает явная D1-чистка ниже); оставлено для чтения сохранённых payload'ов.
@@ -1838,46 +2702,74 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           const clean: Record<string, { side: 'left' | 'right'; sets: number }> = {};
           for (const [k, v] of Object.entries(bbDiag.lrTopUp as Record<string, any>)) {
             if (v && ((v as any).side === 'left' || (v as any).side === 'right')) {
-              clean[String(k)] = { side: (v as any).side, sets: Math.max(1, Math.min(3, Math.round(Number((v as any).sets) || 1))) };
+              clean[String(k)] = {
+                side: (v as any).side,
+                sets: Math.max(1, Math.min(3, Math.round(Number((v as any).sets) || 1))),
+              };
             }
           }
           setLrTopUp(clean);
-          try { localStorage.setItem('he_bb_lr_topup', JSON.stringify(clean)); } catch {}
-          const names = Object.entries(clean).map(([g, v]) => `${g}: ${v.side === 'left' ? 'левая' : 'правая'} +${v.sets}`).join(', ');
+          try {
+            localStorage.setItem('he_bb_lr_topup', JSON.stringify(clean));
+          } catch {}
+          const names = Object.entries(clean)
+            .map(([g, v]) => `${g}: ${v.side === 'left' ? 'левая' : 'правая'} +${v.sets}`)
+            .join(', ');
           if (names) pro2parts.push(`добивка слабой ${names} → в сборку`);
         } else if (bbDiag.lrTopUp && typeof bbDiag.lrTopUp === 'object') {
           // перекос закрыт — чистим добивку, чтобы не висела на сборках
           setLrTopUp({});
-          try { localStorage.removeItem('he_bb_lr_topup'); } catch {}
+          try {
+            localStorage.removeItem('he_bb_lr_topup');
+          } catch {}
         }
         if (typeof bbDiag.workingRange === 'string' && bbDiag.workingRange) {
           pro2parts.push('рабочий вес-ориентир');
         }
         // LEGACY-канал возврата (старый мост): returnAction/returnStage новыми payloads не шлются.
-        if (bbDiag.returnAction && typeof bbDiag.returnAction === 'object' && Number.isFinite((bbDiag.returnAction as any).volumeMult)) {
+        if (
+          bbDiag.returnAction &&
+          typeof bbDiag.returnAction === 'object' &&
+          Number.isFinite((bbDiag.returnAction as any).volumeMult)
+        ) {
           const ra2 = bbDiag.returnAction as { volumeMult: number; rirShift: number; bannedPatterns: string[] };
-          const clean2 = { volumeMult: Math.max(0, Math.min(1, Number(ra2.volumeMult))), rirShift: Math.max(0, Math.min(3, Math.round(Number(ra2.rirShift) || 0))), bannedPatterns: Array.isArray(ra2.bannedPatterns) ? ra2.bannedPatterns.map((x) => String(x)) : [] };
+          const clean2 = {
+            volumeMult: Math.max(0, Math.min(1, Number(ra2.volumeMult))),
+            rirShift: Math.max(0, Math.min(3, Math.round(Number(ra2.rirShift) || 0))),
+            bannedPatterns: Array.isArray(ra2.bannedPatterns) ? ra2.bannedPatterns.map((x) => String(x)) : [],
+          };
           setReturnAction(clean2);
-          try { localStorage.setItem('he_bb_return_action', JSON.stringify(clean2)); } catch {}
+          try {
+            localStorage.setItem('he_bb_return_action', JSON.stringify(clean2));
+          } catch {}
           if (clean2.volumeMult <= 0) pro2parts.push('↩ возврат: ступень 1 — только техника');
-          else if (clean2.volumeMult < 1) pro2parts.push(`↩ возврат: ступень 2 — ×${clean2.volumeMult} RIR+${clean2.rirShift}`);
+          else if (clean2.volumeMult < 1)
+            pro2parts.push(`↩ возврат: ступень 2 — ×${clean2.volumeMult} RIR+${clean2.rirShift}`);
         } else if (bbDiag.returnStage != null) {
           // ступень без флага — чистим возврат
           setReturnAction(null);
-          try { localStorage.removeItem('he_bb_return_action'); } catch {}
+          try {
+            localStorage.removeItem('he_bb_return_action');
+          } catch {}
         }
         // D1: движения ББ-диагностики — персист (инфо для будущих раундов/экспорта) + честная
         // строка в rationale УЖЕ собранного плана (паттерн labDelta: дедуп по строке; сеты/веса/
         // упражнения не трогаются — решение §9.2 «A-инфо / B-сборка»).
         if (diagExtras.persist.movementDriver) {
-          try { localStorage.setItem('he_bb_last_movement_driver', JSON.stringify(diagExtras.persist.movementDriver)); } catch {}
+          try {
+            localStorage.setItem('he_bb_last_movement_driver', JSON.stringify(diagExtras.persist.movementDriver));
+          } catch {}
         }
         if (diagExtras.persist.singleLeg) {
-          try { localStorage.setItem('he_bb_last_single_leg', JSON.stringify(diagExtras.persist.singleLeg)); } catch {}
+          try {
+            localStorage.setItem('he_bb_last_single_leg', JSON.stringify(diagExtras.persist.singleLeg));
+          } catch {}
         }
         // D1–D5: экстра движений (плечо/шарнир/YBT/замены) — инфо-персист для экспорта/будущих раундов.
         if (diagExtras.persist.movementExtra && Object.keys(diagExtras.persist.movementExtra).length) {
-          try { localStorage.setItem('he_bb_last_movement_extra', JSON.stringify(diagExtras.persist.movementExtra)); } catch {}
+          try {
+            localStorage.setItem('he_bb_last_movement_extra', JSON.stringify(diagExtras.persist.movementExtra));
+          } catch {}
         }
         if (diagExtras.bits.length) {
           const movementLine = `🧭 Скрининг движений: ${diagExtras.bits.join(' · ')}`;
@@ -1890,31 +2782,45 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
               if (rat.some((r) => r === movementLine)) return prev;
               return { ...prev, rationale: [...rat, movementLine] };
             });
-          } catch { /* план обновится при следующей сборке (build-time ветка) */ }
+          } catch {
+            /* план обновится при следующей сборке (build-time ветка) */
+          }
         }
         // D1: явная stale-чистка L/R-канала. Маркер канала — ключ lrVerdicts в payload
         // (BB-хаб шлёт всегда; WL/SM/Arm-хабы не шлют → их мосты ничего не сносят). Новый
         // мост движения lrTopUp/returnAction НЕ шлёт — без чистки старые значения висели бы на сборках.
-        const hasActiveLr = Array.isArray((bbDiag as any).lrVerdicts) && (bbDiag as any).lrVerdicts.some((v: any) => v && v.verdict && v.verdict !== 'ok');
+        const hasActiveLr =
+          Array.isArray((bbDiag as any).lrVerdicts) &&
+          (bbDiag as any).lrVerdicts.some((v: any) => v && v.verdict && v.verdict !== 'ok');
         if (diagExtras.clean.lrTopUp) {
           if (!hasActiveLr) {
             setLrTopUp({});
-            try { localStorage.removeItem('he_bb_lr_topup'); } catch {}
+            try {
+              localStorage.removeItem('he_bb_lr_topup');
+            } catch {}
             pro2parts.push('L/R-добивка снята — канал закрыт');
           }
         }
         if (diagExtras.clean.returnAction) {
           setReturnAction(null);
-          try { localStorage.removeItem('he_bb_return_action'); } catch {}
+          try {
+            localStorage.removeItem('he_bb_return_action');
+          } catch {}
           pro2parts.push('возврат снят — канал закрыт');
         }
         // 3.9: ранее неиспользуемые payload-поля диагностики сводим в одну строку моста —
         // ничего не приходит «в никуда» (payload↔потребитель 1:1, без плановых изменений).
         const diagBits: string[] = [...diagExtras.bits];
-        if (typeof bbDiag.bbDiagScore === 'number' && Number.isFinite(bbDiag.bbDiagScore)) diagBits.push(`скор ${Math.round(bbDiag.bbDiagScore)}`);
-        if (typeof bbDiag.bbDiagLevel === 'string' && bbDiag.bbDiagLevel) diagBits.push(`уровень ${bbDiag.bbDiagLevel}`);
-        if (typeof bbDiag.verification === 'number' && Number.isFinite(bbDiag.verification)) diagBits.push(`вериф ${Math.round(bbDiag.verification <= 1 ? bbDiag.verification * 100 : bbDiag.verification)}%`);
-        else if (typeof bbDiag.verification === 'string' && bbDiag.verification) diagBits.push(`вериф ${bbDiag.verification}`);
+        if (typeof bbDiag.bbDiagScore === 'number' && Number.isFinite(bbDiag.bbDiagScore))
+          diagBits.push(`скор ${Math.round(bbDiag.bbDiagScore)}`);
+        if (typeof bbDiag.bbDiagLevel === 'string' && bbDiag.bbDiagLevel)
+          diagBits.push(`уровень ${bbDiag.bbDiagLevel}`);
+        if (typeof bbDiag.verification === 'number' && Number.isFinite(bbDiag.verification))
+          diagBits.push(
+            `вериф ${Math.round(bbDiag.verification <= 1 ? bbDiag.verification * 100 : bbDiag.verification)}%`,
+          );
+        else if (typeof bbDiag.verification === 'string' && bbDiag.verification)
+          diagBits.push(`вериф ${bbDiag.verification}`);
         const symD = bbDiag.symmetry as { score?: number; asymPct?: number; verdict?: string } | null | undefined;
         if (symD && typeof symD === 'object') {
           if (Number.isFinite(symD.asymPct)) diagBits.push(`асимметрия ${Math.round(Number(symD.asymPct))}%`);
@@ -1927,17 +2833,23 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           else if (stD.verdict) diagBits.push(`стимул ${stD.verdict}`);
         }
         if (bbDiag.perMuscleAcwr && typeof bbDiag.perMuscleAcwr === 'object') {
-          const hot = Object.entries(bbDiag.perMuscleAcwr).find(([, v]) => v && (v.zone === 'dangerous' || v.zone === 'caution'));
+          const hot = Object.entries(bbDiag.perMuscleAcwr).find(
+            ([, v]) => v && (v.zone === 'dangerous' || v.zone === 'caution'),
+          );
           if (hot && hot[1]) diagBits.push(`ACWR ${hot[0]} ${Number(hot[1].ratio).toFixed(2)}`);
         }
         const ohsD = bbDiag.ohs as { totalScore?: number } | null | undefined;
-        if (ohsD && typeof ohsD === 'object' && Number.isFinite(ohsD.totalScore)) diagBits.push(`OHS ${Math.round(Number(ohsD.totalScore))}`);
+        if (ohsD && typeof ohsD === 'object' && Number.isFinite(ohsD.totalScore))
+          diagBits.push(`OHS ${Math.round(Number(ohsD.totalScore))}`);
         const vbtD = bbDiag.vbt as { lossPct?: number } | null | undefined;
-        if (vbtD && typeof vbtD === 'object' && Number.isFinite(vbtD.lossPct)) diagBits.push(`VBT −${Math.round(Number(vbtD.lossPct))}%`);
-        if (typeof bbDiag.sleepHours === 'number' && Number.isFinite(bbDiag.sleepHours)) diagBits.push(`сон ${bbDiag.sleepHours}ч`);
+        if (vbtD && typeof vbtD === 'object' && Number.isFinite(vbtD.lossPct))
+          diagBits.push(`VBT −${Math.round(Number(vbtD.lossPct))}%`);
+        if (typeof bbDiag.sleepHours === 'number' && Number.isFinite(bbDiag.sleepHours))
+          diagBits.push(`сон ${bbDiag.sleepHours}ч`);
         const labD = bbDiag.labDiagnosis as { summary?: unknown; type?: unknown } | null | undefined;
         if (labD && typeof labD === 'object') {
-          const s = typeof labD.summary === 'string' ? labD.summary : (typeof labD.type === 'string' ? labD.type : 'есть');
+          const s =
+            typeof labD.summary === 'string' ? labD.summary : typeof labD.type === 'string' ? labD.type : 'есть';
           diagBits.push(`лаб-диагноз: ${s}`);
         }
         const bpD = bbDiag.barPath as { type?: string } | null | undefined;
@@ -1955,7 +2867,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         if (typeof bbDiag.mmc === 'string' && bbDiag.mmc) diagBits.push('MMC-акцент');
         if (diagBits.length) pro2parts.push(`диагностика: ${diagBits.join(', ')}`);
         if (pro2parts.length) {
-          setBridgeMsg((prev: string) => prev ? `${prev} · ${pro2parts.join(' · ')}` : `🔗 Диагностика PRO-3: ${pro2parts.join(' · ')}`);
+          setBridgeMsg((prev: string) =>
+            prev ? `${prev} · ${pro2parts.join(' · ')}` : `🔗 Диагностика PRO-3: ${pro2parts.join(' · ')}`,
+          );
           setTimeout(() => setBridgeMsg(''), 5000);
         }
       } else if (payload.kind === 'pm' && payload.data) {
@@ -1968,14 +2882,22 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         if (typeof d.bench === 'number') patch.chest = d.bench;
         if (typeof d.dead === 'number') patch.hamstrings = d.dead;
         if (Object.keys(patch).length) {
-          setBbWorkMax(prev => ({ ...prev, ...patch }));
-          setBridgeMsg(`🔗 ПМ → ББ-авто: ${Object.entries(patch).map(([k, v]) => `${k} ${v}кг`).join(', ')}`);
+          setBbWorkMax((prev) => ({ ...prev, ...patch }));
+          setBridgeMsg(
+            `🔗 ПМ → ББ-авто: ${Object.entries(patch)
+              .map(([k, v]) => `${k} ${v}кг`)
+              .join(', ')}`,
+          );
           setTimeout(() => setBridgeMsg(''), 4000);
         }
       }
     };
     const unsub = subscribePlannerApply((p) => {
-      try { routeApply(p); } catch (e) { console.warn('[BB-auto] planner-bridge:', e); }
+      try {
+        routeApply(p);
+      } catch (e) {
+        console.warn('[BB-auto] planner-bridge:', e);
+      }
     });
     // Pending: payload, отправленный до монтирования ББ-авто (библиотека/кардио/хаб).
     // Берём только свежий (≤5 мин) и только ББ-релевантные kinds; после обработки — чистим,
@@ -1985,10 +2907,17 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       if (pending && Date.now() - (pending.ts ?? 0) < 5 * 60_000) {
         const isPl = pending.source === 'pl-auto';
         const kindOk = pending.kind === 'program' || pending.kind === 'weakpoints' || pending.kind === 'pm';
-        if (!isPl && kindOk) { routeApply(pending); clearPlannerApply(); }
+        if (!isPl && kindOk) {
+          routeApply(pending);
+          clearPlannerApply();
+        }
       }
-    } catch { /* ignore */ }
-    return () => { unsub(); };
+    } catch {
+      /* ignore */
+    }
+    return () => {
+      unsub();
+    };
   }, []);
 
   // Применение готовой программы из библиотеки (единственный путь: FullProgram → programToBBPlan faithful/adapt).
@@ -2004,8 +2933,13 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     setBbWeeks(program.durationWeeks);
     setBbLevel(program.level === 'beginner' ? 'beginner' : program.level === 'advanced' ? 'advanced' : 'intermediate');
     const goalMap: Record<string, string> = {
-      hypertrophy: 'mass', strength: 'strength_mass', bodybuilding: 'mass',
-      peaking: 'cut', powerlifting: 'strength_mass', athletic: 'mass', rehab: 'mass',
+      hypertrophy: 'mass',
+      strength: 'strength_mass',
+      bodybuilding: 'mass',
+      peaking: 'cut',
+      powerlifting: 'strength_mass',
+      athletic: 'mass',
+      rehab: 'mass',
     };
     setBbGoal(goalMap[program.goal] || 'mass');
     setBridgeMsg(`🔗 Программа загружена: ${program.name} (режим: библиотека, faithful + адаптация)`);
@@ -2022,11 +2956,22 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const hrv = linked.profile?.settings?.baselineHrvRatio ?? 1.0;
     const srpe = allSrpeSessions;
     const acwr = srpe.length >= 2 ? acuteChronicRatio(toDailyLoads(srpe)) : { ratio: 1.0, zone: 'optimal' as const };
-    const legacy = autoRegulate({ readiness: rec, acwr: { ratio: acwr.ratio, zone: acwr.zone }, fatigue: fat, hrvRatio: hrv, sleepScore: sleep, plannedTopSetPct: 0.8, plannedRIR: 2 });
+    const legacy = autoRegulate({
+      readiness: rec,
+      acwr: { ratio: acwr.ratio, zone: acwr.zone },
+      fatigue: fat,
+      hrvRatio: hrv,
+      sleepScore: sleep,
+      plannedTopSetPct: 0.8,
+      plannedRIR: 2,
+    });
     const lifestyle = linked.profile?.settings?.lifestyle;
     const readiness = assessReadiness({
       hrvMs: lifestyle?.morningHRV,
-      hrvBaseline: lifestyle?.morningHRV && lifestyle?.baselineHrvRatio ? lifestyle.morningHRV / lifestyle.baselineHrvRatio : undefined,
+      hrvBaseline:
+        lifestyle?.morningHRV && lifestyle?.baselineHrvRatio
+          ? lifestyle.morningHRV / lifestyle.baselineHrvRatio
+          : undefined,
       sleepHours: lifestyle?.sleepHours,
       stressLevel: lifestyle?.stressLevel,
       subjectiveReadiness: linked.readiness?.recovery ? linked.readiness.recovery / 10 : undefined,
@@ -2044,25 +2989,44 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     };
   }, [linked.readiness, linked.profile?.settings]);
 
-  const ranked = useMemo(() => rankBBSplits({
-    level: bbLevel,
-    // Ядро P3-1 (аудит 2026-11): стаж доезжает до капов сессии — раньше там было
-    // жёстко 0 лет, и опытный атлет видел ориентир новичка.
-    trainingYears: bbTrainingYears,
-    goal: bbGoal as any,
-    daysPerWeek: bbDays,
-    weakPoints: weakPoints.length > 0 ? weakPoints : undefined,
-    sex: linked.profile?.settings?.personal?.sex,
-    focusGroup: specTargets[0] || undefined,
-    donorMuscles: specBlocks.flatMap(b => b.donors),
-    specialization: specTargets.length > 0,
-    peds: effectivePeds,
-    pedDoses: effectivePedDoses,
-    equipment: bbEquipment,
-    injuries,
-    mobilityRestrictions,
-    preset: proPreset,
-  }), [bbLevel, bbTrainingYears, bbGoal, bbDays, weakPoints, specBlocks, specTargets, linked.profile?.settings?.personal?.sex, effectivePeds, effectivePedDoses, bbEquipment, injuries, mobilityRestrictions, proPreset]);
+  const ranked = useMemo(
+    () =>
+      rankBBSplits({
+        level: bbLevel,
+        // Ядро P3-1 (аудит 2026-11): стаж доезжает до капов сессии — раньше там было
+        // жёстко 0 лет, и опытный атлет видел ориентир новичка.
+        trainingYears: bbTrainingYears,
+        goal: bbGoal as any,
+        daysPerWeek: bbDays,
+        weakPoints: weakPoints.length > 0 ? weakPoints : undefined,
+        sex: linked.profile?.settings?.personal?.sex,
+        focusGroup: specTargets[0] || undefined,
+        donorMuscles: specBlocks.flatMap((b) => b.donors),
+        specialization: specTargets.length > 0,
+        peds: effectivePeds,
+        pedDoses: effectivePedDoses,
+        equipment: bbEquipment,
+        injuries,
+        mobilityRestrictions,
+        preset: proPreset,
+      }),
+    [
+      bbLevel,
+      bbTrainingYears,
+      bbGoal,
+      bbDays,
+      weakPoints,
+      specBlocks,
+      specTargets,
+      linked.profile?.settings?.personal?.sex,
+      effectivePeds,
+      effectivePedDoses,
+      bbEquipment,
+      injuries,
+      mobilityRestrictions,
+      proPreset,
+    ],
+  );
   const bestSplit = ranked[0];
   // Авто-синхронизация сплита (аудит 2026-09): раньше once-set `selectedSplitId`
   // навсегда «прилипал» — смена числа дней/уровня/фармы оставляла неподходящий
@@ -2088,22 +3052,63 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     splitSexRef.current = sex;
     const keyChanged = splitFitKeyRef.current !== '' && splitFitKeyRef.current !== key;
     splitFitKeyRef.current = key;
+    const isCustomSelected =
+      !!selectedSplitId &&
+      (selectedSplitId.startsWith('custom_') ||
+        selectedSplitId === customPattern?.id ||
+        loadCustomSplitPatterns().some((p) => p.id === selectedSplitId));
+    if (isCustomSelected) return;
     const hard = selectedSplitId
-      ? splitFitWarnings({ level: bbLevel, trainingYears: bbTrainingYears, goal: bbGoal as any, daysPerWeek: bbDays, peds: effectivePeds, pedDoses: effectivePedDoses, sex }, selectedSplitId)
+      ? splitFitWarnings(
+          {
+            level: bbLevel,
+            trainingYears: bbTrainingYears,
+            goal: bbGoal as any,
+            daysPerWeek: bbDays,
+            peds: effectivePeds,
+            pedDoses: effectivePedDoses,
+            sex,
+          },
+          selectedSplitId,
+        )
       : [];
     const shouldSync = !selectedSplitId || (!splitTouched.current ? keyChanged : hard.length > 0);
     if (shouldSync && selectedSplitId !== bestSplit.pattern.id) {
       setSelectedSplitId(bestSplit.pattern.id);
       if (selectedSplitId) flash(`🔄 Сплит обновлён под параметры: «${bestSplit.pattern.name}»`);
     }
-  }, [bestSplit, selectedSplitId, bbDays, bbLevel, bbTrainingYears, bbGoal, effectivePeds, effectivePedDoses, linked.profile?.settings?.personal?.sex]);
+  }, [
+    bestSplit,
+    selectedSplitId,
+    customPattern,
+    bbDays,
+    bbLevel,
+    bbTrainingYears,
+    bbGoal,
+    effectivePeds,
+    effectivePedDoses,
+    linked.profile?.settings?.personal?.sex,
+  ]);
 
   const allLandmarks = useMemo(() => getAllVolumeLandmarks(bbLevel), [bbLevel]);
   // Расчётный объём целей специализации для подсказки: цель = MAV × (1.0 + 0.1×зон)
   // (1 зона ×1.1, 2 зоны одной мышцы ×1.2 — как в движке). Остальные — MEV.
   const specVolumeSummary = useMemo(() => {
     if (specTargets.length === 0) return '';
-    const RU: Record<string, string> = { chest: 'Грудь', back: 'Спина', quads: 'Квадры', hamstrings: 'Бицепс бедра', shoulders: 'Плечи', biceps: 'Бицепс', triceps: 'Трицепс', calves: 'Икры', glutes: 'Ягодицы', abs: 'Пресс', traps: 'Трапеции', forearms: 'Предплечья' };
+    const RU: Record<string, string> = {
+      chest: 'Грудь',
+      back: 'Спина',
+      quads: 'Квадры',
+      hamstrings: 'Бицепс бедра',
+      shoulders: 'Плечи',
+      biceps: 'Бицепс',
+      triceps: 'Трицепс',
+      calves: 'Икры',
+      glutes: 'Ягодицы',
+      abs: 'Пресс',
+      traps: 'Трапеции',
+      forearms: 'Предплечья',
+    };
     const parts: string[] = [];
     const byRegion = new Map<string, string[]>();
     for (const t of specTargets) {
@@ -2117,9 +3122,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       if (!lm) continue;
       const mult = Math.min(1.3, 1.0 + 0.1 * zones.length);
       const label = RU[c] || c;
-      const zoneText = zones.length > 1
-        ? ` (${zones.length} зоны: ${zones.map(t => WEAK_GROUPS.find(([id]) => id === t)?.[1] || t).join(' + ')})`
-        : '';
+      const zoneText =
+        zones.length > 1
+          ? ` (${zones.length} зоны: ${zones.map((t) => WEAK_GROUPS.find(([id]) => id === t)?.[1] || t).join(' + ')})`
+          : '';
       parts.push(`${label} ≈${Math.round(lm.mav * mult)} сетов/нед${zoneText}`);
     }
     return parts.join(' · ');
@@ -2127,8 +3133,17 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   // Чип недоступен: достигнут лимит 2 целей ИЛИ конфликт региона
   // (shoulders + delt_mid нельзя; delt_mid + delt_rear можно).
   const specChipDisabled = (targets: string[], id: string, on: boolean) =>
-    !!on ? false : targets.length >= 2 || targets.some(t => isRegionConflict(t, id));
-  const pedAdapt = useMemo(() => adaptForPEDs(effectivePeds, Object.fromEntries(Object.entries(allLandmarks).map(([m, v]) => [m, v.mrv])), effectivePedDoses, courseIntensity), [effectivePeds, allLandmarks, effectivePedDoses, courseIntensity]);
+    !!on ? false : targets.length >= 2 || targets.some((t) => isRegionConflict(t, id));
+  const pedAdapt = useMemo(
+    () =>
+      adaptForPEDs(
+        effectivePeds,
+        Object.fromEntries(Object.entries(allLandmarks).map(([m, v]) => [m, v.mrv])),
+        effectivePedDoses,
+        effectiveCourseIntensity,
+      ),
+    [effectivePeds, allLandmarks, effectivePedDoses, effectiveCourseIntensity],
+  );
   // Аудит 2026-11 (BB-21): здесь считался «режим-множитель» (computeRegimeMrvMult),
   // но ни в карточке, ни в сборке он не использовался — мёртвый расчёт. Единственный
   // источник множителя: сам план (`mrvMultiplier`) либо `pedAdapt.combinedMrvMultiplier`
@@ -2139,32 +3154,36 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const srpe = allSrpeSessions;
       if (srpe.length < 2) return null;
       return acuteChronicRatio(toDailyLoads(srpe));
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, [builtPlan, allSrpeSessions]);
   // P0-12: единый расчёт SafetyScore для UI, всех 6 гейтов сохранения/запуска и TXT-отчёта
   // (раньше гейты передавали фейковый ACWR=1.0 и опускали сон/стресс/HRV/%жира/баланс → +20 баллов).
-  const computePlanSafety = useCallback((plan: BBPlan): PlanSafetyScore => {
-    const personal = linked.profile?.settings?.personal;
-    const lifestyle = linked.profile?.settings?.lifestyle;
-    return calculatePlanSafetyScore(plan, {
-      acwrRatio: acwrData?.ratio,
-      bodyFat: personal?.bodyFat,
-      hrvMs: lifestyle?.morningHRV,
-      sleepHours: lifestyle?.sleepHours,
-      stressLevel: lifestyle?.stressLevel,
-      injuryCount: injuries.length,
-      injuries,
-      mobilityRestrictions,
-      balanceReport: (plan as any).balanceReport || null,
-      weeklySessions: plan.weeks[0]?.sessions.length ?? 4,
-      goal: bbGoal,
-    });
-  }, [linked.profile, injuries, mobilityRestrictions, acwrData, bbGoal]);
+  const computePlanSafety = useCallback(
+    (plan: BBPlan): PlanSafetyScore => {
+      const personal = linked.profile?.settings?.personal;
+      const lifestyle = linked.profile?.settings?.lifestyle;
+      return calculatePlanSafetyScore(plan, {
+        acwrRatio: acwrData?.ratio,
+        bodyFat: personal?.bodyFat,
+        hrvMs: lifestyle?.morningHRV,
+        sleepHours: lifestyle?.sleepHours,
+        stressLevel: lifestyle?.stressLevel,
+        injuryCount: injuries.length,
+        injuries,
+        mobilityRestrictions,
+        balanceReport: (plan as any).balanceReport || null,
+        weeklySessions: plan.weeks[0]?.sessions.length ?? 4,
+        goal: bbGoal,
+      });
+    },
+    [linked.profile, injuries, mobilityRestrictions, acwrData, bbGoal],
+  );
   // Аудит 2026-10: mrvMultiplier был захардкожен 1 — на курсе (pedAdapt ×1.3-2.0)
   // шаг «План» показывал натуральные MRV-капы и ложные «перебор MRV», тогда как
   // сохранение варианта и таблица используют pedAdapt.combinedMrvMultiplier.
   // План несёт итоговый множитель (bb-builder:4821) — берём его.
-
 
   useEffect(() => {
     try {
@@ -2184,8 +3203,23 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         bbCycleId: selectedCycleId,
         trainingFocus: bbTrainingFocus,
       });
-    } catch { /* профиль недоступен — не роняем визард */ }
-  }, [bbWorkMax, weakPoints, effectivePeds, pedDoses, bbEquipment, injuries, mobilityRestrictions, courseIntensity, loadStrategy, planMode, selectedCycleId, bbTrainingFocus]);
+    } catch {
+      /* профиль недоступен — не роняем визард */
+    }
+  }, [
+    bbWorkMax,
+    weakPoints,
+    effectivePeds,
+    pedDoses,
+    bbEquipment,
+    injuries,
+    mobilityRestrictions,
+    courseIntensity,
+    loadStrategy,
+    planMode,
+    selectedCycleId,
+    bbTrainingFocus,
+  ]);
 
   // FIX-19: Авто-загрузка сохранённого плана при монтировании.
   // Аудит навигации 2026-11: раньше здесь стоял безусловный `setStep('plan')` —
@@ -2210,13 +3244,20 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         }
       } else {
         // APK-восстановление: если localStorage пуст на новом старте WebView — пробуем Directory.Data.
-        void loadNativeJsonBackup<{ plan?: BBPlan; date?: string; startDate?: string }>('bb-plan-saved-backup.json').then(bk => {
+        void loadNativeJsonBackup<{ plan?: BBPlan; date?: string; startDate?: string }>(
+          'bb-plan-saved-backup.json',
+        ).then((bk) => {
           if (!bk?.plan?.weeks?.length || builtPlanRef.current) return;
           setBuiltPlan(revalidateEditedPlan(bk.plan));
           if (bk.startDate && /^\d{4}-\d{2}-\d{2}$/.test(bk.startDate)) setStartDateInput(bk.startDate);
           try {
-            localStorage.setItem('he_bb_plan_saved', JSON.stringify({ plan: bk.plan, date: bk.date || new Date().toISOString() }));
-          } catch { /* ignore */ }
+            localStorage.setItem(
+              'he_bb_plan_saved',
+              JSON.stringify({ plan: bk.plan, date: bk.date || new Date().toISOString() }),
+            );
+          } catch {
+            /* ignore */
+          }
         });
       }
       // Контекст переданного блока читаем всегда: без плана он бесполезен, а
@@ -2230,7 +3271,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           // Позиция в конструкторе (пишется персистом ниже) — не состояние сборки.
           persistedStep = state.step;
           persistedWeek = state.bbWeekSel;
-          if (typeof state.selectedSplitId === 'string') setSelectedSplitId(state.selectedSplitId);
+          if (typeof state.selectedSplitId === 'string' && state.selectedSplitId) {
+            setSelectedSplitId(state.selectedSplitId);
+            splitTouched.current = true;
+          }
           if (Number.isFinite(state.bbDays)) setBbDays(Math.max(2, Math.min(7, Math.round(state.bbDays))));
           if (Number.isFinite(state.bbWeeks)) setBbWeeks(Math.max(1, Math.min(52, Math.round(state.bbWeeks))));
           if (typeof state.bbLevel === 'string') setBbLevel(state.bbLevel);
@@ -2256,7 +3300,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             for (const [k, v] of Object.entries(state.pedDoses)) {
               if (Number.isFinite(Number(v))) doses[String(k)] = Number(v);
             }
-            if (Object.keys(doses).length) setPedDoses(prev => ({ ...prev, ...doses }));
+            if (Object.keys(doses).length) setPedDoses((prev) => ({ ...prev, ...doses }));
           }
           if (typeof state.proPreset === 'string') setProPreset(state.proPreset);
           if (typeof state.autoRegOn === 'boolean') setAutoRegOn(state.autoRegOn);
@@ -2269,7 +3313,8 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           if (typeof state.bfrMode === 'boolean') setBfrMode(state.bfrMode);
           if (typeof state.blastCruiseEnabled === 'boolean') setBlastCruiseEnabled(state.blastCruiseEnabled);
           if (Number.isFinite(state.blastWeeks)) setBlastWeeks(Math.max(1, Math.min(52, Math.round(state.blastWeeks))));
-          if (Number.isFinite(state.cruiseWeeks)) setCruiseWeeks(Math.max(1, Math.min(52, Math.round(state.cruiseWeeks))));
+          if (Number.isFinite(state.cruiseWeeks))
+            setCruiseWeeks(Math.max(1, Math.min(52, Math.round(state.cruiseWeeks))));
           if (Number.isFinite(state.calorieSurplus)) setCalorieSurplus(Number(state.calorieSurplus));
           if (Number.isFinite(state.eccentricMult)) setEccentricMult(Number(state.eccentricMult));
           if (typeof state.rotationMode === 'string') setRotationMode(state.rotationMode as any);
@@ -2288,7 +3333,32 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           if (typeof state.platePreset === 'string') setPlatePreset(state.platePreset);
           if (Number.isFinite(state.targetBodyFat)) setTargetBodyFat(Number(state.targetBodyFat));
           if (Array.isArray(state.injuries)) setInjuries(state.injuries as any);
-          if (Array.isArray(state.mobilityRestrictions)) setMobilityRestrictions(state.mobilityRestrictions.map((x: any) => String(x)));
+          if (Array.isArray(state.mobilityRestrictions))
+            setMobilityRestrictions(state.mobilityRestrictions.map((x: any) => String(x)));
+          if (typeof state.tempoProfile === 'string') setTempoProfile(state.tempoProfile as TempoProfile);
+          if (typeof state.mesoTemplate === 'string') setMesoTemplate(state.mesoTemplate as any);
+          if (Number.isFinite(state.maxSessionMinutes))
+            setMaxSessionMinutes(Math.max(0, Math.round(Number(state.maxSessionMinutes))));
+          if (Number.isFinite(state.rehabWeekStart))
+            setRehabWeekStart(Math.max(1, Math.round(Number(state.rehabWeekStart))));
+          if (typeof state.manualPedPhase === 'string') setManualPedPhase(state.manualPedPhase as any);
+          if (
+            state.customPattern &&
+            typeof state.customPattern === 'object' &&
+            Array.isArray(state.customPattern.schedule)
+          ) {
+            setCustomPattern(state.customPattern as SplitPattern);
+            splitTouched.current = true;
+          }
+          if (typeof state.autoSyncCourse === 'boolean') setAutoSyncCourse(state.autoSyncCourse);
+          if (state.bbSource === 'cycle' || state.bbSource === 'program') setBbSource(state.bbSource);
+          if (typeof state.selectedProgramId === 'string') {
+            setSelectedProgramId(state.selectedProgramId);
+            const restoredProg = bbLibraryPrograms.find((pr) => pr.id === state.selectedProgramId);
+            if (restoredProg) setCustomProgram(restoredProg);
+          }
+          if (state.bbAdaptMode === 'faithful' || state.bbAdaptMode === 'adapt') setBbAdaptMode(state.bbAdaptMode);
+          if (state.planMode === 'generic_split' || state.planMode === 'programs') setPlanMode(state.planMode);
         }
       }
       // Позиция: hand-off годового плана открывает «План» переданного цикла
@@ -2299,7 +3369,17 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         setBbWeekSel(1);
         setStep('plan');
       } else {
-        setStep(resolveBbAutoOpenStep(persistedStep, { hasPlan, programMode: planMode === 'programs' }));
+        let effectiveProgramMode = planMode === 'programs';
+        try {
+          if (savedAutoState) {
+            const st = JSON.parse(savedAutoState);
+            if (st?.planMode === 'programs' || st?.planMode === 'generic_split')
+              effectiveProgramMode = st.planMode === 'programs';
+          }
+        } catch {
+          /* noop */
+        }
+        setStep(resolveBbAutoOpenStep(persistedStep, { hasPlan, programMode: effectiveProgramMode }));
         if (hasPlan) setBbWeekSel(clampBbWeek(persistedWeek, planWeeks));
       }
     } catch {}
@@ -2309,14 +3389,20 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   // ⚙️ Живой приём плана из «Сборки цикла» Годового планировщика (he-bb-plan-saved)
   /** Актуальная сборка для внешних событий (замыкание эффекта не видит свежий state). */
   const builtPlanRef = useRef<BBPlan | null>(builtPlan);
-  useEffect(() => { builtPlanRef.current = builtPlan; }, [builtPlan]);
+  useEffect(() => {
+    builtPlanRef.current = builtPlan;
+  }, [builtPlan]);
   /** Текущий шаг для обработчиков, подписанных один раз (иначе замыкание «залипает»). */
   const stepRef = useRef<Step>(step);
-  useEffect(() => { stepRef.current = step; }, [step]);
+  useEffect(() => {
+    stepRef.current = step;
+  }, [step]);
 
   // Сборка плана считается в воркере (see engines/bb/bb-build-async.ts) — греем
   // его при открытии конструктора, чтобы первое «Собрать» не платило за загрузку.
-  useEffect(() => { prewarmBBWorker(); }, []);
+  useEffect(() => {
+    prewarmBBWorker();
+  }, []);
 
   useEffect(() => {
     const onExternalPlan = (e: Event) => {
@@ -2335,9 +3421,13 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           try {
             const p = JSON.parse(localStorage.getItem('he_bb_plan_saved_prev') || 'null');
             prevPlan = p?.plan ? JSON.stringify(p.plan) : '';
-          } catch { /* noop */ }
+          } catch {
+            /* noop */
+          }
           if (prevPlan && cur !== prevPlan) {
-            setBridgeMsg('⚠ Диагностика вставила коррекции в сохранённый план; несохранённая сборка в конструкторе не тронута. Сохрани/пересобери — и посмотри план из хранилища.');
+            setBridgeMsg(
+              '⚠ Диагностика вставила коррекции в сохранённый план; несохранённая сборка в конструкторе не тронута. Сохрани/пересобери — и посмотри план из хранилища.',
+            );
             setTimeout(() => setBridgeMsg(''), 7000);
             return;
           }
@@ -2363,13 +3453,17 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           if (shouldFollowExternalPlan(stepRef.current)) {
             setStep('plan');
           } else {
-            setBridgeMsg(prefilled
-              ? '🏁 План блока загружен — пик-неделя предзаполнена в «🏁 Contest prep»'
-              : '🔄 План обновлён извне — шаг «4 План» покажет новую версию');
+            setBridgeMsg(
+              prefilled
+                ? '🏁 План блока загружен — пик-неделя предзаполнена в «🏁 Contest prep»'
+                : '🔄 План обновлён извне — шаг «4 План» покажет новую версию',
+            );
             setTimeout(() => setBridgeMsg(''), 6000);
           }
         }
-      } catch { /* ignore */ }
+      } catch {
+        /* ignore */
+      }
     };
     window.addEventListener('he-bb-plan-saved', onExternalPlan);
     return () => window.removeEventListener('he-bb-plan-saved', onExternalPlan);
@@ -2392,7 +3486,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       localStorage.removeItem('he_bb_plan_saved_ctx');
       const parsed = JSON.parse(raw);
       return parsed && typeof parsed === 'object' ? parsed : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   };
 
   /**
@@ -2423,8 +3519,8 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const out = finalizeBBPlan(edited, {
       reorder: false,
       phaseSafety: true,
-      methodology: bbMethodology,
-           level: bbLevel,
+      methodology: effectiveMethodology,
+      level: bbLevel,
       volumeGoal: bbVolGoal as any,
       equipment: edited.safetyConstraints?.equipment,
       excludedExercises: edited.safetyConstraints?.excludedExercises,
@@ -2440,7 +3536,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       controlledRotation: false,
       // Та же цель taper, что при сборке: гипертрофийные цели не режут финал.
       // План несёт goal на top-level (см. setBuiltPlan), иначе — состояние UI.
-      autoTaper: (String((edited as any).goal || bbGoal) === 'strength_mass'),
+      autoTaper: String((edited as any).goal || bbGoal) === 'strength_mass',
       maxWorkingSets: edited.maxWorkingSets,
       maxExercises: edited.maxExercises,
       gradedMuscles: edited.gradedMuscles,
@@ -2463,8 +3559,14 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const caps = (week as any).rampCap as Record<string, number> | undefined;
       if (!caps) continue;
       const wAny = week as any;
-      if (wAny.taperApplied === true || wAny.taper === true || wAny.peakWeek === true
-        || wAny.contestPhase || (typeof wAny.prepProtocol === 'string' && wAny.prepProtocol)) continue;
+      if (
+        wAny.taperApplied === true ||
+        wAny.taper === true ||
+        wAny.peakWeek === true ||
+        wAny.contestPhase ||
+        (typeof wAny.prepProtocol === 'string' && wAny.prepProtocol)
+      )
+        continue;
       enforceRampWeeklyCap(week.sessions, caps);
     }
     // Паритет с buildBBPlan (часть 3): снимки факта. Финализатор снимает
@@ -2483,7 +3585,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         excludedMuscles: out.safetyConstraints?.excludedMuscles,
         avoidAxialLoad: out.safetyConstraints?.avoidAxialLoad,
         checkOrder: true,
-        methodology: bbMethodology,
+        methodology: effectiveMethodology,
         specializationTargets: out.priorityMuscles,
         onCourse: bbOnCourse,
         maxWorkingSets: out.maxWorkingSets,
@@ -2500,25 +3602,30 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
 
   // deload/taper/peak/prep — не трогаем глобальными множителями: иначе
   // пользователь одним кликом ломает разгрузку или пиковую неделю.
-  const isProtectedBulkWeek = (w: any) => !!(w?.deload || w?.taper || w?.taperApplied || w?.peakWeek || w?.contestPhase || w?.prepProtocol);
+  const isProtectedBulkWeek = (w: any) =>
+    !!(w?.deload || w?.taper || w?.taperApplied || w?.peakWeek || w?.contestPhase || w?.prepProtocol);
 
   const adjustVolume = (mult: number) => {
     if (!effectivePlan) return;
     const w2 = structuredClone(effectivePlan.weeks);
     let skipped = 0;
     for (const w of w2) {
-      if (isProtectedBulkWeek(w)) { skipped += 1; continue; }
-      for (const s of w.sessions) for (const e of s.exercises) {
-        const next = Math.max(1, Math.round(e.sets * mult));
-        // Аудит 2026-11: sets менялся, workSets — нет → sets_mismatch в валидации
-        // и «пропавшие/лишние» подходы в плеере.
-        if (Array.isArray(e.workSets)) {
-          const tpl = e.workSets[e.workSets.length - 1] || { reps: e.repsRange?.[0] || 10, rir: e.rir, weight: 0 };
-          if (next < e.workSets.length) e.workSets = e.workSets.slice(0, next);
-          while (e.workSets.length < next) e.workSets.push({ ...tpl });
-        }
-        e.sets = next;
+      if (isProtectedBulkWeek(w)) {
+        skipped += 1;
+        continue;
       }
+      for (const s of w.sessions)
+        for (const e of s.exercises) {
+          const next = Math.max(1, Math.round(e.sets * mult));
+          // Аудит 2026-11: sets менялся, workSets — нет → sets_mismatch в валидации
+          // и «пропавшие/лишние» подходы в плеере.
+          if (Array.isArray(e.workSets)) {
+            const tpl = e.workSets[e.workSets.length - 1] || { reps: e.repsRange?.[0] || 10, rir: e.rir, weight: 0 };
+            if (next < e.workSets.length) e.workSets = e.workSets.slice(0, next);
+            while (e.workSets.length < next) e.workSets.push({ ...tpl });
+          }
+          e.sets = next;
+        }
     }
     setBuiltPlan(revalidateEditedPlan({ ...effectivePlan, weeks: w2 }));
     setExerciseEdits({});
@@ -2531,15 +3638,19 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const w2 = structuredClone(effectivePlan.weeks);
     let skipped = 0;
     for (const w of w2) {
-      if (isProtectedBulkWeek(w)) { skipped += 1; continue; }
-      for (const s of w.sessions) for (const e of s.exercises) {
-        // Аудит 2026-11: у упражнений, добавленных лабораторией, workSets отсутствовал
-        // → TypeError и падение всей сборки при «вес ×0.9».
-        if (!Array.isArray(e.workSets)) continue;
-        for (const ws of e.workSets) {
-          ws.weight = Math.round((Number(ws.weight) || 0) * mult * 10) / 10;
-        }
+      if (isProtectedBulkWeek(w)) {
+        skipped += 1;
+        continue;
       }
+      for (const s of w.sessions)
+        for (const e of s.exercises) {
+          // Аудит 2026-11: у упражнений, добавленных лабораторией, workSets отсутствовал
+          // → TypeError и падение всей сборки при «вес ×0.9».
+          if (!Array.isArray(e.workSets)) continue;
+          for (const ws of e.workSets) {
+            ws.weight = Math.round((Number(ws.weight) || 0) * mult * 10) / 10;
+          }
+        }
     }
     setBuiltPlan(revalidateEditedPlan({ ...effectivePlan, weeks: w2 }));
     setExerciseEdits({});
@@ -2549,15 +3660,15 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   };
 
   const bbCyclesList = useMemo(
-    () => getCyclesByDirection('bodybuilding').filter(c => !c.meta.id.startsWith('embed-')),
+    () => getCyclesByDirection('bodybuilding').filter((c) => !c.meta.id.startsWith('embed-')),
     [],
   );
 
   // BB-циклы как готовые программы (для выбора в "Программе")
   const bbCyclePrograms = useMemo(() => {
     return getCyclesByDirection('bodybuilding')
-      .filter(c => !c.meta.id.startsWith('embed-'))
-      .map(c => cycleTemplateToFullProgram(c));
+      .filter((c) => !c.meta.id.startsWith('embed-'))
+      .map((c) => cycleTemplateToFullProgram(c));
   }, []);
 
   // Все доступные программы для ББ-контекста:
@@ -2584,49 +3695,67 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     return out;
   }, [bbCyclePrograms, originalPrograms]);
 
-  const applyBbSubstitution = useCallback((newId: string) => {
-    if (!subTarget || !builtPlan) return;
-    const basePlan = applyEditsToPlan(builtPlan);
-    const rep = findCatalogExercise(newId) || getExerciseById(newId); if (!rep) { setSubTarget(null); return; }
-    const { dayIdx: si, exIdx: ei } = subTarget;
-    const wk = basePlan.weeks[bbWeekSel - 1];
-    if (!wk) { setSubTarget(null); return; }
-    const ses = wk.sessions[si];
-    if (!ses) { setSubTarget(null); return; }
-    const oldEx = ses.exercises[ei];
-    if (!oldEx) { setSubTarget(null); return; }
-    // Аудит 2026-11: вес считался от КОМПОЗИТНОЙ группы каталога (arms/legs/
-    // shoulders), которой нет в workMax → fallback 80 кг. Плюс muscle получал
-    // композитный ключ, ломая пер-мышечную атрибуцию.
-    const muscle = canonicalMuscleOf(rep, oldEx.muscle);
-    const rir = Math.max(0, Math.min(5, Number(oldEx.rir ?? 2)));
-    const weight = estimatedWeightFor(rep, bbWorkMax, rir) || Math.round(Number(oldEx.workSets?.[0]?.weight) || 0);
-    const reps = Number(oldEx.workSets?.[0]?.reps) || Number(oldEx.repsRange?.[0]) || 10;
-    const w2 = structuredClone(basePlan.weeks);
-    const targetSession = w2[bbWeekSel - 1].sessions[si];
-    // exerciseName — display-name (канон движка, bb-builder:2996); id давал второй
-    // ключ для того же движения в весах/калибровке/экспорте.
-    targetSession.exercises[ei] = {
-      ...oldEx,
-      name: rep.name,
-      exerciseName: exerciseKeyOf(rep),
-      muscle,
-      workSets: makeWorkSets(Number(oldEx.sets) || 3, {
-        reps, rir, weight,
-        tempo: oldEx.workSets?.[0]?.tempo || (oldEx as any).tempo,
-        restSeconds: oldEx.workSets?.[0]?.restSeconds || oldEx.restSeconds,
-      }),
-    };
-    setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w2 }));
-    // Структурная замена: удаляем правку только заменённого упражнения,
-    // правки остальных упражнений сохраняем.
-    setExerciseEdits(prev => {
-      const next = { ...prev };
-      delete next[`${wk.week}-${si}-${ei}`];
-      return next;
-    });
-    setSubTarget(null);
-  }, [subTarget, builtPlan, bbWeekSel, bbWorkMax, exerciseEdits]);
+  const applyBbSubstitution = useCallback(
+    (newId: string) => {
+      if (!subTarget || !builtPlan) return;
+      const basePlan = applyEditsToPlan(builtPlan);
+      const rep = findCatalogExercise(newId) || getExerciseById(newId);
+      if (!rep) {
+        setSubTarget(null);
+        return;
+      }
+      const { dayIdx: si, exIdx: ei } = subTarget;
+      const wk = basePlan.weeks[bbWeekSel - 1];
+      if (!wk) {
+        setSubTarget(null);
+        return;
+      }
+      const ses = wk.sessions[si];
+      if (!ses) {
+        setSubTarget(null);
+        return;
+      }
+      const oldEx = ses.exercises[ei];
+      if (!oldEx) {
+        setSubTarget(null);
+        return;
+      }
+      // Аудит 2026-11: вес считался от КОМПОЗИТНОЙ группы каталога (arms/legs/
+      // shoulders), которой нет в workMax → fallback 80 кг. Плюс muscle получал
+      // композитный ключ, ломая пер-мышечную атрибуцию.
+      const muscle = canonicalMuscleOf(rep, oldEx.muscle);
+      const rir = Math.max(0, Math.min(5, Number(oldEx.rir ?? 2)));
+      const weight = estimatedWeightFor(rep, bbWorkMax, rir) || Math.round(Number(oldEx.workSets?.[0]?.weight) || 0);
+      const reps = Number(oldEx.workSets?.[0]?.reps) || Number(oldEx.repsRange?.[0]) || 10;
+      const w2 = structuredClone(basePlan.weeks);
+      const targetSession = w2[bbWeekSel - 1].sessions[si];
+      // exerciseName — display-name (канон движка, bb-builder:2996); id давал второй
+      // ключ для того же движения в весах/калибровке/экспорте.
+      targetSession.exercises[ei] = {
+        ...oldEx,
+        name: rep.name,
+        exerciseName: exerciseKeyOf(rep),
+        muscle,
+        workSets: makeWorkSets(Number(oldEx.sets) || 3, {
+          reps,
+          rir,
+          weight,
+          tempo: oldEx.workSets?.[0]?.tempo || (oldEx as any).tempo,
+          restSeconds: oldEx.workSets?.[0]?.restSeconds || oldEx.restSeconds,
+        }),
+      };
+      setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w2 }));
+      // Структурная замена: удаляем правку только заменённого упражнения,
+      // правки остальных упражнений сохраняем.
+      setExerciseEdits((prev) => {
+        const next = { ...prev };
+        delete next[`${wk.week}-${si}-${ei}`];
+        return next;
+      });
+      setSubTarget(null);
+    },
+    [subTarget, builtPlan, bbWeekSel, bbWorkMax, exerciseEdits],
+  );
 
   // Сборка плана синхронная (200–1500 мс на слабых устройствах). Раньше
   // `setIsBuilding(true)` и сама сборка шли в одном тике — браузер не успевал
@@ -2636,7 +3765,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     if (buildingRef.current) return;
     // P1-25: проверяем валидность цели ДО сброса правок пользователя, иначе невалидный сплит/программа
     // стирали правки предыдущего плана без сообщения.
-    if (planMode !== 'programs' && !SPLIT_PATTERNS.some(p => p.id === selectedSplitId)) {
+    const resolvedCustomEarly =
+      customPattern?.id === selectedSplitId
+        ? customPattern
+        : loadCustomSplitPatterns().find((p) => p.id === selectedSplitId);
+    if (planMode !== 'programs' && !SPLIT_PATTERNS.some((p) => p.id === selectedSplitId) && !resolvedCustomEarly) {
       flash('Выберите сплит для сборки плана');
       return;
     }
@@ -2649,89 +3782,99 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     let plan: BBPlan;
 
     // AutoReg-пейлоад (для buildBBPlan → applyPostPhaseProcessing)
-    const autoRegPayload = (autoRegOn && autoRegResult) ? {
-      volumeMultiplier: autoRegResult.volumeMultiplier,
-      topSetPctMultiplier: autoRegResult.topSetPctMultiplier,
-      rirShift: autoRegResult.rirShift,
-      deload: autoRegResult.deload,
-    } : undefined;
+    const autoRegPayload =
+      autoRegOn && autoRegResult
+        ? {
+            volumeMultiplier: autoRegResult.volumeMultiplier,
+            topSetPctMultiplier: autoRegResult.topSetPctMultiplier,
+            rirShift: autoRegResult.rirShift,
+            deload: autoRegResult.deload,
+          }
+        : undefined;
     // Объёмный режим: high → цель MRV, капы те же от уровня (дефолт 24 с фармой — норма)
     const effectiveVolGoal = (trainingVolumeMode === 'high' ? 'mrv' : bbVolGoal) as any;
     // Профессиональная библиотека (именные системы): если пользователь не выбрал
     // схему/методику, берём дефолт из meta цикла (GVT/Gironda/FST-7/Mountain Dog) —
     // «показано = применяется». В generic-режиме meta не передаётся → прежнее поведение.
-    const libCycleMeta = (bbSource === 'cycle' && selectedCycleId) ? getCycleById(selectedCycleId)?.meta : undefined;
+    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
     const effectiveVolumeScheme = resolveEffectiveVolumeScheme(volumeScheme, trainingVolumeMode, libCycleMeta as any);
     const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
 
     try {
+      // P0-11 (аудит 2026-09): источник «📋 ПРОФ-цикл» раньше не собирался —
+      // селектор писал selectedCycleId, но plan шёл в «Выберите программу».
+      // Цикл конвертируется тем же cycleTemplateToFullProgram, что и в библиотеке,
+      // и собирается через проверенный programToBBPlan (faithful/adapt).
+      const cycleSourceProgram =
+        bbSource === 'cycle' && selectedCycleId
+          ? (() => {
+              const c = getCycleById(selectedCycleId);
+              return c ? cycleTemplateToFullProgram(c) : null;
+            })()
+          : null;
+      const effectiveProgram = bbSource === 'cycle' ? cycleSourceProgram : customProgram;
 
-    // P0-11 (аудит 2026-09): источник «📋 ПРОФ-цикл» раньше не собирался —
-    // селектор писал selectedCycleId, но plan шёл в «Выберите программу».
-    // Цикл конвертируется тем же cycleTemplateToFullProgram, что и в библиотеке,
-    // и собирается через проверенный programToBBPlan (faithful/adapt).
-    const cycleSourceProgram = (bbSource === 'cycle' && selectedCycleId)
-      ? (() => { const c = getCycleById(selectedCycleId); return c ? cycleTemplateToFullProgram(c) : null; })()
-      : null;
-    const effectiveProgram = bbSource === 'cycle' ? cycleSourceProgram : customProgram;
-
-    // BUG-FIX (выбор сплита): раньше ветка программы срабатывала и при
-    // `planMode==='generic_split'`, если оставался `customProgram` от прошлой
-    // сессии (`|| effectiveProgram`) — тогда выбор сплита игнорировался и
-    // собирался случайный/старый план. Программная ветка — ТОЛЬКО в режиме
-    // «Программы» (bbSource cycle/program внутри него).
-    if (planMode === 'programs') {
-      // Единственный путь: FullProgram → programToBBPlan (faithful / adapt)
-      if (effectiveProgram) {
-        plan = await programToBBPlanAsync(effectiveProgram, {
-          workMax: bbWorkMax,
-          weakPoints,
-          focusGroup: '',
-          specializationSchedule: buildSpecBlocks,
-          injuries,
-          intTechnique: (intensityTech as any) === 'auto' ? undefined : intensityTech,
-          autoDeload,
-          deloadType,
-          loadStrategy,
-          autoRegResult: autoRegPayload,
-          favoriteExercises: bbFavEx,
-          excludedExercises: bbExclEx,
-          avoidAxialLoad: avoidAxialLoadUi || prof.avoidAxialLoad || false,
-          fewerCompound,
-          allowStrengthLifts: allowStrengthLifts && bbGoal === 'strength_mass',
-          rotationMode,
-          abPatternRotation: abRotation,
-          intensityLevel,
-          equipment: bbEquipment,
-          peds: effectivePeds,
-           pedDoses: effectivePedDoses,
-           // Проход 17: явный «на курсе» из профиля сильнее списка (только без списка).
-           onCourse: explicitOnCourse,
-           courseIntensity,
+      // BUG-FIX (выбор сплита): раньше ветка программы срабатывала и при
+      // `planMode==='generic_split'`, если оставался `customProgram` от прошлой
+      // сессии (`|| effectiveProgram`) — тогда выбор сплита игнорировался и
+      // собирался случайный/старый план. Программная ветка — ТОЛЬКО в режиме
+      // «Программы» (bbSource cycle/program внутри него).
+      if (planMode === 'programs') {
+        // Единственный путь: FullProgram → programToBBPlan (faithful / adapt)
+        if (effectiveProgram) {
+          plan = await programToBBPlanAsync(effectiveProgram, {
+            workMax: bbWorkMax,
+            weakPoints,
+            focusGroup: '',
+            specializationSchedule: buildSpecBlocks,
+            injuries,
+            intTechnique: (intensityTech as any) === 'auto' ? undefined : intensityTech,
+            autoDeload,
+            deloadType,
+            loadStrategy,
+            autoRegResult: autoRegPayload,
+            favoriteExercises: bbFavEx,
+            excludedExercises: bbExclEx,
+            avoidAxialLoad: avoidAxialLoadUi || prof.avoidAxialLoad || false,
+            fewerCompound,
+            allowStrengthLifts: allowStrengthLifts && bbGoal === 'strength_mass',
+            rotationMode,
+            abPatternRotation: abRotation,
+            intensityLevel,
+            equipment: bbEquipment,
+            peds: effectivePeds,
+            pedDoses: effectivePedDoses,
+            // Проход 17: явный «на курсе» из профиля сильнее списка (только без списка).
+            onCourse: explicitOnCourse,
+            courseIntensity: effectiveCourseIntensity,
             level: bbLevel,
             trainingYears: bbTrainingYears,
             bodyweightCapability: prof.bodyweightCapability,
-           volumeGoal: effectiveVolGoal,
-           // G1: сценарий входа в мезоцикл (standard/preloaded/flat).
-           volumeRamp: bbVolumeRamp,
-           volumeWave: bbVolumeWave,
-           // M3 (§8.3): цель пользователя доезжает в program-путь (был тихий игнор:
-           // сушка/масса не влияли на объём циклового UI-пути — паритет с generic).
-           goal: bbGoal,
-           specialization: specializationMode,
+            volumeGoal: effectiveVolGoal,
+            // G1: сценарий входа в мезоцикл (standard/preloaded/flat).
+            volumeRamp: bbVolumeRamp,
+            volumeWave: bbVolumeWave,
+            // M3 (§8.3): цель пользователя доезжает в program-путь (был тихий игнор:
+            // сушка/масса не влияли на объём циклового UI-пути — паритет с generic).
+            goal: bbGoal,
+            specialization: specializationMode,
             mode: bbAdaptMode,
             methodology: effectiveMethodology,
             trainingFocus: bbTrainingFocus,
-             trainingVolumeMode: trainingVolumeMode as any,
-             sex: linked.profile?.settings?.personal?.sex,
-              bodyFat: linked.profile?.settings?.personal?.bodyFat,
-              leanMass: (linked.profile?.settings?.personal?.weight ?? 80) * (1 - (linked.profile?.settings?.personal?.bodyFat ?? 20) / 100),
-             hrvMs: linked.profile?.settings?.lifestyle?.morningHRV,
-             hrvBaseline: (linked.profile?.settings?.lifestyle as any)?.hrvBaseline ?? (linked.profile?.settings?.lifestyle as any)?.baselineHRV,
-             sleepHours: linked.profile?.settings?.lifestyle?.sleepHours,
-             stressLevel: linked.profile?.settings?.lifestyle?.stressLevel,
-             dupMode,
-             dupMuscles: dupMuscles.length ? dupMuscles : undefined,
+            trainingVolumeMode: trainingVolumeMode as any,
+            sex: linked.profile?.settings?.personal?.sex,
+            bodyFat: linked.profile?.settings?.personal?.bodyFat,
+            leanMass:
+              (linked.profile?.settings?.personal?.weight ?? 80) *
+              (1 - (linked.profile?.settings?.personal?.bodyFat ?? 20) / 100),
+            hrvMs: linked.profile?.settings?.lifestyle?.morningHRV,
+            hrvBaseline:
+              (linked.profile?.settings?.lifestyle as any)?.hrvBaseline ??
+              (linked.profile?.settings?.lifestyle as any)?.baselineHRV,
+            sleepHours: linked.profile?.settings?.lifestyle?.sleepHours,
+            stressLevel: linked.profile?.settings?.lifestyle?.stressLevel,
+            dupMode,
+            dupMuscles: dupMuscles.length ? dupMuscles : undefined,
             proteinPerKg: linked.profile?.settings?.nutrition?.proteinPerKg,
             calorieSurplus,
             eccentricMult,
@@ -2744,8 +3887,8 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             targetBodyFat,
             cycleDay,
             recoveryMultOverride: recoveryOverride ?? undefined,
-             planStartWeek: localIsoDate(),
-             supersetMode,
+            planStartWeek: planAnchorIso(),
+            supersetMode,
             volumeScheme: effectiveVolumeScheme,
             bfrMode,
             blastCruiseEnabled,
@@ -2753,7 +3896,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             cruiseWeeks,
             previousPlan: usePreviousPlan && savedPlans.length > 0 ? savedPlans[0].plan : undefined,
             wearable: wearableData,
-            availablePlates: platePreset === 'machine' ? undefined : (PLATE_SET_PRESETS.find(p => p.id === platePreset)?.plates ?? undefined),
+            availablePlates:
+              platePreset === 'machine'
+                ? undefined
+                : (PLATE_SET_PRESETS.find((p) => p.id === platePreset)?.plates ?? undefined),
             rehabMuscles: rehabMuscles.length ? rehabMuscles : undefined,
             dcMode,
             // Аудит 2026-11: паритет с generic — возраст/боль/крепатура в program-путь.
@@ -2769,546 +3915,697 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             mesoTemplate,
             maxSessionMinutes: maxSessionMinutes > 0 ? maxSessionMinutes : undefined,
             rehabWeekStart,
-            previousPlans: usePreviousPlan ? savedPlans.slice(0, 3).reverse().map(s => s.plan) : undefined,
-            cooldownHistory: usePreviousPlan && savedPlans[0]?.plan
-              ? (() => {
-                  const weeks = (savedPlans[0].plan as any).weeks;
-                  if (!Array.isArray(weeks) || weeks.length === 0) return undefined;
-                  const last = weeks[weeks.length - 1];
-                  return (last.sessions || []).flatMap((sess: any) =>
-                    (sess.exercises || []).map((e: any) => ({ exerciseName: e.name || e.exerciseName, pattern: e.movementPattern })),
-                  ).filter((x: any) => !!x.exerciseName);
-                })()
+            previousPlans: usePreviousPlan
+              ? savedPlans
+                  .slice(0, 3)
+                  .reverse()
+                  .map((s) => s.plan)
               : undefined,
+            cooldownHistory:
+              usePreviousPlan && savedPlans[0]?.plan
+                ? (() => {
+                    const weeks = (savedPlans[0].plan as any).weeks;
+                    if (!Array.isArray(weeks) || weeks.length === 0) return undefined;
+                    const last = weeks[weeks.length - 1];
+                    return (last.sessions || [])
+                      .flatMap((sess: any) =>
+                        (sess.exercises || []).map((e: any) => ({
+                          exerciseName: e.name || e.exerciseName,
+                          pattern: e.movementPattern,
+                        })),
+                      )
+                      .filter((x: any) => !!x.exerciseName);
+                  })()
+                : undefined,
             vbt: (() => {
-              const b = Number(vbtInput.best), l = Number(vbtInput.last);
+              const b = Number(vbtInput.best),
+                l = Number(vbtInput.last);
               if (!Number.isFinite(b) || !Number.isFinite(l) || b <= 0 || l <= 0) return undefined;
               return { lift: vbtInput.lift, bestVelocity: b, lastVelocity: l };
             })(),
-           });
+          });
           if (bbDays !== effectiveProgram.daysPerWeek) setBbDays(effectiveProgram.daysPerWeek);
-         if (bbWeeks !== effectiveProgram.durationWeeks) {
-           const clamped = Math.max(4, Math.min(24, Math.round(Number(effectiveProgram.durationWeeks) || 8)));
-           if (Number.isFinite(clamped)) setBbWeeks(clamped);
-         }
-      } else {
-        flash('Выберите цикл или программу из библиотеки');
-        setIsBuilding(false);
-        return;
-      }
-    } else {
-      const resolvedCustom = customPattern?.id === selectedSplitId
-        ? customPattern
-        : loadCustomSplitPatterns().find(p => p.id === selectedSplitId);
-      const pattern = SPLIT_PATTERNS.find(p => p.id === selectedSplitId) || resolvedCustom;
-      if (!pattern) return;
-        plan = await buildBBPlanAsync({
-          patternId: selectedSplitId,
-          customPattern: resolvedCustom,
-          mesoTemplate,
-          maxSessionMinutes: maxSessionMinutes > 0 ? maxSessionMinutes : undefined,
-          level: bbLevel, trainingYears: bbTrainingYears, goal: bbGoal as any, weeks: bbWeeks,
-          bodyweightCapability: prof.bodyweightCapability,
-          workMax: bbWorkMax, weakPoints, focusGroup: '', volumeGoal: effectiveVolGoal,
-          volumeRamp: bbVolumeRamp,
-          volumeWave: bbVolumeWave,
-          specialization: specializationMode,
-          specializationSchedule: buildSpecBlocks,
-         injuries,
-          planStartWeek: localIsoDate(),
-          favoriteExercises: bbFavEx,
-         excludedExercises: bbExclEx,
-         avoidAxialLoad: avoidAxialLoadUi || prof.avoidAxialLoad || false,
-          fewerCompound,
-          allowStrengthLifts: allowStrengthLifts && bbGoal === 'strength_mass',
-          rotationMode,
-          abPatternRotation: abRotation,
-          packingV2,
-          // VBT-вход (лучший/последний м/с) — режет объём/RIR по порогу потери (канон bb-vbt).
-          // Ранее поля вводились, но в сборку не попадали (жили только в локальной подсказке).
-          vbt: (() => {
-            const b = Number(vbtInput.best), l = Number(vbtInput.last);
-            if (!Number.isFinite(b) || !Number.isFinite(l) || b <= 0 || l <= 0) return undefined;
-            return { lift: vbtInput.lift, bestVelocity: b, lastVelocity: l };
-          })(),
-          intensityLevel,
-          intensityTechnique: (intensityTech as any) === 'auto' ? undefined : intensityTech,
-          tempoProfile,
-          rehabWeekStart,
-         autoDeload,
-         deloadType,
-         loadStrategy,
-         autoRegResult: autoRegPayload,
-          pedDoses: effectivePedDoses,
-          // Проход 17: классы препаратов — движок сам решает режим (пептиды MGF/IGF-1
-          // не получают курс-тир). Без списка билдер считал курсом любую дозу.
-          peds: effectivePeds,
-          onCourse: explicitOnCourse,
-          courseIntensity,
-          pedPhaseOverride,
-          dcMode,
-          equipment: bbEquipment,
-          bannedPatterns: returnAction?.bannedPatterns,
-         methodology: bbMethodology,
-         sex: linked.profile?.settings?.personal?.sex,
-         // P0-5: лабораторная коррекция MRV (Ф4.28: ручной оверрайд приоритетнее)
-         labMrvMultiplier: labMultOverride ?? labAdjust.mrvMultiplier,
-          labWarnings: labAdjust.warnings,
-          labIntensityNote: labAdjust.intensityNote,
-          trainingFocus: bbTrainingFocus,
-          recoveryMultOverride: recoveryOverride ?? undefined,
-          bodyFat: linked.profile?.settings?.personal?.bodyFat,
-          leanMass: (linked.profile?.settings?.personal?.weight ?? 80) * (1 - (linked.profile?.settings?.personal?.bodyFat ?? 20) / 100),
-          hrvMs: linked.profile?.settings?.lifestyle?.morningHRV,
-          hrvBaseline: (linked.profile?.settings?.lifestyle as any)?.hrvBaseline ?? (linked.profile?.settings?.lifestyle as any)?.baselineHRV,
-          sleepHours: linked.profile?.settings?.lifestyle?.sleepHours,
-          stressLevel: linked.profile?.settings?.lifestyle?.stressLevel,
-          proteinPerKg: linked.profile?.settings?.nutrition?.proteinPerKg,
-          calorieSurplus,
-          eccentricMult,
-          mobilityRestrictions,
-          // PRO: cross-mesocycle continuity — передаём последний сохранённый план
-          previousPlan: usePreviousPlan && savedPlans.length > 0 ? savedPlans[0].plan : undefined,
-          // P1-23: хронологический порядок (oldest → newest) для корректного расчёта tonnageProgression
-          previousPlans: usePreviousPlan ? savedPlans.slice(0, 3).reverse().map(s => s.plan) : undefined,
-          cooldownHistory: usePreviousPlan && savedPlans[0]?.plan
-            ? (() => {
-                const weeks = (savedPlans[0].plan as any).weeks;
-                if (!Array.isArray(weeks) || weeks.length === 0) return undefined;
-                const last = weeks[weeks.length - 1];
-                return (last.sessions || []).flatMap((sess: any) =>
-                  (sess.exercises || []).map((e: any) => ({ exerciseName: e.name || e.exerciseName, pattern: e.movementPattern })),
-                ).filter((x: any) => !!x.exerciseName);
-              })()
-            : undefined,
-          supersetMode,
-          volumeScheme: effectiveVolumeScheme,
-          // P3-3 ядра (аудит 2026-11): DUP накладывает сама сборка — до финального
-          // снимка, иначе `inputSnapshot.dupMode` оставался пустым и replan
-          // пересобирал остаток мезоцикла без выбранной методики.
-          dupMode,
-          dupMuscles: dupMuscles.length ? dupMuscles : undefined,
-          trainingVolumeMode,
-          bfrMode,
-          blastCruiseEnabled,
-          blastWeeks,
-          cruiseWeeks,
-          pedPhase: builderPedPhase,
-          estradiolPgMl: serumLabSignals.estradiolPgMl ?? undefined,
-          rehabMuscles: rehabMuscles.length ? rehabMuscles : undefined,
-          availablePlates: platePreset === 'machine' ? undefined : (PLATE_SET_PRESETS.find(p => p.id === platePreset)?.plates ?? undefined),
-          cycleDay,
-          wearable: wearableData,
-          targetBodyFat,
-          // Аудит 2026-11: возраст и боль/крепатура объявлены в BBBuilderInput,
-          // но UI их не передавал — masters-MRV и G5-срез не работали.
-          age: Number(linked.profile?.settings?.personal?.age) || undefined,
-          painLevel: bbPain.level ?? undefined,
-          painLocation: bbPain.location ?? undefined,
-          soreness010: bbPain.soreness010 ?? undefined,
-        }, pedAdapt);
-    }
-
-    // Шаг 2 («Фаза MGF/IGF1»): program-путь не звал
-    // recommendPEDMethodology/applyPEDMethodologyToPlan (они жили только в
-    // bb-builder) — оживляем PED-слой для режима источника (adapt): инсулиновое
-    // окно, MGF-акценты, peri-WO. Только пометки/rationale (объём не меняется);
-    // joint-guard-строка пропускается — program-путь axial-замены не делает.
-    if (planMode === 'programs' && bbAdaptMode === 'adapt' && effectivePeds.length > 0) {
-      try {
-        const wkPhases = (plan.weeks || []).map((w: any) => w?.phase);
-        const schemePhase: 'peaking' | 'intensification' | 'accumulation' = wkPhases.includes('peaking')
-          ? 'peaking' : wkPhases.includes('intensification') ? 'intensification' : 'accumulation';
-        const meth = recommendPEDMethodology({
-          peds: effectivePeds as any, pedDoses: effectivePedDoses, level: bbLevel, goal: bbGoal,
-          focus: bbTrainingFocus, targetMuscles: specTargets,
-          totalWeeks: bbWeeks, phaseOverride: pedPhaseOverride, phase: schemePhase,
-        });
-        plan = applyPEDMethodologyToPlan(plan, meth, { skipGuardNote: true });
-      } catch { /* PED-слой информационный — сборку не роняем */ }
-    }
-
-    if (bbAnnualMacrocycle) {
-      // BB-1 FIX: use applyMacrocycleToBBPlan for proper volume/RIR adjustments
-      // (compound×accessory multipliers, RIR ranges, accessory removal in contest_prep)
-      plan = applyMacrocycleToBBPlan(plan, bbAnnualMacrocycle);
-    }
-
-    // P1-2: DUP теперь применяется внутри buildBBPlan и programToBBPlan до финальных снимков
-    // и округления весов — внешний повторный вызов убран.
-    // Лаборатория ББ-диагностики: замены + предпочитаемые + PROF-коррекции выполнения (темп/ROM/техника) — поверх плана
-    // PRO-3 R2: L/R-добивка слабой стороны — поверх плана (унилатерально, слабая первой, ≤3 сетов, делод скип, сессия <10 упр)
-    // Аудит 2026-11 (BB-01): признак «поверх плана что-то вставили». Пере-финализация
-    // нужна ТОЛЬКО тогда — иначе чистовая сборка программ (faithful) не должна меняться.
-    let postPhaseInjected = false;
-    const hasReturnCut = !!(returnAction && Number.isFinite(returnAction.volumeMult) && returnAction.volumeMult < 1);
-    if (exerciseSwaps.length > 0 || preferredExerciseIds.length > 0 || executionCorrections.length > 0 || Object.keys(lrTopUp).length > 0 || hasReturnCut) {
-      postPhaseInjected = true;
-      const swaps = exerciseSwaps.slice();
-      // Лимит упражнений сессии — из движка (уровень/стаж/курс/объёмный режим), не хардкод 10
-      // (движок даёт 15-20 для advanced/enhanced — добивки больше не глохнут).
-      const maxExForInsert = (() => {
-        try {
-          return sessionLimitsFor({ peds: effectivePeds, volumeRegime: bbVolumeRegime, level: bbLevel as any, trainingYears: bbTrainingYears, trainingVolumeMode: trainingVolumeMode as any } as any).maxExercises;
-        } catch { return 10; }
-      })();
-      // Инвентарь плана: предпочтения/свопы обязаны его уважать, иначе финализация
-      // выдаст equipment_restriction_violation и предложит упражнение, которого нет.
-      const planEq: string[] = Array.isArray((plan as any).safetyConstraints?.equipment)
-        ? (plan as any).safetyConstraints!.equipment as string[]
-        : [];
-      const eqOk = (cat: any): boolean => {
-        if (!planEq.length) return true;
-        const eq = Array.isArray(cat?.equipment) ? cat.equipment : [String(cat?.equipment || '')];
-        if (!eq.length || !eq[0]) return true;
-        return eq.includes('bodyweight') || eq.some((x: string) => planEq.includes(x));
-      };
-      // AUDIT 2026-11 (BB-D-23): bannedPatterns (ступень возврата) хранились, но в
-      // сборку не попадали — предпочтение/своп мог вернуть запрещённый шаблон.
-      // profParts объявлен ниже — копим ранние пометки отдельно.
-      const earlyProfNotes: string[] = [];
-      const bannedRe = (Array.isArray(returnAction?.bannedPatterns) ? returnAction!.bannedPatterns : [])
-        .map((b: any) => String(b).toLowerCase().trim()).filter(Boolean);
-      const isBannedName = (n: string): boolean => bannedRe.length > 0 && bannedRe.some((b: string) => n.toLowerCase().includes(b));
-      // preferred как swap если упражнения нет в плане — добавим в первую неделю
-      for (const pid of preferredExerciseIds) {
-        const cat = findCatalogExercise(pid);
-        if (!cat || !eqOk(cat)) continue;
-        if (isBannedName(`${(cat as any).id || ''} ${(cat as any).name || ''}`)) {
-          earlyProfNotes.push(`↩ ${(cat as any).name}: запрещён ступенью возврата — не добавлен`);
-          continue;
-        }
-        // Сравниваем и id, и display-name: движок пишет exerciseName=name,
-        // а лаборатория присылает id — раньше это давало дубль упражнения.
-        const ids = [String(cat.id || '').toLowerCase(), String(cat.name || '').toLowerCase()].filter(Boolean);
-        const already = (plan.weeks || []).some((w: any) => (w.sessions || []).some((s: any) => (s.exercises || []).some((e: any) =>
-          ids.includes(String(e.exerciseName || e.id || '').toLowerCase()) || ids.includes(String(e.name || '').toLowerCase()))));
-        if (already) continue;
-        const targetMuscle = canonicalMuscleOf(cat);
-        const weight = estimatedWeightFor(cat, bbWorkMax, 2);
-        // найдём сессию где эта мышца primary — иначе первая
-        let targetSession: any = null;
-        for (const w of (plan.weeks || [])) {
-          for (const s of (w.sessions || [])) {
-            const has = (s.exercises || []).some((e: any) => String(e.muscle || '').toLowerCase() === targetMuscle);
-            if (has) { targetSession = s; break; }
+          if (bbWeeks !== effectiveProgram.durationWeeks) {
+            const clamped = Math.max(4, Math.min(24, Math.round(Number(effectiveProgram.durationWeeks) || 8)));
+            if (Number.isFinite(clamped)) setBbWeeks(clamped);
           }
-          if (targetSession) break;
-        }
-        if (!targetSession) targetSession = (plan.weeks?.[0] as any)?.sessions?.[0];
-        if (!targetSession || !Array.isArray(targetSession.exercises)) continue;
-        // Аудит 2026-11: push без workSets → пустые подходы в плеере и TypeError
-        // в авто-регуляции/замене. muscle — канон (arms/legs/shoulders не годятся).
-        const injected: any = {
-          muscle: targetMuscle,
-          name: cat.name,
-          exerciseName: exerciseKeyOf(cat),
-          role: 'accessory' as const,
-          sets: 3,
-          repsRange: [10, 12] as any,
-          rir: 2,
-          tempo: '3-1-1-0',
-          restSeconds: 90,
-          warmupSets: [],
-          workSets: makeWorkSets(3, { reps: 10, rir: 2, weight, tempo: '3-1-1-0', restSeconds: 90 }),
-        };
-        // заменим последний accessory чтобы не ломать объём, или добавим если ≤ лимита
-        const canAdd = targetSession.exercises.length < maxExForInsert;
-        if (canAdd) {
-          targetSession.exercises.push({ ...injected, comment: `🧬 Лаб: предпочтено ${cat.name} (SFR)` });
         } else {
-          const idx = targetSession.exercises.length - 1;
-          if (idx >= 1) targetSession.exercises[idx] = { ...injected, comment: `🧬 Лаб: замена на ${cat.name}` };
+          flash('Выберите цикл или программу из библиотеки');
+          setIsBuilding(false);
+          return;
+        }
+      } else {
+        const resolvedCustom =
+          customPattern?.id === selectedSplitId
+            ? customPattern
+            : loadCustomSplitPatterns().find((p) => p.id === selectedSplitId);
+        const pattern = SPLIT_PATTERNS.find((p) => p.id === selectedSplitId) || resolvedCustom;
+        if (!pattern) return;
+        plan = await buildBBPlanAsync(
+          {
+            patternId: selectedSplitId,
+            customPattern: resolvedCustom,
+            mesoTemplate,
+            maxSessionMinutes: maxSessionMinutes > 0 ? maxSessionMinutes : undefined,
+            level: bbLevel,
+            trainingYears: bbTrainingYears,
+            goal: bbGoal as any,
+            weeks: bbWeeks,
+            bodyweightCapability: prof.bodyweightCapability,
+            workMax: bbWorkMax,
+            weakPoints,
+            focusGroup: '',
+            volumeGoal: effectiveVolGoal,
+            volumeRamp: bbVolumeRamp,
+            volumeWave: bbVolumeWave,
+            specialization: specializationMode,
+            specializationSchedule: buildSpecBlocks,
+            injuries,
+            planStartWeek: planAnchorIso(),
+            favoriteExercises: bbFavEx,
+            excludedExercises: bbExclEx,
+            avoidAxialLoad: avoidAxialLoadUi || prof.avoidAxialLoad || false,
+            fewerCompound,
+            allowStrengthLifts: allowStrengthLifts && bbGoal === 'strength_mass',
+            rotationMode,
+            abPatternRotation: abRotation,
+            packingV2,
+            // VBT-вход (лучший/последний м/с) — режет объём/RIR по порогу потери (канон bb-vbt).
+            // Ранее поля вводились, но в сборку не попадали (жили только в локальной подсказке).
+            vbt: (() => {
+              const b = Number(vbtInput.best),
+                l = Number(vbtInput.last);
+              if (!Number.isFinite(b) || !Number.isFinite(l) || b <= 0 || l <= 0) return undefined;
+              return { lift: vbtInput.lift, bestVelocity: b, lastVelocity: l };
+            })(),
+            intensityLevel,
+            intensityTechnique: (intensityTech as any) === 'auto' ? undefined : intensityTech,
+            tempoProfile,
+            rehabWeekStart,
+            autoDeload,
+            deloadType,
+            loadStrategy,
+            autoRegResult: autoRegPayload,
+            pedDoses: effectivePedDoses,
+            // Проход 17: классы препаратов — движок сам решает режим (пептиды MGF/IGF-1
+            // не получают курс-тир). Без списка билдер считал курсом любую дозу.
+            peds: effectivePeds,
+            onCourse: explicitOnCourse,
+            courseIntensity: effectiveCourseIntensity,
+            pedPhaseOverride,
+            dcMode,
+            equipment: bbEquipment,
+            bannedPatterns: returnAction?.bannedPatterns,
+            methodology: effectiveMethodology,
+            sex: linked.profile?.settings?.personal?.sex,
+            // P0-5: лабораторная коррекция MRV (Ф4.28: ручной оверрайд приоритетнее)
+            labMrvMultiplier: labMultOverride ?? labAdjust.mrvMultiplier,
+            labWarnings: labAdjust.warnings,
+            labIntensityNote: labAdjust.intensityNote,
+            trainingFocus: bbTrainingFocus,
+            recoveryMultOverride: recoveryOverride ?? undefined,
+            bodyFat: linked.profile?.settings?.personal?.bodyFat,
+            leanMass:
+              (linked.profile?.settings?.personal?.weight ?? 80) *
+              (1 - (linked.profile?.settings?.personal?.bodyFat ?? 20) / 100),
+            hrvMs: linked.profile?.settings?.lifestyle?.morningHRV,
+            hrvBaseline:
+              (linked.profile?.settings?.lifestyle as any)?.hrvBaseline ??
+              (linked.profile?.settings?.lifestyle as any)?.baselineHRV,
+            sleepHours: linked.profile?.settings?.lifestyle?.sleepHours,
+            stressLevel: linked.profile?.settings?.lifestyle?.stressLevel,
+            proteinPerKg: linked.profile?.settings?.nutrition?.proteinPerKg,
+            calorieSurplus,
+            eccentricMult,
+            mobilityRestrictions,
+            // PRO: cross-mesocycle continuity — передаём последний сохранённый план
+            previousPlan: usePreviousPlan && savedPlans.length > 0 ? savedPlans[0].plan : undefined,
+            // P1-23: хронологический порядок (oldest → newest) для корректного расчёта tonnageProgression
+            previousPlans: usePreviousPlan
+              ? savedPlans
+                  .slice(0, 3)
+                  .reverse()
+                  .map((s) => s.plan)
+              : undefined,
+            cooldownHistory:
+              usePreviousPlan && savedPlans[0]?.plan
+                ? (() => {
+                    const weeks = (savedPlans[0].plan as any).weeks;
+                    if (!Array.isArray(weeks) || weeks.length === 0) return undefined;
+                    const last = weeks[weeks.length - 1];
+                    return (last.sessions || [])
+                      .flatMap((sess: any) =>
+                        (sess.exercises || []).map((e: any) => ({
+                          exerciseName: e.name || e.exerciseName,
+                          pattern: e.movementPattern,
+                        })),
+                      )
+                      .filter((x: any) => !!x.exerciseName);
+                  })()
+                : undefined,
+            supersetMode,
+            volumeScheme: effectiveVolumeScheme,
+            // P3-3 ядра (аудит 2026-11): DUP накладывает сама сборка — до финального
+            // снимка, иначе `inputSnapshot.dupMode` оставался пустым и replan
+            // пересобирал остаток мезоцикла без выбранной методики.
+            dupMode,
+            dupMuscles: dupMuscles.length ? dupMuscles : undefined,
+            trainingVolumeMode,
+            bfrMode,
+            blastCruiseEnabled,
+            blastWeeks,
+            cruiseWeeks,
+            pedPhase: builderPedPhase,
+            estradiolPgMl: serumLabSignals.estradiolPgMl ?? undefined,
+            rehabMuscles: rehabMuscles.length ? rehabMuscles : undefined,
+            availablePlates:
+              platePreset === 'machine'
+                ? undefined
+                : (PLATE_SET_PRESETS.find((p) => p.id === platePreset)?.plates ?? undefined),
+            cycleDay,
+            wearable: wearableData,
+            targetBodyFat,
+            // Аудит 2026-11: возраст и боль/крепатура объявлены в BBBuilderInput,
+            // но UI их не передавал — masters-MRV и G5-срез не работали.
+            age: Number(linked.profile?.settings?.personal?.age) || undefined,
+            painLevel: bbPain.level ?? undefined,
+            painLocation: bbPain.location ?? undefined,
+            soreness010: bbPain.soreness010 ?? undefined,
+          },
+          pedAdapt,
+        );
+      }
+
+      // Шаг 2 («Фаза MGF/IGF1»): program-путь не звал
+      // recommendPEDMethodology/applyPEDMethodologyToPlan (они жили только в
+      // bb-builder) — оживляем PED-слой для режима источника (adapt): инсулиновое
+      // окно, MGF-акценты, peri-WO. Только пометки/rationale (объём не меняется);
+      // joint-guard-строка пропускается — program-путь axial-замены не делает.
+      if (planMode === 'programs' && bbAdaptMode === 'adapt' && effectivePeds.length > 0) {
+        try {
+          const wkPhases = (plan.weeks || []).map((w: any) => w?.phase);
+          const schemePhase: 'peaking' | 'intensification' | 'accumulation' = wkPhases.includes('peaking')
+            ? 'peaking'
+            : wkPhases.includes('intensification')
+              ? 'intensification'
+              : 'accumulation';
+          const meth = recommendPEDMethodology({
+            peds: effectivePeds as any,
+            pedDoses: effectivePedDoses,
+            level: bbLevel,
+            goal: bbGoal,
+            focus: bbTrainingFocus,
+            targetMuscles: specTargets,
+            totalWeeks: bbWeeks,
+            phaseOverride: pedPhaseOverride,
+            phase: schemePhase,
+          });
+          plan = applyPEDMethodologyToPlan(plan, meth, { skipGuardNote: true });
+        } catch {
+          /* PED-слой информационный — сборку не роняем */
         }
       }
-      for (const sw of swaps) {
-        const oldLow = String(sw.oldId).toLowerCase();
-        const newCat = findCatalogExercise(sw.newId);
-        if (!newCat || !eqOk(newCat)) continue;
-        if (isBannedName(`${sw.newId} ${(newCat as any).name || ''}`)) {
-          earlyProfNotes.push(`↩ ${(newCat as any).name}: запрещён ступенью возврата — замена не сделана`);
-          continue;
-        }
-        // Снаряд заменяемого упражнения — для пересчёта веса (штанга→гантели и т.п.).
-        const oldCat = findCatalogExercise(sw.oldId);
-        const ratio = oldCat
-          ? loadRatioBetween(String((oldCat as any).equipment || ''), String((newCat as any).equipment || ''))
-          : 1;
-        const newMuscle = canonicalMuscleOf(newCat);
-        for (const w of (plan.weeks || [])) {
-          for (const s of (w.sessions || [])) {
-            for (let ei = 0; ei < (s.exercises || []).length; ei++) {
-              const ex: any = s.exercises[ei];
-              const cur = String(ex.exerciseName || ex.id || '').toLowerCase();
-              const curName = String(ex.name || '').toLowerCase();
-              if (cur !== oldLow && curName !== oldLow) continue;
-              const sets = Math.max(1, Number(ex.sets) || 3);
-              const reps = Number(ex.workSets?.[0]?.reps) || Number(ex.repsRange?.[0]) || 10;
-              const rir = Math.max(0, Math.min(5, Number(ex.rir ?? 2)));
-              const baseWeight = Number(ex.workSets?.[0]?.weight) || estimatedWeightFor(newCat, bbWorkMax, rir);
-              const weight = Math.round(baseWeight * ratio * 10) / 10;
-              s.exercises[ei] = {
-                ...ex,
-                muscle: newMuscle,
-                name: newCat.name,
-                exerciseName: exerciseKeyOf(newCat),
-                sets,
-                // Синхронизируем workSets с новым числом сетов (раньше их число
-                // оставалось от старого упражнения → sets_mismatch).
-                workSets: makeWorkSets(sets, {
-                  reps, rir, weight,
-                  tempo: newCat.stretchPhase ? '3-1-1-0' : (ex.workSets?.[0]?.tempo || ex.tempo),
-                  restSeconds: ex.workSets?.[0]?.restSeconds || ex.restSeconds,
-                }),
-                comment: `🧬 Лаб: ${ex.name || oldLow} → ${newCat.name} (коррекция)`,
-              };
+
+      if (bbAnnualMacrocycle) {
+        // BB-1 FIX: use applyMacrocycleToBBPlan for proper volume/RIR adjustments
+        // (compound×accessory multipliers, RIR ranges, accessory removal in contest_prep)
+        plan = applyMacrocycleToBBPlan(plan, bbAnnualMacrocycle);
+      }
+
+      // P1-2: DUP теперь применяется внутри buildBBPlan и programToBBPlan до финальных снимков
+      // и округления весов — внешний повторный вызов убран.
+      // Лаборатория ББ-диагностики: замены + предпочитаемые + PROF-коррекции выполнения (темп/ROM/техника) — поверх плана
+      // PRO-3 R2: L/R-добивка слабой стороны — поверх плана (унилатерально, слабая первой, ≤3 сетов, делод скип, сессия <10 упр)
+      // Аудит 2026-11 (BB-01): признак «поверх плана что-то вставили». Пере-финализация
+      // нужна ТОЛЬКО тогда — иначе чистовая сборка программ (faithful) не должна меняться.
+      let postPhaseInjected = false;
+      const hasReturnCut = !!(returnAction && Number.isFinite(returnAction.volumeMult) && returnAction.volumeMult < 1);
+      if (
+        exerciseSwaps.length > 0 ||
+        preferredExerciseIds.length > 0 ||
+        executionCorrections.length > 0 ||
+        Object.keys(lrTopUp).length > 0 ||
+        hasReturnCut
+      ) {
+        postPhaseInjected = true;
+        const swaps = exerciseSwaps.slice();
+        // Лимит упражнений сессии — из движка (уровень/стаж/курс/объёмный режим), не хардкод 10
+        // (движок даёт 15-20 для advanced/enhanced — добивки больше не глохнут).
+        const maxExForInsert = (() => {
+          try {
+            return sessionLimitsFor({
+              peds: effectivePeds,
+              volumeRegime: bbVolumeRegime,
+              level: bbLevel as any,
+              trainingYears: bbTrainingYears,
+              trainingVolumeMode: trainingVolumeMode as any,
+            } as any).maxExercises;
+          } catch {
+            return 10;
+          }
+        })();
+        // Инвентарь плана: предпочтения/свопы обязаны его уважать, иначе финализация
+        // выдаст equipment_restriction_violation и предложит упражнение, которого нет.
+        const planEq: string[] = Array.isArray((plan as any).safetyConstraints?.equipment)
+          ? ((plan as any).safetyConstraints!.equipment as string[])
+          : [];
+        const eqOk = (cat: any): boolean => {
+          if (!planEq.length) return true;
+          const eq = Array.isArray(cat?.equipment) ? cat.equipment : [String(cat?.equipment || '')];
+          if (!eq.length || !eq[0]) return true;
+          return eq.includes('bodyweight') || eq.some((x: string) => planEq.includes(x));
+        };
+        // AUDIT 2026-11 (BB-D-23): bannedPatterns (ступень возврата) хранились, но в
+        // сборку не попадали — предпочтение/своп мог вернуть запрещённый шаблон.
+        // profParts объявлен ниже — копим ранние пометки отдельно.
+        const earlyProfNotes: string[] = [];
+        const bannedRe = (Array.isArray(returnAction?.bannedPatterns) ? returnAction!.bannedPatterns : [])
+          .map((b: any) => String(b).toLowerCase().trim())
+          .filter(Boolean);
+        const isBannedName = (n: string): boolean =>
+          bannedRe.length > 0 && bannedRe.some((b: string) => n.toLowerCase().includes(b));
+        // preferred как swap если упражнения нет в плане — добавим в первую неделю
+        for (const pid of preferredExerciseIds) {
+          const cat = findCatalogExercise(pid);
+          if (!cat || !eqOk(cat)) continue;
+          if (isBannedName(`${(cat as any).id || ''} ${(cat as any).name || ''}`)) {
+            earlyProfNotes.push(`↩ ${(cat as any).name}: запрещён ступенью возврата — не добавлен`);
+            continue;
+          }
+          // Сравниваем и id, и display-name: движок пишет exerciseName=name,
+          // а лаборатория присылает id — раньше это давало дубль упражнения.
+          const ids = [String(cat.id || '').toLowerCase(), String(cat.name || '').toLowerCase()].filter(Boolean);
+          const already = (plan.weeks || []).some((w: any) =>
+            (w.sessions || []).some((s: any) =>
+              (s.exercises || []).some(
+                (e: any) =>
+                  ids.includes(String(e.exerciseName || e.id || '').toLowerCase()) ||
+                  ids.includes(String(e.name || '').toLowerCase()),
+              ),
+            ),
+          );
+          if (already) continue;
+          const targetMuscle = canonicalMuscleOf(cat);
+          const weight = estimatedWeightFor(cat, bbWorkMax, 2);
+          // найдём сессию где эта мышца primary — иначе первая
+          let targetSession: any = null;
+          for (const w of plan.weeks || []) {
+            for (const s of w.sessions || []) {
+              const has = (s.exercises || []).some((e: any) => String(e.muscle || '').toLowerCase() === targetMuscle);
+              if (has) {
+                targetSession = s;
+                break;
+              }
             }
+            if (targetSession) break;
+          }
+          if (!targetSession) targetSession = (plan.weeks?.[0] as any)?.sessions?.[0];
+          if (!targetSession || !Array.isArray(targetSession.exercises)) continue;
+          // Аудит 2026-11: push без workSets → пустые подходы в плеере и TypeError
+          // в авто-регуляции/замене. muscle — канон (arms/legs/shoulders не годятся).
+          const injected: any = {
+            muscle: targetMuscle,
+            name: cat.name,
+            exerciseName: exerciseKeyOf(cat),
+            role: 'accessory' as const,
+            sets: 3,
+            repsRange: [10, 12] as any,
+            rir: 2,
+            tempo: '3-1-1-0',
+            restSeconds: 90,
+            warmupSets: [],
+            workSets: makeWorkSets(3, { reps: 10, rir: 2, weight, tempo: '3-1-1-0', restSeconds: 90 }),
+          };
+          // заменим последний accessory чтобы не ломать объём, или добавим если ≤ лимита
+          const canAdd = targetSession.exercises.length < maxExForInsert;
+          if (canAdd) {
+            targetSession.exercises.push({ ...injected, comment: `🧬 Лаб: предпочтено ${cat.name} (SFR)` });
+          } else {
+            const idx = targetSession.exercises.length - 1;
+            if (idx >= 1) targetSession.exercises[idx] = { ...injected, comment: `🧬 Лаб: замена на ${cat.name}` };
           }
         }
-      }
-      // PROF-коррекции выполнения (темп/ROM/техника) — 3.10: гейт по targetId/targetName,
-      // иначе правка выбранного упражнения меняла ВСЕ упражнения всех недель.
-      applyExecutionCorrections(plan, executionCorrections as ExecutionCorrection[]);
-      const profParts: string[] = [...earlyProfNotes];
-      // S3: возврат — главный план тоже режется (ступень 2 ×0.5, ступень 1 = только техника)
-      if (returnAction && Number.isFinite(returnAction.volumeMult) && returnAction.volumeMult < 1) {
-        const mult = Math.max(0, Math.min(1, returnAction.volumeMult));
-        const rirAdd = Math.max(0, Math.min(3, Math.round(returnAction.rirShift || 0)));
-        for (const w of (plan.weeks || []) as any[]) {
-          if (w.deload) continue;
-          for (const s of w.sessions as any[]) {
-            for (const ex of s.exercises as any[]) {
-              if (mult === 0) {
-                // Ступень 1: 1 подход = техника, НЕ силовой объём (так и подписано).
-                ex.sets = 1;
-                if (Array.isArray(ex.workSets) && ex.workSets.length > 1) ex.workSets = ex.workSets.slice(0, 1);
-                ex.rir = Math.min(5, (ex.rir || 2) + rirAdd + 2);
-                ex.comment = `${ex.comment ? ex.comment + ' · ' : ''}↩ возврат: техника (1 подход, не силовой объём)`;
-              } else {
-                const ns = Math.max(1, Math.round(ex.sets * mult));
-                if (ns !== ex.sets) {
-                  if (Array.isArray(ex.workSets)) {
-                    if (ns < ex.workSets.length) ex.workSets = ex.workSets.slice(0, ns);
-                    else if (ns > ex.workSets.length) {
-                      const tpl = ex.workSets[ex.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
-                      ex.workSets = [...ex.workSets, ...Array.from({ length: ns - ex.workSets.length }, () => ({ ...tpl }))];
-                    }
-                  }
-                  ex.sets = ns;
-                }
-                if (rirAdd) ex.rir = Math.min(5, (ex.rir || 2) + rirAdd);
-                ex.comment = `${ex.comment ? ex.comment + ' · ' : ''}↩ возврат ×${mult}`;
+        for (const sw of swaps) {
+          const oldLow = String(sw.oldId).toLowerCase();
+          const newCat = findCatalogExercise(sw.newId);
+          if (!newCat || !eqOk(newCat)) continue;
+          if (isBannedName(`${sw.newId} ${(newCat as any).name || ''}`)) {
+            earlyProfNotes.push(`↩ ${(newCat as any).name}: запрещён ступенью возврата — замена не сделана`);
+            continue;
+          }
+          // Снаряд заменяемого упражнения — для пересчёта веса (штанга→гантели и т.п.).
+          const oldCat = findCatalogExercise(sw.oldId);
+          const ratio = oldCat
+            ? loadRatioBetween(String((oldCat as any).equipment || ''), String((newCat as any).equipment || ''))
+            : 1;
+          const newMuscle = canonicalMuscleOf(newCat);
+          for (const w of plan.weeks || []) {
+            for (const s of w.sessions || []) {
+              for (let ei = 0; ei < (s.exercises || []).length; ei++) {
+                const ex: any = s.exercises[ei];
+                const cur = String(ex.exerciseName || ex.id || '').toLowerCase();
+                const curName = String(ex.name || '').toLowerCase();
+                if (cur !== oldLow && curName !== oldLow) continue;
+                const sets = Math.max(1, Number(ex.sets) || 3);
+                const reps = Number(ex.workSets?.[0]?.reps) || Number(ex.repsRange?.[0]) || 10;
+                const rir = Math.max(0, Math.min(5, Number(ex.rir ?? 2)));
+                const baseWeight = Number(ex.workSets?.[0]?.weight) || estimatedWeightFor(newCat, bbWorkMax, rir);
+                const weight = Math.round(baseWeight * ratio * 10) / 10;
+                s.exercises[ei] = {
+                  ...ex,
+                  muscle: newMuscle,
+                  name: newCat.name,
+                  exerciseName: exerciseKeyOf(newCat),
+                  sets,
+                  // Синхронизируем workSets с новым числом сетов (раньше их число
+                  // оставалось от старого упражнения → sets_mismatch).
+                  workSets: makeWorkSets(sets, {
+                    reps,
+                    rir,
+                    weight,
+                    tempo: newCat.stretchPhase ? '3-1-1-0' : ex.workSets?.[0]?.tempo || ex.tempo,
+                    restSeconds: ex.workSets?.[0]?.restSeconds || ex.restSeconds,
+                  }),
+                  comment: `🧬 Лаб: ${ex.name || oldLow} → ${newCat.name} (коррекция)`,
+                };
               }
             }
           }
         }
-        profParts.push(mult === 0 ? 'возврат: ступень 1 — только техника' : `возврат: ×${mult} RIR+${rirAdd}`);
-      }
-      // PRO-3 R2 + S3: добивка слабой стороны (S3: на ступени 1 возврата — 0%, не добавляем)
-      const retMult = returnAction && Number.isFinite(returnAction.volumeMult) ? Math.max(0, Math.min(1, returnAction.volumeMult)) : 1;
-      const lrEntries = retMult <= 0 ? [] : Object.entries(lrTopUp);
-      if (lrEntries.length) {
-        const sideRu = (sd: string) => (sd === 'left' ? 'левая' : 'правая');
-        for (const [g, tu] of lrEntries) {
-          const gl = String(g).toLowerCase();
-          const side = (tu as any)?.side === 'right' ? 'right' : 'left';
-          const addSets = Math.max(1, Math.min(3, Math.round(Number((tu as any)?.sets) || 1)));
+        // PROF-коррекции выполнения (темп/ROM/техника) — 3.10: гейт по targetId/targetName,
+        // иначе правка выбранного упражнения меняла ВСЕ упражнения всех недель.
+        applyExecutionCorrections(plan, executionCorrections as ExecutionCorrection[]);
+        const profParts: string[] = [...earlyProfNotes];
+        // S3: возврат — главный план тоже режется (ступень 2 ×0.5, ступень 1 = только техника)
+        if (returnAction && Number.isFinite(returnAction.volumeMult) && returnAction.volumeMult < 1) {
+          const mult = Math.max(0, Math.min(1, returnAction.volumeMult));
+          const rirAdd = Math.max(0, Math.min(3, Math.round(returnAction.rirShift || 0)));
           for (const w of (plan.weeks || []) as any[]) {
-            if (!w || (w as any).deload) continue;
-            let target: any = null;
-            for (const s of (w.sessions || []) as any[]) {
-              if ((s.exercises || []).some((e: any) => String(e.muscle || '').toLowerCase() === gl)) { target = s; break; }
+            if (w.deload) continue;
+            for (const s of w.sessions as any[]) {
+              for (const ex of s.exercises as any[]) {
+                if (mult === 0) {
+                  // Ступень 1: 1 подход = техника, НЕ силовой объём (так и подписано).
+                  ex.sets = 1;
+                  if (Array.isArray(ex.workSets) && ex.workSets.length > 1) ex.workSets = ex.workSets.slice(0, 1);
+                  ex.rir = Math.min(5, (ex.rir || 2) + rirAdd + 2);
+                  ex.comment = `${ex.comment ? ex.comment + ' · ' : ''}↩ возврат: техника (1 подход, не силовой объём)`;
+                } else {
+                  const ns = Math.max(1, Math.round(ex.sets * mult));
+                  if (ns !== ex.sets) {
+                    if (Array.isArray(ex.workSets)) {
+                      if (ns < ex.workSets.length) ex.workSets = ex.workSets.slice(0, ns);
+                      else if (ns > ex.workSets.length) {
+                        const tpl = ex.workSets[ex.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
+                        ex.workSets = [
+                          ...ex.workSets,
+                          ...Array.from({ length: ns - ex.workSets.length }, () => ({ ...tpl })),
+                        ];
+                      }
+                    }
+                    ex.sets = ns;
+                  }
+                  if (rirAdd) ex.rir = Math.min(5, (ex.rir || 2) + rirAdd);
+                  ex.comment = `${ex.comment ? ex.comment + ' · ' : ''}↩ возврат ×${mult}`;
+                }
+              }
             }
-            if (!target || !Array.isArray(target.exercises) || target.exercises.length >= maxExForInsert) continue;
-            const src = (target.exercises as any[]).find((e: any) => String(e.muscle || '').toLowerCase() === gl);
-            if (!src) continue;
-            // Аудит 2026-11: копия src несла sets/workSets исходного упражнения —
-            // получался рассинхрон (sets=1, workSets=4) и одинаковый exerciseName,
-            // из-за чего веса/калибровка двух записей сливались в одну.
-            const srcSets = Array.isArray(src.workSets) ? src.workSets : [];
-            const tpl = srcSets[srcSets.length - 1] || { reps: Number(src.repsRange?.[0]) || 10, rir: Number(src.rir ?? 2), weight: 0 };
-            target.exercises.push({
-              ...src,
-              exerciseName: `${exerciseKeyOf(src) || src.name || gl} · L/R-${side}`,
-              sets: addSets,
-              workSets: makeWorkSets(addSets, {
-                reps: Number(tpl.reps) || 10,
-                rir: Number(tpl.rir ?? src.rir ?? 2),
-                weight: Number(tpl.weight) || 0,
-                tempo: (tpl as any).tempo || src.tempo,
-                restSeconds: (tpl as any).restSeconds || src.restSeconds,
-              }),
-              role: 'accessory' as const,
-              side: side,
-              unilateral: true,
-              comment: `${(src as any).comment ? (src as any).comment + ' · ' : ''}↔ L/R: слабая ${sideRu(side)} первой, унилатерально +${addSets}`,
-            });
           }
+          profParts.push(mult === 0 ? 'возврат: ступень 1 — только техника' : `возврат: ×${mult} RIR+${rirAdd}`);
         }
-        const lrNames = lrEntries.map(([g, tu]) => `${g}: ${sideRu(String((tu as any)?.side))} +${Math.max(1, Math.min(3, Math.round(Number((tu as any)?.sets) || 1)))}`).join(', ');
-        profParts.push(`L/R добивка ${lrNames}`);
-      }
-      if (preferredExerciseIds.length) profParts.push(`предпочтения ${preferredExerciseIds.join(', ')}`);
-      if (exerciseSwaps.length) profParts.push(`замены ${exerciseSwaps.map(s => `${s.oldId}→${s.newId}`).join(', ')}`);
-      if (executionCorrections.length) profParts.push(`PROF ${executionCorrections.map(c => c.type).join(', ')}`);
-      // Lab-добивка-2 п.6: Δ лабораторной коррекции — постоянной строкой (флеш transient, rationale живёт в плане).
-      try {
-        const lastLabDelta = JSON.parse(localStorage.getItem('he_bb_last_lab_delta') || 'null') as { summary?: unknown } | null;
-        if (lastLabDelta && typeof lastLabDelta.summary === 'string' && lastLabDelta.summary) {
-          profParts.push(`Δ лаб. коррекции: ${lastLabDelta.summary}`);
+        // PRO-3 R2 + S3: добивка слабой стороны (S3: на ступени 1 возврата — 0%, не добавляем)
+        const retMult =
+          returnAction && Number.isFinite(returnAction.volumeMult)
+            ? Math.max(0, Math.min(1, returnAction.volumeMult))
+            : 1;
+        const lrEntries = retMult <= 0 ? [] : Object.entries(lrTopUp);
+        if (lrEntries.length) {
+          const sideRu = (sd: string) => (sd === 'left' ? 'левая' : 'правая');
+          for (const [g, tu] of lrEntries) {
+            const gl = String(g).toLowerCase();
+            const side = (tu as any)?.side === 'right' ? 'right' : 'left';
+            const addSets = Math.max(1, Math.min(3, Math.round(Number((tu as any)?.sets) || 1)));
+            for (const w of (plan.weeks || []) as any[]) {
+              if (!w || (w as any).deload) continue;
+              let target: any = null;
+              for (const s of (w.sessions || []) as any[]) {
+                if ((s.exercises || []).some((e: any) => String(e.muscle || '').toLowerCase() === gl)) {
+                  target = s;
+                  break;
+                }
+              }
+              if (!target || !Array.isArray(target.exercises) || target.exercises.length >= maxExForInsert) continue;
+              const src = (target.exercises as any[]).find((e: any) => String(e.muscle || '').toLowerCase() === gl);
+              if (!src) continue;
+              // Аудит 2026-11: копия src несла sets/workSets исходного упражнения —
+              // получался рассинхрон (sets=1, workSets=4) и одинаковый exerciseName,
+              // из-за чего веса/калибровка двух записей сливались в одну.
+              const srcSets = Array.isArray(src.workSets) ? src.workSets : [];
+              const tpl = srcSets[srcSets.length - 1] || {
+                reps: Number(src.repsRange?.[0]) || 10,
+                rir: Number(src.rir ?? 2),
+                weight: 0,
+              };
+              target.exercises.push({
+                ...src,
+                exerciseName: `${exerciseKeyOf(src) || src.name || gl} · L/R-${side}`,
+                sets: addSets,
+                workSets: makeWorkSets(addSets, {
+                  reps: Number(tpl.reps) || 10,
+                  rir: Number(tpl.rir ?? src.rir ?? 2),
+                  weight: Number(tpl.weight) || 0,
+                  tempo: (tpl as any).tempo || src.tempo,
+                  restSeconds: (tpl as any).restSeconds || src.restSeconds,
+                }),
+                role: 'accessory' as const,
+                side: side,
+                unilateral: true,
+                comment: `${(src as any).comment ? (src as any).comment + ' · ' : ''}↔ L/R: слабая ${sideRu(side)} первой, унилатерально +${addSets}`,
+              });
+            }
+          }
+          const lrNames = lrEntries
+            .map(
+              ([g, tu]) =>
+                `${g}: ${sideRu(String((tu as any)?.side))} +${Math.max(1, Math.min(3, Math.round(Number((tu as any)?.sets) || 1)))}`,
+            )
+            .join(', ');
+          profParts.push(`L/R добивка ${lrNames}`);
         }
-      } catch { /* битый стор — молча */ }
-      plan.rationale = [...(plan.rationale || []), `🧬 Лаб ББ: ${profParts.join(' · ')}`];
-    }
-    // Профессиональная библиотека: прозрачная заметка «схема/методика именной
-    // системы применена» (только когда взята из meta цикла, а не выбрана вручную).
-    try {
-      const namedNote = namedSystemNote(libCycleMeta as any, effectiveVolumeScheme, effectiveMethodology, volumeScheme, bbMethodology);
-      if (namedNote) plan.rationale = [...(plan.rationale || []), namedNote];
-    } catch { /* инфо-заметка — не роняем сборку */ }
-    // Объёмный режим в generic-ветке уже прокинут через buildBBPlan(effectiveVolGoal/effectiveVolumeScheme); капы те же от уровня
-
-    const modeLabel = bbAnnualMacrocycle
-      ? `Годовой BB-макроцикл (${bbAnnualMacrocycle.totalWeeks} нед)`
-      : planMode === 'programs' ? `Программа: ${customProgram?.name || selectedProgramId || selectedCycleId}` : 'Generic-сплит';
-    const srpe = allSrpeSessions;
-    const acwr = srpe.length >= 2 ? acuteChronicRatio(toDailyLoads(srpe)) : null;
-    const deloadNote = autoDeload && acwr && acwr.ratio > 1.5
-      ? `🔄 Делод (ACWR ${acwr.ratio.toFixed(2)} >1.5 — danger): ${DELOAD_PROTOCOLS[deloadType].description}`
-      : (acwr && acwr.ratio > 1.3
-        ? `⚠ ACWR ${acwr.ratio.toFixed(2)} — зона осторожности (1.3-1.5). Рассмотрите разгрузку.`
-        : 'Делод: нет (ACWR в норме)');
-
-    // 26.09.2026 (аудит): авто-калибровку реальных весов применяем ДО единственного
-    // setBuiltPlan. Раньше был ВТОРОЙ setBuiltPlan(prev => ({...prev, ...plan})), чей
-    // `...plan` перекрывал rationale первого — план терял «📌 Источник/📈 Стратегия/📦 Объём».
-    try {
-      const stored = getProfile().settings?.training?.workMaxByExercise;
-      const calib = autoCalibrateFromStored(plan, stored, (n) => /подтягив|отжимани|скручив|планка|пловец|альпинист|tgu|мостик|отведение.*стоя|икры.*одной|выпад.*назад|болгарск/i.test(n));
-      if (calib.applied > 0) {
-        plan = { ...calib.plan, rationale: [...calib.plan.rationale, `⚖️ Применены сохранённые реальные веса (${ruCount(calib.applied, RU_OCCURRENCES)} упражнений).`] };
+        if (preferredExerciseIds.length) profParts.push(`предпочтения ${preferredExerciseIds.join(', ')}`);
+        if (exerciseSwaps.length)
+          profParts.push(`замены ${exerciseSwaps.map((s) => `${s.oldId}→${s.newId}`).join(', ')}`);
+        if (executionCorrections.length) profParts.push(`PROF ${executionCorrections.map((c) => c.type).join(', ')}`);
+        // Lab-добивка-2 п.6: Δ лабораторной коррекции — постоянной строкой (флеш transient, rationale живёт в плане).
+        try {
+          const lastLabDelta = JSON.parse(localStorage.getItem('he_bb_last_lab_delta') || 'null') as {
+            summary?: unknown;
+          } | null;
+          if (lastLabDelta && typeof lastLabDelta.summary === 'string' && lastLabDelta.summary) {
+            profParts.push(`Δ лаб. коррекции: ${lastLabDelta.summary}`);
+          }
+        } catch {
+          /* битый стор — молча */
+        }
+        plan.rationale = [...(plan.rationale || []), `🧬 Лаб ББ: ${profParts.join(' · ')}`];
       }
-    } catch { /* ignore */ }
-
-    // Аудит 2026-11 (BB-01): пост-обработка (свопы/предпочтения/L/R/возврат)
-    // меняла уже финализированный план без повторной финализации — sets/workSets,
-    // объём, инвентарь и капы проверялись по состоянию ДО правок, а валидация
-    // оставалась старой. Один проход revalidate = единый инвариант.
-    if (postPhaseInjected) {
+      // Профессиональная библиотека: прозрачная заметка «схема/методика именной
+      // системы применена» (только когда взята из meta цикла, а не выбрана вручную).
       try {
-        plan = revalidateEditedPlan(plan);
-      } catch { /* не роняем сборку: план остаётся как есть */ }
-    }
+        const namedNote = namedSystemNote(
+          libCycleMeta as any,
+          effectiveVolumeScheme,
+          effectiveMethodology,
+          volumeScheme,
+          bbMethodology,
+        );
+        if (namedNote) plan.rationale = [...(plan.rationale || []), namedNote];
+      } catch {
+        /* инфо-заметка — не роняем сборку */
+      }
+      // Объёмный режим в generic-ветке уже прокинут через buildBBPlan(effectiveVolGoal/effectiveVolumeScheme); капы те же от уровня
 
-    // Новая сборка успешна — сбрасываем старые позиционные правки/веса только теперь.
-    setExerciseEdits({});
-    setEditsHistory([]);
-    setRedosHistory([]);
-    setWeightEntries([]);
-    setWeightsApplied(0);
-    setBuiltPlan({
-      ...plan,
-      // Слепок всех кнопок — чтобы отчёт соответствовал реальным настройкам, а не «от новичка»
-      trainingVolumeMode,
-      volumeGoal: (plan as any).volumeGoal || effectiveVolGoal,
-      // G1: воспроизводимость варианта — режим входа из плана, иначе из UI.
-      // (top-level, как volumeGoal — читается снапшотом варианта.)
-      ...({ volumeRamp: (plan as any).volumeRamp || bbVolumeRamp, volumeWave: (plan as any).volumeWave ?? bbVolumeWave } as any),
-      goal: bbGoal,
-      trainingFocus: bbTrainingFocus,
-      methodology: bbMethodology,
-      supersetMode,
-      volumeScheme: (plan as any).volumeScheme || effectiveVolumeScheme,
-      dupMode,
-      trainingYears: bbTrainingYears,
-      courseIntensity,
-      level: bbLevel,
-      inputSnapshot: {
-        ...((plan as any).inputSnapshot || {}),
-        level: bbLevel,
-        goal: bbGoal,
+      const modeLabel = bbAnnualMacrocycle
+        ? `Годовой BB-макроцикл (${bbAnnualMacrocycle.totalWeeks} нед)`
+        : planMode === 'programs'
+          ? `Программа: ${customProgram?.name || selectedProgramId || selectedCycleId}`
+          : 'Generic-сплит';
+      const srpe = allSrpeSessions;
+      const acwr = srpe.length >= 2 ? acuteChronicRatio(toDailyLoads(srpe)) : null;
+      const deloadNote =
+        autoDeload && acwr && acwr.ratio > 1.5
+          ? `🔄 Делод (ACWR ${acwr.ratio.toFixed(2)} >1.5 — danger): ${DELOAD_PROTOCOLS[deloadType].description}`
+          : acwr && acwr.ratio > 1.3
+            ? `⚠ ACWR ${acwr.ratio.toFixed(2)} — зона осторожности (1.3-1.5). Рассмотрите разгрузку.`
+            : 'Делод: нет (ACWR в норме)';
+
+      // 26.09.2026 (аудит): авто-калибровку реальных весов применяем ДО единственного
+      // setBuiltPlan. Раньше был ВТОРОЙ setBuiltPlan(prev => ({...prev, ...plan})), чей
+      // `...plan` перекрывал rationale первого — план терял «📌 Источник/📈 Стратегия/📦 Объём».
+      try {
+        const stored = getProfile().settings?.training?.workMaxByExercise;
+        const calib = autoCalibrateFromStored(plan, stored, (n) =>
+          /подтягив|отжимани|скручив|планка|пловец|альпинист|tgu|мостик|отведение.*стоя|икры.*одной|выпад.*назад|болгарск/i.test(
+            n,
+          ),
+        );
+        if (calib.applied > 0) {
+          plan = {
+            ...calib.plan,
+            rationale: [
+              ...calib.plan.rationale,
+              `⚖️ Применены сохранённые реальные веса (${ruCount(calib.applied, RU_OCCURRENCES)} упражнений).`,
+            ],
+          };
+        }
+      } catch {
+        /* ignore */
+      }
+
+      // Аудит 2026-11 (BB-01): пост-обработка (свопы/предпочтения/L/R/возврат)
+      // меняла уже финализированный план без повторной финализации — sets/workSets,
+      // объём, инвентарь и капы проверялись по состоянию ДО правок, а валидация
+      // оставалась старой. Один проход revalidate = единый инвариант.
+      if (postPhaseInjected) {
+        try {
+          plan = revalidateEditedPlan(plan);
+        } catch {
+          /* не роняем сборку: план остаётся как есть */
+        }
+      }
+
+      // Новая сборка успешна — сбрасываем старые позиционные правки/веса только теперь.
+      setExerciseEdits({});
+      setEditsHistory([]);
+      setRedosHistory([]);
+      setWeightEntries([]);
+      setWeightsApplied(0);
+      setBuiltPlan({
+        ...plan,
+        // Слепок всех кнопок — чтобы отчёт соответствовал реальным настройкам, а не «от новичка»
         trainingVolumeMode,
-        volumeGoal: effectiveVolGoal,
-        volumeRamp: (plan as any).volumeRamp || bbVolumeRamp,
-        volumeWave: bbVolumeWave,
+        volumeGoal: (plan as any).volumeGoal || effectiveVolGoal,
+        // G1: воспроизводимость варианта — режим входа из плана, иначе из UI.
+        // (top-level, как volumeGoal — читается снапшотом варианта.)
+        ...({
+          volumeRamp: (plan as any).volumeRamp || bbVolumeRamp,
+          volumeWave: (plan as any).volumeWave ?? bbVolumeWave,
+        } as any),
+        goal: bbGoal,
         trainingFocus: bbTrainingFocus,
-        methodology: bbMethodology,
+        methodology: effectiveMethodology,
         supersetMode,
-        volumeScheme: effectiveVolumeScheme,
+        volumeScheme: (plan as any).volumeScheme || effectiveVolumeScheme,
         dupMode,
-        dupMuscles: dupMuscles.length ? [...dupMuscles] : undefined,
         trainingYears: bbTrainingYears,
-        courseIntensity,
-        fewerCompound,
-        rotationMode,
-        abPatternRotation: abRotation,
-        packingV2,
-        intensityLevel,
-        avoidAxialLoad: avoidAxialLoadUi || (prof as any).avoidAxialLoad,
-        equipment: bbEquipment,
-        injuries,
-        mobilityRestrictions,
-        favoriteExercises: bbFavEx,
-        excludedExercises: bbExclEx,
-        autoDeload,
-        deloadType,
-        loadStrategy,
-        eccentricMult,
-        calorieSurplus,
-        proteinPerKg: linked.profile?.settings?.nutrition?.proteinPerKg,
-        labMrvMultiplier: labMultOverride ?? labAdjust.mrvMultiplier,
-        bodyFat: linked.profile?.settings?.personal?.bodyFat,
-        leanMass: (linked.profile?.settings?.personal?.weight ?? 80) * (1 - (linked.profile?.settings?.personal?.bodyFat ?? 20) / 100),
-        hrvMs: linked.profile?.settings?.lifestyle?.morningHRV,
-        sleepHours: linked.profile?.settings?.lifestyle?.sleepHours,
-        stressLevel: linked.profile?.settings?.lifestyle?.stressLevel,
-        weakPoints,
-        focusGroup: '',
-        specialization: specializationMode,
-        specializationSchedule: buildSpecBlocks,
-        sex: linked.profile?.settings?.personal?.sex,
-        peds: effectivePeds,
-        pedDoses: effectivePedDoses,
-        onCourse: explicitOnCourse,
-        bannedPatterns: returnAction?.bannedPatterns,
-      },
-      rationale: [...plan.rationale,
-        `📌 Источник: ${modeLabel}`,
-        `📈 Стратегия: ${loadStrategy}`,
-        `📦 Объём: ${trainingVolumeMode === 'high' ? 'Объёмный (MRV, кап 5)' : 'Обычный (' + effectiveVolGoal + ')'} · капы ${plan.maxWorkingSets}/${plan.maxExercises} (от уровня)`,
-        deloadNote,
-        `💪 Слабые группы: ${weakPoints.length > 0 ? weakPoints.join(', ') : 'нет'}`,
-      ],
-    });
-    // Новая сборка с нуля — снапшот отката инъекции протух (план другой)
-    try { localStorage.removeItem('he_bb_plan_saved_prev'); localStorage.removeItem('he_bb_plan_history'); } catch { /* ignore */ }
-    // PRO: per-muscle frequency optimization
-    try {
-      const sessions = loadSessions();
-      const freqResult = optimizeMuscleFrequency(plan, sessions.length > 0 ? sessions : undefined, bbWorkMax);
-      setFreqOptResult(freqResult);
-    } catch { setFreqOptResult(null); }
-    setBbWeekSel(1);
-    setStep('plan');
-    try {
-      // Не пишем runtime до валидации: план с error-ами/низким SafetyScore
-      // не должен попадать в плеер (раньше писался сразу после сборки).
-      const runtimeValidation = plan.validation || validateBBPlan(plan, plan.safetyConstraints);
-      const runtimeSafety = computePlanSafety(plan);
-      const runtimeGuardPlan = { ...plan, validation: runtimeValidation };
-      if (!runtimeValidation.valid || bbPlanSaveBlockReason(runtimeGuardPlan, runtimeSafety)) {
-        flash('⚠ План собран, но не отправлен в выполнение: есть ошибки валидации/безопасности.');
-      } else {
-        const playerDays = serializePlanToPlayerDays(plan);
-        localStorage.setItem('he_pl_runtime', JSON.stringify({ days: playerDays, focus: plan.pattern?.name || 'ББ-сплит', week: 1, track: 'bb', startDate: planAnchorIso() }));
-        notifyPlRuntimeSaved();
+        courseIntensity: effectiveCourseIntensity,
+        level: bbLevel,
+        inputSnapshot: {
+          ...((plan as any).inputSnapshot || {}),
+          level: bbLevel,
+          goal: bbGoal,
+          trainingVolumeMode,
+          volumeGoal: effectiveVolGoal,
+          volumeRamp: (plan as any).volumeRamp || bbVolumeRamp,
+          volumeWave: bbVolumeWave,
+          trainingFocus: bbTrainingFocus,
+          methodology: effectiveMethodology,
+          supersetMode,
+          volumeScheme: effectiveVolumeScheme,
+          dupMode,
+          dupMuscles: dupMuscles.length ? [...dupMuscles] : undefined,
+          trainingYears: bbTrainingYears,
+          courseIntensity: effectiveCourseIntensity,
+          fewerCompound,
+          rotationMode,
+          abPatternRotation: abRotation,
+          packingV2,
+          intensityLevel,
+          avoidAxialLoad: avoidAxialLoadUi || (prof as any).avoidAxialLoad,
+          equipment: bbEquipment,
+          injuries,
+          mobilityRestrictions,
+          favoriteExercises: bbFavEx,
+          excludedExercises: bbExclEx,
+          autoDeload,
+          deloadType,
+          loadStrategy,
+          eccentricMult,
+          calorieSurplus,
+          proteinPerKg: linked.profile?.settings?.nutrition?.proteinPerKg,
+          labMrvMultiplier: labMultOverride ?? labAdjust.mrvMultiplier,
+          bodyFat: linked.profile?.settings?.personal?.bodyFat,
+          leanMass:
+            (linked.profile?.settings?.personal?.weight ?? 80) *
+            (1 - (linked.profile?.settings?.personal?.bodyFat ?? 20) / 100),
+          hrvMs: linked.profile?.settings?.lifestyle?.morningHRV,
+          sleepHours: linked.profile?.settings?.lifestyle?.sleepHours,
+          stressLevel: linked.profile?.settings?.lifestyle?.stressLevel,
+          weakPoints,
+          focusGroup: '',
+          specialization: specializationMode,
+          specializationSchedule: buildSpecBlocks,
+          sex: linked.profile?.settings?.personal?.sex,
+          peds: effectivePeds,
+          pedDoses: effectivePedDoses,
+          onCourse: explicitOnCourse,
+          bannedPatterns: returnAction?.bannedPatterns,
+        },
+        rationale: [
+          ...plan.rationale,
+          `📌 Источник: ${modeLabel}`,
+          `📈 Стратегия: ${loadStrategy}`,
+          `📦 Объём: ${trainingVolumeMode === 'high' ? 'Объёмный (MRV, кап 5)' : 'Обычный (' + effectiveVolGoal + ')'} · капы ${plan.maxWorkingSets}/${plan.maxExercises} (от уровня)`,
+          deloadNote,
+          `💪 Слабые группы: ${weakPoints.length > 0 ? weakPoints.join(', ') : 'нет'}`,
+        ],
+      });
+      // Новая сборка с нуля — снапшот отката инъекции протух (план другой)
+      try {
+        localStorage.removeItem('he_bb_plan_saved_prev');
+        localStorage.removeItem('he_bb_plan_history');
+      } catch {
+        /* ignore */
       }
-    } catch { /* runtime — не критично для отображения плана */ }
+      // PRO: per-muscle frequency optimization
+      try {
+        const sessions = loadSessions();
+        const freqResult = optimizeMuscleFrequency(plan, sessions.length > 0 ? sessions : undefined, bbWorkMax);
+        setFreqOptResult(freqResult);
+      } catch {
+        setFreqOptResult(null);
+      }
+      setBbWeekSel(1);
+      setStep('plan');
+      try {
+        // Не пишем runtime до валидации: план с error-ами/низким SafetyScore
+        // не должен попадать в плеер (раньше писался сразу после сборки).
+        const runtimeValidation = plan.validation || validateBBPlan(plan, plan.safetyConstraints);
+        const runtimeSafety = computePlanSafety(plan);
+        const runtimeGuardPlan = { ...plan, validation: runtimeValidation };
+        if (!runtimeValidation.valid || bbPlanSaveBlockReason(runtimeGuardPlan, runtimeSafety)) {
+          flash('⚠ План собран, но не отправлен в выполнение: есть ошибки валидации/безопасности.');
+        } else {
+          const playerDays = serializePlanToPlayerDays(plan);
+          localStorage.setItem(
+            'he_pl_runtime',
+            JSON.stringify({
+              days: playerDays,
+              focus: plan.pattern?.name || 'ББ-сплит',
+              week: 1,
+              track: 'bb',
+              startDate: planAnchorIso(),
+            }),
+          );
+          notifyPlRuntimeSaved();
+        }
+      } catch {
+        /* runtime — не критично для отображения плана */
+      }
 
-    // План перестроен — применённый ранее contest prep больше не актуален
-    // (новый план не содержит taper/пик-неделю). Сброс метки применения.
-    setPrepApplied(false);
-
+      // План перестроен — применённый ранее contest prep больше не актуален
+      // (новый план не содержит taper/пик-неделю). Сброс метки применения.
+      setPrepApplied(false);
     } catch (e: any) {
       console.error('[BB-auto] Ошибка генерации плана:', e);
       flash('Ошибка при генерации плана: ' + (e?.message || String(e)) + '. Проверьте параметры и попробуйте снова.');
@@ -3332,7 +4629,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     // применяем повторно (иначе comments/веса дублируются на каждом рендере).
     const editSig = JSON.stringify(exerciseEdits);
     if ((plan as any)._inlineEditSig === editSig) return plan;
-    const weeks = plan.weeks.map(w => ({
+    const weeks = plan.weeks.map((w) => ({
       ...w,
       sessions: w.sessions.map((s, si) => {
         const exercises = s.exercises.map((e, ei) => {
@@ -3346,23 +4643,28 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           if (edit.exerciseKey && edit.exerciseKey !== identity) return e;
           const first = e.workSets?.[0];
           const currentWeight = Number(first?.weight);
-          const weightChanged = Number.isFinite(edit.weight) && Number.isFinite(currentWeight)
-            && Math.abs(Number(edit.weight) - currentWeight) > 0.001;
+          const weightChanged =
+            Number.isFinite(edit.weight) &&
+            Number.isFinite(currentWeight) &&
+            Math.abs(Number(edit.weight) - currentWeight) > 0.001;
           const repsChanged = Number.isFinite(edit.reps) && Number(edit.reps) !== Number(first?.reps);
           const setsChanged = Number.isFinite(edit.sets) && Number(edit.sets) !== Number(e.sets);
           const rirChanged = edit.rir != null && Number.isFinite(edit.rir) && Number(edit.rir) !== Number(e.rir);
-          const tempoChanged = edit.tempo !== undefined && edit.tempo !== ((e as any).tempoSpec || '');
-          const restChanged = edit.restSeconds != null && Number.isFinite(edit.restSeconds) && Number(edit.restSeconds) !== Number(e.restSeconds);
-          const techChanged = edit.technique != null
-            && edit.technique !== ((e as any).technique || 'none');
+          const baseTempo = (e as any).tempoSpec || (first as any)?.tempo || '';
+          const baseRest = Number(e.restSeconds ?? (first as any)?.restSeconds ?? 90);
+          const tempoChanged = edit.tempo !== undefined && edit.tempo !== baseTempo;
+          const restChanged =
+            edit.restSeconds != null && Number.isFinite(edit.restSeconds) && Number(edit.restSeconds) !== baseRest;
+          const techChanged = edit.technique != null && edit.technique !== ((e as any).technique || 'none');
           let workSets = (e.workSets || []).map((ws, i) => {
             const next: any = { ...ws };
             // Вес масштабируем от первого сета: дроп-сет/рест-пауза сохраняют
             // свои относительные веса, а не выравниваются по одному числу.
             if (weightChanged) {
-              next.weight = currentWeight > 0
-                ? Math.round((Number(ws.weight) || 0) * (Number(edit.weight) / currentWeight) * 10) / 10
-                : Math.max(0, Number(edit.weight) || 0);
+              next.weight =
+                currentWeight > 0
+                  ? Math.round((Number(ws.weight) || 0) * (Number(edit.weight) / currentWeight) * 10) / 10
+                  : Math.max(0, Number(edit.weight) || 0);
             }
             if (repsChanged) next.reps = Math.max(1, Math.round(Number(edit.reps)));
             if (rirChanged) next.rir = Number(edit.rir);
@@ -3385,15 +4687,21 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             if (targetSets < workSets.length) {
               workSets = workSets.slice(0, targetSets);
             } else {
-              const baseTpl = workSets[workSets.length - 1]
-                || { reps: Number(edit.reps) || e.repsRange?.[0] || 10, rir: Number(edit.rir ?? e.rir ?? 2), weight: Number(edit.weight) || 0, restSeconds: e.restSeconds ?? 90 };
+              const baseTpl = workSets[workSets.length - 1] || {
+                reps: Number(edit.reps) || e.repsRange?.[0] || 10,
+                rir: Number(edit.rir ?? e.rir ?? 2),
+                weight: Number(edit.weight) || 0,
+                restSeconds: e.restSeconds ?? 90,
+              };
               const cleanTpl = { ...baseTpl };
               delete cleanTpl.technique;
               while (workSets.length < targetSets) workSets.push({ ...cleanTpl });
             }
             for (const ws of workSets) delete ws.technique;
             const effectiveTech = techChanged
-              ? (edit.technique === 'none' ? undefined : (canonTechniqueId(edit.technique!) || edit.technique))
+              ? edit.technique === 'none'
+                ? undefined
+                : canonTechniqueId(edit.technique!) || edit.technique
               : savedLastTech;
             if (effectiveTech && workSets.length > 0) workSets[workSets.length - 1].technique = effectiveTech;
           }
@@ -3432,15 +4740,24 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             delete cur.supersetWith;
             delete cur.supersetGroup;
             delete cur.supersetSlot;
-            if (cur.comment) cur.comment = String(cur.comment).replace(/🔗 Суперсет с[^·|]*·?/g, '').trim();
+            if (cur.comment)
+              cur.comment = String(cur.comment)
+                .replace(/🔗 Суперсет с[^·|]*·?/g, '')
+                .trim();
             if (partnerName || grp != null) {
               for (const other of exercises as any[]) {
                 if (other === cur) continue;
-                if ((grp != null && other.supersetGroup === grp) || (partnerName && (other.name === partnerName || other.exerciseName === partnerName))) {
+                if (
+                  (grp != null && other.supersetGroup === grp) ||
+                  (partnerName && (other.name === partnerName || other.exerciseName === partnerName))
+                ) {
                   delete other.supersetWith;
                   delete other.supersetGroup;
                   delete other.supersetSlot;
-                  if (other.comment) other.comment = String(other.comment).replace(/🔗 Суперсет с[^·|]*·?/g, '').trim();
+                  if (other.comment)
+                    other.comment = String(other.comment)
+                      .replace(/🔗 Суперсет с[^·|]*·?/g, '')
+                      .trim();
                 }
               }
             }
@@ -3452,7 +4769,29 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       }),
     }));
     const editedPlan: any = { ...plan, weeks, _inlineEditSig: editSig };
-    return revalidateEditedPlan(editedPlan);
+    syncBBPlanSetShape(editedPlan);
+    refreshBBPlanSnapshots(editedPlan, {
+      validationOptions: {
+        level: bbLevel,
+        trainingYears: bbTrainingYears,
+        equipment: editedPlan.safetyConstraints?.equipment,
+        excludedExercises: editedPlan.safetyConstraints?.excludedExercises,
+        excludedMuscles: editedPlan.safetyConstraints?.excludedMuscles,
+        avoidAxialLoad: editedPlan.safetyConstraints?.avoidAxialLoad,
+        checkOrder: true,
+        methodology: effectiveMethodology,
+        specializationTargets: editedPlan.priorityMuscles,
+        onCourse: bbOnCourse,
+        maxWorkingSets: editedPlan.maxWorkingSets,
+        maxExercises: editedPlan.maxExercises,
+      },
+      specTargets: editedPlan.priorityMuscles,
+      canonicalMuscle,
+      refreshFrequency: true,
+      refreshValidationRationale: true,
+      refreshRotationRationale: true,
+    });
+    return editedPlan;
   };
 
   // Единый план для шагов 5–7, качества и сохранения: базовый план + ручные правки.
@@ -3476,45 +4815,53 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
    *  очищаем оверлей — иначе старый edit.weight перезапишет калибровку. */
   /** Единый сериализатор BBPlan → he_pl_runtime v2 (P1-22: реальная weekNumber, notes, warmupActivator, progressionRule, side, restSeconds). */
   const serializePlanToPlayerDays = (p: BBPlan) =>
-    p.weeks.flatMap(w => w.sessions.map((s, si) => ({
-      label: 'Нед' + w.week + ' Д' + (si + 1),
-      weekNumber: Number(w.week) || 1,
-      exercises: s.exercises.map(e => {
-        const targetSets = (e.workSets || []).map(ws => ({
-          weight: ws.weight || 0,
-          reps: ws.reps || 0,
-          rir: ws.rir ?? e.rir ?? 2,
-          technique: ws.technique,
-          tempo: ws.tempo || (e as any).tempoSpec,
-          restSeconds: ws.restSeconds ?? e.restSeconds ?? 90,
-        }));
-        const isBw = (e.workSets || []).every(ws => (ws.weight ?? 0) === 0)
-          && /подтяг|брус|отжиман|скручив|планк|гиперэкстенз|pull.?up|chin.?up|dip|push.?up|crunch/i.test(e.name || '');
-        return {
-          name: e.name,
-          muscle: e.muscle,
-          muscleGroup: muscleLabel(e.muscle) || e.muscle,
-          notes: [
-            exerciseTargetNote(e),
-            e.comment || e.rationale || '',
-            e.muscle === 'back' ? backSubgroupLabel((e as any).backSubgroup) : '',
-            ['biceps', 'triceps', 'forearms'].includes(e.muscle) ? armHeadLabel((e as any).movementPattern) : '',
-          ].filter(Boolean).join(' · ') || '',
-          warmupActivator: !!(e as any).warmupActivator,
-          warmupSets: Array.isArray((e as any).warmupSets) ? (e as any).warmupSets : undefined,
-          progressionRule: typeof (e as any).progressionRule === 'string' ? (e as any).progressionRule : undefined,
-          side: (e as any).side,
-          unilateral: !!(e as any).unilateral,
-          isBodyweight: isBw || undefined,
-          targetSets,
-          restSec: e.restSeconds ?? 90,
-          ...((e as any).supersetGroup != null ? {
-            supersetGroup: Number((e as any).supersetGroup),
-            supersetSlot: (Number((e as any).supersetSlot) === 1 ? 1 : 0) as 0 | 1,
-          } : {}),
-        };
-      }),
-    })));
+    p.weeks.flatMap((w) =>
+      w.sessions.map((s, si) => ({
+        label: 'Нед' + w.week + ' Д' + (si + 1),
+        weekNumber: Number(w.week) || 1,
+        exercises: s.exercises.map((e) => {
+          const targetSets = (e.workSets || []).map((ws) => ({
+            weight: ws.weight || 0,
+            reps: ws.reps || 0,
+            rir: ws.rir ?? e.rir ?? 2,
+            technique: ws.technique,
+            tempo: ws.tempo || (e as any).tempoSpec,
+            restSeconds: ws.restSeconds ?? e.restSeconds ?? 90,
+          }));
+          const isBw =
+            (e.workSets || []).every((ws) => (ws.weight ?? 0) === 0) &&
+            /подтяг|брус|отжиман|скручив|планк|гиперэкстенз|pull.?up|chin.?up|dip|push.?up|crunch/i.test(e.name || '');
+          return {
+            name: e.name,
+            muscle: e.muscle,
+            muscleGroup: muscleLabel(e.muscle) || e.muscle,
+            notes:
+              [
+                exerciseTargetNote(e),
+                e.comment || e.rationale || '',
+                e.muscle === 'back' ? backSubgroupLabel((e as any).backSubgroup) : '',
+                ['biceps', 'triceps', 'forearms'].includes(e.muscle) ? armHeadLabel((e as any).movementPattern) : '',
+              ]
+                .filter(Boolean)
+                .join(' · ') || '',
+            warmupActivator: !!(e as any).warmupActivator,
+            warmupSets: Array.isArray((e as any).warmupSets) ? (e as any).warmupSets : undefined,
+            progressionRule: typeof (e as any).progressionRule === 'string' ? (e as any).progressionRule : undefined,
+            side: (e as any).side,
+            unilateral: !!(e as any).unilateral,
+            isBodyweight: isBw || undefined,
+            targetSets,
+            restSec: e.restSeconds ?? 90,
+            ...((e as any).supersetGroup != null
+              ? {
+                  supersetGroup: Number((e as any).supersetGroup),
+                  supersetSlot: (Number((e as any).supersetSlot) === 1 ? 1 : 0) as 0 | 1,
+                }
+              : {}),
+          };
+        }),
+      })),
+    );
 
   const persistSavedPlanSafe = (nextPlan: BBPlan): boolean => {
     const payload = JSON.stringify({ plan: nextPlan, date: new Date().toISOString() });
@@ -3547,14 +4894,25 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const saf = computePlanSafety(nextPlan);
       if (val.valid && !bbPlanSaveBlockReason({ ...nextPlan, validation: val }, saf)) {
         const playerDays = serializePlanToPlayerDays(nextPlan);
-        localStorage.setItem('he_pl_runtime', JSON.stringify({ days: playerDays, focus: nextPlan.pattern?.name || 'ББ-сплит', week: 1, track: 'bb', startDate: planAnchorIso() }));
+        localStorage.setItem(
+          'he_pl_runtime',
+          JSON.stringify({
+            days: playerDays,
+            focus: nextPlan.pattern?.name || 'ББ-сплит',
+            week: 1,
+            track: 'bb',
+            startDate: planAnchorIso(),
+          }),
+        );
         notifyPlRuntimeSaved();
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   };
 
   const handleWeightsPlanChange: React.Dispatch<React.SetStateAction<BBPlan | null>> = (action) => {
-    setBuiltPlan(prev => {
+    setBuiltPlan((prev) => {
       const next = typeof action === 'function' ? (action as (p: BBPlan | null) => BBPlan | null)(prev) : action;
       const finalNext = next ? revalidateEditedPlan(next) : next;
       if (finalNext) persistPlanAndRuntime(finalNext);
@@ -3568,7 +4926,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   /** Структурные операции из шага «Коррекция» (например, «Применить факт»):
    *  прогоняем через revalidate/finalize и фиксируем правки. */
   const handleAdjustPlanChange: React.Dispatch<React.SetStateAction<BBPlan | null>> = (action) => {
-    setBuiltPlan(prev => {
+    setBuiltPlan((prev) => {
       const next = typeof action === 'function' ? (action as (p: BBPlan | null) => BBPlan | null)(prev) : action;
       return next ? revalidateEditedPlan(next) : next;
     });
@@ -3577,7 +4935,16 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     setRedosHistory([]);
   };
 
-  const metrics = useMemo(() => effectivePlan ? calcBBPlanMetrics(effectivePlan, Number((effectivePlan as any).mrvMultiplier) || pedAdapt?.combinedMrvMultiplier || 1) : null, [effectivePlan, pedAdapt]);
+  const metrics = useMemo(
+    () =>
+      effectivePlan
+        ? calcBBPlanMetrics(
+            effectivePlan,
+            Number((effectivePlan as any).mrvMultiplier) || pedAdapt?.combinedMrvMultiplier || 1,
+          )
+        : null,
+    [effectivePlan, pedAdapt],
+  );
   // Epic F: единый отчёт качества (агрегирует validation/balance/rotation/safety, дедуп).
   const qualityReport = useMemo(() => {
     if (!effectivePlan) return null;
@@ -3589,7 +4956,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       hrvMs: lifestyle?.morningHRV,
       sleepHours: lifestyle?.sleepHours,
       stressLevel: lifestyle?.stressLevel,
-      injuries: injuries.map(i => ({ muscle: i.muscle, exclude: i.exclude })),
+      injuries: injuries.map((i) => ({ muscle: i.muscle, exclude: i.exclude })),
       mobilityRestrictions,
     });
   }, [effectivePlan, linked.profile, acwrData, injuries, mobilityRestrictions]);
@@ -3600,7 +4967,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const srpe = allSrpeSessions;
       if (srpe.length < 3) return null;
       return sRPEAdjustment(srpe);
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, [effectivePlan, allSrpeSessions]);
   const bbQualityV2 = useMemo(() => {
     if (!effectivePlan) return null;
@@ -3609,12 +4978,14 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         level: bbLevel,
         // Акцент = цели специализации ИЛИ слабые группы (аудит 2026-09):
         // не-целевые мышцы на MV-поддержании не штрафуются за «недогруз».
-        specTargets: specTargets.length ? specTargets : (weakPoints.length ? weakPoints : undefined),
+        specTargets: specTargets.length ? specTargets : weakPoints.length ? weakPoints : undefined,
         acwrRatio: acwrData?.ratio ?? null,
         monotony: srpeMonotony?.monotony ?? null,
         hasDiary: acwrData != null,
       });
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, [effectivePlan, bbLevel, specTargets, weakPoints, acwrData, srpeMonotony]);
   const todayBadge = useMemo(() => {
     if (acwrData == null) return null;
@@ -3644,10 +5015,19 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       if (qw === 'avg') {
         viewTag = `среднее · ${avg.weeks} нед`;
         selVolume = {
-          week: 0, phase: 'среднее', isDeload: false, isTaper: false,
-          score: avg.avgVolume, grade: gradeFor(avg.avgVolume),
-          issues: avg.recurringVolumeIssues, muscles: avg.avgMuscles, balance: [],
-          recommendations: avg.recurringVolumeIssues.filter(i => i.severity !== 'info').slice(0, 5).map(i => `→ ${i.message} [${i.source}]`),
+          week: 0,
+          phase: 'среднее',
+          isDeload: false,
+          isTaper: false,
+          score: avg.avgVolume,
+          grade: gradeFor(avg.avgVolume),
+          issues: avg.recurringVolumeIssues,
+          muscles: avg.avgMuscles,
+          balance: [],
+          recommendations: avg.recurringVolumeIssues
+            .filter((i) => i.severity !== 'info')
+            .slice(0, 5)
+            .map((i) => `→ ${i.message} [${i.source}]`),
         };
         const meso = scoreProWeek(effectivePlan as any, 'meso');
         // Число — среднее понедельных PRO; детали — агрегат мезоцикла (факт).
@@ -3658,31 +5038,54 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         selPro = scoreProWeek(effectivePlan as any, qw);
       }
       const recommendations = [
-        ...selVolume.issues.filter(i => i.severity !== 'info').slice(0, 4).map(i => `→ ${i.message} [${i.source}]`),
+        ...selVolume.issues
+          .filter((i) => i.severity !== 'info')
+          .slice(0, 4)
+          .map((i) => `→ ${i.message} [${i.source}]`),
         ...selPro.totalRecommendations.slice(0, 2),
       ];
       // Фактический делод из плана (не тоггл autoDeload) — читает экспортная карточка.
-      const hasDeloadActual = effectivePlan.weeks.some((w: any) => w.deload || String(w.phase || '').toLowerCase() === 'deload');
-      const deloadWeeksActual = effectivePlan.weeks.filter((w: any) => w.deload || String(w.phase || '').toLowerCase() === 'deload').map((w: any) => w.week).filter(Boolean);
+      const hasDeloadActual = effectivePlan.weeks.some(
+        (w: any) => w.deload || String(w.phase || '').toLowerCase() === 'deload',
+      );
+      const deloadWeeksActual = effectivePlan.weeks
+        .filter((w: any) => w.deload || String(w.phase || '').toLowerCase() === 'deload')
+        .map((w: any) => w.week)
+        .filter(Boolean);
       return {
-        mode: qw, viewTag,
-        avgVolume: avg.avgVolume, volumeLabel: gradeFor(avg.avgVolume),
-        avgPro: avg.avgPro, proLabel: gradeFor(avg.avgPro),
+        mode: qw,
+        viewTag,
+        avgVolume: avg.avgVolume,
+        volumeLabel: gradeFor(avg.avgVolume),
+        avgPro: avg.avgPro,
+        proLabel: gradeFor(avg.avgPro),
         perWeek: avg.perWeek,
-        viewVolume: selVolume.score, viewPro: selPro.score,
-        selVolume, selPro,
+        viewVolume: selVolume.score,
+        viewPro: selPro.score,
+        selVolume,
+        selPro,
         recommendations,
-        hasDeloadActual, deloadWeeksActual,
+        hasDeloadActual,
+        deloadWeeksActual,
         // back-compat для мест, читающих старые поля:
-        score: selVolume.score, label: selVolume.grade,
-        details: selVolume.issues.map(i => i.message),
-        perMuscle: selVolume.muscles.map(m => ({
-          muscle: m.muscle, sets: m.directSets, mev: m.mev, mav: m.mav, mrv: m.mrv,
-          pct: m.mav > 0 ? Math.round((m.effectiveSets / m.mav) * 100) : 0, status: m.status, contextNote: m.note,
+        score: selVolume.score,
+        label: selVolume.grade,
+        details: selVolume.issues.map((i) => i.message),
+        perMuscle: selVolume.muscles.map((m) => ({
+          muscle: m.muscle,
+          sets: m.directSets,
+          mev: m.mev,
+          mav: m.mav,
+          mrv: m.mrv,
+          pct: m.mav > 0 ? Math.round((m.effectiveSets / m.mav) * 100) : 0,
+          status: m.status,
+          contextNote: m.note,
         })),
         proResult: selPro,
       };
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   }, [effectivePlan, qualityWeek]);
 
   const handleSavePlan = () => {
@@ -3695,12 +5098,26 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       // но запись всё равно уходила в he_bb_plan_saved (небезопасный план мог
       // быть исполнен). Блокировка честная: причина + что править.
       const blockReason = bbPlanSaveBlockReason(planToSave, saveSafety);
-      if (blockReason) { flash(blockReason); return; }
+      if (blockReason) {
+        flash(blockReason);
+        return;
+      }
       commitEffectivePlan(planToSave);
       const savedOk = persistSavedPlanSafe(planToSave);
-      try { localStorage.removeItem('he_bb_plan_saved_prev'); localStorage.removeItem('he_bb_plan_history'); } catch { /* ignore */ }
-      flash(savedOk ? '💾 План сохранён в приложении и бэкапе' : '⚠ Память браузера заполнена — экспортируйте план в JSON-файл');
-    } catch { flash('Ошибка сохранения'); }
+      try {
+        localStorage.removeItem('he_bb_plan_saved_prev');
+        localStorage.removeItem('he_bb_plan_history');
+      } catch {
+        /* ignore */
+      }
+      flash(
+        savedOk
+          ? '💾 План сохранён в приложении и бэкапе'
+          : '⚠ Память браузера заполнена — экспортируйте план в JSON-файл',
+      );
+    } catch {
+      flash('Ошибка сохранения');
+    }
   };
 
   /** Сохранить BB-план в "Мои тренировки" (myTrainingPlans) — унификация с ручным конструктором. */
@@ -3710,7 +5127,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const saveSafety = computePlanSafety(exportPlan);
     // Волна 0, п.0.2: небезопасный план не сохраняется (см. handleSavePlan).
     const blockReason = bbPlanSaveBlockReason(exportPlan, saveSafety);
-    if (blockReason) { flash(blockReason); return; }
+    if (blockReason) {
+      flash(blockReason);
+      return;
+    }
     const fallbackName = `${exportPlan.pattern.name} ${bbWeeks}нед`;
     setNamePrompt({
       title: '💾 Название плана (Мои тренировки)',
@@ -3719,12 +5139,15 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         // Многонедельный план: сохраняем ВСЕ недели в weeksPlan (MyTrainingTab
         // умеет переключать недели и грузить выбранную). Раньше сохранялась
         // только неделя 1 — прогрессия/делод/пик терялись.
-        const toFlat = (week: any) => (week?.sessions || []).flatMap((s: any) => (s.exercises || []).map((e: any) => ({
-          name: e.name,
-          sets: e.sets ?? (e.workSets?.length || 0),
-          reps: e.workSets?.[0]?.reps ?? 10,
-          rir: e.workSets?.[0]?.rir ?? e.rir ?? 2,
-        })));
+        const toFlat = (week: any) =>
+          (week?.sessions || []).flatMap((s: any) =>
+            (s.exercises || []).map((e: any) => ({
+              name: e.name,
+              sets: e.sets ?? (e.workSets?.length || 0),
+              reps: e.workSets?.[0]?.reps ?? 10,
+              rir: e.workSets?.[0]?.rir ?? e.rir ?? 2,
+            })),
+          );
         const weeksPlan = (exportPlan.weeks || []).map((w: any, idx: number) => ({
           week: Number(w.week) || idx + 1,
           exercises: toFlat(w),
@@ -3745,21 +5168,38 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           localStorage.setItem('myTrainingPlans', JSON.stringify(updated));
           commitEffectivePlan(exportPlan);
           flash(`План «${name}» сохранён в Мои тренировки (${exs.length} упр., ${weeksPlan.length} нед.)`);
-        } catch { flash('Ошибка сохранения'); }
+        } catch {
+          flash('Ошибка сохранения');
+        }
       },
     });
   };
 
   const handleSaveVariant = () => {
     if (!effectivePlan || !metrics) return;
+    const effectiveMethodology = resolveEffectiveMethodology(
+      bbMethodology,
+      (bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined) as any,
+    );
+    const effectiveCourseIntensity =
+      autoSyncCourse && courseSync.hasActiveCourse ? courseSync.courseIntensity : courseIntensity;
     const exportPlan = effectivePlan;
     // Волна 0, п.0.2: вариант с ошибками валидации или низким SafetyScore не сохраняется.
     const saveSafety = computePlanSafety(exportPlan);
     const blockReason = bbPlanSaveBlockReason(exportPlan, saveSafety);
-    if (blockReason) { flash(blockReason); return; }
+    if (blockReason) {
+      flash(blockReason);
+      return;
+    }
     const exportMetrics = calcBBPlanMetrics(exportPlan, pedAdapt.combinedMrvMultiplier);
     // Скор варианта — среднее понедельных «Объём» (факт выдачи × параметры плана).
-    const exportQualityScore = (() => { try { return averageWeeklyScores(exportPlan as any).avgVolume; } catch { return 0; } })();
+    const exportQualityScore = (() => {
+      try {
+        return averageWeeklyScores(exportPlan as any).avgVolume;
+      } catch {
+        return 0;
+      }
+    })();
     const fallbackName = `${exportPlan.pattern.name} ${bbWeeks}нед ${effectivePeds.length > 0 ? effectivePeds.join('+') : 'натурал'}`;
     setNamePrompt({
       title: '💾 Название варианта',
@@ -3767,63 +5207,84 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       onOk: (name) => {
         const params: SavedBBPlan['params'] = {
           patternId: selectedSplitId,
-           patternName: exportPlan.pattern.name,
-          level: bbLevel, goal: bbGoal, weeks: bbWeeks, volumeGoal: bbVolGoal,
-          peds: effectivePeds, pedDoses: effectivePedDoses, courseIntensity: courseIntensity as string,
-           weakPoints, focusGroup: '', intensityTechnique: intensityTech,
-           volumeRamp: bbVolumeRamp !== 'standard' ? bbVolumeRamp : undefined,
-           volumeWave: bbVolumeWave ? true : undefined,
-           loadStrategy, autoDeload, deloadType, planMode,
-           trainingFocus: bbTrainingFocus,
-           methodology: bbMethodology,
-           equipment: bbEquipment.slice(),
-           specialization: specializationMode,
-           specBlocks: buildSpecBlocks,
-           daysPerWeek: bbDays,
-            source: bbSource,
-            programId: selectedProgramId || undefined,
-            cycleId: planMode === 'programs' ? selectedCycleId : undefined,
-            abPatternRotation: abRotation === true ? true : undefined,
-            packingV2: packingV2 === true ? true : undefined,
-            // 26.09.2026 (аудит): dcMode/pedPhaseOverride объявлены в SavedBBPlan и
-            // восстанавливаются в конструкторе, но НЕ сохранялись — настройка DC-lite и
-            // фазы MGF/IGF1 терялась при сохранении варианта.
-            pedPhaseOverride: pedPhaseOverride !== 'auto' ? pedPhaseOverride : undefined,
-            dcMode: dcMode === true ? true : undefined,
-            // Аудит «дубли шаг 1-2»: сохраняем остальные настройки шага 1-2 (дефолты — undefined,
-            // паттерн как у abPatternRotation/packingV2).
-            proPreset: proPreset !== 'none' ? proPreset : undefined,
-            trainingVolumeMode: trainingVolumeMode === 'high' ? 'high' : undefined,
-            volumeScheme: volumeScheme !== 'standard' ? volumeScheme : undefined,
-            supersetMode: supersetMode !== 'none' ? supersetMode : undefined,
-            intensityLevel: intensityLevel !== 'moderate' ? intensityLevel : undefined,
-            rotationMode: rotationMode !== 'variety' ? rotationMode : undefined,
-            calorieSurplus: calorieSurplus !== 0 ? calorieSurplus : undefined,
-            eccentricMult: eccentricMult !== 1 ? eccentricMult : undefined,
-            bfrMode: bfrMode === true ? true : undefined,
-            blastCruiseEnabled: blastCruiseEnabled === true ? true : undefined,
-            blastWeeks: blastWeeks !== 8 ? blastWeeks : undefined,
-            cruiseWeeks: cruiseWeeks !== 4 ? cruiseWeeks : undefined,
-            platePreset: platePreset !== 'standard' ? platePreset : undefined,
-            targetBodyFat: targetBodyFat != null ? targetBodyFat : undefined,
-            cycleDay: cycleDay != null ? cycleDay : undefined,
-          };
+          patternName: exportPlan.pattern.name,
+          level: bbLevel,
+          goal: bbGoal,
+          weeks: bbWeeks,
+          volumeGoal: bbVolGoal,
+          peds: effectivePeds,
+          pedDoses: effectivePedDoses,
+          courseIntensity: effectiveCourseIntensity,
+          weakPoints,
+          focusGroup: '',
+          intensityTechnique: intensityTech,
+          volumeRamp: bbVolumeRamp !== 'standard' ? bbVolumeRamp : undefined,
+          volumeWave: bbVolumeWave ? true : undefined,
+          loadStrategy,
+          autoDeload,
+          deloadType,
+          planMode,
+          trainingFocus: bbTrainingFocus,
+          methodology: effectiveMethodology,
+          tempoProfile,
+          mesoTemplate,
+          maxSessionMinutes,
+          rehabWeekStart,
+          rehabMuscles,
+          manualPedPhase,
+          customPattern,
+          bbAdaptMode,
+          autoSyncCourse,
+          equipment: bbEquipment.slice(),
+          specialization: specializationMode,
+          specBlocks: buildSpecBlocks,
+          daysPerWeek: bbDays,
+          source: bbSource,
+          programId: selectedProgramId || undefined,
+          cycleId: planMode === 'programs' ? selectedCycleId : undefined,
+          abPatternRotation: abRotation === true ? true : undefined,
+          packingV2: packingV2 === true ? true : undefined,
+          // 26.09.2026 (аудит): dcMode/pedPhaseOverride объявлены в SavedBBPlan и
+          // восстанавливаются в конструкторе, но НЕ сохранялись — настройка DC-lite и
+          // фазы MGF/IGF1 терялась при сохранении варианта.
+          pedPhaseOverride: pedPhaseOverride !== 'auto' ? pedPhaseOverride : undefined,
+          dcMode: dcMode === true ? true : undefined,
+          // Аудит «дубли шаг 1-2»: сохраняем остальные настройки шага 1-2 (дефолты — undefined,
+          // паттерн как у abPatternRotation/packingV2).
+          proPreset: proPreset !== 'none' ? proPreset : undefined,
+          trainingVolumeMode: trainingVolumeMode === 'high' ? 'high' : undefined,
+          volumeScheme: volumeScheme !== 'standard' ? volumeScheme : undefined,
+          supersetMode: supersetMode !== 'none' ? supersetMode : undefined,
+          intensityLevel: intensityLevel !== 'moderate' ? intensityLevel : undefined,
+          rotationMode: rotationMode !== 'variety' ? rotationMode : undefined,
+          calorieSurplus: calorieSurplus !== 0 ? calorieSurplus : undefined,
+          eccentricMult: eccentricMult !== 1 ? eccentricMult : undefined,
+          bfrMode: bfrMode === true ? true : undefined,
+          blastCruiseEnabled: blastCruiseEnabled === true ? true : undefined,
+          blastWeeks: blastWeeks !== 8 ? blastWeeks : undefined,
+          cruiseWeeks: cruiseWeeks !== 4 ? cruiseWeeks : undefined,
+          platePreset: platePreset !== 'standard' ? platePreset : undefined,
+          targetBodyFat: targetBodyFat != null ? targetBodyFat : undefined,
+          cycleDay: cycleDay != null ? cycleDay : undefined,
+        };
         const planMetrics: SavedBBPlan['metrics'] = {
-           totalSets: exportMetrics.totalSets,
-           avgRir: exportMetrics.avgRir,
-           sessionsPerWeek: exportPlan.pattern.sessionsPerRotation,
-          phases: phases.map(p => p.phase),
-            qualityScore: exportQualityScore,
-           muscleCount: Object.keys(exportPlan.muscleFrequency || {}).length,
+          totalSets: exportMetrics.totalSets,
+          avgRir: exportMetrics.avgRir,
+          sessionsPerWeek: exportPlan.pattern.sessionsPerRotation,
+          phases: phases.map((p) => p.phase),
+          qualityScore: exportQualityScore,
+          muscleCount: Object.keys(exportPlan.muscleFrequency || {}).length,
           mrvMult: pedAdapt.combinedMrvMultiplier,
-           peakWeek: exportPlan.report?.peakWeek,
-           peakDirectSets: exportPlan.report?.peakDirectSets,
-            peakEffectiveSets: exportPlan.report
-              ? Object.values(exportPlan.report.peakVolume as Record<string, { effectiveSets: number }>)
-                .reduce((sum: number, item: { effectiveSets: number }) => sum + item.effectiveSets, 0)
-              : undefined,
-           maxSessionMinutes: exportPlan.report?.maxSessionMinutes,
-           maxAxialCost: exportPlan.report?.maxAxialCost,
+          peakWeek: exportPlan.report?.peakWeek,
+          peakDirectSets: exportPlan.report?.peakDirectSets,
+          peakEffectiveSets: exportPlan.report
+            ? Object.values(exportPlan.report.peakVolume as Record<string, { effectiveSets: number }>).reduce(
+                (sum: number, item: { effectiveSets: number }) => sum + item.effectiveSets,
+                0,
+              )
+            : undefined,
+          maxSessionMinutes: exportPlan.report?.maxSessionMinutes,
+          maxAxialCost: exportPlan.report?.maxAxialCost,
         };
         const updated = saveBBPlanVariant(name, exportPlan, params, planMetrics);
         setSavedPlans(updated);
@@ -3859,7 +5320,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const exportPlan = effectivePlan;
     const saveSafety = computePlanSafety(exportPlan);
     const blockReason = bbPlanSaveBlockReason(exportPlan, saveSafety);
-    if (blockReason) { flash(blockReason); return; }
+    if (blockReason) {
+      flash(blockReason);
+      return;
+    }
     const fallbackName = `${exportPlan.pattern.name} ${bbWeeks}нед`;
     setNamePrompt({
       title: '📂 Название программы (Мои программы)',
@@ -3919,10 +5383,23 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         .filter((b: any) => Array.isArray(b.targets) && b.targets.length > 0)
         .map((b: any, idx: number) => ({
           id: `spec-block-${idx + 1}`,
-          weeks: Math.max(3, Math.min(6, Math.round((b.weekEnd ?? b.weeks ?? 5) - (b.weekStart ?? (idx > 0 ? (v.params.specBlocks?.[idx - 1]?.weekEnd ?? 1) + 1 : 1)) + 1))),
+          weeks: Math.max(
+            3,
+            Math.min(
+              6,
+              Math.round(
+                (b.weekEnd ?? b.weeks ?? 5) -
+                  (b.weekStart ?? (idx > 0 ? (v.params.specBlocks?.[idx - 1]?.weekEnd ?? 1) + 1 : 1)) +
+                  1,
+              ),
+            ),
+          ),
           targets: normalizeSpecializationTargets(b.targets),
           tradeoffMode: (b.tradeoff && b.tradeoff.mode && b.tradeoff.mode !== 'none' ? b.tradeoff.mode : 'none') as any,
-          donors: b.tradeoff && Array.isArray(b.tradeoff.donorMuscles) ? normalizeSpecializationTargets(b.tradeoff.donorMuscles) : [],
+          donors:
+            b.tradeoff && Array.isArray(b.tradeoff.donorMuscles)
+              ? normalizeSpecializationTargets(b.tradeoff.donorMuscles)
+              : [],
         }));
       if (blocks.length > 0) setSpecBlocks(blocks);
     } else if (legacyTargets.length > 0) {
@@ -3944,15 +5421,32 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     if ((v.params as any).dcMode != null) setDcMode(Boolean((v.params as any).dcMode));
     if (v.params.courseIntensity) setCourseIntensity(v.params.courseIntensity as 'mild' | 'moderate' | 'heavy');
     if (v.params.autoDeload != null) setAutoDeload(Boolean(v.params.autoDeload));
-    if (v.params.planMode === 'programs' || (v.params as any).planMode === 'bb_cycle' || v.params.planMode === 'generic_split') {
+    if (
+      v.params.planMode === 'programs' ||
+      (v.params as any).planMode === 'bb_cycle' ||
+      v.params.planMode === 'generic_split'
+    ) {
       const migrated = (v.params as any).planMode === 'bb_cycle' ? 'programs' : v.params.planMode;
       setPlanMode(migrated as PlanMode);
     }
     if (v.params.patternId) setSelectedSplitId(v.params.patternId);
+    if (v.params.tempoProfile) setTempoProfile(v.params.tempoProfile);
+    if (v.params.mesoTemplate) setMesoTemplate(v.params.mesoTemplate);
+    if (v.params.maxSessionMinutes != null) setMaxSessionMinutes(v.params.maxSessionMinutes);
+    if (v.params.rehabWeekStart != null) setRehabWeekStart(v.params.rehabWeekStart);
+    if (Array.isArray(v.params.rehabMuscles)) setRehabMuscles(v.params.rehabMuscles);
+    if (v.params.manualPedPhase) setManualPedPhase(v.params.manualPedPhase);
+    if (v.params.customPattern && typeof v.params.customPattern === 'object') {
+      setCustomPattern(v.params.customPattern as SplitPattern);
+      splitTouched.current = true;
+    }
+    if (v.params.bbAdaptMode) setBbAdaptMode(v.params.bbAdaptMode);
+    if (v.params.autoSyncCourse != null) setAutoSyncCourse(v.params.autoSyncCourse);
+    if (v.params.patternId || v.params.customPattern) splitTouched.current = true;
     if (v.params.source) setBbSource(v.params.source);
     if (v.params.programId) {
       setSelectedProgramId(v.params.programId);
-      const sourceProgram = bbLibraryPrograms.find(program => program.id === v.params.programId);
+      const sourceProgram = bbLibraryPrograms.find((program) => program.id === v.params.programId);
       if (sourceProgram) {
         setCustomProgram(sourceProgram);
       }
@@ -3969,7 +5463,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     // G1: сценарий входа в мезоцикл из варианта (legacy = standard).
     const ramp = vp.volumeRamp ?? (v.plan as any)?.volumeRamp ?? (v.plan as any)?.inputSnapshot?.volumeRamp;
     setBbVolumeRamp(ramp === 'preloaded' || ramp === 'flat' ? ramp : 'standard');
-    setBbVolumeWave(vp.volumeWave === true || (v.plan as any)?.volumeWave === true || (v.plan as any)?.inputSnapshot?.volumeWave === true);
+    setBbVolumeWave(
+      vp.volumeWave === true ||
+        (v.plan as any)?.volumeWave === true ||
+        (v.plan as any)?.inputSnapshot?.volumeWave === true,
+    );
     setSupersetMode(vp.supersetMode || 'none');
     setIntensityLevel(vp.intensityLevel || 'moderate');
     setRotationMode(vp.rotationMode || 'variety');
@@ -3995,10 +5493,16 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const snap: any = (v.plan && (v.plan as any).inputSnapshot) || null;
     if (snap && typeof snap === 'object') {
       if (Number.isFinite(snap.trainingYears)) setBbTrainingYears(Number(snap.trainingYears));
-      if (Array.isArray(snap.injuries)) setInjuries(snap.injuries.map((i: any) => ({ ...i, from: typeof i?.from === 'string' && i.from ? i.from : '' })));
-      if (Array.isArray(snap.mobilityRestrictions)) setMobilityRestrictions(snap.mobilityRestrictions.filter((m: any) => typeof m === 'string'));
-      if (Array.isArray(snap.favoriteExercises)) setBbFavEx(snap.favoriteExercises.filter((x: any) => typeof x === 'string'));
-      if (Array.isArray(snap.excludedExercises)) setBbExclEx(snap.excludedExercises.filter((x: any) => typeof x === 'string'));
+      if (Array.isArray(snap.injuries))
+        setInjuries(
+          snap.injuries.map((i: any) => ({ ...i, from: typeof i?.from === 'string' && i.from ? i.from : '' })),
+        );
+      if (Array.isArray(snap.mobilityRestrictions))
+        setMobilityRestrictions(snap.mobilityRestrictions.filter((m: any) => typeof m === 'string'));
+      if (Array.isArray(snap.favoriteExercises))
+        setBbFavEx(snap.favoriteExercises.filter((x: any) => typeof x === 'string'));
+      if (Array.isArray(snap.excludedExercises))
+        setBbExclEx(snap.excludedExercises.filter((x: any) => typeof x === 'string'));
       if (snap.fewerCompound != null) setFewerCompound(Boolean(snap.fewerCompound));
       if (snap.avoidAxialLoad != null) setAvoidAxialLoadUi(Boolean(snap.avoidAxialLoad));
       if (snap.autoDeload != null) setAutoDeload(Boolean(snap.autoDeload));
@@ -4022,22 +5526,35 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const handleReplaceExercise = (si: number, ei: number, newName: string) => {
     if (!newName || !builtPlan) return;
     const basePlan = applyEditsToPlan(builtPlan);
-    const found = EXERCISE_CATALOG.find(x => x.name.toLowerCase() === newName.toLowerCase());
+    const found = EXERCISE_CATALOG.find((x) => x.name.toLowerCase() === newName.toLowerCase());
     if (!found) return;
     const w3 = structuredClone(basePlan.weeks);
     const wLen = w3.length;
     const weekIdx = Math.min(bbWeekSel, wLen) - 1;
     const target = w3[weekIdx]?.sessions[si]?.exercises[ei];
     if (!target) return;
-    const oldEquipment = String((EXERCISE_CATALOG.find(x => x.name === target.name)?.equipment) || '');
+    const oldEquipment = String(EXERCISE_CATALOG.find((x) => x.name === target.name)?.equipment || '');
     const newEquipment = String(found.equipment || '');
+    if (newEquipment === 'bodyweight' || /bodyweight|свой вес/i.test(newEquipment)) {
+      target.weight = 0;
+      (target as any).warmupSets = [];
+    }
     // Аудит 2026-11: свой словарь → общий хелпер (единый коэффициент свопа).
     const loadRatio = loadRatioBetween(oldEquipment, newEquipment);
     const targetMuscle = canonicalMuscleOf(found, target.muscle);
     const sets = Math.max(1, Number(target.sets) || 3);
     const srcSets = Array.isArray(target.workSets) ? target.workSets : [];
-    const tpl = srcSets[srcSets.length - 1] || { reps: Number(target.repsRange?.[0]) || 10, rir: Number(target.rir ?? 2), weight: 0 };
-    const weight = Math.round((Number(tpl.weight) || estimatedWeightFor(found, bbWorkMax, Number(target.rir ?? 2))) * loadRatio * 10) / 10;
+    const tpl = srcSets[srcSets.length - 1] || {
+      reps: Number(target.repsRange?.[0]) || 10,
+      rir: Number(target.rir ?? 2),
+      weight: 0,
+    };
+    const weight =
+      newEquipment === 'bodyweight' || /bodyweight|свой вес/i.test(newEquipment)
+        ? 0
+        : Math.round(
+            (Number(tpl.weight) || estimatedWeightFor(found, bbWorkMax, Number(target.rir ?? 2))) * loadRatio * 10,
+          ) / 10;
     target.name = found.name;
     // exerciseName — display-name, как пишет движок (bb-builder:2996).
     target.exerciseName = exerciseKeyOf(found);
@@ -4055,9 +5572,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const editedPlan = { ...basePlan, weeks: w3 };
     setBuiltPlan(revalidateEditedPlan(editedPlan));
     // Удаляем правку только заменённого упражнения (остальные правки валидны).
-    setExerciseEdits(prev => {
+    setExerciseEdits((prev) => {
       const next = { ...prev };
-      const weekNo = Number(w3[weekIdx]?.week) || (weekIdx + 1);
+      const weekNo = Number(w3[weekIdx]?.week) || weekIdx + 1;
       delete next[`${weekNo}-${si}-${ei}`];
       return next;
     });
@@ -4080,9 +5597,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w3 }));
     // Ключи позиционные: удаляем правки только двух перемещённых упражнений,
     // чтобы не применить их к чужому упражнению; остальные сохраняем.
-    setExerciseEdits(prev => {
+    setExerciseEdits((prev) => {
       const next = { ...prev };
-      const weekNo = Number(w3[weekIdx]?.week) || (weekIdx + 1);
+      const weekNo = Number(w3[weekIdx]?.week) || weekIdx + 1;
       delete next[`${weekNo}-${si}-${ei}`];
       delete next[`${weekNo}-${si}-${newIdx}`];
       return next;
@@ -4098,10 +5615,14 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const sess = w3[weekIdx]?.sessions[si];
     if (!sess) return;
     const muscle = muscleHint || sess.exercises[sess.exercises.length - 1]?.muscle || 'chest';
-    const existingNames = new Set(sess.exercises.map(e => String(e.name || '').toLowerCase()));
-    const candidate = EXERCISE_CATALOG.find(c => canonicalMuscleOf(c) === muscle && !existingNames.has(c.name.toLowerCase()))
-      || EXERCISE_CATALOG.find(c => !existingNames.has(c.name.toLowerCase()));
-    if (!candidate) { flash('⚠ Нет доступных упражнений в каталоге'); return; }
+    const existingNames = new Set(sess.exercises.map((e) => String(e.name || '').toLowerCase()));
+    const candidate =
+      EXERCISE_CATALOG.find((c) => canonicalMuscleOf(c) === muscle && !existingNames.has(c.name.toLowerCase())) ||
+      EXERCISE_CATALOG.find((c) => !existingNames.has(c.name.toLowerCase()));
+    if (!candidate) {
+      flash('⚠ Нет доступных упражнений в каталоге');
+      return;
+    }
     const wEst = estimatedWeightFor(candidate, bbWorkMax, 2);
     const newEx: any = {
       name: candidate.name,
@@ -4128,12 +5649,15 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const weekIdx = Math.min(bbWeekSel, w3.length) - 1;
     const sess = w3[weekIdx]?.sessions[si];
     if (!sess || !sess.exercises[ei]) return;
-    if (sess.exercises.length <= 1) { flash('⚠ В дне должно остаться минимум 1 упражнение'); return; }
+    if (sess.exercises.length <= 1) {
+      flash('⚠ В дне должно остаться минимум 1 упражнение');
+      return;
+    }
     const removed = sess.exercises.splice(ei, 1)[0];
     setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w3 }));
-    setExerciseEdits(prev => {
+    setExerciseEdits((prev) => {
       const next = { ...prev };
-      const weekNo = Number(w3[weekIdx]?.week) || (weekIdx + 1);
+      const weekNo = Number(w3[weekIdx]?.week) || weekIdx + 1;
       for (const k of Object.keys(next)) {
         if (k.startsWith(`${weekNo}-${si}-`)) delete next[k];
       }
@@ -4152,70 +5676,137 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     }
     const executionSafety = computePlanSafety(executionPlan);
     const blockReason = bbPlanSaveBlockReason({ ...executionPlan, validation }, executionSafety);
-    if (blockReason) { flash(blockReason); return; }
+    if (blockReason) {
+      flash(blockReason);
+      return;
+    }
     commitEffectivePlan(executionPlan);
     try {
       const playerDays = serializePlanToPlayerDays(executionPlan);
-      localStorage.setItem('he_pl_runtime', JSON.stringify({ days: playerDays, focus: executionPlan.pattern?.name || 'ББ-сплит', week: 1, track: 'bb', startDate: planAnchorIso() }));
+      localStorage.setItem(
+        'he_pl_runtime',
+        JSON.stringify({
+          days: playerDays,
+          focus: executionPlan.pattern?.name || 'ББ-сплит',
+          week: 1,
+          track: 'bb',
+          startDate: planAnchorIso(),
+        }),
+      );
       notifyPlRuntimeSaved();
       // План, ушедший в плеер, должен пережить закрытие/ремаунт конструктора:
       // раньше этот путь НЕ писал he_bb_plan_saved (в отличие от «Сохранить»), и
       // при следующем открытии восстанавливался прежний план из хранилища.
       try {
-        localStorage.setItem('he_bb_plan_saved', JSON.stringify({ plan: executionPlan, date: new Date().toISOString() }));
+        localStorage.setItem(
+          'he_bb_plan_saved',
+          JSON.stringify({ plan: executionPlan, date: new Date().toISOString() }),
+        );
         localStorage.removeItem('he_bb_plan_saved_prev');
         localStorage.removeItem('he_bb_plan_history');
-      } catch { /* storage недоступен — плеер уже получил план */ }
+      } catch {
+        /* storage недоступен — плеер уже получил план */
+      }
       // FIX-12: Авто-переход на вкладку «Тренировка» (как ручной конструктор).
       // Аудит навигации 2026-11: раньше здесь писали he_training_tab и вручную
       // «изображали» storage-событие — TrainingScreen понимал это как переход из
       // другого окна и закрывал окно конструктора побочным эффектом. Теперь это
       // явное намерение, которое обрабатывает сам TrainingScreen.
       window.dispatchEvent(new CustomEvent('training-exit-constructor', { detail: { tab: 'runtime' } }));
-    } catch { flash('Ошибка при отправке плана на выполнение'); }
+    } catch {
+      flash('Ошибка при отправке плана на выполнение');
+    }
   };
 
   /** PRO: печать плана в PDF через apk-share (APK-safe). */
   const handlePrintPlan = () => {
     if (!effectivePlan) return;
     const plan = effectivePlan;
-    const esc = (s: any) => String(s ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-    const weeksHtml = plan.weeks.map(wk => {
-      const sessionsHtml = wk.sessions.map((s, si) => {
-        const exsHtml = s.exercises.map(e => {
-          const feat = exerciseFeatureBadges(e).map(b => b.label).join(' · ');
-          const chain = techniqueChainParts(e);
-          const sets = [...(e.workSets || []).map(ws => `${ws.reps}×${ws.weight > 0 ? ws.weight + 'кг' : 'Свой вес'} @RIR${ws.rir ?? e.rir}`), ...(chain ? [chain.label + ': ' + chain.parts.join(' → ')] : [])].join(', ');
-          const sub = e.muscle === 'back' ? backSubgroupLabel((e as any).backSubgroup) : ['biceps', 'triceps', 'forearms'].includes(e.muscle) ? armHeadLabel((e as any).movementPattern) : '';
-          const expl = bbExerciseExplanation(e);
-          const subLabel = sub || expl.subgroup || '';
-          const commentCell = [feat ? '💥 ' + feat : '', e.comment || ''].filter(Boolean).join(' · ');
-          return `<tr><td style="padding:4px 8px;border:1px solid #ddd">${esc(e.exerciseName || e.name || '')}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(muscleLabel(e.muscle))}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(subLabel)}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(expl.pattern)}</td><td style="padding:4px 8px;border:1px solid #ddd">${e.sets}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(sets)}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc([expl.why, expl.how].filter(Boolean).join(' · '))}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(commentCell)}</td></tr>`;
-        }).join('');
-        const restNote = s.exercises.length === 0 ? `<p style="font-size:11px;color:#888;margin:6px 0">😴 Полный отдых — позирование, растяжка, сон 8–9 ч.${(s as any).comment ? ' ' + esc((s as any).comment) : ''}</p>` : '';
-        return `<h3 style="margin:12px 0 4px">День ${si + 1}${s.sessionTag ? ' — ' + esc(sessionTagLabel(s.sessionTag)) : ''}${(s as any).peakWeekTraining ? ' — 🎭 памп' : ''}${(s as any).peakWeekRest ? ' — 😴 отдых' : ''}</h3>${restNote}<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:#f0f0f0"><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Упражнение</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Мышца</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Подгруппа</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Паттерн</th><th style="padding:4px 8px;border:1px solid #ddd">Сеты</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Вес/Reps</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Пояснение</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Коммент</th></tr></thead><tbody>${exsHtml}</tbody></table>`;
-      }).join('');
-      const peakNote = (wk as any).peakWeek === true ? ` — 🎭 ПИК-НЕДЕЛЯ (тапер ББ)` : '';
-      const prepNote = (wk as any).prepProtocol ? `<p style="font-size:10px;color:#888;margin:2px 0">${esc((wk as any).prepProtocol)}</p>` : '';
-      const phaseRu = BB_PHASE_LABEL_RU[String((wk as any).phase || '')] || esc((wk as any).phase || '');
-      const phaseColor = BB_PHASE_COLOR[String((wk as any).phase || '')] || '#444';
-      return `<h2 style="margin:16px 0 6px;color:${phaseColor};border-left:4px solid ${phaseColor};padding-left:8px">Неделя ${wk.week} (${phaseRu}${wk.deload ? ' — DELOAD' : ''})${peakNote}</h2>${prepNote}${sessionsHtml}`;
-    }).join('');
-    const rationaleHtml = (plan.rationale || []).map(r => `<div style="font-size:10px;color:#666;margin:2px 0">${esc(r)}</div>`).join('');
+    const esc = (s: any) =>
+      String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    const weeksHtml = plan.weeks
+      .map((wk) => {
+        const sessionsHtml = wk.sessions
+          .map((s, si) => {
+            const exsHtml = s.exercises
+              .map((e) => {
+                const feat = exerciseFeatureBadges(e)
+                  .map((b) => b.label)
+                  .join(' · ');
+                const chain = techniqueChainParts(e);
+                const sets = [
+                  ...(e.workSets || []).map(
+                    (ws) => `${ws.reps}×${ws.weight > 0 ? ws.weight + 'кг' : 'Свой вес'} @RIR${ws.rir ?? e.rir}`,
+                  ),
+                  ...(chain ? [chain.label + ': ' + chain.parts.join(' → ')] : []),
+                ].join(', ');
+                const sub =
+                  e.muscle === 'back'
+                    ? backSubgroupLabel((e as any).backSubgroup)
+                    : ['biceps', 'triceps', 'forearms'].includes(e.muscle)
+                      ? armHeadLabel((e as any).movementPattern)
+                      : '';
+                const expl = bbExerciseExplanation(e);
+                const subLabel = sub || expl.subgroup || '';
+                const commentCell = [feat ? '💥 ' + feat : '', e.comment || ''].filter(Boolean).join(' · ');
+                return `<tr><td style="padding:4px 8px;border:1px solid #ddd">${esc(e.exerciseName || e.name || '')}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(muscleLabel(e.muscle))}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(subLabel)}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(expl.pattern)}</td><td style="padding:4px 8px;border:1px solid #ddd">${e.sets}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(sets)}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc([expl.why, expl.how].filter(Boolean).join(' · '))}</td><td style="padding:4px 8px;border:1px solid #ddd">${esc(commentCell)}</td></tr>`;
+              })
+              .join('');
+            const restNote =
+              s.exercises.length === 0
+                ? `<p style="font-size:11px;color:#888;margin:6px 0">😴 Полный отдых — позирование, растяжка, сон 8–9 ч.${(s as any).comment ? ' ' + esc((s as any).comment) : ''}</p>`
+                : '';
+            return `<h3 style="margin:12px 0 4px">День ${si + 1}${s.sessionTag ? ' — ' + esc(sessionTagLabel(s.sessionTag)) : ''}${(s as any).peakWeekTraining ? ' — 🎭 памп' : ''}${(s as any).peakWeekRest ? ' — 😴 отдых' : ''}</h3>${restNote}<table style="width:100%;border-collapse:collapse;font-size:11px"><thead><tr style="background:#f0f0f0"><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Упражнение</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Мышца</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Подгруппа</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Паттерн</th><th style="padding:4px 8px;border:1px solid #ddd">Сеты</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Вес/Reps</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Пояснение</th><th style="padding:4px 8px;border:1px solid #ddd;text-align:left">Коммент</th></tr></thead><tbody>${exsHtml}</tbody></table>`;
+          })
+          .join('');
+        const peakNote = (wk as any).peakWeek === true ? ` — 🎭 ПИК-НЕДЕЛЯ (тапер ББ)` : '';
+        const prepNote = (wk as any).prepProtocol
+          ? `<p style="font-size:10px;color:#888;margin:2px 0">${esc((wk as any).prepProtocol)}</p>`
+          : '';
+        const phaseRu = BB_PHASE_LABEL_RU[String((wk as any).phase || '')] || esc((wk as any).phase || '');
+        const phaseColor = BB_PHASE_COLOR[String((wk as any).phase || '')] || '#444';
+        return `<h2 style="margin:16px 0 6px;color:${phaseColor};border-left:4px solid ${phaseColor};padding-left:8px">Неделя ${wk.week} (${phaseRu}${wk.deload ? ' — DELOAD' : ''})${peakNote}</h2>${prepNote}${sessionsHtml}`;
+      })
+      .join('');
+    const rationaleHtml = (plan.rationale || [])
+      .map((r) => `<div style="font-size:10px;color:#666;margin:2px 0">${esc(r)}</div>`)
+      .join('');
     let movementHtml = '';
-    try { movementHtml = buildBbMovementPrintBlock(); } catch { /* тихо */ }
+    try {
+      movementHtml = buildBbMovementPrintBlock();
+    } catch {
+      /* тихо */
+    }
     const hm = buildBBMuscleHeatmap(plan);
-    const hmWeeks = [...new Set(hm.map(h => h.week))].sort((a, b) => a - b);
-    const hmMuscles = [...new Set(hm.map(h => h.muscle))];
-    const hmColor: Record<string, string> = { below_mev: '#f87171', mev_mav: '#22c55e', above_mav: '#f59e0b', over_mrv: '#ef4444', none: '#e5e7eb' };
-    const hmHtml = hmMuscles.length ? `<h2 style="font-size:14px;margin:16px 0 4px">🧬 Heatmap «мышца × неделя»</h2><table style="border-collapse:collapse;font-size:10px"><tr><th style="border:1px solid #ddd;padding:3px 6px;text-align:left">Мышца</th>${hmWeeks.map(ww => `<th style="border:1px solid #ddd;padding:3px 6px">Нед ${ww}</th>`).join('')}</tr>${hmMuscles.map(m => `<tr><td style="border:1px solid #ddd;padding:3px 6px">${esc(muscleLabel(m))}</td>${hmWeeks.map(ww => { const c = hm.find(h => h.muscle === m && h.week === ww); return `<td style="border:1px solid #ddd;text-align:center;background:${c ? hmColor[c.status] : '#fafafa'}">${c ? c.sets : ''}</td>`; }).join('')}</tr>`).join('')}</table>` : '';
+    const hmWeeks = [...new Set(hm.map((h) => h.week))].sort((a, b) => a - b);
+    const hmMuscles = [...new Set(hm.map((h) => h.muscle))];
+    const hmColor: Record<string, string> = {
+      below_mev: '#f87171',
+      mev_mav: '#22c55e',
+      above_mav: '#f59e0b',
+      over_mrv: '#ef4444',
+      none: '#e5e7eb',
+    };
+    const hmHtml = hmMuscles.length
+      ? `<h2 style="font-size:14px;margin:16px 0 4px">🧬 Heatmap «мышца × неделя»</h2><table style="border-collapse:collapse;font-size:10px"><tr><th style="border:1px solid #ddd;padding:3px 6px;text-align:left">Мышца</th>${hmWeeks.map((ww) => `<th style="border:1px solid #ddd;padding:3px 6px">Нед ${ww}</th>`).join('')}</tr>${hmMuscles
+          .map(
+            (m) =>
+              `<tr><td style="border:1px solid #ddd;padding:3px 6px">${esc(muscleLabel(m))}</td>${hmWeeks
+                .map((ww) => {
+                  const c = hm.find((h) => h.muscle === m && h.week === ww);
+                  return `<td style="border:1px solid #ddd;text-align:center;background:${c ? hmColor[c.status] : '#fafafa'}">${c ? c.sets : ''}</td>`;
+                })
+                .join('')}</tr>`,
+          )
+          .join('')}</table>`
+      : '';
     const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${esc(plan.pattern?.name || 'BB-план')}</title><style>@media print{body{font-size:10px}h2{page-break-before:auto}}</style></head><body style="font-family:Arial,sans-serif;max-width:900px;margin:0 auto;padding:20px"><h1>${esc(plan.pattern?.name || 'BB-план')} — ${plan.weeks.length} нед</h1>${rationaleHtml}${movementHtml}${weeksHtml}${hmHtml}</body></html>`;
-    void printHtmlApk(html, `bb-plan-${plan.pattern?.id || 'plan'}.html`).then(res => {
+    void printHtmlApk(html, `bb-plan-${plan.pattern?.id || 'plan'}.html`).then((res) => {
       if (res === 'failed') flash('Разрешите всплывающие окна для печати');
     });
   };
@@ -4229,12 +5820,23 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       // ВСЕ недели плана, и 6-недельный план обещал в 6 раз больше (а плашка и
       // заметка питания писали «сетов/нед»). Теперь — среднее за неделю.
       const weeksCount = Math.max(1, (plan.weeks || []).length);
-      const totalWorkingSets = (plan.weeks || []).reduce((s, w) => s + (w.sessions || []).reduce((a, ses) => a + ses.exercises.filter((e: any) => !(e as any).warmupActivator).reduce((b, e) => b + (e.sets || 0), 0), 0), 0);
+      const totalWorkingSets = (plan.weeks || []).reduce(
+        (s, w) =>
+          s +
+          (w.sessions || []).reduce(
+            (a, ses) =>
+              a + ses.exercises.filter((e: any) => !(e as any).warmupActivator).reduce((b, e) => b + (e.sets || 0), 0),
+            0,
+          ),
+        0,
+      );
       const weeklySets = Math.round(totalWorkingSets / weeksCount);
       // Трен-дни недели: раскладываем активные сессии по реальным дням недели (Пн=1..Вс=7),
       // а не [1,2,3] подряд для 3-дневного PPL.
       const w0 = plan.weeks[0];
-      const activeSessions = (w0?.sessions || []).filter((s: any) => (s.exercises || []).some((e: any) => !(e as any).warmupActivator));
+      const activeSessions = (w0?.sessions || []).filter((s: any) =>
+        (s.exercises || []).some((e: any) => !(e as any).warmupActivator),
+      );
       const WEEKDAY_TEMPLATES: Record<number, number[]> = {
         1: [1],
         2: [1, 4],
@@ -4247,7 +5849,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const defaultDays = WEEKDAY_TEMPLATES[Math.min(7, Math.max(1, activeSessions.length))] || [1, 3, 5];
       const trainDays = activeSessions.map((s: any, idx: number) => {
         const explicit = Number(s.dayOfWeek ?? s.weekday);
-        return (Number.isInteger(explicit) && explicit >= 1 && explicit <= 7) ? explicit : (defaultDays[idx] ?? ((idx % 7) + 1));
+        return Number.isInteger(explicit) && explicit >= 1 && explicit <= 7
+          ? explicit
+          : (defaultDays[idx] ?? (idx % 7) + 1);
       });
       const heavyDays = activeSessions
         .map((s: any, idx: number) => (s.character === 'тяж' ? trainDays[idx] : 0))
@@ -4258,17 +5862,36 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       // без веса в профиле — прежний оценочный фолбэк.
       const pw = Number(linked.profile?.settings?.personal?.weight) || 0;
       const kcalCoef: Record<string, number> = { mass: 37, strength_mass: 36, cut: 28, recomp: 31, maintenance: 31 };
-      const proteinCoef: Record<string, number> = { mass: 2.0, strength_mass: 2.0, cut: 2.2, recomp: 2.1, maintenance: 1.8 };
-      const kcal = pw > 0
-        ? Math.round(pw * (kcalCoef[bbGoal] || 33))
-        : Math.round((plan as any).mrvMultiplier && (plan as any).mrvMultiplier >= 1.3 ? 2800 : 2500 + trainDays.length * 150);
-      const proteinG = pw > 0
-        ? Math.round(pw * (proteinCoef[bbGoal] || 2.0))
-        : (weeklySets > 0 ? 180 : 160);
+      const proteinCoef: Record<string, number> = {
+        mass: 2.0,
+        strength_mass: 2.0,
+        cut: 2.2,
+        recomp: 2.1,
+        maintenance: 1.8,
+      };
+      const kcal =
+        pw > 0
+          ? Math.round(pw * (kcalCoef[bbGoal] || 33))
+          : Math.round(
+              (plan as any).mrvMultiplier && (plan as any).mrvMultiplier >= 1.3 ? 2800 : 2500 + trainDays.length * 150,
+            );
+      const proteinG = pw > 0 ? Math.round(pw * (proteinCoef[bbGoal] || 2.0)) : weeklySets > 0 ? 180 : 160;
       applyToPlanner({
         kind: 'bb_nutrition',
         label: `ББ-план → питание (${trainDays.length} трен-дня, ~${ruCount(weeklySets, RU_SETS)}/нед в среднем)`,
-        data: { kcal, proteinG, trainDays, heavyDays, insulinIU: insIU > 0 ? insIU : undefined, insulinCarbsG, weeklySets, splitId: plan.pattern?.id, weightKg: pw > 0 ? pw : undefined, sex: linked.profile?.settings?.personal?.sex, goal: bbGoal },
+        data: {
+          kcal,
+          proteinG,
+          trainDays,
+          heavyDays,
+          insulinIU: insIU > 0 ? insIU : undefined,
+          insulinCarbsG,
+          weeklySets,
+          splitId: plan.pattern?.id,
+          weightKg: pw > 0 ? pw : undefined,
+          sex: linked.profile?.settings?.personal?.sex,
+          goal: bbGoal,
+        },
       });
     } catch (e) {
       flash('⚠ Ошибка передачи в питание: ' + ((e as Error)?.message || e));
@@ -4282,9 +5905,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     try {
       const startDate = startDateInput || localIsoDate();
       const ics = buildBBPlanIcs(plan, { startDate });
-      void saveTextFileApk(`bb-plan-${(plan.pattern?.id || 'plan')}.ics`, ics, 'text/calendar;charset=utf-8');
+      void saveTextFileApk(`bb-plan-${plan.pattern?.id || 'plan'}.ics`, ics, 'text/calendar;charset=utf-8');
       flash('📅 Календарь .ics сохранён (по неделям/дням от ' + startDate + ')');
-    } catch { flash('⚠ Не удалось сформировать .ics'); }
+    } catch {
+      flash('⚠ Не удалось сформировать .ics');
+    }
   };
 
   /** 4.7: печать «таблицы мезоцикла» (APK-safe). */
@@ -4297,10 +5922,14 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         pageBreakPerWeek: true,
         ...(weekNo ? { scope: 'week' as const, week: weekNo } : {}),
       });
-      void printHtmlApk(html, `bb-mesocycle-${plan.pattern?.id || 'plan'}${weekNo ? `-w${weekNo}` : ''}.html`).then(res => {
-        if (res === 'failed') flash('Разрешите всплывающие окна для печати');
-      });
-    } catch { flash('⚠ Не удалось сформировать таблицу мезоцикла'); }
+      void printHtmlApk(html, `bb-mesocycle-${plan.pattern?.id || 'plan'}${weekNo ? `-w${weekNo}` : ''}.html`).then(
+        (res) => {
+          if (res === 'failed') flash('Разрешите всплывающие окна для печати');
+        },
+      );
+    } catch {
+      flash('⚠ Не удалось сформировать таблицу мезоцикла');
+    }
   };
 
   /** 4.8: отчёт качество/безопасность/валидатор/рекомендации (txt) — единый движок + issues. */
@@ -4308,20 +5937,29 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     if (!effectivePlan) return;
     const plan = effectivePlan;
     try {
-      const issues = (((effectivePlan as any).validation?.issues ?? []) as Array<{ level?: string; code?: string; message: string }>);
+      const issues = ((effectivePlan as any).validation?.issues ?? []) as Array<{
+        level?: string;
+        code?: string;
+        message: string;
+      }>;
       const recs = generateActionableRecommendations(plan, issues as any);
       const lines: string[] = [`ББ-ПЛАН: ${plan.pattern?.name || 'план'} · ${plan.weeks.length} нед`, ''];
-      try { lines.push(buildBBPlanReportText(plan)); } catch { /* базовая сводка недоступна */ }
+      try {
+        lines.push(buildBBPlanReportText(plan));
+      } catch {
+        /* базовая сводка недоступна */
+      }
       if (qualityReport) {
         lines.push('', `КАЧЕСТВО: ${qualityReport.score}/100 (${qualityReport.riskLevel})`);
-        for (const i of (qualityReport.issues || []).slice(0, 15)) lines.push(`  • [${i.source}]${i.week ? ` нед ${i.week}` : ''} ${i.message}`);
+        for (const i of (qualityReport.issues || []).slice(0, 15))
+          lines.push(`  • [${i.source}]${i.week ? ` нед ${i.week}` : ''} ${i.message}`);
       }
       const safety = computePlanSafety(plan);
 
       lines.push('', `БЕЗОПАСНОСТЬ: ${safety.score}/100 (${safety.riskLevel})`);
       for (const r of (safety.recommendations || []).slice(0, 5)) lines.push(`  • ${r}`);
-      const errs = issues.filter(i => i.level === 'error');
-      const warns = issues.filter(i => i.level === 'warning');
+      const errs = issues.filter((i) => i.level === 'error');
+      const warns = issues.filter((i) => i.level === 'warning');
       lines.push('', `ВАЛИДАТОР: ${ruCount(errs.length, RU_ERRORS)}, ${ruCount(warns.length, RU_WARNINGS)}`);
       for (const i of issues.slice(0, 20)) lines.push(`  [${i.level}] ${i.message}`);
       if (recs.length) {
@@ -4331,16 +5969,21 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       const text = lines.join('\n');
       void saveTextFileApk(`bb-report-${plan.pattern?.id || 'plan'}.txt`, text, 'text/plain;charset=utf-8');
       flash('📄 Отчёт сохранён: качество · безопасность · валидатор · рекомендации');
-    } catch (e) { flash('⚠ Не удалось сформировать отчёт: ' + ((e as Error)?.message || e)); }
+    } catch (e) {
+      flash('⚠ Не удалось сформировать отчёт: ' + ((e as Error)?.message || e));
+    }
   };
 
   /** Фаза 4.23: календарные диапазоны недель от даты старта + «📍 текущая неделя». */
   const weekDateInfo = useMemo(() => {
     if (!effectivePlan || !startDateInput) return null;
-    try { return bbWeekDateRanges(effectivePlan, { startDate: startDateInput }); }
-    catch { return null; }
+    try {
+      return bbWeekDateRanges(effectivePlan, { startDate: startDateInput });
+    } catch {
+      return null;
+    }
   }, [effectivePlan, startDateInput]);
-  const currentWeek = weekDateInfo?.find(w => w.isCurrent);
+  const currentWeek = weekDateInfo?.find((w) => w.isCurrent);
 
   /**
    * BB-11 (аудит 2026-11): движок `replanBBMesoFromFact` существовал и был покрыт
@@ -4348,16 +5991,32 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
    * была мёртвой функцией. Кнопка доступна в плане, начиная со 2-й недели.
    */
   const replanningRef = useRef(false);
-  const handleReplanRemainder = async (extra?: { missedDays?: number; skipWeek?: boolean; newInjuries?: any[]; gymEquipment?: string[] }) => {
+  const handleReplanRemainder = async (extra?: {
+    missedDays?: number;
+    skipWeek?: boolean;
+    newInjuries?: any[];
+    gymEquipment?: string[];
+    fromWeek?: number;
+  }) => {
     if (replanningRef.current) return;
-    if (!effectivePlan) { flash('Сначала соберите план'); return; }
+    if (!effectivePlan) {
+      flash('Сначала соберите план');
+      return;
+    }
     const plan = effectivePlan;
-    const wk = Number(currentWeek?.week) || 0;
-    if (wk < 2) { flash('Пересборка остатка доступна со 2-й недели мезоцикла (сейчас неделя 1)'); return; }
+    const wk = Number(extra?.fromWeek) || Number(currentWeek?.week) || bbWeekSel || 0;
+    if (wk < 2) {
+      flash('Пересборка остатка доступна со 2-й недели мезоцикла (сейчас неделя 1)');
+      return;
+    }
     replanningRef.current = true;
     try {
       let sessions: any[] = [];
-      try { sessions = loadSessions() as any[]; } catch { sessions = []; }
+      try {
+        sessions = loadSessions() as any[];
+      } catch {
+        sessions = [];
+      }
       // Пересборка = полная сборка плана (~190 мс) — считаем в воркере (в т.ч. in-place адаптация Программ/Циклов).
       const result = await replanBBMesoAsync(plan as any, sessions as any, {
         currentWeek: wk,
@@ -4371,7 +6030,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         flash('Недостаточно данных для пересборки (нет снапшота входов или неделя вне диапазона)');
         return;
       }
-      const notes = [`🔄 ${replanSummary(result)}`, ...result.changes.slice(0, 8).map(c => ` • ${c}`)];
+      const notes = [`🔄 ${replanSummary(result)}`, ...result.changes.slice(0, 8).map((c) => ` • ${c}`)];
       const replanned = revalidateEditedPlan({
         ...result.plan,
         rationale: [...((result.plan as any).rationale || []), ...notes],
@@ -4393,7 +6052,7 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const handleApplySupersetsToSession = (weekNo: number, sessionIdx: number) => {
     if (!effectivePlan) return;
     const nextPlan: BBPlan = structuredClone(effectivePlan);
-    const weekObj = nextPlan.weeks.find(w => w.week === weekNo);
+    const weekObj = nextPlan.weeks.find((w) => w.week === weekNo);
     const sess = weekObj?.sessions[sessionIdx];
     if (!sess) return;
     const res = applySupersetPairsToSession(sess, maxSessionMinutes > 0 ? maxSessionMinutes : undefined);
@@ -4428,7 +6087,32 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
       return `"${s.replace(/"/g, '""')}"`;
     };
-    const rows: string[] = [['Неделя', 'День', 'Упражнение', 'Мышца', 'Подгруппа', 'Роль', 'Сет', 'Повторы', 'Вес(кг)', 'RIR', 'Темп', 'Отдых(с)', 'Паттерн', 'Ключи техники', 'Растяжение', 'Пиковое сокращение', 'Ошибки', 'Комментарий', 'Техника/Схема', 'Пояснение'].map(csvCell).join(SEP)];
+    const rows: string[] = [
+      [
+        'Неделя',
+        'День',
+        'Упражнение',
+        'Мышца',
+        'Подгруппа',
+        'Роль',
+        'Сет',
+        'Повторы',
+        'Вес(кг)',
+        'RIR',
+        'Темп',
+        'Отдых(с)',
+        'Паттерн',
+        'Ключи техники',
+        'Растяжение',
+        'Пиковое сокращение',
+        'Ошибки',
+        'Комментарий',
+        'Техника/Схема',
+        'Пояснение',
+      ]
+        .map(csvCell)
+        .join(SEP),
+    ];
     for (const wk of plan.weeks) {
       for (let si = 0; si < wk.sessions.length; si++) {
         const s = wk.sessions[si];
@@ -4436,30 +6120,51 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           if ((ex as any).warmupActivator) continue;
           const ws = ex.workSets || [];
           const chain = techniqueChainParts(ex);
-          const feat = [...exerciseFeatureBadges(ex).map(b => b.label), ...(chain ? [chain.label + ': ' + chain.parts.join(' -> ')] : [])].join('; ');
+          const feat = [
+            ...exerciseFeatureBadges(ex).map((b) => b.label),
+            ...(chain ? [chain.label + ': ' + chain.parts.join(' -> ')] : []),
+          ].join('; ');
           const expl = bbExerciseExplanation(ex);
           for (let i = 0; i < (ws.length || ex.sets); i++) {
             const set: any = ws[i] || { reps: ex.repsRange?.[0] || 10, weight: 0, rir: ex.rir };
             const esc = csvCell;
-            rows.push([
-              wk.week, si + 1, esc(ex.exerciseName || ex.name), esc(muscleLabel(ex.muscle)), esc(expl.subgroup),
-              esc(ex.role), i + 1, set.reps, set.weight, set.rir,
-              esc(set.tempo || ex.tempoSpec || ''), set.restSeconds ?? ex.restSeconds ?? '',
-              esc(ex.executionProfile?.pattern || expl.pattern),
-              esc(ex.executionProfile?.cues.join('; ') || ''),
-              esc(ex.executionProfile?.stretch || ''),
-              esc(ex.executionProfile?.peak || ''),
-              esc(ex.executionProfile?.mistakes.join('; ') || ''),
-              esc(ex.comment || ''),
-              esc(feat),
-              esc([expl.why, expl.how].filter(Boolean).join(' · ')),
-            ].join(SEP));
+            rows.push(
+              [
+                wk.week,
+                si + 1,
+                esc(ex.exerciseName || ex.name),
+                esc(muscleLabel(ex.muscle)),
+                esc(expl.subgroup),
+                esc(ex.role),
+                i + 1,
+                set.reps,
+                set.weight,
+                set.rir,
+                esc(set.tempo || ex.tempoSpec || ''),
+                set.restSeconds ?? ex.restSeconds ?? '',
+                esc(ex.executionProfile?.pattern || expl.pattern),
+                esc(ex.executionProfile?.cues.join('; ') || ''),
+                esc(ex.executionProfile?.stretch || ''),
+                esc(ex.executionProfile?.peak || ''),
+                esc(ex.executionProfile?.mistakes.join('; ') || ''),
+                esc(ex.comment || ''),
+                esc(feat),
+                esc([expl.why, expl.how].filter(Boolean).join(' · ')),
+              ].join(SEP),
+            );
           }
         }
       }
     }
-    void saveCsvApk(`bb-plan-${plan.pattern?.id || 'export'}-${plan.weeks.length}wk.csv`, '\uFEFF' + rows.join('\r\n')).then(res => {
-      flash(res === 'failed' ? '⚠ Не удалось сохранить CSV в устройство' : `📥 CSV (${shareOutcomeLabel(res).toLowerCase()})`);
+    void saveCsvApk(
+      `bb-plan-${plan.pattern?.id || 'export'}-${plan.weeks.length}wk.csv`,
+      '\uFEFF' + rows.join('\r\n'),
+    ).then((res) => {
+      flash(
+        res === 'failed'
+          ? '⚠ Не удалось сохранить CSV в устройство'
+          : `📥 CSV (${shareOutcomeLabel(res).toLowerCase()})`,
+      );
     });
   };
 
@@ -4467,16 +6172,24 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const handleExportPlanJson = () => {
     if (!effectivePlan) return;
     const plan = effectivePlan;
-    const payload = JSON.stringify({
-      format: 'bb-auto-plan-v1',
-      exportedAt: new Date().toISOString(),
-      startDate: startDateInput || (plan as any).planStartWeek || '',
-      plan,
-      edits: exerciseEdits,
-    }, null, 2);
+    const payload = JSON.stringify(
+      {
+        format: 'bb-auto-plan-v1',
+        exportedAt: new Date().toISOString(),
+        startDate: startDateInput || (plan as any).planStartWeek || '',
+        plan,
+        edits: exerciseEdits,
+      },
+      null,
+      2,
+    );
     const fname = `bb-plan-${plan.pattern?.id || 'plan'}-${plan.weeks.length}wk.json`;
-    void saveTextFileApk(fname, payload, 'application/json;charset=utf-8').then(res => {
-      flash(res === 'failed' ? '⚠ Не удалось сохранить JSON-файл плана' : `📦 Бэкап плана (${fname}): ${shareOutcomeLabel(res)}`);
+    void saveTextFileApk(fname, payload, 'application/json;charset=utf-8').then((res) => {
+      flash(
+        res === 'failed'
+          ? '⚠ Не удалось сохранить JSON-файл плана'
+          : `📦 Бэкап плана (${fname}): ${shareOutcomeLabel(res)}`,
+      );
     });
   };
 
@@ -4507,32 +6220,62 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     }
   };
 
-  const stepList: Step[] = planMode === 'programs' ? ['params','ped','plan','weights','quality','adjust','contest','annual','tools'] : ['params','ped','split','plan','weights','quality','adjust','contest','annual','tools'];
+  const stepList: Step[] =
+    planMode === 'programs'
+      ? ['params', 'ped', 'plan', 'weights', 'quality', 'adjust', 'contest', 'annual', 'tools']
+      : ['params', 'ped', 'split', 'plan', 'weights', 'quality', 'adjust', 'contest', 'annual', 'tools'];
   // Единая нумерация шагов во всех режимах (аудит 2026-09: в «Программах» номера
   // прыгали 1-2-3-4-5-6, в «Сплите» 1-2-3-4-5-6-7 — пользователь терял ориентацию).
   // Сплит в режиме программ пропускается, поэтому его номер остаётся пропущенным.
-  const stepLabels: Record<Step,string> = { params:'1 Параметры', ped:'2 PED+Вес', split:'3 Сплит', plan:'4 План', weights:'5 Реальные веса', quality:'6 Нагрузка и качество', adjust:'7 Коррекция', contest:'🏁 Contest prep', annual:'🗓 Годовой план', tools:'🔧 Инструменты' };
+  const stepLabels: Record<Step, string> = {
+    params: '1 Параметры',
+    ped: '2 PED+Вес',
+    split: '3 Сплит',
+    plan: '4 План',
+    weights: '5 Реальные веса',
+    quality: '6 Нагрузка и качество',
+    adjust: '7 Коррекция',
+    contest: '🏁 Contest prep',
+    annual: '🗓 Годовой план',
+    tools: '🔧 Инструменты',
+  };
   // Причина блокировки шага — вместо молчаливого «не нажимается».
   // Параметр — string, а не Step: PlannerStepNav подписан как lockReason?: (id: string) => string|null
   // (id всегда из stepList, т.е. это id шага) — с узким Step функция не assignable (TS2322).
   const stepLockReason = (s: string): string | null => {
-    if (['plan','weights','quality','adjust'].includes(s) && !builtPlan) return 'Сначала соберите план (шаг «4 План» станет доступен после сборки)';
+    if (['plan', 'weights', 'quality', 'adjust'].includes(s) && !builtPlan)
+      return 'Сначала соберите план (шаг «4 План» станет доступен после сборки)';
     if (s === 'contest' && !builtPlan) return 'Contest prep доступен после сборки плана';
     return null;
   };
   const renderStepNav = () => {
-    const groups: string[][] = planMode === 'programs'
-      ? [['params','ped'], ['plan','weights','quality','adjust'], ['contest','annual','tools']]
-      : [['params','ped','split'], ['plan','weights','quality','adjust'], ['contest','annual','tools']];
+    const groups: string[][] =
+      planMode === 'programs'
+        ? [
+            ['params', 'ped'],
+            ['plan', 'weights', 'quality', 'adjust'],
+            ['contest', 'annual', 'tools'],
+          ]
+        : [
+            ['params', 'ped', 'split'],
+            ['plan', 'weights', 'quality', 'adjust'],
+            ['contest', 'annual', 'tools'],
+          ];
     return (
       <PlannerStepNav
         dataNav="bb"
-        steps={stepList.map(s => ({ id: s, label: stepLabels[s] }))}
+        steps={stepList.map((s) => ({ id: s, label: stepLabels[s] }))}
         groups={groups}
         active={step}
         lockReason={stepLockReason}
         flash={flash}
-        onSelect={s => { if (s === 'annual') { goAnnual(); return; } setStep(s as Step); }}
+        onSelect={(s) => {
+          if (s === 'annual') {
+            goAnnual();
+            return;
+          }
+          setStep(s as Step);
+        }}
         navAttrs={{ 'data-bb': 'step-nav' }}
       />
     );
@@ -4553,12 +6296,17 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
         if (blockReason) {
           flash(`Цикл не автосохранён: ${blockReason}`);
         } else {
-          localStorage.setItem('he_bb_plan_saved', JSON.stringify({ plan: effectivePlan, date: new Date().toISOString() }));
+          localStorage.setItem(
+            'he_bb_plan_saved',
+            JSON.stringify({ plan: effectivePlan, date: new Date().toISOString() }),
+          );
           localStorage.removeItem('he_bb_plan_saved_prev');
           localStorage.removeItem('he_bb_plan_history');
           flash('Построенный цикл сохранён — годовой план можно строить и возвращаться');
         }
-      } catch { flash('Не удалось автосохранить цикл'); }
+      } catch {
+        flash('Не удалось автосохранить цикл');
+      }
     }
     setStep('annual');
   };
@@ -4582,7 +6330,11 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     setSubTarget(null);
     setExSwapModal(null);
     setShowCompare(false);
-    try { localStorage.removeItem('he_bb_plan_saved'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_bb_plan_saved');
+    } catch {
+      /* ignore */
+    }
     setStep('params');
     flash('🔄 Сборка сброшена — начинаем заново');
   };
@@ -4591,13 +6343,21 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   // На шаге «План» кнопка старта уже в шапке, поэтому там рендерится только сохранение.
   const renderActionRow = (withStart: boolean) => {
     return (
-      <div style={{ display:'flex', gap:6, flexWrap:'wrap', marginTop:10 }}>
+      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
         {withStart && (
-          <button style={{ ...BTN, flex:'1 1 100%' }} onClick={handleSendToExecution}>▶ Начать работу по циклу/программе</button>
+          <button style={{ ...BTN, flex: '1 1 100%' }} onClick={handleSendToExecution}>
+            ▶ Начать работу по циклу/программе
+          </button>
         )}
-        <button style={{ ...BTN_GHOST, flex:'1 1 30%' }} onClick={handleSavePlan}>💾 Сохранить план</button>
-        <button style={{ ...BTN_GHOST, flex:'1 1 30%' }} onClick={handleSaveToMyPlans}>💾 В Мои тренировки</button>
-        <button style={{ ...BTN_GHOST, flex:'1 1 30%' }} onClick={handleSaveAsUserProgram}>📂 В Мои программы</button>
+        <button style={{ ...BTN_GHOST, flex: '1 1 30%' }} onClick={handleSavePlan}>
+          💾 Сохранить план
+        </button>
+        <button style={{ ...BTN_GHOST, flex: '1 1 30%' }} onClick={handleSaveToMyPlans}>
+          💾 В Мои тренировки
+        </button>
+        <button style={{ ...BTN_GHOST, flex: '1 1 30%' }} onClick={handleSaveAsUserProgram}>
+          📂 В Мои программы
+        </button>
       </div>
     );
   };
@@ -4606,74 +6366,170 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
    *  от источника программы; в шаге 2 выбор повторно не показывается. */
   const renderSpecializationSelection = () => {
     const blockWeekRange = (idx: number, weeks: number): string => {
-      const start = specBlocks.slice(0, idx).reduce((sum, b) => sum + Math.max(3, Math.min(6, Math.round(b.weeks || 5))), 1);
+      const start = specBlocks
+        .slice(0, idx)
+        .reduce((sum, b) => sum + Math.max(3, Math.min(6, Math.round(b.weeks || 5))), 1);
       const end = Math.min(bbWeeks, start + Math.max(3, Math.min(6, Math.round(weeks || 5))) - 1);
       return `${start}-${end}`;
     };
     return (
       <BbCard
-        icon="🎯" accent="#f59e0b"
+        icon="🎯"
+        accent="#f59e0b"
         title="Отстающие мышцы (специализация, 1-2)"
         desc="Блоки по 3–6 недель: цели получают акцент (объём и приоритет), доноры перераспределяются. Пусто — план без акцентов."
       >
         {specBlocks.map((b, idx) => (
-          <div key={b.id} style={{ marginBottom:8, padding:'8px 10px', borderRadius:10, background:'rgba(0,0,0,0.18)', border:'1px solid rgba(255,255,255,0.08)' }}>
-            <div style={{ display:'flex', alignItems:'center', gap:6, flexWrap:'wrap', marginBottom:6 }}>
-              <span style={{ fontSize:10, fontWeight:800, color:'#fbbf24' }}>Блок {idx + 1} · нед {blockWeekRange(idx, b.weeks)}</span>
-              <PopupNumber label="" value={b.weeks} min={3} max={6} suffix=" нед" onChange={v => updateSpecBlock(b.id, { weeks: Math.max(3, Math.min(6, Math.round(v))) })} />
-              <button onClick={() => removeSpecBlock(b.id)} style={{ marginLeft:'auto', padding:'3px 8px', borderRadius:8, fontSize:10, fontWeight:700, cursor:'pointer', border:'1px solid rgba(239,68,68,0.35)', background:'rgba(239,68,68,0.08)', color:'#f87171' }}>✕ Удалить</button>
+          <div
+            key={b.id}
+            style={{
+              marginBottom: 8,
+              padding: '8px 10px',
+              borderRadius: 10,
+              background: 'rgba(0,0,0,0.18)',
+              border: '1px solid rgba(255,255,255,0.08)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+              <span style={{ fontSize: 10, fontWeight: 800, color: '#fbbf24' }}>
+                Блок {idx + 1} · нед {blockWeekRange(idx, b.weeks)}
+              </span>
+              <PopupNumber
+                label=""
+                value={b.weeks}
+                min={3}
+                max={6}
+                suffix=" нед"
+                onChange={(v) => updateSpecBlock(b.id, { weeks: Math.max(3, Math.min(6, Math.round(v))) })}
+              />
+              <button
+                onClick={() => removeSpecBlock(b.id)}
+                style={{
+                  marginLeft: 'auto',
+                  padding: '3px 8px',
+                  borderRadius: 8,
+                  fontSize: 10,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: '1px solid rgba(239,68,68,0.35)',
+                  background: 'rgba(239,68,68,0.08)',
+                  color: '#f87171',
+                }}
+              >
+                ✕ Удалить
+              </button>
             </div>
-            <div style={{ display:'flex', flexWrap:'wrap', gap:4, marginBottom:6 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 6 }}>
               {WEAK_GROUPS.map(([id, l]) => {
                 const on = b.targets.includes(id);
                 const disabled = specChipDisabled(b.targets, id, on);
                 return (
-                  <button key={id} disabled={disabled} onClick={() => updateSpecBlock(b.id, { targets: normalizeSpecializationTargets(on ? b.targets.filter(x => x !== id) : [...b.targets, id]) })}
-                    style={{ padding:'4px 8px', borderRadius:999, cursor:disabled?'default':'pointer', fontSize:10, fontWeight:700, minHeight:32,
-                      background:on?'rgba(245,158,11,0.18)':'rgba(255,255,255,0.04)',
-                      border:on?'1px solid rgba(245,158,11,0.4)':'1px solid rgba(255,255,255,0.08)',
-                      color:on?'#fbbf24':disabled?'rgba(255,255,255,0.25)':'#fff', opacity:disabled?0.5:1 }}>
-                    {on ? '✓ ' : ''}{l}
+                  <button
+                    key={id}
+                    disabled={disabled}
+                    onClick={() =>
+                      updateSpecBlock(b.id, {
+                        targets: normalizeSpecializationTargets(
+                          on ? b.targets.filter((x) => x !== id) : [...b.targets, id],
+                        ),
+                      })
+                    }
+                    style={{
+                      padding: '4px 8px',
+                      borderRadius: 999,
+                      cursor: disabled ? 'default' : 'pointer',
+                      fontSize: 10,
+                      fontWeight: 700,
+                      minHeight: 32,
+                      background: on ? 'rgba(245,158,11,0.18)' : 'rgba(255,255,255,0.04)',
+                      border: on ? '1px solid rgba(245,158,11,0.4)' : '1px solid rgba(255,255,255,0.08)',
+                      color: on ? '#fbbf24' : disabled ? 'rgba(255,255,255,0.25)' : '#fff',
+                      opacity: disabled ? 0.5 : 1,
+                    }}
+                  >
+                    {on ? '✓ ' : ''}
+                    {l}
                   </button>
                 );
               })}
             </div>
             {b.targets.length > 0 && (
               <>
-                <div style={{ display:'flex', gap:4, flexWrap:'wrap', marginBottom:6 }}>
-                  {([['none', 'Обычная специализация'], ['reduce_direct_to_floor', 'Снизить прямую работу доноров'], ['remove_direct_when_indirect_covers_floor', 'Убрать прямую работу, если хватает indirect']] as const).map(([mode, label]) => (
-                    <button key={mode} onClick={() => updateSpecBlock(b.id, { tradeoffMode: mode })}
-                      style={{ padding:'4px 8px', borderRadius:999, fontSize:9, fontWeight:700, cursor:'pointer', minHeight:30,
+                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginBottom: 6 }}>
+                  {(
+                    [
+                      ['none', 'Обычная специализация'],
+                      ['reduce_direct_to_floor', 'Снизить прямую работу доноров'],
+                      ['remove_direct_when_indirect_covers_floor', 'Убрать прямую работу, если хватает indirect'],
+                    ] as const
+                  ).map(([mode, label]) => (
+                    <button
+                      key={mode}
+                      onClick={() => updateSpecBlock(b.id, { tradeoffMode: mode })}
+                      style={{
+                        padding: '4px 8px',
+                        borderRadius: 999,
+                        fontSize: 9,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        minHeight: 30,
                         border: b.tradeoffMode === mode ? '1px solid #ec4899' : '1px solid rgba(255,255,255,0.08)',
                         background: b.tradeoffMode === mode ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
-                        color: b.tradeoffMode === mode ? '#ec4899' : '#fff' }}>{label}</button>
+                        color: b.tradeoffMode === mode ? '#ec4899' : '#fff',
+                      }}
+                    >
+                      {label}
+                    </button>
                   ))}
                 </div>
                 {b.tradeoffMode !== 'none' && (
-                  <div style={{ marginBottom:6 }}>
-                    <div style={{ fontSize:9, fontWeight:700, color:'#ec4899', marginBottom:4 }}>👤 Доноры (1-2, косвенная нагрузка сохраняется):</div>
-                    <div style={{ display:'flex', flexWrap:'wrap', gap:4 }}>
+                  <div style={{ marginBottom: 6 }}>
+                    <div style={{ fontSize: 9, fontWeight: 700, color: '#ec4899', marginBottom: 4 }}>
+                      👤 Доноры (1-2, косвенная нагрузка сохраняется):
+                    </div>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                       {DONOR_GROUPS.map(([id, l]) => {
                         const on = b.donors.includes(id);
                         const expanded = expandDonorMuscles([id]);
                         const targetCanonical = b.targets.map(canonicalMuscle);
                         const existingDonors = expandDonorMuscles(b.donors);
-                        const sameAsTarget = expanded.some(m => targetCanonical.includes(canonicalMuscle(m)));
-                        const overlapsDonor = expanded.some(m => existingDonors.includes(canonicalMuscle(m)) && !on);
+                        const sameAsTarget = expanded.some((m) => targetCanonical.includes(canonicalMuscle(m)));
+                        const overlapsDonor = expanded.some((m) => existingDonors.includes(canonicalMuscle(m)) && !on);
                         const disabled = !on && (b.donors.length >= 2 || sameAsTarget || overlapsDonor);
                         return (
-                          <button key={id} disabled={disabled} onClick={() => updateSpecBlock(b.id, { donors: normalizeDonorTargets(on ? b.donors.filter(x => x !== id) : [...b.donors, id], b.targets) })}
-                            style={{ padding:'4px 8px', borderRadius:999, cursor:disabled?'default':'pointer', fontSize:9, fontWeight:700, minHeight:30,
-                              background:on?'rgba(236,72,153,0.15)':'rgba(255,255,255,0.03)',
-                              border:on?'1px solid rgba(236,72,153,0.4)':'1px solid rgba(255,255,255,0.08)',
-                              color:on?'#ec4899':disabled?'rgba(255,255,255,0.25)':'#fff', opacity:disabled?0.5:1 }}>
-                            {on ? '✓ ' : ''}{l}
+                          <button
+                            key={id}
+                            disabled={disabled}
+                            onClick={() =>
+                              updateSpecBlock(b.id, {
+                                donors: normalizeDonorTargets(
+                                  on ? b.donors.filter((x) => x !== id) : [...b.donors, id],
+                                  b.targets,
+                                ),
+                              })
+                            }
+                            style={{
+                              padding: '4px 8px',
+                              borderRadius: 999,
+                              cursor: disabled ? 'default' : 'pointer',
+                              fontSize: 9,
+                              fontWeight: 700,
+                              minHeight: 30,
+                              background: on ? 'rgba(236,72,153,0.15)' : 'rgba(255,255,255,0.03)',
+                              border: on ? '1px solid rgba(236,72,153,0.4)' : '1px solid rgba(255,255,255,0.08)',
+                              color: on ? '#ec4899' : disabled ? 'rgba(255,255,255,0.25)' : '#fff',
+                              opacity: disabled ? 0.5 : 1,
+                            }}
+                          >
+                            {on ? '✓ ' : ''}
+                            {l}
                           </button>
                         );
                       })}
                     </div>
-                    <div style={{ marginTop:4, fontSize:9, color:'#fff', lineHeight:1.4 }}>
-                      Косвенная нагрузка донора (тяги → бицепс, жимы → трицепс) всегда сохраняется; effective объём не опускается ниже MEV.
+                    <div style={{ marginTop: 4, fontSize: 9, color: '#fff', lineHeight: 1.4 }}>
+                      Косвенная нагрузка донора (тяги → бицепс, жимы → трицепс) всегда сохраняется; effective объём не
+                      опускается ниже MEV.
                     </div>
                   </div>
                 )}
@@ -4681,18 +6537,46 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
             )}
           </div>
         ))}
-        <button onClick={addSpecBlock} style={{ width:'100%', padding:'6px 10px', borderRadius:10, fontSize:10, fontWeight:700, cursor:'pointer', border:'1px dashed rgba(236,72,153,0.4)', background:'rgba(236,72,153,0.04)', color:'#ec4899' }}>
+        <button
+          onClick={addSpecBlock}
+          style={{
+            width: '100%',
+            padding: '6px 10px',
+            borderRadius: 10,
+            fontSize: 10,
+            fontWeight: 700,
+            cursor: 'pointer',
+            border: '1px dashed rgba(236,72,153,0.4)',
+            background: 'rgba(236,72,153,0.04)',
+            color: '#ec4899',
+          }}
+        >
           + Добавить блок специализации (3-6 нед)
         </button>
-        {specSchedulePreview && <div style={{ marginTop:6, fontSize:10, color:'#fff', lineHeight:1.5 }}>Итог: {specSchedulePreview}</div>}
-        {bbLevel === 'beginner' && specBlocks.some(b => b.targets.length > 0) && (
-          <div style={{ marginTop:6, padding:'6px 8px', borderRadius:8, background:'rgba(245,158,11,0.12)', border:'1px solid rgba(245,158,11,0.35)', fontSize:10, color:'#fbbf24', lineHeight:1.4 }}>
-            ⚠️ Для уровня «Новичок» специализация менее эффективна: первые 3–6 мес выгоднее сбалансированная база на всё тело.
+        {specSchedulePreview && (
+          <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.5 }}>Итог: {specSchedulePreview}</div>
+        )}
+        {bbLevel === 'beginner' && specBlocks.some((b) => b.targets.length > 0) && (
+          <div
+            style={{
+              marginTop: 6,
+              padding: '6px 8px',
+              borderRadius: 8,
+              background: 'rgba(245,158,11,0.12)',
+              border: '1px solid rgba(245,158,11,0.35)',
+              fontSize: 10,
+              color: '#fbbf24',
+              lineHeight: 1.4,
+            }}
+          >
+            ⚠️ Для уровня «Новичок» специализация менее эффективна: первые 3–6 мес выгоднее сбалансированная база на всё
+            тело.
           </div>
         )}
         {specTargets.length > 0 && (
-          <div style={{ marginTop:6, fontSize:10, color:'#fff', lineHeight:1.5 }}>
-            Базовый ориентир блока 1: {specVolumeSummary}. Фактический план дополнительно учитывает уровень, стаж, цель, PED, восстановление, питание, лабораторную коррекцию и фазу.
+          <div style={{ marginTop: 6, fontSize: 10, color: '#fff', lineHeight: 1.5 }}>
+            Базовый ориентир блока 1: {specVolumeSummary}. Фактический план дополнительно учитывает уровень, стаж, цель,
+            PED, восстановление, питание, лабораторную коррекцию и фазу.
           </div>
         )}
       </BbCard>
@@ -4737,6 +6621,8 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       bbMethodology={bbMethodology}
       setBbMethodology={setBbMethodology}
       intensityTech={intensityTech}
+      pedDoses={effectivePedDoses}
+      onCourse={bbOnCourse}
       setIntensityTech={setIntensityTech}
       dupMode={dupMode}
       setDupMode={setDupMode}
@@ -4767,8 +6653,8 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       bbVolGoal={bbVolGoal}
       setBbVolGoal={setBbVolGoal}
       onUserVolGoal={onUserVolGoal}
- bbVolumeRamp={bbVolumeRamp}
- setBbVolumeRamp={setBbVolumeRamp}
+      bbVolumeRamp={bbVolumeRamp}
+      setBbVolumeRamp={setBbVolumeRamp}
       volumeWave={bbVolumeWave}
       setVolumeWave={setBbVolumeWave}
       trainingVolumeMode={trainingVolumeMode}
@@ -4835,28 +6721,52 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
 
   const renderPedWorkMax = () => (
     <BbPedWorkMaxStep
-      peds={effectivePeds} setPeds={setPeds}
-      pedDoses={autoSyncCourse && courseSync.hasActiveCourse ? effectivePedDoses : pedDoses} setPedDoses={setPedDoses}
-      courseIntensity={effectiveCourseIntensity} setCourseIntensity={setCourseIntensity}
+      peds={effectivePeds}
+      setPeds={setPeds}
+      pedDoses={autoSyncCourse && courseSync.hasActiveCourse ? effectivePedDoses : pedDoses}
+      setPedDoses={setPedDoses}
+      courseIntensity={effectiveCourseIntensity}
+      setCourseIntensity={setCourseIntensity}
       pedAdapt={pedAdapt}
-      level={bbLevel} goal={bbGoal} trainingFocus={bbTrainingFocus} weeks={bbWeeks}
-      pedPhaseOverride={pedPhaseOverride} setPedPhaseOverride={setPedPhaseOverride}
-      proPreset={proPreset} setProPreset={setProPreset}
-      dupMode={dupMode} setDupMode={setDupMode}
-      supersetMode={supersetMode} setSupersetMode={setSupersetMode}
-      volumeScheme={volumeScheme} setVolumeScheme={setVolumeScheme}
-      methodology={bbMethodology} setMethodology={setBbMethodology}
-      bfrMode={bfrMode} setBfrMode={setBfrMode}
-      dcMode={dcMode} setDcMode={setDcMode}
-      blastCruiseEnabled={blastCruiseEnabled} setBlastCruiseEnabled={setBlastCruiseEnabled}
-      blastWeeks={blastWeeks} setBlastWeeks={setBlastWeeks}
-      cruiseWeeks={cruiseWeeks} setCruiseWeeks={setCruiseWeeks}
-      workMax={bbWorkMax} setWorkMax={setBbWorkMax}
+      level={bbLevel}
+      goal={bbGoal}
+      trainingFocus={bbTrainingFocus}
+      weeks={bbWeeks}
+      pedPhaseOverride={pedPhaseOverride}
+      setPedPhaseOverride={setPedPhaseOverride}
+      proPreset={proPreset}
+      setProPreset={setProPreset}
+      dupMode={dupMode}
+      setDupMode={setDupMode}
+      supersetMode={supersetMode}
+      setSupersetMode={setSupersetMode}
+      volumeScheme={volumeScheme}
+      setVolumeScheme={setVolumeScheme}
+      methodology={bbMethodology}
+      setMethodology={setBbMethodology}
+      bfrMode={bfrMode}
+      setBfrMode={setBfrMode}
+      dcMode={dcMode}
+      setDcMode={setDcMode}
+      blastCruiseEnabled={blastCruiseEnabled}
+      setBlastCruiseEnabled={setBlastCruiseEnabled}
+      blastWeeks={blastWeeks}
+      setBlastWeeks={setBlastWeeks}
+      cruiseWeeks={cruiseWeeks}
+      setCruiseWeeks={setCruiseWeeks}
+      workMax={bbWorkMax}
+      setWorkMax={setBbWorkMax}
       planMode={planMode}
       age={profileAge || undefined}
-      sex={linked.profile?.settings?.personal?.sex === 'female' ? 'female' : linked.profile?.settings?.personal?.sex === 'male' ? 'male' : undefined}
+      sex={
+        linked.profile?.settings?.personal?.sex === 'female'
+          ? 'female'
+          : linked.profile?.settings?.personal?.sex === 'male'
+            ? 'male'
+            : undefined
+      }
       autoSyncCourse={autoSyncCourse}
-      onToggleAutoSyncCourse={v => {
+      onToggleAutoSyncCourse={(v) => {
         setAutoSyncCourse(v);
         flash(v ? '💉 Авто-синк активного курса включён' : '✍️ Ручной режим PED (курс не перезаписывает)');
       }}
@@ -4875,7 +6785,10 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const renderSplit = () => (
     <BbSplitStep
       selectedSplitId={selectedSplitId}
-      onSelectSplit={id => { splitTouched.current = true; setSelectedSplitId(id); }}
+      onSelectSplit={(id) => {
+        splitTouched.current = true;
+        setSelectedSplitId(id);
+      }}
       customPattern={customPattern}
       onSelectCustomPattern={setCustomPattern}
       bestSplit={bestSplit}
@@ -4895,88 +6808,134 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
 
   const renderPlanWithComments = () => (
     <>
-    <BbPlanStep
-      builtPlan={effectivePlan}
-      metrics={metrics}
-      bbWeekSel={bbWeekSel}
-      setBbWeekSel={setBbWeekSel}
-      bbWeeks={bbWeeks}
-      autoDeload={autoDeload}
-      weakPoints={weakPoints}
-      dupMode={dupMode}
-      autoRegOn={autoRegOn}
-      autoRegResult={autoRegResult}
-      exerciseEdits={exerciseEdits}
-      setExerciseEdits={setExerciseEdits}
-      commitEdits={commitEdits}
-      editMode={editMode}
-      setEditMode={setEditMode}
-      collapsedDays={collapsedDays}
-      setCollapsedDays={setCollapsedDays}
-      collapsedExercises={collapsedExercises}
-      setCollapsedExercises={setCollapsedExercises}
-      bbTrainingFocus={bbTrainingFocus}
-      bbLevel={bbLevel}
-      bbTrainingYears={bbTrainingYears}
-      onCourse={bbOnCourse}
-      trainingVolumeMode={trainingVolumeMode === 'high' ? 'high' : 'standard'}
-      setSubTarget={setSubTarget}
-      handleSendToExecution={handleSendToExecution}
-      setWeightEntries={setWeightEntries}
-      setWeightsApplied={setWeightsApplied}
-      setStep={setStep}
-      startDateInput={startDateInput}
-      setStartDateInput={setStartDateInput}
-      onAutoFixVolume={() => { adjustVolume(0.9); flash('⚡ Объём снижен на 10% (проверьте баланс в шаге 6)'); }}
-      maxSessionMinutes={maxSessionMinutes}
-      onApplySupersetsToSession={handleApplySupersetsToSession}
-      onAdaptTravelWeek={handleAdaptTravelWeek}
-      onMidMesoReplan={extra => void handleReplanRemainder(extra)}
-      actionRow={renderActionRow(false)}
-    />
-    {effectivePlan && (() => {
-      const splitId = String((effectivePlan as any).pattern?.id || '');
-      const isSplitPlan = SPLIT_PATTERNS.some(p => p.id === splitId) || loadCustomSplitPatterns().some(p => p.id === splitId);
-      const wkNow = Number(currentWeek?.week) || 0;
-      const disabled = wkNow < 2;
-      const hint = wkNow < 2
-        ? 'Доступно со 2-й недели мезоцикла.'
-        : isSplitPlan
-          ? `Прожитые недели остаются как есть; оставшиеся пересобираются от фактического объёма/весов. Текущая неделя: ${wkNow} из ${effectivePlan.weeks.length}.`
-          : `Прожитые недели остаются как есть; остаток программы/цикла адаптируется на месте под факт и ограничения. Текущая неделя: ${wkNow} из ${effectivePlan.weeks.length}.`;
-      return (
-        <div data-bb="replan-remainder" style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(16,185,129,0.06)', border: '1px solid rgba(16,185,129,0.2)' }}>
-          <div style={{ fontSize: 12, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>🔄 Пересборка остатка мезоцикла по факту</div>
-          <div style={{ fontSize: 11, color: 'var(--text, #fff)', opacity: 0.85, marginBottom: 8 }}>{hint}</div>
-          <button
-            type="button"
-            data-bb="replan-remainder-btn"
-            disabled={disabled}
-            aria-disabled={disabled}
-            onClick={() => void handleReplanRemainder()}
-            style={{ padding: '7px 12px', borderRadius: 10, border: '1px solid rgba(16,185,129,0.45)', background: 'rgba(16,185,129,0.16)', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: disabled ? 'not-allowed' : 'pointer', opacity: disabled ? 0.5 : 1 }}
-          >
-            Пересобрать остаток
-          </button>
-        </div>
-      );
-    })()}
-    {freqOptResult && (
-      <div data-bb="freq-opt" style={{ marginTop: 10, padding: '10px 12px', borderRadius: 12, background: 'rgba(96,165,250,0.06)', border: '1px solid rgba(96,165,250,0.2)' }}>
-        <div style={{ fontSize: 12, fontWeight: 800, color: '#60a5fa', marginBottom: 6 }}>🔧 Оптимизация частоты по мышцам (по дневнику)</div>
-        {freqOptResult.recommendations.length === 0
-          ? <div style={{ fontSize: 11, color: '#fff' }}>✅ Частота по мышцам оптимальна — ACWR в норме, размер и восстановление учтены.</div>
-          : <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-              {freqOptResult.recommendations.slice(0, 6).map(r => (
+      <BbPlanStep
+        builtPlan={effectivePlan}
+        metrics={metrics}
+        bbWeekSel={bbWeekSel}
+        setBbWeekSel={setBbWeekSel}
+        bbWeeks={bbWeeks}
+        autoDeload={autoDeload}
+        weakPoints={weakPoints}
+        dupMode={dupMode}
+        autoRegOn={autoRegOn}
+        autoRegResult={autoRegResult}
+        exerciseEdits={exerciseEdits}
+        setExerciseEdits={setExerciseEdits}
+        commitEdits={commitEdits}
+        editMode={editMode}
+        setEditMode={setEditMode}
+        collapsedDays={collapsedDays}
+        setCollapsedDays={setCollapsedDays}
+        collapsedExercises={collapsedExercises}
+        setCollapsedExercises={setCollapsedExercises}
+        bbTrainingFocus={bbTrainingFocus}
+        bbLevel={bbLevel}
+        bbTrainingYears={bbTrainingYears}
+        onCourse={bbOnCourse}
+        trainingVolumeMode={trainingVolumeMode === 'high' ? 'high' : 'standard'}
+        setSubTarget={setSubTarget}
+        handleSendToExecution={handleSendToExecution}
+        setWeightEntries={setWeightEntries}
+        setWeightsApplied={setWeightsApplied}
+        setStep={setStep}
+        startDateInput={startDateInput}
+        setStartDateInput={setStartDateInput}
+        onAutoFixVolume={() => {
+          adjustVolume(0.9);
+          flash('⚡ Объём снижен на 10% (проверьте баланс в шаге 6)');
+        }}
+        maxSessionMinutes={maxSessionMinutes}
+        onApplySupersetsToSession={handleApplySupersetsToSession}
+        onAdaptTravelWeek={handleAdaptTravelWeek}
+        onMidMesoReplan={(extra) => void handleReplanRemainder(extra)}
+        actionRow={renderActionRow(false)}
+      />
+      {effectivePlan &&
+        (() => {
+          const splitId = String((effectivePlan as any).pattern?.id || '');
+          const isSplitPlan =
+            SPLIT_PATTERNS.some((p) => p.id === splitId) || loadCustomSplitPatterns().some((p) => p.id === splitId);
+          const wkNow = Number(currentWeek?.week) || 0;
+          const disabled = wkNow < 2;
+          const hint =
+            wkNow < 2
+              ? 'Доступно со 2-й недели мезоцикла.'
+              : isSplitPlan
+                ? `Прожитые недели остаются как есть; оставшиеся пересобираются от фактического объёма/весов. Текущая неделя: ${wkNow} из ${effectivePlan.weeks.length}.`
+                : `Прожитые недели остаются как есть; остаток программы/цикла адаптируется на месте под факт и ограничения. Текущая неделя: ${wkNow} из ${effectivePlan.weeks.length}.`;
+          return (
+            <div
+              data-bb="replan-remainder"
+              style={{
+                marginTop: 10,
+                padding: '10px 12px',
+                borderRadius: 12,
+                background: 'rgba(16,185,129,0.06)',
+                border: '1px solid rgba(16,185,129,0.2)',
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#34d399', marginBottom: 6 }}>
+                🔄 Пересборка остатка мезоцикла по факту
+              </div>
+              <div style={{ fontSize: 11, color: 'var(--text, #fff)', opacity: 0.85, marginBottom: 8 }}>{hint}</div>
+              <button
+                type="button"
+                data-bb="replan-remainder-btn"
+                disabled={disabled}
+                aria-disabled={disabled}
+                onClick={() => void handleReplanRemainder()}
+                style={{
+                  padding: '7px 12px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(16,185,129,0.45)',
+                  background: 'rgba(16,185,129,0.16)',
+                  color: 'var(--text, #fff)',
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: disabled ? 'not-allowed' : 'pointer',
+                  opacity: disabled ? 0.5 : 1,
+                }}
+              >
+                Пересобрать остаток
+              </button>
+            </div>
+          );
+        })()}
+      {freqOptResult && (
+        <div
+          data-bb="freq-opt"
+          style={{
+            marginTop: 10,
+            padding: '10px 12px',
+            borderRadius: 12,
+            background: 'rgba(96,165,250,0.06)',
+            border: '1px solid rgba(96,165,250,0.2)',
+          }}
+        >
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#60a5fa', marginBottom: 6 }}>
+            🔧 Оптимизация частоты по мышцам (по дневнику)
+          </div>
+          {freqOptResult.recommendations.length === 0 ? (
+            <div style={{ fontSize: 11, color: '#fff' }}>
+              ✅ Частота по мышцам оптимальна — ACWR в норме, размер и восстановление учтены.
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              {freqOptResult.recommendations.slice(0, 6).map((r) => (
                 <div key={r.muscle} style={{ fontSize: 11, color: '#fff' }}>
-                  {r.recommendedFrequency > r.currentFrequency ? '↑ повысить' : '↓ снизить'} «{muscleLabel(r.muscle) || r.muscle}»: {r.currentFrequency}→{r.recommendedFrequency}×/нед
-                  {r.acwr != null ? ` · ACWR ${r.acwr.toFixed(2)}` : ''}{r.e1rmTrend != null ? ` · e1RM ${r.e1rmTrend > 0 ? '+' : ''}${r.e1rmTrend}%` : ''}
+                  {r.recommendedFrequency > r.currentFrequency ? '↑ повысить' : '↓ снизить'} «
+                  {muscleLabel(r.muscle) || r.muscle}»: {r.currentFrequency}→{r.recommendedFrequency}×/нед
+                  {r.acwr != null ? ` · ACWR ${r.acwr.toFixed(2)}` : ''}
+                  {r.e1rmTrend != null ? ` · e1RM ${r.e1rmTrend > 0 ? '+' : ''}${r.e1rmTrend}%` : ''}
                 </div>
               ))}
-              <div style={{ fontSize: 10, color: '#fff', opacity: 0.75 }}>Справочно — в сборку не вносится (учтите вручную или через сплит).</div>
-            </div>}
-      </div>
-    )}
+              <div style={{ fontSize: 10, color: '#fff', opacity: 0.75 }}>
+                Справочно — в сборку не вносится (учтите вручную или через сплит).
+              </div>
+            </div>
+          )}
+        </div>
+      )}
     </>
   );
 
@@ -4997,7 +6956,6 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     />
   );
 
-
   const renderQuality = () => {
     if (!metrics || !quality || !effectivePlan) return null;
     const W = effectivePlan.weeks;
@@ -5005,9 +6963,29 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const ratio = acwrData;
     // 4.3: общий снимок plan-basis для под-секций train-load блока (вместо 20+ props каждому).
     const qualityLoadCtx: BbQualityLoadCtx = {
-      quality, builtPlan: effectivePlan, metrics, ranked, bestSplit, bbLevel, bbGoal, bbTrainingFocus, bbMethodology,
-      bbVolGoal, trainingVolumeMode, loadStrategy, pedAdapt, peds: effectivePeds, weakPoints, injuries,
-      mobilityRestrictions, bbEquipment, specTargets, bbDays, bbTrainingYears, specializationMode, ratio,
+      quality,
+      builtPlan: effectivePlan,
+      metrics,
+      ranked,
+      bestSplit,
+      bbLevel,
+      bbGoal,
+      bbTrainingFocus,
+      bbMethodology,
+      bbVolGoal,
+      trainingVolumeMode,
+      loadStrategy,
+      pedAdapt,
+      peds: effectivePeds,
+      weakPoints,
+      injuries,
+      mobilityRestrictions,
+      bbEquipment,
+      specTargets,
+      bbDays,
+      bbTrainingYears,
+      specializationMode,
+      ratio,
     };
     return (
       <div>
@@ -5020,7 +6998,13 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           readiness={linked?.readiness?.recovery ?? null}
           bbQualityV2={bbQualityV2}
           todayBadge={todayBadge}
-          v2Context={{ level: bbLevel, goal: bbGoal, focus: bbTrainingFocus, accent: specTargets.length ? specTargets : weakPoints, peds: effectivePeds }}
+          v2Context={{
+            level: bbLevel,
+            goal: bbGoal,
+            focus: bbTrainingFocus,
+            accent: specTargets.length ? specTargets : weakPoints,
+            peds: effectivePeds,
+          }}
         />
         {/* 🧠 Логика построения плана — вынесена первой в Шаге 5 */}
         <BbQualityPlanLogicCard
@@ -5079,62 +7063,122 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
           setSafetyConclusionOpen={setSafetyConclusionOpen}
           pedAdapt={pedAdapt}
         />
-        <div style={{ ...CARD, padding:0, overflow:'hidden', marginBottom:8, border:'1px solid rgba(0,230,138,0.22)', background:'rgba(6,22,18,0.32)' }}>
-          <button type="button" onClick={() => setQualityOpen(v => !v)} aria-expanded={qualityOpen} style={{ width:'100%', display:'flex', justifyContent:'space-between', alignItems:'center', padding:'12px 14px', cursor:'pointer', background:'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.06))', border:'none', borderBottom: qualityOpen ? '1px solid rgba(255,255,255,0.06)' : 'none', textAlign:'left' }}>
-            <span style={{ fontSize:14, fontWeight:900, color:'#fff' }}>🏋️ Тренировочная нагрузка плана</span>
-            <span style={{ width:32, height:32, borderRadius:8, display:'inline-flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.07)', border:'1px solid rgba(255,255,255,0.1)', color:'#fff', fontSize:13, transform: qualityOpen ? 'rotate(0deg)' : 'rotate(-90deg)', transition:'transform 0.2s' }}>▼</span>
+        <div
+          style={{
+            ...CARD,
+            padding: 0,
+            overflow: 'hidden',
+            marginBottom: 8,
+            border: '1px solid rgba(0,230,138,0.22)',
+            background: 'rgba(6,22,18,0.32)',
+          }}
+        >
+          <button
+            type="button"
+            onClick={() => setQualityOpen((v) => !v)}
+            aria-expanded={qualityOpen}
+            style={{
+              width: '100%',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              padding: '12px 14px',
+              cursor: 'pointer',
+              background: 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.06))',
+              border: 'none',
+              borderBottom: qualityOpen ? '1px solid rgba(255,255,255,0.06)' : 'none',
+              textAlign: 'left',
+            }}
+          >
+            <span style={{ fontSize: 14, fontWeight: 900, color: '#fff' }}>🏋️ Тренировочная нагрузка плана</span>
+            <span
+              style={{
+                width: 32,
+                height: 32,
+                borderRadius: 8,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(255,255,255,0.07)',
+                border: '1px solid rgba(255,255,255,0.1)',
+                color: '#fff',
+                fontSize: 13,
+                transform: qualityOpen ? 'rotate(0deg)' : 'rotate(-90deg)',
+                transition: 'transform 0.2s',
+              }}
+            >
+              ▼
+            </span>
           </button>
         </div>
         <div style={{ display: qualityOpen ? 'block' : 'none' }}>
-        <BbQualityLoadOverview
-          ctx={qualityLoadCtx}
-          qualityWeek={qualityWeek}
-          setQualityWeek={setQualityWeek}
-          bbWeekSel={bbWeekSel}
-          setBbWeekSel={setBbWeekSel}
-          autoDeload={autoDeload}
-          deloadType={deloadType}
-        />
-        <BbQualityLoadVolume
-          ctx={qualityLoadCtx}
-          qualityVolumeOpen={qualityVolumeOpen}
-          setQualityVolumeOpen={setQualityVolumeOpen}
-          bbWeekSel={bbWeekSel}
-          setBbWeekSel={setBbWeekSel}
-        />
-        <BbQualityLoadChecks ctx={qualityLoadCtx} />
+          <BbQualityLoadOverview
+            ctx={qualityLoadCtx}
+            qualityWeek={qualityWeek}
+            setQualityWeek={setQualityWeek}
+            bbWeekSel={bbWeekSel}
+            setBbWeekSel={setBbWeekSel}
+            autoDeload={autoDeload}
+            deloadType={deloadType}
+          />
+          <BbQualityLoadVolume
+            ctx={qualityLoadCtx}
+            qualityVolumeOpen={qualityVolumeOpen}
+            setQualityVolumeOpen={setQualityVolumeOpen}
+            bbWeekSel={bbWeekSel}
+            setBbWeekSel={setBbWeekSel}
+          />
+          <BbQualityLoadChecks ctx={qualityLoadCtx} />
         </div>
         {/* Аудит 2026-10: «Далее»/«Назад» и ряд действий (сохранить/экспорт/в
             программу) жили ВНУТРИ свёрнутой карточки «Тренировочная нагрузка
             плана» — при её закрытии пропадала вся навигация шага «Качество» и
             кнопки сохранения. Вынесены наружу: доступны в любом состоянии. */}
-        <div style={{ display:'flex', gap:8, marginTop:10 }}>
-          <button style={{ ...BTN, flex:1 }} onClick={() => setStep('adjust')}>Далее: ручная коррекция →</button>
-          <button style={BTN_GHOST} onClick={() => setStep('weights')}>← Назад</button>
+        <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+          <button style={{ ...BTN, flex: 1 }} onClick={() => setStep('adjust')}>
+            Далее: ручная коррекция →
+          </button>
+          <button style={BTN_GHOST} onClick={() => setStep('weights')}>
+            ← Назад
+          </button>
         </div>
         {renderActionRow(true)}
-        <CollapsibleCard title="📤 Экспорт плана" defaultOpen={false} headerStyle={{ background: 'linear-gradient(135deg, rgba(96,165,250,0.12), rgba(96,165,250,0.04))', color: '#60a5fa' }} badge="PDF · CSV · тренеру">{quality && (
-          <div style={{ marginTop:8 }}>
-            <PlanExportCard
-              bbPlan={effectivePlan}
-              profile={{
-                level: bbLevel,
-                goal: bbGoal,
-                daysPerWeek: bbDays,
-                bodyWeight: prof.bodyWeight,
-                pmSquat: prof.pmSquat,
-                pmBench: prof.pmBench,
-                pmDead: prof.pmDead,
-                weakPoints,
-                onCourse: bbOnCourse,
-              }}
-              level={bbLevel}
-              weakPoints={weakPoints}
-              hasDeload={(quality as any).hasDeloadActual ?? autoDeload}
-              meta={{ splitName: effectivePlan.pattern?.name || 'BB-сплит', weeks: W.length, corrections: effectivePlan.rationale }}
-            />
-          </div>
-        )}</CollapsibleCard>
+        <CollapsibleCard
+          title="📤 Экспорт плана"
+          defaultOpen={false}
+          headerStyle={{
+            background: 'linear-gradient(135deg, rgba(96,165,250,0.12), rgba(96,165,250,0.04))',
+            color: '#60a5fa',
+          }}
+          badge="PDF · CSV · тренеру"
+        >
+          {quality && (
+            <div style={{ marginTop: 8 }}>
+              <PlanExportCard
+                bbPlan={effectivePlan}
+                profile={{
+                  level: bbLevel,
+                  goal: bbGoal,
+                  daysPerWeek: bbDays,
+                  bodyWeight: prof.bodyWeight,
+                  pmSquat: prof.pmSquat,
+                  pmBench: prof.pmBench,
+                  pmDead: prof.pmDead,
+                  weakPoints,
+                  onCourse: bbOnCourse,
+                }}
+                level={bbLevel}
+                weakPoints={weakPoints}
+                hasDeload={(quality as any).hasDeloadActual ?? autoDeload}
+                meta={{
+                  splitName: effectivePlan.pattern?.name || 'BB-сплит',
+                  weeks: W.length,
+                  corrections: effectivePlan.rationale,
+                }}
+              />
+            </div>
+          )}
+        </CollapsibleCard>
       </div>
     );
   };
@@ -5214,27 +7258,131 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     const phaseNow = prepPlan ? prepPhaseForDate(prepPlan, today) : null;
     // 4.3 остаток-2: снимок внешних привязок шага Contest Prep для под-секций (вместо 80+ props).
     const contestCtx: BbContestPrepCtx = {
-      PREP_CHECKIN_ITEMS, adaptiveTaper, assembleContestPrep, buildContestPrepConfig, builtPlan: effectivePlan, setBuiltPlan: handleAdjustPlanChange, bbWorkMax,
-      contestWizard, currentPrepWeek, expYearsForPrep,
-      flash, handleApplyAdaptiveTaper, handleApplyWeightAdjustment, handleExportCheckinsCsv, handleExportPrepIcs, handleExportPrepJson,
-      handleExportWeeklyReport, handleExtendPrep, handlePrintPrepSummary, handleRunTestPeakWeek, handleSaveWeekCheckin, handleShiftPrepShowDate,
-      lastTest, liveFull,
-      liveVisual, liveWater, peakSpec, peakWeekCategory, peds: effectivePeds,
-      phaseNow, postLogCycle, postLogHunger, postLogSleep, postLogStrength, postLogTick,
-      postLogWeek, postLogWeight, prepApplied, prepBasePlan, prepBusy, prepCarbMode,
-      prepCheckin, prepCheckinDone, prepCompetitions, prepConfirmedManip, prepContra, prepContraExtra,
-      prepCreatineStop, prepExperience, prepGlycogenLevel, prepMainCompetitionId, prepPlan, prepPreferLowFiber, prepShowDate, prepSodiumMode,
-      prepTaperWeeks, prepTrainingProtocol, prepVolumeMode, prepWaterMode, prepWeeks,
-      readiness, recarb, savePrepToProfile, setContestWizard, setLiveFull, setLiveVisual,
-      setLiveWater, setPeakSpec, setPeakWeekCategory, setPostLogCycle, setPostLogHunger, setPostLogSleep,
-      setPostLogStrength, setPostLogTick, setPostLogWeek, setPostLogWeight, setPrepCarbMode, setPrepCompetitions,
-      setPrepConfirmedManip, setPrepContraExtra, setPrepCreatineStop, setPrepExperience, setPrepGlycogenLevel, setPrepMainCompetitionId, setPrepPlan, setPrepPreferLowFiber,
-      setPrepSodiumMode, setPrepTaperWeeks, setPrepTrainingProtocol, setPrepVolumeMode, setPrepWaterMode, setRecarb,
-      setShowCheck, setStep, setTestRatings, setTestWeightDelta, setWkNote, setWkPsyche,
-      setWkSessions, setWkSleep, setWkWaist, setWkWeek, setWkWeight, showCheck,
-      spillRisk, step, strengthDowns, testRatings, testWeightDelta, today,
-      togglePrepCheckin, weekRefs, weeklyLog, weightAdvice, wkNote, wkPsyche,
-      wkSessions, wkSleep, wkWaist, wkWeek, wkWeight, wkCycle, setWkCycle, wkSteps, setWkSteps,
+      PREP_CHECKIN_ITEMS,
+      adaptiveTaper,
+      assembleContestPrep,
+      buildContestPrepConfig,
+      builtPlan: effectivePlan,
+      setBuiltPlan: handleAdjustPlanChange,
+      bbWorkMax,
+      contestWizard,
+      currentPrepWeek,
+      expYearsForPrep,
+      flash,
+      handleApplyAdaptiveTaper,
+      handleApplyWeightAdjustment,
+      handleExportCheckinsCsv,
+      handleExportPrepIcs,
+      handleExportPrepJson,
+      handleExportWeeklyReport,
+      handleExtendPrep,
+      handlePrintPrepSummary,
+      handleRunTestPeakWeek,
+      handleSaveWeekCheckin,
+      handleShiftPrepShowDate,
+      lastTest,
+      liveFull,
+      liveVisual,
+      liveWater,
+      peakSpec,
+      peakWeekCategory,
+      peds: effectivePeds,
+      phaseNow,
+      postLogCycle,
+      postLogHunger,
+      postLogSleep,
+      postLogStrength,
+      postLogTick,
+      postLogWeek,
+      postLogWeight,
+      prepApplied,
+      prepBasePlan,
+      prepBusy,
+      prepCarbMode,
+      prepCheckin,
+      prepCheckinDone,
+      prepCompetitions,
+      prepConfirmedManip,
+      prepContra,
+      prepContraExtra,
+      prepCreatineStop,
+      prepExperience,
+      prepGlycogenLevel,
+      prepMainCompetitionId,
+      prepPlan,
+      prepPreferLowFiber,
+      prepShowDate,
+      prepSodiumMode,
+      prepTaperWeeks,
+      prepTrainingProtocol,
+      prepVolumeMode,
+      prepWaterMode,
+      prepWeeks,
+      readiness,
+      recarb,
+      savePrepToProfile,
+      setContestWizard,
+      setLiveFull,
+      setLiveVisual,
+      setLiveWater,
+      setPeakSpec,
+      setPeakWeekCategory,
+      setPostLogCycle,
+      setPostLogHunger,
+      setPostLogSleep,
+      setPostLogStrength,
+      setPostLogTick,
+      setPostLogWeek,
+      setPostLogWeight,
+      setPrepCarbMode,
+      setPrepCompetitions,
+      setPrepConfirmedManip,
+      setPrepContraExtra,
+      setPrepCreatineStop,
+      setPrepExperience,
+      setPrepGlycogenLevel,
+      setPrepMainCompetitionId,
+      setPrepPlan,
+      setPrepPreferLowFiber,
+      setPrepSodiumMode,
+      setPrepTaperWeeks,
+      setPrepTrainingProtocol,
+      setPrepVolumeMode,
+      setPrepWaterMode,
+      setRecarb,
+      setShowCheck,
+      setStep,
+      setTestRatings,
+      setTestWeightDelta,
+      setWkNote,
+      setWkPsyche,
+      setWkSessions,
+      setWkSleep,
+      setWkWaist,
+      setWkWeek,
+      setWkWeight,
+      showCheck,
+      spillRisk,
+      step,
+      strengthDowns,
+      testRatings,
+      testWeightDelta,
+      today,
+      togglePrepCheckin,
+      weekRefs,
+      weeklyLog,
+      weightAdvice,
+      wkNote,
+      wkPsyche,
+      wkSessions,
+      wkSleep,
+      wkWaist,
+      wkWeek,
+      wkWeight,
+      wkCycle,
+      setWkCycle,
+      wkSteps,
+      setWkSteps,
     };
     return (
       <div>
@@ -5242,30 +7390,54 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
 
         {/* Результат — wizard 4 Trial & wizard 5 Preview (P0-2: шаг 4 раньше был скрыт в обёртке === 5) */}
         {prepPlan && (
-          <div style={{ display: (contestWizard===4 || contestWizard===5) ? 'block' : 'none', marginTop:10, padding:12, borderRadius:12, background:'rgba(236,72,153,0.05)', border:'1px solid rgba(236,72,153,0.2)' }}>
-            <div style={{ display: contestWizard===5 ? 'block' : 'none' }}><BbContestPrepPreview ctx={contestCtx} /></div>
-            <BbContestPrepTrialSafety ctx={contestCtx} />
-            <div style={{ display: contestWizard===5 ? 'block' : 'none' }}><BbContestPrepPost ctx={contestCtx} /></div>
+          <div
+            style={{
+              display: contestWizard === 4 || contestWizard === 5 ? 'block' : 'none',
+              marginTop: 10,
+              padding: 12,
+              borderRadius: 12,
+              background: 'rgba(236,72,153,0.05)',
+              border: '1px solid rgba(236,72,153,0.2)',
+            }}
+          >
+            <div style={{ display: contestWizard === 5 ? 'block' : 'none' }}>
+              <BbContestPrepPreview ctx={contestCtx} />
             </div>
-          )}
-          <div style={{ display:'flex', gap:8, marginTop:12 }}>
-            <button style={{ ...BTN, flex:1 }} onClick={() => setStep('annual')}>Далее: Годовой план →</button>
-            <button style={BTN_GHOST} onClick={() => setStep('adjust')}>← Назад</button>
+            <BbContestPrepTrialSafety ctx={contestCtx} />
+            <div style={{ display: contestWizard === 5 ? 'block' : 'none' }}>
+              <BbContestPrepPost ctx={contestCtx} />
+            </div>
           </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+          <button style={{ ...BTN, flex: 1 }} onClick={() => setStep('annual')}>
+            Далее: Годовой план →
+          </button>
+          <button style={BTN_GHOST} onClick={() => setStep('adjust')}>
+            ← Назад
+          </button>
         </div>
-      );
-    };
+      </div>
+    );
+  };
 
   // ── 🏁 Prep-цикл: отдельный режим подготовки к соревнованиям ──
-  const minRec = recommendMinimalMode({ category: prepCat, enhanced: effectivePeds.length > 0, trainingYears: bbTrainingYears, level: bbLevel, minimalMuscles: prepMinimal });
-  const prepPedContext = effectivePeds.length > 0
-    ? {
-        ghIU: (effectivePedDoses.GH ?? effectivePedDoses.gh ?? 0) || undefined,
-        trenMg: (effectivePedDoses.tren ?? effectivePedDoses.trenbolone ?? 0) || undefined,
-        insulinIU: (effectivePedDoses.insulin ?? 0) || undefined,
-        diuretic: false,
-      }
-    : undefined;
+  const minRec = recommendMinimalMode({
+    category: prepCat,
+    enhanced: effectivePeds.length > 0,
+    trainingYears: bbTrainingYears,
+    level: bbLevel,
+    minimalMuscles: prepMinimal,
+  });
+  const prepPedContext =
+    effectivePeds.length > 0
+      ? {
+          ghIU: (effectivePedDoses.GH ?? effectivePedDoses.gh ?? 0) || undefined,
+          trenMg: (effectivePedDoses.tren ?? effectivePedDoses.trenbolone ?? 0) || undefined,
+          insulinIU: (effectivePedDoses.insulin ?? 0) || undefined,
+          diuretic: false,
+        }
+      : undefined;
 
   const buildPrepCycleCfg = (): PrepCycleConfig => ({
     category: prepCat,
@@ -5284,7 +7456,15 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     level: bbLevel,
     trainingYears: bbTrainingYears,
     equipment: bbEquipment,
-    injuries: (injuries || []).map(i => ({ muscle: i.muscle, from: i.from, to: i.to, exclude: i.exclude, weightPct: i.weightPct, volumePct: i.volumePct, repsCap: i.repsCap })),
+    injuries: (injuries || []).map((i) => ({
+      muscle: i.muscle,
+      from: i.from,
+      to: i.to,
+      exclude: i.exclude,
+      weightPct: i.weightPct,
+      volumePct: i.volumePct,
+      repsCap: i.repsCap,
+    })),
     mobilityRestrictions,
     workMax: bbWorkMax,
     bodyFat: Number((linked.profile?.settings as any)?.personal?.bodyFat) || undefined,
@@ -5308,13 +7488,16 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     autoDeload,
     deloadType,
     loadStrategy,
-    autoRegResult: (autoRegOn && autoRegResult) ? {
-      volumeMultiplier: autoRegResult.volumeMultiplier,
-      topSetPctMultiplier: autoRegResult.topSetPctMultiplier,
-      rirShift: autoRegResult.rirShift,
-      deload: autoRegResult.deload,
-    } : undefined,
-    methodology: bbMethodology,
+    autoRegResult:
+      autoRegOn && autoRegResult
+        ? {
+            volumeMultiplier: autoRegResult.volumeMultiplier,
+            topSetPctMultiplier: autoRegResult.topSetPctMultiplier,
+            rirShift: autoRegResult.rirShift,
+            deload: autoRegResult.deload,
+          }
+        : undefined,
+    methodology: effectiveMethodology,
     eccentricMult,
     previousPlan: usePreviousPlan && savedPlans.length > 0 ? savedPlans[0].plan : undefined,
     supersetMode,
@@ -5323,17 +7506,26 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     proteinPerKg: Number((linked.profile?.settings as any)?.nutrition?.proteinPerKg) || undefined,
     calorieSurplus: Number((linked.profile?.settings as any)?.nutrition?.calorieSurplus) || undefined,
     weightKg: profileWeight,
-    heightCm: Number((linked.profile?.settings as any)?.personal?.height) > 120 ? Number((linked.profile?.settings as any).personal.height) : undefined,
+    heightCm:
+      Number((linked.profile?.settings as any)?.personal?.height) > 120
+        ? Number((linked.profile?.settings as any).personal.height)
+        : undefined,
     cycleDay: (() => {
       const stateDay = Number(cycleDay);
       if (Number.isFinite(stateDay) && stateDay >= 1 && stateDay <= 35) return Math.round(stateDay);
       try {
         const storedDay = Number(localStorage.getItem('he_cycle_day'));
         return Number.isFinite(storedDay) && storedDay >= 1 && storedDay <= 35 ? Math.round(storedDay) : undefined;
-      } catch { return undefined; }
+      } catch {
+        return undefined;
+      }
     })(),
     bodyFatPct: prepBodyFat,
-    experienceLevel: (bbLevel === 'enhanced' || bbLevel === 'advanced' ? 'advanced' : bbLevel === 'beginner' ? 'beginner' : 'intermediate') as 'beginner' | 'intermediate' | 'advanced',
+    experienceLevel: (bbLevel === 'enhanced' || bbLevel === 'advanced'
+      ? 'advanced'
+      : bbLevel === 'beginner'
+        ? 'beginner'
+        : 'intermediate') as 'beginner' | 'intermediate' | 'advanced',
     prepCount: 0,
     experience: prepExperience != null ? { yearsTraining: prepExperience } : undefined,
     glycogenLevel: prepGlycogenLevel,
@@ -5355,9 +7547,15 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       setPrepWeeks(res.prepPlan.preparation.weeks);
       setPrepTaperWeeks(res.prepPlan.taper.weeks);
       setPeakWeekCategory(res.prepPlan.category);
-      setPrepWaterMode(res.prepPlan.peakWeek.waterMode === 'stable' ? 'stable' : 'tapered' as WaterStrategy);
-      setPrepSodiumMode(res.prepPlan.peakWeek.sodiumMode === 'stable' ? 'stable' : 'tapered' as SodiumStrategy);
-      setPrepCarbMode(res.prepPlan.peakWeek.carbMode === 'conservative' ? 'back' : res.prepPlan.peakWeek.carbMode === 'high' ? 'front' : 'moderate' as CarbLoadStrategy);
+      setPrepWaterMode(res.prepPlan.peakWeek.waterMode === 'stable' ? 'stable' : ('tapered' as WaterStrategy));
+      setPrepSodiumMode(res.prepPlan.peakWeek.sodiumMode === 'stable' ? 'stable' : ('tapered' as SodiumStrategy));
+      setPrepCarbMode(
+        res.prepPlan.peakWeek.carbMode === 'conservative'
+          ? 'back'
+          : res.prepPlan.peakWeek.carbMode === 'high'
+            ? 'front'
+            : ('moderate' as CarbLoadStrategy),
+      );
       setBuiltPlan(res.bbPlan);
       setExerciseEdits({});
       setEditsHistory([]);
@@ -5371,7 +7569,9 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       try {
         const cfg = configFromPlan(res.prepPlan);
         savePrepToProfile(res.prepPlan, cfg);
-      } catch { /* silent */ }
+      } catch {
+        /* silent */
+      }
       setPrepStep('result');
     } catch (e) {
       flash(`⚠ ${(e as Error)?.message ?? 'Не удалось собрать prep-цикл'}`);
@@ -5383,40 +7583,71 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
   const prepStale = useMemo(() => {
     if (!prepResult) return false;
     const cfg = prepResult.config;
-    return cfg.weeks !== pcWeeks
-      || cfg.taperWeeks !== prepTaper
-      || cfg.showDate !== pcShowDate
-      || cfg.category !== prepCat
-      || JSON.stringify(cfg.accentMuscles) !== JSON.stringify(prepAccent)
-      || JSON.stringify(cfg.minimalMuscles) !== JSON.stringify(prepMinimal)
-      || cfg.minimalMode !== prepMinMode
-      || cfg.splitPatternId !== (prepSplit || undefined);
+    return (
+      cfg.weeks !== pcWeeks ||
+      cfg.taperWeeks !== prepTaper ||
+      cfg.showDate !== pcShowDate ||
+      cfg.category !== prepCat ||
+      JSON.stringify(cfg.accentMuscles) !== JSON.stringify(prepAccent) ||
+      JSON.stringify(cfg.minimalMuscles) !== JSON.stringify(prepMinimal) ||
+      cfg.minimalMode !== prepMinMode ||
+      cfg.splitPatternId !== (prepSplit || undefined)
+    );
   }, [prepResult, pcWeeks, prepTaper, pcShowDate, prepCat, prepAccent, prepMinimal, prepMinMode, prepSplit]);
 
   // 🏁 Сезон: цепочка prep-циклов под все старты (P3.3).
   const buildPrepSeasonCfg = (): PrepSeasonConfig => {
     const c = buildPrepCycleCfg();
     return {
-      category: c.category, sex: c.sex,
-      accentMuscles: c.accentMuscles, minimalMuscles: c.minimalMuscles, minimalMode: c.minimalMode,
+      category: c.category,
+      sex: c.sex,
+      accentMuscles: c.accentMuscles,
+      minimalMuscles: c.minimalMuscles,
+      minimalMode: c.minimalMode,
       prepVolumeStrategy,
       prepDeloadEvery,
       splitPatternId: c.splitPatternId,
-      level: c.level, trainingYears: c.trainingYears, equipment: c.equipment, injuries: c.injuries,
-      mobilityRestrictions: c.mobilityRestrictions, workMax: c.workMax, avoidAxialLoad: c.avoidAxialLoad,
-      bodyFat: c.bodyFat, leanMass: c.leanMass, hrvMs: c.hrvMs, sleepHours: c.sleepHours, stressLevel: c.stressLevel,
+      level: c.level,
+      trainingYears: c.trainingYears,
+      equipment: c.equipment,
+      injuries: c.injuries,
+      mobilityRestrictions: c.mobilityRestrictions,
+      workMax: c.workMax,
+      avoidAxialLoad: c.avoidAxialLoad,
+      bodyFat: c.bodyFat,
+      leanMass: c.leanMass,
+      hrvMs: c.hrvMs,
+      sleepHours: c.sleepHours,
+      stressLevel: c.stressLevel,
       labMrvMultiplier: c.labMrvMultiplier,
-      enhanced: c.enhanced, pedDoses: c.pedDoses, pedContext: c.pedContext, courseIntensity: c.courseIntensity,
-      weightKg: c.weightKg, heightCm: c.heightCm, cycleDay: c.cycleDay, bodyFatPct: c.bodyFatPct, experienceLevel: c.experienceLevel, prepCount: c.prepCount,
-      prepVolumeMult: c.prepVolumeMult, currentCalories: c.currentCalories,
-      carbLoadStrategy: c.carbLoadStrategy, waterStrategy: c.waterStrategy, sodiumStrategy: c.sodiumStrategy,
-      confirmedManipulation: c.confirmedManipulation, contraindications: c.contraindications,
-      competitions: prepComps, prepWeeksPerComp: pcWeeks, taperWeeks: prepTaper,
+      enhanced: c.enhanced,
+      pedDoses: c.pedDoses,
+      pedContext: c.pedContext,
+      courseIntensity: c.courseIntensity,
+      weightKg: c.weightKg,
+      heightCm: c.heightCm,
+      cycleDay: c.cycleDay,
+      bodyFatPct: c.bodyFatPct,
+      experienceLevel: c.experienceLevel,
+      prepCount: c.prepCount,
+      prepVolumeMult: c.prepVolumeMult,
+      currentCalories: c.currentCalories,
+      carbLoadStrategy: c.carbLoadStrategy,
+      waterStrategy: c.waterStrategy,
+      sodiumStrategy: c.sodiumStrategy,
+      confirmedManipulation: c.confirmedManipulation,
+      contraindications: c.contraindications,
+      competitions: prepComps,
+      prepWeeksPerComp: pcWeeks,
+      taperWeeks: prepTaper,
     };
   };
 
   const handleBuildSeason = async () => {
-    if (prepComps.length < 2) { flash('Добавьте минимум 2 старта в параметрах, чтобы собрать сезон'); return; }
+    if (prepComps.length < 2) {
+      flash('Добавьте минимум 2 старта в параметрах, чтобы собрать сезон');
+      return;
+    }
     setPcBusy(true);
     try {
       const seasonCfg = buildPrepSeasonCfg();
@@ -5427,13 +7658,15 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       setPrepResult(res.cycles[res.cycles.length - 1] ?? null);
       setPrepStep('result');
       // Авто-подключение к таперу питания: сохраняем главный (A) или последний цикл сезона.
-      const mainIdx = res.summary.findIndex(s => s.priority === 'A');
+      const mainIdx = res.summary.findIndex((s) => s.priority === 'A');
       const main = res.cycles[mainIdx >= 0 ? mainIdx : res.cycles.length - 1];
       if (main) {
         try {
           const cfg = configFromPlan(main.prepPlan);
           savePrepToProfile(main.prepPlan, cfg);
-        } catch { /* silent */ }
+        } catch {
+          /* silent */
+        }
       }
       flash(`🏁 Сезон: собрано ${ruCount(res.cycles.length, RU_CYCLES)} (по одному на старт)`);
     } catch (e) {
@@ -5447,8 +7680,12 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
     try {
       const cfg = configFromPlan(prepResult.prepPlan);
       savePrepToProfile(prepResult.prepPlan, cfg);
-      flash('✅ Prep-цикл сохранён. Питание/тапер/пик-неделя применены в планировщике питания (вкладка «🏁 Тапер ББ» и дневные цели)');
-    } catch { flash('⚠ Не удалось сохранить prep-цикл'); }
+      flash(
+        '✅ Prep-цикл сохранён. Питание/тапер/пик-неделя применены в планировщике питания (вкладка «🏁 Тапер ББ» и дневные цели)',
+      );
+    } catch {
+      flash('⚠ Не удалось сохранить prep-цикл');
+    }
   };
 
   const handleOpenPrepPlan = () => {
@@ -5538,9 +7775,17 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       mobilityRestrictions={mobilityRestrictions}
       level={bbLevel}
       excludedExercises={bbExclEx}
-      injuredMuscles={injuries.filter(i => !i.to || i.to >= localIsoDate()).map(i => i.muscle)}
+      injuredMuscles={injuries
+        .filter((i) => {
+          const refIso = isoAddDays(planAnchorIso(), Math.max(0, (bbWeekSel - 1) * 7));
+          return (!i.from || i.from <= refIso) && (!i.to || i.to >= refIso);
+        })
+        .map((i) => i.muscle)}
       onReplace={handleReplaceExercise}
-      onClose={() => { setExSwapModal(null); setExSwapSearch(''); }}
+      onClose={() => {
+        setExSwapModal(null);
+        setExSwapSearch('');
+      }}
     />
   );
 
@@ -5550,172 +7795,394 @@ const [bbVolumeWave, setBbVolumeWave] = useState(false);
       <div className="bb-auto-topbar" style={PLANNER_HEAD_BAR}>
         <span style={PLANNER_HEAD_TITLE}>💪 ББ-авто</span>
         <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-          <button onClick={() => { setPrepMode(true); setPrepResult(null); setPrepStep('params'); }} title="Отдельный режим подготовки к соревнованиям: категория, акценты/минимум, сплит 4-26 нед, тапер, даты" aria-label="Prep-цикл" style={{ padding: '5px 10px', borderRadius: 8, fontSize: 11, fontWeight: 800, cursor: 'pointer', border: '1px solid rgba(236,72,153,0.4)', background: prepMode ? 'linear-gradient(135deg,#ec4899,#be185d)' : 'rgba(236,72,153,0.1)', color: prepMode ? '#fff' : '#ec4899', minHeight: 30 }}>🏁 Prep-цикл</button>
-          <button onClick={() => setResetAsk(true)} title="Сбросить сборку и начать заново" aria-label="Начать заново" style={{ padding: '5px 10px', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', border: '1px solid rgba(244,63,94,0.35)', background: 'rgba(244,63,94,0.08)', color: '#fb7185', minHeight: 30, flexShrink: 0 }}>🔄 Начать заново</button>
+          <button
+            onClick={() => {
+              setPrepMode(true);
+              setPrepResult(null);
+              setPrepStep('params');
+            }}
+            title="Отдельный режим подготовки к соревнованиям: категория, акценты/минимум, сплит 4-26 нед, тапер, даты"
+            aria-label="Prep-цикл"
+            style={{
+              padding: '5px 10px',
+              borderRadius: 8,
+              fontSize: 11,
+              fontWeight: 800,
+              cursor: 'pointer',
+              border: '1px solid rgba(236,72,153,0.4)',
+              background: prepMode ? 'linear-gradient(135deg,#ec4899,#be185d)' : 'rgba(236,72,153,0.1)',
+              color: prepMode ? '#fff' : '#ec4899',
+              minHeight: 30,
+            }}
+          >
+            🏁 Prep-цикл
+          </button>
+          <button
+            onClick={() => setResetAsk(true)}
+            title="Сбросить сборку и начать заново"
+            aria-label="Начать заново"
+            style={{
+              padding: '5px 10px',
+              borderRadius: 8,
+              fontSize: 11,
+              fontWeight: 700,
+              cursor: 'pointer',
+              border: '1px solid rgba(244,63,94,0.35)',
+              background: 'rgba(244,63,94,0.08)',
+              color: '#fb7185',
+              minHeight: 30,
+              flexShrink: 0,
+            }}
+          >
+            🔄 Начать заново
+          </button>
         </div>
       </div>
       {prepMode ? (
         <>{renderPrepCycleMode()}</>
       ) : (
         <>
-      {/* Шаги конструктора — ряд с переносом, помещается на экране без прокрутки */}
-      <div style={PLANNER_STEP_NAV_WRAP}>
-        {renderStepNav()}
-      </div>
-      {step === 'annual' && (
-        <div className="bb-annual-planner-page">
-          <div className="bb-annual-planner-page__header">
-            <div>
-              <div style={H}>🗓 Годовое планирование ББ</div>
-              <div style={SMALL}>Постройте макроцикл и начните работу по нему — или стройте план с нуля, как раньше.</div>
-            </div>
-          </div>
-          <MacrocyclePanel level={bbLevel} goal="bodybuilding" onLevelChange={setBbLevel} onGoalChange={(g) => {
-            // Раньше здесь был молчаливый no-op: попап «Направление» выглядел рабочим,
-            // но не менял ничего. Годовой план ББ-авто — всегда bodybuilding; ПЛ-макро — в ПЛ-авто.
-            if (g !== 'bodybuilding') flash('🗓 Годовой план ББ-авто — всегда «Бодибилдинг» (ПЛ-макро строится в ПЛ-авто)');
-          }} storageKey="he_bb_macro" onApplyMacrocycle={source => {
-            if (!('trainingFocus' in source)) {
-              // Раньше — тихий return: кнопка «Начать работу по циклу» молча
-              // ничего не делала, если в he_bb_macro лежал ПЛ-макроцикл.
-              flash('⚠ В хранилище ПЛ-макроцикл. Постройте ББ-макроцикл заново (кнопка «Построить макроцикл»)');
-              return;
-            }
-            setBbAnnualMacrocycle(source as BBMacrocycle);
-            // Аудит UI (P2): старты и дата шоу макроцикла доезжают до prep-контура — раньше
-            // их приходилось заводить в prep-панели заново. Заполняем только пустое: годовой
-            // план — источник, но уже настроенную подготовку молча не перетираем.
-            const seed = prepSeedFromMacrocycle(source as BBMacrocycle);
-            if (seed.competitions.length > 0 && !(prepCompetitions && prepCompetitions.length > 0)) {
-              setPrepCompetitions(seed.competitions);
-            }
-            if (seed.showDate && !prepPlan) {
-              setPrepShowDate(seed.showDate);
-              setPcShowDate(seed.showDate);
-            }
-            setPlanMode('generic_split');
-            setBbWeeks(source.totalWeeks);
-            setBbTrainingFocus(source.trainingFocus);
-            setStep('params');
-            }} />
-          {(() => {
-            const line = annualActiveBlockLine(annualPlan, isoToday());
-            if (!line) return null;
-            return (
-              <div style={{ marginTop: 8, padding: '7px 9px', borderRadius: 10, fontSize: 11, lineHeight: 1.5,
-                background: 'rgba(96,165,250,0.07)', border: '1px solid rgba(96,165,250,0.25)', color: '#fff' }}>
-                {line}
+          {/* Шаги конструктора — ряд с переносом, помещается на экране без прокрутки */}
+          <div style={PLANNER_STEP_NAV_WRAP}>{renderStepNav()}</div>
+          {step === 'annual' && (
+            <div className="bb-annual-planner-page">
+              <div className="bb-annual-planner-page__header">
+                <div>
+                  <div style={H}>🗓 Годовое планирование ББ</div>
+                  <div style={SMALL}>
+                    Постройте макроцикл и начните работу по нему — или стройте план с нуля, как раньше.
+                  </div>
+                </div>
               </div>
-            );
-          })()}
-          <div style={{ marginTop: 8 }}><CardioLinkCard /></div>
-          <div style={{ display:'flex', gap:8, marginTop:12 }}>
-            <button style={{ ...BTN, flex:1 }} onClick={() => setStep('tools')}>Далее: Инструменты →</button>
-            <button style={BTN_GHOST} onClick={() => setStep('contest')}>← Назад</button>
-          </div>
-        </div>
-      )}
-      {/* Глобальное уведомление (flash) — видно на ВСЕХ шагах, не только в параметрах */}
-      {bridgeMsg && (
-        <div role="status" style={PLANNER_FLASH}>
-          {bridgeMsg}
-        </div>
-      )}
-      {step === 'params' && renderParams()}
-      {step === 'ped' && renderPedWorkMax()}
-      {step === 'split' && renderSplit()}
-      {step === 'plan' && renderPlanWithComments()}
-      {step === 'weights' && renderWeights()}
-      {step === 'quality' && renderQuality()}
-      {step === 'adjust' && renderAdjust()}
-      {step === 'contest' && renderContestPrep()}
-      {!prepMode && (step === 'params' || step === 'ped' || step === 'split') && (
-        <div className="bb-auto-sticky-cta" data-bb="sticky-cta">
-          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-            {step === 'params' && (
-              <>
-                <button type="button" style={{ ...BTN, flex: 1 }} onClick={buildBb} disabled={isBuilding}>
-                  {isBuilding ? '⏳ Сборка…' : '⚡ Собрать план'}
+              <MacrocyclePanel
+                level={bbLevel}
+                goal="bodybuilding"
+                onLevelChange={setBbLevel}
+                onGoalChange={(g) => {
+                  // Раньше здесь был молчаливый no-op: попап «Направление» выглядел рабочим,
+                  // но не менял ничего. Годовой план ББ-авто — всегда bodybuilding; ПЛ-макро — в ПЛ-авто.
+                  if (g !== 'bodybuilding')
+                    flash('🗓 Годовой план ББ-авто — всегда «Бодибилдинг» (ПЛ-макро строится в ПЛ-авто)');
+                }}
+                storageKey="he_bb_macro"
+                onApplyMacrocycle={(source) => {
+                  if (!('trainingFocus' in source)) {
+                    // Раньше — тихий return: кнопка «Начать работу по циклу» молча
+                    // ничего не делала, если в he_bb_macro лежал ПЛ-макроцикл.
+                    flash('⚠ В хранилище ПЛ-макроцикл. Постройте ББ-макроцикл заново (кнопка «Построить макроцикл»)');
+                    return;
+                  }
+                  setBbAnnualMacrocycle(source as BBMacrocycle);
+                  // Аудит UI (P2): старты и дата шоу макроцикла доезжают до prep-контура — раньше
+                  // их приходилось заводить в prep-панели заново. Заполняем только пустое: годовой
+                  // план — источник, но уже настроенную подготовку молча не перетираем.
+                  const seed = prepSeedFromMacrocycle(source as BBMacrocycle);
+                  if (seed.competitions.length > 0 && !(prepCompetitions && prepCompetitions.length > 0)) {
+                    setPrepCompetitions(seed.competitions);
+                  }
+                  if (seed.showDate && !prepPlan) {
+                    setPrepShowDate(seed.showDate);
+                    setPcShowDate(seed.showDate);
+                  }
+                  setPlanMode('generic_split');
+                  setBbWeeks(source.totalWeeks);
+                  setBbTrainingFocus(source.trainingFocus);
+                  setStep('params');
+                }}
+              />
+              {(() => {
+                const line = annualActiveBlockLine(annualPlan, isoToday());
+                if (!line) return null;
+                return (
+                  <div
+                    style={{
+                      marginTop: 8,
+                      padding: '7px 9px',
+                      borderRadius: 10,
+                      fontSize: 11,
+                      lineHeight: 1.5,
+                      background: 'rgba(96,165,250,0.07)',
+                      border: '1px solid rgba(96,165,250,0.25)',
+                      color: '#fff',
+                    }}
+                  >
+                    {line}
+                  </div>
+                );
+              })()}
+              <div style={{ marginTop: 8 }}>
+                <CardioLinkCard />
+              </div>
+              <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
+                <button style={{ ...BTN, flex: 1 }} onClick={() => setStep('tools')}>
+                  Далее: Инструменты →
                 </button>
-                <button type="button" style={BTN_GHOST} onClick={() => setStep('ped')}>Далее: PED →</button>
-              </>
-            )}
-            {step === 'ped' && (
-              <>
-                <button type="button" style={BTN_GHOST} onClick={() => setStep('params')}>← Параметры</button>
-                <button type="button" style={{ ...BTN, flex: 1 }} onClick={() => planMode === 'programs' ? buildBb() : setStep('split')}>
-                  {planMode === 'programs' ? '⚡ Собрать план →' : 'Далее: Сплит →'}
+                <button style={BTN_GHOST} onClick={() => setStep('contest')}>
+                  ← Назад
                 </button>
-              </>
-            )}
-            {step === 'split' && (
-              <>
-                <button type="button" style={BTN_GHOST} onClick={() => setStep('ped')}>← PED</button>
-                <button type="button" style={{ ...BTN, flex: 1 }} onClick={buildBb} disabled={isBuilding}>
-                  {isBuilding ? '⏳ Сборка…' : `✅ Собрать план (${bbWeeks} нед)`}
+              </div>
+            </div>
+          )}
+          {/* Глобальное уведомление (flash) — видно на ВСЕХ шагах, не только в параметрах */}
+          {bridgeMsg && (
+            <div role="status" style={PLANNER_FLASH}>
+              {bridgeMsg}
+            </div>
+          )}
+          {step === 'params' && renderParams()}
+          {step === 'ped' && renderPedWorkMax()}
+          {step === 'split' && renderSplit()}
+          {step === 'plan' && renderPlanWithComments()}
+          {step === 'weights' && renderWeights()}
+          {step === 'quality' && renderQuality()}
+          {step === 'adjust' && renderAdjust()}
+          {step === 'contest' && renderContestPrep()}
+          {!prepMode && (step === 'params' || step === 'ped' || step === 'split') && (
+            <div className="bb-auto-sticky-cta" data-bb="sticky-cta">
+              <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+                {step === 'params' && (
+                  <>
+                    <button type="button" style={{ ...BTN, flex: 1 }} onClick={buildBb} disabled={isBuilding}>
+                      {isBuilding ? '⏳ Сборка…' : '⚡ Собрать план'}
+                    </button>
+                    <button type="button" style={BTN_GHOST} onClick={() => setStep('ped')}>
+                      Далее: PED →
+                    </button>
+                  </>
+                )}
+                {step === 'ped' && (
+                  <>
+                    <button type="button" style={BTN_GHOST} onClick={() => setStep('params')}>
+                      ← Параметры
+                    </button>
+                    <button
+                      type="button"
+                      style={{ ...BTN, flex: 1 }}
+                      onClick={() => (planMode === 'programs' ? buildBb() : setStep('split'))}
+                    >
+                      {planMode === 'programs' ? '⚡ Собрать план →' : 'Далее: Сплит →'}
+                    </button>
+                  </>
+                )}
+                {step === 'split' && (
+                  <>
+                    <button type="button" style={BTN_GHOST} onClick={() => setStep('ped')}>
+                      ← PED
+                    </button>
+                    <button type="button" style={{ ...BTN, flex: 1 }} onClick={buildBb} disabled={isBuilding}>
+                      {isBuilding ? '⏳ Сборка…' : `✅ Собрать план (${bbWeeks} нед)`}
+                    </button>
+                  </>
+                )}
+              </div>
+            </div>
+          )}
+          {step === 'tools' && (
+            <div style={{ minWidth: 0, maxWidth: '100%' }}>
+              <div style={H}>🔧 Инструменты ББ</div>
+              <PlannerToolsPanel mode="bb" />
+              <div
+                style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}
+              >
+                <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setStep('annual')}>
+                  ← 🗓 Годовой план
                 </button>
-              </>
-            )}
-          </div>
-        </div>
-      )}
-      {step === 'tools' && (
-        <div style={{ minWidth: 0, maxWidth: '100%' }}>
-          <div style={H}>🔧 Инструменты ББ</div>
-          <PlannerToolsPanel mode="bb" />
-          <div style={{ marginTop: 10, display: 'flex', justifyContent: 'space-between', gap: 4, flexWrap: 'wrap' }}>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setStep('annual')}>← 🗓 Годовой план</button>
-            <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setStep('params')}>1 Параметры →</button>
-          </div>
-        </div>
-      )}
-      {renderExSwapModal()}
-      {subTarget && (() => {
-        const wk = effectivePlan?.weeks[bbWeekSel - 1];
-        const ses = wk?.sessions[subTarget.sessionIdx];
-        const ex = ses?.exercises[subTarget.exIdx];
-        return ex ? (
-          <SubstitutionPopup
-            exerciseName={ex.name}
-            group={ex.muscle || ''}
-            onSelect={applyBbSubstitution}
-            onClose={() => setSubTarget(null)}
-          />
-        ) : null;
-      })()}
-      {/* Модалка ввода имени вместо prompt() — prompt не работает в Telegram Mini App */}
-      {namePrompt && (
-        <div style={{ position:'fixed', inset:0, zIndex:260, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.85)', padding:16 }}
-          onClick={() => setNamePrompt(null)}>
-          <div onClick={e => e.stopPropagation()} ref={namePromptDialogRef} role="dialog" aria-modal="true" aria-label={namePrompt.title} tabIndex={-1} style={{ width:'100%', maxWidth:400, borderRadius:16, background:'#18181b', border:'1px solid rgba(255,255,255,0.12)', padding:16, boxSizing:'border-box', boxShadow:'0 20px 60px rgba(0,0,0,0.6)', outline:'none' }}>
-            <div style={{ fontSize:14, fontWeight:800, color:'#00e68a', marginBottom:10 }}>{namePrompt.title}</div>
-            <input autoFocus value={namePrompt.value}
-              onChange={e => setNamePrompt({ ...namePrompt, value: e.target.value })}
-              onKeyDown={e => { if (e.key === 'Enter') confirmName(); }}
-              style={{ width:'100%', padding:'10px 12px', borderRadius:10, border:'1px solid rgba(255,255,255,0.12)', background:'rgba(0,0,0,0.3)', color:'#fff', fontSize:16, boxSizing:'border-box', marginBottom:12 }} />
-            <div style={{ display:'flex', gap:8 }}>
-              <button onClick={() => setNamePrompt(null)} style={{ flex:1, padding:'10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'#fff', fontWeight:700, fontSize:12, cursor:'pointer', minHeight:44 }}>Отмена</button>
-              <button onClick={confirmName} style={{ flex:1, padding:'10px', borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#00e68a,#00c853)', color:'#000', fontWeight:800, fontSize:12, minHeight:44 }}>✓ Сохранить</button>
+                <button style={{ ...BTN_GHOST, minHeight: 36, fontSize: 10 }} onClick={() => setStep('params')}>
+                  1 Параметры →
+                </button>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
-      {/* Модалка подтверждения «Начать заново» */}
-      {resetAsk && (
-        <div style={{ position:'fixed', inset:0, zIndex:260, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.85)', padding:16 }}
-          onClick={() => setResetAsk(false)}>
-          <div onClick={e => e.stopPropagation()} ref={resetAskDialogRef} role="dialog" aria-modal="true" aria-label="Начать заново?" tabIndex={-1} style={{ width:'100%', maxWidth:400, borderRadius:16, background:'#18181b', border:'1px solid rgba(255,255,255,0.12)', padding:16, boxSizing:'border-box', boxShadow:'0 20px 60px rgba(0,0,0,0.6)', outline:'none' }}>
-            <div style={{ fontSize:14, fontWeight:800, color:'#fb7185', marginBottom:8 }}>🔄 Начать заново?</div>
-            <div style={{ fontSize:12, color:'#fff', lineHeight:1.5, marginBottom:12 }}>
-              Собранный план, все правки и contest prep будут сброшены. Параметры останутся на месте — можно собрать план заново с шага 1.
+          )}
+          {renderExSwapModal()}
+          {subTarget &&
+            (() => {
+              const wk = effectivePlan?.weeks[bbWeekSel - 1];
+              const ses = wk?.sessions[subTarget.sessionIdx];
+              const ex = ses?.exercises[subTarget.exIdx];
+              return ex ? (
+                <SubstitutionPopup
+                  exerciseName={ex.name}
+                  group={ex.muscle || ''}
+                  onSelect={applyBbSubstitution}
+                  onClose={() => setSubTarget(null)}
+                />
+              ) : null;
+            })()}
+          {/* Модалка ввода имени вместо prompt() — prompt не работает в Telegram Mini App */}
+          {namePrompt && (
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 260,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(0,0,0,0.85)',
+                padding: 16,
+              }}
+              onClick={() => setNamePrompt(null)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                ref={namePromptDialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label={namePrompt.title}
+                tabIndex={-1}
+                style={{
+                  width: '100%',
+                  maxWidth: 400,
+                  borderRadius: 16,
+                  background: '#18181b',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  padding: 16,
+                  boxSizing: 'border-box',
+                  boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+                  outline: 'none',
+                }}
+              >
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a', marginBottom: 10 }}>
+                  {namePrompt.title}
+                </div>
+                <input
+                  autoFocus
+                  value={namePrompt.value}
+                  onChange={(e) => setNamePrompt({ ...namePrompt, value: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') confirmName();
+                  }}
+                  style={{
+                    width: '100%',
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    background: 'rgba(0,0,0,0.3)',
+                    color: '#fff',
+                    fontSize: 16,
+                    boxSizing: 'border-box',
+                    marginBottom: 12,
+                  }}
+                />
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    onClick={() => setNamePrompt(null)}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: 'transparent',
+                      color: '#fff',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                      minHeight: 44,
+                    }}
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    onClick={confirmName}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: 10,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: 'linear-gradient(135deg,#00e68a,#00c853)',
+                      color: '#000',
+                      fontWeight: 800,
+                      fontSize: 12,
+                      minHeight: 44,
+                    }}
+                  >
+                    ✓ Сохранить
+                  </button>
+                </div>
+              </div>
             </div>
-            <div style={{ display:'flex', gap:8 }}>
-              <button onClick={() => setResetAsk(false)} style={{ flex:1, padding:'10px', borderRadius:10, border:'1px solid rgba(255,255,255,0.1)', background:'transparent', color:'#fff', fontWeight:700, fontSize:12, cursor:'pointer', minHeight:44 }}>Отмена</button>
-              <button onClick={resetBuild} style={{ flex:1, padding:'10px', borderRadius:10, border:'none', cursor:'pointer', background:'linear-gradient(135deg,#f43f5e,#e11d48)', color:'#fff', fontWeight:800, fontSize:12, minHeight:44 }}>🔄 Сбросить</button>
+          )}
+          {/* Модалка подтверждения «Начать заново» */}
+          {resetAsk && (
+            <div
+              style={{
+                position: 'fixed',
+                inset: 0,
+                zIndex: 260,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(0,0,0,0.85)',
+                padding: 16,
+              }}
+              onClick={() => setResetAsk(false)}
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                ref={resetAskDialogRef}
+                role="dialog"
+                aria-modal="true"
+                aria-label="Начать заново?"
+                tabIndex={-1}
+                style={{
+                  width: '100%',
+                  maxWidth: 400,
+                  borderRadius: 16,
+                  background: '#18181b',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  padding: 16,
+                  boxSizing: 'border-box',
+                  boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+                  outline: 'none',
+                }}
+              >
+                <div style={{ fontSize: 14, fontWeight: 800, color: '#fb7185', marginBottom: 8 }}>
+                  🔄 Начать заново?
+                </div>
+                <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 12 }}>
+                  Собранный план, все правки и contest prep будут сброшены. Параметры останутся на месте — можно собрать
+                  план заново с шага 1.
+                </div>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <button
+                    onClick={() => setResetAsk(false)}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: 10,
+                      border: '1px solid rgba(255,255,255,0.1)',
+                      background: 'transparent',
+                      color: '#fff',
+                      fontWeight: 700,
+                      fontSize: 12,
+                      cursor: 'pointer',
+                      minHeight: 44,
+                    }}
+                  >
+                    Отмена
+                  </button>
+                  <button
+                    onClick={resetBuild}
+                    style={{
+                      flex: 1,
+                      padding: '10px',
+                      borderRadius: 10,
+                      border: 'none',
+                      cursor: 'pointer',
+                      background: 'linear-gradient(135deg,#f43f5e,#e11d48)',
+                      color: '#fff',
+                      fontWeight: 800,
+                      fontSize: 12,
+                      minHeight: 44,
+                    }}
+                  >
+                    🔄 Сбросить
+                  </button>
+                </div>
+              </div>
             </div>
-          </div>
-        </div>
-      )}
+          )}
         </>
       )}
     </div>
