@@ -6928,9 +6928,12 @@ export const IndividualPlanProvider: React.FC<{
             const _allRecipes = [...getRecipes(), ...(userRecipes || [])];
             // FIX button-audit: «Готовка впрок» был мёртвым тумблером — теперь расширяет
             // бюджет времени на блюдо (готовим партиями), а не только красит кнопку.
-            const _recipeBudget = _cookProf
+            const _recipeBudgetRaw = _cookProf
               ? prepTimeBudgetPerMeal(_cookProf, _effMealsCount) * (batchCooking ? 2 : 1)
               : 60;
+            // FIX button-audit: при «0 мин» бюджет 0 обнулял пул рецептов — держим пол,
+            // иначе режим «по рецептам» молча падал в продукты.
+            const _recipeBudgetSafe = Math.max(20, _recipeBudgetRaw);
             // §7.2-Р (а): карб-лоад блюда — только в экстрим-полосе дня (чипы-подсказки включительно).
             const _filteredRecipes = filterRecipePoolForBand(
               _cookProf ? filterByCookSkill(_allRecipes, _cookProf.skill) : _allRecipes,
@@ -6971,7 +6974,7 @@ export const IndividualPlanProvider: React.FC<{
                     excludedIds: new Set<string>([...(excludedIds as Set<string>)]),
                     cookProfile: _cookProf,
                     isVegetarian: dietPrefs.includes('vegetarian'),
-                    maxPrepTimeMin: _recipeBudget,
+                    maxPrepTimeMin: _recipeBudgetSafe,
                     proteinSourceMode,
                     proteinAnchors,
                   },
@@ -7015,7 +7018,7 @@ export const IndividualPlanProvider: React.FC<{
                   return _s.size > 0 ? _s : undefined;
                 })(),
                 cookProfile: _cookProf ?? undefined,
-                maxPrepTimeMin: _recipeBudget,
+                maxPrepTimeMin: _recipeBudgetSafe,
                 isVegetarian: dietPrefs.includes('vegetarian'),
                 categoryPref: { preferred: [], excluded: excludedCategories || [] },
                 // ⭐ Избранное + «предпочтительные» рецепты из карточки предпочтений:

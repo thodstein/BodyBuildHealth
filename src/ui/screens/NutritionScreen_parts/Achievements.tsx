@@ -1,5 +1,6 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState } from 'react';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
+import { syncAchievements, type AchievementProgress } from './planner-achievements';
 
 const ACHIEVEMENTS = [
   { id: 'iron_will', name: 'Железная воля', icon: '💪', desc: 'Заполнять дневник питания 7 дней подряд', target: 7, unit: 'дней' },
@@ -16,22 +17,32 @@ const ACHIEVEMENTS = [
   { id: 'omega_check', name: 'Квест-мастер', icon: '🎯', desc: 'Выполнить 30 ежедневных квестов', target: 30, unit: 'квестов' },
 ];
 
-type AchievementState = { progress: number; unlocked: boolean };
-
 export const Achievements: React.FC = () => {
-  const [state, setState] = useState<Record<string, AchievementState>>(() => {
+  const [state, setState] = useState<Record<string, AchievementProgress>>(() => {
     try { return JSON.parse(localStorage.getItem('he_achievements') || '{}'); } catch { return {}; }
   });
   const [showAll, setShowAll] = useState(false);
   const display = showAll ? ACHIEVEMENTS : ACHIEVEMENTS.filter(a => state[a.id]?.progress > 0 || state[a.id]?.unlocked);
 
+  // FIX button-audit: he_achievements никто не писал, поэтому прогресс был вечно
+  // нулевым. Теперь при открытии вкладки считаем его из дневника и квестов;
+  // событие дневника и storage-события обновляют панель.
+  useEffect(() => {
+    const refresh = () => setState(syncAchievements());
+    refresh();
+    window.addEventListener('he-diary-updated', refresh);
+    window.addEventListener('storage', refresh);
+    return () => {
+      window.removeEventListener('he-diary-updated', refresh);
+      window.removeEventListener('storage', refresh);
+    };
+  }, []);
+
   const resetProgress = () => {
-    // FIX button-audit: сброс писал демо-прогресс (7 дней и разблокированное
-    // достижение) — теперь состояние действительно пустое. Рендер ниже трактует
-    // отсутствие записи как { progress: 0, unlocked: false }, NaN не появится.
-    const fresh: Record<string, AchievementState> = {};
-    setState(fresh);
-    localStorage.setItem('he_achievements', JSON.stringify(fresh));
+    // FIX button-audit: сброс писал пустой объект, но прогресс снова считается
+    // из реальных данных — иначе панель навсегда оставалась бы нулевой.
+    try { localStorage.setItem('he_achievements', '{}'); } catch { /* quota */ }
+    setState(syncAchievements());
   };
 
   const unlockedCount = Object.values(state).filter(s => s.unlocked).length;
@@ -56,8 +67,8 @@ export const Achievements: React.FC = () => {
       </div>
 
       {display.length === 0 && (
-        // FIX button-audit: he_achievements никто не пишет, все 12 прогрессов — 0,
-        // поэтому фильтр «🔍 В процессе» показывал пустую сетку без пояснения.
+        // FIX button-audit: пока реальных данных нет, все 12 прогрессов — 0,
+        // поэтому фильтр «🔍 В процессе» показывает пустую сетку без пояснения.
         // Честный empty state: без выдуманных процентов и разблокировок.
         <div style={{ ...modernCardBg, padding: '12px', textAlign: 'center', marginBottom: 8 }}>
           <div style={{ fontSize: 20 }}>🏆</div>

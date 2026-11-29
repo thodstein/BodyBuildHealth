@@ -108,7 +108,9 @@ describe('планировщик: спец-приёмы по дате меняю
 
   const seedSpecial = (type: string) => {
     try {
-      localStorage.setItem('he_special_meals', JSON.stringify([{ type, typeLabel: type, date: localToday(), notes: 'тест' }]));
+      // FIX button-audit: «Еда на работе» действует только при включённом графике.
+    localStorage.setItem('he_planner_prefs', JSON.stringify({ workScheduleEnabled: true }));
+    localStorage.setItem('he_special_meals', JSON.stringify([{ type, typeLabel: type, date: localToday(), notes: 'тест' }]));
     } catch {}
   };
 

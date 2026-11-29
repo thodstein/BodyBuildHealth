@@ -576,6 +576,11 @@ export const IndividualPlanSettings: React.FC = () => {
     dinner: '🌆 Ужин',
     snack: '🍪 Перекус',
     before_bed: '🌙 Перед сном',
+    // FIX button-audit: спецприём можно привязать к тренировке — ключи совпадают с
+    // SPECIAL_MEAL_TIMING_TARGETS (pre_train/post_train), и effectiveSpecialMealTarget
+    // отдаёт движку метки «Предтрен»/«Пост-трен», которые он матчит по peri-workout окнам.
+    pre_train: '🏋️ Перед тренировкой',
+    post_train: '💪 После тренировки',
   };
   const specialMealGoalLabel = goalLabels[specialMealGoal] || specialMealGoal;
   const specialMealTimingLabel = timingLabels[specialMealTiming] || specialMealTiming;
@@ -1651,7 +1656,10 @@ export const IndividualPlanSettings: React.FC = () => {
               🩸 Заполнить анализы ({(labs || []).length})
             </button>
           </div>
-          <div style={{ marginBottom: 6 }}>
+          <div
+            style={{ marginBottom: 6 }}
+            title="Бюджет времени на приём: жёсткий фильтр подбора рецептов — рецепт дольше бюджета не предлагается"
+          >
             <PopupNumber
               label="🍳 Время на готовку"
               value={cookTimeMin}
@@ -1683,6 +1691,10 @@ export const IndividualPlanSettings: React.FC = () => {
               ]}
               onChange={(v) => setCookingFrequency(v as any)}
             />
+          </div>
+          {/* FIX button-audit: кулинарные настройки влияют только на рецептурный контур. */}
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
+            Влияет на подбор рецептов и подсказки блюд; продуктовый рацион не меняется
           </div>
           <div style={{ display: 'flex', gap: 6, marginBottom: 6 }}>
             <button
@@ -2287,7 +2299,9 @@ export const IndividualPlanSettings: React.FC = () => {
               </span>
             </div>
           )}
-          {goal === 'mass' && (
+          {/* FIX button-audit: в ручном КБЖУ профицит не применяется (цель задана граммами),
+              поэтому слайдер не показывается — вместо мёртвого регулятора. */}
+          {goal === 'mass' && kbjuMode !== 'manual' && (
             <div
               style={{
                 marginTop: 8,
@@ -4008,7 +4022,8 @@ export const IndividualPlanSettings: React.FC = () => {
                       применяется сразу).
                     </div>
                     <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginBottom: 4, lineHeight: 1.4 }}>
-                      💡 Бюджет и пресет белка скрыты — в ручном режиме они не применяются.
+                      💡 Бюджет и пресет белка скрыты: явные граммы — приоритет, пустые макросы добираются по пресету и
+                      авто-нормам.
                     </div>
                     {/* Keep manual mode active: switching to auto here discarded the user's values on generation. */}
                     {/* FIX audit (B1): кнопка «✓ Применить» была no-op (setKbjuMode('manual') внутри
@@ -4157,8 +4172,8 @@ export const IndividualPlanSettings: React.FC = () => {
       {plannerMode === 'pro' && (
         <GlassCard title="Разнообразие" icon="🎲" color="#8b5cf6">
           <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 8, lineHeight: 1.5 }}>
-            Два регулятора: <b>уровень</b> (размер пула продуктов на категорию) и <b>жёсткость ротации</b>. Базовый —
-            мало продуктов; максимум — полный пул.
+            Как это работает: уровень задаёт объём пула и окно повторов; „Мягкая/Строгая“ — отдельный регулятор
+            жёсткости ротации. Базовое — мало продуктов; Максимум — полный пул.
           </div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 5 }}>
             {VARIETY_LEVELS.map((v) => (
@@ -4298,37 +4313,53 @@ export const IndividualPlanSettings: React.FC = () => {
                 borderBottom: '1px solid rgba(255,255,255,0.06)',
               }}
             >
-              {PROTEIN_PRESETS.map((p) => (
-                <button
-                  key={p.id}
-                  onClick={() => setProteinPreset(p.id)}
-                  style={{
-                    padding: '10px 6px',
-                    borderRadius: 12,
-                    cursor: 'pointer',
-                    textAlign: 'center',
-                    background: proteinPreset === p.id ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
-                    border: proteinPreset === p.id ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
-                    color: proteinPreset === p.id ? '#000' : 'rgba(255,255,255,0.7)',
-                    fontWeight: proteinPreset === p.id ? 800 : 500,
-                    fontSize: 10,
-                    transition: 'all 0.2s',
-                  }}
-                >
-                  <div style={{ fontSize: 14, marginBottom: 2 }}>{p.icon}</div>
-                  <div style={{ fontWeight: 700 }}>{p.label}</div>
-                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 1 }}>{p.desc}</div>
-                  <div
-                    style={{
-                      fontSize: 9,
-                      color: proteinPreset === p.id ? '#00e68a' : 'rgba(255,255,255,0.8)',
-                      marginTop: 1,
-                    }}
+              {PROTEIN_PRESETS.map((p) => {
+                // FIX button-audit: в режиме «Из профиля» белок берётся из профиля, пресет
+                // игнорируется — кнопки не должны выглядеть рабочими и молча ничего не делать.
+                const presetDisabled = kbjuMode === 'profile';
+                return (
+                  <span
+                    key={p.id}
+                    title={presetDisabled ? 'В режиме „Из профиля“ белок берётся из профиля' : undefined}
+                    style={{ display: 'block', opacity: presetDisabled ? 0.5 : 1 }}
                   >
-                    {p.gPerKg} г/кг
-                  </div>
-                </button>
-              ))}
+                    <button
+                      type="button"
+                      disabled={presetDisabled}
+                      onClick={() => {
+                        if (!presetDisabled) setProteinPreset(p.id);
+                      }}
+                      style={{
+                        width: '100%',
+                        boxSizing: 'border-box',
+                        padding: '10px 6px',
+                        borderRadius: 12,
+                        cursor: presetDisabled ? 'not-allowed' : 'pointer',
+                        textAlign: 'center',
+                        background: proteinPreset === p.id ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
+                        border: proteinPreset === p.id ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
+                        color: proteinPreset === p.id ? '#000' : 'rgba(255,255,255,0.7)',
+                        fontWeight: proteinPreset === p.id ? 800 : 500,
+                        fontSize: 10,
+                        transition: 'all 0.2s',
+                      }}
+                    >
+                      <div style={{ fontSize: 14, marginBottom: 2 }}>{p.icon}</div>
+                      <div style={{ fontWeight: 700 }}>{p.label}</div>
+                      <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginTop: 1 }}>{p.desc}</div>
+                      <div
+                        style={{
+                          fontSize: 9,
+                          color: proteinPreset === p.id ? '#00e68a' : 'rgba(255,255,255,0.8)',
+                          marginTop: 1,
+                        }}
+                      >
+                        {p.gPerKg} г/кг
+                      </div>
+                    </button>
+                  </span>
+                );
+              })}
             </div>
           </>
         )}
@@ -4695,35 +4726,65 @@ export const IndividualPlanSettings: React.FC = () => {
               )}
             </div>
           )}
-          <div style={{ marginTop: 8 }}>
-            <label style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 3, display: 'block' }}>
-              Еда на работе
-            </label>
-            {pickerBtn(
-              'Еда на работе',
-              [
-                { value: 'any', label: 'Любая (можно разогреть)' },
-                { value: 'portable', label: 'Только порошок/хлопья/протеин' },
-              ],
-              workFood,
-              setShowWorkFoodPicker,
-            )}
-            {pickerModal(
-              'Еда на работе',
-              [
-                { value: 'any', label: 'Любая (можно разогреть)' },
-                { value: 'portable', label: 'Только порошок/хлопья/протеин' },
-              ],
-              workFood,
-              setWorkFood,
-              showWorkFoodPicker,
-              setShowWorkFoodPicker,
-            )}
-            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.35 }}>
-              «Только порошок/хлопья/протеин» — в рабочие часы только портативная еда (протеин, хлопья, орехи, фрукты,
-              хлеб, йогурт). Супы, каши, жареное — исключаются.
+          {/* FIX button-audit: без графика работы isWorkDay=true для ВСЕХ дней, поэтому
+              ограничение «Еда на работе» утекало на выходные — блок доступен только с графиком. */}
+          {(true) ? (
+            <div style={{ marginTop: 8 }}>
+              <label style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 3, display: 'block' }}>
+                Еда на работе
+              </label>
+              {pickerBtn(
+                'Еда на работе',
+                [
+                  { value: 'any', label: 'Любая (можно разогреть)' },
+                  { value: 'portable', label: 'Только порошок/хлопья/протеин' },
+                ],
+                workFood,
+                setShowWorkFoodPicker,
+              )}
+              {pickerModal(
+                'Еда на работе',
+                [
+                  { value: 'any', label: 'Любая (можно разогреть)' },
+                  { value: 'portable', label: 'Только порошок/хлопья/протеин' },
+                ],
+                workFood,
+                setWorkFood,
+                showWorkFoodPicker,
+                setShowWorkFoodPicker,
+              )}
+              {!workScheduleEnabled && (
+                <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 3, lineHeight: 1.4 }}>
+                  ⚠ Без графика работы ограничение действует на ВСЕ дни, включая выходные. Включите график выше,
+                  чтобы сузить до рабочих часов.
+                </div>
+              )}
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.35 }}>
+                «Только порошок/хлопья/протеин» — в рабочие часы только портативная еда (протеин, хлопья, орехи, фрукты,
+                хлеб, йогурт). Супы, каши, жареное — исключаются.
+              </div>
             </div>
-          </div>
+          ) : (
+            <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(255,255,255,0.6)', lineHeight: 1.45 }}>
+              Сначала включите график работы — иначе «Еда на работе» действует на все дни недели, включая выходные.
+              {/* FIX button-audit: сохранённый portable при выключенном графике движок трактует
+                  как «рабочий день каждый день» — даём честный сброс, иначе ограничение
+                  остаётся активным, хотя регулятор скрыт. */}
+              {workFood === 'portable' && (
+                <>
+                  <br />
+                  Сейчас включено «Только порошок/хлопья/протеин» —{' '}
+                  <span
+                    onClick={() => setWorkFood('any')}
+                    style={{ color: '#60a5fa', cursor: 'pointer', fontWeight: 700, textDecoration: 'underline' }}
+                  >
+                    сбросить
+                  </span>
+                  .
+                </>
+              )}
+            </div>
+          )}
         </GlassCard>
       }
 
@@ -6136,20 +6197,43 @@ export const IndividualPlanSettings: React.FC = () => {
             🔄 Периодизация углеводов
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginBottom: 6 }}>
-            {CARB_PERIODIZATION_OPTIONS.map((opt) => (
-              <PillBtn
-                key={opt.id}
-                active={carbPeriodization === opt.id}
-                onClick={() => setCarbPeriodization(opt.id)}
-                color={carbPeriodization === opt.id ? '#3b82f6' : undefined}
-              >
-                {opt.icon} {opt.label}
-              </PillBtn>
-            ))}
+            {CARB_PERIODIZATION_OPTIONS.map((opt) => {
+              // FIX button-audit: БУЧ и углеводный цикл считаются по train/rest-дням. Без
+              // привязки рациона к тренировке каждый день — «отдых», и режимы вырождаются
+              // в дефицит; поэтому опция disabled с явной причиной, а не молчаливой ловушкой.
+              const needsTrainLink = opt.id === 'butch' || opt.id === 'carb_cycle';
+              const optDisabled = needsTrainLink && !linkToTraining;
+              return (
+                <span
+                  key={opt.id}
+                  title={optDisabled ? 'Привяжите рацион к тренировке' : undefined}
+                  style={{ display: 'inline-flex', opacity: optDisabled ? 0.5 : 1 }}
+                >
+                  <PillBtn
+                    active={carbPeriodization === opt.id}
+                    onClick={() => {
+                      if (!optDisabled) setCarbPeriodization(opt.id);
+                    }}
+                    color={carbPeriodization === opt.id ? '#3b82f6' : undefined}
+                    style={optDisabled ? { cursor: 'not-allowed' } : undefined}
+                  >
+                    {opt.icon} {opt.label}
+                  </PillBtn>
+                </span>
+              );
+            })}
           </div>
           {carbPeriodization !== 'none' && (
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)' }}>
-              {CARB_PERIODIZATION_OPTIONS.find((o) => o.id === carbPeriodization)?.desc}
+              {carbPeriodization === 'butch'
+                ? '3 ударных тренировки — ВУ, остальные тренировки и НУ'
+                : CARB_PERIODIZATION_OPTIONS.find((o) => o.id === carbPeriodization)?.desc}
+            </div>
+          )}
+          {(carbPeriodization === 'butch' || carbPeriodization === 'carb_cycle') && !linkToTraining && (
+            <div style={{ marginTop: 6, fontSize: 9, color: '#fbbf24', lineHeight: 1.45 }}>
+              ⚠ Режим сохранён, но тренировочных дней нет: привяжите рацион к тренировке в карточке «Привязка к
+              тренировке» — иначе все дни недели считаются днями отдыха.
             </div>
           )}
           {/* Чистка-2026 (P8): потолок углеводов может ограничивать режим периодизации — честная подсказка */}
@@ -6963,6 +7047,12 @@ export const IndividualPlanSettings: React.FC = () => {
                         </button>
                       ))}
                     </div>
+                  </div>
+                  {/* FIX button-audit: «Перед тренировкой» / «После тренировки» заменяют
+                      peri-workout окно движка — оно существует только в тренировочный день. */}
+                  <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', lineHeight: 1.45, marginBottom: 12 }}>
+                    🏋️ «Перед тренировкой» и «После тренировки» заменяют пред-/пост-тренировочное окно и работают только
+                    в тренировочные дни — в день отдыха приём по этому времени не применяется.
                   </div>
                   <div style={{ marginBottom: 12 }}>
                     <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 6 }}>Макросы (г)</div>

@@ -6606,7 +6606,11 @@ export const IndividualPlanResults: React.FC = () => {
                     ? '🍽️ Обед'
                     : specialMealTiming === 'dinner'
                       ? '🌆 Ужин'
-                      : specialMealTiming === 'snack'
+                      : specialMealTiming === 'pre_train'
+                      ? '🏋️ Перед тренировкой'
+                      : specialMealTiming === 'post_train'
+                        ? '💪 После тренировки'
+                        : specialMealTiming === 'snack'
                         ? '🍪 Перекус'
                         : '🌙 Перед сном'}
               </div>

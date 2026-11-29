@@ -8,6 +8,7 @@ import {
   type CustomFoodEntry,
 } from '../../../engines/meal-custom-food';
 import type { FoodItem } from '../../../core/nutrition-database';
+import { CustomProducts } from './CustomProducts';
 
 const CATEGORIES: { value: string; label: string }[] = [
   { value: 'protein', label: 'Белки' },
@@ -680,6 +681,32 @@ export const NutritionCustomFood: React.FC = () => {
           </div>
         )}
       </div>
+      {/* FIX button-audit: CustomProducts («📝 Свои продукты», store he_custom_products)
+          раньше не монтировался ни на одном экране, хотя стили .nut-customproducts уже
+          есть в styles-native.css. Компонент самодостаточен (свой state + localStorage,
+          без пропсов) и не ломает layout, поэтому показываем его свёрнутым legacy-блоком,
+          а не удаляем: в store могли остаться продукты старых версий. Поиск/дневник этот
+          store не читают — об этом честно сказано в подписи блока. */}
+      <details className="nut-customfood-legacy" style={{ marginTop: 12 }}>
+        <summary
+          style={{
+            cursor: 'pointer',
+            fontSize: 12,
+            fontWeight: 700,
+            color: 'var(--text-dim)',
+            padding: '10px 2px',
+            minHeight: 44,
+            boxSizing: 'border-box',
+          }}
+        >
+          📝 Старые свои продукты (legacy)
+        </summary>
+        <div style={{ fontSize: 10, color: 'var(--text-dim)', margin: '0 2px 8px', lineHeight: 1.4 }}>
+          Список из прежней версии приложения. Он хранится только здесь: поиск и дневник его не используют — новые
+          продукты добавляйте в «🍎 Свои продукты» выше.
+        </div>
+        <CustomProducts />
+      </details>
     </div>
   );
 };

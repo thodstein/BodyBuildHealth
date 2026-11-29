@@ -11,6 +11,8 @@ import { IndividualPlan } from '../index';
 const seedBase = () => {
   try {
     localStorage.setItem('he_planner_mode', 'pro');
+    // FIX button-audit: БУЧ/угл. цикл активны только при привязке к тренировке.
+    localStorage.setItem('he_train_bind', JSON.stringify({ enabled: true }));
     localStorage.setItem('he_profile_v2', JSON.stringify({
       settings: {
         personal: { weight: 85, height: 180, age: 30, sex: 'male', bodyFat: 18 },

@@ -3,14 +3,8 @@ import { findFood, quantityToGrams } from '../../../engines/nutrition-ocr-parser
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { copyOrShareText } from '../../../core/apk-share';
-import {
-  readDiaryV2,
-  writeDiaryV2,
-  exportDiaryJSON,
-  exportDiaryCSV,
-  importDiaryJSON,
-  getStorageInfo,
-} from './diary-storage-v2';
+import { readDiaryV2, exportDiaryJSON, exportDiaryCSV, importDiaryJSON, getStorageInfo } from './diary-storage-v2';
+import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
 import { NutritionDiaryCharts } from './NutritionDiaryCharts';
 import { NutritionQualityCard } from '../../components/NutritionQualityCard';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
@@ -339,12 +333,38 @@ export const NutritionDiary: React.FC<{
   // (операции дня/правка/копирование/настроение — useDiaryDayOps)
   const [clearDiaryConfirmOpen, setClearDiaryConfirmOpen] = useState(false);
   const confirmClearDiary = useCallback(() => {
-    writeDiaryV2({});
-    setDiaryData({});
-    bumpRefresh();
+    // FIX button-audit: очистка писала в localStorage напрямую и закрывала диалог
+    // даже при quota-ошибке — «Дневник очищен» звучал при живых данных. Теперь
+    // идём через saveDiary: на false данные остаются, показываем честную ошибку.
+    if (!saveDiary({})) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
     setClearDiaryConfirmOpen(false);
     showToast('🗑 Дневник очищен');
-  }, [showToast, setDiaryData, bumpRefresh]);
+  }, [showToast, saveDiary]);
+
+  // FIX button-audit: быстрые чипы («частые» и «недавние») пушили еду прямо в
+  // массив из diaryData (мутация состояния до записи) и тостили «добавлено»
+  // даже когда saveDiary падал по quota. Теперь день/приём копируются, успех
+  // показывается только после true, а на провале панель остаётся открытой.
+  const addFoodToDay = useCallback(
+    (food: any, meal: string): boolean => {
+      const data = { ...diaryData };
+      const day = data[selectedDate]
+        ? { ...data[selectedDate], meals: { ...(data[selectedDate].meals || {}) } }
+        : { meals: {} as Record<string, any[]> };
+      const target = meal || 'Перекус';
+      day.meals[target] = [...(day.meals[target] || []), { ...food }];
+      data[selectedDate] = day;
+      if (!saveDiary(data)) {
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return false;
+      }
+      return true;
+    },
+    [diaryData, selectedDate, saveDiary, showToast],
+  );
 
   // (своя еда/пресеты очереди — useDiaryQueue)
 
@@ -757,7 +777,11 @@ export const NutritionDiary: React.FC<{
               onFillMicros={fillQueuedMicros}
               onSaveItems={() => {
                 if (parsedItems.length === 0) return;
-                saveItemsToDiary(parsedItems);
+                // FIX button-audit: лист закрывался и уводил на «День» даже когда
+                // запись падала (quota) — очередь с экрана исчезала, а еды в дне
+                // не было. saveItemsToDiary возвращает boolean и сам показывает
+                // текст ошибки; при false оставляем лист и очередь как есть.
+                if (!saveItemsToDiary(parsedItems)) return;
                 // Распознанное должно быть ВИДНО: уводим на «День», иначе кажется,
                 // что кнопка ничего не добавила (очередь просто исчезла).
                 setShowOCR(false);
@@ -821,11 +845,9 @@ export const NutritionDiary: React.FC<{
                   <FrequentFoodsPanel
                     diary={diaryData}
                     onAddFood={(food, mealType) => {
-                      const data = { ...diaryData };
-                      if (!data[selectedDate]) data[selectedDate] = { meals: {} };
-                      if (!data[selectedDate].meals[mealType]) data[selectedDate].meals[mealType] = [];
-                      data[selectedDate].meals[mealType].push({ ...food });
-                      saveDiary(data);
+                      // FIX button-audit: «добавлено» — только после подтверждённой
+                      // записи; на провале панель не закрываем и не врём тостом.
+                      if (!addFoodToDay(food, mealType)) return;
                       showToast(`⚡ ${food.name} → ${mealType}`);
                     }}
                   />
@@ -879,12 +901,10 @@ export const NutritionDiary: React.FC<{
                           <button
                             key={f.name}
                             onClick={() => {
-                              const data = { ...diaryData };
-                              if (!data[selectedDate]) data[selectedDate] = { meals: {} };
                               const mt = mealType || 'Перекус';
-                              if (!data[selectedDate].meals[mt]) data[selectedDate].meals[mt] = [];
-                              data[selectedDate].meals[mt].push({ ...f });
-                              saveDiary(data);
+                              // FIX button-audit: успешный тост — только после true от
+                              // saveDiary; при quota-ошибке чин остаётся на месте.
+                              if (!addFoodToDay(f, mt)) return;
                               showToast(`🕒 ${f.name} → ${mt}`);
                             }}
                             className="nd-recent-chip"
