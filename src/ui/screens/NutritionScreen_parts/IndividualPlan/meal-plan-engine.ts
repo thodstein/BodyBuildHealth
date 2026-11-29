@@ -5085,6 +5085,11 @@ function buildFoodPools(
   // D-28+: apply intolerance, category-exclusion filters (specificity удалён — орфан)
   const _into = opts?.intolerances;
   if (_into) _baseFiltered = _baseFiltered.filter((f) => filterByIntolerance(f, _into));
+  // FIX button-audit: закреплённые продукты не отсекаются бюджетом (пин — явный выбор).
+  if (opts?.lockedIds && opts.lockedIds.size > 0) {
+    const _kept = basePoolRaw.filter((f) => opts.lockedIds!.has(f.id) && !_baseFiltered.includes(f));
+    if (_kept.length > 0) _baseFiltered = [..._baseFiltered, ..._kept];
+  }
   const _cpref = opts?.categoryPref;
   if (_cpref) _baseFiltered = _baseFiltered.filter((f) => matchesCategoryPref(f, _cpref));
   const basePool = _baseFiltered;
