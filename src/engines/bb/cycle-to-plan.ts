@@ -3901,7 +3901,11 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
             ex.repsRange = [10, 14];
             (ex as any).tempoSpec = '3-1-1-0';
             if (Array.isArray(ex.workSets)) {
-              ex.workSets = ex.workSets.slice(0, targetSets).map((ws) => ({ ...ws, tempo: '3-1-1-0' }));
+              ex.workSets = ex.workSets.slice(0, targetSets).map((ws) => ({
+                ...ws,
+                tempo: '3-1-1-0',
+                weight: (ws as any).weight || 0,
+              }));
             }
           }
         }

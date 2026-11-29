@@ -84,6 +84,8 @@ export interface SavedBBPlan {
     rehabMuscles?: string[];
     manualPedPhase?: 'auto' | 'on' | 'cruise' | 'pct' | 'off';
     customPattern?: any;
+    bbAdaptMode?: string;
+    autoSyncCourse?: boolean;
   };
   metrics: {
     totalSets: number;
@@ -109,18 +111,23 @@ export function loadSavedBBPlans(): SavedBBPlan[] {
     const raw = localStorage.getItem(KEY);
     if (!raw) return [];
     const arr = JSON.parse(raw);
-    return Array.isArray(arr)
-      ? arr.filter(isSavedPlanShape).map(migrateSavedPlan)
-      : [];
-  } catch { return []; }
+    return Array.isArray(arr) ? arr.filter(isSavedPlanShape).map(migrateSavedPlan) : [];
+  } catch {
+    return [];
+  }
 }
 
 function isSavedPlanShape(value: any): boolean {
   return Boolean(
-    value && typeof value === 'object' &&
-    value.plan && typeof value.plan === 'object' &&
-    Array.isArray(value.plan.weeks) && value.plan.weeks.length > 0 &&
-    value.plan.weeks.every((week: any) => week && typeof week === 'object' && (!('sessions' in week) || Array.isArray(week.sessions))),
+    value &&
+    typeof value === 'object' &&
+    value.plan &&
+    typeof value.plan === 'object' &&
+    Array.isArray(value.plan.weeks) &&
+    value.plan.weeks.length > 0 &&
+    value.plan.weeks.every(
+      (week: any) => week && typeof week === 'object' && (!('sessions' in week) || Array.isArray(week.sessions)),
+    ),
   );
 }
 
@@ -129,9 +136,35 @@ function migrateSavedPlan(value: any): SavedBBPlan {
   const planRamp = value.plan?.volumeRamp ?? value.plan?.inputSnapshot?.volumeRamp;
   const ramp = rawParams.volumeRamp ?? planRamp;
   const planWave = value.plan?.volumeWave === true || value.plan?.inputSnapshot?.volumeWave === true;
-  const validFocus = ['strength', 'hypertrophy', 'endurance'].includes(rawParams.trainingFocus) ? rawParams.trainingFocus : undefined;
-  const validMethodology = ['compound_first', 'pre_exhaust', 'post_exhaust', 'mountain_dog', 'fst7', 'hyperemia', 'hit_heavy_duty', 'smh_lengthened', 'myo_rep_match'].includes(rawParams.methodology) ? rawParams.methodology : undefined;
-  const validIntensityTechnique = ['auto', 'rest_pause', 'drop_set', 'myo_reps', 'pause_rep', 'mechanical_drop', 'negative', 'twenty_ones', 'none'].includes(rawParams.intensityTechnique) ? rawParams.intensityTechnique : 'none';
+  const validFocus = ['strength', 'hypertrophy', 'endurance'].includes(rawParams.trainingFocus)
+    ? rawParams.trainingFocus
+    : undefined;
+  const validMethodology = [
+    'compound_first',
+    'pre_exhaust',
+    'post_exhaust',
+    'mountain_dog',
+    'fst7',
+    'hyperemia',
+    'hit_heavy_duty',
+    'smh_lengthened',
+    'myo_rep_match',
+  ].includes(rawParams.methodology)
+    ? rawParams.methodology
+    : undefined;
+  const validIntensityTechnique = [
+    'auto',
+    'rest_pause',
+    'drop_set',
+    'myo_reps',
+    'pause_rep',
+    'mechanical_drop',
+    'negative',
+    'twenty_ones',
+    'none',
+  ].includes(rawParams.intensityTechnique)
+    ? rawParams.intensityTechnique
+    : 'none';
   const validSource = rawParams.source === 'cycle' || rawParams.source === 'program' ? rawParams.source : undefined;
   const weeks = Number.isInteger(rawParams.weeks) && rawParams.weeks > 0 ? rawParams.weeks : value.plan.weeks.length;
   return {
@@ -142,23 +175,32 @@ function migrateSavedPlan(value: any): SavedBBPlan {
     params: {
       patternId: typeof rawParams.patternId === 'string' ? rawParams.patternId : '',
       patternName: rawParams.patternName || value.plan.pattern?.name || '',
-      level: rawParams.level || value.plan.level || 'intermediate', goal: rawParams.goal || 'mass',
-      weeks, volumeGoal: rawParams.volumeGoal || 'mav',
+      level: rawParams.level || value.plan.level || 'intermediate',
+      goal: rawParams.goal || 'mass',
+      weeks,
+      volumeGoal: rawParams.volumeGoal || 'mav',
       // G1: сценарий входа в мезоцикл (legacy-варианты: params → план → standard).
       volumeRamp: ramp === 'preloaded' || ramp === 'flat' ? ramp : 'standard',
       volumeWave: rawParams.volumeWave === true || planWave ? true : undefined,
       peds: Array.isArray(rawParams.peds) ? rawParams.peds.filter((item: any) => typeof item === 'string') : [],
       pedDoses: rawParams.pedDoses && typeof rawParams.pedDoses === 'object' ? rawParams.pedDoses : undefined,
       courseIntensity: rawParams.courseIntensity,
-      weakPoints: Array.isArray(rawParams.weakPoints) ? rawParams.weakPoints.filter((item: any) => typeof item === 'string') : [],
+      weakPoints: Array.isArray(rawParams.weakPoints)
+        ? rawParams.weakPoints.filter((item: any) => typeof item === 'string')
+        : [],
       focusGroup: typeof rawParams.focusGroup === 'string' ? rawParams.focusGroup : '',
       intensityTechnique: validIntensityTechnique,
       loadStrategy: typeof rawParams.loadStrategy === 'string' ? rawParams.loadStrategy : 'double_progression',
-      autoDeload: Boolean(rawParams.autoDeload), deloadType: typeof rawParams.deloadType === 'string' ? rawParams.deloadType : 'pump',
-      trainingFocus: validFocus, methodology: validMethodology,
-      equipment: Array.isArray(rawParams.equipment) ? rawParams.equipment.filter((item: any) => typeof item === 'string') : undefined,
+      autoDeload: Boolean(rawParams.autoDeload),
+      deloadType: typeof rawParams.deloadType === 'string' ? rawParams.deloadType : 'pump',
+      trainingFocus: validFocus,
+      methodology: validMethodology,
+      equipment: Array.isArray(rawParams.equipment)
+        ? rawParams.equipment.filter((item: any) => typeof item === 'string')
+        : undefined,
       specialization: rawParams.specialization == null ? undefined : Boolean(rawParams.specialization),
-      daysPerWeek: Number.isInteger(rawParams.daysPerWeek) && rawParams.daysPerWeek > 0 ? rawParams.daysPerWeek : undefined,
+      daysPerWeek:
+        Number.isInteger(rawParams.daysPerWeek) && rawParams.daysPerWeek > 0 ? rawParams.daysPerWeek : undefined,
       source: validSource,
       programId: typeof rawParams.programId === 'string' ? rawParams.programId : undefined,
       planMode: rawParams.planMode === 'programs' || rawParams.planMode === 'bb_cycle' ? 'programs' : 'generic_split',
@@ -167,32 +209,64 @@ function migrateSavedPlan(value: any): SavedBBPlan {
       packingV2: rawParams.packingV2 === true ? true : undefined,
       // Аудит «дубли шаг 1-2»: недостающие настройки вариантов (дефолты → undefined,
       // legacy-варианты без полей остаются undefined).
-      proPreset: typeof rawParams.proPreset === 'string' && rawParams.proPreset !== 'none' ? rawParams.proPreset : undefined,
+      proPreset:
+        typeof rawParams.proPreset === 'string' && rawParams.proPreset !== 'none' ? rawParams.proPreset : undefined,
       trainingVolumeMode: rawParams.trainingVolumeMode === 'high' ? 'high' : undefined,
       volumeScheme: ['gvt', 'fst7', 'gironda'].includes(rawParams.volumeScheme) ? rawParams.volumeScheme : undefined,
-      supersetMode: ['antagonist', 'same_muscle', 'giant'].includes(rawParams.supersetMode) ? rawParams.supersetMode : undefined,
+      supersetMode: ['antagonist', 'same_muscle', 'giant'].includes(rawParams.supersetMode)
+        ? rawParams.supersetMode
+        : undefined,
       intensityLevel: ['light', 'high'].includes(rawParams.intensityLevel) ? rawParams.intensityLevel : undefined,
       rotationMode: ['forbid', 'strict'].includes(rawParams.rotationMode) ? rawParams.rotationMode : undefined,
-      calorieSurplus: Number.isFinite(rawParams.calorieSurplus) && rawParams.calorieSurplus !== 0 ? Number(rawParams.calorieSurplus) : undefined,
-      eccentricMult: Number.isFinite(rawParams.eccentricMult) && rawParams.eccentricMult !== 1 ? Number(rawParams.eccentricMult) : undefined,
+      calorieSurplus:
+        Number.isFinite(rawParams.calorieSurplus) && rawParams.calorieSurplus !== 0
+          ? Number(rawParams.calorieSurplus)
+          : undefined,
+      eccentricMult:
+        Number.isFinite(rawParams.eccentricMult) && rawParams.eccentricMult !== 1
+          ? Number(rawParams.eccentricMult)
+          : undefined,
       bfrMode: rawParams.bfrMode === true ? true : undefined,
       blastCruiseEnabled: rawParams.blastCruiseEnabled === true ? true : undefined,
-      blastWeeks: Number.isInteger(rawParams.blastWeeks) && rawParams.blastWeeks !== 8 ? rawParams.blastWeeks : undefined,
-      cruiseWeeks: Number.isInteger(rawParams.cruiseWeeks) && rawParams.cruiseWeeks !== 4 ? rawParams.cruiseWeeks : undefined,
-      platePreset: typeof rawParams.platePreset === 'string' && rawParams.platePreset !== 'standard' ? rawParams.platePreset : undefined,
+      blastWeeks:
+        Number.isInteger(rawParams.blastWeeks) && rawParams.blastWeeks !== 8 ? rawParams.blastWeeks : undefined,
+      cruiseWeeks:
+        Number.isInteger(rawParams.cruiseWeeks) && rawParams.cruiseWeeks !== 4 ? rawParams.cruiseWeeks : undefined,
+      platePreset:
+        typeof rawParams.platePreset === 'string' && rawParams.platePreset !== 'standard'
+          ? rawParams.platePreset
+          : undefined,
       targetBodyFat: Number.isFinite(rawParams.targetBodyFat) ? Number(rawParams.targetBodyFat) : undefined,
       cycleDay: Number.isFinite(rawParams.cycleDay) ? Number(rawParams.cycleDay) : undefined,
-      tempoProfile: typeof rawParams.tempoProfile === 'string' && rawParams.tempoProfile !== 'auto' ? rawParams.tempoProfile : undefined,
-      mesoTemplate: ['classic', 'resensitization', 'metabolite'].includes(rawParams.mesoTemplate) ? rawParams.mesoTemplate : undefined,
-      maxSessionMinutes: Number.isFinite(rawParams.maxSessionMinutes) && Number(rawParams.maxSessionMinutes) > 0 ? Number(rawParams.maxSessionMinutes) : undefined,
-      rehabWeekStart: Number.isInteger(rawParams.rehabWeekStart) && Number(rawParams.rehabWeekStart) > 0 ? Number(rawParams.rehabWeekStart) : undefined,
-      rehabMuscles: Array.isArray(rawParams.rehabMuscles) ? rawParams.rehabMuscles.filter((item: any) => typeof item === 'string') : undefined,
-      manualPedPhase: ['auto', 'on', 'cruise', 'pct', 'off'].includes(rawParams.manualPedPhase) ? rawParams.manualPedPhase : undefined,
-      customPattern: rawParams.customPattern && typeof rawParams.customPattern === 'object' ? rawParams.customPattern : undefined,
+      tempoProfile:
+        typeof rawParams.tempoProfile === 'string' && rawParams.tempoProfile !== 'auto'
+          ? rawParams.tempoProfile
+          : undefined,
+      mesoTemplate: ['classic', 'resensitization', 'metabolite'].includes(rawParams.mesoTemplate)
+        ? rawParams.mesoTemplate
+        : undefined,
+      maxSessionMinutes:
+        Number.isFinite(rawParams.maxSessionMinutes) && Number(rawParams.maxSessionMinutes) > 0
+          ? Number(rawParams.maxSessionMinutes)
+          : undefined,
+      rehabWeekStart:
+        Number.isInteger(rawParams.rehabWeekStart) && Number(rawParams.rehabWeekStart) > 0
+          ? Number(rawParams.rehabWeekStart)
+          : undefined,
+      rehabMuscles: Array.isArray(rawParams.rehabMuscles)
+        ? rawParams.rehabMuscles.filter((item: any) => typeof item === 'string')
+        : undefined,
+      manualPedPhase: ['auto', 'on', 'cruise', 'pct', 'off'].includes(rawParams.manualPedPhase)
+        ? rawParams.manualPedPhase
+        : undefined,
+      customPattern:
+        rawParams.customPattern && typeof rawParams.customPattern === 'object' ? rawParams.customPattern : undefined,
       // 26.09.2026 (аудит): эти поля объявлены и восстанавливаются в конструкторе, но
       // migrateSavedPlan их ВЫБРАСЫВАЛ → при перезагрузке multi-block специализация
       // схлопывалась в один 5-нед блок, а DC-lite/фаза MGF-IGF1 терялись.
-      pedPhaseOverride: ['auto', 'proliferation', 'differentiation'].includes(rawParams.pedPhaseOverride) ? rawParams.pedPhaseOverride : undefined,
+      pedPhaseOverride: ['auto', 'proliferation', 'differentiation'].includes(rawParams.pedPhaseOverride)
+        ? rawParams.pedPhaseOverride
+        : undefined,
       dcMode: rawParams.dcMode === true ? true : undefined,
       specBlocks: Array.isArray(rawParams.specBlocks)
         ? rawParams.specBlocks
@@ -202,32 +276,52 @@ function migrateSavedPlan(value: any): SavedBBPlan {
               weekStart: Number(b.weekStart),
               weekEnd: Number(b.weekEnd),
               targets: Array.isArray(b.targets) ? b.targets.filter((t: any) => typeof t === 'string') : [],
-              tradeoff: b.tradeoff && typeof b.tradeoff === 'object' ? {
-                mode: ['none', 'reduce_direct_to_floor', 'remove_direct_when_indirect_covers_floor'].includes(b.tradeoff.mode) ? b.tradeoff.mode : 'none',
-                donorMuscles: Array.isArray(b.tradeoff.donorMuscles) ? b.tradeoff.donorMuscles.filter((d: any) => typeof d === 'string') : [],
-                preserveIndirect: true as const,
-              } : undefined,
+              tradeoff:
+                b.tradeoff && typeof b.tradeoff === 'object'
+                  ? {
+                      mode: ['none', 'reduce_direct_to_floor', 'remove_direct_when_indirect_covers_floor'].includes(
+                        b.tradeoff.mode,
+                      )
+                        ? b.tradeoff.mode
+                        : 'none',
+                      donorMuscles: Array.isArray(b.tradeoff.donorMuscles)
+                        ? b.tradeoff.donorMuscles.filter((d: any) => typeof d === 'string')
+                        : [],
+                      preserveIndirect: true as const,
+                    }
+                  : undefined,
             }))
         : undefined,
     },
     metrics: {
-      totalSets: Number(value.metrics?.totalSets) || 0, avgRir: Number(value.metrics?.avgRir) || 0,
+      totalSets: Number(value.metrics?.totalSets) || 0,
+      avgRir: Number(value.metrics?.avgRir) || 0,
       sessionsPerWeek: Number(value.metrics?.sessionsPerWeek) || value.plan.pattern?.sessionsPerRotation || 0,
-      phases: Array.isArray(value.metrics?.phases) ? value.metrics.phases.filter((item: any) => typeof item === 'string') : [], qualityScore: Number(value.metrics?.qualityScore) || 0,
-      muscleCount: Number(value.metrics?.muscleCount) || 0, mrvMult: Number(value.metrics?.mrvMult) || 1,
+      phases: Array.isArray(value.metrics?.phases)
+        ? value.metrics.phases.filter((item: any) => typeof item === 'string')
+        : [],
+      qualityScore: Number(value.metrics?.qualityScore) || 0,
+      muscleCount: Number(value.metrics?.muscleCount) || 0,
+      mrvMult: Number(value.metrics?.mrvMult) || 1,
       // 26.09.2026 (аудит): пик/время/осевые метрики терялись при миграции — таблица
       // сравнения вариантов после перезагрузки показывала «—».
       peakWeek: Number.isFinite(value.metrics?.peakWeek) ? Number(value.metrics.peakWeek) : undefined,
       peakDirectSets: Number.isFinite(value.metrics?.peakDirectSets) ? Number(value.metrics.peakDirectSets) : undefined,
-      peakEffectiveSets: Number.isFinite(value.metrics?.peakEffectiveSets) ? Number(value.metrics.peakEffectiveSets) : undefined,
-      maxSessionMinutes: Number.isFinite(value.metrics?.maxSessionMinutes) ? Number(value.metrics.maxSessionMinutes) : undefined,
+      peakEffectiveSets: Number.isFinite(value.metrics?.peakEffectiveSets)
+        ? Number(value.metrics.peakEffectiveSets)
+        : undefined,
+      maxSessionMinutes: Number.isFinite(value.metrics?.maxSessionMinutes)
+        ? Number(value.metrics.maxSessionMinutes)
+        : undefined,
       maxAxialCost: Number.isFinite(value.metrics?.maxAxialCost) ? Number(value.metrics.maxAxialCost) : undefined,
     },
   };
 }
 
 let lastBBPlansStoreError: string | null = null;
-export function getLastBBPlansStoreError(): string | null { return lastBBPlansStoreError; }
+export function getLastBBPlansStoreError(): string | null {
+  return lastBBPlansStoreError;
+}
 
 function persistBBPlans(updated: SavedBBPlan[]): SavedBBPlan[] {
   lastBBPlansStoreError = null;
@@ -242,9 +336,12 @@ function persistBBPlans(updated: SavedBBPlan[]): SavedBBPlan[] {
         try {
           const trimmed = updated.slice(0, len);
           localStorage.setItem(KEY, JSON.stringify(trimmed));
-          lastBBPlansStoreError = 'Память хранилища почти заполнена: самые старые варианты удалены для сохранения нового.';
+          lastBBPlansStoreError =
+            'Память хранилища почти заполнена: самые старые варианты удалены для сохранения нового.';
           return trimmed;
-        } catch { /* try smaller */ }
+        } catch {
+          /* try smaller */
+        }
       }
     }
     lastBBPlansStoreError = isQuota
@@ -254,7 +351,12 @@ function persistBBPlans(updated: SavedBBPlan[]): SavedBBPlan[] {
   }
 }
 
-export function saveBBPlanVariant(name: string, plan: any, params: SavedBBPlan['params'], metrics: SavedBBPlan['metrics']): SavedBBPlan[] {
+export function saveBBPlanVariant(
+  name: string,
+  plan: any,
+  params: SavedBBPlan['params'],
+  metrics: SavedBBPlan['metrics'],
+): SavedBBPlan[] {
   const existing = loadSavedBBPlans();
   const entry: SavedBBPlan = {
     id: 'bbplan_' + Date.now(),
@@ -272,16 +374,20 @@ export function renameBBPlanVariant(id: string, newName: string): SavedBBPlan[] 
   const trimmed = String(newName || '').trim();
   if (!trimmed) return loadSavedBBPlans();
   const existing = loadSavedBBPlans();
-  const updated = existing.map(p => (p.id === id ? { ...p, name: trimmed } : p));
+  const updated = existing.map((p) => (p.id === id ? { ...p, name: trimmed } : p));
   return persistBBPlans(updated);
 }
 
 export function deleteBBPlanVariant(id: string): SavedBBPlan[] {
   const existing = loadSavedBBPlans();
-  const updated = existing.filter(p => p.id !== id);
+  const updated = existing.filter((p) => p.id !== id);
   return persistBBPlans(updated);
 }
 
 export function clearAllBBPlans(): void {
-  try { localStorage.removeItem(KEY); } catch { /* ignore */ }
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* ignore */
+  }
 }

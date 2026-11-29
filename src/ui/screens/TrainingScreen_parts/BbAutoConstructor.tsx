@@ -3515,11 +3515,13 @@ export const BbAutoConstructor: React.FC = () => {
   };
 
   const revalidateEditedPlan = (plan: BBPlan): BBPlan => {
+    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
+    const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
     const edited = structuredClone(plan) as BBPlan;
     const out = finalizeBBPlan(edited, {
       reorder: false,
       phaseSafety: true,
-      methodology: effectiveMethodology,
+      methodology: effectiveMethodology as any,
       level: bbLevel,
       volumeGoal: bbVolGoal as any,
       equipment: edited.safetyConstraints?.equipment,
@@ -3585,7 +3587,7 @@ export const BbAutoConstructor: React.FC = () => {
         excludedMuscles: out.safetyConstraints?.excludedMuscles,
         avoidAxialLoad: out.safetyConstraints?.avoidAxialLoad,
         checkOrder: true,
-        methodology: effectiveMethodology,
+        methodology: effectiveMethodology as any,
         specializationTargets: out.priorityMuscles,
         onCourse: bbOnCourse,
         maxWorkingSets: out.maxWorkingSets,
@@ -3859,7 +3861,7 @@ export const BbAutoConstructor: React.FC = () => {
             goal: bbGoal,
             specialization: specializationMode,
             mode: bbAdaptMode,
-            methodology: effectiveMethodology,
+            methodology: effectiveMethodology as any,
             trainingFocus: bbTrainingFocus,
             trainingVolumeMode: trainingVolumeMode as any,
             sex: linked.profile?.settings?.personal?.sex,
@@ -4016,7 +4018,7 @@ export const BbAutoConstructor: React.FC = () => {
             dcMode,
             equipment: bbEquipment,
             bannedPatterns: returnAction?.bannedPatterns,
-            methodology: effectiveMethodology,
+            methodology: effectiveMethodology as any,
             sex: linked.profile?.settings?.personal?.sex,
             // P0-5: лабораторная коррекция MRV (Ф4.28: ручной оверрайд приоритетнее)
             labMrvMultiplier: labMultOverride ?? labAdjust.mrvMultiplier,
@@ -4493,7 +4495,7 @@ export const BbAutoConstructor: React.FC = () => {
         } as any),
         goal: bbGoal,
         trainingFocus: bbTrainingFocus,
-        methodology: effectiveMethodology,
+        methodology: effectiveMethodology as any,
         supersetMode,
         volumeScheme: (plan as any).volumeScheme || effectiveVolumeScheme,
         dupMode,
@@ -4509,7 +4511,7 @@ export const BbAutoConstructor: React.FC = () => {
           volumeRamp: (plan as any).volumeRamp || bbVolumeRamp,
           volumeWave: bbVolumeWave,
           trainingFocus: bbTrainingFocus,
-          methodology: effectiveMethodology,
+          methodology: effectiveMethodology as any,
           supersetMode,
           volumeScheme: effectiveVolumeScheme,
           dupMode,
@@ -4768,6 +4770,8 @@ export const BbAutoConstructor: React.FC = () => {
         return { ...s, exercises };
       }),
     }));
+    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
+    const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
     const editedPlan: any = { ...plan, weeks, _inlineEditSig: editSig };
     syncBBPlanSetShape(editedPlan);
     refreshBBPlanSnapshots(editedPlan, {
@@ -4779,7 +4783,7 @@ export const BbAutoConstructor: React.FC = () => {
         excludedMuscles: editedPlan.safetyConstraints?.excludedMuscles,
         avoidAxialLoad: editedPlan.safetyConstraints?.avoidAxialLoad,
         checkOrder: true,
-        methodology: effectiveMethodology,
+        methodology: effectiveMethodology as any,
         specializationTargets: editedPlan.priorityMuscles,
         onCourse: bbOnCourse,
         maxWorkingSets: editedPlan.maxWorkingSets,
@@ -5225,7 +5229,7 @@ export const BbAutoConstructor: React.FC = () => {
           deloadType,
           planMode,
           trainingFocus: bbTrainingFocus,
-          methodology: effectiveMethodology,
+          methodology: effectiveMethodology as any,
           tempoProfile,
           mesoTemplate,
           maxSessionMinutes,
@@ -5430,18 +5434,18 @@ export const BbAutoConstructor: React.FC = () => {
       setPlanMode(migrated as PlanMode);
     }
     if (v.params.patternId) setSelectedSplitId(v.params.patternId);
-    if (v.params.tempoProfile) setTempoProfile(v.params.tempoProfile);
-    if (v.params.mesoTemplate) setMesoTemplate(v.params.mesoTemplate);
-    if (v.params.maxSessionMinutes != null) setMaxSessionMinutes(v.params.maxSessionMinutes);
-    if (v.params.rehabWeekStart != null) setRehabWeekStart(v.params.rehabWeekStart);
+    if (v.params.tempoProfile) setTempoProfile(v.params.tempoProfile as any);
+    if (v.params.mesoTemplate) setMesoTemplate(v.params.mesoTemplate as any);
+    if (v.params.maxSessionMinutes != null) setMaxSessionMinutes(Number(v.params.maxSessionMinutes));
+    if (v.params.rehabWeekStart != null) setRehabWeekStart(Number(v.params.rehabWeekStart));
     if (Array.isArray(v.params.rehabMuscles)) setRehabMuscles(v.params.rehabMuscles);
-    if (v.params.manualPedPhase) setManualPedPhase(v.params.manualPedPhase);
+    if (v.params.manualPedPhase) setManualPedPhase(v.params.manualPedPhase as any);
     if (v.params.customPattern && typeof v.params.customPattern === 'object') {
-      setCustomPattern(v.params.customPattern as SplitPattern);
+      setCustomPattern(v.params.customPattern as any);
       splitTouched.current = true;
     }
-    if (v.params.bbAdaptMode) setBbAdaptMode(v.params.bbAdaptMode);
-    if (v.params.autoSyncCourse != null) setAutoSyncCourse(v.params.autoSyncCourse);
+    if (v.params.bbAdaptMode) setBbAdaptMode(v.params.bbAdaptMode as any);
+    if (v.params.autoSyncCourse != null) setAutoSyncCourse(Boolean(v.params.autoSyncCourse));
     if (v.params.patternId || v.params.customPattern) splitTouched.current = true;
     if (v.params.source) setBbSource(v.params.source);
     if (v.params.programId) {
@@ -5536,7 +5540,7 @@ export const BbAutoConstructor: React.FC = () => {
     const oldEquipment = String(EXERCISE_CATALOG.find((x) => x.name === target.name)?.equipment || '');
     const newEquipment = String(found.equipment || '');
     if (newEquipment === 'bodyweight' || /bodyweight|свой вес/i.test(newEquipment)) {
-      target.weight = 0;
+      (target as any).weight = 0;
       (target as any).warmupSets = [];
     }
     // Аудит 2026-11: свой словарь → общий хелпер (единый коэффициент свопа).
@@ -5559,6 +5563,7 @@ export const BbAutoConstructor: React.FC = () => {
     // exerciseName — display-name, как пишет движок (bb-builder:2996).
     target.exerciseName = exerciseKeyOf(found);
     target.muscle = targetMuscle;
+    (target as any).weight = weight;
     // workSets мог отсутствовать (инъекции лаборатории) → раньше здесь был TypeError.
     target.workSets = makeWorkSets(sets, {
       reps: Number(tpl.reps) || 10,
@@ -6633,7 +6638,6 @@ export const BbAutoConstructor: React.FC = () => {
       setSupersetMode={setSupersetMode}
       volumeScheme={volumeScheme}
       setVolumeScheme={setVolumeScheme}
-      pedDoses={pedDoses}
       peds={effectivePeds}
       loadStrategy={loadStrategy}
       setLoadStrategy={setLoadStrategy}
@@ -7439,97 +7443,101 @@ export const BbAutoConstructor: React.FC = () => {
         }
       : undefined;
 
-  const buildPrepCycleCfg = (): PrepCycleConfig => ({
-    category: prepCat,
-    sex: prepSex,
-    accentMuscles: prepAccent,
-    minimalMuscles: prepMinimal,
-    minimalMode: prepMinMode,
-    prepVolumeStrategy,
-    prepDeloadEvery,
-    splitPatternId: prepSplit || undefined,
-    weeks: pcWeeks,
-    taperWeeks: prepTaper,
-    showDate: pcShowDate,
-    competitions: prepComps.length ? prepComps : undefined,
-    mainCompetitionId: prepMainId || undefined,
-    level: bbLevel,
-    trainingYears: bbTrainingYears,
-    equipment: bbEquipment,
-    injuries: (injuries || []).map((i) => ({
-      muscle: i.muscle,
-      from: i.from,
-      to: i.to,
-      exclude: i.exclude,
-      weightPct: i.weightPct,
-      volumePct: i.volumePct,
-      repsCap: i.repsCap,
-    })),
-    mobilityRestrictions,
-    workMax: bbWorkMax,
-    bodyFat: Number((linked.profile?.settings as any)?.personal?.bodyFat) || undefined,
-    leanMass: Number((linked.profile?.settings as any)?.personal?.leanMass) || undefined,
-    hrvMs: Number((linked.profile?.settings as any)?.lifestyle?.morningHRV) || undefined,
-    sleepHours: Number((linked.profile?.settings as any)?.lifestyle?.sleepHours) || undefined,
-    stressLevel: Number((linked.profile?.settings as any)?.lifestyle?.stressLevel) || undefined,
-    labMrvMultiplier: labAdjust?.mrvMultiplier,
-    labWarnings: labAdjust?.warnings,
-    labIntensityNote: labAdjust?.intensityNote,
-    enhanced: effectivePeds.length > 0,
-    pedDoses: effectivePedDoses,
-    pedContext: prepPedContext,
-    courseIntensity,
-    trainingFocus: bbTrainingFocus,
-    bodyweightCapability: (prof as any)?.bodyweightCapability,
-    favoriteExercises: bbFavEx,
-    excludedExercises: bbExclEx,
-    avoidAxialLoad: (prof as any)?.avoidAxialLoad || false,
-    intensityTechnique: intensityTech,
-    autoDeload,
-    deloadType,
-    loadStrategy,
-    autoRegResult:
-      autoRegOn && autoRegResult
-        ? {
-            volumeMultiplier: autoRegResult.volumeMultiplier,
-            topSetPctMultiplier: autoRegResult.topSetPctMultiplier,
-            rirShift: autoRegResult.rirShift,
-            deload: autoRegResult.deload,
-          }
-        : undefined,
-    methodology: effectiveMethodology,
-    eccentricMult,
-    previousPlan: usePreviousPlan && savedPlans.length > 0 ? savedPlans[0].plan : undefined,
-    supersetMode,
-    volumeScheme,
-    dupMode,
-    proteinPerKg: Number((linked.profile?.settings as any)?.nutrition?.proteinPerKg) || undefined,
-    calorieSurplus: Number((linked.profile?.settings as any)?.nutrition?.calorieSurplus) || undefined,
-    weightKg: profileWeight,
-    heightCm:
-      Number((linked.profile?.settings as any)?.personal?.height) > 120
-        ? Number((linked.profile?.settings as any).personal.height)
-        : undefined,
-    cycleDay: (() => {
-      const stateDay = Number(cycleDay);
-      if (Number.isFinite(stateDay) && stateDay >= 1 && stateDay <= 35) return Math.round(stateDay);
-      try {
-        const storedDay = Number(localStorage.getItem('he_cycle_day'));
-        return Number.isFinite(storedDay) && storedDay >= 1 && storedDay <= 35 ? Math.round(storedDay) : undefined;
-      } catch {
-        return undefined;
-      }
-    })(),
-    bodyFatPct: prepBodyFat,
-    experienceLevel: (bbLevel === 'enhanced' || bbLevel === 'advanced'
-      ? 'advanced'
-      : bbLevel === 'beginner'
-        ? 'beginner'
-        : 'intermediate') as 'beginner' | 'intermediate' | 'advanced',
-    prepCount: 0,
-    experience: prepExperience != null ? { yearsTraining: prepExperience } : undefined,
-    glycogenLevel: prepGlycogenLevel,
-  });
+  const buildPrepCycleCfg = (): PrepCycleConfig => {
+    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
+    const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
+    return {
+      category: prepCat,
+      sex: prepSex,
+      accentMuscles: prepAccent,
+      minimalMuscles: prepMinimal,
+      minimalMode: prepMinMode,
+      prepVolumeStrategy,
+      prepDeloadEvery,
+      splitPatternId: prepSplit || undefined,
+      weeks: pcWeeks,
+      taperWeeks: prepTaper,
+      showDate: pcShowDate,
+      competitions: prepComps.length ? prepComps : undefined,
+      mainCompetitionId: prepMainId || undefined,
+      level: bbLevel,
+      trainingYears: bbTrainingYears,
+      equipment: bbEquipment,
+      injuries: (injuries || []).map((i) => ({
+        muscle: i.muscle,
+        from: i.from,
+        to: i.to,
+        exclude: i.exclude,
+        weightPct: i.weightPct,
+        volumePct: i.volumePct,
+        repsCap: i.repsCap,
+      })),
+      mobilityRestrictions,
+      workMax: bbWorkMax,
+      bodyFat: Number((linked.profile?.settings as any)?.personal?.bodyFat) || undefined,
+      leanMass: Number((linked.profile?.settings as any)?.personal?.leanMass) || undefined,
+      hrvMs: Number((linked.profile?.settings as any)?.lifestyle?.morningHRV) || undefined,
+      sleepHours: Number((linked.profile?.settings as any)?.lifestyle?.sleepHours) || undefined,
+      stressLevel: Number((linked.profile?.settings as any)?.lifestyle?.stressLevel) || undefined,
+      labMrvMultiplier: labAdjust?.mrvMultiplier,
+      labWarnings: labAdjust?.warnings,
+      labIntensityNote: labAdjust?.intensityNote,
+      enhanced: effectivePeds.length > 0,
+      pedDoses: effectivePedDoses,
+      pedContext: prepPedContext,
+      courseIntensity,
+      trainingFocus: bbTrainingFocus,
+      bodyweightCapability: (prof as any)?.bodyweightCapability,
+      favoriteExercises: bbFavEx,
+      excludedExercises: bbExclEx,
+      avoidAxialLoad: (prof as any)?.avoidAxialLoad || false,
+      intensityTechnique: intensityTech,
+      autoDeload,
+      deloadType,
+      loadStrategy,
+      autoRegResult:
+        autoRegOn && autoRegResult
+          ? {
+              volumeMultiplier: autoRegResult.volumeMultiplier,
+              topSetPctMultiplier: autoRegResult.topSetPctMultiplier,
+              rirShift: autoRegResult.rirShift,
+              deload: autoRegResult.deload,
+            }
+          : undefined,
+      methodology: effectiveMethodology,
+      eccentricMult,
+      previousPlan: usePreviousPlan && savedPlans.length > 0 ? savedPlans[0].plan : undefined,
+      supersetMode,
+      volumeScheme,
+      dupMode,
+      proteinPerKg: Number((linked.profile?.settings as any)?.nutrition?.proteinPerKg) || undefined,
+      calorieSurplus: Number((linked.profile?.settings as any)?.nutrition?.calorieSurplus) || undefined,
+      weightKg: profileWeight,
+      heightCm:
+        Number((linked.profile?.settings as any)?.personal?.height) > 120
+          ? Number((linked.profile?.settings as any).personal.height)
+          : undefined,
+      cycleDay: (() => {
+        const stateDay = Number(cycleDay);
+        if (Number.isFinite(stateDay) && stateDay >= 1 && stateDay <= 35) return Math.round(stateDay);
+        try {
+          const storedDay = Number(localStorage.getItem('he_cycle_day'));
+          return Number.isFinite(storedDay) && storedDay >= 1 && storedDay <= 35 ? Math.round(storedDay) : undefined;
+        } catch {
+          return undefined;
+        }
+      })(),
+      bodyFatPct: prepBodyFat,
+      experienceLevel: (bbLevel === 'enhanced' || bbLevel === 'advanced'
+        ? 'advanced'
+        : bbLevel === 'beginner'
+          ? 'beginner'
+          : 'intermediate') as 'beginner' | 'intermediate' | 'advanced',
+      prepCount: 0,
+      experience: prepExperience != null ? { yearsTraining: prepExperience } : undefined,
+      glycogenLevel: prepGlycogenLevel,
+    };
+  };
 
   const handleBuildPrep = async () => {
     setPcBusy(true);
