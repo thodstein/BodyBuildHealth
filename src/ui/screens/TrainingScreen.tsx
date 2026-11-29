@@ -2,13 +2,39 @@ import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense } fr
 import { HeroImg } from '../HeroImg';
 import { localIsoDate } from '../../core/local-date';
 import { onPlRuntimeSaved } from '../../core/pl-runtime-events';
-import { EXERCISE_CATALOG, getExercisesByGroup, getSubstitutes, canReplace, getExerciseById } from '../../core/exercise-catalog';
-import { calcTraining, calcExercisePrescription, EXERCISE_DB, TRAINING_SPLITS, TRAINING_LEVEL_CONFIGS, LEVEL_VOLUMES } from '../../engines/training.engine';
-import { generateMacrocycle, generateBlockPlan, getCurrentWeekPlan, BLOCK_SEQUENCES, type MacrocyclePlan, type Microcycle, type MacrocycleInput } from '../../engines/training-periodization.engine';
+import {
+  EXERCISE_CATALOG,
+  getExercisesByGroup,
+  getSubstitutes,
+  canReplace,
+  getExerciseById,
+} from '../../core/exercise-catalog';
+import {
+  calcTraining,
+  calcExercisePrescription,
+  EXERCISE_DB,
+  TRAINING_SPLITS,
+  TRAINING_LEVEL_CONFIGS,
+  LEVEL_VOLUMES,
+} from '../../engines/training.engine';
+import {
+  generateMacrocycle,
+  generateBlockPlan,
+  getCurrentWeekPlan,
+  BLOCK_SEQUENCES,
+  type MacrocyclePlan,
+  type Microcycle,
+  type MacrocycleInput,
+} from '../../engines/training-periodization.engine';
 import { selectSplit, getSplitOptions, type SplitCandidate } from '../../engines/split-selector.engine';
 import { selectProgressionRule } from '../../engines/progression.engine';
 import { RIR_MATRIX, generateWeeklyPlan } from '../../engines/rir-matrix.engine';
-import { StrengthDiary, type StrengthStats, type WeeklyProgress, type ProgressionAlert } from '../../engines/strength-diary.engine';
+import {
+  StrengthDiary,
+  type StrengthStats,
+  type WeeklyProgress,
+  type ProgressionAlert,
+} from '../../engines/strength-diary.engine';
 import type { WorkoutLog } from '../../core/types';
 import { generateWarmup } from '../../engines/warmup.engine';
 import { generateCooldown } from '../../engines/cooldown.engine';
@@ -20,57 +46,139 @@ import type { TrainingInput, TrainingOutput, Exercise, MovementPattern } from '.
 import { computeAnalytics, type AnalyticsSnapshot, type WeeklyBreakdown } from '../../engines/analytics-engine';
 import { computeConstraints } from '../../engines/training-constraints.engine';
 import { generatePeriodization, getPhaseParams, type GoalType } from '../../engines/cycle-periodization.engine';
-import { getTrainingMethods, getMethodsByCategory, getVolumeReferences, getVolumeByMuscle, getSplitVisuals, type TrainingMethod } from '../../engines/training-methodology.engine';
-import { buildVisualDashboard, computeWeeklyChart, computeMuscleVolume, computeProgression, type VizSessionData } from '../../engines/training-visualization.engine';
-import { getProgramById, getProgramsByGoal, FULL_PROGRAM_LIBRARY, type FullProgram, type ProgramDay } from '../../engines/complete-program-library.engine';
-import { generateWeeklyReport, analyzeMeasurements, loadMeasurements, saveMeasurement, type BodyMeasurement } from '../../engines/log-analytics-progression.engine';
+import {
+  getTrainingMethods,
+  getMethodsByCategory,
+  getVolumeReferences,
+  getVolumeByMuscle,
+  getSplitVisuals,
+  type TrainingMethod,
+} from '../../engines/training-methodology.engine';
+import {
+  buildVisualDashboard,
+  computeWeeklyChart,
+  computeMuscleVolume,
+  computeProgression,
+  type VizSessionData,
+} from '../../engines/training-visualization.engine';
+import {
+  getProgramById,
+  getProgramsByGoal,
+  FULL_PROGRAM_LIBRARY,
+  type FullProgram,
+  type ProgramDay,
+} from '../../engines/complete-program-library.engine';
+import {
+  generateWeeklyReport,
+  analyzeMeasurements,
+  loadMeasurements,
+  saveMeasurement,
+  type BodyMeasurement,
+} from '../../engines/log-analytics-progression.engine';
 import { getExerciseBio } from '../../data/exercise-biomechanics-db';
 import { getStrengthLevel, getNextLevelTarget } from '../../engines/performance-analytics.engine';
 import { computeStructuredAnalytics } from '../../engines/structured-analytics.engine';
 /* lazy */ const loadPlannerPl = () => import('./TrainingScreen_parts/PlannerPlAuto');
 /* lazy */ const loadPlannerBb = () => import('./TrainingScreen_parts/PlannerBbAuto');
-/* lazy */ const PlannerPlAuto = React.lazy(() => loadPlannerPl().then(m => ({ default: m.PlannerPlAuto })));
-/* lazy */ const PlannerBbAuto = React.lazy(() => loadPlannerBb().then(m => ({ default: m.PlannerBbAuto })));
-/* lazy */ const CardioConstructor = React.lazy(() => import('./TrainingScreen_parts/CardioConstructor').then(m => ({ default: m.CardioConstructor })));
-/* lazy */ const StrengthSportConstructor = React.lazy(() => import('./strength-sport/StrengthSportConstructor').then(m => ({ default: m.StrengthSportConstructor })));
-/* lazy */ const CombatConstructor = React.lazy(() => import('./combat/CombatConstructor').then(m => ({ default: m.CombatConstructor })));
-/* lazy */ const ArmAutoConstructor = React.lazy(() => import('./TrainingScreen_parts/ArmAutoConstructor').then(m => ({ default: m.ArmAutoConstructor })));
-/* lazy */ const ProgramManagerPanel = React.lazy(() => import('./TrainingScreen_parts/ProgramManagerPanel').then(m => ({ default: m.ProgramManagerPanelWithProvider })));
-/* lazy */ const DiaryAnalyticsZone = React.lazy(() => import('./TrainingScreen_parts/DiaryAnalyticsZone').then(m => ({ default: m.DiaryAnalyticsZone })));
-/* lazy */ const LibraryZone = React.lazy(() => import('./TrainingScreen_parts/LibraryZone').then(m => ({ default: m.LibraryZone })));
-/* lazy */ const QualityHub = React.lazy(() => import('./TrainingScreen_parts/QualityHub').then(m => ({ default: m.QualityHub })));
-/* lazy */ const VolumeHub = React.lazy(() => import('./TrainingScreen_parts/VolumeHub').then(m => ({ default: m.VolumeHub })));
-/* lazy */ const JointMasterCard = React.lazy(() => import('./TrainingScreen_parts/JointMasterCard').then(m => ({ default: m.JointMasterCard })));
+/* lazy */ const PlannerPlAuto = React.lazy(() => loadPlannerPl().then((m) => ({ default: m.PlannerPlAuto })));
+/* lazy */ const PlannerBbAuto = React.lazy(() => loadPlannerBb().then((m) => ({ default: m.PlannerBbAuto })));
+/* lazy */ const CardioConstructor = React.lazy(() =>
+  import('./TrainingScreen_parts/CardioConstructor').then((m) => ({ default: m.CardioConstructor })),
+);
+/* lazy */ const StrengthSportConstructor = React.lazy(() =>
+  import('./strength-sport/StrengthSportConstructor').then((m) => ({ default: m.StrengthSportConstructor })),
+);
+/* lazy */ const CombatConstructor = React.lazy(() =>
+  import('./combat/CombatConstructor').then((m) => ({ default: m.CombatConstructor })),
+);
+/* lazy */ const ArmAutoConstructor = React.lazy(() =>
+  import('./TrainingScreen_parts/ArmAutoConstructor').then((m) => ({ default: m.ArmAutoConstructor })),
+);
+/* lazy */ const ProgramManagerPanel = React.lazy(() =>
+  import('./TrainingScreen_parts/ProgramManagerPanel').then((m) => ({ default: m.ProgramManagerPanelWithProvider })),
+);
+/* lazy */ const DiaryAnalyticsZone = React.lazy(() =>
+  import('./TrainingScreen_parts/DiaryAnalyticsZone').then((m) => ({ default: m.DiaryAnalyticsZone })),
+);
+/* lazy */ const LibraryZone = React.lazy(() =>
+  import('./TrainingScreen_parts/LibraryZone').then((m) => ({ default: m.LibraryZone })),
+);
+/* lazy */ const QualityHub = React.lazy(() =>
+  import('./TrainingScreen_parts/QualityHub').then((m) => ({ default: m.QualityHub })),
+);
+/* lazy */ const VolumeHub = React.lazy(() =>
+  import('./TrainingScreen_parts/VolumeHub').then((m) => ({ default: m.VolumeHub })),
+);
+/* lazy */ const JointMasterCard = React.lazy(() =>
+  import('./TrainingScreen_parts/JointMasterCard').then((m) => ({ default: m.JointMasterCard })),
+);
 import { PlannerToolsPanel } from './TrainingScreen_parts/PlannerToolsPanel';
-/* lazy */ const StrengthAnalysisHub = React.lazy(() => import('./TrainingScreen_parts/StrengthAnalysisHub').then(m => ({ default: m.StrengthAnalysisHub })));
+/* lazy */ const StrengthAnalysisHub = React.lazy(() =>
+  import('./TrainingScreen_parts/StrengthAnalysisHub').then((m) => ({ default: m.StrengthAnalysisHub })),
+);
 import TrainingIntelligenceDashboard from './TrainingScreen_parts/TrainingIntelligenceDashboard';
-/* lazy */ const DiagnosticsHub = React.lazy(() => import('./TrainingScreen_parts/DiagnosticsHub').then(m => ({ default: m.DiagnosticsHub })));
-/* lazy */ const ArmDiagnosticsHub = React.lazy(() => import('./TrainingScreen_parts/ArmDiagnosticsHub').then(m => ({ default: m.ArmDiagnosticsHub })));
-/* lazy */ const ArmliftingDiagnosticsHub = React.lazy(() => import('./TrainingScreen_parts/ArmliftingDiagnosticsHub').then(m => ({ default: m.ArmliftingDiagnosticsHub })));
-/* lazy */ const WLDiagnosticsHub = React.lazy(() => import('./TrainingScreen_parts/WLDiagnosticsHub').then(m => ({ default: m.WLDiagnosticsHub })));
-/* lazy */ const StrongmanDiagnosticsHub = React.lazy(() => import('./TrainingScreen_parts/StrongmanDiagnosticsHub').then(m => ({ default: m.StrongmanDiagnosticsHub })));
-/* lazy */ const BBDiagnosticsHub = React.lazy(() => import('./TrainingScreen_parts/BBDiagnosticsHub').then(m => ({ default: m.BBDiagnosticsHub })));
-/* lazy */ const PeriodizationHub = React.lazy(() => import('./TrainingScreen_parts/PeriodizationHub').then(m => ({ default: m.PeriodizationHub })));
+/* lazy */ const DiagnosticsHub = React.lazy(() =>
+  import('./TrainingScreen_parts/DiagnosticsHub').then((m) => ({ default: m.DiagnosticsHub })),
+);
+/* lazy */ const ArmDiagnosticsHub = React.lazy(() =>
+  import('./TrainingScreen_parts/ArmDiagnosticsHub').then((m) => ({ default: m.ArmDiagnosticsHub })),
+);
+/* lazy */ const ArmliftingDiagnosticsHub = React.lazy(() =>
+  import('./TrainingScreen_parts/ArmliftingDiagnosticsHub').then((m) => ({ default: m.ArmliftingDiagnosticsHub })),
+);
+/* lazy */ const WLDiagnosticsHub = React.lazy(() =>
+  import('./TrainingScreen_parts/WLDiagnosticsHub').then((m) => ({ default: m.WLDiagnosticsHub })),
+);
+/* lazy */ const StrongmanDiagnosticsHub = React.lazy(() =>
+  import('./TrainingScreen_parts/StrongmanDiagnosticsHub').then((m) => ({ default: m.StrongmanDiagnosticsHub })),
+);
+/* lazy */ const BBDiagnosticsHub = React.lazy(() =>
+  import('./TrainingScreen_parts/BBDiagnosticsHub').then((m) => ({ default: m.BBDiagnosticsHub })),
+);
+/* lazy */ const PeriodizationHub = React.lazy(() =>
+  import('./TrainingScreen_parts/PeriodizationHub').then((m) => ({ default: m.PeriodizationHub })),
+);
 import { TaperPlannerTab } from './TrainingScreen_parts/TaperPlannerTab';
-/* lazy */ const ExecutionZone = React.lazy(() => import('./TrainingScreen_parts/ExecutionZone').then(m => ({ default: m.ExecutionZone })));
+/* lazy */ const ExecutionZone = React.lazy(() =>
+  import('./TrainingScreen_parts/ExecutionZone').then((m) => ({ default: m.ExecutionZone })),
+);
 import { TrainingDiaryHub } from './TrainingScreen_parts/TrainingDiaryHub';
-/* lazy */ const UnifiedIntelligenceHub = React.lazy(() => import('./TrainingScreen_parts/UnifiedIntelligenceHub').then(m => ({ default: m.UnifiedIntelligenceHub })));
-/* lazy */ const MetabolicHub = React.lazy(() => import('./Shared/MetabolicHub').then(m => ({ default: m.MetabolicHub })));
+/* lazy */ const UnifiedIntelligenceHub = React.lazy(() =>
+  import('./TrainingScreen_parts/UnifiedIntelligenceHub').then((m) => ({ default: m.UnifiedIntelligenceHub })),
+);
+/* lazy */ const MetabolicHub = React.lazy(() =>
+  import('./Shared/MetabolicHub').then((m) => ({ default: m.MetabolicHub })),
+);
 import {
-  GOALS, LEVELS, MUSCLE_GROUPS, GROUP_LABELS, EQUIP_LABELS, JOINT_LABELS,
-  PHASE_LABELS, PHASE_HINTS, TAB_LABELS,
-  type TrainingTab, type TrainingPage,
-  type PlanningTrack, getPlanningTrack, setPlanningTrack,
+  GOALS,
+  LEVELS,
+  MUSCLE_GROUPS,
+  GROUP_LABELS,
+  EQUIP_LABELS,
+  JOINT_LABELS,
+  PHASE_LABELS,
+  PHASE_HINTS,
+  TAB_LABELS,
+  type TrainingTab,
+  type TrainingPage,
+  type PlanningTrack,
+  getPlanningTrack,
+  setPlanningTrack,
 } from './TrainingScreen_parts/shared';
-import { ZONES, ZONE_ORDER, zoneForTab, PLANNER_MODES, trainAlpha, TRAIN_ACCENT_VAR, type PlannerMode, type TrainingZone } from './TrainingScreen_parts/nav';
+import {
+  ZONES,
+  ZONE_ORDER,
+  zoneForTab,
+  PLANNER_MODES,
+  trainAlpha,
+  TRAIN_ACCENT_VAR,
+  type PlannerMode,
+  type TrainingZone,
+} from './TrainingScreen_parts/nav';
 import { NativeIcon } from '../native/NativeIcons';
 import { hapticImpact } from '../../core/telegram';
 import { isNativeApp } from '../../core/app-platform';
-import {
-  getWorkoutStats,
-  getLastSession,
-  getSessionsInWeek,
-} from '../../engines/workout-logger.engine';
+import { getWorkoutStats, getLastSession, getSessionsInWeek } from '../../engines/workout-logger.engine';
 import { InfoErrorBoundary } from '../components/InfoErrorBoundary';
 import { subscribePlannerApply, setPlannerSource } from './TrainingScreen_parts/planner-bridge';
 import { shouldNavigateOnStorageEvent } from './TrainingScreen_parts/bb-auto-nav';
@@ -164,8 +272,16 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     setPage('constructor');
   };
   // 3-уровневая иерархия: hero → planning → constructor (каждый в новом окне)
-  const openPlanning = useCallback(() => { setZone('planner'); setPage('planning'); }, []);
-  const openConstructor = useCallback((t: PlanningTrack | PlannerMode) => { setPlanningTrack(t as PlanningTrack); setPlanningTrackState(t as PlanningTrack); setZone('planner'); setPage('constructor'); }, []);
+  const openPlanning = useCallback(() => {
+    setZone('planner');
+    setPage('planning');
+  }, []);
+  const openConstructor = useCallback((t: PlanningTrack | PlannerMode) => {
+    setPlanningTrack(t as PlanningTrack);
+    setPlanningTrackState(t as PlanningTrack);
+    setZone('planner');
+    setPage('constructor');
+  }, []);
   // Пока пользователь выбирает трек (ПЛ/ББ/…), прогреваем чанки авто-конструкторов:
   // они по 0.6 МБ и раньше грузились уже по нажатию «ББ-авто» (≈0.9 с на 4× CPU).
   useEffect(() => {
@@ -177,18 +293,32 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     return () => clearTimeout(t);
   }, [page]);
   // Переход в зону «Планировщик» → режим «Ручной сбор» (внешние ссылки setTab('constructor'))
-  const goPlannerManual = useCallback(() => { openConstructor('manual'); }, [openConstructor]);
+  const goPlannerManual = useCallback(() => {
+    openConstructor('manual');
+  }, [openConstructor]);
   // Внешнее переключение режима планировщика (напр., из CardioLinkCard «Открыть кардио-конструктор»)
   useEffect(() => {
     const h = (e: Event) => {
       const track = (e as CustomEvent).detail as PlanningTrack | string | undefined;
-      if ((track as string) === 'pl' || (track as string) === 'bb' || (track as string) === 'manual' || (track as string) === 'cardio' || (track as string) === 'strength' || (track as string) === 'combat' || (track as string) === 'arm') switchPlanningTrack(track as any);
+      if (
+        (track as string) === 'pl' ||
+        (track as string) === 'bb' ||
+        (track as string) === 'manual' ||
+        (track as string) === 'cardio' ||
+        (track as string) === 'strength' ||
+        (track as string) === 'combat' ||
+        (track as string) === 'arm'
+      )
+        switchPlanningTrack(track as any);
     };
     window.addEventListener('planning-track-open', h);
     return () => window.removeEventListener('planning-track-open', h);
   }, []);
   // Универсальный переход на вкладку с автоматическим выбором её зоны
-  const goTab = useCallback((t: TrainingTab) => { setZone(zoneForTab(t)); setTab(t); }, []);
+  const goTab = useCallback((t: TrainingTab) => {
+    setZone(zoneForTab(t));
+    setTab(t);
+  }, []);
   // Двусторонняя связка с ББ-авто: кнопка «🎯 ББ-диагностика» в BbAutoConstructor
   // открывает таб диагностики (обратный путь к planning-track-open из хаба).
   useEffect(() => {
@@ -228,9 +358,14 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   useEffect(() => {
     if (zone === 'calculators') {
       try {
-        const sel = JSON.parse(localStorage.getItem('he_pl_session') || '{}')?.selectedCycleId || JSON.parse(localStorage.getItem('he_bb_session') || '{}')?.selectedCycleId || '';
+        const sel =
+          JSON.parse(localStorage.getItem('he_pl_session') || '{}')?.selectedCycleId ||
+          JSON.parse(localStorage.getItem('he_bb_session') || '{}')?.selectedCycleId ||
+          '';
         setPlannerSource('intellectual', sel || undefined);
-      } catch { setPlannerSource('intellectual'); }
+      } catch {
+        setPlannerSource('intellectual');
+      }
     } else if (zone === 'planner') {
       const tr = planningTrack as string;
       if (tr === 'pl') setPlannerSource('pl-auto');
@@ -286,7 +421,9 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   const [splitCandidates, setSplitCandidates] = useState<SplitCandidate[]>([]);
   const [showSplitPicker, setShowSplitPicker] = useState(false);
   const [cycleType, setCycleType] = useState('auto');
-  const [periodizationType, setPeriodizationType] = useState<'auto' | 'linear' | 'undulating' | 'block' | 'conjugate'>('auto');
+  const [periodizationType, setPeriodizationType] = useState<'auto' | 'linear' | 'undulating' | 'block' | 'conjugate'>(
+    'auto',
+  );
   const [mesoLength, setMesoLength] = useState(12);
   const [recovery, setRecovery] = useState(Math.round((readiness?.recovery ?? 70) / 10));
   const [fatigue, setFatigue] = useState(Math.round((readiness?.fatigue ?? 30) / 10));
@@ -298,15 +435,51 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   const [stressLevel, setStressLevel] = useState(linked.profile?.settings?.baselineStressLevel ?? 5);
   const [tprofile, updateTProfile] = useTrainingProfile();
   // Синхронизируем локальные состояния из единого профиля (профиль — мастер для конструктора)
-  useEffect(() => { setGoal(tprofile.goal); setLevel(tprofile.level); setDaysPerWeek(tprofile.daysPerWeek); setRecovery(tprofile.recovery); setFatigue(tprofile.fatigue); setWeakPoints(tprofile.weakPoints); setBodyWeight(tprofile.bodyWeight); setSleepHours(tprofile.sleepHours); setStressLevel(tprofile.stressLevel); }, [tprofile]);
-  const [customExercises, setCustomExercises] = useState<{ name: string; sets: number; reps: number; rir: number }[]>(() => { try { return JSON.parse(localStorage.getItem('myTrainingExercises') || '[]'); } catch { return []; } });
+  useEffect(() => {
+    setGoal(tprofile.goal);
+    setLevel(tprofile.level);
+    setDaysPerWeek(tprofile.daysPerWeek);
+    setRecovery(tprofile.recovery);
+    setFatigue(tprofile.fatigue);
+    setWeakPoints(tprofile.weakPoints);
+    setBodyWeight(tprofile.bodyWeight);
+    setSleepHours(tprofile.sleepHours);
+    setStressLevel(tprofile.stressLevel);
+  }, [tprofile]);
+  const [customExercises, setCustomExercises] = useState<{ name: string; sets: number; reps: number; rir: number }[]>(
+    () => {
+      try {
+        return JSON.parse(localStorage.getItem('myTrainingExercises') || '[]');
+      } catch {
+        return [];
+      }
+    },
+  );
   const [trainingOutput, setTrainingOutput] = useState<TrainingOutput | null>(null);
-  const [macrocycle, setMacrocycle] = useState<MacrocyclePlan | null>(() => { try { return JSON.parse(localStorage.getItem('he_macro_session') || 'null'); } catch { return null; } });
-  useEffect(() => { try { localStorage.setItem('he_macro_session', JSON.stringify(macrocycle)); } catch {} }, [macrocycle]);
+  const [macrocycle, setMacrocycle] = useState<MacrocyclePlan | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('he_macro_session') || 'null');
+    } catch {
+      return null;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_macro_session', JSON.stringify(macrocycle));
+    } catch {}
+  }, [macrocycle]);
   const [trainingReportGenerated, setTrainingReportGenerated] = useState(false);
-  useEffect(() => { try { if (localStorage.getItem('he_training_report_current')) setTrainingReportGenerated(true); } catch {} }, []);
+  useEffect(() => {
+    try {
+      if (localStorage.getItem('he_training_report_current')) setTrainingReportGenerated(true);
+    } catch {}
+  }, []);
   const [trainingArchive, setTrainingArchive] = useState<any[]>(() => {
-    try { return JSON.parse(localStorage.getItem('he_training_reports') || '[]'); } catch { return []; }
+    try {
+      return JSON.parse(localStorage.getItem('he_training_reports') || '[]');
+    } catch {
+      return [];
+    }
   });
   const [selectedWeek, setSelectedWeek] = useState(1);
   const [currentMicrocycle, setCurrentMicrocycle] = useState<Microcycle | null>(null);
@@ -317,7 +490,6 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   const appliedMethod = Object.values(appliedMethods)[0] || null; // бэкворд-совместимость
 
   // Exercise DB state
-
 
   // Calculator state — legacy 1RM/PL removed (канон в StrengthAnalysisHub), metabolic сеты ниже сохранены
   // calcWeight/calcReps/calcRPE/calc1RM/calcPercent и plSquat/plBench/plDeadlift/plWeight/plSex удалены (P1-8)
@@ -375,23 +547,47 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   // первом рендере) снимается один раз в `readRuntimeDay`: иначе новый дефолт
   // 0 не менял существующие установки и человек видел второй день плана.
   const [runtimeDay, setRuntimeDay] = useState<number>(() => readRuntimeDay());
-  useEffect(() => { writeRuntimeDay(runtimeDay); }, [runtimeDay]);
+  useEffect(() => {
+    writeRuntimeDay(runtimeDay);
+  }, [runtimeDay]);
   const [runtimeExIdx, setRuntimeExIdx] = useState(0);
-  const [runtimeLogs, setRuntimeLogs] = useState<Record<string, { sets: { weight: number; reps: number; rpe: number; rir: number }[]; completed: boolean }>>({});
+  const [runtimeLogs, setRuntimeLogs] = useState<
+    Record<string, { sets: { weight: number; reps: number; rpe: number; rir: number }[]; completed: boolean }>
+  >({});
   const [runtimeStarted, setRuntimeStarted] = useState(false);
-  const safeParsePlRuntime = (raw: string | null): { days: PlayerDay[]; focus: string; week: number; track: string; startDate?: string } | null => {
+  const safeParsePlRuntime = (
+    raw: string | null,
+  ): { days: PlayerDay[]; focus: string; week: number; track: string; startDate?: string } | null => {
     if (!raw) return null;
     try {
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && Array.isArray(parsed.days) && parsed.days.length > 0) {
+      if (
+        parsed &&
+        typeof parsed === 'object' &&
+        !Array.isArray(parsed) &&
+        Array.isArray(parsed.days) &&
+        parsed.days.length > 0
+      ) {
         return parsed;
       }
       return null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   };
-  const [plRuntime, setPlRuntime] = useState<{ days: PlayerDay[]; focus: string; week: number; track: string; startDate?: string } | null>(() => safeParsePlRuntime(localStorage.getItem('he_pl_runtime')));
+  const [plRuntime, setPlRuntime] = useState<{
+    days: PlayerDay[];
+    focus: string;
+    week: number;
+    track: string;
+    startDate?: string;
+  } | null>(() => safeParsePlRuntime(localStorage.getItem('he_pl_runtime')));
   const [plRunOpen, setPlRunOpen] = useState(false);
-  useEffect(() => { if (tab === 'runtime') { setPlRuntime(safeParsePlRuntime(localStorage.getItem('he_pl_runtime'))); } }, [tab]);
+  useEffect(() => {
+    if (tab === 'runtime') {
+      setPlRuntime(safeParsePlRuntime(localStorage.getItem('he_pl_runtime')));
+    }
+  }, [tab]);
   // План перезаписали: событие своего окна (продюсеры плана зовут
   // notifyPlRuntimeSaved) или `storage` из другой вкладки. Без этого плеер
   // держал старый план до перемонтирования экрана.
@@ -401,7 +597,9 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
      поэтому экран тренировок тоже слушает: кнопка старта работает из любого места. */
   useEffect(() => {
     const onOpen = () => {
-      setZone('training'); setPage('tabs'); setTab('runtime');
+      setZone('training');
+      setPage('tabs');
+      setTab('runtime');
       // ExecutionZone в этот момент ещё не смонтирован (мы только переключаем
       // зону), поэтому его собственный слушатель событие уже не увидит.
       // Открываем проведение здесь: если есть план ПЛ/ББ — его карточку,
@@ -411,13 +609,18 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
         const raw = localStorage.getItem('he_pl_runtime');
         const parsed = raw ? JSON.parse(raw) : null;
         hasPl = !!parsed && Array.isArray(parsed.days) && parsed.days.length > 0;
-      } catch { hasPl = false; }
+      } catch {
+        hasPl = false;
+      }
       if (hasPl) setPlRunOpen(true);
       else setRuntimeStarted(true);
     };
     window.addEventListener('he-workout-open', onOpen);
     // Плеер завершил сессию («Готово» в «Итоге») — возвращаемся к списку зоны.
-    const onClose = () => { setRuntimeStarted(false); setPlRunOpen(false); };
+    const onClose = () => {
+      setRuntimeStarted(false);
+      setPlRunOpen(false);
+    };
     window.addEventListener('he-workout-close', onClose);
     return () => {
       window.removeEventListener('he-workout-open', onOpen);
@@ -435,7 +638,8 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     lastReadinessRef.current = { r, f };
     // Откладываем на idle чтобы не блочить переключение вкладок
     const cb = () => appendReadinessToday(r, f);
-    if (typeof (window as any).requestIdleCallback === 'function') (window as any).requestIdleCallback(cb, { timeout: 2000 });
+    if (typeof (window as any).requestIdleCallback === 'function')
+      (window as any).requestIdleCallback(cb, { timeout: 2000 });
     else setTimeout(cb, 0);
   }, [linked.readiness]);
   // Open diary tab directly when navigated from Profile → diaries → Тренировки
@@ -443,21 +647,42 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     try {
       if (localStorage.getItem('he_nav_training_diary') === '1') {
         localStorage.removeItem('he_nav_training_diary');
-        setZone('diary'); setPage('tabs'); setTab('diary');
+        setZone('diary');
+        setPage('tabs');
+        setTab('diary');
       }
     } catch {}
   }, []);
   useEffect(() => {
-    const diaryTabs = new Set<TrainingTab>(['diary', 'history', 'analytics', 'progress', 'calendar', 'checkin', 'mmc_tracking', 'mindset', 'mobility', 'warmup', 'cooldown', 'reports']);
+    const diaryTabs = new Set<TrainingTab>([
+      'diary',
+      'history',
+      'analytics',
+      'progress',
+      'calendar',
+      'checkin',
+      'mmc_tracking',
+      'mindset',
+      'mobility',
+      'warmup',
+      'cooldown',
+      'reports',
+    ]);
     if (initialSubTab === 'reports') {
-      setZone('diary'); setPage('tabs'); setTab('reports');
+      setZone('diary');
+      setPage('tabs');
+      setTab('reports');
     } else if (initialSubTab === 'analytics') {
-      setZone('diary'); setPage('tabs'); setTab('analytics');
+      setZone('diary');
+      setPage('tabs');
+      setTab('analytics');
     } else if (initialSubTab && initialSubTab.startsWith('pl-plan:')) {
       // Deep-link из «Поделиться в ТГ»: открыть ПЛ-авто (маркер цикла читает SRCBBScreen).
       switchPlanningTrack('pl');
     } else if (initialSubTab && diaryTabs.has(initialSubTab as TrainingTab)) {
-      setZone('diary'); setPage('tabs'); setTab(initialSubTab as TrainingTab);
+      setZone('diary');
+      setPage('tabs');
+      setTab(initialSubTab as TrainingTab);
     }
   }, [initialSubTab]);
   const [runtimeSetW, setRuntimeSetW] = useState(80);
@@ -465,40 +690,52 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   const [runtimeSetRP, setRuntimeSetRP] = useState(7);
   const [runtimeSetRI, setRuntimeSetRI] = useState(2);
 
-  const generatePlan = useCallback((overrideSplitType?: string) => {
-    try {
-    // U6: детерминированная генерация — без Math.random-jitter (циклы воспроизводимы при тех же параметрах).
-    // recovery/fatigue берём как есть; nutrition — стабильное значение (8/10, питание учитывается отдельно).
-    const input: TrainingInput = {
-      goal, level, daysPerWeek, recovery: Math.max(0, Math.min(100, recovery)), fatigue: Math.max(0, Math.min(100, fatigue)), nutrition: 8,
-      weakPoints, sessionDuration: 60, exercises: [],
-      splitType: overrideSplitType || splitType,
-      periodizationType,
-      cycleType,
-    };
-    const output = calcTraining(input);
-    setTrainingOutput(output);
+  const generatePlan = useCallback(
+    (overrideSplitType?: string) => {
+      try {
+        // U6: детерминированная генерация — без Math.random-jitter (циклы воспроизводимы при тех же параметрах).
+        // recovery/fatigue берём как есть; nutrition — стабильное значение (8/10, питание учитывается отдельно).
+        const input: TrainingInput = {
+          goal,
+          level,
+          daysPerWeek,
+          recovery: Math.max(0, Math.min(100, recovery)),
+          fatigue: Math.max(0, Math.min(100, fatigue)),
+          nutrition: 8,
+          weakPoints,
+          sessionDuration: 60,
+          exercises: [],
+          splitType: overrideSplitType || splitType,
+          periodizationType,
+          cycleType,
+        };
+        const output = calcTraining(input);
+        setTrainingOutput(output);
 
-    const macroInput: MacrocycleInput = {
-      goal: goal as MacrocycleInput['goal'],
-      level: level as MacrocycleInput['level'],
-      daysPerWeek,
-      readinessScore: recovery / 10,
-      isOnCourse: level === 'enhanced',
-      weakPoints,
-      injuries: [],
-      experience: level as MacrocycleInput['experience'],
-      currentWeek: 1,
-      periodizationType,
-      cycleType,
-    };
-    const macro = periodizationType === 'block' ? generateBlockPlan(macroInput) : generateMacrocycle(macroInput);
-    setMacrocycle(macro);
-    setSelectedWeek(1);
-    setCurrentMicrocycle(getCurrentWeekPlan(macro, 1));
-    setCyclesError(null);
-    } catch (e) { setCyclesError('Ошибка генерации: ' + String(e)); }
-  }, [goal, level, daysPerWeek, recovery, fatigue, weakPoints, splitType, periodizationType, cycleType]);
+        const macroInput: MacrocycleInput = {
+          goal: goal as MacrocycleInput['goal'],
+          level: level as MacrocycleInput['level'],
+          daysPerWeek,
+          readinessScore: recovery / 10,
+          isOnCourse: level === 'enhanced',
+          weakPoints,
+          injuries: [],
+          experience: level as MacrocycleInput['experience'],
+          currentWeek: 1,
+          periodizationType,
+          cycleType,
+        };
+        const macro = periodizationType === 'block' ? generateBlockPlan(macroInput) : generateMacrocycle(macroInput);
+        setMacrocycle(macro);
+        setSelectedWeek(1);
+        setCurrentMicrocycle(getCurrentWeekPlan(macro, 1));
+        setCyclesError(null);
+      } catch (e) {
+        setCyclesError('Ошибка генерации: ' + String(e));
+      }
+    },
+    [goal, level, daysPerWeek, recovery, fatigue, weakPoints, splitType, periodizationType, cycleType],
+  );
   // Мост макроцикл -> выполнение (единый поток через SessionPlayer)
 
   // Auto-regenerate when days/sparse
@@ -506,9 +743,14 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     try {
       const progress = await diary.getWeeklyProgress();
       setDiaryProgress(progress);
-      const compoundIds = EXERCISE_CATALOG.filter(e => e.type === 'compound').slice(0, 10).map(e => e.id);
+      const compoundIds = EXERCISE_CATALOG.filter((e) => e.type === 'compound')
+        .slice(0, 10)
+        .map((e) => e.id);
       const stats: StrengthStats[] = [];
-      for (const id of compoundIds) { const s = await diary.getExerciseStats(id); if (s) stats.push(s); }
+      for (const id of compoundIds) {
+        const s = await diary.getExerciseStats(id);
+        if (s) stats.push(s);
+      }
       setDiaryStats(stats);
       const wLogs = await diary.getWorkoutLogs();
       setHistoryWorkouts(wLogs.reverse());
@@ -520,19 +762,39 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     const pm = appliedMethods['periodization'];
     if (pm) {
       const n = pm.toLowerCase();
-      const pt = n.includes('linear') ? 'linear' : n.includes('undulating')||n.includes('dup') ? 'undulating' : n.includes('block') ? 'block' : n.includes('conjugate')||n.includes('westside') ? 'conjugate' : null;
+      const pt = n.includes('linear')
+        ? 'linear'
+        : n.includes('undulating') || n.includes('dup')
+          ? 'undulating'
+          : n.includes('block')
+            ? 'block'
+            : n.includes('conjugate') || n.includes('westside')
+              ? 'conjugate'
+              : null;
       if (pt) setPeriodizationType(pt);
     }
     setTimeout(() => generatePlan(), 120);
   };
   useEffect(() => {
-    if (Object.keys(appliedMethods).length > 0) { const tm = setTimeout(() => generatePlan(), 150); return () => clearTimeout(tm); }
+    if (Object.keys(appliedMethods).length > 0) {
+      const tm = setTimeout(() => generatePlan(), 150);
+      return () => clearTimeout(tm);
+    }
   }, [appliedMethods]);
 
   const prevDays = useRef(daysPerWeek);
-  useEffect(() => { loadDiaryStats(); }, []);
-  useEffect(() => { if (prevDays.current !== daysPerWeek) { prevDays.current = daysPerWeek; generatePlan(); } }, [daysPerWeek]);
-  useEffect(() => { localStorage.setItem('myTrainingExercises', JSON.stringify(customExercises)); }, [customExercises]);
+  useEffect(() => {
+    loadDiaryStats();
+  }, []);
+  useEffect(() => {
+    if (prevDays.current !== daysPerWeek) {
+      prevDays.current = daysPerWeek;
+      generatePlan();
+    }
+  }, [daysPerWeek]);
+  useEffect(() => {
+    localStorage.setItem('myTrainingExercises', JSON.stringify(customExercises));
+  }, [customExercises]);
 
   // Sync tab/planningTrack with 'storage' events (cross-tab + child-tab navigation via localStorage).
   // Аудит навигации 2026-11 (P2): событие может прийти из ДРУГОГО окна/вкладки.
@@ -547,11 +809,12 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
       if (!shouldNavigateOnStorageEvent({ isTrusted: e.isTrusted, page: pageRef.current })) return;
       if (e.key === 'he_training_planning_track') {
         const val = localStorage.getItem('he_training_planning_track');
-        const allowed: PlanningTrack[] = ['pl','bb','manual','cardio','strength','combat','arm'];
+        const allowed: PlanningTrack[] = ['pl', 'bb', 'manual', 'cardio', 'strength', 'combat', 'arm'];
         const parsed = (allowed as string[]).includes(val || '') ? (val as PlanningTrack) : 'pl';
         setPlanningTrack(parsed);
         setPlanningTrackState(parsed);
-        setZone('planner'); setPage('constructor');
+        setZone('planner');
+        setPage('constructor');
       }
       if (e.key === 'he_training_tab') {
         const val = localStorage.getItem('he_training_tab') as TrainingTab | null;
@@ -570,20 +833,32 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   // Глобальный хендлер внешней навигации (SRCBB → «Качество программы» и др.)
   useEffect(() => {
     const handler = (t: string) => {
-      if (t === 'programcalc') { setZone('calculators'); setTab('calc_quality'); setPage('tabs'); return; }
+      if (t === 'programcalc') {
+        setZone('calculators');
+        setTab('calc_quality');
+        setPage('tabs');
+        return;
+      }
       const tabId = t as TrainingTab;
       if (TAB_LABELS[tabId] && zoneForTab(tabId) !== 'planner') {
-        setZone(zoneForTab(tabId)); setTab(tabId); setPage('tabs');
+        setZone(zoneForTab(tabId));
+        setTab(tabId);
+        setPage('tabs');
       }
     };
     (window as any).__navigateToTrainingTab = handler;
-    return () => { delete (window as any).__navigateToTrainingTab; };
+    return () => {
+      delete (window as any).__navigateToTrainingTab;
+    };
   }, []);
 
   // Держим активную вкладку валидной для текущей зоны
   useEffect(() => {
     if (!zone) return;
-    if (zone === 'planner') { setTab('constructor'); return; }
+    if (zone === 'planner') {
+      setTab('constructor');
+      return;
+    }
     if (zone === 'calculators') return; // Не переключаем — дашборд рендерится при tab вне CALC_TABS
     const visible = ZONES[zone].tabs;
     if (!visible.includes(tab)) setTab(visible[0]);
@@ -599,7 +874,7 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
 
   const handleLogWorkout = async () => {
     if (!logExercise) return;
-    const ex = EXERCISE_CATALOG.find(e => e.id === logExercise);
+    const ex = EXERCISE_CATALOG.find((e) => e.id === logExercise);
     await diary.saveStrengthLog({
       id: `log_${Date.now()}`,
       date: localIsoDate(),
@@ -612,7 +887,9 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
       weekNumber: selectedWeek,
     });
     // Reload stats
-    const compoundIds = EXERCISE_CATALOG.filter(e => e.type === 'compound').slice(0, 10).map(e => e.id);
+    const compoundIds = EXERCISE_CATALOG.filter((e) => e.type === 'compound')
+      .slice(0, 10)
+      .map((e) => e.id);
     const stats: StrengthStats[] = [];
     for (const id of compoundIds) {
       const s = await diary.getExerciseStats(id);
@@ -624,17 +901,19 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
       id: `workout_${Date.now()}`,
       date: localIsoDate(),
       duration: 60,
-      exercises: [{
-        id: `log_${Date.now()}`,
-        date: localIsoDate(),
-        exerciseId: logExercise,
-        exerciseName: ex?.name || logExercise,
-        sets: [{ weight: logWeight, reps: logReps, rir: logRIR }],
-        totalVolume: logWeight * logReps,
-        estimated1RM: Math.round(logWeight * (1 + logReps / 30)),
-        isCompound: ex?.type === 'compound',
-        weekNumber: selectedWeek,
-      }],
+      exercises: [
+        {
+          id: `log_${Date.now()}`,
+          date: localIsoDate(),
+          exerciseId: logExercise,
+          exerciseName: ex?.name || logExercise,
+          sets: [{ weight: logWeight, reps: logReps, rir: logRIR }],
+          totalVolume: logWeight * logReps,
+          estimated1RM: Math.round(logWeight * (1 + logReps / 30)),
+          isCompound: ex?.type === 'compound',
+          weekNumber: selectedWeek,
+        },
+      ],
       overallRPE: 7,
       recoveryBefore: recovery,
       split: trainingOutput?.splitName || 'custom',
@@ -653,7 +932,9 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     try {
       const rir = RIR_MATRIX[g]?.[l]?.base ?? 2;
       return `${rir}-${rir + 2}`;
-    } catch { return '2-3'; }
+    } catch {
+      return '2-3';
+    }
   };
 
   const formatSplitGroups = (output: TrainingOutput) => {
@@ -670,13 +951,12 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   };
 
   const calcBMR = () => {
-    if (bmrSex === 'male')
-      setBmrResult(10 * bmrWeight + 6.25 * bmrHeight - 5 * bmrAge + 5);
+    if (bmrSex === 'male') setBmrResult(10 * bmrWeight + 6.25 * bmrHeight - 5 * bmrAge + 5);
     else setBmrResult(10 * bmrWeight + 6.25 * bmrHeight - 5 * bmrAge - 161);
   };
 
   const calcBMR_KM = () => {
-    const lbm = bmrKmWeight * (100 - bmrKmBodyFat) / 100;
+    const lbm = (bmrKmWeight * (100 - bmrKmBodyFat)) / 100;
     setBmrKmResult(370 + 21.6 * lbm);
   };
 
@@ -687,12 +967,18 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     if (gripSex === 'male') ref = 50 - (gripAge - 30) * 0.3;
     else ref = 30 - (gripAge - 30) * 0.2;
     const pct = Math.min(100, Math.max(0, (gripKg / ref) * 100));
-    setGripResult({ percentile: Math.round(pct), level: pct >= 80 ? 'Отлично' : pct >= 60 ? 'Хорошо' : pct >= 40 ? 'Средне' : 'Низкий' });
+    setGripResult({
+      percentile: Math.round(pct),
+      level: pct >= 80 ? 'Отлично' : pct >= 60 ? 'Хорошо' : pct >= 40 ? 'Средне' : 'Низкий',
+    });
   };
 
   const calcStress = () => {
     const stress = Math.max(0, Math.min(100, 100 - (hrvValue - 20) * 2));
-    setStressResult({ stress: Math.round(stress), level: stress >= 70 ? 'Высокий' : stress >= 30 ? 'Средний' : 'Низкий' });
+    setStressResult({
+      stress: Math.round(stress),
+      level: stress >= 70 ? 'Высокий' : stress >= 30 ? 'Средний' : 'Низкий',
+    });
   };
 
   const PAL_OPTIONS = [
@@ -703,390 +989,1624 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     { value: 1.9, label: 'Экстремальный (1.9)' },
   ];
 
-  const bmiCategory = (v: number) => v < 18.5 ? 'Недостаток веса' : v < 25 ? 'Норма' : v < 30 ? 'Избыток' : 'Ожирение';
-
+  const bmiCategory = (v: number) =>
+    v < 18.5 ? 'Недостаток веса' : v < 25 ? 'Норма' : v < 30 ? 'Избыток' : 'Ожирение';
 
   return (
     // Граница Suspense — ВНУТРИ экрана, чтобы при подгрузке чанка раздела
     // (React.lazy) не терялось состояние экрана: страница/зона/вкладка живут
     // в самом TrainingScreen, а подменяется только отрисованное дерево.
     <Suspense fallback={<TrainingLazyFallback />}>
-    <div className="screen training-screen" style={{ flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column', overflow: 'auto', padding: '0 0 calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px) 0', WebkitOverflowScrolling: 'touch' }}>
-
-      {/* ─── HERO PAGE ─── */}
-      {page === 'hero' && (
-        <div className="training-hero" style={{ position:'fixed', inset:0, zIndex:100, display:'flex', flexDirection:'column' }}>
-          <HeroImg webp="/training-hero.webp" src="/training-hero.jpg" alt="" style={{ position:'absolute', inset:0, width:'100%', height:'100%', objectFit:'cover', objectPosition:'center top' }} />
-          <div style={{ position:'absolute', inset:0, background:'linear-gradient(transparent 50%, rgba(0,0,0,0.85))' }} />
-          <div className="tp-herobody" style={{ position:'relative', zIndex:2, flex:1, display:'flex', flexDirection:'column', justifyContent:'flex-end', padding:'16px 16px calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px)' }}>
-            <h1 className="training-hero-title tp-herotitle" style={{ fontSize: 22, fontWeight: 800, color: '#fff', margin: '0 0 2px', textShadow: '0 2px 14px rgba(0,0,0,0.9)' }}>Тренировки</h1>
-            <p className="training-hero-sub tp-herosub" style={{ fontSize: 11, color: '#fff', margin: '0 0 16px', lineHeight: 1.3, textShadow: '0 1px 8px rgba(0,0,0,0.8)' }}>
-              План, дневник, упражнения, калькуляторы и аналитика
-            </p>
-            {isNativeApp() && <TrainingHeroStats />}
-            <div className="training-hero-zones native-fade-up" style={{ display:'flex', flexDirection:'column', gap:8 }}>
-              {ZONE_ORDER.map((z, zi) => {
-                const group = ZONES[z];
-                return (
-                <button key={z} onClick={() => { hapticImpact('light'); if (z === 'planner') { setZone('planner'); setPage('planning'); } else { setPage('tabs'); setZone(z); if (z === 'calculators') setTab('runtime'); else setTab(group.tabs[0]); } }} className="training-hero-zone native-fade-up" data-zone={z} style={{
-                  animationDelay: `${zi * 55}ms`,
-                  display: 'flex', alignItems: 'center', gap: 12, padding: '12px 14px', minHeight: 72, borderRadius: 16, cursor: 'pointer', textAlign: 'left', width: '100%',
-                  background: 'rgba(20,22,30,0.35)', border: '1px solid rgba(255,255,255,0.07)', borderLeft: `3px solid ${group.color}`, color: '#fff',
-                  transition: 'all 0.2s',
-                }}>
-                  <div className="tp-hicon" style={{
-                    width: 48, height: 48, borderRadius: 14, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0,
-                    background: trainAlpha(group.color, '18'), color: group.color, boxShadow: `0 0 16px ${trainAlpha(group.color, '30')}`,
-                  }}>
-                    <NativeIcon name={group.icon} size={22} />
-                  </div>
-                  <div style={{ flex: 1, minWidth: 0 }}>
-                    <div className="tp-htitle" style={{ fontSize: 14, fontWeight: 800, marginBottom: 2, color: group.color, lineHeight: 1.2 }}>{group.title}</div>
-                    <div className="tp-hsub" style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>{group.subtitle}</div>
-                  </div>
-                  <span className="tp-hchev" style={{ width: 36, height: 36, borderRadius: 12, display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.08)', color: group.color, fontSize: 15, fontWeight: 800 }}>→</span>
-                </button>
-                );
-              })}
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ─── PLANNING WINDOW — уровень 2: выбор конструктора — современно, стеклянные карточки ─── */}
-      {page === 'planning' && (
-        <div className="training-planning" style={{ position:'fixed', inset:0, zIndex:101, display:'flex', flexDirection:'column', background:`radial-gradient(1100px 520px at 15% -10%, ${trainAlpha(TRAIN_ACCENT_VAR, '14')}, transparent 60%), radial-gradient(900px 460px at 92% 4%, rgba(99,102,241,0.12), transparent 60%), radial-gradient(700px 380px at 60% 100%, rgba(236,72,153,0.08), transparent 60%), #0a0a0a`, overflow:'auto' }}>
-          <div className="tp-head" style={{ position: 'static', top:0, zIndex:2, flexShrink:0, padding:'10px 12px', minHeight:56, background:'rgba(10,10,12,0.75)', backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)', borderBottom:'1px solid rgba(255,255,255,0.07)', display:'flex', alignItems:'center', gap:8 }}>
-            <button className="tp-back" onClick={() => { hapticImpact('light'); setPage('hero'); setZone(null); }} style={{ padding:'10px 14px', minHeight:44, borderRadius:12, fontSize:12, fontWeight:700, cursor:'pointer', border:'1px solid rgba(255,255,255,0.10)', background:'rgba(255,255,255,0.06)', color:'#fff', whiteSpace:'nowrap' }}>← На главную</button>
-            <div style={{ flex:1, minWidth:0 }}>
-              <div className="tp-title" style={{ fontSize:14, fontWeight:800, color:'#fff', letterSpacing:-0.2, lineHeight:1.2, display: 'flex', alignItems: 'center', gap: 7 }}><span className="tp-title-icon" style={{ display: 'inline-flex', color: TRAIN_ACCENT_VAR }}><NativeIcon name="layers" size={14} /></span> Планирование</div>
-              <div className="tp-sub" style={{ fontSize:11, color:'rgba(255,255,255,0.60)', marginTop:2, lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{PLANNER_MODES.length} конструкторов · один клик</div>
-            </div>
-            <span className="tp-step" data-step="2/3" style={{ fontSize:11, fontWeight:700, color:TRAIN_ACCENT_VAR, background: trainAlpha(TRAIN_ACCENT_VAR, '12'), border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`, borderRadius:20, padding:'8px 12px', minHeight:32, display:'inline-flex', alignItems:'center', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>Шаг 2/3</span>
-          </div>
-          <div className="tp-body" style={{ padding:'16px 14px calc(var(--nav-height) + env(safe-area-inset-bottom) + 28px)', maxWidth:760, width:'100%', margin:'0 auto', display:'flex', flexDirection:'column', gap:14 }}>
-            <div className="tp-hint" style={{ display:'flex', alignItems:'center', gap:10, padding:'12px 14px', minHeight:48, borderRadius:14, background:'rgba(255,255,255,0.04)', border:'1px solid rgba(255,255,255,0.06)', backdropFilter:'blur(10px)' }}>
-              <span className="tp-hint-icon" style={{ width:40, height:40, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background: trainAlpha(TRAIN_ACCENT_VAR, '12'), border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '18')}`, color: TRAIN_ACCENT_VAR }}><NativeIcon name="zap" size={16} /></span>
-              <div className="tp-hint-text" style={{ fontSize:12, color:'rgba(255,255,255,0.72)', lineHeight:1.5, flex:1 }}>Тренировки → <b style={{ color: TRAIN_ACCENT_VAR }}>Планирование</b> → Конструктор · {PLANNER_MODES.length} направлений · один клик до сборки</div>
-              <span className="tp-hint-count" style={{ fontSize:11, fontWeight:700, color:'rgba(255,255,255,0.55)', whiteSpace:'nowrap', fontVariantNumeric:'tabular-nums' }}>{PLANNER_MODES.length} шт</span>
-            </div>
-            <div className="tp-grid" style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(240px, 1fr))', gap:10 }}>
-              {PLANNER_MODES.map(m => {
-                const ACC: Record<string,string> = { pl:'#a78bfa', bb:TRAIN_ACCENT_VAR, manual:'#3b82f6', cardio:'#ef4444', strength:'#f59e0b', combat:'#ec4899', arm:TRAIN_ACCENT_VAR };
-                const accent = ACC[m.id] ?? TRAIN_ACCENT_VAR;
-                const active = (planningTrack as string) === (m.id as string);
-                return (
-                  <button key={m.id} data-track={m.id} data-active={active ? 'true' : 'false'} onClick={() => { hapticImpact('medium'); openConstructor(m.id as any); }} className="tp-card" style={{
-                    position:'relative', display:'flex', flexDirection:'column', gap:10, padding:'16px 14px 14px', minHeight:120, borderRadius:18, cursor:'pointer', textAlign:'left', overflow:'hidden',
-                    background: active ? `linear-gradient(135deg, ${trainAlpha(accent, '14')}, rgba(24,24,27,0.82))` : 'rgba(24,24,27,0.64)',
-                    backdropFilter:'blur(12px)', WebkitBackdropFilter:'blur(12px)',
-                    border: active ? `1px solid ${trainAlpha(accent, '55')}` : '1px solid rgba(255,255,255,0.07)',
-                    borderLeft: `3px solid ${accent}`,
-                    boxShadow: active ? `0 10px 28px ${trainAlpha(accent, '1E')}, inset 0 1px 0 rgba(255,255,255,0.06)` : '0 4px 18px rgba(0,0,0,0.22)',
-                    transition:'all 0.22s ease', transform: active ? 'translateY(-1px)' : 'none',
-                  }}>
-                    <div className="tp-topglow" style={{ position:'absolute', top:0, left:0, right:0, height:3, background:`linear-gradient(90deg, ${accent}, transparent)`, opacity: active ? 1 : 0.85 }} />
-                    <div className="tp-glow" style={{ position:'absolute', top:-18, right:-18, width:86, height:86, borderRadius:86, background:`radial-gradient(circle, ${trainAlpha(accent, '18')}, transparent 70%)`, pointerEvents:'none' }} />
-                    <div className="tp-row" style={{ display:'flex', alignItems:'center', gap:10, position:'relative' }}>
-                      <div className="tp-icon" style={{ width:48, height:48, borderRadius:14, display:'flex', alignItems:'center', justifyContent:'center', flexShrink:0, background:`linear-gradient(135deg, ${accent}, ${trainAlpha(accent, 'CC')})`, color: active ? '#000' : '#fff', fontWeight:800, boxShadow:`0 4px 16px ${trainAlpha(accent, '45')}`, border:`1px solid ${trainAlpha(accent, '66')}` }}><NativeIcon name={m.icon} size={22} /></div>
-                      <div style={{ flex:1, minWidth:0 }}>
-                        <div className="tp-ttitle" style={{ fontSize:14, fontWeight:900, color: active ? accent : '#fff', lineHeight:1.2, letterSpacing:-0.15 }}>{m.label}</div>
-                        <div className="tp-meta" style={{ fontSize:10, fontWeight:700, color:'rgba(255,255,255,0.52)', marginTop:3, letterSpacing:0.2, textTransform:'uppercase' }}>{m.id === 'pl' ? 'LMS • ПМ • пик' : m.id === 'bb' ? 'Сплиты • MEV/MRV • PED' : m.id === 'manual' ? 'Ручной • с нуля • 29 шаблонов' : m.id === 'cardio' ? 'Zone2 • HIIT • фазы' : m.id === 'strength' ? 'ТА • стронг • лог' : m.id === 'combat' ? 'ММА • бокс • хват' : 'Стол • хваты • tendon-cap'}</div>
+      <div
+        className="screen training-screen"
+        style={{
+          flex: 1,
+          minHeight: 0,
+          display: 'flex',
+          flexDirection: 'column',
+          overflow: 'auto',
+          padding: '0 0 calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px) 0',
+          WebkitOverflowScrolling: 'touch',
+        }}
+      >
+        {/* ─── HERO PAGE ─── */}
+        {page === 'hero' && (
+          <div
+            className="training-hero"
+            style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', flexDirection: 'column' }}
+          >
+            <HeroImg
+              webp="/training-hero.webp"
+              src="/training-hero.jpg"
+              alt=""
+              style={{
+                position: 'absolute',
+                inset: 0,
+                width: '100%',
+                height: '100%',
+                objectFit: 'cover',
+                objectPosition: 'center top',
+              }}
+            />
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                background: 'linear-gradient(transparent 50%, rgba(0,0,0,0.85))',
+              }}
+            />
+            <div
+              className="tp-herobody"
+              style={{
+                position: 'relative',
+                zIndex: 2,
+                flex: 1,
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'flex-end',
+                padding: '16px 16px calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px)',
+              }}
+            >
+              <h1
+                className="training-hero-title tp-herotitle"
+                style={{
+                  fontSize: 22,
+                  fontWeight: 800,
+                  color: '#fff',
+                  margin: '0 0 2px',
+                  textShadow: '0 2px 14px rgba(0,0,0,0.9)',
+                }}
+              >
+                Тренировки
+              </h1>
+              <p
+                className="training-hero-sub tp-herosub"
+                style={{
+                  fontSize: 11,
+                  color: '#fff',
+                  margin: '0 0 16px',
+                  lineHeight: 1.3,
+                  textShadow: '0 1px 8px rgba(0,0,0,0.8)',
+                }}
+              >
+                План, дневник, упражнения, калькуляторы и аналитика
+              </p>
+              {isNativeApp() && <TrainingHeroStats />}
+              <div
+                className="training-hero-zones native-fade-up"
+                style={{ display: 'flex', flexDirection: 'column', gap: 8 }}
+              >
+                {ZONE_ORDER.map((z, zi) => {
+                  const group = ZONES[z];
+                  return (
+                    <button
+                      key={z}
+                      onClick={() => {
+                        hapticImpact('light');
+                        if (z === 'planner') {
+                          setZone('planner');
+                          setPage('planning');
+                        } else {
+                          setPage('tabs');
+                          setZone(z);
+                          if (z === 'calculators') setTab('runtime');
+                          else setTab(group.tabs[0]);
+                        }
+                      }}
+                      className="training-hero-zone native-fade-up"
+                      data-zone={z}
+                      style={{
+                        animationDelay: `${zi * 55}ms`,
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 12,
+                        padding: '12px 14px',
+                        minHeight: 72,
+                        borderRadius: 16,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        width: '100%',
+                        background: 'rgba(20,22,30,0.35)',
+                        border: '1px solid rgba(255,255,255,0.07)',
+                        borderLeft: `3px solid ${group.color}`,
+                        color: '#fff',
+                        transition: 'all 0.2s',
+                      }}
+                    >
+                      <div
+                        className="tp-hicon"
+                        style={{
+                          width: 48,
+                          height: 48,
+                          borderRadius: 14,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          background: trainAlpha(group.color, '18'),
+                          color: group.color,
+                          boxShadow: `0 0 16px ${trainAlpha(group.color, '30')}`,
+                        }}
+                      >
+                        <NativeIcon name={group.icon} size={22} />
                       </div>
-                      {active && <span className="tp-badge" style={{ fontSize:10, fontWeight:900, color:accent, background: trainAlpha(accent, '14'), border:`1px solid ${trainAlpha(accent, '33')}`, borderRadius:20, padding:'6px 10px', minHeight:28, display:'inline-flex', alignItems:'center', letterSpacing:0.3, fontVariantNumeric:'tabular-nums' }}>выбран</span>}
-                    </div>
-                    <div className="tp-desc" style={{ fontSize:12, color:'rgba(255,255,255,0.70)', lineHeight:1.55, minHeight:36, position:'relative' }}>{m.hint}</div>
-                    <div className="tp-openrow" style={{ display:'flex', alignItems:'center', justifyContent:'space-between', marginTop:2, position:'relative' }}>
-                      <span className="tp-openlabel" style={{ fontSize:12, fontWeight:800, color: accent, display:'flex', alignItems:'center', gap:6 }}>Открыть <span style={{ fontSize:12 }}>→</span></span>
-                      <span className="tp-chev" style={{ width:36, height:36, borderRadius:12, display:'flex', alignItems:'center', justifyContent:'center', background: active ? accent : 'rgba(255,255,255,0.06)', color: active ? '#000' : 'rgba(255,255,255,0.55)', border:`1px solid ${active ? accent : 'rgba(255,255,255,0.08)'}`, fontSize:14, fontWeight:800, transition:'all 0.2s' }}>→</span>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-            <div className="tp-foot" style={{ display:'flex', alignItems:'center', gap:8, justifyContent:'center', fontSize:11, color:'rgba(255,255,255,0.45)', textAlign:'center', padding:'8px 4px', lineHeight:1.5 }}>
-              <span className="tp-dot" style={{ width:6, height:6, borderRadius:6, background: trainAlpha(TRAIN_ACCENT_VAR, '55'), boxShadow: `0 0 8px ${trainAlpha(TRAIN_ACCENT_VAR, '45')}`, flexShrink:0 }} />
-              Выбранный конструктор запомнится · Назад — «← На главную», вперёд — клик по карточке
-              <span className="tp-dot" style={{ width:6, height:6, borderRadius:6, background:'rgba(99,102,241,0.45)', flexShrink:0 }} />
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div
+                          className="tp-htitle"
+                          style={{
+                            fontSize: 14,
+                            fontWeight: 800,
+                            marginBottom: 2,
+                            color: group.color,
+                            lineHeight: 1.2,
+                          }}
+                        >
+                          {group.title}
+                        </div>
+                        <div className="tp-hsub" style={{ fontSize: 11, color: '#fff', lineHeight: 1.45 }}>
+                          {group.subtitle}
+                        </div>
+                      </div>
+                      <span
+                        className="tp-hchev"
+                        style={{
+                          width: 36,
+                          height: 36,
+                          borderRadius: 12,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          flexShrink: 0,
+                          background: 'rgba(255,255,255,0.06)',
+                          border: '1px solid rgba(255,255,255,0.08)',
+                          color: group.color,
+                          fontSize: 15,
+                          fontWeight: 800,
+                        }}
+                      >
+                        →
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ─── CONSTRUCTOR WINDOW — уровень 3: сам конструктор (новое окно, 100% контента) ─── */}
-      {page === 'constructor' && (
-        <div className="training-constructor" data-track={planningTrack as string} style={{ position:'fixed', inset:0, zIndex:102, display:'flex', flexDirection:'column', background:'#0a0a0a', overflow:'hidden' }}>
-          <div className="tp-cbar" style={{ flexShrink:0, padding:'8px 10px', minHeight:56, background: trainAlpha(TRAIN_ACCENT_VAR, '08'), borderBottom:'1px solid rgba(255,255,255,0.08)', display:'flex', alignItems:'center', gap:8 }}>
-            <button className="tp-cback" onClick={() => { hapticImpact('light'); setPage('planning'); }} style={{ padding:'10px 14px', minHeight:44, borderRadius:12, fontSize:12, fontWeight:700, cursor:'pointer', border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.06)', color:'#fff', whiteSpace:'nowrap' }}>← К выбору</button>
-            <div className="tp-ctrack" style={{ flex:1, minWidth:0, display:'flex', alignItems:'center', gap:10 }}>
-              <span className="tp-cicon" data-track={planningTrack as string} style={{ width:40, height:40, borderRadius:12, display:'inline-flex', alignItems:'center', justifyContent:'center', flexShrink:0, background: trainAlpha(TRAIN_ACCENT_VAR, '12'), border:`1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`, color:'#fff' }}><NativeIcon name={PLANNER_MODES.find(x=>x.id===planningTrack)?.icon ?? 'layers'} size={18} /></span>
-              <span style={{ flex:1, minWidth:0, display:'flex', flexDirection:'column', gap:1 }}>
-                <span className="tp-ctitle" style={{ fontSize:13, fontWeight:800, color:'#fff', lineHeight:1.2, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{PLANNER_MODES.find(x=>x.id===planningTrack)?.label ?? 'Конструктор'}</span>
-                <span className="tp-csub" style={{ fontSize:10, fontWeight:600, color:'rgba(255,255,255,0.55)', lineHeight:1.3, whiteSpace:'nowrap', overflow:'hidden', textOverflow:'ellipsis' }}>{PLANNER_MODES.find(x=>x.id===planningTrack)?.hint ?? 'Сборка плана'}</span>
+        {/* ─── PLANNING WINDOW — уровень 2: выбор конструктора — современно, стеклянные карточки ─── */}
+        {page === 'planning' && (
+          <div
+            className="training-planning"
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 101,
+              display: 'flex',
+              flexDirection: 'column',
+              background: `radial-gradient(1100px 520px at 15% -10%, ${trainAlpha(TRAIN_ACCENT_VAR, '14')}, transparent 60%), radial-gradient(900px 460px at 92% 4%, rgba(99,102,241,0.12), transparent 60%), radial-gradient(700px 380px at 60% 100%, rgba(236,72,153,0.08), transparent 60%), #0a0a0a`,
+              overflow: 'auto',
+            }}
+          >
+            <div
+              className="tp-head"
+              style={{
+                position: 'static',
+                top: 0,
+                zIndex: 2,
+                flexShrink: 0,
+                padding: '10px 12px',
+                minHeight: 56,
+                background: 'rgba(10,10,12,0.75)',
+                backdropFilter: 'blur(12px)',
+                WebkitBackdropFilter: 'blur(12px)',
+                borderBottom: '1px solid rgba(255,255,255,0.07)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <button
+                className="tp-back"
+                onClick={() => {
+                  hapticImpact('light');
+                  setPage('hero');
+                  setZone(null);
+                }}
+                style={{
+                  padding: '10px 14px',
+                  minHeight: 44,
+                  borderRadius: 12,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: '1px solid rgba(255,255,255,0.10)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#fff',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ← На главную
+              </button>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div
+                  className="tp-title"
+                  style={{
+                    fontSize: 14,
+                    fontWeight: 800,
+                    color: '#fff',
+                    letterSpacing: -0.2,
+                    lineHeight: 1.2,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 7,
+                  }}
+                >
+                  <span className="tp-title-icon" style={{ display: 'inline-flex', color: TRAIN_ACCENT_VAR }}>
+                    <NativeIcon name="layers" size={14} />
+                  </span>{' '}
+                  Планирование
+                </div>
+                <div
+                  className="tp-sub"
+                  style={{
+                    fontSize: 11,
+                    color: 'rgba(255,255,255,0.60)',
+                    marginTop: 2,
+                    lineHeight: 1.3,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {PLANNER_MODES.length} конструкторов · один клик
+                </div>
+              </div>
+              <span
+                className="tp-step"
+                data-step="2/3"
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: TRAIN_ACCENT_VAR,
+                  background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
+                  border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`,
+                  borderRadius: 20,
+                  padding: '8px 12px',
+                  minHeight: 32,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  whiteSpace: 'nowrap',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                Шаг 2/3
               </span>
             </div>
-            <span className="tp-cstep" style={{ fontSize:11, fontWeight:700, color:TRAIN_ACCENT_VAR, background: trainAlpha(TRAIN_ACCENT_VAR, '12'), border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`, borderRadius:20, padding:'8px 12px', minHeight:32, display:'inline-flex', alignItems:'center', flexShrink:0, fontVariantNumeric:'tabular-nums' }}>3/3</span>
-            <button className="tp-cclose" onClick={() => { hapticImpact('light'); setPage('hero'); setZone(null); }} style={{ padding:'10px 12px', minHeight:44, minWidth:44, borderRadius:12, fontSize:13, fontWeight:700, cursor:'pointer', border:'1px solid rgba(255,255,255,0.10)', background:'transparent', color:'rgba(255,255,255,0.7)' }}>✕</button>
+            <div
+              className="tp-body"
+              style={{
+                padding: '16px 14px calc(var(--nav-height) + env(safe-area-inset-bottom) + 28px)',
+                maxWidth: 760,
+                width: '100%',
+                margin: '0 auto',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 14,
+              }}
+            >
+              <div
+                className="tp-hint"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 10,
+                  padding: '12px 14px',
+                  minHeight: 48,
+                  borderRadius: 14,
+                  background: 'rgba(255,255,255,0.04)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  backdropFilter: 'blur(10px)',
+                }}
+              >
+                <span
+                  className="tp-hint-icon"
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
+                    border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '18')}`,
+                    color: TRAIN_ACCENT_VAR,
+                  }}
+                >
+                  <NativeIcon name="zap" size={16} />
+                </span>
+                <div
+                  className="tp-hint-text"
+                  style={{ fontSize: 12, color: 'rgba(255,255,255,0.72)', lineHeight: 1.5, flex: 1 }}
+                >
+                  Тренировки → <b style={{ color: TRAIN_ACCENT_VAR }}>Планирование</b> → Конструктор ·{' '}
+                  {PLANNER_MODES.length} направлений · один клик до сборки
+                </div>
+                <span
+                  className="tp-hint-count"
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: 'rgba(255,255,255,0.55)',
+                    whiteSpace: 'nowrap',
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {PLANNER_MODES.length} шт
+                </span>
+              </div>
+              <div
+                className="tp-grid"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: 10 }}
+              >
+                {PLANNER_MODES.map((m) => {
+                  const ACC: Record<string, string> = {
+                    pl: '#a78bfa',
+                    bb: TRAIN_ACCENT_VAR,
+                    manual: '#3b82f6',
+                    cardio: '#ef4444',
+                    strength: '#f59e0b',
+                    combat: '#ec4899',
+                    arm: TRAIN_ACCENT_VAR,
+                  };
+                  const accent = ACC[m.id] ?? TRAIN_ACCENT_VAR;
+                  const active = (planningTrack as string) === (m.id as string);
+                  return (
+                    <button
+                      key={m.id}
+                      data-track={m.id}
+                      data-active={active ? 'true' : 'false'}
+                      onClick={() => {
+                        hapticImpact('medium');
+                        openConstructor(m.id as any);
+                      }}
+                      className="tp-card"
+                      style={{
+                        position: 'relative',
+                        display: 'flex',
+                        flexDirection: 'column',
+                        gap: 10,
+                        padding: '16px 14px 14px',
+                        minHeight: 120,
+                        borderRadius: 18,
+                        cursor: 'pointer',
+                        textAlign: 'left',
+                        overflow: 'hidden',
+                        background: active
+                          ? `linear-gradient(135deg, ${trainAlpha(accent, '14')}, rgba(24,24,27,0.82))`
+                          : 'rgba(24,24,27,0.64)',
+                        backdropFilter: 'blur(12px)',
+                        WebkitBackdropFilter: 'blur(12px)',
+                        border: active ? `1px solid ${trainAlpha(accent, '55')}` : '1px solid rgba(255,255,255,0.07)',
+                        borderLeft: `3px solid ${accent}`,
+                        boxShadow: active
+                          ? `0 10px 28px ${trainAlpha(accent, '1E')}, inset 0 1px 0 rgba(255,255,255,0.06)`
+                          : '0 4px 18px rgba(0,0,0,0.22)',
+                        transition: 'all 0.22s ease',
+                        transform: active ? 'translateY(-1px)' : 'none',
+                      }}
+                    >
+                      <div
+                        className="tp-topglow"
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          left: 0,
+                          right: 0,
+                          height: 3,
+                          background: `linear-gradient(90deg, ${accent}, transparent)`,
+                          opacity: active ? 1 : 0.85,
+                        }}
+                      />
+                      <div
+                        className="tp-glow"
+                        style={{
+                          position: 'absolute',
+                          top: -18,
+                          right: -18,
+                          width: 86,
+                          height: 86,
+                          borderRadius: 86,
+                          background: `radial-gradient(circle, ${trainAlpha(accent, '18')}, transparent 70%)`,
+                          pointerEvents: 'none',
+                        }}
+                      />
+                      <div
+                        className="tp-row"
+                        style={{ display: 'flex', alignItems: 'center', gap: 10, position: 'relative' }}
+                      >
+                        <div
+                          className="tp-icon"
+                          style={{
+                            width: 48,
+                            height: 48,
+                            borderRadius: 14,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            flexShrink: 0,
+                            background: `linear-gradient(135deg, ${accent}, ${trainAlpha(accent, 'CC')})`,
+                            color: active ? '#000' : '#fff',
+                            fontWeight: 800,
+                            boxShadow: `0 4px 16px ${trainAlpha(accent, '45')}`,
+                            border: `1px solid ${trainAlpha(accent, '66')}`,
+                          }}
+                        >
+                          <NativeIcon name={m.icon} size={22} />
+                        </div>
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                          <div
+                            className="tp-ttitle"
+                            style={{
+                              fontSize: 14,
+                              fontWeight: 900,
+                              color: active ? accent : '#fff',
+                              lineHeight: 1.2,
+                              letterSpacing: -0.15,
+                            }}
+                          >
+                            {m.label}
+                          </div>
+                          <div
+                            className="tp-meta"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 700,
+                              color: 'rgba(255,255,255,0.52)',
+                              marginTop: 3,
+                              letterSpacing: 0.2,
+                              textTransform: 'uppercase',
+                            }}
+                          >
+                            {m.id === 'pl'
+                              ? 'LMS • ПМ • пик'
+                              : m.id === 'bb'
+                                ? 'Сплиты • MEV/MRV • PED'
+                                : m.id === 'manual'
+                                  ? 'Ручной • с нуля • 29 шаблонов'
+                                  : m.id === 'cardio'
+                                    ? 'Zone2 • HIIT • фазы'
+                                    : m.id === 'strength'
+                                      ? 'ТА • стронг • лог'
+                                      : m.id === 'combat'
+                                        ? 'ММА • бокс • хват'
+                                        : 'Стол • хваты • tendon-cap'}
+                          </div>
+                        </div>
+                        {active && (
+                          <span
+                            className="tp-badge"
+                            style={{
+                              fontSize: 10,
+                              fontWeight: 900,
+                              color: accent,
+                              background: trainAlpha(accent, '14'),
+                              border: `1px solid ${trainAlpha(accent, '33')}`,
+                              borderRadius: 20,
+                              padding: '6px 10px',
+                              minHeight: 28,
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              letterSpacing: 0.3,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            выбран
+                          </span>
+                        )}
+                      </div>
+                      <div
+                        className="tp-desc"
+                        style={{
+                          fontSize: 12,
+                          color: 'rgba(255,255,255,0.70)',
+                          lineHeight: 1.55,
+                          minHeight: 36,
+                          position: 'relative',
+                        }}
+                      >
+                        {m.hint}
+                      </div>
+                      <div
+                        className="tp-openrow"
+                        style={{
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginTop: 2,
+                          position: 'relative',
+                        }}
+                      >
+                        <span
+                          className="tp-openlabel"
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 800,
+                            color: accent,
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: 6,
+                          }}
+                        >
+                          Открыть <span style={{ fontSize: 12 }}>→</span>
+                        </span>
+                        <span
+                          className="tp-chev"
+                          style={{
+                            width: 36,
+                            height: 36,
+                            borderRadius: 12,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            background: active ? accent : 'rgba(255,255,255,0.06)',
+                            color: active ? '#000' : 'rgba(255,255,255,0.55)',
+                            border: `1px solid ${active ? accent : 'rgba(255,255,255,0.08)'}`,
+                            fontSize: 14,
+                            fontWeight: 800,
+                            transition: 'all 0.2s',
+                          }}
+                        >
+                          →
+                        </span>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+              <div
+                className="tp-foot"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  justifyContent: 'center',
+                  fontSize: 11,
+                  color: 'rgba(255,255,255,0.45)',
+                  textAlign: 'center',
+                  padding: '8px 4px',
+                  lineHeight: 1.5,
+                }}
+              >
+                <span
+                  className="tp-dot"
+                  style={{
+                    width: 6,
+                    height: 6,
+                    borderRadius: 6,
+                    background: trainAlpha(TRAIN_ACCENT_VAR, '55'),
+                    boxShadow: `0 0 8px ${trainAlpha(TRAIN_ACCENT_VAR, '45')}`,
+                    flexShrink: 0,
+                  }}
+                />
+                Выбранный конструктор запомнится · Назад — «← На главную», вперёд — клик по карточке
+                <span
+                  className="tp-dot"
+                  style={{ width: 6, height: 6, borderRadius: 6, background: 'rgba(99,102,241,0.45)', flexShrink: 0 }}
+                />
+              </div>
+            </div>
           </div>
-          <div className="tp-cbody" style={{ flex:1, overflow:'auto', padding:'12px', paddingBottom:'calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px)', WebkitOverflowScrolling:'touch' }}>
-            {(planningTrack as string) === 'pl' && <PlannerPlAuto />}
-            {(planningTrack as string) === 'bb' && <PlannerBbAuto />}
-            {(planningTrack as string) === 'manual' && <ProgramManagerPanel />}
-            {(planningTrack as string) === 'cardio' && <CardioConstructor />}
-            {(planningTrack as string) === 'strength' && <StrengthSportConstructor />}
-            {(planningTrack as string) === 'combat' && <CombatConstructor />}
-            {(planningTrack as string) === 'arm' && <ArmAutoConstructor />}
+        )}
+
+        {/* ─── CONSTRUCTOR WINDOW — уровень 3: сам конструктор (новое окно, 100% контента) ─── */}
+        {page === 'constructor' && (
+          <div
+            className="training-constructor"
+            data-track={planningTrack as string}
+            style={{
+              position: 'fixed',
+              inset: 0,
+              zIndex: 102,
+              display: 'flex',
+              flexDirection: 'column',
+              background: '#0a0a0a',
+              overflow: 'hidden',
+            }}
+          >
+            <div
+              className="tp-cbar"
+              style={{
+                flexShrink: 0,
+                padding: '8px 10px',
+                minHeight: 56,
+                background: trainAlpha(TRAIN_ACCENT_VAR, '08'),
+                borderBottom: '1px solid rgba(255,255,255,0.08)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 8,
+              }}
+            >
+              <button
+                className="tp-cback"
+                onClick={() => {
+                  hapticImpact('light');
+                  setPage('planning');
+                }}
+                style={{
+                  padding: '10px 14px',
+                  minHeight: 44,
+                  borderRadius: 12,
+                  fontSize: 12,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  background: 'rgba(255,255,255,0.06)',
+                  color: '#fff',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                ← К выбору
+              </button>
+              <div
+                className="tp-ctrack"
+                style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10 }}
+              >
+                <span
+                  className="tp-cicon"
+                  data-track={planningTrack as string}
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 12,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0,
+                    background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
+                    border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`,
+                    color: '#fff',
+                  }}
+                >
+                  <NativeIcon name={PLANNER_MODES.find((x) => x.id === planningTrack)?.icon ?? 'layers'} size={18} />
+                </span>
+                <span style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 1 }}>
+                  <span
+                    className="tp-ctitle"
+                    style={{
+                      fontSize: 13,
+                      fontWeight: 800,
+                      color: '#fff',
+                      lineHeight: 1.2,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {PLANNER_MODES.find((x) => x.id === planningTrack)?.label ?? 'Конструктор'}
+                  </span>
+                  <span
+                    className="tp-csub"
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 600,
+                      color: 'rgba(255,255,255,0.55)',
+                      lineHeight: 1.3,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {PLANNER_MODES.find((x) => x.id === planningTrack)?.hint ?? 'Сборка плана'}
+                  </span>
+                </span>
+              </div>
+              <span
+                className="tp-cstep"
+                style={{
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: TRAIN_ACCENT_VAR,
+                  background: trainAlpha(TRAIN_ACCENT_VAR, '12'),
+                  border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '22')}`,
+                  borderRadius: 20,
+                  padding: '8px 12px',
+                  minHeight: 32,
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  flexShrink: 0,
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                3/3
+              </span>
+              <button
+                className="tp-cclose"
+                onClick={() => {
+                  hapticImpact('light');
+                  setPage('hero');
+                  setZone(null);
+                }}
+                style={{
+                  padding: '10px 12px',
+                  minHeight: 44,
+                  minWidth: 44,
+                  borderRadius: 12,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  cursor: 'pointer',
+                  border: '1px solid rgba(255,255,255,0.10)',
+                  background: 'transparent',
+                  color: 'rgba(255,255,255,0.7)',
+                }}
+              >
+                ✕
+              </button>
+            </div>
+            <div
+              className="tp-cbody"
+              style={{
+                flex: 1,
+                overflow: 'auto',
+                padding: '12px',
+                paddingBottom: 'calc(var(--nav-height) + env(safe-area-inset-bottom) + 16px)',
+                WebkitOverflowScrolling: 'touch',
+              }}
+            >
+              {(planningTrack as string) === 'pl' && <PlannerPlAuto />}
+              {(planningTrack as string) === 'bb' && <PlannerBbAuto />}
+              {(planningTrack as string) === 'manual' && <ProgramManagerPanel />}
+              {(planningTrack as string) === 'cardio' && <CardioConstructor />}
+              {(planningTrack as string) === 'strength' && <StrengthSportConstructor />}
+              {(planningTrack as string) === 'combat' && <CombatConstructor />}
+              {(planningTrack as string) === 'arm' && <ArmAutoConstructor />}
+            </div>
           </div>
-        </div>
-      )}
+        )}
 
-      {/* ─── TAB VIEW HEADER — ультракомпактный ─── */}
-      {page === 'tabs' && (
-        <div className="training-tabs-head tp-tabs-head" style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 10px', flexShrink: 0, borderBottom: '1px solid rgba(255,255,255,0.06)', minHeight: 56 }}>
-          <button className="tp-tabs-back" onClick={() => { setPage('hero'); setZone(null); }} style={{
-            padding: '10px 14px', minHeight: 44, borderRadius: 12, cursor: 'pointer', fontSize: 12,
-            color: '#fff', border: '1px solid rgba(255,255,255,0.10)', background: 'rgba(255,255,255,0.06)',
-            display: 'flex', alignItems: 'center', gap: 6,
-            fontWeight: 700, whiteSpace: 'nowrap',
-          }}>← На главную</button>
-          {zone && (
-            <span className="tp-tabs-zone" style={{ fontSize: 12, fontWeight: 800, color: ZONES[zone].color, marginLeft: 2, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{ZONES[zone].title}</span>
-          )}
-        </div>
-      )}
+        {/* ─── TAB VIEW HEADER — ультракомпактный ─── */}
+        {page === 'tabs' && (
+          <div
+            className="training-tabs-head tp-tabs-head"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              padding: '8px 10px',
+              flexShrink: 0,
+              borderBottom: '1px solid rgba(255,255,255,0.06)',
+              minHeight: 56,
+            }}
+          >
+            <button
+              className="tp-tabs-back"
+              onClick={() => {
+                setPage('hero');
+                setZone(null);
+              }}
+              style={{
+                padding: '10px 14px',
+                minHeight: 44,
+                borderRadius: 12,
+                cursor: 'pointer',
+                fontSize: 12,
+                color: '#fff',
+                border: '1px solid rgba(255,255,255,0.10)',
+                background: 'rgba(255,255,255,0.06)',
+                display: 'flex',
+                alignItems: 'center',
+                gap: 6,
+                fontWeight: 700,
+                whiteSpace: 'nowrap',
+              }}
+            >
+              ← На главную
+            </button>
+            {zone && (
+              <span
+                className="tp-tabs-zone"
+                style={{
+                  fontSize: 12,
+                  fontWeight: 800,
+                  color: ZONES[zone].color,
+                  marginLeft: 2,
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
+                {ZONES[zone].title}
+              </span>
+            )}
+          </div>
+        )}
 
-      {page === 'tabs' && (
-      <div className="tp-tabs-body" style={{ padding: '0 4px' }}>
-      {zone && (
-        <h2 className="tp-tabs-title" style={{ margin: '0 0 6px', fontSize: 14, color: ZONES[zone].color, wordBreak:'break-word' }}>{ZONES[zone].title}</h2>
-      )}
+        {page === 'tabs' && (
+          <div className="tp-tabs-body" style={{ padding: '0 4px' }}>
+            {zone && (
+              <h2
+                className="tp-tabs-title"
+                style={{ margin: '0 0 6px', fontSize: 14, color: ZONES[zone].color, wordBreak: 'break-word' }}
+              >
+                {ZONES[zone].title}
+              </h2>
+            )}
 
-      {zone && zone !== 'planner' && (() => {
-        const cats = ZONES[zone].categories;
-        if (cats) {
-          return (
-            <div className="tp-tabs-cats" style={{ marginBottom: 10, display:'flex', flexDirection:'column', gap:8 }}>
-              {cats.map(cat => (
-                <div key={cat.label} className="training-subnav-card tp-tabs-cat" style={{ background:'rgba(24,24,27,0.42)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)' as any, borderRadius:14, padding:'10px 12px' }}>
-                  <div className="tp-tabs-catlabel" style={{ fontSize: 11, fontWeight: 800, color: '#fff', marginBottom:8, display:'flex', alignItems:'center', gap:8, letterSpacing:0.3, textTransform:'uppercase' as any }}><span className="tp-tabs-caticon" style={{ width:28, height:28, borderRadius:9, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.08)', color:'#fff' }}><NativeIcon name={cat.icon} size={13} /></span> {cat.label}</div>
-                  <div className="training-subnav" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                    {cat.tabs.map(k => (
-                      <button key={k} onClick={() => { hapticImpact('light'); goTab(k); }} data-active={tab === k ? 'true' : 'false'} className="tp-tabs-pill" style={{
-                        padding: '10px 14px', minHeight: 44, borderRadius: 13, fontSize: 12, fontWeight: 700,
-                        background: tab === k ? 'linear-gradient(135deg, var(--accent), #00c853)' : 'rgba(255,255,255,0.04)',
-                        color: tab === k ? '#000' : '#fff', border: tab === k ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)', cursor: 'pointer',
-                        transition: 'all 0.2s', whiteSpace: 'normal', wordBreak: 'break-word', boxShadow: tab === k ? `0 2px 8px ${trainAlpha(TRAIN_ACCENT_VAR, '25')}` : 'none',
-                      }}>{TAB_LABELS[k]}</button>
+            {zone &&
+              zone !== 'planner' &&
+              (() => {
+                const cats = ZONES[zone].categories;
+                if (cats) {
+                  return (
+                    <div
+                      className="tp-tabs-cats"
+                      style={{ marginBottom: 10, display: 'flex', flexDirection: 'column', gap: 8 }}
+                    >
+                      {cats.map((cat) => (
+                        <div
+                          key={cat.label}
+                          className="training-subnav-card tp-tabs-cat"
+                          style={{
+                            background: 'rgba(24,24,27,0.42)',
+                            border: '1px solid rgba(255,255,255,0.07)',
+                            backdropFilter: 'blur(12px)' as any,
+                            borderRadius: 14,
+                            padding: '10px 12px',
+                          }}
+                        >
+                          <div
+                            className="tp-tabs-catlabel"
+                            style={{
+                              fontSize: 11,
+                              fontWeight: 800,
+                              color: '#fff',
+                              marginBottom: 8,
+                              display: 'flex',
+                              alignItems: 'center',
+                              gap: 8,
+                              letterSpacing: 0.3,
+                              textTransform: 'uppercase' as any,
+                            }}
+                          >
+                            <span
+                              className="tp-tabs-caticon"
+                              style={{
+                                width: 28,
+                                height: 28,
+                                borderRadius: 9,
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                background: 'rgba(255,255,255,0.06)',
+                                border: '1px solid rgba(255,255,255,0.08)',
+                                color: '#fff',
+                              }}
+                            >
+                              <NativeIcon name={cat.icon} size={13} />
+                            </span>{' '}
+                            {cat.label}
+                          </div>
+                          <div className="training-subnav" style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                            {cat.tabs.map((k) => (
+                              <button
+                                key={k}
+                                onClick={() => {
+                                  hapticImpact('light');
+                                  goTab(k);
+                                }}
+                                data-active={tab === k ? 'true' : 'false'}
+                                className="tp-tabs-pill"
+                                style={{
+                                  padding: '10px 14px',
+                                  minHeight: 44,
+                                  borderRadius: 13,
+                                  fontSize: 12,
+                                  fontWeight: 700,
+                                  background:
+                                    tab === k
+                                      ? 'linear-gradient(135deg, var(--accent), #00c853)'
+                                      : 'rgba(255,255,255,0.04)',
+                                  color: tab === k ? '#000' : '#fff',
+                                  border: tab === k ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
+                                  cursor: 'pointer',
+                                  transition: 'all 0.2s',
+                                  whiteSpace: 'normal',
+                                  wordBreak: 'break-word',
+                                  boxShadow: tab === k ? `0 2px 8px ${trainAlpha(TRAIN_ACCENT_VAR, '25')}` : 'none',
+                                }}
+                              >
+                                {TAB_LABELS[k]}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  );
+                }
+                return (
+                  <div
+                    className="training-subnav training-subnav-card tp-tabs-flat"
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      marginBottom: 10,
+                      flexWrap: 'wrap',
+                      background: 'rgba(24,24,27,0.42)',
+                      border: '1px solid rgba(255,255,255,0.07)',
+                      backdropFilter: 'blur(12px)' as any,
+                      borderRadius: 14,
+                      padding: '10px 12px',
+                    }}
+                  >
+                    {ZONES[zone].tabs.map((k) => (
+                      <button
+                        key={k}
+                        onClick={() => {
+                          hapticImpact('light');
+                          goTab(k);
+                        }}
+                        data-active={tab === k ? 'true' : 'false'}
+                        className="tp-tabs-pill"
+                        style={{
+                          padding: '10px 14px',
+                          minHeight: 44,
+                          borderRadius: 13,
+                          fontSize: 12,
+                          fontWeight: 700,
+                          background:
+                            tab === k ? 'linear-gradient(135deg, var(--accent), #00c853)' : 'rgba(255,255,255,0.04)',
+                          color: tab === k ? '#000' : '#fff',
+                          border: tab === k ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)',
+                          cursor: 'pointer',
+                          transition: 'all 0.2s',
+                          whiteSpace: 'normal',
+                          wordBreak: 'break-word',
+                          boxShadow: tab === k ? `0 2px 8px ${trainAlpha(TRAIN_ACCENT_VAR, '25')}` : 'none',
+                        }}
+                      >
+                        {TAB_LABELS[k]}
+                      </button>
                     ))}
                   </div>
-                </div>
-              ))}
-            </div>
-          );
-        }
-        return (
-          <div className="training-subnav training-subnav-card tp-tabs-flat" style={{ display: 'flex', gap: 8, marginBottom: 10, flexWrap: 'wrap', background:'rgba(24,24,27,0.42)', border:'1px solid rgba(255,255,255,0.07)', backdropFilter:'blur(12px)' as any, borderRadius:14, padding:'10px 12px' }}>
-            {ZONES[zone].tabs.map(k => (
-              <button key={k} onClick={() => { hapticImpact('light'); goTab(k); }} data-active={tab === k ? 'true' : 'false'} className="tp-tabs-pill" style={{
-                padding: '10px 14px', minHeight: 44, borderRadius: 13, fontSize: 12, fontWeight: 700,
-                background: tab === k ? 'linear-gradient(135deg, var(--accent), #00c853)' : 'rgba(255,255,255,0.04)',
-                color: tab === k ? '#000' : '#fff', border: tab === k ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.08)', cursor: 'pointer',
-                transition: 'all 0.2s', whiteSpace: 'normal', wordBreak: 'break-word', boxShadow: tab === k ? `0 2px 8px ${trainAlpha(TRAIN_ACCENT_VAR, '25')}` : 'none',
-              }}>{TAB_LABELS[k]}</button>
-            ))}
-          </div>
-        );
-      })()}
+                );
+              })()}
 
-      {/* Readiness card — only on training tabs, compact for mobile */}
-      {readiness && zone === 'training' && (
-        <div className="card tp-readiness" style={{ marginBottom: 6, padding: '12px 14px', borderRadius: 16 }}>
-          <div className="tp-readiness-head" role="button" tabIndex={0} data-act="readiness-toggle"
-            aria-expanded={readinessOpen} aria-label="Готовность к тренировке: подробности"
-            onClick={() => setReadinessOpen(v => !v)}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setReadinessOpen(v => !v); } }}
-            style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: readinessOpen ? 8 : 0, cursor: 'pointer' }}>
-            <h4 style={{ margin: 0, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}><NativeIcon name="chart" size={13} /> Готовность к тренировке</h4>
-            <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              <span className="tp-readiness-val" style={{ fontSize: 13, color: readiness.recovery >= 70 ? '#22c55e' : readiness.recovery >= 40 ? '#eab308' : '#ef4444', fontWeight: 800, fontVariantNumeric: 'tabular-nums' }}>
-                {Math.round(readiness.recovery)}%
-              </span>
-              <span style={{ fontSize: 10, opacity: 0.7 }}>{readinessOpen ? '▲' : '▼'}</span>
-            </span>
-          </div>
-          <div data-pl="readiness-body" style={{ display: readinessOpen ? 'block' : 'none' }}>
-          <div className="tp-readiness-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-            {[
-              { label: 'Восст.', value: readiness.recovery, color: readiness.recovery >= 70 ? '#22c55e' : '#eab308' },
-              { label: 'Питание', value: readiness.nutrition ?? 50, color: (readiness.nutrition ?? 50) >= 70 ? '#22c55e' : '#eab308' },
-              { label: 'Сон', value: readiness.sleep ?? 50, color: (readiness.sleep ?? 50) >= 70 ? '#22c55e' : '#eab308' },
-              { label: 'Поддержка', value: readiness.support ?? 50, color: (readiness.support ?? 50) >= 70 ? '#22c55e' : '#eab308' },
-              { label: 'Усталость', value: 100 - (readiness.fatigue ?? 50), color: (readiness.fatigue ?? 50) < 40 ? '#22c55e' : '#ef4444' },
-            ].map(item => (
-              <div key={item.label} className="tp-readiness-row" style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ fontSize: 12, color: '#fff', minWidth: 52, whiteSpace:'normal' }}>{item.label}</span>
-                <div style={{ flex: 1, background: 'rgba(255,255,255,0.04)', borderRadius: 4, height: 6, overflow: 'hidden' }}>
-                  <div style={{ width: `${Math.min(100, Math.max(0, item.value))}%`, height: '100%', background: item.color, borderRadius: 4 }} />
+            {/* Readiness card — only on training tabs, compact for mobile */}
+            {readiness && zone === 'training' && (
+              <div className="card tp-readiness" style={{ marginBottom: 6, padding: '12px 14px', borderRadius: 16 }}>
+                <div
+                  className="tp-readiness-head"
+                  role="button"
+                  tabIndex={0}
+                  data-act="readiness-toggle"
+                  aria-expanded={readinessOpen}
+                  aria-label="Готовность к тренировке: подробности"
+                  onClick={() => setReadinessOpen((v) => !v)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setReadinessOpen((v) => !v);
+                    }
+                  }}
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 8,
+                    marginBottom: readinessOpen ? 8 : 0,
+                    cursor: 'pointer',
+                  }}
+                >
+                  <h4 style={{ margin: 0, fontSize: 13, display: 'flex', alignItems: 'center', gap: 8 }}>
+                    <NativeIcon name="chart" size={13} /> Готовность к тренировке
+                  </h4>
+                  <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+                    <span
+                      className="tp-readiness-val"
+                      style={{
+                        fontSize: 13,
+                        color: readiness.recovery >= 70 ? '#22c55e' : readiness.recovery >= 40 ? '#eab308' : '#ef4444',
+                        fontWeight: 800,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {Math.round(readiness.recovery)}%
+                    </span>
+                    <span style={{ fontSize: 10, opacity: 0.7 }}>{readinessOpen ? '▲' : '▼'}</span>
+                  </span>
                 </div>
-                <span style={{ fontSize: 12, fontWeight: 700, color: item.color, minWidth: 40, textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{Math.round(item.value)}%</span>
+                <div data-pl="readiness-body" style={{ display: readinessOpen ? 'block' : 'none' }}>
+                  <div
+                    className="tp-readiness-grid"
+                    style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}
+                  >
+                    {[
+                      {
+                        label: 'Восст.',
+                        value: readiness.recovery,
+                        color: readiness.recovery >= 70 ? '#22c55e' : '#eab308',
+                      },
+                      {
+                        label: 'Питание',
+                        value: readiness.nutrition ?? 50,
+                        color: (readiness.nutrition ?? 50) >= 70 ? '#22c55e' : '#eab308',
+                      },
+                      {
+                        label: 'Сон',
+                        value: readiness.sleep ?? 50,
+                        color: (readiness.sleep ?? 50) >= 70 ? '#22c55e' : '#eab308',
+                      },
+                      {
+                        label: 'Поддержка',
+                        value: readiness.support ?? 50,
+                        color: (readiness.support ?? 50) >= 70 ? '#22c55e' : '#eab308',
+                      },
+                      {
+                        label: 'Усталость',
+                        value: 100 - (readiness.fatigue ?? 50),
+                        color: (readiness.fatigue ?? 50) < 40 ? '#22c55e' : '#ef4444',
+                      },
+                    ].map((item) => (
+                      <div
+                        key={item.label}
+                        className="tp-readiness-row"
+                        style={{ display: 'flex', alignItems: 'center', gap: 8 }}
+                      >
+                        <span style={{ fontSize: 12, color: '#fff', minWidth: 52, whiteSpace: 'normal' }}>
+                          {item.label}
+                        </span>
+                        <div
+                          style={{
+                            flex: 1,
+                            background: 'rgba(255,255,255,0.04)',
+                            borderRadius: 4,
+                            height: 6,
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: `${Math.min(100, Math.max(0, item.value))}%`,
+                              height: '100%',
+                              background: item.color,
+                              borderRadius: 4,
+                            }}
+                          />
+                        </div>
+                        <span
+                          style={{
+                            fontSize: 12,
+                            fontWeight: 700,
+                            color: item.color,
+                            minWidth: 40,
+                            textAlign: 'right',
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          {Math.round(item.value)}%
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                  {(() => {
+                    const srpe = loadSRPESessions();
+                    if (srpe.length < 2) return null;
+                    const acwr = acuteChronicRatio(toDailyLoads(srpe));
+                    const zoneColor =
+                      acwr.ratio > 1.5
+                        ? '#ef4444'
+                        : acwr.ratio > 1.3
+                          ? '#eab308'
+                          : acwr.ratio < 0.8
+                            ? '#3b82f6'
+                            : '#22c55e';
+                    const zoneLabel =
+                      acwr.ratio > 1.5
+                        ? 'опасно'
+                        : acwr.ratio > 1.3
+                          ? 'осторожно'
+                          : acwr.ratio < 0.8
+                            ? 'недотрен'
+                            : 'оптимум';
+                    return (
+                      <div
+                        className="tp-readiness-acwr"
+                        style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}
+                      >
+                        <span style={{ color: '#fff', minWidth: 52 }}>Нагрузка</span>
+                        <div
+                          style={{
+                            flex: 1,
+                            background: 'rgba(255,255,255,0.04)',
+                            borderRadius: 4,
+                            height: 6,
+                            overflow: 'hidden',
+                          }}
+                        >
+                          <div
+                            style={{
+                              width: Math.min(100, acwr.ratio * 50) + '%',
+                              height: '100%',
+                              background: zoneColor,
+                              borderRadius: 4,
+                            }}
+                          />
+                        </div>
+                        <span
+                          style={{
+                            fontWeight: 800,
+                            color: zoneColor,
+                            minWidth: 50,
+                            textAlign: 'right',
+                            fontSize: 12,
+                            fontVariantNumeric: 'tabular-nums',
+                          }}
+                        >
+                          ACWR {acwr.ratio.toFixed(2)} · {zoneLabel}
+                        </span>
+                      </div>
+                    );
+                  })()}
+                </div>
               </div>
-            ))}
-          </div>
-          {(() => { const srpe = loadSRPESessions(); if (srpe.length < 2) return null; const acwr = acuteChronicRatio(toDailyLoads(srpe)); const zoneColor = acwr.ratio > 1.5 ? '#ef4444' : acwr.ratio > 1.3 ? '#eab308' : acwr.ratio < 0.8 ? '#3b82f6' : '#22c55e'; const zoneLabel = acwr.ratio > 1.5 ? 'опасно' : acwr.ratio > 1.3 ? 'осторожно' : acwr.ratio < 0.8 ? 'недотрен' : 'оптимум'; return <div className="tp-readiness-acwr" style={{ marginTop: 8, display: 'flex', alignItems: 'center', gap: 8, fontSize: 12 }}><span style={{ color: '#fff', minWidth: 52 }}>Нагрузка</span><div style={{ flex: 1, background: 'rgba(255,255,255,0.04)', borderRadius: 4, height: 6, overflow: 'hidden' }}><div style={{ width: Math.min(100, acwr.ratio * 50) + '%', height: '100%', background: zoneColor, borderRadius: 4 }} /></div><span style={{ fontWeight: 800, color: zoneColor, minWidth: 50, textAlign: 'right', fontSize:12, fontVariantNumeric: 'tabular-nums' }}>ACWR {acwr.ratio.toFixed(2)} · {zoneLabel}</span></div>; })()}
-          </div>
-        </div>
-      )}
+            )}
 
-      {/* Training Score Card перенесён в подвкладку Восстановление тренировочного блока */}
+            {/* Training Score Card перенесён в подвкладку Восстановление тренировочного блока */}
 
-      {/* ═══════════ PLAN TAB ═══════════ */}
-      
-      {/* ═══════════ ПЛАНИРОВЩИК (зона) — fallback для старых ссылок tabs: ведёт в новые окна ── */}
-      {zone === 'planner' && (
-        <InfoErrorBoundary label="Планировщик">
-          <div className="tp-fallback" style={{ display:'flex', flexDirection:'column', gap:12, padding:'16px', borderRadius:18, background: trainAlpha(TRAIN_ACCENT_VAR, '06'), border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '18')}` }}>
-            <div className="tp-fallback-title" style={{ fontSize:14, fontWeight:800, color: TRAIN_ACCENT_VAR, display: 'flex', alignItems: 'center', gap: 8 }}><NativeIcon name="layers" size={16} /> Планировщик теперь в отдельных окнах</div>
-            <div className="tp-fallback-text" style={{ fontSize:12, color:'rgba(255,255,255,0.75)', lineHeight:1.55 }}>Структура: <b style={{ color:'#fff' }}>Тренировки</b> → <b style={{ color: TRAIN_ACCENT_VAR }}>Планирование</b> (выбор конструктора) → <b style={{ color:'#fff' }}>Конструктор</b> (контент). Каждый шаг открывается в новом окне, весь контент сохранён без упрощений.</div>
-            <div style={{ display:'flex', gap:8, flexWrap:'wrap' }}>
-              <button className="tp-fallback-go" onClick={() => { hapticImpact('medium'); setPage('planning'); }} style={{ padding:'10px 14px', minHeight:48, borderRadius:14, fontSize:13, fontWeight:800, cursor:'pointer', background:`linear-gradient(135deg, ${TRAIN_ACCENT_VAR}, var(--accent-2, #00c853))`, color:'var(--accent-contrast, #06281c)', border:'none' }}>К выбору конструктора →</button>
-              <button className="tp-fallback-open" onClick={() => { hapticImpact('medium'); openConstructor(planningTrack); }} style={{ padding:'10px 14px', minHeight:48, borderRadius:14, fontSize:13, fontWeight:700, cursor:'pointer', background:'rgba(255,255,255,0.06)', color:'#fff', border:'1px solid rgba(255,255,255,0.12)' }}>Открыть {PLANNER_MODES.find(m=>m.id===planningTrack)?.label ?? 'конструктор'} →</button>
-            </div>
-          </div>
-        </InfoErrorBoundary>
-      )}
+            {/* ═══════════ PLAN TAB ═══════════ */}
 
-      {/* ═══════════ Тренировка / выполнение (зона) ═══════════ */}
-      {zone === 'training' && (tab === 'runtime' || tab === 'timers') && (
-        <ExecutionZone
-          tab={tab}
-          goal={goal} level={level} recovery={recovery}
-          trainingOutput={trainingOutput} macrocycle={macrocycle}
-          selectedWeek={selectedWeek} currentMicrocycle={currentMicrocycle}
-          runtimeDay={runtimeDay} setRuntimeDay={setRuntimeDay}
-          runtimeExIdx={runtimeExIdx} setRuntimeExIdx={setRuntimeExIdx}
-          runtimeLogs={runtimeLogs} setRuntimeLogs={setRuntimeLogs}
-          runtimeStarted={runtimeStarted} setRuntimeStarted={setRuntimeStarted}
-          plRuntime={plRuntime} plRunOpen={plRunOpen} setPlRunOpen={setPlRunOpen}
-          runtimeSetW={runtimeSetW} setRuntimeSetW={setRuntimeSetW}
-          runtimeSetR={runtimeSetR} setRuntimeSetR={setRuntimeSetR}
-          runtimeSetRP={runtimeSetRP} setRuntimeSetRP={setRuntimeSetRP}
-          runtimeSetRI={runtimeSetRI} setRuntimeSetRI={setRuntimeSetRI}
-            diary={diary} onRefresh={loadDiaryStats}
-            onGoToTimers={(settings) => { setTab('timers'); }}
-          />
-      )}
+            {/* ═══════════ ПЛАНИРОВЩИК (зона) — fallback для старых ссылок tabs: ведёт в новые окна ── */}
+            {zone === 'planner' && (
+              <InfoErrorBoundary label="Планировщик">
+                <div
+                  className="tp-fallback"
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 12,
+                    padding: '16px',
+                    borderRadius: 18,
+                    background: trainAlpha(TRAIN_ACCENT_VAR, '06'),
+                    border: `1px solid ${trainAlpha(TRAIN_ACCENT_VAR, '18')}`,
+                  }}
+                >
+                  <div
+                    className="tp-fallback-title"
+                    style={{
+                      fontSize: 14,
+                      fontWeight: 800,
+                      color: TRAIN_ACCENT_VAR,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 8,
+                    }}
+                  >
+                    <NativeIcon name="layers" size={16} /> Планировщик теперь в отдельных окнах
+                  </div>
+                  <div
+                    className="tp-fallback-text"
+                    style={{ fontSize: 12, color: 'rgba(255,255,255,0.75)', lineHeight: 1.55 }}
+                  >
+                    Структура: <b style={{ color: '#fff' }}>Тренировки</b> →{' '}
+                    <b style={{ color: TRAIN_ACCENT_VAR }}>Планирование</b> (выбор конструктора) →{' '}
+                    <b style={{ color: '#fff' }}>Конструктор</b> (контент). Каждый шаг открывается в новом окне, весь
+                    контент сохранён без упрощений.
+                  </div>
+                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                    <button
+                      className="tp-fallback-go"
+                      onClick={() => {
+                        hapticImpact('medium');
+                        setPage('planning');
+                      }}
+                      style={{
+                        padding: '10px 14px',
+                        minHeight: 48,
+                        borderRadius: 14,
+                        fontSize: 13,
+                        fontWeight: 800,
+                        cursor: 'pointer',
+                        background: `linear-gradient(135deg, ${TRAIN_ACCENT_VAR}, var(--accent-2, #00c853))`,
+                        color: 'var(--accent-contrast, #06281c)',
+                        border: 'none',
+                      }}
+                    >
+                      К выбору конструктора →
+                    </button>
+                    <button
+                      className="tp-fallback-open"
+                      onClick={() => {
+                        hapticImpact('medium');
+                        openConstructor(planningTrack);
+                      }}
+                      style={{
+                        padding: '10px 14px',
+                        minHeight: 48,
+                        borderRadius: 14,
+                        fontSize: 13,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                        background: 'rgba(255,255,255,0.06)',
+                        color: '#fff',
+                        border: '1px solid rgba(255,255,255,0.12)',
+                      }}
+                    >
+                      Открыть {PLANNER_MODES.find((m) => m.id === planningTrack)?.label ?? 'конструктор'} →
+                    </button>
+                  </div>
+                </div>
+              </InfoErrorBoundary>
+            )}
 
-      {/* ═══════════ Библиотека (зона) ═══════════ */}
-      {zone === 'library' && (tab === 'library' || tab === 'programs' || tab === 'methods' || tab === 'peaking' || tab === 'calc_taper' || tab === 'exercises') && (
-        <LibraryZone
-          tab={tab}
-          linked={linked} trainingOutput={trainingOutput} diaryStats={diaryStats} historyWorkouts={historyWorkouts}
-          goal={goal} level={level} daysPerWeek={daysPerWeek} recovery={recovery} fatigue={fatigue}
-          appliedMethods={appliedMethods} setAppliedMethods={setAppliedMethods}
-          applyMethodComposition={applyMethodComposition} goPlannerManual={goPlannerManual}
-          selectedProgram={selectedProgram} setSelectedProgram={setSelectedProgram}
-          customExercises={customExercises} setCustomExercises={setCustomExercises}
-          mesoLength={mesoLength}
-          onLoadToConstructor={() => goPlannerManual()}
-        />
-      )}
+            {/* ═══════════ Тренировка / выполнение (зона) ═══════════ */}
+            {zone === 'training' && (tab === 'runtime' || tab === 'timers') && (
+              <ExecutionZone
+                tab={tab}
+                goal={goal}
+                level={level}
+                recovery={recovery}
+                trainingOutput={trainingOutput}
+                macrocycle={macrocycle}
+                selectedWeek={selectedWeek}
+                currentMicrocycle={currentMicrocycle}
+                runtimeDay={runtimeDay}
+                setRuntimeDay={setRuntimeDay}
+                runtimeExIdx={runtimeExIdx}
+                setRuntimeExIdx={setRuntimeExIdx}
+                runtimeLogs={runtimeLogs}
+                setRuntimeLogs={setRuntimeLogs}
+                runtimeStarted={runtimeStarted}
+                setRuntimeStarted={setRuntimeStarted}
+                plRuntime={plRuntime}
+                plRunOpen={plRunOpen}
+                setPlRunOpen={setPlRunOpen}
+                runtimeSetW={runtimeSetW}
+                setRuntimeSetW={setRuntimeSetW}
+                runtimeSetR={runtimeSetR}
+                setRuntimeSetR={setRuntimeSetR}
+                runtimeSetRP={runtimeSetRP}
+                setRuntimeSetRP={setRuntimeSetRP}
+                runtimeSetRI={runtimeSetRI}
+                setRuntimeSetRI={setRuntimeSetRI}
+                diary={diary}
+                onRefresh={loadDiaryStats}
+                onGoToTimers={(settings) => {
+                  setTab('timers');
+                }}
+              />
+            )}
 
-      {/* ═══════════ CALCULATORS TAB (also serves programcalc) ═══════════ */}
+            {/* ═══════════ Библиотека (зона) ═══════════ */}
+            {zone === 'library' &&
+              (tab === 'library' ||
+                tab === 'programs' ||
+                tab === 'methods' ||
+                tab === 'peaking' ||
+                tab === 'calc_taper' ||
+                tab === 'exercises') && (
+                <LibraryZone
+                  tab={tab}
+                  linked={linked}
+                  trainingOutput={trainingOutput}
+                  diaryStats={diaryStats}
+                  historyWorkouts={historyWorkouts}
+                  goal={goal}
+                  level={level}
+                  daysPerWeek={daysPerWeek}
+                  recovery={recovery}
+                  fatigue={fatigue}
+                  appliedMethods={appliedMethods}
+                  setAppliedMethods={setAppliedMethods}
+                  applyMethodComposition={applyMethodComposition}
+                  goPlannerManual={goPlannerManual}
+                  selectedProgram={selectedProgram}
+                  setSelectedProgram={setSelectedProgram}
+                  customExercises={customExercises}
+                  setCustomExercises={setCustomExercises}
+                  mesoLength={mesoLength}
+                  onLoadToConstructor={() => goPlannerManual()}
+                />
+              )}
+
+            {/* ═══════════ CALCULATORS TAB (also serves programcalc) ═══════════ */}
 
             {/* ═══════════ DIARY AND ANALYTICS TAB (объединённый дневник+аналитика+прогресс+визуализация+отчёты) ═══════════ */}
-      {/* ═══════════ Дневник и аналитика (зона) ═══════════ */}
-      {zone === 'diary' && (tab === 'diary' || tab === 'history' || tab === 'analytics' || tab === 'analytics_lite' || tab === 'progress' || tab === 'calendar' || tab === 'checkin' || tab === 'mmc_tracking' || tab === 'mindset' || tab === 'mobility' || tab === 'warmup' || tab === 'cooldown' || tab === 'reports' || tab === 'mytraining' || tab === 'rituals' || tab === 'tools') && (
-        <DiaryAnalyticsZone
-          tab={tab}
-          initialDiaryMode={initialSubTab === 'diary' ? 'diary' : undefined}
-          diary={diary} diaryStats={diaryStats} diaryProgress={diaryProgress}
-          historyWorkouts={historyWorkouts} macrocycle={macrocycle} selectedWeek={selectedWeek}
-          level={level} onRefresh={loadDiaryStats} trainingOutput={trainingOutput}
-          goal={goal} daysPerWeek={daysPerWeek} splitType={splitType}
-          periodizationType={periodizationType} mesoLength={mesoLength}
-          tprofile={tprofile} linked={linked}
-          onTabChange={setTab}
-          onGoWorkout={() => {
-            // Старт из дневника — тем же событием, что виджеты: обработчик выше сам
-            // решит, открыть карточку плана ПЛ/ББ или выбор дня. Раньше здесь ставился
-            // только runtimeStarted, и при наличии he_pl_runtime человек попадал на
-            // свёрнутую карточку — «кнопка не работает».
-            try { window.dispatchEvent(new Event('he-workout-open')); } catch { /* ignore */ }
-          }}
-        />
-      )}
+            {/* ═══════════ Дневник и аналитика (зона) ═══════════ */}
+            {zone === 'diary' &&
+              (tab === 'diary' ||
+                tab === 'history' ||
+                tab === 'analytics' ||
+                tab === 'analytics_lite' ||
+                tab === 'progress' ||
+                tab === 'calendar' ||
+                tab === 'checkin' ||
+                tab === 'mmc_tracking' ||
+                tab === 'mindset' ||
+                tab === 'mobility' ||
+                tab === 'warmup' ||
+                tab === 'cooldown' ||
+                tab === 'reports' ||
+                tab === 'mytraining' ||
+                tab === 'rituals' ||
+                tab === 'tools') && (
+                <DiaryAnalyticsZone
+                  tab={tab}
+                  initialDiaryMode={initialSubTab === 'diary' ? 'diary' : undefined}
+                  diary={diary}
+                  diaryStats={diaryStats}
+                  diaryProgress={diaryProgress}
+                  historyWorkouts={historyWorkouts}
+                  macrocycle={macrocycle}
+                  selectedWeek={selectedWeek}
+                  level={level}
+                  onRefresh={loadDiaryStats}
+                  trainingOutput={trainingOutput}
+                  goal={goal}
+                  daysPerWeek={daysPerWeek}
+                  splitType={splitType}
+                  periodizationType={periodizationType}
+                  mesoLength={mesoLength}
+                  tprofile={tprofile}
+                  linked={linked}
+                  onTabChange={setTab}
+                  onGoWorkout={() => {
+                    // Старт из дневника — тем же событием, что виджеты: обработчик выше сам
+                    // решит, открыть карточку плана ПЛ/ББ или выбор дня. Раньше здесь ставился
+                    // только runtimeStarted, и при наличии he_pl_runtime человек попадал на
+                    // свёрнутую карточку — «кнопка не работает».
+                    try {
+                      window.dispatchEvent(new Event('he-workout-open'));
+                    } catch {
+                      /* ignore */
+                    }
+                  }}
+                />
+              )}
 
+            {/* ═══════════ ⚡ ИНТЕЛЛЕКТ ТРЕНИРОВКИ (дашборд вместо пилюль) ═══════════ */}
+            {zone === 'calculators' &&
+              (() => {
+                const CALC_TABS = new Set([
+                  'intelligence_hub',
+                  'strength_analysis',
+                  'joints_ortho',
+                  'quality_hub',
+                  'diagnostics_hub',
+                  'arm_diagnostics_hub',
+                  'arm_lifting_diagnostics',
+                  'wl_diagnostics_hub',
+                  'strongman_diagnostics_hub',
+                  'bb_diagnostics_hub',
+                  'periodization_taper_hub',
+                  'exercise_lab',
+                  'volume_hub',
+                  'tempo_hub',
+                  'mix_hub',
+                  'metabolic_hub',
+                ]);
+                // Качество и диагностика — РАЗДЕЛЬНО (бывший quality_joint_hub 2-в-1)
+                // ВАЖНО (Wave-0 Э0.3): 'load_safety'/'rir_forecast_hub' — НЕ вкладки этой зоны. Это
+                // легаси-хабы, поглощённые UnifiedIntelligenceHub (его load/recovery/autoreg/forecast
+                // секции считают те же ACWR/readiness/PRI/what-if, но по ЖИВЫМ данным, а не от констант).
+                // Раньше их рендер висел тут мёртвым: effectiveTab нормализовался в intelligence_hub,
+                // поэтому условия ниже никогда не были истинны, а CALC_TABS объявлял их «доступными».
+                // Deep-link алиасы (load_management/rir_calibration/readiness_forecast) → intelligence_hub
+                // остаются: это и есть цель консолидации.
+                const effectiveTab =
+                  tab === 'load_management'
+                    ? ('intelligence_hub' as const)
+                    : tab === 'rir_calibration' || tab === 'readiness_forecast'
+                      ? ('intelligence_hub' as const)
+                      : tab === 'tempo'
+                        ? ('tempo_hub' as const)
+                        : tab === 'tempo_hub'
+                          ? ('tempo_hub' as const)
+                          : tab === 'intelligence_hub'
+                            ? ('intelligence_hub' as const)
+                            : tab === 'diagnostics' || tab === 'diagnostics_hub'
+                              ? ('diagnostics_hub' as const)
+                              : (tab as string) === 'arm_diagnostics' || (tab as string) === 'arm_diagnostics_hub'
+                                ? ('arm_diagnostics_hub' as const)
+                                : (tab as string) === 'arm_lifting_diagnostics'
+                                  ? ('arm_lifting_diagnostics' as const)
+                                  : (tab as string) === 'wl_diagnostics' || (tab as string) === 'wl_diagnostics_hub'
+                                    ? ('wl_diagnostics_hub' as const)
+                                    : (tab as string) === 'strongman_diagnostics' ||
+                                        (tab as string) === 'strongman_diagnostics_hub'
+                                      ? ('strongman_diagnostics_hub' as const)
+                                      : (tab as string) === 'bb_diagnostics' || (tab as string) === 'bb_diagnostics_hub'
+                                        ? ('bb_diagnostics_hub' as const)
+                                        : tab === 'calc_quality' || (tab as any) === 'quality_hub'
+                                          ? ('quality_hub' as const)
+                                          : tab === 'quality_diagnostics' || tab === 'quality_joint_hub'
+                                            ? ('quality_hub' as const)
+                                            : tab === 'joint_health'
+                                              ? ('joints_ortho' as const)
+                                              : tab === 'volume' ||
+                                                  tab === 'tonnage' ||
+                                                  tab === 'calc_plates' ||
+                                                  tab === 'calc_mrv'
+                                                ? ('volume_hub' as const)
+                                                : tab === 'periodization_hub' ||
+                                                    tab === 'taper_planner' ||
+                                                    tab === 'calc_taper' ||
+                                                    tab === 'peaking' ||
+                                                    tab === 'split_gen'
+                                                  ? ('periodization_taper_hub' as const)
+                                                  : tab === 'training_mix_hub' || tab === 'mix_presets'
+                                                    ? ('mix_hub' as const)
+                                                    : tab === 'calc_1rm' ||
+                                                        tab === 'calc_vbt' ||
+                                                        tab === 'rel_strength' ||
+                                                        tab === 'pl_norms' ||
+                                                        tab === 'strength' ||
+                                                        tab === 'calc_fatigue'
+                                                      ? ('strength_analysis' as const)
+                                                      : tab;
+                const isCalcTab = CALC_TABS.has(effectiveTab as string);
+                if (isCalcTab) {
+                  // Показываем конкретный инструмент с кнопкой назад
+                  const backBtnStyle: React.CSSProperties = {
+                    padding: '4px 10px',
+                    borderRadius: 8,
+                    fontSize: 10,
+                    fontWeight: 700,
+                    border: '1px solid rgba(255,255,255,0.1)',
+                    background: 'rgba(255,255,255,0.04)',
+                    color: '#fff',
+                    cursor: 'pointer',
+                    marginBottom: 6,
+                  };
+                  return (
+                    <>
+                      <button
+                        style={backBtnStyle}
+                        onClick={() => {
+                          hapticImpact('light');
+                          setTab('runtime');
+                        }}
+                      >
+                        ← К дашборду
+                      </button>
+                      {effectiveTab === 'intelligence_hub' && (
+                        <InfoErrorBoundary label="Интеллект — единый пульт">
+                          <UnifiedIntelligenceHub />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'strength_analysis' && (
+                        <InfoErrorBoundary label="Анализ силы">
+                          <StrengthAnalysisHub
+                            initialMode={
+                              tab === 'calc_vbt'
+                                ? 'vbt'
+                                : tab === 'rel_strength'
+                                  ? 'relstrength'
+                                  : tab === 'pl_norms'
+                                    ? 'norms'
+                                    : tab === 'strength'
+                                      ? 'analytics'
+                                      : '1rm'
+                            }
+                          />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'joints_ortho' && (
+                        <InfoErrorBoundary label="Суставы и ортопедия — единый инструмент">
+                          <JointMasterCard />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'quality_hub' && (
+                        <InfoErrorBoundary label="Качество программы">
+                          <QualityHub onBuildPlan={() => goPlannerManual()} />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'diagnostics_hub' && (
+                        <InfoErrorBoundary label="Диагностика движения">
+                          <DiagnosticsHub
+                            sessions={historyWorkouts}
+                            tprofile={tprofile}
+                            readinessRecovery={readiness?.recovery ?? 70}
+                            readinessFatigue={readiness?.fatigue ?? 30}
+                            mesoWeeks={mesoLength}
+                            missedSessions={hubDiagnostics.missedSessions}
+                            currentVolume={hubDiagnostics.currentVolume}
+                            currentRir={hubDiagnostics.currentRir}
+                            acwr={hubDiagnostics.acwr}
+                            monotony={hubDiagnostics.monotony}
+                            exercises={hubDiagnostics.exercises}
+                          />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'arm_diagnostics_hub' && (
+                        <InfoErrorBoundary label="Арм-диагностика">
+                          <ArmDiagnosticsHub />
+                        </InfoErrorBoundary>
+                      )}
+                      {(effectiveTab as string) === 'arm_lifting_diagnostics' && (
+                        <InfoErrorBoundary label="Армлифтинг-диагностика">
+                          <ArmliftingDiagnosticsHub />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'wl_diagnostics_hub' && (
+                        <InfoErrorBoundary label="ТА-диагностика">
+                          <WLDiagnosticsHub />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'strongman_diagnostics_hub' && (
+                        <InfoErrorBoundary label="Стронг-диагностика">
+                          <StrongmanDiagnosticsHub />
+                        </InfoErrorBoundary>
+                      )}
+                      {(effectiveTab as any) === 'bb_diagnostics_hub' && (
+                        <InfoErrorBoundary label="ББ-диагностика">
+                          <BBDiagnosticsHub />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'periodization_taper_hub' && (
+                        <InfoErrorBoundary label="Периодизация и тапер">
+                          <PeriodizationHub
+                            initialMode={
+                              tab === 'taper_planner' || tab === 'calc_taper' || tab === 'peaking'
+                                ? 'taper'
+                                : tab === 'split_gen'
+                                  ? 'splits'
+                                  : 'designer'
+                            }
+                          />
+                        </InfoErrorBoundary>
+                      )}
+                      {tab === 'exercise_lab' && (
+                        <InfoErrorBoundary label="Лаборатория упражнений">
+                          <ExerciseLabMerged />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'volume_hub' && (
+                        <InfoErrorBoundary label="Объём-хаб">
+                          <VolumeHub
+                            initialMode={tab === 'tonnage' ? 'tonnage' : tab === 'calc_plates' ? 'plates' : 'volume'}
+                          />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'tempo_hub' && (
+                        <InfoErrorBoundary label="Темп повторений">
+                          <TempoTab />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'mix_hub' && (
+                        <InfoErrorBoundary label="Миксы">
+                          <MixHub initialMode={tab === 'mix_presets' ? 'health' : 'training'} />
+                        </InfoErrorBoundary>
+                      )}
+                      {effectiveTab === 'metabolic_hub' && (
+                        <InfoErrorBoundary label="Метаболика">
+                          <MetabolicHub />
+                        </InfoErrorBoundary>
+                      )}
+                    </>
+                  );
+                }
+                return (
+                  <TrainingIntelligenceDashboard
+                    manualResult={null}
+                    level={level}
+                    historyWorkouts={historyWorkouts}
+                    tprofile={tprofile}
+                    readinessRecovery={readiness?.recovery ?? 70}
+                    readinessFatigue={readiness?.fatigue ?? 30}
+                    mesoLength={mesoLength}
+                    onBuildPlan={() => goPlannerManual()}
+                    onOpenTool={goTab as (tab: string) => void}
+                  />
+                );
+              })()}
+            {/* ═══════════ MY TRAINING TAB ═══════════ */}
 
-      {/* ═══════════ ⚡ ИНТЕЛЛЕКТ ТРЕНИРОВКИ (дашборд вместо пилюль) ═══════════ */}
-      {zone === 'calculators' && (() => {
-        const CALC_TABS = new Set(['intelligence_hub','strength_analysis','joints_ortho','quality_hub','diagnostics_hub','arm_diagnostics_hub','arm_lifting_diagnostics','wl_diagnostics_hub','strongman_diagnostics_hub','bb_diagnostics_hub','periodization_taper_hub','exercise_lab','volume_hub','tempo_hub','mix_hub','metabolic_hub']);
-        // Качество и диагностика — РАЗДЕЛЬНО (бывший quality_joint_hub 2-в-1)
-        // ВАЖНО (Wave-0 Э0.3): 'load_safety'/'rir_forecast_hub' — НЕ вкладки этой зоны. Это
-        // легаси-хабы, поглощённые UnifiedIntelligenceHub (его load/recovery/autoreg/forecast
-        // секции считают те же ACWR/readiness/PRI/what-if, но по ЖИВЫМ данным, а не от констант).
-        // Раньше их рендер висел тут мёртвым: effectiveTab нормализовался в intelligence_hub,
-        // поэтому условия ниже никогда не были истинны, а CALC_TABS объявлял их «доступными».
-        // Deep-link алиасы (load_management/rir_calibration/readiness_forecast) → intelligence_hub
-        // остаются: это и есть цель консолидации.
-        const effectiveTab = tab === 'load_management' ? 'intelligence_hub' as const
-          : tab === 'rir_calibration' || tab === 'readiness_forecast' ? 'intelligence_hub' as const
-          : tab === 'tempo' ? 'tempo_hub' as const
-          : tab === 'tempo_hub' ? 'tempo_hub' as const
-          : tab === 'intelligence_hub' ? 'intelligence_hub' as const
-          : tab === 'diagnostics' || tab === 'diagnostics_hub' ? 'diagnostics_hub' as const
-          : (tab as string) === 'arm_diagnostics' || (tab as string) === 'arm_diagnostics_hub' ? 'arm_diagnostics_hub' as const
-          : (tab as string) === 'arm_lifting_diagnostics' ? 'arm_lifting_diagnostics' as const
-          : (tab as string) === 'wl_diagnostics' || (tab as string) === 'wl_diagnostics_hub' ? 'wl_diagnostics_hub' as const
-          : (tab as string) === 'strongman_diagnostics' || (tab as string) === 'strongman_diagnostics_hub' ? 'strongman_diagnostics_hub' as const
-          : (tab as string) === 'bb_diagnostics' || (tab as string) === 'bb_diagnostics_hub' ? 'bb_diagnostics_hub' as const
-          : tab === 'calc_quality' || (tab as any) === 'quality_hub' ? 'quality_hub' as const
-          : tab === 'quality_diagnostics' || tab === 'quality_joint_hub' ? 'quality_hub' as const
-          : tab === 'joint_health' ? 'joints_ortho' as const
-          : tab === 'volume' || tab === 'tonnage' || tab === 'calc_plates' || tab === 'calc_mrv' ? 'volume_hub' as const
-          : tab === 'periodization_hub' || tab === 'taper_planner' || tab === 'calc_taper' || tab === 'peaking' || tab === 'split_gen' ? 'periodization_taper_hub' as const
-          : tab === 'training_mix_hub' || tab === 'mix_presets' ? 'mix_hub' as const
-          : tab === 'calc_1rm' || tab === 'calc_vbt' || tab === 'rel_strength' || tab === 'pl_norms' || tab === 'strength' || tab === 'calc_fatigue' ? 'strength_analysis' as const
-          : tab;
-        const isCalcTab = CALC_TABS.has(effectiveTab as string);
-        if (isCalcTab) {
-          // Показываем конкретный инструмент с кнопкой назад
-          const backBtnStyle: React.CSSProperties = { padding: '4px 10px', borderRadius: 8, fontSize: 10, fontWeight: 700, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.04)', color: '#fff', cursor: 'pointer', marginBottom: 6 };
-          return (<>
-            <button style={backBtnStyle} onClick={() => { hapticImpact('light'); setTab('runtime'); }}>← К дашборду</button>
-            {effectiveTab === 'intelligence_hub' && <InfoErrorBoundary label="Интеллект — единый пульт"><UnifiedIntelligenceHub /></InfoErrorBoundary>}
-            {effectiveTab === 'strength_analysis' && <InfoErrorBoundary label="Анализ силы"><StrengthAnalysisHub initialMode={tab === 'calc_vbt' ? 'vbt' : tab === 'rel_strength' ? 'relstrength' : tab === 'pl_norms' ? 'norms' : tab === 'strength' ? 'analytics' : '1rm'} /></InfoErrorBoundary>}
-            {effectiveTab === 'joints_ortho' && <InfoErrorBoundary label="Суставы и ортопедия — единый инструмент"><JointMasterCard /></InfoErrorBoundary>}
-            {effectiveTab === 'quality_hub' && <InfoErrorBoundary label="Качество программы"><QualityHub onBuildPlan={() => goPlannerManual()} /></InfoErrorBoundary>}
-            {effectiveTab === 'diagnostics_hub' && <InfoErrorBoundary label="Диагностика движения"><DiagnosticsHub sessions={historyWorkouts} tprofile={tprofile} readinessRecovery={readiness?.recovery ?? 70} readinessFatigue={readiness?.fatigue ?? 30} mesoWeeks={mesoLength} missedSessions={hubDiagnostics.missedSessions} currentVolume={hubDiagnostics.currentVolume} currentRir={hubDiagnostics.currentRir} acwr={hubDiagnostics.acwr} monotony={hubDiagnostics.monotony} exercises={hubDiagnostics.exercises} /></InfoErrorBoundary>}
-            {effectiveTab === 'arm_diagnostics_hub' && <InfoErrorBoundary label="Арм-диагностика"><ArmDiagnosticsHub /></InfoErrorBoundary>}
-            {(effectiveTab as string) === 'arm_lifting_diagnostics' && <InfoErrorBoundary label="Армлифтинг-диагностика"><ArmliftingDiagnosticsHub /></InfoErrorBoundary>}
-            {effectiveTab === 'wl_diagnostics_hub' && <InfoErrorBoundary label="ТА-диагностика"><WLDiagnosticsHub /></InfoErrorBoundary>}
-            {effectiveTab === 'strongman_diagnostics_hub' && <InfoErrorBoundary label="Стронг-диагностика"><StrongmanDiagnosticsHub /></InfoErrorBoundary>}
-            {(effectiveTab as any) === 'bb_diagnostics_hub' && <InfoErrorBoundary label="ББ-диагностика"><BBDiagnosticsHub /></InfoErrorBoundary>}
-            {effectiveTab === 'periodization_taper_hub' && <InfoErrorBoundary label="Периодизация и тапер"><PeriodizationHub initialMode={tab === 'taper_planner' || tab === 'calc_taper' || tab === 'peaking' ? 'taper' : tab === 'split_gen' ? 'splits' : 'designer'} /></InfoErrorBoundary>}
-            {tab === 'exercise_lab' && <InfoErrorBoundary label="Лаборатория упражнений"><ExerciseLabMerged /></InfoErrorBoundary>}
-            {effectiveTab === 'volume_hub' && <InfoErrorBoundary label="Объём-хаб"><VolumeHub initialMode={tab === 'tonnage' ? 'tonnage' : tab === 'calc_plates' ? 'plates' : 'volume'} /></InfoErrorBoundary>}
-            {effectiveTab === 'tempo_hub' && <InfoErrorBoundary label="Темп повторений"><TempoTab /></InfoErrorBoundary>}
-            {effectiveTab === 'mix_hub' && <InfoErrorBoundary label="Миксы"><MixHub initialMode={tab === 'mix_presets' ? 'health' : 'training'} /></InfoErrorBoundary>}
-            {effectiveTab === 'metabolic_hub' && <InfoErrorBoundary label="Метаболика"><MetabolicHub /></InfoErrorBoundary>}
-          </>);
-        }
-        return <TrainingIntelligenceDashboard
-          manualResult={null} level={level}
-          historyWorkouts={historyWorkouts} tprofile={tprofile}
-          readinessRecovery={readiness?.recovery ?? 70}
-          readinessFatigue={readiness?.fatigue ?? 30}
-          mesoLength={mesoLength}
-          onBuildPlan={() => goPlannerManual()}
-          onOpenTool={goTab as (tab: string) => void}
-        />;
-      })()}
-      {/* ═══════════ MY TRAINING TAB ═══════════ */}
-
-      {/* reports tab moved to TrainingDiaryHub (diary tab sub-mode) */}
-     </div>
-      )}
-    </div>
+            {/* reports tab moved to TrainingDiaryHub (diary tab sub-mode) */}
+          </div>
+        )}
+      </div>
     </Suspense>
   );
 };
@@ -1120,17 +2640,28 @@ import { StructuredAnalyticsCard } from './TrainingScreen_parts/StructuredAnalyt
 import { TrainingCalendarTab } from './TrainingScreen_parts/TrainingCalendarTab';
 import { PlateCalcTab } from './TrainingScreen_parts/PlateCalcTab';
 import { TonnageCalcTab } from './TrainingScreen_parts/TonnageCalcTab';
-/* lazy */ const TempoTab = React.lazy(() => import('./TrainingScreen_parts/TempoTab').then(m => ({ default: m.TempoTab })));
-/* lazy */ const MixHub = React.lazy(() => import('./TrainingScreen_parts/MixHub').then(m => ({ default: m.MixHub })));
+/* lazy */ const TempoTab = React.lazy(() =>
+  import('./TrainingScreen_parts/TempoTab').then((m) => ({ default: m.TempoTab })),
+);
+/* lazy */ const MixHub = React.lazy(() =>
+  import('./TrainingScreen_parts/MixHub').then((m) => ({ default: m.MixHub })),
+);
 import MesoCorrectionCard from './TrainingScreen_parts/MesoCorrectionCard';
 import MMCTrackingCard from './TrainingScreen_parts/MMCTrackingCard';
-
 
 /** Скелет на время подгрузки чанка раздела: виден только при первом открытии вкладки. */
 const TrainingLazyFallback = () => (
   <div
     className="screen training-screen"
-    style={{ flex: 1, minHeight: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#9aa4b2', fontSize: 12 }}
+    style={{
+      flex: 1,
+      minHeight: 0,
+      display: 'flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      color: '#9aa4b2',
+      fontSize: 12,
+    }}
   >
     Загрузка…
   </div>
