@@ -22,7 +22,10 @@ describe('effectiveSpecialMealTarget: словарь «время → метка
     expect(effectiveSpecialMealTarget('', 'dinner')).toBe('Ужин');
     expect(effectiveSpecialMealTarget('', 'snack')).toBe('Перекус');
     expect(effectiveSpecialMealTarget('', 'before_bed')).toBe('Перед сном');
-    expect(Object.keys(SPECIAL_MEAL_TIMING_TARGETS).length).toBe(5);
+    // FIX button-audit: добавлены «Перед тренировкой» и «После тренировки» — времён стало 7.
+    expect(Object.keys(SPECIAL_MEAL_TIMING_TARGETS).length).toBe(7);
+    expect(effectiveSpecialMealTarget('', 'pre_train')).toBe('Предтрен');
+    expect(effectiveSpecialMealTarget('', 'post_train')).toBe('Пост-трен');
   });
 
   it('явный «Заменить приём» приоритетнее времени', () => {

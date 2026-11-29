@@ -26,14 +26,11 @@ export function getMicroFromFood(food: FoodItem, field: string): number {
     return direct;
   }
   // Field-specific fallbacks for alternative naming
-  // FIX button-audit: v2-контейнер vitamins_100g хранит витамины A/E/K, но ключей в карте
-  // не было — читатель возвращал 0, и coverage печатал «дефицит» там, где данные есть.
   const fieldMap: Record<string, string[]> = {
     Fe: ['iron_total_mg'], Mg: ['magnesium_mg'], Zn: ['zinc_mg'], K: ['potassium_mg'],
     Ca: ['calcium_mg'], Se: ['selenium_mcg'],
-    VitA: ['vitamin_a_mcg'], VitE: ['vitamin_e_mg'], VitK: ['vitamin_k_mcg'],
-    VitC: ['vitamin_c_mg'], VitD: ['vitamin_d_mcg'],
-    VitB12: ['vitamin_b12_mcg'], VitB9: ['vitamin_b9_mcg'], VitB6: ['vitamin_b6_mg'],
+    VitC: ['vitamin_c_mg'], VitD: ['vitamin_d_mcg'], VitB12: ['vitamin_b12_mcg'], VitB9: ['vitamin_b9_mcg'],
+    VitB6: ['vitamin_b6_mg'],
     Omega3: ['omega_3_mg'],
   };
   const altKeys = fieldMap[field];
