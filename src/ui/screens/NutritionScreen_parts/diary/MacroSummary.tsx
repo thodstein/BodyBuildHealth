@@ -64,8 +64,11 @@ export const MacroSummary: React.FC<MacroSummaryProps> = ({ dayTotals, targets, 
         style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}
       >
         {items.map((m) => {
-          const pct = m.t > 0 ? Math.min(100, Math.round((m.v / m.t) * 100)) : 0;
-          const isOver = pct > 100;
+          // FIX button-audit: процент считаем ДО обрезки — иначе «150 %» показывалось как «100 %»
+  // и перебор белка/углеводов никогда не помечался (isOver был недостижим).
+  const rawPct = m.t > 0 ? Math.round((m.v / m.t) * 100) : 0;
+  const pct = Math.min(100, rawPct);
+          const isOver = rawPct > 100;
           return (
             <div
               key={m.l}
