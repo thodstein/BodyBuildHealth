@@ -5,6 +5,7 @@ import {
   calcW,
   allBlockIdsUnique,
   cloneWeekProgression,
+  copyPlDayToWeek,
   firstFreeTrainingDay,
   resizeTrainingSessions,
   rirForWeekIndex,
@@ -14,7 +15,7 @@ import {
   resetScheduleToRecommended,
   sessionUsesRecommendedDay,
 } from '../program-editor-logic';
-import type { UserWeek, TrainingProfile } from '../../../../engines/user-program/user-program.types';
+import type { PLWeek, UserWeek, TrainingProfile } from '../../../../engines/user-program/user-program.types';
 import { newId } from '../../../../engines/user-program/user-program.types';
 
 function makeWeek(week: number, deload: boolean, sessionCount = 1): UserWeek {
@@ -320,6 +321,55 @@ describe('program-editor-logic', () => {
     it('неделя без подходов не ломает применение', () => {
       const weeks = [makeWeek(1, false, 1)];
       expect(() => applyRirWave(weeks, { startRir: 3, step: -1 })).not.toThrow();
+    });
+  });
+
+  describe('copyPlDayToWeek (custom ПЛ)', () => {
+    function plWeek(week: number, days: number): PLWeek {
+      return {
+        week,
+        phase: 'accumulation',
+        deload: false,
+        days: Array.from({ length: days }, (_, i) => ({
+          name: `День ${i + 1}`,
+          dayOfWeek: i,
+          exercises: [{ name: 'Присед', lift: 'squat' as const, sets: [{ pct: 0.7, reps: 5, sets: 3, rir: 2 }] }],
+        })),
+      };
+    }
+
+    it('копирует день в конец целевой недели, упражнения и сеты независимы', () => {
+      const weeks = [plWeek(1, 1), plWeek(2, 1)];
+
+      const out = copyPlDayToWeek(weeks, 0, 0, 1);
+
+      expect(out[0].days).toHaveLength(1);
+      expect(out[1].days).toHaveLength(2);
+      const copy = out[1].days[1];
+      expect(copy.dayOfWeek).toBe(2); // 0 занят → первый свободный 2
+      expect(copy.exercises[0]).not.toBe(weeks[0].days[0].exercises[0]);
+      expect(copy.exercises[0].sets[0]).not.toBe(weeks[0].days[0].exercises[0].sets[0]);
+      copy.exercises[0].sets[0].pct = 0.9;
+      expect(weeks[0].days[0].exercises[0].sets[0].pct).toBe(0.7);
+    });
+
+    it('та же неделя, 7 дней или невалидный индекс — тот же массив', () => {
+      const weeks = [plWeek(1, 1), plWeek(2, 1)];
+      const full = plWeek(3, 7);
+
+      expect(copyPlDayToWeek(weeks, 0, 0, 0)).toBe(weeks);
+      expect(copyPlDayToWeek(weeks, 0, 5, 1)).toBe(weeks);
+      const withFull = [weeks[0], full];
+      expect(copyPlDayToWeek(withFull, 0, 0, 1)).toBe(withFull);
+    });
+
+    it('не мутирует исходные недели', () => {
+      const weeks = [plWeek(1, 2), plWeek(2, 0)];
+      const snapshot = JSON.stringify(weeks);
+
+      copyPlDayToWeek(weeks, 0, 1, 1);
+
+      expect(JSON.stringify(weeks)).toBe(snapshot);
     });
   });
 });

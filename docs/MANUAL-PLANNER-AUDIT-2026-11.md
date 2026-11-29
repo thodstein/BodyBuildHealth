@@ -184,7 +184,7 @@
 
 | Возможность | Где | Как работает |
 | --- | --- | --- |
-| Копия дня в другую неделю | `SessionList` (кнопка ⇥), `copySessionToWeek` в `program-block-ops.ts` | В карточке дня выбирается целевая неделя; копия добавляется в конец, получает новые id сессии/блоков, переназначенные `supersetWith` и первый свободный день недели. Неделя с 7 днями недоступна (лимит `daysPerWeek`), после копии целевая неделя раскрывается; undo возвращает. Тесты: `program-block-ops` (+5), `planner-new-features` (UI). |
+| Копия дня в другую неделю | ББ: `SessionList` (кнопка ⇥), `copySessionToWeek` в `program-block-ops.ts`; custom ПЛ: `PLEditor` (select «⇥ в неделю…»), `copyPlDayToWeek` в `program-editor-logic.ts` | В карточке дня выбирается целевая неделя; копия добавляется в конец, получает новые id сессии/блоков (ББ) или независимые копии упражнений/сетов (ПЛ), первый свободный день недели. В ББ `supersetWith` переназначается; неделя с 7 днями недоступна (лимит `daysPerWeek`), целевая неделя раскрывается; undo возвращает. Тесты: `program-block-ops` (+5), `program-editor-logic` (+3 ПЛ), `planner-new-features`/`manual-constructor-ui` (UI). |
 | Массовая RIR-волна по неделям | `RirWaveControl` в `ProgramEditorComponents.tsx`, `applyRirWave` в `program-editor-logic.ts` | Старт RIR 0–5 + шаг −1/0/+1 за неделю, предпросмотр по каждой неделе, опция «не трогать делод». Меняется только `rir` рабочих подходов (вес/повторы/темп/отдых/id не трогаются), кламп 0–5, undo возвращает. Тесты: `program-editor-logic` (+6), `planner-new-features` (UI). |
 
 Живая проверка (390×844, Vite): предпросмотр «Н1: RIR 3 · Н2: RIR 2» → применение дало RIR 3 в неделе 1, undo вернул 2; копия дня в Н2 дала 5-й день, undo вернул 4.
@@ -204,7 +204,7 @@
 | Возможность | Статус |
 | --- | --- |
 | Недели: фаза, deload, число дней, порядок, клон с прогрессией, общий лимит 52 | ✅ |
-| Дни: название, день недели, фокус, перенос, клон, **копия в другую неделю**, удаление | ✅ (перенос двигает и день недели) |
+| Дни: название, день недели, фокус, перенос, клон, **копия в другую неделю (ББ и custom ПЛ)**, удаление | ✅ (перенос двигает и день недели) |
 | День: заметка, разминка, заминка, длительность | ✅ (добавлено) |
 | Упражнения: тип, мышца, порядок, перенос в другой день, клон, копирование/вставка | ✅ |
 | Суперсеты (пара и 3+ цепочкой) | ✅ (без ложных предупреждений) |
@@ -254,13 +254,14 @@
 ```
 npm run type-check          → exit 0
 npm run verify:apk-design   → OK: all APK design markers in place
-vitest run <32 файла ручного планировщика> → Test Files 32 passed (32) · Tests 325 passed (325)
+vitest run <32 файла ручного планировщика> → Test Files 32 passed (32) · Tests 329 passed (329)
 ```
 
 Новые тесты: `program-store-superset` (4), `program-block-ops` (17, включая 5 на копию дня в другую неделю),
 `program-meta-sync` (13), `program-undo-history` (10), `manual-export-ics` (10),
 `exercise-rotation-alternatives` (6), `program-runtime` (27), `program-store-cap` (4, включая `reason: invalid` без записи),
-`program-editor-logic` (28, включая 6 на RIR-волну), `planner-new-features` (6 UI: копия дня в неделю и RIR-волна),
+`program-editor-logic` (31: 6 на RIR-волну + 3 на копию дня custom ПЛ),
+`planner-new-features` (6 UI: копия дня в неделю и RIR-волна в ББ), `manual-constructor-ui` (+1 UI: копия дня custom ПЛ),
 `set-editor-weight-mode` (3), `useProgramUndo` на реальном хуке (4, включая дедуп Ctrl+Z на два инстанса),
 `strength-sport-load-edit` (12, обновлён под `trySaveUserProgram`),
 `strength-sport-user-program` (8: `isUserProgramShape` === true, `validateProgram` без error, реальное сохранение),

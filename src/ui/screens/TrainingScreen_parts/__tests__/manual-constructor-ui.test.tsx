@@ -20,13 +20,67 @@ import { ProgramMetricsCSV } from '../ProgramExtras';
 describe('ManualExport ICS', () => {
   it('генерирует валидный ICS для ББ-программы', () => {
     const prog: UserProgram = {
-      meta: { id: 'test1', title: 'Тест ББ', author: '', goal: 'hypertrophy', level: 'intermediate', daysPerWeek: 3, weeks: 4, direction: 'bb', createdAt: '', updatedAt: '', source: 'custom' },
+      meta: {
+        id: 'test1',
+        title: 'Тест ББ',
+        author: '',
+        goal: 'hypertrophy',
+        level: 'intermediate',
+        daysPerWeek: 3,
+        weeks: 4,
+        direction: 'bb',
+        createdAt: '',
+        updatedAt: '',
+        source: 'custom',
+      },
       bb: {
         direction: 'bb',
         microcycleTemplate: { daySlots: [] },
         weeks: [
-          { week: 1, phase: 'accumulation', deload: false, sessions: [{ id: 's1', name: 'Грудь', focus: 'грудь', blocks: [{ id: 'b1', type: 'compound', exerciseName: 'Жим', muscle: 'chest', role: 'primary', sets: [{ reps: 8, rir: 2 }] }] }] },
-          { week: 2, phase: 'accumulation', deload: false, sessions: [{ id: 's2', name: 'Спина', focus: 'спина', blocks: [{ id: 'b2', type: 'compound', exerciseName: 'Тяга', muscle: 'back', role: 'primary', sets: [{ reps: 8, rir: 2 }] }] }] },
+          {
+            week: 1,
+            phase: 'accumulation',
+            deload: false,
+            sessions: [
+              {
+                id: 's1',
+                name: 'Грудь',
+                focus: 'грудь',
+                blocks: [
+                  {
+                    id: 'b1',
+                    type: 'compound',
+                    exerciseName: 'Жим',
+                    muscle: 'chest',
+                    role: 'primary',
+                    sets: [{ reps: 8, rir: 2 }],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            week: 2,
+            phase: 'accumulation',
+            deload: false,
+            sessions: [
+              {
+                id: 's2',
+                name: 'Спина',
+                focus: 'спина',
+                blocks: [
+                  {
+                    id: 'b2',
+                    type: 'compound',
+                    exerciseName: 'Тяга',
+                    muscle: 'back',
+                    role: 'primary',
+                    sets: [{ reps: 8, rir: 2 }],
+                  },
+                ],
+              },
+            ],
+          },
         ],
         volumeBudget: {},
         progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: [] },
@@ -44,16 +98,32 @@ describe('ManualExport ICS', () => {
   it('генерирует ICS из ARM-недель', () => {
     const prog = createBlank('arm');
     prog.meta.title = 'ARM календарь';
-    prog.arm!.weeks = [{
-      week: 1,
-      phase: 'accumulation',
-      deload: false,
-      armMetadata: { planSnapshotId: 'arm-snapshot' },
-      sessions: [{
-        id: 'arm-s1', name: 'Table Heavy', focus: 'TableHeavy', dayOfWeek: 0,
-        blocks: [{ id: 'arm-b1', type: 'compound', exerciseName: 'Разгибание на бруске', muscle: 'triceps', role: 'primary', sets: [{ reps: 5, rir: 2, weight: 40 }] }],
-      }],
-    }];
+    prog.arm!.weeks = [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        armMetadata: { planSnapshotId: 'arm-snapshot' },
+        sessions: [
+          {
+            id: 'arm-s1',
+            name: 'Table Heavy',
+            focus: 'TableHeavy',
+            dayOfWeek: 0,
+            blocks: [
+              {
+                id: 'arm-b1',
+                type: 'compound',
+                exerciseName: 'Разгибание на бруске',
+                muscle: 'triceps',
+                role: 'primary',
+                sets: [{ reps: 5, rir: 2, weight: 40 }],
+              },
+            ],
+          },
+        ],
+      },
+    ];
     const ics = buildProgramIcs(prog, '2026-01-05');
     expect(ics).toContain('Table Heavy');
     expect(ics).toContain('Разгибание на бруске');
@@ -62,11 +132,30 @@ describe('ManualExport ICS', () => {
 
   it('экранирует спецсимволы ICS', () => {
     const prog: UserProgram = {
-      meta: { id: 'test2', title: 'Тест; с запятой, перенос\n', author: '', goal: 'hypertrophy', level: 'beginner', daysPerWeek: 2, weeks: 2, direction: 'bb', createdAt: '', updatedAt: '', source: 'custom' },
+      meta: {
+        id: 'test2',
+        title: 'Тест; с запятой, перенос\n',
+        author: '',
+        goal: 'hypertrophy',
+        level: 'beginner',
+        daysPerWeek: 2,
+        weeks: 2,
+        direction: 'bb',
+        createdAt: '',
+        updatedAt: '',
+        source: 'custom',
+      },
       bb: {
         direction: 'bb',
         microcycleTemplate: { daySlots: [] },
-        weeks: [{ week: 1, phase: 'accumulation', deload: false, sessions: [{ id: 's1', name: 'День, 1; тест', focus: '', blocks: [] }] }],
+        weeks: [
+          {
+            week: 1,
+            phase: 'accumulation',
+            deload: false,
+            sessions: [{ id: 's1', name: 'День, 1; тест', focus: '', blocks: [] }],
+          },
+        ],
         volumeBudget: {},
         progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: [] },
         constraints: { equipment: [] },
@@ -82,7 +171,9 @@ describe('ManualLibraryGallery рекомендации', () => {
   it('показывает ⭐ Рекомендовано и фильтры', () => {
     const bb = getAllPrograms().slice(0, 5);
     const pl = LMS_CYCLES.slice(0, 3) as any;
-    const { container } = render(<ManualLibraryGallery bbPrograms={bb} plCycles={pl} onSelectBB={() => {}} onSelectPL={() => {}} />);
+    const { container } = render(
+      <ManualLibraryGallery bbPrograms={bb} plCycles={pl} onSelectBB={() => {}} onSelectPL={() => {}} />,
+    );
     expect(screen.getByText(/Библиотека шаблонов/)).toBeInTheDocument();
     // фильтры
     expect(screen.getByPlaceholderText(/Поиск по названию/)).toBeInTheDocument();
@@ -115,7 +206,7 @@ describe('suggestExercisesForGroup интеллигентный подбор', (
     expect(exs.length).toBeGreaterThan(0);
     expect(exs.length).toBeLessThanOrEqual(6);
     // хотя бы одно базовое
-    expect(exs.some(e => e.type === 'compound')).toBe(true);
+    expect(exs.some((e) => e.type === 'compound')).toBe(true);
   });
   it('фильтр по травме исключает axial', () => {
     const exs = suggestExercisesForGroup('back', 'intermediate', 6, ['barbell'], [], ['back'], true, [], []);
@@ -129,7 +220,11 @@ describe('Менеджер: хуки §101 и честные счётчики б
     // сидим валидный клон, иначе менеджер показывает empty-ветку
     saveUserProgram(cloneFromLibrary(getAllPrograms()[0]), 'seed');
     const { container, unmount } = render(<ProgramManagerPanelWithProvider />);
-    try { localStorage.removeItem('he_user_programs'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_user_programs');
+    } catch {
+      /* ignore */
+    }
     expect(container.querySelector('.manual-prog-list')).toBeInTheDocument();
     expect(container.querySelector('.manual-prog-tools')).toBeInTheDocument();
     expect(container.querySelector('.manual-actions')).toBeInTheDocument();
@@ -137,8 +232,16 @@ describe('Менеджер: хуки §101 и честные счётчики б
     unmount();
   });
   it('empty-ветка: карточки загрузки + честные счётчики', () => {
-    try { localStorage.removeItem('he_user_programs'); } catch { /* ignore */ }
-    try { localStorage.removeItem('he_manual_onboarding_done'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_user_programs');
+    } catch {
+      /* ignore */
+    }
+    try {
+      localStorage.removeItem('he_manual_onboarding_done');
+    } catch {
+      /* ignore */
+    }
     const { container } = render(<ProgramManagerPanelWithProvider />);
     expect(container.querySelector('.manual-onboard')).toBeInTheDocument();
     expect(container.querySelectorAll('.manual-load-card').length).toBe(2);
@@ -152,7 +255,11 @@ describe('Редактор: хуки недель/сессий §102', () => {
   it('неделя и тренировка несут APK-хуки', async () => {
     saveUserProgram(cloneFromLibrary(getAllPrograms()[0]), 'seed');
     const { container } = render(<ProgramManagerPanelWithProvider />);
-    try { localStorage.removeItem('he_user_programs'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_user_programs');
+    } catch {
+      /* ignore */
+    }
     // открыть программу в редакторе
     fireEvent.click(screen.getByText('Открыть'));
     await waitFor(() => expect(screen.getByText('Далее: Параметры →')).toBeInTheDocument(), { timeout: 15000 });
@@ -189,9 +296,22 @@ describe('Редактор: хуки недель/сессий §102', () => {
 
 describe('Визард: хуки §104 по шагам', () => {
   const wizProps = {
-    open: true, embedded: true, direction: 'bb' as const, goal: 'hypertrophy', level: 'intermediate',
-    days: 3, weeks: 8, pro: false, onClose: () => {}, onStep: () => {}, onDirection: () => {},
-    onGoal: () => {}, onLevel: () => {}, onDays: () => {}, onWeeks: () => {}, onCreate: () => {},
+    open: true,
+    embedded: true,
+    direction: 'bb' as const,
+    goal: 'hypertrophy',
+    level: 'intermediate',
+    days: 3,
+    weeks: 8,
+    pro: false,
+    onClose: () => {},
+    onStep: () => {},
+    onDirection: () => {},
+    onGoal: () => {},
+    onLevel: () => {},
+    onDays: () => {},
+    onWeeks: () => {},
+    onCreate: () => {},
   };
   it('шаг 1: wizard + steps + dir с data-active', async () => {
     const { container } = render(<ManualProgramWizard {...wizProps} step={1} />);
@@ -216,12 +336,16 @@ describe('ПЛ-редактор: хуки §106 (custom-путь, 2 недели
   it('навигация + шаблоны дней на месте', () => {
     const mkDay = (n: string) => ({ name: n, dayOfWeek: 0, exercises: [] });
     const body = {
-      direction: 'pl', sourceCycleId: null,
+      direction: 'pl',
+      sourceCycleId: null,
       customWeeks: [
         { week: 1, phase: 'accumulation', deload: false, days: [mkDay('День 1')] },
         { week: 2, phase: 'accumulation', deload: false, days: [mkDay('День 1')] },
       ],
-      schedule: [], weakPoints: [], notes: '', workMax: {},
+      schedule: [],
+      weakPoints: [],
+      notes: '',
+      workMax: {},
     } as any;
     const { container } = render(
       <ConfirmDialogProvider>
@@ -233,16 +357,60 @@ describe('ПЛ-редактор: хуки §106 (custom-путь, 2 недели
     expect(container.querySelector('.editor-pl-day-tpl')).toBeInTheDocument();
     expect(container.querySelector('.editor-fill-empty')).toBeInTheDocument();
   });
+
+  it('копия дня в другую неделю: select добавляет день и пересобирает расписание', () => {
+    const mkDay = (n: string) => ({ name: n, dayOfWeek: 0, exercises: [] });
+    const body = {
+      direction: 'pl',
+      sourceCycleId: null,
+      customWeeks: [
+        { week: 1, phase: 'accumulation', deload: false, days: [mkDay('День 1')] },
+        { week: 2, phase: 'accumulation', deload: false, days: [mkDay('День 1')] },
+      ],
+      schedule: [],
+      weakPoints: [],
+      notes: '',
+      workMax: {},
+    } as any;
+    let captured: any = null;
+    const { getByLabelText } = render(
+      <ConfirmDialogProvider>
+        <PLEditor
+          body={body}
+          onChange={(b) => {
+            captured = b;
+          }}
+        />
+      </ConfirmDialogProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /Неделя 1/ }));
+    fireEvent.change(getByLabelText('Копировать день День 1 в другую неделю'), { target: { value: '1' } });
+
+    expect(captured?.customWeeks?.[1]?.days).toHaveLength(2);
+    expect(captured.customWeeks[1].days[1].name).toBe('День 1');
+    // Расписание плоское: 1 день в Н1 + 2 дня в Н2.
+    expect(captured.schedule).toHaveLength(3);
+  });
 });
 
 describe('Гибрид-панель: хуки §107', () => {
   it('форма сборки на месте, CTA 48px-класса', () => {
     const program = {
-      meta: { id: 'hyb1', title: 'Гибрид', author: '', goal: 'strength_mass', level: 'intermediate', daysPerWeek: 4, weeks: 8, direction: 'hybrid', createdAt: '', updatedAt: '', source: 'custom' },
+      meta: {
+        id: 'hyb1',
+        title: 'Гибрид',
+        author: '',
+        goal: 'strength_mass',
+        level: 'intermediate',
+        daysPerWeek: 4,
+        weeks: 8,
+        direction: 'hybrid',
+        createdAt: '',
+        updatedAt: '',
+        source: 'custom',
+      },
     } as any;
-    const { container } = render(
-      <HybridPlanPanel program={program} onChange={() => {}} onSave={() => {}} />,
-    );
+    const { container } = render(<HybridPlanPanel program={program} onChange={() => {}} onSave={() => {}} />);
     expect(container.querySelector('.manual-hybrid-form')).toBeInTheDocument();
     expect(screen.getByText(/Собрать powerbuilder-план/)).toBeInTheDocument();
   });
@@ -251,14 +419,48 @@ describe('Гибрид-панель: хуки §107', () => {
 describe('Сводная таблица: хуки §108 (табы недель)', () => {
   it('2 недели → 2 таба panel-week-tab', () => {
     const mkWeek = (n: number) => ({
-      week: n, phase: 'accumulation' as const, deload: false,
-      sessions: [{ id: `s${n}`, name: 'Грудь', focus: 'грудь', dayOfWeek: 0, blocks: [{ id: `b${n}`, type: 'compound' as const, exerciseName: 'Жим', muscle: 'chest', role: 'primary' as const, sets: [{ reps: 8, rir: 2 }] }] }],
+      week: n,
+      phase: 'accumulation' as const,
+      deload: false,
+      sessions: [
+        {
+          id: `s${n}`,
+          name: 'Грудь',
+          focus: 'грудь',
+          dayOfWeek: 0,
+          blocks: [
+            {
+              id: `b${n}`,
+              type: 'compound' as const,
+              exerciseName: 'Жим',
+              muscle: 'chest',
+              role: 'primary' as const,
+              sets: [{ reps: 8, rir: 2 }],
+            },
+          ],
+        },
+      ],
     });
     const program = {
-      meta: { id: 't1', title: 'Тест', author: '', goal: 'hypertrophy', level: 'intermediate', daysPerWeek: 1, weeks: 2, direction: 'bb', createdAt: '', updatedAt: '', source: 'custom' },
+      meta: {
+        id: 't1',
+        title: 'Тест',
+        author: '',
+        goal: 'hypertrophy',
+        level: 'intermediate',
+        daysPerWeek: 1,
+        weeks: 2,
+        direction: 'bb',
+        createdAt: '',
+        updatedAt: '',
+        source: 'custom',
+      },
       bb: {
-        direction: 'bb', microcycleTemplate: { daySlots: [] }, weeks: [mkWeek(1), mkWeek(2)],
-        volumeBudget: {}, progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: [] },
+        direction: 'bb',
+        microcycleTemplate: { daySlots: [] },
+        weeks: [mkWeek(1), mkWeek(2)],
+        volumeBudget: {},
+        progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: [] },
         constraints: { equipment: [] },
       },
     } as any;
@@ -270,11 +472,25 @@ describe('Сводная таблица: хуки §108 (табы недель)'
 describe('Экстры: хуки §109 (CSV-кнопка)', () => {
   it('ProgramMetricsCSV рендерит .extra-csv', () => {
     const program = {
-      meta: { id: 'e1', title: 'Тест', author: '', goal: 'hypertrophy', level: 'intermediate', daysPerWeek: 1, weeks: 1, direction: 'bb', createdAt: '', updatedAt: '', source: 'custom' },
+      meta: {
+        id: 'e1',
+        title: 'Тест',
+        author: '',
+        goal: 'hypertrophy',
+        level: 'intermediate',
+        daysPerWeek: 1,
+        weeks: 1,
+        direction: 'bb',
+        createdAt: '',
+        updatedAt: '',
+        source: 'custom',
+      },
       bb: {
-        direction: 'bb', microcycleTemplate: { daySlots: [] },
+        direction: 'bb',
+        microcycleTemplate: { daySlots: [] },
         weeks: [{ week: 1, phase: 'accumulation' as const, deload: false, sessions: [] }],
-        volumeBudget: {}, progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: [] },
+        volumeBudget: {},
+        progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: [] },
         constraints: { equipment: [] },
       },
     } as any;
@@ -287,7 +503,11 @@ describe('Менеджер: квик-панель и сброс фильтров
   it('manual-quick на месте; гиббериш в поиске → «Сбросить фильтры»', () => {
     saveUserProgram(cloneFromLibrary(getAllPrograms()[0]), 'seed');
     const { container, unmount } = render(<ProgramManagerPanelWithProvider />);
-    try { localStorage.removeItem('he_user_programs'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_user_programs');
+    } catch {
+      /* ignore */
+    }
     expect(container.querySelector('.manual-quick')).toBeInTheDocument();
     const search = screen.getByPlaceholderText(/Поиск по названию/) as HTMLInputElement;
     fireEvent.change(search, { target: { value: 'несуществующий_запрос_12345' } });
@@ -314,7 +534,14 @@ describe('ManualUI хуки для APK-слоя (§100)', () => {
     const { container: h } = render(<ManualHeader title="Тест" subtitle="подпись" />);
     expect(h.querySelector('.manual-head')).toBeInTheDocument();
     const { container: s } = render(
-      <ManualStepper steps={[{ id: 'a', label: 'Шаг A' }, { id: 'b', label: 'Шаг B' }]} active="a" onChange={() => {}} />,
+      <ManualStepper
+        steps={[
+          { id: 'a', label: 'Шаг A' },
+          { id: 'b', label: 'Шаг B' },
+        ]}
+        active="a"
+        onChange={() => {}}
+      />,
     );
     expect(s.querySelector('.manual-stepper')).toBeInTheDocument();
     expect(s.querySelector('.manual-stepper button')).toBeInTheDocument();
@@ -326,9 +553,17 @@ describe('ManualUI хуки для APK-слоя (§100)', () => {
 // липнет сразу под ней (top = измеренная высота полосы).
 describe('Шапка ручного конструктора закреплена', () => {
   it('карточка-заголовок и шаги лежат в полосе .manual-sticky-top', () => {
-    try { localStorage.removeItem('he_user_programs'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_user_programs');
+    } catch {
+      /* ignore */
+    }
     const { container } = render(<ProgramManagerPanelWithProvider />);
-    try { localStorage.removeItem('he_user_programs'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_user_programs');
+    } catch {
+      /* ignore */
+    }
     const band = container.querySelector('.manual-sticky-top');
     expect(band).toBeInTheDocument();
     expect(band!.querySelector('.manual-head')).toBeInTheDocument();
@@ -363,14 +598,18 @@ describe('Компактная панель действий редактора 
   });
 
   it('в редакторе есть «Сохранить» и «⋯», ряд экспорта — без сохранения', async () => {
-    try { localStorage.removeItem('he_user_programs'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_user_programs');
+    } catch {
+      /* ignore */
+    }
     const { container } = render(<ProgramManagerPanelWithProvider />);
     fireEvent.click(screen.getAllByText('ББ')[0]);
     await waitFor(() => expect(screen.getByText('Далее: Параметры →')).toBeTruthy(), { timeout: 25000 });
 
     const bar = container.querySelector('.editor-compactbar');
     expect(bar, 'закреплённая панель действий не отрендерена').toBeTruthy();
-    const save = Array.from(bar!.querySelectorAll('button')).find(b => (b.textContent || '').includes('Сохранить'));
+    const save = Array.from(bar!.querySelectorAll('button')).find((b) => (b.textContent || '').includes('Сохранить'));
     expect(save, 'в закреплённой панели нет «Сохранить»').toBeTruthy();
     const more = bar!.querySelector('button[aria-label="Ещё действия"]');
     expect(more, 'в закреплённой панели нет «⋯»').toBeTruthy();

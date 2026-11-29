@@ -11,6 +11,8 @@ import type {
   UserSet,
   UserProgram,
   ProgramMeta,
+  PLDay,
+  PLWeek,
 } from '../../../engines/user-program/user-program.types';
 import type { TrainingProfile } from './training-profile';
 import { newId } from '../../../engines/user-program/user-program.types';
@@ -62,6 +64,30 @@ export function resetScheduleToRecommended(weeks: UserWeek[]): UserWeek[] {
 export function firstFreeTrainingDay(sessions: Array<Pick<UserSession, 'dayOfWeek'>>): number {
   const used = new Set(sessions.map((session, index) => sessionDayOfWeek(session, index)));
   return TRAINING_DAY_ORDER.find((day) => !used.has(day)) ?? trainingDayForIndex(sessions.length);
+}
+
+/**
+ * Копия дня custom-ПЛ-цикла в конец другой недели.
+ *
+ * Аналог `copySessionToWeek` для ББ: упражнения и их подходы клонируются
+ * (объекты не разделяются), день недели — первый свободный в целевой неделе.
+ * Возвращает исходный массив, если копировать некуда (та же неделя, нет дня,
+ * в целевой уже 7 дней). Исходные недели не мутируются.
+ */
+export function copyPlDayToWeek(weeks: PLWeek[], fromWeekIdx: number, dayIdx: number, toWeekIdx: number): PLWeek[] {
+  if (fromWeekIdx === toWeekIdx) return weeks;
+  const source = weeks[fromWeekIdx]?.days?.[dayIdx];
+  const target = weeks[toWeekIdx];
+  if (!source || !target || target.days.length >= 7) return weeks;
+  const copy: PLDay = {
+    ...source,
+    dayOfWeek: firstFreeTrainingDay(target.days),
+    exercises: source.exercises.map((exercise) => ({
+      ...exercise,
+      sets: (exercise.sets ?? []).map((set) => ({ ...set })),
+    })),
+  };
+  return weeks.map((week, index) => (index === toWeekIdx ? { ...week, days: [...week.days, copy] } : week));
 }
 
 /** Resize a week's session list without replacing existing user content. */

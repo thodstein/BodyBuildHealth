@@ -53,6 +53,7 @@ import {
   addWeakToWeekLogic,
   applyRirWave,
   calcW as calcWLogic,
+  copyPlDayToWeek,
   firstFreeTrainingDay,
   resizeTrainingSessions,
   rirForWeekIndex,
@@ -5729,6 +5730,23 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
       ),
     });
   };
+  /** Копия custom-ПЛ дня в другую неделю + пересборка плоского расписания. */
+  const copyDayToWeek = (wi: number, di: number, toWi: number) => {
+    const current = bodyRef.current;
+    const source = current.customWeeks ?? [];
+    const weeks = copyPlDayToWeek(source, wi, di, toWi);
+    if (weeks === source) return;
+    set({
+      customWeeks: weeks,
+      schedule: weeks.flatMap((w, wwi) =>
+        w.days.map((d, dayIndex) => ({
+          sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + dayIndex,
+          dayOfWeek: d.dayOfWeek ?? dayIndex,
+        })),
+      ),
+    });
+    setExpandedWeek(toWi);
+  };
   const updateExercise = (wi: number, di: number, ei: number, patch: Partial<PLExercise>) => {
     const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) =>
       i === wi
@@ -6343,6 +6361,27 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         }
                         ariaLabel={`День недели ${d.name}`}
                       />
+                      <select
+                        aria-label={`Копировать день ${d.name} в другую неделю`}
+                        value=""
+                        disabled={weeks.length < 2 || !weeks.some((w, oi) => oi !== wi && w.days.length < 7)}
+                        onChange={(e) => {
+                          const toWi = Number(e.target.value);
+                          if (e.target.value !== '' && Number.isInteger(toWi)) copyDayToWeek(wi, di, toWi);
+                        }}
+                        style={{ ...IN, width: 'auto', minHeight: 44, padding: '4px 6px', fontSize: 10 }}
+                        title="Копировать день в другую неделю"
+                      >
+                        <option value="">⇥ в неделю…</option>
+                        {weeks.map((other, oi) =>
+                          oi === wi ? null : (
+                            <option key={oi} value={oi} disabled={other.days.length >= 7}>
+                              Н{other.week}
+                              {other.days.length >= 7 ? ' (7 дней)' : ''}
+                            </option>
+                          ),
+                        )}
+                      </select>
                       <span style={{ fontSize: 10, color: DIM }}>
                         {d.exercises.length} упр. · {TRAINING_DAY_NAMES[d.dayOfWeek ?? di % 7]}
                       </span>
