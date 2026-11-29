@@ -25,6 +25,7 @@ import { hookVolumeOf, isHookVolumeExercise } from './arm-pro5-safety.engine';
 import { injectArmTestWeek } from './arm-test-week.engine';
 import { applyArmTechniqueCurriculum } from './arm-technique-curriculum.engine';
 import { armTendonBudgetFor } from './arm-tendon-budget.engine';
+import { validateArmPlan } from './arm-validator.engine';
 import { rebalanceArmIndirectOverflow } from './arm-indirect-rebalance.engine';
 
 /** Последняя НЕ-тестовая сессия недели: баланс-пассы не должны доукомплектовывать
@@ -42,6 +43,7 @@ function hasSessionRoom(plan: ArmPlan, level: string, sess: any): boolean {
     level: level || String((plan as any).level || 'intermediate'),
     discipline: plan.discipline,
     sessionTag: sess.sessionTag,
+    coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
   });
   return (sess.exercises?.length || 0) < lim.maxExercises;
 }
@@ -290,7 +292,12 @@ function enforceSessionLimits(plan: ArmPlan, level: string): void {
   for (const wk of plan.weeks)
     for (const sess of wk.sessions) {
       const disc = String(plan.discipline || 'armwrestling');
-      const limits = sessionLimitsForArm({ level, discipline: disc, sessionTag: sess.sessionTag });
+      const limits = sessionLimitsForArm({
+        level,
+        discipline: disc,
+        sessionTag: sess.sessionTag,
+        coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
+      });
       if (sess.exercises.length > limits.maxExercises) {
         const toRemove = sess.exercises.length - limits.maxExercises;
         const priCount = sess.exercises.filter((e) => e.role !== 'accessory').length;
@@ -452,6 +459,7 @@ function ensureGripCoverage(plan: ArmPlan, level: string): void {
             level: String(plan.level || 'intermediate'),
             discipline: plan.discipline,
             sessionTag: last.sessionTag,
+            coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
           })
         : null;
       if (last && (!supportLimit || last.exercises.length < supportLimit.maxExercises))
@@ -700,7 +708,12 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
       if (need <= 0) continue;
       // 1) расширяем существующие упражнения мышцы до per-exercise cap
       for (const sess of wk.sessions) {
-        const limits = sessionLimitsForArm({ level, discipline: plan.discipline, sessionTag: sess.sessionTag });
+        const limits = sessionLimitsForArm({
+          level,
+          discipline: plan.discipline,
+          sessionTag: sess.sessionTag,
+          coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
+        });
         let sessionSets = sess.exercises.reduce((a, e) => a + (Number(e.sets) || 0), 0);
         for (const ex of sess.exercises) {
           if (need <= 0) break;
@@ -753,7 +766,12 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
           return a.exercises.length - b.exercises.length;
         })) {
         if (need <= 0) break;
-        const limits = sessionLimitsForArm({ level, discipline: plan.discipline, sessionTag: sess.sessionTag });
+        const limits = sessionLimitsForArm({
+          level,
+          discipline: plan.discipline,
+          sessionTag: sess.sessionTag,
+          coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
+        });
         if (sess.exercises.length >= limits.maxExercises) continue;
         const sessionSets = sess.exercises.reduce((a, e) => a + (Number(e.sets) || 0), 0);
         if (sessionSets >= limits.maxSets) continue;
@@ -929,11 +947,13 @@ function enforceHookCap(plan: ArmPlan, level: string): void {
  * сета, часть переносится во вторую сессию — частота 2×/нед при том же объёме.
  * Порог 4 сета / 40% — эвристика (практика тренеров), не измеренная величина.
  */
-function splitMuscleFrequency(plan: ArmPlan, level: string): void {
+function splitMuscleFrequency(plan: ArmPlan, level: string, only?: readonly string[]): void {
+  const scope = only && only.length ? new Set(only) : null;
   for (const wk of plan.weeks) {
     if (wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking') continue;
     const noted = new Set<string>();
     for (const mus of ARM_MUSCLES) {
+      if (scope && !scope.has(mus)) continue;
       const holding = wk.sessions.filter(
         (s) => s.sessionTag !== 'LegsCore' && s.sessionTag !== 'Test' && s.exercises.some((e) => e.muscle === mus),
       );
@@ -942,7 +962,10 @@ function splitMuscleFrequency(plan: ArmPlan, level: string): void {
       const donor = donorSess.exercises
         .filter((e) => e.muscle === mus && e.provenanceSource !== 'arm-test-week')
         .sort((a, b) => b.sets - a.sets)[0];
-      if (!donor || donor.sets < 4) continue;
+      // Приоритет покрытия разрешает донора с 3 сетами (иначе 4): это даёт
+      // вторую сессию side_pressure/grip_support/biceps_long без роста объёма.
+      const minDonor = (plan.inputSnapshot as any)?.coveragePriority ? 3 : 4;
+      if (!donor || donor.sets < minDonor) continue;
       const cap = perExerciseCap(mus, level);
       const weekly = donor.sets;
       const move = Math.max(2, Math.min(cap - 1, Math.floor(weekly * 0.4), weekly - 2));
@@ -951,7 +974,12 @@ function splitMuscleFrequency(plan: ArmPlan, level: string): void {
       const targetSess = wk.sessions.find((s) => {
         if (s === donorSess || s.sessionTag === 'LegsCore' || s.sessionTag === 'Test') return false;
         if (s.exercises.some((e) => e.muscle === mus)) return false;
-        const lim = sessionLimitsForArm({ level, discipline: plan.discipline, sessionTag: s.sessionTag });
+        const lim = sessionLimitsForArm({
+          level,
+          discipline: plan.discipline,
+          sessionTag: s.sessionTag,
+          coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
+        });
         if (s.exercises.length >= lim.maxExercises) return false;
         const sets = s.exercises.reduce((a, e) => a + (Number(e.sets) || 0), 0);
         return sets + move <= lim.maxSets;
@@ -1073,6 +1101,14 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
     plan.rationale.push('⚠ Донорское перераспределение недоступно — специализация без снятия доноров.');
   }
   capEnforcement(plan, level);
+  // side_pressure/grip_pinch/core_anchor — ДО MEV-floor: floor забирает последний
+  // свободный слот, и эти мышцы остаются 1×. Остальные разносим после floor.
+  const covPriority = !!(plan.inputSnapshot as any)?.coveragePriority;
+  splitMuscleFrequency(
+    plan,
+    level,
+    covPriority ? ['side_pressure', 'grip_pinch', 'core_anchor', 'brachioradialis'] : ['side_pressure'],
+  );
   ensureMevFloor(plan, level);
   // Hook-кап — ПОСЛЕ floor: иначе добор MEV возвращал срезанные supinators/risers
   // и объём снова уходил за кап (проверено дампом: 23 при капе 12).
@@ -1090,10 +1126,9 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
   } catch {
     plan.rationale.push('⚠ Тестовая неделя недоступна — замеры не вставлены.');
   }
-  // Частота 2×/нед — ДО rebalance: баланс срезает сеты, и донор перестаёт
-  // дотягивать до порога переноса (review 2026-11). Объём потом чистит rebalance.
-  splitMuscleFrequency(plan, level);
-  // Технический курикулум (roadmap §5 п.8): 1 дрилл/нед, низкая усталость.
+  // Частота 2×/нед — после floor, но ДО rebalance: баланс срезает сеты, и донор
+  // перестаёт дотягивать до порога переноса. side уже разнесён выше.
+  splitMuscleFrequency(plan, level); // Технический курикулум (roadmap §5 п.8): 1 дрилл/нед, низкая усталость.
   // После split (не отнимает слот у частоты), до rebalance (его сеты входят в MRV).
   try {
     const tech = applyArmTechniqueCurriculum(plan, { level, goal: String((plan as any).goal || 'strength') });
@@ -1177,6 +1212,13 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
     (plan as any).tendonBudget = tendonBudget;
   } catch {
     /* бюджет опционален */
+  }
+  // Валидация — часть плана, а не только UI-refresh: API-потребители не должны
+  // получать план без validation (раньше её считал только refreshArmPlanSnapshot).
+  try {
+    plan.validation = validateArmPlan(plan);
+  } catch {
+    /* валидатор не должен ломать сборку */
   }
   return plan;
 }

@@ -94,6 +94,8 @@ export function sessionLimitsForArm(input: {
   recoveryMult?: number;
   discipline?: string;
   sessionTag?: string;
+  /** Приоритет покрытия: +1 упражнение/+2 сета к канону (частота 2×/нед). */
+  coveragePriority?: boolean;
 }): { maxExercises: number; maxSets: number } {
   const lvl = (input.level || '').toLowerCase();
   const enhanced = lvl === 'enhanced';
@@ -120,6 +122,12 @@ export function sessionLimitsForArm(input: {
   let maxSets = maxEx * 4;
   if (input.recoveryMult && input.recoveryMult < 0.8) {
     maxSets = Math.max(6, maxSets - 4);
+  }
+  // Приоритет покрытия (аудит 2026-11): +2 упражнения/+4 сета к канону, чтобы
+  // разнести частоту 2× и оставить место MEV-добору. По умолчанию выкл.
+  if (input.coveragePriority) {
+    maxEx += 2;
+    maxSets += 4;
   }
   return { maxExercises: maxEx, maxSets };
 }

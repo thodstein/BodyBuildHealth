@@ -15,29 +15,42 @@
  * перезаписывает результат, а помечает блок 'stale'.
  */
 import {
-  type UserWeek, type UserSession, type UserBlock, type UserSet, type Phase,
-  type UserProgram, type ProgramDirection, newId,
+  type UserWeek,
+  type UserSession,
+  type UserBlock,
+  type UserSet,
+  type Phase,
+  type UserProgram,
+  type ProgramDirection,
+  newId,
 } from '../user-program/user-program.types';
 import { createBlank, createFromBuild, userWeekToBBPlan } from '../user-program/program-store';
 import type {
-  AnnualBlockState, AnnualBlockRef, AnnualTrainingPlan, AnnualBlockKind,
-  AnnualBuildOptions, AnnualBuildOutcome, AnnualBlockConfig, AnnualBlockBuildResult,
+  AnnualBlockState,
+  AnnualBlockRef,
+  AnnualTrainingPlan,
+  AnnualBlockKind,
+  AnnualBuildOptions,
+  AnnualBuildOutcome,
+  AnnualBlockConfig,
+  AnnualBlockBuildResult,
   MacroBlockBuildStatus,
 } from './annual-training.types';
 import {
-  type Macrocycle, type MacroBlock, type BBMacrocycle, type BBMacroBlock,
-  serializeMacro, serializeBbMacro,
+  type Macrocycle,
+  type MacroBlock,
+  type BBMacrocycle,
+  type BBMacroBlock,
+  serializeMacro,
+  serializeBbMacro,
 } from '../lms/macrocycle.engine';
-import {
-  macroPhaseToUserPhase,
-  bbMacroPhaseToUserPhase,
-} from '../periodization/phase-bridge';
+import { macroPhaseToUserPhase, bbMacroPhaseToUserPhase } from '../periodization/phase-bridge';
 import { armMacroPhaseToUserPhase } from '../arm/arm-macrocycle.engine';
 import { makeEmptySessionsForWeek } from '../periodization/designer-to-program';
 import { autodraftBBPlan } from '../manual-constructor/manual-draft.engine';
 import type { BBPlan } from '../bb/bb-builder.engine';
 import { applyPeakWeekOverlayToBBPlan, type BBContestPrepConfig } from '../bb/bb-contest-prep.engine';
-import { buildArmBlock as buildArmBlockInternal } from '../arm/arm-annual';
+import { buildArmBlock as buildArmBlockInternal, workMaxFromArmPlan } from '../arm/arm-annual';
 import type { ArmMacrocycle, ArmMacroBlock } from '../arm/arm-macrocycle.engine';
 import { buildPrepCycle } from '../bb/bb-prep-cycle.engine';
 import { buildPLTaperCurve, type TaperMode, type TaperWeightGoal } from '../lms/lms-taper.engine';
@@ -72,7 +85,11 @@ export function blockKindFromMacro(block: MacroBlock | BBMacroBlock | ArmMacroBl
   if ('trainingFocus' in block) return 'BB';
   // ARM блоки не имеют kind, но их макро имеет type==='arm' — определяем через phase+отсутствие kind
   // На уровне блока без макро — считаем по отсутствию kind как ARM если phase peaking/hypertrophy и нет cycleId
-  const maybeArm = !(block as any).kind && ((block as any).phase === 'peaking' || (block as any).phase === 'hypertrophy') && !(block as any).cycleId && !('trainingFocus' in block);
+  const maybeArm =
+    !(block as any).kind &&
+    ((block as any).phase === 'peaking' || (block as any).phase === 'hypertrophy') &&
+    !(block as any).cycleId &&
+    !('trainingFocus' in block);
   // Но надёжно — через макро, поэтому здесь PL по умолчанию, ARM определяется в refFromBlock с isArm
   const kind = (block as MacroBlock).kind;
   if (kind === 'BB') return 'BB';
@@ -81,7 +98,9 @@ export function blockKindFromMacro(block: MacroBlock | BBMacroBlock | ArmMacroBl
 
 /** ARM-специфичный ключ: для isArm макро используем тот же macroBlockKey */
 export function isArmMacroBlock(block: MacroBlock | BBMacroBlock | ArmMacroBlock): block is ArmMacroBlock {
-  return (block as any).phase === 'peaking' && !(block as any).kind && !('trainingFocus' in block) && !(block as any).cycleId;
+  return (
+    (block as any).phase === 'peaking' && !(block as any).kind && !('trainingFocus' in block) && !(block as any).cycleId
+  );
 }
 
 /** Определить, BB-ли это макроцикл (по признаку trainingFocus). */
@@ -102,7 +121,9 @@ export function deserializeArmMacro(s: string): ArmMacrocycle | null {
     const o = JSON.parse(s);
     if (o && o.type === 'arm' && Array.isArray(o.blocks)) return o as ArmMacrocycle;
     return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 /* ─────────────────────────── Создание плана ─────────────────────────────── */
@@ -122,7 +143,13 @@ export function defaultConfigForRef(ref: AnnualBlockRef): AnnualBlockConfig {
 }
 
 /** Ref из макро-блока. */
-function refFromBlock(block: MacroBlock | BBMacroBlock | ArmMacroBlock, idx: number, isBbMacro: boolean, isArmMacro: boolean = false, competitionDate?: string): AnnualBlockRef {
+function refFromBlock(
+  block: MacroBlock | BBMacroBlock | ArmMacroBlock,
+  idx: number,
+  isBbMacro: boolean,
+  isArmMacro: boolean = false,
+  competitionDate?: string,
+): AnnualBlockRef {
   if (isArmMacro) {
     return {
       blockKey: macroBlockKey(block as any, idx),
@@ -153,7 +180,10 @@ function refFromBlock(block: MacroBlock | BBMacroBlock | ArmMacroBlock, idx: num
   };
 }
 
-function competitionDateFor(macro: Macrocycle | BBMacrocycle | ArmMacrocycle, block: { competitionId?: string }): string | undefined {
+function competitionDateFor(
+  macro: Macrocycle | BBMacrocycle | ArmMacrocycle,
+  block: { competitionId?: string },
+): string | undefined {
   const id = block.competitionId;
   if (!id) return undefined;
   const competitions = (macro as any).competitions;
@@ -164,10 +194,10 @@ function competitionDateFor(macro: Macrocycle | BBMacrocycle | ArmMacrocycle, bl
 
 /** Направление плана из набора типов блоков. */
 export function directionFromKinds(kinds: AnnualBlockKind[]): AnnualTrainingPlan['direction'] {
-  const hasPL = kinds.some(k => k === 'PL');
-  const hasBB = kinds.some(k => k === 'BB');
-  const hasARM = kinds.some(k => k === 'ARM');
-  const hasOther = kinds.some(k => k !== 'PL');
+  const hasPL = kinds.some((k) => k === 'PL');
+  const hasBB = kinds.some((k) => k === 'BB');
+  const hasARM = kinds.some((k) => k === 'ARM');
+  const hasOther = kinds.some((k) => k !== 'PL');
   if (hasPL && hasOther) return 'mixed';
   if (hasPL) return 'pl';
   if (hasARM && hasBB) return 'mixed';
@@ -178,15 +208,18 @@ export function directionFromKinds(kinds: AnnualBlockKind[]): AnnualTrainingPlan
 /** Пересчитать статус плана по статусам блоков. */
 export function planStatusFromBlocks(blocks: AnnualBlockState[]): AnnualTrainingPlan['status'] {
   if (blocks.length === 0) return 'draft';
-  if (blocks.some(b => b.status === 'stale')) return 'stale';
-  if (blocks.some(b => b.status === 'error')) return 'partial';
-  if (blocks.every(b => b.status === 'built')) return 'built';
-  if (blocks.some(b => b.status === 'built')) return 'partial';
+  if (blocks.some((b) => b.status === 'stale')) return 'stale';
+  if (blocks.some((b) => b.status === 'error')) return 'partial';
+  if (blocks.every((b) => b.status === 'built')) return 'built';
+  if (blocks.some((b) => b.status === 'built')) return 'partial';
   return 'draft';
 }
 
 /** Создать годовой план из макро-разметки (все блоки unbuilt). */
-export function annualPlanFromMacro(macro: Macrocycle | BBMacrocycle | ArmMacrocycle, opts: AnnualBuildOptions = {}): AnnualTrainingPlan {
+export function annualPlanFromMacro(
+  macro: Macrocycle | BBMacrocycle | ArmMacrocycle,
+  opts: AnnualBuildOptions = {},
+): AnnualTrainingPlan {
   const isArm = isArmMacroShape(macro as any);
   const isBbMacro = !isArm && isBBMacroShape(macro as any);
   const blocks: AnnualBlockState[] = (macro as any).blocks.map((block: any, idx: number) => {
@@ -195,9 +228,13 @@ export function annualPlanFromMacro(macro: Macrocycle | BBMacrocycle | ArmMacroc
     if (!config.daysPerWeek && opts.daysPerWeek) config.daysPerWeek = opts.daysPerWeek;
     return { ref, config, status: 'unbuilt' as const };
   });
-  const kinds = blocks.map(b => b.ref.kind);
-  const macroSource: 'pl' | 'bb' | 'arm' = isArm ? 'arm' as any : isBbMacro ? 'bb' : 'pl';
-  const serialized = isArm ? serializeArmMacro(macro as ArmMacrocycle) : isBbMacro ? serializeBbMacro(macro as BBMacrocycle) : serializeMacro(macro as Macrocycle);
+  const kinds = blocks.map((b) => b.ref.kind);
+  const macroSource: 'pl' | 'bb' | 'arm' = isArm ? ('arm' as any) : isBbMacro ? 'bb' : 'pl';
+  const serialized = isArm
+    ? serializeArmMacro(macro as ArmMacrocycle)
+    : isBbMacro
+      ? serializeBbMacro(macro as BBMacrocycle)
+      : serializeMacro(macro as Macrocycle);
   return {
     id: 'annual_' + Date.now().toString(36),
     version: 1,
@@ -217,19 +254,27 @@ export function annualPlanFromMacro(macro: Macrocycle | BBMacrocycle | ArmMacroc
  *  - блоки с изменённым layout (новый ключ) → статус 'stale', результат сохранён;
  *  - новые блоки → 'unbuilt'; удалённые из макро — выбрасываются.
  */
-export function syncAnnualPlan(plan: AnnualTrainingPlan, macro: Macrocycle | BBMacrocycle | ArmMacrocycle): AnnualTrainingPlan {
+export function syncAnnualPlan(
+  plan: AnnualTrainingPlan,
+  macro: Macrocycle | BBMacrocycle | ArmMacrocycle,
+): AnnualTrainingPlan {
   const isArm = isArmMacroShape(macro as any);
   const isBbMacro = !isArm && isBBMacroShape(macro as any);
-  const byKey = new Map(plan.blocks.map(b => [b.ref.blockKey, b]));
-  const byIndex = new Map(plan.blocks.map(b => [b.ref.blockIndex, b]));
+  const byKey = new Map(plan.blocks.map((b) => [b.ref.blockKey, b]));
+  const byIndex = new Map(plan.blocks.map((b) => [b.ref.blockIndex, b]));
   const blocks: AnnualBlockState[] = (macro as any).blocks.map((block: any, idx: number) => {
     const ref = refFromBlock(block, idx, isBbMacro, isArm, competitionDateFor(macro, block));
     const exact = byKey.get(ref.blockKey);
     if (exact) {
       // Layout не изменился. Если пользователь менял конфиг после сборки — stale.
-       const configChanged = exact.result && exact.result.configHash !== configHashOf(exact.config, exact.ref);
-       const refChanged = exact.ref.competitionId !== ref.competitionId || exact.ref.competitionDate !== ref.competitionDate || exact.ref.cycleId !== ref.cycleId || exact.ref.weeks !== ref.weeks || exact.ref.phase !== ref.phase;
-       const status = exact.status === 'built' && (configChanged || refChanged) ? 'stale' : exact.status;
+      const configChanged = exact.result && exact.result.configHash !== configHashOf(exact.config, exact.ref);
+      const refChanged =
+        exact.ref.competitionId !== ref.competitionId ||
+        exact.ref.competitionDate !== ref.competitionDate ||
+        exact.ref.cycleId !== ref.cycleId ||
+        exact.ref.weeks !== ref.weeks ||
+        exact.ref.phase !== ref.phase;
+      const status = exact.status === 'built' && (configChanged || refChanged) ? 'stale' : exact.status;
       // Свежая разметка побеждает для competitionId/description (иначе после
       // замены соревнования на той же неделе пик-конфиг строился бы с устаревшей датой).
       // НО kind — выбор пользователя (переключатель конструктора в панели, в т.ч. ARM):
@@ -244,12 +289,16 @@ export function syncAnnualPlan(plan: AnnualTrainingPlan, macro: Macrocycle | BBM
     }
     return { ref, config: defaultConfigForRef(ref), status: 'unbuilt' };
   });
-  const macroSource: 'pl' | 'bb' | 'arm' = isArm ? 'arm' as any : isBbMacro ? 'bb' : 'pl';
-  const serialized2 = isArm ? serializeArmMacro(macro as ArmMacrocycle) : isBbMacro ? serializeBbMacro(macro as BBMacrocycle) : serializeMacro(macro as Macrocycle);
+  const macroSource: 'pl' | 'bb' | 'arm' = isArm ? ('arm' as any) : isBbMacro ? 'bb' : 'pl';
+  const serialized2 = isArm
+    ? serializeArmMacro(macro as ArmMacrocycle)
+    : isBbMacro
+      ? serializeBbMacro(macro as BBMacrocycle)
+      : serializeMacro(macro as Macrocycle);
   return {
     ...plan,
     totalWeeks: macro.totalWeeks,
-    direction: directionFromKinds(blocks.map(b => b.ref.kind)),
+    direction: directionFromKinds(blocks.map((b) => b.ref.kind)),
     macroRef: { source: macroSource as any, serialized: serialized2 },
     blocks,
     status: planStatusFromBlocks(blocks),
@@ -260,28 +309,31 @@ export function syncAnnualPlan(plan: AnnualTrainingPlan, macro: Macrocycle | BBM
 /* ─────────────────────────── Фазовый оверлей недель ─────────────────────── */
 
 /** Объём/RIR фаз BB-макроцикла (Helms 2022, Bompa 2009) — parity с macrocycle-to-bb. */
-const BB_PHASE_MOD: Record<string, { compound: number; accessory: number; rirC: [number, number]; rirA: [number, number] }> = {
-  hypertrophy:  { compound: 1.0,  accessory: 1.0,  rirC: [2, 3], rirA: [3, 4] },
-  strength:     { compound: 0.85, accessory: 0.8,  rirC: [1, 2], rirA: [2, 3] },
-  contest_prep: { compound: 0.5,  accessory: 0.3,  rirC: [0, 1], rirA: [1, 2] },
-  transition:   { compound: 0.5,  accessory: 0.3,  rirC: [3, 4], rirA: [4, 5] },
+const BB_PHASE_MOD: Record<
+  string,
+  { compound: number; accessory: number; rirC: [number, number]; rirA: [number, number] }
+> = {
+  hypertrophy: { compound: 1.0, accessory: 1.0, rirC: [2, 3], rirA: [3, 4] },
+  strength: { compound: 0.85, accessory: 0.8, rirC: [1, 2], rirA: [2, 3] },
+  contest_prep: { compound: 0.5, accessory: 0.3, rirC: [0, 1], rirA: [1, 2] },
+  transition: { compound: 0.5, accessory: 0.3, rirC: [3, 4], rirA: [4, 5] },
 };
 
 /** Объём/RIR фаз ПЛ-макроцикла (parity с applyMacrocycleToBBPlan). */
 const PL_PHASE_MOD: Record<string, { compound: number; accessory: number; rir: [number, number] }> = {
-  endurance:   { compound: 1.0, accessory: 1.0, rir: [2, 4] },
-  strength:    { compound: 0.9, accessory: 0.85, rir: [1, 3] },
-  peak:        { compound: 0.75, accessory: 0.7, rir: [0, 2] },
+  endurance: { compound: 1.0, accessory: 1.0, rir: [2, 4] },
+  strength: { compound: 0.9, accessory: 0.85, rir: [1, 3] },
+  peak: { compound: 0.75, accessory: 0.7, rir: [0, 2] },
   competition: { compound: 0.6, accessory: 0.5, rir: [0, 1] },
-  transition:  { compound: 0.5, accessory: 0.45, rir: [3, 5] },
+  transition: { compound: 0.5, accessory: 0.45, rir: [3, 5] },
 };
 
 /** Объём/RIR фаз АРМ-макроцикла (Kuznetsov, Schoenfeld) — parity с арм-бай. */
 const ARM_PHASE_MOD: Record<string, { compound: number; accessory: number; rir: [number, number] }> = {
   hypertrophy: { compound: 1.0, accessory: 1.0, rir: [2, 3] },
-  strength:    { compound: 0.85, accessory: 0.8, rir: [1, 2] },
-  peaking:     { compound: 0.65, accessory: 0.6, rir: [1, 2] },
-  transition:  { compound: 0.5, accessory: 0.45, rir: [3, 5] },
+  strength: { compound: 0.85, accessory: 0.8, rir: [1, 2] },
+  peaking: { compound: 0.65, accessory: 0.6, rir: [1, 2] },
+  transition: { compound: 0.5, accessory: 0.45, rir: [3, 5] },
 };
 
 const clampRir = (r: number): number => Math.max(0, Math.min(5, Math.round(r)));
@@ -303,33 +355,37 @@ export function applyBlockPhaseToWeeks(
   const useARM = kind === 'ARM' && !!armMod;
   const mod = useBB ? bbMod : useARM ? armMod : plMod;
   const deload = phase === 'transition';
-  const userPhase = useBB ? bbMacroPhaseToUserPhase(phase as any) : useARM ? armMacroPhaseToUserPhase(phase as any) : macroPhaseToUserPhase(phase as any);
-  if (!mod) return weeks.map(w => ({ ...w, phase: userPhase }));
+  const userPhase = useBB
+    ? bbMacroPhaseToUserPhase(phase as any)
+    : useARM
+      ? armMacroPhaseToUserPhase(phase as any)
+      : macroPhaseToUserPhase(phase as any);
+  if (!mod) return weeks.map((w) => ({ ...w, phase: userPhase }));
   return weeks.map((w, wi) => {
     // Пик-неделя применяется поверх (после) фазовой модуляции — финал блока не урезается дважды.
     if (skipLastWeek && wi === weeks.length - 1) return { ...w, phase: userPhase };
     return {
-    ...w,
-    phase: userPhase,
-    deload: deload || w.deload,
-    sessions: w.sessions.map(s => ({
-      ...s,
-      blocks: s.blocks.map(block => {
-        const isCompound = block.type === 'compound' || block.role === 'primary';
-        const vol = isCompound ? mod.compound : mod.accessory;
-        const targetCount = Math.max(1, Math.round(block.sets.length * vol));
-        const rirRange = 'rirC' in mod ? (isCompound ? mod.rirC : mod.rirA) : mod.rir;
-        const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
-          const src = block.sets[i] ?? block.sets[0];
-          if (!src) return { reps: 8, rir: clampRir((rirRange[0] + rirRange[1]) / 2) };
-          const cur = Number.isFinite(src.rir) ? src.rir : 2;
-          const target = cur < rirRange[0] ? rirRange[0] : cur > rirRange[1] ? rirRange[1] : cur;
-          return { ...src, rir: clampRir(target) };
-        });
-        return { ...block, sets };
-      }),
-    })),
-  };
+      ...w,
+      phase: userPhase,
+      deload: deload || w.deload,
+      sessions: w.sessions.map((s) => ({
+        ...s,
+        blocks: s.blocks.map((block) => {
+          const isCompound = block.type === 'compound' || block.role === 'primary';
+          const vol = isCompound ? mod.compound : mod.accessory;
+          const targetCount = Math.max(1, Math.round(block.sets.length * vol));
+          const rirRange = 'rirC' in mod ? (isCompound ? mod.rirC : mod.rirA) : mod.rir;
+          const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
+            const src = block.sets[i] ?? block.sets[0];
+            if (!src) return { reps: 8, rir: clampRir((rirRange[0] + rirRange[1]) / 2) };
+            const cur = Number.isFinite(src.rir) ? src.rir : 2;
+            const target = cur < rirRange[0] ? rirRange[0] : cur > rirRange[1] ? rirRange[1] : cur;
+            return { ...src, rir: clampRir(target) };
+          });
+          return { ...block, sets };
+        }),
+      })),
+    };
   });
 }
 
@@ -338,10 +394,7 @@ export function applyBlockPhaseToWeeks(
  * предпоследняя ×0.65/RIR+1, финальная ×0.45/RIR+2. Не выходит за границы блока.
  * Идемпотентен по метке `note` на блоке недели.
  */
-export function applyBlockTaperToWeeks(
-  weeks: UserWeek[],
-  taperWeeks: number = 2,
-): UserWeek[] {
+export function applyBlockTaperToWeeks(weeks: UserWeek[], taperWeeks: number = 2): UserWeek[] {
   const n = Math.max(1, Math.min(weeks.length - 1, taperWeeks));
   if (weeks.length <= 1 || n < 1) return weeks;
   const last = weeks.length;
@@ -350,17 +403,17 @@ export function applyBlockTaperToWeeks(
     if (weekInBlock >= last - n + 1) return { volumeMult: 0.65, rirShift: 1 };
     return null;
   };
-  return weeks.map(w => {
+  return weeks.map((w) => {
     const spec = specFor(w.week);
     if (!spec) return w;
     const mark = `[annual-taper:${spec.volumeMult}]`;
-    const already = w.sessions.some(s => s.blocks.some(b => b.note?.includes('[annual-taper:')));
+    const already = w.sessions.some((s) => s.blocks.some((b) => b.note?.includes('[annual-taper:')));
     if (already) return w;
     return {
       ...w,
-      sessions: w.sessions.map(s => ({
+      sessions: w.sessions.map((s) => ({
         ...s,
-        blocks: s.blocks.map(block => {
+        blocks: s.blocks.map((block) => {
           const targetCount = Math.max(1, Math.round(block.sets.length * spec.volumeMult));
           const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
             const src = block.sets[i] ?? block.sets[0];
@@ -386,7 +439,7 @@ export function applyPLBlockTaperToWeeks(
 ): { weeks: UserWeek[]; applied: boolean } {
   const n = Math.max(1, Math.min(weeks.length - 1, Math.round(cfg.weeks ?? 2)));
   if (weeks.length <= 1) return { weeks, applied: false };
-  if (weeks.some(w => w.sessions.some(s => s.blocks.some(b => b.note?.includes('[annual-pl-taper:'))))) {
+  if (weeks.some((w) => w.sessions.some((s) => s.blocks.some((b) => b.note?.includes('[annual-pl-taper:'))))) {
     return { weeks, applied: false };
   }
   const curve = buildPLTaperCurve({
@@ -395,7 +448,7 @@ export function applyPLBlockTaperToWeeks(
     weightGoal: (cfg.weightGoal as TaperWeightGoal) ?? 'auto',
   });
   const last = weeks.length;
-  const next = weeks.map(w => {
+  const next = weeks.map((w) => {
     const fromEnd = last - w.week;
     const pt = curve[curve.length - 1 - fromEnd];
     if (!pt || fromEnd >= curve.length) return w;
@@ -403,17 +456,16 @@ export function applyPLBlockTaperToWeeks(
     return {
       ...w,
       note: [w.note, mark].filter(Boolean).join(' · '),
-      sessions: w.sessions.map(s => ({
+      sessions: w.sessions.map((s) => ({
         ...s,
         note: [s.note, `📉 ${pt.label}`].filter(Boolean).join(' · '),
-        blocks: s.blocks.map(block => {
+        blocks: s.blocks.map((block) => {
           const targetCount = Math.max(1, Math.round(block.sets.length * pt.volumePct));
           const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
             const src = block.sets[i] ?? block.sets[0];
             if (!src) return { reps: 8, rir: 3 };
-            const rir = pt.rirTarget != null
-              ? pt.rirTarget
-              : clampRir((Number.isFinite(src.rir) ? src.rir : 2) + pt.rirShift);
+            const rir =
+              pt.rirTarget != null ? pt.rirTarget : clampRir((Number.isFinite(src.rir) ? src.rir : 2) + pt.rirShift);
             return { ...src, rir };
           });
           return { ...block, sets, note: [block.note, mark].filter(Boolean).join(' · ') };
@@ -435,22 +487,22 @@ export function applyPLBlockTaperToWeeks(
 /* ─────────────────────────── Сборка блока ───────────────────────────────── */
 
 function cloneWeeksWithFreshIds(weeks: UserWeek[]): UserWeek[] {
-  return weeks.map(w => ({
+  return weeks.map((w) => ({
     ...w,
-    sessions: (w.sessions ?? []).map(s => ({
+    sessions: (w.sessions ?? []).map((s) => ({
       ...s,
       id: newId('ses'),
-      blocks: (s.blocks ?? []).map(b => ({ ...b, id: newId('blk') })),
+      blocks: (s.blocks ?? []).map((b) => ({ ...b, id: newId('blk') })),
     })),
   }));
 }
 
 /** Собрать переносимый BBPlan-снапшот из отредактированных UserWeek. */
 export function bbPlanFromUserWeeks(weeks: UserWeek[], level: string): BBPlan | null {
-  const source = (weeks ?? []).filter(w => Array.isArray(w?.sessions));
+  const source = (weeks ?? []).filter((w) => Array.isArray(w?.sessions));
   if (!source.length) return null;
   const first = userWeekToBBPlan(source[0], level);
-  const converted = source.map(w => userWeekToBBPlan(w, level).weeks[0]).filter(Boolean);
+  const converted = source.map((w) => userWeekToBBPlan(w, level).weeks[0]).filter(Boolean);
   if (!converted.length) return null;
   return {
     ...first,
@@ -475,7 +527,10 @@ function fullProgramWeeksToUserWeeks(full: FullProgram): UserWeek[] {
         const repsNum = parseInt(String(ex.reps), 10);
         const reps: number | string = Number.isNaN(repsNum) ? ex.reps : repsNum;
         const sets: UserSet[] = Array.from({ length: ex.sets ?? 0 }, () => ({
-          reps, rir: ex.rir ?? 2, restSec: ex.restSec, note: ex.notes,
+          reps,
+          rir: ex.rir ?? 2,
+          restSec: ex.restSec,
+          note: ex.notes,
         }));
         return {
           id: newId('blk'),
@@ -519,7 +574,13 @@ function buildPLBlock(
   const requestedCycleId = state.config.cycleId ?? state.ref.cycleId;
   const isDefaultCycle = state.config.cycleId == null || state.config.cycleId === state.ref.cycleId;
   const allowSourceChange = opts.strictCycleConsent !== true || state.config.cycleConsent === true || isDefaultCycle;
-  const cycleSelection = selectPLCycleForBlock(requestedCycleId, state.ref.phase as MacroBlock['phase'], state.ref.weeks, opts.level, allowSourceChange);
+  const cycleSelection = selectPLCycleForBlock(
+    requestedCycleId,
+    state.ref.phase as MacroBlock['phase'],
+    state.ref.weeks,
+    opts.level,
+    allowSourceChange,
+  );
   const cycleId = cycleSelection.cycleId;
   if (cycleSelection.warning) warnings.push(cycleSelection.warning);
   const selectedCycle = cycleId ? getCycleById(cycleId) : undefined;
@@ -532,7 +593,9 @@ function buildPLBlock(
     } else {
       const originalWeeks = originalCycleWeeks(selectedCycle);
       if (originalWeeks !== state.ref.weeks && !allowSourceChange) {
-        throw new Error(`Нужно согласие на изменение исходного цикла «${selectedCycle.meta.title}» (${originalWeeks}→${state.ref.weeks} нед). Оригинал не изменён.`);
+        throw new Error(
+          `Нужно согласие на изменение исходного цикла «${selectedCycle.meta.title}» (${originalWeeks}→${state.ref.weeks} нед). Оригинал не изменён.`,
+        );
       }
       const full = cycleTemplateToFullProgram(selectedCycle);
       weeks = fullProgramWeeksToUserWeeks(full);
@@ -544,7 +607,10 @@ function buildPLBlock(
       base.meta.daysPerWeek = selectedCycle.meta.sessionsPerWeek;
       if (base.pl) {
         base.pl.sourceCycleId = cycleId;
-        base.pl.schedule = Array.from({ length: selectedCycle.meta.sessionsPerWeek }, (_, i) => ({ sessionIdx: i, dayOfWeek: i }));
+        base.pl.schedule = Array.from({ length: selectedCycle.meta.sessionsPerWeek }, (_, i) => ({
+          sessionIdx: i,
+          dayOfWeek: i,
+        }));
         base.pl.notes = `Годовой блок нед ${state.ref.startWeek}-${state.ref.startWeek + state.ref.weeks - 1} · «${selectedCycle.meta.title}».`;
       }
       program = base;
@@ -554,15 +620,19 @@ function buildPLBlock(
     weeks = skeletonWeeks(state.ref.weeks, opts.daysPerWeek ?? 3);
   }
   if (selectedCycle && originalCycleWeeks(selectedCycle) < state.ref.weeks) {
-    warnings.push(`Цикл «${selectedCycle.meta.title}» короче блока (${originalCycleWeeks(selectedCycle)} нед < ${state.ref.weeks}) — шаблон цикла повторён для заполнения фазы.`);
+    warnings.push(
+      `Цикл «${selectedCycle.meta.title}» короче блока (${originalCycleWeeks(selectedCycle)} нед < ${state.ref.weeks}) — шаблон цикла повторён для заполнения фазы.`,
+    );
   }
   if (selectedCycle && originalCycleWeeks(selectedCycle) > state.ref.weeks) {
-    warnings.push(`Цикл «${selectedCycle.meta.title}» длиннее блока (${originalCycleWeeks(selectedCycle)} нед > ${state.ref.weeks}) — обрезан до длины блока.`);
+    warnings.push(
+      `Цикл «${selectedCycle.meta.title}» длиннее блока (${originalCycleWeeks(selectedCycle)} нед > ${state.ref.weeks}) — обрезан до длины блока.`,
+    );
   }
   weeks = loopWeeksToLength(weeks, state.ref.weeks);
   weeks = applyBlockPhaseToWeeks(weeks, state.ref.phase, 'PL');
   let taperApplied = false;
-  const hasContent = weeks.some(w => w.sessions.some(s => s.blocks.length > 0));
+  const hasContent = weeks.some((w) => w.sessions.some((s) => s.blocks.length > 0));
   if (state.config.taper?.enabled && hasContent) {
     const t = state.config.taper;
     const advanced = t.mode != null || t.weightGoal != null || t.mockMeet === true || t.postMeet === true;
@@ -610,13 +680,13 @@ export function selectPLCycleForBlock(
     competition: ['peak', 'strength'],
     transition: ['mixed', 'endurance'],
   };
-  const candidates = LMS_CYCLES.filter(cycle => {
+  const candidates = LMS_CYCLES.filter((cycle) => {
     const nd = normalizeCycleDirection(cycle.meta.direction);
     if (direction === 'general') return true;
     return direction === 'strength' ? nd === 'strength' : nd !== 'strength';
   });
   const ranked = candidates
-    .map(cycle => {
+    .map((cycle) => {
       const levelPenalty = level && cycle.meta.level === level ? 0 : 1;
       const periodPenalty = phasePeriod[phase].includes(cycle.meta.period) ? 0 : 1;
       const lengthPenalty = cycle.meta.weeks >= weeks ? cycle.meta.weeks - weeks : 1000 + weeks - cycle.meta.weeks;
@@ -625,7 +695,10 @@ export function selectPLCycleForBlock(
     .sort((a, b) => a.score - b.score);
   const selected = ranked[0]?.cycle;
   if (!selected) {
-    return { cycleId: requested?.meta.id, warning: `Не найден подходящий СРЦ-цикл для фазы «${phase}» — используется скелет блока.` };
+    return {
+      cycleId: requested?.meta.id,
+      warning: `Не найден подходящий СРЦ-цикл для фазы «${phase}» — используется скелет блока.`,
+    };
   }
   const changed = requested && requested.meta.id !== selected.meta.id;
   return {
@@ -678,11 +751,19 @@ function buildBBBlockViaPrep(
     stressLevel: opts.stressLevel,
     enhanced: false,
     weightKg: 80,
-    experienceLevel: (level === 'advanced' || level === 'enhanced' ? 'advanced' : level === 'beginner' ? 'beginner' : 'intermediate') as any,
+    experienceLevel: (level === 'advanced' || level === 'enhanced'
+      ? 'advanced'
+      : level === 'beginner'
+        ? 'beginner'
+        : 'intermediate') as any,
   });
   const plan = prepCycle.bbPlan;
   const goal = state.config.goal ?? 'maintenance';
-  const prog = createFromBuild(plan, { title: `Блок: ${state.ref.description ?? state.ref.phase} (${state.ref.weeks} нед)`, goal, level });
+  const prog = createFromBuild(plan, {
+    title: `Блок: ${state.ref.description ?? state.ref.phase} (${state.ref.weeks} нед)`,
+    goal,
+    level,
+  });
   const weeks = loopWeeksToLength(prog.bb?.weeks ?? [], state.ref.weeks);
   return {
     blockKey: state.ref.blockKey,
@@ -733,9 +814,8 @@ function buildBBBlock(
     sex: opts.sex,
   });
   // Зациклить BB-недели до длины блока (bb-builder ограничен 16 неделями).
-  let plan: BBPlan = draft.weeks.length >= state.ref.weeks
-    ? draft
-    : { ...draft, weeks: loopBBSessions(draft.weeks, state.ref.weeks) };
+  let plan: BBPlan =
+    draft.weeks.length >= state.ref.weeks ? draft : { ...draft, weeks: loopBBSessions(draft.weeks, state.ref.weeks) };
   // 🎭 Пик-неделя к последней неделе блока (единая система bb-contest-prep).
   let peakApplied = false;
   if (state.config.peakWeek && state.config.peakConfig) {
@@ -747,7 +827,11 @@ function buildBBBlock(
       warnings.push(`Пик-неделя не применена: ${(e as Error).message}`);
     }
   }
-  const prog = createFromBuild(plan, { title: `Блок: ${state.ref.description ?? state.ref.phase} (${state.ref.weeks} нед)`, goal, level });
+  const prog = createFromBuild(plan, {
+    title: `Блок: ${state.ref.description ?? state.ref.phase} (${state.ref.weeks} нед)`,
+    goal,
+    level,
+  });
   let weeks = loopWeeksToLength(prog.bb?.weeks ?? [], state.ref.weeks);
   // Фаза блока применяется один раз — на уровне недель (объём/RIR/deload).
   // Пик-неделя уже наложена на финал плана — финальную неделю не модулируем повторно.
@@ -758,7 +842,9 @@ function buildBBBlock(
     // (объём/интенсивность/вода/натрий). Накладывать поверх generic-taper (×0.45/RIR+2)
     // — двойная резка финальной недели (63→31 сетов). Пик «поглощает» общий тапер.
     if (peakApplied) {
-      warnings.push('Пик-неделя включает свой taper-протокол — общий «📉 Taper внутри блока» не применён (двойная резка объёма была бы ошибкой).');
+      warnings.push(
+        'Пик-неделя включает свой taper-протокол — общий «📉 Taper внутри блока» не применён (двойная резка объёма была бы ошибкой).',
+      );
     } else {
       weeks = applyBlockTaperToWeeks(weeks, state.config.taper.weeks ?? 2);
       taperApplied = true;
@@ -782,7 +868,10 @@ function loopBBSessions(weeks: any[], total: number): any[] {
   const out: any[] = [];
   for (let w = 1; w <= total; w++) {
     const src = weeks[(w - 1) % Math.max(1, weeks.length)];
-    if (!src) { out.push({ week: w, sessions: [], phase: 'accumulation' }); continue; }
+    if (!src) {
+      out.push({ week: w, sessions: [], phase: 'accumulation' });
+      continue;
+    }
     out.push({
       ...src,
       week: w,
@@ -804,13 +893,19 @@ function buildManualBlock(
   const warnings: string[] = [];
   let weeks: UserWeek[];
   const template = state.config.templateFromBlockKey
-    ? plan.blocks.find(b => b.ref.blockKey === state.config.templateFromBlockKey)?.result?.weeks
+    ? plan.blocks.find((b) => b.ref.blockKey === state.config.templateFromBlockKey)?.result?.weeks
     : undefined;
   if (template && template.length > 0) {
     weeks = loopWeeksToLength(template, state.ref.weeks);
     warnings.push('Структура скопирована из блока-шаблона — отредактируйте в ручном конструкторе.');
-    if (state.config.taper?.enabled && weeks.some(w => w.sessions.some(s => s.blocks.some(b =>
-      b.note?.includes('[annual-taper:') || b.note?.includes('[annual-pl-taper:'))))) {
+    if (
+      state.config.taper?.enabled &&
+      weeks.some((w) =>
+        w.sessions.some((s) =>
+          s.blocks.some((b) => b.note?.includes('[annual-taper:') || b.note?.includes('[annual-pl-taper:')),
+        ),
+      )
+    ) {
       warnings.push('⚠ Шаблон уже содержит taper-недели — их объём не пересчитается; используйте шаблон без taper.');
     }
   } else {
@@ -818,7 +913,7 @@ function buildManualBlock(
   }
   weeks = applyBlockPhaseToWeeks(weeks, state.ref.phase, 'MANUAL');
   let taperApplied = false;
-  const hasContent = weeks.some(w => w.sessions.some(s => s.blocks.length > 0));
+  const hasContent = weeks.some((w) => w.sessions.some((s) => s.blocks.length > 0));
   if (state.config.taper?.enabled && hasContent) {
     weeks = applyBlockTaperToWeeks(weeks, state.config.taper.weeks ?? 2);
     taperApplied = true;
@@ -842,7 +937,16 @@ function buildManualBlock(
 }
 
 function configHashOf(config: AnnualBlockConfig, ref: AnnualBlockRef): string {
-  return stableHash({ config, kind: ref.kind, phase: ref.phase, weeks: ref.weeks, cycleId: ref.cycleId, competitionId: ref.competitionId, competitionDate: ref.competitionDate, weightClass: ref.weightClass || (config as any).weightClass });
+  return stableHash({
+    config,
+    kind: ref.kind,
+    phase: ref.phase,
+    weeks: ref.weeks,
+    cycleId: ref.cycleId,
+    competitionId: ref.competitionId,
+    competitionDate: ref.competitionDate,
+    weightClass: ref.weightClass || (config as any).weightClass,
+  });
 }
 
 /**
@@ -858,16 +962,45 @@ export function buildAnnualBlock(
   try {
     let result: AnnualBlockBuildResult;
     switch (state.ref.kind) {
-      case 'PL': result = buildPLBlock(state, macro, opts); break;
-      case 'BB': result = buildBBBlock(state, macro, opts); break;
+      case 'PL':
+        result = buildPLBlock(state, macro, opts);
+        break;
+      case 'BB':
+        result = buildBBBlock(state, macro, opts);
+        break;
       case 'ARM': {
         const wc = (state.config as any).weightClass || (state.ref as any).weightClass;
+        // Годовая автосборка (§5 P2): если workMax не задан явно, берём фактические
+        // веса последней рабочей недели предыдущего собранного ARM-блока.
+        const idx = plan.blocks.findIndex((b) => b.ref.blockKey === state.ref.blockKey);
+        const prev =
+          idx > 0
+            ? [...plan.blocks.slice(0, idx)].reverse().find((b) => b.ref.kind === 'ARM' && b.result?.armPlan)
+            : undefined;
+        const inherited = prev ? workMaxFromArmPlan(prev.result!.armPlan as any) : {};
+        const explicit = (state.config as any).workMax || {};
+        const mergedWorkMax = { ...inherited, ...explicit };
+        const armCfg = {
+          ...(state.config as any),
+          weightClass: wc,
+          level: (state.config.level || opts.level) as any,
+          ...(Object.keys(mergedWorkMax).length ? { workMax: mergedWorkMax } : {}),
+        };
         const armRes = buildArmBlockInternal(
-           { blockKey: state.ref.blockKey, weeks: state.ref.weeks, phase: state.ref.phase, description: state.ref.description, weightClass: wc },
-          { ...(state.config as any), weightClass: wc, level: (state.config.level || opts.level) as any },
+          {
+            blockKey: state.ref.blockKey,
+            weeks: state.ref.weeks,
+            phase: state.ref.phase,
+            description: state.ref.description,
+            weightClass: wc,
+          },
+          armCfg,
           { level: opts.level },
         );
-        const armHash = configHashOf({ ...(state.config as any), weightClass: wc }, { ...state.ref, weightClass: wc } as any);
+        const armHash = configHashOf({ ...armCfg, weightClass: wc }, {
+          ...state.ref,
+          weightClass: wc,
+        } as any);
         result = {
           blockKey: armRes.blockKey,
           kind: 'ARM',
@@ -882,14 +1015,20 @@ export function buildAnnualBlock(
         };
         break;
       }
-      case 'MANUAL': result = buildManualBlock(state, plan, opts); break;
+      case 'MANUAL':
+        result = buildManualBlock(state, plan, opts);
+        break;
       default:
         throw new Error(`Неизвестный тип конструктора блока: ${(state.ref as any).kind}`);
     }
     // Авто-подбор мог заменить явно выбранный цикл (слишком короткий для блока):
     // синхронизируем config.cycleId, чтобы UI показывал то, что реально собрано.
-    if (state.ref.kind === 'PL' && state.config.cycleId && result.program?.pl?.sourceCycleId
-      && result.program.pl.sourceCycleId !== state.config.cycleId) {
+    if (
+      state.ref.kind === 'PL' &&
+      state.config.cycleId &&
+      result.program?.pl?.sourceCycleId &&
+      result.program.pl.sourceCycleId !== state.config.cycleId
+    ) {
       const syncedConfig = { ...state.config, cycleId: result.program.pl.sourceCycleId };
       result = { ...result, configHash: configHashOf(syncedConfig, state.ref) };
       return { ...state, config: syncedConfig, status: 'built', result, builtAt: nowIso(), error: undefined };
@@ -914,18 +1053,41 @@ export function buildAnnualPlan(
   // (для тестов и случаев, когда оркестратор сам уже синхронизировал план).
   const synced = opts.sync === false ? plan : syncAnnualPlan(plan, macro);
   const rebuildAll = opts.rebuild === 'all';
-  let built = 0, skipped = 0, failed = 0;
+  let built = 0,
+    skipped = 0,
+    failed = 0;
   const errors: AnnualBuildOutcome['errors'] = [];
-  const blocks = synced.blocks.map(state => {
-    if (!rebuildAll && state.status === 'built') { skipped += 1; return state; }
-    const next = buildAnnualBlock(state, synced, macro, opts);
+  // Годовая автосборка ARM: свежий блок 1 не виден блоку 2 через `synced`
+  // (map по неизменяемому плану), поэтому несём последний собранный ARM-план.
+  let prevArmPlan: unknown = null;
+  const blocks = synced.blocks.map((state) => {
+    if (!rebuildAll && state.status === 'built') {
+      skipped += 1;
+      if (state.ref.kind === 'ARM' && state.result?.armPlan) prevArmPlan = state.result.armPlan;
+      return state;
+    }
+    let toBuild = state;
+    if (state.ref.kind === 'ARM' && !(state.config as any).workMax && prevArmPlan) {
+      toBuild = {
+        ...state,
+        config: { ...state.config, workMax: workMaxFromArmPlan(prevArmPlan as any) },
+      };
+    }
+    const next = buildAnnualBlock(toBuild, synced, macro, opts);
     if (next.status === 'built') built += 1;
-    if (next.status === 'error') { failed += 1; errors.push({ blockKey: next.ref.blockKey, message: next.error ?? 'ошибка сборки' }); }
+    if (next.status === 'error') {
+      failed += 1;
+      errors.push({ blockKey: next.ref.blockKey, message: next.error ?? 'ошибка сборки' });
+    }
+    if (next.ref.kind === 'ARM' && next.result?.armPlan) prevArmPlan = next.result.armPlan;
     return next;
   });
   const assembled = {
     plan: { ...synced, blocks, status: planStatusFromBlocks(blocks), updatedAt: nowIso() },
-    built, skipped, failed, errors,
+    built,
+    skipped,
+    failed,
+    errors,
   };
   // B7: авто-делод на стыках PL-блоков (идемпотентный пост-проход по готовым неделям).
   return { ...assembled, plan: applyPLJunctionDeloads(assembled.plan) };
@@ -941,9 +1103,9 @@ function applyJunctionDeloadToWeek(week: UserWeek): UserWeek {
   return {
     ...week,
     deload: true,
-    sessions: week.sessions.map(s => ({
+    sessions: week.sessions.map((s) => ({
       ...s,
-      blocks: s.blocks.map(block => {
+      blocks: s.blocks.map((block) => {
         if (block.note?.includes(mark)) return block;
         const targetCount = Math.max(1, Math.round(block.sets.length * 0.5));
         const sets: UserSet[] = Array.from({ length: targetCount }, (_, i) => {
@@ -975,13 +1137,17 @@ export function applyPLJunctionDeloads(plan: AnnualTrainingPlan): AnnualTraining
     const weeks = state.result?.weeks;
     if (!weeks || weeks.length === 0) return state;
     const last = weeks[weeks.length - 1];
-    const already = last.sessions.some(s => s.blocks.some(b => b.note?.includes('[annual-junction-deload]')));
+    const already = last.sessions.some((s) => s.blocks.some((b) => b.note?.includes('[annual-junction-deload]')));
     if (already) return state;
     const deloadWeek = applyJunctionDeloadToWeek(last);
     const warnings = state.result?.warnings ?? [];
     const wMsg = `Авто-делод на стыке: последняя неделя блока «${next.ref.description ?? next.ref.phase}» — разгрузка перед сменой фазы.`;
     const result = state.result
-      ? { ...state.result, weeks: [...weeks.slice(0, -1), deloadWeek], warnings: warnings.includes(wMsg) ? warnings : [...warnings, wMsg] }
+      ? {
+          ...state.result,
+          weeks: [...weeks.slice(0, -1), deloadWeek],
+          warnings: warnings.includes(wMsg) ? warnings : [...warnings, wMsg],
+        }
       : state.result;
     return { ...state, result };
   });
@@ -991,7 +1157,7 @@ export function applyPLJunctionDeloads(plan: AnnualTrainingPlan): AnnualTraining
 /* ─────────────────────── Правки блоков (конфиг/ручной roundtrip) ─────────── */
 
 function findBlockIndex(plan: AnnualTrainingPlan, blockKey: string): number {
-  return plan.blocks.findIndex(b => b.ref.blockKey === blockKey);
+  return plan.blocks.findIndex((b) => b.ref.blockKey === blockKey);
 }
 
 /** Результат проверки разметки годового плана (календарная целостность). */
@@ -1010,7 +1176,7 @@ export interface AnnualPlanValidation {
 /** Активный блок годового плана на неделе N (1-индекс) или null. */
 export function activeBlockForWeek(plan: AnnualTrainingPlan, week: number): AnnualBlockState | null {
   if (!Number.isFinite(week) || week < 1) return null;
-  return plan.blocks.find(b => week >= b.ref.startWeek && week < b.ref.startWeek + b.ref.weeks) ?? null;
+  return plan.blocks.find((b) => week >= b.ref.startWeek && week < b.ref.startWeek + b.ref.weeks) ?? null;
 }
 
 /** Неделя года (1-индекс) для ISO-даты: неделя 1 = reference (по умолчанию сегодня).
@@ -1098,7 +1264,7 @@ export function cloneBlockConfigFrom(
   return {
     ...plan,
     blocks,
-    direction: directionFromKinds(blocks.map(b => b.ref.kind)),
+    direction: directionFromKinds(blocks.map((b) => b.ref.kind)),
     status: planStatusFromBlocks(blocks),
     updatedAt: nowIso(),
   };
@@ -1173,7 +1339,7 @@ export function setAnnualBlockKind(
   return {
     ...plan,
     blocks,
-    direction: directionFromKinds(blocks.map(b => b.ref.kind)),
+    direction: directionFromKinds(blocks.map((b) => b.ref.kind)),
     status: planStatusFromBlocks(blocks),
     updatedAt: nowIso(),
   };
@@ -1231,9 +1397,10 @@ export function updateAnnualBlockWeeks(
   }
   const nextWeeks = loopWeeksToLength(weeks, block.ref.weeks);
   const editedFromProgram = !!program;
-  const nextBBPlan = editedFromProgram && block.ref.kind === 'BB'
-    ? bbPlanFromUserWeeks(nextWeeks, program?.meta.level ?? 'intermediate')
-    : block.result?.bbPlan ?? null;
+  const nextBBPlan =
+    editedFromProgram && block.ref.kind === 'BB'
+      ? bbPlanFromUserWeeks(nextWeeks, program?.meta.level ?? 'intermediate')
+      : (block.result?.bbPlan ?? null);
   const result: AnnualBlockBuildResult = {
     blockKey,
     kind: block.ref.kind,
@@ -1241,7 +1408,7 @@ export function updateAnnualBlockWeeks(
     program: program ?? (block.ref.kind === 'ARM' ? annualProgramFromBlock(block) : block.result?.program) ?? null,
     bbPlan: nextBBPlan,
     ...(editedFromProgram ? { editedFromProgram: true } : {}),
-    armPlan: armPlan !== undefined ? armPlan : block.result?.armPlan ?? null,
+    armPlan: armPlan !== undefined ? armPlan : (block.result?.armPlan ?? null),
     warnings: [...(warnings ?? block.result?.warnings ?? []), ...(warning ? [warning] : [])],
     taperApplied: block.result?.taperApplied ?? false,
     peakApplied: block.result?.peakApplied ?? false,
@@ -1265,11 +1432,25 @@ export function importProgramIntoAnnualBlock(
   if (idx < 0) return plan;
   const block = plan.blocks[idx];
   if (block.ref.kind === 'ARM') {
-    const weeks = program.arm?.weeks?.length ? program.arm.weeks : block.result?.weeks ?? [];
-    return updateAnnualBlockWeeks(plan, blockKey, weeks, program, ['Импортировано из ручного конструктора.'], block.result?.armPlan ?? null);
+    const weeks = program.arm?.weeks?.length ? program.arm.weeks : (block.result?.weeks ?? []);
+    return updateAnnualBlockWeeks(
+      plan,
+      blockKey,
+      weeks,
+      program,
+      ['Импортировано из ручного конструктора.'],
+      block.result?.armPlan ?? null,
+    );
   }
   const weeks = program.bb?.weeks ?? program.hybrid?.bbWeeks ?? block.result?.weeks ?? [];
-  return updateAnnualBlockWeeks(plan, blockKey, weeks, program, ['Импортировано из ручного конструктора.'], block.result?.armPlan ?? null);
+  return updateAnnualBlockWeeks(
+    plan,
+    blockKey,
+    weeks,
+    program,
+    ['Импортировано из ручного конструктора.'],
+    block.result?.armPlan ?? null,
+  );
 }
 
 /* ─────────────────────────── Композиция года ────────────────────────────── */
@@ -1289,7 +1470,9 @@ function composeAnnualWeeks(plan: AnnualTrainingPlan): { weeks: UserWeek[]; miss
       ? block.result.weeks
       : skeletonWeeks(block.ref.weeks, block.config.daysPerWeek ?? 3);
     if (!block.result?.weeks?.length) {
-      missing.push(`«${block.ref.description ?? block.ref.phase}» (нед ${block.ref.startWeek}–${block.ref.startWeek + block.ref.weeks - 1})`);
+      missing.push(
+        `«${block.ref.description ?? block.ref.phase}» (нед ${block.ref.startWeek}–${block.ref.startWeek + block.ref.weeks - 1})`,
+      );
     }
     for (const w of weeks) {
       out.push({ ...w, week: weekNo });
@@ -1309,29 +1492,30 @@ function composeAnnualWeeks(plan: AnnualTrainingPlan): { weeks: UserWeek[]; miss
  * пропуски перечисляются в warnings/notes.
  */
 export function composeAnnualProgram(plan: AnnualTrainingPlan, title?: string): UserProgram | null {
-  const allKinds = plan.blocks.map(b => b.ref.kind);
+  const allKinds = plan.blocks.map((b) => b.ref.kind);
   const hasARMBlock = allKinds.includes('ARM');
-  if (hasARMBlock && allKinds.some(k => k !== 'ARM')) {
+  if (hasARMBlock && allKinds.some((k) => k !== 'ARM')) {
     throw new Error('ARM-блоки нельзя смешивать с PL/BB/ручными блоками в одном годовом плане.');
   }
-  const builtBlocks = plan.blocks.filter(b => b.status === 'built' && b.result);
+  const builtBlocks = plan.blocks.filter((b) => b.status === 'built' && b.result);
   if (builtBlocks.length === 0) return null;
-  const kinds = builtBlocks.map(b => b.ref.kind);
+  const kinds = builtBlocks.map((b) => b.ref.kind);
   const hasPL = kinds.includes('PL');
   const hasARM = kinds.includes('ARM');
-  const hasNonPL = kinds.some(k => k !== 'PL');
-  const nonPLBlocks = plan.blocks.filter(b => b.ref.kind !== 'PL');
+  const hasNonPL = kinds.some((k) => k !== 'PL');
+  const nonPLBlocks = plan.blocks.filter((b) => b.ref.kind !== 'PL');
   const { weeks: merged, missing } = composeAnnualWeeks(plan);
   const { weeks: nonPLMerged, missing: nonPLMissing } = composeAnnualWeeks({ ...plan, blocks: nonPLBlocks });
-  const warnings = missing.map(m => `блок ${m} не собран — недели пустые`);
-  const blockSummary = builtBlocks.map(b =>
-    `нед ${b.ref.startWeek}-${b.ref.startWeek + b.ref.weeks - 1}: ${b.ref.phase} (${b.ref.kind})`).join('; ');
+  const warnings = missing.map((m) => `блок ${m} не собран — недели пустые`);
+  const blockSummary = builtBlocks
+    .map((b) => `нед ${b.ref.startWeek}-${b.ref.startWeek + b.ref.weeks - 1}: ${b.ref.phase} (${b.ref.kind})`)
+    .join('; ');
 
   if (hasARM) {
     const prog = annualProgramFromBlock(builtBlocks[0]) ?? createBlank('arm');
     prog.meta.title = title ?? `Годовой ARM-план (${plan.totalWeeks} нед)`;
     prog.meta.weeks = plan.totalWeeks;
-    prog.meta.daysPerWeek = Math.max(1, ...builtBlocks.map(b => b.result?.weeks?.[0]?.sessions?.length ?? 3));
+    prog.meta.daysPerWeek = Math.max(1, ...builtBlocks.map((b) => b.result?.weeks?.[0]?.sessions?.length ?? 3));
     if (prog.arm) {
       prog.arm.weeks = merged;
       prog.arm.microcycleTemplate = {
@@ -1350,13 +1534,13 @@ export function composeAnnualProgram(plan: AnnualTrainingPlan, title?: string): 
     const prog = createBlank('bb');
     prog.meta.title = title ?? `Годовой план (${plan.totalWeeks} нед)`;
     prog.meta.weeks = plan.totalWeeks;
-    prog.meta.daysPerWeek = Math.max(1, ...builtBlocks.map(b => b.result?.weeks?.[0]?.sessions?.length ?? 3));
+    prog.meta.daysPerWeek = Math.max(1, ...builtBlocks.map((b) => b.result?.weeks?.[0]?.sessions?.length ?? 3));
     if (prog.bb) prog.bb.weeks = merged;
     prog.meta.notes = [blockSummary, ...(warnings.length ? ['⚠ ' + warnings.join('; ')] : [])].join('\n');
     return prog;
   }
 
-  const plBlock = builtBlocks.find(b => b.ref.kind === 'PL')!;
+  const plBlock = builtBlocks.find((b) => b.ref.kind === 'PL')!;
   const notesLine = [blockSummary, ...(warnings.length ? ['⚠ ' + warnings.join('; ')] : [])].join('\n');
   if (!hasNonPL) {
     const prog = plBlock.result!.program ?? createBlank('pl');
@@ -1372,15 +1556,18 @@ export function composeAnnualProgram(plan: AnnualTrainingPlan, title?: string): 
   const prog = createBlank('hybrid');
   prog.meta.title = title ?? `Годовой план (гибрид, ${plan.totalWeeks} нед)`;
   prog.meta.weeks = plan.totalWeeks;
-  prog.meta.daysPerWeek = Math.max(1, ...builtBlocks.map(b => b.result?.weeks?.[0]?.sessions?.length ?? 3));
+  prog.meta.daysPerWeek = Math.max(1, ...builtBlocks.map((b) => b.result?.weeks?.[0]?.sessions?.length ?? 3));
   // Несобранные не-PL блоки заполняются скелетами (длина bb-части = сумма недель не-PL блоков).
-  const nonPLNotes = nonPLMissing.map(m => `блок ${m} не собран — недели пустые`);
-  prog.meta.notes = [blockSummary, ...([...warnings, ...nonPLNotes].length ? ['⚠ ' + [...warnings, ...nonPLNotes].join('; ')] : [])].join('\n');
+  const nonPLNotes = nonPLMissing.map((m) => `блок ${m} не собран — недели пустые`);
+  prog.meta.notes = [
+    blockSummary,
+    ...([...warnings, ...nonPLNotes].length ? ['⚠ ' + [...warnings, ...nonPLNotes].join('; ')] : []),
+  ].join('\n');
   if (prog.hybrid) {
     const plProg = plBlock.result?.program;
     prog.hybrid.plRef = {
       sourceCycleId: plProg?.pl?.sourceCycleId ?? '',
-      sessionIndices: (plProg?.pl?.schedule ?? []).map(s => s.sessionIdx),
+      sessionIndices: (plProg?.pl?.schedule ?? []).map((s) => s.sessionIdx),
     };
     prog.hybrid.bbWeeks = nonPLMerged;
     prog.hybrid.workMax = plProg?.pl?.workMax;

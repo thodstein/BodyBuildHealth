@@ -14,6 +14,35 @@ import { superSeriesYear } from './arm-calendar.engine';
 import type { UserProgram, UserWeek } from '../user-program/user-program.types';
 import { createBlank } from '../user-program/program-store';
 
+/**
+ * workMax для следующего ARM-блока из фактических весов последней рабочей недели
+ * предыдущего (годовая автосборка, §5 P2). Явный workMax в конфиге важнее.
+ * Берём только weight>0: резина/свой вес не становятся «максимумом».
+ */
+export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  try {
+    const weeks = Array.isArray(plan?.weeks) ? plan!.weeks : [];
+    if (!weeks.length) return out;
+    const working = weeks.filter((w) => !w.deload && !w.taper && w.phase !== 'peaking');
+    const wk = working[working.length - 1] || weeks[weeks.length - 1];
+    for (const sess of wk.sessions || []) {
+      for (const ex of sess.exercises || []) {
+        const top = Math.max(0, ...(ex.workSets || []).map((ws) => Number(ws.weight) || 0));
+        if (!(top > 0)) continue;
+        // Восстанавливаем максимум из рабочего веса по характеру дня (как
+        // arm-builder cross-meso: тяж 82%, техника 60%, памп 68%).
+        const ch = String((ex as any).character || '');
+        const pct = ch.includes('тяж') ? 0.82 : ch.includes('техник') ? 0.6 : 0.68;
+        out[ex.muscle] = Math.max(out[ex.muscle] || 0, Math.round((top / pct) * 2) / 2);
+      }
+    }
+  } catch {
+    /* автосборка не должна ломать блок */
+  }
+  return out;
+}
+
 export interface ArmAnnualBuildResult {
   blockKey: string;
   kind: 'ARM';

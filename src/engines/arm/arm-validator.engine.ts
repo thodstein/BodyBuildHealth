@@ -82,7 +82,12 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
     // добавляют до 8 упражнений); грубое >10 остаётся ошибкой.
     const lightWeek = wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking';
     for (const sess of wk.sessions) {
-      const limit = sessionLimitsForArm({ level: lvl, discipline: plan.discipline, sessionTag: sess.sessionTag });
+      const limit = sessionLimitsForArm({
+        level: lvl,
+        discipline: plan.discipline,
+        sessionTag: sess.sessionTag,
+        coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
+      });
       if (sess.exercises.length > limit.maxExercises)
         warnings.push(
           `Н${wk.week} ${sess.sessionTag}: упражнений ${sess.exercises.length} > лимита ${limit.maxExercises}`,

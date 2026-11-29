@@ -118,6 +118,8 @@ export interface AnnualBlockConfig {
   hookCapSets?: number;
   /** Заметки пользователя к блоку. */
   notes?: string;
+  /** ARM: рабочие максимумы (или перенос из предыдущего блока). */
+  workMax?: Record<string, number>;
 }
 
 /** Результат сборки одного блока. */

@@ -1166,6 +1166,8 @@ export function ArmAutoConstructor() {
   const [calCoc, setCalCoc] = useState('2');
   const [calPending, setCalPending] = useState(false);
   const [testEvery, setTestEvery] = useState('8');
+  const [covPrio, setCovPrio] = useState(false);
+  const [bicepsEmph, setBicepsEmph] = useState(false);
   // PRO A–J: старт/руки/бенчи/дневник/спарринг (всё опционально)
   const [proBw, setProBw] = useState<string>('');
   const [proAge, setProAge] = useState<string>('');
@@ -2235,6 +2237,8 @@ export function ArmAutoConstructor() {
       // Аудит 2026-11: калибровка/тестовая неделя — часть входа плана.
       setCalPending(snap.calibrationPending === true);
       setTestEvery(Number(snap.testWeekEvery) > 0 ? String(snap.testWeekEvery) : '');
+      setCovPrio(snap.coveragePriority === true);
+      setBicepsEmph(snap.bicepsEmphasis === true);
       if (Number(snap.weeks) > 0) setWeeks(Math.max(2, Math.min(52, Math.round(Number(snap.weeks)))));
       if (Number(snap.daysPerWeek) > 0) setDaysPerWeek(Math.max(2, Math.min(6, Math.round(Number(snap.daysPerWeek)))));
       if (snap.progressionStyle) setProgStyle(String(snap.progressionStyle));
@@ -2358,6 +2362,9 @@ export function ArmAutoConstructor() {
         // Аудит 2026-11: калибровочная неделя 1 и тестовая неделя каждые N нед.
         calibrationPending: calPending || undefined,
         testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
+        // Аудит 2026-11: +1 упражнение к лимиту сессии для частоты 2×/нед.
+        coveragePriority: covPrio || undefined,
+        bicepsEmphasis: bicepsEmph || undefined,
         // P0-2 было→стало: при выключенном разделе PED дозы/интенсивность не уходят
         // в сборку (саммари честно пишет «Выкл»), а не меняют план скрытно.
         pedDoses: showPed && Object.keys(pedDoses).length ? pedDoses : undefined,
@@ -3516,6 +3523,16 @@ export function ArmAutoConstructor() {
                   />
                 </AdField>
               </div>
+              <AdSwitch
+                checked={covPrio}
+                onChange={setCovPrio}
+                label="Приоритет покрытия: +2 упражнения в сессии, частота 2×/нед"
+              />
+              <AdSwitch
+                checked={bicepsEmph}
+                onChange={setBicepsEmph}
+                label="Акценты головок бицепса: наклон / скамья Скотта по неделям"
+              />
             </div>
             {/* Roadmap §5 п.8: технический курикулум — 8 дриллов, стадии, чек-лист ошибок. */}
             <div

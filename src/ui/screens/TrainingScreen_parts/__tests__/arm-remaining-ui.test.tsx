@@ -256,3 +256,55 @@ describe('Баланс кисти: реальный план вместо мак
     expect(line.textContent).toContain('flex/ext 10/2');
   });
 });
+
+describe('Покрытие MEV: реальный план вместо макета', () => {
+  const mevLine = () => {
+    const el = document.querySelector('[data-arm="below-mev"]');
+    expect(el, 'строка покрытия MEV').not.toBeNull();
+    return el as HTMLElement;
+  };
+
+  it('без плана — строка явно помечена «макет»', () => {
+    render(<ArmDiagnosticsHub />);
+    const line = mevLine();
+    expect(line.textContent).toContain('Покрытие MEV');
+    expect(line.textContent).toContain('макет');
+  });
+
+  it('с планом wrist_extensors 2 сета при MEV 6 — мышца в списке дефицита', () => {
+    localStorage.setItem(
+      'he_arm_plan_saved',
+      JSON.stringify({
+        weeks: [
+          {
+            week: 1,
+            sessions: [{ exercises: [{ muscle: 'wrist_extensors', sets: 2 }] }],
+          },
+        ],
+      }),
+    );
+    render(<ArmDiagnosticsHub />);
+    const line = mevLine();
+    expect(line.textContent).not.toContain('макет');
+    expect(line.textContent).toContain('wrist_extensors');
+    expect(line.textContent).toContain('2/6');
+  });
+
+  it('план без дефицита (flex 10 при MEV 8) — ok', () => {
+    localStorage.setItem(
+      'he_arm_plan_saved',
+      JSON.stringify({
+        weeks: [
+          {
+            week: 1,
+            sessions: [{ exercises: [{ muscle: 'wrist_flexors', sets: 10 }] }],
+          },
+        ],
+      }),
+    );
+    render(<ArmDiagnosticsHub />);
+    const line = mevLine();
+    expect(line.textContent).not.toContain('макет');
+    expect(line.textContent).toContain('ok');
+  });
+});

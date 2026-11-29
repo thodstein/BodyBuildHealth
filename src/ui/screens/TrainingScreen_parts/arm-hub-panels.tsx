@@ -10,8 +10,9 @@
  */
 import React from 'react';
 import { loadRedFlags, saveRedFlags } from '../../../engines/arm/arm-redflags.store';
-import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
+import { ARM_MUSCLE_RU, ARM_MUSCLES } from '../../../engines/arm/arm-types';
 import { ARM_WEAK_POINTS } from '../../../engines/arm/arm-biomechanics.engine';
+import { aggregateArmVolume } from '../../../engines/arm/arm-volume.engine';
 import { getArmLandmarks } from '../../../engines/arm/arm-volume-landmarks.engine';
 import type { ArmWeakPoint } from '../../../engines/arm/arm-biomechanics.engine';
 import { scoreLabel } from '../../../engines/arm/arm-scoring.engine';
@@ -241,6 +242,52 @@ export function HubControls({ H }: { H: any }) {
   );
 }
 
+/** Обычная неделя плана: не делод/тейпер/пик и weekMult ≥ 0.7 — те же
+ *  предикаты, что у MEV-floor в arm-finalize.engine (недели < 0.7 намеренно
+ *  ниже MEV, добивка «до минимума» стёрла бы волну 3/2/1). */
+function isNormalArmWeek(wk: any): boolean {
+  if (!wk) return false;
+  if (wk.deload || wk.taper) return false;
+  if (wk.phase === 'deload' || wk.phase === 'taper' || wk.phase === 'peaking') return false;
+  const scale = Number(wk.weekMult);
+  return !Number.isFinite(scale) || scale <= 0 || scale >= 0.7;
+}
+
+/** Покрытие MEV по реальному плану: direct-сеты каждой мышцы в обычных неделях
+ *  против её MEV. Дефицитом считается мышца, у которой в неделе есть работа
+ *  (sets > 0), но direct-сетов меньше MEV — 1-в-1 с honest-строкой
+ *  arm-finalize.engine (below MEV после floor/капа/rebalance); показываем
+ *  худшую (минимальную) неделю. Без плана — честная пометка «макет». */
+function armBelowMevText(plan: any, level: string): string {
+  const weeks: any[] = Array.isArray(plan?.weeks) ? plan.weeks : [];
+  if (!weeks.length) return 'Покрытие MEV: макет (реального плана нет)';
+  const normal = weeks.filter(isNormalArmWeek);
+  if (!normal.length) return 'Покрытие MEV: нет обычных недель (делод/пик)';
+  try {
+    const below: Record<string, { sets: number; mev: number }> = {};
+    for (const wk of normal) {
+      const agg = aggregateArmVolume([wk]);
+      for (const muscle of ARM_MUSCLES) {
+        const sets = agg[muscle]?.directSets || 0;
+        if (sets <= 0) continue;
+        const mev = getArmLandmarks(level, muscle).mev;
+        if (sets >= mev) continue;
+        const prev = below[muscle];
+        if (!prev || sets < prev.sets) below[muscle] = { sets, mev };
+      }
+    }
+    const list = Object.entries(below);
+    if (!list.length) return 'Покрытие MEV: ok';
+    const shown = list
+      .slice(0, 5)
+      .map(([muscle, v]) => `${muscle}:${Math.round(v.sets * 10) / 10}/${v.mev}`)
+      .join(', ');
+    return `Покрытие MEV: ${ruCount(list.length, RU_MUSCLES)} ниже MEV: ${shown}`;
+  } catch {
+    return 'Покрытие MEV: нет данных по плану';
+  }
+}
+
 export function HubOutput({ H }: { H: any }) {
   const { report, diag, state } = H;
   return (
@@ -253,6 +300,9 @@ export function HubOutput({ H }: { H: any }) {
             .join(' · ')}{' '}
           {report.asymmetryPct != null ? `· Асим ${report.asymmetryPct}%` : ''}{' '}
           {(report as any).weakPoints?.length ? `· точек ${(report as any).weakPoints.join(', ')}` : ''}
+        </div>
+        <div className="ad-muted" data-arm="below-mev">
+          {armBelowMevText(H.armPlan, state.level)}
         </div>
         {report.findings.length > 3 && (
           <div className="ad-sec">

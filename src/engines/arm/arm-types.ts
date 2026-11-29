@@ -285,6 +285,12 @@ export interface ArmBuilderInput {
   calibrationPending?: boolean;
   /** Тестовая неделя каждые N недель (0/undefined = выкл). */
   testWeekEvery?: number;
+  /** Приоритет покрытия: +1 упражнение/+2 сета к лимиту сессии, чтобы дать
+   *  вторую сессию отстающим мышцам (частота 2×/нед). По умолчанию выкл — канон 6/24. */
+  coveragePriority?: boolean;
+  /** Акценты головок бицепса: чётные/нечётные недели чередуют наклон (длинная)
+   *  и скамью Скотта (короткая). Объём один — меняется вариант упражнения. */
+  bicepsEmphasis?: boolean;
 }
 
 export type ArmCalibrationExercise =

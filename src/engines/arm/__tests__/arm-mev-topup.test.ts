@@ -232,3 +232,134 @@ describe('tendon-гард MEV-floor: conditioning, а не сумма всех t
     }
   });
 });
+
+/**
+ * MEV-floor, фаза 2 (второе упражнение группы замены) — аудит 2026-11.
+ *
+ * Фаза 2 добавляла упражнение из каталога, копируя baseSet донора: band и
+ * bodyweight получали килограммы донора, а изометрия/холд (`..._iso`,
+ * `..._hold`) — рабочие повторы донора и разминочную рампу. Инварианты после
+ * фикса: band/bodyweight — weight 0 на всех workSets; iso/hold — статика
+ * repsRange [1,1], workSets[].reps 1, holdSeconds > 0, isStatic и без
+ * warmupSets; sets всегда равно workSets.length (объём-меняющие пассы режут их
+ * синхронно).
+ *
+ * 9 планов (3 уровня × 3 паттерна). Наличие MEV-floor-упражнений в каждом плане
+ * не гарантировано (beginner/arm_5_specialized даёт 0), поэтому инвариант
+ * проверяется на всех найденных, а невхолостую теста фиксируют суммарные
+ * счётчики (на 2026-11: 103 упражнения, из них 9 iso/hold и 13 band).
+ */
+const MEV_FLOOR_LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
+const MEV_FLOOR_PATTERNS = ['arm_4_upper_lower', 'arm_3_full', 'arm_5_specialized'] as const;
+/**
+ * WorkMax задан намеренно: без него донор тоже весит 0 и проверка «band не
+ * наследует вес донора» была бы вхолостую. Это ровно тот случай, на котором
+ * ловился баг.
+ */
+const MEV_FLOOR_WORK_MAX = {
+  wrist_flexors: 40,
+  wrist_extensors: 30,
+  pronators: 30,
+  supinators: 25,
+  risers: 20,
+  ulnar_deviators: 15,
+  radial_deviators: 15,
+  thumb: 15,
+  grip_support: 60,
+  grip_pinch: 40,
+  grip_crush: 50,
+  brachialis: 30,
+  biceps_long: 25,
+  brachioradialis: 25,
+  side_pressure: 35,
+  back_pressure: 80,
+  shoulder_stab: 10,
+  core_anchor: 20,
+} as const;
+
+interface MevFloorItem {
+  tag: string;
+  ex: any;
+}
+
+function mevFloorExercises(plan: any, prefix: string): MevFloorItem[] {
+  const out: MevFloorItem[] = [];
+  for (const wk of plan.weeks)
+    for (const sess of wk.sessions)
+      for (const ex of sess.exercises) {
+        if (ex.provenanceSource !== 'arm-finalize:mev-floor') continue;
+        out.push({ tag: `${prefix}/Н${wk.week}/${sess.sessionTag}/${ex.muscle}`, ex });
+      }
+  return out;
+}
+
+/** iso/hold по любому из признаков: флаг, movementPattern или id упражнения. */
+function isIsoOrHold(ex: any): boolean {
+  const pattern = String(ex.movementPattern || '');
+  const id = String(ex.exerciseId || ex.id || '');
+  return ex.isStatic === true || /iso|hold/i.test(pattern) || /iso|hold/i.test(id);
+}
+
+describe('MEV-floor фаза 2: band/bodyweight без веса, iso/hold — статика', () => {
+  it('9 планов (3 уровня × 3 паттерна): инварианты на всех MEV-floor упражнениях', () => {
+    const all: MevFloorItem[] = [];
+    for (const level of MEV_FLOOR_LEVELS) {
+      for (const patternId of MEV_FLOOR_PATTERNS) {
+        const plan: any = finalizeArmPlan(
+          buildArmPlan({ ...BASE, level, patternId, workMax: { ...MEV_FLOOR_WORK_MAX } } as any),
+          { level },
+        );
+        const items = mevFloorExercises(plan, `${level}/${patternId}`);
+        // 0 допустим не в каждом плане: инвариант проверяется на найденных.
+        all.push(...items);
+
+        for (const { tag, ex } of items) {
+          // Объём и workSets обязаны совпадать: enforceSessionLimits/rebalance
+          // режут их одной операцией, иначе sets врёт о реальной работе.
+          expect(ex.sets, `${tag}: sets === workSets.length`).toBe(ex.workSets.length);
+
+          if (ex.equipment === 'band' || ex.equipment === 'bodyweight') {
+            expect(
+              ex.workSets.every((ws: any) => ws.weight === 0),
+              `${tag}: ${ex.equipment} не наследует вес донора`,
+            ).toBe(true);
+          }
+
+          if (isIsoOrHold(ex)) {
+            expect(ex.isStatic, `${tag}: iso isStatic`).toBe(true);
+            expect(ex.repsRange, `${tag}: iso repsRange [1,1]`).toEqual([1, 1]);
+            expect(
+              ex.workSets.every((ws: any) => ws.reps === 1),
+              `${tag}: iso workSets[].reps === 1`,
+            ).toBe(true);
+            expect(Number(ex.holdSeconds), `${tag}: iso holdSeconds > 0`).toBeGreaterThan(0);
+            expect(ex.warmupSets, `${tag}: у изометрии нет разминочной рампы`).toBeUndefined();
+          }
+        }
+      }
+    }
+
+    // Хотя бы один из 9 планов обязан дать MEV-floor-упражнения, и оба
+    // инварианта должны быть представлены — иначе тест прошёл бы вхолостую.
+    expect(all.length, 'MEV-floor упражнения найдены хотя бы в одном плане').toBeGreaterThan(0);
+    expect(
+      all.some(({ ex }) => isIsoOrHold(ex)),
+      'есть iso/hold MEV-floor',
+    ).toBe(true);
+    expect(
+      all.some(({ ex }) => ex.equipment === 'band' || ex.equipment === 'bodyweight'),
+      'есть band/bodyweight MEV-floor',
+    ).toBe(true);
+    // Контроль невхолостую: внешний снаряд с workMax действительно получает
+    // килограммы, значит band-проверка выше — не «все веса и так нули».
+    expect(
+      all.some(
+        ({ ex }) =>
+          ex.equipment !== 'band' &&
+          ex.equipment !== 'bodyweight' &&
+          ex.workSets.some((ws: any) => Number(ws.weight) > 0),
+      ),
+      'внешний снаряд получает вес (band-инвариант не вхолостую)',
+    ).toBe(true);
+  });
+});

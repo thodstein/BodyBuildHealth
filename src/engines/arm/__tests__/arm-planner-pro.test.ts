@@ -425,10 +425,12 @@ describe('arm-planner PRO: P0 — факт дневника, разминка, �
 });
 
 describe('arm-planner PRO: каталог и CSV', () => {
-  it('каталог: 91 упражнение, валидный, новые группы закрыты', () => {
-    expect(ARM_EXERCISES.length).toBe(92); // 26.10.2026 было→стало: 92 (PRO-PLAN 91 + thumb_opposition_band для pinch mobility)
+  it('каталог: 94 упражнения, валидный, новые группы закрыты', () => {
+    expect(ARM_EXERCISES.length).toBe(94); // 92 + incline_curl_db/preacher_curl_db (акценты головок)
     expect(validateArmCatalog()).toEqual([]);
     const ids = new Set(ARM_EXERCISES.map((e) => e.id));
+    expect(ids.has('incline_curl_db')).toBe(true);
+    expect(ids.has('preacher_curl_db')).toBe(true);
     for (const id of [
       'kingsmove_wrist_back',
       'kingsmove_hold_iso',

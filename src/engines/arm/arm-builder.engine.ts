@@ -250,6 +250,7 @@ function pickExerciseForMuscle(
   week: number = 1,
   rotationOn: boolean = false,
   implementBias?: Set<string>,
+  bicepsEmphasis: boolean = false,
 ): (typeof ARM_EXERCISES)[number] | null {
   const mLow = muscle.toLowerCase();
   if (armInjuryVolumeFactor(injuries, mLow) <= 0) return null;
@@ -356,6 +357,15 @@ function pickExerciseForMuscle(
     if (biasB !== biasA) return biasB - biasA;
     return role === 'primary' ? b.fatigueCost - a.fatigueCost : a.fatigueCost - b.fatigueCost;
   });
+  // Акценты головок бицепса (опция): нечётные недели — длинная (наклон),
+  // чётные — короткая (Скотт). Объём один, меняется вариант; эвристика, не норма.
+  if (bicepsEmphasis && mLow === 'biceps_long') {
+    const wantLong = Math.max(1, Math.round(Number(week) || 1)) % 2 === 1;
+    const long = usable.find((e) => /incline|bicep_curl_long/i.test(`${e.id} ${e.substitutionGroup}`));
+    const short = usable.find((e) => /preacher|bicep_curl_short/i.test(`${e.id} ${e.substitutionGroup}`));
+    const pick = wantLong ? long : short;
+    if (pick) return pick;
+  }
   // P1-5: ротация по неделям внутри группы замены (3 варианта, детерминированно).
   if (rotationOn && usable.length > 1) {
     const span = Math.min(3, usable.length);
@@ -1373,6 +1383,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           w,
           (input as any).rotationMode === true,
           implementBias,
+          (input as any).bicepsEmphasis === true,
         );
         if (!exTpl) {
           // Соседняя мышца того же семейства (biceps_long/short) в этой сессии уже
@@ -1622,7 +1633,6 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         });
       }
 
-      // Enforce session limits — с учётом дисциплины и тега (TableTech PRO F: 7)
       const limits = sessionLimitsForArm({ level, onCourse: !!pedAdapt, discipline, sessionTag: tag });
       if (exercises.length > limits.maxExercises) {
         // Удаляем accessory последними, primary не трогаем
