@@ -1505,20 +1505,23 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
   // дословно, БЕЗ авто-прогрессии (pct каждой недели уже отражает реальную нагрузку).
   const hasExplicitWeeks =
     !!(template.weeks && template.weeks.length) && (faithful || template.meta.sourceWeeks !== true);
-  const totalWeeks = hasExplicitWeeks
-    ? template.weeks!.length
-    : Math.max(1, Math.round(input.weeksOverride ?? template.meta.weeks));
+  const origWeeks = originalCycleWeeks(template);
+  const requestedWeeks = input.weeksOverride != null ? Math.max(1, Math.round(input.weeksOverride)) : origWeeks;
   if (
     input.requireSourceChangeConsent &&
-    !hasExplicitWeeks &&
     input.weeksOverride != null &&
-    input.weeksOverride !== originalCycleWeeks(template) &&
+    requestedWeeks !== origWeeks &&
     input.sourceChangeConsent !== true
   ) {
     throw new Error(
-      `Нужно согласие на изменение длины исходного цикла «${template.meta.title}» (${originalCycleWeeks(template)}→${Math.round(input.weeksOverride)} нед). Оригинал не изменён.`,
+      `Нужно согласие на изменение длины исходного цикла «${template.meta.title}» (${origWeeks}→${requestedWeeks} нед). Оригинал не изменён.`,
     );
   }
+  const totalWeeks = hasExplicitWeeks
+    ? input.sourceChangeConsent === true && input.weeksOverride != null
+      ? requestedWeeks
+      : template.weeks!.length
+    : requestedWeeks;
 
   const pm0Map: Record<string, number> = {};
   for (const name of exercises) {
@@ -1680,7 +1683,7 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
   const deloadNotes: string[] = [];
   const sourceLayouts =
     template.weeks && template.weeks.length > 0
-      ? template.weeks
+      ? Array.from({ length: totalWeeks }, (_, idx) => template.weeks![idx % template.weeks!.length])
       : Array.from({ length: totalWeeks }, () => template.week1);
   const sourceSnapshots = summarizeSourceCycleWeeks(
     sourceLayouts,
@@ -1729,7 +1732,7 @@ export function buildLMSPlan(input: LMSBuildInput): LMSBuildOutput {
         pmRow[name] = progressedPm * (faithful ? 1 : arTopMult);
       }
     }
-    const weekLayout: SRDaySpec[] = hasExplicitWeeks ? template.weeks![w] : template.week1;
+    const weekLayout: SRDaySpec[] = hasExplicitWeeks ? template.weeks![w % template.weeks!.length] : template.week1;
     const days: LMSPlanDay[] = weekLayout.map((day: SRDaySpec, dayIdx: number) => {
       const dayTag = dayLoadTag(day.exercises as { load?: string }[]);
       // DUP: варьирование зон по дням недели (мягкий DUP поверх шаблона цикла)

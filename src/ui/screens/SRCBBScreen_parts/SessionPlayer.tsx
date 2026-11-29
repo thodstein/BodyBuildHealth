@@ -4965,7 +4965,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                       <div
                         style={{
                           fontSize: 10,
-                          color: 'rgba(255,255,255,0.68)',
+                          color: '#fff',
                           fontWeight: 400,
                           marginTop: 2,
                           lineHeight: 1.35,

@@ -232,6 +232,14 @@ export interface PLPlanViewApi {
   onApplyAutoReg?: () => void;
   /** Снять авторегуляцию с плана (план пересобирается без неё). */
   onResetAutoReg?: () => void;
+  /** P0-1: применена ли дневниковая авторегуляция к плану по явному согласию пользователя. */
+  diaryAutoRegApplied?: boolean;
+  /** Применить дневниковую авторегуляцию к плану по кнопке. */
+  onApplyDiaryAutoReg?: () => void;
+  /** Снять дневниковую авторегуляцию с плана. */
+  onResetDiaryAutoReg?: () => void;
+  /** Пересобрать план по явному согласию пользователя (для режимов ПМ). */
+  onRebuildPlan?: () => void;
   pmAutoRegMode: PMAutoRegMode;
   setPmAutoRegMode: (m: PMAutoRegMode) => void;
   periodizationMode: 'linear' | 'dup';
@@ -310,6 +318,10 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
     autoRegCfg,
     onApplyAutoReg,
     onResetAutoReg,
+    diaryAutoRegApplied,
+    onApplyDiaryAutoReg,
+    onResetDiaryAutoReg,
+    onRebuildPlan,
     bridgeRir,
     pmSquat,
     pmBench,
@@ -1090,6 +1102,50 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             🔴 {w}
                           </div>
                         ))}
+                        <div style={{ marginTop: 6, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                          <button
+                            data-pl="diary-autoreg-apply"
+                            onClick={() => onApplyDiaryAutoReg?.()}
+                            disabled={!onApplyDiaryAutoReg || diaryAutoreg.summary.adjusted === 0}
+                            style={{
+                              ...BTN_GHOST,
+                              minHeight: 44,
+                              fontSize: 10,
+                              fontWeight: 700,
+                              border: '1px solid rgba(34,197,94,0.5)',
+                              color:
+                                onApplyDiaryAutoReg && diaryAutoreg.summary.adjusted > 0
+                                  ? '#22c55e'
+                                  : 'rgba(34,197,94,0.5)',
+                              background: 'rgba(34,197,94,0.12)',
+                            }}
+                            title="Применить дневниковые корректировки весов/подходов/RIR к плану по вашему согласию"
+                          >
+                            ✅ Применить к плану
+                          </button>
+                          {diaryAutoRegApplied ? (
+                            <button
+                              data-pl="diary-autoreg-reset"
+                              onClick={() => onResetDiaryAutoReg?.()}
+                              disabled={!onResetDiaryAutoReg}
+                              style={{
+                                ...BTN_GHOST,
+                                minHeight: 44,
+                                fontSize: 10,
+                                border: '1px solid rgba(255,255,255,0.18)',
+                                color: '#fff',
+                              }}
+                              title="Снять дневниковые корректировки и вернуть плановые веса цикла"
+                            >
+                              ↩ Снять
+                            </button>
+                          ) : null}
+                        </div>
+                        <div style={{ marginTop: 4, fontSize: 10, color: diaryAutoRegApplied ? '#22c55e' : '#f59e0b' }}>
+                          {diaryAutoRegApplied
+                            ? `Применено к плану по согласию: скорректировано ${diaryAutoreg.summary.adjusted} упр.`
+                            : 'Предпросмотр по дневнику: к плану НЕ применено (кнопка «Применить к плану»)'}
+                        </div>
                       </div>
                     )}
                     {autoRegMode === 'diary' && !diaryAutoreg && (
@@ -1165,8 +1221,27 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     {pmAutoRegMode === 'auto' && (
                       <div style={{ marginTop: 6, fontSize: 11, color: '#fff' }}>
                         <div>
-                          Темп ПМ рассчитывается автоматически (PED/курс/уровень), коррекция цикла игнорируется.
+                          Темп ПМ рассчитывается автоматически (PED/курс/уровень), коррекция цикла игнорируется после
+                          пересборки плана по вашему согласию.
                         </div>
+                        {onRebuildPlan && (
+                          <button
+                            data-pl="pm-autoreg-apply"
+                            onClick={() => onRebuildPlan()}
+                            style={{
+                              ...BTN_GHOST,
+                              marginTop: 6,
+                              minHeight: 44,
+                              fontSize: 10,
+                              fontWeight: 700,
+                              border: '1px solid rgba(167,139,250,0.45)',
+                              color: '#a78bfa',
+                              background: 'rgba(167,139,250,0.12)',
+                            }}
+                          >
+                            ✅ Применить к плану (пересобрать)
+                          </button>
+                        )}
                       </div>
                     )}
                     {pmAutoRegMode === 'diary' && pmDiary && (
@@ -1179,6 +1254,24 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                             • {d}
                           </div>
                         ))}
+                        {onRebuildPlan && (
+                          <button
+                            data-pl="pm-autoreg-apply"
+                            onClick={() => onRebuildPlan()}
+                            style={{
+                              ...BTN_GHOST,
+                              marginTop: 6,
+                              minHeight: 44,
+                              fontSize: 10,
+                              fontWeight: 700,
+                              border: '1px solid rgba(34,197,94,0.45)',
+                              color: '#22c55e',
+                              background: 'rgba(34,197,94,0.12)',
+                            }}
+                          >
+                            ✅ Применить к плану (пересобрать)
+                          </button>
+                        )}
                       </div>
                     )}
                     {pmAutoRegMode === 'diary' && !pmDiary && (
@@ -1253,8 +1346,8 @@ export const PLPlanView: React.FC<{ api: PLPlanViewApi }> = ({ api }) => {
                     {periodizationMode === 'dup' && (
                       <div style={{ marginTop: 6, fontSize: 11, color: '#fff' }}>
                         <div>
-                          DUP (Daily Undulating Periodization): каждый день недели — своя зона (гипертрофия/сила/пик).
-                          Вес и RIR варьируются по дням недели.
+                          DUP (Daily Undulating Periodization): каждый день недели — своя зона (гипертрофия/сила/пик). В
+                          дословных авторских СРЦ-циклах исходные проценты защищены (оригинал не ломается).
                         </div>
                       </div>
                     )}

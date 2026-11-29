@@ -12,7 +12,7 @@
  *
  * Чистый UI-слой: вся логика выбора/сборки — в движках lms-season / lms-comp-gap.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   buildDefaultSeasonSlots,
   createSeasonSlot,
@@ -342,11 +342,40 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
     }
   }, [seasonMode, meets, compPickMode, compSelections, compConsents, selector, buildOpts, taperOpts]);
 
+  // Согласие на подгонку пролёта привязано к конкретному окну: сдвиг стартов
+  // или тапера делает его недействительным (иначе старая галочка молча
+  // применяла бы сжатие к другому окну). Подпись окна переживает перезагрузку:
+  // сохранённое согласие с ДРУГОЙ подписью считается недействительным.
+  useEffect(() => {
+    const sig = JSON.stringify({ meets: meets.map((m) => [m.id, m.weeksToStart]), taper: taperOpts });
+    let savedSig: string | null = null;
+    try {
+      savedSig = localStorage.getItem('he_pl_comp_consent_sig');
+      localStorage.setItem('he_pl_comp_consent_sig', sig);
+    } catch {
+      /* ignore */
+    }
+    if (savedSig === sig) return;
+    if (Object.keys(compConsents).length === 0) return;
+    setCompConsents({});
+    saveSeasonStateValue(seasonMode, undefined, undefined, undefined, undefined, undefined, undefined, {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [meets, taperOpts]);
+
   const setSlotWeeks = (idx: number, weeks: number) => {
     const next = slots.map((s, i) => (i === idx ? { ...s, weeks: clampSlotWeeks(s, weeks) } : s));
     setSlots(next);
     // P2-4: правка «недель в периоде» раньше жила только в state и терялась
     // при перезагрузке экрана — сохраняем сразу, как у соседних обработчиков слотов.
+    // Согласие на подгонку относилось к прежней длине слота — при её изменении
+    // оно недействительно (иначе 8→7 применилось бы молча как 8→5).
+    const nextConsents = { ...consents };
+    if (next[idx].weeks !== slots[idx].weeks && nextConsents[idx] != null) {
+      delete nextConsents[idx];
+      setConsents(nextConsents);
+      saveSeasonStateValue(seasonMode, next, undefined, undefined, nextConsents);
+      return;
+    }
     saveSeasonStateValue(seasonMode, next);
   };
 
@@ -943,7 +972,7 @@ export const PLSeasonBuilder: React.FC<PLSeasonBuilderProps> = ({
                   </span>
                 ))}
               </div>
-              {needsConsentRaw && seg.needsConsent && (
+              {(needsConsentRaw || seg.needsConsent) && (
                 <div
                   style={{
                     marginTop: 6,

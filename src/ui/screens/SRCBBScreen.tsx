@@ -10,6 +10,7 @@ import {
   type LMSBuildInput,
 } from '../../engines/lms/lms-builder.engine';
 import { applyPLEffectiveOverlay, scaleSetCount } from '../../engines/lms/lms-effective-plan';
+import { fitCycleToWeeks } from '../../engines/lms/lms-season.engine';
 import { applyMacroTaperToPLWeeks } from '../../engines/lms/lms-macro-taper.engine';
 import {
   mergeMeetRegistry,
@@ -468,10 +469,20 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       }
       if (!found) pm[name] = 80; // fallback для неизвестных упражнений
     }
-    setExercisePMs((prev) => ({ ...pm, ...prev }));
+    setExercisePMs((prev) => ({
+      ...pm,
+      ...prev,
+      Присед: pmSquat,
+      'Жим лежа': pmBench,
+      'Жим лёжа': pmBench,
+      'Становая тяга': pmDead,
+    }));
   };
   const setExPM = (name: string, val: number) => {
     setExercisePMs((prev) => ({ ...prev, [name]: val }));
+    if (name === 'Присед') setPmSquat(val);
+    else if (name === 'Жим лежа' || name === 'Жим лёжа') setPmBench(val);
+    else if (name === 'Становая тяга') setPmDead(val);
   };
   const [selectedCycleId, setSelectedCycleId] = useState<string>(() => {
     const saved = _plSaved?.selectedCycleId;
@@ -483,6 +494,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     return c.meta.id;
   });
   const [cycleWeeks, setCycleWeeks] = useState<number>(_plSaved?.cycleWeeks ?? 12);
+  // Явная длина для ближайшей сборки (смена цикла): защищает от устаревшего `cycleWeeks`
+  // в замыкании обработчика, который только что вызвал setCycleWeeks.
+  const buildWeeksOverrideRef = useRef<number | null>(null);
   // 📋 Тапер-план: ОТДЕЛЬНАЯ свёрнутая карточка (не встраивается в weeks цикла).
   // (state — в taper-state.tsx через usePLTaper())
   // Календарь мезоцикла: показывать оригинальный цикл или с учётом тапера.
@@ -557,6 +571,32 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const [autoRegCfg, setAutoRegCfg] = useState<PLAutoRegCfg | null>(() =>
     parsePLAutoRegCfg((_plSaved as Record<string, unknown> | null)?.plAutoRegCfg),
   );
+  // Явное согласие пользователя на применение дневниковой авторегуляции к плану
+  const [diaryAutoRegApplied, setDiaryAutoRegApplied] = useState<boolean>(() =>
+    Boolean((_plSaved as Record<string, unknown> | null)?.plDiaryAutoRegApplied),
+  );
+  // Явное согласие пользователя на изменение длины/раскладки исходного авторского цикла и ACWR-модификацию
+  const [sourceChangeConsent, setSourceChangeConsent] = useState<boolean>(() =>
+    Boolean((_plSaved as Record<string, unknown> | null)?.plSourceChangeConsent),
+  );
+  const [acwrConsent, setAcwrConsent] = useState<boolean>(() =>
+    Boolean((_plSaved as Record<string, unknown> | null)?.plAcwrConsent),
+  );
+  // Согласие на изменение длины привязано к паре «цикл + целевая длина»: смена
+  // цикла/длины аннулирует его, иначе старая галочка молча применялась бы к другому
+  // авторскому циклу (аудит согласий 2026-11).
+  const consentTargetRef = useRef<string>(`${selectedCycleId}:${cycleWeeks}`);
+  useEffect(() => {
+    const key = `${selectedCycleId}:${cycleWeeks}`;
+    if (consentTargetRef.current === key) return;
+    consentTargetRef.current = key;
+    if (sourceChangeConsent) {
+      setSourceChangeConsent(false);
+      setMethodNote(
+        'ℹ️ Цикл или целевая длина изменились — подтвердите согласие на адаптацию длины авторского цикла заново.',
+      );
+    }
+  }, [selectedCycleId, cycleWeeks, sourceChangeConsent]);
   // Авторегуляция ПРОГРЕССИИ ПМ (только ПМ) — независимая ось от авторегуляции весов/объёма/RIR.
   // Персистится вместе с остальной ПЛ-сессией (аудит 2026-11, P1-3): раньше режим
   // сбрасывался в 'off' после перезагрузки, и план собирался по-другому.
@@ -564,6 +604,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     const saved = _plSaved?.plPmAutoRegMode;
     return saved === 'auto' || saved === 'diary' ? saved : 'off';
   });
+  // Явное согласие пользователя на применение авторегуляции ПМ к плану (кнопка «Применить к плану»).
+  const [pmAutoRegApplied, setPmAutoRegApplied] = useState<boolean>(() =>
+    Boolean((_plSaved as Record<string, unknown> | null)?.plPmAutoRegApplied),
+  );
   // Режим периодизации: linear (линейная прогрессия) или dup (ежедневное варьирование зон).
   const [periodizationMode, setPeriodizationMode] = useState<'linear' | 'dup'>(() => {
     return _plSaved?.plPeriodizationMode === 'dup' ? 'dup' : 'linear';
@@ -605,6 +649,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           srcAdditions,
           autoRegMode,
           plAutoRegCfg: autoRegCfg,
+          plDiaryAutoRegApplied: diaryAutoRegApplied,
+          plSourceChangeConsent: sourceChangeConsent,
+          plAcwrConsent: acwrConsent,
           plLevel: level,
           plGoal: goal,
           plDir: dir,
@@ -639,6 +686,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           plMacroMockMeet: macroMockMeet,
           plMacroPostMeet: macroPostMeet,
           plPmAutoRegMode: pmAutoRegMode,
+          plPmAutoRegApplied: pmAutoRegApplied,
           plPeriodizationMode: periodizationMode,
         }),
       );
@@ -654,6 +702,9 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     srcAdditions,
     autoRegMode,
     autoRegCfg,
+    diaryAutoRegApplied,
+    sourceChangeConsent,
+    acwrConsent,
     level,
     goal,
     dir,
@@ -690,6 +741,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     macroMockMeet,
     macroPostMeet,
     pmAutoRegMode,
+    pmAutoRegApplied,
     periodizationMode,
   ]);
   // 🏁 Единый реестр стартов (слияние Фазы 2): канон — he_pl_macro.competitions,
@@ -873,6 +925,27 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       /* ignore */
     }
   }, [pmSquat, pmBench, pmDead, bw]);
+  // P0-B1: синхронизируем базовую тройку ПМ с exercisePMs, чтобы ввод Присед/Жим/Тяга
+  // никогда не перетирался старыми значениями из кеша exercisePMs.
+  useEffect(() => {
+    setExercisePMs((prev) => {
+      if (
+        prev['Присед'] === pmSquat &&
+        prev['Жим лежа'] === pmBench &&
+        prev['Жим лёжа'] === pmBench &&
+        prev['Становая тяга'] === pmDead
+      ) {
+        return prev;
+      }
+      return {
+        ...prev,
+        Присед: pmSquat,
+        'Жим лежа': pmBench,
+        'Жим лёжа': pmBench,
+        'Становая тяга': pmDead,
+      };
+    });
+  }, [pmSquat, pmBench, pmDead]);
   // U4: ручная правка поверх сгенерированного плана (оверлей правок по позиции сета)
   const [editMode, setEditMode] = useState<boolean>(false);
   const setKey = (w: number, di: number, ei: number, si: number) => `${w}_${di}_${ei}_${si}`;
@@ -886,16 +959,27 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   ) => {
     const ed = srcEdits[setKey(w, di, ei, si)];
     const pct = ed?.pct != null && ed.pct > 0 ? ed.pct : ws.pct;
-    // База пересчёта %→кг: сам подход, иначе ПМ упражнения. Деление на ws.pct=0
-    // давало Infinity/NaN и «вес 0» в карточке (аудит 2026-11).
-    const pmBase = ws.pct > 0 ? ws.weight / ws.pct : exerciseName ? (exercisePMs[exerciseName] ?? 0) : 0;
+    // База пересчёта %→кг: сам подход, иначе ПМ упражнения (с приоритетом соревновательной тройки).
+    // Деление на ws.pct=0 давало Infinity/NaN и «вес 0» в карточке (аудит 2026-11).
+    const compPm =
+      exerciseName === 'Присед'
+        ? pmSquat
+        : exerciseName === 'Жим лежа' || exerciseName === 'Жим лёжа'
+          ? pmBench
+          : exerciseName === 'Становая тяга'
+            ? pmDead
+            : undefined;
+    const pmBase = ws.pct > 0 ? ws.weight / ws.pct : exerciseName ? (compPm ?? exercisePMs[exerciseName] ?? 0) : 0;
     const editedWeight =
       ed?.pct != null && ed.pct > 0
         ? pmBase > 0
           ? Math.round(pmBase * ed.pct * 10) / 10
           : ws.weight
         : (ed?.weight ?? ws.weight);
-    const diaryAdj = exerciseName && autoRegMode === 'diary' ? diaryAutoreg?.perExercise.get(exerciseName) : undefined;
+    const diaryAdj =
+      !editMode && exerciseName && autoRegMode === 'diary' && diaryAutoRegApplied
+        ? diaryAutoreg?.perExercise.get(exerciseName)
+        : undefined;
     // P0-4: авторегуляция уже запечена в веса/подходы собранного плана (единственная
     // точка — билдер по кнопке «Применить»). В режиме правки таблица считается от
     // `builtSrc`, поэтому здесь множители НЕ применяются (иначе ×m²).
@@ -1021,7 +1105,12 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     cycleId = selectedCycleId,
     deloadOverride?: PLDeloadCfg | null,
     autoRegOverride?: PLAutoRegCfg | null,
+    pmAutoRegConsentOverride?: boolean,
   ) => {
+    // Длина, которую уже знает вызывающий код (смена цикла): значение одноразовое —
+    // читаем и сразу сбрасываем, чтобы оно не «протекло» в следующую сборку.
+    const explicitWeeks = buildWeeksOverrideRef.current;
+    buildWeeksOverrideRef.current = null;
     const tpl = getCycleById(cycleId);
     if (!tpl) {
       // Раньше — тихий return: кнопка «Применить как активный цикл» молча
@@ -1029,24 +1118,42 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       setMethodNote(`⚠ Цикл «${cycleId}» не найден в каталоге — перестройте макроцикл`);
       return;
     }
-    // The source cycle, not a generic UI mesocycle length, defines the calendar.
-    const safeWeeks = originalCycleWeeks(tpl);
-    const pmMap: Record<string, number> = { ...exercisePMs };
-    if (!pmMap['Присед']) pmMap['Присед'] = pmSquat;
-    if (!pmMap['Жим лежа']) pmMap['Жим лежа'] = pmBench;
-    if (!pmMap['Становая тяга']) pmMap['Становая тяга'] = pmDead;
+    // Длина авторского цикла меняется ТОЛЬКО по явному согласию (чекбокс в настройках).
+    const origWeeks = originalCycleWeeks(tpl);
+    const requestedWeeks =
+      explicitWeeks != null && Number.isFinite(explicitWeeks)
+        ? Math.max(1, Math.round(explicitWeeks))
+        : Number.isFinite(cycleWeeks) && cycleWeeks > 0
+          ? Math.round(cycleWeeks)
+          : origWeeks;
+    const safeWeeks = sourceChangeConsent ? requestedWeeks : origWeeks;
+    const resizedByConsent = safeWeeks !== origWeeks;
+    // Сжатие по согласию — через подгонку цикла (первая и последняя недели источника
+    // сохраняются), а не «первые N недель»: иначе терялись делод/проходка.
+    let tplForBuild = tpl;
+    if (resizedByConsent && safeWeeks < origWeeks) {
+      const fit = fitCycleToWeeks(tpl, safeWeeks, { minCycleFloor: 1 });
+      if (fit.weeks === safeWeeks) tplForBuild = fit.cycle;
+    }
+    const pmMap: Record<string, number> = {
+      ...exercisePMs,
+      Присед: pmSquat,
+      'Жим лежа': pmBench,
+      'Жим лёжа': pmBench,
+      'Становая тяга': pmDead,
+    };
     const rec = getRecoveryMetrics(linked);
     // P0-4: в план попадает только ПОДТВЕРЖДЁННАЯ авторегуляция (кнопка «Применить»
     // на карточке авторегуляции), а не предпросмотр режима «Авто».
     const effAutoReg = autoRegOverride === undefined ? autoRegCfg : autoRegOverride;
     const plan = buildLMSPlan({
-      template: tpl,
+      template: tplForBuild,
       pmMap,
       fallbackPm: 80,
       mode: pedAuto && peds.length > 0 ? 'on_course' : 'natural',
       courseIntensity,
       weeksOverride: safeWeeks,
-      sourceChangeConsent: true,
+      sourceChangeConsent: resizedByConsent ? sourceChangeConsent : false,
       requireSourceChangeConsent: true,
       volumeGoal: (linked.profile?.settings as Record<string, any> | undefined)?.volumeGoal || 'mav',
       focusLift: (linked.profile?.settings as Record<string, any> | undefined)?.focusLift,
@@ -1068,28 +1175,47 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       peds: peds.length ? peds : undefined,
       pedDoses,
       nutrition: { calorieSurplus: plCalorieSurplus, proteinPerKg: plProteinPerKg },
-      acwr: acwrData.zone !== 'optimal' ? acwrData : undefined,
-      pmAutoReg: pmAutoRegMode === 'off' ? undefined : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
+      acwr: acwrConsent && acwrData.zone !== 'optimal' ? acwrData : undefined,
+      pmAutoReg:
+        pmAutoRegMode === 'off' || !(pmAutoRegConsentOverride ?? pmAutoRegApplied)
+          ? undefined
+          : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
       // Original SRC cycles are self-calculating: preserve their source layout
       // and apply the cycle's own PM correction between weeks.
       progressionEnabled: true,
       faithful: true,
       periodization: periodizationMode,
       // Авторегуляция: только подтверждённый пользователем конфиг (P0-4).
-      // 'diary' — только к runtime-показу SessionPlayer (в buildSrc не трогаем).
+      // 'diary' — только по явному согласию пользователя (diaryAutoRegApplied).
       autoReg: plAutoRegPayload(effAutoReg),
       ...rec,
     });
     // 🔋 Делод по кнопке пользователя: применяется к САМОМУ плану (таблица/печать/
     // графики видят одно), не только к runtime-показу SessionPlayer.
     const effDeload = deloadOverride === undefined ? plDeloadCfg : deloadOverride;
-    const planOut = effDeload ? applyPLDeload(plan, { ...effDeload, currentWeek: srcWeek, level }).plan : plan;
+    const deloadRes = effDeload ? applyPLDeload(plan, { ...effDeload, currentWeek: srcWeek, level }) : null;
+    const planOut = deloadRes ? deloadRes.plan : plan;
+    // Честность: сохранённый делод, которому не нашлось подходящей недели, не «висит» молча.
+    if (effDeload && deloadRes && deloadRes.applied.length === 0 && deloadRes.notes[0]) {
+      setMethodNote(deloadRes.notes[0]);
+    }
     setBuiltSrc(planOut);
     setSrcWeek(1);
     setSrcEdits({});
+    setSrcAdditions({});
     setEditMode(false);
     setPickerDay(null);
   };
+
+  /**
+   * Реальная длина плана, которая будет собрана: длина блока применяется только
+   * по согласию, иначе — оригинал авторского цикла (подпись кнопки не врёт).
+   */
+  const effectiveCycleWeeks = (() => {
+    const tplForWeeks = getCycleById(selectedCycleId);
+    const orig = tplForWeeks ? originalCycleWeeks(tplForWeeks) : cycleWeeks;
+    return sourceChangeConsent && Number.isFinite(cycleWeeks) && cycleWeeks > 0 ? Math.round(cycleWeeks) : orig;
+  })();
 
   const buildSrcMacrocycle = (macro: Macrocycle, sourceChangeConsent = false) => {
     const unsupported = macro.blocks.find((block) => block.kind !== 'SRC');
@@ -1107,13 +1233,21 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             `Нужно согласие на изменение длины исходного цикла «${cycle.meta.title}» (${sourceWeeks}→${block.weeks} нед). Оригинал не изменён.`,
           );
         }
+        // Сжатие по согласию — через подгонку (первая и последняя недели источника
+        // сохраняются), а не «первые N недель»: иначе терялись делод/проходка.
+        let blockTpl = cycle;
+        if (sourceChangeConsent && block.weeks < sourceWeeks) {
+          const fit = fitCycleToWeeks(cycle, block.weeks, { minCycleFloor: 1 });
+          if (fit.weeks === block.weeks) blockTpl = fit.cycle;
+        }
         const output = buildLMSPlan({
-          template: cycle,
+          template: blockTpl,
           pmMap: {
             ...exercisePMs,
-            Присед: exercisePMs['Присед'] || pmSquat,
-            'Жим лежа': exercisePMs['Жим лежа'] || pmBench,
-            'Становая тяга': exercisePMs['Становая тяга'] || pmDead,
+            Присед: pmSquat,
+            'Жим лежа': pmBench,
+            'Жим лёжа': pmBench,
+            'Становая тяга': pmDead,
           },
           fallbackPm: 80,
           mode: pedAuto && peds.length > 0 ? 'on_course' : 'natural',
@@ -1142,11 +1276,13 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           peds: peds.length ? peds : undefined,
           pedDoses,
           nutrition: { calorieSurplus: plCalorieSurplus, proteinPerKg: plProteinPerKg },
-          acwr: acwrData.zone !== 'optimal' ? acwrData : undefined,
+          acwr: acwrConsent && acwrData.zone !== 'optimal' ? acwrData : undefined,
           pmAutoReg:
-            pmAutoRegMode === 'off' ? undefined : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
+            pmAutoRegMode === 'off' || !pmAutoRegApplied
+              ? undefined
+              : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
           faithful: true,
-          sourceChangeConsent: true,
+          sourceChangeConsent,
           requireSourceChangeConsent: true,
           ...rec,
         });
@@ -1236,14 +1372,20 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     };
     // 🔋 Делод по кнопке — и на макроцикловом пути (недели могут не совпасть:
     // pickDeloadWeeks сам честно пропустит отсутствующие/защищённые).
-    const combinedWithDeload = plDeloadCfg
-      ? applyPLDeload(combined, { ...plDeloadCfg, currentWeek: srcWeek, level }).plan
-      : combined;
+    const macroDeloadRes = plDeloadCfg
+      ? applyPLDeload(combined, { ...plDeloadCfg, currentWeek: srcWeek, level })
+      : null;
+    const combinedWithDeload = macroDeloadRes ? macroDeloadRes.plan : combined;
+    if (plDeloadCfg && macroDeloadRes && macroDeloadRes.applied.length === 0 && macroDeloadRes.notes[0]) {
+      setMethodNote(macroDeloadRes.notes[0]);
+    }
     setBuiltSrc(combinedWithDeload);
     setCycleWeeks(macro.totalWeeks);
     setSrcWeek(1);
     setSrcEdits({});
+    setSrcAdditions({});
     setEditMode(false);
+    setPickerDay(null);
     setSubView('plan');
   };
 
@@ -1378,19 +1520,40 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
           <div style={{ fontSize: 10, color: '#fff' }}>
             {ctx.isBB
               ? 'Соберите план с нужным числом недель и нажмите «💾 Сохранить в годовой план».'
-              : 'ПЛ-цикл неизменен (длина исходная). Длину блока меняйте в «⚙️ Фазы» годового плана; при применении макроцикла раскладка адаптируется только по согласию.'}
+              : 'Задайте длительность блока (или оставьте оригинал цикла) и нажмите «💾 Сохранить в годовой план»; при применении макроцикла раскладка адаптируется только по согласию.'}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
-          {ctx.isBB && (
-            <button
-              type="button"
-              onClick={saveMacroEdit}
-              style={{ ...BTN, minHeight: 36, fontSize: 10, padding: '6px 12px' }}
-            >
-              💾 Сохранить в годовой план
-            </button>
+        <div style={{ display: 'flex', gap: 6, flexShrink: 0, alignItems: 'center', flexWrap: 'wrap' }}>
+          {!ctx.isBB && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+              <button
+                type="button"
+                aria-label="Уменьшить недели блока"
+                onClick={() => setCycleWeeks((w) => Math.max(1, (w || ctx.weeks || 1) - 1))}
+                style={{ ...BTN_GHOST, minHeight: 32, fontSize: 11, padding: '4px 8px' }}
+              >
+                −
+              </button>
+              <span style={{ fontSize: 11, fontWeight: 700, color: '#00e68a', minWidth: 46, textAlign: 'center' }}>
+                {cycleWeeks} нед
+              </span>
+              <button
+                type="button"
+                aria-label="Увеличить недели блока"
+                onClick={() => setCycleWeeks((w) => Math.min(52, (w || ctx.weeks || 1) + 1))}
+                style={{ ...BTN_GHOST, minHeight: 32, fontSize: 11, padding: '4px 8px' }}
+              >
+                +
+              </button>
+            </div>
           )}
+          <button
+            type="button"
+            onClick={saveMacroEdit}
+            style={{ ...BTN, minHeight: 36, fontSize: 10, padding: '6px 12px' }}
+          >
+            💾 Сохранить в годовой план
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -1683,23 +1846,25 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   const [peakAdjust, setPeakAdjust] = useState<{ volumeMult: number; rirTarget: number } | null>(null);
   const pendingApplyRef = useRef<PlannerApply | null>(null);
   useEffect(() => subscribePlannerApply((p) => setApplyPayload(p)), []);
-  // Авто-применение bridge: только НОВЫЕ события (не stale данные при монтировании)
+  // Защита от скрытой мутации плана: предложения из калькуляторов (planner-bridge)
+  // применяются ТОЛЬКО по явному согласию пользователя в баннере («Применить к плану»).
   const mountedRef = useRef(false);
   useEffect(() => {
     if (!mountedRef.current) {
       mountedRef.current = true;
-      // Свежий мост из «Периодизации» (kind 'cycle', ≤5 мин) применяем сразу —
-      // остальные прошлые payload'ы считаются stale (старая защита сохранена).
+      // Свежий мост (включая kind 'cycle', ≤5 мин) оставляем для подтверждения пользователем —
+      // более старые прошлые payload'ы считаются stale и очищаются.
       const pending = getPlannerApply();
-      if (pending && pending.kind === 'cycle' && Date.now() - (pending.ts ?? 0) < 5 * 60_000) {
-        applyExternal(pending);
-        return;
+      if (pending && (pending.kind === 'cycle' || Date.now() - (pending.ts ?? 0) < 5 * 60_000)) {
+        if (Date.now() - (pending.ts ?? 0) < 5 * 60_000) {
+          setApplyPayload(pending);
+          return;
+        }
       }
       clearPlannerApply();
       setApplyPayload(null);
       return;
     }
-    if (applyPayload) applyExternal();
   }, [applyPayload]);
   // производные от bridge-корректировок (видны в таблице плана ПЛ/ББ и в runtime)
   const tempoStr = tempoAdjust
@@ -1819,7 +1984,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       // (кнопка «Применить» + метка `autoRegApplied`). Повторное применение здесь
       // давало −19 % вместо −10 % и ×m² по подходам/RIR.
       autoReg: null,
-      diary: autoRegMode === 'diary' ? (diaryAutoreg?.perExercise ?? null) : null,
+      diary: autoRegMode === 'diary' && diaryAutoRegApplied ? (diaryAutoreg?.perExercise ?? null) : null,
       volumeMultiplier: (priAdjust?.volumeMult ?? 1) * (deloadAdjust?.volumeMult ?? 1) * (peakAdjust?.volumeMult ?? 1),
       rirShift: bridgeRir,
       rirTarget: peakAdjust?.rirTarget,
@@ -1829,6 +1994,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     srcEdits,
     srcAdditions,
     autoRegMode,
+    diaryAutoRegApplied,
     autoRegResult,
     diaryAutoreg,
     priAdjust,
@@ -1890,19 +2056,77 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
   // и веса остались бы поправленными при выключенной авторегуляции).
   const changeAutoRegMode = (mode: AutoRegMode) => {
     setAutoRegMode(mode);
+    if (mode !== 'diary' && diaryAutoRegApplied) {
+      setDiaryAutoRegApplied(false);
+    }
     if (mode === 'off' && autoRegCfg) {
       resetAutoRegConfig(true);
       setMethodNote('🧠 Авторегуляция выключена — план пересобран без поправок готовности.');
+    }
+  };
+  const applyDiaryAutoReg = () => {
+    if (!diaryAutoreg || diaryAutoreg.summary.adjusted === 0) {
+      setMethodNote('⚠ Нет корректировок дневника для выбранной недели — план остаётся без изменений.');
+      return;
+    }
+    setDiaryAutoRegApplied(true);
+    setMethodNote(
+      `📒 Дневниковая авторегуляция применена к плану по вашему согласию (${diaryAutoreg.summary.adjusted} упр.).`,
+    );
+  };
+  const resetDiaryAutoReg = () => {
+    setDiaryAutoRegApplied(false);
+    setMethodNote('📒 Дневниковая авторегуляция снята — возвращены плановые веса цикла.');
+  };
+  /** Авторегуляция ПМ: только по явному согласию пользователя («Применить к плану»). */
+  const changePmAutoRegMode = (mode: PMAutoRegMode) => {
+    const wasApplied = pmAutoRegApplied;
+    setPmAutoRegMode(mode);
+    setPmAutoRegApplied(false);
+    // Любая смена режима снимает согласие: план не должен остаться собранным
+    // по старой кривой ПМ, пока флаг говорит «не применено».
+    if (wasApplied && builtSrc) {
+      try {
+        buildSrc(selectedCycleId, undefined, undefined, false);
+        setMethodNote(
+          mode === 'off'
+            ? '⚡ Авторегуляция ПМ выключена — план пересобран по данным цикла.'
+            : '⚡ Режим авторегуляции ПМ изменён — план пересобран без поправок, примените новый режим кнопкой «Применить к плану».',
+        );
+      } catch {
+        /* остаётся прежний план */
+      }
+    }
+  };
+  const applyPmAutoRegToPlan = () => {
+    if (pmAutoRegMode === 'off') return;
+    if (pmAutoRegMode === 'diary' && !pmDiary) {
+      setMethodNote('⚠ Нет данных дневника для авторегуляции ПМ — план остаётся по данным цикла.');
+      return;
+    }
+    try {
+      buildSrc(selectedCycleId, undefined, undefined, true);
+      setPmAutoRegApplied(true);
+      setMethodNote(
+        pmAutoRegMode === 'auto'
+          ? '⚡ Авторегуляция ПМ применена к плану по вашему согласию: темп ПМ по PED/курсу/уровню.'
+          : `📒 Авторегуляция ПМ по дневнику применена к плану по вашему согласию (${pmDiary?.adjusted ?? 0} упр.).`,
+      );
+    } catch (error) {
+      setMethodNote(`⚠ План не пересобран: ${(error as Error).message}`);
     }
   };
 
   // Авторегуляция ПМ по дневнику: множитель кривой ПМ по e1RM vs плановый ПМ0.
   const pmDiary = useMemo(() => {
     if (pmAutoRegMode !== 'diary') return null;
-    const pm0Map: Record<string, number> = { ...exercisePMs };
-    if (!pm0Map['Присед']) pm0Map['Присед'] = pmSquat;
-    if (!pm0Map['Жим лежа']) pm0Map['Жим лежа'] = pmBench;
-    if (!pm0Map['Становая тяга']) pm0Map['Становая тяга'] = pmDead;
+    const pm0Map: Record<string, number> = {
+      ...exercisePMs,
+      Присед: pmSquat,
+      'Жим лежа': pmBench,
+      'Жим лёжа': pmBench,
+      'Становая тяга': pmDead,
+    };
     return pmDiaryMultiplier({ historyWorkouts, pm0Map });
   }, [pmAutoRegMode, exercisePMs, pmSquat, pmBench, pmDead, historyWorkouts]);
 
@@ -1930,7 +2154,12 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     const leanMass =
       profData?.weight && bodyFat != null ? Math.round(profData.weight * (1 - bodyFat / 100)) : undefined;
     const ageNum = Number(profData?.age) || undefined;
-    const srcPeds = ageNum != null && ageNum < 18 ? [] : (Array.isArray((linked.profile?.settings as any)?.pharma?.peds) ? (linked.profile?.settings as any).pharma.peds : undefined);
+    const srcPeds =
+      ageNum != null && ageNum < 18
+        ? []
+        : Array.isArray((linked.profile?.settings as any)?.pharma?.peds)
+          ? (linked.profile?.settings as any).pharma.peds
+          : undefined;
     // BB-2+BB-5 FIX: pass all available parameters to buildBBPlan.
     // Сборка идёт в воркере (bb-build-async), чтобы не морозить UI на ~0.2–1 с.
     let plan: BBPlan = await buildBBPlanAsync(
@@ -1993,7 +2222,12 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     const leanMass =
       profData?.weight && bodyFat != null ? Math.round(profData.weight * (1 - bodyFat / 100)) : undefined;
     const ageNum = Number(profData?.age) || undefined;
-    const srcPeds = ageNum != null && ageNum < 18 ? [] : (Array.isArray((linked.profile?.settings as any)?.pharma?.peds) ? (linked.profile?.settings as any).pharma.peds : undefined);
+    const srcPeds =
+      ageNum != null && ageNum < 18
+        ? []
+        : Array.isArray((linked.profile?.settings as any)?.pharma?.peds)
+          ? (linked.profile?.settings as any).pharma.peds
+          : undefined;
     // BB-2+BB-5 FIX: pass all available parameters to buildBBPlan.
     // Сборка — в воркере (bb-build-async): кнопка «применить макроцикл» не морозится.
     const plan = await buildBBPlanAsync(
@@ -2255,6 +2489,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
         const origWeeks = originalCycleWeeks(tpl);
         setSelectedCycleId(cid);
         setCycleWeeks(origWeeks);
+        // Явная длина нового цикла: не читаем устаревший cycleWeeks из замыкания.
+        buildWeeksOverrideRef.current = origWeeks;
         buildSrc(cid);
         setMethodNote(
           `✅ Цикл «${tpl.meta.title}» применён из «Периодизации» — план пересобран по оригиналу (${origWeeks} нед).`,
@@ -2613,6 +2849,44 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     setPickerDay(null);
     taperDraftUnreadableRef.current = false;
     setTaperPlan(null);
+    // Полный сброс всех оверлеев, авторегуляции, мостов и контекста правок
+    setPlDeloadCfg(null);
+    setAutoRegCfg(null);
+    setDiaryAutoRegApplied(false);
+    setSourceChangeConsent(false);
+    setAcwrConsent(false);
+    setAutoRegMode('off');
+    setPmAutoRegMode('off');
+    setPmAutoRegApplied(false);
+    setPeriodizationMode('linear');
+    setPriAdjust(null);
+    setTempoAdjust(null);
+    setRirShiftAdjust(0);
+    setDeloadAdjust(null);
+    setPeakAdjust(null);
+    setMrvOverride(null);
+    setWeakPoints([]);
+    setPlWeakPoints([]);
+    setWeakGroupDayMap({});
+    setPlWeakPointDayMap({});
+    setWeakGroupExerciseMap({});
+    setPlWeakPointExerciseMap({});
+    setDiagnosticExerciseMap({});
+    setDiagnosticDayMap({});
+    setDiagnosticWeakSide(null);
+    setLimiterExerciseMap({});
+    setLimiterProtocolMap({});
+    setLimiterDayMap({});
+    setOrthopedicBlockedPatterns([]);
+    setSeasonNotes([]);
+    setSeasonSegments([]);
+    try {
+      localStorage.removeItem('he_macro_edit_ctx');
+    } catch {
+      /* ignore */
+    }
+    clearPlannerApply();
+    setApplyPayload(null);
     // ББ-план (вкладка ББ этого экрана).
     setBuiltBb(null);
     setBbWeekSel(1);
@@ -2624,9 +2898,10 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
     () => ({
       pmMap: {
         ...exercisePMs,
-        Присед: exercisePMs['Присед'] || pmSquat,
-        'Жим лежа': exercisePMs['Жим лежа'] || pmBench,
-        'Становая тяга': exercisePMs['Становая тяга'] || pmDead,
+        Присед: pmSquat,
+        'Жим лежа': pmBench,
+        'Жим лёжа': pmBench,
+        'Становая тяга': pmDead,
       },
       fallbackPm: 80,
       progressionMode: (pedAuto && peds.length > 0 ? 'on_course' : 'natural') as LMSBuildInput['mode'],
@@ -2634,8 +2909,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       peds: peds.length ? peds : undefined,
       pedDoses,
       nutrition: { calorieSurplus: plCalorieSurplus, proteinPerKg: plProteinPerKg },
-      acwr: acwrData.zone !== 'optimal' ? acwrData : undefined,
-      pmAutoReg: pmAutoRegMode === 'off' ? undefined : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
+      acwr: acwrConsent && acwrData.zone !== 'optimal' ? acwrData : undefined,
+      pmAutoReg:
+        pmAutoRegMode === 'off' || !pmAutoRegApplied
+          ? undefined
+          : { mode: pmAutoRegMode, diaryMultiplier: pmDiary?.multiplier },
       volumeGoal: (linked.profile?.settings as Record<string, any> | undefined)?.volumeGoal || 'mav',
       focusLift: (linked.profile?.settings as Record<string, any> | undefined)?.focusLift,
       currentReadiness: linked.readiness?.recovery,
@@ -2668,10 +2946,12 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       pedDoses,
       plCalorieSurplus,
       plProteinPerKg,
+      acwrConsent,
       acwrData,
       autoRegCfg,
       periodizationMode,
       pmAutoRegMode,
+      pmAutoRegApplied,
       pmDiary,
       linked,
       weakPoints,
@@ -2792,6 +3072,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
       </div>
       {applyPayload && (
         <div
+          data-pl="planner-bridge-consent"
           style={{
             padding: '10px 12px',
             borderRadius: 10,
@@ -2805,29 +3086,50 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             justifyContent: 'space-between',
             alignItems: 'center',
             gap: 8,
+            flexWrap: 'wrap',
           }}
         >
-          <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            ✓ Применено: {applyPayload.label}
+          <span style={{ flex: 1, minWidth: 160 }}>
+            🔗 Предложение из калькулятора: {applyPayload.label} (требуется ваше согласие)
           </span>
-          <button
-            onClick={() => {
-              clearPlannerApply();
-              setApplyPayload(null);
-            }}
-            style={{
-              padding: '4px 10px',
-              borderRadius: 6,
-              border: '1px solid rgba(255,255,255,0.1)',
-              background: 'transparent',
-              color: '#fff',
-              fontSize: 10,
-              cursor: 'pointer',
-              flexShrink: 0,
-            }}
-          >
-            ✕
-          </button>
+          <div style={{ display: 'flex', gap: 6, flexShrink: 0 }}>
+            <button
+              type="button"
+              data-pl="planner-bridge-apply"
+              onClick={() => applyExternal(applyPayload)}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 6,
+                border: '1px solid rgba(0,230,138,0.45)',
+                background: 'rgba(0,230,138,0.18)',
+                color: '#00e68a',
+                fontSize: 10,
+                fontWeight: 700,
+                cursor: 'pointer',
+              }}
+            >
+              ✅ Применить к плану
+            </button>
+            <button
+              type="button"
+              data-pl="planner-bridge-dismiss"
+              onClick={() => {
+                clearPlannerApply();
+                setApplyPayload(null);
+              }}
+              style={{
+                padding: '5px 10px',
+                borderRadius: 6,
+                border: '1px solid rgba(255,255,255,0.1)',
+                background: 'transparent',
+                color: '#fff',
+                fontSize: 10,
+                cursor: 'pointer',
+              }}
+            >
+              ✕ Отклонить
+            </button>
+          </div>
         </div>
       )}
       {methodNote && (
@@ -3119,8 +3421,52 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   color: '#fff',
                 }}
               >
-                📅 Оригинальная длина цикла: <b style={{ color: '#60a5fa' }}>{sourceWeeks} нед.</b> · календарь берётся
-                из исходной раскладки СРЦ.
+                <div>
+                  📅 Оригинальная длина цикла: <b style={{ color: '#60a5fa' }}>{sourceWeeks} нед.</b> · календарь
+                  берётся из исходной раскладки СРЦ.
+                </div>
+                {cycleWeeks !== sourceWeeks && (
+                  <label
+                    style={{
+                      marginTop: 6,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                      fontSize: 10,
+                      color: '#f59e0b',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={sourceChangeConsent}
+                      onChange={(e) => setSourceChangeConsent(e.target.checked)}
+                    />
+                    <span>
+                      Разрешить адаптировать длину авторского цикла ({sourceWeeks} → {cycleWeeks} нед.) по моему
+                      согласию
+                    </span>
+                  </label>
+                )}
+                {acwrData.zone !== 'optimal' && (
+                  <label
+                    style={{
+                      marginTop: 6,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      cursor: 'pointer',
+                      fontSize: 10,
+                      color: '#f59e0b',
+                    }}
+                  >
+                    <input type="checkbox" checked={acwrConsent} onChange={(e) => setAcwrConsent(e.target.checked)} />
+                    <span>
+                      Разрешить коррекцию лимита объёма (MRV) по зоне ACWR ({acwrData.zone}, {acwrData.ratio.toFixed(2)}
+                      )
+                    </span>
+                  </label>
+                )}
               </div>
             );
           })()}
@@ -3306,6 +3652,13 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
             onBuilt={(out, notes, segments) => {
               setBuiltSrc(out);
               setSrcWeek(1);
+              setSrcEdits({});
+              setSrcAdditions({});
+              setEditMode(false);
+              setPickerDay(null);
+              setPlDeloadCfg(null);
+              // Длина собранного сезона — в том же поле, что видит пользователь (P1-B7).
+              if (out?.weeks?.length) setCycleWeeks(out.weeks.length);
               setSeasonNotes(notes);
               setSeasonSegments(segments || []);
               if (notes && notes.length > 0) setMethodNote(notes[notes.length - 1]);
@@ -3360,6 +3713,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                     onClick={() => {
                       try {
                         setSelectedCycleId(best.cycle.meta.id);
+                        setCycleWeeks(originalCycleWeeks(best.cycle));
+                        buildWeeksOverrideRef.current = originalCycleWeeks(best.cycle);
                         buildSrc(best.cycle.meta.id);
                       } catch (error) {
                         setMethodNote(`⚠ План не собран: ${(error as Error).message}`);
@@ -3502,7 +3857,8 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                   }
                 }}
               >
-                Сгенерировать план ({cycleWeeks} нед) — {getCycleById(selectedCycleId)?.meta.title || 'выберите цикл'}
+                Сгенерировать план ({effectiveCycleWeeks} нед) —{' '}
+                {getCycleById(selectedCycleId)?.meta.title || 'выберите цикл'}
               </button>
             </>
           )}
@@ -3585,12 +3941,16 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               autoRegCfg,
               onApplyAutoReg: applyAutoRegConfig,
               onResetAutoReg: resetAutoRegConfig,
+              diaryAutoRegApplied,
+              onApplyDiaryAutoReg: applyDiaryAutoReg,
+              onResetDiaryAutoReg: resetDiaryAutoReg,
+              onRebuildPlan: applyPmAutoRegToPlan,
               bridgeRir,
               pmSquat,
               pmBench,
               pmDead,
               pmAutoRegMode,
-              setPmAutoRegMode,
+              setPmAutoRegMode: changePmAutoRegMode,
               periodizationMode,
               setPeriodizationMode,
               pmDiary,
@@ -3611,7 +3971,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               setSelectedTrendEx,
               tempoStr,
               getTempo,
-              hasDeload: planHasDeload(effectiveSrc ?? builtSrc),
+              hasDeload: Boolean(plDeloadCfg) || planHasDeload(effectiveSrc ?? builtSrc),
               onRemoveDeload: handleRemoveDeload,
             }}
           />
@@ -4195,6 +4555,7 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
                 const originalWeeks = tplApply ? originalCycleWeeks(tplApply) : weeks;
                 setSelectedCycleId(cycleId);
                 setCycleWeeks(originalWeeks);
+                buildWeeksOverrideRef.current = originalWeeks;
                 buildSrc(cycleId);
                 if (tplApply && originalWeeks !== weeks) {
                   setMethodNote(
@@ -4218,11 +4579,11 @@ const SRCBBScreenInner: React.FC<{ track?: 'pl' | 'bb' | 'auto' }> = ({ track = 
               // ББ-авто: недели блока уже в параметрах плана.
               setBbWeeks(Math.min(24, Math.max(4, weeks)));
             } else if (cycleId) {
-              // ПЛ-авто: предзагружаем цикл блока. Длина цикла неизменна (оригинал) —
-              // показываем реальную длину, а не длину блока.
+              // ПЛ-авто: предзагружаем цикл блока и длительность блока из годового плана,
+              // чтобы пользователь мог изменить длительность блока и сохранить обратно в годовой план.
               const tplEdit = getCycleById(cycleId);
               setSelectedCycleId(cycleId);
-              setCycleWeeks(tplEdit ? originalCycleWeeks(tplEdit) : weeks);
+              setCycleWeeks(weeks > 0 ? weeks : tplEdit ? originalCycleWeeks(tplEdit) : 8);
             }
             setSubView('plan');
           }}

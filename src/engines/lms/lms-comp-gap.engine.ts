@@ -315,7 +315,14 @@ export function planBetweenCompetitions(meets: PLSeasonMeet[], opts: CompGapBuil
   // Предварительная сборка плана каждого пролёта ОДИН раз (детерминизм, без повторов).
   const segOutputs = new Map<number, LMSPlanWeek[]>();
   segments.forEach((seg, j) => {
-    if (!seg.fittedCycle || seg.fitWeeks == null || seg.fitWeeks < 1) return;
+    if (
+      !seg.fittedCycle ||
+      seg.fitWeeks == null ||
+      seg.fitWeeks < 1 ||
+      seg.fitMode === 'strict_skip' ||
+      seg.needsConsent
+    )
+      return;
     const out = buildLMSPlan({
       template: seg.fittedCycle,
       pmMap: opts.pmMap,

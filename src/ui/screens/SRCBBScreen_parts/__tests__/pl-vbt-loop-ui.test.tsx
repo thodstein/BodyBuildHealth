@@ -24,7 +24,10 @@ const day = (weights: number[] = [100, 100, 100]): PlayerDay => ({
 
 const setVel = (idx: number, value: string) => {
   const inputs = screen.getAllByLabelText('скорость м/с') as HTMLInputElement[];
+  // SetOptionalNumberField коммитит значение на blur/Enter (черновик — только в ref),
+  // поэтому ввод скорости = change + blur, как у реального пользователя.
   fireEvent.change(inputs[idx], { target: { value } });
+  fireEvent.blur(inputs[idx]);
 };
 
 /** Плеер стартует с выбора дня: начать → пропустить разминку → основная часть. */

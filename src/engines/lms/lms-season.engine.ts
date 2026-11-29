@@ -17,7 +17,15 @@ import { LMS_CYCLES, getCycleById, normalizeCycleDirection } from '../../data/lm
 import { cloneCycleTemplate, cloneCycleDay } from '../../data/lms-cycles/lms-cycle-clone';
 import { rankCycles, plLevelRank, type LMSRankedCycle, type LMSSelectorInput } from './lms-selector.engine';
 import type { SRCycleTemplate, SRDaySpec } from '../../data/lms-cycles/lms-types';
-import { originalCycleWeeks, buildLMSPlan, getPLVolumeLandmarks, type LMSBuildInput, type LMSBuildOutput, type LMSPlanWeek, type LMSSeasonProvenance } from './lms-builder.engine';
+import {
+  originalCycleWeeks,
+  buildLMSPlan,
+  getPLVolumeLandmarks,
+  type LMSBuildInput,
+  type LMSBuildOutput,
+  type LMSPlanWeek,
+  type LMSSeasonProvenance,
+} from './lms-builder.engine';
 import { calcCycleMetrics, type SRExercise } from './lms-metrics.engine';
 import { buildPLSeasonPeaks, type MacroTaperOpts, type PLSeasonMeet } from './lms-macro-taper.engine';
 import { speedOrientationOf } from '../../data/lms-cycles/lms-speed-index';
@@ -31,8 +39,8 @@ export type PLSeasonPeriod = 'endurance' | 'strength' | 'speed' | 'peak';
 
 export interface PLSeasonSlot {
   period: PLSeasonPeriod;
-  label: string;       // «Выносливость», «Сила», «Скорость/координация», «Выход на пик»
-  weeks: number;       // фактическая длина слота (редактируется пользователем)
+  label: string; // «Выносливость», «Сила», «Скорость/координация», «Выход на пик»
+  weeks: number; // фактическая длина слота (редактируется пользователем)
   weeksMin: number;
   weeksMax: number;
   defaultWeeks: number;
@@ -49,19 +57,43 @@ export const PL_SEASON_PERIOD_LABEL: Record<PLSeasonPeriod, string> = {
 /** Канонические 4 слота периода (диапазоны пользователя). */
 export function buildDefaultSeasonSlots(): PLSeasonSlot[] {
   return [
-    { period: 'endurance', label: 'Выносливость', weeks: 12, weeksMin: 6, weeksMax: 20, defaultWeeks: 12, enabled: true },
+    {
+      period: 'endurance',
+      label: 'Выносливость',
+      weeks: 12,
+      weeksMin: 6,
+      weeksMax: 20,
+      defaultWeeks: 12,
+      enabled: true,
+    },
     { period: 'strength', label: 'Сила', weeks: 8, weeksMin: 6, weeksMax: 12, defaultWeeks: 8, enabled: true },
-    { period: 'speed', label: 'Скорость/координация', weeks: 6, weeksMin: 6, weeksMax: 10, defaultWeeks: 6, enabled: true },
+    {
+      period: 'speed',
+      label: 'Скорость/координация',
+      weeks: 6,
+      weeksMin: 6,
+      weeksMax: 10,
+      defaultWeeks: 6,
+      enabled: true,
+    },
     { period: 'peak', label: 'Выход на пик', weeks: 8, weeksMin: 8, weeksMax: 10, defaultWeeks: 8, enabled: true },
   ];
 }
 
 /** Фабрика слота по периоду (для «+ Добавить период» — дубль). */
 export function createSeasonSlot(period: PLSeasonPeriod): PLSeasonSlot {
-  const base = buildDefaultSeasonSlots().find(s => s.period === period);
+  const base = buildDefaultSeasonSlots().find((s) => s.period === period);
   if (base) return { ...base };
   // fallback
-  return { period, label: PL_SEASON_PERIOD_LABEL[period] ?? period, weeks: 8, weeksMin: 6, weeksMax: 12, defaultWeeks: 8, enabled: true };
+  return {
+    period,
+    label: PL_SEASON_PERIOD_LABEL[period] ?? period,
+    weeks: 8,
+    weeksMin: 6,
+    weeksMax: 12,
+    defaultWeeks: 8,
+    enabled: true,
+  };
 }
 
 export function clampSlotWeeks(slot: PLSeasonSlot, weeks: number): number {
@@ -73,16 +105,16 @@ export function clampSlotWeeks(slot: PLSeasonSlot, weeks: number): number {
 // ─── Подгонка цикла под окно недель ─────────────────────────────────────────────
 
 export interface FitResult {
-  cycle: SRCycleTemplate;          // производный шаблон (сжатый/растянутый) или исходник при exact/skip
-  weeks: number;                   // фактическая длина после подгонки (0 = невозможно/без согласия)
+  cycle: SRCycleTemplate; // производный шаблон (сжатый/растянутый) или исходник при exact/skip
+  weeks: number; // фактическая длина после подгонки (0 = невозможно/без согласия)
   mode: 'exact' | 'proposed_extend' | 'proposed_shrink' | 'strict_skip';
   correctionPctEff?: number;
-  needsConsent: boolean;           // true → требуется согласие пользователя
+  needsConsent: boolean; // true → требуется согласие пользователя
   notes: string[];
 }
 
 export interface FitOptions {
-  minCycleFloor?: number;           // default 4
+  minCycleFloor?: number; // default 4
 }
 
 /** Выборка индексов недель при сжатии: первая + равномерный шаг + последняя. */
@@ -100,7 +132,11 @@ function sampleIndices(n: number, target: number): number[] {
     if (out.length > 0 && out[out.length - 1] !== n - 1) out[out.length - 1] = n - 1;
     const seen = new Set<number>();
     const uniq: number[] = [];
-    for (const x of out) if (!seen.has(x)) { seen.add(x); uniq.push(x); }
+    for (const x of out)
+      if (!seen.has(x)) {
+        seen.add(x);
+        uniq.push(x);
+      }
     while (uniq.length < target) uniq.push(n - 1);
     arr = uniq.slice(0, target);
   }
@@ -115,14 +151,16 @@ function sampleIndices(n: number, target: number): number[] {
  */
 export const PL_MIN_CYCLE_WEEKS = 4;
 
-export function fitCycleToWeeks(
-  cycle: SRCycleTemplate,
-  targetWeeks: number,
-  opts?: FitOptions,
-): FitResult {
+export function fitCycleToWeeks(cycle: SRCycleTemplate, targetWeeks: number, opts?: FitOptions): FitResult {
   const t = Number(targetWeeks);
   if (!cycle || !cycle.meta) {
-    return { cycle: cycle as SRCycleTemplate, weeks: 0, mode: 'strict_skip', needsConsent: false, notes: ['цикл не передан'] };
+    return {
+      cycle: cycle as SRCycleTemplate,
+      weeks: 0,
+      mode: 'strict_skip',
+      needsConsent: false,
+      notes: ['цикл не передан'],
+    };
   }
   if (!Number.isFinite(t) || t < 1) {
     return { cycle, weeks: 0, mode: 'strict_skip', needsConsent: false, notes: ['некорректное число недель'] };
@@ -130,12 +168,24 @@ export function fitCycleToWeeks(
   const floor = Math.max(1, Math.round(opts?.minCycleFloor ?? 4));
   const orig = originalCycleWeeks(cycle);
   if (t < floor) {
-    return { cycle, weeks: 0, mode: 'strict_skip', needsConsent: false, notes: [`окно слишком мало (${t} нед < минимальных ${floor} нед)`] };
+    return {
+      cycle,
+      weeks: 0,
+      mode: 'strict_skip',
+      needsConsent: false,
+      notes: [`окно слишком мало (${t} нед < минимальных ${floor} нед)`],
+    };
   }
   if (t === orig) {
     // Даже точное совпадение отдаём копией: производные fit не должны ссылаться
     // на замороженный реестр (контракт «оригинал неприкосновенен»).
-    return { cycle: cloneCycleTemplate(cycle), weeks: t, mode: 'exact', needsConsent: false, notes: ['точное соответствие длине цикла'] };
+    return {
+      cycle: cloneCycleTemplate(cycle),
+      weeks: t,
+      mode: 'exact',
+      needsConsent: false,
+      notes: ['точное соответствие длине цикла'],
+    };
   }
   if (t > orig) {
     // Растяжение: убираем явные недели (если были) — buildLMSPlan с weeksOverride
@@ -148,7 +198,9 @@ export function fitCycleToWeeks(
       weeks: t,
       mode: 'proposed_extend',
       needsConsent: true,
-      notes: [`цикл растянут с ${orig} до ${t} нед — та же раскладка, темп прогрессии ${(cycle.meta.correctionPct * 100).toFixed(2)}%/нед (требует согласия)`],
+      notes: [
+        `цикл растянут с ${orig} до ${t} нед — та же раскладка, темп прогрессии ${(cycle.meta.correctionPct * 100).toFixed(2)}%/нед (требует согласия)`,
+      ],
     };
   }
   // Сжатие (t < orig) — логика цикла сохраняется, но только как предложение.
@@ -158,14 +210,53 @@ export function fitCycleToWeeks(
   if (Array.isArray(cycle.weeks) && cycle.weeks.length > 0) {
     const idx = sampleIndices(cycle.weeks.length, t);
     derived.weeks = idx.map((i) => cycle.weeks![i].map(cloneCycleDay));
-    notes.push('явные недели источника: фазовая структура сохранена (первая и последняя недели на месте) — требует согласия');
+    // Позиционные метаданные (делод-недели, фазы) живут в координатах ИСХОДНОГО
+    // календаря: после сжатия их нужно пересчитать, иначе делод-метка указывает
+    // на несуществующую неделю, а фаза «нед 7-8» исчезает из 6-недельного плана.
+    const remapWeek = (week: number): number => {
+      const pos = idx.indexOf(Math.max(1, Math.round(week)) - 1);
+      return pos >= 0 ? pos + 1 : 0;
+    };
+    if (Array.isArray(cycle.meta.deloadWeeks)) {
+      derived.meta.deloadWeeks = cycle.meta.deloadWeeks
+        .map(remapWeek)
+        .filter((w) => w > 0)
+        .sort((a, b) => a - b);
+    }
+    if (Array.isArray(cycle.meta.sourcePhases)) {
+      const phases: typeof cycle.meta.sourcePhases = [];
+      for (const block of cycle.meta.sourcePhases) {
+        const mapped = idx
+          .map((origIdx, pos) => ({ origWeek: origIdx + 1, newWeek: pos + 1 }))
+          .filter((p) => p.origWeek >= block.weekStart && p.origWeek <= block.weekEnd);
+        if (mapped.length === 0) continue;
+        phases.push({
+          ...block,
+          weekStart: mapped[0].newWeek,
+          weekEnd: mapped[mapped.length - 1].newWeek,
+        });
+      }
+      if (phases.length > 0) derived.meta.sourcePhases = phases;
+    }
+    notes.push(
+      'явные недели источника: фазовая структура сохранена (первая и последняя недели на месте) — требует согласия',
+    );
   } else {
     const base = cycle.meta.correctionPct > 0 ? cycle.meta.correctionPct : 0.005;
     const eff = Math.min(base * (orig / t), base * 2);
     derived.meta.correctionPct = eff;
-    notes.push(`темп прогрессии скорректирован ${(base * 100).toFixed(2)}% → ${(eff * 100).toFixed(2)}%/нед — суммарный прирост ПМ за ${t} нед сохранён (требует согласия)`);
+    notes.push(
+      `темп прогрессии скорректирован ${(base * 100).toFixed(2)}% → ${(eff * 100).toFixed(2)}%/нед — суммарный прирост ПМ за ${t} нед сохранён (требует согласия)`,
+    );
   }
-  return { cycle: derived, weeks: t, mode: 'proposed_shrink', needsConsent: true, correctionPctEff: derived.meta.correctionPct, notes };
+  return {
+    cycle: derived,
+    weeks: t,
+    mode: 'proposed_shrink',
+    needsConsent: true,
+    correctionPctEff: derived.meta.correctionPct,
+    notes,
+  };
 }
 
 /**
@@ -199,10 +290,14 @@ function levelRankOf(level: string): number {
 }
 
 /** Уровень близости направления: совпадение / совместимо / различие. */
-function directionScore(input: LMSSelectorInput, cycle: SRCycleTemplate): { score: number; note: string; warn: boolean } {
+function directionScore(
+  input: LMSSelectorInput,
+  cycle: SRCycleTemplate,
+): { score: number; note: string; warn: boolean } {
   const req = input.direction;
   if (!req) return { score: 5, note: 'направление не задано', warn: false };
-  if (cycle.meta.direction === req) return { score: 25, note: `направление «${cycle.meta.direction}» совпадает`, warn: false };
+  if (cycle.meta.direction === req)
+    return { score: 25, note: `направление «${cycle.meta.direction}» совпадает`, warn: false };
   const norm = normalizeCycleDirection(req) === normalizeCycleDirection(cycle.meta.direction);
   if (norm) return { score: 12, note: `направление «${cycle.meta.direction}» совместимо с «${req}»`, warn: false };
   return { score: -15, note: `направление «${cycle.meta.direction}» отличается от «${req}»`, warn: true };
@@ -216,39 +311,64 @@ export function candidateCyclesForSlot(
   if (slot.period === 'speed') {
     const scored = base
       .filter((c) => speedOrientationOf(c).length > 0)
-      .filter((c) => !input.direction || normalizeCycleDirection(c.meta.direction) === normalizeCycleDirection(input.direction))
+      .filter(
+        (c) =>
+          !input.direction || normalizeCycleDirection(c.meta.direction) === normalizeCycleDirection(input.direction),
+      )
       .map((cycle) => {
         let score = 0;
         const rationale: string[] = [];
         const warnings: string[] = [];
         const d = directionScore(input, cycle);
         score += d.score;
-        if (d.warn) warnings.push(d.note); else rationale.push(d.note);
+        if (d.warn) warnings.push(d.note);
+        else rationale.push(d.note);
         const lvlDelta = Math.abs(levelRankOf(cycle.meta.level) - levelRankOf(input.level));
-        if (lvlDelta === 0) { score += 30; rationale.push('уровень «' + cycle.meta.level + '» — точное совпадение'); }
-        else if (lvlDelta === 1) { score += 15; rationale.push('уровень «' + cycle.meta.level + '» близок'); }
-        else { score -= 10; warnings.push('уровень «' + cycle.meta.level + '» заметно отличается'); }
+        if (lvlDelta === 0) {
+          score += 30;
+          rationale.push('уровень «' + cycle.meta.level + '» — точное совпадение');
+        } else if (lvlDelta === 1) {
+          score += 15;
+          rationale.push('уровень «' + cycle.meta.level + '» близок');
+        } else {
+          score -= 10;
+          warnings.push('уровень «' + cycle.meta.level + '» заметно отличается');
+        }
         if (input.bodyWeight != null && cycle.meta.minBodyWeight != null) {
-          if (input.bodyWeight >= cycle.meta.minBodyWeight) { score += 10; rationale.push('вес ≥ минимума цикла'); }
-          else { score -= 15; warnings.push('вес ниже минимума цикла'); }
+          if (input.bodyWeight >= cycle.meta.minBodyWeight) {
+            score += 10;
+            rationale.push('вес ≥ минимума цикла');
+          } else {
+            score -= 15;
+            warnings.push('вес ниже минимума цикла');
+          }
         }
         if (input.daysPerWeek != null && cycle.meta.sessionsPerWeek > 0) {
-          if (cycle.meta.sessionsPerWeek <= input.daysPerWeek) { score += 12; rationale.push(`нужно ${cycle.meta.sessionsPerWeek} дн/нед — доступно ${input.daysPerWeek}`); }
-          else { score -= 18; warnings.push(`нужно ${cycle.meta.sessionsPerWeek} дн/нед — доступно только ${input.daysPerWeek}`); }
+          if (cycle.meta.sessionsPerWeek <= input.daysPerWeek) {
+            score += 12;
+            rationale.push(`нужно ${cycle.meta.sessionsPerWeek} дн/нед — доступно ${input.daysPerWeek}`);
+          } else {
+            score -= 18;
+            warnings.push(`нужно ${cycle.meta.sessionsPerWeek} дн/нед — доступно только ${input.daysPerWeek}`);
+          }
         }
         const fitNote = speedFitNote(cycle, slot);
         if (fitNote) rationale.push(fitNote);
         return { cycle, score, rationale, warnings };
-      }).sort((a, b) => b.score - a.score);
+      })
+      .sort((a, b) => b.score - a.score);
     if (scored.length > 0) return scored;
     // Fallback: нет скоростных циклов под фильтр → используем strength с пометкой (план 2.2)
-    const fallback = rankCycles({ ...input, goal: 'strength' as const }).filter(
-      (r) => normalizeCycleDirection(r.cycle.meta.direction) !== 'bodybuilding',
-    ).map(r => ({
-      ...r,
-      rationale: [...r.rationale, '⚠ нет скоростных циклов под фильтр — показан strength с акцентом на скорость (метка плана)'],
-      warnings: [...r.warnings, 'слот «Скорость» пуст в индексе — используйте strength-цикл с акцентом на скорость'],
-    }));
+    const fallback = rankCycles({ ...input, goal: 'strength' as const })
+      .filter((r) => normalizeCycleDirection(r.cycle.meta.direction) !== 'bodybuilding')
+      .map((r) => ({
+        ...r,
+        rationale: [
+          ...r.rationale,
+          '⚠ нет скоростных циклов под фильтр — показан strength с акцентом на скорость (метка плана)',
+        ],
+        warnings: [...r.warnings, 'слот «Скорость» пуст в индексе — используйте strength-цикл с акцентом на скорость'],
+      }));
     return fallback.sort((a, b) => b.score - a.score);
   }
   const goalMap: Record<'endurance' | 'strength' | 'peak', LMSSelectorInput['goal']> = {
@@ -260,20 +380,29 @@ export function candidateCyclesForSlot(
     (r) => normalizeCycleDirection(r.cycle.meta.direction) !== 'bodybuilding',
   );
   // Подмешиваем пометку «предлагается сжать» для циклов, длиннее максимума слота.
-  return ranked.map((r) => {
-    const ow = originalCycleWeeks(r.cycle);
-    if (ow > slot.weeksMax) {
-      const warnings = [...r.warnings, `длина ${ow} нед — предлагается сжать до ${slot.weeksMax} (впишется в окно слота, требует согласия)`];
-      return { ...r, warnings };
-    }
-    return r;
-  }).sort((a, b) => b.score - a.score);
+  return ranked
+    .map((r) => {
+      const ow = originalCycleWeeks(r.cycle);
+      if (ow > slot.weeksMax) {
+        const warnings = [
+          ...r.warnings,
+          `длина ${ow} нед — предлагается сжать до ${slot.weeksMax} (впишется в окно слота, требует согласия)`,
+        ];
+        return { ...r, warnings };
+      }
+      return r;
+    })
+    .sort((a, b) => b.score - a.score);
 }
 
-function speedFitNote(cycle: SRCycleTemplate, slot: Pick<PLSeasonSlot, 'period' | 'weeks' | 'weeksMin' | 'weeksMax'>): string | null {
+function speedFitNote(
+  cycle: SRCycleTemplate,
+  slot: Pick<PLSeasonSlot, 'period' | 'weeks' | 'weeksMin' | 'weeksMax'>,
+): string | null {
   const ow = originalCycleWeeks(cycle);
   const orient = speedOrientationOf(cycle).join(', ');
-  if (ow <= slot.weeksMax) return `длина ${ow} нед вписывается в окно слота (${slot.weeksMin}-${slot.weeksMax}) · скорость: ${orient}`;
+  if (ow <= slot.weeksMax)
+    return `длина ${ow} нед вписывается в окно слота (${slot.weeksMin}-${slot.weeksMax}) · скорость: ${orient}`;
   return `длина ${ow} нед — предлагается сжать до ${slot.weeksMax} · скорость: ${orient} (требует согласия)`;
 }
 
@@ -284,7 +413,7 @@ export interface PLSeasonInput {
   selector: LMSSelectorInput;
   mode: 'auto' | 'manual';
   selections?: Record<number, string>; // manual: id цикла на слот по индексу
-  consents?: Record<number, boolean>;  // согласие на изменение каждого слота (slotIdx → true/false)
+  consents?: Record<number, boolean>; // согласие на изменение каждого слота (slotIdx → true/false)
   taper?: MacroTaperOpts;
   meets?: PLSeasonMeet[];
 }
@@ -335,13 +464,17 @@ export function planSeason(input: PLSeasonInput): PLSeasonPlan {
     // Пол сегмента: не меньше канона цикла, но и не больше самого окна —
     // иначе короткое окно (1–3 нед) молча выпадало из сезона (strict_skip без
     // предложения), хотя согласование сжатия предусмотрено.
-    let fit = fitCycleToWeeks(chosen.cycle, slot.weeks, { minCycleFloor: Math.min(PL_MIN_CYCLE_WEEKS, Math.max(1, slot.weeks)) });
+    let fit = fitCycleToWeeks(chosen.cycle, slot.weeks, {
+      minCycleFloor: Math.min(PL_MIN_CYCLE_WEEKS, Math.max(1, slot.weeks)),
+    });
     // Любое изменение требует согласия
     if (fit.needsConsent) {
       const consent = input.consents?.[i] === true;
       fit = applyFitConsent(fit, consent);
       if (fit.mode === 'strict_skip') {
-        notes.push(`⛔ слот ${i + 1} («${slot.label}»): требует согласия на изменение ${originalCycleWeeks(chosen.cycle)}→${slot.weeks} нед — сегмент пропущен`);
+        notes.push(
+          `⛔ слот ${i + 1} («${slot.label}»): требует согласия на изменение ${originalCycleWeeks(chosen.cycle)}→${slot.weeks} нед — сегмент пропущен`,
+        );
       }
     }
     const weeks = fit.weeks > 0 ? fit.weeks : 0;
@@ -361,15 +494,19 @@ export function planSeason(input: PLSeasonInput): PLSeasonPlan {
   });
   const totalWeeks = segments.reduce((sum, seg) => sum + seg.weeks, 0);
   const seasonNotes = notes.concat(
-    segments.filter(s => s.weeks > 0).map((seg, idx) => {
-      // Пересчитываем индексы только для ненулевых сегментов для отображения, но используем общий weekRange
-      return `нед ${weekRangeOf(segments, segments.indexOf(seg))}: ${seg.cycleTitle} (${seg.weeks} нед${seg.fit.needsConsent ? '' : seg.fit.mode === 'proposed_shrink' || seg.fit.mode === 'proposed_extend' ? ' по согласию' : ''})`;
-    }),
+    segments
+      .filter((s) => s.weeks > 0)
+      .map((seg, idx) => {
+        // Пересчитываем индексы только для ненулевых сегментов для отображения, но используем общий weekRange
+        return `нед ${weekRangeOf(segments, segments.indexOf(seg))}: ${seg.cycleTitle} (${seg.weeks} нед${seg.fit.needsConsent ? '' : seg.fit.mode === 'proposed_shrink' || seg.fit.mode === 'proposed_extend' ? ' по согласию' : ''})`;
+      }),
   );
   // Если есть strict_skip сегменты — добавляем итоговое предупреждение
-  const blocked = segments.filter(s => s.fit.mode === 'strict_skip');
+  const blocked = segments.filter((s) => s.fit.mode === 'strict_skip');
   if (blocked.length > 0) {
-    seasonNotes.push(`⛔ ${ruCount(blocked.length, RU_SLOTS)} требуют согласия на изменение раскладки — сборка заблокирована до решения`);
+    seasonNotes.push(
+      `⛔ ${ruCount(blocked.length, RU_SLOTS)} требуют согласия на изменение раскладки — сборка заблокирована до решения`,
+    );
   }
   return { segments, totalWeeks, notes: seasonNotes, cycleIds };
 }
@@ -391,9 +528,17 @@ function weekRangeOf(segments: PLSeasonSegment[], idx: number): string {
  */
 const EMPTY_BLOCKED_TEMPLATE: SRCycleTemplate = {
   meta: {
-    id: '', title: '—', direction: 'powerlifting', level: 'II-KMS', period: 'strength',
-    sessionsPerWeek: 0, weeks: 0, correctionPct: 0,
-    description: 'сборка не выполнялась', howItWorks: '—', conditions: [],
+    id: '',
+    title: '—',
+    direction: 'powerlifting',
+    level: 'II-KMS',
+    period: 'strength',
+    sessionsPerWeek: 0,
+    weeks: 0,
+    correctionPct: 0,
+    description: 'сборка не выполнялась',
+    howItWorks: '—',
+    conditions: [],
   },
   week1: [],
 };
@@ -433,48 +578,63 @@ export interface AssembleSeasonOptions {
 }
 
 function buildSeasonProvenance(segments: PLSeasonSegment[]): LMSSeasonProvenance[] {
-  return segments.filter(s => s.weeks > 0).map(seg => {
-    const source = getCycleById(seg.cycleId);
-    const originalWeeks = source ? originalCycleWeeks(source) : originalCycleWeeks(seg.fit.cycle);
-    const fitMode = seg.fit.mode === 'exact' || seg.fit.mode === 'proposed_extend' || seg.fit.mode === 'proposed_shrink'
-      ? seg.fit.mode
-      : 'strict_skip';
-    return {
-      cycleId: seg.cycleId,
-      sourceCycleId: source?.meta.id ?? seg.fit.cycle.meta.id,
-      title: seg.cycleTitle,
-      originalWeeks,
-      plannedWeeks: seg.weeks,
-      fitMode,
-      consentApplied: fitMode === 'proposed_extend' || fitMode === 'proposed_shrink',
-      sourceChanged: originalWeeks !== seg.weeks,
-    };
-  });
+  return segments
+    .filter((s) => s.weeks > 0)
+    .map((seg) => {
+      const source = getCycleById(seg.cycleId);
+      const originalWeeks = source ? originalCycleWeeks(source) : originalCycleWeeks(seg.fit.cycle);
+      const fitMode =
+        seg.fit.mode === 'exact' || seg.fit.mode === 'proposed_extend' || seg.fit.mode === 'proposed_shrink'
+          ? seg.fit.mode
+          : 'strict_skip';
+      return {
+        cycleId: seg.cycleId,
+        sourceCycleId: source?.meta.id ?? seg.fit.cycle.meta.id,
+        title: seg.cycleTitle,
+        originalWeeks,
+        plannedWeeks: seg.weeks,
+        fitMode,
+        consentApplied: !seg.fit.needsConsent && (fitMode === 'proposed_extend' || fitMode === 'proposed_shrink'),
+        sourceChanged: originalWeeks !== seg.weeks,
+      };
+    });
 }
 
 function seasonCycleMetrics(weeks: LMSPlanWeek[]) {
-  const sessions = weeks.flatMap(week => week.days.map(day => day.exercises.map(exercise => ({
-    name: exercise.name,
-    group: exercise.group,
-    coef: exercise.coef,
-    mnosz: exercise.mnosz,
-    pm: exercise.pm,
-    sets: exercise.workSets.map(set => ({ weight: set.weight, reps: set.reps, sets: set.sets })),
-  } as SRExercise))));
+  const sessions = weeks.flatMap((week) =>
+    week.days.map((day) =>
+      day.exercises.map(
+        (exercise) =>
+          ({
+            name: exercise.name,
+            group: exercise.group,
+            coef: exercise.coef,
+            mnosz: exercise.mnosz,
+            pm: exercise.pm,
+            sets: exercise.workSets.map((set) => ({ weight: set.weight, reps: set.reps, sets: set.sets })),
+          }) as SRExercise,
+      ),
+    ),
+  );
   return calcCycleMetrics(sessions);
 }
 
 function seasonMrvMultiplier(level: string, opts: AssembleSeasonOptions): number {
   if (opts.peds && opts.peds.length > 0) {
-    const baseMrv = Object.fromEntries(Object.entries(getAllVolumeLandmarks(level)).map(([muscle, value]) => [muscle, value.mrv]));
+    const baseMrv = Object.fromEntries(
+      Object.entries(getAllVolumeLandmarks(level)).map(([muscle, value]) => [muscle, value.mrv]),
+    );
     return adaptForPEDs(opts.peds, baseMrv, opts.pedDoses, opts.courseIntensity).combinedMrvMultiplier || 1;
   }
-  if (opts.mode === 'on_course') return opts.courseIntensity === 'heavy' ? 1.35 : opts.courseIntensity === 'moderate' ? 1.25 : 1.15;
+  if (opts.mode === 'on_course')
+    return opts.courseIntensity === 'heavy' ? 1.35 : opts.courseIntensity === 'moderate' ? 1.25 : 1.15;
   return 1;
 }
 
 export function assembleSeasonPlan(plan: PLSeasonPlan, opts: AssembleSeasonOptions): LMSBuildOutput {
-  const activeSegments = plan.segments.filter(s => s.weeks > 0 && s.fit.mode !== 'strict_skip');
+  const activeSegments = plan.segments.filter(
+    (s) => s.weeks > 0 && s.fit.mode !== 'strict_skip' && !s.fit.needsConsent,
+  );
   const allWeeks: LMSPlanWeek[] = [];
   const outputs: LMSBuildOutput[] = [];
   let weekCursor = 1;
@@ -487,7 +647,7 @@ export function assembleSeasonPlan(plan: PLSeasonPlan, opts: AssembleSeasonOptio
       courseIntensity: opts.courseIntensity,
       weeksOverride: seg.weeks,
       requireSourceChangeConsent: true,
-      sourceChangeConsent: seg.fit.mode !== 'strict_skip',
+      sourceChangeConsent: seg.fit.mode !== 'strict_skip' && !seg.fit.needsConsent,
       progressionEnabled: true,
       faithful: true,
       volumeGoal: opts.volumeGoal,
@@ -537,14 +697,17 @@ export function assembleSeasonPlan(plan: PLSeasonPlan, opts: AssembleSeasonOptio
     return {
       template: cloneCycleTemplate(firstSeg ? firstSeg.fit.cycle : EMPTY_BLOCKED_TEMPLATE),
       blocked: true,
-       progressionRationale: notes.join('\n') || '⛔ Сборка заблокирована — требуется согласие на изменение раскладки',
-       weeks: [],
-       cycleMetrics: {} as LMSBuildOutput['cycleMetrics'],
-       seasonProvenance: [],
+      progressionRationale: notes.join('\n') || '⛔ Сборка заблокирована — требуется согласие на изменение раскладки',
+      weeks: [],
+      cycleMetrics: {} as LMSBuildOutput['cycleMetrics'],
+      seasonProvenance: [],
     };
   }
   const first = outputs[0];
-  const template = first?.template ?? (activeSegments[0]?.fit.cycle as SRCycleTemplate | undefined) ?? (LMS_CYCLES[0] as unknown as SRCycleTemplate);
+  const template =
+    first?.template ??
+    (activeSegments[0]?.fit.cycle as SRCycleTemplate | undefined) ??
+    (LMS_CYCLES[0] as unknown as SRCycleTemplate);
   const level = first?.template.meta.level ?? activeSegments[0]?.fit.cycle.meta.level ?? 'intermediate';
   return {
     template,
@@ -560,19 +723,28 @@ export function assembleSeasonPlan(plan: PLSeasonPlan, opts: AssembleSeasonOptio
 
 export function seasonSegmentSummary(segments: PLSeasonSegment[]): string {
   if (segments.length === 0) return '— нет активных слотов —';
-  const hasBlocked = segments.some(s => s.fit.mode === 'strict_skip');
-  const active = segments.filter(s => s.weeks > 0);
+  const hasBlocked = segments.some((s) => s.fit.mode === 'strict_skip');
+  const active = segments.filter((s) => s.weeks > 0);
   const parts: string[] = [];
   // Активные
   for (const seg of active) {
     const idx = segments.indexOf(seg);
     const range = weekRangeOf(segments, idx);
-    const consentTag = seg.fit.needsConsent ? '' : (seg.fit.mode === 'proposed_shrink' || seg.fit.mode === 'proposed_extend' ? ' по согласию' : '');
-    const modeTag = seg.fit.mode === 'proposed_shrink' ? ', предлагается сжать' : seg.fit.mode === 'proposed_extend' ? ', предлагается растянуть' : '';
+    const consentTag = seg.fit.needsConsent
+      ? ''
+      : seg.fit.mode === 'proposed_shrink' || seg.fit.mode === 'proposed_extend'
+        ? ' по согласию'
+        : '';
+    const modeTag =
+      seg.fit.mode === 'proposed_shrink'
+        ? ', предлагается сжать'
+        : seg.fit.mode === 'proposed_extend'
+          ? ', предлагается растянуть'
+          : '';
     parts.push(`${range}: ${seg.cycleTitle} (${seg.weeks} нед${consentTag}${modeTag})`);
   }
   // Заблокированные — отдельной строкой, чтобы не терялись
-  for (const seg of segments.filter(s => s.fit.mode === 'strict_skip')) {
+  for (const seg of segments.filter((s) => s.fit.mode === 'strict_skip')) {
     const idx = segments.indexOf(seg);
     const range = weekRangeOf(segments, idx);
     parts.push(`${range}: ${seg.cycleTitle} (⛔ без согласия — пропущен)`);
