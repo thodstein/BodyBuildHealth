@@ -1930,7 +1930,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                             {lockedFoodIds.has(it.id) && (
                               <span
                                 style={{ fontSize: 10, color: '#f59e0b', padding: '0 2px' }}
-                                title="Закреплено — не изменится при регенерации"
+                                title="Закреплено — приоритет в подборе (продукт должен подходить типу приёма и капам дня; если не подошёл, в заметках плана будет предупреждение)"
                               >
                                 🔒
                               </span>

@@ -4972,6 +4972,8 @@ function buildFoodPools(
     allergenTags?: Set<string>;
     portableMode?: boolean;
     saltSeed?: number;
+    /** FIX button-audit: закреплённые пользователем продукты не отсекаются бюджетом. */
+    lockedIds?: Set<string>;
   },
 ) {
   // P0-5 ОТЗВАН: соляной сид variety-трима ломал калиброванные гарантии (яйцо-квота
@@ -5079,6 +5081,13 @@ function buildFoodPools(
   };
   let _baseFiltered =
     budget === 'max' || budget === 'enhanced' ? basePoolRaw : basePoolRaw.filter((f) => !isPremiumOrExotic(f.id));
+  // FIX button-audit: «Закрепить продукт» — явный выбор пользователя. Раньше премиальный/
+  // экзотический продукт отсекался бюджетным фильтром, и закрепление молча не срабатывало.
+  const _lockedOpt = opts?.lockedIds;
+  if (_lockedOpt && _lockedOpt.size > 0) {
+    const _kept = basePoolRaw.filter((f) => _lockedOpt.has(f.id) && !_baseFiltered.includes(f));
+    if (_kept.length > 0) _baseFiltered = [..._baseFiltered, ..._kept];
+  }
   // D-28+: apply intolerance, category-exclusion filters (specificity удалён — орфан)
   const _into = opts?.intolerances;
   if (_into) _baseFiltered = _baseFiltered.filter((f) => filterByIntolerance(f, _into));
@@ -8144,14 +8153,36 @@ function reconcilePeriPromises123(meals: Meal[], notes: string[]): void {
 
 export function buildDayPlan(input: MealPlanInput): DayPlanV2 {
   const plain = buildDayPlanCore({ ...(input as any), vegTopUp88: false } as unknown as MealPlanInput);
-  if ((input as any).vegTopUp88 === false) return plain;
+  if ((input as any).vegTopUp88 === false) return withLockedNote(plain, input);
   // День уже держит QG10 (200 г и два вида) — вторая сборка не нужна: цена плана не растёт.
   if (vegGramsOf122(plain) >= 200 && vegKindsOf122(plain) >= 2) {
-    return plain;
+    return withLockedNote(plain, input);
   }
   const veg = buildDayPlanCore(input);
   const _pick122 = preferVegPlan122(veg, plain, input) ? veg : plain;
-  return _pick122;
+  return withLockedNote(_pick122, input);
+}
+
+/**
+ * FIX button-audit: «Закрепить продукт» (lockedIds) — это ПРИОРИТЕТ (pickPriority берёт
+ * закреплённый первым), но не гарантия: продукт должен попасть в пул своего типа приёма и
+ * пройти капы дня. Раньше при этом он молча исчезал из плана. Теперь это видно в заметках.
+ */
+function withLockedNote(plan: DayPlanV2, input: MealPlanInput): DayPlanV2 {
+  const locked = input.lockedIds;
+  if (!locked || locked.size === 0) return plan;
+  const present = new Set<string>();
+  for (const m of (plan.meals || []) as any[]) for (const it of m?.items || []) if (it?.id) present.add(it.id);
+  const missing = [...locked].filter((id) => !present.has(id));
+  if (missing.length === 0) return plan;
+  const names = missing.map((id) => FOOD_DB.find((f) => f.id === id)?.name || id);
+  return {
+    ...plan,
+    notes: [
+      ...(plan.notes || []),
+      `⚠ Закреплённые продукты не попали в день: ${names.join(', ')}. Закрепление даёт приоритет, но продукт должен подходить типу приёма и капам дня.`,
+    ],
+  };
 }
 
 function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
@@ -8618,6 +8649,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           deprioritizedIds: input.deprioritizedIds,
           allergenTags: input.allergenTags,
           portableMode: input.portableMode,
+          lockedIds: input.lockedIds,
         },
       );
       if (_poolCache.size >= 12) {
