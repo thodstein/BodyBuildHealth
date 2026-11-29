@@ -21,6 +21,7 @@ import { localIsoDate } from '../local-date';
 import { writeSessionClock } from '../session-clock-store';
 import {
   addExerciseToSession,
+  finishSessionWithSave,
   loadActiveSession,
   loadSessions,
   logSet,
@@ -684,6 +685,37 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     // Старт был два часа назад — финиш не должен записать 0 минут.
     expect(sessions[0].durationMin).toBeGreaterThanOrEqual(115);
     expect(sessions[0].durationMin).toBeLessThanOrEqual(125);
+  });
+
+  it('поздний set после финиша дописывается в запись дня, а не создаёт черновик', async () => {
+    let finished = startSession('Сегодня', 1);
+    finished = addExerciseToSession(finished, {
+      id: 'bench',
+      name: 'Жим лёжа',
+      pattern: 'chest',
+      muscleGroup: 'chest',
+    });
+    finished = logSet(finished, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    const saved = finishSessionWithSave(finished, 'дневник', 60);
+    expect(saved.saved).toBe(true);
+    expect(loadSessions()).toHaveLength(1);
+
+    const workout = [
+      { type: 'set_add', id: 'late-1', exerciseName: 'Жим лёжа', weight: 82.5, reps: 6, ts: Date.now() },
+    ];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(1);
+    expect(res.workoutsStarted).toBe(0);
+    // Одна запись дня с двумя подходами; нового «Продолжить» нет.
+    expect(loadSessions()).toHaveLength(1);
+    expect(loadSessions()[0].exercises[0].sets).toHaveLength(2);
+    expect(loadActiveSession()).toBeNull();
   });
 
   it('retro без id: та же метка ts не задваивает подход (старая сборка)', async () => {

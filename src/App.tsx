@@ -5,6 +5,7 @@ import { DashboardScreen } from './ui/screens/DashboardScreen';
 import { InfoErrorBoundary } from './ui/components/InfoErrorBoundary';
 
 import { ToastContainer } from './ui/ToastContainer';
+import { toastStore } from './core/toast';
 import { KvUpdateBanner } from './ui/KvUpdateBanner';
 import { KvErrorBanner } from './ui/KvErrorBanner';
 import { DataSpaceBanner } from './ui/DataSpaceBanner';
@@ -775,6 +776,17 @@ export default function App() {
       window.removeEventListener('focus', onVisible);
     };
   }, [initialized, go, handleNavigate]);
+
+  // Виджет не может показать свой Toast (broadcast/JS-слой) — принимаем notice
+  // и показываем обычный toast приложения (например, «идёт тренировка другого дня»).
+  useEffect(() => {
+    const onNotice = (ev: Event) => {
+      const text = String((ev as CustomEvent | undefined)?.detail?.text || '').trim();
+      if (text) toastStore.warning(text);
+    };
+    window.addEventListener('he-widget-notice', onNotice);
+    return () => window.removeEventListener('he-widget-notice', onNotice);
+  }, []);
 
   // Deep-link: #pl-plan-<cycleId> или Telegram startapp=pl-plan-<cycleId>.
   // Маркер в sessionStorage читает SRCBBScreen и выбирает нужный цикл.

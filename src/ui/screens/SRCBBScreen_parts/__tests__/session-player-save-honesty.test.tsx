@@ -768,9 +768,9 @@ describe('SessionPlayer — живая копия вне основной час
     unmount();
   });
 
-  it('подход с виджета в заминке остаётся живой копией, а не исчезает', () => {
+  it('подход с виджета после финиша дописывается в запись дня, а не создаёт черновик', () => {
     // После завершения плеер снял свою живую копию; подход, записанный виджетом
-    // в заминке, — начало следующей работы и не должен пропасть при выходе.
+    // в заминке, дописывается в уже сохранённую запись дня.
     localStorage.setItem(
       'he_pl_runtime',
       JSON.stringify({
@@ -806,9 +806,10 @@ describe('SessionPlayer — живая копия вне основной час
     ]);
 
     const active = loadActiveSession();
-    expect(active?.exercises.find((e) => e.exerciseName === 'Жим штанги лёжа')?.sets).toHaveLength(1);
-    // Завершённая тренировка не переписана и не задвоена.
+    expect(active).toBeNull();
+    // Запись дня одна, поздний подход дописан в неё.
     expect(loadSessions()).toHaveLength(1);
+    expect(loadSessions()[0].exercises[0].sets).toHaveLength(2);
     unmount();
   });
 });

@@ -181,7 +181,8 @@ export function collectTraining(): {
   // (`resolveWorkoutPlanForSession`), а не из выбора/расчёта — иначе виджет
   // переключится на другой день, а «＋» запишет не то упражнение.
   const activeRaw = safe(() => loadActiveSession(), null);
-  const activeSummary = activeRaw ? safe(() => summarizeActiveSession(activeRaw), null) : null;
+  const activeSummary =
+    activeRaw && isFreshLiveSession(activeRaw) ? safe(() => summarizeActiveSession(activeRaw), null) : null;
   // Старый пустой черновик не считается живым и не должен задавать день
   // «Тренировке» (иначе два виджета показывали разные дни).
   const activeForPlan = activeSummary ? activeRaw : null;
@@ -1096,6 +1097,16 @@ function planExerciseFromRuntime(raw: any): PlanExercise {
   };
 }
 
+/** Сессия без активности дольше суток не считается живой на виджетах. */
+const LIVE_SESSION_MAX_AGE_MS = 24 * 60 * 60_000;
+function isFreshLiveSession(session: { savedAt?: number; date?: string } | null | undefined): boolean {
+  if (!session) return false;
+  const savedAt = Number(session.savedAt) || 0;
+  if (savedAt > 0) return Date.now() - savedAt <= LIVE_SESSION_MAX_AGE_MS;
+  // Старый формат без savedAt: доверяем только сегодняшней/вчерашней дате.
+  return !!session.date && session.date >= addDaysIso(todayLocalISO(), -1);
+}
+
 /** Прочитать `he_pl_runtime` и разрешить план на дату. */
 export function resolveWorkoutPlan(
   dateIso = todayLocalISO(),
@@ -1341,7 +1352,10 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
   // «Идёт» — ровно то, что видит домашняя карточка: брошенный вчерашний старт без
   // подходов там не живой, и виджет не должен держать «● Идёт» и «+ Сет» сутки
   // (снимался бы только новым стартом). Одна норма через summarizeActiveSession.
-  const active = activeRaw && safe(() => summarizeActiveSession(activeRaw), null) ? activeRaw : null;
+  const active =
+    activeRaw && isFreshLiveSession(activeRaw) && safe(() => summarizeActiveSession(activeRaw), null)
+      ? activeRaw
+      : null;
   // Пока сессия жива, день — её: выбор в карточке/расчёт не должны переключать
   // строки под идущей тренировкой.
   const plan = safe(() => (active ? resolveWorkoutPlanForSession(today, active) : resolveWorkoutPlan(today)), null);
@@ -1924,6 +1938,17 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             // Живая сессия прошлого дня оставлена как есть: нативная сторона уже
             // нарисовала оптимистичный «старт», поэтому снапшот возвращаем к факту,
             // иначе пульт остался бы в фальшивом «идёт тренировка».
+            try {
+              window.dispatchEvent(
+                new CustomEvent('he-widget-notice', {
+                  detail: {
+                    text: 'Идёт тренировка другого дня — откройте приложение, чтобы завершить или архивировать её.',
+                  },
+                }),
+              );
+            } catch {
+              /* noop */
+            }
             void pushWorkoutWidget();
           }
         } else {
@@ -2172,18 +2197,31 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         const retroExisting = retroSessionId
           ? loadSessions().find((saved) => saved.sessionId === retroSessionId) || null
           : null;
+        // Поздний set после финиша В ТОТ ЖЕ ДЕНЬ: живой сессии уже нет, но запись дня
+        // есть. Дописываем в неё (upsert по sessionId), а не создаём новый черновик.
+        const sameDayExisting =
+          !reusable && !retroItem
+            ? loadSessions().find(
+                (saved) =>
+                  saved.date === itemDay &&
+                  (saved.exercises || []).some(
+                    (ex) => normalizeExerciseName(ex.exerciseName) === normalizeExerciseName(name),
+                  ),
+              ) || null
+            : null;
+        const existingJournal = retroExisting ?? sameDayExisting;
         let session = reusable
           ? ensurePlanExercises(reusable, plan)
-          : retroExisting
+          : existingJournal
             ? {
-                ...retroExisting,
-                exercises: (retroExisting.exercises || []).map((ex) => ({
+                ...existingJournal,
+                exercises: (existingJournal.exercises || []).map((ex) => ({
                   ...ex,
                   sets: (ex.sets || []).map((set) => ({ ...set })),
                 })),
               }
             : sessionFromPlan(plan);
-        if (!reusable) {
+        if (!reusable && !existingJournal) {
           // Подход с виджета несёт метку времени: сессия, созданная для первого
           // подхода, получает дату по ней — подход после полуночи не приземляется
           // в «вчера». Уже идущая сессия свою дату сохраняет.
@@ -2257,16 +2295,20 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           // Запись прошлого дня уходит сразу в журнал (durationMinOverride 0 — длительность
           // неизвестна); живой ключ при этом не трогается: finishSessionWithSave его не чистит.
           const persisted = res.success
-            ? retroItem
-              ? finishSessionWithSave(res.session, '', 0).saved
+            ? retroItem || sameDayExisting
+              ? finishSessionWithSave(
+                  res.session,
+                  res.session.notes || '',
+                  sameDayExisting ? Math.max(0, Number(sameDayExisting.durationMin) || 0) : 0,
+                ).saved
               : saveActiveSession(res.session, plan?.plannedSets, { plannedTotalMax: true })
             : false;
           if (persisted) {
             setsAdded += 1;
             // Повторная доставка того же элемента больше подход не запишет.
             if (retroItem) appendWidgetRetroDone(retroSignature);
-            // Первый подход с рабочего стола сам запускает сессию (кроме записи прошлого дня).
-            if (!reusable && !retroItem) {
+            // Первый подход с рабочего стола сам запускает сессию (кроме записи дня).
+            if (!reusable && !retroItem && !sameDayExisting) {
               workoutsStarted += 1;
               // Точный день сессии для следующих снапшотов (виджет не угадывает по именам).
               if (plan) writeActivePlanDay(res.session.sessionId, plan.dayIndex, res.session.date);

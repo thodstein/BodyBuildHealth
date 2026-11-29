@@ -5163,7 +5163,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         <div style={CARD}>
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
             <div style={H}>🏃 {day.label}</div>
-            <button style={BTN} onClick={finish} title="Завершить тренировку">
+            <button style={BTN} onClick={() => exitSession(true)} title="Завершить тренировку">
               ⏹ Завершить
             </button>
           </div>

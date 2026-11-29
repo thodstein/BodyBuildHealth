@@ -12,6 +12,7 @@ import {
   addDaysIso,
   applyWidgetQueue,
   collectCalendar,
+  collectTraining,
   collectWorkout,
   resolveWorkoutPlan,
   setWorkoutPlayerActive,
@@ -1119,5 +1120,18 @@ describe('виджет: названия дней плана для пикера
     const snap = collectWorkout();
     expect(snap.dayLabels).toEqual([]);
     expect(snap.exercises).toEqual([]);
+  });
+});
+
+describe('виджет: старая живая сессия истекает', () => {
+  it('сессия без активности больше суток не показывается как «идёт»', () => {
+    let s = startSession('Старая', 1);
+    s = addExerciseToSession(s, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    localStorage.setItem('he_workout_active_v1', JSON.stringify({ ...s, savedAt: Date.now() - 2 * 24 * 60 * 60_000 }));
+
+    expect(collectWorkout().live).toBe(false);
+    expect(collectWorkout().title.startsWith('●')).toBe(false);
+    expect(collectTraining().live).toBe(false);
   });
 });

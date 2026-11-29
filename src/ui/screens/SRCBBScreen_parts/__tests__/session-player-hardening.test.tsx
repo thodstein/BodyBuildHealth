@@ -28,6 +28,13 @@ const btn = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => (b.textContent || '').includes(text)) as
     HTMLButtonElement | undefined;
 
+/** «⏹ Завершить» в шапке подтверждается так же, как нижняя кнопка. */
+const finishHeader = (container: HTMLElement) => {
+  fireEvent.click(btn(container, '⏹ Завершить')!);
+  const save = container.querySelector('[data-act="exit-save"]') as HTMLElement | null;
+  if (save) fireEvent.click(save);
+};
+
 const weightInput = (root: ParentNode) => root.querySelector('input[aria-label="вес"]') as HTMLInputElement | null;
 
 // Кнопка sRPE сессии: div, чей первый ребёнок — метка «sRPE». В основной части есть
@@ -146,7 +153,7 @@ describe('SessionPlayer — переходы фаз', () => {
     fireEvent.click(btn(container, 'OK')!);
     // sRPE пишется только измеренной: пользователь явно выбирает нагрузку.
     fireEvent.click(sRpeButton(container, 9)!);
-    fireEvent.click(btn(container, '⏹ Завершить')!);
+    finishHeader(container);
 
     const srpe = JSON.parse(localStorage.getItem('he_srpe_sessions') || '[]');
     expect(srpe.length).toBe(1);
@@ -159,7 +166,7 @@ describe('SessionPlayer — переходы фаз', () => {
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
     startMain(container);
     fireEvent.click(btn(container, 'OK')!);
-    fireEvent.click(btn(container, '⏹ Завершить')!);
+    finishHeader(container);
 
     // Стартовое значение 7 видно на экране, но пользователь его не выбирал:
     // в ACWR не должна уезжать нагрузка, которой не было.
@@ -197,7 +204,7 @@ describe('SessionPlayer — переходы фаз', () => {
     startMain(container);
     expect(loadSessions().length).toBe(0);
 
-    fireEvent.click(btn(container, '⏹ Завершить')!);
+    finishHeader(container);
 
     expect(loadSessions().length).toBe(0);
     expect(loadActiveSession()).toBeNull();
@@ -208,7 +215,7 @@ describe('SessionPlayer — переходы фаз', () => {
   it('закрытие итога сбрасывает плеер к старту, а не показывает вчерашний отчёт', () => {
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
     startMain(container);
-    fireEvent.click(btn(container, '⏹ Завершить')!);
+    finishHeader(container);
     expect(container.querySelector('[data-pl="done-empty"]')).toBeTruthy();
 
     fireEvent(window, new Event('he-workout-close'));
@@ -305,7 +312,7 @@ describe('SessionPlayer — продолжение автосохранённо�
 
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
     fireEvent.click(container.querySelector('[data-act="resume-go"]') as HTMLElement);
-    fireEvent.click(btn(container, '⏹ Завершить')!);
+    finishHeader(container);
 
     const sessions = loadSessions();
     expect(sessions).toHaveLength(1);
@@ -649,7 +656,7 @@ describe('SessionPlayer — завершение из виджета', () => {
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
     startMain(container);
     fireEvent.click(btn(container, 'OK')!);
-    fireEvent.click(btn(container, '⏹ Завершить')!);
+    finishHeader(container);
     // Плеер остаётся смонтированным на заминке, но новую тренировку начать можно.
     const detail: { handled?: boolean } = { handled: false };
     act(() => {
@@ -666,7 +673,7 @@ describe('SessionPlayer — завершение из виджета', () => {
     const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
     startMain(container);
     // Без записанных подходов «Завершить» уводит сразу в пустой «Итог» (`phase === 'done'`).
-    fireEvent.click(btn(container, '⏹ Завершить')!);
+    finishHeader(container);
     expect(container.querySelector('[data-pl="done-empty"]')).toBeTruthy();
     expect(loadSessions()).toHaveLength(0);
 
