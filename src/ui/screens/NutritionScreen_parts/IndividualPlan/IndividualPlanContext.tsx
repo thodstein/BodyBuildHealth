@@ -74,6 +74,7 @@ import { buildMealPrep } from './planner-mealprep'; // P1-7: generateMealPrep в
 import { useRenderMealList } from './MealListRender'; // P1-7: renderMealList вынесен
 import { usePlannerReportState } from './planner-report-state'; // Хвост-1: состояние отчётов вынесено в под-хук
 import { usePlannerDerivedSync } from './planner-derived-sync'; // G2: единый конвергер закупок/готовки/рекомендаций
+import { buildWaterTimeline } from './planner-water-timeline';
 import { usePlannerSpecialMealState, effectiveSpecialMealTarget } from './planner-special-meal-state'; // Хвост-1: спец-режимы/рекомендации в под-хук
 import { getAutoExcludedFoodIds } from './OrganLoadBadges'; // P2-12: organ-load auto restrictions
 import {
@@ -5927,42 +5928,7 @@ export const IndividualPlanProvider: React.FC<{
     }
     return timeline;
   };
-  const buildWaterTimeline = (
-    w: number,
-    mealTimes: { time: string; label: string }[],
-    isTrainingDay: boolean,
-    trainStart: string,
-  ) => {
-    // #8 Гидратация по поту: base 35 мл/кг + sweat по интенсивности/длительности.
-    const _sweatMlPerH = trainIntensity === 'high' ? 1500 : trainIntensity === 'medium' ? 1000 : 600; // пот мл/ч
-    const _trainDurH = (s?.training?.minutesPerSession || 60) / 60;
-    const _sweatMl = isTrainingDay ? Math.round(_sweatMlPerH * _trainDurH) : 0;
-    const totalMl = Math.round(w * 35) + _sweatMl;
-    const slots = mealTimes.length;
-    const perSlot = Math.round(totalMl / (slots + 2));
-    const timeline: { time: string; ml: number; note: string }[] = [];
-    timeline.push({ time: '07:30', ml: 500, note: 'Утро: 500 мл сразу после пробуждения' });
-    mealTimes.forEach((mt, i) => {
-      const ml = i === 0 ? 300 : perSlot;
-      timeline.push({ time: mt.time, ml, note: `${mt.label}: ${ml} мл` });
-    });
-    if (isTrainingDay && trainStart) {
-      const tH = parseInt(trainStart.split(':')[0]);
-      const preH = Math.max(0, tH - 1);
-      const postH = Math.min(23, tH + 1);
-      const _postMl = Math.min(800, 400 + Math.round(_sweatMl * 0.5));
-      timeline.push({ time: `${String(preH).padStart(2, '0')}:30`, ml: 500, note: 'За 60 мин до тренировки' });
-      timeline.push({
-        time: `${String(postH).padStart(2, '0')}:00`,
-        ml: _postMl,
-        note:
-          'После тренировки: восстановление' +
-          (_sweatMl > 800 ? ' (пот ~' + _sweatMl + ' мл — добавьте электролиты: Na/K/Mg)' : ''),
-      });
-    }
-    timeline.push({ time: '21:00', ml: 300, note: 'Вечер: не позже чем за 1-2ч до сна' });
-    return timeline;
-  };
+  // Водный таймлайн вынесен в planner-water-timeline.ts (объём = цель, тайминги от сна/тренировки).
 
   // ─── Generate Plan ───
   const generatePlan = async (
@@ -7148,7 +7114,19 @@ export const IndividualPlanProvider: React.FC<{
               allergenWarnings: _allergenWarnings,
               supplementTimeline: buildSupplementTimeline(mealTimesPro, v2.isTrainingDay),
               waterTimeline: (() => {
-                const wl = buildWaterTimeline(weight, mealTimesPro, v2.isTrainingDay, trainStart);
+                // FIX button-audit: объём = цель. Таймлайн раскладывает РОВНО тот объём,
+                // который считает buildWaterTarget (35 мл/кг + пот), а утро/вечер привязаны
+                // к времени подъёма/сна (раньше 07:30/21:00 были хардкодом).
+                const wl = buildWaterTimeline({
+                  weightKg: weight,
+                  meals: mealTimesPro,
+                  isTrainingDay: !!v2.isTrainingDay,
+                  trainStart,
+                  trainDurationMin: toMin(trainEnd) - toMin(trainStart) || undefined,
+                  intensity: (trainIntensity as any) || 'medium',
+                  wakeTime,
+                  bedTime,
+                });
                 if (_peakTargets?.phase) {
                   const total = wl.reduce((s: number, w: any) => s + (w.ml || 0), 0);
                   const mult = total > 0 ? _peakTargets.waterMl / total : 1;
