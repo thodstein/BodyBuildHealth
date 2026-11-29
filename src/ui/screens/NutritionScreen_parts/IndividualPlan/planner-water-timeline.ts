@@ -21,6 +21,9 @@ export interface WaterTimelineArgs {
   intensity?: 'low' | 'medium' | 'high';
   wakeTime?: string;
   bedTime?: string;
+  /** Доплата к цели сверх 35 мл/кг и пота (фарма/клетчатка) — чтобы карточка и таймлайн
+   *  показывали ОДНО число. */
+  extraMl?: number;
 }
 
 export interface WaterEntry {
@@ -51,7 +54,7 @@ export function buildWaterTarget(args: WaterTimelineArgs): { totalMl: number; sw
   const sweatMl = args.isTrainingDay
     ? Math.round(sweatMlPerHour(args.intensity) * (Math.max(20, Number(args.trainDurationMin) || 60) / 60))
     : 0;
-  return { totalMl: Math.round(w * 35) + sweatMl, sweatMl };
+  return { totalMl: Math.round(w * 35) + sweatMl + Math.max(0, Math.round(Number(args.extraMl) || 0)), sweatMl };
 }
 
 /**

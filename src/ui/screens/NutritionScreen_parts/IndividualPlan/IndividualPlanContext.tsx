@@ -74,7 +74,8 @@ import { buildMealPrep } from './planner-mealprep'; // P1-7: generateMealPrep в
 import { useRenderMealList } from './MealListRender'; // P1-7: renderMealList вынесен
 import { usePlannerReportState } from './planner-report-state'; // Хвост-1: состояние отчётов вынесено в под-хук
 import { usePlannerDerivedSync } from './planner-derived-sync'; // G2: единый конвергер закупок/готовки/рекомендаций
-import { buildWaterTimeline } from './planner-water-timeline';
+import { buildWaterTimeline, sweatMlPerHour } from './planner-water-timeline';
+import { sodiumTargetMg } from './planner-meal-sodium';
 import { usePlannerSpecialMealState, effectiveSpecialMealTarget } from './planner-special-meal-state'; // Хвост-1: спец-режимы/рекомендации в под-хук
 import { getAutoExcludedFoodIds } from './OrganLoadBadges'; // P2-12: organ-load auto restrictions
 import {
@@ -1140,6 +1141,10 @@ export const IndividualPlanProvider: React.FC<{
       try {
         clearContestPrepEverywhere();
       } catch {}
+      // FIX button-audit: refs обнуляем ДО generatePlan ниже — иначе «✕ Отключить тапер»
+      // перегенерировал день с прежними prep-целями (ref ещё держал старый план).
+      bbPrepConfigRef.current = null;
+      bbPrepPlanRef.current = null;
       setBBPrepConfigState(null);
       setBBPrepPlan(null);
     } else {
@@ -3211,6 +3216,9 @@ export const IndividualPlanProvider: React.FC<{
     if (dayPlan) snap.dayPlan = JSON.parse(JSON.stringify(dayPlan));
     if (threeDayPlan) snap.threeDayPlan = JSON.parse(JSON.stringify(threeDayPlan));
     if (weekPlan) snap.weekPlan = JSON.parse(JSON.stringify(weekPlan));
+    // FIX button-audit: пустой снапшот (первая генерация, плана ещё нет) не кладём —
+    // иначе «↩ Отменить (1)» появлялась и ничего не делала.
+    if (Object.keys(snap).length === 0 && !shoppingList && !waterCalc && !mealPrepPlan && !recommendations) return;
     // P1-fix: включаем shoppingList/waterCalc/recommendations в снапшот,
     // чтобы undo не рассинхронизировал план со списком покупок и водным балансом.
     if (shoppingList) snap.shoppingList = JSON.parse(JSON.stringify(shoppingList));
@@ -3218,24 +3226,28 @@ export const IndividualPlanProvider: React.FC<{
     // P5 (HIGH-VOLUME): туда же mealPrepPlan — иначе отмена правит план, а готовка врёт.
     if (mealPrepPlan) snap.mealPrepPlan = JSON.parse(JSON.stringify(mealPrepPlan));
     if (recommendations) snap.recommendations = JSON.parse(JSON.stringify(recommendations));
+    snap.planDays = planDays;
     setUndoStack((prev) => [snap, ...prev].slice(0, 5));
   };
 
   // FIX button-audit: единая реализация undo — восстанавливает ВСЕ части снапшота
-  // (раньше recommendations не восстанавливались, а setState вызывался внутри updater)
+  // (раньше recommendations не восстанавливались, а setState вызывался внутри updater).
   const _undoRef = useRef(undoStack);
   _undoRef.current = undoStack;
   const undoLast = () => {
     const stack = _undoRef.current;
     if (!Array.isArray(stack) || stack.length === 0) return;
     const snap = stack[0];
-    if (snap.dayPlan) setDayPlan(snap.dayPlan);
-    if (snap.threeDayPlan) setThreeDayPlan(snap.threeDayPlan);
-    if (snap.weekPlan) setWeekPlan(snap.weekPlan);
-    if (snap.shoppingList) setShoppingList(snap.shoppingList);
-    if (snap.waterCalc) setWaterCalc(snap.waterCalc);
-    if (snap.recommendations) setRecommendations(snap.recommendations);
-    if (snap.mealPrepPlan) setMealPrepPlan(snap.mealPrepPlan);
+    // FIX button-audit: восстанавливаем ВСЕ ключи явно, включая отсутствующие в снапшоте —
+    // иначе после «1 день → 3 дня» отмена оставляла новый недельный план рядом со старым днём.
+    setDayPlan(snap.dayPlan ?? null);
+    setThreeDayPlan(snap.threeDayPlan ?? null);
+    setWeekPlan(snap.weekPlan ?? null);
+    setShoppingList(snap.shoppingList ?? null);
+    setWaterCalc(snap.waterCalc ?? null);
+    setRecommendations(snap.recommendations ?? []);
+    setMealPrepPlan(snap.mealPrepPlan ?? null);
+    if (typeof snap.planDays === 'number') setPlanDays(snap.planDays);
     setUndoStack((prev) => prev.slice(1));
   };
 
@@ -7126,6 +7138,8 @@ export const IndividualPlanProvider: React.FC<{
                   intensity: (trainIntensity as any) || 'medium',
                   wakeTime,
                   bedTime,
+                  // Та же надбавка, что в waterCalc (фарма/клетчатка) — числа совпадают.
+                  extraMl: Math.round(((waterCalc?.fiberFactor || 0) + (waterCalc?.pharmaBonus || 0)) * 1000),
                 });
                 if (_peakTargets?.phase) {
                   const total = wl.reduce((s: number, w: any) => s + (w.ml || 0), 0);
@@ -7286,23 +7300,37 @@ export const IndividualPlanProvider: React.FC<{
             aasCount +
             safeInjections.filter((i) => i.type === 'инсулин').length +
             safeInjections.filter((i) => i.type === 'ГР').length;
-          const baseWaterMl = weight * Math.min(45, 40 + pharmaHeavy * 1.5);
-          const trainBonusL = [0, 1, 2, 3, 4, 5, 6].some((d) => isTrainDay(d)) ? 0.5 : 0.2;
+          // FIX button-audit: ОДНА цель воды на день. Раньше карточка считала 40 мл/кг + бонусы,
+          // а таймлайн — 35 мл/кг + пот, и «+Тренировка» добавлялась даже в день отдыха.
+          const _todayTrain = isTrainDay(0);
+          const _trainDurMin = toMin(trainEnd) - toMin(trainStart);
+          const trainBonusL = _todayTrain
+            ? Math.round(
+                (sweatMlPerHour((trainIntensity as any) || 'medium') * (Math.max(20, _trainDurMin || 60) / 60)) / 100,
+              ) / 10
+            : 0;
           const fiberBonusL = 0.1;
           const pharmaBonusL = hasPharma ? 0.5 : 0;
+          const baseWaterMl = weight * 35;
           const totalWaterL = Math.max(
             1.5,
             Math.round((baseWaterMl / 1000 + trainBonusL + fiberBonusL + pharmaBonusL) * 10) / 10,
           );
           setWaterCalc({
             baseWater: Math.round(baseWaterMl / 10) / 10,
-            pharmaBaseMl: 40,
+            pharmaBaseMl: 35,
             trainBonus: trainBonusL,
             fiberFactor: fiberBonusL,
             pharmaBonus: pharmaBonusL,
             total: totalWaterL,
             hasPharma,
-            electrolytes: { sodiumMg: 3500, potassiumMg: 3500, magnesiumMg: 400, note: 'Стандарт' },
+            // FIX button-audit: Na — одна цель дня (уважает оверрайд пик-недели), K/Mg справочно.
+            electrolytes: {
+              sodiumMg: sodiumTargetMg(),
+              potassiumMg: 3500,
+              magnesiumMg: 400,
+              note: 'Na — цель дня; K/Mg справочно',
+            },
           });
           setGenerated(true);
           try {
