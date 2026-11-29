@@ -10,6 +10,7 @@ import android.content.Intent;
 import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
+import android.widget.Toast;
 
 import com.healthengine.app.R;
 
@@ -79,8 +80,13 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
                 JSONObject item = new JSONObject();
                 item.put("type", "workout_start");
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueueWorkout(context, item);
-                optimisticStart(context);
+                if (WidgetStore.enqueueWorkout(context, item) >= 0) {
+                    optimisticStart(context);
+                } else {
+                    // Очередь не легла на диск: «● Идёт» рисовать нельзя — подходы
+                    // ушли бы в сессию, которой после синка не существует.
+                    Toast.makeText(context, "Не удалось сохранить старт: нет места", Toast.LENGTH_SHORT).show();
+                }
                 updateAll(context);
             } else if (ACTION_FINISH.equals(action)) {
                 // Ветка оставлена для хостов с закэшированным PendingIntent прошлой
@@ -88,8 +94,11 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
                 JSONObject item = new JSONObject();
                 item.put("type", "workout_finish");
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueueWorkout(context, item);
-                optimisticFinish(context);
+                if (WidgetStore.enqueueWorkout(context, item) >= 0) {
+                    optimisticFinish(context);
+                } else {
+                    Toast.makeText(context, "Не удалось сохранить финиш: нет места", Toast.LENGTH_SHORT).show();
+                }
                 updateAll(context);
             }
         } catch (Exception ignored) {}
@@ -396,6 +405,20 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         }
         v.setContentDescription(R.id.w_wo_action,
                 live ? "Завершить тренировку — откроется подтверждение" : "Начать тренировку");
+
+        // «День ▾» — выбор дня плана до старта: RemoteViews не умеет выпадающие
+        // списки, поэтому открываем диалоговую Activity. Во время живой сессии
+        // день не меняем — подходы уже принадлежат текущей сессии.
+        boolean canPickDay = !live && planDays > 1;
+        v.setViewVisibility(R.id.w_wo_day, canPickDay ? View.VISIBLE : View.GONE);
+        if (canPickDay) {
+            Intent pickDay = new Intent(context, WidgetDayPickerActivity.class);
+            pickDay.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            v.setOnClickPendingIntent(R.id.w_wo_day, PendingIntent.getActivity(
+                    context, 86, pickDay,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+            v.setContentDescription(R.id.w_wo_day, "Выбрать день плана");
+        }
 
         v.setOnClickPendingIntent(R.id.w_wo_open,
                 TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_TRAINING_RUN, 82));

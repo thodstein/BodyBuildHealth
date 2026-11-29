@@ -17,6 +17,7 @@ import {
   setWorkoutPlayerActive,
 } from '../../ui/native/widget-sync';
 import { localIsoDate } from '../../core/local-date';
+import { swapSessionExercise } from '../session-exercise-swap';
 import type { QueuedItem } from '../widget-bridge';
 import {
   addExerciseToSession,
@@ -580,6 +581,39 @@ describe('виджет: подходы и завершение', () => {
     expect(loadActiveSession()).toBeNull();
     // Плеер закрывается, как при успешном завершении, — но записи в журнал нет.
     expect(closeEvents).toBe(1);
+  });
+});
+
+/**
+ * Замена упражнения (тренажёр занят) живёт в живой сессии, а не в плане: виджет
+ * «Проведение» обязан показать фактическое имя один раз и не дублировать плановую строку.
+ */
+describe('виджет: замена упражнения в живой сессии', () => {
+  it('плановую строку не дублирует: новое имя один раз, план — «заменено»', () => {
+    let live = addExerciseToSession(startSession('День A', 1), {
+      id: 'bench_plan',
+      name: 'Жим лёжа',
+      pattern: 'chest',
+      muscleGroup: 'chest',
+    });
+    live = logSet(live, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    const swapped = swapSessionExercise(
+      live,
+      0,
+      { name: 'Жим лёжа', muscleGroup: 'chest', pattern: 'chest' },
+      { id: 'bench_db', name: 'Жим гантелей лёжа', muscleGroup: 'chest' },
+    );
+    expect(saveActiveSession(swapped, 2, { allowEmpty: true })).toBe(true);
+
+    const snap = collectWorkout();
+    const names = snap.exercises.map((e) => e.name);
+    expect(names.filter((n) => n === 'Жим гантелей лёжа')).toHaveLength(1);
+    expect(names).not.toContain('Жим лёжа');
+    const row = snap.exercises.find((e) => e.name === 'Жим гантелей лёжа');
+    expect(row?.plan).toBe('заменено');
+    expect(row?.done).toBe(1);
+    // Подход замены — в счётчике живого дня, а не потерян.
+    expect(snap.setsDone).toBe(1);
   });
 });
 

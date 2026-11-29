@@ -133,8 +133,10 @@ public final class WidgetStore {
             // commit(), не apply(): hard kill сразу после тапа «＋» не должен терять
             // элемент, который виджет уже показал как записанный. Очередь тренировки
             // живёт до ack, поэтому её потолок выше (50 терял самый старый подход).
-            prefs(ctx).edit().putString(key, arr.toString()).commit();
-            return arr.length();
+            // Отказ записи возвращаем как -1: вызывающий не должен рисовать
+            // оптимистичный «подход», которого нет на диске.
+            boolean ok = prefs(ctx).edit().putString(key, arr.toString()).commit();
+            return ok ? arr.length() : -1;
         }
     }
 
@@ -208,7 +210,13 @@ public final class WidgetStore {
                     } catch (Exception ignored) {}
                 }
             }
-            if (changed) prefs(ctx).edit().putString(KEY_WORKOUT_QUEUE, arr.toString()).commit();
+            if (changed) {
+                boolean ok = prefs(ctx).edit().putString(KEY_WORKOUT_QUEUE, arr.toString()).commit();
+                // Новые id не легли на диск — не отдаём их JS: применённый подход
+                // нельзя было бы подтвердить, а следующий drain выдал бы ДРУГИЕ id
+                // и тот же подход записался бы повторно.
+                if (!ok) return new JSONArray();
+            }
             return arr;
         }
     }

@@ -73,6 +73,11 @@ describe('нативный виджет «Проведение»: отдельн
     // Capacitor-плагин — со своего HandlerThread (иначе ack терял новый подход).
     expect(store).toContain('private static final Object QUEUE_LOCK');
     expect(store.match(/synchronized \(QUEUE_LOCK\)/g)?.length).toBeGreaterThanOrEqual(4);
+    // Отказ commit() — не «успех»: -1 вместо размера очереди, а оптимистичные
+    // старт/финиш/подход в провайдере рисуются только при >= 0.
+    expect(store).toContain('return ok ? arr.length() : -1;');
+    expect(provider).toContain('enqueueWorkout(context, item) >= 0');
+    expect(quickAdd).toContain('WidgetStore.enqueueWorkout(this, item) < 0');
   });
 
   it('старт/финиш и подход с виджета идут в workout_queue, а не в очередь питания', () => {
@@ -286,6 +291,37 @@ describe('«✓ Завершить»: подтверждение вместо м
     const activity = between(manifest, '.widgets.WidgetFinishConfirmActivity', '/>');
     expect(activity).toContain('android:exported="false"');
     expect(activity).toContain('android:theme="@style/WidgetQuickAddTheme"');
+  });
+});
+
+describe('выбор дня плана с виджета «Проведение»', () => {
+  const provider = read('WorkoutWidgetProvider.java');
+  const picker = read('WidgetDayPickerActivity.java');
+  const manifest = readMain('AndroidManifest.xml');
+  const widget = readMain('res/layout/widget_workout.xml');
+  const layout = readMain('res/layout/activity_widget_day_picker.xml');
+
+  it('кнопка «День ▾» видна только без живой сессии и открывает диалог', () => {
+    expect(provider).toContain('WidgetDayPickerActivity.class');
+    expect(provider).toContain('boolean canPickDay = !live && planDays > 1;');
+    expect(provider).toContain('v.setViewVisibility(R.id.w_wo_day');
+    expect(provider).toContain('setContentDescription(R.id.w_wo_day');
+  });
+
+  it('диалог отдаёт dayIndex тем же launch-контрактом, что тап по строке', () => {
+    expect(picker).toContain('WidgetStore.EXTRA_DAY_INDEX');
+    expect(picker).toContain('WidgetStore.TARGET_TRAINING_RUN');
+    expect(picker).toContain('WidgetStore.KEY_WORKOUT');
+    expect(picker).toContain('MAX_DAYS');
+    expect(picker).toContain('ACTION_OPEN');
+  });
+
+  it('Activity зарегистрирована, кнопки >=48dp', () => {
+    const activity = between(manifest, '.widgets.WidgetDayPickerActivity', '/>');
+    expect(activity).toContain('android:exported="false"');
+    expect(activity).toContain('android:theme="@style/WidgetQuickAddTheme"');
+    expectTapTarget(widget, 'w_wo_day');
+    expectTapTarget(layout, 'w_dp_cancel');
   });
 });
 

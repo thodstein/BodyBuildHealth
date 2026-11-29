@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.Window;
 import android.view.WindowManager;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import com.healthengine.app.R;
 
@@ -71,8 +72,11 @@ public class WidgetFinishConfirmActivity extends Activity {
                 JSONObject item = new JSONObject();
                 item.put("type", "workout_finish");
                 item.put("ts", System.currentTimeMillis());
-                WidgetStore.enqueueWorkout(this, item);
-                WorkoutWidgetProvider.optimisticFinish(this);
+                if (WidgetStore.enqueueWorkout(this, item) >= 0) {
+                    WorkoutWidgetProvider.optimisticFinish(this);
+                } else {
+                    Toast.makeText(this, "Не удалось сохранить финиш: нет места", Toast.LENGTH_SHORT).show();
+                }
             }
             WorkoutWidgetProvider.updateAll(this);
         } catch (Exception ignored) {}

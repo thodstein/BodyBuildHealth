@@ -79,6 +79,20 @@ export interface WorkoutExercise {
   prCount?: number;
 }
 
+/**
+ * Замена упражнения внутри ЖИВОЙ сессии (тренажёр занят → взяли другое движение).
+ *
+ * План (`he_pl_runtime`) не меняется: запись живёт в сессии, поэтому переживает
+ * перезапуск приложения и откатывается «Вернуть исходное». `from` — плановое имя
+ * (стабильный ключ отката), `to` — фактическое имя, на которое пишутся подходы.
+ */
+export interface SessionExerciseSwap {
+  from: string;
+  to: string;
+  muscleGroup?: string;
+  at: number;
+}
+
 export interface WorkoutSession {
   sessionId: string;
   date: string;
@@ -99,6 +113,8 @@ export interface WorkoutSession {
   planSnapshotId?: string;
   plannedSessionId?: string;
   mesocycleWeek: number;
+  /** Замены упражнений в живой сессии (план не переписывается): «Вернуть исходное» — по `from`. */
+  swaps?: SessionExerciseSwap[];
 }
 
 export interface WorkoutStats {

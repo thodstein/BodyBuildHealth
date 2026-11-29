@@ -930,7 +930,11 @@ public class WidgetQuickAddActivity extends Activity {
         if (!note.isEmpty()) item.put("notes", note);
         item.put("ts", now);
         // Очередь тренировки отдельная: drainQueue остаётся очередью питания.
-        WidgetStore.enqueueWorkout(this, item);
+        // Отказ записи (нет места) — не «записали»: оптимистичный подход не рисуем.
+        if (WidgetStore.enqueueWorkout(this, item) < 0) {
+            Toast.makeText(this, "Не удалось сохранить подход: нет места", Toast.LENGTH_LONG).show();
+            return false;
+        }
         WorkoutWidgetProvider.optimisticSet(this, name, weight, reps);
         WorkoutWidgetProvider.updateAll(this);
         String w = weight == Math.floor(weight) ? String.valueOf((int) weight) : String.valueOf(weight);

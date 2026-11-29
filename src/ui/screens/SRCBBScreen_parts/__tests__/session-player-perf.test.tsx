@@ -635,6 +635,87 @@ describe('SessionPlayer — удаление подхода', () => {
   });
 });
 
+describe('SessionPlayer — замена упражнения', () => {
+  const pickDumbbell = (container: HTMLElement) => {
+    fireEvent.click(container.querySelector('[data-act="swap-exercise"]') as HTMLElement);
+    const option = Array.from(container.querySelectorAll('[data-act="swap-option"]')).find((b) =>
+      (b.textContent || '').includes('Жим гантелей лёжа'),
+    ) as HTMLElement | undefined;
+    expect(option).toBeTruthy();
+    fireEvent.click(option!);
+  };
+
+  it('замена до первого подхода пишет подходы в новое имя, после подхода откат заблокирован', () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+
+    // «⇄» → лист замены → «Жим гантелей лёжа» (canReplace жима штанги).
+    fireEvent.click(container.querySelector('[data-act="swap-exercise"]') as HTMLElement);
+    expect(container.textContent).toContain('Заменить упражнение: Жим штанги лёжа');
+    expect(container.querySelector('input[aria-label="Поиск замены"]')).not.toBeNull();
+    const option = Array.from(container.querySelectorAll('[data-act="swap-option"]')).find((b) =>
+      (b.textContent || '').includes('Жим гантелей лёжа'),
+    ) as HTMLElement | undefined;
+    expect(option).toBeTruthy();
+    fireEvent.click(option!);
+
+    let active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.exerciseName).toBe('Жим гантелей лёжа');
+    expect(active?.exercises?.[0]?.sets).toHaveLength(0);
+    expect(active?.swaps?.[0]).toMatchObject({ from: 'Жим штанги лёжа', to: 'Жим гантелей лёжа' });
+    expect(container.textContent).toContain('⇄ заменено: Жим штанги лёжа');
+
+    // Оба подхода — в переименованное упражнение.
+    fireEvent.click(btn(container, 'OK')!);
+    fireEvent.click(btn(container, 'OK')!);
+    active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.exerciseName).toBe('Жим гантелей лёжа');
+    expect(active?.exercises?.[0]?.sets.map((s: { setNumber: number }) => s.setNumber)).toEqual([1, 2]);
+
+    // После записанных подходов замена/откат запрещены: переименование
+    // переатрибутировало бы e1RM/PR/объём другому движению.
+    const swapBtn = container.querySelector('[data-act="swap-exercise"]') as HTMLButtonElement;
+    expect(swapBtn.disabled).toBe(true);
+    expect(swapBtn.getAttribute('title')).toContain('до первого');
+    unmount();
+  });
+
+  it('«Вернуть исходное» до подхода возвращает плановое имя', () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    pickDumbbell(container);
+
+    expect(container.textContent).toContain('⇄ заменено: Жим штанги лёжа');
+    fireEvent.click(container.querySelector('[data-act="swap-exercise"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-act="swap-revert"]') as HTMLElement);
+
+    const active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.exerciseName).toBe('Жим штанги лёжа');
+    expect(active?.exercises?.[0]?.sets).toHaveLength(0);
+    expect(active?.swaps ?? []).toHaveLength(0);
+    expect(container.textContent).not.toContain('⇄ заменено');
+    unmount();
+  });
+
+  it('замена переживает перезапуск: продолжаем и пишем в новое имя', () => {
+    const first = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(first.container);
+    pickDumbbell(first.container);
+    first.unmount();
+
+    // «Android убил WebView»: живая сессия с заменой осталась в хранилище.
+    const second = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    fireEvent.click(second.container.querySelector('[data-act="resume-go"]') as HTMLElement);
+    expect(second.container.textContent).toContain('⇄ заменено: Жим штанги лёжа');
+
+    fireEvent.click(btn(second.container, 'OK')!);
+    const active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.exerciseName).toBe('Жим гантелей лёжа');
+    expect(active?.exercises?.[0]?.sets.map((s: { setNumber: number }) => s.setNumber)).toEqual([1]);
+    second.unmount();
+  });
+});
+
 describe('SessionPlayer — заметка к подходу', () => {
   it('заметка пишется в живой дневник и переживает правку веса', () => {
     const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);

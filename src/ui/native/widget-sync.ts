@@ -1185,6 +1185,13 @@ function livePlanDayIndexFor(active: WorkoutSession | null): number | null {
       .toLowerCase()
       .replace(/\s+/g, ' ');
   const names = new Set(active.exercises.map((e) => norm(e.exerciseName)).filter(Boolean));
+  // Заменённое упражнение в плане называется иначе: добавляем плановые имена из
+  // `swaps.from`, иначе день живой сессии «не узнавался» и виджет показывал чужой.
+  // Array.isArray: битый JSON (`swaps: {}`) не должен ронять resolve через safe().
+  for (const sw of Array.isArray(active.swaps) ? active.swaps : []) {
+    const from = norm(sw?.from);
+    if (from) names.add(from);
+  }
   if (!names.size) return null;
   let best: number | null = null;
   let bestScore = 0;
@@ -1231,8 +1238,14 @@ function sessionFromPlan(plan: ResolvedWorkoutPlan | null): WorkoutSession {
 /** Дополнить сессию упражнениями плана, которых в ней ещё нет. */
 function ensurePlanExercises(session: WorkoutSession, plan: ResolvedWorkoutPlan | null): WorkoutSession {
   if (!plan) return session;
+  // Заменённое упражнение плана не возвращаем: иначе после старта/подхода с
+  // виджета в сессии появятся и замена, и старая плановая строка (0 подходов).
+  const swappedFrom = new Set(
+    (Array.isArray(session.swaps) ? session.swaps : []).map((sw) => sw?.from).filter((n): n is string => !!n),
+  );
   let next = session;
   for (const ex of plan.exercises) {
+    if (swappedFrom.has(ex.name)) continue;
     if (!next.exercises.some((e) => e.exerciseName === ex.name)) {
       next = addExerciseToSession(next, planExerciseToSessionExercise(ex));
     }
@@ -1263,8 +1276,20 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
   const plan = safe(() => (active ? resolveWorkoutPlanForSession(today, active) : resolveWorkoutPlan(today)), null);
   const exercises: WorkoutWidgetExercise[] = [];
   const seen = new Set<string>();
+  // Замены упражнений в живой сессии: плановая строка устарела (тренажёр занят —
+  // взяли другое движение). Пропускаем её, а фактическое имя придёт вторым циклом
+  // по `active.exercises`; в подписи плана у такой строки — «заменено».
+  const swaps = active && Array.isArray(active.swaps) ? active.swaps.filter((sw) => !!sw && !!sw.from && !!sw.to) : [];
+  const swappedToNames = new Set(swaps.map((sw) => sw.to));
+  const replacedPlanNames = new Set(
+    swaps.filter((sw) => (active?.exercises || []).some((e) => e.exerciseName === sw.to)).map((sw) => sw.from),
+  );
 
-  const pushExercise = (planEx: PlanExercise | null, sessionEx: WorkoutSession['exercises'][number] | null) => {
+  const pushExercise = (
+    planEx: PlanExercise | null,
+    sessionEx: WorkoutSession['exercises'][number] | null,
+    replaced = false,
+  ) => {
     const name = String(planEx?.name ?? sessionEx?.exerciseName ?? 'Упражнение').slice(0, 60);
     if (seen.has(name)) return;
     seen.add(name);
@@ -1284,7 +1309,7 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
     }
     exercises.push({
       name,
-      plan: planEx ? formatPlanLine(planEx) : 'вне плана',
+      plan: replaced ? 'заменено' : planEx ? formatPlanLine(planEx) : 'вне плана',
       done: sets.length,
       planned: planEx?.sets.length ?? sets.length,
       // Вес — до 0.1 кг: гантели/блины 12.5 не должны превращаться в 13 ещё в снапшоте.
@@ -1298,11 +1323,12 @@ export function collectWorkout(): WorkoutWidgetSnapshot {
   };
 
   for (const planEx of plan?.exercises ?? []) {
+    if (replacedPlanNames.has(planEx.name)) continue;
     const sessionEx = active?.exercises.find((e) => e.exerciseName === planEx.name) ?? null;
     pushExercise(planEx, sessionEx);
   }
   for (const sessionEx of active?.exercises ?? []) {
-    pushExercise(null, sessionEx);
+    pushExercise(null, sessionEx, swappedToNames.has(sessionEx.exerciseName));
   }
 
   const setsDone = Math.max(0, Number(active?.totalSets) || 0);

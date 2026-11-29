@@ -106,6 +106,25 @@
         android:orientation="horizontal">
 
         <TextView
+            android:id="@+id/w_wo_day"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="8dp"
+            android:background="@drawable/widget_action"
+            android:contentDescription="Выбрать день плана"
+            android:gravity="center"
+            android:minHeight="48dp"
+            android:paddingLeft="12dp"
+            android:paddingTop="9dp"
+            android:paddingRight="12dp"
+            android:paddingBottom="9dp"
+            android:text="День ▾"
+            android:textColor="#E2ECFF"
+            android:textSize="12sp"
+            android:textStyle="bold"
+            android:visibility="gone" />
+
+        <TextView
             android:id="@+id/w_wo_action"
             android:layout_width="0dp"
             android:layout_height="wrap_content"

@@ -366,14 +366,14 @@ public class WidgetBridgePlugin extends Plugin {
             item.put("ml", ml);
             item.put("ts", System.currentTimeMillis());
             int size = WidgetStore.enqueue(ctx, item);
-            NutritionWidgetProvider.optimisticWater(ctx, ml);
+            if (size >= 0) NutritionWidgetProvider.optimisticWater(ctx, ml);
             NutritionWidgetProvider.updateAll(ctx);
             try {
                 WaterQuickWidgetProvider.updateAll(ctx);
             } catch (Exception ignored) {}
             JSObject ret = new JSObject();
-            ret.put("ok", true);
-            ret.put("queue", size);
+            ret.put("ok", size >= 0);
+            ret.put("queue", Math.max(0, size));
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("queueWater failed");
@@ -478,8 +478,8 @@ public class WidgetBridgePlugin extends Plugin {
             int size = WidgetStore.enqueue(ctx, item);
             NutritionWidgetProvider.updateAll(ctx);
             JSObject ret = new JSObject();
-            ret.put("ok", true);
-            ret.put("queue", size);
+            ret.put("ok", size >= 0);
+            ret.put("queue", Math.max(0, size));
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("queueNutrition failed");
@@ -505,11 +505,11 @@ public class WidgetBridgePlugin extends Plugin {
             item.put("done", done);
             item.put("ts", System.currentTimeMillis());
             int size = WidgetStore.enqueue(ctx, item);
-            CalendarWidgetProvider.optimisticTaskDone(ctx, id, done);
+            if (size >= 0) CalendarWidgetProvider.optimisticTaskDone(ctx, id, done);
             CalendarWidgetProvider.updateAll(ctx);
             JSObject ret = new JSObject();
-            ret.put("ok", true);
-            ret.put("queue", size);
+            ret.put("ok", size >= 0);
+            ret.put("queue", Math.max(0, size));
             call.resolve(ret);
         } catch (Exception e) {
             call.reject("queueTaskToggle failed");

@@ -73,6 +73,16 @@
             android:launchMode="singleTop"
             android:theme="@style/WidgetQuickAddTheme" />
 
+        <!-- Выбор дня плана с виджета «Проведение» до старта тренировки:
+             диалог пишет one-shot day_index и открывает приложение. -->
+        <activity
+            android:name=".widgets.WidgetDayPickerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:theme="@style/WidgetQuickAddTheme" />
+
         <!-- TOP: Quick Settings Tile «Вода +250» (шторка, без открытия приложения) -->
         <service
             android:name=".WaterTileService"

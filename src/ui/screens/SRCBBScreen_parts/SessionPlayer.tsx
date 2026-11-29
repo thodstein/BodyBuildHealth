@@ -135,6 +135,8 @@ import {
 } from './session-player/clock';
 import { pushWorkoutAndTrainingWidgets } from './session-player/widget-push';
 import { SetNoteField } from './session-player/SetNoteField';
+import { ExerciseSwapSheet, type ExerciseSwapPick } from './session-player/ExerciseSwapSheet';
+import { swapSessionExercise, revertSessionExercise, swapTargetFor } from '../../../core/session-exercise-swap';
 import { cancelLocalNotification, scheduleLocalNotificationAt } from '../../../core/native-bridge';
 
 // Фаза 3: карточки/кнопки/поля — из единого кита training-ui.
@@ -593,6 +595,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const [plateOpen, setPlateOpen] = useState<boolean>(false);
   // Разворачиваемая техника упражнения (по имени упражнения)
   const [techOpen, setTechOpen] = useState<Record<string, boolean>>({});
+  // Замена упражнения в живой тренировке: индекс упражнения ДНЯ, у которого открыт лист.
+  // План (`he_pl_runtime`) не меняется — замена живёт в сессии и переживает перезапуск.
+  const [swapSheet, setSwapSheet] = useState<{ ei: number } | null>(null);
   // P2-1: настройки таймера отдыха ЧИТАЮТСЯ из he_timer_settings (раньше писались
   // и никогда не читались: после перезапуска снова 90 с и авто-старт). Одна
   // валидирующая точка-парсер — битые/чужие значения не ломают плеер.
@@ -837,7 +842,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
 
   const speakRestComplete = (exIdx: number) => {
     if (!('speechSynthesis' in window)) return;
-    const exName = day?.exercises[exIdx]?.name || 'упражнение';
+    const planEx = day?.exercises[exIdx];
+    // Заменённое упражнение озвучиваем фактическим именем, иначе голос зовёт
+    // к движению, которого в зале уже нет.
+    const exName = (planEx && swapTargetFor(session, planEx.name)?.to) || planEx?.name || 'упражнение';
     const utterance = new SpeechSynthesisUtterance(`Отдых завершён. Можно приступать к следующему подходу: ${exName}`);
     utterance.lang = 'ru-RU';
     utterance.rate = 1.0;
@@ -1159,6 +1167,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setSessionPaused(false);
     setInterExPausedSec(0);
     void cancelLocalNotification(REST_NOTIFICATION_ID);
+    // Лист замены не переезжает в новую тренировку.
+    setSwapSheet(null);
     // Часы здесь НЕ снимаем: `begin()` не архивирует живой черновик, и «Разминка»
     // до старта не должна стирать паузу черновика, который потом продолжится.
     // Новая сессия получит новый sessionId, и эффект перезапишет ключ.
@@ -1932,7 +1942,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     const want = normalizeExerciseName(focusName);
     const exs = day?.exercises;
     if (!want || !Array.isArray(exs)) return;
-    const idx = exs.findIndex((ex) => normalizeExerciseName(ex.name) === want);
+    // Строка виджета после замены несёт имя замены — находим её и по `swaps.to`,
+    // иначе тап по строке не раскрывал упражнение.
+    const idx = exs.findIndex((ex) => {
+      if (normalizeExerciseName(ex.name) === want) return true;
+      const to = swapTargetFor(session, ex.name)?.to;
+      return !!to && normalizeExerciseName(to) === want;
+    });
     if (idx < 0) return;
     setExOpen((prev) => ({ ...prev, [idx]: true }));
     requestAnimationFrame(() => {
@@ -1958,6 +1974,37 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   }, [day, loggedSet]);
 
   /**
+   * Имя упражнения для показа и записи: в живой сессии оно могло быть заменено
+   * (план не меняется). Ищем по записи `swaps`, а не по индексу: активаторы
+   * разминки в сессию не попадают, и индексы день/сессия могут разъезжаться.
+   */
+  const shownExerciseName = (ex: PlayerExercise | undefined, _ei?: number): string =>
+    (ex && swapTargetFor(session, ex.name)?.to) || ex?.name || '';
+
+  /** Индекс упражнения в ЖИВОЙ сессии по фактическому имени; -1 — не найдено. */
+  const sessionIdxForName = (cur: WorkoutSession | null, name: string): number => {
+    const key = normalizeExerciseName(name);
+    if (!cur || !key) return -1;
+    return cur.exercises.findIndex((e) => normalizeExerciseName(e.exerciseName) === key);
+  };
+
+  /** Сколько подходов уже записано у строки (по фактическому имени замены). */
+  const rowLoggedSets = (ex: PlayerExercise): number => {
+    const i = sessionIdxForName(session, shownExerciseName(ex));
+    return i >= 0 ? (session!.exercises[i].sets || []).length : 0;
+  };
+
+  /**
+   * «Свой вес» для строки: у замены флаг плана недействителен — иначе
+   * подтягивания→тяга блока разрешали бы 0 кг, а жим→брусья запрещали.
+   */
+  const effectiveBodyweight = (ex: PlayerExercise, plannedWeight: number): boolean => {
+    const shown = shownExerciseName(ex);
+    if (shown !== ex.name) return isBodyweightExercise({ name: shown });
+    return planIsBodyweight(ex, plannedWeight);
+  };
+
+  /**
    * Записать подход. `ov` — значения, которые ещё не успели попасть в state
    * (быстрый ввод, пульт): без него чтение `vals` вернёт прошлый рендер.
    */
@@ -1978,6 +2025,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     hapticImpact('light');
     const ex = day.exercises[ei];
     if (!ex) return false;
+    // Замена упражнения в живой сессии: подсказка/«свой вес» — по фактическому имени,
+    // иначе на гантельный жим подтягивалась история штанги (и наоборот).
+    const shownName = shownExerciseName(ex, ei);
     const ts = Array.isArray(ex.targetSets) ? ex.targetSets[si] : null;
     const t = ts || {
       weight: weightFor(ex) || 60,
@@ -2078,7 +2128,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       techniqueScore,
       notes,
     };
-    const previousBestWeight = getCachedProgressForExercise(ex.name)?.bestWeight || undefined;
+    const previousBestWeight = getCachedProgressForExercise(shownName)?.bestWeight || undefined;
     // Повторное «✓» по тому же сету = ПРАВКА подхода, а не второй подход:
     // сначала убираем прежнюю запись с этим setNumber, потом пишем новую.
     // (logSet всегда append — без этого двойной тап удваивал подход и объём.)
@@ -2090,7 +2140,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       {
         setNumber: si + 1,
         weightKg: a.weight,
-        bodyweight: planIsBodyweight(ex, t.weight) && !(Number(a.weight) > 0),
+        bodyweight: effectiveBodyweight(ex, t.weight) && !(Number(a.weight) > 0),
         reps: a.reps,
         rpe: measuredRpe,
         rir: measuredRir,
@@ -2230,6 +2280,80 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     }
   };
 
+  /**
+   * Плановое (исходное) упражнение дня: `name` — ключ `from` в `session.swaps`,
+   * группа/паттерн — из плана (по ним «Вернуть исходное» восстанавливает запись).
+   */
+  const planSwapOriginal = (ex: PlayerExercise) => ({
+    name: ex.name,
+    muscleGroup: ex.muscleGroup,
+    pattern: ex.muscle || ex.muscleGroup,
+    id: ex.name,
+  });
+
+  /** Записать изменённую живую сессию тем же путём, что «Отменить подход». */
+  const commitLiveSession = (next: WorkoutSession) => {
+    const dayPlanned = (day?.exercises || []).reduce(
+      (n, ex) => n + (Array.isArray(ex.targetSets) ? ex.targetSets.length : 0),
+      0,
+    );
+    let persisted = true;
+    try {
+      // allowEmpty: замену можно сделать до первого подхода — живая копия обязана остаться.
+      persisted = saveActiveSession(next, dayPlanned, { plannedTotalMax: true, allowEmpty: true });
+    } catch {
+      persisted = false;
+    }
+    liveSessionRef.current = next;
+    // Не ждём 5-секундного троттлинга: виджет не должен показывать старое имя упражнения.
+    widgetPushRef.current = 0;
+    setSession(next);
+    if (persisted) setAutosaveError(null);
+    else if (!saveErrorRef.current) setAutosaveError(AUTOSAVE_FAIL_MESSAGE);
+  };
+
+  /**
+   * Взять замену ДО первого записанного подхода. После подхода переименование
+   * переатрибутировало бы уже сделанную работу другому движению (e1RM/PR/объём),
+   * поэтому кнопка блокируется, а не «переносит» подходы.
+   */
+  const applyExerciseSwap = (ei: number, pick: ExerciseSwapPick) => {
+    const ex = day?.exercises?.[ei];
+    const cur = liveSessionRef.current ?? session;
+    if (!ex || !cur) return;
+    const currentName = swapTargetFor(cur, ex.name)?.to || ex.name;
+    const sIdx = sessionIdxForName(cur, currentName);
+    if (sIdx < 0) return;
+    if ((cur.exercises[sIdx].sets || []).length > 0) return;
+    // В сессии уже есть упражнение с таким именем: два плановых ряда на одно
+    // движение ломают восстановление (подходы «приклеятся» к первому).
+    if (sessionIdxForName(cur, pick.name) >= 0) return;
+    hapticImpact('medium');
+    commitLiveSession(
+      swapSessionExercise(cur, sIdx, planSwapOriginal(ex), {
+        id: pick.id,
+        name: pick.name,
+        muscleGroup: pick.muscleGroup,
+        pattern: pick.muscleGroup,
+      }),
+    );
+    setSwapSheet(null);
+  };
+
+  /** Вернуть исходное ДО первого подхода: записанные подходы не переименовываем. */
+  const revertExerciseSwap = (ei: number) => {
+    const ex = day?.exercises?.[ei];
+    const cur = liveSessionRef.current ?? session;
+    if (!ex || !cur) return;
+    const currentName = swapTargetFor(cur, ex.name)?.to || ex.name;
+    const sIdx = sessionIdxForName(cur, currentName);
+    if (sIdx < 0) return;
+    if ((cur.exercises[sIdx].sets || []).length > 0) return;
+    hapticImpact('medium');
+    commitLiveSession(revertSessionExercise(cur, sIdx, planSwapOriginal(ex)));
+    setSwapSheet(null);
+  };
+
   /** Продолжить автосохранённую тренировку: восстанавливаем подходы и таймер. */
   const resumeSavedSession = (providedSaved: WorkoutSession) => {
     if (!day || !Array.isArray(day.exercises)) return;
@@ -2263,13 +2387,19 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     });
     // Сессию пересобираем в порядке текущего дня: движок пишет подход по индексу
     // упражнения дня, поэтому порядок обязан совпадать с планом.
+    // Замена упражнения живёт в сессии (`saved.swaps`), а не в плане: день собираем
+    // сразу по имени замены, иначе подходы заменённого движения «приклеились» бы
+    // к плановому упражнению с нулём подходов и потеряли свой индекс.
+    const dayExerciseName = (dex: PlayerExercise) => swapTargetFor(saved, dex.name)?.to || dex.name;
     let rebuiltSession = startSession(saved.focus || focus || day.label, saved.weekNumber ?? weekNumber);
     day.exercises.forEach((ex) => {
+      const name = dayExerciseName(ex);
+      const savedEx = byName.get(normalizeExerciseName(name));
       rebuiltSession = addExerciseToSession(rebuiltSession, {
-        id: ex.name,
-        name: ex.name,
-        pattern: ex.muscleGroup,
-        muscleGroup: ex.muscleGroup,
+        id: savedEx?.exerciseId || name,
+        name,
+        pattern: savedEx?.pattern || ex.muscleGroup,
+        muscleGroup: savedEx?.muscleGroup || ex.muscleGroup,
       });
     });
     const rebuilt: Record<string, SessionSetValue> = {};
@@ -2311,7 +2441,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       };
     };
     day.exercises.forEach((dex, ei) => {
-      const source = byName.get(normalizeExerciseName(dex.name || ''));
+      const source = byName.get(normalizeExerciseName(dayExerciseName(dex)));
       const sets = (source?.sets || []).slice().sort((a, b) => Number(a.setNumber) - Number(b.setNumber));
       sets.forEach((st, i) => applySavedSet(ei, st, i));
       const planned = dex.targetSets?.length ?? sets.length;
@@ -2320,7 +2450,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     // Упражнений, которых в плане дня больше нет, не теряем: их подходы уже записаны,
     // а автосейв ниже перезапишет живую сессию. Дописываем их в конец сессии — в интерфейсе
     // текущего дня их нет, но в дневник они попадут.
-    const dayNames = new Set(day.exercises.map((dex) => normalizeExerciseName(dex.name || '')).filter((n) => !!n));
+    const dayNames = new Set(
+      day.exercises.map((dex) => normalizeExerciseName(dayExerciseName(dex))).filter((n) => !!n),
+    );
     (saved.exercises || []).forEach((ex) => {
       const key = normalizeExerciseName(ex.exerciseName || '');
       const sets = (ex.sets || []).slice().sort((a, b) => Number(a.setNumber) - Number(b.setNumber));
@@ -2342,6 +2474,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       date: saved.date,
       startTime: saved.startTime,
       focus: saved.focus || rebuiltSession.focus,
+      // Замены — часть живой сессии: без них после перезапуска чип и «Вернуть исходное»
+      // исчезли бы, а виджет снова показал бы плановую строку.
+      ...(Array.isArray(saved.swaps) && saved.swaps.length > 0 ? { swaps: saved.swaps } : {}),
     };
     setActual(rebuilt);
     setDraftsRef.current = {};
@@ -2523,6 +2658,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       // Только часы своей сессии: виджет мог завершить её и уже снял их, а чужие
       // (вторая вкладка) трогать нельзя.
       clearSessionClock(liveSessionRef.current?.sessionId);
+      setSwapSheet(null);
       savedRef.current = false;
       try {
         setResumeFrom(loadResumeDraft());
@@ -2826,7 +2962,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         const r = logSet(s, ei, {
           setNumber: si + 1,
           weightKg: a.weight,
-          bodyweight: planIsBodyweight(ex, t.weight) && !(Number(a.weight) > 0),
+          bodyweight: effectiveBodyweight(ex, t.weight) && !(Number(a.weight) > 0),
           reps: a.reps,
           rpe: measuredRpe,
           rir: measuredRir,
@@ -5201,7 +5337,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
                     <span style={{ color: '#fff', fontSize: 13, fontWeight: 700, lineHeight: 1.2, display: 'block' }}>
-                      {ex.name} <span style={{ color: '#fff', fontWeight: 400, fontSize: 11 }}>({ex.muscleGroup})</span>
+                      {shownExerciseName(ex, ei)}{' '}
+                      <span style={{ color: '#fff', fontWeight: 400, fontSize: 11 }}>({ex.muscleGroup})</span>
                     </span>
                     <span style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginTop: 2 }}>
                       {(() => {
@@ -5261,7 +5398,17 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
               ) : (
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <div style={{ color: '#fff', fontSize: 13, fontWeight: 600, flex: 1 }}>
-                    {ex.name} <span style={{ color: '#fff', fontWeight: 400 }}>({ex.muscleGroup})</span>
+                    {shownExerciseName(ex, ei)}{' '}
+                    <span style={{ color: '#fff', fontWeight: 400 }}>({ex.muscleGroup})</span>
+                    {shownExerciseName(ex, ei) !== ex.name && (
+                      <span
+                        data-pl="ex-swapped"
+                        title={`План: ${ex.name}`}
+                        style={{ fontSize: 9, marginLeft: 6, color: 'var(--accent)', fontWeight: 700 }}
+                      >
+                        ⇄ заменено: {ex.name}
+                      </span>
+                    )}
                     {(() => {
                       const t = ex.targetSets[ex.targetSets.length - 1]?.technique;
                       const lbl = techniqueLabel(t);
@@ -5353,6 +5500,50 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                     >
                       📖 {techOpen[ex.name] ? 'Скрыть' : 'Техника'}
                     </button>
+                    {!ex.warmupActivator &&
+                      (() => {
+                        const locked = rowLoggedSets(ex) > 0;
+                        return (
+                          <button
+                            type="button"
+                            data-act="swap-exercise"
+                            aria-label="Заменить упражнение"
+                            aria-expanded={swapSheet?.ei === ei}
+                            disabled={locked}
+                            title={
+                              locked
+                                ? 'Заменить можно до первого записанного подхода'
+                                : 'Заменить упражнение (план не меняется)'
+                            }
+                            onClick={() => {
+                              hapticImpact('light');
+                              setSwapSheet((prev) => (prev?.ei === ei ? null : { ei }));
+                            }}
+                            style={{
+                              marginLeft: 6,
+                              minWidth: 44,
+                              minHeight: 44,
+                              padding: '3px 8px',
+                              borderRadius: 8,
+                              fontSize: 14,
+                              cursor: locked ? 'not-allowed' : 'pointer',
+                              opacity: locked ? 0.45 : 1,
+                              border:
+                                swapSheet?.ei === ei
+                                  ? '1px solid rgba(0,230,138,0.30)'
+                                  : '1px solid rgba(255,255,255,0.10)',
+                              background:
+                                swapSheet?.ei === ei
+                                  ? 'linear-gradient(135deg, rgba(0,230,138,0.14), rgba(16,185,129,0.08))'
+                                  : 'rgba(255,255,255,0.04)',
+                              color: swapSheet?.ei === ei ? '#00e68a' : '#fff',
+                              fontWeight: 700,
+                            }}
+                          >
+                            ⇄
+                          </button>
+                        );
+                      })()}
                     {techOpen[ex.name] &&
                       (() => {
                         const cat = EXERCISE_CATALOG.find(
@@ -5418,6 +5609,22 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                     </button>
                   )}
                 </div>
+              )}
+
+              {/* Замена упражнения: лист живёт внутри блока — план не переписывается. */}
+              {swapSheet?.ei === ei && (
+                <ExerciseSwapSheet
+                  original={ex.name}
+                  group={normalizeBBMuscle(ex.muscle || ex.muscleGroup || '')}
+                  taken={[
+                    ...(day?.exercises || []).map((e, i) => (i === ei ? '' : shownExerciseName(e, i))),
+                    ...(session?.exercises || []).map((e) => e.exerciseName),
+                  ].filter(Boolean)}
+                  swappedTo={swapTargetFor(session, ex.name)?.to}
+                  onPick={(pick) => applyExerciseSwap(ei, pick)}
+                  onRevert={() => revertExerciseSwap(ei)}
+                  onCancel={() => setSwapSheet(null)}
+                />
               )}
 
               {/* индикатор прогресса упражнения */}
@@ -5552,7 +5759,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                         : a.weight
                     : a.weight;
                 const nextR = a.rpe > 0 ? (rpeDelta > 1 ? Math.max(1, a.reps - 1) : a.reps) : a.reps;
-                const bestForEx = exerciseBests.get(normalizeExerciseName(ex.name));
+                const bestForEx = exerciseBests.get(normalizeExerciseName(shownExerciseName(ex, ei)));
                 const intensity = setIntensity(a.weight, a.reps, bestForEx);
                 // Записанный подход — одной строкой: степперы уже сделанных подходов
                 // в зале только удлиняют прокрутку до текущего сета.
