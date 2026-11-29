@@ -2814,7 +2814,19 @@ export const IndividualPlanProvider: React.FC<{
     },
     [persistWorkPrefs],
   );
-  const [generated, setGenerated] = useState(false);
+  // FIX button-audit: план восстанавливается из he_day_plan, но флаг «план есть» сбрасывался
+// в false — после перезагрузки на вкладке «План» показывалось «План ещё не создан», хотя
+// день лежал в хранилище (и кнопка генерировала ДРУГОЙ план с новой солью).
+const [generated, setGenerated] = useState<boolean>(() => {
+  try {
+    const raw = localStorage.getItem('he_day_plan');
+    if (!raw) return false;
+    const v = JSON.parse(raw);
+    return !!(v && Array.isArray(v.meals) && v.meals.length > 0);
+  } catch {
+    return false;
+  }
+});
   // ⏳ Признак неблокирующей генерации (3/7 дней с yield) — кнопки показывают «⏳».
   const [planBusy, setPlanBusy] = useState(false);
   const [planDays, setPlanDays] = useState<1 | 3 | 7>(() => {
