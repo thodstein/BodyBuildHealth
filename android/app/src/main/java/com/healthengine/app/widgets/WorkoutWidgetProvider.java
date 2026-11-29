@@ -1,5 +1,6 @@
 package com.healthengine.app.widgets;
 
+import android.app.AlarmManager;
 import android.app.PendingIntent;
 import android.appwidget.AppWidgetManager;
 import android.appwidget.AppWidgetProvider;
@@ -16,6 +17,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.text.SimpleDateFormat;
+import java.util.Calendar;
 import java.util.Date;
 import java.util.Locale;
 
@@ -27,15 +29,18 @@ import java.util.Locale;
  * открывает {@link WidgetQuickAddActivity} с весом/повторами/RIR/RPE, техникой,
  * паузой и заметкой — тем же набором параметров, что и в проведении тренировки.
  *
- * «▶ Начать» / «✓ Завершить» работают без открытия приложения: кладут
- * `workout_start` / `workout_finish` в очередь, которую JS применяет при
- * следующем запуске. Снапшот при этом правится оптимистично, чтобы прогресс
- * был виден сразу.
+ * «▶ Начать» работает без открытия приложения: кладёт `workout_start` в очередь,
+ * которую JS применяет при следующем запуске. «✓ Завершить» сначала открывает
+ * {@link WidgetFinishConfirmActivity}: случайный тап по кнопке не должен молча
+ * закрывать живую сессию — финиш ставится только после подтверждения. Снапшот
+ * при этом правится оптимистично, чтобы прогресс был виден сразу.
  */
 public class WorkoutWidgetProvider extends AppWidgetProvider {
 
     public static final String ACTION_START = "com.healthengine.app.action.WIDGET_WORKOUT_START";
     public static final String ACTION_FINISH = "com.healthengine.app.action.WIDGET_WORKOUT_FINISH";
+    /** Ночная перерисовка: «сегодня» сменилось, а updatePeriodMillis не привязан к полуночи. */
+    public static final String ACTION_MIDNIGHT = "com.healthengine.app.action.WIDGET_WORKOUT_MIDNIGHT";
 
     private static final int C_TEXT = 0xFFE2ECFF;
     private static final int C_MUTED = 0xFF8FA3C4;
@@ -44,6 +49,19 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
     @Override
     public void onUpdate(Context context, AppWidgetManager mgr, int[] ids) {
         updateAll(context);
+        scheduleMidnight(context);
+    }
+
+    @Override
+    public void onEnabled(Context context) {
+        super.onEnabled(context);
+        scheduleMidnight(context);
+    }
+
+    @Override
+    public void onDisabled(Context context) {
+        cancelMidnight(context);
+        super.onDisabled(context);
     }
 
     @Override
@@ -52,7 +70,12 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         try {
             if (intent == null) return;
             String action = intent.getAction();
-            if (ACTION_START.equals(action)) {
+            if (ACTION_MIDNIGHT.equals(action)) {
+                // One-shot будильник: перерисовали виджеты под новый день и сразу
+                // поставили следующий — иначе после первой полуночи тишина.
+                updateAll(context);
+                scheduleMidnight(context);
+            } else if (ACTION_START.equals(action)) {
                 JSONObject item = new JSONObject();
                 item.put("type", "workout_start");
                 item.put("ts", System.currentTimeMillis());
@@ -60,6 +83,8 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
                 optimisticStart(context);
                 updateAll(context);
             } else if (ACTION_FINISH.equals(action)) {
+                // Ветка оставлена для хостов с закэшированным PendingIntent прошлой
+                // версии: новый тап по «✓ Завершить» идёт через диалог подтверждения.
                 JSONObject item = new JSONObject();
                 item.put("type", "workout_finish");
                 item.put("ts", System.currentTimeMillis());
@@ -89,6 +114,44 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
         try {
             TrainingWidgetProvider.updateAll(context);
         } catch (Exception ignored) {}
+    }
+
+    /**
+     * Перерисовать виджеты в ближайшую локальную полночь (+5 с).
+     *
+     * updatePeriodMillis — 30 минут и не привязан к смене дня, поэтому «День N/M»
+     * и план «на сегодня» отставали бы до получаса. setAndAllowWhileIdle — неточный
+     * будильник: он не требует гранта SCHEDULE_EXACT_ALARM (на Android 12+ точный
+     * тик без гранта молча не сработал бы), а сдвиг на минуты для смены дня не важен.
+     */
+    static void scheduleMidnight(Context context) {
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am == null) return;
+            Calendar next = Calendar.getInstance();
+            next.add(Calendar.DAY_OF_MONTH, 1);
+            next.set(Calendar.HOUR_OF_DAY, 0);
+            next.set(Calendar.MINUTE, 0);
+            next.set(Calendar.SECOND, 5);
+            next.set(Calendar.MILLISECOND, 0);
+            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.getTimeInMillis(), midnightIntent(context));
+        } catch (Exception ignored) {}
+    }
+
+    /** Последний виджет снят: ночной будильник больше не нужен. */
+    static void cancelMidnight(Context context) {
+        try {
+            AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
+            if (am != null) am.cancel(midnightIntent(context));
+        } catch (Exception ignored) {}
+    }
+
+    /** PendingIntent один на все вызовы: setAndAllowWhileIdle заменяет прежнюю постановку. */
+    static PendingIntent midnightIntent(Context context) {
+        Intent i = new Intent(context, WorkoutWidgetProvider.class);
+        i.setAction(ACTION_MIDNIGHT);
+        return PendingIntent.getBroadcast(context, 85, i,
+                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
     }
 
     /**
@@ -313,17 +376,30 @@ public class WorkoutWidgetProvider extends AppWidgetProvider {
             v.setTextViewText(R.id.w_wo_empty, emptyText);
         }
 
-        // «▶ Начать» / «✓ Завершить» — без открытия приложения.
+        // «▶ Начать» — по-прежнему broadcast без открытия приложения. «✓ Завершить»
+        // ведёт в WidgetFinishConfirmActivity: случайный тап по кнопке не должен
+        // молча закрывать живую сессию, финиш ставится только после подтверждения.
         v.setTextViewText(R.id.w_wo_action, live ? "✓ Завершить" : "▶ Начать");
         v.setTextColor(R.id.w_wo_action, live ? C_TEXT : C_ACCENT);
-        Intent action = new Intent(context, WorkoutWidgetProvider.class);
-        action.setAction(live ? ACTION_FINISH : ACTION_START);
-        v.setOnClickPendingIntent(R.id.w_wo_action, PendingIntent.getBroadcast(
-                context, 81, action,
-                PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        if (live) {
+            Intent confirm = new Intent(context, WidgetFinishConfirmActivity.class);
+            confirm.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+            v.setOnClickPendingIntent(R.id.w_wo_action, PendingIntent.getActivity(
+                    context, 84, confirm,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        } else {
+            Intent action = new Intent(context, WorkoutWidgetProvider.class);
+            action.setAction(ACTION_START);
+            v.setOnClickPendingIntent(R.id.w_wo_action, PendingIntent.getBroadcast(
+                    context, 81, action,
+                    PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        }
+        v.setContentDescription(R.id.w_wo_action,
+                live ? "Завершить тренировку — откроется подтверждение" : "Начать тренировку");
 
         v.setOnClickPendingIntent(R.id.w_wo_open,
                 TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_TRAINING_RUN, 82));
+        v.setContentDescription(R.id.w_wo_open, "Открыть тренировку в приложении");
         v.setOnClickPendingIntent(R.id.w_wo_root,
                 TrainingWidgetProvider.openApp(context, WidgetStore.TARGET_TRAINING, 83));
 

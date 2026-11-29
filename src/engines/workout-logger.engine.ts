@@ -312,7 +312,7 @@ export function addExerciseToSession(
  * иначе `totalSets`/`totalReps`/`prCount` появлялись только после «Отменить подход»
  * (их заполнял лишь undo-путь), а обычная сессия несла `undefined` в этих полях.
  */
-function recomputeExerciseTotals(e: WorkoutExercise): WorkoutExercise {
+export function recomputeExerciseTotals(e: WorkoutExercise): WorkoutExercise {
   const sets = e.sets || [];
   const totalVolume = sets.reduce((s, st) => s + (st.weightKg || 0) * (st.reps || 0), 0);
   const best1RM = sets.length > 0 ? Math.max(...sets.map((s) => epley1RM(s.weightKg, s.reps))) : 0;
@@ -329,7 +329,7 @@ function recomputeExerciseTotals(e: WorkoutExercise): WorkoutExercise {
  * `avgIntensity` от удалённого сета: «PR за неделю» в хабе показывал рекорд,
  * которого в подходах уже нет.
  */
-function recomputeSessionTotals(session: WorkoutSession, exercises: WorkoutExercise[]): WorkoutSession {
+export function recomputeSessionTotals(session: WorkoutSession, exercises: WorkoutExercise[]): WorkoutSession {
   const totalVolume = exercises.reduce((s, e) => s + (e.totalVolume || 0), 0);
   const totalSets = exercises.reduce((s, e) => s + (e.sets || []).length, 0);
   const totalReps = exercises.reduce((s, e) => s + (e.sets || []).reduce((ss, st) => ss + (st.reps || 0), 0), 0);

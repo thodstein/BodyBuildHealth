@@ -32,19 +32,47 @@ describe('нативный виджет «Проведение»: отдельн
   const quickAdd = read('WidgetQuickAddActivity.java');
   const bridge = read('WidgetBridgePlugin.java');
 
-  it('WidgetStore держит workout_queue рядом с nutrition_queue и общие helpers', () => {
+  it('WidgetStore: enqueue с id, read-only drain и ack по id', () => {
     expect(store).toContain('KEY_QUEUE = "nutrition_queue"');
     expect(store).toContain('KEY_WORKOUT_QUEUE = "workout_queue"');
     expect(store).toContain('getWorkoutQueue(');
     expect(store).toContain('enqueueWorkout(');
     expect(store).toContain('drainWorkoutQueue(');
+    expect(store).toContain('ackWorkoutQueue(');
     expect(store).toContain('workoutQueueSize(');
-    // Очередь тренировки пишется/читается своим ключом, а не KEY_QUEUE питания.
-    expect(store).toContain('pushToQueue(ctx, KEY_WORKOUT_QUEUE, item)');
-    expect(store).toContain('takeQueue(ctx, KEY_WORKOUT_QUEUE)');
-    // Очередь снимается с диска синхронно: kill между drain и записью не должен
-    // вернуть те же подходы повторно.
+    // Каждый элемент тренировки получает стабильный id: по нему JS подтверждает
+    // применение, а не «всю очередь оптом».
+    const enqueue = between(store, 'public static int enqueueWorkout', 'public static JSONArray drainWorkoutQueue');
+    expect(enqueue).toContain('UUID.randomUUID().toString()');
+    expect(enqueue).toContain('item.put("id"');
+    expect(enqueue).toContain('pushToQueue(ctx, KEY_WORKOUT_QUEUE, item, 200)');
+
+    // Drain тренировки read-only: элементы остаются до ack (kill между drain и
+    // записью в localStorage больше не теряет подход).
+    const drain = between(
+      store,
+      'public static JSONArray drainWorkoutQueue',
+      'public static JSONArray ackWorkoutQueue',
+    );
+    expect(drain).toContain('readQueue(ctx, KEY_WORKOUT_QUEUE)');
+    expect(drain).not.toContain('takeQueue');
+    expect(drain).not.toContain('remove(');
+
+    // Ack снимает только перечисленные id и возвращает остаток очереди.
+    const ack = between(store, 'public static JSONArray ackWorkoutQueue', 'public static int workoutQueueSize');
+    expect(ack).toContain('KEY_WORKOUT_QUEUE');
+    expect(ack).toContain('optString("id"');
+    expect(ack).toContain('putString(KEY_WORKOUT_QUEUE');
+    expect(ack).toContain('commit()');
+
+    // Очередь питания не изменилась: drainQueue по-прежнему снимает её с диска.
+    expect(store).toContain('takeQueue(ctx, KEY_QUEUE)');
     expect(store).toContain('remove(key).commit()');
+
+    // Все read-modify-write под одним локом: виджет пишет с main thread, а
+    // Capacitor-плагин — со своего HandlerThread (иначе ack терял новый подход).
+    expect(store).toContain('private static final Object QUEUE_LOCK');
+    expect(store.match(/synchronized \(QUEUE_LOCK\)/g)?.length).toBeGreaterThanOrEqual(4);
   });
 
   it('старт/финиш и подход с виджета идут в workout_queue, а не в очередь питания', () => {
@@ -60,16 +88,24 @@ describe('нативный виджет «Проведение»: отдельн
     expect(foodWater).toContain('WidgetStore.enqueue(this, item)');
   });
 
-  it('мост отдаёт workout-очередь отдельным методом; drainQueue — по-прежнему питание', () => {
+  it('мост отдаёт workout-очередь отдельным методом; ack снимает применённые id', () => {
     expect(bridge).toMatch(/@PluginMethod\s+public void drainWorkoutQueue/);
-    const drainWorkout = between(bridge, 'public void drainWorkoutQueue', 'public void queueSize');
+    const drainWorkout = between(bridge, 'public void drainWorkoutQueue', 'public void ackWorkoutQueue');
     expect(drainWorkout).toContain('WidgetStore.drainWorkoutQueue(ctx)');
     expect(drainWorkout).toContain('ret.put("items", arr.toString())');
     expect(drainWorkout).toContain('ret.put("count", arr.length())');
 
+    const ack = between(bridge, 'public void ackWorkoutQueue', 'public void queueSize');
+    expect(bridge).toMatch(/@PluginMethod\s+public void ackWorkoutQueue/);
+    expect(ack).toContain('call.getArray("ids")');
+    expect(ack).toContain('WidgetStore.ackWorkoutQueue(ctx');
+    expect(ack).toContain('ret.put("ok", true)');
+    expect(ack).toContain('ret.put("queue"');
+
     const drainQueue = between(bridge, 'public void drainQueue', 'public void drainWorkoutQueue');
     expect(drainQueue).toContain('WidgetStore.drainQueue(ctx)');
     expect(drainQueue).not.toContain('drainWorkoutQueue');
+    expect(drainQueue).not.toContain('ackWorkoutQueue');
   });
 });
 
@@ -164,5 +200,165 @@ describe('честные подписи виджета не тронуты', () 
     expect(provider).toContain('WidgetStore.TARGET_TRAINING_RUN');
     expect(provider).toContain('WidgetStore.TARGET_TRAINING_QUICK');
     expect(quickAdd).toContain('DEFAULT_MEALS');
+  });
+});
+
+const ANDROID_MAIN = 'android/app/src/main';
+const readMain = (file: string) => readFileSync(path.resolve(process.cwd(), ANDROID_MAIN, file), 'utf8');
+
+/**
+ * Блок элемента от `android:id` до закрывающего `/>` — та же граница, по которой
+ * scripts/check-apk-markers.mjs считает 48dp-таргеты.
+ */
+function tapTargetBlock(src: string, id: string): string {
+  const start = src.indexOf(`android:id="@+id/${id}"`);
+  expect(start, `не найден android:id="${id}"`).toBeGreaterThanOrEqual(0);
+  const end = src.indexOf('/>', start);
+  expect(end, `элемент ${id} не закрыт`).toBeGreaterThan(start);
+  return src.slice(start, end);
+}
+
+function expectTapTarget(src: string, id: string) {
+  const block = tapTargetBlock(src, id);
+  const sizes = [/android:minHeight="(\d+)dp"/.exec(block), /android:layout_height="(\d+)dp"/.exec(block)]
+    .filter((m): m is RegExpExecArray => m !== null)
+    .map((m) => Number(m[1]));
+  expect(
+    sizes.some((n) => n >= 48),
+    `${id}: нужен тап-таргет >= 48dp`,
+  ).toBe(true);
+}
+
+describe('«✓ Завершить»: подтверждение вместо мгновенного финиша', () => {
+  const provider = read('WorkoutWidgetProvider.java');
+  const confirm = read('WidgetFinishConfirmActivity.java');
+  const manifest = readMain('AndroidManifest.xml');
+  const layout = readMain('res/layout/activity_widget_finish_confirm.xml');
+
+  it('живой тап открывает Activity подтверждения, не-живой остаётся broadcast-стартом', () => {
+    expect(provider).toContain('WidgetFinishConfirmActivity.class');
+    expect(provider).toContain('PendingIntent.getActivity(');
+    expect(provider).toContain('PendingIntent.getBroadcast(');
+
+    const actionBlock = between(
+      provider,
+      '// «▶ Начать» — по-прежнему broadcast без открытия приложения',
+      'v.setOnClickPendingIntent(R.id.w_wo_open',
+    );
+    expect(actionBlock).toContain('WidgetFinishConfirmActivity.class');
+    expect(actionBlock).toContain('PendingIntent.getActivity');
+    expect(actionBlock).not.toContain('ACTION_FINISH');
+    expect(actionBlock).toContain('action.setAction(ACTION_START)');
+    expect(actionBlock).toContain('PendingIntent.getBroadcast');
+
+    // Старые площадки с закэшированным PendingIntent не должны потерять финиш.
+    expect(provider).toContain('ACTION_FINISH.equals(action)');
+  });
+
+  it('подтверждение ставит workout_finish в workout_queue и обновляет виджеты', () => {
+    expect(confirm).toContain('R.layout.activity_widget_finish_confirm');
+    expect(confirm).toContain('item.put("type", "workout_finish")');
+    expect(confirm).toContain('WidgetStore.enqueueWorkout(this, item)');
+    expect(confirm).toContain('WorkoutWidgetProvider.optimisticFinish(this)');
+    expect(confirm).toContain('WorkoutWidgetProvider.updateAll(this)');
+    expect(confirm).not.toContain('WidgetStore.enqueue(this, item)');
+    // Отмена — просто закрыть диалог, ничего не ставя в очередь.
+    expect(confirm).toContain('findViewById(R.id.w_wo_confirm_cancel).setOnClickListener(v -> finish());');
+  });
+
+  it('диалог: заголовок, done/planned из снапшота, обе кнопки', () => {
+    expect(layout).toContain('Завершить тренировку?');
+    expect(layout).toContain('w_wo_confirm_body');
+    expect(confirm).toContain('setsDone');
+    expect(confirm).toContain('setsPlanned');
+    expect(layout).toContain('Отмена');
+    expect(layout).toContain('Завершить');
+  });
+
+  it('кнопки диалога >=48dp и с contentDescription', () => {
+    for (const id of ['w_wo_confirm_cancel', 'w_wo_confirm_finish']) {
+      expectTapTarget(layout, id);
+      expect(tapTargetBlock(layout, id)).toContain('android:contentDescription=');
+    }
+  });
+
+  it('Activity зарегистрирована как неэкспортируемый диалог', () => {
+    const activity = between(manifest, '.widgets.WidgetFinishConfirmActivity', '/>');
+    expect(activity).toContain('android:exported="false"');
+    expect(activity).toContain('android:theme="@style/WidgetQuickAddTheme"');
+  });
+});
+
+describe('полуночный рефреш виджета «Проведение»', () => {
+  const provider = read('WorkoutWidgetProvider.java');
+  const manifest = readMain('AndroidManifest.xml');
+
+  it('действие объявлено в провайдере и в intent-filter ресивера', () => {
+    expect(provider).toContain('ACTION_MIDNIGHT = "com.healthengine.app.action.WIDGET_WORKOUT_MIDNIGHT"');
+    const receiver = between(manifest, '.widgets.WorkoutWidgetProvider', '</receiver>');
+    expect(receiver).toContain('com.healthengine.app.action.WIDGET_WORKOUT_MIDNIGHT');
+  });
+
+  it('onUpdate и onEnabled ставят будильник, onDisabled снимает', () => {
+    expect(between(provider, 'public void onUpdate', 'public void onEnabled')).toContain('scheduleMidnight(context)');
+    expect(between(provider, 'public void onEnabled', 'public void onDisabled')).toContain('scheduleMidnight(context)');
+    expect(between(provider, 'public void onDisabled', 'public void onReceive')).toContain('cancelMidnight(context)');
+  });
+
+  it('наступление полуночи перерисовывает виджеты и планирует следующую', () => {
+    const receive = between(provider, 'public void onReceive', 'public static void updateAll');
+    expect(receive).toContain('ACTION_MIDNIGHT.equals(action)');
+    expect(receive).toContain('updateAll(context)');
+    expect(receive).toContain('scheduleMidnight(context)');
+  });
+
+  it('будильник неточный: setAndAllowWhileIdle, без опоры на exact-alarm', () => {
+    const schedule = between(provider, 'static void scheduleMidnight', 'static void cancelMidnight');
+    expect(schedule).toContain('Calendar.DAY_OF_MONTH, 1');
+    expect(schedule).toContain('AlarmManager.RTC_WAKEUP');
+    expect(schedule).toContain('setAndAllowWhileIdle');
+    expect(schedule).not.toContain('setExact');
+
+    const intent = between(provider, 'static PendingIntent midnightIntent', 'static RemoteViews build');
+    expect(intent).toContain('PendingIntent.getBroadcast');
+    expect(intent).toContain('ACTION_MIDNIGHT');
+  });
+});
+
+describe('статический превью виджета «Проведение»', () => {
+  const info = readMain('res/xml/widget_workout_info.xml');
+  const preview = readMain('res/layout/widget_workout_preview.xml');
+
+  it('previewLayout — превью, initialLayout остаётся живым списком', () => {
+    expect(info).toContain('android:previewLayout="@layout/widget_workout_preview"');
+    expect(info).toContain('android:initialLayout="@layout/widget_workout"');
+  });
+
+  it('превью: день, упражнения, прогресс и кнопки без ListView', () => {
+    expect(preview).toContain('День 2/3 · Верх');
+    expect(preview).toContain('Жим лёжа');
+    expect(preview).toContain('Тяга штанги в наклоне');
+    expect(preview).toContain('Разведения гантелей');
+    expect(preview).toContain('ProgressBar');
+    expect(preview).toContain('✓ Завершить');
+    expect(preview).toContain('Открыть');
+    expect(preview).not.toContain('<ListView');
+  });
+
+  it('кнопки превью >=48dp с contentDescription', () => {
+    for (const id of ['w_wo_preview_action', 'w_wo_preview_open']) {
+      expectTapTarget(preview, id);
+      expect(tapTargetBlock(preview, id)).toContain('android:contentDescription=');
+    }
+  });
+});
+
+describe('доступность кнопок живого виджета', () => {
+  const provider = read('WorkoutWidgetProvider.java');
+
+  it('действие и «Открыть» получают contentDescription из build()', () => {
+    expect(provider).toContain('v.setContentDescription(R.id.w_wo_action');
+    expect(provider).toContain('v.setContentDescription(R.id.w_wo_open');
+    expect(provider).toContain('Завершить тренировку — откроется подтверждение');
   });
 });

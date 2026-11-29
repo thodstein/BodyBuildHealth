@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    Подтверждение завершения живой тренировки с виджета «Проведение».
+    Открывается кнопкой «✓ Завершить» поверх лаунчера, без WebView:
+    случайный тап по виджету не должен молча закрывать сессию.
+    Фон карточки даёт WidgetQuickAddTheme (widget_dialog_bg), кнопки — 48dp.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_wo_confirm_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical"
+    android:paddingLeft="18dp"
+    android:paddingTop="16dp"
+    android:paddingRight="18dp"
+    android:paddingBottom="14dp">
+
+    <TextView
+        android:id="@+id/w_wo_confirm_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:includeFontPadding="false"
+        android:text="Завершить тренировку?"
+        android:textColor="#FFFFFF"
+        android:textSize="17sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:id="@+id/w_wo_confirm_body"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="6dp"
+        android:lineSpacingExtra="2dp"
+        android:text="Сессию закроет плеер при следующем синке."
+        android:textColor="#8FA3C4"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="16dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/w_wo_confirm_cancel"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_weight="1"
+            android:background="@drawable/widget_chip"
+            android:contentDescription="Отмена: тренировка продолжится"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:minHeight="48dp"
+            android:text="Отмена"
+            android:textColor="#8FA3C4"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/w_wo_confirm_finish"
+            android:layout_width="0dp"
+            android:layout_height="48dp"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1.4"
+            android:background="@drawable/widget_action"
+            android:contentDescription="Завершить тренировку и поставить финиш в очередь синка"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:minHeight="48dp"
+            android:text="Завершить"
+            android:textColor="#C9F73A"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>

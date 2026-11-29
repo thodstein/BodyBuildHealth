@@ -15,6 +15,7 @@ import {
   queueFood,
   queueWidgetSize,
   drainWidgetQueue,
+  ackWorkoutQueue,
   syncTrainingWidget,
   syncComplianceWidget,
   syncNutritionWidget,
@@ -47,6 +48,7 @@ import {
 } from '../../ui/native/widget-sync';
 import { localIsoDate } from '../local-date';
 import { notifyPlRuntimeSaved } from '../pl-runtime-events';
+import { PL_CHECKIN_EVENT } from '../../engines/lms/pl-readiness-adjust.engine';
 import { saveSessions, startSession } from '../../engines/workout-logger.engine';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -194,6 +196,11 @@ describe('фолбэк вне native', () => {
       remainingSec: 90,
       durationSec: 90,
     });
+  });
+
+  it('8b. ackWorkoutQueue вне native — безопасный no-op', async () => {
+    await expect(ackWorkoutQueue(['w1', 'w2'])).resolves.toEqual({ ok: false, queue: 0 });
+    await expect(ackWorkoutQueue([])).resolves.toEqual({ ok: false, queue: 0 });
   });
 });
 
@@ -787,6 +794,29 @@ describe('аналитика питания: день, неделя, месяц'
       expect(JSON.parse(localStorage.getItem('he_widget_fallback_training') || 'null')).not.toBeNull();
       expect(JSON.parse(localStorage.getItem('he_widget_fallback_workout') || 'null')).not.toBeNull();
       off();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('35c. чек-ин готовности сразу пере-пушивает виджеты, отписка снимает слушатель', async () => {
+    vi.useFakeTimers();
+    try {
+      const off = watchNutritionForWidgets(10);
+      localStorage.removeItem('he_widget_fallback_training');
+
+      // Чек-ин меняет объём/RIR дня — виджет «Проведение» должен увидеть это
+      // тем же дебаунсом, без возврата приложения в фокус.
+      window.dispatchEvent(new Event(PL_CHECKIN_EVENT));
+      await vi.advanceTimersByTimeAsync(80);
+      expect(JSON.parse(localStorage.getItem('he_widget_fallback_training') || 'null')).not.toBeNull();
+
+      // После отписки событие больше не запускает синк.
+      off();
+      localStorage.removeItem('he_widget_fallback_training');
+      window.dispatchEvent(new Event(PL_CHECKIN_EVENT));
+      await vi.advanceTimersByTimeAsync(80);
+      expect(localStorage.getItem('he_widget_fallback_training')).toBeNull();
     } finally {
       vi.useRealTimers();
     }
@@ -1573,5 +1603,19 @@ describe('две очереди и точный запуск из виджета
 
     await expect(bridge.consumeWidgetLaunch()).resolves.toBeNull();
     await expect(bridge.consumeWidgetLaunchTarget()).resolves.toBeNull();
+  });
+
+  it('ackWorkoutQueue: native получает только непустые id и возвращает остаток очереди', async () => {
+    const calls: string[][] = [];
+    const bridge = await nativeBridge({
+      ackWorkoutQueue: async ({ ids }: { ids: string[] }) => {
+        calls.push(ids);
+        return { ok: true, queue: 1 };
+      },
+    });
+
+    await expect(bridge.ackWorkoutQueue(['w1', '', 'w2'])).resolves.toEqual({ ok: true, queue: 1 });
+    // Пустые id не уходят в native: ack подтверждает конкретные элементы.
+    expect(calls).toEqual([['w1', 'w2']]);
   });
 });

@@ -9,6 +9,7 @@ import { getProfile } from '../../core/profile-manager';
 import { isIsoDate, mondayOfIso } from '../../core/local-date';
 import { planDayWithSelection } from '../../core/plan-day-selection';
 import { clearActivePlanDay, readActivePlanDay, writeActivePlanDay } from '../../core/active-plan-day';
+import { clearSessionClock, elapsedFromSessionClock, readSessionClock } from '../../core/session-clock-store';
 import { onPlRuntimeSaved } from '../../core/pl-runtime-events';
 import {
   getWorkoutStats,
@@ -29,7 +30,7 @@ import {
 import { isBodyweightExercise } from '../../engines/movement-pattern';
 import { isTrainingDayFor, mondayIndex, pickPlanDayIndex, weeklyTrainingDays } from '../../engines/training-day.engine';
 import { getAdherenceStats } from '../../engines/symptom-adherence.engine';
-import { applyReadinessToDay, readPLCheckin } from '../../engines/lms/pl-readiness-adjust.engine';
+import { applyReadinessToDay, readPLCheckin, PL_CHECKIN_EVENT } from '../../engines/lms/pl-readiness-adjust.engine';
 import { calcNutrition } from '../../engines/nutrition.engine';
 import { derivePAL } from '../../core/energy-pal';
 import { loadWaterLog, addWater, removeWater } from '../../engines/nutrition-tracker.engine';
@@ -46,6 +47,7 @@ import {
   syncNotesWidget,
   syncWorkoutWidget,
   drainWidgetQueue,
+  ackWorkoutQueue,
   type NotesWidgetSnapshot,
   type QueuedItem,
   type WorkoutWidgetExercise,
@@ -1494,6 +1496,63 @@ function appendWidgetRetroDone(signature: string): void {
   }
 }
 
+/**
+ * Уже применённые id элементов очереди. Новая сборка APK читает workout-очередь
+ * без удаления: элемент снимается только ack после применения. Если процесс убили
+ * между применением и ack (или ack не дошёл), следующий drain вернёт тот же
+ * элемент — без этого списка живой `set_add` записался бы в сессию второй раз.
+ */
+const WIDGET_APPLIED_IDS_KEY = 'he_widget_applied_ids';
+const WIDGET_APPLIED_IDS_CAP = 200;
+
+/**
+ * Типы элементов workout-очереди. Только у них `id` — идентификатор элемента
+ * очереди; у элементов питания `id` — id задачи/заметки, и фильтровать по нему
+ * нельзя (иначе повторный toggle той же задачи после task_add потерялся бы).
+ */
+const WIDGET_WORKOUT_ITEM_TYPES = new Set<string>(['set_add', 'workout_start', 'workout_finish']);
+
+function isWorkoutQueueItem(it: QueuedItem | null | undefined): boolean {
+  return !!it && WIDGET_WORKOUT_ITEM_TYPES.has(it.type);
+}
+
+/** Уникальные id элементов очереди (пустые строки и мусор отброшены). */
+function widgetQueueIds(items: QueuedItem[]): string[] {
+  return [...new Set(items.map((it) => (it && typeof it.id === 'string' && it.id ? it.id : '')).filter(Boolean))];
+}
+
+function readWidgetAppliedIds(): string[] {
+  const storage = localStorageRef();
+  if (!storage) return [];
+  try {
+    const parsed = JSON.parse(storage.getItem(WIDGET_APPLIED_IDS_KEY) || '[]');
+    return Array.isArray(parsed) ? parsed.filter((v: unknown): v is string => typeof v === 'string' && !!v) : [];
+  } catch {
+    return [];
+  }
+}
+
+function appendWidgetAppliedIds(ids: string[]): void {
+  const storage = localStorageRef();
+  if (!storage) return;
+  const add = ids.filter((id) => typeof id === 'string' && id.length > 0);
+  if (add.length === 0) return;
+  const current = readWidgetAppliedIds();
+  const seen = new Set(current);
+  const next = [...current];
+  for (const id of add) {
+    if (seen.has(id)) continue;
+    seen.add(id);
+    next.push(id);
+  }
+  try {
+    // Свежие 200: старые id уже не вернутся в очередь (нативная очередь ≤ 50).
+    storage.setItem(WIDGET_APPLIED_IDS_KEY, JSON.stringify(next.slice(-WIDGET_APPLIED_IDS_CAP)));
+  } catch {
+    /* хранилище недоступно — дедуп в памяти этого прохода: applyWidgetQueue сам режет повторы */
+  }
+}
+
 export function applyWidgetQueue(items: QueuedItem[]): {
   waterMl: number;
   /** Снятая вода («−250» на виджете) — сколько реально убрали. */
@@ -1783,7 +1842,14 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         }
         const active = loadActiveSession();
         if (active) {
-          const { saved, empty } = finishSessionWithSave(active);
+          // Длительность — из сохранённых часов плеера, если они есть: иначе
+          // завершение с виджета после паузы/убитого WebView писало в дневник
+          // время паузы. `0` — честное «часы не накопили ни минуты» (пауза сразу
+          // после старта), а не повод вернуться к wall-clock с ночным простоем.
+          const clock = readSessionClock(active.sessionId);
+          const clockSec = clock ? elapsedFromSessionClock(clock) : 0;
+          const durationOverride = clock ? Math.max(0, Math.round(clockSec / 60)) : undefined;
+          const { saved, empty } = finishSessionWithSave(active, '', durationOverride);
           // Запись в журнал не легла (квота/приватный режим): живая сессия — единственная
           // копия тренировки из-за переполненного хранилища. Тогда её не стираем, не считаем
           // тренировку завершённой и не перерисовываем виджет как «готово» — иначе подходы
@@ -1794,6 +1860,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             // «идёт тренировка». Это не «сохранено»: баннера о записи не показываем.
             clearActiveSession(active.sessionId);
             clearActivePlanDay(active.sessionId);
+            clearSessionClock(active.sessionId);
             workoutsFinished += 1;
             // Плеер мог держать пустой черновик в состоянии — просим его закрыться.
             try {
@@ -1806,6 +1873,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             // Только свою запись: пока шла запись, в ключ мог лечь черновик другой сессии.
             clearActiveSession(active.sessionId);
             clearActivePlanDay(active.sessionId);
+            clearSessionClock(active.sessionId);
             workoutsFinished += 1;
             // Плеер держит эту сессию в состоянии — сообщаем ему, чтобы он не завершил её повторно.
             try {
@@ -1914,9 +1982,11 @@ export function applyWidgetQueue(items: QueuedItem[]): {
             }
             workoutsFinished += 1;
             clearActivePlanDay(base.sessionId);
+            clearSessionClock(base.sessionId);
           } else {
             clearActiveSession(base.sessionId);
             clearActivePlanDay(base.sessionId);
+            clearSessionClock(base.sessionId);
           }
         }
         // Прошлый день собирается в ОДНУ запись: `sessionId = wset_<день>` стабилен, и второй
@@ -2182,9 +2252,20 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
   let workoutsFinished = 0;
   try {
     const items = await drainWidgetQueue();
+    // Workout-очередь читается без удаления: если прошлый ack не дошёл, тот же
+    // элемент придёт снова. Уже применённые id отбрасываем, чтобы живой `set_add`
+    // не записался в сессию второй раз.
+    const appliedBefore = new Set(readWidgetAppliedIds());
+    const fresh = items.filter((it) => {
+      // Дедуп — только для workout-очереди: у питания id — это id задачи/заметки,
+      // а не элемента очереди (см. WIDGET_WORKOUT_ITEM_TYPES).
+      if (!isWorkoutQueueItem(it)) return true;
+      const id = typeof it.id === 'string' ? it.id : '';
+      return !id || !appliedBefore.has(id);
+    });
     // Пустая нативная очередь не значит «нечего делать»: отложенный подход
     // (провал архива на прошлом синке) ждёт в JS-списке и повторяется здесь.
-    const applied = applyWidgetQueue(items);
+    const applied = applyWidgetQueue(fresh);
     drainedWaterMl = applied.waterMl;
     drainedWaterRemovedMl = applied.waterRemovedMl;
     drainedFoods = applied.foods;
@@ -2195,6 +2276,19 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
     setsAdded = applied.setsAdded;
     workoutsStarted = applied.workoutsStarted;
     workoutsFinished = applied.workoutsFinished;
+    // Подтверждаем ВСЕ пришедшие id, включая отброшенные дубли: иначе сбой ack
+    // оставлял бы элемент в нативной очереди навсегда. Иды питания native-ack
+    // игнорирует — он фильтрует только workout-очередь. Элементы, которые
+    // `applyWidgetQueue` не смог сохранить, тоже подтверждаем: они уже лежат в
+    // `he_widget_set_retry_v1` и будут повторены оттуда.
+    const ids = widgetQueueIds(items);
+    if (ids.length > 0) {
+      // В applied-ids — только id элементов workout-очереди: id питания к ней
+      // отношения не имеет. Ack получает все пришедшие id: native сам отбросит
+      // те, которых нет в workout-очереди.
+      appendWidgetAppliedIds(widgetQueueIds(items.filter((it) => isWorkoutQueueItem(it))));
+      await ackWorkoutQueue(ids);
+    }
   } catch {
     /* очередь недоступна */
   }
@@ -2299,11 +2393,14 @@ export function syncAllWidgets(): Promise<WidgetSyncResult> {
 /**
  * Держит виджеты в согласии с приложением в тот же момент, а не только при
  * следующем возврате в приложение: подписывается на правки дневника питания
- * (`writeDiaryV2` → слушатели) и на публикацию целей Плана и пере-пушивает
- * снапшоты с дебаунсом (правка дня — это десятки записей подряд).
+ * (`writeDiaryV2` → слушатели), на публикацию целей Плана, на правку плана
+ * тренировок и на утренний чек-ин готовности — и пере-пушивает снапшоты с
+ * дебаунсом (правка дня — это десятки записей подряд).
  *
  * Без этого цифры на столе отставали: пользователь добавлял еду, сворачивал
- * приложение — а виджет показывал прежние КБЖУ до следующего открытия.
+ * приложение — а виджет показывал прежние КБЖУ до следующего открытия. Чек-ин
+ * же меняет объём/RIR дня: виджет «Проведение» должен увидеть новую раскладку
+ * сразу.
  *
  * Возвращает функцию отписки.
  */
@@ -2327,12 +2424,24 @@ export function watchNutritionForWidgets(delayMs = 1200): () => void {
   } catch {
     /* SSR/jsdom без window — молча */
   }
+  // Утренний чек-ин готовности меняет объём/RIR сегодняшнего дня: виджет
+  // «Проведение» пересобирает план тем же дебаунсом.
+  try {
+    window.addEventListener(PL_CHECKIN_EVENT, schedule);
+  } catch {
+    /* SSR/jsdom без window — молча */
+  }
   return () => {
     if (timer) clearTimeout(timer);
     offDiary();
     offPlRuntime();
     try {
       window.removeEventListener(PLAN_TARGETS_EVENT, schedule);
+    } catch {
+      /* ignore */
+    }
+    try {
+      window.removeEventListener(PL_CHECKIN_EVENT, schedule);
     } catch {
       /* ignore */
     }

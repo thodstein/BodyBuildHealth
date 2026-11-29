@@ -4,13 +4,15 @@
     упражнений + ряд кнопок. minHeight 320dp — дефолтный размер на 5 ячеек
     (targetCellHeight=5): строки списка больше не обязаны все влезть, остаток
     высоты после ресайза забирает ListView.
+    previewLayout — статическая картинка для галереи виджетов (без ListView);
+    initialLayout остаётся живым layout с RemoteViewsService-списком.
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_workout_desc"
     android:initialLayout="@layout/widget_workout"
     android:minHeight="320dp"
     android:minWidth="250dp"
-    android:previewLayout="@layout/widget_workout"
+    android:previewLayout="@layout/widget_workout_preview"
     android:resizeMode="horizontal|vertical"
     android:targetCellHeight="5"
     android:targetCellWidth="4"

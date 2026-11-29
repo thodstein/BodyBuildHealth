@@ -92,6 +92,53 @@ export async function notifyLocal(title: string, body: string): Promise<boolean>
   }
 }
 
+/**
+ * Локальное уведомление на конкретный момент (например, конец отдыха между
+ * подходами, когда приложение свёрнуто). Вне APK — no-op false: в web/TG
+ * таймер живёт только в открытом приложении.
+ *
+ * Не бросает: отказ в разрешении/недоступный плагин — false, UI продолжает
+ * работать без уведомления.
+ */
+export async function scheduleLocalNotificationAt(
+  id: number,
+  title: string,
+  body: string,
+  atMs: number,
+): Promise<boolean> {
+  if (!isCapacitorNative()) return false;
+  const when = Number(atMs);
+  if (!Number.isFinite(when) || when <= Date.now()) return false;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    try {
+      const perm = await LocalNotifications.requestPermissions();
+      // Отказ пользователя не должен выглядеть как «напоминание поставлено».
+      if (perm && perm.display !== 'granted') return false;
+    } catch {
+      /* проверка разрешений опциональна — пробуем поставить */
+    }
+    await LocalNotifications.schedule({
+      notifications: [{ id: Math.trunc(id), title, body, schedule: { at: new Date(Math.round(when)) } }],
+    });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Снять ранее запланированное уведомление по id. Вне native — no-op false. */
+export async function cancelLocalNotification(id: number): Promise<boolean> {
+  if (!isCapacitorNative()) return false;
+  try {
+    const { LocalNotifications } = await import('@capacitor/local-notifications');
+    await LocalNotifications.cancel({ notifications: [{ id: Math.trunc(id) }] });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export interface WeeklyReminder {
   /** Стабильный id (для отмены/перезаписи). */
   id: number;

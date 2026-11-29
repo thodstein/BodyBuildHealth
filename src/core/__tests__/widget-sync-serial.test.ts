@@ -18,6 +18,7 @@ import {
 } from '../../ui/native/widget-sync';
 import { drainWidgetQueue, queueWaterMl, readFallbackSnapshot } from '../widget-bridge';
 import { localIsoDate } from '../local-date';
+import { writeSessionClock } from '../session-clock-store';
 import { loadActiveSession, loadSessions } from '../../engines/workout-logger.engine';
 
 const PLAN = {
@@ -184,6 +185,47 @@ describe('A2 push после дрена: хранилище обновлено �
     expect(loadActiveSession()).toBeNull();
     expect(loadSessions()).toHaveLength(1);
   });
+
+  it('workout_finish берёт длительность из часов сессии, а не wall-clock с паузой', async () => {
+    seedQueue([{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, ts: Date.now() }]);
+    await syncAllWidgets();
+    const active = loadActiveSession()!;
+    // 30 минут реальной работы, дальше тренировка стояла на паузе два часа.
+    writeSessionClock({
+      sessionId: active.sessionId,
+      baseSec: 30 * 60,
+      runningSince: null,
+      paused: true,
+      date: active.date,
+    });
+
+    seedQueue([{ type: 'workout_finish', ts: Date.now() }]);
+    const res = await syncAllWidgets();
+    expect(res.workoutsFinished).toBe(1);
+    const sessions = loadSessions();
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].durationMin).toBe(30);
+  });
+
+  it('workout_finish с часами на нуле пишет 0, а не wall-clock через полночь', async () => {
+    seedQueue([{ type: 'set_add', exerciseName: 'Жим лёжа', weight: 80, reps: 8, ts: Date.now() }]);
+    await syncAllWidgets();
+    const active = loadActiveSession()!;
+    // «Старт в 00:01»: без override движок посчитал бы стенную разницу и клампнул 360.
+    localStorage.setItem('he_workout_active_v1', JSON.stringify({ ...active, startTime: '00:01' }));
+    writeSessionClock({
+      sessionId: active.sessionId,
+      baseSec: 0,
+      runningSince: null,
+      paused: true,
+      date: active.date,
+    });
+
+    seedQueue([{ type: 'workout_finish', ts: Date.now() }]);
+    const res = await syncAllWidgets();
+    expect(res.workoutsFinished).toBe(1);
+    expect(loadSessions()[0].durationMin).toBe(0);
+  });
 });
 
 describe('A4 pushTrainingWidget: коалесцирует, возвращает обещание', () => {
@@ -286,5 +328,218 @@ describe('нативные очереди: syncAllWidgets забирает пи�
     expect(res.setsAdded).toBe(0);
     const water = JSON.parse(localStorage.getItem('he_water_log') || '[]') as { date: string; amountMl: number }[];
     expect(water.find((row) => row.date === localIsoDate())?.amountMl).toBe(500);
+  });
+});
+
+/**
+ * Очередь «Проведения» после ACK-протокола: нативный drain только читает, JS
+ * применяет и подтверждает id. Тесты фиксируют два свойства, без которых
+ * read-only drain опасен: ack строго после применения и дедуп по id при сбое ack.
+ */
+describe('workout-очередь: read-only drain + ack и дедуп по id', () => {
+  afterEach(() => {
+    vi.doUnmock('@capacitor/core');
+    vi.resetModules();
+  });
+
+  const setItem = (id: string) => ({
+    type: 'set_add',
+    id,
+    exerciseName: 'Жим лёжа',
+    weight: 80,
+    reps: 8,
+    rir: 2,
+    // Свежая метка: подход идёт в живую сессию, а не в архив прошлого дня.
+    ts: Date.now(),
+  });
+
+  const activeSetCount = (): number => {
+    const active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null') as {
+      exercises?: { sets?: unknown[] }[];
+    } | null;
+    return (active?.exercises ?? []).reduce((n, ex) => n + (ex.sets?.length ?? 0), 0);
+  };
+
+  it('ack вызывается после применения и снимает подтверждённые id', async () => {
+    let workout: Record<string, unknown>[] = [setItem('w1')];
+    const appliedAtAck: number[] = [];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async ({ ids }: { ids: string[] }) => {
+        // К моменту ack подход уже в живой сессии: apply -> record -> ack.
+        appliedAtAck.push(activeSetCount());
+        const acked = new Set(ids);
+        workout = workout.filter((it) => !acked.has(String(it.id)));
+        return { ok: true, queue: workout.length };
+      },
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(1);
+    expect(appliedAtAck).toEqual([1]);
+    // Очередь снята ack'ом, а не drain'ом.
+    expect(workout).toHaveLength(0);
+    expect((await sync.syncAllWidgets()).setsAdded).toBe(0);
+  });
+
+  it('сбой ack: тот же id приходит снова, но подход не задваивается', async () => {
+    const workout = [setItem('w1')];
+    const acked: string[][] = [];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      // ack «не дошёл»: очередь остаётся на месте, как после kill процесса.
+      ackWorkoutQueue: async ({ ids }: { ids: string[] }) => {
+        acked.push(ids);
+        return { ok: false, queue: workout.length };
+      },
+    });
+
+    const first = await sync.syncAllWidgets();
+    expect(first.setsAdded).toBe(1);
+    const second = await sync.syncAllWidgets();
+    // Тот же элемент пришёл повторно, но he_widget_applied_ids отбросил его до apply.
+    expect(second.setsAdded).toBe(0);
+    expect(activeSetCount()).toBe(1);
+    // Ack повторяется: очередь не должна зависнуть в нативной стороне.
+    expect(acked).toEqual([['w1'], ['w1']]);
+  });
+
+  it('id, записанный в he_widget_applied_ids, фильтруется до применения', async () => {
+    localStorage.setItem('he_widget_applied_ids', JSON.stringify(['w1']));
+    const workout = [setItem('w1')];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(0);
+    expect(loadActiveSession()).toBeNull();
+  });
+
+  it('питание из своей очереди дренится, его id уходит в ack и native его игнорирует', async () => {
+    let nutrition: Record<string, unknown>[] = [
+      { type: 'water', ml: 250, ts: 1 },
+      { type: 'task_add', id: 'n1', title: 'С виджета', date: localIsoDate(), ts: 1 },
+    ];
+    const acked: string[][] = [];
+    const { sync } = await nativeModules({
+      drainQueue: async () => {
+        const items = JSON.stringify(nutrition);
+        const count = nutrition.length;
+        nutrition = [];
+        return { items, count };
+      },
+      drainWorkoutQueue: async () => ({ items: '[]', count: 0 }),
+      ackWorkoutQueue: async ({ ids }: { ids: string[] }) => {
+        acked.push(ids);
+        // Workout-очередь пуста: id питания ack не трогает, ошибки нет.
+        return { ok: true, queue: 0 };
+      },
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.drainedWaterMl).toBe(250);
+    expect(res.tasksAdded).toBe(1);
+    expect(acked).toEqual([['n1']]);
+  });
+
+  it('applied-id задачи не фильтрует её toggle: id питания — не id элемента очереди', async () => {
+    const { addCoachTask, emptyCoachPlanner, readCoachPlanner, writeCoachPlanner } =
+      await import('../../engines/coach/coach-planner.engine');
+    const added = addCoachTask(emptyCoachPlanner(), { title: 'С виджета', date: localIsoDate() }, { id: 'n1' });
+    writeCoachPlanner(localStorage, added.store);
+    // task_add уже был применён и записан в applied-ids. Повторный toggle той же
+    // задачи приходит с тем же id, но это ДРУГОЙ элемент очереди питания.
+    localStorage.setItem('he_widget_applied_ids', JSON.stringify(['n1']));
+
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({
+        items: JSON.stringify([{ type: 'task', id: 'n1', done: true, ts: 1 }]),
+        count: 1,
+      }),
+      drainWorkoutQueue: async () => ({ items: '[]', count: 0 }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.tasksToggled).toBe(1);
+    expect(readCoachPlanner(localStorage).items.find((t) => t.id === 'n1')?.done).toBe(true);
+  });
+
+  it('несохранённый подход всё равно подтверждается: он живёт в retry-буфере', async () => {
+    let workout: Record<string, unknown>[] = [setItem('w1')];
+    const acked: string[][] = [];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async ({ ids }: { ids: string[] }) => {
+        acked.push(ids);
+        const set = new Set(ids);
+        workout = workout.filter((it) => !set.has(String(it.id)));
+        return { ok: true, queue: workout.length };
+      },
+    });
+
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_workout_active_v1') throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    const first = await sync.syncAllWidgets().finally(() => quota.mockRestore());
+    // Хранилище не приняло подход — счётчик честно молчит, но элемент уже
+    // скопирован в he_widget_set_retry_v1, поэтому его можно подтвердить и снять
+    // из нативной очереди: повтор будет из буфера, а не из drain.
+    expect(first.setsAdded).toBe(0);
+    expect(acked).toEqual([['w1']]);
+    expect(workout).toHaveLength(0);
+    expect(JSON.parse(localStorage.getItem('he_widget_set_retry_v1') || '[]')).toHaveLength(1);
+
+    const retry = await sync.syncAllWidgets();
+    expect(retry.setsAdded).toBe(1);
+    expect(activeSetCount()).toBe(1);
+  });
+
+  it('элемент старой сборки без id применяется, но не пишется в applied-ids как «undefined»', async () => {
+    const legacy = { ...setItem(''), id: undefined };
+    const workout = [legacy];
+    const acked: string[][] = [];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      // Старая APK отдаёт элементы без id: ack их не снимет, но и дедуп не должен
+      // съесть следующий подход из-за записанного «undefined».
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async ({ ids }: { ids: string[] }) => {
+        acked.push(ids);
+        return { ok: true, queue: workout.length };
+      },
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(1);
+    expect(JSON.parse(localStorage.getItem('he_widget_applied_ids') || '[]')).toEqual([]);
+    // Подтверждать нечего: id нет, ack не зовётся (native такой элемент не снимет).
+    expect(acked).toEqual([]);
+    expect(activeSetCount()).toBe(1);
+  });
+
+  it('applied-ids ограничен 200: новые id вытесняют самые старые', async () => {
+    const seeded = Array.from({ length: 200 }, (_, i) => `old${i}`);
+    localStorage.setItem('he_widget_applied_ids', JSON.stringify(seeded));
+    const workout = [setItem('fresh1')];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    await sync.syncAllWidgets();
+    const applied = JSON.parse(localStorage.getItem('he_widget_applied_ids') || '[]') as string[];
+    expect(applied).toHaveLength(200);
+    expect(applied[applied.length - 1]).toBe('fresh1');
+    expect(applied).not.toContain('old0');
   });
 });

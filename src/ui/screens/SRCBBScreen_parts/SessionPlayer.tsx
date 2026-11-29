@@ -23,10 +23,13 @@ import {
   saveActiveSession,
   loadActiveSession,
   isActiveSessionWorthSaving,
+  MAX_SESSION_DURATION_MIN,
   clearActiveSession,
   archiveActiveSession,
   summarizeActiveSession,
   loadSessions,
+  recomputeExerciseTotals,
+  recomputeSessionTotals,
   type ActiveSession,
   type ActiveSessionSummary,
 } from '../../../engines/workout-logger.engine';
@@ -106,6 +109,12 @@ import { getVolumeLandmarks, checkVolumeStatus, MUSCLE_LABEL_RU } from '../../..
 import { ruCount, RU_APPROACHES, RU_EXERCISES, RU_SETS } from '../../../engines/ru-plural';
 import { writePlanDaySelection, todayPlanDate } from '../../../core/plan-day-selection';
 import { writeActivePlanDay, clearActivePlanDay } from '../../../core/active-plan-day';
+import {
+  clearSessionClock,
+  elapsedFromSessionClock,
+  readSessionClock,
+  writeSessionClock,
+} from '../../../core/session-clock-store';
 import { SetNumberField } from './session-player/SetNumberField';
 import { SetOptionalNumberField } from './session-player/SetOptionalNumberField';
 import { ItemCountdownTimer, type ItemTimer } from './session-player/ItemCountdownTimer';
@@ -117,8 +126,16 @@ import {
   RestTimerStrip,
 } from './session-player/RestTimerViews';
 import { SessionMinutesField, SessionTimerButton } from './session-player/SessionClockViews';
-import { sessionElapsedSec, type RestClock, type SessionClock } from './session-player/clock';
+import {
+  formatClock,
+  restRemainingSec,
+  sessionElapsedSec,
+  type RestClock,
+  type SessionClock,
+} from './session-player/clock';
 import { pushWorkoutAndTrainingWidgets } from './session-player/widget-push';
+import { SetNoteField } from './session-player/SetNoteField';
+import { cancelLocalNotification, scheduleLocalNotificationAt } from '../../../core/native-bridge';
 
 // Фаза 3: карточки/кнопки/поля — из единого кита training-ui.
 const CARD = TRAIN_CARD;
@@ -130,6 +147,11 @@ const AUTOSAVE_FAIL_MESSAGE =
 /** Архив незавершённой тренировки не лёг: карточку/панель не убираем, живая копия — единственная. */
 const ARCHIVE_FAIL_MESSAGE =
   'Не удалось сохранить незавершённую тренировку в дневник: живая копия осталась в приложении — не закрывайте её. Попробуйте позже.';
+/** Id локального уведомления об окончании отдыха: по нему перезапись/отмена. */
+const REST_NOTIFICATION_ID = 8801;
+/** Тексты уведомления — одни и те же на старте отдыха, «+15» и возобновлении после паузы. */
+const REST_NOTIFICATION_TITLE = 'Отдых закончен';
+const REST_NOTIFICATION_BODY = 'Можно приступать к следующему подходу';
 
 // CSS анимация для таймера
 const timerAnimationStyle = `
@@ -315,6 +337,7 @@ const loadResumeDraft = (): ActiveSession | null => {
     if (isActiveSessionWorthSaving(s) || s.date === localIsoDate()) return s;
     clearActiveSession(s.sessionId);
     clearActivePlanDay(s.sessionId);
+    clearSessionClock(s.sessionId);
     return null;
   } catch {
     return null;
@@ -332,6 +355,8 @@ export type SessionSetValue = {
   rirMissing?: boolean;
   /** Оценка техники 3..5 (undefined — не оценено или снято). */
   techniqueScore?: number;
+  /** Заметка к подходу (до 200 символов). */
+  notes?: string;
 };
 
 /**
@@ -346,14 +371,12 @@ export function withoutSetNumber(session: WorkoutSession, exerciseIndex: number,
   const exercises = session.exercises.map((e, i) => {
     if (i !== exerciseIndex) return e;
     const sets = (e.sets || []).filter((st) => st.setNumber !== setNumber);
-    // Производные поля упражнения пересчитываем по остатку — иначе после правки
-    // веса вниз «лучший 1ПМ сессии» и объём оставались завышенными.
-    const best1RM = sets.reduce((m, st) => Math.max(m, st.weightKg * (1 + st.reps / 30)), 0);
-    const totalVolume = sets.reduce((s, st) => s + st.weightKg * st.reps, 0);
-    const avgRPE = sets.length ? Math.round((sets.reduce((s, st) => s + st.rpe, 0) / sets.length) * 10) / 10 : 0;
-    return { ...e, sets, best1RM: Math.round(best1RM * 10) / 10, totalVolume, avgRPE };
+    // Производные поля упражнения пересчитываем по остатку — теми же формулами,
+    // что `logSet`/`removeLastSet`: иначе после удаления подхода 1ПМ (Epley),
+    // avgRPE и prCount упражнения оставались от удалённого подхода.
+    return recomputeExerciseTotals({ ...e, sets });
   });
-  return { ...session, exercises };
+  return recomputeSessionTotals(session, exercises);
 }
 
 export interface SessionPlayerProps {
@@ -520,6 +543,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         rpe?: number | null;
         rir?: number | null;
         velocity?: number | null;
+        /** Заметка к подходу: набрана, но blur ещё не случился. */
+        notes?: string;
       }
     >
   >({});
@@ -551,6 +576,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   // Сколько длится текущий переход между упражнениями — для прогресс-бара.
   const [interExTotalSec, setInterExTotalSec] = useState<number>(120);
   const [interExTimerRunning, setInterExTimerRunning] = useState<boolean>(false);
+  // Остаток перехода между упражнениями на паузе: возобновляем с него, а не с нуля.
+  const [interExPausedSec, setInterExPausedSec] = useState<number>(0);
   const interExTimerRef = useRef<number | null>(null);
   // Причина пропуска разминки/заминки (устанавливается кнопкой «⏭ Пропустить»)
   const skipWarmupReasonRef = useRef<string | null>(null);
@@ -668,6 +695,9 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const [sessionClock, setSessionClock] = useState<SessionClock>({ baseSec: 0, runningSince: null });
   const sessionTimerRunning = sessionClock.runningSince !== null;
   const sessionTimerRef = useRef<number | null>(null);
+  // Явная пауза всей тренировки: часы сессии, отдых и переход между
+  // упражнениями стоят до «Продолжить». Время паузы не входит в длительность.
+  const [sessionPaused, setSessionPaused] = useState<boolean>(false);
   /** Пуск/пауза часов сессии — единственные переходы, меняющие state. */
   const setSessionTimerRunning = (running: boolean) => {
     setSessionClock((c) => {
@@ -679,6 +709,62 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       return { baseSec: sessionElapsedSec(c), runningSince: null };
     });
   };
+
+  /** Пауза тренировки: останавливаем все часы, сохраняя остатки отдыха/перехода. */
+  const pauseSession = () => {
+    if (phase !== 'main' || sessionPaused || !session) return;
+    hapticImpact('medium');
+    // Часы сессии фиксируют накопленное время: пауза не идёт в длительность.
+    setSessionTimerRunning(false);
+    // Отдых: остаток сохраняем, отсчёт останавливаем (endAt=0 + running=false).
+    if (timerRunning || restPausedSec > 0) {
+      const remaining = restRemainingSec(restClock);
+      setRestPausedSec(remaining);
+      setRestEndAt(0);
+      setTimerRunning(false);
+    }
+    // Переход между упражнениями: тот же принцип, остаток — в state паузы.
+    if (interExTimerRunning) {
+      setInterExPausedSec(Math.max(0, Math.ceil((interExEndAt - Date.now()) / 1000)));
+      setInterExTimerRunning(false);
+      setInterExEndAt(0);
+    }
+    // Уведомление об отдыхе на паузе не должно сработать.
+    void cancelLocalNotification(REST_NOTIFICATION_ID);
+    setSessionPaused(true);
+  };
+
+  /** Продолжить тренировку: часы и сохранённые остатки отдыха/перехода снова идут. */
+  const resumeSession = () => {
+    if (phase !== 'main' || !sessionPaused) return;
+    hapticImpact('light');
+    setSessionPaused(false);
+    setSessionTimerRunning(true);
+    if (timerExIdx >= 0 && restPausedSec > 0) {
+      const endAt = Date.now() + restPausedSec * 1000;
+      setRestEndAt(endAt);
+      setTimerRunning(true);
+      void scheduleLocalNotificationAt(REST_NOTIFICATION_ID, REST_NOTIFICATION_TITLE, REST_NOTIFICATION_BODY, endAt);
+    }
+    if (interExPausedSec > 0) {
+      setInterExEndAt(Date.now() + interExPausedSec * 1000);
+      setInterExTimerRunning(true);
+      setInterExPausedSec(0);
+    }
+  };
+  const toggleSessionPause = () => (sessionPaused ? resumeSession() : pauseSession());
+  // Часы/пауза переживают перезапуск: иначе Android, убивший WebView на паузе,
+  // при «Продолжить» считал время паузы тренировкой. Пишем только на переходах.
+  React.useEffect(() => {
+    if (phase !== 'main' || !session?.sessionId) return;
+    writeSessionClock({
+      sessionId: session.sessionId,
+      baseSec: sessionClock.baseSec,
+      runningSince: sessionClock.runningSince,
+      paused: sessionPaused,
+      date: session.date,
+    });
+  }, [phase, session?.sessionId, sessionClock, sessionPaused]);
   // Длительность для sRPE: пока не введена вручную — реальный таймер сессии.
   // Раньше всегда уходило 60 минут, и ACWR/нагрузка считались по выдуманной
   // длительности даже для 25-минутной тренировки. Значение фиксируется на
@@ -788,6 +874,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setTimerRunning(false);
     setRestEndAt(0);
     setRestPausedSec(0);
+    // Отдых завершён в приложении — запланированное уведомление больше не нужно.
+    void cancelLocalNotification(REST_NOTIFICATION_ID);
     if (timerSoundSettings.vibrate) hapticNotify('success');
     // Вибрация: паттерн зависит от типа таймера
     if (timerSoundSettings.vibrate && navigator.vibrate) {
@@ -913,23 +1001,34 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             setRestAddSec(0);
             const rest = circuitMode ? 0 : getSupersetRestTime();
             if (rest > 0) {
+              const endAt = Date.now() + rest * 1000;
               setTimerExIdx(ei);
               setRestTotalSec(rest);
               setRestPausedSec(rest);
-              setRestEndAt(Date.now() + rest * 1000);
+              setRestEndAt(endAt);
               setTimerRunning(true);
+              // Уведомление об окончании отдыха — в фоне (APK); web/TG — no-op.
+              void scheduleLocalNotificationAt(
+                REST_NOTIFICATION_ID,
+                REST_NOTIFICATION_TITLE,
+                REST_NOTIFICATION_BODY,
+                endAt,
+              );
             }
             return;
           }
         }
       }
       const rest = getRestTime(ei, si);
+      const endAt = Date.now() + rest * 1000;
       setTimerExIdx(ei);
       setRestAddSec(0);
       setRestTotalSec(rest);
       setRestPausedSec(rest);
-      setRestEndAt(Date.now() + rest * 1000);
+      setRestEndAt(endAt);
       setTimerRunning(true);
+      // Уведомление об окончании отдыха — в фоне (APK); web/TG — no-op.
+      void scheduleLocalNotificationAt(REST_NOTIFICATION_ID, REST_NOTIFICATION_TITLE, REST_NOTIFICATION_BODY, endAt);
       // Синхронизация виджета таймера на домашнем экране (APK) с отдыхом сессии.
       try {
         void widgetTimerCommand('preset', rest);
@@ -945,6 +1044,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setRestEndAt(0);
     setRestPausedSec(0);
     setTimerExIdx(-1);
+    // Пропущенный отдых не должен «догонять» уведомлением в фоне.
+    void cancelLocalNotification(REST_NOTIFICATION_ID);
   }, []);
 
   /** «+15с» из нижней панели: продлеваем конец/длительность без тика. */
@@ -952,22 +1053,29 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setRestAddSec((v) => v + 15);
     setRestTotalSec((v) => v + 15);
     if (timerRunning) {
-      setRestEndAt((v) => (v > 0 ? v + 15000 : Date.now() + 15000));
+      const endAt = (restEndAt > 0 ? restEndAt : Date.now()) + 15000;
+      setRestEndAt(endAt);
+      // Продлённый отдых должен закончиться тогда же, когда и таймер в приложении.
+      void scheduleLocalNotificationAt(REST_NOTIFICATION_ID, REST_NOTIFICATION_TITLE, REST_NOTIFICATION_BODY, endAt);
     } else {
       setRestPausedSec((v) => v + 15);
     }
-  }, [timerRunning]);
+  }, [timerRunning, restEndAt]);
 
   const startInterExTimer = useCallback((restSec: number = 120) => {
     const total = Math.max(1, Math.round(restSec));
     setInterExTotalSec(total);
     setInterExEndAt(Date.now() + total * 1000);
     setInterExTimerRunning(true);
+    // Новый переход отменяет сохранённый остаток старого (иначе resume после
+    // паузы вернул бы чужой отсчёт).
+    setInterExPausedSec(0);
   }, []);
 
   const skipInterExTimer = useCallback(() => {
     setInterExTimerRunning(false);
     setInterExEndAt(0);
+    setInterExPausedSec(0);
     if (interExTimerRef.current !== null) {
       window.clearTimeout(interExTimerRef.current);
       interExTimerRef.current = null;
@@ -1048,6 +1156,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setRestPausedSec(0);
     setRestTotalSec(0);
     setTimerExIdx(-1);
+    setSessionPaused(false);
+    setInterExPausedSec(0);
+    void cancelLocalNotification(REST_NOTIFICATION_ID);
+    // Часы здесь НЕ снимаем: `begin()` не архивирует живой черновик, и «Разминка»
+    // до старта не должна стирать паузу черновика, который потом продолжится.
+    // Новая сессия получит новый sessionId, и эффект перезапишет ключ.
     setWarmupDone({});
     setWarmupTimer(null);
     setCooldownDone({});
@@ -1184,7 +1298,10 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       return false;
     }
     // Архивированная сессия больше не живая: её день не должен достаться новой.
-    if (archived) clearActivePlanDay(archived.sessionId);
+    if (archived) {
+      clearActivePlanDay(archived.sessionId);
+      clearSessionClock(archived.sessionId);
+    }
     setActual({});
     setDraftsRef.current = {};
     setPrefill({});
@@ -1293,13 +1410,22 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     // реальное время сессии, а не зашитые 60 минут.
     const elapsedSecAtFinish = sessionElapsedSec(sessionClock);
     const timerMinutes = Math.max(1, Math.round(elapsedSecAtFinish / 60));
-    const effectiveSessionDur = durEditedRef.current ? sessionDur : timerMinutes;
+    // Тот же потолок, что у дневника: иначе sRPE получал неограниченные минуты,
+    // а запись — 360, и ACWR считался по «нагрузке» из будущего.
+    const effectiveSessionDur = Math.max(
+      1,
+      Math.min(durEditedRef.current ? sessionDur : timerMinutes, MAX_SESSION_DURATION_MIN),
+    );
     // Завершение гасит таймеры: иначе отдых/сессия тикают под «Итогом» и время
     // тренировки растёт уже после сохранения.
     try {
       setTimerRunning(false);
       setInterExTimerRunning(false);
       setSessionTimerRunning(false);
+      // Завершение снимает паузу: следующий экран не должен показывать баннер/ждать resume.
+      setSessionPaused(false);
+      setInterExPausedSec(0);
+      void cancelLocalNotification(REST_NOTIFICATION_ID);
       if (interExTimerRef.current !== null) {
         window.clearTimeout(interExTimerRef.current);
         interExTimerRef.current = null;
@@ -1319,6 +1445,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       // Только свою запись: в ключ мог лечь черновик другой сессии (вкладка/виджет).
       clearActiveSession(sess.sessionId);
       clearActivePlanDay(sess.sessionId);
+      clearSessionClock(sess.sessionId);
       try {
         localStorage.removeItem('he_workout_rest_timer_v1');
       } catch {
@@ -1345,6 +1472,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       // это не отказ хранилища: снимаем только свою живую копию, без «ошибки записи».
       clearActiveSession(sess.sessionId);
       clearActivePlanDay(sess.sessionId);
+      clearSessionClock(sess.sessionId);
       // Живой сессии больше нет — виджеты не должны висеть «● Идёт».
       pushWorkoutAndTrainingWidgets();
       setDone(null);
@@ -1393,6 +1521,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     // Свою живую копию: чужой черновик, легший в ключ за время записи, не трогаем.
     clearActiveSession(sess.sessionId);
     clearActivePlanDay(sess.sessionId);
+    clearSessionClock(sess.sessionId);
     try {
       localStorage.removeItem('he_workout_rest_timer_v1');
     } catch {
@@ -1517,6 +1646,11 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       else finish();
       return;
     }
+    // Выход без сохранения сессии: пауза/уведомление не должны переехать на следующий экран.
+    setSessionPaused(false);
+    setInterExPausedSec(0);
+    void cancelLocalNotification(REST_NOTIFICATION_ID);
+    clearSessionClock(liveSess?.sessionId);
     // Фиксируем факт заминки в дневник (he_cooldown_diary, одна запись на дату)
     if (cooldownBlocks.length > 0) {
       try {
@@ -1543,6 +1677,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     if (liveSess && !hasLiveSets) {
       clearActiveSession(liveSess.sessionId);
       clearActivePlanDay(liveSess.sessionId);
+      clearSessionClock(liveSess.sessionId);
       void import('../../native/widget-sync')
         .then((m) => m.pushWorkoutWidget())
         .catch(() => {
@@ -1598,6 +1733,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       if (stored) {
         clearActiveSession(stored.sessionId);
         clearActivePlanDay(stored.sessionId);
+        clearSessionClock(stored.sessionId);
       }
       setResumeFrom(null);
       return true;
@@ -1606,6 +1742,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     const archived = archiveActiveSession('Незавершённая тренировка: перенесена в дневник');
     if (archived) {
       clearActivePlanDay(archived.sessionId);
+      clearSessionClock(archived.sessionId);
       setResumeFrom(null);
       return true;
     }
@@ -1827,7 +1964,15 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
   const logOne = (
     ei: number,
     si: number,
-    ov?: { weight: number; reps: number; rpe?: number; rir?: number; tempo?: string; techniqueScore?: number },
+    ov?: {
+      weight: number;
+      reps: number;
+      rpe?: number;
+      rir?: number;
+      tempo?: string;
+      techniqueScore?: number;
+      notes?: string;
+    },
   ): boolean => {
     if (!session || !day || !Array.isArray(day.exercises)) return false;
     hapticImpact('light');
@@ -1916,6 +2061,14 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             : undefined;
     // В `actual` не наследуем плановый/прошлый RIR: иначе повторное «✓» прочитало бы
     // прескрипцию как измерение и записало RPE, которого пользователь не вводил.
+    // Заметка: набранное в поле (черновик) главнее; затем `actual`; последний
+    // фолбэк — заметка уже записанного сета с тем же номером (правка веса не
+    // должна стирать заметку, пришедшую с виджета).
+    const draftNote =
+      drafts && Object.prototype.hasOwnProperty.call(drafts, 'notes') ? (drafts.notes ?? '') : undefined;
+    const ovNote = ov && Object.prototype.hasOwnProperty.call(ov, 'notes') ? (ov.notes ?? '') : undefined;
+    const actualNote = typeof enteredVal?.notes === 'string' ? enteredVal.notes : undefined;
+    const notes = String(ovNote ?? draftNote ?? actualNote ?? existingSet?.notes ?? '').slice(0, 200);
     const a = {
       weight: a0.weight,
       reps: a0.reps,
@@ -1923,6 +2076,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       rir: enteredRir,
       tempo: a0.tempo,
       techniqueScore,
+      notes,
     };
     const previousBestWeight = getCachedProgressForExercise(ex.name)?.bestWeight || undefined;
     // Повторное «✓» по тому же сету = ПРАВКА подхода, а не второй подход:
@@ -1945,7 +2099,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
         // чтобы отчёты «план vs факт» считали потерю скорости ПО ФАКТУ. Набранное
         // до blur значение берём из черновика (иначе OK писал прошлый замер).
         velocityMs: draftVelocity ? (drafts!.velocity ?? undefined) : vel[keyFor(ei, si)],
-        notes: '',
+        notes,
         techniqueScore,
         plannedWeight: t.weight,
         plannedReps: t.reps,
@@ -1963,6 +2117,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     }
     delete setDraftsRef.current[keyFor(ei, si)];
     setLogError(null);
+    // Подход записали — тренировка продолжается: пауза не должна оставлять
+    // часы стоящими, пока в зале реально идёт работа.
+    if (sessionPaused) {
+      setSessionPaused(false);
+      setSessionTimerRunning(true);
+    }
     setSession(res.session);
     setActual((prev) => ({ ...prev, [keyFor(ei, si)]: a }));
     // Правка сохранена — подход снова сворачивается в одну строку.
@@ -1997,9 +2157,88 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     setDraftsRef.current[k] = d;
   };
 
+  /** Черновик заметки к подходу — только ref, без setState родителя. */
+  const setNoteDraft = (k: string, value: string) => {
+    const d = setDraftsRef.current[k] || {};
+    d.notes = String(value ?? '').slice(0, 200);
+    setDraftsRef.current[k] = d;
+  };
+
+  /**
+   * Удалить записанный подход из живой сессии.
+   *
+   * `logSet` append-only, поэтому удаление — это сборка сессии без сета с этим
+   * setNumber (`withoutSetNumber`) и немедленная запись: иначе следующий автосейв
+   * вернул бы удалённый подход из state. Знаменатель плана не уменьшаем —
+   * `plannedSetsTotal` остаётся планом дня, а не «сколько осталось».
+   */
+  const deleteSet = (ei: number, si: number) => {
+    const cur = liveSessionRef.current ?? session;
+    if (!cur || !day || !Array.isArray(day.exercises)) return;
+    const k = keyFor(ei, si);
+    hapticImpact('medium');
+    const next = withoutSetNumber(cur, ei, si + 1);
+    const dayPlanned = day.exercises.reduce(
+      (n, ex) => n + (Array.isArray(ex.targetSets) ? ex.targetSets.length : 0),
+      0,
+    );
+    let persisted = true;
+    try {
+      // allowEmpty: удалили последний подход — живая копия обязана остаться без него,
+      // а не хранить удалённый сет до ближайшего автосейва.
+      persisted = saveActiveSession(next, dayPlanned, { plannedTotalMax: true, allowEmpty: true });
+    } catch {
+      persisted = false;
+    }
+    liveSessionRef.current = next;
+    // Удаление не должно ждать 5-секундного троттлинга: виджет не имеет права
+    // показывать удалённый подход/объём до следующего синка.
+    widgetPushRef.current = 0;
+    setSession(next);
+    setActual((prev) => {
+      if (!(k in prev)) return prev;
+      const n = { ...prev };
+      delete n[k];
+      return n;
+    });
+    delete setDraftsRef.current[k];
+    setEditSet((prev) => {
+      if (!prev[k]) return prev;
+      const n = { ...prev };
+      delete n[k];
+      return n;
+    });
+    setOpenSet((prev) => {
+      if (!prev[k]) return prev;
+      const n = { ...prev };
+      delete n[k];
+      return n;
+    });
+    // Отказ прошлой записи этого сета больше не актуален.
+    setLogError((prev) => (prev?.key === k ? null : prev));
+    // Упражнение снова не «закрыто»: удалённый подход можно записать заново.
+    setExDone((prev) => {
+      if (!(String(ei) in prev)) return prev;
+      const n = { ...prev };
+      delete n[String(ei)];
+      return n;
+    });
+    const hasSets = next.exercises.some((ex) => (ex.sets || []).length > 0);
+    if (hasSets) {
+      if (persisted) setAutosaveError(null);
+      else if (!saveErrorRef.current) setAutosaveError(AUTOSAVE_FAIL_MESSAGE);
+    }
+  };
+
   /** Продолжить автосохранённую тренировку: восстанавливаем подходы и таймер. */
   const resumeSavedSession = (providedSaved: WorkoutSession) => {
     if (!day || !Array.isArray(day.exercises)) return;
+    // Минуты/RPE — про завершение ЭТОЙ сессии: иначе после «Новой тренировки»
+    // в Итоге следующее продолжение записывало вчерашние 60 мин и чужую оценку.
+    setSessionRPE(7);
+    setSessionDur(60);
+    durEditedRef.current = false;
+    srpeEditedRef.current = false;
     // Реле he-workout-widget-set принимается только в phase === 'main': в фазе ready
     // виджет пишет подход в localStorage сам. Снимок resumeFrom поэтому может быть
     // старее живой копии — перечитываем ключ, иначе пересборка ниже затрёт подход.
@@ -2129,7 +2368,29 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     } catch {
       /* startTime — сырая строка, не фатально */
     }
-    setSessionClock({ baseSec: resumeBaseSec, runningSince: Date.now() });
+    // Сохранённые часы важнее wall-clock: пауза не должна стать тренировкой.
+    // Ключ уже привязан к sessionId, а ночной простой отсекает сам
+    // `elapsedFromSessionClock` (отрезок с прошлого дня не начисляется), поэтому
+    // вчерашний черновик восстанавливает накопленный `baseSec`, а не 0.
+    const storedClock = readSessionClock(rebuiltSession.sessionId);
+    if (storedClock) {
+      setSessionPaused(storedClock.paused);
+      if (storedClock.paused) {
+        setSessionClock({ baseSec: storedClock.baseSec, runningSince: null });
+      } else if (storedClock.runningSince != null) {
+        setSessionClock({
+          baseSec: elapsedFromSessionClock(storedClock),
+          runningSince: Date.now(),
+        });
+      } else {
+        // `runningSince:null, paused:false` — пользователь сам остановил часы.
+        // При перезапуске они остаются стоять, а не начинают тикать заново.
+        setSessionClock({ baseSec: storedClock.baseSec, runningSince: null });
+      }
+    } else {
+      setSessionPaused(false);
+      setSessionClock({ baseSec: resumeBaseSec, runningSince: Date.now() });
+    }
     // Продолжение фиксирует день, на котором плеер реально работает: виджет
     // сопоставит его с этой же сессией по sessionId.
     writeActivePlanDay(rebuiltSession.sessionId, dayIdx, rebuiltSession.date);
@@ -2154,8 +2415,17 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           setRestAddSec(typeof t.restAddSec === 'number' ? t.restAddSec : 0);
           setTimerExIdx(typeof t.timerExIdx === 'number' ? t.timerExIdx : -1);
           if (t.running && remaining > 0) {
-            setRestEndAt(Date.now() + remaining * 1000);
+            const endAt = Date.now() + remaining * 1000;
+            setRestEndAt(endAt);
             setTimerRunning(true);
+            // Приложение убили посреди отдыха: 8801 сняли на finish/pause и не
+            // вернули. Без перестановки отдых закончится молча.
+            void scheduleLocalNotificationAt(
+              REST_NOTIFICATION_ID,
+              'Отдых закончен',
+              'Пора к следующему подходу',
+              endAt,
+            );
           } else {
             setRestEndAt(0);
             setTimerRunning(false);
@@ -2247,6 +2517,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
       setRestAddSec(0);
       setSessionTimerRunning(false);
       setSessionClock({ baseSec: 0, runningSince: null });
+      setSessionPaused(false);
+      setInterExPausedSec(0);
+      void cancelLocalNotification(REST_NOTIFICATION_ID);
+      // Только часы своей сессии: виджет мог завершить её и уже снял их, а чужие
+      // (вторая вкладка) трогать нельзя.
+      clearSessionClock(liveSessionRef.current?.sessionId);
       savedRef.current = false;
       try {
         setResumeFrom(loadResumeDraft());
@@ -2539,6 +2815,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           rir: enteredRir,
           rirMissing: !enteredRirKnown && enteredRpe <= 0,
           tempo: entered?.tempo ?? plannedTempo,
+          notes: String(draft?.notes ?? entered?.notes ?? '').slice(0, 200),
           techniqueScore:
             typeof entered?.techniqueScore === 'number' && entered.techniqueScore >= 3 && entered.techniqueScore <= 5
               ? entered.techniqueScore
@@ -2554,7 +2831,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
           rpe: measuredRpe,
           rir: measuredRir,
           rirMissing: a.rirMissing,
-          notes: '',
+          notes: a.notes,
           techniqueScore: a.techniqueScore,
           plannedWeight: t.weight,
           plannedReps: t.reps,
@@ -2850,6 +3127,57 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
             }}
           >
             Понятно
+          </button>
+        </div>
+      )}
+      {/* Явная пауза тренировки: баннер над всем экраном, чтобы остановленные
+          часы не выглядели «зависшим» приложением. */}
+      {phase === 'main' && session && sessionPaused && (
+        <div
+          data-session="session-paused"
+          role="status"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            marginBottom: 8,
+            padding: '10px 12px',
+            borderRadius: 10,
+            background: 'rgba(245,158,11,0.10)',
+            border: '1px solid rgba(245,158,11,0.38)',
+            color: '#fff',
+            fontSize: 12,
+            fontWeight: 700,
+          }}
+        >
+          <span style={{ fontSize: 16 }}>⏸</span>
+          <span style={{ flex: 1, lineHeight: 1.35 }}>
+            Тренировка на паузе
+            <span style={{ display: 'block', fontSize: 10, fontWeight: 500, opacity: 0.75 }}>
+              Часы остановлены, время паузы не входит в длительность
+              {restPausedSec > 0 && timerExIdx >= 0 ? ` · отдых ${formatClock(restPausedSec)}` : ''}
+              {interExPausedSec > 0 ? ` · переход ${formatClock(interExPausedSec)}` : ''}
+            </span>
+          </span>
+          <button
+            type="button"
+            data-act="session-resume"
+            onClick={resumeSession}
+            style={{
+              flexShrink: 0,
+              minHeight: 44,
+              minWidth: 44,
+              padding: '6px 12px',
+              borderRadius: 8,
+              border: '1px solid rgba(245,158,11,0.45)',
+              background: 'transparent',
+              color: '#f59e0b',
+              fontSize: 11,
+              fontWeight: 800,
+              cursor: 'pointer',
+            }}
+          >
+            ▶ Продолжить
           </button>
         </div>
       )}
@@ -4353,8 +4681,32 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                     </span>
                     <SessionTimerButton
                       clock={sessionClock}
-                      onToggle={() => setSessionTimerRunning(!sessionTimerRunning)}
+                      onToggle={() => (sessionPaused ? resumeSession() : setSessionTimerRunning(!sessionTimerRunning))}
                     />
+                    <button
+                      type="button"
+                      data-act="session-pause"
+                      aria-pressed={sessionPaused}
+                      aria-label={sessionPaused ? 'Продолжить тренировку' : 'Поставить тренировку на паузу'}
+                      onClick={toggleSessionPause}
+                      style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        minHeight: 44,
+                        minWidth: 44,
+                        padding: '6px 10px',
+                        borderRadius: 20,
+                        cursor: 'pointer',
+                        background: sessionPaused ? 'rgba(245,158,11,0.14)' : 'transparent',
+                        color: sessionPaused ? '#f59e0b' : '#fff',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        border: sessionPaused ? '1px solid rgba(245,158,11,0.45)' : '1px solid rgba(255,255,255,0.16)',
+                      }}
+                    >
+                      {sessionPaused ? '▶ Продолжить' : '⏸ Пауза'}
+                    </button>
                   </div>
                 </div>
                 <div
@@ -5175,6 +5527,12 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                 };
                 const plannedTempo = tempoText(t.tempo);
                 const logged = !!loggedSet[k];
+                // Заметка из уже записанного подхода: `actual` мог быть восстановлен
+                // без неё (виджет/продолжение), а показывать нужно то, что в дневнике.
+                const storedSet = logged
+                  ? (session?.exercises?.[ei]?.sets || []).find((st) => Number(st.setNumber) === si + 1)
+                  : undefined;
+                const setNote = String(a.notes ?? storedSet?.notes ?? '').trim();
                 // RIR, пришедший с виджета нулём без метки, — не «до отказа»: печатаем «нет данных».
                 const rirText = a.rirMissing === true ? ' · RIR —' : a.rir != null ? ` · RIR ${a.rir}` : '';
                 // Текущий подход — первый незаписанный (или раскрытый пользователем);
@@ -5206,7 +5564,39 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                         {a.weight} кг × {a.reps}
                         {rirText}
                         {a.rpe ? ` · RPE ${a.rpe}` : ''}
+                        {setNote && (
+                          <span
+                            data-pl="set-note"
+                            style={{ display: 'block', color: '#fbbf24', fontSize: 10, lineHeight: 1.35 }}
+                          >
+                            📝 {setNote}
+                          </span>
+                        )}
                       </span>
+                      <button
+                        type="button"
+                        data-act="delete-set"
+                        aria-label={`Удалить подход ${si + 1}`}
+                        title={`Удалить подход ${si + 1}`}
+                        onClick={() => deleteSet(ei, si)}
+                        style={{
+                          width: 44,
+                          height: 44,
+                          flexShrink: 0,
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          borderRadius: 8,
+                          border: '1px solid rgba(248,113,113,0.28)',
+                          background: 'rgba(248,113,113,0.08)',
+                          color: '#f87171',
+                          fontSize: 15,
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                        }}
+                      >
+                        🗑
+                      </button>
                       <button
                         type="button"
                         data-act="edit-set"
@@ -5805,6 +6195,18 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                           </div>
                         </>
                       )}
+                      {/* Заметка к подходу: пишется в дневник вместе с сетом; при
+                          правке веса не стирается (фолбэк на заметку записи). */}
+                      <div data-pl="set-note-field" style={{ width: '100%', marginTop: 2 }}>
+                        <SetNoteField
+                          value={a.notes ?? storedSet?.notes ?? ''}
+                          onDraft={(v) => setNoteDraft(k, v)}
+                          onCommit={(v) => setActual((p) => ({ ...p, [k]: { ...a, notes: v } }))}
+                          ariaLabel="заметка к подходу"
+                          placeholder="Заметка к подходу (до 200 символов)"
+                          style={{ ...IN, width: '100%', fontSize: 11, padding: '8px 10px', minHeight: 44 }}
+                        />
+                      </div>
                     </div>
 
                     {(() => {
@@ -7612,6 +8014,7 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
               if (finishedId) {
                 clearActiveSession(finishedId);
                 clearActivePlanDay(finishedId);
+                clearSessionClock(finishedId);
               }
               setPhase('ready');
             }}

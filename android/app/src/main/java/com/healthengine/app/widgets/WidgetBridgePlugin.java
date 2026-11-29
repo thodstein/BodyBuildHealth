@@ -547,6 +547,33 @@ public class WidgetBridgePlugin extends Plugin {
         }
     }
 
+    /**
+     * Подтвердить применённые элементы очереди «Проведения»: снимает только
+     * перечисленные id. Очередь питания не трогает — её дрень по-прежнему
+     * очищает хранилище сам.
+     */
+    @PluginMethod
+    public void ackWorkoutQueue(PluginCall call) {
+        try {
+            Context ctx = getContext();
+            JSArray raw = call.getArray("ids");
+            List<String> ids = new ArrayList<>();
+            if (raw != null) {
+                for (int i = 0; i < raw.length(); i++) {
+                    String id = raw.optString(i, "");
+                    if (id != null && !id.isEmpty()) ids.add(id);
+                }
+            }
+            JSONArray rest = WidgetStore.ackWorkoutQueue(ctx, ids.toArray(new String[0]));
+            JSObject ret = new JSObject();
+            ret.put("ok", true);
+            ret.put("queue", rest.length());
+            call.resolve(ret);
+        } catch (Exception e) {
+            call.reject("ackWorkoutQueue failed");
+        }
+    }
+
     @PluginMethod
     public void queueSize(PluginCall call) {
         try {

@@ -63,6 +63,16 @@
             android:theme="@style/WidgetQuickAddTheme"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Подтверждение «✓ Завершить» на виджете «Проведение»: тот же тёмный
+             диалог, что у редактора, но без WebView и без ввода с клавиатуры. -->
+        <activity
+            android:name=".widgets.WidgetFinishConfirmActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:launchMode="singleTop"
+            android:theme="@style/WidgetQuickAddTheme" />
+
         <!-- TOP: Quick Settings Tile «Вода +250» (шторка, без открытия приложения) -->
         <service
             android:name=".WaterTileService"
@@ -105,6 +115,8 @@
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
                 <action android:name="com.healthengine.app.action.WIDGET_WORKOUT_START" />
                 <action android:name="com.healthengine.app.action.WIDGET_WORKOUT_FINISH" />
+                <!-- One-shot будильник на локальную полночь: перерисовать «сегодня». -->
+                <action android:name="com.healthengine.app.action.WIDGET_WORKOUT_MIDNIGHT" />
             </intent-filter>
             <meta-data
                 android:name="android.appwidget.provider"

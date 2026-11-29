@@ -24,11 +24,23 @@ import {
 } from '../../../../engines/workout-logger.engine';
 import { ACTIVE_PLAN_DAY_KEY, readActivePlanDay } from '../../../../core/active-plan-day';
 import * as widgetSync from '../../../native/widget-sync';
+import * as nativeBridge from '../../../../core/native-bridge';
 
 vi.mock('../../../native/widget-sync', () => ({
   pushWorkoutWidget: vi.fn(),
   pushTrainingWidget: vi.fn(),
 }));
+
+// Уведомление об отдыхе: тест проверяет только контракт вызова (id/тексты),
+// системный планировщик в jsdom не нужен.
+vi.mock('../../../../core/native-bridge', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../../../core/native-bridge')>();
+  return {
+    ...actual,
+    scheduleLocalNotificationAt: vi.fn(async () => true),
+    cancelLocalNotification: vi.fn(async () => true),
+  };
+});
 
 const btn = (root: ParentNode, text: string) =>
   Array.from(root.querySelectorAll('button')).find((b) => (b.textContent || '').includes(text)) as
@@ -516,6 +528,235 @@ describe('SessionPlayer — фокус упражнения из нативно�
     await vi.waitFor(() => expect(sessionStorage.getItem('he:focus-exercise')).toBeNull());
     // Второе упражнение осталось свёрнутым — открыт только текущий первый сет.
     expect(container.querySelectorAll('[data-pl="ex-summary"]')).toHaveLength(1);
+    unmount();
+  });
+});
+
+describe('SessionPlayer — пауза тренировки', () => {
+  it('кнопка паузы останавливает часы и показывает баннер, resume продолжает', async () => {
+    vi.useFakeTimers();
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+
+    await act(async () => {
+      vi.advanceTimersByTime(65000);
+    });
+    expect(container.querySelector('[data-act="session-timer"]')?.textContent).toContain('01:05');
+
+    const pause = container.querySelector('[data-act="session-pause"]') as HTMLElement;
+    expect(pause).not.toBeNull();
+    fireEvent.click(pause);
+    expect(container.textContent).toContain('Тренировка на паузе');
+    expect(pause.getAttribute('aria-pressed')).toBe('true');
+
+    // Пауза не идёт в длительность: часы стоят, пока идёт время.
+    await act(async () => {
+      vi.advanceTimersByTime(30000);
+    });
+    expect(container.querySelector('[data-act="session-timer"]')?.textContent).toContain('01:05');
+
+    fireEvent.click(container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    expect(container.textContent).not.toContain('Тренировка на паузе');
+
+    await act(async () => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(container.querySelector('[data-act="session-timer"]')?.textContent).toContain('01:10');
+    unmount();
+  });
+
+  it('пауза пишется в часы сессии и переживает перезапуск', async () => {
+    vi.useFakeTimers();
+    const first = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(first.container);
+    await act(async () => {
+      vi.advanceTimersByTime(65000);
+    });
+
+    fireEvent.click(first.container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    const paused = JSON.parse(localStorage.getItem('he_workout_clock_v1') || 'null');
+    expect(paused).toMatchObject({ paused: true, runningSince: null });
+    // База — прожитые 65 с, а не 0: после reopen длительность не начинается заново.
+    expect(paused.baseSec).toBeGreaterThanOrEqual(64);
+    expect(paused.baseSec).toBeLessThanOrEqual(66);
+
+    // «Android убил WebView»: экран размонтирован, живая сессия и часы остались.
+    first.unmount();
+    const second = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    fireEvent.click(second.container.querySelector('[data-act="resume-go"]') as HTMLElement);
+    // Восстановленная пауза: баннер и те же 01:05, а не wall-clock с паузой.
+    expect(second.container.textContent).toContain('Тренировка на паузе');
+    expect(second.container.querySelector('[data-act="session-timer"]')?.textContent).toContain('01:05');
+
+    fireEvent.click(second.container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    const resumed = JSON.parse(localStorage.getItem('he_workout_clock_v1') || 'null');
+    expect(resumed.paused).toBe(false);
+    expect(resumed.runningSince).toBeTypeOf('number');
+    second.unmount();
+  });
+});
+
+describe('SessionPlayer — удаление подхода', () => {
+  it('удаляет ровно выбранный подход, план дня не уменьшается', () => {
+    const { container, unmount } = render(<SessionPlayer days={[plannedDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    fireEvent.click(btn(container, 'OK')!);
+
+    let active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets?.map((s: { setNumber: number }) => s.setNumber)).toEqual([1, 2]);
+    const plannedBefore = active?.plannedSetsTotal;
+
+    const deletes = container.querySelectorAll('[data-act="delete-set"]');
+    expect(deletes).toHaveLength(2);
+    expect((deletes[0] as HTMLElement).getAttribute('aria-label')).toBe('Удалить подход 1');
+
+    fireEvent.click(deletes[0] as HTMLElement);
+    active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets?.map((s: { setNumber: number }) => s.setNumber)).toEqual([2]);
+    expect(active?.exercises?.[0]?.sets?.[0]?.weightKg).toBe(82.5);
+    expect(active?.plannedSetsTotal).toBe(plannedBefore);
+    // Агрегаты сессии пересчитаны, иначе дневник/виджет хранят удалённый объём.
+    expect(active?.totalSets).toBe(1);
+    expect(active?.totalVolume).toBe(82.5 * 8);
+    // Агрегаты упражнения пересчитаны движком (Epley): 82.5×8 → e1RM 105.
+    expect(active?.exercises?.[0]?.totalSets).toBe(1);
+    expect(active?.exercises?.[0]?.totalReps).toBe(8);
+    expect(active?.exercises?.[0]?.best1RM).toBe(105);
+    expect(container.textContent).toContain('✓ 2');
+
+    // Удалили и второй — в живой сессии не осталось ни одного подхода.
+    fireEvent.click(container.querySelector('[data-act="delete-set"]') as HTMLElement);
+    active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets || []).toHaveLength(0);
+    expect(active?.totalSets).toBe(0);
+    expect(active?.totalVolume).toBe(0);
+    unmount();
+  });
+});
+
+describe('SessionPlayer — заметка к подходу', () => {
+  it('заметка пишется в живой дневник и переживает правку веса', () => {
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+
+    const note = container.querySelector('input[aria-label="заметка к подходу"]') as HTMLInputElement;
+    expect(note).not.toBeNull();
+    fireEvent.change(note, { target: { value: 'локти ближе к корпусу' } });
+    fireEvent.click(btn(container, 'OK')!);
+
+    let active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets?.[0]?.notes).toBe('локти ближе к корпусу');
+    expect(container.textContent).toContain('локти ближе к корпусу');
+
+    fireEvent.click(container.querySelector('[data-act="edit-set"]') as HTMLElement);
+    fireEvent.change(container.querySelector('input[aria-label="вес"]') as HTMLInputElement, {
+      target: { value: '85' },
+    });
+    fireEvent.click(container.querySelector('[data-act="log-set"]') as HTMLElement);
+
+    active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets?.[0]?.weightKg).toBe(85);
+    expect(active?.exercises?.[0]?.sets?.[0]?.notes).toBe('локти ближе к корпусу');
+    unmount();
+  });
+
+  it('заметка из нативного виджета не стирается правкой веса', () => {
+    const day = singleSetDay();
+    const { container, unmount } = render(<SessionPlayer days={[day]} weekNumber={1} focus="PL" />);
+    startMain(container);
+
+    act(() => {
+      window.dispatchEvent(
+        new CustomEvent('he-workout-widget-set', {
+          detail: {
+            exerciseName: day.exercises[0].name,
+            weight: 80,
+            reps: 8,
+            rir: 2,
+            notes: 'пояс потуже',
+            handled: false,
+          },
+        }),
+      );
+    });
+    expect(JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null')?.exercises?.[0]?.sets?.[0]?.notes).toBe(
+      'пояс потуже',
+    );
+
+    fireEvent.click(container.querySelector('[data-act="edit-set"]') as HTMLElement);
+    fireEvent.change(container.querySelector('input[aria-label="вес"]') as HTMLInputElement, {
+      target: { value: '85' },
+    });
+    fireEvent.click(container.querySelector('[data-act="log-set"]') as HTMLElement);
+
+    const active = JSON.parse(localStorage.getItem('he_workout_active_v1') || 'null');
+    expect(active?.exercises?.[0]?.sets?.[0]?.weightKg).toBe(85);
+    expect(active?.exercises?.[0]?.sets?.[0]?.notes).toBe('пояс потуже');
+    unmount();
+  });
+});
+
+describe('SessionPlayer — уведомление об окончании отдыха', () => {
+  it('старт отдыха ставит уведомление 8801, пропуск отдыха его снимает', async () => {
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+
+    await vi.waitFor(() => {
+      expect(nativeBridge.scheduleLocalNotificationAt).toHaveBeenCalledWith(
+        8801,
+        'Отдых закончен',
+        'Можно приступать к следующему подходу',
+        expect.any(Number),
+      );
+    });
+    const firstAt = vi.mocked(nativeBridge.scheduleLocalNotificationAt).mock.calls.at(-1)?.[3] as number;
+
+    // «+15» переставляет уведомление вперёд, а не оставляет прежний сигнал.
+    fireEvent.click(container.querySelector('button[aria-label="Плюс 15 секунд отдыха"]') as HTMLElement);
+    await vi.waitFor(() => {
+      const last = vi.mocked(nativeBridge.scheduleLocalNotificationAt).mock.calls.at(-1);
+      expect(last?.[0]).toBe(8801);
+      expect(Number(last?.[3])).toBeGreaterThan(firstAt);
+    });
+
+    fireEvent.click(btn(container, 'Пропустить')!);
+    await vi.waitFor(() => {
+      expect(nativeBridge.cancelLocalNotification).toHaveBeenCalledWith(8801);
+    });
+    unmount();
+  });
+
+  it('пауза снимает уведомление отдыха, resume ставит его заново', async () => {
+    const { container, unmount } = render(<SessionPlayer days={[singleSetDay()]} weekNumber={1} focus="PL" />);
+    startMain(container);
+    fireEvent.click(btn(container, 'OK')!);
+    await vi.waitFor(() => {
+      expect(nativeBridge.scheduleLocalNotificationAt).toHaveBeenCalledWith(
+        8801,
+        'Отдых закончен',
+        'Можно приступать к следующему подходу',
+        expect.any(Number),
+      );
+    });
+
+    vi.mocked(nativeBridge.cancelLocalNotification).mockClear();
+    fireEvent.click(container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    await vi.waitFor(() => {
+      expect(nativeBridge.cancelLocalNotification).toHaveBeenCalledWith(8801);
+    });
+
+    vi.mocked(nativeBridge.scheduleLocalNotificationAt).mockClear();
+    fireEvent.click(container.querySelector('[data-act="session-pause"]') as HTMLElement);
+    await vi.waitFor(() => {
+      expect(nativeBridge.scheduleLocalNotificationAt).toHaveBeenCalledWith(
+        8801,
+        'Отдых закончен',
+        'Можно приступать к следующему подходу',
+        expect.any(Number),
+      );
+    });
     unmount();
   });
 });

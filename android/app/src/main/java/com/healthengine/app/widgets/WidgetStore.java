@@ -6,16 +6,28 @@ import android.content.SharedPreferences;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import java.util.HashSet;
+import java.util.Set;
+import java.util.UUID;
+
 /**
  * WidgetStore — SharedPreferences-хранилище данных для homescreen-виджетов APK.
  *
  * Почему не localStorage WebView: виджеты (AppWidgetProvider) живут вне WebView
  * и не видят его localStorage. JS-мост (WidgetBridgePlugin) пишет сюда снапшоты,
- * провайдеры виджетов только читают. Максимум 50 записей в очереди питания.
+ * провайдеры виджетов только читают. Очередь питания — до 50 записей, очередь
+ * «Проведения» — до 200 (живёт до ACK от JS).
  */
 public final class WidgetStore {
 
     public static final String PREFS = "he_widgets";
+
+    /**
+     * Один лок на все read-modify-write операции очередей. Виджет пишет с main
+     * thread (`onReceive`), а дрена/ack идут на HandlerThread плагина Capacitor:
+     * без лока ack мог перезаписать только что добавленный подход.
+     */
+    private static final Object QUEUE_LOCK = new Object();
 
     public static final String KEY_TRAINING = "training_json";
     public static final String KEY_COMPLIANCE = "compliance_json";
@@ -110,20 +122,31 @@ public final class WidgetStore {
     }
 
     private static int pushToQueue(Context ctx, String key, JSONObject item) {
-        JSONArray arr = readQueue(ctx, key);
-        arr.put(item);
-        while (arr.length() > 50) arr.remove(0);
-        prefs(ctx).edit().putString(key, arr.toString()).apply();
-        return arr.length();
+        return pushToQueue(ctx, key, item, 50);
+    }
+
+    private static int pushToQueue(Context ctx, String key, JSONObject item, int cap) {
+        synchronized (QUEUE_LOCK) {
+            JSONArray arr = readQueue(ctx, key);
+            arr.put(item);
+            while (arr.length() > cap) arr.remove(0);
+            // commit(), не apply(): hard kill сразу после тапа «＋» не должен терять
+            // элемент, который виджет уже показал как записанный. Очередь тренировки
+            // живёт до ack, поэтому её потолок выше (50 терял самый старый подход).
+            prefs(ctx).edit().putString(key, arr.toString()).commit();
+            return arr.length();
+        }
     }
 
     private static JSONArray takeQueue(Context ctx, String key) {
-        JSONArray arr = readQueue(ctx, key);
-        // commit(), не apply(): очередь должна исчезнуть с диска ДО возврата в JS.
-        // Иначе kill процесса между drain и записью в localStorage вернёт те же
-        // set_add повторно и задвоит подходы/тоннаж.
-        prefs(ctx).edit().remove(key).commit();
-        return arr;
+        synchronized (QUEUE_LOCK) {
+            JSONArray arr = readQueue(ctx, key);
+            // commit(), не apply(): очередь питания должна исчезнуть с диска ДО возврата
+            // в JS. Иначе kill процесса между drain и записью в localStorage вернёт те
+            // же воду/еду повторно и задвоит записи дневника.
+            prefs(ctx).edit().remove(key).commit();
+            return arr;
+        }
     }
 
     /** Очередь быстрого добавления (вода/еда из виджета без открытия приложения). */
@@ -151,12 +174,73 @@ public final class WidgetStore {
     }
 
     public static int enqueueWorkout(Context ctx, JSONObject item) {
-        return pushToQueue(ctx, KEY_WORKOUT_QUEUE, item);
+        // Стабильный id: JS подтверждает конкретные элементы после применения,
+        // поэтому drain может быть read-only, а повторный drain — безопасным.
+        try {
+            if (item.optString("id", "").isEmpty()) {
+                item.put("id", UUID.randomUUID().toString());
+            }
+        } catch (Exception ignored) {
+            // Без id элемент всё равно попадёт в очередь; JS применит его, но не сможет ack.
+        }
+        return pushToQueue(ctx, KEY_WORKOUT_QUEUE, item, 200);
     }
 
-    /** Забрать очередь тренировки и очистить (JS при старте/возврате из фона). */
+    /**
+     * Прочитать очередь тренировки БЕЗ удаления: JS сначала применяет элементы,
+     * потом подтверждает их id через {@link #ackWorkoutQueue}. Kill между drain и
+     * записью в localStorage больше не теряет подход — элемент ждёт в очереди.
+     */
     public static JSONArray drainWorkoutQueue(Context ctx) {
-        return takeQueue(ctx, KEY_WORKOUT_QUEUE);
+        synchronized (QUEUE_LOCK) {
+            JSONArray arr = readQueue(ctx, KEY_WORKOUT_QUEUE);
+            // Очередь старой сборки/элементы без id: выдаём стабильный id при первом
+            // чтении и сохраняем, иначе их нельзя подтвердить и они применятся повторно.
+            boolean changed = false;
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item == null) continue;
+                if (item.optString("id", "").isEmpty()) {
+                    try {
+                        item.put("id", UUID.randomUUID().toString());
+                        arr.put(i, item);
+                        changed = true;
+                    } catch (Exception ignored) {}
+                }
+            }
+            if (changed) prefs(ctx).edit().putString(KEY_WORKOUT_QUEUE, arr.toString()).commit();
+            return arr;
+        }
+    }
+
+    /**
+     * Подтвердить применённые элементы очереди тренировки: снимает только
+     * элементы с перечисленными id, остальные оставляет. Возвращает остаток.
+     *
+     * Элементы без id (очередь старой сборки) не удаляем: подтвердить их нечем,
+     * а снять необработанное — значит потерять подход.
+     */
+    public static JSONArray ackWorkoutQueue(Context ctx, String[] ids) {
+        synchronized (QUEUE_LOCK) {
+            JSONArray arr = readQueue(ctx, KEY_WORKOUT_QUEUE);
+            if (ids == null || ids.length == 0) return arr;
+            Set<String> ack = new HashSet<>();
+            for (String id : ids) {
+                if (id != null && !id.isEmpty()) ack.add(id);
+            }
+            if (ack.isEmpty()) return arr;
+            JSONArray rest = new JSONArray();
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject item = arr.optJSONObject(i);
+                if (item == null) continue;
+                String id = item.optString("id", "");
+                if (id.isEmpty() || !ack.contains(id)) rest.put(item);
+            }
+            // commit(): подтверждённое должно исчезнуть с диска до ответа JS. Если
+            // процесс убьют после применения, JS-дедуп по id не задвоит подход.
+            prefs(ctx).edit().putString(KEY_WORKOUT_QUEUE, rest.toString()).commit();
+            return rest;
+        }
     }
 
     public static int workoutQueueSize(Context ctx) {

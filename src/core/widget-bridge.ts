@@ -389,10 +389,17 @@ interface WidgetBridgeNative {
   drainQueue(): Promise<{ items: string; count: number }>;
   /**
    * Очередь подходов/тренировок отдельно от питания: «＋» на виджете не должен
-   * ждать дрена дневника. Старые сборки APK метода не имеют — вызывающий
-   * обязан пережить отказ и продолжить с очередью питания.
+   * ждать дрена дневника. Новая сборка APK читает её БЕЗ удаления — после
+   * применения JS подтверждает элементы через `ackWorkoutQueue`. Старые сборки
+   * снимают очередь на drain; вызывающий обязан пережить отказ и продолжить с
+   * очередью питания.
    */
   drainWorkoutQueue(): Promise<{ items: string; count: number }>;
+  /**
+   * Подтвердить применённые элементы workout-очереди: native снимает только
+   * перечисленные id, очередь питания не трогает. На старых сборках метода нет.
+   */
+  ackWorkoutQueue(o: { ids: string[] }): Promise<{ ok: boolean; queue: number }>;
   queueSize(): Promise<{ queue: number }>;
   timerCommand(o: { action: string; seconds: number }): Promise<TimerState>;
   getTimerState(): Promise<TimerState>;
@@ -978,8 +985,9 @@ export async function queueWidgetSize(): Promise<number> {
 }
 
 /**
- * Забрать очередь (виджет -> дневники). Возвращает элементы и очищает хранилище.
- * Вызывать при старте приложения и при возврате из фона.
+ * Забрать очередь (виджет -> дневники). Очередь питания снимается на drain
+ * (нативный или localStorage-фолбэк), а workout-очередь новая сборка APK читает
+ * без удаления — её элементы снимаются `ackWorkoutQueue` после применения.
  *
  * Питание и тренировка живут в ДВУХ нативных очередях: подходы не должны ждать
  * дрена дневника. Каждую забираем независимо — отказ/старая сборка без
@@ -1014,6 +1022,28 @@ export async function drainWidgetQueue(): Promise<QueuedItem[]> {
   // Подходы в конец: вода/еда применяются первыми, как и раньше, а `set_add`
   // находит уже актуальную живую сессию.
   return [...nutrition, ...workout];
+}
+
+/**
+ * Подтвердить применённые элементы workout-очереди по id (новая сборка APK).
+ * Вне native, на старой сборке или при сбое — безопасный no-op: там очередь
+ * снималась на drain, и подтверждать нечего. Никогда не бросает наружу.
+ */
+export async function ackWorkoutQueue(ids: string[]): Promise<{ ok: boolean; queue: number }> {
+  const clean = Array.isArray(ids)
+    ? ids.filter((id): id is string => typeof id === 'string' && id.trim().length > 0)
+    : [];
+  const p = plugin();
+  if (!p || typeof p.ackWorkoutQueue !== 'function') return { ok: false, queue: 0 };
+  try {
+    const r = await p.ackWorkoutQueue({ ids: clean });
+    return {
+      ok: r?.ok === true,
+      queue: Math.max(0, Math.round(Number(r?.queue) || 0)),
+    };
+  } catch {
+    return { ok: false, queue: 0 };
+  }
 }
 
 /* ---------------- timer ---------------- */
