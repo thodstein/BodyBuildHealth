@@ -17,12 +17,34 @@ export function addDaysIso(iso: string | null | undefined, days: number): string
   return localIsoDate(d);
 }
 
-/** Дата сессии: понедельник недели 1 + (week-1)*7 + (day-1). */
-export function sessionDateFor(startDate: string | null | undefined, week: number, day: number): string | null {
+/** Учебные дни недели для N сессий (0 = понедельник). */
+export const TRAINING_DAY_OFFSETS: Record<number, number[]> = {
+  2: [0, 3],
+  3: [0, 2, 4],
+  4: [0, 1, 3, 5],
+  5: [0, 1, 2, 4, 5],
+  6: [0, 1, 2, 3, 4, 5],
+};
+
+/**
+ * Дата сессии: понедельник недели 1 + (week-1)*7 + день.
+ * Если задан sessionsPerWeek, день раскладывается по учебным дням
+ * (2: Пн/Чт, 3: Пн/Ср/Пт, 4: Пн/Вт/Чт/Сб, 5: Пн-Ср/Пт-Сб, 6: Пн-Сб),
+ * а не подряд. Без него сохраняется прежнее поведение (day-1).
+ */
+export function sessionDateFor(
+  startDate: string | null | undefined,
+  week: number,
+  day: number,
+  sessionsPerWeek?: number | null,
+): string | null {
   if (!startDate) return null;
   const w = Math.max(1, Math.round(Number(week) || 1));
   const d = Math.max(1, Math.round(Number(day) || 1));
-  return addDaysIso(startDate, (w - 1) * 7 + (d - 1));
+  const n = Number(sessionsPerWeek);
+  const offsets = Number.isInteger(n) ? TRAINING_DAY_OFFSETS[n] : undefined;
+  const dayOffset = offsets && offsets.length ? offsets[(d - 1) % offsets.length] : d - 1;
+  return addDaysIso(startDate, (w - 1) * 7 + dayOffset);
 }
 
 /** Дней до старта (положительно = до старта, отрицательно = после). */

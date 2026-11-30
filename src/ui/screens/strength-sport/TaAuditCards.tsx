@@ -6,6 +6,7 @@
 import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3 } from './StrengthUI';
+import { buildMeetDayPlan } from '../../../engines/strength-sport/strength-sport-ta-meet-day.engine';
 
 type Props = { plan: StrengthSportPlan | null };
 
@@ -15,11 +16,16 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   if (!plan) return null;
   const ratios = plan.ratioWarnings || [];
   const volume = plan.volumeAudit;
+  const inol = plan.inolAudit;
   const forecast = plan.forecast;
   const readiness = plan.readiness;
   const masters = plan.masters;
   const female = plan.female;
   const mock = plan.mockMeet;
+  const meet = plan.wlMeetPlan;
+  const meetDay = meet
+    ? buildMeetDayPlan({ snatchOpener: meet.snatch.opener, cleanJerkOpener: meet.cleanJerk.opener })
+    : null;
   const auto = plan.autoregulation;
 
   return (
@@ -82,6 +88,30 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             ))}
           </div>
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 6 }}>{volume.note}</div>
+        </SectionCard>
+      )}
+
+      {inol && inol.weeks.length > 0 && (
+        <SectionCard
+          icon="🧮"
+          title="INOL: нагрузка классики"
+          subtitle="Comp = рывок + толчок, STR отдельно"
+          collapsible
+          defaultOpen={false}
+          summary={`Comp ${inol.weeks.reduce((a, w) => a + w.compInol, 0).toFixed(1)} · high ${inol.weeks.filter((w) => w.status === 'high').map((w) => w.week).join(',') || '—'}`}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11 }}>
+            {inol.weeks.map((w) => (
+              <div key={w.week} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.status === 'high' ? '#ff9f0a' : '#fff' }}>
+                <b style={{ minWidth: 36 }}>Н{w.week}</b>
+                <span>{w.phase}</span>
+                <span>Comp {w.compInol}</span>
+                <span>{w.target ? `цель ${w.target[0]}–${w.target[1]}` : 'цель —'}</span>
+                <Badge color={w.status === 'high' ? '#ff9f0a' : w.status === 'low' ? '#7dd3fc' : '#30d158'}>{w.status}</Badge>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 6 }}>{inol.note}</div>
         </SectionCard>
       )}
 
@@ -212,6 +242,35 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{mock.note}</div>
         </SectionCard>
       )}
+      {meet && meetDay && (
+        <SectionCard
+          icon="⏱️"
+          title="Соревновательный день"
+          subtitle="Разминка до opener, окно попытки"
+          collapsible
+          defaultOpen={false}
+          summary={`рывок ${meet.snatch.opener} · толчок ${meet.cleanJerk.opener}`}
+        >
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6, fontSize: 11 }}>
+            {[
+              { label: 'Рывок', opener: meet.snatch.opener, steps: meetDay.snatch },
+              { label: 'Толчок', opener: meet.cleanJerk.opener, steps: meetDay.cleanJerk },
+            ].map((b) => (
+              <div key={b.label}>
+                <b>{b.label}</b> opener {b.opener} кг
+                <div style={{ color: TEXT_3, marginTop: 2 }}>
+                  {b.steps.map((s) => `-${s.minutesBefore}м ${s.weight != null ? `${s.weight}кг×${s.reps ?? 1}` : s.activity}`).join(' · ')}
+                </div>
+              </div>
+            ))}
+            <div style={{ color: TEXT_3 }}>
+              Окно попытки: {meetDay.attemptWindowMin ?? '—'} мин (оценка) · два подряд — 2 мин.
+            </div>
+            <div style={{ fontSize: 10, color: TEXT_3 }}>{meetDay.notes.join(' ')}</div>
+          </div>
+        </SectionCard>
+      )}
+
     </div>
   );
 };

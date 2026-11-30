@@ -2,7 +2,7 @@
  * strength-sport-mobility.ts — изолированная мобильность (не трогает bb-mobility).
  */
 const RESTRICTED: Record<string, string[]> = {
-  shoulder: ['snatch','hang_snatch','power_snatch','high_hang_snatch','deficit_snatch','block_snatch','pause_snatch','snatch_balance','overhead_squat_v2','log_press','axle_press','push_jerk','split_jerk','pause_jerk','behind_neck_jerk','push_press','circus_db_press','keg_toss','viking_press','conan_wheel'],
+  shoulder: ['snatch','hang_snatch','power_snatch','high_hang_snatch','deficit_snatch','block_snatch','pause_snatch','snatch_balance','overhead_squat_v2','log_press','axle_press','push_jerk','split_jerk','pause_jerk','behind_neck_jerk','push_press','circus_db_press','keg_toss','viking_press','conan_wheel','ohp','db_press','pin_press','bench_bar'],
   hip: ['back_squat','front_squat','hack_squat','bulgarian_split','squat','overhead_squat_v2','snatch_balance','cossack_squat','pause_squat','tempo_squat','car_deadlift_18','car_deadlift_side','conan_wheel','shield_carry','duck_walk'],
   knee: ['back_squat','front_squat','hack_squat','bulgarian_split','squat','cossack_squat','pause_squat','tempo_squat','snatch_balance','car_deadlift_18','car_deadlift_side','truck_pull'],
   ankle: ['overhead_squat_v2','snatch_balance','back_squat','front_squat','squat','car_deadlift_18','duck_walk'],

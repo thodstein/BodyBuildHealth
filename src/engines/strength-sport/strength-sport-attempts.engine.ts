@@ -192,12 +192,10 @@ export function adjustAttemptsAfterMiss(
   missed: 1 | 2,
 ): { opener: number; second: number; third: number } {
   if (missed === 1) {
-    // miss opener → second -2кг
-    return {
-      opener: attempts.opener,
-      second: Math.max(attempts.opener + 1, attempts.second - 2),
-      third: attempts.third - 1,
-    };
+    // miss opener → second -2кг; третья не может стать ниже второй (IWF: вес не снижается).
+    const second = Math.max(attempts.opener + 1, attempts.second - 2);
+    const third = Math.max(second + 1, attempts.third - 1);
+    return { opener: attempts.opener, second, third };
   }
   // miss second → third -2кг
   return { opener: attempts.opener, second: attempts.second, third: Math.max(attempts.second + 1, attempts.third - 2) };

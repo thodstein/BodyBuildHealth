@@ -106,7 +106,7 @@ describe('StrengthSportConstructor: интернет-циклы', () => {
       fireEvent.click(screen.getByText(/Собрать план/));
       await waitFor(() => expect(container.textContent).toContain('cycle:ss-ta-general-8'), { timeout: 5000 });
       const startDate = loadStrengthSportPlan()?.inputSnapshot?.startDate;
-      expect(startDate).toBe('2026-09-27');           // локальный календарь
+      expect(startDate).toBe('2026-09-21');           // локальный календарь → понедельник
       expect(startDate).not.toBe('2026-09-26');       // UTC-вариант был бы «вчера»
     } finally {
       vi.useRealTimers();

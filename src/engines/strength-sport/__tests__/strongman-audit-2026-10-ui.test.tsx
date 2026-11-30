@@ -104,7 +104,7 @@ describe('P1: wizard — персист согласия и хронология
     const src = read(WIZARD);
     // голый setItem без условия писал бы '' в стор (мусорный ключ навсегда)
     expect(src).not.toMatch(/try\s*\{\s*localStorage\.setItem\('he_ss_cycle_v1', cycleId\)/);
-    expect(src).toMatch(/if \(cycleId\) localStorage\.setItem\('he_ss_cycle_v1', cycleId\); else localStorage\.removeItem/);
+    expect(src).toMatch(/if \(cycleId\) localStorage\.setItem\('he_ss_cycle_v1', cycleId\);\s*else localStorage\.removeItem/);
   });
 
   it('окно ACWR сортируется по дате (не по порядку вставки)', () => {

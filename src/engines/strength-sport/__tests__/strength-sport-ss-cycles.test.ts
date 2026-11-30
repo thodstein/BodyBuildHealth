@@ -297,7 +297,7 @@ describe('ss-parity-2: контест, дата-тейпер, бюджет, DUP,
   it('дата-тейпер за 2д до старта режет объём (cessation)', () => {
     const plain = buildSSCyclePlan('ss-ta-general-8', baseInput(), { cycleMode: 'faithful' });
     const tapered = buildSSCyclePlan('ss-ta-general-8',
-      baseInput({ startDate: '2026-09-01', competitionDate: '2026-09-03' }), { cycleMode: 'faithful' });
+      baseInput({ startDate: '2026-08-31', competitionDate: '2026-09-02' }), { cycleMode: 'faithful' });
     expect((tapered.weeksData[0].totalSets || 0)).toBeLessThan(plain.weeksData[0].totalSets || 0);
     expect(tapered.rationale.join(' ')).toMatch(/Дата-тейпер/);
   });
@@ -397,7 +397,7 @@ describe('ss-parity-3: фокус, частота, кондиция, делод,
     const tapered = buildSSCyclePlan('ss-sm-start-12',
       { mode: 'strongman', goal: 'strength', level: 'beginner', weeks: 12, daysPerWeek: 4, workMax: WM, startDate: '2026-09-01', competitionDate: '2026-09-03' } as any,
       { cycleMode: 'faithful' });
-    const wOf = (p: any) => p.weeksData[0].sessions.flatMap((s: any) => s.exercises).find((e: any) => e.id === 'farmers_walk_heavy')!;
+    const wOf = (p: any) => p.weeksData[0].sessions.flatMap((s: any) => s.exercises).find((e: any) => e.id === 'back_squat')!;
     expect(wOf(tapered).workSets[0].weight).toBeLessThan(wOf(plain).workSets[0].weight);
   });
   it('контест-дистанция пишется в сеты с пометкой', () => {

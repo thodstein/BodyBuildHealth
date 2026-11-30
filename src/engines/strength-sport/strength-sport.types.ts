@@ -202,6 +202,8 @@ export interface StrengthSportInput {
   autoDeload?: boolean; // P5: делоды 4/7/11 (дефолт вкл)
   conditioningDay?: boolean; // P5: отдельный cond_day (дефолт вкл)
   openerSingles?: boolean; // P7: opener-сингл 90% в последнюю неделю — только при явном true (конструктор включает; без флага байт-в-байт)
+  /** Время сессий: утро/вечер (для календаря и подписи). */
+  sessionTime?: 'morning' | 'evening';
 }
 
 export interface StrengthSportSet {
@@ -239,6 +241,7 @@ export interface StrengthSportSession {
   week: number;
   sessionTag: string; // snatch_day / clean_day / strength_day / overhead_day / event_day etc
   date?: string; // локальная дата сессии (YYYY-MM-DD), если задан startDate
+  time?: 'morning' | 'evening'; // утро/вечер (из input.sessionTime)
   character: 'тяж' | 'памп' | 'лёг';
   focus?: string;
   exercises: StrengthSportExercise[];
@@ -281,6 +284,7 @@ export interface StrengthSportPlan {
   // PRO-аудит (Nov 2026): соотношения, объём/интенсивность, прогноз, гейты.
   ratioWarnings?: StrengthSportLiftRatioWarning[];
   volumeAudit?: StrengthSportVolumeAudit;
+  inolAudit?: import('./strength-sport-ta-inol.engine').StrengthSportInolAudit;
   forecast?: StrengthSportProgressForecast;
   readiness?: BeginnerReadinessResult;
   masters?: StrengthSportMastersInfo;

@@ -128,7 +128,7 @@ describe('конструктор: правка сета сохраняется (
     // в updater-функциях, которые тут редактируют план, запрещены и запись,
     // и setMsg: updarter обязан быть чистым (StrictMode зовёт его дважды).
     const src = readFileSync(resolve(process.cwd(), 'src/ui/screens/strength-sport/StrengthSportConstructor.tsx'), 'utf8');
-    const updaterБлоки = src.split(/setPlan\s*\(\s*(prev|p)\s*=>/).slice(1);
+    const updaterБлоки = src.split(/setPlan\s*\(\s*\(?\s*(prev|p)\s*\)?\s*=>/).slice(1);
     expect(updaterБлоки.length, 'не найдено ни одного setPlan(updater) — гард проверяет не то').toBeGreaterThan(0);
     const виновники: string[] = [];
     updaterБлоки.forEach((блок, i) => {

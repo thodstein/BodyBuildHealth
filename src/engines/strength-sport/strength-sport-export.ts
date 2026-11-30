@@ -2,10 +2,14 @@
  * strength-sport-export.ts — экспорт плана Стронг+ТА (порт pl-export, изолированно)
  * CSV/HTML печать + текстовый отчёт. Без xlsx зависимости — CSV совместим с Excel.
  */
-import type { StrengthSportPlan } from './strength-sport.types';
+import type { StrengthSportPlan, StrengthSportSession, StrengthSportWeek } from './strength-sport.types';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
+import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
+import { sessionDateFor } from './strength-sport-ta-dates.engine';
 
-function escHtml(s: string): string { return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+function escHtml(s: string): string {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
 // P1 (аудит 2026-10): CSV был открыт формульной инъекции Excel. Значение,
 // начинающееся с `=`, `+`, `-` или `@`, Excel/Sheets исполняют как формулу —
 // имя упражнения вида `=cmd|' /C calc'!A0` выполнялось при открытии файла.
@@ -18,23 +22,92 @@ function escCsv(s: string | number): string {
   return /[",\n;]/.test(v) ? `"${v}"` : v;
 }
 
-export interface StrengthExportRow { week:number; phase:string; day:number; tag:string; character:string; exercise:string; sets:number; reps:string; weight:number; pct:number; rir:number; tempo:string; rest:number; comment:string; distanceM?: number; timeCapS?: number; }
+export interface StrengthExportRow {
+  week: number;
+  phase: string;
+  day: number;
+  date?: string;
+  tag: string;
+  character: string;
+  exercise: string;
+  sets: number;
+  reps: string;
+  weight: number;
+  pct: number;
+  rir: number;
+  tempo: string;
+  rest: number;
+  comment: string;
+  distanceM?: number;
+  timeCapS?: number;
+}
+
+/** Дней в неделю плана: из снимка входа, иначе — фактическое число сессий 1-й недели. */
+function sessionsPerWeekOf(plan: StrengthSportPlan): number | null {
+  const n = Number((plan.inputSnapshot as any)?.daysPerWeek);
+  if (Number.isInteger(n) && n >= 2 && n <= 6) return n;
+  const actual = plan.weeksData?.[0]?.sessions?.length;
+  return Number.isInteger(actual) && actual >= 2 && actual <= 6 ? actual : null;
+}
+
+/**
+ * Дата сессии для экспорта. Приоритет — `sess.date`, который положил builder/цикл:
+ * пересчёт по `day` игнорировал реальную дату и для 5-дневки рисовал 5 дней подряд.
+ * Без личной даты сетка считается от старта по учебным дням
+ * (`sessionDateFor`), а не consecutive `day-1`.
+ */
+export function sessionDateIso(
+  plan: StrengthSportPlan,
+  wk: StrengthSportWeek,
+  sess: StrengthSportSession,
+  startDateOverride?: string,
+): string | null {
+  if (typeof sess.date === 'string' && isIsoDate(sess.date)) return sess.date;
+  const snapStart = (plan.inputSnapshot as any)?.startDate;
+  const start =
+    (typeof startDateOverride === 'string' && isIsoDate(startDateOverride) && startDateOverride) ||
+    (typeof snapStart === 'string' && isIsoDate(snapStart) && snapStart) ||
+    localIsoDate();
+  return sessionDateFor(start, wk.week, sess.day, sessionsPerWeekOf(plan));
+}
 
 export function strengthExportRows(plan: StrengthSportPlan): StrengthExportRow[] {
   const rows: StrengthExportRow[] = [];
-  for(const wk of plan.weeksData){
-    for(const sess of wk.sessions){
-      for(const ex of sess.exercises){
+  for (const wk of plan.weeksData) {
+    for (const sess of wk.sessions) {
+      for (const ex of sess.exercises) {
         const ws0: any = ex.workSets[0];
         // Planner PRO: посетовые маркеры в комментарий строки (видны в CSV/печати/XLS разом).
         // Дедуп: builder уже пишет opener/grip-предупреждения в comment — добавляем только недостающее.
         let comment = ex.comment || '';
         try {
           const sets: any[] = Array.isArray(ex.workSets) ? ex.workSets : [];
-          if (sets.some((s) => s && (s as any).rpeCapped) && !comment.includes('RPE-cap')) comment = comment ? `${comment} · RPE-cap −2.5%` : 'RPE-cap −2.5%';
-          if (sets.some((s) => s && (s as any).opener) && !comment.includes('Opener')) comment = comment ? `${comment} · Opener 90% 1×1` : 'Opener 90% 1×1';
-        } catch { /* no-op */ }
-        rows.push({ week: wk.week, phase: wk.phase, day: sess.day, tag: sess.sessionTag, character: sess.character, exercise: ex.name, sets: ex.sets, reps: ex.reps, weight: ex.weight, pct: ws0?.pct || 0, rir: ex.rir, tempo: ex.tempo || '', rest: ex.restSeconds || 0, comment, distanceM: ws0?.distanceM, timeCapS: ws0?.timeCapS });
+          if (sets.some((s) => s && (s as any).rpeCapped) && !comment.includes('RPE-cap'))
+            comment = comment ? `${comment} · RPE-cap −2.5%` : 'RPE-cap −2.5%';
+          if (sets.some((s) => s && (s as any).opener) && !comment.includes('Opener'))
+            comment = comment ? `${comment} · Opener 90% 1×1` : 'Opener 90% 1×1';
+        } catch {
+          /* no-op */
+        }
+        rows.push({
+          week: wk.week,
+          phase: wk.phase,
+          day: sess.day,
+          date: sessionDateIso(plan, wk, sess) || undefined,
+          tag: sess.sessionTag,
+          character: sess.character,
+          exercise: ex.name,
+          sets: ex.sets,
+          reps: ex.reps,
+          weight: ex.weight,
+          pct: ws0?.pct || 0,
+          rir: ex.rir,
+          tempo: ex.tempo || '',
+          rest: ex.restSeconds || 0,
+          comment,
+          distanceM: ws0?.distanceM,
+          timeCapS: ws0?.timeCapS,
+        });
       }
     }
   }
@@ -42,21 +115,85 @@ export function strengthExportRows(plan: StrengthSportPlan): StrengthExportRow[]
 }
 
 export function buildStrengthCsv(plan: StrengthSportPlan): string {
-  const header = ['Неделя','Фаза','День','Тренировка','Характер','Упражнение','Сеты','Повторы','Вес','%ПМ','RIR','Темп','Отдыхс','Дист','ВремяCap','Комментарий'];
+  const header = [
+    'Неделя',
+    'Фаза',
+    'День',
+    'Тренировка',
+    'Характер',
+    'Упражнение',
+    'Сеты',
+    'Повторы',
+    'Вес',
+    '%ПМ',
+    'RIR',
+    'Темп',
+    'Отдыхс',
+    'Дист',
+    'ВремяCap',
+    'Комментарий',
+  ];
   const rows = strengthExportRows(plan);
   const lines = [header.map(escCsv).join(';')];
-  for(const r of rows) lines.push([r.week,r.phase,r.day,r.tag,r.character,r.exercise,r.sets,r.reps,r.weight,r.pct,r.rir,r.tempo,r.rest,r.distanceM||'',r.timeCapS||'',r.comment].map(escCsv).join(';'));
+  for (const r of rows)
+    lines.push(
+      [
+        r.week,
+        r.phase,
+        r.day,
+        r.tag,
+        r.character,
+        r.exercise,
+        r.sets,
+        r.reps,
+        r.weight,
+        r.pct,
+        r.rir,
+        r.tempo,
+        r.rest,
+        r.distanceM || '',
+        r.timeCapS || '',
+        r.comment,
+      ]
+        .map(escCsv)
+        .join(';'),
+    );
   return lines.join('\n');
 }
 
-const PHASE_COLOR_SS: Record<string,string> = { accumulation:'#0A84FF', intensification:'#FF9F0A', integration:'#7C3AED', peaking:'#FF3B30', deload:'#8E8E93', transition:'#636366', taper:'#30D158' };
-const PHASE_RU_SS: Record<string,string> = { accumulation:'Накопление', intensification:'Интенсиф.', integration:'Интеграция', peaking:'Пик', deload:'Разгр.', transition:'Переход', taper:'Тапер' };
+const PHASE_COLOR_SS: Record<string, string> = {
+  accumulation: '#0A84FF',
+  intensification: '#FF9F0A',
+  integration: '#7C3AED',
+  peaking: '#FF3B30',
+  deload: '#8E8E93',
+  transition: '#636366',
+  taper: '#30D158',
+};
+const PHASE_RU_SS: Record<string, string> = {
+  accumulation: 'Накопление',
+  intensification: 'Интенсиф.',
+  integration: 'Интеграция',
+  peaking: 'Пик',
+  deload: 'Разгр.',
+  transition: 'Переход',
+  taper: 'Тапер',
+};
 // Planner PRO P6: алиас вместо дубля таблицы (StrengthUI.PHASE_RU — канон для UI).
 export const PHASE_RU = PHASE_RU_SS;
 
 function buildPrintHeader(plan: StrengthSportPlan): string {
   const title = `Стронг+ТА ${escHtml(plan.mode)} ${plan.weeks}нед · ${escHtml(plan.level)}`;
-  const hash = (()=>{ try{ const s=JSON.stringify({id:plan.id, mode:plan.mode}); let h=0; for(let i=0;i<s.length;i++) h=(h*31 + s.charCodeAt(i))>>>0; return h.toString(36).slice(0,6);}catch{return ''}})();
+  const hash = (() => {
+    try {
+      const s = JSON.stringify({ id: plan.id, mode: plan.mode });
+      let h = 0;
+      for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
+      return h.toString(36).slice(0, 6);
+    } catch {
+      return '';
+    }
+  })();
   const date = new Date().toLocaleDateString('ru-RU');
   return `<header style="display:flex;align-items:center;justify-content:space-between;gap:14px;padding:16px 20px;background:linear-gradient(135deg, #0A84FF 0%, #30D158 100%);color:#fff;border-radius:14px;margin-bottom:14px;box-shadow:0 4px 16px rgba(10,132,255,0.25)">
     <div style="display:flex;align-items:center;gap:12px"><div style="width:46px;height:46px;border-radius:13px;background:rgba(255,255,255,0.18);display:flex;align-items:center;justify-content:center;font-size:24px;border:1px solid rgba(255,255,255,0.25)">🏋️</div><div><div style="font-size:17px;font-weight:800;letter-spacing:-0.02em">${title}</div><div style="font-size:12px;opacity:0.94;margin-top:2px">BodyBuildHealth · ${date} · ${escHtml(plan.patternId)} · #${hash}</div></div></div>
@@ -66,20 +203,20 @@ function buildPrintHeader(plan: StrengthSportPlan): string {
 
 function buildPhaseGantt(plan: StrengthSportPlan): string {
   const total = plan.weeks;
-  const segs = plan.weeksData.map(w=>{
+  const segs = plan.weeksData.map((w) => {
     const isTaper = (w as any).taper;
     const key = isTaper ? 'taper' : w.phase;
-    return { key, phase: key, weeks:1, color: PHASE_COLOR_SS[key] || '#8E8E93' };
+    return { key, phase: key, weeks: 1, color: PHASE_COLOR_SS[key] || '#8E8E93' };
   });
   // группируем подряд одинаковые фазы
-  const grouped: { key:string; weeks:number; color:string; label:string }[] = [];
-  for(const s of segs){
-    const last = grouped[grouped.length-1];
-    if(last && last.key===s.key) last.weeks++;
-    else grouped.push({ key:s.key, weeks:1, color:s.color, label: PHASE_RU_SS[s.key] || s.key });
+  const grouped: { key: string; weeks: number; color: string; label: string }[] = [];
+  for (const s of segs) {
+    const last = grouped[grouped.length - 1];
+    if (last && last.key === s.key) last.weeks++;
+    else grouped.push({ key: s.key, weeks: 1, color: s.color, label: PHASE_RU_SS[s.key] || s.key });
   }
-  const ganttBar = `<div style="display:flex;height:30px;border-radius:10px;overflow:hidden;border:1px solid #e5e7eb;background:#f9fafb">${grouped.map(g=> `<div style="flex:${g.weeks};background:${g.color};display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800" title="${escHtml(g.label)} ${g.weeks}нед">${g.weeks>=2?escHtml(g.label):''}</div>`).join('')}</div>`;
-  const legend = `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${grouped.map(g=> `<span style="font-size:11px;display:flex;align-items:center;gap:5px;color:#374151"><span style="width:12px;height:12px;border-radius:4px;background:${g.color};display:inline-block"></span>${escHtml(g.label)} ${g.weeks}нед</span>`).join('')}</div>`;
+  const ganttBar = `<div style="display:flex;height:30px;border-radius:10px;overflow:hidden;border:1px solid #e5e7eb;background:#f9fafb">${grouped.map((g) => `<div style="flex:${g.weeks};background:${g.color};display:flex;align-items:center;justify-content:center;color:#fff;font-size:11px;font-weight:800" title="${escHtml(g.label)} ${g.weeks}нед">${g.weeks >= 2 ? escHtml(g.label) : ''}</div>`).join('')}</div>`;
+  const legend = `<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:8px">${grouped.map((g) => `<span style="font-size:11px;display:flex;align-items:center;gap:5px;color:#374151"><span style="width:12px;height:12px;border-radius:4px;background:${g.color};display:inline-block"></span>${escHtml(g.label)} ${g.weeks}нед</span>`).join('')}</div>`;
   const weeksRow = `<div style="display:flex;justify-content:space-between;font-size:10px;color:#6b7280;margin-top:5px"><span>Нед 1</span><span>Нед ${total}</span></div>`;
   return `<section class="gantt" style="margin:12px 0;padding:14px 16px;border:1px solid #e5e7eb;border-radius:12px;background:#fff"><div style="font-size:14px;font-weight:800;margin-bottom:8px;letter-spacing:-0.01em">🗓️ Gantt фаз · taper отдельно</div>${ganttBar}${legend}${weeksRow}</section>`;
 }
@@ -89,28 +226,59 @@ function buildStrengthProSection(snap: any): string {
   try {
     if (!snap || typeof snap !== 'object') return '';
     const parts: string[] = [];
-    if (snap.weightClass) parts.push(`<b>Класс:</b> ${escHtml(snap.weightClass)}${typeof snap.bodyweight === 'number' ? ` · ${escHtml(snap.bodyweight)}кг` : ''}`);
+    if (snap.weightClass)
+      parts.push(
+        `<b>Класс:</b> ${escHtml(snap.weightClass)}${typeof snap.bodyweight === 'number' ? ` · ${escHtml(snap.bodyweight)}кг` : ''}`,
+      );
     if (snap.rpeCap) parts.push(`<b>RPE-cap:</b> ${escHtml(snap.rpeCap)}`);
-    if (snap.deadliftGrip) parts.push(`<b>Хват:</b> ${escHtml(snap.deadliftGrip === 'mixed' ? 'разнохват (≥85% — hook/лямки)' : snap.deadliftGrip)}`);
-    if (snap.blockModel && snap.blockModel !== 'strong5') parts.push(`<b>Модель:</b> ${escHtml(snap.blockModel === 'toro4' ? 'Torokhtiy 4-фаз (тапер ×0.65)' : 'Wave/DUP')}`);
+    if (snap.deadliftGrip)
+      parts.push(
+        `<b>Хват:</b> ${escHtml(snap.deadliftGrip === 'mixed' ? 'разнохват (≥85% — hook/лямки)' : snap.deadliftGrip)}`,
+      );
+    if (snap.blockModel && snap.blockModel !== 'strong5')
+      parts.push(
+        `<b>Модель:</b> ${escHtml(snap.blockModel === 'toro4' ? 'Torokhtiy 4-фаз (тапер ×0.65)' : 'Wave/DUP')}`,
+      );
     if (snap.autoDeload === false) parts.push('<b>Делоды:</b> выкл');
     if (snap.conditioningDay === false) parts.push('<b>Cond_day:</b> выкл');
     if (snap.openerSingles === true) parts.push('<b>Opener:</b> 90% 1×1 в последнюю неделю');
     if (!parts.length) return '';
     return `<section style="margin:12px 0;padding:12px 14px;border:1px solid #e5e7eb;border-radius:12px;background:#fff"><div style="font-size:14px;font-weight:800;margin-bottom:6px;letter-spacing:-0.01em">🏆 Стронг-PRO</div><div style="font-size:11px;margin:4px 0">${parts.join(' · ')}</div></section>`;
-  } catch { return ''; }
+  } catch {
+    return '';
+  }
 }
 
 function buildMedleySection(plan: StrengthSportPlan): string {
-  const contestImplements: string[] | null = (()=> { const c=(plan.inputSnapshot as any)?.contest; if(c?.events?.length){ const ce=c.events.find((e:any)=> e.implements?.length>=2); if(ce) return ce.implements as string[]; } return null; })();
-  const hasMedley = plan.weeksData.some(w=> w.sessions.some(s=> s.exercises.some(e=> (e.comment||'').includes('Medley') || (e.comment||'').includes('Contest Medley')))) || !!contestImplements;
-  if (!hasMedley || plan.mode!=='strongman') {
+  const contestImplements: string[] | null = (() => {
+    const c = (plan.inputSnapshot as any)?.contest;
+    if (c?.events?.length) {
+      const ce = c.events.find((e: any) => e.implements?.length >= 2);
+      if (ce) return ce.implements as string[];
+    }
+    return null;
+  })();
+  const hasMedley =
+    plan.weeksData.some((w) =>
+      w.sessions.some((s) =>
+        s.exercises.some((e) => (e.comment || '').includes('Medley') || (e.comment || '').includes('Contest Medley')),
+      ),
+    ) || !!contestImplements;
+  if (!hasMedley || plan.mode !== 'strongman') {
     // если контест задал implements но medley comment ещё не в плане (короткий цикл) — всё равно секция по контесту
     if (!contestImplements) return '';
   }
   const rows = plan.weeksData
-    .flatMap(w=> w.sessions.filter(s=> s.sessionTag==='event_day').flatMap(s=> s.exercises.filter(e=> (e.comment||'').includes('Medley')).map(e=> ({ w, e }))))
-    .map(({w,e})=> `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week} · ${escHtml(w.phase)}${(w as any).taper?' · taper':''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM||20}м cap ${(e.workSets[0] as any)?.timeCapS||60}с · 90с переход ${(e.comment||'').includes('Contest')?' · Contest':''} ${contestImplements?`· implements ${contestImplements.join('→')}`:''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev:any)=> ev.id===e.id)?.heightCm?`· ${ (plan.inputSnapshot as any).contest.events.find((ev:any)=> ev.id===e.id).heightCm }см`:''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment||'')}</td></tr>`).join('');
+    .flatMap((w) =>
+      w.sessions
+        .filter((s) => s.sessionTag === 'event_day')
+        .flatMap((s) => s.exercises.filter((e) => (e.comment || '').includes('Medley')).map((e) => ({ w, e }))),
+    )
+    .map(
+      ({ w, e }) =>
+        `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week} · ${escHtml(w.phase)}${(w as any).taper ? ' · taper' : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м cap ${(e.workSets[0] as any)?.timeCapS || 60}с · 90с переход ${(e.comment || '').includes('Contest') ? ' · Contest' : ''} ${contestImplements ? `· implements ${contestImplements.join('→')}` : ''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev: any) => ev.id === e.id)?.heightCm ? `· ${(plan.inputSnapshot as any).contest.events.find((ev: any) => ev.id === e.id).heightCm}см` : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment || '')}</td></tr>`,
+    )
+    .join('');
   if (!rows) return '';
   return `<section style="margin:12px 0"><h3 style="font-size:15px;font-weight:800;margin:0 0 8px;letter-spacing:-0.01em">⛓️ Medley цепь — 2+1 (carry+stone)</h3><table style="width:100%;border-collapse:collapse">${`<tr><th style="border:1px solid #ddd;padding:6px 8px;background:#f3f4f6;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">Неделя/фаза</th><th style="border:1px solid #ddd;padding:6px 8px;background:#f3f4f6;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">Ивент (дист · cap)</th><th style="border:1px solid #ddd;padding:6px 8px;background:#f3f4f6;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">Состав цепи</th></tr>`}${rows}</table></section>`;
 }
@@ -118,23 +286,45 @@ function buildMedleySection(plan: StrengthSportPlan): string {
 export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   const title = `Стронг+ТА ${escHtml(plan.mode)} ${plan.weeks}нед ${escHtml(plan.level)}`;
   const rows = strengthExportRows(plan);
-  const header = `<tr>${['Нед','Фаза','День','Тренировка','Упражнение','Сеты×Повт','Вес','%','RIR','Темп','Отдых','Дист','Кап','Коммент'].map(h=>`<th style="border:1px solid #ddd;padding:6px 8px;background:#0A84FF;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">${escHtml(h)}</th>`).join('')}</tr>`;
-  const body = rows.map(r=> `<tr>${[r.week, escHtml(r.phase)+( (plan.weeksData[r.week-1] as any)?.taper ? ' · taper':'') , r.day, escHtml(r.tag), escHtml(r.exercise), `${r.sets}×${escHtml(r.reps)}`, `${r.weight}кг`, r.pct?`${r.pct}%`:'', r.rir, escHtml(r.tempo), r.rest?`${r.rest}с`:'', r.distanceM?`${r.distanceM}м`:'', r.timeCapS?`${r.timeCapS}с`:'', escHtml(r.comment)].map(v=>`<td style="border:1px solid #e5e7eb;padding:5px 8px;font-size:11px">${v}</td>`).join('')}</tr>`).join('');
+  const header = `<tr>${['Нед', 'Дата', 'Фаза', 'День', 'Тренировка', 'Упражнение', 'Сеты×Повт', 'Вес', '%', 'RIR', 'Темп', 'Отдых', 'Дист', 'Кап', 'Коммент'].map((h) => `<th style="border:1px solid #ddd;padding:6px 8px;background:#0A84FF;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">${escHtml(h)}</th>`).join('')}</tr>`;
+  const body = rows
+    .map(
+      (r) =>
+        `<tr>${[r.week, escHtml(r.date || ''), escHtml(r.phase) + ((plan.weeksData[r.week - 1] as any)?.taper ? ' · taper' : ''), r.day, escHtml(r.tag), escHtml(r.exercise), `${r.sets}×${escHtml(r.reps)}`, `${r.weight}кг`, r.pct ? `${r.pct}%` : '', r.rir, escHtml(r.tempo), r.rest ? `${r.rest}с` : '', r.distanceM ? `${r.distanceM}м` : '', r.timeCapS ? `${r.timeCapS}с` : '', escHtml(r.comment)].map((v) => `<td style="border:1px solid #e5e7eb;padding:5px 8px;font-size:11px">${v}</td>`).join('')}</tr>`,
+    )
+    .join('');
   let extra = '';
   try {
     const snap: any = plan.inputSnapshot || {};
-    if (snap.cycleId) extra += `<p style="font-size:11px;margin:4px 0"><b>Интернет-цикл:</b> ${escHtml(snap.cycleId)} · ${escHtml(snap.cycleMode || 'faithful')}${snap.cycleMode === 'adapt' ? ' (с гардами ACWR/VBT)' : ' (дословно)'}</p>`;
-    if (snap.contest?.events?.length) extra += `<p style="font-size:11px;margin:4px 0"><b>Контест:</b> ${snap.contest.events.map((e:any)=> e.id).join(' + ')}${snap.contest.name?` · ${escHtml(snap.contest.name)}`:''} · ${snap.contestStrategy||'balanced'}</p>`;
-    if (snap.weightCutProtocolSS) extra += `<p style="font-size:11px;margin:4px 0"><b>Весогонка ТА:</b> ${snap.weightCutProtocolSS.targetLossKg}кг · вода ${snap.weightCutProtocolSS.waterMode} · Na ${snap.weightCutProtocolSS.sodiumMode}</p>`;
-    if (snap.weakPoints && snap.weakPoints.length) extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${snap.weakPoints.join(', ')} · объём ×1.15</p>`;
-    if (Array.isArray(snap.peds) && snap.peds.length) extra += `<p style="font-size:11px;margin:4px 0"><b>PED:</b> ${snap.peds.join(', ')} · капы 1.35(весогонка)/1.70</p>`;
-    if (snap.competitionDate) extra += plan.mode === 'weightlifting'
-      ? `<p style="font-size:11px;margin:4px 0"><b>Taper ТА:</b> 10-14д, объём −30…−40%, интенсивность 88-92% (WL_TAPER; тяжёлая классика/приседы за 4 дня)</p>`
-      : `<p style="font-size:11px;margin:4px 0"><b>Taper:</b> Winwood step 8.6д vol -45% — йок/камень 7д, лог/фермер 5д, броски 4д</p>`;
-    if (plan.mode==='weightlifting' && (snap.snatch || plan.workMax.snatch) && (snap.cleanJerk || plan.workMax.cleanJerk)) {
+    if (snap.cycleId)
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Интернет-цикл:</b> ${escHtml(snap.cycleId)} · ${escHtml(snap.cycleMode || 'faithful')}${snap.cycleMode === 'adapt' ? ' (с гардами ACWR/VBT)' : ' (дословно)'}</p>`;
+    if (snap.contest?.events?.length)
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Контест:</b> ${snap.contest.events.map((e: any) => e.id).join(' + ')}${snap.contest.name ? ` · ${escHtml(snap.contest.name)}` : ''} · ${snap.contestStrategy || 'balanced'}</p>`;
+    if (snap.weightCutProtocolSS)
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Весогонка ТА:</b> ${snap.weightCutProtocolSS.targetLossKg}кг · вода ${snap.weightCutProtocolSS.waterMode} · Na ${snap.weightCutProtocolSS.sodiumMode}</p>`;
+    if (snap.weakPoints && snap.weakPoints.length)
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${snap.weakPoints.join(', ')} · объём ×1.15</p>`;
+    if (Array.isArray(snap.peds) && snap.peds.length)
+      extra += `<p style="font-size:11px;margin:4px 0"><b>PED:</b> ${snap.peds.join(', ')} · капы 1.35(весогонка)/1.70</p>`;
+    if (snap.competitionDate)
+      extra +=
+        plan.mode === 'weightlifting'
+          ? `<p style="font-size:11px;margin:4px 0"><b>Taper ТА:</b> 10-14д, объём −30…−40%, интенсивность 88-92% (WL_TAPER; тяжёлая классика/приседы за 4 дня)</p>`
+          : `<p style="font-size:11px;margin:4px 0"><b>Taper:</b> Winwood step 8.6д vol -45% — йок/камень 7д, лог/фермер 5д, броски 4д</p>`;
+    if (
+      plan.mode === 'weightlifting' &&
+      (snap.snatch || plan.workMax.snatch) &&
+      (snap.cleanJerk || plan.workMax.cleanJerk)
+    ) {
       try {
-        const meet = buildWLMeetPlan(snap.snatch || plan.workMax.snatch as number, snap.cleanJerk || plan.workMax.cleanJerk as number, (snap.contestStrategy || 'balanced'), { bodyweight: snap.bodyweight, sex: snap.sex });
-        if (meet) extra += `<p style="font-size:11px;margin:4px 0"><b>Попытки:</b> рывок ${meet.snatch.opener}/${meet.snatch.second}/${meet.snatch.third} · толчок ${meet.cleanJerk.opener}/${meet.cleanJerk.second}/${meet.cleanJerk.third} · тотал ${meet.total}кг ${meet.sinclair?`· Sinclair ${meet.sinclair}`:''} ${ (meet as any).robi?`· Robi ${(meet as any).robi}`:''}${meet.entryRuleWarning?` · ⚠ ${meet.entryRuleWarning}`:''}</p>`;
+        const meet = buildWLMeetPlan(
+          snap.snatch || (plan.workMax.snatch as number),
+          snap.cleanJerk || (plan.workMax.cleanJerk as number),
+          snap.contestStrategy || 'balanced',
+          { bodyweight: snap.bodyweight, sex: snap.sex },
+        );
+        if (meet)
+          extra += `<p style="font-size:11px;margin:4px 0"><b>Попытки:</b> рывок ${meet.snatch.opener}/${meet.snatch.second}/${meet.snatch.third} · толчок ${meet.cleanJerk.opener}/${meet.cleanJerk.second}/${meet.cleanJerk.third} · тотал ${meet.total}кг ${meet.sinclair ? `· Sinclair ${meet.sinclair}` : ''}${meet.entryRuleWarning ? ` · ⚠ ${meet.entryRuleWarning}` : ''}</p>`;
       } catch {}
     }
   } catch {}
@@ -145,17 +335,25 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   // P1 (аудит 2026-10): rationale несёт пользовательский текст моста (слабые
   // точки, имя контеста). В HTML он обязан быть экранирован — иначе `<script>`
   // в имени точки исполнялся при печати плана.
-  const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map(w=>`Н${w.week}:${escHtml(w.phase)}${(w as any).taper?' taper':''}${w.deload?' дел':''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
+  const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map((w) => `Н${w.week}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
   return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${gantt}${extra}${proSection}${medleySection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
 }
 
-export function downloadStrengthCsv(plan: StrengthSportPlan){
-  try{
+export function downloadStrengthCsv(plan: StrengthSportPlan) {
+  try {
     const csv = buildStrengthCsv(plan);
-    const blob = new Blob(['\uFEFF'+csv], { type: 'text/csv;charset=utf-8;' });
+    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href=url; a.download=`strength_${plan.mode}_${plan.weeks}w.csv`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 1000);
-  }catch{}
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `strength_${plan.mode}_${plan.weeks}w.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 1000);
+  } catch {}
 }
 
 export function buildStrengthXlsxHtml(plan: StrengthSportPlan): string {
@@ -163,11 +361,41 @@ export function buildStrengthXlsxHtml(plan: StrengthSportPlan): string {
   const esc = escHtml;
   // P1 (аудит 2026-10): XLS-HTML тоже исполняет формулы Excel — ячейка,
   // начинающаяся с `=`, должна быть погашена префиксом (как в CSV).
-  const escCell = (v: string | number) => { const t = String(v); return esc(CSV_FORMULA.test(t) ? `'${t}` : t); };
+  const escCell = (v: string | number) => {
+    const t = String(v);
+    return esc(CSV_FORMULA.test(t) ? `'${t}` : t);
+  };
   const title = `Стронг+ТА ${esc(plan.mode)} ${plan.weeks}нед ${esc(plan.level)} — ${new Date().toLocaleDateString('ru-RU')}`;
-  const header = ['Неделя','Фаза','День','Тренировка','Характер','Упражнение','Сеты','Повторы','Вес','%ПМ','RIR','Темп','Отдыхс','Дист','ВремяCap','Комментарий'];
-  const th = header.map(h=> `<th style="background:#0A84FF;color:#fff;font-weight:700;padding:6px;border:1px solid #1e40af">${esc(h)}</th>`).join('');
-  const tr = rows.map(r=> `<tr>${[r.week, esc(r.phase), r.day, esc(r.tag), esc(r.character), escCell(r.exercise), r.sets, escCell(r.reps), r.weight, r.pct, r.rir, escCell(r.tempo), r.rest, r.distanceM||'', r.timeCapS||'', escCell(r.comment)].map((v,i)=> `<td style="padding:4px 6px;border:1px solid #d1d5db;${i===5?'font-weight:600':''}">${v}</td>`).join('')}</tr>`).join('');
+  const header = [
+    'Неделя',
+    'Фаза',
+    'День',
+    'Тренировка',
+    'Характер',
+    'Упражнение',
+    'Сеты',
+    'Повторы',
+    'Вес',
+    '%ПМ',
+    'RIR',
+    'Темп',
+    'Отдыхс',
+    'Дист',
+    'ВремяCap',
+    'Комментарий',
+  ];
+  const th = header
+    .map(
+      (h) =>
+        `<th style="background:#0A84FF;color:#fff;font-weight:700;padding:6px;border:1px solid #1e40af">${esc(h)}</th>`,
+    )
+    .join('');
+  const tr = rows
+    .map(
+      (r) =>
+        `<tr>${[r.week, esc(r.phase), r.day, esc(r.tag), esc(r.character), escCell(r.exercise), r.sets, escCell(r.reps), r.weight, r.pct, r.rir, escCell(r.tempo), r.rest, r.distanceM || '', r.timeCapS || '', escCell(r.comment)].map((v, i) => `<td style="padding:4px 6px;border:1px solid #d1d5db;${i === 5 ? 'font-weight:600' : ''}">${v}</td>`).join('')}</tr>`,
+    )
+    .join('');
   // Excel-compatible HTML with BOM, meta, column widths and header styles (proper Excel header)
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Strength</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>table{border-collapse:collapse} th{background:#0A84FF;color:#fff} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><table border="1"><colgroup><col width="50"><col width="80"><col width="50"><col width="90"><col width="60"><col width="180"><col width="40"><col width="60"><col width="60"><col width="50"><col width="40"><col width="80"><col width="60"><col width="50"><col width="60"><col width="220"></colgroup><tr>${th}</tr>${tr}</table><p style="font-size:9px;color:#6b7280">BodyBuildHealth · ${esc(plan.patternId)} · ${plan.weeksData.length} нед · ${rows.length} строк</p></body></html>`;
 }
@@ -176,25 +404,48 @@ export function downloadStrengthXlsx(plan: StrengthSportPlan): void {
     const html = buildStrengthXlsxHtml(plan);
     const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = `strength_${plan.mode}_${plan.weeks}w.xls`; document.body.appendChild(a); a.click(); setTimeout(()=> { URL.revokeObjectURL(url); a.remove(); }, 1000);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `strength_${plan.mode}_${plan.weeks}w.xls`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 1000);
   } catch {}
 }
 
 export function shareStrengthDigest(plan: StrengthSportPlan): string {
   const w1 = plan.weeksData[0];
-  const s = w1 ? w1.sessions.map(sess=> `${sess.sessionTag} ${sess.exercises.map(e=> e.name).join(', ')}`).join(' | ') : '';
+  const s = w1
+    ? w1.sessions.map((sess) => `${sess.sessionTag} ${sess.exercises.map((e) => e.name).join(', ')}`).join(' | ')
+    : '';
   return `Стронг+ТА ${plan.mode} ${plan.weeks}нед ${plan.level} · ${s}`.slice(0, 1800);
 }
 
 // P2: telegram hash share (порт pl-export hash)
 export function buildStrengthShareHash(plan: StrengthSportPlan): string {
-  try{
-    const payload = { id: plan.id, mode: plan.mode, weeks: plan.weeks, level: plan.level, workMax: plan.workMax, patternId: plan.patternId, digest: shareStrengthDigest(plan).slice(0, 500) };
+  try {
+    const payload = {
+      id: plan.id,
+      mode: plan.mode,
+      weeks: plan.weeks,
+      level: plan.level,
+      workMax: plan.workMax,
+      patternId: plan.patternId,
+      digest: shareStrengthDigest(plan).slice(0, 500),
+    };
     const json = JSON.stringify(payload);
     // btoa utf8
-    const b64 = typeof btoa !== 'undefined' ? btoa(unescape(encodeURIComponent(json))) : Buffer.from(json, 'utf8').toString('base64');
-    return b64.replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
-  }catch{ return ''; }
+    const b64 =
+      typeof btoa !== 'undefined'
+        ? btoa(unescape(encodeURIComponent(json)))
+        : Buffer.from(json, 'utf8').toString('base64');
+    return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  } catch {
+    return '';
+  }
 }
 export function buildStrengthTelegramUrl(plan: StrengthSportPlan): string {
   const h = buildStrengthShareHash(plan);
@@ -207,22 +458,42 @@ export function buildStrengthDigestWithHash(plan: StrengthSportPlan): string {
 }
 
 export function buildStrengthIcs(plan: StrengthSportPlan, startDate?: string): string {
-  const start = startDate ? new Date(startDate) : new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  const fmt = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T090000`;
+  const fmt = (d: Date, hour = 9) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}T${pad(hour)}0000`;
   const lines = ['BEGIN:VCALENDAR', 'VERSION:2.0', `PRODID:-//BodyBuildHealth//Strength ${plan.mode}//RU`];
   for (const wk of plan.weeksData) {
     for (const sess of wk.sessions) {
-      const d = new Date(start); d.setDate(start.getDate() + (wk.week - 1) * 7 + (sess.day - 1));
-      const dt = fmt(d);
+      // Дата события — из sess.date (её поставил builder/цикл), иначе сетка от
+      // старта по учебным дням. Старый `start + day-1` игнорировал sess.date и
+      // для 5-дневного цикла склеивал 5 событий подряд.
+      const iso = sessionDateIso(plan, wk, sess, startDate);
+      const d = parseLocalIsoDate(iso || '') || new Date();
+      const hour = sess.time === 'evening' ? 18 : 9;
+      const dt = fmt(d, hour);
+      const end = fmt(d, hour + 1);
       const summary = `${plan.mode} Н${wk.week} ${sess.sessionTag} (${sess.character})`;
-      const desc = sess.exercises.map(e => {
-        // Planner PRO: opener-маркер в событие календаря (видят все ICS-потребители).
-        let extra = '';
-        try { if (Array.isArray(e.workSets) && (e.workSets as any[]).some((ws: any) => ws && ws.opener)) extra = ' · Opener 90% 1×1'; } catch { /* no-op */ }
-        return `${e.name} ${e.sets}x${e.reps} ${e.weight}кг${extra}`;
-      }).join('\\n');
-      lines.push('BEGIN:VEVENT', `DTSTART:${dt}`, `DTEND:${dt}`, `SUMMARY:${summary}`, `DESCRIPTION:${desc}`, `UID:ss-${plan.id}-${wk.week}-${sess.day}@bbhealth`, 'END:VEVENT');
+      const desc = sess.exercises
+        .map((e) => {
+          // Planner PRO: opener-маркер в событие календаря (видят все ICS-потребители).
+          let extra = '';
+          try {
+            if (Array.isArray(e.workSets) && (e.workSets as any[]).some((ws: any) => ws && ws.opener))
+              extra = ' · Opener 90% 1×1';
+          } catch {
+            /* no-op */
+          }
+          return `${e.name} ${e.sets}x${e.reps} ${e.weight}кг${extra}`;
+        })
+        .join('\\n');
+      lines.push(
+        'BEGIN:VEVENT',
+        `DTSTART:${dt}`,
+        `DTEND:${end}`,
+        `SUMMARY:${summary}`,
+        `DESCRIPTION:${desc}`,
+        `UID:ss-${plan.id}-${wk.week}-${sess.day}@bbhealth`,
+        'END:VEVENT',
+      );
     }
   }
   lines.push('END:VCALENDAR');
@@ -234,6 +505,14 @@ export function downloadStrengthIcs(plan: StrengthSportPlan, startDate?: string)
     const ics = buildStrengthIcs(plan, startDate);
     const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8;' });
     const url = URL.createObjectURL(blob);
-    const a = document.createElement('a'); a.href = url; a.download = `strength_${plan.mode}_${plan.weeks}w.ics`; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(url); a.remove(); }, 1000);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `strength_${plan.mode}_${plan.weeks}w.ics`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 1000);
   } catch {}
 }

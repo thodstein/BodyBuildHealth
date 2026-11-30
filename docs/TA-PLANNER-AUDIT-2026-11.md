@@ -253,9 +253,9 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 
 | Команда | Результат |
 |---|---|
-| `npm run type-check` | по strength-sport/UI — 0 ошибок; полный tsc в рабочем дереве блокирован чужим WIP в `src/engines/bb` и `annual-training` (23 ошибки, не в этой зоне) |
-| `vitest src/engines/strength-sport` | 93 файла / 1424 теста, 0 падений |
-| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 18 файлов / 134 теста, 0 падений |
+| `npm run type-check` | 0 ошибок (полный проект, 30.11.2026) |
+| `vitest src/engines/strength-sport` | 107 файлов / 1537 тестов, 0 падений |
+| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 19 файлов / 136 тестов, 0 падений |
 | `npm run verify:apk-design` | OK (UI-маркеры не затронуты) |
 | `npm run build` | OK на чистом HEAD + файлы этой задачи (изолированный worktree); в основном дереве блокирован дублями функций в чужом WIP `src/engines/bb/bb-builder.engine.ts` |
 | Новый набор `ta-planner-audit-2026-11.test.ts` | 16 тестов: тяги, классика, 2 дня, faithful, делод-фаза, RIR, фронт-присед, rationale, стратегия, IWF-категории, Sinclair-кап, 20-кг правило |
@@ -286,8 +286,8 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
   GAMX-A (13-40), GAMX-U (U17) и GAMX-M (masters) в OWLCMS есть, но официального правила
   автоматического выбора варианта по возрасту нет; поэтому они не включены (нет данных для
   выбора), а не «забыты». Age-group соревнования требуют явного выбора варианта организатором.
-- **Заявки по умолчанию**: `current` (safety-дефолт), `projected` — по тумблеру. Смена дефолта —
-  продуктовое решение, не дефект; план честно подписывает basis.
+- **Заявки по умолчанию**: auto — `projected` включается при наличии даты старта, явное выключение
+  тумблером даёт `current`; basis подписывается в плане.
 - **Mock-сессия**: в ТА-цикле без явной разметки заявок последняя сессия mock-недели заменяется
   симуляцией 3+3; в стронге mock-неделя остаётся соревновательным контекстом цикла (3+3 IWF
   к стронгу неприменимо), `plan.mockMeet` для стронга/гибрида не строится. Явные заявки помечены
@@ -297,8 +297,8 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
   на бюджет восстановления/объём. Карточка авторегуляции и код теперь согласованы.
 - **Даты блоков года**: `startDate` каждого следующего блока сдвигается на длину предыдущего;
   дат-тейпер и ICS последнего блока считаются от его реального старта, а не от начала года.
-- **Дат-тейпер** теперь по дате сессии (0-1 / 2-3 / 4-7 / 8-14 дней до старта), а не по
-  началу недели. Часы внутри дня и per-session время (утро/вечер) не моделируются.
+- **Дат-тейпер** по дате сессии (0-1 / 2-3 / 4-7 / 8-14 дней до старта). Per-session время
+  (утро/вечер) моделируется: `sessionTime` в плане и ICS (09:00/18:00).
 - **Старые тесты**: один тест (`strength-sport-phase6-pro`) переписан осознанно — он закреплял расчёт тяги от становой; это отражено в комментарии теста и в §2.
 
 ## 10. Статус выполнения roadmap (28.11.2026)
@@ -335,4 +335,4 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 | 28 | GAMX (IWF с 22.04.2026) | **сделано**: BCCG-формула и senior total таблицы OWLCMS; 29 тестов, reference-кейсы сходятся <0.01; отчёт/карточка/справочник | `strength-sport-gamx.engine.ts`, `src/data/gamx/*` |
 | 29 | Карточные/тайминговые правила | **сделано**: 1/2 мин, сигналы 30 с, 2 изменения, декларация в первые 30 с, уменьшение до старта таймера; движок + справочник + строка в карточке попыток | `strength-sport-ta-card.engine.ts`, `TaReferencePanel.tsx`, `StrengthSportPlanView.tsx` |
 
-Проверки после выполнения: `vitest src/engines/strength-sport` — 93 файла / 1424 теста; `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) — 18 файлов / 134 теста; `verify:apk-design` — OK; `npm run build` — OK на чистом HEAD + файлы задачи. Полный `tsc` в рабочем дереве красный только из-за чужого WIP в `src/engines/bb` и `annual-training`.
+Проверки после выполнения: `vitest src/engines/strength-sport` — 107 файлов / 1537 тестов; `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) — 19 файлов / 136 тестов; `verify:apk-design` — OK; `npm run build` — OK на чистом HEAD + файлы задачи. Полный `tsc` — 0 ошибок; `npm run build` — OK (2m43).

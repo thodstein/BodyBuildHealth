@@ -8,6 +8,7 @@
  */
 import { getSSCycleById } from './strength-sport-registry';
 import { buildSSCyclePlan, type SSCycleMode } from './strength-sport-ss-cycle-to-plan.engine';
+import { finalizeStrengthSportPlan } from './strength-sport-finalize.engine';
 import { applyMesocycleProgression } from './strength-sport-mesocycle';
 import { addDaysIso } from './strength-sport-ta-dates.engine';
 import { buildAnnualWithTaper, validateAnnualSS, type AnnualSS } from './strength-sport-annual';
@@ -60,12 +61,16 @@ export function buildAnnualFromSSCycles(
       startDate: blockStart,
       competitionDate: last ? opts?.competitionDate || baseInput.competitionDate : undefined,
     } as StrengthSportInput;
-    const built = buildSSCyclePlan(
-      t,
-      blockInput,
-      { cycleMode: mode, bodyweight: (baseInput as any).bodyweight, sex: (baseInput as any).sex },
-    );
-    plans.push(built);
+    const built = buildSSCyclePlan(t, blockInput, {
+      cycleMode: mode,
+      bodyweight: (baseInput as any).bodyweight,
+      sex: (baseInput as any).sex,
+    });
+    // Блок года проходит тот же финализатор, что автономный план: иначе «год»
+    // и отдельный блок расходятся по капам/MRV/валидации. finalize мутирует —
+    // финализируем клон, а решение о прогрессии принимаем по исходному built.
+    const block = finalizeStrengthSportPlan(structuredClone(built), { faithfulCycle: mode === 'faithful' } as any);
+    plans.push(block);
     // Следующий блок стартует после предыдущего: иначе даты сессий и дат-тейпер
     // последнего блока считаются от начала года.
     blockStart = addDaysIso(blockStart, t.meta.weeks * 7) || blockStart;
@@ -73,13 +78,20 @@ export function buildAnnualFromSSCycles(
     if (progress) {
       try {
         const before = JSON.stringify(carryInput.workMax || {});
-        carryInput = applyMesocycleProgression(built, { ...carryInput, workMax: { ...(carryInput.workMax || {}) } }) as StrengthSportInput;
+        carryInput = applyMesocycleProgression(built, {
+          ...carryInput,
+          workMax: { ...(carryInput.workMax || {}) },
+        }) as StrengthSportInput;
         if (JSON.stringify(carryInput.workMax || {}) === before) {
-          built.rationale.push('Год: блок без прогрессии ПМ — предыдущий мезоцикл перегружен (warnings/ACWR), следующий стартует с тех же максимумов');
+          block.rationale.push(
+            'Год: блок без прогрессии ПМ — предыдущий мезоцикл перегружен (warnings/ACWR), следующий стартует с тех же максимумов',
+          );
         } else {
-          built.rationale.push('Год: ПМ прогрессируют в следующий блок (кросс-мезоцикл)');
+          block.rationale.push('Год: ПМ прогрессируют в следующий блок (кросс-мезоцикл)');
         }
-      } catch { /* прогрессия недоступна — следующий блок со стартовыми ПМ */ }
+      } catch {
+        /* прогрессия недоступна — следующий блок со стартовыми ПМ */
+      }
     }
   });
   const annual = buildAnnualWithTaper(plans, {

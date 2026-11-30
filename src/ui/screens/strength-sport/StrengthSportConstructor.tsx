@@ -60,6 +60,7 @@ import {
 } from '../../../engines/strength-sport/strength-sport-sm-injection.engine';
 import {
   saveStrengthSportPlan,
+  loadStrengthSportPlan,
   loadStrengthSportPlans,
   syncStrengthSportToCloud,
 } from '../../../engines/strength-sport/strength-sport-storage';
@@ -80,7 +81,8 @@ import {
   pctAnchorOf,
   editedSetPct,
 } from '../../../engines/strength-sport/strength-sport-load-edit.engine';
-import { localIsoDate } from '../../../engines/workout-logger.engine';
+import { recomputeWeekTotals } from '../../../engines/strength-sport/strength-sport-aggregates';
+import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate } from '../../../core/local-date';
 import { buildAnnualFromSSCycles } from '../../../engines/strength-sport/strength-sport-ss-annual.engine';
 import {
   seasonPresetsFor,
@@ -207,6 +209,30 @@ const WM_LABEL_RU: Record<string, string> = {
   logPress: 'Лог',
 };
 
+const RU_DOW = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
+/** Фактическая дата старта для UI: ISO + день недели (пн — начало недели плана). */
+function startDateLabel(iso: string): string {
+  const d = parseLocalIsoDate(iso);
+  return d ? `${iso} · ${RU_DOW[d.getDay()]}` : iso;
+}
+
+function safeWorkMaxPatch(raw: unknown): Record<string, number> {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000) out[k] = v;
+  }
+  return out;
+}
+
+function safeStringList(raw: unknown): string[] | null {
+  return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string').slice(0, 40) : null;
+}
+
+function safeIsoDate(raw: unknown): string | null {
+  return typeof raw === 'string' && isIsoDate(raw) ? raw : null;
+}
+
 export const StrengthSportConstructor: React.FC = () => {
   const {
     step,
@@ -249,6 +275,10 @@ export const StrengthSportConstructor: React.FC = () => {
     setBodyweight,
     age,
     setAge,
+    startDate,
+    setStartDate,
+    sessionTime,
+    setSessionTime,
     competitionDate,
     setCompetitionDate,
     patternId,
@@ -329,6 +359,99 @@ export const StrengthSportConstructor: React.FC = () => {
     rankedCycles,
   } = useStrengthSportWizard();
   usePlannerStepScroll('ss', [step]);
+  // ROUND-11: сохранённый план должен быть виден при повторном входе. Раньше
+  // конструктор читал `he_strength_sport_plan_v1` только при новой сборке, а шаг
+  // «План» на свежем маунте оставался пустым, хотя план лежал в хранилище.
+  // Гидратируем план и вход, из которого он собран (без плана ничего не трогаем:
+  // введённые пользователем значения не перетираются).
+  React.useEffect(() => {
+    let saved: StrengthSportPlan | null = null;
+    try {
+      saved = loadStrengthSportPlan();
+    } catch {
+      saved = null;
+    }
+    if (!saved) return;
+    setPlan(saved);
+    const snap: any = saved.inputSnapshot || {};
+    if (snap.mode === 'weightlifting' || snap.mode === 'strongman' || snap.mode === 'hybrid') setMode(snap.mode);
+    if (snap.goal) setGoal(snap.goal);
+    if (snap.level) setLevel(snap.level);
+    const savedWeeks = Number(snap.weeks) || Number(saved.weeks);
+    if (Number.isFinite(savedWeeks) && savedWeeks > 0) setWeeks(savedWeeks);
+    const savedDays = Number(snap.daysPerWeek) || Number(saved.weeksData?.[0]?.sessions?.length);
+    if (Number.isFinite(savedDays) && savedDays >= 2 && savedDays <= 6) setDays(savedDays);
+    const wmPatch = safeWorkMaxPatch(snap.workMax);
+    if (Object.keys(wmPatch).length) setWorkMax((prev) => ({ ...prev, ...wmPatch }));
+    const eq = safeStringList(snap.equipment);
+    if (eq) setEquipment(eq);
+    if (Array.isArray(snap.injuries)) setInjuries(snap.injuries.slice(0, 50));
+    const mob = safeStringList(snap.mobilityRestrictions);
+    if (mob) setMobility(mob);
+    if (snap.sex === 'male' || snap.sex === 'female') setSex(snap.sex);
+    if (Number.isFinite(Number(snap.bodyweight))) setBodyweight(Number(snap.bodyweight));
+    if (Number.isFinite(Number(snap.age))) setAge(Number(snap.age));
+    if (typeof snap.competitionDate === 'string') setCompetitionDate(snap.competitionDate);
+    if (typeof snap.patternId === 'string') setPatternId(snap.patternId);
+    if (snap.focus === null || typeof snap.focus === 'string') setFocus(snap.focus);
+    if (snap.methodology) setMethodology(snap.methodology);
+    if (snap.dupMode) setDupMode(snap.dupMode);
+    if (snap.intensityTech) setIntensityTech(snap.intensityTech);
+    const planStart = safeIsoDate(snap.startDate);
+    if (planStart) setStartDate(mondayOfIso(planStart) || planStart);
+    setCycleId(typeof snap.cycleId === 'string' ? snap.cycleId : '');
+    if (snap.cycleMode === 'faithful' || snap.cycleMode === 'adapt') setCycleMode(snap.cycleMode);
+    if (Number.isFinite(Number(snap.taperWeeks))) setTaperWeeks(Number(snap.taperWeeks));
+    if (typeof snap.weightClass === 'string') setWeightClass(snap.weightClass);
+    if (Number.isFinite(Number(snap.rpeCap))) setRpeCap(Number(snap.rpeCap));
+    if (snap.deadliftGrip === 'overhand' || snap.deadliftGrip === 'straps' || snap.deadliftGrip === 'mixed')
+      setDeadliftGrip(snap.deadliftGrip);
+    if (snap.blockModel === 'strong5' || snap.blockModel === 'toro4' || snap.blockModel === 'wave')
+      setBlockModel(snap.blockModel);
+    if (typeof snap.autoDeload === 'boolean') setAutoDeload(snap.autoDeload);
+    if (typeof snap.conditioningDay === 'boolean') setConditioningDay(snap.conditioningDay);
+    if (Array.isArray(snap.weakPoints)) setWeakPoints(snap.weakPoints.filter((x: any) => typeof x === 'string'));
+    if (Number(snap.entryTotalKg) > 0) setEntryTotalKg(String(snap.entryTotalKg));
+    if (typeof snap.attemptsFromForecast === 'boolean') setAttemptsFromForecast(snap.attemptsFromForecast);
+    if (snap.beginnerReadiness && typeof snap.beginnerReadiness === 'object')
+      setBeginnerReadiness(snap.beginnerReadiness);
+    if (snap.femaleScreen && typeof snap.femaleScreen === 'object') setFemaleScreen(snap.femaleScreen);
+    if (snap.contest && typeof snap.contest === 'object') setContest(snap.contest);
+    if (
+      snap.contestStrategy === 'conservative' ||
+      snap.contestStrategy === 'balanced' ||
+      snap.contestStrategy === 'aggressive'
+    )
+      setContestStrategy(snap.contestStrategy);
+    if (snap.outsideLoad && typeof snap.outsideLoad === 'object') {
+      setOutside(snap.outsideLoad);
+      setOutsideEnabled(true);
+    } else {
+      setOutsideEnabled(false);
+    }
+  }, []);
+  // Цикл задаёт собственные недели/дни. Держим state в согласии с шаблоном и
+  // блокируем слайдеры (ниже) — иначе UI молча показывал 8×3, а план строился 12×5.
+  const cycleTpl = React.useMemo(() => (cycleId ? getSSCycleById(cycleId) : null), [cycleId]);
+  React.useEffect(() => {
+    if (!cycleTpl) return;
+    if (weeks !== cycleTpl.meta.weeks) setWeeks(cycleTpl.meta.weeks);
+    if (days !== cycleTpl.meta.sessionsPerWeek) setDays(cycleTpl.meta.sessionsPerWeek);
+  }, [cycleId]);
+  // startDate всегда понедельник (дни сессий считаются от него). Старое
+  // сохранённое значение/ручной ввод нормализуем, чтобы сетка не уезжала.
+  React.useEffect(() => {
+    const monday = mondayOfIso(startDate);
+    if (monday && monday !== startDate) setStartDate(monday);
+  }, [startDate]);
+  /** saveAnnualSS сейчас void (WS3 переводит на boolean): false = запись не удалась. */
+  const annualSavedNow = (ann: any): boolean => {
+    try {
+      return (saveAnnualSS(ann) as unknown as boolean | void) !== false;
+    } catch {
+      return false;
+    }
+  };
   // Откат спец-блока: снапшот тот же, что в хабе (TA_PLAN_KEY) — кнопки в обоих местах взаимозаменяемы.
   const [hasSpecPrev, setHasSpecPrev] = React.useState<boolean>(() => {
     try {
@@ -517,6 +640,10 @@ export const StrengthSportConstructor: React.FC = () => {
       } catch {}
       setBuildStage('Строим недели и сеты…');
       await tick();
+      // Сетка сессий считается от понедельника: пользователь мог выбрать любой
+      // день в date-input, но план всегда стартует с начала календарной недели.
+      const startMonday = mondayOfIso(startDate) || startDate;
+      if (startMonday !== startDate) setStartDate(startMonday);
       let input: StrengthSportInput = {
         mode,
         goal,
@@ -541,7 +668,8 @@ export const StrengthSportConstructor: React.FC = () => {
         attemptsFromForecast: attemptsFromForecast || undefined,
         hrvZone: (hrv as any)?.zone || undefined,
         competitionDate: competitionDate || undefined,
-        startDate: localIsoDate(),
+        startDate: startMonday,
+        sessionTime,
         acwr: acwr as any,
         // VBT из UI и из снимка плана убран (решение 2026-09-27): новые планы
         // больше не несут velocityLossPct/velocityHistory. Движки и старые
@@ -833,6 +961,9 @@ export const StrengthSportConstructor: React.FC = () => {
         if (wc) localStorage.setItem('he_strength_weightcut_payload', JSON.stringify(wc));
       } catch {}
       let annualFailed = false;
+      // WS3: saveAnnualSS возвращает boolean (false = квота/хранилище). До смены
+      // сигнатуры void трактуем как «нет сигнала об ошибке», а не как успех.
+      let annualSaveFailed = false;
       // P1: статус моста SS-год → общий годовой план (отказ/пересечение недель).
       let annualSyncNote = '';
       try {
@@ -848,32 +979,44 @@ export const StrengthSportConstructor: React.FC = () => {
           const ann = competitionDate
             ? buildAnnualWithTaper(hist, { competitionDate, taperWeeks })
             : buildAnnualFromSS(hist);
-          saveAnnualSS(ann);
-          setAnnual(ann);
-          // P1: мост возвращает статус — отказ/пересечение больше не молчаливый
-          const sync = syncStrengthAnnualToGeneral(ann);
-          if (!sync.ok) annualSyncNote = ` · ⚠ год: ${sync.note || 'не синхронизирован'}`;
-          else if (sync.note) annualSyncNote = ` · ${sync.note}`;
-          try {
-            localStorage.setItem(
-              'he_strength_annual_sync_v1',
-              JSON.stringify({
-                updatedAt: new Date().toISOString(),
-                totalWeeks: ann.totalWeeks,
-                blocks: ann.blocks.map((b) => ({ startWeek: b.startWeek, weeks: b.weeks, mode: b.mode })),
-              }),
-            );
-            window.dispatchEvent(new CustomEvent('he-strength-annual-updated', { detail: ann }));
-          } catch {}
+          if (!annualSavedNow(ann)) {
+            annualSaveFailed = true;
+          } else {
+            setAnnual(ann);
+            // P1: мост возвращает статус — отказ/пересечение больше не молчаливый
+            const sync = syncStrengthAnnualToGeneral(ann);
+            if (!sync.ok) annualSyncNote = ` · ⚠ год: ${sync.note || 'не синхронизирован'}`;
+            else if (sync.note) annualSyncNote = ` · ${sync.note}`;
+            try {
+              localStorage.setItem(
+                'he_strength_annual_sync_v1',
+                JSON.stringify({
+                  updatedAt: new Date().toISOString(),
+                  totalWeeks: ann.totalWeeks,
+                  blocks: ann.blocks.map((b) => ({ startWeek: b.startWeek, weeks: b.weeks, mode: b.mode })),
+                }),
+              );
+              window.dispatchEvent(new CustomEvent('he-strength-annual-updated', { detail: ann }));
+            } catch {}
+          }
         }
-      } catch {}
+      } catch {
+        annualSaveFailed = true;
+      }
       // Итоговое сообщение — по факту записи. Раньше тут стояло безусловное «✦ План собран»,
       // и честное предупреждение (ставилось выше) затиралось этим же кадром.
       // Тот же принцип — с годом: его провал не должен исчезнуть под «собрано».
-      const annualNote = annualFailed ? ' · ⚠ год не собран (пустая история планов)' : annualSyncNote;
+      const annualNote = annualFailed
+        ? ' · ⚠ год не собран (пустая история планов)'
+        : annualSaveFailed
+          ? ' · ⚠ год не сохранён (нет места в хранилище)'
+          : annualSyncNote;
       if (saved) {
         setMsg(`✦ План собран${annualNote}`);
-        setTimeout(() => setMsg(''), annualFailed || annualSyncNote.startsWith(' · ⚠') ? 4500 : 2200);
+        setTimeout(
+          () => setMsg(''),
+          annualFailed || annualSaveFailed || annualSyncNote.startsWith(' · ⚠') ? 4500 : 2200,
+        );
       } else {
         setMsg(`⚠ План собран, но НЕ сохранён (нет места в хранилище) — после перезагрузки пропадёт${annualNote}`);
         setTimeout(() => setMsg(''), 4500);
@@ -1145,6 +1288,12 @@ export const StrengthSportConstructor: React.FC = () => {
         ex.rir = patch.rir;
         ex.workSets = ex.workSets.map((s) => ({ ...s, rir: patch.rir! }));
       }
+      // Сводка упражнения/недели — из фактических workSets: правка одного
+      // поля не должна оставлять старые totalSets/totalTonnage.
+      if (Array.isArray(ex.workSets)) ex.sets = ex.workSets.length;
+      const weights = (ex.workSets || []).map((s) => Number(s.weight)).filter((v) => Number.isFinite(v));
+      if (weights.length) ex.weight = Math.max(...weights);
+      recomputeWeekTotals(wk);
       return copy;
     });
   };
@@ -1160,16 +1309,29 @@ export const StrengthSportConstructor: React.FC = () => {
     setPlan((prev) => {
       if (!prev) return prev;
       const copy: StrengthSportPlan = JSON.parse(JSON.stringify(prev));
-      const ex = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day)?.exercises.find((e) => e.id === exId);
+      const wk = copy.weeksData[wkIdx];
+      const ex = wk?.sessions.find((s) => s.day === day)?.exercises.find((e) => e.id === exId);
       if (!ex || !ex.workSets[setIdx]) return prev;
       if (patch.weight != null) {
         if (patch.weight < 0 || patch.weight > 600) return prev;
-        // Правка ОДНОГО подхода: его % ПМ пересчитывается от него же (иначе подход
-        // продолжал заявлять старый процент при новом весе — таблица врала).
-        const setPct = editedSetPct(ex.workSets[setIdx], patch.weight);
+        // База % ПМ — первый осмысленный сет (вес+%) ДО правки. Пересчитываем
+        // проценты ВСЕХ подходов от неё, а не только правленого: иначе строка
+        // показывает новый вес при старых % и ломает экспорт/валидацию.
+        const anchor = pctAnchorOf(ex.workSets);
+        const singlePct = editedSetPct(ex.workSets[setIdx], patch.weight);
         (ex.workSets[setIdx] as any).weight = patch.weight;
-        if (setPct != null) (ex.workSets[setIdx] as any).pct = setPct;
-        ex.weight = Math.round(ex.workSets.reduce((a, s) => a + s.weight, 0) / ex.workSets.length);
+        if (anchor) {
+          for (const ws of ex.workSets) {
+            const pct = pctForEditedWeight(anchor, Number(ws.weight));
+            if (pct != null) (ws as any).pct = pct;
+          }
+        } else if (singlePct != null) {
+          (ex.workSets[setIdx] as any).pct = singlePct;
+        }
+        // ex.weight — максимум рабочих подходов, а не среднее: строка плана
+        // заявляет верхнюю нагрузку упражнения (как её понимает спортсмен).
+        const weights = ex.workSets.map((s) => Number(s.weight)).filter((v) => Number.isFinite(v));
+        if (weights.length) ex.weight = Math.max(...weights);
       }
       if (patch.reps != null) (ex.workSets[setIdx] as any).reps = Math.max(1, Math.min(20, patch.reps));
       if (patch.rir != null) (ex.workSets[setIdx] as any).rir = Math.max(0, Math.min(5, patch.rir));
@@ -1177,6 +1339,8 @@ export const StrengthSportConstructor: React.FC = () => {
         (ex.workSets[setIdx] as any).distanceM = Math.max(5, Math.min(100, (patch as any).distanceM));
       if ((patch as any).timeCapS != null)
         (ex.workSets[setIdx] as any).timeCapS = Math.max(10, Math.min(300, (patch as any).timeCapS));
+      ex.sets = ex.workSets.length;
+      recomputeWeekTotals(wk);
       return copy;
     });
   };
@@ -1263,7 +1427,7 @@ export const StrengthSportConstructor: React.FC = () => {
         daysPerWeek: days,
         workMax,
         competitionDate,
-        startDate: localIsoDate(),
+        startDate,
         contest,
         contestStrategy,
       } as any);
@@ -1275,15 +1439,17 @@ export const StrengthSportConstructor: React.FC = () => {
         gppWeeks: seasonGppWeeks,
         transitionWeeks: seasonTransWeeks,
       });
-      saveAnnualSS(ann2);
       setAnnual(ann2);
-      setMsg(`✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`);
-      setTimeout(() => setMsg(''), 2400);
+      const saved = annualSavedNow(ann2);
+      setMsg(
+        saved
+          ? `✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`
+          : `⚠ Сезон 2 пика собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке`,
+      );
+      setTimeout(() => setMsg(''), saved ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      try {
-        console.warn('[SS season]', m);
-      } catch {}
+      try { console.warn('[SS season]', m); } catch {}
       setMsg(`⛔ Сезон не собран: ${m}`);
       setTimeout(() => setMsg(''), 3400);
     }
@@ -1321,14 +1487,19 @@ export const StrengthSportConstructor: React.FC = () => {
         weakPoints: weakPoints.length ? weakPoints : undefined,
         contest: mode === 'strongman' ? contest : undefined,
         contestStrategy: mode === 'strongman' ? contestStrategy : undefined,
-        startDate: localIsoDate(),
+        startDate,
       };
       const ann3 = buildAnnualFromSSCycles(picked, base, {
         cycleMode,
         competitionDate: competitionDate || undefined,
         taperWeeks,
       });
-      saveAnnualSS(ann3);
+      const saved = annualSavedNow(ann3);
+      if (!saved) {
+        setMsg('⚠ Год из циклов собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке');
+        setTimeout(() => setMsg(''), 4600);
+        return;
+      }
       setAnnual(ann3);
       const sync = syncStrengthAnnualToGeneral(ann3);
       setMsg(
@@ -1358,7 +1529,7 @@ export const StrengthSportConstructor: React.FC = () => {
       weeks,
       goal,
       competitionDate: competitionDate || undefined,
-      startDate: competitionDate ? localIsoDate() : undefined,
+      startDate,
       equipment,
       age,
       presetId: seasonPresetId || undefined,
@@ -1396,7 +1567,7 @@ export const StrengthSportConstructor: React.FC = () => {
     weakPoints: weakPoints.length ? weakPoints : undefined,
     contest: mode === 'strongman' ? contest : undefined,
     contestStrategy: mode === 'strongman' ? contestStrategy : undefined,
-    startDate: localIsoDate(),
+    startDate,
   });
 
   /** Рассчитать сезон (фазы → циклы) без записи — превью для пользователя. */
@@ -1404,13 +1575,13 @@ export const StrengthSportConstructor: React.FC = () => {
     try {
       const season = recommendSeasonPlan(seasonInputNow);
       setSeasonPlan(season);
-      try {
-        saveSeasonPlan(season);
-      } catch {
-        /* квота/ssr — тихо */
-      }
-      setMsg(`🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`);
-      setTimeout(() => setMsg(''), 2400);
+      const saved = saveSeasonPlan(season);
+      setMsg(
+        saved
+          ? `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`
+          : `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
+      );
+      setTimeout(() => setMsg(''), saved ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       setMsg(`⛔ ${m}`);
@@ -1428,19 +1599,22 @@ export const StrengthSportConstructor: React.FC = () => {
         competitionDate: competitionDate || undefined,
         taperWeeks,
       });
-      saveAnnualSS(ann);
-      setAnnual(ann);
-      const sync = syncStrengthAnnualToGeneral(ann);
+      const annualSaved = annualSavedNow(ann);
+      if (annualSaved) setAnnual(ann);
+      const seasonSaved = saveSeasonPlan(season);
+      // Мост в общий год имеет смысл только когда SS-год реально записан.
+      const sync = annualSaved ? syncStrengthAnnualToGeneral(ann) : { ok: false, note: 'год не сохранён' };
       setSeasonPlan(season);
-      try {
-        saveSeasonPlan(season);
-      } catch {
-        /* квота/ssr — тихо */
-      }
+      const saveProblems: string[] = [];
+      if (!annualSaved) saveProblems.push('год');
+      if (!seasonSaved) saveProblems.push('сезон-план');
+      const saveNote = saveProblems.length
+        ? ` · ⚠ НЕ сохранено: ${saveProblems.join(', ')} (нет места в хранилище)`
+        : '';
       setMsg(
-        `✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}`,
+        `✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}${saveNote}`,
       );
-      setTimeout(() => setMsg(''), !sync.ok || v.warnings.length ? 4200 : 3200);
+      setTimeout(() => setMsg(''), !sync.ok || v.warnings.length || saveProblems.length ? 4200 : 3200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       try {
@@ -1474,7 +1648,7 @@ export const StrengthSportConstructor: React.FC = () => {
       const html = buildSeasonPrintHtml(seasonPlan, {
         modeLabel: seasonModeLabel,
         competitionDate: competitionDate || undefined,
-        startDate: localIsoDate(),
+        startDate,
       });
       const w = window.open('', '_blank');
       if (w) {
@@ -1493,7 +1667,7 @@ export const StrengthSportConstructor: React.FC = () => {
     if (!seasonPlan) return;
     try {
       const ics = buildSeasonIcs(seasonPlan, {
-        startDate: localIsoDate(),
+        startDate,
         competitionDate: competitionDate || undefined,
         modeLabel: seasonModeLabel,
       });
@@ -1546,12 +1720,12 @@ export const StrengthSportConstructor: React.FC = () => {
         return;
       }
       setPlan(blk.plan);
-      try {
-        saveStrengthSportPlan(blk.plan);
-      } catch {
-        /* квота/ssr — план останется в памяти */
-      }
-      setMsg(`📥 Открыт блок ${idx + 1}: ${blk.plan.weeks} нед · ${blk.plan.patternId}`);
+      const savedPlan = saveStrengthSportPlan(blk.plan);
+      setMsg(
+        savedPlan
+          ? `📥 Открыт блок ${idx + 1}: ${blk.plan.weeks} нед · ${blk.plan.patternId}`
+          : `⚠ Открыт блок ${idx + 1}, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке`,
+      );
       setStep('plan');
     } catch {
       setMsg('⚠ Не удалось открыть блок');
@@ -1847,7 +2021,7 @@ export const StrengthSportConstructor: React.FC = () => {
             icon="🎯"
             title="Режим и цель"
             subtitle="Подбирает сплит, тоннаж и % зоны"
-            summary={`${ruLabel(MODE_RU, mode)} · ${ruLabel(GOAL_RU, goal)} · ${ruLabel(LEVEL_RU, level)} · ${weeks}н × ${days}дн`}
+            summary={`${ruLabel(MODE_RU, mode)} · ${ruLabel(GOAL_RU, goal)} · ${ruLabel(LEVEL_RU, level)} · ${cycleTpl ? cycleTpl.meta.weeks : weeks}н × ${cycleTpl ? cycleTpl.meta.sessionsPerWeek : days}дн`}
           >
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               <StrengthPopupSelect
@@ -1905,33 +2079,89 @@ export const StrengthSportConstructor: React.FC = () => {
             <Divider />
             <GroupHeading icon="📅" text="Объём цикла" desc="Недели и частота — тоннаж и восстановление" />
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
-              <Field label={`Недель`} hint={`${weeks} нед — мезоцикл`}>
+              <Field
+                label={`Недель`}
+                hint={cycleTpl ? `Цикл задаёт ${cycleTpl.meta.weeks} нед` : `${weeks} нед — мезоцикл`}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <input
                     type="range"
+                    data-ss="weeks-slider"
+                    aria-label="Недель"
                     min={2}
                     max={16}
-                    value={weeks}
+                    value={cycleTpl ? cycleTpl.meta.weeks : weeks}
+                    disabled={!!cycleTpl}
                     onChange={(e) => setWeeks(Number(e.target.value))}
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, opacity: cycleTpl ? 0.55 : 1 }}
                   />
-                  <Highlight color={mode === 'strongman' ? ACCENT_STRONG : ACCENT}>{weeks}</Highlight>
+                  <Highlight color={mode === 'strongman' ? ACCENT_STRONG : ACCENT}>
+                    {cycleTpl ? cycleTpl.meta.weeks : weeks}
+                  </Highlight>
                 </div>
               </Field>
-              <Field label={`Дней / нед`} hint={`${days}× — сплит и тоннаж`}>
+              <Field
+                label={`Дней / нед`}
+                hint={
+                  cycleTpl
+                    ? `Цикл задаёт ${cycleTpl.meta.sessionsPerWeek}${cycleTpl.meta.sessionsPerWeekMax ? `–${cycleTpl.meta.sessionsPerWeekMax}` : ''} дн`
+                    : `${days}× — сплит и тоннаж`
+                }
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                   <input
                     type="range"
+                    data-ss="days-slider"
+                    aria-label="Дней / нед"
                     min={2}
                     max={6}
-                    value={days}
+                    value={cycleTpl ? cycleTpl.meta.sessionsPerWeek : days}
+                    disabled={!!cycleTpl}
                     onChange={(e) => setDays(Number(e.target.value))}
-                    style={{ flex: 1 }}
+                    style={{ flex: 1, opacity: cycleTpl ? 0.55 : 1 }}
                   />
-                  <Highlight color={mode === 'strongman' ? ACCENT_STRONG : ACCENT}>{days}×</Highlight>
+                  <Highlight color={mode === 'strongman' ? ACCENT_STRONG : ACCENT}>
+                    {cycleTpl ? cycleTpl.meta.sessionsPerWeek : days}×
+                  </Highlight>
                 </div>
               </Field>
             </div>
+            {cycleTpl && (
+              <InfoBanner tone="info">
+                📚 Цикл «{cycleTpl.meta.title}» задаёт {cycleTpl.meta.weeks} нед / {cycleTpl.meta.sessionsPerWeek}
+                {cycleTpl.meta.sessionsPerWeekMax ? `–${cycleTpl.meta.sessionsPerWeekMax}` : ''} дн — слайдеры объёма
+                заблокированы, чтобы план не разошёлся с шаблоном.
+              </InfoBanner>
+            )}
+            <Field label="Дата старта" hint={`${startDateLabel(startDate)} — начало недели (понедельник)`}>
+              <input
+                type="date"
+                data-ss="start-date"
+                aria-label="Дата старта"
+                value={startDate}
+                onChange={(e) => {
+                  const v = e.target.value;
+                  if (!v) return;
+                  setStartDate(mondayOfIso(v) || startDate);
+                }}
+                style={INPUT}
+              />
+            </Field>
+            <div data-ss="start-date-fact" style={{ fontSize: 11, color: TEXT_2, lineHeight: 1.5 }}>
+              Старт: <b style={{ color: '#fff' }}>{startDateLabel(startDate)}</b> · дни сессий считаются от этого
+              понедельника
+            </div>
+            <Field label="Время сессий">
+              <select
+                aria-label="Время сессий"
+                value={sessionTime}
+                onChange={(e) => setSessionTime(e.target.value === 'evening' ? 'evening' : 'morning')}
+                style={INPUT}
+              >
+                <option value="morning">Утро (09:00)</option>
+                <option value="evening">Вечер (18:00)</option>
+              </select>
+            </Field>
           </SectionCard>
 
           <SectionCard
@@ -2681,7 +2911,14 @@ export const StrengthSportConstructor: React.FC = () => {
             <StrengthPopupSelect
               label="Цикл"
               value={cycleId}
-              onChange={(v) => setCycleId(v)}
+              onChange={(v) => {
+                setCycleId(v);
+                const tpl = v ? getSSCycleById(v) : null;
+                if (tpl) {
+                  setWeeks(tpl.meta.weeks);
+                  setDays(tpl.meta.sessionsPerWeek);
+                }
+              }}
               strong={mode === 'strongman'}
               options={[
                 { id: '', label: 'Без цикла — параметрический план', desc: 'сплит ниже' },
@@ -4017,9 +4254,10 @@ export const StrengthSportConstructor: React.FC = () => {
             onMedleyChange={handleMedleyChange}
             annual={annual}
             onAnnualChange={(ann) => {
-              try {
-                saveAnnualSS(ann);
-              } catch {}
+              if (!annualSavedNow(ann)) {
+                setMsg('⚠ Год не сохранён — нет места в хранилище (изменение пропадёт при перезагрузке)');
+                setTimeout(() => setMsg(''), 3600);
+              }
               setAnnual(ann);
             }}
             annualCycleSel={annualCycleSel}

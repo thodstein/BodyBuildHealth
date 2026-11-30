@@ -71,28 +71,56 @@ export function migrateStrengthSportStorage(): boolean {
   }
 }
 
+/** Стабильный отпечаток входов сборки: одинаковый snapshot = та же сборка (id не в счёт). */
+function planInputHash(plan: StrengthSportPlan): string {
+  const snap: any = (plan as any)?.inputSnapshot;
+  if (!snap || typeof snap !== 'object') return '';
+  try {
+    const entries = Object.keys(snap)
+      .sort()
+      .filter((k) => snap[k] !== undefined)
+      .map((k) => [k, snap[k]]);
+    return JSON.stringify(entries);
+  } catch {
+    return '';
+  }
+}
+
 /** Возвращает true, если план действительно записан. false = квота/хранилище недоступно
  *  (раньше был void + безусловное событие «сохранено»: UI и хабы вели себя так,
  *  будто план записан, а после перезагрузки он исчезал). */
 export function saveStrengthSportPlan(plan: StrengthSportPlan): boolean {
   let ok = false;
   try {
-    localStorage.setItem(KEY, JSON.stringify(plan));
+    // savedAt — для хронологии года: история остаётся newest-first (UI), а
+    // buildAnnualFromSS сортирует по дате/времени по возрастанию.
+    const saved: StrengthSportPlan & { savedAt: string } = { ...plan, savedAt: new Date().toISOString() };
+    localStorage.setItem(KEY, JSON.stringify(saved));
     const list: StrengthSportPlan[] = loadStrengthSportPlans();
-    const idx = list.findIndex(p => p.id === plan.id);
-    if (idx >= 0) list[idx] = plan;
-    else list.unshift(plan);
-    localStorage.setItem(LIST_KEY, JSON.stringify(list.slice(0, 20)));
+    const hash = planInputHash(saved);
+    // Новый план с тем же входным snapshot заменяет старый, а не добавляет дубликат:
+    // id у пересборки новый, поэтому дедуп идёт по inputHash.
+    const next = list.filter((p) => p.id !== saved.id && (!hash || planInputHash(p) !== hash));
+    next.unshift(saved);
+    localStorage.setItem(LIST_KEY, JSON.stringify(next.slice(0, 20)));
     ok = true;
   } catch (e) {
     // Квота/приватный режим — план НЕ сохранён. Раньше тишина: пользователь
     // считал, что сохранил, и терял работу при перезагрузке.
-    try { console.warn('[SS storage] план НЕ сохранён (квота или хранилище недоступно):', e); } catch {}
+    try {
+      console.warn('[SS storage] план НЕ сохранён (квота или хранилище недоступно):', e);
+    } catch {}
   }
   // ROUND-10: аудит/покрытие хабов ТА и стронга читают этот ключ живьём — будим слушателей
   // (иначе смонтированный хаб с аудитом не обновлялся после пересборки плана в конструкторе).
   // Событие — только при реальной записи, иначе это ложь подписчикам.
-  if (ok) { try { if (typeof window !== 'undefined') window.dispatchEvent(new Event('he-strength-sport-plan-saved')); } catch { /* noop */ } }
+  if (ok) {
+    try {
+      if (typeof window !== 'undefined') window.dispatchEvent(new Event('he-strength-sport-plan-saved'));
+    } catch {
+      /* noop */
+    }
+  }
   return ok;
 }
 

@@ -40,6 +40,22 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
   }
   const eq = (input.equipment || []).map(s => String(s).toLowerCase());
   const hasOther = eq.includes('other') || eq.includes('specialty') || eq.length === 0;
+  // Травма/мобильность — жёсткий safety-гейт: упражнение, исключённое им, не
+  // возвращается fallback-ом. Раньше пустой пул «добивался» через beforeInjury,
+  // то есть ровно исключёнными движениями (жим стоя при ограничении плеча).
+  const injuries = input.injuries as any;
+  const mob = input.mobilityRestrictions;
+  const avoidAxial = !!(input as any).avoidAxialLoad;
+  const applySafety = (pool: string[]): string[] => {
+    let p = filterByInjury(pool, injuries);
+    p = filterByMobility(p, mob);
+    return p;
+  };
+  const preferNonAxial = (pool: string[]): string[] => {
+    if (!avoidAxial) return pool;
+    const nonAxial = pool.filter(id => !isAxialLoadExerciseSS(id));
+    return nonAxial.length > 0 ? nonAxial : pool.slice(0,2); // всё осевое — как раньше
+  };
   const beforeTier = [...out];
   out = filterByTier(out, input.level, input.allowExotic, hasOther);
   if (!hasOther) {
@@ -67,18 +83,12 @@ export function filterPool(ids: string[], input: StrengthSportInput): string[] {
     }
     if (out.length===0) out = ['back_squat','deadlift','ohp'].slice(0,3);
   }
-  const beforeInjury = [...out];
-  out = filterByInjury(out, input.injuries as any);
-  if (out.length===0 && (input.injuries||[]).length>0) out = beforeInjury.slice(0,2);
-  const mob = (input as any).mobilityRestrictions as string[] | undefined;
-  out = filterByMobility(out, mob);
-  if (out.length===0 && mob && mob.length>0) out = beforeInjury.slice(0,2);
-  if ((input as any).avoidAxialLoad) {
-    const beforeAxial = [...out];
-    out = out.filter(id => !isAxialLoadExerciseSS(id));
-    if (out.length === 0 && beforeAxial.length) out = beforeAxial.slice(0,2);
-  }
-  return out;
+  const safe = preferNonAxial(applySafety(out));
+  if (safe.length > 0) return safe;
+  // Пул опустел после safety-фильтров. Возврат beforeInjury нарушил бы
+  // инвариант (это ровно исключённые травмой движения). Ослабляем только
+  // tier/equipment (софт-ограничения), а safety применяем повторно.
+  return preferNonAxial(applySafety(beforeTier));
 }
 
 export function gentleFactor(id: string, injuries: any[]|undefined): number {
@@ -96,6 +106,15 @@ export function gentleFactor(id: string, injuries: any[]|undefined): number {
 }
 
 export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number {
+  // Санитизация входа: отрицательные/NaN/Infinity ПМ раньше проходили в вес
+  // (Math.round(-10 * 0.75 / 2.5) * 2.5 = -7.5). 0 = «нет данных» → фолбэк.
+  const raw: any = wm || {};
+  const safe: any = {};
+  for (const k of Object.keys(raw)) {
+    const n = Number(raw[k]);
+    safe[k] = Number.isFinite(n) && n > 0 ? n : 0;
+  }
+  wm = safe as StrengthSportInput['workMax'];
   // Тяги классики считаются от ПМ СВОЕГО движения: в ТА-циклах рывковая тяга
   // задаётся 85-110% от рывка, толчковая — от толчка. Раньше обе уходили в
   // `wm.deadlift`, и при рывке 100 кг план выдавал тягу 185-220 кг (а без

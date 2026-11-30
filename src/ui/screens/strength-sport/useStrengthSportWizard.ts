@@ -6,7 +6,12 @@
  * StrengthSportConstructor остаётся тонким оркестратором шагов; шаг плана — в StrengthSportPlanView.
  */
 import React, { useState, useMemo, useEffect } from 'react';
-import type { StrengthSportInput, StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import type {
+  StrengthSportInput,
+  StrengthSportPlan,
+  StrengthSportWorkMax,
+} from '../../../engines/strength-sport/strength-sport.types';
+import { isIsoDate, localIsoDate, mondayOfIso } from '../../../core/local-date';
 import { defaultOutsideLoadFor, computeOutsideMetrics, type OutsideLoad } from '../../../engines/outside-load.engine';
 import { acwrEwmaSS } from '../../../engines/strength-sport/strength-sport-diary.engine';
 import { hrvReport } from '../../../engines/strength-sport/strength-sport-hrv.engine';
@@ -21,7 +26,59 @@ import { ensureStrongmanApkStyles } from './strongman-apk-loader';
 
 export type StrengthSportStep = 'params' | 'athlete' | 'outside' | 'split' | 'plan' | 'quality' | 'export';
 
+/**
+ * Персист пользовательских входов визарда (ПМ/атлет/ограничения/старт).
+ * Раньше эти поля жили только в useState: после reload конструктор снова
+ * показывал 70/90/120, male, 80 кг, 30 лет — введённые ПМ и ограничения
+ * приходилось набирать заново. Ключ отдельный от плана/цикла и читается
+ * максимально осторожно: битый JSON или чужие типы = дефолты, без throw.
+ */
+const WIZARD_STATE_KEY = 'he_ss_wizard_state_v1';
+
+type WizardPersisted = {
+  workMax?: Partial<StrengthSportWorkMax>;
+  sex?: 'male' | 'female';
+  bodyweight?: number;
+  age?: number;
+  equipment?: string[];
+  injuries?: any[];
+  mobility?: string[];
+  startDate?: string;
+  sessionTime?: 'morning' | 'evening';
+};
+
+function readWizardPersisted(): WizardPersisted {
+  try {
+    const raw = localStorage.getItem(WIZARD_STATE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw);
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? (parsed as WizardPersisted) : {};
+  } catch {
+    return {};
+  }
+}
+
+function stringList(raw: unknown): string[] | null {
+  if (!Array.isArray(raw)) return null;
+  return raw.filter((x): x is string => typeof x === 'string').slice(0, 40);
+}
+
+function finiteInRange(raw: unknown, min: number, max: number): number | null {
+  return typeof raw === 'number' && Number.isFinite(raw) && raw >= min && raw <= max ? raw : null;
+}
+
+function persistedWorkMax(raw: unknown): Partial<StrengthSportWorkMax> | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(raw as Record<string, unknown>)) {
+    if (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1000) out[k] = v;
+  }
+  return Object.keys(out).length ? (out as Partial<StrengthSportWorkMax>) : null;
+}
+
 export function useStrengthSportWizard() {
+  const boot = useMemo(readWizardPersisted, []);
+  const defaultStartDate = useMemo(() => mondayOfIso(localIsoDate()) || localIsoDate(), []);
   const [step, setStep] = useState<StrengthSportStep>('params');
   // ROUND-10: хаб ТА/стронга передаёт режим ключом `he_strength_sport_mode` (раньше ключ был write-only
   // и конструктор всегда открывался в ТА). Читаем один раз при монтировании и ключ убираем.
@@ -32,7 +89,9 @@ export function useStrengthSportWizard() {
         localStorage.removeItem('he_strength_sport_mode');
         return m;
       }
-    } catch { /* noop */ }
+    } catch {
+      /* noop */
+    }
     return 'weightlifting';
   });
   const [goal, setGoal] = useState<StrengthSportInput['goal']>('strength');
@@ -43,71 +102,218 @@ export function useStrengthSportWizard() {
   const [methodology, setMethodology] = useState<StrengthSportInput['methodology']>('compound_first');
   const [dupMode, setDupMode] = useState<StrengthSportInput['dupMode']>('off');
   const [intensityTech, setIntensityTech] = useState<StrengthSportInput['intensityTech']>('none');
-  const [workMax, setWorkMax] = useState<StrengthSportInput['workMax']>({ backSquat: 120, deadlift: 160, snatch: 70, cleanJerk: 90, overheadPress: 60, yokeWalk: 200, farmersWalk: 140, atlasStone: 100 } as any);
-  const [equipment, setEquipment] = useState<string[]>([]);
-  const [mobility, setMobility] = useState<string[]>([]);
-  const [injuries, setInjuries] = useState<any[]>([]);
+  const [workMax, setWorkMax] = useState<StrengthSportInput['workMax']>(
+    () =>
+      ({
+        backSquat: 120,
+        deadlift: 160,
+        snatch: 70,
+        cleanJerk: 90,
+        overheadPress: 60,
+        yokeWalk: 200,
+        farmersWalk: 140,
+        atlasStone: 100,
+        ...(persistedWorkMax(boot.workMax) || {}),
+      }) as any,
+  );
+  const [equipment, setEquipment] = useState<string[]>(() => stringList(boot.equipment) || []);
+  const [mobility, setMobility] = useState<string[]>(() => stringList(boot.mobility) || []);
+  const [injuries, setInjuries] = useState<any[]>(() =>
+    Array.isArray(boot.injuries) ? boot.injuries.slice(0, 50) : [],
+  );
   const [injInput, setInjInput] = useState('');
   // Внешняя нагрузка следует за режимом (в т.ч. за режимом, переданным хабом через he_strength_sport_mode).
   const [outside, setOutside] = useState<OutsideLoad | null>(() => defaultOutsideLoadFor(mode));
   const [outsideEnabled, setOutsideEnabled] = useState(false);
-  const [sex, setSex] = useState<'male'|'female'>('male');
-  const [bodyweight, setBodyweight] = useState<number>(80);
-  const [age, setAge] = useState<number>(30);
+  const [sex, setSex] = useState<'male' | 'female'>(() => (boot.sex === 'female' ? 'female' : 'male'));
+  const [bodyweight, setBodyweight] = useState<number>(() => finiteInRange(boot.bodyweight, 20, 300) ?? 80);
+  const [age, setAge] = useState<number>(() => finiteInRange(boot.age, 10, 100) ?? 30);
   const [competitionDate, setCompetitionDate] = useState<string>('');
+  // Дата старта: по умолчанию — понедельник текущей недели. Дни сессий
+  // считаются от неё, поэтому «сегодня» (среда/суббота) больше не сдвигает
+  // всю сетку на средину недели. Храним ISO-дату, нормализуя к понедельнику.
+  const [startDate, setStartDate] = useState<string>(() => {
+    if (typeof boot.startDate === 'string' && isIsoDate(boot.startDate)) {
+      return mondayOfIso(boot.startDate) || boot.startDate;
+    }
+    return defaultStartDate;
+  });
   const [patternId, setPatternId] = useState<string>('');
   // Интернет-цикл ТА/стронга (ss-cycles): дословный режим по умолчанию
-  const [cycleId, setCycleId] = useState<string>(() => { try { return localStorage.getItem('he_ss_cycle_v1') || ''; } catch { return ''; } });
-  const [cycleMode, setCycleMode] = useState<'faithful'|'adapt'>(() => { try { return (localStorage.getItem('he_ss_cycle_mode_v1') as any) || 'faithful'; } catch { return 'faithful'; } });
+  const [cycleId, setCycleId] = useState<string>(() => {
+    try {
+      return localStorage.getItem('he_ss_cycle_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [cycleMode, setCycleMode] = useState<'faithful' | 'adapt'>(() => {
+    try {
+      return (localStorage.getItem('he_ss_cycle_mode_v1') as any) || 'faithful';
+    } catch {
+      return 'faithful';
+    }
+  });
   // P1: согласие на daily-max теперь персистится. Раньше утекало при перезагрузке —
   // пользователь снова упирался в гейт болгарского цикла, хотя уже соглашался.
-  const [cycleConsent, setCycleConsent] = useState<boolean>(() => { try { return localStorage.getItem('he_ss_cycle_consent_v1') === '1'; } catch { return false; } });
+  const [cycleConsent, setCycleConsent] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('he_ss_cycle_consent_v1') === '1';
+    } catch {
+      return false;
+    }
+  });
   // PRO-аудит Nov 2026: готовность новичка, женский скрининг, entry total (20-кг правило).
-  const [beginnerReadiness, setBeginnerReadiness] = useState<StrengthSportInput['beginnerReadiness']>(() => { try { const raw = localStorage.getItem('he_ss_beginner_ready_v1'); return raw ? JSON.parse(raw) : {}; } catch { return {}; } });
-  const [femaleScreen, setFemaleScreen] = useState<StrengthSportInput['femaleScreen']>(() => { try { const raw = localStorage.getItem('he_ss_female_screen_v1'); return raw ? JSON.parse(raw) : {}; } catch { return {}; } });
-  const [entryTotalKg, setEntryTotalKg] = useState<string>(() => { try { return localStorage.getItem('he_ss_entry_total_v1') || ''; } catch { return ''; } });
-  const [attemptsFromForecast, setAttemptsFromForecast] = useState<boolean>(() => { try { return localStorage.getItem('he_ss_attempts_forecast_v1') === '1'; } catch { return false; } });
+  const [beginnerReadiness, setBeginnerReadiness] = useState<StrengthSportInput['beginnerReadiness']>(() => {
+    try {
+      const raw = localStorage.getItem('he_ss_beginner_ready_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [femaleScreen, setFemaleScreen] = useState<StrengthSportInput['femaleScreen']>(() => {
+    try {
+      const raw = localStorage.getItem('he_ss_female_screen_v1');
+      return raw ? JSON.parse(raw) : {};
+    } catch {
+      return {};
+    }
+  });
+  const [entryTotalKg, setEntryTotalKg] = useState<string>(() => {
+    try {
+      return localStorage.getItem('he_ss_entry_total_v1') || '';
+    } catch {
+      return '';
+    }
+  });
+  // null = auto: projected включается при наличии даты старта; явный клик
+  // пользователя фиксирует true/false и переживает reload.
+  const [attemptsFromForecast, setAttemptsFromForecast] = useState<boolean | null>(() => {
+    try {
+      const v = localStorage.getItem('he_ss_attempts_forecast_v1');
+      return v === '1' ? true : v === '0' ? false : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const attemptsFromForecastEffective = attemptsFromForecast ?? !!competitionDate;
+  const [sessionTime, setSessionTime] = useState<'morning' | 'evening'>(() => (boot.sessionTime === 'evening' ? 'evening' : 'morning'));
   // Ручной выбор циклов для годовой сборки (null = авто топ-3), персист
   const [annualCycleSel, setAnnualCycleSel] = useState<string[] | null>(() => {
     try {
       const raw = localStorage.getItem('he_ss_annual_cycles_v1');
       const arr = raw ? JSON.parse(raw) : null;
       return Array.isArray(arr) && arr.length ? arr.map(String) : null;
-    } catch { return null; }
+    } catch {
+      return null;
+    }
   });
   useEffect(() => {
     try {
-      if (annualCycleSel && annualCycleSel.length) localStorage.setItem('he_ss_annual_cycles_v1', JSON.stringify(annualCycleSel));
+      if (annualCycleSel && annualCycleSel.length)
+        localStorage.setItem('he_ss_annual_cycles_v1', JSON.stringify(annualCycleSel));
       else localStorage.removeItem('he_ss_annual_cycles_v1');
     } catch {}
   }, [annualCycleSel]);
-  const [acwr, setAcwr] = useState<{ ratio:number; zone:string } | null>(null);
+  const [acwr, setAcwr] = useState<{ ratio: number; zone: string } | null>(null);
   const [hrv, setHrv] = useState<any>(null);
   // VBT из визарда убран (решение 2026-09-27): velocityLoss/vbtPerLift/vbtMap
   // больше не пишутся в план. LVP-калибровка (скорость→нагрузка) остаётся.
   const [lvpLift, setLvpLift] = useState<string>('snatch');
-  const [lvpPoints, setLvpPoints] = useState<Array<{pct:number,velocity:number}>>([{pct:0.5, velocity:2.70},{pct:0.65, velocity:2.15},{pct:0.80, velocity:1.80},{pct:0.90, velocity:1.55}]);
+  const [lvpPoints, setLvpPoints] = useState<Array<{ pct: number; velocity: number }>>([
+    { pct: 0.5, velocity: 2.7 },
+    { pct: 0.65, velocity: 2.15 },
+    { pct: 0.8, velocity: 1.8 },
+    { pct: 0.9, velocity: 1.55 },
+  ]);
   const [lvpResult, setLvpResult] = useState<any>(null);
   const [taperWeeks, setTaperWeeks] = useState<number>(1);
   // Planner PRO P1–P7 (персист he_ss_pro_*; дефолты = старое поведение)
-  const [weightClass, setWeightClass] = useState<string>(() => { try { return localStorage.getItem('he_ss_pro_weightclass') || ''; } catch { return ''; } });
-  const [rpeCap, setRpeCap] = useState<number>(() => { try { return Number(localStorage.getItem('he_ss_pro_rpecap')) || 9.5; } catch { return 9.5; } });
-  const [deadliftGrip, setDeadliftGrip] = useState<'overhand'|'straps'|'mixed'>(() => { try { return (localStorage.getItem('he_ss_pro_grip') as any) || 'overhand'; } catch { return 'overhand'; } });
-  const [blockModel, setBlockModel] = useState<'strong5'|'toro4'|'wave'>(() => { try { return (localStorage.getItem('he_ss_pro_block') as any) || 'strong5'; } catch { return 'strong5'; } });
-  const [autoDeload, setAutoDeload] = useState<boolean>(() => { try { const v = localStorage.getItem('he_ss_pro_autodeload'); return v == null ? true : v === '1'; } catch { return true; } });
-  const [conditioningDay, setConditioningDay] = useState<boolean>(() => { try { const v = localStorage.getItem('he_ss_pro_condday'); return v == null ? true : v === '1'; } catch { return true; } });
-  useEffect(() => { try { if (weightClass) localStorage.setItem('he_ss_pro_weightclass', weightClass); else localStorage.removeItem('he_ss_pro_weightclass'); } catch {} }, [weightClass]);
-  useEffect(() => { try { localStorage.setItem('he_ss_pro_rpecap', String(rpeCap)); } catch {} }, [rpeCap]);
-  useEffect(() => { try { localStorage.setItem('he_ss_pro_grip', deadliftGrip); } catch {} }, [deadliftGrip]);
-  useEffect(() => { try { localStorage.setItem('he_ss_pro_block', blockModel); } catch {} }, [blockModel]);
-  useEffect(() => { try { localStorage.setItem('he_ss_pro_autodeload', autoDeload ? '1' : '0'); } catch {} }, [autoDeload]);
-  useEffect(() => { try { localStorage.setItem('he_ss_pro_condday', conditioningDay ? '1' : '0'); } catch {} }, [conditioningDay]);
+  const [weightClass, setWeightClass] = useState<string>(() => {
+    try {
+      return localStorage.getItem('he_ss_pro_weightclass') || '';
+    } catch {
+      return '';
+    }
+  });
+  const [rpeCap, setRpeCap] = useState<number>(() => {
+    try {
+      return Number(localStorage.getItem('he_ss_pro_rpecap')) || 9.5;
+    } catch {
+      return 9.5;
+    }
+  });
+  const [deadliftGrip, setDeadliftGrip] = useState<'overhand' | 'straps' | 'mixed'>(() => {
+    try {
+      return (localStorage.getItem('he_ss_pro_grip') as any) || 'overhand';
+    } catch {
+      return 'overhand';
+    }
+  });
+  const [blockModel, setBlockModel] = useState<'strong5' | 'toro4' | 'wave'>(() => {
+    try {
+      return (localStorage.getItem('he_ss_pro_block') as any) || 'strong5';
+    } catch {
+      return 'strong5';
+    }
+  });
+  const [autoDeload, setAutoDeload] = useState<boolean>(() => {
+    try {
+      const v = localStorage.getItem('he_ss_pro_autodeload');
+      return v == null ? true : v === '1';
+    } catch {
+      return true;
+    }
+  });
+  const [conditioningDay, setConditioningDay] = useState<boolean>(() => {
+    try {
+      const v = localStorage.getItem('he_ss_pro_condday');
+      return v == null ? true : v === '1';
+    } catch {
+      return true;
+    }
+  });
+  useEffect(() => {
+    try {
+      if (weightClass) localStorage.setItem('he_ss_pro_weightclass', weightClass);
+      else localStorage.removeItem('he_ss_pro_weightclass');
+    } catch {}
+  }, [weightClass]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_pro_rpecap', String(rpeCap));
+    } catch {}
+  }, [rpeCap]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_pro_grip', deadliftGrip);
+    } catch {}
+  }, [deadliftGrip]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_pro_block', blockModel);
+    } catch {}
+  }, [blockModel]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_pro_autodeload', autoDeload ? '1' : '0');
+    } catch {}
+  }, [autoDeload]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_pro_condday', conditioningDay ? '1' : '0');
+    } catch {}
+  }, [conditioningDay]);
   const [contest, setContest] = useState<StrongmanContest | null>(null);
-  const [contestStrategy, setContestStrategy] = useState<'conservative'|'balanced'|'aggressive'>('balanced');
-  const [medleyPreview, setMedleyPreview] = useState<{ id:string; label:string; distanceM:number; timeCapS:number }[]>([
-    { id:'yoke_walk', label:'Йок', distanceM:20, timeCapS:60 },
-    { id:'farmers_walk_heavy', label:'Фермер', distanceM:40, timeCapS:60 },
-    { id:'atlas_stone_load', label:'Камень', distanceM:0, timeCapS:60 },
+  const [contestStrategy, setContestStrategy] = useState<'conservative' | 'balanced' | 'aggressive'>('balanced');
+  const [medleyPreview, setMedleyPreview] = useState<
+    { id: string; label: string; distanceM: number; timeCapS: number }[]
+  >([
+    { id: 'yoke_walk', label: 'Йок', distanceM: 20, timeCapS: 60 },
+    { id: 'farmers_walk_heavy', label: 'Фермер', distanceM: 40, timeCapS: 60 },
+    { id: 'atlas_stone_load', label: 'Камень', distanceM: 0, timeCapS: 60 },
   ]);
   const [weakPoints, setWeakPoints] = useState<string[]>([]);
   const [diagnosticLevel, setDiagnosticLevel] = useState<string>('');
@@ -122,7 +328,39 @@ export function useStrengthSportWizard() {
   // V4-добой-2 (П1): + причины/коррекции/FvR/асимметрия/OHS.
   // C9: + детальные строки коррекции (имя + доза + кью) — в rationale.
   // SM-C3: + предпочитаемые СМ-коррекции ⭐ и детальные строки СМ-хаба.
-  const [taBridge, setTaBridge] = useState<{ attempts: { snatch: number[]; cj: number[] } | null; sinclair: { total: number; value: number; cycle?: string | null; q?: number | null; qm?: number | null } | null; specWeeks: number | null; prefCorr: Record<string, string> | null; causes: Record<string, string> | null; fvr: { snatchTh: number; pmax: number } | null; asymPct: number | null; ohsFailed: number | null; specTargets: number[] | null; correctiveDetail: string[] | null; smPrefCorr: Record<string, string> | null; smWeakCauses: Record<string, string> | null; smCorrectiveDetail: string[] | null; smUnilateral: Record<string, string> | null; smWaveSets: number[] | null }>({ attempts: null, sinclair: null, specWeeks: null, prefCorr: null, causes: null, fvr: null, asymPct: null, ohsFailed: null, specTargets: null, correctiveDetail: null, smPrefCorr: null, smWeakCauses: null, smCorrectiveDetail: null, smUnilateral: null, smWaveSets: null });
+  const [taBridge, setTaBridge] = useState<{
+    attempts: { snatch: number[]; cj: number[] } | null;
+    sinclair: { total: number; value: number; cycle?: string | null; q?: number | null; qm?: number | null } | null;
+    specWeeks: number | null;
+    prefCorr: Record<string, string> | null;
+    causes: Record<string, string> | null;
+    fvr: { snatchTh: number; pmax: number } | null;
+    asymPct: number | null;
+    ohsFailed: number | null;
+    specTargets: number[] | null;
+    correctiveDetail: string[] | null;
+    smPrefCorr: Record<string, string> | null;
+    smWeakCauses: Record<string, string> | null;
+    smCorrectiveDetail: string[] | null;
+    smUnilateral: Record<string, string> | null;
+    smWaveSets: number[] | null;
+  }>({
+    attempts: null,
+    sinclair: null,
+    specWeeks: null,
+    prefCorr: null,
+    causes: null,
+    fvr: null,
+    asymPct: null,
+    ohsFailed: null,
+    specTargets: null,
+    correctiveDetail: null,
+    smPrefCorr: null,
+    smWeakCauses: null,
+    smCorrectiveDetail: null,
+    smUnilateral: null,
+    smWaveSets: null,
+  });
   // Приём из хабов ТА/стронг (planner-bridge weakpoints → weightlifting/strongman)
   // через чистый parseSmBridgePayload (см. sm-bridge-intake.ts + его тест).
   // + мост из Библиотеки (каталог циклов → kind 'ss_cycle': ставит цикл+режим+сроки).
@@ -133,13 +371,18 @@ export function useStrengthSportWizard() {
         try {
           const id = String(payload.data?.cycleId || '');
           const tpl = id ? getSSCycleById(id) : undefined;
-          if (!tpl) { setMsg(`⚠ Цикл ${id || '—'} не найден в библиотеке`); setTimeout(()=>setMsg(''),2200); return; }
+          if (!tpl) {
+            setMsg(`⚠ Цикл ${id || '—'} не найден в библиотеке`);
+            setTimeout(() => setMsg(''), 2200);
+            return;
+          }
           setCycleId(id);
           setMode(tpl.meta.mode as any);
           setWeeks(tpl.meta.weeks);
           setDays(tpl.meta.sessionsPerWeek);
           setStep('split');
-          setMsg(`↩ Цикл из библиотеки: ${tpl.meta.title}`); setTimeout(()=>setMsg(''),2600);
+          setMsg(`↩ Цикл из библиотеки: ${tpl.meta.title}`);
+          setTimeout(() => setMsg(''), 2600);
         } catch {}
         return;
       }
@@ -166,20 +409,31 @@ export function useStrengthSportWizard() {
       // J7 орто-скрининг: гарды ПРИМЕНЯЮТСЯ.
       // mobility-merge — живой фильтр пула; yoke/teen — смягчение стратегии + rationale.
       if (Array.isArray(p.orthoMobility) && p.orthoMobility.length > 0) {
-        try { setMobility((prev: string[]) => Array.from(new Set([...(prev || []), ...p.orthoMobility]))); } catch {}
+        try {
+          setMobility((prev: string[]) => Array.from(new Set([...(prev || []), ...p.orthoMobility])));
+        } catch {}
       }
       if (p.orthoYokeGate) {
-        try { setContestStrategy((prev) => (prev === 'aggressive' ? 'balanced' : prev)); } catch {}
-        setMsg('🦴 Орто-гейт: йок/фермер — стратегия смягчена, трекинг/лента'); setTimeout(() => setMsg(''), 2600);
+        try {
+          setContestStrategy((prev) => (prev === 'aggressive' ? 'balanced' : prev));
+        } catch {}
+        setMsg('🦴 Орто-гейт: йок/фермер — стратегия смягчена, трекинг/лента');
+        setTimeout(() => setMsg(''), 2600);
       }
       if (p.orthoTeen) {
-        try { setContestStrategy('conservative'); } catch {}
-        setMsg('🧒 Teen 14–15: консервативный режим (без максимумов, RIR≥2)'); setTimeout(() => setMsg(''), 2600);
+        try {
+          setContestStrategy('conservative');
+        } catch {}
+        setMsg('🧒 Teen 14–15: консервативный режим (без максимумов, RIR≥2)');
+        setTimeout(() => setMsg(''), 2600);
       }
       // П1/П2: Beighton closedChainOnly — тоже консервативный режим (щадящий, без максимумов).
       if (p.orthoClosedChain) {
-        try { setContestStrategy('conservative'); } catch {}
-        setMsg('🦴 Beighton+: консервативный режим (закрытая цепь, без end-range)'); setTimeout(() => setMsg(''), 2600);
+        try {
+          setContestStrategy('conservative');
+        } catch {}
+        setMsg('🦴 Beighton+: консервативный режим (закрытая цепь, без end-range)');
+        setTimeout(() => setMsg(''), 2600);
       }
       if (p.orthoSummary || p.orthoYokeGate || p.orthoTeen || p.orthoClosedChain) {
         try {
@@ -193,17 +447,26 @@ export function useStrengthSportWizard() {
         } catch {}
       }
       if (p.orthoMobility.length) {
-        try { localStorage.setItem('he_ss_ortho_mobility', JSON.stringify(p.orthoMobility)); } catch {}
+        try {
+          localStorage.setItem('he_ss_ortho_mobility', JSON.stringify(p.orthoMobility));
+        } catch {}
       }
       // Э3: мост без орто-полей снимает ранее отслеженное (только свои id).
-      const hasOrtho = p.orthoMobility.length > 0 || p.orthoYokeGate || p.orthoTeen || p.orthoClosedChain || p.orthoSummary != null || p.orthoBlocked.length > 0;
+      const hasOrtho =
+        p.orthoMobility.length > 0 ||
+        p.orthoYokeGate ||
+        p.orthoTeen ||
+        p.orthoClosedChain ||
+        p.orthoSummary != null ||
+        p.orthoBlocked.length > 0;
       if (!hasOrtho) {
         try {
           const raw = localStorage.getItem('he_ss_ortho_mobility');
           const tm: unknown = raw ? JSON.parse(raw) : [];
           if (Array.isArray(tm) && tm.length) {
             setMobility((prev: string[]) => (prev || []).filter((x) => !tm.includes(x)));
-            setMsg('🦴 Орто-гарды сняты'); setTimeout(() => setMsg(''), 2600);
+            setMsg('🦴 Орто-гарды сняты');
+            setTimeout(() => setMsg(''), 2600);
           }
           localStorage.removeItem('he_ss_ortho_mobility');
           setOrthoNote(null);
@@ -211,8 +474,42 @@ export function useStrengthSportWizard() {
       }
       // V4-добой (G8): заявки/Sinclair/спец-блок ТА — вне гейта слабых.
       // V4-добой-2 (П1): + причины/коррекции/FvR/асимметрия/OHS.
-      if (p.taAttempts || p.taSinclair || p.taSpecWeeks != null || p.taPreferredCorr || p.taWeakCauses || p.taFvr || p.taAsymPct != null || p.taOhsFailed != null || p.taSpecTargets || p.taCorrectiveDetail || p.smPreferredCorr || p.smWeakCauses || p.smCorrectiveDetail || p.smUnilateral || p.smWaveSets) {
-        try { setTaBridge({ attempts: p.taAttempts, sinclair: p.taSinclair, specWeeks: p.taSpecWeeks, prefCorr: p.taPreferredCorr, causes: p.taWeakCauses, fvr: p.taFvr, asymPct: p.taAsymPct, ohsFailed: p.taOhsFailed, specTargets: p.taSpecTargets, correctiveDetail: p.taCorrectiveDetail, smPrefCorr: p.smPreferredCorr, smWeakCauses: p.smWeakCauses, smCorrectiveDetail: p.smCorrectiveDetail, smUnilateral: p.smUnilateral, smWaveSets: p.smWaveSets }); } catch {}
+      if (
+        p.taAttempts ||
+        p.taSinclair ||
+        p.taSpecWeeks != null ||
+        p.taPreferredCorr ||
+        p.taWeakCauses ||
+        p.taFvr ||
+        p.taAsymPct != null ||
+        p.taOhsFailed != null ||
+        p.taSpecTargets ||
+        p.taCorrectiveDetail ||
+        p.smPreferredCorr ||
+        p.smWeakCauses ||
+        p.smCorrectiveDetail ||
+        p.smUnilateral ||
+        p.smWaveSets
+      ) {
+        try {
+          setTaBridge({
+            attempts: p.taAttempts,
+            sinclair: p.taSinclair,
+            specWeeks: p.taSpecWeeks,
+            prefCorr: p.taPreferredCorr,
+            causes: p.taWeakCauses,
+            fvr: p.taFvr,
+            asymPct: p.taAsymPct,
+            ohsFailed: p.taOhsFailed,
+            specTargets: p.taSpecTargets,
+            correctiveDetail: p.taCorrectiveDetail,
+            smPrefCorr: p.smPreferredCorr,
+            smWeakCauses: p.smWeakCauses,
+            smCorrectiveDetail: p.smCorrectiveDetail,
+            smUnilateral: p.smUnilateral,
+            smWaveSets: p.smWaveSets,
+          });
+        } catch {}
       }
       if (Array.isArray(p.weakPoints) && p.weakPoints.length > 0) {
         setWeakPoints(p.weakPoints);
@@ -223,8 +520,16 @@ export function useStrengthSportWizard() {
       const cur = getPlannerApply() as any;
       if (cur) apply(cur);
     } catch {}
-    const unsub = subscribePlannerApply((p) => { try { apply(p as any); } catch {} });
-    return () => { try { unsub(); } catch {} };
+    const unsub = subscribePlannerApply((p) => {
+      try {
+        apply(p as any);
+      } catch {}
+    });
+    return () => {
+      try {
+        unsub();
+      } catch {}
+    };
   }, []);
   // APK-слой: подгрузка styles-native-strongman.css только в native (в TG/web no-op).
   useEffect(() => {
@@ -238,20 +543,78 @@ export function useStrengthSportWizard() {
   // Сборка тяжёлая (до 16 нед) — флаг busy + yield, чтобы UI не фризил без отклика.
   const [building, setBuilding] = useState(false);
   const [buildStage, setBuildStage] = useState('Собираем план…');
-  const tick = () => new Promise<void>(r => setTimeout(r, 0));
+  const tick = () => new Promise<void>((r) => setTimeout(r, 0));
 
-  const outsideMetrics = useMemo(() => computeOutsideMetrics(outsideEnabled ? outside : null), [outside, outsideEnabled]);
+  const outsideMetrics = useMemo(
+    () => computeOutsideMetrics(outsideEnabled ? outside : null),
+    [outside, outsideEnabled],
+  );
   const contestSim = useMemo(() => {
     if (!contest || mode !== 'strongman') return null;
-    try { return simulateContest(contest as any, workMax as any, contestStrategy as any); } catch { return null; }
+    try {
+      return simulateContest(contest as any, workMax as any, contestStrategy as any);
+    } catch {
+      return null;
+    }
   }, [contest, workMax, contestStrategy, mode]);
-  useEffect(() => { try { if (cycleId) localStorage.setItem('he_ss_cycle_v1', cycleId); else localStorage.removeItem('he_ss_cycle_v1'); } catch {} }, [cycleId]);
-  useEffect(() => { try { localStorage.setItem('he_ss_cycle_mode_v1', cycleMode); } catch {} }, [cycleMode]);
-  useEffect(() => { try { if (cycleConsent) localStorage.setItem('he_ss_cycle_consent_v1', '1'); else localStorage.removeItem('he_ss_cycle_consent_v1'); } catch {} }, [cycleConsent]);
-  useEffect(() => { try { localStorage.setItem('he_ss_beginner_ready_v1', JSON.stringify(beginnerReadiness || {})); } catch {} }, [beginnerReadiness]);
-  useEffect(() => { try { localStorage.setItem('he_ss_female_screen_v1', JSON.stringify(femaleScreen || {})); } catch {} }, [femaleScreen]);
-  useEffect(() => { try { if (entryTotalKg) localStorage.setItem('he_ss_entry_total_v1', entryTotalKg); else localStorage.removeItem('he_ss_entry_total_v1'); } catch {} }, [entryTotalKg]);
-  useEffect(() => { try { localStorage.setItem('he_ss_attempts_forecast_v1', attemptsFromForecast ? '1' : '0'); } catch {} }, [attemptsFromForecast]);
+  useEffect(() => {
+    try {
+      if (cycleId) localStorage.setItem('he_ss_cycle_v1', cycleId);
+      else localStorage.removeItem('he_ss_cycle_v1');
+    } catch {}
+  }, [cycleId]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_cycle_mode_v1', cycleMode);
+    } catch {}
+  }, [cycleMode]);
+  useEffect(() => {
+    try {
+      if (cycleConsent) localStorage.setItem('he_ss_cycle_consent_v1', '1');
+      else localStorage.removeItem('he_ss_cycle_consent_v1');
+    } catch {}
+  }, [cycleConsent]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_beginner_ready_v1', JSON.stringify(beginnerReadiness || {}));
+    } catch {}
+  }, [beginnerReadiness]);
+  useEffect(() => {
+    try {
+      localStorage.setItem('he_ss_female_screen_v1', JSON.stringify(femaleScreen || {}));
+    } catch {}
+  }, [femaleScreen]);
+  useEffect(() => {
+    try {
+      if (entryTotalKg) localStorage.setItem('he_ss_entry_total_v1', entryTotalKg);
+      else localStorage.removeItem('he_ss_entry_total_v1');
+    } catch {}
+  }, [entryTotalKg]);
+  useEffect(() => {
+    try {
+      if (attemptsFromForecast == null) localStorage.removeItem('he_ss_attempts_forecast_v1');
+      else localStorage.setItem('he_ss_attempts_forecast_v1', attemptsFromForecast ? '1' : '0');
+    } catch {}
+  }, [attemptsFromForecast]);
+  // Пользовательские входы визарда (ПМ/пол/вес/возраст/снаряды/травмы/
+  // мобильность/дата старта) переживают reload. Отдельный ключ, чтобы не
+  // ломать существующие he_ss_* и не смешивать вход с собранным планом.
+  useEffect(() => {
+    try {
+      const persisted: WizardPersisted = {
+        workMax,
+        sex,
+        bodyweight,
+        age,
+        equipment,
+        injuries,
+        mobility,
+        startDate,
+        sessionTime,
+      };
+      localStorage.setItem(WIZARD_STATE_KEY, JSON.stringify(persisted));
+    } catch {}
+  }, [workMax, sex, bodyweight, age, equipment, injuries, mobility, startDate, sessionTime]);
   // Ранжирование интернет-циклов под текущие параметры (селектор ss-cycles)
   const rankedCycles = useMemo(() => {
     try {
@@ -259,9 +622,25 @@ export function useStrengthSportWizard() {
       try {
         const evs = (contest as any)?.events;
         if (Array.isArray(evs)) contestEvents = evs.map((e: any) => String(e.id)).filter(Boolean);
-      } catch { contestEvents = undefined; }
-      return rankSSCycle({ mode, level, daysPerWeek: days, weeks, equipment, goal, acwrZone: (acwr as any)?.zone || null, cycleConsent, weakPoints: weakPoints.length ? weakPoints : undefined, contestEvents, age });
-    } catch { return []; }
+      } catch {
+        contestEvents = undefined;
+      }
+      return rankSSCycle({
+        mode,
+        level,
+        daysPerWeek: days,
+        weeks,
+        equipment,
+        goal,
+        acwrZone: (acwr as any)?.zone || null,
+        cycleConsent,
+        weakPoints: weakPoints.length ? weakPoints : undefined,
+        contestEvents,
+        age,
+      });
+    } catch {
+      return [];
+    }
   }, [mode, level, days, weeks, equipment, goal, acwr, cycleConsent, weakPoints, contest, age]);
 
   useEffect(() => {
@@ -269,27 +648,32 @@ export function useStrengthSportWizard() {
       const raw = localStorage.getItem('he_srpe_sessions') || localStorage.getItem('he_training_log') || '[]';
       const arr = JSON.parse(raw);
       if (Array.isArray(arr) && arr.length) {
-        const week = arr.slice(-7).reduce((a:any, s:any)=> a + (s.load || s.sRPE || s.rpe || 0), 0);
+        const week = arr.slice(-7).reduce((a: any, s: any) => a + (s.load || s.sRPE || s.rpe || 0), 0);
         setDiaryLoad(week);
-        try{
+        try {
           // P1: окно EWMA должно быть ХРОНОЛОГИЧЕСКИМ. `Object.values(daily)`
           // отдаёт порядок вставки ключей, а не даты — при записях не по порядку
           // (ручной ввод, импорт) «последние 28 дней» брали случайный срез и
           // ACWR мог показать danger на спокойной неделе (и наоборот).
           const daily: Record<string, number> = {};
-          for(const s of arr){ const d=(s.date||'').slice(0,10); if(d) daily[d]=(daily[d]||0)+(s.load||s.sRPE||s.rpe||0); }
+          for (const s of arr) {
+            const d = (s.date || '').slice(0, 10);
+            if (d) daily[d] = (daily[d] || 0) + (s.load || s.sRPE || s.rpe || 0);
+          }
           const days = Object.keys(daily).sort();
-          const vals = days.slice(-28).map(d => daily[d]);
+          const vals = days.slice(-28).map((d) => daily[d]);
           const ew = acwrEwmaSS(vals as number[]);
-          if(ew) setAcwr({ ratio: ew.ratio, zone: ew.zone });
-        }catch{}
+          if (ew) setAcwr({ ratio: ew.ratio, zone: ew.zone });
+        } catch {}
       }
       // HRV EWMA
       try {
         const hrvRaw = localStorage.getItem('he_hrv_log');
         if (hrvRaw) {
           const hArr = JSON.parse(hrvRaw);
-          const vals = Array.isArray(hArr) ? hArr.map((s:any)=> s.hrvMs ?? s.hrv ?? s.value).filter((v:any)=> Number.isFinite(v)) as number[] : [];
+          const vals = Array.isArray(hArr)
+            ? (hArr.map((s: any) => s.hrvMs ?? s.hrv ?? s.value).filter((v: any) => Number.isFinite(v)) as number[])
+            : [];
           if (vals.length >= 7) {
             const rep = hrvReport(vals);
             if (rep) setHrv(rep);
@@ -300,31 +684,129 @@ export function useStrengthSportWizard() {
   }, [plan]);
 
   return {
-    step, setStep,
-    mode, setMode, goal, setGoal, level, setLevel, weeks, setWeeks, days, setDays,
-    focus, setFocus, methodology, setMethodology, dupMode, setDupMode, intensityTech, setIntensityTech,
-    workMax, setWorkMax, equipment, setEquipment, mobility, setMobility,
-    injuries, setInjuries, injInput, setInjInput,
-    outside, setOutside, outsideEnabled, setOutsideEnabled,
-    sex, setSex, bodyweight, setBodyweight, age, setAge,
-    competitionDate, setCompetitionDate, patternId, setPatternId,
-    cycleId, setCycleId, cycleMode, setCycleMode, cycleConsent, setCycleConsent,
-    beginnerReadiness, setBeginnerReadiness, femaleScreen, setFemaleScreen, entryTotalKg, setEntryTotalKg,
-    attemptsFromForecast, setAttemptsFromForecast,
-    annualCycleSel, setAnnualCycleSel,
-    acwr, setAcwr, hrv, setHrv,
-    lvpLift, setLvpLift, lvpPoints, setLvpPoints, lvpResult, setLvpResult,
-    taperWeeks, setTaperWeeks, contest, setContest, contestStrategy, setContestStrategy,
-    weightClass, setWeightClass, rpeCap, setRpeCap, deadliftGrip, setDeadliftGrip,
-    blockModel, setBlockModel, autoDeload, setAutoDeload, conditioningDay, setConditioningDay,
-    medleyPreview, setMedleyPreview, weakPoints, setWeakPoints, diagnosticLevel, setDiagnosticLevel,
-    swayCmBridge, setSwayCmBridge, verificationNoteBridge,
-    orthoNote, setOrthoNote,
-    taBridge, setTaBridge,
-    plan, setPlan, annual, setAnnual,
-    diaryLoad, setDiaryLoad, expandedWeek, setExpandedWeek, msg, setMsg,
-    building, setBuilding, buildStage, setBuildStage, tick,
-    outsideMetrics, contestSim, rankedCycles,
+    step,
+    setStep,
+    mode,
+    setMode,
+    goal,
+    setGoal,
+    level,
+    setLevel,
+    weeks,
+    setWeeks,
+    days,
+    setDays,
+    focus,
+    setFocus,
+    methodology,
+    setMethodology,
+    dupMode,
+    setDupMode,
+    intensityTech,
+    setIntensityTech,
+    workMax,
+    setWorkMax,
+    equipment,
+    setEquipment,
+    mobility,
+    setMobility,
+    injuries,
+    setInjuries,
+    injInput,
+    setInjInput,
+    outside,
+    setOutside,
+    outsideEnabled,
+    setOutsideEnabled,
+    sex,
+    setSex,
+    bodyweight,
+    setBodyweight,
+    age,
+    setAge,
+    startDate,
+    setStartDate,
+    sessionTime,
+    setSessionTime,
+    competitionDate,
+    setCompetitionDate,
+    patternId,
+    setPatternId,
+    cycleId,
+    setCycleId,
+    cycleMode,
+    setCycleMode,
+    cycleConsent,
+    setCycleConsent,
+    beginnerReadiness,
+    setBeginnerReadiness,
+    femaleScreen,
+    setFemaleScreen,
+    entryTotalKg,
+    setEntryTotalKg,
+    attemptsFromForecast: attemptsFromForecastEffective,
+    setAttemptsFromForecast,
+    annualCycleSel,
+    setAnnualCycleSel,
+    acwr,
+    setAcwr,
+    hrv,
+    setHrv,
+    lvpLift,
+    setLvpLift,
+    lvpPoints,
+    setLvpPoints,
+    lvpResult,
+    setLvpResult,
+    taperWeeks,
+    setTaperWeeks,
+    contest,
+    setContest,
+    contestStrategy,
+    setContestStrategy,
+    weightClass,
+    setWeightClass,
+    rpeCap,
+    setRpeCap,
+    deadliftGrip,
+    setDeadliftGrip,
+    blockModel,
+    setBlockModel,
+    autoDeload,
+    setAutoDeload,
+    conditioningDay,
+    setConditioningDay,
+    medleyPreview,
+    setMedleyPreview,
+    weakPoints,
+    setWeakPoints,
+    diagnosticLevel,
+    setDiagnosticLevel,
+    swayCmBridge,
+    setSwayCmBridge,
+    verificationNoteBridge,
+    orthoNote,
+    setOrthoNote,
+    taBridge,
+    setTaBridge,
+    plan,
+    setPlan,
+    annual,
+    setAnnual,
+    diaryLoad,
+    setDiaryLoad,
+    expandedWeek,
+    setExpandedWeek,
+    msg,
+    setMsg,
+    building,
+    setBuilding,
+    buildStage,
+    setBuildStage,
+    tick,
+    outsideMetrics,
+    contestSim,
+    rankedCycles,
   };
 }
 

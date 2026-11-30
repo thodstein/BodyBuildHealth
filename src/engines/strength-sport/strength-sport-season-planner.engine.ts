@@ -421,9 +421,28 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
   if (useDateHorizon) {
     const dw = dateWeeks as number;
     horizon = Math.min(52, Math.max(4, dw));
-    rationale.push(`📅 Горизонт от даты старта: ${dw} нед (старт ${input.startDate})${dw !== input.weeks ? ' — приоритет у календаря, не у горизонта мастера' : ''}`);
-    if (dw <= 0) warnings.push('Дата старта уже прошла — сезон к этой дате не строится, соберите новый блок');
-    else if (dw < 8) warnings.push(`До старта ${dw} нед — очень короткое окно: реальный пик требует 8+ нед подготовки (сезон собран best-effort)`);
+    rationale.push(
+      `📅 Горизонт от даты старта: ${dw} нед (старт ${input.startDate})${dw !== input.weeks ? ' — приоритет у календаря, не у горизонта мастера' : ''}`,
+    );
+    if (dw <= 0) {
+      warnings.push('Дата старта уже прошла — сезон к этой дате не строится, соберите новый блок');
+      // Не строим «сезон в прошлое»: пустой план + явное предупреждение, UI покажет ошибку.
+      return {
+        presetId,
+        presetLabel: preset.label,
+        mode: input.mode,
+        totalWeeks: 0,
+        requestedWeeks: 0,
+        blocks: [],
+        rationale,
+        warnings,
+        inputSig: seasonInputSignature(input),
+      };
+    }
+    if (dw < 8)
+      warnings.push(
+        `До старта ${dw} нед — очень короткое окно: реальный пик требует 8+ нед подготовки (сезон собран best-effort)`,
+      );
   }
   const scaled = scalePresetPhases(preset, horizon);
   rationale.push(`🧭 Сезон: ${preset.label} · горизонт ${horizon} нед`);
@@ -562,7 +581,7 @@ export function buildSeasonPlan(
       progressBetweenBlocks: opts?.progressBetweenBlocks ?? true,
     },
   );
-  annual.rationale = [...plan.rationale];
+  annual.rationale = [...plan.rationale, ...(annual.rationale || []), ...(annual.warnings || [])];
   return annual;
 }
 

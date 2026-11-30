@@ -122,7 +122,7 @@ export function filterByInjury(pool: string[], injuries: any[] | undefined): str
   let out = [...pool];
   if (hasWord('knee') || txt.includes('колен') || txt.includes('мениск') || txt.includes('acl')) out = out.filter(id => !['back_squat','front_squat','hack_squat','bulgarian_split','squat','overhead_squat_v2','snatch_balance','pause_squat','tempo_squat'].includes(id));
   if (hasWord('back') || txt.includes('спин') || txt.includes('поясниц')) out = out.filter(id => !['deadlift','sumo_dl','axle_deadlift','car_deadlift_18','yoke_walk','frame_carry','husafell_carry','atlas_stone_load','sandbag_load','sandbag_shoulder','keg_toss','snatch_pull','clean_pull','deficit_pull','pause_pull','rdl'].includes(id));
-  if (hasWord('shoulder') || txt.includes('плеч')) out = out.filter(id => !['snatch','deficit_snatch','block_snatch','pause_snatch','high_hang_snatch','log_press','push_jerk','split_jerk','overhead_squat_v2','jerk_recovery','behind_neck_jerk','push_press','snatch_balance'].includes(id));
+  if (hasWord('shoulder') || txt.includes('плеч')) out = out.filter(id => !['snatch','deficit_snatch','block_snatch','pause_snatch','high_hang_snatch','log_press','push_jerk','split_jerk','overhead_squat_v2','jerk_recovery','behind_neck_jerk','push_press','snatch_balance','ohp','db_press','pin_press','bench_bar'].includes(id));
   if (hasWord('wrist') || txt.includes('запяст')) out = out.filter(id => !['clean_and_jerk','front_squat_clean_grip','hang_clean','power_clean','deficit_clean','block_clean','low_block_clean','pause_clean'].includes(id));
   return out;
 }
