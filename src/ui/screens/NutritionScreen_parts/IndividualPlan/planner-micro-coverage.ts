@@ -9,7 +9,7 @@
  * бодибилдера (повышенный Mg/Zn при нагрузке, управление Fe на AAS-курсе).
  */
 
-import { getMicroFromFood } from './planner-micro-reader';
+import { getMicroFromFood, getReportMicroFromFood } from './planner-micro-reader';
 
 export interface FoodLike {
   id: string;
@@ -140,7 +140,11 @@ function normalizeMicroValue(_key: string, value: number): number {
 /** Суммировать микронутриенты по всем items плана. Единый читатель — planner-micro-reader
  *  (раньше читал только food.micros и «не видел» v2-контейнеры: отчёт покрытия расходился
  *  снотами движка на одном дне). */
-export function sumMicros(items: FoodLike[], foodDb: FoodDbLike[]): Record<string, number> {
+export function sumMicros(
+  items: FoodLike[],
+  foodDb: FoodDbLike[],
+  reader: (food: any, key: string) => number = getMicroFromFood,
+): Record<string, number> {
   const totals: Record<string, number> = {};
   for (const it of items) {
     const food = foodDb.find((f) => f.id === it.id);
@@ -155,12 +159,22 @@ export function sumMicros(items: FoodLike[], foodDb: FoodDbLike[]): Record<strin
       ...Object.keys(RDA_BASE),
     ]);
     for (const k of keys) {
-      const nv = normalizeMicroValue(k, getMicroFromFood(food as any, k));
+      const nv = normalizeMicroValue(k, reader(food as any, k));
       if (nv) totals[k] = (totals[k] || 0) + nv * r;
     }
   }
   for (const k of Object.keys(totals)) totals[k] = Math.round(totals[k] * 10) / 10;
   return totals;
+}
+
+/**
+ * FIX button-audit (#1): ОТЧЁТНЫЙ сумматор дня — тот же цикл, но A/E/K читаются полным
+ * читателем (`getReportMicroFromFood`: micros + vitamins_100g). Движковые стадии подбора
+ * продолжают звать `sumMicros` с каноническим читателем, поэтому состав дня не меняется,
+ * а карточка покрытия больше не пишет ложный «0 %» по витаминам, которые в базе есть.
+ */
+export function sumMicrosForReport(items: FoodLike[], foodDb: FoodDbLike[]): Record<string, number> {
+  return sumMicros(items, foodDb, getReportMicroFromFood);
 }
 
 const NUTRIENT_LABEL: Record<string, string> = Object.fromEntries(

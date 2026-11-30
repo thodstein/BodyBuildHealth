@@ -1102,8 +1102,8 @@ export const IndividualPlanResults: React.FC = () => {
               // причины (⚠ «Не сошлось»/«Корректор…»/<60%…), компенсации (добор/дотяжка/ужатие) и
               // точечные проверки (MPS-интервалы, натрий, клетчатка).
               const ex = explainDayPlan(dayPlan as any, planTargets as any, {
-      // FIX button-audit: ручной день судит белок двусторонне (перебор = дефект дня).
-      manualLocked: kbjuMode === 'manual',
+                // FIX button-audit: ручной день судит белок двусторонне (перебор = дефект дня).
+                manualLocked: kbjuMode === 'manual',
                 // §8.135: канон пути дня (ручной — 2 %) — иначе карточка объявляла бы «вне канона»
                 // по общим 3 % при красном флаге дня и наоборот.
                 tolerance: Number((dayPlan as any)?.canonPct) || undefined,
@@ -2178,7 +2178,11 @@ export const IndividualPlanResults: React.FC = () => {
         (dayPlan as any).microSummary.coverage &&
         (() => {
           const cov = (dayPlan as any).microSummary.coverage as any[];
-          const ordered = [...cov].sort((a, b) => a.pct - b.pct);
+          // FIX button-audit (#1): «нет данных» — в конец списка и честная подпись «—»,
+          // а не ложный «0 %» у витамина, которого нет в базе продукта.
+          const ordered = [...cov].sort(
+            (a, b) => Number(a.known === false) - Number(b.known === false) || a.pct - b.pct,
+          );
           const colorFor = (s: string) =>
             s === 'deficit' ? '#ef4444' : s === 'high' ? '#f97316' : s === 'low' ? '#f59e0b' : '#22c55e';
           const labelMap: Record<string, string> = {
@@ -2226,7 +2230,15 @@ export const IndividualPlanResults: React.FC = () => {
                     <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.6)' }}>
                       {labelMap[c.nutrient] || c.nutrient}
                     </div>
-                    <div style={{ fontSize: 11, fontWeight: 800, color: colorFor(c.status) }}>{c.pct}%</div>
+                    <div
+                      style={{
+                        fontSize: 11,
+                        fontWeight: 800,
+                        color: c.known === false ? 'rgba(255,255,255,0.45)' : colorFor(c.status),
+                      }}
+                    >
+                      {c.known === false ? '—' : `${c.pct}%`}
+                    </div>
                     <div
                       style={{
                         height: 3,
@@ -2237,7 +2249,11 @@ export const IndividualPlanResults: React.FC = () => {
                       }}
                     >
                       <div
-                        style={{ height: '100%', width: `${Math.min(100, c.pct)}%`, background: colorFor(c.status) }}
+                        style={{
+                          height: '100%',
+                          width: `${c.known === false ? 0 : Math.min(100, c.pct)}%`,
+                          background: colorFor(c.status),
+                        }}
                       />
                     </div>
                   </div>
@@ -6610,12 +6626,12 @@ export const IndividualPlanResults: React.FC = () => {
                     : specialMealTiming === 'dinner'
                       ? '🌆 Ужин'
                       : specialMealTiming === 'pre_train'
-                      ? '🏋️ Перед тренировкой'
-                      : specialMealTiming === 'post_train'
-                        ? '💪 После тренировки'
-                        : specialMealTiming === 'snack'
-                        ? '🍪 Перекус'
-                        : '🌙 Перед сном'}
+                        ? '🏋️ Перед тренировкой'
+                        : specialMealTiming === 'post_train'
+                          ? '💪 После тренировки'
+                          : specialMealTiming === 'snack'
+                            ? '🍪 Перекус'
+                            : '🌙 Перед сном'}
               </div>
               <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                 <div

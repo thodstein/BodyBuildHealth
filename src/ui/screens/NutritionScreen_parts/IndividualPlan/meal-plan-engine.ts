@@ -36,6 +36,7 @@ import {
 import {
   analyzeMicroCoverage,
   sumMicros,
+  sumMicrosForReport,
   RDA_BASE,
   getMicroTargets,
   lowCountForScore,
@@ -28806,7 +28807,31 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           : undefined,
       mpsSummary,
       diversity: { uniqueFoods: _finalFoodIds.size, categories: _finalCategories },
-      microSummary: { coverage: _finalMicro.coverage, topDeficitNutrient: _finalMicro.topDeficitNutrient },
+      microSummary: (() => {
+        // FIX button-audit (#1): витрина покрытия показывает ФАКТ (A/E/K из vitamins_100g),
+        // а quality-гейты движка продолжают судить по каноническому `_finalMicro` — состав
+        // дня от этого не меняется, исчезает ложный «0 %» по витаминам, которые есть в базе.
+        if (!Array.isArray(_finalMicro.coverage) || _finalMicro.coverage.length === 0) {
+          return { coverage: [], topDeficitNutrient: null as string | null };
+        }
+        try {
+          const _reportCov = analyzeMicroCoverage(
+            sumMicrosForReport(
+              meals.flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
+              FOOD_DB as any,
+            ),
+            input.sex || 'male',
+            input.weightKg,
+            input.cyclePhase as any,
+            !!input.isTrainingDay,
+            (input as any).calciumTargetOverride,
+            (input as any).sodiumTargetOverride,
+          );
+          return { coverage: _reportCov.coverage, topDeficitNutrient: _reportCov.topDeficitNutrient };
+        } catch {
+          return { coverage: _finalMicro.coverage, topDeficitNutrient: _finalMicro.topDeficitNutrient };
+        }
+      })(),
       notes,
       withinTolerance: _dayDevPctP4 <= (__manualDay ? 2 : PLANNER_CONVERGENCE_PCT),
       canonPct: __manualDay ? 2 : PLANNER_CONVERGENCE_PCT,

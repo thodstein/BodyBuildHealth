@@ -11,7 +11,7 @@
  * Канон для всех читателей — эта функция. VitD IU→мкг (÷40) — §3F-честность FAO.
  */
 
-import type { FoodItem } from "../../../../core/nutrition-database";
+import type { FoodItem } from '../../../../core/nutrition-database';
 
 export function getMicroFromFood(food: FoodItem, field: string): number {
   const m = food.micros as Record<string, number> | undefined;
@@ -27,9 +27,16 @@ export function getMicroFromFood(food: FoodItem, field: string): number {
   }
   // Field-specific fallbacks for alternative naming
   const fieldMap: Record<string, string[]> = {
-    Fe: ['iron_total_mg'], Mg: ['magnesium_mg'], Zn: ['zinc_mg'], K: ['potassium_mg'],
-    Ca: ['calcium_mg'], Se: ['selenium_mcg'],
-    VitC: ['vitamin_c_mg'], VitD: ['vitamin_d_mcg'], VitB12: ['vitamin_b12_mcg'], VitB9: ['vitamin_b9_mcg'],
+    Fe: ['iron_total_mg'],
+    Mg: ['magnesium_mg'],
+    Zn: ['zinc_mg'],
+    K: ['potassium_mg'],
+    Ca: ['calcium_mg'],
+    Se: ['selenium_mcg'],
+    VitC: ['vitamin_c_mg'],
+    VitD: ['vitamin_d_mcg'],
+    VitB12: ['vitamin_b12_mcg'],
+    VitB9: ['vitamin_b9_mcg'],
     VitB6: ['vitamin_b6_mg'],
     Omega3: ['omega_3_mg'],
   };
@@ -50,29 +57,31 @@ export function getMicroFromFood(food: FoodItem, field: string): number {
 }
 
 /**
- * FIX button-audit: витамины A/E/K — только для отображения.
+ * FIX button-audit (#1): ОТЧЁТНЫЙ читатель витаминов A/E/K.
  *
- * Движок (meal-plan-engine) читает микро через getMicroFromFood и строит по дефицитам
- * prefer-пулы; включение A/E/K туда меняет подбор продуктов (замер: дни вне канона 2.70 % > 2 %,
- * «не-еда» 12 > 10). Поэтому A/E/K отдаются отдельным читателем: карточка показывает реальные
- * значения, а решения движка не меняются, пока не перекалиброваны пулы и пороги (матрица 96 ячеек).
+ * `getMicroFromFood` — движковый канон подбора: в нём A/E/K читаются только из `micros`
+ * (291/137/134 продукта), потому что расширение на `vitamins_100g` меняет prefer-пулы и
+ * сдвигает канон (замер: руч/c1500/3/тр 2.70 % > 2 %, «не-еда» 10 → 12, дней с рыбой 12 → 11,
+ * Ca < 70 % 0 → 1). Перекалибровка пулов и порогов — отдельная измерительная работа.
  *
- * Единицы: витамин A в базе частично в IU → /3.33 (1 мкг RAE = 3.33 IU ретинола);
- * витамин E → /1.49 (1 мг = 1.49 IU натурального токоферола) — NIH ODS «Unit Conversions»;
- * витамин K измеряется только в мкг и не конвертируется.
+ * Для ОТЧЁТОВ и карточек день обязан показывать фактическое содержание, а не «0 из базы».
+ * Значения в `vitamins_100g`/`trace_elements_100g` уже в каноне мкг/мг: замер БД —
+ * `micros ≡ v2` на 291/137/134 общих продуктах, IU-дрейфа нет (максимумы 9000 мкг A —
+ * печень, 47 мг E — масла, 1640 мкг K — петрушка физиологичны). Никаких конверсий.
  */
-export function getDisplayOnlyMicro(food: FoodItem, field: 'VitA' | 'VitE' | 'VitK'): number {
+const REPORT_MICRO_KEYS: Record<string, string> = {
+  VitA: 'vitamin_a_mcg',
+  VitE: 'vitamin_e_mg',
+  VitK: 'vitamin_k_mcg',
+};
+
+export function getReportMicroFromFood(food: FoodItem, field: string): number {
+  const base = getMicroFromFood(food, field);
+  if (base > 0) return base;
+  const key = REPORT_MICRO_KEYS[field];
+  if (!key) return 0;
   const v = (food as any)?.vitamins_100g as Record<string, number> | undefined;
   const t = (food as any)?.trace_elements_100g as Record<string, number> | undefined;
-  const raw =
-    field === 'VitA'
-      ? v?.['vitamin_a_mcg']
-      : field === 'VitE'
-        ? v?.['vitamin_e_mg']
-        : (v?.['vitamin_k_mcg'] ?? t?.['vitamin_k_mcg']);
-  const val = Number(raw);
-  if (!Number.isFinite(val) || val <= 0) return 0;
-  if (field === 'VitA' && val > 3000) return Math.round((val / 3.33) * 10) / 10;
-  if (field === 'VitE' && val > 30) return Math.round((val / 1.49) * 10) / 10;
-  return val;
+  const val = Number(v?.[key] ?? t?.[key]);
+  return Number.isFinite(val) && val > 0 ? val : 0;
 }
