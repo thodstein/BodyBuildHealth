@@ -189,7 +189,11 @@ export interface DayAxisDeviation {
  * Обычные оси — |отклонение|; белок (пол) — только НЕДОБОР. Перебор белка не делает
  * день несошедшимся (ядра рецептов и MPS-полы приёмов не режутся), но виден в чипе оси.
  */
-export function axisMissPct(a: DayAxisDeviation): number {
+export function axisMissPct(a: DayAxisDeviation, manualLocked = false): number {
+  // FIX button-audit: в РУЧНОМ дне белок — точная цель («явные граммы — приоритет»), поэтому
+  // перебор так же дефектен, как недобор. Раньше пол белка прятал перебор в +33 % и день
+  // объявлялся «сошёлся». Для авто-дней правило прежнее: белок — пол.
+  if (manualLocked) return Math.abs(a.diffPct);
   return a.floor ? Math.max(0, -a.diffPct) : Math.abs(a.diffPct);
 }
 
@@ -221,10 +225,10 @@ export function dayAxisDeviations(
 }
 
 /** Ось с максимальным промахом — её и называем в заголовке. */
-export function dayWorstAxis(axes: DayAxisDeviation[]): DayAxisDeviation | null {
+export function dayWorstAxis(axes: DayAxisDeviation[], manualLocked = false): DayAxisDeviation | null {
   let worst: DayAxisDeviation | null = null;
   for (const a of axes) {
-    if (!worst || axisMissPct(a) > axisMissPct(worst)) worst = a;
+    if (!worst || axisMissPct(a, manualLocked) > axisMissPct(worst, manualLocked)) worst = a;
   }
   return worst;
 }
@@ -233,6 +237,7 @@ export function dayWorstAxis(axes: DayAxisDeviation[]): DayAxisDeviation | null 
 export function dayDeviationPct(
   totals: ExplainPlanLike['totals'],
   targets: ExplainTargets | null | undefined,
+  manualLocked = false,
 ): number | null {
   const axes = dayAxisDeviations(totals, targets);
   if (axes.length === 0) return null;
@@ -248,10 +253,12 @@ export function dayDeviationPct(
 export function explainDayPlan(
   plan: ExplainPlanLike | null | undefined,
   targets?: ExplainTargets | null,
-  opts?: { tolerance?: number; maxPerGroup?: number },
+  opts?: { tolerance?: number; maxPerGroup?: number; manualLocked?: boolean },
 ): DayExplainResult {
   // E0: канон допуска — PLANNER_CONVERGENCE_PCT (3%); 5/8 остаются визуальными градациями.
   const tolerance = Math.max(1, Number(opts?.tolerance) || PLANNER_CONVERGENCE_PCT);
+  // FIX button-audit: ручной день судит белок двусторонне (перебор = дефект).
+  const _manualLocked = opts?.manualLocked === true;
   const journal: PassJournalEntry[] = Array.isArray(plan?.passJournal)
     ? plan!.passJournal!.filter(e => e && typeof e.devAfter === 'number').slice(0, 12)
     : [];
@@ -326,7 +333,7 @@ export function explainDayPlan(
   if (devPct != null) {
     // Называем ОСЬ, а не абстрактный процент: «белок 141 из 112 г» — это то, что человек
     // видит в итогах дня. Без этого карточка сообщала «0.6%», пока белок был +26%.
-    const axisNote = worstAxis && worstAxis.key !== 'kcal' && axisMissPct(worstAxis) > tolerance
+    const axisNote = worstAxis && worstAxis.key !== 'kcal' && axisMissPct(worstAxis, _manualLocked) > tolerance
       ? ` — главное: ${worstAxis.label} ${worstAxis.fact} из ${worstAxis.goal}${worstAxis.unit}`
       : '';
     headline = within

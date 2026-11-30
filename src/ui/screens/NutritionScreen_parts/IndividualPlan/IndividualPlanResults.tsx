@@ -253,6 +253,7 @@ export const IndividualPlanResults: React.FC = () => {
     mealsCount,
     renderMealList,
     effectiveKcal,
+    kbjuMode,
     effectiveP,
     effectiveF,
     effectiveC,
@@ -1101,6 +1102,8 @@ export const IndividualPlanResults: React.FC = () => {
               // причины (⚠ «Не сошлось»/«Корректор…»/<60%…), компенсации (добор/дотяжка/ужатие) и
               // точечные проверки (MPS-интервалы, натрий, клетчатка).
               const ex = explainDayPlan(dayPlan as any, planTargets as any, {
+      // FIX button-audit: ручной день судит белок двусторонне (перебор = дефект дня).
+      manualLocked: kbjuMode === 'manual',
                 // §8.135: канон пути дня (ручной — 2 %) — иначе карточка объявляла бы «вне канона»
                 // по общим 3 % при красном флаге дня и наоборот.
                 tolerance: Number((dayPlan as any)?.canonPct) || undefined,
@@ -1175,7 +1178,7 @@ export const IndividualPlanResults: React.FC = () => {
                     >
                       {ex.axes.map((a) => {
                         // §8.91: белок — пол: перебор не дефект оси (недобор — дефект).
-                        const ok = axisMissPct(a) <= ex.tolerance;
+                        const ok = axisMissPct(a, kbjuMode === 'manual') <= ex.tolerance;
                         const isFloorOver = a.floor && a.diff > 0;
                         return (
                           <div
