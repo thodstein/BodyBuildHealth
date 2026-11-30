@@ -2815,18 +2815,18 @@ export const IndividualPlanProvider: React.FC<{
     [persistWorkPrefs],
   );
   // FIX button-audit: план восстанавливается из he_day_plan, но флаг «план есть» сбрасывался
-// в false — после перезагрузки на вкладке «План» показывалось «План ещё не создан», хотя
-// день лежал в хранилище (и кнопка генерировала ДРУГОЙ план с новой солью).
-const [generated, setGenerated] = useState<boolean>(() => {
-  try {
-    const raw = localStorage.getItem('he_day_plan');
-    if (!raw) return false;
-    const v = JSON.parse(raw);
-    return !!(v && Array.isArray(v.meals) && v.meals.length > 0);
-  } catch {
-    return false;
-  }
-});
+  // в false — после перезагрузки на вкладке «План» показывалось «План ещё не создан», хотя
+  // день лежал в хранилище (и кнопка генерировала ДРУГОЙ план с новой солью).
+  const [generated, setGenerated] = useState<boolean>(() => {
+    try {
+      const raw = localStorage.getItem('he_day_plan');
+      if (!raw) return false;
+      const v = JSON.parse(raw);
+      return !!(v && Array.isArray(v.meals) && v.meals.length > 0);
+    } catch {
+      return false;
+    }
+  });
   // ⏳ Признак неблокирующей генерации (3/7 дней с yield) — кнопки показывают «⏳».
   const [planBusy, setPlanBusy] = useState(false);
   const [planDays, setPlanDays] = useState<1 | 3 | 7>(() => {
@@ -4065,12 +4065,16 @@ const [generated, setGenerated] = useState<boolean>(() => {
         : x,
     );
     const pre = sumDayTotals(next as any);
-    const rb = rebalanceDayAfterRecipes(next as any, {
-      kcal: effectiveKcal > 0 ? effectiveKcal : pre.kcal,
-      p: effectiveP > 0 ? effectiveP : pre.p,
-      f: effectiveF > 0 ? effectiveF : pre.f,
-      c: effectiveC > 0 ? effectiveC : pre.c,
-    }, { excludedIds: _excludedIdsRef.current });
+    const rb = rebalanceDayAfterRecipes(
+      next as any,
+      {
+        kcal: effectiveKcal > 0 ? effectiveKcal : pre.kcal,
+        p: effectiveP > 0 ? effectiveP : pre.p,
+        f: effectiveF > 0 ? effectiveF : pre.f,
+        c: effectiveC > 0 ? effectiveC : pre.c,
+      },
+      { excludedIds: _excludedIdsRef.current },
+    );
     return { ok: true, meals: rb.meals as any[], notes: rb.notes };
   };
 
@@ -4101,12 +4105,16 @@ const [generated, setGenerated] = useState<boolean>(() => {
       const remaining = mealsSrc.filter((_, i) => i !== mealIdx);
       if (remaining.length === 0) return { ok: false };
       const pre = sumDayTotals(remaining as any);
-      const rb = rebalanceDayAfterRecipes(remaining as any, {
-        kcal: effectiveKcal > 0 ? effectiveKcal : pre.kcal,
-        p: effectiveP > 0 ? effectiveP : pre.p,
-        f: effectiveF > 0 ? effectiveF : pre.f,
-        c: effectiveC > 0 ? effectiveC : pre.c,
-      }, { excludedIds: _excludedIdsRef.current });
+      const rb = rebalanceDayAfterRecipes(
+        remaining as any,
+        {
+          kcal: effectiveKcal > 0 ? effectiveKcal : pre.kcal,
+          p: effectiveP > 0 ? effectiveP : pre.p,
+          f: effectiveF > 0 ? effectiveF : pre.f,
+          c: effectiveC > 0 ? effectiveC : pre.c,
+        },
+        { excludedIds: _excludedIdsRef.current },
+      );
       const notes = [
         `♻️ Приём «${removed.label || 'Приём'}» (${Math.round(removed.totals?.kcal || 0)} ккал) пропущен — день пересобран`,
         ...rb.notes,
@@ -4452,7 +4460,7 @@ const [generated, setGenerated] = useState<boolean>(() => {
         excludedIds: new Set<string>(excludedFoods || []),
         cookProfile: prof,
         isVegetarian:
-                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+          dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
         maxPrepTimeMin: budget,
         preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
         proteinSourceMode,
@@ -4571,7 +4579,7 @@ const [generated, setGenerated] = useState<boolean>(() => {
           excludedRecipeNames: _excludedRecipeNames.size > 0 ? _excludedRecipeNames : undefined,
           categoryPref: _categoryPref,
           isVegetarian:
-                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+            dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
           maxPrepTimeMin: budget,
           preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
           proteinSourceMode,
@@ -4945,7 +4953,7 @@ const [generated, setGenerated] = useState<boolean>(() => {
             allergenTags,
             categoryPref,
             isVegetarian:
-                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+              dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
             maxPrepTimeMin: 60,
             proteinSourceMode,
             proteinAnchors,
@@ -6270,9 +6278,12 @@ const [generated, setGenerated] = useState<boolean>(() => {
             const _inC = _ovC ?? (kbjuMode === 'manual' ? manualC : null) ?? effectiveC;
             if (typeof _inKcal === 'number' && _inKcal > 0 && _inKcal < 1200)
               _floorNotes.push('ккал ' + Math.round(_inKcal) + ' → 1200 (минимум)');
-            if (typeof _inP === 'number' && _inP > 0 && _inP < 80) _floorNotes.push('белок ' + Math.round(_inP) + ' → 80 г (минимум)');
-            if (typeof _inF === 'number' && _inF > 0 && _inF < 30) _floorNotes.push('жиры ' + Math.round(_inF) + ' → 30 г (минимум)');
-            if (typeof _inC === 'number' && _inC > 0 && _inC < 50) _floorNotes.push('углеводы ' + Math.round(_inC) + ' → 50 г (минимум)');
+            if (typeof _inP === 'number' && _inP > 0 && _inP < 80)
+              _floorNotes.push('белок ' + Math.round(_inP) + ' → 80 г (минимум)');
+            if (typeof _inF === 'number' && _inF > 0 && _inF < 30)
+              _floorNotes.push('жиры ' + Math.round(_inF) + ' → 30 г (минимум)');
+            if (typeof _inC === 'number' && _inC > 0 && _inC < 50)
+              _floorNotes.push('углеводы ' + Math.round(_inC) + ' → 50 г (минимум)');
           }
           // Эпик 5: rolling-компенсация считается ВНУТРИ buildOneDay по дате каждого дня
           // (день N компенсирует факт дня N−1) — см. ниже.
@@ -7027,7 +7038,9 @@ const [generated, setGenerated] = useState<boolean>(() => {
                     excludedIds: new Set<string>([...(excludedIds as Set<string>)]),
                     cookProfile: _cookProf,
                     isVegetarian:
-                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+                      dietPrefs.includes('vegetarian') ||
+                      dietPrefs.includes('vegan') ||
+                      dietPrefs.includes('pescatarian'),
                     maxPrepTimeMin: _recipeBudgetRaw,
                     proteinSourceMode,
                     proteinAnchors,
@@ -7054,6 +7067,39 @@ const [generated, setGenerated] = useState<boolean>(() => {
             // Вердикт рецептурного контура (считается по ЕГО финальной тарелке). Продуктовый
             // вердикт движка после посадки рецептов устаревает — см. фильтр нот ниже.
             let _asmVerdict: { deviationPct: number; withinTolerance: boolean } | null = null;
+            // Эпик-хвост (4в): внутридневной DIAAS-ремонт — растительный белок в приёме
+            // частично заменяется полным (комплиментарность), до оверрайдов целей.
+            // _diaasMoved: ремонт ДО рецептурной посадки (FIX button-audit).
+            const _diaasNotes: Array<{ mi: number; note: string }> = [];
+            try {
+              const _diaasRepair = repairDiaasWeakLinks(meals as any, excludedIds);
+              if (_diaasRepair.notes.length > 0) {
+                // FIX button-audit: DIAAS-ремонт изменил состав приёма — provenance рецепта
+                // больше не описывает тарелку (печать показывала ингредиенты исходного блюда).
+                const _beforeItems = (meals as any[]).map((m: any) =>
+                  (m.items || []).map((i: any) => i.id + ':' + i.amount),
+                );
+                meals.splice(0, meals.length, ...(_diaasRepair.meals as any[]));
+                const _changedIdx: number[] = [];
+                (_diaasRepair.meals as any[]).forEach((m: any, mi: number) => {
+                  const before = _beforeItems[mi];
+                  const after = (m.items || []).map((i: any) => i.id + ':' + i.amount);
+                  if (before && JSON.stringify(before) !== JSON.stringify(after)) {
+                    _changedIdx.push(mi);
+                    delete m.recipeApplied;
+                    delete m.recipeAppliedData;
+                    delete m.recipeApplied2;
+                    delete m.recipeAppliedData2;
+                  }
+                });
+                // Note привязан к приёму: если рецептурная посадка заменит тарелку,
+                // описывать «замену тофу» на ней будет уже неправдой (см. фильтр после сборки).
+                (_diaasRepair.notes as string[]).forEach((note: string, i: number) => {
+                  const mi = _changedIdx[i];
+                  if (mi !== undefined) _diaasNotes.push({ mi, note });
+                });
+              }
+            } catch {}
             if (_genRecipes && _filteredRecipes.length > 0) {
               // A1: сборка рецептурного дня — чистая функция planner-recipe-mode
               const _asm = assembleRecipeDay({
@@ -7074,7 +7120,7 @@ const [generated, setGenerated] = useState<boolean>(() => {
                 cookProfile: _cookProf ?? undefined,
                 maxPrepTimeMin: _recipeBudgetRaw,
                 isVegetarian:
-                dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+                  dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
                 categoryPref: { preferred: [], excluded: excludedCategories || [] },
                 // ⭐ Избранное + «предпочтительные» рецепты из карточки предпочтений:
                 // раньше маркеры __recipe__/__user_recipe__ в preferredFoods игнорировались,
@@ -7135,28 +7181,14 @@ const [generated, setGenerated] = useState<boolean>(() => {
               _asmVerdict = { deviationPct: _asm.deviationPct, withinTolerance: _asm.withinTolerance };
               if (_asm.notes.length > 0) v2.notes = [...(Array.isArray(v2.notes) ? v2.notes : []), ..._asm.notes];
             }
-            // Эпик-хвост (4в): внутридневной DIAAS-ремонт — растительный белок в приёме
-            // частично заменяется полным (комплиментарность), до оверрайдов целей.
-            try {
-              const _diaasRepair = repairDiaasWeakLinks(meals as any, excludedIds);
-              if (_diaasRepair.notes.length > 0) {
-                // FIX button-audit: DIAAS-ремонт изменил состав приёма — provenance рецепта
-                // больше не описывает тарелку (печать показывала ингредиенты исходного блюда).
-                const _beforeItems = (meals as any[]).map((m: any) => (m.items || []).map((i: any) => i.id + ":" + i.amount));
-                meals.splice(0, meals.length, ...(_diaasRepair.meals as any[]));
-                (_diaasRepair.meals as any[]).forEach((m: any, mi: number) => {
-                  const before = _beforeItems[mi];
-                  const after = (m.items || []).map((i: any) => i.id + ":" + i.amount);
-                  if (before && JSON.stringify(before) !== JSON.stringify(after)) {
-                    delete m.recipeApplied;
-                    delete m.recipeAppliedData;
-                    delete m.recipeApplied2;
-                    delete m.recipeAppliedData2;
-                  }
-                });
-                v2.notes = [...(Array.isArray(v2.notes) ? v2.notes : []), ..._diaasRepair.notes];
+            // Note DIAAS-ремонта описывает тарелку до рецепта: если приём занял рецепт,
+            // состав другой — такую ноту не показываем (иначе карточка врёт о замене).
+            if (_diaasNotes.length > 0) {
+              const _kept = _diaasNotes.filter(({ mi }) => !(meals as any[])[mi]?.recipeApplied);
+              if (_kept.length > 0) {
+                v2.notes = [...(Array.isArray(v2.notes) ? v2.notes : []), ..._kept.map((x) => x.note)];
               }
-            } catch {}
+            }
             // Эпик 6: ручные цели на приём (🎯) — пост-проход масштабирования к Б/Ж/У слота.
             // Инвариант: день не выходит за ±5% от цели (applyMealTargetOverrides с dayTargets).
             try {
@@ -7174,8 +7206,9 @@ const [generated, setGenerated] = useState<boolean>(() => {
                   v2.notes = [...(Array.isArray(v2.notes) ? v2.notes : []), ..._applied.notes];
               }
             } catch {}
-            // FIX button-audit: DIAAS-ремонт и оверрайды целей приёма меняют тарелку ПОСЛЕ
-            // вердикта рецептурного контура — пересчитываем отклонение по факту и заменяем ноту.
+            // FIX button-audit: оверрайды целей приёма меняют тарелку ПОСЛЕ вердикта
+            // рецептурного контура — пересчитываем отклонение по факту и заменяем ноту.
+            // (DIAAS-ремонт теперь идёт ДО рецептов, поэтому в этот пересчёт не входит.)
             try {
               const _vt = sumDayTotals(meals as any);
               const _vg = {
@@ -7196,12 +7229,16 @@ const [generated, setGenerated] = useState<boolean>(() => {
               _asmVerdict = { deviationPct: _vdev, withinTolerance: _vwithin };
               const _VERDICT_RE = /(✓ День сведён к цели|⚠ Режим «по рецептам»: дневное отклонение)/;
               v2.notes = (Array.isArray(v2.notes) ? v2.notes : []).filter(
-                (n: any) => typeof n !== "string" || !_VERDICT_RE.test(n),
+                (n: any) => typeof n !== 'string' || !_VERDICT_RE.test(n),
               );
               v2.notes.push(
                 _vwithin
-                  ? "✓ День сведён к цели после правок: " + _vdev.toFixed(1) + " % (канон " + _vcanon + " %)"
-                  : "⚠ День после правок вне канона: " + _vdev.toFixed(1) + " % (>" + _vcanon + " %) — тарелка изменена вручную.",
+                  ? '✓ День сведён к цели после правок: ' + _vdev.toFixed(1) + ' % (канон ' + _vcanon + ' %)'
+                  : '⚠ День после правок вне канона: ' +
+                      _vdev.toFixed(1) +
+                      ' % (>' +
+                      _vcanon +
+                      ' %) — тарелка изменена вручную.',
               );
             } catch {}
             // Итоги дня — ВСЕГДА из фактических приёмов, а не только в рецептурном контуре:
