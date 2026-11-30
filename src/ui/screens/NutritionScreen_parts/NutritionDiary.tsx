@@ -1,5 +1,6 @@
 import React, { useState, useRef, useCallback } from 'react';
 import { findFood, quantityToGrams } from '../../../engines/nutrition-ocr-parser';
+import { findFoodById } from '../../../core/nutrition-database';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
 import { copyOrShareText, saveTextFileApk, saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
@@ -1323,16 +1324,28 @@ export const NutritionDiary: React.FC<{
               meals={Object.entries(dayMeals).map(([mealName, raw]: [string, any]) => {
                 const items = Array.isArray(raw) ? raw : [];
                 return {
-                  foods: items.map((i: any) => ({
-                    id: i.name || 'unknown',
-                    name: i.name || '',
-                    grams: parseInt(i.qty) || 100,
-                    protein: i.p || 0,
-                    fat: i.f || 0,
-                    carbs: i.c || 0,
-                    kcal: i.kcal || 0,
-                    fiber: 0,
-                  })),
+                  foods: items.map((i: any) => {
+                    const grams = parseInt(i.qty ?? i.amount) || 100;
+                    // FIX button-audit: карточка получала fiber: 0 на каждую запись —
+                    // «Качество питания» писало «0 г клетчатки» и нулевое качество
+                    // углеводов, хотя шкала выше показывала реальные 30 г. Берём
+                    // клетчатку порции из micros, иначе — FOOD_DB × граммы/100.
+                    const microFiber = Number(i.micros?.fiber_g) || 0;
+                    const dbFood = microFiber > 0 ? undefined : findFoodById(i.foodId || i.id);
+                    const fiber = microFiber > 0
+                      ? microFiber
+                      : Math.round(((dbFood?.fiber || 0) * grams) / 100 * 10) / 10;
+                    return {
+                      id: i.name || 'unknown',
+                      name: i.name || '',
+                      grams,
+                      protein: i.p || 0,
+                      fat: i.f || 0,
+                      carbs: i.c || 0,
+                      kcal: i.kcal || 0,
+                      fiber,
+                    };
+                  }),
                 };
               })}
               weight={weight}

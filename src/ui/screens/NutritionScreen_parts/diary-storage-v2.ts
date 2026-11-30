@@ -118,31 +118,17 @@ export function writeDiaryV2(data: DiaryData): void {
     localStorage.setItem(DIARY_KEY, payload);
   } catch (e) {
     if (e instanceof DOMException && e.name === 'QuotaExceededError') {
-      // Try to free space: remove oldest entries beyond 90 days
-      const trimmed = trimOldEntries(data, 90);
-      try {
-        localStorage.setItem(DIARY_KEY, JSON.stringify({ ...trimmed, __version: STORAGE_VERSION }));
-        console.warn('[DiaryStorage] Quota exceeded, trimmed to 90 days');
-      } catch {
-        throw new StorageQuotaError('LocalStorage quota exceeded. Please export your data and clear old entries.');
-      }
-    } else {
-      throw e;
+      // FIX button-audit: раньше при quota писатель молча обрезал историю до 90
+      // дней и сохранял урезанное — saveDiary возвращал «успех», а дни старше
+      // 90 исчезали без баннера и совета экспортировать. Теперь честный отказ:
+      // вызывающий получит false и покажет ошибку, ничего не теряя молча.
+      throw new StorageQuotaError('LocalStorage quota exceeded. Please export your data and clear old entries.');
     }
+    throw e;
   }
   diaryListeners.forEach(listener => {
     try { listener(data); } catch (error) { console.error('[DiaryStorage] Listener error:', error); }
   });
-}
-
-function trimOldEntries(data: DiaryData, keepDays: number): DiaryData {
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - keepDays);
-  const result: DiaryData = {};
-  for (const [date, day] of Object.entries(data)) {
-    if (new Date(date) >= cutoff) result[date] = day;
-  }
-  return result;
 }
 
 // Migrate from legacy storage systems
@@ -154,8 +140,10 @@ function migrateFromLegacy(): DiaryData {
       const parsed = JSON.parse(raw);
       if (isValidData(parsed)) {
         console.log(`[DiaryStorage] Migrated data from ${key}`);
-        localStorage.removeItem(key); // Remove legacy data
+        // FIX button-audit: legacy-ключ удалялся ДО записи v2 — при quota
+        // (теперь честный throw) catch ниже оставлял без обеих копий.
         writeDiaryV2(parsed);
+        localStorage.removeItem(key); // Remove legacy data
         return parsed;
       }
     } catch {

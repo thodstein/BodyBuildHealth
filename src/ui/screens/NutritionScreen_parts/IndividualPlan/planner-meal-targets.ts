@@ -58,7 +58,9 @@ export function applyMealTargetOverrides(
     if (scales.length === 0) return null;
     let scale = Math.min(SCALE_MAX, Math.max(SCALE_MIN, Math.max(...scales)));
     const pAfter = t.p * scale;
-    if (pAfter < t.p * PROTEIN_FLOOR_RATIO && ov.p && t.p > 0) scale = Math.max(scale, PROTEIN_FLOOR_RATIO);
+    // FIX button-audit: пол белка 0.8× применялся только если пользователь задал ov.p —
+    // оверрайд «только ккал/жир/углеводы» мог срезать белок приёма до 0.7× (−30 %).
+    if (pAfter < t.p * PROTEIN_FLOOR_RATIO && t.p > 0) scale = Math.max(scale, PROTEIN_FLOOR_RATIO);
     return scale;
   };
 
@@ -85,8 +87,17 @@ export function applyMealTargetOverrides(
   // Инвариант дня ±5%: если суммарная девиация превышает 5% — пропорциональный откат
   if (dayTargets && dayTargets.kcal > 0) {
     const daySum = recalc(next.flatMap(m => m.items));
-    const devKcal = (daySum.kcal - dayTargets.kcal) / dayTargets.kcal;
-    if (Math.abs(devKcal) > 0.05) {
+    // FIX button-audit: инвариант «день ±5 %» проверялся только по ккал — оверрайд мог увести
+    // белок/жир/углеводы далеко за 5 % и всё равно считаться допустимым.
+    const _devOf = (got: number, want: number) => (want > 0 ? Math.abs(got - want) / want : 0);
+    const devKcal = _devOf(daySum.kcal, dayTargets.kcal);
+    const _devMax = Math.max(
+      devKcal,
+      _devOf(daySum.p, Number(dayTargets.p) || 0),
+      _devOf(daySum.f, Number(dayTargets.f) || 0),
+      _devOf(daySum.c, Number(dayTargets.c) || 0),
+    );
+    if (_devMax > 0.05) {
       const targetAbs = Math.abs(dayTargets.kcal * 0.05);
       const excessAbs = Math.abs(devKcal * dayTargets.kcal);
       const c = excessAbs > 0 ? targetAbs / excessAbs : 1; // доля «отката»
