@@ -48,3 +48,31 @@ export function getMicroFromFood(food: FoodItem, field: string): number {
   }
   return 0;
 }
+
+/**
+ * FIX button-audit: витамины A/E/K — только для отображения.
+ *
+ * Движок (meal-plan-engine) читает микро через getMicroFromFood и строит по дефицитам
+ * prefer-пулы; включение A/E/K туда меняет подбор продуктов (замер: дни вне канона 2.70 % > 2 %,
+ * «не-еда» 12 > 10). Поэтому A/E/K отдаются отдельным читателем: карточка показывает реальные
+ * значения, а решения движка не меняются, пока не перекалиброваны пулы и пороги (матрица 96 ячеек).
+ *
+ * Единицы: витамин A в базе частично в IU → /3.33 (1 мкг RAE = 3.33 IU ретинола);
+ * витамин E → /1.49 (1 мг = 1.49 IU натурального токоферола) — NIH ODS «Unit Conversions»;
+ * витамин K измеряется только в мкг и не конвертируется.
+ */
+export function getDisplayOnlyMicro(food: FoodItem, field: 'VitA' | 'VitE' | 'VitK'): number {
+  const v = (food as any)?.vitamins_100g as Record<string, number> | undefined;
+  const t = (food as any)?.trace_elements_100g as Record<string, number> | undefined;
+  const raw =
+    field === 'VitA'
+      ? v?.['vitamin_a_mcg']
+      : field === 'VitE'
+        ? v?.['vitamin_e_mg']
+        : (v?.['vitamin_k_mcg'] ?? t?.['vitamin_k_mcg']);
+  const val = Number(raw);
+  if (!Number.isFinite(val) || val <= 0) return 0;
+  if (field === 'VitA' && val > 3000) return Math.round((val / 3.33) * 10) / 10;
+  if (field === 'VitE' && val > 30) return Math.round((val / 1.49) * 10) / 10;
+  return val;
+}

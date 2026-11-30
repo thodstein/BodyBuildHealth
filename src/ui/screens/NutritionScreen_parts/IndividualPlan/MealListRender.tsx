@@ -26,7 +26,7 @@ import {
 // FIX button-audit: карточка дня читает микро ТЕМ ЖЕ читателем, что отчёт покрытия,
 // а нормы берёт из ТОГО ЖЕ RDA-канона (getMicroTargets) — иначе Fe 8 мг в отчёте
 // и Fe 18 мг в карточке давали 125% против 56% на одной тарелке.
-import { getMicroFromFood } from './planner-micro-reader';
+import { getMicroFromFood, getDisplayOnlyMicro } from './planner-micro-reader';
 import { getMicroTargets } from './planner-micro-coverage';
 
 // FIX week-perf: кэш тяжёлых метрик приёма (DIAAS/GL/II) по объекту приёма.
@@ -39,13 +39,18 @@ const _dayMicrosCache = new WeakMap<object, { visibleMicros: any[] } | null>();
 // Значение читает getMicroFromFood (micros + v2-контейнеры, IU→мкг для VitD), норму —
 // getMicroTargets. Самодельный `food.micros?.[field]` каскад не видел vitamins_100g,
 // а литералы Fe 18 / Mg 400 / Zn 15 расходились с RDA-карточкой (8/420/11 у мужчины).
-const DAY_MICRO_DEFS: Array<{ label: string; field: string; unit: string }> = [
+const DAY_MICRO_DEFS: Array<{ label: string; field: string; unit: string; display?: boolean }> = [
   { label: 'Ca', field: 'Ca', unit: 'мг' },
   { label: 'Fe', field: 'Fe', unit: 'мг' },
   { label: 'Mg', field: 'Mg', unit: 'мг' },
   { label: 'Zn', field: 'Zn', unit: 'мг' },
   { label: 'K', field: 'K', unit: 'мг' },
   { label: 'Omega3', field: 'Omega3', unit: 'мг' },
+  // FIX button-audit: витамины A/E/K показываем по данным базы (display-only читатель):
+  // в дефициты движка они не идут, пока не перекалиброваны пулы и пороги (см. planner-micro-reader).
+  { label: 'VitA', field: 'VitA', unit: 'мкг', display: true },
+  { label: 'VitE', field: 'VitE', unit: 'мг', display: true },
+  { label: 'VitK', field: 'VitK', unit: 'мкг', display: true },
 ];
 // FIX week-perf: findSimilarFoods сканирует FOOD_DB+сортирует — кэш по объекту продукта
 const _similarFoodsCache = new WeakMap<object, any[]>();
@@ -3021,7 +3026,9 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                   if (!it.food) continue;
                   // FIX button-audit: единый читатель (micros + v2-контейнеры) вместо
                   // самодельного `micros?.[field] ?? electrolytes?.[field]` каскада.
-                  const per100 = getMicroFromFood(it.food, def.field);
+                  const per100 = (def as any).display
+      ? getDisplayOnlyMicro(it.food, def.field as 'VitA' | 'VitE' | 'VitK')
+      : getMicroFromFood(it.food, def.field);
                   // 0 читателя = «нет данных» (или ноль), поэтому «известно» только > 0:
                   // иначе отсутствие микро в базе превращалось бы в ложный дефицит 0%.
                   if (!(per100 > 0)) continue;
