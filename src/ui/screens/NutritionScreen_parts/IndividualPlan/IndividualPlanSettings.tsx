@@ -4079,11 +4079,18 @@ export const IndividualPlanSettings: React.FC = () => {
             // (×0.87 цели) с подписью «среднее потребление за последние дни» — ложь.
             // Фактический разбор — в Дневнике питания; здесь остаётся честная цель.
             const tKcal = kbjuMode !== 'manual' ? effectiveKcal : (manualKcal ?? effectiveKcal);
+            // FIX button-audit: движок поднимает ручные цели до физиологических минимумов
+            // (1200 ккал / 80 Б / 30 Ж / 50 У). Показываем ТЕ ЖЕ числа, что будут собраны,
+            // и честно помечаем поднятие — иначе ввёл 950, а в тарелке 1200 без объяснения.
+            const _ceil = (v: number, min: number) => (v > 0 && v < min ? min : v);
+            const _tKcalFloored = _ceil(Number(tKcal) || 0, 1200);
+            const _kcalClamped = Number(tKcal) > 0 && Number(tKcal) < 1200;
             const tP = kbjuMode !== 'manual' ? effectiveP : (manualP ?? effectiveP);
             const tF = kbjuMode !== 'manual' ? effectiveF : (manualF ?? effectiveF);
             const tC = kbjuMode !== 'manual' ? effectiveC : (manualC ?? effectiveC);
             const items = [
-              { label: 'Калории', target: tKcal, unit: 'ккал', color: '#00e68a' },
+              // FIX button-audit: показываем то число, которое реально соберёт движок (пол 1200 ккал).
+              { label: 'Калории', target: _tKcalFloored, unit: 'ккал', color: '#00e68a' },
               { label: 'Белки', target: tP, unit: 'г', color: '#3b82f6' },
               { label: 'Жиры', target: tF, unit: 'г', color: '#f59e0b' },
               { label: 'Углеводы', target: tC, unit: 'г', color: '#f97316' },
