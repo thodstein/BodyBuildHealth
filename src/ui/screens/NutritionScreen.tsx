@@ -2512,19 +2512,24 @@ const ReportsTab: React.FC<{
   });
   const [reportEditMode, setReportEditMode] = React.useState(false);
   const [reportEditText, setReportEditText] = React.useState('');
+  // FIX button-audit: отчёт привязан к периоду, для которого сгенерирован.
+  // periodKey = «дата:режим»; раньше любой he_nutrition_report_current (в т.ч.
+  // отчёт планировщика, пишущий тот же ключ) показывался как отчёт за текущие
+  // дату/режим. Чужой кэш не подставляем и очищаем при смене выбора.
   React.useEffect(() => {
+    const key = `${safeReportDate}:${reportMode}`;
+    let restored: NutritionReport | null = null;
     try {
       const saved = localStorage.getItem('he_nutrition_report_current');
       if (saved) {
         const p = JSON.parse(saved);
-        if (p.overallGrade && p.overallGrade !== '—') {
-          setFullReport(p);
-          setReportEditText(JSON.stringify(p, null, 2));
-          setReportSubTab('full');
-        }
+        if (p.overallGrade && p.overallGrade !== '—' && (p as any).periodKey === key) restored = p;
       }
     } catch {}
-  }, []);
+    setFullReport(restored);
+    setReportEditText(restored ? JSON.stringify(restored, null, 2) : '');
+    setReportEditMode(false);
+  }, [safeReportDate, reportMode]);
   const raw = React.useMemo(() => readDiaryV2(), [foodEntries]);
   const dayData = raw[safeReportDate];
   // Окно недели — по локальному календарю (понедельник). Раньше здесь смешивались
@@ -2703,6 +2708,78 @@ const ReportsTab: React.FC<{
       localStorage.setItem('he_profile_nutrition_reports', JSON.stringify(profileReports.slice(-100)));
     } catch {}
   };
+  // FIX button-audit: генерация вынесена в функцию — кнопка «Сгенерировать»
+  // остаётся доступной и при уже показанном отчёте, и всегда считает текущий
+  // выбранный период (а не тот, за который лежал кэш).
+  const generateFullReportForPeriod = () => {
+    try {
+      const meals =
+        reportMode === 'day' && dayData
+          ? Object.entries(dayData.meals || {}).map(([label, items]: [string, any]) => ({
+              label,
+              items: (items || []).map((i: any) => ({
+                name: i.name,
+                id: i.id || '',
+                amount: i.amount || 100,
+                kcal: i.kcal || 0,
+                p: i.p || 0,
+                f: i.f || 0,
+                c: i.c || 0,
+              })),
+              totals: {
+                kcal: (items || []).reduce((s: number, i: any) => s + (i.kcal || 0), 0),
+                p: (items || []).reduce((s: number, i: any) => s + (i.p || 0), 0),
+                f: (items || []).reduce((s: number, i: any) => s + (i.f || 0), 0),
+                c: (items || []).reduce((s: number, i: any) => s + (i.c || 0), 0),
+              },
+            }))
+          : [
+              {
+                label: reportMode === 'week' ? 'Неделя' : 'Месяц',
+                items: data.map((i: any) => ({
+                  name: i.name,
+                  id: i.id || '',
+                  amount: i.amount || 100,
+                  kcal: i.kcal || 0,
+                  p: i.p || 0,
+                  f: i.f || 0,
+                  c: i.c || 0,
+                })),
+                totals,
+              },
+            ];
+      // FIX button-audit: периодная норма вместо дневной + вода из дневника.
+      const periodWater = readReportWater(periodWindow.from, periodWindow.to);
+      const rep = generateNutritionReport({
+        meals,
+        totals,
+        targets: targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 },
+        userWeight: reportWeight,
+        userTDEE: reportPeriodTdee,
+        periodDays: reportDaysWithData,
+        waterMl: periodWater.avgMl,
+        healthIssues: [],
+        planType: profile?.settings?.nutrition?.dietType || 'classic',
+        variety: 'max',
+        budget: 'medium',
+        allergens: reportAllergens,
+        microTargets: reportMicroTargets,
+        allergenMatcher: (food: any, allergenId: string) => matchesSelectedAllergen(food, allergenId, FOOD_DB),
+        cyclingMode: 'none',
+        goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
+      });
+      (rep as any).waterTracked = periodWater;
+      // FIX button-audit: маркер периода, за который построен отчёт.
+      (rep as any).periodKey = `${safeReportDate}:${reportMode}`;
+      setFullReport(rep);
+      setReportEditText(JSON.stringify(rep, null, 2));
+      setReportEditMode(false);
+      try {
+        localStorage.setItem('he_nutrition_report_current', JSON.stringify(rep));
+      } catch {}
+      saveReportToArchive(rep);
+    } catch {}
+  };
   const curTab = reportSubTab;
 
   // FIX button-audit: без маркера отчёт, где воду не записывали, показывал «0 мл»
@@ -2741,74 +2818,7 @@ const ReportsTab: React.FC<{
           ) : !fullReport ? (
             <div style={{ textAlign: 'center', padding: 20 }}>
               <button
-                onClick={() => {
-                  try {
-                    const meals =
-                      reportMode === 'day' && dayData
-                        ? Object.entries(dayData.meals || {}).map(([label, items]: [string, any]) => ({
-                            label,
-                            items: (items || []).map((i: any) => ({
-                              name: i.name,
-                              id: i.id || '',
-                              amount: i.amount || 100,
-                              kcal: i.kcal || 0,
-                              p: i.p || 0,
-                              f: i.f || 0,
-                              c: i.c || 0,
-                            })),
-                            totals: {
-                              kcal: (items || []).reduce((s: number, i: any) => s + (i.kcal || 0), 0),
-                              p: (items || []).reduce((s: number, i: any) => s + (i.p || 0), 0),
-                              f: (items || []).reduce((s: number, i: any) => s + (i.f || 0), 0),
-                              c: (items || []).reduce((s: number, i: any) => s + (i.c || 0), 0),
-                            },
-                          }))
-                        : [
-                            {
-                              label: reportMode === 'week' ? 'Неделя' : 'Месяц',
-                              items: data.map((i: any) => ({
-                                name: i.name,
-                                id: i.id || '',
-                                amount: i.amount || 100,
-                                kcal: i.kcal || 0,
-                                p: i.p || 0,
-                                f: i.f || 0,
-                                c: i.c || 0,
-                              })),
-                              totals,
-                            },
-                          ];
-                    // FIX button-audit: периодная норма вместо дневной + вода из дневника.
-                    const periodWater = readReportWater(periodWindow.from, periodWindow.to);
-                    const rep = generateNutritionReport({
-                      meals,
-                      totals,
-                      targets: targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 },
-                      userWeight: reportWeight,
-                      userTDEE: reportPeriodTdee,
-      periodDays: reportDaysWithData,
-                      waterMl: periodWater.avgMl,
-                      healthIssues: [],
-                      planType: profile?.settings?.nutrition?.dietType || 'classic',
-                      variety: 'max',
-                      budget: 'medium',
-                      allergens: reportAllergens,
-                      microTargets: reportMicroTargets,
-                      allergenMatcher: (food: any, allergenId: string) =>
-                        matchesSelectedAllergen(food, allergenId, FOOD_DB),
-                      cyclingMode: 'none',
-                      goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
-                    });
-                    (rep as any).waterTracked = periodWater;
-                    setFullReport(rep);
-                    setReportEditText(JSON.stringify(rep, null, 2));
-                    setReportEditMode(false);
-                    try {
-                      localStorage.setItem('he_nutrition_report_current', JSON.stringify(rep));
-                    } catch {}
-                    saveReportToArchive(rep);
-                  } catch {}
-                }}
+                onClick={generateFullReportForPeriod}
                 style={{
                   padding: '10px 24px',
                   borderRadius: 12,
@@ -2837,6 +2847,25 @@ const ReportsTab: React.FC<{
                 overflowY: 'auto',
               }}
             >
+              {/* FIX button-audit: отчёт больше не «прячет» генерацию — её можно
+                  пересчитать за текущие дату/режим, не очищая кэш вручную. */}
+              <button
+                onClick={generateFullReportForPeriod}
+                style={{
+                  width: '100%',
+                  padding: '10px',
+                  borderRadius: 10,
+                  cursor: 'pointer',
+                  minHeight: 44,
+                  border: '1px solid rgba(0,230,138,0.25)',
+                  background: 'rgba(0,230,138,0.06)',
+                  color: '#00e68a',
+                  fontSize: 11,
+                  fontWeight: 700,
+                }}
+              >
+                📊 Сгенерировать заново за выбранный период
+              </button>
               <div
                 style={{
                   display: 'flex',
@@ -3895,7 +3924,7 @@ const ReportsTab: React.FC<{
                   targets: targets || { kcal: 2500, protein: 160, fats: 70, carbs: 300 },
                   userWeight: reportWeight,
                   userTDEE: reportPeriodTdee,
-      periodDays: reportDaysWithData,
+                  periodDays: reportDaysWithData,
                   waterMl: periodWater.avgMl,
                   healthIssues: [],
                   planType: profile?.settings?.nutrition?.dietType || 'classic',
@@ -3909,6 +3938,8 @@ const ReportsTab: React.FC<{
                   goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
                 });
                 (rep as any).waterTracked = periodWater;
+                // FIX button-audit: маркер периода, за который построен отчёт.
+                (rep as any).periodKey = `${safeReportDate}:${reportMode}`;
                 setFullReport(rep);
                 setReportEditText(JSON.stringify(rep, null, 2));
                 setReportEditMode(false);

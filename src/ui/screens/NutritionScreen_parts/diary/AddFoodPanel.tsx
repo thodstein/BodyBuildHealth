@@ -3053,17 +3053,40 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
                             </div>
                           </div>
                           <button
-                            onClick={() =>
-                              queueFood({
-                                id: it.foodId || it.name,
-                                name: it.name,
-                                kcal: it.kcal,
-                                protein: it.p || 0,
-                                fat: it.f || 0,
-                                carbs: it.c || 0,
-                                category: it.category,
-                              } as any)
-                            }
+                            onClick={() => {
+                              // FIX button-audit: запись дневника хранит КБЖУ и
+                              // микросы за ВСЮ порцию, а очередь ждёт значения на
+                              // 100 г + qty. Без этого «200 г» из «Последних»
+                              // попадали в очередь как 100 г, а правка порции
+                              // удваивала калории. Переводим на 100 г и передаём
+                              // реальную порцию, чтобы строка и макросы совпадали.
+                              const gramsOf = (value: any): number => {
+                                const n =
+                                  typeof value === 'number' ? value : parseFloat(String(value ?? '').replace(',', '.'));
+                                return Number.isFinite(n) && n > 0 ? n : 0;
+                              };
+                              const qty = gramsOf(it.qty) || gramsOf(it.amount) || 100;
+                              const per100 = (value: any) => ((Number(value) || 0) / qty) * 100;
+                              const micros =
+                                it.micros && typeof it.micros === 'object'
+                                  ? Object.fromEntries(
+                                      Object.entries(it.micros).map(([key, value]) => [key, per100(value)]),
+                                    )
+                                  : undefined;
+                              queueFood(
+                                {
+                                  id: it.foodId || it.name,
+                                  name: it.name,
+                                  kcal: per100(it.kcal),
+                                  protein: per100(it.p),
+                                  fat: per100(it.f),
+                                  carbs: per100(it.c),
+                                  micros,
+                                  category: it.category,
+                                } as any,
+                                qty,
+                              );
+                            }}
                             aria-label="Добавить последнее"
                             className="nd-lastadd"
                             style={{

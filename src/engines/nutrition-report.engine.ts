@@ -114,16 +114,16 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   // ─── 2. KBJU % completion ───
   // FIX button-audit: totals — СУММА за период, а targets — ДНЕВНАЯ норма; для недели/месяца
   // проценты считаем от среднего дня, иначе отчёт показывал «КБЖУ ~700 %» (как в weeklyKg).
-  const days = Number(periodDays) > 0 ? Math.round(Number(periodDays)) : 1;
-  const avgKcal = totals.kcal / days;
-  const avgP = totals.p / days;
-  const avgF = totals.f / days;
-  const avgC = totals.c / days;
+  const _perDay = Number(periodDays) > 0 ? Math.round(Number(periodDays)) : 1;
+  const _avgKcalPeriod = totals.kcal / _perDay;
+  const _avgPPeriod = totals.p / _perDay;
+  const _avgFPeriod = totals.f / _perDay;
+  const _avgCPeriod = totals.c / _perDay;
   const kbjuPct = {
-    kcal: targets.kcal > 0 ? Math.round(avgKcal / targets.kcal * 100) : 0,
-    p: targets.protein > 0 ? Math.round(avgP / targets.protein * 100) : 0,
-    f: targets.fats > 0 ? Math.round(avgF / targets.fats * 100) : 0,
-    c: targets.carbs > 0 ? Math.round(avgC / targets.carbs * 100) : 0,
+    kcal: targets.kcal > 0 ? Math.round(_avgKcalPeriod / targets.kcal * 100) : 0,
+    p: targets.protein > 0 ? Math.round(_avgPPeriod / targets.protein * 100) : 0,
+    f: targets.fats > 0 ? Math.round(_avgFPeriod / targets.fats * 100) : 0,
+    c: targets.carbs > 0 ? Math.round(_avgCPeriod / targets.carbs * 100) : 0,
   };
 
   // ─── 3. Micros from all food items ───
