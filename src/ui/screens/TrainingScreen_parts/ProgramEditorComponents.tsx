@@ -588,6 +588,50 @@ export function normalizeProgramDayOfWeek(value: number, fallback = 0): number {
   return Number.isFinite(value) ? Math.max(0, Math.min(6, Math.round(value))) : fallback;
 }
 
+/**
+ * Тумблер редактора вместо нативного `<input type="checkbox">`: в APK
+ * системный чекбокс рисуется светлой схемой ОС и выбивается из тёмного sheet'а.
+ * `aria-pressed` + `aria-label` сохраняют семантику переключателя.
+ */
+const EditorToggle: React.FC<{
+  checked: boolean;
+  onChange: (next: boolean) => void;
+  label: string;
+  ariaLabel: string;
+  danger?: boolean;
+  compact?: boolean;
+}> = ({ checked, onChange, label, ariaLabel, danger, compact }) => (
+  <button
+    type="button"
+    aria-pressed={checked}
+    aria-label={ariaLabel}
+    onClick={() => onChange(!checked)}
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: compact ? 'center' : 'flex-start',
+      gap: 4,
+      minHeight: 44,
+      minWidth: compact ? 44 : undefined,
+      padding: compact ? 0 : '4px 10px',
+      borderRadius: 8,
+      fontSize: 11,
+      fontWeight: 700,
+      cursor: 'pointer',
+      border: `1px solid ${
+        checked ? (danger ? 'rgba(239,68,68,0.45)' : 'rgba(0,230,138,0.40)') : 'rgba(255,255,255,0.12)'
+      }`,
+      background: checked ? (danger ? 'rgba(239,68,68,0.12)' : 'rgba(0,230,138,0.12)') : 'rgba(255,255,255,0.04)',
+      color: checked ? (danger ? '#ef4444' : '#00e68a') : 'rgba(255,255,255,0.60)',
+      touchAction: 'manipulation',
+      WebkitTapHighlightColor: 'transparent',
+    }}
+  >
+    {checked ? '✓' : '○'}
+    {!compact && <span>{label}</span>}
+  </button>
+);
+
 /* ─── ББ-редактор: недели → сессии → блоки ─── */
 
 /**
@@ -1733,28 +1777,13 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   </span>
                 );
               })()}
-              <label
-                style={{
-                  fontSize: 11,
-                  color: w.deload ? '#ef4444' : 'rgba(255,255,255,0.55)',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 4,
-                  background: w.deload ? 'rgba(239,68,68,0.10)' : 'rgba(255,255,255,0.04)',
-                  border: `1px solid ${w.deload ? 'rgba(239,68,68,0.20)' : 'rgba(255,255,255,0.06)'}`,
-                  borderRadius: 8,
-                  padding: '3px 8px',
-                  cursor: 'pointer',
-                }}
-              >
-                <input
-                  type="checkbox"
-                  checked={w.deload}
-                  onChange={(e) => updateWeek(wi, { deload: e.target.checked })}
-                  style={{ accentColor: '#ef4444' }}
-                />{' '}
-                deload
-              </label>
+              <EditorToggle
+                checked={!!w.deload}
+                onChange={(next) => updateWeek(wi, { deload: next })}
+                label="deload"
+                ariaLabel={`Deload недели ${w.week}`}
+                danger
+              />
               <label
                 style={{
                   fontSize: 11,
@@ -1906,7 +1935,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                   weekTargets={body.weeks
                     .map((other, oi) => ({
                       index: oi,
-                      label: `Н${other.week}`,
+                      label: `Н${other.week}${other.deload ? ' · делод' : ''}`,
                       disabled: other.sessions.length >= MAX_SESSIONS_PER_WEEK,
                     }))
                     .filter((target) => target.index !== wi)}
@@ -4038,12 +4067,12 @@ const BlockList: React.FC<{
           )}
           {/* Ряд 1: drag + тип + упражнение + мышца + сеты */}
           <div style={{ display: 'flex', gap: 4, alignItems: 'center', flexWrap: 'wrap' }}>
-            <input
-              type="checkbox"
+            <EditorToggle
               checked={selected.has(b.id)}
               onChange={() => toggleSelect(b.id)}
-              aria-label={`Выбрать упражнение ${bi + 1}`}
-              style={{ width: 16, height: 16, accentColor: '#00e68a' }}
+              label=""
+              ariaLabel={`Выбрать упражнение ${bi + 1}`}
+              compact
             />
             <span
               title={`Перетащите для изменения порядка — ${bi + 1} из ${blocks.length}. Стрелки ↑↓ — переместить, Home/End — в начало/конец.`}
@@ -4749,29 +4778,21 @@ const SetEditor: React.FC<{
             {weightMode === 'kg' ? 'кг' : weightMode === 'pct' ? '%1RM' : 'м/с'} · сменить
           </button>
         )}
-        <select
+        <EditorPopupSelect
           value={sets[0]?.setKind || 'normal'}
-          onChange={(e) => {
-            const v = e.target.value as any;
-            onChange(sets.map((s) => ({ ...s, setKind: v })));
-          }}
-          style={{
-            fontSize: 10,
-            padding: '4px 6px',
-            borderRadius: 6,
-            background: 'rgba(255,255,255,0.04)',
-            color: '#fff',
-            border: '1px solid rgba(255,255,255,0.08)',
-          }}
+          options={[
+            { id: 'normal', label: 'сет' },
+            { id: 'amrap', label: 'AMRAP' },
+            { id: 'emom', label: 'EMOM' },
+            { id: 'cluster', label: 'кластер' },
+            { id: 'dropset', label: 'дроп' },
+            { id: 'myo', label: 'myo' },
+          ]}
+          onChange={(v) => onChange(sets.map((s) => ({ ...s, setKind: v as UserSet['setKind'] })))}
+          ariaLabel="Тип сета"
           title="Тип сета"
-        >
-          <option value="normal">сет</option>
-          <option value="amrap">AMRAP</option>
-          <option value="emom">EMOM</option>
-          <option value="cluster">кластер</option>
-          <option value="dropset">дроп</option>
-          <option value="myo">myo</option>
-        </select>
+          buttonStyle={{ fontSize: 10, padding: '4px 8px', minHeight: 44 }}
+        />
         <span
           style={{
             fontSize: 11,
@@ -6309,14 +6330,13 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 onChange={(v) => updateWeek(wi, { phase: v as PLWeek['phase'] })}
                 ariaLabel={`Фаза недели ${w.week}`}
               />
-              <label style={{ fontSize: 11, color: DIM, display: 'flex', alignItems: 'center', gap: 4 }}>
-                <input
-                  type="checkbox"
-                  checked={w.deload}
-                  onChange={(e) => updateWeek(wi, { deload: e.target.checked })}
-                />{' '}
-                deload
-              </label>
+              <EditorToggle
+                checked={!!w.deload}
+                onChange={(next) => updateWeek(wi, { deload: next })}
+                label="deload"
+                ariaLabel={`Deload недели ${w.week}`}
+                danger
+              />
               <span className="editor-week-summary">
                 {w.days.length} дн. · {exerciseCount} упр. · {setCount} подх.
               </span>
@@ -6384,7 +6404,10 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                           ...weeks
                             .map((other, oi) => ({ other, oi }))
                             .filter(({ other, oi }) => oi !== wi && other.days.length < 7)
-                            .map(({ other, oi }) => ({ id: String(oi), label: `Н${other.week}` })),
+                            .map(({ other, oi }) => ({
+                              id: String(oi),
+                              label: `Н${other.week}${other.deload ? ' · делод' : ''}`,
+                            })),
                         ]}
                         onChange={(v) => {
                           if (v !== '') copyDayToWeek(wi, di, Number(v));
@@ -6971,14 +6994,12 @@ const BBConstraintsPanel: React.FC<{
           />
         </div>
       </div>
-      <label style={{ ...SMALL, display: 'flex', alignItems: 'center', gap: 6 }}>
-        <input
-          type="checkbox"
-          checked={constraints.avoidAxialLoad ?? false}
-          onChange={(e) => onChangeConstraints({ ...constraints, avoidAxialLoad: e.target.checked })}
-        />
-        🦴 Убрать осевую нагрузку (присед/становая/жим стоя)
-      </label>
+      <EditorToggle
+        checked={constraints.avoidAxialLoad ?? false}
+        onChange={(next) => onChangeConstraints({ ...constraints, avoidAxialLoad: next })}
+        label="🦴 Убрать осевую нагрузку (присед/становая/жим стоя)"
+        ariaLabel="Убрать осевую нагрузку"
+      />
     </div>
   );
 };

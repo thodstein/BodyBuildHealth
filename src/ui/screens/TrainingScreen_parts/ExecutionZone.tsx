@@ -180,6 +180,9 @@ export const ExecutionZone: React.FC<Props> = (p) => {
       training,
       planDays: planDays.length,
       startDate: plRuntime.startDate,
+      // Расписание программы (день недели каждого дня) — то же правило, что
+      // у календаря и виджета: дата → день недели → индекс дня плана.
+      planDayOfWeeks: planDays.map((day: any) => day?.dayOfWeek),
       // Та же ротация без якоря, что у виджета: иначе после завершённой сессии
       // приложение оставалось на дне N, а виджет прыгал на N+1.
       sessionsThisWeek: getSessionsInWeek(iso).length,

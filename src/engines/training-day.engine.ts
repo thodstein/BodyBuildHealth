@@ -170,16 +170,56 @@ export interface PlanDayIndexArgs {
   startDate?: unknown;
   /** Сколько сессий уже сделано на этой неделе — только для старого пути без якоря. */
   sessionsThisWeek?: number;
+  /** `dayOfWeek` каждого дня плана (0=Пн…6=Вс), если расписание задаёт программа. */
+  planDayOfWeeks?: unknown[];
+}
+
+/** Валидные уникальные дни недели плана; иначе null (нужен старый расчёт). */
+function normalizePlanWeekdays(values: unknown, planDays: number): number[] | null {
+  if (!(planDays > 0)) return null;
+  if (!Array.isArray(values) || values.length !== planDays) return null;
+  const days = values.map((value) => (Number.isInteger(Number(value)) ? Number(value) : NaN));
+  if (days.some((day) => !(day >= 0 && day <= 6))) return null;
+  if (new Set(days).size !== days.length) return null;
+  return days;
+}
+
+/**
+ * Дни недели плана для внешних потребителей (календарь/виджет/агенда).
+ * null — программа не задаёт полное уникальное расписание, действует профиль.
+ */
+export function planTrainingWeekdays(planDays: Array<{ dayOfWeek?: unknown }> | null | undefined): number[] | null {
+  const days = planDays ?? [];
+  return normalizePlanWeekdays(
+    days.map((day) => day?.dayOfWeek),
+    days.length,
+  );
+}
+
+/**
+ * День плана по расписанию программы: дата → день недели → индекс дня плана.
+ * В день отдыха — следующий день плана по кругу недели (как «что делать дальше»).
+ */
+function weekdayPlanDayIndex(iso: string, weekdays: number[], startDate: string | null): number | null {
+  if (startDate && iso < startDate) return 0; // план ещё не начался
+  const dow = mondayIndex(iso);
+  const exact = weekdays.indexOf(dow);
+  if (exact >= 0) return exact;
+  for (let step = 1; step <= 7; step += 1) {
+    const index = weekdays.indexOf((dow + step) % 7);
+    if (index >= 0) return index;
+  }
+  return null;
 }
 
 /**
  * День плана (0-based) для даты.
  *
- * С якорем: N-й тренировочный день от `startDate`. В день отдыха — следующая
- * тренировка (это то, что показывает виджет «что делать дальше»); в календаре
- * дни отдыха и не запрашиваются.
- *
- * Без якоря: позиция дня недели в графике профиля (прежнее поведение).
+ * Приоритет:
+ *  1. расписание программы (`planDayOfWeeks`, все дни уникальны) — дата → день
+ *     недели → индекс; так календарь, плеер, виджет и агенда видят один день;
+ *  2. якорь + график профиля: N-й тренировочный день от `startDate`;
+ *  3. без якоря — позиция дня недели в графике профиля (прежнее поведение).
  */
 export function pickPlanDayIndex({
   iso,
@@ -187,11 +227,17 @@ export function pickPlanDayIndex({
   planDays,
   startDate,
   sessionsThisWeek = 0,
+  planDayOfWeeks,
 }: PlanDayIndexArgs): number {
   const total = Math.trunc(Number(planDays));
   if (!(total > 0)) return 0;
   const date = validIso(iso) ?? localIsoDate();
   const start = validIso(startDate);
+  const weekdays = normalizePlanWeekdays(planDayOfWeeks, total);
+  if (weekdays) {
+    const byWeekday = weekdayPlanDayIndex(date, weekdays, start);
+    if (byWeekday !== null) return byWeekday;
+  }
 
   if (start && training) {
     const anchored = anchoredPlanDayIndex(date, training, total, start);
@@ -252,18 +298,33 @@ export interface PlanDatesArgs {
   planDays: number;
   startDate?: unknown;
   training?: TrainingSettingsLike | null;
+  /** `dayOfWeek` каждого дня плана (0=Пн…6=Вс), если расписание задаёт программа. */
+  planDayOfWeeks?: unknown[];
 }
 
 /**
- * Даты дней плана по якорю: `planDays` ближайших тренировочных дней от
- * `startDate`. null — якоря нет или график не даёт тренировочных дней:
- * выдумывать даты по индексу массива (1/2/3-е число) нельзя, календарь
- * объявил бы такие дни «пропущено».
+ * Даты дней плана по якорю.
+ *
+ * Если программа задаёт дни недели — каждый день ставится на свой день недели
+ * в неделе старта; день, попавший раньше `startDate`, переносится на +7 (в
+ * первую неделю план начинается со старта, а не с прошедшего понедельника).
+ * Иначе — `planDays` ближайших тренировочных дней от `startDate` по графику
+ * профиля. null — нет якоря/расписания: выдумывать даты по индексу массива
+ * нельзя, календарь объявил бы такие дни «пропущено».
  */
-export function planDatesForIndexes({ planDays, startDate, training }: PlanDatesArgs): string[] | null {
+export function planDatesForIndexes({ planDays, startDate, training, planDayOfWeeks }: PlanDatesArgs): string[] | null {
   const total = Math.trunc(Number(planDays));
   const start = validIso(startDate);
-  if (!(total > 0) || !start || !training) return null;
+  if (!(total > 0) || !start) return null;
+  const weekdays = normalizePlanWeekdays(planDayOfWeeks, total);
+  if (weekdays) {
+    const monday = shiftIsoDate(start, -mondayIndex(start));
+    return weekdays.map((dow) => {
+      const date = shiftIsoDate(monday, dow);
+      return date < start ? shiftIsoDate(date, 7) : date;
+    });
+  }
+  if (!training) return null;
   const out: string[] = [];
   let cursor = start;
   for (let guard = 0; guard <= MAX_SCAN_DAYS && out.length < total; guard += 1) {

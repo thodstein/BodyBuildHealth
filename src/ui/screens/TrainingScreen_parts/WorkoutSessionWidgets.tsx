@@ -286,6 +286,7 @@ function resolveWidgetPlan(preferredDayIndex?: number | null): ResolvedWidgetPla
       training,
       planDays,
       startDate: runtime.startDate,
+      planDayOfWeeks: runtime.days.map((day: any) => day?.dayOfWeek),
       sessionsThisWeek,
     });
     // Явный день живой сессии важнее выбора/расчёта: пока тренировка идёт, карточка

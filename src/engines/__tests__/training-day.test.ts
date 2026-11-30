@@ -7,6 +7,7 @@ import {
   patternCycle,
   pickPlanDayIndex,
   planDatesForIndexes,
+  planTrainingWeekdays,
   weeklyTrainingDays,
   type TrainingSettingsLike,
 } from '../training-day.engine';
@@ -194,5 +195,61 @@ describe('training-day: planDatesForIndexes (календарь)', () => {
     expect(planDatesForIndexes({ planDays: 5, training: MWF })).toBeNull();
     expect(planDatesForIndexes({ planDays: 5, startDate: MON })).toBeNull();
     expect(planDatesForIndexes({ planDays: 0, startDate: MON, training: MWF })).toBeNull();
+  });
+});
+
+describe('training-day: расписание программы важнее графика профиля', () => {
+  // Программа: Пн/Ср/Пт/Сб; старт в среду — план начинается со среды, а
+  // понедельник той же недели переносится на следующую (он уже прошёл).
+  const plan = [0, 2, 4, 5];
+  const startWed = '2026-11-25';
+
+  it('pickPlanDayIndex: дата → день недели плана', () => {
+    const pick = (iso: string) =>
+      pickPlanDayIndex({ iso, training: MWF, planDays: plan.length, startDate: startWed, planDayOfWeeks: plan });
+
+    expect(pick('2026-11-25')).toBe(1); // Ср — 2-й день плана
+    expect(pick('2026-11-26')).toBe(2); // Чт — отдых → Пт
+    expect(pick('2026-11-28')).toBe(3); // Сб — 4-й день
+    expect(pick('2026-11-29')).toBe(0); // Вс — отдых → Пн
+    expect(pick('2026-11-23')).toBe(0); // до старта — план ещё не начался
+  });
+
+  it('planDatesForIndexes: прошедший день недели уходит на +7, остальные — на свои', () => {
+    expect(
+      planDatesForIndexes({ planDays: plan.length, startDate: startWed, training: MWF, planDayOfWeeks: plan }),
+    ).toEqual(['2026-11-30', '2026-11-25', '2026-11-27', '2026-11-28']);
+  });
+
+  it('старт в понедельник — вся неделя на месте', () => {
+    expect(planDatesForIndexes({ planDays: 3, startDate: MON, training: MWF, planDayOfWeeks: [0, 2, 4] })).toEqual([
+      '2026-11-23',
+      '2026-11-25',
+      '2026-11-27',
+    ]);
+  });
+
+  it('дубли или неполное расписание → старый расчёт по профилю', () => {
+    // Дубли Пн/Пн неоднозначны: действует якорь + профиль (Ср → день 1).
+    expect(
+      pickPlanDayIndex({ iso: '2026-11-25', training: MWF, planDays: 2, startDate: MON, planDayOfWeeks: [0, 0] }),
+    ).toBe(1);
+    expect(
+      pickPlanDayIndex({
+        iso: '2026-11-25',
+        training: MWF,
+        planDays: 2,
+        startDate: MON,
+        planDayOfWeeks: [0, undefined],
+      }),
+    ).toBe(1);
+  });
+
+  it('planTrainingWeekdays: только полный уникальный набор', () => {
+    expect(planTrainingWeekdays([{ dayOfWeek: 0 }, { dayOfWeek: 2 }])).toEqual([0, 2]);
+    expect(planTrainingWeekdays([{ dayOfWeek: 0 }, {}])).toBeNull();
+    expect(planTrainingWeekdays([{ dayOfWeek: 7 }])).toBeNull();
+    expect(planTrainingWeekdays([{ dayOfWeek: 0 }, { dayOfWeek: 0 }])).toBeNull();
+    expect(planTrainingWeekdays([])).toBeNull();
   });
 });

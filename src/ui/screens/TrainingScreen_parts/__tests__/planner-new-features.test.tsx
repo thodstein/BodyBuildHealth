@@ -264,6 +264,15 @@ describe('undo после новых операций', () => {
 
 describe('APK-safe контролы (без нативных select/checkbox)', () => {
   const src = readFileSync('src/ui/screens/TrainingScreen_parts/ProgramEditorComponents.tsx', 'utf8');
+  const code = src
+    .split(/\r?\n/)
+    .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+    .join('\n');
+
+  it('во всём ручном редакторе нет нативных select/checkbox', () => {
+    expect(code).not.toMatch(/<select[\s>]/);
+    expect(code).not.toMatch(/<input[^>]*type="checkbox"/);
+  });
 
   it('RIR-волна: EditorPopupSelect + кнопка-переключатель', () => {
     const start = src.indexOf('export const RirWaveControl');
@@ -272,8 +281,6 @@ describe('APK-safe контролы (без нативных select/checkbox)', 
 
     expect(block).toContain('<EditorPopupSelect');
     expect(block).toContain('aria-pressed={skipDeload}');
-    expect(block).not.toMatch(/<select[\s>]/);
-    expect(block).not.toMatch(/type="checkbox"/);
   });
 
   it('копия дня custom ПЛ: EditorPopupSelect, без нативного select', () => {

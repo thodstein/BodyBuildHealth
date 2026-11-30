@@ -35,7 +35,13 @@ import {
 } from '../../engines/workout-logger.engine';
 import { isBodyweightExercise } from '../../engines/movement-pattern';
 import { normalizeExerciseName } from '../../engines/set-intensity.engine';
-import { isTrainingDayFor, mondayIndex, pickPlanDayIndex, weeklyTrainingDays } from '../../engines/training-day.engine';
+import {
+  isTrainingDayFor,
+  mondayIndex,
+  pickPlanDayIndex,
+  planTrainingWeekdays,
+  weeklyTrainingDays,
+} from '../../engines/training-day.engine';
 import { getAdherenceStats } from '../../engines/symptom-adherence.engine';
 import { applyReadinessToDay, readPLCheckin, PL_CHECKIN_EVENT } from '../../engines/lms/pl-readiness-adjust.engine';
 import { calcNutrition } from '../../engines/nutrition.engine';
@@ -696,6 +702,7 @@ function planLabelForDate(
     planDays: days.length,
     startDate,
     sessionsThisWeek,
+    planDayOfWeeks: days.map((day) => day?.dayOfWeek),
   });
   // Явный выбор дня в приложении действует на конкретную дату (обычно сегодня):
   // календарь/Today/Week должны назвать ту же тренировку, что виджет и плеер.
@@ -750,10 +757,16 @@ function trainingCalendarItems(from: string, to: string, playedDates: Set<string
     training?.schedule?.enabled && typeof training.schedule.startTime === 'string'
       ? String(training.schedule.startTime).slice(0, 5)
       : '';
-  // `pattern` живёт фазой цикла от старта плана: без этого виджет объявлял
-  // тренировку в день отдыха. Нет профиля — прежняя раскладка по дням недели.
+  // Расписание плана важнее профиля: 4-дневный план при 3-дневном профиле
+  // иначе терял день и объявлял тренировку в день отдыха.
+  const planWeekdays = planTrainingWeekdays(days);
+  const planWeekdaySet = planWeekdays ? new Set(planWeekdays) : null;
   const isTrainingDay = (date: string) =>
-    training ? isTrainingDayFor(training, date, startDate) : weekly[mondayIndex(date)];
+    planWeekdaySet
+      ? planWeekdaySet.has(mondayIndex(date))
+      : training
+        ? isTrainingDayFor(training, date, startDate)
+        : weekly[mondayIndex(date)];
   // До якоря плана дней плана нет: движок для такой даты возвращает 0, и виджет
   // раньше помечал «день 1» каждый день за прошлые 90 дней — календарь виджета
   // расходился с календарём приложения. Заодно не сканируем эти дни.
@@ -1193,6 +1206,7 @@ export function resolveWorkoutPlan(
     planDays: days.length,
     startDate: runtime?.startDate,
     sessionsThisWeek,
+    planDayOfWeeks: days.map((day: any) => day?.dayOfWeek),
   });
   // Явный выбор дня в приложении (сегодня) важнее расчёта движка — иначе виджет
   // начинал/показывал не тот день, который пользователь выбрал в плеере. Нет

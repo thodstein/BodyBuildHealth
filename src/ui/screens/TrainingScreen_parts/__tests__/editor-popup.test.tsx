@@ -28,7 +28,7 @@ describe('EditorPopupSelect', () => {
 
   it('открывает попап по клику и выбирает опцию с onChange', () => {
     let picked = '';
-    render(<EditorPopupSelect value="hypertrophy" options={OPTIONS} onChange={v => (picked = v)} title="Цель" />);
+    render(<EditorPopupSelect value="hypertrophy" options={OPTIONS} onChange={(v) => (picked = v)} title="Цель" />);
     fireEvent.click(screen.getByRole('button', { name: '💪 Мышечная масса' }));
     fireEvent.click(screen.getByText('⚖ Поддержание'));
     expect(picked).toBe('maintenance');
@@ -60,6 +60,18 @@ describe('EditorPopupSelect', () => {
     render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} ariaLabel="Цель программы" />);
     expect(screen.getByRole('button', { name: 'Цель программы' })).toBeTruthy();
   });
+
+  it('открывается как dialog и закрывается по Escape', () => {
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} title="Цель" />);
+    fireEvent.click(screen.getByRole('button', { name: '✂️ Сушка' }));
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-label')).toBe('Цель');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
 });
 
 describe('EditorPopupNumber', () => {
@@ -70,7 +82,7 @@ describe('EditorPopupNumber', () => {
 
   it('открывает диапазон и выбирает число', () => {
     let picked = 0;
-    render(<EditorPopupNumber value={3} min={1} max={4} onChange={v => (picked = v)} title="Тренировок в неделе" />);
+    render(<EditorPopupNumber value={3} min={1} max={4} onChange={(v) => (picked = v)} title="Тренировок в неделе" />);
     fireEvent.click(screen.getByRole('button', { name: '3' }));
     expect(screen.getByText('Тренировок в неделе')).toBeTruthy();
     fireEvent.click(screen.getByText('2'));
@@ -78,7 +90,7 @@ describe('EditorPopupNumber', () => {
   });
 
   it('format применяется к отображению и опциям', () => {
-    render(<EditorPopupNumber value={2} min={1} max={3} onChange={() => {}} format={v => `${v} дн`} />);
+    render(<EditorPopupNumber value={2} min={1} max={3} onChange={() => {}} format={(v) => `${v} дн`} />);
     expect(screen.getByRole('button', { name: '2 дн' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: '2 дн' }));
     expect(screen.getByText('1 дн')).toBeTruthy();

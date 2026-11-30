@@ -72,6 +72,29 @@ describe('планёр: день плана по якорю startDate', () => {
     ]);
   });
 
+  it('расписание плана важнее профиля: 4 дня Пн/Ср/Пт/Сб при 3-дневном профиле', () => {
+    const days = [0, 2, 4, 5].map((dayOfWeek, index) => ({
+      label: `План ${index + 1}`,
+      dayOfWeek,
+      exercises: [{ targetSets: [1] }],
+    }));
+    const rows = trainingRows(
+      mem({
+        he_profile_v2: PROFILE,
+        he_pl_runtime: { focus: 'Фулбоди', days, startDate: MON },
+      }),
+    );
+    expect(rows).toEqual([
+      '2026-11-02 План 1',
+      '2026-11-04 План 2',
+      '2026-11-06 План 3',
+      '2026-11-07 План 4',
+      '2026-11-09 План 1',
+      '2026-11-11 План 2',
+      '2026-11-13 План 3',
+    ]);
+  });
+
   it('без startDate поведение прежнее: индекс по позиции дня недели', () => {
     const rows = trainingRows(
       mem({

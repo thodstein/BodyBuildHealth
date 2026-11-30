@@ -195,15 +195,16 @@
 - **P2: тач-цели RIR-волны.** Новые кнопки/поле были 28–40px; добавлен `.editor-rir-wave` в touch-блок `styles.css`, селекторы `.editor-rir-wave`/`.editor-copy-week-btn` добавлены в APK-гейт (`check-apk-markers.mjs`), нативные `<select>`/checkbox заменены на `EditorPopupSelect`/кнопку — в APK тёмный системный попап может быть невидим. Статический лок `planner-new-features` запрещает `<select>`/`type="checkbox"` в новых контролах.
 - **P2: fallback дня недели в custom ПЛ.** `schedule` пересобирался с `dayOfWeek ?? dayIndex` (0,1,2), а `DayOfWeekPicker`/`firstFreeTrainingDay` — с каноном (0,2,4). Теперь оба используют `trainingDayForIndex`; UI-тест сверяет `sessionIdx` и `dayOfWeek`.
 - **P3:** глубже клонируются `warmupSets`/`repsRange`/`armMetadata`; копия получает суффикс «(копия)»; пустой старт RIR не превращается в 0; подсказка RIR учитывает снятый toggle (делод тоже получает RIR); у `EditorPopupSelect` появились `aria-haspopup`/`aria-expanded`, `role="listbox"`/`role="option"` + `aria-selected`.
-- **Вне объёма (pre-existing):** нативный `<select>` «тип сета» в `SetEditor` и deload-чекбоксы; `EditorPopup` без `role="dialog"`/Escape; копия в делод-неделю разрешена осознанно (пользователь может собрать лёгкий день).
+- **APK-контролы (pre-existing) закрыты:** `<select>` «тип сета» → `EditorPopupSelect`; deload-чекбоксы (ББ/ПЛ), выбор упражнения и «осевая нагрузка» → `EditorToggle` (`aria-pressed`); `EditorPopup` получил `role="dialog"`, `aria-modal`, `aria-label`, Escape и фокус. Статический лок `planner-new-features` проверяет весь файл редактора на отсутствие нативных `<select>`/checkbox.
+- **Копия в делод-неделю** разрешена осознанно (пользователь может собрать лёгкий день), но цель помечается «· делод» в выборе недели.
+
+### Единое правило «дата → день плана»
+
+`src/engines/training-day.engine.ts`: `pickPlanDayIndex` принимает `planDayOfWeeks`. Если программа задала полный уникальный набор дней недели, дата → день недели → индекс дня плана (в день отдыха — следующий день по кругу); иначе прежний расчёт «N-й тренировочный день от `startDate` по графику профиля». `planDatesForIndexes` ставит дни на их недели, а день раньше `startDate` переносит на +7; `planTrainingWeekdays` отдаёт набор тренировочных дней потребителям. Мигрированы календарь (`TrainingCalendarTab`), плеер (`ExecutionZone`), виджеты (`widget-sync`, `WorkoutSessionWidgets`), агенда (`coach-agenda`) и дневник (`TrainingDiaryHub`). Старые payload'ы без `dayOfWeek` не меняют поведение. Тесты: `training-day` (24), `coach-agenda-startdate` (4), `training-runtime` (9).
 
 ## 3а. Что осознанно не входит в объём
 
-Дефектов и «полузакрытых» пунктов по ручному планировщику не осталось, кроме перечисленных в §3 pre-existing APK-контролов (нативный `<select>` типа сета, deload-чекбоксы, a11y попапа): техники в плеере проверены по коду (`SessionPlayer` рисует `technique`/`tempo`/`restSeconds`, холд — через `notes`), день недели публикуется метаданными `dayOfWeek` (даты — сознательно нет, см. P2-5), «0 кг» подписан как «свой вес», квота хранилища больше не даёт ложного «Сохранено», Стронг+ТА сохраняется в библиотеку настоящим `UserProgram`, undo привязан к id программы.
-
-| Приоритет | Что | Почему не сейчас |
-| --- | --- | --- |
-| P3 | Единое правило «дата дня → индекс плана» для календаря, плеера, виджета и агенды выполнения. | Сейчас все считают от якоря по графику профиля — согласованно, но день недели из расписания программы на даты не влияет (в payload он уходит метаданными `dayOfWeek`). Нужен хелпер в `training-day.engine` + миграция четырёх потребителей; вторая модель дня без этого разъезжается (проверено ревью). |
+Открытых дефектов и «полузакрытых» пунктов по ручному планировщику нет: техники в плеере проверены по коду (`SessionPlayer` рисует `technique`/`tempo`/`restSeconds`, холд — через `notes`), день недели программы теперь определяет даты (см. выше), «0 кг» подписан как «свой вес», квота хранилища больше не даёт ложного «Сохранено», Стронг+ТА сохраняется в библиотеку настоящим `UserProgram`, undo привязан к id программы.
 
 ---
 
@@ -262,19 +263,26 @@
 ```
 npm run type-check          → exit 0
 npm run verify:apk-design   → OK: all APK design markers in place
-vitest run <33 файла ручного планировщика> → Test Files 33 passed (33) · Tests 346 passed (346)
+npm run verify:apk-ci       → OK: гейты по env, пути keystore совпадают с gradle
+vitest run <40 файлов>      → Test Files 40 passed (40) · Tests 445 passed (445)
 ```
 
 Новые тесты: `program-store-superset` (4), `program-block-ops` (18: 5 на копию дня + 1 на независимые метаданные),
 `program-meta-sync` (13), `program-undo-history` (10), `manual-export-ics` (10),
 `exercise-rotation-alternatives` (6), `program-runtime` (27), `program-store-cap` (4, включая `reason: invalid` без записи),
 `program-editor-logic` (31: 6 на RIR-волну + 3 на копию дня custom ПЛ),
-`planner-new-features` (11 UI: копия дня, RIR-волна, undo обеих операций, пустой старт RIR, 2 статических APK-лока),
+`planner-new-features` (12 UI: копия дня, RIR-волна, undo обеих операций, пустой старт RIR, 3 APK-лока),
 `manual-constructor-ui` (+1 UI: копия дня custom ПЛ и `schedule`), `set-editor-weight-mode` (3),
 `useProgramUndo` (5: дедуп Ctrl+Z на два инстанса + история не переходит между программами),
-`editor-popup` (10: попап-выбор после добавления `role="listbox"/"option"`),
+`editor-popup` (11: попап-выбор, `role="listbox"/"option"`, Escape/dialog),
+`training-day` (24: правило «дата → день плана», расписание программы важнее профиля),
+`coach-agenda-startdate` (4: агенда, 4-дневный план при 3-дневном профиле),
+`training-runtime` (9: календарь, день до старта уходит на +7),
+`training-calendar-honesty` (4), `session-player-initial-day` (5), `training-diary-start`,
 `strength-sport-load-edit` (12, обновлён под `trySaveUserProgram`),
 `strength-sport-user-program` (8: `isUserProgramShape` === true, `validateProgram` без error, реальное сохранение),
 `combat-pro3-wave2` (+1: тост отказа различает `invalid`/`storage`).
+
+APK preflight: design и workflow-гейты — OK; локального Android toolchain нет (java/gradle/ANDROID_HOME), сборка только через CI. Проверка на устройстве — после пуша/`workflow_dispatch`.
 
 **Замечание по diff:** при правке включённый в `opencode.json` форматтер (Prettier, `.prettierrc`, printWidth 120) переформатировал затронутые файлы целиком — семантика не менялась, `prettier --check` по ним зелёный, но diff выглядит крупным (файлы не были prettier-совместимы до правки).
