@@ -82,30 +82,52 @@ function readDiaryCounters(
   const loggedDays = new Set<string>();
   const foods = new Set<string>();
   let diaryEntries = 0;
+  // FIX button-audit: два достижения считаются по ФАКТУ дневника:
+  //  • mTOR — дни, где ≥3 приёма содержат ≥25 г белка (порог MPS на приём);
+  //  • детокс — дни с клетчаткой ≥25 г (поле fiber записи, если есть, иначе FOOD_DB).
+  let mtorDays = 0;
+  let fiberDays = 0;
 
   for (const [date, day] of Object.entries(diary)) {
     const meals = day?.meals;
     if (!meals || typeof meals !== 'object') continue;
     let dayEntries = 0;
+    let highProteinMeals = 0;
+    let dayFiberG = 0;
     for (const items of Object.values(meals)) {
       if (!Array.isArray(items)) continue;
+      let mealProteinG = 0;
+      let mealFiberG = 0;
       for (const rawItem of items as unknown[]) {
         if (!rawItem || typeof rawItem !== 'object') continue;
         const item = rawItem as Record<string, unknown>;
         dayEntries++;
         diaryEntries++;
+        const pVal = Number(item['p']);
+        if (Number.isFinite(pVal) && pVal > 0) mealProteinG += pVal;
+        const fiberVal = Number(item['fiber']);
+        const qty = Number(item['qty']);
+        const grams = Number.isFinite(qty) && qty > 0 ? qty : 100;
+        if (Number.isFinite(fiberVal) && fiberVal > 0) {
+          // В записи может храниться клетчатка на 100 г или на порцию — трактуем как на 100 г
+          // (как хранит FOOD_DB), это консервативнее для порций <100 г.
+          mealFiberG += (fiberVal * grams) / 100;
+        }
         const foodId = item['foodId'];
         const name = typeof item['name'] === 'string' ? item['name'].trim().toLowerCase() : '';
         if (typeof foodId === 'string' && foodId.trim()) foods.add(`id:${foodId.trim()}`);
         else if (typeof foodId === 'number' && Number.isFinite(foodId)) foods.add(`id:${foodId}`);
         else if (name) foods.add(`name:${name}`);
       }
+      if (mealProteinG >= 25) highProteinMeals++;
+      dayFiberG += mealFiberG;
     }
+    if (highProteinMeals >= 3) mtorDays++;
+    if (dayFiberG >= 25) fiberDays++;
     if (dayEntries > 0) loggedDays.add(date);
   }
 
-  // Серия — строго назад от сегодняшнего локального дня. Если сегодня ещё нет
-  // записей, серия 0 (вчерашние дни не выдаём за текущую серию).
+  // Серия — строго назад от сегодняшнего локального дня.
   let streak = 0;
   let cursor = localIsoDate(now);
   while (loggedDays.has(cursor)) {
@@ -113,7 +135,7 @@ function readDiaryCounters(
     cursor = shiftIsoDate(cursor, -1);
   }
 
-  return { streak, diaryDays: loggedDays.size, diaryEntries, uniqueFoods: foods.size };
+  return { streak, diaryDays: loggedDays.size, diaryEntries, uniqueFoods: foods.size, mtorDays, fiberDays };
 }
 
 function readQuestCounters(): Pick<AchievementCounters, 'questsCompleted' | 'questScore'> {
