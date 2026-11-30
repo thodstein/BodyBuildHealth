@@ -7121,7 +7121,20 @@ const [generated, setGenerated] = useState<boolean>(() => {
             try {
               const _diaasRepair = repairDiaasWeakLinks(meals as any, excludedIds);
               if (_diaasRepair.notes.length > 0) {
+                // FIX button-audit: DIAAS-ремонт изменил состав приёма — provenance рецепта
+                // больше не описывает тарелку (печать показывала ингредиенты исходного блюда).
+                const _beforeItems = (meals as any[]).map((m: any) => (m.items || []).map((i: any) => i.id + ":" + i.amount));
                 meals.splice(0, meals.length, ...(_diaasRepair.meals as any[]));
+                (_diaasRepair.meals as any[]).forEach((m: any, mi: number) => {
+                  const before = _beforeItems[mi];
+                  const after = (m.items || []).map((i: any) => i.id + ":" + i.amount);
+                  if (before && JSON.stringify(before) !== JSON.stringify(after)) {
+                    delete m.recipeApplied;
+                    delete m.recipeAppliedData;
+                    delete m.recipeApplied2;
+                    delete m.recipeAppliedData2;
+                  }
+                });
                 v2.notes = [...(Array.isArray(v2.notes) ? v2.notes : []), ..._diaasRepair.notes];
               }
             } catch {}
@@ -7141,6 +7154,36 @@ const [generated, setGenerated] = useState<boolean>(() => {
                 if (_applied.notes.length > 0)
                   v2.notes = [...(Array.isArray(v2.notes) ? v2.notes : []), ..._applied.notes];
               }
+            } catch {}
+            // FIX button-audit: DIAAS-ремонт и оверрайды целей приёма меняют тарелку ПОСЛЕ
+            // вердикта рецептурного контура — пересчитываем отклонение по факту и заменяем ноту.
+            try {
+              const _vt = sumDayTotals(meals as any);
+              const _vg = {
+                kcal: Math.max(1, Number(input.goalKcal) || 0),
+                p: Math.max(1, Number(input.goalProteinG) || 0),
+                f: Math.max(1, Number(input.goalFatG) || 0),
+                c: Math.max(1, Number(input.goalCarbsG) || 0),
+              };
+              const _vdev =
+                Math.max(
+                  Math.abs((_vt.kcal || 0) - _vg.kcal) / _vg.kcal,
+                  Math.abs((_vt.p || 0) - _vg.p) / _vg.p,
+                  Math.abs((_vt.f || 0) - _vg.f) / _vg.f,
+                  Math.abs((_vt.c || 0) - _vg.c) / _vg.c,
+                ) * 100;
+              const _vcanon = plannerCanonPct(input as any);
+              const _vwithin = _vdev <= _vcanon;
+              _asmVerdict = { deviationPct: _vdev, withinTolerance: _vwithin };
+              const _VERDICT_RE = /(✓ День сведён к цели|⚠ Режим «по рецептам»: дневное отклонение)/;
+              v2.notes = (Array.isArray(v2.notes) ? v2.notes : []).filter(
+                (n: any) => typeof n !== "string" || !_VERDICT_RE.test(n),
+              );
+              v2.notes.push(
+                _vwithin
+                  ? "✓ День сведён к цели после правок: " + _vdev.toFixed(1) + " % (канон " + _vcanon + " %)"
+                  : "⚠ День после правок вне канона: " + _vdev.toFixed(1) + " % (>" + _vcanon + " %) — тарелка изменена вручную.",
+              );
             } catch {}
             // Итоги дня — ВСЕГДА из фактических приёмов, а не только в рецептурном контуре:
             // DIAAS-ремонт и ручные цели приёма меняют тарелку ПОСЛЕ движка. Иначе «ИТОГО ЗА ДЕНЬ»

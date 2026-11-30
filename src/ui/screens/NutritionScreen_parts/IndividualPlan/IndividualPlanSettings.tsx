@@ -4107,6 +4107,54 @@ export const IndividualPlanSettings: React.FC = () => {
                     </div>
                   </div>
                 ))}
+                {/* FIX button-audit: «Снять потолок» был только в minimal-режиме, а здесь
+                  стояла ссылка на несуществующий контрол — после снятия флаг
+                  he_planner_cap_override персистился и вернуть потолок было нечем.
+                  Теперь реальный двухпозиционный переключатель рядом с плитками целей. */}
+                <div
+                  style={{
+                    marginTop: 2,
+                    paddingTop: 8,
+                    borderTop: '1px dashed rgba(255,255,255,0.08)',
+                  }}
+                >
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      marginBottom: 4,
+                    }}
+                  >
+                    <span
+                      style={{
+                        fontSize: 9,
+                        fontWeight: 700,
+                        color: carbCapOverride ? '#00e68a' : '#fbbf24',
+                      }}
+                    >
+                      {carbCapOverride
+                        ? '🧱 Потолок углеводов: снят (без потолка)'
+                        : `🧱 Потолок углеводов: ${carbCapGPerKg.toFixed(1)} г/кг ВКЛ`}
+                    </span>
+                    <PillBtn
+                      active={carbCapOverride}
+                      onClick={() => {
+                        if (carbCapOverride) setCarbCapOverride(false);
+                        else setCarbCapOverride(true);
+                      }}
+                      color="#f59e0b"
+                      style={{ padding: '5px 10px', fontSize: 9 }}
+                    >
+                      {carbCapOverride ? '🔒 Вернуть потолок' : '🔓 Снять потолок'}
+                    </PillBtn>
+                  </div>
+                  <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.45)', lineHeight: 1.45 }}>
+                    Потолок ограничивает только авто-режим; в ручном КБЖУ он не применяется
+                  </div>
+                </div>
               </div>
             );
           })()}
@@ -6252,13 +6300,13 @@ export const IndividualPlanSettings: React.FC = () => {
             >
               ⚠ Диетологический потолок углеводов {carbCapGPerKg} г/кг ограничивает режим «
               {CARB_PERIODIZATION_OPTIONS.find((o) => o.id === carbPeriodization)?.label}» — цели тренировочных дней
-              могут не дотягиваться до волны. Потолок задаётся стилем питания (кето/высоко-углеводный); снять — в ручном
-              КБЖУ.
-              {/* Чистка дублей (план единого источника, остаток): кнопка «Снять потолок» —
-                единый источник в карточке «КБЖУ» выше (тот же оверрайд carbCapOverride).
-                Здесь — только строка-ссылка. */}
+              могут не дотягиваться до волны. Потолок задаётся стилем питания (кето/высоко-углеводный); снимается
+              переключателем в карточке «Целевое КБЖУ» выше.
+              {/* FIX button-audit: раньше здесь была ссылка на несуществующий переключатель
+                в карточке «КБЖУ»; теперь он реально есть в «Целевом КБЖУ» (тот же
+                carbCapOverride, единый источник). */}
               <div style={{ marginTop: 4, fontSize: 9, color: 'rgba(255,255,255,0.75)' }}>
-                Снять потолок — в карточке «КБЖУ» выше (единый переключатель).
+                Снять или вернуть потолок — переключатель в карточке «Целевое КБЖУ» выше.
               </div>
             </div>
           )}

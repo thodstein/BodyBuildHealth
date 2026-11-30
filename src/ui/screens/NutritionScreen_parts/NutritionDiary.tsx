@@ -2,7 +2,7 @@ import React, { useState, useRef, useCallback } from 'react';
 import { findFood, quantityToGrams } from '../../../engines/nutrition-ocr-parser';
 import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { localIsoDate } from '../../../core/local-date';
-import { copyOrShareText } from '../../../core/apk-share';
+import { copyOrShareText, saveTextFileApk, saveCsvApk, printHtmlApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { readDiaryV2, exportDiaryJSON, exportDiaryCSV, importDiaryJSON, getStorageInfo } from './diary-storage-v2';
 import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
 import { NutritionDiaryCharts } from './NutritionDiaryCharts';
@@ -370,7 +370,10 @@ export const NutritionDiary: React.FC<{
 
   // (пресеты приёмов/дней — useDiaryPresets; clearDiaryConfirmOpen — шелл ниже)
 
-  const printDay = useCallback(() => {
+  // FIX button-audit: window.open(...).print() в Capacitor WebView не работает
+  // (попапы заблокированы) — печать идёт через apk-share: native → .html в
+  // Documents + Share-диалог (системная печать), web → прежнее окно печати.
+  const printDay = useCallback(async () => {
     const day = diaryData[selectedDate];
     if (!day?.meals) {
       showToast('❌ День пуст — нечего печатать');
@@ -388,8 +391,22 @@ export const NutritionDiary: React.FC<{
       )
       .join('');
     const html = `<!doctype html><html><head><meta charset="utf-8"><title>Дневник ${selectedDate}</title><style>body{font-family:system-ui;padding:20px;color:#111}h2{margin:0 0 10px}table{width:100%;border-collapse:collapse}th,td{border:1px solid #ddd;padding:6px;font-size:12px;text-align:left}th{background:#f5f5f5}tfoot td{font-weight:700;background:#f9f9f9}</style></head><body><h2>🍽 Дневник ${selectedDate} — ${Math.round(dayTotals.kcal)} ккал (Б${Math.round(dayTotals.p)} Ж${Math.round(dayTotals.f)} У${Math.round(dayTotals.c)})</h2><table><tr><th>Приём</th><th>Продукт</th><th>Кол-во</th><th>Ккал</th><th>Б</th><th>Ж</th><th>У</th></tr>${rows}<tr><td colspan="3"><b>Итого</b></td><td><b>${Math.round(dayTotals.kcal)}</b></td><td><b>${Math.round(dayTotals.p)}</b></td><td><b>${Math.round(dayTotals.f)}</b></td><td><b>${Math.round(dayTotals.c)}</b></td></tr></table><p style="font-size:10px;color:#666;margin-top:10px">Печать из BodyBuildHealth • ${new Date().toLocaleDateString('ru-RU')}</p></body></html>`;
+    if (typeof printHtmlApk === 'function') {
+      const outcome = await printHtmlApk(html, `diary_${selectedDate}.html`);
+      // FIX button-audit: успех — только когда слой выдачи реально отдал файл/окно.
+      if (outcome === 'failed') {
+        showToast('❌ Не удалось напечатать день');
+        return;
+      }
+      // native: .html сохранён в Documents + Share (системная печать); web: окно печати открыто.
+      showToast(outcome === 'saved' ? '🖨 Отчёт готов к печати' : shareOutcomeLabel(outcome));
+      return;
+    }
     const w = window.open('', '_blank', 'width=800,height=900');
-    if (!w) return;
+    if (!w) {
+      showToast('❌ Не удалось напечатать день');
+      return;
+    }
     w.document.write(html);
     w.document.close();
     w.focus();
@@ -1544,14 +1561,20 @@ export const NutritionDiary: React.FC<{
       <DiarySection id="data" icon="💾" title="Данные" sub="экспорт · импорт · очистка" color="#60a5fa">
         <div className="nd-data-grid" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
           <button
-            onClick={() => {
+            onClick={async () => {
               const json = exportDiaryJSON();
-              const blob = new Blob([json], { type: 'application/json' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `diary_${localIsoDate()}.json`;
-              a.click();
+              // FIX button-audit: <a download> в Capacitor WebView файл никуда не пишет —
+              // выгрузка идёт через apk-share (native: Documents+Share, web: тот же download).
+              const outcome = await saveTextFileApk(
+                `diary_${localIsoDate()}.json`,
+                json,
+                'application/json;charset=utf-8',
+              );
+              if (outcome === 'failed') {
+                showToast('❌ Не удалось сохранить файл');
+                return;
+              }
+              showToast(shareOutcomeLabel(outcome));
             }}
             className="nd-data-btn"
             style={{
@@ -1588,14 +1611,15 @@ export const NutritionDiary: React.FC<{
           </button>
 
           <button
-            onClick={() => {
+            onClick={async () => {
               const csv = exportDiaryCSV();
-              const blob = new Blob([csv], { type: 'text/csv' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = `diary_${localIsoDate()}.csv`;
-              a.click();
+              // FIX button-audit: тот же дефект WebView, что у JSON, — через apk-share.
+              const outcome = await saveCsvApk(`diary_${localIsoDate()}.csv`, csv);
+              if (outcome === 'failed') {
+                showToast('❌ Не удалось сохранить файл');
+                return;
+              }
+              showToast(shareOutcomeLabel(outcome));
             }}
             className="nd-data-btn"
             style={{
