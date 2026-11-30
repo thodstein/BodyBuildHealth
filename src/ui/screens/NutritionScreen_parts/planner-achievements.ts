@@ -52,6 +52,10 @@ interface AchievementCounters {
   questScore: number;
   savedPlans: number;
   weightEntries: number;
+  /** FIX button-audit: дни, где ≥3 приёма содержат ≥25 г белка (MPS-триггер по факту дневника). */
+  mtorDays: number;
+  /** FIX button-audit: дни с клетчаткой ≥25 г по факту дневника. */
+  fiberDays: number;
 }
 
 function readJson(key: string): unknown {
@@ -70,7 +74,10 @@ function readJsonArray(key: string): unknown[] {
 
 function readDiaryCounters(
   now: Date,
-): Pick<AchievementCounters, 'streak' | 'diaryDays' | 'diaryEntries' | 'uniqueFoods'> {
+): Pick<
+  AchievementCounters,
+  'streak' | 'diaryDays' | 'diaryEntries' | 'uniqueFoods' | 'mtorDays' | 'fiberDays'
+> {
   const diary = readDiaryV2();
   const loggedDays = new Set<string>();
   const foods = new Set<string>();
@@ -153,6 +160,10 @@ function progressFromCounters(c: AchievementCounters): Record<string, number> {
     // Основной источник — карта выполнений; баллы/10 — резерв на случай,
     // если карту чистили, а накопленный score остался.
     omega_check: Math.max(c.questsCompleted, Math.floor(c.questScore / 10)),
+    // FIX button-audit: два достижения больше не «мертвы» — считаются по факту дневника:
+    // mTOR (дни, где ≥3 приёма с ≥25 г белка) и детокс (дни с клетчаткой ≥25 г).
+    mtor_master: c.mtorDays,
+    detox_master: c.fiberDays,
   };
 }
 
