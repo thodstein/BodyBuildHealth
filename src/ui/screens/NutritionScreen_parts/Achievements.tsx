@@ -2,6 +2,17 @@ import React, { useEffect, useState } from 'react';
 import { ModernHero, modernCardBg } from './nutrition-modern-kit';
 import { syncAchievements, type AchievementProgress } from './planner-achievements';
 
+// FIX button-audit: у этих достижений НЕТ источника данных в приложении — показываем
+// честную подпись вместо «0/30», которая читалась как «вы ничего не сделали».
+const NO_DATA_ACHIEVEMENTS = new Set([
+  'peak_form',
+  'omega_balance',
+  'clean_kidneys',
+  'anti_ammonia',
+  'insulin_control',
+  'vitamin_balance',
+]);
+
 const ACHIEVEMENTS = [
   { id: 'iron_will', name: 'Железная воля', icon: '💪', desc: 'Заполнять дневник питания 7 дней подряд', target: 7, unit: 'дней' },
   { id: 'biochemist', name: 'Биохимик', icon: '🧬', desc: 'Внести анализы крови 3 раза в месяц', target: 3, unit: 'раз/мес' },
@@ -82,7 +93,7 @@ export const Achievements: React.FC = () => {
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 4 }}>
         {display.map(a => {
           const s = state[a.id] || { progress: 0, unlocked: false };
-          const pct = Math.min(100, Math.round(s.progress / a.target * 100));
+          const pct = NO_DATA_ACHIEVEMENTS.has(a.id) && !s.unlocked ? 0 : Math.min(100, Math.round(s.progress / a.target * 100));
           return (
             <div key={a.id} style={{
               padding: '8px', borderRadius: 10,
@@ -99,7 +110,7 @@ export const Achievements: React.FC = () => {
               <div style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.06)' }}>
                 <div style={{ width: `${pct}%`, height: '100%', borderRadius: 2, background: s.unlocked ? '#c084fc' : pct > 0 ? '#8b5cf6' : 'rgba(255,255,255,0.1)' }} />
               </div>
-              <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.75)', marginTop: 1 }}>{s.unlocked ? '✅ Выполнено!' : `${s.progress}/${a.target} ${a.unit}`}</div>
+              <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.75)', marginTop: 1 }}>{s.unlocked ? '✅ Выполнено!' : `${NO_DATA_ACHIEVEMENTS.has(a.id) ? 'нет данных в приложении' : `${s.progress}/${a.target} ${a.unit}`}`}</div>
             </div>
           );
         })}
