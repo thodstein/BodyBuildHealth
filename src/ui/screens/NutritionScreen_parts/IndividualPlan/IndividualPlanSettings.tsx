@@ -3543,6 +3543,41 @@ export const IndividualPlanSettings: React.FC = () => {
 
       {
         <GlassCard title="КБЖУ" icon="📊" color="#00e68a">
+          {/* FIX button-audit: в simple-режиме не было контрола «потолок углеводов» (он жил
+              только в minimal и Pro) — вернуть/снять потолок было нечем. */}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              flexWrap: 'wrap',
+              marginBottom: 8,
+              padding: '6px 8px',
+              borderRadius: 8,
+              background: carbCapOverride ? 'rgba(0,230,138,0.05)' : 'rgba(255,255,255,0.02)',
+              border: carbCapOverride ? '1px solid rgba(0,230,138,0.18)' : '1px solid rgba(255,255,255,0.05)',
+            }}
+          >
+            <span style={{ fontSize: 9, fontWeight: 700, color: carbCapOverride ? '#00e68a' : '#fbbf24' }}>
+              {carbCapOverride ? '🧱 Потолок: снят' : `🧱 Потолок: ${carbCapGPerKg.toFixed(1)} г/кг ВКЛ`}
+            </span>
+            <button
+              onClick={() => setCarbCapOverride(!carbCapOverride)}
+              style={{
+                padding: '4px 9px',
+                borderRadius: 7,
+                cursor: 'pointer',
+                fontSize: 9,
+                fontWeight: 700,
+                background: 'rgba(245,158,11,0.10)',
+                border: '1px solid rgba(245,158,11,0.25)',
+                color: '#fbbf24',
+              }}
+            >
+              {carbCapOverride ? '🔒 Вернуть' : '🔓 Снять'}
+            </button>
+          </div>
           <div style={{ display: 'flex', gap: 4, marginBottom: 10 }}>
             {(['auto', 'manual', 'profile'] as const).map((mode) => {
               const labels: Record<string, string> = {
