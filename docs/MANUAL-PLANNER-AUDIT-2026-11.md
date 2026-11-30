@@ -184,14 +184,22 @@
 
 | Возможность | Где | Как работает |
 | --- | --- | --- |
-| Копия дня в другую неделю | ББ: `SessionList` (кнопка ⇥), `copySessionToWeek` в `program-block-ops.ts`; custom ПЛ: `PLEditor` (select «⇥ в неделю…»), `copyPlDayToWeek` в `program-editor-logic.ts` | В карточке дня выбирается целевая неделя; копия добавляется в конец, получает новые id сессии/блоков (ББ) или независимые копии упражнений/сетов (ПЛ), первый свободный день недели. В ББ `supersetWith` переназначается; неделя с 7 днями недоступна (лимит `daysPerWeek`), целевая неделя раскрывается; undo возвращает. Тесты: `program-block-ops` (+5), `program-editor-logic` (+3 ПЛ), `planner-new-features`/`manual-constructor-ui` (UI). |
-| Массовая RIR-волна по неделям | `RirWaveControl` в `ProgramEditorComponents.tsx`, `applyRirWave` в `program-editor-logic.ts` | Старт RIR 0–5 + шаг −1/0/+1 за неделю, предпросмотр по каждой неделе, опция «не трогать делод». Меняется только `rir` рабочих подходов (вес/повторы/темп/отдых/id не трогаются), кламп 0–5, undo возвращает. Тесты: `program-editor-logic` (+6), `planner-new-features` (UI). |
+| Копия дня в другую неделю | ББ: `SessionList` (кнопка ⇥), `copySessionToWeek` в `program-block-ops.ts`; custom ПЛ: `PLEditor` (`EditorPopupSelect` «⇥ в неделю…»), `copyPlDayToWeek` в `program-editor-logic.ts` | В карточке дня выбирается целевая неделя; копия добавляется в конец, получает новые id сессии/блоков (ББ) или независимые копии упражнений/сетов (ПЛ), первый свободный день недели и суффикс «(копия)». В ББ `supersetWith` переназначается; неделя с 7 днями недоступна (лимит `daysPerWeek`), целевая неделя раскрывается; undo возвращает. Контрол доступен и для arm/combat — они рендерят тот же `BBEditor`. Тесты: `program-block-ops` (18), `program-editor-logic` (31, включая 3 ПЛ), `planner-new-features`/`manual-constructor-ui` (UI). |
+| Массовая RIR-волна по неделям | `RirWaveControl` в `ProgramEditorComponents.tsx`, `applyRirWave` в `program-editor-logic.ts` | Старт RIR 0–5 + шаг −1/0/+1 за неделю, предпросмотр по каждой неделе, опция «не трогать делод» (делод занимает шаг волны). Меняется только `rir` рабочих подходов (вес/повторы/темп/отдых/id не трогаются), кламп 0–5, undo возвращает. Работает для bb/arm/combat (общий `BBEditor`). APK-safe: `EditorPopupSelect` + кнопка-переключатель (без нативных `<select>`/checkbox), тач-цели 44px через `.editor-rir-wave`. Тесты: `program-editor-logic` (+6), `planner-new-features` (9, включая undo и пустой старт), `useProgramUndo` (5). |
 
 Живая проверка (390×844, Vite): предпросмотр «Н1: RIR 3 · Н2: RIR 2» → применение дало RIR 3 в неделе 1, undo вернул 2; копия дня в Н2 дала 5-й день, undo вернул 4.
 
+### Закрыто по ревью (2026-11-30)
+
+- **P1 (pre-existing): undo подменял открытую программу.** История жила в одном ключе `he_editor_history`: правим A → открываем B → Ctrl+Z возвращал состояние A. Теперь ключ скоупится по id программы (`historyKeyFor` → `he_editor_history:<id>`), undo/redo читают только свою историю; тест `useProgramUndo` «история не переходит между программами».
+- **P2: тач-цели RIR-волны.** Новые кнопки/поле были 28–40px; добавлен `.editor-rir-wave` в touch-блок `styles.css`, селекторы `.editor-rir-wave`/`.editor-copy-week-btn` добавлены в APK-гейт (`check-apk-markers.mjs`), нативные `<select>`/checkbox заменены на `EditorPopupSelect`/кнопку — в APK тёмный системный попап может быть невидим. Статический лок `planner-new-features` запрещает `<select>`/`type="checkbox"` в новых контролах.
+- **P2: fallback дня недели в custom ПЛ.** `schedule` пересобирался с `dayOfWeek ?? dayIndex` (0,1,2), а `DayOfWeekPicker`/`firstFreeTrainingDay` — с каноном (0,2,4). Теперь оба используют `trainingDayForIndex`; UI-тест сверяет `sessionIdx` и `dayOfWeek`.
+- **P3:** глубже клонируются `warmupSets`/`repsRange`/`armMetadata`; копия получает суффикс «(копия)»; пустой старт RIR не превращается в 0; подсказка RIR учитывает снятый toggle (делод тоже получает RIR); у `EditorPopupSelect` появились `aria-haspopup`/`aria-expanded`, `role="listbox"`/`role="option"` + `aria-selected`.
+- **Вне объёма (pre-existing):** нативный `<select>` «тип сета» в `SetEditor` и deload-чекбоксы; `EditorPopup` без `role="dialog"`/Escape; копия в делод-неделю разрешена осознанно (пользователь может собрать лёгкий день).
+
 ## 3а. Что осознанно не входит в объём
 
-Дефектов и «полузакрытых» пунктов по ручному планировщику не осталось: техники в плеере проверены по коду (`SessionPlayer` рисует `technique`/`tempo`/`restSeconds`, холд — через `notes`), день недели публикуется метаданными `dayOfWeek` (даты — сознательно нет, см. P2-5), «0 кг» подписан как «свой вес», квота хранилища больше не даёт ложного «Сохранено», Стронг+ТА сохраняется в библиотеку настоящим `UserProgram`.
+Дефектов и «полузакрытых» пунктов по ручному планировщику не осталось, кроме перечисленных в §3 pre-existing APK-контролов (нативный `<select>` типа сета, deload-чекбоксы, a11y попапа): техники в плеере проверены по коду (`SessionPlayer` рисует `technique`/`tempo`/`restSeconds`, холд — через `notes`), день недели публикуется метаданными `dayOfWeek` (даты — сознательно нет, см. P2-5), «0 кг» подписан как «свой вес», квота хранилища больше не даёт ложного «Сохранено», Стронг+ТА сохраняется в библиотеку настоящим `UserProgram`, undo привязан к id программы.
 
 | Приоритет | Что | Почему не сейчас |
 | --- | --- | --- |
@@ -254,15 +262,17 @@
 ```
 npm run type-check          → exit 0
 npm run verify:apk-design   → OK: all APK design markers in place
-vitest run <32 файла ручного планировщика> → Test Files 32 passed (32) · Tests 329 passed (329)
+vitest run <33 файла ручного планировщика> → Test Files 33 passed (33) · Tests 346 passed (346)
 ```
 
-Новые тесты: `program-store-superset` (4), `program-block-ops` (17, включая 5 на копию дня в другую неделю),
+Новые тесты: `program-store-superset` (4), `program-block-ops` (18: 5 на копию дня + 1 на независимые метаданные),
 `program-meta-sync` (13), `program-undo-history` (10), `manual-export-ics` (10),
 `exercise-rotation-alternatives` (6), `program-runtime` (27), `program-store-cap` (4, включая `reason: invalid` без записи),
 `program-editor-logic` (31: 6 на RIR-волну + 3 на копию дня custom ПЛ),
-`planner-new-features` (6 UI: копия дня в неделю и RIR-волна в ББ), `manual-constructor-ui` (+1 UI: копия дня custom ПЛ),
-`set-editor-weight-mode` (3), `useProgramUndo` на реальном хуке (4, включая дедуп Ctrl+Z на два инстанса),
+`planner-new-features` (11 UI: копия дня, RIR-волна, undo обеих операций, пустой старт RIR, 2 статических APK-лока),
+`manual-constructor-ui` (+1 UI: копия дня custom ПЛ и `schedule`), `set-editor-weight-mode` (3),
+`useProgramUndo` (5: дедуп Ctrl+Z на два инстанса + история не переходит между программами),
+`editor-popup` (10: попап-выбор после добавления `role="listbox"/"option"`),
 `strength-sport-load-edit` (12, обновлён под `trySaveUserProgram`),
 `strength-sport-user-program` (8: `isUserProgramShape` === true, `validateProgram` без error, реальное сохранение),
 `combat-pro3-wave2` (+1: тост отказа различает `invalid`/`storage`).

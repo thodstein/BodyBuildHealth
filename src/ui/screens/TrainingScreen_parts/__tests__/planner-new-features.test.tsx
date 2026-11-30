@@ -6,10 +6,15 @@
  * Чистая логика покрыта в program-block-ops / program-editor-logic; здесь —
  * связка UI → колбэк, чтобы кнопка не оказалась «декоративной».
  */
-import { describe, expect, it, vi } from 'vitest';
-import { fireEvent, render } from '@testing-library/react';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { useState } from 'react';
+import { readFileSync } from 'node:fs';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { RirWaveControl, SessionList } from '../ProgramEditorComponents';
-import type { UserSession, UserWeek } from '../../../../engines/user-program/user-program.types';
+import { useProgramUndo } from '../hooks/useProgramUndo';
+import { copySessionToWeek } from '../program-block-ops';
+import { applyRirWave } from '../program-editor-logic';
+import type { UserProgram, UserSession, UserWeek } from '../../../../engines/user-program/user-program.types';
 
 function session(id: string, name: string): UserSession {
   return {
@@ -97,7 +102,14 @@ describe('RirWaveControl — массовая волна RIR', () => {
     expect(getByTestId('rir-wave-panel')).toBeTruthy();
 
     fireEvent.change(getByLabelText('Стартовый RIR'), { target: { value: '4' } });
-    fireEvent.change(getByLabelText('Шаг RIR за неделю'), { target: { value: '-1' } });
+    // Шаг −1 по умолчанию; смена через попап (нативный <select> в APK запрещён).
+    fireEvent.click(getByLabelText('Шаг RIR за неделю'));
+    fireEvent.click(screen.getByRole('option', { name: '0' }));
+    expect(getByTestId('rir-wave-panel').textContent).toContain('Н1: RIR 4');
+    expect(getByTestId('rir-wave-panel').textContent).toContain('Н2: RIR 4');
+
+    fireEvent.click(getByLabelText('Шаг RIR за неделю'));
+    fireEvent.click(screen.getByRole('option', { name: '−1' }));
 
     expect(getByTestId('rir-wave-panel').textContent).toContain('Н1: RIR 4');
     expect(getByTestId('rir-wave-panel').textContent).toContain('Н2: RIR 3');
@@ -112,7 +124,7 @@ describe('RirWaveControl — массовая волна RIR', () => {
     expect(out[2].sessions[0].blocks[0].sets[0].rir).toBe(3); // делод пропущен
   });
 
-  it('снятый чекбокс «не трогать делод» включает делод в волну', () => {
+  it('снятый переключатель «не трогать делод» включает делод в волну', () => {
     const onApply = vi.fn();
     const weeks = [week(1, 2), week(2, 2, true)];
 
@@ -132,5 +144,146 @@ describe('RirWaveControl — массовая волна RIR', () => {
     fireEvent.click(getByLabelText('RIR-волна по неделям'));
     const apply = getByLabelText('Применить RIR-волну') as HTMLButtonElement;
     expect(apply.disabled).toBe(true);
+  });
+
+  it('очистка стартового RIR не превращается в 0 (backspace на телефоне)', () => {
+    const { getByLabelText, getByTestId } = render(<RirWaveControl weeks={[week(1, 2)]} onApply={() => undefined} />);
+
+    fireEvent.click(getByLabelText('RIR-волна по неделям'));
+    fireEvent.change(getByLabelText('Стартовый RIR'), { target: { value: '' } });
+
+    expect(getByTestId('rir-wave-panel').textContent).toContain('Н1: RIR 3');
+  });
+});
+
+function programFixture(): UserProgram {
+  const mkWeek = (n: number): UserWeek => ({
+    week: n,
+    phase: 'accumulation',
+    deload: false,
+    sessions: [
+      {
+        id: 's' + n,
+        name: 'День ' + n,
+        focus: '',
+        blocks: [
+          {
+            id: 'b' + n,
+            type: 'compound',
+            exerciseName: 'Жим лёжа',
+            muscle: 'chest',
+            role: 'primary',
+            sets: [{ reps: 8, rir: 2, weight: 100 }],
+          },
+        ],
+      },
+    ],
+  });
+  return {
+    meta: {
+      id: 'undo_prog',
+      title: 'Undo',
+      author: '',
+      goal: 'hypertrophy',
+      level: 'intermediate',
+      daysPerWeek: 1,
+      weeks: 2,
+      direction: 'bb',
+      createdAt: '',
+      updatedAt: '',
+      source: 'custom',
+    },
+    bb: {
+      direction: 'bb',
+      microcycleTemplate: { daySlots: [] },
+      weeks: [mkWeek(1), mkWeek(2)],
+      volumeBudget: {},
+      progression: { loadStrategy: 'double_progression', deloadProtocol: 'pump', intensityTechniques: ['none'] },
+      constraints: { equipment: [] },
+    },
+  };
+}
+
+/** Мини-интеграция: onChangeWithUndo-подобный путь (pushSnapshot + set) и ↩. */
+function UndoHarness({ transform }: { transform: (p: UserProgram) => UserProgram }) {
+  const [program, setProgram] = useState<UserProgram>(programFixture);
+  const { pushSnapshot, undo } = useProgramUndo(program, (next) => {
+    if (next) setProgram(next);
+  });
+  return (
+    <div>
+      <span data-testid="w2">{program.bb?.weeks[1]?.sessions.length ?? 0}</span>
+      <span data-testid="rir0">{String(program.bb?.weeks[0]?.sessions[0]?.blocks[0]?.sets[0]?.rir ?? '')}</span>
+      <button
+        onClick={() => {
+          const next = transform(program);
+          pushSnapshot(next);
+          setProgram(next);
+        }}
+      >
+        edit
+      </button>
+      <button onClick={() => undo()}>undo</button>
+    </div>
+  );
+}
+
+describe('undo после новых операций', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('копия дня → undo возвращает исходное число дней', () => {
+    const transform = (p: UserProgram): UserProgram => ({
+      ...p,
+      bb: { ...p.bb!, weeks: copySessionToWeek(p.bb!.weeks, 0, 0, 1) },
+    });
+    const { getByText, getByTestId } = render(<UndoHarness transform={transform} />);
+
+    fireEvent.click(getByText('edit'));
+    expect(getByTestId('w2').textContent).toBe('2');
+
+    fireEvent.click(getByText('undo'));
+    expect(getByTestId('w2').textContent).toBe('1');
+  });
+
+  it('RIR-волна → undo возвращает прежние RIR', () => {
+    const transform = (p: UserProgram): UserProgram => ({
+      ...p,
+      bb: { ...p.bb!, weeks: applyRirWave(p.bb!.weeks, { startRir: 4, step: -1 }) },
+    });
+    const { getByText, getByTestId } = render(<UndoHarness transform={transform} />);
+
+    fireEvent.click(getByText('edit'));
+    expect(getByTestId('rir0').textContent).toBe('4');
+
+    fireEvent.click(getByText('undo'));
+    expect(getByTestId('rir0').textContent).toBe('2');
+  });
+});
+
+describe('APK-safe контролы (без нативных select/checkbox)', () => {
+  const src = readFileSync('src/ui/screens/TrainingScreen_parts/ProgramEditorComponents.tsx', 'utf8');
+
+  it('RIR-волна: EditorPopupSelect + кнопка-переключатель', () => {
+    const start = src.indexOf('export const RirWaveControl');
+    expect(start).toBeGreaterThan(-1);
+    const block = src.slice(start, src.indexOf('const BBEditor', start));
+
+    expect(block).toContain('<EditorPopupSelect');
+    expect(block).toContain('aria-pressed={skipDeload}');
+    expect(block).not.toMatch(/<select[\s>]/);
+    expect(block).not.toMatch(/type="checkbox"/);
+  });
+
+  it('копия дня custom ПЛ: EditorPopupSelect, без нативного select', () => {
+    const at = src.indexOf('ariaLabel={`Копировать день');
+    expect(at).toBeGreaterThan(-1);
+    const tagAt = src.lastIndexOf('<EditorPopupSelect', at);
+    expect(tagAt).toBeGreaterThan(-1);
+    const block = src.slice(tagAt, tagAt + 1200);
+
+    expect(block).toContain('<EditorPopupSelect');
+    expect(block).not.toMatch(/<select[\s>]/);
   });
 });

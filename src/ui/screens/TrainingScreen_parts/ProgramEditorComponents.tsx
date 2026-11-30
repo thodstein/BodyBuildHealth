@@ -600,18 +600,24 @@ export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: User
   onApply,
 }) => {
   const [open, setOpen] = useState(false);
-  const [startRir, setStartRir] = useState(3);
+  // Строка, а не число: очистка поля (backspace) не должна мгновенно давать RIR 0.
+  // Валидное значение считаем при предпросмотре/применении, на blur — нормализуем.
+  const [startRir, setStartRir] = useState('3');
   const [step, setStep] = useState(-1);
   const [skipDeload, setSkipDeload] = useState(true);
+
+  const startNumber = Number(startRir);
+  const startValue =
+    startRir.trim() !== '' && Number.isFinite(startNumber) ? Math.max(0, Math.min(5, Math.round(startNumber))) : 3;
 
   const preview = weeks.map((week, index) =>
     skipDeload && week.deload
       ? `Н${week.week}: делод — пропуск`
-      : `Н${week.week}: RIR ${rirForWeekIndex(startRir, step, index)}`,
+      : `Н${week.week}: RIR ${rirForWeekIndex(startValue, step, index)}`,
   );
 
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+    <div className="editor-rir-wave" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
       <button
         type="button"
         aria-expanded={open}
@@ -645,41 +651,49 @@ export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: User
                 value={startRir}
                 aria-label="Стартовый RIR"
                 inputMode="numeric"
-                onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) setStartRir(Math.max(0, Math.min(5, Math.round(v))));
-                }}
+                onChange={(e) => setStartRir(e.target.value)}
+                onBlur={() => setStartRir(String(startValue))}
                 style={{ ...IN, width: 56, minHeight: 36, textAlign: 'center', padding: '4px 6px' }}
               />
             </label>
-            <label style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: DIM }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 10, color: DIM }}>
               Шаг за неделю
-              <select
-                value={step}
-                aria-label="Шаг RIR за неделю"
-                onChange={(e) => setStep(Number(e.target.value))}
-                style={{ ...IN, minHeight: 36, padding: '4px 6px', fontSize: 11 }}
-              >
-                <option value={-1}>−1</option>
-                <option value={0}>0</option>
-                <option value={1}>+1</option>
-              </select>
-            </label>
-            <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 10, color: DIM, minHeight: 36 }}>
-              <input
-                type="checkbox"
-                checked={skipDeload}
-                aria-label="Не менять RIR в делод-неделях"
-                onChange={(e) => setSkipDeload(e.target.checked)}
+              <EditorPopupSelect
+                value={String(step)}
+                options={[
+                  { id: '-1', label: '−1' },
+                  { id: '0', label: '0' },
+                  { id: '1', label: '+1' },
+                ]}
+                onChange={(v) => setStep(Number(v))}
+                ariaLabel="Шаг RIR за неделю"
+                title="Шаг RIR за неделю"
+                buttonStyle={{ minHeight: 36, padding: '4px 10px', fontSize: 11 }}
               />
-              не трогать делод
-            </label>
+            </div>
+            <button
+              type="button"
+              aria-pressed={skipDeload}
+              aria-label="Не менять RIR в делод-неделях"
+              onClick={() => setSkipDeload(!skipDeload)}
+              style={{
+                ...BTN_GHOST,
+                minHeight: 36,
+                fontSize: 10,
+                padding: '4px 10px',
+                borderColor: skipDeload ? 'rgba(167,139,250,0.45)' : undefined,
+                color: skipDeload ? '#a78bfa' : undefined,
+              }}
+            >
+              {skipDeload ? '✓' : '○'} не трогать делод
+            </button>
           </div>
           <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, marginTop: 8 }}>
             {preview.length > 0 ? preview.join(' · ') : 'Нет недель — сначала добавьте неделю'}
           </div>
           <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
-            Меняется только RIR рабочих подходов; вес, повторы, темп и отдых остаются.
+            Меняется только RIR рабочих подходов; вес, повторы, темп и отдых остаются.{' '}
+            {skipDeload ? 'Делод занимает шаг волны — его RIR не меняется.' : 'Делод тоже получает RIR своей недели.'}
           </div>
           <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
             <button
@@ -687,7 +701,7 @@ export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: User
               aria-label="Применить RIR-волну"
               disabled={weeks.length === 0}
               onClick={() => {
-                onApply(applyRirWave(weeks, { startRir, step, skipDeload }));
+                onApply(applyRirWave(weeks, { startRir: startValue, step, skipDeload }));
                 setOpen(false);
               }}
               style={{
@@ -5741,7 +5755,9 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
       schedule: weeks.flatMap((w, wwi) =>
         w.days.map((d, dayIndex) => ({
           sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + dayIndex,
-          dayOfWeek: d.dayOfWeek ?? dayIndex,
+          // Тот же fallback, что у DayOfWeekPicker и firstFreeTrainingDay: иначе
+          // legacy-день без dayOfWeek получает в schedule день 1, а в UI — Ср.
+          dayOfWeek: d.dayOfWeek ?? trainingDayForIndex(dayIndex),
         })),
       ),
     });
@@ -6361,27 +6377,24 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                         }
                         ariaLabel={`День недели ${d.name}`}
                       />
-                      <select
-                        aria-label={`Копировать день ${d.name} в другую неделю`}
+                      <EditorPopupSelect
                         value=""
-                        disabled={weeks.length < 2 || !weeks.some((w, oi) => oi !== wi && w.days.length < 7)}
-                        onChange={(e) => {
-                          const toWi = Number(e.target.value);
-                          if (e.target.value !== '' && Number.isInteger(toWi)) copyDayToWeek(wi, di, toWi);
+                        options={[
+                          { id: '', label: '⇥ в неделю…' },
+                          ...weeks
+                            .map((other, oi) => ({ other, oi }))
+                            .filter(({ other, oi }) => oi !== wi && other.days.length < 7)
+                            .map(({ other, oi }) => ({ id: String(oi), label: `Н${other.week}` })),
+                        ]}
+                        onChange={(v) => {
+                          if (v !== '') copyDayToWeek(wi, di, Number(v));
                         }}
-                        style={{ ...IN, width: 'auto', minHeight: 44, padding: '4px 6px', fontSize: 10 }}
+                        ariaLabel={`Копировать день ${d.name} в другую неделю`}
                         title="Копировать день в другую неделю"
-                      >
-                        <option value="">⇥ в неделю…</option>
-                        {weeks.map((other, oi) =>
-                          oi === wi ? null : (
-                            <option key={oi} value={oi} disabled={other.days.length >= 7}>
-                              Н{other.week}
-                              {other.days.length >= 7 ? ' (7 дней)' : ''}
-                            </option>
-                          ),
-                        )}
-                      </select>
+                        placeholder="⇥ в неделю…"
+                        disabled={weeks.every((other, oi) => oi === wi || other.days.length >= 7)}
+                        buttonStyle={{ minHeight: 44, padding: '4px 8px', fontSize: 10 }}
+                      />
                       <span style={{ fontSize: 10, color: DIM }}>
                         {d.exercises.length} упр. · {TRAINING_DAY_NAMES[d.dayOfWeek ?? di % 7]}
                       </span>

@@ -31,6 +31,11 @@ export function cloneBlocksWithNewIds(blocks: UserBlock[]): UserBlock[] {
       ...block,
       id: idMap.get(block.id)!,
       sets: cloneSets(block.sets),
+      // Массивы/объекты метаданных тоже не разделяем с оригиналом: иначе правка
+      // копии (например, разминки) незаметно меняет исходный блок.
+      ...(block.warmupSets ? { warmupSets: block.warmupSets.map((warmup) => ({ ...warmup })) } : {}),
+      ...(block.repsRange ? { repsRange: [...block.repsRange] as [number, number] } : {}),
+      ...(block.armMetadata ? { armMetadata: { ...block.armMetadata } } : {}),
     };
     const partnerId = block.supersetWith ? idMap.get(block.supersetWith) : undefined;
     if (partnerId) {
@@ -73,9 +78,15 @@ export function copySessionToWeek(
   if (fromWeekIdx === toWeekIdx) return weeks;
   const source = weeks[fromWeekIdx]?.sessions?.[sessionIdx];
   const target = weeks[toWeekIdx];
-  if (!source || !target || target.sessions.length >= MAX_SESSIONS_PER_WEEK) return weeks;
-  const copy = cloneSessionDeep(source, { dayOfWeek: firstFreeTrainingDay(target.sessions) });
-  return weeks.map((week, index) => (index === toWeekIdx ? { ...week, sessions: [...week.sessions, copy] } : week));
+  const targetSessions = target?.sessions ?? [];
+  if (!source || !target || targetSessions.length >= MAX_SESSIONS_PER_WEEK) return weeks;
+  const copy = cloneSessionDeep(source, {
+    dayOfWeek: firstFreeTrainingDay(targetSessions),
+    name: `${source.name} (копия)`,
+  });
+  return weeks.map((week, index) =>
+    index === toWeekIdx ? { ...week, sessions: [...(week.sessions ?? []), copy] } : week,
+  );
 }
 
 /** Масштабирование веса с округлением до блина 2.5 кг. 0/undefined не трогаем. */

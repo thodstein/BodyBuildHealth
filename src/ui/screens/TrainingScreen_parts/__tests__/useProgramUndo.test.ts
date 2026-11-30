@@ -7,10 +7,9 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
-import { useProgramUndo } from '../hooks/useProgramUndo';
+import { useProgramUndo, historyKeyFor } from '../hooks/useProgramUndo';
 import { createBlank } from '../../../../engines/user-program/program-store';
 import type { UserProgram } from '../../../../engines/user-program/user-program.types';
-import { UNDO_HISTORY_KEY } from '../hooks/program-undo-history';
 
 function withTitle(base: UserProgram, title: string): UserProgram {
   return { ...base, meta: { ...base.meta, title } };
@@ -40,7 +39,7 @@ describe('useProgramUndo (хук)', () => {
     act(() => result.current.pushSnapshot(p1));
     act(() => result.current.pushSnapshot(p1));
 
-    const history = JSON.parse(localStorage.getItem(UNDO_HISTORY_KEY) || '{"past":[],"future":[]}');
+    const history = JSON.parse(localStorage.getItem(historyKeyFor(current)) || '{"past":[],"future":[]}');
     expect(history.past).toHaveLength(1);
 
     // Один Ctrl+Z возвращает P0, а не «P0 ещё раз».
@@ -126,16 +125,44 @@ describe('useProgramUndo (хук)', () => {
     const p2 = withTitle(second, 'P2');
     act(() => hookTwo.result.current.pushSnapshot(p2));
 
-    const before = JSON.parse(localStorage.getItem(UNDO_HISTORY_KEY) || '{"past":[],"future":[]}');
+    const before = JSON.parse(localStorage.getItem(historyKeyFor(first)) || '{"past":[],"future":[]}');
     expect(before.past).toHaveLength(2);
 
     act(() => {
       window.dispatchEvent(new KeyboardEvent('keydown', { key: 'z', ctrlKey: true, bubbles: true }));
     });
 
-    const afterUndo = JSON.parse(localStorage.getItem(UNDO_HISTORY_KEY) || '{"past":[],"future":[]}');
+    const afterUndo = JSON.parse(localStorage.getItem(historyKeyFor(first)) || '{"past":[],"future":[]}');
     // Без WeakSet оба слушателя отменили бы по шагу и past опустел.
     expect(afterUndo.past).toHaveLength(1);
     expect(afterUndo.future).toHaveLength(1);
+  });
+
+  it('история не переходит между программами: undo не подменяет открытую', () => {
+    const programA = withTitle(current, 'A');
+    const programB = withTitle(createBlank('bb'), 'B');
+    expect(programA.meta.id).not.toBe(programB.meta.id);
+
+    let shown: UserProgram = programA;
+    const { result, rerender } = renderHook(
+      ({ p }) =>
+        useProgramUndo(p, (next) => {
+          if (next) shown = next;
+        }),
+      {
+        initialProps: { p: programA },
+      },
+    );
+
+    const a1 = withTitle(programA, 'A1');
+    act(() => result.current.pushSnapshot(a1));
+
+    // Пользователь закрыл A и открыл B: его история пуста.
+    shown = programB;
+    rerender({ p: programB });
+    act(() => result.current.undo());
+
+    expect(shown.meta.title).toBe('B');
+    expect(shown.meta.id).toBe(programB.meta.id);
   });
 });

@@ -6640,6 +6640,12 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
     min-height: 44px !important;
     font-size: 12px !important;
   }
+  /* RIR-волна: триггер, закрытие, старт/шаг, «Применить»/«Отмена» — тач-цели. */
+  .manual-constructor--editor .editor-rir-wave button,
+  .manual-constructor--editor .editor-rir-wave input {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
 }
 
 /* Строка подхода на телефоне: сетка с явными местами и подписями вместо

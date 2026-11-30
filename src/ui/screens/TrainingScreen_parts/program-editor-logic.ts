@@ -78,16 +78,18 @@ export function copyPlDayToWeek(weeks: PLWeek[], fromWeekIdx: number, dayIdx: nu
   if (fromWeekIdx === toWeekIdx) return weeks;
   const source = weeks[fromWeekIdx]?.days?.[dayIdx];
   const target = weeks[toWeekIdx];
-  if (!source || !target || target.days.length >= 7) return weeks;
+  const targetDays = target?.days ?? [];
+  if (!source || !target || targetDays.length >= 7) return weeks;
   const copy: PLDay = {
     ...source,
-    dayOfWeek: firstFreeTrainingDay(target.days),
-    exercises: source.exercises.map((exercise) => ({
+    name: `${source.name} (копия)`,
+    dayOfWeek: firstFreeTrainingDay(targetDays),
+    exercises: (source.exercises ?? []).map((exercise) => ({
       ...exercise,
       sets: (exercise.sets ?? []).map((set) => ({ ...set })),
     })),
   };
-  return weeks.map((week, index) => (index === toWeekIdx ? { ...week, days: [...week.days, copy] } : week));
+  return weeks.map((week, index) => (index === toWeekIdx ? { ...week, days: [...(week.days ?? []), copy] } : week));
 }
 
 /** Resize a week's session list without replacing existing user content. */

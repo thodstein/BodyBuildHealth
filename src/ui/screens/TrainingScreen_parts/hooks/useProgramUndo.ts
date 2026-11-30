@@ -8,7 +8,13 @@
  */
 import { useCallback, useEffect, useRef } from 'react';
 import type { UserProgram } from '../../../../engines/user-program/user-program.types';
-import { type HistoryStorage, pushSnapshot as pushHistorySnapshot, redoStep, undoStep } from './program-undo-history';
+import {
+  type HistoryStorage,
+  pushSnapshot as pushHistorySnapshot,
+  redoStep,
+  undoStep,
+  UNDO_HISTORY_KEY,
+} from './program-undo-history';
 
 const NOOP_STORAGE: HistoryStorage = {
   getItem: () => null,
@@ -32,6 +38,11 @@ function resolveStorage(): HistoryStorage {
  */
 const handledKeyEvents = new WeakSet<KeyboardEvent>();
 
+/** Ключ истории привязан к программе: undo одного черновика не подменяет другой. */
+export function historyKeyFor(program: UserProgram): string {
+  return `${UNDO_HISTORY_KEY}:${program.meta.id}`;
+}
+
 /**
  * @param current — текущая программа (для snapshot перед изменением)
  * @param setCurrent — функция установки новой программы (setEditing)
@@ -45,7 +56,7 @@ export function useProgramUndo(current: UserProgram | null, setCurrent: (p: User
     const cur = currentRef.current;
     if (!cur) return;
     try {
-      pushHistorySnapshot(resolveStorage(), JSON.stringify(cur), JSON.stringify(next));
+      pushHistorySnapshot(resolveStorage(), JSON.stringify(cur), JSON.stringify(next), historyKeyFor(cur));
     } catch {
       /* ignore */
     }
@@ -55,7 +66,7 @@ export function useProgramUndo(current: UserProgram | null, setCurrent: (p: User
     const cur = currentRef.current;
     if (!cur) return;
     try {
-      const previous = undoStep(resolveStorage(), JSON.stringify(cur));
+      const previous = undoStep(resolveStorage(), JSON.stringify(cur), historyKeyFor(cur));
       if (previous === null) return;
       try {
         setCurrent(JSON.parse(previous));
@@ -71,7 +82,7 @@ export function useProgramUndo(current: UserProgram | null, setCurrent: (p: User
     const cur = currentRef.current;
     if (!cur) return;
     try {
-      const next = redoStep(resolveStorage(), JSON.stringify(cur));
+      const next = redoStep(resolveStorage(), JSON.stringify(cur), historyKeyFor(cur));
       if (next === null) return;
       try {
         setCurrent(JSON.parse(next));

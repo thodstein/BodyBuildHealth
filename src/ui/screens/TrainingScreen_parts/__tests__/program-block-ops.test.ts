@@ -283,6 +283,7 @@ describe('copySessionToWeek', () => {
     expect(out[1].sessions).toHaveLength(2);
     const copy = out[1].sessions[1];
     expect(copy.id).not.toBe('ses_a');
+    expect(copy.name).toBe('День 1 (копия)');
     expect(copy.blocks[0].id).not.toBe('blk_a');
     // Первый свободный день целевой недели: 0 занят → 2 (канон Пн→Ср→Пт…).
     expect(copy.dayOfWeek).toBe(2);
@@ -326,5 +327,24 @@ describe('copySessionToWeek', () => {
     const weeks = [week(1, [makeSession()]), week(2, full)];
 
     expect(copySessionToWeek(weeks, 0, 0, 1)).toBe(weeks);
+  });
+});
+
+describe('cloneBlocksWithNewIds — независимые метаданные', () => {
+  it('warmupSets/repsRange/armMetadata копируются, а не разделяются с оригиналом', () => {
+    const block = makeBlock('a', {
+      warmupSets: [{ load: 60, reps: 10 }],
+      repsRange: [6, 8],
+      armMetadata: { angleClass: 'incline' },
+    });
+
+    const [copy] = cloneBlocksWithNewIds([block]);
+
+    expect(copy.warmupSets).not.toBe(block.warmupSets);
+    expect(copy.warmupSets?.[0]).not.toBe(block.warmupSets?.[0]);
+    expect(copy.repsRange).not.toBe(block.repsRange);
+    expect(copy.repsRange).toEqual([6, 8]);
+    expect(copy.armMetadata).not.toBe(block.armMetadata);
+    expect(copy.armMetadata).toEqual({ angleClass: 'incline' });
   });
 });

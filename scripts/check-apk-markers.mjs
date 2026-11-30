@@ -1139,6 +1139,8 @@ mustContain('src/styles-native.css', 'object-fit: contain', 'home hero contain')
     '.manual-constructor--editor .editor-session-actions > button',
     '.manual-constructor--editor .editor-week-actions > button',
     '.manual-constructor--editor .editor-undo-btn',
+    '.manual-constructor--editor .editor-copy-week-btn',
+    '.manual-constructor--editor .editor-rir-wave button',
     ".manual-constructor--editor .editor-exercise-card button[aria-label='Удалить упражнение']",
   ]) {
     const at = manualCss.findIndex((l) => l.trim().startsWith(anchor) && /[,\{]$/.test(l.trim()));

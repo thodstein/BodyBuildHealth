@@ -384,12 +384,15 @@ describe('ПЛ-редактор: хуки §106 (custom-путь, 2 недели
       </ConfirmDialogProvider>,
     );
     fireEvent.click(screen.getByRole('button', { name: /Неделя 1/ }));
-    fireEvent.change(getByLabelText('Копировать день День 1 в другую неделю'), { target: { value: '1' } });
+    fireEvent.click(getByLabelText('Копировать день День 1 в другую неделю'));
+    fireEvent.click(screen.getByRole('option', { name: 'Н2' }));
 
     expect(captured?.customWeeks?.[1]?.days).toHaveLength(2);
-    expect(captured.customWeeks[1].days[1].name).toBe('День 1');
-    // Расписание плоское: 1 день в Н1 + 2 дня в Н2.
-    expect(captured.schedule).toHaveLength(3);
+    expect(captured.customWeeks[1].days[1].name).toBe('День 1 (копия)');
+    // Расписание плоское: 1 день в Н1 + 2 дня в Н2; fallback дня недели —
+    // тот же, что у DayOfWeekPicker (0,2,4,…), а не «индекс дня».
+    expect(captured.schedule.map((s: any) => s.sessionIdx)).toEqual([0, 1, 2]);
+    expect(captured.schedule.map((s: any) => s.dayOfWeek)).toEqual([0, 0, 2]);
   });
 });
 
