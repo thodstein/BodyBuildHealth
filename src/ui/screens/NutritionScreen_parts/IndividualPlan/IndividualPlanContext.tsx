@@ -4619,6 +4619,8 @@ const [generated, setGenerated] = useState<boolean>(() => {
         : isWorkDayForIndex(dayIdx || 0, { enabled: true, scheduleType: workScheduleType, workDays, dowBase: 0 });
       const isW = workFood === 'portable' && isWork;
       return {
+        // FIX button-audit: портируемый ребаланс тоже обязан уважать ограничения пользователя.
+        excludedIds: _excludedIdsRef.current,
         portableMode: workFood === 'portable',
         isWorkDay: isW,
         workStartMin: pws[0] * 60 + (pws[1] || 0),
