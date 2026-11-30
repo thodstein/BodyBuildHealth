@@ -6,6 +6,8 @@
 import React, { useState, useEffect } from 'react';
 import { getStorageInfo } from '../diary-storage-v2';
 import { localIsoDate } from '../../../../core/local-date';
+// FIX button-audit: <a download> в Capacitor WebView файл не пишет — бэкап через apk-share.
+import { saveTextFileApk } from '../../../../core/apk-share';
 
 interface StorageErrorBannerProps {
   error: string | null;
@@ -33,6 +35,8 @@ export const StorageErrorBanner: React.FC<StorageErrorBannerProps> = ({
   const isValidationError = error.includes('валид') || error.includes('valid');
 
   const handleExportAndClear = () => {
+    // FIX button-audit: <a download> в Capacitor WebView файл не пишет — используем apk-share.
+    // (сам вызов ниже оставлен как web-fallback внутри хелпера)
     // FIX button-audit: без onExport кнопка молча ничего не делала — без экспорта
     // оставляем только реальное действие (очистку старых записей).
     if (!onExport) {
@@ -48,15 +52,7 @@ export const StorageErrorBanner: React.FC<StorageErrorBannerProps> = ({
       return;
     }
     try {
-      const blob = new Blob([json], { type: 'application/json' });
-      if (typeof URL.createObjectURL === 'function') {
-        const url = URL.createObjectURL(blob);
-        const a = document.createElement('a');
-        a.href = url;
-        a.download = `diary_backup_${localIsoDate()}.json`;
-        a.click();
-        URL.revokeObjectURL?.(url);
-      }
+      void saveTextFileApk('diary_backup_' + localIsoDate() + '.json', json, 'application/json;charset=utf-8');
     } catch {
       return;
     }

@@ -6259,6 +6259,21 @@ const [generated, setGenerated] = useState<boolean>(() => {
           const baseGoalP = Math.max(80, _ovP ?? (effectiveP || weight * 2 || 160));
           const baseGoalF = Math.max(30, _ovF ?? (effectiveF || weight * 0.8 || 70));
           const baseGoalC = Math.max(50, _ovC ?? (effectiveC || weight * 3.5 || 300));
+          // FIX button-audit: движок поднимает цели до физиологических минимумов (1200 ккал /
+          // 80 Б / 30 Ж / 50 У), а плитки показывают введённые числа — пользователь видел одно,
+          // готовилось другое. Теперь расхождение явно названо в заметках дня.
+          const _floorNotes: string[] = [];
+          {
+            const _inKcal = _ovKcal ?? (kbjuMode === 'manual' ? manualKcal : null) ?? effectiveKcal;
+            const _inP = _ovP ?? (kbjuMode === 'manual' ? manualP : null) ?? effectiveP;
+            const _inF = _ovF ?? (kbjuMode === 'manual' ? manualF : null) ?? effectiveF;
+            const _inC = _ovC ?? (kbjuMode === 'manual' ? manualC : null) ?? effectiveC;
+            if (typeof _inKcal === 'number' && _inKcal > 0 && _inKcal < 1200)
+              _floorNotes.push('ккал ' + Math.round(_inKcal) + ' → 1200 (минимум)');
+            if (typeof _inP === 'number' && _inP > 0 && _inP < 80) _floorNotes.push('белок ' + Math.round(_inP) + ' → 80 г (минимум)');
+            if (typeof _inF === 'number' && _inF > 0 && _inF < 30) _floorNotes.push('жиры ' + Math.round(_inF) + ' → 30 г (минимум)');
+            if (typeof _inC === 'number' && _inC > 0 && _inC < 50) _floorNotes.push('углеводы ' + Math.round(_inC) + ' → 50 г (минимум)');
+          }
           // Эпик 5: rolling-компенсация считается ВНУТРИ buildOneDay по дате каждого дня
           // (день N компенсирует факт дня N−1) — см. ниже.
           // Smart 7-day variety: rolling window of food IDs from the last 2 built days.
@@ -6399,6 +6414,10 @@ const [generated, setGenerated] = useState<boolean>(() => {
             // Приоритет источников: единый план (goals.bbContestPrepPlan, покрывает и подготовку)
             // → legacy конфиг (goals.bbPeakConfig, только пик-неделя).
             const _specialNotes: string[] = [];
+            // Полы целей из настроек (см. _floorNotes выше) — показываем честно.
+            if (typeof _floorNotes !== 'undefined' && _floorNotes.length > 0) {
+              _specialNotes.push('⚖️ Цели подняты до минимумов движка: ' + _floorNotes.join(', ') + '.');
+            }
             const _specialMealOverrides: {
               targetLabel: string;
               kind: 'cheat' | 'refeed' | 'fast' | 'custom';
