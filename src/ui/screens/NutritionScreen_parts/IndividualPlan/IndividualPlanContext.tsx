@@ -4070,7 +4070,7 @@ const [generated, setGenerated] = useState<boolean>(() => {
       p: effectiveP > 0 ? effectiveP : pre.p,
       f: effectiveF > 0 ? effectiveF : pre.f,
       c: effectiveC > 0 ? effectiveC : pre.c,
-    });
+    }, { excludedIds: _excludedIdsRef.current });
     return { ok: true, meals: rb.meals as any[], notes: rb.notes };
   };
 
@@ -4106,7 +4106,7 @@ const [generated, setGenerated] = useState<boolean>(() => {
         p: effectiveP > 0 ? effectiveP : pre.p,
         f: effectiveF > 0 ? effectiveF : pre.f,
         c: effectiveC > 0 ? effectiveC : pre.c,
-      });
+      }, { excludedIds: _excludedIdsRef.current });
       const notes = [
         `♻️ Приём «${removed.label || 'Приём'}» (${Math.round(removed.totals?.kcal || 0)} ккал) пропущен — день пересобран`,
         ...rb.notes,
@@ -6023,6 +6023,9 @@ const [generated, setGenerated] = useState<boolean>(() => {
   };
   // Водный таймлайн вынесен в planner-water-timeline.ts (объём = цель, тайминги от сна/тренировки).
 
+  // FIX button-audit: набор исключений последней генерации. Ребаланс после ручных правок
+  // («пропустить приём», замена рецептом) раньше шёл БЕЗ него — аллерген мог вернуться в тарелку.
+  const _excludedIdsRef = useRef<Set<string>>(new Set());
   // ─── Generate Plan ───
   const generatePlan = async (
     days: 1 | 3 | 7,
@@ -6089,6 +6092,7 @@ const [generated, setGenerated] = useState<boolean>(() => {
           // FIX button-audit: «Веган»/«Пескетарианец» из профиля теперь реально исключают
           // мясо/рыбу/молочку (раньше генерация знала только 'vegetarian').
           for (const fid of resolveDietTypeExclusions(FOOD_DB as any, dietPrefs || [])) excludedIds.add(fid);
+          _excludedIdsRef.current = excludedIds;
           try {
             setAllergenExcludedCount(countExcludedByAllergens(FOOD_DB, allergens || []));
           } catch {}
