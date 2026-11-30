@@ -1138,3 +1138,63 @@ describe('виджет: старая живая сессия истекает', 
     expect(collectTraining().live).toBe(false);
   });
 });
+
+describe('виджет: расписание плана важнее графика профиля', () => {
+  const exercise = (name: string) => ({
+    name,
+    targetSets: [{ weight: 50, reps: 5, rir: 2 }],
+  });
+
+  beforeEach(() => {
+    localStorage.clear();
+  });
+
+  it('4-дневный план при 3-дневном профиле: суббота — 4-й день, а не потеряна', () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { training: { daysPerWeek: 3 } } }));
+    localStorage.setItem(
+      'he_pl_runtime',
+      JSON.stringify({
+        startDate: '2026-11-23',
+        days: [
+          { label: 'Пн', dayOfWeek: 0, exercises: [exercise('A')] },
+          { label: 'Ср', dayOfWeek: 2, exercises: [exercise('B')] },
+          { label: 'Пт', dayOfWeek: 4, exercises: [exercise('C')] },
+          { label: 'Сб', dayOfWeek: 5, exercises: [exercise('D')] },
+        ],
+      }),
+    );
+
+    const sat = resolveWorkoutPlan('2026-11-28');
+    expect(sat?.label).toBe('Сб');
+    expect(sat?.dayIndex).toBe(3);
+    // Вторник — отдых: показывается следующий день плана (Ср).
+    expect(resolveWorkoutPlan('2026-11-24')?.label).toBe('Ср');
+
+    // Календарь виджета на той же неделе: суббота не потеряна.
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 23, 12, 0, 0));
+    const training = collectCalendar().items.filter((item) => item.kind === 'training');
+    expect(training.some((item) => item.date === '2026-11-28')).toBe(true);
+  });
+
+  it('пустой слот (exercises: []) не становится тренировкой в календаре', () => {
+    localStorage.setItem(
+      'he_pl_runtime',
+      JSON.stringify({
+        startDate: '2026-11-23',
+        days: [
+          { label: 'Пусто', dayOfWeek: 0, exercises: [] },
+          { label: 'Ср', dayOfWeek: 2, exercises: [exercise('B')] },
+        ],
+      }),
+    );
+
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 10, 23, 12, 0, 0));
+    const training = collectCalendar().items.filter((item) => item.kind === 'training');
+
+    expect(training.some((item) => item.date === '2026-11-23')).toBe(false); // пустой Пн
+    expect(training.some((item) => item.date === '2026-11-25')).toBe(true); // Ср
+    expect(resolveWorkoutPlan('2026-11-25')?.label).toBe('Ср');
+  });
+});

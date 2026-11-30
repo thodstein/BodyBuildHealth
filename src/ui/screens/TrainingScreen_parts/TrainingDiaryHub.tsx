@@ -600,6 +600,7 @@ export const TrainingDiaryHub: React.FC<TrainingDiaryHubProps> = ({
       training,
       planDays: days.length,
       startDate: (runtime as any)?.startDate,
+      planDayOfWeeks: days.map((day: any) => day?.dayOfWeek),
       sessionsThisWeek: getSessionsInWeek(iso).length,
     });
     const dayIndex = planDayWithSelection(iso, days.length, fallback);

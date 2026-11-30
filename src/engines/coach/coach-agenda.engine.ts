@@ -31,10 +31,11 @@
  *    рацион: продуктовый список покрывает его цикл (неделю), поэтому закупка
  *    стоит на старте каждого цикла.
  */
-import { localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
+import { isIsoDate, localIsoDate, parseLocalIsoDate, shiftIsoDate } from '../../core/local-date';
 import {
   isTrainingDayFor as engineTrainingDay,
   pickPlanDayIndex as enginePickPlanDayIndex,
+  planActiveWeekdays,
   type TrainingSettingsLike,
 } from '../training-day.engine';
 import { supportNameRu } from '../../data/support-names';
@@ -216,7 +217,7 @@ export interface CollectAgendaOptions {
    Настройки источников
    ═══════════════════════════════════════════════════════════════════════ */
 
-const ALL_SOURCE_IDS: AgendaSourceId[] = AGENDA_SOURCES.map(s => s.id);
+const ALL_SOURCE_IDS: AgendaSourceId[] = AGENDA_SOURCES.map((s) => s.id);
 const KNOWN_SOURCES = new Set<string>(ALL_SOURCE_IDS);
 
 /** Все источники включены — так планёр «из коробки» показывает распорядок. */
@@ -232,7 +233,7 @@ export function sanitizeAgendaSources(value: unknown): AgendaSourceId[] {
     seen.add(raw as AgendaSourceId);
   }
   // Сохраняем порядок каталога, а не пользовательский: чипы не прыгают.
-  return ALL_SOURCE_IDS.filter(id => seen.has(id));
+  return ALL_SOURCE_IDS.filter((id) => seen.has(id));
 }
 
 export function readAgendaSources(storage: AgendaStorage | null | undefined): AgendaSourceId[] {
@@ -282,7 +283,11 @@ const DAY_MS = 86_400_000;
 
 const isRecord = (v: unknown): v is JsonRecord => !!v && typeof v === 'object' && !Array.isArray(v);
 const asArray = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
-const text = (v: unknown, max = 120): string => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+const text = (v: unknown, max = 120): string =>
+  String(v ?? '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, max);
 const num = (v: unknown): number => {
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
@@ -341,7 +346,6 @@ interface MealPlanLike {
   weekPlan?: unknown;
   shoppingList?: unknown;
 }
-
 
 interface AgendaContext {
   today: string;
@@ -493,9 +497,7 @@ function buildContext(storage: AgendaStorage | null | undefined, today: string):
 
   const runtimeRaw = readJson(storage, 'he_pl_runtime');
   const runtime = isRecord(runtimeRaw) ? runtimeRaw : null;
-  const runtimeDays = asArray(runtime?.days).filter(
-    day => isRecord(day) && Array.isArray(day.exercises),
-  );
+  const runtimeDays = asArray(runtime?.days).filter((day) => isRecord(day) && Array.isArray(day.exercises));
 
   const foodDiaryRaw = readJson(storage, 'he_diary_v2');
 
@@ -554,7 +556,6 @@ const pushEvent = (
    1. Тренировки
    ═══════════════════════════════════════════════════════════════════════ */
 
-
 function clampInt(v: unknown, min: number, max: number, fallback: number): number {
   const n = Math.trunc(num(v));
   if (!Number.isFinite(n)) return fallback;
@@ -572,7 +573,7 @@ function isTrainingDayFor(training: JsonRecord | null, iso: string, anchorIso?: 
 }
 
 /** Какой день плана (`he_pl_runtime.days`) соответствует дате. */
-function pickTrainingDayIndex(ctx: AgendaContext, training: JsonRecord, iso: string, planDays: number): number {
+function pickTrainingDayIndex(ctx: AgendaContext, training: JsonRecord | null, iso: string, planDays: number): number {
   // Число сессий недели нужно только старому пути без якоря (`pattern`-ротация).
   const weekStart = shiftIsoDate(iso, -mondayIndex(iso));
   let doneThisWeek = 0;
@@ -584,35 +585,48 @@ function pickTrainingDayIndex(ctx: AgendaContext, training: JsonRecord, iso: str
     training: training as unknown as TrainingSettingsLike,
     planDays,
     startDate: ctx.runtime?.startDate,
+    planDayOfWeeks: (ctx.runtimeDays as Array<{ dayOfWeek?: unknown }>).map((day) => day?.dayOfWeek),
     sessionsThisWeek: doneThisWeek,
   });
 }
 
+/**
+ * Тренировочный ли день для агенды: расписание плана важнее профиля. Если
+ * программа задала все дни недели, 4-дневный план при 3-дневном профиле не
+ * теряет день; иначе действует график профиля (прежнее поведение).
+ */
+function isPlanTrainingDay(ctx: AgendaContext, training: JsonRecord | null, iso: string): boolean {
+  // До старта плана тренировок нет даже на буднях плана (иначе агенда и preWO
+  // уезжали на неделю раньше). Битый startDate не должен прятать всю агенду.
+  const rawStart = typeof ctx.runtime?.startDate === 'string' ? ctx.runtime.startDate.slice(0, 10) : '';
+  const start = isIsoDate(rawStart) ? rawStart : '';
+  if (start && iso < start) return false;
+  const weekdays = planActiveWeekdays(ctx.runtimeDays as Array<{ dayOfWeek?: unknown; exercises?: unknown }>);
+  if (weekdays) return weekdays.includes(mondayIndex(iso));
+  return isTrainingDayFor(training, iso, ctx.runtime?.startDate);
+}
+
 function trainingEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
-  const training = ctx.profile?.training;
-  // Без профиля и без рантайма плана — не выдумываем тренировки.
-  if (!training || ctx.runtimeDays.length === 0) return [];
-  const schedule = isRecord(training.schedule) ? (training.schedule as { startTime?: unknown }) : null;
+  const training = ctx.profile?.training ?? null;
+  // План самодостаточен: без профиля дни берутся из расписания программы.
+  if (ctx.runtimeDays.length === 0) return [];
+  const schedule = training && isRecord(training.schedule) ? (training.schedule as { startTime?: unknown }) : null;
   const startTime = validTime(schedule?.startTime);
   const focus = text(ctx.runtime?.focus, 60);
   const out: CoachAgendaEvent[] = [];
 
-  eachDate(from, to, iso => {
-    if (!isTrainingDayFor(training, iso, ctx.runtime?.startDate)) return;
+  eachDate(from, to, (iso) => {
+    if (!isPlanTrainingDay(ctx, training, iso)) return;
     const idx = pickTrainingDayIndex(ctx, training, iso, ctx.runtimeDays.length);
     const day = ctx.runtimeDays[idx % ctx.runtimeDays.length];
     if (!isRecord(day)) return;
     const label = text(day.label, 40) || 'Тренировка';
     const exercises = asArray(day.exercises).filter(isRecord);
-    const sets = exercises.reduce(
-      (sum, ex) => sum + asArray(ex.targetSets).length,
-      0,
-    );
+    const sets = exercises.reduce((sum, ex) => sum + asArray(ex.targetSets).length, 0);
     const title = focus && focus !== label ? `${focus} · ${label}` : label;
-    const detail = [
-      exercises.length > 0 ? `${exercises.length} упр.` : '',
-      sets > 0 ? `${sets} подх.` : '',
-    ].filter(Boolean).join(' · ');
+    const detail = [exercises.length > 0 ? `${exercises.length} упр.` : '', sets > 0 ? `${sets} подх.` : '']
+      .filter(Boolean)
+      .join(' · ');
     pushEvent(out, {
       id: `agenda:training:${iso}`,
       source: 'training',
@@ -642,7 +656,7 @@ function cardioEvents(ctx: AgendaContext, from: string, to: string): CoachAgenda
   const cycle = ctx.cardioCycle;
   if (!cycle) return [];
   const out: CoachAgendaEvent[] = [];
-  eachDate(from, to, iso => {
+  eachDate(from, to, (iso) => {
     let scheduled: ReturnType<typeof cardioSessionsForDate> = null;
     try {
       scheduled = cardioSessionsForDate(cycle, iso);
@@ -680,13 +694,13 @@ function injectionEvents(ctx: AgendaContext, from: string, to: string): CoachAge
     const substance = text(raw.substance, 60);
     if (!substance) continue;
     const days = asArray(raw.daysOfWeek)
-      .map(d => Number(d))
-      .filter(d => Number.isInteger(d) && d >= 0 && d <= 6);
+      .map((d) => Number(d))
+      .filter((d) => Number.isInteger(d) && d >= 0 && d <= 6);
     if (days.length === 0) continue;
     const dose = text(raw.dose, 20);
     const time = validTime(raw.time);
 
-    eachDate(from, to, iso => {
+    eachDate(from, to, (iso) => {
       if (!days.includes(mondayIndex(iso))) return;
       pushEvent(out, {
         // idx — чтобы две схемы с одинаковым названием не дали один React-ключ.
@@ -750,11 +764,13 @@ function mealsForDate(ctx: AgendaContext, iso: string): { meals: SuppTimingMeal[
     type: text(m.type, 24),
     label: text(m.label, 40) || `Приём ${i + 1}`,
     time: mealTimeOf(m, i),
-    items: asArray(m.items).filter(isRecord).map(it => ({
-      id: text(it.id, 40),
-      name: text(it.name, 60),
-      f: num(it.f),
-    })),
+    items: asArray(m.items)
+      .filter(isRecord)
+      .map((it) => ({
+        id: text(it.id, 40),
+        name: text(it.name, 60),
+        f: num(it.f),
+      })),
   }));
   return { meals, day };
 }
@@ -771,14 +787,14 @@ function mealLogged(ctx: AgendaContext, iso: string, type: string): boolean {
 function mealEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   if (!ctx.nutritionPlan) return [];
   const out: CoachAgendaEvent[] = [];
-  eachDate(from, to, iso => {
+  eachDate(from, to, (iso) => {
     const { meals, day } = mealsForDate(ctx, iso);
     const rawMeals = asArray(day?.meals).filter(isRecord);
     meals.forEach((meal, i) => {
       if (!meal.items || meal.items.length === 0) return;
       const totals = isRecord(rawMeals[i]?.totals) ? (rawMeals[i].totals as JsonRecord) : null;
       const kcal = num(totals?.kcal);
-      const names = meal.items.map(it => text(it.name, 60)).filter(Boolean);
+      const names = meal.items.map((it) => text(it.name, 60)).filter(Boolean);
       const shown = names.slice(0, 3).join(', ');
       const rest = names.length > 3 ? ` +${names.length - 3}` : '';
       const detailParts = [shown + rest];
@@ -802,7 +818,7 @@ function foodShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
   if (!plan) return [];
   const items = asArray(plan.shoppingList)
     .filter(isRecord)
-    .filter(it => text(it.name, 60) !== '');
+    .filter((it) => text(it.name, 60) !== '');
   if (items.length === 0) return [];
 
   // Список покрывает цикл рациона: неделю — ставим на старт недели,
@@ -811,11 +827,11 @@ function foodShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgen
   const three = isRecord(plan.threeDayPlan) ? asArray(plan.threeDayPlan.days) : [];
   const cycleDays = week.length > 0 ? 7 : three.length > 0 ? 3 : 7;
   const base = validIso(plan.date) ?? shiftIsoDate(ctx.today, -mondayIndex(ctx.today));
-  const names = items.map(it => text(it.name, 40)).filter(Boolean);
+  const names = items.map((it) => text(it.name, 40)).filter(Boolean);
   const detail = `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''}`;
 
   const out: CoachAgendaEvent[] = [];
-  eachDate(from, to, iso => {
+  eachDate(from, to, (iso) => {
     const diff = daysBetween(base, iso);
     if (((diff % cycleDays) + cycleDays) % cycleDays !== 0) return;
     pushEvent(out, {
@@ -848,7 +864,11 @@ const LIFESTYLE_SUPPORT_IDS: ReadonlySet<string> = new Set([
 ]);
 
 export const isLifestyleSupportId = (id: string): boolean =>
-  LIFESTYLE_SUPPORT_IDS.has(String(id ?? '').trim().toLowerCase());
+  LIFESTYLE_SUPPORT_IDS.has(
+    String(id ?? '')
+      .trim()
+      .toLowerCase(),
+  );
 
 const SUPP_SLOT_TITLE: Record<SuppSlotKey, string> = {
   preWO: 'перед тренировкой',
@@ -873,7 +893,7 @@ function takenSubstances(ctx: AgendaContext, iso: string): Set<string> {
 
 function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   // «Образ жизни» — не приём БАДов: у него свой источник и своя строка.
-  const planIds = ctx.supplementPlan.filter(id => !isLifestyleSupportId(id));
+  const planIds = ctx.supplementPlan.filter((id) => !isLifestyleSupportId(id));
   if (planIds.length === 0) return [];
   const training = ctx.profile?.training ?? null;
   const personal = ctx.profile?.personal ?? null;
@@ -881,17 +901,17 @@ function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAg
   const sex = text(personal?.sex, 10) === 'female' ? 'female' : 'male';
   const goal = text(training?.primaryGoal, 20) || undefined;
 
-  const supplements = planIds.map(id => ({ id, nameRu: supportNameRu(id) }));
+  const supplements = planIds.map((id) => ({ id, nameRu: supportNameRu(id) }));
   const out: CoachAgendaEvent[] = [];
 
-  eachDate(from, to, iso => {
+  eachDate(from, to, (iso) => {
     const { meals } = mealsForDate(ctx, iso);
     let timing;
     try {
       timing = buildSupplementTiming({
         supplements,
         meals,
-        isTrainingDay: isTrainingDayFor(training, iso, ctx.runtime?.startDate),
+        isTrainingDay: isPlanTrainingDay(ctx, training, iso),
         weightKg,
         sex,
         goal,
@@ -902,9 +922,9 @@ function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAg
     if (!timing || timing.slots.length === 0) return;
     const taken = takenSubstances(ctx, iso);
     for (const slot of timing.slots) {
-      const names = slot.items.map(it => text(it.name, 60)).filter(Boolean);
+      const names = slot.items.map((it) => text(it.name, 60)).filter(Boolean);
       if (names.length === 0) continue;
-      const done = slot.items.every(it => taken.has(it.id));
+      const done = slot.items.every((it) => taken.has(it.id));
       pushEvent(out, {
         id: `agenda:supplements:${iso}:${slot.slot}`,
         source: 'supplements',
@@ -928,7 +948,7 @@ function lifestyleEvents(ctx: AgendaContext, from: string, to: string): CoachAge
   const ids = ctx.supplementPlan.filter(isLifestyleSupportId);
   if (ids.length === 0) return [];
   const out: CoachAgendaEvent[] = [];
-  eachDate(from, to, iso => {
+  eachDate(from, to, (iso) => {
     const taken = takenSubstances(ctx, iso);
     for (const id of ids) {
       pushEvent(out, {
@@ -953,7 +973,7 @@ function weighEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaE
   const reminder = ctx.weighReminder;
   if (!reminder) return [];
   const out: CoachAgendaEvent[] = [];
-  eachDate(from, to, iso => {
+  eachDate(from, to, (iso) => {
     pushEvent(out, {
       id: `agenda:weigh:${iso}`,
       source: 'weigh',
@@ -970,13 +990,13 @@ function weighEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaE
 function habitsEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   if (ctx.habits.length === 0) return [];
   const out: CoachAgendaEvent[] = [];
-  eachDate(from, to, iso => {
+  eachDate(from, to, (iso) => {
     for (const habit of ctx.habits) {
       const name = text(habit.name, 60);
       if (!name) continue;
       const habitId = text(habit.id, 60) || name;
       const done = asArray(habit.completions).some(
-        row => isRecord(row) && validIso(row.date) === iso && row.done === true,
+        (row) => isRecord(row) && validIso(row.date) === iso && row.done === true,
       );
       pushEvent(out, {
         id: `agenda:habits:${iso}:${habitId}`,
@@ -1009,7 +1029,7 @@ function isCartItem(item: JsonRecord): boolean {
 }
 
 function cartNames(items: JsonRecord[]): string {
-  const names = items.map(it => text(it.name, 40) || supportNameRu(text(it.id, 80))).filter(Boolean);
+  const names = items.map((it) => text(it.name, 40) || supportNameRu(text(it.id, 80))).filter(Boolean);
   return `${names.slice(0, 4).join(', ')}${names.length > 4 ? ` +${names.length - 4}` : ''}`;
 }
 
@@ -1017,7 +1037,7 @@ function cartNames(items: JsonRecord[]): string {
 function mondayShopDates(ctx: AgendaContext, from: string, to: string): string[] {
   const out: string[] = [];
   const start = from > ctx.today ? from : ctx.today;
-  eachDate(start, to, iso => {
+  eachDate(start, to, (iso) => {
     if (mondayIndex(iso) === 0) out.push(iso);
   });
   return out;
@@ -1025,7 +1045,7 @@ function mondayShopDates(ctx: AgendaContext, from: string, to: string): string[]
 
 function cartShopEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   const items = ctx.cart.filter(isCartItem);
-  const supp = items.filter(it => !isPharmaCartItem(it));
+  const supp = items.filter((it) => !isPharmaCartItem(it));
   const pharma = items.filter(isPharmaCartItem);
   if (supp.length === 0 && pharma.length === 0) return [];
   const dates = mondayShopDates(ctx, from, to);
@@ -1128,9 +1148,7 @@ function labEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEve
  * а не тихая подмена всей серии. Источник при этом не меняется — планёр
  * лишь хранит поправку и применяет её при сборке.
  */
-export function readAgendaTimeOverrides(
-  storage: AgendaStorage | null | undefined,
-): Record<string, string> {
+export function readAgendaTimeOverrides(storage: AgendaStorage | null | undefined): Record<string, string> {
   const out: Record<string, string> = {};
   if (!storage) return out;
   const parsed = readJson(storage, AGENDA_TIME_KEY);
@@ -1148,7 +1166,8 @@ export function readAgendaTimeOverrides(
  * Возвращает актуальную карту (для состояния UI).
  */
 export function writeAgendaTimeOverride(
-  storage: { getItem?: (key: string) => string | null; setItem?: (key: string, value: string) => void } | null | undefined,
+  storage:
+    { getItem?: (key: string) => string | null; setItem?: (key: string, value: string) => void } | null | undefined,
   eventId: string,
   time: string | null,
 ): Record<string, string> {
@@ -1179,7 +1198,7 @@ export function applyAgendaTimeOverrides(
   overrides: Record<string, string> | null | undefined,
 ): CoachAgendaEvent[] {
   if (!overrides) return [...events];
-  return events.map(ev => {
+  return events.map((ev) => {
     const time = overrides[ev.id];
     return time ? { ...ev, time } : ev;
   });
@@ -1211,9 +1230,7 @@ export function collectAgenda(
   const toCandidate = validIso(opts.to) ?? from;
   const to = toCandidate < from ? from : toCandidate;
   const today = validIso(opts.today) ?? localIsoDate();
-  const enabled = new Set<AgendaSourceId>(
-    opts.sources ? sanitizeAgendaSources(opts.sources) : defaultAgendaSources(),
-  );
+  const enabled = new Set<AgendaSourceId>(opts.sources ? sanitizeAgendaSources(opts.sources) : defaultAgendaSources());
 
   let ctx: AgendaContext;
   try {
@@ -1239,7 +1256,7 @@ export function collectAgenda(
   if (enabled.has('meals')) safely(() => mealEvents(ctx, from, to));
   if (enabled.has('food_shop')) safely(() => foodShopEvents(ctx, from, to));
   if (enabled.has('supp_shop') || enabled.has('pharma_shop')) {
-    safely(() => cartShopEvents(ctx, from, to).filter(ev => enabled.has(ev.source)));
+    safely(() => cartShopEvents(ctx, from, to).filter((ev) => enabled.has(ev.source)));
   }
   if (enabled.has('pharma_shop')) safely(() => pharmaCourseEvents(ctx, from, to));
   if (enabled.has('labs')) safely(() => labEvents(ctx, from, to));
@@ -1270,9 +1287,7 @@ export function countAgendaByDate(events: readonly CoachAgendaEvent[]): Record<s
 }
 
 /** Сколько событий даёт каждый включённый источник — для подписей в чипах. */
-export function countAgendaBySource(
-  events: readonly CoachAgendaEvent[],
-): Record<AgendaSourceId, number> {
+export function countAgendaBySource(events: readonly CoachAgendaEvent[]): Record<AgendaSourceId, number> {
   const out = {} as Record<AgendaSourceId, number>;
   for (const src of AGENDA_SOURCES) out[src.id] = 0;
   for (const ev of events) out[ev.source] += 1;

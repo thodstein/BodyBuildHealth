@@ -11,10 +11,30 @@ import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import { ACCENT, IN } from './training-ui';
 
-export const EditorOverlay: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => {
+export const EditorOverlay: React.FC<{ onClose: () => void; children: React.ReactNode; label?: string }> = ({
+  onClose,
+  children,
+  label = 'Выбор',
+}) => {
+  const overlayRef = React.useRef<HTMLDivElement>(null);
+  React.useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  React.useEffect(() => {
+    overlayRef.current?.focus();
+  }, []);
   if (typeof document === 'undefined') return null;
   return ReactDOM.createPortal(
     <div
+      ref={overlayRef}
+      role="dialog"
+      aria-modal="true"
+      aria-label={label}
+      tabIndex={-1}
       data-testid="editor-popup-overlay"
       className="train-editoroverlay"
       onClick={onClose}
@@ -26,6 +46,7 @@ export const EditorOverlay: React.FC<{ onClose: () => void; children: React.Reac
         alignItems: 'center',
         justifyContent: 'center',
         background: 'rgba(0,0,0,0.85)',
+        outline: 'none',
       }}
     >
       {children}
@@ -123,7 +144,7 @@ export const EditorPopupSelect: React.FC<{
         {sel?.label ?? placeholder}
       </button>
       {open && (
-        <EditorOverlay onClose={() => setOpen(false)}>
+        <EditorOverlay onClose={() => setOpen(false)} label={title}>
           <div onClick={(e) => e.stopPropagation()} style={editorSheet}>
             <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
             <div
@@ -226,7 +247,7 @@ export const EditorPopupNumber: React.FC<{
         {format(value)}
       </button>
       {open && (
-        <EditorOverlay onClose={() => setOpen(false)}>
+        <EditorOverlay onClose={() => setOpen(false)} label={title}>
           <div onClick={(e) => e.stopPropagation()} style={editorSheet}>
             <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
             <div
