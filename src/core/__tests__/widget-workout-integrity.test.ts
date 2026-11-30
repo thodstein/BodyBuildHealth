@@ -320,7 +320,7 @@ describe('виджет: подходы и завершение', () => {
     window.removeEventListener('he-workout-widget-start', onStart);
   });
 
-  it('живую сессию прошлого дня не дополняют сегодняшним планом (путь без плеера)', () => {
+  it('старт с виджета архивирует брошенную сессию прошлого дня и начинает сегодняшнюю', () => {
     const yesterday = addDaysIso(localIsoDate(), -1);
     // Сессия вчерашнего дня с подходом — единственная копия, в архив не попала.
     const base = addExerciseToSession(startSession('Вчерашняя', 1), {
@@ -339,12 +339,15 @@ describe('виджет: подходы и завершение', () => {
     const res = applyWidgetQueue([{ type: 'workout_start', ts: Date.now() }]);
 
     const active = loadActiveSession();
-    expect(res.workoutsStarted).toBe(0);
-    expect(active?.sessionId).toBe(before?.sessionId);
-    expect(active?.date).toBe(yesterday);
-    // План сегодняшнего дня в чужую сессию не дописан: иначе подходы двух дней слиплись
-    // бы в одной записи с датой вчера, а отдельной записи за вчера не появилось бы.
-    expect(active?.exercises.map((e) => e.exerciseName)).toEqual(['Тяга штанги']);
+    // Старая запись не потеряна: она в дневнике со своими подходами и вчерашней датой.
+    const archived = loadSessions().find((s) => s.sessionId === before?.sessionId);
+    expect(res.workoutsFinished).toBe(1);
+    expect(archived?.exercises.map((e) => e.exerciseName)).toEqual(['Тяга штанги']);
+    expect(archived?.date).toBe(yesterday);
+    // Начата сегодняшняя, план сегодняшнего дня к вчерашней записи не дописан.
+    expect(res.workoutsStarted).toBe(1);
+    expect(active?.sessionId).not.toBe(before?.sessionId);
+    expect(active?.date).toBe(localIsoDate());
   });
 
   it('подход с виджета не дописывается в сессию вчерашнего дня', () => {

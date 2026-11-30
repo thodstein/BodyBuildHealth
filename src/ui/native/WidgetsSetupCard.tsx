@@ -74,8 +74,8 @@ function strings() {
       refreshTasksAdded: (n: number) => `new tasks: ${n}`,
       refreshNotesAdded: (n: number) => `new notes: ${n}`,
       refreshSets: (n: number) => `widget sets: ${n}`,
-      refreshWorkouts: (started: number, finished: number) =>
-        `workouts: start ${started}, finish ${finished}`,
+      refreshWorkouts: (started: number, finished: number) => `workouts: started ${started}, saved ${finished}`,
+      refreshPending: (n: number) => `sets waiting to be saved: ${n}`,
       opacityTitle: 'Widget background opacity',
       opacityHint: 'One setting for every widget — applied immediately, no app restart.',
       opacityApplied: (n: number) => `widget background: ${n}%`,
@@ -114,8 +114,8 @@ function strings() {
     refreshTasksAdded: (n: number) => `новых задач: ${n}`,
     refreshNotesAdded: (n: number) => `новых заметок: ${n}`,
     refreshSets: (n: number) => `подходов с виджета: ${n}`,
-    refreshWorkouts: (started: number, finished: number) =>
-      `тренировок: начато ${started}, завершено ${finished}`,
+    refreshWorkouts: (started: number, finished: number) => `тренировок: начато ${started}, записано ${finished}`,
+    refreshPending: (n: number) => `подходов ждут сохранения: ${n}`,
     opacityTitle: 'Прозрачность фона виджетов',
     opacityHint: 'Одна настройка на все виджеты — применяется сразу, без перезапуска.',
     opacityApplied: (n: number) => `фон виджетов: ${n}%`,
@@ -201,6 +201,7 @@ export const WidgetsSetupCard: React.FC = () => {
       if (r.workoutsStarted > 0 || r.workoutsFinished > 0) {
         parts.push(T.refreshWorkouts(r.workoutsStarted, r.workoutsFinished));
       }
+      if (r.setsPending > 0) parts.push(T.refreshPending(r.setsPending));
       setMsg(parts.join(' · '));
     } catch {
       setMsg(T.refreshFail);

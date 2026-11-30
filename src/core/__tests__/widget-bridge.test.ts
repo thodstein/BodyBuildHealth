@@ -219,6 +219,7 @@ describe('очередь -> дневники', () => {
       tasksAdded: 0,
       notesAdded: 0,
       setsAdded: 0,
+      setsPending: 0,
       workoutsStarted: 0,
       workoutsFinished: 0,
     });
@@ -243,6 +244,7 @@ describe('очередь -> дневники', () => {
       tasksAdded: 0,
       notesAdded: 0,
       setsAdded: 0,
+      setsPending: 0,
       workoutsStarted: 0,
       workoutsFinished: 0,
     });

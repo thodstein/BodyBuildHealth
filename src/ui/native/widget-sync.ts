@@ -149,6 +149,12 @@ export interface WidgetSyncResult {
   setsAdded: number;
   workoutsStarted: number;
   workoutsFinished: number;
+  /**
+   * Сколько подходов лежит в отложенном буфере (`he_widget_set_retry_v1`) и ждёт
+   * записи: хранилище не приняло (квота/приватный режим). Не «ошибка» и не потеря —
+   * честный уровень, который показываем в ручном синке.
+   */
+  setsPending: number;
   trainingOk: boolean;
   workoutOk: boolean;
   complianceOk: boolean;
@@ -1108,16 +1114,22 @@ function isFreshLiveSession(session: { savedAt?: number; date?: string } | null 
 }
 
 /**
- * Ориентир времени записи дня: конец тренировки или последний виджет-подход, иначе старт.
- * Конец точнее последней метки подхода: в смешанной сессии подходы из приложения
- * меток не несут и оставляли бы якорь в начале тренировки.
+ * Временные границы сохранённой записи дня для выбора «позднего» подхода.
+ * `anchor` — конец тренировки; `start` — её начало (0, если неизвестно).
+ * Импортированная запись без интервала (`00:00–00:00`, `durationMin 0`) времени
+ * не несёт: якорь неизвестен, иначе туда «прилипали» бы любые ночные подходы.
+ * Метка последнего виджет-подхода — только когда в записи вообще нет времени
+ * (старый формат): иначе каждый дописанный подход сдвигал бы окно вперёд и вся
+ * тренировка дня уезжала в одну запись.
  */
-function dayJournalTimeMs(saved: WorkoutSession, itemDay: string): number {
-  const startMs = sessionStartMs({ date: itemDay, startTime: saved.startTime });
-  const endMs = sessionStartMs({ date: itemDay, startTime: saved.endTime });
+function journalTimeRef(saved: WorkoutSession, itemDay: string): { anchor: number; start: number } {
+  const start = sessionStartMs({ date: itemDay, startTime: saved.startTime });
+  const end = sessionStartMs({ date: itemDay, startTime: saved.endTime });
+  if (start > 0 && end === start && !(Number(saved.durationMin) > 0)) return { anchor: 0, start };
   // endTime раньше startTime — переход через полночь: такой записи здесь быть не может
   // (её дата была бы «вчера» и элемент ушёл бы в retro-путь), якорь не берём.
-  const endAnchor = endMs > 0 && (startMs === 0 || endMs >= startMs) ? endMs : 0;
+  if (end > 0 && (start === 0 || end >= start)) return { anchor: end, start };
+  if (start > 0) return { anchor: start, start };
   let lastSourceTs = 0;
   for (const ex of saved.exercises || []) {
     for (const set of ex.sets || []) {
@@ -1125,43 +1137,84 @@ function dayJournalTimeMs(saved: WorkoutSession, itemDay: string): number {
       if (ts > lastSourceTs) lastSourceTs = ts;
     }
   }
-  return Math.max(endAnchor, lastSourceTs) || startMs;
+  return { anchor: lastSourceTs, start: 0 };
 }
 
+/** Длительность записи для повторного сохранения: своя, иначе из интервала (импорт/старый формат). */
+function journalDurationMin(saved: WorkoutSession, itemDay: string): number {
+  const stored = Math.max(0, Number(saved.durationMin) || 0);
+  if (stored > 0) return stored;
+  const start = sessionStartMs({ date: itemDay, startTime: saved.startTime });
+  const end = sessionStartMs({ date: itemDay, startTime: saved.endTime });
+  return start > 0 && end >= start ? Math.round((end - start) / 60_000) : 0;
+}
+
+/** «Забытый» подход сразу после тренировки дописывается в неё, а не в новую сессию. */
+const LATE_SET_JOIN_WINDOW_MS = 2 * 60 * 60_000;
+
 /**
- * Запись дня для позднего подхода. Из тренировок той же даты с тем же упражнением
- * берём БЛИЖАЙШУЮ по времени, а не первую в списке: при двух тренировках в день
- * подход после вечерней дописывался в утреннюю (и наоборот при обратном порядке).
- * Неизвестное время проигрывает любому известному; между неизвестными выигрывает
- * более поздняя запись (loadSessions отдаёт их в порядке добавления).
+ * Подход относится к записи: не раньше её старта и не позже конца окна.
+ * `refTs < anchor` (подход записан, пока тренировка шла) — допустимо.
  */
-function pickDayJournalForSet(
-  sessions: WorkoutSession[],
-  itemDay: string,
-  exerciseName: string,
-  itemTs: number,
+function fitsJournalWindow(ref: { anchor: number; start: number }, refTs: number): boolean {
+  if (ref.anchor <= 0) return false;
+  if (ref.start > 0 && refTs < ref.start) return false;
+  return refTs - ref.anchor <= LATE_SET_JOIN_WINDOW_MS;
+}
+
+/** Ближайшая по времени запись из кандидатов; неизвестное время проигрывает известному. */
+function nearestJournal(
+  candidates: Array<{ saved: WorkoutSession; anchor: number }>,
+  refTs: number,
 ): WorkoutSession | null {
-  const target = normalizeExerciseName(exerciseName);
-  const candidates = sessions.filter(
-    (saved) =>
-      saved.date === itemDay && (saved.exercises || []).some((ex) => normalizeExerciseName(ex.exerciseName) === target),
-  );
-  if (candidates.length <= 1) return candidates[0] ?? null;
-  const refTs = Number(itemTs) > 0 ? Number(itemTs) : Date.now();
+  if (candidates.length === 0) return null;
   let picked: WorkoutSession | null = null;
   let pickedDelta = Number.POSITIVE_INFINITY;
   let pickedKnown = false;
-  for (const candidate of candidates) {
-    const ref = dayJournalTimeMs(candidate, itemDay);
-    const known = ref > 0;
-    const delta = known ? Math.abs(ref - refTs) : Number.POSITIVE_INFINITY;
+  for (const { saved, anchor } of candidates) {
+    const known = anchor > 0;
+    const delta = known ? Math.abs(anchor - refTs) : Number.POSITIVE_INFINITY;
     if ((known && !pickedKnown) || (known === pickedKnown && delta <= pickedDelta)) {
-      picked = candidate;
+      picked = saved;
       pickedDelta = delta;
       pickedKnown = known;
     }
   }
   return picked;
+}
+
+/**
+ * Запись дня для позднего подхода. Правило:
+ * 1) тренировка того же дня, в окне `LATE_SET_JOIN_WINDOW_MS` после её конца (и не
+ *    раньше старта) — подход дописывается в неё, даже если упражнения в записи ещё
+ *    нет: один «забытый» подход не должен рождать отдельную тренировку из сета;
+ * 2) иначе — запись дня, где это упражнение уже есть, но только если её время
+ *    неизвестно или тоже попадает в окно: иначе это уже другая тренировка дня;
+ * 3) иначе — новый черновик.
+ * Из нескольких подходящих записей берём ближайшую по времени, а не первую в списке.
+ *
+ * @internal Экспортирован для тестов политики «поздний подход → запись дня».
+ */
+export function pickDayJournalForSet(
+  sessions: WorkoutSession[],
+  itemDay: string,
+  exerciseName: string,
+  itemTs: number,
+): WorkoutSession | null {
+  const daySessions = sessions
+    .filter((saved) => saved.date === itemDay)
+    .map((saved) => ({ saved, ...journalTimeRef(saved, itemDay) }));
+  if (daySessions.length === 0) return null;
+  const refTs = Number(itemTs) > 0 ? Number(itemTs) : Date.now();
+  const near = daySessions.filter(({ anchor, start }) => fitsJournalWindow({ anchor, start }, refTs));
+  if (near.length > 0) return nearestJournal(near, refTs);
+  const target = normalizeExerciseName(exerciseName);
+  const withExercise = daySessions.filter(
+    ({ saved, anchor, start }) =>
+      (saved.exercises || []).some((ex) => normalizeExerciseName(ex.exerciseName) === target) &&
+      (anchor <= 0 || fitsJournalWindow({ anchor, start }, refTs)),
+  );
+  return nearestJournal(withExercise, refTs);
 }
 
 /** Прочитать `he_pl_runtime` и разрешить план на дату. */
@@ -1339,6 +1392,46 @@ function sessionFromPlan(plan: ResolvedWorkoutPlan | null, startedAtMs?: number)
     session = addExerciseToSession(session, planExerciseToSessionExercise(ex));
   }
   return session;
+}
+
+/** Сообщение в приложение: виджет не рисует свои toast'ы. */
+function notifyWidgetNotice(text: string): void {
+  try {
+    window.dispatchEvent(new CustomEvent('he-widget-notice', { detail: { text } }));
+  } catch {
+    /* noop */
+  }
+}
+
+/**
+ * Старт сессии с виджета: явный старт пишется даже без подходов, часы — от реального
+ * тапа (иначе финиш в том же дренаже даёт 0 минут). `null` — запись не легла.
+ */
+function startWidgetSession(plan: ResolvedWorkoutPlan | null, ts: number): WorkoutSession | null {
+  const requested = Number(ts) > 0 ? Number(ts) : Date.now();
+  // Элемент мог пролежать в очереди до следующего дня: дату/время старта берём из
+  // метки, только если это сегодня. Иначе старт «сейчас» — иначе тренировка уехала бы
+  // во вчерашнюю дату, а сегодняшний план закрепился бы за прошлым днём.
+  const startedAt = isoFromTs(requested) === todayLocalISO() ? requested : Date.now();
+  let started = sessionFromPlan(plan, startedAt);
+  // `startSession` берёт `Date.now()`: в том же тике (после архива) id мог бы совпасть
+  // с уже записанной сессией — тогда finish/дописывание попали бы не в ту запись.
+  const taken = new Set<string>(loadSessions().map((saved) => saved.sessionId));
+  const live = loadActiveSession();
+  if (live) taken.add(live.sessionId);
+  if (taken.has(started.sessionId)) {
+    started = { ...started, sessionId: `${started.sessionId}_${Math.random().toString(36).slice(2, 7)}` };
+  }
+  if (!saveActiveSession(started, plan?.plannedSets, { allowEmpty: true })) return null;
+  if (plan) writeActivePlanDay(started.sessionId, plan.dayIndex, started.date);
+  writeSessionClock({
+    sessionId: started.sessionId,
+    baseSec: 0,
+    runningSince: startedAt,
+    paused: false,
+    date: started.date,
+  });
+  return started;
 }
 
 /** Начало сессии (date+startTime, локально) в ms; 0 — битые поля. */
@@ -1737,6 +1830,8 @@ export function applyWidgetQueue(items: QueuedItem[]): {
   notesAdded: number;
   /** Подходы, записанные из виджета «Проведение». */
   setsAdded: number;
+  /** Подходы, оставшиеся в отложенном буфере (не легли в хранилище). */
+  setsPending: number;
   workoutsStarted: number;
   workoutsFinished: number;
 } {
@@ -1955,56 +2050,43 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         if (!current) {
           // Явный старт: подходов ещё нет, но сессия уже идёт — пишем её, иначе тап
           // «Начать тренировку» с виджета немой (без подходов автосейв отказывает).
-          const started = sessionFromPlan(plan, Number(it.ts) > 0 ? Number(it.ts) : Date.now());
-          if (saveActiveSession(started, plan?.plannedSets, { allowEmpty: true })) {
-            if (plan) writeActivePlanDay(started.sessionId, plan.dayIndex, started.date);
-            // Часы от реального тапа: иначе финиш в том же дренаже даёт 0 минут.
-            writeSessionClock({
-              sessionId: started.sessionId,
-              baseSec: 0,
-              runningSince: Number(it.ts) > 0 ? Number(it.ts) : Date.now(),
-              paused: false,
-              date: started.date,
-            });
-            workoutsStarted += 1;
-          }
+          if (startWidgetSession(plan, Number(it.ts))) workoutsStarted += 1;
           void pushWorkoutWidget();
         } else if (String(current.date || '') !== today && !lastSavedToday) {
           // Живая сессия другого дня (осталась с прошлой тренировки): дописывать в неё
           // план сегодняшнего нельзя — подходы двух дней слиплись бы в записи с датой
-          // прошлого, а отдельной записи за сегодня не появилось бы. Плеер при открытии
-          // сам предложит её продолжить или заархивировать; здесь только не портим копию.
+          // прошлого, а отдельной записи за сегодня не появилось бы.
           // Пустой черновик (старт без единого подхода) — не тренировка: снимаем его
           // и начинаем сегодняшнюю, иначе тап «Начать» теряется до конца дня.
+          // С подходами — архивируем в дневник и стартуем новую: пользователь уже нажал
+          // «Начать», а виджет после суток показывает именно «Начать» (запись не «живая»),
+          // поэтому тихий no-op оставлял бы кнопку, которая ничего не делает.
           if (!isActiveSessionWorthSaving(current)) {
             clearActiveSession(current.sessionId);
-            const started = sessionFromPlan(plan, Number(it.ts) > 0 ? Number(it.ts) : Date.now());
-            if (saveActiveSession(started, plan?.plannedSets, { allowEmpty: true })) {
-              if (plan) writeActivePlanDay(started.sessionId, plan.dayIndex, started.date);
-              writeSessionClock({
-                sessionId: started.sessionId,
-                baseSec: 0,
-                runningSince: Number(it.ts) > 0 ? Number(it.ts) : Date.now(),
-                paused: false,
-                date: started.date,
-              });
-              workoutsStarted += 1;
-            }
+            clearActivePlanDay(current.sessionId);
+            clearSessionClock(current.sessionId);
+            clearRestState(current.sessionId);
+            if (startWidgetSession(plan, Number(it.ts))) workoutsStarted += 1;
             void pushWorkoutWidget();
           } else {
-            // Живая сессия прошлого дня оставлена как есть: нативная сторона уже
-            // нарисовала оптимистичный «старт», поэтому снапшот возвращаем к факту,
-            // иначе пульт остался бы в фальшивом «идёт тренировка».
-            try {
-              window.dispatchEvent(
-                new CustomEvent('he-widget-notice', {
-                  detail: {
-                    text: 'Идёт тренировка другого дня — откройте приложение, чтобы завершить или архивировать её.',
-                  },
-                }),
-              );
-            } catch {
-              /* noop */
+            const archived = archiveActiveSession();
+            if (archived) {
+              workoutsFinished += 1;
+              clearActivePlanDay(current.sessionId);
+              clearSessionClock(current.sessionId);
+              clearRestState(current.sessionId);
+              if (startWidgetSession(plan, Number(it.ts))) workoutsStarted += 1;
+              else {
+                // Архив лёг (место освободилось), а маленькая запись живой сессии — нет.
+                // Иначе тап «Начать» исчезает молча: виджет снова показывает «Начать».
+                notifyWidgetNotice(
+                  'Прошлая тренировка сохранена в дневнике, но новую начать не удалось: нет места в хранилище.',
+                );
+              }
+            } else {
+              // Запись не легла (квота/приватный режим): чужую сессию не трогаем и
+              // новую не начинаем, иначе её подходы исчезли бы вместе с ключом.
+              notifyWidgetNotice('Прошлую тренировку не удалось сохранить — освободите место и начните заново.');
             }
             void pushWorkoutWidget();
           }
@@ -2256,7 +2338,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           : null;
         // Поздний set после финиша В ТОТ ЖЕ ДЕНЬ: живой сессии уже нет, но запись дня
         // есть. Дописываем в неё (upsert по sessionId), а не создаём новый черновик.
-        // Из нескольких тренировок дня берём ближайшую по времени подхода.
+        // Запись ищем по времени подхода; упражнения в ней может ещё не быть.
         const sameDayExisting =
           !reusable && !retroItem ? pickDayJournalForSet(loadSessions(), itemDay, name, Number(it.ts)) : null;
         const existingJournal = retroExisting ?? sameDayExisting;
@@ -2288,11 +2370,14 @@ export function applyWidgetQueue(items: QueuedItem[]): {
           // Подход по упражнению не из плана дня (или вовсе без плана) раньше
           // молча терялся. Добавляем упражнение в сессию из данных очереди:
           // запись подхода проверит logSet, при отказе ничего не сохраняем.
+          // Группу/паттерн берём из плана, если упражнение там есть: иначе агрегаты
+          // по мышечным группам недосчитают подход, дописанный после финиша.
+          const planMeta = plan?.exercises.find((ex) => ex.name === name) ?? null;
           session = addExerciseToSession(session, {
             id: name,
             name,
-            pattern: '',
-            muscleGroup: '',
+            pattern: planMeta?.muscleGroup || '',
+            muscleGroup: planMeta?.muscleGroup || '',
           });
           index = session.exercises.length - 1;
         }
@@ -2349,7 +2434,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
               ? finishSessionWithSave(
                   res.session,
                   res.session.notes || '',
-                  sameDayExisting ? Math.max(0, Number(sameDayExisting.durationMin) || 0) : 0,
+                  sameDayExisting ? journalDurationMin(sameDayExisting, itemDay) : 0,
                 ).saved
               : saveActiveSession(res.session, plan?.plannedSets, { plannedTotalMax: true })
             : false;
@@ -2389,6 +2474,7 @@ export function applyWidgetQueue(items: QueuedItem[]): {
     tasksAdded,
     notesAdded,
     setsAdded,
+    setsPending: keepRetry.length,
     workoutsStarted,
     workoutsFinished,
   };
@@ -2475,6 +2561,7 @@ function zeroWidgetSyncResult(): WidgetSyncResult {
     tasksAdded: 0,
     notesAdded: 0,
     setsAdded: 0,
+    setsPending: 0,
     workoutsStarted: 0,
     workoutsFinished: 0,
     trainingOk: false,
@@ -2500,6 +2587,8 @@ function mergeWidgetSyncResult(total: WidgetSyncResult, pass: WidgetSyncResult):
     tasksAdded: total.tasksAdded + pass.tasksAdded,
     notesAdded: total.notesAdded + pass.notesAdded,
     setsAdded: total.setsAdded + pass.setsAdded,
+    // Уровень, а не сумма: сколько подходов ждёт записи после прохода.
+    setsPending: Math.max(total.setsPending, pass.setsPending),
     workoutsStarted: total.workoutsStarted + pass.workoutsStarted,
     workoutsFinished: total.workoutsFinished + pass.workoutsFinished,
     trainingOk: total.trainingOk || pass.trainingOk,
@@ -2520,6 +2609,7 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
   let tasksAdded = 0;
   let notesAdded = 0;
   let setsAdded = 0;
+  let setsPending = 0;
   let workoutsStarted = 0;
   let workoutsFinished = 0;
   try {
@@ -2546,6 +2636,7 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
     tasksAdded = applied.tasksAdded;
     notesAdded = applied.notesAdded;
     setsAdded = applied.setsAdded;
+    setsPending = applied.setsPending;
     workoutsStarted = applied.workoutsStarted;
     workoutsFinished = applied.workoutsFinished;
     // Подтверждаем ВСЕ пришедшие id, включая отброшенные дубли: иначе сбой ack
@@ -2616,6 +2707,7 @@ async function doSyncAllWidgets(): Promise<WidgetSyncResult> {
     tasksAdded,
     notesAdded,
     setsAdded,
+    setsPending,
     workoutsStarted,
     workoutsFinished,
     trainingOk,

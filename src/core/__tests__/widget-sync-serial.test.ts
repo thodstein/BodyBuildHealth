@@ -13,6 +13,7 @@ import {
   addDaysIso,
   applyWidgetQueue,
   collectWorkout,
+  pickDayJournalForSet,
   pushTrainingWidget,
   syncAllWidgets,
 } from '../../ui/native/widget-sync';
@@ -25,6 +26,7 @@ import {
   loadActiveSession,
   loadSessions,
   logSet,
+  saveActiveSession,
   saveSessions,
   startSession,
 } from '../../engines/workout-logger.engine';
@@ -560,12 +562,14 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     // скопирован в he_widget_set_retry_v1, поэтому его можно подтвердить и снять
     // из нативной очереди: повтор будет из буфера, а не из drain.
     expect(first.setsAdded).toBe(0);
+    expect(first.setsPending).toBe(1);
     expect(acked).toEqual([['w1']]);
     expect(workout).toHaveLength(0);
     expect(JSON.parse(localStorage.getItem('he_widget_set_retry_v1') || '[]')).toHaveLength(1);
 
     const retry = await sync.syncAllWidgets();
     expect(retry.setsAdded).toBe(1);
+    expect(retry.setsPending).toBe(0);
     expect(activeSetCount()).toBe(1);
   });
 
@@ -795,6 +799,332 @@ describe('workout-очередь: read-only drain + ack и дедуп по id', 
     expect(morning.exercises[0].sets).toHaveLength(2);
     expect(evening.exercises[0].sets).toHaveLength(1);
     expect(loadActiveSession()).toBeNull();
+  });
+
+  it('поздний set нового упражнения присоединяется к тренировке дня', async () => {
+    // Якорь записи — около «сейчас» (старт = текущее время, длительность 60 мин):
+    // подход «забытого» упражнения не должен рождать отдельную тренировку из одного
+    // сета. Тест не зависит от времени суток и перехода через полночь.
+    const today = localIsoDate();
+    const now = Date.now();
+    const startTime = new Date(now).toTimeString().slice(0, 5);
+    let s = startSession('Сегодня', 1);
+    s = addExerciseToSession(s, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    s = logSet(s, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    expect(finishSessionWithSave({ ...s, sessionId: 'sess_day', date: today, startTime }, 'дневник', 60).saved).toBe(
+      true,
+    );
+
+    const workout = [{ type: 'set_add', id: 'late-new', exerciseName: 'Тяга блока', weight: 60, reps: 10, ts: now }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(1);
+    expect(res.workoutsStarted).toBe(0);
+    const [day] = loadSessions();
+    expect(loadSessions()).toHaveLength(1);
+    expect(day.exercises.map((ex) => ex.exerciseName)).toEqual(['Жим лёжа', 'Тяга блока']);
+    expect(day.exercises[1].sets).toHaveLength(1);
+    // Группа из плана не теряется, интервал записи не переписывается «сейчас».
+    expect(day.exercises[1].muscleGroup).toBe('back');
+    expect(day.durationMin).toBe(60);
+    expect(loadActiveSession()).toBeNull();
+  });
+
+  describe('pickDayJournalForSet: окно после финиша', () => {
+    const DAY = '2026-05-01';
+    const at = (hhmm: string) => new Date(`${DAY}T${hhmm}:00`).getTime();
+    const makeSaved = (id: string, startTime: string, endTime: string, names: string[]) => {
+      let s = startSession('Сегодня', 1);
+      for (const name of names) s = addExerciseToSession(s, { id: name, name, pattern: '', muscleGroup: '' });
+      return { ...s, sessionId: id, date: DAY, startTime, endTime };
+    };
+
+    it('упражнения нет в записи, но подход сразу после финиша — берём запись дня', () => {
+      const morning = makeSaved('morning', '10:00', '11:00', ['Жим лёжа']);
+      expect(pickDayJournalForSet([morning], DAY, 'Тяга блока', at('11:40'))?.sessionId).toBe('morning');
+    });
+
+    it('подход через 3 часа после финиша — уже другая тренировка', () => {
+      const morning = makeSaved('morning', '10:00', '11:00', ['Жим лёжа']);
+      expect(pickDayJournalForSet([morning], DAY, 'Тяга блока', at('14:05'))).toBeNull();
+    });
+
+    it('две тренировки дня: берём ближайшую по времени', () => {
+      const morning = makeSaved('morning', '10:00', '11:00', ['Жим лёжа']);
+      const evening = makeSaved('evening', '14:00', '15:00', ['Жим лёжа']);
+      expect(pickDayJournalForSet([morning, evening], DAY, 'Жим лёжа', at('15:20'))?.sessionId).toBe('evening');
+      expect(pickDayJournalForSet([morning, evening], DAY, 'Жим лёжа', at('11:10'))?.sessionId).toBe('morning');
+    });
+
+    it('вне окна без совпадения упражнения — новой записи нет', () => {
+      const morning = makeSaved('morning', '10:00', '11:00', ['Жим лёжа']);
+      expect(pickDayJournalForSet([morning], DAY, 'Присед', at('20:00'))).toBeNull();
+    });
+
+    it('подход раньше старта записи к ней не прилипает', () => {
+      const morning = makeSaved('morning', '10:00', '11:00', ['Жим лёжа']);
+      expect(pickDayJournalForSet([morning], DAY, 'Тяга блока', at('09:30'))).toBeNull();
+    });
+
+    it('импорт без интервала (00:00–00:00, 0 мин) времени не задаёт', () => {
+      const imported = { ...makeSaved('imported', '00:00', '00:00', ['Жим лёжа']), durationMin: 0 };
+      expect(pickDayJournalForSet([imported], DAY, 'Присед', at('01:00'))).toBeNull();
+      // Своё упражнение по-прежнему находится.
+      expect(pickDayJournalForSet([imported], DAY, 'Жим лёжа', at('01:00'))?.sessionId).toBe('imported');
+    });
+
+    it('время важнее упражнения: ближайшая запись без него выигрывает', () => {
+      const morning = makeSaved('morning', '10:00', '11:00', ['Присед']);
+      const evening = makeSaved('evening', '14:00', '15:00', ['Жим лёжа']);
+      expect(pickDayJournalForSet([morning, evening], DAY, 'Жим лёжа', at('11:30'))?.sessionId).toBe('morning');
+      expect(pickDayJournalForSet([morning, evening], DAY, 'Жим лёжа', at('14:30'))?.sessionId).toBe('evening');
+    });
+
+    it('граница окна: +2:00 входит, +2:00:01 — уже нет', () => {
+      const morning = makeSaved('morning', '10:00', '11:00', ['Жим лёжа']);
+      expect(pickDayJournalForSet([morning], DAY, 'Тяга блока', at('13:00'))?.sessionId).toBe('morning');
+      expect(pickDayJournalForSet([morning], DAY, 'Тяга блока', at('13:00') + 1000)).toBeNull();
+    });
+
+    it('дописанный подход не сдвигает окно: якорь — конец тренировки', () => {
+      // Подход, дописанный в 20:30, оставляет endTime 19:00; подход в 23:30 — уже новая
+      // тренировка, а не продолжение той же записи по цепочке.
+      const evening = makeSaved('evening', '18:00', '19:00', ['Жим лёжа']);
+      evening.exercises[0].sets = [
+        {
+          setNumber: 1,
+          weightKg: 80,
+          reps: 8,
+          rpe: 8,
+          rir: 2,
+          isPR: false,
+          notes: '',
+          sourceTs: at('20:30'),
+        },
+      ];
+      expect(pickDayJournalForSet([evening], DAY, 'Жим лёжа', at('20:00'))?.sessionId).toBe('evening');
+      expect(pickDayJournalForSet([evening], DAY, 'Жим лёжа', at('23:30'))).toBeNull();
+    });
+
+    it('время записи неизвестно — прежнее правило по упражнению', () => {
+      const odd = makeSaved('odd', '', '', ['Жим лёжа']);
+      expect(pickDayJournalForSet([odd], DAY, 'Жим лёжа', at('11:10'))?.sessionId).toBe('odd');
+      expect(pickDayJournalForSet([odd], DAY, 'Тяга блока', at('11:10'))).toBeNull();
+    });
+
+    it('нет endTime — якорь по старту записи', () => {
+      const odd = makeSaved('odd', '10:00', '', ['Жим лёжа']);
+      // 11:30 — в окне после старта, 12:30 — уже нет.
+      expect(pickDayJournalForSet([odd], DAY, 'Тяга блока', at('11:30'))?.sessionId).toBe('odd');
+      expect(pickDayJournalForSet([odd], DAY, 'Тяга блока', at('12:30'))).toBeNull();
+    });
+  });
+
+  it('workout_start с чужой живой сессией: архивирует её и начинает сегодняшнюю', async () => {
+    const yesterday = addDaysIso(localIsoDate(), -1);
+    let prev = startSession('Вчера', 1);
+    prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = { ...prev, sessionId: 'sess_prev', date: yesterday, startTime: '18:00' };
+    expect(saveActiveSession(prev, 1, { allowEmpty: true })).toBe(true);
+    // Сессия не трогалась больше суток — виджет показывает «Начать», а не «● Идёт».
+    const raw = JSON.parse(localStorage.getItem('he_workout_active_v1') || '{}');
+    localStorage.setItem('he_workout_active_v1', JSON.stringify({ ...raw, savedAt: Date.now() - 26 * 60 * 60_000 }));
+    expect(loadSessions()).toHaveLength(0);
+
+    const workout = [{ type: 'workout_start', id: 'start-1', ts: Date.now() }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.workoutsStarted).toBe(1);
+    expect(res.workoutsFinished).toBe(1);
+    // Вчерашняя с подходом — в дневнике, живая копия — сегодняшняя, не она же.
+    expect(loadSessions()).toHaveLength(1);
+    expect(loadSessions()[0].sessionId).toBe('sess_prev');
+    expect(loadSessions()[0].exercises[0].sets).toHaveLength(1);
+    const live = loadActiveSession();
+    expect(live).not.toBeNull();
+    expect(live?.sessionId).not.toBe('sess_prev');
+    expect(live?.date).toBe(localIsoDate());
+  });
+
+  it('workout_start: если архив не записался (квота), чужая сессия не теряется', async () => {
+    const yesterday = addDaysIso(localIsoDate(), -1);
+    let prev = startSession('Вчера', 1);
+    prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = { ...prev, sessionId: 'sess_prev2', date: yesterday, startTime: '18:00' };
+    saveActiveSession(prev, 1, { allowEmpty: true });
+    const raw = JSON.parse(localStorage.getItem('he_workout_active_v1') || '{}');
+    localStorage.setItem('he_workout_active_v1', JSON.stringify({ ...raw, savedAt: Date.now() - 26 * 60 * 60_000 }));
+
+    const workout = [{ type: 'workout_start', id: 'start-2', ts: Date.now() }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_workout_log_v2') throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    const notices: string[] = [];
+    const onNotice = (ev: Event) => notices.push(String((ev as CustomEvent).detail?.text || ''));
+    window.addEventListener('he-widget-notice', onNotice);
+    const res = await sync.syncAllWidgets().finally(() => {
+      quota.mockRestore();
+      window.removeEventListener('he-widget-notice', onNotice);
+    });
+
+    expect(res.workoutsStarted).toBe(0);
+    expect(res.workoutsFinished).toBe(0);
+    expect(loadSessions()).toHaveLength(0);
+    expect(loadActiveSession()?.sessionId).toBe('sess_prev2');
+    // Пользователь видит причину, а не молчащий тап.
+    expect(notices.join(' ')).toContain('не удалось сохранить');
+  });
+
+  it('workout_start: архив удался, а новая сессия не записалась — данные не теряются', async () => {
+    const yesterday = addDaysIso(localIsoDate(), -1);
+    let prev = startSession('Вчера', 1);
+    prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = { ...prev, sessionId: 'sess_prev3', date: yesterday, startTime: '18:00' };
+    saveActiveSession(prev, 1, { allowEmpty: true });
+    const raw = JSON.parse(localStorage.getItem('he_workout_active_v1') || '{}');
+    localStorage.setItem('he_workout_active_v1', JSON.stringify({ ...raw, savedAt: Date.now() - 26 * 60 * 60_000 }));
+
+    const workout = [{ type: 'workout_start', id: 'start-3', ts: Date.now() }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+    const realSetItem = localStorage.setItem.bind(localStorage);
+    // Журнал пишется, живой ключ — нет (квота ровно на него).
+    const quota = vi.spyOn(localStorage, 'setItem').mockImplementation((key: string, value: string) => {
+      if (key === 'he_workout_active_v1') throw new DOMException('quota', 'QuotaExceededError');
+      realSetItem(key, value);
+    });
+    const notices: string[] = [];
+    const onNotice = (ev: Event) => notices.push(String((ev as CustomEvent).detail?.text || ''));
+    window.addEventListener('he-widget-notice', onNotice);
+    const res = await sync.syncAllWidgets().finally(() => {
+      quota.mockRestore();
+      window.removeEventListener('he-widget-notice', onNotice);
+    });
+
+    // Вчерашняя запись сохранена в дневнике, новой живой сессии нет (старт не соврал).
+    expect(res.workoutsFinished).toBe(1);
+    expect(res.workoutsStarted).toBe(0);
+    expect(loadSessions().map((s) => s.sessionId)).toContain('sess_prev3');
+    expect(loadActiveSession()).toBeNull();
+    // Тап не исчезает молча: причина видна в приложении.
+    expect(notices.join(' ')).toContain('новую начать не удалось');
+  });
+
+  it('workout_start: sessionId новой сессии не совпадает с уже записанной', async () => {
+    const yesterday = addDaysIso(localIsoDate(), -1);
+    const now = Date.now();
+    // В журнале уже есть запись с id, который `startSession` сгенерирует в этот же тик.
+    let clash = startSession('Вчера', 1);
+    clash = addExerciseToSession(clash, { id: 'row', name: 'Тяга штанги', pattern: 'pull', muscleGroup: 'back' });
+    clash = logSet(clash, 0, { setNumber: 1, weightKg: 60, reps: 10, rpe: 8, rir: 2 }).session;
+    const clashId = `sess_${now}`;
+    saveSessions([{ ...clash, sessionId: clashId, date: yesterday, startTime: '18:00' }]);
+
+    let prev = startSession('Вчера', 1);
+    prev = addExerciseToSession(prev, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    prev = logSet(prev, 0, { setNumber: 1, weightKg: 75, reps: 10, rpe: 8, rir: 2 }).session;
+    prev = { ...prev, sessionId: 'sess_prev4', date: yesterday, startTime: '18:00' };
+    saveActiveSession(prev, 1, { allowEmpty: true });
+    const raw = JSON.parse(localStorage.getItem('he_workout_active_v1') || '{}');
+    localStorage.setItem('he_workout_active_v1', JSON.stringify({ ...raw, savedAt: Date.now() - 26 * 60 * 60_000 }));
+
+    const workout = [{ type: 'workout_start', id: 'start-4', ts: now }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+    const clock = vi.spyOn(Date, 'now').mockReturnValue(now);
+    const res = await sync.syncAllWidgets().finally(() => clock.mockRestore());
+
+    expect(res.workoutsStarted).toBe(1);
+    const live = loadActiveSession();
+    expect(live).not.toBeNull();
+    expect(live?.sessionId).not.toBe(clashId);
+    expect(live?.sessionId.startsWith(`sess_${now}_`)).toBe(true);
+    // Обе записи дня на месте: старая в дневнике, новая — живая.
+    expect(loadSessions().map((s) => s.sessionId)).toContain(clashId);
+  });
+
+  it('дописывание в запись с durationMin 0 сохраняет её интервал', async () => {
+    const today = localIsoDate();
+    let legacy = startSession('Сегодня', 1);
+    legacy = addExerciseToSession(legacy, { id: 'bench', name: 'Жим лёжа', pattern: 'chest', muscleGroup: 'chest' });
+    legacy = logSet(legacy, 0, { setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2 }).session;
+    // Импорт/старый формат: интервал есть, длительность не записана.
+    const record = {
+      ...legacy,
+      sessionId: 'sess_legacy',
+      date: today,
+      startTime: '10:00',
+      endTime: '11:00',
+      durationMin: 0,
+    };
+    saveSessions([record]);
+
+    const workout = [
+      {
+        type: 'set_add',
+        id: 'late-legacy',
+        exerciseName: 'Жим лёжа',
+        weight: 82.5,
+        reps: 8,
+        ts: new Date(`${today}T10:30:00`).getTime(),
+      },
+    ];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.setsAdded).toBe(1);
+    const [saved] = loadSessions();
+    expect(saved.exercises[0].sets).toHaveLength(2);
+    expect(saved.durationMin).toBe(60);
+    expect(saved.endTime).toBe('11:00');
+  });
+
+  it('workout_start из очереди прошлого дня стартует сегодня, а не вчера', async () => {
+    const yesterday = addDaysIso(localIsoDate(), -1);
+    const ts = new Date(`${yesterday}T18:00:00`).getTime();
+    const workout = [{ type: 'workout_start', id: 'start-stale', ts }];
+    const { sync } = await nativeModules({
+      drainQueue: async () => ({ items: '[]', count: 0 }),
+      drainWorkoutQueue: async () => ({ items: JSON.stringify(workout), count: workout.length }),
+      ackWorkoutQueue: async () => ({ ok: true, queue: 0 }),
+    });
+
+    const res = await sync.syncAllWidgets();
+    expect(res.workoutsStarted).toBe(1);
+    const live = loadActiveSession();
+    expect(live).not.toBeNull();
+    // Метка вчерашняя — дата старта «сегодня», иначе тренировка уехала бы в прошлый день.
+    expect(live?.date).toBe(localIsoDate());
   });
 
   it('retro без id: та же метка ts не задваивает подход (старая сборка)', async () => {
