@@ -1,6 +1,7 @@
 /**
  * editor-popup.test.tsx — EditorPopupSelect/EditorPopupNumber (общий попап-выбор
  * ручного конструктора). Кнопка-триггер → тёмный sheet в portal на body.
+ * a11y: dialog + listbox, roving tabindex, фокус-трап и возврат фокуса на триггер.
  */
 import React from 'react';
 import { describe, expect, it, beforeEach, afterEach } from 'vitest';
@@ -72,6 +73,94 @@ describe('EditorPopupSelect', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('связывает триггер со списком: aria-haspopup/aria-expanded/aria-controls, listbox aria-labelledby', () => {
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} title="Цель" />);
+    const trigger = screen.getByRole('button', { name: '✂️ Сушка' });
+    expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(trigger.getAttribute('aria-controls')).toBeNull();
+
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const listbox = screen.getByRole('listbox');
+    expect(listbox.id).toBeTruthy();
+    expect(trigger.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(listbox.getAttribute('aria-labelledby')).toBe(screen.getByText('Цель').id);
+  });
+
+  it('при открытии фокус на выбранной опции, без выбора — на первой', () => {
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: '✂️ Сушка' }));
+    expect(document.activeElement).toBe(screen.getAllByRole('option')[1]);
+    cleanup();
+
+    render(<EditorPopupSelect value="" options={OPTIONS} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: '—' }));
+    expect(document.activeElement).toBe(screen.getAllByRole('option')[0]);
+  });
+
+  it('ArrowDown/ArrowUp/Home/End перемещают фокус по опциям', () => {
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: '✂️ Сушка' }));
+    const options = screen.getAllByRole('option');
+    expect(document.activeElement).toBe(options[1]);
+
+    fireEvent.keyDown(options[1], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(options[2]);
+    fireEvent.keyDown(options[2], { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(options[0]);
+    fireEvent.keyDown(options[0], { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(options[2]);
+    fireEvent.keyDown(options[2], { key: 'Home' });
+    expect(document.activeElement).toBe(options[0]);
+    fireEvent.keyDown(options[0], { key: 'End' });
+    expect(document.activeElement).toBe(options[2]);
+  });
+
+  it('Tab/Shift+Tab не выпускают фокус из диалога', () => {
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: '✂️ Сушка' }));
+    const dialog = screen.getByRole('dialog');
+    const options = screen.getAllByRole('option');
+    const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
+
+    closeBtn.focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(document.activeElement).toBe(options[1]);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+
+    fireEvent.keyDown(window, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(closeBtn);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it('после Escape фокус возвращается на триггер', () => {
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} />);
+    const trigger = screen.getByRole('button', { name: '✂️ Сушка' });
+    fireEvent.click(trigger);
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('после выбора, «Закрыть» и клика по подложке фокус возвращается на триггер', () => {
+    let picked = '';
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={(v) => (picked = v)} />);
+    const trigger = screen.getByRole('button', { name: '✂️ Сушка' });
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByText('⚖ Поддержание'));
+    expect(picked).toBe('maintenance');
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    expect(document.activeElement).toBe(trigger);
+
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByTestId('editor-popup-overlay'));
+    expect(document.activeElement).toBe(trigger);
+  });
 });
 
 describe('EditorPopupNumber', () => {
@@ -95,5 +184,51 @@ describe('EditorPopupNumber', () => {
     fireEvent.click(screen.getByRole('button', { name: '2 дн' }));
     expect(screen.getByText('1 дн')).toBeTruthy();
     expect(screen.getByText('3 дн')).toBeTruthy();
+  });
+
+  it('dialog/aria/listbox: aria-haspopup, aria-controls, фокус на текущем числе', () => {
+    render(<EditorPopupNumber value={3} min={1} max={4} onChange={() => {}} title="Тренировок в неделе" />);
+    const trigger = screen.getByRole('button', { name: '3' });
+    expect(trigger.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    const dialog = screen.getByRole('dialog');
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-label')).toBe('Тренировок в неделе');
+
+    const listbox = screen.getByRole('listbox');
+    expect(trigger.getAttribute('aria-controls')).toBe(listbox.id);
+    expect(listbox.getAttribute('aria-labelledby')).toBe(screen.getByText('Тренировок в неделе').id);
+
+    const options = screen.getAllByRole('option');
+    expect(options).toHaveLength(4);
+    expect(document.activeElement).toBe(options[2]);
+
+    fireEvent.keyDown(options[2], { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(options[1]);
+    fireEvent.keyDown(options[1], { key: 'End' });
+    expect(document.activeElement).toBe(options[3]);
+
+    const closeBtn = screen.getByRole('button', { name: 'Закрыть' });
+    closeBtn.focus();
+    fireEvent.keyDown(window, { key: 'Tab' });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    expect(document.activeElement).toBe(options[3]);
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('после выбора числа фокус возвращается на триггер', () => {
+    let picked = 0;
+    render(<EditorPopupNumber value={3} min={1} max={4} onChange={(v) => (picked = v)} />);
+    const trigger = screen.getByRole('button', { name: '3' });
+    fireEvent.click(trigger);
+    fireEvent.click(screen.getByText('2'));
+    expect(picked).toBe(2);
+    expect(document.activeElement).toBe(trigger);
   });
 });

@@ -28,6 +28,30 @@ export interface HistoryStorage {
  *  подменял открытую программу состоянием другой. */
 export const UNDO_HISTORY_KEY = 'he_editor_history';
 export const MAX_HISTORY = 50;
+
+/** Событие «история правок изменилась»: карточка истории в редакторе слушает
+ *  его, иначе список оставался снимком на момент монтирования. */
+export const EDITOR_HISTORY_EVENT = 'he-editor-history-changed';
+
+/** Сообщить UI, что past/future истории переписаны (undo/redo/push). */
+export function notifyEditorHistoryChanged(): void {
+  try {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event(EDITOR_HISTORY_EVENT));
+  } catch {
+    /* среда без window (SSR/тест) — сигнал не нужен */
+  }
+}
+
+/** Удалить историю правок программы (при удалении программы — чтобы снапшоты
+ *  не висели сиротами и не занимали квоту). */
+export function clearHistoryFor(programId: string, storage: HistoryStorage): void {
+  try {
+    storage.removeItem(`${UNDO_HISTORY_KEY}:${programId}`);
+    notifyEditorHistoryChanged();
+  } catch {
+    /* среда без записи — чистить нечего */
+  }
+}
 export const MAX_STORAGE_BYTES = 2_000_000;
 
 export function emptyHistory(): UndoHistory {
@@ -73,6 +97,7 @@ export function saveHistory(storage: HistoryStorage, hist: UndoHistory, key: str
     if (serialized.length <= MAX_STORAGE_BYTES) {
       try {
         storage.setItem(key, serialized);
+        notifyEditorHistoryChanged();
         return next;
       } catch {
         // QuotaExceededError: отбрасываем самые старые записи и пробуем снова.

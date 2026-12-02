@@ -11,21 +11,61 @@ import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
 import { ACCENT, IN } from './training-ui';
 
+/** Фокусируемые элементы диалога. tabindex="-1" — только программный фокус (roving listbox). */
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]):not([tabindex="-1"]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+const focusableIn = (root: HTMLElement): HTMLElement[] =>
+  Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+
 export const EditorOverlay: React.FC<{ onClose: () => void; children: React.ReactNode; label?: string }> = ({
   onClose,
   children,
   label = 'Выбор',
 }) => {
   const overlayRef = React.useRef<HTMLDivElement>(null);
+  // Escape закрывает; Tab/Shift+Tab циклически ходят только внутри диалога.
   React.useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        onClose();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const overlay = overlayRef.current;
+      if (!overlay) return;
+      const focusable = focusableIn(overlay);
+      if (focusable.length === 0) {
+        event.preventDefault();
+        overlay.focus();
+        return;
+      }
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      const active = document.activeElement;
+      const inside = active instanceof Node && overlay.contains(active);
+      if (event.shiftKey && (active === first || !inside)) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && (active === last || !inside)) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  // Начальный фокус: выбранная (или первая) опция списка, иначе первый фокусируемый элемент.
   React.useEffect(() => {
-    overlayRef.current?.focus();
+    const overlay = overlayRef.current;
+    if (!overlay) return;
+    const initial =
+      overlay.querySelector<HTMLElement>('[role="option"][tabindex="0"]') ??
+      overlay.querySelector<HTMLElement>('[role="option"]') ??
+      focusableIn(overlay)[0] ??
+      overlay;
+    initial.focus();
   }, []);
   if (typeof document === 'undefined') return null;
   return ReactDOM.createPortal(
@@ -104,6 +144,57 @@ export interface EditorPopupOption {
   desc?: string;
 }
 
+const clampIndex = (index: number, total: number) => (total > 0 ? Math.min(Math.max(index, 0), total - 1) : 0);
+
+/**
+ * Общее состояние попапа-списка: roving tabindex (один tab-stop на список),
+ * ArrowUp/ArrowDown/Home/End водят фокус по [role="option"], закрытие возвращает
+ * фокус на кнопку-триггер (Escape, выбор, «Закрыть», клик по подложке).
+ */
+function useEditorPopupList(initialIndex: () => number, total: number) {
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
+  const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
+  const [open, setOpen] = useState(false);
+  const [activeIndex, setActiveIndex] = useState(0);
+
+  const openPopup = () => {
+    setActiveIndex(clampIndex(initialIndex(), total));
+    setOpen(true);
+  };
+
+  const close = React.useCallback(() => {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }, []);
+
+  const focusOption = (index: number) => {
+    if (total <= 0) return;
+    const next = ((index % total) + total) % total;
+    setActiveIndex(next);
+    optionRefs.current[next]?.focus();
+  };
+
+  const onListKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    const current = optionRefs.current.findIndex((node) => node === document.activeElement);
+    const from = current >= 0 ? current : clampIndex(activeIndex, total);
+    if (event.key === 'ArrowDown') {
+      event.preventDefault();
+      focusOption(from + 1);
+    } else if (event.key === 'ArrowUp') {
+      event.preventDefault();
+      focusOption(from - 1);
+    } else if (event.key === 'Home') {
+      event.preventDefault();
+      focusOption(0);
+    } else if (event.key === 'End') {
+      event.preventDefault();
+      focusOption(total - 1);
+    }
+  };
+
+  return { open, openPopup, close, activeIndex, triggerRef, optionRefs, onListKeyDown };
+}
+
 /** Попап-выбор опции (замена нативного select). */
 export const EditorPopupSelect: React.FC<{
   value: string;
@@ -115,16 +206,23 @@ export const EditorPopupSelect: React.FC<{
   disabled?: boolean;
   buttonStyle?: React.CSSProperties;
 }> = ({ value, options, onChange, title = 'Выберите', ariaLabel, placeholder = '—', disabled, buttonStyle }) => {
-  const [open, setOpen] = useState(false);
+  const listId = React.useId();
+  const titleId = React.useId();
+  const { open, openPopup, close, activeIndex, triggerRef, optionRefs, onListKeyDown } = useEditorPopupList(
+    () => options.findIndex((o) => o.id === value),
+    options.length,
+  );
   const sel = options.find((o) => o.id === value);
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         aria-label={ariaLabel}
         aria-haspopup="listbox"
         aria-expanded={open}
-        onClick={() => setOpen(true)}
+        aria-controls={open ? listId : undefined}
+        onClick={openPopup}
         disabled={disabled}
         style={{
           ...IN,
@@ -144,7 +242,7 @@ export const EditorPopupSelect: React.FC<{
         {sel?.label ?? placeholder}
       </button>
       {open && (
-        <EditorOverlay onClose={() => setOpen(false)} label={title}>
+        <EditorOverlay onClose={close} label={title}>
           <div onClick={(e) => e.stopPropagation()} style={editorSheet}>
             <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
             <div
@@ -157,19 +255,31 @@ export const EditorPopupSelect: React.FC<{
                 scrollbarColor: 'rgba(255,255,255,0.2) transparent',
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 700, color: ACCENT, marginBottom: 10 }}>{title}</div>
-              <div role="listbox" aria-label={title} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {options.map((o) => {
+              <div id={titleId} style={{ fontSize: 14, fontWeight: 700, color: ACCENT, marginBottom: 10 }}>
+                {title}
+              </div>
+              <div
+                id={listId}
+                role="listbox"
+                aria-labelledby={titleId}
+                onKeyDown={onListKeyDown}
+                style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+              >
+                {options.map((o, index) => {
                   const isSel = o.id === value;
                   return (
                     <button
                       key={o.id}
+                      ref={(node) => {
+                        optionRefs.current[index] = node;
+                      }}
                       type="button"
                       role="option"
                       aria-selected={isSel}
+                      tabIndex={index === activeIndex ? 0 : -1}
                       onClick={() => {
                         onChange(o.id);
-                        setOpen(false);
+                        close();
                       }}
                       style={{
                         ...editorOptionBtn,
@@ -201,7 +311,7 @@ export const EditorPopupSelect: React.FC<{
                   );
                 })}
               </div>
-              <button onClick={() => setOpen(false)} style={editorSheetCloseBtn}>
+              <button type="button" onClick={close} style={editorSheetCloseBtn}>
                 Закрыть
               </button>
             </div>
@@ -223,13 +333,23 @@ export const EditorPopupNumber: React.FC<{
   format?: (v: number) => string;
   buttonStyle?: React.CSSProperties;
 }> = ({ value, min, max, onChange, title = 'Выберите', ariaLabel, format = (v) => String(v), buttonStyle }) => {
-  const [open, setOpen] = useState(false);
+  const listId = React.useId();
+  const titleId = React.useId();
+  const numbers = Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i);
+  const { open, openPopup, close, activeIndex, triggerRef, optionRefs, onListKeyDown } = useEditorPopupList(
+    () => numbers.indexOf(value),
+    numbers.length,
+  );
   return (
     <>
       <button
+        ref={triggerRef}
         type="button"
         aria-label={ariaLabel}
-        onClick={() => setOpen(true)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        aria-controls={open ? listId : undefined}
+        onClick={openPopup}
         style={{
           ...IN,
           padding: '6px 8px',
@@ -247,7 +367,7 @@ export const EditorPopupNumber: React.FC<{
         {format(value)}
       </button>
       {open && (
-        <EditorOverlay onClose={() => setOpen(false)} label={title}>
+        <EditorOverlay onClose={close} label={title}>
           <div onClick={(e) => e.stopPropagation()} style={editorSheet}>
             <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
             <div
@@ -260,17 +380,31 @@ export const EditorPopupNumber: React.FC<{
                 scrollbarColor: 'rgba(255,255,255,0.2) transparent',
               }}
             >
-              <div style={{ fontSize: 14, fontWeight: 700, color: ACCENT, marginBottom: 10 }}>{title}</div>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {Array.from({ length: Math.max(0, max - min + 1) }, (_, i) => min + i).map((v) => {
+              <div id={titleId} style={{ fontSize: 14, fontWeight: 700, color: ACCENT, marginBottom: 10 }}>
+                {title}
+              </div>
+              <div
+                id={listId}
+                role="listbox"
+                aria-labelledby={titleId}
+                onKeyDown={onListKeyDown}
+                style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
+              >
+                {numbers.map((v, index) => {
                   const isSel = v === value;
                   return (
                     <button
                       key={v}
+                      ref={(node) => {
+                        optionRefs.current[index] = node;
+                      }}
                       type="button"
+                      role="option"
+                      aria-selected={isSel}
+                      tabIndex={index === activeIndex ? 0 : -1}
                       onClick={() => {
                         onChange(v);
-                        setOpen(false);
+                        close();
                       }}
                       style={{
                         ...editorOptionBtn,
@@ -286,7 +420,7 @@ export const EditorPopupNumber: React.FC<{
                   );
                 })}
               </div>
-              <button onClick={() => setOpen(false)} style={editorSheetCloseBtn}>
+              <button type="button" onClick={close} style={editorSheetCloseBtn}>
                 Закрыть
               </button>
             </div>

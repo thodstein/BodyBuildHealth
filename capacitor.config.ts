@@ -49,6 +49,13 @@ const config: CapacitorConfig = {
       readyTimeout: 10000,
       autoDeleteBundles: true,
     },
+    SystemBars: {
+      // Capacitor 8.5.1 инжектит --safe-area-inset-* в WebView до появления
+      // document.documentElement → "Cannot read properties of null (reading
+      // 'style')" на каждом старте. Приложение использует env(safe-area-inset-*),
+      // а не эти переменные, поэтому инъекцию отключаем.
+      insetsHandling: 'disable',
+    },
   },
 };
 

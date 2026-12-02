@@ -70,6 +70,13 @@ import {
   MAX_SESSIONS_PER_WEEK,
   supersetPartnersFor,
 } from './program-block-ops';
+import {
+  TOUCH_LONG_PRESS_MS,
+  TOUCH_MOVE_CANCEL_PX,
+  isLongPress,
+  nearestIndex,
+  type ReorderRect,
+} from './touch-reorder';
 import { calcBBPlanMetrics } from '../../../engines/bb/bb-metrics.engine';
 import {
   findRotationAlternatives,
@@ -773,6 +780,120 @@ export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: User
   );
 };
 
+/** Прямоугольники карточек для nearestIndex: пустой слот не должен выигрывать у реальной карточки. */
+function touchRects(refs: React.MutableRefObject<(HTMLDivElement | null)[]>): ReorderRect[] {
+  return refs.current.map((el) => {
+    if (!el) return { top: Number.POSITIVE_INFINITY, height: 0 };
+    const r = el.getBoundingClientRect();
+    return { top: r.top, height: r.height };
+  });
+}
+
+interface TouchReorderHandlers {
+  onTouchStart: (index: number) => (e: React.TouchEvent) => void;
+  onTouchMove: (e: React.TouchEvent) => void;
+  onTouchEnd: (e: React.TouchEvent) => void;
+  onTouchCancel: () => void;
+}
+
+/**
+ * Touch-фолбэк перетаскивания для вертикальных списков (недели, дни): long-press на ручке
+ * включает режим, движение выбирает ближайшую карточку, отпускание переносит её.
+ * Тот же приём, что у блоков упражнений в BlockList, но геометрия/выбор — через чистые
+ * хелперы touch-reorder. Desktop HTML5 DnD и кнопки ▲/▼ не затрагиваются.
+ */
+function useTouchReorder(
+  refs: React.MutableRefObject<(HTMLDivElement | null)[]>,
+  onMove: (from: number, to: number) => void,
+): { overIdx: number | null; handlers: TouchReorderHandlers } {
+  const srcRef = React.useRef<number | null>(null);
+  const armedRef = React.useRef<number | null>(null);
+  const timerRef = React.useRef<number | null>(null);
+  const startRef = React.useRef<{ x: number; y: number } | null>(null);
+  // Цель дублируется в ref: touchend не должен зависеть от того, успел ли отрендериться последний touchmove.
+  const overRef = React.useRef<number | null>(null);
+  const [overIdx, setOverIdx] = useState<number | null>(null);
+
+  const reset = () => {
+    if (timerRef.current != null) {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    srcRef.current = null;
+    armedRef.current = null;
+    startRef.current = null;
+    overRef.current = null;
+    setOverIdx(null);
+  };
+
+  const onTouchStart = (index: number) => (e: React.TouchEvent) => {
+    if (e.touches.length !== 1) return;
+    reset();
+    srcRef.current = index;
+    const t = e.touches[0];
+    startRef.current = { x: t.clientX, y: t.clientY };
+    const startedAt = Date.now();
+    const arm = () => {
+      if (srcRef.current !== index || !startRef.current) return;
+      const elapsed = Date.now() - startedAt;
+      if (!isLongPress(elapsed)) {
+        timerRef.current = window.setTimeout(arm, Math.max(0, TOUCH_LONG_PRESS_MS - elapsed));
+        return;
+      }
+      timerRef.current = null;
+      armedRef.current = index;
+      overRef.current = index;
+      setOverIdx(index);
+      try {
+        navigator.vibrate?.(15);
+      } catch {
+        /* ignore */
+      }
+    };
+    timerRef.current = window.setTimeout(arm, TOUCH_LONG_PRESS_MS);
+  };
+
+  const onTouchMove = (e: React.TouchEvent) => {
+    if (srcRef.current == null) return;
+    const t = e.touches[0];
+    if (!t) return;
+    if (armedRef.current == null) {
+      const start = startRef.current;
+      if (!start) return;
+      // Сдвиг до срабатывания long-press — это скролл: отменяем удержание.
+      if (
+        Math.abs(t.clientX - start.x) > TOUCH_MOVE_CANCEL_PX ||
+        Math.abs(t.clientY - start.y) > TOUCH_MOVE_CANCEL_PX
+      ) {
+        reset();
+      }
+      return;
+    }
+    // preventDefault только после активации long-press: до неё скролл должен работать.
+    if (e.cancelable) e.preventDefault();
+    const next = nearestIndex(touchRects(refs), t.clientY);
+    if (next >= 0 && next !== overRef.current) {
+      overRef.current = next;
+      setOverIdx(next);
+    }
+  };
+
+  const onTouchEnd = (e: React.TouchEvent) => {
+    const from = armedRef.current;
+    const to = overRef.current;
+    if (from != null && to != null && from !== to) {
+      if (e.cancelable) e.preventDefault();
+      onMove(from, to);
+    }
+    reset();
+  };
+
+  return {
+    overIdx,
+    handlers: { onTouchStart, onTouchMove, onTouchEnd, onTouchCancel: reset },
+  };
+}
+
 const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => void; level: string }> = ({
   body,
   onChange,
@@ -797,6 +918,27 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     }
   });
   const [showHeatmap, setShowHeatmap] = useState(false);
+  // MesoHeatmap мемоизирован по `program`: объект должен пересобираться только
+  // при изменении тела/уровня, а не на каждый рендер BBEditor.
+  const heatmapProgram = React.useMemo(() => {
+    if (!showHeatmap || body.weeks.length <= 1) return null;
+    return {
+      meta: {
+        id: 'tmp',
+        title: 'tmp',
+        author: '',
+        goal: 'hypertrophy',
+        level,
+        daysPerWeek: body.weeks[0]?.sessions.length ?? 3,
+        weeks: body.weeks.length,
+        direction: 'bb' as const,
+        createdAt: '',
+        updatedAt: '',
+        source: 'custom' as const,
+      },
+      bb: body,
+    } as any;
+  }, [showHeatmap, body, level]);
   const { confirm } = useConfirmDialog();
   React.useEffect(() => {
     setExpandedWeekIdx((current) =>
@@ -897,6 +1039,9 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     arr.splice(to, 0, moved);
     setWeeks(arr.map((w, i) => ({ ...w, week: i + 1 })));
   };
+  // Touch-фолбэк: long-press на ручке «☰» перетаскивает неделю (desktop — HTML5 DnD выше).
+  const weekCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const weekTouch = useTouchReorder(weekCardRefs, moveWeek);
 
   /** Метрики для выбранной недели — мемоизированы по хэшу выбранной недели (не всей программы). */
   const selectedWeek = volWeekIdx != null ? body.weeks[volWeekIdx] : null;
@@ -1164,35 +1309,11 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
           </button>
         </div>
       )}
-      {showHeatmap &&
-        body.weeks.length > 1 &&
-        (() => {
-          try {
-            const tmpProg = {
-              meta: {
-                id: 'tmp',
-                title: 'tmp',
-                author: '',
-                goal: 'hypertrophy',
-                level,
-                daysPerWeek: body.weeks[0]?.sessions.length ?? 3,
-                weeks: body.weeks.length,
-                direction: 'bb' as const,
-                createdAt: '',
-                updatedAt: '',
-                source: 'custom' as const,
-              },
-              bb: body,
-            } as any;
-            return (
-              <div role="img" aria-label={`Тепловая карта объёма: ${ruCount(body.weeks.length, RU_WEEKS)}`}>
-                <MesoHeatmap program={tmpProg} dir="bb" />
-              </div>
-            );
-          } catch {
-            return null;
-          }
-        })()}
+      {showHeatmap && heatmapProgram && (
+        <div role="img" aria-label={`Тепловая карта объёма: ${ruCount(body.weeks.length, RU_WEEKS)}`}>
+          <MesoHeatmap program={heatmapProgram} dir="bb" />
+        </div>
+      )}
       {body.weeks.length > 1 && (
         <>
           {/* WeekStrip — липкая лента пилюль недель с цветами фаз, скроллом и MesoHeatmap-мини */}
@@ -1520,6 +1641,9 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
           <div
             className={`editor-week-card${isOpen ? ' is-open' : ''}`}
             key={wi}
+            ref={(el) => {
+              weekCardRefs.current[wi] = el;
+            }}
             draggable
             onDragStart={(e) => {
               weekDragRef.current = wi;
@@ -1545,6 +1669,8 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
               overflow: 'hidden',
               borderLeft: `4px solid ${{ accumulation: '#22c55e', intensification: '#f59e0b', deload: '#ef4444', peaking: '#a78bfa' }[w.phase] ?? '#22c55e'}`,
               background: 'linear-gradient(180deg, rgba(26,28,38,0.72), rgba(20,22,32,0.52))',
+              outline: weekTouch.overIdx === wi ? '2px solid var(--accent, #00e68a)' : undefined,
+              outlineOffset: weekTouch.overIdx === wi ? -2 : undefined,
             }}
           >
             {/* Header row — заголовок недели */}
@@ -1557,19 +1683,44 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                 borderBottom: isOpen ? '1px solid rgba(255,255,255,0.06)' : 'none',
               }}
             >
+              {/* APK/a11y: тач-цель ≥44px + клавиатура — иначе ручка недоступна без мыши. */}
               <span
-                title="Перетащите для изменения порядка недель"
+                role="button"
+                tabIndex={0}
+                aria-label={`Перетащить неделю ${w.week}`}
+                title="Перетащите или ↑/↓ — изменить порядок недель"
+                onKeyDown={(event) => {
+                  if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                    event.preventDefault();
+                    const to = wi + (event.key === 'ArrowUp' ? -1 : 1);
+                    if (to >= 0 && to < body.weeks.length) moveWeek(wi, to);
+                  } else if (event.key === 'Home') {
+                    event.preventDefault();
+                    if (wi !== 0) moveWeek(wi, 0);
+                  } else if (event.key === 'End') {
+                    event.preventDefault();
+                    if (wi !== body.weeks.length - 1) moveWeek(wi, body.weeks.length - 1);
+                  }
+                }}
+                onTouchStart={weekTouch.handlers.onTouchStart(wi)}
+                onTouchMove={weekTouch.handlers.onTouchMove}
+                onTouchEnd={weekTouch.handlers.onTouchEnd}
+                onTouchCancel={weekTouch.handlers.onTouchCancel}
                 style={{
                   cursor: 'grab',
                   fontSize: 12,
                   color: 'rgba(255,255,255,0.35)',
                   userSelect: 'none',
+                  WebkitUserSelect: 'none',
+                  WebkitTouchCallout: 'none',
                   padding: '4px',
                   touchAction: 'none',
-                  minWidth: 24,
+                  minWidth: 44,
+                  minHeight: 44,
                   display: 'inline-flex',
                   alignItems: 'center',
                   justifyContent: 'center',
+                  flexShrink: 0,
                 }}
               >
                 ☰
@@ -2177,6 +2328,20 @@ const SessionList: React.FC<{
     }
     onChange(arr);
   };
+  // Touch-фолбэк: перенос дня на произвольный индекс. День недели закреплён за позицией,
+  // как в moveSession(si, ±1), иначе подписи «ДЕНЬ 1 · Ср» разъезжаются.
+  const moveSessionTo = (from: number, to: number) => {
+    if (from === to || from < 0 || to < 0 || from >= sessions.length || to >= sessions.length) return;
+    const days = sessions.map((s) => s.dayOfWeek);
+    const arr = [...sessions];
+    const [moved] = arr.splice(from, 1);
+    arr.splice(to, 0, moved);
+    const validDay = (d: number | undefined): d is number =>
+      typeof d === 'number' && Number.isInteger(d) && d >= 0 && d <= 6;
+    onChange(arr.map((s, i) => (validDay(days[i]) ? { ...s, dayOfWeek: days[i] } : s)));
+  };
+  const sessionCardRefs = React.useRef<(HTMLDivElement | null)[]>([]);
+  const sessionTouch = useTouchReorder(sessionCardRefs, moveSessionTo);
   const moveBlockToSession = (fromSi: number, bi: number, toSi: number) => {
     if (fromSi === toSi || fromSi < 0 || toSi < 0 || fromSi >= sessions.length || toSi >= sessions.length) return;
     const fromBlocks = sessions[fromSi].blocks;
@@ -2333,6 +2498,9 @@ const SessionList: React.FC<{
         return (
           <div
             key={s.id}
+            ref={(el) => {
+              sessionCardRefs.current[si] = el;
+            }}
             className="editor-session-card"
             style={{
               padding: 0,
@@ -2342,6 +2510,8 @@ const SessionList: React.FC<{
               border: '1px solid rgba(255,255,255,0.07)',
               borderLeft: `3px solid ${dc}`,
               boxShadow: '0 4px 16px rgba(0,0,0,0.18)',
+              outline: sessionTouch.overIdx === si ? '2px solid var(--accent, #00e68a)' : undefined,
+              outlineOffset: sessionTouch.overIdx === si ? -2 : undefined,
               ...(boardMode ? { minWidth: 324, maxWidth: 364, flex: '0 0 324px' } : {}),
             }}
           >
@@ -2355,6 +2525,50 @@ const SessionList: React.FC<{
               }}
             >
               <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+                {!boardMode && (
+                  // APK/a11y: тач-цель ≥44px + клавиатура; в boardMode день листается вбок.
+                  <span
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Перетащить день ${si + 1}`}
+                    title="Перетащите или ↑/↓ — изменить порядок дней"
+                    onKeyDown={(event) => {
+                      if (event.key === 'ArrowUp' || event.key === 'ArrowDown') {
+                        event.preventDefault();
+                        const to = si + (event.key === 'ArrowUp' ? -1 : 1);
+                        if (to >= 0 && to < sessions.length) moveSessionTo(si, to);
+                      } else if (event.key === 'Home') {
+                        event.preventDefault();
+                        if (si !== 0) moveSessionTo(si, 0);
+                      } else if (event.key === 'End') {
+                        event.preventDefault();
+                        if (si !== sessions.length - 1) moveSessionTo(si, sessions.length - 1);
+                      }
+                    }}
+                    onTouchStart={sessionTouch.handlers.onTouchStart(si)}
+                    onTouchMove={sessionTouch.handlers.onTouchMove}
+                    onTouchEnd={sessionTouch.handlers.onTouchEnd}
+                    onTouchCancel={sessionTouch.handlers.onTouchCancel}
+                    style={{
+                      cursor: 'grab',
+                      fontSize: 12,
+                      color: 'rgba(255,255,255,0.35)',
+                      userSelect: 'none',
+                      WebkitUserSelect: 'none',
+                      WebkitTouchCallout: 'none',
+                      padding: '4px',
+                      touchAction: 'none',
+                      minWidth: 44,
+                      minHeight: 44,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      flexShrink: 0,
+                    }}
+                  >
+                    ☰
+                  </span>
+                )}
                 <span
                   style={{
                     width: 30,
@@ -4132,7 +4346,7 @@ const BlockList: React.FC<{
                 style={{
                   ...BTN_GHOST,
                   minWidth: 28,
-                  minHeight: 22,
+                  minHeight: 28,
                   padding: '2px 4px',
                   fontSize: 9,
                   lineHeight: 1,
@@ -4150,7 +4364,7 @@ const BlockList: React.FC<{
                 style={{
                   ...BTN_GHOST,
                   minWidth: 28,
-                  minHeight: 22,
+                  minHeight: 28,
                   padding: '2px 4px',
                   fontSize: 9,
                   lineHeight: 1,

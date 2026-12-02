@@ -45,6 +45,8 @@ import { ProPanelsGroup } from './ProPanelSection';
 import { MesoHeatmap } from './MesoHeatmap';
 import { ProgramNotes, ProgramStrengthScore } from './ProgramExtras';
 import { ProgramRevisionsDiff } from './ProgramRevisions';
+import { ProgramHistoryCard } from './ProgramHistoryCard';
+import { ProgramStorageCard } from './ProgramStorageCard';
 import { StrengthDiaryPanel } from './StrengthDiaryPanel';
 import { CardioLinkCard } from './CardioLinkCard';
 import { CardioConstructor } from './CardioConstructor';
@@ -124,8 +126,10 @@ import {
   createBlank,
   createFromBuild,
   deleteRevision,
+  loadUserPrograms,
 } from '../../../engines/user-program/program-store';
 import { buildManualRuntimePayload, availableWeeks } from '../../../engines/user-program/program-runtime';
+import { writePlanRuntimeSource, runtimeToken } from '../../../engines/user-program/plan-auto-advance';
 import {
   autodraftBBPlan,
   applyPhaseModulation,
@@ -322,7 +326,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
 
   // V6: Toast with variants — replaces plain editorToast div
   const { showToast: showToastRaw, ToastNode } = useEditorToast();
-  const showToast = (m: string, variant?: import('./EditorToast').ToastVariant) => showToastRaw(m, variant);
+  // Стабильная идентичность: memo-панели (MesoHeatmap) получают onToast и
+  // иначе перерисовывались бы на каждый рендер редактора.
+  const showToast = useCallback(
+    (m: string, variant?: import('./EditorToast').ToastVariant) => showToastRaw(m, variant),
+    [showToastRaw],
+  );
 
   // Карточка «🗓 Неделя — расписание» (BB): попап смены/назначения дня недели
   const [schedulePick, setSchedulePick] = useState<SchedulePick | null>(null);
@@ -633,6 +642,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   };
 
   const revisions = program.meta.revisions ?? [];
+  // Счётчик успешных сохранений: диагностика хранилища перечитывает список
+  // программ после записи (updatedAt в памяти не меняется).
+  const [saveTick, setSaveTick] = useState(0);
+  // Список СОХРАНЁННЫХ программ для диагностики хранилища. `getAllPrograms()` —
+  // встроенная библиотека, а не `he_user_programs`. Перечитываем после save.
+  const storagePrograms = useMemo(() => loadUserPrograms(), [program.meta.id, saveTick]);
   const removeRev = (revIdx: number) => {
     const updated = deleteRevision(program.meta.id, revIdx);
     if (updated) onChange(updated);
@@ -670,6 +685,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             lastSavedRef.current = current;
             setIsDirty(false);
           }
+          setSaveTick((value) => value + 1);
         }
       }
     }, UI_METRICS.autosaveMs);
@@ -702,6 +718,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       if (onSave(note) !== false) {
         lastSavedRef.current = JSON.stringify(program);
         setIsDirty(false);
+        setSaveTick((value) => value + 1);
         return true;
       }
       return false;
@@ -803,6 +820,12 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const [execStartDate, setExecStartDate] = useState<string>(() => localIsoDate());
   const execWeeks = availableWeeks(program);
   const sendToExecution = useCallback(() => {
+    // Публикация кладёт в sidecar id программы: если она ещё не сохранена,
+    // авто-переход не найдёт её и молча не сработает. Сохраняем до публикации.
+    if (onSave('Публикация в выполнение') === false) {
+      showToast('⚠ Программа не сохранена — публикация отменена', 'warning');
+      return;
+    }
     const built = buildManualRuntimePayload(program, {
       week: execWeek,
       startDate: execStartDate || undefined,
@@ -831,12 +854,21 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           notifyPlRuntimeSaved();
         } catch {
           // Не оставляем пользователя без плана: возвращаем прежний raw, если он был.
+          let restored = false;
           try {
-            if (previousRaw != null) localStorage.setItem(PL_RUNTIME_KEY, previousRaw);
+            if (previousRaw != null) {
+              localStorage.setItem(PL_RUNTIME_KEY, previousRaw);
+              restored = true;
+            }
           } catch {
-            /* места нет даже на прежний план — сообщаем ниже */
+            /* места нет даже на прежний план */
           }
-          showToast('⚠ Недостаточно места: прежний план выполнения сохранён, новый не записан', 'warning');
+          showToast(
+            restored || previousRaw == null
+              ? '⚠ Недостаточно места: новый план не записан'
+              : '⚠ Недостаточно места: не удалось сохранить ни новый, ни прежний план',
+            'warning',
+          );
           return;
         }
       } else {
@@ -845,8 +877,19 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
       }
     }
     setExecWeek(built.week);
-    showToast(`🚚 Неделя ${built.week} — в выполнении (календарь, плеер, виджет)`);
-  }, [program, showToast, execWeek, execStartDate]);
+    // Sidecar: какая программа/неделя опубликованы. Без него `he_pl_runtime`
+    // остался бы на этой неделе навсегда (см. plan-auto-advance.ts).
+    writePlanRuntimeSource({
+      programId: program.meta.id,
+      week: built.week,
+      startDate: payload.startDate,
+      enabled: true,
+      token: runtimeToken(serialized),
+    });
+    showToast(
+      `🚚 Неделя ${built.week} из ${built.weeks} — в выполнении${built.weeks > 1 ? ' · дальше недели сменятся сами' : ''}`,
+    );
+  }, [program, showToast, execWeek, execStartDate, onSave]);
 
   /** 🖨 PDF-печать программы — print-friendly окно с таблицами */
   const printProgram = useCallback(() => {
@@ -3970,6 +4013,8 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                     </div>
                   </div>
                 )}
+                <ProgramHistoryCard program={program} onRestore={onChangeWithUndo} />
+                <ProgramStorageCard programs={storagePrograms} />
               </div>
             )}
           </div>

@@ -2,6 +2,7 @@ import React, { useState, useMemo, useEffect, useCallback, useRef, Suspense } fr
 import { HeroImg } from '../HeroImg';
 import { localIsoDate } from '../../core/local-date';
 import { onPlRuntimeSaved } from '../../core/pl-runtime-events';
+import { syncPlanWeek } from '../../engines/user-program/plan-auto-advance';
 import {
   EXERCISE_CATALOG,
   getExercisesByGroup,
@@ -592,6 +593,28 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   // notifyPlRuntimeSaved) или `storage` из другой вкладки. Без этого плеер
   // держал старый план до перемонтирования экрана.
   useEffect(() => onPlRuntimeSaved(() => setPlRuntime(safeParsePlRuntime(localStorage.getItem('he_pl_runtime')))), []);
+  /* Авто-переход недель опубликованного ручного плана: при входе на экран,
+     при возврате в приложение и раз в час. `he_pl_runtime` хранит одну неделю,
+     поэтому вторая неделя сама не появлялась (plan-auto-advance.ts). */
+  useEffect(() => {
+    const sync = () => {
+      try {
+        syncPlanWeek();
+      } catch {
+        /* авто-переход — удобство; сбой не должен ломать экран */
+      }
+    };
+    sync();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') sync();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    const timer = window.setInterval(sync, 60 * 60 * 1000);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+      window.clearInterval(timer);
+    };
+  }, []);
   /* Виджеты проведения (пульт/карточка дня/BIG) и дневник стартуют через
      событие he-workout-open. ExecutionZone ловит его только когда смонтирован,
      поэтому экран тренировок тоже слушает: кнопка старта работает из любого места. */

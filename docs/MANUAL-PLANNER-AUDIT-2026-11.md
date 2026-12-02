@@ -289,3 +289,28 @@ vitest run <40 файлов>      → Test Files 40 passed (40) · Tests 457 pas
 APK preflight: design и workflow-гейты — OK; локального Android toolchain нет (java/gradle/ANDROID_HOME), сборка только через CI. Артефакт `3.0.23` собран из `dab9acced` — это волна до P2/P3-фиксов (пустые дни/старт/виджет); для финального APK нужен новый commit и повторный CI.
 
 **Замечание по diff:** при правке включённый в `opencode.json` форматтер (Prettier, `.prettierrc`, printWidth 120) переформатировал затронутые файлы целиком — семантика не менялась, `prettier --check` по ним зелёный, но diff выглядит крупным (файлы не были prettier-совместимы до правки).
+
+---
+
+## Волна 2 (2026-12): доведение до топ-уровня — 12 пунктов
+
+Статус: 11 из 12 закрыты кодом и проверками; релизный APK (п. 1) требует commit/push и CI (не выполнялись по запрету пользователя).
+
+| # | Пункт | Что сделано | Чем подтверждено |
+| --- | --- | --- | --- |
+| 1 | Релизный APK с фиксами | Локальный debug-APK с фиксами оболочки проверен на эмуляторе API 36; release — только через commit+push+CI | `npm run verify:apk-ci` OK; CI-артефакт остаётся от `092b22cd4` |
+| 2 | Нативные `<select>` в планировщике | 23 замены в 17 файлах на `EditorPopupSelect`; нативные checkbox → `aria-pressed` | статический гейт по 28 planner-файлам (`planner-new-features.test.tsx`), `verify:apk-design` OK |
+| 3 | Focus trap/клавиатура `EditorPopup` | `role=dialog`, `aria-modal`, `aria-controls`, roving tabindex, стрелки/Home/End, возврат фокуса, Tab-цикл | `editor-popup.test.tsx` — 19/19 |
+| 4 | Touch drag-and-drop недель/дней | long-press 300 мс, отмена при скролле >8 px, `nearestIndex`, подсветка цели; ручки 44×44, `role=button`, ↑/↓/Home/End | `touch-reorder.test.ts` 7/7 + `touch-reorder-a11y.test.tsx` 5/5 |
+| 5 | Публикация мезоцикла/авто-переход недель | sidecar `he_pl_runtime_src` (`programId/week/startDate/token`), `due = week + elapsed`, сдвиг якоря, защита от чужого плана по `token`; публикация сохраняет программу | `plan-auto-advance.test.ts` 11/11 (включая «неделя 5 сегодня → 6 через 7 дней» и замену чужого плана) |
+| 6 | Импорт CSV/XLSX | `manual-import.ts` (RFC4180, XLSX, ошибки построчно, лимиты), `ManualImportCard` с `trySaveUserProgram`; дубли имён дней, разделённые другим днём, не склеиваются | `manual-import.test.ts` 21/21 |
+| 7 | Ревизии и контрольные точки | `ProgramHistoryCard`: восстановление undo-снапшотов + именованные чекпоинты (`checkpoints.ts`, бюджет 1 МБ, 20/программу), событие истории, счётчики PL/hybrid | `program-history-storage.test.ts` 8/8 |
+| 8 | Safe-area ландшафт | один владелец бокового отступа (`main`, `max(env(...), 12px)`), пол навбара; `SystemBars.insetsHandling='disable'` сохранён | `apk-top-pack.test.tsx` 32/32 (включая ландшафт) |
+| 9 | Производительность больших программ | замер 52 недель: сводка ~233 мс, теплокарта ~301 мс (jsdom); `React.memo` + стабильные пропсы, memo по `body/level` | `planner-performance.test.tsx` 2/2 |
+| 10 | Полный `test:ui` + e2e | малый UI-срез 80 файлов: 77 passed (3 предсуществующих), планировщик 248 файлов: 236 passed (12 предсуществующих) | `test-ui-small.log`, `planner-full.log` |
+| 11 | Диагностика хранилища | `ProgramStorageCard`: `loadUserPrograms()`, байты, порог 80%, лимит программ; при удалении программы чистятся чекпоинты и undo-история | `program-history-storage.test.ts` 8/8 |
+| 12 | A11y остальных planner-контролов | статический пол 24px (WCAG 2.5.8 AA) по 25 файлам; ключевые действия и ручки — 44px; `aria-live` у статусов | `planner-new-features.test.tsx` 16/16 |
+
+**Осознанно вне рамок волны:** фон `EditorPopup` не `inert`, Android-back не закрывает попап (P3); подряд идущие одинаковые имена дней в CSV неотличимы без маркера сессии в экспорте; `MesoHeatmap`-ячейки без клавиатуры; бэкап не включает чекпоинты/sidecar.
+
+**Проверки волны:** type-check — только 2 чужие ошибки (`IndividualPlanContext.tsx`, `NutritionDiary.tsx`, nutrition-волна); `verify:apk-design`/`verify:apk-ci` — OK; таргетный срез 9 файлов — 121/121; `planner-full` — 236/248 (12 падений на неизменённых файлах: `BbAutoConstructor.tsx`, `InjurySelectCard.tsx`, `WLDiagnosticsHub.tsx` и др.).

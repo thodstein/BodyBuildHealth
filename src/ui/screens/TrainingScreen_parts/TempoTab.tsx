@@ -7,9 +7,7 @@ import {
   type TempoPhase,
   type TempoPreset,
 } from '../../../engines/rep-tempo.engine';
-import {
-  type RepPattern,
-} from '../../../engines/rep-tempo-engine';
+import { type RepPattern } from '../../../engines/rep-tempo-engine';
 import {
   tutSecsForTempo,
   tutZoneForSecs,
@@ -18,12 +16,19 @@ import {
   goalPreviewFor,
 } from '../../../engines/tempo-canon.engine';
 import { loadTempoPrevSnapshot } from './planner-bridge-handlers';
+import { EditorPopupSelect } from './EditorPopup';
 import type { TempoApplyMode } from './planner-bridge';
 import { useDataLink } from '../../../core/data-link';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
 const ACCENT = '#00e68a';
-const CARD: React.CSSProperties = { background: 'rgba(24,24,27,0.6)', borderRadius: 12, border: '1px solid rgba(255,255,255,0.04)', padding: '12px', margin: '6px 0' };
+const CARD: React.CSSProperties = {
+  background: 'rgba(24,24,27,0.6)',
+  borderRadius: 12,
+  border: '1px solid rgba(255,255,255,0.04)',
+  padding: '12px',
+  margin: '6px 0',
+};
 
 const PHASE_COLORS = {
   eccentric: '#a855f7',
@@ -80,7 +85,7 @@ const MANUAL_TEMPOS: TempoPreset[] = [
 ];
 
 const GOALS = ['strength', 'hypertrophy', 'power', 'technique'] as const;
-type TempoGoal = typeof GOALS[number];
+type TempoGoal = (typeof GOALS)[number];
 
 /** Честное превью паттерна: каждому — свой темп канона (раньше все 8 показывали один). */
 const PATTERN_PREVIEW: Record<RepPattern, { tempo: string; note?: string }> = {
@@ -120,7 +125,9 @@ export const TempoTab: React.FC = () => {
   const linked = useDataLink();
   const [selectedGoal, setSelectedGoal] = useState<TempoGoal>('hypertrophy');
   const [persisted] = useState<TempoHubPersist | null>(() => loadTempoHubPersist());
-  const [customTempo, setCustomTempo] = useState<TempoPhase>(persisted?.customTempo ?? { eccentric: 3, bottomPause: 1, concentric: 1, topPause: 0 });
+  const [customTempo, setCustomTempo] = useState<TempoPhase>(
+    persisted?.customTempo ?? { eccentric: 3, bottomPause: 1, concentric: 1, topPause: 0 },
+  );
   const [filterGoal, setFilterGoal] = useState<TempoGoal | 'all'>(persisted?.filterGoal ?? 'all');
   const [showPresets, setShowPresets] = useState(true);
   const [tutReps, setTutReps] = useState<number>(persisted?.tutReps ?? 10);
@@ -131,8 +138,13 @@ export const TempoTab: React.FC = () => {
 
   React.useEffect(() => {
     try {
-      localStorage.setItem(TEMPO_HUB_KEY, JSON.stringify({ customTempo, filterGoal, tutReps, tutSets, mode: bridgeMode } satisfies TempoHubPersist));
-    } catch { /* ignore */ }
+      localStorage.setItem(
+        TEMPO_HUB_KEY,
+        JSON.stringify({ customTempo, filterGoal, tutReps, tutSets, mode: bridgeMode } satisfies TempoHubPersist),
+      );
+    } catch {
+      /* ignore */
+    }
   }, [customTempo, filterGoal, tutReps, tutSets, bridgeMode]);
 
   const tutCalc = useMemo(() => {
@@ -145,15 +157,21 @@ export const TempoTab: React.FC = () => {
 
   const exPick = useMemo(() => (exName.trim() ? tempoForExerciseName(exName.trim()) : null), [exName]);
 
-  const filteredPresets = MANUAL_TEMPOS.filter(p => filterGoal === 'all' || p.goal === filterGoal);
+  const filteredPresets = MANUAL_TEMPOS.filter((p) => filterGoal === 'all' || p.goal === filterGoal);
 
   const totalRepTime = calculateRepDuration(customTempo);
-  const maxPhase = Math.max(customTempo.eccentric, customTempo.bottomPause, customTempo.concentric, customTempo.topPause, 1);
+  const maxPhase = Math.max(
+    customTempo.eccentric,
+    customTempo.bottomPause,
+    customTempo.concentric,
+    customTempo.topPause,
+    1,
+  );
 
   // Превью — строго из канона (раньше generateRepTempo давал 3-2-1-0 вместо 3-1-1-0).
   const goalTempos = useMemo(() => {
     const base: Record<string, { compound: string; isolation: string }> = {};
-    GOALS.forEach(g => {
+    GOALS.forEach((g) => {
       base[g] = goalPreviewFor(g);
     });
     return base;
@@ -163,35 +181,43 @@ export const TempoTab: React.FC = () => {
     <div className="train-tempo" style={{ maxWidth: 720, margin: '0 auto', padding: 12, color: '#fff' }}>
       <div style={{ fontSize: 16, fontWeight: 800, color: ACCENT, marginBottom: 4 }}>⏱️ Темп повторений</div>
       <div style={{ fontSize: 10, color: '#fff', marginBottom: 12, lineHeight: 1.5 }}>
-        Управление скоростью повторений. Формат <b>Эксцентрика–Пауза внизу–Концентрика–Пауза вверху</b> (сек).
-        Каждая фаза определяет стимул: эксцентрика — микротравмы, пауза внизу — растяжение, концентрика — сила.
+        Управление скоростью повторений. Формат <b>Эксцентрика–Пауза внизу–Концентрика–Пауза вверху</b> (сек). Каждая
+        фаза определяет стимул: эксцентрика — микротравмы, пауза внизу — растяжение, концентрика — сила.
       </div>
 
       {/* Цель → авто-темп */}
       <div style={CARD}>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 8 }}>🎯 Авто-темп по цели</div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 4 }}>
-          {GOALS.map(g => (
+          {GOALS.map((g) => (
             <button
               key={g}
               data-testid={`goal-${g}`}
               onClick={() => setSelectedGoal(g)}
               style={{
-                padding: '6px 4px', borderRadius: 8, border: '1px solid ' + (selectedGoal === g ? ACCENT : 'rgba(255,255,255,0.08)'),
+                padding: '6px 4px',
+                borderRadius: 8,
+                border: '1px solid ' + (selectedGoal === g ? ACCENT : 'rgba(255,255,255,0.08)'),
                 background: selectedGoal === g ? 'rgba(0,230,138,0.1)' : 'rgba(255,255,255,0.03)',
-                color: selectedGoal === g ? ACCENT : '#fff', cursor: 'pointer', fontSize: 10, fontWeight: 700,
-                textAlign: 'center' as const, transition: 'all 0.2s',
+                color: selectedGoal === g ? ACCENT : '#fff',
+                cursor: 'pointer',
+                fontSize: 10,
+                fontWeight: 700,
+                textAlign: 'center' as const,
+                transition: 'all 0.2s',
               }}
             >
               <div style={{ fontSize: 10, textTransform: 'uppercase', opacity: 0.6, marginBottom: 2 }}>
-                {g === 'strength' ? 'Сила' : g === 'hypertrophy' ? 'Гипертрофия' : g === 'power' ? 'Мощность' : 'Техника'}
+                {g === 'strength'
+                  ? 'Сила'
+                  : g === 'hypertrophy'
+                    ? 'Гипертрофия'
+                    : g === 'power'
+                      ? 'Мощность'
+                      : 'Техника'}
               </div>
-              <div style={{ fontSize: 10, color: '#a855f7' }}>
-                сост: {goalTempos[g]?.compound || '-'}
-              </div>
-              <div style={{ fontSize: 10, color: '#60a5fa' }}>
-                изол: {goalTempos[g]?.isolation || '-'}
-              </div>
+              <div style={{ fontSize: 10, color: '#a855f7' }}>сост: {goalTempos[g]?.compound || '-'}</div>
+              <div style={{ fontSize: 10, color: '#60a5fa' }}>изол: {goalTempos[g]?.isolation || '-'}</div>
             </button>
           ))}
         </div>
@@ -200,42 +226,80 @@ export const TempoTab: React.FC = () => {
       {/* Визуальная схема темпа */}
       <div style={CARD}>
         <div style={{ fontSize: 12, fontWeight: 700, color: '#fff', marginBottom: 8 }}>
-          🎨 Визуальная схема темпа: <span style={{ color: ACCENT, fontFamily: 'monospace', fontSize: 15 }}>{formatTempo(customTempo)}</span>
+          🎨 Визуальная схема темпа:{' '}
+          <span style={{ color: ACCENT, fontFamily: 'monospace', fontSize: 15 }}>{formatTempo(customTempo)}</span>
           <span style={{ fontSize: 10, color: '#fff', marginLeft: 8 }}>TUT: {totalRepTime}с</span>
         </div>
 
         <div style={{ display: 'flex', gap: 1, height: 40, marginBottom: 8, borderRadius: 8, overflow: 'hidden' }}>
           {customTempo.eccentric > 0 && (
-            <div style={{ flex: customTempo.eccentric / maxPhase * 100, background: PHASE_COLORS.eccentric, display: 'flex', alignItems: 'center', justifyContent: 'center', position: 'relative' }}>
+            <div
+              style={{
+                flex: (customTempo.eccentric / maxPhase) * 100,
+                background: PHASE_COLORS.eccentric,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                position: 'relative',
+              }}
+            >
               <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>↓{customTempo.eccentric}с</span>
             </div>
           )}
           {customTempo.bottomPause > 0 && (
-            <div style={{ flex: customTempo.bottomPause / maxPhase * 100, background: PHASE_COLORS.bottomPause, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div
+              style={{
+                flex: (customTempo.bottomPause / maxPhase) * 100,
+                background: PHASE_COLORS.bottomPause,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>⊡{customTempo.bottomPause}с</span>
             </div>
           )}
           {customTempo.concentric > 0 && (
-            <div style={{ flex: customTempo.concentric / maxPhase * 100, background: PHASE_COLORS.concentric, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div
+              style={{
+                flex: (customTempo.concentric / maxPhase) * 100,
+                background: PHASE_COLORS.concentric,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>↑{customTempo.concentric}с</span>
             </div>
           )}
           {customTempo.topPause > 0 && (
-            <div style={{ flex: customTempo.topPause / maxPhase * 100, background: PHASE_COLORS.topPause, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+            <div
+              style={{
+                flex: (customTempo.topPause / maxPhase) * 100,
+                background: PHASE_COLORS.topPause,
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
               <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>⊤{customTempo.topPause}с</span>
             </div>
           )}
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6, marginBottom: 4 }}>
-          {(['eccentric', 'bottomPause', 'concentric', 'topPause'] as const).map(phase => (
+          {(['eccentric', 'bottomPause', 'concentric', 'topPause'] as const).map((phase) => (
             <div key={phase} style={{ textAlign: 'center' }}>
-              <div style={{ fontSize: 10, color: PHASE_COLORS[phase], fontWeight: 700, marginBottom: 2 }}>{PHASE_NAMES[phase]}</div>
+              <div style={{ fontSize: 10, color: PHASE_COLORS[phase], fontWeight: 700, marginBottom: 2 }}>
+                {PHASE_NAMES[phase]}
+              </div>
               <input
                 type="range"
-                min={0} max={5} step={1}
+                min={0}
+                max={5}
+                step={1}
                 value={customTempo[phase]}
-                onChange={e => setCustomTempo(prev => ({ ...prev, [phase]: +e.target.value }))}
+                onChange={(e) => setCustomTempo((prev) => ({ ...prev, [phase]: +e.target.value }))}
                 style={{ width: '100%', accentColor: PHASE_COLORS[phase] }}
               />
               <div style={{ fontSize: 10, color: '#fff' }}>{customTempo[phase]}с</div>
@@ -252,24 +316,52 @@ export const TempoTab: React.FC = () => {
             Повторы
             <input
               data-testid="tut-reps"
-              type="number" min={1} max={100} value={tutReps}
-              onChange={e => setTutReps(Math.max(1, Math.min(100, +e.target.value || 1)))}
-              style={{ width: '100%', marginTop: 2, padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 14 }}
+              type="number"
+              min={1}
+              max={100}
+              value={tutReps}
+              onChange={(e) => setTutReps(Math.max(1, Math.min(100, +e.target.value || 1)))}
+              style={{
+                width: '100%',
+                marginTop: 2,
+                padding: 8,
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.1)',
+                background: 'rgba(255,255,255,0.05)',
+                color: '#fff',
+                fontSize: 14,
+              }}
             />
           </label>
           <label style={{ flex: 1, fontSize: 10, color: '#fff' }}>
             Сеты
             <input
               data-testid="tut-sets"
-              type="number" min={1} max={30} value={tutSets}
-              onChange={e => setTutSets(Math.max(1, Math.min(30, +e.target.value || 1)))}
-              style={{ width: '100%', marginTop: 2, padding: 8, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 14 }}
+              type="number"
+              min={1}
+              max={30}
+              value={tutSets}
+              onChange={(e) => setTutSets(Math.max(1, Math.min(30, +e.target.value || 1)))}
+              style={{
+                width: '100%',
+                marginTop: 2,
+                padding: 8,
+                borderRadius: 8,
+                border: '1px solid rgba(255,255,255,0.1)',
+                background: 'rgba(255,255,255,0.05)',
+                color: '#fff',
+                fontSize: 14,
+              }}
             />
           </label>
         </div>
         {tutCalc ? (
           <div style={{ fontSize: 11, color: '#fff', lineHeight: 1.6 }}>
-            <div>Повтор: <b style={{ color: ACCENT }}>{tutCalc.perRep}с</b> · TUT сета: <b style={{ color: ACCENT }}>{tutCalc.perSet}с</b> · Сессия ({tutSets}): <b style={{ color: ACCENT }}>{tutCalc.total}с</b></div>
+            <div>
+              Повтор: <b style={{ color: ACCENT }}>{tutCalc.perRep}с</b> · TUT сета:{' '}
+              <b style={{ color: ACCENT }}>{tutCalc.perSet}с</b> · Сессия ({tutSets}):{' '}
+              <b style={{ color: ACCENT }}>{tutCalc.total}с</b>
+            </div>
             <div style={{ marginTop: 2 }}>📊 {tutCalc.zone.label}</div>
             {tutCalc.zone.warn && <div style={{ marginTop: 2, color: '#f59e0b' }}>⚠ {tutCalc.zone.warn}</div>}
           </div>
@@ -277,7 +369,8 @@ export const TempoTab: React.FC = () => {
           <div style={{ fontSize: 11, color: '#fff' }}>Введите повторы и сеты — посчитаем TUT.</div>
         )}
         <div style={{ fontSize: 10, color: '#fff', marginTop: 6, lineHeight: 1.5, opacity: 0.8 }}>
-          TUT — доза, а не прогноз: рост решают объём + близость к отказу. Рабочий диапазон повтора 2–8с (Schoenfeld 2015).
+          TUT — доза, а не прогноз: рост решают объём + близость к отказу. Рабочий диапазон повтора 2–8с (Schoenfeld
+          2015).
         </div>
       </div>
 
@@ -287,21 +380,48 @@ export const TempoTab: React.FC = () => {
         <input
           data-testid="tempo-exercise-input"
           value={exName}
-          onChange={e => setExName(e.target.value)}
+          onChange={(e) => setExName(e.target.value)}
           placeholder="Например: румынская тяга…"
-          style={{ width: '100%', padding: 10, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 14, marginBottom: 6 }}
+          style={{
+            width: '100%',
+            padding: 10,
+            borderRadius: 8,
+            border: '1px solid rgba(255,255,255,0.1)',
+            background: 'rgba(255,255,255,0.05)',
+            color: '#fff',
+            fontSize: 14,
+            marginBottom: 6,
+          }}
         />
         {exPick && (
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-            <span data-testid="tempo-exercise-pick" style={{ fontSize: 13, fontWeight: 800, color: ACCENT, fontFamily: 'monospace' }}>{exPick.notation}</span>
-            <span style={{ fontSize: 10, color: '#fff' }}>{exPick.reason}{exPick.estimated ? ' (ориентир)' : ''}</span>
+            <span
+              data-testid="tempo-exercise-pick"
+              style={{ fontSize: 13, fontWeight: 800, color: ACCENT, fontFamily: 'monospace' }}
+            >
+              {exPick.notation}
+            </span>
+            <span style={{ fontSize: 10, color: '#fff' }}>
+              {exPick.reason}
+              {exPick.estimated ? ' (ориентир)' : ''}
+            </span>
             <button
               data-testid="tempo-exercise-take"
               onClick={() => {
                 const t = parseTempoCanon(exPick.notation);
                 if (t) setCustomTempo({ eccentric: t.ecc, bottomPause: t.bot, concentric: t.conc, topPause: t.top });
               }}
-              style={{ padding: '8px 12px', borderRadius: 8, border: 'none', cursor: 'pointer', background: 'rgba(0,230,138,0.15)', color: ACCENT, fontWeight: 800, fontSize: 11, minHeight: 40 }}
+              style={{
+                padding: '8px 12px',
+                borderRadius: 8,
+                border: 'none',
+                cursor: 'pointer',
+                background: 'rgba(0,230,138,0.15)',
+                color: ACCENT,
+                fontWeight: 800,
+                fontSize: 11,
+                minHeight: 40,
+              }}
             >
               Взять темп
             </button>
@@ -312,19 +432,39 @@ export const TempoTab: React.FC = () => {
       {/* Библиотека пресетов */}
       <div style={CARD}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>📚 Библиотека темпов ({filteredPresets.length})</div>
+          <div style={{ fontSize: 12, fontWeight: 700, color: '#fff' }}>
+            📚 Библиотека темпов ({filteredPresets.length})
+          </div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button
               onClick={() => setFilterGoal('all')}
-              style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid ' + (filterGoal === 'all' ? ACCENT : 'rgba(255,255,255,0.1)'), background: filterGoal === 'all' ? 'rgba(0,230,138,0.1)' : 'transparent', color: filterGoal === 'all' ? ACCENT : '#fff', cursor: 'pointer', fontSize: 10, fontWeight: 700 }}
+              style={{
+                padding: '3px 8px',
+                borderRadius: 6,
+                border: '1px solid ' + (filterGoal === 'all' ? ACCENT : 'rgba(255,255,255,0.1)'),
+                background: filterGoal === 'all' ? 'rgba(0,230,138,0.1)' : 'transparent',
+                color: filterGoal === 'all' ? ACCENT : '#fff',
+                cursor: 'pointer',
+                fontSize: 10,
+                fontWeight: 700,
+              }}
             >
               Все
             </button>
-            {GOALS.map(g => (
+            {GOALS.map((g) => (
               <button
                 key={g}
                 onClick={() => setFilterGoal(g)}
-                style={{ padding: '3px 8px', borderRadius: 6, border: '1px solid ' + (filterGoal === g ? ACCENT : 'rgba(255,255,255,0.1)'), background: filterGoal === g ? 'rgba(0,230,138,0.1)' : 'transparent', color: filterGoal === g ? ACCENT : '#fff', cursor: 'pointer', fontSize: 10, fontWeight: 700 }}
+                style={{
+                  padding: '3px 8px',
+                  borderRadius: 6,
+                  border: '1px solid ' + (filterGoal === g ? ACCENT : 'rgba(255,255,255,0.1)'),
+                  background: filterGoal === g ? 'rgba(0,230,138,0.1)' : 'transparent',
+                  color: filterGoal === g ? ACCENT : '#fff',
+                  cursor: 'pointer',
+                  fontSize: 10,
+                  fontWeight: 700,
+                }}
               >
                 {g === 'strength' ? 'Сила' : g === 'hypertrophy' ? 'Гипер' : g === 'power' ? 'Мощь' : 'Техн'}
               </button>
@@ -333,51 +473,77 @@ export const TempoTab: React.FC = () => {
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-          {filteredPresets.map(preset => {
+          {filteredPresets.map((preset) => {
             const t = preset.tempo;
             const repTime = t.eccentric + t.bottomPause + t.concentric + t.topPause;
-            const phases: { key: keyof TempoPhase; val: number }[] = ([
-              { key: 'eccentric' as const, val: t.eccentric },
-              { key: 'bottomPause' as const, val: t.bottomPause },
-              { key: 'concentric' as const, val: t.concentric },
-              { key: 'topPause' as const, val: t.topPause },
-            ] as { key: keyof TempoPhase; val: number }[]).filter(p => p.val > 0);
-            const maxV = Math.max(...phases.map(p => p.val), 1);
+            const phases: { key: keyof TempoPhase; val: number }[] = (
+              [
+                { key: 'eccentric' as const, val: t.eccentric },
+                { key: 'bottomPause' as const, val: t.bottomPause },
+                { key: 'concentric' as const, val: t.concentric },
+                { key: 'topPause' as const, val: t.topPause },
+              ] as { key: keyof TempoPhase; val: number }[]
+            ).filter((p) => p.val > 0);
+            const maxV = Math.max(...phases.map((p) => p.val), 1);
 
             return (
               <div
                 key={preset.id}
-                onClick={() => setCustomTempo({ eccentric: t.eccentric, bottomPause: t.bottomPause, concentric: t.concentric, topPause: t.topPause })}
+                onClick={() =>
+                  setCustomTempo({
+                    eccentric: t.eccentric,
+                    bottomPause: t.bottomPause,
+                    concentric: t.concentric,
+                    topPause: t.topPause,
+                  })
+                }
                 style={{
-                  padding: '10px', borderRadius: 8, border: '1px solid ' + (customTempo.eccentric === t.eccentric && customTempo.bottomPause === t.bottomPause && customTempo.concentric === t.concentric && customTempo.topPause === t.topPause ? ACCENT : 'rgba(255,255,255,0.08)'),
-                  background: customTempo.eccentric === t.eccentric && customTempo.bottomPause === t.bottomPause ? 'rgba(0,230,138,0.06)' : 'rgba(255,255,255,0.03)',
-                  cursor: 'pointer', transition: 'all 0.2s',
+                  padding: '10px',
+                  borderRadius: 8,
+                  border:
+                    '1px solid ' +
+                    (customTempo.eccentric === t.eccentric &&
+                    customTempo.bottomPause === t.bottomPause &&
+                    customTempo.concentric === t.concentric &&
+                    customTempo.topPause === t.topPause
+                      ? ACCENT
+                      : 'rgba(255,255,255,0.08)'),
+                  background:
+                    customTempo.eccentric === t.eccentric && customTempo.bottomPause === t.bottomPause
+                      ? 'rgba(0,230,138,0.06)'
+                      : 'rgba(255,255,255,0.03)',
+                  cursor: 'pointer',
+                  transition: 'all 0.2s',
                 }}
               >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
+                <div
+                  style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}
+                >
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{preset.nameRu}</span>
                   <span style={{ fontSize: 10, color: ACCENT, fontFamily: 'monospace', fontWeight: 700 }}>
                     {formatTempo(t)}
                     <span style={{ color: '#fff', marginLeft: 4 }}>TUT {repTime}с</span>
                   </span>
                 </div>
-                <div style={{ display: 'flex', gap: 1, height: 14, borderRadius: 4, overflow: 'hidden', marginBottom: 4 }}>
+                <div
+                  style={{ display: 'flex', gap: 1, height: 14, borderRadius: 4, overflow: 'hidden', marginBottom: 4 }}
+                >
                   {phases.map((p, i) => (
                     <div
                       key={i}
                       style={{
-                        flex: p.val / maxV * 100,
+                        flex: (p.val / maxV) * 100,
                         background: PHASE_COLORS[p.key],
-                        display: 'flex', alignItems: 'center', justifyContent: 'center',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
                       }}
                     >
                       <span style={{ fontSize: 10, fontWeight: 800, color: '#000' }}>{p.val}с</span>
                     </div>
                   ))}
                 </div>
-                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>
-                  {preset.description}
-                </div>
+                <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3 }}>{preset.description}</div>
               </div>
             );
           })}
@@ -391,14 +557,34 @@ export const TempoTab: React.FC = () => {
           Реп-паттерн определяет способ выполнения серии повторений: обычный, с паузой, кластерный, взрывной и др.
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
-          {REP_PATTERNS.map(rp => {
+          {REP_PATTERNS.map((rp) => {
             const preview = PATTERN_PREVIEW[rp.id];
             return (
-              <div key={rp.id} style={{ padding: 8, borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
+              <div
+                key={rp.id}
+                style={{
+                  padding: 8,
+                  borderRadius: 8,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                }}
+              >
                 <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 2 }}>{rp.nameRu}</div>
                 <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.3, marginBottom: 3 }}>{rp.desc}</div>
-                <div data-testid="pattern-tempo" style={{ fontSize: 10, color: '#a855f7', fontFamily: 'monospace', background: 'rgba(168,85,247,0.1)', padding: '1px 5px', borderRadius: 4, display: 'inline-block' }}>
-                  {preview.tempo}{preview.note ? ` · ${preview.note}` : ''}
+                <div
+                  data-testid="pattern-tempo"
+                  style={{
+                    fontSize: 10,
+                    color: '#a855f7',
+                    fontFamily: 'monospace',
+                    background: 'rgba(168,85,247,0.1)',
+                    padding: '1px 5px',
+                    borderRadius: 4,
+                    display: 'inline-block',
+                  }}
+                >
+                  {preview.tempo}
+                  {preview.note ? ` · ${preview.note}` : ''}
                 </div>
               </div>
             );
@@ -408,35 +594,83 @@ export const TempoTab: React.FC = () => {
 
       {/* Как использовать */}
       <div style={{ ...CARD, background: 'rgba(96,165,250,0.04)', border: '1px solid rgba(96,165,250,0.15)' }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa', marginBottom: 4 }}>💡 Как применять темп в плане</div>
-        <div style={{ fontSize: 10, color:'#fff', lineHeight: 1.6 }}>
-          • <b>Сила (2-1-1-0):</b> контролируй эксцентрику, пауза для снятия инерции, взрывной подъём.<br />
-          • <b>Гипертрофия (3-1-1-0):</b> медленный негатив + пауза в растяжении = макс. микротравмы.<br />
-          • <b>Мощность (1-0-0-0):</b> компенсаторное ускорение, никаких пауз, макс. скорость.<br />
-          • <b>Техника (4-2-2-1):</b> медленно во всех фазах. Идеально для обучения новому движению.<br />
-          • Нажми на чип темпа в ручном конструкторе, чтобы сменить темп упражнения.
+        <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa', marginBottom: 4 }}>
+          💡 Как применять темп в плане
+        </div>
+        <div style={{ fontSize: 10, color: '#fff', lineHeight: 1.6 }}>
+          • <b>Сила (2-1-1-0):</b> контролируй эксцентрику, пауза для снятия инерции, взрывной подъём.
+          <br />• <b>Гипертрофия (3-1-1-0):</b> медленный негатив + пауза в растяжении = макс. микротравмы.
+          <br />• <b>Мощность (1-0-0-0):</b> компенсаторное ускорение, никаких пауз, макс. скорость.
+          <br />• <b>Техника (4-2-2-1):</b> медленно во всех фазах. Идеально для обучения новому движению.
+          <br />• Нажми на чип темпа в ручном конструкторе, чтобы сменить темп упражнения.
         </div>
       </div>
-      <div style={{ marginTop: 6, padding: 12, borderRadius: 12, background: 'rgba(0,230,138,0.06)', border: '1px solid rgba(0,230,138,0.2)' }}>
-        <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>🔗 Применить темп <b style={{ color: '#00e68a' }}>{formatTempo(customTempo)}</b> к активному планировщику — упражнения плана получат этот темп (эксцентрика/пауза/концентрика/пауза).</div>
-        <label style={{ display: 'block', fontSize: 10, color: '#fff', marginBottom: 8 }}>
+      <div
+        style={{
+          marginTop: 6,
+          padding: 12,
+          borderRadius: 12,
+          background: 'rgba(0,230,138,0.06)',
+          border: '1px solid rgba(0,230,138,0.2)',
+        }}
+      >
+        <div style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
+          🔗 Применить темп <b style={{ color: '#00e68a' }}>{formatTempo(customTempo)}</b> к активному планировщику —
+          упражнения плана получат этот темп (эксцентрика/пауза/концентрика/пауза).
+        </div>
+        <div style={{ display: 'block', fontSize: 10, color: '#fff', marginBottom: 8 }}>
           Режим применения
-          <select
-            data-testid="tempo-mode"
+          <EditorPopupSelect
             value={bridgeMode}
-            onChange={e => setBridgeMode(e.target.value as TempoApplyMode)}
-            style={{ width: '100%', marginTop: 4, padding: 10, borderRadius: 8, border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(255,255,255,0.05)', color: '#fff', fontSize: 13 }}
-          >
-            <option value="all">Все упражнения</option>
-            <option value="compound">Только база</option>
-            <option value="isolation">Только изоляция</option>
-            <option value="skip_deload">Кроме делоада</option>
-          </select>
-        </label>
-        <button onClick={() => { applyToPlanner({ kind: 'tempo', label: 'Темп ' + formatTempo(customTempo), data: { ...customTempo, label: formatTempo(customTempo), mode: bridgeMode } }); setSnapInfo(loadTempoPrevSnapshot()); }} style={{ width: '100%', padding: 12, borderRadius: 10, border: 'none', cursor: 'pointer', background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#000', fontWeight: 800, fontSize: 13, minHeight: 44 }}>🛠 Применить темп к планировщику</button>
+            options={[
+              { id: 'all', label: 'Все упражнения' },
+              { id: 'compound', label: 'Только база' },
+              { id: 'isolation', label: 'Только изоляция' },
+              { id: 'skip_deload', label: 'Кроме делоада' },
+            ]}
+            onChange={(v) => setBridgeMode(v as TempoApplyMode)}
+            ariaLabel="Режим применения темпа"
+            title="Режим применения темпа"
+            buttonStyle={{
+              width: '100%',
+              marginTop: 4,
+              padding: 10,
+              borderRadius: 8,
+              border: '1px solid rgba(255,255,255,0.1)',
+              background: 'rgba(255,255,255,0.05)',
+              fontSize: 13,
+            }}
+          />
+        </div>
+        <button
+          onClick={() => {
+            applyToPlanner({
+              kind: 'tempo',
+              label: 'Темп ' + formatTempo(customTempo),
+              data: { ...customTempo, label: formatTempo(customTempo), mode: bridgeMode },
+            });
+            setSnapInfo(loadTempoPrevSnapshot());
+          }}
+          style={{
+            width: '100%',
+            padding: 12,
+            borderRadius: 10,
+            border: 'none',
+            cursor: 'pointer',
+            background: 'linear-gradient(135deg,#00e68a,#00c853)',
+            color: '#000',
+            fontWeight: 800,
+            fontSize: 13,
+            minHeight: 44,
+          }}
+        >
+          🛠 Применить темп к планировщику
+        </button>
         <div style={{ marginTop: 8, fontSize: 10, color: '#fff' }}>
           {snapInfo ? (
-            <span>📸 Снимок: {ruCount(snapInfo.count, RU_SETS)} · {new Date(snapInfo.ts).toLocaleString('ru-RU')} </span>
+            <span>
+              📸 Снимок: {ruCount(snapInfo.count, RU_SETS)} · {new Date(snapInfo.ts).toLocaleString('ru-RU')}{' '}
+            </span>
           ) : (
             <span>📸 Снимка пока нет — появится после применения темпа. </span>
           )}
@@ -444,7 +678,18 @@ export const TempoTab: React.FC = () => {
             data-testid="tempo-rollback"
             onClick={() => applyToPlanner({ kind: 'tempo_rollback', label: 'Откат темпа', data: {} })}
             disabled={!snapInfo}
-            style={{ marginLeft: 6, padding: '8px 12px', borderRadius: 8, border: '1px solid rgba(255,255,255,0.12)', background: snapInfo ? 'rgba(255,255,255,0.06)' : 'transparent', color: snapInfo ? '#fff' : 'rgba(255,255,255,0.4)', cursor: snapInfo ? 'pointer' : 'default', fontWeight: 800, fontSize: 11, minHeight: 40 }}
+            style={{
+              marginLeft: 6,
+              padding: '8px 12px',
+              borderRadius: 8,
+              border: '1px solid rgba(255,255,255,0.12)',
+              background: snapInfo ? 'rgba(255,255,255,0.06)' : 'transparent',
+              color: snapInfo ? '#fff' : 'rgba(255,255,255,0.4)',
+              cursor: snapInfo ? 'pointer' : 'default',
+              fontWeight: 800,
+              fontSize: 11,
+              minHeight: 40,
+            }}
           >
             ↩ Откатить темп
           </button>

@@ -61,9 +61,7 @@ describe('shared layer WCAG', () => {
     expect(ratio(paint(base, 'text', navy), navy)).toBeGreaterThanOrEqual(7);
     expect(ratio(paint(base, 'text-faint', navy), navy)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(paint(base, 'accent', navy), navy)).toBeGreaterThanOrEqual(4.5);
-    expect(
-      ratio(paint(base, 'accent-contrast', navy), paint(base, 'accent', navy)),
-    ).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(paint(base, 'accent-contrast', navy), paint(base, 'accent', navy))).toBeGreaterThanOrEqual(4.5);
   });
 
   it('светлая тема: текст 7+, dim/акцент 4.5+, faint декоративный 3.0+ (Apple parity)', () => {
@@ -76,7 +74,10 @@ describe('shared layer WCAG', () => {
 
   it('::selection задан в обеих темах (не системный синий)', () => {
     expect(css).toContain('::selection');
-    expect(css).toContain('[data-theme="light"] ::selection');
+    // Prettier нормализует кавычки селектора — принимаем оба варианта.
+    expect(css.includes('[data-theme="light"] ::selection') || css.includes("[data-theme='light'] ::selection")).toBe(
+      true,
+    );
   });
 
   it('табличные цифры в статистике (без прыжков при обновлении)', () => {
@@ -96,8 +97,7 @@ describe('document lang', () => {
 });
 
 describe('below-fold images', () => {
-  const src = (p: string) =>
-    fs.readFileSync(path.join(process.cwd(), 'src', p), 'utf-8');
+  const src = (p: string) => fs.readFileSync(path.join(process.cwd(), 'src', p), 'utf-8');
   it('списки/отчёты грузят фото лениво (hero — eager, не трогаем)', () => {
     for (const f of [
       'ui/screens/ReportsScreen.tsx',

@@ -3,9 +3,28 @@
  * Чистые функции: выбор .zip из релиза + гейт совместимости с нативом,
  * решение «сбросить устаревший OTA-бандл или оставить свежий».
  */
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { pickBundleAssetUrl } from '../app-updater';
-import { isBundleCompatible, shouldResetOtaBundle } from '../live-update';
+import { isBundleCompatible, getLiveBundleId, shouldResetOtaBundle } from '../live-update';
+
+vi.mock('../app-platform', () => ({
+  isCapacitorNative: () => true,
+}));
+
+const livePlugin = vi.hoisted(() => ({
+  getCurrentBundle: vi.fn(() => Promise.reject(new Error('not implemented'))),
+  get then(): never {
+    throw new Error('LiveUpdate.then() must not be called');
+  },
+}));
+
+vi.mock('@capacitor/core', () => ({
+  Capacitor: { isPluginAvailable: () => true },
+}));
+
+vi.mock('@capawesome/capacitor-live-update', () => ({
+  LiveUpdate: livePlugin,
+}));
 
 describe('pickBundleAssetUrl', () => {
   it('1. берёт web-bundle .zip, остальное игнорирует', () => {
@@ -18,11 +37,7 @@ describe('pickBundleAssetUrl', () => {
     expect(pickBundleAssetUrl([])).toBeNull();
     expect(pickBundleAssetUrl(null)).toBeNull();
     // .zip без bundle-маркера — не OTA (чужой архив)
-    expect(
-      pickBundleAssetUrl([
-        { name: 'sources.zip', browser_download_url: 'https://x/s.zip' },
-      ]),
-    ).toBeNull();
+    expect(pickBundleAssetUrl([{ name: 'sources.zip', browser_download_url: 'https://x/s.zip' }])).toBeNull();
   });
 });
 
@@ -52,5 +67,23 @@ describe('shouldResetOtaBundle', () => {
     expect(shouldResetOtaBundle('', '3.0.15')).toBe(false);
     expect(shouldResetOtaBundle('3.0.15', '')).toBe(false);
     expect(shouldResetOtaBundle('bundle-local', '3.0.15')).toBe(false);
+  });
+});
+
+describe('LiveUpdate без нативного плагина', () => {
+  it('6. getLiveBundleId → null, без thenable-rejection "LiveUpdate.then()"', async () => {
+    // Старый код возвращал прокси из async-функции: Promise-ассимиляция звала
+    // .then, и на старте APK появлялся unhandled rejection. Мок-прокси бросает
+    // на .then — тест ловит возврат к старому поведению.
+    livePlugin.getCurrentBundle.mockClear();
+    await expect(getLiveBundleId()).resolves.toBeNull();
+    expect(livePlugin.getCurrentBundle).toHaveBeenCalled();
+  });
+});
+
+describe('APK SystemBars', () => {
+  it('7. инъекция safe-area CSS отключена (иначе TypeError на старте WebView)', async () => {
+    const { default: config } = await import('../../../capacitor.config');
+    expect((config.plugins as Record<string, any>).SystemBars?.insetsHandling).toBe('disable');
   });
 });

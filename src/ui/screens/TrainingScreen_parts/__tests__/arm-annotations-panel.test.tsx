@@ -14,10 +14,7 @@ const PLAN: any = {
   weeks: [
     {
       week: 1,
-      sessions: [
-        { exercises: [{ name: 'Жим лёжа' }, { name: 'Тяга' }] },
-        { exercises: [{ name: 'Сгибания' }] },
-      ],
+      sessions: [{ exercises: [{ name: 'Жим лёжа' }, { name: 'Тяга' }] }, { exercises: [{ name: 'Сгибания' }] }],
     },
   ],
 };
@@ -50,7 +47,9 @@ describe('ArmAnnotationsPanel', () => {
 
   it('видео сохраняет ссылку, удаление убирает запись', () => {
     const { container } = render(<ArmAnnotationsPanel plan={PLAN} lines={[]} />);
-    fireEvent.change(screen.getByLabelText('Упражнение для заметки'), { target: { value: '2' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Упражнение для заметки' }));
+    fireEvent.click(screen.getByRole('option', { name: /с2 · Сгибания/ }));
+    expect(screen.getByRole('button', { name: 'Упражнение для заметки' })).toHaveTextContent('Сгибания');
     fireEvent.change(screen.getByLabelText('Ссылка на видео'), { target: { value: 'clip-7' } });
     fireEvent.click(screen.getByText('🎬 Привязать видео'));
     const stored = loadArmAnnotations();

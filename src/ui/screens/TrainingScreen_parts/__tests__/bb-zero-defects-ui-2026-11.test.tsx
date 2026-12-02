@@ -11,7 +11,7 @@
  */
 import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, act } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 import { BbWeightsStep, type BbWeightsStepProps } from '../bb-step-weights';
 import { BbParamsStep, type BbParamsStepProps } from '../bb-step-params';
 import { BbPlanStep, type BbPlanStepProps } from '../bb-step-plan';
@@ -291,9 +291,13 @@ describe('BB-Auto Zero Defects UI & Store Regression Suite (2026-11)', () => {
     expect(wizardBox).toBeTruthy();
     expect(wizardBox!.textContent).toContain('Мастер корректировки с недели 2');
 
-    const selectEl = wizardBox!.querySelector('select') as HTMLSelectElement;
-    expect(selectEl).toBeTruthy();
-    fireEvent.change(selectEl, { target: { value: 'shoulder' } });
+    // «Новая травма» — кастомный EditorPopupSelect (кнопка-триггер + список в портале).
+    const injuryBtn = screen.getByRole('button', { name: 'Новая травма' });
+    expect(injuryBtn.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(injuryBtn);
+    expect(injuryBtn.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(screen.getByRole('option', { name: 'Плечо (сустав)' }));
+    expect(injuryBtn).toHaveTextContent('Плечо (сустав)');
 
     const applyBtn = wizardBox!.querySelector('[data-bb="mid-meso-apply-btn"]');
     expect(applyBtn).toBeTruthy();

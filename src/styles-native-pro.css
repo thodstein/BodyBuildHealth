@@ -91,14 +91,16 @@ html.app-native body {
   background-color: #050b16;
 }
 
-/* Ландшафт: учитываем боковые вырезы, навбар остаётся достижим. */
+/* Ландшафт: учитываем боковые вырезы, навбар остаётся достижим.
+ * Пол 12px — единственный владелец бокового отступа: в Android WebView env()
+ * часто 0 при реальном вырезе, а второй такой же отступ на #app дал бы 2×. */
 @media (orientation: landscape) {
   html.app-native .tabs {
     bottom: 0;
   }
   html.app-native main {
-    padding-left: env(safe-area-inset-left, 0px);
-    padding-right: env(safe-area-inset-right, 0px);
+    padding-left: max(env(safe-area-inset-left, 0px), 12px);
+    padding-right: max(env(safe-area-inset-right, 0px), 12px);
   }
 }
 

@@ -7,9 +7,7 @@
  */
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent, within } from '@testing-library/react';
-import {
-  ManualLibraryGallery, plCycleMatchesLevel, proCycleMatchesLevel, matchesDays,
-} from '../ManualLibraryGallery';
+import { ManualLibraryGallery, plCycleMatchesLevel, proCycleMatchesLevel, matchesDays } from '../ManualLibraryGallery';
 import { getAllPrograms } from '../../../../engines/complete-program-library.engine';
 import { LMS_CYCLES } from '../../../../data/lms-cycles/lms-cycle-index';
 import { ARM_CYCLE_LIBRARY } from '../../../../engines/arm/arm-cycle-library.engine';
@@ -32,7 +30,9 @@ beforeEach(() => {
     localStorage.removeItem('he_program_fav');
     localStorage.removeItem('he_planner_apply');
     localStorage.removeItem('he_training_planning_track');
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('Ручная библиотека: арм + ТА/стронг', () => {
@@ -47,7 +47,9 @@ describe('Ручная библиотека: арм + ТА/стронг', () => 
   it('таб Арм: карточка + мост arm_cycle (payload + трек + событие + баннер)', () => {
     renderGallery();
     let track = '';
-    const h = (e: Event) => { track = (e as CustomEvent).detail as string; };
+    const h = (e: Event) => {
+      track = (e as CustomEvent).detail as string;
+    };
     window.addEventListener('planning-track-open', h);
     try {
       fireEvent.click(screen.getByRole('tab', { name: /Арм \(/ }));
@@ -92,7 +94,9 @@ describe('Ручная библиотека: арм + ТА/стронг', () => 
   it('поиск скрывает арм-список целиком', () => {
     renderGallery();
     fireEvent.click(screen.getByRole('tab', { name: /Арм \(/ }));
-    fireEvent.change(screen.getByPlaceholderText(/Поиск по названию/), { target: { value: 'несуществующий_запрос_12345' } });
+    fireEvent.change(screen.getByPlaceholderText(/Поиск по названию/), {
+      target: { value: 'несуществующий_запрос_12345' },
+    });
     expect(screen.getByText(/Ничего не найдено/)).toBeInTheDocument();
   });
 });
@@ -108,8 +112,8 @@ describe('Ручная библиотека: маппинг фильтров (в
   });
 
   it('уровень Новичок/Опытный больше не даёт 0 ПЛ-циклов', () => {
-    const beg = LMS_CYCLES.filter(c => plCycleMatchesLevel(c.meta.level, 'beginner'));
-    const adv = LMS_CYCLES.filter(c => plCycleMatchesLevel(c.meta.level, 'advanced'));
+    const beg = LMS_CYCLES.filter((c) => plCycleMatchesLevel(c.meta.level, 'beginner'));
+    const adv = LMS_CYCLES.filter((c) => plCycleMatchesLevel(c.meta.level, 'advanced'));
     // 12 = 9 базовых novice + cycle-bb-f-beginner-6 (P2-13) + glute-2d-6 и
     // beginner-ul-8 (вторая волна Ф4, CYCLE-SYSTEM-FULL-AUDIT)
     expect(beg.length).toBe(12);
@@ -120,7 +124,13 @@ describe('Ручная библиотека: маппинг фильтров (в
     // Профессиональная библиотека (docs/BB-AUTO-PROFESSIONAL-CYCLES-PLAN.md): +12 advanced-циклов
     // (bro-5/ppl-6/gvt/gironda/fst7/meadows/yates/dc/hit/nubret/rp-ul + жен. ppl-5). Было 65 → стало 77.
     expect(adv.length).toBe(77);
-    expect(beg.length + adv.length + LMS_CYCLES.filter(c => plCycleMatchesLevel(c.meta.level, 'intermediate') && !beg.includes(c) && !adv.includes(c)).length).toBeGreaterThanOrEqual(LMS_CYCLES.length - 3);
+    expect(
+      beg.length +
+        adv.length +
+        LMS_CYCLES.filter(
+          (c) => plCycleMatchesLevel(c.meta.level, 'intermediate') && !beg.includes(c) && !adv.includes(c),
+        ).length,
+    ).toBeGreaterThanOrEqual(LMS_CYCLES.length - 3);
   });
 
   it('proCycleMatchesLevel: advanced забирает enhanced', () => {
@@ -130,26 +140,24 @@ describe('Ручная библиотека: маппинг фильтров (в
   });
 
   it('matchesDays: 2д и 7+ покрывают края раскладки', () => {
-    expect(LMS_CYCLES.filter(c => matchesDays(c.meta.sessionsPerWeek, '2')).length).toBe(12);
-    expect(LMS_CYCLES.filter(c => matchesDays(c.meta.sessionsPerWeek, '7plus')).length).toBe(1);
+    expect(LMS_CYCLES.filter((c) => matchesDays(c.meta.sessionsPerWeek, '2')).length).toBe(12);
+    expect(LMS_CYCLES.filter((c) => matchesDays(c.meta.sessionsPerWeek, '7plus')).length).toBe(1);
     expect(matchesDays(3, '3')).toBe(true);
     expect(matchesDays(4, '3')).toBe(false);
   });
 
   it('фильтр уровня в UI: таб ПЛ + Новичок показывает novice-циклы', () => {
     render(
-      <ManualLibraryGallery
-        bbPrograms={[]}
-        plCycles={LMS_CYCLES as any}
-        onSelectBB={() => {}}
-        onSelectPL={() => {}}
-      />,
+      <ManualLibraryGallery bbPrograms={[]} plCycles={LMS_CYCLES as any} onSelectBB={() => {}} onSelectPL={() => {}} />,
     );
     fireEvent.click(screen.getByRole('tab', { name: /ПЛ \(/ }));
-    // Фильтры сворачиваются кнопкой — раскрываем перед работой с селектами
+    // Фильтры сворачиваются кнопкой — раскрываем перед работой с попапами выбора
     fireEvent.click(screen.getByRole('button', { name: /Показать фильтры/ }));
-    const selects = screen.getAllByRole('combobox');
-    fireEvent.change(selects[0], { target: { value: 'beginner' } });
+    // Уровень — кастомный попап (EditorPopupSelect), не нативный combobox.
+    fireEvent.click(screen.getByRole('button', { name: 'Уровень программы' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Новичок' }));
+    // Выбор уровня применился: нативный селект больше не нужен, проверяем результат фильтрации.
+    expect(screen.getByRole('button', { name: 'Уровень программы' })).toHaveTextContent('Новичок');
     // 12 novice-циклов: 9 базовых + женский стартовый (P2-13) + 2 второй волны (Ф4)
     expect(screen.getByRole('tab', { name: /ПЛ \(12\)/ })).toBeInTheDocument();
   });

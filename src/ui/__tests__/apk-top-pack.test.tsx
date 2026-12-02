@@ -115,9 +115,32 @@ describe('APK TOP pack', () => {
     expect(css).toContain('accent-color: var(--accent)');
   });
 
+  it('ландшафт: боковые safe-area поля — один владелец (main) + пол 12px', () => {
+    // SystemBars.insetsHandling='disable' (capacitor.config.ts) — env() наш;
+    // в Android WebView он часто 0, поэтому нужен пол. Владелец ровно один:
+    // `main` в styles-native-pro.css; иначе отступ считался бы дважды.
+    const css = readCss('styles-native.css');
+    const at = css.indexOf('@media (orientation: landscape) and (max-height: 560px)');
+    expect(at).toBeGreaterThan(-1);
+    const block = css.slice(at, at + 700);
+    expect(block).toContain('env(safe-area-inset-left');
+    expect(block).toContain('html.app-native .tabs');
+    expect(block).not.toContain('#app');
+
+    const pro = readCss('styles-native-pro.css');
+    expect(pro).toContain('padding-left: max(env(safe-area-inset-left, 0px), 12px)');
+    expect(pro).toContain('padding-right: max(env(safe-area-inset-right, 0px), 12px)');
+  });
+
   it('NativeFab speed-dial: тап раскрывает, тренинг ведёт в дневник', () => {
     let called = 0;
-    const { container, rerender } = render(<NativeFab onQuickLog={() => { called += 1; }} />);
+    const { container, rerender } = render(
+      <NativeFab
+        onQuickLog={() => {
+          called += 1;
+        }}
+      />,
+    );
     const btn = container.querySelector('.native-fab');
     expect(btn, 'fab').not.toBeNull();
     expect(btn?.getAttribute('aria-label')).toBe('Быстрые действия');
@@ -128,7 +151,14 @@ describe('APK TOP pack', () => {
     fireEvent.click(minis[1]);
     expect(called).toBe(1);
     expect(container.querySelector('.native-fab-mini'), 'collapsed after').toBeNull();
-    rerender(<NativeFab hidden onQuickLog={() => { called += 1; }} />);
+    rerender(
+      <NativeFab
+        hidden
+        onQuickLog={() => {
+          called += 1;
+        }}
+      />,
+    );
     expect(container.querySelector('.native-fab-wrap'), 'hidden').toBeNull();
   });
 
@@ -141,7 +171,10 @@ describe('APK TOP pack', () => {
     await waitFor(() => {
       const raw = localStorage.getItem('he_widget_fallback_queue') || '[]';
       const q = JSON.parse(raw) as { type?: string; ml?: number }[];
-      expect(q.some((e) => e.type === 'water' && e.ml === 250), 'water queued').toBe(true);
+      expect(
+        q.some((e) => e.type === 'water' && e.ml === 250),
+        'water queued',
+      ).toBe(true);
     });
   });
 
@@ -184,7 +217,10 @@ describe('APK TOP pack', () => {
       if (!t.endsWith('{')) continue;
       const sel = t.slice(0, -1).trim();
       if (!sel || sel.startsWith('@')) continue;
-      for (const p of sel.split(',').map((s) => s.trim()).filter(Boolean)) {
+      for (const p of sel
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)) {
         expect(p.startsWith('html.app-native'), p).toBe(true);
       }
     }
@@ -198,7 +234,8 @@ describe('APK TOP pack', () => {
     }
   });
 
-  it('волна 24: низы не под пилюлей — safe-area снизу', () => {    const css = readCss('styles-native.css');
+  it('волна 24: низы не под пилюлей — safe-area снизу', () => {
+    const css = readCss('styles-native.css');
     const i = css.indexOf('74. BOTTOM FIT');
     expect(i).toBeGreaterThan(-1);
     const block = css.slice(i, i + 3000);
@@ -219,7 +256,10 @@ describe('APK TOP pack', () => {
       if (!t.endsWith('{')) continue;
       const sel = t.slice(0, -1).trim();
       if (!sel || sel.startsWith('@')) continue;
-      for (const p of sel.split(',').map((s) => s.trim()).filter(Boolean)) {
+      for (const p of sel
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)) {
         expect(p.startsWith('html.app-native'), p).toBe(true);
       }
     }
@@ -238,7 +278,10 @@ describe('APK TOP pack', () => {
         if (sel.startsWith('@')) continue; // @media/@keyframes/@supports
         if (sel.startsWith('from') || sel.startsWith('to')) continue;
         // Групповые селекторы через запятую могут переноситься — проверяем каждую часть.
-        const parts = sel.split(',').map((s) => s.trim()).filter(Boolean);
+        const parts = sel
+          .split(',')
+          .map((s) => s.trim())
+          .filter(Boolean);
         for (const p of parts) {
           if (p.startsWith('html.app-native')) continue;
           if (p.startsWith('@')) continue;
@@ -296,12 +339,7 @@ describe('APK TOP pack', () => {
   it('HeroImg: picture + webp-source, img-атрибуты 1-в-1 (тесты экранов целы)', () => {
     const { container } = render(
       <div className="training-hero">
-        <HeroImg
-          webp="/training-hero.webp"
-          src="/training-hero.jpg"
-          alt=""
-          className="hero-fullscreen-img"
-        />
+        <HeroImg webp="/training-hero.webp" src="/training-hero.jpg" alt="" className="hero-fullscreen-img" />
       </div>,
     );
     const pic = container.querySelector('picture');
@@ -392,8 +430,7 @@ describe('APK TOP pack', () => {
   });
 
   it('QS Tile воды: манифест + строки + иконка + Java-логика связаны', () => {
-    const and = (p: string) =>
-      fs.readFileSync(path.join(process.cwd(), p), 'utf-8');
+    const and = (p: string) => fs.readFileSync(path.join(process.cwd(), p), 'utf-8');
     const manifest = and('android/app/src/main/AndroidManifest.xml');
     expect(manifest).toContain('.WaterTileService');
     expect(manifest).toContain('android.service.quicksettings.action.QS_TILE');
@@ -433,18 +470,13 @@ describe('APK TOP pack', () => {
       c /= 255;
       return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4);
     };
-    const lum = (c: [number, number, number]) =>
-      0.2126 * chan(c[0]) + 0.7152 * chan(c[1]) + 0.0722 * chan(c[2]);
+    const lum = (c: [number, number, number]) => 0.2126 * chan(c[0]) + 0.7152 * chan(c[1]) + 0.0722 * chan(c[2]);
     const ratio = (a: [number, number, number], b: [number, number, number]) => {
       const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
       return (hi + 0.05) / (lo + 0.05);
     };
     // Цвет токена: #hex | rgba(r,g,b,a) | rgba(var(--x-rgb), a) поверх фона.
-    const paint = (
-      v: Record<string, string>,
-      name: string,
-      bg: [number, number, number],
-    ): [number, number, number] => {
+    const paint = (v: Record<string, string>, name: string, bg: [number, number, number]): [number, number, number] => {
       const raw = v[name];
       const mHex = /^#([0-9a-fA-F]{6})$/.exec(raw);
       if (mHex) return hex(raw);
@@ -453,9 +485,11 @@ describe('APK TOP pack', () => {
       let trip: [number, number, number];
       const vm = /^var\(--([\w-]+)\)$/.exec(mRgba[1]);
       if (vm) {
-        trip = (v[vm[1]] || vars(block('html.app-native'))[vm[1]])
-          .split(',')
-          .map((s) => Number(s.trim())) as [number, number, number];
+        trip = (v[vm[1]] || vars(block('html.app-native'))[vm[1]]).split(',').map((s) => Number(s.trim())) as [
+          number,
+          number,
+          number,
+        ];
       } else {
         trip = mRgba[1].split(',').map((s) => Number(s.trim())) as [number, number, number];
       }
@@ -492,12 +526,10 @@ describe('APK TOP pack', () => {
     try {
       const fab = render(<NativeFab />);
       fireEvent.click(fab.container.querySelector('.native-fab')!);
-      expect(
-        fab.container.querySelector('.native-fab')?.getAttribute('aria-label'),
-      ).toBe('Quick actions');
-      expect(
-        fab.container.querySelectorAll('.native-fab-mini')[0]?.getAttribute('aria-label'),
-      ).toBe('Log 250 ml of water');
+      expect(fab.container.querySelector('.native-fab')?.getAttribute('aria-label')).toBe('Quick actions');
+      expect(fab.container.querySelectorAll('.native-fab-mini')[0]?.getAttribute('aria-label')).toBe(
+        'Log 250 ml of water',
+      );
       fab.unmount();
       let cb: ((online: boolean) => void) | null = null;
       (watchOnline as unknown as { mockImplementation: (fn: unknown) => void }).mockImplementation(
@@ -541,7 +573,10 @@ describe('APK TOP pack', () => {
       if (!t.endsWith('{')) continue;
       const sel = t.slice(0, -1).trim();
       if (!sel || sel.startsWith('@')) continue;
-      for (const p of sel.split(',').map((s) => s.trim()).filter(Boolean)) {
+      for (const p of sel
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)) {
         expect(p.startsWith('html.app-native'), p).toBe(true);
       }
     }
@@ -620,10 +655,7 @@ describe('APK TOP pack', () => {
 
   it('nav-badges: разреженный профиль зажигает дот, полный — гасит', () => {
     try {
-      localStorage.setItem(
-        'he_profile_v2',
-        JSON.stringify({ settings: { personal: { age: 30 } } }),
-      );
+      localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { personal: { age: 30 } } }));
     } catch {}
     expect(getNavBadges().profile).toBe('!');
     try {

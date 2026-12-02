@@ -24,6 +24,8 @@ import { WOMENS_PROGRAMS, CUSTOM_PROGRAMS } from './programs-data';
 import { useOriginalPrograms } from './useOriginalPrograms';
 import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
 import { getReferencedCycle } from '../../../engines/user-program/program-store';
+import { removeCheckpointsForProgram } from './checkpoints';
+import { clearHistoryFor } from './hooks/program-undo-history';
 import {
   loadUserPrograms,
   saveUserProgram,
@@ -131,6 +133,7 @@ import {
   CARD_BTN,
 } from './ManualUI';
 import { ManualLibraryGallery } from './ManualLibraryGallery';
+import { ManualImportCard } from './ManualImportCard';
 import { buildProgramIcs, downloadIcs } from './ManualExport';
 import { EditorPopupSelect } from './EditorPopup';
 import { GROUP_RU } from './program-types';
@@ -766,6 +769,14 @@ export const ProgramManagerPanel: React.FC = () => {
     });
     if (!ok) return;
     deleteUserProgram(id);
+    // Сироты: снимки undo и контрольные точки удалённой программы занимали бы
+    // квоту и не были бы видны ни в одной карточке.
+    removeCheckpointsForProgram(id);
+    try {
+      clearHistoryFor(id, localStorage);
+    } catch {
+      /* приватный режим — чистить нечего */
+    }
     refresh();
     if (editing?.meta.id === id) setEditing(null);
     flash('🗑 Удалено');
@@ -808,6 +819,16 @@ export const ProgramManagerPanel: React.FC = () => {
     };
     input.click();
   };
+
+  /** CSV/XLSX импорт: карточка сама парсит и сохраняет через trySaveUserProgram,
+   *  здесь — честный тост и обновление списка «Мои программы». */
+  const handleManualImport = useCallback(
+    (program: UserProgram) => {
+      refresh();
+      flash('📥 Импортировано: ' + program.meta.title);
+    },
+    [refresh, flash],
+  );
 
   const commit = (note?: string): boolean => {
     if (!editing) return false;
@@ -2026,6 +2047,8 @@ export const ProgramManagerPanel: React.FC = () => {
           </div>
         </div>
 
+        <ManualImportCard onImported={handleManualImport} />
+
         {/* P15: Шаблоны быстрого старта — в обоих режимах + подсветка по профилю */}
         {(manualMode === 'standard' || manualMode === 'pro') &&
           (() => {
@@ -2490,6 +2513,8 @@ export const ProgramManagerPanel: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <ManualImportCard onImported={handleManualImport} />
 
       {/* Saved list */}
       <div className="constructor-surface manual-prog-list" style={{ ...CARD, padding: 10 }}>

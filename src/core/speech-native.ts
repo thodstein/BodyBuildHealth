@@ -63,13 +63,13 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
       reject(new Error('timeout'));
     }, ms);
     promise.then(
-      value => {
+      (value) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
         resolve(value);
       },
-      error => {
+      (error) => {
         if (settled) return;
         settled = true;
         clearTimeout(timer);
@@ -79,23 +79,27 @@ function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   });
 }
 
-let pluginPromise: Promise<HeSpeechPlugin | null> | null = null;
+interface HeSpeechHandle {
+  plugin: HeSpeechPlugin;
+}
+
+let pluginPromise: Promise<HeSpeechHandle | null> | null = null;
 let capsPromise: Promise<NativeSpeechCaps> | null = null;
 let dictationCleanup: (() => void) | null = null;
 /** Слушатель `speakEnd` текущей озвучки: без него подписки копились бы. */
 let speakCleanup: (() => void) | null = null;
 
 /** Плагин или null. Вне APK даже не пытаемся импортировать Capacitor. */
-function heSpeech(): Promise<HeSpeechPlugin | null> {
+function heSpeech(): Promise<HeSpeechHandle | null> {
   if (!isCapacitorNative()) return Promise.resolve(null);
   if (pluginPromise) return pluginPromise;
   pluginPromise = (async () => {
     try {
       const { registerPlugin, Capacitor } = await import('@capacitor/core');
-      if (typeof Capacitor?.isPluginAvailable === 'function' && !Capacitor.isPluginAvailable(PLUGIN_NAME)) {
-        return null;
-      }
-      return registerPlugin(PLUGIN_NAME) as unknown as HeSpeechPlugin;
+      if (!Capacitor.isPluginAvailable(PLUGIN_NAME)) return null;
+      // Прокси thenable: возвращать его из async-функции нельзя — Promise
+      // ассимилирует `.then` и получает "HeSpeech.then() is not implemented".
+      return { plugin: registerPlugin(PLUGIN_NAME) as unknown as HeSpeechPlugin };
     } catch {
       return null;
     }
@@ -107,8 +111,9 @@ function heSpeech(): Promise<HeSpeechPlugin | null> {
 export function nativeSpeechCaps(): Promise<NativeSpeechCaps> {
   if (capsPromise) return capsPromise;
   capsPromise = (async () => {
-    const p = await heSpeech();
-    if (!p) return NO_CAPS;
+    const live = await heSpeech();
+    if (!live) return NO_CAPS;
+    const p = live.plugin;
     try {
       const c = await p.capabilities();
       const caps: NativeSpeechCaps = {
@@ -138,12 +143,10 @@ export interface NativeDictationHandlers {
  * Старт нативной диктовки. false — плагина нет или движок отказал
  * (причина уходит в onError).
  */
-export async function nativeStartDictation(
-  lang: string,
-  handlers: NativeDictationHandlers,
-): Promise<boolean> {
-  const p = await heSpeech();
-  if (!p) return false;
+export async function nativeStartDictation(lang: string, handlers: NativeDictationHandlers): Promise<boolean> {
+  const live = await heSpeech();
+  if (!live) return false;
+  const p = live.plugin;
   let subs: ListenerHandle[] = [];
   const cleanup = () => {
     const list = subs;
@@ -160,7 +163,7 @@ export async function nativeStartDictation(
   try {
     subs.push(
       await withTimeout(
-        p.addListener('recognitionText', data => {
+        p.addListener('recognitionText', (data) => {
           const d = (data ?? {}) as { text?: unknown; final?: unknown };
           const text = typeof d.text === 'string' ? d.text : '';
           if (text) handlers.onText(text, d.final === true);
@@ -170,7 +173,7 @@ export async function nativeStartDictation(
     );
     subs.push(
       await withTimeout(
-        p.addListener('recognitionError', data => {
+        p.addListener('recognitionError', (data) => {
           const d = (data ?? {}) as { code?: unknown };
           const code = typeof d.code === 'string' ? d.code : String(d.code ?? 'error');
           handlers.onError(code);
@@ -199,9 +202,7 @@ export async function nativeStartDictation(
     // Раньше здесь стоял молчаливый catch: сбой моста оставлял UI в
     // «Запрашиваю доступ…» без единого слова. Теперь причина уходит наверх.
     handlers.onError(
-      String((err as { message?: unknown } | null)?.message ?? '') === 'timeout'
-        ? 'bridge-timeout'
-        : 'bridge-error',
+      String((err as { message?: unknown } | null)?.message ?? '') === 'timeout' ? 'bridge-timeout' : 'bridge-error',
     );
     cleanup();
     return false;
@@ -209,7 +210,7 @@ export async function nativeStartDictation(
 }
 
 export async function nativeStopDictation(): Promise<void> {
-  const p = await heSpeech();
+  const p = (await heSpeech())?.plugin;
   try {
     await p?.stopRecognition();
   } catch {
@@ -226,8 +227,9 @@ export async function nativeSpeak(
 ): Promise<boolean> {
   const clean = String(text ?? '').trim();
   if (!clean) return false;
-  const p = await heSpeech();
-  if (!p) return false;
+  const live = await heSpeech();
+  if (!live) return false;
+  const p = live.plugin;
   // Предыдущая озвучка могла не прислать speakEnd (движок умер) — снимаем подписку.
   speakCleanup?.();
   speakCleanup = null;
@@ -269,7 +271,7 @@ export async function nativeSpeak(
 export async function nativeStopSpeak(): Promise<void> {
   speakCleanup?.();
   speakCleanup = null;
-  const p = await heSpeech();
+  const p = (await heSpeech())?.plugin;
   try {
     await p?.stopSpeaking();
   } catch {
@@ -283,8 +285,9 @@ export async function nativeStopSpeak(): Promise<void> {
  * выдать микрофон можно только руками.
  */
 export async function openNativeAppSettings(): Promise<boolean> {
-  const p = await heSpeech();
-  if (!p) return false;
+  const live = await heSpeech();
+  if (!live) return false;
+  const p = live.plugin;
   try {
     const res = await withTimeout(p.openAppSettings(), PERMISSION_CALL_TIMEOUT_MS);
     return res?.opened === true;

@@ -60,7 +60,13 @@ import { armliftMovementFlashLines, readArmliftMovementPack } from '../../../eng
 import { planBilateralVolume } from '../../../engines/arm/arm-bilateral.engine';
 import { planWeightCut, weeksUntilStart } from '../../../engines/arm/arm-competition-prep.engine';
 import { ARM_EXERCISES } from '../../../core/exercise-catalog-arm';
-import { buildArmBlock, buildArmYearBlocks, armYearBlocksToMacro } from '../../../engines/arm/arm-annual';
+import {
+  buildArmBlock,
+  buildArmYearBlocks,
+  armYearBlocksToMacro,
+  nextArmWorkMax,
+  hasArmWorkMaxData,
+} from '../../../engines/arm/arm-annual';
 import { syncArmExerciseWorkSets } from '../../../engines/arm/arm-sets-integrity.engine';
 import { loadArmAnnotations, armAnnotationLines } from '../../../engines/arm/arm-annotations.engine';
 import { ArmAnnotationsPanel } from './arm-annotations-panel';
@@ -127,6 +133,7 @@ import {
 } from './training-ui';
 import { buzzPlanner } from './planner-ui';
 import { AdSwitch, AdSheetSelect } from './arm-design-system';
+import { EditorPopupSelect } from './EditorPopup';
 import { isNativeApp } from '../../../core/app-platform';
 import { ensureArmApkStyles } from './arm-apk-loader';
 import { ruCount, RU_SETS, RU_BLOCKS } from '../../../engines/ru-plural';
@@ -1058,6 +1065,58 @@ export function persistArmPlan(plan: unknown): boolean {
     }
   }
   return saved;
+}
+
+/**
+ * Кросс-мезо: перенимать веса из прошлого плана можно только если он той же
+ * дисциплины и не старше ~4 месяцев (практика: мезоцикл 8–12 нед + перерыв;
+ * иначе армлифтинг-план подменял веса армрестлингу и «факт vs план» врал).
+ * Legacy-записи без метаданных считаются совместимыми.
+ */
+export function armContinuityPlan(opts: {
+  raw: string | null;
+  discipline?: string | null;
+  builtAt?: string | null;
+  maxAgeDays?: number;
+  today?: Date;
+}): { plan: any | null; reason: 'ok' | 'empty' | 'parse' | 'discipline' | 'age' } {
+  if (!opts.raw) return { plan: null, reason: 'empty' };
+  let parsed: any;
+  try {
+    parsed = JSON.parse(opts.raw);
+  } catch {
+    return { plan: null, reason: 'parse' };
+  }
+  const plan = parsed?.plan || parsed;
+  if (!Array.isArray(plan?.weeks) || !plan.weeks.length) return { plan: null, reason: 'empty' };
+  const prevDisc = plan?.discipline || plan?.inputSnapshot?.discipline;
+  if (opts.discipline && prevDisc && prevDisc !== opts.discipline) return { plan: null, reason: 'discipline' };
+  if (opts.builtAt) {
+    const t = Date.parse(opts.builtAt);
+    const maxDays = opts.maxAgeDays ?? 120;
+    const today = opts.today || new Date();
+    if (Number.isFinite(t) && today.getTime() - t > maxDays * 86400000) return { plan: null, reason: 'age' };
+  }
+  return { plan, reason: 'ok' };
+}
+
+/**
+ * Строка итога года `data-arm="annual-workmax"`: перенос максимумов из
+ * предыдущего блока (до 3 мышц) либо профиль/«не задан». Чистая функция —
+ * формат проверяется тестом без сборки 52 недель.
+ */
+export function armYearWorkMaxLine(
+  workMax: Record<string, number> | null | undefined,
+  source: 'profile' | 'prev' | 'none',
+): string {
+  const entries = Object.entries(workMax || {})
+    .filter(([, v]) => Number(v) > 0)
+    .slice(0, 3)
+    .map(([m, v]) => `${ARM_MUSCLE_RU[m] || m} ${v} кг`)
+    .join(', ');
+  if (source === 'prev') return entries ? `WorkMax из предыдущего блока: ${entries}` : 'WorkMax: не задан';
+  if (source === 'profile') return entries ? `WorkMax: явный/из профиля · ${entries}` : 'WorkMax: явный/из профиля';
+  return 'WorkMax: не задан';
 }
 
 /**
@@ -2324,6 +2383,27 @@ export function ArmAutoConstructor() {
       // profile.personal.sex (undefined всегда), женщине строился мужской
       // весовой класс/%WR/темп сгонки. Вход билдера тоже получает sex.
       const sex = profileSnapshot.sex;
+      // Кросс-мезо: прошлый план другой дисциплины/старше 120 дней не должен
+      // подменять веса; причина пропуска честно едет в flash (аудит 2026-12).
+      const continuity = topContinuity
+        ? (() => {
+            try {
+              return armContinuityPlan({
+                raw: localStorage.getItem('he_arm_last_plan'),
+                discipline: discipline as string,
+                builtAt: localStorage.getItem('he_arm_plan_built_at'),
+              });
+            } catch {
+              return { plan: null, reason: 'empty' as const };
+            }
+          })()
+        : null;
+      const continuityNote =
+        continuity?.reason === 'discipline'
+          ? ' · кросс-мезо пропущен: прошлый план другой дисциплины'
+          : continuity?.reason === 'age'
+            ? ' · кросс-мезо пропущен: прошлый план старше 120 дней'
+            : '';
       let plan: any = buildArmPlan({
         discipline: discipline as any,
         patternId: pid,
@@ -2496,12 +2576,13 @@ export function ArmAutoConstructor() {
         previousPlan: topContinuity
           ? ((): any => {
               try {
-                const raw = localStorage.getItem('he_arm_last_plan');
-                if (!raw) return undefined;
-                const parsed = JSON.parse(raw);
-                const weeks = (parsed as any)?.plan?.weeks || (parsed as any)?.weeks;
-                if (!Array.isArray(weeks) || !weeks.length) return undefined;
-                return (parsed as any)?.plan || parsed;
+                return (
+                  armContinuityPlan({
+                    raw: localStorage.getItem('he_arm_last_plan'),
+                    discipline: discipline as string,
+                    builtAt: localStorage.getItem('he_arm_plan_built_at'),
+                  }).plan || undefined
+                );
               } catch {
                 return undefined;
               }
@@ -2642,8 +2723,8 @@ export function ArmAutoConstructor() {
       const injInfo = diagWeakPoints.length ? ` + ${diagWeakPoints.join(', ')} инъекция` : '';
       flash(
         persisted
-          ? `✅ План собран: ${plan.pattern.name}, ${plan.weeks.length} нед${injInfo}`
-          : `⚠ План собран (${plan.pattern.name}, ${plan.weeks.length} нед), но не сохранён: хранилище недоступно/переполнено${injInfo}`,
+          ? `✅ План собран: ${plan.pattern.name}, ${plan.weeks.length} нед${injInfo}${continuityNote}`
+          : `⚠ План собран (${plan.pattern.name}, ${plan.weeks.length} нед), но не сохранён: хранилище недоступно/переполнено${injInfo}${continuityNote}`,
       );
     } catch (e: any) {
       flash(`❌ Ошибка: ${e?.message || e}`);
@@ -3393,24 +3474,37 @@ export function ArmAutoConstructor() {
               <div className="ad-sec-t">🧪 Калибровка (один замер → workMax)</div>
               <AdGrid cols="3">
                 <AdField label="Тест">
-                  <select
-                    aria-label="Тест калибровки"
+                  <EditorPopupSelect
+                    ariaLabel="Тест калибровки"
+                    title="Тест калибровки"
                     value={calEx}
-                    onChange={(e) => {
-                      const v = e.target.value as ArmCalibrationExercise;
+                    options={[
+                      { id: 'wrist_curl', label: 'Сгибание кисти 5–8' },
+                      { id: 'pronation_hold', label: 'Пронация — холд' },
+                      { id: 'cup_hold', label: 'Cup — холд' },
+                      { id: 'rolling_thunder', label: 'Rolling Thunder' },
+                      { id: 'side_press', label: 'Боковое' },
+                      { id: 'coc', label: 'Эспандер CoC' },
+                    ]}
+                    onChange={(value) => {
+                      const v = value as ArmCalibrationExercise;
                       setCalEx(v);
                       // RT/боковое — сингл по протоколу; кисть — 5–8 повторов.
                       if (v === 'rolling_thunder' || v === 'side_press') setCalReps('1');
                       else if (v === 'wrist_curl') setCalReps('6');
                     }}
-                  >
-                    <option value="wrist_curl">Сгибание кисти 5–8</option>
-                    <option value="pronation_hold">Пронация — холд</option>
-                    <option value="cup_hold">Cup — холд</option>
-                    <option value="rolling_thunder">Rolling Thunder</option>
-                    <option value="side_press">Боковое</option>
-                    <option value="coc">Эспандер CoC</option>
-                  </select>
+                    buttonStyle={{
+                      width: '100%',
+                      minHeight: 48,
+                      padding: '10px 12px',
+                      borderRadius: 'var(--ad-r-sm, 10px)',
+                      background: 'var(--ad-field)',
+                      border: '1px solid var(--ad-edge2)',
+                      color: 'var(--ad-text)',
+                      fontSize: 15,
+                      textAlign: 'left',
+                    }}
+                  />
                 </AdField>
                 {calEx === 'coc' ? (
                   <AdField label="Уровень CoC (0…4)">
@@ -3528,6 +3622,11 @@ export function ArmAutoConstructor() {
                 onChange={setCovPrio}
                 label="Приоритет покрытия: +2 упражнения в сессии, частота 2×/нед"
               />
+              {covPrio && (
+                <div className="ad-muted" style={{ fontSize: 11 }} data-arm="coverage-hint">
+                  Сессия станет 8–9 упражнений (дольше на ~10–15 мин). По умолчанию — канон 6–7.
+                </div>
+              )}
               <AdSwitch
                 checked={bicepsEmph}
                 onChange={setBicepsEmph}
@@ -4323,7 +4422,7 @@ export function ArmAutoConstructor() {
                 return (
                   <AdSec title="Попытки медли (факт → сводка):">
                     {events.map((ev, i) => (
-                      <label key={i} className="ad-check">
+                      <div key={i} className="ad-check">
                         {ev.implement}
                         <input
                           aria-label={`Попытка ${i + 1} кг`}
@@ -4332,13 +4431,19 @@ export function ArmAutoConstructor() {
                           placeholder="кг"
                           inputMode="decimal"
                         />
-                        <input
+                        <button
+                          type="button"
+                          className="ad-chip"
+                          data-active={medAttOk[i] !== false}
+                          data-tone="green"
+                          aria-pressed={medAttOk[i] !== false}
                           aria-label={`Попытка ${i + 1} удачна`}
-                          type="checkbox"
-                          checked={medAttOk[i] !== false}
-                          onChange={(e) => setMedAttOk((prev) => prev.map((v, j) => (j === i ? e.target.checked : v)))}
-                        />
-                      </label>
+                          onClick={() => setMedAttOk((prev) => prev.map((v, j) => (j === i ? v === false : v)))}
+                          style={{ minHeight: 44 }}
+                        >
+                          {medAttOk[i] !== false ? '✓ зачёт' : '✕ срыв'}
+                        </button>
+                      </div>
                     ))}
                   </AdSec>
                 );
@@ -4887,19 +4992,28 @@ export function ArmAutoConstructor() {
                                     </AdField>
                                     {cands.length > 0 && (
                                       <AdField label="Замена (та же группа)">
-                                        <select
-                                          aria-label={`Замена для ${ex.name}`}
+                                        <EditorPopupSelect
+                                          ariaLabel={`Замена для ${ex.name}`}
+                                          title="Замена (та же группа)"
                                           value={cur.swapId ?? ''}
-                                          onChange={(e) => setEd({ swapId: e.target.value || undefined })}
-                                          style={{ maxWidth: 220 }}
-                                        >
-                                          <option value="">— как в плане —</option>
-                                          {cands.map((c) => (
-                                            <option key={c.id} value={c.id}>
-                                              {c.name}
-                                            </option>
-                                          ))}
-                                        </select>
+                                          options={[
+                                            { id: '', label: '— как в плане —' },
+                                            ...cands.map((c) => ({ id: c.id, label: c.name })),
+                                          ]}
+                                          onChange={(v) => setEd({ swapId: v || undefined })}
+                                          buttonStyle={{
+                                            width: '100%',
+                                            maxWidth: 220,
+                                            minHeight: 48,
+                                            padding: '10px 12px',
+                                            borderRadius: 'var(--ad-r-sm, 10px)',
+                                            background: 'var(--ad-field)',
+                                            border: '1px solid var(--ad-edge2)',
+                                            color: 'var(--ad-text)',
+                                            fontSize: 15,
+                                            textAlign: 'left',
+                                          }}
+                                        />
                                       </AdField>
                                     )}
                                     <button
@@ -6271,6 +6385,9 @@ export function ArmAutoConstructor() {
                         {w}
                       </div>
                     ))}
+                    <div className="ad-tip" data-arm="annual-workmax">
+                      {armYearWorkMaxLine(r.workMaxUsed, r.workMaxSource)}
+                    </div>
                   </div>
                 ))}
               </div>
@@ -6288,7 +6405,12 @@ export function ArmAutoConstructor() {
                 try {
                   // yield кадра: тяжёлая сборка не фризит UI, видна busy-строка
                   await new Promise((r) => setTimeout(r, 30));
-                  const res = yearBlocks.map((b: any) => {
+                  // 01.12.2026: блоки года собираются ПОСЛЕДОВАТЕЛЬНО — workMax
+                  // следующего блока без явных данных профиля переносится из
+                  // предыдущего собранного (тот же гейт, что у buildAnnualPlan §5 P2).
+                  const res: any[] = [];
+                  let prevArmPlan: any = null;
+                  for (const b of yearBlocks as any[]) {
                     // 26.10.2026 было→стало: год собирался БЕЗ травм/оборудования/мобильности
                     // и цели — профиль с исключённым grip_support получал хватовые блоки,
                     // «Масса предплечья» молча превращалась в strength (buildArmBlock берёт
@@ -6312,8 +6434,21 @@ export function ArmAutoConstructor() {
                       cycleId: yearSuggest ? b.suggestedCycleId : undefined,
                       cycleConsent: yearSuggest ? true : undefined,
                     };
-                    return buildArmBlock({ blockKey: b.blockKey, weeks: b.weeks, phase: b.phase }, cfg, { level });
-                  });
+                    const explicitWorkMax = (cfg.workMax || {}) as Record<string, number>;
+                    const wmForBlock = nextArmWorkMax(prevArmPlan, explicitWorkMax);
+                    const workMaxSource: 'profile' | 'prev' | 'none' = hasArmWorkMaxData(explicitWorkMax)
+                      ? 'profile'
+                      : hasArmWorkMaxData(wmForBlock)
+                        ? 'prev'
+                        : 'none';
+                    const built = buildArmBlock(
+                      { blockKey: b.blockKey, weeks: b.weeks, phase: b.phase },
+                      { ...cfg, workMax: wmForBlock },
+                      { level },
+                    );
+                    res.push({ ...built, workMaxUsed: wmForBlock, workMaxSource });
+                    prevArmPlan = built.armPlan;
+                  }
                   setYearBuilt(res);
                   const warns = res.reduce((a: number, r: any) => a + (r.warnings || []).length, 0);
                   // PRO-7 P0: тот же год уходит в ОБЩИЙ годовой план (annual-training),
@@ -6325,13 +6460,20 @@ export function ArmAutoConstructor() {
                     const macro = armYearBlocksToMacro(yearBlocks as any, totalWeeks || undefined);
                     let plan = annualPlanFromMacro(macro, { level, workMax, weakPoints });
                     for (const src of yearBlocks as any[]) {
-                      plan = setAnnualBlockConfig(plan, src.blockKey, {
+                      const builtRow = res.find((r: any) => r.blockKey === src.blockKey);
+                      const wmForBlock = builtRow?.workMaxUsed as Record<string, number> | undefined;
+                      // 01.12.2026: ref.blockKey — layout-ключ макро (blk0-…-comparm-local-1),
+                      // а src.blockKey — только competitionId. Писать по сырому src.blockKey
+                      // значит молча терять конфиг: setAnnualBlockConfig не найдёт блок.
+                      const targetKey =
+                        plan.blocks.find((pb) => (pb.ref as any).competitionId === src.blockKey)?.ref.blockKey ||
+                        src.blockKey;
+                      plan = setAnnualBlockConfig(plan, targetKey, {
                         ...armBuilderProfilePatch(profileSnapshot),
                         discipline,
                         level,
                         technique,
                         gripFocus,
-                        workMax,
                         weakPoints,
                         focusGroup: specialization ? focusGroup || undefined : undefined,
                         specialization,
@@ -6339,15 +6481,36 @@ export function ArmAutoConstructor() {
                         goal,
                         sex: profileSnapshot.sex,
                         daysPerWeek,
-                        taper: { enabled: src.priority !== 'C', weeks: src.taperWeeks || 2 },
+                        // Тейпер: недели не фиксируем (undefined → defaultTaper по
+                        // competitionPriority A=3/B=2), иначе persisted-блок получал
+                        // 2 недели против 3 в превью (review 2026-12).
+                        taper: { enabled: src.priority !== 'C' },
+                        competitionPriority: src.priority,
                         cycleId: yearSuggest ? src.suggestedCycleId : undefined,
                         cycleConsent: yearSuggest ? true : undefined,
+                        // 01.12.2026: вычисленный перенос сериализуем в persisted-план;
+                        // пустой workMax не пишем — он отключил бы штатный перенос
+                        // buildAnnualPlan (§5 P2) для блоков без профильных максимумов.
+                        ...(hasArmWorkMaxData(wmForBlock) ? { workMax: wmForBlock } : {}),
                       } as any);
                     }
                     const outcome = buildAnnualPlan(plan, macro);
-                    saveAnnualTrainingPlan(outcome.plan);
-                    annualNote = `в общий годовой план: собрано ${outcome.built}, пропущено ${outcome.skipped}, ошибок ${outcome.failed}`;
-                    if (outcome.errors.length)
+                    // Переполнение localStorage не должно выглядеть успехом: событие
+                    // save-функции приходит синхронно, ловим локально (аудит 2026-12).
+                    let quotaFailed = false;
+                    const onQuota = () => {
+                      quotaFailed = true;
+                    };
+                    try {
+                      window.addEventListener('he-annual-plan-quota-error', onQuota);
+                      saveAnnualTrainingPlan(outcome.plan);
+                    } finally {
+                      window.removeEventListener('he-annual-plan-quota-error', onQuota);
+                    }
+                    annualNote = quotaFailed
+                      ? 'общий годовой план НЕ сохранён: переполнение localStorage (остаётся в памяти до перезагрузки)'
+                      : `в общий годовой план: собрано ${outcome.built}, пропущено ${outcome.skipped}, ошибок ${outcome.failed}`;
+                    if (!quotaFailed && outcome.errors.length)
                       annualNote += ` · первая: ${outcome.errors[0].blockKey} — ${outcome.errors[0].message}`;
                   } catch (ae: any) {
                     annualNote = `в общий годовой план не записан: ${ae?.message || ae}`;

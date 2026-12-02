@@ -26,9 +26,17 @@ function demoPlan(): any {
     sets: 4,
     repsRange: [6, 8],
     rir: 2,
-    workSets: [{ weight: 20, reps: 6 }, { weight: 20, reps: 6 }],
+    workSets: [
+      { weight: 20, reps: 6 },
+      { weight: 20, reps: 6 },
+    ],
   };
-  return { pattern: { id: 'x', name: 'X' }, weeks: [{ week: 1, phase: 'accumulation', sessions: [{ day: 1, sessionTag: 'T', character: 'тяж', exercises: [ex] }] }] };
+  return {
+    pattern: { id: 'x', name: 'X' },
+    weeks: [
+      { week: 1, phase: 'accumulation', sessions: [{ day: 1, sessionTag: 'T', character: 'тяж', exercises: [ex] }] },
+    ],
+  };
 }
 
 describe('applyArmEdits (pure)', () => {
@@ -98,9 +106,14 @@ describe('Arm plan correction (UI)', () => {
     const toggle = screen.getAllByRole('button', { name: /Править / })[0];
     const exName = (toggle.getAttribute('aria-label') || '').replace('Править ', '');
     fireEvent.click(toggle);
-    const sel = screen.getByLabelText(`Замена для ${exName}`) as HTMLSelectElement;
-    expect(sel.options.length).toBeGreaterThan(1);
-    fireEvent.change(sel, { target: { value: sel.options[1].value } });
-    expect(document.body.textContent).toContain(sel.options[1].text);
+    const trigger = screen.getByRole('button', { name: `Замена для ${exName}` });
+    fireEvent.click(trigger);
+    const options = screen.getAllByRole('option');
+    expect(options.length).toBeGreaterThan(1);
+    const chosenName = options[1].textContent || '';
+    fireEvent.click(options[1]);
+    // Выбор реально применён к строке плана: кнопка «Править …» переименована.
+    expect(screen.getByRole('button', { name: `Править ${chosenName}` })).toBeTruthy();
+    expect(document.body.textContent).toContain(chosenName);
   });
 });

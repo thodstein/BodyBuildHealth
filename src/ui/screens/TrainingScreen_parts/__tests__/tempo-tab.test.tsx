@@ -13,7 +13,9 @@ beforeEach(() => {
   try {
     localStorage.removeItem(HUB_KEY);
     localStorage.removeItem(TEMPO_PREV_KEY);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 });
 
 afterEach(() => {
@@ -21,7 +23,9 @@ afterEach(() => {
   try {
     localStorage.removeItem(HUB_KEY);
     localStorage.removeItem(TEMPO_PREV_KEY);
-  } catch { /* ignore */ }
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('TempoTab (эпик E)', () => {
@@ -64,21 +68,39 @@ describe('TempoTab (эпик E)', () => {
 
   it('персист: сохранённый темп восстанавливается после remount', () => {
     try {
-      localStorage.setItem(HUB_KEY, JSON.stringify({
-        customTempo: { eccentric: 5, bottomPause: 2, concentric: 2, topPause: 1 },
-        filterGoal: 'all', tutReps: 8, tutSets: 4, mode: 'compound',
-      }));
-    } catch { /* ignore */ }
-    const { getAllByText, getByTestId } = render(<TempoTab />);
+      localStorage.setItem(
+        HUB_KEY,
+        JSON.stringify({
+          customTempo: { eccentric: 5, bottomPause: 2, concentric: 2, topPause: 1 },
+          filterGoal: 'all',
+          tutReps: 8,
+          tutSets: 4,
+          mode: 'compound',
+        }),
+      );
+    } catch {
+      /* ignore */
+    }
+    const { getAllByText, getByRole } = render(<TempoTab />);
     expect(getAllByText(/5-2-2-1/).length).toBeGreaterThan(0);
-    expect((getByTestId('tempo-mode') as HTMLSelectElement).value).toBe('compound');
+    // Режим — кастомный попап (EditorPopupSelect): значение читается с кнопки-триггера.
+    const modeTrigger = getByRole('button', { name: 'Режим применения темпа' });
+    expect(modeTrigger).toHaveTextContent('Только база');
+    expect(modeTrigger).toHaveAttribute('aria-expanded', 'false');
   });
 
-  it('мост: селект режима с 4 опциями; применение пишет kind tempo', () => {
-    const { getByTestId, getByText } = render(<TempoTab />);
-    const sel = getByTestId('tempo-mode') as HTMLSelectElement;
-    expect(sel.options).toHaveLength(4);
-    fireEvent.change(sel, { target: { value: 'isolation' } });
+  it('мост: попап режима с 4 опциями; применение пишет kind tempo', () => {
+    const { getByRole, getByText } = render(<TempoTab />);
+    const modeTrigger = getByRole('button', { name: 'Режим применения темпа' });
+    fireEvent.click(modeTrigger);
+    expect(modeTrigger).toHaveAttribute('aria-expanded', 'true');
+    expect(getByRole('option', { name: /Все упражнения/ })).toHaveAttribute('aria-selected', 'true');
+    expect(getByRole('listbox')).toBeInTheDocument();
+    expect(getByRole('listbox').querySelectorAll('[role="option"]')).toHaveLength(4);
+    fireEvent.click(getByRole('option', { name: 'Только изоляция' }));
+    // Выбор применился к триггеру и попап закрылся.
+    expect(modeTrigger).toHaveTextContent('Только изоляция');
+    expect(modeTrigger).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(getByText(/Применить темп к планировщику/));
     const stored = JSON.parse(localStorage.getItem('he_planner_apply') || 'null');
     expect(stored?.kind).toBe('tempo');
@@ -91,7 +113,9 @@ describe('TempoTab (эпик E)', () => {
     first.unmount();
     try {
       localStorage.setItem(TEMPO_PREV_KEY, JSON.stringify({ ts: Date.now(), weeks: [], count: 12 }));
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     const { getByTestId, getByText } = render(<TempoTab />);
     expect(getByText(/12 сетов/)).not.toBeNull();
     fireEvent.click(getByTestId('tempo-rollback'));

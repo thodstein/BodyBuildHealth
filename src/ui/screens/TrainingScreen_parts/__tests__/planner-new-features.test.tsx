@@ -274,6 +274,102 @@ describe('APK-safe контролы (без нативных select/checkbox)', 
     expect(code).not.toMatch(/<input[^>]*type="checkbox"/);
   });
 
+  it('во всех planner-файлах ручного конструктора нет нативных select/checkbox', () => {
+    // Список = все поверхности ручного планировщика (редактор, библиотека,
+    // генераторы, делод, метрики, arm/bb-шаги, импорт/история/хранилище).
+    // Нативный контрол в тёмном APK открывает светлый системный попап.
+    const files = [
+      'ManualLibraryGallery.tsx',
+      'SessionEditorModal.tsx',
+      'ExerciseGenerator.tsx',
+      'SplitGenCard.tsx',
+      'DeloadSchedulerTab.tsx',
+      'QualityActions.tsx',
+      'MobilityTab.tsx',
+      'MindsetTab.tsx',
+      'TempoTab.tsx',
+      'VolumeOptimizerTab.tsx',
+      'WeekCompareCard.tsx',
+      'MicrocyclePlannerCard.tsx',
+      'MMCTrackingCard.tsx',
+      'arm-annotations-panel.tsx',
+      'ArmAutoConstructor.tsx',
+      'bb-step-plan.tsx',
+      'bb-step-split.tsx',
+      'ManualImportCard.tsx',
+      'ProgramHistoryCard.tsx',
+      'ProgramStorageCard.tsx',
+      'EditorPopup.tsx',
+      'ProgramEditorView.tsx',
+      'ProgramEditorPanels.tsx',
+      'MesoHeatmap.tsx',
+      'ProgramManagerPanel.tsx',
+      'ManualProgramWizard.tsx',
+      'ManualUI.tsx',
+      'ManualLibraryDrawer.tsx',
+    ];
+    const offenders = files.filter((file) => {
+      const text = readFileSync(`src/ui/screens/TrainingScreen_parts/${file}`, 'utf8');
+      const fileCode = text
+        .split(/\r?\n/)
+        .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+        .join('\n');
+      return /<select[\s>]/.test(fileCode) || /<input[^>]*type="checkbox"/.test(fileCode);
+    });
+    expect(offenders).toEqual([]);
+  });
+
+  it('публикация включает авто-переход недель (sidecar + sync на экране)', () => {
+    // he_pl_runtime хранит одну неделю: без sidecar вторая неделя не наступала.
+    const editor = readFileSync('src/ui/screens/TrainingScreen_parts/ProgramEditorView.tsx', 'utf8');
+    expect(editor).toContain('writePlanRuntimeSource(');
+    const screen = readFileSync('src/ui/screens/TrainingScreen.tsx', 'utf8');
+    expect(screen).toContain('syncPlanWeek');
+  });
+
+  it('тач-цели planner-файлов не меньше 24px (WCAG 2.5.8 AA)', () => {
+    // 44px — для ключевых действий (кнопки шагов/публикации), они проверяются
+    // выше. Плотные тулбары (стрелки, чипы, табы инструментов) держим ≥24px:
+    // ниже этого — уже нарушение AA, а не «плотная вёрстка».
+    const dir = 'src/ui/screens/TrainingScreen_parts';
+    const files = [
+      'ManualLibraryGallery.tsx',
+      'SessionEditorModal.tsx',
+      'ExerciseGenerator.tsx',
+      'SplitGenCard.tsx',
+      'DeloadSchedulerTab.tsx',
+      'QualityActions.tsx',
+      'MobilityTab.tsx',
+      'MindsetTab.tsx',
+      'TempoTab.tsx',
+      'VolumeOptimizerTab.tsx',
+      'WeekCompareCard.tsx',
+      'MicrocyclePlannerCard.tsx',
+      'MMCTrackingCard.tsx',
+      'arm-annotations-panel.tsx',
+      'ArmAutoConstructor.tsx',
+      'bb-step-plan.tsx',
+      'bb-step-split.tsx',
+      'ManualImportCard.tsx',
+      'ProgramHistoryCard.tsx',
+      'ProgramStorageCard.tsx',
+      'EditorPopup.tsx',
+      'ProgramEditorComponents.tsx',
+      'ProgramEditorView.tsx',
+      'ProgramEditorPanels.tsx',
+      'BulkApplyCard.tsx',
+    ];
+    const offenders = files.flatMap((file) => {
+      const text = readFileSync(`${dir}/${file}`, 'utf8');
+      return text
+        .split(/\r?\n/)
+        .map((line, index) => ({ line, index: index + 1 }))
+        .filter(({ line }) => !/^\s*(\*|\/\/|\/\*)/.test(line) && /minHeight:\s*(?:[1-9]|1[0-9]|2[0-3])\b/.test(line))
+        .map(({ index }) => `${file}:${index}`);
+    });
+    expect(offenders).toEqual([]);
+  });
+
   it('RIR-волна: EditorPopupSelect + кнопка-переключатель', () => {
     const start = src.indexOf('export const RirWaveControl');
     expect(start).toBeGreaterThan(-1);
@@ -292,5 +388,16 @@ describe('APK-safe контролы (без нативных select/checkbox)', 
 
     expect(block).toContain('<EditorPopupSelect');
     expect(block).not.toMatch(/<select[\s>]/);
+  });
+
+  it('BulkApplyCard (прогрессия/DUP) без нативных select', () => {
+    const bulk = readFileSync('src/ui/screens/TrainingScreen_parts/BulkApplyCard.tsx', 'utf8')
+      .split(/\r?\n/)
+      .filter((line) => !/^\s*(\*|\/\/|\/\*)/.test(line))
+      .join('\n');
+
+    expect(bulk).toContain('EditorPopupSelect');
+    expect(bulk).not.toMatch(/<select[\s>]/);
+    expect(bulk).not.toMatch(/<input[^>]*type="checkbox"/);
   });
 });

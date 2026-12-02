@@ -14,7 +14,11 @@ import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
 const MUSCLES = ['chest', 'back', 'legs', 'shoulders', 'arms', 'core'] as const;
 
-export const MesoHeatmap: React.FC<{ program: UserProgram; dir: string; onToast?: (msg: string) => void }> = ({ program, dir, onToast }) => {
+const MesoHeatmapInner: React.FC<{ program: UserProgram; dir: string; onToast?: (msg: string) => void }> = ({
+  program,
+  dir,
+  onToast,
+}) => {
   const [hoverCell, setHoverCell] = useState<{ m: string; w: number } | null>(null);
 
   const data = useMemo(() => {
@@ -71,14 +75,18 @@ export const MesoHeatmap: React.FC<{ program: UserProgram; dir: string; onToast?
         <svg width={svgW} height={svgH} style={{ display: 'block' }} viewBox={`0 0 ${svgW} ${svgH}`}>
           {/* Метки недель сверху */}
           {Array.from({ length: weeks }, (_, wi) => (
-            <text key={wi} x={labelW + cellW * (wi + 0.5)} y={6} fontSize="9" fill={DIM} textAnchor="middle">{wi + 1}</text>
+            <text key={wi} x={labelW + cellW * (wi + 0.5)} y={6} fontSize="9" fill={DIM} textAnchor="middle">
+              {wi + 1}
+            </text>
           ))}
           {/* Строки мышц */}
           {MUSCLES.map((m, mi) => {
             const lm = lmByMuscle[m];
             return (
               <g key={m}>
-                <text x={labelW - 4} y={16 + cellH * mi + cellH * 0.7} fontSize="10" fill={DIM_STRONG} textAnchor="end">{GROUP_RU[m] ?? m}</text>
+                <text x={labelW - 4} y={16 + cellH * mi + cellH * 0.7} fontSize="10" fill={DIM_STRONG} textAnchor="end">
+                  {GROUP_RU[m] ?? m}
+                </text>
                 {Array.from({ length: weeks }, (_, wi) => {
                   const sets = grid[m]?.[wi] ?? 0;
                   const c = colorFor(sets, lm);
@@ -96,7 +104,11 @@ export const MesoHeatmap: React.FC<{ program: UserProgram; dir: string; onToast?
                         strokeWidth={isHover ? 1.5 : 0}
                         onMouseEnter={() => setHoverCell({ m, w: wi })}
                         onMouseLeave={() => setHoverCell(null)}
-                        onClick={() => onToast?.(`${GROUP_RU[m] ?? m}, нед ${wi + 1}: ${ruCount(sets, RU_SETS)}${lm ? ` (MRV ${lm.mrv})` : ''}`)}
+                        onClick={() =>
+                          onToast?.(
+                            `${GROUP_RU[m] ?? m}, нед ${wi + 1}: ${ruCount(sets, RU_SETS)}${lm ? ` (MRV ${lm.mrv})` : ''}`,
+                          )
+                        }
                         style={{ cursor: 'pointer' }}
                       />
                       <text
@@ -119,10 +131,15 @@ export const MesoHeatmap: React.FC<{ program: UserProgram; dir: string; onToast?
       </div>
       {hoverCell && (
         <div style={{ fontSize: 10, color: 'var(--text-light, #fff)', marginTop: 4, fontFamily: 'monospace' }}>
-          {GROUP_RU[hoverCell.m] ?? hoverCell.m} · нед {hoverCell.w + 1}: {ruCount(grid[hoverCell.m]?.[hoverCell.w] ?? 0, RU_SETS)}
+          {GROUP_RU[hoverCell.m] ?? hoverCell.m} · нед {hoverCell.w + 1}:{' '}
+          {ruCount(grid[hoverCell.m]?.[hoverCell.w] ?? 0, RU_SETS)}
           {lmByMuscle[hoverCell.m] && ` (MRV ${lmByMuscle[hoverCell.m]!.mrv})`}
         </div>
       )}
     </div>
   );
 };
+
+/** Теплокарта мезоцикла пересчитывалась на каждый рендер редактора (52 недели =
+ * ~300 мс в jsdom). memo по `program`/`dir` убирает работу с посторонних апдейтов. */
+export const MesoHeatmap = React.memo(MesoHeatmapInner);

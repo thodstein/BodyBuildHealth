@@ -14,6 +14,13 @@ import {
   MedScheduleCalendarPanel,
 } from '../MedScheduleCalendar';
 
+/** Маркер в CSS-исходнике: Prettier 3 нормализует кавычки атрибутов к одинарным
+ *  (`[data-x="y"]` → `[data-x='y']`) — проверяем оба варианта, иначе гейт падает
+ *  на форматировании, а не на пропавшем стиле. */
+function cssHas(css: string, marker: string): boolean {
+  return css.includes(marker) || css.includes(marker.replaceAll('"', "'"));
+}
+
 const DEMO = {
   dayLabel: 'День 1 · Грудь',
   exercises: [
@@ -272,7 +279,7 @@ describe('C календарь (3)', () => {
       'prefers-reduced-motion',
       'max-width: 380px',
     ]) {
-      expect(css).toContain(hook);
+      expect(cssHas(css, hook)).toBe(true);
     }
   });
   it('док: 3 раздела + саб-табы зала + липкий низ', async () => {
@@ -287,7 +294,7 @@ describe('C календарь (3)', () => {
     expect(html).not.toContain('data-sub="big"');
     const fs = await import('node:fs');
     const css = fs.readFileSync('src/styles-native.css', 'utf-8');
-    expect(css).toContain('data-widget="session-dock"');
+    expect(cssHas(css, 'data-widget="session-dock"')).toBe(true);
   });
   it('док: развёрнутый зал действительно начинает проведение', async () => {
     const { render, fireEvent } = await import('@testing-library/react');

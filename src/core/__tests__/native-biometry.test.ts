@@ -13,9 +13,16 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const plugin = vi.hoisted(() => ({
   checkAvailability: vi.fn(),
   authenticate: vi.fn(),
+  // Прокси Capacitor — thenable; async-функция не должна возвращать его напрямую.
+  get then(): never {
+    throw new Error('Biometry.then() must not be called');
+  },
 }));
 
-vi.mock('@capacitor/core', () => ({ registerPlugin: () => plugin }));
+vi.mock('@capacitor/core', () => ({
+  registerPlugin: () => plugin,
+  Capacitor: { isPluginAvailable: () => true },
+}));
 vi.mock('../app-platform', () => ({ isCapacitorNative: () => true, isNativeApp: () => true }));
 vi.mock('../telegram', () => ({ hapticImpact: vi.fn() }));
 

@@ -17,7 +17,13 @@ function mustContain(file, needle, label) {
     return;
   }
   const text = readFileSync(p, 'utf-8');
-  if (!text.includes(needle)) fails.push(`MISS ${label} in ${file}`);
+  if (text.includes(needle)) return;
+  // Prettier 3 нормализует кавычки в CSS к одинарным: `[data-cardio="x"]`
+  // остаётся тем же селектором. Без второго варианта гейт падал на
+  // форматировании, а не на пропавшем стиле.
+  const alt = needle.includes('"') ? needle.replaceAll('"', "'") : needle.replaceAll("'", '"');
+  if (text.includes(alt)) return;
+  fails.push(`MISS ${label} in ${file}`);
 }
 
 function mustExist(file, label) {

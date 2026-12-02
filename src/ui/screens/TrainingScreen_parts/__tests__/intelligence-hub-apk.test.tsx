@@ -5,25 +5,24 @@ import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import React from 'react';
 import { UnifiedIntelligenceHub } from '../UnifiedIntelligenceHub';
 
-const SRC = readFileSync(
-  resolve(__dirname, '../UnifiedIntelligenceHub.tsx'), 'utf8');
-const CSS = readFileSync(
-  resolve(__dirname, '../../../../styles-native.css'), 'utf8');
+const SRC = readFileSync(resolve(__dirname, '../UnifiedIntelligenceHub.tsx'), 'utf8');
+const CSS = readFileSync(resolve(__dirname, '../../../../styles-native.css'), 'utf8');
 
 describe('E10 мобильный/АПК/a11y слой хаба Интеллекта', () => {
-  beforeEach(() => { cleanup(); localStorage.clear(); });
+  beforeEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
 
   it('нет шрифтов меньше 11px в хабе (E10: читаемо на телефоне)', () => {
-    const sizes = [...SRC.matchAll(/fontSize:\s*(\d+)/g)].map(m => Number(m[1]));
+    const sizes = [...SRC.matchAll(/fontSize:\s*(\d+)/g)].map((m) => Number(m[1]));
     expect(sizes.length).toBeGreaterThan(20);
-    const tiny = sizes.filter(v => v < 11);
+    const tiny = sizes.filter((v) => v < 11);
     expect(tiny).toEqual([]);
   });
 
   it('нет инлайн-контролов ниже 44px (тач-норма)', () => {
-    const small = [...SRC.matchAll(/minHeight:\s*(\d+)/g)]
-      .map(m => Number(m[1]))
-      .filter(v => v < 44);
+    const small = [...SRC.matchAll(/minHeight:\s*(\d+)/g)].map((m) => Number(m[1])).filter((v) => v < 44);
     expect(small).toEqual([]);
   });
 
@@ -48,7 +47,8 @@ describe('E10 мобильный/АПК/a11y слой хаба Интеллек�
     expect(sec).toContain(':focus-visible');
     expect(sec).toContain('@media (max-width: 380px)');
     expect(sec).toContain('@media (prefers-reduced-motion: reduce)');
-    expect(sec).toContain('[data-intel-grid="4"]');
+    // Prettier 3 мог нормализовать кавычки атрибута — принимаем оба варианта.
+    expect(sec.includes('[data-intel-grid="4"]') || sec.includes("[data-intel-grid='4']")).toBe(true);
     // в native-секции не должно быть литеральных цветов (только var)
     expect(sec).not.toMatch(/#[0-9a-f]{3,6}\b/i);
     expect(sec).not.toContain('rgb(');
@@ -59,8 +59,12 @@ describe('E10 мобильный/АПК/a11y слой хаба Интеллек�
     const tile = screen.getByLabelText('Раздел: нагрузка') as HTMLElement;
     expect(tile.getAttribute('role')).toBe('button');
     expect(tile.getAttribute('tabindex')).toBe('0');
-    for (const label of ['Раздел: нагрузка', 'Раздел: восстановление',
-                         'Раздел: авторегуляция', 'Раздел: прогноз нагрузки']) {
+    for (const label of [
+      'Раздел: нагрузка',
+      'Раздел: восстановление',
+      'Раздел: авторегуляция',
+      'Раздел: прогноз нагрузки',
+    ]) {
       const el = screen.getByLabelText(label) as HTMLElement;
       expect(el.getAttribute('role')).toBe('button');
       expect(el.getAttribute('tabindex')).toBe('0');

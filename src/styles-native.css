@@ -60,8 +60,7 @@ html.app-native {
 html.app-native body {
   background:
     radial-gradient(120% 60% at 50% -10%, rgba(var(--accent-rgb), 0.07) 0%, transparent 60%),
-    radial-gradient(100% 50% at 50% 110%, rgba(var(--accent-2-rgb), 0.06) 0%, transparent 60%),
-    #050b16;
+    radial-gradient(100% 50% at 50% 110%, rgba(var(--accent-2-rgb), 0.06) 0%, transparent 60%), #050b16;
   font-family: var(--font-main);
   letter-spacing: 0.1px;
 }
@@ -106,7 +105,9 @@ html.app-native .tabs {
   background: rgba(9, 18, 34, 0.92);
   backdrop-filter: blur(28px) saturate(180%);
   -webkit-backdrop-filter: blur(28px) saturate(180%);
-  box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  box-shadow:
+    0 -12px 40px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
   padding: 8px 6px max(env(safe-area-inset-bottom, 0px), 28px);
   justify-content: space-between;
 }
@@ -226,7 +227,9 @@ html.app-native .glass-card {
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.78), rgba(12, 23, 40, 0.78));
   border: 1px solid rgba(140, 190, 255, 0.14);
   border-radius: var(--radius);
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
 }
@@ -237,7 +240,10 @@ html.app-native .btn {
   font-weight: 800;
   letter-spacing: 0.2px;
   min-height: 48px;
-  transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.2s ease;
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.2s ease,
+    filter 0.2s ease;
 }
 
 html.app-native .btn:active {
@@ -422,14 +428,20 @@ html.app-native .native-home-bg img {
 html.app-native .native-home-shade {
   position: absolute;
   inset: 0;
-  background:
-    linear-gradient(180deg, rgba(5, 11, 22, 0.3) 0%, rgba(5, 11, 22, 0.05) 32%, rgba(5, 11, 22, 0.55) 62%, rgba(5, 11, 22, 0.96) 100%);
+  background: linear-gradient(
+    180deg,
+    rgba(5, 11, 22, 0.3) 0%,
+    rgba(5, 11, 22, 0.05) 32%,
+    rgba(5, 11, 22, 0.55) 62%,
+    rgba(5, 11, 22, 0.96) 100%
+  );
 }
 
 html.app-native .native-home-content {
   position: relative;
   z-index: 1;
-  padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px calc(var(--nav-height) + max(env(safe-area-inset-bottom, 0px), 28px) + 32px);
+  padding: calc(env(safe-area-inset-top, 0px) + 18px) 16px
+    calc(var(--nav-height) + max(env(safe-area-inset-bottom, 0px), 28px) + 32px);
   max-width: 640px;
   margin: 0 auto;
 }
@@ -583,7 +595,9 @@ html.app-native .native-home-last {
   cursor: pointer;
   border-radius: 22px;
   color: #fff;
-  background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-2-rgb), 0.10)), linear-gradient(180deg, rgba(21, 38, 66, 0.85), rgba(12, 23, 40, 0.85));
+  background:
+    linear-gradient(135deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-2-rgb), 0.1)),
+    linear-gradient(180deg, rgba(21, 38, 66, 0.85), rgba(12, 23, 40, 0.85));
   border: 1px solid rgba(var(--accent-rgb), 0.3);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
   -webkit-backdrop-filter: blur(20px);
@@ -789,8 +803,7 @@ html.app-native .training-hero-zone:active {
 html.app-native .training-planning {
   background:
     radial-gradient(1100px 520px at 15% -10%, rgba(var(--accent-rgb), 0.1), transparent 60%),
-    radial-gradient(900px 460px at 92% 4%, rgba(var(--accent-2-rgb), 0.1), transparent 60%),
-    #050b16 !important;
+    radial-gradient(900px 460px at 92% 4%, rgba(var(--accent-2-rgb), 0.1), transparent 60%), #050b16 !important;
 }
 
 /* Окно конструктора — чистый фон + дыхание снизу под pill-nav */
@@ -1201,7 +1214,9 @@ html.app-native .ck-card {
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.78), rgba(12, 23, 40, 0.78)) !important;
   border: 1px solid rgba(140, 190, 255, 0.14) !important;
   border-radius: 20px !important;
-  box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 10px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   backdrop-filter: blur(20px) !important;
   animation: nativeScreenIn 0.38s cubic-bezier(0.22, 0.68, 0, 1);
@@ -1320,7 +1335,9 @@ html.app-native .plan-glass {
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.82), rgba(12, 23, 40, 0.82)) !important;
   border: 1px solid rgba(140, 190, 255, 0.14) !important;
   border-radius: 22px !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   backdrop-filter: blur(20px) !important;
 }
@@ -1482,7 +1499,11 @@ html.app-native button:active {
 
 /* Плавный переход активного таба */
 html.app-native .nav-btn {
-  transition: background 0.22s ease, color 0.22s ease, transform 0.15s ease, box-shadow 0.22s ease;
+  transition:
+    background 0.22s ease,
+    color 0.22s ease,
+    transform 0.15s ease,
+    box-shadow 0.22s ease;
 }
 
 /* Лоадер — лаймовый на navy */
@@ -1677,15 +1698,15 @@ html.app-native .profile-hero-nav > *:nth-child(4) {
   animation-delay: 0.15s;
 }
 
-html.app-native .native-home-grid > *:nth-child(n+5),
-html.app-native .training-hero-zones > *:nth-child(n+5),
-html.app-native .nutrition-hero-cards > *:nth-child(n+5),
-html.app-native .labs-hero-cards > *:nth-child(n+5),
-html.app-native .risk-hero-cards > *:nth-child(n+5),
-html.app-native .pharma-hero-cards > *:nth-child(n+5),
-html.app-native .support-hero-cards > *:nth-child(n+5),
-html.app-native .articles-hero-cards > *:nth-child(n+5),
-html.app-native .profile-hero-nav > *:nth-child(n+5) {
+html.app-native .native-home-grid > *:nth-child(n + 5),
+html.app-native .training-hero-zones > *:nth-child(n + 5),
+html.app-native .nutrition-hero-cards > *:nth-child(n + 5),
+html.app-native .labs-hero-cards > *:nth-child(n + 5),
+html.app-native .risk-hero-cards > *:nth-child(n + 5),
+html.app-native .pharma-hero-cards > *:nth-child(n + 5),
+html.app-native .support-hero-cards > *:nth-child(n + 5),
+html.app-native .articles-hero-cards > *:nth-child(n + 5),
+html.app-native .profile-hero-nav > *:nth-child(n + 5) {
   animation-delay: 0.2s;
 }
 
@@ -1724,13 +1745,16 @@ html.app-native .hub-head {
   backdrop-filter: blur(20px) !important;
 }
 
-/* ─── 26. NATIVE PHONE — виджеты, биометрия, возможности APK ─── */html.app-native .native-feature-card {
+/* ─── 26. NATIVE PHONE — виджеты, биометрия, возможности APK ─── */
+html.app-native .native-feature-card {
   margin-top: 12px;
   padding: 16px;
   border-radius: 22px;
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.82), rgba(12, 23, 40, 0.82));
   border: 1px solid rgba(140, 190, 255, 0.14);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
   -webkit-backdrop-filter: blur(20px);
   backdrop-filter: blur(20px);
 }
@@ -1961,7 +1985,9 @@ html.app-native .diary-card {
 }
 
 html.app-native .diary-card[data-stale='true'] {
-  box-shadow: 0 8px 26px rgba(239, 68, 68, 0.14), 0 2px 8px rgba(0, 0, 0, 0.3) !important;
+  box-shadow:
+    0 8px 26px rgba(239, 68, 68, 0.14),
+    0 2px 8px rgba(0, 0, 0, 0.3) !important;
 }
 
 html.app-native .diary-card:active {
@@ -2170,7 +2196,9 @@ html.app-native .market-card {
 
 html.app-native .market-card[data-expanded='true'] {
   border-color: rgba(var(--accent-rgb), 0.4) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(var(--accent-rgb), 0.15) !important;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.5),
+    0 0 0 1px rgba(var(--accent-rgb), 0.15) !important;
 }
 
 html.app-native .market-body {
@@ -3602,6 +3630,19 @@ html.app-native .hero-fullscreen-img {
   }
 }
 
+/* 58.3b Ландшафт: боковые вырезы.
+ * `SystemBars.insetsHandling='disable'` (capacitor.config.ts) оставляет env() нам,
+ * но в Android WebView env(safe-area-inset-left/right) часто = 0 даже при
+ * камере-вырезе сбоку. Пол 12px живёт ровно в одном месте — `main`
+ * (styles-native-pro.css); здесь только fixed-навбар, который main не покрывает,
+ * иначе отступ считался бы дважды. */
+@media (orientation: landscape) and (max-height: 560px) {
+  html.app-native .tabs {
+    padding-left: max(env(safe-area-inset-left, 0px), 8px);
+    padding-right: max(env(safe-area-inset-right, 0px), 8px);
+  }
+}
+
 /* 58.4 KIT: единый набор контролов для новых native-поверхностей.
  * Старые экраны не переписываются — kit используется точечно. */
 html.app-native .native-btn-primary,
@@ -3619,7 +3660,10 @@ html.app-native .native-btn-danger {
   letter-spacing: 0.2px;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform var(--motion-fast), filter var(--motion-fast), box-shadow 0.2s ease;
+  transition:
+    transform var(--motion-fast),
+    filter var(--motion-fast),
+    box-shadow 0.2s ease;
 }
 
 html.app-native .native-btn-primary {
@@ -3796,7 +3840,9 @@ html.app-native .profile-pve-btn > span:nth-child(2) {
 /* Заполнено: лаймовая кромка + свечение. */
 html.app-native .profile-pve-btn[data-filled='true'] {
   border-left: 3px solid var(--accent) !important;
-  box-shadow: 0 4px 18px rgba(var(--accent-rgb), 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 4px 18px rgba(var(--accent-rgb), 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
 }
 
 /* Пусто: пунктир + приглушено — просится заполнить. */
@@ -3859,7 +3905,10 @@ html.app-native .native-fade-up {
 
 html.app-native .tabs .nav-btn,
 html.app-native .native-chip {
-  transition: transform var(--motion-fast), background 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    transform var(--motion-fast),
+    background 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 /* 58.8 FAB быстрой записи: над пилюлей, в safe-area. Hero не перекрывает:
@@ -3881,8 +3930,12 @@ html.app-native .native-fab {
   justify-content: center;
   color: #0a1a08;
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-  box-shadow: 0 10px 28px rgba(var(--accent-rgb), 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.35);
-  transition: transform var(--motion-fast), box-shadow 0.2s ease;
+  box-shadow:
+    0 10px 28px rgba(var(--accent-rgb), 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+  transition:
+    transform var(--motion-fast),
+    box-shadow 0.2s ease;
   -webkit-tap-highlight-color: transparent;
 }
 
@@ -3939,12 +3992,12 @@ html.app-native .native-fab-mini:disabled {
  * панелью: там она накрыла бы кнопки сохранения/генерации. Это не «пропала
  * навигация»: вернуться к своим данным всё равно можно из полосы «Данные атлета»
  * и через нижнее меню → Профиль. */
-html.app-native:has(.plan-generate-fab) [data-coach="corner"],
-html.app-native:has(.support-subbar) [data-coach="corner"],
-html.app-native:has(.editor-bottomnav) [data-coach="corner"],
-html.app-native:has(.train-quickentry) [data-coach="corner"],
-html.app-native:has(.train-recordform) [data-coach="corner"],
-html.app-native:has(.train-checkin) [data-coach="corner"] {
+html.app-native:has(.plan-generate-fab) [data-coach='corner'],
+html.app-native:has(.support-subbar) [data-coach='corner'],
+html.app-native:has(.editor-bottomnav) [data-coach='corner'],
+html.app-native:has(.train-quickentry) [data-coach='corner'],
+html.app-native:has(.train-recordform) [data-coach='corner'],
+html.app-native:has(.train-checkin) [data-coach='corner'] {
   display: none !important;
 }
 
@@ -3984,7 +4037,12 @@ html.app-native .native-boot-skeleton {
 html.app-native .native-skeleton {
   height: 64px;
   border-radius: 16px;
-  background: linear-gradient(100deg, rgba(140, 190, 255, 0.06) 30%, rgba(140, 190, 255, 0.14) 50%, rgba(140, 190, 255, 0.06) 70%);
+  background: linear-gradient(
+    100deg,
+    rgba(140, 190, 255, 0.06) 30%,
+    rgba(140, 190, 255, 0.14) 50%,
+    rgba(140, 190, 255, 0.06) 70%
+  );
   background-size: 200% 100%;
   animation: nativeSkeleton 1.2s linear infinite;
 }
@@ -4184,8 +4242,13 @@ html.app-native .native-home-bg img {
 html.app-native .native-home-shade {
   /* Верх светлее: запечённые HUD-панели читаются, а не тонут в затемнении.
    * Низ без изменений — контент поверх него. */
-  background:
-    linear-gradient(180deg, rgba(5, 11, 22, 0.12) 0%, rgba(5, 11, 22, 0.0) 32%, rgba(5, 11, 22, 0.55) 62%, rgba(5, 11, 22, 0.96) 100%) !important;
+  background: linear-gradient(
+    180deg,
+    rgba(5, 11, 22, 0.12) 0%,
+    rgba(5, 11, 22, 0) 32%,
+    rgba(5, 11, 22, 0.55) 62%,
+    rgba(5, 11, 22, 0.96) 100%
+  ) !important;
 }
 
 /* 62.2 Трио: SVG 34px в цвете акцента вместо эмодзи. */
@@ -4272,7 +4335,9 @@ html.app-native .native-home-cta {
   letter-spacing: -0.2px;
   color: var(--accent-contrast);
   background: linear-gradient(135deg, var(--accent) 0%, var(--accent-2) 100%);
-  box-shadow: 0 10px 28px rgba(var(--accent-rgb), 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+  box-shadow:
+    0 10px 28px rgba(var(--accent-rgb), 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.3);
 }
 
 html.app-native .native-home-cta:active {
@@ -4444,7 +4509,9 @@ html.app-native .market-tab[data-active='true'] {
   border-color: rgba(var(--accent-rgb), 0.4) !important;
   color: var(--accent) !important;
   background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.16), rgba(var(--accent-rgb), 0.07)) !important;
-  box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 6px 18px rgba(var(--accent-rgb), 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
 html.app-native .market-buy {
@@ -4475,12 +4542,17 @@ html.app-native .article-chip[data-active='true'] {
   color: var(--accent) !important;
   border-color: rgba(var(--accent-rgb), 0.4) !important;
   background: linear-gradient(135deg, rgba(var(--accent-rgb), 0.14), rgba(var(--accent-rgb), 0.06)) !important;
-  box-shadow: 0 4px 16px rgba(var(--accent-rgb), 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
+  box-shadow:
+    0 4px 16px rgba(var(--accent-rgb), 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08) !important;
 }
 
 html.app-native .articles-search:focus {
   border-color: rgba(var(--accent-rgb), 0.4) !important;
-  box-shadow: 0 6px 22px rgba(0, 0, 0, 0.22), 0 0 0 3px rgba(var(--accent-rgb), 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.22),
+    0 0 0 3px rgba(var(--accent-rgb), 0.12),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 html.app-native .article-chip:active,
@@ -4585,7 +4657,9 @@ html.app-native .training-subnav-card {
   background: rgba(16, 31, 54, 0.72) !important;
   border: 1px solid rgba(140, 190, 255, 0.14) !important;
   border-radius: 18px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
 }
 
 html.app-native .training-subnav {
@@ -4709,7 +4783,9 @@ html.app-native .screen.perf-screen .card {
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.72), rgba(12, 23, 40, 0.72)) !important;
   border: 1px solid rgba(140, 190, 255, 0.14) !important;
   border-radius: 18px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   backdrop-filter: blur(20px) !important;
   animation: nativeScreenIn 0.38s cubic-bezier(0.22, 0.68, 0, 1);
@@ -4720,7 +4796,9 @@ html.app-native .sup-clinic .sup-block {
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.72), rgba(12, 23, 40, 0.72)) !important;
   border: 1px solid rgba(140, 190, 255, 0.14) !important;
   border-radius: 18px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
 }
 
 html.app-native .screen.gamification button:active,
@@ -4842,7 +4920,9 @@ html.app-native .native-error {
   border: 1px solid rgba(239, 68, 68, 0.22) !important;
   border-left: 3px solid #ef4444 !important;
   border-radius: 18px !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 8px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   padding: 14px !important;
 }
 
@@ -5036,7 +5116,7 @@ html.app-native .labs-subtabs {
   margin: 0 -12px !important;
   padding: 12px 12px 10px !important;
   scroll-snap-type: x proximity !important;
-  border-bottom: 1px solid rgba(140,190,255,0.08) !important;
+  border-bottom: 1px solid rgba(140, 190, 255, 0.08) !important;
 }
 
 html.app-native .labs-subtabs::-webkit-scrollbar {
@@ -6041,7 +6121,9 @@ html.app-native .hub-diary .td-today {
   padding: 16px !important;
   background: linear-gradient(180deg, rgba(21, 38, 66, 0.82), rgba(12, 23, 40, 0.82)) !important;
   border: 1px solid rgba(140, 190, 255, 0.14) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow:
+    0 12px 32px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   backdrop-filter: blur(20px) !important;
 }
@@ -6780,7 +6862,9 @@ html.app-native .train-calendar .cal-cell:active {
 }
 
 html.app-native .train-calendar .cal-cell[data-today='true'] {
-  box-shadow: 0 0 0 1px rgba(var(--accent-rgb), 0.6), 0 4px 16px rgba(var(--accent-rgb), 0.25) !important;
+  box-shadow:
+    0 0 0 1px rgba(var(--accent-rgb), 0.6),
+    0 4px 16px rgba(var(--accent-rgb), 0.25) !important;
 }
 
 html.app-native .train-calendar .cal-stat {
@@ -8109,7 +8193,9 @@ html.app-native .train-library .lib-exrow:active {
 /* ── ExLab: карточки-стекло, детали с блюром, суставы auto-fit ── */
 html.app-native .train-library .lib-excard {
   border-radius: 16px !important;
-  transition: transform 0.15s, border-color 0.15s !important;
+  transition:
+    transform 0.15s,
+    border-color 0.15s !important;
 }
 
 html.app-native .train-library .lib-excard:active {
@@ -9591,8 +9677,7 @@ html.app-native .training-constructor .tp-cclose:focus-visible {
 html.app-native .training-constructor {
   background:
     radial-gradient(1100px 520px at 15% -10%, rgba(var(--accent-rgb), 0.08), transparent 60%),
-    radial-gradient(900px 460px at 92% 4%, rgba(var(--accent-2-rgb), 0.08), transparent 60%),
-    rgba(5, 11, 22, 1) !important;
+    radial-gradient(900px 460px at 92% 4%, rgba(var(--accent-2-rgb), 0.08), transparent 60%), rgba(5, 11, 22, 1) !important;
 }
 html.app-native .training-constructor .tp-cbody {
   padding: 12px 12px calc(var(--nav-height) + max(env(safe-area-inset-bottom, 0px), 28px) + 12px) !important;
@@ -9727,7 +9812,7 @@ html.app-native .nd-tab {
   scroll-snap-align: start !important;
   font-variant-numeric: tabular-nums !important;
 }
-html.app-native .nd-tab[data-active="true"] {
+html.app-native .nd-tab[data-active='true'] {
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 html.app-native .nd-tab:active {
@@ -9821,7 +9906,7 @@ html.app-native .nd-mealchip:focus-visible {
   outline: 2px solid var(--accent-2) !important;
   outline-offset: 2px !important;
 }
-html.app-native .nd-mealchip[data-active="true"] {
+html.app-native .nd-mealchip[data-active='true'] {
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 html.app-native .nd-custommeal-input {
@@ -10046,7 +10131,7 @@ html.app-native .nd-freqchip:focus-visible {
   outline: 2px solid var(--accent-2) !important;
   outline-offset: 2px !important;
 }
-html.app-native .nd-freqchip[data-active="true"] {
+html.app-native .nd-freqchip[data-active='true'] {
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 html.app-native .nd-freqitem {
@@ -10129,7 +10214,7 @@ html.app-native .nd-qtab:focus-visible {
   outline: 2px solid var(--accent-2) !important;
   outline-offset: 2px !important;
 }
-html.app-native .nd-qtab[data-active="true"] {
+html.app-native .nd-qtab[data-active='true'] {
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 html.app-native .nd-hist {
@@ -10170,7 +10255,7 @@ html.app-native .nd-scanmode {
 html.app-native .nd-scanmode:active {
   transform: scale(0.96) !important;
 }
-html.app-native .nd-scanmode[data-active="true"] {
+html.app-native .nd-scanmode[data-active='true'] {
   box-shadow: 0 6px 18px rgba(var(--accent-rgb), 0.3) !important;
 }
 html.app-native .nd-scanclose {
@@ -13789,14 +13874,14 @@ html.app-native .train-wldiag textarea:focus-visible {
   outline: 2px solid rgba(96, 165, 250, 0.8) !important;
   outline-offset: 1px !important;
 }
-html.app-native .train-wldiag [data-wl="coverage"] {
+html.app-native .train-wldiag [data-wl='coverage'] {
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
   padding-bottom: 4px !important;
   scroll-snap-type: x mandatory !important;
   -webkit-overflow-scrolling: touch !important;
 }
-html.app-native .train-wldiag [data-wl="coverage"] > span {
+html.app-native .train-wldiag [data-wl='coverage'] > span {
   flex-shrink: 0 !important;
   scroll-snap-align: start !important;
 }
@@ -13876,39 +13961,39 @@ html.app-native .train-bbdiag textarea:focus-visible {
   outline: 2px solid var(--accent-2) !important;
   outline-offset: 1px !important;
 }
-html.app-native .train-bbdiag [data-bb="tabs-row"] {
+html.app-native .train-bbdiag [data-bb='tabs-row'] {
   flex-wrap: nowrap !important;
   overflow-x: auto !important;
   padding-bottom: 4px !important;
   scroll-snap-type: x proximity !important;
   -webkit-overflow-scrolling: touch !important;
 }
-html.app-native .train-bbdiag [data-bb="tab"] {
+html.app-native .train-bbdiag [data-bb='tab'] {
   scroll-snap-align: start !important;
   flex-shrink: 0 !important;
 }
-html.app-native .train-bbdiag [data-bb="apply-bottom"],
-html.app-native .train-bbdiag [data-bb="export-html"],
-html.app-native .train-bbdiag [data-bb="export-csv"] {
+html.app-native .train-bbdiag [data-bb='apply-bottom'],
+html.app-native .train-bbdiag [data-bb='export-html'],
+html.app-native .train-bbdiag [data-bb='export-csv'] {
   min-height: 52px !important;
   border-radius: 12px !important;
 }
-html.app-native .train-bbdiag [data-bb="sheet-card"] {
+html.app-native .train-bbdiag [data-bb='sheet-card'] {
   padding-bottom: max(16px, env(safe-area-inset-bottom, 0px)) !important;
 }
-html.app-native .train-bbdiag [data-bb="sheet-option"],
-html.app-native .train-bbdiag [data-bb="sheet-done"] {
+html.app-native .train-bbdiag [data-bb='sheet-option'],
+html.app-native .train-bbdiag [data-bb='sheet-done'] {
   min-height: 48px !important;
   font-size: 13px !important;
 }
-html.app-native .train-bbdiag [data-bb="check-card"] {
+html.app-native .train-bbdiag [data-bb='check-card'] {
   border-radius: 12px !important;
 }
-html.app-native .train-bbdiag [data-bb="export-row"] {
+html.app-native .train-bbdiag [data-bb='export-row'] {
   padding-bottom: max(env(safe-area-inset-bottom, 0px), 28px) !important;
 }
 @media (max-width: 380px) {
-  html.app-native .train-bbdiag [data-bb="ohs-grid"] {
+  html.app-native .train-bbdiag [data-bb='ohs-grid'] {
     grid-template-columns: 1fr !important;
   }
   html.app-native .train-bbdiag button {
@@ -13973,7 +14058,16 @@ html.app-native .plan-generate-fab {
   min-height: 52px !important;
   z-index: 30 !important;
 }
-html.app-native .nutrition-screen [style*="color:rgba(255"], html.app-native .nutrition-screen [style*="color: rgba(255"], html.app-native .food-diary [style*="color:rgba(255"], html.app-native .food-diary [style*="color: rgba(255"], html.app-native .plan-root [style*="color:rgba(255"], html.app-native .plan-root [style*="color: rgba(255"], html.app-native .peak-root [style*="color:rgba(255"], html.app-native .peak-root [style*="color: rgba(255"], html.app-native .modern-hero [style*="color:rgba(255"], html.app-native .modern-hero [style*="color: rgba(255"] {
+html.app-native .nutrition-screen [style*='color:rgba(255'],
+html.app-native .nutrition-screen [style*='color: rgba(255'],
+html.app-native .food-diary [style*='color:rgba(255'],
+html.app-native .food-diary [style*='color: rgba(255'],
+html.app-native .plan-root [style*='color:rgba(255'],
+html.app-native .plan-root [style*='color: rgba(255'],
+html.app-native .peak-root [style*='color:rgba(255'],
+html.app-native .peak-root [style*='color: rgba(255'],
+html.app-native .modern-hero [style*='color:rgba(255'],
+html.app-native .modern-hero [style*='color: rgba(255'] {
   color: #fff !important;
 }
 html.app-native .nutrition-tabs input::placeholder {
@@ -13988,10 +14082,14 @@ html.app-native .peak-step button {
   min-height: 44px !important;
   font-variant-numeric: tabular-nums !important;
 }
-html.app-native .peak-toggle:active, html.app-native .peak-seg button:active, html.app-native .peak-step button:active {
+html.app-native .peak-toggle:active,
+html.app-native .peak-seg button:active,
+html.app-native .peak-step button:active {
   transform: scale(0.96) !important;
 }
-html.app-native .peak-toggle:focus-visible, html.app-native .peak-seg button:focus-visible, html.app-native .peak-step button:focus-visible {
+html.app-native .peak-toggle:focus-visible,
+html.app-native .peak-seg button:focus-visible,
+html.app-native .peak-step button:focus-visible {
   outline: 2px solid var(--accent-2) !important;
   outline-offset: 2px !important;
 }
@@ -14021,14 +14119,18 @@ html.app-native .train-videocap label {
 html.app-native .train-videocap button:active {
   transform: scale(0.96) !important;
 }
-html.app-native .train-videocap button:focus-visible, html.app-native .train-videocap label:focus-visible {
+html.app-native .train-videocap button:focus-visible,
+html.app-native .train-videocap label:focus-visible {
   outline: 2px solid var(--accent-2) !important;
   outline-offset: 2px !important;
 }
 html.app-native .train-lift button {
   min-height: 44px !important;
 }
-html.app-native .train-lift input, html.app-native .train-lift textarea, html.app-native .train-videocap input, html.app-native .train-videocap textarea {
+html.app-native .train-lift input,
+html.app-native .train-lift textarea,
+html.app-native .train-videocap input,
+html.app-native .train-videocap textarea {
   font-size: 16px !important;
 }
 html.app-native .train-lift textarea {
@@ -14046,112 +14148,112 @@ html.app-native .train-lift textarea {
 }
 
 /* ─── 117. QUALITY-HUB PRO — хаб качества: V2-действия, снапшоты, фиксы ─── */
-html.app-native [data-q="quality-actions"] button {
+html.app-native [data-q='quality-actions'] button {
   min-height: 44px !important;
 }
-html.app-native [data-q="quality-actions"] button:active {
+html.app-native [data-q='quality-actions'] button:active {
   transform: scale(0.97) !important;
 }
-html.app-native [data-q="quality-actions"] button:focus-visible {
+html.app-native [data-q='quality-actions'] button:focus-visible {
   outline: 2px solid rgba(0, 230, 138, 0.8) !important;
   outline-offset: 2px !important;
 }
-html.app-native [data-q="q-compare"] select {
+html.app-native [data-q='q-compare'] select {
   min-height: 44px !important;
   font-size: 16px !important;
 }
-html.app-native [data-q="v2-score"] span {
+html.app-native [data-q='v2-score'] span {
   font-variant-numeric: tabular-nums !important;
 }
-html.app-native [data-bb="quality-v2"] span {
+html.app-native [data-bb='quality-v2'] span {
   font-variant-numeric: tabular-nums !important;
 }
 @media (max-width: 380px) {
-  html.app-native [data-q="quality-actions"] button {
+  html.app-native [data-q='quality-actions'] button {
     font-size: 10px !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.app-native [data-q="quality-actions"] button:active {
+  html.app-native [data-q='quality-actions'] button:active {
     transform: none !important;
   }
 }
 
 /* === §118. SESSION-WIDGETS PACK: проведение + таймеры + календарь уколов/БАД === */
-html.app-native [data-widget="workout-pult"] {
+html.app-native [data-widget='workout-pult'] {
   border-radius: 18px !important;
 }
-html.app-native [data-widget="workout-pult"][style*="sticky"] {
+html.app-native [data-widget='workout-pult'][style*='sticky'] {
   top: calc(env(safe-area-inset-top, 0px) + 56px) !important;
 }
-html.app-native [data-widget="workout-panel"] [role="tab"],
-html.app-native [data-widget="timers-panel"] [role="tab"],
-html.app-native [data-widget="medcal-panel"] [role="tab"] {
+html.app-native [data-widget='workout-panel'] [role='tab'],
+html.app-native [data-widget='timers-panel'] [role='tab'],
+html.app-native [data-widget='medcal-panel'] [role='tab'] {
   min-height: 44px !important;
 }
-html.app-native [data-widget="workout-pult"] button,
-html.app-native [data-widget="workout-daycard"] button,
-html.app-native [data-widget="workout-big"] button,
-html.app-native [data-widget="timers-panel"] button,
-html.app-native [data-widget="medcal-panel"] button,
-html.app-native [data-timer="rest"] button,
-html.app-native [data-timer="interval"] button,
-html.app-native [data-timer="session"] button {
+html.app-native [data-widget='workout-pult'] button,
+html.app-native [data-widget='workout-daycard'] button,
+html.app-native [data-widget='workout-big'] button,
+html.app-native [data-widget='timers-panel'] button,
+html.app-native [data-widget='medcal-panel'] button,
+html.app-native [data-timer='rest'] button,
+html.app-native [data-timer='interval'] button,
+html.app-native [data-timer='session'] button {
   min-height: 44px !important;
 }
-html.app-native [data-widget="workout-pult"] button:active,
-html.app-native [data-widget="workout-daycard"] button:active,
-html.app-native [data-widget="workout-big"] button:active,
-html.app-native [data-timer="rest"] button:active,
-html.app-native [data-timer="interval"] button:active,
-html.app-native [data-timer="session"] button:active,
-html.app-native [data-widget="medcal-panel"] button:active {
+html.app-native [data-widget='workout-pult'] button:active,
+html.app-native [data-widget='workout-daycard'] button:active,
+html.app-native [data-widget='workout-big'] button:active,
+html.app-native [data-timer='rest'] button:active,
+html.app-native [data-timer='interval'] button:active,
+html.app-native [data-timer='session'] button:active,
+html.app-native [data-widget='medcal-panel'] button:active {
   transform: scale(0.97) !important;
 }
-html.app-native [data-widget="workout-pult"] button:focus-visible,
-html.app-native [data-widget="workout-daycard"] button:focus-visible,
-html.app-native [data-widget="workout-big"] button:focus-visible,
-html.app-native [data-timer="rest"] button:focus-visible,
-html.app-native [data-timer="interval"] button:focus-visible,
-html.app-native [data-timer="session"] button:focus-visible,
-html.app-native [data-widget="medcal-panel"] button:focus-visible {
+html.app-native [data-widget='workout-pult'] button:focus-visible,
+html.app-native [data-widget='workout-daycard'] button:focus-visible,
+html.app-native [data-widget='workout-big'] button:focus-visible,
+html.app-native [data-timer='rest'] button:focus-visible,
+html.app-native [data-timer='interval'] button:focus-visible,
+html.app-native [data-timer='session'] button:focus-visible,
+html.app-native [data-widget='medcal-panel'] button:focus-visible {
   outline: 2px solid rgba(0, 230, 138, 0.8) !important;
   outline-offset: 2px !important;
 }
-html.app-native [data-widget="workout-big"] [data-act="big-done"] {
+html.app-native [data-widget='workout-big'] [data-act='big-done'] {
   min-height: 64px !important;
 }
-html.app-native [data-cal="daystrip"] > div:last-child {
+html.app-native [data-cal='daystrip'] > div:last-child {
   scroll-snap-type: x mandatory !important;
 }
-html.app-native [data-cal="weekmatrix"] {
+html.app-native [data-cal='weekmatrix'] {
   overflow-x: auto !important;
 }
-html.app-native [data-cal="monthheat"] [data-date] {
+html.app-native [data-cal='monthheat'] [data-date] {
   min-height: 34px !important;
 }
 @media (max-width: 380px) {
-  html.app-native [data-widget="workout-big"] [style*="grid-template-columns"] {
+  html.app-native [data-widget='workout-big'] [style*='grid-template-columns'] {
     grid-template-columns: 1fr !important;
   }
-  html.app-native [data-cal="monthheat"] [data-date] {
+  html.app-native [data-cal='monthheat'] [data-date] {
     font-size: 9px !important;
   }
-  html.app-native [data-widget="workout-pult"] [data-act="pult-open"] {
+  html.app-native [data-widget='workout-pult'] [data-act='pult-open'] {
     min-width: 44px !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.app-native [data-widget="workout-pult"] button:active,
-  html.app-native [data-widget="workout-daycard"] button:active,
-  html.app-native [data-widget="workout-big"] button:active,
-  html.app-native [data-timer="rest"] button:active,
-  html.app-native [data-timer="interval"] button:active,
-  html.app-native [data-timer="session"] button:active,
-  html.app-native [data-widget="medcal-panel"] button:active {
+  html.app-native [data-widget='workout-pult'] button:active,
+  html.app-native [data-widget='workout-daycard'] button:active,
+  html.app-native [data-widget='workout-big'] button:active,
+  html.app-native [data-timer='rest'] button:active,
+  html.app-native [data-timer='interval'] button:active,
+  html.app-native [data-timer='session'] button:active,
+  html.app-native [data-widget='medcal-panel'] button:active {
     transform: none !important;
   }
-  html.app-native [data-widget="session-dock"] button:active {
+  html.app-native [data-widget='session-dock'] button:active {
     transform: none !important;
   }
 }
@@ -14197,39 +14299,39 @@ html.app-native .nd-scanrecent {
 }
 
 /* === §118.2 SESSION-DOCK: липкий низ телефона над пилюлей === */
-html.app-native [data-widget="session-dock"] [data-dock] {
+html.app-native [data-widget='session-dock'] [data-dock] {
   min-height: 48px !important;
 }
-html.app-native [data-widget="session-dock"] [data-act="dock-toggle"] {
+html.app-native [data-widget='session-dock'] [data-act='dock-toggle'] {
   min-width: 48px !important;
   min-height: 48px !important;
 }
-html.app-native [data-widget="session-dock"] [data-sub] {
+html.app-native [data-widget='session-dock'] [data-sub] {
   min-height: 44px !important;
 }
-html.app-native [data-widget="session-dock"] [data-dock]:active,
-html.app-native [data-widget="session-dock"] [data-sub]:active,
-html.app-native [data-widget="session-dock"] [data-act="dock-toggle"]:active {
+html.app-native [data-widget='session-dock'] [data-dock]:active,
+html.app-native [data-widget='session-dock'] [data-sub]:active,
+html.app-native [data-widget='session-dock'] [data-act='dock-toggle']:active {
   transform: scale(0.97) !important;
 }
-html.app-native [data-widget="session-dock"] [data-dock]:focus-visible,
-html.app-native [data-widget="session-dock"] [data-sub]:focus-visible,
-html.app-native [data-widget="session-dock"] [data-act="dock-toggle"]:focus-visible {
+html.app-native [data-widget='session-dock'] [data-dock]:focus-visible,
+html.app-native [data-widget='session-dock'] [data-sub]:focus-visible,
+html.app-native [data-widget='session-dock'] [data-act='dock-toggle']:focus-visible {
   outline: 2px solid rgba(0, 230, 138, 0.8) !important;
   outline-offset: 2px !important;
 }
-html.app-native [data-widget="session-dock"] {
+html.app-native [data-widget='session-dock'] {
   padding-bottom: var(--tabbar-clear, 0px) !important;
 }
 @media (max-width: 380px) {
-  html.app-native [data-widget="session-dock"] [data-dock] {
+  html.app-native [data-widget='session-dock'] [data-dock] {
     font-size: 12px !important;
   }
 }
 /* === §CARDIO-ALERTS: блоки-предупреждения кардио (мед-гейт HIIT, заблок. интенсив, ошибка моста) === */
-html.app-native [data-cardio="hiit-block"],
-html.app-native [data-cardio="week-intense-block"],
-html.app-native [data-cardio="manage-program-error"] {
+html.app-native [data-cardio='hiit-block'],
+html.app-native [data-cardio='week-intense-block'],
+html.app-native [data-cardio='manage-program-error'] {
   font-size: 12.5px !important;
   line-height: 1.55 !important;
   font-weight: 700 !important;
@@ -14237,56 +14339,68 @@ html.app-native [data-cardio="manage-program-error"] {
   border-radius: 12px !important;
 }
 /* Кнопки HIIT-секции: тач-норма 44px (в т.ч. когда секция заблокирована гейтом) */
-html.app-native [data-cardio="hiit-section"] button,
-html.app-native [data-cardio="add-hiit"],
-html.app-native [data-cardio="red-flag"],
-html.app-native [data-cardio="tid-switch"],
-html.app-native [data-cardio="durability"] {
+html.app-native [data-cardio='hiit-section'] button,
+html.app-native [data-cardio='add-hiit'],
+html.app-native [data-cardio='red-flag'],
+html.app-native [data-cardio='tid-switch'],
+html.app-native [data-cardio='durability'] {
   min-height: 44px !important;
 }
 @media (prefers-reduced-motion: reduce) {
-  html.app-native [data-cardio="hiit-block"],
-  html.app-native [data-cardio="week-intense-block"],
-  html.app-native [data-cardio="manage-program-error"] {
+  html.app-native [data-cardio='hiit-block'],
+  html.app-native [data-cardio='week-intense-block'],
+  html.app-native [data-cardio='manage-program-error'] {
     transition: none !important;
   }
 }
 
 /* Спринт 5/P2 — попап-шит вместо нативных <select> (кардио-UI). */
-html.app-native [data-cardio="select-trigger"] {
+html.app-native [data-cardio='select-trigger'] {
   min-height: 48px !important;
-  transition: background 0.12s ease, border-color 0.12s ease;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease;
 }
-html.app-native [data-cardio="select-trigger"]:active { background: rgba(255,255,255,0.09) !important; }
-html.app-native [data-cardio="select-trigger"]:focus-visible {
-  outline: 2px solid rgba(0,230,138,0.65);
+html.app-native [data-cardio='select-trigger']:active {
+  background: rgba(255, 255, 255, 0.09) !important;
+}
+html.app-native [data-cardio='select-trigger']:focus-visible {
+  outline: 2px solid rgba(0, 230, 138, 0.65);
   outline-offset: 1px;
 }
-html.app-native [data-cardio="select-backdrop"] {
+html.app-native [data-cardio='select-backdrop'] {
   padding-bottom: env(safe-area-inset-bottom, 0px);
   -webkit-tap-highlight-color: transparent;
 }
-html.app-native [data-cardio="select-option"],
-html.app-native [data-cardio="select-done"] {
+html.app-native [data-cardio='select-option'],
+html.app-native [data-cardio='select-done'] {
   min-height: 52px !important;
-  transition: background 0.12s ease, transform 0.06s ease;
+  transition:
+    background 0.12s ease,
+    transform 0.06s ease;
 }
-html.app-native [data-cardio="select-option"]:active { transform: scale(0.985); }
-html.app-native [data-cardio="select-option"]:focus-visible,
-html.app-native [data-cardio="select-done"]:focus-visible {
-  outline: 2px solid rgba(0,230,138,0.65);
+html.app-native [data-cardio='select-option']:active {
+  transform: scale(0.985);
+}
+html.app-native [data-cardio='select-option']:focus-visible,
+html.app-native [data-cardio='select-done']:focus-visible {
+  outline: 2px solid rgba(0, 230, 138, 0.65);
   outline-offset: 1px;
 }
-html.app-native [data-cardio="select-option"] { font-variant-numeric: tabular-nums; }
+html.app-native [data-cardio='select-option'] {
+  font-variant-numeric: tabular-nums;
+}
 @media (prefers-reduced-motion: reduce) {
-  html.app-native [data-cardio="select-option"],
-  html.app-native [data-cardio="select-done"] { transition: none !important; }
+  html.app-native [data-cardio='select-option'],
+  html.app-native [data-cardio='select-done'] {
+    transition: none !important;
+  }
 }
 /* Тап-отклик кардио в АПК: без 300мс-задержки и double-tap-zoom. Критично для
    «+/−» частоты и повторных нажатий в сессии: иначе часть тапов «съедается». */
-html.app-native [data-cardio="select-trigger"],
-html.app-native [data-cardio="select-option"],
-html.app-native [data-cardio="select-done"],
+html.app-native [data-cardio='select-trigger'],
+html.app-native [data-cardio='select-option'],
+html.app-native [data-cardio='select-done'],
 html.app-native .train-cardiotimer button,
 html.app-native .train-cardiodiary button,
 html.app-native .train-cardioparams button,
@@ -14295,7 +14409,9 @@ html.app-native .train-cardiomanage button {
   touch-action: manipulation;
 }
 /* Шит выбора: инерционный скролл списка не «протекает» на страницу под ним. */
-html.app-native [data-cardio="select-backdrop"] { overscroll-behavior: contain; }
+html.app-native [data-cardio='select-backdrop'] {
+  overscroll-behavior: contain;
+}
 /* === §119. UNIFIED-INTELLIGENCE HUB: 44px/шрифты/сетки/focus/tabular === */
 html.app-native .hub-intel button,
 html.app-native .hub-intel input,
@@ -14303,15 +14419,15 @@ html.app-native .hub-intel select {
   min-height: 44px !important;
   font-size: 13px !important;
 }
-html.app-native .hub-intel [role="button"] {
+html.app-native .hub-intel [role='button'] {
   min-height: 56px !important;
   font-variant-numeric: tabular-nums !important;
 }
-html.app-native .hub-intel [role="button"]:active,
+html.app-native .hub-intel [role='button']:active,
 html.app-native .hub-intel button:active {
   transform: scale(0.97) !important;
 }
-html.app-native .hub-intel [role="button"]:focus-visible,
+html.app-native .hub-intel [role='button']:focus-visible,
 html.app-native .hub-intel button:focus-visible,
 html.app-native .hub-intel input:focus-visible,
 html.app-native .hub-intel select:focus-visible,
@@ -14326,18 +14442,18 @@ html.app-native .hub-intel [data-intel-grid] {
   gap: 8px !important;
 }
 @media (max-width: 380px) {
-  html.app-native .hub-intel [data-intel-grid="4"] {
+  html.app-native .hub-intel [data-intel-grid='4'] {
     grid-template-columns: 1fr 1fr !important;
   }
-  html.app-native .hub-intel [data-intel-grid="3"] {
+  html.app-native .hub-intel [data-intel-grid='3'] {
     grid-template-columns: 1fr 1fr !important;
   }
-  html.app-native .hub-intel [data-intel-card="coach-report"] {
+  html.app-native .hub-intel [data-intel-card='coach-report'] {
     padding: 8px !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  html.app-native .hub-intel [role="button"]:active,
+  html.app-native .hub-intel [role='button']:active,
   html.app-native .hub-intel button:active {
     transform: none !important;
   }
@@ -14383,7 +14499,9 @@ html.app-native .nd-addsheet .nd-sec-add {
   box-shadow: none !important;
   backdrop-filter: none !important;
 }
-html.app-native .nd-addsheet .nd-sec-add > .nd-sec-head { display: none !important; }
+html.app-native .nd-addsheet .nd-sec-add > .nd-sec-head {
+  display: none !important;
+}
 html.app-native .nd-addsheet .nd-sec-add > .nd-sec-body {
   flex: 1 1 auto !important;
   min-height: 0 !important;
@@ -14428,7 +14546,7 @@ html.app-native .bb-auto-root .bb-auto-topbar {
   border-color: var(--border, rgba(255, 255, 255, 0.1)) !important;
 }
 html.app-native .bb-auto-root button,
-html.app-native .bb-auto-root [role="switch"] {
+html.app-native .bb-auto-root [role='switch'] {
   min-height: 44px;
 }
 html.app-native .bb-auto-root .bb-auto-card {
@@ -14468,4 +14586,3 @@ html.app-native .bb-auto-action-group {
     padding: 6px 8px !important;
   }
 }
-

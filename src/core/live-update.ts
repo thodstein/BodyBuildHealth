@@ -25,12 +25,25 @@ const PLUGIN_CALL_TIMEOUT_MS = 6000;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type LiveUpdatePlugin = any;
 
-async function liveUpdate(): Promise<LiveUpdatePlugin | null> {
+/**
+ * Прокси Capacitor — thenable: если async-функция возвращает его напрямую,
+ * Promise-ассимиляция вызывает `.then`, которого у плагина нет, и на старте
+ * появляется unhandled rejection `LiveUpdate.then() is not implemented`.
+ * Поэтому отдаём обычный объект-обёртку, а не сам прокси.
+ */
+interface LiveUpdateHandle {
+  plugin: LiveUpdatePlugin;
+}
+
+async function liveUpdate(): Promise<LiveUpdateHandle | null> {
   try {
     const { isCapacitorNative } = await import('./app-platform');
     if (!isCapacitorNative()) return null;
+    const { Capacitor } = await import('@capacitor/core');
+    // Без нативной регистрации любой вызов прокси уходит в «not implemented».
+    if (!Capacitor.isPluginAvailable('LiveUpdate')) return null;
     const mod = await import('@capawesome/capacitor-live-update');
-    return mod.LiveUpdate ?? null;
+    return mod.LiveUpdate ? { plugin: mod.LiveUpdate } : null;
   } catch {
     return null;
   }
@@ -39,10 +52,10 @@ async function liveUpdate(): Promise<LiveUpdatePlugin | null> {
 /** Id текущего бандла (null = встроенный dist или не-native). */
 export async function getLiveBundleId(): Promise<string | null> {
   try {
-    const plugin = await liveUpdate();
-    if (!plugin) return null;
+    const live = await liveUpdate();
+    if (!live) return null;
     const ret = await withTimeout<{ bundleId?: string } | null>(
-      plugin.getCurrentBundle(),
+      live.plugin.getCurrentBundle(),
       PLUGIN_QUERY_TIMEOUT_MS,
       'LiveUpdate.getCurrentBundle',
     );
@@ -80,8 +93,9 @@ export async function stageLiveBundle(
   onProgress?: (progress: number) => void,
 ): Promise<boolean> {
   try {
-    const plugin = await liveUpdate();
-    if (!plugin || !bundleId || !url) return false;
+    const live = await liveUpdate();
+    if (!live || !bundleId || !url) return false;
+    const plugin = live.plugin;
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let handle: any = null;
     try {
@@ -115,9 +129,9 @@ export async function stageLiveBundle(
 /** Перезагрузить WebView на staged-бандл (состояние вкладки потеряется). */
 export async function reloadToLiveBundle(): Promise<boolean> {
   try {
-    const plugin = await liveUpdate();
-    if (!plugin) return false;
-    await withTimeout(plugin.reload(), PLUGIN_CALL_TIMEOUT_MS, 'LiveUpdate.reload');
+    const live = await liveUpdate();
+    if (!live) return false;
+    await withTimeout(live.plugin.reload(), PLUGIN_CALL_TIMEOUT_MS, 'LiveUpdate.reload');
     return true;
   } catch {
     return false;
@@ -127,9 +141,9 @@ export async function reloadToLiveBundle(): Promise<boolean> {
 /** «Приложение живо» — сбрасывает readyTimeout, отменяет авто-откат. */
 export async function markAppReady(): Promise<void> {
   try {
-    const plugin = await liveUpdate();
-    if (!plugin) return;
-    await withTimeout(plugin.ready(), PLUGIN_QUERY_TIMEOUT_MS, 'LiveUpdate.ready');
+    const live = await liveUpdate();
+    if (!live) return;
+    await withTimeout(live.plugin.ready(), PLUGIN_QUERY_TIMEOUT_MS, 'LiveUpdate.ready');
   } catch {
     /* ignore */
   }
@@ -138,9 +152,9 @@ export async function markAppReady(): Promise<void> {
 /** Откат на встроенный dist (например, кнопка «починить» в настройках). */
 export async function resetToBuiltInBundle(): Promise<boolean> {
   try {
-    const plugin = await liveUpdate();
-    if (!plugin) return false;
-    await withTimeout(plugin.reset(), PLUGIN_QUERY_TIMEOUT_MS, 'LiveUpdate.reset');
+    const live = await liveUpdate();
+    if (!live) return false;
+    await withTimeout(live.plugin.reset(), PLUGIN_QUERY_TIMEOUT_MS, 'LiveUpdate.reset');
     return true;
   } catch {
     return false;
@@ -155,7 +169,7 @@ async function installedApkVersion(): Promise<string> {
     const { isCapacitorNative } = await import('./app-platform');
     if (!isCapacitorNative()) return '';
     const { App } = await import('@capacitor/app');
-    const info = await App.getInfo();
+    const info = await withTimeout(App.getInfo(), PLUGIN_QUERY_TIMEOUT_MS, 'App.getInfo');
     return String(info?.version ?? '').trim();
   } catch {
     return '';

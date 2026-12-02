@@ -1117,11 +1117,15 @@ const BIOMETRY_QUERY_TIMEOUT_MS = 4000;
 const BIOMETRY_PROMPT_TIMEOUT_MS = 90000;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function biometryPlugin(): Promise<any | null> {
+async function biometryPlugin(): Promise<{ plugin: any } | null> {
   if (!isCapacitorNative()) return null;
   try {
-    const { registerPlugin } = await import('@capacitor/core');
-    return registerPlugin('Biometry');
+    const { Capacitor, registerPlugin } = await import('@capacitor/core');
+    // Без нативной регистрации прокси уходит в «not implemented».
+    if (!Capacitor.isPluginAvailable('Biometry')) return null;
+    // Не возвращаем прокси напрямую: он thenable, и async-функция ассимилирует
+    // `.then` → "Biometry.then() is not implemented" и вечное ожидание.
+    return { plugin: registerPlugin('Biometry') };
   } catch {
     return null;
   }
@@ -1172,11 +1176,11 @@ async function isWebAuthnPlatformAvailable(): Promise<boolean> {
 
 /** Доступна ли биометрия: в APK — записанный отпечаток/лицо в системе. */
 export async function isBiometricAvailable(): Promise<boolean> {
-  const plugin = await biometryPlugin();
-  if (plugin) {
+  const live = await biometryPlugin();
+  if (live) {
     try {
       const ret = await withTimeout(
-        plugin.checkAvailability() as Promise<{ available?: boolean }>,
+        live.plugin.checkAvailability() as Promise<{ available?: boolean }>,
         BIOMETRY_QUERY_TIMEOUT_MS,
         'Biometry.checkAvailability',
       );
@@ -1247,8 +1251,9 @@ async function authenticateWebAuthn(reason: string): Promise<boolean> {
  * В APK — системный BiometricPrompt (нативный плагин `Biometry`).
  */
 export async function authenticateWithBiometrics(reason = 'Разблокировка Health Engine'): Promise<boolean> {
-  const plugin = await biometryPlugin();
-  if (plugin) {
+  const live = await biometryPlugin();
+  if (live) {
+    const plugin = live.plugin;
     try {
       const en = typeof navigator !== 'undefined' && (navigator.language || '').startsWith('en');
       const ret = await withTimeout(
@@ -1281,11 +1286,13 @@ export interface ApkDownloadStatus {
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function appUpdaterPlugin(): Promise<any | null> {
+async function appUpdaterPlugin(): Promise<{ plugin: any } | null> {
   if (!isCapacitorNative()) return null;
   try {
-    const { registerPlugin } = await import('@capacitor/core');
-    return registerPlugin('AppUpdater');
+    const { Capacitor, registerPlugin } = await import('@capacitor/core');
+    if (!Capacitor.isPluginAvailable('AppUpdater')) return null;
+    // Прокси thenable: возвращать его из async-функции нельзя (см. biometryPlugin).
+    return { plugin: registerPlugin('AppUpdater') };
   } catch {
     return null;
   }
@@ -1294,9 +1301,9 @@ async function appUpdaterPlugin(): Promise<any | null> {
 /** Поставить APK в очередь DownloadManager. Возвращает downloadId или null. */
 export async function startApkDownload(url: string): Promise<number | null> {
   try {
-    const plugin = await appUpdaterPlugin();
-    if (!plugin) return null;
-    const ret = await plugin.downloadApk({ url });
+    const live = await appUpdaterPlugin();
+    if (!live) return null;
+    const ret = await live.plugin.downloadApk({ url });
     const id = Number(ret?.downloadId);
     return Number.isFinite(id) && id >= 0 ? id : null;
   } catch {
@@ -1308,9 +1315,9 @@ export async function startApkDownload(url: string): Promise<number | null> {
 export async function pollApkDownload(downloadId: number): Promise<ApkDownloadStatus> {
   const fallback: ApkDownloadStatus = { status: 'failed', progress: 0 };
   try {
-    const plugin = await appUpdaterPlugin();
-    if (!plugin) return fallback;
-    const ret = await plugin.downloadStatus({ downloadId: String(downloadId) });
+    const live = await appUpdaterPlugin();
+    if (!live) return fallback;
+    const ret = await live.plugin.downloadStatus({ downloadId: String(downloadId) });
     const status = String(ret?.status ?? 'failed');
     const progress = Number(ret?.progress ?? 0);
     return {
@@ -1329,9 +1336,9 @@ export async function pollApkDownload(downloadId: number): Promise<ApkDownloadSt
  */
 export async function installDownloadedApk(): Promise<true | 'blocked' | false> {
   try {
-    const plugin = await appUpdaterPlugin();
-    if (!plugin) return false;
-    await plugin.installApk();
+    const live = await appUpdaterPlugin();
+    if (!live) return false;
+    await live.plugin.installApk();
     return true;
   } catch (e) {
     try {
@@ -1347,9 +1354,9 @@ export async function installDownloadedApk(): Promise<true | 'blocked' | false> 
 /** Экран «Установка неизвестных приложений» для нашего пакета. */
 export async function openUnknownSourcesSettings(): Promise<boolean> {
   try {
-    const plugin = await appUpdaterPlugin();
-    if (!plugin) return false;
-    await plugin.openUnknownSourcesSettings();
+    const live = await appUpdaterPlugin();
+    if (!live) return false;
+    await live.plugin.openUnknownSourcesSettings();
     return true;
   } catch {
     return false;
