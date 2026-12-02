@@ -74,10 +74,7 @@ function readJsonArray(key: string): unknown[] {
 
 function readDiaryCounters(
   now: Date,
-): Pick<
-  AchievementCounters,
-  'streak' | 'diaryDays' | 'diaryEntries' | 'uniqueFoods' | 'mtorDays' | 'fiberDays'
-> {
+): Pick<AchievementCounters, 'streak' | 'diaryDays' | 'diaryEntries' | 'uniqueFoods' | 'mtorDays' | 'fiberDays'> {
   const diary = readDiaryV2();
   const loggedDays = new Set<string>();
   const foods = new Set<string>();
@@ -105,12 +102,19 @@ function readDiaryCounters(
         diaryEntries++;
         const pVal = Number(item['p']);
         if (Number.isFinite(pVal) && pVal > 0) mealProteinG += pVal;
+        // FIX (аудит NUT-15): дневник хранит клетчатку в `micros.fiber_g` (на порцию),
+        // top-level `fiber` пишут только снапшоты фаворитов. Раньше достижение «Детокс»
+        // не видело обычных записей.
+        const micros = item['micros'];
+        const microFiber =
+          micros && typeof micros === 'object' ? Number((micros as Record<string, unknown>)['fiber_g']) : NaN;
         const fiberVal = Number(item['fiber']);
         const qty = Number(item['qty']);
         const grams = Number.isFinite(qty) && qty > 0 ? qty : 100;
-        if (Number.isFinite(fiberVal) && fiberVal > 0) {
-          // В записи может храниться клетчатка на 100 г или на порцию — трактуем как на 100 г
-          // (как хранит FOOD_DB), это консервативнее для порций <100 г.
+        if (Number.isFinite(microFiber) && microFiber > 0) {
+          mealFiberG += microFiber;
+        } else if (Number.isFinite(fiberVal) && fiberVal > 0) {
+          // top-level — на 100 г (как FOOD_DB).
           mealFiberG += (fiberVal * grams) / 100;
         }
         const foodId = item['foodId'];
@@ -203,6 +207,8 @@ export function computeAchievements(now: Date = new Date()): Record<string, Achi
   })();
   const counters = readAchievementCounters(now);
   const sources = progressFromCounters(counters);
+  // FIX (аудит NUT-14): счётчик анализов считался, но не попадал в прогресс.
+  sources.biochemist = _labEntries;
   const result: Record<string, AchievementProgress> = {};
   for (const [id, target] of Object.entries(TARGETS)) {
     const raw = sources[id];

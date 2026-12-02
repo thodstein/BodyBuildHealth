@@ -13,6 +13,8 @@ import { DiaryMealItem, DiaryDay, DiaryData } from './diary-storage';
 const STORAGE_VERSION = 2;
 const DIARY_KEY = 'nutrition_diary_v2';
 const LEGACY_KEYS = ['nutrition_diary', 'he_food_log'];
+/** FIX (аудит NUT-01): карантин битых данных — дневник не удаляется молча. */
+const QUARANTINE_KEY = 'nutrition_diary_v2_quarantine';
 const diaryListeners = new Set<(data: DiaryData) => void>();
 
 // Validation helpers
@@ -25,8 +27,10 @@ function isValidMealItem(item: unknown): item is DiaryMealItem {
     typeof m['p'] === 'number' &&
     typeof m['f'] === 'number' &&
     typeof m['c'] === 'number' &&
-    Number.isFinite(m['kcal'] as number) && Number.isFinite(m['p'] as number) &&
-    Number.isFinite(m['f'] as number) && Number.isFinite(m['c'] as number)
+    Number.isFinite(m['kcal'] as number) &&
+    Number.isFinite(m['p'] as number) &&
+    Number.isFinite(m['f'] as number) &&
+    Number.isFinite(m['c'] as number)
   );
 }
 
@@ -35,20 +39,63 @@ function isValidDay(day: unknown): day is DiaryDay {
   const d = day as Record<string, unknown>;
   if (typeof d['meals'] !== 'object' || d['meals'] === null) return false;
   const meals = d['meals'] as Record<string, unknown>;
-  return Object.values(meals).every((items: unknown) =>
-    Array.isArray(items) && items.every(isValidMealItem)
-  );
+  return Object.values(meals).every((items: unknown) => Array.isArray(items) && items.every(isValidMealItem));
 }
 
 function isValidData(data: unknown): data is DiaryData {
   if (typeof data !== 'object' || data === null || Array.isArray(data)) return false;
   return Object.entries(data).every(
-    ([date, day]) =>
-      typeof date === 'string' && date.match(/^\d{4}-\d{2}-\d{2}$/) && isValidDay(day)
+    ([date, day]) => typeof date === 'string' && date.match(/^\d{4}-\d{2}-\d{2}$/) && isValidDay(day),
   );
 }
 
 // Migration functions
+/** FIX (аудит NUT-23): «250 г» → 250, а не 100 из-за `Number("250 г") = NaN`. */
+function coerceQty(q: unknown): number {
+  if (typeof q === 'number' && Number.isFinite(q) && q > 0) return Math.round(q);
+  if (typeof q === 'string') {
+    const m = q.replace(',', '.').match(/\d+(?:\.\d+)?/);
+    const n = m ? Number(m[0]) : NaN;
+    if (Number.isFinite(n) && n > 0) return Math.round(n);
+  }
+  return 100;
+}
+
+/**
+ * FIX (аудит NUT-01): спасаем всё, что валидно, вместо удаления дневника.
+ * Битая запись/день выпадают, остальное остаётся; исходный JSON уходит в карантин.
+ */
+function salvageDiary(raw: unknown): { data: DiaryData; dropped: number } {
+  if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
+    return { data: {}, dropped: 1 };
+  }
+  const out: DiaryData = {};
+  let dropped = 0;
+  for (const [date, day] of Object.entries(raw as Record<string, unknown>)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || typeof day !== 'object' || day === null) {
+      dropped++;
+      continue;
+    }
+    const meals = (day as Record<string, unknown>)['meals'];
+    if (typeof meals !== 'object' || meals === null || Array.isArray(meals)) {
+      dropped++;
+      continue;
+    }
+    const mealsOut: Record<string, DiaryMealItem[]> = {};
+    for (const [mealType, items] of Object.entries(meals as Record<string, unknown>)) {
+      if (!Array.isArray(items)) {
+        dropped++;
+        continue;
+      }
+      const good = items.filter(isValidMealItem) as DiaryMealItem[];
+      dropped += items.length - good.length;
+      if (good.length > 0) mealsOut[mealType] = good;
+    }
+    if (Object.keys(mealsOut).length > 0) out[date] = { meals: mealsOut };
+  }
+  return { data: out, dropped };
+}
+
 function migrateV1ToV2(data: DiaryData): DiaryData {
   // V1 → V2: normalize micros, ensure qty is number
   const migrated: DiaryData = {};
@@ -57,7 +104,7 @@ function migrateV1ToV2(data: DiaryData): DiaryData {
     for (const [mealType, items] of Object.entries(day.meals || {})) {
       newMeals[mealType] = items.map((item) => ({
         ...item,
-        qty: typeof item.qty === 'string' ? Number(item.qty) || 100 : item.qty || 100,
+        qty: coerceQty(item.qty),
         micros: item.micros || {},
       }));
     }
@@ -92,17 +139,38 @@ export function readDiaryV2(): DiaryData {
   try {
     const raw = localStorage.getItem(DIARY_KEY);
     if (!raw) return migrateFromLegacy();
-    
+
     const parsed = JSON.parse(raw);
     const version = typeof parsed?.__version === 'number' ? parsed.__version : 1;
     const { __version: _version, ...dataWithoutVersion } = parsed;
 
     if (!isValidData(dataWithoutVersion)) {
-      console.warn('[DiaryStorage] Invalid data format, resetting');
-      localStorage.removeItem(DIARY_KEY);
+      // FIX (аудит NUT-01): раньше здесь стоял `removeItem` — одна битая строка стирала
+      // весь дневник. Теперь: карантин исходника + спасение валидных дней/позиций.
+      const { data: salvaged, dropped } = salvageDiary(dataWithoutVersion);
+      console.warn(
+        `[DiaryStorage] Invalid data format: salvaged ${Object.keys(salvaged).length} days, dropped ${dropped}`,
+      );
+      try {
+        localStorage.setItem(
+          QUARANTINE_KEY,
+          JSON.stringify({ at: new Date().toISOString(), dropped, raw: dataWithoutVersion }),
+        );
+      } catch {
+        // Карантин не обязан влезть (квота) — главное не удалять данные.
+      }
+      if (Object.keys(salvaged).length > 0) {
+        try {
+          writeDiaryV2(salvaged);
+        } catch {
+          // Не смогли перезаписать — вернём спасённое в память, исходник остаётся в карантине.
+        }
+        return salvaged;
+      }
+      // Спасать нечего: НЕ удаляем ключ, чтобы данные можно было выгрузить/починить.
       return migrateFromLegacy();
     }
-    
+
     const migrated = runMigrations(dataWithoutVersion, version);
     if (version < STORAGE_VERSION) writeDiaryV2(migrated);
     return migrated;
@@ -126,8 +194,12 @@ export function writeDiaryV2(data: DiaryData): void {
     }
     throw e;
   }
-  diaryListeners.forEach(listener => {
-    try { listener(data); } catch (error) { console.error('[DiaryStorage] Listener error:', error); }
+  diaryListeners.forEach((listener) => {
+    try {
+      listener(data);
+    } catch (error) {
+      console.error('[DiaryStorage] Listener error:', error);
+    }
   });
 }
 
@@ -193,8 +265,12 @@ export function deleteDayV2(dateISO: string): void {
 
 export function clearDiaryV2(): void {
   localStorage.removeItem(DIARY_KEY);
-  diaryListeners.forEach(listener => {
-    try { listener({}); } catch (error) { console.error('[DiaryStorage] Listener error:', error); }
+  diaryListeners.forEach((listener) => {
+    try {
+      listener({});
+    } catch (error) {
+      console.error('[DiaryStorage] Listener error:', error);
+    }
   });
 }
 
@@ -220,10 +296,7 @@ export function importDiaryJSON(json: string): { success: boolean; error?: strin
         meals: { ...existing.meals },
       };
       for (const [meal, items] of Object.entries(incomingDay.meals)) {
-        merged[date].meals[meal] = [
-          ...(merged[date].meals[meal] || []),
-          ...items,
-        ];
+        merged[date].meals[meal] = [...(merged[date].meals[meal] || []), ...items];
       }
     }
     writeDiaryV2(merged);

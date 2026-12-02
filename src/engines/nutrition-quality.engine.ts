@@ -1,16 +1,31 @@
 import { FOOD_DB } from '../core/nutrition-database';
 import { getMicro } from '../core/nutrition-micros';
 
-interface MealItem { name: string; kcal: number; p: number; f: number; c: number; category?: string; id?: string; amount?: number; qty?: number }
+interface MealItem {
+  name: string;
+  kcal: number;
+  p: number;
+  f: number;
+  c: number;
+  category?: string;
+  id?: string;
+  /** FIX (аудит NUT-18): дневник хранит продукт в `foodId`, а не `id`. */
+  foodId?: string;
+  amount?: number;
+  qty?: number;
+  /** Микро на ПОРЦИЮ (как их пишет дневник); нужны для сканов/кастомных блюд. */
+  micros?: Record<string, number>;
+  fiber?: number;
+}
 
 export interface QualityScore {
   total: number;
   breakdown: {
-    microDensity: number;  // 0-30
-    macroBalance: number;  // 0-20
-    fiber: number;         // 0-15
-    fatQuality: number;    // 0-15
-    wholeFoods: number;    // 0-20
+    microDensity: number; // 0-30
+    macroBalance: number; // 0-20
+    fiber: number; // 0-15
+    fatQuality: number; // 0-15
+    wholeFoods: number; // 0-20
   };
   microDeficiencies: { nutrient: string; current: number; target: number; unit: string }[];
   glycemicLoad: number;
@@ -28,14 +43,20 @@ const MICRO_TARGETS: Record<string, { target: number; unit: string; label: strin
 };
 
 export function calcMealQuality(items: MealItem[]): QualityScore {
-  const foodDBCache = new Map<string, typeof FOOD_DB[0]>();
-  FOOD_DB.forEach(f => foodDBCache.set(f.id, f));
-  FOOD_DB.forEach(f => foodDBCache.set(f.name.toLowerCase(), f));
+  const foodDBCache = new Map<string, (typeof FOOD_DB)[0]>();
+  FOOD_DB.forEach((f) => foodDBCache.set(f.id, f));
+  FOOD_DB.forEach((f) => foodDBCache.set(f.name.toLowerCase(), f));
 
   // Aggregate macro totals
-  let totalKcal = 0, totalP = 0, totalF = 0, totalC = 0, totalFiber = 0;
-  let totalSatFat = 0, totalOmega3 = 0;
-  let wholeFoodKcal = 0, processedKcal = 0;
+  let totalKcal = 0,
+    totalP = 0,
+    totalF = 0,
+    totalC = 0,
+    totalFiber = 0;
+  let totalSatFat = 0,
+    totalOmega3 = 0;
+  let wholeFoodKcal = 0,
+    processedKcal = 0;
   const microTotals: Record<string, number> = {};
 
   for (const item of items) {
@@ -44,13 +65,17 @@ export function calcMealQuality(items: MealItem[]): QualityScore {
     totalF += item.f;
     totalC += item.c;
 
-    const food = (item.id ? foodDBCache.get(item.id) : undefined)
-      || foodDBCache.get((item.name || '').toLowerCase());
+    // Bug 3: scale by portion (amount ?? qty ?? 100).
+    const _rawAmt = item.amount ?? item.qty ?? 100;
+    const _amtNum = typeof _rawAmt === 'string' ? parseFloat(_rawAmt) || 100 : (_rawAmt as number);
+    const factor = _amtNum / 100;
+    // FIX (аудит NUT-18): дневник хранит продукт в `foodId`, а не в `id`.
+    const _foodId = typeof item.foodId === 'string' ? item.foodId.trim() : '';
+    const food =
+      (_foodId ? foodDBCache.get(_foodId) : undefined) ||
+      (item.id ? foodDBCache.get(item.id) : undefined) ||
+      foodDBCache.get((item.name || '').toLowerCase());
     if (food) {
-      // Bug 3: scale by portion (amount ?? qty ?? 100).
-      const _rawAmt = item.amount ?? item.qty ?? 100;
-      const _amtNum = typeof _rawAmt === 'string' ? (parseFloat(_rawAmt) || 100) : (_rawAmt as number);
-      const factor = _amtNum / 100;
       totalFiber += (food.fiber || 0) * factor;
       // P0-fix: используем getMicro для всех нутриентов — иначе K/Na/Mg/Zn из electrolytes/trace терялись
       // (раньше читали только food.micros). Это занижало microDensity и ломало PRAL/Na-K в отчётах.
@@ -67,17 +92,32 @@ export function calcMealQuality(items: MealItem[]): QualityScore {
       // P0-fix: масштабируем жиры порцией + без фейкового деления на 1000 (getMicro уже в граммах)
       totalSatFat += getMicro(food, 'SatFat') * factor;
       totalOmega3 += getMicro(food, 'Omega3') * factor;
+    } else {
+      // FIX (аудит NUT-18): скан/кастом/рецепт вне FOOD_DB — берём СОХРАНЁННЫЕ микро
+      // (они уже на порцию), иначе качество реального дня падало до нуля.
+      const stored = item.micros || {};
+      const storedFiber = Number(stored['fiber_g']);
+      if (Number.isFinite(storedFiber) && storedFiber > 0) totalFiber += storedFiber;
+      else if (Number(item.fiber) > 0) totalFiber += (Number(item.fiber) * _amtNum) / 100;
+      for (const tgtKey of Object.keys(MICRO_TARGETS)) {
+        const v = Number(stored[tgtKey]);
+        if (Number.isFinite(v) && v > 0) microTotals[tgtKey] = (microTotals[tgtKey] || 0) + v;
+      }
+      totalSatFat += Number(stored['SatFat']) || 0;
+      totalOmega3 += Number(stored['Omega3']) || 0;
+      if (item.category === 'fast_food') processedKcal += item.kcal;
+      else wholeFoodKcal += item.kcal;
     }
   }
 
   // Breakdown scoring
   // P0-fix: считаем покрытие именно по TARGET-микронутриентам, а не по любым ключам micros (Cholesterol/OleicAcid раздували счёт)
-  const coveredTargets = Object.keys(MICRO_TARGETS).filter(k => (microTotals[k] || 0) > 0).length;
+  const coveredTargets = Object.keys(MICRO_TARGETS).filter((k) => (microTotals[k] || 0) > 0).length;
   const microDensity = Math.min(30, Math.round((coveredTargets / Object.keys(MICRO_TARGETS).length) * 30));
 
-  const pPct = totalKcal > 0 ? (totalP * 4 / totalKcal) * 100 : 0;
-  const fPct = totalKcal > 0 ? (totalF * 9 / totalKcal) * 100 : 0;
-  const cPct = totalKcal > 0 ? (totalC * 4 / totalKcal) * 100 : 0;
+  const pPct = totalKcal > 0 ? ((totalP * 4) / totalKcal) * 100 : 0;
+  const fPct = totalKcal > 0 ? ((totalF * 9) / totalKcal) * 100 : 0;
+  const cPct = totalKcal > 0 ? ((totalC * 4) / totalKcal) * 100 : 0;
   let macroBalance = 20;
   if (pPct < 15 || pPct > 35) macroBalance -= 5;
   if (fPct < 15 || fPct > 40) macroBalance -= 5;
@@ -87,7 +127,12 @@ export function calcMealQuality(items: MealItem[]): QualityScore {
   const fiber = Math.min(15, Math.round((totalFiber / 30) * 15));
   // P0-fix: totalSatFat уже в граммах (getMicro*Factor), деление на 1000 было ошибкой единиц (всегда ~0) → fatQuality всегда 15
   const totalSatFatG = totalSatFat;
-  const fatQuality = totalOmega3 > 1 ? 15 : totalOmega3 > 0.5 ? 10 : Math.min(15, Math.round((1 - totalSatFatG / Math.max(1, totalF)) * 15));
+  const fatQuality =
+    totalOmega3 > 1
+      ? 15
+      : totalOmega3 > 0.5
+        ? 10
+        : Math.min(15, Math.round((1 - totalSatFatG / Math.max(1, totalF)) * 15));
   const wholeFoodPct = totalKcal > 0 ? wholeFoodKcal / totalKcal : 0.5;
   const wholeFoods = Math.min(20, Math.round(wholeFoodPct * 20));
 
@@ -109,7 +154,12 @@ export function calcMealQuality(items: MealItem[]): QualityScore {
   // scoring function and should not write to localStorage. Callers that want to
   // persist the quality score should do so explicitly. This was causing test
   // runs to mutate shared localStorage state and made the function non-idempotent.
-  return { total, breakdown: { microDensity, macroBalance, fiber, fatQuality, wholeFoods }, microDeficiencies, glycemicLoad };
+  return {
+    total,
+    breakdown: { microDensity, macroBalance, fiber, fatQuality, wholeFoods },
+    microDeficiencies,
+    glycemicLoad,
+  };
 }
 
 export function getQualityLabel(score: number): { label: string; color: string; emoji: string } {

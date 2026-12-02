@@ -2719,8 +2719,10 @@ const ReportsTab: React.FC<{
               label,
               items: (items || []).map((i: any) => ({
                 name: i.name,
-                id: i.id || '',
-                amount: i.amount || 100,
+                // FIX (аудит NUT-03): дневник хранит `foodId`/`qty`, а не `id`/`amount`.
+                // Раньше всем позициям подставлялись пустой id и 100 г → нули по микро/клетчатке.
+                id: i.foodId || i.id || '',
+                amount: Number(i.qty) || Number(i.amount) || 100,
                 kcal: i.kcal || 0,
                 p: i.p || 0,
                 f: i.f || 0,
@@ -2738,8 +2740,8 @@ const ReportsTab: React.FC<{
                 label: reportMode === 'week' ? 'Неделя' : 'Месяц',
                 items: data.map((i: any) => ({
                   name: i.name,
-                  id: i.id || '',
-                  amount: i.amount || 100,
+                  id: i.foodId || i.id || '',
+                  amount: Number(i.qty) || Number(i.amount) || 100,
                   kcal: i.kcal || 0,
                   p: i.p || 0,
                   f: i.f || 0,
@@ -2811,7 +2813,7 @@ const ReportsTab: React.FC<{
         <div style={{ padding: 14, ...modernCardBg }}>
           {tabButtons}
           <div style={labelSec}>📋 Полный отчёт о питании</div>
-          {data.length === 0 ? (
+          {data.length === 0 && !fullReport ? (
             <div style={{ textAlign: 'center', padding: 20, color: 'rgba(255,255,255,0.7)', fontSize: 10 }}>
               Нет данных за выбранный период. Вносите приёмы пищи в дневник.
             </div>
@@ -3346,7 +3348,10 @@ const ReportsTab: React.FC<{
                       style={{
                         fontSize: 11,
                         fontWeight: 700,
-                        color: fullReport.fatQuality.satPct > 15 ? '#ef4444' : '#00e68a',
+                        color:
+                          fullReport.fatQuality.satPct > (fullReport.fatQuality.targetSatPct || 35)
+                            ? '#ef4444'
+                            : '#00e68a',
                       }}
                     >
                       {fullReport.fatQuality.satPct}%
@@ -3773,6 +3778,9 @@ const ReportsTab: React.FC<{
                   }}
                   onClick={() => {
                     setFullReport(rep);
+                    // FIX (аудит NUT-10): буфер редактирования — от ОТКРЫТОГО отчёта,
+                    // иначе «Сохранить правки» записывал JSON предыдущего.
+                    setReportEditText(JSON.stringify(rep, null, 2));
                     setReportSubTab('full');
                   }}
                 >
@@ -3906,8 +3914,8 @@ const ReportsTab: React.FC<{
                     label: reportMode === 'day' ? 'День' : reportMode === 'week' ? 'Неделя' : 'Месяц',
                     items: data.map((i: any) => ({
                       name: i.name,
-                      id: i.id || '',
-                      amount: i.amount || 100,
+                      id: i.foodId || i.id || '',
+                      amount: Number(i.qty) || Number(i.amount) || 100,
                       kcal: i.kcal || 0,
                       p: i.p || 0,
                       f: i.f || 0,
@@ -4792,7 +4800,9 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
         barcode: p.barcode,
         source: p.barcode ? 'barcode' : 'offline',
       };
-      addMealEntryV2(today, 'snack', entry as any);
+      // FIX (аудит NUT-05): ключ приёма — канонический 'Перекус' из MEAL_PRESETS,
+      // а не английский 'snack' (его не знает ни список дня, ни отчёт).
+      addMealEntryV2(today, 'Перекус', entry as any);
       // Сверка с действующими ограничениями программы (предупреждение, не запрет).
       const summary = summarizeImportChecks(
         [{ name: entry.name, foodId: foodId, category }],

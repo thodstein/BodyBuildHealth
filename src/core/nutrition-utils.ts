@@ -84,13 +84,24 @@ export const CART_CAT_LABELS: Record<string, string> = {
 };
 export function getCarts(): CartStore[] {
   try {
-    return JSON.parse(localStorage.getItem('he_nutrition_carts') || '[]');
+    const raw = JSON.parse(localStorage.getItem('he_nutrition_carts') || '[]');
+    return Array.isArray(raw) ? raw : [];
   } catch {
     return [];
   }
 }
-export function saveCarts(carts: CartStore[]) {
-  localStorage.setItem('he_nutrition_carts', JSON.stringify(carts));
+/**
+ * FIX (аудит NUT-35): запись корзины не имеет права бросать из обработчика клика.
+ * Возвращает false при квоте — состояние в памяти остаётся, пользователь не теряет экран.
+ */
+export function saveCarts(carts: CartStore[]): boolean {
+  try {
+    localStorage.setItem('he_nutrition_carts', JSON.stringify(carts));
+    return true;
+  } catch (e) {
+    console.warn('[Carts] save failed (quota?)', e);
+    return false;
+  }
 }
 export function getActiveStoreId(): string {
   return localStorage.getItem('he_active_store_id') || '';

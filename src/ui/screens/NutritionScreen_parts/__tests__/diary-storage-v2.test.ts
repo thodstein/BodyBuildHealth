@@ -25,9 +25,15 @@ const localStorageMock = (() => {
   let store: Record<string, string> = {};
   return {
     getItem: (key: string) => store[key] || null,
-    setItem: (key: string, value: string) => { store[key] = value; },
-    removeItem: (key: string) => { delete store[key]; },
-    clear: () => { store = {}; },
+    setItem: (key: string, value: string) => {
+      store[key] = value;
+    },
+    removeItem: (key: string) => {
+      delete store[key];
+    },
+    clear: () => {
+      store = {};
+    },
   };
 })();
 
@@ -50,7 +56,7 @@ describe('diary-storage-v2', () => {
 
   const sampleDay: DiaryDay = {
     meals: {
-      'Завтрак': [sampleItem],
+      Завтрак: [sampleItem],
     },
   };
 
@@ -84,6 +90,30 @@ describe('diary-storage-v2', () => {
       const raw = localStorageMock.getItem('nutrition_diary_v2');
       const parsed = JSON.parse(raw);
       expect(parsed.__version).toBe(2);
+    });
+
+    it('битая запись не удаляет дневник: валидные позиции спасены, исходник в карантине', () => {
+      const badDay = {
+        meals: {
+          Обед: [sampleItem, { name: 'bad row', kcal: 'oops', p: 1, f: 1, c: 1 }],
+        },
+      };
+      localStorageMock.setItem(
+        'nutrition_diary_v2',
+        JSON.stringify({ __version: 2, '2024-01-01': sampleDay, '2024-01-02': badDay }),
+      );
+      const data = readDiaryV2();
+      expect(data['2024-01-01'].meals['Завтрак']).toHaveLength(1);
+      expect(data['2024-01-02'].meals['Обед']).toHaveLength(1);
+      expect(localStorageMock.getItem('nutrition_diary_v2')).toBeTruthy();
+      expect(localStorageMock.getItem('nutrition_diary_v2_quarantine')).toContain('2024-01-02');
+    });
+
+    it('v1 qty «250 г» мигрирует в 250, а не в 100', () => {
+      const v1 = { '2024-01-03': { meals: { Обед: [{ ...sampleItem, qty: '250 г' }] } } };
+      localStorageMock.setItem('nutrition_diary_v2', JSON.stringify(v1));
+      const data = readDiaryV2();
+      expect(data['2024-01-03'].meals['Обед'][0].qty).toBe(250);
     });
   });
 
@@ -175,7 +205,7 @@ describe('diary-storage-v2', () => {
 
     it('should merge imported data with existing', () => {
       writeDiaryV2({ '2024-01-01': sampleDay });
-      const newDay = { meals: { 'Ужин': [{ ...sampleItem, name: 'Fish' }] } };
+      const newDay = { meals: { Ужин: [{ ...sampleItem, name: 'Fish' }] } };
       importDiaryJSON(JSON.stringify({ '2024-01-02': newDay }));
       const data = readDiaryV2();
       expect(data['2024-01-01']).toBeDefined();
@@ -184,7 +214,7 @@ describe('diary-storage-v2', () => {
 
     it('should merge meals when importing an existing date', () => {
       writeDiaryV2({ '2024-01-01': sampleDay });
-      importDiaryJSON(JSON.stringify({ '2024-01-01': { meals: { 'Ужин': [{ ...sampleItem, name: 'Fish' }] } } }));
+      importDiaryJSON(JSON.stringify({ '2024-01-01': { meals: { Ужин: [{ ...sampleItem, name: 'Fish' }] } } }));
       const day = readDiaryV2()['2024-01-01'];
       expect(day.meals['Завтрак']).toHaveLength(1);
       expect(day.meals['Ужин']).toHaveLength(1);
@@ -211,17 +241,21 @@ describe('diary-storage-v2', () => {
     });
 
     it('should neutralize =-formula injection in food names', () => {
-      writeDiaryV2({ '2024-01-01': { meals: { 'Обед': [{ ...sampleItem, name: "=cmd|'/c calc'!A0" }] } } });
+      writeDiaryV2({ '2024-01-01': { meals: { Обед: [{ ...sampleItem, name: "=cmd|'/c calc'!A0" }] } } });
       const csv = exportDiaryCSV();
       expect(csv).toContain(`"'=cmd`);
       expect(csv).not.toContain(`,"=cmd`);
     });
 
     it('should neutralize + - @ prefixes in CSV fields', () => {
-      writeDiaryV2({ '2024-01-01': { meals: {
-        '+бонус': [{ ...sampleItem, name: '-минус' }],
-        '@сеть': [{ ...sampleItem, name: '@магазин' }],
-      } } });
+      writeDiaryV2({
+        '2024-01-01': {
+          meals: {
+            '+бонус': [{ ...sampleItem, name: '-минус' }],
+            '@сеть': [{ ...sampleItem, name: '@магазин' }],
+          },
+        },
+      });
       const csv = exportDiaryCSV();
       expect(csv).toContain(`"'+бонус"`);
       expect(csv).toContain(`"'-минус"`);
@@ -259,7 +293,7 @@ describe('diary-storage-v2', () => {
   describe('same-tab change notifications', () => {
     it('notifies listeners after writes and clear', () => {
       const changes: unknown[] = [];
-      const unsubscribe = onDiaryChangeV2(data => changes.push(data));
+      const unsubscribe = onDiaryChangeV2((data) => changes.push(data));
       writeDiaryV2({ '2024-01-01': sampleDay });
       clearDiaryV2();
       unsubscribe();
@@ -302,15 +336,15 @@ describe('diary-storage-v2', () => {
 
   describe('quota error handling', () => {
     it('should throw StorageQuotaError on quota exceeded', () => {
-      const hugeData = { 'test': { meals: { 'test': new Array(100000).fill(sampleItem) } } };
+      const hugeData = { test: { meals: { test: new Array(100000).fill(sampleItem) } } };
       // Mock localStorage to throw QuotaExceededError
       const originalSetItem = localStorageMock.setItem;
       localStorageMock.setItem = () => {
         throw new DOMException('Quota exceeded', 'QuotaExceededError');
       };
-      
+
       expect(() => writeDiaryV2(hugeData)).toThrow(StorageQuotaError);
-      
+
       localStorageMock.setItem = originalSetItem;
     });
   });

@@ -18,12 +18,37 @@ describe('calcMealQuality: границы и честность', () => {
       item({ id: 'rice_white', name: 'Рис', kcal: 200, p: 4, f: 1, c: 45, amount: 150 }),
     ]);
     const b = q.breakdown;
-    expect(b.microDensity).toBeGreaterThanOrEqual(0); expect(b.microDensity).toBeLessThanOrEqual(30);
-    expect(b.macroBalance).toBeGreaterThanOrEqual(0); expect(b.macroBalance).toBeLessThanOrEqual(20);
-    expect(b.fiber).toBeGreaterThanOrEqual(0); expect(b.fiber).toBeLessThanOrEqual(15);
-    expect(b.fatQuality).toBeGreaterThanOrEqual(0); expect(b.fatQuality).toBeLessThanOrEqual(15);
-    expect(b.wholeFoods).toBeGreaterThanOrEqual(0); expect(b.wholeFoods).toBeLessThanOrEqual(20);
+    expect(b.microDensity).toBeGreaterThanOrEqual(0);
+    expect(b.microDensity).toBeLessThanOrEqual(30);
+    expect(b.macroBalance).toBeGreaterThanOrEqual(0);
+    expect(b.macroBalance).toBeLessThanOrEqual(20);
+    expect(b.fiber).toBeGreaterThanOrEqual(0);
+    expect(b.fiber).toBeLessThanOrEqual(15);
+    expect(b.fatQuality).toBeGreaterThanOrEqual(0);
+    expect(b.fatQuality).toBeLessThanOrEqual(15);
+    expect(b.wholeFoods).toBeGreaterThanOrEqual(0);
+    expect(b.wholeFoods).toBeLessThanOrEqual(20);
     expect(q.total).toBe(b.microDensity + b.macroBalance + b.fiber + b.fatQuality + b.wholeFoods);
+  });
+
+  it('NUT-18: дневниковая запись ищется по foodId, а не только по id', () => {
+    const base = { name: 'Курица', kcal: 165, p: 31, f: 3.6, c: 0, qty: 100 };
+    const byFoodId = calcMealQuality([{ ...base, foodId: 'chicken_breast' } as any]);
+    const noId = calcMealQuality([{ ...base } as any]);
+    expect(byFoodId.breakdown.microDensity).toBeGreaterThan(noId.breakdown.microDensity);
+  });
+
+  it('NUT-18: скан/кастом без FOOD_DB использует сохранённые микро и клетчатку', () => {
+    const base = { name: 'Кастом', kcal: 300, p: 20, f: 10, c: 30, qty: 150 };
+    const withMicros = calcMealQuality([
+      {
+        ...base,
+        micros: { Fe: 3, Mg: 50, Zn: 5, Ca: 200, VitC: 20, VitD: 2, VitB12: 1, K: 500, fiber_g: 8 },
+      } as any,
+    ]);
+    const without = calcMealQuality([{ ...base } as any]);
+    expect(withMicros.breakdown.microDensity).toBeGreaterThan(without.breakdown.microDensity);
+    expect(withMicros.breakdown.fiber).toBeGreaterThan(without.breakdown.fiber);
   });
 
   it('чистая функция: не пишет в localStorage (P2-fix side-effect)', () => {
@@ -45,8 +70,8 @@ describe('calcMealQuality: границы и честность', () => {
   });
 
   it('fast_food снижает wholeFoods против цельного продукта', () => {
-    const junk = FOOD_DB.find(f => f.category === 'fast_food');
-    const whole = FOOD_DB.find(f => f.category !== 'fast_food' && (f.kcal || 0) > 0 && (f.id || '').length > 0);
+    const junk = FOOD_DB.find((f) => f.category === 'fast_food');
+    const whole = FOOD_DB.find((f) => f.category !== 'fast_food' && (f.kcal || 0) > 0 && (f.id || '').length > 0);
     if (junk && whole) {
       const q = calcMealQuality([{ id: junk.id, name: junk.name, kcal: 500, p: 20, f: 30, c: 40, amount: 200 }]);
       const qw = calcMealQuality([{ id: whole.id, name: whole.name, kcal: 500, p: 20, f: 30, c: 40, amount: 200 }]);
@@ -57,7 +82,7 @@ describe('calcMealQuality: границы и честность', () => {
   it('дефицитные микронутриенты перечислены с целями и единицами', () => {
     const q = calcMealQuality([{ name: 'Сахар', kcal: 400, p: 0, f: 0, c: 100 }]);
     expect(q.microDeficiencies.length).toBeGreaterThan(0);
-    expect(q.microDeficiencies.every(d => d.target > 0 && d.unit)).toBe(true);
+    expect(q.microDeficiencies.every((d) => d.target > 0 && d.unit)).toBe(true);
   });
 
   it('glycemicLoad растёт с углеводами (оценка)', () => {
