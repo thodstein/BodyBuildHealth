@@ -79,72 +79,100 @@ const RULES: Array<{ id: string; level: DayExplainLevel; re: RegExp; title: stri
   {
     // Только итоговая нота движка «⚠ «Не сошлось»: …» — note-приёмов «(<60%) … не сошлось: …»
     // содержит эту фразу как пояснение и не должна классифицироваться как итог дня.
-    id: 'not-converged', level: 'problem', re: /Не сошлось»/i,
+    id: 'not-converged',
+    level: 'problem',
+    re: /Не сошлось»/i,
     title: 'День не сошёлся с целями',
     hint: 'Это честный best-effort: цели/капы порций/квоты не дали закрыть день. Проверьте бюджет, число приёмов и исключения.',
   },
   {
-    id: 'corrector-left', level: 'problem', re: /Корректор дневных целей: осталось отклонение/i,
+    id: 'corrector-left',
+    level: 'problem',
+    re: /Корректор дневных целей: осталось отклонение/i,
     title: 'Корректор не дотянул день',
     hint: 'Остаток — цена капов порций/семейств и квот (порошок, фрукты, масла). Ослабьте кап или добавьте приём.',
   },
   {
-    id: 'meal-carb-short', level: 'problem', re: /\(<60%\)/,
+    id: 'meal-carb-short',
+    level: 'problem',
+    re: /\(<60%\)/,
     title: 'В приёме не хватает углеводов',
     hint: 'Капы семейств/комната ккал не дали долить — дотяните вручную или смените носитель в этом приёме.',
   },
   {
-    id: 'meal-overload', level: 'problem', re: /Перегрузка приёма/i,
+    id: 'meal-overload',
+    level: 'problem',
+    re: /Перегрузка приёма/i,
     title: 'Часть приёмов перегружена порциями',
     hint: 'Крупа упирается в лимит порции — число приёмов подбирается автоматически; увеличьте объём дня',
   },
   {
-    id: 'macro-mismatch', level: 'problem', re: /Точность рациона: отклонение >5%/i,
+    id: 'macro-mismatch',
+    level: 'problem',
+    re: /Точность рациона: отклонение >5%/i,
     title: 'Перекос по макросу',
     hint: 'Отклонение в основном из-за целевого белка/жиров — проверьте пулы и исключённые продукты.',
   },
   {
-    id: 'fiber-low', level: 'check', re: /Клетчатка: \d+г \/ \d+г — добавьте/i,
+    id: 'fiber-low',
+    level: 'check',
+    re: /Клетчатка: \d+г \/ \d+г — добавьте/i,
     title: 'Клетчатка ниже коридора',
     hint: 'Добавьте овощи/цельнозерновые/ягоды.',
   },
   {
-    id: 'mps-gap', level: 'check', re: /MPS gap/i,
+    id: 'mps-gap',
+    level: 'check',
+    re: /MPS gap/i,
     title: 'Большой интервал между приёмами',
     hint: 'Между белковыми приёмами больше 3-4 ч — добавьте белковый перекус ≥25 г.',
   },
   {
-    id: 'sodium-low', level: 'check', re: /Натрий низкий/i,
+    id: 'sodium-low',
+    level: 'check',
+    re: /Натрий низкий/i,
     title: 'Натрий ниже цели',
     hint: 'На тренировочном дне риск гипонатриемии — добавьте соль в приёмы.',
   },
   {
-    id: 'fruit-cap', level: 'fix', re: /Фруктовый кап/i,
+    id: 'fruit-cap',
+    level: 'fix',
+    re: /Фруктовый кап/i,
     title: 'Фруктовый кап применён',
     hint: 'Фрукт убран из позднего приёма (лимит ≤4 приёма с фруктом), угли перенесены в гарнир.',
   },
   {
-    id: 'extreme-carb', level: 'fix', re: /Экстрим-добор|Экстрим-углеводный день|Финальная дотяжка углеводов|Финальный добор сходимости/i,
+    id: 'extreme-carb',
+    level: 'fix',
+    re: /Экстрим-добор|Экстрим-углеводный день|Финальная дотяжка углеводов|Финальный добор сходимости/i,
     title: 'Движок дотянул углеводы',
     hint: 'Плотные носители довели день ближе к цели (кап съедобности).',
   },
   {
-    id: 'bolus-lean', level: 'fix', re: /Болюс-день: .*ужат/i,
+    id: 'bolus-lean',
+    level: 'fix',
+    re: /Болюс-день: .*ужат/i,
     title: 'Болюс-день: белок приведён к капу',
     hint: 'Протеин-плотные носители ужаты — окна инсулина и дневной кап белка целы.',
   },
   {
-    id: 'mps-ceiling', level: 'fix', re: /белок ужат до MPS-потолка/i,
+    id: 'mps-ceiling',
+    level: 'fix',
+    re: /белок ужат до MPS-потолка/i,
     title: 'Белок приёма приведён к MPS-потолку',
     hint: 'Мейн не выходит за 0.62 г/кг LBM (Schoenfeld & Aragon 2018).',
   },
   {
-    id: 'snack-protein', level: 'fix', re: /Белковый пункт восстановлен|белковый пункт восстановлен/i,
+    id: 'snack-protein',
+    level: 'fix',
+    re: /Белковый пункт восстановлен|белковый пункт восстановлен/i,
     title: 'Перекус добрал белок',
     hint: 'Перекус без белка получил лёгкий белковый пункт.',
   },
   {
-    id: 'portion-trimmed', level: 'fix', re: /ужат|ужаты до съедобных|съедобных \d+/i,
+    id: 'portion-trimmed',
+    level: 'fix',
+    re: /ужат|ужаты до съедобных|съедобных \d+/i,
     title: 'Порции ужаты до съедобных',
     hint: 'Движок срезал «вёдра» до реалистичных граммовок.',
   },
@@ -242,7 +270,9 @@ export function dayDeviationPct(
   const axes = dayAxisDeviations(totals, targets);
   if (axes.length === 0) return null;
   let maxDev = 0;
-  for (const a of axes) maxDev = Math.max(maxDev, axisMissPct(a));
+  // FIX button-audit (#3, аудит P1-6): ручной день судит белок двусторонне — флаг обязан
+  // доходить до `axisMissPct`, иначе заголовок писал «0 %», пока чип оси горел +25.9 %.
+  for (const a of axes) maxDev = Math.max(maxDev, axisMissPct(a, manualLocked));
   return Math.round(maxDev * 10) / 10;
 }
 
@@ -260,10 +290,20 @@ export function explainDayPlan(
   // FIX button-audit: ручной день судит белок двусторонне (перебор = дефект).
   const _manualLocked = opts?.manualLocked === true;
   const journal: PassJournalEntry[] = Array.isArray(plan?.passJournal)
-    ? plan!.passJournal!.filter(e => e && typeof e.devAfter === 'number').slice(0, 12)
+    ? plan!.passJournal!.filter((e) => e && typeof e.devAfter === 'number').slice(0, 12)
     : [];
   if (!plan) {
-    return { devPct: null, tolerance, within: null, headline: null, causes: [], fixes: [], checks: [], journal: [], axes: [] };
+    return {
+      devPct: null,
+      tolerance,
+      within: null,
+      headline: null,
+      causes: [],
+      fixes: [],
+      checks: [],
+      journal: [],
+      axes: [],
+    };
   }
   // Реальные числа дня: считаем ВСЕГДА из фактических тоталов и целей, а не только когда
   // движок прислал deviationPct. Причина: рецептурный контур и пост-проходы UI меняют
@@ -271,10 +311,11 @@ export function explainDayPlan(
   // `plan.deviationPct` устаревает. Живой пример: день 2509/141/67/337 при цели
   // 2524/112/56/393 показывался как «сошёлся 0.6%» — сравнивалась одна ось (ккал).
   const axes = dayAxisDeviations(plan.totals, targets);
-  const computed = dayDeviationPct(plan.totals, targets);
-  const fromPlan = typeof plan.deviationPct === 'number' && Number.isFinite(plan.deviationPct)
-    ? Math.round(plan.deviationPct * 10) / 10
-    : null;
+  const computed = dayDeviationPct(plan.totals, targets, _manualLocked);
+  const fromPlan =
+    typeof plan.deviationPct === 'number' && Number.isFinite(plan.deviationPct)
+      ? Math.round(plan.deviationPct * 10) / 10
+      : null;
   // Итоговые числа дня — авторитет; оценка движка нужна только как fallback (нет тоталов).
   const devPct = computed == null ? fromPlan : computed;
   // Флаг движка тоже устаревает (считается до пост-проходов): при наличии итоговых чисел
@@ -285,7 +326,7 @@ export function explainDayPlan(
   const fixes: DayExplainReason[] = [];
   const checks: DayExplainReason[] = [];
   const seen = new Set<string>();
-  for (const n of (plan.notes || [])) {
+  for (const n of plan.notes || []) {
     const raw = String(n || '').trim();
     if (!raw || raw.length > 400) continue;
     for (const rule of RULES) {
@@ -311,7 +352,7 @@ export function explainDayPlan(
     return `Отклонение дня ${devPct}% — главная ось «${worstAxis.label}»: ${worstAxis.fact} из ${worstAxis.goal}${worstAxis.unit} (${worstAxis.diff > 0 ? '+' : ''}${worstAxis.diff}${worstAxis.unit}, ${worstAxis.diffPct > 0 ? '+' : ''}${worstAxis.diffPct}%)`;
   };
   if (devPct != null) {
-    const nci = causes.findIndex(c => c.id === 'not-converged');
+    const nci = causes.findIndex((c) => c.id === 'not-converged');
     // Дневные вердикты (несошедшийся день / корректор / перекос макроса) снимаются, если
     // ИТОГОВЫЙ день в каноне: они описывают промежуточный проход. Приёмо-уровневые причины
     // («<60%» в приёме) остаются — это точечная подсказка, а не вердикт дня.
@@ -322,8 +363,11 @@ export function explainDayPlan(
       causes[nci] = { ...causes[nci], raw: verdictRaw() };
     } else {
       causes.unshift({
-        id: 'not-converged', level: 'problem', title: 'День не сошёлся с целями',
-        hint: 'Цели/капы порций/квоты не дали закрыть день — различия по осям выше.', raw: verdictRaw(),
+        id: 'not-converged',
+        level: 'problem',
+        title: 'День не сошёлся с целями',
+        hint: 'Цели/капы порций/квоты не дали закрыть день — различия по осям выше.',
+        raw: verdictRaw(),
       });
     }
   }
@@ -333,9 +377,10 @@ export function explainDayPlan(
   if (devPct != null) {
     // Называем ОСЬ, а не абстрактный процент: «белок 141 из 112 г» — это то, что человек
     // видит в итогах дня. Без этого карточка сообщала «0.6%», пока белок был +26%.
-    const axisNote = worstAxis && worstAxis.key !== 'kcal' && axisMissPct(worstAxis, _manualLocked) > tolerance
-      ? ` — главное: ${worstAxis.label} ${worstAxis.fact} из ${worstAxis.goal}${worstAxis.unit}`
-      : '';
+    const axisNote =
+      worstAxis && worstAxis.key !== 'kcal' && axisMissPct(worstAxis, _manualLocked) > tolerance
+        ? ` — главное: ${worstAxis.label} ${worstAxis.fact} из ${worstAxis.goal}${worstAxis.unit}`
+        : '';
     headline = within
       ? `День сошёлся: отклонение ${devPct}% (норма ≤${tolerance}%)`
       : `Отклонение дня ${devPct}% — выше нормы ≤${tolerance}%${axisNote}`;

@@ -940,7 +940,15 @@ export function closeRecipeDayToCanon(
         }
       }
       if (host && fd && gapP >= 3) {
-        const g = Math.max(10, Math.min(120, Math.round(((gapP / Math.max(0.01, fd.protein || 1)) * 100) / 10) * 10));
+        // FIX calibration (#5/аудит P1-3): цельный белок не подаётся «дегустационными» 20–30 г.
+        // Минимум порции — 40 г продукта (порошок — 10 г). Раньше пол 10 г создавал
+        // turkey_breast 20–30 г в основных приёмах (6 ячеек матрицы).
+        const _isPowderGap = /whey|casein|isolate/i.test(String(fd.id)) || Number(fd.protein) >= 60;
+        const _minGGap = _isPowderGap ? 10 : 40;
+        const g = Math.max(
+          _minGGap,
+          Math.min(120, Math.round(((gapP / Math.max(0.01, fd.protein || 1)) * 100) / 10) * 10),
+        );
         const why = fatTrim
           ? `Замена Б↔Ж: ${fd.name} ${g} г → «${String(host.label || host.type)}» + срез ${fatTrim.it.name} ${fatTrim.it.amount} → ${fatTrim.newA} г`
           : `Пол белка дня: ${fd.name} ${g} г → «${String(host.label || host.type)}»`;
@@ -5201,6 +5209,97 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
           }
         }
       }
+    }
+  }
+
+  // FIX calibration (§4.6-финал): перебор белка ПОСЛЕ всех доборов/тримов. Ранний трим
+  // (только `_pOverR <= 0.15`) пропускал день, который до последней мили был +21.7 %, а после
+  // доборов — +13.1 %: 27 г перебора сидели в не-ядровом твороге 150 г (w130/mass/6/recipes/s0).
+  // Режем не-ядровые белковые пункты до пола порции (цельный белок 40 г / порошок 5 г Б),
+  // только пока это не выводит ккал/Ж/У за канон дня и реально уменьшает перебор белка.
+  {
+    const _canonR = typeof _canonPct === 'number' ? _canonPct : PLANNER_CONVERGENCE_PCT;
+    const _axesR = (t: any) => ({
+      k: (Math.abs((t.kcal || 0) - (targets.kcal || 0)) / Math.max(1, targets.kcal || 1)) * 100,
+      f: (Math.abs((t.f || 0) - (targets.f || 0)) / Math.max(1, targets.f || 1)) * 100,
+      c: (Math.abs((t.c || 0) - (targets.c || 0)) / Math.max(1, targets.c || 1)) * 100,
+    });
+    const _overR = (t: any) => ((targets?.p || 0) > 0 ? Math.max(0, (t.p - targets.p) / targets.p) : 0);
+    const _cutDesc: string[] = [];
+    let _guardR = 0;
+    while (_overR(sumDayTotals(outMeals)) > 0.05 && _guardR++ < 8) {
+      const _t0 = sumDayTotals(outMeals);
+      const _excessP = _t0.p - (targets.p || 0);
+      const _a0 = _axesR(_t0);
+      let _best: { m: any; it: any; fd: any; cut: number; minA: number } | null = null;
+      for (const m of outMeals as any[]) {
+        const _mt = String((m as any).type || '');
+        if ((m as any)._insulinWindow || ['presleep', 'preworkout', 'intra', 'postworkout'].includes(_mt)) continue;
+        const _core = new Set<string>([
+          ...(((m as any).recipeAppliedData as any)?.ingredientIds || []),
+          ...(((m as any).recipeAppliedData2 as any)?.ingredientIds || []),
+        ]);
+        for (const it of (m.items || []) as any[]) {
+          if (!['protein', 'fast_protein', 'slow_protein'].includes(String(it.role))) continue;
+          if (it._fixedGrams || _core.has(it.id) || (Number(it.p) || 0) <= 1) continue;
+          const fd = FOOD_DB.find((f) => f.id === it.id);
+          if (!fd || !(Number(fd.protein) > 0)) continue;
+          const _isPowder = /whey|casein|isolate/i.test(String(it.id)) || Number(fd.protein) >= 60;
+          // Пол порции: цельный белок — 40 г продукта (не «дегустационные» 20–30 г),
+          // порошок — 5 г белка (10 г изолята).
+          const _minA = _isPowder
+            ? Math.max(5, Math.ceil(((5 / Math.max(1e-6, Number(fd.protein) || 1)) * 100) / 5) * 5)
+            : 40;
+          const _avail = (Number(it.amount) || 0) - _minA;
+          if (_avail < 5) continue;
+          const _cut = Math.min(
+            _avail,
+            Math.max(5, Math.floor(_excessP / (Math.max(1, Number(fd.protein)) / 100) / 5) * 5),
+          );
+          if (!_best || (Number(it.p) || 0) > (Number(_best.it.p) || 0)) {
+            _best = { m, it, fd, cut: _cut, minA: _minA };
+          }
+        }
+      }
+      if (!_best) break;
+      const _m = _best.m;
+      const _it = _best.it;
+      const _g0 = Number(_it.amount) || 0;
+      const _snap = (_m.items as any[]).map((x: any) => ({ ...x }));
+      const _applyCut = (g: number) => {
+        const _r = g / Math.max(1, _g0);
+        _it.amount = g;
+        _it.p = Math.round((_it.p || 0) * _r * 10) / 10;
+        _it.f = Math.round((_it.f || 0) * _r * 10) / 10;
+        _it.c = Math.round((_it.c || 0) * _r * 10) / 10;
+        _it.kcal = Math.round(4 * _it.p + 9 * _it.f + 4 * _it.c);
+        _it.fiber = Math.round((_it.fiber || 0) * _r * 10) / 10;
+        _m.totals = totalsAfterGramChange(_m);
+      };
+      let _accepted: number | null = null;
+      for (const _g of [_g0 - _best.cut, _g0 - Math.max(5, Math.floor(_best.cut / 2 / 5) * 5)]) {
+        if (_g < _best.minA || _g === _g0) continue;
+        _applyCut(_g);
+        const _t1 = sumDayTotals(outMeals);
+        const _a1 = _axesR(_t1);
+        const _axesOk = (['k', 'f', 'c'] as const).every((k) => _a1[k] <= Math.max(_canonR, _a0[k]) + 1e-9);
+        if (_axesOk && _overR(_t1) < _overR(_t0) - 1e-9) {
+          _accepted = _g;
+          break;
+        }
+        (_m.items as any[]).length = 0;
+        _snap.forEach((x: any) => (_m.items as any[]).push(x));
+        _m.totals = totalsAfterGramChange(_m);
+      }
+      if (_accepted === null) break;
+      _cutDesc.push(`${_best.fd.name} ${Math.round(_g0)} → ${Math.round(_accepted)} г`);
+    }
+    if (_cutDesc.length > 0) {
+      const _tFin = sumDayTotals(outMeals);
+      notes = [
+        ...notes,
+        `🔻 Белок дня: срез не-ядровых пунктов (${_cutDesc.join('; ')}) — факт ${Math.round(_tFin.p)} г при цели ${Math.round(targets.p || 0)} г (+${Math.round(_overR(_tFin) * 100)}%), канон по ккал/Ж/У держится`,
+      ];
     }
   }
 

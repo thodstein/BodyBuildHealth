@@ -8151,6 +8151,23 @@ function reconcilePeriPromises123(meals: Meal[], notes: string[]): void {
   }
 }
 
+/**
+ * FIX button-audit (#1): значения витаминов A/E/K в НОТАХ — по полному факту
+ * (`micros` + `vitamins_100g`, `sumMicrosForReport`). Решения подбора остаются на
+ * каноническом читателе (`sumMicros`), поэтому состав дня не меняется, а ноты
+ * («E 12 мг из 15») больше не противоречат карточке дня и отчёту покрытия.
+ */
+function reportMicroOfMeals(meals: any[], key: string): number {
+  return Number(
+    (
+      sumMicrosForReport(
+        (meals || []).flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
+        FOOD_DB as any,
+      ) as any
+    )?.[key] || 0,
+  );
+}
+
 export function buildDayPlan(input: MealPlanInput): DayPlanV2 {
   const plain = buildDayPlanCore({ ...(input as any), vegTopUp88: false } as unknown as MealPlanInput);
   if ((input as any).vegTopUp88 === false) return withLockedNote(plain, input);
@@ -19925,7 +19942,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         if (_swapped9 > 0) {
           const _uniq = [...new Set(_done)];
           notes.push(
-            `🌻 Витамин E: ${_swapped9} замен грамм-в-грамм (${_uniq.join(', ')}) — КБЖУ дня не изменились, E ${Math.round(_vitE9())} мг из ${Math.round(_eGoal9)} мг (цель держится планом, а не нотой)`,
+            `🌻 Витамин E: ${_swapped9} замен грамм-в-грамм (${_uniq.join(', ')}) — КБЖУ дня не изменились, E ${Math.round(reportMicroOfMeals(meals as any[], 'VitE'))} мг из ${Math.round(_eGoal9)} мг (цель держится планом, а не нотой)`,
           );
         }
       }
@@ -20954,7 +20971,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             if (_eIdx13 >= 0) {
               notes[_eIdx13] = String(notes[_eIdx13]).replace(
                 /E \d+ мг из \d+ мг/,
-                `E ${Math.round(_micro13('VitE'))} мг из ${Math.round(_eGoal13)} мг`,
+                `E ${Math.round(reportMicroOfMeals(meals as any[], 'VitE'))} мг из ${Math.round(_eGoal13)} мг`,
               );
             }
             const _pCa13 = Math.round((_ca13() / Math.max(1, _caGoal13)) * 100);
@@ -21900,7 +21917,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             if (_iA18 >= 0 && _aGoal18 > 0) {
               notes[_iA18] = String(notes[_iA18]).replace(
                 /A \d+% цели/,
-                `A ${Math.round((_micro18('VitA') / _aGoal18) * 100)}% цели`,
+                `A ${Math.round((reportMicroOfMeals(meals as any[], 'VitA') / _aGoal18) * 100)}% цели`,
               );
             }
             notes.push(
@@ -22586,8 +22603,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             const _caPctN20 = Math.round((_caN20 / Math.max(1, _caGoal20)) * 100);
             const _b12N20 = _microNow20('VitB12');
             const _b12GoalN20 = Math.max(0.1, _goal20('VitB12', 2.4));
-            const _aN20 = Math.round(_micro20('VitA'));
-            const _eN20 = Math.round(_micro20('VitE'));
+            const _aN20 = Math.round(reportMicroOfMeals(meals as any[], 'VitA'));
+            const _eN20 = Math.round(reportMicroOfMeals(meals as any[], 'VitE'));
             const _o3N20 = Math.round(_micro20('Omega3'));
             const _naN20 = Math.round(_micro20('Na'));
             const _set20 = (prefix: string, fn: (s: string) => string) => {
@@ -23773,7 +23790,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         if (_iA28 >= 0 && _aG28 > 0) {
           notes[_iA28] = String(notes[_iA28]).replace(
             /A \d+% цели/,
-            `A ${Math.round((_m28('VitA') / _aG28) * 100)}% цели`,
+            `A ${Math.round((reportMicroOfMeals(meals as any[], 'VitA') / _aG28) * 100)}% цели`,
           );
         }
       }
@@ -23936,18 +23953,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       if (_eAdd24 > 0) {
         const _i24 = notes.findIndex((n) => typeof n === 'string' && n.includes('Витамин E:'));
         if (_i24 >= 0) {
-          const _eN24 = Math.round(
-            Number(
-              (
-                sumMicros(
-                  (meals as any[]).flatMap((m: any) =>
-                    (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
-                  ),
-                  FOOD_DB as any,
-                ) as any
-              )?.VitE || 0,
-            ),
-          );
+          const _eN24 = Math.round(reportMicroOfMeals(meals as any[], 'VitE'));
           notes[_i24] = String(notes[_i24]).replace(/E \d+ мг из/, `E ${_eN24} мг из`);
         }
       }
@@ -23986,18 +23992,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         // Нота QG9 «N замен грамм-в-грамм (…) … E X мг из Y мг» написана раньше — переписываем
         // и счётчик замен, и список продуктов, и факт по витамину: нота не имеет права врать.
         const _i35 = notes.findIndex((n) => typeof n === 'string' && String(n).includes('Витамин E:'));
-        const _eN35 = Math.round(
-          Number(
-            (
-              sumMicros(
-                (meals as any[]).flatMap((m: any) =>
-                  (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
-                ),
-                FOOD_DB as any,
-              ) as any
-            )?.VitE || 0,
-          ),
-        );
+        const _eN35 = Math.round(reportMicroOfMeals(meals as any[], 'VitE'));
         if (_i35 >= 0) {
           const _uniq35 = Array.from(new Set(_e35.names.map(String)));
           notes[_i35] = String(notes[_i35])
@@ -26595,7 +26590,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       );
       const _r1 = (v: number) => Math.round(v * 10) / 10;
       const _pct = (v: number, goal: number) => Math.round((v / Math.max(1, goal)) * 100);
-      const _eMg37 = Number((_finalMicroTotals as any)?.['VitE'] || 0);
+      const _eMg37 = Number(reportMicroOfMeals(meals as any[], 'VitE'));
       const _eGoal37 = Number(_tg37.get('VitE') || 15);
       const _ca37 = Number((_finalMicroTotals as any)?.['Ca'] || 0);
       const _caGoal37 = Number(_tg37.get('Ca') || 1000);
@@ -28779,6 +28774,45 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // (§8.68/§8.72, последняя миля, §8.134). До этого `refreshItemSodium` вызывался
     // только в середине конвейера, и финальные порции оставляли `na` от прежних граммов.
     refreshItemSodium(meals as any[], totals);
+    // FIX button-audit (#1): итоговая витрина и ноты по A/E/K — по ПОЛНОМУ факту
+    // (`micros` + `vitamins_100g`), а решения подбора уже приняты на каноническом читателе.
+    // Без этого карточка дня показывала E 113 %, а нота рядом — «E 79 % — близко к дефициту».
+    let _reportCovFinal: ReturnType<typeof analyzeMicroCoverage> | null = null;
+    if (Array.isArray(_finalMicro.coverage) && _finalMicro.coverage.length > 0) {
+      try {
+        _reportCovFinal = analyzeMicroCoverage(
+          sumMicrosForReport(
+            meals.flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
+            FOOD_DB as any,
+          ),
+          input.sex || 'male',
+          input.weightKg,
+          input.cyclePhase as any,
+          !!input.isTrainingDay,
+          (input as any).calciumTargetOverride,
+          (input as any).sodiumTargetOverride,
+        );
+      } catch {
+        _reportCovFinal = null;
+      }
+    }
+    if (_reportCovFinal) {
+      const _reportByKey = new Map(_reportCovFinal.coverage.map((c: any) => [String(c.nutrient), c]));
+      for (let i = notes.length - 1; i >= 0; i--) {
+        const n = notes[i];
+        if (typeof n !== 'string') continue;
+        const m = n.match(/^(?:🟡|⚠)\s*(?:Дефицит\s+)?(VitA|VitE|VitK)\b/);
+        if (!m) continue;
+        const c: any = _reportByKey.get(m[1]);
+        if (!c || c.known === false) continue;
+        if (c.status !== 'deficit' && c.status !== 'low') {
+          notes.splice(i, 1); // факт дня норму закрыл — прежняя нота «дефицит» уже неверна
+          continue;
+        }
+        notes[i] =
+          `${c.status === 'deficit' ? '⚠' : '🟡'} ${c.nutrient}: ${c.actual}${c.unit}/${c.target}${c.unit} (${c.pct}%) — ${c.status === 'deficit' ? 'дефицит' : 'близко к дефициту'}`;
+      }
+    }
     // ─── Качество рациона одним числом (0–100) ───────────────────────────────
     // Сходимость ≤3% говорит, что граммы совпали; она молчит о том, съедобен ли план.
     // Здесь собираем «съедобность» из фактических тарелок: овощи, распределение жира,
@@ -28807,31 +28841,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           : undefined,
       mpsSummary,
       diversity: { uniqueFoods: _finalFoodIds.size, categories: _finalCategories },
-      microSummary: (() => {
-        // FIX button-audit (#1): витрина покрытия показывает ФАКТ (A/E/K из vitamins_100g),
-        // а quality-гейты движка продолжают судить по каноническому `_finalMicro` — состав
-        // дня от этого не меняется, исчезает ложный «0 %» по витаминам, которые есть в базе.
-        if (!Array.isArray(_finalMicro.coverage) || _finalMicro.coverage.length === 0) {
-          return { coverage: [], topDeficitNutrient: null as string | null };
-        }
-        try {
-          const _reportCov = analyzeMicroCoverage(
-            sumMicrosForReport(
-              meals.flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
-              FOOD_DB as any,
-            ),
-            input.sex || 'male',
-            input.weightKg,
-            input.cyclePhase as any,
-            !!input.isTrainingDay,
-            (input as any).calciumTargetOverride,
-            (input as any).sodiumTargetOverride,
-          );
-          return { coverage: _reportCov.coverage, topDeficitNutrient: _reportCov.topDeficitNutrient };
-        } catch {
-          return { coverage: _finalMicro.coverage, topDeficitNutrient: _finalMicro.topDeficitNutrient };
-        }
-      })(),
+      microSummary: _reportCovFinal
+        ? { coverage: _reportCovFinal.coverage, topDeficitNutrient: _reportCovFinal.topDeficitNutrient }
+        : { coverage: _finalMicro.coverage, topDeficitNutrient: _finalMicro.topDeficitNutrient },
       notes,
       withinTolerance: _dayDevPctP4 <= (__manualDay ? 2 : PLANNER_CONVERGENCE_PCT),
       canonPct: __manualDay ? 2 : PLANNER_CONVERGENCE_PCT,

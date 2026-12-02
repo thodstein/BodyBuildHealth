@@ -64,7 +64,13 @@ import { describe, it, expect } from 'vitest';
 import { buildDayPlan, type MealPlanInput, _rdaForForTest, _rdaTargetsForTest } from '../meal-plan-engine';
 import { buildDayTargets } from '../planner-day-targets';
 import { scoreDayQuality } from '../planner-quality-score';
-import { sumMicros, analyzeMicroCoverage, lowCountForScore, SUPPLEMENT_ADDRESSED } from '../planner-micro-coverage';
+import {
+  sumMicros,
+  sumMicrosForReport,
+  analyzeMicroCoverage,
+  lowCountForScore,
+  SUPPLEMENT_ADDRESSED,
+} from '../planner-micro-coverage';
 import { stapleFamilyOf, nutCatchupCap, quotaWeightScale } from '../food-availability';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
 import { getMicroFromFood } from '../planner-micro-reader';
@@ -84,20 +90,48 @@ const DAIRY_RE = /tvorog|kefir|milk|yogurt|cheese|skyr|curd/;
 
 type Day = { id: string; w: number; plan: any; meals: any[]; totF: number; totP: number };
 
-function buildOne(pr: Profile, mealsCount: number, isTrainingDay: boolean, dayOffset = 0, budget: 'low' | 'medium' | 'high' = 'medium'): Day | null {
+function buildOne(
+  pr: Profile,
+  mealsCount: number,
+  isTrainingDay: boolean,
+  dayOffset = 0,
+  budget: 'low' | 'medium' | 'high' = 'medium',
+): Day | null {
   const tgt: any = buildDayTargets({
-    weightKg: pr.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-    goal: 'maintenance', dietStyle: 'classic',
+    weightKg: pr.w,
+    presetGPerKg: 2.0,
+    fatFloorGPerKg: 0.8,
+    kbjuMode: 'auto',
+    goal: 'maintenance',
+    dietStyle: 'classic',
   } as any);
   const input = {
-    weightKg: pr.w, lbmKg: pr.lbm, bodyFatPct: pr.bf, sex: pr.sex,
-    goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-    mealsCount, isTrainingDay, trainStartMin: 18 * 60, trainDurationMin: 75,
-    allowIntraWorkout: true, budget, dayOffset, cyclePhase: 'none',
-    variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
+    weightKg: pr.w,
+    lbmKg: pr.lbm,
+    bodyFatPct: pr.bf,
+    sex: pr.sex,
+    goalKcal: tgt.kcal,
+    goalProteinG: tgt.protein,
+    goalFatG: tgt.fats,
+    goalCarbsG: tgt.carbs,
+    mealsCount,
+    isTrainingDay,
+    trainStartMin: 18 * 60,
+    trainDurationMin: 75,
+    allowIntraWorkout: true,
+    budget,
+    dayOffset,
+    cyclePhase: 'none',
+    variety: 'medium',
+    eveningLowCarb: false,
+    goal: 'maintenance',
   } as unknown as MealPlanInput;
   let plan: any;
-  try { plan = buildDayPlan(input); } catch { return null; }
+  try {
+    plan = buildDayPlan(input);
+  } catch {
+    return null;
+  }
   const meals = (plan.meals || []) as any[];
   if (!meals.length) return null;
   const totF = meals.reduce((s, m) => s + (m.totals?.f || 0), 0);
@@ -108,10 +142,12 @@ function buildOne(pr: Profile, mealsCount: number, isTrainingDay: boolean, dayOf
 /** 30 дней: 5 профилей × 3 режима приёмов × тренировка/отдых. */
 const DAYS: Day[] = (() => {
   const out: Day[] = [];
-  for (const pr of PROFILES) for (const mc of [4, 5, 6]) for (const tr of [true, false]) {
-    const d = buildOne(pr, mc, tr);
-    if (d) out.push(d);
-  }
+  for (const pr of PROFILES)
+    for (const mc of [4, 5, 6])
+      for (const tr of [true, false]) {
+        const d = buildOne(pr, mc, tr);
+        if (d) out.push(d);
+      }
   return out;
 })();
 
@@ -127,7 +163,14 @@ describe('пакет качества: жир не сваливается в о�
   });
 
   it('один жировой пункт не раздувается: средний максимум ≤ 21 г (было 23.9 г)', () => {
-    const maxItem = DAYS.map((d) => Math.max(0, ...items(d).filter(({ x }) => x.role === 'fat').map(({ x }) => x.f || 0)));
+    const maxItem = DAYS.map((d) =>
+      Math.max(
+        0,
+        ...items(d)
+          .filter(({ x }) => x.role === 'fat')
+          .map(({ x }) => x.f || 0),
+      ),
+    );
     const avg = maxItem.reduce((s, v) => s + v, 0) / maxItem.length;
     expect(avg).toBeLessThanOrEqual(21);
   });
@@ -135,53 +178,72 @@ describe('пакет качества: жир не сваливается в о�
 
 describe('пакет качества: порционная санитарность (QG1)', () => {
   it('пунктов ниже порога «это еда» ≤ 130 на 30 дней (было 155)', () => {
-    const small = DAYS.reduce((s, d) => s + items(d).filter(({ x }) => {
-      const min = MIN_G[String(x.role)];
-      return !!min && !x._fixedGrams && (x.amount || 0) > 0 && (x.amount || 0) < min;
-    }).length, 0);
+    const small = DAYS.reduce(
+      (s, d) =>
+        s +
+        items(d).filter(({ x }) => {
+          const min = MIN_G[String(x.role)];
+          return !!min && !x._fixedGrams && (x.amount || 0) > 0 && (x.amount || 0) < min;
+        }).length,
+      0,
+    );
     expect(small).toBeLessThanOrEqual(130);
   });
 
   it('срез крахмала не оставляет «15 г сухой овсянки»: нет carb_slow в диапазоне 15–29 г', () => {
     const bad: string[] = [];
-    for (const d of DAYS) for (const { x } of items(d)) {
-      if (x.role !== 'carb_slow' || x._fixedGrams) continue;
-      const g = x.amount || 0;
-      if (g >= 15 && g < 30) bad.push(`${d.id}:${x.id} ${g}г`);
-    }
+    for (const d of DAYS)
+      for (const { x } of items(d)) {
+        if (x.role !== 'carb_slow' || x._fixedGrams) continue;
+        const g = x.amount || 0;
+        if (g >= 15 && g < 30) bad.push(`${d.id}:${x.id} ${g}г`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
   it('приём из двух и более пунктов не опускается ниже 80 ккал', () => {
-    const bad = DAYS.filter((d) => d.meals.some((m) => String(m.type) !== 'intra'
-      && (m.items || []).length >= 2
-      && (m.items || []).reduce((s: number, x: any) => s + (x.kcal || 0), 0) < 80));
-    expect(bad.map((d) => d.id).slice(0, 5).join(', ')).toBe('');
+    const bad = DAYS.filter((d) =>
+      d.meals.some(
+        (m) =>
+          String(m.type) !== 'intra' &&
+          (m.items || []).length >= 2 &&
+          (m.items || []).reduce((s: number, x: any) => s + (x.kcal || 0), 0) < 80,
+      ),
+    );
+    expect(
+      bad
+        .map((d) => d.id)
+        .slice(0, 5)
+        .join(', '),
+    ).toBe('');
   });
 });
 
 describe('пакет качества: объём и белок (QG5/QG6)', () => {
   it('дней с овощами < 200 г ≤ 10 из 30 (было 12)', () => {
-    const veg = (d: Day) => items(d).reduce((s, { x }) => s + (x.role === 'veg' ? (x.amount || 0) : 0), 0);
+    const veg = (d: Day) => items(d).reduce((s, { x }) => s + (x.role === 'veg' ? x.amount || 0 : 0), 0);
     const bad = DAYS.filter((d) => veg(d) < 200).length;
     expect(bad).toBeLessThanOrEqual(10);
   });
 
   it('основных приёмов с белком < 20 г ≤ 12 (было 14)', () => {
-    const bad = DAYS.reduce((s, d) => s + d.meals
-      .filter((m) => MAIN.includes(String(m.type)) && (m.totals?.p || 0) < 20).length, 0);
+    const bad = DAYS.reduce(
+      (s, d) => s + d.meals.filter((m) => MAIN.includes(String(m.type)) && (m.totals?.p || 0) < 20).length,
+      0,
+    );
     // было 24 из 90 основных приёмов, стало 20
     expect(bad).toBeLessThanOrEqual(21);
   });
 
   it('цельный белок в основных приёмах не режется ниже 40 г', () => {
     const bad: string[] = [];
-    for (const d of DAYS) for (const { m, x } of items(d)) {
-      if (!MAIN.includes(String(m.type))) continue;
-      if (x.role !== 'protein' || x._fixedGrams || /whey|casein/.test(String(x.id))) continue;
-      const g = x.amount || 0;
-      if (g > 0 && g < 40) bad.push(`${d.id}:${m.type}:${x.id} ${g}г`);
-    }
+    for (const d of DAYS)
+      for (const { m, x } of items(d)) {
+        if (!MAIN.includes(String(m.type))) continue;
+        if (x.role !== 'protein' || x._fixedGrams || /whey|casein/.test(String(x.id))) continue;
+        const g = x.amount || 0;
+        if (g > 0 && g < 40) bad.push(`${d.id}:${m.type}:${x.id} ${g}г`);
+      }
     expect(bad.length).toBe(0);
   });
 });
@@ -202,16 +264,27 @@ describe('пакет качества: недельные квоты (QG7)', () 
       if (!day) continue;
       for (const { x } of items(day)) ids.push(String(x.id));
     }
-    expect(ids.some((i) => /^(salmon|mackerel|sardines|herring|red_fish|trout)/.test(i)), 'жирная рыба в неделе').toBe(true);
-    expect(ids.some((i) => /^(lentils|chickpeas|tofu)/.test(i)), 'бобовые в неделе').toBe(true);
+    expect(
+      ids.some((i) => /^(salmon|mackerel|sardines|herring|red_fish|trout)/.test(i)),
+      'жирная рыба в неделе',
+    ).toBe(true);
+    expect(
+      ids.some((i) => /^(lentils|chickpeas|tofu)/.test(i)),
+      'бобовые в неделе',
+    ).toBe(true);
   });
 });
 
 describe('пакет качества: соль в тарелке, а не в ноте (QG8)', () => {
-  const naOf = (d: Day) => Number((sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
-    FOOD_DB as any,
-  ) as any)?.Na || 0);
+  const naOf = (d: Day) =>
+    Number(
+      (
+        sumMicros(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ) as any
+      )?.Na || 0,
+    );
 
   it('натрий в коридоре 65–125% цели дня (было 41% в среднем)', () => {
     const pcts = DAYS.map((d) => {
@@ -231,7 +304,9 @@ describe('пакет качества: соль в тарелке, а не в н
   });
 
   it('нет ноты «добавьте соли» — соль уже в днях', () => {
-    const bad = DAYS.flatMap((d) => (d.plan.notes as string[]).filter((n) => typeof n === 'string' && /Добавьте ~[\d.,]+г соли/i.test(n)));
+    const bad = DAYS.flatMap((d) =>
+      (d.plan.notes as string[]).filter((n) => typeof n === 'string' && /Добавьте ~[\d.,]+г соли/i.test(n)),
+    );
     expect(bad.slice(0, 3).join(' | ')).toBe('');
   });
 
@@ -251,13 +326,15 @@ describe('QG33: «мусорный» жир не доезжает до фина�
   // пряные семена-специи, экзотические орехи-заменители. Урбеч (hazelnut_paste) здесь
   // СОЗНАТЕЛЬНО отсутствует: это молотый фундук (60 г жира, 17 углеводов, 9 клетчатки),
   // а не спред — раньше он попадал в список по слову «паста».
-  const JUNK_OIL = /^sauce_|^oil_(soybean|corn|palm|rice_bran|camelina|cedar|black_cumin|chili|truffle|mustard)|^seed_(poppy|fennel|anise|celery|nigella|cumin|coriander|cardamom|mustard_yellow)|^nut_(kukui|pili|baru)|basil_seeds|pesto|fat_cocoa_butter/;
+  const JUNK_OIL =
+    /^sauce_|^oil_(soybean|corn|palm|rice_bran|camelina|cedar|black_cumin|chili|truffle|mustard)|^seed_(poppy|fennel|anise|celery|nigella|cumin|coriander|cardamom|mustard_yellow)|^nut_(kukui|pili|baru)|basil_seeds|pesto|fat_cocoa_butter/;
 
   it('в 30 днях нет ни одного «мусорного» жира (было 3 дня)', () => {
     const hits: string[] = [];
-    for (const d of DAYS) for (const { x } of items(d)) {
-      if (JUNK_OIL.test(String(x.id))) hits.push(`${String(x.id)}`);
-    }
+    for (const d of DAYS)
+      for (const { x } of items(d)) {
+        if (JUNK_OIL.test(String(x.id))) hits.push(`${String(x.id)}`);
+      }
     expect(hits, `мусорный жир в тарелке: ${hits.join(', ')}`).toHaveLength(0);
   });
 
@@ -269,10 +346,17 @@ describe('QG33: «мусорный» жир не доезжает до фина�
 
 describe('пакет качества: витамин E и семейные квоты (QG9)', () => {
   const E_RDA = 15; // мг, RDA_BASE.VitE
-  const eMgOf = (d: Day) => Number((sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
-    FOOD_DB as any,
-  ) as any)?.VitE || 0);
+  const eMgOf = (d: Day) =>
+    Number(
+      // FIX (#1): факт витамина E — полным читателем (micros + vitamins_100g), иначе
+      // тест сверял бы ноту с устаревшим частичным значением.
+      (
+        sumMicrosForReport(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ) as any
+      )?.VitE || 0,
+    );
 
   it('витамин E: среднее ≥ 79% RDA, дней ниже 70% ≤ 6 (QG31; было 78% / 9 дней)', () => {
     const pcts = DAYS.map((d) => Math.round((eMgOf(d) / E_RDA) * 100));
@@ -298,8 +382,12 @@ describe('пакет качества: витамин E и семейные кв
     const hasOlive = items(d as Day).some(({ x }) => String(x.id) === 'olive_oil');
     expect(hasOlive, 'оливковое масло вытеснено целиком').toBe(true);
     const t: any = buildDayTargets({
-      weightKg: 80, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 80,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'auto',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const fat = Number((d as Day).plan.totals?.f) || 0;
     expect(Math.abs(fat - t.fats) / t.fats, `жир ${fat.toFixed(1)} при цели ${t.fats}`).toBeLessThanOrEqual(0.03);
@@ -329,7 +417,10 @@ describe('пакет качества: витамин E и семейные кв
       const note = (d.plan.notes as string[]).find((n) => typeof n === 'string' && n.includes('Витамин E'));
       if (!note) continue;
       const m = /E (\d+) мг из (\d+) мг/.exec(note);
-      if (!m) { bad.push(`${d.id}: нота без цифр`); continue; }
+      if (!m) {
+        bad.push(`${d.id}: нота без цифр`);
+        continue;
+      }
       const claimed = Number(m[1]);
       const actual = eMgOf(d);
       if (Math.abs(claimed - actual) > 2.5) bad.push(`${d.id}: нота ${claimed} мг, факт ${Math.round(actual)} мг`);
@@ -352,11 +443,17 @@ describe('пакет качества: витамин E и семейные кв
 describe('овощи и витамин A в тарелке (QG10)', () => {
   // RDA_BASE: VitA 900 мкг (муж), 700 мкг (жен).
   const RDA_A = { male: 900, female: 700 } as const;
-  const vitAOf = (d: Day) => Number((sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
-    FOOD_DB as any,
-  ) as any)?.VitA || 0);
-  const vegG = (d: Day) => items(d).reduce((s, { x }) => s + (x.role === 'veg' ? (x.amount || 0) : 0), 0);
+  const vitAOf = (d: Day) =>
+    Number(
+      // FIX (#1): витамин A — полным читателем, как и витрина дня.
+      (
+        sumMicrosForReport(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ) as any
+      )?.VitA || 0,
+    );
+  const vegG = (d: Day) => items(d).reduce((s, { x }) => s + (x.role === 'veg' ? x.amount || 0 : 0), 0);
 
   it('нет ни одного дня без овощей (было 8 из 72 конфигураций)', () => {
     const empty = DAYS.filter((d) => vegG(d) === 0).map((d) => d.id);
@@ -376,40 +473,46 @@ describe('овощи и витамин A в тарелке (QG10)', () => {
 
   it('овощной пол: дней с овощами < 200 г ≤ 3 из 30 (было 7)', () => {
     const bad = DAYS.filter((d) => vegG(d) < 200);
-    expect(bad.length, `дней с овощами < 200 г: ${bad.map((d) => `${d.id}:${vegG(d)}г`).join(' | ')}`).toBeLessThanOrEqual(3);
+    expect(
+      bad.length,
+      `дней с овощами < 200 г: ${bad.map((d) => `${d.id}:${vegG(d)}г`).join(' | ')}`,
+    ).toBeLessThanOrEqual(3);
   });
 
   it('овощем не становятся сок, фрукт или суп: «200 г морковного сока» — не овощ', () => {
     const bad: string[] = [];
-    for (const d of DAYS) for (const { x } of items(d)) {
-      if (x.role !== 'veg') continue;
-      const id = String(x.id);
-      if (/juice|smoothie|soup|borscht|pickled|sauerkraut/.test(id)) bad.push(`${d.id}:${id}`);
-      if (/^(fruit_|berry_|berries)/.test(id)) bad.push(`${d.id}:${id}`);
-    }
+    for (const d of DAYS)
+      for (const { x } of items(d)) {
+        if (x.role !== 'veg') continue;
+        const id = String(x.id);
+        if (/juice|smoothie|soup|borscht|pickled|sauerkraut/.test(id)) bad.push(`${d.id}:${id}`);
+        if (/^(fruit_|berry_|berries)/.test(id)) bad.push(`${d.id}:${id}`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
   it('овощ не съедает гарнир: carb_slow не ниже 30 г', () => {
     const bad: string[] = [];
-    for (const d of DAYS) for (const { x } of items(d)) {
-      if (x.role !== 'carb_slow' || x._fixedGrams) continue;
-      const g = x.amount || 0;
-      if (g > 0 && g < 30) bad.push(`${d.id}:${x.id} ${g}г`);
-    }
+    for (const d of DAYS)
+      for (const { x } of items(d)) {
+        if (x.role !== 'carb_slow' || x._fixedGrams) continue;
+        const g = x.amount || 0;
+        if (g > 0 && g < 30) bad.push(`${d.id}:${x.id} ${g}г`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
   it('витамин A взялся из овоща, а не из «концентрата»: плотность в коридоре 150–2000 мкг/100 г', () => {
     const bad: string[] = [];
-    for (const d of DAYS) for (const { x } of items(d)) {
-      if (x.role !== 'veg') continue;
-      const fd: any = FOOD_DB.find((f: any) => f.id === x.id);
-      const a = Number(fd?.micros?.VitA || 0);
-      // Ни один день не строит витамин A на соке/концентрате: овощ — не «морковный
-      // сок 9000 мкг/100 г» и не «сушёный шиповник 4200».
-      if (a > 2000) bad.push(`${d.id}:${x.id} ${a}мкг/100г`);
-    }
+    for (const d of DAYS)
+      for (const { x } of items(d)) {
+        if (x.role !== 'veg') continue;
+        const fd: any = FOOD_DB.find((f: any) => f.id === x.id);
+        const a = Number(fd?.micros?.VitA || 0);
+        // Ни один день не строит витамин A на соке/концентрате: овощ — не «морковный
+        // сок 9000 мкг/100 г» и не «сушёный шиповник 4200».
+        if (a > 2000) bad.push(`${d.id}:${x.id} ${a}мкг/100г`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 });
@@ -421,21 +524,38 @@ describe('порции: фрукт и орехи — еда, а не украш�
   // санитарность QG1 живёт внутри пакета, а на днях вне канона пакет
   // откатывается целиком, и «19 г малины» возвращается.
   const fruits = (d: Day) => items(d).filter(({ x }) => x.role === 'fruit' && !x._fixedGrams);
-  const nuts = (d: Day) => items(d).filter(({ x }) => x.role === 'fat' && !x._fixedGrams
-    && /^(cashew|almonds?|walnuts?|hazelnuts?|peanuts?|pistachios?|pecan|macadamia|brazil_nut|seed_|sunflower_seeds|pumpkin_seeds|sesame_seeds)/i.test(String(x.id)));
+  const nuts = (d: Day) =>
+    items(d).filter(
+      ({ x }) =>
+        x.role === 'fat' &&
+        !x._fixedGrams &&
+        /^(cashew|almonds?|walnuts?|hazelnuts?|peanuts?|pistachios?|pecan|macadamia|brazil_nut|seed_|sunflower_seeds|pumpkin_seeds|sesame_seeds)/i.test(
+          String(x.id),
+        ),
+    );
 
   it('фрукт меньше порции (80 г): пунктов ≤ 12 на 30 дней (было 53, затем 26)', () => {
-    const bad = DAYS.flatMap((d) => fruits(d).filter(({ x }) => (x.amount || 0) < 80).map(({ x }) => `${d.id}:${x.id} ${x.amount}г`));
+    const bad = DAYS.flatMap((d) =>
+      fruits(d)
+        .filter(({ x }) => (x.amount || 0) < 80)
+        .map(({ x }) => `${d.id}:${x.id} ${x.amount}г`),
+    );
     expect(bad.length, `фрукт мельче 80 г: ${bad.slice(0, 5).join(', ')}`).toBeLessThanOrEqual(12);
   });
 
   it('орехи/семена меньше 15 г: пунктов ≤ 18 на 30 дней (было 19)', () => {
-    const bad = DAYS.flatMap((d) => nuts(d).filter(({ x }) => (x.amount || 0) < 15).map(({ x }) => `${d.id}:${x.id} ${x.amount}г`));
+    const bad = DAYS.flatMap((d) =>
+      nuts(d)
+        .filter(({ x }) => (x.amount || 0) < 15)
+        .map(({ x }) => `${d.id}:${x.id} ${x.amount}г`),
+    );
     expect(bad.length, `орехов мельче 15 г: ${bad.slice(0, 5).join(', ')}`).toBeLessThanOrEqual(18);
   });
 
   it('ось «порции» в оценке качества: среднее ≥ 94 (было 85.7, затем 89)', () => {
-    const vals = DAYS.map((d) => scoreDayQuality(d.meals as any, { weightKg: d.w, microCoverage: { lowCount: 0, total: 16 } }).portions);
+    const vals = DAYS.map(
+      (d) => scoreDayQuality(d.meals as any, { weightKg: d.w, microCoverage: { lowCount: 0, total: 16 } }).portions,
+    );
     const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
     expect(avg, `средняя ось «порции»: ${avg.toFixed(1)}`).toBeGreaterThanOrEqual(94);
   });
@@ -454,9 +574,15 @@ describe('желток в тарелке: витамины яйца, а не «�
   // того же приёма, поэтому КБЖУ дня не растут (сходимость не хуже), а день не
   // имеет права стать хуже по оценке качества.
   const eggs = (d: Day) => items(d).filter(({ x }) => String(x.id) === 'egg_whole');
-  const b12 = (d: Day) => Number((sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-  ) as any)?.VitB12 || 0);
+  const b12 = (d: Day) =>
+    Number(
+      (
+        sumMicros(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ) as any
+      )?.VitB12 || 0,
+    );
   const B12_RDA = 2.4;
 
   it('яйцо целиком стоит в дне, а не только белок: дней ≥ 5 из 30 (было 0)', () => {
@@ -503,26 +629,36 @@ describe('кальций из рыбы, а не из ноты (QG13)', () => {
   // стать хуже по оценке качества, выехать из канона 3% или из коридора Na.
   const CA_RDA = 1000;
   const B12_RDA = 2.4;
-  const ca = (d: Day) => Number((sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-  ) as any)?.Ca || 0);
-  const b12 = (d: Day) => Number((sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-  ) as any)?.VitB12 || 0);
+  const ca = (d: Day) =>
+    Number(
+      (
+        sumMicros(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ) as any
+      )?.Ca || 0,
+    );
+  const b12 = (d: Day) =>
+    Number(
+      (
+        sumMicros(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ) as any
+      )?.VitB12 || 0,
+    );
   const sardines = (d: Day) => items(d).filter(({ x }) => String(x.id) === 'sardines');
-  const swapNotes = (d: Day) => (d.plan.notes as string[])
-    .filter((n) => typeof n === 'string' && n.startsWith('🐟 Кальций:'));
+  const swapNotes = (d: Day) =>
+    (d.plan.notes as string[]).filter((n) => typeof n === 'string' && n.startsWith('🐟 Кальций:'));
 
   it('Ca ниже 70% RDA: дней ≤ 3 из 30 (было 16)', () => {
-    const low = DAYS.filter((d) => ca(d) < CA_RDA * 0.7)
-      .map((d) => `${d.id}:${Math.round((ca(d) / CA_RDA) * 100)}%`);
+    const low = DAYS.filter((d) => ca(d) < CA_RDA * 0.7).map((d) => `${d.id}:${Math.round((ca(d) / CA_RDA) * 100)}%`);
     expect(low.length, `Ca ниже 70%: ${low.join(', ')}`).toBeLessThanOrEqual(3);
   });
 
   it('Ca в среднем ≥ 85% RDA (было 73%)', () => {
     const avg = DAYS.reduce((s, d) => s + ca(d), 0) / DAYS.length;
-    expect(Math.round((avg / CA_RDA) * 100), `средний Ca: ${Math.round(avg)} мг`)
-      .toBeGreaterThanOrEqual(85);
+    expect(Math.round((avg / CA_RDA) * 100), `средний Ca: ${Math.round(avg)} мг`).toBeGreaterThanOrEqual(85);
   });
 
   it('кальций закрывает рыба: дни с сардинами ≥ 12 из 30 (было 0)', () => {
@@ -550,22 +686,40 @@ describe('кальций из рыбы, а не из ноты (QG13)', () => {
 
   it('B12 растёт вместе с кальцием: среднее ≥ 150% RDA (было 63%)', () => {
     const avg = DAYS.reduce((s, d) => s + b12(d), 0) / DAYS.length;
-    expect(Math.round((avg / B12_RDA) * 100), `средний B12: ${avg.toFixed(1)} мкг`)
-      .toBeGreaterThanOrEqual(150);
+    expect(Math.round((avg / B12_RDA) * 100), `средний B12: ${avg.toFixed(1)} мкг`).toBeGreaterThanOrEqual(150);
   });
 
   it('ручной режим не трогаем: в ручных днях обмена нет', () => {
     const tgt: any = buildDayTargets({
-      weightKg: 90, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'manual',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 90,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'manual',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const manual = buildDayPlan({
-      weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-      goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-      mealsCount: 4, isTrainingDay: true, trainStartMin: 18 * 60, trainDurationMin: 75,
-      allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-      variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-      manualTargetsLocked: true, kbjuMode: 'manual',
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: 4,
+      isTrainingDay: true,
+      trainStartMin: 18 * 60,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      kbjuMode: 'manual',
     } as unknown as MealPlanInput);
     const notes = ((manual.notes || []) as string[]).filter((n) => n.startsWith('🐟 Кальций:'));
     expect(notes.join(' | ')).toBe('');
@@ -584,8 +738,8 @@ describe('белок в каждом основном приёме (QG14)', () =
   const pOf = (m: any) => Number(m?.totals?.p) || 0;
   const minMain = (d: Day) => Math.min(...mains(d).map(pOf));
   const axis = (d: Day) => Math.max(0, Math.min(100, (minMain(d) / d.w / 0.3) * 100));
-  const moveNotes = (d: Day) => (d.plan.notes as string[])
-    .filter((n) => typeof n === 'string' && n.startsWith('🥩 Белок по приёмам:'));
+  const moveNotes = (d: Day) =>
+    (d.plan.notes as string[]).filter((n) => typeof n === 'string' && n.startsWith('🥩 Белок по приёмам:'));
 
   it('ось «белок основного приёма» в среднем ≥ 82 (было 80.4)', () => {
     const avg = DAYS.reduce((s, d) => s + axis(d), 0) / DAYS.length;
@@ -623,16 +777,35 @@ describe('белок в каждом основном приёме (QG14)', () =
 
   it('ручной режим не трогаем: в ручном дне перекладки нет', () => {
     const tgt: any = buildDayTargets({
-      weightKg: 90, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'manual',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 90,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'manual',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const manual = buildDayPlan({
-      weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-      goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-      mealsCount: 4, isTrainingDay: true, trainStartMin: 18 * 60, trainDurationMin: 75,
-      allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-      variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-      manualTargetsLocked: true, kbjuMode: 'manual',
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: 4,
+      isTrainingDay: true,
+      trainStartMin: 18 * 60,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      kbjuMode: 'manual',
     } as unknown as MealPlanInput);
     const notes = ((manual.notes || []) as string[]).filter((n) => n.startsWith('🥩 Белок по приёмам:'));
     expect(notes.join(' | ')).toBe('');
@@ -652,8 +825,8 @@ describe('жир не сваливается в один основной при
   const shareOf = (d: Day, m: any) => (d.totF > 0 ? fatOf(m) / d.totF : 0);
   const maxShare = (d: Day) => Math.max(...mains(d).map((m: any) => shareOf(d, m)));
   const axis = (d: Day) => Math.max(0, Math.min(100, 100 - Math.max(0, maxShare(d) - 0.35) * (100 / 0.15)));
-  const moveNotes = (d: Day) => (d.plan.notes as string[])
-    .filter((n) => typeof n === 'string' && n.startsWith('🧈 Жир по приёмам:'));
+  const moveNotes = (d: Day) =>
+    (d.plan.notes as string[]).filter((n) => typeof n === 'string' && n.startsWith('🧈 Жир по приёмам:'));
   const noteDays = DAYS.filter((d) => moveNotes(d).length > 0);
 
   it('ось «жир в одном приёме» в среднем ≥ 90 (было 81.4)', () => {
@@ -704,16 +877,35 @@ describe('жир не сваливается в один основной при
 
   it('ручной режим не трогаем: в ручном дне переносов нет', () => {
     const tgt: any = buildDayTargets({
-      weightKg: 90, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'manual',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 90,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'manual',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const manual = buildDayPlan({
-      weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-      goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-      mealsCount: 4, isTrainingDay: true, trainStartMin: 18 * 60, trainDurationMin: 75,
-      allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-      variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-      manualTargetsLocked: true, kbjuMode: 'manual',
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: 4,
+      isTrainingDay: true,
+      trainStartMin: 18 * 60,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      kbjuMode: 'manual',
     } as unknown as MealPlanInput);
     const notes = ((manual.notes || []) as string[]).filter((n) => n.startsWith('🧈 Жир по приёмам:'));
     expect(notes.join(' | ')).toBe('');
@@ -742,12 +934,19 @@ describe('перенос жира не теряет граммы и возвра
   const dayPlateF = (d: Day) => d.meals.reduce((s: number, m: any) => s + plateF(m), 0);
   const maxShare = (d: Day) => Math.max(...mains(d).map((m: any) => (Number(m.totals?.f) || 0) / Math.max(1, d.totF)));
   const axis = (d: Day) => Math.max(0, Math.min(100, 100 - Math.max(0, maxShare(d) - 0.35) * (100 / 0.15)));
-  const goalF = (d: Day) => Number(buildDayTargets({
-    weightKg: d.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-    goal: 'maintenance', dietStyle: 'classic',
-  } as any).fats);
-  const moveNotes = (d: Day) => (d.plan.notes as string[])
-    .filter((n) => typeof n === 'string' && n.startsWith('🧈 Жир по приёмам:'));
+  const goalF = (d: Day) =>
+    Number(
+      buildDayTargets({
+        weightKg: d.w,
+        presetGPerKg: 2.0,
+        fatFloorGPerKg: 0.8,
+        kbjuMode: 'auto',
+        goal: 'maintenance',
+        dietStyle: 'classic',
+      } as any).fats,
+    );
+  const moveNotes = (d: Day) =>
+    (d.plan.notes as string[]).filter((n) => typeof n === 'string' && n.startsWith('🧈 Жир по приёмам:'));
 
   it('итоги приёма = сумма его пунктов (раньше 2 приёма из 30 «считали» снятую еду)', () => {
     // 14–15 г жира и 126–135 ккал расхождения — это ровно тарелка гхи, которую
@@ -767,9 +966,7 @@ describe('перенос жира не теряет граммы и возвра
   });
 
   it('жир в тарелке = жир дня по отчёту (расхождений 0 из 30)', () => {
-    const bad = DAYS
-      .map((d) => ({ id: d.id, d: Math.abs(dayPlateF(d) - d.totF) }))
-      .filter((x) => x.d > 0.6);
+    const bad = DAYS.map((d) => ({ id: d.id, d: Math.abs(dayPlateF(d) - d.totF) })).filter((x) => x.d > 0.6);
     expect(bad.map((x) => `${x.id}:${Math.round(x.d * 10) / 10}`).join(', ')).toBe('');
   });
 
@@ -796,7 +993,7 @@ describe('перенос жира не теряет граммы и возвра
   });
 
   it('ни один день не остался с приёмом > 40% жира дня (было 2 дня по 47%)', () => {
-    const bad = DAYS.filter((d) => maxShare(d) > 0.40).map((d) => `${d.id}:${Math.round(maxShare(d) * 100)}%`);
+    const bad = DAYS.filter((d) => maxShare(d) > 0.4).map((d) => `${d.id}:${Math.round(maxShare(d) * 100)}%`);
     expect(bad.join(', ')).toBe('');
   });
 
@@ -834,8 +1031,14 @@ describe('перенос жира не теряет граммы и возвра
     const bad: string[] = [];
     for (const d of DAYS) {
       for (const n of moveNotes(d)) {
-        const minus = [...n.matchAll(/−(\d+(?:[.,]\d+)?) г/g)].reduce((s, m) => s + Number(String(m[1]).replace(',', '.')), 0);
-        const plus = [...n.matchAll(/\+(\d+(?:[.,]\d+)?) г/g)].reduce((s, m) => s + Number(String(m[1]).replace(',', '.')), 0);
+        const minus = [...n.matchAll(/−(\d+(?:[.,]\d+)?) г/g)].reduce(
+          (s, m) => s + Number(String(m[1]).replace(',', '.')),
+          0,
+        );
+        const plus = [...n.matchAll(/\+(\d+(?:[.,]\d+)?) г/g)].reduce(
+          (s, m) => s + Number(String(m[1]).replace(',', '.')),
+          0,
+        );
         if (Math.abs(minus - plus) > 0.01) bad.push(`${d.id}: −${minus} ≠ +${plus}`);
       }
     }
@@ -845,8 +1048,12 @@ describe('перенос жира не теряет граммы и возвра
   it('канон не хуже: дней в допуске 3% ≥ 25 из 30', () => {
     const canon = DAYS.filter((d) => {
       const t: any = buildDayTargets({
-        weightKg: d.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-        goal: 'maintenance', dietStyle: 'classic',
+        weightKg: d.w,
+        presetGPerKg: 2.0,
+        fatFloorGPerKg: 0.8,
+        kbjuMode: 'auto',
+        goal: 'maintenance',
+        dietStyle: 'classic',
       } as any);
       const dev = Math.max(
         Math.abs((d.plan.totals?.kcal || 0) - t.kcal) / t.kcal,
@@ -871,18 +1078,28 @@ describe('масло — порцией, а не «5 г в тарелке» (QG1
   // Замер QG17: ось «порции» 90.2 → 90.9, мелких масляных пунктов 10 → 0,
   // жир в тарелках по 30 дням — 0.00 г разницы, дней хуже 0 (5 дней выросли).
   const OIL_RE = /(oil|ghee|mct)/;
-  const oilGrams = (d: Day) => items(d)
-    .filter(({ x }) => OIL_RE.test(String((x as any).id)) && (Number((x as any).amount) || 0) > 0)
-    .map(({ m, x }) => ({ label: `${d.id}/${String(m.type)}: ${String((x as any).id)} ${Math.round(Number((x as any).amount))} г`, g: Math.round(Number((x as any).amount)) }));
+  const oilGrams = (d: Day) =>
+    items(d)
+      .filter(({ x }) => OIL_RE.test(String((x as any).id)) && (Number((x as any).amount) || 0) > 0)
+      .map(({ m, x }) => ({
+        label: `${d.id}/${String(m.type)}: ${String((x as any).id)} ${Math.round(Number((x as any).amount))} г`,
+        g: Math.round(Number((x as any).amount)),
+      }));
   // Контракт §8.28 (решение владельца): 5 г масла — легальная ОСТАТОЧНАЯ порция.
   // Порог «это еда» 7 г требует +2 г жира (2.9% при цели 70 г) — ровно канон 3%, поэтому
   // 5 г, закрывающие ровно жировой остаток дня (45 ккал), поднимать некуда: любая замена
   // цельным продуктом тащит его белок и углеводы (замер: чиа 30 → 45 г даёт +2.5% белка).
   // Мелким считается 1–4 г: там масло уже не «порция», а след округления.
-  const tinyOils = (d: Day) => oilGrams(d).filter((o) => o.g < 5).map((o) => o.label);
-  const residualOils = (d: Day) => oilGrams(d).filter((o) => o.g === 5).map((o) => o.label);
-  const oilNotes = (d: Day) => (d.plan.notes as string[])
-    .filter((n) => typeof n === 'string' && n.startsWith('🧴 Масло порцией:'));
+  const tinyOils = (d: Day) =>
+    oilGrams(d)
+      .filter((o) => o.g < 5)
+      .map((o) => o.label);
+  const residualOils = (d: Day) =>
+    oilGrams(d)
+      .filter((o) => o.g === 5)
+      .map((o) => o.label);
+  const oilNotes = (d: Day) =>
+    (d.plan.notes as string[]).filter((n) => typeof n === 'string' && n.startsWith('🧴 Масло порцией:'));
   const noteDays = DAYS.filter((d) => oilNotes(d).length > 0);
 
   it('ни одного масляного пункта 1–4 г в тарелках (5 г — остаток дня, легален)', () => {
@@ -895,8 +1112,8 @@ describe('масло — порцией, а не «5 г в тарелке» (QG1
   it('5-граммовое масло стоит только в дне, где жир сошёлся (≤3%)', () => {
     const cfg: Array<[Profile, number, boolean, number, 'low' | 'medium' | 'high']> = [
       [PROFILES[1], 4, false, 1, 'medium'], // S2/4/отд/medium/d1
-      [PROFILES[2], 3, false, 0, 'low'],    // M1/3/отд/low/d0
-      [PROFILES[2], 5, false, 1, 'low'],    // M1/5/отд/low/d1
+      [PROFILES[2], 3, false, 0, 'low'], // M1/3/отд/low/d0
+      [PROFILES[2], 5, false, 1, 'low'], // M1/5/отд/low/d1
     ];
     const rows = cfg.map(([pr, mc, tr, off, budget]) => buildOne(pr, mc, tr, off, budget)).filter(Boolean) as Day[];
     const tiny = rows.flatMap(tinyOils);
@@ -905,19 +1122,31 @@ describe('масло — порцией, а не «5 г в тарелке» (QG1
     expect(tinyDays.length, 'дней с 5-граммовкой в контрольной тройке').toBeGreaterThan(0);
     const bad = rows.map((d) => {
       const t: any = buildDayTargets({
-        weightKg: d.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-        goal: 'maintenance', dietStyle: 'classic',
+        weightKg: d.w,
+        presetGPerKg: 2.0,
+        fatFloorGPerKg: 0.8,
+        kbjuMode: 'auto',
+        goal: 'maintenance',
+        dietStyle: 'classic',
       } as any);
       const fat = Number(d.plan.totals?.f) || 0;
       const dev = Math.abs(fat - t.fats) / Math.max(1, t.fats);
-      return { id: d.id, fat: +fat.toFixed(1), goal: +Number(t.fats).toFixed(1), dev: +dev.toFixed(4), oils: residualOils(d) };
+      return {
+        id: d.id,
+        fat: +fat.toFixed(1),
+        goal: +Number(t.fats).toFixed(1),
+        dev: +dev.toFixed(4),
+        oils: residualOils(d),
+      };
     });
     const off = bad.filter((r) => r.oils.length > 0 && r.dev > 0.03);
     expect(off.map((r) => `${r.id}: жир ${r.fat}/${r.goal} (${(r.dev * 100).toFixed(1)}%)`).join(' | ')).toBe('');
   });
 
   it('ось «порции» в среднем ≥ 90.5 (было 90.2)', () => {
-    const vals = DAYS.map((d) => scoreDayQuality(d.meals as any, { weightKg: d.w, microCoverage: { lowCount: 0, total: 16 } }).portions);
+    const vals = DAYS.map(
+      (d) => scoreDayQuality(d.meals as any, { weightKg: d.w, microCoverage: { lowCount: 0, total: 16 } }).portions,
+    );
     const avg = vals.reduce((s, v) => s + v, 0) / vals.length;
     expect(Math.round(avg * 10) / 10).toBeGreaterThanOrEqual(90.5);
   });
@@ -945,7 +1174,10 @@ describe('масло — порцией, а не «5 г в тарелке» (QG1
 
   it('жир в тарелках = жир дня по отчёту и после QG17 (расхождений 0)', () => {
     const bad = DAYS.map((d) => {
-      const plate = d.meals.reduce((s, m) => s + (m.items || []).reduce((a: number, x: any) => a + (Number(x.f) || 0), 0), 0);
+      const plate = d.meals.reduce(
+        (s, m) => s + (m.items || []).reduce((a: number, x: any) => a + (Number(x.f) || 0), 0),
+        0,
+      );
       return { id: d.id, d: Math.abs(plate - d.totF) };
     }).filter((x) => x.d > 0.6);
     expect(bad.map((x) => `${x.id}:${Math.round(x.d * 10) / 10}`).join(', ')).toBe('');
@@ -973,26 +1205,50 @@ describe('масло — порцией, а не «5 г в тарелке» (QG1
       if (!qg15) continue;
       const mm = qg15.match(/максимум жира в основном приёме (\d+)%/) || qg15.match(/снижена с (\d+)% до (\d+)%/);
       const claimed = Number(mm ? (mm.length > 2 ? mm[2] : mm[1]) : NaN);
-      const fact = Math.round(Math.max(...d.meals
-        .filter((m: any) => MAIN5.includes(String(m.type)))
-        .map((m: any) => (Number(m.totals?.f) || 0) / Math.max(1, d.totF))) * 100);
-      if (!Number.isFinite(claimed) || Math.abs(claimed - fact) > 1) bad.push(`${d.id}: нота ${claimed}%, факт ${fact}%`);
+      const fact = Math.round(
+        Math.max(
+          ...d.meals
+            .filter((m: any) => MAIN5.includes(String(m.type)))
+            .map((m: any) => (Number(m.totals?.f) || 0) / Math.max(1, d.totF)),
+        ) * 100,
+      );
+      if (!Number.isFinite(claimed) || Math.abs(claimed - fact) > 1)
+        bad.push(`${d.id}: нота ${claimed}%, факт ${fact}%`);
     }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
   it('ручной режим не трогаем: в ручном дне правок масла нет', () => {
     const tgt: any = buildDayTargets({
-      weightKg: 90, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'manual',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 90,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'manual',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const manual = buildDayPlan({
-      weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-      goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-      mealsCount: 4, isTrainingDay: true, trainStartMin: 18 * 60, trainDurationMin: 75,
-      allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-      variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-      manualTargetsLocked: true, kbjuMode: 'manual',
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: 4,
+      isTrainingDay: true,
+      trainStartMin: 18 * 60,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      kbjuMode: 'manual',
     } as unknown as MealPlanInput);
     const notes = ((manual.notes || []) as string[]).filter((n) => n.startsWith('🧴 Масло порцией:'));
     expect(notes.join(' | ')).toBe('');
@@ -1012,18 +1268,23 @@ describe('кальций молочкой, а не «просто так» (QG18
   // белка/жира/углеводов считается по ПЕРЕЛЁТУ над целями дня, поэтому КБЖУ дня остаются
   // в цели, канон 3% не растёт, а оценка дня не падает.
   const CA_RDA = 1000;
-  const ca = (d: Day) => Number((sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-  ) as any)?.Ca || 0);
+  const ca = (d: Day) =>
+    Number(
+      (
+        sumMicros(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ) as any
+      )?.Ca || 0,
+    );
   const dairyItems = (d: Day) => items(d).filter(({ x }) => DAIRY_RE.test(String(x.id)));
-  const dairyNotes = (d: Day) => (d.plan.notes as string[] || [])
-    .filter((n) => typeof n === 'string' && n.startsWith('🥛 Кальций молочкой:'));
+  const dairyNotes = (d: Day) =>
+    ((d.plan.notes as string[]) || []).filter((n) => typeof n === 'string' && n.startsWith('🥛 Кальций молочкой:'));
   /** Дни, которые стадия обязана была закрыть (замер до неё). */
   const TARGET_IDS = ['S1/4/тр', 'S1/4/отд', 'M2/4/отд'];
 
   it('ни одного дня с Ca < 70% RDA (было 3: 61%, 67%, 59%)', () => {
-    const low = DAYS.filter((d) => ca(d) < CA_RDA * 0.7)
-      .map((d) => `${d.id}:${Math.round((ca(d) / CA_RDA) * 100)}%`);
+    const low = DAYS.filter((d) => ca(d) < CA_RDA * 0.7).map((d) => `${d.id}:${Math.round((ca(d) / CA_RDA) * 100)}%`);
     expect(low.join(', ')).toBe('');
   });
 
@@ -1034,17 +1295,19 @@ describe('кальций молочкой, а не «просто так» (QG18
     // и добавлять туда ещё и молочку значит двигать КБЖУ без причины. Сила гарда сохранена:
     // адрес обязателен, порция обязательна, Ca ≥70% обязателен.
     const CA_FISH = /sardine|sardines|salmon|mackerel|herring|sprat|tuna/i;
-    const fishCa = (d: Day) => items(d)
-      .filter(({ x }) => CA_FISH.test(String(x.id)) && (Number(x.amount) || 0) >= 40);
-    const fishCaNote = (d: Day) => (d.plan.notes as string[] || [])
-      .some((n) => typeof n === 'string' && n.startsWith('🐟 Кальций:'));
+    const fishCa = (d: Day) => items(d).filter(({ x }) => CA_FISH.test(String(x.id)) && (Number(x.amount) || 0) >= 40);
+    const fishCaNote = (d: Day) =>
+      ((d.plan.notes as string[]) || []).some((n) => typeof n === 'string' && n.startsWith('🐟 Кальций:'));
     const bad: string[] = [];
     for (const d of DAYS.filter((x) => TARGET_IDS.includes(x.id))) {
       const dairy = dairyItems(d);
       const g = dairy.reduce((s, { x }) => s + (Number(x.amount) || 0), 0);
       const hasDairy = dairy.length > 0 && g >= 100;
       const hasFish = fishCa(d).length > 0 && fishCaNote(d);
-      if (!hasDairy && !hasFish) { bad.push(`${d.id}: нет адреса Ca (ни молочки, ни рыбы)`); continue; }
+      if (!hasDairy && !hasFish) {
+        bad.push(`${d.id}: нет адреса Ca (ни молочки, ни рыбы)`);
+        continue;
+      }
       if (ca(d) < CA_RDA * 0.7) bad.push(`${d.id}: Ca ${Math.round((ca(d) / CA_RDA) * 100)}%`);
     }
     expect(bad.join(' | ')).toBe('');
@@ -1053,8 +1316,7 @@ describe('кальций молочкой, а не «просто так» (QG18
   it('дни, где кальций уже был в норме, стадия не трогает', () => {
     // 27 из 30 дней в норме — молочку туда не добавляем: правка «на всякий случай»
     // двигает КБЖУ без причины.
-    const bad = DAYS.filter((d) => !TARGET_IDS.includes(d.id) && dairyNotes(d).length > 0)
-      .map((d) => d.id);
+    const bad = DAYS.filter((d) => !TARGET_IDS.includes(d.id) && dairyNotes(d).length > 0).map((d) => d.id);
     expect(bad.join(', ')).toBe('');
   });
 
@@ -1090,9 +1352,14 @@ describe('кальций молочкой, а не «просто так» (QG18
   it('Na остаётся в коридоре ≤125% цели (кефир/молоко солёные)', () => {
     const bad: string[] = [];
     for (const d of DAYS.filter((x) => dairyNotes(x).length > 0)) {
-      const na = Number((sumMicros(
-        items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-      ) as any)?.Na || 0);
+      const na = Number(
+        (
+          sumMicros(
+            items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+            FOOD_DB as any,
+          ) as any
+        )?.Na || 0,
+      );
       const goal = d.plan.isTrainingDay ? 3000 : 2300;
       if (na > goal * 1.25) bad.push(`${d.id}: Na ${Math.round(na)} мг`);
     }
@@ -1101,16 +1368,20 @@ describe('кальций молочкой, а не «просто так» (QG18
 
   it('нота не врёт: названный Ca = факт по тарелке (±2 мг и % цели)', () => {
     const bad: string[] = [];
-    for (const d of DAYS) for (const n of dairyNotes(d)) {
-      const mm = n.match(/Ca (\d+) → (\d+) мг \((\d+)% цели\)/);
-      if (!mm) { bad.push(`${d.id}: формат ноты`); continue; }
-      const after = Number(mm[2]);
-      const pct = Number(mm[3]);
-      const fact = Math.round(ca(d));
-      const factPct = Math.round((fact / CA_RDA) * 100);
-      if (Math.abs(after - fact) > 2) bad.push(`${d.id}: нота ${after} мг, факт ${fact} мг`);
-      if (Math.abs(pct - factPct) > 1) bad.push(`${d.id}: нота ${pct}%, факт ${factPct}%`);
-    }
+    for (const d of DAYS)
+      for (const n of dairyNotes(d)) {
+        const mm = n.match(/Ca (\d+) → (\d+) мг \((\d+)% цели\)/);
+        if (!mm) {
+          bad.push(`${d.id}: формат ноты`);
+          continue;
+        }
+        const after = Number(mm[2]);
+        const pct = Number(mm[3]);
+        const fact = Math.round(ca(d));
+        const factPct = Math.round((fact / CA_RDA) * 100);
+        if (Math.abs(after - fact) > 2) bad.push(`${d.id}: нота ${after} мг, факт ${fact} мг`);
+        if (Math.abs(pct - factPct) > 1) bad.push(`${d.id}: нота ${pct}%, факт ${factPct}%`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
@@ -1123,7 +1394,7 @@ describe('кальций молочкой, а не «просто так» (QG18
     const bad: string[] = [];
     for (const d of DAYS.filter((x) => dairyNotes(x).length > 0)) {
       for (const { m } of items(d)) {
-        for (const it of (m.items || [])) {
+        for (const it of m.items || []) {
           if (String(it.id) === 'kefir' || String(it.id) === 'milk') continue;
           if ((Number(it.amount) || 0) <= 0) bad.push(`${d.id}: ${it.id} ${it.amount} г`);
         }
@@ -1134,16 +1405,35 @@ describe('кальций молочкой, а не «просто так» (QG18
 
   it('ручной режим не трогаем: в ручном дне молочки от стадии нет', () => {
     const tgt: any = buildDayTargets({
-      weightKg: 90, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'manual',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 90,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'manual',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const manual = buildDayPlan({
-      weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-      goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-      mealsCount: 4, isTrainingDay: false, trainStartMin: 18 * 60, trainDurationMin: 75,
-      allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-      variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-      manualTargetsLocked: true, kbjuMode: 'manual',
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: 4,
+      isTrainingDay: false,
+      trainStartMin: 18 * 60,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      kbjuMode: 'manual',
     } as unknown as MealPlanInput);
     const notes = ((manual.notes || []) as string[]).filter((n) => n.startsWith('🥛 Кальций молочкой:'));
     expect(notes.join(' | ')).toBe('');
@@ -1167,22 +1457,27 @@ describe('витамин D рыбой вместо постного мяса (QG
   const FISH19 = /^(fish_snapper_red|trout)$/;
   const WINDOWS19 = ['preworkout', 'postworkout', 'intra', 'presleep'];
   const sexOf = (d: Day) => PROFILES.find((p) => d.id.startsWith(p.id))?.sex || 'male';
-  const microsOf = (d: Day) => sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-  ) as any;
-  const covOf = (d: Day) => analyzeMicroCoverage(
-    microsOf(d), sexOf(d) as any, d.w, 'none' as any, !!d.plan.isTrainingDay,
-  ).coverage as any[];
+  const microsOf = (d: Day) =>
+    sumMicros(
+      items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+      FOOD_DB as any,
+    ) as any;
+  const covOf = (d: Day) =>
+    analyzeMicroCoverage(microsOf(d), sexOf(d) as any, d.w, 'none' as any, !!d.plan.isTrainingDay).coverage as any[];
   const pctOf = (d: Day, nutrient: string) => Number(covOf(d).find((c) => c.nutrient === nutrient)?.pct || 0);
   const lowCountOf = (d: Day) => covOf(d).filter((c) => (c.pct || 0) < 70).length;
-  const dNotes = (d: Day) => ((d.plan.notes || []) as string[])
-    .filter((n) => typeof n === 'string' && n.startsWith('🐠 Витамин D:'));
+  const dNotes = (d: Day) =>
+    ((d.plan.notes || []) as string[]).filter((n) => typeof n === 'string' && n.startsWith('🐠 Витамин D:'));
   const noted = DAYS.filter((d) => dNotes(d).length > 0);
   const fishIn = (d: Day) => items(d).filter(({ x }) => FISH19.test(String(x.id)));
   const devOf = (d: Day) => {
     const t: any = buildDayTargets({
-      weightKg: d.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: d.w,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'auto',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const tot = (d.plan.totals || {}) as any;
     return Math.max(
@@ -1194,8 +1489,7 @@ describe('витамин D рыбой вместо постного мяса (QG
   };
 
   it('дней с витамином D < 70% RDA ≤ 20 из 30 (было 29)', () => {
-    const low = DAYS.filter((d) => pctOf(d, 'VitD') < 70)
-      .map((d) => `${d.id}:${Math.round(pctOf(d, 'VitD'))}%`);
+    const low = DAYS.filter((d) => pctOf(d, 'VitD') < 70).map((d) => `${d.id}:${Math.round(pctOf(d, 'VitD'))}%`);
     expect(low.length, `ниже 70%: ${low.join(', ')}`).toBeLessThanOrEqual(20);
   });
 
@@ -1210,13 +1504,14 @@ describe('витамин D рыбой вместо постного мяса (QG
 
   it('обмен только белок-в-белок: порция рыбы 40–200 г, шаг 5 г, граммы целые', () => {
     const bad: string[] = [];
-    for (const d of DAYS) for (const { m, x } of fishIn(d)) {
-      if (!noted.includes(d)) continue;
-      const g = Number(x.amount) || 0;
-      const floor = d.w >= 80 ? 75 : 40;
-      if (!Number.isInteger(g) || g % 5 !== 0) bad.push(`${d.id}/${m.type}: ${g} г`);
-      if (g < floor || g > 200) bad.push(`${d.id}/${m.type}: ${g} г вне ${floor}–200`);
-    }
+    for (const d of DAYS)
+      for (const { m, x } of fishIn(d)) {
+        if (!noted.includes(d)) continue;
+        const g = Number(x.amount) || 0;
+        const floor = d.w >= 80 ? 75 : 40;
+        if (!Number.isInteger(g) || g % 5 !== 0) bad.push(`${d.id}/${m.type}: ${g} г`);
+        if (g < floor || g > 200) bad.push(`${d.id}/${m.type}: ${g} г вне ${floor}–200`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
@@ -1224,11 +1519,12 @@ describe('витамин D рыбой вместо постного мяса (QG
     // Завтрак — «завтрашний белок» (D1: яйца/творог/сыворотка), окна — тайминг,
     // их жир и состав двигать нельзя.
     const bad: string[] = [];
-    for (const d of noted) for (const { m, x } of fishIn(d)) {
-      const t = String(m.type);
-      if (t === 'breakfast') bad.push(`${d.id}: рыба в завтрак (${x.id})`);
-      if (WINDOWS19.includes(t)) bad.push(`${d.id}/${t}: ${x.id}`);
-    }
+    for (const d of noted)
+      for (const { m, x } of fishIn(d)) {
+        const t = String(m.type);
+        if (t === 'breakfast') bad.push(`${d.id}: рыба в завтрак (${x.id})`);
+        if (WINDOWS19.includes(t)) bad.push(`${d.id}/${t}: ${x.id}`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
@@ -1246,9 +1542,11 @@ describe('витамин D рыбой вместо постного мяса (QG
   });
 
   it('оценка дня не падает: среднее ≥ 91.0 (было 90.7)', () => {
-    const q = (d: Day) => scoreDayQuality(d.meals, {
-      weightKg: d.w, microCoverage: { lowCount: lowCountOf(d), total: covOf(d).length },
-    }).total;
+    const q = (d: Day) =>
+      scoreDayQuality(d.meals, {
+        weightKg: d.w,
+        microCoverage: { lowCount: lowCountOf(d), total: covOf(d).length },
+      }).total;
     const avg = DAYS.reduce((s, d) => s + q(d), 0) / DAYS.length;
     expect(Math.round(avg * 10) / 10, 'средняя оценка дня').toBeGreaterThanOrEqual(91);
   });
@@ -1262,52 +1560,79 @@ describe('витамин D рыбой вместо постного мяса (QG
 
   it('приём с обменом не становится фрагментом: основные приёмы ≥ 180 ккал', () => {
     const bad: string[] = [];
-    for (const d of noted) for (const m of d.meals) {
-      if (!MAIN.includes(String(m.type))) continue;
-      const k = Number(m.totals?.kcal) || 0;
-      if (k < 180) bad.push(`${d.id}/${m.type}: ${Math.round(k)} ккал`);
-    }
+    for (const d of noted)
+      for (const m of d.meals) {
+        if (!MAIN.includes(String(m.type))) continue;
+        const k = Number(m.totals?.kcal) || 0;
+        if (k < 180) bad.push(`${d.id}/${m.type}: ${Math.round(k)} ккал`);
+      }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
   it('нота не врёт: D, % цели и омега-3 в ноте = факт по тарелке', () => {
     const bad: string[] = [];
-    for (const d of noted) for (const n of dNotes(d)) {
-      const mm = n.match(/D ([\d.,]+) → ([\d.,]+) мкг \((\d+)% цели\), омега-3 (\d+) мг/);
-      if (!mm) { bad.push(`${d.id}: формат ноты`); continue; }
-      const dFact = Number((microsOf(d) as any)?.VitD || 0);
-      const o3Fact = Number((microsOf(d) as any)?.Omega3 || 0);
-      const dNote = Number(mm[2].replace(',', '.'));
-      const pctNote = Number(mm[3]);
-      const o3Note = Number(mm[4]);
-      const pctFact = Math.round((dNote / D_GOAL) * 100);
-      if (Math.abs(dNote - dFact) > 0.15) bad.push(`${d.id}: D нота ${dNote}, факт ${dFact.toFixed(1)}`);
-      if (Math.abs(pctNote - pctFact) > 1) bad.push(`${d.id}: ${pctNote}% vs ${pctFact}%`);
-      if (Math.abs(o3Note - o3Fact) > 1) bad.push(`${d.id}: омега-3 нота ${o3Note}, факт ${Math.round(o3Fact)}`);
-      // Названные граммы должны стоять в дне рыбой, а не «в воздухе».
-      const swapsPart = n.replace(/^🐠 Витамин D: /, '').split(' — белок тот же')[0];
-      for (const seg of swapsPart.split('; ')) {
-        const gm = seg.match(/→ .+? (\d+) г/);
-        if (!gm) { bad.push(`${d.id}: сегмент без граммов (${seg.slice(0, 40)})`); continue; }
-        const g = Number(gm[1]);
-        if (!fishIn(d).some(({ x }) => Number(x.amount) === g)) bad.push(`${d.id}: в ноте ${g} г рыбы, в дне нет`);
+    for (const d of noted)
+      for (const n of dNotes(d)) {
+        const mm = n.match(/D ([\d.,]+) → ([\d.,]+) мкг \((\d+)% цели\), омега-3 (\d+) мг/);
+        if (!mm) {
+          bad.push(`${d.id}: формат ноты`);
+          continue;
+        }
+        const dFact = Number((microsOf(d) as any)?.VitD || 0);
+        const o3Fact = Number((microsOf(d) as any)?.Omega3 || 0);
+        const dNote = Number(mm[2].replace(',', '.'));
+        const pctNote = Number(mm[3]);
+        const o3Note = Number(mm[4]);
+        const pctFact = Math.round((dNote / D_GOAL) * 100);
+        if (Math.abs(dNote - dFact) > 0.15) bad.push(`${d.id}: D нота ${dNote}, факт ${dFact.toFixed(1)}`);
+        if (Math.abs(pctNote - pctFact) > 1) bad.push(`${d.id}: ${pctNote}% vs ${pctFact}%`);
+        if (Math.abs(o3Note - o3Fact) > 1) bad.push(`${d.id}: омега-3 нота ${o3Note}, факт ${Math.round(o3Fact)}`);
+        // Названные граммы должны стоять в дне рыбой, а не «в воздухе».
+        const swapsPart = n.replace(/^🐠 Витамин D: /, '').split(' — белок тот же')[0];
+        for (const seg of swapsPart.split('; ')) {
+          const gm = seg.match(/→ .+? (\d+) г/);
+          if (!gm) {
+            bad.push(`${d.id}: сегмент без граммов (${seg.slice(0, 40)})`);
+            continue;
+          }
+          const g = Number(gm[1]);
+          if (!fishIn(d).some(({ x }) => Number(x.amount) === g)) bad.push(`${d.id}: в ноте ${g} г рыбы, в дне нет`);
+        }
       }
-    }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
   it('ручной режим не трогаем: в ручном дне рыбы от стадии нет', () => {
     const tgt: any = buildDayTargets({
-      weightKg: 90, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'manual',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 90,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'manual',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const manual = buildDayPlan({
-      weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-      goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-      mealsCount: 4, isTrainingDay: true, trainStartMin: 18 * 60, trainDurationMin: 75,
-      allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-      variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-      manualTargetsLocked: true, kbjuMode: 'manual',
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: 4,
+      isTrainingDay: true,
+      trainStartMin: 18 * 60,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      kbjuMode: 'manual',
     } as unknown as MealPlanInput);
     const notes = ((manual.notes || []) as string[]).filter((n) => n.startsWith('🐠 Витамин D:'));
     expect(notes.join(' | ')).toBe('');
@@ -1332,21 +1657,32 @@ describe('белок завтрака из приёмов с запасом (QG2
   const bfOf = (d: Day) => d.meals.find((m) => String(m.type) === 'breakfast');
   const bfP = (d: Day) => Number(bfOf(d)?.totals?.p) || 0;
   const gpk = (d: Day) => bfP(d) / Math.max(1, d.w);
-  const noted20 = (d: Day) => ((d.plan.notes || []) as string[])
-    .filter((n) => typeof n === 'string' && n.startsWith(NOTES20));
+  const noted20 = (d: Day) =>
+    ((d.plan.notes || []) as string[]).filter((n) => typeof n === 'string' && n.startsWith(NOTES20));
   const withNote = DAYS.filter((d) => noted20(d).length > 0);
   const belowThr = DAYS.filter((d) => gpk(d) < 0.3 - 1e-6);
   const sexOf20 = (d: Day) => PROFILES.find((p) => d.id.startsWith(p.id))?.sex || 'male';
-  const covOf20 = (d: Day) => analyzeMicroCoverage(
-    sumMicros(items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any),
-    sexOf20(d) as any, d.w, 'none' as any, !!d.plan.isTrainingDay,
-  ).coverage as any[];
+  const covOf20 = (d: Day) =>
+    analyzeMicroCoverage(
+      sumMicros(
+        items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+        FOOD_DB as any,
+      ),
+      sexOf20(d) as any,
+      d.w,
+      'none' as any,
+      !!d.plan.isTrainingDay,
+    ).coverage as any[];
   const pctOf20 = (d: Day, n: string) => Number(covOf20(d).find((c) => c.nutrient === n)?.pct || 0);
   const lowCount20 = (d: Day) => covOf20(d).filter((c) => (c.pct || 0) < 70).length;
   const devOf20 = (d: Day) => {
     const t: any = buildDayTargets({
-      weightKg: d.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: d.w,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'auto',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const tot = (d.plan.totals || {}) as any;
     return Math.max(
@@ -1370,16 +1706,18 @@ describe('белок завтрака из приёмов с запасом (QG2
 
   it('завтрак растим цельным продуктом: шаг 5 г, без порошка', () => {
     const bad: string[] = [];
-    for (const d of withNote) for (const n of noted20(d)) {
-      const segs = n.replace(`${NOTES20} `, '').split(' — завтрак')[0].split('; ');
-      for (const seg of segs) {
-        const head = seg.split(' (взят у')[0];
-        if (/whey|isolate|casein|сыворот|порош/i.test(head)) bad.push(`${d.id}: порошок в завтраке (${head.slice(0, 30)})`);
-        const nums = [...head.matchAll(/(\d+) г/g)].map((x) => Number(x[1]));
-        if (nums.length === 0) bad.push(`${d.id}: сегмент без граммов (${head.slice(0, 30)})`);
-        for (const g of nums) if (g % 5 !== 0) bad.push(`${d.id}: ${head} — не шаг 5 г`);
+    for (const d of withNote)
+      for (const n of noted20(d)) {
+        const segs = n.replace(`${NOTES20} `, '').split(' — завтрак')[0].split('; ');
+        for (const seg of segs) {
+          const head = seg.split(' (взят у')[0];
+          if (/whey|isolate|casein|сыворот|порош/i.test(head))
+            bad.push(`${d.id}: порошок в завтраке (${head.slice(0, 30)})`);
+          const nums = [...head.matchAll(/(\d+) г/g)].map((x) => Number(x[1]));
+          if (nums.length === 0) bad.push(`${d.id}: сегмент без граммов (${head.slice(0, 30)})`);
+          for (const g of nums) if (g % 5 !== 0) bad.push(`${d.id}: ${head} — не шаг 5 г`);
+        }
       }
-    }
     expect(bad.slice(0, 5).join(' | ')).toBe('');
   });
 
@@ -1392,14 +1730,25 @@ describe('белок завтрака из приёмов с запасом (QG2
         const segs = n.replace(`${NOTES20} `, '').split(' — завтрак')[0].split('; ');
         for (const seg of segs) {
           const mm = seg.match(/взят у «(.+?)»: (.+?) −(\d+) г/);
-          if (!mm) { bad.push(`${d.id}: сегмент без донора (${seg.slice(0, 40)})`); continue; }
-          const label = mm[1], name = mm[2], cutG = Number(mm[3]);
+          if (!mm) {
+            bad.push(`${d.id}: сегмент без донора (${seg.slice(0, 40)})`);
+            continue;
+          }
+          const label = mm[1],
+            name = mm[2],
+            cutG = Number(mm[3]);
           const meal = d.meals.find((m) => String(m.label) === label);
-          if (!meal) { bad.push(`${d.id}: в ноте «${label}», в дне нет такого приёма`); continue; }
+          if (!meal) {
+            bad.push(`${d.id}: в ноте «${label}», в дне нет такого приёма`);
+            continue;
+          }
           const p = Number(meal.totals?.p) || 0;
           if (p < thr - 1e-6) bad.push(`${d.id}/${label}: ${p.toFixed(1)} г < порога ${thr.toFixed(1)}`);
           const donor = ((meal.items || []) as any[]).find((x) => String(x.name) === name);
-          if (!donor) { bad.push(`${d.id}/${label}: «${name}» в тарелке нет`); continue; }
+          if (!donor) {
+            bad.push(`${d.id}/${label}: «${name}» в тарелке нет`);
+            continue;
+          }
           const g = Number(donor.amount) || 0;
           if (g < floor) bad.push(`${d.id}/${label}/${name}: ${g} г < пола ${floor}`);
           if (!Number.isInteger(g)) bad.push(`${d.id}/${label}/${name}: дробные граммы ${g}`);
@@ -1411,16 +1760,19 @@ describe('белок завтрака из приёмов с запасом (QG2
   });
 
   it('торговля белок-в-белок: КБЖУ дня в каноне (≤13%), белок дня не уехал из цели', () => {
-    const bad = withNote.filter((d) => devOf20(d) > 0.13)
-      .map((d) => `${d.id}:${(devOf20(d) * 100).toFixed(1)}%`);
+    const bad = withNote.filter((d) => devOf20(d) > 0.13).map((d) => `${d.id}:${(devOf20(d) * 100).toFixed(1)}%`);
     expect(bad.join(', ')).toBe('');
     // Перенос не создаёт «белковый» день из ниоткуда: порции обоих пунктов — шаг 5 г,
     // а сумма белка дня остаётся в пределах допуска стадии (0.6 г) от плановой.
     const drift: string[] = [];
     for (const d of withNote) {
       const t: any = buildDayTargets({
-        weightKg: d.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-        goal: 'maintenance', dietStyle: 'classic',
+        weightKg: d.w,
+        presetGPerKg: 2.0,
+        fatFloorGPerKg: 0.8,
+        kbjuMode: 'auto',
+        goal: 'maintenance',
+        dietStyle: 'classic',
       } as any);
       const totP = Number((d.plan.totals || {}).p) || 0;
       if (Math.abs(totP - t.protein) > 0.25 * t.protein) drift.push(`${d.id}: ${totP.toFixed(1)} vs ${t.protein}`);
@@ -1438,19 +1790,30 @@ describe('белок завтрака из приёмов с запасом (QG2
   });
 
   it('оценка дня не падает: среднее ≥ 91.4 (было 91.13) и ни один день не ниже 83', () => {
-    const q = (d: Day) => scoreDayQuality(d.meals, {
-      weightKg: d.w, microCoverage: { lowCount: lowCount20(d), total: covOf20(d).length },
-    }).total;
+    const q = (d: Day) =>
+      scoreDayQuality(d.meals, {
+        weightKg: d.w,
+        microCoverage: { lowCount: lowCount20(d), total: covOf20(d).length },
+      }).total;
     const avg = DAYS.reduce((s, d) => s + q(d), 0) / DAYS.length;
     expect(Math.round(avg * 100) / 100, 'средняя оценка дня').toBeGreaterThanOrEqual(91.4);
-    const worst = DAYS.map((d) => `${d.id}:${q(d)}`).sort((a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]))[0];
+    const worst = DAYS.map((d) => `${d.id}:${q(d)}`).sort(
+      (a, b) => Number(a.split(':')[1]) - Number(b.split(':')[1]),
+    )[0];
     expect(q(DAYS.find((d) => d.id === worst.split(':')[0])!), 'худший день').toBeGreaterThanOrEqual(73);
   });
 
   it('нота не врёт: кальций/D в нотах QG13 = факт по тарелке после переноса', () => {
     const bad: string[] = [];
     for (const d of withNote) {
-      const caFact = Number((sumMicros(items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any) as any)?.Ca || 0);
+      const caFact = Number(
+        (
+          sumMicros(
+            items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+            FOOD_DB as any,
+          ) as any
+        )?.Ca || 0,
+      );
       for (const n of (d.plan.notes || []) as string[]) {
         const m = typeof n === 'string' ? n.match(/^🐟 Кальций: .*Ca (\d+) мг \((\d+)% цели\)/) : null;
         if (!m) continue;
@@ -1467,11 +1830,17 @@ describe('белок завтрака из приёмов с запасом (QG2
     // на этом дне у pre-sleep проявился законный донор, и перенос сработал. Инвариант стадии —
     // не «ноты нет», а «белка в дне не прибавилось»: перенос перераспределяет, не добавляет.
     const t: any = buildDayTargets({
-      weightKg: thin!.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: thin!.w,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'auto',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const totP = Number((thin!.plan.totals || {}).p) || 0;
-    expect(Math.abs(totP - t.protein) / t.protein, `белок дня ${totP.toFixed(1)} vs ${t.protein}`).toBeLessThanOrEqual(0.03);
+    expect(Math.abs(totP - t.protein) / t.protein, `белок дня ${totP.toFixed(1)} vs ${t.protein}`).toBeLessThanOrEqual(
+      0.03,
+    );
     if (noted20(thin!).length > 0) {
       expect(gpk(thin!), 'завтрак после переноса').toBeGreaterThanOrEqual(0.3 - 1e-6);
       expect(devOf20(thin!), 'КБЖУ дня после переноса').toBeLessThanOrEqual(0.13);
@@ -1480,16 +1849,35 @@ describe('белок завтрака из приёмов с запасом (QG2
 
   it('ручной режим не трогаем: в ручном дне переноса нет', () => {
     const tgt: any = buildDayTargets({
-      weightKg: 90, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'manual',
-      goal: 'maintenance', dietStyle: 'classic',
+      weightKg: 90,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'manual',
+      goal: 'maintenance',
+      dietStyle: 'classic',
     } as any);
     const manual = buildDayPlan({
-      weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-      goalKcal: tgt.kcal, goalProteinG: tgt.protein, goalFatG: tgt.fats, goalCarbsG: tgt.carbs,
-      mealsCount: 5, isTrainingDay: true, trainStartMin: 18 * 60, trainDurationMin: 75,
-      allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-      variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-      manualTargetsLocked: true, kbjuMode: 'manual',
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: 5,
+      isTrainingDay: true,
+      trainStartMin: 18 * 60,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      kbjuMode: 'manual',
     } as unknown as MealPlanInput);
     const notes = ((manual.notes || []) as string[]).filter((n) => n.startsWith(NOTES20));
     expect(notes.join(' | ')).toBe('');
@@ -1511,9 +1899,12 @@ describe('микро-ноты по факту (QG21)', () => {
   const NOTES21 = /^[🟡⚠] ([A-Za-z0-9]+): ([\d.,]+) ?(\S*)\/([\d.,]+) ?(\S*) \((\d+)%\)/u;
   const DEF21 = /^⚠ Дефицит ([A-Za-z0-9]+): (\d+)% RDA \(([\d.,]+)\/([\d.,]+) (\S+)\)/u;
   const notesOf21 = (d: Day) => ((d.plan.notes || []) as string[]).filter((n) => typeof n === 'string');
-  const microsOf21 = (d: Day) => sumMicros(
-    items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-  ) as any;
+  const microsOf21 = (d: Day) =>
+    // FIX (#1): ноты A/E/K считаются полным фактом — тест сверяет их с тем же читателем.
+    sumMicrosForReport(
+      items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+      FOOD_DB as any,
+    ) as any;
 
   it('ноты покрытия называют тарелку: ни одной строки «≠ факт»', () => {
     const bad: string[] = [];
@@ -1533,9 +1924,11 @@ describe('микро-ноты по факту (QG21)', () => {
   });
 
   it('нет «призраков»: закрытый дефицит не советует продукт, который уже убрали', () => {
-    const ghosts = DAYS.flatMap((d) => notesOf21(d)
-      .filter((n) => /не влез в калорийность/.test(n))
-      .map((n) => `${d.id}: ${n.slice(0, 60)}`));
+    const ghosts = DAYS.flatMap((d) =>
+      notesOf21(d)
+        .filter((n) => /не влез в калорийность/.test(n))
+        .map((n) => `${d.id}: ${n.slice(0, 60)}`),
+    );
     expect(ghosts.slice(0, 3).join(' | ')).toBe('');
   });
 
@@ -1559,7 +1952,10 @@ describe('микро-ноты по факту (QG21)', () => {
         // и % нормы (проверены выше), а не порцию еды.
         if (SUPPLEMENT_ADDRESSED.has(key)) continue;
         const portion = n.match(/(?:Добавьте|Увеличьте уже используемый продукт) (.+?) (\d+) г \(ещё (\d+)/);
-        if (!portion) { bad.push(`${d.id}/${key}: нет порции (${n.slice(0, 50)})`); continue; }
+        if (!portion) {
+          bad.push(`${d.id}/${key}: нет порции (${n.slice(0, 50)})`);
+          continue;
+        }
         const g = Number(portion[2]);
         const add = Number(portion[3]);
         // Порция закрывает остаток до нормы (кроме случая упора в «еду, не ванну» 300 г).
@@ -1577,9 +1973,13 @@ describe('микро-ноты по факту (QG21)', () => {
     for (const d of DAYS) {
       const micros = microsOf21(d);
       const sex = d.id.startsWith('S') ? 'female' : 'male';
-      const said = new Set(notesOf21(d).map((n) => (n.match(DEF21) || [])[1]).filter(Boolean) as string[]);
+      const said = new Set(
+        notesOf21(d)
+          .map((n) => (n.match(DEF21) || [])[1])
+          .filter(Boolean) as string[],
+      );
       for (const key of Object.keys(_rdaTargetsForTest)) {
-        const effRda = _rdaForForTest(key, sex as any) || (Number(_rdaTargetsForTest[key]?.rda) || 0);
+        const effRda = _rdaForForTest(key, sex as any) || Number(_rdaTargetsForTest[key]?.rda) || 0;
         if (!(effRda > 0)) continue;
         if (Number(micros[key] || 0) >= effRda * 0.6) continue;
         expected++;
@@ -1613,10 +2013,13 @@ describe('микро-ноты по факту (QG21)', () => {
       // QG22: вместо магических «≥90 нот» — смысл проверки: если в дне по факту есть
       // нутриент ниже 90% нормы, в плане обязана быть строка именно про него.
       const sex = d.id.startsWith('S') ? 'female' : 'male';
-      const cov = analyzeMicroCoverage(
-        microsOf21(d), sex as any, d.w, 'none' as any, d.id.endsWith('тр'),
-      ).coverage as any[];
-      const said = new Set(notesOf21(d).map((s) => (s.match(NOTES21) || s.match(DEF21) || [])[1]).filter(Boolean) as string[]);
+      const cov = analyzeMicroCoverage(microsOf21(d), sex as any, d.w, 'none' as any, d.id.endsWith('тр'))
+        .coverage as any[];
+      const said = new Set(
+        notesOf21(d)
+          .map((s) => (s.match(NOTES21) || s.match(DEF21) || [])[1])
+          .filter(Boolean) as string[],
+      );
       for (const c of cov) {
         if (Number(c.pct || 0) >= 90) continue;
         // Канон «Дефицит» (11 ключей) помечает только <60% — это стережёт тест
@@ -1637,10 +2040,17 @@ describe('микро-ноты по факту (QG21)', () => {
 describe('читатель микро видит B6 из БД (QG22)', () => {
   const FISH_RE = /^(trout|fish_snapper_red|sardines|salmon|mackerel|herring|pollock|cod|tuna|sprat|hake|perch)/;
   const sexOf = (d: Day) => (d.id.startsWith('S') ? 'female' : 'male') as 'male' | 'female';
-  const covOf = (d: Day) => analyzeMicroCoverage(
-    sumMicros(items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any),
-    sexOf(d) as any, d.w, 'none' as any, d.id.endsWith('тр'),
-  ).coverage as any[];
+  const covOf = (d: Day) =>
+    analyzeMicroCoverage(
+      sumMicros(
+        items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+        FOOD_DB as any,
+      ),
+      sexOf(d) as any,
+      d.w,
+      'none' as any,
+      d.id.endsWith('тр'),
+    ).coverage as any[];
   const pctOf = (d: Day, key: string) => {
     const c = covOf(d).find((x: any) => x.nutrient === key);
     return c ? Number(c.pct) : 0;
@@ -1674,15 +2084,22 @@ describe('читатель микро видит B6 из БД (QG22)', () => {
           const m = seg.match(/→ (.+?) (\d+) г$/u);
           if (!m) continue;
           const g = Number(m[2]);
-          const named = FOOD_DB
-            .filter((f: any) => f.name && fishIds.has(String(f.id))
-              && (m[1].toLowerCase().includes(String(f.name).toLowerCase())
-                || String(f.name).toLowerCase().includes(m[1].toLowerCase())))
-            .sort((a: any, b: any) => String(b.name).length - String(a.name).length)[0];
+          const named = FOOD_DB.filter(
+            (f: any) =>
+              f.name &&
+              fishIds.has(String(f.id)) &&
+              (m[1].toLowerCase().includes(String(f.name).toLowerCase()) ||
+                String(f.name).toLowerCase().includes(m[1].toLowerCase())),
+          ).sort((a: any, b: any) => String(b.name).length - String(a.name).length)[0];
           // Главное: названные граммы стоят в дне рыбой (имя сверяем, только если оно
           // вообще находится в БД — у QG13 короткие имена вроде «сардины»).
-          if (!fishAmts.includes(g)) bad.push(`${d.id}: в ноте «${m[1]} ${g} г», в тарелке ${fishAmts.join('/') || 'нет рыбы'} г`);
-          else if (m[1] && FOOD_DB.some((f: any) => f.name && String(f.name).toLowerCase() === m[1].toLowerCase()) && !named) {
+          if (!fishAmts.includes(g))
+            bad.push(`${d.id}: в ноте «${m[1]} ${g} г», в тарелке ${fishAmts.join('/') || 'нет рыбы'} г`);
+          else if (
+            m[1] &&
+            FOOD_DB.some((f: any) => f.name && String(f.name).toLowerCase() === m[1].toLowerCase()) &&
+            !named
+          ) {
             bad.push(`${d.id}: в ноте «${m[1]}», этой рыбы в дне нет`);
           }
         }
@@ -1696,8 +2113,15 @@ describe('витамин E из E-богатого жира (QG24)', () => {
   const sexOf24 = (d: Day) => (d.id.startsWith('S') ? 'female' : 'male') as 'male' | 'female';
   const pctOf24 = (d: Day, key: string) => {
     const cov = analyzeMicroCoverage(
-      sumMicros(items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any),
-      sexOf24(d) as any, d.w, 'none' as any, d.id.endsWith('тр'),
+      // FIX (#1): E — полным фактом (витрина/нота), иначе порог 75% меряется частично.
+      sumMicrosForReport(
+        items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+        FOOD_DB as any,
+      ),
+      sexOf24(d) as any,
+      d.w,
+      'none' as any,
+      d.id.endsWith('тр'),
     ).coverage as any[];
     const c = cov.find((x: any) => x.nutrient === key);
     return c ? Number(c.pct) : 0;
@@ -1733,8 +2157,15 @@ describe('витамин E: финальный адрес жира по грам
   const ePct35 = (d: Day) => {
     const sex = (d.id.startsWith('S') ? 'female' : 'male') as 'male' | 'female';
     const cov = analyzeMicroCoverage(
-      sumMicros(items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any),
-      sex as any, d.w, 'none' as any, d.id.endsWith('тр'),
+      // FIX (#1): E — полным фактом, как ноты и витрина.
+      sumMicrosForReport(
+        items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+        FOOD_DB as any,
+      ),
+      sex as any,
+      d.w,
+      'none' as any,
+      d.id.endsWith('тр'),
     ).coverage as any[];
     const c = cov.find((x: any) => x.nutrient === 'VitE');
     return c ? Number(c.pct) : 0;
@@ -1757,14 +2188,24 @@ describe('витамин E: финальный адрес жира по грам
   it('нота «Витамин E: X мг из Y мг» называет факт после правки', () => {
     const bad: string[] = [];
     for (const d of DAYS) {
-      const note = ((d.plan.notes || []) as string[])
-        .find((n) => typeof n === 'string' && String(n).includes('Витамин E:'));
+      const note = ((d.plan.notes || []) as string[]).find(
+        (n) => typeof n === 'string' && String(n).includes('Витамин E:'),
+      );
       if (!note) continue;
       const m = String(note).match(/E (\d+) мг из (\d+) мг/);
-      if (!m) { bad.push(`${d.id}: формат «${String(note).slice(0, 40)}»`); continue; }
-      const fact = Number((sumMicros(
-        items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any,
-      ) as any)?.VitE || 0);
+      if (!m) {
+        bad.push(`${d.id}: формат «${String(note).slice(0, 40)}»`);
+        continue;
+      }
+      const fact = Number(
+        // FIX (#1): нота витамина E — по полному факту (micros + vitamins_100g).
+        (
+          sumMicrosForReport(
+            items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+            FOOD_DB as any,
+          ) as any
+        )?.VitE || 0,
+      );
       if (Math.abs(Number(m[1]) - fact) > 1) bad.push(`${d.id}: нота ${m[1]} мг, факт ${fact.toFixed(1)} мг`);
     }
     expect(bad.slice(0, 4).join(' | ')).toBe('');
@@ -1790,10 +2231,15 @@ describe('QG36/B′: пери-окна не создаются, если цел�
   // и окна добирались «сверху». Стадия не создаёт pre/post, когда полы + ночь + два окна
   // превышают цель более чем на 5%: 116 г на S2 при полах 114 + 40 = 154 не вмещаются.
   // Цели дня берём тем же вызовом, что и сборка (плана в Day нет: он не хранит goals).
-  const tgtOf = (d: Day): any => buildDayTargets({
-    weightKg: d.w, presetGPerKg: 2.0, fatFloorGPerKg: 0.8, kbjuMode: 'auto',
-    goal: 'maintenance', dietStyle: 'classic',
-  } as any);
+  const tgtOf = (d: Day): any =>
+    buildDayTargets({
+      weightKg: d.w,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'auto',
+      goal: 'maintenance',
+      dietStyle: 'classic',
+    } as any);
   const devP = (d: Day) => {
     const goal = Number(tgtOf(d).protein) || 0;
     const p = Number(d.plan.totals?.p ?? d.totP) || 0;
@@ -1814,7 +2260,10 @@ describe('QG36/B′: пери-окна не создаются, если цел�
   it('перебор белка >3% — не больше одного дня, и не больше 4.5% (было 5 дней, max 12.9%)', () => {
     const over = DAYS.map((d) => ({ id: d.id, dev: devP(d) })).filter((x) => x.dev > 0.03);
     const maxDev = Math.max(0, ...DAYS.map((d) => devP(d)));
-    expect(over.length, `перебор >3%: ${over.map((x) => `${x.id} ${(x.dev * 100).toFixed(1)}%`).join(', ')}`).toBeLessThanOrEqual(1);
+    expect(
+      over.length,
+      `перебор >3%: ${over.map((x) => `${x.id} ${(x.dev * 100).toFixed(1)}%`).join(', ')}`,
+    ).toBeLessThanOrEqual(1);
     expect(maxDev * 100, 'максимальный перебор белка').toBeLessThanOrEqual(4.5);
   });
 
@@ -1823,8 +2272,9 @@ describe('QG36/B′: пери-окна не создаются, если цел�
     let noted = 0;
     for (const d of DAYS) {
       // Дни, где окна сняты, стадия помечает нотой «не вмещает полы».
-      const note = ((d.plan.notes || []) as string[])
-        .find((n) => typeof n === 'string' && n.includes('не вмещает полы'));
+      const note = ((d.plan.notes || []) as string[]).find(
+        (n) => typeof n === 'string' && n.includes('не вмещает полы'),
+      );
       if (!note) continue;
       noted++;
       const late = d.meals.filter((m: any) => /preworkout|postworkout/.test(String(m.type)));
@@ -1867,11 +2317,18 @@ describe('QG36/B′: пери-окна не создаются, если цел�
   });
 });
 
-describe('в дне минимум два овоща (QG28)', () => {  const sexOf28 = (d: Day) => (d.id.startsWith('S') ? 'female' : 'male') as 'male' | 'female';
+describe('в дне минимум два овоща (QG28)', () => {
+  const sexOf28 = (d: Day) => (d.id.startsWith('S') ? 'female' : 'male') as 'male' | 'female';
   const kPct28 = (d: Day) => {
     const cov = analyzeMicroCoverage(
-      sumMicros(items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any),
-      sexOf28(d) as any, d.w, 'none' as any, d.id.endsWith('тр'),
+      sumMicros(
+        items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+        FOOD_DB as any,
+      ),
+      sexOf28(d) as any,
+      d.w,
+      'none' as any,
+      d.id.endsWith('тр'),
     ).coverage as any[];
     const c = cov.find((x: any) => x.nutrient === 'VitK');
     return c ? Number(c.pct) : 0;
@@ -1899,28 +2356,63 @@ describe('оценка качества дня (planner-quality-score)', () => {
     const fd: any = FOOD_DB.find((f: any) => f.id === id)!;
     const k = amount / 100;
     return {
-      id, name: fd.name, amount, role,
-      kcal: Math.round((fd.kcal || 0) * k), p: (fd.protein || 0) * k, f: (fd.fat || 0) * k,
-      c: (fd.carbs || 0) * k, fiber: (fd.fiber || 0) * k, leucine_mg: (fd.leucine_mg || fd.leucine || 0) * k,
+      id,
+      name: fd.name,
+      amount,
+      role,
+      kcal: Math.round((fd.kcal || 0) * k),
+      p: (fd.protein || 0) * k,
+      f: (fd.fat || 0) * k,
+      c: (fd.carbs || 0) * k,
+      fiber: (fd.fiber || 0) * k,
+      leucine_mg: (fd.leucine_mg || fd.leucine || 0) * k,
     };
   };
   const meal = (type: string, list: any[]) => ({
-    type, label: type, time: '12:00', items: list,
-    totals: list.reduce((s: any, x: any) => ({
-      kcal: s.kcal + x.kcal, p: s.p + x.p, f: s.f + x.f, c: s.c + x.c, fiber: s.fiber + x.fiber,
-    }), { kcal: 0, p: 0, f: 0, c: 0, fiber: 0 }),
+    type,
+    label: type,
+    time: '12:00',
+    items: list,
+    totals: list.reduce(
+      (s: any, x: any) => ({
+        kcal: s.kcal + x.kcal,
+        p: s.p + x.p,
+        f: s.f + x.f,
+        c: s.c + x.c,
+        fiber: s.fiber + x.fiber,
+      }),
+      { kcal: 0, p: 0, f: 0, c: 0, fiber: 0 },
+    ),
   });
 
   it('«19 г малины + 10 г кешью» оценивается ниже нормальной тарелки', () => {
     const weak = [
-      meal('breakfast', [food('oats_dry', 60, 'carb_slow'), food('fruit_raspberry', 19, 'fruit'), food('cashew', 10, 'fat')]),
+      meal('breakfast', [
+        food('oats_dry', 60, 'carb_slow'),
+        food('fruit_raspberry', 19, 'fruit'),
+        food('cashew', 10, 'fat'),
+      ]),
       meal('lunch', [food('chicken_breast', 60, 'protein'), food('rice_white', 70, 'carb_slow')]),
       meal('dinner', [food('chicken_breast', 50, 'protein')]),
     ];
     const good = [
-      meal('breakfast', [food('oats_dry', 80, 'carb_slow'), food('fruit_raspberry', 120, 'fruit'), food('almonds', 15, 'fat'), food('egg_white', 120, 'protein')]),
-      meal('lunch', [food('chicken_breast', 150, 'protein'), food('rice_white', 200, 'carb_slow'), food('broccoli', 200, 'veg'), food('olive_oil', 10, 'fat')]),
-      meal('dinner', [food('beef_lean', 130, 'protein'), food('potato_boiled', 250, 'carb_slow'), food('zucchini', 200, 'veg')]),
+      meal('breakfast', [
+        food('oats_dry', 80, 'carb_slow'),
+        food('fruit_raspberry', 120, 'fruit'),
+        food('almonds', 15, 'fat'),
+        food('egg_white', 120, 'protein'),
+      ]),
+      meal('lunch', [
+        food('chicken_breast', 150, 'protein'),
+        food('rice_white', 200, 'carb_slow'),
+        food('broccoli', 200, 'veg'),
+        food('olive_oil', 10, 'fat'),
+      ]),
+      meal('dinner', [
+        food('beef_lean', 130, 'protein'),
+        food('potato_boiled', 250, 'carb_slow'),
+        food('zucchini', 200, 'veg'),
+      ]),
     ];
     const sWeak = scoreDayQuality(weak as any, { weightKg: 80, microCoverage: { lowCount: 10, total: 16 } });
     const sGood = scoreDayQuality(good as any, { weightKg: 80, microCoverage: { lowCount: 3, total: 16 } });
@@ -1948,14 +2440,30 @@ describe('белок дня приводится к цели срезом, а н
   // шагами, а не удалением приёма и не понижением полов.
   const kcalOf = (p: number, f: number, c: number) => p * 4 + f * 9 + c * 4;
 
-  const manualDay = () => buildDayPlan({
-    weightKg: 90, lbmKg: 73, bodyFatPct: 19, sex: 'male',
-    goalKcal: kcalOf(160, 80, 350), goalProteinG: 160, goalFatG: 80, goalCarbsG: 350,
-    mealsCount: 7, isTrainingDay: false, trainStartMin: 17 * 60 + 30, trainDurationMin: 90,
-    allowIntraWorkout: true, budget: 'medium', dayOffset: 0, cyclePhase: 'none',
-    variety: 'medium', eveningLowCarb: false, goal: 'maintenance',
-    manualTargetsLocked: true, carbCapGPerKg: 0,
-  } as unknown as MealPlanInput) as any;
+  const manualDay = () =>
+    buildDayPlan({
+      weightKg: 90,
+      lbmKg: 73,
+      bodyFatPct: 19,
+      sex: 'male',
+      goalKcal: kcalOf(160, 80, 350),
+      goalProteinG: 160,
+      goalFatG: 80,
+      goalCarbsG: 350,
+      mealsCount: 7,
+      isTrainingDay: false,
+      trainStartMin: 17 * 60 + 30,
+      trainDurationMin: 90,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      eveningLowCarb: false,
+      goal: 'maintenance',
+      manualTargetsLocked: true,
+      carbCapGPerKg: 0,
+    } as unknown as MealPlanInput) as any;
 
   it('ручной день 7 приёмов: белок у цели (<2.5%), но не ниже цели', () => {
     const p = manualDay();
@@ -1972,9 +2480,15 @@ describe('белок дня приводится к цели срезом, а н
     const shownGrams = (note.match(/Б (\d+)\/\d+г/) || [])[1];
     const shownPct = (note.match(/Б (\d+)%/) || [])[1];
     if (shownGrams !== undefined) {
-      expect(Math.abs(Number(shownGrams) - Math.round(Number(p.totals.p))), 'граммы Б в ноте = факт').toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number(shownGrams) - Math.round(Number(p.totals.p))),
+        'граммы Б в ноте = факт',
+      ).toBeLessThanOrEqual(1);
     } else {
-      expect(Math.abs(Number(shownPct) - factPct), `процент Б в ноте ${shownPct} vs факт ${factPct}`).toBeLessThanOrEqual(1);
+      expect(
+        Math.abs(Number(shownPct) - factPct),
+        `процент Б в ноте ${shownPct} vs факт ${factPct}`,
+      ).toBeLessThanOrEqual(1);
     }
   });
 
@@ -1985,7 +2499,9 @@ describe('белок дня приводится к цели срезом, а н
     const m = note.match(/Сводка MPS: (\d+) feedings × (\d+) г\/meal/);
     expect(m, 'формат сводки').not.toBeNull();
     const meals = (p.meals || []) as any[];
-    const factFeed = meals.filter((mm: any) => Math.round((mm.items || []).reduce((s: number, i: any) => s + (i.p || 0), 0)) >= 25).length;
+    const factFeed = meals.filter(
+      (mm: any) => Math.round((mm.items || []).reduce((s: number, i: any) => s + (i.p || 0), 0)) >= 25,
+    ).length;
     const factAvg = Math.round((Number(p.totals.p) || 0) / Math.max(1, meals.length));
     expect(Number(m![1]), `feedings ${m![1]} vs ${factFeed}`).toBe(factFeed);
     expect(Number(m![2]), `avg ${m![2]} vs ${factAvg}`).toBe(factAvg);
@@ -2016,8 +2532,14 @@ describe('QG37: витамин D — адрес-добавка вместо «д
     const sexOf = (d: Day) => (d.id.startsWith('S') ? 'female' : 'male') as 'male' | 'female';
     const pct = (d: Day) => {
       const cov = analyzeMicroCoverage(
-        sumMicros(items(d).map(({ x }) => ({ id: x.id, amount: x.amount })), FOOD_DB as any),
-        sexOf(d) as any, d.w, 'none' as any, d.id.endsWith('тр'),
+        sumMicros(
+          items(d).map(({ x }) => ({ id: x.id, amount: x.amount })),
+          FOOD_DB as any,
+        ),
+        sexOf(d) as any,
+        d.w,
+        'none' as any,
+        d.id.endsWith('тр'),
       ).coverage as any[];
       return Number(cov.find((c: any) => c.nutrient === 'VitD')?.pct || 0);
     };
@@ -2028,8 +2550,9 @@ describe('QG37: витамин D — адрес-добавка вместо «д
       const p = pct(d);
       if (p >= 70) continue;
       low++;
-      const note = ((d.plan.notes || []) as string[])
-        .find((n) => typeof n === 'string' && /витамин D3\s*\d+\s*IU/i.test(n));
+      const note = ((d.plan.notes || []) as string[]).find(
+        (n) => typeof n === 'string' && /витамин D3\s*\d+\s*IU/i.test(n),
+      );
       if (note) addressed++;
       else bad.push(`${d.id} ${Math.round(p)}%`);
     }
@@ -2059,7 +2582,7 @@ describe('QG37: витамин D — адрес-добавка вместо «д
     const bad: string[] = [];
     let seen = 0;
     for (const d of DAYS) {
-      for (const n of ((d.plan.notes || []) as string[])) {
+      for (const n of (d.plan.notes || []) as string[]) {
         if (typeof n !== 'string' || !/Дефицит VitD/.test(n)) continue;
         seen++;
         if (!/добавка D3 2000 IU/.test(n)) bad.push(`${d.id}: нет адреса (${n.slice(0, 50)})`);

@@ -12,7 +12,9 @@
 import { describe, it, expect } from 'vitest';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
 import { getMicroFromFood, getReportMicroFromFood } from '../planner-micro-reader';
-import { sumMicros, sumMicrosForReport } from '../planner-micro-coverage';
+import { sumMicros, sumMicrosForReport, analyzeMicroCoverage } from '../planner-micro-coverage';
+import { buildDayPlan, type MealPlanInput } from '../meal-plan-engine';
+import { buildDayTargets } from '../planner-day-targets';
 
 const food = (id: string) => FOOD_DB.find((f) => f.id === id) as any;
 
@@ -63,5 +65,86 @@ describe('#1: витамины A/E/K — отчёт видит факт, под�
   it('сумматор отчёта без данных A/E/K не выдумывает ключ (known=false, не 0)', () => {
     const report = sumMicrosForReport([{ id: 'rice_white', amount: 100 }] as any, FOOD_DB as any);
     expect(Object.prototype.hasOwnProperty.call(report, 'VitA')).toBe(false);
+  });
+});
+
+describe('#1: ноты и витрина дня не спорят с полным фактом', () => {
+  const cases = [
+    { w: 80, lbm: 65, bf: 18, sex: 'male' as const, mc: 4, tr: true },
+    { w: 90, lbm: 73, bf: 19, sex: 'male' as const, mc: 6, tr: false },
+    { w: 50, lbm: 41, bf: 18, sex: 'female' as const, mc: 6, tr: true },
+  ];
+  const plans = cases.map((c) => {
+    const tgt: any = buildDayTargets({
+      weightKg: c.w,
+      presetGPerKg: 2.0,
+      fatFloorGPerKg: 0.8,
+      kbjuMode: 'auto',
+      goal: 'maintenance',
+      dietStyle: 'classic',
+    } as any);
+    const plan: any = buildDayPlan({
+      weightKg: c.w,
+      lbmKg: c.lbm,
+      bodyFatPct: c.bf,
+      sex: c.sex,
+      goalKcal: tgt.kcal,
+      goalProteinG: tgt.protein,
+      goalFatG: tgt.fats,
+      goalCarbsG: tgt.carbs,
+      mealsCount: c.mc,
+      isTrainingDay: c.tr,
+      trainStartMin: c.tr ? 18 * 60 : undefined,
+      trainDurationMin: 75,
+      allowIntraWorkout: true,
+      budget: 'medium',
+      dayOffset: 0,
+      cyclePhase: 'none',
+      variety: 'medium',
+      goal: 'maintenance',
+    } as unknown as MealPlanInput);
+    const items = (plan.meals || []).flatMap((m: any) =>
+      (m.items || []).map((x: any) => ({ id: x.id, amount: x.amount })),
+    );
+    const report = analyzeMicroCoverage(sumMicrosForReport(items, FOOD_DB as any), c.sex, c.w, 'none' as any, c.tr)
+      .coverage as any[];
+    return { c, plan, items, report };
+  });
+
+  it('microSummary: A/E/K известны и совпадают с полным фактом', () => {
+    for (const { c, plan, report } of plans) {
+      const cov = (plan.microSummary?.coverage || []) as any[];
+      expect(cov.length, 'качество full').toBeGreaterThan(0);
+      for (const k of ['VitA', 'VitE', 'VitK']) {
+        const shown = cov.find((x) => x.nutrient === k);
+        const fact = report.find((x) => x.nutrient === k);
+        expect(shown?.known, `${c.w}/${c.mc}/${k}: known`).toBe(true);
+        expect(shown?.pct, `${c.w}/${c.mc}/${k}: pct`).toBe(fact?.pct);
+      }
+    }
+  });
+
+  it('нота «Витамин E: X мг из Y мг» называет полный факт', () => {
+    for (const { c, plan, items } of plans) {
+      const note = (plan.notes || []).find((n: any) => typeof n === 'string' && n.includes('Витамин E:'));
+      if (!note) continue;
+      const m = String(note).match(/E ([\d.,]+) мг из/);
+      expect(m, `формат ноты: ${String(note).slice(0, 80)}`).toBeTruthy();
+      const fact = Number(sumMicrosForReport(items, FOOD_DB as any).VitE || 0);
+      expect(Number(String(m![1]).replace(',', '.')), `${c.w}/${c.mc}: нота vs факт`).toBe(Math.round(fact));
+    }
+  });
+
+  it('нота A/E/K не объявляет дефицит, которого нет в полном факте', () => {
+    for (const { c, plan, report } of plans) {
+      for (const n of plan.notes || []) {
+        if (typeof n !== 'string') continue;
+        const m = n.match(/^(?:🟡|⚠)\s*(?:Дефицит\s+)?(VitA|VitE|VitK)\b/);
+        if (!m) continue;
+        const fact = report.find((x) => x.nutrient === m[1]);
+        expect(fact, `${c.w}/${c.mc}: ${m[1]} в покрытии`).toBeTruthy();
+        expect(['deficit', 'low'], `${c.w}/${c.mc}: ${n}`).toContain(fact!.status);
+      }
+    }
   });
 });
