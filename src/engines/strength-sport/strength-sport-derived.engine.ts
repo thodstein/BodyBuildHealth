@@ -36,14 +36,26 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
   if (mockWeekNo != null) {
     const week = plan.weeksData.find((w) => w.week === mockWeekNo);
     const strategy = plan.mockMeet?.strategy ?? plan.inputSnapshot?.contestStrategy ?? 'balanced';
-    const next = mockMeetFromExplicitWeek(week, strategy);
+    const attemptMax =
+      plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
+    const next = mockMeetFromExplicitWeek(week, strategy, {
+      entryTotalKg: plan.inputSnapshot?.entryTotalKg,
+      snatchMax: Number(attemptMax.snatch) || undefined,
+      cleanJerkMax: Number(attemptMax.cleanJerk || attemptMax.clean) || undefined,
+    });
     if (next) {
       // Разминка и IWF-правила не выводятся из синглов недели — переносим из прежней карточки.
       if (prevMockMeet?.snatchWarmup) next.snatchWarmup = prevMockMeet.snatchWarmup;
       if (prevMockMeet?.cleanJerkWarmup) next.cleanJerkWarmup = prevMockMeet.cleanJerkWarmup;
-      const carriedWarnings = prevMockMeet?.warnings ?? plan.mockMeetWarnings;
-      if (carriedWarnings?.length) next.warnings = carriedWarnings;
+      // Warnings пересчитываются из новых попыток (20-кг правило/прыжки/порядок),
+      // а не переносятся от старой проекции.
       plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
+      // Rationale «карточка = план» тоже должен обновиться, иначе текст врёт.
+      const prefix = `🏁 Mock-неделя ${mockWeekNo}: заявки из явной разметки недели`;
+      if (plan.rationale.some((r) => r.startsWith(prefix))) {
+        const line = `${prefix} (карточка = план: ${next.snatch.join('/')} + ${next.cleanJerk.join('/')})`;
+        plan.rationale = plan.rationale.map((r) => (r.startsWith(prefix) ? line : r));
+      }
     }
     plan.mockMeet = next;
   }

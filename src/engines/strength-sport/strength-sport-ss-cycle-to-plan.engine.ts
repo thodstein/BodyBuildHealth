@@ -1335,10 +1335,11 @@ export function buildSSCyclePlan(
     const explicitMockWeekNo = [...(t.meta.mockWeeks || [])].reverse().find((wn) => explicitMockWeekNos.has(wn));
     const fromExplicitWeek =
       explicitMockWeekNo != null
-        ? mockMeetFromExplicitWeek(
-            weeksData.find((wk) => wk.week === explicitMockWeekNo),
-            strategy,
-          )
+        ? mockMeetFromExplicitWeek(weeksData.find((wk) => wk.week === explicitMockWeekNo), strategy, {
+            entryTotalKg: (input as any).entryTotalKg,
+            snatchMax: (attemptMax as any).snatch,
+            cleanJerkMax: (attemptMax as any).cleanJerk,
+          })
         : null;
     const mockWeekNo = fromExplicitWeek
       ? (explicitMockWeekNo ?? undefined)

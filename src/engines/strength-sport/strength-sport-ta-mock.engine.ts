@@ -8,7 +8,7 @@
  */
 import type { StrengthSportWorkMax, StrengthSportMockMeet, StrengthSportWeek } from './strength-sport.types';
 import type { WLStrategy } from './strength-sport-attempts.engine';
-import { buildWLMeetPlan } from './strength-sport-attempts.engine';
+import { buildWLMeetPlan, validateAttemptSequence, IWF_ENTRY_TOTAL_MARGIN_KG } from './strength-sport-attempts.engine';
 
 const MOCK_NOTE = 'Mock-старт: 3+3 попытки, 1 кг, 20-кг правило; симуляция, не реальный старт';
 
@@ -18,6 +18,7 @@ const MOCK_NOTE = 'Mock-старт: 3+3 попытки, 1 кг, 20-кг прав
 export function mockMeetFromExplicitWeek(
   week: StrengthSportWeek | undefined,
   strategy: WLStrategy,
+  opts?: { entryTotalKg?: number; snatchMax?: number; cleanJerkMax?: number },
 ): StrengthSportMockMeet | null {
   if (!week) return null;
   const attemptsOf = (id: string): [number, number, number] | null => {
@@ -70,11 +71,43 @@ export function mockMeetFromExplicitWeek(
     snatch,
     cleanJerk,
     total: snatch[2] + cleanJerk[2],
-    warnings: [],
+    warnings: buildMockWarnings(snatch, cleanJerk, opts),
     snatchWarmup,
     cleanJerkWarmup,
     note: `Mock-старт: заявки из фактических синглов недели ${week.week} (симуляция, не реальный старт)`,
   };
+}
+
+function buildMockWarnings(
+  snatch: [number, number, number],
+  cleanJerk: [number, number, number],
+  opts?: { entryTotalKg?: number; snatchMax?: number; cleanJerkMax?: number },
+): string[] {
+  const warnings: string[] = [];
+  const declaredTotal =
+    opts?.entryTotalKg != null ? opts.entryTotalKg : (Number(opts?.snatchMax) || 0) + (Number(opts?.cleanJerkMax) || 0);
+  if (declaredTotal > 0) {
+    const openerSum = snatch[0] + cleanJerk[0];
+    const minOpenerSum = declaredTotal - IWF_ENTRY_TOTAL_MARGIN_KG;
+    if (openerSum < minOpenerSum) {
+      warnings.push(
+        `IWF 20-кг правило: сумма первых попыток ${openerSum} кг < заявленный тотал −20 (${minOpenerSum} кг). Поднимите opener или заявите меньший entry total.`,
+      );
+    }
+  }
+  warnings.push(
+    ...validateAttemptSequence(
+      { opener: snatch[0], second: snatch[1], third: snatch[2] },
+      { declarationKg: Number(opts?.snatchMax) || 0, lift: 'snatch', entryTotalKg: opts?.entryTotalKg },
+    ),
+  );
+  warnings.push(
+    ...validateAttemptSequence(
+      { opener: cleanJerk[0], second: cleanJerk[1], third: cleanJerk[2] },
+      { declarationKg: Number(opts?.cleanJerkMax) || 0, lift: 'cleanJerk', entryTotalKg: opts?.entryTotalKg },
+    ),
+  );
+  return warnings;
 }
 
 export function buildMockMeet(

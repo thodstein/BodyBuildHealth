@@ -74,6 +74,7 @@ describe('refreshStrengthSportDerived: mockMeet из mock-недели', () => {
     expect(plan.mockMeet!.snatch).toContain(77);
     expect(plan.mockMeet!.total).toBe(plan.mockMeet!.snatch[2] + plan.mockMeet!.cleanJerk[2]);
     expect(buildStrengthSportReport(plan)).toContain('77');
+    expect(plan.rationale.join(' ')).toMatch(/карточка = план:.*77/);
   });
 
   it('complete-12 (generated mock нед.11): правка сингла толчка → plan.mockMeet и отчёт обновлены', () => {
@@ -164,7 +165,7 @@ describe('refreshStrengthSportDerived: mockMeet из mock-недели', () => {
     const cleanJerkWarmup = before.cleanJerkWarmup!.map((w) => ({ ...w }));
     const warnings = [...before.warnings];
 
-    setThirdSingle(singlesExercise(plan, 11, 'clean_and_jerk'), 88, 88);
+    setThirdSingle(singlesExercise(plan, 11, 'clean_and_jerk'), 101, 101);
     refreshStrengthSportDerived(plan);
 
     expect(plan.mockMeet!.snatchWarmup).toEqual(snatchWarmup);
@@ -172,6 +173,21 @@ describe('refreshStrengthSportDerived: mockMeet из mock-недели', () => {
     expect(plan.mockMeet!.warnings).toEqual(warnings);
     expect(plan.mockMeet!.note).toMatch(/фактических синглов недели 11/);
     expect(plan.mockMeet!.note).not.toMatch(/явной разметки/);
+  });
+
+  it('warnings пересчитываются из новых попыток, а не переносятся', () => {
+    const plan = buildPlan(SS_TA_COMP_12);
+    const snatch = singlesExercise(plan, 12, 'snatch');
+    const idx = singleIndexes(snatch);
+    const saved = snatch.workSets[idx[2]];
+    snatch.workSets[idx[2]] = { ...saved, weight: 1, pct: 1 };
+
+    refreshStrengthSportDerived(plan);
+    expect(plan.mockMeet!.warnings.join(' ')).toMatch(/ниже предыдущей/);
+
+    snatch.workSets[idx[2]] = { ...saved };
+    refreshStrengthSportDerived(plan);
+    expect(plan.mockMeet!.warnings.join(' ')).not.toMatch(/ниже предыдущей/);
   });
 
   it('без mockMeet и mockMeetWeek refresh не падает и не создаёт mockMeet', () => {

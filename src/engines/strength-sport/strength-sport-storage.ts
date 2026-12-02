@@ -3,6 +3,7 @@
  * Миграция v1→v3: старые планы без velocityHistory/distanceM/timeCapS/week.taper → добавляем поля.
  */
 import type { StrengthSportPlan } from './strength-sport.types';
+import { getStrengthSportPattern } from './strength-sport-split-patterns';
 
 const KEY = 'he_strength_sport_plan_v1';
 const LIST_KEY = 'he_strength_sport_plans_v1';
@@ -13,6 +14,18 @@ function migratePlan(p: any): any {
   // v1→v3: ensure inputSnapshot.velocityHistory exists
   if (!p.inputSnapshot) p.inputSnapshot = {};
   if (p.inputSnapshot.velocityHistory === undefined) p.inputSnapshot.velocityHistory = undefined;
+  // Старые rolling-планы хранили в daysPerWeek фактический максимум (6),
+  // без sessionsPerWeekActual. Возвращаем слайдер к длине цикла и сохраняем
+  // фактическую частоту отдельно, иначе экспорт считает неделю 6-дневной.
+  const savedPattern = getStrengthSportPattern(String(p.inputSnapshot.patternId || ''));
+  if (savedPattern && savedPattern.rotationDays < 7) {
+    if (p.inputSnapshot.daysPerWeek !== savedPattern.sessionsPerRotation)
+      p.inputSnapshot.daysPerWeek = savedPattern.sessionsPerRotation;
+    if (p.inputSnapshot.sessionsPerWeekActual == null && Array.isArray(p.weeksData) && p.weeksData.length) {
+      const actual = p.weeksData.reduce((a: number, w: any) => Math.max(a, w.sessions?.length || 0), 0);
+      if (actual > 0) p.inputSnapshot.sessionsPerWeekActual = actual;
+    }
+  }
   if (p.inputSnapshot.velocityLossPct === undefined) p.inputSnapshot.velocityLossPct = undefined;
   // ensure workSets have distanceM/timeCapS for carries
   if (Array.isArray(p.weeksData)) {
