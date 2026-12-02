@@ -130,6 +130,7 @@ describe('Та-аудит UI', () => {
     expect(text).toContain('Masters 40-44');
     expect(text).toContain('Тазовое дно');
     expect(text).toContain('Mock-старт');
+    expect(text).toContain('GAMX в отчёте и карточке вариантов считается от ПМ');
     expect(text).toContain('Разминка: рывок');
   });
 

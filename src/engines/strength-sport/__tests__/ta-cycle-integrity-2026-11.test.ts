@@ -285,7 +285,7 @@ describe('mock: explicit-неделя = фактические заявки', ()
     // Explicit mock: карточка от фактических сетов, поэтому projection её не сдвигает.
     expect(projected.mockMeet!.snatch).toEqual(base.mockMeet!.snatch);
     expect(projected.mockMeet!.cleanJerk).toEqual(base.mockMeet!.cleanJerk);
-    expect(projected.mockMeet!.note).toMatch(/явной разметки/);
+    expect(projected.mockMeet!.note).toMatch(/фактических синглов недели/);
     // А сами заявки карточки = сеты недели 12.
     const week = projected.weeksData[11];
     const snatch = week.sessions.find((s) => s.sessionTag === 'snatch_day')!.exercises.find((e) => e.id === 'snatch')!;
@@ -303,7 +303,7 @@ describe('mock: explicit-неделя = фактические заявки', ()
       inputFor({ weeks: 12, daysPerWeek: 5, attemptsFromForecast: true }),
       { cycleMode: 'faithful' },
     );
-    expect(plan.mockMeet).toEqual(buildMockMeet(plan.forecast!.projectedMax, 'balanced'));
+    expect(plan.mockMeet).toEqual({ ...buildMockMeet(plan.forecast!.projectedMax, 'balanced'), week: 11 });
     const mock = plan.weeksData[10].sessions.find((s) => s.sessionTag === 'mock_meet')!;
     expect(mock.exercises.find((e) => e.id === 'snatch')!.workSets.map((s) => s.weight)).toEqual(plan.mockMeet!.snatch);
   });

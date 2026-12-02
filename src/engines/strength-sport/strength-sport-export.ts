@@ -42,10 +42,16 @@ export interface StrengthExportRow {
   timeCapS?: number;
 }
 
-/** Дней в неделю плана: из снимка входа, иначе — фактическое число сессий 1-й недели. */
+/**
+ * Дней в неделю плана: сначала фактический максимум сессий (rolling 3/1 = 6),
+ * затем запрошенный слайдер, иначе — фактическое число сессий 1-й недели.
+ */
 function sessionsPerWeekOf(plan: StrengthSportPlan): number | null {
-  const n = Number((plan.inputSnapshot as any)?.daysPerWeek);
-  if (Number.isInteger(n) && n >= 2 && n <= 6) return n;
+  const snap = plan.inputSnapshot;
+  const actualWeek = Number(snap?.sessionsPerWeekActual);
+  if (Number.isInteger(actualWeek) && actualWeek >= 2 && actualWeek <= 6) return actualWeek;
+  const requested = Number(snap?.daysPerWeek);
+  if (Number.isInteger(requested) && requested >= 2 && requested <= 6) return requested;
   const actual = plan.weeksData?.[0]?.sessions?.length;
   return Number.isInteger(actual) && actual >= 2 && actual <= 6 ? actual : null;
 }

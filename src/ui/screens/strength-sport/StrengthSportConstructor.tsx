@@ -15,6 +15,7 @@ import { refreshStrengthSportDerived } from '../../../engines/strength-sport/str
 import {
   STRENGTH_SPORT_PATTERNS,
   recommendStrengthSportPattern,
+  getStrengthSportPattern,
   isRollingPattern,
   weeklySessionEquivalent,
   type StrengthSportPattern,
@@ -388,7 +389,13 @@ export const StrengthSportConstructor: React.FC = () => {
     if (snap.level) setLevel(snap.level);
     const savedWeeks = Number(snap.weeks) || Number(saved.weeks);
     if (Number.isFinite(savedWeeks) && savedWeeks > 0) setWeeks(savedWeeks);
-    const savedDays = Number(snap.daysPerWeek) || Number(saved.weeksData?.[0]?.sessions?.length);
+    // Старые rolling-планы хранили в daysPerWeek фактический максимум 6;
+    // слайдер должен восстановить длину цикла (3), иначе rolling теряется.
+    const savedPattern = getStrengthSportPattern(String(snap.patternId || ''));
+    const savedDays =
+      savedPattern && savedPattern.rotationDays < 7
+        ? savedPattern.sessionsPerRotation
+        : Number(snap.daysPerWeek) || Number(saved.weeksData?.[0]?.sessions?.length);
     if (Number.isFinite(savedDays) && savedDays >= 2 && savedDays <= 6) setDays(savedDays);
     const wmPatch = safeWorkMaxPatch(snap.workMax);
     if (Object.keys(wmPatch).length) setWorkMax((prev) => ({ ...prev, ...wmPatch }));

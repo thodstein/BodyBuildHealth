@@ -242,6 +242,9 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             </div>
           ) : null}
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{mock.note}</div>
+          <div style={{ fontSize: 10, color: TEXT_3, marginTop: 2 }}>
+            GAMX в отчёте и карточке вариантов считается от ПМ, а не от mock-тотала.
+          </div>
         </SectionCard>
       )}
       <TaStrongmanMockCard plan={plan} />

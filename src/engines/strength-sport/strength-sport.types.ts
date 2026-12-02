@@ -113,6 +113,8 @@ export interface StrengthSportMastersInfo {
 }
 export interface StrengthSportMockMeet {
   strategy: 'conservative' | 'balanced' | 'aggressive';
+  /** Номер mock-недели-источника; undefined у fallback-проекции по ПМ. */
+  week?: number;
   snatch: [number, number, number];
   cleanJerk: [number, number, number];
   total: number;
@@ -127,6 +129,8 @@ export interface StrengthSportInput {
   level: StrengthSportLevel;
   weeks: number;
   daysPerWeek: number; // 2-6
+  /** Фактический максимум сессий/нед (для rolling 5-6); слайдер daysPerWeek не перезаписывает. */
+  sessionsPerWeekActual?: number;
   workMax: StrengthSportWorkMax;
   // Готовность новичка (IWF L1) и женский скрининг — только подсказки/гейт, не диагноз.
   beginnerReadiness?: BeginnerReadinessInput;
@@ -290,6 +294,10 @@ export interface StrengthSportPlan {
   masters?: StrengthSportMastersInfo;
   female?: FemaleScreenResult;
   mockMeet?: StrengthSportMockMeet | null;
+  /** Неделя-источник mock-старта; хранится отдельно, чтобы пережить временный mockMeet=null. */
+  mockMeetWeek?: number;
+  /** IWF-warnings mock-старта; переживают временный mockMeet=null. */
+  mockMeetWarnings?: string[];
   /** Стронг-mock: симуляция ивентов по факту mock-недели (не IWF 3+3). */
   strongmanMock?: import('./strength-sport-sm-mock.engine').StrengthSportStrongmanMock | null;
   autoregulation?: StrengthSportAutoregulationInfo;

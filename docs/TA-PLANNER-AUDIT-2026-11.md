@@ -253,11 +253,11 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 
 | Команда | Результат |
 |---|---|
-| `npm run type-check` | 0 ошибок (полный проект, 30.11.2026) |
-| `vitest src/engines/strength-sport` | 111 файлов / 1582 теста, 0 падений |
+| `tsc --noEmit` (TA-граф) | 0 ошибок (2026-12); полный проект блокирован чужим WIP `IndividualPlanContext.tsx` / `NutritionDiary.tsx` |
+| `vitest src/engines/strength-sport` | 113 файлов / 1593 теста, 0 падений |
 | `vitest src/ui/screens/strength-sport` | 21 файл / 128 тестов, 0 падений |
 | `npm run verify:apk-design` | OK (UI-маркеры не затронуты) |
-| `npm run build` | OK (precache 306 entries, `dist/gamx` 22.5 МБ lazy-assets) |
+| `npm run build` | OK (precache 300 entries, `dist/gamx` 22.5 МБ lazy-assets) |
 | Новый набор `ta-planner-audit-2026-11.test.ts` | 16 тестов: тяги, классика, 2 дня, faithful, делод-фаза, RIR, фронт-присед, rationale, стратегия, IWF-категории, Sinclair-кап, 20-кг правило |
 | `ta-pro-autoreg-youth-2026-11.test.ts` | 12 тестов: авторегуляция, youth-категории, разминка mock, заявки от прогноза |
 | `ta-real-pm-ui-2026-11.test.tsx` | 2 теста: реальный UI-прогон на ПМ — новичок/женщина/entry total 190/заявки от прогноза; полная готовность разблокирует классику |
@@ -343,4 +343,4 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 | 29 | Карточные/тайминговые правила | **сделано**: 1/2 мин, сигналы 30 с, 2 изменения, декларация в первые 30 с, уменьшение до старта таймера; движок + справочник + строка в карточке попыток | `strength-sport-ta-card.engine.ts`, `TaReferencePanel.tsx`, `StrengthSportPlanView.tsx` |
 | 30 | Границы 2026-12 | **сделано**: GAMX-A/U17/M, strongman event-mock, bodyweight-метаданные, rolling 3/1 UI | `TaGamxCard.tsx`, `TaStrongmanMockCard.tsx`, `strength-sport-load-model.ts`, `StrengthSportConstructor.tsx` |
 
-Проверки после выполнения: `vitest src/engines/strength-sport` — 111 файлов / 1582 теста; `vitest src/ui/screens/strength-sport` — 21 файл / 128 тестов; `verify:apk-design` — OK; полный `tsc` — 0 ошибок; `npm run build` — OK (precache 306 entries, `dist/gamx` 22.5 МБ lazy-assets).
+Проверки после выполнения: `vitest src/engines/strength-sport` — 113 файлов / 1593 теста; `vitest src/ui/screens/strength-sport` — 21 файл / 128 тестов; `verify:apk-design` — OK; `tsc` TA-граф — 0 ошибок (полный проект блокирован чужим nutrition WIP); `npm run build` — OK (precache 300 entries, `dist/gamx` 22.5 МБ lazy-assets).

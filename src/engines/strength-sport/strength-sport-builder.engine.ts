@@ -793,22 +793,31 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     }),
   );
   // P0-5 frequencyPenalty — если outside high + 5× зал, форсим 3×
+  // Rolling 3/1 даёт 6 сессий/нед при слайдере 3×, поэтому штраф считаем по
+  // фактической частоте, а не по daysPerWeek.
+  const actualWeeklySessions =
+    pattern.rotationDays < 7 ? Math.ceil((pattern.sessionsPerRotation * 7) / pattern.rotationDays) : daysPerWeek;
+  const frequencyPenaltyTriggered =
+    outsideFrequencyPenalty(input.outsideLoad as OutsideLoad) === 1 && actualWeeklySessions >= 4;
   let effectiveDaysPerWeek = daysPerWeek;
-  if (outsideFrequencyPenalty(input.outsideLoad as OutsideLoad) === 1 && daysPerWeek >= 4) {
+  if (frequencyPenaltyTriggered) {
     effectiveDaysPerWeek = 3;
   }
+  let frequencyPenaltyApplied = false;
   // если форсим дни — пересобираем pattern с учётом WL low
-  if (effectiveDaysPerWeek !== daysPerWeek) {
+  if (frequencyPenaltyTriggered) {
     // PRO: для WL outside low не форсим 3× (WL интерференция низкая) — только high
     const isWLLow = mode === 'weightlifting' && outsideMetrics?.interference === 'low';
     if (!isWLLow) {
       const forced = recommendStrengthSportPattern(mode, effectiveDaysPerWeek, level, goal, input.equipment);
-      if (forced.sessionsPerRotation === effectiveDaysPerWeek) pattern = forced;
+      if (forced.sessionsPerRotation === effectiveDaysPerWeek) {
+        pattern = forced;
+        frequencyPenaltyApplied = effectiveDaysPerWeek < actualWeeklySessions || effectiveDaysPerWeek !== daysPerWeek;
+      }
     } else {
       effectiveDaysPerWeek = daysPerWeek;
     }
   }
-  const frequencyPenaltyApplied = effectiveDaysPerWeek !== daysPerWeek;
   // Masters: frequencyCap (IMWA/Huebner) — не только строка в rationale: план
   // не должен строиться на 6 днях, если ориентир 3. Ограничиваем частоту и берём
   // паттерн под неё; если паттерн всё же даст больше сессий — ниже честный warning.
@@ -861,7 +870,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   }
   if (frequencyPenaltyApplied)
     rationale.push(
-      `Частота скорректирована: внезальная высокая → зал ${daysPerWeek}× → ${effectiveDaysPerWeek}× (frequencyPenalty)`,
+      `Частота скорректирована: внезальная высокая → зал ${actualWeeklySessions}× → ${effectiveDaysPerWeek}× (frequencyPenalty)`,
     );
   if (mode === 'strongman' || mode === 'weightlifting') {
     rationale.push(...buildTaperRationale(weeks, input.competitionDate, mode));
@@ -1797,12 +1806,11 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       warnings.push('Mock-старт (стронг): ПМ ивентов не заданы — проекция не построена');
     }
   }
-  // Rolling: снапшот хранит фактический максимум сессий (6), а не слайдер 3 —
-  // экспорт/fallback-даты и частота не должны занижать неделю.
-  if (pattern.rotationDays < 7) {
-    const actualMax = weeksData.reduce((a, w) => Math.max(a, w.sessions.length), 0);
-    if (actualMax > 0) snap.daysPerWeek = actualMax;
-  }
+  // Rolling: `snap.daysPerWeek` остаётся запрошенным (конструктор восстанавливает по нему
+  // слайдер 3×), а фактический максимум сессий уходит в `sessionsPerWeekActual` —
+  // его читает экспорт/fallback-даты, чтобы неделя не выглядела 3-дневной.
+  const actualSessionsPerWeek = weeksData.reduce((a, w) => Math.max(a, w.sessions.length), 0);
+  if (actualSessionsPerWeek > 0) snap.sessionsPerWeekActual = actualSessionsPerWeek;
   const plan: StrengthSportPlan = {
     id: `ss_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     mode,

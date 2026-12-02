@@ -4,9 +4,11 @@
  * веса, которых в плане уже нет.
  *
  * Чистый движок: не читает storage/UI, не мутирует weeksData; меняет только
- * strongmanMock (из фактической mock-недели), прогноз, wlMeetPlan и аудиты.
+ * strongmanMock (из фактической mock-недели), mockMeet (IWF 3+3 из фактических
+ * заявок недели), прогноз, wlMeetPlan и аудиты.
  */
 import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
+import { mockMeetFromExplicitWeek } from './strength-sport-ta-mock.engine';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { auditInol } from './strength-sport-ta-inol.engine';
@@ -19,6 +21,31 @@ export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSp
   if (plan.strongmanMock?.week) {
     const week = plan.weeksData.find((w) => w.week === plan.strongmanMock!.week);
     plan.strongmanMock = buildStrongmanMockFromWeek(week, plan.workMax, plan.strongmanMock.strategy);
+  }
+
+  // Сохранённые планы до 2026-12 не имеют mockMeetWeek: бэкфиллим из card.week,
+  // иначе первый же refresh с null потеряет неделю навсегда.
+  if (plan.mockMeetWeek == null && plan.mockMeet?.week != null) plan.mockMeetWeek = plan.mockMeet.week;
+
+  // IWF mockMeet: неделя-источник — у самой карточки или на уровне плана (после
+  // временного mockMeet=null). Fallback-проекция по ПМ (недели нет) от правки
+  // сетов не зависит. Нет 3+3 синглов — карточка честно гаснет, но mockMeetWeek
+  // сохраняется: вернут вес — вернётся и карточка.
+  const prevMockMeet = plan.mockMeet;
+  const mockWeekNo = plan.mockMeet?.week ?? plan.mockMeetWeek;
+  if (mockWeekNo != null) {
+    const week = plan.weeksData.find((w) => w.week === mockWeekNo);
+    const strategy = plan.mockMeet?.strategy ?? plan.inputSnapshot?.contestStrategy ?? 'balanced';
+    const next = mockMeetFromExplicitWeek(week, strategy);
+    if (next) {
+      // Разминка и IWF-правила не выводятся из синглов недели — переносим из прежней карточки.
+      if (prevMockMeet?.snatchWarmup) next.snatchWarmup = prevMockMeet.snatchWarmup;
+      if (prevMockMeet?.cleanJerkWarmup) next.cleanJerkWarmup = prevMockMeet.cleanJerkWarmup;
+      const carriedWarnings = prevMockMeet?.warnings ?? plan.mockMeetWarnings;
+      if (carriedWarnings?.length) next.warnings = carriedWarnings;
+      plan.mockMeetWarnings = next.warnings.length ? [...next.warnings] : undefined;
+    }
+    plan.mockMeet = next;
   }
 
   // Прогноз — ДО заявок: при attemptBasis='projected' wlMeetPlan берёт projectedMax.

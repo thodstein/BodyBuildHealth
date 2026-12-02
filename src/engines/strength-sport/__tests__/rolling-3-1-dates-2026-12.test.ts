@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
+import { sessionDateIso } from '../strength-sport-export';
 
 const IN = {
   mode: 'weightlifting',
@@ -25,7 +26,19 @@ describe('Rolling 3/1: абсолютный 4-дневный цикл, а не �
     expect(w2).toEqual(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-19', '2026-12-20']);
     expect(w1.length).toBe(6);
     expect(w2.length).toBe(5);
-    // Снапшот не занижает неделю слайдером 3: экспорт/частота видят фактический максимум.
-    expect(plan.inputSnapshot?.daysPerWeek).toBe(6);
+    // Снапшот хранит запрошенный слайдер 3 (конструктор восстанавливает форму по нему),
+    // а фактический максимум 6 — в sessionsPerWeekActual: его читает экспорт/fallback-даты.
+    expect(plan.inputSnapshot?.daysPerWeek).toBe(3);
+    expect(plan.inputSnapshot?.sessionsPerWeekActual).toBe(6);
+  });
+
+  it('экспорт/fallback-даты раскладывают по 6 сессиям, а не по слайдеру 3', () => {
+    const plan = buildStrengthSportPlan(IN);
+    const wk = plan.weeksData[0];
+    // Сессия без личной даты (day 5) — экспорт считает день недели от частоты.
+    const noDate = { day: 5, week: 1, sessionTag: 'snatch_day' } as any;
+    // 6×/нед: Пн-Сб → day 5 = Пт 2026-12-11; слайдер 3 дал бы Ср 2026-12-09.
+    expect(sessionDateIso(plan, wk, noDate)).toBe('2026-12-11');
+    expect(sessionDateIso(plan, wk, noDate)).not.toBe('2026-12-09');
   });
 });

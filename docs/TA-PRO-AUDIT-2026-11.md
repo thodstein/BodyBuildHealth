@@ -81,11 +81,11 @@
 
 | Команда | Результат |
 |---|---|
-| `npm run type-check` | 0 ошибок (полный `npm run type-check`) |
-| `vitest src/engines/strength-sport` | 111 файлов / 1582 теста |
+| `tsc --noEmit` (TA-граф) | 0 ошибок; полный проект красный только в чужом WIP `IndividualPlanContext.tsx` / `NutritionDiary.tsx` (nutrition) |
+| `vitest src/engines/strength-sport` | 113 файлов / 1593 теста |
 | `vitest src/ui/screens/strength-sport` | 21 файл / 128 тестов |
 | `npm run verify:apk-design` | OK |
-| `npm run build` | OK, precache 306 entries; `dist/gamx` 22.5 МБ lazy-assets |
+| `npm run build` | OK, precache 300 entries; `dist/gamx` 22.5 МБ lazy-assets |
 | `git diff --check` | 0 |
 
 ## 5. Границы, закрытые в 2026-12
@@ -98,11 +98,18 @@
   (`buildStrongmanMockFromWeek`) и пересобирается после finalize; карточка
   `TaStrongmanMockCard`; IWF 3+3 к стронгу не применяется; для параметрического
   пика — честно помеченная проекция по ПМ.
+- **IWF mock-старт**: `plan.mockMeet.week` + `mockMeetFromExplicitWeek` в `ta-mock`;
+  после ручной правки сета `refreshStrengthSportDerived` пересобирает заявки,
+  карточка «Mock-старт» и отчёт совпадают с фактической mock-неделей; `mockMeetWeek`
+  бэкфиллится у старых планов и переживает временный `mockMeet=null`, warmup/warnings
+  восстанавливаются из недели/plan-поля.
 - **bodyweight**: модель нагрузки упражнения — `Exercise.loadModel` в каталоге;
   builder и INOL читают метаданные, а не глобальный whitelist; `pullup_weighted`
   и `bulgarian_split` остаются с внешним весом, явный `bodyweight:true` в цикле сильнее.
 - **Rolling 3/1**: UI показывает «3 / 4 дня», 7-дневный preview со сдвигом и
-  предупреждение «в некоторых неделях 6 сессий — не ошибка слайдера».
+  предупреждение «в некоторых неделях 6 сессий — не ошибка слайдера»;
+  frequency-penalty при высокой внезальной считает фактические 5-6 сессий,
+  а не слайдер 3, и форсит 3×.
 
 Технические ограничения (не продуктовые TODO): age-group таблицы — только TOTAL
 (рывок/толчок отдельно приложению не нужны); 22.5 МБ таблиц грузятся лениво

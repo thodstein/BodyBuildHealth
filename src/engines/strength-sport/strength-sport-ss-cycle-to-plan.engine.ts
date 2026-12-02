@@ -43,7 +43,7 @@ import { auditInol } from './strength-sport-ta-inol.engine';
 import { forecastPeak } from './strength-sport-ta-forecast.engine';
 import { mastersInfo } from './strength-sport-ta-masters.engine';
 import { femaleScreen } from './strength-sport-ta-female.engine';
-import { buildMockMeet } from './strength-sport-ta-mock.engine';
+import { buildMockMeet, mockMeetFromExplicitWeek } from './strength-sport-ta-mock.engine';
 import {
   buildStrongmanMock,
   buildStrongmanMockFromWeek,
@@ -330,37 +330,7 @@ function workMaxFamilyFor(id: string): { label: string; keys: string[] } {
 
 // Явно размеченная mock-неделя: карточка строится из ФАКТИЧЕСКИХ заявок недели,
 // иначе при attemptsFromForecast/aggressive карточка (от attemptMax) расходилась с планом.
-function mockMeetFromExplicitWeek(
-  week: StrengthSportWeek | undefined,
-  strategy: WLStrategy,
-): StrengthSportMockMeet | null {
-  if (!week) return null;
-  const attemptsOf = (id: string): [number, number, number] | null => {
-    for (const sess of week.sessions) {
-      for (const ex of sess.exercises) {
-        if (ex.id !== id) continue;
-        const singles = (ex.workSets || [])
-          .filter((s) => Number(s.reps) === 1)
-          .map((s) => Number(s.weight))
-          .filter((w) => Number.isFinite(w) && w > 0);
-        if (singles.length >= 3)
-          return [singles[singles.length - 3], singles[singles.length - 2], singles[singles.length - 1]];
-      }
-    }
-    return null;
-  };
-  const snatch = attemptsOf('snatch');
-  const cleanJerk = attemptsOf('clean_and_jerk');
-  if (!snatch || !cleanJerk) return null;
-  return {
-    strategy,
-    snatch,
-    cleanJerk,
-    total: snatch[2] + cleanJerk[2],
-    warnings: [],
-    note: `Mock-старт: заявки из явной разметки недели ${week.week} (симуляция, не реальный старт)`,
-  };
-}
+// (mockMeetFromExplicitWeek — в strength-sport-ta-mock.engine: нужна и при refresh.)
 
 // После DUP/интенсив-техники: у сетов, чей вес реально изменён, pct = вес / база.
 function refreshPctAfterWeightMutation(
@@ -669,6 +639,7 @@ export function buildSSCyclePlan(
   const missingBaseFamilies = new Set<string>();
   const exBase = new WeakMap<StrengthSportExercise, number>();
   let generatedMock: StrengthSportMockMeet | null = null;
+  let generatedMockWeek: number | null = null;
   const wmValid = (k: string): boolean => {
     const n = Number((input.workMax as any)?.[k]);
     return Number.isFinite(n) && n > 0;
@@ -1069,6 +1040,7 @@ export function buildSSCyclePlan(
         const mock = buildMockMeet(attemptMax, strategy, (input as any).entryTotalKg);
         if (mock) {
           generatedMock = mock;
+          generatedMockWeek = w;
           const lastIdx = sessions.length - 1;
           const lastDay = sessions[lastIdx].day;
           sessions[lastIdx] = mockSessionFor(
@@ -1368,8 +1340,17 @@ export function buildSSCyclePlan(
             strategy,
           )
         : null;
+    const mockWeekNo = fromExplicitWeek
+      ? (explicitMockWeekNo ?? undefined)
+      : generatedMock && generatedMockWeek != null
+        ? generatedMockWeek
+        : undefined;
+    // Неделя-источник хранится на уровне плана: переживает временный mockMeet=null
+    // (стёртый вес в mock-неделе) и возвращает карточку после ввода веса обратно.
+    plan.mockMeetWeek = mockWeekNo;
     plan.mockMeet =
       fromExplicitWeek || generatedMock || buildMockMeet(attemptMax, strategy, (input as any).entryTotalKg);
+    if (plan.mockMeet && mockWeekNo != null) plan.mockMeet.week = mockWeekNo;
     if (fromExplicitWeek) {
       rationale.push(
         `🏁 Mock-неделя ${explicitMockWeekNo}: заявки из явной разметки недели (карточка = план: ${fromExplicitWeek.snatch.join('/')} + ${fromExplicitWeek.cleanJerk.join('/')})`,
@@ -1380,6 +1361,8 @@ export function buildSSCyclePlan(
       );
     }
     if (plan.mockMeet?.warnings.length) warnings.push(...plan.mockMeet.warnings);
+    // Warnings переживают временный mockMeet=null (для карточки после восстановления).
+    plan.mockMeetWarnings = plan.mockMeet?.warnings?.length ? [...plan.mockMeet.warnings] : plan.mockMeetWarnings;
   }
   // Стронг-mock = симуляция ивентов, а не IWF 3+3: сводка строится из ФАКТИЧЕСКОЙ
   // mock-недели (после DUP/интенсив-техники). Сессии не заменяем и не добавляем —
