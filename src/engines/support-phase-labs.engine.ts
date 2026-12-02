@@ -382,6 +382,7 @@ export const CLASS_LAB_ADDONS: ClassLabAddon[] = [
     classes: ['boldenone', 'dht_inject'], attachTo: ['K2'],
     items: [
       it('ОАК q2–4w (HCT/HGB/RBC/PLT) + ферритин/Fe/TSAT', 'HCT<52%, TSAT 20–45%', 'HCT ↑ (♂ >54%, ♀ >52%) — только врачебная флеботомия', undefined),
+      it('E2 (чувств. метод) q3–4w — контроль подавления эстрогенов', 'E2 20–40 пг/мл (НЕ добавлять ИА вслепую)', 'E2 <15 пг/мл — сухость суставов, ↓ либидо, дислипидемия: отменить ИА / добавить ароматизацию', 'Болденон снижает E2 через метаболиты'),
     ],
   },
   {
@@ -493,7 +494,8 @@ export function phaseCardsFor(
 ): PhaseLabCard[] {
   const out: PhaseLabCard[] = [K0_BASELINE, K9_PREANALYTICS];
   const onPed = !!flags && (
-    !!flags.hasAAS || !!flags.hasSarm || !!flags.hasGH || !!flags.hasInsulin || !!flags.hasIGF
+    !!flags.hasAAS || !!flags.hasSarm || !!flags.hasGH || !!flags.hasInsulin || !!flags.hasIGF ||
+    !!flags.hasClenbut || !!flags.hasT3 || !!flags.hasT4 || !!flags.hasMGF
   );
   if (!onPed && phase !== 'pct' && phase !== 'fertility' && phase !== 'trt' && phase !== 'bridge') {
     return out;
@@ -622,9 +624,9 @@ export function addonsFor(activeClasses: Array<string | null | undefined>): Clas
     a.classes.some(c => {
       const nc = normClass(c);
       if (norm.has(nc)) return true;
-      // класс-префикс: 'trenbolone' покрывает 'tren_acet' и наоборот
+      // класс-префикс с границей сегмента (чтобы 'dht' не зацеплял 'dht_inject' без точного алиаса)
       for (const n of norm) {
-        if (n.startsWith(nc) || nc.startsWith(n)) return true;
+        if (n === nc || n.startsWith(nc + '_') || nc.startsWith(n + '_')) return true;
       }
       return false;
     }),

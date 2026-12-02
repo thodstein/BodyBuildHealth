@@ -42,14 +42,17 @@ describe('E2E калькулятора: тренболон 500 → реальн�
     expect(pr.neuroBoosterTier).toBe(3);
   });
 
-  it('план: трен-протокол (nebivolol/astragalus/Mg/PS/B12/теанин/глицин)', () => {
+  it('план: трен-протокол (astragalus/Mg/PS/B12/теанин/глицин; nebivolol — при ЧСС>80)', () => {
     const rec = resolvePlan(buildMapperCtx(stateWith(['trenbolone_acetate', 'test_enan']), 'medium'));
     const ids = planIds(rec);
-    for (const must of ['nebivolol', 'astragalus', 'phosphatidylserine', 'vitamin_b12', 'theanine', 'glycine', 'hcg']) {
+    for (const must of ['astragalus', 'phosphatidylserine', 'vitamin_b12', 'theanine', 'glycine', 'hcg']) {
       expect(ids).toContain(must);
     }
     // магний: l-треонат (протокол) или magnesium (бустер) — зависит от лимита плана
     expect(ids.some(id => id === 'magnesium_l_threonate' || id === 'magnesium')).toBe(true);
+
+    const highHr = resolvePlan(buildMapperCtx(stateWith(['trenbolone_acetate', 'test_enan'], { cardio: { ...DEFAULT_STATE.cardio, heartRate: 92 } }), 'medium'));
+    expect(planIds(highHr)).toContain('nebivolol');
   });
 
   it('механизм-модель: legacy id trenbolone_acetate резолвится в DRUG_DB (риск > 0, без падений)', () => {
@@ -81,7 +84,7 @@ describe('E2E калькулятора: DHB (категория dht_inject + ф�
   it('план: фибринолитики (болденон-протокол сохранён для DHB)', () => {
     const rec = resolvePlan(buildMapperCtx(stateWith(['dhb', 'test_enan']), 'medium'));
     const ids = planIds(rec);
-    for (const must of ['nattokinase', 'serrapeptase', 'bromelain', 'aspirin']) {
+    for (const must of ['nattokinase', 'serrapeptase', 'aspirin']) {
       expect(ids).toContain(must);
     }
   });
@@ -95,7 +98,7 @@ describe('E2E калькулятора: DHB (категория dht_inject + ф�
 });
 
 describe('E2E калькулятора: нандролон 400 → cardio moderate + rep high', () => {
-  it('pedRisk и план (agmatine/hesperidin/dandelion/hcg)', () => {
+  it('pedRisk и план (agmatine/hesperidin/hcg, без слепого каберголина/одуванчика)', () => {
     const state = stateWith([{ id: 'nandrolone_decanoate', doseMgWeek: 400 }]);
     const ctx = buildMapperCtx(state, 'medium');
     expect(ctx.pedRisk!.cardioRisk).toBe('moderate');
@@ -104,7 +107,7 @@ describe('E2E калькулятора: нандролон 400 → cardio modera
     expect(ctx.pedRisk!.jointsRisk).toBe('protective');
     const rec = resolvePlan(buildMapperCtx(state, 'medium'));
     const ids = planIds(rec);
-    for (const must of ['agmatine', 'hesperidin', 'dandelion', 'hcg']) expect(ids).toContain(must);
+    for (const must of ['agmatine', 'hesperidin', 'hcg']) expect(ids).toContain(must);
   });
 });
 

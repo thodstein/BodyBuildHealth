@@ -46,10 +46,15 @@ export interface FemaleLayerSub {
 export function femaleIronGate(labs: Record<string, number> | undefined): boolean {
   if (!labs || typeof labs !== 'object') return false;
   const ferritin = labs['FERRITIN'];
-  const hct = labs['HEMATOCRIT'] ?? labs['HCT'];
+  const rawHct = labs['HEMATOCRIT'] ?? labs['HCT'];
+  const hct = typeof rawHct === 'number' && Number.isFinite(rawHct)
+    ? (rawHct > 0 && rawHct < 1 ? rawHct * 100 : rawHct)
+    : undefined;
+  const hgb = labs['HEMOGLOBIN'] ?? labs['HGB'];
   return (
     typeof ferritin === 'number' && Number.isFinite(ferritin) && ferritin > 0 && ferritin < 30 &&
-    typeof hct === 'number' && Number.isFinite(hct) && hct > 0 && hct < 48
+    typeof hct === 'number' && Number.isFinite(hct) && hct > 0 && hct < 48 &&
+    (typeof hgb !== 'number' || !Number.isFinite(hgb) || hgb < 150)
   );
 }
 
@@ -100,12 +105,12 @@ export const FEMALE_LAYER_SUBS: FemaleLayerSub[] = [
     priority: 3,
   },
   {
-    substanceId: 'omega3',
-    nameRu: 'Омега-3 (EPA+DHA)',
+    substanceId: 'astaxanthin',
+    nameRu: 'Астаксантин',
     category: 'cardioprotector',
     k: 0.12,
     q: 'A',
-    reason: '♀ Воспаление, липидный профиль, настроение; 1-2 г EPA+DHA/сут (ISSN 2017)',
+    reason: '♀ Воспаление, эндотелий и защита мембран/липидов (вместо слепой Омега-3)',
     mechsCovered: ['cv1' as TzMechId, 'cns1' as TzMechId],
     priority: 2,
   },
@@ -208,8 +213,8 @@ export function detectFemaleCyclePhase(cycleDay?: number): FemaleCyclePhase {
   if (typeof cycleDay !== 'number' || !Number.isFinite(cycleDay) || cycleDay < 1) {
     return { phase: 'follicular', weekOfCycle: 1, note: 'Фаза цикла не указана — базовая поддержка', boostSubs: [] };
   }
-  if (cycleDay <= 7) return { phase: 'menstrual', weekOfCycle: 1, note: 'Менструация: железо (по ферритину), омега-3, магний', boostSubs: ['iron_bisglycinate', 'omega3', 'magnesium'] };
-  if (cycleDay <= 14) return { phase: 'follicular', weekOfCycle: 2, note: 'Фолликулярная фаза: омега-3, адаптогены', boostSubs: ['omega3', 'vitex'] };
+  if (cycleDay <= 7) return { phase: 'menstrual', weekOfCycle: 1, note: 'Менструация: железо (строго по ферритину <30 и HCT <48%), астаксантин, магний', boostSubs: ['magnesium', 'astaxanthin'] };
+  if (cycleDay <= 14) return { phase: 'follicular', weekOfCycle: 2, note: 'Фолликулярная фаза: астаксантин, адаптогены', boostSubs: ['astaxanthin', 'vitex'] };
   if (cycleDay <= 21) return { phase: 'luteal', weekOfCycle: 3, note: 'Лютеиновая фаза: Ca/Mg (ПМС), B6, вода', boostSubs: ['calcium', 'magnesium', 'vitamin_b6'] };
   return { phase: 'luteal', weekOfCycle: 4, note: 'Поздняя лютеиновая: Ca/Mg, сон', boostSubs: ['calcium', 'magnesium'] };
 }
@@ -223,7 +228,7 @@ export function femaleVirilizationWarnings(activeDrugs: string[]): string[] {
     const cls = (entry.class || '').toLowerCase();
     return cls.includes('aas') || cls.includes('testosterone') || cls.includes('trenbolone') ||
            cls.includes('nandrolone') || cls.includes('oxandrolone') || cls.includes('stanozolol') ||
-           cls.includes('anabolic') || entry.pd?.AR_affinity !== undefined;
+           cls.includes('anabolic') || ((entry.pd?.AR_affinity ?? 0) > 0);
   });
   if (!hasAAS) return warnings;
   warnings.push('⚠️ Вирилизация: при изменении голоса/росте волос на лице — отмена ААС, консультация эндокринолога.');
@@ -248,12 +253,19 @@ export const IRON_FAMILY_IDS = new Set<string>([
   'iron', 'iron_bisglycinate', 'iron_sulfate', 'iron_fumarate', 'iron_lipofer', 'iron_supplement',
 ]);
 
-/** Подтверждённый HCT ≥48% (гейт курса: железо нельзя). */
+/** Подтверждённый HCT ≥48% (в % или долях 0.48+) — гейт: железо нельзя. */
 export function hctAtOrAbove48(labs: Record<string, number> | undefined): boolean {
   if (!labs || typeof labs !== 'object') return false;
-  const hct = labs['HEMATOCRIT'] ?? labs['HCT'];
-  return typeof hct === 'number' && Number.isFinite(hct) && hct >= 48;
+  const raw = labs['HEMATOCRIT'] ?? labs['HCT'];
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return false;
+  const hct = raw > 0 && raw < 1 ? raw * 100 : raw;
+  return hct >= 48;
 }
+
+const MALE_ONLY_FOR_FEMALE = new Set([
+  'hcg', 'anastrozole', 'letrozole', 'exemestane', 'tadalafil',
+  'saw_palmetto', 'finasteride', 'dutasteride', 'clomiphene', 'enclomiphene',
+]);
 
 /** Базовые предупреждения для женщин (показываются всегда при sex=female). */
 export function femaleBaseWarnings(): string[] {
@@ -264,46 +276,64 @@ export function femaleBaseWarnings(): string[] {
 }
 
 /**
- * Применяет женский слой к рекомендации. Возвращает:
- *  - тот же объект rec, если слой не активен или нечего добавлять (мужской путь);
- *  - новый объект rec с дополнениями, если female + курс.
+ * Применяет женский слой к рекомендации на ЛЮБОЙ фазе (если ctx.sex === 'female').
  */
 export function applyFemaleSupport(rec: SupportRecommendation, ctx: MapperCtx): SupportRecommendation {
   if (!rec) return rec;
   if (ctx?.sex !== 'female') return rec;
-  if (!ctx?.onCourse) return rec;
 
-  // 0. ЖЁСТКИЙ ГЕЙТ КУРСА (female-only): при подтверждённом HCT ≥48% железо
-  //    ИСКЛЮЧАЕТСЯ из плана, даже если lab-tier добавил его по низкому ферритину.
-  //    ААС стимулируют эритропоэз, железо — субстрат: риск гипервязкости/тромбоза.
-  //    Мужской путь не затрагивается (sex-проверка выше).
+  // 0. Жёсткая женская фильтрация:
+  //    - мужские препараты (hCG, AI, tadalafil, saw_palmetto, финастерид/дутастерид, SERMs)
+  //    - омега-3 без гипертриглицеридемии >1.7
+  //    - железо при HCT ≥48%, Hb ≥150 или ферритине ≥30
   const removed: string[] = [];
-  let baseSubs: RecommendedSub[] = rec.subs;
-  if (hctAtOrAbove48(ctx.labs)) {
-    baseSubs = rec.subs.filter((s) => {
-      const c = canonId(s.substanceId);
-      if (!IRON_FAMILY_IDS.has(c)) return true;
+  const tgVal = ctx.labs?.['TG'] ?? ctx.labs?.['TRIGLYCERIDES'];
+  const allowEpaForTg = typeof tgVal === 'number' && tgVal > 1.7;
+  const hgbVal = ctx.labs?.['HEMOGLOBIN'] ?? ctx.labs?.['HGB'];
+  const ferritinVal = ctx.labs?.['FERRITIN'];
+  const blockIron =
+    hctAtOrAbove48(ctx.labs) ||
+    (typeof hgbVal === 'number' && Number.isFinite(hgbVal) && hgbVal >= 150) ||
+    (typeof ferritinVal === 'number' && Number.isFinite(ferritinVal) && ferritinVal >= 30);
+
+  const baseSubs = rec.subs.filter((s) => {
+    const c = canonId(s.substanceId);
+    if (MALE_ONLY_FOR_FEMALE.has(c)) {
       removed.push(c);
       return false;
-    });
+    }
+    if (c === 'omega3' && !allowEpaForTg) {
+      removed.push(c);
+      return false;
+    }
+    if (IRON_FAMILY_IDS.has(c) && blockIron) {
+      removed.push(c);
+      return false;
+    }
+    return true;
+  });
+
+  // Натуральный женский профиль (вне курса): если опасные позиции не удалялись,
+  // не навязываем курсовой слой и сохраняем исходный объект без мутации.
+  if (!ctx?.onCourse && removed.length === 0) {
+    return rec;
   }
 
   const existing = new Set(baseSubs.map((s) => canonId(s.substanceId)));
   const subs: RecommendedSub[] = [...baseSubs];
   const added: string[] = [];
 
-  // Счётчик по категориям: женский слой не должен выбивать CATEGORY_LIMITS уровня.
   const categoryCount = new Map<string, number>();
   for (const s of baseSubs) categoryCount.set(s.category, (categoryCount.get(s.category) || 0) + 1);
 
-  // Уровень поддержки: канон — base|medium|max|manual. Неизвестный/legacy уровень
-  // (напр. 'intermediate') давал undefined-лимиты → слой молчал. Fallback = 'medium'.
   const SUPPORT_LEVELS: ReadonlyArray<string> = ['base', 'medium', 'max', 'manual'];
   const lvl = SUPPORT_LEVELS.includes(String(ctx.level)) ? (ctx.level as 'base' | 'medium' | 'max' | 'manual') : 'medium';
 
-  for (const layer of FEMALE_ALL_LAYER_SUBS) {
-    // Условные позиции (железо): без подтверждённого анализа — тихо пропускаем.
-    // Гейт ВНУТРИ слоя: мужской путь сюда не доходит (sex-проверка выше).
+  const pool = ctx?.onCourse
+    ? FEMALE_ALL_LAYER_SUBS
+    : [...FEMALE_LAYER_SUBS, ...FEMALE_LAB_GATED_SUBS];
+
+  for (const layer of pool) {
     if (layer.labGate && !layer.labGate(ctx.labs)) continue;
     if (existing.has(canonId(layer.substanceId))) continue;
     const totalLimit = TOTAL_LIMIT[lvl] ?? 20;
@@ -330,15 +360,27 @@ export function applyFemaleSupport(rec: SupportRecommendation, ctx: MapperCtx): 
   for (const f of femaleFlags) {
     if (!warnings.includes(f)) warnings.push(f);
   }
-  if (removed.length > 0) {
-    const w = '♀ ЖЁСТКИЙ ГЕЙТ: HCT ≥48% — железо исключено из плана (риск гипервязкости на курсе ААС). Сначала гематокрит-контроль (решение — врач).';
+  const removedIron = removed.filter(id => IRON_FAMILY_IDS.has(id));
+  const blockedFemaleIronPrecheck =
+    removedIron.length === 0 &&
+    (hctAtOrAbove48(ctx.labs) || (typeof hgbVal === 'number' && Number.isFinite(hgbVal) && hgbVal >= 150)) &&
+    typeof ferritinVal === 'number' && Number.isFinite(ferritinVal) && ferritinVal > 0 && ferritinVal < 30;
+  if (blockedFemaleIronPrecheck) {
+    removed.push('iron_bisglycinate');
+  }
+  if (removedIron.length > 0 || blockedFemaleIronPrecheck) {
+    const w = '♀ ЖЁСТКИЙ ГЕЙТ: железо исключено (ферритин ≥30 или HCT ≥48% / Hb ≥150 г/л — риск гипервязкости и перегрузки).';
     if (!warnings.includes(w)) warnings.push(w);
   }
 
   const namesRu = FEMALE_ALL_LAYER_SUBS.filter((l) => added.includes(l.substanceId)).map((l) => l.nameRu);
   const rationaleParts: string[] = [];
-  if (added.length > 0) rationaleParts.push(`♀ Женский слой (усиление, мужской набор сохранён): +${namesRu.join(', ')}`);
-  if (removed.length > 0) rationaleParts.push(`♀ ЖЁСТКИЙ ГЕЙТ: HCT ≥48% — исключено железо (${removed.join(', ')})`);
+  if (added.length > 0) rationaleParts.push(`♀ Женский слой: +${namesRu.join(', ')}`);
+  if (removedIron.length > 0 || blockedFemaleIronPrecheck) {
+    rationaleParts.push('♀ ЖЁСТКИЙ ГЕЙТ: железо исключено (ферритин ≥30 или HCT ≥48% / Hb ≥150 г/л)');
+  } else if (removed.length > 0) {
+    rationaleParts.push(`♀ Исключено для женского профиля: ${removed.join(', ')}`);
+  }
   const rationale = rationaleParts.length > 0 ? `${rec.rationale}\n${rationaleParts.join('\n')}` : rec.rationale;
 
   const femaleLayer: FemaleLayerResult = { added, labels: namesRu, flags: femaleFlags, removed };

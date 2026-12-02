@@ -380,12 +380,12 @@ export function applyLabAdjustments(
       }
     }
 
-    // Hepatic impairment → reduce hepatically-metabolized supplements
+    // Hepatic impairment → reduce hepatically-metabolized herbs/extracts, NEVER cut core hepatoprotectors (NAC/milk_thistle/ALA/TUDCA)!
     if ((lab as any).liverStress > 60) {
-      const hepaticIds = ['berberine', 'curcumin', 'resveratrol', 'nac', 'milk_thistle', 'alpha_lipoic', 'ashwagandha', 'tongkat_ali'];
-      if (hepaticIds.some(h => lc.includes(h))) {
+      const hepaticRiskIds = ['berberine', 'curcumin', 'resveratrol', 'ashwagandha', 'tongkat_ali', 'kava', 'green_tea'];
+      if (hepaticRiskIds.some(h => lc.includes(h))) {
         multiplier = Math.min(multiplier, 0.5);
-        reason = 'Печёночный стресс (ALT/AST): снижение дозы на 50%';
+        reason = 'Печёночный стресс (ALT/AST): снижение гепато-метаболизируемых экстрактов на 50%';
         labMarker = `liverStress: ${Math.round((lab as any).liverStress)}`;
         severity = 'danger';
       }
@@ -478,6 +478,7 @@ export interface CompetitionWarning {
 
 export function checkNutrientConflicts(stackIds: string[]): CompetitionWarning[] {
   const warnings: CompetitionWarning[] = [];
+  const seenPairs = new Set<string>();
 
   const checkList = [...NUTRIENT_COMPETITION, ...CHELATION_PAIRS.map(c => ({
     a: c.a, b: c.b, effect: c.effect, recommendation: 'Разнести приём на 2+ часа',
@@ -488,6 +489,9 @@ export function checkNutrientConflicts(stackIds: string[]): CompetitionWarning[]
     const idB = stackIds.find(id => id.toLowerCase().includes(pair.b));
     if (!idA || !idB) continue;
     if (idA === idB) continue;
+    const pairKey = [idA, idB].sort().join('|');
+    if (seenPairs.has(pairKey)) continue;
+    seenPairs.add(pairKey);
 
     const nameA = SUPPORT_CATALOG_DATA[idA]?.nameRu || SUPPORT_CATALOG_DATA[idA]?.name || idA;
     const nameB = SUPPORT_CATALOG_DATA[idB]?.nameRu || SUPPORT_CATALOG_DATA[idB]?.name || idB;
@@ -711,7 +715,7 @@ const DRUG_ALIASES: Record<string, string[]> = {
   // ── Костная ткань ──
   'алендронат': ['alendronate', 'фосамакс', 'fosamax'],
   // ── Гормональные ──
-  'пероральные контрацептивы': ['oral contraceptive', 'ок', 'жанин', 'janine', 'лексинет', 'lexinet', 'ригевидон', 'rigevidon', 'ярина', 'yarinа'],
+  'пероральные контрацептивы': ['oral contraceptive', 'ок', 'жанин', 'janine', 'лексинет', 'lexinet', 'ригевидон', 'rigevidon', 'ярина', 'yarina'],
   'глюкокортикоиды (преднизолон)': ['преднизолон', 'prednisolone', 'преднизон', 'prednisone', 'метилпреднизолон', 'methylprednisolone', 'дексаметазон', 'dexamethasone', 'гкс', 'глюкокортикоид', 'glucocorticoid'],
   'левотироксин': ['левотироксин', 'levothyroxine', 'lthyroxine', 'эутирокс', 'euthyrox', 'l-тироксин', 'lt4'],
   'левтироксин': ['левотироксин', 'levothyroxine', 'эутирокс', 'euthyrox'],
@@ -758,11 +762,14 @@ for (const [canon, aliases] of Object.entries(DRUG_ALIASES)) {
 /** Расширить название ЛС до объединённого набора нормализованных токенов (en+ru). */
 export function expandDrug(s: string): string[] {
   const n = normId(s);
+  if (!n) return [];
   const hit = DRUG_ALIAS_INDEX.get(n);
   if (hit) return [...hit];
-  // частичное совпадение по подстроке (напр. ввод «рамиприл» ⊂ «иапф (рамиприл)»)
-  for (const [, set] of DRUG_ALIAS_INDEX) {
-    if (set.some(t => t.includes(n) || n.includes(t))) return [...set];
+  // частичное совпадение только при достаточной длине токена (≥4 символов), иначе 'ok'/'иа'/'t3' дают ложные совпадения
+  if (n.length >= 4) {
+    for (const [, set] of DRUG_ALIAS_INDEX) {
+      if (set.some(t => t.length >= 4 && (t.includes(n) || n.includes(t)))) return [...set];
+    }
   }
   return [n];
 }
@@ -788,14 +795,27 @@ export function getDrugSafetyExclusions(
   // 1. КОМПРЕХЕНСИВНАЯ проверка Drug-Drug взаимодействий (новый модуль)
   const ddiBlocks = hasBlockingInteraction(userMeds, candidateIds);
   for (const ddi of ddiBlocks) {
-    titrations.push({
-      substanceId: '__DRUG_DRUG_BLOCK__',
-      substanceName: `${ddi.drugA} + ${ddi.drugB}`,
-      drug: `${ddi.drugA} + ${ddi.drugB}`,
-      effect: ddi.clinicalEffect,
-      mechanism: ddi.mechanism,
-      recommendation: `🛑 ${ddi.severity === 'block' ? 'АБСОЛЮТНЫЙ ЗАПРЕТ' : 'КРИТИЧЕСКИЙ РИСК'}. ${ddi.management} Альтернативы: ${ddi.alternatives?.join(', ') || 'проконсультируйтесь с врачом'}.`,
-    });
+    const candMatch = candidateIds.find(cid => cid.toLowerCase() === ddi.drugA.toLowerCase() || cid.toLowerCase() === ddi.drugB.toLowerCase());
+    if (ddi.severity === 'block' && candMatch) {
+      const cat = SUPPORT_CATALOG_DATA[candMatch];
+      excluded.push({
+        substanceId: candMatch,
+        substanceName: cat?.nameRu || cat?.name || candMatch,
+        drug: `${ddi.drugA} + ${ddi.drugB}`,
+        effect: ddi.clinicalEffect,
+        severity: 'HIGH',
+        mechanism: ddi.mechanism,
+      });
+    } else {
+      titrations.push({
+        substanceId: candMatch || '__DRUG_DRUG_BLOCK__',
+        substanceName: `${ddi.drugA} + ${ddi.drugB}`,
+        drug: `${ddi.drugA} + ${ddi.drugB}`,
+        effect: ddi.clinicalEffect,
+        mechanism: ddi.mechanism,
+        recommendation: `🛑 ${ddi.severity === 'block' ? 'АБСОЛЮТНЫЙ ЗАПРЕТ' : 'КРИТИЧЕСКИЙ РИСК'}. ${ddi.management} Альтернативы: ${ddi.alternatives?.join(', ') || 'проконсультируйтесь с врачом'}.`,
+      });
+    }
   }
 
   // 2. Существующий DRUG_DRUG_BLACKLIST (для обратной совместимости)

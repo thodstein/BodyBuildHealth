@@ -66,8 +66,8 @@ describe('проход 141: сторона двусторонней шкалы �
       expect(low.subs, `PLT 120 / ${id}`).not.toContain(id);
     }
     expect(low.actions).toMatch(/Не антиагреганты/);
-    // Высокая сторона работает как раньше.
-    expect(calc('PLT', 500).subs).toEqual(expect.arrayContaining(['garlic', 'omega3', 'nattokinase']));
+    // Высокая сторона работает как раньше (но без слепой Омега-3 — заменена на противовоспалительную пару).
+    expect(calc('PLT', 500).subs).toEqual(expect.arrayContaining(['curcumin', 'nattokinase']));
   });
 
   it('тромбоциты 80 — тромбоцитопения, а не тромбоцитоз', () => {

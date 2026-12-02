@@ -615,12 +615,12 @@ export const SYNERGY_ID_SUBSTANCES: Record<SynergyId, string[]> = {
 };
 
 export const TITRATION_RULES: Record<string, { doses: number[]; conditions: string[] }> = {
-  telmisartan: { doses: [40, 80, 120], conditions: ['BP>130/80', 'BP>140/90', 'BP>160/100'] },
-  nebivolol: { doses: [2.5, 5, 7.5], conditions: ['HR>75', 'HR>85', 'HR>95'] },
-  anastrozole: { doses: [0.5, 1, 1.5], conditions: ['E2>80пмоль на 500+мг теста', 'E2>120пмоль', 'E2>150пмоль'] },
+  telmisartan: { doses: [40, 80], conditions: ['BP>130/80 (Rx — врач)', 'BP>140/90 (Rx — врач, макс. 80 мг/сут)'] },
+  nebivolol: { doses: [2.5, 5, 7.5], conditions: ['ЧСС>80 + АД (Rx — врач)', 'ЧСС>90 (Rx — врач)', 'ЧСС>100 (Rx — врач)'] },
+  anastrozole: { doses: [0.25, 0.5, 1.0], conditions: ['E2>45 пг/мл при высокой ароматизации (Rx — врач)', 'E2>60 пг/мл (0.5 мг/нед, Rx)', 'E2>80 пг/мл (0.5 мг 2р/нед, Rx)'] },
   cabergoline: {
-    doses: [0.25, 0.5, 0.75],
-    conditions: ['Пролактин>20нг/мл', 'Пролактин>35нг/мл', 'Пролактин>50нг/мл'],
+    doses: [0.25, 0.5],
+    conditions: ['Пролактин>25 нг/мл подтверждённый (0.25 мг/нед, Rx)', 'Пролактин>40 нг/мл (0.25 мг 2р/нед, Rx)'],
   },
 };
 

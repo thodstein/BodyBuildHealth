@@ -32,20 +32,31 @@ describe('support calc E2E — критический сценарий: test 500
     // обязательные по профилю
     expect(ids).toContain('hcg');
     expect(ids).toContain('agmatine'); // нандролон
-    expect(ids).toContain('telmisartan');
-    expect(ids).toContain('nebivolol');
+    // Rx (telmisartan, nebivolol, tadalafil) строго гейтированы по АД/ЧСС/симптомам — в норме отсутствуют
+    expect(ids).not.toContain('telmisartan');
+    expect(ids).not.toContain('nebivolol');
     expect(rec.subs.some(s => s.substanceId === 'magnesium_l_threonate')).toBe(true); // трен-нейро (canonId → magnesium)
     // каберголин lab-gated: PRL нет → НЕ назначается
     expect(ids).not.toContain('cabergoline');
-    // риски поддержки (гипотония от тройки АД-препаратов)
-    expect(rec.supportRisks?.some(r => r.id === 'hypotension')).toBe(true);
+
+    // С подтверждёнными АД/ЧСС/симптомами Rx включаются и формируют предупреждение гипотонии
+    const withVitals = stateWith(['test_enan', 'tren_enan', 'nandrolone_decanoate'], {
+      cardio: { ...DEFAULT_STATE.cardio, bpStage: 'hypertension2', heartRate: 92 },
+      symptoms: ['low_libido'],
+    } as any);
+    const recVitals = resolvePlan(buildMapperCtx(withVitals, 'medium'));
+    const idsVitals = recVitals.subs.map(s => canonId(s.substanceId));
+    expect(idsVitals).toContain('telmisartan');
+    expect(idsVitals).toContain('nebivolol');
+    expect(idsVitals).toContain('tadalafil');
+    expect(recVitals.supportRisks?.some(r => r.id === 'hypotension')).toBe(true);
     // мониторинг: baseline + поддержка-мониторинг по препаратам
     const sched = rec.monitoringSchedule || [];
     const baseline = sched.find(s => s.id === 'baseline')!;
     expect(baseline.items.some(i => i.marker.includes('ОАМ'))).toBe(true);
     expect(baseline.items.some(i => i.marker.includes('Маркеры прогресса'))).toBe(true);
     const week4 = sched.find(s => s.id === 'week4')!;
-    expect(week4.items.some(i => i.drug && i.marker.includes('Коагулограмма'))).toBe(true); // фибринолитики? нет — но telmisartan K/eGFR
+    expect(week4.items.some(i => i.drug && i.marker.includes('Коагулограмма'))).toBe(true);
     // рецептурные помечены
     expect(rec.subs.filter(s => isDoctorControlled(s.substanceId)).length).toBeGreaterThan(0);
   });

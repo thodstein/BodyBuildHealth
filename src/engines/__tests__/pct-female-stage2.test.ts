@@ -41,14 +41,14 @@ const baseRec = {
 };
 
 describe('female-support-layer: расширенный набор', () => {
-  it('FEMALE_LAYER_SUBS содержит 6 позиций (vitex, inositol, folate, B6, omega3, probiotics)', () => {
+  it('FEMALE_LAYER_SUBS содержит 6 позиций (vitex, inositol, folate, B6, astaxanthin, probiotics)', () => {
     expect(FEMALE_LAYER_SUBS.length).toBeGreaterThanOrEqual(6);
     const ids = FEMALE_LAYER_SUBS.map(s => s.substanceId);
     expect(ids).toContain('vitex');
     expect(ids).toContain('inositol');
     expect(ids).toContain('folate');
     expect(ids).toContain('vitamin_b6');
-    expect(ids).toContain('omega3');
+    expect(ids).toContain('astaxanthin');
     expect(ids).toContain('probiotics');
   });
 
@@ -79,7 +79,8 @@ describe('female-support-layer: фазовый учё цикла', () => {
   it('detectFemaleCyclePhase: день 1-7 = menstrual', () => {
     const phase = detectFemaleCyclePhase(3);
     expect(phase.phase).toBe('menstrual');
-    expect(phase.boostSubs).toContain('iron_bisglycinate');
+    expect(phase.boostSubs).toContain('magnesium');
+    expect(phase.boostSubs).toContain('astaxanthin');
   });
 
   it('detectFemaleCyclePhase: день 8-14 = follicular', () => {

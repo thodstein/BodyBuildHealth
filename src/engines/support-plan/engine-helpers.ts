@@ -535,10 +535,10 @@ function rPharma(s: CalculatorState): Partial<Record<RiskSystemId, number>> {
   const r: Record<string, number> = {}; const p = s.pharma;
   if (p.aas.length > 0) {
     const totalDose = p.aas.reduce((a, b) => a + b.doseMgWeek, 0);
-    const hasOral = p.aas.some(a => ['methandienone','oxandrolone','stanozolol','dianabol','anadrol','winstrol','anavar','turinabol','superdrol','m1t','halodrol','halotestin','methyltestosterone','fluoxymesterone'].some(n => a.id?.toLowerCase().includes(n)));
+    const hasOral = p.aas.some(a => ['methandienone','oxandrolone','stanozolol','dianabol','anadrol','oxymetholone','winstrol','anavar','turinabol','oral_turinabol','superdrol','methasterone','m1t','halodrol','halotestin','fluoxymesterone','methyltestosterone','methyl_1_test'].some(n => a.id?.toLowerCase().includes(n)));
     const hasTren = p.aas.some(a => a.id.includes('tren'));
     const hasNand = p.aas.some(a => a.id.includes('nand') || a.id.includes('deca'));
-    const has19nor = p.aas.some(a => a.id.includes('tren') || a.id.includes('nand') || a.id === 'bold' || a.id === 'eq');
+    const has19nor = p.aas.some(a => a.id.includes('tren') || a.id.includes('nand') || a.id.includes('deca') || a.id.includes('npp') || a.id.includes('ment') || a.id.includes('trest'));
     r.endocrine = clamp(totalDose * 0.02, 0, 50);
     r.reproductive = clamp(totalDose * 0.015, 0, 40);
     r.hepatic = hasOral ? 30 : 5;
@@ -828,20 +828,25 @@ export function applyTitration(
   // Week scaling: early = 0.5x, mid = 0.75x, late = 1.0x
   const weekScale = cw <= 2 ? 0.5 : cw <= 4 ? 0.75 : cw <= 6 ? 0.9 : 1.0;
   if (substances.includes('telmisartan')) {
-    const baseDose = c.bpStage === 'hypertension2' ? 120 : c.bpStage === 'hypertension1' ? 80 : 40;
-    d.telmisartan = Math.round(baseDose * weekScale / 10) * 10;
+    const baseDose = c.bpStage === 'hypertension2' ? 80 : c.bpStage === 'hypertension1' ? 40 : 40;
+    const scale = c.bpStage === 'hypertension2' ? Math.max(0.75, weekScale) : weekScale;
+    d.telmisartan = Math.min(80, Math.round(baseDose * scale / 10) * 10);
   }
   if (substances.includes('nebivolol')) {
     const baseDose = c.heartRate > 95 ? 7.5 : c.heartRate > 85 ? 5 : 2.5;
-    d.nebivolol = Math.round(baseDose * weekScale * 2) / 2;
+    const scale = c.heartRate > 85 ? Math.max(0.75, weekScale) : weekScale;
+    d.nebivolol = Math.round(baseDose * scale * 2) / 2;
   }
   if (p.hasAI && substances.includes('anastrozole')) {
-    const totalTest = p.aas.filter(a => ['test_prop','test_enan','test_cyp','test_undec','test_mix'].includes(a.id)).reduce((s, a) => s + a.doseMgWeek, 0);
-    const baseDose = totalTest > 700 ? 1.5 : totalTest > 500 ? 1 : 0.5;
-    d.anastrozole = Math.round(baseDose * Math.max(0.75, weekScale) * 2) / 2;
+    const lv = labValuesForEngine(currentLabSlice(state.labs), state.profile?.sex, state.profile?.age);
+    const e2Pg = lv['ESTRADIOL'] ?? lv['E2'];
+    const baseDose = e2Pg !== undefined && e2Pg > 80 ? 1.0 : e2Pg !== undefined && e2Pg > 60 ? 0.5 : 0.25;
+    d.anastrozole = Math.min(1.0, Math.round(baseDose * Math.max(0.75, weekScale) * 4) / 4);
   }
   if (p.hasCaber && substances.includes('cabergoline')) {
-    d.cabergoline = cw <= 2 ? 0.125 : 0.25;
+    const lv = labValuesForEngine(currentLabSlice(state.labs), state.profile?.sex, state.profile?.age);
+    const prl = lv['PRL'] ?? lv['PROLACTIN'];
+    d.cabergoline = typeof prl === 'number' && prl > 40 ? 0.5 : 0.25;
   }
   // ── Дозы нутриентов: ОДНА модель с карточкой плана ──
   // Здесь жила вторая модель (`normalizeDoseByWeight(200, bw)` с ^0.75), а карточка
@@ -883,7 +888,7 @@ export function applyTitration(
     for (const id of Object.keys(d)) rawDosesOut[id] = d[id];
   }
   for (const id of Object.keys(d)) {
-    const ul = NUTRIENT_UL[id];
+    const ul = NUTRIENT_UL[id] ?? NUTRIENT_UL[canonId(id)];
     if (ul !== undefined && d[id] > ul) d[id] = ul;
   }
   return d;
@@ -1239,11 +1244,14 @@ export function buildTzInput(state: CalculatorState, supportSubs: string[]): TzS
     const rawId = String(a.id || '');
     const canon = resolvePedAlias(rawId);
     const dbEntry = DRUG_DB[canon];
+    const isSarmId = /ostarine|mk2866|lgd|rad140|yk11|s23|s4|andarine|cardarine|gw501516|sr9009|ac262/i.test(rawId);
+    const isMgfId = /mgf|peg_mgf|igf/i.test(rawId);
     const fallback: TzDrugClass = /clen/i.test(rawId) ? 'thermo'
       : /(^|_)t[34]($|_)|thyro|liothyro|levothyro/i.test(rawId) ? 'thyroid'
-      : /hgh|somatrop|gh_|growth/i.test(rawId) ? 'gh'
+      : /hgh|somatrop|gh_|growth/i.test(rawId) || isMgfId ? 'gh'
       : /insulin|ins_/i.test(rawId) ? 'insulin'
-      : 'aas';
+      : isSarmId ? 'sarm'
+      : (dbEntry?.class ? classOf(dbEntry.class) : 'aas');
     addDrug(rawId, Number(a.doseMgWeek), fallback, a.startWeek, a.endWeek);
   }
 

@@ -52,7 +52,7 @@ describe('проход 136: какой бланк текущий — одно п
     expect(ctx.labs['HEMATOCRIT']).toBe(58);
     // И это сразу даёт ступень «лечение» (HCT 58 при блоке 54), т.е. совет появляется.
     const adj = computeTierAdjustments(ctx.labs, ctx.sex);
-    const hct = adj.tierSummary.find((t) => t.marker === 'HEMATOCRIT');
+    const hct = adj.tierSummary.find((t) => t.marker === 'HEMATOCRIT' || t.marker === 'HCT');
     expect(hct?.tier).toBe(2);
     expect(adj.titrations.map((t) => t.id)).toContain('serrapeptase');
   });

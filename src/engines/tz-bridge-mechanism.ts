@@ -107,21 +107,21 @@ function classifySubstance(id: string, organId: TzOrganId, mechId: TzMechId): Tz
   ];
   if (pharmaKeys.some(p => s === p || s.startsWith(p))) return 'pharma';
 
-  // ─── по органу ───
+  // ─── по имени/окончанию (раньше органа, чтобы D3/Mg/NAC не теряли тип) ───
+  if (/vitamin_|vitamina|vitaminb|vitaminc|vitamine|vitamink|d3|k2|b6|b12|folate|biotin|pqq|benfo/.test(s)) return 'vitamin';
+  if (/magnesium|zinc|selenium|boron|copper|iron|chromium|molybdenum|potassium|calcium|strontium/.test(s)) return 'mineral';
+  if (/carnitine|taurine|theanine|glycine|leucine|glutamine|arginine|citrulline|ornithine|_gaba|gaba_/.test(s)) return 'amino';
+  if (/ashwagandha|rhodiola|ginseng|eleuthero|holy_basil|schisandra|astragalus|cordyceps|reishi|chaga/.test(s)) return 'adaptogen';
+  if (/nac|glutathione|alpha_lipoic|coq10|astaxanthin|resveratrol|curcumin|egcg|lycopene|quercetin|vitamin_c|vitamin_e|sulforaphane/.test(s)) return 'antioxidant';
+  if (/boswellia|bromelain|serrapeptase|nattokinase|papain|msm|curcumin|turmeric/.test(s)) return 'antiinflam';
+
+  // ─── по органу (fallback) ───
   if (organId === 'hepatic') return 'hepatoprotector';
   if (organId === 'cardio')  return 'cardioprotector';
   if (organId === 'renal')   return 'nephroprotector';
   if (organId === 'cns')     return 'neuroprotector';
   if (organId === 'reproductive') return 'hormonal';
   if (organId === 'hematologic')  return 'hematologic';
-
-  // ─── по имени/окончанию ───
-  if (/vitamin_|vitamina|vitaminb|vitaminc|vitamine|vitamink|d3|k2|b6|b12|folate|biotin|pqq|benfo/.test(s)) return 'vitamin';
-  if (/magnesium|zinc|selenium|boron|copper|iron|chromium|molybdenum|potassium|calcium|strontium/.test(s)) return 'mineral';
-  if (/ carnitine|taurine|theanine|glycine|leucine|glutamine|arginine|citrulline|ornithine|_gaba|gaba_/.test(s)) return 'amino';
-  if (/ashwagandha|rhodiola|ginseng|eleuthero|holy_basil|schisandra|astragalus|cordyceps|reishi|chaga/.test(s)) return 'adaptogen';
-  if (/nac|glutathione|alpha_lipoic|coq10|astaxanthin|resveratrol|curcumin|egcg|lycopene|quercetin|vitamin_c|vitamin_e|sulforaphane/.test(s)) return 'antioxidant';
-  if (/boswellia|bromelain|serrapeptase|nattokinase|papain|msm|curcumin|turmeric/.test(s)) return 'antiinflam';
 
   return 'other';
 }
@@ -284,9 +284,11 @@ export interface GuardrailResult {
 export interface GuardrailContext {
   onCourse?: boolean;              // на ААС курсе
   inPCT?: boolean;                 // в ПКТ фазе
-  e2Level?: number;                // эстрадиол
+  sex?: 'male' | 'female';
+  e2Level?: number;                // эстрадиол (пг/мл)
   hemoglobin?: number;             // гемоглобин
   hematocrit?: number;            // гематокрит
+  ferritin?: number;               // ферритин (нг/мл)
   hasHCG?: boolean;                // есть ХГЧ
   hasAI?: boolean;                 // есть ингибитор ароматазы
   hasTBooster?: boolean;           // есть тест-бустер
@@ -295,6 +297,8 @@ export interface GuardrailContext {
   liverAlt?: number;
   libidoLow?: boolean;
   lipidLdl?: number;
+  glucose?: number;
+  potassium?: number;
 }
 
 // Классификатор тест-бустеров
@@ -308,6 +312,7 @@ const AROMATASE_INHIBITORS = [
 ];
 
 const SERMS = ['tamoxifen','clomiphene','enclomiphene','raloxifene'];
+const IRON_IDS_GUARD = new Set(['iron', 'iron_bisglycinate', 'iron_lipofer', 'iron_sulfate', 'iron_fumarate', 'iron_supplement', 'ferrum']);
 
 function isTBooster(id: string): boolean { return T_BOOSTERS.some(t => id === t || id.startsWith(t)); }
 function isAI(id: string): boolean { return AROMATASE_INHIBITORS.some(a => id === a || id.startsWith(a)); }
@@ -318,8 +323,13 @@ export function checkGuardrail(
   ctx: GuardrailContext
 ): GuardrailResult | null {
   const id = substanceId.toLowerCase();
+  const isFemale = ctx.sex === 'female';
   const e2Low = (ctx.e2Level != null && ctx.e2Level < 20);
   const e2High = (ctx.e2Level != null && ctx.e2Level > 60);
+  const rawHct = ctx.hematocrit;
+  const hctPct = rawHct != null ? (rawHct > 0 && rawHct < 1 ? rawHct * 100 : rawHct) : undefined;
+  const hctCut = isFemale ? 48 : 51;
+  const hgbCut = isFemale ? 150 : 170;
 
   // 1. T-бустеры на курсе ААС — блок
   if (ctx.onCourse && !ctx.inPCT && isTBooster(id)) {
@@ -339,14 +349,16 @@ export function checkGuardrail(
   }
   // 5. T-бустер без ПКТ — warn
   if (isTBooster(id) && !ctx.inPCT && !ctx.onCourse && ctx.libidoLow) {
-    return { level: 'warn', reason: `Тест-бустер ${id} при ноrmal-T и не на ПКТ — может подавлять HPTA. Контроль LH/FSH.`, substanceId };
+    return { level: 'warn', reason: `Тест-бустер ${id} при normal-T и не на ПКТ — может подавлять HPTA. Контроль LH/FSH.`, substanceId };
   }
-  // 6. Железо при нормальном гемоглобине — warn
-  if (id === 'iron' && ctx.hemoglobin != null && ctx.hemoglobin > 150) {
-    return { level: 'warn', reason: 'Железо при Hb>150 г/л может усиливать эритроцитоз и окислительный стресс на курсе.', substanceId };
-  }
-  if (id === 'iron_lipofer' && ctx.hemoglobin != null && ctx.hemoglobin > 150) {
-    return { level: 'warn', reason: 'Железо при Hb>150 г/л может усиливать эритроцитоз и окислительный стресс на курсе.', substanceId };
+  // 6. Железо — жёсткий блок при высоком HCT/HGB/ферритине
+  if (IRON_IDS_GUARD.has(id)) {
+    if ((hctPct != null && hctPct >= hctCut) || (ctx.hemoglobin != null && ctx.hemoglobin >= hgbCut) || (ctx.ferritin != null && ctx.ferritin >= 30)) {
+      return { level: 'block', reason: `Железо (${id}) запрещено без подтверждённого дефицита ферритина <30 и при HCT ≥${hctCut}% / Hb ≥${hgbCut} г/л (риск полицитемии и перегрузки железом).`, substanceId };
+    }
+    if (ctx.hemoglobin != null && ctx.hemoglobin > 150) {
+      return { level: 'warn', reason: 'Железо при Hb>150 г/л может усиливать эритроцитоз и окислительный стресс на курсе.', substanceId };
+    }
   }
   // 7. Diuretics при нормальном АД — warn
   if ((id === 'furosemide' || id === 'hydrochlorothiazide' || id === 'chlorthalidone' || id === 'spironolactone') && ctx.bpSystolic != null && ctx.bpSystolic < 120) {
@@ -358,10 +370,18 @@ export function checkGuardrail(
   }
   // 9. Статины при нормальном LDL — warn (но не блок)
   if ((id === 'atorvastatin' || id === 'rosuvastatin' || id === 'simvastatin' || id === 'pravastatin' || id === 'pitavastatin') && ctx.lipidLdl != null && ctx.lipidLdl < 2.5) {
-    return { level: 'warn', reason: `Статин ${id} при LDL<2.5 ммоль/л — риски перевешивают пользу. Рассмотреть берегеля/бергамот/омега-3.`, substanceId };
+    return { level: 'warn', reason: `Статин ${id} при LDL<2.5 ммоль/л — риски перевешивают пользу. Рассмотреть бергамот / псиллиум.`, substanceId };
   }
-  // 10. 17α-alkylated предупреждение — warn
-  if (id === 'superdrol' || id === 'anadrol' || id === 'halotestin' || id === 'stan' || id === 'trena' || id === 'methand' || id === 'oxan') {
+  // 10. Гипогликемия (<3.9 ммоль/л): блокировать сахароснижающие агенты
+  if (ctx.glucose != null && ctx.glucose < 3.9 && ['berberine', 'alpha_lipoic', 'chromium', 'metformin', 'banaba', 'gymnema'].includes(id)) {
+    return { level: 'block', reason: `Гипогликемия (глюкоза ${ctx.glucose} ммоль/л <3.9): ${id} противопоказан — риск тяжёлой гипогликемии.`, substanceId };
+  }
+  // 11. Гиперкалиемия (K+ >=5.1 ммоль/л): блокировать калий и K+-сберегающие препараты
+  if (ctx.potassium != null && ctx.potassium >= 5.1 && ['potassium', 'spironolactone', 'eplerenone', 'telmisartan', 'losartan', 'valsartan', 'irbesartan', 'candesartan', 'lisinopril', 'enalapril', 'ramipril', 'perindopril'].includes(id)) {
+    return { level: 'block', reason: `Гиперкалиемия (K⁺ ${ctx.potassium} ммоль/л ≥5.1): ${id} противопоказан — риск аритмии/остановки сердца.`, substanceId };
+  }
+  // 12. 17α-alkylated предупреждение — warn (без ошибочного 'trena'!)
+  if (['superdrol', 'anadrol', 'oxymetholone', 'halotestin', 'stanozolol', 'methandienone', 'oxandrolone', 'turinabol', 'methyltestosterone'].some(o => id.includes(o))) {
     return { level: 'warn', reason: `${id} — 17α-алкилированный орал. Гепатотоксичность, контроль АЛТ/АСТ/ГГТ каждые 2-4 нед.`, substanceId };
   }
   return null;

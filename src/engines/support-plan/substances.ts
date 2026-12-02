@@ -51,10 +51,15 @@ const WEIGHT_BASED_DOSING_MCG: Record<string, { mcgPerKg: number; minMcg: number
 // ═══════════════════════════════════════════════════════════════
 const SUBSTANCE_REASONS: Record<string, string> = {
   nac: 'Гепатопротекция: ↑ глутатион, связывает токсичные метаболиты ААС',
-  tudca: 'Гепатопротекция: ↓ ER-стресс, улучшает желчеотток (BSEP)',
+  tudca: 'Гепатопротекция: ↓ ER-стресс, улучшает желчеотток (BSEP; альтернатива УДХК — не совмещать)',
+  udca: 'Гепатопротекция: УДХК (урсодезоксихолевая кислота) — желчеотток (альтернатива TUDCA — не совмещать)',
   milk_thistle: 'Гепатопротекция: стабилизация мембран гепатоцитов',
   alpha_lipoic: 'Антиоксидант: Nrf2-активация, регенерация витаминов C/E',
-  omega3: 'ССС: ↓ ТГ 20-30%, ↑ ЛПВП, антиатерогенный эффект',
+  omega3: 'ССС (при ТГ >1.7): очищенный ЭПК ↓ синтез триглицеридов на 20-30%',
+  fiber: 'Липиды: псиллиум (растворимая клетчатка) связывает жёлчные кислоты → ↓ LDL/ApoB',
+  astaxanthin: 'Антиоксидант: защита эндотелия, мембран и LDL от перекисного окисления',
+  ezetimibe: 'Липиды (Rx — врач): ингибитор NPC1L1 → ↓ кишечной абсорбции холестерина',
+  vitamin_b_complex: 'Метилирование и гомоцистеин: активные B6 (P5P) + B12 (метил) + 5-MTHF в пределах EFSA UL',
   vitamin_d3: 'Иммунитет: VDR-агонизм, ↑ тестостерон, минерализация костей',
   vitamin_k2: 'ССС: ↓ кальцификации сосудов (MGP), ↑ остеокальцин',
   vitamin_c: 'Антиоксидант: кофактор синтеза коллагена, ↓ окислительного стресса',
@@ -387,6 +392,7 @@ const MORNING_GROUP = new Set([
   'vitamin_c',
   'vitamin_d3',
   'vitamin_e',
+  'vitamin_b_complex',
   'coq10',
   'alpha_lipoic',
   'selenium',
@@ -405,11 +411,13 @@ const MORNING_GROUP = new Set([
   'dhea',
   'pregnenolone',
   'collagen',
-  'melatonin',
-  'l_citrulline',
-  'DIM',
+  'astaxanthin',
+  'tyrosine',
+  'l_dopa',
+  'citrulline',
+  'dim',
   'saw_palmetto',
-  'b12',
+  'vitamin_b12',
   'folate',
   'betaine',
 ]);
@@ -422,6 +430,7 @@ const AFTERNOON_GROUP = new Set([
   'artichoke',
   'bile_acids',
   'omega3',
+  'fiber',
   'glucosamine',
   'msm',
   'boswellia',
@@ -439,31 +448,32 @@ const AFTERNOON_GROUP = new Set([
 const EVENING_GROUP = new Set([
   'nac',
   'tudca',
+  'udca',
   'milk_thistle',
+  'melatonin',
   'glycine',
   'theanine',
   'gaba',
-  'tyrosine',
-  'l_dopa',
   'x5htp',
   'vitamin_b6',
   'astragalus',
   'celery_extract',
   'glutathione',
   'bergamot',
+  'ezetimibe',
   'red_yeast',
   'aspirin',
   'tamoxifen',
-  '5htp',
   'hyaluronic_acid',
   'bpc157',
   'tb500',
 ]);
 
 function timeOf(id: string): 'morning' | 'afternoon' | 'evening' {
-  if (MORNING_GROUP.has(id)) return 'morning';
-  if (AFTERNOON_GROUP.has(id)) return 'afternoon';
-  if (EVENING_GROUP.has(id)) return 'evening';
+  const c = canonId(id);
+  if (MORNING_GROUP.has(id) || MORNING_GROUP.has(c)) return 'morning';
+  if (AFTERNOON_GROUP.has(id) || AFTERNOON_GROUP.has(c)) return 'afternoon';
+  if (EVENING_GROUP.has(id) || EVENING_GROUP.has(c)) return 'evening';
   return 'morning';
 }
 

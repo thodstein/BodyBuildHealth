@@ -488,12 +488,12 @@ const SUPPORT_DEFAULT_DOSE: Record<string, number> = {
   calcium: 500,
   sodium: 500,
   manganese: 5,
-  iodine: 0,
+  iodine: 0.15,
   lithium: 1,
-  vanadium: 0,
+  vanadium: 0.1,
   phosphorus: 500,
   trace_minerals: 1,
-  chromium: 0,
+  chromium: 0.2,
   colloidal_minerals: 15,
   strontium: 1,
   omega6: 500,
@@ -638,9 +638,9 @@ const SUPPORT_DEFAULT_DOSE: Record<string, number> = {
   lemon_balm: 500,
   saffron: 30,
   metformin: 500,
-  semaglutide: 0,
+  semaglutide: 1,
   finasteride: 1,
-  cabergoline: 0,
+  cabergoline: 0.25,
   testosterone: 200,
   caffeine: 200,
   ppi_drugs: 20,
@@ -1055,7 +1055,7 @@ function calculateSupportCoverage(
     // 4. Fuzzy matching (case-insensitive)
     const lower = canonicalId.toLowerCase();
     for (const k of Object.keys(SUPPORT_BASE_COVERAGE)) {
-      if (lower.includes(k) || k.includes(lower)) return k;
+      if (lower.length >= 4 && k.length >= 4 && (lower.includes(k) || k.includes(lower))) return k;
     }
     // 5. Check SUPPORT_CATALOG_DATA
     const catEntry = SUPPORT_CATALOG_DATA[canonicalId] || SUPPORT_CATALOG_DATA[id];
@@ -1108,7 +1108,7 @@ function calculateSupportCoverage(
     systemSupport[system] = Math.min(95, (systemSupport[system] || 0) * 100);
   }
   for (const organ of Object.keys(organSupport)) {
-    organSupport[organ] = Math.min(95, organSupport[organ]);
+    organSupport[organ] = Math.min(95, (organSupport[organ] || 0) * 100);
   }
 
   // Total support = weighted average across systems
@@ -1373,8 +1373,8 @@ export const ORGAN_SYNERGIES: OrganSynergy[] = [
       { substanceA: 'nac', substanceB: 'tudca', nameA: 'НАК', nameB: 'ТУДКА', effect: 'Двойной гепатопротектор: НАК → глутатион, ТУДКА → желчеотток', mechanism: 'НАК восстанавливает глутатион (антиоксидантный путь), ТУДКА стимулирует bile flow и защищает от холестаза. Покрытие обоих путей повреждения печени.', severity: 'HIGH', type: 'synergy' },
       { substanceA: 'nac', substanceB: 'milk_thistle', nameA: 'НАК', nameB: 'Расторопша', effect: 'НАК + силимарин: комплексная гепатопротекция', mechanism: 'НАК восстанавливает глутатион, силимарин стабилизирует мембраны гепатоцитов и активирует GST. Двойной механизм защиты.', severity: 'HIGH', type: 'synergy' },
       { substanceA: 'tudca', substanceB: 'milk_thistle', nameA: 'ТУДКА', nameB: 'Расторопша', effect: 'Антихолестаз + мембранная защита печени', mechanism: 'ТУДКА покрывает холестатический путь, силимарин — цитотоксический путь. Комплексная гепатопротекция при ААС.', severity: 'MEDIUM', type: 'synergy' },
-      { substanceA: 'nac', substanceB: 'vit_c', nameA: 'НАК', nameB: 'Витамин C', effect: 'Каскадная антиоксидантная защита печени', mechanism: 'НАК → глутатион (водная фаза), витамин C → прямая нейтрализация ROS + регенерация витамина E (липидная фаза).', severity: 'MEDIUM', type: 'synergy' },
-      { substanceA: 'nac', substanceB: 'alpha_lipoic_acid', nameA: 'НАК', nameB: 'Альфа-липоевая кислота', effect: 'Антиоксидантный каскад: НАК → глутатион, АЛК → регенерация витаминов C/E', mechanism: 'НАК предоставляет цистеин для синтеза глутатиона, АЛК напрямую нейтрализует ROS и регенерирует витамины C и E. Полная антиоксидантная защита.', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'nac', substanceB: 'vitamin_c', nameA: 'НАК', nameB: 'Витамин C', effect: 'Каскадная антиоксидантная защита печени', mechanism: 'НАК → глутатион (водная фаза), витамин C → прямая нейтрализация ROS + регенерация витамина E (липидная фаза).', severity: 'MEDIUM', type: 'synergy' },
+      { substanceA: 'nac', substanceB: 'alpha_lipoic', nameA: 'НАК', nameB: 'Альфа-липоевая кислота', effect: 'Антиоксидантный каскад: НАК → глутатион, АЛК → регенерация витаминов C/E', mechanism: 'НАК предоставляет цистеин для синтеза глутатиона, АЛК напрямую нейтрализует ROS и регенерирует витамины C и E. Полная антиоксидантная защита.', severity: 'HIGH', type: 'synergy' },
       { substanceA: 'berberine', substanceB: 'milk_thistle', nameA: 'Берберин', nameB: 'Расторопша', effect: 'Метаболическая + гепатопротекторная поддержка', mechanism: 'Берберин (AMPK-активация) снижает сахар и липиды, силимарин защищает печень от берберин-индуцированного метаболического стресса.', severity: 'MEDIUM', type: 'synergy' },
     ]
   },
@@ -1383,10 +1383,10 @@ export const ORGAN_SYNERGIES: OrganSynergy[] = [
     organ: 'cardio',
     organLabel: '❤️ Сердце и сосуды',
     pairs: [
-      { substanceA: 'omega3', substanceB: 'coq10', nameA: 'Омега-3', nameB: 'CoQ10', effect: 'Максимальная кардиопротекция: омега-3 + коэнзим Q10', mechanism: 'Омега-3 встраивается в мембраны кардиомиоцитов (стабилизация), CoQ10 переносит электроны в ETC (энергия). Комбинация оптимизирует митохондриальную функцию.', severity: 'HIGH', type: 'synergy' },
-      { substanceA: 'vit_d3', substanceB: 'vit_k2', nameA: 'Витамин D3', nameB: 'Витамин K2', effect: 'D3+K2: кальций в кости, не в сосуды', mechanism: 'D3 обеспечивает абсорбцию кальция, K2 активирует остеокальцин (направляет Ca в кости) и матриксный Gla-белок (предотвращает кальцификацию сосудов).', severity: 'HIGH', type: 'synergy' },
-      { substanceA: 'omega3', substanceB: 'magnesium', nameA: 'Омега-3', nameB: 'Магний', effect: 'Омега-3 + магний: антиаритмический + противовоспалительный', mechanism: 'Омега-3 снижает ТГ и воспаление, магний стабилизирует электрическую активность миокарда (блокада Ca2+ каналов). Комбинация снижает риск аритмий.', severity: 'MEDIUM', type: 'synergy' },
-      { substanceA: 'vit_d3', substanceB: 'magnesium', nameA: 'Витамин D3', nameB: 'Магний', effect: 'D3+Mg: активация витамина D и минерализация костей', mechanism: 'Магний — кофактор 1α-гидроксилазы (конвертирует 25-OH-D → 1,25-(OH)2-D). Без магния витамин D не активируется полностью.', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'bergamot', substanceB: 'coq10', nameA: 'Бергамот (Цитрус)', nameB: 'CoQ10', effect: 'Кардиометаболическая защита: бергамот + CoQ10', mechanism: 'Полифенолы бергамота снижают ЛПНП/АпоB без угнетения синтеза CoQ10 на уровне статинов, а CoQ10 поддерживает митохондриальный перенос электронов в миокарде.', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'vitamin_d3', substanceB: 'vitamin_k2', nameA: 'Витамин D3', nameB: 'Витамин K2', effect: 'D3+K2: кальций в кости, не в сосуды', mechanism: 'D3 обеспечивает абсорбцию кальция, K2 активирует остеокальцин (направляет Ca в кости) и матриксный Gla-белок (предотвращает кальцификацию сосудов).', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'astaxanthin', substanceB: 'magnesium', nameA: 'Астаксантин', nameB: 'Магний', effect: 'Астаксантин + магний: антиоксидантная и мембранная защита', mechanism: 'Астаксантин защищает мембраны от ПОЛ и окисления ЛПНП без избыточного риска ФП, магний стабилизирует электрическую активность миокарда (блокада Ca2+ каналов).', severity: 'MEDIUM', type: 'synergy' },
+      { substanceA: 'vitamin_d3', substanceB: 'magnesium', nameA: 'Витамин D3', nameB: 'Магний', effect: 'D3+Mg: активация витамина D и минерализация костей', mechanism: 'Магний — кофактор 1α-гидроксилазы (конвертирует 25-OH-D → 1,25-(OH)2-D). Без магния витамин D не активируется полностью.', severity: 'HIGH', type: 'synergy' },
     ]
   },
   {
@@ -1395,8 +1395,8 @@ export const ORGAN_SYNERGIES: OrganSynergy[] = [
     organLabel: '🧠 Мозг и нервы',
     pairs: [
       { substanceA: 'magnesium', substanceB: 'ashwagandha', nameA: 'Магний', nameB: 'Ашваганда', effect: 'Мощный анксиолитический синергизм', mechanism: 'Магний потенцирует GABA-A рецепторы и блокирует NMDA, ашваганда снижает кортизол через HPA-ось и усиливает GABA-ергическую передачу. Комбинация эффективно купирует тревожность.', severity: 'HIGH', type: 'synergy' },
-      { substanceA: 'vit_b6', substanceB: 'magnesium', nameA: 'Витамин B6', nameB: 'Магний', effect: 'B6+Mg: кофакторы синтеза серотонина и GABA', mechanism: 'P5P (активный B6) — кофакмент декарбоксилазы (серотонин, GABA, дофамин), магний — кофакмент всех киназных реакций. Магний активирует пиридоксалькиназу.', severity: 'MEDIUM', type: 'synergy' },
-      { substanceA: 'vit_b9', substanceB: 'vit_b12', nameA: 'Фолат', nameB: 'Витамин B12', effect: 'Фолат+B12: метилирование и гомоцистеин', mechanism: 'Фолат — донор метильных групп для реметиляции гомоцистеина в метионин, B12 — кофактор метионинсинтазы. B12-дефицит блокирует фолатный цикл (фолатная ловушка).', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'vitamin_b6', substanceB: 'magnesium', nameA: 'Витамин B6', nameB: 'Магний', effect: 'B6+Mg: кофакторы синтеза серотонина и GABA', mechanism: 'P5P (активный B6) — кофактор декарбоксилазы (серотонин, GABA, дофамин), магний — кофактор всех киназных реакций. Магний активирует пиридоксалькиназу.', severity: 'MEDIUM', type: 'synergy' },
+      { substanceA: 'folate', substanceB: 'vitamin_b12', nameA: 'Фолат', nameB: 'Витамин B12', effect: 'Фолат+B12: метилирование и гомоцистеин', mechanism: 'Фолат — донор метильных групп для реметиляции гомоцистеина в метионин, B12 — кофактор метионинсинтазы. B12-дефицит блокирует фолатный цикл (фолатная ловушка).', severity: 'HIGH', type: 'synergy' },
       { substanceA: 'magnesium', substanceB: 'melatonin', nameA: 'Магний', nameB: 'Мелатонин', effect: 'Улучшение качества сна', mechanism: 'Магний расслабляет мышцы и потенцирует GABA, мелатонин регулирует циркадные ритмы. Комбинация улучшает onset и глубину сна.', severity: 'MEDIUM', type: 'synergy' },
     ]
   },
@@ -1405,9 +1405,9 @@ export const ORGAN_SYNERGIES: OrganSynergy[] = [
     organ: 'immune',
     organLabel: '🛡 Иммунитет',
     pairs: [
-      { substanceA: 'vit_d3', substanceB: 'zinc', nameA: 'Витамин D3', nameB: 'Цинк', effect: 'D3+цинк: синергичная иммунная поддержка', mechanism: 'D3 модулирует врождённый и адаптивный иммунитет через VDR, цинк критичен для T-клеток и тимуса. Цинк повышает активность витамин D-связывающего белка.', severity: 'HIGH', type: 'synergy' },
-      { substanceA: 'vit_c', substanceB: 'zinc', nameA: 'Витамин C', nameB: 'Цинк', effect: 'Комплексная иммунная защита', mechanism: 'Витамин C — антимикробный, нейтрализует ROS в фагоцитах. Цинк — T-клеточный иммунитет и функция тимуса. Комбинация сокращает длительность ОРВИ.', severity: 'MEDIUM', type: 'synergy' },
-      { substanceA: 'vit_d3', substanceB: 'vit_c', nameA: 'Витамин D3', nameB: 'Витамин C', effect: 'Иммуномодуляция + антиоксидант', mechanism: 'D3 модулирует иммунный ответ (VDR), витамин C поддерживает функцию нейтрофилов и макрофагов. Синергичная защита от инфекций.', severity: 'MEDIUM', type: 'synergy' },
+      { substanceA: 'vitamin_d3', substanceB: 'zinc', nameA: 'Витамин D3', nameB: 'Цинк', effect: 'D3+цинк: синергичная иммунная поддержка', mechanism: 'D3 модулирует врождённый и адаптивный иммунитет через VDR, цинк критичен для T-клеток и тимуса. Цинк повышает активность витамин D-связывающего белка.', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'vitamin_c', substanceB: 'zinc', nameA: 'Витамин C', nameB: 'Цинк', effect: 'Комплексная иммунная защита', mechanism: 'Витамин C — антимикробный, нейтрализует ROS в фагоцитах. Цинк — T-клеточный иммунитет и функция тимуса. Комбинация сокращает длительность ОРВИ.', severity: 'MEDIUM', type: 'synergy' },
+      { substanceA: 'vitamin_d3', substanceB: 'vitamin_c', nameA: 'Витамин D3', nameB: 'Витамин C', effect: 'Иммуномодуляция + антиоксидант', mechanism: 'D3 модулирует иммунный ответ (VDR), витамин C поддерживает функцию нейтрофилов и макрофагов. Синергичная защита от инфекций.', severity: 'MEDIUM', type: 'synergy' },
     ]
   },
   {
@@ -1416,8 +1416,8 @@ export const ORGAN_SYNERGIES: OrganSynergy[] = [
     organLabel: '🦴 Кости и суставы',
     pairs: [
       { substanceA: 'bpc157', substanceB: 'tb500', nameA: 'BPC-157', nameB: 'TB-500', effect: 'Максимальная регенерация связок и сухожилий', mechanism: 'BPC-157 стимулирует VEGF/FGF (ангиогенез), TB-500 стимулирует миграцию эндотелиальных клеток и актин-полимеризацию. Комбинация ускоряет восстановление в 3-5 раз.', severity: 'HIGH', type: 'synergy' },
-      { substanceA: 'bpc157', substanceB: 'vit_c', nameA: 'BPC-157', nameB: 'Витамин C', effect: 'Регенерация + синтез коллагена', mechanism: 'BPC-157 стимулирует ангиогенез и пролиферацию фибробластов, витамин C — кофактор пролил/лизил-гидроксилаз для синтеза коллагена. Структурная + сигнальная поддержка.', severity: 'MEDIUM', type: 'synergy' },
-      { substanceA: 'vit_d3', substanceB: 'vit_k2', nameA: 'Витамин D3', nameB: 'Витамин K2', effect: 'Минерализация костей без кальцификации сосудов', mechanism: 'D3 → абсорбция кальция, K2 → активация остеокальцина (направляет Ca в кости) и MGP (предотвращает кальцификацию сосудов).', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'bpc157', substanceB: 'vitamin_c', nameA: 'BPC-157', nameB: 'Витамин C', effect: 'Регенерация + синтез коллагена', mechanism: 'BPC-157 стимулирует ангиогенез и пролиферацию фибробластов, витамин C — кофактор пролил/лизил-гидроксилаз для синтеза коллагена. Структурная + сигнальная поддержка.', severity: 'MEDIUM', type: 'synergy' },
+      { substanceA: 'vitamin_d3', substanceB: 'vitamin_k2', nameA: 'Витамин D3', nameB: 'Витамин K2', effect: 'Минерализация костей без кальцификации сосудов', mechanism: 'D3 → абсорбция кальция, K2 → активация остеокальцина (направляет Ca в кости) и MGP (предотвращает кальцификацию сосудов).', severity: 'HIGH', type: 'synergy' },
       { substanceA: 'glucosamine', substanceB: 'chondroitin', nameA: 'Глюкозамин', nameB: 'Хондроитин', effect: 'Синергичная защита суставного хряща', mechanism: 'Глюкозамин — строительный блок гликозаминогликанов, хондроитин — удерживает воду и обеспечивает упругость хряща. Комбинация эффективнее монотерапии.', severity: 'MEDIUM', type: 'synergy' },
     ]
   },
@@ -1426,7 +1426,7 @@ export const ORGAN_SYNERGIES: OrganSynergy[] = [
     organ: 'hormones',
     organLabel: '⚖️ Гормоны',
     pairs: [
-      { substanceA: 'zinc', substanceB: 'vit_d3', nameA: 'Цинк', nameB: 'Витамин D3', effect: 'Повышение свободного тестостерона', mechanism: 'Бор усиливает полураспад витамина D и повышает активность 1α-гидроксилазы. Цинк снижает SHBG → больше свободного тестостерона. D3 → рецепция в клетках Лейдига.', severity: 'HIGH', type: 'synergy' },
+      { substanceA: 'zinc', substanceB: 'vitamin_d3', nameA: 'Цинк', nameB: 'Витамин D3', effect: 'Повышение свободного тестостерона', mechanism: 'Бор усиливает полураспад витамина D и повышает активность 1α-гидроксилазы. Цинк снижает SHBG → больше свободного тестостерона. D3 → рецепция в клетках Лейдига.', severity: 'HIGH', type: 'synergy' },
       { substanceA: 'ashwagandha', substanceB: 'magnesium', nameA: 'Ашваганда', nameB: 'Магний', effect: 'Снижение кортизола + повышение тестостерона', mechanism: 'Ашваганда снижает кортизол и повышает DHEA-S (антистресс), магний снижает кортизол через GABA-ергический путь. Синергичный антикортизоловый эффект.', severity: 'MEDIUM', type: 'synergy' },
       { substanceA: 'ashwagandha', substanceB: 'tongkat_ali', nameA: 'Ашваганда', nameB: 'Тонгкат Али', effect: 'Двойной путь повышения тестостерона', mechanism: 'Ашваганда снижает кортизол (антистресс-путь), тонгкат али стимулирует высвобождение LH и увеличивает 17-кетостероиды (HPTA-путь). Покрытие обоих уровней.', severity: 'HIGH', type: 'synergy' },
     ]
@@ -1450,7 +1450,7 @@ export const ORGAN_SYNERGIES: OrganSynergy[] = [
       { substanceA: 'iron', substanceB: 'zinc', nameA: 'Железо', nameB: 'Цинк', effect: 'Конкуренция за абсорбцию', mechanism: 'Высокие дозы железа конкурируют с цинком за DMT1. Принимать с интервалом 2+ часа.', severity: 'MEDIUM', type: 'conflict' },
       { substanceA: 'calcium', substanceB: 'magnesium', nameA: 'Кальций', nameB: 'Магний', effect: 'Конкуренция за абсорбцию при высоких дозах', mechanism: 'Высокие дозы кальция могут снижать абсорбцию магния. Рекомендуемое соотношение Ca:Mg = 2:1.', severity: 'LOW', type: 'caution' },
       { substanceA: 'curcumin', substanceB: 'berberine', nameA: 'Куркумин', nameB: 'Берберин', effect: 'Двойное ингибирование CYP3A4', mechanism: 'Оба ингибируют CYP3A4. Комбинация может повысить концентрацию других препаратов. Осторожность при приёме лекарств.', severity: 'MEDIUM', type: 'caution' },
-      { substanceA: 'vit_d3', substanceB: 'calcium', nameA: 'Витамин D3', nameB: 'Кальций', effect: 'Риск гиперкальциемии при высоких дозах', mechanism: 'D3 увеличивает абсорбцию кальция. При дозах D3 >10000 МЕ + кальций >1000 мг возможна гиперкальциемия. Мониторить уровень Ca.', severity: 'LOW', type: 'caution' },
+      { substanceA: 'vitamin_d3', substanceB: 'calcium', nameA: 'Витамин D3', nameB: 'Кальций', effect: 'Риск гиперкальциемии при высоких дозах', mechanism: 'D3 увеличивает абсорбцию кальция. При дозах D3 >10000 МЕ + кальций >1000 мг возможна гиперкальциемия. Мониторить уровень Ca.', severity: 'LOW', type: 'caution' },
     ]
   },
 ];
@@ -1590,10 +1590,10 @@ export const SYNERGY_PAIRS: SynergyPair[] = [
     substanceA: 'trenbolone_acetate',
     substanceB: 'cabergoline',
     synergyType: 'complementary',
-    mechanism: 'Контроль пролактина: тренболон повышает пролактин через прогестагенный механизм, каберголин — D2-агонист, подавляющий секрецию пролактина лактотрофами гипофиза. Превентивный приём предотвращает гинекомастию и либидо-дисфункцию.',
+    mechanism: 'Контроль пролактина при подтверждённой гиперпролактинемии: тренболон может повышать пролактин через прогестагенный/дофаминергический путь, каберголин — D2-агонист. Применяется ТОЛЬКО при подтверждённом высоком PRL (с исключением макропролактина) и по назначению врача; превентивно не назначается.',
     affectedSystems: ['endocrine', 'reproductive'],
     strength: 0.70,
-    clinicalNote: 'Каберголин 0.25 мг × 2/нед при тренболон-курсах'
+    clinicalNote: 'Каберголин 0.25 мг только при высоком PRL по анализам (Rx, врач)'
   },
   {
     substanceA: 'nandrolone_decanoate',

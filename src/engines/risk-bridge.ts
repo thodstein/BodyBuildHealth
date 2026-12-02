@@ -53,7 +53,8 @@ export function readRiskBridge(): RiskBridgeData | null {
     const raw = localStorage.getItem(BRIDGE_KEY);
     if (!raw) return null;
     const data = JSON.parse(raw) as RiskBridgeData;
-    if (!data.riskBefore && !data.riskAfter) return null;
+    if (data.riskBefore == null && data.riskAfter == null) return null;
+    if (data.riskBefore === 0 && data.riskAfter === 0 && (!data.subs || data.subs.length === 0)) return null;
     // Данные устаревают через 24 часа (план может поменяться)
     if (Date.now() - data.timestamp > 24 * 60 * 60 * 1000) return null;
     return data;

@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { calculateSupportTZ } from '../engine';
 import { runSupportUnified } from '../index';
+import { buildScheduleFromPlan } from '../substances';
 import { buildMapperCtx } from '../mapper-ctx';
 import { resolvePlan, isDoctorControlled } from '../../tz-mapper-engine';
 import { findSeparationRules } from '../../../data/separation-timing-db';
 import { PREANALYTIC_EFFECTS_DB, ASSAY_INTERFERENCE_DB } from '../../../data/assay-interference-db';
+import { addonsFor } from '../../support-phase-labs.engine';
 import { canonId } from '../shared-constants';
 import { DEFAULT_STATE } from '../../../ui/screens/Calculator/Calc.types';
 
@@ -47,23 +49,43 @@ describe('course pharmacology mandatory rules', () => {
     expect(result.pillBurden?.totalSubstances).toBeLessThan(result.substances.length);
   });
 
-  it('builds the combined test + tren + DHB course profile', () => {
+  it('builds the combined test + tren + DHB course profile (gates Rx without triggers, enables on vitals/symptoms)', () => {
     const result = calculateSupportTZ(stateWithAas(['test_enan', 'tren_enan', 'dhb']));
     const ids = new Set(result.selectedSubstances);
 
     const expected = [
-      'hcg', 'tadalafil', 'telmisartan', 'nebivolol',
+      'hcg',
       'hydration', 'cardio_aerobic', 'electrolyte_balance',
       'nac', 'astragalus', 'cordyceps',
       'magnesium_l_threonate', 'phosphatidylserine', 'vitamin_b12',
-      'nattokinase', 'serrapeptase', 'bromelain', 'hesperidin', 'pycnogenol', 'citrulline', 'bergamot',
-      'tmg', 'astaxanthin', 'alpha_lipoic', 'curcumin', 'berberine', 'dandelion',
+      'nattokinase', 'serrapeptase', 'hesperidin', 'pycnogenol', 'citrulline', 'bergamot',
+      'tmg', 'astaxanthin', 'alpha_lipoic', 'curcumin', 'berberine',
     ];
     for (const id of expected) expect(ids.has(id)).toBe(true);
+    // Без АД>=140 / ЧСС>=85 / симптомов рецептурные Rx не назначаются вслепую
+    expect(ids.has('telmisartan')).toBe(false);
+    expect(ids.has('nebivolol')).toBe(false);
+    expect(ids.has('tadalafil')).toBe(false);
     expect(ids.has('cabergoline')).toBe(false);
+    // На тренболоне калийсберегающий/почечный одуванчик пропускается
+    expect(ids.has('dandelion')).toBe(false);
     expect(result.protocolWarnings?.some(w => w.includes('КАБЕРГОЛИН'))).toBe(true);
     expect(result.selectedSubstances.length).toBeLessThanOrEqual(40);
     expect(['warfarin', 'enoxaparin', 'sulodexide', 'lumbrokinase', 'dipyridamole', 'pentoxifylline'].some(id => ids.has(id))).toBe(false);
+
+    // С подтверждёнными триггерами (гипертензия II, ЧСС 92, снижение либидо) Rx включаются
+    const withVitals = stateWithAas(['test_enan', 'tren_enan', 'dhb']);
+    withVitals.cardio = {
+      ...withVitals.cardio,
+      bpStage: 'hypertension2',
+      heartRate: 92,
+    };
+    withVitals.symptoms = ['low_libido'];
+    const withVitalsRec = resolvePlan(buildMapperCtx(withVitals, 'medium'));
+    const vIds = new Set(withVitalsRec.subs.map(s => canonId(s.substanceId)));
+    expect(vIds.has('telmisartan')).toBe(true);
+    expect(vIds.has('nebivolol')).toBe(true);
+    expect(vIds.has('tadalafil')).toBe(true);
   });
 
   it('calculateSupportTZ и resolvePlan дают один и тот же план (единый источник)', () => {
@@ -172,11 +194,13 @@ describe('course pharmacology mandatory rules', () => {
     const rec = resolvePlan(ctx);
     expect(rec.supportRisks?.some(r => r.id === 'hypotension' && r.level === 'high')).toBe(true);
 
-    const kCtx = buildMapperCtx(state, 'medium', { addSubs: ['potassium'] });
+    const kCtx = buildMapperCtx(state, 'medium', { addSubs: ['potassium', 'telmisartan'] });
     const kRec = resolvePlan(kCtx);
     expect(kRec.supportRisks?.some(r => r.id === 'hyperkalemia')).toBe(true);
 
-    const blockedCtx = buildMapperCtx(state, 'medium', { addSubs: ['spironolactone'] });
+    const bpState = stateWithAas(['test_enan', 'tren_enan']);
+    bpState.cardio = { ...bpState.cardio, bpStage: 'hypertension2' };
+    const blockedCtx = buildMapperCtx(bpState, 'medium', { addSubs: ['spironolactone'] });
     const blockedRec = resolvePlan(blockedCtx);
     expect(blockedRec.subs.some(s => s.substanceId === 'spironolactone')).toBe(true);
     expect(blockedRec.subs.some(s => s.substanceId === 'telmisartan')).toBe(false);
@@ -250,5 +274,199 @@ describe('course pharmacology mandatory rules', () => {
     female49.labs = labs('49');
     const recF49 = resolvePlan(buildMapperCtx(female49, 'medium'));
     expect(recF49.procedures?.some(p => p.id === 'hematology_review')).toBe(true);
+  });
+});
+
+function naturalState(labsOverride?: Record<string, Record<string, string>>, sex: 'male' | 'female' = 'male') {
+  return {
+    ...DEFAULT_STATE,
+    profile: { ...DEFAULT_STATE.profile, sex },
+    pharma: { ...DEFAULT_STATE.pharma, phase: 'natural' as const, aas: [] },
+    labs: labsOverride
+      ? { ...DEFAULT_STATE.labs, fullPanel: { date: '2026-01-01', ...labsOverride } as any }
+      : DEFAULT_STATE.labs,
+  };
+}
+
+function idsOf(rec: ReturnType<typeof resolvePlan>) {
+  return new Set(rec.subs.map(s => canonId(s.substanceId)));
+}
+
+describe('comprehensive clinical & pharmacology matrix (post-audit invariants)', () => {
+  it('1. натурал без ААС/рисков: нет слепых Rx и омега-3 без гипертриглицеридемии', () => {
+    const rec = resolvePlan(buildMapperCtx(naturalState(), 'medium'));
+    const ids = idsOf(rec);
+    for (const rx of ['hcg', 'telmisartan', 'nebivolol', 'tadalafil', 'anastrozole', 'cabergoline', 'ezetimibe', 'metformin', 'spironolactone']) {
+      expect(ids.has(rx)).toBe(false);
+    }
+    expect(ids.has('omega3')).toBe(false);
+  });
+
+  it('2. TRT (test_enan 125 мг/нед): нет слепого tadalafil/nebivolol/anastrozole без показаний', () => {
+    const state = {
+      ...DEFAULT_STATE,
+      pharma: { ...DEFAULT_STATE.pharma, phase: 'trt' as const, aas: [{ id: 'test_enan', doseMgWeek: 125, weeks: 24 }] },
+    };
+    const rec = resolvePlan(buildMapperCtx(state, 'medium'));
+    const ids = idsOf(rec);
+    expect(ids.has('tadalafil')).toBe(false);
+    expect(ids.has('nebivolol')).toBe(false);
+    expect(ids.has('telmisartan')).toBe(false);
+    expect(ids.has('anastrozole')).toBe(false);
+    expect(ids.has('omega3')).toBe(false);
+  });
+
+  it('3. Test + Masteron: ИА только при подтверждённом высоком E2, без слепой омега-3', () => {
+    const base = stateWithAas(['test_enan', 'drostanolone_propionate']);
+    const recNoLabs = resolvePlan(buildMapperCtx(base, 'medium'));
+    const idsNoLabs = idsOf(recNoLabs);
+    expect(idsNoLabs.has('anastrozole')).toBe(false);
+    expect(idsNoLabs.has('omega3')).toBe(false);
+
+    const highE2 = stateWithAas(['test_enan', 'drostanolone_propionate']);
+    highE2.labs = { ...DEFAULT_STATE.labs, fullPanel: { date: '2026-01-01', panelSex: { Estradiol: '110' } } as any };
+    const recHighE2 = resolvePlan(buildMapperCtx(highE2, 'medium'));
+    expect(idsOf(recHighE2).has('anastrozole')).toBe(true);
+  });
+
+  it('4. Болденон: предупреждение о супрессии E2, не 19-nor, ИА не назначается без высокого E2 + есть лаб-аддон', () => {
+    const bold = stateWithAas(['bold_undec']);
+    const rec = resolvePlan(buildMapperCtx(bold, 'medium'));
+    const ids = idsOf(rec);
+    expect(ids.has('anastrozole')).toBe(false);
+    expect(ids.has('cabergoline')).toBe(false);
+    const warnings = (rec.protocolWarnings || []).join('\n');
+    expect(warnings).toMatch(/болденон|E2|эстрадиол/i);
+    expect(warnings).not.toContain('КАБЕРГОЛИН НЕ НАЗНАЧЕН (19-nor)');
+
+    const addons = addonsFor(['boldenone']);
+    expect(addons.some(a => a.items.some(it => /эстрадиол|E2/i.test(`${it.marker} ${it.note || ''}`)))).toBe(true);
+  });
+
+  it('5. Тренболон соло: нет ИА, нет dandelion, каберголин строго по PRL', () => {
+    const tren = stateWithAas(['tren_acet']);
+    const rec = resolvePlan(buildMapperCtx(tren, 'medium'));
+    const ids = idsOf(rec);
+    expect(ids.has('anastrozole')).toBe(false);
+    expect(ids.has('dandelion')).toBe(false);
+    expect(ids.has('cabergoline')).toBe(false);
+
+    tren.labs = { ...DEFAULT_STATE.labs, fullPanel: { date: '2026-01-01', panelSex: { Prolactin: '55' } } as any };
+    const recHighPrl = resolvePlan(buildMapperCtx(tren, 'medium'));
+    expect(idsOf(recHighPrl).has('cabergoline')).toBe(true);
+  });
+
+  it('6. Test + Clenbuterol: таурин и электролиты есть, небиволол только при высокой ЧСС', () => {
+    const clenState = stateWithAas(['test_enan', 'clenbuterol']);
+    const rec = resolvePlan(buildMapperCtx(clenState, 'medium'));
+    const ids = idsOf(rec);
+    expect(ids.has('taurine')).toBe(true);
+    expect(ids.has('electrolyte_balance')).toBe(true);
+    expect(ids.has('nebivolol')).toBe(false);
+
+    clenState.cardio = { ...clenState.cardio, heartRate: 102 };
+    const recHighHr = resolvePlan(buildMapperCtx(clenState, 'medium'));
+    expect(idsOf(recHighHr).has('nebivolol')).toBe(true);
+  });
+
+  it('7. Stanozolol + Oxymetholone: нет ниацина/слепой омега-3, гепатопротекция предлагает выбор TUDCA ИЛИ УДХК', () => {
+    const winnyOxy = stateWithAas(['stanozolol', 'oxymetholone']);
+    winnyOxy.labs = { ...DEFAULT_STATE.labs, fullPanel: { date: '2026-01-01', panelLiver: { ALT: '120', AST: '110', Bilirubin: '34' } } as any };
+    const rec = resolvePlan(buildMapperCtx(winnyOxy, 'medium'));
+    const ids = idsOf(rec);
+    expect(ids.has('niacin')).toBe(false);
+    expect(ids.has('omega3')).toBe(false);
+    const tudca = rec.subs.find(s => canonId(s.substanceId) === 'tudca');
+    expect(tudca).toBeDefined();
+    expect(`${tudca?.dose || ''} ${tudca?.reason || ''}`).toMatch(/УДХК|UDCA/i);
+  });
+
+  it('8. IGF-1 / Инсулин + низкая глюкоза (2.9): гипогликемики (берберин/АЛК/хром) сняты, риск гипогликемии показан', () => {
+    const hypo = stateWithAas(['test_enan', 'igf1']);
+    hypo.labs = { ...DEFAULT_STATE.labs, fullPanel: { date: '2026-01-01', panelBiochem: { Glucose: '2.9' } } as any };
+    const rec = resolvePlan(buildMapperCtx(hypo, 'max'));
+    const ids = idsOf(rec);
+    expect(ids.has('berberine')).toBe(false);
+    expect(ids.has('alpha_lipoic')).toBe(false);
+    expect(ids.has('chromium')).toBe(false);
+    expect(ids.has('metformin')).toBe(false);
+    expect(rec.supportRisks?.some(r => r.id === 'hypoglycemia')).toBe(true);
+  });
+
+  it('9. Гиперкалиемия (K = 6.1): калий и спиронолактон/телмисартан исключены', () => {
+    const hyperK = naturalState({ panelMineral: { Potassium: '6.1' } });
+    const rec = resolvePlan(buildMapperCtx(hyperK, 'max', { addSubs: ['potassium', 'spironolactone', 'telmisartan'] }));
+    const ids = idsOf(rec);
+    expect(ids.has('potassium')).toBe(false);
+    expect(ids.has('spironolactone')).toBe(false);
+    expect(ids.has('telmisartan')).toBe(false);
+  });
+
+  it('10. Полицитемия (HCT 55, HGB 190) + низкий ферритин (15): железо строго заблокировано', () => {
+    const poly = stateWithAas(['test_enan']);
+    poly.labs = {
+      ...DEFAULT_STATE.labs,
+      fullPanel: {
+        date: '2026-01-01',
+        panelHematology: { HCT: '55', Hemoglobin: '190', Ferritin: '15' },
+      } as any,
+    };
+    const rec = resolvePlan(buildMapperCtx(poly, 'max', { addSubs: ['iron', 'iron_bisglycinate'] }));
+    const ids = idsOf(rec);
+    expect(ids.has('iron')).toBe(false);
+    expect(ids.has('iron_bisglycinate')).toBe(false);
+  });
+
+  it('11. Липиды: высокий LDL (4.8) без высоких ТГ -> бергамот/клетчатка БЕЗ омега-3; высокие ТГ (3.5) -> очищенная EPA/омега-3', () => {
+    const highLdlOnly = naturalState({ panelLipid: { LDL: '4.8', Triglycerides: '1.1' } });
+    const recLdl = resolvePlan(buildMapperCtx(highLdlOnly, 'medium'));
+    const ldlIds = idsOf(recLdl);
+    expect(ldlIds.has('omega3')).toBe(false);
+    expect(ldlIds.has('bergamot') || ldlIds.has('fiber')).toBe(true);
+
+    const highTg = naturalState({ panelLipid: { Triglycerides: '3.5' } });
+    const recTg = resolvePlan(buildMapperCtx(highTg, 'medium'));
+    expect(idsOf(recTg).has('omega3')).toBe(true);
+  });
+
+  it('12. Женщина на оксандролоне (курс + мост): нет hCG/ИА/тадалафила/со пальметто, железо при дробном HCT 0.49 заблокировано', () => {
+    for (const phase of ['course', 'bridge'] as const) {
+      const fState = {
+        ...DEFAULT_STATE,
+        profile: { ...DEFAULT_STATE.profile, sex: 'female' as const },
+        pharma: {
+          ...DEFAULT_STATE.pharma,
+          phase,
+          aas: [{ id: 'oxandrolone', doseMgWeek: 70, weeks: 8 }],
+        },
+        labs: {
+          ...DEFAULT_STATE.labs,
+          fullPanel: { date: '2026-01-01', panelHematology: { HCT: '0.49', Ferritin: '18' } } as any,
+        },
+      };
+      const rec = resolvePlan(buildMapperCtx(fState, 'medium', { addSubs: ['hcg', 'anastrozole', 'tadalafil', 'saw_palmetto', 'iron'] }));
+      const ids = idsOf(rec);
+      expect(ids.has('hcg')).toBe(false);
+      expect(ids.has('anastrozole')).toBe(false);
+      expect(ids.has('tadalafil')).toBe(false);
+      expect(ids.has('saw_palmetto')).toBe(false);
+      expect(ids.has('iron')).toBe(false);
+    }
+  });
+
+  it('13. Приоритет блок-конфликтов (P1 vs P3 без manual choice) и корректное время суток (мелатонин вечером, тирозин утром)', () => {
+    const conflictState = stateWithAas(['test_enan']);
+    conflictState.cardio = { ...conflictState.cardio, bpStage: 'hypertension2' };
+    const rec = resolvePlan(buildMapperCtx(conflictState, 'medium'));
+    expect(rec.subs.some(s => canonId(s.substanceId) === 'telmisartan')).toBe(true);
+
+    const schedRec = resolvePlan(buildMapperCtx(naturalState(), 'max', { addSubs: ['melatonin', 'tyrosine'] }));
+    const schedule = buildScheduleFromPlan(
+      schedRec.subs.map(s => ({ id: s.substanceId, name: s.substanceId, doseDisplay: '1' } as any)),
+    );
+    const morningIds = schedule.find(b => b.timeBlock === 'morning')?.substances.map(x => canonId(x.id)) || [];
+    const eveningIds = schedule.find(b => b.timeBlock === 'evening')?.substances.map(x => canonId(x.id)) || [];
+    expect(eveningIds).toContain('melatonin');
+    expect(morningIds).toContain('tyrosine');
   });
 });

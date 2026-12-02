@@ -1100,6 +1100,17 @@ export const SUPPORT_DOSING: Record<string, DosingRecord> = {
     lastUpdated: '2026-09-28',
     protocolRefs: ['Women_AAS', 'GI'],
   },
+  astaxanthin: {
+    id: 'astaxanthin', name: 'Astaxanthin', nameRu: 'Астаксантин',
+    category: 'supplement',
+    doseRange: { min: 4, max: 12, unit: 'mg', frequency: 'daily' },
+    indications: ['lipid_peroxidation', 'cardio_antioxidant', 'joint_inflammation', 'endothelial_protection'],
+    mechanisms: ['MEMBRANE_ANTIOXIDANT', 'LDL_OXIDATION_INHIBITION', 'ANTI_INFLAMMATORY'],
+    warnings: ['with_fat_containing_meal'],
+    evidenceLevel: 'B',
+    lastUpdated: '2026-12-02',
+    protocolRefs: ['Cardio_Phase1', 'Women_AAS'],
+  },
 };
 
 // ════════════════════════════════════════════════════════════════════════════

@@ -17,6 +17,8 @@
 // ════════════════════════════════════════════════════════════════════════════
 
 import type { TzMechId, TzOrganId } from './tz-bridge-marker';
+import { TZ_MECH_TO_SUBS } from './tz-bridge-mechanism';
+import { canonId } from './support-plan/shared-constants';
 import { STACK_DB, TZ_MECH_LABELS, TZ_SYSTEM_LABELS } from '../data/support-db';
 import { ALL_STACKS } from '../data/support-stacks';
 import { SYNERGY_PAIRS } from '../data/lab-synergy-engine';
@@ -205,7 +207,7 @@ export const JOINTS_BOOST: BoosterDef = {
     { substanceId: 'curcumin',    reason: '↓COX-2, ↓NF-κB, ↓MMP — тройной противовоспалительный эффект', category: 'antiinflam' },
     { substanceId: 'hyaluronic_acid', reason: 'Компонент синовиальной жидкости, ↓трения', category: 'other' },
     { substanceId: 'vitamin_c',   reason: 'Кофактор гидроксилирования пролина → синтез коллагена', category: 'vitamin' },
-    { substanceId: 'omega3',      reason: 'Резолвины/протектины, ↓воспаления в синовии', category: 'other' },
+    { substanceId: 'astaxanthin', reason: 'Антиоксидантная защита синовии и сухожилий', category: 'antioxidant' },
   ],
   // ── LV2 (средний) — усиление синтеза коллагена, минерализация ──
   subsLv2: [
@@ -258,19 +260,17 @@ export const HEMATO_BOOST: BoosterDef = {
   subs: [
     { substanceId: 'hydration',        reason: '★ 40-45 мл/кг/день → ↑PV на 5-10% → Hct -3-5% (Fellmann 1992). Без электролитов вода уходит в ткани', category: 'lifestyle' },
     { substanceId: 'cardio_aerobic',   reason: '★ 30-45 мин 5×/нед → PV+5-20% за 4-6 нед (Convertino 1980). «Спортивная псевдоанемия»', category: 'lifestyle' },
-    { substanceId: 'electrolyte_balance', reason: '★ Na 3-5 г + K 3.5-4.7 г + Mg 400 мг — удержание воды в сосудистом русле. Без них гидратация неэффективна', category: 'mineral' },
-    { substanceId: 'nattokinase',      reason: '★ Фибринолитик: плазминоген→плазмин, ↓PAI-1. ↓тромбоз-риск (конец каскада эритроцитоза)', category: 'enzyme' },
+    { substanceId: 'electrolyte_balance', reason: '★ Na 3-5 г + K 3.5-4.7 г + Mg 400 мг — удержание воды в сосудистом русле (при нормальном K⁺)', category: 'mineral' },
+    { substanceId: 'nattokinase',      reason: '★ Фибринолитик: плазминоген→плазмин, ↓PAI-1. ↓тромбоз-риск (при отсутствии антикоагулянтов)', category: 'enzyme' },
     { substanceId: 'serrapeptase',     reason: '★ ↓α2-макроглобулин, ↓фибрин, ↓вязкости на фоне эритроцитоза', category: 'enzyme' },
-    { substanceId: 'bromelain',        reason: '★ ↓PAI-1, ↓COX-2/TXA2 (антиагрегант). ↓тромбоз при ↑Hct', category: 'enzyme' },
-    { substanceId: 'telmisartan',      reason: '★ ARB: ↑PV + ↓EPO (Vlahakos 2003). Двойной эффект — ↓Hct через разведение + ↓стимул эритропоэза', category: 'pharma' },
   ],
-  // ── LV2 (ранняя коррекция, Hct 48-52%) — +антиагрегант + реология + ↑плазма ──
+  // ── LV2 (ранняя коррекция, Hct 48-52%) — реология + ↑плазма ──
   subsLv2: [
-    { substanceId: 'omega3',        reason: '↓агрегации (cv4), ↓вязкости (hem1), ↓фибриногена. Кардио+гемато защита', category: 'omega' },
+    { substanceId: 'astaxanthin',   reason: '↓ окислительного стресса и вязкости плазмы (вместо слепой Омега-3)', category: 'antioxidant' },
     { substanceId: 'garlic',        reason: 'Аллицин — ↓агрегации, ↓фибриногена (Bordia 1998)', category: 'cardioprotector' },
     { substanceId: 'citrulline',    reason: 'NO-донор → ↑деформируемость RBC, ↓вязкости, ↑микроциркуляция', category: 'amino' },
     { substanceId: 'nac',           reason: '↑GSH в эритроцитах → ↑текучесть мембраны RBC', category: 'antioxidant' },
-    { substanceId: 'aspirin',       reason: 'COX-1 ингибитор → ↓TXA2. Антиагрегант при эритроцитозе. Только ≥2 фактора тромбориска + ИПП', category: 'pharma' },
+    { substanceId: 'aspirin',       reason: 'COX-1 ингибитор → ↓TXA2 (Rx/по назначению врача при высоком тромбориске)', category: 'pharma' },
   ],
   // ── LV3 (терапия, Hct 52-54%) — +усиленный фибринолиз + рецептурные ──
   subsLv3: [
@@ -341,8 +341,8 @@ export function getStackBooster(stackId: string): BoosterDef | null {
       label: `📦 ${entry.name}`,
       description: `Стек: ${substanceId_join(entry.substances)}`,
       trigger: STACK_BOOSTER_TRIGGERS.find(t => t.stackId === stackId)?.indicator || 'По клиническим показаниям',
-      subs: entry.substances.map((sid, i) => {
-        const c = entry.coverage[Object.keys(entry.coverage)[i]];
+      subs: entry.substances.map((sid) => {
+        const c = entry.coverage[sid] ?? entry.coverage[canonId(sid)];
         return {
           substanceId: sid,
           reason: c?.q ? `${c.name} — ${c.targets.join('/')} k=${c.k.toFixed(2)} (${c.q})` : sid,
@@ -392,6 +392,7 @@ function maxK_stack(entry: any): string {
 //  КОНТЕКСТ для активации бустеров
 // ════════════════════════════════════════════════════════════════════════════
 export interface BoosterTriggerCtx {
+  sex?: 'male' | 'female';
   // neuro
   anxietyScore?: number;          // 0-10
   sleepHours?: number;             // час/ночь
@@ -523,16 +524,18 @@ function computeJointsTier(ctx: BoosterTriggerCtx): 0 | 1 | 2 | 3 {
 function computeHematoTier(ctx: BoosterTriggerCtx): 0 | 1 | 2 | 3 {
   const pedTier = ctx.pedHematoTier ?? 0;
   const symptomTier = ctx.symptomHemato ? 2 : 0;
-  // state-estimate trigger — по лабам (Hct/HGB/PLT/фибриноген/D-димер)
+  const isFem = ctx.sex === 'female';
+  // state-estimate trigger — с половыми порогами HCT/HGB
   let stateTier: 0 | 1 | 2 | 3 = 0;
   if (ctx.hematocrit != null) {
-    if (ctx.hematocrit >= 57) stateTier = 3;       // ургентный
-    else if (ctx.hematocrit >= 52) stateTier = 3;  // терапия
-    else if (ctx.hematocrit >= 48) stateTier = 2;  // ранняя коррекция
+    const hct = ctx.hematocrit > 0 && ctx.hematocrit < 1 ? ctx.hematocrit * 100 : ctx.hematocrit;
+    if (hct >= (isFem ? 52 : 54)) stateTier = 3;       // ургентный/терапия
+    else if (hct >= (isFem ? 48 : 51)) stateTier = 2;  // эритроцитоз
+    else if (hct >= (isFem ? 45 : 48)) stateTier = 1;
   }
   if (ctx.hemoglobin != null) {
-    if (ctx.hemoglobin >= 185) stateTier = Math.max(stateTier, 3) as 0 | 1 | 2 | 3;
-    else if (ctx.hemoglobin >= 175) stateTier = Math.max(stateTier, 2) as 0 | 1 | 2 | 3;
+    if (ctx.hemoglobin >= (isFem ? 170 : 185)) stateTier = Math.max(stateTier, 3) as 0 | 1 | 2 | 3;
+    else if (ctx.hemoglobin >= (isFem ? 150 : 170)) stateTier = Math.max(stateTier, 2) as 0 | 1 | 2 | 3;
   }
   if (ctx.plt != null && ctx.plt > 450) stateTier = Math.max(stateTier, 2) as 0 | 1 | 2 | 3;
   if (ctx.fibrinogen != null && ctx.fibrinogen > 4) stateTier = Math.max(stateTier, 2) as 0 | 1 | 2 | 3;
@@ -545,10 +548,7 @@ function computeHematoTier(ctx: BoosterTriggerCtx): 0 | 1 | 2 | 3 {
 }
 
 /**
- * Select booster substances by tier.
- * tier 1 → LV1 only
- * tier 2 → LV1 + LV2
- * tier 3 → LV1 + LV2 + LV3 (incl. one from each alternate group)
+ * Select booster substances by tier (with canonId deduplication).
  */
 function selectBoosterSubsByTier(
   booster: BoosterDef,
@@ -563,25 +563,29 @@ function selectBoosterSubsByTier(
     // Alternates: pick ONE from each group (memantine ИЛИ lamotrigine — не стекать)
     if (booster.subsLv3Alternates) {
       for (const group of booster.subsLv3Alternates) {
-        const pick = group.options[0]; // первый вариант (по умолчанию)
+        const pick = group.options[0];
         if (pick) selected.push(pick);
       }
     }
   }
-  // Dedup against existing plan
-  return selected.filter(s => !existing.has(s.substanceId.toLowerCase()));
+  const seen = new Set<string>();
+  const out: BoosterSubstance[] = [];
+  for (const s of selected) {
+    const rawLow = s.substanceId.toLowerCase();
+    const c = rawLow === 'collagen_uc2' ? 'collagen_uc2' : canonId(s.substanceId);
+    if (existing.has(c) || seen.has(c)) continue;
+    seen.add(c);
+    out.push({ ...s, substanceId: c });
+  }
+  return out;
 }
 
-// ════════════════════════════════════════════════════════════════════════════
-//  applyBoosters — применить бустеры поверх уже сформированного плана
-//  subsAlreadyInPlan — существующие вещества, исключить дубли
-// ════════════════════════════════════════════════════════════════════════════
 export function applyBoosters(
   planSubs: string[],
   ctx: BoosterTriggerCtx,
   subsAlreadyInPlan: string[] = []
 ): AppliedBooster[] {
-  const existing = new Set([...planSubs, ...subsAlreadyInPlan].map(s => s.toLowerCase()));
+  const existing = new Set([...planSubs, ...subsAlreadyInPlan].map(s => canonId(s)));
   const result: AppliedBooster[] = [];
 
   // NEURO
@@ -596,7 +600,7 @@ export function applyBoosters(
         tier,
         reasons: ctx.pedRiskReasons,
       });
-      subs.forEach(s => existing.add(s.substanceId.toLowerCase()));
+      subs.forEach(s => existing.add(canonId(s.substanceId)));
     }
   }
 
@@ -708,23 +712,24 @@ export function megaEnhance(
 ): MegaEnhanceSuggestion[] {
   if (!gaps || gaps.length === 0) return [];
 
-  const existingSet = new Set(currentSubs.map(s => s.toLowerCase().replace(/[^a-z0-9]/g, '')));
-  const gapMechIds = new Set(gaps.map(g => g.mechId));
+  const existingSet = new Set(currentSubs.map(s => canonId(s)));
 
-  // 1. Собрать всех кандидатов из gaps (substances, покрывающие непокрытые мехи)
-  const candidates = new Map<string, { mechsCovered: TzMechId[]; totalK: number; reasons: string[] }>();
+  // 1. Собрать всех кандидатов из gaps (сохраняем реальный substanceId и реальный sum k)
+  const candidates = new Map<string, { realId: string; mechsCovered: TzMechId[]; totalK: number; reasons: string[] }>();
 
   for (const g of gaps) {
-    // suggestions уже содержит топ-3 вещества для этого мех-ма
     for (const sid of g.suggestions) {
-      const canon = sid.toLowerCase().replace(/[^a-z0-9]/g, '');
-      if (existingSet.has(canon)) continue;
-      if (!candidates.has(canon)) {
-        candidates.set(canon, { mechsCovered: [], totalK: 0, reasons: [] });
+      const c = canonId(sid);
+      if (existingSet.has(c)) continue;
+      if (!candidates.has(c)) {
+        const mechEntry = TZ_MECH_TO_SUBS[g.mechId]?.substances.find(x => canonId(x.substanceId) === c);
+        candidates.set(c, { realId: mechEntry?.substanceId || c, mechsCovered: [], totalK: 0, reasons: [] });
       }
-      const cand = candidates.get(canon)!;
+      const cand = candidates.get(c)!;
       if (!cand.mechsCovered.includes(g.mechId)) {
+        const mechEntry = TZ_MECH_TO_SUBS[g.mechId]?.substances.find(x => canonId(x.substanceId) === c);
         cand.mechsCovered.push(g.mechId);
+        cand.totalK += mechEntry?.k ?? 0.3;
         cand.reasons.push(`${g.organLabel}: ${g.mechLabel}`);
       }
     }
@@ -735,33 +740,29 @@ export function megaEnhance(
   // 2. Вычислить breadth (сколько gaps покрывает) и totalK
   const scored: MegaEnhanceSuggestion[] = [];
 
-  for (const [substanceId, cand] of candidates) {
+  for (const [canonKey, cand] of candidates) {
     // Найти синергии с текущими препаратами
     const synergyWith: string[] = [];
     for (const pair of SYNERGY_PAIRS) {
-      const pairPrimaryCanon = pair.primary.toLowerCase().replace(/[^a-z0-9]/g, '');
-      const pairSecondaryCanon = pair.secondary.toLowerCase().replace(/[^a-z0-9]/g, '');
-      // Если кандидат — secondary, а primary уже в плане
-      if (pairSecondaryCanon === substanceId && currentSubs.some(s => s.toLowerCase().replace(/[^a-z0-9]/g, '') === pairPrimaryCanon)) {
+      const pairPrimaryCanon = canonId(pair.primary);
+      const pairSecondaryCanon = canonId(pair.secondary);
+      if (pairSecondaryCanon === canonKey && existingSet.has(pairPrimaryCanon)) {
         synergyWith.push(pair.primary);
       }
-      // Если кандидат — primary, а secondary уже в плане
-      if (pairPrimaryCanon === substanceId && currentSubs.some(s => s.toLowerCase().replace(/[^a-z0-9]/g, '') === pairSecondaryCanon)) {
+      if (pairPrimaryCanon === canonKey && existingSet.has(pairSecondaryCanon)) {
         synergyWith.push(pair.secondary);
       }
     }
 
     // Также проверяем синергии из SUPPORT_CATALOG_DATA (synergies[])
     for (const curSub of currentSubs) {
-      const curCanon = curSub.toLowerCase().replace(/[^a-z0-9]/g, '');
-      // Проверяем каталог на наличие явных синергий
       const catEntry = (SUPPORT_CATALOG_DATA as any)[curSub] || (SUPPORT_CATALOG_DATA as any)[curSub.toUpperCase()];
       if (catEntry && Array.isArray(catEntry.synergies)) {
         for (const syn of catEntry.synergies) {
-          if (typeof syn === 'string' && syn.toLowerCase().replace(/[^a-z0-9]/g, '') === substanceId) {
+          if (typeof syn === 'string' && canonId(syn) === canonKey) {
             if (!synergyWith.includes(curSub)) synergyWith.push(curSub);
           }
-          if (syn && typeof syn === 'object' && syn.id && syn.id.toLowerCase().replace(/[^a-z0-9]/g, '') === substanceId) {
+          if (syn && typeof syn === 'object' && syn.id && canonId(syn.id) === canonKey) {
             if (!synergyWith.includes(curSub)) synergyWith.push(curSub);
           }
         }
@@ -770,12 +771,12 @@ export function megaEnhance(
 
     const breadth = cand.mechsCovered.length;
     scored.push({
-      substanceId,
+      substanceId: cand.realId,
       reason: cand.reasons.join('; '),
       mechsCovered: cand.mechsCovered,
       synergyWith,
       breadth,
-      totalK: cand.totalK,
+      totalK: Math.round(cand.totalK * 100) / 100,
     });
   }
 

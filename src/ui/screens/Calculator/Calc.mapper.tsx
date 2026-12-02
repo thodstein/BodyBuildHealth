@@ -932,6 +932,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
   const [applyFlash, setApplyFlash] = useState(false);
   const [showContraindications, setShowContraindications] = useState(false);
   const [showMonitoring, setShowMonitoring] = useState(false);
+  const [showInactiveSystems, setShowInactiveSystems] = useState(false);
+  const [showCoveredMarkers, setShowCoveredMarkers] = useState(false);
   const [showRebound, setShowRebound] = useState(false);
   const [showSymptoms, setShowSymptoms] = useState(true);
   const [showNutrition, setShowNutrition] = useState(false);
@@ -3394,16 +3396,22 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
         const hasHemat = subs.some(s => (s.mechsCovered || []).some(m => m.startsWith('hem')));
         const hasCns = subs.some(s => (s.mechsCovered || []).some(m => m.startsWith('cns')));
         const hasRepro = subs.some(s => (s.mechsCovered || []).some(m => m.startsWith('rep')));
+        const isFem = state.profile?.sex === 'female';
+        const pedFlags = (finalRec as any)?.pedFlags;
+        const pedsList = (((ctx as any)?.pedDoses || (ctx as any)?.aasIds?.map((id: string) => ({ id })) || []) as any[]);
+        const isInject = isInjectableCourse(pedsList, pedFlags);
+        const onAnyPed = Boolean(pedFlags?.hasAAS || pedFlags?.hasSarm || pedFlags?.hasGH || pedFlags?.hasInsulin || pedFlags?.hasIGF || pedFlags?.hasClenbut || pedFlags?.hasT3);
 
         // ── Персональный список маркеров: единый мердж трех источников (§2-дефект №8) ──
         // catalog.monitoring (приоритет, поведение 1-в-1) + LAB_MONITOR_DB/LAB_TOP20 +
         // SUBSTANCE_MONITORING_DB — см. personalMonitoringMarkers (общая с экспортами).
         const personalMarkers = personalMonitoringMarkers(subs.map(s => s.substanceId));
-        // Единый перечень анализов — карточки фаз. Здесь только привязка
-        // «маркер → вещества плана»: сроки/цели уже напечатаны в K-карточках,
-        // второй раз их не дублируем (аудит «Мониторинг = врачебный протокол = K0–K10»).
-        const phaseCards = phaseCardsFor(((finalRec as any)?.pedFlags || null) as any, (((finalRec as any)?.phase || 'course') as PhaseKey));
+        // Единый перечень анализов — карточки фаз.
+        const phaseCards = phaseCardsFor((pedFlags || null) as any, (((finalRec as any)?.phase || 'course') as PhaseKey));
         const cardMarkers = cardMarkerList(phaseCards);
+        const uncoveredPersonal = personalMarkers.filter(m => !markerCoveredByMarkers(m.what, cardMarkers));
+        const coveredPersonalCount = personalMarkers.length - uncoveredPersonal.length;
+        const displayedPersonal = showCoveredMarkers ? personalMarkers : uncoveredPersonal;
 
         // ── Ведущие вещества по каждой системе (привязка панелей к плану) ──
         const driversBySystem: Record<string, string[]> = {
@@ -3454,16 +3462,18 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                     </div>
                     <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.05)' }}>
                       <div style={{ fontSize:7, fontWeight:700, color:'#a78bfa', marginBottom:1 }}>🌡️ Температура</div>
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.3 }}>При симптомах — инфекция<br/>↑ на фоне ААС — риск абсцесса</div>
+                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.3 }}>
+                        При симптомах — инфекция<br/>{isInject ? '↑ на инъекциях — риск абсцесса' : 'При лихорадке >38°C — врач'}
+                      </div>
                     </div>
                   </div>
                 </div>
 
-                {/* ── Лабораторный мониторинг (заголовок = заголовок свёртки, второй не нужен) ── */}
+                {/* ── Лабораторный мониторинг ── */}
                 <div style={{ marginBottom:7 }}>
                   {/* Текущие показатели из анализов пользователя */}
                   {(() => {
-                    const labsValues = labSliceToValues(state.labs.fullPanel, state.profile.sex);
+                    const labsValues = labSliceToValues(currentLabSlice(state.labs), state.profile.sex);
                     const hasLabs = Object.keys(labsValues).length > 0;
                     if (hasLabs) {
                       return (
@@ -3506,12 +3516,27 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                       выше: у маркеров, которые там уже описаны, повторяем только
                       привязку (аудит «одно и то же» — без второй копии текста). */}
                   <div style={{ padding:'6px 7px', borderRadius:6, background:'rgba(96,165,250,0.10)', border:'1px solid rgba(96,165,250,0.18)', marginBottom:4 }}>
-                    <div style={{ fontSize:7, fontWeight:700, color:'#93c5fd', marginBottom:3 }}>💊 Анализы по веществам плана ({personalMarkers.length}) — что требует каждый маркер; сроки и цели — в K-карточках ({subs.length} веществ)</div>
-                    {personalMarkers.length === 0 && (
+                    <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:4, marginBottom:3 }}>
+                      <div style={{ fontSize:7, fontWeight:700, color:'#93c5fd' }}>
+                        💊 Анализы по веществам плана ({displayedPersonal.length}{!showCoveredMarkers && coveredPersonalCount > 0 ? ` доп., +${coveredPersonalCount} в K-карточках` : ''})
+                      </div>
+                      {coveredPersonalCount > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => setShowCoveredMarkers(v => !v)}
+                          style={{ fontSize:6, padding:'2px 6px', borderRadius:4, cursor:'pointer', background:'rgba(96,165,250,0.12)', border:'1px solid rgba(96,165,250,0.25)', color:'#93c5fd', fontWeight:600 }}
+                        >
+                          {showCoveredMarkers ? 'Скрыть дубли K-карт' : `Показать все (+${coveredPersonalCount})`}
+                        </button>
+                      )}
+                    </div>
+                    {personalMarkers.length === 0 ? (
                       <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.4 }}>Для назначенных веществ не заданы специфические маркеры мониторинга — см. базовые панели в K-карточках.</div>
-                    )}
+                    ) : displayedPersonal.length === 0 ? (
+                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.55)', lineHeight:1.4 }}>Все {coveredPersonalCount} маркеров плана уже входят в K-карточки выше (дубли скрыты).</div>
+                    ) : null}
                     <div style={{ display:'flex', flexDirection:'column', gap:3 }}>
-                      {personalMarkers.map((m, mi) => {
+                      {displayedPersonal.map((m, mi) => {
                         const covered = markerCoveredByMarkers(m.what, cardMarkers);
                         return (
                         <div key={mi} style={{ padding:'4px 6px', borderRadius:5, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
@@ -3534,75 +3559,107 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   </div>
                   </div>
 
-                  {/* ── Системы плана: вещества и пороги тревог. Маркеры/частоты здесь
-                      не повторяем — единый перечень выше, в карточках фаз. ── */}
+                  {/* ── Системы плана: только активные системы по умолчанию + toggle для неактивных ── */}
                 <div style={{ marginBottom:7 }}>
-                  <div style={{ fontSize:8, fontWeight:700, color:'#ffffff', marginBottom:4 }}>📋 Системы плана ({subs.length} веществ) — вещества и пороги тревог; маркеры и сроки — в K-карточках</div>
-
-                  {SYSTEM_PANELS.map(panel => {
-                    const drivers = driversBySystem[panel.id] || [];
-                    const isActive = panel.id === 'hep' ? hasHepatic : panel.id === 'cardio' ? hasCardio : panel.id === 'renal' ? hasRenal : panel.id === 'hema' ? hasHemat : panel.id === 'horm' ? (hasRepro || subs.some(s => (s.mechsCovered || []).some(m => m.startsWith('rep') || m.startsWith('hem')))) : panel.id === 'meta' ? (hasHemat || hasCardio) : panel.id === 'thy' ? subs.some(s => ['selenium', 'iodine', 't3', 't4'].includes(s.substanceId)) : panel.id === 'oda' ? subs.some(s => ['collagen', 'glucosamine', 'chondroitin', 'msm', 'bpc157', 'tb500', 'ghk_cu'].includes(s.substanceId)) : true;
+                  {(() => {
+                    const isPanelActive = (pid: string) => pid === 'hep' ? hasHepatic : pid === 'cardio' ? hasCardio : pid === 'renal' ? hasRenal : pid === 'hema' ? hasHemat : pid === 'horm' ? (hasRepro || subs.some(s => (s.mechsCovered || []).some(m => m.startsWith('rep') || m.startsWith('hem')))) : pid === 'meta' ? (hasHemat || hasCardio) : pid === 'thy' ? subs.some(s => ['selenium', 'iodine', 't3', 't4'].includes(s.substanceId)) : pid === 'oda' ? subs.some(s => ['collagen', 'glucosamine', 'chondroitin', 'msm', 'bpc157', 'tb500', 'ghk_cu'].includes(s.substanceId)) : true;
+                    const activePanels = SYSTEM_PANELS.filter(p => isPanelActive(p.id));
+                    const inactivePanels = SYSTEM_PANELS.filter(p => !isPanelActive(p.id));
+                    const shownPanels = showInactiveSystems ? SYSTEM_PANELS : activePanels;
                     return (
-                    <div key={panel.id} style={{ padding:'5px 7px', borderRadius:6, marginBottom:3, background: isActive ? `${panel.color}08` : 'rgba(255,255,255,0.01)', border:`1px solid ${isActive ? panel.color+'18' : 'rgba(255,255,255,0.04)'}`, opacity: isActive ? 1 : 0.6 }}>
-                      <div style={{ display:'flex', alignItems:'center', gap:4, marginBottom:2 }}>
-                        <span style={{ fontSize:11 }}>{panel.icon}</span>
-                        <span style={{ fontSize:8, fontWeight:700, color: isActive ? panel.color : 'rgba(255,255,255,0.55)' }}>{panel.name}</span>
-                        {!isActive && <span style={{ fontSize:6, color:'rgba(255,255,255,0.3)', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>плановая</span>}
-                      </div>
-                      <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.5, marginLeft:16 }}>
-                        {isActive
-                          ? <><span style={{ fontWeight:600, color:panel.color }}>⚠ Тревога:</span> <span style={{ color:panel.color, opacity:0.85 }}>{panel.alert}</span></>
-                          : <span>система не задействована планом — анализы появятся вместе с препаратами этой системы</span>}
-                      </div>
-                      {isActive && drivers.length > 0 && (
-                        <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:3, marginLeft:16 }}>
-                          <span style={{ fontSize:6, color:'rgba(255,255,255,0.4)' }}>вещества плана: </span>
-                          {drivers.map((dn, di) => (
-                            <span key={di} style={{ fontSize:6, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>{dn}</span>
-                          ))}
+                      <>
+                        <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', gap:4, marginBottom:4 }}>
+                          <div style={{ fontSize:8, fontWeight:700, color:'#ffffff' }}>
+                            📋 Системы плана ({activePanels.length}/{SYSTEM_PANELS.length} активны)
+                          </div>
+                          {inactivePanels.length > 0 && (
+                            <button
+                              type="button"
+                              onClick={() => setShowInactiveSystems(v => !v)}
+                              style={{ fontSize:6, padding:'2px 6px', borderRadius:4, cursor:'pointer', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.14)', color:'rgba(255,255,255,0.65)', fontWeight:600 }}
+                            >
+                              {showInactiveSystems ? 'Скрыть неактивные' : `Показать неактивные (${inactivePanels.length})`}
+                            </button>
+                          )}
                         </div>
-                      )}
-                    </div>
+                        {shownPanels.map(panel => {
+                          const drivers = driversBySystem[panel.id] || [];
+                          const isActive = isPanelActive(panel.id);
+                          return (
+                          <div key={panel.id} style={{ padding:'5px 7px', borderRadius:6, marginBottom:3, background: isActive ? `${panel.color}08` : 'rgba(255,255,255,0.01)', border:`1px solid ${isActive ? panel.color+'18' : 'rgba(255,255,255,0.04)'}`, opacity: isActive ? 1 : 0.6 }}>
+                            <div style={{ display:'flex', alignItems:'center', gap:4, marginBottom:2 }}>
+                              <span style={{ fontSize:11 }}>{panel.icon}</span>
+                              <span style={{ fontSize:8, fontWeight:700, color: isActive ? panel.color : 'rgba(255,255,255,0.55)' }}>{panel.name}</span>
+                              {!isActive && <span style={{ fontSize:6, color:'rgba(255,255,255,0.3)', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.04)' }}>не задействована</span>}
+                            </div>
+                            <div style={{ fontSize:6, color:'rgba(255,255,255,0.5)', lineHeight:1.5, marginLeft:16 }}>
+                              {isActive
+                                ? <><span style={{ fontWeight:600, color:panel.color }}>⚠ Тревога:</span> <span style={{ color:panel.color, opacity:0.85 }}>{panel.alert}</span></>
+                                : <span>система не задействована планом — анализы появятся вместе с препаратами этой системы</span>}
+                            </div>
+                            {isActive && drivers.length > 0 && (
+                              <div style={{ display:'flex', flexWrap:'wrap', gap:2, marginTop:3, marginLeft:16 }}>
+                                <span style={{ fontSize:6, color:'rgba(255,255,255,0.4)' }}>вещества плана: </span>
+                                {drivers.map((dn, di) => (
+                                  <span key={di} style={{ fontSize:6, color:'#e2e8f0', padding:'1px 4px', borderRadius:3, background:'rgba(255,255,255,0.05)', border:'1px solid rgba(255,255,255,0.08)' }}>{dn}</span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                          );
+                        })}
+                      </>
                     );
-                  })}
+                  })()}
                 </div>
 
-                {/* ── Инструментальный мониторинг ── */}
+                {/* ── Инструментальный мониторинг (персонализированный по курсу/системам) ── */}
+                {(onAnyPed || hasCardio || hasHepatic || hasRenal) && (
                 <div style={{ marginBottom:7 }}>
                   <div style={{ fontSize:8, fontWeight:700, color:'#a78bfa', marginBottom:3 }}>🖥️ Инструментальный мониторинг</div>
                   <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:3 }}>
-                    <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
-                      <span style={{ fontWeight:700, color:'#c4b5fd' }}>ЭКГ</span><br/>Исходно + каждые 6 мес<br/>QTc, гипертрофия ЛЖ
-                    </div>
-                    <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
-                      <span style={{ fontWeight:700, color:'#c4b5fd' }}>ЭхоКГ</span><br/>Ежегодно (GH/ААС &gt;1 года)<br/>ГЛЖ, ФВ, клапаны
-                    </div>
-                    <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
-                      <span style={{ fontWeight:700, color:'#c4b5fd' }}>УЗИ печени</span><br/>Каждые 6 мес<br/>Стеатоз, фиброз, размер
-                    </div>
-                    <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
-                      <span style={{ fontWeight:700, color:'#c4b5fd' }}>УЗИ почек</span><br/>Ежегодно<br/>Размер, паренхима, ЧЛС
-                    </div>
+                    {(hasCardio || onAnyPed) && (
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                        <span style={{ fontWeight:700, color:'#c4b5fd' }}>ЭКГ</span><br/>Исходно + каждые 6 мес<br/>QTc, гипертрофия ЛЖ
+                      </div>
+                    )}
+                    {(pedFlags?.hasAAS || pedFlags?.hasGH || hasCardio) && (
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                        <span style={{ fontWeight:700, color:'#c4b5fd' }}>ЭхоКГ</span><br/>Ежегодно (GH/ААС)<br/>ГЛЖ, ФВ, клапаны
+                      </div>
+                    )}
+                    {(pedFlags?.hasOral17 || hasHepatic || pedFlags?.hasAAS) && (
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                        <span style={{ fontWeight:700, color:'#c4b5fd' }}>УЗИ печени</span><br/>Каждые 6 мес (17α/ААС)<br/>Стеатоз, холестаз, размер
+                      </div>
+                    )}
+                    {(pedFlags?.hasTren || hasRenal || onAnyPed) && (
+                      <div style={{ padding:'4px 6px', borderRadius:5, background:'rgba(168,85,247,0.06)', border:'1px solid rgba(168,85,247,0.1)', fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.4 }}>
+                        <span style={{ fontWeight:700, color:'#c4b5fd' }}>УЗИ почек</span><br/>Ежегодно<br/>Размер, паренхима, ЧЛС
+                      </div>
+                    )}
                   </div>
                 </div>
+                )}
 
-                {/* ── Дневник самоконтроля ── */}
+                {/* ── Дневник самоконтроля (персонализирован по полу и курсу) ── */}
                 <div style={{ marginBottom:4 }}>
                   <div style={{ fontSize:8, fontWeight:700, color:'#fbbf24', marginBottom:3 }}>📝 Дневник самоконтроля (ежедневно)</div>
                   <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(251,191,36,0.06)', border:'1px solid rgba(251,191,36,0.1)' }}>
                     <div style={{ fontSize:6, color:'rgba(255,255,255,0.6)', lineHeight:1.8 }}>
                       {[
-                         ['❤️', 'АД утром (сист/диаст) + пульс'],
-                         ['😴', 'Качество сна (1–5) + часы'],
-                         ['😤', 'Настроение/агрессия (1–5)'],
-                         ['🔥', 'Либидо (1–5)'],
-                         ['⚖️', 'Вес утром (еженедельно)'],
-                         ['💪', 'Отёки голеней/лица (да/нет)'],
-                         ['🩺', 'Гинекомастия (нет / чувств. / уплотнение)'],
-                         ['🧠', 'Головные боли / шум в ушах'],
-                         ['🩸', 'Покраснение лица/кожи (плетора — признак ↑Hct)'],
-                         ['💧', 'Гидратация: мл выпито / цвет мочи (тёмная = дегидратация)'],
-                       ].map(([icon, text], i) => (
+                        ['❤️', 'АД утром (сист/диаст) + пульс'],
+                        ['😴', 'Качество сна (1–5) + часы'],
+                        ['😤', 'Настроение/раздражительность (1–5)'],
+                        ['🔥', 'Либидо (1–5)'],
+                        ['⚖️', 'Вес утром (еженедельно)'],
+                        ['💪', 'Отёки голеней/лица (да/нет)'],
+                        ...(!isFem && onAnyPed ? [['🩺', 'Гинекомастия (нет / чувств. / уплотнение)']] : []),
+                        ...(isFem && onAnyPed ? [['♀', 'Вирилизация: огрубение голоса / волосы на лице / сбой цикла']] : []),
+                        ['🧠', 'Головные боли / шум в ушах'],
+                        ...(onAnyPed || hasHemat ? [['🩸', 'Покраснение лица/кожи (плетора — признак ↑Hct)']] : []),
+                        ['💧', 'Гидратация: мл выпито / цвет мочи (тёмная = дегидратация)'],
+                      ].map(([icon, text], i) => (
                         <div key={i} style={{ display:'flex', alignItems:'center', gap:4 }}>
                           <span style={{ width:16, textAlign:'center', flexShrink:0 }}>{icon}</span>
                           <span>{text}</span>
@@ -3612,20 +3669,17 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
                   </div>
                 </div>
 
-                {/* ── Экстренные показания ── */}
+                {/* ── Экстренные показания (персонализированы, без ложных инъекционных пугалок для натурала/орала) ── */}
                 <div style={{ padding:'5px 7px', borderRadius:6, background:'rgba(239,68,68,0.08)', border:'1px solid rgba(239,68,68,0.2)' }}>
                   <div style={{ fontSize:7, fontWeight:700, color:'#fca5a5', marginBottom:2 }}>🚨 Немедленно обратиться к врачу:</div>
                   <div style={{ fontSize:6, color:'rgba(255,255,255,0.55)', lineHeight:1.6 }}>
-                    • АД &gt;160/100 на фоне покоя<br/>
-                    • ЧСС &gt;120 в покое / аритмия<br/>
-                    • Боль в груди / одышка / кровохарканье (ТЭЛА!)<br/>
-                    • Боль/отёк/покраснение одной ноги (ТГВ!)<br/>
-                    • Желтуха (пожелтение кожи/склер)<br/>
+                    • АД &gt;160/100 или ЧСС &gt;120 в покое / аритмия<br/>
+                    • Боль в груди / одышка / отёк и боль в одной ноге (ТГВ/ТЭЛА!)<br/>
+                    • Желтуха / потемнение мочи / сильная боль в правом подреберье<br/>
                     • Отёки лица/голеней + олигурия (&lt;500 мл/сут)<br/>
-                    • Сильная головная боль + нарушение зрения (Hct↑ → гипервязкость)<br/>
-                    • Покраснение лица + головокружение + одышка (плетора — Hct возможно &gt;54%)<br/>
-                    • Судороги / потеря сознания<br/>
-                    • Температура &gt;38.5°C + боль в месте инъекции (абсцесс)
+                    • Судороги / нарушение речи/зрения / потеря сознания
+                    {(onAnyPed || hasHemat) && (<><br/>• Покраснение лица + головокружение + головная боль (Hct возможно &gt;54% — гипервязкость)</>)}
+                    {isInject && (<><br/>• Температура &gt;38.5°C + боль/уплотнение в месте инъекции (абсцесс)</>)}
                   </div>
                 </div>
 
@@ -3669,8 +3723,8 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
             </div>
             {showPreanalytics && (
               <div style={{ padding: '7px 10px', borderRadius: '0 0 8px 8px', background: 'rgba(96,165,250,0.04)', border: '1px solid rgba(96,165,250,0.1)', borderTop: 'none' }}>
-                <div style={{ fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.55)', margin: '4px 0', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Преаналитические факторы (полный список)</div>
-                {PREANALYTIC_EFFECTS_DB.map(f => (
+                <div style={{ fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.55)', margin: '4px 0', textTransform: 'uppercase', letterSpacing: '0.3px' }}>Преаналитические факторы (дополнительно к K9)</div>
+                {PREANALYTIC_EFFECTS_DB.filter(f => !['training', 'fasting'].includes(f.factor)).map(f => (
                   <div key={f.factor} style={rowStyle}>
                     <b style={{ color: '#93c5fd' }}>{f.factor}</b> — {f.marker}: {f.effect}. <span style={{ color: '#bfdbfe' }}>{f.advice}</span>
                   </div>

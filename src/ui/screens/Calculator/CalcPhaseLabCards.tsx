@@ -34,8 +34,16 @@ function readLpaDone(): boolean {
   }
 }
 
+const DEFAULT_COLLAPSED_CARDS = new Set(['K3', 'K8', 'K9', 'K10']);
+
 export const CalcPhaseLabCards: React.FC<Props> = ({ phase, flags, peds, subs, esterHalfLifeHours, sex }) => {
   const [lpaDone, setLpaDone] = useState<boolean>(readLpaDone);
+  const [collapsedCards, setCollapsedCards] = useState<Record<string, boolean>>({});
+  const isCardOpen = (id: string) =>
+    collapsedCards[id] !== undefined ? !collapsedCards[id] : !DEFAULT_COLLAPSED_CARDS.has(id);
+  const toggleCard = (id: string) => {
+    setCollapsedCards(prev => ({ ...prev, [id]: isCardOpen(id) }));
+  };
   const toggleLpa = () => {
     setLpaDone(prev => {
       const next = !prev;
@@ -79,10 +87,20 @@ export const CalcPhaseLabCards: React.FC<Props> = ({ phase, flags, peds, subs, e
               .map(gr => ({ ...gr, items: gr.items.filter(m => !/лп\(a\)|lp\(a\)/i.test(m.marker)) }))
               .filter(gr => gr.items.length > 0)
             : card.groups;
+          const open = isCardOpen(card.id);
+          const itemCount = groups.reduce((acc, g) => acc + g.items.length, 0);
           return (
           <div key={card.id} data-phase-lab-card={card.id} style={{ padding: '4px 6px', borderRadius: 5, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ fontSize: 7, fontWeight: 700, color: '#bfdbfe', marginBottom: 1 }}>
-              {card.id} · {card.title} <span style={{ color: '#60a5fa', fontWeight: 600 }}>· {card.when}</span>
+            <div
+              onClick={() => toggleCard(card.id)}
+              style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', fontSize: 7, fontWeight: 700, color: '#bfdbfe', marginBottom: (open || (sex === 'female' && card.femaleNote)) ? 2 : 0 }}
+            >
+              <span>
+                {card.id} · {card.title} <span style={{ color: '#60a5fa', fontWeight: 600 }}>· {card.when}</span>
+              </span>
+              <span style={{ fontSize: 6, color: 'rgba(255,255,255,0.45)', fontWeight: 600 }}>
+                {itemCount} · {open ? '▲' : '▼'}
+              </span>
             </div>
             {card.id === 'K6' && pctV !== 'unknown' && (
               <div style={{ fontSize: 6, color: '#fbbf24', marginBottom: 2 }}>
@@ -94,7 +112,7 @@ export const CalcPhaseLabCards: React.FC<Props> = ({ phase, flags, peds, subs, e
                 {card.femaleNote}
               </div>
             )}
-            {groups.map((gr, gi) => (
+            {open && groups.map((gr, gi) => (
               <div key={gi} style={{ marginTop: 2 }}>
                 <div style={{ fontSize: 6, fontWeight: 700, color: 'rgba(255,255,255,0.55)' }}>{gr.label}</div>
                 {gr.items.map((m, mi) => (
@@ -107,14 +125,14 @@ export const CalcPhaseLabCards: React.FC<Props> = ({ phase, flags, peds, subs, e
                 ))}
               </div>
             ))}
-            {card.id === 'K0' && (
+            {card.id === 'K0' && open && (
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 3, fontSize: 6, color: 'rgba(255,255,255,0.6)', minHeight: 44, cursor: 'pointer' }}>
                 <input type="checkbox" checked={lpaDone} onChange={toggleLpa} style={{ width: 16, height: 16 }} />
                 Лп(a) уже сдан (раз в жизни) — скрыть строку
               </label>
             )}
-            {card.rxNote && <div style={{ fontSize: 6, color: '#fbbf24', marginTop: 2 }}>{card.rxNote}</div>}
-            {(card.preanalytics?.length || 0) > 0 && (
+            {open && card.rxNote && <div style={{ fontSize: 6, color: '#fbbf24', marginTop: 2 }}>{card.rxNote}</div>}
+            {open && (card.preanalytics?.length || 0) > 0 && (
               <div style={{ fontSize: 6, color: 'rgba(255,255,255,0.55)', marginTop: 2 }}>
                 {(card.preanalytics || []).map((p, pi) => <div key={pi}>• {p}</div>)}
               </div>

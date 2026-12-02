@@ -139,7 +139,7 @@ export const MARKER_TO_TZ_MECH: MarkerMechLink[] = [
 
   // ─── ГЕМАТОЛОГО-МЕТАБОЛИЧЕСКИЙ ───
   { marker: 'HEMOGLOBIN',   organId: 'hematologic', mechId: 'hem1', direction: 'up', uln: 180 },
-  { marker: 'HEMATOCRIT',   organId: 'hematologic', mechId: 'hem1', direction: 'up', uln: 54 },
+  { marker: 'HEMATOCRIT',   organId: 'hematologic', mechId: 'hem1', direction: 'up', uln: 52 },
   { marker: 'RBC',          organId: 'hematologic', mechId: 'hem1', direction: 'up', uln: 5.9 },
   { marker: 'GLUCOSE_FAST', organId: 'hematologic', mechId: 'hem2', direction: 'up', uln: 5.6 },
   { marker: 'INSULIN_FAST',organId: 'hematologic', mechId: 'hem2', direction: 'up', uln: 25 },
@@ -183,7 +183,7 @@ export const MARKER_TO_TZ_MECH: MarkerMechLink[] = [
   // тем же порогом в нмоль/л: мост сравнивал их с числом в пг/мл и активировал
   // механизм почти у любого.
   { marker: 'DHT',          organId: 'reproductive', mechId: 'rep4', direction: 'up', uln: 842 },
-  { marker: 'CK',           organId: 'cardio',       mechId: 'cv1',  direction: 'up', uln: 200 },
+  { marker: 'CK',           organId: 'cardio',       mechId: 'cv1',  direction: 'up', uln: 500 },
   { marker: 'ESR',          organId: 'cardio',       mechId: 'cv1',  direction: 'up', uln: 15 },
   { marker: 'PLT',          organId: 'hematologic',  mechId: 'hem1', direction: 'up', uln: 400 },
   { marker: 'PSA_TOTAL',    organId: 'reproductive', mechId: 'rep4', direction: 'up', uln: 4.0 },
@@ -363,20 +363,93 @@ function linksForMarker(marker: string): MarkerMechLink[] {
 // ════════════════════════════════════════════════════════════════════════════
 export function calcSeverity(
   value: number,
-  link: MarkerMechLink
+  link: MarkerMechLink,
+  sex?: 'male' | 'female',
 ): Severity {
+  const isFem = sex === 'female';
+  const m = link.marker;
+  // Половые ВГН (♀ ниже пороги)
+  const sexUlnMap: Record<string, number> = {
+    ALT: isFem ? 31 : 40,
+    AST: isFem ? 31 : 40,
+    GGT: isFem ? 31 : 55,
+    CREATININE: isFem ? 97 : 110,
+    URIC_ACID: isFem ? 350 : 420,
+    HEMATOCRIT: isFem ? 48 : 52,
+    HEMOGLOBIN: isFem ? 150 : 170,
+  };
+  const normVal = m === 'HEMATOCRIT' && value > 0 && value < 1 ? value * 100 : value;
+
+  // Клинические ступени для узких физиологических показателей (где 1.5×/3× от ULN абсурдно)
+  if (m === 'HEMATOCRIT') {
+    const cut = sexUlnMap.HEMATOCRIT;
+    if (normVal <= cut) return 'normal';
+    if (normVal >= cut + 4) return 'severe';
+    if (normVal >= cut + 2) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'HEMOGLOBIN') {
+    const cut = sexUlnMap.HEMOGLOBIN;
+    if (normVal <= cut) return 'normal';
+    if (normVal >= cut + 20) return 'severe';
+    if (normVal >= cut + 10) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'POTASSIUM_HIGH' || m === 'K') {
+    if (normVal <= 5.1) return 'normal';
+    if (normVal >= 6.0) return 'severe';
+    if (normVal >= 5.5) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'POTASSIUM') {
+    if (normVal >= 3.5) return 'normal';
+    if (normVal <= 2.8) return 'severe';
+    if (normVal <= 3.1) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'SODIUM') {
+    if (normVal >= 135) return 'normal';
+    if (normVal <= 125) return 'severe';
+    if (normVal <= 130) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'NA') {
+    if (normVal <= 145) return 'normal';
+    if (normVal >= 155) return 'severe';
+    if (normVal >= 150) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'BLOOD_PRESSURE_SYS') {
+    if (normVal <= 135) return 'normal';
+    if (normVal >= 160) return 'severe';
+    if (normVal >= 145) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'BLOOD_PRESSURE_DIA') {
+    if (normVal <= 85) return 'normal';
+    if (normVal >= 100) return 'severe';
+    if (normVal >= 92) return 'moderate';
+    return 'mild';
+  }
+  if (m === 'HBA1C') {
+    if (normVal <= 5.7) return 'normal';
+    if (normVal >= 7.0) return 'severe';
+    if (normVal >= 6.4) return 'moderate';
+    return 'mild';
+  }
+
   if (link.direction === 'up' && link.uln != null) {
-    const uln = link.uln;
-    if (value <= uln) return 'normal';
-    const ratio = value / uln;
+    const uln = sexUlnMap[m] ?? link.uln;
+    if (normVal <= uln) return 'normal';
+    const ratio = normVal / uln;
     if (ratio >= 3.0) return 'severe';
     if (ratio >= 1.5) return 'moderate';
     return 'mild';
   }
   if (link.direction === 'down' && link.lln != null) {
     const lln = link.lln;
-    if (value >= lln) return 'normal';
-    const ratio = value / lln;
+    if (normVal >= lln) return 'normal';
+    const ratio = normVal / lln;
     if (ratio <= 0.4) return 'severe';
     if (ratio <= 0.7) return 'moderate';
     return 'mild';
@@ -384,17 +457,11 @@ export function calcSeverity(
   return 'normal';
 }
 
-// ════════════════════════════════════════════════════════════════════════════
-//  Главная функция: LabValues → активированные ТЗ-механизмы
-//
-//  labs: Record<string, number> — маркёр → значение
-//  возвращает массив ActivatedMech (один на механизм, агрегируя маркёры)
-// ════════════════════════════════════════════════════════════════════════════
 export interface LabValues {
   [marker: string]: number;
 }
 
-export function getActivatedTzMechs(labs: LabValues): ActivatedMech[] {
+export function getActivatedTzMechs(labs: LabValues, sex?: 'male' | 'female'): ActivatedMech[] {
   if (!labs || typeof labs !== 'object') return [];
 
   const map = new Map<string, ActivatedMech>();
@@ -403,15 +470,11 @@ export function getActivatedTzMechs(labs: LabValues): ActivatedMech[] {
   for (const [rawMarker, value] of Object.entries(labs)) {
     if (typeof value !== 'number' || !isFinite(value)) continue;
     const marker = normalizeMarker(rawMarker);
-    // filter (не find) — один маркер может активировать несколько мехов
-    // (например, GLUCOSE → cns5 гипогликемия + hem2 инсулинорезистентность).
-    // Проход 181: к строкам самого имени добавляются вторые направления из
-    // `MARKER_SECOND_NAME` — раньше их открывало только выдуманное имя.
     const links = linksForMarker(marker);
     if (links.length === 0) continue;
 
     for (const link of links) {
-      const sev = calcSeverity(value, link);
+      const sev = calcSeverity(value, link, sex);
       if (sev === 'normal') continue;
 
       const key = link.mechId;

@@ -10,6 +10,7 @@ import { isNativeApp } from '../../core/app-platform';
 import { ensureSupportApkStyles } from './SupportScreen_parts/support-apk-loader';
 import { ALL_RISK_SYSTEMS } from '../../core/constants';
 import { PHARMA_DB, getPharmaDetail } from '../../core/pharma-database';
+import { deriveCourseLinkPatch } from './Calculator/calc-course-link';
 import { useDataLink, notifyDataChange } from '../../core/data-link';
 import { updateProfile, getProfile } from '../../core/profile-manager';
 import { SYSTEM_INFO_ALL } from '../../core/risk-info';
@@ -523,21 +524,24 @@ export const SupportScreen: React.FC<{ initialTab?: SupportTab; initialSubTab?: 
   }, [linked.course]);
 
   useEffect(() => {
-    const HIGH_RISK = ['trenbolone_acetate', 'trenbolone_enanthate', 'methandienone', 'stanozolol', 'oxandrolone'];
-    const ORAL_17AA = ['methandienone', 'stanozolol', 'oxandrolone', 'halodrol'];
     let hasHighRisk = false, hasOral = false, count = supportDrugs.length;
-    for (const id of supportDrugs) {
-      if (HIGH_RISK.includes(id)) hasHighRisk = true;
-      if (ORAL_17AA.includes(id)) hasOral = true;
+    for (const rawId of supportDrugs) {
+      const id = canonId(rawId);
+      const phClass = (PHARMA_DB[id] as any)?.class || (PHARMA_DB[rawId] as any)?.class;
+      if (phClass === 'trenbolone' || id.includes('tren')) hasHighRisk = true;
+      if (phClass === 'oral_17aa' || ['methandienone', 'stanozolol', 'oxandrolone', 'oxymetholone', 'turinabol', 'superdrol', 'halodrol', 'halotestin'].some(x => id.includes(x))) {
+        hasOral = true;
+        if (['oxymetholone', 'superdrol', 'methasterone', 'halotestin'].some(x => id.includes(x))) hasHighRisk = true;
+      }
     }
     let level: 'basic' | 'mid' | 'max' | 'boost' = 'basic';
     if (hasHighRisk || (hasOral && count >= 2)) level = 'max';
     else if (hasOral || count >= 3) level = 'mid';
     else if (count >= 1) level = 'basic';
-    // Risk-based: recommend level matching target (≤50=база, ≤35=средний, ≤25=макс, ≤15=буст)
+    // Risk-based: >35 → boost, >25 → max
     const riskNet = linked.risk?.overallNet ?? 0;
-    if (riskNet > 25) level = 'max';
-    else if (riskNet > 35) level = 'boost';
+    if (riskNet > 35) level = 'boost';
+    else if (riskNet > 25) level = 'max';
     // Lab abnormality count
     const abnormalCount = (linked.labAnalysis?.interpretations || []).filter(
       i => i.status === 'high' || i.status === 'critical_high'
@@ -549,49 +553,41 @@ export const SupportScreen: React.FC<{ initialTab?: SupportTab; initialSubTab?: 
   }, [supportDrugs, linked.risk, linked.labAnalysis, manualLevelSelected]);
 
   // ── ЕДИНЫЙ ДВИЖОК (один вызов → PlanResult со всем: вещества + риски + display) ──
-  // BUG 8: Раньше здесь работали ДВА движка (calculateSupportPlan + calculateSupportTZ) с разной
-  // логикой → дубли (3-4 одинаковых), разные цифры риска, «непонятные препараты».
-  // Теперь ОДИН вызов `runSupportUnified(state)` из src/engines/support-plan/index.ts.
-  // Внутри: calculateSupportTZ (вещества + риск) + генерация display-данных из каталога.
-  // Кнопки БАЗОВЫЙ/СРЕДНИЙ/МАКСИМУМ/БУСТ → powerLevel → target риск % (65/55/45/30).
-  // Кнопки 🔥Усиление / 🦴Суставы / ♀Репродукт. → флаги boostEnabled/jointMode/reproMode.
   const [planResult, setPlanResult] = useState<PlanResult | null>(null);
   const effectiveLevel = useMemo(() => {
     const s = linked.profile?.settings;
-    const aasList = (Array.isArray(linked.course) ? linked.course : []).filter((c: any) => {
-      const ph = PHARMA_DB[c.substanceId];
-      return ph?.class && ['testosterone','nandrolone','trenbolone','oral_17aa','dht','sarm'].includes(ph.class);
-    }).map((c: any) => {
-      const freq = typeof c.frequency === 'number' ? c.frequency : (parseFloat(String(c.frequency)) || 1);
-      return { id: c.substanceId || '', doseMgWeek: (c.doseValue || 0) * Math.max(1, freq), weeks: (c.endWeek || 12) - (c.startWeek || 0), startWeek: c.startWeek || 1, endWeek: c.endWeek || 12 };
-    });
+    const coursePatch = deriveCourseLinkPatch(linked.course as any);
+    const aasList = coursePatch?.aas || [];
     const h = hydrateState();
     const state: CalculatorState = {
-      // Дефолты профиля — с nested-чтением UnifiedSettings (settings.training.*),
-      // иначе тренировки/минуты всегда падали в 3/60 (flat-ключей нет).
       profile: h.profile || { weight: s?.weight ?? (s as any)?.personal?.weight ?? 80, age: s?.age ?? (s as any)?.personal?.age ?? 30, sex: (s?.sex ?? (s as any)?.personal?.sex ?? 'male') as 'male' | 'female', workoutsPerWeek: (s as any)?.training?.daysPerWeek ?? s?.workoutsPerWeek ?? 3, avgWorkoutMinutes: (s as any)?.training?.minutesPerSession ?? s?.avgWorkoutMinutes ?? 60, sleepHours: 7, stressLevel: 4, smoker: false, alcohol: 'rare', caffeineMg: 100 },
       neuro: h.neuro || { dopamineScore: 0, serotoninScore: 0, gabaBalance: 'balance', memoryIssues: false, focusIssues: false, slowThinking: false, coordinationIssues: false, aggressionScore: 0, headaches: false, weatherDependent: false, sleepQuality: 'good' },
-       pharma: {
-         // ВАЖНО: `...h.pharma` переносит РЕАЛЬНЫЕ дозы PED-попапов (ghIU/insulinIU/
-         // igfMcg/clenMcg/t3Mcg) в живой план. Раньше копировались только булевы
-         // флаги → механизм-модель считала риск по дефолтным дозам (P0 аудита).
-         ...(h.pharma || {}),
-         phase: (supportPhase === 'fertility' ? 'pct' : supportPhase) as any,
-         // Курс из DataLink ∪ ручные правки AutoCalculator: раньше проверялось
-         // Array.isArray(h.pharma.aas) (всегда true) и linked.course терялся.
-         aas: (() => {
-           const fromHydrate = (h.pharma?.aas || []).filter((a: any) => a && typeof a.id === 'string');
-           const m = new Map<string, any>();
-           for (const a of aasList) m.set(canonId(a.id), a);
-           for (const a of fromHydrate) m.set(canonId(a.id), a);
-           return Array.from(m.values());
-         })(),
-         hasGH: !!h.pharma?.hasGH || Number(h.pharma?.ghIU) > 0,
-         hasIGF: !!h.pharma?.hasIGF || Number(h.pharma?.igfMcg) > 0,
-         hasInsulin: !!h.pharma?.hasInsulin || Number(h.pharma?.insulinIU) > 0,
-         hasHCG: !!h.pharma?.hasHCG, hasAI: !!h.pharma?.hasAI, hasCaber: !!h.pharma?.hasCaber,
-         hasSERM: !!h.pharma?.hasSERM, hasSARMs: !!h.pharma?.hasSARMs, hasMGF: !!h.pharma?.hasMGF, hasGLP1: !!h.pharma?.hasGLP1,
-       },
+      pharma: {
+        ...(h.pharma || {}),
+        phase: supportPhase as any,
+        aas: (() => {
+          const fromHydrate = (h.pharma?.aas || []).filter((a: any) => a && typeof a.id === 'string');
+          const m = new Map<string, any>();
+          for (const a of aasList) m.set(canonId(a.id), a);
+          for (const a of fromHydrate) m.set(canonId(a.id), a);
+          return Array.from(m.values());
+        })(),
+        hasGH: !!h.pharma?.hasGH || !!coursePatch?.flags.hasGH || Number(h.pharma?.ghIU || coursePatch?.doses.ghIU) > 0,
+        hasIGF: !!h.pharma?.hasIGF || !!coursePatch?.flags.hasIGF || Number(h.pharma?.igfMcg || coursePatch?.doses.igfMcg) > 0,
+        hasInsulin: !!h.pharma?.hasInsulin || !!coursePatch?.flags.hasInsulin || Number(h.pharma?.insulinIU || coursePatch?.doses.insulinIU) > 0,
+        hasHCG: !!h.pharma?.hasHCG || !!coursePatch?.flags.hasHCG,
+        hasAI: !!h.pharma?.hasAI || !!coursePatch?.flags.hasAI,
+        hasCaber: !!h.pharma?.hasCaber || !!coursePatch?.flags.hasCaber,
+        hasSERM: !!h.pharma?.hasSERM || !!coursePatch?.flags.hasSERM,
+        hasSARMs: !!h.pharma?.hasSARMs || !!coursePatch?.flags.hasSARMs,
+        hasMGF: !!h.pharma?.hasMGF || !!coursePatch?.flags.hasMGF,
+        hasGLP1: !!h.pharma?.hasGLP1,
+        ghIU: h.pharma?.ghIU || coursePatch?.doses.ghIU || 0,
+        insulinIU: h.pharma?.insulinIU || coursePatch?.doses.insulinIU || 0,
+        igfMcg: h.pharma?.igfMcg || coursePatch?.doses.igfMcg || 0,
+        clenMcg: h.pharma?.clenMcg || coursePatch?.doses.clenMcg || 0,
+        t3Mcg: h.pharma?.t3Mcg || coursePatch?.doses.t3Mcg || 0,
+      } as any,
       goals: h.goals || { healthMaintenance: false, competitionPrep: false, sleepRecovery: false, lipidCorrection: false, bloodThinning: false, liverDetox: false, bpControl: false, trainingCycle: 'maintenance', cycleWeeks: 12, previousCycles: 0, timeSinceLastCycle: 'none' },
       hepatobiliary: h.hepatobiliary || { altAstElevation: 'none', ggtElevation: 'none', bilirubinElevation: 'none', fattyLiver: false, cholecystitis: false, alcoholHistory: 'none' },
       urinary: h.urinary || { creatinineElevation: 'none', ureaElevation: 'none', proteinuria: false, nephrotoxicDrugs: false, hypertension: false, diabetes: false, urinationPattern: 'normal' },
@@ -658,7 +654,7 @@ export const SupportScreen: React.FC<{ initialTab?: SupportTab; initialSubTab?: 
       }
     }
     return { subs, dosages, planRes };
-  }, [supportLevel, supportPhase, selectedAnalogs, enhancedSubs, excludedSubs, linked.course, linked.profile, courseWeekState, boostEnabled, jointMode, reproMode, neuroMode, calcOptionsTick]);
+  }, [supportLevel, supportPhase, selectedAnalogs, enhancedSubs, excludedSubs, linked.course, linked.profile, linked.labs, courseWeekState, boostEnabled, jointMode, reproMode, neuroMode, calcOptionsTick]);
 
   // Побочные эффекты (setPlanResult, showToast, localStorage) — в useEffect, НЕ в useMemo
   useEffect(() => {
@@ -698,16 +694,8 @@ export const SupportScreen: React.FC<{ initialTab?: SupportTab; initialSubTab?: 
 
   const calcSupport = (overrideLevel?: 'basic' | 'mid' | 'max' | 'boost', overrideSubs?: string[], overrideRemoved?: string[]) => {
     try {
-    // overrideRemoved — вещества, удалённые в менеджере. Список АВТОРИТЕТНЫЙ:
-    // пустой массив тоже валиден (пользователь всё вернул).
-    if (overrideRemoved) setExcludedSubs(Array.from(new Set(overrideRemoved)));
-    // overrideSubs — применённый выбор (AutoCalculator / сохранённые планы).
-    // Раньше молча отбрасывались: пересчёт шёл без них и план не менялся.
-    // ВАЖНО: применённый список — АВТОРИТЕТНЫЙ состав. Если просто до-добавить
-    // его к `enhancedSubs`, то вещества, УДАЛЁННЫЕ в менеджере веществ, тут же
-    // возвращались из базового плана (P1 аудита). Поэтому enhancedSubs = только то,
-    // чего нет в базовом плане, плюс сам список заменяет прошлые ручные правки.
-    if (overrideSubs && overrideSubs.length > 0) {
+    if (overrideRemoved !== undefined) setExcludedSubs(Array.from(new Set(overrideRemoved)));
+    if (overrideSubs !== undefined) {
       const baseCanon = new Set((effectiveLevel?.subs || []).map((id: string) => canonId(id)));
       const extra = overrideSubs.filter((id: string) => !baseCanon.has(canonId(id)));
       setEnhancedSubs(Array.from(new Set(extra)));
@@ -716,16 +704,24 @@ export const SupportScreen: React.FC<{ initialTab?: SupportTab; initialSubTab?: 
     const level = (overrideLevel || supportLevel) as PowerLevel;
     // Build TZ state from linked data
     const h = hydrateState();
-    const aasList = (linked.course || []).filter(c => {
-      const ph = PHARMA_DB[c.substanceId] as any;
-      return ph?.class && ['testosterone','nandrolone','trenbolone','oral_17aa','dht','sarm'].includes(ph.class);
-    }).map(c => {
-      const freq = typeof c.frequency === 'number' ? c.frequency : (parseFloat(String(c.frequency)) || 1);
-      return { id: c.substanceId, doseMgWeek: (c.doseValue || 0) * Math.max(1, freq), weeks: (c.endWeek || 12) - (c.startWeek || 0), startWeek: c.startWeek || 1, endWeek: c.endWeek || 12 };
-    });
+    const coursePatch = deriveCourseLinkPatch(linked.course as any);
+    const aasList = coursePatch?.aas || [];
     const defaults: Partial<CalculatorState> = {
       profile: { weight: s?.weight ?? (s as any)?.personal?.weight ?? 80, age: s?.age ?? (s as any)?.personal?.age ?? 30, sex: (s?.sex ?? (s as any)?.personal?.sex ?? 'male') as 'male' | 'female', workoutsPerWeek: (s as any)?.training?.daysPerWeek ?? s?.workoutsPerWeek ?? 3, avgWorkoutMinutes: (s as any)?.training?.minutesPerSession ?? s?.avgWorkoutMinutes ?? 60, sleepHours: 7, stressLevel: 4, smoker: false, alcohol: 'rare', caffeineMg: 100 },
-      pharma: { phase: 'course', aas: aasList, hasGH: false, hasIGF: false, hasInsulin: false, hasHCG: !!linked.course?.find((c: any) => c.substanceId === 'hcg'), hasAI: false, hasCaber: false, hasSERM: false, hasSARMs: aasList.some(a => a.id.includes('ostarine') || a.id.includes('lgd')), hasMGF: false, hasGLP1: false },
+      pharma: {
+        phase: supportPhase as any,
+        aas: aasList,
+        hasGH: !!coursePatch?.flags.hasGH,
+        hasIGF: !!coursePatch?.flags.hasIGF,
+        hasInsulin: !!coursePatch?.flags.hasInsulin,
+        hasHCG: !!coursePatch?.flags.hasHCG,
+        hasAI: !!coursePatch?.flags.hasAI,
+        hasCaber: !!coursePatch?.flags.hasCaber,
+        hasSERM: !!coursePatch?.flags.hasSERM,
+        hasSARMs: !!coursePatch?.flags.hasSARMs,
+        hasMGF: !!coursePatch?.flags.hasMGF,
+        hasGLP1: false,
+      },
       oda: { jointPain: (h.oda?.jointPain || 'none') as string, ligamentIssues: h.oda?.ligamentIssues || false, backPain: h.oda?.backPain || false, injuries: h.oda?.injuries || [] },
     };
     const state: CalculatorState = {
@@ -734,16 +730,25 @@ export const SupportScreen: React.FC<{ initialTab?: SupportTab; initialSubTab?: 
       pharma: {
         ...defaults.pharma,
         ...(h.pharma || {}),
+        phase: supportPhase as any,
         aas: (() => {
           const base = (defaults.pharma?.aas || []) as any[];
           const extra = (h.pharma?.aas || []) as any[];
           const m = new Map<string, any>();
-          base.forEach((a: any) => m.set(a.id, a));
-          extra.forEach((a: any) => m.set(a.id, a)); // C19: редактированные недели из AutoCalculator (hydrate) побеждают
+          base.forEach((a: any) => m.set(canonId(a.id), a));
+          extra.forEach((a: any) => m.set(canonId(a.id), a)); // C19: редактированные недели из AutoCalculator (hydrate) побеждают
           return Array.from(m.values());
         })(),
-        hasHCG: defaults.pharma?.hasHCG || h.pharma?.hasHCG || false,
-      },
+        hasHCG: !!(defaults.pharma?.hasHCG || h.pharma?.hasHCG),
+        hasAI: !!(defaults.pharma?.hasAI || h.pharma?.hasAI),
+        hasSERM: !!(defaults.pharma?.hasSERM || h.pharma?.hasSERM),
+        hasCaber: !!(defaults.pharma?.hasCaber || h.pharma?.hasCaber),
+        hasGH: !!(defaults.pharma?.hasGH || h.pharma?.hasGH),
+        hasIGF: !!(defaults.pharma?.hasIGF || h.pharma?.hasIGF),
+        hasInsulin: !!(defaults.pharma?.hasInsulin || h.pharma?.hasInsulin),
+        hasSARMs: !!(defaults.pharma?.hasSARMs || h.pharma?.hasSARMs),
+        hasMGF: !!(defaults.pharma?.hasMGF || h.pharma?.hasMGF),
+      } as any,
       powerLevel: level,
       courseWeek: courseWeekState,
       boostEnabled: boostEnabled,
@@ -806,16 +811,17 @@ export const SupportScreen: React.FC<{ initialTab?: SupportTab; initialSubTab?: 
     setGoalRecommendations(findSupportByGoal(supportGoal, 20));
 
     const labData = linked.labs || [];
-    const labSex = linked.profile?.settings?.personal?.sex;
+    const labSex = linked.profile?.settings?.personal?.sex ?? (linked.profile?.settings as any)?.sex;
     // Проход 77: фаза цикла из профиля — E2 у женщины по коридору её фазы.
     const labRes = interpretLabs(labData, labSex === 'female' ? 'female' : undefined, cycleStateFromProfile(linked.profile));
     setLabAnalysis(labRes);
     const mechRep = generateMechanismReport(labRes);
     setMechanismReport(mechRep);
 
+    const allSys = ['cardio','hepatic','renal','neuro','endocrine','hematologic','reproductive','musculoskeletal'];
     const modelRisk = computeRiskByModel(riskModel, labRes,
-      Object.fromEntries(['cardio','hepatic','renal','neuro','endocrine','hematologic','reproductive','musculoskeletal'].map(s => [s, calcResultData?.riskAssessment?.systemBreakdown?.[s]?.raw ?? 15])),
-      Object.fromEntries(supportDrugs.map(() => [0, 5]).map((v, i) => [['cardio','hepatic','renal','neuro','endocrine','hematologic','reproductive','musculoskeletal'][i], 5])),
+      Object.fromEntries(allSys.map(sys => [sys, calcResultData?.riskAssessment?.systemBreakdown?.[sys]?.raw ?? 15])),
+      Object.fromEntries(allSys.map(sys => [sys, Math.min(30, supportDrugs.length * 4)])),
       calcResultData?.systemSupport ?? {}
     );
     setModelRiskResult(modelRisk);
@@ -3745,11 +3751,12 @@ ${planResult.monitoring?.length ? 'МОНИТОРИНГ:\n' + planResult.monitor
         setCourseWeekState={setCourseWeekState}
         maxCourseWeek={Math.max(2, ...((linked.course || []).map((c: any) => (c.endWeek || 12) - (c.startWeek || 0))), 12)}
         onWeekChange={(newWeek: number) => {
+          setCourseWeekState(newWeek);
           if (calcDone && calcResult) {
             calcSupport(supportLevel);
-            setWeekChangeMsg(`Неделя ${newWeek}: план пересчитан с учётом накопленного риска.`);
-            setTimeout(() => setWeekChangeMsg(''), 4000);
           }
+          setWeekChangeMsg(`Неделя ${newWeek}: план пересчитан с учётом накопленного риска.`);
+          setTimeout(() => setWeekChangeMsg(''), 4000);
         }}
       />
       )}

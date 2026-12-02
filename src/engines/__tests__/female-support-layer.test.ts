@@ -65,10 +65,10 @@ describe('female-support-layer: unit', () => {
     expect(out).not.toBe(rec);
     expect(rec.subs.length).toBe(0);
     const ids = out.subs.map((s: any) => s.substanceId);
-    for (const id of ['vitex', 'inositol', 'folate', 'vitamin_b6', 'omega3', 'probiotics', 'calcium', 'vitamin_d3', 'vitamin_k2', 'magnesium']) {
+    for (const id of ['vitex', 'inositol', 'folate', 'vitamin_b6', 'astaxanthin', 'probiotics', 'calcium', 'vitamin_d3', 'vitamin_k2', 'magnesium']) {
       expect(ids, id).toContain(id);
     }
-    expect((out as any).femaleLayer.added).toEqual(['vitex', 'inositol', 'folate', 'vitamin_b6', 'omega3', 'probiotics', 'calcium', 'vitamin_d3', 'vitamin_k2', 'magnesium']);
+    expect((out as any).femaleLayer.added).toEqual(['vitex', 'inositol', 'folate', 'vitamin_b6', 'astaxanthin', 'probiotics', 'calcium', 'vitamin_d3', 'vitamin_k2', 'magnesium']);
     expect((out as any).femaleLayer.labels?.join(' ')).toContain('Кальций');
     expect(out.rationale).toContain('♀ Женский слой');
     // без анализов железо НЕ добавляется (тихо)
@@ -101,7 +101,7 @@ describe('female-support-layer: unit', () => {
     expect((out as any).femaleLayer.added).toEqual([]); // лимит исчерпан — явных добавок нет (слой всегда возвращает femaleLayer)
   });
   it('категорийный лимит: hormonal заполнен (base=1) → витекс пропущен, инозитол добавлен', () => {
-    const rec = baseRec([{ substanceId: 'hcg', category: 'hormonal', k: 0.2, q: 'A', reason: 'x', mechsCovered: [] }]);
+    const rec = baseRec([{ substanceId: 'dhea', category: 'hormonal', k: 0.2, q: 'A', reason: 'x', mechsCovered: [] }]);
     const out = applyFemaleSupport(rec, { sex: 'female', onCourse: true, level: 'base' } as any);
     const ids = out.subs.map((s: any) => s.substanceId);
     expect(ids).not.toContain('vitex');
@@ -110,14 +110,14 @@ describe('female-support-layer: unit', () => {
   });
   it('категорийный лимит: hormonal 2/2 на medium → витекс пропущен', () => {
     const rec = baseRec([
-      { substanceId: 'hcg', category: 'hormonal', k: 0.2, q: 'A', reason: 'x', mechsCovered: [] },
-      { substanceId: 'anastrozole', category: 'hormonal', k: 0.3, q: 'A', reason: 'x', mechsCovered: [] },
+      { substanceId: 'dhea', category: 'hormonal', k: 0.2, q: 'A', reason: 'x', mechsCovered: [] },
+      { substanceId: 'pregnenolone', category: 'hormonal', k: 0.3, q: 'A', reason: 'x', mechsCovered: [] },
     ]);
     const out = applyFemaleSupport(rec, { sex: 'female', onCourse: true, level: 'medium' } as any);
     expect(out.subs.map((s: any) => s.substanceId)).not.toContain('vitex');
   });
   it('состав слоя: усиление 6 + BONE 4 + лаб-гейтед 1', () => {
-    expect(FEMALE_LAYER_SUBS.map((s) => s.substanceId)).toEqual(['vitex', 'inositol', 'folate', 'vitamin_b6', 'omega3', 'probiotics']);
+    expect(FEMALE_LAYER_SUBS.map((s) => s.substanceId)).toEqual(['vitex', 'inositol', 'folate', 'vitamin_b6', 'astaxanthin', 'probiotics']);
     expect(FEMALE_BONE_SUBS.map((s) => s.substanceId)).toEqual(['calcium', 'vitamin_d3', 'vitamin_k2', 'magnesium']);
     expect(FEMALE_LAB_GATED_SUBS.map((s) => s.substanceId)).toEqual(['iron_bisglycinate']);
     expect(FEMALE_ALL_LAYER_SUBS.length).toBe(11);
@@ -209,10 +209,12 @@ describe('female-support-layer: integration через resolvePlan', () => {
     const femIds = new Set(female.subs.map((s) => canonId(s.substanceId)));
     expect(femIds.has(canonId('vitex'))).toBe(true);
     expect(femIds.has(canonId('inositol'))).toBe(true);
-    // Мужской набор целиком сохранён в женском
+    // Мужской набор сохранён (за вычетом сугубо мужского hCG, который женский слой безопасно снимает)
     for (const s of male.subs) {
+      if (canonId(s.substanceId) === 'hcg') continue;
       expect(femIds.has(canonId(s.substanceId)), s.substanceId).toBe(true);
     }
+    expect(femIds.has('hcg')).toBe(false);
   });
 
   it('кэш не протекает: male → female → male (женский слой не мутирует базу)', () => {

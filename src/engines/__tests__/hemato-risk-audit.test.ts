@@ -140,7 +140,7 @@ describe('ped-risk-matrix: hemato + level=max', () => {
 //  Часть 4: HEMATO_BOOST состав
 // ════════════════════════════════════════════════════════════════════════════
 describe('HEMATO_BOOST: состав по уровням', () => {
-  it('LV1 — гидратация+кардио+электролиты+фибринолитики+телмисартан', () => {
+  it('LV1 — гидратация+кардио+электролиты+фибринолитики (без слепого телмисартана/бромелайна)', () => {
     const lv1 = HEMATO_BOOST.subs.map(s => s.substanceId);
     // ↑Плазма
     expect(lv1).toContain('hydration');
@@ -149,14 +149,13 @@ describe('HEMATO_BOOST: состав по уровням', () => {
     // ↓Тромбоз
     expect(lv1).toContain('nattokinase');
     expect(lv1).toContain('serrapeptase');
-    expect(lv1).toContain('bromelain');
-    // ↓EPO + ↑PV
-    expect(lv1).toContain('telmisartan');
+    expect(lv1).not.toContain('telmisartan');
   });
 
-  it('LV2 — +омега/чеснок/цитруллин/NAC/аспирин', () => {
+  it('LV2 — +астаксантин/чеснок/цитруллин/NAC/аспирин (без слепой омега-3)', () => {
     const lv2 = (HEMATO_BOOST.subsLv2 || []).map(s => s.substanceId);
-    expect(lv2).toContain('omega3');
+    expect(lv2).toContain('astaxanthin');
+    expect(lv2).not.toContain('omega3');
     expect(lv2).toContain('garlic');
     expect(lv2).toContain('citrulline');
     expect(lv2).toContain('nac');
@@ -186,28 +185,28 @@ describe('getHematoBoosterSubstanceIds: по tier', () => {
     expect(getHematoBoosterSubstanceIds(0)).toEqual([]);
   });
 
-  it('tier 1 → LV1 (7 веществ: гидратация+кардио+электролиты+натто+сера+бромелайн+телмисартан)', () => {
+  it('tier 1 → LV1 (5 веществ: гидратация+кардио+электролиты+натто+сера)', () => {
     const ids = getHematoBoosterSubstanceIds(1);
     expect(ids).toContain('hydration');
     expect(ids).toContain('cardio_aerobic');
     expect(ids).toContain('electrolyte_balance');
     expect(ids).toContain('nattokinase');
     expect(ids).toContain('serrapeptase');
-    expect(ids).toContain('bromelain');
-    expect(ids).toContain('telmisartan');
-    expect(ids.length).toBe(7);
+    expect(ids).not.toContain('telmisartan');
+    expect(ids.length).toBe(5);
   });
 
-  it('tier 2 → LV1+LV2 (12 веществ)', () => {
+  it('tier 2 → LV1+LV2 (10 веществ)', () => {
     const ids = getHematoBoosterSubstanceIds(2);
-    expect(ids.length).toBe(12);
-    expect(ids).toContain('omega3');
+    expect(ids.length).toBe(10);
+    expect(ids).toContain('astaxanthin');
+    expect(ids).not.toContain('omega3');
     expect(ids).toContain('aspirin');
   });
 
-  it('tier 3 → LV1+LV2+LV3 (17 веществ)', () => {
+  it('tier 3 → LV1+LV2+LV3 (15 веществ)', () => {
     const ids = getHematoBoosterSubstanceIds(3);
-    expect(ids.length).toBe(17);
+    expect(ids.length).toBe(15);
     expect(ids).toContain('pentoxifylline');
     expect(ids).toContain('dipyridamole');
   });

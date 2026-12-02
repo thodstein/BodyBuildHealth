@@ -49,16 +49,16 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
     { substanceId: 'phosphatidylcholine', priority: 3, brandName: 'Лецитин / Эссенциале', reason: 'Восстановление мембран гепатоцитов, улучшение текучести', minSeverity: 'moderate' },
   ]},
   { marker: 'Bilirubin', entries: [
-    { substanceId: 'tudca', priority: 1, brandName: 'Урсосан / Урсофальк', reason: 'Улучшение желчеоттока, снижение конъюгированного билирубина', minSeverity: 'mild' },
+    { substanceId: 'tudca', priority: 1, brandName: 'TUDCA / Урсосан (УДХК) — на выбор', reason: 'Улучшение желчеоттока, снижение конъюгированного билирубина', minSeverity: 'mild' },
     { substanceId: 'milk_thistle', priority: 2, brandName: 'Легалон', reason: 'Защита мембран, улучшение экскреции билирубина', minSeverity: 'mild' },
     { substanceId: 'vitamin_k2', priority: 3, brandName: 'Менахинон-7 (MK-7)', reason: 'Кофактор для синтеза факторов свёртывания в печени', minSeverity: 'moderate' },
   ]},
   { marker: 'DIRECT_BIL', entries: [
-    { substanceId: 'tudca', priority: 1, brandName: 'Урсосан / Урсофальк', reason: 'Стимуляция BSEP, экскреция прямого билирубина с жёлчью', minSeverity: 'mild' },
+    { substanceId: 'tudca', priority: 1, brandName: 'TUDCA / Урсосан (УДХК) — на выбор', reason: 'Стимуляция BSEP, экскреция прямого билирубина с жёлчью', minSeverity: 'mild' },
     { substanceId: 'vitamin_k2', priority: 2, brandName: 'Менахинон-7', reason: 'Поддержка печёночного синтеза факторов свёртывания', minSeverity: 'moderate' },
   ]},
   { marker: 'ALP', entries: [
-    { substanceId: 'tudca', priority: 1, brandName: 'Урсосан / Урсофальк', reason: 'Снижение холестатической ЩФ через улучшение желчеоттока', minSeverity: 'moderate' },
+    { substanceId: 'tudca', priority: 1, brandName: 'TUDCA / Урсосан (УДХК) — на выбор', reason: 'Снижение холестатической ЩФ через улучшение желчеоттока', minSeverity: 'moderate' },
     { substanceId: 'milk_thistle', priority: 2, brandName: 'Легалон', reason: 'Мембранная защита жёлчных канальцев', minSeverity: 'moderate' },
   ]},
   { marker: 'AMMONIA', entries: [
@@ -74,20 +74,20 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
 
   // ─── ССС / Сердечно-сосудистая ───
   { marker: 'LDL', entries: [
-    { substanceId: 'bergamot', priority: 1, brandName: 'Бергамот / Кардио-Бергамот', reason: 'Ингибиция HMG-CoA редуктазы (натуральный статин), ↓ ЛПНП на 15-25%', minSeverity: 'mild' },
-    { substanceId: 'berberine', priority: 2, brandName: 'Берберин', reason: 'AMPK-активация → ↓ синтез холестерина, ↑ рецепторы ЛПНП', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 3, brandName: 'Омакор / ЭПК+ДГК', reason: 'Снижение синтеза ЛПНП в печени, ↑ ЛПВП, антиатерогенный эффект', minSeverity: 'mild' },
-    { substanceId: 'red_yeast_rice', priority: 4, brandName: 'Красный дрожжевой рис', reason: 'Монаколин K → ингибиция HMG-CoA редуктазы (аналог ловастатина)', minSeverity: 'severe' },
+    { substanceId: 'bergamot', priority: 1, brandName: 'Бергамот / Кардио-Бергамот', reason: 'Полифенолы → ↓ LDL на 15-25%, без миопатии', minSeverity: 'mild' },
+    { substanceId: 'fiber', priority: 2, brandName: 'Псиллиум (10–15 г/сут)', reason: 'Растворимая клетчатка → связывание жёлчных кислот → ↓ LDL', minSeverity: 'mild' },
+    { substanceId: 'berberine', priority: 3, brandName: 'Берберин', reason: 'AMPK-активация → ↑ рецепторов LDL, ↓ PCSK9', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 4, brandName: 'Астаксантин 12 мг', reason: 'Защита частиц LDL от перекисного окисления', minSeverity: 'moderate' },
   ]},
   { marker: 'HDL', entries: [
-    { substanceId: 'omega3', priority: 1, brandName: 'Омакор / ЭПК+ДГК', reason: '↑ синтез ЛПВП через ABCA1, антиатерогенный эффект', minSeverity: 'mild' },
-    { substanceId: 'niacin', priority: 2, brandName: 'Никотиновая кислота / Ниацин', reason: 'Самый мощный ↑ ЛПВП (+15-35%), ↓ ЛПНП', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_e', priority: 3, brandName: 'Витамин E / Токоферол', reason: 'Антиоксидантная защита ЛПВП от окисления', minSeverity: 'moderate' },
+    { substanceId: 'bergamot', priority: 1, brandName: 'Бергамот', reason: 'Улучшение соотношения ApoB/ApoA1 и липидного профиля', minSeverity: 'mild' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: 'Повышение функциональности HDL, защита от окисления', minSeverity: 'mild' },
+    { substanceId: 'vitamin_e', priority: 3, brandName: 'Витамин E / Токоферол', reason: 'Антиоксидантная защита HDL от окисления', minSeverity: 'moderate' },
   ]},
   { marker: 'Triglycerides', entries: [
-    { substanceId: 'omega3', priority: 1, brandName: 'Омакор / ЭПК+ДГК', reason: '↓ синтез ТГ в печени, ↑ липолиз (наиболее эффективен при ТГ)', minSeverity: 'mild' },
+    { substanceId: 'omega3', priority: 1, brandName: 'Омакор / икосапент этил (очищенный ЭПК)', reason: '↓ синтез ТГ в печени (единственное доказанное показание для ЭПК)', minSeverity: 'mild' },
     { substanceId: 'berberine', priority: 2, brandName: 'Берберин', reason: 'AMPK-активация → ↓ синтез ТГ', minSeverity: 'moderate' },
-    { substanceId: 'niacin', priority: 3, brandName: 'Никотиновая кислота', reason: '↓ липолиз в жировой ткани → ↓ СЖК → ↓ синтез ТГ', minSeverity: 'moderate' },
+    { substanceId: 'l_carnitine', priority: 3, brandName: 'L-Карнитин', reason: '↑ β-окисления СЖК, ↓ ТГ', minSeverity: 'moderate' },
   ]},
   { marker: 'BP_SYSTOLIC', entries: [
     { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис', reason: 'Блокада AT1-рецепторов → вазодилатация, ↓ АД, нефропротекция', minSeverity: 'mild' },
@@ -116,52 +116,46 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   ]},
   { marker: 'ENDOTHELIN1', entries: [
     { substanceId: 'pycnogenol', priority: 1, brandName: 'Пикногенол', reason: '↑ eNOS → ↑ NO → ↓ эндотелина-1', minSeverity: 'moderate' },
-    { substanceId: 'telmisartan', priority: 2, brandName: 'Микардис', reason: 'ARB → ↓ экспрессии ET-1', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 3, brandName: 'Омакор', reason: '↓ воспаления эндотелия → ↓ ET-1', minSeverity: 'severe' },
+    { substanceId: 'telmisartan', priority: 2, brandName: 'Микардис (Rx — врач)', reason: 'ARB → ↓ экспрессии ET-1', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 3, brandName: 'Астаксантин 12 мг', reason: '↓ окислительного стресса эндотелия → ↓ ET-1', minSeverity: 'severe' },
   ]},
   { marker: 'NO_MARKER', entries: [
     { substanceId: 'pycnogenol', priority: 1, brandName: 'Пикногенол', reason: 'Активация eNOS → ↑ синтез NO', minSeverity: 'mild' },
-    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет', reason: 'β3-агонизм → ↑ NO-зависимая вазодилатация', minSeverity: 'moderate' },
-    { substanceId: 'telmisartan', priority: 3, brandName: 'Микардис', reason: 'ARB → улучшение функции эндотелия', minSeverity: 'moderate' },
+    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет (Rx — врач)', reason: 'β3-агонизм → ↑ NO-зависимая вазодилатация', minSeverity: 'moderate' },
+    { substanceId: 'telmisartan', priority: 3, brandName: 'Микардис (Rx — врач)', reason: 'ARB → улучшение функции эндотелия', minSeverity: 'moderate' },
   ]},
 
   // ─── ГЕМАТОЛОГИЯ / Кровь ───
   { marker: 'HCT', entries: [
     { substanceId: 'serrapeptase', priority: 1, brandName: 'Серрапептаза / Серрата', reason: 'Расщепление α2-макроглобулина → ↑ фибринолиз → улучшение текучести крови', minSeverity: 'mild' },
     { substanceId: 'nattokinase', priority: 2, brandName: 'Наттокиназа', reason: 'Прямая активация плазминогена → фибринолиз, ↓ вязкости', minSeverity: 'mild' },
-    { substanceId: 'naringin', priority: 3, brandName: 'Нарингин / Грейпфрут экстракт', reason: 'Ингибиция тромбоцитарной агрегации, ↓ вязкости', minSeverity: 'moderate' },
-    { substanceId: 'lumbrokinase', priority: 4, brandName: 'Лумброкиназа', reason: 'Мощный фибринолитик (дождевые черви), ↓ фибриногена', minSeverity: 'severe' },
-  ]},
-  { marker: 'Hemoglobin', entries: [
-    { substanceId: 'serrapeptase', priority: 1, brandName: 'Серрапептаза', reason: 'Улучшение микроциркуляции, ↓ вязкости при высоком Hb', minSeverity: 'mild' },
-    { substanceId: 'nattokinase', priority: 2, brandName: 'Наттокиназа', reason: 'Фибринолиз, ↓ тромбообразования при полицитемии', minSeverity: 'mild' },
-    { substanceId: 'aspirin', priority: 3, brandName: 'Аспирин / Кардиомагнил', reason: 'Ингибиция COX-1 → ↓ агрегации тромбоцитов', minSeverity: 'moderate' },
+    { substanceId: 'naringin', priority: 3, brandName: 'Нарингин / Грейпфрут экстракт', reason: 'Поддержка реологии, контроль дозировки с CYP3A4', minSeverity: 'moderate' },
+    { substanceId: 'lumbrokinase', priority: 4, brandName: 'Лумброкиназа', reason: 'Мощный фибринолитик, ↓ фибриногена', minSeverity: 'severe' },
   ]},
   { marker: 'HGB', entries: [
-    { substanceId: 'iron_supplement', priority: 1, brandName: 'Железо / Сорбифер', reason: 'Субстрат для синтеза гемоглобина при дефиците', minSeverity: 'moderate' },
-    { substanceId: 'folate', priority: 2, brandName: 'Фолат / Метилфолат', reason: 'Кофактор эритропоэза, синтеза ДНК', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_b12', priority: 3, brandName: 'B12 / Метилкобаламин', reason: 'Кофакорн эритропоэза, созревания эритроцитов', minSeverity: 'moderate' },
+    { substanceId: 'serrapeptase', priority: 1, brandName: 'Серрапептаза', reason: 'Улучшение микроциркуляции, ↓ вязкости при высоком Hb', minSeverity: 'mild' },
+    { substanceId: 'nattokinase', priority: 2, brandName: 'Наттокиназа', reason: 'Фибринолиз, ↓ тромбообразования при высоком Hb', minSeverity: 'mild' },
+    { substanceId: 'curcumin_sup', priority: 3, brandName: 'Куркумин', reason: 'Поддержка реологии и эндотелия при высоком Hb (без железа!)', minSeverity: 'moderate' },
   ]},
   { marker: 'PLT', entries: [
-    { substanceId: 'aspirin', priority: 1, brandName: 'Аспирин / Кардиомагнил', reason: 'Ингибиция TXA2 → ↓ агрегации тромбоцитов', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омакор', reason: 'ЭПК → простациклин → ↓ агрегации', minSeverity: 'mild' },
-    { substanceId: 'nattokinase', priority: 3, brandName: 'Наттокиназа', reason: 'Фибринолитик, ↓ тромбообразования', minSeverity: 'moderate' },
+    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин', reason: '↓ воспалительного тромбоцитоза', minSeverity: 'moderate' },
+    { substanceId: 'nattokinase', priority: 2, brandName: 'Наттокиназа', reason: 'Фибринолитик при тромбоцитозе (не при антикоагулянтах)', minSeverity: 'moderate' },
   ]},
   { marker: 'D-dimer', entries: [
     { substanceId: 'serrapeptase', priority: 1, brandName: 'Серрапептаза', reason: 'Расщепление фибрина в плазме → ↓ D-димера', minSeverity: 'mild' },
     { substanceId: 'nattokinase', priority: 2, brandName: 'Наттокиназа', reason: 'Активация плазминогена → ↓ фибрина → ↓ D-димера', minSeverity: 'mild' },
-    { substanceId: 'naringin', priority: 3, brandName: 'Нарингин', reason: 'Ингибиция агрегации тромбоцитов, ↓ фибриногена', minSeverity: 'moderate' },
-    { substanceId: 'lumbrokinase', priority: 4, brandName: 'Лумброкиназа', reason: 'Мощный фибринолитик (применяется при D-димере > 500)', minSeverity: 'severe' },
+    { substanceId: 'naringin', priority: 3, brandName: 'Нарингин', reason: 'Реологическая поддержка (учитывать CYP3A4)', minSeverity: 'moderate' },
+    { substanceId: 'lumbrokinase', priority: 4, brandName: 'Лумброкиназа', reason: 'Фибринолитик (консультация врача обязательна)', minSeverity: 'severe' },
   ]},
   { marker: 'Fibrinogen', entries: [
     { substanceId: 'serrapeptase', priority: 1, brandName: 'Серрапептаза', reason: 'Протеолиз фибриногена → ↓ уровня', minSeverity: 'moderate' },
     { substanceId: 'nattokinase', priority: 2, brandName: 'Наттокиназа', reason: 'Прямой фибринолитик, ↓ фибриногена', minSeverity: 'moderate' },
-    { substanceId: 'lumbrokinase', priority: 3, brandName: 'Лумброкиназа', reason: 'Мощный фибринолитик при гипофибринолизисе', minSeverity: 'severe' },
+    { substanceId: 'curcumin_sup', priority: 3, brandName: 'Куркумин', reason: '↓ воспалительной гиперфибриногенемии', minSeverity: 'moderate' },
   ]},
   { marker: 'ESR', entries: [
-    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин / Куркуминоид', reason: 'NF-κB-ингибиция → ↓ воспалительных маркёров → ↓ СОЭ (сильнее Омега-3)', minSeverity: 'mild' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омакор / очищенный ЭПК', reason: '↓ воспаления → ↓ фибриногена → ↓ СОЭ (только очищенный ЭПК ≥2 г)', minSeverity: 'mild' },
-    { substanceId: 'ashwagandha', priority: 3, brandName: 'Ашваганда / Withania somnifera', reason: 'Иммуно-модуляция, ↓ системного воспаления', minSeverity: 'moderate' },
+    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин / Куркуминоид', reason: 'NF-κB-ингибиция → ↓ воспалительных маркёров → ↓ СОЭ', minSeverity: 'mild' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: '↓ окислительного стресса и системного воспаления', minSeverity: 'mild' },
+    { substanceId: 'ashwagandha', priority: 3, brandName: 'Ашваганда (вне курса ААС)', reason: 'Иммуно-модуляция (не на курсе ААС)', minSeverity: 'moderate' },
   ]},
 
   // ─── ПОЧКИ / Почечная ───
@@ -189,7 +183,6 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
     { substanceId: 'astragalus', priority: 1, brandName: 'Астрагал', reason: '↑ клубочковой фильтрации, нефропротекция', minSeverity: 'moderate' },
     { substanceId: 'taurine', priority: 2, brandName: 'Таурин', reason: 'Защита тубулярных клеток, улучшение фильтрации', minSeverity: 'moderate' },
     { substanceId: 'cordyceps', priority: 3, brandName: 'Кордицепс', reason: 'Улучшение почечного кровотока → ↑ eGFR', minSeverity: 'moderate' },
-    { substanceId: 'd_mannose', priority: 4, brandName: 'D-Манноза', reason: 'Профилактика уроинфекций, защита МВП', minSeverity: 'mild' },
   ]},
   { marker: 'PROTEIN_URINE', entries: [
     { substanceId: 'astragalus', priority: 1, brandName: 'Астрагал', reason: 'Доказано ↓ протеинурии при хронической болезни почек', minSeverity: 'moderate' },
@@ -302,30 +295,28 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
 
   // ─── ВОСПАЛЕНИЕ / Иммунная ───
   { marker: 'CRP', entries: [
-    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин (с пиперином)', reason: 'NF-κB-ингибиция → ↓ воспалительных цитокинов → ↓ СРБ (сильнее Омега-3 при системном воспалении)', minSeverity: 'mild' },
-    { substanceId: 'berberine', priority: 2, brandName: 'Берберин', reason: 'AMPK + ↓ провоспалительных цитокинов → ↓ СРБ (мета-анализ)', minSeverity: 'moderate' },
-    { substanceId: 'bergamot', priority: 3, brandName: 'Бергамот / Кардио-Бергамот', reason: 'Полифенолы → ↓ СРБ и провоспалительного статуса', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 4, brandName: 'Омакор / очищенный ЭПК', reason: '↓ IL-6, TNF-α → ↓ СРБ (доказано, но только очищенный ЭПК ≥2 г; дешёвый рыбий жир слаб)', minSeverity: 'moderate' },
-    { substanceId: 'ashwagandha', priority: 4, brandName: 'Ашваганда', reason: '↓ CRP на 30% (мета-анализ), иммуномодуляция', minSeverity: 'moderate' },
+    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин (с пиперином)', reason: 'NF-κB-ингибиция → ↓ воспалительных цитокинов → ↓ СРБ', minSeverity: 'mild' },
+    { substanceId: 'berberine', priority: 2, brandName: 'Берберин', reason: 'AMPK + ↓ провоспалительных цитокинов → ↓ СРБ', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 3, brandName: 'Астаксантин 12 мг', reason: '↓ окислительного стресса и системного воспаления', minSeverity: 'mild' },
+    { substanceId: 'bergamot', priority: 4, brandName: 'Бергамот / Кардио-Бергамот', reason: 'Полифенолы → ↓ СРБ и провоспалительного статуса', minSeverity: 'moderate' },
     { substanceId: 'probiotic', priority: 4, brandName: 'Пробиотик (Lactobacillus+)', reason: '↓ системного воспаления через ось кишечник-иммунитет', minSeverity: 'moderate' },
   ]},
   { marker: 'TNF_ALPHA', entries: [
-    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин (с пиперином)', reason: 'NF-κB-ингибиция → ↓ экспрессии TNF-α (сильнее Омега-3)', minSeverity: 'moderate' },
+    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин (с пиперином)', reason: 'NF-κB-ингибиция → ↓ экспрессии TNF-α', minSeverity: 'moderate' },
     { substanceId: 'berberine', priority: 2, brandName: 'Берберин', reason: 'AMPK + снижение провоспалительных цитокинов → ↓ TNF-α', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 3, brandName: 'Омакор / очищенный ЭПК', reason: 'ЭПК → резольвины → ↓ TNF-α (только очищенный ЭПК ≥2 г)', minSeverity: 'moderate' },
-    { substanceId: 'ashwagandha', priority: 4, brandName: 'Ашваганда', reason: '↓ TNF-α, ↓ воспаления', minSeverity: 'severe' },
+    { substanceId: 'astaxanthin', priority: 3, brandName: 'Астаксантин 12 мг', reason: '↓ провоспалительных цитокинов (TNF-α/IL-6)', minSeverity: 'moderate' },
   ]},
   { marker: 'IL6', entries: [
-    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин (с пиперином)', reason: 'NF-κB-ингибиция → ↓ IL-6 (сильнее Омега-3)', minSeverity: 'moderate' },
+    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин (с пиперином)', reason: 'NF-κB-ингибиция → ↓ IL-6', minSeverity: 'moderate' },
     { substanceId: 'berberine', priority: 2, brandName: 'Берберин', reason: 'AMPK + ↓ провоспалительных цитокинов → ↓ IL-6', minSeverity: 'moderate' },
     { substanceId: 'bergamot', priority: 3, brandName: 'Бергамот', reason: 'Полифенолы → ↓ IL-6 и системного воспаления', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 4, brandName: 'Омакор / очищенный ЭПК', reason: '↓ IL-6 через резольвины (только очищенный ЭПК ≥2 г)', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_d3', priority: 4, brandName: 'Витамин D3', reason: '↓ IL-6 через VDR-рецепторы (при дефиците D)', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 4, brandName: 'Астаксантин 12 мг', reason: '↓ окислительного стресса → ↓ IL-6', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_d3', priority: 4, brandName: 'Витамин D3 (2000–4000 МЕ)', reason: '↓ IL-6 через VDR-рецепторы (при дефиците D)', minSeverity: 'moderate' },
   ]},
 
   // ─── ВИТАМИНЫ И МИНЕРАЛЫ ───
   { marker: 'VITD', entries: [
-    { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3 / Холекальциферол', reason: 'Прямой восполнение дефицита, ↑ 25(OH)D', minSeverity: 'mild' },
+    { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3 (2000–4000 МЕ)', reason: 'Восполнение дефицита, ↑ 25(OH)D (EFSA UL 4000 МЕ/сут)', minSeverity: 'mild' },
     { substanceId: 'vitamin_k2', priority: 2, brandName: 'K2 / Менахинон-7 (MK-7)', reason: 'Кофактор для использования D3 (синтез остеокальцина)', minSeverity: 'mild' },
     { substanceId: 'magnesium', priority: 3, brandName: 'Магний', reason: 'Кофактор гидроксилирования D3 в печени/почках', minSeverity: 'moderate' },
   ]},
@@ -339,13 +330,9 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
     { substanceId: 'methylcobalamin', priority: 2, brandName: 'Метилкобаламин', reason: 'Синергия с фолатом для синтеза ДНК', minSeverity: 'moderate' },
     { substanceId: 'tmg', priority: 3, brandName: 'ТМГ', reason: 'Поддержка метилирования (синергия с фолатом)', minSeverity: 'moderate' },
   ]},
-  { marker: 'FERRITIN', entries: [
-    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин', reason: 'Хелатация железа, ↓ ферритина при перегрузке', minSeverity: 'moderate' },
-    { substanceId: 'aspirin', priority: 2, brandName: 'Аспирин', reason: '↓ воспаления → ↓ ферритина (acute phase reactant)', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_e', priority: 3, brandName: 'Витамин E', reason: 'Антиоксидантная защита при перегрузке Fe', minSeverity: 'severe' },
-  ]},
+  { marker: 'FERRITIN', entries: [] }, // двусторонний (низкий vs высокий) + строгий gate по HCT/Hb — через TIER_RULES и guardrail
   { marker: 'IRON', entries: [
-    { substanceId: 'vitamin_c', priority: 1, brandName: 'Витамин C / Аскорбинка', reason: '↑ всасывания железа в кишечнике (в 3-6 раз)', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_c', priority: 1, brandName: 'Витамин C / Аскорбинка', reason: '↑ всасывания железа в кишечнике (только при подтверждённом дефиците без ↑HCT)', minSeverity: 'moderate' },
     { substanceId: 'folate', priority: 2, brandName: 'Фолат', reason: 'Кофактор эритропоэза при дефиците железа', minSeverity: 'moderate' },
     { substanceId: 'vitamin_b12', priority: 3, brandName: 'B12', reason: 'Синергия для эритропоэза', minSeverity: 'moderate' },
   ]},
@@ -355,11 +342,11 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
     { substanceId: 'taurine', priority: 3, brandName: 'Таурин', reason: 'Синергия с Mg для работы сердца и нервной системы', minSeverity: 'moderate' },
   ]},
   { marker: 'ZINC', entries: [
-    { substanceId: 'zinc_sup', priority: 1, brandName: 'Цинк (пиколинат / бисглицинат)', reason: 'Прямое восполнение дефицита, ↑ иммунитета', minSeverity: 'mild' },
+    { substanceId: 'zinc_sup', priority: 1, brandName: 'Цинк (пиколинат 25 мг)', reason: 'Восполнение дефицита, ↑ иммунитета (EFSA UL 25 мг/сут)', minSeverity: 'mild' },
     { substanceId: 'boron', priority: 2, brandName: 'Бор', reason: 'Синергия с Zn для синтеза T, ↓ SHBG', minSeverity: 'moderate' },
   ]},
   { marker: 'SELENIUM', entries: [
-    { substanceId: 'selenium_sup', priority: 1, brandName: 'Селен (200 мкг / Selenomethionine)', reason: 'Субстрат для синтеза селено-протеинов (глутатион-пероксидаза)', minSeverity: 'mild' },
+    { substanceId: 'selenium_sup', priority: 1, brandName: 'Селен (200 мкг / Selenomethionine)', reason: 'Субстрат для синтеза селено-протеинов (EFSA UL 255 мкг/сут)', minSeverity: 'mild' },
     { substanceId: 'zinc_sup', priority: 2, brandName: 'Цинк', reason: 'Синергия Se+Zn для иммунитета и щитовидной железы', minSeverity: 'moderate' },
   ]},
   { marker: 'POTASSIUM', entries: [
@@ -367,9 +354,8 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
     { substanceId: 'taurine', priority: 2, brandName: 'Таурин', reason: 'Осмопротекция, баланс электролитов', minSeverity: 'moderate' },
   ]},
   { marker: 'CALCIUM', entries: [
-    { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3', reason: '↑ всасывания Ca в кишечнике, ↓ гиперкальциемии', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_k2', priority: 2, brandName: 'K2 (MK-7)', reason: 'Направляет Ca в кости, ↓ кальцификации сосудов', minSeverity: 'moderate' },
-    { substanceId: 'magnesium', priority: 3, brandName: 'Магний', reason: 'Баланс Ca:Mg 2:1, ↓ сосудистой кальцификации', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_k2', priority: 1, brandName: 'K2 (MK-7)', reason: 'Направляет Ca в кости, ↓ кальцификации сосудов (без D3 при гиперкальциемии!)', minSeverity: 'moderate' },
+    { substanceId: 'magnesium', priority: 2, brandName: 'Магний', reason: 'Антагонист Ca, ↓ сосудистой кальцификации', minSeverity: 'moderate' },
   ]},
 
   // ─── ПРОСТАТА ───
@@ -428,23 +414,22 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   ]},
   { marker: 'VITAMIN_E', entries: [
     { substanceId: 'vitamin_e', priority: 1, brandName: 'Витамин E (токоферол)', reason: 'Антиоксидант ЛПНП → защита от окисления → ↓ атеросклероз', minSeverity: 'mild' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3', reason: 'Синергия: E защищает омега-3 от перекисного окисления', minSeverity: 'mild' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: 'Синергия: защищает липидные мембраны от перекисного окисления', minSeverity: 'mild' },
   ]},
   { marker: 'DFI', entries: [
     { substanceId: 'nac', priority: 1, brandName: 'Ацетилцистеин', reason: 'Донатор SH-групп → восстановление глутатиона → ↓ оксидативного повреждения ДНК', minSeverity: 'moderate' },
     { substanceId: 'coq10', priority: 2, brandName: 'Коэнзим Q10 300 мг', reason: 'Митохондриальная защита сперматозоидов → ↓ DFI', minSeverity: 'moderate' },
-    { substanceId: 'zinc_sup', priority: 3, brandName: 'Цинк 50 мг', reason: 'Стабилизация хроматина сперматозоидов → ↓ фрагментации', minSeverity: 'moderate' },
+    { substanceId: 'zinc_sup', priority: 3, brandName: 'Цинк 25 мг', reason: 'Стабилизация хроматина сперматозоидов → ↓ фрагментации (EFSA UL 25 мг)', minSeverity: 'moderate' },
     { substanceId: 'selenium_sup', priority: 4, brandName: 'Селен 200 мкг', reason: 'GPx-4 → защита ДНК сперматозоидов от перекисного окисления', minSeverity: 'severe' },
   ]},
   { marker: 'TPO_AB', entries: [
     { substanceId: 'selenium_sup', priority: 1, brandName: 'Селен 200 мкг', reason: '↓ аутоантител к ТПО на 20-40% за 3-6 мес', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_d3', priority: 2, brandName: 'Витамин D3 5000 МЕ', reason: 'Иммуномодуляция → ↓ аутоиммунного воспаления', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_d3', priority: 2, brandName: 'Витамин D3 2000–4000 МЕ', reason: 'Иммуномодуляция → ↓ аутоиммунного воспаления', minSeverity: 'moderate' },
   ]},
   { marker: 'MPV', entries: [
-    { substanceId: 'aspirin', priority: 1, brandName: 'Аспирин 100 мг', reason: 'Антиагрегант → ↓ активации тромбоцитов (MPV — маркёр активации)', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3', reason: 'Антиагрегант → мембранная текучесть тромбоцитов', minSeverity: 'mild' },
-    { substanceId: 'garlic_extract', priority: 3, brandName: 'Чеснок (аллицин)', reason: 'Антиагрегант через ↓ TXA2 → ↓ активации тромбоцитов', minSeverity: 'moderate' },
-    { substanceId: 'curcumin_sup', priority: 4, brandName: 'Куркумин', reason: '↓ COX-2 → ↓ тромбоксана → мягкая антиагрегация', minSeverity: 'moderate' },
+    { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин', reason: '↓ COX-2 → мягкая антиагрегация и ↓ воспалительной активации тромбоцитов', minSeverity: 'moderate' },
+    { substanceId: 'garlic_extract', priority: 2, brandName: 'Чеснок (аллицин)', reason: 'Антиагрегант через ↓ TXA2 → ↓ активации тромбоцитов', minSeverity: 'moderate' },
+    { substanceId: 'nattokinase', priority: 3, brandName: 'Наттокиназа', reason: 'Реологическая поддержка (учитывать риск кровотечения с антикоагулянтами)', minSeverity: 'moderate' },
   ]},
 
   // ═══════════════════════════════════════════════════════════════
@@ -475,34 +460,27 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   // ─── СЕРДЦЕ: миокард ───
   { marker: 'TROPONIN_I', entries: [
     { substanceId: 'coq10', priority: 1, brandName: 'Коэнзим Q10 300 мг', reason: 'Митохондриальная защита кардиомиоцитов — перенос электронов', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омакор 4 г ЭПК+ДГК', reason: 'Антиаритмогенный + анти-воспалительный + ↑ мембраны', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: 'Защита мембран кардиомиоцитов (при ↑ тропонина — срочно кардиолог/ER!)', minSeverity: 'moderate' },
     { substanceId: 'magnesium', priority: 3, brandName: 'Mg-глицинат 400 мг', reason: '↑ расслабление миокарда, ↓ ЧСС, ↓ экстрасистолий', minSeverity: 'mild' },
     { substanceId: 'l_carnitine', priority: 4, brandName: 'L-Карнитин 2-3 г', reason: 'Транспорт СЖК в митохондрии → ↓ цитотоксичности ацил-CoA', minSeverity: 'moderate' },
   ]},
   { marker: 'CK_MB', entries: [
     { substanceId: 'coq10', priority: 1, brandName: 'Кудесан 300 мг', reason: 'Митохондрии миокарда', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: 'Анти-воспалительный', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: 'Антиоксидантная защита миокарда (сравнить с тропонином)', minSeverity: 'moderate' },
     { substanceId: 'magnesium', priority: 3, brandName: 'Mg 400 мг', reason: 'Спазмы миокарда ↓', minSeverity: 'moderate' },
     { substanceId: 'l_carnitine', priority: 4, brandName: 'L-Карнитин 2 г', reason: '↑ митохондриальная энергия', minSeverity: 'severe' },
   ]},
   { marker: 'BNP', entries: [
-    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис 40-80 мг', reason: 'ARB → ↓ постнагрузки BNP-натрийурез', minSeverity: 'mild' },
-    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет 2.5-5 мг', reason: ' ↓ ЧСС → ↓ потребность миокарда', minSeverity: 'moderate' },
+    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис 40-80 мг (Rx — врач)', reason: 'ARB → ↓ постнагрузки BNP-натрийурез', minSeverity: 'mild' },
+    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет 2.5-5 мг (Rx — врач)', reason: ' ↓ ЧСС → ↓ потребность миокарда', minSeverity: 'moderate' },
     { substanceId: 'coq10', priority: 3, brandName: 'Коэнзим Q10 300 мг', reason: 'Митохондрии миокарда', minSeverity: 'moderate' },
     { substanceId: 'd_ribose', priority: 4, brandName: 'D-рибоза 5 г', reason: '↑ АТФ при сердечной недостаточности', minSeverity: 'severe' },
   ]},
   { marker: 'INR', entries: [
-    { substanceId: 'vitamin_k2', priority: 1, brandName: 'Менахинон-7 100-200 мкг', reason: 'Активация факторов свёртывания II/VII/IX/X — γ-карбоксилирование', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_k1', priority: 2, brandName: 'Филлохинон 1-5 мг', reason: 'Быстрый кофактор при остром дефиците', minSeverity: 'severe' },
-    { substanceId: 'vitamin_c', priority: 3, brandName: 'Витамин C 500 мг', reason: 'Антиоксидантный протектор для печени при приёме ВК', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 4, brandName: 'Омега-3 3 г', reason: 'Антиагрегант синергичный с ВК-терапией', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_k2', priority: 1, brandName: 'Менахинон-7 100-200 мкг', reason: 'Кофактор факторов свёртывания (НЕ при приёме варфарина без врача!)', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_k1', priority: 2, brandName: 'Филлохинон (по врачу)', reason: 'Антидот при передозировке антикоагулянтов/высоком МНО', minSeverity: 'severe' },
   ]},
-  { marker: 'APTT', entries: [
-    { substanceId: 'aspirin', priority: 1, brandName: 'Аспирин 100 мг (кардио)', reason: 'Антиагрегант при удлинённом АЧТВ', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 3-4 г', reason: 'Антиагрегант, мембрана тромбоцитов', minSeverity: 'moderate' },
-    { substanceId: 'garlic_extract', priority: 3, brandName: 'Чеснок (аллицин) 600 мг', reason: 'Антиагрегант через ↓ TXA2', minSeverity: 'moderate' },
-    { substanceId: 'nattokinase', priority: 4, brandName: 'Наттокиназа 2000 FU', reason: 'Фибринолитик, мягкая антикоагуляция', minSeverity: 'severe' },
-  ]},
+  { marker: 'APTT', entries: [] }, // Удлинённое АЧТВ = склонность к кровотечению/дефицит факторов — антиагреганты ПРОТИВОПОКАЗАНЫ, диагностика у гематолога!
 
   // ─── РЕНТНЫЕ: ранние маркёры ───
   { marker: 'NGAL', entries: [
@@ -518,42 +496,30 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
     { substanceId: 'nac', priority: 4, brandName: 'NAC 1200 мг', reason: 'Глутатион тубулярных клеток', minSeverity: 'severe' },
   ]},
   { marker: 'UACR', entries: [
-    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис 40-80 мг', reason: 'ARB → ↓ внутриклубочкового давления → ↓ микроальбуминурии', minSeverity: 'moderate' },
-    { substanceId: 'astragalus', priority: 2, brandName: 'Астрагал 1000 мг', reason: ' ↓ протеинурии (исследование 2016)', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_d3', priority: 3, brandName: 'Витамин D3 5000 МЕ', reason: '↓ RAS через VDR → ↓ внутриклубочковая гипертензия', minSeverity: 'moderate' },
+    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис 40-80 мг (Rx — врач)', reason: 'ARB → ↓ внутриклубочкового давления → ↓ микроальбуминурии', minSeverity: 'moderate' },
+    { substanceId: 'astragalus', priority: 2, brandName: 'Астрагал 1000 мг', reason: ' ↓ протеинурии', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_d3', priority: 3, brandName: 'Витамин D3 2000–4000 МЕ', reason: '↓ RAS через VDR → ↓ внутриклубочковая гипертензия', minSeverity: 'moderate' },
     { substanceId: 'taurine', priority: 4, brandName: 'Таурин 2 г', reason: '↑ осмопротекция клубочка', minSeverity: 'severe' },
   ]},
 
   // ─── ГЕМАТОЛОГИЯ: эритроциты/ретикулоциты ───
   { marker: 'RBC', entries: [
-    { substanceId: 'aspirin', priority: 1, brandName: 'Аспирин 100 мг', reason: 'Антиагрегант при эритроцитозе (HCT >51%, ♀ >48%)', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 3-4 г', reason: 'Мембранная текучесть эритроцитов', minSeverity: 'moderate' },
-    { substanceId: 'naringin', priority: 3, brandName: 'Нарингин 500 мг', reason: ' ↓ гематокрита (↑ фибринолиз)', minSeverity: 'moderate' },
-    { substanceId: 'quercetin', priority: 4, brandName: 'Кверцетин 500 мг', reason: ' ↓ вязкости крови через ↑ эластичность RBC', minSeverity: 'severe' },
+    { substanceId: 'nattokinase', priority: 1, brandName: 'Наттокиназа', reason: 'Фибринолиз и ↓ вязкости крови при эритроцитозе', minSeverity: 'moderate' },
+    { substanceId: 'naringin', priority: 2, brandName: 'Нарингин 500 мг', reason: 'Реологическая поддержка (учитывать CYP3A4)', minSeverity: 'moderate' },
+    { substanceId: 'quercetin', priority: 3, brandName: 'Кверцетин 500 мг', reason: ' ↓ вязкости крови через ↑ эластичность RBC', minSeverity: 'severe' },
   ]},
-  { marker: 'RETICULOCYTES', entries: [
-    { substanceId: 'iron_lipofer', priority: 1, brandName: 'Липосомальное железо 30 мг', reason: 'Субстрат эритропоэза при ретикуло ↓', minSeverity: 'moderate' },
-    { substanceId: 'methylfolate', priority: 2, brandName: '5-MTHF 800 мкг', reason: 'Кофактор синтеза ДНК эритроидных предшественников', minSeverity: 'moderate' },
-    { substanceId: 'methylcobalamin', priority: 3, brandName: 'Метилкобаламин 1000 мкг', reason: 'B12 → миелинизация + эритропоэз', minSeverity: 'moderate' },
-    { substanceId: 'copper_supp', priority: 4, brandName: 'Хелат меди 2 мг', reason: 'Кофактор церулоплазмина → Fe²⁺→Fe³⁺', minSeverity: 'severe' },
-  ]},
+  { marker: 'RETICULOCYTES', entries: [] }, // высокий ретикулоцитоз ≠ дефицит железа; диагностика в паре с ОАК
   { marker: 'HAPTOGLOBIN', entries: [
-    { substanceId: 'vitamin_e', priority: 1, brandName: 'Витамин E 400 МЕ', reason: 'Антиоксидант мембран RBC → ↓ гемолиза', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_e', priority: 1, brandName: 'Витамин E 200–400 МЕ', reason: 'Антиоксидант мембран RBC → ↓ гемолиза', minSeverity: 'moderate' },
     { substanceId: 'curcumin_sup', priority: 2, brandName: 'Куркумин', reason: ' ↓ воспалительного гемолиза', minSeverity: 'moderate' },
     { substanceId: 'quercetin', priority: 3, brandName: 'Кверцетин', reason: ' ↓ пероксидации мембран RBC', minSeverity: 'moderate' },
     { substanceId: 'alpha_lipoic', priority: 4, brandName: 'Альфа-липоевая 600 мг', reason: 'Регенерация GSH мембран RBC', minSeverity: 'severe' },
   ]},
-  { marker: 'ERYTHROPOIETIN', entries: [
-    { substanceId: 'iron_lipofer', priority: 1, brandName: 'Липосомальное железо 30 мг', reason: 'Субстрат при ↑ эритропоэтина (реактивный ответ)', minSeverity: 'moderate' },
-    { substanceId: 'methylfolate', priority: 2, brandName: 'Метилфолат', reason: 'Восстановление эритропоэза', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_c', priority: 3, brandName: 'Витамин C 500 мг', reason: ' ↑ Fe²⁺→↑ абсорбции', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 4, brandName: 'Омега-3 3 г', reason: 'Мембраны RBC при ↑ эритропоэзе', minSeverity: 'moderate' },
-  ]},
+  { marker: 'ERYTHROPOIETIN', entries: [] }, // высокий EPO может быть вторичным к гипоксии/апноэ/ААС — железо без ферритина/HCT запрещено
   { marker: 'WBC', entries: [
-    { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3 5000-10000 МЕ', reason: 'Иммуномодулятор при лейкоцитозе', minSeverity: 'moderate' },
-    { substanceId: 'curcumin_sup', priority: 2, brandName: 'Куркумин 500 мг', reason: 'НПВС-нерезистентный COX-2 ингибитор', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 3, brandName: 'Омега-3 4 г', reason: ' ↓ воспаления через резолвины', minSeverity: 'moderate' },
-    { substanceId: 'andrographis', priority: 4, brandName: 'Андрографис 400 мг', reason: 'Иммуномодуляция, ↓ гипер-ответа', minSeverity: 'severe' },
+    { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3 2000–4000 МЕ', reason: 'Иммуномодулятор при лейкоцитозе/лейкопении', minSeverity: 'moderate' },
+    { substanceId: 'curcumin_sup', priority: 2, brandName: 'Куркумин 500 мг', reason: 'Противовоспалительная модуляция', minSeverity: 'moderate' },
+    { substanceId: 'andrographis', priority: 3, brandName: 'Андрографис 400 мг', reason: 'Иммуномодуляция, ↓ гипер-ответа', minSeverity: 'severe' },
   ]},
   { marker: 'Neutrophils', entries: [
     { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3', reason: ' ↓ нейтрофильного воспаления', minSeverity: 'moderate' },
@@ -599,70 +565,51 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   { marker: 'OH17_PROGESTERONE', entries: [
     { substanceId: 'dim', priority: 1, brandName: 'DIM 200 мг', reason: 'Индолы модулируют CYP → ↓ 17-OHP', minSeverity: 'moderate' },
     { substanceId: 'indinol', priority: 2, brandName: 'Индол-3-карбинол', reason: 'Индукция CYP1A1, ароматаза-модуляция', minSeverity: 'moderate' },
-    { substanceId: 'p5p', priority: 3, brandName: 'B6 (P-5-P) 100 мг', reason: ' ↓ транскортизола, модуляция надпочечников', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_b6', priority: 4, brandName: 'B6 (пиридоксин)', reason: 'Дофаминергический кофактор → ↓ACT→17OHP', minSeverity: 'moderate' },
+    { substanceId: 'p5p', priority: 3, brandName: 'B6 (P-5-P) 10–25 мг', reason: 'Дофаминергический кофактор (EFSA UL 12 мг/сут длительно)', minSeverity: 'moderate' },
   ]},
 
   // ─── ГАСТРО/ПАНКРЕАС ───
   { marker: 'AMYLASE', entries: [
     { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин 500 мг', reason: 'Анти-воспалительный при панкреатите', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: ' ↓ воспаления через резолвины', minSeverity: 'moderate' },
-    { substanceId: 'nac', priority: 3, brandName: 'NAC 1200 мг', reason: ' ↓ оксидативного стресса в pancreas', minSeverity: 'severe' },
-    { substanceId: 'probiotic', priority: 4, brandName: 'Пробиотик', reason: ' ↓ кишечной воспалительной трансформации', minSeverity: 'moderate' },
+    { substanceId: 'nac', priority: 2, brandName: 'NAC 1200 мг', reason: ' ↓ оксидативного стресса в pancreas', minSeverity: 'severe' },
+    { substanceId: 'probiotic', priority: 3, brandName: 'Пробиотик', reason: ' ↓ кишечной воспалительной трансформации', minSeverity: 'moderate' },
   ]},
   { marker: 'LIPASE', entries: [
     { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин', reason: ' ↓ воспаления поджелудочной', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: 'Анти-воспалительный + protect.', minSeverity: 'moderate' },
-    { substanceId: 'nac', priority: 3, brandName: 'NAC 1200 мг', reason: 'Антиоксидант', minSeverity: 'severe' },
-    { substanceId: 'papain', priority: 4, brandName: 'Папаин 500 мг', reason: ' ↓ нагрузки на поджелудочную (фермент)', minSeverity: 'moderate' },
+    { substanceId: 'nac', priority: 2, brandName: 'NAC 1200 мг', reason: 'Антиоксидант', minSeverity: 'severe' },
+    { substanceId: 'papain', priority: 3, brandName: 'Папаин 500 мг', reason: ' ↓ нагрузки на поджелудочную (фермент)', minSeverity: 'moderate' },
   ]},
 
   // ─── ЛИПИДЫ: валидируемые ───
   { marker: 'APO_B', entries: [
-    { substanceId: 'berberine', priority: 1, brandName: 'Берберин 500 мг ×2-3р', reason: 'AMPK → ↓ синтез холестерина, ↑ ЛПНП-рецепторов', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: ' ↓ VLDL → ↓ APOB', minSeverity: 'mild' },
-    { substanceId: 'red_yeast_rice', priority: 3, brandName: 'Красный дрожжевой рис', reason: 'Монаколин K = ловастatin', minSeverity: 'severe' },
-    { substanceId: 'ezetimibe', priority: 4, brandName: 'Эзетимиб 10 мг', reason: ' ↓ кишечной абсорбции холестерина', minSeverity: 'severe' },
+    { substanceId: 'bergamot', priority: 1, brandName: 'Бергамот 1000 мг', reason: '↓ ApoB/LDL полифенолами', minSeverity: 'mild' },
+    { substanceId: 'fiber', priority: 2, brandName: 'Псиллиум 10–15 г', reason: 'Связывание жёлчных кислот → ↓ ApoB/LDL', minSeverity: 'mild' },
+    { substanceId: 'berberine', priority: 3, brandName: 'Берберин 500 мг ×2-3р', reason: 'AMPK → ↓ PCSK9, ↑ рецепторов LDL', minSeverity: 'moderate' },
+    { substanceId: 'ezetimibe', priority: 4, brandName: 'Эзетимиб 10 мг (Rx — врач)', reason: ' ↓ кишечной абсорбции холестерина', minSeverity: 'severe' },
   ]},
   { marker: 'APO_A1', entries: [
-    { substanceId: 'niacin', priority: 1, brandName: 'Ниацин ER 500-1000 мг', reason: ' ↑ APO-A1 (HDL) +15-35%', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: ' ↑ ABCA1 → синтез APOA1', minSeverity: 'mild' },
+    { substanceId: 'bergamot', priority: 1, brandName: 'Бергамот 1000 мг', reason: 'Улучшение липидного профиля ApoB/ApoA1', minSeverity: 'mild' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: 'Защита HDL/ApoA1 от окисления', minSeverity: 'mild' },
     { substanceId: 'pantethine', priority: 3, brandName: 'Пантетин 450 мг', reason: ' ↑ APOA1 мягко', minSeverity: 'moderate' },
     { substanceId: 'curcumin_sup', priority: 4, brandName: 'Куркумин 500 мг', reason: ' ↑ PPARα → ↑ APOA1', minSeverity: 'moderate' },
   ]},
   { marker: 'LP_A', entries: [
-    { substanceId: 'niacin', priority: 1, brandName: 'Ниацин ER 1000-2000 мг', reason: 'Единственный БАД ↓ Lp(a) на 20-30%', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: 'Мягкое ↓ Lp(a)', minSeverity: 'moderate' },
-    { substanceId: 'l_carnitine', priority: 3, brandName: 'L-Карнитин 2 г', reason: ' ↑ окисления жиров → ↓ Lp(a)', minSeverity: 'severe' },
-    { substanceId: 'vitamin_c', priority: 4, brandName: 'Витамин C 1000 мг', reason: ' ↓ окисления Lp(a) → ↓ атерогенности', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 1, brandName: 'Астаксантин 12 мг', reason: '↓ окисления фосфолипидов Lp(a)', minSeverity: 'moderate' },
+    { substanceId: 'l_carnitine', priority: 2, brandName: 'L-Карнитин 2 г', reason: ' ↑ окисления жиров, поддержка эндотелия', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_c', priority: 3, brandName: 'Витамин C 1000 мг', reason: ' ↓ окисления Lp(a) → ↓ атерогенности', minSeverity: 'moderate' },
   ]},
 
-  // ─── ЭНДОКРИННАЯ: IGF / GH/ IGFBP3 ───
-  { marker: 'IGF1', entries: [
-    { substanceId: 'mk677', priority: 1, brandName: 'IBUTAMOREN 12.5-25 мг', reason: 'Пероральный GHSR-агонист → ↑ пульс GH → ↑ IGF-1', minSeverity: 'moderate' },
-    { substanceId: 'cjc1295', priority: 2, brandName: 'CJC-1295 300 мкг', reason: 'GHRH-аналог → ↑GH → ↑IGF-1', minSeverity: 'moderate' },
-    { substanceId: 'ghrp6', priority: 3, brandName: 'GHRP-6 100 мкг', reason: 'Грелин-агонист → ↑ пульс GH', minSeverity: 'moderate' },
-    { substanceId: 'ipamorelin', priority: 4, brandName: 'Ipamorelin 300 мкг', reason: 'GHSR-агонист мягкий, ↑ GH', minSeverity: 'moderate' },
-  ]},
-  { marker: 'GH', entries: [
-    { substanceId: 'cjc1295', priority: 1, brandName: 'CJC-1295', reason: 'GHRH → ↑GH', minSeverity: 'moderate' },
-    { substanceId: 'ipamorelin', priority: 2, brandName: 'Ipamorelin', reason: ' ↑ GH без ↑ PRL', minSeverity: 'moderate' },
-    { substanceId: 'mk677', priority: 3, brandName: 'MK-677', reason: 'Пероральный GHSR-агонист', minSeverity: 'moderate' },
-    { substanceId: 'sermorelin', priority: 4, brandName: 'Серморелин', reason: 'GHRH (1-29)', minSeverity: 'severe' },
-  ]},
-  { marker: 'IGFBP3', entries: [
-    { substanceId: 'mk677', priority: 1, brandName: 'MK-677', reason: ' ↑ GH → ↑ IGFBP-3', minSeverity: 'moderate' },
-    { substanceId: 'cjc1295', priority: 2, brandName: 'CJC-1295', reason: ' ↑ GH', minSeverity: 'moderate' },
-    { substanceId: 'arginine', priority: 3, brandName: 'L-Аргинин 5-10 г', reason: ' ↑ GH-пульс, синергист', minSeverity: 'moderate' },
-    { substanceId: 'glycine', priority: 4, brandName: 'Глицин 3 г', reason: ' ↑ GH перед сном', minSeverity: 'mild' },
-  ]},
+  // ─── ЭНДОКРИННАЯ: IGF / GH / IGFBP3 — без PED (MK-677/CJC/GHRP запрещены как поддержка!) ───
+  { marker: 'IGF1', entries: [] },
+  { marker: 'GH', entries: [] },
+  { marker: 'IGFBP3', entries: [] },
 
   // ─── МЕТАБОЛИЧЕСКАЯ: Глюкоза/инсулин ───
   { marker: 'C_PEPTIDE', entries: [
     { substanceId: 'berberine', priority: 1, brandName: 'Берберин 500 мг', reason: ' AMPK → ↓ глюконеогенеза → ↓ C-пептида', minSeverity: 'moderate' },
-    { substanceId: 'metformin_mr', priority: 2, brandName: 'Метформин MR 500-1000 мг', reason: ' ↓ глюконеогенеза → ↓ C-пептида при IR', minSeverity: 'moderate' },
+    { substanceId: 'metformin_mr', priority: 2, brandName: 'Метформин MR 500-1000 мг (Rx — врач)', reason: ' ↓ глюконеогенеза → ↓ C-пептида при IR', minSeverity: 'moderate' },
     { substanceId: 'alpha_lipoic', priority: 3, brandName: 'Альфа-липоевая 600 мг', reason: ' ↑ GLUT4 → ↓ IR', minSeverity: 'moderate' },
-    { substanceId: 'chromium', priority: 4, brandName: 'Хром 1000 мкг', reason: ' ↑ GTF → ↑ чувствительности инсулина', minSeverity: 'mild' },
+    { substanceId: 'chromium', priority: 4, brandName: 'Хром 200–400 мкг', reason: ' ↑ чувствительности к инсулину', minSeverity: 'mild' },
   ]},
   { marker: 'FRUCTOSAMINE', entries: [
     { substanceId: 'berberine', priority: 1, brandName: 'Берберин', reason: ' ↓ средне 2-3 нед глюкозы → ↓ фруктозамина', minSeverity: 'moderate' },
@@ -680,7 +627,7 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   // ─── ИММУНОГЕННЫЕ: цитокины ───
   { marker: 'IL1B', entries: [
     { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин + пиперин', reason: ' ↓ NLRP3 inflammasome → ↓ IL-1β', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: ' ↓ IL-1β через резолвины', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: ' ↓ провоспалительных цитокинов IL-1β', minSeverity: 'moderate' },
     { substanceId: 'bromelain', priority: 3, brandName: 'Бромелайн 500 мг', reason: ' ↓ COX-2 + ↓ IL-1β', minSeverity: 'moderate' },
     { substanceId: 'sulforaphane', priority: 4, brandName: 'Сульфорафан (брокколи)', reason: 'Nrf2 → ↓ IL-1β', minSeverity: 'severe' },
   ]},
@@ -702,27 +649,22 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   // ─── ЭЛЕКТРОЛИТЫ ───
   { marker: 'SODIUM', entries: [
     { substanceId: 'taurine', priority: 1, brandName: 'Таурин 2-3 г', reason: 'Осморегулятор, ↑ Na+/K+-баланс', minSeverity: 'mild' },
-    { substanceId: 'd_mannose', priority: 2, brandName: 'D-манноза', reason: 'Синергист осморегуляции', minSeverity: 'mild' },
-    { substanceId: 'potassium_citrate', priority: 3, brandName: 'Калия цитрат', reason: ' ↑ K+ для баланса с Na+', minSeverity: 'moderate' },
-    { substanceId: 'magnesium', priority: 4, brandName: 'Mg', reason: 'Кофактор Na+/K+-АТФ-азы', minSeverity: 'moderate' },
+    { substanceId: 'magnesium', priority: 2, brandName: 'Mg', reason: 'Кофактор Na+/K+-АТФ-азы', minSeverity: 'moderate' },
   ]},
   { marker: 'PHOSPHORUS', entries: [
-    { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3', reason: ' ↑ СТР кишечника, всасывание фосфора', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_d3', priority: 1, brandName: 'Витамин D3 (2000–4000 МЕ)', reason: 'Всасывание фосфора (только при дефиците D)', minSeverity: 'moderate' },
     { substanceId: 'vitamin_k2', priority: 2, brandName: 'K2', reason: 'Регуляция Ca/P', minSeverity: 'moderate' },
     { substanceId: 'magnesium', priority: 3, brandName: 'Mg', reason: 'Кофактор, ↑ фосфора в костях', minSeverity: 'moderate' },
-    { substanceId: 'calcitriol', priority: 4, brandName: 'Кальцитриол (рецепт.)', reason: 'Активированная форма D3 if no ↑ при D deficit', minSeverity: 'severe' },
   ]},
   { marker: 'CHLORIDE', entries: [
     { substanceId: 'taurine', priority: 1, brandName: 'Таурин 2 г', reason: 'Осмо-баланс Cl- с Na+/K+', minSeverity: 'moderate' },
     { substanceId: 'magnesium', priority: 2, brandName: 'Mg', reason: 'Кофактор для Cl-каналов', minSeverity: 'moderate' },
-    { substanceId: 'potassium_citrate', priority: 3, brandName: 'Калия цитрат', reason: 'Мягкий Cl-баланс через K+', minSeverity: 'moderate' },
-    { substanceId: 'betaine', priority: 4, brandName: 'Бетаин TMG 1000 мг', reason: 'Осмолит', minSeverity: 'moderate' },
+    { substanceId: 'betaine', priority: 3, brandName: 'Бетаин TMG 1000 мг', reason: 'Осмолит', minSeverity: 'moderate' },
   ]},
   { marker: 'OSMOLALITY', entries: [
     { substanceId: 'taurine', priority: 1, brandName: 'Таурин 3 г', reason: 'Главный осмолит, ↑ клеточной защиты', minSeverity: 'moderate' },
-    { substanceId: 'd_mannose', priority: 2, brandName: 'D-манноза 1-2 г', reason: 'Синергист осмолит', minSeverity: 'moderate' },
-    { substanceId: 'betaine', priority: 3, brandName: 'Бетаин 1000 мг', reason: 'Осмолит почек', minSeverity: 'moderate' },
-    { substanceId: 'magnesium', priority: 4, brandName: 'Mg', reason: 'Кофактор Na+/K+ → осмоляльность', minSeverity: 'moderate' },
+    { substanceId: 'betaine', priority: 2, brandName: 'Бетаин 1000 мг', reason: 'Осмолит почек', minSeverity: 'moderate' },
+    { substanceId: 'magnesium', priority: 3, brandName: 'Mg', reason: 'Кофактор Na+/K+ → осмоляльность', minSeverity: 'moderate' },
   ]},
   { marker: 'ANION_GAP', entries: [
     { substanceId: 'thiamine', priority: 1, brandName: 'B1 (тиамин) 100-300 мг', reason: ' ↑ пируватдегидрогеназы → ↓ лактата', minSeverity: 'severe' },
@@ -732,23 +674,19 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   ]},
   { marker: 'URINE_PH', entries: [
     { substanceId: 'taurine', priority: 1, brandName: 'Таурин', reason: ' ↑ щёлочности мочи', minSeverity: 'moderate' },
-    { substanceId: 'potassium_citrate', priority: 2, brandName: 'Калия цитрат', reason: '↑ щёлочи', minSeverity: 'moderate' },
-    { substanceId: 'betaine', priority: 3, brandName: 'Бетаин', reason: 'Метаболит осмолит', minSeverity: 'moderate' },
-    { substanceId: 'cranberry', priority: 4, brandName: 'Клюква (hippuric acid)', reason: 'Кислая моча при UTI', minSeverity: 'moderate' },
+    { substanceId: 'betaine', priority: 2, brandName: 'Бетаин', reason: 'Метаболит осмолит', minSeverity: 'moderate' },
   ]},
   { marker: 'URINE_OSM', entries: [
     { substanceId: 'taurine', priority: 1, brandName: 'Таурин', reason: 'Регулятор почечной осмоляльности', minSeverity: 'moderate' },
     { substanceId: 'astragalus', priority: 2, brandName: 'Астрагал', reason: ' ↑ концентрационной способности почек', minSeverity: 'moderate' },
-    { substanceId: 'd_mannose', priority: 3, brandName: 'D-манноза', reason: 'Анти-адгезия + осмолит', minSeverity: 'moderate' },
-    { substanceId: 'betaine', priority: 4, brandName: 'Бетаин', reason: 'Осмолит', minSeverity: 'moderate' },
+    { substanceId: 'betaine', priority: 3, brandName: 'Бетаин', reason: 'Осмолит', minSeverity: 'moderate' },
   ]},
 
   // ─── ПЕЧЁНОЧНЫЕ: субстраты ───
   { marker: 'VITAMIN_A', entries: [
-    { substanceId: 'vitamin_a', priority: 1, brandName: 'Ретинил пальмитат 5000-10000 МЕ', reason: 'Прямой источник ретинола', minSeverity: 'moderate' },
-    { substanceId: 'cod_liver_oil', priority: 2, brandName: 'Рыбий жир печени трески', reason: 'Источники A + D', minSeverity: 'mild' },
-    { substanceId: 'beta_carotene', priority: 3, brandName: 'β-каротин 10-25 мг', reason: 'Провитамин A>, безопасный', minSeverity: 'mild' },
-    { substanceId: 'zinc_sup', priority: 4, brandName: 'Цинк 30 мг', reason: 'Кофактор ретинол-дегидрогеназы', minSeverity: 'moderate' },
+    { substanceId: 'vitamin_a', priority: 1, brandName: 'Ретинил пальмитат 2500–5000 МЕ', reason: 'Прямой источник ретинола (EFSA UL 3000 мкг = 10000 МЕ)', minSeverity: 'moderate' },
+    { substanceId: 'beta_carotene', priority: 2, brandName: 'β-каротин 10 мг', reason: 'Провитамин A, безопасный', minSeverity: 'mild' },
+    { substanceId: 'zinc_sup', priority: 3, brandName: 'Цинк 25 мг', reason: 'Кофактор ретинол-дегидрогеназы', minSeverity: 'moderate' },
   ]},
   { marker: 'TIBC', entries: [
     { substanceId: 'iron_lipofer', priority: 1, brandName: 'Липосомальное железо 30 мг', reason: ' ↑ железа → ↓ ОЖСС', minSeverity: 'moderate' },
@@ -783,71 +721,29 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
     { substanceId: 'glutamine', priority: 4, brandName: 'Глутамин', reason: 'Субстрат иммунных клеток', minSeverity: 'moderate' },
   ]},
 
-  // ─── UCUM-СИРОТЫ: критические ───
-  { marker: 'CREATININE', entries: [ // был алиас Creatinine, теперь канонический
-    { substanceId: 'astragalus', priority: 1, brandName: 'Астрагал 1000 мг', reason: ' ↓ протеинурии, ↑ СКФ', minSeverity: 'moderate' },
-    { substanceId: 'taurine', priority: 2, brandName: 'Таурин 2 г', reason: 'Осмопротектор канальцев', minSeverity: 'moderate' },
-    { substanceId: 'cordyceps', priority: 3, brandName: 'Кордицепс 1.5 г', reason: ' ↑ почечного кровотока', minSeverity: 'moderate' },
-    { substanceId: 'd_mannose', priority: 4, brandName: 'D-манноза', reason: 'Анти-адгезия бактерий', minSeverity: 'mild' },
-  ]},
-  { marker: 'UREA', entries: [
-    { substanceId: 'astragalus', priority: 1, brandName: 'Астрагал', reason: ' ↓ азотемии', minSeverity: 'moderate' },
-    { substanceId: 'taurine', priority: 2, brandName: 'Таурин', reason: 'Осмо-протектор', minSeverity: 'moderate' },
-    { substanceId: 'cordyceps', priority: 3, brandName: 'Кордицепс', reason: ' ↓ мочевины', minSeverity: 'moderate' },
-    { substanceId: 'd_mannose', priority: 4, brandName: 'D-манноза', reason: 'Уротелий', minSeverity: 'moderate' },
-  ]},
-  { marker: 'BIL', entries: [
-    { substanceId: 'tudca', priority: 1, brandName: 'Урсосан', reason: 'Желчеотток, ↓ билирубина', minSeverity: 'moderate' },
-    { substanceId: 'milk_thistle', priority: 2, brandName: 'Легалон', reason: 'Мембраны гепатоцитов', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_k2', priority: 3, brandName: 'K2', reason: 'Синтез факторов свёртывания', minSeverity: 'moderate' },
-    { substanceId: 'phosphatidylcholine', priority: 4, brandName: 'Эссенциале', reason: 'Мембраны', minSeverity: 'severe' },
-  ]},
-  { marker: 'DIRECT_BIL', entries: [ // DBIL (алиас DIRECT_BIL уже есть в lab-marker-map) — дубль в lab-marker-map нужно убрать
-    { substanceId: 'tudca', priority: 1, brandName: 'Урсосан', reason: 'Экскреция прямого билирубина', minSeverity: 'moderate' },
-    { substanceId: 'vitamin_k2', priority: 2, brandName: 'K2', reason: 'Синтез факторов свёртывания', minSeverity: 'moderate' },
-    { substanceId: 'milk_thistle', priority: 3, brandName: 'Легалон', reason: 'Мембраны', minSeverity: 'moderate' },
-    { substanceId: 'phosphatidylcholine', priority: 4, brandName: 'Эссенциале', reason: 'Гепатоцит. защита', minSeverity: 'severe' },
-  ]},
-  { marker: 'TG', entries: [
-    { substanceId: 'omega3', priority: 1, brandName: 'Омега-3 4 г', reason: ' ↓ синтеза ТГ в печени, ↑ липолиза', minSeverity: 'mild' },
-    { substanceId: 'berberine', priority: 2, brandName: 'Берберин', reason: ' AMPK → ↓ ТГ', minSeverity: 'moderate' },
-    { substanceId: 'niacin', priority: 3, brandName: 'Ниацин', reason: ' ↓ липолиза в жировой', minSeverity: 'moderate' },
-    { substanceId: 'amla', priority: 4, brandName: 'Amla (Emblica) 500 мг', reason: 'Гиполипидемический', minSeverity: 'severe' },
-  ]},
-  { marker: 'D_DIMER', entries: [
-    { substanceId: 'nattokinase', priority: 1, brandName: 'Наттокиназа 2000 FU', reason: 'Прямой фибринолитик', minSeverity: 'moderate' },
-    { substanceId: 'serrapeptase', priority: 2, brandName: 'Серрапептаза 20-30 мг', reason: 'Растворение фибрина', minSeverity: 'moderate' },
-    { substanceId: 'lumbrokinase', priority: 3, brandName: 'Lumbrokinase', reason: 'Фибринолитик', minSeverity: 'severe' },
-    { substanceId: 'omega3', priority: 4, brandName: 'Омега-3 4 г', reason: ' ↓ вязкости, антиагрегант', minSeverity: 'mild' },
-  ]},
-  { marker: 'FIBRINOGEN', entries: [
-    { substanceId: 'nattokinase', priority: 1, brandName: 'Наттокиназа', reason: ' ↓ фибриногена', minSeverity: 'moderate' },
-    { substanceId: 'serrapeptase', priority: 2, brandName: 'Серрапептаза', reason: ' ↓ фибриногена', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 3, brandName: 'Омега-3 4 г', reason: ' ↓ фибриногена', minSeverity: 'moderate' },
-    { substanceId: 'garlic_extract', priority: 4, brandName: 'Чеснок (аллицин)', reason: ' ↓ фибриногена', minSeverity: 'severe' },
-  ]},
+  // ─── UCUM-СИРОТЫ и уникальные карты (дубли CREATININE/UREA/BIL/DIRECT_BIL/TG/D_DIMER/FIBRINOGEN удалены и сведены через MARKER_ALIASES) ───
   { marker: 'TROPONIN', entries: [
-    { substanceId: 'coq10', priority: 1, brandName: 'CoQ10 300 мг', reason: 'Митохондрии миокарда', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3 4 г', reason: 'Анти-воспалительный', minSeverity: 'moderate' },
+    { substanceId: 'coq10', priority: 1, brandName: 'CoQ10 300 мг', reason: 'Митохондрии миокарда (при ↑ тропонина — срочно кардиолог/ER)', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: 'Защита мембран миокарда', minSeverity: 'moderate' },
     { substanceId: 'magnesium', priority: 3, brandName: 'Mg', reason: 'Анти-аритмия', minSeverity: 'moderate' },
     { substanceId: 'l_carnitine', priority: 4, brandName: 'L-Карнитин', reason: 'Митохондрии', minSeverity: 'severe' },
   ]},
   { marker: 'ECHO_LV_MASS', entries: [
-    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис 40-80 мг', reason: 'Регрессия ГЛЖ (исследования)', minSeverity: 'moderate' },
-    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет', reason: ' ↓ работы сердца → ↓ ГЛЖ', minSeverity: 'moderate' },
-    { substanceId: 'spironolactone', priority: 3, brandName: 'Спиронолактон 25-50 мг', reason: ' ↓ фиброза миокарда', minSeverity: 'severe' },
-    { substanceId: 'omega3', priority: 4, brandName: 'Омега-3 4 г', reason: ' ↓ ремоделирования', minSeverity: 'severe' },
+    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис 40-80 мг (Rx — врач)', reason: 'Регрессия ГЛЖ', minSeverity: 'moderate' },
+    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет (Rx — врач)', reason: ' ↓ работы сердца → ↓ ГЛЖ', minSeverity: 'moderate' },
+    { substanceId: 'spironolactone', priority: 3, brandName: 'Спиронолактон 25-50 мг (Rx — врач)', reason: ' ↓ фиброза миокарда', minSeverity: 'severe' },
+    { substanceId: 'coq10', priority: 4, brandName: 'CoQ10 300 мг', reason: 'Митохондриальная поддержка миокарда', minSeverity: 'moderate' },
   ]},
   { marker: 'ECHO_EF', entries: [
-    { substanceId: 'carvedilol', priority: 1, brandName: 'Карведилол 12.5-25 мг', reason: ' ↓ смертности при HFrEF', minSeverity: 'severe' },
-    { substanceId: 'ramipril', priority: 2, brandName: 'Рамиприл 5-10 мг', reason: ' ↓ ремоделирования', minSeverity: 'severe' },
-    { substanceId: 'spironolactone', priority: 3, brandName: 'Спиронолактон', reason: ' ↓ фиброза', minSeverity: 'severe' },
+    { substanceId: 'carvedilol', priority: 1, brandName: 'Карведилол 12.5-25 мг (Rx — врач)', reason: ' ↓ смертности при HFrEF', minSeverity: 'severe' },
+    { substanceId: 'ramipril', priority: 2, brandName: 'Рамиприл 5-10 мг (Rx — врач)', reason: ' ↓ ремоделирования', minSeverity: 'severe' },
+    { substanceId: 'spironolactone', priority: 3, brandName: 'Спиронолактон (Rx — врач)', reason: ' ↓ фиброза', minSeverity: 'severe' },
     { substanceId: 'coq10', priority: 4, brandName: 'CoQ10 300 мг', reason: 'Митохондрии миокарда', minSeverity: 'moderate' },
   ]},
   { marker: 'ECHO_LA', entries: [
-    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис', reason: ' ↓ ЛП через ↓ постнагрузки', minSeverity: 'moderate' },
-    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет', reason: ' ↓ ЧСС → ↓ ЛП', minSeverity: 'moderate' },
-    { substanceId: 'omega3', priority: 3, brandName: 'Омега-3 4 г', reason: ' ↓ фибрилляции предсердий', minSeverity: 'moderate' },
+    { substanceId: 'telmisartan', priority: 1, brandName: 'Микардис (Rx — врач)', reason: ' ↓ ЛП через ↓ постнагрузки', minSeverity: 'moderate' },
+    { substanceId: 'nebivolol', priority: 2, brandName: 'Небилет (Rx — врач)', reason: ' ↓ ЧСС → ↓ ЛП', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 3, brandName: 'Астаксантин 12 мг', reason: 'Защита предсердий от окислительного стресса', minSeverity: 'moderate' },
     { substanceId: 'magnesium', priority: 4, brandName: 'Mg 400 мг', reason: ' ↓ аритмии предсердий', minSeverity: 'moderate' },
   ]},
 
@@ -855,7 +751,7 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   { marker: 'INHIBIN_B', entries: [ // был алиас INHB → INHIBIN_B; теперь канонический
     { substanceId: 'nac', priority: 1, brandName: 'NAC 1200 мг', reason: ' ↓ оксидативного стресса клеток Сертоли', minSeverity: 'moderate' },
     { substanceId: 'coq10', priority: 2, brandName: 'CoQ10', reason: 'Митохондрии Сертоли', minSeverity: 'moderate' },
-    { substanceId: 'zinc_sup', priority: 3, brandName: 'Цинк 50 мг', reason: ' ↑ клетки Сертоли', minSeverity: 'moderate' },
+    { substanceId: 'zinc_sup', priority: 3, brandName: 'Цинк 25 мг', reason: ' ↑ клетки Сертоли (EFSA UL 25 мг)', minSeverity: 'moderate' },
     { substanceId: 'selenium_sup', priority: 4, brandName: 'Селен 200 мкг', reason: 'GSH-пероксидаза Сертоли', minSeverity: 'moderate' },
   ]},
   { marker: 'AMH', entries: [
@@ -899,8 +795,8 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
 
   // ─── Алиасы маркёров (UPPERCASE из lab-tier-ranges → canonical) ───
   { marker: 'CHOLESTEROL_TOTAL', entries: [
-    { substanceId: 'bergamot', priority: 1, brandName: 'Бергамот', reason: '↓ синтеза холестерина (натуральный статин)', minSeverity: 'mild' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3', reason: '↓ синтеза холестерина, ↑ ЛПВП', minSeverity: 'mild' },
+    { substanceId: 'bergamot', priority: 1, brandName: 'Бергамот', reason: '↓ синтеза холестерина', minSeverity: 'mild' },
+    { substanceId: 'fiber', priority: 2, brandName: 'Псиллиум 10–15 г', reason: 'Связывание жёлчных кислот → ↓ общего холестерина', minSeverity: 'mild' },
     { substanceId: 'berberine', priority: 3, brandName: 'Берберин', reason: 'AMPK → ↓ синтез холестерина', minSeverity: 'moderate' },
   ]},
   { marker: 'TESTOSTERONE', entries: [
@@ -923,12 +819,12 @@ export const LAB_PRIORITY_MAP: LabPriorityMap[] = [
   { marker: 'PROLACTIN', entries: [
     { substanceId: 'vitex', priority: 1, brandName: 'Витекс', reason: 'Дофаминергический эффект → ↓ пролактина', minSeverity: 'mild' },
     { substanceId: 'p5p', priority: 2, brandName: 'P5P', reason: 'Кофактор L-ДОФА → дофамин', minSeverity: 'mild' },
-    { substanceId: 'cabergoline', priority: 3, brandName: 'Достинекс', reason: 'D2-агонист', minSeverity: 'moderate' },
+    { substanceId: 'cabergoline', priority: 3, brandName: 'Достинекс (Rx — врач, строго по анализам)', reason: 'D2-агонист (подтверждённый высокий пролактин)', minSeverity: 'moderate' },
   ]},
   { marker: 'HSCRP', entries: [
     { substanceId: 'curcumin_sup', priority: 1, brandName: 'Куркумин', reason: 'NF-κB → ↓ hs-СРБ', minSeverity: 'mild' },
-    { substanceId: 'omega3', priority: 2, brandName: 'Омега-3', reason: '↓ IL-6, TNF-α → ↓ СРБ', minSeverity: 'moderate' },
-    { substanceId: 'ashwagandha', priority: 3, brandName: 'Ашваганда', reason: '↓ CRP на 30%', minSeverity: 'moderate' },
+    { substanceId: 'astaxanthin', priority: 2, brandName: 'Астаксантин 12 мг', reason: '↓ окислительного стресса и сосудистого воспаления', minSeverity: 'mild' },
+    { substanceId: 'berberine', priority: 3, brandName: 'Берберин', reason: '↓ провоспалительных цитокинов', minSeverity: 'moderate' },
   ]},
   { marker: 'T3_FREE', entries: [
     { substanceId: 'selenium_sup', priority: 1, brandName: 'Селен', reason: 'Кофактор дейодиназы D1/D2 → T4→T3', minSeverity: 'moderate' },
@@ -1029,12 +925,15 @@ const MARKER_ALIASES: Record<string, string> = {
   'INS': 'INS',
   'HOMAIR': 'HOMAIR',
   'HGB': 'HGB',
-  'Fibrinogen': 'FIBRINOGEN',
-  'Bilirubin': 'BIL',
-  'Bilirubin total': 'BIL',
+  'Fibrinogen': 'Fibrinogen',
+  'FIBRINOGEN': 'Fibrinogen',
+  'Bilirubin': 'Bilirubin',
+  'Bilirubin total': 'Bilirubin',
   'Hemoglobin': 'HGB',
-  'Triglycerides': 'TG',
-  'TriG': 'TG',
+  'HEMOGLOBIN': 'HGB',
+  'Triglycerides': 'Triglycerides',
+  'TriG': 'Triglycerides',
+  'TG': 'Triglycerides',
   'TP': 'TOTAL_PROTEIN',
   'NA': 'SODIUM',
   'K': 'POTASSIUM',
@@ -1043,10 +942,11 @@ const MARKER_ALIASES: Record<string, string> = {
   'MG': 'MAGNESIUM',
   'INHB': 'INHIBIN_B',
   'AMH_conf': 'AMH',
-  'Progesterone': 'PROGESTERONE',
+  'Progesterone': 'PROG',
   'Estradiol sens': 'ESTRADIOL_SENS',
   'Troponin': 'TROPONIN',
-  'BIL': 'BIL',
+  'BIL': 'Bilirubin',
+  'UREA': 'Urea',
   'DBIL': 'DIRECT_BIL',
   'HOMA': 'HOMAIR',
   'A/G ratio': 'A_G_RATIO',
@@ -1178,17 +1078,24 @@ export function getAllPrioritySubstanceIds(): string[] {
  * Определить степень отклонения маркёра по значению и норме.
  */
 export function deriveSeverity(value: number, defaultValue: number, higherIsWorse: boolean): SeverityLevel {
+  return deriveSeverityOrNull(value, defaultValue, higherIsWorse) ?? 'mild';
+}
+
+/**
+ * Определяет степень отклонения маркёра или `null`, если значение в норме.
+ */
+export function deriveSeverityOrNull(value: number, defaultValue: number, higherIsWorse: boolean): SeverityLevel | null {
   if (higherIsWorse) {
+    if (value <= defaultValue) return null;
     const ratio = value / defaultValue;
     if (ratio >= 3.0) return 'severe';
     if (ratio >= 2.0) return 'moderate';
-    if (ratio >= 1.2) return 'mild';
     return 'mild';
   } else {
+    if (value >= defaultValue) return null;
     const ratio = defaultValue / Math.max(value, 0.01);
     if (ratio >= 3.0) return 'severe';
     if (ratio >= 2.0) return 'moderate';
-    if (ratio >= 1.2) return 'mild';
     return 'mild';
   }
 }

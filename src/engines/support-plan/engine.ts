@@ -79,8 +79,10 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
     // единица бланка, правило чтения числа). Раньше брался только `fullPanel` и
     // `parseFloat`: пролактин, сданный в середине курса, «не подтверждал» каберголин,
     // а 300 мМЕ/л (14 нг/мл) читались как 300 нг/мл — то есть как «подтверждён».
-    const prlValue = labSliceToValues(currentLabSlice(state.labs), state.profile?.sex)['PROLACTIN'];
-    const hasConfirmedPrl = prlValue !== undefined && prlValue > 25;
+    const isFem = state.profile?.sex === 'female';
+    const prlValue = labValuesForEngine(currentLabSlice(state.labs), state.profile?.sex, state.profile?.age)['PROLACTIN'];
+    const prlGateUln = isFem ? 30 : 25;
+    const hasConfirmedPrl = prlValue !== undefined && prlValue > prlGateUln;
     if (!hasConfirmedPrl && !state.pharma.hasCaber) {
       used.add('cabergoline');
       usedCanon.add(canonId('cabergoline'));
@@ -139,9 +141,11 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
          'fluoxymesterone','halotestin','oxymetholone','anadrol','turinabol',
          'oral_turinabol','methyltestosterone','cheque_drops']
            .some(x => (a.id||'').toLowerCase().includes(x)));
-      // Проход 141: пролактин — из того же чтения, что и gate каберголина выше.
-      if ((hasTren || hasNandrolone || hasBoldenone) && (prlValue === undefined || prlValue <= 25)) {
-        protocolWarnings.push('⚠ КАБЕРГОЛИН НЕ НАЗНАЧЕН: для 19-nor нужен PRL, повторное подтверждение/макропролактин и обязательное назначение врача. Не принимать профилактически.');
+      if ((hasTren || hasNandrolone) && (prlValue === undefined || prlValue <= prlGateUln)) {
+        protocolWarnings.push('⚠ КАБЕРГОЛИН НЕ НАЗНАЧЕН: для 19-nor нужен подтверждённый высокий PRL (исключить макропролактин) и обязательное назначение врача. Не принимать профилактически.');
+      }
+      if (hasBoldenone) {
+        protocolWarnings.push('⚠ БОЛДЕНОН: снижает эстрадиол (E2) через метаболиты — НЕ применять ИА без подтверждённого ↑E2 и контролировать E2 каждые 3–4 нед.');
       }
 
       // База активного курса: всегда присутствует в расчёте риска.
@@ -150,24 +154,22 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
         if (!isUsed(foundationId)) { substances.push(foundationId); markUsed(foundationId); }
       }
 
-      // hCG при любом AAS
-      if (!state.pharma.hasHCG && !isUsed('hcg')) {
+      // hCG при любом AAS (только мужчинам)
+      if (!isFem && !state.pharma.hasHCG && !isUsed('hcg')) {
         substances.push('hcg'); markUsed('hcg');
         phaseAssignedDrugs.push({
           id: 'hcg',
-          reason: 'ХГЧ 500 МЕ 2р/нед, схема 3/1 (3 нед приём, 1 нед отдых). Имитирует ЛГ → поддержание клеток Лейдига, профилактика атрофии яичек на фоне экзогенного тестостерона.',
+          reason: 'ХГЧ 500 МЕ 2р/нед (Rx — врач). Имитирует ЛГ → поддержание клеток Лейдига, профилактика атрофии яичек.',
           trigger: 'AAS в курсе + отсутствует в плане (hasHCG=false)',
           category: 'hcg',
         });
       }
 
-      // Кардио-контур высокой PED-нагрузки: минимальный старт с обязательным
-      // контролем АД/ЧСС. Safety/contraindications остаются отдельным слоем.
-      if (totalAasDose >= 500 || hasTren || hasNandrolone || hasBoldenone) {
-        if (!isUsed('tadalafil')) { substances.push('tadalafil'); markUsed('tadalafil'); }
-        if (!isUsed('telmisartan')) { substances.push('telmisartan'); markUsed('telmisartan'); }
-        if (!isUsed('nebivolol')) { substances.push('nebivolol'); markUsed('nebivolol'); }
-      }
+      // Кардио-контур высокой PED-нагрузки: Rx только по показаниям АД/ЧСС/липидов, без слепого автоназначения
+      const hasElevatedBpStage = state.cardio?.bpStage === 'hypertension1' || state.cardio?.bpStage === 'hypertension2' || state.cardio?.bpStage === 'prehypertension';
+      const hasHighHrStage = (state.cardio?.heartRate ?? 0) >= 85;
+      if (hasElevatedBpStage && !isUsed('telmisartan')) { substances.push('telmisartan'); markUsed('telmisartan'); }
+      if (hasHighHrStage && hasElevatedBpStage && !isUsed('nebivolol')) { substances.push('nebivolol'); markUsed('nebivolol'); }
 
       if (highHematologicLoad) {
         for (const id of ['nattokinase', 'serrapeptase', 'bromelain']) {
@@ -182,13 +184,14 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
         if (!isUsed(id)) { substances.push(id); markUsed(id); }
       }
 
-      // Антиароматаза при тестостероне/метилтестостероне
-      if (hasTest && !state.pharma.hasAI && !isUsed('anastrozole') && !isUsed('tamoxifen')) {
+      // Антиароматаза только при подтверждённом высоком E2 (не на Болденоне вслепую и не женщинам)
+      const e2LegacyVal = labValuesForEngine(currentLabSlice(state.labs), state.profile?.sex, state.profile?.age)['ESTRADIOL'];
+      if (!isFem && hasTest && !hasBoldenone && e2LegacyVal !== undefined && e2LegacyVal > 45 && !state.pharma.hasAI && !isUsed('anastrozole') && !isUsed('tamoxifen')) {
         substances.push('anastrozole'); markUsed('anastrozole');
         phaseAssignedDrugs.push({
           id: 'anastrozole',
-          reason: 'Анастрозол 0.5 мг 2р/нед (титровать по E2). Тестостерон ароматизируется в эстрадиол → контроль E2 (♂ цель 20-40 pg/mL; ♀ — по фазе) для профилактики гинекомастии и задержки воды.',
-          trigger: 'Тестостеронсодержащий AAS в курсе + нет AI/SERM',
+          reason: 'Анастрозол 0.25-0.5 мг 2р/нед (Rx — врач, строго по E2). Контроль E2 20-40 pg/mL (ниже 15 не давить).',
+          trigger: `Подтверждённый E2 ${e2LegacyVal} pg/mL`,
           category: 'ai',
         });
       }
@@ -682,7 +685,7 @@ export function calculateSupportTZ(state: CalculatorState): CalculatorResult {
       try {
         const timelineInput: TzSpecInput = {
           ...tzInputFinal,
-          supportSubstances: substances,
+          supportSubstances: [...substances, ...procedureIds],
         };
         const tlRaw = calculateTzSpecRiskTimeline(timelineInput);
         timelineData = tlRaw.map(t => ({
@@ -1182,6 +1185,7 @@ export function hydrateState(): Partial<CalculatorState> {
           .filter(([_, v]: [string, any]) => v && typeof v === 'object' && v.score > 0)
           .map(([k]) => k);
         if (activeSymptoms.length > 0) {
+          result.symptoms = activeSymptoms;
           (result as any).symptomsList = activeSymptoms;
         }
       }
@@ -1253,7 +1257,21 @@ export function hydrateState(): Partial<CalculatorState> {
     if (raw) {
       const c = JSON.parse(raw);
       const aas = Array.isArray(c.substances) ? c.substances.filter((s: any) => s.isAAS).map((s: any) => ({ id: s.id || s.substanceId || '', doseMgWeek: s.doseMgWeek || s.dose || 0, weeks: s.weeks || s.durationWeeks || 0 })) : [];
-      result.pharma = { phase: c.phase || 'course', aas, hasGH: !!c.ghPeptides, hasIGF: !!c.igf1, hasInsulin: !!c.insulin, hasHCG: !!c.hcg, hasAI: !!c.ai, hasCaber: !!c.caber, hasSERM: !!c.serm, hasSARMs: !!c.sarm, hasMGF: false, hasGLP1: false };
+      result.pharma = {
+        ...(result.pharma || {}),
+        phase: c.phase || result.pharma?.phase || 'course',
+        aas: aas.length > 0 ? aas : (result.pharma?.aas || []),
+        hasGH: !!c.ghPeptides || !!result.pharma?.hasGH,
+        hasIGF: !!c.igf1 || !!result.pharma?.hasIGF,
+        hasInsulin: !!c.insulin || !!result.pharma?.hasInsulin,
+        hasHCG: !!c.hcg || !!result.pharma?.hasHCG,
+        hasAI: !!c.ai || !!result.pharma?.hasAI,
+        hasCaber: !!c.caber || !!result.pharma?.hasCaber,
+        hasSERM: !!c.serm || !!result.pharma?.hasSERM,
+        hasSARMs: !!c.sarm || !!result.pharma?.hasSARMs,
+        hasMGF: result.pharma?.hasMGF ?? false,
+        hasGLP1: result.pharma?.hasGLP1 ?? false,
+      } as any;
     }
   } catch {}
   if (!result.labs) {
@@ -1281,21 +1299,24 @@ export function hydrateState(): Partial<CalculatorState> {
         const v = labFieldNumber(pv[key]);
         return v === undefined ? null : v;
       };
-      const alt = getV('panelBiochem', 'ALT');
-      const ast = getV('panelBiochem', 'AST');
-      const ggt = getV('panelBiochem', 'GGT');
-      const bilirubin = getV('panelBiochem', 'Bilirubin');
-      const creatinine = getV('panelBiochem', 'Creatinine');
-      const ldl = getV('panelLipid', 'LDL');
-      const hdl = getV('panelLipid', 'HDL');
-      const tg = getV('panelLipid', 'Triglycerides');
-      const hct = getV('panelHematology', 'HCT');
-
-      // Проход 98: клинические флаги ниже считаются от норм ПОЛА, а не от литералов
-      // 40/55/110/52. Раньше женщина с АЛТ 35, ГГТ 40 или креатинином 100 получала
-      // «none» по мужской границе, хотя её ВГН — 31/31/97, а HCT-флаг жил на
-      // четвёртой копии ряда (52/56/60), которой нет ни в одном источнике.
       const sexKey: 'male' | 'female' = result.profile?.sex === 'female' ? 'female' : 'male';
+      const normLabs = labValuesForEngine(labSlice, sexKey, result.profile?.age);
+      const getStd = (panel: string, key: string, ...canonKeys: string[]): number | null => {
+        for (const ck of canonKeys) {
+          if (typeof normLabs[ck] === 'number' && !isNaN(normLabs[ck])) return normLabs[ck];
+        }
+        return getV(panel, key);
+      };
+      const alt = getStd('panelBiochem', 'ALT', 'ALT');
+      const ast = getStd('panelBiochem', 'AST', 'AST');
+      const ggt = getStd('panelBiochem', 'GGT', 'GGT');
+      const bilirubin = getStd('panelBiochem', 'Bilirubin', 'BIL', 'BILIRUBIN');
+      const creatinine = getStd('panelBiochem', 'Creatinine', 'CREATININE');
+      const ldl = getStd('panelLipid', 'LDL', 'LDL');
+      const hdl = getStd('panelLipid', 'HDL', 'HDL');
+      const tg = getStd('panelLipid', 'Triglycerides', 'TRIGLYCERIDES', 'TG');
+      const rawHct = getStd('panelHematology', 'HCT', 'HCT', 'HEMATOCRIT');
+      const hct = rawHct !== null && rawHct > 0 && rawHct < 1 ? rawHct * 100 : rawHct;
       const lftUln = LFT_ULN.ALT[sexKey];
       const lftReduce = LFT_STAGE_ULN.reduce[sexKey];
       const lftStopOral = LFT_STAGE_ULN.stopOral[sexKey];

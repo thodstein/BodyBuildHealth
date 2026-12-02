@@ -80,12 +80,14 @@ export function findSupportDbPairs(ids: string[]): SupportDbPair[] {
     if (aId === bId) continue;
     const sorted = [a, b].sort();
     const key = sorted.join('|');
+    const sortedAId = canonId(sorted[0].replace(/^PHARMA_/, ''));
+    const sortedBId = canonId(sorted[1].replace(/^PHARMA_/, ''));
     const description = describe(item);
     const candidate: SupportDbPair = {
       a: sorted[0],
       b: sorted[1],
-      aId,
-      bId,
+      aId: sortedAId,
+      bId: sortedBId,
       type: item.type,
       severity: item.severity,
       description,

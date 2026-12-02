@@ -55,6 +55,7 @@ export const SUB_ALIAS: Record<string, string> = {
   pyridoxine: 'vitamin_b6', b6: 'vitamin_b6',
   cobalamin: 'vitamin_b12', b12: 'vitamin_b12',
   ascorbic_acid: 'vitamin_c', vit_c: 'vitamin_c',
+  b_complex: 'vitamin_b_complex',
   alpha_lipoic_acid: 'alpha_lipoic', ala: 'alpha_lipoic',
   n_acetyl_cysteine: 'nac', nac_sup: 'nac',
   silymarin: 'milk_thistle', silybin: 'milk_thistle',

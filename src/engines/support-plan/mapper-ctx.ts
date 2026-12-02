@@ -112,28 +112,31 @@ export function buildMapperCtx(
     : state.pharma.phase === 'fertility' ? 'fertility'
     : (state.pharma.phase === 'base' || state.pharma.phase === 'trt') ? 'trt'
     : 'course') as PhaseKey;
+  const hasAnyPed = state.pharma.aas.length > 0 || state.pharma.hasGH || state.pharma.hasIGF || state.pharma.hasInsulin || state.pharma.hasSARMs || (state.pharma.clenMcg || 0) > 0 || (state.pharma.t3Mcg || 0) > 0;
   const phaseCtx: PhaseContext = {
     usingAAS: state.pharma.aas.length > 0,
     usingBridgeAAS: state.pharma.aas.length > 0 && state.pharma.phase === 'bridge',
-    explicitPhase: phaseKey,
+    explicitPhase: (phaseKey === 'course' && !hasAnyPed) ? undefined : phaseKey,
     onPCTDrug: state.pharma.phase === 'pct',
     inFertilityProgram: state.pharma.phase === 'fertility',
+    usingTRT: phaseKey === 'trt',
   };
   // Пол нужен и чтению анализов (женский E2 без единицы читается как пг/мл), и
   // PED-риску. Профиль без пола идёт мужским путём — как во всей модели.
   const sex: 'male' | 'female' = state.profile?.sex === 'female' ? 'female' : 'male';
   // Проход 136: бланк выбирается тем же правилом, что в риск-модели и баннерах
-  // формы (`currentLabSlice`): полный → середина курса → до курса.
-  const labs = labSliceToValues(currentLabSlice(state.labs), sex);
-  // Проход 203: СКФ плану поддержки. Креатинин есть, СКФ в бланке нет — считаем
-  // тем же правилом, что риск-модель (`egfrFromCreatinine`): иначе у человека с
-  // креатинином в бланке ренальный риск считается, а триггеры и ступени почки
-  // видят пустую карту. Явная СКФ из бланка главнее расчёта. Нет креатинина —
-  // ключа нет («нет записи» не значит «СКФ в норме»); в интерфейсе поле не подменяется.
-  if (labs['EGFR'] === undefined) {
-    const derivedEgfr = egfrFromCreatinine(labs['CREATININE'], state.profile?.age, sex);
-    if (derivedEgfr !== undefined) labs['EGFR'] = derivedEgfr;
-  }
+  // формы (`currentLabSlice`): полный → середина курса → до курса → после ПКТ.
+  const labs = labValuesForEngine(currentLabSlice(state.labs), sex, state.profile?.age);
+  const parseDoseMgWeek = (a: any): number => {
+    const raw = a.mgPerWeek ?? a.dosePerWeek ?? a.doseMgWeek ?? a.doseValue;
+    if (raw !== undefined && raw !== null && Number.isFinite(Number(raw))) return Number(raw);
+    if (typeof a.dose === 'number' && Number.isFinite(a.dose)) return a.dose;
+    if (typeof a.dose === 'string') {
+      const m = a.dose.match(/\d+(?:[.,]\d+)?/);
+      if (m) return Number(m[0].replace(',', '.')) || 0;
+    }
+    return 0;
+  };
   const pedDoses = (Array.isArray(state.pharma?.aas) ? state.pharma.aas : [])
     .filter((a: any) => a && a.id)
     .map((a: any) => ({
@@ -141,7 +144,7 @@ export function buildMapperCtx(
       // резолвятся только по канону.
       id: resolvePedAlias(a.id),
       pClass: classifyPed(a.id),
-       mgPerWeek: Number(a.mgPerWeek ?? a.dosePerWeek ?? a.doseMgWeek ?? (a.dose ? Number(String(a.dose).replace(/\D/g,''))*7 : 500)) || 0,
+      mgPerWeek: parseDoseMgWeek(a),
       form: (a.form === 'oral' || a.route === 'oral' ? 'oral' : 'inject') as 'oral' | 'inject',
     }));
   const ghIU = state.pharma.ghIU || 0;
@@ -163,7 +166,7 @@ export function buildMapperCtx(
     anxietyScore: state.neuro.aggressionScore,
     sleepHours: state.profile.sleepHours,
     stressScore: state.profile.stressLevel,
-    cortisolHigh: false,
+    cortisolHigh: labs['CORTISOL'] !== undefined && labs['CORTISOL'] > 600,
     irritability: state.neuro.aggressionScore > 6,
     jointPainScore: state.oda.jointPain === 'severe' ? 8 : state.oda.jointPain === 'moderate' ? 5 : state.oda.jointPain === 'mild' ? 3 : 0,
     crpLevel: labs['CRP'] || labs['HSCRP'],
@@ -199,6 +202,7 @@ export function buildMapperCtx(
     // прегипертония уезжала в 120 (норма), и правило диуретиков («систола < 120»)
     // видело норму у человека с 135.
     bpSystolic: bpSystolicOfStage(state.cardio?.bpStage),
+    heartRate: state.cardio?.heartRate,
     lipidLdl: labs['LDL'],
     symptoms: symptomsList,
     healthConditions: state.healthConditions || [],

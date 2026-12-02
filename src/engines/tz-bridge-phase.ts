@@ -52,11 +52,11 @@ export const PHASE_PROTOCOL: Record<PhaseKey, PhaseProtocol> = {
     label: 'Мост',
     description: 'Фаза между курсами (мост/крейз). Низкая доза TESTO (TRT-уровень). Риски снижены, но HPTA по-прежнему подавлена.',
     mandatory: ['hepatoprotector', 'cardioprotector', 'vitamin'],
-    suppressed: [], // на мосту можно T-бустеры (soft PCT)
+    suppressed: ['hormonal'], // На мосту ось HPTA подавлена экзогенным T — Т-бустеры неэффективны
     allowBoosters: true,
     doseTier: 0.6,
     coreMechs: ['cv2', 'cv1', 'liv1', 'rep5'],
-    algorithm: 'Мост: 1) гепато- и кардиопротекция (но более лайт, доза ×0.6). 2) опционально адаптогены. 3) T-бустеры допустимы (мягкая поддержка HPTA). 4) контроль липидов и АЛТ/АСТ каждые 6 нед.',
+    algorithm: 'Мост: 1) гепато- и кардиопротекция (но более лайт, доза ×0.6). 2) опционально адаптогены. 3) T-бустеры подавлены (HPTA на экзогенном тестостероне). 4) контроль липидов и АЛТ/АСТ каждые 6 нед.',
   },
   // ─── ПКТ ───
   pct: {
@@ -166,7 +166,7 @@ export function detectPhase(ctx: PhaseContext): PhaseKey {
   // 6. активный курс
   if (ctx.usingAAS) return 'course';
 
-  // 7. fallback
+  // 7. default fallback: course (когда явно указано pct/trt/fertility/bridge — ветки выше уже сработали)
   return 'course';
 }
 
