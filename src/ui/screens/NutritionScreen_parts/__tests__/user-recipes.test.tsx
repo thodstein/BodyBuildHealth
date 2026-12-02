@@ -13,6 +13,8 @@ import {
   deleteUserRecipe,
   readFavoriteRecipeNames,
   readUserRecipes,
+  RecipeStorageError,
+  saveUserRecipe,
   toggleRecipeFavorite,
 } from '../diary/user-recipes';
 import { RecipePickerPanel } from '../diary/RecipePickerPanel';
@@ -23,21 +25,41 @@ const store = () => JSON.parse(localStorage.getItem('he_recipes') || '[]');
 const plannerStore = () => JSON.parse(localStorage.getItem('he_user_recipes') || '[]');
 
 describe('user-recipes: единое хранилище', () => {
-  beforeEach(() => { localStorage.clear(); });
-  afterEach(() => { cleanup(); });
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it('читает рецепты из обеих баз без дублей', () => {
-    localStorage.setItem('he_recipes', JSON.stringify([
-      { id: 'k1', name: 'Кухня-боул', ingredients: ['Рис 100 г'], kcal: 300, protein: 10, fat: 5, carbs: 40 },
-    ]));
-    localStorage.setItem('he_user_recipes', JSON.stringify([
-      { id: 'p1', name: 'План-котлеты', ingredients: ['Курица 200 г'], kcal: 400, protein: 40, fat: 10, carbs: 5, meal: 'dinner' },
-      // Дубль по названию (создан в другой базе) — не должен задвоиться.
-      { id: 'p2', name: 'кухня-боул ', ingredients: [], kcal: 300, protein: 10, fat: 5, carbs: 40 },
-    ]));
+    localStorage.setItem(
+      'he_recipes',
+      JSON.stringify([
+        { id: 'k1', name: 'Кухня-боул', ingredients: ['Рис 100 г'], kcal: 300, protein: 10, fat: 5, carbs: 40 },
+      ]),
+    );
+    localStorage.setItem(
+      'he_user_recipes',
+      JSON.stringify([
+        {
+          id: 'p1',
+          name: 'План-котлеты',
+          ingredients: ['Курица 200 г'],
+          kcal: 400,
+          protein: 40,
+          fat: 10,
+          carbs: 5,
+          meal: 'dinner',
+        },
+        // Дубль по названию (создан в другой базе) — не должен задвоиться.
+        { id: 'p2', name: 'кухня-боул ', ingredients: [], kcal: 300, protein: 10, fat: 5, carbs: 40 },
+      ]),
+    );
 
     const recipes = readUserRecipes();
-    expect(recipes.map(r => r.name).sort()).toEqual(['Кухня-боул', 'План-котлеты']);
+    expect(recipes.map((r) => r.name).sort()).toEqual(['Кухня-боул', 'План-котлеты']);
   });
 
   it('создание пишет рецепт в Кухню и в планировщик', () => {
@@ -45,7 +67,10 @@ describe('user-recipes: единое хранилище', () => {
       name: 'Овсяноблин',
       ingredients: 'Яйца 2 шт\nОвсянка 30 г',
       instructions: 'Смешать и обжарить',
-      kcal: 350, protein: 22, fat: 12, carbs: 30,
+      kcal: 350,
+      protein: 22,
+      fat: 12,
+      carbs: 30,
       meal: 'breakfast',
       tags: 'быстро, высокий белок',
       description: 'Быстрый завтрак без сахара',
@@ -60,7 +85,15 @@ describe('user-recipes: единое хранилище', () => {
     expect(plannerStore().map((r: any) => r.name)).toContain('Овсяноблин');
     // Планировщик ждёт prepTime, а не prepTimeMin.
     expect(plannerStore()[0].prepTime).toBe(10);
-    expect(readUserRecipes().some(r => r.name === 'Овсяноблин')).toBe(true);
+    expect(readUserRecipes().some((r) => r.name === 'Овсяноблин')).toBe(true);
+  });
+
+  it('saveUserRecipe пишет в обе базы и только потом возвращает запись', () => {
+    const created = saveUserRecipe({ name: 'Новый рецепт', kcal: 250 });
+
+    expect(created.name).toBe('Новый рецепт');
+    expect(store().map((r: any) => r.name)).toContain('Новый рецепт');
+    expect(plannerStore().map((r: any) => r.name)).toContain('Новый рецепт');
   });
 
   it('повторное создание с тем же названием не плодит дубли', () => {
@@ -90,20 +123,37 @@ describe('user-recipes: единое хранилище', () => {
     expect(toggleRecipeFavorite(' борщ ')).toBe(false);
     expect(readFavoriteRecipeNames()).toEqual([]);
   });
+
+  it('при квоте saveUserRecipe бросает типизированную ошибку, а не возвращает «сохранено»', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string) => {
+      if (key === 'he_recipes' || key === 'he_user_recipes') {
+        const err: any = new Error('Quota exceeded');
+        err.name = 'QuotaExceededError';
+        throw err;
+      }
+    });
+
+    expect(() => saveUserRecipe({ name: 'Квотный рецепт', kcal: 300 })).toThrow(RecipeStorageError);
+    expect(store()).toEqual([]);
+    expect(plannerStore()).toEqual([]);
+  });
 });
 
 describe('RecipePickerPanel: избранное и создание на месте', () => {
-  beforeEach(() => { localStorage.clear(); });
-  afterEach(() => { cleanup(); });
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    vi.restoreAllMocks();
+  });
 
   it('показывает ⭐ избранное и добавление из него', () => {
     const recipe = RECIPE_DB[0];
     localStorage.setItem('he_recipe_fav', JSON.stringify([recipe.name]));
     const onAdd = vi.fn();
 
-    render(
-      <RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery="" onAdd={onAdd} />,
-    );
+    render(<RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery="" onAdd={onAdd} />);
 
     expect(screen.getByText('⭐ Избранное')).toBeInTheDocument();
     const cards = screen.getAllByRole('button', { name: `Добавить рецепт ${recipe.name} в очередь` });
@@ -117,9 +167,7 @@ describe('RecipePickerPanel: избранное и создание на мес�
   it('«＋ Рецепт» сохраняет рецепт в обе базы и сразу добавляет в приём', () => {
     const onAdd = vi.fn();
 
-    render(
-      <RecipePickerPanel open onClose={() => {}} mealType="Завтрак" initialQuery="Сырники" onAdd={onAdd} />,
-    );
+    render(<RecipePickerPanel open onClose={() => {}} mealType="Завтрак" initialQuery="Сырники" onAdd={onAdd} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Создать свой рецепт' }));
     const dialog = screen.getByRole('dialog', { name: 'Создать рецепт' });
@@ -129,7 +177,9 @@ describe('RecipePickerPanel: избранное и создание на мес�
     fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: граммы'), { target: { value: '200' } });
     fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: ккал'), { target: { value: '240' } });
     fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: белки'), { target: { value: '34' } });
-    fireEvent.change(within(dialog).getByLabelText('Описание рецепта'), { target: { value: 'Полезный завтрак после тренировки' } });
+    fireEvent.change(within(dialog).getByLabelText('Описание рецепта'), {
+      target: { value: 'Полезный завтрак после тренировки' },
+    });
     fireEvent.change(within(dialog).getByLabelText('Ккал'), { target: { value: '320' } });
     fireEvent.change(within(dialog).getByLabelText('Белки'), { target: { value: '28' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить рецепт' }));
@@ -149,15 +199,15 @@ describe('RecipePickerPanel: избранное и создание на мес�
   it('КБЖУ ингредиента вводится руками и уходит в рецепт и в дневник', () => {
     const onAdd = vi.fn();
 
-    render(
-      <RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery="Крем" onAdd={onAdd} />,
-    );
+    render(<RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery="Крем" onAdd={onAdd} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Создать свой рецепт' }));
     const dialog = screen.getByRole('dialog', { name: 'Создать рецепт' });
 
     fireEvent.change(within(dialog).getByLabelText('Название рецепта'), { target: { value: 'Крем-десерт' } });
-    fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: название'), { target: { value: 'Протеиновый крем XXL' } });
+    fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: название'), {
+      target: { value: 'Протеиновый крем XXL' },
+    });
     fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: граммы'), { target: { value: '30' } });
     fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: ккал'), { target: { value: '120' } });
     fireEvent.change(within(dialog).getByLabelText('Ингредиент 1: белки'), { target: { value: '21' } });
@@ -199,9 +249,7 @@ describe('RecipePickerPanel: избранное и создание на мес�
   it('не сохраняет рецепт без названия или калорийности', () => {
     const onAdd = vi.fn();
 
-    render(
-      <RecipePickerPanel open onClose={() => {}} mealType="Обед" onAdd={onAdd} />,
-    );
+    render(<RecipePickerPanel open onClose={() => {}} mealType="Обед" onAdd={onAdd} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Создать свой рецепт' }));
     const dialog = screen.getByRole('dialog', { name: 'Создать рецепт' });
@@ -212,12 +260,43 @@ describe('RecipePickerPanel: избранное и создание на мес�
     expect(onAdd).not.toHaveBeenCalled();
   });
 
+  it('при квоте не закрывает форму, не зовёт onSaved и показывает ошибку вместо успеха', () => {
+    const onAdd = vi.fn();
+
+    render(<RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery="Квота" onAdd={onAdd} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Создать свой рецепт' }));
+    const dialog = screen.getByRole('dialog', { name: 'Создать рецепт' });
+    fireEvent.change(within(dialog).getByLabelText('Название рецепта'), {
+      target: { value: 'Рецепт в переполненный диск' },
+    });
+    fireEvent.change(within(dialog).getByLabelText('Ккал'), { target: { value: '420' } });
+
+    vi.spyOn(localStorage, 'setItem').mockImplementation((key: string) => {
+      if (key === 'he_recipes' || key === 'he_user_recipes') {
+        const err: any = new Error('Quota exceeded');
+        err.name = 'QuotaExceededError';
+        throw err;
+      }
+    });
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Сохранить рецепт' }));
+
+    // Форма жива, введённое название не потеряно, успешного onSaved нет.
+    const stillOpen = screen.getByRole('dialog', { name: 'Создать рецепт' });
+    expect((within(stillOpen).getByLabelText('Название рецепта') as HTMLInputElement).value).toBe(
+      'Рецепт в переполненный диск',
+    );
+    expect(within(stillOpen).getByRole('alert').textContent).toMatch(/хранилище переполнено/i);
+    expect(onAdd).not.toHaveBeenCalled();
+    expect(store()).toEqual([]);
+    expect(plannerStore()).toEqual([]);
+  });
+
   it('звёздочка на карточке отправляет рецепт в избранное', () => {
     const recipe = RECIPE_DB[0];
 
-    render(
-      <RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery={recipe.name} onAdd={() => {}} />,
-    );
+    render(<RecipePickerPanel open onClose={() => {}} mealType="Обед" initialQuery={recipe.name} onAdd={() => {}} />);
 
     fireEvent.click(screen.getAllByRole('button', { name: `В избранное: ${recipe.name}` })[0]);
 
@@ -227,8 +306,12 @@ describe('RecipePickerPanel: избранное и создание на мес�
 });
 
 describe('Кухня: звёздочка, фильтр избранного и создание рецепта', () => {
-  beforeEach(() => { localStorage.clear(); });
-  afterEach(() => { cleanup(); });
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+  });
 
   it('⭐ на карточке пишет в общий ключ избранного', () => {
     render(<RecipesTabModern />);
@@ -251,7 +334,7 @@ describe('Кухня: звёздочка, фильтр избранного и �
     const name = (stars[0].getAttribute('aria-label') || '').replace('В избранное: ', '');
     fireEvent.click(stars[0]);
 
-    const sameName = RECIPE_DB.filter(r => r.name === name).length;
+    const sameName = RECIPE_DB.filter((r) => r.name === name).length;
     fireEvent.click(screen.getByRole('button', { name: /⭐ Избранное/ }));
 
     expect(screen.getByText(`${sameName} рецептов`)).toBeInTheDocument();
@@ -316,16 +399,18 @@ describe('Кухня: звёздочка, фильтр избранного и �
 });
 
 describe('RecipePickerPanel: без дублей между секциями', () => {
-  beforeEach(() => { localStorage.clear(); });
-  afterEach(() => { cleanup(); });
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+  });
 
   it('избранный свой рецепт показывается один раз — в ⭐ Избранное', () => {
     createUserRecipe({ name: 'Мой боул', ingredients: 'Курица 200 г\nРис 100 г', kcal: 650 });
     toggleRecipeFavorite('Мой боул');
 
-    render(
-      <RecipePickerPanel open onClose={() => {}} mealType="Обед" onAdd={() => {}} />,
-    );
+    render(<RecipePickerPanel open onClose={() => {}} mealType="Обед" onAdd={() => {}} />);
 
     expect(screen.getByText('⭐ Избранное')).toBeInTheDocument();
     const cards = screen.getAllByRole('button', { name: 'Добавить рецепт Мой боул в очередь' });

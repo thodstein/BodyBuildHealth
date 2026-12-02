@@ -7,7 +7,7 @@
  * граница (камера и OCR), парсер и хранилище — настоящие, поэтому тест ловит
  * и зависание загрузки, и потерю результата после распознавания.
  */
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook, waitFor } from '@testing-library/react';
 
 const LABEL_TEXT = [
@@ -81,6 +81,10 @@ beforeEach(() => {
   });
 });
 
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 function setup() {
   const toast = vi.fn();
   const queued: unknown[] = [];
@@ -134,6 +138,31 @@ describe('useLabelScan: камера → OCR → своя база', () => {
     });
     expect(saved[0].labelText).toContain('Белки, г');
     expect(toast).toHaveBeenCalledWith(expect.stringContaining('сохранён в базу'));
+    expect(queued).toHaveLength(0);
+  });
+
+  it('квота: продукт не сохранён — ошибка вместо «сохранён в базу», черновик остаётся', async () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      const err: any = new Error('Quota exceeded');
+      err.name = 'QuotaExceededError';
+      throw err;
+    });
+    const { result, toast, queued } = setup();
+
+    await act(async () => {
+      result.current.handleLabelCamera();
+    });
+    await waitFor(() => expect(result.current.labelDraft).not.toBeNull());
+
+    expect(result.current.labelDraft).toMatchObject({ name: 'Сыр Моцарелла', savedToBase: false });
+    expect(loadCustomFoods()).toHaveLength(0);
+    expect(toast).toHaveBeenCalledWith(expect.stringContaining('Не сохранилось'));
+    expect(toast).not.toHaveBeenCalledWith(expect.stringContaining('сохранён в базу'));
+
+    // «В очередь» тоже не врёт: без записи продукт в очередь не уходит.
+    await act(async () => {
+      result.current.handleLabelAddToDiary();
+    });
     expect(queued).toHaveLength(0);
   });
 

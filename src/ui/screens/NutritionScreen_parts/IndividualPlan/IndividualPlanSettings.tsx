@@ -137,6 +137,7 @@ import { PLANNER_BOUNDS, validatePlannerInputs } from './planner-input-validatio
 import { autoCyclePhase, getCycleLog, saveCyclePeriod, clearCycleLog, CYCLE_PHASE_RU } from './planner-cycle-calendar';
 import { computeEnergyAvailability } from './planner-female-cycle';
 import { checkTargetsConsistency, PLANNER_CONVERGENCE_PCT } from './day-target-corrector';
+import { MANUAL_GOAL_FLOORS } from './planner-day-limits';
 import { getRecipes, type Recipe } from '../../../../engines/nutrition-periodization.engine';
 import { CardioKcalNote } from './CardioKcalNote';
 import { ruAdjCount, RU_ADJ_TRAINING, RU_DAYS } from '../../../../engines/ru-plural';
@@ -1111,13 +1112,18 @@ export const IndividualPlanSettings: React.FC = () => {
                 lineHeight: 1.45,
               }}
             >
-              🎯 План будет собран на: <b style={{ color: '#00e68a' }}>{Math.round(effectiveKcal)} ккал</b> ·{' '}
-              <b style={{ color: '#3b82f6' }}>Б {Math.round(effectiveP)}</b> ·{' '}
-              <b style={{ color: '#f59e0b' }}>Ж {Math.round(effectiveF)}</b> ·{' '}
-              <b style={{ color: '#f97316' }}>У {Math.round(effectiveC)}</b>
+              🎯 План будет собран на:{' '}
+              <b style={{ color: '#00e68a' }}>{Math.max(MANUAL_GOAL_FLOORS.kcal, Math.round(effectiveKcal))} ккал</b> ·{' '}
+              <b style={{ color: '#3b82f6' }}>Б {Math.max(MANUAL_GOAL_FLOORS.protein, Math.round(effectiveP))}</b> ·{' '}
+              <b style={{ color: '#f59e0b' }}>Ж {Math.max(MANUAL_GOAL_FLOORS.fat, Math.round(effectiveF))}</b> ·{' '}
+              <b style={{ color: '#f97316' }}>У {Math.max(MANUAL_GOAL_FLOORS.carbs, Math.round(effectiveC))}</b>
               {(() => {
-                const aw = Math.round(effectiveP * 4 + effectiveF * 9 + effectiveC * 4);
-                const dev = effectiveKcal > 0 ? (Math.abs(aw - effectiveKcal) / effectiveKcal) * 100 : 0;
+                const eK = Math.max(MANUAL_GOAL_FLOORS.kcal, Math.round(effectiveKcal));
+                const eP = Math.max(MANUAL_GOAL_FLOORS.protein, Math.round(effectiveP));
+                const eF = Math.max(MANUAL_GOAL_FLOORS.fat, Math.round(effectiveF));
+                const eC = Math.max(MANUAL_GOAL_FLOORS.carbs, Math.round(effectiveC));
+                const aw = Math.round(eP * 4 + eF * 9 + eC * 4);
+                const dev = eK > 0 ? (Math.abs(aw - eK) / eK) * 100 : 0;
                 const ok = dev <= PLANNER_CONVERGENCE_PCT;
                 return (
                   <span style={{ marginLeft: 6, fontWeight: 800, color: ok ? '#86efac' : '#fbbf24' }}>
@@ -4083,17 +4089,27 @@ export const IndividualPlanSettings: React.FC = () => {
             // (1200 ккал / 80 Б / 30 Ж / 50 У). Показываем ТЕ ЖЕ числа, что будут собраны,
             // и честно помечаем поднятие — иначе ввёл 950, а в тарелке 1200 без объяснения.
             const _ceil = (v: number, min: number) => (v > 0 && v < min ? min : v);
-            const _tKcalFloored = _ceil(Number(tKcal) || 0, 1200);
-            const _kcalClamped = Number(tKcal) > 0 && Number(tKcal) < 1200;
+            const _tKcalFloored = _ceil(Number(tKcal) || 0, MANUAL_GOAL_FLOORS.kcal);
+            const _kcalClamped = Number(tKcal) > 0 && Number(tKcal) < MANUAL_GOAL_FLOORS.kcal;
             const tP = kbjuMode !== 'manual' ? effectiveP : (manualP ?? effectiveP);
             const tF = kbjuMode !== 'manual' ? effectiveF : (manualF ?? effectiveF);
             const tC = kbjuMode !== 'manual' ? effectiveC : (manualC ?? effectiveC);
+            // FIX (аудит PLN-04): движок поднимает и Б/Ж/У, не только ккал — плитки обязаны
+            // показывать те же полы, иначе «ввёл 40 Б» при плане на 80 Б.
+            const _tPFloored = _ceil(Number(tP) || 0, MANUAL_GOAL_FLOORS.protein);
+            const _tFFloored = _ceil(Number(tF) || 0, MANUAL_GOAL_FLOORS.fat);
+            const _tCFloored = _ceil(Number(tC) || 0, MANUAL_GOAL_FLOORS.carbs);
+            const _floorsRaised =
+              _tKcalFloored !== Number(tKcal) ||
+              _tPFloored !== Number(tP) ||
+              _tFFloored !== Number(tF) ||
+              _tCFloored !== Number(tC);
             const items = [
               // FIX button-audit: показываем то число, которое реально соберёт движок (пол 1200 ккал).
               { label: 'Калории', target: _tKcalFloored, unit: 'ккал', color: '#00e68a' },
-              { label: 'Белки', target: tP, unit: 'г', color: '#3b82f6' },
-              { label: 'Жиры', target: tF, unit: 'г', color: '#f59e0b' },
-              { label: 'Углеводы', target: tC, unit: 'г', color: '#f97316' },
+              { label: 'Белки', target: _tPFloored, unit: 'г', color: '#3b82f6' },
+              { label: 'Жиры', target: _tFFloored, unit: 'г', color: '#f59e0b' },
+              { label: 'Углеводы', target: _tCFloored, unit: 'г', color: '#f97316' },
             ];
             return (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -4149,6 +4165,25 @@ export const IndividualPlanSettings: React.FC = () => {
                     </div>
                   </div>
                 ))}
+                {/* FIX (аудит PLN-04): явно называем полы, если движок поднял цель. */}
+                {_floorsRaised && (
+                  <div
+                    data-kbju-floors="1"
+                    style={{
+                      fontSize: 9,
+                      color: '#fbbf24',
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      background: 'rgba(251,191,36,0.06)',
+                      border: '1px solid rgba(251,191,36,0.18)',
+                      lineHeight: 1.45,
+                    }}
+                  >
+                    ⚖️ Движок поднимает до физиологических минимумов: ≥{MANUAL_GOAL_FLOORS.kcal} ккал · ≥
+                    {MANUAL_GOAL_FLOORS.protein} Б · ≥{MANUAL_GOAL_FLOORS.fat} Ж · ≥{MANUAL_GOAL_FLOORS.carbs} У — план
+                    собирается по этим числам.
+                  </div>
+                )}
                 {/* FIX button-audit: «Снять потолок» был только в minimal-режиме, а здесь
                   стояла ссылка на несуществующий контрол — после снятия флаг
                   he_planner_cap_override персистился и вернуть потолок было нечем.
@@ -4818,7 +4853,7 @@ export const IndividualPlanSettings: React.FC = () => {
           )}
           {/* FIX button-audit: без графика работы isWorkDay=true для ВСЕХ дней, поэтому
               ограничение «Еда на работе» утекало на выходные — блок доступен только с графиком. */}
-          {(true) ? (
+          {true ? (
             <div style={{ marginTop: 8 }}>
               <label style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 3, display: 'block' }}>
                 Еда на работе
@@ -4845,14 +4880,16 @@ export const IndividualPlanSettings: React.FC = () => {
               )}
               {!workScheduleEnabled && (
                 <div style={{ fontSize: 9, color: '#f59e0b', marginTop: 3, lineHeight: 1.4 }}>
-                  ⚠ Без графика работы ограничение действует на ВСЕ дни, включая выходные. Включите график выше,
-                  чтобы сузить до рабочих часов.
+                  ⚠ Без графика работы ограничение действует на ВСЕ дни, включая выходные. Включите график выше, чтобы
+                  сузить до рабочих часов.
                 </div>
               )}
-              {workFood === 'portable' && (<div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.35 }}>
-                «Только порошок/хлопья/протеин» — в рабочие часы только портативная еда (протеин, хлопья, орехи, фрукты,
-                хлеб, йогурт). Первые блюда, каши и жареное исключаются.
-              </div>)}
+              {workFood === 'portable' && (
+                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.35 }}>
+                  «Только порошок/хлопья/протеин» — в рабочие часы только портативная еда (протеин, хлопья, орехи,
+                  фрукты, хлеб, йогурт). Первые блюда, каши и жареное исключаются.
+                </div>
+              )}
             </div>
           ) : (
             <div style={{ marginTop: 8, fontSize: 9, color: 'rgba(255,255,255,0.6)', lineHeight: 1.45 }}>

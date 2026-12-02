@@ -44,6 +44,7 @@ import {
 import { writeMealsToPlanDay, shouldMirrorToDayPlan, mergePlanDayIntoDiary } from './planner-plan-write';
 import { buildDayTargets } from './planner-day-targets';
 import { validatePlannerInputs } from './planner-input-validation';
+import { MANUAL_GOAL_FLOORS } from './planner-day-limits';
 import { awakeHoursFromTimes, planMealStructure } from './planner-meal-count';
 import { isWorkDayForIndex } from './planner-work';
 import { readWeightMode, writeWeightMode } from './planner-weight-mode';
@@ -87,6 +88,7 @@ import {
   clearReplaceHistory,
   expandRecipePreferred,
   matchesCategoryPref,
+  filterByIntolerance,
   type CategoryPref,
   type Intolerances,
   type TasteProfile,
@@ -6285,10 +6287,10 @@ export const IndividualPlanProvider: React.FC<{
             }
             return set;
           })();
-          const baseGoalKcal = Math.max(1200, _ovKcal ?? (effectiveKcal || weight * 30 || 2500));
-          const baseGoalP = Math.max(80, _ovP ?? (effectiveP || weight * 2 || 160));
-          const baseGoalF = Math.max(30, _ovF ?? (effectiveF || weight * 0.8 || 70));
-          const baseGoalC = Math.max(50, _ovC ?? (effectiveC || weight * 3.5 || 300));
+          const baseGoalKcal = Math.max(MANUAL_GOAL_FLOORS.kcal, _ovKcal ?? (effectiveKcal || weight * 30 || 2500));
+          const baseGoalP = Math.max(MANUAL_GOAL_FLOORS.protein, _ovP ?? (effectiveP || weight * 2 || 160));
+          const baseGoalF = Math.max(MANUAL_GOAL_FLOORS.fat, _ovF ?? (effectiveF || weight * 0.8 || 70));
+          const baseGoalC = Math.max(MANUAL_GOAL_FLOORS.carbs, _ovC ?? (effectiveC || weight * 3.5 || 300));
           // FIX button-audit: движок поднимает цели до физиологических минимумов (1200 ккал /
           // 80 Б / 30 Ж / 50 У), а плитки показывают введённые числа — пользователь видел одно,
           // готовилось другое. Теперь расхождение явно названо в заметках дня.
@@ -7567,7 +7569,8 @@ export const IndividualPlanProvider: React.FC<{
             hasPharma,
             // FIX button-audit: Na — одна цель дня (уважает оверрайд пик-недели), K/Mg справочно.
             electrolytes: {
-              sodiumMg: sodiumTargetMg(),
+              // FIX (аудит DATA-05): та же цель Na, что у покрытия/движка (тренировочный день).
+              sodiumMg: sodiumTargetMg(undefined, { weightKg: weight, isTrainingDay: isTrainDay(0) }),
               potassiumMg: 3500,
               magnesiumMg: 400,
               note: 'Na — цель дня; K/Mg справочно',
@@ -7782,6 +7785,25 @@ export const IndividualPlanProvider: React.FC<{
       : { kcal: effectiveKcal, p: effectiveP, f: effectiveF, c: effectiveC };
     if (!targets.kcal && !targets.p) return;
     saveUndo();
+    // FIX (аудит PLN-05): корректор получает ТОТ ЖЕ набор ограничений, что и генерация:
+    // health-исключения, авто-исключения органов, категории, аллергены/диеты, интолерантности.
+    // Раньше он знал только excludedFoods+allergens и мог вернуть молоко/рыбу/высокий FODMAP.
+    const _corrExcluded = new Set<string>(excludedFoods || []);
+    (healthIssues || []).forEach((hid) => {
+      const issue = HEALTH_ISSUES.find((h) => h.id === hid);
+      issue?.foodIds?.forEach((fid) => {
+        if (FOOD_DB.some((f) => f.id === fid)) _corrExcluded.add(fid);
+      });
+    });
+    getAutoExcludedFoodIds(FOOD_DB, healthIssues || []).forEach((fid) => _corrExcluded.add(fid));
+    for (const f of FOOD_DB) {
+      if ((excludedCategories || []).includes(String(f.category || ''))) _corrExcluded.add(f.id);
+    }
+    for (const fid of resolveAllExcludedFoodIds(FOOD_DB, allergens || [], dietPrefs || [])) _corrExcluded.add(fid);
+    for (const fid of resolveDietTypeExclusions(FOOD_DB as any, dietPrefs || [])) _corrExcluded.add(fid);
+    if (intolerances) {
+      for (const f of FOOD_DB) if (!filterByIntolerance(f as any, intolerances)) _corrExcluded.add(f.id);
+    }
     const applyTo = (plan: any): any => {
       if (!plan?.meals || !Array.isArray(plan.meals) || plan.meals.length === 0) return null;
       // P1-фикс: кнопка «Автокоррекция» вызывала корректор БЕЗ исключений/аллергенов —
@@ -7790,7 +7812,7 @@ export const IndividualPlanProvider: React.FC<{
       const res = correctDayToTargets(plan.meals, targets, {
         weightKg: weight,
         maxIter: 60,
-        excludedIds: new Set<string>([...(excludedFoods || [])]),
+        excludedIds: _corrExcluded,
         allergenTags: selectedAllergenTags(allergens || [], dietPrefs || []),
       });
       // §8.143 п. 10: корректор только что посчитал `na` приёмов (`recalcMealTotals`),
@@ -7826,8 +7848,39 @@ export const IndividualPlanProvider: React.FC<{
     };
     const correctedDay = applyTo(dayPlan);
     if (correctedDay) setDayPlan(correctedDay);
-    // B6: мультидневность — правим выбранный день 3/7-дневного плана (если виден).
+    // FIX (аудит PLN-06): при редактировании дня недели/3-дневки planDays===1, и старые
+    // ветки `>=7`/`===3` не срабатывали — правка оставалась только в копии dayPlan.
+    // Теперь correctedDay записывается в родительский план по индексу редактирования.
+    const _sumTotals = (days: any[]) =>
+      days.reduce(
+        (a: any, d: any) => ({
+          kcal: a.kcal + (d?.totals?.kcal || 0),
+          p: a.p + (d?.totals?.p || 0),
+          f: a.f + (d?.totals?.f || 0),
+          c: a.c + (d?.totals?.c || 0),
+        }),
+        { kcal: 0, p: 0, f: 0, c: 0 },
+      );
     const _idx = weekEditDay ?? selectedDayIndex ?? 0;
+    if (correctedDay && planDays === 1 && weekEditDay != null && weekPlan?.days?.length) {
+      const i = Math.min(weekEditDay, weekPlan.days.length - 1);
+      setWeekPlan((prev: any) => {
+        if (!prev?.days?.length) return prev;
+        const days = [...prev.days];
+        days[i] = correctedDay;
+        return { ...prev, days, totals: _sumTotals(days) };
+      });
+    }
+    if (correctedDay && planDays === 1 && threeEditDay != null && threeDayPlan?.days?.length) {
+      const i = Math.min(threeEditDay, threeDayPlan.days.length - 1);
+      setThreeDayPlan((prev: any) => {
+        if (!prev?.days?.length) return prev;
+        const days = [...prev.days];
+        days[i] = correctedDay;
+        return { ...prev, days, totals: _sumTotals(days) };
+      });
+    }
+    // B6: мультидневность — правим выбранный день 3/7-дневного плана (если виден).
     if (planDays >= 7 && weekPlan?.days?.length) {
       const i = Math.min(_idx, weekPlan.days.length - 1);
       const corrected = applyTo(weekPlan.days[i]);
@@ -7835,7 +7888,7 @@ export const IndividualPlanProvider: React.FC<{
         setWeekPlan((prev: any) => {
           const days = [...prev.days];
           days[i] = corrected;
-          return { ...prev, days };
+          return { ...prev, days, totals: _sumTotals(days) };
         });
     }
     if (planDays === 3 && threeDayPlan?.days?.length) {
@@ -7845,7 +7898,7 @@ export const IndividualPlanProvider: React.FC<{
         setThreeDayPlan((prev: any) => {
           const days = [...prev.days];
           days[i] = corrected;
-          return { ...prev, days };
+          return { ...prev, days, totals: _sumTotals(days) };
         });
     }
     // Синк закупок из фактических планов (добавки корректора должны попасть в список).
@@ -7854,6 +7907,12 @@ export const IndividualPlanProvider: React.FC<{
       if (correctedDay) allPlans.push(correctedDay);
       if (planDays === 3 && threeDayPlan?.days) allPlans.push(...threeDayPlan.days);
       if (planDays >= 7 && weekPlan?.days) allPlans.push(...weekPlan.days);
+      if (planDays === 1 && weekEditDay != null && weekPlan?.days) {
+        allPlans.push(...weekPlan.days.map((d: any, i: number) => (i === weekEditDay ? correctedDay || d : d)));
+      }
+      if (planDays === 1 && threeEditDay != null && threeDayPlan?.days) {
+        allPlans.push(...threeDayPlan.days.map((d: any, i: number) => (i === threeEditDay ? correctedDay || d : d)));
+      }
       if (allPlans.length > 0) setShoppingList(buildShoppingFromPlans(allPlans));
     } catch {}
     try {

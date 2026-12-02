@@ -14,10 +14,19 @@
  */
 
 import type { DiaryRecipeComponent } from '../diary-storage';
+import { StorageQuotaError } from '../diary-storage-v2';
 
 export const USER_RECIPES_KEY = 'he_recipes';
 export const PLANNER_RECIPES_KEY = 'he_user_recipes';
 export const FAVORITE_RECIPES_KEY = 'he_recipe_fav';
+
+/** Рецепт не лёг в localStorage (квота/приватный режим) — форма не должна закрываться с тостом успеха. */
+export class RecipeStorageError extends StorageQuotaError {
+  constructor(message = 'Не удалось сохранить рецепт: хранилище переполнено') {
+    super(message);
+    this.name = 'RecipeStorageError';
+  }
+}
 
 export interface UserRecipeRecord {
   id: string;
@@ -73,14 +82,22 @@ const slug = (text: string): string => {
 };
 
 function toLines(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(item => String(item || '').trim()).filter(Boolean);
-  if (typeof value === 'string') return value.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
+  if (Array.isArray(value)) return value.map((item) => String(item || '').trim()).filter(Boolean);
+  if (typeof value === 'string')
+    return value
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
   return [];
 }
 
 function toTags(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map(item => String(item || '').trim()).filter(Boolean);
-  if (typeof value === 'string') return value.split(',').map(tag => tag.trim()).filter(Boolean);
+  if (Array.isArray(value)) return value.map((item) => String(item || '').trim()).filter(Boolean);
+  if (typeof value === 'string')
+    return value
+      .split(',')
+      .map((tag) => tag.trim())
+      .filter(Boolean);
   return [];
 }
 
@@ -121,11 +138,15 @@ export function toIngredientRows(value: unknown): DiaryRecipeComponent[] {
 
 /** Строки состава для старых читателей: «Курица 200 г». */
 function ingredientLinesFromRows(rows: DiaryRecipeComponent[]): string[] {
-  return rows.map(row => (row.qty > 0 ? `${row.name} ${Math.round(row.qty)} г` : row.name));
+  return rows.map((row) => (row.qty > 0 ? `${row.name} ${Math.round(row.qty)} г` : row.name));
 }
 
 export function recipeKey(name: string): string {
-  return String(name || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  return String(name || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 export function normalizeUserRecipe(raw: any, source?: 'kitchen' | 'planner'): UserRecipeRecord | null {
@@ -162,8 +183,14 @@ function readJsonArray(key: string): any[] {
   }
 }
 
-function writeJsonArray(key: string, value: unknown[]): void {
-  try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode / quota */ }
+function writeJsonArray(key: string, value: unknown[]): boolean {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+    return true;
+  } catch {
+    /* private mode / quota */
+    return false;
+  }
 }
 
 /** Все пользовательские рецепты из обеих баз, без дублей по названию. */
@@ -189,19 +216,14 @@ export function readUserRecipes(): UserRecipeRecord[] {
 /** Есть ли рецепт с таким названием в какой-либо из баз. */
 export function hasUserRecipe(name: string): boolean {
   const key = recipeKey(name);
-  return readUserRecipes().some(recipe => recipeKey(recipe.name) === key);
+  return readUserRecipes().some((recipe) => recipeKey(recipe.name) === key);
 }
 
-/**
- * Создаёт рецепт в обеих базах и возвращает нормализованную запись.
- * Планировщик читает `he_user_recipes` (объекты с prepTime/meal/tags),
- * Кухня — `he_recipes`; пишем совместимую с обоими форму.
- */
-export function createUserRecipe(input: UserRecipeInput): UserRecipeRecord {
+function buildUserRecipe(input: UserRecipeInput): UserRecipeRecord {
   const now = Date.now();
   const ingredientRows = toIngredientRows(input.ingredientRows);
   const ingredients = toLines(input.ingredients);
-  const recipe: UserRecipeRecord = {
+  return {
     id: `r-${now}-${Math.random().toString(36).slice(2, 7)}`,
     name: String(input.name || '').trim(),
     ingredients: ingredients.length > 0 ? ingredients : ingredientLinesFromRows(ingredientRows),
@@ -218,9 +240,19 @@ export function createUserRecipe(input: UserRecipeInput): UserRecipeRecord {
     createdAt: now,
     source: 'kitchen',
   };
+}
 
+/** Запись в обе базы; false — хотя бы одна запись не легла. */
+function writeUserRecipe(recipe: UserRecipeRecord): boolean {
   const kitchenRaw = readJsonArray(USER_RECIPES_KEY);
-  writeJsonArray(USER_RECIPES_KEY, [...kitchenRaw.filter(r => recipeKey(r?.name) !== recipeKey(recipe.name)), recipe]);
+  if (
+    !writeJsonArray(USER_RECIPES_KEY, [
+      ...kitchenRaw.filter((r) => recipeKey(r?.name) !== recipeKey(recipe.name)),
+      recipe,
+    ])
+  ) {
+    return false;
+  }
 
   const plannerRaw = readJsonArray(PLANNER_RECIPES_KEY);
   const plannerRecipe = {
@@ -228,8 +260,32 @@ export function createUserRecipe(input: UserRecipeInput): UserRecipeRecord {
     prepTime: recipe.prepTimeMin,
     userCreated: true,
   };
-  writeJsonArray(PLANNER_RECIPES_KEY, [...plannerRaw.filter(r => recipeKey(r?.name) !== recipeKey(recipe.name)), plannerRecipe]);
+  return writeJsonArray(PLANNER_RECIPES_KEY, [
+    ...plannerRaw.filter((r) => recipeKey(r?.name) !== recipeKey(recipe.name)),
+    plannerRecipe,
+  ]);
+}
 
+/**
+ * Создаёт рецепт в обеих базах и возвращает нормализованную запись.
+ * Планировщик читает `he_user_recipes` (объекты с prepTime/meal/tags),
+ * Кухня — `he_recipes`; пишем совместимую с обоими форму.
+ * Бросает RecipeStorageError, если запись не легла (квота/приватный режим).
+ */
+export function saveUserRecipe(input: UserRecipeInput): UserRecipeRecord {
+  const recipe = buildUserRecipe(input);
+  if (!writeUserRecipe(recipe)) throw new RecipeStorageError();
+  return recipe;
+}
+
+/**
+ * Совместимый API для старых экранов (планировщик): возвращает запись, но о
+ * неудачной записи не сообщает. Новый код обязан звать saveUserRecipe и
+ * показывать ошибку вместо тоста «сохранено».
+ */
+export function createUserRecipe(input: UserRecipeInput): UserRecipeRecord {
+  const recipe = buildUserRecipe(input);
+  writeUserRecipe(recipe);
   return recipe;
 }
 
@@ -237,25 +293,30 @@ export function createUserRecipe(input: UserRecipeInput): UserRecipeRecord {
 export function deleteUserRecipe(recipe: { id?: string; name?: string }): UserRecipeRecord[] {
   const id = recipe?.id ? String(recipe.id) : '';
   const key = recipe?.name ? recipeKey(recipe.name) : '';
-  const removeFrom = (list: any[]) => list.filter(raw => {
-    const rawId = raw?.id ? String(raw.id) : '';
-    const matchesId = Boolean(id) && rawId === id;
-    const matchesName = Boolean(key) && recipeKey(String(raw?.name || '')) === key;
-    return !matchesId && !matchesName;
-  });
-  writeJsonArray(USER_RECIPES_KEY, removeFrom(readJsonArray(USER_RECIPES_KEY)));
-  writeJsonArray(PLANNER_RECIPES_KEY, removeFrom(readJsonArray(PLANNER_RECIPES_KEY)));
+  const removeFrom = (list: any[]) =>
+    list.filter((raw) => {
+      const rawId = raw?.id ? String(raw.id) : '';
+      const matchesId = Boolean(id) && rawId === id;
+      const matchesName = Boolean(key) && recipeKey(String(raw?.name || '')) === key;
+      return !matchesId && !matchesName;
+    });
+  const _ok1 = writeJsonArray(USER_RECIPES_KEY, removeFrom(readJsonArray(USER_RECIPES_KEY)));
+  const _ok2 = writeJsonArray(PLANNER_RECIPES_KEY, removeFrom(readJsonArray(PLANNER_RECIPES_KEY)));
+  // FIX (аудит NUT-22): при квоте удаление не должно выглядеть успешным.
+  if (!_ok1 || !_ok2) throw new RecipeStorageError();
   return readUserRecipes();
 }
 
 /** Имена избранных рецептов (общий ключ с планировщиком). */
 export function readFavoriteRecipeNames(): string[] {
-  return readJsonArray(FAVORITE_RECIPES_KEY).filter((name): name is string => typeof name === 'string' && Boolean(name));
+  return readJsonArray(FAVORITE_RECIPES_KEY).filter(
+    (name): name is string => typeof name === 'string' && Boolean(name),
+  );
 }
 
 export function isFavoriteRecipe(name: string): boolean {
   const key = recipeKey(name);
-  return readFavoriteRecipeNames().some(favorite => recipeKey(favorite) === key);
+  return readFavoriteRecipeNames().some((favorite) => recipeKey(favorite) === key);
 }
 
 /** Переключает избранное; возвращает новое состояние рецепта. */
@@ -264,8 +325,8 @@ export function toggleRecipeFavorite(name: string): boolean {
   if (!target) return false;
   const key = recipeKey(target);
   const current = readFavoriteRecipeNames();
-  const exists = current.some(favorite => recipeKey(favorite) === key);
-  const next = exists ? current.filter(favorite => recipeKey(favorite) !== key) : [...current, target];
+  const exists = current.some((favorite) => recipeKey(favorite) === key);
+  const next = exists ? current.filter((favorite) => recipeKey(favorite) !== key) : [...current, target];
   writeJsonArray(FAVORITE_RECIPES_KEY, next);
   return !exists;
 }
@@ -274,6 +335,6 @@ export function toggleRecipeFavorite(name: string): boolean {
 export function removeRecipeFavorite(name: string): void {
   const key = recipeKey(name);
   const current = readFavoriteRecipeNames();
-  const next = current.filter(favorite => recipeKey(favorite) !== key);
+  const next = current.filter((favorite) => recipeKey(favorite) !== key);
   if (next.length !== current.length) writeJsonArray(FAVORITE_RECIPES_KEY, next);
 }

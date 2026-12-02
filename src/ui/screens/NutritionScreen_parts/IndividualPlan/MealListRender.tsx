@@ -20,8 +20,8 @@ import {
   sodiumToSaltG,
   sodiumLabel,
   sodiumTone,
-  SODIUM_RDA_MG,
   daySodiumMg,
+  sodiumTargetMg,
 } from './planner-meal-sodium';
 // FIX button-audit: карточка дня читает микро ТЕМ ЖЕ читателем, что отчёт покрытия,
 // а нормы берёт из ТОГО ЖЕ RDA-канона (getMicroTargets) — иначе Fe 8 мг в отчёте
@@ -1976,7 +1976,12 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                 {(() => {
                   const _na = mealSodiumMg(m as any);
                   const _salt = sodiumToSaltG(_na);
-                  const _pct = (_na / SODIUM_RDA_MG) * 100;
+                  // FIX (аудит DATA-05): та же цель Na, что у покрытия (тренировочный день выше).
+                  const _dayTargetNa = sodiumTargetMg(undefined, {
+                    weightKg: weight,
+                    isTrainingDay: !!(d as any).isTrainingDay,
+                  });
+                  const _pct = (_na / _dayTargetNa) * 100;
                   const _has = _na > 0;
                   const _tone = _has
                     ? sodiumTone(_pct)
@@ -2976,7 +2981,11 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               const _dayNa = daySodiumMg(d);
               if (!(_dayNa > 0)) return null;
               const _salt = sodiumToSaltG(_dayNa);
-              const _pct = Math.round((_dayNa / SODIUM_RDA_MG) * 100);
+              const _dayTargetNa = sodiumTargetMg(undefined, {
+                weightKg: weight,
+                isTrainingDay: !!(d as any).isTrainingDay,
+              });
+              const _pct = Math.round((_dayNa / _dayTargetNa) * 100);
               const _tone = sodiumTone(_pct);
               return (
                 <div
@@ -3027,8 +3036,12 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               const values = DAY_MICRO_DEFS.map((def) => {
                 let sum = 0;
                 let known = false;
+                let missing = 0;
                 for (const it of allItems) {
-                  if (!it.food) continue;
+                  if (!it.food) {
+                    missing++;
+                    continue;
+                  }
                   // FIX button-audit: единый читатель (micros + v2-контейнеры) вместо
                   // самодельного `micros?.[field] ?? electrolytes?.[field]` каскада.
                   // A/E/K — отчётным читателем: движковый канон подбора не трогаем.
@@ -3037,11 +3050,15 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     : getMicroFromFood(it.food, def.field);
                   // 0 читателя = «нет данных» (или ноль), поэтому «известно» только > 0:
                   // иначе отсутствие микро в базе превращалось бы в ложный дефицит 0%.
-                  if (!(per100 > 0)) continue;
+                  if (!(per100 > 0)) {
+                    missing++;
+                    continue;
+                  }
                   known = true;
                   sum += (per100 * (Number(it.amount) || 100)) / 100;
                 }
-                return { ...def, val: Math.round(sum), known };
+                // FIX (аудит DATA-09): часть продуктов без значения → сумма неполная.
+                return { ...def, val: Math.round(sum), known, partial: known && missing > 0 };
               });
               _mc = values.some((v) => v.known) ? { visibleMicros: values } : null;
               _dayMicrosCache.set(d, _mc);
@@ -3095,10 +3112,10 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                         >
                           <span style={{ fontWeight: 700, color: tone }}>{m.label}</span>
                           <span style={{ color: m.known ? '#fff' : 'rgba(255,255,255,0.45)' }}>
-                            {m.known ? `${m.val}${m.unit}` : '—'}
+                            {m.known ? `${m.partial ? '≥' : ''}${m.val}${m.unit}` : '—'}
                           </span>
                           <span style={{ fontSize: 10, color: tone, fontWeight: 600 }}>
-                            {pct === null ? 'нет данных' : `${pct}%`}
+                            {pct === null ? 'нет данных' : `${m.partial ? '≥' : ''}${pct}%`}
                           </span>
                         </div>
                       );

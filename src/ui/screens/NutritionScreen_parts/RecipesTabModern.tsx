@@ -228,7 +228,13 @@ export const RecipesTabModern: React.FC = () => {
       return;
     }
     setPendingDeleteId(null);
-    setMyRecipes(deleteUserRecipe(recipe));
+    try {
+      setMyRecipes(deleteUserRecipe(recipe));
+    } catch {
+      setToast('❌ Не удалось удалить рецепт: хранилище переполнено');
+      setTimeout(() => setToast(null), 2600);
+      return;
+    }
     // Однокоренной рецепт из базы (то же название) не трогаем: звезда остаётся
     // у него. Иначе «Избранное» держало бы счётчик для удалённого блюда.
     const key = recipeKey(recipe.name);
@@ -1810,7 +1816,9 @@ export const RecipesTabModern: React.FC = () => {
                             meal: key,
                           });
                           localStorage.setItem('he_quick_plan_items', JSON.stringify(items));
-                          setToast(`⚠️ "${rec.name.slice(0, 18)}…" без состава → ${m}: 1 строка, не учитывается в скоринге`);
+                          setToast(
+                            `⚠️ "${rec.name.slice(0, 18)}…" без состава → ${m}: 1 строка, не учитывается в скоринге`,
+                          );
                         }
                         setTimeout(() => setToast(null), 2600);
                       }

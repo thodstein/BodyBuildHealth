@@ -4314,15 +4314,14 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     const _trimNotes1 = trimQuotaOverflow(corr.meals as any);
     // Peri-капы после корректора (рост ядра/доборы могли залить окна).
     const _trimPeri1 = trimPeriCarbs(corr.meals as any);
-    if (corrDev + 1e-9 < _preCorrDev) {
-      // Тримы (квота/peri) меняют тоталы ПОСЛЕ замера corrDev — пересчитываем честно
-      // (иначе флаг «≤3%» врёт: property seed=32 claims ≤3, факт 3.6%).
-      const _postTot = sumDayTotals(corr.meals as any);
-      const _postDev =
-        Math.round(
-          maxDeviationPct(_postTot as any, { kcal: targets.kcal, p: targets.p, f: targets.f, c: targets.c } as any) *
-            10,
-        ) / 10;
+    // FIX (аудит DATA-11): приёмка — по ФАКТУ после квот/peri-тримов, а не по corrDev
+    // до них. Раньше нота могла печатать «✓ 15.6 % → 27.1 %» и день принимался.
+    const _postTot = sumDayTotals(corr.meals as any);
+    const _postDev =
+      Math.round(
+        maxDeviationPct(_postTot as any, { kcal: targets.kcal, p: targets.p, f: targets.f, c: targets.c } as any) * 10,
+      ) / 10;
+    if (corrDev + 1e-9 < _preCorrDev && _postDev + 1e-9 < _preCorrDev) {
       outMeals = corr.meals as any;
       notes = [
         ...notes,
@@ -5322,6 +5321,19 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
   // пограничном случае берём два знака — иначе нота «не сведён: 2 %» противоречила бы сама себе.
   const _inCanon = _finDev <= _canonPct + 1e-9;
   const _finDevShown = _inCanon ? _finDevR : _finDevR <= _canonPct ? Math.round(_finDev * 100) / 100 : _finDevR;
+  // FIX (аудит DATA-11): нота корректора писалась до поздних проходов (extremeCarbTopUp/
+  // белковый инвариант/переносы) и могла говорить «✓ 16% → 4.5%» при финале ≤2%.
+  // Переписываем её по ФИНАЛЬНОЙ тарелке — с маркером канона только если день реально в нём.
+  {
+    const _ci = notes.findIndex((n) => typeof n === 'string' && n.includes('Корректор дневных целей'));
+    if (_ci >= 0) {
+      const _m = String(notes[_ci]).match(/Корректор дневных целей:\s*([\d.,]+)\s*%/);
+      const _pre = _m ? _m[1].replace(',', '.') : '?';
+      notes[_ci] = _inCanon
+        ? `✓ Корректор дневных целей: ${_pre}% → ${_finDevShown}% (≤${_canonPct}%)`
+        : `✓ Корректор дневных целей: ${_pre}% → ${_finDevShown}%`;
+    }
+  }
   // §8.103: единственная нота о сведении дня — по ФИНАЛЬНЫМ тоталам (после раскладки, переносов
   // тарелок и овощей). Ядро — авторский рецепт, поэтому когда база не сходится, ккал/Ж/У уже
   // «упёрлись»; честнее сказать «не сведён».

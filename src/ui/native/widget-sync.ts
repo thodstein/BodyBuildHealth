@@ -79,6 +79,7 @@ import { resolveFavorites } from '../screens/NutritionScreen_parts/diary/food-fa
 import { withDiaryItemQty } from '../screens/NutritionScreen_parts/diary/diary-item-qty';
 import { MEAL_PRESETS } from '../screens/NutritionScreen_parts/diary/hooks/useDiaryMealTypes';
 import { FOOD_DB } from '../../core/nutrition-database';
+import { addFiberMicros } from '../../core/nutrition-micros';
 import { ruCount, RU_APPROACHES } from '../../engines/ru-plural';
 import {
   readCoachPlanner,
@@ -1907,20 +1908,33 @@ export function applyWidgetQueue(items: QueuedItem[]): {
         const day = diary[date] ?? { meals: {} };
         const meal = normalizeMealKey(it.meal);
         const list = [...(day.meals[meal] ?? [])];
-        // Порция из нативного редактора: пустое/битое значение = 100 г, как в
-        // дневнике. `Math.max(1, 0)` давал «1 г» — запись выглядела опечаткой.
-        const qty = Math.round(Number(it.qty) || 0);
+        // FIX (аудит NUT-19): виджет писал еду без микро — день терял витамины/клетчатку.
+        const qtyRaw = Math.round(Number(it.qty) || 0);
+        const grams = qtyRaw > 0 ? Math.min(5000, qtyRaw) : 100;
         // id продукта из каталога: дневник по нему узнаёт продукт (избранное,
         // состав, «полезность»), поэтому не теряем его по пути с виджета.
         const foodId = typeof it.foodId === 'string' ? it.foodId.trim().slice(0, 64) : '';
+        const _food = foodId ? FOOD_DB.find((f) => f.id === foodId) : undefined;
+        const _factor = grams / 100;
+        const _micros =
+          _food?.micros && Object.keys(_food.micros).length > 0
+            ? addFiberMicros(
+                Object.fromEntries(
+                  Object.entries(_food.micros).map(([k, v]) => [k, Math.round((Number(v) || 0) * _factor * 10) / 10]),
+                ),
+                _food as any,
+                grams,
+              )
+            : undefined;
         list.push({
           name: String(it.name).slice(0, 120),
           kcal: Math.max(0, Math.round(it.kcal ?? 0)),
           p: Math.max(0, Math.round(it.p ?? 0)),
           f: Math.max(0, Math.round(it.f ?? 0)),
           c: Math.max(0, Math.round(it.c ?? 0)),
-          qty: qty > 0 ? Math.min(5000, qty) : 100,
+          qty: grams,
           ...(foodId ? { foodId } : {}),
+          ...(_micros ? { micros: _micros } : {}),
         });
         writeDiaryV2({ ...diary, [date]: { meals: { ...day.meals, [meal]: list } } });
         foods += 1;

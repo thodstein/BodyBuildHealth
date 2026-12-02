@@ -37,7 +37,11 @@ beforeEach(() => {
   localStorage.clear();
 });
 
-afterEach(() => cleanup());
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  delete (window as any).showToast;
+});
 
 describe('AddToBaseModal — продукт в свою базу', () => {
   it('сохраняет название, марку, штрихкод и КБЖУ', async () => {
@@ -87,11 +91,45 @@ describe('AddToBaseModal — продукт в свою базу', () => {
     expect(screen.getByRole('alert').textContent).toContain('калорийность');
   });
 
+  it('при переполнении хранилища не закрывает форму и не показывает успех', () => {
+    const onClose = vi.fn();
+    const onSaved = vi.fn();
+    const toast = vi.fn();
+    (window as any).showToast = toast;
+
+    render(<AddToBaseModal open initial={null} onClose={onClose} onSaved={onSaved} />);
+    fireEvent.change(screen.getByLabelText('Название продукта'), { target: { value: 'Творог 5%' } });
+    fireEvent.change(screen.getByLabelText('Ккал'), { target: { value: '121' } });
+
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      const err: any = new Error('Quota exceeded');
+      err.name = 'QuotaExceededError';
+      throw err;
+    });
+
+    fireEvent.click(screen.getByLabelText('Сохранить продукт в базу'));
+
+    // Форма жива, ошибка честная, «добавлен в базу» не показан.
+    expect(screen.getByRole('dialog', { name: 'Добавить продукт в базу' })).toBeInTheDocument();
+    expect(screen.getByRole('alert').textContent).toMatch(/хранилище переполнено/i);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(onSaved).not.toHaveBeenCalled();
+    expect(toast).not.toHaveBeenCalled();
+    expect(loadCustomFoods()).toHaveLength(0);
+  });
+
   it('подставляет поля найденного продукта', () => {
     render(
       <AddToBaseModal
         open
-        initial={{ name: 'Творог «Простоквашино» 5%', brand: 'Простоквашино', kcal: 121, protein: 16, fat: 5, carbs: 3 }}
+        initial={{
+          name: 'Творог «Простоквашино» 5%',
+          brand: 'Простоквашино',
+          kcal: 121,
+          protein: 16,
+          fat: 5,
+          carbs: 3,
+        }}
         onClose={vi.fn()}
       />,
     );

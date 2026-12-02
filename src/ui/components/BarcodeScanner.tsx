@@ -23,6 +23,8 @@ interface Props {
    * называется «Добавить в дневник».
    */
   onQuickAdd?: (product: OFFProduct, grams?: number) => void;
+  /** FIX (аудит NUT-06): подпись быстрой кнопки — глобальный сканер пишет в дневник. */
+  quickAddLabel?: string;
   /**
    * «Указать вес…»: родитель открывает свой выбор порции. Без пропа карточка
    * использует граммы из поля порции — молчаливые 100 г не подставляются.
@@ -372,6 +374,7 @@ export const BarcodeScanner: React.FC<Props> = ({
   onClose,
   onLabelScan,
   onQuickAdd,
+  quickAddLabel,
   onPortionRequest,
 }) => {
   const [mode, setMode] = useState<'scan' | 'manual' | 'search'>(() => (isCapacitorNative() ? 'scan' : 'manual'));
@@ -1025,7 +1028,9 @@ export const BarcodeScanner: React.FC<Props> = ({
               minHeight: 48,
             }}
           >
-            {onQuickAdd ? `＋ В очередь · ${gramsValue()} г` : `✓ Добавить в дневник · ${gramsValue()} г`}
+            {onQuickAdd
+              ? `${quickAddLabel || '＋ В очередь'} · ${gramsValue()} г`
+              : `✓ Добавить в дневник · ${gramsValue()} г`}
           </button>
           <button
             type="button"

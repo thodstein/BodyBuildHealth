@@ -1920,17 +1920,28 @@ const RestaurantTab: React.FC = () => {
     return list;
   }, [g, search, restaurantDishes]);
   const selectedIds = useMemo(() => Object.keys(portions), [portions]);
+  // FIX (аудит NUT-08): FOOD_DB хранит КБЖУ на 100 г, а «Порция ×1» — это порция
+  // из servingSize (220 г бургера, 350 г рамена), а не 100 г. Считаем фактор порции.
+  const servingG = (food: any): number => {
+    const s = String(food?.servingSize || '');
+    const m = s.match(/\((\d+(?:[.,]\d+)?)\s*г\)/) || s.match(/^(\d+(?:[.,]\d+)?)\s*г/);
+    const n = m ? Number(m[1].replace(',', '.')) : NaN;
+    return Number.isFinite(n) && n > 0 && n <= 2000 ? n : 100;
+  };
+  const portionFactor = (food: any, portion: number | undefined): number => (servingG(food) * (portion || 1)) / 100;
   const totals = useMemo(() => {
-    const selected = filtered.filter((f) => portions[f.id] !== undefined);
+    // FIX (аудит NUT-35): итог считается по ВСЕМ выбранным блюдам, а не только по
+    // тем, что остались в текущем фильтре кухни/поиска.
+    const selected = restaurantDishes.filter((f) => portions[f.id] !== undefined);
     if (selected.length === 0) return { kcal: 0, p: 0, f: 0, c: 0, count: 0 };
     return {
-      kcal: selected.reduce((s, f) => s + f.kcal * (portions[f.id] || 1), 0),
-      p: selected.reduce((s, f) => s + f.protein * (portions[f.id] || 1), 0),
-      f: selected.reduce((s, f) => s + f.fat * (portions[f.id] || 1), 0),
-      c: selected.reduce((s, f) => s + f.carbs * (portions[f.id] || 1), 0),
+      kcal: selected.reduce((s, f) => s + f.kcal * portionFactor(f, portions[f.id]), 0),
+      p: selected.reduce((s, f) => s + f.protein * portionFactor(f, portions[f.id]), 0),
+      f: selected.reduce((s, f) => s + f.fat * portionFactor(f, portions[f.id]), 0),
+      c: selected.reduce((s, f) => s + f.carbs * portionFactor(f, portions[f.id]), 0),
       count: selected.length,
     };
-  }, [filtered, portions]);
+  }, [restaurantDishes, portions]);
   const clearSelection = () => setPortions({});
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -2252,7 +2263,7 @@ const RestaurantTab: React.FC = () => {
                           color: isSelected ? '#00e68a' : 'rgba(255,255,255,0.7)',
                         }}
                       >
-                        {Math.round(food.kcal * (portion || 1))}
+                        {Math.round(food.kcal * portionFactor(food, portion))}
                       </div>
                     </div>
                     <div
@@ -2266,7 +2277,7 @@ const RestaurantTab: React.FC = () => {
                     >
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Б</div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#60a5fa' }}>
-                        {Math.round(food.protein * (portion || 1))}
+                        {Math.round(food.protein * portionFactor(food, portion))}
                       </div>
                     </div>
                     <div
@@ -2280,7 +2291,7 @@ const RestaurantTab: React.FC = () => {
                     >
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Ж</div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#fbbf24' }}>
-                        {Math.round(food.fat * (portion || 1))}
+                        {Math.round(food.fat * portionFactor(food, portion))}
                       </div>
                     </div>
                     <div
@@ -2294,7 +2305,7 @@ const RestaurantTab: React.FC = () => {
                     >
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>У</div>
                       <div style={{ fontSize: 13, fontWeight: 700, color: '#fb923c' }}>
-                        {Math.round(food.carbs * (portion || 1))}
+                        {Math.round(food.carbs * portionFactor(food, portion))}
                       </div>
                     </div>
                   </div>
@@ -2303,8 +2314,8 @@ const RestaurantTab: React.FC = () => {
                       onClick={() =>
                         addToCart({
                           name: food.name,
-                          amount: Math.round((portion || 1) * (parseInt(food.servingSize) || 100)),
-                          kcal: Math.round(food.kcal * (portion || 1)),
+                          amount: Math.round(servingG(food) * (portion || 1)),
+                          kcal: Math.round(food.kcal * portionFactor(food, portion)),
                           category: 'fast_food',
                         })
                       }
@@ -2760,14 +2771,20 @@ const ReportsTab: React.FC<{
         userTDEE: reportPeriodTdee,
         periodDays: reportDaysWithData,
         waterMl: periodWater.avgMl,
-        healthIssues: [],
+        // FIX (аудит NUT-24): параметры отчёта — из профиля, а не хардкод.
+        healthIssues: ((profile?.settings?.health as any)?.chronicConditions as string[]) || [],
         planType: profile?.settings?.nutrition?.dietType || 'classic',
-        variety: 'max',
-        budget: 'medium',
+        variety:
+          (profile?.settings?.nutrition as any)?.varietyStrictness === 'high'
+            ? 'max'
+            : (profile?.settings?.nutrition as any)?.varietyStrictness === 'low'
+              ? 'minimal'
+              : 'medium',
+        budget: (profile?.settings?.nutrition as any)?.budget || 'medium',
         allergens: reportAllergens,
         microTargets: reportMicroTargets,
         allergenMatcher: (food: any, allergenId: string) => matchesSelectedAllergen(food, allergenId, FOOD_DB),
-        cyclingMode: 'none',
+        cyclingMode: (profile?.settings?.training as any)?.carbPeriodization || 'none',
         goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
       });
       (rep as any).waterTracked = periodWater;
@@ -3424,32 +3441,68 @@ const ReportsTab: React.FC<{
                       borderRadius: 6,
                       padding: '3px 6px',
                       fontSize: 8,
-                      color: fullReport.mealTiming.longestGapHours > 5 ? '#f59e0b' : '#fff',
+                      color:
+                        fullReport.mealTiming.longestGapHours == null
+                          ? 'rgba(255,255,255,0.5)'
+                          : fullReport.mealTiming.longestGapHours > 5
+                            ? '#f59e0b'
+                            : '#fff',
                     }}
                   >
-                    Разрыв: {fullReport.mealTiming.longestGapHours}ч
+                    Разрыв:{' '}
+                    {fullReport.mealTiming.longestGapHours == null
+                      ? 'н/д'
+                      : `${fullReport.mealTiming.longestGapHours}ч`}
                   </div>
                   <div
                     style={{
-                      background: fullReport.mealTiming.hasPreWorkout ? 'rgba(0,230,138,0.1)' : 'rgba(239,68,68,0.06)',
+                      background:
+                        fullReport.mealTiming.hasPreWorkout == null
+                          ? 'rgba(255,255,255,0.04)'
+                          : fullReport.mealTiming.hasPreWorkout
+                            ? 'rgba(0,230,138,0.1)'
+                            : 'rgba(239,68,68,0.06)',
                       borderRadius: 6,
                       padding: '3px 6px',
                       fontSize: 8,
-                      color: fullReport.mealTiming.hasPreWorkout ? '#00e68a' : '#ef4444',
+                      color:
+                        fullReport.mealTiming.hasPreWorkout == null
+                          ? 'rgba(255,255,255,0.5)'
+                          : fullReport.mealTiming.hasPreWorkout
+                            ? '#00e68a'
+                            : '#ef4444',
                     }}
                   >
-                    {fullReport.mealTiming.hasPreWorkout ? '✓ Предтрен' : '✕ Предтрен'}
+                    {fullReport.mealTiming.hasPreWorkout == null
+                      ? '— Предтрен'
+                      : fullReport.mealTiming.hasPreWorkout
+                        ? '✓ Предтрен'
+                        : '✕ Предтрен'}
                   </div>
                   <div
                     style={{
-                      background: fullReport.mealTiming.hasPostWorkout ? 'rgba(0,230,138,0.1)' : 'rgba(239,68,68,0.06)',
+                      background:
+                        fullReport.mealTiming.hasPostWorkout == null
+                          ? 'rgba(255,255,255,0.04)'
+                          : fullReport.mealTiming.hasPostWorkout
+                            ? 'rgba(0,230,138,0.1)'
+                            : 'rgba(239,68,68,0.06)',
                       borderRadius: 6,
                       padding: '3px 6px',
                       fontSize: 8,
-                      color: fullReport.mealTiming.hasPostWorkout ? '#00e68a' : '#ef4444',
+                      color:
+                        fullReport.mealTiming.hasPostWorkout == null
+                          ? 'rgba(255,255,255,0.5)'
+                          : fullReport.mealTiming.hasPostWorkout
+                            ? '#00e68a'
+                            : '#ef4444',
                     }}
                   >
-                    {fullReport.mealTiming.hasPostWorkout ? '✓ Посттрен' : '✕ Посттрен'}
+                    {fullReport.mealTiming.hasPostWorkout == null
+                      ? '— Посттрен'
+                      : fullReport.mealTiming.hasPostWorkout
+                        ? '✓ Посттрен'
+                        : '✕ Посттрен'}
                   </div>
                 </div>
                 <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', lineHeight: 1.4 }}>
@@ -3684,9 +3737,19 @@ const ReportsTab: React.FC<{
                 <button
                   onClick={() => {
                     if (reportEditMode) {
+                      // FIX (аудит NUT-31): произвольный текст больше не пишется в кэш
+                      // отчёта: валидируем JSON и квоту, иначе — ошибка без выхода из правки.
                       try {
+                        const _parsed = JSON.parse(reportEditText);
+                        if (!_parsed || typeof _parsed !== 'object') throw new Error('bad report');
                         localStorage.setItem('he_nutrition_report_current', reportEditText);
-                      } catch {}
+                      } catch {
+                        (window as any).showToast?.(
+                          'JSON отчёта некорректен или нет места — правки не сохранены',
+                          'error',
+                        );
+                        return;
+                      }
                     }
                     setReportEditMode(!reportEditMode);
                   }}
@@ -3908,6 +3971,12 @@ const ReportsTab: React.FC<{
           {/* Generate + save button */}
           <button
             onClick={() => {
+              // FIX (аудит NUT-25): на пустом периоде отчёт не создаём — иначе в архив
+              // попадал D-отчёт с «критическим дефицитом воды» и нулями.
+              if (!Array.isArray(data) || data.length === 0) {
+                (window as any).showToast?.('Нет записей за выбранный период — отчёт не создан', 'warning');
+                return;
+              }
               try {
                 const meals = [
                   {
@@ -3934,15 +4003,21 @@ const ReportsTab: React.FC<{
                   userTDEE: reportPeriodTdee,
                   periodDays: reportDaysWithData,
                   waterMl: periodWater.avgMl,
-                  healthIssues: [],
+                  // FIX (аудит NUT-24): параметры отчёта — из профиля, а не хардкод.
+                  healthIssues: ((profile?.settings?.health as any)?.chronicConditions as string[]) || [],
                   planType: profile?.settings?.nutrition?.dietType || 'classic',
-                  variety: 'max',
-                  budget: 'medium',
+                  variety:
+                    (profile?.settings?.nutrition as any)?.varietyStrictness === 'high'
+                      ? 'max'
+                      : (profile?.settings?.nutrition as any)?.varietyStrictness === 'low'
+                        ? 'minimal'
+                        : 'medium',
+                  budget: (profile?.settings?.nutrition as any)?.budget || 'medium',
                   allergens: reportAllergens,
                   microTargets: reportMicroTargets,
                   allergenMatcher: (food: any, allergenId: string) =>
                     matchesSelectedAllergen(food, allergenId, FOOD_DB),
-                  cyclingMode: 'none',
+                  cyclingMode: (profile?.settings?.training as any)?.carbPeriodization || 'none',
                   goal: profile?.settings?.goals?.primaryGoal || 'maintenance',
                 });
                 (rep as any).waterTracked = periodWater;
@@ -5128,7 +5203,11 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           .map((it: any, i: number) => ({
             id: it.name + '_' + i,
             name: it.name,
-            weightG: Math.max(50, Math.round((it.kcal || 0) / 2)),
+            // FIX (аудит NUT-26): реальная граммовка дневника, а не kcal/2 (выдумка).
+            weightG: Math.max(
+              1,
+              Math.round(Number(it.qty) || Number(it.amount) || (Number(it.kcal) > 0 ? Number(it.kcal) / 2 : 100)),
+            ),
           }))
           .filter((it: any) => it.weightG > 0);
         if (items.length > 0) return items;
@@ -5148,6 +5227,14 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               weight={(linked.profile?.settings as any)?.personal?.weight}
               age={(linked.profile?.settings as any)?.personal?.age}
               sex={(linked.profile?.settings as any)?.personal?.sex}
+              goal={(linked.profile?.settings as any)?.goals?.primaryGoal || 'maintenance'}
+              activityLevel={(() => {
+                // FIX (аудит NUT-17): карточка качества судилась по «maintain/moderate» для всех.
+                const st = (linked.profile?.settings as any)?.training;
+                const steps = Number(st?.dailySteps) || 0;
+                const days = Number(st?.daysPerWeek) || 0;
+                return steps >= 10000 || days >= 5 ? 'high' : steps >= 5000 || days >= 3 ? 'moderate' : 'low';
+              })()}
               onDiaryChange={reloadDiary}
             />
           </InfoErrorBoundary>
@@ -5840,6 +5927,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
           // «＋ В очередь»: пишем в перекус, но карточку не закрываем — второй
           // товар без повторного входа в сканер.
           onQuickAdd={(p, grams) => onScanProduct(p, grams, { keepOpen: true })}
+          quickAddLabel="＋ В дневник"
           onClose={() => setScanOpen(false)}
         />
       )}

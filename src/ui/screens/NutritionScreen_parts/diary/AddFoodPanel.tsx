@@ -272,7 +272,15 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   };
 
   /** FIX button-audit: «⚡ в дневник» тоже должен считать FOOD_DB на 100 г. */
-  const directAddNow = (food: any) => onDirectAdd?.(per100Food(food));
+  // FIX (аудит NUT-21): не 100 г вслепую, а реальная порция из servingSize
+  // («4 г» у псиллиума, «1 шт (220 г)» у бургера). Нет порции — 100 г.
+  const defaultPortionG = (food: any): number => {
+    const s = String(food?.servingSize || '');
+    const m = s.match(/\((\d+(?:[.,]\d+)?)\s*г\)/) || s.match(/^(\d+(?:[.,]\d+)?)\s*г/);
+    const n = m ? Number(m[1].replace(',', '.')) : NaN;
+    return Number.isFinite(n) && n > 0 && n <= 1000 ? Math.round(n) : 100;
+  };
+  const directAddNow = (food: any) => onDirectAdd?.(per100Food(food), defaultPortionG(food));
 
   // ── «Сколько грамм?» ─────────────────────────────────────────────────────
   // Из поиска продукт больше не падает в очередь молча на 100 г: сначала

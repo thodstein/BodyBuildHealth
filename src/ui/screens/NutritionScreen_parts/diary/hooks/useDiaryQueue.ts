@@ -13,7 +13,6 @@ import { FOOD_DB } from '../../../../../core/nutrition-database';
 import { addFiberMicros } from '../../../../../core/nutrition-micros';
 import { type DiaryItem, type FoodItemLike } from '../../types';
 import { readProgramRestrictions, summarizeImportChecks } from '../diary-import-guards';
-import { touchFavorite } from '../food-favorites';
 import { useLabelScan } from './useLabelScan';
 import { buildRecipeDiaryEntry, recipeMicros, scaleDiaryRecipeMeta } from '../recipe-to-diary';
 import { clampItemGrams, MIN_ITEM_GRAMS } from '../portion-limits';
@@ -111,24 +110,9 @@ export function useDiaryQueue({
       // схлопывается и приходится искать заново — добавить несколько
       // продуктов подряд становится невозможно.
       try {
-        // Снимок продукта кладём рядом с id: продукты сетей есть только в
-        // выдаче, и без снимка они пропадали из «Избранного»/«Частого».
-        touchFavorite(
-          {
-            id: String(food.id || food.name),
-            name: food.name,
-            kcal: food.kcal,
-            protein: food.protein,
-            fat: food.fat,
-            carbs: food.carbs,
-            category: food.category,
-            // Клетчатка/микросы обязаны ехать вместе со снимком: продукт из ⭐
-            // иначе давал 0 г клетчатки, хотя из поиска — реальные граммы.
-            fiber: Number((food as any).fiber),
-            micros: (food as any).micros,
-          },
-          12,
-        );
+        // FIX (аудит NUT-27): добавление из поиска больше НЕ перезаписывает
+        // «Избранное» (лимит 12 вытеснял явные звёзды). Избранное — только по ⭐;
+        // «Частое» считается из дневника, снимок для сети сохраняет toggleFavorite.
         bumpRefresh();
       } catch {}
     },
@@ -478,6 +462,13 @@ export function useDiaryQueue({
         if (result.meals.length > 0) {
           const converted = convertOCRItems(result.meals, usdaFoods);
           if (converted.length > 0) {
+            // FIX (аудит NUT-20): новый разбор заменяет очередь молча — спрашиваем.
+            if (
+              parsedItems.length > 0 &&
+              !window.confirm(`В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`)
+            ) {
+              return;
+            }
             setParsedItems(converted);
             setOcrError('');
             setOcrHint(
@@ -503,6 +494,12 @@ export function useDiaryQueue({
           if (vision.ok && vision.meals.length > 0) {
             const converted = convertOCRItems(vision.meals, usdaFoods);
             if (converted.length > 0) {
+              if (
+                parsedItems.length > 0 &&
+                !window.confirm(`В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`)
+              ) {
+                return;
+              }
               setParsedItems(converted);
               setOcrError('');
               setOcrHint(
@@ -552,6 +549,12 @@ export function useDiaryQueue({
       if (converted.length === 0)
         setOcrError('Не удалось найти продукты. Пример: «Курица 200 г» или «Курица 200 г 330 ккал Б:35 Ж:7 У:0».');
       else {
+        if (
+          parsedItems.length > 0 &&
+          !window.confirm(`В очереди уже ${parsedItems.length} поз. Заменить их новым разбором?`)
+        ) {
+          return;
+        }
         setParsedItems(converted);
         if (converted.length <= 2 && ocrText.split(/\r?\n/).filter((l) => l.trim().length > 2).length > 4) {
           setOcrHint(
@@ -562,7 +565,7 @@ export function useDiaryQueue({
     } catch (e) {
       setOcrError('' + (e instanceof Error ? e.message : String(e)));
     }
-  }, [ocrText, convertOCRItems]);
+  }, [ocrText, convertOCRItems, parsedItems]);
 
   const saveItemsToDiary = useCallback(
     (items: DiaryItem[]): boolean => {

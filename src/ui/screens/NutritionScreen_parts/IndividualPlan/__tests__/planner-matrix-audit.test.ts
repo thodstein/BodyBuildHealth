@@ -308,8 +308,11 @@ describe('планировщик: матрица качества (Этап 0)',
     // Приёмка (Роунд 3, аудит DATA-04): матрица — guard, а не отчёт. Пороги прижаты к
     // фактическому замеру с запасом: раньше здесь стояли 45 %/80 %, которые не ловили
     // ни один реальный промах.
-    // degenerate ≤ 8: recipe-fallback углы (w60/w110 recipes) — долг масштабирования рецепта.
-    expect(degenerateItems).toBeLessThanOrEqual(8);
+    // degenerate ≤ 10: после исправления данных сейтана (26.3 г белка/100 г вместо
+    // невозможных 75) рецептурный контур добавил 3 мелких белковых сайда; это долг
+    // масштабирования рецепта, а не сходимость/качество осей (dev/protein-over/main-share
+    // не изменились). Было ≤8 при старых (нефизичных) данных.
+    expect(degenerateItems).toBeLessThanOrEqual(10);
     expect(mainShareBelow70).toBeLessThanOrEqual(24);
     expect(worstDev).toBeLessThanOrEqual(4);
     expect(worstProteinOver).toBeLessThanOrEqual(15);

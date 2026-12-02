@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { createUserRecipe, deleteUserRecipe, recipeKey, type UserRecipeRecord } from './user-recipes';
+import { saveUserRecipe, deleteUserRecipe, recipeKey, RecipeStorageError, type UserRecipeRecord } from './user-recipes';
+import { DIARY_SAVE_FAILED_TOAST } from './diary-save-toast';
 import {
   IngredientRowsEditor,
   componentsToIngredientRows,
@@ -32,14 +33,24 @@ const MEALS: Array<{ id: string; label: string; icon: string }> = [
 ];
 
 const inputStyle: React.CSSProperties = {
-  width: '100%', padding: '12px 14px', borderRadius: 12, background: '#202023',
-  border: '1px solid rgba(255,255,255,0.07)', color: '#fff', fontSize: 14,
-  boxSizing: 'border-box', outline: 'none',
+  width: '100%',
+  padding: '12px 14px',
+  borderRadius: 12,
+  background: '#202023',
+  border: '1px solid rgba(255,255,255,0.07)',
+  color: '#fff',
+  fontSize: 14,
+  boxSizing: 'border-box',
+  outline: 'none',
 };
 
 const labelStyle: React.CSSProperties = {
-  fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.6)', marginBottom: 4,
-  letterSpacing: 0.4, textTransform: 'uppercase',
+  fontSize: 9,
+  fontWeight: 700,
+  color: 'rgba(255,255,255,0.6)',
+  marginBottom: 4,
+  letterSpacing: 0.4,
+  textTransform: 'uppercase',
 };
 
 /**
@@ -48,7 +59,12 @@ const labelStyle: React.CSSProperties = {
  * Рецепт сохраняется в оба пользовательских хранилища (Кухня + планировщик).
  */
 export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
-  open, onClose, onSaved, defaultMeal = 'lunch', initialName = '', initialRecipe = null,
+  open,
+  onClose,
+  onSaved,
+  defaultMeal = 'lunch',
+  initialName = '',
+  initialRecipe = null,
 }) => {
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -73,9 +89,10 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
       setDescription(saved.description || '');
       setMeal(saved.meal || defaultMeal || 'lunch');
       setPrepTime(saved.prepTimeMin ?? 10);
-      const rows = saved.ingredientRows && saved.ingredientRows.length > 0
-        ? componentsToIngredientRows(saved.ingredientRows)
-        : componentsToIngredientRows(componentsFromIngredientLines(saved.ingredients || []));
+      const rows =
+        saved.ingredientRows && saved.ingredientRows.length > 0
+          ? componentsToIngredientRows(saved.ingredientRows)
+          : componentsToIngredientRows(componentsFromIngredientLines(saved.ingredients || []));
       setIngredientRows(rows.length > 0 ? rows : [emptyIngredientRow()]);
       setInstructions((saved.instructions || []).join('\n'));
       setKcal(saved.kcal || 0);
@@ -92,14 +109,19 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
     setPrepTime(10);
     setIngredientRows([emptyIngredientRow()]);
     setInstructions('');
-    setKcal(0); setProtein(0); setFat(0); setCarbs(0);
+    setKcal(0);
+    setProtein(0);
+    setFat(0);
+    setCarbs(0);
     setTags('');
     setError('');
   }, [open, defaultMeal, initialName, initialRecipe]);
 
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [open, onClose]);
@@ -107,14 +129,22 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
   if (!open) return null;
 
   const macro = (label: string, value: string, set: (v: number) => void) => (
-    <input type="number" inputMode="decimal" value={value === '0' ? '' : value}
-      onChange={e => set(Math.max(0, Number.parseFloat(e.target.value) || 0))}
+    <input
+      type="number"
+      inputMode="decimal"
+      value={value === '0' ? '' : value}
+      onChange={(e) => set(Math.max(0, Number.parseFloat(e.target.value) || 0))}
       aria-label={label}
-      placeholder="0" style={{ ...inputStyle, textAlign: 'center', padding: '10px 6px' }} />
+      placeholder="0"
+      style={{ ...inputStyle, textAlign: 'center', padding: '10px 6px' }}
+    />
   );
 
   const save = () => {
-    if (!name.trim()) { setError('Укажите название рецепта'); return; }
+    if (!name.trim()) {
+      setError('Укажите название рецепта');
+      return;
+    }
     // Состав с КБЖУ — источник истины: если по ингредиентам что-то посчитано,
     // итог берём из суммы (так правка одного продукта сразу меняет калорийность).
     const components = rowsToComponents(ingredientRows);
@@ -126,79 +156,174 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
     }
     // Переименование: старую запись убираем, иначе останутся две.
     if (initialRecipe && recipeKey(initialRecipe.name) !== recipeKey(name)) {
-      deleteUserRecipe({ id: initialRecipe.id, name: initialRecipe.name });
+      try {
+        deleteUserRecipe({ id: initialRecipe.id, name: initialRecipe.name });
+      } catch {
+        // FIX (аудит NUT-22): при квоте не удаляем молча и не закрываем форму.
+        setError('Не удалось обновить старый рецепт: хранилище переполнено');
+        return;
+      }
     }
-    const recipe = createUserRecipe({
-      name,
-      description,
-      meal,
-      prepTimeMin: prepTime,
-      ingredients: rowsToIngredientLines(ingredientRows),
-      ingredientRows: components,
-      instructions,
-      kcal: finalKcal,
-      protein: totals.p > 0 ? Math.round(totals.p * 10) / 10 : protein,
-      fat: totals.f > 0 ? Math.round(totals.f * 10) / 10 : fat,
-      carbs: totals.c > 0 ? Math.round(totals.c * 10) / 10 : carbs,
-      tags,
-    });
+    let recipe: UserRecipeRecord;
+    try {
+      recipe = saveUserRecipe({
+        name,
+        description,
+        meal,
+        prepTimeMin: prepTime,
+        ingredients: rowsToIngredientLines(ingredientRows),
+        ingredientRows: components,
+        instructions,
+        kcal: finalKcal,
+        protein: totals.p > 0 ? Math.round(totals.p * 10) / 10 : protein,
+        fat: totals.f > 0 ? Math.round(totals.f * 10) / 10 : fat,
+        carbs: totals.c > 0 ? Math.round(totals.c * 10) / 10 : carbs,
+        tags,
+      });
+    } catch (error) {
+      if (!(error instanceof RecipeStorageError)) throw error;
+      // Форму не закрываем и не зовём onSaved: рецепт не сохранился.
+      setError(DIARY_SAVE_FAILED_TOAST);
+      return;
+    }
     onSaved?.(recipe);
     onClose();
   };
 
   return (
-    <div role="dialog" aria-modal="true" aria-label={initialRecipe ? 'Изменить рецепт' : 'Создать рецепт'}
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={initialRecipe ? 'Изменить рецепт' : 'Создать рецепт'}
       onClick={onClose}
-      style={{ position: 'fixed', inset: 0, zIndex: 320, display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: 'rgba(0,0,0,0.72)', backdropFilter: 'blur(8px)', padding: 12 }}>
-      <div onClick={e => e.stopPropagation()}
-        style={{ width: '100%', maxWidth: 440, maxHeight: '88vh', overflowY: 'auto', padding: 16, borderRadius: 18,
-          background: '#18181b', border: '1px solid rgba(0,230,138,0.14)', boxShadow: '0 20px 40px rgba(0,0,0,0.45)' }}>
+      style={{
+        position: 'fixed',
+        inset: 0,
+        zIndex: 320,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        background: 'rgba(0,0,0,0.72)',
+        backdropFilter: 'blur(8px)',
+        padding: 12,
+      }}
+    >
+      <div
+        onClick={(e) => e.stopPropagation()}
+        style={{
+          width: '100%',
+          maxWidth: 440,
+          maxHeight: '88vh',
+          overflowY: 'auto',
+          padding: 16,
+          borderRadius: 18,
+          background: '#18181b',
+          border: '1px solid rgba(0,230,138,0.14)',
+          boxShadow: '0 20px 40px rgba(0,0,0,0.45)',
+        }}
+      >
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 12 }}>
-          <span style={{ width: 32, height: 32, borderRadius: 10, background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 14 }}>🍳</span>
+          <span
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 10,
+              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: 14,
+            }}
+          >
+            🍳
+          </span>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>{initialRecipe ? 'Изменить рецепт' : 'Создать рецепт'}</div>
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>
+              {initialRecipe ? 'Изменить рецепт' : 'Создать рецепт'}
+            </div>
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)' }}>
               {initialRecipe ? 'Изменения сохранятся в Кухню и в планировщик' : 'Сохранится в Кухню и в планировщик'}
             </div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Закрыть создание рецепта"
-            style={{ width: 44, height: 44, borderRadius: 10, border: '1px solid rgba(255,255,255,0.08)',
-              background: 'rgba(255,255,255,0.04)', color: 'rgba(255,255,255,0.6)', cursor: 'pointer', fontSize: 14 }}>✕</button>
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Закрыть создание рецепта"
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 10,
+              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'rgba(255,255,255,0.04)',
+              color: 'rgba(255,255,255,0.6)',
+              cursor: 'pointer',
+              fontSize: 14,
+            }}
+          >
+            ✕
+          </button>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div>
             <div style={labelStyle}>Название</div>
-            <input value={name} onChange={e => { setName(e.target.value); setError(''); }}
-              aria-label="Название рецепта" placeholder="Например: Овсяноблин Power" style={inputStyle} />
+            <input
+              value={name}
+              onChange={(e) => {
+                setName(e.target.value);
+                setError('');
+              }}
+              aria-label="Название рецепта"
+              placeholder="Например: Овсяноблин Power"
+              style={inputStyle}
+            />
           </div>
 
           <div>
             <div style={labelStyle}>Описание (необязательно)</div>
-            <textarea value={description} onChange={e => setDescription(e.target.value)}
-              aria-label="Описание рецепта" placeholder="Чем полезен, когда есть, на что заменить…"
-              rows={2} style={{ ...inputStyle, resize: 'vertical', minHeight: 50, fontSize: 12 }} />
+            <textarea
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+              aria-label="Описание рецепта"
+              placeholder="Чем полезен, когда есть, на что заменить…"
+              rows={2}
+              style={{ ...inputStyle, resize: 'vertical', minHeight: 50, fontSize: 12 }}
+            />
           </div>
 
           <div>
             <div style={labelStyle}>Приём</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
               {MEALS.map((m, i) => (
-                <button key={m.id} type="button" onClick={() => setMeal(m.id)} aria-pressed={meal === m.id}
-                  style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, cursor: 'pointer', fontSize: 11, fontWeight: 700,
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setMeal(m.id)}
+                  aria-pressed={meal === m.id}
+                  style={{
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 700,
                     border: meal === m.id ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.07)',
                     background: meal === m.id ? 'rgba(0,230,138,0.14)' : '#202023',
-                    color: meal === m.id ? '#00e68a' : 'rgba(255,255,255,0.65)' }}>
+                    color: meal === m.id ? '#00e68a' : 'rgba(255,255,255,0.65)',
+                  }}
+                >
                   {m.icon} {m.label}
                 </button>
               ))}
               <div style={{ display: 'flex', alignItems: 'center', gap: 5, marginLeft: 'auto' }}>
-                <input type="number" min={0} value={prepTime}
-                  onChange={e => setPrepTime(Math.max(0, Number.parseInt(e.target.value, 10) || 0))}
+                <input
+                  type="number"
+                  min={0}
+                  value={prepTime}
+                  onChange={(e) => setPrepTime(Math.max(0, Number.parseInt(e.target.value, 10) || 0))}
                   aria-label="Время готовки"
-                  style={{ ...inputStyle, width: 64, padding: '8px 6px', textAlign: 'center' }} />
+                  style={{ ...inputStyle, width: 64, padding: '8px 6px', textAlign: 'center' }}
+                />
                 <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)' }}>мин</span>
               </div>
             </div>
@@ -212,12 +337,30 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
                 { l: 'Белки', v: String(protein), s: setProtein, c: '#60a5fa' },
                 { l: 'Жиры', v: String(fat), s: setFat, c: '#fbbf24' },
                 { l: 'Углеводы', v: String(carbs), s: setCarbs, c: '#fb923c' },
-              ].map(m => (
-                <div key={m.l} style={{ textAlign: 'center', background: '#202023', borderRadius: 12, padding: '8px 4px',
-                  border: `1px solid ${m.c}18` }}>
+              ].map((m) => (
+                <div
+                  key={m.l}
+                  style={{
+                    textAlign: 'center',
+                    background: '#202023',
+                    borderRadius: 12,
+                    padding: '8px 4px',
+                    border: `1px solid ${m.c}18`,
+                  }}
+                >
                   {macro(m.l, m.v, m.s)}
-                  <div style={{ fontSize: 7, fontWeight: 700, color: 'rgba(255,255,255,0.45)', marginTop: 4,
-                    letterSpacing: 0.4, textTransform: 'uppercase' }}>{m.l}</div>
+                  <div
+                    style={{
+                      fontSize: 7,
+                      fontWeight: 700,
+                      color: 'rgba(255,255,255,0.45)',
+                      marginTop: 4,
+                      letterSpacing: 0.4,
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {m.l}
+                  </div>
                 </div>
               ))}
             </div>
@@ -226,12 +369,13 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
           <div>
             <div style={labelStyle}>Ингредиенты и их КБЖУ</div>
             <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginBottom: 6, lineHeight: 1.4 }}>
-              КБЖУ — на указанный вес продукта. Пустые поля подставятся из базы, если продукт там есть; итог рецепта соберётся из состава.
+              КБЖУ — на указанный вес продукта. Пустые поля подставятся из базы, если продукт там есть; итог рецепта
+              соберётся из состава.
             </div>
             <IngredientRowsEditor
               rows={ingredientRows}
               onChange={setIngredientRows}
-              onUseTotals={totals => {
+              onUseTotals={(totals) => {
                 setKcal(Math.round(totals.kcal));
                 setProtein(Math.round(totals.p * 10) / 10);
                 setFat(Math.round(totals.f * 10) / 10);
@@ -242,26 +386,63 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
 
           <div>
             <div style={labelStyle}>Приготовление</div>
-            <textarea value={instructions} onChange={e => setInstructions(e.target.value)}
-              aria-label="Приготовление" placeholder="Коротко шаги..."
-              rows={2} style={{ ...inputStyle, resize: 'vertical', minHeight: 54, fontSize: 12 }} />
+            <textarea
+              value={instructions}
+              onChange={(e) => setInstructions(e.target.value)}
+              aria-label="Приготовление"
+              placeholder="Коротко шаги..."
+              rows={2}
+              style={{ ...inputStyle, resize: 'vertical', minHeight: 54, fontSize: 12 }}
+            />
           </div>
 
           <div>
             <div style={labelStyle}>Теги (через запятую)</div>
-            <input value={tags} onChange={e => setTags(e.target.value)} aria-label="Теги"
-              placeholder="высокий белок, сушка, быстро" style={{ ...inputStyle, fontSize: 12 }} />
+            <input
+              value={tags}
+              onChange={(e) => setTags(e.target.value)}
+              aria-label="Теги"
+              placeholder="высокий белок, сушка, быстро"
+              style={{ ...inputStyle, fontSize: 12 }}
+            />
           </div>
 
           {error && (
-            <div role="alert" style={{ fontSize: 11, color: '#fca5a5', padding: '8px 10px', borderRadius: 9,
-              background: 'rgba(239,68,68,0.10)', border: '1px solid rgba(239,68,68,0.25)' }}>{error}</div>
+            <div
+              role="alert"
+              style={{
+                fontSize: 11,
+                color: '#fca5a5',
+                padding: '8px 10px',
+                borderRadius: 9,
+                background: 'rgba(239,68,68,0.10)',
+                border: '1px solid rgba(239,68,68,0.25)',
+              }}
+            >
+              {error}
+            </div>
           )}
 
-          <button type="button" onClick={save} aria-label="Сохранить рецепт"
-            style={{ width: '100%', padding: '13px', borderRadius: 12, cursor: 'pointer', border: 'none', minHeight: 48,
-              background: 'linear-gradient(135deg,#00e68a,#00c8a0)', color: '#000', fontSize: 13, fontWeight: 800,
-              boxShadow: '0 6px 16px rgba(0,230,138,0.25)' }}>✓ Сохранить рецепт</button>
+          <button
+            type="button"
+            onClick={save}
+            aria-label="Сохранить рецепт"
+            style={{
+              width: '100%',
+              padding: '13px',
+              borderRadius: 12,
+              cursor: 'pointer',
+              border: 'none',
+              minHeight: 48,
+              background: 'linear-gradient(135deg,#00e68a,#00c8a0)',
+              color: '#000',
+              fontSize: 13,
+              fontWeight: 800,
+              boxShadow: '0 6px 16px rgba(0,230,138,0.25)',
+            }}
+          >
+            ✓ Сохранить рецепт
+          </button>
         </div>
       </div>
     </div>

@@ -56,6 +56,13 @@ export function reconMainProteinFloorG(weightKg: number): number {
 /** reconciler: кап белка одного приёма (г). */
 export const RECON_MEAL_PROTEIN_CAP_G = 58;
 
+/**
+ * FIX (аудит PLN-04): физиологические минимумы РУЧНЫХ целей — единый источник для движка
+ * и витрины. Раньше Context поднимал цели до 1200/80/30/50, а Settings показывал введённые
+ * числа (950 ккал / 40 Б), и пользователь видел одно, а план собирался по другому.
+ */
+export const MANUAL_GOAL_FLOORS = { kcal: 1200, protein: 80, fat: 30, carbs: 50 } as const;
+
 // ─────────────────────────────────────────────────────────────────────────────
 // БЕЛОК — MPS-коридор приёма (г/кг LBM)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -113,7 +120,7 @@ export const FAT_CAP_WEIGHT_MULT = 1.05;
 
 /** Базовая формула клетчатки: 14 г на 1000 ккал, кламп 25–50. */
 export function FIBER_CAP_G(kcal: number): number {
-  return Math.max(25, Math.min(50, Math.round((kcal || 0) / 1000 * 14)));
+  return Math.max(25, Math.min(50, Math.round(((kcal || 0) / 1000) * 14)));
 }
 /** Жёсткий реализм-кап клетчатки дня (независимо от ккал). */
 export const FIBER_HARD_CAP_G = 85;

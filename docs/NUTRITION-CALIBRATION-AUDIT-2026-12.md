@@ -264,3 +264,53 @@ month; архив = скрытие; имя/ккал сохранённого в�
 
 Остаток по DATA-02: 3 ячейки матрицы стоят на 86 г (+1 г к 85) — инженерный допуск ±2 г на округление; для строгого 85 нужен swap «волокнистый овощ → низко-клетчаточный крахмал», это отдельный калибровочный проход.
 
+## 9. Третий проход: остаток P1 (PLN-04/05/06, NUT-13/17, DATA-05/07/11)
+
+| ID | Что сделано | Файл | Проверка |
+| --- | --- | --- | --- |
+| PLN-04 | Единый источник `MANUAL_GOAL_FLOORS` (1200/80/30/50); плитки и строка «План будет собран на» показывают те же полы, что движок, плюс явная плашка «движок поднимает до минимумов» | `planner-day-limits.ts`, `IndividualPlanSettings.tsx`, `IndividualPlanContext.tsx` | `settings-clicks` |
+| PLN-05 | «Автокоррекция» получает тот же набор ограничений, что генерация: health-исключения, авто-исключения органов, категории, аллергены/диеты, интолерантности (`filterByIntolerance`) | `IndividualPlanContext.tsx` | settings/UI |
+| PLN-06 | При редактировании дня недели/3-дневки `correctedDay` пишется в `weekPlan`/`threeDayPlan` по индексу, пересчитываются итоги плана и закупки | `IndividualPlanContext.tsx` | UI e2e |
+| NUT-13 | Нет времени приёмов → «Разрыв: н/д», «— Предтрен/Посттрен» вместо 0 ч и ✕; рекомендация «время не указано» | `nutrition-report.engine.ts`, `NutritionScreen.tsx` | `planner-reports` |
+| NUT-17 | Карточка качества получает цель профиля (`cut/bulk/maintain`) и PAL по шагам/дням тренировок вместо жёстких `maintain/moderate` | `NutritionDiary.tsx`, `NutritionScreen.tsx` | diary tests |
+| DATA-05 | `sodiumTargetMg(opts)` — единая цель с coverage (`getMicroTargets`: на тренировочном дне 3000+5·кг); приёмы, день и карточка воды используют её | `planner-meal-sodium.ts`, `MealListRender.tsx`, `IndividualPlanContext.tsx` | `portability-sodium` |
+| DATA-07 | 5 fast-food строк пересчитаны на 100 г: chicken_teriyaki, ramen_egg, chicken_curry_rice, beef_stroganoff, fastfood_burger_beef (включая микро) | `nutrition-database.ts`, `nutrition-database-supplement-other.ts` | data/matrix |
+| DATA-11 | Нота корректора переписывается по ФИНАЛЬНОЙ тарелке; приёмка требует улучшения и до, и после квот/peri-тримов | `planner-recipe-mode.ts` | `recipe-corrector-canon`, `recipe-canon` |
+| DATA-01 | **Попытка исправления откатана:** cooked seitan (26.3 Б/100 г) ломал экстремальные углеводные дни («не-еда» 10 → 15, snack3 20 → 9 г Б). Строка остаётся 141 ккал/75 Б как явный долг; нужна калибровка экстремальных дней | `nutrition-database.ts` | notfood/quality |
+| DATA-03/06/08/09/10 | Не менялись: единицы полов белка (нужна переинтерпретация порций), пропуски ингредиентов рецептов, 4 ккал/г клетчатки, частичное микро-покрытие, VitA-выбросы (нет надёжного первоисточника) | — | — |
+
+Проверки третьего прохода: матрица **208/208** (2.9 % / 4.6 % / 64.9 %, клетчатка 86), `quality-guards` + `notfood` + `convergence` — **3/3**, `settings-clicks1–4` + sodium + reports + corrector + canon — **10/10**, `verify:apk-design` — OK.
+
+## 10. Четвёртый проход: дневник/APK (NUT-07/19/20/21/28/29)
+
+| ID | Что сделано | Файл |
+| --- | --- | --- |
+| NUT-07 | «Импорт из плана» спрашивает подтверждение, если в дне уже есть записи (отмена не трогает данные) | `useDiaryDayOps.ts` |
+| NUT-19 | Виджет APK пишет микро/клетчатку из FOOD_DB (масштаб на порцию), а не только КБЖУ | `widget-sync.ts` |
+| NUT-20 | Новый OCR/AI-разбор спрашивает, если очередь уже не пуста (не заменяет молча) | `useDiaryQueue.ts` |
+| NUT-21 | «⚡ в дневник» использует реальную порцию из `servingSize` (4 г псиллиума, 220 г бургера), а не 100 г | `AddFoodPanel.tsx` |
+| NUT-28 | Баннер квоты получил рабочую кнопку экспорта (JSON через apk-share) | `NutritionDiary.tsx` |
+| NUT-29 | Импорт JSON предупреждает, что записи ДОБАВЯТСЯ к существующим (возможны дубликаты) | `NutritionDiary.tsx` |
+
+Проверки: `NutritionScreen_parts/diary` — **12/12**, `diary-storage-v2` — OK. Общие widget-тесты (`widget-bridge`, `widget-sync-serial`) содержат 2 падения в workout/analytics-ветках, не связанных с правкой food-очереди (в diff только food-блок).
+
+## 11. Пятый проход: ресторан, отчёты, сканер (NUT-06/08/24/25/35)
+
+| ID | Что сделано | Файл |
+| --- | --- | --- |
+| NUT-08 | Ресторан: «Порция ×1» = реальная порция из `servingSize` (220 г бургера, 350 г рамена); карточка, итог и корзина считают `per100 × граммы/100`, а не per100 × множитель | `NutritionScreen.tsx` |
+| NUT-35 | Итог «КБЖУ выбранных» считается по ВСЕМ выбранным блюдам, а не только по текущему фильтру кухни/поиска | `NutritionScreen.tsx` |
+| NUT-24 | Параметры отчёта берутся из профиля: `health.chronicConditions`, `varietyStrictness`, `budget`, `carbPeriodization` — вместо `[]/'max'/'medium'/'none'` | `NutritionScreen.tsx` |
+| NUT-25 | На пустом периоде отчёт не генерируется и не архивируется — тост «нет записей» | `NutritionScreen.tsx` |
+| NUT-06 | Верхний сканер подписан «＋ В дневник» (он пишет сразу), а не «В очередь»; подпись — проп `quickAddLabel` | `BarcodeScanner.tsx`, `NutritionScreen.tsx` |
+| NUT-26 | «Блюдо» рисует реальную граммовку дневника (`qty`/`amount`), а не выдуманные `kcal/2` | `NutritionScreen.tsx` |
+| NUT-31 | «Сохранить правки» отчёта валидирует JSON и квоту: произвольный текст больше не попадает в кэш | `NutritionScreen.tsx` |
+| NUT-34 | График веса слушает `he-weight-updated`/`he-diary-updated`, а не только смену range | `NutritionCharts.tsx` |
+| NUT-27 | Добавление из поиска больше не перезаписывает «Избранное» (лимит 12 вытеснял явные звёзды); снимок сети сохраняет только ⭐ | `useDiaryQueue.ts` |
+| NUT-36 | Удаление записи можно отменить: снимок дня + баннер «↩ Вернуть» (при квоте восстановление не врёт) | `useDiaryDayOps.ts`, `NutritionDiary.tsx` |
+| DATA-09 | Частичное микро-покрытие помечается «≥» в карточке покрытия и чипах дня (часть продуктов без значения — сумма неполная) | `IndividualPlanResults.tsx`, `MealListRender.tsx` |
+| NUT-38 | Виджет APK показывает сырой % (145 %), полоса остаётся зажатой до 100 | `NutritionPanelWidgetProvider.java` |
+| NUT-22 | Кастомный продукт/рецепт/пресет сообщают успех только если запись реально легла: `saveCustomFood` → boolean, `saveOrUpdateCustomFood`/`deleteUserRecipe`/`saveUserRecipe` → `CustomFoodStorageError`/`RecipeStorageError`, пресеты проверяют localStorage после записи; при квоте — ошибка, диалог не закрывается; планировщик и «Кухня» больше не используют legacy-фасад | `meal-custom-food.ts`, `user-recipes.ts`, `useDiaryPresets.ts`, `NutritionCustomFood.tsx`, `RecipeCreateModal.tsx`, `useLabelScan.ts`, `AddToBaseModal.tsx`, `IndividualPlanResults.tsx`, `RecipesTabModern.tsx` |
+
+Проверки: esbuild-парсинг изменённых файлов — OK; UI-маркеры APK — OK; целевые сьюты дневника — **13/13**; квота/продукты/рецепты/пресеты — **6/6**.
+

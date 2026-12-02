@@ -18,6 +18,7 @@
  */
 import { findFoodById } from '../../../../core/nutrition-database';
 import { getMicroFromFood } from './planner-micro-reader';
+import { getMicroTargets } from './planner-micro-coverage';
 
 /** IOM DRI: 2300 мг Na/сут (верхняя граница для взрослых). */
 export const SODIUM_RDA_MG = 2300;
@@ -126,10 +127,26 @@ export function sodiumToSaltG(naMg: number): number {
   return Math.round((Math.max(0, naMg) * 2.5) / 10) / 100;
 }
 
-/** Цель по натрию: пик-неделя/преп-оверрайд важнее базовой RDA. */
-export function sodiumTargetMg(override?: number | null): number {
+/**
+ * Цель по натрию: пик-неделя/преп-оверрайд важнее базовой RDA.
+ * FIX (аудит DATA-05): на тренировочном дне цель — та же, что у отчёта покрытия
+ * (`getMicroTargets`: max(2300, 3000 + 5·кг)), а не жёсткие 2300. Иначе день 2500 мг
+ * был «109 %» в приёме и «68 %» в покрытии.
+ */
+export function sodiumTargetMg(
+  override?: number | null,
+  opts?: { weightKg?: number; isTrainingDay?: boolean; sex?: 'male' | 'female' },
+): number {
   const v = Number(override);
-  return Number.isFinite(v) && v > 0 ? v : SODIUM_RDA_MG;
+  if (Number.isFinite(v) && v > 0) return v;
+  const w = Math.max(30, Number(opts?.weightKg) || 80);
+  const target = getMicroTargets(
+    opts?.sex === 'female' ? 'female' : 'male',
+    w,
+    'maintenance',
+    !!opts?.isTrainingDay,
+  ).find((t) => t.nutrient === 'Na');
+  return target ? target.target : SODIUM_RDA_MG;
 }
 
 /** Цвет-код доли дня: до 35% зелёный, до 50% жёлтый, выше — красный. */

@@ -1,14 +1,22 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { CustomFoodEntry } from '../meal-custom-food';
 import {
   CUSTOM_FOODS_CHANGED_EVENT,
+  CustomFoodStorageError,
   customFoodToFoodItem,
   deleteCustomFood,
   findCustomFoodByBarcode,
   loadCustomFoods,
   saveCustomFood,
+  saveCustomTargets,
   saveOrUpdateCustomFood,
 } from '../meal-custom-food';
+
+function quotaError(): Error {
+  const err = new Error('Quota exceeded');
+  err.name = 'QuotaExceededError';
+  return err;
+}
 
 function entry(overrides: Partial<CustomFoodEntry> = {}): CustomFoodEntry {
   return {
@@ -44,7 +52,9 @@ describe('meal-custom-food: своя база продуктов', () => {
 
   it('не плодит дубли при повторном сохранении того же штрихкода', () => {
     const first = saveOrUpdateCustomFood(entry({ barcode: '4600000000000' }));
-    const second = saveOrUpdateCustomFood(entry({ id: 'another', name: 'Йогурт обновлённый', kcal: 62, barcode: '4600000000000' }));
+    const second = saveOrUpdateCustomFood(
+      entry({ id: 'another', name: 'Йогурт обновлённый', kcal: 62, barcode: '4600000000000' }),
+    );
     expect(second.id).toBe(first.id);
     expect(loadCustomFoods()).toHaveLength(1);
     expect(loadCustomFoods()[0]).toMatchObject({ id: first.id, name: 'Йогурт обновлённый', kcal: 62 });
@@ -82,7 +92,16 @@ describe('meal-custom-food: своя база продуктов', () => {
 
   it('отдаёт FoodItem для поиска в дневнике', () => {
     const food = customFoodToFoodItem(entry({ sodium_mg: 40, barcode: '460' }));
-    expect(food).toMatchObject({ id: 'custom_label_1', name: 'Йогурт 2%', kcal: 60, protein: 3, fat: 2, carbs: 5, category: 'dairy', servingSize: '100 г' });
+    expect(food).toMatchObject({
+      id: 'custom_label_1',
+      name: 'Йогурт 2%',
+      kcal: 60,
+      protein: 3,
+      fat: 2,
+      carbs: 5,
+      category: 'dairy',
+      servingSize: '100 г',
+    });
     expect(food.micros?.Na).toBe(40);
   });
 
@@ -98,5 +117,54 @@ describe('meal-custom-food: своя база продуктов', () => {
     saveCustomFood(entry());
     deleteCustomFood('custom_label_1');
     expect(loadCustomFoods()).toHaveLength(0);
+  });
+});
+
+describe('meal-custom-food: честный отчёт о записи', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('saveCustomFood при квоте возвращает false, не пишет и не шлёт событие', () => {
+    const handler = vi.fn();
+    window.addEventListener(CUSTOM_FOODS_CHANGED_EVENT, handler);
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw quotaError();
+    });
+
+    expect(saveCustomFood(entry())).toBe(false);
+    expect(loadCustomFoods()).toEqual([]);
+    expect(handler).not.toHaveBeenCalled();
+    window.removeEventListener(CUSTOM_FOODS_CHANGED_EVENT, handler);
+  });
+
+  it('saveOrUpdateCustomFood при квоте бросает типизированную ошибку, а не молчит', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw quotaError();
+    });
+
+    expect(() => saveOrUpdateCustomFood(entry())).toThrow(CustomFoodStorageError);
+    expect(loadCustomFoods()).toEqual([]);
+  });
+
+  it('deleteCustomFood при квоте возвращает false и оставляет продукт', () => {
+    saveCustomFood(entry());
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw quotaError();
+    });
+
+    expect(deleteCustomFood('custom_label_1')).toBe(false);
+    expect(loadCustomFoods()).toHaveLength(1);
+  });
+
+  it('saveCustomTargets при квоте возвращает false', () => {
+    vi.spyOn(localStorage, 'setItem').mockImplementation(() => {
+      throw quotaError();
+    });
+
+    expect(saveCustomTargets({ kcal: 2500, protein: 160, fat: 80, carbs: 300, fiber: 35, water: 2.5 })).toBe(false);
   });
 });

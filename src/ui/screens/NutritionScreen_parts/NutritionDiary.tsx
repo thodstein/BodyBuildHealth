@@ -56,8 +56,11 @@ export const NutritionDiary: React.FC<{
   weight?: number;
   age?: number;
   sex?: 'male' | 'female';
+  /** FIX (аудит NUT-17): цель профиля и уровень активности — для карточки качества. */
+  goal?: string;
+  activityLevel?: 'low' | 'moderate' | 'high';
   onDiaryChange?: () => void;
-}> = ({ foodEntries, targets, weight: w, age: a, sex: s, onDiaryChange }) => {
+}> = ({ foodEntries, targets, weight: w, age: a, sex: s, goal, activityLevel, onDiaryChange }) => {
   const weight = w || 80;
   const age = a || 30;
   const sex = s || 'male';
@@ -162,6 +165,9 @@ export const NutritionDiary: React.FC<{
     foodTriggers,
     mealMood,
     deleteItem,
+    undoDelete,
+    undoDeleteState,
+    dismissUndoDelete,
     clearDay,
     confirmClearDay,
     openEdit,
@@ -445,7 +451,73 @@ export const NutritionDiary: React.FC<{
       )}
 
       {/* Живой баннер ошибок хранилища (PRO-стекло + детали; без recovery-кнопок: экспорта хватает в секции Данные) */}
-      <StorageErrorBanner error={storageError} onDismiss={() => setStorageError(null)} />
+      <StorageErrorBanner
+        error={storageError}
+        onDismiss={() => setStorageError(null)}
+        // FIX (аудит NUT-28): при квоте баннер предлагал экспорт, но кнопки не было.
+        onExport={async () => {
+          const json = exportDiaryJSON();
+          const outcome = await saveTextFileApk(`diary_${localIsoDate()}.json`, json, 'application/json;charset=utf-8');
+          showToast(outcome === 'failed' ? '❌ Не удалось сохранить файл' : shareOutcomeLabel(outcome));
+        }}
+      />
+
+      {/* FIX (аудит NUT-36): удаление записи можно отменить, пока баннер виден. */}
+      {undoDeleteState && (
+        <div
+          data-undo-delete="1"
+          style={{
+            position: 'fixed',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            bottom: 16,
+            zIndex: 1000,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            padding: '8px 10px',
+            borderRadius: 12,
+            background: '#202023',
+            border: '1px solid rgba(0,230,138,0.25)',
+            boxShadow: '0 4px 20px rgba(0,0,0,0.35)',
+          }}
+        >
+          <span style={{ fontSize: 11, color: '#fff', maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis' }}>
+            Удалено: {undoDeleteState.label}
+          </span>
+          <button
+            onClick={() => undoDelete()}
+            style={{
+              minHeight: 36,
+              padding: '6px 10px',
+              borderRadius: 8,
+              border: 'none',
+              background: '#00e68a',
+              color: '#000',
+              fontWeight: 700,
+              fontSize: 11,
+              cursor: 'pointer',
+            }}
+          >
+            ↩ Вернуть
+          </button>
+          <button
+            onClick={dismissUndoDelete}
+            aria-label="Скрыть отмену"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 8,
+              border: '1px solid rgba(255,255,255,0.1)',
+              background: 'transparent',
+              color: 'rgba(255,255,255,0.7)',
+              cursor: 'pointer',
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      )}
 
       <ModernHero
         icon="📓"
@@ -1332,9 +1404,8 @@ export const NutritionDiary: React.FC<{
                     // клетчатку порции из micros, иначе — FOOD_DB × граммы/100.
                     const microFiber = Number(i.micros?.fiber_g) || 0;
                     const dbFood = microFiber > 0 ? undefined : findFoodById(i.foodId || i.id);
-                    const fiber = microFiber > 0
-                      ? microFiber
-                      : Math.round(((dbFood?.fiber || 0) * grams) / 100 * 10) / 10;
+                    const fiber =
+                      microFiber > 0 ? microFiber : Math.round((((dbFood?.fiber || 0) * grams) / 100) * 10) / 10;
                     return {
                       id: i.name || 'unknown',
                       name: i.name || '',
@@ -1351,8 +1422,14 @@ export const NutritionDiary: React.FC<{
               weight={weight}
               age={age}
               sex={sex}
-              goal={sex === 'male' ? 'maintain' : 'maintain'}
-              activityLevel="moderate"
+              goal={
+                goal === 'cutting' || goal === 'cut' || goal === 'fat_loss'
+                  ? 'cut'
+                  : goal === 'mass' || goal === 'bulk' || goal === 'strength'
+                    ? 'bulk'
+                    : 'maintain'
+              }
+              activityLevel={activityLevel || 'moderate'}
             />
           </DiarySection>
           {Object.keys(dayMeals).length > 0 && (
@@ -1712,6 +1789,15 @@ export const NutritionDiary: React.FC<{
                   const reader = new FileReader();
                   reader.onload = (ev) => {
                     const json = ev.target?.result as string;
+                    // FIX (аудит NUT-29): повторный импорт молча удваивал дневник.
+                    if (
+                      Object.keys(diaryData).length > 0 &&
+                      !window.confirm(
+                        `В дневнике уже ${Object.keys(diaryData).length} дн. Импорт ДОБАВИТ записи к существующим (возможны дубликаты). Продолжить?`,
+                      )
+                    ) {
+                      return;
+                    }
                     const result = importDiaryJSON(json);
                     if (result.success) {
                       setDiaryData(readDiaryV2());

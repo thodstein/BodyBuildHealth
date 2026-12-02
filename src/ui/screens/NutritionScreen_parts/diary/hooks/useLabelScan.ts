@@ -11,7 +11,12 @@ import {
   mapLabelPayloadToNutritionLabel,
   recognizeFoodPhoto,
 } from '../../../../../engines/food-vision.engine';
-import { saveOrUpdateCustomFood, type CustomFoodEntry } from '../../../../../engines/meal-custom-food';
+import {
+  saveOrUpdateCustomFood,
+  CustomFoodStorageError,
+  type CustomFoodEntry,
+} from '../../../../../engines/meal-custom-food';
+import { DIARY_SAVE_FAILED_TOAST } from '../diary-save-toast';
 import type { LabelDraftView } from '../LabelNutritionPanel';
 
 interface LabelDraftInternal extends LabelDraftView {
@@ -72,7 +77,7 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
     (
       value: LabelDraftInternal,
       opts?: { silent?: boolean; keepId?: string | null; rawText?: string },
-    ): CustomFoodEntry => {
+    ): CustomFoodEntry | null => {
       // Текст распознавания передаём явно: после setRawText() в том же тике
       // state ещё старый, и в labelText попал бы предыдущий снимок.
       const text = opts?.rawText ?? rawText;
@@ -95,7 +100,15 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
         { id: opts?.keepId || undefined, barcode: value.barcode, brand: value.brand },
       );
 
-      const saved = saveOrUpdateCustomFood(entry);
+      let saved: CustomFoodEntry;
+      try {
+        saved = saveOrUpdateCustomFood(entry);
+      } catch (error) {
+        if (!(error instanceof CustomFoodStorageError)) throw error;
+        // Черновик остаётся в панели: можно освободить место и сохранить снова.
+        showToast(DIARY_SAVE_FAILED_TOAST);
+        return null;
+      }
       setSavedId(saved.id);
       setDraft((prev) => (prev ? { ...prev, savedToBase: true } : prev));
 
@@ -254,6 +267,7 @@ export function useLabelScan({ showToast, onAddToQueue }: Options) {
   const handleAddToDiary = useCallback(() => {
     if (!draft) return;
     const saved = persist(draft, { keepId: savedId, silent: true });
+    if (!saved) return;
     onAddToQueue(saved);
     // FIX button-audit: кнопка теперь «В очередь», и тост говорит правду:
     // продукт ещё не записан в день, его надо проверить и сохранить из очереди.

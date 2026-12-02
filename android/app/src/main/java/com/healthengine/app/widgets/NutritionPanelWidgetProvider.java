@@ -183,7 +183,8 @@ public class NutritionPanelWidgetProvider extends AppWidgetProvider {
 
         boolean sum = !"day".equals(period);
         int shown = sum ? (days > 0 ? Math.round(total / (float) days) : 0) : total;
-        int pct = target > 0 ? Math.min(100, Math.round(shown * 100f / target)) : 0;
+        int pctRaw = target > 0 ? Math.max(0, Math.round(shown * 100f / target)) : 0;
+        int pct = Math.min(100, pctRaw);
         boolean has = sum ? days > 0 : (total > 0 || target > 0);
         String unit = UNITS[idx];
 
@@ -198,9 +199,9 @@ public class NutritionPanelWidgetProvider extends AppWidgetProvider {
         v.setTextViewText(ids.value,
                 has ? ((sum ? "ср " : "") + NutritionWidgetProvider.formatNum(shown) + " " + unit) : "—");
         v.setTextColor(ids.value, has ? C_TEXT : C_MUTED);
-        v.setTextViewText(ids.pct, target > 0 && has ? (pct + "%") : "—");
+        v.setTextViewText(ids.pct, target > 0 && has ? (pctRaw + "%") : "—");
         v.setTextColor(ids.pct,
-                has && target > 0 && shown > target ? C_DANGER : (has && pct >= 100 ? C_ACCENT : C_MUTED));
+                has && target > 0 && shown > target ? C_DANGER : (has && pctRaw >= 100 ? C_ACCENT : C_MUTED));
 
         // ---- подпись: остаток дня или сумма и дни за период ----
         String sub;

@@ -73,12 +73,36 @@ const CUSTOM_TARGETS_KEY = 'custom_targets_v1';
 /** Событие для экранов поиска/дневника — «база своих продуктов изменилась». */
 export const CUSTOM_FOODS_CHANGED_EVENT = 'he:custom-foods-changed';
 
+/** Продукт не лёг в localStorage (квота/приватный режим) — вызывающий не должен врать об успехе. */
+export class CustomFoodStorageError extends Error {
+  constructor(message = 'Не удалось сохранить продукт: хранилище переполнено') {
+    super(message);
+    this.name = 'CustomFoodStorageError';
+  }
+}
+
 function notifyChanged(): void {
-  try { window.dispatchEvent(new CustomEvent(CUSTOM_FOODS_CHANGED_EVENT)); } catch { /* no window (tests/SSR) */ }
+  try {
+    window.dispatchEvent(new CustomEvent(CUSTOM_FOODS_CHANGED_EVENT));
+  } catch {
+    /* no window (tests/SSR) */
+  }
+}
+
+/** true — запись легла; false — нет (квота). Событие шлём только после успешной записи. */
+function writeFoods(foods: CustomFoodEntry[]): boolean {
+  try {
+    localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify(foods));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
 function normalizeBarcode(raw: string | undefined): string {
-  return String(raw ?? '').replace(/\D/g, '').trim();
+  return String(raw ?? '')
+    .replace(/\D/g, '')
+    .trim();
 }
 
 /** GTIN пишут с ведущим нулём и без — сравниваем оба варианта. */
@@ -92,24 +116,31 @@ function barcodeVariants(raw: string | undefined): string[] {
 }
 
 function normalizeName(raw: string): string {
-  return String(raw ?? '').toLowerCase().replace(/ё/g, 'е').replace(/[^a-zа-я0-9]+/gi, ' ').trim();
+  return String(raw ?? '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/[^a-zа-я0-9]+/gi, ' ')
+    .trim();
 }
 
 /** Имена-заглушки: по ним нельзя решать, что это тот же самый продукт. */
 const GENERIC_FOOD_NAMES = new Set(['продукт с упаковки', 'продукт', 'блюдо', 'неизвестно', 'unknown', 'food']);
 
-export function saveCustomFood(entry: CustomFoodEntry): void {
+export function saveCustomFood(entry: CustomFoodEntry): boolean {
   const foods = loadCustomFoods();
-  const idx = foods.findIndex(f => f.id === entry.id);
-  if (idx >= 0) foods[idx] = entry; else foods.push(entry);
-  try { localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify(foods)); } catch { /* quota */ }
+  const idx = foods.findIndex((f) => f.id === entry.id);
+  if (idx >= 0) foods[idx] = entry;
+  else foods.push(entry);
+  if (!writeFoods(foods)) return false;
   notifyChanged();
+  return true;
 }
 
 /**
  * Сохранить продукт, не плодя дубли: один и тот же штрихкод — одна запись,
  * а продукт с фото этикетки без штрихкода обновляет совпадение по названию.
  * Возвращает актуальную запись с постоянным id.
+ * Бросает CustomFoodStorageError, если запись не легла (квота/приватный режим).
  */
 export function saveOrUpdateCustomFood(entry: CustomFoodEntry): CustomFoodEntry {
   const foods = loadCustomFoods();
@@ -117,14 +148,14 @@ export function saveOrUpdateCustomFood(entry: CustomFoodEntry): CustomFoodEntry 
   const name = normalizeName(entry.name);
   let idx = -1;
   if (barcode) {
-    idx = foods.findIndex(f => barcodeVariants(f.barcode).includes(barcode));
+    idx = foods.findIndex((f) => barcodeVariants(f.barcode).includes(barcode));
   }
   // Совпадение по названию — только если штрихкоды не конфликтуют: второй
   // товар той же марки/вкуса с другим штрихкодом раньше затирал первый, и
   // сканер начинал отдавать чужое КБЖУ. Безымянный «Продукт с упаковки» по
   // названию не ищем вовсе — иначе все фото без названия сливались в одну запись.
   if (idx < 0 && name && !GENERIC_FOOD_NAMES.has(name)) {
-    idx = foods.findIndex(f => normalizeName(f.name) === name && (!barcode || !normalizeBarcode(f.barcode)));
+    idx = foods.findIndex((f) => normalizeName(f.name) === name && (!barcode || !normalizeBarcode(f.barcode)));
   }
   if (idx >= 0) {
     const existing = foods[idx];
@@ -134,18 +165,23 @@ export function saveOrUpdateCustomFood(entry: CustomFoodEntry): CustomFoodEntry 
     if (!barcode && existing.barcode) merged.barcode = existing.barcode;
     if (GENERIC_FOOD_NAMES.has(name) && existing.name) merged.name = existing.name;
     foods[idx] = merged;
-    try { localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify(foods)); } catch { /* quota */ }
+    if (!writeFoods(foods)) throw new CustomFoodStorageError();
     notifyChanged();
     return merged;
   }
   foods.push(entry);
-  try { localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify(foods)); } catch { /* quota */ }
+  if (!writeFoods(foods)) throw new CustomFoodStorageError();
   notifyChanged();
   return entry;
 }
 
 export function loadCustomFoods(): CustomFoodEntry[] {
-  try { const raw = localStorage.getItem(CUSTOM_FOODS_KEY); return raw ? JSON.parse(raw) : []; } catch { return []; }
+  try {
+    const raw = localStorage.getItem(CUSTOM_FOODS_KEY);
+    return raw ? JSON.parse(raw) : [];
+  } catch {
+    return [];
+  }
 }
 
 export function findCustomFoodByBarcode(raw: string | undefined): CustomFoodEntry | null {
@@ -153,7 +189,7 @@ export function findCustomFoodByBarcode(raw: string | undefined): CustomFoodEntr
   if (variants.length === 0) return null;
   const foods = loadCustomFoods();
   for (const variant of variants) {
-    const hit = foods.find(f => barcodeVariants(f.barcode).includes(variant));
+    const hit = foods.find((f) => barcodeVariants(f.barcode).includes(variant));
     if (hit) return hit;
   }
   return null;
@@ -193,16 +229,41 @@ export function customFoodToFoodItem(entry: CustomFoodEntry): FoodItem {
   };
 }
 
-export function deleteCustomFood(id: string): void {
-  const foods = loadCustomFoods().filter(f => f.id !== id);
-  try { localStorage.setItem(CUSTOM_FOODS_KEY, JSON.stringify(foods)); } catch { /* quota */ }
+export function deleteCustomFood(id: string): boolean {
+  const foods = loadCustomFoods().filter((f) => f.id !== id);
+  if (!writeFoods(foods)) return false;
   notifyChanged();
+  return true;
 }
 
-export function saveCustomTargets(targets: { kcal: number; protein: number; fat: number; carbs: number; fiber: number; water: number }): void {
-  localStorage.setItem(CUSTOM_TARGETS_KEY, JSON.stringify(targets));
+export function saveCustomTargets(targets: {
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  fiber: number;
+  water: number;
+}): boolean {
+  try {
+    localStorage.setItem(CUSTOM_TARGETS_KEY, JSON.stringify(targets));
+    return true;
+  } catch {
+    return false;
+  }
 }
 
-export function loadCustomTargets(): { kcal: number; protein: number; fat: number; carbs: number; fiber: number; water: number } | null {
-  try { const raw = localStorage.getItem(CUSTOM_TARGETS_KEY); return raw ? JSON.parse(raw) : null; } catch { return null; }
+export function loadCustomTargets(): {
+  kcal: number;
+  protein: number;
+  fat: number;
+  carbs: number;
+  fiber: number;
+  water: number;
+} | null {
+  try {
+    const raw = localStorage.getItem(CUSTOM_TARGETS_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
 }

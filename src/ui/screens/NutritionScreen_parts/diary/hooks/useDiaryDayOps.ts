@@ -24,6 +24,8 @@ export function useDiaryDayOps({
 }) {
   const [editItem, setEditItem] = useState<{ meal: string; idx: number; item: any } | null>(null);
   const [editQty, setEditQty] = useState(100);
+  // FIX (аудит NUT-36): снимок последнего удаления для «↩ Вернуть».
+  const [undoDeleteState, setUndoDeleteState] = useState<{ date: string; day: any; label: string } | null>(null);
   const [copySource, setCopySourceState] = useState<string | null>(null);
   // FIX button-audit: «Копировать приём» запоминало только имя приёма, а вставка
   // читала приём из ТЕКУЩЕГО дня — после смены даты копировался приём дня-получателя.
@@ -63,6 +65,13 @@ export function useDiaryDayOps({
       const data = { ...diaryData };
       const day = data[selectedDate];
       if (!day?.meals?.[meal]) return;
+      // FIX (аудит NUT-36): снимок удаляемой записи — для «↩ Вернуть» без перезагрузки.
+      const _removed = day.meals[meal][idx];
+      const _undoSnapshot = {
+        date: selectedDate,
+        day: JSON.parse(JSON.stringify(day)),
+        label: String(_removed?.name || 'запись'),
+      };
       // FIX button-audit: shallow-копия дня мутировала diaryData на месте —
       // при провале записи удаление всё равно было видно до перезагрузки.
       const meals = {
@@ -76,10 +85,25 @@ export function useDiaryDayOps({
         showToast(DIARY_SAVE_FAILED_TOAST);
         return;
       }
-      showToast('🗑 Удалено');
+      setUndoDeleteState(_undoSnapshot);
+      showToast(`🗑 Удалено: ${_undoSnapshot.label}`);
     },
     [diaryData, selectedDate, saveDiary, showToast],
   );
+
+  const undoDelete = useCallback(() => {
+    if (!undoDeleteState) return false;
+    const data = { ...diaryData, [undoDeleteState.date]: undoDeleteState.day };
+    if (saveDiary(data) === false) {
+      showToast(DIARY_SAVE_FAILED_TOAST);
+      return false;
+    }
+    const label = undoDeleteState.label;
+    setUndoDeleteState(null);
+    showToast(`↩ Восстановлено: ${label}`);
+    return true;
+  }, [undoDeleteState, diaryData, saveDiary, showToast]);
+  const dismissUndoDelete = useCallback(() => setUndoDeleteState(null), []);
 
   const clearDay = useCallback(() => {
     if (!diaryData[selectedDate]) return;
@@ -298,6 +322,18 @@ export function useDiaryDayOps({
         return;
       }
       const data = { ...diaryData };
+      // FIX (аудит NUT-07): повторное «Из плана» молча удваивало день. Спрашиваем, если
+      // в выбранном дне уже есть записи; отмена не трогает данные.
+      const _existingCount = Object.values(data[selectedDate]?.meals || {}).reduce(
+        (s: number, arr: any) => s + (Array.isArray(arr) ? arr.length : 0),
+        0,
+      );
+      if (
+        _existingCount > 0 &&
+        !window.confirm(`В дневнике уже ${_existingCount} записей. Импорт плана добавит их поверх — продолжить?`)
+      ) {
+        return;
+      }
       // FIX button-audit: план дописывался в объект дня из diaryData на месте —
       // при провале записи импорт всё равно оставался видимым в памяти.
       const day = data[selectedDate]
@@ -373,6 +409,9 @@ export function useDiaryDayOps({
     foodTriggers,
     mealMood,
     deleteItem,
+    undoDelete,
+    undoDeleteState,
+    dismissUndoDelete,
     clearDay,
     confirmClearDay,
     openEdit,

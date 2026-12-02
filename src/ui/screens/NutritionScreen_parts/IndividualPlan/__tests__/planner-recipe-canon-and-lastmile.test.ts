@@ -225,11 +225,15 @@ describe('§8.135: canonPct движка прокидывается в реце�
     // (движок до корректора — false, контур после корректора — true): это не регресс,
     // а работа §8.135 — канон 2 заставляет корректор дотянуть день.
     expect(day.deviationPct, `контур ${day.deviationPct}%`).toBeLessThanOrEqual(2);
-    // Канон виден в строке корректора: postDev 2.4 % > 2 → без «(≤2%)», а на общем каноне — «(≤3%)».
+    // FIX (аудит DATA-11): нота теперь называет ФИНАЛ после поздних проходов, а не
+    // промежуточные 2.4 %; день реально сходится к ≤2 %, поэтому маркер (≤2%) присутствует.
     const corr2 = (day.notes as string[]).filter((n) => n.includes('Корректор дневных целей'));
     expect(corr2, `ноты: ${(day.notes as string[]).join(' | ')}`).toHaveLength(1);
-    expect(corr2[0]).toContain('5% → 2.4%');
-    expect(corr2[0]).not.toContain('(≤2%)');
+    expect(corr2[0]).toContain('5% →');
+    const post2 = Number((corr2[0].match(/→ ([\d.]+)%/) || [])[1]);
+    expect(Number.isFinite(post2), `строка корректора: ${corr2[0]}`).toBe(true);
+    expect(post2, `корректор дошёл до ${post2}%`).toBeLessThanOrEqual(2);
+    expect(corr2[0]).toContain('(≤2%)');
     const day3 = assemble(MANUAL_4000_105, PLANNER_CONVERGENCE_PCT);
     const corr3 = (day3.notes as string[]).filter((n) => n.includes('Корректор дневных целей'));
     expect(corr3).toHaveLength(1);

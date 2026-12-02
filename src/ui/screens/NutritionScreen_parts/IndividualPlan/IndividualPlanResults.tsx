@@ -10,6 +10,7 @@ import { effectiveSpecialMealTarget } from './planner-special-meal-state';
 import { sumDayTotals, totalsAfterGramChange } from './planner-recipe-mode';
 import { itemSodiumMg, sumKnownNa } from './planner-meal-sodium';
 import { localIsoDate } from './planner-date-utils';
+import { getReportMicroFromFood } from './planner-micro-reader';
 import { buildTrainSchedule, isTrainingDayFor, todayDowBase } from './planner-training-schedule';
 import { NutritionPeriodizationCard } from './NutritionPeriodizationCard';
 import { SupplementTimingCard } from './SupplementTimingCard';
@@ -38,7 +39,7 @@ import {
 import { MealQuickControls } from './MealQuickControls';
 import { readDiaryV2 } from '../diary-storage-v2';
 import { IngredientRowsEditor, rowsToComponents, sumIngredientComponents } from '../diary/IngredientRowsEditor';
-import { createUserRecipe, recipeKey } from '../diary/user-recipes';
+import { saveUserRecipe, recipeKey } from '../diary/user-recipes';
 import {
   buildDayReportPrintHtml,
   buildMealTimelinePrintHtml,
@@ -2183,6 +2184,27 @@ export const IndividualPlanResults: React.FC = () => {
           const ordered = [...cov].sort(
             (a, b) => Number(a.known === false) - Number(b.known === false) || a.pct - b.pct,
           );
+          // FIX (аудит DATA-09): «known» — на нутриент, а не на позицию. Если часть
+          // продуктов дня не несёт значение, сумма неполная — показываем «≥ N %».
+          const _partialNutrients = new Set<string>();
+          {
+            const _items = ((dayPlan as any).meals || []).flatMap((m: any) => m.items || []);
+            if (_items.length > 0) {
+              for (const c of cov) {
+                let _present = 0;
+                for (const it of _items) {
+                  const f = findFoodByIdOrName(it.id, it.name);
+                  const v = f
+                    ? c.nutrient === 'Fiber'
+                      ? Number((f as any).fiber) || 0
+                      : getReportMicroFromFood(f as any, String(c.nutrient))
+                    : 0;
+                  if (v > 0) _present++;
+                }
+                if (_present > 0 && _present < _items.length) _partialNutrients.add(String(c.nutrient));
+              }
+            }
+          }
           const colorFor = (s: string) =>
             s === 'deficit' ? '#ef4444' : s === 'high' ? '#f97316' : s === 'low' ? '#f59e0b' : '#22c55e';
           const labelMap: Record<string, string> = {
@@ -2237,7 +2259,7 @@ export const IndividualPlanResults: React.FC = () => {
                         color: c.known === false ? 'rgba(255,255,255,0.45)' : colorFor(c.status),
                       }}
                     >
-                      {c.known === false ? '—' : `${c.pct}%`}
+                      {c.known === false ? '—' : `${_partialNutrients.has(String(c.nutrient)) ? '≥' : ''}${c.pct}%`}
                     </div>
                     <div
                       style={{
@@ -4481,21 +4503,28 @@ export const IndividualPlanResults: React.FC = () => {
                   }
                   // Общее хранилище: рецепт из планировщика сразу виден в Кухне,
                   // выборе рецепта для дневника и в «Избранном».
-                  const saved = createUserRecipe({
-                    name: newRecipe.name,
-                    ingredients: newRecipe.ingredients,
-                    // Состав с КБЖУ по продуктам: попадёт в дневник построчно,
-                    // без пересборки из текста.
-                    ingredientRows: components,
-                    instructions: newRecipe.instructions,
-                    kcal,
-                    protein: totals.p > 0 ? Math.round(totals.p * 10) / 10 : Number(newRecipe.protein),
-                    fat: totals.f > 0 ? Math.round(totals.f * 10) / 10 : Number(newRecipe.fat),
-                    carbs: totals.c > 0 ? Math.round(totals.c * 10) / 10 : Number(newRecipe.carbs),
-                    meal: newRecipe.meal,
-                    prepTimeMin: Number(newRecipe.prepTime),
-                    tags: newRecipe.tags,
-                  });
+                  let saved: ReturnType<typeof saveUserRecipe>;
+                  try {
+                    // FIX (аудит NUT-22): квота не должна закрывать форму с «сохранено».
+                    saved = saveUserRecipe({
+                      name: newRecipe.name,
+                      ingredients: newRecipe.ingredients,
+                      // Состав с КБЖУ по продуктам: попадёт в дневник построчно,
+                      // без пересборки из текста.
+                      ingredientRows: components,
+                      instructions: newRecipe.instructions,
+                      kcal,
+                      protein: totals.p > 0 ? Math.round(totals.p * 10) / 10 : Number(newRecipe.protein),
+                      fat: totals.f > 0 ? Math.round(totals.f * 10) / 10 : Number(newRecipe.fat),
+                      carbs: totals.c > 0 ? Math.round(totals.c * 10) / 10 : Number(newRecipe.carbs),
+                      meal: newRecipe.meal,
+                      prepTimeMin: Number(newRecipe.prepTime),
+                      tags: newRecipe.tags,
+                    });
+                  } catch {
+                    setErrorMsg('Не удалось сохранить рецепт: хранилище переполнено');
+                    return;
+                  }
                   // Локальное состояние планировщика — в его формате (prepTime);
                   // одноимённый старый рецепт заменяем, как и в хранилище.
                   setUserRecipes([

@@ -108,9 +108,12 @@ export interface NutritionReport {
   };
   mealTiming: {
     mealCount: number;
-    longestGapHours: number;
-    hasPreWorkout: boolean;
-    hasPostWorkout: boolean;
+    /** null = время приёмов не указано (не «0 ч»). */
+    longestGapHours: number | null;
+    /** null = тайминг не оценивается (нет времени приёмов/тренировки). */
+    hasPreWorkout: boolean | null;
+    hasPostWorkout: boolean | null;
+    timingKnown: boolean;
     eveningCarbOk: boolean;
     proteinSpreadOk: boolean;
     gaps: string[];
@@ -768,11 +771,14 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
   const eveningCarbOk = !dinnerMeal || dinnerMeal.totals.c < 60;
   // Protein spread check
   const proteinSpreadOk = evennessScore >= 60;
+  // FIX (аудит NUT-13): без времени приёмов «0 ч» и «✕ пред/пост-трен» — выдуманные данные.
+  const timingKnown = mealTimes.length >= 2;
   const mealTiming = {
     mealCount: meals.length,
-    longestGapHours: Math.round(longestGap * 10) / 10,
-    hasPreWorkout,
-    hasPostWorkout,
+    longestGapHours: timingKnown ? Math.round(longestGap * 10) / 10 : null,
+    hasPreWorkout: timingKnown && workoutTime ? hasPreWorkout : null,
+    hasPostWorkout: timingKnown && workoutTime ? hasPostWorkout : null,
+    timingKnown,
     eveningCarbOk,
     proteinSpreadOk,
     gaps: timingGaps,
@@ -780,11 +786,17 @@ export function generateNutritionReport(input: NutritionReportInput): NutritionR
       meals.length < 4
         ? `Всего ${ruCount(meals.length, RU_MEALS)} — рекомендуется 4-6.`
         : `Приёмов пищи: ${meals.length} — оптимально.`,
-      longestGap > 5
-        ? `Самый длинный перерыв ${Math.round(longestGap * 10) / 10}ч — добавьте перекус.`
-        : 'Перерывы между приёмами в норме.',
-      hasPreWorkout ? '' : workoutTime ? 'Нет приёма за 1-2ч до тренировки — добавьте белок + углеводы.' : '',
-      hasPostWorkout ? '' : workoutTime ? 'Нет приёма после тренировки — пост-трен питание критически важно.' : '',
+      !timingKnown
+        ? '⏱ Время приёмов не указано — перерывы и пред/пост-трен не оцениваются.'
+        : longestGap > 5
+          ? `Самый длинный перерыв ${Math.round(longestGap * 10) / 10}ч — добавьте перекус.`
+          : 'Перерывы между приёмами в норме.',
+      timingKnown && !hasPreWorkout && workoutTime
+        ? 'Нет приёма за 1-2ч до тренировки — добавьте белок + углеводы.'
+        : '',
+      timingKnown && !hasPostWorkout && workoutTime
+        ? 'Нет приёма после тренировки — пост-трен питание критически важно.'
+        : '',
       eveningCarbOk ? '' : 'Ужин содержит >60г углеводов — при отёках/диабете рекомендуется снизить.',
       proteinSpreadOk ? '' : 'Белок распределён неравномерно — равномерное питание улучшает MPS.',
     ]

@@ -133,10 +133,10 @@ describe('§8.135: корректор и вердикты по канону пу
     const notes = res.notes as string[];
     expect(d, `девиация ${d.toFixed(2)}%`).toBeGreaterThan(2);
     expect(d, `девиация ${d.toFixed(2)}%`).toBeLessThanOrEqual(3);
-    expect(
-      notes.some((n) => n.includes('(≤3%)')),
-      `ноты: ${notes.join(' | ')}`,
-    ).toBe(true);
+    const corr3 = notes.filter((n) => n.includes('✓ Корректор дневных целей'));
+    // День уже в каноне 3 % — корректору нечего улучшать; если нота есть, она обязана
+    // называть канон 3 %, а не общий/ручной порог.
+    for (const n of corr3) expect(n).toContain('(≤3%)');
     expect(notes.filter((n) => n.includes('(>2%)'))).toHaveLength(0);
     expect(notes.filter((n) => n.includes('(>3%)'))).toHaveLength(0);
     // День сведён в общий канон и не объявлен «не сведён».

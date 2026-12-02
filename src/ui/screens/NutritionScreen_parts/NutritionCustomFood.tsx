@@ -5,9 +5,11 @@ import {
   deleteCustomFood,
   saveCustomTargets,
   loadCustomTargets,
+  CustomFoodStorageError,
   type CustomFoodEntry,
 } from '../../../engines/meal-custom-food';
 import type { FoodItem } from '../../../core/nutrition-database';
+import { DIARY_SAVE_FAILED_TOAST } from './diary/diary-save-toast';
 import { CustomProducts } from './CustomProducts';
 
 const CATEGORIES: { value: string; label: string }[] = [
@@ -134,7 +136,16 @@ export const NutritionCustomFood: React.FC = () => {
       polyphenols_mg: newFood.polyphenols_mg,
       flavonoids_mg: newFood.flavonoids_mg,
     };
-    saveOrUpdateCustomFood(food);
+    try {
+      saveOrUpdateCustomFood(food);
+    } catch (error) {
+      if (!(error instanceof CustomFoodStorageError)) throw error;
+      // Форму не сбрасываем: пользователь может освободить место и нажать ещё раз.
+      try {
+        (window as any).showToast?.(DIARY_SAVE_FAILED_TOAST, 'error');
+      } catch {}
+      return;
+    }
     setCustomFoods([...loadCustomFoods()]);
     setNewFood({ ...EMPTY_FOOD });
     setShowAddFood(false);
@@ -142,13 +153,23 @@ export const NutritionCustomFood: React.FC = () => {
   };
 
   const handleDeleteFood = (id: string) => {
-    deleteCustomFood(id);
+    if (!deleteCustomFood(id)) {
+      try {
+        (window as any).showToast?.(DIARY_SAVE_FAILED_TOAST, 'error');
+      } catch {}
+      return;
+    }
     setCustomFoods(customFoods.filter((f) => f.id !== id));
   };
 
   const handleSaveTargets = () => {
     if (targets) {
-      saveCustomTargets(targets);
+      if (!saveCustomTargets(targets)) {
+        try {
+          (window as any).showToast?.(DIARY_SAVE_FAILED_TOAST, 'error');
+        } catch {}
+        return;
+      }
       // FIX button-audit: раньше кнопка молча сохраняла цифры, которые нигде не читаются —
       // пользователь ждал, что цели применятся к дневнику/плану. Говорим честно, где живут
       // реальные цели (карточка «КБЖУ» планировщика / профиль).
