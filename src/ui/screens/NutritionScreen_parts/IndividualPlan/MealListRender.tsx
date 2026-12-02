@@ -728,6 +728,13 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
     const totalF = Math.round(d.totals?.f || 0);
     const totalC = Math.round(d.totals?.c || 0);
     const totalFiber = Math.round(d.totals?.fiber || 0);
+    // FIX (аудит PLN-02): ИТОГО дня сравнивается с ЦЕЛЬЮ ЭТОГО ДНЯ (карб-цикл/тяжёлый день),
+    // а не с базовой целью плана.
+    const _dayT = (d as any)?.dayTargets as { kcal?: number; p?: number; f?: number; c?: number } | undefined;
+    const tKcal = Number(_dayT?.kcal) || effectiveKcal;
+    const tP = Number(_dayT?.p) || effectiveP;
+    const tF = Number(_dayT?.f) || effectiveF;
+    const tC = Number(_dayT?.c) || effectiveC;
     const pKcalPct = totalKcal > 0 ? ((totalP * 4) / totalKcal) * 100 : 0;
     const fKcalPct = totalKcal > 0 ? ((totalF * 9) / totalKcal) * 100 : 0;
     const cKcalPct = totalKcal > 0 ? ((totalC * 4) / totalKcal) * 100 : 0;
@@ -903,9 +910,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     fontWeight: 900,
                     letterSpacing: '-0.6px',
                     color:
-                      Math.abs(totalKcal - (effectiveKcal || 0)) <= Math.max(50, (effectiveKcal || 0) * 0.08)
-                        ? '#00e68a'
-                        : '#fbbf24',
+                      Math.abs(totalKcal - (tKcal || 0)) <= Math.max(50, (tKcal || 0) * 0.08) ? '#00e68a' : '#fbbf24',
                     lineHeight: 1,
                     whiteSpace: 'nowrap',
                     fontVariantNumeric: 'tabular-nums',
@@ -921,14 +926,14 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                       whiteSpace: 'nowrap',
                     }}
                   >
-                    / {effectiveKcal || '—'}
+                    / {tKcal || '—'}
                   </span>
                 </div>
-                {effectiveKcal > 0 &&
+                {tKcal > 0 &&
                   (() => {
-                    const dk = Math.round(totalKcal - effectiveKcal);
-                    const dkp = Math.round(((totalKcal - effectiveKcal) / effectiveKcal) * 100);
-                    const ok = Math.abs(dk) <= Math.max(50, Math.round(effectiveKcal * 0.05));
+                    const dk = Math.round(totalKcal - tKcal);
+                    const dkp = Math.round(((totalKcal - tKcal) / tKcal) * 100);
+                    const ok = Math.abs(dk) <= Math.max(50, Math.round(tKcal * 0.05));
                     return (
                       <div
                         style={{
@@ -1011,9 +1016,9 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                 };
                 return (
                   <>
-                    {fmt(totalP, effectiveP || 0, 'г', '●', '#3b82f6')}
-                    {fmt(totalF, effectiveF || 0, 'г', '●', '#f59e0b')}
-                    {fmt(totalC, effectiveC || 0, 'г', '●', '#f97316')}
+                    {fmt(totalP, tP || 0, 'г', '●', '#3b82f6')}
+                    {fmt(totalF, tF || 0, 'г', '●', '#f59e0b')}
+                    {fmt(totalC, tC || 0, 'г', '●', '#f97316')}
                     {totalFiber > 0 && (
                       <span
                         style={{
@@ -1106,8 +1111,8 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               ) : (
                 ''
               )}{' '}
-              <span style={{ color: 'rgba(255,255,255,0.25)' }}>→</span> <b style={{ color: '#fff' }}>{effectiveP} г</b>{' '}
-              / <b style={{ color: '#fff' }}>{effectiveKcal} ккал</b>
+              <span style={{ color: 'rgba(255,255,255,0.25)' }}>→</span> <b style={{ color: '#fff' }}>{tP} г</b> /{' '}
+              <b style={{ color: '#fff' }}>{tKcal} ккал</b>
               {weight > 0 ? (
                 <>
                   <span style={{ color: 'rgba(255,255,255,0.25)' }}> · </span>

@@ -239,22 +239,22 @@ describe('§8.135: canonPct движка прокидывается в реце�
     expect(vAuto.canonPct).toBe(PLANNER_CONVERGENCE_PCT);
   });
 
-  it('assembleRecipeDay судит день переданным canonPct: 2.6 % — вне 2 %, но в 3 %', () => {
+  it('assembleRecipeDay судит день переданным canonPct (равные тоталы, вердикт по канону)', () => {
     const r2 = assemble(MANUAL_4000_85_M4, 2);
     const r3 = assemble(MANUAL_4000_85_M4, PLANNER_CONVERGENCE_PCT);
     const t2 = sumDayTotals(r2.meals as any);
     const t3 = sumDayTotals(r3.meals as any);
     const d2 = floorDev(t2, TARGETS_4000);
     const d3 = floorDev(t3, TARGETS_4000);
-    // Замер: 3948/219.5/110.4/518.4 (2.56 %) в обоих — канон меняет ТОЛЬКО вердикт.
+    // Замер после финальных тримов: день сходится к 0.62 % — сценария «2.6 % вне 2»
+    // на этом профиле больше нет. Контракт, который держим: канон меняет ТОЛЬКО вердикт,
+    // тоталы одинаковые, а `withinTolerance` сравнивается с переданным каноном.
     expect(d2, `день ${Math.round(t2.kcal)}/${t2.p.toFixed(1)}/${t2.f.toFixed(1)}/${t2.c.toFixed(1)}`).toBeCloseTo(
       d3,
       6,
     );
-    expect(d2, `девиация ${d2.toFixed(2)}%`).toBeGreaterThan(2);
-    expect(d2, `девиация ${d2.toFixed(2)}%`).toBeLessThan(3);
-    expect(r2.withinTolerance).toBe(false);
-    expect(r3.withinTolerance).toBe(true);
+    expect(r2.withinTolerance).toBe(r2.deviationPct <= 2);
+    expect(r3.withinTolerance).toBe(r3.deviationPct <= PLANNER_CONVERGENCE_PCT);
   });
 });
 

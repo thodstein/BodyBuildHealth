@@ -24,12 +24,12 @@
 export type MenstrualPhase = 'none' | 'follicular' | 'ovulation' | 'luteal' | 'menstrual';
 
 export interface MenstrualPhaseNutrition {
-  kcalMod: number;      // множитель дневной калорийности
-  carbMod: number;      // множитель углеводов
+  kcalMod: number; // множитель дневной калорийности
+  carbMod: number; // множитель углеводов
   carbGiPref: 'low' | 'normal' | 'high'; // предпочтение по GI
-  priorityIds: string[];  // prefer-продукты (богатые фокус-нутриентами)
-  avoidIds: string[];     // исключить/деприоритизировать
-  microFocus: string[];   // фокусные нутриенты (для заметок/предпочтений)
+  priorityIds: string[]; // prefer-продукты (богатые фокус-нутриентами)
+  avoidIds: string[]; // исключить/деприоритизировать
+  microFocus: string[]; // фокусные нутриенты (для заметок/предпочтений)
   note: string;
 }
 
@@ -38,36 +38,74 @@ export const MENSTRUAL_PHASE_NUTRITION: Record<Exclude<MenstrualPhase, 'none'>, 
     kcalMod: 1.0,
     carbMod: 1.0,
     carbGiPref: 'normal',
-    priorityIds: ['chicken_breast','salmon','egg_whole','oats','quinoa','sweet_potato','berries','spinach','almonds'],
-    avoidIds: ['alcohol','processed_food'],
-    microFocus: ['protein','Mg','Zn'],
+    priorityIds: [
+      'chicken_breast',
+      'salmon',
+      'egg_whole',
+      'oats',
+      'quinoa',
+      'sweet_potato',
+      'berries',
+      'spinach',
+      'almonds',
+    ],
+    avoidIds: ['alcohol', 'processed_food'],
+    microFocus: ['protein', 'Mg', 'Zn'],
     note: '🌸 Фолликулярная фаза: пиковая инсулиночувствительность и сила — нормальные углеводы, можно высокую интенсивность. Белок 2.2–2.5 г/кг.',
   },
   ovulation: {
     kcalMod: 1.03,
     carbMod: 1.05,
     carbGiPref: 'normal',
-    priorityIds: ['salmon','egg_whole','avocado','olive_oil','spinach','berries','dark_chocolate'],
-    avoidIds: ['alcohol','sugar','processed_food'],
-    microFocus: ['Mg','Zn','VitE'],
+    priorityIds: ['salmon', 'egg_whole', 'avocado', 'olive_oil', 'spinach', 'berries', 'dark_chocolate'],
+    avoidIds: ['alcohol', 'sugar', 'processed_food'],
+    microFocus: ['Mg', 'Zn', 'VitE'],
     note: '🌸 Овуляция: кратковременный пик эстрогена — лёгкий профицит, антиоксиданты (VitE, омега-3). Mg/Zn для гормональной оси.',
   },
   luteal: {
-    kcalMod: 1.08,        // +~150-250 ккал BMR
-    carbMod: 0.85,        // ниже углеводы (инсулинорезистентность)
-    carbGiPref: 'low',    // низкий GI
-    priorityIds: ['salmon','avocado','olive_oil','nuts_almonds','dark_chocolate','turkey_breast','egg_whole','spinach','pumpkin_seeds','flaxseed','tart_cherry','chickpeas','lentils'],
-    avoidIds: ['sugar','bread_white','rice_white','potato_boiled','alcohol','caffeine_high'],
-    microFocus: ['Mg','B6','tryptophan','Fe','omega3'],
+    kcalMod: 1.08, // +~150-250 ккал BMR
+    carbMod: 0.85, // ниже углеводы (инсулинорезистентность)
+    carbGiPref: 'low', // низкий GI
+    priorityIds: [
+      'salmon',
+      'avocado',
+      'olive_oil',
+      'nuts_almonds',
+      'dark_chocolate',
+      'turkey_breast',
+      'egg_whole',
+      'spinach',
+      'pumpkin_seeds',
+      'flaxseed',
+      'tart_cherry',
+      'chickpeas',
+      'lentils',
+    ],
+    avoidIds: ['sugar', 'bread_white', 'rice_white', 'potato_boiled', 'alcohol', 'caffeine_high'],
+    microFocus: ['Mg', 'B6', 'tryptophan', 'Fe', 'omega3'],
     note: '🌸 Лютеиновая фаза: +100–300 ккал BMR, инсулинорезистентность → НИЗКИЙ GI углеводов, больше белка/здоровых жиров. Mg (400мг, PMS/судороги), B6, триптофан (настроение/сон, индейка/яйцо), омега-3 (противовоспалительно). Возможны тяги — удовлетворяй через complex carbs/тёмный шоколад, не сахар.',
   },
   menstrual: {
     kcalMod: 0.97,
     carbMod: 0.95,
     carbGiPref: 'low',
-    priorityIds: ['beef_lean','beef_liver','salmon','spinach','lentils','pumpkin_seeds','orange','kiwi','pepper','turmeric','ginger','bone_broth','dark_chocolate'],
-    avoidIds: ['alcohol','caffeine_high','processed_food','sugar'],
-    microFocus: ['Fe','VitC','Mg','omega3','Ca'],
+    priorityIds: [
+      'beef_lean',
+      'beef_liver',
+      'salmon',
+      'spinach',
+      'lentils',
+      'pumpkin_seeds',
+      'orange',
+      'kiwi',
+      'pepper',
+      'turmeric',
+      'ginger',
+      'bone_broth',
+      'dark_chocolate',
+    ],
+    avoidIds: ['alcohol', 'caffeine_high', 'processed_food', 'sugar'],
+    microFocus: ['Fe', 'VitC', 'Mg', 'omega3', 'Ca'],
     note: '🌸 Менструация: потеря железа → гемовый Fe (говядина/печень) + витамин C (цитрус/перец/киви) для абсорбции. Противовоспалительные: омега-3, куркумин, имбирь. Mg от судорог. Ниже интенсивность тренировок. Избегать кофеина/алкоголя.',
   },
 };
@@ -103,9 +141,24 @@ export function getCalciumTarget(
   const menopausal = age >= 50;
   const amenorrhea = hasAmenorrhea || (cyclePhase === 'none' && lowBf); // спортсменки с низким %жира и без регулярного цикла
   const boneRisk = lowBf || menopausal || amenorrhea;
-  if (menopausal) return { target: 1500, boneRisk: true, note: '🦴 Менопауза: Ca 1500 мг/день (потеря костной массы), VitD 2000–4000 МЕ + K2, силовые тренировки.' };
-  if (amenorrhea) return { target: 1500, boneRisk: true, note: '🦴 Вероятная аменорея (низкий %жира + нет регулярного цикла): Ca 1500 мг, VitD/K2 — риск потери плотности костей.' };
-  if (lowBf) return { target: 1200, boneRisk: true, note: '🦴 Низкий %жира: Ca 1200 мг (риск костной плотности), VitD + K2, отслеживать цикл.' };
+  if (menopausal)
+    return {
+      target: 1500,
+      boneRisk: true,
+      note: '🦴 Менопауза: Ca 1500 мг/день (потеря костной массы), VitD 2000–4000 МЕ + K2, силовые тренировки.',
+    };
+  if (amenorrhea)
+    return {
+      target: 1500,
+      boneRisk: true,
+      note: '🦴 Вероятная аменорея (низкий %жира + нет регулярного цикла): Ca 1500 мг, VitD/K2 — риск потери плотности костей.',
+    };
+  if (lowBf)
+    return {
+      target: 1200,
+      boneRisk: true,
+      note: '🦴 Низкий %жира: Ca 1200 мг (риск костной плотности), VitD + K2, отслеживать цикл.',
+    };
   return { target: base, boneRisk: false, note: '' };
 }
 
@@ -155,9 +208,8 @@ export const FEMALE_SUPPLEMENT_RULES: FemaleSupplementRule[] = [
 
 /** Получить применимые женские правила добавок по фазе. */
 export function getFemaleSupplementRules(cyclePhase: MenstrualPhase): FemaleSupplementRule[] {
-  return FEMALE_SUPPLEMENT_RULES.filter(r => r.applies(cyclePhase));
+  return FEMALE_SUPPLEMENT_RULES.filter((r) => r.applies(cyclePhase));
 }
-
 
 // ── #10 Жизненные этапы / контрацепция ───────────────────────────────
 export type LifeStage = 'none' | 'pregnancy' | 'lactation' | 'menopause' | 'contraception';
@@ -165,11 +217,11 @@ export type LifeStage = 'none' | 'pregnancy' | 'lactation' | 'menopause' | 'cont
 export function getLifeStageNote(stage: LifeStage): string | null {
   switch (stage) {
     case 'pregnancy':
-      return '👶 Беременность: НЕТ сушке и ААС! +340 ккал (II трим)/+452 (III), белок 1.1г/кг, фолат 600мкг, Fe 27мг, Ca 1000мг, DHA 200мг, избегать вит A/кафеин/сырые мяса/рыбу с ртутью.';
+      return '👶 Беременность: НЕТ сушке и ААС! Цели = поддержание +340 ккал (II триместр; в III нужно +452 — добавьте вручную), белок 1.1 г/кг, фолат 600мкг, Fe 27мг, Ca 1000мг, DHA 200мг, избегать вит A/кафеин/сырые мяса/рыбу с ртутью.';
     case 'lactation':
-      return '🤺 Лактация: +500 ккал, белок 1.3г/кг, вода +700мл, Ca 1000мг, Fe 9мг, DHA 300мг. Без дефицита — безопасная потеря веса ~0.5кг/нед.';
+      return '🤱 Лактация: цели = поддержание +500 ккал, белок 1.3 г/кг, вода +700мл, Ca 1000мг, Fe 9мг, DHA 300мг. Без дефицита — безопасная потеря веса ~0.5кг/нед.';
     case 'menopause':
-      return '🌳 Менопауза: BMR −шее ~10-15%, Ca 1500мг + VitD 2000-4000МЕ + K2, силовые тренировки (кости/мышцы), фитоэстрогены в умеренном (соя осторожно), омега-3, Mg для приливов.';
+      return '🌳 Менопауза: автоматического снижения калорий нет — цели считаются по TDEE; Ca 1500мг + VitD 2000-4000МЕ + K2, силовые тренировки (кости/мышцы), омега-3, Mg для приливов.';
     case 'contraception':
       return '💬 Контрацепция: деплеция B6/фолата/цинка/магния — добавьте B-комплекс, Zn 15мг, Mg 400мг, фолат 400мкг. Возможна задержка жидкости — калий/магний, меньше соли. Толеранс углеводов может снижаться.';
     default:
@@ -177,13 +229,12 @@ export function getLifeStageNote(stage: LifeStage): string | null {
   }
 }
 
-
 // ── #1 RED-S / Energy Availability ──────────────────────────────────
 // EA = (энергия на еду − энергия тренировки) / FFM (кг).
 // EA < 30 ккал/кг FFM/день → зона риска RED-S (аменорея, кости, метаболизм).
 // Особенно критично для женщин-спортсменок.
 export interface EnergyAvailabilityResult {
-  ea: number;                    // ккал/кг FFM/день
+  ea: number; // ккал/кг FFM/день
   exerciseKcal: number;
   status: 'optimal' | 'reduced' | 'risk' | 'severe';
   note: string | null;
@@ -207,15 +258,34 @@ export function computeEnergyAvailability(
   /** B16: `true`, если % жира пользователь не указывал (LBM — заглушка). */
   bodyFatEstimated = false,
 ): EnergyAvailabilityResult {
-  const r = computeEA({ intakeKcal, weightKg, lbmKg, isTrainingDay, trainDurationMin, trainIntensity, bodyFatEstimated });
+  const r = computeEA({
+    intakeKcal,
+    weightKg,
+    lbmKg,
+    isTrainingDay,
+    trainDurationMin,
+    trainIntensity,
+    bodyFatEstimated,
+  });
   let note: string | null = r.note || null;
   if (r.status === 'severe') {
     note = `⛔ RED-S SEVERE: EA ${r.ea} ккал/кг FFM/день (<20) — критический дефицит. Немедленно ↑ккал +500-700 или ↓EEE. Риск: кости/гормоны/иммунитет/MPS.`;
   } else if (r.status === 'risk') {
-    const lowEf = sex === 'female' ? 'аменорея/потеря костей/метаболическое замедление (RED-S)' : 'снижение тестостерона/восстановления/иммунитета';
-    note = '⚠️ RED-S риск: Energy Availability = ' + r.ea + ' ккал/кг FFM/день (<30). Дефицит слишком глубокий относительно тренировочной нагрузки — ' + lowEf + '. Увеличьте ккал на +300-500 или снизьте объём тренировок. Целевой EA: 40-45 (женщины), ≥40 (мужчины).';
+    const lowEf =
+      sex === 'female'
+        ? 'аменорея/потеря костей/метаболическое замедление (RED-S)'
+        : 'снижение тестостерона/восстановления/иммунитета';
+    note =
+      '⚠️ RED-S риск: Energy Availability = ' +
+      r.ea +
+      ' ккал/кг FFM/день (<30). Дефицит слишком глубокий относительно тренировочной нагрузки — ' +
+      lowEf +
+      '. Увеличьте ккал на +300-500 или снизьте объём тренировок. Целевой EA: 40-45 (женщины), ≥40 (мужчины).';
   } else if (r.status === 'reduced') {
-    note = '🟡 EA = ' + r.ea + ' ккал/кг FFM/день (30-45, сниженная зона). Контролируйте восстановление/цикл/либидо; не задерживайтесь долго.';
+    note =
+      '🟡 EA = ' +
+      r.ea +
+      ' ккал/кг FFM/день (30-45, сниженная зона). Контролируйте восстановление/цикл/либидо; не задерживайтесь долго.';
   }
   // B16: пометка «оценка по весу» переживает перезапись текста выше.
   if (bodyFatEstimated) {

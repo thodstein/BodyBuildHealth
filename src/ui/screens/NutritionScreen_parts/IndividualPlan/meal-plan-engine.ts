@@ -245,6 +245,10 @@ export interface DayPlanV2 {
   dayIndex: number;
   isTrainingDay: boolean;
   meals: Meal[];
+  /** FIX (аудит PLN-02): цель, под которую РЕАЛЬНО собран этот день (с учётом
+   *  карб-циклирования/тяжёлого дня/категории/спецдня). UI обязан судить день по ней,
+   *  а не по базовой цели. */
+  dayTargets?: { kcal: number; p: number; f: number; c: number };
   totals: { kcal: number; p: number; f: number; c: number; fiber: number; leucine_mg: number; na?: number };
   mpsSummary: {
     feedings: number;
@@ -13997,31 +14001,38 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         input.goalFatG ? Math.abs(totals.f - input.goalFatG) / input.goalFatG : 0,
         input.goalCarbsG ? Math.abs(totals.c - input.goalCarbsG) / input.goalCarbsG : 0,
       );
-      const _skipCapsForConverged = _dayDevNow <= 0.05;
-      const _fiberCapDay = (() => {
-        // v3: ступени по углям дня — только HV (обычные дни: legacy-формула бит-идентична).
-        if (!_pickCtx.highVolumeDay) {
-          const _legacy = FIBER_CAP_G(input.goalKcal);
-          if (typeof input.fiberCapG === 'number' && input.fiberCapG < _legacy)
-            return Math.max(15, Math.round(input.fiberCapG));
-          return _legacy;
-        }
-        // 900У из круп несут ~60-70 г клетчатки минимум, плюс овощи/фрукты/орехи ~25.
-        // P1a: практика показала 115 г на 900У (цельнозерновые+отруби+семена+фрукты) —
-        // кап 90 был недостижим без сноса микронутриентов (тест держит 115).
-        // P1b-фикс: min() со ставкой ккал/1000×14 давил кап до 77 на HV (ступень 115
-        // была мертва: min всегда выбирал меньшее) — трим клетчатки ел авокадо/орехи
-        // и сносил −32 г жиров дня. Пол по углям: 700У+ несут ~85-100 г неизбежной
-        // клетчатки — кап ниже 105 всегда стреляет по жирам. Тест-кап 116 цел.
-        const _c = input.goalCarbsG || 0;
-        const _stepCap = fiberHvStepCapG(_c);
-        const _kcalBased = Math.round((input.goalKcal / 1000) * 14);
-        const _tierFloor = fiberHvTierFloorG(_c);
-        const _base = Math.max(25, Math.min(_stepCap, Math.max(_kcalBased, _tierFloor)));
-        if (typeof input.fiberCapG === 'number' && input.fiberCapG < _base)
-          return Math.max(15, Math.round(input.fiberCapG));
-        return _base;
-      })();
+      // FIX (аудит DATA-02): жёсткий кап клетчатки (85 г) — инвариант: даже сошедшийся
+      // день не имеет права его превышать. Мягкий кап (42–50 г) на сошедшихся днях
+      // по-прежнему не трогаем — это планировочная цель, а не safety-bound.
+      const _hardFiberOver = Number(totals.fiber) > FIBER_HARD_CAP_G + 0.5;
+      const _skipCapsForConverged = _dayDevNow <= 0.05 && !_hardFiberOver;
+      const _fiberCapDay =
+        _hardFiberOver && _dayDevNow <= 0.05
+          ? FIBER_HARD_CAP_G
+          : (() => {
+              // v3: ступени по углям дня — только HV (обычные дни: legacy-формула бит-идентична).
+              if (!_pickCtx.highVolumeDay) {
+                const _legacy = FIBER_CAP_G(input.goalKcal);
+                if (typeof input.fiberCapG === 'number' && input.fiberCapG < _legacy)
+                  return Math.max(15, Math.round(input.fiberCapG));
+                return _legacy;
+              }
+              // 900У из круп несут ~60-70 г клетчатки минимум, плюс овощи/фрукты/орехи ~25.
+              // P1a: практика показала 115 г на 900У (цельнозерновые+отруби+семена+фрукты) —
+              // кап 90 был недостижим без сноса микронутриентов (тест держит 115).
+              // P1b-фикс: min() со ставкой ккал/1000×14 давил кап до 77 на HV (ступень 115
+              // была мертва: min всегда выбирал меньшее) — трим клетчатки ел авокадо/орехи
+              // и сносил −32 г жиров дня. Пол по углям: 700У+ несут ~85-100 г неизбежной
+              // клетчатки — кап ниже 105 всегда стреляет по жирам. Тест-кап 116 цел.
+              const _c = input.goalCarbsG || 0;
+              const _stepCap = fiberHvStepCapG(_c);
+              const _kcalBased = Math.round((input.goalKcal / 1000) * 14);
+              const _tierFloor = fiberHvTierFloorG(_c);
+              const _base = Math.max(25, Math.min(_stepCap, Math.max(_kcalBased, _tierFloor)));
+              if (typeof input.fiberCapG === 'number' && input.fiberCapG < _base)
+                return Math.max(15, Math.round(input.fiberCapG));
+              return _base;
+            })();
       let _guard = 12;
       while (
         !_skipCapsForConverged &&
@@ -28773,6 +28784,87 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // §8.143 п.10: последняя точка правды по соли — ПОСЛЕ всех стадий, меняющих граммы
     // (§8.68/§8.72, последняя миля, §8.134). До этого `refreshItemSodium` вызывался
     // только в середине конвейера, и финальные порции оставляли `na` от прежних граммов.
+    // FIX (аудит DATA-02): финальный жёсткий кап клетчатки — после ВСЕХ доборов/переносов.
+    // Движковый cap-loop стоит в середине конвейера, а поздние стадии (last-mile/овощи)
+    // снова поднимали клетчатку: 4 ячейки матрицы выходили за safety-bound 85 г (max 88).
+    if (!__manualDay && Number(totals.fiber) > FIBER_HARD_CAP_G + 0.5) {
+      const _canonFibF = __manualDay ? 2 : PLANNER_CONVERGENCE_PCT;
+      const _axesF = () => ({
+        k: _kcalEntered > 0 ? (Math.abs(totals.kcal - _kcalEntered) / _kcalEntered) * 100 : 0,
+        f: (input.goalFatG || 0) > 0 ? (Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1)) * 100 : 0,
+        c:
+          (input.goalCarbsG || 0) > 0
+            ? (Math.abs(totals.c - (input.goalCarbsG || 0)) / (input.goalCarbsG || 1)) * 100
+            : 0,
+      });
+      let _guardFibF = 0;
+      let _trimmedF = false;
+      while (Number(totals.fiber) > FIBER_HARD_CAP_G + 0.5 && _guardFibF++ < 8) {
+        const _a0 = _axesF();
+        const _need = Number(totals.fiber) - FIBER_HARD_CAP_G;
+        const _cands: Array<{ m: any; it: any; dens: number; minA: number }> = [];
+        for (const m of meals as any[]) {
+          for (const it of (m.items || []) as any[]) {
+            if (it._fixedGrams) continue;
+            const role = String(it.role || '');
+            if (!['veg', 'fruit', 'carb_slow', 'carb_fast'].includes(role)) continue;
+            const amt = Number(it.amount) || 0;
+            const fib = Number(it.fiber) || 0;
+            if (fib <= 0.5 || amt <= 0) continue;
+            const minA = role === 'veg' || role === 'fruit' ? 40 : 30;
+            if (amt - minA < 5) continue;
+            _cands.push({ m, it, dens: fib / amt, minA });
+          }
+        }
+        _cands.sort((a, b) => b.dens - a.dens);
+        let _accepted = false;
+        // Пробуем кандидатов по плотности и половинный срез: первый (самый волокнистый)
+        // может быть углеводным носителем, чей срез выводит ось У за канон.
+        for (const _c of _cands.slice(0, 8)) {
+          const _g0 = Number(_c.it.amount) || 0;
+          const _cut0 = Math.min(_g0 - _c.minA, Math.max(5, Math.ceil(_need / _c.dens / 5) * 5));
+          if (_cut0 < 5) continue;
+          const _cuts = [...new Set([_cut0, Math.max(5, Math.floor(_cut0 / 2 / 5) * 5)])];
+          for (const _cut of _cuts) {
+            if (_cut < 5 || _cut > _g0 - _c.minA) continue;
+            const _snap = { ..._c.it };
+            const _mSnap = { ..._c.m.totals };
+            const _r = (_g0 - _cut) / _g0;
+            _c.it.amount = _g0 - _cut;
+            _c.it.p = Math.round((_c.it.p || 0) * _r * 10) / 10;
+            _c.it.f = Math.round((_c.it.f || 0) * _r * 10) / 10;
+            _c.it.c = Math.round((_c.it.c || 0) * _r * 10) / 10;
+            _c.it.kcal = Math.round(4 * _c.it.p + 9 * _c.it.f + 4 * _c.it.c);
+            _c.it.fiber = Math.round((_c.it.fiber || 0) * _r * 10) / 10;
+            recalcMealTotals(meals as any[]);
+            recalcDayTotals(meals, totals);
+            const _a1 = _axesF();
+            const _ok = (['k', 'f', 'c'] as const).every((k) => _a1[k] <= Math.max(_canonFibF, _a0[k]) + 1e-9);
+            if (_ok) {
+              _accepted = true;
+              break;
+            }
+            Object.assign(_c.it, _snap);
+            _c.m.totals = _mSnap;
+            recalcDayTotals(meals, totals);
+          }
+          if (_accepted) break;
+        }
+        if (!_accepted) break;
+        _trimmedF = true;
+      }
+      if (_trimmedF) {
+        const _devAfter = Math.max(
+          _kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0,
+          (input.goalProteinG || 0) > 0
+            ? Math.max(0, (input.goalProteinG || 0) - totals.p) / (input.goalProteinG || 1)
+            : 0,
+          (input.goalFatG || 0) > 0 ? Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1) : 0,
+          (input.goalCarbsG || 0) > 0 ? Math.abs(totals.c - (input.goalCarbsG || 0)) / (input.goalCarbsG || 1) : 0,
+        );
+        _dayDevPctP4 = Math.round(_devAfter * 1000) / 10;
+      }
+    }
     refreshItemSodium(meals as any[], totals);
     // FIX button-audit (#1): итоговая витрина и ноты по A/E/K — по ПОЛНОМУ факту
     // (`micros` + `vitamins_100g`), а решения подбора уже приняты на каноническом читателе.
@@ -28820,6 +28912,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     return {
       dayIndex: input.dayOffset ?? 0,
       isTrainingDay: input.isTrainingDay,
+      // FIX (аудит PLN-02): фиксируем цель ДНЯ, чтобы витрины/вердикт/автокоррекция
+      // не сравнивали периодизованный день с базовой целью.
+      dayTargets: {
+        kcal: Math.round(Number(input.goalKcal) || 0),
+        p: Math.round(Number(input.goalProteinG) || 0),
+        f: Math.round(Number(input.goalFatG) || 0),
+        c: Math.round(Number(input.goalCarbsG) || 0),
+      },
       meals,
       totals,
       // Пери-окна, которые реально применил движок: карточка «Пери-воркаут» показывает

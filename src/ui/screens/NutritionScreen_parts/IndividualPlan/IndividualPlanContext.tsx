@@ -43,6 +43,7 @@ import {
 } from './planner-targets';
 import { writeMealsToPlanDay, shouldMirrorToDayPlan, mergePlanDayIntoDiary } from './planner-plan-write';
 import { buildDayTargets } from './planner-day-targets';
+import { validatePlannerInputs } from './planner-input-validation';
 import { awakeHoursFromTimes, planMealStructure } from './planner-meal-count';
 import { isWorkDayForIndex } from './planner-work';
 import { readWeightMode, writeWeightMode } from './planner-weight-mode';
@@ -1636,6 +1637,7 @@ export const IndividualPlanProvider: React.FC<{
           carbs: manualGPerKg.carbs || 0,
         },
         kbjuMode,
+        lifeStage,
       });
     } catch {
       return { bmr: 0, tdee: 0, kcal: 2500, protein: 160, fats: 70, carbs: 300, adjustment: 0 };
@@ -1755,6 +1757,7 @@ export const IndividualPlanProvider: React.FC<{
         metabolicAdaptEnabled: false,
         metabolicAdaptPct: 0,
         manualGPerKg: { protein: 0, fat: 0, carbs: 0 },
+        lifeStage,
       });
     } catch {
       return { bmr: 0, tdee: 0, kcal: 2500, protein: 160, fats: 70, carbs: 300, adjustment: 0 };
@@ -6050,6 +6053,25 @@ export const IndividualPlanProvider: React.FC<{
       };
     },
   ) => {
+    // FIX (аудит PLN-07): валидация безопасности — в самой генерации, а не только на кнопках
+    // Settings. Results/месяц/регенерация дня больше не обходят pregnancy+cutting/BMI/sleep.
+    const _inputError = validatePlannerInputs({
+      weight,
+      height,
+      age,
+      sex: sex === 'female' ? 'female' : 'male',
+      bodyFatPct,
+      lifeStage,
+      goal,
+      sleepHours,
+    });
+    if (_inputError) {
+      try {
+        setErrorMsg(_inputError);
+        (window as any).showToast?.(_inputError, 'error');
+      } catch {}
+      return;
+    }
     // ⏳ Неблокирующая генерация 3/7 дней: yield между днями, чтобы UI не фризил.
     // Многодневная генерация (3/7) ВСЕГДА неблокирующая — независимо от вызывающего
     // (месяц и другие точки входа не обязаны помнить про { async: true }).
@@ -7752,7 +7774,12 @@ export const IndividualPlanProvider: React.FC<{
     // ×0.3), ломала консистентность kcal=4Б+9Ж+4У, не работала для 3/7-дневных планов.
     // Теперь: корректор движка (полы порций, ядро рецепта, Atwater), день ± цели, плюс
     // синхронная правка выбранного дня 3/7-дневного плана и закупок.
-    const targets = { kcal: effectiveKcal, p: effectiveP, f: effectiveF, c: effectiveC };
+    // FIX (аудит PLN-03): цель — ДНЯ (dayTargets), а не базовая: иначе автокоррекция
+    // отменяла карб-циклирование/тяжёлый день/дефицит категории.
+    const _dayT = (dayPlan as any)?.dayTargets;
+    const targets = _dayT
+      ? { kcal: Number(_dayT.kcal) || 0, p: Number(_dayT.p) || 0, f: Number(_dayT.f) || 0, c: Number(_dayT.c) || 0 }
+      : { kcal: effectiveKcal, p: effectiveP, f: effectiveF, c: effectiveC };
     if (!targets.kcal && !targets.p) return;
     saveUndo();
     const applyTo = (plan: any): any => {

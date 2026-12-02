@@ -1101,7 +1101,7 @@ export const IndividualPlanResults: React.FC = () => {
               // Волна-3: «почему день не сошёлся» — чистый разбор notes движка (движок не меняется):
               // причины (⚠ «Не сошлось»/«Корректор…»/<60%…), компенсации (добор/дотяжка/ужатие) и
               // точечные проверки (MPS-интервалы, натрий, клетчатка).
-              const ex = explainDayPlan(dayPlan as any, planTargets as any, {
+              const ex = explainDayPlan(dayPlan as any, ((dayPlan as any)?.dayTargets || planTargets) as any, {
                 // FIX button-audit: ручной день судит белок двусторонне (перебор = дефект дня).
                 manualLocked: kbjuMode === 'manual',
                 // §8.135: канон пути дня (ручной — 2 %) — иначе карточка объявляла бы «вне канона»
@@ -2790,8 +2790,8 @@ export const IndividualPlanResults: React.FC = () => {
                     )}
                     {b.proteinLeftG >= 10 && (
                       <div style={{ fontSize: 9, color: '#60a5fa' }}>
-                        🎯 План: Б{Math.round(dayPlan.totals?.p || 0)}/{effectiveP} · К
-                        {Math.round(dayPlan.totals?.kcal || 0)} ({b.kcalDeltaPct > 0 ? '+' : ''}
+                        🎯 План: Б{Math.round(dayPlan.totals?.p || 0)}/{(dayPlan as any)?.dayTargets?.p ?? effectiveP} ·
+                        К{Math.round(dayPlan.totals?.kcal || 0)} ({b.kcalDeltaPct > 0 ? '+' : ''}
                         {b.kcalDeltaPct}%)
                       </div>
                     )}
@@ -2853,8 +2853,12 @@ export const IndividualPlanResults: React.FC = () => {
             </button>
             {(() => {
               const dayTotal = dayPlan.totals;
-              const devKcal = Math.round(dayTotal?.kcal - effectiveKcal);
-              const devP = Math.round(dayTotal?.p - effectiveP);
+              // FIX (аудит PLN-03): отклонение считаем от цели ДНЯ, не от базовой.
+              const _t = (dayPlan as any)?.dayTargets;
+              const _tk = Number(_t?.kcal) || effectiveKcal;
+              const _tp = Number(_t?.p) || effectiveP;
+              const devKcal = Math.round((dayTotal?.kcal || 0) - _tk);
+              const devP = Math.round((dayTotal?.p || 0) - _tp);
               if (Math.abs(devKcal) < 50 && Math.abs(devP) < 5) return null;
               return (
                 <button
@@ -3008,11 +3012,11 @@ export const IndividualPlanResults: React.FC = () => {
             const dF = Math.round(d.totals?.f || 0);
             const dC = Math.round(d.totals?.c || 0);
             const dIsTrain = d.isTrainingDay;
-            const kcalPct = effectiveKcal > 0 ? Math.round((dKcal / effectiveKcal) * 100) : 0;
+            // FIX (аудит PLN-02): у каждого дня своя цель (карб-цикл/тяжёлый день).
+            const dTargetKcal = Number(d.dayTargets?.kcal) || effectiveKcal;
+            const kcalPct = dTargetKcal > 0 ? Math.round((dKcal / dTargetKcal) * 100) : 0;
             const kcalColor =
-              Math.abs(dKcal - (effectiveKcal || 0)) <= Math.max(50, (effectiveKcal || 0) * 0.08)
-                ? '#00e68a'
-                : '#f59e0b';
+              Math.abs(dKcal - (dTargetKcal || 0)) <= Math.max(50, (dTargetKcal || 0) * 0.08) ? '#00e68a' : '#f59e0b';
             return (
               <div key={di} style={{ marginBottom: 10 }}>
                 <div
@@ -3038,7 +3042,7 @@ export const IndividualPlanResults: React.FC = () => {
                   <span style={{ color: kcalColor, fontWeight: 800, marginLeft: 'auto' }}>
                     {dKcal}{' '}
                     <span style={{ fontSize: 7, fontWeight: 400 }}>
-                      /{effectiveKcal || '---'} ({kcalPct}%)
+                      /{dTargetKcal || '---'} ({kcalPct}%)
                     </span>
                   </span>
                   <span style={{ color: '#3b82f6', fontSize: 8 }}>{dP}г</span>
@@ -3150,19 +3154,19 @@ export const IndividualPlanResults: React.FC = () => {
             // Хвост-4: «Неделя vs план» учитывает недельную периодизацию углеводов (волна 2+1 —
             // каждая 3-я неделя поддержание ×0.9; рефид/цикл/БУЧ меняют дневные цели). Раньше
             // сравнение шло против effectiveKcal × 7 → для недель месяца ложно «вне ±5%».
-            const weekIdx = monthPlanMode ? selectedWeek || 0 : 0;
+            const weekIdx = selectedWeek || 0;
             const isTrainArr = (Array.isArray(weekPlan?.days) ? weekPlan.days : []).map((d: any) => !!d?.isTrainingDay);
-            const planK = monthPlanMode
-              ? expectedWeekKcal(
-                  effectiveKcal,
-                  carbPeriodization,
-                  weekIdx,
-                  isTrainArr,
-                  heavyTrainDay,
-                  DAY_LABELS,
-                  dayModsByOffset,
-                )
-              : Math.round((effectiveKcal || 0) * 7);
+            // FIX (аудит PLN-21): периодизация недели учитывается и в обычном недельном плане,
+            // а не только в месячном режиме.
+            const planK = expectedWeekKcal(
+              effectiveKcal,
+              carbPeriodization,
+              weekIdx,
+              isTrainArr,
+              heavyTrainDay,
+              DAY_LABELS,
+              dayModsByOffset,
+            );
             const factK = Math.round(weekPlan.totals?.kcal || 0);
             const devK = planK > 0 ? Math.round(((factK - planK) / planK) * 100) : 0;
             const okK = Math.abs(devK) <= 5;
@@ -3172,9 +3176,9 @@ export const IndividualPlanResults: React.FC = () => {
               ['У', Math.round(weekPlan.totals?.c || 0), Math.round((effectiveC || 0) * 7), '#f97316'],
             ];
             const waveNote =
-              monthPlanMode && carbPeriodization === 'wave' && weekIdx % 3 === 2
+              carbPeriodization === 'wave' && weekIdx % 3 === 2
                 ? ' · волна 2+1: неделя поддержания ×0.9'
-                : monthPlanMode && carbPeriodization !== 'none'
+                : carbPeriodization !== 'none'
                   ? ` · ${carbPeriodizationLabel(carbPeriodization)}`
                   : '';
             return (
