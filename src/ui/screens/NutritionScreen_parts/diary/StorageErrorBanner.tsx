@@ -12,7 +12,7 @@ import { saveTextFileApk } from '../../../../core/apk-share';
 interface StorageErrorBannerProps {
   error: string | null;
   onDismiss: () => void;
-  onExport?: () => string;
+  onExport?: () => string | Promise<void> | void;
   onClearOldData?: () => void;
 }
 
@@ -43,20 +43,32 @@ export const StorageErrorBanner: React.FC<StorageErrorBannerProps> = ({
       onClearOldData?.();
       return;
     }
-    let json = '';
+    let result: string | Promise<void> | void;
     try {
-      json = onExport();
+      result = onExport();
     } catch {
       // FIX button-audit (ревью-2): экспорт упал — НЕ вычищаем старые записи «вслепую»,
       // иначе пользователь теряет данные без бэкапа.
       return;
     }
-    try {
-      void saveTextFileApk('diary_backup_' + localIsoDate() + '.json', json, 'application/json;charset=utf-8');
-    } catch {
+    // Новый контракт: обработчик сам сохраняет файл (async / void). Старый:
+    // возвращает JSON-строку, сохраняем её здесь. Чистим только после успеха.
+    if (typeof result === 'string') {
+      try {
+        void saveTextFileApk('diary_backup_' + localIsoDate() + '.json', result, 'application/json;charset=utf-8');
+      } catch {
+        return;
+      }
+      onClearOldData?.();
       return;
     }
-    // Чистим только после того, как бэкап реально сформирован и отдан на скачивание.
+    if (result && typeof (result as Promise<void>).then === 'function') {
+      void (result as Promise<void>).then(
+        () => onClearOldData?.(),
+        () => undefined,
+      );
+      return;
+    }
     onClearOldData?.();
   };
 
