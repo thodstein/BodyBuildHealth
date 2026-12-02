@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { calculateSupportTZ } from '../engine';
 import { runSupportUnified } from '../index';
-import { buildScheduleFromPlan } from '../substances';
+import { buildScheduleFromPlan, resolvePlanDose } from '../substances';
 import { buildMapperCtx } from '../mapper-ctx';
 import { resolvePlan, isDoctorControlled } from '../../tz-mapper-engine';
 import { findSeparationRules } from '../../../data/separation-timing-db';
@@ -468,5 +468,12 @@ describe('comprehensive clinical & pharmacology matrix (post-audit invariants)',
     const eveningIds = schedule.find(b => b.timeBlock === 'evening')?.substances.map(x => canonId(x.id)) || [];
     expect(eveningIds).toContain('melatonin');
     expect(morningIds).toContain('tyrosine');
+  });
+
+  it('14. УДХК дозируется по весу (10–15 мг/кг, шаг 250 мг), не затрагивая TUDCA 1000 мг', () => {
+    expect(resolvePlanDose('udca', 60)).toBe(750);
+    expect(resolvePlanDose('udca', 80)).toBe(1000);
+    expect(resolvePlanDose('udca', 100)).toBe(1250);
+    expect(resolvePlanDose('tudca', 80)).toBe(1000);
   });
 });

@@ -27,6 +27,8 @@ const WEIGHT_BASED_DOSING: Record<string, { mgPerKg: number; minMg: number; maxM
   glycine: { mgPerKg: 40, minMg: 1000, maxMg: 5000 },
   alpha_lipoic: { mgPerKg: 5, minMg: 300, maxMg: 800 },
   coq10: { mgPerKg: 3, minMg: 100, maxMg: 400 },
+  // УДХК: 10–15 мг/кг/сут (взято ~12 мг/кг с шагом капсулы 250 мг), отдельно от TUDCA
+  udca: { mgPerKg: 12, minMg: 500, maxMg: 1250 },
   // Цинк: IOM UL 40 мг — жёсткий предел (выше → дефицит меди), поэтому max = UL.
   zinc: { mgPerKg: 0.5, minMg: 15, maxMg: 40 },
 };
@@ -175,17 +177,23 @@ function planDoseParts(
   def?: { mg: number; timing: string };
   catalogDose?: number;
 } {
+  const rawKey = String(id || '').trim().toLowerCase();
   const cid = canonId(id);
   const e = catalogEntry(id);
-  // Канонизация: алиасы (udca→tudca, telmi→telmisartan…) хранят дозу под каноническим id.
-  const def = DEFAULT_DOSAGES[cid] || DEFAULT_DOSAGES[id];
+  // Для УДХК сохраняем собственную запись DEFAULT_DOSAGES['udca'] и весовую дозу,
+  // даже если общий канон-алиас сводит udca→tudca.
+  const def = DEFAULT_DOSAGES[rawKey] || DEFAULT_DOSAGES[cid] || DEFAULT_DOSAGES[id];
   // Есть ли РЕАЛЬНАЯ доза в справочнике (не фолбэк 500 мг ниже).
   const catalogDose = e?.dosage?.mg && e.dosage.mg > 0 ? e.dosage.mg : undefined;
   // Weight-based dosing — считается в МГ (таблица выше в мг).
-  const wbd = WEIGHT_BASED_DOSING[cid];
-  const wbdMg =
+  const wbd = WEIGHT_BASED_DOSING[rawKey] || WEIGHT_BASED_DOSING[cid];
+  const rawWbdMg =
     wbd && weight && weight > 0
-      ? Math.round(Math.max(wbd.minMg, Math.min(wbd.maxMg, weight * wbd.mgPerKg)))
+      ? Math.max(wbd.minMg, Math.min(wbd.maxMg, weight * wbd.mgPerKg))
+      : undefined;
+  const wbdMg =
+    rawWbdMg !== undefined
+      ? (rawKey === 'udca' ? Math.round(rawWbdMg / 250) * 250 : Math.round(rawWbdMg))
       : undefined;
   // Микрограммовые нутриенты (D3, Se) — отдельная таблица в мкг.
   const wbdMcgRule = WEIGHT_BASED_DOSING_MCG[cid];

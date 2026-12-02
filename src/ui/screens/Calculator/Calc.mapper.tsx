@@ -659,7 +659,7 @@ const FALLBACK_NAMES: Record<string, string> = {
   dandelion: 'Dandelion (Одуванчик)', hesperidin: 'Гесперидин+Диосмин',
   serrapeptase: 'Серрапептаза', nattokinase: 'Наттокиназа', bromelain: 'Бромелайн',
   anastrozole: 'Анастрозол', cabergoline: 'Каберголин', hcg: 'ХГЧ',
-  telmisartan: 'Тельмисартан', tudca: 'TUDCA', nac: 'NAC',
+  telmisartan: 'Тельмисартан', tudca: 'TUDCA', udca: 'УДХК (урсодезоксихолевая к-та)', nac: 'NAC',
   milk_thistle: 'Силимарин', omega3: 'Омега-3', coq10: 'CoQ10',
   taurine: 'Таурин', curcumin: 'Куркумин', piperine: 'Пиперин',
   berberine: 'Берберин', astragalus: 'Астрагал', cordyceps: 'Кордицепс',
@@ -895,6 +895,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
   const [showPedMatrix, setShowPedMatrix] = useState(true);
   const [removedSubs, setRemovedSubs] = useState<string[]>([]);
   const [addedSubs, setAddedSubs] = useState<string[]>([]);
+  const [bileChoice, setBileChoice] = useState<'tudca' | 'udca'>('tudca');
   const [pendingBlockAdd, setPendingBlockAdd] = useState<{ ids: string[]; conflicts: { a: string; b: string; reason: string }[] } | null>(null);
   // Централизованное добавление с проверкой блок-конфликтов: при конфликте
   // запрашиваем согласие пользователя (движок исключит конфликтующий препарат).
@@ -1053,7 +1054,7 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
     }
     // ── Fallback 2: если есть PED, но без PED-risk tier — предлагаем ядро поддержки ──
     if (state.pharma.aas.length > 0) {
-      const coreIds = ['nac','omega3','vitamin_d3','vitamin_k2','magnesium','vitamin_c','tudca','milk_thistle'];
+      const coreIds = ['nac','bergamot','vitamin_d3','vitamin_k2','magnesium','vitamin_c','tudca','milk_thistle'];
       const existingSet = new Set(currentSubs.map(s => s.toLowerCase().replace(/[^a-z0-9]/g, '')));
       return coreIds
         .filter(id => !existingSet.has(id.toLowerCase().replace(/[^a-z0-9]/g, '')))
@@ -3118,24 +3119,74 @@ export const CalcMapperCard: React.FC<CalcMapperProps> = ({ state, onStateChange
               <SafetyPillBurden planResult={planResult} />
 
               {/* Детальные карточки веществ — без базы курса (якоря calc-sub-*: индекс-чипы выше скроллят сюда) */}
-              {finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).map((s, i) => (
-                <div key={s.substanceId + i} id={`calc-sub-${canonIdLocal(s.substanceId)}`} style={{ scrollMarginTop: 90 }}>
-                  <CalcSubstanceDetail
-                    sub={s}
-                    rec={finalRecWithResidual ?? finalRec}
-                    subNameRu={subNameRu}
-                    subDosage={subDosage}
-                    planDose={(id: string) => planDoseOf(id, state.profile?.weight)}
-                    doseIsElemental
-                    subTier={subTier}
-                    titrationFactors={finalRec.titrationFactors}
-                    canonIdLocal={canonIdLocal}
-                    safetyNote={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(s.substanceId))?.safetyNote}
-                    planEvidence={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(s.substanceId))?.evidence}
-                    doseDisclaimer={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(s.substanceId))?.doseDisclaimer}
-                  />
-                </div>
-              ))}
+              {finalRec.subs.filter(s => !NON_DRUG_IDS.has(s.substanceId)).map((s, i) => {
+                const isBileChoice = canonIdLocal(s.substanceId) === 'tudca' || s.substanceId.toLowerCase() === 'udca';
+                const effectiveId = isBileChoice && bileChoice === 'udca' ? 'udca' : s.substanceId;
+                const effectiveSub = effectiveId === s.substanceId
+                  ? s
+                  : {
+                      ...s,
+                      substanceId: 'udca',
+                      reason: s.reason.includes('УДХК') ? s.reason : `${s.reason} — выбрана УДХК (10–15 мг/кг, не совмещать с TUDCA)`,
+                    };
+                return (
+                  <div key={s.substanceId + i} id={`calc-sub-${canonIdLocal(s.substanceId)}`} style={{ scrollMarginTop: 90 }}>
+                    {isBileChoice && (
+                      <div
+                        data-testid="bile-choice-toggle"
+                        style={{
+                          display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6,
+                          padding: '5px 8px', marginBottom: 4, borderRadius: 8,
+                          background: 'rgba(245,158,11,0.08)', border: '1px solid rgba(245,158,11,0.25)',
+                          fontSize: 10, color: '#fbbf24',
+                        }}
+                      >
+                        <span style={{ fontWeight: 700 }}>На выбор (не совмещать):</span>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          <button
+                            type="button"
+                            onClick={() => setBileChoice('tudca')}
+                            style={{
+                              padding: '2px 8px', borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: 'pointer',
+                              border: '1px solid rgba(245,158,11,0.4)',
+                              background: bileChoice === 'tudca' ? 'rgba(245,158,11,0.28)' : 'transparent',
+                              color: bileChoice === 'tudca' ? '#fff' : '#fbbf24',
+                            }}
+                          >
+                            TUDCA (1000 мг)
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setBileChoice('udca')}
+                            style={{
+                              padding: '2px 8px', borderRadius: 6, fontSize: 10, fontWeight: 700, cursor: 'pointer',
+                              border: '1px solid rgba(245,158,11,0.4)',
+                              background: bileChoice === 'udca' ? 'rgba(245,158,11,0.28)' : 'transparent',
+                              color: bileChoice === 'udca' ? '#fff' : '#fbbf24',
+                            }}
+                          >
+                            УДХК ({planDoseOf('udca', state.profile?.weight)} мг)
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                    <CalcSubstanceDetail
+                      sub={effectiveSub}
+                      rec={finalRecWithResidual ?? finalRec}
+                      subNameRu={subNameRu}
+                      subDosage={(id: string) => id === 'udca' ? resolvePlanSubstanceDose('udca', state.profile?.weight, finalRec.titrationFactors) : subDosage(id)}
+                      planDose={(id: string) => planDoseOf(id, state.profile?.weight, finalRec.titrationFactors)}
+                      doseIsElemental
+                      subTier={subTier}
+                      titrationFactors={finalRec.titrationFactors}
+                      canonIdLocal={canonIdLocal}
+                      safetyNote={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.safetyNote}
+                      planEvidence={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.evidence}
+                      doseDisclaimer={planResult?.substances?.find((p) => canonIdLocal(p.id) === canonIdLocal(effectiveSub.substanceId))?.doseDisclaimer}
+                    />
+                  </div>
+                );
+              })}
             </>
           )}
         </div>
