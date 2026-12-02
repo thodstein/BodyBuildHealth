@@ -8,7 +8,7 @@ import { calcNutritionV2 } from '../../engines/nutrition-v2.engine';
 import { NutritionDiary } from './NutritionScreen_parts/NutritionDiary';
 import { searchByName as searchOFF, productToFoodItem } from '../../engines/openfoodfacts.engine';
 import { localIsoDate, parseLocalIsoDate } from '../../core/local-date';
-import { addFiberMicros } from '../../core/nutrition-micros';
+import { addFiberMicros, canonicalMicroKey } from '../../core/nutrition-micros';
 import { readProgramRestrictions, summarizeImportChecks } from './NutritionScreen_parts/diary/diary-import-guards';
 import {
   addFavorite,
@@ -17,6 +17,7 @@ import {
   type FavFood,
 } from './NutritionScreen_parts/diary/food-favorites';
 import { readUserRecipes } from './NutritionScreen_parts/diary/user-recipes';
+import { readSelectedDiaryDate, selectedDateLabel } from './NutritionScreen_parts/diary/diary-selected-date';
 import {
   buildRecipeDiaryEntry,
   customRecipeToRecipe,
@@ -62,7 +63,7 @@ import { MealVisualizer } from './NutritionScreen_parts/MealVisualizer';
 import { Achievements } from './NutritionScreen_parts/Achievements';
 import { DailyQuests } from './NutritionScreen_parts/DailyQuests';
 import { NutritionWeeklyComparison } from './NutritionScreen_parts/NutritionWeeklyComparison';
-import { readDiaryV2, onDiaryChangeV2, addMealEntryV2 } from './NutritionScreen_parts/diary-storage-v2';
+import { readDiaryV2, writeDiaryV2, onDiaryChangeV2, addMealEntryV2 } from './NutritionScreen_parts/diary-storage-v2';
 import { BarcodeScanner } from '../components/BarcodeScanner';
 import { NativeIcon } from '../native/NativeIcons';
 import { MetabolicHub } from './Shared/MetabolicHub';
@@ -993,6 +994,10 @@ const CatalogTab: React.FC = () => {
     fat: number;
     carbs: number;
     category?: string;
+    // FIX (аудит NUT-38): порция упаковки едет в снимок избранного — виджет
+    // не должен добавлять порошок/батончик порцией 100 г.
+    servingSize?: string;
+    defaultPortion?: number;
   }) => {
     addFavorite({
       id: String(food.id || food.name),
@@ -1002,6 +1007,8 @@ const CatalogTab: React.FC = () => {
       fat: food.fat,
       carbs: food.carbs,
       category: food.category,
+      servingSize: food.servingSize,
+      defaultPortion: food.defaultPortion,
     });
   };
   const filtered = React.useMemo(() => {
@@ -1790,6 +1797,8 @@ const CatalogTab: React.FC = () => {
                         protein: p.protein,
                         fat: p.fat,
                         carbs: p.carbs,
+                        servingSize: (p as any).servingSize,
+                        defaultPortion: (p as any).defaultPortion,
                       })
                     }
                     style={{
@@ -2491,6 +2500,20 @@ const readReportWater = (from: string, to: string): { known: boolean; avgMl: num
   }
 };
 
+/**
+ * Ключ кэша отчёта по ПЕРИОДУ, а не по конкретной дате: «неделя»/«месяц»
+ * восстанавливаются при переключении дня внутри того же периода (ревью).
+ */
+function nutritionReportPeriodKey(date: string, mode: 'day' | 'week' | 'month'): string {
+  if (mode === 'day') return `${date}:day`;
+  if (mode === 'week') {
+    const d = parseLocalIsoDate(date) ?? new Date();
+    d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+    return `${localIsoDate(d)}:week`;
+  }
+  return `${date.slice(0, 7)}:month`;
+}
+
 const ReportsTab: React.FC<{
   foodEntries: DiaryEntry[];
   profile?: any;
@@ -2510,8 +2533,14 @@ const ReportsTab: React.FC<{
   const reportAllergens = Array.isArray(profile?.settings?.nutrition?.foodAllergies)
     ? profile.settings.nutrition.foodAllergies
     : [];
+  // FIX (аудит NUT-33): микро-цели отчёта — по фазе профиля (курс/ПКТ/сушка),
+  // а не всегда maintenance. Неизвестная фаза = maintenance.
+  const reportPhase = React.useMemo(() => {
+    const raw = String((profile?.settings as any)?.pharma?.phase || '');
+    return ['course', 'bridge', 'pct', 'recovery', 'cutting', 'maintenance'].includes(raw) ? raw : 'maintenance';
+  }, [profile]);
   const reportMicroTargets = Object.fromEntries(
-    getMicroTargets(reportSex, reportWeight, 'maintenance', false).map((t) => [t.nutrient, t.target]),
+    getMicroTargets(reportSex, reportWeight, reportPhase as any, false).map((t) => [t.nutrient, t.target]),
   );
   const [fullReport, setFullReport] = React.useState<NutritionReport | null>(null);
   const [archiveReports, setArchiveReports] = React.useState<NutritionReport[]>(() => {
@@ -2521,17 +2550,27 @@ const ReportsTab: React.FC<{
       return [];
     }
   });
+  // FIX (аудит NUT-33): `he_profile_nutrition_reports` раньше только писался —
+  // показываем историю профиля в «Архиве» (сводки планировщика и отчётов).
+  const [profileReportHistory, setProfileReportHistory] = React.useState<any[]>(() => {
+    try {
+      const v = JSON.parse(localStorage.getItem('he_profile_nutrition_reports') || '[]');
+      return Array.isArray(v) ? v.slice(-30).reverse() : [];
+    } catch {
+      return [];
+    }
+  });
   const [reportEditMode, setReportEditMode] = React.useState(false);
   const [reportEditText, setReportEditText] = React.useState('');
-  // FIX button-audit: отчёт привязан к периоду, для которого сгенерирован.
-  // periodKey = «дата:режим»; раньше любой he_nutrition_report_current (в т.ч.
-  // отчёт планировщика, пишущий тот же ключ) показывался как отчёт за текущие
-  // дату/режим. Чужой кэш не подставляем и очищаем при смене выбора.
+  // FIX button-audit + NUT-33: кэш отчёта живёт под своим ключом
+  // `he_nutrition_report_current_ui`, планировщик больше не затирает его своим
+  // `he_nutrition_report_current`. Дополнительно отчёт привязан к периоду
+  // (periodKey = «дата:режим»): чужой кэш не подставляем.
   React.useEffect(() => {
-    const key = `${safeReportDate}:${reportMode}`;
+    const key = nutritionReportPeriodKey(safeReportDate, reportMode);
     let restored: NutritionReport | null = null;
     try {
-      const saved = localStorage.getItem('he_nutrition_report_current');
+      const saved = localStorage.getItem('he_nutrition_report_current_ui');
       if (saved) {
         const p = JSON.parse(saved);
         if (p.overallGrade && p.overallGrade !== '—' && (p as any).periodKey === key) restored = p;
@@ -2717,6 +2756,8 @@ const ReportsTab: React.FC<{
         },
       });
       localStorage.setItem('he_profile_nutrition_reports', JSON.stringify(profileReports.slice(-100)));
+      // Живая история профиля: архивный отчёт сразу виден в «Архиве».
+      setProfileReportHistory([...profileReports].slice(-30).reverse());
     } catch {}
   };
   // FIX button-audit: генерация вынесена в функцию — кнопка «Сгенерировать»
@@ -2789,15 +2830,20 @@ const ReportsTab: React.FC<{
       });
       (rep as any).waterTracked = periodWater;
       // FIX button-audit: маркер периода, за который построен отчёт.
-      (rep as any).periodKey = `${safeReportDate}:${reportMode}`;
+      (rep as any).periodKey = nutritionReportPeriodKey(safeReportDate, reportMode);
       setFullReport(rep);
       setReportEditText(JSON.stringify(rep, null, 2));
       setReportEditMode(false);
       try {
-        localStorage.setItem('he_nutrition_report_current', JSON.stringify(rep));
+        localStorage.setItem('he_nutrition_report_current_ui', JSON.stringify(rep));
       } catch {}
       saveReportToArchive(rep);
-    } catch {}
+    } catch {
+      // FIX (аудит NUT-32): ошибка генерации больше не глотается молча.
+      try {
+        (window as any).showToast?.('⚠ Не удалось построить отчёт — попробуйте ещё раз', 'warning');
+      } catch {}
+    }
   };
   const curTab = reportSubTab;
 
@@ -2805,6 +2851,73 @@ const ReportsTab: React.FC<{
   // и «критический дефицит». Маркер пишется при генерации и переживает архив.
   const reportWater = (fullReport as any)?.waterTracked as { known: boolean; days: number } | undefined;
   const reportWaterKnown = reportWater?.known === true;
+
+  // FIX (аудит NUT-32): выбор периода общий для «Обзора» и «Полного отчёта» —
+  // раньше в полном отчёте период не выбирался, и кнопка «Сгенерировать»
+  // молча работала за тот день/неделю, что остались в состоянии.
+  const periodSelector = (
+    <>
+      <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
+        {reportBtn(reportMode === 'day', () => setReportMode('day'), 'День')}
+        {reportBtn(reportMode === 'week', () => setReportMode('week'), 'Неделя')}
+        {reportBtn(reportMode === 'month', () => setReportMode('month'), 'Месяц')}
+      </div>
+      {reportMode === 'day' && (
+        <input
+          type="date"
+          value={reportDate}
+          onChange={(e) => {
+            if (e.target.value) setReportDate(e.target.value);
+          }}
+          style={{ ...inputStyle, marginBottom: 8 }}
+        />
+      )}
+      {reportMode !== 'day' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
+          <button
+            onClick={() => shiftReportPeriod(-1)}
+            aria-label={reportMode === 'week' ? 'Пред. неделя' : 'Пред. месяц'}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'rgba(255,255,255,0.04)',
+              color: 'rgba(255,255,255,0.7)',
+              cursor: 'pointer',
+              fontSize: 16,
+              fontWeight: 700,
+            }}
+          >
+            ‹
+          </button>
+          <div style={{ flex: 1, textAlign: 'center' }}>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{periodRangeLabel || reportDate}</div>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
+              покрытие {periodGoal.daysWithRecords} из {periodGoal.periodDays} дн.
+            </div>
+          </div>
+          <button
+            onClick={() => shiftReportPeriod(1)}
+            aria-label={reportMode === 'week' ? 'След. неделя' : 'След. месяц'}
+            style={{
+              width: 44,
+              height: 44,
+              borderRadius: 12,
+              border: '1px solid rgba(255,255,255,0.08)',
+              background: 'rgba(255,255,255,0.04)',
+              color: 'rgba(255,255,255,0.7)',
+              cursor: 'pointer',
+              fontSize: 16,
+              fontWeight: 700,
+            }}
+          >
+            ›
+          </button>
+        </div>
+      )}
+    </>
+  );
 
   const tabButtons = (
     <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
@@ -2830,6 +2943,7 @@ const ReportsTab: React.FC<{
         <div style={{ padding: 14, ...modernCardBg }}>
           {tabButtons}
           <div style={labelSec}>📋 Полный отчёт о питании</div>
+          {periodSelector}
           {data.length === 0 && !fullReport ? (
             <div style={{ textAlign: 'center', padding: 20, color: 'rgba(255,255,255,0.7)', fontSize: 10 }}>
               Нет данных за выбранный период. Вносите приёмы пищи в дневник.
@@ -3741,8 +3855,28 @@ const ReportsTab: React.FC<{
                       // отчёта: валидируем JSON и квоту, иначе — ошибка без выхода из правки.
                       try {
                         const _parsed = JSON.parse(reportEditText);
-                        if (!_parsed || typeof _parsed !== 'object') throw new Error('bad report');
-                        localStorage.setItem('he_nutrition_report_current', reportEditText);
+                        if (!_parsed || typeof _parsed !== 'object' || Array.isArray(_parsed))
+                          throw new Error('bad report');
+                        // FIX (ревью): кэш/экран читают эти поля напрямую —
+                        // без них отчёт падал в error boundary.
+                        const _kbju = _parsed.kbjuPct;
+                        if (!_kbju || !['kcal', 'p', 'f', 'c'].every((k) => Number.isFinite(Number(_kbju[k]))))
+                          throw new Error('kbjuPct');
+                        if (typeof _parsed.overallGrade !== 'string' || !_parsed.overallGrade)
+                          throw new Error('overallGrade');
+                        if (typeof _parsed.generatedAt !== 'string' || !_parsed.generatedAt)
+                          throw new Error('generatedAt');
+                        if (!Array.isArray(_parsed.microDeficiencies)) _parsed.microDeficiencies = [];
+                        // periodKey — маркер восстановления; сохраняем исходный, если он был.
+                        if (typeof _parsed.periodKey !== 'string' || !_parsed.periodKey) {
+                          _parsed.periodKey =
+                            (fullReport as any)?.periodKey || nutritionReportPeriodKey(safeReportDate, reportMode);
+                        }
+                        localStorage.setItem('he_nutrition_report_current_ui', JSON.stringify(_parsed));
+                        // FIX (ревью): экран обязан показать отредактированный отчёт
+                        // сразу, а не старый до смены периода/перезагрузки.
+                        setFullReport(_parsed);
+                        setReportEditText(JSON.stringify(_parsed, null, 2));
                       } catch {
                         (window as any).showToast?.(
                           'JSON отчёта некорректен или нет места — правки не сохранены',
@@ -3869,18 +4003,57 @@ const ReportsTab: React.FC<{
                     </span>
                   </div>
                   <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.9)', marginTop: 2 }}>
-                    {rep.overallGradeLabel} · КБЖУ {rep.kbjuPct.kcal}% · {rep.microDeficiencies.length} дефицитов
+                    {rep.overallGradeLabel || 'Отчёт планировщика'} · КБЖУ {rep.kbjuPct?.kcal ?? '—'}% ·{' '}
+                    {rep.microDeficiencies?.length ?? 0} дефицитов
                   </div>
                 </div>
               ))}
             </div>
           )}
-          {archiveReports.length > 0 && (
+          {/* FIX (аудит NUT-33): читаем he_profile_nutrition_reports — раньше ключ
+              только писался, и история отчётов профиля была недоступна. */}
+          {profileReportHistory.length > 0 && (
+            <div style={{ marginTop: 10 }}>
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#fff', marginBottom: 4 }}>История профиля</div>
+              <div style={{ maxHeight: 220, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 4 }}>
+                {profileReportHistory.map((entry, idx) => {
+                  const summary = entry?.summary || {};
+                  const date = String(entry?.date || entry?.generatedAt?.slice(0, 10) || '—');
+                  const grade = String(summary.grade ?? entry?.overallGrade ?? '—');
+                  const kcalPct = summary.kcalPct ?? entry?.kbjuPct?.kcal ?? null;
+                  const deficits = Number(summary.deficits ?? entry?.microDeficiencies?.length ?? 0) || 0;
+                  return (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '6px 10px',
+                        borderRadius: 10,
+                        background: '#202023',
+                        fontSize: 9,
+                        color: 'rgba(255,255,255,0.85)',
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        gap: 8,
+                      }}
+                    >
+                      <span>{date}</span>
+                      <span>
+                        Оценка {grade}
+                        {kcalPct != null ? ` · КБЖУ ${kcalPct}%` : ''} · {deficits} дефицитов
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+          {(archiveReports.length > 0 || profileReportHistory.length > 0) && (
             <button
               onClick={() => {
                 setArchiveReports([]);
+                setProfileReportHistory([]);
                 localStorage.removeItem('he_nutrition_report_archive');
-                localStorage.removeItem('he_nutrition_report_current');
+                localStorage.removeItem('he_nutrition_report_current_ui');
                 localStorage.removeItem('he_profile_nutrition_reports');
               }}
               style={{
@@ -3907,67 +4080,7 @@ const ReportsTab: React.FC<{
         <div style={{ padding: 14, ...modernCardBg }}>
           {tabButtons}
           <div style={labelSec}>📊 Обзор питания</div>
-          <div style={{ display: 'flex', gap: 4, marginBottom: 8 }}>
-            {reportBtn(reportMode === 'day', () => setReportMode('day'), 'День')}
-            {reportBtn(reportMode === 'week', () => setReportMode('week'), 'Неделя')}
-            {reportBtn(reportMode === 'month', () => setReportMode('month'), 'Месяц')}
-          </div>
-          {reportMode === 'day' && (
-            <input
-              type="date"
-              value={reportDate}
-              onChange={(e) => {
-                // Пустое значение от крестика игнорируем — иначе reportDate='' и
-                // отчёт «за месяц» захватывает все даты дневника (см. safeReportDate).
-                if (e.target.value) setReportDate(e.target.value);
-              }}
-              style={{ ...inputStyle, marginBottom: 8 }}
-            />
-          )}
-          {reportMode !== 'day' && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 8 }}>
-              <button
-                onClick={() => shiftReportPeriod(-1)}
-                aria-label={reportMode === 'week' ? 'Пред. неделя' : 'Пред. месяц'}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  background: 'rgba(255,255,255,0.04)',
-                  color: 'rgba(255,255,255,0.7)',
-                  cursor: 'pointer',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
-              >
-                ‹
-              </button>
-              <div style={{ flex: 1, textAlign: 'center' }}>
-                <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>{periodRangeLabel || reportDate}</div>
-                <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)' }}>
-                  покрытие {periodGoal.daysWithRecords} из {periodGoal.periodDays} дн.
-                </div>
-              </div>
-              <button
-                onClick={() => shiftReportPeriod(1)}
-                aria-label={reportMode === 'week' ? 'След. неделя' : 'След. месяц'}
-                style={{
-                  width: 44,
-                  height: 44,
-                  borderRadius: 12,
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  background: 'rgba(255,255,255,0.04)',
-                  color: 'rgba(255,255,255,0.7)',
-                  cursor: 'pointer',
-                  fontSize: 16,
-                  fontWeight: 700,
-                }}
-              >
-                ›
-              </button>
-            </div>
-          )}
+          {periodSelector}
           {/* Generate + save button */}
           <button
             onClick={() => {
@@ -4022,15 +4135,20 @@ const ReportsTab: React.FC<{
                 });
                 (rep as any).waterTracked = periodWater;
                 // FIX button-audit: маркер периода, за который построен отчёт.
-                (rep as any).periodKey = `${safeReportDate}:${reportMode}`;
+                (rep as any).periodKey = nutritionReportPeriodKey(safeReportDate, reportMode);
                 setFullReport(rep);
                 setReportEditText(JSON.stringify(rep, null, 2));
                 setReportEditMode(false);
                 try {
-                  localStorage.setItem('he_nutrition_report_current', JSON.stringify(rep));
+                  localStorage.setItem('he_nutrition_report_current_ui', JSON.stringify(rep));
                 } catch {}
                 saveReportToArchive(rep);
-              } catch {}
+              } catch {
+                // FIX (аудит NUT-32): ошибка генерации из «Обзора» — видимая.
+                try {
+                  (window as any).showToast?.('⚠ Не удалось построить отчёт — попробуйте ещё раз', 'warning');
+                } catch {}
+              }
             }}
             style={{
               width: '100%',
@@ -4440,6 +4558,100 @@ const FavoritesTab: React.FC = () => {
     }));
     return nutritionPlans.length > 0 ? nutritionPlans : readArr('he_my_plans');
   }, [favTab]);
+  // FIX (аудит NUT-30): карточки планов были мёртвыми — «сохранённый план»
+  // нельзя было перенести в дневник. Переносим приёмы в выбранную дату.
+  // Повторный тап по непустому дню требует подтверждения (защита от дублей).
+  const [pendingPlanKey, setPendingPlanKey] = useState<string | null>(null);
+  const applySavedPlan = (plan: any) => {
+    const planDay = plan?.dayPlan || plan;
+    const meals = Array.isArray(planDay?.meals) ? planDay.meals : [];
+    if (meals.length === 0) {
+      (window as any).showToast?.('В этом плане нет приёмов для переноса', 'warning');
+      return;
+    }
+    const targetDate = readSelectedDiaryDate();
+    const planKey = `${targetDate}:${String(plan?.name || plan?.date || planDay?.name || 'plan')}`;
+    let data: any = {};
+    try {
+      data = readDiaryV2();
+    } catch {
+      data = {};
+    }
+    const existingDay = data?.[targetDate];
+    const hasEntries =
+      !!existingDay &&
+      Object.values(existingDay.meals || {}).some((list: any) => Array.isArray(list) && list.length > 0);
+    if (hasEntries && pendingPlanKey !== planKey) {
+      setPendingPlanKey(planKey);
+      (window as any).showToast?.(
+        'В дне уже есть записи — нажмите «＋ В дневник» ещё раз, чтобы добавить план',
+        'warning',
+      );
+      return;
+    }
+    setPendingPlanKey(null);
+    // Пишем день ОДНИМ write: иначе квота посреди цикла оставляла половину плана.
+    const nextMeals: Record<string, any[]> = { ...(existingDay?.meals || {}) };
+    let added = 0;
+    for (const meal of meals) {
+      const label = String(meal?.label || 'Приём пищи').slice(0, 32);
+      for (const item of Array.isArray(meal?.items) ? meal.items : []) {
+        const name = String(item?.name || '').trim();
+        // Без названия/ккал позицию не переносим: иначе валидатор дневника
+        // отклонит всю запись и пользователь увидит ложную «ошибку квоты».
+        if (!name || !Number.isFinite(Number(item?.kcal))) continue;
+        const rawQty = Number(item?.amount);
+        const qty = Number.isFinite(rawQty) && rawQty > 0 ? Math.max(1, Math.min(2000, Math.round(rawQty))) : 100;
+        const factor = qty / 100;
+        const food = item?.id ? FOOD_DB.find((f: any) => f.id === String(item.id)) : undefined;
+        // Микро/клетчатка — из FOOD_DB продукта, масштаб на порцию. Без этого
+        // перенесённый план давал ложные дефициты в отчётах/качестве.
+        const per100: Record<string, number> = {};
+        for (const [key, value] of Object.entries((food as any)?.micros || {})) {
+          const n = Number(value);
+          if (Number.isFinite(n)) per100[key] = n;
+        }
+        const scaledMicros =
+          Object.keys(per100).length > 0
+            ? Object.fromEntries(
+                Object.entries(per100).map(([key, value]) => [key, Math.round(value * factor * 100) / 100]),
+              )
+            : undefined;
+        const itemFiber = Number(item?.fiber);
+        const micros = food
+          ? addFiberMicros(scaledMicros, food as any, qty)
+          : Number.isFinite(itemFiber) && itemFiber > 0
+            ? { fiber_g: Math.round(itemFiber * 10) / 10 }
+            : undefined;
+        const entry: any = {
+          name,
+          qty,
+          kcal: Math.max(0, Math.round(Number(item?.kcal) || 0)),
+          p: Math.max(0, Math.round((Number(item?.p) || 0) * 10) / 10),
+          f: Math.max(0, Math.round((Number(item?.f) || 0) * 10) / 10),
+          c: Math.max(0, Math.round((Number(item?.c) || 0) * 10) / 10),
+          category: (food as any)?.category || 'other',
+          ...(item?.id ? { foodId: String(item.id) } : {}),
+          ...(micros ? { micros } : {}),
+        };
+        nextMeals[label] = [...(nextMeals[label] || []), entry];
+        added++;
+      }
+    }
+    if (added === 0) {
+      (window as any).showToast?.('В этом плане нет позиций для переноса', 'warning');
+      return;
+    }
+    try {
+      data[targetDate] = { ...(existingDay || {}), meals: nextMeals };
+      writeDiaryV2(data);
+    } catch {
+      (window as any).showToast?.('❌ Не удалось перенести план в дневник', 'warning');
+      return;
+    }
+    const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
+    (window as any).showToast?.(`＋ ${added} поз. → дневник${dateNote}`);
+  };
   const [savedStacks] = useState<any[]>(() => {
     try {
       return JSON.parse(localStorage.getItem('he_finder_saved_stacks') || '[]');
@@ -4464,7 +4676,9 @@ const FavoritesTab: React.FC = () => {
               : raw?.meal === 'lunch'
                 ? 'Обед'
                 : 'Приём пищи';
-      addMealEntryV2(localIsoDate(), meal, {
+      // FIX (аудит NUT-37): блюдо из «Избранного» тоже идёт в выбранный день.
+      const targetDate = readSelectedDiaryDate();
+      addMealEntryV2(targetDate, meal, {
         name: entry.name,
         qty: weight,
         kcal: Math.round((entry.kcal || 0) * factor),
@@ -4476,7 +4690,8 @@ const FavoritesTab: React.FC = () => {
         recipe: entry.recipe,
       });
       try {
-        (window as any).showToast?.(`🍲 ${entry.name} → Дневник (${meal})`);
+        const dateNote = targetDate !== localIsoDate() ? ` · ${selectedDateLabel(targetDate)}` : '';
+        (window as any).showToast?.(`🍲 ${entry.name} → Дневник (${meal})${dateNote}`);
       } catch {
         /* экран без тост-хоста */
       }
@@ -4720,6 +4935,26 @@ const FavoritesTab: React.FC = () => {
                       .filter(Boolean)
                       .join(' · ') || '—'}
                   </div>
+                  {Array.isArray((p.dayPlan || p)?.meals) && ((p.dayPlan || p).meals as any[]).length > 0 && (
+                    <button
+                      onClick={() => applySavedPlan(p)}
+                      style={{
+                        marginTop: 6,
+                        // 44 px — ключевое действие (WCAG 2.5.8 / правило репозитория).
+                        minHeight: 44,
+                        padding: '6px 10px',
+                        borderRadius: 8,
+                        border: '1px solid rgba(0,230,138,0.25)',
+                        background: 'rgba(0,230,138,0.08)',
+                        color: '#00e68a',
+                        fontSize: 10,
+                        fontWeight: 700,
+                        cursor: 'pointer',
+                      }}
+                    >
+                      ＋ В дневник
+                    </button>
+                  )}
                 </div>
               ))
             )}
@@ -4728,6 +4963,13 @@ const FavoritesTab: React.FC = () => {
         {favTab === 'stacks' && (
           <div style={{ padding: 14, ...modernCardBg }}>
             <div style={labelSec}>🧩 Сохранённые стеки ({savedStacks.length})</div>
+            {/* FIX (аудит NUT-30): честная подпись — карточки не «мёртвые кнопки»:
+                применение стеков живёт в разделе Бады → Каталог стеков. */}
+            {savedStacks.length > 0 && (
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
+                Наборы, сохранённые из каталога Бадов. Включить стек можно в «Бады → Каталог стеков».
+              </div>
+            )}
             {savedStacks.length === 0 ? (
               <div style={{ textAlign: 'center', padding: 16, color: 'rgba(255,255,255,0.8)', fontSize: 11 }}>
                 Нет стеков. Сохраните в Бады → Готовые стеки.
@@ -5110,6 +5352,39 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
     if (dailyAggregates.length === 0) return 0;
     return dailyAggregates.reduce((s, d) => s + d.carbs, 0) / dailyAggregates.length;
   }, [dailyAggregates]);
+  // FIX (аудит NUT-30): `microsIntake` не передавался — блок «Микронутриенты»
+  // в обзоре не мог отрисоваться. Считаем среднее по дням с записями из
+  // сохранённых микро дневника (тот же источник, что у карточки дня).
+  const avgDailyMicros = useMemo(() => {
+    const dates = Object.keys(dailyLogs);
+    if (dates.length === 0) return {} as Record<string, number>;
+    const sums: Record<string, number> = {};
+    let days = 0;
+    for (const date of dates) {
+      const entries = dailyLogs[date] || [];
+      if (entries.length === 0) continue;
+      // FIX (ревью): день без микро (старые/ручные записи) не должен разбавлять
+      // среднее; длинные ключи сканера канонизируем (iron_mg → Fe), иначе блок
+      // показывал ложный дефицит при нормальном рационе.
+      let dayHasMicros = false;
+      for (const entry of entries) {
+        const micros = (entry as any)?.micros;
+        if (!micros || typeof micros !== 'object') continue;
+        for (const [key, value] of Object.entries(micros)) {
+          const n = Number(value);
+          if (!Number.isFinite(n)) continue;
+          const canon = canonicalMicroKey(key);
+          sums[canon] = (sums[canon] || 0) + n;
+          dayHasMicros = true;
+        }
+      }
+      if (dayHasMicros) days++;
+    }
+    if (days === 0) return {} as Record<string, number>;
+    const out: Record<string, number> = {};
+    for (const [key, value] of Object.entries(sums)) out[key] = Math.round((value / days) * 10) / 10;
+    return out;
+  }, [dailyLogs]);
 
   // Chart data arrays (7/14/30 day ranges)
   const chartKcalData = useMemo(() => {
@@ -5330,6 +5605,7 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
               avgDailyProtein={avgDailyProtein}
               avgDailyFat={avgDailyFat}
               avgDailyCarbs={avgDailyCarbs}
+              microsIntake={avgDailyMicros}
             />
           </InfoErrorBoundary>
         );

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { addFiberMicros, fiberPer100, fiberPortionG } from '../nutrition-micros';
+import { addFiberMicros, canonicalMicroKey, fiberPer100, fiberPortionG } from '../nutrition-micros';
 
 describe('клетчатка в микросах дневника', () => {
   it('берёт верхнеуровневое fiber, а не пустые micros', () => {
@@ -33,6 +33,13 @@ describe('клетчатка в микросах дневника', () => {
 
   it('не перетирает клетчатку, пришедшую с этикетки', () => {
     expect(addFiberMicros({ fiber_g: 1.5 }, { fiber: 9 }, 100)).toEqual({ fiber_g: 1.5 });
+  });
+
+  it('канонизирует длинные ключи сканера в короткие ключи UI', () => {
+    expect(canonicalMicroKey('iron_mg')).toBe('Fe');
+    expect(canonicalMicroKey('vitamin_a_mcg')).toBe('VitA');
+    expect(canonicalMicroKey('fiber_g')).toBe('Fiber');
+    expect(canonicalMicroKey('Ca')).toBe('Ca');
   });
 
   it('возвращает undefined, когда ни микросов, ни клетчатки нет', () => {

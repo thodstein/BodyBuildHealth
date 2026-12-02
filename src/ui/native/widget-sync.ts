@@ -450,13 +450,18 @@ function collectQuickFoods(diary: Record<string, any>, today: string): Nutrition
     const name = String(fav.name ?? '').trim();
     if (!name || seen.has(name.toLowerCase())) continue;
     seen.add(name.toLowerCase());
+    // FIX (аудит NUT-38, ревью): снимок избранного хранит КБЖУ на 100 г, а
+    // `qty` — порция. Ядро/виджет пишут `kcal` как итог за порцию, поэтому
+    // масштабируем: порошок 30 г = 120 ккал, а не 400.
+    const favQty = Number(fav.qty) > 0 ? Math.round(Number(fav.qty)) : 100;
+    const favScale = favQty / 100;
     out.push({
       name: name.slice(0, 28),
-      kcal: num(fav.kcal),
-      p: num(fav.protein),
-      f: num(fav.fat),
-      c: num(fav.carbs),
-      qty: 100,
+      kcal: num(Number(fav.kcal) * favScale),
+      p: num(Number(fav.protein) * favScale),
+      f: num(Number(fav.fat) * favScale),
+      c: num(Number(fav.carbs) * favScale),
+      qty: favQty,
       fav: true,
       // id продукта: тап по чипу добавит именно его, а не «блюдо без продукта».
       ...(fav.id ? { foodId: String(fav.id).slice(0, 64) } : {}),

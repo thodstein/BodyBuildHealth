@@ -15,6 +15,7 @@ import {
   type UserRecipeRecord,
 } from './diary/user-recipes';
 import { localIsoDate } from '../../../core/local-date';
+import { readSelectedDiaryDate, selectedDateLabel } from './diary/diary-selected-date';
 
 const cardBg: React.CSSProperties = {
   background: '#18181b',
@@ -255,7 +256,8 @@ export const RecipesTabModern: React.FC = () => {
       const recipe = custom ? customRecipeToRecipe(raw) : raw;
       const entry = buildRecipeDiaryEntry(recipe as any, { servings, custom });
       const weight = Math.max(10, Math.round(Number(entry.qty) || 100));
-      const date = localIsoDate();
+      // FIX (аудит NUT-37): рецепт идёт в дату, выбранную в дневнике, а не в «сегодня».
+      const date = readSelectedDiaryDate();
       const data = readDiaryV2();
       if (!data[date]) data[date] = { meals: {} };
       const meal =
@@ -283,7 +285,8 @@ export const RecipesTabModern: React.FC = () => {
         recipe: entry.recipe,
       });
       writeDiaryV2(data);
-      setToast(`✅ ${entry.name} → Дневник (${meal}) · ${entry.recipe?.components.length || 0} прод.`);
+      const dateNote = date !== localIsoDate() ? ` · ${selectedDateLabel(date)}` : '';
+      setToast(`✅ ${entry.name} → Дневник (${meal})${dateNote} · ${entry.recipe?.components.length || 0} прод.`);
     } catch {
       setToast('❌ Не удалось добавить рецепт в дневник');
     }

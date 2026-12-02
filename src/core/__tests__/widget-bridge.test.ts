@@ -708,7 +708,9 @@ describe('аналитика питания: день, неделя, месяц'
     expect(n.periods.week.days).toBe(count(monday, weekLast));
     expect(n.periods.month.kcal).toBe(sum(monthFirst, monthLast));
     expect(n.periods.month.days).toBe(count(monthFirst, monthLast));
-    expect(n.periods.month.days).toBeGreaterThanOrEqual(n.periods.week.days);
+    // Неделя может пересекать границу месяца (Пн 30 ноя + Чт 3 дек) — сравнивать
+    // month.days >= week.days нельзя: это не инвариант календаря.
+    expect(n.periods.month.days).toBeGreaterThanOrEqual(1);
   });
 
   it('33. collectNutrition: цели как на экране «Питание» — из плана, не из профиля', async () => {
@@ -1226,6 +1228,19 @@ describe('аналитика питания: день, неделя, месяц'
     expect(snap.days?.[today].items.map((it) => it.foodId)).toEqual(['chicken_breast', 'buckwheat']);
     expect(snap.quick?.[0]).toMatchObject({ foodId: 'chicken_breast', fav: true });
     expect(snap.quick?.some((q) => !q.fav && q.foodId === 'buckwheat')).toBe(true);
+  });
+
+  it('52b. чип избранного отдаёт порцию упаковки, а не всегда 100 г', async () => {
+    // FIX (аудит NUT-38): порошок 400 ккал/100 г добавлялся с виджета порцией
+    // 100 г, хотя на упаковке 30 г (1 мерная ложка).
+    localStorage.setItem('he_food_favs', JSON.stringify(['whey_protein']));
+    localStorage.removeItem('he_food_favs_meta');
+    const n = collectNutrition();
+    const chip = n.quick.find((q) => q.foodId === 'whey_protein');
+    expect(chip?.qty).toBe(30);
+    // КБЖУ чипа — итог за порцию, а не per-100: 400 ккал × 0.3 = 120.
+    expect(chip?.kcal).toBe(120);
+    expect(chip?.p).toBe(24);
   });
 
   it('53. предел позиций дня в снапшоте совпадает с Java-мостом', () => {

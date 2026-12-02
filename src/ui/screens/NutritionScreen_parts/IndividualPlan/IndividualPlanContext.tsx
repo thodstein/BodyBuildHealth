@@ -3256,6 +3256,9 @@ export const IndividualPlanProvider: React.FC<{
     if (mealPrepPlan) snap.mealPrepPlan = JSON.parse(JSON.stringify(mealPrepPlan));
     if (recommendations) snap.recommendations = JSON.parse(JSON.stringify(recommendations));
     snap.planDays = planDays;
+    // FIX (аудит PLN-31): отмена возвращает и флаг «план построен», иначе
+    // после undo карточки результата/отчёты оставались скрытыми.
+    snap.generated = generated;
     setUndoStack((prev) => [snap, ...prev].slice(0, 5));
   };
 
@@ -3277,6 +3280,7 @@ export const IndividualPlanProvider: React.FC<{
     setRecommendations(snap.recommendations ?? []);
     setMealPrepPlan(snap.mealPrepPlan ?? null);
     if (typeof snap.planDays === 'number') setPlanDays(snap.planDays);
+    if (typeof snap.generated === 'boolean') setGenerated(snap.generated);
     setUndoStack((prev) => prev.slice(1));
   };
 
@@ -6087,6 +6091,25 @@ export const IndividualPlanProvider: React.FC<{
         setErrorMsg(null);
       } catch {}
     }
+    // FIX (аудит PLN-23, ревью): снимок UI-состояния до генерации. При ошибке
+    // движка возвращаем не только план, но и planDays/выбранные дни/undo —
+    // иначе «1 день → 7 дней» падал, оставляя planDays=7 без weekPlan.
+    const _uiBefore = {
+      planDays,
+      selectedDayIndex,
+      weekEditDay,
+      threeEditDay,
+      undo: undoStack,
+    };
+    const _restoreUi = () => {
+      try {
+        setPlanDays(_uiBefore.planDays);
+        setSelectedDayIndex(_uiBefore.selectedDayIndex);
+        setWeekEditDay(_uiBefore.weekEditDay);
+        setThreeEditDay(_uiBefore.threeEditDay);
+        setUndoStack(_uiBefore.undo);
+      } catch {}
+    };
     try {
       // P1-fix: опция skipUndo для массовой генерации (месяц) — иначе 5×saveUndo заполняет
       // undoStack (cap=5) и уничтожает историю отмен пользователя.
@@ -7608,11 +7631,10 @@ export const IndividualPlanProvider: React.FC<{
           try {
             setErrorMsg('Не удалось собрать план: ' + errMsg + ' Попробуйте упростить исключения/фильтры.');
           } catch {}
-          try {
-            setDayPlan(null);
-            setThreeDayPlan(null);
-            setWeekPlan(null);
-          } catch {}
+          // FIX (аудит PLN-23): ошибка генерации больше НЕ стирает текущий план
+          // (раньше setDayPlan(null) + эффекты удаляли he_day_plan/three/week —
+          // пользователь терял рабочий рацион из-за неудачной попытки).
+          _restoreUi();
           try {
             setPlanBusy(false);
           } catch {}
@@ -7628,6 +7650,14 @@ export const IndividualPlanProvider: React.FC<{
         localStorage.setItem('he_planner_last_error', JSON.stringify({ message, at: new Date().toISOString() }));
       } catch {}
       setErrorMsg(message);
+      // FIX (аудит PLN-23, ревью): outer-catch раньше не снимал planBusy —
+      // «⏳ Генерация…» могла зависнуть, а planDays оставался новым.
+      try {
+        _restoreUi();
+      } catch {}
+      try {
+        setPlanBusy(false);
+      } catch {}
       return false;
     }
     if (isAsync) setPlanBusy(false);

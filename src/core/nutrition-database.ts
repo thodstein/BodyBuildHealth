@@ -2720,19 +2720,20 @@ export const FOOD_DB: FoodItem[] = [
     tier: 'max',
     micros: { Ca: 111, Fe: 2.7, Mg: 81, P: 260, VitB2: 0.1, Zn: 1.1 },
   },
-  // DATA-01 (аудит): строка 141 ккал / 75 Б физически невозможна. Исправление на cooked
-  // seitan (158 ккал / 26.3 Б, USDA FDC 1139500) меняло распределение белка на экстремальных
-  // углеводных днях: «не-еда» 10 → 15, snack3 20 → 9 г Б. Возвращено до калибровки
-  // экстремальных дней — данные помечены как долг, не как «норма».
+  // DATA-01 (аудит): 141 ккал при 75 г белка/100 г физически невозможно (75 Б = 300 ккал).
+  // Это НЕ cooked seitan, а сухой vital wheat gluten: USDA — 370 ккал / 75.2 Б / 1.9 Ж /
+  // 13.8 У / 0.6 клетчатки на 100 г. Плотность белка сохранена (движок не перекалиброван),
+  // энергия приведена к факту; foodState:'dry' — граммовки в плане означают сухой продукт.
   {
     id: 'seitan',
-    name: 'Сейтан (пшеничный белок)',
+    name: 'Сейтан (пшеничный белок, сухой)',
     category: 'protein',
-    kcal: 141,
+    foodState: 'dry',
+    kcal: 370,
     protein: 75,
     fat: 1.9,
     carbs: 14,
-    fiber: 0.8,
+    fiber: 0.6,
     gi: 0,
     servingSize: '100 г',
     bestFor: ['bulk', 'recomp'],
@@ -8420,7 +8421,10 @@ export const FOOD_DB: FoodItem[] = [
     fiber: 2.5,
     gi: 15,
     servingSize: '200 г',
-    micros: { Ca: 30, Mg: 30, P: 60, K: 350, VitA: 5000, VitC: 18, VitE: 1.5 },
+    // DATA-10: 5000 было неподтверждённым (похоже на IU). В USDA FDC записи
+    // kabocha нет (ни SR Legacy, ни Foundation, ни FNDDS) — по правилу «нет
+    // источника → нет данных» значение VitA удалено, а не заменено догадкой.
+    micros: { Ca: 30, Mg: 30, P: 60, K: 350, VitC: 18, VitE: 1.5 },
   },
   {
     id: 'squash_spaghetti',
@@ -8589,7 +8593,9 @@ export const FOOD_DB: FoodItem[] = [
     fiber: 0.8,
     gi: 45,
     servingSize: '250 мл',
-    micros: { Ca: 24, Fe: 0.5, Mg: 14, P: 42, K: 292, VitC: 8, VitA: 9000, VitK: 15, VitE: 1 },
+    // DATA-10: 9000 — это IU (≈2700 µg), поле же в µg RAE. USDA FNDDS 2709683:
+    // 287 µg RAE на 30 г → 956 µg/100 г.
+    micros: { Ca: 24, Fe: 0.5, Mg: 14, P: 42, K: 292, VitC: 8, VitA: 956, VitK: 15, VitE: 1 },
   },
   {
     id: 'berry_black_currant',

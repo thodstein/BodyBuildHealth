@@ -24,6 +24,33 @@ export interface FavFood {
    */
   fiber?: number;
   micros?: Record<string, number>;
+  /**
+   * Порция упаковки («30 г (1 мерная ложка)») и типовой вес порции: нужны
+   * «быстрому добавлению» (виджет APK), иначе порошок 400 ккал/100 г
+   * добавлялся порцией 100 г вместо реальных 30 г.
+   */
+  servingSize?: string;
+  defaultPortion?: number;
+  /** Готовая порция в граммах — считается из servingSize/defaultPortion. */
+  qty?: number;
+}
+
+/**
+ * Порция продукта в граммах из `servingSize`/`defaultPortion`.
+ * «30 г (1 мерная ложка)» → 30, «250 мл» → 250, «100 г» → 100.
+ * Нет данных — undefined (вызывающий берёт 100 г).
+ */
+export function servingQtyGrams(
+  food: { servingSize?: unknown; defaultPortion?: unknown } | null | undefined,
+): number | undefined {
+  const direct = Number(food?.defaultPortion);
+  if (Number.isFinite(direct) && direct > 0) return Math.round(direct);
+  const text = String(food?.servingSize ?? '');
+  // Только граммы/миллилитры: из «1 шт» или «1 порция» нельзя делать 1 г.
+  const m = text.match(/(\d+(?:[.,]\d+)?)\s*(?:г|гр|мл)(?![а-яёa-z])/i);
+  if (!m) return undefined;
+  const grams = Number.parseFloat(m[1].replace(',', '.'));
+  return Number.isFinite(grams) && grams > 0 && grams <= 1000 ? Math.round(grams) : undefined;
 }
 
 /** Только числовые микросы: в избранное не тащим undefined/строки из localStorage. */
@@ -76,6 +103,7 @@ export function touchFavorite(food: FavFood, limit: number = LIMIT): void {
   if (!food || !food.id) return;
   try {
     const ids = [food.id, ...readFavIds().filter((id) => id !== food.id)].slice(0, limit);
+    const qty = servingQtyGrams(food);
     const meta = readFavMeta();
     meta[food.id] = {
       id: food.id,
@@ -89,6 +117,12 @@ export function touchFavorite(food: FavFood, limit: number = LIMIT): void {
       // по-разному в зависимости от того, добавлен он из поиска или из ⭐.
       fiber: Number.isFinite(Number(food.fiber)) ? Number(food.fiber) : undefined,
       micros: cleanMicros(food.micros),
+      servingSize: typeof food.servingSize === 'string' ? food.servingSize : undefined,
+      defaultPortion:
+        Number.isFinite(Number(food.defaultPortion)) && Number(food.defaultPortion) > 0
+          ? Number(food.defaultPortion)
+          : undefined,
+      qty,
     };
     localStorage.setItem(IDS_KEY, JSON.stringify(ids));
     localStorage.setItem(META_KEY, JSON.stringify(meta));
@@ -146,6 +180,16 @@ export function resolveFavorites(): FavFood[] {
       category: (food as any).category,
       fiber: Number.isFinite(Number((food as any).fiber)) ? Number((food as any).fiber) : undefined,
       micros: cleanMicros((food as any).micros),
+      servingSize: typeof (food as any).servingSize === 'string' ? (food as any).servingSize : undefined,
+      defaultPortion:
+        Number.isFinite(Number((food as any).defaultPortion)) && Number((food as any).defaultPortion) > 0
+          ? Number((food as any).defaultPortion)
+          : undefined,
+      qty:
+        servingQtyGrams(food as any) ??
+        (Number.isFinite(Number((food as any).qty)) && Number((food as any).qty) > 0
+          ? Math.round(Number((food as any).qty))
+          : undefined),
     });
   }
   return out;

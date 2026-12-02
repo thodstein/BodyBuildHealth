@@ -154,16 +154,9 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
       setError('Укажите калорийность рецепта или КБЖУ ингредиентов — иначе блюдо не попадёт в расчёт');
       return;
     }
-    // Переименование: старую запись убираем, иначе останутся две.
-    if (initialRecipe && recipeKey(initialRecipe.name) !== recipeKey(name)) {
-      try {
-        deleteUserRecipe({ id: initialRecipe.id, name: initialRecipe.name });
-      } catch {
-        // FIX (аудит NUT-22): при квоте не удаляем молча и не закрываем форму.
-        setError('Не удалось обновить старый рецепт: хранилище переполнено');
-        return;
-      }
-    }
+    // FIX (аудит NUT-37): сначала пишем новую запись, старую удаляем только после
+    // успеха. Раньше переименование удаляло рецепт до записи — при квоте
+    // пользователь терял блюдо и получал «ошибку сохранения».
     let recipe: UserRecipeRecord;
     try {
       recipe = saveUserRecipe({
@@ -185,6 +178,15 @@ export const RecipeCreateModal: React.FC<RecipeCreateModalProps> = ({
       // Форму не закрываем и не зовём onSaved: рецепт не сохранился.
       setError(DIARY_SAVE_FAILED_TOAST);
       return;
+    }
+    // Переименование: новая запись уже на диске — теперь можно убрать старую.
+    // Если удаление не легло (квота), дубль безопаснее потери рецепта.
+    if (initialRecipe && recipeKey(initialRecipe.name) !== recipeKey(name)) {
+      try {
+        deleteUserRecipe({ id: initialRecipe.id, name: initialRecipe.name });
+      } catch {
+        /* старая запись останется; новая сохранена */
+      }
     }
     onSaved?.(recipe);
     onClose();

@@ -7,35 +7,48 @@
  * то одно, то другое → системные недорепорты (баг #4). Этот хелпер — единый
  * канонический источник: micros → alt-поля.
  */
-import type { FoodItem } from "./nutrition-database";
+import type { FoodItem } from './nutrition-database';
 
 type AnyRec = Record<string, number> | undefined;
 
 /** Карта канонический-ключ → альтернативные имена полей в electrolytes/trace/vitamins/macro. */
 const ALT_KEYS: Record<string, string[]> = {
-  Ca:   ["calcium_mg", "Ca"],
-  Fe:   ["iron_total_mg", "iron_mg", "Fe"],
-  Mg:   ["magnesium_mg", "Mg"],
-  Zn:   ["zinc_mg", "Zn"],
-  Se:   ["selenium_mcg", "Se"],
-  K:    ["potassium_mg", "K"],
-  Na:   ["sodium_mg", "Na"],
-  VitC: ["vitamin_c_mg", "VitC", "vitC"],
-  VitD: ["vitamin_d_mcg", "VitD", "vitD"],
-  VitB12: ["vitamin_b12_mcg", "VitB12"],
-  VitB6: ["vitamin_b6_mg", "VitB6"],
-  VitB9: ["vitamin_b9_mcg", "folate_mcg", "VitB9", "Folate"],
-  VitA: ["vitamin_a_mcg", "VitA"],
-  VitE: ["vitamin_e_mg", "VitE"],
-  VitK: ["vitamin_k_mcg", "VitK"],
-  VitB2: ["vitamin_b2_mg", "VitB2", "Riboflavin"],
-  VitB3: ["vitamin_b3_mg", "VitB3", "Niacin"],
-  Iodine: ["iodine_mcg", "I", "Iodine"],
-  Omega3: ["omega_3_mg", "Omega3"],
-  SatFat: ["saturated_fat_g", "saturated_fat_mg", "SatFat"],
-  Cholesterol: ["cholesterol_mg", "Cholesterol"],
-  Fiber: ["fiber_g", "Fiber"],
+  Ca: ['calcium_mg', 'Ca'],
+  Fe: ['iron_total_mg', 'iron_mg', 'Fe'],
+  Mg: ['magnesium_mg', 'Mg'],
+  Zn: ['zinc_mg', 'Zn'],
+  Se: ['selenium_mcg', 'Se'],
+  K: ['potassium_mg', 'K'],
+  Na: ['sodium_mg', 'Na'],
+  VitC: ['vitamin_c_mg', 'VitC', 'vitC'],
+  VitD: ['vitamin_d_mcg', 'VitD', 'vitD'],
+  VitB12: ['vitamin_b12_mcg', 'VitB12'],
+  VitB6: ['vitamin_b6_mg', 'VitB6'],
+  VitB9: ['vitamin_b9_mcg', 'folate_mcg', 'VitB9', 'Folate'],
+  VitA: ['vitamin_a_mcg', 'VitA'],
+  VitE: ['vitamin_e_mg', 'VitE'],
+  VitK: ['vitamin_k_mcg', 'VitK'],
+  VitB2: ['vitamin_b2_mg', 'VitB2', 'Riboflavin'],
+  VitB3: ['vitamin_b3_mg', 'VitB3', 'Niacin'],
+  Iodine: ['iodine_mcg', 'I', 'Iodine'],
+  Omega3: ['omega_3_mg', 'Omega3'],
+  SatFat: ['saturated_fat_g', 'saturated_fat_mg', 'SatFat'],
+  Cholesterol: ['cholesterol_mg', 'Cholesterol'],
+  Fiber: ['fiber_g', 'Fiber'],
 };
+
+/**
+ * Канонический ключ микронутриента по любому алиасу (`iron_mg` → `Fe`,
+ * `vitamin_a_mcg` → `VitA`, `fiber_g` → `Fiber`). Нужен агрегаторам дневника:
+ * записи сканера/OCR хранят «длинные» ключи, а UI читает короткие.
+ */
+export function canonicalMicroKey(key: string): string {
+  const k = String(key || '');
+  for (const [canon, aliases] of Object.entries(ALT_KEYS)) {
+    if (canon === k || aliases.includes(k)) return canon;
+  }
+  return k;
+}
 
 /**
  * Извлечь нутриент по каноническому ключу. Приоритет: food.micros[key] →
@@ -63,7 +76,7 @@ export function getMicro(food: FoodItem, key: string): number {
 /** Сумма нутриента по списку продуктов с учётом граммовки. */
 export function sumMicro(items: { food: FoodItem; grams: number }[], key: string): number {
   let s = 0;
-  for (const it of items) s += getMicro(it.food, key) * (it.grams || 0) / 100;
+  for (const it of items) s += (getMicro(it.food, key) * (it.grams || 0)) / 100;
   return s;
 }
 

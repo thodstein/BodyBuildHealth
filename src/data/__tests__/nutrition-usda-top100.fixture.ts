@@ -60,7 +60,9 @@ export const USDA_TOP100_FIXTURE: Record<string, USDAAnchor> = {
   legume_soybeans: { kcal: 172, protein: 16.6, fat: 9, carbs: 10, usdaId: '16032' },
   tofu: { kcal: 76, protein: 8, fat: 4.8, carbs: 1.9, usdaId: '16427' },
   tempeh: { kcal: 192, protein: 19, fat: 11, carbs: 7.6, usdaId: '16408' },
-  seitan: { kcal: 141, protein: 75, fat: 1.9, carbs: 14, usdaId: 'plant' },
+  // Аудит DATA-01: 141 ккал при 75 г белка физически невозможно (75×4 = 300).
+  // Строка — сухой vital wheat gluten: USDA 370 ккал / 75.2 Б / 1.9 Ж / 13.8 У.
+  seitan: { kcal: 370, protein: 75, fat: 1.9, carbs: 14, usdaId: 'vital-wheat-gluten-dry' },
   edamame: { kcal: 121, protein: 12, fat: 5, carbs: 9, usdaId: '11212' },
   hummus: { kcal: 166, protein: 8, fat: 10, carbs: 14, usdaId: '16418' },
   potato_boiled: { kcal: 82, protein: 2, fat: 0.1, carbs: 17, usdaId: '11362' },

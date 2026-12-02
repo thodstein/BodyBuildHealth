@@ -5355,9 +5355,9 @@ export const IndividualPlanResults: React.FC = () => {
                 marginBottom: 2,
               }}
             >
-              <span>
-                База: {waterCalc.hasPharma ? waterCalc.pharmaBaseMl || 40 : '30'} мл × {weight} кг
-              </span>
+              {/* FIX (аудит PLN-27): база всегда 35 мл/кг (buildWaterTarget); подпись
+                  печатала 40/30 и противоречила расчёту. */}
+              <span>База: 35 мл × {weight} кг</span>
               <span>{waterCalc.baseWater} л</span>
             </div>
             {waterCalc.hasPharma && (

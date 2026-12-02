@@ -30,7 +30,7 @@ import { RecipeComponentsList } from './RecipeComponentsList';
 import { customFoodToFoodItem } from '../../../../engines/meal-custom-food';
 import { useCustomFoods } from './hooks/useCustomFoods';
 import { clampItemGrams } from './portion-limits';
-import { readFavIds, toggleFavorite } from './food-favorites';
+import { readFavIds, servingQtyGrams, toggleFavorite } from './food-favorites';
 import { per100Food } from './food-basis';
 
 interface AddFoodPanelProps {
@@ -274,12 +274,9 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
   /** FIX button-audit: «⚡ в дневник» тоже должен считать FOOD_DB на 100 г. */
   // FIX (аудит NUT-21): не 100 г вслепую, а реальная порция из servingSize
   // («4 г» у псиллиума, «1 шт (220 г)» у бургера). Нет порции — 100 г.
-  const defaultPortionG = (food: any): number => {
-    const s = String(food?.servingSize || '');
-    const m = s.match(/\((\d+(?:[.,]\d+)?)\s*г\)/) || s.match(/^(\d+(?:[.,]\d+)?)\s*г/);
-    const n = m ? Number(m[1].replace(',', '.')) : NaN;
-    return Number.isFinite(n) && n > 0 && n <= 1000 ? Math.round(n) : 100;
-  };
+  // FIX (ревью): единый разбор порции (`servingQtyGrams`) учитывает и
+  // `defaultPortion` (отруби 10 г), и мл; локальная копия регэкспа это теряла.
+  const defaultPortionG = (food: any): number => servingQtyGrams(food) ?? 100;
   const directAddNow = (food: any) => onDirectAdd?.(per100Food(food), defaultPortionG(food));
 
   // ── «Сколько грамм?» ─────────────────────────────────────────────────────
@@ -351,6 +348,10 @@ export const AddFoodPanel: React.FC<AddFoodPanelProps> = ({
       // как из поиска.
       fiber: food.fiber,
       micros: food.micros,
+      // FIX (аудит NUT-38): порция упаковки едет в снимок — иначе виджет
+      // добавлял порошок порцией 100 г вместо 30 г.
+      servingSize: food.servingSize,
+      defaultPortion: food.defaultPortion,
     });
     setFavIds(readFavIds());
     try {
