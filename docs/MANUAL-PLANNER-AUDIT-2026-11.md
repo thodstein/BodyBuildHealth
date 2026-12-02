@@ -314,3 +314,5 @@ APK preflight: design и workflow-гейты — OK; локального Androi
 **Осознанно вне рамок волны:** фон `EditorPopup` не `inert`, Android-back не закрывает попап (P3); подряд идущие одинаковые имена дней в CSV неотличимы без маркера сессии в экспорте; `MesoHeatmap`-ячейки без клавиатуры; бэкап не включает чекпоинты/sidecar.
 
 **Проверки волны:** type-check — только 2 чужие ошибки (`IndividualPlanContext.tsx`, `NutritionDiary.tsx`, nutrition-волна); `verify:apk-design`/`verify:apk-ci` — OK; таргетный срез 9 файлов — 121/121; `planner-full` — 236/248 (12 падений на неизменённых файлах: `BbAutoConstructor.tsx`, `InjurySelectCard.tsx`, `WLDiagnosticsHub.tsx` и др.).
+
+**Релиз:** волна закоммичена (`86f2f9e88`), CI-фикс `a9e237986` (экспорт arm work-max + boolean-контракт `generatePlan`), CI Pipeline — success. Release APK собран workflow `android-apk` (run `46895886629`): **3.0.24 / versionCode 3000024**, артефакты `he-release-apk`/`he-release-aab`/`he-debug-apk`, `publish=false` (GitHub Release/OTA не создавались).
