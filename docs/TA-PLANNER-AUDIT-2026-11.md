@@ -72,7 +72,7 @@
 | 7 | **В rationale ТА-тейпера печатался стронговый текст** «Winwood… intensity 50%… йок/камень/тяга 7д» | `strength-sport-taper.engine.ts:150`; UI `StrengthSportPlanView.tsx:128`, печать `strength-sport-export.ts:131` | Атлет читал про йок и 50%, хотя реально применяется WL_TAPER 0.60/0.90 | **исправлено**: `buildTaperRationale(..., mode)`, ТА-ветка; Gantt и печать тоже |
 | 8 | **Делод-неделя цикла помечалась `phase='accumulation'`** (разметка цикла base) | `strength-sport-ss-cycle-to-plan.engine.ts:322-327` | UI/отчёт: «накопление» на разгрузке; дат-тейпер считал её не делодом | **исправлено**: `phase='deload'` при `deloadWeeks` |
 | 9 | **Стратегия попыток игнорировалась.** `StrengthSportPlanView` и печать жёстко передавали `'balanced'`; у ТА не было селектора стратегии (только у стронга) | `StrengthSportPlanView.tsx:133`, `strength-sport-export.ts:134`, `StrengthSportConstructor.tsx:996` | Выбор «консерва/агрессив» не влиял ни на карточку попыток, ни на печать | **исправлено**: стратегия из `inputSnapshot.contestStrategy`; селектор добавлен в шаг «Атлет» для WL |
-| 10 | **Rolling 3/1 давал 6 сессий при слайдере 3×** без предупреждения | `strength-sport-builder.engine.ts:645, 1108` | План выглядел как ошибка выбора частоты | **частично**: добавлено честное предупреждение; сам rolling-паттерн не переделан (3+1 — его смысл) |
+| 10 | **Rolling 3/1 давал 6 сессий при слайдере 3×** без предупреждения | `strength-sport-builder.engine.ts:645, 1108` | План выглядел как ошибка выбора частоты | **исправлено (2026-12)**: цикл считается от абсолютного дня плана (3+1 через границу недель); неделя 1 = 6 сессий, неделя 2 = 5; UI «3 / 4 дня» + 7-дневный preview + hint; тест дат `rolling-3-1-dates-2026-12` |
 | 11 | **Контролы цикла игнорируются в cycle-режиме**: `autoDeload`, `blockModel`, `rpeCap`, `deadliftGrip`, `conditioningDay`, `openerSingles` не читаются `buildSSCyclePlan` | `strength-sport-ss-cycle-to-plan.engine.ts` (grep: 0 упоминаний), UI `StrengthSportConstructor.tsx:1008-1021` | Пользователь двигает «делоды», «RPE-cap», «хват» — план не меняется. Мёртвые переключатели | **сделано (решение)**: контролы скрыты в cycle-режиме с честной строкой; механика не применяется |
 | 12 | **`sessionsPerWeekMax` не используется одиночной сборкой**: UI передаёт `meta.sessionsPerWeek`, хотя сам же считает `needDays = Max` | `StrengthSportConstructor.tsx:287-289`; annual использует Max (`ss-annual.engine.ts:37`) | Один и тот же цикл в одиночном плане и в годе может иметь разную частоту | **исправлено**: snapshot и гейт частоты берут `sessionsPerWeekMax` |
 | 13 | **Mock-недели — только метаданные.** `mockWeeks` пишет строку в rationale; механики mock-старта нет | `strength-sport-ss-cycle-to-plan.engine.ts:301` | `ss-ta-complete-12` объявляет mock нед.11, но это обычные пик-синглы; `comp-12` кодирует попытки вручную | **исправлено**: `mock_meet` 3+3 в нед.11 complete-12, явная разметка не дублируется |
@@ -84,7 +84,7 @@
 | 19 | **Sinclair дублировался**: план/отчёт — старые 2021-2024 (`SINCLAIR_2024`), хаб прогресса — 2025-2028 | `finalize.engine.ts`, `ta-progress.engine.ts` | Один и тот же тотал давал разные очки в плане и в хабе | **исправлено**: единый текущий набор 2025-2028 + кап выше b (см. P0-6) |
 | 20 | **Заявки считаются от стартового ПМ**, а не от прогнозируемого пика | `StrengthSportPlanView.tsx:135` | После 12-недельного цикла попытки не отражают ожидаемый прирост | **исправлено**: `attemptsFromForecast`; по умолчанию `current` — safety-дефолт |
 | 21 | **Годовой план допускает блоки другого режима** | `ss-annual.engine.ts:23-40` | В ТА-год можно вставить стронг-цикл; план соберётся в `ssMode` цикла | **исправлено**: гейт режима в `buildAnnualFromSSCycles` |
-| 22 | **Bodyweight-упражнения в параметрическом билдере** не имеют флага веса (в циклах флаг есть) | `builder.engine.ts` (нет обработки `bodyweight`) | В стронг-плане `pullup` может получить вес штанги; в ТА-плане не воспроизведено | **исправлено**: `BODYWEIGHT_EXERCISE_IDS` → 0 кг / pct 0 |
+| 22 | **Bodyweight-упражнения в параметрическом билдере** не имеют флага веса (в циклах флаг есть) | `builder.engine.ts` (нет обработки `bodyweight`) | В стронг-плане `pullup` может получить вес штанги; в ТА-плане не воспроизведено | **исправлено (2026-12)**: `Exercise.loadModel` в каталоге → 0 кг / pct 0; `pullup_weighted`/`bulgarian_split` — внешний вес |
 | 23 | **Дублирование дневникового тренда**: конструктор считает Epley вручную, хотя есть `buildDiaryTrendSS` (Brzycki + VBT) | `StrengthSportConstructor.tsx:182-213` vs `strength-sport-diary.engine.ts:59` | Разные e1RM в плане и в дневнике | **исправлено**: `buildDiaryTrendSS` (Brzycki/VBT) |
 
 ---
@@ -254,10 +254,10 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 | Команда | Результат |
 |---|---|
 | `npm run type-check` | 0 ошибок (полный проект, 30.11.2026) |
-| `vitest src/engines/strength-sport` | 107 файлов / 1537 тестов, 0 падений |
-| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 19 файлов / 136 тестов, 0 падений |
+| `vitest src/engines/strength-sport` | 111 файлов / 1582 теста, 0 падений |
+| `vitest src/ui/screens/strength-sport` | 21 файл / 128 тестов, 0 падений |
 | `npm run verify:apk-design` | OK (UI-маркеры не затронуты) |
-| `npm run build` | OK на чистом HEAD + файлы этой задачи (изолированный worktree); в основном дереве блокирован дублями функций в чужом WIP `src/engines/bb/bb-builder.engine.ts` |
+| `npm run build` | OK (precache 306 entries, `dist/gamx` 22.5 МБ lazy-assets) |
 | Новый набор `ta-planner-audit-2026-11.test.ts` | 16 тестов: тяги, классика, 2 дня, faithful, делод-фаза, RIR, фронт-присед, rationale, стратегия, IWF-категории, Sinclair-кап, 20-кг правило |
 | `ta-pro-autoreg-youth-2026-11.test.ts` | 12 тестов: авторегуляция, youth-категории, разминка mock, заявки от прогноза |
 | `ta-real-pm-ui-2026-11.test.tsx` | 2 теста: реальный UI-прогон на ПМ — новичок/женщина/entry total 190/заявки от прогноза; полная готовность разблокирует классику |
@@ -282,17 +282,24 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
   выше b; youth-категории 13-17 учитываются по возрасту; 20-кг правило даёт предупреждение
   (не автоподбор). GAMX реализован по BCCG-формуле и senior total таблицам OWLCMS; тайминг
   1/2 мин и карточные правила вынесены в движок `strength-sport-ta-card.engine.ts`.
-- **GAMX-варианты**: в планировщике используется senior total GAMX — официальная система IWF.
-  GAMX-A (13-40), GAMX-U (U17) и GAMX-M (masters) в OWLCMS есть, но официального правила
-  автоматического выбора варианта по возрасту нет; поэтому они не включены (нет данных для
-  выбора), а не «забыты». Age-group соревнования требуют явного выбора варианта организатором.
+- **GAMX-варианты — сделано**: senior + GAMX-A (13-40), GAMX-U (U17 7-20), GAMX-M
+  (masters 30-95/30-90) на официальных TOTAL-таблицах OWLCMS; 8 reference-кейсов,
+  R-округление массы, lazy-таблицы `public/gamx`, карточка `TaGamxCard`. Авто-правила
+  выбора по возрасту по-прежнему нет: вариант выбирает организатор, senior — дефолт.
 - **Заявки по умолчанию**: auto — `projected` включается при наличии даты старта, явное выключение
   тумблером даёт `current`; basis подписывается в плане.
 - **Mock-сессия**: в ТА-цикле без явной разметки заявок последняя сессия mock-недели заменяется
-  симуляцией 3+3; в стронге mock-неделя остаётся соревновательным контекстом цикла (3+3 IWF
-  к стронгу неприменимо), `plan.mockMeet` для стронга/гибрида не строится. Явные заявки помечены
-  `mock:true`, не тейперятся датой и округляются до 1 кг (IWF); канон заявок — 92/97/102%
-  (`wlAttemptsFor`), `plan.mockMeet` совпадает с явной сессией comp-12.
+  симуляцией 3+3; явные заявки помечены `mock:true`, не тейперятся датой и округляются до 1 кг
+  (IWF); канон 92/97/102% (`wlAttemptsFor`), `plan.mockMeet` совпадает с явной сессией comp-12.
+- **Strongman mock — сделано**: `plan.strongmanMock` строится из фактических сетов mock-недели
+  (`buildStrongmanMockFromWeek`) и пересобирается после finalize; карточка `TaStrongmanMockCard`,
+  отчёт; IWF 3+3 не применяется, `plan.mockMeet` для стронга/гибрида не строится. Для
+  параметрического пика с датой — честно помеченная проекция по ПМ.
+- **Bodyweight — сделано**: `Exercise.loadModel` в каталоге, builder/INOL читают метаданные;
+  `pullup_weighted`/`bulgarian_split` — внешний вес, явный `bodyweight:true` в цикле сильнее.
+- **Rolling 3/1 — сделано**: «3 / 4 дня», 7-дневный preview и предупреждение «в некоторых
+  неделях 6 сессий — не ошибка слайдера»; планировщик считает абсолютный 4-дневный
+  цикл (3+1 через границу недель), даты проверены тестом `rolling-3-1-dates-2026-12`.
 - **HRV — advisory**: вес больше не автоправляется по `he_hrv_log`; HRV EWMA может влиять только
   на бюджет восстановления/объём. Карточка авторегуляции и код теперь согласованы.
 - **Даты блоков года**: `startDate` каждого следующего блока сдвигается на длину предыдущего;
@@ -313,7 +320,7 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 | 6 | Женский модуль | **сделано**: скрининг-подсказки без диагнозов, ACL-оговорка | `strength-sport-ta-female.engine.ts` |
 | 7 | Учёт объёма по классике | **сделано**: повторы рывка/толчка, сеты приседа/тяг, high/low | `strength-sport-ta-volume-audit.engine.ts` |
 | 8 | Дашборд интенсивности | **сделано**: 70-80/80-90/90+, avg%, выходы ≥90% | там же + `TaAuditCards.tsx` |
-| 9 | Mock-движок | **сделано**: `mockMeet` 3+3 + разминка; в ТА-цикле без явной разметки последняя сессия mock-недели заменяется симуляцией старта (веса = `plan.mockMeet`, не дубль); явно размеченные циклы не трогаются; параметрический peaking-билдер с датой старта получает `plan.mockMeet` | `ta-mock.engine.ts`, `ss-cycle-to-plan.engine.ts`, `builder.engine.ts` |
+| 9 | Mock-движок | **сделано**: `mockMeet` 3+3 + разминка; в ТА-цикле без явной разметки последняя сессия mock-недели заменяется симуляцией старта (веса = `plan.mockMeet`, не дубль); явно размеченные циклы не трогаются; параметрический peaking-билдер с датой старта получает `plan.mockMeet`; **стронг** — `plan.strongmanMock` из фактических сетов mock-недели + карточка, IWF 3+3 не применяется | `ta-mock.engine.ts`, `strength-sport-sm-mock.engine.ts`, `ss-cycle-to-plan.engine.ts`, `builder.engine.ts`, `TaStrongmanMockCard.tsx` |
 | 10 | Авторегуляция | **сделано**: сводный слой ACWR/VBT/дневник/HRV (HRV — advisory), карточка | `ta-autoregulation.engine.ts`, `TaAuditCards.tsx` |
 | 11 | Ожидания прогресса | **сделано**: шумовая полоса 2.5/3.5%, диапазоны по уровню | `strength-sport-ta-forecast.engine.ts` |
 | 12 | Прогноз пика | **сделано**: опция `attemptsFromForecast` — заявки от прогноза; по умолчанию от текущего ПМ | `builder.engine.ts`, `ss-cycle-to-plan.engine.ts` |
@@ -329,10 +336,11 @@ IMWA Handbook 2025/26 https://www.imwa-reg.com/assets/pdfs/2025_26_IMWA_HANDBOOK
 | 22 | Гибридный подбор | **сделано**: `getSSCyclesByMode(hybrid)` — только 4 гибридных цикла, не все 32 | `ss-cycle-index.ts` |
 | 23 | Кросс-режимный год | **сделано**: ТА-год не принимает стронг-цикл; гибридный цикл допустим; `mode:hybrid` разрешает комбинацию | `ss-annual.engine.ts` |
 | 24 | Тяги без `base` | **сделано**: `pause_pull`/`deficit_pull` в ТА-цикле без явной базы дают предупреждение (вес не меняется) | `ss-cycle-to-plan.engine.ts` |
-| 25 | Вес тела в параметрическом билдере | **сделано**: pullup/plank/box jump и др. — 0 кг и pct 0, без веса штанги | `builder.engine.ts` |
+| 25 | Вес тела в параметрическом билдере | **сделано**: `Exercise.loadModel` в каталоге (не глобальный whitelist); builder/INOL читают метаданные, pullup/plank/box jump — 0 кг и pct 0; `pullup_weighted`/`bulgarian_split` — внешний вес | `src/core/types.ts`, `src/core/exercise-catalog.ts`, `strength-sport-load-model.ts`, `builder.engine.ts`, `ta-inol.engine.ts` |
 | 26 | Единый тренд дневника | **сделано**: конструктор использует `buildDiaryTrendSS` (Brzycki/VBT), ручной Epley удалён | `StrengthSportConstructor.tsx` |
 | 27 | Локализация отчёта и подписи очков | **сделано**: `муж`/`жен`; `Sinclair (ПМ)` в отчёте и `Sinclair заявок` в карточке; GAMX рядом; теги сессий (`mock_meet` → «Mock-старт») | `finalize.engine.ts`, `StrengthSportPlanView.tsx` |
-| 28 | GAMX (IWF с 22.04.2026) | **сделано**: BCCG-формула и senior total таблицы OWLCMS; 29 тестов, reference-кейсы сходятся <0.01; отчёт/карточка/справочник | `strength-sport-gamx.engine.ts`, `src/data/gamx/*` |
+| 28 | GAMX (IWF с 22.04.2026) | **сделано**: BCCG-формула, senior + GAMX-A/U17/M на TOTAL-таблицах OWLCMS (age 13-40, U17 7-20, masters 30-95/30-90); 8 age-group reference <0.01, сеньор 29 тестов; lazy `public/gamx`, карточка вариантов | `strength-sport-gamx.engine.ts`, `public/gamx/*`, `TaGamxCard.tsx` |
 | 29 | Карточные/тайминговые правила | **сделано**: 1/2 мин, сигналы 30 с, 2 изменения, декларация в первые 30 с, уменьшение до старта таймера; движок + справочник + строка в карточке попыток | `strength-sport-ta-card.engine.ts`, `TaReferencePanel.tsx`, `StrengthSportPlanView.tsx` |
+| 30 | Границы 2026-12 | **сделано**: GAMX-A/U17/M, strongman event-mock, bodyweight-метаданные, rolling 3/1 UI | `TaGamxCard.tsx`, `TaStrongmanMockCard.tsx`, `strength-sport-load-model.ts`, `StrengthSportConstructor.tsx` |
 
-Проверки после выполнения: `vitest src/engines/strength-sport` — 107 файлов / 1537 тестов; `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) — 19 файлов / 136 тестов; `verify:apk-design` — OK; `npm run build` — OK на чистом HEAD + файлы задачи. Полный `tsc` — 0 ошибок; `npm run build` — OK (2m43).
+Проверки после выполнения: `vitest src/engines/strength-sport` — 111 файлов / 1582 теста; `vitest src/ui/screens/strength-sport` — 21 файл / 128 тестов; `verify:apk-design` — OK; полный `tsc` — 0 ошибок; `npm run build` — OK (precache 306 entries, `dist/gamx` 22.5 МБ lazy-assets).

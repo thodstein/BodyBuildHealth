@@ -11,6 +11,7 @@ import { outsideVolumeMultiplier } from '../outside-load.engine';
 import { validateContestPassports } from './strength-sport-passport.engine';
 import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import { calcGAMX } from './strength-sport-gamx.engine';
+import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
 import { recomputeAllWeekTotals, recomputeWeekTotals } from './strength-sport-aggregates';
 
 // Sinclair: текущий цикл 01.01.2025-31.12.2028 (M. Poretti, Rev 1.0, 03.03.2025) —
@@ -1295,6 +1296,14 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   } catch {
     /* аудит необязателен */
   }
+  // Стронг-mock: карточка обязана описывать ФИНАЛЬНУЮ mock-неделю, а не
+  // pre-finalize раскладку (adapt-резки/DUP меняют сеты). Проекция без week
+  // (fallback по ПМ) не пересобирается — у неё нет недели-источника.
+  if (plan.strongmanMock?.week) {
+    const wk = plan.weeksData.find((w) => w.week === plan.strongmanMock!.week);
+    const refreshed = buildStrongmanMockFromWeek(wk, plan.workMax, plan.strongmanMock.strategy);
+    plan.strongmanMock = refreshed;
+  }
   plan.validation = { ok: errors.length === 0, warnings: [...new Set(warnings)], errors };
   plan.rationale = [...plan.rationale, ...warnings.map((w) => `⚠ ${w}`)];
   return plan;
@@ -1344,6 +1353,23 @@ export function buildStrengthSportReport(plan: StrengthSportPlan): string {
     lines.push(
       `Mock-старт: рывок ${plan.mockMeet.snatch.join('/')} · толчок ${plan.mockMeet.cleanJerk.join('/')} · тотал ${plan.mockMeet.total}кг (симуляция 3+3, 1 кг, 20-кг правило)`,
     );
+  if (plan.strongmanMock) {
+    const ev = plan.strongmanMock.events.map((e) => {
+      if (e.kind === 'max' && e.attempts?.length) return `${e.label} ${e.attempts.join('/')}`;
+      if (e.kind === 'ladder' && e.ladder?.length) return `${e.label} ${e.ladder.join('→')}`;
+      if (e.kind === 'medley' && e.medley)
+        return `${e.label} (${e.medley.events.map((x) => `${x.id} ${x.weight}кг`).join(' → ')})`;
+      const reps = e.reps && e.reps > 1 ? `×${e.reps}` : '';
+      return `${e.label} ${e.weight ?? '—'}${reps}`;
+    });
+    lines.push(
+      `Mock-старт (стронг): ${ev.join(' · ')} · сумма ${plan.strongmanMock.totalLoadKg}кг (${
+        plan.strongmanMock.week
+          ? `симуляция ивентов по факту mock-недели ${plan.strongmanMock.week}`
+          : 'проекция по ПМ: mock-недели с фактическими весами нет'
+      }, не IWF)`,
+    );
+  }
   lines.push(
     `Сеты/нед: ${plan.weeksData.map((w) => `Н${w.week}:${w.totalSets}${w.deload ? ' (делод)' : ''}`).join(' | ')}`,
   );

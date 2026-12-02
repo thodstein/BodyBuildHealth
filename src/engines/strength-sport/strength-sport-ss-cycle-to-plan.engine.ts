@@ -44,6 +44,11 @@ import { forecastPeak } from './strength-sport-ta-forecast.engine';
 import { mastersInfo } from './strength-sport-ta-masters.engine';
 import { femaleScreen } from './strength-sport-ta-female.engine';
 import { buildMockMeet } from './strength-sport-ta-mock.engine';
+import {
+  buildStrongmanMock,
+  buildStrongmanMockFromWeek,
+  isStrongmanMockEventId,
+} from './strength-sport-sm-mock.engine';
 import { buildAutoregulation } from './strength-sport-ta-autoregulation.engine';
 import { buildWLMeetPlan, type WLStrategy } from './strength-sport-attempts.engine';
 import { velocityWeightAdjustFactor, diagnoseVelocityLossEwma, vbtHistoryForLift } from './strength-sport-vbt.engine';
@@ -278,18 +283,21 @@ function workMaxFamilyFor(id: string): { label: string; keys: string[] } {
   if (id === 'snatch_pull' || id.includes('snatch') || id === 'overhead_squat_v2')
     return { label: 'рывок', keys: ['snatch'] };
   if (id === 'pause_pull' || id === 'deficit_pull') return { label: 'становая', keys: ['deadlift'] };
+  if (id === 'front_squat' || id === 'front_squat_clean_grip')
+    return { label: 'фронт-присед', keys: ['frontSquat', 'backSquat'] };
   if (id.includes('clean') || id.includes('jerk'))
     return { label: 'толчок', keys: ['cleanJerk', 'clean', 'frontSquat'] };
   if (id.includes('pull') && /clean|deficit|pause/.test(id)) return { label: 'становая', keys: ['deadlift'] };
-  if (id === 'front_squat') return { label: 'фронт-присед', keys: ['frontSquat', 'backSquat'] };
   if (id.includes('squat')) return { label: 'присед', keys: ['backSquat', 'frontSquat'] };
   if (id === 'yoke_walk') return { label: 'йок', keys: ['yokeWalk', 'deadlift'] };
+  if (id === 'frame_carry')
+    return { label: 'переноски', keys: ['frameCarry', 'farmersWalk', 'deadlift'] };
+  if (id === 'husafell_carry')
+    return { label: 'переноски', keys: ['husafellCarry', 'farmersWalk', 'deadlift'] };
   if (
     [
       'farmers_walk_heavy',
       'zercher_carry',
-      'frame_carry',
-      'husafell_carry',
       'sandbag_carry',
       'conan_wheel',
       'shield_carry',
@@ -297,28 +305,23 @@ function workMaxFamilyFor(id: string): { label: string; keys: string[] } {
     ].includes(id)
   )
     return { label: 'переноски', keys: ['farmersWalk', 'frameCarry', 'deadlift'] };
-  if (
-    [
-      'atlas_stone_load',
-      'atlas_stone_over_bar',
-      'natural_stone_shoulder',
-      'stone_lift',
-      'sandbag_shoulder',
-      'sandbag_load',
-      'sandbag_over_bar',
-      'keg_over_bar',
-      'keg_load',
-    ].includes(id)
-  )
-    return { label: 'камень/мешок', keys: ['atlasStone', 'sandbagLoad', 'deadlift'] };
-  if (['axle_deadlift', 'car_deadlift_18', 'car_deadlift_side', 'deadlift_max'].includes(id))
-    return { label: 'становая (снаряд)', keys: ['axleDeadlift', 'carDeadlift', 'deadlift'] };
+  if (['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'stone_lift'].includes(id))
+    return { label: 'камень', keys: ['atlasStone', 'deadlift'] };
+  if (['sandbag_shoulder', 'sandbag_load', 'sandbag_over_bar', 'keg_over_bar', 'keg_load'].includes(id))
+    return { label: 'мешок', keys: ['sandbagLoad', 'atlasStone', 'deadlift'] };
+  if (id === 'axle_deadlift')
+    return { label: 'становая (аксель)', keys: ['axleDeadlift', 'deadlift'] };
+  if (id === 'car_deadlift_18' || id === 'car_deadlift_side')
+    return { label: 'становая (рама)', keys: ['carDeadlift', 'deadlift'] };
+  if (id === 'deadlift_max')
+    return { label: 'становая (макс)', keys: ['deadlift', 'axleDeadlift'] };
   if (id === 'keg_toss' || id === 'sandbag_toss') return { label: 'бочка', keys: ['kegToss', 'atlasStone'] };
   if (id === 'axle_press') return { label: 'ось-жим', keys: ['axlePress', 'logPress', 'overheadPress'] };
   if (id === 'circus_db_press' || id === 'circus_db_medley')
     return { label: 'цирк-гантель', keys: ['circusDbPress', 'logPress', 'overheadPress'] };
   if (id === 'viking_press') return { label: 'викинг', keys: ['axlePress', 'logPress', 'overheadPress'] };
   if (id === 'truck_pull' || id === 'arm_over_arm') return { label: 'становая', keys: ['deadlift'] };
+  if (id === 'bench_bar') return { label: 'жим', keys: ['bench', 'overheadPress'] };
   if (id.includes('press') || id === 'bench_bar' || id === 'pin_press' || id.includes('jerk'))
     return { label: 'жим', keys: ['overheadPress', 'bench', 'logPress'] };
   if (id.includes('deadlift') || id === 'rdl' || id === 'sumo_dl') return { label: 'становая', keys: ['deadlift'] };
@@ -626,11 +629,16 @@ export function buildSSCyclePlan(
       rationale.push(`⚓ Якорь к старту ${input.competitionDate}: ${anchors.join(' · ')} (порядок недель не меняем)`);
   }
   // PRO: mock-недели ТА подписаны (симуляция старта — не просто «тяжёлая неделя»).
-  // Стронг- mock-недели — соревновательный контекст цикла, IWF 3+3 к ним неприменим.
+  // Стронг- mock — симуляция соревновательных ИВЕНТОВ (лог/тяга/переноски/камни/медли),
+  // IWF 3+3 к нему неприменим; сессии из шаблона не заменяются.
   if (t.meta.mockWeeks?.length) {
     if (t.meta.mode === 'weightlifting') {
       rationale.push(
         `🏁 Mock-недели ${t.meta.mockWeeks.join(', ')}: заявки 92/97/102% — симуляция старта (объём урезан, свежесть под пик)`,
+      );
+    } else if (t.meta.mode === 'strongman') {
+      rationale.push(
+        `🏁 Mock-недели ${t.meta.mockWeeks.join(', ')}: симуляция ивентов (лог/тяга/переноски/камни/медли) — не IWF 3+3`,
       );
     } else {
       rationale.push(
@@ -1372,6 +1380,33 @@ export function buildSSCyclePlan(
       );
     }
     if (plan.mockMeet?.warnings.length) warnings.push(...plan.mockMeet.warnings);
+  }
+  // Стронг-mock = симуляция ивентов, а не IWF 3+3: сводка строится из ФАКТИЧЕСКОЙ
+  // mock-недели (после DUP/интенсив-техники). Сессии не заменяем и не добавляем —
+  // в mock-неделе стронга уже разложены лог/тяга/переноски/камни/медли.
+  if (t.meta.mode === 'strongman' && t.meta.mockWeeks?.length) {
+    const mockWeekNo = [...(t.meta.mockWeeks || [])].reverse().find((wn) => wn >= 1 && wn <= weeksData.length);
+    const mockWeek = mockWeekNo != null ? weeksData.find((wk) => wk.week === mockWeekNo) : undefined;
+    let smMock = buildStrongmanMockFromWeek(mockWeek, attemptMax, strategy);
+    if (!smMock) {
+      const daysForMock: SSDaySpec[] = mockWeekNo != null ? t.weeks[mockWeekNo - 1] || t.week1 || [] : [];
+      const eventIds = [
+        ...new Set(daysForMock.flatMap((d) => d.exercises.map((e) => e.id)).filter(isStrongmanMockEventId)),
+      ];
+      smMock = buildStrongmanMock(attemptMax, eventIds, strategy);
+      if (smMock)
+        warnings.push(
+          `Mock-неделя ${mockWeekNo}: в неделе нет явных ивентов — сводка спроецирована по ПМ, а не по фактическим весам`,
+        );
+    }
+    plan.strongmanMock = smMock;
+    if (smMock) {
+      const evLabels = smMock.events.map((e) => e.label || e.id).join(', ');
+      rationale.push(`🏁 Mock-неделя ${mockWeekNo}: симуляция ивентов (${evLabels}) — не IWF 3+3`);
+      for (const wmsg of smMock.warnings) warnings.push(wmsg);
+    } else {
+      warnings.push(`Mock-неделя ${mockWeekNo}: ПМ ивентов не заданы — сводка mock-старта не построена`);
+    }
   }
   if (t.meta.mode === 'weightlifting' && (input.workMax as any)?.snatch && (input.workMax as any)?.cleanJerk) {
     plan.wlMeetPlan = buildWLMeetPlan((attemptMax as any).snatch, (attemptMax as any).cleanJerk, strategy, {

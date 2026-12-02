@@ -1190,6 +1190,8 @@ export interface Exercise {
   backoffSet?: boolean;
   setFormat?: SetFormat;
   comments?: string;
+  /** Модель нагрузки: bodyweight = вес снаряда не назначается (0 кг / pct 0); external = обычный вес. */
+  loadModel?: 'external' | 'bodyweight';
 }
 
 export interface ExerciseSubstitution {

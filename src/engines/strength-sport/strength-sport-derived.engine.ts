@@ -1,0 +1,70 @@
+/**
+ * strength-sport-derived.engine.ts — пересборка производных полей плана после
+ * ручной правки сетов в конструкторе: карточки mock/заявок не должны показывать
+ * веса, которых в плане уже нет.
+ *
+ * Чистый движок: не читает storage/UI, не мутирует weeksData; меняет только
+ * strongmanMock (из фактической mock-недели), прогноз, wlMeetPlan и аудиты.
+ */
+import { buildStrongmanMockFromWeek } from './strength-sport-sm-mock.engine';
+import { buildWLMeetPlan } from './strength-sport-attempts.engine';
+import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
+import { auditInol } from './strength-sport-ta-inol.engine';
+import { forecastPeak } from './strength-sport-ta-forecast.engine';
+import type { StrengthSportPlan } from './strength-sport.types';
+
+export function refreshStrengthSportDerived(plan: StrengthSportPlan): StrengthSportPlan {
+  // Стронг-mock: только если у сводки есть неделя-источник. Projection по ПМ
+  // (week === undefined) от правки сетов не зависит.
+  if (plan.strongmanMock?.week) {
+    const week = plan.weeksData.find((w) => w.week === plan.strongmanMock!.week);
+    plan.strongmanMock = buildStrongmanMockFromWeek(week, plan.workMax, plan.strongmanMock.strategy);
+  }
+
+  // Прогноз — ДО заявок: при attemptBasis='projected' wlMeetPlan берёт projectedMax.
+  if (plan.forecast) {
+    try {
+      const next = forecastPeak(plan.workMax, {
+        weeks: plan.weeks,
+        level: plan.level,
+        goal: plan.goal,
+        sex: plan.inputSnapshot?.sex,
+        peds: plan.inputSnapshot?.peds,
+        courseIntensity: plan.inputSnapshot?.courseIntensity,
+      });
+      if (next) plan.forecast = next;
+    } catch {
+      /* прогноз необязателен */
+    }
+  }
+
+  // ТА-заявки: тот же attemptMax, что использовал builder/finalize (current/projected).
+  const snatch = Number(plan.workMax?.snatch);
+  const cleanJerk = Number(plan.workMax?.cleanJerk || plan.workMax?.clean);
+  if (plan.mode === 'weightlifting' && snatch > 0 && cleanJerk > 0) {
+    const attemptMax = plan.attemptBasis === 'projected' && plan.forecast ? plan.forecast.projectedMax : plan.workMax;
+    const aSnatch = Number(attemptMax.snatch || snatch);
+    const aCleanJerk = Number(attemptMax.cleanJerk || attemptMax.clean || cleanJerk);
+    plan.wlMeetPlan = buildWLMeetPlan(aSnatch, aCleanJerk, (plan.inputSnapshot?.contestStrategy as any) || 'balanced', {
+      bodyweight: plan.inputSnapshot?.bodyweight as any,
+      sex: plan.inputSnapshot?.sex as any,
+      age: plan.inputSnapshot?.age as any,
+      entryTotalKg: plan.inputSnapshot?.entryTotalKg,
+    });
+  }
+
+  // Аудиты тоже зависят от весов: без пересборки карточки показывают
+  // объём/INOL от старой раскладки.
+  try {
+    plan.volumeAudit = auditVolumeAndIntensity(plan);
+  } catch {
+    /* аудит необязателен */
+  }
+  try {
+    plan.inolAudit = auditInol(plan);
+  } catch {
+    /* аудит необязателен */
+  }
+
+  return plan;
+}

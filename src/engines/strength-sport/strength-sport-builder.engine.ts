@@ -78,6 +78,8 @@ import {
   gentleFactor,
   basePmFor,
 } from './strength-sport-pool.engine';
+import { isBodyweightExerciseSS } from './strength-sport-load-model';
+import { buildStrongmanMock, isStrongmanMockEventId } from './strength-sport-sm-mock.engine';
 import { hrvReport } from './strength-sport-hrv.engine';
 import {
   applyRpeCap,
@@ -138,27 +140,13 @@ function pctFor(phase: string, goal: string, tag?: string): number {
 }
 
 // basePmFor — единый источник: strength-sport-pool.engine.ts (здесь была копия).
-// Упражнения с весом тела: в параметрическом билдере раньше получали вес штанги
-// (basePmFor(pullup) → присед), теперь 0 кг / pct 0 — как в интернет-циклах (bodyweight:true).
-// bulgarian_split сюда не входит: в силовых планах он часто с весом; в циклах
-// флаг bodyweight задаётся явно в данных упражнения.
-const BODYWEIGHT_EXERCISE_IDS = new Set([
-  'pullup',
-  'chinup',
-  'dip',
-  'plank',
-  'plank_walkout',
-  'ab_rollout',
-  'hanging_leg_raise',
-  'box_jump',
-  'rope_climb',
-  'jump_rope',
-  'burpee',
-]);
-export function isBodyweightExerciseSS(id: string): boolean {
-  return BODYWEIGHT_EXERCISE_IDS.has(String(id).toLowerCase());
-}
+// Модель нагрузки упражнения — метаданные каталога (Exercise.loadModel), см.
+// strength-sport-load-model.ts: bodyweight → 0 кг / pct 0, отсутствие поля = внешний вес.
+// bulgarian_split в каталоге внешний (equipment:'dumbbell'); в циклах флаг bodyweight:true
+// задаётся явно в данных упражнения и сильнее каталога.
+export { isBodyweightExerciseSS };
 function weightForExercise(id: string, input: StrengthSportInput, pct: number, week: number): number {
+  if (isBodyweightExerciseSS(id)) return 0;
   const wm = input.workMax || {};
   const base = basePmFor(id, wm);
   const pm = pmForWeek(base, week, input, id);
@@ -918,10 +906,12 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     const phase = isAutoDeload ? ('deload' as any) : rawPhase;
     const deload = phase === 'deload' || isAutoDeload;
     const sessions: StrengthSportSession[] = [];
-    let absoluteDay = 0;
     // PRO: поддержка rolling (rotationDays 4) → modulo, иначе 7
     for (let d = 0; d < 7; d++) {
-      const slot = (pattern as StrengthSportPattern).schedule[d % (pattern as StrengthSportPattern).rotationDays];
+      // Rolling 3/1: цикл считается от АБСОЛЮТНОГО дня плана, а не от дня недели,
+      // иначе каждый понедельник цикл начинается заново и 3+1 превращается в 6 подряд.
+      const rollingDay = (w - 1) * 7 + d;
+      const slot = (pattern as StrengthSportPattern).schedule[rollingDay % (pattern as StrengthSportPattern).rotationDays];
       if (!slot || slot.kind !== 'тренировка') continue;
       const tag = slot.sessionTag || 'strength_day';
       const character = slot.character as any;
@@ -1490,7 +1480,6 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         durationMin: ordered.length * 12 + 10,
       };
       sessions.push(sess);
-      absoluteDay++;
     }
     // P1-5 conditioning day: strongman GPP без outside → отдельный день кондиции на чётных неделях накопления (только intermediate+ чтобы не ломать beginner matrix)
     // Planner PRO P5: opt-out через conditioningDay === false
@@ -1779,6 +1768,41 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       );
     }
   }
+  // Стронг-mock: параметрический пик к дате получает event-проекцию по ПМ.
+  // В интернет-цикле есть mock-неделя с фактическими весами, здесь её нет —
+  // поэтому это именно проекция, и она честно помечена (не IWF 3+3).
+  let strongmanMock: ReturnType<typeof buildStrongmanMock> = null;
+  if (mode === 'strongman' && goal === 'peaking' && input.competitionDate) {
+    const eventIds = [
+      ...new Set(
+        weeksData
+          .flatMap((w) => w.sessions)
+          .filter((x) => x.sessionTag === 'event_day' || x.sessionTag === 'overhead_day' || x.sessionTag === 'deadlift_day')
+          .flatMap((x) => x.exercises.map((e) => e.id))
+          .filter(isStrongmanMockEventId),
+      ),
+    ];
+    strongmanMock = buildStrongmanMock(
+      attemptMax,
+      eventIds,
+      ((input as any).contestStrategy || 'balanced') as 'conservative' | 'balanced' | 'aggressive',
+    );
+    if (strongmanMock) {
+      strongmanMock.note =
+        'Проекция по ПМ для параметрического пика: mock-недели с фактическими весами в плане нет (не IWF 3+3)';
+      rationale.push(
+        `🏁 Mock-старт (стронг) к ${input.competitionDate}: ${strongmanMock.events.map((e) => e.label).join(', ')} — проекция по ПМ, не IWF 3+3`,
+      );
+    } else {
+      warnings.push('Mock-старт (стронг): ПМ ивентов не заданы — проекция не построена');
+    }
+  }
+  // Rolling: снапшот хранит фактический максимум сессий (6), а не слайдер 3 —
+  // экспорт/fallback-даты и частота не должны занижать неделю.
+  if (pattern.rotationDays < 7) {
+    const actualMax = weeksData.reduce((a, w) => Math.max(a, w.sessions.length), 0);
+    if (actualMax > 0) snap.daysPerWeek = actualMax;
+  }
   const plan: StrengthSportPlan = {
     id: `ss_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
     mode,
@@ -1794,6 +1818,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     inputSnapshot: snap,
     wlMeetPlan: wlMeetPlan as any,
     mockMeet: mockMeet || undefined,
+    strongmanMock: strongmanMock || undefined,
     ratioWarnings,
     volumeAudit,
     inolAudit: auditInol({ weeksData }),

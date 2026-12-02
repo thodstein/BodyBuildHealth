@@ -290,6 +290,8 @@ export interface StrengthSportPlan {
   masters?: StrengthSportMastersInfo;
   female?: FemaleScreenResult;
   mockMeet?: StrengthSportMockMeet | null;
+  /** Стронг-mock: симуляция ивентов по факту mock-недели (не IWF 3+3). */
+  strongmanMock?: import('./strength-sport-sm-mock.engine').StrengthSportStrongmanMock | null;
   autoregulation?: StrengthSportAutoregulationInfo;
   attemptBasis?: 'current' | 'projected';
   wlMeetPlan?: import('./strength-sport-attempts.engine').WLMeetPlan | null;

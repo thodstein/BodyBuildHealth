@@ -10,6 +10,7 @@
  */
 
 import type { StrengthSportPlan, StrengthSportSet } from './strength-sport.types';
+import { isBodyweightExerciseSS } from './strength-sport-load-model';
 
 const COMP_SNATCH = new Set([
   'snatch',
@@ -56,20 +57,6 @@ const STRENGTH_IDS = new Set([
   'bench_bar',
   'log_press',
   'axle_press',
-]);
-
-const BODYWEIGHT_IDS = new Set([
-  'pullup',
-  'chinup',
-  'dip',
-  'plank',
-  'plank_walkout',
-  'ab_rollout',
-  'hanging_leg_raise',
-  'box_jump',
-  'rope_climb',
-  'jump_rope',
-  'burpee',
 ]);
 
 export interface StrengthSportInolSession {
@@ -144,11 +131,13 @@ export function auditInol(plan: Pick<StrengthSportPlan, 'weeksData'>): StrengthS
       const warnings: string[] = [];
       for (const ex of sess.exercises || []) {
         const id = String(ex.id || '').toLowerCase();
-        if (BODYWEIGHT_IDS.has(id)) continue;
+        // bodyweight (метаданные каталога) не даёт %1RM — INOL считает только внешний вес.
+        if (isBodyweightExerciseSS(id)) continue;
         const isComp = COMP_SNATCH.has(id) || COMP_CJ.has(id);
         const isStrength = STRENGTH_IDS.has(id);
         if (!isComp && !isStrength) continue;
         for (const ws of ex.workSets || []) {
+          if (!(num((ws as any)?.weight) > 0) || !(num((ws as any)?.reps) > 0)) continue;
           const pct = pctOf(ws);
           if (pct == null || pct >= 100) continue;
           const v = inolOf(ws);

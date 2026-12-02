@@ -308,6 +308,16 @@ export function patternsForMode(mode: StrengthSportMode): StrengthSportPattern[]
   return STRENGTH_SPORT_PATTERNS.filter(p => p.mode === mode || p.mode === 'any');
 }
 
+/**
+ * Rolling-паттерн: цикл короче календарной недели, поэтому подпись «N×/нед» врёт —
+ * 3 сессии за 4 дня дают 5.25 сессий/нед, а в некоторых неделях календарно 6.
+ */
+export const isRollingPattern = (p: StrengthSportPattern): boolean => p.rotationDays < 7;
+
+/** Среднее число сессий в календарной неделе для паттерна (5.25 для rolling 3/1). */
+export const weeklySessionEquivalent = (p: StrengthSportPattern): number =>
+  Math.round((p.sessionsPerRotation * 7 / p.rotationDays) * 100) / 100;
+
 export function recommendStrengthSportPattern(mode: StrengthSportMode, daysPerWeek: number, level: string, goal?: string, equipment?: string[]): StrengthSportPattern {
   const pool = patternsForMode(mode);
   // PRO: goal учитывается (technique нужен 4×, peaking 3×), equipment без specialty не рекомендует SM 3×

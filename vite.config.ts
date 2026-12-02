@@ -39,6 +39,17 @@ export default defineConfig(({ command }) => ({
             options: { cacheName: 'google-fonts' },
           },
           {
+            // GAMX-A/U17/M: официальные таблицы лежат в public/gamx и грузятся только
+            // при выборе возрастного варианта. В precache их не кладём, но после первого
+            // использования кешируем на год (в APK файлы уже локальные).
+            urlPattern: /\/gamx\/params-total-(?:age|u17|mas)-[^/]*\.json(?:\?.*)?$/i,
+            handler: 'CacheFirst',
+            options: {
+              cacheName: 'gamx-age-tables',
+              expiration: { maxEntries: 6, maxAgeSeconds: 365 * 24 * 60 * 60 },
+            },
+          },
+          {
             urlPattern: /\.(?:png|jpg|jpeg|svg|gif|webp)$/i,
             handler: 'CacheFirst',
             options: {

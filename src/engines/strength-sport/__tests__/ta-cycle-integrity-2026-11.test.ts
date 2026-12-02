@@ -245,10 +245,10 @@ describe('pct = фактический вес / база', () => {
       },
       { cycleMode: 'faithful' },
     );
-    // База log_press = overheadPress 60 (паритет с basePmFor).
+    // База log_press = собственный logPress 80 (event-specific max, не overheadPress).
     for (const wk of plan.weeksData.slice(0, 3)) {
       const log = wk.sessions.flatMap((s) => s.exercises).find((e) => e.id === 'log_press')!;
-      for (const ws of log.workSets) expect(ws.pct, `w${wk.week}`).toBe(Math.round((ws.weight / 60) * 100));
+      for (const ws of log.workSets) expect(ws.pct, `w${wk.week}`).toBe(Math.round((ws.weight / 80) * 100));
     }
     expect(plan.weeksData[0].sessions[0].exercises.find((e) => e.id === 'log_press')!.workSets[0].pct).toBeGreaterThan(
       70,

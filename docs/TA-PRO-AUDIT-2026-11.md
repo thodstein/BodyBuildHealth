@@ -73,26 +73,37 @@
 - Инвариантные тесты: `ta-invariants` (32 цикла), `ta-builder-invariants`
   (матрица режим/цель/уровень/частота/ПМ), `ta-inol`, `ta-meet-day`.
 - Закрытие хвостов: заявки по умолчанию — auto projected при дате старта (явное выключение сохраняется);
-  per-session time — утро/вечер в плане и ICS; дат-тейпер — один слой + предупреждение; bodyweight-метаданные
-  и стронг-mock/age-group GAMX — осознанные границы модели (ниже).
+  per-session time — утро/вечер в плане и ICS; дат-тейпер — один слой + предупреждение;
+  bodyweight-метаданные, strongman event-mock и GAMX-A/U17/M закрыты в 2026-12 (ниже).
 - Инвариантные тесты: 32 цикла × режимы/цели/уровни/частоты/ПМ; UI persistence/startDate/ICS; annual/storage.
 
 ## 4. Проверки
 
 | Команда | Результат |
 |---|---|
-| `npm run type-check` | 0 ошибок в зоне ТА; на момент фиксации полный tsc был красным только из-за чужого nutrition-файла |
-| `vitest src/engines/strength-sport` | 107 файлов / 1537 тестов |
-| `vitest src/ui/screens/strength-sport` (+ `ta-corrective-ui`) | 19 файлов / 136 тестов |
+| `npm run type-check` | 0 ошибок (полный `npm run type-check`) |
+| `vitest src/engines/strength-sport` | 111 файлов / 1582 теста |
+| `vitest src/ui/screens/strength-sport` | 21 файл / 128 тестов |
 | `npm run verify:apk-design` | OK |
-| `npm run build` | OK, 2m43, precache 306 entries |
+| `npm run build` | OK, precache 306 entries; `dist/gamx` 22.5 МБ lazy-assets |
+| `git diff --check` | 0 |
 
-## 5. Осознанные границы (не TODO)
+## 5. Границы, закрытые в 2026-12
 
-- **Age-group GAMX** (GAMX-A/U17/M): официальный GAMX для IWF-соревнований — senior total;
-  age-group таблицы требуют явного выбора организатором, автоматического правила нет.
-- **Strongman mock**: mock-неделя стронга — соревновательный контекст цикла, IWF 3+3 к ивентам
-  неприменим; отдельный event-mock не выдаётся за ТА-старт.
-- **bulgarian_split**: в силовых планах часто с весом; в циклах флаг `bodyweight` задаётся явно
-  в данных упражнения, а не глобальным whitelist.
-- **Rolling 3/1**: паттерн сознательно даёт 6 сессий за 7 дней; UI предупреждает, это не ошибка слайдера.
+- **Age-group GAMX** (GAMX-A/U17/M): добавлены официальные TOTAL-таблицы OWLCMS
+  (age 13–40, U17 7–20, masters 30–95/30–90) в `public/gamx`; формула BCCG и
+  R-округление массы; 8 reference-кейсов OWLCMS/huebner; карточка `TaGamxCard`
+  с явным выбором варианта (senior по умолчанию, авто-правила по возрасту нет).
+- **Strongman mock**: `plan.strongmanMock` строится из фактических сетов mock-недели
+  (`buildStrongmanMockFromWeek`) и пересобирается после finalize; карточка
+  `TaStrongmanMockCard`; IWF 3+3 к стронгу не применяется; для параметрического
+  пика — честно помеченная проекция по ПМ.
+- **bodyweight**: модель нагрузки упражнения — `Exercise.loadModel` в каталоге;
+  builder и INOL читают метаданные, а не глобальный whitelist; `pullup_weighted`
+  и `bulgarian_split` остаются с внешним весом, явный `bodyweight:true` в цикле сильнее.
+- **Rolling 3/1**: UI показывает «3 / 4 дня», 7-дневный preview со сдвигом и
+  предупреждение «в некоторых неделях 6 сессий — не ошибка слайдера».
+
+Технические ограничения (не продуктовые TODO): age-group таблицы — только TOTAL
+(рывок/толчок отдельно приложению не нужны); 22.5 МБ таблиц грузятся лениво
+(web — после первого выбора варианта, APK — локально).

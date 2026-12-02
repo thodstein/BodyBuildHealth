@@ -11,9 +11,13 @@ import {
   finalizeStrengthSportPlan,
   buildStrengthSportReport,
 } from '../../../engines/strength-sport/strength-sport-finalize.engine';
+import { refreshStrengthSportDerived } from '../../../engines/strength-sport/strength-sport-derived.engine';
 import {
   STRENGTH_SPORT_PATTERNS,
   recommendStrengthSportPattern,
+  isRollingPattern,
+  weeklySessionEquivalent,
+  type StrengthSportPattern,
 } from '../../../engines/strength-sport/strength-sport-split-patterns';
 import {
   buildStrengthCsv,
@@ -231,6 +235,11 @@ function safeStringList(raw: unknown): string[] | null {
 
 function safeIsoDate(raw: unknown): string | null {
   return typeof raw === 'string' && isIsoDate(raw) ? raw : null;
+}
+
+/** Подпись частоты: у rolling-цикла «N×/нед» неверна — показываем «N / M дня». */
+function patternFrequencyLabel(p: StrengthSportPattern): string {
+  return isRollingPattern(p) ? `${p.sessionsPerRotation} / ${p.rotationDays} дня` : `${p.sessionsPerRotation}×/нед`;
 }
 
 export const StrengthSportConstructor: React.FC = () => {
@@ -1294,7 +1303,9 @@ export const StrengthSportConstructor: React.FC = () => {
       const weights = (ex.workSets || []).map((s) => Number(s.weight)).filter((v) => Number.isFinite(v));
       if (weights.length) ex.weight = Math.max(...weights);
       recomputeWeekTotals(wk);
-      return copy;
+      // Карточки mock/заявок читают производные поля плана — пересобрать их
+      // после правки сета, иначе показывают старые веса.
+      return refreshStrengthSportDerived(copy);
     });
   };
 
@@ -1341,7 +1352,9 @@ export const StrengthSportConstructor: React.FC = () => {
         (ex.workSets[setIdx] as any).timeCapS = Math.max(10, Math.min(300, (patch as any).timeCapS));
       ex.sets = ex.workSets.length;
       recomputeWeekTotals(wk);
-      return copy;
+      // Карточки mock/заявок читают производные поля плана — пересобрать их
+      // после правки сета, иначе показывают старые веса.
+      return refreshStrengthSportDerived(copy);
     });
   };
   const moveEx = (wkIdx: number, day: number, exId: string, dir: -1 | 1) => {
@@ -1405,10 +1418,11 @@ export const StrengthSportConstructor: React.FC = () => {
               if (patch.timeCapS != null) (ws as any).timeCapS = patch.timeCapS;
             }
           }
+      const refreshed = refreshStrengthSportDerived(copy);
       try {
-        localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(copy));
+        localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(refreshed));
       } catch {}
-      return copy;
+      return refreshed;
     });
   };
 
@@ -2866,7 +2880,7 @@ export const StrengthSportConstructor: React.FC = () => {
               <span style={{ fontSize: 12, color: '#fff' }}>Рекомендуем:</span>
               <Highlight color={modeColor}>{recommendStrengthSportPattern(mode, days, level).name}</Highlight>
               <Badge color={modeColor} bg={`${modeColor}12`} border={`${modeColor}22`}>
-                {recommendStrengthSportPattern(mode, days, level).sessionsPerRotation}×/нед
+                {patternFrequencyLabel(recommendStrengthSportPattern(mode, days, level))}
               </Badge>
             </div>
             <div style={{ fontSize: 11, color: '#fff' }}>
@@ -3447,7 +3461,10 @@ export const StrengthSportConstructor: React.FC = () => {
               const active = patternId
                 ? patternId === p.id
                 : p.id === recommendStrengthSportPattern(mode, days, level).id;
-              const preview = p.schedule
+              // Rolling-цикл не выравнивается по календарной неделе: показываем 7 дней
+              // (4-дневный цикл + его продолжение), чтобы сдвиг сессий был виден.
+              const previewDays = isRollingPattern(p) ? [...p.schedule, ...p.schedule].slice(0, 7) : p.schedule;
+              const preview = previewDays
                 .map((s) => (s.kind === 'тренировка' ? (s.sessionTag || 'тренировка').slice(0, 4) : 'отд'))
                 .join(' · ');
               return (
@@ -3483,7 +3500,7 @@ export const StrengthSportConstructor: React.FC = () => {
                         border: `1px solid ${active ? `${modeColor}33` : 'rgba(255,255,255,0.07)'}`,
                       }}
                     >
-                      {p.sessionsPerRotation}×/нед
+                      {patternFrequencyLabel(p)}
                     </span>
                   </div>
                   {active && (
@@ -3503,6 +3520,27 @@ export const StrengthSportConstructor: React.FC = () => {
                       >
                         {preview}
                       </div>
+                      {isRollingPattern(p) && (
+                        <div
+                          data-ss="rolling-hint"
+                          style={{
+                            fontSize: 11,
+                            lineHeight: 1.45,
+                            marginTop: 6,
+                            padding: '8px 10px',
+                            borderRadius: 10,
+                            background: 'rgba(245,158,11,0.10)',
+                            border: '1px solid rgba(245,158,11,0.28)',
+                          }}
+                        >
+                          <div style={{ color: '#f59e0b', fontWeight: 700 }}>
+                            {`Rolling 3/1: ${p.sessionsPerRotation} тренировки → ${p.rotationDays - p.sessionsPerRotation} отдых, цикл ${p.rotationDays} дня. Неделя не выравнивается: ≈${weeklySessionEquivalent(p)} сессий/нед, в некоторых неделях 6 сессий — это не ошибка слайдера.`}
+                          </div>
+                          <div style={{ color: '#fff', marginTop: 4 }}>
+                            Даты сессий сдвигаются через неделю; восстановление — 1 отдых после 3 тяжёлых.
+                          </div>
+                        </div>
+                      )}
                       <div
                         style={{
                           fontSize: 12,

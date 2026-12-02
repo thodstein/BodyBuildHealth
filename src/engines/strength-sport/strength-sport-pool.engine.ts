@@ -126,25 +126,36 @@ export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number
   if (id === 'pause_pull' || id === 'deficit_pull') return wm.deadlift || 120;
   if (id.includes('pull') && (id.includes('snatch') || id.includes('clean') || id.includes('deficit') || id.includes('pause'))) return wm.deadlift || 120;
   if (['snatch','hang_snatch','power_snatch','high_hang_snatch','muscle_snatch','deficit_snatch','block_snatch','pause_snatch','snatch_balance','overhead_squat_v2'].includes(id) || id.includes('snatch')) return wm.snatch || 60;
-  if (['clean_and_jerk','hang_clean','power_clean','muscle_clean','deficit_clean','block_clean','low_block_clean','pause_clean','push_jerk','split_jerk','pause_jerk','jerk_dip','jerk_recovery','behind_neck_jerk'].includes(id) || id.includes('clean') || id.includes('jerk')) return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
   // front_squat_clean_grip — фронт-присед, а не взятие: раньше он попадал в
   // ветку clean (выше) и считался от толчка, занижая фронт-присед на ~20-25%.
   // front squat имеет СВОЙ ПМ в UI: раньше он игнорировался (брался backSquat),
   // и введённый фронт-присед не влиял ни на один вес плана.
   if (id === 'front_squat' || id === 'front_squat_clean_grip') return wm.frontSquat || wm.backSquat || 100;
+  if (['clean_and_jerk','hang_clean','power_clean','muscle_clean','deficit_clean','block_clean','low_block_clean','pause_clean','push_jerk','split_jerk','pause_jerk','jerk_dip','jerk_recovery','behind_neck_jerk'].includes(id) || id.includes('clean') || id.includes('jerk')) return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
   if (['squat','back_squat','hack_squat','pause_squat','tempo_squat','overhead_squat_v2'].includes(id) || id.includes('squat')) return wm.backSquat || wm.frontSquat || 100;
-  if (['deadlift','sumo_dl','axle_deadlift','rdl','deficit_pull','pause_pull'].includes(id) || id.includes('deadlift')) return wm.deadlift || 120;
-  // Strongman event-specific max (PRO): отдельный ввод, не фоллбэк через deadlift
+  // Strongman event-specific max (PRO): отдельный ввод, не фоллбэк через deadlift.
+  // Порядок важен: ветка `id.includes('deadlift')` ниже иначе перехватывает
+  // axle_deadlift/car_deadlift/deadlift_max и игнорирует введённый максимум ивента.
+  if (id === 'axle_deadlift') return (wm as any).axleDeadlift || wm.deadlift || 120;
+  if (id === 'car_deadlift_18' || id === 'car_deadlift_side') return (wm as any).carDeadlift || wm.deadlift || 120;
+  if (id === 'deadlift_max') return wm.deadlift || (wm as any).axleDeadlift || 120;
+  // Лог-жим — свой максимум, а не жим лёжа/overhead: иначе лог 100 кг считался
+  // от overheadPress 60 и весь план лога уезжал в 160% ПМ.
+  if (id === 'log_press') return wm.logPress || wm.overheadPress || wm.bench || 60;
+  if (['deadlift','sumo_dl','rdl','deficit_pull','pause_pull'].includes(id) || id.includes('deadlift')) return wm.deadlift || 120;
   if (id === 'yoke_walk') return (wm as any).yokeWalk || wm.deadlift || 180;
-  if (id === 'farmers_walk_heavy' || id === 'zercher_carry' || id === 'frame_carry' || id === 'husafell_carry' || id === 'sandbag_carry' || id === 'conan_wheel' || id === 'shield_carry' || id === 'duck_walk') return (wm as any).farmersWalk || (wm as any).frameCarry || wm.deadlift || 140;
-  if (id === 'atlas_stone_load' || id === 'atlas_stone_over_bar' || id === 'natural_stone_shoulder' || id === 'stone_lift' || id === 'sandbag_shoulder' || id === 'sandbag_load' || id === 'sandbag_over_bar' || id === 'keg_over_bar' || id === 'keg_load') return (wm as any).atlasStone || (wm as any).sandbagLoad || wm.deadlift || 100;
-  if (id === 'axle_deadlift' || id === 'car_deadlift_18' || id === 'car_deadlift_side' || id === 'deadlift_max') return (wm as any).axleDeadlift || (wm as any).carDeadlift || wm.deadlift || 120;
+  if (id === 'frame_carry') return (wm as any).frameCarry || (wm as any).farmersWalk || wm.deadlift || 140;
+  if (id === 'husafell_carry') return (wm as any).husafellCarry || (wm as any).farmersWalk || wm.deadlift || 140;
+  if (id === 'farmers_walk_heavy' || id === 'zercher_carry' || id === 'sandbag_carry' || id === 'conan_wheel' || id === 'shield_carry' || id === 'duck_walk') return (wm as any).farmersWalk || (wm as any).frameCarry || wm.deadlift || 140;
+  if (id === 'atlas_stone_load' || id === 'atlas_stone_over_bar' || id === 'natural_stone_shoulder' || id === 'stone_lift') return (wm as any).atlasStone || wm.deadlift || 100;
+  if (id === 'sandbag_shoulder' || id === 'sandbag_load' || id === 'sandbag_over_bar' || id === 'keg_over_bar' || id === 'keg_load') return (wm as any).sandbagLoad || (wm as any).atlasStone || wm.deadlift || 100;
   if (id === 'keg_toss' || id === 'sandbag_toss') return (wm as any).kegToss || (wm as any).atlasStone || 80;
   if (id === 'axle_press') return (wm as any).axlePress || wm.logPress || wm.overheadPress || 60;
   if (id === 'circus_db_press' || id === 'circus_db_medley') return (wm as any).circusDbPress || wm.logPress || wm.overheadPress || 60;
   if (id === 'viking_press') return (wm as any).axlePress || wm.logPress || wm.overheadPress || 60;
   if (id === 'truck_pull' || id === 'arm_over_arm') return wm.deadlift || 140;
-  if (['ohp','push_press','log_press','circus_db_press','bench_bar','pin_press','jerk_recovery','behind_neck_jerk','pause_jerk'].includes(id) || id.includes('press') || id.includes('jerk')) return wm.overheadPress || wm.bench || wm.logPress || 60;
+  if (id === 'bench_bar') return wm.bench || wm.overheadPress || 60;
+  if (['ohp','push_press','log_press','circus_db_press','pin_press','jerk_recovery','behind_neck_jerk','pause_jerk'].includes(id) || id.includes('press') || id.includes('jerk')) return wm.overheadPress || wm.bench || wm.logPress || 60;
   return wm.backSquat || 80;
 }
 

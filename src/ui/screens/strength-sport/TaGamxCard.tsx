@@ -1,0 +1,199 @@
+/**
+ * TaGamxCard.tsx — карточка вариантов GAMX для ТА-плана: senior / GAMX-A / GAMX-U / GAMX-M.
+ * Senior считается синхронно из встроенной таблицы; возрастные таблицы грузятся лениво
+ * только по клику (public/gamx). Вариант выбирает организатор соревнований, авто-правил нет.
+ */
+import React from 'react';
+import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import {
+  GAMX_AGE_GROUP_SOURCE,
+  GAMX_SOURCE,
+  GAMX_VARIANTS,
+  calcGAMX,
+  calcGAMXVariant,
+  gamxBodyweightRange,
+  type GAMXVariantId,
+} from '../../../engines/strength-sport/strength-sport-gamx.engine';
+import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, CHIP, CHIP_ACTIVE } from './StrengthUI';
+
+type Props = { plan: StrengthSportPlan | null };
+
+const BUTTON_LABEL: Record<GAMXVariantId, string> = {
+  senior: 'senior',
+  age_adjusted: 'GAMX-A',
+  u17: 'GAMX-U',
+  masters: 'GAMX-M',
+};
+
+function isFemaleSex(sex: string | undefined): boolean {
+  const s = String(sex ?? '')
+    .trim()
+    .toLowerCase();
+  return s === 'female' || s.startsWith('жен');
+}
+
+function variantAges(id: GAMXVariantId, sex: string | undefined): [number, number] | null {
+  const info = GAMX_VARIANTS.find((v) => v.id === id);
+  if (!info?.ages) return null;
+  // Masters: официальные таблицы OWLCMS — 30–95 у мужчин и 30–90 у женщин.
+  if (id === 'masters' && isFemaleSex(sex)) return [30, 90];
+  return info.ages;
+}
+
+const fmtScore = (score: number | null): string => (score == null ? '—' : score.toFixed(2));
+
+export const TaGamxCard: React.FC<Props> = ({ plan }) => {
+  const workMax = plan?.workMax;
+  const total = (workMax?.snatch || 0) + (workMax?.cleanJerk || workMax?.clean || 0);
+  const attemptsTotal = plan?.wlMeetPlan?.total;
+  const bw = plan?.inputSnapshot?.bodyweight;
+  const age = plan?.inputSnapshot?.age;
+  const sex = plan?.inputSnapshot?.sex;
+  const hasAge = typeof age === 'number' && Number.isFinite(age) && age > 0;
+
+  const [variant, setVariant] = React.useState<GAMXVariantId>('senior');
+  const [asyncResult, setAsyncResult] = React.useState<{
+    key: string;
+    variant: GAMXVariantId;
+    score: number | null;
+  } | null>(null);
+  const [loading, setLoading] = React.useState(false);
+  const [error, setError] = React.useState(false);
+  const reqRef = React.useRef(0);
+
+  const planKey = `${plan?.id ?? ''}|${total}|${bw ?? ''}|${age ?? ''}|${sex ?? ''}`;
+  React.useEffect(() => {
+    reqRef.current += 1;
+    setVariant('senior');
+    setAsyncResult(null);
+    setLoading(false);
+    setError(false);
+  }, [planKey]);
+
+  const seniorScore = plan && total > 0 && typeof bw === 'number' && bw > 0 ? calcGAMX(total, bw, sex ?? 'male') : null;
+
+  const pick = (id: GAMXVariantId) => {
+    setVariant(id);
+    setError(false);
+    if (id === 'senior') {
+      reqRef.current += 1;
+      setAsyncResult(null);
+      setLoading(false);
+      return;
+    }
+    if (!hasAge) return;
+
+    const req = ++reqRef.current;
+    setAsyncResult(null);
+    setLoading(true);
+    calcGAMXVariant(total, bw as number, sex ?? 'male', id, age)
+      .then((score) => {
+        if (reqRef.current !== req) return;
+        setAsyncResult({ key: planKey, variant: id, score });
+        setLoading(false);
+      })
+      .catch(() => {
+        if (reqRef.current !== req) return;
+        setAsyncResult(null);
+        setError(true);
+        setLoading(false);
+      });
+  };
+
+  if (!plan || plan.mode !== 'weightlifting') return null;
+  if (typeof bw !== 'number' || !(bw > 0) || !(total > 0)) return null;
+
+  const activeInfo = GAMX_VARIANTS.find((v) => v.id === variant) ?? GAMX_VARIANTS[0];
+  const activeScore =
+    variant === 'senior'
+      ? seniorScore
+      : asyncResult?.key === planKey && asyncResult.variant === variant
+        ? asyncResult.score
+        : null;
+  const scoreText = activeScore == null ? (loading ? '…' : '—') : fmtScore(activeScore);
+  const ages = variantAges(variant, sex);
+  const outOfRange = hasAge && ages != null && ((age as number) < ages[0] || (age as number) > ages[1]);
+  const bwRange = gamxBodyweightRange(variant, sex ?? 'male');
+  const bwOut = typeof bw === 'number' && (bw < bwRange[0] || bw > bwRange[1]);
+
+  return (
+    <div data-ss="gamx-variants" data-gamx-active={variant}>
+      <SectionCard icon="🏅" title="GAMX — варианты" subtitle="senior / A / U17 / M · официальные таблицы IWF">
+        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} role="group" aria-label="Вариант GAMX">
+          {GAMX_VARIANTS.map((v) => {
+            const disabled = v.id !== 'senior' && !hasAge;
+            const active = variant === v.id;
+            return (
+              <button
+                key={v.id}
+                type="button"
+                data-gamx-variant={v.id}
+                aria-pressed={active}
+                disabled={disabled}
+                title={disabled ? 'нужен возраст' : v.note}
+                onClick={() => pick(v.id)}
+                style={{ ...(active ? CHIP_ACTIVE : CHIP), opacity: disabled ? 0.38 : 1 }}
+              >
+                {BUTTON_LABEL[v.id]}
+              </button>
+            );
+          })}
+        </div>
+        {!hasAge && (
+          <div data-gamx-no-age style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}>
+            Возраст не указан — доступен только senior; для GAMX-A/U17/M укажи возраст в профиле.
+          </div>
+        )}
+
+        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
+          <Badge>
+            вариант <Highlight>{activeInfo.label}</Highlight>
+          </Badge>
+          <Badge>
+            score{' '}
+            <Highlight color="#f59e0b">
+              <span data-gamx-score={scoreText}>{scoreText}</span>
+            </Highlight>
+          </Badge>
+          <Badge>
+            возраст <Highlight>{hasAge ? `${age}` : '—'}</Highlight>
+          </Badge>
+          <Badge>
+            масса <Highlight>{bw} кг</Highlight>
+          </Badge>
+          <Badge>
+            тотал <Highlight>{total} кг</Highlight>
+          </Badge>
+          {typeof attemptsTotal === 'number' && attemptsTotal > 0 && (
+            <Badge>
+              {plan.attemptBasis === 'projected' ? 'заявки (прогноз)' : 'заявки плана'}{' '}
+              <Highlight>{attemptsTotal} кг</Highlight>
+            </Badge>
+          )}
+        </div>
+
+        {loading && <InfoBanner tone="info">загрузка таблицы…</InfoBanner>}
+        {error && <InfoBanner tone="warn">таблица недоступна — нужна сеть один раз; в APK файл локальный</InfoBanner>}
+        {outOfRange && (
+          <InfoBanner tone="warn">
+            возраст {age} вне диапазона {ages[0]}–{ages[1]}: таблица clamp-ится к границе
+          </InfoBanner>
+        )}
+        {bwOut && (
+          <InfoBanner tone="warn">
+            масса {bw} вне диапазона таблицы {bwRange[0]}–{bwRange[1]} кг: clamp к границе
+          </InfoBanner>
+        )}
+
+        <InfoBanner tone="info">Вариант выбирает организатор соревнований; авто-правила по возрасту нет.</InfoBanner>
+        <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
+          GAMX считается от ПМ (как в отчёте); тотал заявок показан отдельно.
+        </div>
+
+        <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
+          {variant === 'senior' ? GAMX_SOURCE : GAMX_AGE_GROUP_SOURCE}
+        </div>
+      </SectionCard>
+    </div>
+  );
+};

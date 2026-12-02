@@ -7,6 +7,8 @@ import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3 } from './StrengthUI';
 import { buildMeetDayPlan } from '../../../engines/strength-sport/strength-sport-ta-meet-day.engine';
+import { TaGamxCard } from './TaGamxCard';
+import { TaStrongmanMockCard } from './TaStrongmanMockCard';
 
 type Props = { plan: StrengthSportPlan | null };
 
@@ -242,6 +244,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{mock.note}</div>
         </SectionCard>
       )}
+      <TaStrongmanMockCard plan={plan} />
       {meet && meetDay && (
         <SectionCard
           icon="⏱️"
@@ -271,6 +274,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
         </SectionCard>
       )}
 
+      <TaGamxCard plan={plan} />
     </div>
   );
 };
