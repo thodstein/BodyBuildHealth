@@ -316,3 +316,5 @@ APK preflight: design и workflow-гейты — OK; локального Androi
 **Проверки волны:** type-check — только 2 чужие ошибки (`IndividualPlanContext.tsx`, `NutritionDiary.tsx`, nutrition-волна); `verify:apk-design`/`verify:apk-ci` — OK; таргетный срез 9 файлов — 121/121; `planner-full` — 236/248 (12 падений на неизменённых файлах: `BbAutoConstructor.tsx`, `InjurySelectCard.tsx`, `WLDiagnosticsHub.tsx` и др.).
 
 **Релиз:** волна закоммичена (`86f2f9e88`), CI-фикс `a9e237986` (экспорт arm work-max + boolean-контракт `generatePlan`), CI Pipeline — success. Release APK собран workflow `android-apk` (run `46895886629`): **3.0.24 / versionCode 3000024**, артефакты `he-release-apk`/`he-release-aab`/`he-debug-apk`, `publish=false` (GitHub Release/OTA не создавались).
+
+**Смоук release-APK на эмуляторе API 36:** установлен `app-release.apk` (124.3 МБ, подпись CI), cold start → главная, «Тренинг» → хаб, «Планировщик» → ББ-авто конструктор рендерится; logcat без `FATAL`/`AndroidRuntime`/`then()`/`Error injecting safe area` (только эмуляторные EGL-варнинги). Скриншоты: `release-3000024-start.png`, `release-3000024-planner3.png`.
