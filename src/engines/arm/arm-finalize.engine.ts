@@ -36,15 +36,28 @@ function lastWorkSession(wk: { sessions: Array<{ sessionTag: string; exercises: 
   return list[list.length - 1];
 }
 
+/** Лимиты сессии с восстановлением из плана: без recoveryMult финализатор
+ *  игнорировал «−1 упражнение/−4 сета» при сне/стрессе (review 2026-12). */
+function sessionLimitsForPlan(
+  plan: ArmPlan,
+  level: string | undefined,
+  sess: any,
+  extra: Record<string, any> = {},
+): { maxExercises: number; maxSets: number } {
+  return sessionLimitsForArm({
+    level: level || String((plan as any).level || 'intermediate'),
+    discipline: plan.discipline,
+    sessionTag: sess?.sessionTag,
+    coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
+    recoveryMult: Number((plan as any).recoveryMult) || undefined,
+    ...extra,
+  });
+}
+
 /** Есть ли место в сессии по канону уровня (а не хардкод 6 из аудита). */
 function hasSessionRoom(plan: ArmPlan, level: string, sess: any): boolean {
   if (!sess) return false;
-  const lim = sessionLimitsForArm({
-    level: level || String((plan as any).level || 'intermediate'),
-    discipline: plan.discipline,
-    sessionTag: sess.sessionTag,
-    coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
-  });
+  const lim = sessionLimitsForPlan(plan, level, sess);
   return (sess.exercises?.length || 0) < lim.maxExercises;
 }
 
@@ -291,13 +304,7 @@ function enforceSessionLimits(plan: ArmPlan, level: string): void {
   // единственное упражнение мышцы». Теперь единый источник + тот же гард, что в билдере.
   for (const wk of plan.weeks)
     for (const sess of wk.sessions) {
-      const disc = String(plan.discipline || 'armwrestling');
-      const limits = sessionLimitsForArm({
-        level,
-        discipline: disc,
-        sessionTag: sess.sessionTag,
-        coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
-      });
+      const limits = sessionLimitsForPlan(plan, level, sess);
       if (sess.exercises.length > limits.maxExercises) {
         const toRemove = sess.exercises.length - limits.maxExercises;
         const priCount = sess.exercises.filter((e) => e.role !== 'accessory').length;
@@ -314,7 +321,13 @@ function enforceSessionLimits(plan: ArmPlan, level: string): void {
             removed++;
           }
         }
-        if (sess.exercises.length > limits.maxExercises) sess.exercises.splice(limits.maxExercises);
+        if (sess.exercises.length > limits.maxExercises) {
+          const dropped = Array.from(new Set(sess.exercises.slice(limits.maxExercises).map((e) => e.muscle)));
+          sess.exercises.splice(limits.maxExercises);
+          plan.rationale.push(
+            `Н${wk.week} ${sess.sessionTag}: канон ${limits.maxExercises} упражнений — сняты ${dropped.join(', ')} (все оставшиеся primary, без замены).`,
+          );
+        }
       }
       // Потолок по времени сессии: режем сеты (accessory → самый объёмный),
       // не ниже 1 сета на упражнение. Объём мышцы и так ограничен MRV.
@@ -454,14 +467,7 @@ function ensureGripCoverage(plan: ArmPlan, level: string): void {
       const last = lastWorkSession(wk);
       // Лимит сессии: без проверки упражнение добавлялось в полную сессию и тут же
       // вылетало в enforceSessionLimits (работа впустую + мусор в rationale).
-      const supportLimit = last
-        ? sessionLimitsForArm({
-            level: String(plan.level || 'intermediate'),
-            discipline: plan.discipline,
-            sessionTag: last.sessionTag,
-            coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
-          })
-        : null;
+      const supportLimit = last ? sessionLimitsForPlan(plan, String(plan.level || 'intermediate'), last) : null;
       if (last && (!supportLimit || last.exercises.length < supportLimit.maxExercises))
         last.exercises.push({
           muscle: 'grip_support' as any,
@@ -708,12 +714,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
       if (need <= 0) continue;
       // 1) расширяем существующие упражнения мышцы до per-exercise cap
       for (const sess of wk.sessions) {
-        const limits = sessionLimitsForArm({
-          level,
-          discipline: plan.discipline,
-          sessionTag: sess.sessionTag,
-          coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
-        });
+        const limits = sessionLimitsForPlan(plan, level, sess);
         let sessionSets = sess.exercises.reduce((a, e) => a + (Number(e.sets) || 0), 0);
         for (const ex of sess.exercises) {
           if (need <= 0) break;
@@ -766,12 +767,7 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
           return a.exercises.length - b.exercises.length;
         })) {
         if (need <= 0) break;
-        const limits = sessionLimitsForArm({
-          level,
-          discipline: plan.discipline,
-          sessionTag: sess.sessionTag,
-          coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
-        });
+        const limits = sessionLimitsForPlan(plan, level, sess);
         if (sess.exercises.length >= limits.maxExercises) continue;
         const sessionSets = sess.exercises.reduce((a, e) => a + (Number(e.sets) || 0), 0);
         if (sessionSets >= limits.maxSets) continue;
@@ -936,7 +932,7 @@ function enforceHookCap(plan: ArmPlan, level: string): void {
     const residual = after > cap ? ` остаток ${after} > ${cap} (упражнения нельзя резать ниже 1 сета)` : '';
     plan.rationale.push(
       moved > 0
-        ? `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано и перенесено в pronation/rising ${moved} сетов (flexor-pronator, Marotta 2026).${residual}`
+        ? `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано и перенесено в pronation/rising ${moved} сетов (flexor-pronator, Marotta 2026); баланс ниже может срезать часть переноса.${residual}`
         : `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано ${vol - cap}, перенести некуда (нет pronation/rising в том же сеансе).${residual}`,
     );
   }
@@ -974,12 +970,7 @@ function splitMuscleFrequency(plan: ArmPlan, level: string, only?: readonly stri
       const targetSess = wk.sessions.find((s) => {
         if (s === donorSess || s.sessionTag === 'LegsCore' || s.sessionTag === 'Test') return false;
         if (s.exercises.some((e) => e.muscle === mus)) return false;
-        const lim = sessionLimitsForArm({
-          level,
-          discipline: plan.discipline,
-          sessionTag: s.sessionTag,
-          coveragePriority: !!(plan.inputSnapshot as any)?.coveragePriority,
-        });
+        const lim = sessionLimitsForPlan(plan, level, s);
         if (s.exercises.length >= lim.maxExercises) return false;
         const sets = s.exercises.reduce((a, e) => a + (Number(e.sets) || 0), 0);
         return sets + move <= lim.maxSets;
@@ -1173,10 +1164,11 @@ export function finalizeArmPlan(plan: ArmPlan, opts?: { level?: string; tableRat
       if (wk.deload || wk.taper || wk.phase === 'deload' || wk.phase === 'peaking') continue;
       const scale = Number((wk as any).weekMult);
       if (Number.isFinite(scale) && scale > 0 && scale < 0.7) continue;
+      const wkScale = Number.isFinite(scale) && scale > 0 ? scale : 1;
       const agg = aggregateArmVolume([wk as any]);
       for (const m of ARM_MUSCLES) {
         const sets = agg[m]?.directSets || 0;
-        const mev = getArmLandmarks(level, m).mev;
+        const mev = Math.round(getArmLandmarks(level, m).mev * wkScale);
         if (sets > 0 && sets < mev) (below[m] ||= []).push(wk.week);
       }
     }

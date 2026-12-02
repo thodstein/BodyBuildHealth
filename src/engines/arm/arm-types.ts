@@ -456,6 +456,9 @@ export interface ArmPlan {
   inputSnapshot?: Partial<ArmBuilderInput>;
   specializationSchedule?: ArmSpecializationSchedule;
   mrvByMuscle?: Record<string, number>;
+  /** Мультипликатор восстановления (сон/стресс/HRV) — финализатор держит те же
+   *  лимиты сессии, что билдер (аудит 2026-12). */
+  recoveryMult?: number;
   safetyWarnings?: string[];
   planSnapshotId?: string;
   /** Мезо-блоки плана (профессиональный контур периодизации). */

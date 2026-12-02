@@ -62,7 +62,7 @@ function estimateEntry(
         };
       }
       const effReps = Math.max(1, Math.min(15, Math.round(reps + (Number.isFinite(rir) ? rir : 0))));
-      const e1 = armEpley1RM(weight, Math.min(12, effReps));
+      const e1 = armEpley1RM(weight, effReps);
       if (e1 == null) {
         // >12 эффективных повторов — Эпли вне валидного окна, берём как ориентир.
         return {
@@ -72,12 +72,14 @@ function estimateEntry(
           note: `${key}: ${round05(weight)} кг (${reps}+RIR${rir} — вне окна Эпли, ориентир)`,
         };
       }
-      const measured = reps <= 8;
+      // Epley надёжен до ~10 эффективных повторов; 8 повт @RIR5 = 13 eff —
+      // это уже оценка, а не «измеренный» максимум (review 2026-12).
+      const measured = reps <= 8 && effReps <= 10;
       return {
         key,
         kg: e1,
         confidence: measured ? 'measured' : 'estimated',
-        note: `${key}: ${weight} кг × ${reps} @RIR${rir} → e1RM ${e1} кг${measured ? '' : ' (высокие повторы — оценка)'}`,
+        note: `${key}: ${weight} кг × ${reps} @RIR${rir} → e1RM ${e1} кг${measured ? '' : ' (высокие повторы/большой RIR — оценка)'}`,
       };
     }
     case 'pronation_hold':

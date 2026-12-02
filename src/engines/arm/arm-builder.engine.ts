@@ -591,14 +591,18 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   if (Array.isArray(input.calibration) && input.calibration.length) {
     try {
       const cal = calibrateArmWorkMax(input.calibration);
+      const applied: Record<string, number> = {};
       for (const [k, v] of Object.entries(cal.workMaxPatch)) {
-        if (!(Number(mergedWorkMax[k]) > 0)) mergedWorkMax[k] = v;
+        if (!(Number(mergedWorkMax[k]) > 0)) {
+          mergedWorkMax[k] = v;
+          applied[k] = v;
+        }
       }
       calibrationLines = [
         `🧪 Калибровка (${cal.confidence}): ${
-          Object.entries(cal.workMaxPatch)
+          Object.entries(applied)
             .map(([k, v]) => `${k}=${v}`)
-            .join(', ') || 'нет замеров'
+            .join(', ') || 'применять нечего (явный workMax важнее)'
         }.`,
         ...cal.notes,
       ];
@@ -826,6 +830,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
 
   // MRV per muscle — с tendonCap раздельно + техника-спец + humerus
   const mrvByMuscle: Record<string, number> = {};
+  // Спец-фактор, запечённый в MRV. В баланс-неделях он снимается точечно (см. цикл недель).
+  const planSpecFactor: Record<string, number> = {};
   for (const m of ARM_MUSCLES) {
     const base = getArmLandmarks(level, m).mrv;
     const specFactor = specializationMrvFactor(
@@ -834,6 +840,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       weakPoints,
       focusGroup,
     );
+    planSpecFactor[m] = specFactor;
     // Техника-спец ×1.3 (hook/toproll/press) — доминирующие мышцы получают +30%
     let techFactor = 1;
     const tLow = technique.toLowerCase();
@@ -888,8 +895,10 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     const lm = getArmLandmarks(level, m);
     const freq = muscleFreq[m] || 1;
     const mrv = mrvByMuscle[m] || lm.mrv;
+    // target — базовая норма без спец-буста: буст/поддержка применяются по неделе
+    // (баланс-недели не должны нести объём активного блока — аудит 2026-12).
     const target = Math.min(
-      mrv,
+      lm.mrv,
       Math.max(lm.mev, Math.round(lm.mav * (goal === 'hypertrophy' ? 1 : goal === 'strength' ? 0.9 : 0.85))),
     );
     volumeTargets[m] = {
@@ -1283,6 +1292,17 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           role = 'accessory';
         }
         const matchupMult = matchupPlan ? matchupVolumeFor(mus, matchupPlan) : 1;
+        // Спец-фактор недели против запечённого в MRV/target: в баланс-неделях буст
+        // цели (×1.3/1.1/1.2) и поддержка не-целей (×0.7) снимаются — иначе
+        // «баланс» шёл с тем же объёмом (аудит 2026-12).
+        const specWeek =
+          specSchedule.active && weekSpecs.length > 0
+            ? specializationMrvFactor(mus, weekSpecs, weakPoints, focusGroup)
+            : specSchedule.active
+              ? specializationMrvFactor(mus, [], weakPoints, undefined)
+              : 1;
+        const specPlan = planSpecFactor[mus] || 1;
+        const specAdj = specSchedule.active && specPlan > 0 ? specWeek / specPlan : 1;
         // TOP wave-5: grip-RPE фаза режет хват; Table-IQ: фолы режут side, срывы растят containment
         const gripMult = mus.startsWith('grip_') ? gripPhaseMult : 1;
         const iqSide = iqPlan && (iqPlan.foulRate ?? 0) >= 1 && mus === 'side_pressure' ? 0.8 : 1;
@@ -1291,6 +1311,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           ? Math.round(
               volumeTargets[mus].targetSets *
                 weekMult *
+                specWeek *
                 (pro.volumeMult || 1) *
                 matchupMult *
                 gripMult *
@@ -1298,7 +1319,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
                 iqRise,
             )
           : 6;
-        const target = volumeTargets[mus] ? Math.min(volumeTargets[mus].mrv, targetRaw) : 6;
+        const target = volumeTargets[mus]
+          ? Math.min(Math.max(1, Math.round(volumeTargets[mus].mrv * specAdj)), Math.max(1, targetRaw))
+          : 6;
         const freq = muscleFreq[mus] || 1;
         // P1-7: локальная перегрузка мышцы (дневник) — первые 2 недели сеты ×0.8
         // (после кап-функции: иначе per-exercise cap маскировал локальный делод).
@@ -1633,7 +1656,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
         });
       }
 
-      const limits = sessionLimitsForArm({ level, onCourse: !!pedAdapt, discipline, sessionTag: tag });
+      const limits = sessionLimitsForArm({
+        level,
+        onCourse: !!pedAdapt,
+        recoveryMult,
+        discipline,
+        sessionTag: tag,
+      });
       if (exercises.length > limits.maxExercises) {
         // Удаляем accessory последними, primary не трогаем
         const priCount = exercises.filter((e) => e.role === 'primary').length;
@@ -1653,8 +1682,16 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
             removed++;
           }
         }
-        // fallback обрезка если не хватило
-        if (exercises.length > limits.maxExercises) exercises.splice(limits.maxExercises);
+        // fallback обрезка если не хватило: пишем, кого сняли (аудит 2026-12 —
+        // раньше хвост сессии срезался молча, и инвариант FullArm ломался без следа).
+        if (exercises.length > limits.maxExercises) {
+          const dropped = Array.from(new Set(exercises.slice(limits.maxExercises).map((e) => e.muscle)));
+          exercises.splice(limits.maxExercises);
+          addSelectionWarning(
+            `session-cap:${w}:${tag}`,
+            `Н${w} ${tag}: канон ${limits.maxExercises} упражнений — сняты ${dropped.join(', ')} (все оставшиеся primary, переносить некуда).`,
+          );
+        }
       }
 
       const isTableSession = tag.toLowerCase().includes('table') || exercises.some((e) => e.isTable);
@@ -2121,6 +2158,7 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     volumeTargets,
     weeklyVolume,
     mrvByMuscle,
+    recoveryMult,
     specializationSchedule: specSchedule,
     inputSnapshot: input,
     safetyWarnings: proWarnings,

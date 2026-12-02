@@ -8536,7 +8536,9 @@ export const IndividualPlanProvider: React.FC<{
       addSecondRecipeWithSnackRoom,
       rescaleSecondRecipeInMeal,
       removeSecondRecipeFromMeal,
-      generatePlan,
+      // Контракт контекста — Promise<boolean>; ранний выход генерации (ошибка
+      // валидации) раньше давал undefined и ронял type-check всего приложения.
+      generatePlan: async (...args: Parameters<typeof generatePlan>) => (await generatePlan(...args)) ?? false,
       generationMode,
       setGenerationMode,
       weightMode,

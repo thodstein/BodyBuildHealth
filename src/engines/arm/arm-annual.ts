@@ -43,6 +43,30 @@ export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<str
   return out;
 }
 
+/** Есть ли в workMax хоть один положительный максимум (пустой объект = данных нет). */
+export function hasArmWorkMaxData(workMax: Record<string, number> | null | undefined): boolean {
+  if (!workMax || typeof workMax !== 'object') return false;
+  return Object.values(workMax).some((v) => Number(v) > 0);
+}
+
+/**
+ * workMax для следующего ARM-блока годовой сборки: явный workMax профиля
+ * важнее, без него — перенос максимумов из предыдущего собранного блока
+ * (тот же гейт, что у buildAnnualPlan §5 P2). Чистая функция: превью
+ * «Собрать год» и persisted-план считают перенос одинаково.
+ */
+export function nextArmWorkMax(
+  prevPlan: ArmPlan | null | undefined,
+  explicit?: Record<string, number> | null,
+): Record<string, number> {
+  const inherited = workMaxFromArmPlan(prevPlan);
+  const given = explicit || {};
+  // Паритет с buildAnnualBlock: per-key merge, явные положительные значения
+  // важнее наследования; нули/пусто не затирают перенос.
+  const clean = Object.fromEntries(Object.entries(given).filter(([, v]) => Number(v) > 0));
+  return { ...inherited, ...clean };
+}
+
 export interface ArmAnnualBuildResult {
   blockKey: string;
   kind: 'ARM';
@@ -100,6 +124,9 @@ export function armPlanToUserWeeks(plan: ArmPlan): UserWeek[] {
         })),
         rationale: ex.rationale,
         note: ex.comment,
+        // Разминочная рампа не должна исчезать при переносе в UserProgram:
+        // годовой/ручной план читает warmupSets из UserBlock (аудит 2026-12).
+        ...(ex.warmupSets && ex.warmupSets.length ? { warmupSets: ex.warmupSets } : {}),
         character: ex.character === 'техника' ? 'лёг' : ex.character,
         repsRange: ex.repsRange,
         tempoSpec: ex.tempoSpec,

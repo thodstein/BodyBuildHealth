@@ -69,14 +69,15 @@ const MUSCLE_BY_SG: Record<string, string> = {
   wrist_ext: 'wrist_extensors',
   reverse_curl: 'brachioradialis',
   cup_iso: 'wrist_flexors',
-  // PRO-CORR K5: новые группы — в grip_support (как прежний фолбэк), объёмы инвариантны.
-  rising: 'grip_support',
-  pron_sup: 'grip_support',
-  hammer: 'grip_support',
-  pronation: 'grip_support',
-  supination: 'grip_support',
-  ulnar_iso: 'grip_support',
-  radial_iso: 'grip_support',
+  // PRO-CORR K5: группы — на каноническую мышцу, иначе пронация/супинация/rising
+  // учитывались как «хват» и не попадали в tendon-бюджет/MRV (review 2026-12).
+  rising: 'risers',
+  pron_sup: 'pronators',
+  hammer: 'brachialis',
+  pronation: 'pronators',
+  supination: 'supinators',
+  ulnar_iso: 'ulnar_deviators',
+  radial_iso: 'radial_deviators',
 };
 
 function catalogById(exId: string): any {
@@ -110,10 +111,9 @@ function weightFor(cat: any, workMax: Record<string, number>, intensityPct: numb
       ? Number(workMax[key])
       : Number(workMax.grip_support) > 0
         ? Number(workMax.grip_support)
-        : sg === 'grip_pinch'
-          ? 20
-          : 60;
-  return Math.round(base * intensityPct * 2) / 2;
+        : 0;
+  // Без явного максимума вес не выдумывается (60/20 кг были ложью для пустого профиля).
+  return base > 0 ? Math.round(base * intensityPct * 2) / 2 : 0;
 }
 
 export function injectArmliftCorrections(

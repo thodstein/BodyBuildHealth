@@ -90,6 +90,8 @@ export function tendonBudgetForLevel(level: string): number {
 
 export function sessionLimitsForArm(input: {
   level?: string;
+  /** Оставлено для совместимости вызовов: PED-курс не меняет лимит времени
+   *  сессии (он влияет на MRV/объём, а не на число упражнений). */
   onCourse?: boolean;
   recoveryMult?: number;
   discipline?: string;
