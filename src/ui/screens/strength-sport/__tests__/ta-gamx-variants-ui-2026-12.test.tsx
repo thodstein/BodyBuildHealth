@@ -28,7 +28,7 @@ const U17_ROWS: number[][] = [
 
 const toRows = (raw: number[][]): GamxAgeRow[] => raw.map(([age, bw, mu, sigma, nu]) => ({ age, bw, mu, sigma, nu }));
 
-function makePlan(age?: number): StrengthSportPlan {
+function makePlan(age?: number, sex: 'male' | 'female' = 'male'): StrengthSportPlan {
   const workMax = { snatch: 100, cleanJerk: 125, clean: 120, backSquat: 170 };
   return {
     id: 'gamx-plan',
@@ -48,7 +48,7 @@ function makePlan(age?: number): StrengthSportPlan {
       daysPerWeek: 4,
       workMax,
       bodyweight: 81,
-      sex: 'male',
+      sex,
       ...(age == null ? {} : { age }),
     },
   } as unknown as StrengthSportPlan;
@@ -116,6 +116,45 @@ describe('TaGamxCard: варианты GAMX', () => {
       (senior as number).toFixed(2),
     );
     expect(screen.getByText('230 кг')).toBeInTheDocument();
+  });
+
+  it('показывает возрастные диапазоны, но не переключает вариант автоматически', () => {
+    const { container } = render(<TaGamxCard plan={makePlan(30)} />);
+    const hint = container.querySelector('[data-gamx-age-hint]');
+    expect(hint).toBeTruthy();
+    expect(hint!.textContent).toContain('GAMX-A 13–40');
+    expect(hint!.textContent).toContain('GAMX-M 30–95');
+    expect(container.querySelector('[data-ss="gamx-variants"]')?.getAttribute('data-gamx-active')).toBe('senior');
+  });
+
+  it('female masters: диапазон 30–90, не 30–95', () => {
+    const { container } = render(<TaGamxCard plan={makePlan(30, 'female')} />);
+    const hint = container.querySelector('[data-gamx-age-hint]')!;
+    expect(hint.textContent).toContain('GAMX-M 30–90');
+    expect(hint.textContent).not.toContain('30–95');
+    expect(container.querySelector('[data-ss="gamx-variants"]')?.getAttribute('data-gamx-active')).toBe('senior');
+  });
+
+  it('age 15: подходит A и U17, без M', () => {
+    const { container } = render(<TaGamxCard plan={makePlan(15)} />);
+    const hint = container.querySelector('[data-gamx-age-hint]')!;
+    expect(hint.textContent).toContain('GAMX-A 13–40');
+    expect(hint.textContent).toContain('GAMX-U 7–20');
+    expect(hint.textContent).not.toContain('GAMX-M');
+  });
+
+  it('вне диапазонов: честный текст, без автовыбора', () => {
+    const { container } = render(<TaGamxCard plan={makePlan(96)} />);
+    const hint = container.querySelector('[data-gamx-age-hint]')!;
+    expect(hint.textContent).toContain('вне диапазонов');
+    expect(container.querySelector('[data-ss="gamx-variants"]')?.getAttribute('data-gamx-active')).toBe('senior');
+  });
+
+  it('дробный возраст нормализуется до целого', () => {
+    const { container } = render(<TaGamxCard plan={makePlan(30.4)} />);
+    const hint = container.querySelector('[data-gamx-age-hint]')!;
+    expect(hint.textContent).toContain('Возраст 30');
+    expect(hint.textContent).toContain('GAMX-M 30–95');
   });
 
   it('не weightlifting или без массы/тотала — не рендерится', () => {

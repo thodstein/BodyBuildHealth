@@ -57,7 +57,7 @@ export function calcGAMX(totalKg: number, bodyweightKg: number, sex: string): nu
   return Math.round((z * 100 + 1000) * 100) / 100;
 }
 
-function isFemale(sex: string): boolean {
+function isFemale(sex?: string): boolean {
   const s = String(sex ?? '')
     .trim()
     .toLowerCase();
@@ -239,6 +239,14 @@ export function gamxBodyweightRange(variant: GAMXVariantId, _sex: string): [numb
   if (variant === 'u17') return [25, 180];
   if (variant === 'age_adjusted') return [30, 190];
   return [40, 190];
+}
+
+/** Официальные возрастные границы варианта; female masters — 30–90. */
+export function gamxVariantAges(variant: GAMXVariantId, sex?: string): [number, number] | null {
+  const info = GAMX_VARIANTS.find((v) => v.id === variant);
+  if (!info?.ages) return null;
+  if (variant === 'masters' && isFemale(sex)) return [30, 90];
+  return info.ages;
 }
 
 /** Происхождение возрастных таблиц: IWF + OWLCMS GAMX2 + reference-калькулятор huebner. */

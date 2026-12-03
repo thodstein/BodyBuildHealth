@@ -83,7 +83,7 @@
 |---|---|
 | `tsc --noEmit` (TA-граф) | 0 ошибок; полный проект красный только в чужом WIP `IndividualPlanContext.tsx` / `NutritionDiary.tsx` (nutrition) |
 | `vitest src/engines/strength-sport` | 114 файлов / 1596 тестов |
-| `vitest src/ui/screens/strength-sport` | 21 файл / 128 тестов |
+| `vitest src/ui/screens/strength-sport` | 21 файл / 133 теста |
 | `npm run verify:apk-design` | OK |
 | `npm run build` | OK, precache 300 entries; `dist/gamx` 22.5 МБ lazy-assets |
 | `git diff --check` | 0 |

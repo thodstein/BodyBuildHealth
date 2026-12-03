@@ -12,6 +12,7 @@ import {
   calcGAMX,
   calcGAMXVariant,
   gamxBodyweightRange,
+  gamxVariantAges,
   type GAMXVariantId,
 } from '../../../engines/strength-sport/strength-sport-gamx.engine';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3, CHIP, CHIP_ACTIVE } from './StrengthUI';
@@ -25,21 +26,6 @@ const BUTTON_LABEL: Record<GAMXVariantId, string> = {
   masters: 'GAMX-M',
 };
 
-function isFemaleSex(sex: string | undefined): boolean {
-  const s = String(sex ?? '')
-    .trim()
-    .toLowerCase();
-  return s === 'female' || s.startsWith('жен');
-}
-
-function variantAges(id: GAMXVariantId, sex: string | undefined): [number, number] | null {
-  const info = GAMX_VARIANTS.find((v) => v.id === id);
-  if (!info?.ages) return null;
-  // Masters: официальные таблицы OWLCMS — 30–95 у мужчин и 30–90 у женщин.
-  if (id === 'masters' && isFemaleSex(sex)) return [30, 90];
-  return info.ages;
-}
-
 const fmtScore = (score: number | null): string => (score == null ? '—' : score.toFixed(2));
 
 export const TaGamxCard: React.FC<Props> = ({ plan }) => {
@@ -47,7 +33,9 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
   const total = (workMax?.snatch || 0) + (workMax?.cleanJerk || workMax?.clean || 0);
   const attemptsTotal = plan?.wlMeetPlan?.total;
   const bw = plan?.inputSnapshot?.bodyweight;
-  const age = plan?.inputSnapshot?.age;
+  const rawAge = plan?.inputSnapshot?.age;
+  // Таблицы GAMX хранят целые ages; дробный профиль (30.5) иначе даёт null.
+  const age = typeof rawAge === 'number' && Number.isFinite(rawAge) ? Math.round(rawAge) : rawAge;
   const sex = plan?.inputSnapshot?.sex;
   const hasAge = typeof age === 'number' && Number.isFinite(age) && age > 0;
 
@@ -111,10 +99,17 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
         ? asyncResult.score
         : null;
   const scoreText = activeScore == null ? (loading ? '…' : '—') : fmtScore(activeScore);
-  const ages = variantAges(variant, sex);
+  const ages = gamxVariantAges(variant, sex);
   const outOfRange = hasAge && ages != null && ((age as number) < ages[0] || (age as number) > ages[1]);
   const bwRange = gamxBodyweightRange(variant, sex ?? 'male');
   const bwOut = typeof bw === 'number' && (bw < bwRange[0] || bw > bwRange[1]);
+  const matchingAgeVariants = hasAge
+    ? GAMX_VARIANTS.filter((v) => {
+        if (v.id === 'senior') return false;
+        const r = gamxVariantAges(v.id, sex);
+        return r != null && (age as number) >= r[0] && (age as number) <= r[1];
+      })
+    : [];
 
   return (
     <div data-ss="gamx-variants" data-gamx-active={variant}>
@@ -142,6 +137,17 @@ export const TaGamxCard: React.FC<Props> = ({ plan }) => {
         {!hasAge && (
           <div data-gamx-no-age style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}>
             Возраст не указан — доступен только senior; для GAMX-A/U17/M укажи возраст в профиле.
+          </div>
+        )}
+        {hasAge && (
+          <div data-gamx-age-hint style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}>
+            Возраст {age}:{' '}
+            {matchingAgeVariants.length
+              ? `диапазон подходит для ${matchingAgeVariants
+                  .map((v) => `${v.label} ${gamxVariantAges(v.id, sex)!.join('–')}`)
+                  .join(', ')}`
+              : 'вне диапазонов A/U17/M — доступен senior или clamp к границе'}{' '}
+            · вариант выбирает организатор
           </div>
         )}
 
