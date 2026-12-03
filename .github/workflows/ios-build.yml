@@ -276,10 +276,17 @@ jobs:
           IPA=$(ls HealthEngine-*-ios*.ipa | head -n 1)
           test -n "$IPA"
           unzip -l "$IPA" | grep -q 'Payload/App.app/Info.plist'
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
-            <(unzip -p "$IPA" 'Payload/App.app/Info.plist') | grep -qx "$VERSION"
-          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' \
-            <(unzip -p "$IPA" 'Payload/App.app/Info.plist') | grep -qx "$BUILD_NUMBER"
+          # PlistBuddy не читает из process substitution (NULL data) — достаём
+          # Info.plist из архива обычным файлом и сверяем версию с тегом.
+          rm -rf "$RUNNER_TEMP/verify"
+          mkdir -p "$RUNNER_TEMP/verify"
+          unzip -q "$IPA" 'Payload/App.app/Info.plist' -d "$RUNNER_TEMP/verify"
+          PLIST="$RUNNER_TEMP/verify/Payload/App.app/Info.plist"
+          SHORT=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' "$PLIST")
+          BUILD=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' "$PLIST")
+          echo "IPA внутри: $SHORT ($BUILD); ожидалось $VERSION ($BUILD_NUMBER)"
+          test "$SHORT" = "$VERSION"
+          test "$BUILD" = "$BUILD_NUMBER"
           ls -lh "$IPA"
 
       - name: Upload IPA
