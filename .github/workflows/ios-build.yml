@@ -37,6 +37,10 @@ on:
           - release-testing
           - debugging
           - enterprise
+      upload:
+        description: 'Залить в TestFlight (нужны секреты Apple + ключ App Store Connect)'
+        type: boolean
+        default: false
   push:
     tags:
       - 'v*'
@@ -88,6 +92,11 @@ jobs:
       # Единственный источник bundle id: capacitor.config.ts → appId.
       BUNDLE_ID: com.healthengine.app
       EXPORT_METHOD: ${{ inputs.export_method || 'app-store-connect' }}
+      # TestFlight: ключ App Store Connect API (Users and Access → Integrations).
+      UPLOAD: ${{ inputs.upload || 'false' }}
+      ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      ASC_KEY_BASE64: ${{ secrets.ASC_KEY_BASE64 }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -154,6 +163,25 @@ jobs:
           else
             echo "signed=false" >> "$GITHUB_OUTPUT"
             echo "::notice::Секреты Apple не заданы — соберём неподписанный .ipa (Sideloadly/AltStore). Подписанный: docs/IOS-APP.md"
+          fi
+
+      # TestFlight требует app-store-connect профиль и ключ API — проверяем
+      # это до 15-минутной сборки, а не после altool.
+      - name: Validate TestFlight inputs
+        if: env.UPLOAD == 'true'
+        run: |
+          set -euo pipefail
+          if [ "${{ steps.signing.outputs.signed }}" != "true" ]; then
+            echo "::error::upload=true, но секреты подписи Apple не заданы — неподписанный IPA в TestFlight не залить (docs/IOS-APP.md §3)."
+            exit 1
+          fi
+          if [ "$EXPORT_METHOD" != "app-store-connect" ]; then
+            echo "::error::Для TestFlight нужен export_method=app-store-connect (сейчас $EXPORT_METHOD)."
+            exit 1
+          fi
+          if [ -z "$ASC_KEY_ID" ] || [ -z "$ASC_ISSUER_ID" ] || [ -z "$ASC_KEY_BASE64" ]; then
+            echo "::error::Нет ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_BASE64 — добавьте ключ App Store Connect API."
+            exit 1
           fi
 
       - name: Import signing certificate + profile
@@ -300,6 +328,22 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
+      # TestFlight: altool берёт .p8 из ~/.appstoreconnect/private_keys.
+      # Ошибка загрузки не валит релиз — IPA уже в артефакте и его можно
+      # залить вручную через Transporter; в Summary будет предупреждение.
+      - name: Upload to TestFlight
+        if: env.UPLOAD == 'true'
+        continue-on-error: true
+        id: testflight
+        run: |
+          set -euo pipefail
+          IPA="HealthEngine-$VERSION-ios.ipa"
+          test -f "$IPA"
+          mkdir -p "$HOME/.appstoreconnect/private_keys"
+          echo "$ASC_KEY_BASE64" | base64 --decode > "$HOME/.appstoreconnect/private_keys/AuthKey_$ASC_KEY_ID.p8"
+          xcrun altool --upload-app -f "$IPA" -t ios \
+            --apiKey "$ASC_KEY_ID" --apiIssuer "$ASC_ISSUER_ID" --verbose
+
       - name: Upload dSYMs
         continue-on-error: true
         uses: actions/upload-artifact@v4
@@ -324,6 +368,13 @@ jobs:
               echo "- Установка: Sideloadly / AltStore / Impactor подписывают его вашим Apple ID."
             fi
             echo "- dSYM для символизации крашей: \`he-ios-dsyms\`."
+            if [ "$UPLOAD" = "true" ]; then
+              if [ "${{ steps.testflight.outcome }}" = "success" ]; then
+                echo "- TestFlight: **IPA загружен** — сборка появится в App Store Connect через 5–15 минут обработки."
+              else
+                echo "- TestFlight: **загрузка не удалась** — IPA лежит в артефакте, залейте вручную через Transporter (docs/IOS-APP.md §3)."
+              fi
+            fi
           } >> "$GITHUB_STEP_SUMMARY"
 
   # Прикладываем IPA к релизу, чтобы файл не протух через 30 дней вместе

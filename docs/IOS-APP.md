@@ -43,6 +43,18 @@ GitHub → **Actions** → **ios-build** → **Run workflow**:
 2. iPhone → Настройки → Основные → VPN и управление устройством → доверять
    профилю разработчика.
 
+Пошагово на Windows:
+
+1. GitHub → **Releases** → последний релиз → Assets →
+   `HealthEngine-<версия>-ios-unsigned.ipa`.
+2. Установить **iTunes** (или Apple Devices из Microsoft Store) — Sideloadly
+   нужен драйвер Apple Mobile Device; убедиться, что телефон виден.
+3. Запустить Sideloadly, перетащить `.ipa`, вписать Apple ID, нажать Start.
+   При первом входе Apple попросит пароль приложения —
+   appleid.apple.com → Sign-In and Security → App-Specific Passwords.
+4. На iPhone: Настройки → Основные → VPN и управление устройством → доверять
+   профилю разработчика, затем открыть приложение.
+
 Это же — способ поставить сборку на телефон без App Store и без ревью Apple.
 
 ## 3. Подписанный IPA / TestFlight (секреты Apple)
@@ -79,8 +91,37 @@ Actions**:
 | `debugging` | Development: устройство из профиля, для отладки |
 | `enterprise` | In-house (Apple Developer Enterprise) |
 
-Загрузка в TestFlight: скачать IPA из релиза → приложение **Transporter** (Mac) →
-Deliver. Ревью для TestFlight внутренних тестеров не требуется.
+Загрузка в TestFlight — автоматически из CI (см. §3.1) или вручную: скачать IPA
+из релиза → приложение **Transporter** (Mac) → Deliver. Ревью для TestFlight
+внутренних тестеров не требуется.
+
+### 3.1. TestFlight одной кнопкой (CI)
+
+В workflow есть вход `upload`. При `upload: true` и подписанной
+`app-store-connect`-сборке шаг `Upload to TestFlight` сам отправляет IPA через
+`xcrun altool`. Нужны ещё три секрета:
+
+| Секрет | Что это |
+|---|---|
+| `ASC_KEY_ID` | Key ID ключа App Store Connect API (10 символов) |
+| `ASC_ISSUER_ID` | Issuer ID (UUID из того же раздела) |
+| `ASC_KEY_BASE64` | файл `AuthKey_XXXXXXXXXX.p8` в base64 |
+
+Где взять: **App Store Connect → Users and Access → Integrations → App Store
+Connect API → Team Keys → `+`** (роль App Manager). `.p8` скачивается один раз —
+второй раз Apple его не отдаст, положите в надёжное место.
+
+Важно:
+
+- В App Store Connect должна быть создана запись приложения (**Apps → `+` → New
+  App**) с bundle id `com.healthengine.app` — `altool` не создаёт её сам.
+- `CFBundleVersion` (наш `versionCode`) должен быть больше последнего
+  загруженного билда — скрипт считает его из версии, так что достаточно нового
+  тега/версии.
+- Ошибка загрузки не валит релиз: IPA остаётся в артефакте `he-ios-ipa`, в Summary
+  будет предупреждение, а файл можно залить через Transporter.
+- Обработка билда в TestFlight занимает 5–15 минут, потом он появляется у
+  тестировщиков.
 
 ## 4. Локально на Mac (если Mac всё-таки есть)
 
