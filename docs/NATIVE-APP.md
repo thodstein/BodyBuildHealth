@@ -6,6 +6,7 @@
 |---|---|---|
 | Telegram Mini App | `dist/`, открытый внутри Telegram | `npm run build` → Vercel (как сейчас, без изменений) |
 | APK | тот же `dist/` в нативном WebView | `npm run build:native` → Capacitor → `android/` → Gradle/CI |
+| IPA (iPhone/iPad) | тот же `dist/` в WKWebView | `npm run build:ios` → Capacitor → `ios/` → Xcode/CI, см. [IOS-APP.md](IOS-APP.md) |
 
 Любая доработка в `src/` автоматически попадает **в обе версии** следующим билдом.
 Различия версий — только через platform-слой (§3), форков кода нет.

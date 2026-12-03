@@ -1,0 +1,363 @@
+# iOS IPA — сборка без Mac.
+#
+# Тот же код, что уходит в APK (dist/ + Capacitor), только целевая платформа —
+# iPhone/iPad. Собирается на macos-раннере GitHub, потому что Xcode есть только
+# там. Запуск:
+#   • Actions → ios-build → Run workflow (руками, всегда доступно);
+#   • push тега vX.Y.Z — тогда IPA ещё и прикладывается к релизу.
+#
+# Два режима подписи (выбирается наличием секретов, см. docs/IOS-APP.md):
+#   1) БЕЗ секретов Apple → неподписанный .ipa. Он не ставится напрямую, но
+#      годится для Sideloadly/AltStore/Impactor на Windows/Mac: те подписывают
+#      его вашим Apple ID (бесплатный аккаунт — 7 дней, платный — год).
+#   2) С секретами (сертификат .p12 + provisioning profile + Team ID) →
+#      подписанный .ipa нужного типа (development / ad-hoc / app-store).
+name: ios-build
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Версия x.y.z (пусто = патч +1 от последнего релиза)'
+        required: false
+        default: ''
+      publish:
+        description: 'Приложить IPA к GitHub Release (по умолчанию да)'
+        type: boolean
+        default: true
+      export_method:
+        description: 'Тип подписи, если заданы секреты Apple'
+        type: choice
+        default: app-store-connect
+        options:
+          - app-store-connect
+          - release-testing
+          - debugging
+          - enterprise
+  push:
+    tags:
+      - 'v*'
+
+# Два ручных запуска подряд не должны драться за один и тот же номер версии
+# и за один и тот же релиз (prepare считает «+1 патч» от последнего релиза).
+concurrency:
+  group: ios-build-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # Версия считается тем же скриптом, что и для APK: тег/релиз/IPA обязаны
+  # совпадать, иначе App.getInfo() на телефоне не увидит обновление.
+  prepare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      tag: ${{ steps.version.outputs.tag }}
+      code: ${{ steps.version.outputs.code }}
+      publish: ${{ steps.version.outputs.publish }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Resolve version
+        id: version
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          INPUT_VERSION: ${{ inputs.version }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: node scripts/apk-version.mjs resolve --event "$GITHUB_EVENT_NAME" --ref "$GITHUB_REF" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: prepare
+    # macos-15 = Xcode 16.x, которого требует Capacitor 8. Пин, а не
+    # macos-latest: обновление образа не должно молча менять Xcode под нами.
+    runs-on: macos-15
+    timeout-minutes: 90
+    env:
+      VERSION: ${{ needs.prepare.outputs.version }}
+      BUILD_NUMBER: ${{ needs.prepare.outputs.code }}
+      IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+      IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+      IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+      IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+      IOS_KEYCHAIN_PASSWORD: ${{ secrets.IOS_KEYCHAIN_PASSWORD || 'he-ios-ci' }}
+      # Единственный источник bundle id: capacitor.config.ts → appId.
+      BUNDLE_ID: com.healthengine.app
+      EXPORT_METHOD: ${{ inputs.export_method || 'app-store-connect' }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install deps
+        run: npm ci
+
+      - name: Guard cloud secrets
+        # Без ключей сборка технически проходит, но внутри «Облако не настроено»
+        # и синхронизация молча не работает (так уже теряли синк в 3.0.3).
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CRYPTO_KEY: ${{ secrets.VITE_CRYPTO_KEY }}
+        run: |
+          for v in VITE_SUPABASE_URL VITE_SUPABASE_ANON_KEY VITE_CRYPTO_KEY; do
+            if [ -z "${!v}" ]; then
+              echo "::error::Секрет $v пуст — приложение соберётся без облака. Добавьте VITE_SUPABASE_URL / VITE_SUPABASE_ANON_KEY / VITE_CRYPTO_KEY."
+              exit 1
+            fi
+          done
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          node -v
+
+      - name: Ensure CocoaPods
+        # На macos-15 pod уже стоит; ставим только если образ поменяли.
+        run: |
+          command -v pod || brew install cocoapods
+          pod --version
+
+      - name: Set version
+        run: node scripts/apk-version.mjs apply --version "$VERSION" --code "$BUILD_NUMBER"
+
+      - name: Web build + Capacitor sync (iOS)
+        # Ключи запекаются в dist на этапе vite build; локальный .env в CI
+        # недоступен, поэтому только Secrets (как в android-apk.yml).
+        env:
+          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
+          VITE_CRYPTO_KEY: ${{ secrets.VITE_CRYPTO_KEY }}
+          VITE_FOOD_VISION_URL: ${{ secrets.VITE_FOOD_VISION_URL || 'https://body-build-health.vercel.app/api/food-vision' }}
+        run: npm run build:ios
+
+      # --- Подпись -----------------------------------------------------
+      # Наличие секретов Apple решает режим: с ними — подписанный IPA
+      # (ставится/заливается в App Store Connect), без них — неподписанный
+      # (ставится через Sideloadly/AltStore с вашим Apple ID).
+      - name: Detect signing mode
+        id: signing
+        run: |
+          if [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ] && [ -n "$IOS_TEAM_ID" ]; then
+            echo "signed=true" >> "$GITHUB_OUTPUT"
+            echo "Режим: подписанная сборка (${EXPORT_METHOD})"
+          else
+            echo "signed=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::Секреты Apple не заданы — соберём неподписанный .ipa (Sideloadly/AltStore). Подписанный: docs/IOS-APP.md"
+          fi
+
+      - name: Import signing certificate + profile
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          KEYCHAIN_PATH="$RUNNER_TEMP/app-signing.keychain-db"
+          CERT_PATH="$RUNNER_TEMP/certificate.p12"
+          PROFILE_PATH="$RUNNER_TEMP/profile.mobileprovision"
+
+          echo "$IOS_CERTIFICATE_BASE64" | base64 --decode > "$CERT_PATH"
+          echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 --decode > "$PROFILE_PATH"
+
+          security create-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN_PATH"
+          security unlock-keychain -p "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security import "$CERT_PATH" -k "$KEYCHAIN_PATH" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$IOS_KEYCHAIN_PASSWORD" "$KEYCHAIN_PATH"
+          security list-keychains -d user -s "$KEYCHAIN_PATH" $(security list-keychains -d user | tr -d '"')
+
+          # Профиль должен лежать там, где его ищет xcodebuild.
+          mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+          PROFILE_UUID=$(security cms -D -i "$PROFILE_PATH" | /usr/libexec/PlistBuddy -c 'Print UUID' /dev/stdin)
+          PROFILE_NAME=$(security cms -D -i "$PROFILE_PATH" | /usr/libexec/PlistBuddy -c 'Print Name' /dev/stdin)
+          cp "$PROFILE_PATH" "$HOME/Library/MobileDevice/Provisioning Profiles/$PROFILE_UUID.mobileprovision"
+
+          echo "PROFILE_NAME=$PROFILE_NAME" >> "$GITHUB_ENV"
+          echo "Импортирован профиль «$PROFILE_NAME» ($PROFILE_UUID), team $IOS_TEAM_ID"
+
+      - name: Archive (signed)
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          case "$EXPORT_METHOD" in
+            debugging) IDENTITY="Apple Development" ;;
+            *)         IDENTITY="Apple Distribution" ;;
+          esac
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGN_STYLE=Manual \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" \
+            CODE_SIGN_IDENTITY="$IDENTITY" \
+            PROVISIONING_PROFILE_SPECIFIER="$PROFILE_NAME" \
+            archive
+
+      - name: Archive (unsigned)
+        if: steps.signing.outputs.signed != 'true'
+        run: |
+          set -euo pipefail
+          xcodebuild -workspace ios/App/App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            MARKETING_VERSION="$VERSION" \
+            CURRENT_PROJECT_VERSION="$BUILD_NUMBER" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            archive
+
+      - name: Export signed IPA
+        if: steps.signing.outputs.signed == 'true'
+        run: |
+          set -euo pipefail
+          # printf, а не heredoc: отступы YAML попали бы в XML перед <?xml?>
+          # и plist стал бы невалидным.
+          PLIST="$RUNNER_TEMP/ExportOptions.plist"
+          {
+            printf '%s\n' '<?xml version="1.0" encoding="UTF-8"?>'
+            printf '%s\n' '<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">'
+            printf '%s\n' '<plist version="1.0">'
+            printf '%s\n' '<dict>'
+            printf '  <key>method</key><string>%s</string>\n' "$EXPORT_METHOD"
+            printf '  <key>teamID</key><string>%s</string>\n' "$IOS_TEAM_ID"
+            printf '%s\n' '  <key>signingStyle</key><string>manual</string>'
+            printf '  <key>provisioningProfiles</key>\n  <dict><key>%s</key><string>%s</string></dict>\n' "$BUNDLE_ID" "$PROFILE_NAME"
+            printf '%s\n' '  <key>uploadSymbols</key><true/>'
+            printf '%s\n' '  <key>stripSwiftSymbols</key><true/>'
+            printf '%s\n' '  <key>compileBitcode</key><false/>'
+            printf '%s\n' '</dict>'
+            printf '%s\n' '</plist>'
+          } > "$PLIST"
+          mkdir -p "$RUNNER_TEMP/ipa"
+          xcodebuild -exportArchive \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportPath "$RUNNER_TEMP/ipa" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist"
+          IPA=$(find "$RUNNER_TEMP/ipa" -name '*.ipa' -maxdepth 1 | head -n 1)
+          test -n "$IPA"
+          cp "$IPA" "HealthEngine-$VERSION-ios.ipa"
+
+      - name: Pack unsigned IPA
+        if: steps.signing.outputs.signed != 'true'
+        run: |
+          set -euo pipefail
+          APP=$(find "$RUNNER_TEMP/App.xcarchive/Products/Applications" -maxdepth 1 -name '*.app' | head -n 1)
+          test -n "$APP"
+          rm -rf "$RUNNER_TEMP/Payload"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry "$GITHUB_WORKSPACE/HealthEngine-$VERSION-ios-unsigned.ipa" Payload
+          cd "$GITHUB_WORKSPACE"
+          echo "::notice::Неподписанный IPA: подпишите его Sideloadly/AltStore своим Apple ID (docs/IOS-APP.md)."
+
+      - name: Pack dSYMs
+        continue-on-error: true
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/App.xcarchive/dSYMs"
+          zip -qry "$GITHUB_WORKSPACE/HealthEngine-$VERSION-ios-dSYMs.zip" .
+          cd "$GITHUB_WORKSPACE"
+
+      - name: Verify IPA payload
+        run: |
+          set -euo pipefail
+          IPA=$(ls HealthEngine-*-ios*.ipa | head -n 1)
+          test -n "$IPA"
+          unzip -l "$IPA" | grep -q 'Payload/App.app/Info.plist'
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleShortVersionString' \
+            <(unzip -p "$IPA" 'Payload/App.app/Info.plist') | grep -qx "$VERSION"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleVersion' \
+            <(unzip -p "$IPA" 'Payload/App.app/Info.plist') | grep -qx "$BUILD_NUMBER"
+          ls -lh "$IPA"
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-ios-ipa
+          path: HealthEngine-*-ios*.ipa
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload dSYMs
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: he-ios-dsyms
+          path: HealthEngine-*-ios-dSYMs.zip
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### iOS $VERSION ($BUILD_NUMBER)"
+            echo ""
+            if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
+              echo "- Подпись: **$EXPORT_METHOD** (team $IOS_TEAM_ID)"
+              echo "- Артефакт: \`he-ios-ipa\` → ставится на устройство из профиля / заливается в App Store Connect."
+            else
+              echo "- Подпись: **нет** (секреты Apple не заданы)"
+              echo "- Артефакт: \`he-ios-ipa\` → \`HealthEngine-$VERSION-ios-unsigned.ipa\`."
+              echo "- Установка: Sideloadly / AltStore / Impactor подписывают его вашим Apple ID."
+            fi
+            echo "- dSYM для символизации крашей: \`he-ios-dsyms\`."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  # Прикладываем IPA к релизу, чтобы файл не протух через 30 дней вместе
+  # с artifact'ом. Релиз мог создать android-apk из того же тега — поэтому
+  # сначала ждём его, и только потом создаём сами (иначе гонка двух create).
+  publish:
+    needs: [prepare, build]
+    if: ${{ needs.prepare.outputs.publish == 'true' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download IPA
+        uses: actions/download-artifact@v4
+        with:
+          name: he-ios-ipa
+          path: ./artifacts
+
+      - name: Attach IPA to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.prepare.outputs.tag }}
+          VERSION: ${{ needs.prepare.outputs.version }}
+        run: |
+          set -euo pipefail
+          IPA=$(ls ./artifacts/HealthEngine-*-ios*.ipa | head -n 1)
+          test -n "$IPA"
+
+          # Ждём релиз до 6 минут: его мог начать публиковать android-apk
+          # из того же тега. Создавать параллельно — гарантированная гонка.
+          for i in $(seq 1 36); do
+            if gh release view "$TAG" --repo "$GH_REPO" >/dev/null 2>&1; then
+              gh release upload "$TAG" "$IPA" --clobber --repo "$GH_REPO"
+              echo "IPA приложен к существующему релизу $TAG"
+              exit 0
+            fi
+            sleep 10
+          done
+
+          gh release create "$TAG" "$IPA" \
+            --repo "$GH_REPO" \
+            --target "$GITHUB_SHA" \
+            --title "Health Engine $TAG" \
+            --notes "IPA $VERSION для iPhone. Без секретов Apple сборка неподписанная — ставится через Sideloadly/AltStore; с секретами — подписанная (docs/IOS-APP.md)."
+          echo "Релиз $TAG создан с IPA"

@@ -1,0 +1,124 @@
+# iOS (iPhone/iPad) — сборка IPA без Mac
+
+Тот же `src/` и тот же `dist/`, что у APK и Telegram Mini App. Третий артефакт —
+`.ipa`: Capacitor-проект в `ios/`, сборка на macos-раннере GitHub Actions.
+Локальный Mac не нужен ни для сборки, ни для получения файла.
+
+| Что | Где |
+|---|---|
+| Xcode-проект | `ios/App/App.xcworkspace` (после `pod install`) |
+| Workflow | `.github/workflows/ios-build.yml` |
+| Bundle id | `com.healthengine.app` (из `capacitor.config.ts` → `appId`) |
+| Версия | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` внутри IPA |
+
+## 1. Собрать (кнопкой)
+
+GitHub → **Actions** → **ios-build** → **Run workflow**:
+
+| Поле | Смысл |
+|---|---|
+| `version` | `x.y.z`; пусто = патч +1 от последнего релиза (как у APK) |
+| `publish` | приложить `.ipa` к GitHub Release (файл живёт вечно, а не 30 дней) |
+| `export_method` | тип подписи, если заданы секреты Apple (см. §3) |
+
+Результат: артефакт **`he-ios-ipa`** (`HealthEngine-<версия>-ios.ipa` или
+`…-ios-unsigned.ipa`) + `he-ios-dsyms` для символизации крашей. Пуш тега `v*`
+собирает iOS автоматически и сам прикладывает IPA к релизу.
+
+Шаг `Verify IPA payload` проверяет, что внутри IPA версия совпадает с тегом —
+несовпадение роняет сборку, а не уезжает молча в App Store Connect.
+
+## 2. Без секретов Apple — неподписанный IPA
+
+Если секреты (§3) не заданы, workflow собирает **неподписанный** `.ipa`
+(`CODE_SIGNING_ALLOWED=NO`). Он не устанавливается напрямую, но это рабочий путь:
+
+1. **Sideloadly** (Windows/Mac) или **AltStore / SideStore**: выбрать `.ipa`,
+   войти своим Apple ID, подключить iPhone по кабелю — утилита подпишет и
+   установит.
+   - бесплатный Apple ID: подпись живёт **7 дней**, потом переподписать;
+   - платный Apple Developer ($99/год): **1 год**;
+   - одновременно максимум 3 sideload-приложения на устройстве.
+2. iPhone → Настройки → Основные → VPN и управление устройством → доверять
+   профилю разработчика.
+
+Это же — способ поставить сборку на телефон без App Store и без ревью Apple.
+
+## 3. Подписанный IPA / TestFlight (секреты Apple)
+
+Нужен аккаунт Apple Developer. Добавить в **Settings → Secrets and variables →
+Actions**:
+
+| Секрет | Что это |
+|---|---|
+| `IOS_CERTIFICATE_BASE64` | сертификат `.p12` (`Apple Distribution` для App Store/ad-hoc, `Apple Development` для debugging) в base64 |
+| `IOS_CERTIFICATE_PASSWORD` | пароль, которым защищён `.p12` |
+| `IOS_PROVISIONING_PROFILE_BASE64` | provisioning profile `.mobileprovision` в base64 |
+| `IOS_TEAM_ID` | Team ID (10 символов, developer.apple.com → Membership) |
+| `IOS_KEYCHAIN_PASSWORD` | необязательный: пароль временной keychain в CI |
+
+Как получить:
+
+- **App ID**: developer.apple.com → Identifiers → `com.healthengine.app`.
+- **Сертификат**: Certificates → `+` → Apple Distribution → скачать `.cer`,
+  импортировать в Keychain Access (Mac), экспортировать как `.p12` с паролем.
+- **Профиль**: Profiles → `+` → тип (App Store / Ad Hoc / Development) → этот
+  App ID и сертификат → скачать `.mobileprovision`.
+- **base64**:
+  - macOS: `base64 -i certificate.p12 | pbcopy`
+  - Windows PowerShell:
+    `[Convert]::ToBase64String([IO.File]::ReadAllBytes("certificate.p12")) | Set-Clipboard`
+
+`export_method` при подписанной сборке:
+
+| Значение | Куда годится |
+|---|---|
+| `app-store-connect` | App Store / TestFlight (загрузка через Transporter) |
+| `release-testing` | Ad Hoc: до 100 устройств из профиля |
+| `debugging` | Development: устройство из профиля, для отладки |
+| `enterprise` | In-house (Apple Developer Enterprise) |
+
+Загрузка в TestFlight: скачать IPA из релиза → приложение **Transporter** (Mac) →
+Deliver. Ревью для TestFlight внутренних тестеров не требуется.
+
+## 4. Локально на Mac (если Mac всё-таки есть)
+
+```bash
+npm ci
+npm run build:ios          # vite build + npx cap sync ios (он же ставит pod)
+cd ios/App && pod install
+open App.xcworkspace       # Xcode: схема App → Product → Archive
+```
+
+`ios/App/App/public` и `ios/App/Pods` в git не лежат — это build-output,
+`cap sync` пересоздаёт их из `dist/` и `node_modules/`.
+
+## 5. Ограничения iOS-версии (осознанные, не баги сборки)
+
+- **Биометрия.** `BiometryPlugin` написан только под Android; на iOS карточка
+  увидит отсутствие плагина и предложит WebAuthn. Для WebAuthn в WKWebView
+  нужны Associated Domains — пока не настроены, поэтому вход по Face ID
+  недоступен. Нужен отдельный iOS-плагин, если это критично.
+- **Push.** В проекте нет `aps-environment` entitlement и ключа APNs. Без них
+  `PushNotifications` не получит токен — нужен Apple Developer + capability
+  «Push Notifications» в `project.pbxproj` и профиль с push.
+- **Иконка.** Сейчас в `Assets.xcassets/AppIcon.appiconset` дефолтная иконка
+  Capacitor. Для App Store нужна своя 1024×1024 PNG **без альфа-канала**.
+- **Виджеты и шорткаты** (Android-only слой в `android/`) на iOS отсутствуют.
+- **Штрихкоды.** Проект на CocoaPods, а не SPM: у
+  `@capacitor-mlkit/barcode-scanning` нет `Package.swift`, и со SPM сканер
+  молча выпал бы из сборки.
+
+## 6. Живые обновления (OTA)
+
+`@capawesome/capacitor-live-update` работает и на iOS: приложение ищет в
+последнем GitHub Release тот же `web-bundle-<tag>.zip`, который публикует
+`android-apk`. Отдельный iOS-бандл не нужен — `dist/` один.
+
+## 7. Правила версии
+
+- Тег `vX.Y.Z` → `CFBundleShortVersionString = X.Y.Z`,
+  `CFBundleVersion = major*1e6 + minor*1e3 + patch` (например `3.0.25` → `3000025`).
+- Версия считается тем же `scripts/apk-version.mjs`, что у APK: тег, APK и IPA
+  не расходятся. Уменьшать номер нельзя — App Store Connect отклонит загрузку,
+  а установленное приложение не увидит обновление.
