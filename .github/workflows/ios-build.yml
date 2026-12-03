@@ -14,6 +14,9 @@
 #      подписанный .ipa нужного типа (development / ad-hoc / app-store).
 name: ios-build
 
+# Имя запуска в списке Actions: по нему видно версию, а не заголовок коммита.
+run-name: iOS ${{ inputs.version || github.ref_name }}
+
 on:
   workflow_dispatch:
     inputs:
