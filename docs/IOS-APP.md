@@ -10,6 +10,7 @@
 | Workflow | `.github/workflows/ios-build.yml` |
 | Bundle id | `com.healthengine.app` (из `capacitor.config.ts` → `appId`) |
 | Версия | `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` внутри IPA |
+| Минимальная iOS | 16.0 (MLKit 8.x из сканера штрихкодов требует не ниже) |
 
 ## 1. Собрать (кнопкой)
 
@@ -107,7 +108,9 @@ open App.xcworkspace       # Xcode: схема App → Product → Archive
 - **Виджеты и шорткаты** (Android-only слой в `android/`) на iOS отсутствуют.
 - **Штрихкоды.** Проект на CocoaPods, а не SPM: у
   `@capacitor-mlkit/barcode-scanning` нет `Package.swift`, и со SPM сканер
-  молча выпал бы из сборки.
+  молча выпал бы из сборки. Его MLKit 8.x требует iOS 16+, поэтому
+  `platform :ios, '16.0'` в `ios/App/Podfile` и `IPHONEOS_DEPLOYMENT_TARGET`
+  в проекте подняты до 16.0.
 
 ## 6. Живые обновления (OTA)
 
