@@ -3602,8 +3602,11 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       // возвращался запрещённый рецепт. Здесь снимаем только МЯГКИЙ отбор по КБЖУ,
       // а жёсткие ограничения (имя/id/теги аллергенов/вегетарианство) держим.
       const _hardOk = (r: Recipe) => !recipeViolatesHardRestrictions(r, matchOpts);
-      const _safeFiltered = _sameFiltered.filter(_hardOk);
-      const _safeSame = sameType.filter(_hardOk);
+      // FIX (PLN-29, ревью): фолбэк тоже уважает жёсткий бюджет времени.
+      const _maxPrep = Number(matchOpts.maxPrepTimeMin) > 0 ? Number(matchOpts.maxPrepTimeMin) : 0;
+      const _timeOk = (r: Recipe) => !_maxPrep || Number(r.prepTimeMin) <= _maxPrep;
+      const _safeFiltered = _sameFiltered.filter((r) => _hardOk(r) && _timeOk(r));
+      const _safeSame = sameType.filter((r) => _hardOk(r) && _timeOk(r));
       cands = rankCands(_safeFiltered.length > 0 ? _safeFiltered : _safeSame).slice(0, 6);
     }
     if (cands.length === 0) return;

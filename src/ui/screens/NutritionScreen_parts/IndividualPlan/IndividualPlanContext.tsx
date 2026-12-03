@@ -80,6 +80,7 @@ import { buildWaterTimeline, sweatMlPerHour } from './planner-water-timeline';
 import { sumMicros, analyzeMicroCoverage } from './planner-micro-coverage';
 import { sodiumTargetMg } from './planner-meal-sodium';
 import { usePlannerSpecialMealState, effectiveSpecialMealTarget } from './planner-special-meal-state'; // Хвост-1: спец-режимы/рекомендации в под-хук
+import { readSpecialMeals, specialMealKey, writeSpecialMeals } from './planner-special-meals-store';
 import { getAutoExcludedFoodIds } from './OrganLoadBadges'; // P2-12: organ-load auto restrictions
 import {
   loadReplaceHistory,
@@ -1592,6 +1593,14 @@ export const IndividualPlanProvider: React.FC<{
     return 'auto';
   });
 
+  const [plannerMode, setPlannerMode] = useState<PlannerMode>(() => {
+    try {
+      const value = localStorage.getItem('he_planner_mode');
+      return value === 'simple' || value === 'minimal' || value === 'pro' ? value : 'pro';
+    } catch {
+      return 'pro';
+    }
+  });
   const calcTargets = useMemo(() => {
     try {
       const _localWorkoutsPerWeek = (() => {
@@ -1617,7 +1626,7 @@ export const IndividualPlanProvider: React.FC<{
         age,
         sex,
         goal,
-        phase,
+        phase: plannerMode === 'pro' ? phase : 'maintenance',
         bodyFatPct,
         workoutsPerWeek: _localWorkoutsPerWeek,
         avgWorkoutMinutes: _localAvgMinutes,
@@ -1626,7 +1635,8 @@ export const IndividualPlanProvider: React.FC<{
         trainType,
         trainIntensity,
         surplusPct,
-        injections: injections.map((i) => ({ type: i.type, dose: i.dose, esterType: i.esterType })),
+        injections:
+          plannerMode === 'pro' ? injections.map((i) => ({ type: i.type, dose: i.dose, esterType: i.esterType })) : [],
         weightAdaptMode,
         weightLogWeek,
         weightLogPeriod,
@@ -1660,6 +1670,7 @@ export const IndividualPlanProvider: React.FC<{
     s?.training?.minutesPerSession,
     injections,
     phase,
+    plannerMode,
     bodyFatPct,
     weightAdaptMode,
     weightLogWeek,
@@ -1863,9 +1874,11 @@ export const IndividualPlanProvider: React.FC<{
   // P1-фикс: фарма-надбавка белка (ААС +0.3 г/кг, GLP-1 +0.2 г/кг) — раньше считалась в
   // computePlannerTargets, но auto-день её игнорировал. Прокидываем в buildDayTargets явно.
   const _pharmaProteinBoostG =
-    weight *
-    (((injections || []).some((i: any) => i?.type === 'ААС') ? 0.3 : 0) +
-      ((injections || []).some((i: any) => i?.type === 'семаглутид' || i?.type === 'тирзепатид') ? 0.2 : 0));
+    plannerMode !== 'pro'
+      ? 0
+      : weight *
+        (((injections || []).some((i: any) => i?.type === 'ААС') ? 0.3 : 0) +
+          ((injections || []).some((i: any) => i?.type === 'семаглутид' || i?.type === 'тирзепатид') ? 0.2 : 0));
   // P1-тренировки: объём недели берём из ФАКТИЧЕСКОГО расписания (weeklyTrainingCount
   // учитывает eod/pattern/дни недели), а не из `trainingDays.filter(Boolean).length`
   // (это массив 7 флагов, игнорирующий тип расписания). При выключенной привязке
@@ -1890,7 +1903,9 @@ export const IndividualPlanProvider: React.FC<{
     () =>
       buildDayTargets({
         weightKg: weight,
-        presetGPerKg: _proteinGPerKg,
+        // FIX (аудит PLN-25, ревью): пресет белка — Pro-карточка; вне Pro
+        // используем нейтральные 1.8 г/кг, а не скрытый выбор пользователя.
+        presetGPerKg: plannerMode === 'pro' ? _proteinGPerKg : 1.8,
         fatFloorGPerKg: 0.8,
         kbjuMode,
         manual: {
@@ -1904,9 +1919,9 @@ export const IndividualPlanProvider: React.FC<{
         profileTargets,
         goal,
         trainingVolumeMinPerWeek: _trainVolMin,
-        budget,
-        insulinTotalUnits: _insulinUnits,
-        dietStyle: planType,
+        budget: plannerMode === 'minimal' ? 'low' : plannerMode === 'simple' ? 'medium' : budget,
+        insulinTotalUnits: plannerMode === 'pro' ? _insulinUnits : 0,
+        dietStyle: plannerMode === 'pro' ? planType : 'classic',
         // P1-9 «Снять потолок»: кнопка в UI меняла только подпись — цель дня считалась
         // с потолком г/кг. 0 = без потолка (контракт computeDieteticCarbTarget).
         carbCapGPerKg: carbCapOverride ? 0 : undefined,
@@ -1915,6 +1930,7 @@ export const IndividualPlanProvider: React.FC<{
     [
       weight,
       _proteinGPerKg,
+      plannerMode,
       kbjuMode,
       manualKcal,
       manualP,
@@ -1926,6 +1942,7 @@ export const IndividualPlanProvider: React.FC<{
       goal,
       _trainVolMin,
       budget,
+      plannerMode,
       _insulinUnits,
       _pharmaProteinBoostG,
       planType,
@@ -2165,10 +2182,11 @@ export const IndividualPlanProvider: React.FC<{
     /инсулин/i.test(String(i?.type || i?.name || '')),
   ).length;
   const _onCourse =
-    phase === 'course' ||
-    (injections || []).some((i: any) =>
-      /инсулин|аас|тест|трен|нандрол|болд|мастер|станаз|метан|оксандр/i.test(String(i?.type || i?.name || '')),
-    );
+    plannerMode === 'pro' &&
+    (phase === 'course' ||
+      (injections || []).some((i: any) =>
+        /инсулин|аас|тест|трен|нандрол|болд|мастер|станаз|метан|оксандр/i.test(String(i?.type || i?.name || '')),
+      ));
   const mealsCount = planMealStructure({
     awakeH: awakeHoursFromTimes(wakeTime, bedTime),
     proteinG: effectiveP,
@@ -2643,17 +2661,16 @@ export const IndividualPlanProvider: React.FC<{
   });
   const setVarietyLevel = (v: VarietyLevel) => {
     setVarietyLevelRaw(v);
-    const map: Record<VarietyLevel, { variety: 'minimal' | 'medium' | 'max'; strict: 'soft' | 'strict' }> = {
-      low: { variety: 'minimal', strict: 'strict' },
-      medium: { variety: 'medium', strict: 'soft' },
-      high: { variety: 'max', strict: 'strict' },
+    // FIX (аудит PLN-29): «Мягкая/Строгая» — отдельный регулятор; уровень задаёт
+    // только объём пула/окно повторов. Мёртвый `strict` из карты убран, чтобы
+    // код не обещал несуществующую связь.
+    const map: Record<VarietyLevel, 'minimal' | 'medium' | 'max'> = {
+      low: 'minimal',
+      medium: 'medium',
+      high: 'max',
     };
-    const m = map[v];
-    if (m) {
-      setVariety(m.variety);
-      // FIX button-audit: карточка обещает «два регулятора», но уровень молча перезаписывал
-      // ручной выбор «Мягкая/Строгая». Теперь уровень задаёт только объём пула/окно повторов.
-    }
+    const next = map[v];
+    if (next) setVariety(next);
   };
   // P1-fix: excludedFoods из Profile (UnifiedSettings.nutrition.excludedFoods) + legacy
   const [excludedFoods, setExcludedFoods] = useState<string[]>(() => {
@@ -2702,7 +2719,9 @@ export const IndividualPlanProvider: React.FC<{
     p: number;
     f: number;
     c: number;
-  }>({ kcal: 2500, protein: 160, fats: 70, carbs: 300, p: 160, f: 70, c: 300 });
+    /** FIX (аудит PLN-30): реальный TDEE, а не догадка `kcal × 1.12` у потребителей. */
+    tdee: number;
+  }>({ kcal: 2500, protein: 160, fats: 70, carbs: 300, p: 160, f: 70, c: 300, tdee: 2232 });
   // Bug-1 fix: planTargets must mirror effective* so the full nutrition report
   // (generateFullNutritionReport uses `targets: planTargets`, `userTDEE: planTargets.kcal`)
   // compares against the REAL planner targets, not the hardcoded default 2500/160/70/300.
@@ -2718,8 +2737,11 @@ export const IndividualPlanProvider: React.FC<{
       p: effectiveP,
       f: effectiveF,
       c: effectiveC,
+      // FIX (аудит PLN-30): tdee из расчёта; fallback — 1.12 только если TDEE
+      // ещё не посчитан (первый рендер/пустой профиль).
+      tdee: Number(calcTargets?.tdee) > 0 ? Math.round(Number(calcTargets.tdee)) : Math.round(effectiveKcal / 1.12),
     });
-  }, [effectiveKcal, effectiveP, effectiveF, effectiveC]);
+  }, [effectiveKcal, effectiveP, effectiveF, effectiveC, calcTargets?.tdee]);
   // Эпик 1: единая периодизация углеводов. Миграция legacy (cyclingMode/dietPauseMode/
   // periodizationEnabled → carbPeriodization) — при инициализации; legacy-поля больше
   // НЕ существуют как state и НЕ читаются генерацией.
@@ -3021,14 +3043,8 @@ export const IndividualPlanProvider: React.FC<{
     setHistamineSensitive(v);
     setIntolerances((prev: any) => ({ ...prev, lowHistamine: v }));
   }, []);
-  const [plannerMode, setPlannerMode] = useState<PlannerMode>(() => {
-    try {
-      const value = localStorage.getItem('he_planner_mode');
-      return value === 'simple' || value === 'minimal' || value === 'pro' ? value : 'pro';
-    } catch {
-      return 'pro';
-    }
-  });
+  // FIX (аудит PLN-25): режим объявлен ВЫШЕ calcTargets/дней, чтобы скрытые
+  // Pro-настройки не влияли на цели и состав дня в simple/minimal.
   const plannerModeRef = useRef<PlannerMode>(plannerMode);
   useEffect(() => {
     plannerModeRef.current = plannerMode;
@@ -3259,6 +3275,13 @@ export const IndividualPlanProvider: React.FC<{
     // FIX (аудит PLN-31): отмена возвращает и флаг «план построен», иначе
     // после undo карточки результата/отчёты оставались скрытыми.
     snap.generated = generated;
+    // FIX (аудит PLN-22): месяц — часть состояния плана; без него undo после
+    // «Перегенерировать месяц» не возвращал ручные правки. Пустой месяц тоже
+    // снимаем флагом hasMonthPlan, иначе первая генерация не отменялась.
+    snap.monthPlan = Array.isArray(monthPlan) ? JSON.parse(JSON.stringify(monthPlan)) : [];
+    snap.hasMonthPlan = true;
+    snap.monthPlanMode = monthPlanMode;
+    snap.selectedWeek = selectedWeek;
     setUndoStack((prev) => [snap, ...prev].slice(0, 5));
   };
 
@@ -3281,6 +3304,9 @@ export const IndividualPlanProvider: React.FC<{
     setMealPrepPlan(snap.mealPrepPlan ?? null);
     if (typeof snap.planDays === 'number') setPlanDays(snap.planDays);
     if (typeof snap.generated === 'boolean') setGenerated(snap.generated);
+    if (snap.hasMonthPlan) setMonthPlan(Array.isArray(snap.monthPlan) ? snap.monthPlan : []);
+    if (typeof snap.monthPlanMode === 'boolean') setMonthPlanMode(snap.monthPlanMode);
+    if (typeof snap.selectedWeek === 'number') setSelectedWeek(snap.selectedWeek);
     setUndoStack((prev) => prev.slice(1));
   };
 
@@ -5693,6 +5719,50 @@ export const IndividualPlanProvider: React.FC<{
         );
       if (s.goals?.bbCategory) setBBCategory(s.goals.bbCategory as BBCategory);
       if (s.goals?.lifeStage) setLifeStage(s.goals.lifeStage as LifeStage);
+      // FIX (аудит PLN-24): planner-снимок из профиля. Раньше planType/budget/cook/
+      // work/special/labs/periodization жили только в localStorage, и «Сохранить в
+      // профиль» не делал round-trip.
+      const pl = (s as any).planner;
+      if (pl && typeof pl === 'object') {
+        if (pl.planType) setPlanType(pl.planType as any);
+        if (pl.budget) setBudget(pl.budget as any);
+        if (typeof pl.cookTimeMin === 'number') setCookTimeMin(pl.cookTimeMin);
+        if (pl.cookingSkill) setCookingSkill(pl.cookingSkill as any);
+        if (pl.cookingFrequency) setCookingFrequency(pl.cookingFrequency as any);
+        if (typeof pl.batchCooking === 'boolean') setBatchCooking(pl.batchCooking);
+        if (pl.workFood) setWorkFood(pl.workFood as any);
+        if (typeof pl.workScheduleEnabled === 'boolean') setWorkScheduleEnabled(pl.workScheduleEnabled);
+        if (typeof pl.workStartTime === 'string') setWorkStartTime(pl.workStartTime);
+        if (typeof pl.workEndTime === 'string') setWorkEndTime(pl.workEndTime);
+        if (Array.isArray(pl.workDays)) setWorkDays(pl.workDays.map(Boolean));
+        if (typeof pl.workScheduleType === 'string') setWorkScheduleType(pl.workScheduleType);
+        if (Array.isArray(pl.specialMeals)) {
+          try {
+            // FIX (PLN-24, ревью): не затираем календарь целиком — записи,
+            // добавленные после сохранения профиля, должны остаться.
+            const _merged = new Map(readSpecialMeals().map((m) => [specialMealKey(m), m]));
+            for (const m of pl.specialMeals) {
+              if (m && typeof m === 'object') _merged.set(specialMealKey(m), m);
+            }
+            writeSpecialMeals([..._merged.values()]);
+          } catch {}
+        }
+        if (pl.labs && typeof pl.labs === 'object') setV2Labs(pl.labs);
+        if (pl.variety) setVariety(pl.variety as any);
+        if (pl.varietyLevel) setVarietyLevel(pl.varietyLevel as VarietyLevel);
+        if (pl.carbPeriodization) setCarbPeriodization(pl.carbPeriodization as any);
+        if (pl.proteinPreset) setProteinPreset(pl.proteinPreset as any);
+        if (pl.generationMode) setGenerationMode(pl.generationMode as any);
+        if (typeof pl.nightCarbs === 'number') setNightCarbs(pl.nightCarbs);
+        if (typeof pl.addMilkToBreakfast === 'boolean') setAddMilkToBreakfast(pl.addMilkToBreakfast);
+        if (pl.breakfastStyle) setBreakfastStyle(pl.breakfastStyle as any);
+        if (pl.breakfastTemplate) setBreakfastTemplate(pl.breakfastTemplate as any);
+        if (typeof pl.lunchTime === 'string') setLunchTime(pl.lunchTime);
+        if (typeof pl.dinnerTime === 'string') setDinnerTime(pl.dinnerTime);
+        if (typeof pl.sleepQuality === 'number') setSleepQuality(pl.sleepQuality);
+        if (typeof pl.diaryAdaptation === 'boolean') setDiaryAdaptation(pl.diaryAdaptation);
+        if (Array.isArray(pl.lockedFoodIds)) setLockedFoodIds(new Set(pl.lockedFoodIds));
+      }
     } catch (e) {
       console.error('[autofillFromProfile]', e);
     }
@@ -5807,6 +5877,45 @@ export const IndividualPlanProvider: React.FC<{
       if (!next.goals) next.goals = {};
       if (bbCategory) next.goals.bbCategory = bbCategory;
       if (lifeStage) next.goals.lifeStage = lifeStage;
+      // FIX (аудит PLN-24): полный planner-снимок, чтобы «Сохранить в профиль»
+      // не терял planType/budget/cook/work/special/labs/periodization.
+      next.planner = {
+        version: 1,
+        planType,
+        budget,
+        cookTimeMin,
+        cookingSkill,
+        cookingFrequency,
+        batchCooking,
+        workFood,
+        workScheduleEnabled,
+        workStartTime,
+        workEndTime,
+        workDays,
+        workScheduleType,
+        specialMeals: (() => {
+          try {
+            return readSpecialMeals();
+          } catch {
+            return [];
+          }
+        })(),
+        labs: v2Labs,
+        variety,
+        varietyLevel,
+        carbPeriodization,
+        proteinPreset,
+        generationMode,
+        nightCarbs,
+        addMilkToBreakfast,
+        breakfastStyle,
+        breakfastTemplate,
+        lunchTime,
+        dinnerTime,
+        sleepQuality,
+        diaryAdaptation,
+        lockedFoodIds: Array.from(lockedFoodIds || []),
+      };
       updateProfile({ settings: next });
     } catch (e) {
       console.error('[saveToProfile]', e);
@@ -6107,7 +6216,9 @@ export const IndividualPlanProvider: React.FC<{
         setSelectedDayIndex(_uiBefore.selectedDayIndex);
         setWeekEditDay(_uiBefore.weekEditDay);
         setThreeEditDay(_uiBefore.threeEditDay);
-        setUndoStack(_uiBefore.undo);
+        // FIX (PLN-22, ревью): при месячной генерации (skipUndo) undo-запись
+        // создал runMonthPlan; не откатывать её на неудачной неделе.
+        if (!opts?.skipUndo) setUndoStack(_uiBefore.undo);
       } catch {}
     };
     try {
@@ -6355,6 +6466,14 @@ export const IndividualPlanProvider: React.FC<{
             return ids;
           };
 
+          // FIX (аудит PLN-28): рецептурный режим мог молча откатиться на продукты.
+          // Флаг собирается по дням и один раз показывается тостом после генерации.
+          let _recipeFallback = false;
+          // FIX (аудит PLN-25): simple/minimal скрывают Pro-настройки — генерация
+          // не должна применять их «из-под полы». Настройки не стираем: вернувшись
+          // в Pro, пользователь получает их обратно.
+          const _isProMode = plannerMode === 'pro';
+          const _isMinimalMode = plannerMode === 'minimal';
           const buildOneDay = (offset: number): any => {
             // Эпик 1 + Wave 5: для многодневной генерации (3/7 дней) пересчитываем
             // циклирование ББ-плана по РЕАЛЬНОМУ дню недели каждого дня (todayDow + offset),
@@ -6376,14 +6495,18 @@ export const IndividualPlanProvider: React.FC<{
             const dayBaseGoalF = _dayBb ? Math.max(30, _dayBb.fats || baseGoalF) : baseGoalF;
             const dayBaseGoalC = _dayBb ? Math.max(50, _dayBb.carbs || baseGoalC) : baseGoalC;
             const isTrain = isTrainDay(offset);
-            const _perio = applyCarbPeriodizationMods(carbPeriodization, offset, isTrain, _butchHighOffsets);
+            // FIX (аудит PLN-25, ревью): периодизация — Pro-настройка; в simple/minimal
+            // скрытая карточка не должна менять день.
+            const _perio = _isProMode
+              ? applyCarbPeriodizationMods(carbPeriodization, offset, isTrain, _butchHighOffsets)
+              : { dayKcalMod: 1, dayCarbMod: 1, isRefeedDay: false };
             let dayKcalMod = _perio.dayKcalMod,
               dayCarbMod = _perio.dayCarbMod;
             let isRefeedDay = _perio.isRefeedDay;
             // Эпик 6: день тяжёлых ног/высокого объёма — угли +25%, ккал +5%
             // (Helms 2014/2019: legs/high-volume день — максимальная гликогеновая ёмкость).
             // heavyTrainDay — день недели из DAY_LABELS; применяется поверх периодизации.
-            const _isHeavyDay = isHeavyDayForOffset(heavyTrainDay, offset, DAY_LABELS);
+            const _isHeavyDay = _isProMode && isHeavyDayForOffset(heavyTrainDay, offset, DAY_LABELS);
             if (_isHeavyDay) {
               dayKcalMod *= 1.05;
               dayCarbMod *= 1.25;
@@ -6485,7 +6608,8 @@ export const IndividualPlanProvider: React.FC<{
             }[] = [];
             let _fastingDay = false;
             try {
-              const _sm = JSON.parse(localStorage.getItem('he_special_meals') || '[]');
+              // FIX (аудит PLN-25, ревью): календарь спецприёмов — Pro-карточка.
+              const _sm = _isProMode ? JSON.parse(localStorage.getItem('he_special_meals') || '[]') : [];
               if (Array.isArray(_sm)) {
                 const _todaySpecial = _sm.filter((m: any) => m && m.date === _prepDate);
                 if (!isRefeedDay) {
@@ -6539,7 +6663,7 @@ export const IndividualPlanProvider: React.FC<{
               }
             } catch {}
             // E6: активная конфигурация спецприёма (модалка) с включённой заменой — явные макросы.
-            if (specialMealMode && specialMealReplaceMode) {
+            if (_isProMode && specialMealMode && specialMealReplaceMode) {
               // P1-fix: явный «Заменить приём» приоритетнее, иначе цель берётся из «Времени приёма»
               // (раньше без явной цели выбор времени не влиял ни на что — «показано ≠ применяется»).
               const _smTarget = effectiveSpecialMealTarget(specialMealReplaceTarget, specialMealTiming);
@@ -6675,7 +6799,7 @@ export const IndividualPlanProvider: React.FC<{
               manualTargetsLocked: _manualRun,
               // QG52: справедливость приёмов в рецептурном контуре применяется ПОСЛЕ посадки
               // блюд (§8.51) — движку сообщаем, что день дальше пересоберётся из рецептов.
-              recipeAssembly: generationModeRef.current === 'recipes',
+              recipeAssembly: _isProMode && generationModeRef.current === 'recipes',
               // ─── Синхронизация с пери-воркаутом (тумблер + кнопка «Взять из плана») ───
               // Тумблер ВКЛЮЧАЕТ потребление бюджета, но сам бюджет существует только после
               // синка (he_peri_sync пишет кнопка «Взять из плана тренировок»). Поэтому здесь НЕТ
@@ -6715,8 +6839,8 @@ export const IndividualPlanProvider: React.FC<{
               })(),
               // Режим белка «мясо и рыба» (мягкий): обед/ужин предпочитают flesh-белок,
               // завтрак/перекусы остаются яйцами/творогом/сывороткой (MPS-типология).
-              proteinSourceMode,
-              proteinAnchors,
+              proteinSourceMode: _isProMode ? proteinSourceMode : 'balanced',
+              proteinAnchors: _isProMode ? proteinAnchors : undefined,
               // P0-фикс: привязка к тренировке больше НЕ гейтится по plannerMode —
               // тумблер «Привязать к тренировкам» включён → пред-/пост-трен и тайминг
               // работают во ВСЕХ режимах (раньше в simple/minimal peri-окна молча
@@ -6740,7 +6864,7 @@ export const IndividualPlanProvider: React.FC<{
               // применял второй множитель: «+30 %/−30 %» превращались в ×1.456/×0.616.
               // FIX button-audit: привязка к тренировке = рацион вокруг сессии: углеводный
               // тайминг peri (пред/интра/пост) включается и вне легаси-режима 'auto'.
-              carbAutoCycle: (carbPeriodization as any) === 'auto' || !!linkToTraining,
+              carbAutoCycle: _isProMode ? (carbPeriodization as any) === 'auto' || !!linkToTraining : !!linkToTraining,
               // P1-фикс: менструальные avoidIds — мягкий сигнал (приоритет), а не
               // hard-exclusion. Раньше лютеиновая фаза удаляла из ДНЯ белый рис/картофель/
               // хлеб целиком — на bulk-высокоуглеводном дне это выкашивало нужные носители.
@@ -6752,7 +6876,7 @@ export const IndividualPlanProvider: React.FC<{
                 );
                 if (_mp) _mp.priorityIds.forEach((id: string) => s.add(id));
                 _microLedger.preferIds.forEach((id: string) => s.add(id));
-                if (planType === 'mediterranean')
+                if (_isProMode && planType === 'mediterranean')
                   ['salmon', 'mackerel', 'olive_oil', 'tomato', 'cucumber', 'yogurt_greek', 'avocado'].forEach(
                     (id: string) => {
                       if (!excludedIds.has(id) && FOOD_DB.some((f) => f.id === id)) s.add(id);
@@ -6765,7 +6889,7 @@ export const IndividualPlanProvider: React.FC<{
               ),
               // Эпик-хвост (8г): specificity удалён из генерации (legacy no-op, UI нет) — движок использует default
               intolerances,
-              tasteProfile,
+              tasteProfile: _isProMode && !Array.isArray(tasteProfile) ? tasteProfile : undefined,
               categoryPref: { preferred: [], excluded: excludedCategories },
               deprioritizedIds: (() => {
                 const s = getDeprioritizedIds();
@@ -6784,42 +6908,31 @@ export const IndividualPlanProvider: React.FC<{
                 return Object.keys(m).length > 0 ? m : undefined;
               })(),
               // P1-6: стиль HV (real — дефолт, поведение байт-в-байт).
-              hvStyle,
-              specialMealOverride: _specialMealOverrides.length > 0 ? _specialMealOverrides : undefined,
+              hvStyle: _isProMode ? hvStyle : 'real',
+              specialMealOverride: _isProMode && _specialMealOverrides.length > 0 ? _specialMealOverrides : undefined,
               hardRecentIds: new Set(hardWindow.flat()),
-              varietyStrictness,
-              diaryCompensation: _diaryActive
-                ? {
-                    kcalDelta: diaryComp.delta.kcal,
-                    pDelta: diaryComp.delta.p,
-                    fDelta: diaryComp.delta.f,
-                    cDelta: diaryComp.delta.c,
-                    note: diaryComp.note,
-                    severity: diaryComp.severity,
-                  }
-                : undefined,
+              varietyStrictness: _isProMode ? varietyStrictness : 'soft',
+              diaryCompensation:
+                _isProMode && _diaryActive
+                  ? {
+                      kcalDelta: diaryComp.delta.kcal,
+                      pDelta: diaryComp.delta.p,
+                      fDelta: diaryComp.delta.f,
+                      cDelta: diaryComp.delta.c,
+                      note: diaryComp.note,
+                      severity: diaryComp.severity,
+                    }
+                  : undefined,
               // FIX button-audit: в ручном КБЖУ карточка бюджета скрыта с подписью
               // «не применяется», но значение всё равно меняло пул (премиум/элит). Держим нейтраль.
-              budget:
-                kbjuMode === 'manual'
-                  ? 'medium'
-                  : plannerModeRef.current === 'minimal'
-                    ? 'low'
-                    : plannerModeRef.current === 'simple'
-                      ? 'medium'
-                      : budget,
+              budget: kbjuMode === 'manual' ? 'medium' : _isMinimalMode ? 'low' : !_isProMode ? 'medium' : budget,
               isVegetarian:
                 dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
               isCutting: goal === 'cutting' || goal === 'fat_loss',
               dayOffset: offset,
-              cyclePhase: phase as any,
+              cyclePhase: (_isProMode ? phase : 'maintenance') as any,
               randomSalt: planRandomSalt,
-              variety:
-                plannerModeRef.current === 'minimal'
-                  ? 'minimal'
-                  : plannerModeRef.current === 'simple'
-                    ? 'medium'
-                    : variety,
+              variety: _isMinimalMode ? 'minimal' : !_isProMode ? 'medium' : variety,
               // P1-9: «Снять потолок» — 0 = явный «без потолка» в движке; без оверрайда
               // движок использует свой дефолт (байт-в-байт, как раньше). Ручной КБЖУ —
               // цели пользователя: потолок углеводов не применяем (0 = без потолка).
@@ -6831,21 +6944,21 @@ export const IndividualPlanProvider: React.FC<{
               // Хвост-3: floor/MPS-модификаторы стиля питания теперь из ЕДИНОГО источника
               // (planTypeFloorMods в planner-day-targets) — движок сам выводит их из planType.
               // Декоративный planTypeMod (PLAN_TYPES pMult/fMult/cMult) удалён.
-              planType,
-              eveningLowCarb,
-              nightCarbsG: nightCarbs,
-              addMilkToBreakfast,
-              breakfastStyle,
-              breakfastTemplate,
-              labValues: Object.keys(labValuesForPlan).length > 0 ? labValuesForPlan : undefined,
+              planType: _isProMode ? planType : 'classic',
+              eveningLowCarb: _isProMode ? eveningLowCarb : false,
+              nightCarbsG: _isProMode ? nightCarbs : 0,
+              addMilkToBreakfast: _isProMode ? addMilkToBreakfast : false,
+              breakfastStyle: _isProMode ? breakfastStyle : ('auto' as any),
+              breakfastTemplate: _isProMode ? breakfastTemplate : ('auto' as any),
+              labValues: _isProMode && Object.keys(labValuesForPlan).length > 0 ? labValuesForPlan : undefined,
               calciumTargetOverride: _caInfo ? _caInfo.target : undefined,
               // PRO-3 Э6: Na-цель — во ВСЕ фазы препа (не только пик), единый источник (PREP_SODIUM_BASE_MG).
               sodiumTargetOverride: _peakTargets ? _peakTargets.sodiumMg : undefined,
               menstrualPhaseNote: _mp ? _mp.note : undefined,
               carbGiPref: _mp ? _mp.carbGiPref : undefined,
-              quality: plannerModeRef.current === 'pro' ? 'full' : 'basic',
+              quality: _isProMode ? 'full' : 'basic',
               // Этап 4 (БАГ-15/16): инъекции в V2-движок для привязки приёмов к уколам.
-              injections: injections.map((i) => ({
+              injections: (_isProMode ? injections : []).map((i) => ({
                 type: i.type,
                 name: i.name,
                 time: i.time,
@@ -6865,30 +6978,40 @@ export const IndividualPlanProvider: React.FC<{
               morningTrainLoad,
               portableMode: workFood === 'portable',
               // Работа: окно смены для сдвига обеда/ужина (раньше только классика)
-              workStartMin: (() => {
-                try {
-                  const [h, m] = (workStartTime || '09:00').split(':').map(Number);
-                  return h * 60 + m;
-                } catch {
-                  return 9 * 60;
-                }
-              })(),
-              workEndMin: (() => {
-                try {
-                  const [h, m] = (workEndTime || '18:00').split(':').map(Number);
-                  return h * 60 + m;
-                } catch {
-                  return 18 * 60;
-                }
-              })(),
-              isWorkDay: (() => {
-                try {
-                  if (!workScheduleEnabled) return workFood === 'portable';
-                  return isWorkDayForIndex(offset, { enabled: true, scheduleType: workScheduleType, workDays });
-                } catch {
-                  return false;
-                }
-              })(),
+              workStartMin: _isMinimalMode
+                ? 9 * 60
+                : (() => {
+                    try {
+                      const [h, m] = (workStartTime || '09:00').split(':').map(Number);
+                      return h * 60 + m;
+                    } catch {
+                      return 9 * 60;
+                    }
+                  })(),
+              workEndMin: _isMinimalMode
+                ? 18 * 60
+                : (() => {
+                    try {
+                      const [h, m] = (workEndTime || '18:00').split(':').map(Number);
+                      return h * 60 + m;
+                    } catch {
+                      return 18 * 60;
+                    }
+                  })(),
+              isWorkDay: _isMinimalMode
+                ? workFood === 'portable'
+                : (() => {
+                    try {
+                      if (!workScheduleEnabled) return workFood === 'portable';
+                      return isWorkDayForIndex(offset, {
+                        enabled: true,
+                        scheduleType: workScheduleType,
+                        workDays,
+                      });
+                    } catch {
+                      return false;
+                    }
+                  })(),
             };
             // #1 RED-S / Energy Availability: критично для женщин-спортсменок (EA < 30 ккал/кг FFM).
             // FIX B16 (аудит 2026-10): при ОТСУТСТВИИ % жира в EA уходила выдуманная LBM
@@ -6910,7 +7033,7 @@ export const IndividualPlanProvider: React.FC<{
             const _redSNote: string | undefined = _ea.note || undefined;
             const rawV2 = buildDayPlanV2(input);
             // D-28 П3: заметки спец-приёмов по дате (рефид/читмил/фастинг) — в proNotes плана.
-            if (_specialNotes.length > 0 && rawV2 && Array.isArray(rawV2.notes)) {
+            if (_isProMode && _specialNotes.length > 0 && rawV2 && Array.isArray(rawV2.notes)) {
               rawV2.notes = [...rawV2.notes, ..._specialNotes];
             }
             const v2: any = {
@@ -7029,7 +7152,7 @@ export const IndividualPlanProvider: React.FC<{
             }));
             // 🍳 Режим генерации: 'recipes' → основные приёмы (Завтрак/Обед/Ужин) собираются
             // из готовых рецептов, перекусы остаются продуктами. 'products' → классика.
-            const _genRecipes = generationModeRef.current === 'recipes';
+            const _genRecipes = _isProMode && generationModeRef.current === 'recipes';
             // 🍲 Рецепты-подсказки: к каждому приёму подбираем 1-3 подходящих рецепта
             // (Эпик 8: тумблер useRecipesInPlan удалён — подсказки работают всегда;
             // в режиме «по рецептам» основные приёмы пересобираются assembleRecipeDay).
@@ -7216,6 +7339,16 @@ export const IndividualPlanProvider: React.FC<{
                     : undefined,
               });
               meals.splice(0, meals.length, ...(_asm.meals as any[]));
+              // FIX (аудит PLN-28): «по рецептам» включён, но ни одного блюда не
+              // посажено — день фактически продуктовый. Не молчим об этом.
+              if (
+                _genRecipes &&
+                !meals.some(
+                  (m: any) => m?.recipeApplied || m?.recipeAppliedData || m?.recipeApplied2 || m?.recipeAppliedData2,
+                )
+              ) {
+                _recipeFallback = true;
+              }
               // Честность вердикта: ноты продуктового контура («⚠ «Не сошлось» 3.7%»,
               // «✓ Точность рациона … (Б 1%)», «✓ Корректор 19.1% → 18.2%», «LBM-коридор…»)
               // посчитаны ДО посадки блюд. После рецептов день живёт по своим числам
@@ -7451,19 +7584,18 @@ export const IndividualPlanProvider: React.FC<{
               lifeStageNote: _lifeStageNote,
               redSNote: _redSNote,
               energyAvailability: _ea,
-              healthScore:
-                plannerModeRef.current === 'pro'
-                  ? {
-                      score: _healthScore,
-                      status: _healthStatus,
-                      micro: _microAvg,
-                      fiber: _fiberScore,
-                      mps: _mpsScore,
-                      ea: _eaScore,
-                      diversity: _divScore,
-                      conflicts: _conflicts,
-                    }
-                  : null,
+              healthScore: _isProMode
+                ? {
+                    score: _healthScore,
+                    status: _healthStatus,
+                    micro: _microAvg,
+                    fiber: _fiberScore,
+                    mps: _mpsScore,
+                    ea: _eaScore,
+                    diversity: _divScore,
+                    conflicts: _conflicts,
+                  }
+                : null,
             };
           };
 
@@ -7621,6 +7753,11 @@ export const IndividualPlanProvider: React.FC<{
           try {
             setPlanBusy(false);
           } catch {}
+          if (_recipeFallback) {
+            try {
+              (window as any).showToast?.('Подходящих рецептов не нашлось — дни собраны из продуктов', 'warning');
+            } catch {}
+          }
           return true; // Bug-2 fix: Pro успешно — НЕ проваливаемся в классический путь (иначе classic перетирал Pro-план, и юзер всегда видел классический результат).
         } catch (v2Err: any) {
           // v6: classic удалён — фоллбэк больше не классический, а ошибка с подсказкой.

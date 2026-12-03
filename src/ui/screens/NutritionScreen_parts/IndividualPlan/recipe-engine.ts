@@ -484,11 +484,15 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
     score += (recipe.usefulness - 5) * 3; // 8.5 → +10.5, 7.0 → +6
   }
 
-  // 4. Время готовки — не больше лимита
+  // 4. Время готовки — ЖЁСТКИЙ фильтр, как обещает подпись настройки
+  // («рецепт дольше бюджета не предлагается»). Раньше это был только мягкий
+  // штраф: 90-минутный рецепт мог победить при бюджете 15 мин (аудит PLN-29).
   const maxTime = opts.maxPrepTimeMin ?? 60;
-  if (recipe.prepTimeMin <= maxTime) score += 5;
-  else if (recipe.prepTimeMin > maxTime * 1.5) score -= 15;
-  else score -= 5;
+  if (maxTime > 0 && Number(recipe.prepTimeMin) > maxTime) {
+    hardReject = true;
+  } else {
+    score += 5;
+  }
 
   // 5. Навык готовки
   if (opts.cookProfile) {

@@ -162,12 +162,14 @@ export const CARB_PERIODIZATION_OPTIONS: { id: CarbPeriodization; label: string;
   { id: 'wave', label: 'Волна 2+1', icon: '🌊', desc: 'Недельная волна: 2 нед работа + 1 нед поддержание' },
 ];
 
-// ─── v6: Единое разнообразие (variety + varietyStrictness → один) ──
+// ─── v6: разнообразие разделено на ДВА регулятора: ──
+// `varietyLevel` — объём пула (5/10/20 продуктов на категорию);
+// `varietyStrictness` — мягкая/строгая ротация (отдельный контрол, не производная уровня).
 export type VarietyLevel = 'low' | 'medium' | 'high';
 export const VARIETY_LEVELS: { id: VarietyLevel; label: string; icon: string; desc: string; color: string }[] = [
-  { id: 'low', label: 'Базовое', icon: '🎯', desc: '5 продуктов/кат, строго без повторов 1–2 дня', color: '#22c55e' },
+  { id: 'low', label: 'Базовое', icon: '🎯', desc: '5 продуктов/кат, короткое окно повторов', color: '#22c55e' },
   { id: 'medium', label: 'Среднее', icon: '⚖️', desc: '10 продуктов/кат, мягкая ротация', color: '#f59e0b' },
-  { id: 'high', label: 'Максимум', icon: '🎪', desc: '20 продуктов/кат, строгое разнообразие', color: '#8b5cf6' },
+  { id: 'high', label: 'Максимум', icon: '🎪', desc: '20 продуктов/кат, широкий пул', color: '#8b5cf6' },
 ];
 
 // Хвост-3: декоративные pMult/fMult/cMult удалены — floor/MPS-модификаторы стиля питания

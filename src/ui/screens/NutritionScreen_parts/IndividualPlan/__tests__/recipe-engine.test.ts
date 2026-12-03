@@ -36,9 +36,9 @@ describe('recipe-engine', () => {
       });
       const items = decomposeRecipe(r);
       expect(items.length).toBe(3);
-      expect(items.some(i => i.id === 'chicken_breast')).toBe(true);
-      expect(items.some(i => i.id === 'rice_white')).toBe(true);
-      expect(items.some(i => i.id === 'broccoli')).toBe(true);
+      expect(items.some((i) => i.id === 'chicken_breast')).toBe(true);
+      expect(items.some((i) => i.id === 'rice_white')).toBe(true);
+      expect(items.some((i) => i.id === 'broccoli')).toBe(true);
     });
 
     it('НЕ навязывает молоко завтраку, если его нет в порциях/ингредиентах (Aug 28: было искажение декомпозиции)', () => {
@@ -48,7 +48,7 @@ describe('recipe-engine', () => {
         portions: { oats: 80, whey_isolate: 30 },
       });
       const items = decomposeRecipe(r);
-      expect(items.some(i => i.id === 'milk')).toBe(false);
+      expect(items.some((i) => i.id === 'milk')).toBe(false);
     });
 
     it('добавляет молоко, если оно явно заявлено в ингредиентах рецепта', () => {
@@ -59,7 +59,7 @@ describe('recipe-engine', () => {
         ingredients: ['Овсянка 80г', 'Молоко 200мл'],
       });
       const items = decomposeRecipe(r);
-      expect(items.some(i => i.id === 'milk')).toBe(true);
+      expect(items.some((i) => i.id === 'milk')).toBe(true);
     });
 
     it('декомпозиция через парсинг ingredients (fallback)', () => {
@@ -86,7 +86,7 @@ describe('recipe-engine', () => {
         portions: { chicken_breast: 203, rice_white: 77 },
       });
       const items = decomposeRecipe(r);
-      items.forEach(it => {
+      items.forEach((it) => {
         expect(it.amount % 5).toBe(0);
       });
     });
@@ -129,6 +129,15 @@ describe('recipe-engine', () => {
       expect(scoreEasy).toBeGreaterThan(scoreHard);
     });
 
+    it('жёстко отсекает рецепт дольше maxPrepTimeMin (PLN-29)', () => {
+      const long = baseRecipe({ name: 'Долгий', prepTimeMin: 90, difficulty: 'easy' });
+      const quick = baseRecipe({ name: 'Быстрый', prepTimeMin: 10, difficulty: 'easy' });
+      const opts = { ...baseOpts, maxPrepTimeMin: 15 };
+      expect(scoreRecipeForMeal(long, opts)).toBeLessThan(40);
+      expect(pickRecipeForMeal([long], opts)).toBeNull();
+      expect(pickRecipeForMeal([long, quick], opts)?.name).toBe('Быстрый');
+    });
+
     it('штраф за исключённый ингредиент', () => {
       const r = baseRecipe({ ingredientIds: ['chicken_breast', 'rice_white'] });
       const opts = { ...baseOpts, excludedIds: new Set(['chicken_breast']) };
@@ -159,7 +168,12 @@ describe('recipe-engine', () => {
         baseRecipe({ name: 'C', meal: 'lunch', usefulness: 7 }),
       ];
       const best = pickRecipeForMeal(recipes, {
-        mealType: 'lunch', targetKcal: 500, targetProteinG: 40, targetCarbsG: 50, targetFatG: 15, excludedIds: new Set(),
+        mealType: 'lunch',
+        targetKcal: 500,
+        targetProteinG: 40,
+        targetCarbsG: 50,
+        targetFatG: 15,
+        excludedIds: new Set(),
       });
       expect(best?.name).toBe('B');
     });
@@ -167,7 +181,12 @@ describe('recipe-engine', () => {
     it('null если нет подходящих (score < 40)', () => {
       const recipes = [baseRecipe({ meal: 'breakfast', kcal: 2000 })];
       const best = pickRecipeForMeal(recipes, {
-        mealType: 'lunch', targetKcal: 500, targetProteinG: 40, targetCarbsG: 50, targetFatG: 15, excludedIds: new Set(),
+        mealType: 'lunch',
+        targetKcal: 500,
+        targetProteinG: 40,
+        targetCarbsG: 50,
+        targetFatG: 15,
+        excludedIds: new Set(),
       });
       expect(best).toBeNull();
     });
@@ -181,9 +200,18 @@ describe('recipe-engine', () => {
         baseRecipe({ name: 'C', usefulness: 7 }),
         baseRecipe({ name: 'D', usefulness: 6 }),
       ];
-      const picks = pickRecipesForMeal(recipes, {
-        mealType: 'lunch', targetKcal: 500, targetProteinG: 40, targetCarbsG: 50, targetFatG: 15, excludedIds: new Set(),
-      }, 3);
+      const picks = pickRecipesForMeal(
+        recipes,
+        {
+          mealType: 'lunch',
+          targetKcal: 500,
+          targetProteinG: 40,
+          targetCarbsG: 50,
+          targetFatG: 15,
+          excludedIds: new Set(),
+        },
+        3,
+      );
       expect(picks.length).toBe(3);
       expect(picks[0].name).toBe('A');
     });
@@ -263,7 +291,12 @@ describe('recipe-engine', () => {
 
   describe('cookProfileFromSettings', () => {
     it('корректный маппинг', () => {
-      const p = cookProfileFromSettings({ cookingSkill: 'advanced', cookingFrequency: 'weekly', cookTimeMin: 45, batchCooking: true });
+      const p = cookProfileFromSettings({
+        cookingSkill: 'advanced',
+        cookingFrequency: 'weekly',
+        cookTimeMin: 45,
+        batchCooking: true,
+      });
       expect(p.skill).toBe('advanced');
       expect(p.frequency).toBe('weekly');
       expect(p.timePerDayMin).toBe(45);

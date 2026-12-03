@@ -245,6 +245,7 @@ export const IndividualPlanResults: React.FC = () => {
     setMonthPlan,
     selectedWeek,
     setSelectedWeek,
+    cookTimeMin,
     generated,
     setGenerated,
     dayPlan,
@@ -414,6 +415,9 @@ export const IndividualPlanResults: React.FC = () => {
   const [importModalOpen, setImportModalOpen] = useState(false);
   const [importText, setImportText] = useState('');
   const _monthRunningRef = useRef(false); // FIX button-audit: guard двойного клика «План на месяц»
+  // FIX (аудит PLN-22): полная перегенерация месяца стирает ручные правки — просим
+  // подтверждение вторым тапом, а первый клик «План на месяц» просто открывает месяц.
+  const [monthRegenArmed, setMonthRegenArmed] = useState(false);
   const [calcTab, setCalcTab] = useState<'day' | 'week'>('day');
   const [calcSelections, setCalcSelections] = useState<Set<string>>(new Set());
   const [calcResults, setCalcResults] = useState<
@@ -828,9 +832,21 @@ export const IndividualPlanResults: React.FC = () => {
   // Раньше 5×setTimeout (120мс) расово перекрывали weekPlan — построенные недели терялись.
   // P1-fix: увеличен yield до 100мс (было 50мс) + skipUndo=true для генерации недели
   // (раньше 5×saveUndo заполняли undoStack cap=5, уничтожая историю отмен пользователя).
+  const _hasMonthPlan =
+    Array.isArray(monthPlan) && monthPlan.some((w: any) => Array.isArray(w?.days) && w.days.length > 0);
   const runMonthPlan = async () => {
     // FIX button-audit: защита от двойного клика (два конкурирующих цикла генерации)
     if (_monthRunningRef.current) return;
+    // FIX (аудит PLN-22): не стираем собранный месяц с правками без подтверждения.
+    if (_hasMonthPlan && !monthRegenArmed) {
+      setMonthRegenArmed(true);
+      (window as any).showToast?.(
+        'Месяц уже собран: правки будут перезаписаны. Нажмите «Перегенерировать месяц» ещё раз.',
+        'warning',
+      );
+      return;
+    }
+    setMonthRegenArmed(false);
     _monthRunningRef.current = true;
     const failed: number[] = [];
     try {
@@ -870,6 +886,19 @@ export const IndividualPlanResults: React.FC = () => {
       _monthRunningRef.current = false;
     }
   };
+  // FIX (аудит PLN-22): первый клик «План на месяц» не перегенерирует готовый
+  // месяц — открывает его и грузит неделю 0; пустой месяц собирается как раньше.
+  const openMonthPlan = () => {
+    if (_hasMonthPlan) {
+      setMonthPlanMode(true);
+      switchPlanDays(7);
+      setSelectedWeek(0);
+      loadMonthWeekIntoPlan(0);
+      setMonthRegenArmed(false);
+      return;
+    }
+    void runMonthPlan();
+  };
 
   const _pickerMealType = recipePickerMeal
     ? recipePickerMeal.label === 'Завтрак'
@@ -893,6 +922,7 @@ export const IndividualPlanResults: React.FC = () => {
       .filter((id) => id.startsWith('__recipe__') || id.startsWith('__user_recipe__'))
       .map((id) => id.replace(/^__recipe__/, '').replace(/^__user_recipe__/, '')),
   );
+  const _pickerMaxPrep = Number(cookTimeMin) > 0 ? Number(cookTimeMin) : 0;
   const _pickerRecipes = _pickerMealType
     ? filterRecipesByHardRestrictions(getRecipesByMeal(_pickerMealType), {
         excludedIds: _pickerExcludedIds,
@@ -901,6 +931,9 @@ export const IndividualPlanResults: React.FC = () => {
         categoryPref: { preferred: [], excluded: excludedCategories || [] },
         isVegetarian: (dietPrefs || []).includes('vegetarian'),
       })
+        // FIX (PLN-29, ревью): ручной выбор рецепта тоже не предлагает блюда
+        // дольше бюджета «Время готовки» (подпись обещает жёсткий фильтр).
+        .filter((r) => !_pickerMaxPrep || Number(r.prepTimeMin) <= _pickerMaxPrep)
     : [];
   // FIX button-audit (BUG D): модалка рецепта читала только dayPlan и в 3/7-дневном
   // виде вычисляла «уже стоит рецепт» по чужому дню. dayIdx — по конвенции контекста
@@ -1683,7 +1716,7 @@ export const IndividualPlanResults: React.FC = () => {
             {/* --- Month block --- */}
             <div style={{ marginBottom: 6 }}>
               <button
-                onClick={runMonthPlan}
+                onClick={openMonthPlan}
                 style={{
                   padding: '11px',
                   borderRadius: 10,
@@ -1706,6 +1739,7 @@ export const IndividualPlanResults: React.FC = () => {
                 onClick={() => {
                   if (monthPlanMode) {
                     setMonthPlanMode(false);
+                    setMonthRegenArmed(false);
                     switchPlanDays(7);
                   } else {
                     setMonthPlanMode(true);

@@ -10,14 +10,17 @@ import { IndividualPlan } from '../index';
 const seedBase = () => {
   try {
     localStorage.setItem('he_planner_mode', 'pro');
-    localStorage.setItem('he_profile_v2', JSON.stringify({
-      settings: {
-        personal: { weight: 85, height: 180, age: 30, sex: 'male', bodyFat: 18 },
-        training: { primaryGoal: 'mass' },
-        pharma: { phase: 'course' },
-        nutrition: {},
-      },
-    }));
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        settings: {
+          personal: { weight: 85, height: 180, age: 30, sex: 'male', bodyFat: 18 },
+          training: { primaryGoal: 'mass' },
+          pharma: { phase: 'course' },
+          nutrition: {},
+        },
+      }),
+    );
   } catch {}
 };
 const boot = () => {
@@ -67,12 +70,14 @@ const choosePopupSelect = (labelRe: RegExp, optionRe: RegExp): string => {
   const opt = Array.from(document.querySelectorAll('button')).find((b) => optionRe.test(b.textContent || ''));
   if (!opt) throw new Error(`option not found: ${optionRe}`);
   fireEvent.click(opt);
-  return (btns(labelRe)[0]?.textContent || '');
+  return btns(labelRe)[0]?.textContent || '';
 };
 
 describe('Кнопки настроек: клик → состояние (батч 2: цели и привязка)', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch {}
+    try {
+      localStorage.clear();
+    } catch {}
     cleanup();
     seedBase();
   });
@@ -130,7 +135,8 @@ describe('Кнопки настроек: клик → состояние (бат
     boot();
     clickToggleByLabel(/Привязать рацион к тренировке/);
     // если уже было включено — выключили; включаем гарантированно
-    if (document.querySelectorAll('input[type="time"]').length === 0) clickToggleByLabel(/Привязать рацион к тренировке/);
+    if (document.querySelectorAll('input[type="time"]').length === 0)
+      clickToggleByLabel(/Привязать рацион к тренировке/);
     clickBtn(/Через день/);
     expect(document.body.textContent || '').toMatch(/Через день/);
   });
@@ -138,10 +144,13 @@ describe('Кнопки настроек: клик → состояние (бат
   it('тренировочные дни: клик по дню меняет счётчик', () => {
     boot();
     clickToggleByLabel(/Привязать рацион к тренировке/);
-    if (document.querySelectorAll('input[type="time"]').length === 0) clickToggleByLabel(/Привязать рацион к тренировке/);
+    if (document.querySelectorAll('input[type="time"]').length === 0)
+      clickToggleByLabel(/Привязать рацион к тренировке/);
     clickBtn(/Неделя/);
     const before = (document.body.textContent || '').match(/(\d+) тренировочных (дней|дня)/)?.[1];
-    const circles = Array.from(document.querySelectorAll('button')).filter((b) => ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].includes((b.textContent || '').trim()));
+    const circles = Array.from(document.querySelectorAll('button')).filter((b) =>
+      ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].includes((b.textContent || '').trim()),
+    );
     expect(circles.length).toBeGreaterThan(0);
     fireEvent.click(circles[0]);
     const after = (document.body.textContent || '').match(/(\d+) тренировочных (дней|дня)/)?.[1];
@@ -203,10 +212,50 @@ describe('Кнопки настроек: клик → состояние (бат
     fireEvent.click(card[0]);
     const num = document.querySelector('input[type="number"]') as HTMLInputElement | null;
     fireEvent.change(num!, { target: { value: '90' } });
-    fireEvent.click(Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').trim() === 'OK')!);
+    fireEvent.click(
+      Array.from(document.querySelectorAll('button')).find((b) => (b.textContent || '').trim() === 'OK')!,
+    );
     clickBtn(/Сохранить в профиль/);
     const prof = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
     expect(prof.settings.personal.weight).toBe(90);
+  });
+
+  it('saveToProfile: planner-настройки читаются и пишутся (PLN-24)', () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        settings: {
+          personal: { weight: 85, height: 180, age: 30, sex: 'male', bodyFat: 18 },
+          training: { primaryGoal: 'mass' },
+          pharma: { phase: 'course' },
+          nutrition: {},
+          planner: {
+            budget: 'max',
+            planType: 'vegetarian',
+            cookTimeMin: 25,
+            varietyLevel: 'low',
+            carbPeriodization: 'carb_cycle',
+            workScheduleEnabled: true,
+            workStartTime: '08:00',
+            workEndTime: '17:00',
+          },
+        },
+      }),
+    );
+    boot();
+    clickBtn(/Автозаполнение из профиля/);
+    clickBtn(/Сохранить в профиль/);
+    const prof = JSON.parse(localStorage.getItem('he_profile_v2') || '{}');
+    expect(prof.settings.planner).toMatchObject({
+      budget: 'max',
+      planType: 'vegetarian',
+      cookTimeMin: 25,
+      varietyLevel: 'low',
+      carbPeriodization: 'carb_cycle',
+      workScheduleEnabled: true,
+      workStartTime: '08:00',
+      workEndTime: '17:00',
+    });
   });
 
   it('v2Phase: Мост пишет he_planner_v2_phase', () => {
@@ -219,18 +268,23 @@ describe('Кнопки настроек: клик → состояние (бат
     // Баг: s.nutrition.foodIntolerances.map падал, если поле — объект, а не
     // массив; catch глотал ошибку после частичного применения. Фикс — гард.
     try {
-      localStorage.setItem('he_profile_v2', JSON.stringify({
-        settings: {
-          personal: { weight: 85, height: 180, age: 30, sex: 'male', bodyFat: 18 },
-          training: { primaryGoal: 'mass' },
-          pharma: { phase: 'course' },
-          nutrition: { foodIntolerances: { lactose: true } as any },
-        },
-      }));
+      localStorage.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: {
+            personal: { weight: 85, height: 180, age: 30, sex: 'male', bodyFat: 18 },
+            training: { primaryGoal: 'mass' },
+            pharma: { phase: 'course' },
+            nutrition: { foodIntolerances: { lactose: true } as any },
+          },
+        }),
+      );
     } catch {}
     const errs: any[][] = [];
     const orig = console.error;
-    console.error = (...a: any[]) => { errs.push(a); };
+    console.error = (...a: any[]) => {
+      errs.push(a);
+    };
     try {
       boot();
       clickBtn(/Автозаполнение из профиля/);

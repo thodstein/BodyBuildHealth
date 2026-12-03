@@ -1168,6 +1168,10 @@ export const IndividualPlanSettings: React.FC = () => {
           </button>
         </GlassCard>
         <GlassCard title="Режим планировщика" icon="🧬" color="#60a5fa">
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)', marginBottom: 8, lineHeight: 1.5 }}>
+            В простом/минимальном режиме скрытые Pro-настройки (фаза, анализы, периодизация, спецприёмы) не применяются
+            к генерации. Значения сохраняются и вернутся в Pro.
+          </div>
           <button
             onClick={() => setPlannerMode('simple')}
             style={{
@@ -1208,6 +1212,23 @@ export const IndividualPlanSettings: React.FC = () => {
 
   return (
     <>
+      {plannerMode !== 'pro' && (
+        <div
+          data-planner-mode-note="1"
+          style={{
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(96,165,250,0.08)',
+            border: '1px solid rgba(96,165,250,0.2)',
+            color: 'rgba(255,255,255,0.8)',
+            fontSize: 9,
+            lineHeight: 1.5,
+          }}
+        >
+          Простой режим: скрытые Pro-настройки (фаза, анализы, периодизация, спецприёмы) не применяются к генерации.
+          Значения сохраняются и вернутся при переключении в Pro.
+        </div>
+      )}
       {/* Кнопки синхронизации с Профилем (Aug 5 2026) */}
       <GlassCard title="🔄 Синхронизация с Профилем" icon="🔄" color="#3b82f6">
         <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.7)', marginBottom: 8, lineHeight: 1.5 }}>
@@ -5555,6 +5576,9 @@ export const IndividualPlanSettings: React.FC = () => {
                         'spinach',
                         'cucumber',
                       ];
+                      // FIX (аудит PLN-26): пресет задаёт цель явно — авто-эффект
+                      // не должен возвращать её к autoGoal.
+                      setGoalUserSet(true);
                       setGoal('cutting');
                       setBudget('medium');
                       setVarietyLevel('high');
@@ -5578,6 +5602,7 @@ export const IndividualPlanSettings: React.FC = () => {
                         'banana',
                         'nuts_almonds',
                       ];
+                      setGoalUserSet(true);
                       setGoal('mass');
                       setBudget('medium');
                       setVarietyLevel('high');
@@ -5601,6 +5626,7 @@ export const IndividualPlanSettings: React.FC = () => {
                         'avocado',
                         'olive_oil',
                       ];
+                      setGoalUserSet(true);
                       setGoal('recomposition');
                       setBudget('medium');
                       setVarietyLevel('high');
@@ -5626,6 +5652,7 @@ export const IndividualPlanSettings: React.FC = () => {
                         'olive_oil',
                         'yogurt_greek',
                       ];
+                      setGoalUserSet(true);
                       setGoal('maintenance');
                       setBudget('medium');
                       setVarietyLevel('medium');
@@ -5717,6 +5744,8 @@ export const IndividualPlanSettings: React.FC = () => {
                         'olive_oil',
                       ];
                       setPhase('course');
+                      // FIX (аудит PLN-26): цель пресета «Курс» — явный выбор.
+                      setGoalUserSet(true);
                       setGoal('mass');
                       setPreferredFoods(foods);
                       persistPlannerValue('he_preferred_foods', foods);
@@ -5740,6 +5769,7 @@ export const IndividualPlanSettings: React.FC = () => {
                         'kiwi',
                       ];
                       setPhase('pct');
+                      setGoalUserSet(true);
                       setGoal('maintenance');
                       setPreferredFoods(foods);
                       persistPlannerValue('he_preferred_foods', foods);

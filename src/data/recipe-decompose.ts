@@ -37,7 +37,9 @@ export function isSauceCondimentFood(f: { id?: string; name?: string; category?:
   if (/^(ru_|int_|snack_|drink_)/.test(id)) return false;
   if (f.category !== 'other') return false;
   const name = (f.name || '').toLowerCase();
-  return /соус|сальса|майонез|кетчуп|горчиц|терияк|срирач|кочхуджан|васаби|уксус|sauce|salsa|mayo|ketchup|mustard|vinegar|sriracha|wasabi/.test(name);
+  return /соус|сальса|майонез|кетчуп|горчиц|терияк|срирач|кочхуджан|васаби|уксус|sauce|salsa|mayo|ketchup|mustard|vinegar|sriracha|wasabi/.test(
+    name,
+  );
 }
 
 /**
@@ -60,6 +62,90 @@ export const CANNED_SUBSTITUTE: Record<string, string> = {
   veg_bamboo_shoots_canned: 'celery',
 };
 
+/**
+ * DATA-06: текст `ingredients` — не только подпись, но и еда. Строки вида
+ * «Семена чиа 15 г» не попадают в `ingredientIds`, поэтому их макросы выпадали
+ * из декомпозиции. Здесь — только точные, подтверждённые по FOOD_DB синонимы
+ * (после нормализации: lowercase, ё→е, без количества/единицы). Никакого
+ * fuzz/поиска по подстроке: `findFoodByName` из планировщика ошибочно матчит
+ * «яйца» → lamb_testicles, а «тыква» → pumpkin при уже учтённой squash_kabocha.
+ * Каждый ключ — ровно та нормализованная строка, которую пишут рецепты.
+ */
+export const RECIPE_INGREDIENT_ALIASES: Record<string, string> = {
+  'семена чиа': 'chia_seeds',
+  чиа: 'chia_seeds',
+  'цветная капуста': 'cauliflower',
+  манго: 'fruit_mango',
+  руккола: 'arugula',
+  'кокосовая стружка': 'coconut_flakes',
+  тахини: 'tahini',
+  'тахини (кунжутная паста)': 'tahini',
+  чернослив: 'prunes',
+  'болгарский перец': 'pepper',
+  'перец болгарский': 'pepper',
+  'салат айсберг': 'lettuce_iceberg',
+  маслины: 'olives_black',
+  'томатная паста': 'tomato_paste',
+  апельсин: 'orange',
+  'миндальная мука': 'almond_flour',
+  финики: 'dates',
+  сельдерей: 'celery',
+  'оливковое масло': 'olive_oil',
+  'апельсиновый сок': 'orange_juice',
+  голубика: 'fruit_blueberry',
+  черника: 'blueberries',
+};
+
+/**
+ * Семьи id, которые означают один и тот же продукт в разных записях FOOD_DB
+ * (сырой/варёный/новый дубль). Если в `ingredientIds` уже есть любой член
+ * семьи, текстовый алиас не добавляется — иначе двойной учёт:
+ * «Тыква» + squash_kabocha, «Креветки» + seafood_shrimp_tiger,
+ * «Скир» + yogurt_skyr, «Цветная капуста» + veg_cauliflower и т.п.
+ */
+export const INGREDIENT_FAMILIES: Record<string, string> = {
+  pumpkin: 'pumpkin_squash',
+  squash_kabocha: 'pumpkin_squash',
+  cheese_ricotta: 'hard_cheese',
+  cheese_hard: 'hard_cheese',
+  cheese_parmesan: 'hard_cheese',
+  whey_protein: 'whey',
+  whey_isolate: 'whey',
+  oats: 'oats_family',
+  oats_dry: 'oats_family',
+  cod: 'cod_family',
+  white_fish_cod: 'cod_family',
+  cauliflower: 'cauliflower_family',
+  veg_cauliflower: 'cauliflower_family',
+  arugula: 'arugula_family',
+  veg_arugula: 'arugula_family',
+  lettuce_iceberg: 'iceberg_family',
+  veg_lettuce_iceberg: 'iceberg_family',
+  tahini: 'tahini_family',
+  fat_tahini: 'tahini_family',
+  prunes: 'prunes_family',
+  fruit_prune: 'prunes_family',
+  celery: 'celery_family',
+  veg_celery_stalks: 'celery_family',
+  veg_celerysticks: 'celery_family',
+  pepper: 'bell_pepper_family',
+  veg_bell_pepper_red: 'bell_pepper_family',
+  veg_bell_pepper_green: 'bell_pepper_family',
+  veg_bell_pepper_yellow: 'bell_pepper_family',
+  shrimp: 'shrimp_family',
+  seafood_shrimp_tiger: 'shrimp_family',
+  seafood_shrimp_king: 'shrimp_family',
+  seafood_shrimp_salad: 'shrimp_family',
+  skyr: 'skyr_family',
+  yogurt_skyr: 'skyr_family',
+  blueberries: 'blueberry_family',
+  fruit_blueberry: 'blueberry_family',
+  fruit_bilberry: 'blueberry_family',
+  dates: 'dates_family',
+  dates_dried: 'dates_family',
+  fruit_date_medjool: 'dates_family',
+};
+
 export function roleForFood(food: FoodItem): MealItem['role'] {
   const cat = food.category;
   // P0-2 (соусы ≠ белок): категория 'other' у соусов/приправ раньше валилась в
@@ -72,7 +158,12 @@ export function roleForFood(food: FoodItem): MealItem['role'] {
   if (cat === 'fat') return 'fat';
   if (cat === 'veg_fruit') {
     const lid = (food.id || '').toLowerCase();
-    if (['spinach','broccoli','cabbage','kale','cucumber','tomato','pepper','carrot','onion','lettuce'].some(k => lid.includes(k))) return 'veg';
+    if (
+      ['spinach', 'broccoli', 'cabbage', 'kale', 'cucumber', 'tomato', 'pepper', 'carrot', 'onion', 'lettuce'].some(
+        (k) => lid.includes(k),
+      )
+    )
+      return 'veg';
     return 'fruit';
   }
   return 'protein';
@@ -89,10 +180,14 @@ export function makeMealItem(food: FoodItem, grams: number, role: MealItem['role
   // P1-агрегаты: лейцин больше не константа 0. Тот же канон, что в ручных операциях:
   // профиль аминокислот из БД, иначе консервативный фолбэк 75 мг/г белка.
   // Раньше recipe-путь писал 0 → суммы лейцина/дня и MPS-выводы были занижены.
-  const leuPer100 = (food as any).amino_acid_profile_100g?.leucine_mg
-    ?? ((food.micros as any)?.Leucine != null ? (food.micros as any).Leucine : Math.round((food.protein || 0) * 75));
+  const leuPer100 =
+    (food as any).amino_acid_profile_100g?.leucine_mg ??
+    ((food.micros as any)?.Leucine != null ? (food.micros as any).Leucine : Math.round((food.protein || 0) * 75));
   return {
-    id: food.id, name: food.name, amount: cleanGrams, role,
+    id: food.id,
+    name: food.name,
+    amount: cleanGrams,
+    role,
     kcal,
     p,
     f,
@@ -100,6 +195,23 @@ export function makeMealItem(food: FoodItem, grams: number, role: MealItem['role
     fiber: Math.round((food.fiber || 0) * r * 10) / 10,
     leucine_mg: Math.round(leuPer100 * r),
   };
+}
+
+/**
+ * Строка `ingredients` → нормализованное имя и явные граммы.
+ * Берём ТОЛЬКО `N г/гр/мл` (1..500): «шт», «ст.л.», «ч.л.» и безразмерные
+ * строки не дают граммовку — дефолт 100 г запрещён (иначе «оливковое масло»
+ * без количества снова станет 100 г = 884 ккал).
+ */
+function parseResidualIngredient(line: string): { name: string; grams: number } | null {
+  const normalized = (line || '').toLowerCase().replace(/ё/g, 'е').trim().replace(/\s+/g, ' ');
+  if (!normalized) return null;
+  const m = normalized.match(/^(.*?)(?:\s*[—–-]\s*|\s+)(\d+(?:[.,]\d+)?)\s*(г|гр|мл)\.?\s*$/);
+  if (!m) return null;
+  const name = m[1].trim();
+  const grams = Number.parseFloat(m[2].replace(',', '.'));
+  if (!name || !Number.isFinite(grams) || grams < 1 || grams > 500) return null;
+  return { name, grams };
 }
 
 /**
@@ -116,20 +228,51 @@ export function decomposeRecipeRaw(recipe: Recipe): MealItem[] {
     // клался _fid → рецепт с двумя консервами, сходящимися в один свежий аналог, дублировал ингредиент.
     const _fid = isCannedFoodId(fid) ? (CANNED_SUBSTITUTE[fid] ?? fid) : fid;
     if (used.has(_fid)) continue;
-    const food = FOOD_DB.find(f => f.id === _fid);
+    const food = FOOD_DB.find((f) => f.id === _fid);
     if (!food) continue;
     const grams = recipe.portions?.[fid] ?? 100;
     const item = makeMealItem(food, grams, roleForFood(food));
     items.push(item);
     used.add(_fid);
   }
+  // DATA-06: остаточные текстовые ингредиенты, у которых есть явный FOOD_DB-синоним.
+  // Только точный ключ после нормализации и только явные граммы (см. parseResidualIngredient).
+  // Семейство уже учтённого id блокирует добавление, чтобы не удвоить тот же продукт.
+  const usedFamilies = new Set<string>();
+  for (const fid of used) usedFamilies.add(INGREDIENT_FAMILIES[fid] ?? fid);
+  for (const line of recipe.ingredients || []) {
+    const parsed = parseResidualIngredient(line);
+    if (!parsed) continue;
+    const aliasId = RECIPE_INGREDIENT_ALIASES[parsed.name];
+    if (!aliasId) continue;
+    const family = INGREDIENT_FAMILIES[aliasId] ?? aliasId;
+    if (used.has(aliasId) || usedFamilies.has(family)) continue;
+    const food = FOOD_DB.find((f) => f.id === aliasId);
+    if (!food) continue;
+    items.push(makeMealItem(food, parsed.grams, roleForFood(food)));
+    used.add(aliasId);
+    usedFamilies.add(family);
+  }
   // Если порций мало и есть молоко (milk: true в завтраках) — добавим ТОЛЬКО если
   // пользователь явно указал молоко в ингредиентах (раньше 200 мл навязывались каждому
   // завтраку → искажение декомпозиции и КБЖУ).
-  if (items.length > 0 && recipe.meal === 'breakfast' && !used.has('milk')
-    && ((recipe.portions && Object.prototype.hasOwnProperty.call(recipe.portions, 'milk'))
-      || (recipe.ingredients || []).some(i => /молок/i.test(i)))) {
-    const milk = FOOD_DB.find(f => f.id === 'milk');
+  // FIX (DATA-06, ревью): «миндальное молоко» — не повод добавлять коровье.
+  // Если в ids уже есть ЛЮБОЕ молоко (milk/milk_almond/…), тоже не дублируем.
+  const _hasAnyMilkId = [...used].some((id) => /^milk(?:_|$)/.test(id));
+  const _textMentionsCowMilk = (recipe.ingredients || []).some((line) => {
+    const t = String(line || '').toLowerCase();
+    if (!/молок/.test(t)) return false;
+    return !/(миндальн|соев|кокосов|овсян|рисов|кешью|фундук).*молок|молок.*(миндальн|соев|кокосов|овсян|рисов|кешью|фундук)/.test(
+      t,
+    );
+  });
+  if (
+    items.length > 0 &&
+    recipe.meal === 'breakfast' &&
+    !_hasAnyMilkId &&
+    ((recipe.portions && Object.prototype.hasOwnProperty.call(recipe.portions, 'milk')) || _textMentionsCowMilk)
+  ) {
+    const milk = FOOD_DB.find((f) => f.id === 'milk');
     if (milk) items.push(makeMealItem(milk, 200, 'liquid'));
   }
   return items;

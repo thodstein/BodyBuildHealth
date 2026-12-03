@@ -326,7 +326,15 @@ month; архив = скрытие; имя/ккал сохранённого в�
 | PLN-23 | Ошибка генерации больше не обнуляет текущий день/3 дня/неделю и не стирает их из localStorage | `IndividualPlanContext.tsx` |
 | PLN-27 | Подпись воды печатает фактическую базу 35 мл/кг (раньше 40/30 при расчёте 35) | `IndividualPlanResults.tsx` |
 | PLN-31 | Undo восстанавливает флаг `generated` вместе с планом | `IndividualPlanContext.tsx` |
+| PLN-26 | Пресеты «Сушка/Масса/Рекомпозиция/Поддержание/Курс/ПКТ» ставят `goalUserSet` — авто-цель больше не откатывает выбранную цель | `IndividualPlanSettings.tsx` |
+| PLN-28 | Если режим «по рецептам» фактически собрал дни из продуктов, показывается предупреждение, а не тихий откат | `IndividualPlanContext.tsx` |
+| PLN-30 | `planTargets.tdee` заполняется реальным TDEE (fallback `kcal/1.12` только до расчёта); `maintenanceKcal` карточек получает его вместо догадки | `IndividualPlanContext.tsx` |
+| PLN-22 | «План на месяц» при готовом месяце только открывает его; полная перегенерация — вторым тапом («правки будут перезаписаны»); `monthPlan`/режим/неделя входят в undo (пустой месяц тоже), неудачная неделя не откатывает month-запись | `IndividualPlanResults.tsx`, `IndividualPlanContext.tsx` |
+| PLN-24 | «Сохранить в профиль» пишет `settings.planner` (planType/budget/cook/work/special/labs/periodization/variety/breakfast/times), автозаполнение читает обратно; спецприёмы **сливаются** по ключу, а не затирают календарь | `IndividualPlanContext.tsx` |
+| PLN-25 | simple/minimal больше не применяют скрытые Pro-поля: фаза/инъекции/анализы/строгость/HV/вечер/завтрак/вкус/периодизация/спецприёмы/пресет белка/planType; в UI — явная плашка | `IndividualPlanContext.tsx`, `IndividualPlanSettings.tsx` |
+| PLN-29 | `cookTimeMin` — жёсткий фильтр рецептов и в fallback пула, и в ручном выборе; мёртвая связка varietyLevel→strictness убрана, подписи уровней честные | `recipe-engine.ts`, `planner-recipe-mode.ts`, `IndividualPlanResults.tsx`, `IndividualPlanContext.tsx`, `types.ts` |
 | DATA-01 | Сейтан приведён к факту: это сухой vital wheat gluten — 370 ккал / 75.2 Б / 1.9 Ж / 13.8 У / 0.6 клетчатки ([USDA FDC 168147](https://fdc.nal.usda.gov/portal-data/external/168147); Atwater 372 ≈ 370), `foodState: 'dry'`; не 141 ккал при 75 г белка. Эталонный fixture обновлён | `nutrition-database.ts`, `nutrition-usda-top100.fixture.ts` |
+| DATA-06 | Остаточные текстовые ингредиенты: 25 явных алиасов (`семена чиа`, `цветная капуста`, `манго`, `руккола`, `кокос`, `тахини`, `чернослив`, `оливки`, `томатная паста`, `апельсин`, `миндальная мука`, `финики`, `сельдерей`, `оливковое масло`, `голубика`…), только с явными `N г/мл`; семейный гард блокирует двойной учёт (`тыква` vs `squash_kabocha`); «миндальное молоко» больше не добавляет коровье `milk`. Затронуто **53/1017** рецептов (+189 Б / +171 Ж / +400 У в шапках), остаточный долг exact-name — **242 рецепта / 301 пара**, заперт census-тестом. Побочный эффект: matrix protein-over 4.6 % → **9.0 %** (в пределах порога 15 %, quality-guards зелёные) — рецепты пересобрались после sync шапок | `recipe-decompose.ts`, `recipe-ingredient-coverage.test.ts` |
 | DATA-10 | `juice_carrot`: 9000 → **956 µg RAE** ([USDA FDC 170491](https://fdc.nal.usda.gov/portal-data/external/170491) / FNDDS 2709683; 9000 было β-каротином, а не RAE). `squash_kabocha`: VitA **удалён** — в USDA FDC записи kabocha нет, значение «нет данных» вместо догадки (5000 было неподтверждённым, похоже на IU) | `nutrition-database.ts` |
 
 ### Доводка по ревью (найдено после первого прогона)
@@ -344,27 +352,34 @@ month; архив = скрытие; имя/ккал сохранённого в�
 
 - **DATA-08 (клетчатка 2 ккал/г) — не внедрено осознанно.** 4/9/4 — это американский дефолт маркировки (21 CFR 101.9(c)(1)(i)(B): клетчатка входит в total carbohydrate), а 2 ккал/г — правило ЕС (Reg. 1169/2011, Annex XIV). Формула 4Б+9Ж+4У — инвариант движка: на ней держатся сходимость и все коррекции порций. Замер: замена на `4Б+9Ж+4У−2×клетчатка` в `makeItem` и ~90 точках пересчёта оставила матрицу 208/208, но `planner-quality-guards` упал: Ca < 70 % на 4 днях (S1/6/тр 64 %, S1/6/отд 57 %, S2/5/отд 60 %, M2/4/отд 49 %) и 4 дня с переносом. Изменение откатано (файл бит-в-бит равен HEAD). Остаточное завышение — только на экстремальных клетчаточных днях, ≤ ~3.7 % (85 г × 2 ккал).
 - **DATA-06 (ингредиенты в тексте вне декомпозиции) — замерено, автоматический merge небезопасен.** 255 из 1017 рецептов имеют строку, которая матчится в FOOD_DB по id, отсутствующему в `ingredientIds`. Но во многих случаях это синоним уже учтённого продукта («Тыква» → `pumpkin` при уже добавленной `squash_kabocha`), поэтому наивное добавление даёт двойной учёт. Нужна ручная нормализация синонимов, а не автопрогон.
-- **DATA-03 (полы белка в граммах продукта)** — без изменений: переинтерпретация в граммы белка поднимает порции в 3–4 раза и требует отдельной калибровки канона.
+- **DATA-03 (полы белка в граммах продукта) — закрыто как явный unit-контракт, без изменения поведения.** Все `PROTEIN_FLOOR_*` (main/snack/powder/fast-slow/low/hv/extreme/presleep) задокументированы как ГРАММЫ ПРОДУКТА; `RECON_MEAL_PROTEIN_CAP_G`/`MANUAL_GOAL_FLOORS.protein`/`PRESLEEP_PROTEIN_*` — как ГРАММЫ БЕЛКА. Новый `planner-protein-floor-units.test.ts` запирает: floor 75 = 75 г курицы/яйца (белок разный), кап 58 = 58 г белка. Переинтерпретация 1:1 запрещена: она умножает порции в 3–8 раз и ломает matrix/quality (Ca, protein-over).
 
 ### Проверки шестого прохода
 
 | Проверка | Результат |
 | --- | --- |
-| Матрица | **208/208**, 2.9 % / 4.6 % / 64.9 %, клетчатка max 86 г |
+| Матрица | **208/208**, day-dev 2.9 %, protein-over **9.0 %** (было 4.6 % после DATA-06; порог 15 %), main-share 64.9 %, клетчатка max 86 г |
+| Независимый verifier (prescribed vitest) | **8 файлов / 207 тестов**, exit 0 |
+| PLN/DATA волна (matrix + quality + notfood + convergence) | **4/4 файла**, exit 0 |
+| Recipe/data (canon, corrector, recipe-engine, variety, recipe-mode, coverage, enrichment, init) | **8/8 файлов**, exit 0 |
+| Settings (clicks 1–4 + e2e + pro-fixes-ui) | **6/6 файлов**, exit 0 |
+| E2E (ui-smoke месяц + recipe-mode + anchor) | **3/3 файла**, exit 0 |
 | `quality-guards` + `notfood` + `convergence` + `matrix` | **4/4**, exit 0 |
 | `NutritionScreen_parts/diary` + `NutritionScreen_parts/__tests__` | **34 файла**, exit 0 |
 | Все `planner-recipe*` сьюты | **18/18 файлов**, exit 0 |
 | Рецепты/корректор/UI-e2e/day-explain (выборка) | **4/4**, exit 0 |
 | Provider-e2e (recipe-mode/anchor/settings) | **3/3**, exit 0 |
 | Настройки планировщика (clicks 1–4 + audit + button) | **6/6**, exit 0 |
+| PLN-26/28/30 (settings-clicks 1–4, e2e, recipe-mode, smoke, matrix, quality, reports) | **10/10 файлов**, exit 0; тест PLN-26: пресет «Курс» → активна «Массонабор», авто-цель не откатывает |
 | `nutrition-usda-top100` + `usda-foods-integrity` | **2/2**, exit 0 |
 | `widget-bridge` | **83/83**, exit 0 (тест 52b проверяет и КБЖУ чипа; ложное `month.days >= week.days` на границе месяца исправлено) |
 | esbuild-парсинг изменённых TS/TSX | exit 0 |
 | `verify:apk-design` | `[check-apk-markers] OK` |
+| `npm run type-check` | **официальный прогон красный только из-за чужого WIP** (3×TS2345 `src/ui/screens/strength-sport/TaGamxCard.tsx`, 1×TS2345 `src/engines/strength-sport/strength-sport-gamx.engine.ts`; ранее `engines/bb/*`). **Целевой tsc всего проекта без `engines/bb`, `engines/strength-sport`, `ui/screens/strength-sport` — exit 0**; ни одного файла этой волны в ошибках нет |
 
 ### Остаток
 
-- **P1/P2 аудита §3:** PLN-21/22/24/25/26/28/29/30, DATA-03/06/08 — расписаны выше; NUT-09/10 закрыты ещё в §8.
-- **`type-check`** по-прежнему не прогнан: `tsc` падает по памяти (OOM, exit 134) на этой машине; изменённые файлы проверены esbuild, целевыми и регрессионными vitest-сьютами.
+- **P1/P2 аудита §3:** DATA-08 — осознанное решение (4/9/4 = дефолт США), задокументировано выше; DATA-03 закрыт unit-контрактом, DATA-06 — alias-проходом с census-lock, PLN-22/24/25/26/28/29/30 закрыты в этом проходе, NUT-09/10 — ещё в §8.
+- **`type-check`:** официальный `npm run type-check` красный только из-за **чужого незакоммиченного WIP** (`strength-sport/TaGamxCard`, `strength-sport-gamx.engine`; ранее `engines/bb/*`) — набор ошибок плавает между прогонами. Целевой tsc без этих трёх чужих каталогов — **exit 0**, файлов этой волны в ошибках нет. После стабилизации чужой волны нужен повторный официальный прогон.
 - Коммит не делался.
 
