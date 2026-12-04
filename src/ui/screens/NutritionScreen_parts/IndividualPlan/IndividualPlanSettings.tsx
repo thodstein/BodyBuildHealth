@@ -7250,7 +7250,13 @@ export const IndividualPlanSettings: React.FC = () => {
                             step="any"
                             value={m.val}
                             disabled={m.key === 'f' && specialMealFatLocked}
-                            onChange={(e) => m.set(Math.max(0, Math.round(parseFloat(e.target.value) || 0)))}
+                            // FIX (P3): движок режет углеводы pre-sleep до 60 г —
+                            // поле не должно обещать больше.
+                            max={m.key === 'c' && specialMealTiming === 'before_bed' ? 60 : undefined}
+                            onChange={(e) => {
+                              const raw = Math.max(0, Math.round(parseFloat(e.target.value) || 0));
+                              m.set(m.key === 'c' && specialMealTiming === 'before_bed' ? Math.min(60, raw) : raw);
+                            }}
                             style={{
                               width: '100%',
                               padding: '8px 6px',
@@ -7279,8 +7285,8 @@ export const IndividualPlanSettings: React.FC = () => {
                     </div>
                     {specialMealFatLocked && (
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.72)', marginTop: 6, lineHeight: 1.45 }}>
-                        🌙 Перед сном — протокол казеин + Mg + мелатонин: применяются белок и углеводы; жир задаётся
-                        протоколом (10 г семян).
+                        🌙 Перед сном — протокол казеин + Mg + мелатонин: применяются белок и углеводы (≤60 г); жир
+                        задаётся протоколом (10 г семян).
                       </div>
                     )}
                   </div>
