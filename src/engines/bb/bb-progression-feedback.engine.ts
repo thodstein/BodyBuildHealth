@@ -84,7 +84,8 @@ export interface ExerciseFeedback {
 function normName(s: string): string {
   return (s || '')
     .toLowerCase()
-    .replace(/[^a-zа-яё0-9 ]/gi, '')
+    .replace(/ё/g, 'е')
+    .replace(/[^a-zа-я0-9 ]/gi, '')
     .replace(/\s+/g, ' ')
     .trim();
 }
@@ -101,7 +102,7 @@ const e1rm = epley1RM;
 /** Топ-сет сессии упражнения: сет с НАИВЫСШИМ e1RM (Epley), а не просто максимальным весом.
  *  B6: ранее выбирался максимальный weightKg → 80кг×5 (e1RM=88) проигрывал 82кг×1 (e1RM=82).
  *  Теперь: 80кг×5 (e1RM=88) выигрывает, т.к. e1RM — истинная метрика интенсивности. */
-function topSetOf(ex: WorkoutExercise): { weight: number; reps: number; rir: number } | null {
+function topSetOf(ex: WorkoutExercise): { weight: number; reps: number; rir: number; rirMissing?: boolean } | null {
   if (!ex.sets || ex.sets.length === 0) return null;
   let best = ex.sets[0];
   let bestE1rm = e1rm(best.weightKg, best.reps);
@@ -109,7 +110,9 @@ function topSetOf(ex: WorkoutExercise): { weight: number; reps: number; rir: num
     const sE1rm = e1rm(s.weightKg, s.reps);
     if (sE1rm > bestE1rm) { best = s; bestE1rm = sE1rm; }
   }
-  return { weight: best.weightKg, reps: best.reps, rir: best.rir };
+  const rawRir = Number((best as any).rir);
+  const rirMissing = (best as any).rirMissing === true || !Number.isFinite(rawRir);
+  return { weight: best.weightKg, reps: best.reps, rir: rirMissing ? 2 : Math.max(0, Math.min(6, rawRir)), rirMissing };
 }
 
 /** Индекс последних результатов по нормализованному имени упражнения.
@@ -166,7 +169,8 @@ export function computePlanFeedback(
   strategy: LoadStrategy = 'double_progression',
   totalWeeks?: number,
 ): ExerciseFeedback[] {
-  const lastWeek = plan.weeks[plan.weeks.length - 1];
+  const workingWeeks = plan.weeks.filter(w => !(w as any).deload && String((w as any).phase || '').toLowerCase() !== 'deload');
+  const lastWeek = workingWeeks[workingWeeks.length - 1] || plan.weeks[plan.weeks.length - 1];
   if (!lastWeek) return [];
   const lastIndex = buildLastResultIndex(sessions);
   const tw = totalWeeks ?? plan.weeks.length;
@@ -174,11 +178,12 @@ export function computePlanFeedback(
 
   for (const sess of lastWeek.sessions) {
     for (const ex of sess.exercises) {
+      if ((ex as any).warmupActivator) continue;
       const key = normName(ex.name || ex.exerciseName || '');
       const last = lastIndex.get(key) || null;
       const plannedReps = ex.repsRange?.[0] ?? (ex.workSets?.[0]?.reps ?? 10);
       const plannedWeight = ex.workSets?.[0]?.weight ?? 0;
-      const plannedRir = ex.rir ?? 2;
+      const plannedRir = Number.isFinite(Number(ex.rir)) ? Number(ex.rir) : 2;
       const maxW = workMax[ex.muscle] || plannedWeight || 80;
       const exType = ex.role === 'primary' ? 'compound' : 'isolation';
 
@@ -186,8 +191,8 @@ export function computePlanFeedback(
       let rirDelta: number | null = null;
       let source: 'fact' | 'plan' = 'plan';
       if (last) {
-        // Факт есть: кормим prescribeLoad фактом. RIR-дельта = факт − цель (минус = тяжелее).
-        rirDelta = last.actualRir - plannedRir;
+        // Факт есть: кормим prescribeLoad фактом. RIR-дельта = факт − цель (null если rir не залогирован).
+        rirDelta = last.actualRir != null && !(last as any).rirMissing ? last.actualRir - plannedRir : null;
         // P1-7: передаём plannedRir для success-aware коррекции
         rec = prescribeLoad(strategy, last.topWeight, last.topReps, last.actualRir, maxW, lastWeek.week, tw, 'intensification', exType, ex.role, plannedRir);
         source = 'fact';
@@ -302,6 +307,7 @@ export function applyFeedbackToBuild(
     const newSessions = wk.sessions.map(s => ({
       ...s,
       exercises: s.exercises.map((ex: BBExercise) => {
+        if ((ex as any).warmupActivator) return ex;
         const key = normName(ex.name || ex.exerciseName || '');
         const cur = carryState.get(key);
         if (!cur) return ex; // нет факта — плановые веса
@@ -399,6 +405,7 @@ export function applyDiaryVolumeCorrection(
       sessions: w.sessions.map(s => ({
         ...s,
         exercises: s.exercises.map(ex => {
+          if ((ex as any).warmupActivator) return ex;
           const muscle = String((ex as any).muscle || '');
           const cut = muscleReduction[muscle] || 0;
           const factor = adherenceMult * (1 - cut);
@@ -449,6 +456,7 @@ export function applyRegressedMuscleRelief(
       sessions: w.sessions.map(s => ({
         ...s,
         exercises: s.exercises.map(ex => {
+          if ((ex as any).warmupActivator) return ex;
           const muscle = String((ex as any).muscle || '');
           if (!targets.has(muscle) || (ex as any).warmupActivator) return ex;
           const cur = ex.sets || 0;
@@ -561,46 +569,54 @@ export function autoUpdateWeakPoints(
 ): { weakPoints: string[]; changes: string[]; regressedMuscles: string[] } {
   if (!sessions || sessions.length < 4) return { weakPoints, changes: [], regressedMuscles: [] };
 
-  // Группируем сессии по неделям (по дате), берём e1RM топ-упражнения каждой мышцы
+  // Группируем сессии по дате и ведём отдельные серии по КАЖДОМУ упражнению мышцы,
+  // чтобы сравнение шло внутри одного движения (а не жим ногами → разгибания).
   const sorted = [...sessions].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-  const muscleE1rmByWeek: Record<string, number[]> = {}; // muscle → [e1rm week1, week2, ...]
+  const muscleExSeries: Record<string, Record<string, number[]>> = {};
 
   for (const s of sorted) {
     for (const ex of s.exercises || []) {
       const muscle = trueMuscleOf({ name: ex.exerciseName, group: ex.muscleGroup }) || ex.muscleGroup || '';
       if (!muscle) continue;
+      const exKey = normName(ex.exerciseName || '');
+      if (!exKey) continue;
       const top = topSetOf(ex);
       if (!top || top.weight <= 0) continue;
       const e1 = e1rm(top.weight, top.reps);
       if (e1 <= 0) continue;
-      if (!muscleE1rmByWeek[muscle]) muscleE1rmByWeek[muscle] = [];
-      muscleE1rmByWeek[muscle].push(e1);
+      if (!muscleExSeries[muscle]) muscleExSeries[muscle] = {};
+      if (!muscleExSeries[muscle][exKey]) muscleExSeries[muscle][exKey] = [];
+      muscleExSeries[muscle][exKey].push(e1);
     }
   }
 
+  const pickBestMuscleSeries = (muscle: string): number[] | null => {
+    const byEx = muscleExSeries[muscle];
+    if (!byEx) return null;
+    const candidates = Object.values(byEx).filter(arr => arr.length >= 4);
+    if (!candidates.length) return null;
+    candidates.sort((a, b) => b.length - a.length);
+    return candidates[0];
+  };
+
   const changes: string[] = [];
   const updated = [...weakPoints];
-  // Аудит 2026-10: мышцы с падением e1RM — отдельный канал (объём ВНИЗ),
-  // а не «слабые» (объём ВВЕРХ). Наклон/отставание остаётся слабостью.
   const regressed: string[] = [];
 
-  // Для каждой weak группы: проверяем тренд
   for (const wp of weakPoints) {
-    const series = muscleE1rmByWeek[wp];
-    if (!series || series.length < 4) continue; // недостаточно данных
+    const series = pickBestMuscleSeries(wp);
+    if (!series || series.length < 4) continue;
     const first = series[0];
     const last = series[series.length - 1];
     if (first <= 0) continue;
     const growthPct = ((last - first) / first) * 100;
     if (growthPct >= 10) {
-      // Достигнуто — убрать из weakPoints
       const idx = updated.indexOf(wp);
       if (idx >= 0) {
         updated.splice(idx, 1);
         changes.push(`✅ ${wp}: e1RM вырос на ${growthPct.toFixed(1)}% за ${series.length} нед — убрана из слабых групп (цель достигнута).`);
       }
     } else if (growthPct <= -5) {
-      // Регресс уже помеченной слабой группы — тоже в канал разгрузки.
       if (!regressed.includes(wp)) {
         regressed.push(wp);
         changes.push(`🔻 ${wp}: e1RM упал на ${Math.abs(growthPct).toFixed(1)}% за ${series.length} нед — мышца разгружается (объём −25%, RIR +1), накопление усталости.`);
@@ -608,20 +624,16 @@ export function autoUpdateWeakPoints(
     }
   }
 
-  // Для НЕ-слабых групп: проверяем падение
-  const allMuscles = Object.keys(muscleE1rmByWeek);
+  const allMuscles = Object.keys(muscleExSeries);
   for (const m of allMuscles) {
-    if (updated.includes(m)) continue; // уже слабая
-    const series = muscleE1rmByWeek[m];
+    if (updated.includes(m)) continue;
+    const series = pickBestMuscleSeries(m);
     if (!series || series.length < 4) continue;
     const first = series[0];
     const last = series[series.length - 1];
     if (first <= 0) continue;
     const declinePct = ((first - last) / first) * 100;
     if (declinePct >= 5) {
-      // Было: `updated.push(m)` — регрессирующая мышца получала МАКСИМАЛЬНЫЙ
-      // объём как «слабая». Профессиональный ответ — обратный: снять нагрузку,
-      // дать восстановиться. В слабые группы такая мышца НЕ попадает.
       if (!regressed.includes(m)) {
         regressed.push(m);
         changes.push(`🔻 ${m}: e1RM упал на ${declinePct.toFixed(1)}% за ${series.length} нед — разгрузка мышцы (объём −25%, RIR +1) вместо добавления объёма.`);
@@ -720,6 +732,7 @@ export function autoReplaceOnPlateau(
     sessions: wk.sessions.map(s => ({
       ...s,
       exercises: s.exercises.map((ex: BBExercise) => {
+        if ((ex as any).warmupActivator) return ex;
         const key = normName(ex.name || ex.exerciseName || '');
         if (!plateauExercises.has(key)) return ex;
         if (ex.role !== 'primary') return ex; // только primary

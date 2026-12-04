@@ -19,12 +19,22 @@ import { useDataLink } from '../../../core/data-link';
 import { printHtmlApk, saveCsvApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { saveNativeJsonBackup, loadNativeJsonBackup } from '../../../core/native-bridge';
 import { EXERCISE_CATALOG, getExerciseById } from '../../../core/exercise-catalog';
+import { isAxialLoadExercise } from '../../../engines/exercise-selector.engine';
+import { isMobilityRestricted } from '../../../engines/bb/bb-mobility.engine';
+import { isPoolAllowed } from '../../../engines/bb/bb-exercise-levels.engine';
+import { normalizeEquipmentIds } from '../../../engines/bb/bb-equipment';
+import { trueMuscleOf } from '../../../engines/movement-pattern';
 import { SubstitutionPopup } from './SubstitutionPopup';
 import { SPLIT_PATTERNS, loadCustomSplitPatterns, type SplitPattern } from '../../../engines/bb/bb-split-patterns';
 import { applySupersetPairsToSession } from '../../../engines/bb/bb-fatigue.engine';
 import { adaptWeekForTravel } from '../../../engines/bb/bb-gym-profiles.engine';
 import { rankBBSplits, splitFitWarnings } from '../../../engines/bb/bb-selector.engine';
-import { applyMacrocycleToBBPlan, sanitizePedDosesForInput, type BBPlan } from '../../../engines/bb/bb-builder.engine';
+import {
+  applyMacrocycleToBBPlan,
+  isBBJunk,
+  sanitizePedDosesForInput,
+  type BBPlan,
+} from '../../../engines/bb/bb-builder.engine';
 import {
   buildBBPlanAsync,
   prewarmBBWorker,
@@ -1008,6 +1018,8 @@ export const BbAutoConstructor: React.FC = () => {
   const [autoRegOn, setAutoRegOn] = useState(false);
   const [isBuilding, setIsBuilding] = useState(false);
   const buildingRef = useRef(false);
+  const buildReqIdRef = useRef(0);
+  const pcBusyRef = useRef(false);
   const [collapsedDays, setCollapsedDays] = useState<Set<number>>(new Set());
   const [collapsedExercises, setCollapsedExercises] = useState<Set<string>>(new Set());
   const [safetyOpen, setSafetyOpen] = useState(true);
@@ -1077,15 +1089,32 @@ export const BbAutoConstructor: React.FC = () => {
   const [selectedProgramId, setSelectedProgramId] = useState<string | null>(null);
   const [bridgeMsg, setBridgeMsg] = useState('');
   const flashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  // C4: flash helper — заменяет alert() для некритичных уведомлений; чистит прошлый таймер.
-  const flash = useCallback((m: string) => {
+  // C4: flash helper — заменяет alert() для некритичных уведомлений; чистит прошлый таймер и при размонтировании.
+  const flash = useCallback((m: string, durationMs = 4000) => {
     setBridgeMsg(m);
     if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
     flashTimerRef.current = setTimeout(() => {
       setBridgeMsg('');
       flashTimerRef.current = null;
-    }, 4000);
+    }, durationMs);
   }, []);
+  const flashAppend = useCallback((updater: (prev: string) => string, durationMs = 5000) => {
+    setBridgeMsg(updater);
+    if (flashTimerRef.current) clearTimeout(flashTimerRef.current);
+    flashTimerRef.current = setTimeout(() => {
+      setBridgeMsg('');
+      flashTimerRef.current = null;
+    }, durationMs);
+  }, []);
+  useEffect(
+    () => () => {
+      if (flashTimerRef.current) {
+        clearTimeout(flashTimerRef.current);
+        flashTimerRef.current = null;
+      }
+    },
+    [],
+  );
   // P1.6: авто-выбор методики порядка по PED-стеку — применяем ТОЛЬКО поверх
   // дефолта (ручной выбор не затираем). Чип ручного применения — в PED-карте.
   useEffect(() => {
@@ -1801,7 +1830,13 @@ export const BbAutoConstructor: React.FC = () => {
         `contest-prep-${prepPlan.showDate}.ics`,
         buildPrepIcs(prepPlan),
         'text/calendar;charset=utf-8',
-      );
+      ).then((res) => {
+        flash(
+          res === 'failed'
+            ? '⚠ Не удалось сохранить .ics календарь'
+            : `📅 Календарь .ics (${shareOutcomeLabel(res).toLowerCase()})`,
+        );
+      });
     } catch (e) {
       flash(`Не удалось создать календарь: ${(e as Error).message}`);
     }
@@ -1815,7 +1850,13 @@ export const BbAutoConstructor: React.FC = () => {
         `contest-prep-${prepPlan.showDate}.json`,
         buildPrepCoachJson(prepPlan, { postShowLog: getPostShowLog(prepPlan.id) }),
         'application/json;charset=utf-8',
-      );
+      ).then((res) => {
+        flash(
+          res === 'failed'
+            ? '⚠ Не удалось экспортировать JSON'
+            : `📥 JSON для тренера (${shareOutcomeLabel(res).toLowerCase()})`,
+        );
+      });
     } catch (e) {
       flash(`Не удалось экспортировать: ${(e as Error).message}`);
     }
@@ -1847,7 +1888,13 @@ export const BbAutoConstructor: React.FC = () => {
         `contest-prep-report-${prepPlan.showDate}.html`,
         buildPrepWeeklyReportHtml(prepPlan, input),
         'text/html;charset=utf-8',
-      );
+      ).then((res) => {
+        flash(
+          res === 'failed'
+            ? '⚠ Не удалось сохранить недельный отчёт'
+            : `📄 Отчёт тренеру (${shareOutcomeLabel(res).toLowerCase()})`,
+        );
+      });
     } catch (e) {
       flash(`Не удалось экспортировать отчёт: ${(e as Error).message}`);
     }
@@ -1857,7 +1904,15 @@ export const BbAutoConstructor: React.FC = () => {
     const input = prepReportInput();
     if (!input) return;
     try {
-      void saveCsvApk(`contest-prep-checkins-${prepPlan.showDate}.csv`, buildPrepCheckinsCsv(input.checkins));
+      void saveCsvApk(`contest-prep-checkins-${prepPlan.showDate}.csv`, buildPrepCheckinsCsv(input.checkins)).then(
+        (res) => {
+          flash(
+            res === 'failed'
+              ? '⚠ Не удалось сохранить CSV чек-инов'
+              : `📥 CSV чек-инов (${shareOutcomeLabel(res).toLowerCase()})`,
+          );
+        },
+      );
     } catch (e) {
       flash(`Не удалось экспортировать CSV: ${(e as Error).message}`);
     }
@@ -2137,7 +2192,6 @@ export const BbAutoConstructor: React.FC = () => {
     window.addEventListener('beforeunload', persist);
     document.addEventListener('visibilitychange', onHidden);
     return () => {
-      persist();
       window.removeEventListener('beforeunload', persist);
       document.removeEventListener('visibilitychange', onHidden);
     };
@@ -2297,9 +2351,10 @@ export const BbAutoConstructor: React.FC = () => {
       const best = Array.from(bbSuggest.deloadType)[0];
       setDeloadType(best as DeloadType);
     }
-    // Авто-применить intensityTechnique
+    // Авто-применить intensityTechnique (не перезаписываем явный sentinel 'auto')
     if (
       !userTouched.current.intensityTech &&
+      (intensityTech as string) !== 'auto' &&
       !bbSuggest.intensityTechnique.has(intensityTech) &&
       bbSuggest.intensityTechnique.size > 0
     ) {
@@ -2435,12 +2490,13 @@ export const BbAutoConstructor: React.FC = () => {
             try {
               localStorage.setItem('he_bb_last_pain', JSON.stringify({ level: lvl, location: loc, soreness010: sore }));
             } catch {}
-            setBridgeMsg((prev: string) =>
-              prev
-                ? `${prev} · боль: ${lvl}`
-                : `🔗 Боль из хаба: ${lvl}${loc ? ` (${loc})` : ''}${sore != null ? ` · крепатура ${sore}/10` : ''}`,
+            flashAppend(
+              (prev: string) =>
+                prev
+                  ? `${prev} · боль: ${lvl}`
+                  : `🔗 Боль из хаба: ${lvl}${loc ? ` (${loc})` : ''}${sore != null ? ` · крепатура ${sore}/10` : ''}`,
+              5000,
             );
-            setTimeout(() => setBridgeMsg(''), 5000);
           }
         }
         // 3.9: гранулярные зоны приоритетны, но канонические/общие группы — честный fallback.
@@ -2456,8 +2512,7 @@ export const BbAutoConstructor: React.FC = () => {
           setSpecBlocks([
             { id: 'spec-block-1', weeks: 5, targets: normalized, tradeoffMode: 'none' as const, donors: [] },
           ]);
-          setBridgeMsg(`🔗 Слабые группы → ББ-авто: ${normalized.join(', ')}`);
-          setTimeout(() => setBridgeMsg(''), 4000);
+          flash(`🔗 Слабые группы → ББ-авто: ${normalized.join(', ')}`, 4000);
         }
         const pref = bbDiag.preferredExerciseIds;
         if (Array.isArray(pref) && pref.length) {
@@ -2469,10 +2524,11 @@ export const BbAutoConstructor: React.FC = () => {
           try {
             localStorage.setItem('he_bb_preferred_exercises', JSON.stringify(clean));
           } catch {}
-          setBridgeMsg((prev: string) =>
-            prev ? `${prev} · упр: ${clean.join(', ')}` : `🔗 Упражнения → ББ-авто: ${clean.join(', ')}`,
+          flashAppend(
+            (prev: string) =>
+              prev ? `${prev} · упр: ${clean.join(', ')}` : `🔗 Упражнения → ББ-авто: ${clean.join(', ')}`,
+            5000,
           );
-          setTimeout(() => setBridgeMsg(''), 5000);
         }
         const swap = bbDiag.exerciseSwap;
         if (swap && swap.oldId && swap.newId) {
@@ -2484,12 +2540,13 @@ export const BbAutoConstructor: React.FC = () => {
             } catch {}
             return next;
           });
-          setBridgeMsg((prev: string) =>
-            prev
-              ? `${prev} · замена ${entry.oldId}→${entry.newId}`
-              : `🔗 Замена → ББ-авто: ${entry.oldId}→${entry.newId}`,
+          flashAppend(
+            (prev: string) =>
+              prev
+                ? `${prev} · замена ${entry.oldId}→${entry.newId}`
+                : `🔗 Замена → ББ-авто: ${entry.oldId}→${entry.newId}`,
+            5000,
           );
-          setTimeout(() => setBridgeMsg(''), 5000);
         }
         // Lab-добивка 7 + п.2: labDelta персистим, показываем и дописываем в rationale
         // уже собранного плана (порядок «сборка→применение» иначе терял Δ; дедуп по строке).
@@ -2500,10 +2557,11 @@ export const BbAutoConstructor: React.FC = () => {
           } catch {}
           if (typeof labDelta.summary === 'string' && labDelta.summary) {
             const deltaLine = `Δ лаб. коррекции: ${labDelta.summary}`;
-            setBridgeMsg((prev: string) =>
-              prev ? `${prev} · Δ ${labDelta.summary}` : `🔗 Δ-коррекция из лаборатории: ${labDelta.summary}`,
+            flashAppend(
+              (prev: string) =>
+                prev ? `${prev} · Δ ${labDelta.summary}` : `🔗 Δ-коррекция из лаборатории: ${labDelta.summary}`,
+              5000,
             );
-            setTimeout(() => setBridgeMsg(''), 5000);
             try {
               setBuiltPlan((prev) => {
                 if (!prev || !Array.isArray((prev as { weeks?: unknown }).weeks)) return prev;
@@ -2530,12 +2588,13 @@ export const BbAutoConstructor: React.FC = () => {
             } catch {}
             return next;
           });
-          setBridgeMsg((prev: string) =>
-            prev
-              ? `${prev} · корр ${labCorr.type}`
-              : `🔗 Коррекция → ББ-авто: ${labCorr.type}${labCorr.targetName ? ` ${labCorr.targetName}` : ''}`,
+          flashAppend(
+            (prev: string) =>
+              prev
+                ? `${prev} · корр ${labCorr.type}`
+                : `🔗 Коррекция → ББ-авто: ${labCorr.type}${labCorr.targetName ? ` ${labCorr.targetName}` : ''}`,
+            5000,
           );
-          setTimeout(() => setBridgeMsg(''), 5000);
         }
         // MAX PRO: спец-блок из диагностики (недели/доноры/dayMap) + причины.
         // Форма свободная (unknown) — валидируем перед применением.
@@ -2558,12 +2617,13 @@ export const BbAutoConstructor: React.FC = () => {
           // если пришёл старый payload на 8+ нед — говорим об усечении честно, а не молчим.
           const truncated = requested > wks;
           const why = Array.isArray(specRaw.rationale) ? specRaw.rationale.slice(0, 1).map(String).join('') : '';
-          setBridgeMsg((prev: string) =>
-            prev
-              ? `${prev} · спец-блок ${wks} нед${truncated ? ` (просили ${requested})` : ''}`
-              : `🔗 Спец-блок → ББ-авто: ${wks} нед${truncated ? ` — конструктор держит 3–6, обрезано с ${requested}` : ''}${why ? ` · ${why}` : ''}`,
+          flashAppend(
+            (prev: string) =>
+              prev
+                ? `${prev} · спец-блок ${wks} нед${truncated ? ` (просили ${requested})` : ''}`
+                : `🔗 Спец-блок → ББ-авто: ${wks} нед${truncated ? ` — конструктор держит 3–6, обрезано с ${requested}` : ''}${why ? ` · ${why}` : ''}`,
+            5000,
           );
-          setTimeout(() => setBridgeMsg(''), 5000);
         }
         // Слабые головки стимула — persist для будущих сборок и смены углов
         const heads = bbDiag.weakHeads;
@@ -2575,10 +2635,11 @@ export const BbAutoConstructor: React.FC = () => {
           try {
             localStorage.setItem('he_bb_last_weak_heads', JSON.stringify(clean));
           } catch {}
-          setBridgeMsg((prev: string) =>
-            prev ? `${prev} · головки ${clean.join(', ')}` : `🔗 Головки → ББ-авто: ${clean.join(', ')}`,
+          flashAppend(
+            (prev: string) =>
+              prev ? `${prev} · головки ${clean.join(', ')}` : `🔗 Головки → ББ-авто: ${clean.join(', ')}`,
+            5000,
           );
-          setTimeout(() => setBridgeMsg(''), 5000);
         }
         // PRO-2: L/R, готовность, флаги, штанга, поза, teen — только сохраняем, сборку не меняем
         const pro2parts: string[] = [];
@@ -2867,10 +2928,11 @@ export const BbAutoConstructor: React.FC = () => {
         if (typeof bbDiag.mmc === 'string' && bbDiag.mmc) diagBits.push('MMC-акцент');
         if (diagBits.length) pro2parts.push(`диагностика: ${diagBits.join(', ')}`);
         if (pro2parts.length) {
-          setBridgeMsg((prev: string) =>
-            prev ? `${prev} · ${pro2parts.join(' · ')}` : `🔗 Диагностика PRO-3: ${pro2parts.join(' · ')}`,
+          flashAppend(
+            (prev: string) =>
+              prev ? `${prev} · ${pro2parts.join(' · ')}` : `🔗 Диагностика PRO-3: ${pro2parts.join(' · ')}`,
+            5000,
           );
-          setTimeout(() => setBridgeMsg(''), 5000);
         }
       } else if (payload.kind === 'pm' && payload.data) {
         const d: any = payload.data;
@@ -2883,12 +2945,12 @@ export const BbAutoConstructor: React.FC = () => {
         if (typeof d.dead === 'number') patch.hamstrings = d.dead;
         if (Object.keys(patch).length) {
           setBbWorkMax((prev) => ({ ...prev, ...patch }));
-          setBridgeMsg(
+          flash(
             `🔗 ПМ → ББ-авто: ${Object.entries(patch)
               .map(([k, v]) => `${k} ${v}кг`)
               .join(', ')}`,
+            4000,
           );
-          setTimeout(() => setBridgeMsg(''), 4000);
         }
       }
     };
@@ -2922,30 +2984,34 @@ export const BbAutoConstructor: React.FC = () => {
 
   // Применение готовой программы из библиотеки (единственный путь: FullProgram → programToBBPlan faithful/adapt).
   // Все программы (FULL_PROGRAM_LIBRARY + WOMENS + CUSTOM_PROGRAMS + cycle-bb-*) идут через один путь.
-  const applyProgramToBb = useCallback((program: FullProgram) => {
-    setBbAdaptMode('faithful');
-    setCustomProgram(program);
-    setPlanMode('programs');
-    setBbSource('program');
-    setSelectedProgramId(program.id);
-    setSelectedCycleId('prog_' + program.id);
-    setBbDays(program.daysPerWeek);
-    setBbWeeks(program.durationWeeks);
-    setBbLevel(program.level === 'beginner' ? 'beginner' : program.level === 'advanced' ? 'advanced' : 'intermediate');
-    const goalMap: Record<string, string> = {
-      hypertrophy: 'mass',
-      strength: 'strength_mass',
-      bodybuilding: 'mass',
-      peaking: 'cut',
-      powerlifting: 'strength_mass',
-      athletic: 'mass',
-      rehab: 'mass',
-    };
-    setBbGoal(goalMap[program.goal] || 'mass');
-    setBridgeMsg(`🔗 Программа загружена: ${program.name} (режим: библиотека, faithful + адаптация)`);
-    setTimeout(() => setBridgeMsg(''), 5000);
-    setStep('params');
-  }, []);
+  const applyProgramToBb = useCallback(
+    (program: FullProgram) => {
+      setBbAdaptMode('faithful');
+      setCustomProgram(program);
+      setPlanMode('programs');
+      setBbSource('program');
+      setSelectedProgramId(program.id);
+      setSelectedCycleId('prog_' + program.id);
+      setBbDays(program.daysPerWeek);
+      setBbWeeks(program.durationWeeks);
+      setBbLevel(
+        program.level === 'beginner' ? 'beginner' : program.level === 'advanced' ? 'advanced' : 'intermediate',
+      );
+      const goalMap: Record<string, string> = {
+        hypertrophy: 'mass',
+        strength: 'strength_mass',
+        bodybuilding: 'mass',
+        peaking: 'cut',
+        powerlifting: 'strength_mass',
+        athletic: 'mass',
+        rehab: 'mass',
+      };
+      setBbGoal(goalMap[program.goal] || 'mass');
+      flash(`🔗 Программа загружена: ${program.name} (режим: библиотека, faithful + адаптация)`, 5000);
+      setStep('params');
+    },
+    [flash],
+  );
 
   const phases = useMemo(() => computePhases(bbWeeks, bbGoal), [bbWeeks, bbGoal]);
 
@@ -3237,7 +3303,7 @@ export const BbAutoConstructor: React.FC = () => {
       if (saved) {
         const parsed = JSON.parse(saved);
         if (parsed.plan && parsed.date) {
-          setBuiltPlan(revalidateEditedPlan(parsed.plan as BBPlan));
+          setBuiltPlan(revalidateEditedPlanRef.current(parsed.plan as BBPlan));
           hasPlan = true;
           planDate = typeof parsed.date === 'string' ? parsed.date : null;
           planWeeks = Array.isArray(parsed.plan.weeks) ? parsed.plan.weeks.length : 0;
@@ -3248,7 +3314,7 @@ export const BbAutoConstructor: React.FC = () => {
           'bb-plan-saved-backup.json',
         ).then((bk) => {
           if (!bk?.plan?.weeks?.length || builtPlanRef.current) return;
-          setBuiltPlan(revalidateEditedPlan(bk.plan));
+          setBuiltPlan(revalidateEditedPlanRef.current(bk.plan));
           if (bk.startDate && /^\d{4}-\d{2}-\d{2}$/.test(bk.startDate)) setStartDateInput(bk.startDate);
           try {
             localStorage.setItem(
@@ -3397,6 +3463,12 @@ export const BbAutoConstructor: React.FC = () => {
   useEffect(() => {
     stepRef.current = step;
   }, [step]);
+  const revalidateEditedPlanRef = useRef<(plan: BBPlan) => BBPlan>((p) => p);
+  const applyAnnualBlockCtxRef = useRef<
+    (
+      ctx: { peakWeek?: boolean; weeks?: number; peakConfig?: Record<string, unknown> | null; ts?: number } | null,
+    ) => boolean
+  >(() => false);
 
   // Сборка плана считается в воркере (see engines/bb/bb-build-async.ts) — греем
   // его при открытии конструктора, чтобы первое «Собрать» не платило за загрузку.
@@ -3425,15 +3497,15 @@ export const BbAutoConstructor: React.FC = () => {
             /* noop */
           }
           if (prevPlan && cur !== prevPlan) {
-            setBridgeMsg(
+            flash(
               '⚠ Диагностика вставила коррекции в сохранённый план; несохранённая сборка в конструкторе не тронута. Сохрани/пересобери — и посмотри план из хранилища.',
+              7000,
             );
-            setTimeout(() => setBridgeMsg(''), 7000);
             return;
           }
         }
         if (parsed.plan) {
-          setBuiltPlan(revalidateEditedPlan(parsed.plan as BBPlan));
+          setBuiltPlan(revalidateEditedPlanRef.current(parsed.plan as BBPlan));
           // Новая структура плана: правки/веса прежней к ней не относятся.
           // Раньше `weightEntries`/`exerciseEdits` (ключи `${week}-${si}-${ei}`)
           // переживали подмену — вес чужого упражнения приклеивался к новому.
@@ -3453,12 +3525,12 @@ export const BbAutoConstructor: React.FC = () => {
           if (shouldFollowExternalPlan(stepRef.current)) {
             setStep('plan');
           } else {
-            setBridgeMsg(
+            flash(
               prefilled
                 ? '🏁 План блока загружен — пик-неделя предзаполнена в «🏁 Contest prep»'
                 : '🔄 План обновлён извне — шаг «4 План» покажет новую версию',
+              6000,
             );
-            setTimeout(() => setBridgeMsg(''), 6000);
           }
         }
       } catch {
@@ -3467,7 +3539,7 @@ export const BbAutoConstructor: React.FC = () => {
     };
     window.addEventListener('he-bb-plan-saved', onExternalPlan);
     return () => window.removeEventListener('he-bb-plan-saved', onExternalPlan);
-  }, []);
+  }, [flash]);
 
   /* ─── Годовой план → ББ-авто: контекст блока (he_bb_plan_saved_ctx) ─── */
 
@@ -3513,9 +3585,13 @@ export const BbAutoConstructor: React.FC = () => {
     flash('🏁 Блок годового плана: пик-неделя предзаполнена в шаге «🏁 Contest prep»');
     return true;
   };
+  applyAnnualBlockCtxRef.current = applyAnnualBlockCtx;
 
   const revalidateEditedPlan = (plan: BBPlan): BBPlan => {
-    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
+    const libCycleMeta =
+      planMode === 'programs' && bbSource === 'cycle' && selectedCycleId
+        ? getCycleById(selectedCycleId)?.meta
+        : undefined;
     const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
     const edited = structuredClone(plan) as BBPlan;
     const out = finalizeBBPlan(edited, {
@@ -3601,6 +3677,7 @@ export const BbAutoConstructor: React.FC = () => {
     });
     return out;
   };
+  revalidateEditedPlanRef.current = revalidateEditedPlan;
 
   // deload/taper/peak/prep — не трогаем глобальными множителями: иначе
   // пользователь одним кликом ломает разгрузку или пиковую неделю.
@@ -3776,11 +3853,13 @@ export const BbAutoConstructor: React.FC = () => {
       return;
     }
     buildingRef.current = true;
+    const buildReqId = ++buildReqIdRef.current;
     setIsBuilding(true);
     await new Promise<void>((resolve) => {
       if (typeof requestAnimationFrame === 'function') requestAnimationFrame(() => setTimeout(resolve, 0));
       else setTimeout(resolve, 0);
     });
+    if (buildReqId !== buildReqIdRef.current) return;
     let plan: BBPlan;
 
     // AutoReg-пейлоад (для buildBBPlan → applyPostPhaseProcessing)
@@ -3798,7 +3877,10 @@ export const BbAutoConstructor: React.FC = () => {
     // Профессиональная библиотека (именные системы): если пользователь не выбрал
     // схему/методику, берём дефолт из meta цикла (GVT/Gironda/FST-7/Mountain Dog) —
     // «показано = применяется». В generic-режиме meta не передаётся → прежнее поведение.
-    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
+    const libCycleMeta =
+      planMode === 'programs' && bbSource === 'cycle' && selectedCycleId
+        ? getCycleById(selectedCycleId)?.meta
+        : undefined;
     const effectiveVolumeScheme = resolveEffectiveVolumeScheme(volumeScheme, trainingVolumeMode, libCycleMeta as any);
     const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
 
@@ -4476,7 +4558,8 @@ export const BbAutoConstructor: React.FC = () => {
         }
       }
 
-      // Новая сборка успешна — сбрасываем старые позиционные правки/веса только теперь.
+      // Новая сборка успешна — сбрасываем старые позиционные правки/веса только теперь (если сборку не отменил reset/новый запрос).
+      if (buildReqId !== buildReqIdRef.current) return;
       setExerciseEdits({});
       setEditsHistory([]);
       setRedosHistory([]);
@@ -4613,8 +4696,10 @@ export const BbAutoConstructor: React.FC = () => {
       flash('Ошибка при генерации плана: ' + (e?.message || String(e)) + '. Проверьте параметры и попробуйте снова.');
       return;
     } finally {
-      buildingRef.current = false;
-      setIsBuilding(false);
+      if (buildReqId === buildReqIdRef.current) {
+        buildingRef.current = false;
+        setIsBuilding(false);
+      }
     }
   };
 
@@ -4657,7 +4742,11 @@ export const BbAutoConstructor: React.FC = () => {
           const tempoChanged = edit.tempo !== undefined && edit.tempo !== baseTempo;
           const restChanged =
             edit.restSeconds != null && Number.isFinite(edit.restSeconds) && Number(edit.restSeconds) !== baseRest;
-          const techChanged = edit.technique != null && edit.technique !== ((e as any).technique || 'none');
+          const currentTech =
+            canonTechniqueId(((e.workSets || [])[(e.workSets?.length || 1) - 1] as any)?.technique) ||
+            canonTechniqueId((e as any).technique) ||
+            'none';
+          const techChanged = edit.technique != null && edit.technique !== currentTech;
           let workSets = (e.workSets || []).map((ws, i) => {
             const next: any = { ...ws };
             // Вес масштабируем от первого сета: дроп-сет/рест-пауза сохраняют
@@ -4770,7 +4859,10 @@ export const BbAutoConstructor: React.FC = () => {
         return { ...s, exercises };
       }),
     }));
-    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
+    const libCycleMeta =
+      planMode === 'programs' && bbSource === 'cycle' && selectedCycleId
+        ? getCycleById(selectedCycleId)?.meta
+        : undefined;
     const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
     const editedPlan: any = { ...plan, weeks, _inlineEditSig: editSig };
     syncBBPlanSetShape(editedPlan);
@@ -4916,12 +5008,12 @@ export const BbAutoConstructor: React.FC = () => {
   };
 
   const handleWeightsPlanChange: React.Dispatch<React.SetStateAction<BBPlan | null>> = (action) => {
-    setBuiltPlan((prev) => {
-      const next = typeof action === 'function' ? (action as (p: BBPlan | null) => BBPlan | null)(prev) : action;
-      const finalNext = next ? revalidateEditedPlan(next) : next;
-      if (finalNext) persistPlanAndRuntime(finalNext);
-      return finalNext;
-    });
+    const next =
+      typeof action === 'function' ? (action as (p: BBPlan | null) => BBPlan | null)(builtPlanRef.current) : action;
+    const finalNext = next ? revalidateEditedPlan(next) : next;
+    builtPlanRef.current = finalNext;
+    setBuiltPlan(finalNext);
+    if (finalNext) persistPlanAndRuntime(finalNext);
     setExerciseEdits({});
     setEditsHistory([]);
     setRedosHistory([]);
@@ -5360,6 +5452,11 @@ export const BbAutoConstructor: React.FC = () => {
     setRedosHistory([]);
     setWeightEntries([]);
     setWeightsApplied(0);
+    setEditMode(null);
+    setSubTarget(null);
+    setExSwapModal(null);
+    setShowCompare(false);
+    setBbWeekSel(1);
     // Другой вариант — прежний contest prep к нему не применён.
     setPrepApplied(false);
     setPrepBasePlan(null);
@@ -5377,11 +5474,12 @@ export const BbAutoConstructor: React.FC = () => {
     if (v.params.volumeGoal) setBbVolGoal(v.params.volumeGoal);
     if (!isMinorProfile && Array.isArray(v.params.peds)) setPeds(v.params.peds as PED[]);
     // Миграция выбора специализации: specBlocks (новый формат) → слабые
-    // точки/фокус (старый формат) → первый блок с целями.
+    // точки/фокус (старый формат) → пустой список.
     const legacyTargets = normalizeSpecializationTargets([
       ...(Array.isArray(v.params.weakPoints) ? v.params.weakPoints : []),
       ...(v.params.focusGroup && v.params.focusGroup !== '' ? [v.params.focusGroup as string] : []),
     ]);
+    let specBlocksApplied = false;
     if (Array.isArray(v.params.specBlocks) && v.params.specBlocks.length > 0) {
       const blocks = v.params.specBlocks
         .filter((b: any) => Array.isArray(b.targets) && b.targets.length > 0)
@@ -5405,21 +5503,29 @@ export const BbAutoConstructor: React.FC = () => {
               ? normalizeSpecializationTargets(b.tradeoff.donorMuscles)
               : [],
         }));
-      if (blocks.length > 0) setSpecBlocks(blocks);
-    } else if (legacyTargets.length > 0) {
-      setSpecBlocks([{ id: 'spec-block-1', weeks: 5, targets: legacyTargets, tradeoffMode: 'none', donors: [] }]);
+      if (blocks.length > 0) {
+        setSpecBlocks(blocks);
+        specBlocksApplied = true;
+      }
+    }
+    if (!specBlocksApplied) {
+      if (legacyTargets.length > 0 && (v.params.specialization !== false || v.params.specialization)) {
+        setSpecBlocks([{ id: 'spec-block-1', weeks: 5, targets: legacyTargets, tradeoffMode: 'none', donors: [] }]);
+      } else {
+        setSpecBlocks([]);
+      }
     }
     if (v.params.loadStrategy) setLoadStrategy(v.params.loadStrategy as LoadStrategy);
     if (v.params.deloadType) setDeloadType(v.params.deloadType as DeloadType);
     if (v.params.intensityTechnique) setIntensityTech(v.params.intensityTechnique as IntensityTechnique);
+    userTouched.current = {
+      volGoal: Boolean(v.params.volumeGoal),
+      loadStrategy: Boolean(v.params.loadStrategy),
+      deloadType: Boolean(v.params.deloadType),
+      intensityTech: Boolean(v.params.intensityTechnique),
+    };
     if (v.params.methodology) setBbMethodology(v.params.methodology as SessionMethodology);
     if (Array.isArray(v.params.equipment)) setBbEquipment(v.params.equipment);
-    if (v.params.specialization != null) {
-      // Миграция: старый флаг специализации без specBlocks → блок 1 с целями.
-      if (v.params.specialization && legacyTargets.length > 0) {
-        setSpecBlocks([{ id: 'spec-block-1', weeks: 5, targets: legacyTargets, tradeoffMode: 'none', donors: [] }]);
-      }
-    }
     if (v.params.pedDoses) setPedDoses({ ...v.params.pedDoses });
     if ((v.params as any).pedPhaseOverride) setPedPhaseOverride((v.params as any).pedPhaseOverride);
     if ((v.params as any).dcMode != null) setDcMode(Boolean((v.params as any).dcMode));
@@ -5559,10 +5665,33 @@ export const BbAutoConstructor: React.FC = () => {
         : Math.round(
             (Number(tpl.weight) || estimatedWeightFor(found, bbWorkMax, Number(target.rir ?? 2))) * loadRatio * 10,
           ) / 10;
+    const oldName = String(target.name || target.exerciseName || '');
+    const oldGroup = (target as any).supersetGroup;
+    const sessRef = w3[weekIdx]?.sessions[si];
+    if (sessRef && (oldGroup != null || (target as any).supersetWith)) {
+      for (const exItem of sessRef.exercises) {
+        if (exItem === target) continue;
+        if (
+          (oldGroup != null && (exItem as any).supersetGroup === oldGroup) ||
+          ((exItem as any).supersetWith && String((exItem as any).supersetWith) === oldName)
+        ) {
+          delete (exItem as any).supersetWith;
+          delete (exItem as any).supersetGroup;
+          delete (exItem as any).supersetSlot;
+        }
+      }
+    }
+    delete (target as any).supersetWith;
+    delete (target as any).supersetGroup;
+    delete (target as any).supersetSlot;
+    delete (target as any).backSubgroup;
+    delete (target as any).movementPattern;
+    delete (target as any).executionProfile;
     target.name = found.name;
     // exerciseName — display-name, как пишет движок (bb-builder:2996).
     target.exerciseName = exerciseKeyOf(found);
     target.muscle = targetMuscle;
+    if ((found as any).movementPattern) (target as any).movementPattern = (found as any).movementPattern;
     (target as any).weight = weight;
     // workSets мог отсутствовать (инъекции лаборатории) → раньше здесь был TypeError.
     target.workSets = makeWorkSets(sets, {
@@ -5621,11 +5750,44 @@ export const BbAutoConstructor: React.FC = () => {
     if (!sess) return;
     const muscle = muscleHint || sess.exercises[sess.exercises.length - 1]?.muscle || 'chest';
     const existingNames = new Set(sess.exercises.map((e) => String(e.name || '').toLowerCase()));
+    const refIso = isoAddDays(planAnchorIso(), Math.max(0, (bbWeekSel - 1) * 7));
+    const exclSet = new Set((bbExclEx || []).map((x) => String(x || '').toLowerCase()));
+    const injExclSet = new Set(
+      injuries
+        .filter((i) => i.exclude !== false && (!i.from || i.from <= refIso) && (!i.to || i.to >= refIso))
+        .map((i) => {
+          const m = String(i.muscle || '').toLowerCase();
+          return m.startsWith('delt_') ? 'shoulders' : m;
+        }),
+    );
+    const eqList = normalizeEquipmentIds(Array.isArray(bbEquipment) ? bbEquipment : []);
+    const avoidAxial = Boolean(avoidAxialLoadUi || prof.avoidAxialLoad);
+    const isSafeToAdd = (c: any): boolean => {
+      if (!c || isBBJunk(c)) return false;
+      if (existingNames.has(String(c.name || '').toLowerCase())) return false;
+      if (bbLevel && !isPoolAllowed(bbLevel, c)) return false;
+      if (exclSet.has(String(c.id || '').toLowerCase()) || exclSet.has(String(c.name || '').toLowerCase()))
+        return false;
+      if (injExclSet.size > 0) {
+        const tm = String(trueMuscleOf(c) || c.group || '').toLowerCase();
+        const normTm = tm.startsWith('delt_') ? 'shoulders' : tm;
+        if (injExclSet.has(tm) || injExclSet.has(normTm)) return false;
+      }
+      if (avoidAxial && isAxialLoadExercise(c)) return false;
+      if (mobilityRestrictions?.length && isMobilityRestricted(c, mobilityRestrictions)) return false;
+      if (eqList.length > 0) {
+        const exEqRaw = Array.isArray(c.equipment) ? c.equipment : [String(c.equipment || '')];
+        const exEq = normalizeEquipmentIds(exEqRaw);
+        if (exEq.length > 0 && !exEq.includes('bodyweight') && !exEq.some((q: string) => eqList.includes(q)))
+          return false;
+      }
+      return true;
+    };
     const candidate =
-      EXERCISE_CATALOG.find((c) => canonicalMuscleOf(c) === muscle && !existingNames.has(c.name.toLowerCase())) ||
-      EXERCISE_CATALOG.find((c) => !existingNames.has(c.name.toLowerCase()));
+      EXERCISE_CATALOG.find((c) => canonicalMuscleOf(c) === muscle && isSafeToAdd(c)) ||
+      EXERCISE_CATALOG.find((c) => isSafeToAdd(c));
     if (!candidate) {
-      flash('⚠ Нет доступных упражнений в каталоге');
+      flash('⚠ Нет безопасных доступных упражнений в каталоге');
       return;
     }
     const wEst = estimatedWeightFor(candidate, bbWorkMax, 2);
@@ -5659,6 +5821,18 @@ export const BbAutoConstructor: React.FC = () => {
       return;
     }
     const removed = sess.exercises.splice(ei, 1)[0];
+    const removedName = String(removed?.name || removed?.exerciseName || '');
+    const removedGroup = (removed as any)?.supersetGroup;
+    for (const exItem of sess.exercises) {
+      if (
+        (removedGroup != null && (exItem as any).supersetGroup === removedGroup) ||
+        ((exItem as any).supersetWith && String((exItem as any).supersetWith) === removedName)
+      ) {
+        delete (exItem as any).supersetWith;
+        delete (exItem as any).supersetGroup;
+        delete (exItem as any).supersetSlot;
+      }
+    }
     setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w3 }));
     setExerciseEdits((prev) => {
       const next = { ...prev };
@@ -5881,23 +6055,45 @@ export const BbAutoConstructor: React.FC = () => {
               (plan as any).mrvMultiplier && (plan as any).mrvMultiplier >= 1.3 ? 2800 : 2500 + trainDays.length * 150,
             );
       const proteinG = pw > 0 ? Math.round(pw * (proteinCoef[bbGoal] || 2.0)) : weeklySets > 0 ? 180 : 160;
+      const nutritionPayload = {
+        kcal,
+        proteinG,
+        trainDays,
+        heavyDays,
+        insulinIU: insIU > 0 ? insIU : undefined,
+        insulinCarbsG,
+        weeklySets,
+        splitId: plan.pattern?.id,
+        weightKg: pw > 0 ? pw : undefined,
+        sex: linked.profile?.settings?.personal?.sex,
+        goal: bbGoal,
+      };
+      try {
+        const trainDaysLabel = trainDays.length
+          ? `Трен-дни: ${trainDays.map((day) => ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'][day - 1] ?? day).join(', ')} — углеводы выше в трен-дни, ниже в отдых.`
+          : '';
+        const text = [
+          '🍽 Питание для ББ-плана:',
+          `Целевой калораж: ~${kcal} ккал/день.`,
+          `Белок: ~${proteinG} г/день.`,
+          weeklySets ? `Недельный объём: ~${ruCount(weeklySets, RU_SETS)}/нед.` : '',
+          trainDaysLabel,
+        ]
+          .filter(Boolean)
+          .join('\n');
+        localStorage.setItem(
+          'he_bb_nutrition_note',
+          JSON.stringify({ ...nutritionPayload, text, updatedAt: new Date().toISOString() }),
+        );
+      } catch {
+        /* ignore */
+      }
       applyToPlanner({
         kind: 'bb_nutrition',
         label: `ББ-план → питание (${trainDays.length} трен-дня, ~${ruCount(weeklySets, RU_SETS)}/нед в среднем)`,
-        data: {
-          kcal,
-          proteinG,
-          trainDays,
-          heavyDays,
-          insulinIU: insIU > 0 ? insIU : undefined,
-          insulinCarbsG,
-          weeklySets,
-          splitId: plan.pattern?.id,
-          weightKg: pw > 0 ? pw : undefined,
-          sex: linked.profile?.settings?.personal?.sex,
-          goal: bbGoal,
-        },
+        data: nutritionPayload,
       });
+      flash(`🍽 Питание передано: ~${kcal} ккал · ${proteinG} г белка · ${trainDays.length} трен-дн`);
     } catch (e) {
       flash('⚠ Ошибка передачи в питание: ' + ((e as Error)?.message || e));
     }
@@ -5910,8 +6106,15 @@ export const BbAutoConstructor: React.FC = () => {
     try {
       const startDate = startDateInput || localIsoDate();
       const ics = buildBBPlanIcs(plan, { startDate });
-      void saveTextFileApk(`bb-plan-${plan.pattern?.id || 'plan'}.ics`, ics, 'text/calendar;charset=utf-8');
-      flash('📅 Календарь .ics сохранён (по неделям/дням от ' + startDate + ')');
+      void saveTextFileApk(`bb-plan-${plan.pattern?.id || 'plan'}.ics`, ics, 'text/calendar;charset=utf-8').then(
+        (res) => {
+          flash(
+            res === 'failed'
+              ? '⚠ Не удалось сохранить календарь .ics'
+              : `📅 Календарь .ics (${shareOutcomeLabel(res).toLowerCase()}) от ${startDate}`,
+          );
+        },
+      );
     } catch {
       flash('⚠ Не удалось сформировать .ics');
     }
@@ -5972,8 +6175,15 @@ export const BbAutoConstructor: React.FC = () => {
         for (const r of recs.slice(0, 10)) lines.push(`  (${r.priority}) ${r.action}`);
       }
       const text = lines.join('\n');
-      void saveTextFileApk(`bb-report-${plan.pattern?.id || 'plan'}.txt`, text, 'text/plain;charset=utf-8');
-      flash('📄 Отчёт сохранён: качество · безопасность · валидатор · рекомендации');
+      void saveTextFileApk(`bb-report-${plan.pattern?.id || 'plan'}.txt`, text, 'text/plain;charset=utf-8').then(
+        (res) => {
+          flash(
+            res === 'failed'
+              ? '⚠ Не удалось сохранить отчёт'
+              : `📄 Отчёт (${shareOutcomeLabel(res).toLowerCase()}): качество · безопасность · валидатор · рекомендации`,
+          );
+        },
+      );
     } catch (e) {
       flash('⚠ Не удалось сформировать отчёт: ' + ((e as Error)?.message || e));
     }
@@ -6048,6 +6258,8 @@ export const BbAutoConstructor: React.FC = () => {
       setPrepApplied(false);
       setPrepBasePlan(null);
       flash(`🔄 ${replanSummary(result)}`);
+    } catch (e) {
+      flash(`⚠ Ошибка пересборки остатка: ${(e as Error)?.message || 'неизвестная ошибка'}`);
     } finally {
       replanningRef.current = false;
     }
@@ -6320,6 +6532,9 @@ export const BbAutoConstructor: React.FC = () => {
   // чистим автосохранение (иначе план воскреснет при ремонтировании) и
   // возвращаемся на первый шаг. Параметры пользователя остаются на месте.
   const resetBuild = () => {
+    ++buildReqIdRef.current;
+    buildingRef.current = false;
+    setIsBuilding(false);
     setResetAsk(false);
     setBuiltPlan(null);
     setPrepApplied(false);
@@ -6337,9 +6552,12 @@ export const BbAutoConstructor: React.FC = () => {
     setShowCompare(false);
     try {
       localStorage.removeItem('he_bb_plan_saved');
+      localStorage.removeItem('he_bb_plan_saved_prev');
+      localStorage.removeItem('he_bb_plan_history');
     } catch {
       /* ignore */
     }
+    void saveNativeJsonBackup('bb-plan-saved-backup.json', { plan: null, date: null });
     setStep('params');
     flash('🔄 Сборка сброшена — начинаем заново');
   };
@@ -6771,6 +6989,11 @@ export const BbAutoConstructor: React.FC = () => {
       }
       autoSyncCourse={autoSyncCourse}
       onToggleAutoSyncCourse={(v) => {
+        if (!v && courseSync.hasActiveCourse) {
+          setPeds(courseSync.peds as PED[]);
+          setPedDoses((prev) => ({ ...prev, ...courseSync.pedDoses }));
+          setCourseIntensity(courseSync.courseIntensity);
+        }
         setAutoSyncCourse(v);
         flash(v ? '💉 Авто-синк активного курса включён' : '✍️ Ручной режим PED (курс не перезаписывает)');
       }}
@@ -6838,6 +7061,7 @@ export const BbAutoConstructor: React.FC = () => {
         onCourse={bbOnCourse}
         trainingVolumeMode={trainingVolumeMode === 'high' ? 'high' : 'standard'}
         setSubTarget={setSubTarget}
+        onOpenExSwap={(si, ei, muscle, currentName) => setExSwapModal({ si, ei, muscle, currentName })}
         handleSendToExecution={handleSendToExecution}
         setWeightEntries={setWeightEntries}
         setWeightsApplied={setWeightsApplied}
@@ -7322,6 +7546,7 @@ export const BbAutoConstructor: React.FC = () => {
       prepVolumeMode,
       prepWaterMode,
       prepWeeks,
+      setPrepWeeks,
       readiness,
       recarb,
       savePrepToProfile,
@@ -7444,7 +7669,10 @@ export const BbAutoConstructor: React.FC = () => {
       : undefined;
 
   const buildPrepCycleCfg = (): PrepCycleConfig => {
-    const libCycleMeta = bbSource === 'cycle' && selectedCycleId ? getCycleById(selectedCycleId)?.meta : undefined;
+    const libCycleMeta =
+      planMode === 'programs' && bbSource === 'cycle' && selectedCycleId
+        ? getCycleById(selectedCycleId)?.meta
+        : undefined;
     const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
     return {
       category: prepCat,
@@ -7485,7 +7713,11 @@ export const BbAutoConstructor: React.FC = () => {
       enhanced: effectivePeds.length > 0,
       pedDoses: effectivePedDoses,
       pedContext: prepPedContext,
-      courseIntensity,
+      courseIntensity: effectiveCourseIntensity,
+      carbLoadStrategy: prepCarbMode,
+      waterStrategy: prepWaterMode,
+      sodiumStrategy: prepSodiumMode,
+      confirmedManipulation: prepConfirmedManip || undefined,
       trainingFocus: bbTrainingFocus,
       bodyweightCapability: (prof as any)?.bodyweightCapability,
       favoriteExercises: bbFavEx,
@@ -7540,6 +7772,8 @@ export const BbAutoConstructor: React.FC = () => {
   };
 
   const handleBuildPrep = async () => {
+    if (pcBusyRef.current) return;
+    pcBusyRef.current = true;
     setPcBusy(true);
     try {
       const pcCfg = buildPrepCycleCfg();
@@ -7583,8 +7817,10 @@ export const BbAutoConstructor: React.FC = () => {
       setPrepStep('result');
     } catch (e) {
       flash(`⚠ ${(e as Error)?.message ?? 'Не удалось собрать prep-цикл'}`);
+    } finally {
+      pcBusyRef.current = false;
+      setPcBusy(false);
     }
-    setPcBusy(false);
   };
 
   // ⚠ Stale-механика: параметры изменились после сборки → результат устарел.
@@ -7652,10 +7888,12 @@ export const BbAutoConstructor: React.FC = () => {
   };
 
   const handleBuildSeason = async () => {
+    if (pcBusyRef.current) return;
     if (prepComps.length < 2) {
       flash('Добавьте минимум 2 старта в параметрах, чтобы собрать сезон');
       return;
     }
+    pcBusyRef.current = true;
     setPcBusy(true);
     try {
       const seasonCfg = buildPrepSeasonCfg();
@@ -7679,8 +7917,10 @@ export const BbAutoConstructor: React.FC = () => {
       flash(`🏁 Сезон: собрано ${ruCount(res.cycles.length, RU_CYCLES)} (по одному на старт)`);
     } catch (e) {
       flash(`⚠ ${(e as Error)?.message ?? 'Не удалось собрать сезон'}`);
+    } finally {
+      pcBusyRef.current = false;
+      setPcBusy(false);
     }
-    setPcBusy(false);
   };
 
   const handleSavePrepCycle = () => {
@@ -7785,6 +8025,7 @@ export const BbAutoConstructor: React.FC = () => {
       excludedExercises={bbExclEx}
       injuredMuscles={injuries
         .filter((i) => {
+          if (i.exclude === false) return false;
           const refIso = isoAddDays(planAnchorIso(), Math.max(0, (bbWeekSel - 1) * 7));
           return (!i.from || i.from <= refIso) && (!i.to || i.to >= refIso);
         })
@@ -7846,6 +8087,12 @@ export const BbAutoConstructor: React.FC = () => {
           </button>
         </div>
       </div>
+      {/* Глобальное уведомление (flash) — видно на ВСЕХ шагах и в Prep-режиме */}
+      {bridgeMsg && (
+        <div role="status" style={PLANNER_FLASH}>
+          {bridgeMsg}
+        </div>
+      )}
       {prepMode ? (
         <>{renderPrepCycleMode()}</>
       ) : (
@@ -7931,12 +8178,6 @@ export const BbAutoConstructor: React.FC = () => {
               </div>
             </div>
           )}
-          {/* Глобальное уведомление (flash) — видно на ВСЕХ шагах, не только в параметрах */}
-          {bridgeMsg && (
-            <div role="status" style={PLANNER_FLASH}>
-              {bridgeMsg}
-            </div>
-          )}
           {step === 'params' && renderParams()}
           {step === 'ped' && renderPedWorkMax()}
           {step === 'split' && renderSplit()}
@@ -8016,182 +8257,178 @@ export const BbAutoConstructor: React.FC = () => {
                 />
               ) : null;
             })()}
-          {/* Модалка ввода имени вместо prompt() — prompt не работает в Telegram Mini App */}
-          {namePrompt && (
-            <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 260,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'rgba(0,0,0,0.85)',
-                padding: 16,
-              }}
-              onClick={() => setNamePrompt(null)}
-            >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                ref={namePromptDialogRef}
-                role="dialog"
-                aria-modal="true"
-                aria-label={namePrompt.title}
-                tabIndex={-1}
-                style={{
-                  width: '100%',
-                  maxWidth: 400,
-                  borderRadius: 16,
-                  background: '#18181b',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  padding: 16,
-                  boxSizing: 'border-box',
-                  boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
-                  outline: 'none',
-                }}
-              >
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a', marginBottom: 10 }}>
-                  {namePrompt.title}
-                </div>
-                <input
-                  autoFocus
-                  value={namePrompt.value}
-                  onChange={(e) => setNamePrompt({ ...namePrompt, value: e.target.value })}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter') confirmName();
-                  }}
-                  style={{
-                    width: '100%',
-                    padding: '10px 12px',
-                    borderRadius: 10,
-                    border: '1px solid rgba(255,255,255,0.12)',
-                    background: 'rgba(0,0,0,0.3)',
-                    color: '#fff',
-                    fontSize: 16,
-                    boxSizing: 'border-box',
-                    marginBottom: 12,
-                  }}
-                />
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    onClick={() => setNamePrompt(null)}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      background: 'transparent',
-                      color: '#fff',
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      minHeight: 44,
-                    }}
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    onClick={confirmName}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: 10,
-                      border: 'none',
-                      cursor: 'pointer',
-                      background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                      color: '#000',
-                      fontWeight: 800,
-                      fontSize: 12,
-                      minHeight: 44,
-                    }}
-                  >
-                    ✓ Сохранить
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-          {/* Модалка подтверждения «Начать заново» */}
-          {resetAsk && (
-            <div
-              style={{
-                position: 'fixed',
-                inset: 0,
-                zIndex: 260,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                background: 'rgba(0,0,0,0.85)',
-                padding: 16,
-              }}
-              onClick={() => setResetAsk(false)}
-            >
-              <div
-                onClick={(e) => e.stopPropagation()}
-                ref={resetAskDialogRef}
-                role="dialog"
-                aria-modal="true"
-                aria-label="Начать заново?"
-                tabIndex={-1}
-                style={{
-                  width: '100%',
-                  maxWidth: 400,
-                  borderRadius: 16,
-                  background: '#18181b',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  padding: 16,
-                  boxSizing: 'border-box',
-                  boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
-                  outline: 'none',
-                }}
-              >
-                <div style={{ fontSize: 14, fontWeight: 800, color: '#fb7185', marginBottom: 8 }}>
-                  🔄 Начать заново?
-                </div>
-                <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 12 }}>
-                  Собранный план, все правки и contest prep будут сброшены. Параметры останутся на месте — можно собрать
-                  план заново с шага 1.
-                </div>
-                <div style={{ display: 'flex', gap: 8 }}>
-                  <button
-                    onClick={() => setResetAsk(false)}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: 10,
-                      border: '1px solid rgba(255,255,255,0.1)',
-                      background: 'transparent',
-                      color: '#fff',
-                      fontWeight: 700,
-                      fontSize: 12,
-                      cursor: 'pointer',
-                      minHeight: 44,
-                    }}
-                  >
-                    Отмена
-                  </button>
-                  <button
-                    onClick={resetBuild}
-                    style={{
-                      flex: 1,
-                      padding: '10px',
-                      borderRadius: 10,
-                      border: 'none',
-                      cursor: 'pointer',
-                      background: 'linear-gradient(135deg,#f43f5e,#e11d48)',
-                      color: '#fff',
-                      fontWeight: 800,
-                      fontSize: 12,
-                      minHeight: 44,
-                    }}
-                  >
-                    🔄 Сбросить
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
         </>
+      )}
+      {/* Модалка ввода имени вместо prompt() — prompt не работает в Telegram Mini App */}
+      {namePrompt && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 260,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,0.85)',
+            padding: 16,
+          }}
+          onClick={() => setNamePrompt(null)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            ref={namePromptDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label={namePrompt.title}
+            tabIndex={-1}
+            style={{
+              width: '100%',
+              maxWidth: 400,
+              borderRadius: 16,
+              background: '#18181b',
+              border: '1px solid rgba(255,255,255,0.12)',
+              padding: 16,
+              boxSizing: 'border-box',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+              outline: 'none',
+            }}
+          >
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#00e68a', marginBottom: 10 }}>{namePrompt.title}</div>
+            <input
+              autoFocus
+              value={namePrompt.value}
+              onChange={(e) => setNamePrompt({ ...namePrompt, value: e.target.value })}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') confirmName();
+              }}
+              style={{
+                width: '100%',
+                padding: '10px 12px',
+                borderRadius: 10,
+                border: '1px solid rgba(255,255,255,0.12)',
+                background: 'rgba(0,0,0,0.3)',
+                color: '#fff',
+                fontSize: 16,
+                boxSizing: 'border-box',
+                marginBottom: 12,
+              }}
+            />
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => setNamePrompt(null)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'transparent',
+                  color: '#fff',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  minHeight: 44,
+                }}
+              >
+                Отмена
+              </button>
+              <button
+                onClick={confirmName}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: 10,
+                  border: 'none',
+                  cursor: 'pointer',
+                  background: 'linear-gradient(135deg,#00e68a,#00c853)',
+                  color: '#000',
+                  fontWeight: 800,
+                  fontSize: 12,
+                  minHeight: 44,
+                }}
+              >
+                ✓ Сохранить
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Модалка подтверждения «Начать заново» */}
+      {resetAsk && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            zIndex: 260,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: 'rgba(0,0,0,0.85)',
+            padding: 16,
+          }}
+          onClick={() => setResetAsk(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            ref={resetAskDialogRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Начать заново?"
+            tabIndex={-1}
+            style={{
+              width: '100%',
+              maxWidth: 400,
+              borderRadius: 16,
+              background: '#18181b',
+              border: '1px solid rgba(255,255,255,0.12)',
+              padding: 16,
+              boxSizing: 'border-box',
+              boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
+              outline: 'none',
+            }}
+          >
+            <div style={{ fontSize: 14, fontWeight: 800, color: '#fb7185', marginBottom: 8 }}>🔄 Начать заново?</div>
+            <div style={{ fontSize: 12, color: '#fff', lineHeight: 1.5, marginBottom: 12 }}>
+              Собранный план, все правки и contest prep будут сброшены. Параметры останутся на месте — можно собрать
+              план заново с шага 1.
+            </div>
+            <div style={{ display: 'flex', gap: 8 }}>
+              <button
+                onClick={() => setResetAsk(false)}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: 10,
+                  border: '1px solid rgba(255,255,255,0.1)',
+                  background: 'transparent',
+                  color: '#fff',
+                  fontWeight: 700,
+                  fontSize: 12,
+                  cursor: 'pointer',
+                  minHeight: 44,
+                }}
+              >
+                Отмена
+              </button>
+              <button
+                onClick={resetBuild}
+                style={{
+                  flex: 1,
+                  padding: '10px',
+                  borderRadius: 10,
+                  border: 'none',
+                  cursor: 'pointer',
+                  background: 'linear-gradient(135deg,#f43f5e,#e11d48)',
+                  color: '#fff',
+                  fontWeight: 800,
+                  fontSize: 12,
+                  minHeight: 44,
+                }}
+              >
+                🔄 Сбросить
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

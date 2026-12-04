@@ -547,8 +547,10 @@ export function capExercisesPerMuscle(exercises: BBExercise[], backCap = 4): BBE
   ranked.sort((a, b) => {
     const ra = (a.ex.role === "primary" ? 0 : 1) - (b.ex.role === "primary" ? 0 : 1);
     if (ra !== 0) return ra;
-    const wa = a.ex.workSets?.[0]?.weight ?? 0;
-    const wb = b.ex.workSets?.[0]?.weight ?? 0;
+    const rawWa = a.ex.workSets?.[0]?.weight;
+    const rawWb = b.ex.workSets?.[0]?.weight;
+    const wa = Number.isFinite(rawWa as number) ? Number(rawWa) : 0;
+    const wb = Number.isFinite(rawWb as number) ? Number(rawWb) : 0;
     if (wb !== wa) return wb - wa;
     return a.i - b.i;
   });

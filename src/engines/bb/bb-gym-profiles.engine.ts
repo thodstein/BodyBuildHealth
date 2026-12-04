@@ -175,11 +175,14 @@ export function adaptWeekForTravel(
   const exclIdsBase = (cloned.inputSnapshot?.excludedExercises || []) as string[];
   const mobBase = (cloned.inputSnapshot?.mobilityRestrictions || []) as string[];
   const snapInjuries = (cloned.inputSnapshot?.injuries || []) as any[];
-  const weekStartDate = cloned.inputSnapshot?.planStartWeek
-    ? new Date(new Date(cloned.inputSnapshot.planStartWeek).getTime() + (weekNumber - 1) * 7 * 86400000)
-        .toISOString()
-        .slice(0, 10)
-    : new Date().toISOString().slice(0, 10);
+  const weekStartDate = (() => {
+    const rawStart = cloned.inputSnapshot?.planStartWeek;
+    const m = rawStart ? /^(\d{4})-(\d{2})-(\d{2})/.exec(String(rawStart)) : null;
+    const d = m
+      ? new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]) + (weekNumber - 1) * 7, 12, 0, 0)
+      : new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  })();
   const synFilters = resolveInjurySyndromeFilters(snapInjuries, weekStartDate, mobBase);
   const injExclMuscles = getExcludedMuscles(snapInjuries, weekStartDate);
   const mob = synFilters.mobilityRestrictions;

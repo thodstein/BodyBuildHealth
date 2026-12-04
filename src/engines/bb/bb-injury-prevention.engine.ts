@@ -41,7 +41,9 @@ const STRESS_THRESHOLDS = {
 
 function getJointStress(exercise: BBExercise): number {
   const catalog = EXERCISE_CATALOG.find(e => e.name === exercise.name || e.id === exercise.exerciseName);
-  if (!catalog) return 5;
+  const rawSets = Number(exercise.sets);
+  const sets = Number.isFinite(rawSets) ? Math.max(0, rawSets) : (Array.isArray(exercise.workSets) ? exercise.workSets.length : 0);
+  if (!catalog) return Math.max(0, sets > 0 ? 5 : 0);
   const stressMap: Record<string, number> = { low: 3, med: 6, high: 10 };
   const base = stressMap[catalog.jointStress || 'med'] || 6;
   const rawRir = exercise.rir ?? 2;
@@ -52,7 +54,7 @@ function getJointStress(exercise: BBExercise): number {
   const rawW = exercise.workSets?.[0]?.weight;
   const weight = Number.isFinite(Number(rawW)) ? Number(rawW) : 0;
   const intensityMultiplier = weight > 0 ? 1 + Math.min(0.5, Math.max(0, (weight - 60) / 200)) : 1;
-  return base * exercise.sets * proximityMultiplier * intensityMultiplier;
+  return base * sets * proximityMultiplier * intensityMultiplier;
 }
 
 function getJointsForMuscle(muscle: string): string[] {

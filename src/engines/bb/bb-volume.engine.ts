@@ -467,10 +467,10 @@ export function buildBBVolumeTarget(input: {
   const emphasis = (input.weakPoint ? 1.2 : 1) * (input.focus ? 1.3 : 1);
   const recovery = Math.max(0.6, Math.min(1.1, input.recoveryMultiplier ?? 1));
   const phase = Math.max(0.4, Math.min(1.1, input.phaseMultiplier ?? 1));
-  const targetSets = Math.max(
+  const targetSets = Math.round(Math.max(
     input.landmarks.mev,
-    Math.min(input.landmarks.mrv * recovery, Math.round((input.rotationSets ?? base) * emphasis * phase)),
-  );
+    Math.min(Math.round(input.landmarks.mrv * recovery), Math.round((input.rotationSets ?? base) * emphasis * phase)),
+  ));
   const maxSetsPerSession = Math.max(2, Math.min(8, Math.ceil(input.landmarks.mrv / frequency)));
   const minSetsPerSession = Math.max(2, Math.min(maxSetsPerSession, Math.ceil(input.landmarks.mev / frequency)));
   const rationale: string[] = [`${goal.toUpperCase()} target: ${targetSets} direct sets`];
@@ -595,7 +595,7 @@ export function exerciseVolumeContributions(exercise: BBExerciseVolumeLike): BBV
   }];
   for (const secondary of indirectMuscleContributions(exercise)) {
     const muscle = normalizeBBMuscle(secondary.muscle);
-    if (!muscle || muscle === direct) continue;
+    if (!muscle || muscle === direct || (direct.startsWith('delt_') && muscle === 'shoulders')) continue;
     result.push({
       muscle,
       directSets: 0,
@@ -668,7 +668,7 @@ export function aggregateFractionalVolume(
       totals[direct] = (totals[direct] || 0) + sets;
       for (const secondary of indirectMuscleContributions(exercise)) {
         const muscle = normalizeBBMuscle(secondary.muscle);
-        if (!muscle || muscle === direct) continue;
+        if (!muscle || muscle === direct || (direct.startsWith('delt_') && muscle === 'shoulders')) continue;
         totals[muscle] = (totals[muscle] || 0) + sets * INDIRECT_FRACTION;
       }
     }
@@ -976,7 +976,8 @@ export function distributeSetsByRole(total: number, count: number, caps: number[
   const out: number[] = [];
   for (let i = 0; i < n; i++) {
     let v = base + (i < rem ? 1 : 0);
-    const cap = Math.max(2, Math.floor(caps[i] ?? 99) || 99);
+    const rawCap = caps[i] != null && Number.isFinite(Number(caps[i])) ? Number(caps[i]) : 99;
+    const cap = Math.max(2, Math.floor(rawCap));
     if (v > cap) { v = cap; }
     out.push(Math.max(2, v));
   }
@@ -985,7 +986,7 @@ export function distributeSetsByRole(total: number, count: number, caps: number[
   let guard = 0;
   while (diff !== 0 && guard++ < 200) {
     const idx = diff > 0
-      ? out.findIndex((v, i) => v < (caps[i] ? Math.max(2, Math.floor(caps[i] ?? 99)) : 99))
+      ? out.findIndex((v, i) => v < (caps[i] != null && Number.isFinite(Number(caps[i])) ? Math.max(2, Math.floor(Number(caps[i]))) : 99))
       : out.findIndex((v) => v > 2);
     if (idx < 0) break;
     if (diff > 0) { out[idx]++; diff--; } else { out[idx]--; diff++; }

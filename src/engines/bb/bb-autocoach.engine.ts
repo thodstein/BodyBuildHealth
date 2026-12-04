@@ -162,8 +162,8 @@ export function prescribeLoad(
 
 /** Округление веса к доступной пластине (микрозагрузка). */
 export function roundToPlate(weight: number, plateStep: number = 2.5): number {
-  if (!Number.isFinite(weight) || weight <= 0) return Math.max(0, Math.round(weight * 10) / 10);
-  const step = plateStep > 0 ? plateStep : 2.5;
+  if (!Number.isFinite(weight) || weight <= 0) return 0;
+  const step = Number.isFinite(plateStep) && plateStep > 0 ? plateStep : 2.5;
   return Math.round((weight + 0.0001) / step) * step;
 }
 
@@ -1161,6 +1161,7 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
       if (ph === 'deload' || (w as any).taper === true || (w as any).taperApplied === true) continue;
       for (const s of w.sessions) {
         for (const e of s.exercises) {
+          if ((e as any).warmupActivator) continue;
           const originalSets = Math.max(1, Number(e.sets) || 1);
           const regulatedSets = Math.max(1, Math.round(originalSets * autoRegResult.volumeMultiplier));
           // Не создавать одиночные сеты из многоподходных упражнений.
@@ -1178,11 +1179,14 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
           e.workSets.forEach((ws, idx) => {
             if (idx === 0) ws.weight = Math.round(ws.weight * autoRegResult.topSetPctMultiplier * 10) / 10;
           });
-          const baseRir = e.rir;
-          e.rir = Math.min(5, baseRir + autoRegResult.rirShift);
+          const baseRir = Number.isFinite(Number(e.rir)) ? Number(e.rir) : 2;
+          e.rir = Math.max(0, Math.min(5, baseRir + autoRegResult.rirShift));
           // RIR живёт и в рабочих подходах, и в комментарии; раньше менялся
           // только e.rir, а workSets/комментарий продолжали обещать старый RIR.
-          for (const ws of e.workSets) ws.rir = Math.min(5, (ws.rir ?? baseRir) + autoRegResult.rirShift);
+          for (const ws of e.workSets) {
+            const wsRir = Number.isFinite(Number(ws.rir)) ? Number(ws.rir) : baseRir;
+            ws.rir = Math.max(0, Math.min(5, wsRir + autoRegResult.rirShift));
+          }
           // RIR-shift — это «оставить больше в запасе», а не «поднять интенсивность».
           // Раньше диапазон повторений урезался (8-12 → 6-10), что противоречило
           // и сдвигу RIR, и readiness-логике; объём/вес уже отрегулированы выше.
@@ -1355,6 +1359,7 @@ export function applyTaperToFinalWeeks(plan: BBPlan, _totalWeeks: number, opts?:
     const newSessions = w.sessions.map(s => ({
       ...s,
       exercises: s.exercises.map(e => {
+        if ((e as any).warmupActivator) return e;
         // Минимум 2 сета — 1 сет = разминка, не рабочий объём (fix A7).
         const sets = Math.max(2, Math.round(e.sets * volumeMult));
         const source = e.workSets || [];

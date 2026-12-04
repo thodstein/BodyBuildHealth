@@ -12,8 +12,8 @@
 export type CyclePhase = 'menstrual' | 'follicular' | 'ovulatory' | 'luteal';
 
 export function cyclePhaseForDay(cycleDay: number, cycleLength = 28): CyclePhase {
-  const d = Math.max(1, Math.round(cycleDay));
-  const len = cycleLength > 0 ? cycleLength : 28;
+  const len = cycleLength > 0 ? Math.round(cycleLength) : 28;
+  const d = ((Math.max(1, Math.round(cycleDay)) - 1) % len) + 1;
   if (d <= Math.round(len * 0.15)) return 'menstrual'; // ~дни 1-4
   if (d <= Math.round(len * 0.4)) return 'follicular';
   if (d <= Math.round(len * 0.55)) return 'ovulatory';

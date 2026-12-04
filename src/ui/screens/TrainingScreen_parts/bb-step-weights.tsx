@@ -95,15 +95,18 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
       rationale: [...res.plan.rationale, `⚖️ Реальные веса: применено к упражнениям — ${ruCount(res.applied, RU_OCCURRENCES)} (${filled} заполнено).`],
     };
     setBuiltPlan(updatedPlan);
-    onSyncPlan?.(updatedPlan);
     setWeightsApplied(res.applied);
-    try {
-      const rawSaved = localStorage.getItem('he_bb_plan_saved');
-      if (rawSaved) {
-        const parsed = JSON.parse(rawSaved);
-        localStorage.setItem('he_bb_plan_saved', JSON.stringify({ ...parsed, plan: updatedPlan }));
-      }
-    } catch { /* ignore */ }
+    if (onSyncPlan) {
+      onSyncPlan(updatedPlan);
+    } else {
+      try {
+        const rawSaved = localStorage.getItem('he_bb_plan_saved');
+        if (rawSaved) {
+          const parsed = JSON.parse(rawSaved);
+          localStorage.setItem('he_bb_plan_saved', JSON.stringify({ ...parsed, plan: updatedPlan }));
+        }
+      } catch { /* ignore */ }
+    }
     // Персистентность в training.workMaxByExercise (ключ = id упражнения)
     try {
       const saved: Record<string, number> = {};

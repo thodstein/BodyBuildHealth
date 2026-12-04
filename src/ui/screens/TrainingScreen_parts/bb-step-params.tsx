@@ -325,7 +325,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   if (!c) return null;
                   return (
                     <div style={{ marginTop: 6, ...NOTE, lineHeight: 1.5 }}>
-                      <div><b>Уровень:</b> {c.meta.level}{c.meta.targetFocus ? ` · <b>Фокус:</b> ${c.meta.targetFocus}` : ''}</div>
+                      <div><b>Уровень:</b> {c.meta.level}{c.meta.targetFocus ? <> · <b>Фокус:</b> {c.meta.targetFocus}</> : null}</div>
                       {c.meta.deloadWeeks && c.meta.deloadWeeks.length > 0 && <div><b>Разгрузка:</b> нед {c.meta.deloadWeeks.join(', ')}</div>}
                       {c.meta.rirProgression && <div><b>RIR:</b> {c.meta.rirProgression.start}→{c.meta.rirProgression.end}</div>}
                       {c.meta.phases && c.meta.phases.length > 0 && <div><b>Фазы:</b> {c.meta.phases.map(ph => ph.title || `нед ${ph.weekStart}-${ph.weekEnd}`).join(', ')}</div>}
@@ -582,7 +582,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             { id: 'same_muscle', label: 'Одна группа (пробить)', desc: 'Компаунд + изоляция одной мышцы без отдыха — сильный памп.' },
             { id: 'giant', label: 'Гигант-сет (3 упр. одной группы)', desc: 'Три упражнения одной группы подряд без отдыха. Для продвинутых, RIR 3+.' },
           ]} />
-          <PopupSelect label="⬇️ Эксцентрик" value={String(eccentricMult)} onChange={v => setEccentricMult(parseFloat(v))} hint="Множитель эксцентрики — в коде eccentricMult: 1.0 / 1.1 / 1.2 (Schoenfeld 2021)." options={[
+          <PopupSelect label="⬇️ Эксцентрик" value={Number(eccentricMult || 1).toFixed(1)} onChange={v => setEccentricMult(parseFloat(v))} hint="Множитель эксцентрики — в коде eccentricMult: 1.0 / 1.1 / 1.2 (Schoenfeld 2021)." options={[
             { id: '1.0', label: '1.0 — Норма', desc: 'Концентрика = эксцентрика. Стандартный темп 2-1-1-0.' },
             { id: '1.1', label: '1.1 — +10%', desc: 'Медленнее опускание, умеренный рост стимула.' },
             { id: '1.2', label: '1.2 — +20%', desc: 'Выраженный акцент на негативе, требует техники и восстановления.' },
@@ -626,7 +626,9 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           )}
         </div>
         <div style={{ marginTop: 4, ...NOTE }}>
-          {INTENSITY_TECHNIQUES[intensityTech]?.description || 'Без техники'}
+          {(intensityTech as string) === 'auto'
+            ? 'Авто по фазе: накопление → пауза-репс, интенсификация/пик → рест-пауза или дроп-сет.'
+            : INTENSITY_TECHNIQUES[intensityTech]?.description || 'Без техники'}
         </div>
         {dupRecommendChip}
         {dupMode !== 'none' && (
@@ -742,7 +744,23 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           <div style={{ marginTop: 8, padding: '8px 10px', borderRadius: 10, background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.18)' }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#c4b5fd', marginBottom: 4 }}>⚡ VBT (потеря скорости до сборки)</div>
             <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-              <input type="text" placeholder="Упражнение" value={vbtInput?.lift ?? ''} onChange={e2 => setVbtInput(p => ({ ...p, lift: e2.target.value }))} style={{ width: 120, ...IN }} />
+              <div style={{ minWidth: 150, flex: '1 1 150px' }}>
+                <PopupSelect
+                  label="Упражнение"
+                  value={vbtInput?.lift ?? ''}
+                  onChange={v => setVbtInput(p => ({ ...p, lift: v }))}
+                  options={[
+                    { id: '', label: '— не выбрано —' },
+                    { id: 'squat', label: 'Присед со штангой' },
+                    { id: 'bench', label: 'Жим лёжа' },
+                    { id: 'deadlift', label: 'Становая тяга' },
+                    { id: 'incline_bench', label: 'Жим наклонный' },
+                    { id: 'rdl', label: 'Румынская тяга' },
+                    { id: 'ohp', label: 'Жим над головой' },
+                    { id: 'row', label: 'Тяга в наклоне' },
+                  ]}
+                />
+              </div>
               <input type="number" step="0.02" min={0} max={2} placeholder="лучш. м/с" value={vbtInput?.best ?? ''} onChange={e2 => setVbtInput(p => ({ ...p, best: e2.target.value }))} style={{ width: 85, ...IN }} />
               <input type="number" step="0.02" min={0} max={2} placeholder="посл. м/с" value={vbtInput?.last ?? ''} onChange={e2 => setVbtInput(p => ({ ...p, last: e2.target.value }))} style={{ width: 85, ...IN }} />
             </div>

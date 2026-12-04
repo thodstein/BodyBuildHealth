@@ -57,10 +57,11 @@ export function normalizeBBPharmaPhase(rawPhase?: string, onCourse?: boolean): B
 
 const AAS_RE = /test|tren|deca|nandro|npp|bold|equip|prim|mast|drost|stan|winstrol|oxan|anavar|dianabol|dbol|methan|anadrol|oxymeth|turinabol|tbol|superdrol|sdrol|halo|provir|dhb|trest|ment|sust|aas|sarm|ostarine|lgd|rad140|yk11/i;
 const ORAL_17AA_RE = /dianabol|dbol|methand|anadrol|oxymeth|turinabol|tbol|winstrol|stan|anavar|oxan|superdrol|sdrol|halo|methyltest/i;
-const GH_RE = /^(gh|hgh|somatrop|ghrp|cjc|sermorelin|ipamorelin)/i;
-const INS_RE = /^(ins|insulin|humalog|novorapid|lantus|apida)/i;
-const IGF_RE = /^igf/i;
-const MGF_RE = /^(peg[-_]?)?mgf/i;
+const GH_RE = /(?:^|[^a-z0-9])(gh|hgh|somatrop[a-z0-9]*)(?:$|[^a-z0-9])/i;
+const GH_PEPTIDE_RE = /(?:^|[^a-z0-9])(ghrp[0-9]*|cjc[0-9]*|sermorelin|ipamorelin|mk677)(?:$|[^a-z0-9])/i;
+const INS_RE = /(?:^|[^a-z0-9])(ins|insulin|humalog|novorapid|lantus|apidra)(?:$|[^a-z0-9])/i;
+const IGF_RE = /(?:^|[^a-z0-9])igf/i;
+const MGF_RE = /(?:^|[^a-z0-9])(?:peg[-_]?)?mgf(?:$|[^a-z0-9])/i;
 
 const weeklyVal = (s: BBPharmaSubstanceLike): number => {
   const v = Number(s.weeklyDose ?? s.doseMg);
@@ -71,7 +72,9 @@ const toDailyDose = (s: BBPharmaSubstanceLike): number => {
   const wk = weeklyVal(s);
   if (wk <= 0) return 0;
   const unit = String(s.unit || '').toLowerCase();
-  if (unit.includes('/day') || unit.includes('/д')) return Math.round(wk * 10) / 10;
+  if ((s.weeklyDose == null || Number(s.weeklyDose) <= 0) && (unit.includes('/day') || unit.includes('/д'))) {
+    return Math.round(wk * 10) / 10;
+  }
   return Math.round((wk / 7) * 10) / 10;
 };
 
@@ -144,14 +147,16 @@ export function deriveBBPedFromPharma(input: BBPharmaSyncInput): BBPharmaSyncRes
     const id = String(s.id || '').toLowerCase();
     const label = `${s.id || ''} ${s.name || ''}`;
     const wk = weeklyVal(s);
-    if (s.category === 'hgh' || GH_RE.test(id)) {
-      ghDaily += toDailyDose(s);
-    } else if (s.category === 'insulin' || INS_RE.test(id)) {
-      insDaily += toDailyDose(s);
-    } else if (IGF_RE.test(id)) {
+    if (IGF_RE.test(label)) {
       igfDaily += toDailyDose(s);
-    } else if (MGF_RE.test(id)) {
+    } else if (MGF_RE.test(label)) {
       mgfWeekly += wk;
+    } else if (GH_PEPTIDE_RE.test(label)) {
+      // Секретагоги ГР в мкг/нед не смешиваем с МЕ/день рекомбинантного ГР
+    } else if ((s.category === 'hgh' || GH_RE.test(label)) && !/mcg|мкг/i.test(String(s.unit || ''))) {
+      ghDaily += toDailyDose(s);
+    } else if (s.category === 'insulin' || INS_RE.test(label)) {
+      insDaily += toDailyDose(s);
     } else if (s.category === 'aas' || s.category === 'sarm' || AAS_RE.test(label)) {
       hasAasSub = true;
       const key = id || 'AAS';
@@ -160,7 +165,7 @@ export function deriveBBPedFromPharma(input: BBPharmaSyncInput): BBPharmaSyncRes
     }
   }
 
-  const pedDoses: Record<string, number> = { ...perSubDoses };
+  const pedDoses: Record<string, number> = phase === 'cruise' ? {} : { ...perSubDoses };
   const teq = computeAASEquivDose(perSubDoses);
   const effectiveAas = phase === 'cruise' ? Math.min(200, teq || 150) : teq;
   const peds: PED[] = [];
@@ -186,8 +191,11 @@ export function deriveBBPedFromPharma(input: BBPharmaSyncInput): BBPharmaSyncRes
     pedDoses.MGF = Math.round(mgfWeekly);
   }
 
-  let courseIntensity: CourseIntensity = 'mild';
-  if (phase === 'course') {
+  let courseIntensity: CourseIntensity =
+    input.courseIntensity === 'mild' || input.courseIntensity === 'moderate' || input.courseIntensity === 'heavy'
+      ? input.courseIntensity
+      : 'mild';
+  if (phase === 'course' && !input.courseIntensity) {
     if (effectiveAas >= 1000 || (effectiveAas >= 600 && (ghDaily > 0 || insDaily > 0))) courseIntensity = 'heavy';
     else if (effectiveAas >= 400 || oral17aaCount > 0 || ghDaily > 0 || insDaily > 0) courseIntensity = 'moderate';
   }

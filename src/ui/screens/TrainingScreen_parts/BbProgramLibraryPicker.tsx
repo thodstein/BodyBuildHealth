@@ -10,14 +10,22 @@
  * Сам компонент берёт готовый список программ (агрегат FULL+WOMENS+CUSTOM+bbCycle)
  * из BbAutoConstructor и не зависит от того, как именно они получены.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { cardBtnStyle } from '../SRCBBScreen_parts/TrainingPopups';
 import type { FullProgram } from '../../../engines/complete-program-library.engine';
 
 const ACCENT = '#00e68a';
+const LIB_LEVEL_RU: Record<string, string> = { beginner: 'новичок', intermediate: 'средний', advanced: 'опытный', enhanced: 'на курсе' };
+const LIB_GOAL_RU: Record<string, string> = { hypertrophy: 'гипертрофия', strength: 'сила', bodybuilding: 'бодибилдинг', peaking: 'пикинг', powerlifting: 'пауэрлифтинг', strength_mass: 'сила+масса', mass: 'масса', cut: 'сушка', recomp: 'рекомпозиция', athletic: 'атлетизм', rehab: 'реабилитация' };
+const LIB_DIR_RU: Record<string, string> = { bodybuilding: 'Бодибилдинг', strength: 'Сила', both: 'Сила + ББ', powerbuilding: 'Пауэрбилдинг' };
 
 const PortalOverlay: React.FC<{ onClose: () => void; children: React.ReactNode }> = ({ onClose, children }) => {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') onClose(); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [onClose]);
   if (typeof document === 'undefined') return null;
   return ReactDOM.createPortal(
     <div onClick={onClose} style={{
@@ -129,17 +137,24 @@ export const BbProgramLibraryPicker: React.FC<{
     {open && (
       <PortalOverlay onClose={() => setOpen(false)}>
         <div className="lib-picker" style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
-        <div className="lib-sheet" onClick={e => e.stopPropagation()} style={{
-          width: '92%', maxWidth: 460, maxHeight: '80vh', borderRadius: 16,
-          background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden',
-        }}>
+        <div
+          className="lib-sheet"
+          role="dialog"
+          aria-modal="true"
+          aria-label={label}
+          onClick={e => e.stopPropagation()}
+          style={{
+            width: '92%', maxWidth: 460, maxHeight: '80vh', borderRadius: 16,
+            background: '#18181b', border: '1px solid rgba(255,255,255,0.1)', overflow: 'hidden',
+          }}
+        >
           <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
           <div className="lib-sheetbody" style={{ padding: '12px 14px', maxHeight: 'calc(80vh - 3px)', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: ACCENT }}>{label}</div>
-              <button className="lib-sheet-close" onClick={() => setOpen(false)} style={{
+              <button type="button" aria-label="Закрыть" className="lib-sheet-close" onClick={() => setOpen(false)} style={{
                 padding: '4px 8px', borderRadius: 8, border: 'none', background: 'rgba(255,255,255,0.06)',
-                color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer',
+                color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', minHeight: 44, minWidth: 44,
               }}>✕</button>
             </div>
             <div className="lib-count" style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
@@ -175,11 +190,12 @@ export const BbProgramLibraryPicker: React.FC<{
                 const srcTag = sourceTag(p);
                 return <button key={p.id} className="lib-opt" data-sel={isSel ? 'true' : 'false'} disabled={isDisabled} onClick={() => { if (isDisabled) return; onSelect(p); setOpen(false); }}
                   style={{
-                    display: 'block', width: '100%', padding: '9px 11px', borderRadius: 10, cursor: 'pointer', textAlign: 'left',
-                    fontSize: 11, fontWeight: isSel ? 700 : 500,
+                    display: 'block', width: '100%', padding: '9px 11px', borderRadius: 10,
+                    cursor: isDisabled ? 'not-allowed' : 'pointer', opacity: isDisabled ? 0.55 : 1,
+                    textAlign: 'left', fontSize: 11, fontWeight: isSel ? 700 : 500,
                     background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
                     border: isSel ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
-                    color: isSel ? ACCENT : isDisabled ? '#fff' : '#fff',
+                    color: isSel ? ACCENT : '#fff',
                   }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                     <span style={{ flex: 1 }}>
@@ -188,13 +204,13 @@ export const BbProgramLibraryPicker: React.FC<{
                       {isSel && <span style={{ fontSize: 10, marginLeft: 4 }}>✓</span>}
                     </span>
                     <span style={{ fontSize: 11, color: '#fff', whiteSpace: 'nowrap' }}>
-                      {p.durationWeeks} нед · {p.daysPerWeek}× · {p.level}
+                      {p.durationWeeks} нед · {p.daysPerWeek}× · {LIB_LEVEL_RU[p.level] || p.level}
                     </span>
                   </div>
                   <div style={{ display: 'flex', gap: 6, marginTop: 3, fontSize: 11, color: '#fff' }}>
                     {p.type && <span>📋 {p.type}</span>}
-                    {p.goal && <span>🎯 {p.goal}</span>}
-                    {p.direction && <span>🗺️ {p.direction}</span>}
+                    {p.goal && <span>🎯 {LIB_GOAL_RU[p.goal] || p.goal}</span>}
+                    {p.direction && <span>🗺️ {LIB_DIR_RU[p.direction] || p.direction}</span>}
                   </div>
                   {p.description && (
                     <div style={{ fontSize: 11, color: '#fff', marginTop: 3, lineHeight: 1.4 }}>
@@ -205,8 +221,8 @@ export const BbProgramLibraryPicker: React.FC<{
                 </button>;
               })}
             </div>
-            <button onClick={() => setOpen(false)} style={{
-              width: '100%', marginTop: 12, padding: '10px', borderRadius: 8,
+            <button type="button" onClick={() => setOpen(false)} style={{
+              width: '100%', marginTop: 12, padding: '10px', borderRadius: 8, minHeight: 44,
               border: '1px solid rgba(255,255,255,0.12)', background: 'transparent',
               color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer',
             }}>Закрыть</button>

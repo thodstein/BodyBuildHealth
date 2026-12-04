@@ -266,7 +266,7 @@ function buildBaseBBProgram(total: number, opts: MacrocycleToBBOptions, pedAdapt
       // The BB builder is capped at 16 weeks. Continue the underlying
       // progression between repeated blocks instead of copying identical loads.
       const blockIndex = Math.floor((w - 1) / srcWeeks.length);
-      const progressionFactor = Math.pow(1.005, blockIndex * srcWeeks.length);
+      const progressionFactor = src.deload ? 1 : Math.pow(1.005, blockIndex * srcWeeks.length);
       fullWeeks.push(cloneWeekWithFreshIds(src, w, progressionFactor));
     }
     userProg.bb.weeks = fullWeeks;

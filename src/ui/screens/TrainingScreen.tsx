@@ -319,6 +319,7 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   const goTab = useCallback((t: TrainingTab) => {
     setZone(zoneForTab(t));
     setTab(t);
+    setPage('tabs');
   }, []);
   // Двусторонняя связка с ББ-авто: кнопка «🎯 ББ-диагностика» в BbAutoConstructor
   // открывает таб диагностики (обратный путь к planning-track-open из хаба).

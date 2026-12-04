@@ -110,7 +110,10 @@ export async function saveTextFileApk(filename: string, text: string, mime = 'te
   try {
     // Идемпотентность BOM: производители, которые несут BOM в самой строке
     // (диагностические CSV зоны ТА/стронг), иначе получали бы ДВА BOM на вебе.
-    const blob = new Blob(['\uFEFF' + text.replace(/^\uFEFF/, '')], { type: mime });
+    // Для .ics (RFC 5545) и .json (RFC 8259) BOM запрещён и ломает парсеры календарей/JSON.
+    const omitBom = /\.(ics|json)$/i.test(filename) || /text\/calendar|application\/json/i.test(mime);
+    const payload = omitBom ? text.replace(/^\uFEFF/, '') : '\uFEFF' + text.replace(/^\uFEFF/, '');
+    const blob = new Blob([payload], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;

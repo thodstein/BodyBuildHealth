@@ -139,6 +139,55 @@ export function clampInlineNumber(
   return Math.max(min, Math.min(max, v));
 }
 
+/** Numeric input holding a string draft while typing and committing clamped values on blur/Enter. */
+export const InlineNumInput: React.FC<{
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  onCommit: (v: number) => void;
+  style?: React.CSSProperties;
+}> = ({ value, min, max, step, onCommit, style }) => {
+  const [draft, setDraft] = useState(String(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+  const commit = () => {
+    const next = clampInlineNumber(draft, min, max, value);
+    setDraft(String(next));
+    if (next !== value) onCommit(next);
+  };
+  return (
+    <input
+      type="number"
+      value={focused ? draft : String(value)}
+      min={min}
+      max={max}
+      step={step}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(String(value));
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        commit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commit();
+          (e.currentTarget as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(String(value));
+          setFocused(false);
+        }
+      }}
+      style={style}
+    />
+  );
+};
+
 /** Пакетная правка недели: правки для всех упражнений недели.
  *
  *  Аудит UI (P2). Раньше обработчик читал значение как `parseFloat(v) || 0` (стёртое
@@ -408,9 +457,8 @@ export function applyManualSupersetTo(exercises: any[], index: number, mode: str
   ex.supersetSlot = 0;
   partner.supersetSlot = 1;
   ex.restSeconds = 0;
-  partner.restSeconds = 0;
+  // После второго упражнения пары (partner) отдых между раундами суперсета сохраняется
   if (Array.isArray(ex.workSets)) ex.workSets = ex.workSets.map((ws: any) => ({ ...ws, restSeconds: 0 }));
-  if (Array.isArray(partner.workSets)) partner.workSets = partner.workSets.map((ws: any) => ({ ...ws, restSeconds: 0 }));
   if (!String(ex.comment || '').includes('🔗 Суперсет с')) {
     ex.comment = (ex.comment || '') + ` | 🔗 Суперсет с «${nameOf(partner)}»`;
   }
@@ -594,7 +642,12 @@ export function annualBlockCtxToPrepPatch(
     prepWeeks: ctx.weeks && ctx.weeks > 0 ? Math.min(52, Math.max(1, Math.round(ctx.weeks))) : 12,
     prepWaterMode: canonicalWaterStrategy(cfg.waterStrategy ?? 'stable') as unknown as WaterStrategy,
     prepSodiumMode: canonicalSodiumStrategy(cfg.sodiumStrategy ?? 'stable') as unknown as SodiumStrategy,
-    prepCarbMode: (cfg.carbLoadStrategy === 'front' ? 'high' : cfg.carbLoadStrategy === 'back' ? 'conservative' : 'moderate') as unknown as CarbLoadStrategy,
+    prepCarbMode: ((raw): CarbLoadStrategy => {
+      if (raw === 'front' || raw === 'moderate' || raw === 'back' || raw === 'undulating' || raw === 'linear' || raw === 'direct') return raw;
+      if (raw === 'high') return 'front';
+      if (raw === 'conservative') return 'back';
+      return 'moderate';
+    })(cfg.carbLoadStrategy as string | undefined),
     prepConfirmedManip: !!cfg.confirmedManipulation,
   };
 }

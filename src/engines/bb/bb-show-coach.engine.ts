@@ -125,9 +125,11 @@ export function scoreBBShowPrep(ctx: BBShowCoachCtx): BBShowCoachVerdict {
 
   // ── Прогресс веса (тренд последних недель) ──
   if (ctx.weightLog && ctx.weightLog.length >= 2) {
-    const sorted = [...ctx.weightLog].sort((a, b) => a.date.localeCompare(b.date));
-    const recent = sorted.slice(-7);
-    const prev = sorted.slice(-14, -7);
+    const validLog = ctx.weightLog.filter((w) => Number.isFinite(w?.weight) && w.weight > 0);
+    const sorted = [...validLog].sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+    const splitIdx = sorted.length >= 14 ? sorted.length - 7 : Math.floor(sorted.length / 2);
+    const prev = sorted.slice(0, splitIdx).slice(-7);
+    const recent = sorted.slice(splitIdx);
     const avg = (arr: { weight: number }[]) => arr.length ? arr.reduce((s, x) => s + x.weight, 0) / arr.length : 0;
     const r = avg(recent), pr = avg(prev);
     if (pr > 0 && r > 0) {
@@ -148,7 +150,7 @@ export function scoreBBShowPrep(ctx: BBShowCoachCtx): BBShowCoachVerdict {
     if (prepWeeks < 8) actions.push('Увеличьте недели подготовки до ≥8.');
     if (!p.taper.enabled) actions.push('Включите taper (объём ↓, RIR 2-4).');
     if (!p.peakWeek.enabled) actions.push('Включите пик-неделю (стабильные вода/натрий).');
-    if (body.score < 60) actions.push('Продолжите сушку — сните % жира к целевой зоне.');
+    if (body.score < 60) actions.push('Продолжите сушку — снизьте % жира к целевой зоне.');
     if (p.safety.requiresReview) actions.push('Обеспечьте мед. сопровождение перед пик-неделей.');
   } else actions.push('План готов — следуйте taper и пик-неделе, не меняйте моды без необходимости.');
 

@@ -101,8 +101,8 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
             <div style={{ display:'flex', alignItems:'center', justifyContent:'space-between', gap:8, marginBottom:8, flexWrap:'wrap' }}>
               <span style={{ fontSize:10, color:'var(--text-dim, rgba(255,255,255,0.8))', flex:1 }}>
                 {showAllMuscle
-                  ? `Показан весь безопасный пул мышцы (${fullMusclePool.length})`
-                  : `💡 Однотипные движения (${strict.length})`}
+                  ? `Показан весь безопасный пул мышцы (${filtered.length})`
+                  : `💡 Однотипные движения (${filtered.length})`}
               </span>
               <button
                 type="button"
@@ -130,7 +130,11 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
                 {isCurrent && <div style={{ fontSize:10.5, color:'var(--accent, #00e68a)', marginTop:2 }}>✓ текущее</div>}
               </button>;
             })}
-            {filtered.length === 0 && <div style={{ padding:12, textAlign:'center', fontSize:11, color:'var(--text-dim, rgba(255,255,255,0.7))' }}>Ничего не найдено</div>}
+            {(filtered.length === 0 || filtered.every(ex => ex.name === exSwapModal.currentName)) && (
+              <div style={{ padding:12, textAlign:'center', fontSize:11, color:'var(--text-dim, rgba(255,255,255,0.7))' }}>
+                {filtered.length === 0 ? 'Ничего не найдено' : 'Других безопасных альтернатив не найдено'}
+              </div>
+            )}
           </div>
           <button onClick={onClose} style={{ width:'100%', marginTop:10, padding:'10px', minHeight:44, borderRadius:10, border:'1px solid var(--border, rgba(255,255,255,0.1))', background:'transparent', color:'var(--text, #fff)', fontWeight:700, fontSize:12, cursor:'pointer' }}>Закрыть</button>
         </div>

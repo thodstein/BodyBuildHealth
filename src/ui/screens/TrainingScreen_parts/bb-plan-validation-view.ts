@@ -129,7 +129,7 @@ export function buildPlanValidationView(plan: BBPlan | null): PlanValidationView
     return invalidInputView('План не прошёл проверку структуры. Пересоберите его перед применением.');
   }
 
-  const grouped = new Map<string, { code: string; text: string; count: number }>();
+  const grouped = new Map<string, { code: string; text: string; hint?: string; count: number }>();
   let hiddenCount = 0;
   const errors: PlanValidationView['errors'] = [];
   const warnings: PlanValidationView['warnings'] = [];
@@ -140,11 +140,19 @@ export function buildPlanValidationView(plan: BBPlan | null): PlanValidationView
     const key = `${issue.code}|${issue.message}`;
     const existing = grouped.get(key);
     if (existing) { existing.count++; continue; }
-    const entry = { code: issue.code, text: formatIssue(plan, issue), count: 1 };
-    grouped.set(key, entry);
-    if (issue.level === 'error') errors.push({ ...entry, hint: HINT_BY_CODE[issue.code] });
-    else if (INFO_CODES.has(issue.code)) infos.push(entry);
-    else warnings.push({ ...entry, hint: HINT_BY_CODE[issue.code] });
+    const base = { code: issue.code, text: formatIssue(plan, issue), count: 1 };
+    if (issue.level === 'error') {
+      const entry = { ...base, hint: HINT_BY_CODE[issue.code] };
+      grouped.set(key, entry);
+      errors.push(entry);
+    } else if (INFO_CODES.has(issue.code)) {
+      grouped.set(key, base);
+      infos.push(base);
+    } else {
+      const entry = { ...base, hint: HINT_BY_CODE[issue.code] };
+      grouped.set(key, entry);
+      warnings.push(entry);
+    }
   }
 
   // Действия из actionable-рекомендаций движка (дедуп по тексту hint).

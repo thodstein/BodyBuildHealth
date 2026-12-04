@@ -6,6 +6,7 @@
  * `{renderActionRow(false)}` → prop `actionRow`).
  */
 import React, { useMemo } from 'react';
+import { localIsoDate } from '../../../core/local-date';
 import { EXERCISE_CATALOG } from '../../../core/exercise-catalog';
 import type { BBPlan } from '../../../engines/bb/bb-builder.engine';
 import { buildWarmup } from '../../../engines/bb/bb-builder.engine';
@@ -39,7 +40,7 @@ import {
   backSubgroupLabel,
   armHeadLabel,
   bbExerciseIdentity,
-  clampInlineNumber,
+  InlineNumInput,
   propagateEditAcrossWeeks,
   type Step,
   type BBInlineEdit,
@@ -79,6 +80,7 @@ export interface BbPlanStepProps {
   onCourse?: boolean;
   trainingVolumeMode?: 'standard' | 'high';
   setSubTarget: React.Dispatch<React.SetStateAction<{ dayIdx: number; exIdx: number; sessionIdx: number } | null>>;
+  onOpenExSwap?: (si: number, ei: number, muscle: string, currentName: string) => void;
   handleSendToExecution: () => void;
   setWeightEntries: React.Dispatch<React.SetStateAction<PlanWeightEntry[]>>;
   setWeightsApplied: React.Dispatch<React.SetStateAction<number>>;
@@ -130,6 +132,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
     onCourse,
     trainingVolumeMode,
     setSubTarget,
+    onOpenExSwap,
     handleSendToExecution,
     setWeightEntries,
     setWeightsApplied,
@@ -167,7 +170,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
     }, [builtPlan]);
     if (!builtPlan || !metrics) return null;
     const W = builtPlan.weeks;
-    const wk = W[Math.min(bbWeekSel, W.length) - 1] || W[0];
+    const wk = W[Math.max(1, Math.min(bbWeekSel || 1, W.length)) - 1] || W[0];
     const currentPhase = ((wk as any).phase ||
       ((wk as any).deload ? 'deload' : phaseForWeek(wk.week, bbWeeks))) as keyof typeof PHASE_LABELS;
     const needsDeload = autoDeload && acwr && acwr.ratio > 1.3;
@@ -334,6 +337,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               <button
                 type="button"
                 data-bb="mid-meso-apply-btn"
+                disabled={wk.week < 2}
+                title={wk.week < 2 ? 'Доступно начиная со 2-й недели мезоцикла' : undefined}
                 onClick={() => {
                   const injuryMap: Record<string, { muscle: string; jointSyndrome?: string }> = {
                     shoulder: { muscle: 'shoulders', jointSyndrome: 'shoulder_impingement' },
@@ -344,7 +349,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                     hamstrings: { muscle: 'hamstrings' },
                   };
                   const mappedInj = midInjuryMuscle ? injuryMap[midInjuryMuscle] : undefined;
-                  const todayIso = new Date().toISOString().slice(0, 10);
+                  const todayIso = localIsoDate();
                   onMidMesoReplan({
                     fromWeek: wk.week,
                     missedDays: midMissedDays > 0 ? midMissedDays : undefined,
@@ -356,9 +361,15 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   });
                   setMidWizardOpen(false);
                 }}
-                style={{ ...BTN, padding: '6px 12px', fontSize: 11 }}
+                style={{
+                  ...BTN,
+                  padding: '6px 12px',
+                  fontSize: 11,
+                  opacity: wk.week < 2 ? 0.5 : 1,
+                  cursor: wk.week < 2 ? 'not-allowed' : 'pointer',
+                }}
               >
-                🔁 Пересчитать остаток мезоцикла
+                {wk.week < 2 ? '🔁 Доступно со 2-й недели' : '🔁 Пересчитать остаток мезоцикла'}
               </button>
               <button
                 type="button"
@@ -1041,13 +1052,21 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
           });
           const avgRPE = last7.length > 0 ? last7.reduce((s, x) => s + (x.sRPE || 7), 0) / last7.length : 0;
           const zoneColor =
-            acwrData.zone === 'dangerous' ? '#ef4444' : acwrData.zone === 'caution' ? '#f59e0b' : '#22c55e';
+            acwrData.zone === 'dangerous'
+              ? '#ef4444'
+              : acwrData.zone === 'caution'
+                ? '#f59e0b'
+                : acwrData.zone === 'undertrained'
+                  ? '#38bdf8'
+                  : '#22c55e';
           const zoneLabel =
             acwrData.zone === 'dangerous'
               ? '⛔ опасная'
               : acwrData.zone === 'caution'
                 ? '⚠ осторожно'
-                : '✅ оптимально';
+                : acwrData.zone === 'undertrained'
+                  ? '📉 недогруз'
+                  : '✅ оптимально';
           return (
             <CollapsibleCard
               title="📊 Твоя фактическая нагрузка (из дневника)"
@@ -1181,7 +1200,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
             >
               <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
                 {wkStats.map((x) => {
-                  const barW = 220;
+                  const setsPct = Math.round((x.sets / maxSets) * 100);
+                  const tonPct = Math.round((x.tonnage / maxTon) * 100);
                   return (
                     <div key={x.week} style={{ display: 'flex', alignItems: 'center', gap: 4, padding: '2px 0' }}>
                       <button
@@ -1214,34 +1234,38 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                       >
                         RIR{x.rir.toFixed(0)}
                       </div>
-                      <div style={{ flex: 1, display: 'flex', gap: 2, alignItems: 'center' }}>
-                        <div
-                          style={{
-                            height: 8,
-                            width: Math.round((x.sets / maxSets) * barW),
-                            borderRadius: 3,
-                            background: PHASE_COLORS[x.phase],
-                            opacity: 0.6,
-                            transition: 'width 0.5s',
-                            minWidth: x.sets > 0 ? 4 : 0,
-                          }}
-                        />
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', gap: 4, alignItems: 'center' }}>
+                        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              height: 8,
+                              width: `${setsPct}%`,
+                              borderRadius: 3,
+                              background: PHASE_COLORS[x.phase],
+                              opacity: 0.6,
+                              transition: 'width 0.5s',
+                              minWidth: x.sets > 0 ? 4 : 0,
+                            }}
+                          />
+                        </div>
                         <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text, #fff)', minWidth: 16 }}>
                           {x.sets}
                         </span>
                       </div>
-                      <div style={{ flex: 1, display: 'flex', gap: 2, alignItems: 'center' }}>
-                        <div
-                          style={{
-                            height: 6,
-                            width: Math.round((x.tonnage / maxTon) * barW),
-                            borderRadius: 2,
-                            background: '#60a5fa',
-                            opacity: 0.5,
-                            transition: 'width 0.5s',
-                            minWidth: x.tonnage > 0 ? 4 : 0,
-                          }}
-                        />
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', gap: 4, alignItems: 'center' }}>
+                        <div style={{ flex: 1, minWidth: 0, overflow: 'hidden' }}>
+                          <div
+                            style={{
+                              height: 6,
+                              width: `${tonPct}%`,
+                              borderRadius: 2,
+                              background: '#60a5fa',
+                              opacity: 0.5,
+                              transition: 'width 0.5s',
+                              minWidth: x.tonnage > 0 ? 4 : 0,
+                            }}
+                          />
+                        </div>
                         <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--text, #fff)', minWidth: 24 }}>
                           {(x.tonnage / 1000).toFixed(1)}k
                         </span>
@@ -1588,10 +1612,12 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         const exerciseKey = bbExerciseIdentity(e);
                         const storedEdit = exerciseEdits[editKey];
                         // Правка от другого упражнения (после replace/move) игнорируется.
-                        const edit =
+                        const hasExplicitEdit = !!(
                           storedEdit && (!storedEdit.exerciseKey || storedEdit.exerciseKey === exerciseKey)
-                            ? { ...storedEdit, exerciseKey }
-                            : { sets: adjSets0, reps: e.workSets[0]?.reps || 10, weight: adjW, exerciseKey };
+                        );
+                        const edit = hasExplicitEdit
+                          ? { ...storedEdit!, exerciseKey }
+                          : { sets: adjSets0, reps: e.workSets[0]?.reps || 10, weight: adjW, exerciseKey };
                         const isEditing = editMode?.dayIdx === si && editMode?.exIdx === ei;
                         const comment =
                           e.comment ||
@@ -1615,7 +1641,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                             (techniqueBase ? '· ' + techniqueBase : '')
                           : techniqueBase;
                         const featureBadges = exerciseFeatureBadges(e, dupMode);
-                        const { lines: setLines, chain: setChain } = planSetsBreakdown(e, edit);
+                        const { lines: setLines, chain: setChain } = planSetsBreakdown(e, hasExplicitEdit ? edit : undefined);
                         const charColor = e.character === 'тяж' ? '#ef4444' : '#60a5fa';
                         const exCollapseKey = `${wk.week}-${si}-${ei}`;
                         const exCollapsed = collapsedExercises.has(exCollapseKey);
@@ -1848,7 +1874,12 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                               </button>
                               <div style={{ display: 'flex', gap: 6, marginLeft: 8, flexShrink: 0 }}>
                                 <button
-                                  onClick={() => setSubTarget({ dayIdx: si, exIdx: ei, sessionIdx: si })}
+                                  type="button"
+                                  onClick={() =>
+                                    onOpenExSwap
+                                      ? onOpenExSwap(si, ei, e.muscle, e.name)
+                                      : setSubTarget({ dayIdx: si, exIdx: ei, sessionIdx: si })
+                                  }
                                   title="Заменить"
                                   style={{
                                     padding: '3px 8px',
@@ -1864,7 +1895,18 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                   🔄
                                 </button>
                                 <button
-                                  onClick={() => setEditMode(isEditing ? null : { dayIdx: si, exIdx: ei })}
+                                  type="button"
+                                  onClick={() => {
+                                    const nextEditing = isEditing ? null : { dayIdx: si, exIdx: ei };
+                                    setEditMode(nextEditing);
+                                    if (nextEditing && collapsedExercises.has(exCollapseKey)) {
+                                      setCollapsedExercises((prev) => {
+                                        const next = new Set(prev);
+                                        next.delete(exCollapseKey);
+                                        return next;
+                                      });
+                                    }
+                                  }}
                                   title="Править"
                                   style={{
                                     padding: '3px 8px',
@@ -1911,42 +1953,31 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       >
                                         <div>
                                           <span style={SMALL}>Сеты</span>
-                                          <input
-                                            type="number"
+                                          <InlineNumInput
                                             value={edit.sets}
                                             min={0}
                                             max={20}
-                                            onChange={(e2) =>
-                                              writeEdit({ sets: clampInlineNumber(e2.target.value, 0, 20, edit.sets) })
-                                            }
+                                            onCommit={(v) => writeEdit({ sets: v })}
                                             style={{ width: 48, ...IN }}
                                           />
                                         </div>
                                         <div>
                                           <span style={SMALL}>Повт</span>
-                                          <input
-                                            type="number"
+                                          <InlineNumInput
                                             value={edit.reps}
                                             min={1}
                                             max={30}
-                                            onChange={(e2) =>
-                                              writeEdit({ reps: clampInlineNumber(e2.target.value, 1, 30, edit.reps) })
-                                            }
+                                            onCommit={(v) => writeEdit({ reps: v })}
                                             style={{ width: 48, ...IN }}
                                           />
                                         </div>
                                         <div>
                                           <span style={SMALL}>Вес</span>
-                                          <input
-                                            type="number"
+                                          <InlineNumInput
                                             value={edit.weight}
                                             min={0}
                                             max={500}
-                                            onChange={(e2) =>
-                                              writeEdit({
-                                                weight: clampInlineNumber(e2.target.value, 0, 500, edit.weight),
-                                              })
-                                            }
+                                            onCommit={(v) => writeEdit({ weight: v })}
                                             style={{ width: 55, ...IN }}
                                           />
                                         </div>
@@ -1967,17 +1998,12 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                           >
                                             −15
                                           </button>
-                                          <input
-                                            type="number"
+                                          <InlineNumInput
                                             value={curRest}
                                             min={20}
                                             max={360}
                                             step={15}
-                                            onChange={(e2) =>
-                                              writeEdit({
-                                                restSeconds: clampInlineNumber(e2.target.value, 20, 360, curRest),
-                                              })
-                                            }
+                                            onCommit={(v) => writeEdit({ restSeconds: v })}
                                             style={{ width: 50, ...IN }}
                                           />
                                           <button
@@ -2158,7 +2184,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                 )}
 
                                 {/* Единый компактный drawer деталей (вместо 6 отдельных <details> подряд) */}
-                                <details style={{ marginTop: 6 }} open={false}>
+                                <details style={{ marginTop: 6 }}>
                                   <summary
                                     style={{
                                       fontSize: 11,

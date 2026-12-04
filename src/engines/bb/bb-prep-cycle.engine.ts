@@ -1137,16 +1137,26 @@ export function applyPrepPeakReduction(plan: BBPlanWithPrep): BBPlanWithPrep {
     if (wk.contestPhase !== 'peak_week') return wk;
     let sessions = (wk.sessions || []).map((s: any) => ({
       ...s,
-      // Пик-неделя: максимум 3 упражнения на сессию, 2 сета, лёгкий вес, памп.
-      exercises: (s.exercises || []).filter((e: any) => !(e as any).warmupActivator).slice(0, 3).map((e: any) => ({
-        ...e,
-        sets: 2,
-        rir: 4,
-        repsRange: [12, 15],
-        weight: Math.max(5, Math.round((Number(e.weight) || 0) * 0.5)),
-        workSets: (e.workSets || []).slice(0, 2).map((ws: any) => ({ ...ws, rir: 4, reps: 14 })),
-        comment: `${e.comment || ''} 🎭 Пик-неделя: памп 2 сета × 12-15, ~50% веса, без отказа.`,
-      })),
+      // Пик-неделя: максимум 3 упражнения на сессию, 2 сета, лёгкий вес (~50%), памп.
+      exercises: (s.exercises || []).filter((e: any) => !(e as any).warmupActivator).slice(0, 3).map((e: any) => {
+        const srcSets = Array.isArray(e.workSets) ? e.workSets : [];
+        const baseFallback = Number(e.weight) > 0 ? Number(e.weight) : Number(srcSets[0]?.weight) || 0;
+        const workSets = Array.from({ length: 2 }, (_, idx) => {
+          const ws = srcSets[idx] || srcSets[0] || { weight: baseFallback };
+          const rawW = Number(ws.weight) > 0 ? Number(ws.weight) : baseFallback;
+          const halved = rawW > 0 ? Math.max(2.5, Math.round(rawW * 0.5 * 2) / 2) : 0;
+          return { ...ws, rir: 4, reps: 14, weight: halved };
+        });
+        return {
+          ...e,
+          sets: 2,
+          rir: 4,
+          repsRange: [12, 15],
+          weight: workSets[0]?.weight ?? 0,
+          workSets,
+          comment: `${e.comment || ''} 🎭 Пик-неделя: памп 2 сета × 12-15, ~50% веса, без отказа.`,
+        };
+      }),
     }));
     // Свести к ~18 рабочим сетам на всю пик-неделю (памп, не объём).
     const total = sessions.reduce((a: number, s: any) => a + (s.exercises || []).reduce((b: number, e: any) => b + (e.sets || 0), 0), 0);
@@ -1164,12 +1174,17 @@ function scaleWeekToTarget(week: any, target: number): any {
   const sessions: any[] = (week.sessions || []).map((s: any) => ({ ...s, exercises: (s.exercises || []).map((e: any) => ({ ...e })) }));
   let total = sessions.reduce((a: number, s: any) => a + (s.exercises || []).reduce((b: number, e: any) => b + (e.sets || 0), 0), 0);
   if (total <= 0 || target <= 0) return week;
-  // 1) пропорционально снизить сеты (мин 2)
+  // 1) пропорционально снизить сеты (мин 2), синхронизируя workSets
   const ratio = target / total;
   for (const s of sessions) {
     s.exercises = (s.exercises || []).map((e: any) => {
+      if ((e as any).warmupActivator) return e;
       const sets = Math.max(2, Math.round((e.sets || 0) * ratio));
-      return { ...e, sets, workSets: (e.workSets || []).slice(0, sets), comment: `${e.comment || ''} 📉 Тапер (по подготовке): объём ~${Math.round(ratio * 100)}%.` };
+      const src = Array.isArray(e.workSets) ? e.workSets : [];
+      const tpl = src[src.length - 1] || { reps: e.repsRange?.[0] || 10, rir: e.rir ?? 3, weight: 0 };
+      const workSets = src.slice(0, sets);
+      while (workSets.length < sets) workSets.push({ ...tpl });
+      return { ...e, sets, workSets, comment: `${e.comment || ''} 📉 Тапер (по подготовке): объём ~${Math.round(ratio * 100)}%.` };
     });
   }
   total = sessions.reduce((a: number, s: any) => a + (s.exercises || []).reduce((b: number, e: any) => b + (e.sets || 0), 0), 0);

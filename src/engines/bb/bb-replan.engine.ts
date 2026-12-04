@@ -263,7 +263,24 @@ export function replanBBMesoFromFact(
       }
       for (const s of wObj.sessions) {
         if (exclInj.size > 0) {
-          s.exercises = s.exercises.filter(e => !exclInj.has(collapseInjMuscle(e.muscle || '')));
+          const removed = new Set<string>();
+          s.exercises = s.exercises.filter(e => {
+            if (exclInj.has(collapseInjMuscle(e.muscle || ''))) {
+              removed.add(e.name);
+              return false;
+            }
+            return true;
+          });
+          if (removed.size > 0) {
+            for (const rem of s.exercises as any[]) {
+              if (rem.supersetWith && removed.has(rem.supersetWith)) {
+                delete rem.supersetWith;
+                delete rem.supersetGroup;
+                delete rem.supersetSlot;
+                if (Number(rem.restSeconds) === 0) rem.restSeconds = 60;
+              }
+            }
+          }
         }
         for (const e of s.exercises) {
           const nm = collapseInjMuscle(e.muscle || '');
@@ -294,6 +311,12 @@ export function replanBBMesoFromFact(
       }
       inPlaceChanges.push(`✈️ Инвентарь [${opts.gymEquipment.join(', ')}] применён к неделям ${current}–${total} (заменено ${totalReplaced} упр.)`);
     }
+    const mergedExclList = [...new Set([...exclInj, ...((plan as any).safetyConstraints?.excludedMuscles || [])])];
+    (workingPlan as any).safetyConstraints = {
+      ...((workingPlan as any).safetyConstraints || {}),
+      equipment: effEquipment,
+      excludedMuscles: mergedExclList,
+    };
     (workingPlan as any).workMax = baseWorkMax;
     workingPlan.inputSnapshot = {
       ...(snap as Record<string, unknown>),
@@ -415,6 +438,7 @@ export function replanBBMesoFromFact(
     dcMode: snap.dcMode,
     pedPhase: (snap as any).pedPhase,
     pedPhaseOverride: snap.pedPhaseOverride,
+    estradiolPgMl: (snap as any).estradiolPgMl,
     blastCruiseEnabled: snap.blastCruiseEnabled,
     blastWeeks: snap.blastWeeks,
     cruiseWeeks: snap.cruiseWeeks,
@@ -503,6 +527,7 @@ export function replanBBMesoFromFact(
     mrvByMuscle: rebuilt.mrvByMuscle || (plan as any).mrvByMuscle,
     volumeTargets: rebuilt.volumeTargets || (plan as any).volumeTargets,
     workMax: (rebuilt as any).workMax || input.workMax || (plan as any).workMax,
+    safetyConstraints: (rebuilt as any).safetyConstraints || (plan as any).safetyConstraints,
     validation: (rebuilt as any).validation || (plan as any).validation,
     rationale: [
       ...((plan as any).rationale || []),

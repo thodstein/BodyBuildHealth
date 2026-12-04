@@ -4,18 +4,24 @@
  * (compact) — один путь чтения плана и один формат статуса.
  * Без сохранённого плана возвращает null (не показывает «не настроен» в дневнике).
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getProfile } from '../../../core/profile-manager';
 import { planFromStored } from '../../../engines/bb/bb-contest-prep.engine';
 import { BBContestPrepCard } from '../SRCBBScreen_parts/BBContestPrepCard';
 
 export const BBContestPrepActiveCard: React.FC<{ onOpen?: () => void }> = ({ onOpen }) => {
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    const h = () => setRev(r => r + 1);
+    window.addEventListener('he-contest-prep-updated', h);
+    return () => window.removeEventListener('he-contest-prep-updated', h);
+  }, []);
   const hasPlan = useMemo(() => {
     try {
       const s = getProfile().settings as any;
       return !!planFromStored(s?.goals?.bbContestPrepPlan, s?.goals?.bbPeakConfig, s?.goals, s?.personal);
     } catch { return false; }
-  }, []);
+  }, [rev]);
   if (!hasPlan) return null;
   return (
     <div

@@ -323,16 +323,18 @@ export function injectBBWeakPoints(plan: BBPlan, weakZones: string[], opts: BBIn
       }
       if (!targetSession) targetSession = sessionForInjection(week, wp);
       if (!targetSession) { notes.push(`⚠ ${wp} — нед ${wi + 1}: нет сессии`); continue; }
+      const normKey = (s: unknown) => String(s || '').toLowerCase().replace(/ё/g, 'е').trim();
       const already = (targetSession.exercises || []).some(e => {
-        const n = String(e.exerciseName || e.name || '').toLowerCase();
-        const id = String((e as any).exerciseName || '').toLowerCase();
-        const low = corrId.toLowerCase();
-        const catNameLow = String(catName || '').toLowerCase();
-        return n === low || n === catNameLow || id === low || id === catId.toLowerCase();
+        const n = normKey(e.exerciseName || e.name);
+        const en = normKey(e.name);
+        const low = normKey(corrId);
+        const catNameLow = normKey(catName);
+        const catIdLow = normKey(catId);
+        return n === low || n === catNameLow || n === catIdLow || en === low || en === catNameLow;
       });
       if (already) { skippedDup++; continue; }
 
-      const weeklySets = (week as any).sessions.reduce((a: number, s: any) => a + (s.exercises || []).reduce((aa: number, e: any) => aa + (e.sets || 0), 0), 0);
+      const weeklySets = (week as any).sessions.reduce((a: number, s: any) => a + (s.exercises || []).filter((e: any) => !e.warmupActivator).reduce((aa: number, e: any) => aa + (e.sets || 0), 0), 0);
       const addSets = wantSets;
       if (weeklySets + addSets > budget) { skippedBudget++; notes.push(`⊘ ${wp} нед ${wi + 1} → ${catName} превысит Budget ${budget} (сейчас ${weeklySets}+${addSets})`); continue; }
 

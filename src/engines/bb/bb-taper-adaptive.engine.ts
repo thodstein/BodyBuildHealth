@@ -161,8 +161,12 @@ export function buildTaperModifiers(src: TaperModifierSource): TaperModifiers {
     mods.intensityMult = (mods.intensityMult ?? 1) * 0.98;
   }
 
-  if (cfg.sex === 'female' && cfg.cycleDay && cfg.cycleDay >= 14) {
-    mods.intensityMult = (mods.intensityMult ?? 1) * 0.95;
+  if (cfg.sex === 'female' && cfg.cycleDay != null && Number.isFinite(cfg.cycleDay) && cfg.cycleDay >= 1) {
+    const cycleLen = Math.max(21, Math.min(35, Number((cfg as any).cycleLength) || 28));
+    const dayInCycle = ((Math.round(cfg.cycleDay) - 1) % cycleLen) + 1;
+    if (dayInCycle >= Math.ceil(cycleLen * 0.5)) {
+      mods.intensityMult = (mods.intensityMult ?? 1) * 0.95;
+    }
   }
 
   return mods;

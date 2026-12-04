@@ -15,7 +15,7 @@
  * планировщика питания на «🏁 Тапер ББ» (he_plan_active_tab) и уведомляет
  * пользователя тостом.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { getProfile } from '../../../core/profile-manager';
 import {
   deserializeBBPrepConfig, legacyConfigFromProfile,
@@ -40,12 +40,18 @@ export const BBContestPrepCard: React.FC<{
   compact?: boolean;
   onOpenConfig?: () => void;
 }> = ({ competition, compact, onOpenConfig }) => {
+  const [rev, setRev] = useState(0);
+  useEffect(() => {
+    const h = () => setRev(r => r + 1);
+    window.addEventListener('he-contest-prep-updated', h);
+    return () => window.removeEventListener('he-contest-prep-updated', h);
+  }, []);
   const plan: BBContestPrepPlan | null = useMemo(() => {
     try {
       const s = getProfile().settings as any;
       return planFromStored(s?.goals?.bbContestPrepPlan, s?.goals?.bbPeakConfig, s?.goals, s?.personal);
     } catch { return null; }
-  }, []);
+  }, [rev]);
 
   const cfg: BBContestPrepConfig | null = useMemo(() => {
     if (plan) return configFromPlan(plan);
@@ -58,7 +64,7 @@ export const BBContestPrepCard: React.FC<{
       }
       return legacyConfigFromProfile(s?.goals, s?.personal);
     } catch { return null; }
-  }, [plan]);
+  }, [plan, rev]);
 
   const summary = useMemo(() => {
     if (!cfg) return null;

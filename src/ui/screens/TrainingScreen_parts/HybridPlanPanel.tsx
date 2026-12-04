@@ -64,7 +64,20 @@ export const HybridPlanPanel: React.FC<{
 
   const build = () => {
     try {
-      setBuilt(buildHybridPlan({ cycleId, pmMap: { squat, bench, dead }, weeks, sourceChangeConsent: sourceConsent, level, equipment: ['barbell', 'dumbbell', 'cable', 'machine'] }));
+      const derivedWm: Record<string, number> = {
+        quads: Math.round(squat * 0.78),
+        hamstrings: Math.round(squat * 0.6),
+        glutes: Math.round(squat * 0.75),
+        chest: Math.round(bench * 0.85),
+        back: Math.round(dead * 0.65),
+        shoulders: Math.round(bench * 0.55),
+        biceps: Math.round(bench * 0.35),
+        triceps: Math.round(bench * 0.42),
+        calves: Math.round(squat * 0.65),
+        forearms: Math.round(dead * 0.25),
+        abs: 40,
+      };
+      setBuilt(buildHybridPlan({ cycleId, pmMap: { squat, bench, dead }, weeks, sourceChangeConsent: sourceConsent, level, equipment: ['barbell', 'dumbbell', 'cable', 'machine'], workMax: derivedWm }));
       setBuildError('');
     } catch (err) {
       setBuilt(null);
@@ -159,7 +172,13 @@ export const HybridPlanPanel: React.FC<{
         {sourceLengthChanged && (
           <div role="status" style={{ ...SMALL, padding: 8, border: '1px solid rgba(245,158,11,0.45)', borderRadius: 8, color: '#fff' }}>
             Длина исходного цикла изменится: {sourceWeeks} → {weeks} нед. Оригинал останется неизменным.
-            {sourceConsent ? ' ✅ Согласие получено.' : ` <button type="button" style={{ ...BTN, marginTop: 6, width: '100%' }} onClick={() => setSourceConsent(true)}>Разрешить изменение длины</button>`}
+            {sourceConsent ? (
+              ' ✅ Согласие получено.'
+            ) : (
+              <button type="button" style={{ ...BTN, marginTop: 6, width: '100%' }} onClick={() => setSourceConsent(true)}>
+                Разрешить изменение длины
+              </button>
+            )}
           </div>
         )}
         {buildError && <div role="alert" style={{ ...SMALL, color: '#fff', border: '1px solid rgba(239,68,68,0.5)', borderRadius: 8, padding: 8 }}>{buildError}</div>}

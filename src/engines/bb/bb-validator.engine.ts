@@ -156,17 +156,18 @@ export function syncBBPlanSetShape(plan: BBPlan): BBPlan {
         if (!exercise) continue;
         // F0 guard: NaN sets → 0 (капы freeze, только защита от NaN)
         const rawSets = Number(exercise.sets);
-        const target = Number.isFinite(rawSets) ? Math.max(0, rawSets) : 0;
+        const rounded = Number.isFinite(rawSets) ? Math.max(0, Math.round(rawSets)) : 0;
+        exercise.sets = rounded;
         const current = Array.isArray(exercise.workSets) ? exercise.workSets : [];
-        if (current.length > target) {
-          exercise.workSets = current.slice(0, target);
-        } else if (current.length < target) {
+        if (current.length > rounded) {
+          exercise.workSets = current.slice(0, rounded);
+        } else if (current.length < rounded) {
           const template = current[current.length - 1] || {
             reps: exercise.repsRange?.[0] || 8,
             rir: exercise.rir ?? 2,
             weight: 0,
           };
-          exercise.workSets = [...current, ...Array.from({ length: target - current.length }, () => ({ ...template }))];
+          exercise.workSets = [...current, ...Array.from({ length: rounded - current.length }, () => ({ ...template }))];
         }
       }
     }
@@ -246,12 +247,29 @@ function validateSession(session: BBSession, week: number, sessionIndex: number,
     if (Array.isArray(exercise.workSets) && exercise.workSets.some(ws => !ws || !Number.isFinite(ws.weight) || !Number.isFinite(ws.reps) || !Number.isFinite(ws.rir) || ws.weight < 0 || ws.reps <= 0 || ws.rir < 0 || ws.rir > 5)) {
       issues.push({ level: 'error', code: 'invalid_work_set', message: `${exercise.name}: некорректные weight/reps/RIR.`, week, session: sessionIndex, exercise: exercise.name });
     }
-    if (options.excludedExercises?.includes(exercise.name) || options.excludedExercises?.includes(exercise.exerciseName || '')) issues.push({ level: 'error', code: 'excluded_exercise_present', message: `${exercise.name}: упражнение находится в excludedExercises.`, week, session: sessionIndex, exercise: exercise.name });
-    if (options.excludedMuscles?.includes(exercise.muscle)) issues.push({ level: 'error', code: 'excluded_muscle_present', message: `${exercise.name}: мышца ${exercise.muscle} исключена ограничениями.`, week, session: sessionIndex, exercise: exercise.name });
-    if (options.avoidAxialLoad && isAxialLoadExercise({ name: exercise.name, id: exercise.exerciseName } as any)) issues.push({ level: 'error', code: 'axial_restriction_violation', message: `${exercise.name}: осевая нагрузка запрещена.`, week, session: sessionIndex, exercise: exercise.name });
+    const catForChecks: any = resolveExerciseCatalogEntry(exercise.name, exercise.exerciseName);
+    if (
+      options.excludedExercises?.includes(exercise.name) ||
+      options.excludedExercises?.includes(exercise.exerciseName || '') ||
+      (catForChecks?.id && options.excludedExercises?.includes(catForChecks.id))
+    ) {
+      issues.push({ level: 'error', code: 'excluded_exercise_present', message: `${exercise.name}: упражнение находится в excludedExercises.`, week, session: sessionIndex, exercise: exercise.name });
+    }
+    const rawExcl = (options.excludedMuscles || []).map(x => String(x || '').toLowerCase());
+    const exMKey = String(exercise.muscle || '').toLowerCase();
+    const isSessionMuscleExcluded = rawExcl.includes(exMKey)
+      || (/^delt_|^traps$/.test(exMKey) && rawExcl.includes('shoulders'))
+      || (['quads', 'hamstrings', 'glutes', 'calves'].includes(exMKey) && (rawExcl.includes('legs') || rawExcl.includes('lower')))
+      || (['biceps', 'triceps', 'forearms'].includes(exMKey) && rawExcl.includes('arms'));
+    if (isSessionMuscleExcluded) {
+      issues.push({ level: 'error', code: 'excluded_muscle_present', message: `${exercise.name}: мышца ${exercise.muscle} исключена ограничениями.`, week, session: sessionIndex, exercise: exercise.name });
+    }
+    if (options.avoidAxialLoad && isAxialLoadExercise({ name: exercise.name, id: catForChecks?.id || exercise.exerciseName } as any)) {
+      issues.push({ level: 'error', code: 'axial_restriction_violation', message: `${exercise.name}: осевая нагрузка запрещена.`, week, session: sessionIndex, exercise: exercise.name });
+    }
     if (options.equipment?.length) {
         // Резолв через общий хелпер (паритет с pplPushAllowed в финализаторе).
-        const catalog: any = resolveExerciseCatalogEntry(exercise.name, exercise.exerciseName);
+        const catalog: any = catForChecks;
         const rawEquipment = catalog?.equipment;
         const equipment = Array.isArray(rawEquipment) ? rawEquipment.map(String) : rawEquipment ? [String(rawEquipment)] : [];
         const syntheticMuscleName = new Set(['chest', 'back', 'shoulders', 'quads', 'hamstrings', 'glutes', 'calves', 'biceps', 'triceps', 'forearms', 'abs', 'traps', 'arms', 'legs', 'core', 'lower_back']).has(exercise.name.toLowerCase());
@@ -328,7 +346,7 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
     }
     const sessionSets = exercises
       .filter(exercise => !(exercise as any).warmupActivator && !(exercise as any).optional)
-      .reduce((sum, exercise) => sum + exercise.sets, 0);
+      .reduce((sum, exercise) => sum + (Number.isFinite(Number(exercise.sets)) ? Number(exercise.sets) : 0), 0);
     const { maxWorkingSets } = sessionLimitsFor(resolvedOptions);
     if (sessionSets > maxWorkingSets) {
       // Волна-2.9 (симметрия валидатора): перебор сетов — hard для новичка
@@ -366,7 +384,7 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
     const previous = plan.weeks[index - 1] as any;
     if (!week || !previous) continue;
     const phase = String(week.phase || '').toLowerCase();
-    if (phase !== 'deload' && phase !== 'transition') continue;
+    if (phase !== 'deload' && phase !== 'transition' && !week.deload) continue;
     const setsOf = (sessions: any[]) => (Array.isArray(sessions) ? sessions : []).reduce((sum: number, s: any) =>
       sum + exercisesOf(s).reduce((a: number, e: any) => a + (Number(e?.sets) || 0), 0), 0);
     const currentSets = setsOf(week.sessions);
@@ -390,7 +408,12 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
     if (currentSets > Math.ceil(previousSets * 0.75) && !effortDeload) {
       issues.push({ level: 'warning', code: 'deload_volume_not_reduced', message: `Неделя ${week.week}: deload объём ${currentSets} не снижен относительно ${previousSets}.` });
     }
-    const rirValues = sessionsOf(week).flatMap((session: any) => exercisesOf(session).map((exercise: any) => exercise.rir));
+    const rirValues = sessionsOf(week).flatMap((session: any) =>
+      exercisesOf(session)
+        .filter((exercise: any) => !(exercise as any).warmupActivator)
+        .map((exercise: any) => Number(exercise?.rir))
+        .filter((r: number) => Number.isFinite(r)),
+    );
     if (rirValues.length > 0 && Math.min(...rirValues) < 3) {
       issues.push({ level: 'warning', code: 'deload_rir_too_low', message: `Неделя ${week.week}: deload содержит RIR ниже 3.` });
     }
@@ -529,7 +552,7 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
       // планах — факт 0 у них остаётся warning'ом.
       if (peakVolume <= 0 && target.mev > 0 && MAJOR_FOR_FREQ.has(muscle) && !isExcluded(muscle) && !(isLegMuscle(muscle) && !hasLegDay)) {
         issues.push({ level: 'error', code: 'target_volume_deficit', message: `${MUSCLE_LABEL_RU[muscle] || muscle}: эффективного объёма 0 при целевой MEV ${target.mev} — мышца не получает прямой/косвенной работы.`, exercise: muscle });
-      } else if (peakVolume < target.mev * 0.7) {
+      } else if (peakVolume < target.mev * 0.7 && !isExcluded(muscle) && !(isLegMuscle(muscle) && !hasLegDay)) {
         issues.push({ level: 'warning', code: 'target_volume_deficit', message: `${MUSCLE_LABEL_RU[muscle] || muscle}: эффективных сетов ${Math.round(peakVolume * 10) / 10} ниже минимума MEV ${target.mev} (${Math.round((peakVolume / target.mev) * 100)}%); проверьте feeder/session cap или ограничения оборудования.`, exercise: muscle });
       }
     }
@@ -621,9 +644,11 @@ export function generateActionableRecommendations(
         break;
       }
       case 'session_working_set_cap': {
+        const capMatch = issue.message.match(/cap равен (\d+)/i);
+        const capLabel = capMatch ? capMatch[1] : 'рекомендуемый потолок';
         recs.push({
           priority: 'medium',
-          action: `Сессия превышает 24 сета: уберите 1-2 accessory упражнения или уменьшите сеты на изоляции.`,
+          action: `Сессия превышает потолок рабочих сетов (${capLabel}): уберите 1-2 accessory упражнения или уменьшите сеты на изоляции.`,
           code: issue.code,
         });
         break;
@@ -639,9 +664,12 @@ export function generateActionableRecommendations(
       }
       case 'low_training_frequency': {
         const ru = issue.exercise ? (MUSCLE_LABEL_RU[issue.exercise] || issue.exercise) : 'Мышца';
+        const isZero = issue.level === 'error' || issue.message.includes('0×/нед');
         recs.push({
-          priority: 'medium',
-          action: `«${ru}» тренируется 1× в неделю — мало для гипертрофии (Schoenfeld: 2× даёт +63% роста). Смените сплит на FullBody / Upper-Lower / PPL 4-6×, чтобы дать ≥2 стимула в неделю.`,
+          priority: isZero ? 'high' : 'medium',
+          action: isZero
+            ? `«${ru}» имеет частоту 0×/нед — мышца не получает нагрузку. Проверьте ограничения оборудования/травмы или смените сплит.`
+            : `«${ru}» тренируется 1× в неделю — мало для гипертрофии (Schoenfeld: 2× даёт +63% роста). Смените сплит на FullBody / Upper-Lower / PPL 4-6×, чтобы дать ≥2 стимула в неделю.`,
           code: issue.code,
         });
         break;
@@ -649,7 +677,9 @@ export function generateActionableRecommendations(
       case 'goal_focus_mismatch': {
         recs.push({
           priority: 'medium',
-          action: issue.message.includes('сушка') ? 'Сушка + сила: смените фокус на hypertrophy/endurance для сохранения мышц в дефиците.' : 'strength_mass требует фокус «сила» (низкие повторы) — смените trainingFocus.',
+          action: issue.message.toLowerCase().includes('сушка')
+            ? 'Сушка + сила: смените фокус на hypertrophy/endurance для сохранения мышц в дефиците.'
+            : 'strength_mass требует фокус «сила» (низкие повторы) — смените trainingFocus.',
           code: issue.code,
         });
         break;

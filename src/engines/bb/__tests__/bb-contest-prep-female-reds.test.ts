@@ -3,7 +3,7 @@
  * в validateBBContestPrepConfig (аддитивно, без изменения расчётов).
  */
 import { describe, expect, it } from 'vitest';
-import { prepNutritionSignals, validateBBContestPrepConfig, type BBContestPrepConfig, type BBContestPrepPlan } from '../bb-contest-prep.engine';
+import { isoAddDays, isoToday, prepNutritionSignals, validateBBContestPrepConfig, type BBContestPrepConfig, type BBContestPrepPlan } from '../bb-contest-prep.engine';
 
 function femaleConfig(overrides: Partial<BBContestPrepConfig> = {}): BBContestPrepConfig {
   return {
@@ -13,7 +13,7 @@ function femaleConfig(overrides: Partial<BBContestPrepConfig> = {}): BBContestPr
     experienceLevel: 'intermediate',
     enhanced: false,
     prepCount: 1,
-    showDate: '2026-12-01',
+    showDate: isoAddDays(isoToday(), 60),
     weeksOut: 3,
     trainingProtocol: 'bb',
     carbLoadStrategy: 'moderate',

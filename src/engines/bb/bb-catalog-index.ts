@@ -36,7 +36,12 @@ export function bbCatalogIndex(): BBCatalogIndex {
   const byId = new Map<string, any>();
   for (const raw of EXERCISE_CATALOG as any[]) {
     if (!raw) continue;
-    if (raw.name) byName.set(String(raw.name).toLowerCase(), raw);
+    if (raw.name) {
+      const low = String(raw.name).toLowerCase();
+      byName.set(low, raw);
+      const yo = low.replace(/ё/g, 'е');
+      if (yo !== low && !byName.has(yo)) byName.set(yo, raw);
+    }
     if (raw.id) byId.set(String(raw.id).toLowerCase(), raw);
     const tm = trueMuscleOf(raw);
     if (!tm) continue;
@@ -53,12 +58,12 @@ export function catalogByMuscle(muscle: string): any[] {
   return bbCatalogIndex().byMuscle.get(String(muscle || '')) || [];
 }
 
-/** Поиск упражнения каталога по имени или id (O(1), без toLowerCase по всему каталогу). */
+/** Поиск упражнения каталога по имени или id (O(1), с учётом ё→е). */
 export function findCatalogExercise(nameOrId: string | undefined | null): any | undefined {
   if (!nameOrId) return undefined;
   const key = String(nameOrId).toLowerCase();
   const idx = bbCatalogIndex();
-  return idx.byName.get(key) || idx.byId.get(key);
+  return idx.byName.get(key) || idx.byName.get(key.replace(/ё/g, 'е')) || idx.byId.get(key);
 }
 
 /** Только для тестов: сброс индекса. */

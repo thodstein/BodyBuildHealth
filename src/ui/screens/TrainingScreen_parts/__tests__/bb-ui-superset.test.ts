@@ -36,8 +36,9 @@ describe('аудит UI: ручной суперсет', () => {
     expect(a.supersetGroup).toBe(b.supersetGroup);
     expect([a.supersetSlot, b.supersetSlot]).toEqual([0, 1]);
     expect(a.restSeconds).toBe(0);
-    expect(b.restSeconds).toBe(0);
+    expect(b.restSeconds).toBe(90);
     expect(a.workSets[0].restSeconds).toBe(0);
+    expect(b.workSets[0].restSeconds).toBe(90);
     expect(a.comment).toContain('🔗 Суперсет с');
     expect(b.comment).toContain('🔗 Суперсет с');
   });

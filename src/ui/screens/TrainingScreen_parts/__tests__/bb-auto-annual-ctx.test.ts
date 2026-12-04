@@ -50,7 +50,7 @@ describe('annualBlockCtxToPrepPatch', () => {
     expect(patch!.prepTaperWeeks).toBe(4);
     expect(patch!.prepWaterMode).toBe('tapered');   // moderate → канонический tapered
     expect(patch!.prepSodiumMode).toBe('tapered'); // cut_2d → канонический tapered
-    expect(patch!.prepCarbMode).toBe('high');
+    expect(patch!.prepCarbMode).toBe('front');
     expect(patch!.prepConfirmedManip).toBe(true);
   });
 
@@ -61,7 +61,7 @@ describe('annualBlockCtxToPrepPatch', () => {
       peakConfig: { category: 'unknown_cat', weeksOut: 2, showDate: '2026-09-01', carbLoadStrategy: 'back' },
     });
     expect(patch!.peakWeekCategory).toBe('mens_physique');
-    expect(patch!.prepCarbMode).toBe('conservative');
+    expect(patch!.prepCarbMode).toBe('back');
   });
 
   it('границы: weeksOut клампится 1..4, prepWeeks 1..52', () => {

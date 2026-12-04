@@ -12,6 +12,7 @@ import { resolvePedPhase, describePedPhase, insulinSafetyCheck, type PedPhase, t
 import { canonicalMuscle } from './bb-specialization.engine';
 import { computeAASEquivDose, parseDose } from './bb-ped-adaptation.engine';
 import type { SessionMethodology } from './bb-session-order.engine';
+import { jointGuardActive } from './bb-joint-guard.engine';
 
 export type PED = 'AAS' | 'insulin' | 'MGF' | 'IGF1' | 'GH';
 
@@ -72,6 +73,8 @@ export interface PEDMethodologyInput {
    * По умолчанию accumulation (обратная совместимость).
    */
   phase?: BBPhase;
+  /** Эстрадиол (пг/мл) из анализов: <15 включается joint guard. */
+  estradiolPgMl?: number;
 }
 
 function has(peds: PED[], k: PED): boolean { return peds.includes(k); }
@@ -109,9 +112,18 @@ export function recommendPEDMethodology(input: PEDMethodologyInput): PEDMethodol
   let failureAllowed = false;
   const mgfTargetMuscles: string[] = [];
 
-  // Joint guard: GH solo (любая доза) или GH+AAS (суставы не успевают)
+  // Joint guard: GH solo / GH+AAS / станозолол / просаженный E2 (<15 пг/мл)
   if (hasGH && GH >= 4) { jointGuard = true; rationale.push(`GH ${GH} МЕ/день — joint guard: приоритет машин/кабелей, темп 4-2-1-0`); }
   if (ghPlusInsulin && GH >= 4 && hasAAS) { jointGuard = true; rationale.push('GH+AAS — связки отстают от мышц — joint guard усилен'); }
+  if (!jointGuard && jointGuardActive({ hasGH: false, hasAAS: false, peds, pedDoses, estradiolPgMl: input.estradiolPgMl })) {
+    jointGuard = true;
+    const lowE2 = input.estradiolPgMl != null && Number.isFinite(input.estradiolPgMl) && input.estradiolPgMl < 15;
+    rationale.push(
+      lowE2
+        ? `E2 ${input.estradiolPgMl} пг/мл (<15 — «сухие суставы») — joint guard: приоритет машин/кабелей`
+        : 'Станозолол/суставная защита — joint guard: приоритет машин/кабелей',
+    );
+  }
 
   // BFR allowed при GH/insulin
   if (hasGH || hasIns) { bfrAllowed = true; rationale.push('BFR разрешён (GH/insulin — памп без осевой)'); }

@@ -81,7 +81,7 @@ export function pedClassesOf(input: PedProfileInput): PedClassProfile {
   const doseHas = (re: RegExp) => doseKeys.some((k) => re.test(k));
   const aasRe = /aas|тест|test|tren|deca|nandro|npp|bold|prim|drost|mast|stan|oxan|anavar|methan|anadrol|oxymeth|sust|equip|tbol|turinabol|dbol|dianabol|winstrol|primo|dhb|trest|ment|sdrol|superdrol|halo|provir|sarm|ostarine|lgd|rad140|yk11/;
   const ghRe = /^(?:gh|hgh|somatropin|гр)$/i;
-  const insRe = /^(?:insulin|инсулин|humalog|novorapid|lantus|apida)$/i;
+  const insRe = /^(?:insulin|инсулин|humalog|novorapid|lantus|apidra)$/i;
   return {
     hasAAS: nameHas(aasRe) || doseHas(aasRe) || num(doses['AAS']) > 0,
     hasGH: peds.some((x) => ghRe.test(String(x).trim())) || doseKeys.some((k) => ghRe.test(k)) || num(doses['GH']) > 0,

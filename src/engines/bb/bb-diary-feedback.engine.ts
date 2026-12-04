@@ -28,6 +28,7 @@ export interface E1RMAlert {
   e1rmBefore: number;
   e1rmAfter: number;
   status: 'up' | 'down' | 'plateau';
+  samples?: number;
 }
 
 export interface BBDiaryFeedback {
@@ -60,7 +61,7 @@ function computeE1RMAlerts(sessions: WorkoutSession[]): E1RMAlert[] {
       if (!ex.sets?.length) continue;
       const best = Math.max(...ex.sets.map(st => e1rmForSet(st.weightKg, st.reps)));
       if (!best) continue;
-      const key = (ex.exerciseName || '').toLowerCase().trim();
+      const key = (ex.exerciseName || '').toLowerCase().replace(/ё/g, 'е').trim();
       if (!key) continue;
       const entry = map.get(key);
       const muscle = (ex as any).muscleGroup || 'unknown';
@@ -82,9 +83,9 @@ function computeE1RMAlerts(sessions: WorkoutSession[]): E1RMAlert[] {
       // keep only meaningful changes, but surface plateau as warning if flat
       if (status === 'plateau' && Math.abs(delta) < 2) {
         // plateau: report as plateau if series length >=6 and no growth
-        if (v.series.length >= 6 && delta <= 0) out.push({ muscle: v.muscle, exercise: v.name, deltaPct: Math.round(delta * 10) / 10, e1rmBefore: Math.round(first), e1rmAfter: Math.round(last), status: 'plateau' });
+        if (v.series.length >= 6 && delta <= 0) out.push({ muscle: v.muscle, exercise: v.name, deltaPct: Math.round(delta * 10) / 10, e1rmBefore: Math.round(first), e1rmAfter: Math.round(last), status: 'plateau', samples: v.series.length });
       } else if (status !== 'plateau') {
-        out.push({ muscle: v.muscle, exercise: v.name, deltaPct: Math.round(delta * 10) / 10, e1rmBefore: Math.round(first), e1rmAfter: Math.round(last), status });
+        out.push({ muscle: v.muscle, exercise: v.name, deltaPct: Math.round(delta * 10) / 10, e1rmBefore: Math.round(first), e1rmAfter: Math.round(last), status, samples: v.series.length });
       }
     }
   }
@@ -159,9 +160,12 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
     });
   }
 
+  const setsCountOfEx = (e: any): number =>
+    Array.isArray(e?.sets) ? e.sets.length : Number.isFinite(Number(e?.sets)) ? Math.max(0, Number(e.sets)) : 0;
+
   // completed totals
   const completedSessions = planSessions.length;
-  totalCompletedSets = planSessions.reduce((s, sess) => s + (sess.exercises?.reduce((a, e) => a + (e.sets?.length || 0), 0) || 0), 0);
+  totalCompletedSets = planSessions.reduce((s, sess) => s + (sess.exercises?.reduce((a, e) => a + setsCountOfEx(e), 0) || 0), 0);
 
   if (plannedSessions > 0) {
     adherencePct = Math.min(150, Math.round((completedSessions / plannedSessions) * 100));
@@ -184,8 +188,8 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
       }
       const w = weekly[wkIdx];
       if (!w) return;
-      const sets = sess.exercises?.reduce((a, e) => a + (e.sets?.length || 0), 0) || 0;
-      const vol = sess.exercises?.reduce((a, e) => a + (e.sets?.reduce((s, st) => s + (st.weightKg || 0) * (st.reps || 0), 0) || 0), 0) || 0;
+      const sets = sess.exercises?.reduce((a, e) => a + setsCountOfEx(e), 0) || 0;
+      const vol = sess.exercises?.reduce((a, e) => a + (Array.isArray(e.sets) ? e.sets.reduce((s, st) => s + (st.weightKg || 0) * (st.reps || 0), 0) : 0), 0) || 0;
       w.completedSets += sets;
       w.completedVolume += vol;
       byWeek[wkIdx] = (byWeek[wkIdx] || 0) + 1;
@@ -219,7 +223,7 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
   const e1rmAlerts = computeE1RMAlerts(sessions);
   for (const a of e1rmAlerts) {
     if (a.status === 'down') warnings.push(`${a.exercise}: e1RM ↓ ${a.deltaPct}% (${a.e1rmBefore}→${a.e1rmAfter}) — проверьте восстановление/технику`);
-    else if (a.status === 'plateau') warnings.push(`${a.exercise}: плато e1RM ${a.deltaPct}% за ${sessions.length} сессий — рассмотрите ротацию упражнения`);
+    else if (a.status === 'plateau') warnings.push(`${a.exercise}: плато e1RM ${a.deltaPct}% за ${a.samples ?? sessions.length} сессий — рассмотрите ротацию упражнения`);
   }
 
   // recommendations

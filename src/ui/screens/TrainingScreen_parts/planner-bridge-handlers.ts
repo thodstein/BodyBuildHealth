@@ -151,9 +151,13 @@ const priHandler: Handler = (payload, { program: p, update, showToast }) => {
   if (p.bb && namedBBBlocks(p.bb.weeks) > 0) {
     const perMuscle: Record<string, number> = {};
     if (absTarget != null) {
-      for (const w of p.bb.weeks) for (const s of w.sessions) for (const b of s.blocks) {
+      const nonDeload = p.bb.weeks.filter(w => !w.deload);
+      const srcWeeks = nonDeload.length > 0 ? nonDeload : p.bb.weeks;
+      const denom = Math.max(1, srcWeeks.length);
+      for (const w of srcWeeks) for (const s of w.sessions) for (const b of s.blocks) {
         perMuscle[b.muscle] = (perMuscle[b.muscle] ?? 0) + (b.sets?.length ?? 0);
       }
+      for (const m of Object.keys(perMuscle)) perMuscle[m] = perMuscle[m] / denom;
     }
     const factorOf = (muscle: string) => absTarget != null
       ? ((perMuscle[muscle] ?? 0) > 0 ? Math.min(1, absTarget / perMuscle[muscle]) : 1)
@@ -530,7 +534,7 @@ const deloadHandler: Handler = (payload, { program: p, update, showToast }) => {
   }
   if (p.bb && namedBBBlocks(p.bb.weeks) > 0 && deloadWeeks.length > 0) {
     const weeks = p.bb.weeks.map(w => {
-      if (!deloadWeeks.includes(w.week)) return w;
+      if (!deloadWeeks.includes(w.week) || w.deload) return w;
       return {
         ...w,
         phase: 'deload' as const,

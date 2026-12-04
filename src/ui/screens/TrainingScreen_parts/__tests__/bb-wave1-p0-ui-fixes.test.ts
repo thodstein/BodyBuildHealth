@@ -40,7 +40,7 @@ describe('Wave 1 P0 UI audit locks', () => {
     expect(stepPlan).toContain('e.workSets[0]?.weight ?? 0');
     expect(stepAdjust).not.toContain('e.workSets[0]?.weight || 80');
     expect(stepAdjust).toContain('e.workSets[0]?.weight ?? 0');
-    expect(stepAdjust).toContain('clampInlineNumber(e2.target.value, 0, 5,');
+    expect(stepAdjust).toContain('min={0} max={5}');
     expect(stepAdjust).not.toContain('clampInlineNumber(e2.target.value, 0, 10,');
   });
 
@@ -56,7 +56,7 @@ describe('Wave 1 P0 UI audit locks', () => {
   it('P0-2: Contest Prep wizard 4 (Test Peak Week) видим при contestWizard === 4', () => {
     const ctor = readPart('BbAutoConstructor.tsx');
     const prepSec = readPart('bb-contest-prep-sections.tsx');
-    expect(ctor).toContain('(contestWizard===4 || contestWizard===5)');
+    expect(ctor).toMatch(/contestWizard\s*===\s*4\s*\|\|\s*contestWizard\s*===\s*5/);
     expect(prepSec).toContain("contestWizard===4 ? 'block' : 'none'");
     expect(prepSec).toContain("contestWizard===5 ? 'block' : 'none'");
   });
@@ -75,7 +75,8 @@ describe('Wave 1 P0 UI audit locks', () => {
     expect(ctor).toContain('muscle: e.muscle');
     // P0-19: returnAction не зависит от наличия swaps/preferred
     expect(ctor).toContain('const hasReturnCut =');
-    expect(ctor).toContain('|| hasReturnCut)');
+    // hasReturnCut входит в гейт инъекций (Prettier переносит условие на строки).
+    expect(ctor).toMatch(/Object\.keys\(lrTopUp\)\.length > 0\s*\|\|\s*hasReturnCut\s*\)/);
     expect(ctor).toContain('bannedPatterns: returnAction?.bannedPatterns');
   });
 });

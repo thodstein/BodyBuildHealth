@@ -419,13 +419,15 @@ export function applySchemeToPlan(
           && (exChar === 'тяж' || scheme.id === 'dc_rp');
         const pumpMatch = !isHeavyTarget && (exChar === 'памп' || exChar === 'лёг') && ex.role === 'accessory';
         if (!heavyMatch && !pumpMatch) continue;
-        // Сохраняем число сетов (кап 5), меняем только loading.
+        // Сохраняем число сетов (кап 5; 6 при packingApplied), меняем только loading.
         // DC (DoggCrapp) — протокол «1 рабочий слот» (RP 7+4+3): схема
         // действительно сокращает число подходов до одного.
+        const maxSetCap = (sess as any).packingApplied ? 6 : 5;
         const setCount = scheme.id === 'dc_rp'
           ? 1
-          : Math.max(1, Math.min(5, ex.workSets?.length || ex.sets || 3));
-        // Вес: Brzycki от workMax мышцы (как в buildSession), с intensityMult.
+          : Math.max(1, Math.min(maxSetCap, ex.workSets?.length || ex.sets || 3));
+        // Вес: относительное масштабирование от текущего веса упражнения (если он задан),
+        // с фолбэком на Brzycki от workMax мышцы.
         const wm = workMax[ex.muscle] || proWorkmaxRatio?.(ex.muscle)?.(workMax) || defaultWorkMax?.(ex.muscle) || 50;
         // Волна-3.5: BFR — единый протокол 30-15-15-15 на 25% workMax (не uniform 23).
         if (scheme.id === 'bfr') {
@@ -436,12 +438,26 @@ export function applySchemeToPlan(
           applied++;
           continue;
         }
-        const weight = weightForRepMax(loading.reps, wm, loading.rir, intensityMult);
+        const prevLast = ex.workSets?.[ex.workSets.length - 1];
+        const calcWeight = weightForRepMax(loading.reps, wm, loading.rir, intensityMult);
+        let weight = calcWeight;
+        if (prevLast && Number.isFinite(Number(prevLast.weight)) && Number(prevLast.weight) > 0) {
+          const prevRef = weightForRepMax(
+            Math.max(1, Number(prevLast.reps) || 10),
+            wm,
+            Number.isFinite(Number(prevLast.rir)) ? Number(prevLast.rir) : (Number(ex.rir) || 2),
+            1,
+          );
+          if (prevRef > 0 && Math.abs(prevLast.weight - prevRef) / prevRef > 0.08) {
+            weight = Math.max(2.5, Number(prevLast.weight) * (calcWeight / prevRef));
+          }
+        }
+        const roundedNewWeight = Math.round(weight * 10) / 10;
+        const oldTopWeight = Number(ex.workSets?.[0]?.weight || prevLast?.weight || 0);
         ex.repsRange = [scheme.repRange[0], scheme.repRange[1]];
         ex.rir = loading.rir;
         ex.restSeconds = loading.restSec;
         ex.tempoSpec = loading.tempo;
-        const prevLast = ex.workSets?.[ex.workSets.length - 1];
         const carryTech = scheme.id !== 'dc_rp' && prevLast?.technique
           ? { technique: prevLast.technique, miniSets: (prevLast as any).miniSets }
           : null;
@@ -450,7 +466,7 @@ export function applySchemeToPlan(
           const ws: any = {
             reps: loading.reps,
             rir: loading.rir,
-            weight: Math.round(weight * 10) / 10,
+            weight: roundedNewWeight,
             tempo: loading.tempo,
             restSeconds: loading.restSec,
           };
@@ -460,6 +476,13 @@ export function applySchemeToPlan(
           }
           return ws;
         });
+        if (Array.isArray(ex.warmupSets) && ex.warmupSets.length > 0 && oldTopWeight > 0 && roundedNewWeight > 0 && oldTopWeight !== roundedNewWeight) {
+          const wRatio = roundedNewWeight / oldTopWeight;
+          ex.warmupSets = ex.warmupSets.map((ws: any) => ({
+            ...ws,
+            weight: Math.max(0, Math.round((Number(ws.weight) || 0) * wRatio * 2) / 2),
+          }));
+        }
         // Не оставлять старую заявку «3×8-12» рядом с новым числом сетов/повторов.
         if (!ex.comment?.includes(scheme.nameRu)) {
           const cleaned = String(ex.comment || '')

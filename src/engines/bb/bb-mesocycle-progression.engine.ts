@@ -92,16 +92,32 @@ export function extractMesocycleProgression(
   // P0-C2 (мастер-план §3.3): peak weights берём ТОЛЬКО из peak-недели — раньше «самый
   // тяжёлый сет за все недели» мог прийти из делода/пика (псевдо-пик) и прогрессия
   // следующего мезо росла от случайной недели.
+  const primaryPeakWeights: Record<string, number> = {};
+  const fallbackPeakWeights: Record<string, number> = {};
   for (const w of previousPlan.weeks) {
     const isPeakWeek = w === peakWeek;
     for (const s of w.sessions) {
       for (const ex of s.exercises) {
+        if ((ex as any).warmupActivator) continue;
         if (isPeakWeek) {
-          // Peak weight: самый тяжёлый work set для каждой мышцы
-          const topWeight = Math.max(...(ex.workSets || []).map(ws => ws.weight || 0));
+          // Peak weight: самый тяжёлый work set для каждой мышцы. Предпочитаем primary-базу
+          // без высококоэффициентных машин (жим ногами/гакк), чтобы не раздуть workMax.
+          const rawWeights = (ex.workSets || []).map(ws => Number(ws.weight)).filter(n => Number.isFinite(n) && n > 0);
+          const topWeight = rawWeights.length > 0 ? Math.max(...rawWeights) : 0;
           if (topWeight > 0) {
-            const current = peakWeights[ex.muscle] || 0;
-            if (topWeight > current) peakWeights[ex.muscle] = topWeight;
+            const nameLower = String(ex.exerciseName || ex.name || '').toLowerCase();
+            const isHighRatioMachine = /жим.*ног|leg.?press|гакк|hack.?squat|смит|smith|тренаж|машин/i.test(nameLower)
+              || (ex as any).exerciseType === 'isolation';
+            if (ex.role === 'primary' && !isHighRatioMachine) {
+              if (!primaryPeakWeights[ex.muscle] || topWeight > primaryPeakWeights[ex.muscle]) {
+                primaryPeakWeights[ex.muscle] = topWeight;
+              }
+            } else if (!isHighRatioMachine || !primaryPeakWeights[ex.muscle]) {
+              const adj = /жим.*ног|leg.?press/i.test(nameLower) ? Math.round((topWeight / 2.2) * 10) / 10 : topWeight;
+              if (!fallbackPeakWeights[ex.muscle] || adj > fallbackPeakWeights[ex.muscle]) {
+                fallbackPeakWeights[ex.muscle] = adj;
+              }
+            }
           }
         }
         // Volume: суммарные сеты per muscle за весь план
@@ -114,6 +130,8 @@ export function extractMesocycleProgression(
       }
     }
   }
+  for (const [m, w] of Object.entries(fallbackPeakWeights)) peakWeights[m] = w;
+  for (const [m, w] of Object.entries(primaryPeakWeights)) peakWeights[m] = w;
 
   // Volume progression: +1-2 сета per muscle (зависит от level и goal)
   const baseDelta = goal === 'cut' ? 0 : goal === 'maintenance' ? 0 : level === 'beginner' ? 1 : level === 'enhanced' ? 2 : 1;
@@ -195,9 +213,11 @@ export function applyWeightProgression(
  * Используется для rotation avoidance — понижаем приоритет повторов.
  */
 export function wasInPreviousMeso(exerciseName: string, progression: MesocycleProgression): boolean {
-  const name = (exerciseName || '').toLowerCase();
+  const name = (exerciseName || '').trim().toLowerCase();
+  if (!name) return false;
   return progression.previousExercises.some(prev => {
-    const p = (prev || '').toLowerCase();
+    const p = (prev || '').trim().toLowerCase();
+    if (!p) return false;
     return p === name || p.includes(name) || name.includes(p);
   });
 }

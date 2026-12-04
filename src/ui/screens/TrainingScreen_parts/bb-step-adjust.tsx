@@ -24,7 +24,7 @@ import { FFChart } from '../SRCBBScreen_parts/ProMetricsPanel';
 import { PopupSelect, ExpandableCard } from '../SRCBBScreen_parts/TrainingPopups';
 import { BTN, BTN_GHOST, IN, SMALL, H } from './training-ui';
 import { PHASE_COLORS } from './PlanOutput';
-import { CollapsibleCard, phaseForWeek, exerciseComment, backSubgroupLabel, armHeadLabel, bbExerciseIdentity, clampInlineNumber, computeBulkWeekEdits, propagateEditAcrossWeeks, type BBPhase, type Step, type BBInlineEdit } from './bb-auto-constructor-shared';
+import { CollapsibleCard, phaseForWeek, exerciseComment, backSubgroupLabel, armHeadLabel, bbExerciseIdentity, InlineNumInput, computeBulkWeekEdits, propagateEditAcrossWeeks, type BBPhase, type Step, type BBInlineEdit } from './bb-auto-constructor-shared';
 import { exerciseFeatureBadges, planSetsBreakdown, canonTechniqueId } from './bb-technique-display';
 import { muscleLabel } from './bb-labels';
 import type { SavedBBPlan } from './bb-plans-store';
@@ -542,14 +542,14 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                     {editBadges.map((fb, fbi) => <span key={fbi} style={{ fontSize:10, fontWeight:700, padding:'1px 6px', borderRadius:5, background:fb.color+'20', color:fb.color, marginLeft:6 }}>{fb.icon} {fb.label}</span>)}
                   </div>
                   <div style={{ display:'flex', gap:8, marginBottom:6, flexWrap:'wrap', alignItems:'center' }}>
-                    <div><span style={{ ...SMALL, fontSize:11 }}>Сеты</span><input type="number" value={edit.sets} min={0} max={20} onChange={e2 => commitEdits({ ...editsRef.current, [editKey]: { ...edit, sets: clampInlineNumber(e2.target.value, 0, 20, edit.sets) } })} style={{ width:45, background:'var(--surface-subtle, rgba(24,24,27,0.85))', color: 'var(--text, #fff)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:'4px 8px', fontSize:11 }} /></div>
-                    <div><span style={{ ...SMALL, fontSize:11 }}>Повт</span><input type="number" value={edit.reps} min={1} max={30} onChange={e2 => commitEdits({ ...editsRef.current, [editKey]: { ...edit, reps: clampInlineNumber(e2.target.value, 1, 30, edit.reps) } })} style={{ width:45, ...IN }} /></div>
-                    <div><span style={{ ...SMALL, fontSize:11 }}>Вес, кг</span><input type="number" value={edit.weight} min={0} max={500} onChange={e2 => commitEdits({ ...editsRef.current, [editKey]: { ...edit, weight: clampInlineNumber(e2.target.value, 0, 500, edit.weight) } })} style={{ width:55, ...IN }} /></div>
-                    <div><span style={{ ...SMALL, fontSize:11 }}>RIR</span><input type="number" value={edit.rir ?? (e as any).rir ?? 2} min={0} max={5} onChange={e2 => commitEdits({ ...editsRef.current, [editKey]: { ...edit, rir: clampInlineNumber(e2.target.value, 0, 5, edit.rir ?? (e as any).rir ?? 2) } })} style={{ width:45, ...IN }} /></div>
+                    <div><span style={{ ...SMALL, fontSize:11 }}>Сеты</span><InlineNumInput value={edit.sets} min={0} max={20} onCommit={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, sets: v } })} style={{ width:45, background:'var(--surface-subtle, rgba(24,24,27,0.85))', color: 'var(--text, #fff)', border:'1px solid rgba(255,255,255,0.08)', borderRadius:8, padding:'4px 8px', fontSize:11 }} /></div>
+                    <div><span style={{ ...SMALL, fontSize:11 }}>Повт</span><InlineNumInput value={edit.reps} min={1} max={30} onCommit={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, reps: v } })} style={{ width:45, ...IN }} /></div>
+                    <div><span style={{ ...SMALL, fontSize:11 }}>Вес, кг</span><InlineNumInput value={edit.weight} min={0} max={500} onCommit={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, weight: v } })} style={{ width:55, ...IN }} /></div>
+                    <div><span style={{ ...SMALL, fontSize:11 }}>RIR</span><InlineNumInput value={edit.rir ?? (e as any).rir ?? 2} min={0} max={5} onCommit={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, rir: v } })} style={{ width:45, ...IN }} /></div>
                     <div style={{ display:'flex', alignItems:'center', gap:3 }}>
                       <span style={{ ...SMALL, fontSize:11 }}>Отдых, с</span>
                       <button type="button" onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, restSeconds: Math.max(20, curRest - 15) } })} style={{ padding:'3px 6px', borderRadius:6, fontSize:10, cursor:'pointer', border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.04)', color:'var(--text, #fff)' }}>−15</button>
-                      <input type="number" value={curRest} min={20} max={360} step={15} onChange={e2 => commitEdits({ ...editsRef.current, [editKey]: { ...edit, restSeconds: clampInlineNumber(e2.target.value, 20, 360, curRest) } })} style={{ width:52, ...IN }} />
+                      <InlineNumInput value={curRest} min={20} max={360} step={15} onCommit={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, restSeconds: v } })} style={{ width:52, ...IN }} />
                       <button type="button" onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, restSeconds: Math.min(360, curRest + 15) } })} style={{ padding:'3px 6px', borderRadius:6, fontSize:10, cursor:'pointer', border:'1px solid rgba(255,255,255,0.12)', background:'rgba(255,255,255,0.04)', color:'var(--text, #fff)' }}>+15</button>
                     </div>
                     <button onClick={() => setExSwapModal({ si, ei, muscle: e.muscle, currentName: e.name })} style={{ padding:'3px 8px', borderRadius:8, fontSize:11, cursor:'pointer', border:'1px solid rgba(255,255,255,0.1)', background:'rgba(255,255,255,0.03)', color: 'var(--text, #fff)' }}>🔄 Заменить</button>
@@ -576,12 +576,15 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                       value={edit.technique ?? (canonTechniqueId(((e as any).workSets || [])[(e as any).workSets?.length - 1]?.technique) || canonTechniqueId((e as any).technique) || 'none')}
                       onChange={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, technique: v } })}
                       options={[
-                        { id: 'none', label: '— интенсив-техника —' },
+                        { id: 'none', label: '— без техники —' },
                         { id: 'drop_set', label: '💥 Дроп-сет' },
                         { id: 'rest_pause', label: '⏱ Рест-пауза' },
                         { id: 'myo_reps', label: '🧬 Мио-репс' },
+                        { id: 'pause_rep', label: '⏸ Пауза-репс' },
+                        { id: 'mechanical_drop', label: '🔧 Мех. дроп-сет' },
                         { id: 'negative', label: '⬇️ Негативы' },
                         { id: 'twenty_ones', label: '2️⃣1️⃣ 21s' },
+                        { id: 'lengthened_partials', label: '📏 Частичные в растяжении' },
                       ]}
                     />
                     <PopupSelect

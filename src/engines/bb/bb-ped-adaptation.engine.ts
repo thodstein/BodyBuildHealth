@@ -110,6 +110,12 @@ export const AAS_SUBSTANCE_TEQ: Record<string, number> = {
 function resolveTequivKey(raw: string): string {
   const k = String(raw).toLowerCase().replace(/[^a-z0-9_]/g, '').trim();
   if (AAS_SUBSTANCE_TEQ[k] != null) return k;
+  const aliasMap: Record<string, string> = {
+    bold_cyp: 'boldenone',
+    bold_ace: 'boldenone',
+    nandro_dec: 'nandrolone',
+  };
+  if (aliasMap[k]) return aliasMap[k];
   // Частичные совпадения: 'tren_acetate' → tren; 'deca_200' → deca; 'eq' → eq
   const parts = [k];
   for (const cand of Object.keys(AAS_SUBSTANCE_TEQ)) {
@@ -125,14 +131,18 @@ function resolveTequivKey(raw: string): string {
  */
 export function computeAASEquivDose(pedDoses?: Record<string, number>): number {
   const doses = pedDoses || {};
-  let total = parseDose(doses['AAS']) * (PED_META.AAS?.tEq ?? 1.0);
+  const aasVal = parseDose(doses['AAS']) * (PED_META.AAS?.tEq ?? 1.0);
+  let specificTotal = 0;
   for (const [k, v] of Object.entries(doses)) {
     if (k === 'AAS') continue;
     const canon = resolveTequivKey(k);
     if (!canon || AAS_SUBSTANCE_TEQ[canon] == null) continue;
-    total += parseDose(v) * AAS_SUBSTANCE_TEQ[canon];
+    specificTotal += parseDose(v) * AAS_SUBSTANCE_TEQ[canon];
   }
-  return Math.round(total * 10) / 10;
+  if (aasVal > 0 && specificTotal > 0 && Math.abs(aasVal - Math.round(specificTotal)) <= 1) {
+    return Math.round(specificTotal * 10) / 10;
+  }
+  return Math.round((aasVal + specificTotal) * 10) / 10;
 }
 
 /**
@@ -453,8 +463,9 @@ export function assessFemalePedSafety(input: {
   const teq = computeAASEquivDose(doses);
   const warnings: string[] = [];
   const redFlags: string[] = [];
-  const hasHighAndro = peds.some((p) => /tren|test|mast|drost|stan|winstrol|dbol|methan|anadrol|superdrol|halo|deca|nandro|npp/.test(p))
-    || Object.entries(doses).some(([k, v]) => parseDose(v) > 0 && /tren|test|mast|drost|stan|winstrol|dbol|methan|anadrol|superdrol|halo|deca|nandro|npp/i.test(k));
+  const highAndroRe = /tren|test|mast|drost|stan|winstrol|dbol|methan|anadrol|oxymeth|adrol|superdrol|sdrol|halo|deca|nandro|npp|trest|ment|dhb|bold|equip|tbol|turinabol|methyltest|sust/i;
+  const hasHighAndro = peds.some((p) => highAndroRe.test(p))
+    || Object.entries(doses).some(([k, v]) => parseDose(v) > 0 && highAndroRe.test(k));
   const hasMildFemaleOral = peds.some((p) => /oxan|anavar|prim|aas/.test(p)) || teq > 0;
 
   let risk: FemalePedSafetyResult['virilizationRisk'] = 'none';

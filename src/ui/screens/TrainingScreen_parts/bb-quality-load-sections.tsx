@@ -290,7 +290,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                   type="button"
                   onClick={() => setQualityWeek(w.week)}
                   aria-pressed={active}
-                  title={`Нед ${w.week}: ${(w as any).phase || ''}${(w as any).deload ? ' (делод)' : ''}${(w as any).taper ? ' (taper)' : ''}`}
+                  title={`Нед ${w.week}: ${(PHASE_LABELS as any)[String((w as any).phase || ((w as any).deload ? 'deload' : 'accumulation'))] || (w as any).phase || ''}${(w as any).deload ? ' (делод)' : ''}${(w as any).taper ? ' (тапер)' : ''}`}
                   style={{
                     padding: '4px 8px',
                     borderRadius: 8,

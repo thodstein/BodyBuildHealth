@@ -347,9 +347,11 @@ function persistBBPlans(updated: SavedBBPlan[]): SavedBBPlan[] {
     lastBBPlansStoreError = isQuota
       ? 'Недостаточно места в локальном хранилище (QuotaExceededError) — удалите старые сохранённые планы.'
       : 'Не удалось сохранить вариант плана в хранилище.';
-    return updated;
+    return loadSavedBBPlans();
   }
 }
+
+let _planIdSeq = 0;
 
 export function saveBBPlanVariant(
   name: string,
@@ -359,7 +361,7 @@ export function saveBBPlanVariant(
 ): SavedBBPlan[] {
   const existing = loadSavedBBPlans();
   const entry: SavedBBPlan = {
-    id: 'bbplan_' + Date.now(),
+    id: 'bbplan_' + Date.now() + '_' + (++_planIdSeq),
     name,
     date: new Date().toISOString(),
     plan,

@@ -59,8 +59,11 @@ export function assessReadiness(input: {
   let acwr: number | undefined = input.acwrRatio;
   if (acwr == null || !Number.isFinite(acwr)) {
     try {
-      const r = calculateACWR();
-      if (Number.isFinite(r) && r !== 1.0) acwr = r;
+      const srpe = loadSRPESessions();
+      if (srpe.length >= 4) {
+        const r = acuteChronicRatio(toDailyLoads(srpe)).ratio;
+        if (Number.isFinite(r)) acwr = r;
+      }
     } catch { /* ignore */ }
   }
   if (acwr != null) {

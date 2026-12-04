@@ -95,7 +95,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
   const femaleSafety = !isMinor && sex === 'female' && peds.length > 0
     ? assessFemalePedSafety({ sex, peds, pedDoses })
     : null;
-  const canBlastCruise = !isMinor && peds.length > 0 && coursePhase !== 'pct';
+  const canBlastCruise = !isMinor && peds.length > 0 && coursePhase !== 'pct' && coursePhase !== 'off';
   /* Пресет — явная макро-команда над настройками шага 1: применяем и СООБЩАЕМ,
      что изменили (раньше перезапись была тихой, а meadows не делал ничего). */
   const applyProPreset = (v: string) => {
@@ -301,7 +301,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
             <div style={{ marginTop: 6, opacity: 0.85, padding: '5px 7px', background: 'rgba(236,72,153,0.08)', borderRadius: 6 }}>В плане: памп-изоляции получат пометку <b>BFR 30-15-15-15 @25% 1ПМ, отдых 30 сек, RIR 2</b>. Тяжёлые базовые не трогаются. Не для новичков и при проблемах с сосудами.</div>
           </div>
         )}
-        {blastCruiseEnabled && (
+        {canBlastCruise && blastCruiseEnabled && (
           <div style={{ marginTop: 8, padding: 10, borderRadius: 10, background: 'rgba(250,204,21,0.06)', border: '1px solid rgba(250,204,21,0.18)', ...NOTE }}>
             <div style={{ fontWeight: 800, color: '#facc15', marginBottom: 4 }}>🔄 Что такое Blast/Cruise и как работает</div>
             <div>Blast — недели высокой дозы (объём ×1.15), Cruise — недели низкой (×0.85, RIR +1), чередование для долгосрочного курса. Позволяет держать высокий объём без перетрена. Настраивается: Blast 4-12 недель, Cruise 2-8 недель.</div>
@@ -311,7 +311,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
       </BbCard>
 
       {/* Рекомендации по питанию — справочные ориентиры под цель */}
-      <BbCard icon="🥗" accent="#22c55e" title={`Ориентиры по питанию (${goal})`}
+      <BbCard icon="🥗" accent="#22c55e" title={`Ориентиры по питанию (${({ mass: 'масса', cut: 'сушка', recomp: 'рекомпозиция', maintenance: 'поддержание', strength_mass: 'сила + масса' } as Record<string, string>)[goal] || goal})`}
         desc="Справочные ориентиры под цель — питание настраивается в отдельном планировщике (значения не применяются к тренировочному плану)."
       >
         {(() => {
@@ -324,7 +324,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
           };
           const n = nut[goal] || nut.mass;
           const calMult = (pedAdapt.combinedMrvMultiplier - 1) * 3 + 1;
-          const adjCal = goal === 'cut' ? n.cal : n.cal.replace(/\d+/, m => String(Math.round(Number(m) * calMult)));
+          const adjCal = goal === 'cut' ? n.cal : n.cal.replace(/\d+/g, m => String(Math.round(Number(m) * calMult)));
           return (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, ...NOTE }}>
               <div><span>Калории: </span><span style={{ fontWeight: 700, color: '#f59e0b' }}>{adjCal}</span></div>

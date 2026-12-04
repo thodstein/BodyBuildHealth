@@ -207,21 +207,24 @@ export function planPackingDrops(
     if (pat && pat !== 'unknown' && !keep.some((k, j) => k && j !== cand && items[j].pattern === pat)) break;
     const sKeys = items[cand].strictKeys || [];
     if (sKeys.some(g => !keep.some((k, j) => k && j !== cand && (items[j].strictKeys || []).includes(g)))) break;
-    // Перелив снятого в оставшиеся незалоченные в пределах капов.
+    // Перелив снятого в оставшиеся незалоченные в пределах капов (через копию,
+    // чтобы не сломать sets при нехватке места и break).
     let need = sets[cand];
+    const trialSets = [...sets];
     const receivers = keep
       .map((k, i) => ({ k, i }))
       .filter(({ k, i }) => k && i !== cand && !locked[i])
       .sort((a, b) => (caps[b.i] - caps[a.i]) || (a.i - b.i));
     for (const { i } of receivers) {
       if (need <= 0) break;
-      const room = caps[i] - sets[i];
+      const room = caps[i] - trialSets[i];
       if (room <= 0) continue;
       const add = Math.min(room, need);
-      sets[i] += add;
+      trialSets[i] += add;
       need -= add;
     }
     if (need > 0) break;
+    for (let i = 0; i < trialSets.length; i++) sets[i] = trialSets[i];
     keep[cand] = false;
     sets[cand] = 0;
   }
