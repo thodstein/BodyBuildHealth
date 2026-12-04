@@ -9,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
-import { buildArmBlock, nextArmWorkMax } from '../../../../engines/arm/arm-annual';
+import { buildArmBlock, nextArmWorkMax, armWorkMaxOnly, isArmWorkMaxKey } from '../../../../engines/arm/arm-annual';
 import { loadAnnualTrainingPlan } from '../../../../engines/annual-training/annual-training-storage';
 import { armYearWorkMaxLine, armContinuityPlan, ArmAutoConstructor } from '../ArmAutoConstructor';
 
@@ -22,6 +22,28 @@ const ARM_CFG: any = {
 
 beforeEach(() => {
   localStorage.clear();
+});
+
+describe('armWorkMaxOnly: BB-ключи не попадают в ARM', () => {
+  it('оставляет ARM-мышцы/алиасы, выкидывает chest/back/legs', () => {
+    const wm = armWorkMaxOnly({
+      wrist_flexors: 80,
+      wrist: 70,
+      pron: 55,
+      biceps_short: 40,
+      chest: 100,
+      back: 110,
+      legs: 140,
+      default: 82,
+    } as any);
+    expect(wm).toEqual({ wrist_flexors: 80, wrist: 70, pron: 55, biceps_short: 40 });
+    expect(isArmWorkMaxKey('grip_pinch')).toBe(true);
+    expect(isArmWorkMaxKey('chest')).toBe(false);
+  });
+  it('nextArmWorkMax не переносит чужие ключи и нули', () => {
+    const inherited = nextArmWorkMax(null, { wrist_flexors: 90, chest: 100, pronators: 0 });
+    expect(inherited).toEqual({ wrist_flexors: 90 });
+  });
 });
 
 describe('nextArmWorkMax: перенос максимумов между блоками года', () => {
@@ -102,6 +124,10 @@ describe('armYearWorkMaxLine: строка итога года', () => {
     expect(armYearWorkMaxLine({}, 'none')).toBe('WorkMax: не задан');
     expect(armYearWorkMaxLine({ wrist_flexors: 0 }, 'none')).toBe('WorkMax: не задан');
     expect(armYearWorkMaxLine({}, 'prev')).toBe('WorkMax: не задан');
+    // BB-ключи не печатаются как максимумы ARM (live-аудит 2026-12).
+    expect(armYearWorkMaxLine({ wrist_flexors: 80, chest: 100, back: 110, legs: 140 }, 'prev')).toBe(
+      'WorkMax из предыдущего блока: Сгибатели кисти (cup) 80 кг',
+    );
   });
 });
 

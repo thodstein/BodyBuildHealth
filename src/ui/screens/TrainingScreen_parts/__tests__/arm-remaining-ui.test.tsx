@@ -121,6 +121,8 @@ describe('Арм-конструктор: остаточные долги', () =>
         settings: {
           training: {
             workMaxByExercise: { wrist: 50, grip: 90, pron: 40, sup: 30, rolling_thunder: 80 },
+            // BB-максимумы в том же профиле не должны появляться в ARM-карточке.
+            workMax: { chest: 100, back: 110, legs: 140 },
           },
         },
       }),
@@ -137,6 +139,10 @@ describe('Арм-конструктор: остаточные долги', () =>
     expect(card.textContent).toContain('Супинация (sup)');
     // exercise-id не маскируется под мышцу — выводится сырым ключом
     expect(card.textContent).toContain('rolling_thunder');
+    // BB-ключи профиля не выдаются за максимумы ARM.
+    expect(card.textContent).not.toContain('chest');
+    expect(card.textContent).not.toContain('back 110');
+    expect(card.textContent).not.toContain('legs');
   });
 
   it('план-вью показывает строку дрилла «🧭 Техника»', () => {

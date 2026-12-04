@@ -270,10 +270,11 @@
 | `vitest src/engines/arm` | **126 файлов / 1603 теста, 0 падений** (было 116/1477 на старте; +45 feature/review, +14 audit, +2 metrics, +3 armlift, +1 export, +10 weakpoint, +4 MEV, +5 coverage, +3 biceps, +2 annual, +9 остаток, +11 аудит 2026-12) |
 | Новый файл регрессий | `arm-planner-audit-2026-11.test.ts` (14) + `arm-metrics.test.ts` (2) + `arm-planner-features-2026-11.test.ts` (50) + coverage/biceps/annual/weakpoint/pose |
 | `npm run type-check` | **0 ошибок** (полный `tsc --noEmit`, exit 0) |
-| `vitest .../__tests__/arm-*` | **34 файла / 262 теста, 0 падений** (+pose-UI, калибровка, техника, consent, thumb/ulnar, баланс, покрытие, annual-workmax, coverage-hint) |
+| `vitest .../__tests__/arm-*` | **34 файла / 264 теста, 0 падений** (+pose-UI, калибровка, техника, consent, thumb/ulnar, баланс, покрытие, annual-workmax, coverage-hint, BB-ключи) |
 | `vitest annual-training + pose-angles` | **9 файлов / 142 теста, 0 падений** (в т.ч. taper из UI-конфига, discipline, build→sync не stale, весовая категория только на ref) |
 | Полный `TrainingScreen_parts/__tests__` | 237 файлов / 2424 теста: **226 файлов / 2403 теста зелёные**, 21 падение в 11 чужих файлах (`bb-auto-*`, `bb-diag`, `bb-ex-swap`, `bb-hub-*`, `bb-wave*`, `injury-select-card`, `wl-diagnostics-hub`) — не арм-зона; `bb-auto-nav` падает и на HEAD (проверено `git show HEAD:…/BbAutoConstructor.tsx`) |
-| Независимый verifier | tsc 0; arm 126/1601; UI 34/261; annual+pose 9/142; APK OK; whitespace OK; нашёл остаточный `stale` при `weightClass` только на ref — исправлен (`configHashOf` уже учитывает ref.weightClass), тест добавлен |
+| Независимый verifier | tsc 0; arm 126/1603; UI 34/264; annual+pose 9/142; APK OK; whitespace OK; нашёл остаточный `stale` при `weightClass` только на ref — исправлен (`configHashOf` уже учитывает ref.weightClass), тест добавлен |
+| Live-прогон production-сборки | `vite preview` + встроенный браузер: приложение грузится без console errors; «2 Атлет» → coverage-свитч включает подсказку; «⚡ Собрать план» → 8 нед / 33 сессии / 186 упр.; «🗓 Собрать год» → 1 блок, annual-plan записан; нашёл утечку BB-ключей (`chest/back/legs`) в ARM WorkMax — исправлено `armWorkMaxOnly` |
 | `npm run verify:apk-design` | OK |
 | Детерминизм | два прогона одного входа дают одинаковый JSON (seeded RNG сохранён) |
 | Дамп 5 профилей | вес 0 без workMax; наружная ротация есть; MEV-дефицит сокращён (см. таблицу ниже); tendon-нагрузка не растёт от floor |
@@ -432,6 +433,9 @@
 - **`warmupSets`** переносятся в `UserBlock` годового/ручного плана (тест).
 - **Кросс-мезо**: `armContinuityPlan` отклоняет план другой дисциплины или
   старше 120 дней (практика) и пишет причину пропуска в flash; тест.
+- **Чужие workMax из профиля**: live-прогон показал `chest/back/legs` в строке
+  ARM WorkMax и в persisted-конфиге года. `armWorkMaxOnly`/`isArmWorkMaxKey`
+  фильтруют ARM-мышцы/алиасы, карточка весов и годовая строка чистые (тесты).
 
 **Остаток (осознанно, P2/P3)**
 - ARM-блок из годовой панели ББ (`MacrocyclePanel`) без явной дисциплины

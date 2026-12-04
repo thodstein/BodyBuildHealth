@@ -66,6 +66,8 @@ import {
   armYearBlocksToMacro,
   nextArmWorkMax,
   hasArmWorkMaxData,
+  armWorkMaxOnly,
+  isArmWorkMaxKey,
 } from '../../../engines/arm/arm-annual';
 import { syncArmExerciseWorkSets } from '../../../engines/arm/arm-sets-integrity.engine';
 import { loadArmAnnotations, armAnnotationLines } from '../../../engines/arm/arm-annotations.engine';
@@ -1110,7 +1112,7 @@ export function armYearWorkMaxLine(
   source: 'profile' | 'prev' | 'none',
 ): string {
   const entries = Object.entries(workMax || {})
-    .filter(([, v]) => Number(v) > 0)
+    .filter(([k, v]) => Number(v) > 0 && isArmWorkMaxKey(k))
     .slice(0, 3)
     .map(([m, v]) => `${ARM_MUSCLE_RU[m] || m} ${v} кг`)
     .join(', ');
@@ -1502,6 +1504,18 @@ export function ArmAutoConstructor() {
     }
     return wm;
   }, [profileSnapshot, workMaxEdit]);
+
+  const armWorkMax = useMemo(() => {
+    // Профиль хранит максимумы всех направлений (BB chest/back/legs…). В ARM-план
+    // идут только ARM-мышцы/алиасы + id упражнений арм-каталога (аудит 2026-12).
+    const exIds = new Set((ARM_EXERCISES as any[]).map((e) => String(e.id)));
+    const base = armWorkMaxOnly(workMax);
+    for (const [k, v] of Object.entries(workMax)) {
+      const n = Number(v);
+      if (Number.isFinite(n) && n > 0 && exIds.has(k)) base[k] = n;
+    }
+    return base;
+  }, [workMax]);
 
   // P0-1: число недель могут писать не только с клавиатуры (именной цикл из
   // библиотеки, восстановление варианта) — инпут обязан это отражать.
@@ -2438,7 +2452,7 @@ export function ArmAutoConstructor() {
         specialization,
         // P0-3: явные блоки специализации (цели/доноры по неделям) — только когда заданы.
         specializationSchedule: specialization && specBlocks.length ? specBlocksToSchedule(specBlocks) : undefined,
-        workMax,
+        workMax: armWorkMax,
         // Аудит 2026-11: калибровочная неделя 1 и тестовая неделя каждые N нед.
         calibrationPending: calPending || undefined,
         testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
@@ -2663,7 +2677,7 @@ export function ArmAutoConstructor() {
           const specByPlanWeek = specTargetSetsByPlanWeek(doseOpts.specSets, plan, toInject as ArmWeakPoint[]);
           const inj = injectArmCorrections(plan, toInject as ArmWeakPoint[], {
             level,
-            workMax,
+            workMax: armWorkMax,
             weekIdxs: (plan.weeks || []).map((_: any, i: number) => i),
             ...doseOpts,
             ...(Object.keys(specByPlanWeek).length ? { targetSetsByWeek: specByPlanWeek } : {}),
@@ -2681,14 +2695,14 @@ export function ArmAutoConstructor() {
           const inj = armliftCorrections.spec.length
             ? applyArmliftSpecWave(plan, armliftCorrections.spec, armliftCorrections.items, {
                 level,
-                workMax,
+                workMax: armWorkMax,
                 weekIdxs: allWeekIdxs,
                 weakArmNote: (armliftCorrections as any).weakArmNote,
                 orderNote: (armliftCorrections as any).orderNote,
               })
             : injectArmliftCorrections(plan, armliftCorrections.items, {
                 level,
-                workMax,
+                workMax: armWorkMax,
                 weekIdxs: allWeekIdxs,
                 weakArmNote: (armliftCorrections as any).weakArmNote,
                 orderNote: (armliftCorrections as any).orderNote,
@@ -2802,9 +2816,9 @@ export function ArmAutoConstructor() {
   ] as const;
   const editsCount = Object.keys(armEdits).length;
   const viewPlan = useMemo(() => {
-    const candidate = applyArmEdits(builtPlan, armEdits, workMax);
+    const candidate = applyArmEdits(builtPlan, armEdits, armWorkMax);
     return candidate === builtPlan ? builtPlan : refreshArmPlanSnapshot(candidate, level);
-  }, [builtPlan, armEdits, workMax, level]);
+  }, [builtPlan, armEdits, armWorkMax, level]);
   // План↔факт / выполнение / аудит покрытия — по ПРАВЛЕНОМУ плану (viewPlan):
   // ручные правки меняют сеты, и базовый builtPlan врал бы в «План vs факт»
   // и в выборе худшей точки, тогда как печать/CSV ушли из viewPlan.
@@ -5523,7 +5537,7 @@ export function ArmAutoConstructor() {
                             }
                             const inj = injectArmCorrections(builtPlan, [worst], {
                               level,
-                              workMax,
+                              workMax: armWorkMax,
                               weekIdxs: (builtPlan.weeks || []).map((_: any, i: number) => i),
                             });
                             const next = refreshArmPlanSnapshot(inj.plan, level);
@@ -5572,11 +5586,11 @@ export function ArmAutoConstructor() {
         <AdCard data-arm="weights-card" className="ad-stepview">
           <AdSec
             title="🏋️ Веса — детали"
-            hint="Веса теперь из рабочих максимумов (выше). Если пусто — используется вес из профиля (default). Прогрессия: тяж 82%, техника 60%, памп 68% от максимума. Для grip — support/pinch отдельно."
+            hint="Веса из рабочих максимумов ARM (BB-ключи профиля сюда не попадают). Если пусто — вес по RIR (0 кг), масса тела максимумом не считается. Прогрессия: тяж 82%, техника 60%, памп 68% от максимума. Для grip — support/pinch отдельно."
           >
             <>
               <div className="ad-stats">
-                {Object.entries(workMax)
+                {Object.entries(armWorkMax)
                   .filter(([k]) => k !== 'default')
                   .map(([k, v]) => (
                     <div key={k} className="ad-stat">
@@ -5588,7 +5602,7 @@ export function ArmAutoConstructor() {
                     </div>
                   ))}
               </div>
-              {Object.keys(workMax).filter((k) => k !== 'default').length === 0 && (
+              {Object.keys(armWorkMax).filter((k) => k !== 'default').length === 0 && (
                 <div className="ad-muted">
                   Максимумы не заданы — введи их в «Параметры» или вес тела в профиле, иначе веса подберутся от базы.
                 </div>
@@ -6421,7 +6435,7 @@ export function ArmAutoConstructor() {
                       level,
                       technique,
                       gripFocus,
-                      workMax,
+                      workMax: armWorkMax,
                       weakPoints,
                       focusGroup: specialization ? focusGroup || undefined : undefined,
                       specialization,
@@ -6458,7 +6472,7 @@ export function ArmAutoConstructor() {
                   try {
                     const totalWeeks = yearBlocks.reduce((a: number, b: any) => a + (b.weeks || 0), 0);
                     const macro = armYearBlocksToMacro(yearBlocks as any, totalWeeks || undefined);
-                    let plan = annualPlanFromMacro(macro, { level, workMax, weakPoints });
+                    let plan = annualPlanFromMacro(macro, { level, workMax: armWorkMax, weakPoints });
                     for (const src of yearBlocks as any[]) {
                       const builtRow = res.find((r: any) => r.blockKey === src.blockKey);
                       const wmForBlock = builtRow?.workMaxUsed as Record<string, number> | undefined;

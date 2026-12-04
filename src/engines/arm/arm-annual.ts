@@ -3,6 +3,7 @@
  * Интегрируется в annual-training/block-builders через case 'ARM'.
  */
 import type { ArmBuilderInput, ArmPlan } from './arm-types';
+import { ARM_MUSCLES } from './arm-types';
 import { buildArmPlan } from './arm-builder.engine';
 import { finalizeArmPlan } from './arm-finalize.engine';
 import { applyArmTaperToWeeks, buildArmTaperCurve } from './arm-taper.engine';
@@ -49,6 +50,27 @@ export function hasArmWorkMaxData(workMax: Record<string, number> | null | undef
   return Object.values(workMax).some((v) => Number(v) > 0);
 }
 
+const ARM_WORKMAX_ALIASES = new Set(['wrist', 'grip', 'pron', 'sup', 'biceps_short']);
+
+/** Ключ workMax относится к ARM-планировщику (мышца или legacy-алиас), а не к BB. */
+export function isArmWorkMaxKey(key: string): boolean {
+  return ARM_MUSCLES.includes(key as any) || ARM_WORKMAX_ALIASES.has(key);
+}
+
+/**
+ * Отфильтровать максимумы других направлений из профиля: BB-ключи
+ * (chest/back/legs/…) не должны попадать в ARM-план, годовой перенос
+ * и строку «WorkMax…» (нашёл live-прогон, 2026-12).
+ */
+export function armWorkMaxOnly(workMax: Record<string, number> | null | undefined): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, v] of Object.entries(workMax || {})) {
+    const n = Number(v);
+    if (Number.isFinite(n) && n > 0 && isArmWorkMaxKey(k)) out[k] = n;
+  }
+  return out;
+}
+
 /**
  * workMax для следующего ARM-блока годовой сборки: явный workMax профиля
  * важнее, без него — перенос максимумов из предыдущего собранного блока
@@ -62,8 +84,8 @@ export function nextArmWorkMax(
   const inherited = workMaxFromArmPlan(prevPlan);
   const given = explicit || {};
   // Паритет с buildAnnualBlock: per-key merge, явные положительные значения
-  // важнее наследования; нули/пусто не затирают перенос.
-  const clean = Object.fromEntries(Object.entries(given).filter(([, v]) => Number(v) > 0));
+  // важнее наследования; чужие (BB) ключи и нули не переносятся.
+  const clean = armWorkMaxOnly(given);
   return { ...inherited, ...clean };
 }
 
