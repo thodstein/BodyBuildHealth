@@ -5936,6 +5936,12 @@ export const IndividualPlanProvider: React.FC<{
     // выглядел как один день.
     const _pd: 1 | 3 | 7 = plan.weekPlan ? 7 : plan.threeDayPlan ? 3 : 1;
     setPlanDays(_pd);
+    // FIX (аудит PLN-19): загрузка не должна оставлять режим правки старой
+    // недели/месяца — иначе следующие правки уходят в прежний план.
+    setWeekEditDay(null);
+    setThreeEditDay(null);
+    setMonthPlanMode(false);
+    setSelectedWeek(0);
     if (plan.dayPlan) setGenerated(true);
     // FIX button-audit: шапка Питания/дневник читают опубликованные цели — без этого они
     // оставались от прошлого плана.
@@ -6497,16 +6503,19 @@ export const IndividualPlanProvider: React.FC<{
             const isTrain = isTrainDay(offset);
             // FIX (аудит PLN-25, ревью): периодизация — Pro-настройка; в simple/minimal
             // скрытая карточка не должна менять день.
-            const _perio = _isProMode
-              ? applyCarbPeriodizationMods(carbPeriodization, offset, isTrain, _butchHighOffsets)
-              : { dayKcalMod: 1, dayCarbMod: 1, isRefeedDay: false };
+            // FIX (аудит PLN-12): ручное КБЖУ — «ровно введённые граммы»; карб-цикл
+            // не имеет права двигать день.
+            const _perio =
+              _isProMode && !_manualRun
+                ? applyCarbPeriodizationMods(carbPeriodization, offset, isTrain, _butchHighOffsets)
+                : { dayKcalMod: 1, dayCarbMod: 1, isRefeedDay: false };
             let dayKcalMod = _perio.dayKcalMod,
               dayCarbMod = _perio.dayCarbMod;
             let isRefeedDay = _perio.isRefeedDay;
             // Эпик 6: день тяжёлых ног/высокого объёма — угли +25%, ккал +5%
             // (Helms 2014/2019: legs/high-volume день — максимальная гликогеновая ёмкость).
             // heavyTrainDay — день недели из DAY_LABELS; применяется поверх периодизации.
-            const _isHeavyDay = _isProMode && isHeavyDayForOffset(heavyTrainDay, offset, DAY_LABELS);
+            const _isHeavyDay = _isProMode && !_manualRun && isHeavyDayForOffset(heavyTrainDay, offset, DAY_LABELS);
             if (_isHeavyDay) {
               dayKcalMod *= 1.05;
               dayCarbMod *= 1.25;
@@ -6581,7 +6590,9 @@ export const IndividualPlanProvider: React.FC<{
               : null;
             // #7 Anti-oscillation: если компенсация и cycling толкают в одну сторону —
             // демпфируем компенсацию (не стекаем +15% training-day с +200 недобора).
-            const _diaryActive = !!(diaryComp && diaryComp.applied);
+            // FIX (аудит PLN-11): ручное КБЖУ — «ровно введённые граммы»; компенсация
+            // по дневнику в ручном режиме не применяется.
+            const _diaryActive = !!(diaryComp && diaryComp.applied) && !_manualRun;
             const _cycDir = dayKcalMod - 1; // >0 = up-day, <0 = down-day
             const _dampK =
               _diaryActive && Math.sign(_cycDir) === Math.sign(diaryComp.delta.kcal) ? 1 - Math.abs(_cycDir) : 1;
@@ -6609,7 +6620,7 @@ export const IndividualPlanProvider: React.FC<{
             let _fastingDay = false;
             try {
               // FIX (аудит PLN-25, ревью): календарь спецприёмов — Pro-карточка.
-              const _sm = _isProMode ? JSON.parse(localStorage.getItem('he_special_meals') || '[]') : [];
+              const _sm = _isProMode && !_manualRun ? JSON.parse(localStorage.getItem('he_special_meals') || '[]') : [];
               if (Array.isArray(_sm)) {
                 const _todaySpecial = _sm.filter((m: any) => m && m.date === _prepDate);
                 if (!isRefeedDay) {
@@ -6663,7 +6674,7 @@ export const IndividualPlanProvider: React.FC<{
               }
             } catch {}
             // E6: активная конфигурация спецприёма (модалка) с включённой заменой — явные макросы.
-            if (_isProMode && specialMealMode && specialMealReplaceMode) {
+            if (_isProMode && !_manualRun && specialMealMode && specialMealReplaceMode) {
               // P1-fix: явный «Заменить приём» приоритетнее, иначе цель берётся из «Времени приёма»
               // (раньше без явной цели выбор времени не влиял ни на что — «показано ≠ применяется»).
               const _smTarget = effectiveSpecialMealTarget(specialMealReplaceTarget, specialMealTiming);
@@ -6673,7 +6684,7 @@ export const IndividualPlanProvider: React.FC<{
                   kind: 'custom',
                   p: specialMealProteinG,
                   c: specialMealCarbsG,
-                  f: specialMealFatG,
+                  f: specialMealTiming === 'before_bed' ? 10 : specialMealFatG,
                 });
             }
             const _effMealsRaw = _fastingDay

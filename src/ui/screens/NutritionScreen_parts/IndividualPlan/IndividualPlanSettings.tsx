@@ -592,7 +592,9 @@ export const IndividualPlanSettings: React.FC = () => {
     const templates: Record<string, { p: number; f: number; c: number }> = {
       pre_workout: { p: 25, f: 5, c: 40 },
       post_workout: { p: 35, f: 3, c: 55 },
-      before_bed: { p: 35, f: 15, c: 5 },
+      // FIX (аудит PLN-13): протокол «Перед сном» — 10 г жира (поле disabled,
+      // но именно это значение уходит в план).
+      before_bed: { p: 35, f: 10, c: 5 },
       high_protein: { p: 50, f: 10, c: 20 },
       keto: { p: 30, f: 35, c: 5 },
       low_cal_day: { p: 20, f: 5, c: 15 },
@@ -2353,7 +2355,11 @@ export const IndividualPlanSettings: React.FC = () => {
                 >
                   +
                   {Math.round(
-                    ((kbjuMode !== 'manual' ? effectiveKcal : (manualKcal ?? effectiveKcal)) * surplusPct) / 100,
+                    ((Number(calcTargets?.tdee) > 0
+                      ? Number(calcTargets.tdee)
+                      : effectiveKcal / (1 + surplusPct / 100)) *
+                      surplusPct) /
+                      100,
                   )}{' '}
                   ккал
                 </span>
