@@ -112,7 +112,22 @@ export function buildWaterTimeline(args: WaterTimelineArgs): WaterEntry[] {
   // 4. Вечер — за 90 мин до сна.
   push(bed - 90, eveningMl, 'Вечер: не позже чем за 1–2 ч до сна');
 
-  // 5. Выравниваем сумму ровно к цели: остаток отдаём самому крупному приёму.
+  // 5. Одно время — одна строка: подъём/приём/предтрен/сон могут совпасть
+  // (аудит P3: 20/2000 дублей). Сумма при этом сохраняется.
+  const byTime = new Map<string, WaterEntry>();
+  for (const e of entries) {
+    const prev = byTime.get(e.time);
+    if (prev) {
+      prev.ml += e.ml;
+      if (!prev.note.includes(e.note)) prev.note = `${prev.note}; ${e.note}`;
+    } else {
+      byTime.set(e.time, { ...e });
+    }
+  }
+  entries.length = 0;
+  entries.push(...[...byTime.values()].sort((a, b) => (toMin(a.time) ?? 0) - (toMin(b.time) ?? 0)));
+
+  // 6. Выравниваем сумму ровно к цели: остаток отдаём самому крупному приёму.
   const sum = entries.reduce((s, e) => s + e.ml, 0);
   let diff = totalMl - sum;
   if (diff !== 0 && entries.length > 0) {

@@ -3018,8 +3018,9 @@ export const IndividualPlanResults: React.FC = () => {
               return (
                 <WeeklyReviewCard
                   days={days}
-                  targetKcal={dayPlan?.totals?.kcal || effectiveKcal || 0}
-                  targetProteinG={dayPlan?.totals?.p || effectiveP || 0}
+                  // FIX (P3): цель недельного разбора — цель дня, а не факт dayPlan.
+                  targetKcal={(dayPlan as any)?.dayTargets?.kcal || effectiveKcal || 0}
+                  targetProteinG={(dayPlan as any)?.dayTargets?.p || effectiveP || 0}
                   weightLog={(() => {
                     try {
                       return getWeightLog().map((e) => ({ date: e.date, weightKg: e.weight }));

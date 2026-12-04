@@ -7906,10 +7906,17 @@ export const IndividualPlanProvider: React.FC<{
   const _trainDaysArr = Array.from({ length: 7 }, (_, i) => isTrainDay(i));
 
   const saveCurrentPlan = () => {
+    // FIX (P3): имя сохраняемого плана — из редактируемого дня, а не из dayPlan-зеркала.
+    const _dayForName =
+      weekEditDay !== null && weekPlan?.days?.[weekEditDay]
+        ? weekPlan.days[weekEditDay]
+        : threeEditDay !== null && threeDayPlan?.days?.[threeEditDay]
+          ? threeDayPlan.days[threeEditDay]
+          : dayPlan;
     // E7: prompt() → модалка (мобильный UX, нативный prompt блокировался в Telegram WebApp)
     setSavePlanPrompt({
       open: true,
-      value: `${new Date().toLocaleDateString('ru-RU')} · ${Math.round(dayPlan?.totals?.kcal || 0)} ккал`,
+      value: `${new Date().toLocaleDateString('ru-RU')} · ${Math.round(_dayForName?.totals?.kcal || 0)} ккал`,
     });
   };
   const confirmSavePlan = () => {

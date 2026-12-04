@@ -43,6 +43,25 @@ describe('Водный таймлайн: объём равен цели', () => 
     expect(rest.totalMl).toBe(Math.round(90 * 35));
   });
 
+  it('не дублирует одно и то же время (подъём/приём/предтрен)', () => {
+    const args = {
+      ...(base as any),
+      wakeTime: '06:30',
+      meals: [
+        { time: '06:30', label: 'Завтрак' },
+        { time: '13:00', label: 'Обед' },
+        { time: '19:00', label: 'Ужин' },
+        { time: '16:00', label: 'Перекус' },
+      ],
+      trainStart: '19:00',
+    };
+    const tl = buildWaterTimeline(args);
+    const times = tl.map((e) => e.time);
+    expect(new Set(times).size).toBe(times.length);
+    expect(sumMl(tl)).toBe(buildWaterTarget(args).totalMl);
+    expect(times).toEqual([...times].sort((a, b) => toMin(a) - toMin(b)));
+  });
+
   it('интенсивность меняет пот (low < medium < high)', () => {
     const low = buildWaterTarget({ ...(base as any), intensity: 'low' }).sweatMl;
     const med = buildWaterTarget({ ...(base as any), intensity: 'medium' }).sweatMl;
