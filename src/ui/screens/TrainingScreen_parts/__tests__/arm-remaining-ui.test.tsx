@@ -146,6 +146,17 @@ describe('Арм-конструктор: остаточные долги', () =>
     const tips = Array.from(document.querySelectorAll('.ad-tip')).map((el) => el.textContent || '');
     expect(tips.some((t) => t.includes('🧭 Техника'))).toBe(true);
   });
+
+  it('опция частоты честно предупреждает про 8–9 упражнений в сессии', () => {
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '2 Атлет' }));
+    expect(document.querySelector('[data-arm="coverage-hint"]')).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: /Приоритет покрытия/ }));
+    const hint = document.querySelector('[data-arm="coverage-hint"]');
+    expect(hint, 'подсказка о длине сессии').not.toBeNull();
+    expect(hint!.textContent).toContain('8–9 упражнений');
+    expect(hint!.textContent).toContain('10–15 мин');
+  });
 });
 
 describe('ArmRulebookPanel: профиль, пришедший после первого рендера', () => {

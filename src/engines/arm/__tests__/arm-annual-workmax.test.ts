@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
-import { workMaxFromArmPlan } from '../arm-annual';
+import { workMaxFromArmPlan, armPlanToUserWeeks } from '../arm-annual';
 
 describe('workMaxFromArmPlan (годовая автосборка)', () => {
   it('восстанавливает максимум из рабочего веса последней рабочей недели', () => {
@@ -31,5 +31,36 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
       weeks: [{ week: 1, sessions: [{ exercises: [{ muscle: 'wrist_flexors', workSets: [{ weight: 0 }] }] }] }],
     };
     expect(workMaxFromArmPlan(plan)).toEqual({});
+  });
+});
+
+describe('armPlanToUserWeeks: разминка не теряется при переносе', () => {
+  it('warmupSets упражнения доезжают до UserBlock', () => {
+    const plan: any = finalizeArmPlan(
+      buildArmPlan({
+        discipline: 'armwrestling',
+        patternId: 'arm_4_upper_lower',
+        level: 'intermediate',
+        goal: 'strength',
+        technique: 'toproll',
+        weeks: 4,
+        workMax: { wrist_flexors: 80, pronators: 60 },
+      } as any),
+      { level: 'intermediate' },
+    );
+    const withWarmup = plan.weeks
+      .flatMap((w: any) => w.sessions.flatMap((s: any) => s.exercises))
+      .filter((e: any) => Array.isArray(e.warmupSets) && e.warmupSets.length);
+    expect(withWarmup.length).toBeGreaterThan(0);
+    const weeks = armPlanToUserWeeks(plan);
+    const blocks = weeks.flatMap((w: any) => w.sessions.flatMap((s: any) => s.blocks));
+    expect(blocks.some((b: any) => Array.isArray(b.warmupSets) && b.warmupSets.length > 0)).toBe(true);
+    for (const b of blocks) {
+      if (!b.warmupSets) continue;
+      for (const ws of b.warmupSets) {
+        expect(Number.isFinite(ws.load)).toBe(true);
+        expect(ws.reps).toBeGreaterThan(0);
+      }
+    }
   });
 });

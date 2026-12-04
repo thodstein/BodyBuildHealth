@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildArmMacrocycle } from '../../arm/arm-macrocycle.engine';
 import { workMaxFromArmPlan } from '../../arm/arm-annual';
-import { annualPlanFromMacro, buildAnnualBlock, buildAnnualPlan } from '../block-builders.engine';
+import { annualPlanFromMacro, buildAnnualBlock, buildAnnualPlan, syncAnnualPlan } from '../block-builders.engine';
 
 describe('ARM annual: перенос workMax между блоками', () => {
   it('второй блок наследует фактические максимумы первого', () => {
@@ -42,5 +42,76 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(arms.length).toBeGreaterThanOrEqual(2);
     const secondWm = ((arms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
     expect(secondWm.wrist_flexors).toBeGreaterThan(0);
+  });
+
+  it('discipline из конфига доезжает до ARM-блока (иначе армлифтер получал армрестлинг)', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const built = buildAnnualBlock(
+      { ...plan.blocks[0], config: { ...plan.blocks[0].config, discipline: 'armlifting' } as any },
+      plan,
+      macro,
+      { level: 'intermediate' },
+    );
+    expect(built.status).toBe('built');
+    expect((built.result!.armPlan as any).discipline).toBe('armlifting');
+  });
+
+  it('taper из UI-конфига доезжает до сохранённого ARM-блока', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const built = buildAnnualBlock(
+      {
+        ...plan.blocks[0],
+        config: { ...plan.blocks[0].config, taper: { enabled: true, weeks: 2 } } as any,
+      },
+      plan,
+      macro,
+      { level: 'intermediate' },
+    );
+    expect(built.status).toBe('built');
+    const weeks = (built.result!.armPlan as any).weeks as any[];
+    expect(weeks[weeks.length - 1].taper).toBe(true);
+  });
+
+  it('taper без явных недель берёт defaultTaper по приоритету (A=3)', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const built = buildAnnualBlock(
+      {
+        ...plan.blocks[0],
+        config: { ...plan.blocks[0].config, taper: { enabled: true }, competitionPriority: 'A' } as any,
+      },
+      plan,
+      macro,
+      { level: 'intermediate' },
+    );
+    expect(built.status).toBe('built');
+    const weeks = (built.result!.armPlan as any).weeks as any[];
+    expect(weeks.slice(-3).every((w: any) => w.taper === true)).toBe(true);
+  });
+
+  it('сборка → sync не помечает ARM-блок stale', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const built = buildAnnualBlock(plan.blocks[0], plan, macro, { level: 'intermediate' });
+    const withBuilt = { ...plan, blocks: [built, ...plan.blocks.slice(1)] };
+    const synced = syncAnnualPlan(withBuilt, macro);
+    expect(synced.blocks[0].status).not.toBe('stale');
+    expect(synced.blocks[0].status).toBe('built');
+  });
+
+  it('весовая категория только на ref не делает блок stale', () => {
+    const macro: any = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const refWithWc = { ...plan.blocks[0].ref, weightClass: '85' } as any;
+    const built = buildAnnualBlock({ ...plan.blocks[0], ref: refWithWc, config: {} }, plan, macro, {
+      level: 'intermediate',
+    });
+    expect(built.status).toBe('built');
+    expect(built.result!.configHash).toBeTruthy();
+    const withBuilt = { ...plan, blocks: [{ ...built, ref: refWithWc }, ...plan.blocks.slice(1)] };
+    const synced = syncAnnualPlan(withBuilt, macro);
+    expect(synced.blocks[0].status).toBe('built');
   });
 });

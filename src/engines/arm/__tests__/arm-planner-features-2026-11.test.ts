@@ -11,6 +11,7 @@ import { injectArmTestWeek, planArmTestWeeks, buildArmTestExercises } from '../a
 import { hookVolumeOf } from '../arm-pro5-safety.engine';
 import { workMaxFromBenchmarks } from '../arm-load-quant.engine';
 import { aggregateArmVolume } from '../arm-volume.engine';
+import { sessionLimitsForArm } from '../arm-volume.engine';
 import { canonicalizeArmMuscle } from '../arm-tendon-sets.engine';
 import { armTendonBudgetFor } from '../arm-tendon-budget.engine';
 import { checkTendonGuard } from '../arm-injury-guard.engine';
@@ -55,6 +56,15 @@ describe('калибровка workMax (P0-1)', () => {
       { exercise: 'cup_hold', weightKg: 20, holdSec: 15 },
     ]);
     expect(r.workMaxPatch.wrist_flexors).toBe(50.5);
+  });
+  it('8 повторов @RIR5 (13 eff) — оценка, а не «измеренный» максимум', () => {
+    const r = calibrateArmWorkMax([{ exercise: 'wrist_curl', weightKg: 40, reps: 8, rir: 5 }]);
+    expect(r.workMaxPatch.wrist_flexors).toBeGreaterThan(0);
+    expect(r.confidence).toBe('estimated');
+    expect(r.notes.some((n) => n.includes('вне окна') || n.includes('оценка'))).toBe(true);
+    expect(calibrateArmWorkMax([{ exercise: 'wrist_curl', weightKg: 40, reps: 6, rir: 2 }]).confidence).toBe(
+      'measured',
+    );
   });
   it('CoC-уровень клампится 0…4: «20» не даёт 500 кг', () => {
     const r = calibrateArmWorkMax([{ exercise: 'coc', cocLevel: 20 }]);
@@ -432,5 +442,100 @@ describe('cup-холд в бенчмарках (данные, а не мёртв
     const wm = workMaxFromBenchmarks({ cupHoldSec: 20 });
     expect(wm.wrist_flexors).toBeGreaterThan(0);
     expect(wm['wrist_flexors_cup_hold']).toBeUndefined();
+  });
+});
+
+describe('специализация заканчивается в баланс-неделях (аудит 2026-12)', () => {
+  const weeklySets = (plan: any, muscle: string, weeks: number[]) =>
+    plan.weeks
+      .filter((w: any) => weeks.includes(w.week))
+      .map((w: any) =>
+        w.sessions
+          .flatMap((s: any) => s.exercises)
+          .filter((e: any) => e.muscle === muscle)
+          .reduce((a: number, e: any) => a + (Number(e.sets) || 0), 0),
+      );
+
+  it('Н7–Н12 не получают спец-буст фокусной мышцы', () => {
+    const spec = make({ weeks: 12, specialization: true, focusGroup: 'pronators', weakPoints: [] }, 'intermediate');
+    const plain = make({ weeks: 12 }, 'intermediate');
+    const balance = [7, 8, 9, 10, 11, 12];
+    const a = weeklySets(spec, 'pronators', balance);
+    const b = weeklySets(plain, 'pronators', balance);
+    expect(a.some((s: number) => s > 0)).toBe(true);
+    expect(a).toEqual(b);
+  });
+  it('буст остаётся в активном блоке специализации (Н1–Н6)', () => {
+    const spec = make({ weeks: 12, specialization: true, focusGroup: 'pronators', weakPoints: [] }, 'intermediate');
+    const plain = make({ weeks: 12 }, 'intermediate');
+    const active = weeklySets(spec, 'pronators', [2, 3, 4]);
+    const base = weeklySets(plain, 'pronators', [2, 3, 4]);
+    const sum = (xs: number[]) => xs.reduce((x, y) => x + y, 0);
+    expect(sum(active)).toBeGreaterThanOrEqual(sum(base));
+  });
+});
+
+describe('fallback-обрезка переполненной сессии (аудит 2026-12)', () => {
+  it('если все упражнения primary — снятые мышцы пишутся в rationale, а не исчезают молча', () => {
+    const muscles = [
+      'wrist_flexors',
+      'pronators',
+      'supinators',
+      'risers',
+      'grip_support',
+      'brachialis',
+      'wrist_extensors',
+    ];
+    const exs = muscles.map((m) => ({
+      muscle: m,
+      name: `ex_${m}`,
+      role: 'primary',
+      character: 'тяж',
+      sets: 2,
+      repsRange: [8, 10],
+      rir: 2,
+      workSets: [
+        { reps: 8, rir: 2, weight: 10 },
+        { reps: 8, rir: 2, weight: 10 },
+      ],
+      provenance: 'catalog',
+    }));
+    const plan: any = {
+      discipline: 'armwrestling',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'toproll',
+      weeks: [
+        {
+          week: 1,
+          sessions: [{ day: 1, weekOffset: 0, character: 'тяж', sessionTag: 'Support', exercises: exs }],
+        },
+      ],
+      rationale: [],
+    };
+    const fin: any = finalizeArmPlan(plan, { level: 'intermediate' });
+    expect(fin.rationale.some((r: string) => /канон \d+ упражнений/.test(r) && r.includes('сняты'))).toBe(true);
+  });
+});
+
+describe('recoveryMult доходит до финализатора (аудит 2026-12)', () => {
+  it('билдер пишет recoveryMult, финализатор держит те же лимиты сессии', () => {
+    const built: any = buildArmPlan({ ...BASE, weeks: 4 } as any);
+    expect(typeof built.recoveryMult).toBe('number');
+    const plan: any = finalizeArmPlan({ ...built, recoveryMult: 0.65 }, { level: 'intermediate' });
+    const discipline = plan.discipline;
+    for (const wk of plan.weeks as any[]) {
+      for (const sess of wk.sessions as any[]) {
+        const withRecovery = sessionLimitsForArm({
+          level: 'intermediate',
+          discipline,
+          sessionTag: sess.sessionTag,
+          recoveryMult: 0.65,
+        });
+        const without = sessionLimitsForArm({ level: 'intermediate', discipline, sessionTag: sess.sessionTag });
+        expect(withRecovery.maxExercises).toBeLessThan(without.maxExercises);
+        expect(sess.exercises.length, `${sess.sessionTag} Н${wk.week}`).toBeLessThanOrEqual(withRecovery.maxExercises);
+      }
+    }
   });
 });

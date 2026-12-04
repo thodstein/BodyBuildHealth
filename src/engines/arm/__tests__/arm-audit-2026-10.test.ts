@@ -596,9 +596,9 @@ describe('UI-конструктор (source-guard)', () => {
   });
   it('годовые блоки несут профиль-патч + goal + sex', () => {
     expect(ui.text).toMatch(/\.\.\.armBuilderProfilePatch\(profileSnapshot\)/);
-    const yearIdx = ui.text.indexOf('const res = yearBlocks.map');
+    const yearIdx = ui.text.indexOf('const res: any[] = []');
     expect(yearIdx).toBeGreaterThan(0);
-    const yearSrc = ui.text.slice(yearIdx, yearIdx + 1400);
+    const yearSrc = ui.text.slice(yearIdx, yearIdx + 1600);
     expect(yearSrc).toContain('goal,');
     expect(yearSrc).toContain('sex: profileSnapshot.sex');
   });

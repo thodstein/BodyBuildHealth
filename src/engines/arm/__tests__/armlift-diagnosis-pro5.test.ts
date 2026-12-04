@@ -3,10 +3,22 @@ import { failuresFor, faultsFor, movementFor } from '../armlift-failure-modes.en
 import { diagnoseArmlift, ARMLIFT_WEAK_LINK_SHORT_RU, type ArmliftWeakLink } from '../armlift-diagnosis.engine';
 import { rankArmliftCorrections, buildArmliftSpecBlock } from '../armlift-correction.engine';
 import { diagnoseArmliftCause, countGripSessions, flexExtRatio } from '../armlift-cause.engine';
-import { injectArmliftCorrections, correctionsToInjectionItems, applyArmliftSpecWave } from '../armlift-injection.engine';
+import {
+  injectArmliftCorrections,
+  correctionsToInjectionItems,
+  applyArmliftSpecWave,
+} from '../armlift-injection.engine';
 import { benchmarkPinchHold, benchmarkFarmerHold, benchmarkCoc, overallGripLevel } from '../armlift-benchmarks.engine';
 import { cocLadderFor } from '../armlift-correction.engine';
-import { saveDiagSnapshot, loadDiagHistory, lastSnapshotFor, retestVerdict, weeksBetween, historyDeltaFor, completenessTrend } from '../armlift-history.engine';
+import {
+  saveDiagSnapshot,
+  loadDiagHistory,
+  lastSnapshotFor,
+  retestVerdict,
+  weeksBetween,
+  historyDeltaFor,
+  completenessTrend,
+} from '../armlift-history.engine';
 import { testProtocolFor } from '../armlift-benchmarks.engine';
 import { assessArmliftMobility } from '../armlift-mobility.engine';
 import { diagImplementForReportWeakest, relevantTestsFor } from '../armlift-failure-modes.engine';
@@ -44,7 +56,22 @@ describe('PRO-5 D1: точки срыва и фолы per-implement', () => {
 });
 
 describe('PRO-5 D8: карта движений', () => {
-  const IMPLS = ['rolling_thunder', 'apollon_axle', 'saxon_bar', 'hub', 'pinch_block', 'coc_gripper', 'silver_bullet', 'excalibur', 'raptor_175', 'country_crush', 'grandfather_clock', 'anvil', 'saxon_medley', 'fat_gripz'];
+  const IMPLS = [
+    'rolling_thunder',
+    'apollon_axle',
+    'saxon_bar',
+    'hub',
+    'pinch_block',
+    'coc_gripper',
+    'silver_bullet',
+    'excalibur',
+    'raptor_175',
+    'country_crush',
+    'grandfather_clock',
+    'anvil',
+    'saxon_medley',
+    'fat_gripz',
+  ];
   it('у каждого снаряда цепочка setup → фазы срыва', () => {
     for (const impl of IMPLS) {
       const chain = movementFor(impl);
@@ -134,7 +161,15 @@ describe('PRO-5 D1: диагноз слабого звена', () => {
 
 describe('PRO-5 D2: коррекции и спец-блок', () => {
   it('топ-3 на каждое звено, без повторов id', () => {
-    for (const wl of ['thumb', 'fingers', 'wrist_ext', 'support_endurance', 'technique', 'asymmetry', 'conditioning'] as const) {
+    for (const wl of [
+      'thumb',
+      'fingers',
+      'wrist_ext',
+      'support_endurance',
+      'technique',
+      'asymmetry',
+      'conditioning',
+    ] as const) {
       const top = rankArmliftCorrections(wl);
       expect(top.length).toBe(3);
       expect(new Set(top.map((t) => t.id)).size).toBe(3);
@@ -150,7 +185,15 @@ describe('PRO-5 D2: коррекции и спец-блок', () => {
     expect(top[0].exId).toMatch(/coc_|silver/);
   });
   it('все коррекции всех звеньев — реальные id каталога', () => {
-    for (const wl of ['thumb', 'fingers', 'wrist_ext', 'support_endurance', 'technique', 'asymmetry', 'conditioning'] as const) {
+    for (const wl of [
+      'thumb',
+      'fingers',
+      'wrist_ext',
+      'support_endurance',
+      'technique',
+      'asymmetry',
+      'conditioning',
+    ] as const) {
       for (const c of rankArmliftCorrections(wl)) {
         expect(getArmExerciseById(c.exId)).toBeTruthy();
       }
@@ -188,7 +231,12 @@ describe('PRO-5 real: поиск причины со скорингом', () => 
     expect(r.cause).toBe('technique');
   });
   it('тренд падает при объёме + частота 5 — fatigue', () => {
-    const r = diagnoseArmliftCause({ implement: 'rolling_thunder', gripSessions28d: 12, trendDeltaPct: -5, gripFreqPerWeek: 5 });
+    const r = diagnoseArmliftCause({
+      implement: 'rolling_thunder',
+      gripSessions28d: 12,
+      trendDeltaPct: -5,
+      gripFreqPerWeek: 5,
+    });
     expect(r.cause).toBe('fatigue');
   });
   it('срыв внизу + pinch 6с — max_strength', () => {
@@ -219,7 +267,8 @@ describe('PRO-5 real: поиск причины со скорингом', () => 
   });
   it('объём считается по снаряду, L/R маппятся на базу', () => {
     const iso = (back: number): string => {
-      const d = new Date(); d.setDate(d.getDate() - back);
+      const d = new Date();
+      d.setDate(d.getDate() - back);
       return d.toISOString().slice(0, 10);
     };
     const log = [
@@ -239,12 +288,20 @@ describe('PRO-5 real: инъекция коррекций в план', () => {
     level: 'intermediate',
     rationale: [] as string[],
     weeks: [
-      { week: 1, sessions: [{ sessionTag: 'SupportGrip', exercises: [] }, { sessionTag: 'PinchGrip', exercises: [] }] },
+      {
+        week: 1,
+        sessions: [
+          { sessionTag: 'SupportGrip', exercises: [] },
+          { sessionTag: 'PinchGrip', exercises: [] },
+        ],
+      },
       { week: 2, deload: true, sessions: [{ sessionTag: 'SupportGrip', exercises: [] }] },
     ],
   });
   it('plate_pinch_hold встаёт в PinchGrip с холдами и весом из workMax', () => {
-    const r = injectArmliftCorrections(fakePlan(), [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], { workMax: { grip_pinch: 40 } });
+    const r = injectArmliftCorrections(fakePlan(), [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], {
+      workMax: { grip_pinch: 40 },
+    });
     expect(r.injected).toBe(1);
     const sess = r.plan.weeks[0].sessions.find((s: any) => s.sessionTag === 'PinchGrip');
     const ex = sess.exercises[0];
@@ -253,6 +310,17 @@ describe('PRO-5 real: инъекция коррекций в план', () => {
     expect(ex.workSets[0].weight).toBe(26);
     expect(ex.isStatic).toBe(true);
     expect(r.plan.rationale.join(' ')).toContain('инъецировано');
+  });
+  it('пустой workMax — вес 0, а не выдуманные 60/20 кг', () => {
+    const r = injectArmliftCorrections(fakePlan(), [
+      { exId: 'rolling_thunder', sets: 3, dayTag: 'SupportGrip' },
+      { exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' },
+    ]);
+    expect(r.injected).toBe(2);
+    const exs = r.plan.weeks[0].sessions.flatMap((s: any) => s.exercises);
+    for (const ex of exs) {
+      for (const ws of ex.workSets) expect(Number(ws.weight) || 0).toBe(0);
+    }
   });
   it('делод скипается, дубли давятся, бюджет держит', () => {
     const dup = injectArmliftCorrections(fakePlan(), [{ exId: 'plate_pinch_hold', sets: 3 }], { weekIdxs: [0] });
@@ -281,9 +349,11 @@ describe('PRO-5 real: инъекция коррекций в план', () => {
   });
   it('волна спеца раскладывает сеты по 4 неделям', () => {
     const plan = {
-      level: 'intermediate', rationale: [] as string[],
+      level: 'intermediate',
+      rationale: [] as string[],
       weeks: [1, 2, 3, 4, 5].map((week) => ({
-        week, sessions: [{ sessionTag: 'PinchGrip', exercises: [] }],
+        week,
+        sessions: [{ sessionTag: 'PinchGrip', exercises: [] }],
       })),
     };
     const spec = [
@@ -292,17 +362,23 @@ describe('PRO-5 real: инъекция коррекций в план', () => {
       { week: 3, targetSets: { plate_pinch_hold: 3 }, dayMap: { plate_pinch_hold: 'PinchGrip' } },
       { week: 4, targetSets: { plate_pinch_hold: 2 }, dayMap: { plate_pinch_hold: 'PinchGrip' } },
     ];
-    const r = applyArmliftSpecWave(plan, spec, [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], { workMax: { grip_pinch: 40 } });
+    const r = applyArmliftSpecWave(plan, spec, [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], {
+      workMax: { grip_pinch: 40 },
+    });
     expect(r.injected).toBe(4);
     expect(r.plan.weeks[1].sessions[0].exercises[0].sets).toBe(4);
     expect(r.plan.weeks[3].sessions[0].exercises[0].sets).toBe(2);
   });
   it('пометка слабой руки идёт в комментарий', () => {
     const plan = {
-      level: 'intermediate', rationale: [] as string[],
+      level: 'intermediate',
+      rationale: [] as string[],
       weeks: [{ week: 1, sessions: [{ sessionTag: 'SupportGrip', exercises: [] }] }],
     };
-    const r = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 3 }], { workMax: { grip_support: 80 }, weakArmNote: 'слабой рукой первой' });
+    const r = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 3 }], {
+      workMax: { grip_support: 80 },
+      weakArmNote: 'слабой рукой первой',
+    });
     expect(r.injected).toBe(1);
     expect(r.plan.weeks[0].sessions[0].exercises[0].comment).toContain('слабой рукой первой');
   });
@@ -310,9 +386,11 @@ describe('PRO-5 real: инъекция коррекций в план', () => {
 
 describe('PRO-5 добивка: диагноз в экспорте (аддитивно)', () => {
   const base = () => ({
-    date: '2026-09-15', sex: 'М',
+    date: '2026-09-15',
+    sex: 'М',
     report: buildArmliftingReport({ rtKg: 65.25, sex: 'male' }),
-    lmsAttempts: [60, 65.25] as number[], lmsLabel: 'Rolling Thunder',
+    lmsAttempts: [60, 65.25] as number[],
+    lmsLabel: 'Rolling Thunder',
   });
   it('без диагноза — как раньше (без строк diagnosis)', () => {
     expect(buildArmliftingHtml(base())).not.toContain('Диагноз движений');
@@ -434,9 +512,25 @@ describe('PRO-5 D11 E4 / D12 E7: перетест и история', () => {
     expect(weeksBetween('2026-09-29', '2026-09-01')).toBe(0);
   });
   it('снапшоты: запись/чтение/последний по снаряду', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
-    saveDiagSnapshot({ date: '2026-09-01', implement: 'saxon_bar', weakLink: 'thumb', cause: 'max_strength', pinchHoldSec: 10 });
-    saveDiagSnapshot({ date: '2026-09-10', implement: 'saxon_bar', weakLink: 'thumb', cause: 'endurance', pinchHoldSec: 15 });
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
+    saveDiagSnapshot({
+      date: '2026-09-01',
+      implement: 'saxon_bar',
+      weakLink: 'thumb',
+      cause: 'max_strength',
+      pinchHoldSec: 10,
+    });
+    saveDiagSnapshot({
+      date: '2026-09-10',
+      implement: 'saxon_bar',
+      weakLink: 'thumb',
+      cause: 'endurance',
+      pinchHoldSec: 15,
+    });
     saveDiagSnapshot({ date: '2026-09-10', implement: 'rolling_thunder', weakLink: 'fingers', cause: 'volume' });
     expect(loadDiagHistory().length).toBe(3);
     expect(lastSnapshotFor('saxon_bar', false)?.cause).toBe('endurance');
@@ -446,9 +540,11 @@ describe('PRO-5 D11 E4 / D12 E7: перетест и история', () => {
 
 describe('PRO-5 D12 E5: дозы и волны', () => {
   const plan6 = () => ({
-    level: 'intermediate', rationale: [] as string[],
+    level: 'intermediate',
+    rationale: [] as string[],
     weeks: [1, 2, 3, 4, 5, 6].map((week) => ({
-      week, sessions: [{ sessionTag: 'PinchGrip', exercises: [] }],
+      week,
+      sessions: [{ sessionTag: 'PinchGrip', exercises: [] }],
     })),
   });
   it('спец 6 нед: волна 6 значений, делод в конце', () => {
@@ -460,13 +556,19 @@ describe('PRO-5 D12 E5: дозы и волны', () => {
   });
   it('волна применяется на 6 недель плана', () => {
     const spec = buildArmliftSpecBlock('thumb', 'saxon_bar', undefined, 6);
-    const r = applyArmliftSpecWave(plan6(), spec, [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], { workMax: { grip_pinch: 40 } });
+    const r = applyArmliftSpecWave(plan6(), spec, [{ exId: 'plate_pinch_hold', sets: 3, dayTag: 'PinchGrip' }], {
+      workMax: { grip_pinch: 40 },
+    });
     expect(r.injected).toBe(6);
     expect(r.plan.weeks[5].sessions[0].exercises[0].sets).toBe(2);
   });
   it('D21: pinch L/R попадает в evidence с рукой', () => {
     const r = diagnoseArmliftCause({
-      implement: 'saxon_bar', pinchL: 35, pinchR: 45, asymmetryPct: 22, pinchHoldSec: 15,
+      implement: 'saxon_bar',
+      pinchL: 35,
+      pinchR: 45,
+      asymmetryPct: 22,
+      pinchHoldSec: 15,
     });
     expect(r.evidence.join(' ')).toContain('левая 35кг');
   });
@@ -499,18 +601,26 @@ describe('PRO-5 D12 E5: дозы и волны', () => {
   });
   it('новичку −1 сет (минимум 1)', () => {
     const plan = {
-      level: 'beginner', rationale: [] as string[],
+      level: 'beginner',
+      rationale: [] as string[],
       weeks: [{ week: 1, sessions: [{ sessionTag: 'SupportGrip', exercises: [] }] }],
     };
-    const r = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 3 }], { level: 'beginner', workMax: { grip_support: 80 } });
+    const r = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 3 }], {
+      level: 'beginner',
+      workMax: { grip_support: 80 },
+    });
     expect(r.injected).toBe(1);
     expect(r.plan.weeks[0].sessions[0].exercises[0].sets).toBe(2);
-    const r1 = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 1 }], { level: 'beginner', workMax: { grip_support: 80 } });
+    const r1 = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 1 }], {
+      level: 'beginner',
+      workMax: { grip_support: 80 },
+    });
     expect(r1.plan.weeks[0].sessions[0].exercises[0].sets).toBe(1);
   });
   it('уровень плана beginner без opts.level тоже режет сет (аудит 2026-11)', () => {
     const plan = {
-      level: 'beginner', rationale: [] as string[],
+      level: 'beginner',
+      rationale: [] as string[],
       weeks: [{ week: 1, sessions: [{ sessionTag: 'SupportGrip', exercises: [] }] }],
     };
     const r = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 3 }], { workMax: { grip_support: 80 } });
@@ -520,16 +630,22 @@ describe('PRO-5 D12 E5: дозы и волны', () => {
   it('кап сессии армлифтинга — канон 5/6, не хардкод 8 (аудит 2026-11)', () => {
     // было→стало: канон armlifting 5/6, не 8 — переполнение считалось по exercises.length >= 8.
     const capped = (level: string, counts: number[]) => ({
-      level, rationale: [] as string[],
-      weeks: [{
-        week: 1,
-        sessions: counts.map((n, i) => ({
-          sessionTag: ['SupportGrip', 'PinchGrip', 'CrushGrip'][i],
-          exercises: Array.from({ length: n }, (_, j) => ({ exerciseId: `filler_${i}_${j}`, sets: 1 })),
-        })),
-      }],
+      level,
+      rationale: [] as string[],
+      weeks: [
+        {
+          week: 1,
+          sessions: counts.map((n, i) => ({
+            sessionTag: ['SupportGrip', 'PinchGrip', 'CrushGrip'][i],
+            exercises: Array.from({ length: n }, (_, j) => ({ exerciseId: `filler_${i}_${j}`, sets: 1 })),
+          })),
+        },
+      ],
     });
-    for (const [level, wantCap] of [['intermediate', 5], ['enhanced', 6]] as const) {
+    for (const [level, wantCap] of [
+      ['intermediate', 5],
+      ['enhanced', 6],
+    ] as const) {
       const cap = sessionLimitsForArm({ level, discipline: 'armlifting', sessionTag: 'SupportGrip' }).maxExercises;
       expect(cap).toBe(wantCap);
       const full = injectArmliftCorrections(capped(level, [cap, cap, cap]), [{ exId: 'rolling_thunder', sets: 3 }], {
@@ -540,17 +656,23 @@ describe('PRO-5 D12 E5: дозы и волны', () => {
       expect(full.notes.join(' ')).toContain(`переполнены (${cap}`);
     }
     // уровень ПЛАНА приоритетнее opts.level и для капа: 5, а не 6 enhanced
-    const mismatch = injectArmliftCorrections(capped('intermediate', [5, 5, 5]), [{ exId: 'rolling_thunder', sets: 3 }], {
-      level: 'enhanced',
-      workMax: { grip_support: 80 },
-    });
+    const mismatch = injectArmliftCorrections(
+      capped('intermediate', [5, 5, 5]),
+      [{ exId: 'rolling_thunder', sets: 3 }],
+      {
+        level: 'enhanced',
+        workMax: { grip_support: 80 },
+      },
+    );
     expect(mismatch.injected).toBe(0);
     // свободная сессия — переезд, кап не пробит (4 + 1 = 5)
     const r = injectArmliftCorrections(capped('intermediate', [5, 4, 0]), [{ exId: 'rolling_thunder', sets: 3 }], {
       workMax: { grip_support: 80 },
     });
     expect(r.injected).toBe(1);
-    const used = r.plan.weeks[0].sessions.find((s: any) => s.exercises.some((e: any) => e.exerciseId === 'rolling_thunder'));
+    const used = r.plan.weeks[0].sessions.find((s: any) =>
+      s.exercises.some((e: any) => e.exerciseId === 'rolling_thunder'),
+    );
     expect(used?.sessionTag).toBe('PinchGrip');
     expect(used?.exercises.length).toBe(5);
   });
@@ -610,7 +732,11 @@ describe('PRO-5 D15: слабейший в диагностику, размин�
     expect(ladder.some((c) => c.warmup)).toBe(true);
   });
   it('очистка истории работает', () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     saveDiagSnapshot({ date: '2026-09-01', implement: 'hub', weakLink: 'thumb', cause: 'volume' });
     expect(loadDiagHistory().length).toBe(1);
     clearDiagHistory();
@@ -652,9 +778,7 @@ describe('PRO-5 D17: порядок в дне, рычаг, orderNote', () => {
   });
   it('нота: размещение + Saxon→Hub + широкий→узкий', () => {
     expect(sessionOrderNote([])).toContain('в конце тренировки');
-    const note = sessionOrderNote([
-      { exId: 'saxon_bar' }, { exId: 'hub_pinch' }, { exId: 'plate_pinch_hold' },
-    ] as any);
+    const note = sessionOrderNote([{ exId: 'saxon_bar' }, { exId: 'hub_pinch' }, { exId: 'plate_pinch_hold' }] as any);
     expect(note).toContain('Saxon до Hub');
     expect(note).toContain('широкий');
   });
@@ -667,11 +791,13 @@ describe('PRO-5 D17: порядок в дне, рычаг, orderNote', () => {
   });
   it('orderNote попадает в rationale плана', () => {
     const plan = {
-      level: 'intermediate', rationale: [] as string[],
+      level: 'intermediate',
+      rationale: [] as string[],
       weeks: [{ week: 1, sessions: [{ sessionTag: 'SupportGrip', exercises: [] }] }],
     };
     const r = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 3 }], {
-      workMax: { grip_support: 80 }, orderNote: 'Хват — в конце тренировки',
+      workMax: { grip_support: 80 },
+      orderNote: 'Хват — в конце тренировки',
     });
     expect(r.injected).toBe(1);
     expect(r.plan.rationale.join(' ')).toContain('Порядок в дне');
@@ -686,8 +812,12 @@ describe('PRO-5 D18: полнота диагностики + Silver-контек
   });
   it('полный ввод — 100% без дыр', () => {
     const r = diagnosticCompleteness({
-      implement: 'saxon_bar', failurePoint: 'off_floor',
-      pinchHoldSec: 20, farmerHoldSec: null, cocLevel: null, silverSec: null,
+      implement: 'saxon_bar',
+      failurePoint: 'off_floor',
+      pinchHoldSec: 20,
+      farmerHoldSec: null,
+      cocLevel: null,
+      silverSec: null,
       hasMobilityData: true,
     });
     expect(r.pct).toBe(100);
@@ -754,7 +884,16 @@ describe('PRO-5 D21: completeness в истории и дельта полнот
 
 describe('PRO-6 M12: короткие RU-имена звеньев', () => {
   it('все 8 звеньев покрыты, без латиницы', () => {
-    const keys = ['thumb', 'fingers', 'wrist_ext', 'support_endurance', 'crush', 'technique', 'asymmetry', 'conditioning'];
+    const keys = [
+      'thumb',
+      'fingers',
+      'wrist_ext',
+      'support_endurance',
+      'crush',
+      'technique',
+      'asymmetry',
+      'conditioning',
+    ];
     for (const k of keys) {
       const v = ARMLIFT_WEAK_LINK_SHORT_RU[k as ArmliftWeakLink];
       expect(typeof v).toBe('string');

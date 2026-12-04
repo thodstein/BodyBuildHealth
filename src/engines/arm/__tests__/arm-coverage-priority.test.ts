@@ -84,6 +84,26 @@ describe('coveragePriority: частота 2×/нед без смены кано
     expect(prio.validation.errors).toEqual([]);
   });
 
+  it('side 2× не нарушает humerus-гейт: ≤3 сета/сессию первые 4 нед, RIR≥2', () => {
+    const plan = make({ coveragePriority: true });
+    for (const wk of plan.weeks as any[]) {
+      for (const s of wk.sessions) {
+        for (const e of s.exercises) {
+          if (e.muscle !== 'side_pressure') continue;
+          expect(e.sets, `Н${wk.week} ${s.sessionTag}`).toBeLessThanOrEqual(3);
+          expect(Number(e.rir)).toBeGreaterThanOrEqual(2);
+        }
+      }
+      if (wk.week <= 4) {
+        const weekly = wk.sessions
+          .flatMap((s: any) => s.exercises)
+          .filter((e: any) => e.muscle === 'side_pressure')
+          .reduce((a: number, e: any) => a + e.sets, 0);
+        expect(weekly, `Н${wk.week} weekly side`).toBeLessThanOrEqual(5);
+      }
+    }
+  });
+
   it('детерминизм', () => {
     const a = JSON.stringify(make({ coveragePriority: true }));
     const b = JSON.stringify(make({ coveragePriority: true }));

@@ -92,5 +92,88 @@ export function armPoseAnglesFromLandmarks(landmarks: PosePoint[] | null | undef
 /** Есть ли хоть один валидный угол (для UI «углы распознаны»). */
 export function hasArmPoseAngles(angles: ArmPoseAngles | null | undefined): boolean {
   if (!angles) return false;
-  return [angles.left, angles.right].some((s) => s.elbow != null || s.shoulder != null || s.wrist != null);
+  // Кисть одна не делает замер «измеренным»: для планировщика важны локоть/плечо.
+  return [angles.left, angles.right].some((s) => s.elbow != null || s.shoulder != null);
+}
+
+/** Сводка по одному суставу за видео: диапазон/медиана валидных кадров, °. */
+export interface ArmPoseJointStats {
+  /** Минимум по валидным кадрам; null — валидных значений не было. */
+  min: number | null;
+  max: number | null;
+  /** Медиана (для чётного числа — среднее двух центральных). */
+  median: number | null;
+  /** Сколько кадров дали валидное значение этого сустава. */
+  n: number;
+}
+
+export interface ArmPoseSideSummary {
+  shoulder: ArmPoseJointStats;
+  elbow: ArmPoseJointStats;
+  wrist: ArmPoseJointStats;
+}
+
+export interface ArmPoseSummary {
+  left: ArmPoseSideSummary;
+  right: ArmPoseSideSummary;
+  /** Сколько кадров пришло на вход (видео может дать кадры без позы). */
+  frames: number;
+  /** Сколько кадров дали хотя бы один валидный угол (для подписи «кадров: n»). */
+  n: number;
+}
+
+function jointStats(values: number[]): ArmPoseJointStats {
+  const vals = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  const n = vals.length;
+  if (!n) return { min: null, max: null, median: null, n: 0 };
+  const mid = n >> 1;
+  const median = n % 2 === 1 ? vals[mid] : (vals[mid - 1] + vals[mid]) / 2;
+  return {
+    min: vals[0],
+    max: vals[n - 1],
+    median: Math.round(median * 10) / 10,
+    n,
+  };
+}
+
+/**
+ * Сводка по пачке кадров (обычно 8–12 семплов из видео): по каждому суставу
+ * min/max/median и число валидных кадров. Кадры без позы и null-углы
+ * игнорируются — пустая пачка даёт все null и n=0, без NaN.
+ */
+export function summarizeArmPoseFrames(frames: PosePoint[][] | null | undefined): ArmPoseSummary {
+  const list = Array.isArray(frames) ? frames : [];
+  const acc = {
+    left: { shoulder: [] as number[], elbow: [] as number[], wrist: [] as number[] },
+    right: { shoulder: [] as number[], elbow: [] as number[], wrist: [] as number[] },
+  };
+  let posed = 0;
+  for (const landmarks of list) {
+    const a = armPoseAnglesFromLandmarks(landmarks);
+    let any = false;
+    for (const side of ['left', 'right'] as const) {
+      for (const joint of ['shoulder', 'elbow', 'wrist'] as const) {
+        const v = a[side][joint];
+        if (v != null && Number.isFinite(v)) {
+          acc[side][joint].push(v);
+          any = true;
+        }
+      }
+    }
+    if (any) posed++;
+  }
+  return {
+    left: {
+      shoulder: jointStats(acc.left.shoulder),
+      elbow: jointStats(acc.left.elbow),
+      wrist: jointStats(acc.left.wrist),
+    },
+    right: {
+      shoulder: jointStats(acc.right.shoulder),
+      elbow: jointStats(acc.right.elbow),
+      wrist: jointStats(acc.right.wrist),
+    },
+    frames: list.length,
+    n: posed,
+  };
 }

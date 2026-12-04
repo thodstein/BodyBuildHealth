@@ -108,6 +108,9 @@ export interface AnnualBlockConfig {
   templateFromBlockKey?: string;
   /** ARM: WAF весовая категория (−55..+110) — side/back нормализация. */
   weightClass?: string;
+  /** ARM: дисциплина блока — иначе годовая сборка без конструктора всегда
+   *  собирала армрестлинг даже для армлифтера (аудит 2026-12). */
+  discipline?: 'armwrestling' | 'armlifting' | 'hybrid';
   /** ARM PRO-5: внутрицикловой %/нед (распил correctionPct; пусто — legacy). */
   cyclePctPerWeek?: number;
   /** ARM PRO-5: кросс-мезо ставка %/мезоцикл (пусто — legacy/дефолт). */

@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { armPoseAnglesFromLandmarks, hasArmPoseAngles, poseJointAngle, type PosePoint } from '../pose-angles.engine';
+import {
+  armPoseAnglesFromLandmarks,
+  hasArmPoseAngles,
+  poseJointAngle,
+  summarizeArmPoseFrames,
+  type PosePoint,
+} from '../pose-angles.engine';
 
 function landmarks(overrides: Record<number, PosePoint> = {}): PosePoint[] {
   const base: PosePoint[] = Array.from({ length: 33 }, () => ({ x: 0, y: 0, visibility: 0.9 }));
@@ -58,5 +64,72 @@ describe('armPoseAnglesFromLandmarks', () => {
   it('битые координаты (NaN) не дают NaN-угол', () => {
     const a = armPoseAnglesFromLandmarks(landmarks({ 14: { x: NaN, y: 0, visibility: 0.9 } }));
     expect(a.right.elbow).toBeNull();
+  });
+});
+
+/** Согнутая левая рука: локоть и кисть по 90°, плечо остаётся 180°. */
+const bentLeft = (): PosePoint[] =>
+  landmarks({
+    15: { x: 1, y: 1, visibility: 0.9 },
+    19: { x: 1, y: 2, visibility: 0.9 },
+  });
+
+/** Кадр без позы: все точки рук/таза ниже порога видимости → углов нет. */
+const poseLess = (): PosePoint[] => {
+  const hidden: Record<number, PosePoint> = {};
+  for (let i = 11; i <= 24; i++) hidden[i] = { x: 0, y: 0, visibility: 0.05 };
+  return landmarks(hidden);
+};
+
+describe('summarizeArmPoseFrames', () => {
+  it('min/max/median по валидным кадрам, n кадров', () => {
+    const s = summarizeArmPoseFrames([landmarks(), bentLeft(), landmarks()]);
+    expect(s.left.elbow).toEqual({ min: 90, max: 180, median: 180, n: 3 });
+    expect(s.left.shoulder).toEqual({ min: 180, max: 180, median: 180, n: 3 });
+    expect(s.left.wrist.min).toBe(90);
+    expect(s.left.wrist.max).toBe(180);
+    expect(s.right.elbow).toEqual({ min: 180, max: 180, median: 180, n: 3 });
+    expect(s.n).toBe(3);
+    expect(s.frames).toBe(3);
+  });
+
+  it('чётное число значений — медиана средняя двух центральных', () => {
+    const s = summarizeArmPoseFrames([bentLeft(), landmarks()]);
+    expect(s.left.elbow.median).toBe(135);
+    expect(s.left.elbow.min).toBe(90);
+    expect(s.left.elbow.max).toBe(180);
+  });
+
+  it('кадры без позы игнорируются (n меньше frames), null не считается', () => {
+    const s = summarizeArmPoseFrames([poseLess(), landmarks(), poseLess()]);
+    expect(s.frames).toBe(3);
+    expect(s.n).toBe(1);
+    expect(s.left.elbow).toEqual({ min: 180, max: 180, median: 180, n: 1 });
+  });
+
+  it('пусто → все null и n=0, без NaN', () => {
+    const s = summarizeArmPoseFrames([]);
+    expect(s.n).toBe(0);
+    expect(s.frames).toBe(0);
+    for (const side of [s.left, s.right]) {
+      for (const joint of [side.shoulder, side.elbow, side.wrist]) {
+        expect(joint).toEqual({ min: null, max: null, median: null, n: 0 });
+      }
+    }
+    const empty = summarizeArmPoseFrames(null);
+    expect(empty.n).toBe(0);
+    expect(empty.left.elbow.median).toBeNull();
+  });
+
+  it('битые координаты не дают NaN в сводке', () => {
+    const s = summarizeArmPoseFrames([landmarks({ 14: { x: NaN, y: 0, visibility: 0.9 } })]);
+    expect(s.right.elbow.min).toBeNull();
+    expect(s.right.elbow.median).toBeNull();
+    for (const side of [s.left, s.right]) {
+      for (const joint of [side.shoulder, side.elbow, side.wrist]) {
+        expect(Number.isNaN(joint.min as number)).toBe(false);
+        expect(Number.isNaN(joint.median as number)).toBe(false);
+      }
+    }
   });
 });

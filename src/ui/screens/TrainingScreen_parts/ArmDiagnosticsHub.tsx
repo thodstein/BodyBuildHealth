@@ -2,7 +2,8 @@
  * 5 подвкладок: Grip | Wrist/Rotation | Pressure | Strength(Dynamic+Bench) | Recovery(Tendon/ACWR)
  * - Углы РУ/РА/РН (ручной ввод) + VBT + Force + Dynamic F/t F100/F500 + asymmetry + benchmarks + fatigue + ACWR (факт, без оценок риска)
  * - Детали + info (без score/verification/уровней) + table 3/2/1 + tendon факт
- * - Видео-контура в хабе нет: углы вводятся вручную, всё остальное — из замеров и дневника
+ * - Видео: карточка «видео → углы» (BlazePose, 10 кадров) даёт диапазон/медиану плеча/локтя/кисти;
+ *   ручной ввод углов остаётся, остальное — из замеров и дневника
  * - Вывод в Арм-конструктор via planner-bridge (weakpoints)
  *
  * Структура 1-в-1 с ТА-хабом (WLDiagnosticsHub): герой (шапка+чипы+параметры+как пользоваться)
@@ -119,6 +120,7 @@ import { haptics } from '../../../core/native-bridge';
 import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk } from '../../../core/apk-share';
 import { OrthoScreenCard } from './OrthoScreenCard';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
+import type { ArmPoseSummary } from '../../../engines/cv/pose-angles.engine';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
@@ -388,6 +390,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [bilatTick, setBilatTick] = useState(0);
   // Аудит 2026-10 раунд-3: циклы видео-трека (vMax) → источник VBT-потери без ручного ввода
   const [trackCycles, setTrackCycles] = useState<any[]>([]);
+  // Результат видео-разбора углов живёт в хабе: переключение таба его не стирает
+  const [poseSummary, setPoseSummary] = useState<ArmPoseSummary | null>(null);
   const [mobWristFlex, setMobWristFlex] = useState((p1saved as any).mobWristFlex !== false);
   const [mobWristExt, setMobWristExt] = useState((p1saved as any).mobWristExt !== false);
   const [mobPron, setMobPron] = useState((p1saved as any).mobPron !== false);
@@ -961,7 +965,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
           wristDeg: parseFloat(state.wristDeg) || 10,
           forearmDeg: parseFloat(state.forearmDeg) || 90,
         },
-        hasVideo: false,
+        hasVideo: !!poseSummary,
         hasVbt: !!(state.vbtWeight && state.vbtVel),
         hasGripHistory: (() => {
           try {
@@ -1057,6 +1061,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       bwNum,
       benchRes.level,
       forceHistoryTick,
+      poseSummary,
     ],
   );
 
@@ -2566,6 +2571,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
     mvDanger,
     onTrackCycles: setTrackCycles,
     trackCycles,
+    poseSummary,
+    setPoseSummary,
   };
 
   return (

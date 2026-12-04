@@ -980,12 +980,23 @@ export function buildAnnualBlock(
         const inherited = prev ? workMaxFromArmPlan(prev.result!.armPlan as any) : {};
         const explicit = (state.config as any).workMax || {};
         const mergedWorkMax = { ...inherited, ...explicit };
-        const armCfg = {
+        const armCfg: any = {
           ...(state.config as any),
           weightClass: wc,
           level: (state.config.level || opts.level) as any,
           ...(Object.keys(mergedWorkMax).length ? { workMax: mergedWorkMax } : {}),
         };
+        // UI годовой панели передаёт taper:{enabled,weeks} (PL-поле), а buildArmBlock
+        // читает taperEnabled/taperWeeks — без маппинга сохранённый блок терял тейпер
+        // (превью с тейпером ≠ persisted-план, review 2026-12).
+        const taper = (state.config as any).taper;
+        if (armCfg.taperEnabled == null && taper && typeof taper === 'object') {
+          if (taper.enabled != null) armCfg.taperEnabled = !!taper.enabled;
+          if (taper.weeks != null) armCfg.taperWeeks = Number(taper.weeks) || 0;
+        }
+        if (armCfg.competitionPriority == null && (state.config as any).competitionPriority != null) {
+          armCfg.competitionPriority = (state.config as any).competitionPriority;
+        }
         const armRes = buildArmBlockInternal(
           {
             blockKey: state.ref.blockKey,
@@ -997,10 +1008,11 @@ export function buildAnnualBlock(
           armCfg,
           { level: opts.level },
         );
-        const armHash = configHashOf({ ...armCfg, weightClass: wc }, {
-          ...state.ref,
-          weightClass: wc,
-        } as any);
+        // Hash — от state.config и ref, как его считает syncAnnualPlan: configHashOf
+        // сам учитывает ref.weightClass || config.weightClass. Дублировать wc внутрь
+        // config нельзя — блок с категорией только на ref становился stale сразу
+        // после build (нашёл verifier, 2026-12).
+        const armHash = configHashOf(state.config, { ...state.ref, weightClass: wc } as any);
         result = {
           blockKey: armRes.blockKey,
           kind: 'ARM',
