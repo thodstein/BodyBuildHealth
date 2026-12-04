@@ -2,9 +2,22 @@
  * manual-import.ts — импорт ручной программы из CSV/XLSX, которые пишет
  * `manual-export-pro.engine` (`buildProgramCsv` / `buildProgramXlsx`).
  *
- * ФОРМАТ ЭКСПОРТА (одна строка = один подход):
+ * ФОРМАТ ЭКСПОРТА (одна строка = один подход, ПЛ — одна строка = один блок):
  *   Неделя, Фаза, День, Упражнение, Группа, Сеты, Повт, RIR, кг, %1RM,
- *   Скорость м/с (XLSX: «м/с»), Темп, Отдых с, Суперсет, Техника, Комментарий
+ *   Скорость м/с (XLSX: «м/с»), Темп, Отдых с, Суперсет, Техника, Комментарий, Сессия, Блок
+ *
+ * «Сессия» — 1-based индекс сессии внутри недели (для ПЛ — индекс дня). Колонка
+ * необязательна: по ней строки группируются в сессии, поэтому два подряд идущих
+ * одинаковых «День» (в том числе пустые) остаются разными сессиями. Пустая
+ * ячейка наследует последний непустой маркер той же недели+дня, текстовая
+ * («Утро», «Вечер») считается отсутствием маркера. В старых файлах без этой
+ * колонки работает прежняя логика последовательных ранов.
+ *
+ * «Блок» — маркер компактной ПЛ-строки (1-based индекс упражнения в дне). Если
+ * он заполнен, строка разворачивается в «Сеты» подходов именно этого блока и не
+ * склеивается с соседними строками того же упражнения. Пустой «Блок» (ББ-строки)
+ * — прежняя логика: одна строка = один подход. Старые файлы без колонки читаются
+ * так же, как раньше.
  *
  * Что восстанавливается однозначно: недели/фазы/делод, дни, упражнения, группа
  * мышц, число подходов, повторы, RIR, вес, %1RM, скорость, темп, отдых, техника,
@@ -59,7 +72,9 @@ type ColKey =
   | 'rest'
   | 'superset'
   | 'technique'
-  | 'comment';
+  | 'comment'
+  | 'session'
+  | 'block';
 
 const HEADER_ALIASES: Record<string, ColKey> = {
   неделя: 'week',
@@ -81,6 +96,8 @@ const HEADER_ALIASES: Record<string, ColKey> = {
   суперсет: 'superset',
   техника: 'technique',
   комментарий: 'comment',
+  сессия: 'session',
+  блок: 'block',
 };
 
 const REQUIRED_COLUMNS: Array<{ key: ColKey; label: string }> = [
@@ -170,12 +187,19 @@ interface RowData {
   rest?: number;
   technique?: IntensityTechnique;
   comment?: string;
+  /** 1-based маркер сессии из колонки «Сессия»; нет колонки/ячейки — undefined. */
+  session?: number;
+  /** В «Сессии» текст, а не индекс: не ошибка, строка идёт легаси-раном. */
+  sessionText?: boolean;
+  /** Непустой маркер «Блок»: компактная ПЛ-строка (одна строка = `sets` подходов). */
+  block?: string;
   line: number;
 }
 
-/** Последовательный ран строк одной сессии: имя дня + его строки подходов. */
+/** Ран строк одной сессии: имя дня + его строки подходов. */
 interface DayRun {
   day: string;
+  session?: number;
   lines: RowData[];
 }
 
@@ -196,7 +220,7 @@ function tableToProgram(rows: string[][], opts?: ParseProgramOptions): ParseProg
   if (!parsed.length) {
     return fail('В файле нет строк с упражнениями — проверьте, что это экспорт программы, а не пустой шаблон.');
   }
-  return buildProgram(parsed, opts);
+  return buildProgram(parsed, opts, header.cols.session !== undefined);
 }
 
 function locateHeader(
@@ -318,6 +342,23 @@ function parseDataRow(
   const rest = numberField('rest', 'Отдых с', (v) => Number.isInteger(v) && v >= 0 && v <= 3600, 'целое 0–3600');
   if (rest === false) return null;
 
+  const sessionRaw = cell('session');
+  let session: number | undefined;
+  let sessionText = false;
+  if (sessionRaw) {
+    const value = readNumber(sessionRaw);
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      // «Утро»/«Вечер» и прочий текст — не ошибка: маркера для этой строки нет,
+      // читаем её легаси-раном, как файл без колонки «Сессия».
+      sessionText = true;
+    } else if (!Number.isInteger(value) || value < 1) {
+      errors.push(`Строка ${line}: «Сессия» — ожидается целое ≥ 1, получено «${show(sessionRaw)}».`);
+      return null;
+    } else {
+      session = value;
+    }
+  }
+
   const techniqueRaw = cell('technique').toLowerCase().replace(/\s+/g, '_');
   const technique = TECHNIQUES.has(techniqueRaw) ? (techniqueRaw as IntensityTechnique) : undefined;
 
@@ -338,27 +379,47 @@ function parseDataRow(
     rest: rest === undefined ? undefined : rest,
     technique,
     comment: cell('comment') || undefined,
+    session,
+    sessionText: sessionText || undefined,
+    block: cell('block') || undefined,
     line,
   };
 }
 
-function buildProgram(rows: RowData[], opts?: ParseProgramOptions): ParseProgramResult {
+function buildProgram(rows: RowData[], opts?: ParseProgramOptions, hasSessionColumn = false): ParseProgramResult {
   const errors: string[] = [];
 
-  // Неделя → дни последовательными ранами строк: новая сессия начинается, когда
-  // «День» отличается от «Дня» предыдущей строки недели. Группировать по имени
-  // нельзя: экспорт не пишет ни id, ни индекса сессии, поэтому сессии «День 1»
-  // (или две без имени), разделённые другим днём, склеились бы в одну вместе с их
-  // упражнениями. Два подряд идущих одинаковых «День» формат не различает — один ран.
+  // Дни внутри недели. Новый формат пишет «Сессия» (1-based индекс в неделе):
+  // строки группируются по (неделя, индекс) в порядке первого появления, имя дня
+  // берётся из первой строки группы — поэтому две подряд идущие сессии «День 1»
+  // (и две пустые) остаются разными. Пустая ячейка наследует последний непустой
+  // маркер той же недели+дня: экспорт может заполнить только первую строку
+  // сессии. Если наследовать нечего (или в ячейке текст вроде «Утро»), строка
+  // идёт легаси-раном. Старый формат без колонки читается последовательными
+  // ранами: сессия начинается, когда «День» отличается от предыдущего; два
+  // подряд идущих одинаковых «День» он не различает — один ран.
   const byWeek = new Map<number, DayRun[]>();
+  const lastSessionByDay = new Map<string, number>();
   for (const row of rows) {
     let days = byWeek.get(row.week);
     if (!days) {
       days = [];
       byWeek.set(row.week, days);
     }
+    const dayKey = `${row.week}\u0000${row.day}`;
+    let session = row.session;
+    if (hasSessionColumn && session === undefined && !row.sessionText) {
+      session = lastSessionByDay.get(dayKey);
+    }
+    if (hasSessionColumn && session !== undefined) {
+      lastSessionByDay.set(dayKey, session);
+      const existing = days.find((run) => run.session === session);
+      if (existing) existing.lines.push(row);
+      else days.push({ day: row.day, session, lines: [row] });
+      continue;
+    }
     const last = days[days.length - 1];
-    if (last && last.day === row.day) last.lines.push(row);
+    if (last && last.session === undefined && last.day === row.day) last.lines.push(row);
     else days.push({ day: row.day, lines: [row] });
   }
 
@@ -445,20 +506,30 @@ function buildProgram(rows: RowData[], opts?: ParseProgramOptions): ParseProgram
 }
 
 function buildBlocks(lines: RowData[], weekNumber: number, dayName: string, errors: string[]): UserBlock[] {
-  // Подряд идущие строки одного упражнения с одинаковым «Сеты» — один блок
-  // (экспорт пишет по строке на подход). Разные «Сеты» рядом = разные блоки.
-  const runs: RowData[][] = [];
+  // Непустой «Блок» — компактная ПЛ-строка: одна строка описывает `Сеты`
+  // подходов этого блока и не склеивается с соседними строками того же
+  // упражнения (иначе два одинаковых упражнения с равным числом сетов терялись).
+  // Строки без маркера — прежняя логика ББ-экспорта: подряд идущие строки одного
+  // упражнения с одинаковым «Сеты» — один блок (одна строка = один подход).
+  const segments: Array<{ rows: RowData[]; compact: boolean }> = [];
   for (const line of lines) {
-    const last = runs[runs.length - 1];
-    if (last && last[0].exercise === line.exercise && last[0].sets === line.sets) last.push(line);
-    else runs.push([line]);
+    if (line.block !== undefined) {
+      segments.push({ rows: [line], compact: true });
+      continue;
+    }
+    const last = segments[segments.length - 1];
+    if (last && !last.compact && last.rows[0].exercise === line.exercise && last.rows[0].sets === line.sets) {
+      last.rows.push(line);
+    } else {
+      segments.push({ rows: [line], compact: false });
+    }
   }
 
   const blocks: UserBlock[] = [];
-  for (const run of runs) {
+  for (const { rows: run, compact } of segments) {
     const declared = run[0].sets;
     const chunks: RowData[][] = [];
-    if (run.length === 1) {
+    if (compact || run.length === 1) {
       // Компактная форма ПЛ-экспорта: одна строка описывает `declared` подходов.
       chunks.push(run);
     } else if (run.length % declared === 0) {

@@ -178,6 +178,165 @@ function makeDuplicateDayProgram(): UserProgram {
   return program;
 }
 
+/** Одна неделя, две подряд идущие сессии с одинаковым (в т.ч. пустым) именем. */
+function makeConsecutiveSameNameProgram(firstName: string, secondName: string): UserProgram {
+  const block = (id: string, exerciseName: string, muscle: string, sets: UserBlock['sets']): UserBlock => ({
+    id,
+    type: 'compound',
+    role: 'primary',
+    exerciseName,
+    muscle,
+    sets,
+  });
+  const sessions: UserSession[] = [
+    {
+      id: 'ses_same_a',
+      name: firstName,
+      focus: '',
+      blocks: [block('blk_same_a', 'Жим штанги лёжа', 'chest', [{ reps: 8, rir: 2, weight: 100 }])],
+    },
+    {
+      id: 'ses_same_b',
+      name: secondName,
+      focus: '',
+      blocks: [block('blk_same_b', 'Приседания', 'quads', [{ reps: 5, rir: 2, weight: 120 }])],
+    },
+  ];
+  const program = makeProgram();
+  program.meta = { ...program.meta, daysPerWeek: 2, weeks: 1 };
+  program.bb = { ...program.bb!, weeks: [{ week: 1, phase: 'accumulation', deload: false, sessions }] };
+  return program;
+}
+
+/** Компактный ПЛ-день: два одинаковых упражнения с равным числом сетов (3×5 и 3×3). */
+function makeCompactPlProgram(): UserProgram {
+  return {
+    meta: {
+      id: 'pl_compact',
+      title: 'ПЛ компакт',
+      author: '',
+      goal: 'pl_strength',
+      level: 'intermediate',
+      daysPerWeek: 1,
+      weeks: 1,
+      direction: 'pl',
+      createdAt: '',
+      updatedAt: '',
+      source: 'custom',
+    },
+    pl: {
+      direction: 'pl',
+      sourceCycleId: null,
+      schedule: [{ sessionIdx: 0, dayOfWeek: 0 }],
+      weakPoints: [],
+      notes: '',
+      workMax: {},
+      customWeeks: [
+        {
+          week: 1,
+          phase: 'accumulation',
+          deload: false,
+          days: [
+            {
+              name: 'Присед',
+              exercises: [
+                { name: 'Приседания', lift: 'squat', muscle: 'legs', sets: [{ pct: 0.75, reps: 5, sets: 3, rir: 2 }] },
+                { name: 'Приседания', lift: 'squat', muscle: 'legs', sets: [{ pct: 0.85, reps: 3, sets: 3, rir: 1 }] },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  };
+}
+
+/** Тот же ПЛ-день, но два режима — в одном упражнении (маркер «Блок» одинаковый). */
+function makeCompactPlSingleEntryProgram(): UserProgram {
+  const program = makeCompactPlProgram();
+  program.pl = {
+    ...program.pl!,
+    customWeeks: [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        days: [
+          {
+            name: 'Присед',
+            exercises: [
+              {
+                name: 'Приседания',
+                lift: 'squat',
+                muscle: 'legs',
+                sets: [
+                  { pct: 0.75, reps: 5, sets: 3, rir: 2 },
+                  { pct: 0.85, reps: 3, sets: 3, rir: 1 },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  return program;
+}
+
+/** Две ПЛ-недели: проверка, что opts.week не сдвигает индексы сессии/блока. */
+function makeTwoWeekPlProgram(): UserProgram {
+  const program = makeCompactPlProgram();
+  program.meta = { ...program.meta, weeks: 2 };
+  program.pl = {
+    ...program.pl!,
+    customWeeks: [
+      {
+        week: 1,
+        phase: 'accumulation',
+        deload: false,
+        days: [
+          {
+            name: 'День 1',
+            exercises: [{ name: 'Приседания', lift: 'squat', muscle: 'legs', sets: [{ pct: 0.7, reps: 5, sets: 3 }] }],
+          },
+        ],
+      },
+      {
+        week: 2,
+        phase: 'intensification',
+        deload: false,
+        days: [
+          {
+            name: 'День 2',
+            exercises: [
+              { name: 'Приседания', lift: 'squat', muscle: 'legs', sets: [{ pct: 0.8, reps: 3, sets: 3 }] },
+              { name: 'Жим лёжа', lift: 'bench', muscle: 'chest', sets: [{ pct: 0.75, reps: 5, sets: 3 }] },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+  return program;
+}
+
+/** Ожидаемые два блока «Приседания» 3×5 и 3×3 после компактного ПЛ-импорта. */
+function expectCompactPl(program: UserProgram): void {
+  const sessions = program.bb!.weeks[0].sessions;
+  expect(sessions).toHaveLength(1);
+  const blocks = sessions[0].blocks;
+  expect(blocks.map((block) => block.exerciseName)).toEqual(['Приседания', 'Приседания']);
+  expect(blocks.map((block) => block.sets.length)).toEqual([3, 3]);
+  expect(blocks.map((block) => block.sets.map((set) => set.reps))).toEqual([
+    [5, 5, 5],
+    [3, 3, 3],
+  ]);
+  expect(blocks.map((block) => block.sets.map((set) => set.pctOf1RM))).toEqual([
+    [0.75, 0.75, 0.75],
+    [0.85, 0.85, 0.85],
+  ]);
+}
+
 function expectImported(program: UserProgram): void {
   expect(program.meta.direction).toBe('bb');
   expect(program.meta.daysPerWeek).toBe(2);
@@ -231,6 +390,8 @@ function csvRow(cells: {
   superset?: string;
   technique?: string;
   comment?: string;
+  session?: string;
+  block?: string;
 }): string {
   const values = [
     cells.week ?? '1',
@@ -250,6 +411,8 @@ function csvRow(cells: {
     cells.technique ?? '',
     cells.comment ?? '',
   ];
+  if (cells.session !== undefined || cells.block !== undefined) values.push(cells.session ?? '');
+  if (cells.block !== undefined) values.push(cells.block);
   return values.map((value) => (/[",\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value)).join(',');
 }
 
@@ -340,6 +503,134 @@ describe('parseProgramCsv — несколько сессий с одинако�
       ['Тяга штанги'],
     ]);
     expect(result.program.meta.daysPerWeek).toBe(3);
+  });
+});
+
+describe('маркер «Сессия» — две подряд идущие сессии с одинаковым «День»', () => {
+  it('CSV: две сессии «День 1» подряд остаются двумя', () => {
+    const csv = buildProgramCsv(makeConsecutiveSameNameProgram('День 1', 'День 1'));
+    expect(csv.split('\n')[0].endsWith(',Сессия,Блок')).toBe(true);
+    // По строке на сессию; в конце — 1-based индекс сессии и пустой «Блок» (ББ).
+    expect(
+      csv
+        .trim()
+        .split('\n')
+        .slice(1)
+        .map((line) => line.split(',').slice(-2)[0]),
+    ).toEqual(['1', '2']);
+
+    const result = parseProgramCsv(csv);
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const sessions = result.program.bb!.weeks[0].sessions;
+    expect(sessions.map((session) => session.name)).toEqual(['День 1', 'День 1']);
+    expect(sessions.map((session) => session.blocks.map((block) => block.exerciseName))).toEqual([
+      ['Жим штанги лёжа'],
+      ['Приседания'],
+    ]);
+    expect(result.program.meta.daysPerWeek).toBe(2);
+  });
+
+  it('XLSX: две сессии «День 1» подряд остаются двумя', () => {
+    const exported = buildProgramXlsx(makeConsecutiveSameNameProgram('День 1', 'День 1'));
+    const bytes = exported instanceof Uint8Array ? exported : new Uint8Array(exported as unknown as ArrayBuffer);
+    const result = parseProgramXlsx(bytes);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const sessions = result.program.bb!.weeks[0].sessions;
+    expect(sessions.map((session) => session.name)).toEqual(['День 1', 'День 1']);
+    expect(sessions.map((session) => session.blocks.map((block) => block.exerciseName))).toEqual([
+      ['Жим штанги лёжа'],
+      ['Приседания'],
+    ]);
+  });
+
+  it('старый CSV без «Сессия» читается по-прежнему: одинаковые «День» подряд — один ран', () => {
+    const csv = [
+      HEADER,
+      csvRow({ day: 'День 1', exercise: 'Жим лёжа' }),
+      csvRow({ day: 'День 1', exercise: 'Приседания' }),
+    ].join('\n');
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const sessions = result.program.bb!.weeks[0].sessions;
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].name).toBe('День 1');
+    expect(sessions[0].blocks.map((block) => block.exerciseName)).toEqual(['Жим лёжа', 'Приседания']);
+  });
+
+  it('две подряд идущие сессии с пустым «День» остаются двумя', () => {
+    const csv = buildProgramCsv(makeConsecutiveSameNameProgram('', ''));
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const sessions = result.program.bb!.weeks[0].sessions;
+    expect(sessions).toHaveLength(2);
+    // Пустое имя получает подпись по позиции, но сессии не склеиваются.
+    expect(sessions.map((session) => session.name)).toEqual(['День 1', 'День 2']);
+    expect(sessions.map((session) => session.blocks.map((block) => block.exerciseName))).toEqual([
+      ['Жим штанги лёжа'],
+      ['Приседания'],
+    ]);
+  });
+
+  it('8 сессий с маркерами — прежняя ошибка про лимит дней', () => {
+    const header = `${HEADER},Сессия`;
+    const rows = Array.from({ length: 8 }, (_, index) =>
+      csvRow({ day: `День ${index + 1}`, exercise: `Упражнение ${index + 1}`, session: String(index + 1) }),
+    );
+    const result = parseProgramCsv([header, ...rows].join('\n'));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toContain('не больше 7');
+  });
+
+  it('пустая ячейка наследует маркер той же недели+дня: 4 сессии, не 8', () => {
+    const header = `${HEADER},Сессия`;
+    const rows: string[] = [];
+    for (let day = 1; day <= 4; day++) {
+      // Маркер заполнен только в первой строке каждой сессии.
+      rows.push(csvRow({ day: `День ${day}`, exercise: `Упражнение ${day}`, session: String(day) }));
+      rows.push(csvRow({ day: `День ${day}`, exercise: `Упражнение ${day} (2)`, session: '' }));
+    }
+    const result = parseProgramCsv([header, ...rows].join('\n'));
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const sessions = result.program.bb!.weeks[0].sessions;
+    expect(sessions).toHaveLength(4);
+    expect(sessions.map((session) => session.name)).toEqual(['День 1', 'День 2', 'День 3', 'День 4']);
+    expect(sessions.map((session) => session.blocks.map((block) => block.exerciseName))).toEqual([
+      ['Упражнение 1', 'Упражнение 1 (2)'],
+      ['Упражнение 2', 'Упражнение 2 (2)'],
+      ['Упражнение 3', 'Упражнение 3 (2)'],
+      ['Упражнение 4', 'Упражнение 4 (2)'],
+    ]);
+  });
+
+  it('текстовая «Сессия» («Утро», «Вечер») — не ошибка, строка читается легаси-раном', () => {
+    const csv = [
+      `${HEADER},Сессия`,
+      csvRow({ day: 'День 1', exercise: 'Жим лёжа', session: 'Утро' }),
+      csvRow({ day: 'День 1', exercise: 'Приседания', session: 'Вечер' }),
+    ].join('\n');
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const sessions = result.program.bb!.weeks[0].sessions;
+    expect(sessions).toHaveLength(1);
+    expect(sessions[0].blocks.map((block) => block.exerciseName)).toEqual(['Жим лёжа', 'Приседания']);
   });
 });
 
@@ -492,6 +783,119 @@ describe('parseProgramCsv — компактная ПЛ-форма и битые
     const set = result.program.bb!.weeks[0].sessions[0].blocks[0].sets[0];
     expect(Object.prototype.hasOwnProperty.call(set, 'rir')).toBe(false);
     expect(Object.prototype.hasOwnProperty.call(set, 'weight')).toBe(false);
+  });
+});
+
+describe('маркер «Блок» — компактные ПЛ-строки', () => {
+  it('CSV: «присед 3×5 + присед 3×3» — два блока, 6 подходов', () => {
+    const csv = buildProgramCsv(makeCompactPlProgram());
+    expect(csv.split('\n')[0].endsWith(',Сессия,Блок')).toBe(true);
+    const rows = csv.trim().split('\n').slice(1);
+    expect(rows.map((line) => line.split(',').slice(-2))).toEqual([
+      ['1', '1'],
+      ['1', '2'],
+    ]);
+
+    const result = parseProgramCsv(csv);
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    expectCompactPl(result.program);
+  });
+
+  it('XLSX: два режима в одном упражнении (одинаковый «Блок») — два блока, 6 подходов', () => {
+    const program = makeCompactPlSingleEntryProgram();
+    // Оба режима относятся к упражнению №1 — маркер одинаковый, но строки не склеиваются.
+    expect(
+      buildProgramCsv(program)
+        .trim()
+        .split('\n')
+        .slice(1)
+        .map((line) => line.split(',').slice(-2)),
+    ).toEqual([
+      ['1', '1'],
+      ['1', '1'],
+    ]);
+
+    const exported = buildProgramXlsx(program);
+    const bytes = exported instanceof Uint8Array ? exported : new Uint8Array(exported as unknown as ArrayBuffer);
+    const result = parseProgramXlsx(bytes);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    expectCompactPl(result.program);
+  });
+
+  it('ББ-экспорт пишет пустой «Блок» — импорт идёт по строке на подход', () => {
+    const csv = buildProgramCsv(makeProgram());
+    expect(csv.split('\n')[0].endsWith(',Сессия,Блок')).toBe(true);
+    expect(
+      csv
+        .trim()
+        .split('\n')
+        .slice(1)
+        .every((line) => line.endsWith(',')),
+    ).toBe(true);
+
+    const result = parseProgramCsv(csv);
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    expectImported(result.program);
+  });
+
+  it('смешанные маркеры: компактная строка и ББ-подходы не склеиваются', () => {
+    const header = `${HEADER},Сессия,Блок`;
+    const csv = [
+      header,
+      csvRow({ exercise: 'Приседания', reps: '5', sets: '3', session: '1', block: '1' }),
+      csvRow({ exercise: 'Жим лёжа', reps: '8', sets: '2', session: '1', block: '' }),
+      csvRow({ exercise: 'Жим лёжа', reps: '8', sets: '2', session: '1', block: '' }),
+      csvRow({ exercise: 'Приседания', reps: '3', sets: '3', session: '1', block: '2' }),
+    ].join('\n');
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const blocks = result.program.bb!.weeks[0].sessions[0].blocks;
+    expect(blocks.map((block) => block.exerciseName)).toEqual(['Приседания', 'Жим лёжа', 'Приседания']);
+    expect(blocks.map((block) => block.sets.length)).toEqual([3, 2, 3]);
+    expect(blocks.map((block) => block.sets.map((set) => set.reps))).toEqual([
+      [5, 5, 5],
+      [8, 8],
+      [3, 3, 3],
+    ]);
+  });
+
+  it('старый ПЛ-файл без «Блок» и «Сессия» разворачивается по-прежнему', () => {
+    const result = parseProgramCsv(
+      [HEADER, csvRow({ exercise: 'Приседания', sets: '3', reps: '5', pct: '75' })].join('\n'),
+    );
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const block = result.program.bb!.weeks[0].sessions[0].blocks[0];
+    expect(block.sets).toHaveLength(3);
+    expect(block.sets.map((set) => set.reps)).toEqual([5, 5, 5]);
+  });
+
+  it('opts.week: индексы сессии/блока считаются внутри выбранной недели', () => {
+    const csv = buildProgramCsv(makeTwoWeekPlProgram(), { week: 2 });
+    expect(csv.split('\n')[0].endsWith(',Сессия,Блок')).toBe(true);
+    const rows = csv.trim().split('\n').slice(1);
+    expect(rows).toHaveLength(2);
+    expect(rows.map((line) => line.split(',').slice(-2))).toEqual([
+      ['1', '1'],
+      ['1', '2'],
+    ]);
+
+    const result = parseProgramCsv(csv);
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const weeks = result.program.bb!.weeks;
+    expect(weeks.map((week) => week.week)).toEqual([2]);
+    expect(weeks[0].sessions[0].blocks.map((block) => block.exerciseName)).toEqual(['Приседания', 'Жим лёжа']);
   });
 });
 

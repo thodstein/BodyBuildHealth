@@ -51,7 +51,7 @@ function defaultStorage(): CheckpointStorage | null {
   }
 }
 
-function isCheckpoint(value: unknown): value is ProgramCheckpoint {
+export function isCheckpoint(value: unknown): value is ProgramCheckpoint {
   if (!value || typeof value !== 'object') return false;
   const point = value as Partial<ProgramCheckpoint>;
   return (

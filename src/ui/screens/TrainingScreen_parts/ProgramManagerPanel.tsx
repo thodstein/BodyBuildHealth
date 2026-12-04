@@ -134,6 +134,7 @@ import {
 } from './ManualUI';
 import { ManualLibraryGallery } from './ManualLibraryGallery';
 import { ManualImportCard } from './ManualImportCard';
+import { ManualBackupCard } from './ManualBackupCard';
 import { buildProgramIcs, downloadIcs } from './ManualExport';
 import { EditorPopupSelect } from './EditorPopup';
 import { GROUP_RU } from './program-types';
@@ -826,6 +827,16 @@ export const ProgramManagerPanel: React.FC = () => {
     (program: UserProgram) => {
       refresh();
       flash('📥 Импортировано: ' + program.meta.title);
+    },
+    [refresh, flash],
+  );
+
+  /** Полный бэкап планировщика: восстановлены сырые ключи (программы,
+   *  чекпоинты, sidecar авто-перехода, undo-история) — перечитываем список. */
+  const handleManualBackupRestored = useCallback(
+    (ok: boolean) => {
+      refresh();
+      flash(ok ? '♻️ Бэкап восстановлен' : '⚠️ Бэкап восстановлен частично — см. сообщение в карточке');
     },
     [refresh, flash],
   );
@@ -2048,6 +2059,7 @@ export const ProgramManagerPanel: React.FC = () => {
         </div>
 
         <ManualImportCard onImported={handleManualImport} />
+        <ManualBackupCard onRestored={handleManualBackupRestored} />
 
         {/* P15: Шаблоны быстрого старта — в обоих режимах + подсветка по профилю */}
         {(manualMode === 'standard' || manualMode === 'pro') &&
@@ -2515,6 +2527,7 @@ export const ProgramManagerPanel: React.FC = () => {
       </div>
 
       <ManualImportCard onImported={handleManualImport} />
+      <ManualBackupCard onRestored={handleManualBackupRestored} />
 
       {/* Saved list */}
       <div className="constructor-surface manual-prog-list" style={{ ...CARD, padding: 10 }}>

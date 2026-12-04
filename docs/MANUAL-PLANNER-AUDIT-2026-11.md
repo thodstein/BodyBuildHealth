@@ -318,3 +318,24 @@ APK preflight: design и workflow-гейты — OK; локального Androi
 **Релиз:** волна закоммичена (`86f2f9e88`), CI-фикс `a9e237986` (экспорт arm work-max + boolean-контракт `generatePlan`), CI Pipeline — success. Release APK собран workflow `android-apk` (run `46895886629`): **3.0.24 / versionCode 3000024**, артефакты `he-release-apk`/`he-release-aab`/`he-debug-apk`, `publish=false` (GitHub Release/OTA не создавались).
 
 **Смоук release-APK на эмуляторе API 36:** установлен `app-release.apk` (124.3 МБ, подпись CI), cold start → главная, «Тренинг» → хаб, «Планировщик» → ББ-авто конструктор рендерится; logcat без `FATAL`/`AndroidRuntime`/`then()`/`Error injecting safe area` (только эмуляторные EGL-варнинги). Скриншоты: `release-3000024-start.png`, `release-3000024-planner3.png`.
+
+---
+
+## Волна 3 (2026-12): закрытие остатка
+
+- **Тесты:** 10 ранее падавших planner-сьютов (158 тестов) и 3 внеплановых (`labs-apk`, `rest-hooks-native`, `shared-contrast`) — зелёные. Причины: устаревшие статические замки после Prettier/редизайна, портал `SubstitutionPopup` (искать в `document.body`), баг парсера контраста (комментарий с селектором перехватывал блок).
+- **Контраст:** `--text-faint` затемнён до AA 4.5 (web light `alpha .74`, APK light `alpha .6`); тест `shared-contrast` теперь проверяет и `styles-native.css` (APK light), а не только web.
+- **Авто-переход недель:** guard живой сессии учитывает подходы/`startedWithoutSets` и 24-часовую свежесть — брошенный черновик не блокирует переход навсегда.
+- **EditorPopup:** unmount при открытом попапе откатывает запись истории; `z-index` 400 (выше существующих модалок 260–300).
+- **Теплокарты:** `MesoHeatmap` и `ArmHeatmap` — один tab-стоп на сетку, стрелки/Home/End, Enter/Space, `role=group` (иначе `role=img` делал ячейки презентационными).
+- **APK-safe:** мигрированы 8 экранов вне редактора (`DiaryRecordingForm`, `diary-cards`, `MuscleProgressCard`, `OrthoScreenCard`, `StrengthLevelCard`, `MixEffectivenessCard`, `LiftHistoryCard`, `MesocycleTrackerTab`); статический гейт ловит JSX/блочные комментарии и `type='checkbox'`/`{"checkbox"}`; тач-цели «Добавить»/«✕» и триггеры попапов ≥44.
+- **Хранилище:** `MesocycleTrackerTab` валидирует JSON и честно сообщает о квоте; `pl-backup` намеренно не включает чекпоинты/sidecar (без `he_user_programs` они были бы сиротами и могли испортить текущий план при restore).
+- **Прочее:** `OrthoScreenCard` — триггер попапа больше не внутри `<label>`; `bb-auto-wiring.between()` бросает при отсутствии второго якоря.
+
+---
+
+## Волна 4 (2026-12): последние хвосты ручного планировщика
+
+- **Импорт:** в CSV/XLSX добавлены колонки «Сессия» и «Блок» в конец заголовков (1-based индексы). Импорт группирует по `(week, session)`, а PL-строки — по блоку, поэтому две подряд идущие сессии с одинаковым/пустым «День» и два одинаковых упражнения с равным числом сетов восстанавливаются однозначно; пустая «Сессия» наследует предыдущий маркер той же недели+дня, текстовая — легаси-ран. Старые файлы без колонок читаются прежней логикой. 34/34 теста.
+- **Пакетный бэкап:** `manual-backup.ts` + `ManualBackupCard` — одним JSON переносятся `he_user_programs`, `he_planner_checkpoints`, `he_pl_runtime`, `he_pl_runtime_src` и `he_editor_history:*`; allowlist, байтовые лимиты (4 МБ/значение, 8 МБ/файл), `≤30` программ, валидация `isUserProgramShape`/`isCheckpoint`, preflight свободного места, атомарный restore с откатом по квоте, удаление сирот истории/sidecar, честные `skipped`/`role=alert`. На APK файл сохраняется через `saveTextFileApk` (а не `<a download>`), статус — по фактическому результату. 27/27 тестов.
+- **Приёмка на эмуляторе (release 3.0.24):** ландшафт 2400×1080 — контент с боковыми полями, навбар виден, без ошибок в logcat; System UI ANR при первом повороте — эмуляторный, приложение живо (`release-landscape3.png`). Повторный запуск в портрете чистый.
