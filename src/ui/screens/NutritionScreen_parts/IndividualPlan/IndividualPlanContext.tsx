@@ -7869,6 +7869,7 @@ export const IndividualPlanProvider: React.FC<{
     dietPrefs,
     excludedFoods,
     excludedCategories,
+    healthIssues,
     plannerModeRef,
     goal,
     phase,
@@ -7914,11 +7915,19 @@ export const IndividualPlanProvider: React.FC<{
   const confirmSavePlan = () => {
     const name = (savePlanPrompt?.value || '').trim() || `План ${new Date().toLocaleDateString('ru-RU')}`;
     setSavePlanPrompt(null);
+    // FIX (аудит PLN-18): сохраняем РЕДАКТИРУЕМЫЙ день, а не устаревший
+    // dayPlan, если открыт день недели/3-дневки.
+    const _dayToSave =
+      weekEditDay !== null && weekPlan?.days?.[weekEditDay]
+        ? weekPlan.days[weekEditDay]
+        : threeEditDay !== null && threeDayPlan?.days?.[threeEditDay]
+          ? threeDayPlan.days[threeEditDay]
+          : dayPlan;
     const plan: SavedPlan = {
       id: Date.now(),
       date: localIsoDate(new Date()),
       name,
-      dayPlan,
+      dayPlan: _dayToSave,
       threeDayPlan,
       weekPlan,
       shoppingList,

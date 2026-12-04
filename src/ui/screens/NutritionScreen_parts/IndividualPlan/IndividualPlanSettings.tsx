@@ -6456,6 +6456,12 @@ export const IndividualPlanSettings: React.FC = () => {
           >
             ⚖️ Адаптация и гибкие дни
           </div>
+          {goal === 'mass' && (
+            <div style={{ fontSize: 9, color: '#fbbf24', lineHeight: 1.45, marginBottom: 6 }}>
+              ⚠ На массонаборе адаптация веса/метаболизма не применяется — профицит защищён от ложного «недобора».
+              Настройки сохранятся для сушки/рекомпозиции.
+            </div>
+          )}
           <div
             style={{
               marginTop: 4,
