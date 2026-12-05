@@ -62,6 +62,30 @@ const MesoHeatmapInner: React.FC<{ program: UserProgram; dir: string; onToast?: 
     return 'rgba(96,165,250,0.4)'; // under
   };
 
+  // Ячейка доступна с клавиатуры: focus = hover, Enter/Space = тот же toast.
+  const describeCell = (m: string, wi: number): string => {
+    const sets = grid[m]?.[wi] ?? 0;
+    const lm = lmByMuscle[m];
+    return `${GROUP_RU[m] ?? m}, нед ${wi + 1}: ${ruCount(sets, RU_SETS)}${lm ? ` (MRV ${lm.mrv})` : ''}`;
+  };
+  const showCell = (m: string, wi: number) => onToast?.(describeCell(m, wi));
+  // Один tab-стоп на всю сетку (иначе 52 недели × 6 мышц = 312 остановок):
+  // дальше — стрелки/Home/End, как в попапах редактора.
+  const firstFocus = (() => {
+    for (let mi = 0; mi < MUSCLES.length; mi += 1) {
+      for (let wi = 0; wi < weeks; wi += 1) {
+        if ((grid[MUSCLES[mi]]?.[wi] ?? 0) > 0) return { mi, wi };
+      }
+    }
+    return { mi: 0, wi: 0 };
+  })();
+  const focusNeighbour = (event: React.KeyboardEvent<SVGRectElement>, mi: number, wi: number) => {
+    const svg = (event.currentTarget as SVGRectElement).ownerSVGElement;
+    if (!svg) return;
+    const next = svg.querySelector<SVGRectElement>(`[data-cell-m="${mi}"][data-cell-w="${wi}"]`);
+    next?.focus();
+  };
+
   return (
     <div className="train-mesoheatmap" style={{ ...CARD, padding: 10, borderLeft: '3px solid #f59e0b' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
@@ -72,7 +96,14 @@ const MesoHeatmapInner: React.FC<{ program: UserProgram; dir: string; onToast?: 
         Цвет: 🟦 недобор (ниже MEV) · 🟩 ок (MEV→MAV) · 🟧 высокий (MAV→MRV) · 🟥 перегруз (выше MRV). Клик — детали.
       </div>
       <div style={{ overflowX: 'auto' }}>
-        <svg width={svgW} height={svgH} style={{ display: 'block' }} viewBox={`0 0 ${svgW} ${svgH}`}>
+        <svg
+          width={svgW}
+          height={svgH}
+          style={{ display: 'block' }}
+          viewBox={`0 0 ${svgW} ${svgH}`}
+          role="group"
+          aria-label="Тепловая карта объёма по неделям"
+        >
           {/* Метки недель сверху */}
           {Array.from({ length: weeks }, (_, wi) => (
             <text key={wi} x={labelW + cellW * (wi + 0.5)} y={6} fontSize="9" fill={DIM} textAnchor="middle">
@@ -102,13 +133,37 @@ const MesoHeatmapInner: React.FC<{ program: UserProgram; dir: string; onToast?: 
                         fill={c}
                         stroke={isHover ? '#fff' : 'transparent'}
                         strokeWidth={isHover ? 1.5 : 0}
+                        role="button"
+                        tabIndex={mi === firstFocus.mi && wi === firstFocus.wi ? 0 : -1}
+                        data-cell-m={mi}
+                        data-cell-w={wi}
+                        aria-label={describeCell(m, wi)}
                         onMouseEnter={() => setHoverCell({ m, w: wi })}
                         onMouseLeave={() => setHoverCell(null)}
-                        onClick={() =>
-                          onToast?.(
-                            `${GROUP_RU[m] ?? m}, нед ${wi + 1}: ${ruCount(sets, RU_SETS)}${lm ? ` (MRV ${lm.mrv})` : ''}`,
-                          )
-                        }
+                        onFocus={() => setHoverCell({ m, w: wi })}
+                        onBlur={() => setHoverCell(null)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            showCell(m, wi);
+                            return;
+                          }
+                          const keys: Record<string, [number, number]> = {
+                            ArrowRight: [mi, wi + 1],
+                            ArrowLeft: [mi, wi - 1],
+                            ArrowDown: [mi + 1, wi],
+                            ArrowUp: [mi - 1, wi],
+                            Home: [mi, 0],
+                            End: [mi, weeks - 1],
+                          };
+                          const target = keys[event.key];
+                          if (!target) return;
+                          event.preventDefault();
+                          const [nextMi, nextWi] = target;
+                          if (nextMi < 0 || nextMi >= MUSCLES.length || nextWi < 0 || nextWi >= weeks) return;
+                          focusNeighbour(event, nextMi, nextWi);
+                        }}
+                        onClick={() => showCell(m, wi)}
                         style={{ cursor: 'pointer' }}
                       />
                       <text

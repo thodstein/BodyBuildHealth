@@ -12,11 +12,17 @@ function readCss(): string {
 }
 
 function block(css: string, sel: string): string {
-  const i = css.indexOf(sel);
+  // Комментарии могут упоминать селектор (например, исключение светлой темы
+  // в правиле GRAY-TEXT → WHITE ниже) — без их удаления block() цепляет
+  // следующий `{` и читает чужую декларацию. Prettier в CSS нормализует
+  // кавычки в одинарные, поэтому ищем и такой вариант селектора.
+  const clean = css.replace(/\/\*[\s\S]*?\*\//g, '');
+  let i = clean.indexOf(sel);
+  if (i < 0) i = clean.indexOf(sel.replace(/"/g, "'"));
   if (i < 0) throw new Error(`no block ${sel}`);
-  const open = css.indexOf('{', i);
-  const close = css.indexOf('}', open);
-  return css.slice(open + 1, close);
+  const open = clean.indexOf('{', i);
+  const close = clean.indexOf('}', open);
+  return clean.slice(open + 1, close);
 }
 
 function vars(body: string): Record<string, string> {
@@ -64,12 +70,23 @@ describe('shared layer WCAG', () => {
     expect(ratio(paint(base, 'accent-contrast', navy), paint(base, 'accent', navy))).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('светлая тема: текст 7+, dim/акцент 4.5+, faint декоративный 3.0+ (Apple parity)', () => {
+  it('светлая тема: текст 7+, dim/faint/акцент 4.5+ (AA для обычного текста)', () => {
     const light = { ...base, ...vars(block(css, '[data-theme="light"]')) };
     expect(ratio(paint(light, 'text', paper), paper)).toBeGreaterThanOrEqual(7);
     expect(ratio(paint(light, 'text-dim', paper), paper)).toBeGreaterThanOrEqual(4.5);
-    expect(ratio(paint(light, 'text-faint', paper), paper)).toBeGreaterThanOrEqual(3.0);
+    // faint используется как текст 8–11 px (дневник/плеер/мобильность), не декор.
+    expect(ratio(paint(light, 'text-faint', paper), paper)).toBeGreaterThanOrEqual(4.5);
     expect(ratio(paint(light, 'accent', paper), paper)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('APK light: токены из styles-native.css держат AA на светлом фоне', () => {
+    const native = fs.readFileSync(path.join(process.cwd(), 'src', 'styles-native.css'), 'utf-8');
+    const apkLight = vars(block(native, "html.app-native[data-apk-theme='light']"));
+    const apkPaper: RGB = [238, 242, 246]; // --bg светлой APK-темы
+    expect(ratio(paint(apkLight, 'text', apkPaper), apkPaper)).toBeGreaterThanOrEqual(7);
+    expect(ratio(paint(apkLight, 'text-dim', apkPaper), apkPaper)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(paint(apkLight, 'text-faint', apkPaper), apkPaper)).toBeGreaterThanOrEqual(4.5);
+    expect(ratio(paint(apkLight, 'accent', apkPaper), apkPaper)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('::selection задан в обеих темах (не системный синий)', () => {

@@ -82,6 +82,21 @@ describe('PL-бэкап сессии', () => {
     expect(dst.getItem('he_pl_limiter_card_v1')).toBe('{"lift":"bench"}');
   });
 
+  it('авто-переход недель и контрольные точки не входят в PL-бэкап (нет программ — были бы сиротами)', () => {
+    const src = mkStorage({
+      he_pl_runtime_src: '{"programId":"p1","week":2,"startDate":"2026-12-01"}',
+      he_planner_checkpoints: '[{"id":"cp1","programId":"p1"}]',
+    });
+    // PL-бэкап переносит только PL-сессию; программ/чекпоинтов в нём нет,
+    // поэтому ключи не должны ни собираться, ни восстанавливаться.
+    expect(collectPLBackup(src)).toBeNull();
+    const backup = collectPLBackup(mkStorage({ he_pl_session: '{"plan":1}' }))!;
+    const parsed = parsePLBackup(
+      JSON.stringify({ ...backup, keys: { ...backup.keys, he_planner_checkpoints: '[{"id":"cp1"}]' } }),
+    );
+    expect(parsed.backup!.keys.he_planner_checkpoints).toBeUndefined();
+  });
+
   it('старый бэкап без новых ключей читается как раньше (обратная совместимость)', () => {
     const parsed = parsePLBackup(
       JSON.stringify({

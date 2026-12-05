@@ -11,11 +11,8 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { CoachAssignmentsCard } from '../CoachAssignmentsCard';
-import {
-  addCoachAthlete,
-  emptyCoachState,
-  type CoachAthlete,
-} from '../../../../engines/coach/coach-mode.engine';
+import { localIsoDateOffset } from '../../../../core/local-date';
+import { addCoachAthlete, emptyCoachState, type CoachAthlete } from '../../../../engines/coach/coach-mode.engine';
 import { athleteSpaceId, toPhysicalKey } from '../../../../core/data-space';
 import { readCoachAssignments } from '../../../../engines/coach/coach-assignment-library.engine';
 import { readCoachLabOrders } from '../../../../engines/coach/coach-lab-order.engine';
@@ -69,23 +66,37 @@ const DIARY = 'he_diary_v2';
 
 function athletes(): CoachAthlete[] {
   let state = emptyCoachState();
-  state = addCoachAthlete(state, { name: 'Иван', goal: 'присед 200' }, { id: 'a1', now: '2026-11-01T10:00:00.000Z' }).state;
+  state = addCoachAthlete(
+    state,
+    { name: 'Иван', goal: 'присед 200' },
+    { id: 'a1', now: '2026-11-01T10:00:00.000Z' },
+  ).state;
   state = addCoachAthlete(state, { name: 'Пётр' }, { id: 'a2', now: '2026-11-01T10:00:00.000Z' }).state;
   return state.athletes;
 }
 
-const planJson = JSON.stringify([{ id: 1, name: 'База 2500', date: '2026-11-10', dayPlan: { totals: { kcal: 2500 } } }]);
+const planJson = JSON.stringify([
+  { id: 1, name: 'База 2500', date: '2026-11-10', dayPlan: { totals: { kcal: 2500 } } },
+]);
 
 beforeEach(() => {
   share.saved.length = 0;
   share.printed.length = 0;
   courseStore.rows.clear();
   courseStore.writes.length = 0;
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 afterEach(() => {
   cleanup();
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('пустое состояние', () => {
@@ -129,9 +140,7 @@ describe('питание и БАДы', () => {
     localStorage.setItem(toPhysicalKey(athleteSpaceId('a2'), DIARY), '{"keep":true}');
     const onAudit = vi.fn();
 
-    const { container } = render(
-      <CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />,
-    );
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />);
     fireEvent.click(container.querySelector('[data-coach="assign-take"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="assign-issue"]') as HTMLElement);
 
@@ -172,16 +181,17 @@ describe('анализы', () => {
   it('назначаются маркерами со сроком и закрываются вручную', () => {
     const list = athletes();
     const onAudit = vi.fn();
-    const { container } = render(
-      <CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />,
-    );
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />);
     fireEvent.click(container.querySelector('[data-tab="labs"]') as HTMLElement);
 
     const boxes = container.querySelectorAll('[data-coach="assign-lab-marker"] input');
     expect(boxes.length).toBeGreaterThan(0);
     fireEvent.click(boxes[0] as HTMLElement);
+    // Дата приёма — в будущем от «сегодня»: фиксированная дата со временем
+    // становилась прошлой и заказ честно переходил в 'overdue'.
+    const dueDate = localIsoDateOffset(30);
     fireEvent.change(container.querySelector('[data-coach="assign-lab-due"]') as HTMLElement, {
-      target: { value: '2026-12-01' },
+      target: { value: dueDate },
     });
     fireEvent.change(container.querySelector('[data-coach="assign-lab-comment"]') as HTMLElement, {
       target: { value: 'натощак' },
@@ -190,18 +200,18 @@ describe('анализы', () => {
 
     const store = readCoachLabOrders(localStorage);
     expect(store.items).toHaveLength(1);
-    expect(store.items[0]).toMatchObject({ athleteId: 'a1', dueDate: '2026-12-01', comment: 'натощак' });
+    expect(store.items[0]).toMatchObject({ athleteId: 'a1', dueDate, comment: 'натощак' });
     expect(store.items[0].markers).toHaveLength(1);
     expect(onAudit).toHaveBeenCalledWith('lab-order-created', 'a1');
 
     const order = container.querySelector('[data-coach="assign-lab-order"]') as HTMLElement;
     expect(order.getAttribute('data-state')).toBe('open');
-    const done = Array.from(order.querySelectorAll('button')).find(b => b.textContent === 'Сдано') as HTMLElement;
+    const done = Array.from(order.querySelectorAll('button')).find((b) => b.textContent === 'Сдано') as HTMLElement;
     fireEvent.click(done);
     expect(readCoachLabOrders(localStorage).items[0].doneAt).toBeTruthy();
-    expect(
-      (container.querySelector('[data-coach="assign-lab-order"]') as HTMLElement).getAttribute('data-state'),
-    ).toBe('done');
+    expect((container.querySelector('[data-coach="assign-lab-order"]') as HTMLElement).getAttribute('data-state')).toBe(
+      'done',
+    );
   });
 
   it('без маркеров кнопка неактивна', () => {
@@ -235,9 +245,7 @@ describe('курс', () => {
 
   it('собирается из каталога и уходит в библиотеку шаблоном', async () => {
     const onAudit = vi.fn();
-    const { container } = render(
-      <CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" onAudit={onAudit} />,
-    );
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" onAudit={onAudit} />);
     await openCourseTab(container);
     addCourseItem(container);
 
@@ -261,9 +269,7 @@ describe('курс', () => {
 
   it('выдача пишет препараты в базу атлета и дату старта курса', async () => {
     const onAudit = vi.fn();
-    const { container } = render(
-      <CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" onAudit={onAudit} />,
-    );
+    const { container } = render(<CoachAssignmentsCard athletes={athletes()} activeAthleteId="a1" onAudit={onAudit} />);
     await openCourseTab(container);
     addCourseItem(container);
     fireEvent.click(container.querySelector('[data-coach="assign-course-save"]') as HTMLElement);
@@ -275,7 +281,11 @@ describe('курс', () => {
     await waitFor(() => expect(courseStore.writes).toHaveLength(1));
     const to = athleteSpaceId('a2');
     expect(courseStore.writes[0].spaceId).toBe(to);
-    expect(courseStore.writes[0].rows[0]).toMatchObject({ id: 'coach_course_1', substanceId: 'test_e', doseValue: 500 });
+    expect(courseStore.writes[0].rows[0]).toMatchObject({
+      id: 'coach_course_1',
+      substanceId: 'test_e',
+      doseValue: 500,
+    });
     expect(localStorage.getItem(toPhysicalKey(to, 'he_course_start_date'))).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(readCoachAssignments(localStorage).items[0].issuedCount).toBe(1);
     expect(onAudit).toHaveBeenCalledWith('course-issued', 'a2');
@@ -344,9 +354,7 @@ describe('лист назначения', () => {
     localStorage.setItem(toPhysicalKey(sid, SUPPORT), JSON.stringify(['mag']));
     const onAudit = vi.fn();
 
-    const { container } = render(
-      <CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />,
-    );
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />);
     fireEvent.click(container.querySelector('[data-tab="sheet"]') as HTMLElement);
 
     await waitFor(() => {

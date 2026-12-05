@@ -1,9 +1,20 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import React from 'react';
 import { WLDiagnosticsHub } from '../WLDiagnosticsHub';
 
-beforeEach(() => { localStorage.clear(); });
+beforeEach(() => {
+  localStorage.clear();
+  // jsdom не умеет window.open и переход по <a download>: экспортные кнопки
+  // должны честно доходить до своей ветки статуса, а не сыпать «Not implemented»
+  // в stderr (навигация перехватывается, production не меняется).
+  vi.spyOn(window, 'open').mockReturnValue(null);
+  vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('WLDiagnosticsHub PRO', () => {
   it('рендерит заголовок и 4 вкладки', async () => {
@@ -39,12 +50,45 @@ describe('WLDiagnosticsHub PRO', () => {
   });
   it('E1 аудит плана: покрытие + худшая фаза → разбор', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 2, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'snatch_day', character: 'тяж', exercises: [{ id: 'deficit_snatch', name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge', role: 'primary', character: 'тяж', sets: 3, reps: '3', rir: 2, weight: 60, workSets: [{ reps: 3, rir: 2, weight: 60 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'deficit_snatch',
+                  name: 'Рывок с дефицита',
+                  group: 'legs',
+                  pattern: 'hinge',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3',
+                  rir: 2,
+                  weight: 60,
+                  workSets: [{ reps: 3, rir: 2, weight: 60 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
         { week: 2, phase: 'accumulation', sessions: [] },
       ],
-      workMax: {}, rationale: [],
+      workMax: {},
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const { container } = render(<WLDiagnosticsHub />);
@@ -69,19 +113,54 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.click(await screen.findByText(/Рывок: отрыв/));
     await waitFor(() => expect(container.textContent).toContain('Топ-3 коррекции'), { timeout: 2000 });
     const stars = container.querySelectorAll('button[aria-pressed]');
-    const star = Array.from(stars).find(b => b.textContent === '☆');
+    const star = Array.from(stars).find((b) => b.textContent === '☆');
     expect(star).toBeTruthy();
     fireEvent.click(star!);
-    expect(JSON.parse(localStorage.getItem('he_wl_diagnostics_hub_v1') || '{}').preferredCorr?.snatch_off_floor).toBeTruthy();
+    expect(
+      JSON.parse(localStorage.getItem('he_wl_diagnostics_hub_v1') || '{}').preferredCorr?.snatch_off_floor,
+    ).toBeTruthy();
   });
   it('E4 Δ симуляции показана в топ-3 при наличии плана', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 2, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'snatch_day', character: 'тяж', exercises: [{ id: 'deficit_snatch', name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge', role: 'primary', character: 'тяж', sets: 3, reps: '3', rir: 2, weight: 60, workSets: [{ reps: 3, rir: 2, weight: 60 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'deficit_snatch',
+                  name: 'Рывок с дефицита',
+                  group: 'legs',
+                  pattern: 'hinge',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3',
+                  rir: 2,
+                  weight: 60,
+                  workSets: [{ reps: 3, rir: 2, weight: 60 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
         { week: 2, phase: 'accumulation', sessions: [] },
       ],
-      workMax: { snatch: 80 }, rationale: [],
+      workMax: { snatch: 80 },
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const { container } = render(<WLDiagnosticsHub />);
@@ -91,12 +170,72 @@ describe('WLDiagnosticsHub PRO', () => {
   });
   it('E6 инъекция в план + откат', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 2, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'snatch_day', character: 'тяж', exercises: [{ id: 'deficit_snatch', name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge', role: 'primary', character: 'тяж', sets: 3, reps: '3', rir: 2, weight: 60, workSets: [{ reps: 3, rir: 2, weight: 60 }], warmupSets: [] }] }] },
-        { week: 2, phase: 'accumulation', sessions: [{ day: 1, week: 2, sessionTag: 'snatch_day', character: 'тяж', exercises: [{ id: 'deficit_snatch', name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge', role: 'primary', character: 'тяж', sets: 3, reps: '3', rir: 2, weight: 60, workSets: [{ reps: 3, rir: 2, weight: 60 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'deficit_snatch',
+                  name: 'Рывок с дефицита',
+                  group: 'legs',
+                  pattern: 'hinge',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3',
+                  rir: 2,
+                  weight: 60,
+                  workSets: [{ reps: 3, rir: 2, weight: 60 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
+        {
+          week: 2,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 2,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'deficit_snatch',
+                  name: 'Рывок с дефицита',
+                  group: 'legs',
+                  pattern: 'hinge',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3',
+                  rir: 2,
+                  weight: 60,
+                  workSets: [{ reps: 3, rir: 2, weight: 60 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
       ],
-      workMax: { snatch: 80 }, rationale: [],
+      workMax: { snatch: 80 },
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const { container } = render(<WLDiagnosticsHub />);
@@ -135,10 +274,13 @@ describe('WLDiagnosticsHub PRO', () => {
     expect(container.textContent).toMatch(/catch (реально >6см|≤6см норма)/);
   });
   it('V4-A история трекинга читается из хранилища, но новых записей не создаётся', async () => {
-    localStorage.setItem('he_ta_bar_tracking_v1', JSON.stringify([
-      { date: '2026-09-01', xLoop: 3, yMax: 50, vmax: 1.4, xBias: 0.5 },
-      { date: '2026-09-10', xLoop: 3.4, yMax: 52, vmax: 1.5, xBias: 0.5 },
-    ]));
+    localStorage.setItem(
+      'he_ta_bar_tracking_v1',
+      JSON.stringify([
+        { date: '2026-09-01', xLoop: 3, yMax: 50, vmax: 1.4, xBias: 0.5 },
+        { date: '2026-09-10', xLoop: 3.4, yMax: 52, vmax: 1.5, xBias: 0.5 },
+      ]),
+    );
     const { container } = render(<WLDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Видео/ }));
     // PCI по старой истории считается
@@ -150,12 +292,45 @@ describe('WLDiagnosticsHub PRO', () => {
   });
   it('V4-B инъекция + Sinclair уходят в экспорт без ошибок', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 2, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 2,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'snatch_day', character: 'тяж', exercises: [{ id: 'deficit_snatch', name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge', role: 'primary', character: 'тяж', sets: 3, reps: '3', rir: 2, weight: 60, workSets: [{ reps: 3, rir: 2, weight: 60 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'deficit_snatch',
+                  name: 'Рывок с дефицита',
+                  group: 'legs',
+                  pattern: 'hinge',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3',
+                  rir: 2,
+                  weight: 60,
+                  workSets: [{ reps: 3, rir: 2, weight: 60 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
         { week: 2, phase: 'accumulation', sessions: [] },
       ],
-      workMax: { snatch: 80 }, rationale: [],
+      workMax: { snatch: 80 },
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const { container } = render(<WLDiagnosticsHub />);
@@ -169,15 +344,50 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.click(await screen.findByText(/Вставить коррекции/));
     await waitFor(() => expect(container.textContent).toContain('Вставлено коррекций'), { timeout: 2000 });
     fireEvent.click(screen.getAllByText(/🖨 HTML/)[0]);
-    await waitFor(() => expect(container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), { timeout: 2000 });
+    await waitFor(() => expect(container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), {
+      timeout: 2000,
+    });
   });
   it('V4-C coverage-strip при наличии плана', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 1, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 1,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'snatch_day', character: 'тяж', exercises: [{ id: 'deficit_snatch', name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge', role: 'primary', character: 'тяж', sets: 3, reps: '3', rir: 2, weight: 60, workSets: [{ reps: 3, rir: 2, weight: 60 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'deficit_snatch',
+                  name: 'Рывок с дефицита',
+                  group: 'legs',
+                  pattern: 'hinge',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3',
+                  rir: 2,
+                  weight: 60,
+                  workSets: [{ reps: 3, rir: 2, weight: 60 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
       ],
-      workMax: {}, rationale: [],
+      workMax: {},
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const { container } = render(<WLDiagnosticsHub />);
@@ -186,11 +396,44 @@ describe('WLDiagnosticsHub PRO', () => {
   });
   it('V7-B aux-строка: присед виден в аудите', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 1, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 1,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'strength_day', character: 'тяж', exercises: [{ id: 'back_squat', name: 'Присед', group: 'legs', pattern: 'squat', role: 'primary', character: 'тяж', sets: 4, reps: '5', rir: 2, weight: 100, workSets: [{ reps: 5, rir: 2, weight: 100 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'strength_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'back_squat',
+                  name: 'Присед',
+                  group: 'legs',
+                  pattern: 'squat',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 4,
+                  reps: '5',
+                  rir: 2,
+                  weight: 100,
+                  workSets: [{ reps: 5, rir: 2, weight: 100 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
       ],
-      workMax: {}, rationale: [],
+      workMax: {},
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const { container } = render(<WLDiagnosticsHub />);
@@ -247,7 +490,9 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Видео/)[0]);
     // CSV поз суставов (единственная textarea во вкладке «Видео» после снятия Kinovea-импорта)
     const ta = container.querySelector('textarea[placeholder^="t,hip,knee,ankle,shoulder"]')!;
-    fireEvent.change(ta, { target: { value: 't,hip,knee,ankle,shoulder\n0,100,80,40,160\n0.1,95,70,38,155\n0.2,90,65,36,150' } });
+    fireEvent.change(ta, {
+      target: { value: 't,hip,knee,ankle,shoulder\n0,100,80,40,160\n0.1,95,70,38,155\n0.2,90,65,36,150' },
+    });
     await waitFor(() => expect(container.textContent).toContain('Кадров: 3'), { timeout: 2000 });
     expect(container.textContent).toContain('OHS-прогноз по углам');
   });
@@ -275,11 +520,12 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getByText(/Снимок ножниц/));
     expect(JSON.parse(localStorage.getItem('he_ta_split_jerk_hist') || '[]').length).toBe(1);
   });
-  it('E12 попытки: заявка 100 → 90/96/102', async () => {
+  it('E12 попытки: заявка 100 → 92/97/102 (канон balanced)', async () => {
     const { container } = render(<WLDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /VBT\/FvR/ }));
     fireEvent.change(container.querySelector('input[placeholder="125"]')!, { target: { value: '100' } });
-    await waitFor(() => expect(container.textContent).toContain('Толчок: 90 / 96 / 102'), { timeout: 2000 });
+    await waitFor(() => expect(container.textContent).toContain('Толчок: 92 / 97 / 102'), { timeout: 2000 });
+    expect(container.textContent).toContain('±2.5');
   });
   it('E13 IMTP/RFD: dip → невалиден', async () => {
     localStorage.setItem('he_profile_v2', JSON.stringify({ personal: { weight: 90 } }));
@@ -298,7 +544,9 @@ describe('WLDiagnosticsHub PRO', () => {
     fireEvent.click(screen.getAllByText(/Рывок/)[0]);
     fireEvent.click(screen.getAllByText(/Рывок: отрыв/)[0]);
     fireEvent.click(screen.getAllByText(/🖨 HTML/)[0]);
-    await waitFor(() => expect(container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), { timeout: 2000 });
+    await waitFor(() => expect(container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), {
+      timeout: 2000,
+    });
   });
   it('E15 ICS календарь спец-блока', async () => {
     const { container } = render(<WLDiagnosticsHub />);
@@ -395,11 +643,44 @@ describe('WLDiagnosticsHub PRO', () => {
   });
   it('V9-B aux-фаза уходит в bridge и инъекцию', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 1, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 1,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'strength_day', character: 'тяж', exercises: [{ id: 'back_squat', name: 'Присед', group: 'legs', pattern: 'squat', role: 'primary', character: 'тяж', sets: 4, reps: '5', rir: 2, weight: 100, workSets: [{ reps: 5, rir: 2, weight: 100 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'strength_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'back_squat',
+                  name: 'Присед',
+                  group: 'legs',
+                  pattern: 'squat',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 4,
+                  reps: '5',
+                  rir: 2,
+                  weight: 100,
+                  workSets: [{ reps: 5, rir: 2, weight: 100 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
       ],
-      workMax: { backSquat: 120 }, rationale: [],
+      workMax: { backSquat: 120 },
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const { container } = render(<WLDiagnosticsHub />);
@@ -413,8 +694,14 @@ describe('WLDiagnosticsHub PRO', () => {
   it('V7-A FvR: рывок ±1.5кг, взятие — оценка', async () => {
     const { container } = render(<WLDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /VBT\/FvR/ }));
-    const fill = (ph: string, v: string) => fireEvent.change(container.querySelector(`input[placeholder="${ph}"]`)!, { target: { value: v } });
-    fill('80', '80'); fill('1.95', '1.95'); fill('0.8', '0.8'); fill('110', '110'); fill('1.45', '1.45'); fill('1.85', '1.85');
+    const fill = (ph: string, v: string) =>
+      fireEvent.change(container.querySelector(`input[placeholder="${ph}"]`)!, { target: { value: v } });
+    fill('80', '80');
+    fill('1.95', '1.95');
+    fill('0.8', '0.8');
+    fill('110', '110');
+    fill('1.45', '1.45');
+    fill('1.85', '1.85');
     await waitFor(() => expect(container.textContent).toContain('SnatchTh'), { timeout: 2000 });
     fireEvent.click(screen.getByText(/Толчковая тяга/));
     await waitFor(() => expect(container.textContent).toContain('CleanTh'), { timeout: 2000 });
@@ -429,11 +716,44 @@ describe('WLDiagnosticsHub PRO', () => {
   });
   it('V6-B1 ноты инъекции персистятся и переживают remount', async () => {
     const miniPlan: any = {
-      id: 't', mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 1, patternId: 'x',
+      id: 't',
+      mode: 'weightlifting',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 1,
+      patternId: 'x',
       weeksData: [
-        { week: 1, phase: 'accumulation', sessions: [{ day: 1, week: 1, sessionTag: 'snatch_day', character: 'тяж', exercises: [{ id: 'deficit_snatch', name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge', role: 'primary', character: 'тяж', sets: 3, reps: '3', rir: 2, weight: 60, workSets: [{ reps: 3, rir: 2, weight: 60 }], warmupSets: [] }] }] },
+        {
+          week: 1,
+          phase: 'accumulation',
+          sessions: [
+            {
+              day: 1,
+              week: 1,
+              sessionTag: 'snatch_day',
+              character: 'тяж',
+              exercises: [
+                {
+                  id: 'deficit_snatch',
+                  name: 'Рывок с дефицита',
+                  group: 'legs',
+                  pattern: 'hinge',
+                  role: 'primary',
+                  character: 'тяж',
+                  sets: 3,
+                  reps: '3',
+                  rir: 2,
+                  weight: 60,
+                  workSets: [{ reps: 3, rir: 2, weight: 60 }],
+                  warmupSets: [],
+                },
+              ],
+            },
+          ],
+        },
       ],
-      workMax: { snatch: 80 }, rationale: [],
+      workMax: { snatch: 80 },
+      rationale: [],
     };
     localStorage.setItem('he_strength_sport_plan_v1', JSON.stringify(miniPlan));
     const first = render(<WLDiagnosticsHub />);
@@ -446,14 +766,27 @@ describe('WLDiagnosticsHub PRO', () => {
     first.unmount();
     const second = render(<WLDiagnosticsHub />);
     fireEvent.click(screen.getAllByText(/🖨 HTML/)[0]);
-    await waitFor(() => expect(second.container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), { timeout: 2000 });
+    await waitFor(() => expect(second.container.textContent).toMatch(/Отправлено|Сохранено|Скопировано|Не удалось/), {
+      timeout: 2000,
+    });
   });
 
   it('ROUND-10: фазы по дневнику читаются из ЖИВОГО ключа he_workout_log_v2', () => {
     const ago = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
     const sess = (date: string, sessionId: string) => ({
-      sessionId, date, focus: 'snatch',
-      exercises: [{ exerciseId: 'snatch', exerciseName: 'Рывок', sets: [{ weightKg: 90, reps: 2, rpe: 9 }, { weightKg: 92, reps: 2, rpe: 9 }] }],
+      sessionId,
+      date,
+      focus: 'snatch',
+      exercises: [
+        {
+          exerciseId: 'snatch',
+          exerciseName: 'Рывок',
+          sets: [
+            { weightKg: 90, reps: 2, rpe: 9 },
+            { weightKg: 92, reps: 2, rpe: 9 },
+          ],
+        },
+      ],
     });
     localStorage.setItem('he_workout_log_v2', JSON.stringify([sess(ago(2), 'a')]));
     const { container } = render(<WLDiagnosticsHub />);

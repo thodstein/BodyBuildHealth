@@ -3781,7 +3781,7 @@ html.app-native[data-apk-theme='light'] {
   --text: #0b1526;
   --text-dim: rgba(11, 21, 38, 0.66);
   --text-light: rgba(11, 21, 38, 0.9);
-  --text-faint: rgba(11, 21, 38, 0.4);
+  --text-faint: rgba(11, 21, 38, 0.6);
   --accent: #3a7300;
   --accent-2: #006b45;
   --accent-contrast: #ffffff;

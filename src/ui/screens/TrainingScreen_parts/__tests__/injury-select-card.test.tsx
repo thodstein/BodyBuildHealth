@@ -3,7 +3,8 @@
  *
  * Жалоба: «щадящий режим не выбирается — мышца нажимается один раз и
  * исключается». Фикс: чипы «⛔ Исключить» / «⚡ Щадящая» в шапке модалки
- * стали кликабельными — задают режим для НОВЫХ травм.
+ * стали кликабельными — задают режим для НОВЫХ травм. Позже добавлена
+ * градация тяжести (лёгкая/средняя): умеренная — 65% веса, 60% объёма, ≤15 повторов.
  */
 import React from 'react';
 import { describe, expect, it } from 'vitest';
@@ -20,65 +21,91 @@ function Harness({ initial }: { initial?: InjurySelectEntry[] }) {
   );
 }
 
+/** Заголовок карточки в шапке (в модалке другой заголовок). */
+const openCard = () => fireEvent.click(screen.getByText(/🤕 Травмы \/ ограничения/));
+
 describe('InjurySelectCard — режимы травм', () => {
-  it('gradedDefaults: exclude=false + градация 0.6/0.6/15', () => {
-    expect(gradedDefaults()).toEqual({ exclude: false, weightPct: 0.6, volumePct: 0.6, repsCap: 15 });
+  it('gradedDefaults: exclude=false + умеренная градация 0.65/0.6/15', () => {
+    expect(gradedDefaults()).toEqual({
+      exclude: false,
+      weightPct: 0.65,
+      volumePct: 0.6,
+      repsCap: 15,
+      severity: 'moderate',
+    });
+    expect(gradedDefaults('mild')).toEqual({
+      exclude: false,
+      weightPct: 0.85,
+      volumePct: 0.8,
+      repsCap: 20,
+      severity: 'mild',
+    });
   });
 
   it('по умолчанию новые травмы добавляются в режиме исключения (exclude=true)', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByText('🤕 Травмы / ограничения'));
+    openCard();
     fireEvent.click(screen.getByText('Колено'));
     const state = JSON.parse(screen.getByTestId('state').textContent || '[]');
     expect(state).toHaveLength(1);
     expect(state[0].muscle).toBe('legs');
     expect(state[0].exclude).toBe(true);
+    expect(state[0].severity).toBe('severe');
   });
 
   it('клик по «⚡ Щадящая» → новая травма добавляется с exclude=false и градацией', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByText('🤕 Травмы / ограничения'));
+    openCard();
     fireEvent.click(screen.getByText(/⚡ Щадящая/));
     fireEvent.click(screen.getByText('Колено'));
     const state = JSON.parse(screen.getByTestId('state').textContent || '[]');
     expect(state).toHaveLength(1);
     expect(state[0].muscle).toBe('legs');
     expect(state[0].exclude).toBe(false);
-    expect(state[0].weightPct).toBe(0.6);
+    expect(state[0].weightPct).toBe(0.65);
     expect(state[0].volumePct).toBe(0.6);
     expect(state[0].repsCap).toBe(15);
+    expect(state[0].severity).toBe('moderate');
   });
 
   it('режим можно переключить обратно на «⛔ Исключить»', () => {
     render(<Harness />);
-    fireEvent.click(screen.getByText('🤕 Травмы / ограничения'));
+    openCard();
     fireEvent.click(screen.getByText(/⚡ Щадящая/));
     fireEvent.click(screen.getByText(/⛔ Исключить/));
     fireEvent.click(screen.getByText('Колено'));
     const state = JSON.parse(screen.getByTestId('state').textContent || '[]');
     expect(state[0].exclude).toBe(true);
+    expect(state[0].severity).toBe('severe');
   });
 
-  it('тумблер в списке переключает существующую травму исключение → щадящая', () => {
+  it('кнопка «Сред» в списке переключает существующую травму исключение → умеренная', () => {
     render(<Harness initial={[{ muscle: 'shoulders', from: '2026-08-17', exclude: true }]} />);
-    fireEvent.click(screen.getByText('🤕 Травмы / ограничения'));
-    // В шапке чип «⛔ Исключить» + тумблер в списке — берём тумблер (последний).
-    const toggles = screen.getAllByText('⛔ Исключить');
-    fireEvent.click(toggles[toggles.length - 1]);
+    openCard();
+    fireEvent.click(screen.getByText('Сред'));
     const state = JSON.parse(screen.getByTestId('state').textContent || '[]');
     expect(state[0].exclude).toBe(false);
-    expect(state[0].weightPct).toBe(0.6);
+    expect(state[0].weightPct).toBe(0.65);
+    expect(state[0].volumePct).toBe(0.6);
     expect(state[0].repsCap).toBe(15);
+    expect(state[0].severity).toBe('moderate');
   });
 
-  it('тумблер в списке переключает щадящая → исключение (градация сбрасывается)', () => {
-    render(<Harness initial={[{ muscle: 'shoulders', from: '2026-08-17', exclude: false, weightPct: 0.5, volumePct: 0.5, repsCap: 12 }]} />);
-    fireEvent.click(screen.getByText('🤕 Травмы / ограничения'));
-    const toggles = screen.getAllByText('⚡ Щадящая');
-    fireEvent.click(toggles[toggles.length - 1]);
+  it('кнопка «Тяж» в списке переключает щадящую → исключение (градация сбрасывается)', () => {
+    render(
+      <Harness
+        initial={[
+          { muscle: 'shoulders', from: '2026-08-17', exclude: false, weightPct: 0.5, volumePct: 0.5, repsCap: 12 },
+        ]}
+      />,
+    );
+    openCard();
+    fireEvent.click(screen.getByText('Тяж'));
     const state = JSON.parse(screen.getByTestId('state').textContent || '[]');
     expect(state[0].exclude).toBe(true);
     expect(state[0].weightPct).toBeUndefined();
+    expect(state[0].volumePct).toBeUndefined();
     expect(state[0].repsCap).toBeUndefined();
+    expect(state[0].severity).toBe('severe');
   });
 });

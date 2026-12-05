@@ -70,6 +70,40 @@ function defaultStorage(): PlanRuntimeStorage | null {
   }
 }
 
+/** Сколько живёт «живая» сессия для гейта: как у виджетов (24 ч). */
+const ACTIVE_SESSION_FRESH_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Идёт ли прямо сейчас живая тренировка (`he_workout_active_v1`).
+ *
+ * Полночь/возврат в приложение посреди сессии не должны подменять план под
+ * плеером: `SessionPlayer` держит день, но карточки и fallback-данные успевают
+ * смениться. Синхронизация откладывается до конца сессии (следующий вызов).
+ *
+ * «Живая» = как в `loadActiveSession` (есть подходы или явный старт без них) и
+ * запись свежая. Брошенный неделю назад черновик не должен блокировать
+ * авто-переход навсегда; битый JSON/пустой `exercises` — тоже не сессия.
+ */
+function hasLiveWorkout(store: PlanRuntimeStorage): boolean {
+  try {
+    const raw = store.getItem('he_workout_active_v1');
+    if (!raw) return false;
+    const parsed = JSON.parse(raw) as {
+      exercises?: Array<{ sets?: unknown }>;
+      savedAt?: unknown;
+      startedWithoutSets?: unknown;
+    } | null;
+    if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.exercises)) return false;
+    const hasSets = parsed.exercises.some((exercise) => Array.isArray(exercise?.sets) && exercise.sets.length > 0);
+    if (!hasSets && parsed.startedWithoutSets !== true) return false;
+    const savedAt = Number(parsed.savedAt);
+    if (!Number.isFinite(savedAt) || savedAt <= 0) return false;
+    return Date.now() - savedAt < ACTIVE_SESSION_FRESH_MS;
+  } catch {
+    return false;
+  }
+}
+
 function wholeNumber(value: unknown, fallback = 0): number {
   const n = Number(value);
   return Number.isFinite(n) ? Math.trunc(n) : fallback;
@@ -194,6 +228,7 @@ export function syncPlanWeek(
   const source = readPlanRuntimeSource(store);
   if (!source) return { advanced: false, week: 0, reason: 'no-source' };
   if (!source.enabled) return { advanced: false, week: source.week, reason: 'disabled' };
+  if (hasLiveWorkout(store)) return { advanced: false, week: source.week, reason: 'session-active' };
 
   // План переписал другой продюсер: sidecar устарел, ничего не трогаем.
   if (source.token) {

@@ -122,7 +122,6 @@ export function parsePLBackup(text: string): PLBackupParseResult {
     if (!(PL_BACKUP_KEYS as readonly string[]).includes(key)) continue; // чужие ключи не восстанавливаем
     if (typeof value !== 'string' || value.length === 0) continue;
     if (value.length > PL_BACKUP_VALUE_MAX_CHARS) continue;
-    JSON.parse(JSON.stringify(value)); // гарантия, что значение сериализуемо как есть
     keys[key as PLBackupKey] = value;
   }
   if (Object.keys(keys).length === 0)

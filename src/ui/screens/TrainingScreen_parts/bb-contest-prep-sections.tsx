@@ -294,7 +294,7 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
         {contestWizard === 2 && 'Шаг 2: кондиция BF gap, spillRisk, готовность'}
         {contestWizard === 3 && 'Шаг 3: стратегии вода/натрий/карбы (gate: BF>14% + light → не front/high)'}
         {contestWizard === 4 && 'Шаг 4: репетиция trial peak за 21-28д (фото/вес) → рекомендация'}
-        {contestWizard === 5 && 'Шаг 5: preview taper curve, peakWeek, warnings, экспорт'}
+        {contestWizard === 5 && 'Шаг 5: предпросмотр кривой разгрузки, пиковой недели, предупреждений и экспорт'}
       </div>
 
       {/* Параметры */}

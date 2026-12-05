@@ -16,7 +16,11 @@ const PLAN_VIEW = read('src/ui/screens/combat/CombatPlanView.tsx');
 const KIT = read('src/ui/screens/TrainingScreen_parts/training-ui.tsx');
 const CSS = read('src/styles-native.css');
 
-const combatSrc = CONSTRUCTOR + PLAN_VIEW + read('src/ui/screens/combat/CombatUI.tsx') + read('src/ui/screens/combat/combat-annual-card.tsx');
+const combatSrc =
+  CONSTRUCTOR +
+  PLAN_VIEW +
+  read('src/ui/screens/combat/CombatUI.tsx') +
+  read('src/ui/screens/combat/combat-annual-card.tsx');
 
 describe('E3.1 — APK: тап-таргеты ≥44px', () => {
   it('ни одного combat-правила с min-height 40px (был .cb-chip)', () => {
@@ -24,8 +28,14 @@ describe('E3.1 — APK: тап-таргеты ≥44px', () => {
     let scope = '';
     for (const raw of CSS.split('\n')) {
       const line = raw.trim();
-      if (/^html\.app-native \.combat-/.test(line)) { scope = line.replace(/\s*\{\s*$/, ''); continue; }
-      if (line === '}') { scope = ''; continue; }
+      if (/^html\.app-native \.combat-/.test(line)) {
+        scope = line.replace(/\s*\{\s*$/, '');
+        continue;
+      }
+      if (line === '}') {
+        scope = '';
+        continue;
+      }
       if (scope && /min-height: 40px/.test(line)) bad.push(scope);
     }
     expect(bad).toEqual([]);
@@ -74,8 +84,8 @@ describe('E3.3 — a11y: aria-current на шагах', () => {
 });
 
 describe('E3.4 — a11y: тост объявляется скринридером', () => {
-  it('cb-msg — живая polite-область', () => {
-    expect(CONSTRUCTOR).toMatch(/className="cb-msg" role="status" aria-live="polite"/);
+  it('cb-msg — живая polite-область (формат не важен: атрибуты могут быть на разных строках)', () => {
+    expect(CONSTRUCTOR).toMatch(/className="cb-msg"[\s\S]{0,160}role="status"[\s\S]{0,160}aria-live="polite"/);
   });
 });
 
@@ -103,8 +113,9 @@ describe('E3.6 — нет мёртвых APK-правил', () => {
     const used = new Set<string>();
     for (const m of combatSrc.match(/(?:cb|kit)-[a-z0-9-]+/g) || []) used.add(m);
     const sel = new Set<string>();
-    for (const m of CSS.matchAll(/html\.app-native \.combat-(?:constructor|planview) \.((?:cb|kit)-[a-z0-9-]+)/g)) sel.add(m[1]!);
-    const dead = [...sel].filter(s => !used.has(s));
+    for (const m of CSS.matchAll(/html\.app-native \.combat-(?:constructor|planview) \.((?:cb|kit)-[a-z0-9-]+)/g))
+      sel.add(m[1]!);
+    const dead = [...sel].filter((s) => !used.has(s));
     expect(dead).toEqual([]);
   });
 });

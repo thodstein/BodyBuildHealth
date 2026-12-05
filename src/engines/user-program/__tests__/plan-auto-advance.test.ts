@@ -155,6 +155,53 @@ describe('syncPlanWeek', () => {
     expect(syncPlanWeek({ today: '2026-01-20' }).reason).toBe('no-source');
   });
 
+  it('живая тренировка не даёт переключить неделю под плеером', () => {
+    const program = twoWeekProgram();
+    writePlanRuntimeSource({ programId: program.meta.id, week: 1, startDate: '2026-01-05', enabled: true });
+    localStorage.setItem(
+      'he_workout_active_v1',
+      JSON.stringify({ exercises: [{ name: 'Жим', sets: [{ reps: 8 }] }], savedAt: Date.now() }),
+    );
+
+    expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program })).toEqual({
+      advanced: false,
+      week: 1,
+      reason: 'session-active',
+    });
+    expect(localStorage.getItem(PL_RUNTIME_KEY)).toBeNull();
+
+    // Сессия закончилась — следующая синхронизация переключает неделю.
+    localStorage.removeItem('he_workout_active_v1');
+    expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program })).toEqual({ advanced: true, week: 2 });
+  });
+
+  it('брошенный/пустой/битый черновик сессии не блокирует авто-переход навсегда', () => {
+    const program = twoWeekProgram();
+    const fresh = (payload: unknown) =>
+      localStorage.setItem('he_workout_active_v1', typeof payload === 'string' ? payload : JSON.stringify(payload));
+
+    writePlanRuntimeSource({ programId: program.meta.id, week: 1, startDate: '2026-01-05', enabled: true });
+    // Старше 24 ч — уже не живая, даже с подходами.
+    fresh({ exercises: [{ sets: [{ reps: 8 }] }], savedAt: Date.now() - 25 * 60 * 60 * 1000 });
+    expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program })).toMatchObject({ advanced: true, week: 2 });
+
+    localStorage.removeItem(PL_RUNTIME_KEY);
+    writePlanRuntimeSource({ programId: program.meta.id, week: 1, startDate: '2026-01-05', enabled: true });
+    // Пустой черновик без явного старта — не сессия, план переключается.
+    fresh({ exercises: [], savedAt: Date.now() });
+    expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program })).toMatchObject({ advanced: true, week: 2 });
+
+    writePlanRuntimeSource({ programId: program.meta.id, week: 1, startDate: '2026-01-05', enabled: true });
+    fresh('{битый');
+    expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program })).toMatchObject({ advanced: true, week: 2 });
+
+    // Явный старт без подходов и свежее время — живая.
+    localStorage.removeItem(PL_RUNTIME_KEY);
+    writePlanRuntimeSource({ programId: program.meta.id, week: 1, startDate: '2026-01-05', enabled: true });
+    fresh({ exercises: [], startedWithoutSets: true, savedAt: Date.now() });
+    expect(syncPlanWeek({ today: '2026-01-12', getProgram: () => program }).reason).toBe('session-active');
+  });
+
   it('после авто-перехода дата → день плана ведёт на контент новой недели', () => {
     const program = twoWeekProgram();
     writePlanRuntimeSource({ programId: program.meta.id, week: 1, startDate: '2026-01-05', enabled: true });

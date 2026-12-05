@@ -377,9 +377,7 @@ describe('market + pharma + labs roots', () => {
   });
 
   it('6. Training каталоги и таймеры несут корни', () => {
-    const { container: c1 } = render(
-      <CycleCatalog goal="strength" level="intermediate" daysPerWeek={3} />,
-    );
+    const { container: c1 } = render(<CycleCatalog goal="strength" level="intermediate" daysPerWeek={3} />);
     expect(c1.querySelector('.train-cycles'), 'cycles').not.toBeNull();
     cleanup();
     const { container: c2 } = render(<TrainingCalendarTab />);
@@ -388,9 +386,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c3 } = render(<CardioSessionTimer cycle={null} />);
     expect(c3.querySelector('.train-cardiotimer'), 'cardiotimer').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(
-      <ProgramsTab selectedProgram={null} setSelectedProgram={() => {}} />,
-    );
+    const { container: c4 } = render(<ProgramsTab selectedProgram={null} setSelectedProgram={() => {}} />);
     expect(c4.querySelector('.train-programs'), 'programs').not.toBeNull();
   });
 
@@ -455,12 +451,7 @@ describe('market + pharma + labs roots', () => {
 
   it('12. Training deep-3 несут корни', () => {
     const { container: c1 } = render(
-      <QuickEntry
-        diary={new StrengthDiary()}
-        historyWorkouts={[]}
-        selectedWeek={1}
-        onSave={() => {}}
-      />,
+      <QuickEntry diary={new StrengthDiary()} historyWorkouts={[]} selectedWeek={1} onSave={() => {}} />,
     );
     expect(c1.querySelector('.train-quickentry'), 'quickentry').not.toBeNull();
     cleanup();
@@ -481,9 +472,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c2 } = render(<MesocycleTrackerTab />);
     expect(c2.querySelector('.train-meso'), 'meso').not.toBeNull();
     cleanup();
-    const { container: c3 } = render(
-      <CardioAnalyticsDashboard cycle={null} log={[]} />,
-    );
+    const { container: c3 } = render(<CardioAnalyticsDashboard cycle={null} log={[]} />);
     expect(c3.querySelector('.train-cardiostats'), 'cardiostats').not.toBeNull();
     cleanup();
     const { container: c4 } = render(<MobilityTab />);
@@ -495,12 +484,7 @@ describe('market + pharma + labs roots', () => {
     expect(c2.querySelector('.pl-contestprep'), 'contestprep').not.toBeNull();
     cleanup();
     const { container: c3 } = render(
-      <TaperCoachCard
-        builtSrc={null}
-        hasTaper={false}
-        buildCtx={() => ({}) as never}
-        applyRamp={() => {}}
-      />,
+      <TaperCoachCard builtSrc={null} hasTaper={false} buildCtx={() => ({}) as never} applyRamp={() => {}} />,
     );
     expect(c3.querySelector('.pl-tapercoach'), 'tapercoach').not.toBeNull();
     // PLSeasonBuilder требует полный LMSSelectorInput — хук .pl-season
@@ -514,9 +498,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c2 } = render(<SupportTimingPlanner />);
     expect(c2.querySelector('.sup-timing'), 'timing').not.toBeNull();
     cleanup();
-    const { container: c3 } = render(
-      <WeeklyPlanView planResult={{ schedule: [] } as never} courseWeek={1} />,
-    );
+    const { container: c3 } = render(<WeeklyPlanView planResult={{ schedule: [] } as never} courseWeek={1} />);
     expect(c3.querySelector('.sup-weekplan'), 'weekplan').not.toBeNull();
   });
 
@@ -537,9 +519,7 @@ describe('market + pharma + labs roots', () => {
   });
 
   it('17. Карточки тренинга несут корни', () => {
-    const { container: c1 } = render(
-      <InjurySelectCard injuries={[]} onChange={() => {}} />,
-    );
+    const { container: c1 } = render(<InjurySelectCard injuries={[]} onChange={() => {}} />);
     expect(c1.querySelector('.train-injury'), 'injury').not.toBeNull();
     cleanup();
     const { container: c2 } = render(<JointMasterCard />);
@@ -648,9 +628,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c2 } = render(<PeakingProtocolsTab />);
     expect(c2.querySelector('.train-peakproto'), 'peakproto').not.toBeNull();
     cleanup();
-    const { container: c3 } = render(
-      <ProgramNotes program={{ meta: { notes: '' } } as never} onChange={() => {}} />,
-    );
+    const { container: c3 } = render(<ProgramNotes program={{ meta: { notes: '' } } as never} onChange={() => {}} />);
     expect(c3.querySelector('.train-prognotes'), 'prognotes').not.toBeNull();
     cleanup();
     const { container: c4 } = render(<VideoCaptureCard lift={'bench' as never} />);
@@ -800,12 +778,7 @@ describe('market + pharma + labs roots', () => {
     expect(c1.querySelector('.train-visual'), 'visual').not.toBeNull();
     cleanup();
     const { container: c2 } = render(
-      <MMCSetPanel
-        exerciseId="bench"
-        exerciseName="Жим"
-        setNumber={1}
-        date="2026-01-01"
-      />,
+      <MMCSetPanel exerciseId="bench" exerciseName="Жим" setNumber={1} date="2026-01-01" />,
     );
     expect(c2.querySelector('.train-mmcset'), 'mmcset').not.toBeNull();
     cleanup();
@@ -837,9 +810,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c1 } = render(<CardioDayCard />);
     expect(c1.querySelector('.train-cardioday'), 'cardioday').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(
-      <CardioDiaryStep cycle={null} recoveryLow={false} onChanged={() => {}} />,
-    );
+    const { container: c2 } = render(<CardioDiaryStep cycle={null} recoveryLow={false} onChanged={() => {}} />);
     expect(c2.querySelector('.train-cardiodiarystep'), 'cardiodiarystep').not.toBeNull();
     cleanup();
     // CardioTaperStep без цикла рендерит null — хук .train-cardiotaper
@@ -868,12 +839,7 @@ describe('market + pharma + labs roots', () => {
     expect(c2.querySelector('.train-methodology'), 'methodology').not.toBeNull();
     cleanup();
     const { container: c3 } = render(
-      <PLToolsCard
-        level="intermediate"
-        days={3}
-        totalSets={{}}
-        e1RM={{ squat: 180, bench: 140, deadlift: 200 }}
-      />,
+      <PLToolsCard level="intermediate" days={3} totalSets={{}} e1RM={{ squat: 180, bench: 140, deadlift: 200 }} />,
     );
     expect(c3.querySelector('.pl-tools'), 'tools').not.toBeNull();
     cleanup();
@@ -914,13 +880,11 @@ describe('market + pharma + labs roots', () => {
     );
     expect(c4.querySelector('.train-manlib'), 'manlib').not.toBeNull();
     cleanup();
-    const { container: c5 } = render(
-      <SubstitutionPopup exerciseName="Жим" group="chest" onSelect={() => {}} onClose={() => {}} />,
-    );
-    expect(
-      c5.querySelector('.train-subspopup') ?? c5.querySelector('.train-subspopup-main'),
-      'subspopup',
-    ).not.toBeNull();
+    render(<SubstitutionPopup exerciseName="Жим" group="chest" onSelect={() => {}} onClose={() => {}} />);
+    // SubstitutionPopup рендерится порталом в document.body, а не в container.
+    const popup =
+      document.body.querySelector('.train-subspopup') ?? document.body.querySelector('.train-subspopup-main');
+    expect(popup, 'subspopup').not.toBeNull();
   });
 
   it('30. Batch-8 корни: протоколы, третья волна', () => {
@@ -952,9 +916,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c1 } = render(<ArmTechniqueCard />);
     expect(c1.querySelector('.train-armtech'), 'armtech').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(
-      <MicrocyclePlannerCard plan={{ phases: [] } as never} />,
-    );
+    const { container: c2 } = render(<MicrocyclePlannerCard plan={{ phases: [] } as never} />);
     expect(c2.querySelector('.train-microcyc'), 'microcyc').not.toBeNull();
     cleanup();
     const { container: c4 } = render(<TrainingSafetyHub />);
@@ -1070,9 +1032,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c3 } = render(<PhaseLabel label="Фаза" color="#00e68a" />);
     expect(c3.querySelector('.sup-phaselabel'), 'phaselabel').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(
-      <ItemRow name="NAC" dose="600мг" timing="утро" note="тест" color="#00e68a" />,
-    );
+    const { container: c4 } = render(<ItemRow name="NAC" dose="600мг" timing="утро" note="тест" color="#00e68a" />);
     expect(c4.querySelector('.sup-itemrow'), 'itemrow').not.toBeNull();
     cleanup();
     const { container: c5 } = render(<MetabolicHub />);
@@ -1084,27 +1044,17 @@ describe('market + pharma + labs roots', () => {
     expect(c1.querySelector('.calc-system'), 'system').not.toBeNull();
     cleanup();
     const { container: c2 } = render(
-      <TzRiskCard
-        tz={{ organs: [], d_cov: 1, u_i: 1, supportCount: 0 } as never}
-        before={30}
-        after={20}
-      />,
+      <TzRiskCard tz={{ organs: [], d_cov: 1, u_i: 1, supportCount: 0 } as never} before={30} after={20} />,
     );
     expect(c2.querySelector('.calc-tzrisk'), 'tzrisk').not.toBeNull();
     cleanup();
-    const { container: c3 } = render(
-      <CalcPEDCard state={{ pharma: {} }} onStateChange={() => {}} />,
-    );
+    const { container: c3 } = render(<CalcPEDCard state={{ pharma: {} }} onStateChange={() => {}} />);
     expect(c3.querySelector('.calc-ped'), 'ped').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(
-      <CalcLabsCard state={{}} onStateChange={() => {}} />,
-    );
+    const { container: c4 } = render(<CalcLabsCard state={{}} onStateChange={() => {}} />);
     expect(c4.querySelector('.calc-labscard'), 'labscard').not.toBeNull();
     cleanup();
-    const { container: c5 } = render(
-      <CalcProfileCard state={{}} onStateChange={() => {}} />,
-    );
+    const { container: c5 } = render(<CalcProfileCard state={{}} onStateChange={() => {}} />);
     expect(c5.querySelector('.calc-profile'), 'profile').not.toBeNull();
   });
 
@@ -1121,9 +1071,7 @@ describe('market + pharma + labs roots', () => {
     );
     expect(c1.querySelector('.nut-mealcard'), 'mealcard').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(
-      <MacroSummary dayTotals={{ kcal: 2000, p: 150, f: 70, c: 220 }} />,
-    );
+    const { container: c2 } = render(<MacroSummary dayTotals={{ kcal: 2000, p: 150, f: 70, c: 220 }} />);
     expect(c2.querySelector('.nut-macrosum'), 'macrosum').not.toBeNull();
     cleanup();
     const { container: c3 } = render(
@@ -1136,9 +1084,7 @@ describe('market + pharma + labs roots', () => {
     );
     expect(c3.querySelector('.nut-weekday'), 'weekday').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(
-      <StorageErrorBanner error="Тестовая ошибка" onDismiss={() => {}} />,
-    );
+    const { container: c4 } = render(<StorageErrorBanner error="Тестовая ошибка" onDismiss={() => {}} />);
     expect(c4.querySelector('.nut-storageerr'), 'storageerr').not.toBeNull();
   });
 
@@ -1154,9 +1100,7 @@ describe('market + pharma + labs roots', () => {
   });
 
   it('44. Batch-14 корни: калькулятор (баннер, менеджер, безопасность)', () => {
-    const { container: c1 } = render(
-      <LabsDueBanner systems={[{ count: 2 } as never]} />,
-    );
+    const { container: c1 } = render(<LabsDueBanner systems={[{ count: 2 } as never]} />);
     expect(c1.querySelector('.calc-labsdue'), 'labsdue').not.toBeNull();
     cleanup();
     const { container: c2 } = render(
@@ -1184,9 +1128,7 @@ describe('market + pharma + labs roots', () => {
       onPasteMeal: () => {},
       onCancelCopy: () => {},
     };
-    const { container: c1 } = render(
-      <DayMealsList dayMeals={{ 'Завтрак': [] }} {...mealProps} />,
-    );
+    const { container: c1 } = render(<DayMealsList dayMeals={{ Завтрак: [] }} {...mealProps} />);
     expect(c1.querySelector('.nut-daymeals'), 'daymeals').not.toBeNull();
     cleanup();
     const { container: c2 } = render(<DayMealsList dayMeals={{}} {...mealProps} />);
@@ -1196,7 +1138,7 @@ describe('market + pharma + labs roots', () => {
       <QualityInsights
         mealQuality={null}
         selectedDate="2026-01-01"
-        dayMeals={{ 'Завтрак': [] }}
+        dayMeals={{ Завтрак: [] }}
         foodPatterns={{}}
         foodTriggers={{}}
         onSavePattern={() => {}}
@@ -1248,9 +1190,7 @@ describe('market + pharma + labs roots', () => {
     expect(c1.querySelector('.calc-riskbar'), 'riskbar').not.toBeNull();
     cleanup();
     const { container: c2 } = render(
-      <MechanismView
-        sys={{ icon: '🫀', label: 'Тест', rawScore: 20, afterSupport: 10, mechanisms: [] } as never}
-      />,
+      <MechanismView sys={{ icon: '🫀', label: 'Тест', rawScore: 20, afterSupport: 10, mechanisms: [] } as never} />,
     );
     expect(c2.querySelector('.calc-mechview'), 'mechview').not.toBeNull();
     cleanup();
@@ -1274,9 +1214,7 @@ describe('market + pharma + labs roots', () => {
     );
     expect(c5.querySelector('.calc-card'), 'card').not.toBeNull();
     cleanup();
-    const { container: c6 } = render(
-      <LabSliceInput label="Срез" slice={null} onChange={() => {}} />,
-    );
+    const { container: c6 } = render(<LabSliceInput label="Срез" slice={null} onChange={() => {}} />);
     expect(c6.querySelector('.calc-labslice'), 'labslice').not.toBeNull();
     cleanup();
     const { container: c7 } = render(<FullLabInput values={null} onChange={() => {}} />);
@@ -1317,40 +1255,46 @@ describe('market + pharma + labs roots', () => {
     cleanup();
     const { container: c2 } = render(
       <VolumeByWeekChart
-        data={[
-          { week: 1, totalSets: 10, muscles: { chest: 10 } },
-          { week: 2, totalSets: 12, muscles: { chest: 12 } },
-        ] as never}
+        data={
+          [
+            { week: 1, totalSets: 10, muscles: { chest: 10 } },
+            { week: 2, totalSets: 12, muscles: { chest: 12 } },
+          ] as never
+        }
       />,
     );
     expect(c2.querySelector('.train-volchart'), 'volchart').not.toBeNull();
     cleanup();
     const { container: c3 } = render(
       <RirDriftChart
-        data={[
-          { week: 1, exercise: 'Жим', rir: 2 },
-          { week: 2, exercise: 'Жим', rir: 1 },
-        ] as never}
+        data={
+          [
+            { week: 1, exercise: 'Жим', rir: 2 },
+            { week: 2, exercise: 'Жим', rir: 1 },
+          ] as never
+        }
       />,
     );
     expect(c3.querySelector('.train-rirdrift'), 'rirdrift').not.toBeNull();
     cleanup();
     const { container: c4 } = render(
       <AllExercisesTrendCard
-        sessions={[
-          {
-            date: '2026-01-01',
-            exercises: [
-              {
-                exerciseName: 'Жим лёжа',
-                sets: [
-                  { setIndex: 1, weight: 80, reps: 8 },
-                  { setIndex: 2, weight: 85, reps: 6 },
-                ],
-              },
-            ],
-          },
-        ] as never}
+        sessions={
+          [
+            {
+              date: '2026-01-01',
+              exercises: [
+                {
+                  exerciseName: 'Жим лёжа',
+                  sets: [
+                    { setIndex: 1, weight: 80, reps: 8 },
+                    { setIndex: 2, weight: 85, reps: 6 },
+                  ],
+                },
+              ],
+            },
+          ] as never
+        }
       />,
     );
     expect(c4.querySelector('.train-alltrend'), 'alltrend').not.toBeNull();
@@ -1358,9 +1302,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c5 } = render(<StrengthLevelCard />);
     expect(c5.querySelector('.train-strengthlevel'), 'strengthlevel').not.toBeNull();
     cleanup();
-    const { container: c6 } = render(
-      <MuscleProgressCard sessions={[]} level="intermediate" />,
-    );
+    const { container: c6 } = render(<MuscleProgressCard sessions={[]} level="intermediate" />);
     expect(c6.querySelector('.train-muscleprog'), 'muscleprog').not.toBeNull();
   });
 
@@ -1388,10 +1330,7 @@ describe('market + pharma + labs roots', () => {
     expect(c4.querySelector('.train-voltrend'), 'voltrend').not.toBeNull();
     cleanup();
     const { container: c5 } = render(
-      <TrainingProfileCard
-        profile={{ weakPoints: [], equipment: [], workMax: {} } as never}
-        update={() => {}}
-      />,
+      <TrainingProfileCard profile={{ weakPoints: [], equipment: [], workMax: {} } as never} update={() => {}} />,
     );
     expect(c5.querySelector('.train-profilecard'), 'profilecard').not.toBeNull();
     cleanup();
@@ -1435,10 +1374,12 @@ describe('market + pharma + labs roots', () => {
     cleanup();
     const { container: c3 } = render(
       <StandardForecastCard
-        sessions={[
-          { date: '2026-01-01', exercises: [{ exerciseName: 'Жим лёжа', sets: [{ weight: 80, reps: 8 }] }] },
-          { date: '2026-01-08', exercises: [{ exerciseName: 'Жим лёжа', sets: [{ weight: 82.5, reps: 8 }] }] },
-        ] as never}
+        sessions={
+          [
+            { date: '2026-01-01', exercises: [{ exerciseName: 'Жим лёжа', sets: [{ weight: 80, reps: 8 }] }] },
+            { date: '2026-01-08', exercises: [{ exerciseName: 'Жим лёжа', sets: [{ weight: 82.5, reps: 8 }] }] },
+          ] as never
+        }
       />,
     );
     expect(c3.querySelector('.train-stdforecast'), 'stdforecast').not.toBeNull();
@@ -1456,9 +1397,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c1 } = render(<ProgressTab historyWorkouts={[]} />);
     expect(c1.querySelector('.train-progresstab'), 'progresstab').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(
-      <MyTrainingTab customExercises={[]} setCustomExercises={() => {}} />,
-    );
+    const { container: c2 } = render(<MyTrainingTab customExercises={[]} setCustomExercises={() => {}} />);
     expect(c2.querySelector('.train-mytraining'), 'mytraining').not.toBeNull();
     cleanup();
     const { container: c3 } = render(
@@ -1521,7 +1460,13 @@ describe('market + pharma + labs roots', () => {
     cleanup();
     const { container: c4 } = render(
       <StrengthDiaryPanel
-        program={{ bb: { weeks: [{ sessions: [{ blocks: [{ exerciseName: 'Жим', muscle: 'chest', sets: [{ reps: 10 }] }] }] }] } } as never}
+        program={
+          {
+            bb: {
+              weeks: [{ sessions: [{ blocks: [{ exerciseName: 'Жим', muscle: 'chest', sets: [{ reps: 10 }] }] }] }],
+            },
+          } as never
+        }
         dir="bb"
       />,
     );
@@ -1717,7 +1662,13 @@ describe('market + pharma + labs roots', () => {
     cleanup();
     const { container: c5 } = render(
       <StrengthDiaryPanel
-        program={{ bb: { weeks: [{ sessions: [{ blocks: [{ exerciseName: 'Жим', muscle: 'chest', sets: [{ reps: 10 }] }] }] }] } } as never}
+        program={
+          {
+            bb: {
+              weeks: [{ sessions: [{ blocks: [{ exerciseName: 'Жим', muscle: 'chest', sets: [{ reps: 10 }] }] }] }],
+            },
+          } as never
+        }
         dir="bb"
       />,
     );
@@ -1784,17 +1735,13 @@ describe('market + pharma + labs roots', () => {
     const { container: c3 } = render(<SymptomSolverTab s={{}} />);
     expect(c3.querySelector('.sup-solver'), 'solver').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(
-      <ProgramRevisionsDiff program={{ meta: { id: 't' } } as never} />,
-    );
+    const { container: c4 } = render(<ProgramRevisionsDiff program={{ meta: { id: 't' } } as never} />);
     expect(c4.querySelector('.train-revisions'), 'revisions').not.toBeNull();
     cleanup();
     const { container: c5 } = render(<PKPDSimulationTab />);
     expect(c5.querySelector('.pharma-pkpd'), 'pkpd').not.toBeNull();
     cleanup();
-    const { container: c6 } = render(
-      <RiskMatrix riskResult={{ mechanismDetail: {} } as never} />,
-    );
+    const { container: c6 } = render(<RiskMatrix riskResult={{ mechanismDetail: {} } as never} />);
     expect(c6.querySelector('.risk-matrix'), 'matrix').not.toBeNull();
   });
 
@@ -1870,9 +1817,7 @@ describe('market + pharma + labs roots', () => {
   });
 
   it('61. Batch-22 корни: кит пикеров (кнопки + портал)', () => {
-    const { container: c1, unmount: unmountNum } = render(
-      <PopupNumber label="Вес" value={80} onChange={() => {}} />,
-    );
+    const { container: c1, unmount: unmountNum } = render(<PopupNumber label="Вес" value={80} onChange={() => {}} />);
     expect(c1.querySelector('.pl-popupnum'), 'popupnum').not.toBeNull();
     fireEvent.click(c1.querySelector('.pl-popupnum') as HTMLElement);
     // Портал уходит в document.body, а не в container
@@ -1880,21 +1825,14 @@ describe('market + pharma + labs roots', () => {
     unmountNum();
     cleanup();
     const { container: c2, unmount: unmountSel } = render(
-      <PopupSelect
-        label="Цель"
-        value="a"
-        options={[{ id: 'a', label: 'Альфа' }]}
-        onChange={() => {}}
-      />,
+      <PopupSelect label="Цель" value="a" options={[{ id: 'a', label: 'Альфа' }]} onChange={() => {}} />,
     );
     expect(c2.querySelector('.pl-popupselect'), 'popupselect').not.toBeNull();
     fireEvent.click(c2.querySelector('.pl-popupselect') as HTMLElement);
     expect(document.body.querySelector('.pl-popupoverlay'), 'popupoverlay-sel').not.toBeNull();
     unmountSel();
     cleanup();
-    const { container: c3 } = render(
-      <ExpandableCard title="Тест" short="кратко" />,
-    );
+    const { container: c3 } = render(<ExpandableCard title="Тест" short="кратко" />);
     expect(c3.querySelector('.pl-expandcard'), 'expandcard').not.toBeNull();
     cleanup();
     const { container: c4 } = render(
@@ -1916,9 +1854,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c1 } = render(<SaveButton onSave={() => {}} />);
     expect(c1.querySelector('.pl-savebtn'), 'savebtn').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(
-      <PopupToggle label="Тумблер" value={true} onChange={() => {}} />,
-    );
+    const { container: c2 } = render(<PopupToggle label="Тумблер" value={true} onChange={() => {}} />);
     expect(c2.querySelector('.pl-popuptoggle'), 'popuptoggle').not.toBeNull();
     cleanup();
     const { container: c3 } = render(<CalcResult label="Итог" value="42" />);
@@ -1930,12 +1866,13 @@ describe('market + pharma + labs roots', () => {
     expect(c4.querySelector('.pl-exerciselist'), 'exerciselist').not.toBeNull();
     fireEvent.click(c4.querySelector('.pl-exerciselist') as HTMLElement);
     // Оверлей exerciselist — инлайн (не портал), живёт в container
-    expect(c4.querySelector('.pl-popupoverlay') ?? document.body.querySelector('.pl-popupoverlay'), 'popupoverlay-ex').not.toBeNull();
+    expect(
+      c4.querySelector('.pl-popupoverlay') ?? document.body.querySelector('.pl-popupoverlay'),
+      'popupoverlay-ex',
+    ).not.toBeNull();
     unmountEx();
     cleanup();
-    const { container: c5 } = render(
-      <QuickTemplatesGrid onApply={() => {}} />,
-    );
+    const { container: c5 } = render(<QuickTemplatesGrid onApply={() => {}} />);
     expect(c5.querySelector('.train-quicktpl'), 'quicktpl').not.toBeNull();
     cleanup();
     const { container: c6 } = render(<GamificationScreen />);
@@ -1968,7 +1905,15 @@ describe('market + pharma + labs roots', () => {
     } catch {}
     const { container: c6 } = render(
       <BiomechanicsPanel
-        program={{ bb: { weeks: [{ sessions: [{ blocks: [{ exerciseName: 'Жим лёжа', muscle: 'chest', sets: [{ reps: 10 }] }] }] }] } } as never}
+        program={
+          {
+            bb: {
+              weeks: [
+                { sessions: [{ blocks: [{ exerciseName: 'Жим лёжа', muscle: 'chest', sets: [{ reps: 10 }] }] }] },
+              ],
+            },
+          } as never
+        }
         dir="bb"
       />,
     );
@@ -1985,9 +1930,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c3 } = render(<InteractionCheckerTab />);
     expect(c3.querySelector('.pharma-interact'), 'pharmainteract').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(
-      <RiskMatrix riskResult={{ mechanismDetail: {} } as never} />,
-    );
+    const { container: c4 } = render(<RiskMatrix riskResult={{ mechanismDetail: {} } as never} />);
     expect(c4.querySelector('.risk-matrix'), 'riskmatrix').not.toBeNull();
     cleanup();
     const { container: c5 } = render(
@@ -2036,9 +1979,7 @@ describe('market + pharma + labs roots', () => {
     const { container: c3 } = render(<InteractionCheckerTab />);
     expect(c3.querySelector('.pharma-interact'), 'pharmainteract').not.toBeNull();
     cleanup();
-    const { container: c4 } = render(
-      <RiskMatrix riskResult={{ mechanismDetail: {} } as never} />,
-    );
+    const { container: c4 } = render(<RiskMatrix riskResult={{ mechanismDetail: {} } as never} />);
     expect(c4.querySelector('.risk-matrix'), 'riskmatrix').not.toBeNull();
     cleanup();
     const { container: c5 } = render(
@@ -2095,9 +2036,7 @@ describe('market + pharma + labs roots', () => {
             week: 1,
             sessions: [
               {
-                blocks: [
-                  { exerciseName: 'Жим лёжа', muscle: 'chest', sets: [{ reps: 8, weight: 100, rir: 2 }] },
-                ],
+                blocks: [{ exerciseName: 'Жим лёжа', muscle: 'chest', sets: [{ reps: 8, weight: 100, rir: 2 }] }],
               },
             ],
           },
@@ -2140,9 +2079,7 @@ describe('market + pharma + labs roots', () => {
     );
     expect(c1.querySelector('.calc-safetyproc'), 'safetyproc').not.toBeNull();
     cleanup();
-    const { container: c2 } = render(
-      <SafetyAssayWarnings rec={{ assayWarnings: ['тест'] } as never} />,
-    );
+    const { container: c2 } = render(<SafetyAssayWarnings rec={{ assayWarnings: ['тест'] } as never} />);
     expect(c2.querySelector('.calc-safetyassay'), 'safetyassay').not.toBeNull();
     cleanup();
     const { container: c3 } = render(

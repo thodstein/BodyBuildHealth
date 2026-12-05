@@ -6,9 +6,13 @@
  *
  * EditorPopupSelect — выбор из списка опций (label + desc).
  * EditorPopupNumber — выбор числа из диапазона (недели/сессии).
+ *
+ * Пока диалог открыт, фон изолирован: #app получает inert + aria-hidden,
+ * body — overflow:hidden; Android back (popstate) закрывает попап.
  */
 import React, { useState } from 'react';
 import ReactDOM from 'react-dom';
+import { useAndroidBackHandler } from '../../../core/use-android-back';
 import { ACCENT, IN } from './training-ui';
 
 /** Фокусируемые элементы диалога. tabindex="-1" — только программный фокус (roving listbox). */
@@ -17,6 +21,98 @@ const FOCUSABLE_SELECTOR =
 
 const focusableIn = (root: HTMLElement): HTMLElement[] =>
   Array.from(root.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR));
+
+/** Маркер записи истории, добавленной открытым попапом (Android back → закрыть). */
+const HISTORY_MARKER = '__editorPopup';
+
+const hasHistoryMarker = (): boolean => {
+  if (typeof window === 'undefined') return false;
+  const state = window.history.state as Record<string, unknown> | null;
+  return !!state && typeof state === 'object' && state[HISTORY_MARKER] === true;
+};
+
+/** Добавляет запись истории на открытие. false — запись уже есть или API недоступно. */
+const pushPopupHistoryEntry = (): boolean => {
+  if (typeof window === 'undefined' || typeof window.history?.pushState !== 'function') return false;
+  if (hasHistoryMarker()) return false;
+  const current = window.history.state;
+  const base = current && typeof current === 'object' ? current : {};
+  try {
+    window.history.pushState({ ...base, [HISTORY_MARKER]: true }, '');
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/** Убирает добавленную попапом запись, чтобы открытия/закрытия не копили историю. */
+const rewindPopupHistoryEntry = () => {
+  try {
+    window.history.back();
+  } catch {
+    /* history недоступно — откатывать нечего */
+  }
+};
+
+const findAppRoot = (): HTMLElement | null => {
+  if (typeof document === 'undefined') return null;
+  return document.getElementById('app') ?? document.getElementById('root');
+};
+
+let openEditorPopups = 0;
+let isolatedRoot: HTMLElement | null = null;
+let rootHadInert = false;
+let rootPrevAriaHidden: string | null = null;
+let bodyPrevOverflow: string | null = null;
+
+/**
+ * Фоновая изоляция открытого попапа: #app (портал рендерится в body, поэтому
+ * корень инертится целиком) + scroll lock body. Возвращает идемпотентный release;
+ * счётчик открытых попапов не даёт одному закрытию снять чужую блокировку.
+ */
+const lockEditorPopupBackground = (): (() => void) => {
+  if (typeof document === 'undefined') return () => {};
+  if (openEditorPopups === 0) {
+    const root = findAppRoot();
+    if (root) {
+      // Chrome не применяет aria-hidden к предку сфокусированного узла — сначала снимаем фокус.
+      const active = document.activeElement;
+      if (active instanceof HTMLElement && root.contains(active)) active.blur();
+      isolatedRoot = root;
+      rootHadInert = root.hasAttribute('inert');
+      rootPrevAriaHidden = root.getAttribute('aria-hidden');
+      root.setAttribute('inert', '');
+      root.setAttribute('aria-hidden', 'true');
+    }
+    if (document.body.style.overflow !== 'hidden') {
+      bodyPrevOverflow = document.body.style.overflow;
+      document.body.style.overflow = 'hidden';
+    } else {
+      // Уже заблокировано другим попапом: не перезаписываем сохранённое значение.
+      bodyPrevOverflow = null;
+    }
+  }
+  openEditorPopups += 1;
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    openEditorPopups = Math.max(0, openEditorPopups - 1);
+    if (openEditorPopups > 0) return;
+    if (isolatedRoot) {
+      if (!rootHadInert) isolatedRoot.removeAttribute('inert');
+      if (rootPrevAriaHidden === null) isolatedRoot.removeAttribute('aria-hidden');
+      else isolatedRoot.setAttribute('aria-hidden', rootPrevAriaHidden);
+      isolatedRoot = null;
+      rootHadInert = false;
+      rootPrevAriaHidden = null;
+    }
+    if (bodyPrevOverflow !== null) {
+      document.body.style.overflow = bodyPrevOverflow;
+      bodyPrevOverflow = null;
+    }
+  };
+};
 
 export const EditorOverlay: React.FC<{ onClose: () => void; children: React.ReactNode; label?: string }> = ({
   onClose,
@@ -81,7 +177,7 @@ export const EditorOverlay: React.FC<{ onClose: () => void; children: React.Reac
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 250,
+        zIndex: 400,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -149,23 +245,73 @@ const clampIndex = (index: number, total: number) => (total > 0 ? Math.min(Math.
 /**
  * Общее состояние попапа-списка: roving tabindex (один tab-stop на список),
  * ArrowUp/ArrowDown/Home/End водят фокус по [role="option"], закрытие возвращает
- * фокус на кнопку-триггер (Escape, выбор, «Закрыть», клик по подложке).
+ * фокус на кнопку-триггер (Escape, выбор, «Закрыть», клик по подложке, Android back).
  */
 function useEditorPopupList(initialIndex: () => number, total: number) {
   const triggerRef = React.useRef<HTMLButtonElement>(null);
   const optionRefs = React.useRef<Array<HTMLButtonElement | null>>([]);
   const [open, setOpen] = useState(false);
   const [activeIndex, setActiveIndex] = useState(0);
+  const openRef = React.useRef(false);
+  const releaseBackgroundRef = React.useRef<null | (() => void)>(null);
+  const pushedHistoryRef = React.useRef(false);
+  const poppedHistoryRef = React.useRef(false);
+
+  const releaseBackground = React.useCallback(() => {
+    releaseBackgroundRef.current?.();
+    releaseBackgroundRef.current = null;
+  }, []);
 
   const openPopup = () => {
     setActiveIndex(clampIndex(initialIndex(), total));
+    releaseBackground();
+    releaseBackgroundRef.current = lockEditorPopupBackground();
+    openRef.current = true;
+    poppedHistoryRef.current = false;
+    pushedHistoryRef.current = pushPopupHistoryEntry();
     setOpen(true);
   };
 
   const close = React.useCallback(() => {
+    // inert/scroll lock снимаем до возврата фокуса: на inert-триггер фокус не встанет.
+    releaseBackground();
+    openRef.current = false;
     setOpen(false);
     triggerRef.current?.focus();
-  }, []);
+    // Запись истории убираем, только если back не был нажат (тогда её уже снял popstate),
+    // иначе повторные открытия копили бы записи в истории.
+    const rewind = pushedHistoryRef.current && !poppedHistoryRef.current && hasHistoryMarker();
+    pushedHistoryRef.current = false;
+    poppedHistoryRef.current = false;
+    if (rewind) rewindPopupHistoryEntry();
+  }, [releaseBackground]);
+
+  React.useEffect(() => {
+    const onPopState = () => {
+      if (!openRef.current) return;
+      poppedHistoryRef.current = true;
+      close();
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('popstate', onPopState);
+      releaseBackground();
+      const wasOpen = openRef.current;
+      openRef.current = false;
+      // Unmount при открытом попапе: запись истории нельзя оставлять — иначе
+      // следующий системный back уводит со страницы, а новый попап не пушит
+      // свою запись (глобальный маркер уже стоит).
+      if (wasOpen && pushedHistoryRef.current && !poppedHistoryRef.current && hasHistoryMarker()) {
+        rewindPopupHistoryEntry();
+      }
+      pushedHistoryRef.current = false;
+      poppedHistoryRef.current = false;
+    };
+  }, [close, releaseBackground]);
+
+  // APK: системная «назад» — нативное событие backButton, а не popstate (web).
+  // Хук no-op на web и в тестах jsdom; оба пути сходятся в close().
+  useAndroidBackHandler(open, close);
 
   const focusOption = (index: number) => {
     if (total <= 0) return;
