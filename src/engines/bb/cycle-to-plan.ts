@@ -4715,10 +4715,13 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
         }
       }
     }
-    // Сессионный кап рабочих сетов (beginner — hard-гарантия восстановления,
-    // Волна-2.9): недельный MRV-трим мог оставить сессию выше бюджет-капа
-    // (cycle-08 beginner: 25 > 24). Режем самый мелкий accessory (sets > 1,
-    // не primary, не MGF-слот), сохраняя состав упражнений источника.
+    syncBBPlanSetShape(finalized as any);
+    (finalized as any).mrvByMuscle = mrvByMuscle;
+  }
+  // Сессионный кап рабочих сетов (beginner — hard-гарантия восстановления,
+  // Волна-2.9): применяется и в faithful (авторские 19+ сетовые дни новичка
+  // режутся по самому мелкому accessory до maxWorkingSets, сохраняя состав).
+  if (mode === 'adapt' || levelForLandmarks === 'beginner') {
     for (const w of finalized.weeks) {
       for (const s of w.sessions) {
         for (let guard = 0; guard < 60; guard++) {
@@ -4743,7 +4746,6 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
       }
     }
     syncBBPlanSetShape(finalized as any);
-    (finalized as any).mrvByMuscle = mrvByMuscle;
   }
   // P0-12: платформенные пост-проходы program-пути — паритет с generic.
   if (Array.isArray(opts.availablePlates) && opts.availablePlates.length > 0) {

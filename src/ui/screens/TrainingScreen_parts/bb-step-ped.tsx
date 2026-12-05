@@ -367,7 +367,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
       </BbCard>
 
       {/* Рекомендации по питанию — справочные ориентиры под цель */}
-      <BbCard icon="🥗" accent="#22c55e" title={`Ориентиры по питанию (${({ mass: 'масса', cut: 'сушка', recomp: 'рекомпозиция', maintenance: 'поддержание', strength_mass: 'сила + масса' } as Record<string, string>)[goal] || goal})`}
+      <BbCard icon="🥗" accent="#22c55e" title={`Ориентиры по питанию (${({ mass: 'масса', hypertrophy: 'гипертрофия', cut: 'сушка', recomp: 'рекомпозиция', maintenance: 'поддержание', strength_mass: 'сила + масса' } as Record<string, string>)[goal] || goal})`}
         desc="Справочные ориентиры под цель — питание настраивается в отдельном планировщике (значения не применяются к тренировочному плану)."
       >
         {(() => {
@@ -378,7 +378,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
             maintenance: { cal: 'Поддержание (TDEE)', pro: '1.6-2.0 г/кг', tip: 'Стабильное питание, контроль веса 1 раз/нед.' },
             strength_mass: { cal: 'Профицит 400-600 ккал/день', pro: '2.0-2.5 г/кг (≥180 г/день)', tip: 'Углеводы 5-7 г/кг для силовой производительности.' },
           };
-          const n = nut[goal] || nut.mass;
+          const n = nut[goal === 'hypertrophy' ? 'mass' : goal] || nut.mass;
           const calMult = (pedAdapt.combinedMrvMultiplier - 1) * 3 + 1;
           const adjCal = goal === 'cut' ? n.cal : n.cal.replace(/\d+/g, m => String(Math.round(Number(m) * calMult)));
           const mrvUp = pedAdapt.combinedMrvMultiplier > 1;
