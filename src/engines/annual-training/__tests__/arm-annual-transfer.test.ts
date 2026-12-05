@@ -153,6 +153,22 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(weeks[weeks.length - 1].taper).toBe(true);
   });
 
+  it('пересборка upstream ARM помечает downstream built-блок stale', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const first = buildAnnualPlan(plan, macro, { rebuild: 'all', level: 'intermediate' });
+    const arms = first.plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    expect(arms.length).toBeGreaterThanOrEqual(2);
+    const stalePlan = {
+      ...first.plan,
+      blocks: first.plan.blocks.map((b) => (b === arms[0] ? { ...b, status: 'stale' as const } : b)),
+    };
+    const second = buildAnnualPlan(stalePlan, macro, { level: 'intermediate', sync: false });
+    const nextArms = second.plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    expect(nextArms[0].status).toBe('built');
+    expect(nextArms[1].status).toBe('stale');
+  });
+
   it('сборка → sync не помечает ARM-блок stale', () => {
     const macro = buildArmMacrocycle({ totalWeeks: 12 });
     const plan = annualPlanFromMacro(macro);

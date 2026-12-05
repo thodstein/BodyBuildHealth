@@ -1093,8 +1093,16 @@ export function buildAnnualPlan(
   // Годовая автосборка ARM: свежий блок 1 не виден блоку 2 через `synced`
   // (map по неизменяемому плану), поэтому несём последний собранный ARM-план.
   let prevArmPlan: unknown = null;
+  // Downstream ARM-блоки наследуют workMax предыдущего; если предыдущий собран
+  // заново, их результат устарел — помечаем stale, иначе buildAnnualPlan
+  // пропускает их и перенос остаётся со старыми весами (review 2026-12).
+  let armRebuiltThisRun = false;
   const blocks = synced.blocks.map((state) => {
     if (!rebuildAll && state.status === 'built') {
+      if (state.ref.kind === 'ARM' && armRebuiltThisRun) {
+        if (state.result?.armPlan) prevArmPlan = state.result.armPlan;
+        return { ...state, status: 'stale' as const };
+      }
       skipped += 1;
       if (state.ref.kind === 'ARM' && state.result?.armPlan) prevArmPlan = state.result.armPlan;
       return state;
@@ -1112,7 +1120,10 @@ export function buildAnnualPlan(
       failed += 1;
       errors.push({ blockKey: next.ref.blockKey, message: next.error ?? 'ошибка сборки' });
     }
-    if (next.ref.kind === 'ARM' && next.result?.armPlan) prevArmPlan = next.result.armPlan;
+    if (next.ref.kind === 'ARM' && next.result?.armPlan) {
+      prevArmPlan = next.result.armPlan;
+      if (next.status === 'built') armRebuiltThisRun = true;
+    }
     return next;
   });
   const assembled = {
