@@ -6522,15 +6522,19 @@ export const IndividualPlanProvider: React.FC<{
             }
             // #1 Женская фаза цикла: ручной выбор — оверрайд; иначе авто-фаза из календаря
             // (Эпик 7: средняя длина + последний лог начала периода, he_cycle_log).
+            // P3-fix: в многодневной генерации фаза считается на ДАТУ дня (offset),
+            // а не всегда на «сегодня» — иначе вся неделя жила в одной фазе.
+            const _cycleDate = isoAddDays(isoToday(), offset);
+            const _autoCycle = autoCyclePhase(undefined, _cycleDate);
             const _cyclePhaseEff: MenstrualPhase =
               sex === 'female'
                 ? (cyclePhase as MenstrualPhase) && (cyclePhase as MenstrualPhase) !== 'none'
                   ? (cyclePhase as MenstrualPhase)
-                  : autoCyclePhase().phase
+                  : _autoCycle.phase
                 : 'none';
             const _cycleCalendarNote =
               sex === 'female' && (!cyclePhase || cyclePhase === 'none') && _cyclePhaseEff !== 'none'
-                ? `📅 Фаза цикла рассчитана по календарю: ${CYCLE_PHASE_RU[_cyclePhaseEff]} (длина цикла ${autoCyclePhase().length} дн). Ручной выбор в настройках перекрывает.`
+                ? `📅 Фаза цикла рассчитана по календарю: ${CYCLE_PHASE_RU[_cyclePhaseEff]} (длина цикла ${_autoCycle.length} дн). Ручной выбор в настройках перекрывает.`
                 : undefined;
             const _mp = sex === 'female' ? getMenstrualPhaseNutrition(_cyclePhaseEff) : null;
             if (_mp) {

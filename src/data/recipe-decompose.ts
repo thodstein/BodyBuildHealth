@@ -90,6 +90,13 @@ export const RECIPE_INGREDIENT_ALIASES: Record<string, string> = {
   'миндальная мука': 'almond_flour',
   финики: 'dates',
   сельдерей: 'celery',
+  // P3 DATA-06: частые приправы/ароматики с явными граммами (иначе их Б/Ж/У
+  // не входят в шапку). Без граммов строки по-прежнему пропускаются.
+  чеснок: 'garlic',
+  лук: 'onion',
+  лимон: 'lemon',
+  лайм: 'lime',
+  мед: 'honey',
   'оливковое масло': 'olive_oil',
   'апельсиновый сок': 'orange_juice',
   голубика: 'fruit_blueberry',
