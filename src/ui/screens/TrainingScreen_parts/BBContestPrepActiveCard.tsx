@@ -7,14 +7,15 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { getProfile } from '../../../core/profile-manager';
 import { planFromStored } from '../../../engines/bb/bb-contest-prep.engine';
+import { CONTEST_PREP_UPDATED_EVENT } from '../../../engines/bb/bb-contest-prep-sync';
 import { BBContestPrepCard } from '../SRCBBScreen_parts/BBContestPrepCard';
 
 export const BBContestPrepActiveCard: React.FC<{ onOpen?: () => void }> = ({ onOpen }) => {
   const [rev, setRev] = useState(0);
   useEffect(() => {
     const h = () => setRev(r => r + 1);
-    window.addEventListener('he-contest-prep-updated', h);
-    return () => window.removeEventListener('he-contest-prep-updated', h);
+    window.addEventListener(CONTEST_PREP_UPDATED_EVENT, h);
+    return () => window.removeEventListener(CONTEST_PREP_UPDATED_EVENT, h);
   }, []);
   const hasPlan = useMemo(() => {
     try {

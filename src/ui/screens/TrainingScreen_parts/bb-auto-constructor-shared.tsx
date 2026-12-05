@@ -188,6 +188,61 @@ export const InlineNumInput: React.FC<{
   );
 };
 
+/** Инлайновый редактор темпа (`E-B-C-T`): держит локальный черновик при наборе и коммитит нормализованный формат на blur/Enter. */
+export const InlineTempoInput: React.FC<{
+  value: string;
+  placeholder?: string;
+  onCommit: (v: string) => void;
+  style?: React.CSSProperties;
+}> = ({ value, placeholder = '3-1-1-0', onCommit, style }) => {
+  const [draft, setDraft] = useState(value || '');
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setDraft(value || '');
+  }, [value, focused]);
+  const commit = () => {
+    const clean = draft.trim().replace(/\s+/g, '-');
+    if (!clean) {
+      setDraft('');
+      if (value) onCommit('');
+      return;
+    }
+    if (/^\d-\d-\d-\d$/.test(clean)) {
+      setDraft(clean);
+      if (clean !== value) onCommit(clean);
+    } else {
+      setDraft(value || '');
+    }
+  };
+  return (
+    <input
+      type="text"
+      value={focused ? draft : (value || '')}
+      placeholder={placeholder}
+      aria-label="Темп (E-B-C-T)"
+      onFocus={() => {
+        setFocused(true);
+        setDraft(value || '');
+      }}
+      onChange={e => setDraft(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        commit();
+      }}
+      onKeyDown={e => {
+        if (e.key === 'Enter') {
+          commit();
+          (e.currentTarget as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(value || '');
+          setFocused(false);
+        }
+      }}
+      style={style}
+    />
+  );
+};
+
 /** Пакетная правка недели: правки для всех упражнений недели.
  *
  *  Аудит UI (P2). Раньше обработчик читал значение как `parseFloat(v) || 0` (стёртое

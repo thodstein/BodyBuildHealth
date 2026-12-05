@@ -323,14 +323,17 @@ export function levelMeetsMin(level: string | undefined, minLevel: string | unde
  * вместо прежних «всем сетам reps=23».
  */
 export function applyBfrPattern(ex: any, workMaxValue: number): void {
-  const bfrW = Math.max(5, Math.round(workMaxValue * 0.25 * 10) / 10);
+  const existingWeight = Number(ex.workSets?.[0]?.weight || 0);
+  const bfrW = existingWeight > 0
+    ? Math.max(5, Math.round(existingWeight * 0.35 * 10) / 10)
+    : Math.max(5, Math.round(workMaxValue * 0.25 * 10) / 10);
   const reps = [30, 15, 15, 15];
   ex.sets = 4;
   ex.repsRange = [15, 30];
   ex.rir = 2;
   ex.restSeconds = 30;
   ex.tempoSpec = '2-1-1-0';
-  ex.workSets = reps.map((r, i) => ({ reps: r, rir: i === 3 ? 3 : 2, weight: bfrW, tempo: '2-1-1-0', restSeconds: 30 }));
+  ex.workSets = reps.map((r, i) => ({ reps: r, rir: i === 3 ? 1 : 2, weight: bfrW, tempo: '2-1-1-0', restSeconds: 30 }));
   if (!String(ex.comment || '').includes('BFR')) {
     ex.comment = `${ex.comment || ''} | 🩸 BFR 30-15-15-15 @${bfrW}кг (20-30% 1RM, 30с)`.trim().replace(/^\|\s*/, '');
   }
@@ -480,7 +483,7 @@ export function applySchemeToPlan(
           const wRatio = roundedNewWeight / oldTopWeight;
           ex.warmupSets = ex.warmupSets.map((ws: any) => ({
             ...ws,
-            weight: Math.max(0, Math.round((Number(ws.weight) || 0) * wRatio * 2) / 2),
+            load: Math.max(0, Math.round((Number(ws.load ?? ws.weight) || 0) * wRatio * 2) / 2),
           }));
         }
         // Не оставлять старую заявку «3×8-12» рядом с новым числом сетов/повторов.

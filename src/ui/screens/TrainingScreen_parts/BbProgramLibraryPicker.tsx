@@ -14,6 +14,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import ReactDOM from 'react-dom';
 import { cardBtnStyle } from '../SRCBBScreen_parts/TrainingPopups';
 import type { FullProgram } from '../../../engines/complete-program-library.engine';
+import { ruCount, RU_PROGRAMS } from '../../../engines/ru-plural';
 
 const ACCENT = '#00e68a';
 const LIB_LEVEL_RU: Record<string, string> = { beginner: 'новичок', intermediate: 'средний', advanced: 'опытный', enhanced: 'на курсе' };
@@ -128,11 +129,11 @@ export const BbProgramLibraryPicker: React.FC<{
 
   return <div className="train-bblib lib-picker">
     <button onClick={() => setOpen(true)} style={{ ...cardBtnStyle(!!value), width: '100%' }}>
-      <div style={{ fontSize: 11, color: '#fff', fontWeight: 600, marginBottom: 2 }}>{label}</div>
-      <div style={{ fontSize: 12, color: value ? ACCENT : '#fff' }}>
-        {sel ? `${sel.name} · ${sel.durationWeeks} нед · ${sel.daysPerWeek}×/нед · ${sel.level}` : 'Выбрать программу...'}
+      <div style={{ fontSize: 11, color: 'var(--text, #fff)', fontWeight: 600, marginBottom: 2 }}>{label}</div>
+      <div style={{ fontSize: 12, color: value ? ACCENT : 'var(--text, #fff)' }}>
+        {sel ? `${sel.name} · ${sel.durationWeeks} нед · ${sel.daysPerWeek}×/нед · ${LIB_LEVEL_RU[sel.level] || sel.level}` : 'Выбрать программу...'}
       </div>
-      {value && <div style={{ fontSize: 11, color: '#fff', marginTop: 2 }}>Всего в библиотеке: {deduped.length}</div>}
+      {value && <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 2 }}>Всего в библиотеке: {ruCount(deduped.length, RU_PROGRAMS)}</div>}
     </button>
     {open && (
       <PortalOverlay onClose={() => setOpen(false)}>
@@ -149,23 +150,23 @@ export const BbProgramLibraryPicker: React.FC<{
           }}
         >
           <div style={{ height: 3, background: 'linear-gradient(90deg,#00e68a,#00c853)' }} />
-          <div className="lib-sheetbody" style={{ padding: '12px 14px', maxHeight: 'calc(80vh - 3px)', overflowY: 'auto' }}>
+          <div className="lib-sheetbody" style={{ padding: '12px 14px', paddingBottom: 'calc(12px + env(safe-area-inset-bottom, 0px))', maxHeight: 'calc(80vh - 3px)', overflowY: 'auto' }}>
             <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10 }}>
               <div style={{ fontSize: 14, fontWeight: 700, color: ACCENT }}>{label}</div>
               <button type="button" aria-label="Закрыть" className="lib-sheet-close" onClick={() => setOpen(false)} style={{
                 padding: '4px 8px', borderRadius: 8, border: 'none', background: 'rgba(255,255,255,0.06)',
-                color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer', minHeight: 44, minWidth: 44,
+                color: 'var(--text, #fff)', fontWeight: 700, fontSize: 12, cursor: 'pointer', minHeight: 44, minWidth: 44,
               }}>✕</button>
             </div>
-            <div className="lib-count" style={{ fontSize: 10, color: '#fff', marginBottom: 8 }}>
-              Библиотека: {deduped.length} программ · фильтр: {filtered.length}
+            <div className="lib-count" style={{ fontSize: 10, color: 'var(--text, #fff)', marginBottom: 8 }}>
+              Библиотека: {ruCount(deduped.length, RU_PROGRAMS)} · фильтр: {filtered.length}
             </div>
             <input className="lib-search" type='text' value={search} onChange={e => setSearch(e.target.value)} placeholder='🔍 Поиск: название, автор, цель...'
               autoFocus
               style={{
                 width: '100%', padding: '10px 12px', borderRadius: 10,
                 border: '1px solid rgba(255,255,255,0.1)', background: 'rgba(0,0,0,0.3)',
-                color: '#fff', fontSize: 12, boxSizing: 'border-box', marginBottom: 10,
+                color: 'var(--text, #fff)', fontSize: 12, boxSizing: 'border-box', marginBottom: 10,
               }} />
             <div className="lib-chips" style={{ display: 'flex', flexWrap: 'wrap', gap: 5, marginBottom: 10 }}>
               {FILTERS.map(f => {
@@ -174,13 +175,13 @@ export const BbProgramLibraryPicker: React.FC<{
                   padding: '6px 10px', borderRadius: 999, cursor: 'pointer', fontSize: 10, fontWeight: 700,
                   background: active ? 'rgba(0,230,138,0.15)' : 'rgba(255,255,255,0.04)',
                   border: active ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.06)',
-                  color: active ? ACCENT : '#fff',
+                  color: active ? ACCENT : 'var(--text, #fff)',
                 }}>{f.label}</button>;
               })}
             </div>
             <div className="lib-list" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {filtered.length === 0 && (
-                <div style={{ padding: '20px 12px', textAlign: 'center', color: '#fff', fontSize: 11 }}>
+                <div style={{ padding: '20px 12px', textAlign: 'center', color: 'var(--text, #fff)', fontSize: 11 }}>
                   Ничего не найдено. Сбросьте фильтр или измените запрос.
                 </div>
               )}
@@ -195,7 +196,7 @@ export const BbProgramLibraryPicker: React.FC<{
                     textAlign: 'left', fontSize: 11, fontWeight: isSel ? 700 : 500,
                     background: isSel ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.03)',
                     border: isSel ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
-                    color: isSel ? ACCENT : '#fff',
+                    color: isSel ? ACCENT : 'var(--text, #fff)',
                   }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
                     <span style={{ flex: 1 }}>
@@ -203,17 +204,17 @@ export const BbProgramLibraryPicker: React.FC<{
                       {p.name}
                       {isSel && <span style={{ fontSize: 10, marginLeft: 4 }}>✓</span>}
                     </span>
-                    <span style={{ fontSize: 11, color: '#fff', whiteSpace: 'nowrap' }}>
+                    <span style={{ fontSize: 11, color: 'var(--text, #fff)', whiteSpace: 'nowrap' }}>
                       {p.durationWeeks} нед · {p.daysPerWeek}× · {LIB_LEVEL_RU[p.level] || p.level}
                     </span>
                   </div>
-                  <div style={{ display: 'flex', gap: 6, marginTop: 3, fontSize: 11, color: '#fff' }}>
+                  <div style={{ display: 'flex', gap: 6, marginTop: 3, fontSize: 11, color: 'var(--text, #fff)' }}>
                     {p.type && <span>📋 {p.type}</span>}
                     {p.goal && <span>🎯 {LIB_GOAL_RU[p.goal] || p.goal}</span>}
                     {p.direction && <span>🗺️ {LIB_DIR_RU[p.direction] || p.direction}</span>}
                   </div>
                   {p.description && (
-                    <div style={{ fontSize: 11, color: '#fff', marginTop: 3, lineHeight: 1.4 }}>
+                    <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 3, lineHeight: 1.4 }}>
                       {p.description.slice(0, 140)}{p.description.length > 140 ? '…' : ''}
                     </div>
                   )}
@@ -224,7 +225,7 @@ export const BbProgramLibraryPicker: React.FC<{
             <button type="button" onClick={() => setOpen(false)} style={{
               width: '100%', marginTop: 12, padding: '10px', borderRadius: 8, minHeight: 44,
               border: '1px solid rgba(255,255,255,0.12)', background: 'transparent',
-              color: '#fff', fontWeight: 700, fontSize: 12, cursor: 'pointer',
+              color: 'var(--text, #fff)', fontWeight: 700, fontSize: 12, cursor: 'pointer',
             }}>Закрыть</button>
           </div>
         </div>

@@ -41,6 +41,7 @@ import {
   armHeadLabel,
   bbExerciseIdentity,
   InlineNumInput,
+  InlineTempoInput,
   propagateEditAcrossWeeks,
   type Step,
   type BBInlineEdit,
@@ -50,7 +51,7 @@ import { Chip, BTN, BTN_GHOST, H, SMALL, IN } from './training-ui';
 import { EditorPopupSelect } from './EditorPopup';
 import { sessionTagLabel, muscleLabel, exerciseTargetNote } from './bb-labels';
 import { ExpandableCard } from '../SRCBBScreen_parts/TrainingPopups';
-import { ruCount, RU_MUSCLES, RU_SETS } from '../../../engines/ru-plural';
+import { ruCount, RU_APPROACHES, RU_MUSCLES, RU_SETS, RU_WARNINGS } from '../../../engines/ru-plural';
 
 export interface BbPlanStepProps {
   builtPlan: BBPlan | null;
@@ -170,7 +171,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
     }, [builtPlan]);
     if (!builtPlan || !metrics) return null;
     const W = builtPlan.weeks;
-    const wk = W[Math.max(1, Math.min(bbWeekSel || 1, W.length)) - 1] || W[0];
+    const safeWeekSel = Math.max(1, Math.min(bbWeekSel || 1, Math.max(1, W.length)));
+    const wk = W[safeWeekSel - 1] || W[0];
     const currentPhase = ((wk as any).phase ||
       ((wk as any).deload ? 'deload' : phaseForWeek(wk.week, bbWeeks))) as keyof typeof PHASE_LABELS;
     const needsDeload = autoDeload && acwr && acwr.ratio > 1.3;
@@ -258,12 +260,12 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
             >
               <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
                 <span>Пропущено дней:</span>
-                <input
-                  type="number"
+                <InlineNumInput
+                  value={midMissedDays}
                   min={0}
                   max={5}
-                  value={midMissedDays}
-                  onChange={(e) => setMidMissedDays(Math.max(0, Math.min(5, Number(e.target.value) || 0)))}
+                  step={1}
+                  onCommit={setMidMissedDays}
                   style={{ width: 48, ...IN }}
                 />
               </label>
@@ -403,7 +405,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 <div
                   style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.85, marginBottom: 6, lineHeight: 1.45 }}
                 >
-                  Учтены: уровень «{bbLevel}», {bbWeeks} нед,{' '}
+                  Учтены: уровень «{{ beginner: 'Новичок', intermediate: 'Средний', advanced: 'Опытный', enhanced: 'На курсе (PED)' }[bbLevel] || bbLevel}», {bbWeeks} нед,{' '}
                   {bbTrainingFocus === 'strength'
                     ? 'силовой'
                     : bbTrainingFocus === 'endurance'
@@ -490,7 +492,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                     ))}
                     {view.warnings.length > 8 && (
                       <div style={{ fontSize: 10, color: 'var(--text, #fff)' }}>
-                        … и ещё {view.warnings.length - 8} предупреждений
+                        … и ещё {ruCount(view.warnings.length - 8, RU_WARNINGS)}
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 6 }}>
@@ -676,32 +678,39 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
           );
         })()}
 
-        {builtPlan.validation && !builtPlan.validation.valid && (
-          <div
-            style={{
-              marginTop: 8,
-              padding: '10px 12px',
-              borderRadius: 12,
-              background: 'rgba(239,68,68,0.08)',
-              border: '1px solid rgba(239,68,68,0.3)',
-            }}
-          >
-            <div style={{ fontSize: 12, fontWeight: 800, color: '#ef4444', marginBottom: 5 }}>
-              🚫 План требует исправления
-            </div>
-            {builtPlan.validation.issues
-              .filter((i: { level?: string }) => i.level === 'error')
-              .slice(0, 5)
-              .map((issue: { message: string }, i: number) => (
+        {(() => {
+          const viewErrs = validationMeta?.view
+            ? validationMeta.view.errors.map((err) => err.text)
+            : builtPlan.validation && !builtPlan.validation.valid
+              ? builtPlan.validation.issues
+                  .filter((i: { level?: string }) => i.level === 'error')
+                  .map((i: { message: string }) => i.message)
+              : [];
+          if (!viewErrs.length) return null;
+          return (
+            <div
+              style={{
+                marginTop: 8,
+                padding: '10px 12px',
+                borderRadius: 12,
+                background: 'rgba(239,68,68,0.08)',
+                border: '1px solid rgba(239,68,68,0.3)',
+              }}
+            >
+              <div style={{ fontSize: 12, fontWeight: 800, color: '#ef4444', marginBottom: 5 }}>
+                🚫 План требует исправления
+              </div>
+              {viewErrs.slice(0, 5).map((msg, i) => (
                 <div key={i} style={{ fontSize: 11, color: 'var(--text, #fff)', lineHeight: 1.4 }}>
-                  {issue.message}
+                  {msg}
                 </div>
               ))}
-            <div style={{ marginTop: 5, fontSize: 10, color: 'var(--text, #fff)' }}>
-              Подробности и действия — в карточке «🧪 Проверка плана под ваши настройки» выше.
+              <div style={{ marginTop: 5, fontSize: 10, color: 'var(--text, #fff)' }}>
+                Подробности и действия — в карточке «🧪 Проверка плана под ваши настройки» выше.
+              </div>
             </div>
-          </div>
-        )}
+          );
+        })()}
 
         {/* Week selector with phase colors */}
         <div style={{ marginTop: 10 }}>
@@ -801,14 +810,48 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
               lineHeight: 1.5,
             }}
           >
-            <div>
-              🔁 <b>Двойная прогрессия:</b> сначала доведите все подходы до верхней границы повторов на целевом RIR,
-              затем минимальный шаг веса вверх и возврат к нижней границе диапазона.
-            </div>
-            <div>
-              📦 <b>Объём:</b> MEV → MAV → MRV по неделям (×0.85 → ×1.0 → ×1.10), делод ≈ ×0.6 с возвратом к рабочему
-              весу.
-            </div>
+          {(() => {
+            const snap: any = (builtPlan as any).inputSnapshot || {};
+            const strat = snap.loadStrategy;
+            const stratTitle =
+              strat === 'load_pct'
+                ? 'Линейная (%1ПМ / рабочий вес)'
+                : strat === 'rir'
+                  ? 'Авторегуляция по RIR'
+                  : 'Двойная прогрессия';
+            const stratDesc =
+              strat === 'load_pct'
+                ? 'интенсивность растёт по плановым % от рабочего веса/1ПМ внутри каждой фазы, затем фиксируется перед разгрузкой.'
+                : strat === 'rir'
+                  ? 'нагрузка подбирается под целевой запас повторений (RIR) по неделям фазы — от запаса к работе у отказа.'
+                  : 'сначала доведите все подходы до верхней границы повторов на целевом RIR, затем минимальный шаг веса вверх и возврат к нижней границе диапазона.';
+            const volGoalRu =
+              snap.volumeGoal === 'mev'
+                ? 'ориентир на MEV (минимальный эффективный)'
+                : snap.volumeGoal === 'mrv'
+                  ? 'ориентир на MRV (высокий объём)'
+                  : snap.volumeGoal === 'cut'
+                    ? 'удержание объёма на сушке'
+                    : 'MEV → MAV → MRV по неделям';
+            const rampRu =
+              snap.volumeRamp && snap.volumeRamp !== 'standard'
+                ? ` · старт «${({ gentle: 'мягкий вход', build_up: 'наборный', recovery_start: 'восстановительный', aggressive: 'агрессивный' } as Record<string, string>)[snap.volumeRamp] || snap.volumeRamp}»`
+                : '';
+            const effDeload = snap.autoDeload ?? autoDeload;
+            const deloadLabel = ({ volume: 'снижение объёма (−40%)', intensity: 'снижение весов (−20%)', full: 'лёгкая разгрузка', active_rest: 'активный отдых' } as Record<string, string>)[snap.deloadType || ''] || 'стандартный делод';
+            const deloadRu = effDeload ? `разгрузка — ${deloadLabel}` : 'без авто-разгрузки';
+            return (
+              <>
+                <div>
+                  🔁 <b>{stratTitle}:</b> {stratDesc}
+                </div>
+                <div>
+                  📦 <b>Объём:</b> {volGoalRu}
+                  {rampRu}; {deloadRu}.
+                </div>
+              </>
+            );
+          })()}
             {weakPoints.length > 0 && (
               <div>
                 🎯 <b>Спец-мышца ({weakPoints.map((m) => muscleLabel(m)).join(', ')}):</b> +2 % веса в неделю внутри
@@ -1213,9 +1256,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                           cursor: 'pointer',
                           fontSize: 11,
                           fontWeight: 700,
-                          border: x.week === bbWeekSel ? '1px solid ' + PHASE_COLORS[x.phase] : '1px solid transparent',
-                          background: x.week === bbWeekSel ? PHASE_COLORS[x.phase] + '20' : 'transparent',
-                          color: x.week === bbWeekSel ? PHASE_COLORS[x.phase] : 'var(--text, #fff)',
+                          border: x.week === safeWeekSel ? '1px solid ' + PHASE_COLORS[x.phase] : '1px solid transparent',
+                          background: x.week === safeWeekSel ? PHASE_COLORS[x.phase] + '20' : 'transparent',
+                          color: x.week === safeWeekSel ? PHASE_COLORS[x.phase] : 'var(--text, #fff)',
                         }}
                       >
                         {x.week}
@@ -1319,7 +1362,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
 
         {/* M-4 (итерация E): почему упражнение сменилось относительно прошлой недели */}
         {(() => {
-          const prev = bbWeekSel >= 2 ? W[bbWeekSel - 2] : null;
+          const prev = safeWeekSel >= 2 ? W[safeWeekSel - 2] : null;
           if (!prev || prev.week === wk.week) return null;
           const rows: string[] = [];
           const dayN = Math.min(prev.sessions.length, wk.sessions.length);
@@ -1341,7 +1384,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                 background: 'linear-gradient(135deg, rgba(168,85,247,0.10), rgba(168,85,247,0.03))',
                 color: '#a78bfa',
               }}
-              badge={`${rows.length} замен`}
+              badge={ruCount(rows.length, ['замена', 'замены', 'замен'])}
             >
               <div
                 style={{
@@ -1641,7 +1684,15 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                             (techniqueBase ? '· ' + techniqueBase : '')
                           : techniqueBase;
                         const featureBadges = exerciseFeatureBadges(e, dupMode);
-                        const { lines: setLines, chain: setChain } = planSetsBreakdown(e, hasExplicitEdit ? edit : undefined);
+                        const hasNumericEdit =
+                          hasExplicitEdit &&
+                          (edit.sets !== adjSets0 ||
+                            edit.reps !== (e.workSets[0]?.reps || 10) ||
+                            edit.weight !== adjW);
+                        const { lines: setLines, chain: setChain } = planSetsBreakdown(
+                          e,
+                          hasNumericEdit ? edit : undefined,
+                        );
                         const charColor = e.character === 'тяж' ? '#ef4444' : '#60a5fa';
                         const exCollapseKey = `${wk.week}-${si}-${ei}`;
                         const exCollapsed = collapsedExercises.has(exCollapseKey);
@@ -2026,11 +2077,10 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                           style={{ display: 'flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}
                                         >
                                           <span style={SMALL}>Темп</span>
-                                          <input
-                                            type="text"
+                                          <InlineTempoInput
                                             value={curTempo}
                                             placeholder="3-1-1-0"
-                                            onChange={(e2) => writeEdit({ tempo: e2.target.value })}
+                                            onCommit={(v) => writeEdit({ tempo: v })}
                                             style={{ width: 60, ...IN }}
                                           />
                                           {['2-0-1-0', '3-1-1-0', '3-0-1-2', '4-0-1-0'].map((tp) => (
@@ -2337,7 +2387,7 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                           }}
                                         >
                                           <div style={{ fontWeight: 700, color: '#60a5fa', marginBottom: 3 }}>
-                                            🔥 Разминка ({warmups.length} подхода)
+                                            🔥 Разминка ({ruCount(warmups.length, RU_APPROACHES)})
                                           </div>
                                           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                                             {warmups.map((w, wi) => (

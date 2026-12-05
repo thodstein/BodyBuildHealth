@@ -62,7 +62,7 @@ import { computeEA } from '../NutritionScreen_parts/IndividualPlan/planner-ea.en
 import type { PeakingProtocol } from '../../../engines/peaking-protocols.engine';
 import { loadSessions } from '../../../engines/workout-logger.engine';
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
-import { CollapsibleCard, BbRowSwitch, BbToggleChip, type Step } from './bb-auto-constructor-shared';
+import { CollapsibleCard, BbRowSwitch, BbToggleChip, InlineNumInput, type Step } from './bb-auto-constructor-shared';
 import { CARD, SMALL, BTN, BTN_GHOST, H, IN } from './training-ui';
 import {
   PeakWeekMonitorCard,
@@ -83,6 +83,114 @@ import { ruCount, RU_DAYS, RU_SESSIONS_IN, RU_WEEKS } from '../../../engines/ru-
 export interface BbContestPrepCtx {
   [key: string]: any;
 }
+
+const ContraExtraInput: React.FC<{
+  value: string[];
+  placeholder: string;
+  onCommit: (next: string[]) => void;
+  style?: React.CSSProperties;
+}> = ({ value, placeholder, onCommit, style }) => {
+  const joined = (value || []).join(', ');
+  const [draft, setDraft] = React.useState(joined);
+  const [focused, setFocused] = React.useState(false);
+  React.useEffect(() => {
+    if (!focused) setDraft(joined);
+  }, [joined, focused]);
+  const commit = () => {
+    const parsed = draft.split(',').map((s) => s.trim()).filter(Boolean);
+    setDraft(parsed.join(', '));
+    onCommit(parsed);
+  };
+  return (
+    <input
+      value={focused ? draft : joined}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(joined);
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        commit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commit();
+          (e.currentTarget as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(joined);
+          setFocused(false);
+        }
+      }}
+      placeholder={placeholder}
+      style={style}
+    />
+  );
+};
+
+const DecimalDeltaInput: React.FC<{
+  value: number;
+  min: number;
+  max: number;
+  onCommit: (v: number) => void;
+  style?: React.CSSProperties;
+}> = ({ value, min, max, onCommit, style }) => {
+  const [draft, setDraft] = React.useState(String(value));
+  const [focused, setFocused] = React.useState(false);
+  React.useEffect(() => {
+    if (!focused) setDraft(String(value));
+  }, [value, focused]);
+  const commit = () => {
+    const raw = draft.replace(',', '.').trim();
+    if (!raw || raw === '-' || raw === '-.') {
+      setDraft('0');
+      onCommit(0);
+      return;
+    }
+    const n = parseFloat(raw);
+    if (!Number.isFinite(n)) {
+      setDraft(String(value));
+      return;
+    }
+    const clamped = Math.max(min, Math.min(max, n));
+    setDraft(String(clamped));
+    if (clamped !== value) onCommit(clamped);
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={focused ? draft : String(value)}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(String(value));
+      }}
+      onChange={(e) => {
+        const next = e.target.value;
+        setDraft(next);
+        const raw = next.replace(',', '.').trim();
+        if (/^-?\d+(?:\.\d+)?$/.test(raw)) {
+          const n = parseFloat(raw);
+          if (Number.isFinite(n)) onCommit(Math.max(min, Math.min(max, n)));
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        commit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commit();
+          (e.currentTarget as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(String(value));
+          setFocused(false);
+        }
+      }}
+      style={style}
+    />
+  );
+};
 
 /** A — шапка шага + пилюли визарда + подсказка + карточка «📅 Параметры подготовки» (шаги 1–3). */
 export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }) => {
@@ -165,13 +273,14 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               style={{
                 flex: 1,
                 minWidth: 70,
+                minHeight: 44,
                 padding: '6px 8px',
                 borderRadius: 8,
                 fontSize: 10,
                 fontWeight: active ? 800 : 600,
                 background: active ? 'rgba(236,72,153,0.2)' : 'rgba(255,255,255,0.04)',
                 border: active ? '1px solid #ec4899' : '1px solid rgba(255,255,255,0.08)',
-                color: active ? '#ec4899' : '#fff',
+                color: active ? '#ec4899' : 'var(--text, #fff)',
                 cursor: 'pointer',
               }}
             >
@@ -232,17 +341,10 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
           </div>
           <div>
             <div style={{ ...SMALL, marginBottom: 4 }}>Противопоказания (из профиля + ручные)</div>
-            <input
-              value={prepContraExtra.join(', ')}
-              onChange={(e) =>
-                setPrepContraExtra(
-                  e.target.value
-                    .split(',')
-                    .map((s) => s.trim())
-                    .filter(Boolean),
-                )
-              }
-              placeholder={prepContra.length ? prepContra.join(', ') : 'kidney, heart, hypertension, diabetes…'}
+            <ContraExtraInput
+              value={prepContraExtra}
+              onCommit={setPrepContraExtra}
+              placeholder={prepContra.length ? prepContra.join(', ') : 'почки, сердце, гипертония, диабет…'}
               style={{ ...IN, width: '100%' }}
             />
           </div>
@@ -259,15 +361,15 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
           }}
         >
           <div style={{ ...SMALL, color: '#60a5fa', fontWeight: 700, marginBottom: 4 }}>
-            📊 Кондиция (BF gap, spill)
+            📊 Кондиция (% жира, риск залития)
           </div>
           <div
             style={{
               fontSize: 11,
-              color: readiness.verdict === 'behind' ? '#f87171' : readiness.verdict === 'ahead' ? '#4ade80' : '#fff',
+              color: readiness.verdict === 'behind' ? '#f87171' : readiness.verdict === 'ahead' ? '#4ade80' : 'var(--text, #fff)',
             }}
           >
-            {readiness.note} {readiness.gap != null ? `(gap ${readiness.gap}%)` : ''}
+            {readiness.note} {readiness.gap != null ? `(запас ${readiness.gap}%)` : ''}
           </div>
           <div
             style={{
@@ -276,16 +378,16 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
               color: spillRisk.level === 'high' ? '#ef4444' : spillRisk.level === 'medium' ? '#f59e0b' : '#4ade80',
             }}
           >
-            Spill риск {spillRisk.level}: {spillRisk.note}
+            Риск залития ({({ high: 'высокий', medium: 'умеренный', low: 'низкий' } as Record<string, string>)[spillRisk.level] || spillRisk.level}): {spillRisk.note}
           </div>
           {spillRisk.level === 'high' && (
             <div style={{ fontSize: 9, color: '#ef4444', marginTop: 4 }}>
-              ⛔ High: смените carb на moderate/linear, stable вода
+              ⛔ Высокий риск: смените загрузку на умеренную/линейную, воду — на ровную
             </div>
           )}
           {isShortCycle(prepWeeks + prepTaperWeeks + 1) && (
             <div style={{ fontSize: 9, color: '#fbbf24', marginTop: 4 }}>
-              ⚠ ShortCycle 4-6 нед: linear/moderate без final каскада
+              ⚠ Короткий цикл (4–6 нед): линейная/умеренная загрузка без финального каскада
             </div>
           )}
         </div>
@@ -370,9 +472,10 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                   key={c.id}
                   style={{
                     display: 'flex',
+                    flexWrap: 'wrap',
                     gap: 6,
                     alignItems: 'center',
-                    padding: '4px 6px',
+                    padding: '6px 8px',
                     borderRadius: 6,
                     background: 'rgba(255,255,255,0.04)',
                     border:
@@ -384,9 +487,11 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                   <button
                     onClick={() => setPrepMainCompetitionId(c.id === prepMainCompetitionId ? undefined : c.id)}
                     style={{
-                      fontSize: 11,
-                      padding: '2px 6px',
-                      borderRadius: 4,
+                      fontSize: 12,
+                      padding: '4px 8px',
+                      minHeight: 44,
+                      minWidth: 44,
+                      borderRadius: 6,
                       background: c.id === prepMainCompetitionId ? 'rgba(251,191,36,0.2)' : 'transparent',
                       color: c.id === prepMainCompetitionId ? '#fbbf24' : 'rgba(255,255,255,0.5)',
                       border: '1px solid rgba(255,255,255,0.1)',
@@ -403,12 +508,13 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                       )
                     }
                     style={{
-                      flex: 1,
+                      flex: '1 1 130px',
+                      minWidth: 110,
                       background: 'transparent',
                       color: 'var(--text, #fff)',
                       border: '1px solid rgba(255,255,255,0.1)',
                       borderRadius: 4,
-                      padding: '2px 6px',
+                      padding: '4px 6px',
                       fontSize: 11,
                     }}
                   />
@@ -452,9 +558,9 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
                       background: 'transparent',
                       border: 'none',
                       cursor: 'pointer',
-                      fontSize: 12,
-                      minHeight: 32,
-                      minWidth: 28,
+                      fontSize: 13,
+                      minHeight: 44,
+                      minWidth: 44,
                     }}
                   >
                     ✕
@@ -846,6 +952,17 @@ export const BbContestPrepParams: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx }
           </div>
         )}
       </div>
+      {!ctx.prepPlan && (contestWizard === 4 || contestWizard === 5) && (
+        <div style={{ ...CARD, marginTop: 10, border: '1px solid rgba(236,72,153,0.3)', background: 'rgba(236,72,153,0.06)' }}>
+          <div style={{ fontSize: 12, fontWeight: 800, color: '#ec4899', marginBottom: 4 }}>
+            {contestWizard === 4 ? '🧪 Шаг 4 (Trial Peak) пока не активен' : '👁 Шаг 5 (Preview) пока пуст'}
+          </div>
+          <div style={{ fontSize: 11, color: 'var(--text, #fff)', lineHeight: 1.45, marginBottom: 8 }}>
+            Сначала настройте параметры на шагах 1–3 и нажмите «🏁 Собрать contest prep и применить» — после сборки откроются кривая тапера, пик-неделя, пробный прогон и экспорт.
+          </div>
+          <button style={BTN_GHOST} onClick={() => setContestWizard(1 as any)}>← Перейти к шагу 1 (Параметры)</button>
+        </div>
+      )}
       {/* <</Params>> */}
     </>
   );
@@ -935,18 +1052,14 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
       )}
       {(() => {
         const totalWeeks = prepPlan.phases.reduce((m: any, p: any) => Math.max(m, p.weekEnd), 0);
-        const passedWeeks = Math.max(
-          0,
-          Math.min(
-            totalWeeks,
-            (() => {
-              const now = isoToday();
-              const p = prepPhaseForDate(prepPlan, now);
-              if (!p) return now > prepPlan.showDate ? totalWeeks : 0;
-              return p.weekStart;
-            })(),
-          ),
-        );
+        const now = isoToday();
+        const calWeek =
+          prepPlan.preparation?.startDate && now <= prepPlan.showDate
+            ? Math.max(1, Math.floor(isoDiffDays(prepPlan.preparation.startDate, now) / 7) + 1)
+            : now > prepPlan.showDate
+              ? totalWeeks
+              : currentPrepWeek || 0;
+        const passedWeeks = Math.max(0, Math.min(totalWeeks, calWeek));
         const pct = totalWeeks > 0 ? Math.round((passedWeeks / totalWeeks) * 100) : 0;
         return (
           <div style={{ marginBottom: 8 }}>
@@ -1634,14 +1747,12 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
           </div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 6 }}>
             <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Нед:</span>
-            <input
-              type="number"
-              min={1}
-              max={weekRefs.length}
+            <InlineNumInput
               value={wkWeek ?? currentPrepWeek}
-              onChange={(e) =>
-                setWkWeek(Math.min(weekRefs.length, Math.max(1, parseInt(e.target.value) || currentPrepWeek)))
-              }
+              min={1}
+              max={Math.max(1, weekRefs.length)}
+              step={1}
+              onCommit={setWkWeek}
               style={{ width: 56, ...IN }}
             />
             <input
@@ -1716,7 +1827,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                       fontSize: 10,
                       fontWeight: 700,
                       cursor: 'pointer',
-                      color: wkCycle === v ? '#f472b6' : '#fff',
+                      color: wkCycle === v ? '#f472b6' : 'var(--text, #fff)',
                       border: wkCycle === v ? '1px solid #f472b6' : '1px solid rgba(255,255,255,0.15)',
                       background: wkCycle === v ? 'rgba(244,114,182,0.15)' : 'rgba(255,255,255,0.03)',
                     }}
@@ -1825,7 +1936,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
           Прогоните протокол за 3–4 недели до шоу и зафиксируйте реакцию — результат сохраняется ({'testPeakWeekId'}) и
           влияет на стратегию основной пик-недели.
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 6 }}>
           {(
             [
               ['carbTolerance', 'Переносимость углеводов'],
@@ -1847,10 +1958,10 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                     key={v}
                     onClick={() => setTestRatings((r: any) => ({ ...r, [key]: v }))}
                     style={{
-                      width: 22,
-                      height: 22,
+                      minWidth: 28,
+                      minHeight: 32,
                       borderRadius: 6,
-                      fontSize: 9,
+                      fontSize: 10,
                       cursor: 'pointer',
                       color: 'var(--text, #fff)',
                       border: '1px solid rgba(168,85,247,0.3)',
@@ -1866,23 +1977,11 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
         </div>
         <div style={{ display: 'flex', gap: 8, alignItems: 'center', marginTop: 8, flexWrap: 'wrap' }}>
           <span style={{ fontSize: 10, color: 'var(--text, #fff)' }}>Δ веса за неделю, кг:</span>
-          <input
-            type="text"
-            inputMode="decimal"
-            defaultValue={String(testWeightDelta)}
-            onChange={(e) => {
-              const raw = e.target.value.replace(',', '.').trim();
-              if (raw === '' || raw === '-' || raw === '-.') return;
-              const n = parseFloat(raw);
-              if (Number.isFinite(n)) setTestWeightDelta(Math.max(-10, Math.min(10, n)));
-            }}
-            onBlur={(e) => {
-              const raw = e.target.value.replace(',', '.').trim();
-              if (raw === '' || raw === '-' || raw === '-.') {
-                setTestWeightDelta(0);
-                e.target.value = '0';
-              }
-            }}
+          <DecimalDeltaInput
+            value={testWeightDelta}
+            min={-10}
+            max={10}
+            onCommit={setTestWeightDelta}
             style={{ width: 70, ...IN }}
           />
           <button style={{ ...BTN_GHOST, borderColor: '#a855f7', color: '#a855f7' }} onClick={handleRunTestPeakWeek}>
@@ -2395,7 +2494,7 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
                   padding: '0 6px',
                 }}
               >
-                👨‍⚕️ doctorOnly
+                👨‍⚕️ Только врач
               </span>
               <div>{p.indication}</div>
               <div style={{ color: '#f87171' }}>{p.warning}</div>
@@ -2450,9 +2549,9 @@ export const BbContestPrepTrialSafety: React.FC<{ ctx: BbContestPrepCtx }> = ({ 
 
         {/* PRO-4: коуч-проверка (scoreBBShowPrep + безопасный патч), лабы-чекпоинт, emergency */}
         <ShowCoachCard plan={prepPlan ?? null} />
+        <PrepLabsCard planId={prepPlan?.id ?? ''} showDate={prepPlan?.showDate ?? ''} />
+        <ShowDayEmergencyCard />
       </div>
-      <PrepLabsCard planId={prepPlan?.id ?? ''} showDate={prepPlan?.showDate ?? ''} />
-      <ShowDayEmergencyCard />
 
       {/* <</TrialSafety>> */}
     </>

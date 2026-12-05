@@ -27,7 +27,7 @@ function fmtHeavy(ex: LMSPlanExercise): string {
 export const HybridPlanPanel: React.FC<{
   program: UserProgram;
   onChange: (hybrid: HybridProgramBody) => void;
-  onSave: (note?: string) => void;
+  onSave: (note?: string, override?: UserProgram) => boolean | void;
 }> = ({ program, onChange, onSave }) => {
   // PL cycles = powerlifting direction OR strength period.
   const plCycles = useMemo(() => LMS_CYCLES.filter(c => c.meta.direction === 'powerlifting' || c.meta.period === 'strength'), []);
@@ -106,7 +106,16 @@ export const HybridPlanPanel: React.FC<{
               exerciseName: e.name,
               muscle: (d.mainLift === 'squat' ? 'quads' : d.mainLift === 'bench' ? 'chest' : 'back') as any,
               role: 'primary' as const,
-              sets: [{ reps: e.workSets[e.workSets.length - 1]?.reps || 5, rir: e.rir, weight: e.workSets[e.workSets.length - 1]?.weight || 0, restSec: 180 }],
+              sets: e.workSets.length > 0
+                ? e.workSets.flatMap((ws) =>
+                    Array.from({ length: Math.max(1, Number(ws.sets) || 1) }, () => ({
+                      reps: ws.reps || 5,
+                      rir: e.rir,
+                      weight: ws.weight || 0,
+                      restSec: 180,
+                    })),
+                  )
+                : [{ reps: 5, rir: e.rir, weight: 0, restSec: 180 }],
             })),
             ...d.accessories.map((a, ai) => ({
               id: 'blk_h_' + wi + '_' + di + '_a' + ai,
@@ -114,16 +123,35 @@ export const HybridPlanPanel: React.FC<{
               exerciseName: a.name,
               muscle: a.muscle as any,
               role: 'accessory' as const,
-              sets: [{ reps: a.workSets[0]?.reps || 10, rir: a.rir, weight: a.workSets[0]?.weight || 0, restSec: 90 }],
+              sets: Array.isArray(a.workSets) && a.workSets.length > 0
+                ? a.workSets.map((ws) => ({
+                    reps: ws.reps || 10,
+                    rir: ws.rir ?? a.rir,
+                    weight: ws.weight || 0,
+                    restSec: ws.restSeconds ?? 90,
+                  }))
+                : Array.from({ length: Math.max(1, a.sets || 3) }, () => ({
+                    reps: 10,
+                    rir: a.rir,
+                    weight: 0,
+                    restSec: 90,
+                  })),
             })),
           ],
         })),
       })),
       workMax: { squat, bench, deadlift: dead },
+      level,
+      weeksOverride: weeks,
       notes,
     };
+    const updatedProgram: UserProgram = {
+      ...program,
+      meta: { ...program.meta, level, weeks: built.daysByWeek.length },
+      hybrid: newHybrid,
+    };
     onChange(newHybrid);
-    onSave('Hybrid powerbuilder-план');
+    onSave('Hybrid powerbuilder-план', updatedProgram);
   };
 
   return (
@@ -151,7 +179,7 @@ export const HybridPlanPanel: React.FC<{
         </label>
         <div style={{ display: 'flex', gap: 6 }}>
           {([['Присед', squat, setSquat], ['Жим', bench, setBench], ['Тяга', dead, setDead]] as const).map(([lbl, v, set]) => (
-            <label key={lbl} style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>{lbl} PM (кг)<input type="number" style={IN} value={v} onChange={e => set(parseFloat(e.target.value) || 0)} /></label>
+            <label key={lbl} style={{ ...SMALL, flex: 1, display: 'flex', flexDirection: 'column', gap: 2 }}>{lbl} PM (кг)<input type="number" style={IN} value={v} onChange={e => { set(parseFloat(e.target.value) || 0); setBuilt(null); }} /></label>
           ))}
         </div>
         <div style={{ display: 'flex', gap: 6 }}>
@@ -163,7 +191,7 @@ export const HybridPlanPanel: React.FC<{
               { id: 'beginner', label: 'Новичок' }, { id: 'intermediate', label: 'Средний' },
               { id: 'advanced', label: 'Опытный' }, { id: 'enhanced', label: 'Enhanced' },
             ]}
-            onChange={setLevel}
+            onChange={v => { setLevel(v); setBuilt(null); }}
             ariaLabel="Уровень подготовки"
             title="Уровень подготовки"
           />
@@ -218,7 +246,6 @@ export const HybridPlanPanel: React.FC<{
               ))}
             </div>
           ))}
-          {built.daysByWeek.length > 2 && <div style={{ fontSize: 10, color: DIM }}>… ещё {built.daysByWeek.length - 2} нед. (структура повторяется с прогрессией цикла)</div>}
         </div>
       )}
     </div>

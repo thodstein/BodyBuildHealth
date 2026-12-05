@@ -170,12 +170,14 @@ export function tempoFor(
     if (pt) notation = pt;
   }
 
-  if (notation && exerciseName && phase !== 'deload'
+  const effectiveNotation = notation || base.notation;
+
+  if (effectiveNotation && exerciseName && phase !== 'deload'
     && (!opts?.tempoProfile || opts.tempoProfile === 'auto')
     && technique !== 'slow_eccentric' && technique !== 'negatives') {
     const hint = catalogTempoHints(exerciseName);
     if (hint && hint.pauseSeconds >= 2) {
-      const parts = notation.split('-').map(Number);
+      const parts = effectiveNotation.split('-').map(Number);
       if (parts.length === 4 && parts.every(p => !isNaN(p))) {
         if (hint.stretchPhase) parts[1] = Math.max(parts[1], Math.min(3, hint.pauseSeconds));
         else if (hint.peakContraction) parts[3] = Math.max(parts[3], Math.min(2, hint.pauseSeconds));
@@ -184,8 +186,9 @@ export function tempoFor(
     }
   }
 
-  if (notation && opts?.eccentricMult && opts.eccentricMult > 1 && phase !== 'deload') {
-    const parts = notation.split('-').map(Number);
+  const eccBase = notation || base.notation;
+  if (eccBase && opts?.eccentricMult && opts.eccentricMult > 1 && phase !== 'deload') {
+    const parts = eccBase.split('-').map(Number);
     if (parts.length === 4 && parts.every(p => !isNaN(p))) {
       const extraEcc = opts.eccentricMult >= 1.2 ? 2 : 1;
       parts[0] = Math.min(6, Math.max(parts[0] + extraEcc, 3));

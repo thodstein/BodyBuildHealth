@@ -116,10 +116,19 @@ export function assessReadiness(input: {
 
   // Consecutive bad sleep nights
   if (input.sleepDays && input.sleepDays.length >= 3) {
-    const badNights = input.sleepDays.filter(h => Number.isFinite(h) && h < 6).length;
-    if (badNights >= 3) {
+    let run = 0;
+    let maxRun = 0;
+    for (const h of input.sleepDays) {
+      if (Number.isFinite(h) && h < 6) {
+        run += 1;
+        if (run > maxRun) maxRun = run;
+      } else {
+        run = 0;
+      }
+    }
+    if (maxRun >= 3) {
       score -= 15;
-      recommendations.push(`${badNights} ночей с недостаточным сном подряд — критическое снижение восстановления.`);
+      recommendations.push(`${maxRun} ночей с недостаточным сном подряд — критическое снижение восстановления.`);
     }
   }
 

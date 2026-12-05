@@ -442,7 +442,15 @@ export const BbAutoConstructor: React.FC = () => {
     prepHydratedRef.current = true;
     try {
       const raw = localStorage.getItem('he_prep_cycle_v1');
-      if (!raw) return;
+      if (!raw) {
+        const defProf = PREP_SPLIT_PROFILES[prepCat];
+        if (defProf) {
+          setPrepAccent(defProf.defaultAccent);
+          setPrepMinimal(defProf.defaultMinimal);
+          setPrepSplit(defProf.recommendedSplits[0] || '');
+        }
+        return;
+      }
       const saved = JSON.parse(raw);
       if (saved.cat && PREP_SPLIT_PROFILES[saved.cat as BBContestCategory]) {
         if (saved.cat !== prepCat) prepSkipCatResetRef.current = true;
@@ -459,47 +467,21 @@ export const BbAutoConstructor: React.FC = () => {
       if (saved.bodyFat != null && Number.isFinite(Number(saved.bodyFat))) setPrepBodyFat(Number(saved.bodyFat));
       if (Array.isArray(saved.comps)) setPrepComps(saved.comps);
       if (typeof saved.mainId === 'string') setPrepMainId(saved.mainId);
+      if (['gentle', 'balanced', 'aggressive'].includes(saved.prepVolumeStrategy)) setPrepVolumeStrategy(saved.prepVolumeStrategy);
+      if (Number.isFinite(Number(saved.prepDeloadEvery))) setPrepDeloadEvery(Number(saved.prepDeloadEvery));
+      if (saved.prepExperience != null && Number.isFinite(Number(saved.prepExperience))) setPrepExperience(Number(saved.prepExperience));
+      if (Number.isFinite(Number(saved.prepGlycogenLevel))) setPrepGlycogenLevel(Number(saved.prepGlycogenLevel));
+      if (Array.isArray(saved.prepContraExtra)) setPrepContraExtra(saved.prepContraExtra.map((x: any) => String(x)));
+      if (typeof saved.prepConfirmedManip === 'boolean') setPrepConfirmedManip(saved.prepConfirmedManip);
+      if (typeof saved.lastTestPlanId === 'string' && saved.lastTestPlanId) {
+        const t = latestTestPeakWeek(saved.lastTestPlanId);
+        if (t) setLastTest(t);
+      }
     } catch {
       /* silent */
     }
   }, []);
-  // Сохранение преференсов Prep-цикла (авто-восстановление).
-  useEffect(() => {
-    if (!prepMode) return;
-    try {
-      localStorage.setItem(
-        'he_prep_cycle_v1',
-        JSON.stringify({
-          cat: prepCat,
-          weeks: pcWeeks,
-          taper: prepTaper,
-          showDate: pcShowDate,
-          accent: prepAccent,
-          minimal: prepMinimal,
-          minMode: prepMinMode,
-          split: prepSplit,
-          bodyFat: prepBodyFat ?? null,
-          comps: prepComps,
-          mainId: prepMainId,
-        }),
-      );
-    } catch {
-      /* silent */
-    }
-  }, [
-    prepMode,
-    prepCat,
-    pcWeeks,
-    prepTaper,
-    pcShowDate,
-    prepAccent,
-    prepMinimal,
-    prepMinMode,
-    prepSplit,
-    prepBodyFat,
-    prepComps,
-    prepMainId,
-  ]);
+  // (Сохранение преференсов Prep-цикла живёт ниже, после объявления prepExperience/prepConfirmedManip/prepContraExtra/lastTest.)
 
   // п.18: карточка «📍 Текущий блок года» — живой план + слушатель обновлений.
   const [annualPlan, setAnnualPlan] = useState(() => loadAnnualTrainingPlan());
@@ -636,6 +618,8 @@ export const BbAutoConstructor: React.FC = () => {
   const [loadStrategy, setLoadStrategy] = useState<LoadStrategy>(
     (prof.loadStrategy as LoadStrategy) || 'double_progression',
   );
+  const loadStrategyRef = useRef<LoadStrategy>(loadStrategy);
+  loadStrategyRef.current = loadStrategy;
   const [autoDeload, setAutoDeload] = useState<boolean>(true);
   const [deloadType, setDeloadType] = useState<DeloadType>('pump');
   // P6: выбор intensity technique ('auto' = авто по фазе, 'none' = явно выключено)
@@ -653,6 +637,8 @@ export const BbAutoConstructor: React.FC = () => {
   const [dupMuscles, setDupMuscles] = useState<string[]>([]);
   const [supersetMode, setSupersetMode] = useState<'none' | 'antagonist' | 'same_muscle' | 'giant'>('none');
   const [volumeScheme, setVolumeScheme] = useState<'standard' | 'gvt' | 'fst7' | 'gironda'>('standard');
+  const volumeSchemeRef = useRef<'standard' | 'gvt' | 'fst7' | 'gironda'>(volumeScheme);
+  volumeSchemeRef.current = volumeScheme;
   const [pedPhaseOverride, setPedPhaseOverride] = useState<'auto' | 'proliferation' | 'differentiation'>('auto');
   const [dcMode, setDcMode] = useState<boolean>(false);
 
@@ -1179,6 +1165,7 @@ export const BbAutoConstructor: React.FC = () => {
             'he_pl_runtime',
             JSON.stringify({ ...rt, source: rt.source || 'bb_auto', startDate: startDateInput }),
           );
+          notifyPlRuntimeSaved();
         }
       }
     } catch {
@@ -1613,12 +1600,18 @@ export const BbAutoConstructor: React.FC = () => {
         // PRO-3 Э7: diet-break-окна синхронизируются с deload-неделями собранного плана (ICECAP).
         planFinal = syncPrepDietBreaksWithPlan(plan, (updated as any).weeks ?? []);
         if (planFinal !== plan) setPrepPlan(planFinal);
+        persistPlanAndRuntime(updated);
         // Подготовка в плане НЕ переделывается: taper накладывается поверх последних недель.
         const metaWarnings = ((updated as any).contestPrep?.warnings ?? []) as string[];
         const shortPrep = metaWarnings.find((w) => w.includes('короче полной подготовки'));
         if (shortPrep) flash(`⚠ ${shortPrep.replace(/^⚠ /, '')}`);
       }
+      const syncCfg = configFromPlan(planFinal);
+      setPrepWaterMode(syncCfg.waterStrategy);
+      setPrepSodiumMode(syncCfg.sodiumStrategy);
+      setPrepCarbMode(syncCfg.carbLoadStrategy);
       savePrepToProfile(planFinal, cfg);
+      setContestWizard(5);
       flash('🏁 Contest prep собран' + (applyToPlan ? ' и применён к плану' : ''));
     } catch (e) {
       flash(`Не удалось собрать contest prep: ${(e as Error).message}`);
@@ -1922,6 +1915,57 @@ export const BbAutoConstructor: React.FC = () => {
   const [testRatings, setTestRatings] = useState<Record<string, number>>({});
   const [testWeightDelta, setTestWeightDelta] = useState<number>(0);
   const [lastTest, setLastTest] = useState<ReturnType<typeof latestTestPeakWeek>>(null);
+  // Сохранение преференсов Prep-цикла (авто-восстановление) после инициализации всех prep-полей.
+  useEffect(() => {
+    if (!prepMode) return;
+    try {
+      localStorage.setItem(
+        'he_prep_cycle_v1',
+        JSON.stringify({
+          cat: prepCat,
+          weeks: pcWeeks,
+          taper: prepTaper,
+          showDate: pcShowDate,
+          accent: prepAccent,
+          minimal: prepMinimal,
+          minMode: prepMinMode,
+          split: prepSplit,
+          bodyFat: prepBodyFat ?? null,
+          comps: prepComps,
+          mainId: prepMainId,
+          prepVolumeStrategy,
+          prepDeloadEvery,
+          prepExperience: prepExperience ?? null,
+          prepGlycogenLevel,
+          prepContraExtra,
+          prepConfirmedManip,
+          lastTestPlanId: lastTest?.id ?? null,
+        }),
+      );
+    } catch {
+      /* silent */
+    }
+  }, [
+    prepMode,
+    prepCat,
+    pcWeeks,
+    prepTaper,
+    pcShowDate,
+    prepAccent,
+    prepMinimal,
+    prepMinMode,
+    prepSplit,
+    prepBodyFat,
+    prepComps,
+    prepMainId,
+    prepVolumeStrategy,
+    prepDeloadEvery,
+    prepExperience,
+    prepGlycogenLevel,
+    prepContraExtra,
+    prepConfirmedManip,
+    lastTest,
+  ]);
   const handleRunTestPeakWeek = () => {
     if (!prepPlan) return;
     const ratings = {
@@ -2670,7 +2714,7 @@ export const BbAutoConstructor: React.FC = () => {
         // Beighton closedChainOnly / teen → light + без отказных + повторы + раскрытия из пула + авто-делод.
         const dec = decideBbOrthoIntake(
           { orthoGuards: (bbDiag as any).orthoGuards, teenNote: (bbDiag as any).teenNote },
-          loadStrategy,
+          loadStrategyRef.current,
         );
         if (dec.active) {
           if (dec.mobAdd.length) {
@@ -2684,7 +2728,7 @@ export const BbAutoConstructor: React.FC = () => {
           if (dec.deload) setAutoDeload(true);
           if (dec.techNone) setIntensityTech('none');
           // Э4 teen hard ban: только standard-объём (никаких GVT/FST-памп-схем подростку)
-          if (dec.stdVolume && volumeScheme !== 'standard') {
+          if (dec.stdVolume && volumeSchemeRef.current !== 'standard') {
             setVolumeScheme('standard');
             pro2parts.push('🧒 teen: только standard-объём');
           }
@@ -2952,6 +2996,23 @@ export const BbAutoConstructor: React.FC = () => {
             4000,
           );
         }
+      } else if (payload.kind === 'peak' && payload.data && !(payload.data as any).peakCycleId) {
+        const d: any = payload.data;
+        if (typeof d.showDate === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.showDate)) {
+          setPrepShowDate(d.showDate);
+          setPcShowDate(d.showDate);
+        }
+        if (Number.isFinite(d.volumeMult) && d.volumeMult > 0 && d.volumeMult <= 1) {
+          setPrepVolumeMode(Math.max(0.4, Math.min(1, Number(d.volumeMult))));
+        }
+        if (d.peakWeek && typeof d.peakWeek === 'object') {
+          if (d.peakWeek.waterMode === 'stable') setPrepWaterMode('stable');
+          if (d.peakWeek.sodiumMode === 'stable') setPrepSodiumMode('stable');
+          if (d.peakWeek.carbMode === 'conservative') setPrepCarbMode('back');
+          else if (d.peakWeek.carbMode === 'high') setPrepCarbMode('front');
+          else if (d.peakWeek.carbMode === 'moderate') setPrepCarbMode('moderate');
+        }
+        flash(`🏁 ${payload.label || 'Шоу-пик применён в Contest prep ББ-авто'}`, 5000);
       }
     };
     const unsub = subscribePlannerApply((p) => {
@@ -2967,8 +3028,12 @@ export const BbAutoConstructor: React.FC = () => {
     try {
       const pending = getPlannerApply();
       if (pending && Date.now() - (pending.ts ?? 0) < 5 * 60_000) {
-        const isPl = pending.source === 'pl-auto';
-        const kindOk = pending.kind === 'program' || pending.kind === 'weakpoints' || pending.kind === 'pm';
+        const isPl = pending.source === 'pl-auto' || !!(pending.data as any)?.peakCycleId;
+        const kindOk =
+          pending.kind === 'program' ||
+          pending.kind === 'weakpoints' ||
+          pending.kind === 'pm' ||
+          pending.kind === 'peak';
         if (!isPl && kindOk) {
           routeApply(pending);
           clearPlannerApply();
@@ -3754,6 +3819,14 @@ export const BbAutoConstructor: React.FC = () => {
   // FULL_PROGRAM_LIBRARY + WOMENS_PROGRAMS + CUSTOM_PROGRAMS + bb-циклы (дедуп по id).
   // Фильтр направления: только bodybuilding или both (силовые PL-only исключаем из ББ-выбора).
   const originalPrograms = useOriginalPrograms();
+  useEffect(() => {
+    if (!selectedProgramId || originalPrograms.length === 0) return;
+    const fresh = originalPrograms.find((pr) => pr.id === selectedProgramId);
+    if (!fresh || !Array.isArray(fresh.weeks) || fresh.weeks.length === 0) return;
+    setCustomProgram((prev) =>
+      prev && prev.id === fresh.id && (!Array.isArray(prev.weeks) || prev.weeks.length === 0) ? fresh : prev,
+    );
+  }, [originalPrograms, selectedProgramId]);
   const bbLibraryPrograms = useMemo<FullProgram[]>(() => {
     const all = [
       ...FULL_PROGRAM_LIBRARY,
@@ -3824,13 +3897,10 @@ export const BbAutoConstructor: React.FC = () => {
         }),
       };
       setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w2 }));
-      // Структурная замена: удаляем правку только заменённого упражнения,
-      // правки остальных упражнений сохраняем.
-      setExerciseEdits((prev) => {
-        const next = { ...prev };
-        delete next[`${wk.week}-${si}-${ei}`];
-        return next;
-      });
+      // basePlan уже впитал exerciseEdits через applyEditsToPlan — сбрасываем оверлей и историю.
+      setExerciseEdits({});
+      setEditsHistory([]);
+      setRedosHistory([]);
       setSubTarget(null);
     },
     [subTarget, builtPlan, bbWeekSel, bbWorkMax, exerciseEdits],
@@ -5201,6 +5271,25 @@ export const BbAutoConstructor: React.FC = () => {
       commitEffectivePlan(planToSave);
       const savedOk = persistSavedPlanSafe(planToSave);
       try {
+        const val = planToSave.validation || validateBBPlan(planToSave, planToSave.safetyConstraints);
+        if (val.valid && !bbPlanSaveBlockReason({ ...planToSave, validation: val }, saveSafety)) {
+          const playerDays = serializePlanToPlayerDays(planToSave);
+          localStorage.setItem(
+            'he_pl_runtime',
+            JSON.stringify({
+              days: playerDays,
+              focus: planToSave.pattern?.name || 'ББ-сплит',
+              week: 1,
+              track: 'bb',
+              startDate: planAnchorIso(),
+            }),
+          );
+          notifyPlRuntimeSaved();
+        }
+      } catch {
+        /* runtime sync best-effort */
+      }
+      try {
         localStorage.removeItem('he_bb_plan_saved_prev');
         localStorage.removeItem('he_bb_plan_history');
       } catch {
@@ -5331,6 +5420,12 @@ export const BbAutoConstructor: React.FC = () => {
           customPattern,
           bbAdaptMode,
           autoSyncCourse,
+          dupMode: dupMode !== 'none' ? dupMode : undefined,
+          dupMuscles: dupMuscles.length > 0 ? dupMuscles : undefined,
+          allowStrengthLifts: allowStrengthLifts === true ? true : undefined,
+          autoRegOn: autoRegOn !== true ? autoRegOn : undefined,
+          labMultOverride: labMultOverride ?? undefined,
+          recoveryOverride: recoveryOverride ?? undefined,
           equipment: bbEquipment.slice(),
           specialization: specializationMode,
           specBlocks: buildSpecBlocks,
@@ -5457,6 +5552,7 @@ export const BbAutoConstructor: React.FC = () => {
     setExSwapModal(null);
     setShowCompare(false);
     setBbWeekSel(1);
+    setBbAnnualMacrocycle(null);
     // Другой вариант — прежний contest prep к нему не применён.
     setPrepApplied(false);
     setPrepBasePlan(null);
@@ -5500,7 +5596,7 @@ export const BbAutoConstructor: React.FC = () => {
           tradeoffMode: (b.tradeoff && b.tradeoff.mode && b.tradeoff.mode !== 'none' ? b.tradeoff.mode : 'none') as any,
           donors:
             b.tradeoff && Array.isArray(b.tradeoff.donorMuscles)
-              ? normalizeSpecializationTargets(b.tradeoff.donorMuscles)
+              ? normalizeDonorTargets(b.tradeoff.donorMuscles, b.targets)
               : [],
         }));
       if (blocks.length > 0) {
@@ -5526,7 +5622,14 @@ export const BbAutoConstructor: React.FC = () => {
     };
     if (v.params.methodology) setBbMethodology(v.params.methodology as SessionMethodology);
     if (Array.isArray(v.params.equipment)) setBbEquipment(v.params.equipment);
-    if (v.params.pedDoses) setPedDoses({ ...v.params.pedDoses });
+    setPedDoses({
+      AAS: 500,
+      insulin: 10,
+      MGF: 200,
+      IGF1: 50,
+      GH: 4,
+      ...(v.params.pedDoses || {}),
+    });
     if ((v.params as any).pedPhaseOverride) setPedPhaseOverride((v.params as any).pedPhaseOverride);
     if ((v.params as any).dcMode != null) setDcMode(Boolean((v.params as any).dcMode));
     if (v.params.courseIntensity) setCourseIntensity(v.params.courseIntensity as 'mild' | 'moderate' | 'heavy');
@@ -5591,6 +5694,12 @@ export const BbAutoConstructor: React.FC = () => {
     if (vp.platePreset) setPlatePreset(vp.platePreset);
     if (Number.isFinite(vp.targetBodyFat)) setTargetBodyFat(Number(vp.targetBodyFat));
     if (Number.isFinite(vp.cycleDay)) setCycleDay(Number(vp.cycleDay));
+    setDupMode((['full_dup', 'strength_hypertrophy', 'heavy_light'].includes(vp.dupMode) ? vp.dupMode : 'none') as DUPMode);
+    setDupMuscles(Array.isArray(vp.dupMuscles) ? vp.dupMuscles.map((m: any) => String(m)) : []);
+    setAllowStrengthLifts(Boolean(vp.allowStrengthLifts));
+    setAutoRegOn(vp.autoRegOn === false ? false : true);
+    setLabMultOverride(Number.isFinite(vp.labMultOverride) ? Number(vp.labMultOverride) : null);
+    setRecoveryOverride(Number.isFinite(vp.recoveryOverride) ? Number(vp.recoveryOverride) : null);
     // Аудит 2026-10: params варианта несёт не все входы билдера — при загрузке
     // терялись стаж, травмы, мобильность, любимые/нелюбимые упражнения,
     // fewerCompound/allowStrengthLifts/avoidAxial, автoreг, cross-meso,
@@ -5705,13 +5814,9 @@ export const BbAutoConstructor: React.FC = () => {
     target.rationale = `${target.rationale || ''} | Manual replacement: ${found.name}`;
     const editedPlan = { ...basePlan, weeks: w3 };
     setBuiltPlan(revalidateEditedPlan(editedPlan));
-    // Удаляем правку только заменённого упражнения (остальные правки валидны).
-    setExerciseEdits((prev) => {
-      const next = { ...prev };
-      const weekNo = Number(w3[weekIdx]?.week) || weekIdx + 1;
-      delete next[`${weekNo}-${si}-${ei}`];
-      return next;
-    });
+    setExerciseEdits({});
+    setEditsHistory([]);
+    setRedosHistory([]);
   };
 
   // Фаза 5: Перестановка упражнений внутри дня (↑↓ — mobile-friendly вместо HTML5 DnD)
@@ -5729,15 +5834,9 @@ export const BbAutoConstructor: React.FC = () => {
     sess.exercises[ei] = sess.exercises[newIdx];
     sess.exercises[newIdx] = tmp;
     setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w3 }));
-    // Ключи позиционные: удаляем правки только двух перемещённых упражнений,
-    // чтобы не применить их к чужому упражнению; остальные сохраняем.
-    setExerciseEdits((prev) => {
-      const next = { ...prev };
-      const weekNo = Number(w3[weekIdx]?.week) || weekIdx + 1;
-      delete next[`${weekNo}-${si}-${ei}`];
-      delete next[`${weekNo}-${si}-${newIdx}`];
-      return next;
-    });
+    setExerciseEdits({});
+    setEditsHistory([]);
+    setRedosHistory([]);
   };
 
   // Wave 7: Добавить / удалить упражнение в сессии выбранной недели.
@@ -5806,6 +5905,9 @@ export const BbAutoConstructor: React.FC = () => {
     };
     sess.exercises.push(newEx);
     setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w3 }));
+    setExerciseEdits({});
+    setEditsHistory([]);
+    setRedosHistory([]);
     flash(`＋ Добавлено: ${candidate.name}`);
   };
 
@@ -5834,14 +5936,9 @@ export const BbAutoConstructor: React.FC = () => {
       }
     }
     setBuiltPlan(revalidateEditedPlan({ ...basePlan, weeks: w3 }));
-    setExerciseEdits((prev) => {
-      const next = { ...prev };
-      const weekNo = Number(w3[weekIdx]?.week) || weekIdx + 1;
-      for (const k of Object.keys(next)) {
-        if (k.startsWith(`${weekNo}-${si}-`)) delete next[k];
-      }
-      return next;
-    });
+    setExerciseEdits({});
+    setEditsHistory([]);
+    setRedosHistory([]);
     flash(`🗑 Удалено: ${removed?.name || 'упражнение'}`);
   };
 
@@ -5877,10 +5974,7 @@ export const BbAutoConstructor: React.FC = () => {
       // раньше этот путь НЕ писал he_bb_plan_saved (в отличие от «Сохранить»), и
       // при следующем открытии восстанавливался прежний план из хранилища.
       try {
-        localStorage.setItem(
-          'he_bb_plan_saved',
-          JSON.stringify({ plan: executionPlan, date: new Date().toISOString() }),
-        );
+        persistSavedPlanSafe(executionPlan);
         localStorage.removeItem('he_bb_plan_saved_prev');
         localStorage.removeItem('he_bb_plan_history');
       } catch {
@@ -6279,6 +6373,9 @@ export const BbAutoConstructor: React.FC = () => {
     }
     const updated = revalidateEditedPlan(nextPlan as any);
     setBuiltPlan(updated);
+    setExerciseEdits({});
+    setEditsHistory([]);
+    setRedosHistory([]);
     persistPlanAndRuntime(updated);
     flash(`⚡ Суперсеты: связано пар — ${res.pairsApplied} (сэкономлено ~${Math.round(res.savedSeconds / 60)} мин)`);
   };
@@ -6289,6 +6386,9 @@ export const BbAutoConstructor: React.FC = () => {
     const res = adaptWeekForTravel(effectivePlan, weekNo, equipment);
     const updated = revalidateEditedPlan(res.plan as any);
     setBuiltPlan(updated);
+    setExerciseEdits({});
+    setEditsHistory([]);
+    setRedosHistory([]);
     persistPlanAndRuntime(updated);
     flash(res.rationale);
   };
@@ -6513,10 +6613,7 @@ export const BbAutoConstructor: React.FC = () => {
         if (blockReason) {
           flash(`Цикл не автосохранён: ${blockReason}`);
         } else {
-          localStorage.setItem(
-            'he_bb_plan_saved',
-            JSON.stringify({ plan: effectivePlan, date: new Date().toISOString() }),
-          );
+          persistSavedPlanSafe(effectivePlan);
           localStorage.removeItem('he_bb_plan_saved_prev');
           localStorage.removeItem('he_bb_plan_history');
           flash('Построенный цикл сохранён — годовой план можно строить и возвращаться');
@@ -6537,6 +6634,7 @@ export const BbAutoConstructor: React.FC = () => {
     setIsBuilding(false);
     setResetAsk(false);
     setBuiltPlan(null);
+    setBbAnnualMacrocycle(null);
     setPrepApplied(false);
     setPrepPlan(null);
     setPrepBasePlan(null);
@@ -7180,7 +7278,6 @@ export const BbAutoConstructor: React.FC = () => {
       setWeightsCollapsed={setWeightsCollapsed}
       onGoQuality={() => setStep('quality')}
       onBack={() => setStep('plan')}
-      onSyncPlan={persistPlanAndRuntime}
     />
   );
 
@@ -7707,7 +7804,7 @@ export const BbAutoConstructor: React.FC = () => {
       hrvMs: Number((linked.profile?.settings as any)?.lifestyle?.morningHRV) || undefined,
       sleepHours: Number((linked.profile?.settings as any)?.lifestyle?.sleepHours) || undefined,
       stressLevel: Number((linked.profile?.settings as any)?.lifestyle?.stressLevel) || undefined,
-      labMrvMultiplier: labAdjust?.mrvMultiplier,
+      labMrvMultiplier: labMultOverride ?? labAdjust?.mrvMultiplier,
       labWarnings: labAdjust?.warnings,
       labIntensityNote: labAdjust?.intensityNote,
       enhanced: effectivePeds.length > 0,
@@ -7717,13 +7814,16 @@ export const BbAutoConstructor: React.FC = () => {
       carbLoadStrategy: prepCarbMode,
       waterStrategy: prepWaterMode,
       sodiumStrategy: prepSodiumMode,
+      preferLowFiberCarbs: prepPreferLowFiber || undefined,
+      creatineStrategy: prepCreatineStop ? 'stop' : undefined,
+      contraindications: allPrepContra.length > 0 ? allPrepContra : undefined,
       confirmedManipulation: prepConfirmedManip || undefined,
       trainingFocus: bbTrainingFocus,
       bodyweightCapability: (prof as any)?.bodyweightCapability,
       favoriteExercises: bbFavEx,
       excludedExercises: bbExclEx,
-      avoidAxialLoad: (prof as any)?.avoidAxialLoad || false,
-      intensityTechnique: intensityTech,
+      avoidAxialLoad: Boolean((prof as any)?.avoidAxialLoad || avoidAxialLoadUi),
+      intensityTechnique: (intensityTech as any) === 'auto' ? undefined : intensityTech,
       autoDeload,
       deloadType,
       loadStrategy,
@@ -7743,7 +7843,9 @@ export const BbAutoConstructor: React.FC = () => {
       volumeScheme,
       dupMode,
       proteinPerKg: Number((linked.profile?.settings as any)?.nutrition?.proteinPerKg) || undefined,
-      calorieSurplus: Number((linked.profile?.settings as any)?.nutrition?.calorieSurplus) || undefined,
+      calorieSurplus: Number.isFinite(calorieSurplus)
+        ? calorieSurplus
+        : Number((linked.profile?.settings as any)?.nutrition?.calorieSurplus) || undefined,
       weightKg: profileWeight,
       heightCm:
         Number((linked.profile?.settings as any)?.personal?.height) > 120
@@ -7789,15 +7891,10 @@ export const BbAutoConstructor: React.FC = () => {
       setPrepWeeks(res.prepPlan.preparation.weeks);
       setPrepTaperWeeks(res.prepPlan.taper.weeks);
       setPeakWeekCategory(res.prepPlan.category);
-      setPrepWaterMode(res.prepPlan.peakWeek.waterMode === 'stable' ? 'stable' : ('tapered' as WaterStrategy));
-      setPrepSodiumMode(res.prepPlan.peakWeek.sodiumMode === 'stable' ? 'stable' : ('tapered' as SodiumStrategy));
-      setPrepCarbMode(
-        res.prepPlan.peakWeek.carbMode === 'conservative'
-          ? 'back'
-          : res.prepPlan.peakWeek.carbMode === 'high'
-            ? 'front'
-            : ('moderate' as CarbLoadStrategy),
-      );
+      const syncCfg = configFromPlan(res.prepPlan);
+      setPrepWaterMode(syncCfg.waterStrategy);
+      setPrepSodiumMode(syncCfg.sodiumStrategy);
+      setPrepCarbMode(syncCfg.carbLoadStrategy);
       setBuiltPlan(res.bbPlan);
       setExerciseEdits({});
       setEditsHistory([]);
@@ -7806,14 +7903,15 @@ export const BbAutoConstructor: React.FC = () => {
       setWeightsApplied(0);
       setPrepBasePlan(null);
       setPrepApplied(true);
+      persistPlanAndRuntime(res.bbPlan);
       // 🏁 Авто-подключение к таперу питания: сохраняем prep-план + конфиг и уведомляем
       // планировщик (вкладка «🏁 Тапер ББ» + дневные цели) СРАЗУ при сборке, без доп. клика.
       try {
-        const cfg = configFromPlan(res.prepPlan);
-        savePrepToProfile(res.prepPlan, cfg);
+        savePrepToProfile(res.prepPlan, syncCfg);
       } catch {
         /* silent */
       }
+      setContestWizard(5);
       setPrepStep('result');
     } catch (e) {
       flash(`⚠ ${(e as Error)?.message ?? 'Не удалось собрать prep-цикл'}`);
@@ -7835,52 +7933,31 @@ export const BbAutoConstructor: React.FC = () => {
       JSON.stringify(cfg.accentMuscles) !== JSON.stringify(prepAccent) ||
       JSON.stringify(cfg.minimalMuscles) !== JSON.stringify(prepMinimal) ||
       cfg.minimalMode !== prepMinMode ||
-      cfg.splitPatternId !== (prepSplit || undefined)
+      cfg.splitPatternId !== (prepSplit || undefined) ||
+      cfg.prepVolumeStrategy !== prepVolumeStrategy ||
+      cfg.prepDeloadEvery !== prepDeloadEvery ||
+      cfg.experience?.yearsTraining !== prepExperience ||
+      cfg.glycogenLevel !== prepGlycogenLevel ||
+      cfg.carbLoadStrategy !== prepCarbMode ||
+      cfg.waterStrategy !== prepWaterMode ||
+      cfg.sodiumStrategy !== prepSodiumMode ||
+      Boolean(cfg.confirmedManipulation) !== prepConfirmedManip ||
+      JSON.stringify(cfg.pedDoses || {}) !== JSON.stringify(effectivePedDoses || {}) ||
+      (cfg.intensityTechnique || 'auto') !== intensityTech ||
+      cfg.loadStrategy !== loadStrategy ||
+      cfg.methodology !== bbMethodology
     );
-  }, [prepResult, pcWeeks, prepTaper, pcShowDate, prepCat, prepAccent, prepMinimal, prepMinMode, prepSplit]);
+  }, [
+    prepResult, pcWeeks, prepTaper, pcShowDate, prepCat, prepAccent, prepMinimal, prepMinMode, prepSplit,
+    prepVolumeStrategy, prepDeloadEvery, prepExperience, prepGlycogenLevel, prepCarbMode, prepWaterMode,
+    prepSodiumMode, prepConfirmedManip, effectivePedDoses, intensityTech, loadStrategy, bbMethodology,
+  ]);
 
   // 🏁 Сезон: цепочка prep-циклов под все старты (P3.3).
   const buildPrepSeasonCfg = (): PrepSeasonConfig => {
     const c = buildPrepCycleCfg();
     return {
-      category: c.category,
-      sex: c.sex,
-      accentMuscles: c.accentMuscles,
-      minimalMuscles: c.minimalMuscles,
-      minimalMode: c.minimalMode,
-      prepVolumeStrategy,
-      prepDeloadEvery,
-      splitPatternId: c.splitPatternId,
-      level: c.level,
-      trainingYears: c.trainingYears,
-      equipment: c.equipment,
-      injuries: c.injuries,
-      mobilityRestrictions: c.mobilityRestrictions,
-      workMax: c.workMax,
-      avoidAxialLoad: c.avoidAxialLoad,
-      bodyFat: c.bodyFat,
-      leanMass: c.leanMass,
-      hrvMs: c.hrvMs,
-      sleepHours: c.sleepHours,
-      stressLevel: c.stressLevel,
-      labMrvMultiplier: c.labMrvMultiplier,
-      enhanced: c.enhanced,
-      pedDoses: c.pedDoses,
-      pedContext: c.pedContext,
-      courseIntensity: c.courseIntensity,
-      weightKg: c.weightKg,
-      heightCm: c.heightCm,
-      cycleDay: c.cycleDay,
-      bodyFatPct: c.bodyFatPct,
-      experienceLevel: c.experienceLevel,
-      prepCount: c.prepCount,
-      prepVolumeMult: c.prepVolumeMult,
-      currentCalories: c.currentCalories,
-      carbLoadStrategy: c.carbLoadStrategy,
-      waterStrategy: c.waterStrategy,
-      sodiumStrategy: c.sodiumStrategy,
-      confirmedManipulation: c.confirmedManipulation,
-      contraindications: c.contraindications,
+      ...c,
       competitions: prepComps,
       prepWeeksPerComp: pcWeeks,
       taperWeeks: prepTaper,

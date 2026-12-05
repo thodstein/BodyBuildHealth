@@ -257,7 +257,7 @@ export function injectBBWeakPoints(plan: BBPlan, weakZones: string[], opts: BBIn
     const ban = Array.isArray(opts.returnAction?.bannedPatterns) ? opts.returnAction!.bannedPatterns.map((b) => String(b).toLowerCase().trim()).filter(Boolean) : [];
     const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const hitBan = ban.length > 0 && ban.some((b) => {
-      const re = new RegExp(`\\b${escRe(b)}\\b`, 'i');
+      const re = new RegExp(`(?:^|[^a-zа-яё0-9])${escRe(b)}(?:$|[^a-zа-яё0-9])`, 'i');
       return re.test(corrId) || re.test(catName);
     });
     if (hitBan) { notes.push(`↩ ${wp} → ${catName}: запрещён ступенью возврата — только техника`); continue; }
@@ -313,6 +313,7 @@ export function injectBBWeakPoints(plan: BBPlan, weakZones: string[], opts: BBIn
       ? Math.max(0, Math.min(3, Math.round(topUp.sets)))
       : 0;
     if (topUpSets > 0) wantSets = Math.min(6, wantSets + topUpSets);
+    let weekInjected = 0;
     for (const wi of weekIdxs) {
       const week = (copy.weeks as any[])[wi] as any;
       const configuredDays = opts.dayMap?.[wp] || opts.dayMap?.[muscleKey];
@@ -357,10 +358,11 @@ export function injectBBWeakPoints(plan: BBPlan, weakZones: string[], opts: BBIn
       targetSession.exercises.push(ex);
       if (typeof week.totalSets === 'number') week.totalSets += addSets;
       injected++;
+      weekInjected++;
       doseLines.push(`${wp}: ${catName} ${addSets}×${reps}${repsMax > reps ? `–${repsMax}` : ''} ${loadText} RIR${rir} · отдых ${rest}с`);
       if (!opts.allWeeks) notes.push(`✓ ${wp} → ${catName} в день ${targetSession.day} ${addSets}×${reps} ${loadText} RIR${rir} · отдых ${rest}с`);
     }
-    if (opts.allWeeks) notes.push(`✓ ${wp} → ${catName} в ${weekIdxs.length} нед по ${ruCount(wantSets, RU_SETS)} (${tempo})`);
+    if (opts.allWeeks && weekInjected > 0) notes.push(`✓ ${wp} → ${catName} в ${weekInjected} нед по ${ruCount(wantSets, RU_SETS)} (${tempo})`);
   }
 
   if (injected > 0) {

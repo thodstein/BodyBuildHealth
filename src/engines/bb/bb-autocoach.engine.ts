@@ -96,8 +96,8 @@ export function prescribeLoad(
       const phaseMult = week < totalWeeks * 0.75 ? 1.0 : 0.5;
       const typeBase: Record<string, number> = { compound: 2.5, machine_compound: 1.5, cable: 1.25, machine: 1.0, isolation: 1.0, accessory: 0.5 };
       const baseIncr = typeBase[exType || 'compound'] ?? (role === 'accessory' ? 0.5 : 1.5);
-      const increment = baseIncr * phaseMult;
       const plate = plateStepFor(exType, role, microPlates);
+      const increment = Math.max(plate, baseIncr * phaseMult);
       return { nextWeight: roundToPlate(currentWeight + increment, plate), nextReps: currentReps, nextRIR: Math.max(0, currentRIR - 1), label: `Линейная +${increment.toFixed(1)} кг/нед` };
     }
     case 'wave': {
@@ -272,6 +272,11 @@ export function applyDeloadToWeek(week: BBWeek, protocol: DeloadProtocol, opts?:
             ws.rir = protocol.rirTarget;
             ws.weight = Math.round(ws.weight * protocol.intensityMultiplier * 10) / 10;
             ws.restSeconds = protocol.restSeconds;
+            delete (ws as any).technique;
+            delete (ws as any).miniSets;
+          }
+          if (typeof e.comment === 'string') {
+            e.comment = e.comment.replace(/^\[[^\]]+\]\s*/i, `[Разгрузка${protocol.description ? ' · ' + protocol.description : ''}] `).trim();
           }
           continue;
         }
@@ -289,6 +294,11 @@ export function applyDeloadToWeek(week: BBWeek, protocol: DeloadProtocol, opts?:
         ws.rir = protocol.rirTarget;
         ws.weight = Math.round(ws.weight * protocol.intensityMultiplier * 10) / 10;
         ws.restSeconds = protocol.restSeconds;
+        delete (ws as any).technique;
+        delete (ws as any).miniSets;
+      }
+      if (typeof e.comment === 'string') {
+        e.comment = e.comment.replace(/^\[[^\]]+\]\s*/i, `[Разгрузка${protocol.description ? ' · ' + protocol.description : ''}] `).trim();
       }
     }
   }
@@ -1036,21 +1046,31 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
             continue;
           }
           if (w.week === 1) continue;
+          const baseWeek1 = weeks[0]?.sessions.flatMap(ps => ps.exercises).find(pe => pe.name === e.name && pe.muscle === e.muscle);
           for (let si = 0; si < e.workSets.length; si++) {
             const ws = e.workSets[si];
+            // Wave всегда строится от базового веса W1 (иначе множители накладываются друг на друга и экспоненциально занижают веса).
+            const waveBaseWs = baseWeek1?.workSets?.[si] || baseWeek1?.workSets?.[baseWeek1.workSets.length - 1] || ws;
             // При росте сетов на неделях 2..N новый хвост наследует последний сет (рабочий/back-off), а не топ-сет [0].
             const prevWs = prevEx?.workSets?.[si] || prevEx?.workSets?.[prevEx.workSets.length - 1] || ws;
-            if (prevWs.weight <= 0) continue;
+            const refWs = loadStrategy === 'wave' ? waveBaseWs : prevWs;
+            if (refWs.weight <= 0) continue;
             const maxW = workMax[e.muscle] || defaultWorkMax(e.muscle);
             const prescr = prescribeLoad(
-              loadStrategy, prevWs.weight, prevWs.reps, e.rir, maxW, w.week, totalWeeks, ph,
+              loadStrategy, refWs.weight, refWs.reps, e.rir, maxW, w.week, totalWeeks, ph,
               (e as any).exerciseType,
               e.role,
             );
             ws.weight = Math.round(prescr.nextWeight * 10) / 10;
-            if (loadStrategy === 'dynamic_double' || loadStrategy === 'rep_goal' || loadStrategy === 'step_loading') {
+            if (loadStrategy === 'double_progression' || loadStrategy === 'dynamic_double' || loadStrategy === 'rep_goal' || loadStrategy === 'step_loading') {
               ws.reps = prescr.nextReps;
             }
+            if (loadStrategy === 'rpe_based') {
+              ws.rir = prescr.nextRIR;
+            }
+          }
+          if (loadStrategy === 'rpe_based' && e.workSets[0]) {
+            e.rir = e.workSets[0].rir;
           }
         }
       }
@@ -1100,7 +1120,7 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
             let target: any = null;
             if (technique === 'drop_set' || technique === 'myo_reps' || technique === 'twenty_ones' || technique === 'lengthened_partials') {
               // Последняя изоляция группы
-              const isolations = list.filter((e: any) => !e.warmupActivator && e.role === 'accessory' && (/isolation|accessory/i.test(e.role) || /curl|fly|raise|extension|pushdown|crunch|шраг|сгибан|разгибан|мах|сведен|отведен/i.test(e.name || '')));
+              const isolations = list.filter((e: any) => !e.warmupActivator && e.role === 'accessory' && (e.exerciseType === 'isolation' || e.type === 'isolation' || /curl|fly|raise|extension|pushdown|crunch|шраг|сгибан|разгибан|мах|сведен|отведен/i.test(e.name || '')));
               target = isolations.length ? isolations[isolations.length - 1] : list.filter((e: any) => !e.warmupActivator && e.role === 'accessory').pop();
               if (!target && technique === 'twenty_ones') target = list.filter((e: any) => !e.warmupActivator).pop();
             } else if (technique === 'rest_pause' || technique === 'rest_pause_cluster') {
@@ -1176,9 +1196,16 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
           while (e.workSets.length < e.sets) e.workSets.push({ ...template });
           // topSetPctMultiplier относится только к топ-сету (первый подход),
           // а не ко всем рабочим подходам.
-          e.workSets.forEach((ws, idx) => {
-            if (idx === 0) ws.weight = Math.round(ws.weight * autoRegResult.topSetPctMultiplier * 10) / 10;
-          });
+          if (autoRegResult.topSetPctMultiplier !== 1 && e.workSets.length > 0) {
+            const allEqual = e.workSets.every((ws) => Math.abs(ws.weight - e.workSets[0].weight) < 0.05);
+            if (allEqual && autoRegResult.topSetPctMultiplier < 1) {
+              for (const ws of e.workSets) {
+                ws.weight = Math.round(ws.weight * autoRegResult.topSetPctMultiplier * 10) / 10;
+              }
+            } else {
+              e.workSets[0].weight = Math.round(e.workSets[0].weight * autoRegResult.topSetPctMultiplier * 10) / 10;
+            }
+          }
           const baseRir = Number.isFinite(Number(e.rir)) ? Number(e.rir) : 2;
           e.rir = Math.max(0, Math.min(5, baseRir + autoRegResult.rirShift));
           // RIR живёт и в рабочих подходах, и в комментарии; раньше менялся

@@ -3,7 +3,7 @@
  * god-component `BbAutoConstructor.tsx` (§4.3, этап 3). Перенос 1-в-1:
  * логика/тексты/стили не менялись, все state-ссылки переданы явными props.
  */
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { collectPlanExercises, recalibratePlanWeights, groupWeightEntries, type PlanWeightEntry } from '../../../engines/bb/bb-weight-calibration.engine';
 import { loadSessions } from '../../../engines/workout-logger.engine';
 import { ruCount, RU_OCCURRENCES } from '../../../engines/ru-plural';
@@ -29,10 +29,87 @@ export interface BbWeightsStepProps {
   onSyncPlan?: (plan: BBPlan) => void;
 }
 
+const DecimalWeightInput: React.FC<{
+  value: number | null | undefined;
+  placeholder: string;
+  onCommit: (v: number | null) => void;
+}> = ({ value, placeholder, onCommit }) => {
+  const formatVal = (v: number | null | undefined) => (v != null && Number.isFinite(v) ? String(v) : '');
+  const [draft, setDraft] = useState(formatVal(value));
+  const [focused, setFocused] = useState(false);
+  useEffect(() => {
+    if (!focused) setDraft(formatVal(value));
+  }, [value, focused]);
+  const commit = (rawStr: string) => {
+    const cleaned = rawStr.trim().replace(',', '.');
+    if (!cleaned) {
+      setDraft('');
+      onCommit(null);
+      return;
+    }
+    const parsed = Number(cleaned);
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      setDraft(formatVal(value));
+      return;
+    }
+    setDraft(String(parsed));
+    onCommit(parsed);
+  };
+  const hasVal = value != null && value > 0;
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={focused ? draft : formatVal(value)}
+      placeholder={placeholder}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(formatVal(value));
+      }}
+      onChange={ev => {
+        const next = ev.target.value;
+        setDraft(next);
+        const norm = next.trim().replace(',', '.');
+        if (!norm) {
+          onCommit(null);
+        } else if (/^\d+(?:\.\d+)?$/.test(norm)) {
+          const parsed = Number(norm);
+          if (Number.isFinite(parsed) && parsed >= 0) onCommit(parsed);
+        }
+      }}
+      onBlur={() => {
+        setFocused(false);
+        commit(draft);
+      }}
+      onKeyDown={ev => {
+        if (ev.key === 'Enter') {
+          commit(draft);
+          (ev.currentTarget as HTMLInputElement).blur();
+        } else if (ev.key === 'Escape') {
+          setDraft(formatVal(value));
+          setFocused(false);
+        }
+      }}
+      style={{
+        width: 84,
+        textAlign: 'center',
+        flexShrink: 0,
+        background: hasVal ? 'rgba(0,230,138,0.12)' : 'var(--input-bg, #18181b)',
+        color: 'var(--text, #fff)',
+        border: hasVal ? '1px solid rgba(0,230,138,0.4)' : '1px solid var(--border, rgba(255,255,255,0.08))',
+        borderRadius: 8,
+        padding: '6px 8px',
+        fontSize: 12,
+      }}
+    />
+  );
+};
+
 export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
   builtPlan, setBuiltPlan, weightEntries, setWeightEntries, weightsApplied, setWeightsApplied,
   weightsCollapsed, setWeightsCollapsed, onGoQuality, onBack, onSyncPlan,
 }) => {
+  const [applyMsg, setApplyMsg] = useState<string | null>(null);
   // P1-23 + Фаза 2.3: оцениваем e1RM / рабочий вес (5-10 ПМ) из дневника, а не только сырой weightKg.
   // Хук вызывается ДО раннего `if (!builtPlan) return null;` (Rules of Hooks).
   const diaryTopWeights = useMemo(() => {
@@ -90,22 +167,20 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
   const apply = () => {
     if (!builtPlan) return;
     const res = recalibratePlanWeights(builtPlan, entries);
+    if (res.applied <= 0) {
+      setWeightsApplied(0);
+      setApplyMsg('Веса не применены: для указанных упражнений нет весовых подходов или введено 0 кг.');
+      return;
+    }
     const updatedPlan: BBPlan = {
       ...res.plan,
       rationale: [...res.plan.rationale, `⚖️ Реальные веса: применено к упражнениям — ${ruCount(res.applied, RU_OCCURRENCES)} (${filled} заполнено).`],
     };
+    setApplyMsg(null);
     setBuiltPlan(updatedPlan);
     setWeightsApplied(res.applied);
     if (onSyncPlan) {
       onSyncPlan(updatedPlan);
-    } else {
-      try {
-        const rawSaved = localStorage.getItem('he_bb_plan_saved');
-        if (rawSaved) {
-          const parsed = JSON.parse(rawSaved);
-          localStorage.setItem('he_bb_plan_saved', JSON.stringify({ ...parsed, plan: updatedPlan }));
-        }
-      } catch { /* ignore */ }
     }
     // Персистентность в training.workMaxByExercise (ключ = id упражнения)
     try {
@@ -135,10 +210,11 @@ export const BbWeightsStep: React.FC<BbWeightsStepProps> = ({
         {diaryMatchesCount > 0 && (
           <button style={BTN_GHOST} onClick={seedFromDiary}>⚡ Из дневника ({diaryMatchesCount})</button>
         )}
-        <button style={BTN_GHOST} onClick={() => { setWeightEntries(collectPlanExercises(builtPlan)); setWeightsApplied(0); }}>⟲ Сбросить</button>
+        <button style={BTN_GHOST} onClick={() => { setWeightEntries(collectPlanExercises(builtPlan)); setWeightsApplied(0); setApplyMsg(null); }}>⟲ Сбросить</button>
         <button style={BTN_GHOST} onClick={() => { const anyCollapsed = groups.some(g => !!weightsCollapsed[g.muscle]); const next: Record<string, boolean> = {}; for (const g of groups) next[g.muscle] = !anyCollapsed; setWeightsCollapsed(next); }}>{groups.some(g => !!weightsCollapsed[g.muscle]) ? 'Развернуть все' : 'Свернуть все'}</button>
       </div>
       {filled === 0 && <div style={{ fontSize: 11, color: '#fbbf24', marginBottom: 8 }}>Введите хотя бы один фактический вес, чтобы пересчитать нагрузку.</div>}
+      {applyMsg && <div style={{ fontSize: 11, color: '#fbbf24', marginBottom: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)' }}>⚠ {applyMsg}</div>}
       {entries.length === 0
         ? <div style={{ fontSize: 12, color: 'var(--text, #fff)', opacity: 0.7, padding: 20, textAlign: 'center' }}>План пуст — сначала соберите план.</div>
         : (

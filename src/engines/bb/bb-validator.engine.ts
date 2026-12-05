@@ -541,7 +541,15 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
       // (-Infinity%)»), когда `weeklyVolume` есть, но пуст.
       const weeklyVolumeRows = plan.weeklyVolume ? Object.values(plan.weeklyVolume) : [];
       const peakVolume = weeklyVolumeRows.length
-        ? Math.max(...weeklyVolumeRows.map(week => (week as any)?.[muscle]?.effectiveSets || 0))
+        ? Math.max(...weeklyVolumeRows.map((week: any) => {
+            if (muscle === 'shoulders') {
+              return (week?.shoulders?.effectiveSets || 0)
+                + (week?.delt_front?.effectiveSets || 0)
+                + (week?.delt_mid?.effectiveSets || 0)
+                + (week?.delt_rear?.effectiveSets || 0);
+            }
+            return week?.[muscle]?.effectiveSets || 0;
+          }))
         : 0;
       // Порог 70% MEV: дефициты 70-100% — пограничная точность распределения
       // (шум в rationale для лимитированных natural-сплитов); значимые <70%.

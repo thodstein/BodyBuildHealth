@@ -146,18 +146,39 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
     weekly.push({ week: w.week, phase: (w as any).phase, plannedSets, completedSets: 0, plannedVolume, completedVolume: 0, adherencePct: null });
   }
 
-  // P1-13: если у плана известна дата старта, учитываем только сессии внутри окна плана [start, end]
+  // P1-13: если у плана известна дата старта, учитываем сессии внутри окна [start, min(end, today)]
   const planStartIso = String((plan as any)?.inputSnapshot?.planStartWeek || (plan as any)?.planStartWeek || '');
   const hasStartIso = /^\d{4}-\d{2}-\d{2}$/.test(planStartIso);
   let planSessions = sessions;
+  let elapsedPlannedSessions = plannedSessions;
   if (hasStartIso) {
     const [yy, mm, dd] = planStartIso.split('-').map(Number);
     const endDate = new Date(yy, mm - 1, dd + (plan as BBPlan).weeks.length * 7 - 1, 12, 0, 0);
     const planEndIso = `${endDate.getFullYear()}-${String(endDate.getMonth() + 1).padStart(2, '0')}-${String(endDate.getDate()).padStart(2, '0')}`;
+    const todayIso = (() => {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    })();
     planSessions = sessions.filter(s => {
       const d = String(s?.date || '').slice(0, 10);
       return !!d && d >= planStartIso && d <= planEndIso;
     });
+    const startMs = new Date(yy, mm - 1, dd, 12, 0, 0).getTime();
+    const [ty, tm, td] = todayIso.split('-').map(Number);
+    const todayMs = new Date(ty, tm - 1, td, 12, 0, 0).getTime();
+    if (todayMs < startMs) {
+      elapsedPlannedSessions = 0;
+    } else {
+      const elapsedDays = Math.min((plan as BBPlan).weeks.length * 7, Math.floor((todayMs - startMs) / 86400000) + 1);
+      const elapsedWeeks = elapsedDays / 7;
+      let acc = 0;
+      for (let wi = 0; wi < (plan as BBPlan).weeks.length; wi++) {
+        const wSessCount = (plan as BBPlan).weeks[wi]?.sessions?.length || 0;
+        const frac = Math.max(0, Math.min(1, elapsedWeeks - wi));
+        acc += wSessCount * frac;
+      }
+      elapsedPlannedSessions = Math.round(acc);
+    }
   }
 
   const setsCountOfEx = (e: any): number =>
@@ -167,8 +188,9 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
   const completedSessions = planSessions.length;
   totalCompletedSets = planSessions.reduce((s, sess) => s + (sess.exercises?.reduce((a, e) => a + setsCountOfEx(e), 0) || 0), 0);
 
-  if (plannedSessions > 0) {
-    adherencePct = Math.min(150, Math.round((completedSessions / plannedSessions) * 100));
+  const adherenceDenom = hasStartIso ? elapsedPlannedSessions : plannedSessions;
+  if (adherenceDenom > 0) {
+    adherencePct = Math.min(150, Math.round((completedSessions / adherenceDenom) * 100));
   }
 
   // weekly adherence via date-bucket if plan has dates, else chronological distribution
@@ -176,13 +198,13 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
     const totalWeeks = (plan as BBPlan).weeks.length;
     const byWeek: Record<number, number> = {};
     const sorted = [...planSessions].sort((a, b) => (a.date || '').localeCompare(b.date || ''));
-    const startMs = hasStartIso ? (() => { const [yy, mm, dd] = planStartIso.split('-').map(Number); return new Date(yy, mm - 1, dd, 12, 0, 0).getTime(); })() : 0;
+    const startUtcDay = hasStartIso ? (() => { const [yy, mm, dd] = planStartIso.split('-').map(Number); return Math.floor(Date.UTC(yy, mm - 1, dd) / 86400000); })() : 0;
     sorted.forEach((sess, idx) => {
       let wkIdx: number;
       if (hasStartIso && sess.date) {
         const [sy, sm, sd] = String(sess.date).slice(0, 10).split('-').map(Number);
-        const sessMs = new Date(sy, sm - 1, sd, 12, 0, 0).getTime();
-        wkIdx = Math.max(0, Math.min(totalWeeks - 1, Math.floor((sessMs - startMs) / (7 * 86400000))));
+        const sessUtcDay = Math.floor(Date.UTC(sy, sm - 1, sd) / 86400000);
+        wkIdx = Math.max(0, Math.min(totalWeeks - 1, Math.floor((sessUtcDay - startUtcDay) / 7)));
       } else {
         wkIdx = Math.min(totalWeeks - 1, Math.floor((idx / Math.max(1, completedSessions)) * totalWeeks));
       }
@@ -201,7 +223,13 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
 
   // validator warnings
   try {
-    const val = validateBBPlan(plan as BBPlan, { level: (plan as any).level || 'intermediate' });
+    const snap: any = (plan as any)?.inputSnapshot || {};
+    const val = validateBBPlan(plan as BBPlan, {
+      level: (plan as any).level || snap.level || 'intermediate',
+      onCourse: (plan as any).onCourse ?? snap.onCourse,
+      equipment: snap.equipment ?? (plan as any).safetyConstraints?.equipment,
+      maxWorkingSets: (plan as any).maxWorkingSets,
+    });
     for (const iss of val.issues) {
       if (iss.level === 'warning' && ['low_training_frequency', 'effective_mrv_overflow', 'target_volume_deficit'].includes(iss.code)) {
         warnings.push(iss.message);

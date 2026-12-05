@@ -381,15 +381,19 @@ export function perSessionMuscleCap(input: {
   trainingYears?: number;
   onCourse?: boolean;
   muscle?: string;
+  doseAwareMrv?: number;
+  courseIntensity?: string;
+  volumeRegime?: VolumeRegime;
 }): number {
-  // Аудит 2026-09 (Волна 0): кап сессии выводится из НЕДЕЛЬНОГО рецепта
-  // мышцы, а не из отдельной «своей» строки. База — про на курсе (спина
-  // 60/нед, ноги 80/нед суммарно), остальные тиры пропорционально ниже.
-  // В ПЛ/UL мышца работает 2 раза в неделю → недельный кап / 2.
-  // Раньше здесь стояла отдельная таблица (back/legs 22, chest 18, arms 12 на
-  // курсе_6), из-за чего спина с рецептом 60 была недостижима и молча
-  // прижималась к 2 сетам на упражнение.
-  const weekly = weeklyCapFor({ muscle: (input.muscle || '').toLowerCase(), level: input.level, trainingYears: input.trainingYears, onCourse: input.onCourse });
+  const weekly = weeklyCapFor({
+    muscle: (input.muscle || '').toLowerCase(),
+    level: input.level,
+    trainingYears: input.trainingYears,
+    onCourse: input.onCourse,
+    doseAwareMrv: input.doseAwareMrv,
+    courseIntensity: input.courseIntensity,
+    volumeRegime: input.volumeRegime,
+  });
   const level0 = (input.level || 'intermediate').toLowerCase();
   const years0 = Number.isFinite(input.trainingYears) ? (input.trainingYears as number) : 0;
   const course0 = !!input.onCourse;

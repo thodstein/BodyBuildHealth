@@ -408,9 +408,10 @@ export const BBDiagnosticsHub: React.FC = () => {
       localStorage.setItem('he_bb_lr_history', JSON.stringify(hist));
       setLrHistNonce((n) => n + 1);
     } catch { /* noop */ }
+    const zonesRu = report.weakZonesGranular.map(weakRu).join(', ');
     applyToPlanner({
       kind: 'weakpoints',
-      label: `ББ-диагностика: ${report.weakZonesGranular.map(weakRu).join(', ')}`,
+      label: zonesRu ? `ББ-диагностика: ${zonesRu}` : 'ББ-диагностика: скрининг и баланс',
       data: {
         groups: report.weakZonesGranular,
         weakPoints: report.weakZonesGranular,
@@ -1274,9 +1275,18 @@ export const BBDiagnosticsHub: React.FC = () => {
       return;
     }
     const delta = (() => { try { return bbPlan && action ? simulateCorrection(bbPlan, action, targetExId || selectedExRaw?.id || null) : null; } catch { return null; } })();
+    const ACTION_TYPE_RU: Record<string, string> = {
+      modifyExecution: 'технику',
+      modifyTempo: 'темп',
+      modifyROM: 'амплитуду',
+      swapExercise: 'замену упражнения',
+      addExercise: 'добавление упражнения',
+      adjustVolume: 'коррекцию объёма',
+    };
+    const actRu = ACTION_TYPE_RU[String(action?.type || '')] || String(action?.type || 'коррекцию');
     applyToPlanner({
       kind: 'weakpoints',
-      label: `ББ: ${weak.map(weakRu).join(', ') || 'техника'} → ${action.targetName || action.type}`,
+      label: `ББ: ${weak.map(weakRu).join(', ') || 'техника'} → ${action.targetName || actRu}`,
       data: {
         groups: weak.length ? weak : report.weakMusclesCanonical,
         weakPoints: weak.length ? weak : report.weakMusclesCanonical,
@@ -1293,7 +1303,7 @@ export const BBDiagnosticsHub: React.FC = () => {
       // (иначе targetCycleId из ПЛ-сессии уводил payload мимо ББ-авто).
       source: 'bb-auto',
     });
-    setToast(`→ Коррекция ${action.type} отправлена в ББ-авто${delta?.summary ? ` (${delta.summary})` : ''}`);
+    setToast(`→ Коррекция (${actRu}) отправлена в ББ-авто${delta?.summary ? ` (${delta.summary})` : ''}`);
     scheduleToastClear(3000);
     try { window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'bb' } as any)); localStorage.setItem('he_training_planning_track', 'bb'); } catch {}
   };
@@ -1572,35 +1582,7 @@ export const BBDiagnosticsHub: React.FC = () => {
         refreshBBPlanSnapshots(working as any, { refreshFrequency: true, refreshValidationRationale: true, refreshRotationRationale: false });
       } catch { /* snapshot refresh best-effort */ }
       localStorage.setItem('he_bb_plan_saved', JSON.stringify({ plan: working, date: new Date().toISOString() }));
-      // P1-24: синхронизируем активный BB-runtime плеера, если он уже запущен
-      try {
-        const rawRt = localStorage.getItem('he_pl_runtime');
-        const rt = rawRt ? JSON.parse(rawRt) : null;
-        if (rt && rt.track === 'bb' && Array.isArray((working as any).weeks)) {
-          const days = (working as any).weeks.flatMap((w: any) => (w.sessions || []).map((s: any, si: number) => ({
-            label: 'Нед' + w.week + ' Д' + (si + 1),
-            weekNumber: Number(w.week) || 1,
-            exercises: (s.exercises || []).map((e: any) => ({
-              name: e.name,
-              muscle: e.muscle,
-              muscleGroup: muscleLabel(e.muscle) || e.muscle,
-              notes: e.comment || e.rationale || '',
-              warmupActivator: !!e.warmupActivator,
-              targetSets: (e.workSets || []).map((ws: any) => ({
-                weight: ws.weight || 0,
-                reps: ws.reps || 0,
-                rir: ws.rir ?? e.rir ?? 2,
-                technique: ws.technique,
-                tempo: ws.tempo || e.tempoSpec,
-                restSeconds: ws.restSeconds ?? e.restSeconds ?? 90,
-              })),
-              restSec: e.restSeconds ?? 90,
-            })),
-          })));
-          localStorage.setItem('he_pl_runtime', JSON.stringify({ ...rt, days }));
-          notifyPlRuntimeSaved();
-        }
-      } catch { /* runtime sync best-effort */ }
+      syncBbRuntimeFromPlan(working);
     } catch {
       setToast('Не влезло в хранилище — очисти старые планы');
       scheduleToastClear(2500);
@@ -1622,6 +1604,45 @@ export const BBDiagnosticsHub: React.FC = () => {
     } catch { /* noop */ }
   };
 
+  function syncBbRuntimeFromPlan(targetPlan: any) {
+    try {
+      const rawRt = localStorage.getItem('he_pl_runtime');
+      const rt = rawRt ? JSON.parse(rawRt) : null;
+      if (rt && rt.track === 'bb' && Array.isArray(targetPlan?.weeks)) {
+        const days = targetPlan.weeks.flatMap((w: any) => (w.sessions || []).map((s: any, si: number) => ({
+          label: 'Нед' + w.week + ' Д' + (si + 1),
+          weekNumber: Number(w.week) || 1,
+          exercises: (s.exercises || []).map((e: any) => ({
+            name: e.name,
+            muscle: e.muscle,
+            muscleGroup: muscleLabel(e.muscle) || e.muscle,
+            notes: e.comment || e.rationale || '',
+            warmupActivator: !!e.warmupActivator,
+            ...(e.supersetWith ? { supersetWith: e.supersetWith } : {}),
+            ...(e.supersetGroup != null ? { supersetGroup: e.supersetGroup } : {}),
+            ...(e.supersetSlot != null ? { supersetSlot: e.supersetSlot } : {}),
+            ...(Array.isArray(e.warmupSets) ? { warmupSets: e.warmupSets } : {}),
+            ...(e.progressionRule ? { progressionRule: e.progressionRule } : {}),
+            ...(e.isBodyweight != null ? { isBodyweight: e.isBodyweight } : {}),
+            ...(e.side ? { side: e.side } : {}),
+            ...(e.unilateral != null ? { unilateral: e.unilateral } : {}),
+            targetSets: (e.workSets || []).map((ws: any) => ({
+              weight: ws.weight || 0,
+              reps: ws.reps || 0,
+              rir: ws.rir ?? e.rir ?? 2,
+              technique: ws.technique,
+              tempo: ws.tempo || e.tempoSpec,
+              restSeconds: ws.restSeconds ?? e.restSeconds ?? 90,
+            })),
+            restSec: e.restSeconds ?? 90,
+          })),
+        })));
+        localStorage.setItem('he_pl_runtime', JSON.stringify({ ...rt, days }));
+        notifyPlRuntimeSaved();
+      }
+    } catch { /* runtime sync best-effort */ }
+  }
+
   const handleRollbackInject = () => {
     let prev: string | null = null;
     try { prev = localStorage.getItem('he_bb_plan_saved_prev'); } catch { /* noop */ }
@@ -1635,9 +1656,13 @@ export const BBDiagnosticsHub: React.FC = () => {
     try {
       // Маркер «канонического плана не было» — откат = удалить ключ, а не записать маркер.
       let isNone = false;
-      try { isNone = !!JSON.parse(prev)?.__bbDiagNone; } catch { /* noop */ }
+      let prevParsed: any = null;
+      try { prevParsed = JSON.parse(prev); isNone = !!prevParsed?.__bbDiagNone; } catch { /* noop */ }
       if (isNone) localStorage.removeItem('he_bb_plan_saved');
-      else localStorage.setItem('he_bb_plan_saved', prev);
+      else {
+        localStorage.setItem('he_bb_plan_saved', prev);
+        syncBbRuntimeFromPlan(prevParsed?.plan || prevParsed);
+      }
       localStorage.removeItem('he_bb_plan_saved_prev');
     } catch { /* noop */ }
     setHasInjectPrev(false);
@@ -1661,6 +1686,7 @@ export const BBDiagnosticsHub: React.FC = () => {
     try { localStorage.removeItem('he_bb_plan_saved_prev'); } catch { /* noop */ }
     try {
       localStorage.setItem('he_bb_plan_saved', JSON.stringify({ plan: snap.plan, date: new Date().toISOString() }));
+      syncBbRuntimeFromPlan(snap.plan);
     } catch {
       setToast('Не влезло в хранилище — очисти старые планы');
       scheduleToastClear(2500);
@@ -1712,9 +1738,9 @@ export const BBDiagnosticsHub: React.FC = () => {
           Выбери слабые зоны + упражнение → разбор 12 признаков + «как дать в мышцу» → изменение эффекта. Кнопка <b style={{ color: '#00e68a' }}>«Применить в ББ-авто»</b> отправит зоны + технику/темп/замену в конструктор (стимул + растянутая позиция + рисунок движения).
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 8, fontSize: 10 }}>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: Object.keys(measNum).length >= 3 ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)', border: '1px solid rgba(255,255,255,0.06)', color: Object.keys(measNum).length >= 3 ? '#22c55e' : '#f59e0b' }}>1.Замеры {Object.keys(measNum).length >= 3 ? '✓' : '→ Пропорции'}</span>
+          <span style={{ padding: '4px 8px', borderRadius: 999, background: enteredMeasures.length >= 3 ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)', border: '1px solid rgba(255,255,255,0.06)', color: enteredMeasures.length >= 3 ? '#22c55e' : '#f59e0b' }}>1.Замеры {enteredMeasures.length >= 3 ? '✓' : '→ Пропорции'}</span>
           <span style={{ padding: '4px 8px', borderRadius: 999, background: diarySessions.length >= 4 ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)', border: '1px solid rgba(255,255,255,0.06)', color: diarySessions.length >= 4 ? '#22c55e' : '#f59e0b' }}>2.Дневник/план {diarySessions.length >= 4 ? `✓ ${diarySessions.length}` : '→ введи тренировки'}</span>
-          <span style={{ padding: '4px 8px', borderRadius: 999, background: report.weakZonesGranular.length ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: report.weakZonesGranular.length ? '#22c55e' : '#fff' }}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.join(', ')}` : '— выбери зону'}</span>
+          <span style={{ padding: '4px 8px', borderRadius: 999, background: report.weakZonesGranular.length ? 'rgba(34,197,94,0.12)' : 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', color: report.weakZonesGranular.length ? '#22c55e' : 'var(--text, #fff)' }}>3.Коррекция {report.weakZonesGranular.length ? `→ ${report.weakZonesGranular.map(weakRu).join(', ')}` : '— выбери зону'}</span>
         </div>
         {toast && <div style={{ marginTop: 8, padding: '6px 10px', borderRadius: 8, background: 'rgba(34,197,94,0.12)', border: '1px solid rgba(34,197,94,0.2)', color: '#22c55e', fontSize: 11 }}>{toast}</div>}
       </div>
@@ -1884,8 +1910,8 @@ export const BBDiagnosticsHub: React.FC = () => {
       </div>
 
       <div style={{ ...CARD, padding: 10, margin: 0, background: 'rgba(0,230,138,0.08)', border: '1px solid rgba(0,230,138,0.16)' }} data-bb="footer">
-        <div style={{ fontSize: 11, color: '#fff', marginBottom: 6 }}>Выбрано: {weakListRu(report.weakZonesGranular) || '— баланс'} · оценка {noDataAtAll ? '—' : score} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'} {report.score.floors.join(' · ')}</div>
-        <div style={{ fontSize: 11, color: '#fff', marginBottom: 6 }}>{report.findings.slice(0, 3).join(' · ') || '—'}</div>
+        <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginBottom: 6 }}>Выбрано: {weakListRu(report.weakZonesGranular) || '— баланс'} · оценка {noDataAtAll ? '—' : score} · пров. {report.score.verification > 0 ? `${Math.round(report.score.verification * 100)}%` : '—'} {report.score.floors.join(' · ')}</div>
+        <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginBottom: 6 }}>{report.findings.slice(0, 3).join(' · ') || '—'}</div>
         {/* BB-D-39: тренд балла к предыдущему замеру (честно: без второго замера — «мало данных»). */}
         <div data-bb="diag-history" style={{ fontSize: 10, color: diagTrend.delta == null ? '#9ca3af' : diagTrend.delta > 0 ? '#22c55e' : diagTrend.delta < 0 ? '#f87171' : '#9ca3af', lineHeight: 1.5, marginBottom: 6 }}>
           {diagTrend.text}
@@ -1902,12 +1928,12 @@ export const BBDiagnosticsHub: React.FC = () => {
         {specBlock && (
           <div style={{ marginBottom: 6, padding: '8px 10px', borderRadius: 10, background: 'rgba(168,85,247,0.06)', border: '1px solid rgba(168,85,247,0.16)', fontSize: 11, lineHeight: 1.5 }} data-bb="spec-block">
             <div style={{ display: 'flex', gap: 6, alignItems: 'center', marginBottom: 4, flexWrap: 'wrap' }}>
-              <b style={{ color: '#fff' }}>Спец-блок {specBlock.lengthWeeks} нед: {report.weakZonesGranular.map(weakRu).join(', ')}</b>
-              <span style={{ marginLeft: 'auto', minWidth: 120, flex: '0 1 140px' }}><BbNum label="Длина блока, нед (4–6)" value={state.specWeeks} onChange={(v) => setState(s => ({ ...s, specWeeks: v }))} placeholder="6" step={1} /></span>
-              <button onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: '#fff', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
+              <b style={{ color: 'var(--text, #fff)' }}>Спец-блок {specBlock.lengthWeeks} нед: {report.weakZonesGranular.map(weakRu).join(', ')}</b>
+              <span style={{ marginLeft: 'auto', minWidth: 150, flex: '0 1 170px' }}><BbNum label="Длина блока, нед (4–6)" value={state.specWeeks} onChange={(v) => setState(s => ({ ...s, specWeeks: v }))} placeholder="6" step={1} /></span>
+              <button onClick={() => setState(s => ({ ...s, showSpecBlock: !s.showSpecBlock }))} data-bb="spec-toggle" style={{ minHeight: 44, padding: '8px 12px', borderRadius: 10, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.1)', color: 'var(--text, #fff)', fontSize: 12, fontWeight: 700, cursor: 'pointer' }}>{state.showSpecBlock ? 'Скрыть' : 'Недели'}</button>
             </div>
-            <div style={{ color: '#fff' }}>{specBlock.rationale.join(' · ')}</div>
-            {state.showSpecBlock && <div style={{ marginTop: 4, color: '#fff' }}>{specBlock.weeks.slice(0, 8).map((w) => `Н${w.week}: ${Object.entries(w.targetSets).map(([k, v]) => `${MUSCLE_LABEL_RU[k] || k} ${v}`).join(', ')} ×${Object.entries(w.frequency).map(([, f]) => `${f}`).join('/')}/нед`).join(' · ')}</div>}
+            <div style={{ color: 'var(--text, #fff)' }}>{specBlock.rationale.join(' · ')}</div>
+            {state.showSpecBlock && <div style={{ marginTop: 4, color: 'var(--text, #fff)' }}>{specBlock.weeks.slice(0, 8).map((w) => `Н${w.week}: ${Object.entries(w.targetSets).map(([k, v]) => `${MUSCLE_LABEL_RU[k] || k} ${v}`).join(', ')} ×${Object.entries(w.frequency).map(([, f]) => `${f}`).join('/')}/нед`).join(' · ')}</div>}
           </div>
         )}
         {/* ROUND-10: превью моста — что реально уедет в конструктор (паритет с ТА/стронг/арм) */}
@@ -1929,22 +1955,22 @@ export const BBDiagnosticsHub: React.FC = () => {
               }).filter((x): x is string => !!x);
               if (names.length) lines.push(`Упражнения (⭐ первым): ${names.slice(0, 6).join(', ')}`);
               const det = Array.isArray(correctiveDetailForExport) ? correctiveDetailForExport.slice(0, 3) : [];
-              if (det.length) lines.push(`Коррекции: ${det.map((d) => `${String((d as { zone?: unknown }).zone ?? '')}: ${String((d as { protocol?: unknown }).protocol ?? '')}`).join(' · ')}`);
+              if (det.length) lines.push(`Коррекции: ${det.map((d) => `${weakRu(String((d as { zone?: unknown }).zone ?? ''))}: ${String((d as { protocol?: unknown }).protocol ?? '')}`).join(' · ')}`);
               if (corrBlockLines) lines.push(`Блок: ${corrBlockLines.block.summary}`);
-              if (specBlock) lines.push(`Спец-блок: ${specBlock.lengthWeeks} нед, доноры ${specBlock.donors.join(', ') || '—'}`);
+              if (specBlock) lines.push(`Спец-блок: ${specBlock.lengthWeeks} нед, доноры ${specBlock.donors.map(weakRu).join(', ') || '—'}`);
               if (lrDirection?.length) lines.push(`Перекос: ${lrDirection.map((d) => String(d.text)).join(' · ')}`);
-              if (!lines.length) return <div style={{ color: '#fff' }} data-bb="bridge-empty">Нечего отправлять — нет слабых зон/причин (баланс).</div>;
-              return <div style={{ color: '#fff' }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
+              if (!lines.length) return <div style={{ color: 'var(--text, #fff)' }} data-bb="bridge-empty">Нечего отправлять — нет слабых зон/причин (баланс).</div>;
+              return <div style={{ color: 'var(--text, #fff)' }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>;
             } catch { return null; }
           })()}
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }} data-bb="export-row">
           <button onClick={applyToConstructor} data-bb="apply-bottom" style={{ flex: '2 1 200px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'linear-gradient(135deg,#00e68a,#00c853)', color: '#06281c', border: 'none', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>→ Применить в ББ-авто ({report.weakZonesGranular.map(weakRu).join(', ') || 'баланс'})</button>
-          <button onClick={handleExport} data-bb="export-html" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>⤓ HTML</button>
-          <button onClick={handleExportPrint} data-bb="export-print" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🖨 Печать</button>
-          <button onClick={handleExportCsv} data-bb="export-csv" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: '#fff', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📊 Таблица</button>
+          <button onClick={handleExport} data-bb="export-html" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>⤓ HTML</button>
+          <button onClick={handleExportPrint} data-bb="export-print" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>🖨 Печать</button>
+          <button onClick={handleExportCsv} data-bb="export-csv" style={{ flex: '1 1 120px', minHeight: 52, padding: '12px 14px', borderRadius: 12, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.12)', color: 'var(--text, #fff)', fontSize: 13, fontWeight: 800, cursor: 'pointer' }}>📊 Таблица</button>
         </div>
-        <div style={{ fontSize: 11, color: '#fff', marginTop: 6 }}>Объём: <b>📐 Объём-хаб</b> · Нагрузка: <b>⚡ Интеллект</b> · Суставы: <b>🦴 Суставы и ортопедия</b> · Сила: <b>🏋️ Анализ силы</b> — без дублей, только чтение.</div>
+        <div style={{ fontSize: 11, color: 'var(--text, #fff)', marginTop: 6 }}>Объём: <b>📐 Объём-хаб</b> · Нагрузка: <b>⚡ Интеллект</b> · Суставы: <b>🦴 Суставы и ортопедия</b> · Сила: <b>🏋️ Анализ силы</b> — без дублей, только чтение.</div>
       </div>
     </div>
   );

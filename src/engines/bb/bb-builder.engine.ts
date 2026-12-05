@@ -42,7 +42,7 @@ import {
 } from './bb-exercise-rotation.engine';
 import { S_MRV_FACTOR } from '../rir-table';
 import type { PEDAdaptation, CourseIntensity } from './bb-ped-adaptation.engine';
-import { adaptForPEDs, computeAASEquivDose, assessFemalePedSafety } from './bb-ped-adaptation.engine';
+import { adaptForPEDs, computeAASEquivDose, parseDose, assessFemalePedSafety } from './bb-ped-adaptation.engine';
 import { volumeRegimeOf, type VolumeRegime } from './bb-ped-profile';
 import type { Injury } from '../manual-plan-builder';
 import {
@@ -2636,14 +2636,16 @@ function buildExercisePoolUncached(muscle: string, role: string, opts: BuildExer
   });
   // ━━━ joint-guard: не ломает тяж/памп, только штрафует axial/high-stress в пуле ━━━
   // Гард работает на уровне отбора, а не характера дня (тяж остаётся тяж, но с машиной).
-  const _jgHasGH = !!opts.pedDoses && Number((opts.pedDoses as any)['GH']) > 0;
-  const _jgHasAAS = !!opts.pedDoses && Number((opts.pedDoses as any)['AAS']) > 0;
+  const _jgRawGH = parseDose((opts.pedDoses as any)?.['GH'] ?? (opts.pedDoses as any)?.['HGH'] ?? (opts.pedDoses as any)?.['gh']);
+  const _jgEqAAS = opts.pedDoses ? computeAASEquivDose(opts.pedDoses as any) : 0;
+  const _jgHasGH = _jgRawGH > 0;
+  const _jgHasAAS = _jgEqAAS > 0;
   const _jgInput = {
     hasGH: _jgHasGH,
-    ghDose: Number((opts.pedDoses as any)?.['GH'] || 0),
+    ghDose: _jgRawGH,
     hasAAS: _jgHasAAS,
-    aasDose: Number((opts.pedDoses as any)?.['AAS'] || 0),
-    hasInsulin: !!opts.pedDoses && Number((opts.pedDoses as any)['insulin']) > 0,
+    aasDose: _jgEqAAS,
+    hasInsulin: !!opts.pedDoses && parseDose((opts.pedDoses as any)['insulin'] ?? (opts.pedDoses as any)['INS']) > 0,
     labMrvMultiplier: opts.labMrvMultiplier as any,
     peds: (opts as any).peds,
     pedDoses: opts.pedDoses as any,
@@ -4958,6 +4960,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       .filter((k) => (doses as any)[k] !== undefined && doseVal((doses as any)[k]) > 0)
       .map((k) => PED_KEY_ALIAS[k])
       .filter((v, i, a) => a.indexOf(v) === i);
+    if (!active.includes('AAS') && computeAASEquivDose(doses as any) > 0) active.unshift('AAS');
     if (active.length > 0) {
       try {
         const baseMrv: Record<string, number> = {};
@@ -5006,13 +5009,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   const isOffPhase = input.pedPhase === 'off' || input.onCourse === false;
   const isCruisePhase = input.pedPhase === 'cruise';
   const suppressPed = isPctPhase || isOffPhase;
-  // DC-лайт гейт (Dante — только AAS heavy + advanced/enhanced, не на ПКТ/off): доза суммарно
+  // DC-лайт гейт (Dante — только AAS heavy + advanced/enhanced, не на ПКТ/off/cruise): доза суммарно
   // через T-eq агрегат (ключи tren/deca без 'AAS' тоже считаются).
-  const dcDoseAAS = suppressPed ? 0 : computeAASEquivDose(input.pedDoses);
-  const dcGatePass = !suppressPed && !!input.dcMode && (level === 'advanced' || level === 'enhanced') && dcDoseAAS >= 750;
+  const suppressPedForDc = suppressPed || isCruisePhase;
+  const dcDoseAAS = suppressPedForDc ? 0 : computeAASEquivDose(input.pedDoses);
+  const dcGatePass = !suppressPedForDc && !!input.dcMode && (level === 'advanced' || level === 'enhanced') && dcDoseAAS >= 750;
   const dcGateNote =
     input.dcMode && !dcGatePass
-      ? `💀 DC-лайт выкл: нужен AAS ≥750 + advanced/enhanced (сейчас: AAS ${dcDoseAAS}мг, уровень ${level}).`
+      ? `💀 DC-лайт выкл: ${isCruisePhase || isPctPhase ? `на фазе ${isPctPhase ? 'ПКТ' : 'Круиз'} отказные протоколы отключены` : `нужен AAS ≥750 + advanced/enhanced (сейчас: AAS ${dcDoseAAS}мг, уровень ${level})`}.`
       : null;
   const sessions = sessionsOf(pattern);
   const injuries = input.injuries || [];
@@ -6895,8 +6899,19 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       const finalCap = highVolumeEnhanced
         ? Math.max(10, Math.min(16, sessMuscleCount + 7))
         : Math.max(6, Math.min(10, sessMuscleCount + 2));
-      if (s.exercises.length > finalCap) {
-        s.exercises.length = finalCap;
+      const workingInS = s.exercises.filter((e: any) => !e.warmupActivator);
+      if (workingInS.length > finalCap) {
+        let keptW = 0;
+        const capped = s.exercises.filter((e: any) => {
+          if (e.warmupActivator) return true;
+          if (keptW < finalCap) {
+            keptW += 1;
+            return true;
+          }
+          return false;
+        });
+        s.exercises.length = 0;
+        s.exercises.push(...capped);
       }
       // P0-1: финальная гарантия arms — ПОСЛЕ всех обрезок (exCap, finalCap, dedup).
       // Если biceps/triceps были отрезаны — добавляем принудительно 1 упражнение на каждое.
@@ -7544,6 +7559,10 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
         equipment: eqList,
         maxExercisesPerSession: sessLimits.maxExercises,
         maxWorkingSetsPerSession: sessLimits.maxWorkingSets,
+        excludedExercises: exclIds,
+        mobilityRestrictions: effMobilityRestrictions,
+        avoidAxialLoad: avAxial,
+        bodyweightCapability: input.bodyweightCapability,
       },
     );
     for (const report of tradeoffReports) {
@@ -8090,6 +8109,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   // Слабые группы: +1 упражнение (3-4 сета) на отстающий вид, БЕЗ учёта капа (optional ⚡).
   // Добавляется ПОСЛЕ финализации, чтобы финализатор не срезал его.
   // Это НЕ специализация (забирает кап у других) — лишь смещение баланса паттернов.
+  const gradedWeakSet = new Set(gradedInjuries.map((inj) => collapseKey(inj.muscle)));
   if (weakPoints.length > 0) {
     for (const week of finalized.weeks) {
       const wAnyWk: any = week;
@@ -8100,7 +8120,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
         const usedNames = new Set(sess.exercises.map((e) => e.exerciseName || e.name || ''));
         for (const wp of weakPoints) {
           const cw = collapseKey(wp);
-          if (wExclWeak.has(cw) || permanentlyExcludedMuscles.has(cw)) continue;
+          if (wExclWeak.has(cw) || permanentlyExcludedMuscles.has(cw) || gradedWeakSet.has(cw)) continue;
           if (!sessMuscles.has(cw)) continue;
           // BUG-FIX (audit 2026-08): optional-упражнение ДРУГОЙ мышцы (PPL-финишеры
           // дельт) не должно блокировать weak-optional этой мышцы. Проверяем
@@ -8383,6 +8403,10 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     bodyweightCapability: input.bodyweightCapability,
     excludedMuscles: [...permanentlyExcludedMuscles],
     gradedMuscles: [...new Set(gradedInjuries.map((inj) => inj.muscle))],
+    gradedInjuries,
+    workMax,
+    allowStrengthLifts: input.allowStrengthLifts,
+    specializationSchedule: specSchedule.active ? specSchedule : undefined,
   } as any;
   (lateMinOptions as any).late = true;
   ensureBodybuildingMinimums(finalized, lateMinOptions);
@@ -8399,7 +8423,6 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     for (const s of w.sessions || []) {
       const removed = new Set<string>();
       s.exercises = (s.exercises || []).filter((ex: any) => {
-        if ((ex as any).warmupActivator) return true;
         if (wExcl.has(String(ex.muscle || '').toLowerCase()) || wExcl.has(collapseKey(ex.muscle))) {
           removed.add(ex.name);
           return false;
@@ -8437,21 +8460,24 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   // Правило прогрессии обязано быть у каждого — иначе bb-visual/прогрессия
   // падают на новом движении без правила.
   assignProgressionRules(finalized, lateMinOptions);
-  // Поздние pass'ы (схемы/методики/финализатор) могли перезаписать веса
-  // одинаковым значением после autoReg. Восстанавливаем контракт «множитель
-  // только для топ-сета»: если топ и второй сет равны — сдвигаем топ.
+  // `topSetPctMultiplier` уже применён в applyPostPhaseProcessing (для straight-сетов ко всем сетам,
+  // для пирамид к [0]). Если поздние проходы переписали веса одинаковым значением — применяем
+  // повторно ТОЛЬКО если вес топ-сета ещё не был сдвинут этим проходом.
   if (effAutoReg && Number.isFinite(effAutoReg.topSetPctMultiplier) && effAutoReg.topSetPctMultiplier !== 1) {
+    const preScaleTag = '__autoRegTopScaled';
     for (const w of finalized.weeks as any[]) {
       if (w.deload === true || w.phase === 'deload' || w.taper === true || w.taperApplied === true) continue;
       for (const s of w.sessions || [])
         for (const e of s.exercises || []) {
-          if (e.warmupActivator) continue;
+          if (e.warmupActivator || e[preScaleTag]) continue;
           const ws = Array.isArray(e.workSets) ? e.workSets : [];
           if (ws.length >= 2 && ws[0] && ws[1] && ws[0].weight > 0) {
             if (ws[0].weight === ws[1].weight) {
               ws[0].weight = Math.round(ws[0].weight * effAutoReg.topSetPctMultiplier * 10) / 10;
+              e[preScaleTag] = true;
             } else if (effAutoReg.topSetPctMultiplier < 1 && ws[0].weight > ws[1].weight) {
               ws[0].weight = Math.max(2.5, Math.round(ws[1].weight * effAutoReg.topSetPctMultiplier * 10) / 10);
+              e[preScaleTag] = true;
             }
           }
         }
@@ -8554,14 +8580,17 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   }
   // Фаза 3: позднее закрепление методологий (после arm-guarantee, auto-MEV-feeder и finalizeBBPlan),
   // чтобы добавленные подсобные упражнения не нарушали лимиты HIT / SMH / Myo-rep.
-  applyLateMethodologyEnforcement(finalized, effMethodology);
+  applyLateMethodologyEnforcement(finalized, effMethodology, input.tempoProfile);
   // P1-1: финальное округление весов по доступным блинам ПОСЛЕ всех весовых проходов
   // (rehab/схемы/BFR/pre_exhaust/DUP); гриф 20 кг применяется только к штанговым упражнениям.
   if (input.availablePlates && input.availablePlates.length > 0) {
     applyPlateRoundingToPlan(finalized, input.availablePlates, 20);
   }
   // Фаза 3: жёсткий бюджет времени сессии (суперсеты + сжатие подсобки и запасного отдыха).
-  enforceMaxSessionMinutes(finalized, input.maxSessionMinutes, effMethodology);
+  if (enforceMaxSessionMinutes(finalized, input.maxSessionMinutes, effMethodology)) {
+    pushSchemeTrimNotes(finalized);
+    reconcileVolumeTargets(finalized, { maxWorkingSets: sessLimits.maxWorkingSets });
+  }
   // M/L/K: финальный снимок ФАКТА — одной точкой (bb-plan-snapshot.engine).
   // `finalizeBBPlan` снимает weeklyVolume/validation/balanceReport/report в конце
   // СВОЕГО прохода, но билдер после финализатора ещё меняет план: rehab-возврат,
@@ -8895,7 +8924,11 @@ export function applyMacrocycleToBBPlan(plan: BBPlan, macro: Macrocycle | BBMacr
  * ПОСЛЕ всех гарантирующих/добавляющих проходов (`arm-guarantee`, `auto-MEV-feeder`, `finalizeBBPlan`).
  * Единый источник для `buildBBPlan`, `programToBBPlan` и `convertCycleToBBPlan`.
  */
-export function applyLateMethodologyEnforcement(plan: BBPlan, effMethodology?: SessionMethodology | string): boolean {
+export function applyLateMethodologyEnforcement(
+  plan: BBPlan,
+  effMethodology?: SessionMethodology | string,
+  tempoProfile?: string,
+): boolean {
   if (
     effMethodology !== 'hit_heavy_duty' &&
     effMethodology !== 'smh_lengthened' &&
@@ -8905,11 +8938,26 @@ export function applyLateMethodologyEnforcement(plan: BBPlan, effMethodology?: S
   }
   let methAdjusted = false;
   for (const w of plan.weeks || []) {
-    if ((w as any).deload || (w as any).phase === 'deload') continue;
+    const wAny: any = w;
+    if (wAny.deload || wAny.phase === 'deload') continue;
+    const isHitProtectedWeek =
+      wAny.isDeloadLike ||
+      wAny.taper ||
+      wAny.taperApplied ||
+      wAny.cruiseWeek ||
+      wAny.peakWeek ||
+      wAny.contestPhase;
+    if (effMethodology === 'hit_heavy_duty' && isHitProtectedWeek) continue;
     for (const s of w.sessions || []) {
       for (const ex of s.exercises || []) {
         if ((ex as any).warmupActivator) continue;
+        const cmt = String(ex.comment || '');
+        const safetyProtected =
+          (ex as any).rehabProtected === true ||
+          (ex as any).painRelief === true ||
+          /(?:^|[^а-яё])(?:реабилитац|рехаб|болевой|болезненн|боль(?![шн])|пкт|круиз|dup.*лёгк|щадящ)/i.test(cmt);
         if (effMethodology === 'hit_heavy_duty') {
+          if (safetyProtected) continue;
           const targetSets = Math.min(2, Math.max(1, ex.sets || 2));
           if (ex.sets !== targetSets) {
             ex.sets = targetSets;
@@ -8937,14 +8985,18 @@ export function applyLateMethodologyEnforcement(plan: BBPlan, effMethodology?: S
               : 'HIT Heavy Duty (1–2 отказных подхода)';
           }
         } else if (effMethodology === 'smh_lengthened') {
-          if (ex.tempoSpec !== '3-1-1-0') {
-            ex.tempoSpec = '3-1-1-0';
-            methAdjusted = true;
-          }
-          for (const ws of ex.workSets || []) {
-            if ((ws as any).tempo !== '3-1-1-0') {
-              (ws as any).tempo = '3-1-1-0';
+          const hasExplicitTempoProfile = !!tempoProfile && tempoProfile !== 'auto';
+          const isNegativeTempo = ex.tempoSpec === '4-2-1-0' || (ex as any).negativeTempo === true;
+          if (!hasExplicitTempoProfile && !isNegativeTempo && !safetyProtected && !wAny.isDeloadLike) {
+            if (ex.tempoSpec !== '3-1-1-0') {
+              ex.tempoSpec = '3-1-1-0';
               methAdjusted = true;
+            }
+            for (const ws of ex.workSets || []) {
+              if ((ws as any).tempo !== '3-1-1-0') {
+                (ws as any).tempo = '3-1-1-0';
+                methAdjusted = true;
+              }
             }
           }
           if (!(ex.comment || '').includes('SMH')) {

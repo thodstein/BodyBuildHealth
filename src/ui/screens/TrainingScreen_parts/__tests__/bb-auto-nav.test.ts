@@ -135,7 +135,8 @@ describe('clampBbWeek', () => {
 describe('source-guard: BbAutoConstructor', () => {
   it('позиция (шаг + неделя) сохраняется и восстанавливается', () => {
     expect(SRC).toContain("from './bb-auto-nav'");
-    expect(SRC).toContain('step, bbWeekSel,');
+    // Поля позиции лежат в JSON-снимке рядом; Prettier разбивает объект на строки.
+    expect(SRC).toMatch(/step,\s*bbWeekSel,/);
     expect(SRC).toContain('persistedStep = state.step');
     expect(SRC).toContain('persistedWeek = state.bbWeekSel');
     expect(SRC).toContain('resolveBbAutoOpenStep(persistedStep');
@@ -227,8 +228,8 @@ describe('P2: смена шага скроллит реальный скролл
     const body = TRAINING_UI.slice(at, TRAINING_UI.indexOf('\n}', at));
     expect(body).toContain("nav?.closest('.tp-cbody')");
     // Фолбэк на старый контейнер остаётся только как страховка.
-    expect(body).toContain(".screen.training-screen");
+    expect(body).toContain('.screen.training-screen');
     // Скроллер ищем ПОСЛЕ навигации (нужен её предок), а не из документа целиком.
-    expect(body.indexOf("data-planner-step-nav")).toBeLessThan(body.indexOf("closest('.tp-cbody')"));
+    expect(body.indexOf('data-planner-step-nav')).toBeLessThan(body.indexOf("closest('.tp-cbody')"));
   });
 });

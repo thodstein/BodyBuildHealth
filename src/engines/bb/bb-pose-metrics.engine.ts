@@ -201,16 +201,23 @@ interface FrameFront {
 }
 
 function armsOverMidfootOk(lm: BbPoseLandmark[], s: Side): boolean | null {
-  const footL = lm[BB_POSE_LM.heelL] || lm[BB_POSE_LM.ankleL];
-  const footR = lm[BB_POSE_LM.heelR] || lm[BB_POSE_LM.ankleR];
-  if (!footL || !footR) return null;
-  const toeL = lm[BB_POSE_LM.toeL] || footL;
-  const toeR = lm[BB_POSE_LM.toeR] || footR;
+  // Руки над стопой: середина кистей (если видны обе и >= visMin) против середины стоп.
+  const footL = lm[BB_POSE_LM.heelL] && vis(lm[BB_POSE_LM.heelL]) >= BB_POSE_THRESHOLDS.visMin
+    ? lm[BB_POSE_LM.heelL]
+    : lm[BB_POSE_LM.ankleL];
+  const footR = lm[BB_POSE_LM.heelR] && vis(lm[BB_POSE_LM.heelR]) >= BB_POSE_THRESHOLDS.visMin
+    ? lm[BB_POSE_LM.heelR]
+    : lm[BB_POSE_LM.ankleR];
+  if (!footL || !footR || vis(footL) < BB_POSE_THRESHOLDS.visMin || vis(footR) < BB_POSE_THRESHOLDS.visMin) return null;
+  const toeL = lm[BB_POSE_LM.toeL] && vis(lm[BB_POSE_LM.toeL]) >= BB_POSE_THRESHOLDS.visMin ? lm[BB_POSE_LM.toeL] : footL;
+  const toeR = lm[BB_POSE_LM.toeR] && vis(lm[BB_POSE_LM.toeR]) >= BB_POSE_THRESHOLDS.visMin ? lm[BB_POSE_LM.toeR] : footR;
   const midFoot = mid(mid(toeL, footL), mid(toeR, footR));
-  // Руки над стопой: середина кистей (если видны обе) против середины стоп.
-  const wl = lm[BB_POSE_LM.wristL];
-  const wr = lm[BB_POSE_LM.wristR];
+  const wlRaw = lm[BB_POSE_LM.wristL];
+  const wrRaw = lm[BB_POSE_LM.wristR];
+  const wl = wlRaw && vis(wlRaw) >= BB_POSE_THRESHOLDS.visMin ? wlRaw : null;
+  const wr = wrRaw && vis(wrRaw) >= BB_POSE_THRESHOLDS.visMin ? wrRaw : null;
   const midWrist = wl && wr ? mid(wl, wr) : s.wrist;
+  if (!midWrist || vis(midWrist as any) < BB_POSE_THRESHOLDS.visMin) return null;
   const torso = dist(s.shoulder, s.hip);
   const tol = BB_POSE_THRESHOLDS.armsOverMidfootTol * torso;
   if (!Number.isFinite(tol) || tol <= 0) return null;
@@ -226,8 +233,10 @@ function frameSideMetrics(lm: BbPoseLandmark[]): FrameSide | null {
   if (!Number.isFinite(kneeDeg)) return null;
   // Наклон корпуса: линия «середина плеч → таз» к вертикали (плечи одной стороны
   // в профиле почти совпадают; если видны оба — берём середину, это устойчивее).
-  const sl = lm[BB_POSE_LM.shoulderL];
-  const sr = lm[BB_POSE_LM.shoulderR];
+  const slRaw = lm[BB_POSE_LM.shoulderL];
+  const srRaw = lm[BB_POSE_LM.shoulderR];
+  const sl = slRaw && vis(slRaw) >= BB_POSE_THRESHOLDS.visMin ? slRaw : null;
+  const sr = srRaw && vis(srRaw) >= BB_POSE_THRESHOLDS.visMin ? srRaw : null;
   const shoulderPlumb = sl && sr ? mid(sl, sr) : pick.shoulder;
   const trunkDeg = bbTiltFromVerticalDeg(shoulderPlumb, pick.hip);
   let heelRisePct: number | null = null;

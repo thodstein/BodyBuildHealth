@@ -414,7 +414,7 @@ export const PeakingPanel: React.FC<{ defaultKind?: 'pl' | 'bb' }> = ({ defaultK
     const saveBbConfig = () => {
       if (!bbValidation.ok) return;
       const finalCfg = { ...bbCfg, ...bbValidation.forced };
-      const plan = saveContestPrepEverywhere(finalCfg, { source: 'planner' });
+      const plan = saveContestPrepEverywhere(finalCfg, { source: 'planner', taperWeeks: finalCfg.weeksOut });
       const toast = (window as any).showToast;
       if (!plan) {
         if (typeof toast === 'function') toast('⛔ Не удалось собрать тапер ББ: проверьте конфиг', 'error');

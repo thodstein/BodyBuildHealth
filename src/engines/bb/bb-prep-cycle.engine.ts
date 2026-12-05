@@ -298,7 +298,7 @@ export function buildPrepCycle(raw: PrepCycleConfig, opts: PrepCycleBuildOpts = 
   }
   const schedule = buildSpecializationSchedule(undefined, undefined, true, totalWeeks, specBlocks);
 
-  const prepStartIso = prepStartDateRaw(cfg.showDate, prepWeeks + taperWeeks);
+  const prepStartIso = prepStartDateRaw(cfg.showDate, prepWeeks + taperWeeks, 6);
 
   const input: BBBuilderInput = {
     patternId,
@@ -940,12 +940,13 @@ export function applyPrepVolumeCascade(
         .map((e: any) => {
         const baseSets = (e as any)._baseSets ?? e.sets ?? 0;
         const newSets = Math.max(2, Math.round(baseSets * mult));
+        const scalarRir = clamp(rir[0], 1, 4);
         const source = e.workSets || [];
-        const workSets = source.slice(0, newSets).map((ws: any) => ({ ...ws, rir }));
+        const workSets = source.slice(0, newSets).map((ws: any) => ({ ...ws, rir: scalarRir }));
         return {
           ...e,
           sets: newSets,
-          rir: clamp(rir[0], 1, 4),
+          rir: scalarRir,
           workSets: newSets >= workSets.length ? workSets : workSets.slice(0, newSets),
           comment: `${e.comment || ''} 📉 Подготовка: объём ×${Math.round(mult * 100)}% (фаза), RIR ${rir[0]}-${rir[1]}, вес сохраняется.`,
         };
@@ -1107,7 +1108,13 @@ export function applyPrepTaperSparing(plan: BBPlanWithPrep, cfg: PrepCycleConfig
         if (accentCanonical.has(m)) mult = 1.1;      // спец-мышца щадится (без возврата к базе)
         else if (minimalCanonical.has(m)) mult = 0.8; // минимальная — режется сильнее
         const newSets = mult === 1.0 ? e.sets : Math.max(2, Math.round(e.sets * mult));
-        return { ...e, sets: newSets, workSets: (e.workSets || []).slice(0, newSets), comment: `${e.comment || ''} ${accentCanonical.has(m) ? '⭐ Спец-тапер: объём щадится.' : minimalCanonical.has(m) ? '⬇ Минимальная: тапер сильнее.' : ''}` };
+        const srcWs = Array.isArray(e.workSets) ? e.workSets : [];
+        let nextWs = srcWs.slice(0, newSets);
+        if (nextWs.length > 0 && nextWs.length < newSets) {
+          const tpl = { ...nextWs[nextWs.length - 1] };
+          while (nextWs.length < newSets) nextWs.push({ ...tpl });
+        }
+        return { ...e, sets: newSets, workSets: nextWs, comment: `${e.comment || ''} ${accentCanonical.has(m) ? '⭐ Спец-тапер: объём щадится.' : minimalCanonical.has(m) ? '⬇ Минимальная: тапер сильнее.' : ''}` };
       }),
     }));
     return { ...wk, sessions, prepProtocol: `${wk.prepProtocol || ''} 📉 Тапер: без новых упражнений, интенсивность сохраняется, RIR 2-4.` };
@@ -1207,9 +1214,9 @@ function scaleWeekToTarget(week: any, target: number): any {
 }
 
 /** Дата старта подготовки (ISO) от showDate минус N недель. */
-function prepStartDateRaw(showDate: string, weeksBack: number): string {
+function prepStartDateRaw(showDate: string, weeksBack: number, extraDaysBack = 0): string {
   const [y, m, d] = showDate.split('-').map(Number);
-  const dt = new Date(y, m - 1, d - 7 * weeksBack);
+  const dt = new Date(y, m - 1, d - 7 * weeksBack - extraDaysBack);
   return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
 }
 
@@ -1373,8 +1380,8 @@ export function buildPrepSeason(cfg: PrepSeasonConfig, opts: PrepCycleBuildOpts 
     .sort((a, b) => (a.date! < b.date! ? -1 : a.date! > b.date! ? 1 : 0));
   if (comps.length === 0) throw new Error('Сезон: укажите хотя бы одно соревнование с датой.');
 
-  const userWeeks = clamp(Math.round(cfg.prepWeeksPerComp ?? 12), 4, 26);
   const taperWeeks = clamp(Math.round(cfg.taperWeeks ?? 3), 1, 4);
+  const userWeeks = clamp(Math.round(cfg.prepWeeksPerComp ?? 12), 4, Math.max(4, 26 - taperWeeks - 1));
   const warnings: string[] = [];
   const cycles: PrepCycleResult[] = [];
   const summary: PrepSeasonResult['summary'] = [];
@@ -1454,6 +1461,7 @@ export function buildPrepSeason(cfg: PrepSeasonConfig, opts: PrepCycleBuildOpts 
       prepCount: cfg.prepCount,
       prepVolumeMult: cfg.prepVolumeMult,
       prepVolumeStrategy: cfg.prepVolumeStrategy,
+      prepDeloadEvery: cfg.prepDeloadEvery,
       currentCalories: cfg.currentCalories,
       carbLoadStrategy: cfg.carbLoadStrategy,
       waterStrategy: cfg.waterStrategy,

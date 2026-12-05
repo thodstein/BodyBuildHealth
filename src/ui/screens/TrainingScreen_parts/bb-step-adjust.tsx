@@ -24,7 +24,7 @@ import { FFChart } from '../SRCBBScreen_parts/ProMetricsPanel';
 import { PopupSelect, ExpandableCard } from '../SRCBBScreen_parts/TrainingPopups';
 import { BTN, BTN_GHOST, IN, SMALL, H } from './training-ui';
 import { PHASE_COLORS } from './PlanOutput';
-import { CollapsibleCard, phaseForWeek, exerciseComment, backSubgroupLabel, armHeadLabel, bbExerciseIdentity, InlineNumInput, computeBulkWeekEdits, propagateEditAcrossWeeks, type BBPhase, type Step, type BBInlineEdit } from './bb-auto-constructor-shared';
+import { CollapsibleCard, phaseForWeek, exerciseComment, backSubgroupLabel, armHeadLabel, bbExerciseIdentity, InlineNumInput, InlineTempoInput, computeBulkWeekEdits, propagateEditAcrossWeeks, type BBPhase, type Step, type BBInlineEdit } from './bb-auto-constructor-shared';
 import { exerciseFeatureBadges, planSetsBreakdown, canonTechniqueId } from './bb-technique-display';
 import { muscleLabel } from './bb-labels';
 import type { SavedBBPlan } from './bb-plans-store';
@@ -137,7 +137,8 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
   }, [appliedPlan, startDateInput]);
   if (!builtPlan || !metrics) return null;
   const W = builtPlan.weeks;
-  const wk = W[Math.min(bbWeekSel, W.length) - 1] || W[0];
+  const safeWeekSel = Math.max(1, Math.min(bbWeekSel, Math.max(1, W.length)));
+  const wk = W[safeWeekSel - 1] || W[0];
   const currentPhase = ((wk as any).phase || ((wk as any).deload ? 'deload' : 'accumulation')) as BBPhase;
   return (
     <div>
@@ -193,7 +194,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                 <thead><tr style={{ position: 'static', top: 0, background: 'var(--surface-strong, #18181b)' }}>
                   <th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Нед</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Фаза</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>День</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Упражнение</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Мышца</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Сеты</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Повт</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>Вес</th><th style={{ border: '1px solid rgba(255,255,255,0.1)', padding: '3px 6px' }}>RIR</th></tr></thead>
                 <tbody>{mesoTable.map((r, ri) => r.exercises.map((ex, xi) => (
-                  <tr key={`${ri}-${xi}`}><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', color: BB_PHASE_COLOR[r.phase] || 'var(--text, #fff)' }}>{r.week}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{BB_PHASE_LABEL_RU[r.phase] || r.phase}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{r.day}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{ex.name}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{ex.muscle}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.sets}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.reps}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.weight}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.rir}</td></tr>
+                  <tr key={`${ri}-${xi}`}><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', color: BB_PHASE_COLOR[r.phase] || 'var(--text, #fff)' }}>{r.week}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{BB_PHASE_LABEL_RU[r.phase] || r.phase}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{r.day}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{ex.name}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px' }}>{muscleLabel(ex.muscle) || ex.muscle}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.sets}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.reps}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.weight}</td><td style={{ border: '1px solid rgba(255,255,255,0.05)', padding: '2px 6px', textAlign: 'center' }}>{ex.rir}</td></tr>
                 )))}</tbody>
               </table>
             </div>
@@ -218,7 +219,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                 {fact.weeks.map(w => {
                   const b = bbAdherenceBadge(w.actual.adherence);
                   return (
-                    <div key={w.weekNumber} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 8, background: 'rgba(0,0,0,0.15)', border: '1px solid rgba(255,255,255,0.06)' }}>
+                    <div key={w.weekNumber} style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '6px 8px', borderRadius: 8, background: 'rgba(0,0,0,0.15)', border: '1px solid rgba(255,255,255,0.06)' }}>
                       <span style={{ fontSize: 10, fontWeight: 800, color: '#00e68a', width: 62 }}>нед {w.weekNumber}</span>
                       <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)', width: 108 }}>{w.startDate?.slice(5)}–{w.endDate?.slice(5)}</span>
                       <span style={{ flex: 1, fontSize: 10, color: 'var(--text, #fff)' }}>
@@ -354,7 +355,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
             <div style={{ fontSize:11, fontWeight:800, color:'#a78bfa', marginBottom:6 }}>📤 Экспорт и печать</div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
               <button style={BTN_GHOST} onClick={handlePrintPlan}>🖨 PDF</button>
-              <button style={BTN_GHOST} onClick={() => handlePrintMesocycleTable(bbWeekSel)} title="Печать только текущей недели — лист на страницу для зала">🖨 Неделя</button>
+              <button style={BTN_GHOST} onClick={() => handlePrintMesocycleTable(safeWeekSel)} title="Печать только текущей недели — лист на страницу для зала">🖨 Неделя</button>
               <button style={BTN_GHOST} onClick={() => handlePrintMesocycleTable()}>📋 Вся таблица</button>
               <button style={BTN_GHOST} onClick={handleExportIcs}>📅 .ics</button>
               <button style={BTN_GHOST} onClick={handleExportQualityReport}>📄 Отчёт (txt)</button>
@@ -445,7 +446,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                 <table style={{ width:'100%', borderCollapse:'collapse', fontSize:10 }}>
                   <thead><tr style={{ color: 'var(--text, #fff)', textAlign:'left' }}><th style={{ padding:'3px 6px', borderBottom:'1px solid rgba(255,255,255,0.1)' }}>Неделя</th><th style={{ padding:'3px 6px', borderBottom:'1px solid rgba(255,255,255,0.1)' }}>Изменения</th></tr></thead>
                   <tbody>{meaningful.map(d => (
-                    <tr key={d.week}><td style={{ padding:'3px 6px', borderBottom:'1px solid rgba(255,255,255,0.05)' }}>Нед {d.week}</td><td style={{ padding:'3px 6px', borderBottom:'1px solid rgba(255,255,255,0.05)', color:'#f59e0b' }}>{d.detail.join(' · ')}</td></tr>
+                    <tr key={d.week}><td style={{ padding:'3px 6px', borderBottom:'1px solid rgba(255,255,255,0.05)' }}>Нед {d.week}</td><td style={{ padding:'3px 6px', borderBottom:'1px solid rgba(255,255,255,0.05)', color:'#f59e0b' }}>{d.detail.map(line => line.replace(/\b(accumulation|intensification|peaking|deload|maintenance|realization|resensitization|metabolite)\b/g, m => BB_PHASE_LABEL_RU[m as keyof typeof BB_PHASE_LABEL_RU] || m)).join(' · ')}</td></tr>
                   ))}</tbody>
                 </table>
               </div>);
@@ -455,7 +456,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
         )}
       </CollapsibleCard>
       {/* Per-exercise editing zone */}
-      <CollapsibleCard title={`✏️ Редактор упражнений — неделя ${bbWeekSel}`} defaultOpen={true} headerStyle={{ background: 'linear-gradient(135deg, rgba(0,230,138,0.12), rgba(0,230,138,0.04))', color: '#00e68a' }} badge={`${wk.sessions.length} дн · ${W.length} нед`}>
+      <CollapsibleCard title={`✏️ Редактор упражнений — неделя ${safeWeekSel}`} defaultOpen={true} headerStyle={{ background: 'linear-gradient(135deg, rgba(0,230,138,0.12), rgba(0,230,138,0.04))', color: '#00e68a' }} badge={`${wk.sessions.length} дн · ${W.length} нед`}>
         <div style={{ display:'flex', justifyContent:'space-between', alignItems:'center', marginBottom:8 }}>
           <span style={{ fontSize:11, color: 'var(--text, #fff)', opacity:0.7 }}>Выберите неделю для правки упражнений</span>
           <div style={{ display:'flex', gap:4, alignItems:'center', flexWrap:'wrap' }}>
@@ -464,13 +465,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
             <button onClick={() => setBulkModal(true)} style={{ padding:'3px 8px', borderRadius:8, fontSize:11, cursor:'pointer', border:'1px solid rgba(245,158,11,0.3)', background:'rgba(245,158,11,0.1)', color:'#f59e0b' }} title="Применить ко всем упражнениям недели">⚡ Пакетно</button>
             {W.map(w => {
               const ph = ((w as any).phase || ((w as any).deload ? 'deload' : phaseForWeek(w.week, bbWeeks))) as BBPhase;
-              return <button key={w.week} onClick={() => setBbWeekSel(w.week)} style={{ padding:'3px 8px', borderRadius:8, fontSize:11, cursor:'pointer', border:w.week===bbWeekSel?'1px solid ' + PHASE_COLORS[ph]:'1px solid rgba(255,255,255,0.08)', background:w.week===bbWeekSel?PHASE_COLORS[ph]+'20':'transparent', color:w.week===bbWeekSel?PHASE_COLORS[ph]:'var(--text, #fff)' }}>{w.week}</button>;
+              return <button key={w.week} onClick={() => setBbWeekSel(w.week)} style={{ padding:'3px 8px', borderRadius:8, fontSize:11, cursor:'pointer', border:w.week===safeWeekSel?'1px solid ' + PHASE_COLORS[ph]:'1px solid rgba(255,255,255,0.08)', background:w.week===safeWeekSel?PHASE_COLORS[ph]+'20':'transparent', color:w.week===safeWeekSel?PHASE_COLORS[ph]:'var(--text, #fff)' }}>{w.week}</button>;
             })}
           </div>
         </div>
         {bulkModal && (
           <div style={{ marginBottom:8, padding:'8px 10px', borderRadius:10, background:'rgba(245,158,11,0.06)', border:'1px solid rgba(245,158,11,0.2)' }}>
-            <div style={{ fontSize:11, fontWeight:800, color:'#f59e0b', marginBottom:6 }}>⚡ Пакетное редактирование — неделя {bbWeekSel}</div>
+            <div style={{ fontSize:11, fontWeight:800, color:'#f59e0b', marginBottom:6 }}>⚡ Пакетное редактирование — неделя {safeWeekSel}</div>
             <div style={{ display:'flex', gap:6, flexWrap:'wrap', alignItems:'center' }}>
               <PopupSelect
                 label="Поле"
@@ -509,7 +510,7 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                   rawValue: bulkValue, existing: editsRef.current,
                 });
                 if ('error' in res) { flash('⚡ Пакетно: ' + res.error); return; }
-                commitEdits(res.edits); setBulkModal(false); flash('⚡ Пакетно применено к неделе ' + bbWeekSel);
+                commitEdits(res.edits); setBulkModal(false); flash('⚡ Пакетно применено к неделе ' + safeWeekSel);
               }} style={{ padding:'4px 10px', borderRadius:8, fontSize:11, cursor:'pointer', border:'1px solid rgba(245,158,11,0.35)', background:'rgba(245,158,11,0.15)', color:'#f59e0b', fontWeight:700 }}>Применить ко всем</button>
               <button onClick={() => setBulkModal(false)} style={{ padding:'4px 10px', borderRadius:8, fontSize:11, cursor:'pointer', border:'1px solid rgba(255,255,255,0.12)', background:'transparent', color: 'var(--text, #fff)' }}>✕</button>
             </div>
@@ -531,7 +532,13 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                 const byMuscleAlt = catalogByMuscle(e.muscle);
                 const altExercises = (byMuscleAlt.length > 0 ? byMuscleAlt : getExercisesByGroup(e.muscle)).filter(x => x.name !== e.name).slice(0, 5);
                 const editBadges = exerciseFeatureBadges(e, dupMode);
-                const { lines: editSetLines, chain: editSetChain } = planSetsBreakdown(e, edit);
+                const baseReps = e.workSets[0]?.reps || 10;
+                const baseW = e.workSets[0]?.weight ?? 0;
+                const hasNumericEdit =
+                  !!storedEdit &&
+                  (!storedEdit.exerciseKey || storedEdit.exerciseKey === exerciseKey) &&
+                  (edit.sets !== e.sets || edit.reps !== baseReps || edit.weight !== baseW);
+                const { lines: editSetLines, chain: editSetChain } = planSetsBreakdown(e, hasNumericEdit ? edit : undefined);
                 const curRest = edit.restSeconds ?? (e as any).restSeconds ?? e.workSets[0]?.restSeconds ?? 90;
                 const curTempo = edit.tempo !== undefined ? edit.tempo : ((e as any).tempoSpec || e.workSets[0]?.tempo || '');
                 return <div key={ei} style={{ marginBottom:8, padding:'8px 10px', borderRadius:10, background:'rgba(255,255,255,0.03)', border:'1px solid rgba(255,255,255,0.06)' }}>
@@ -587,19 +594,48 @@ export const BbAdjustStep: React.FC<BbAdjustStepProps> = React.memo(({
                         { id: 'lengthened_partials', label: '📏 Частичные в растяжении' },
                       ]}
                     />
-                    <PopupSelect
-                      label="Суперсет"
-                      value={edit.supersetWith ?? ((e as any).supersetWith || 'none')}
-                      onChange={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, supersetWith: v } })}
-                      options={[
-                        { id: 'none', label: '— суперсет —' },
-                        { id: 'антагонист', label: '🔗 Антагонист' },
-                        { id: 'та же группа', label: '🔗 Та же группа' },
-                      ]}
-                    />
+                    {(() => {
+                      const partners = (s.exercises || [])
+                        .map((px, pi) => ({ px, pi }))
+                        .filter(({ px, pi }) => pi !== ei && (px.name || (px as any).exerciseName));
+                      const curSup = edit.supersetWith ?? ((e as any).supersetWith || 'none');
+                      const opts: Array<{ id: string; label: string }> = [
+                        { id: 'none', label: '— без суперсета —' },
+                        ...partners.map(({ px }) => {
+                          const pName = px.exerciseName || px.name;
+                          const isSameMuscle = px.muscle === e.muscle;
+                          return {
+                            id: pName,
+                            label: `🔗 ${pName}${isSameMuscle ? ' (та же группа)' : ' (антагонист/пара)'}`,
+                          };
+                        }),
+                      ];
+                      if (curSup && curSup !== 'none' && !opts.some(o => o.id === curSup)) {
+                        opts.push({ id: curSup, label: `🔗 ${curSup}` });
+                      }
+                      if (partners.length === 0) {
+                        opts.push(
+                          { id: 'антагонист', label: '🔗 Антагонист' },
+                          { id: 'та же группа', label: '🔗 Та же группа' },
+                        );
+                      }
+                      return (
+                        <PopupSelect
+                          label="Суперсет"
+                          value={curSup}
+                          onChange={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, supersetWith: v } })}
+                          options={opts}
+                        />
+                      );
+                    })()}
                     <div style={{ display:'flex', alignItems:'center', gap:4, flexWrap:'wrap' }}>
                       <span style={{ ...SMALL, fontSize:11 }}>Темп</span>
-                      <input type="text" value={curTempo} onChange={e2 => { const v = e2.target.value; commitEdits({ ...editsRef.current, [editKey]: { ...edit, tempo: v } }); }} onBlur={e2 => { const v = e2.target.value.trim(); commitEdits({ ...editsRef.current, [editKey]: { ...edit, tempo: v } }); }} placeholder="3-1-1-0" style={{ width:62, ...IN }} />
+                      <InlineTempoInput
+                        value={curTempo}
+                        placeholder="3-1-1-0"
+                        onCommit={v => commitEdits({ ...editsRef.current, [editKey]: { ...edit, tempo: v } })}
+                        style={{ width:62, ...IN }}
+                      />
                       {['2-0-1-0', '3-1-1-0', '3-0-1-2', '4-0-1-0'].map(tp => (
                         <button key={tp} type="button" onClick={() => commitEdits({ ...editsRef.current, [editKey]: { ...edit, tempo: tp } })} style={{ padding:'2px 6px', borderRadius:6, fontSize:10, cursor:'pointer', border: curTempo === tp ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.1)', background: curTempo === tp ? 'rgba(168,85,247,0.18)' : 'rgba(255,255,255,0.03)', color: 'var(--text, #fff)' }}>{tp}</button>
                       ))}

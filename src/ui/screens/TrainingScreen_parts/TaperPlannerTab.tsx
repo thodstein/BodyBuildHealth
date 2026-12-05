@@ -4,8 +4,9 @@
  * весовую категорию, таймлайн дня, протоколы восстановления, ментальные рутины.
  * Ранее: TaperPlannerTab + PeakingPanel(PL) + ProPlToolsTab(taper) — теперь всё здесь.
  */
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { localIsoDate } from '../../../core/local-date';
+import { saveTextFileApk, printHtmlApk } from '../../../core/apk-share';
 import {
   taperPlan, warmupSequence, taperWeeksForFatigue,
   type AttemptStrategy, type Lift, type TaperPlan,
@@ -16,7 +17,7 @@ import { getPeakCycles, buildPeakCycleTaperCurve } from '../../../engines/lms/pl
 import { buildBBContestPrep, normalizeContestCategory, planFromStored, configFromPlan, manipulationLockNote, recommendBBTaperConfig, TAPER_VS_DELOAD_NOTE, type BBContestPrepConfig, type BBContestPrepPlan } from '../../../engines/bb/bb-contest-prep.engine';
 import { loadSRPESessions } from '../../../engines/pro/srpe-store';
 import { toDailyLoads, acuteChronicRatio } from '../../../engines/pro/training-load.engine';
-import { saveContestPrepEverywhere } from '../../../engines/bb/bb-contest-prep-sync';
+import { CONTEST_PREP_UPDATED_EVENT, saveContestPrepEverywhere } from '../../../engines/bb/bb-contest-prep-sync';
 import {
   selectWeightClassForSex, generateCompetitionTimeline,
   getRecoveryProtocols, getMentalRoutines, recommendWeightCut,
@@ -190,6 +191,11 @@ export const TaperPlannerTab: React.FC = () => {
   const [carbStratBB, setCarbStratBB] = useState<'front' | 'moderate' | 'back'>('moderate');
   const [bbBuildMsg, setBbBuildMsg] = useState<string | null>(null);
   const [bbRefresh, setBbRefresh] = useState(0);
+  useEffect(() => {
+    const h = () => setBbRefresh(r => r + 1);
+    window.addEventListener(CONTEST_PREP_UPDATED_EVENT, h);
+    return () => window.removeEventListener(CONTEST_PREP_UPDATED_EVENT, h);
+  }, []);
 
   const fatigue = fatigueRaw === 'low' ? 8 : fatigueRaw === 'high' ? 9 : fatigueNum;
 
@@ -993,56 +999,41 @@ export const TaperPlannerTab: React.FC = () => {
             })()}
             <div style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               <button
-                onClick={() => {
+                onClick={async () => {
                   try {
                     const rows = kind === 'pl' && plan && canonicalCurve
                       ? canonicalCurve.map(pt => [pt.week, Math.round(pt.volumePct * 100) + '%', pt.intensityMode === 'preserve' ? 'сохр.' : Math.round(pt.intensityPct * 100) + '%', pt.rirTarget != null ? pt.rirTarget : `+${pt.rirShift}`, pt.label])
                       : kind === 'bb' && bb ? bb.weekPlan.map(d => [d.day, d.training, d.carbs, d.water, d.sodium, (d as any).fiber, (d as any).potassium, d.posing]) : [];
                     const csv = rows.map(r => r.map(taperCsvCell).join(',')).join('\n');
-                    const blob = new Blob(['\uFEFF' + csv], { type: 'text/csv;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `taper-${kind}-${kind === 'pl' ? meetDate : showDate}.csv`;
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 2000);
-                    setExportMsg('✓ CSV выгружен');
+                    const out = await saveTextFileApk(`taper-${kind}-${kind === 'pl' ? meetDate : showDate}.csv`, csv, 'text/csv;charset=utf-8;');
+                    setExportMsg(out === 'failed' ? '⚠ Не удалось выгрузить CSV' : '✓ CSV выгружен');
                   } catch { setExportMsg('⚠ Не удалось выгрузить CSV'); }
                   setTimeout(() => setExportMsg(null), 2500);
                 }}
                 style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }}
               >📥 CSV</button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   try {
                     const dt = (kind === 'pl' ? meetDate : showDate).replace(/-/g, '');
                     const ics = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//BodyBuildHealth//Taper//RU', `BEGIN:VEVENT`, `UID:taper-${Date.now()}@bbh`, `DTSTAMP:${dt}T080000`, `DTSTART:${dt}T080000`, `SUMMARY:${kind === 'pl' ? 'Старт ПЛ' : 'Шоу ББ'} — пик`, `DESCRIPTION:${kind === 'pl' ? `Тапер ${adjustedTaperWeeks} нед` : `Шоу-пик${bb?.dose != null ? `, доза ${bb.dose} г/кг` : ''}`}`, 'END:VEVENT', 'END:VCALENDAR'].join('\r\n');
-                    const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `taper-${kind}.ics`;
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 2000);
-                    setExportMsg('✓ ICS выгружен');
+                    const out = await saveTextFileApk(`taper-${kind}.ics`, ics, 'text/calendar;charset=utf-8');
+                    setExportMsg(out === 'failed' ? '⚠ Не удалось выгрузить ICS' : '✓ ICS выгружен');
                   } catch { setExportMsg('⚠ Не удалось выгрузить ICS'); }
                   setTimeout(() => setExportMsg(null), 2500);
                 }}
                 style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }}
               >📅 ICS</button>
               <button
-                onClick={() => {
+                onClick={async () => {
                   try {
                     const title = kind === 'pl' ? `Тапер ПЛ к ${meetDate}` : `Шоу-пик ББ ${showDate}`;
                     const body = kind === 'pl' && plan && canonicalCurve
                       ? canonicalCurve.map(pt => `<tr><td>Нед ${pt.week}</td><td>${Math.round(pt.volumePct * 100)}%</td><td>${pt.intensityMode === 'preserve' ? 'сохр.' : Math.round(pt.intensityPct * 100) + '%'}</td><td>${taperEscHtml(String(pt.rirTarget ?? '+' + pt.rirShift))}</td><td>${taperEscHtml(pt.label)}</td></tr>`).join('')
                       : kind === 'bb' && bb ? bb.weekPlan.map(d => `<tr><td>Д${d.day}</td><td>${taperEscHtml(d.training)}</td><td>${taperEscHtml(d.carbs)}</td><td>${taperEscHtml(d.water)}</td><td>${taperEscHtml(d.sodium)}</td><td>${taperEscHtml((d as any).fiber)}</td><td>${taperEscHtml((d as any).potassium)}</td></tr>`).join('') : '';
-                    const w = window.open('', '_blank');
-                    if (!w) { setExportMsg('⚠ Блокировано всплывающее окно'); setTimeout(() => setExportMsg(null), 2500); return; }
-                    w.document.write(`<html><head><meta charset="utf-8"><title>${taperEscHtml(title)}</title></head><body><h1>${taperEscHtml(title)}</h1><table border="1" cellpadding="6" cellspacing="0"><tbody>${body}</tbody></table></body></html>`);
-                    w.document.close();
-                    w.print();
-                    setExportMsg('✓ Печать открыта');
+                    const html = `<html><head><meta charset="utf-8"><title>${taperEscHtml(title)}</title></head><body><h1>${taperEscHtml(title)}</h1><table border="1" cellpadding="6" cellspacing="0"><tbody>${body}</tbody></table></body></html>`;
+                    const out = await printHtmlApk(html, `taper-${kind}-${kind === 'pl' ? meetDate : showDate}.html`, title);
+                    setExportMsg(out === 'failed' ? '⚠ Не удалось открыть печать' : '✓ Печать / HTML готовы');
                   } catch { setExportMsg('⚠ Не удалось открыть печать'); }
                   setTimeout(() => setExportMsg(null), 2500);
                 }}

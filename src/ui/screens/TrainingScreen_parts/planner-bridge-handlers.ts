@@ -125,12 +125,14 @@ function plVolumeMult(weeks: NonNullable<PLProgramBody['customWeeks']>, target: 
           const count = opts?.deload
             ? Math.max(1, Math.ceil((Number(st.sets) || 1) * 0.6))
             : Math.max(1, Math.round((Number(st.sets) || 1) * mult));
-          if (count !== st.sets) touched++;
+          const nextRir = clampRir(opts?.deload ? Math.max(st.rir ?? 2, 3) : (st.rir ?? 2) + rirShift);
+          const nextPct = opts?.deload ? Math.round((Number(st.pct) || 0.6) * 0.6 * 100) / 100 : st.pct;
+          if (count !== st.sets || nextRir !== st.rir || nextPct !== st.pct) touched++;
           return {
             ...st,
             sets: count,
-            rir: clampRir(opts?.deload ? Math.max(st.rir ?? 2, 3) : (st.rir ?? 2) + rirShift),
-            pct: opts?.deload ? Math.round((Number(st.pct) || 0.6) * 0.6 * 100) / 100 : st.pct,
+            rir: nextRir,
+            pct: nextPct,
           };
         }),
       })),
@@ -433,6 +435,7 @@ const TEMPO_MODES: TempoBridgeMode[] = ['all', 'compound', 'isolation', 'skip_de
 
 export interface TempoPrevSnapshot {
   ts: number;
+  programId?: string;
   weeks: unknown[];
   count: number;
 }
@@ -469,7 +472,7 @@ const tempoHandler: Handler = (payload, { program: p, update, showToast }) => {
     const prevWeeks = JSON.parse(JSON.stringify(p.bb.weeks)) as unknown[];
     let count = 0;
     for (const w of p.bb.weeks) for (const s of (w as any).sessions ?? []) for (const b of (s as any).blocks ?? []) count += ((b as any).sets ?? []).length;
-    localStorage.setItem(TEMPO_PREV_KEY, JSON.stringify({ ts: Date.now(), weeks: prevWeeks, count } satisfies TempoPrevSnapshot));
+    localStorage.setItem(TEMPO_PREV_KEY, JSON.stringify({ ts: Date.now(), programId: p.meta.id, weeks: prevWeeks, count } satisfies TempoPrevSnapshot));
   } catch { /* ignore */ }
   let applied = 0;
   const weeks = p.bb.weeks.map((w) => {
@@ -502,6 +505,10 @@ const tempoRollbackHandler: Handler = (payload, { program: p, update, showToast 
   const snap = loadTempoPrevSnapshot();
   if (!snap) {
     showToast('⚠ Откат темпа: снимка нет (сначала примените темп)');
+    return;
+  }
+  if (snap.programId && snap.programId !== p.meta.id) {
+    showToast('⚠ Откат темпа: снимок относится к другой программе', 'warning');
     return;
   }
   update({ bb: { ...p.bb, weeks: snap.weeks as any } });

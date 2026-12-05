@@ -210,7 +210,7 @@ const PED_DOSE_CURVES: Record<PED, { threshold: number; mrv: number; rec: number
 function interpolateDose(ped: PED, dose: number): { mrv: number; rec: number } {
   const curve = PED_DOSE_CURVES[ped];
   if (!curve || curve.length === 0) return { mrv: 1, rec: 1 };
-  if (dose <= 0) return { mrv: 1, rec: 1 };
+  if (!Number.isFinite(dose) || dose <= 0) return { mrv: 1, rec: 1 };
   // Ниже первого порога (или threshold=0) — берём первый ненулевой
   let prev = curve[0];
   for (let i = 1; i < curve.length; i++) {
@@ -244,7 +244,7 @@ export function getPedCap(ped: PED): number {
  *  ранее aasDose использовал Number() который возвращал NaN для "500mg".
  *  Fix: г→мг ×1000, мкг остаётся мкг (порядок проверки: мкг → мг → г). */
 export function parseDose(raw: unknown): number {
-  if (typeof raw === 'number') return raw;
+  if (typeof raw === 'number') return Number.isFinite(raw) && raw > 0 ? raw : 0;
   if (raw != null) {
     const s = String(raw).toLowerCase();
     const num = parseFloat(s.replace(',', '.').replace(/[^0-9.]/g, '')) || 0;
@@ -481,7 +481,7 @@ export function assessFemalePedSafety(input: {
     redFlags.push('🚨 Стоп-сигналы вирилизации: огрубение/охриплость голоса, гипертрофия клитора, быстрое оволосение лица/тела, стойкая аменорея — повод немедленно прекратить приём и обратиться к эндокринологу.');
   }
 
-  const mrvScale = risk === 'none' ? 1 : risk === 'high' ? 0.85 : 0.78;
+  const mrvScale = risk === 'none' ? 1 : risk === 'high' ? 0.78 : 0.85;
   return { virilizationRisk: risk, teqMgPerWeek: teq, warnings, redFlags, mrvScale };
 }
 

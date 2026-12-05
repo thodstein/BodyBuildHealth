@@ -189,6 +189,7 @@ export function planPackingDrops(
   if (n === 0 || caps.length !== n || locked.length !== n || items.length !== n) return null;
   const isMandated = (i: number): boolean => !!mandated?.[i];
   const keep = amounts.map(() => true);
+  const skipped = amounts.map(() => false);
   const sets = [...amounts];
   const keptCount = () => keep.filter(Boolean).length;
   for (;;) {
@@ -198,17 +199,23 @@ export function planPackingDrops(
     // финализатор докинул бы их обратно с 4 сетами, стало бы хуже).
     let cand = -1;
     for (let i = 1; i < n; i++) {
-      if (!keep[i] || locked[i] || isMandated(i)) continue;
+      if (!keep[i] || locked[i] || isMandated(i) || skipped[i]) continue;
       if (cand < 0 || sets[i] < sets[cand]) cand = i;
     }
     if (cand < 0) break;
-    // Единственный представитель паттерна или strict-группы — не трогаем.
+    // Единственный представитель паттерна или strict-группы — пропускаем кандидата и пробуем следующего.
     const pat = items[cand].pattern;
-    if (pat && pat !== 'unknown' && !keep.some((k, j) => k && j !== cand && items[j].pattern === pat)) break;
+    if (pat && pat !== 'unknown' && !keep.some((k, j) => k && j !== cand && items[j].pattern === pat)) {
+      skipped[cand] = true;
+      continue;
+    }
     const sKeys = items[cand].strictKeys || [];
-    if (sKeys.some(g => !keep.some((k, j) => k && j !== cand && (items[j].strictKeys || []).includes(g)))) break;
+    if (sKeys.some(g => !keep.some((k, j) => k && j !== cand && (items[j].strictKeys || []).includes(g)))) {
+      skipped[cand] = true;
+      continue;
+    }
     // Перелив снятого в оставшиеся незалоченные в пределах капов (через копию,
-    // чтобы не сломать sets при нехватке места и break).
+    // чтобы не сломать sets при нехватке места и не портить прочие поля).
     let need = sets[cand];
     const trialSets = [...sets];
     const receivers = keep
@@ -223,7 +230,10 @@ export function planPackingDrops(
       trialSets[i] += add;
       need -= add;
     }
-    if (need > 0) break;
+    if (need > 0) {
+      skipped[cand] = true;
+      continue;
+    }
     for (let i = 0; i < trialSets.length; i++) sets[i] = trialSets[i];
     keep[cand] = false;
     sets[cand] = 0;

@@ -23,6 +23,7 @@ import { trueMuscleOf } from '../movement-pattern';
 import { TAG_MUSCLES } from './bb-day-types';
 import { isPoolAllowed } from './bb-exercise-levels.engine';
 import { isMobilityRestricted } from './bb-mobility.engine';
+import { isAxialLoadExercise } from '../exercise-selector.engine';
 
 export interface TradeoffApplyOptions {
   level: string;
@@ -34,6 +35,15 @@ export interface TradeoffApplyOptions {
   /** 26.09.2026 (аудит): фильтры паритета с пулами/финализатором (опциональны, обратно совместимо). */
   excludedExercises?: string[];
   mobilityRestrictions?: string[];
+  avoidAxialLoad?: boolean;
+  bodyweightCapability?: {
+    pullUpsStrict?: number;
+    chinUpsStrict?: number;
+    dipsStrict?: number;
+    pushUpsStrict?: number;
+    weightedPullUpLoad?: number;
+    assistedPullUpLoad?: number;
+  };
 }
 
 export interface TradeoffWeekReport {
@@ -180,7 +190,15 @@ function addToRecipient(
           if (isBBJunk(c)) return false;
           if (!isPoolAllowed(opts.level, c)) return false;
           if (opts.excludedExercises?.includes(c.id) || opts.excludedExercises?.includes(c.name)) return false;
+          if (opts.avoidAxialLoad && isAxialLoadExercise(c as any)) return false;
           if (isMobilityRestricted(c, opts.mobilityRestrictions)) return false;
+          if (/подтяг|pull.?up|chin.?up/i.test(c.name || '') && opts.bodyweightCapability) {
+            const cap = opts.bodyweightCapability;
+            const ok = (cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0 || (cap.assistedPullUpLoad ?? 0) > 0;
+            if (!ok) return false;
+          }
+          if (opts.bodyweightCapability?.dipsStrict === 0 && /брус|\bdips?\b/i.test(c.name || '') && !/гравитрон|трен|машин|assist/i.test(c.name || '')) return false;
+          if (opts.bodyweightCapability?.pushUpsStrict === 0 && /отжиман.*пол|push.?up/i.test(c.name || '')) return false;
           if (opts.equipment.length > 0) {
             const eq = Array.isArray(c.equipment) ? c.equipment : [String(c.equipment || '')];
             if (eq.length > 0 && !eq.includes('bodyweight') && !eq.some((x: string) => opts.equipment.includes(x))) return false;
@@ -189,22 +207,22 @@ function addToRecipient(
         });
         if (!candidate) continue;
         const baseWeight = Math.max(5, Math.round((opts.workMax[m] || 50) * 0.55 * 10) / 10);
-        const template = session.exercises[0];
+        const addSets = Math.min(3, budget - transferred);
         session.exercises.push({
-          ...(template || {}),
           muscle: m,
           name: candidate.name,
           exerciseName: candidate.name,
           role: 'accessory',
           character: 'памп',
-          sets: Math.min(3, budget - transferred),
+          sets: addSets,
           repsRange: [10, 12],
           rir: 2,
           restSeconds: 75,
-          workSets: Array.from({ length: Math.min(3, budget - transferred) }, () => ({ reps: 12, rir: 2, weight: baseWeight, restSeconds: 75 })),
+          workSets: Array.from({ length: addSets }, () => ({ reps: 12, rir: 2, weight: baseWeight, restSeconds: 75 })),
           comment: `🔁 Перенос ресурса специализации: ${candidate.name} (целевая зона ${targets.join(', ')})`,
           warmupSets: [],
           rationale: 'Donor-transfer: ресурс доноров направлен в целевую зону.',
+          executionProfile: {} as any,
         } as any);
         usedNames.add(candidate.name);
         transferred += Math.min(3, budget - transferred);

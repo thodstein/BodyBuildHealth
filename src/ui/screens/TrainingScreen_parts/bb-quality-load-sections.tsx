@@ -15,6 +15,7 @@ import type { PED, PEDAdaptation } from '../../../engines/bb/bb-ped-adaptation.e
 import type { SessionMethodology } from '../../../engines/bb/bb-session-order.engine';
 import type { LoadStrategy, DeloadType } from '../../../engines/bb/bb-autocoach.engine';
 import { DELOAD_PROTOCOLS, detectGarbageVolume } from '../../../engines/bb/bb-autocoach.engine';
+import { methodologySpecFor } from '../../../engines/bb/bb-methodology-spec';
 import { aggregateBBVolume } from '../../../engines/bb/bb-volume.engine';
 import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { volumeRecommendation, VOLUME_STATUS_META } from './volume-recommendation';
@@ -27,6 +28,70 @@ import { MesocycleProgressionCard } from './MesocycleProgressionCard';
 import type { InjurySelectEntry } from './InjurySelectCard';
 import type { calcBBPlanMetrics } from '../../../engines/bb/bb-metrics.engine';
 import { ruCount, RU_MUSCLES, RU_SETS } from '../../../engines/ru-plural';
+
+const QL_LEVEL_RU: Record<string, string> = {
+  beginner: 'Новичок',
+  intermediate: 'Средний',
+  advanced: 'Опытный',
+  enhanced: 'На курсе (PED)',
+};
+const QL_GOAL_RU: Record<string, string> = {
+  mass: 'Масса',
+  cut: 'Сушка',
+  recomp: 'Рекомпозиция',
+  maintenance: 'Поддержание',
+  strength_mass: 'Сила + Масса',
+  hypertrophy: 'Гипертрофия',
+  strength: 'Сила',
+};
+const QL_FOCUS_RU: Record<string, string> = {
+  strength: 'силовой',
+  hypertrophy: 'гипертрофийный',
+  endurance: 'выносливостный',
+};
+const QL_VOL_GOAL_RU: Record<string, string> = {
+  mev: 'MEV (минимум)',
+  mav: 'MAV (средний)',
+  mrv: 'MRV (максимум)',
+  standard: 'стандартный',
+  high: 'объёмный',
+  cut: 'удержание (сушка)',
+};
+const QL_STRAT_RU: Record<string, string> = {
+  double_progression: 'двойная прогрессия',
+  load_pct: 'линейная (% веса)',
+  rir: 'по RIR',
+};
+const QL_DELOAD_RU: Record<string, string> = {
+  pump: 'памповая',
+  volume: 'объёмная (−сетов)',
+  intensity: 'силовая (−веса)',
+  full: 'полная разгрузка',
+  active_rest: 'активный отдых',
+  taper: 'подводка',
+};
+const QL_MOBILITY_RU: Record<string, string> = {
+  shoulder: 'Плечи',
+  hip: 'Таз',
+  ankle: 'Голеностоп',
+  lower_back: 'Поясница',
+  wrist: 'Запястья',
+};
+const QL_EQUIP_RU: Record<string, string> = {
+  barbell: 'штанга',
+  dumbbell: 'гантели',
+  cables: 'блоки/кроссовер',
+  machine: 'тренажёры',
+  smith: 'Смит',
+  kettlebell: 'гири',
+  bodyweight: 'свой вес',
+  bands: 'резинки',
+  pullup_bar: 'турник',
+  dip_bars: 'брусья',
+  bench: 'скамья',
+  ez_bar: 'EZ-гриф',
+};
+const qlMuscle = (m: string): string => (MUSCLE_LABEL_RU as Record<string, string>)[m] || m;
 
 /** Структурный срез quality-объекта конструктора (поля — как их читает train-load блок;
  *  «any» намеренно: форма внутри god-object, контекстная типизация картбека рекомендаций сохранена). */
@@ -148,7 +213,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 color: 'var(--text, #fff)',
               }}
             >
-              Уровень {bbLevel} · Цель {bbGoal} · Фокус {bbTrainingFocus}
+              Уровень «{QL_LEVEL_RU[bbLevel] || bbLevel}» · Цель «{QL_GOAL_RU[bbGoal] || bbGoal}» · Фокус {QL_FOCUS_RU[bbTrainingFocus] || bbTrainingFocus}
             </span>
             <span
               style={{
@@ -159,7 +224,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 color: 'var(--text, #fff)',
               }}
             >
-              Методика {bbMethodology} · Объём {bbVolGoal}
+              Методика «{methodologySpecFor(bbMethodology).labelRu}» · Объём {QL_VOL_GOAL_RU[bbVolGoal] || bbVolGoal}
               {trainingVolumeMode === 'high' ? ' · объёмный' : ''}
             </span>
             <span
@@ -171,7 +236,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 color: 'var(--text, #fff)',
               }}
             >
-              Прогрессия {loadStrategy} · RIR{' '}
+              Прогрессия: {QL_STRAT_RU[loadStrategy] || loadStrategy} · RIR{' '}
               {String((getPhaseConfig('accumulation', bbTrainingFocus as any) as any).rir ?? '2-3')}→
               {String((getPhaseConfig('intensification', bbTrainingFocus as any) as any).rir ?? '1-2')}
             </span>
@@ -198,7 +263,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 border: '1px solid rgba(255,255,255,0.06)',
               }}
             >
-              <b>Слабые:</b> {weakPoints.join(', ') || '— баланc'}
+              <b>Слабые:</b> {weakPoints.map(qlMuscle).join(', ') || '— баланс'}
             </div>
             <div
               style={{
@@ -209,8 +274,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
               }}
             >
               <b>Травмы:</b>{' '}
-              {injuries.length ? injuries.map((i) => `${i.muscle}${i.exclude ? ' (искл.)' : ''}`).join(', ') : 'нет'} ·{' '}
-              <b>Мобильность:</b> {mobilityRestrictions.join(', ') || 'нет'}
+              {injuries.length ? injuries.map((i) => `${qlMuscle(i.muscle)}${i.exclude ? ' (искл.)' : ''}`).join(', ') : 'нет'} ·{' '}
+              <b>Мобильность:</b> {mobilityRestrictions.map((m) => QL_MOBILITY_RU[m] || m).join(', ') || 'нет'}
             </div>
             <div
               style={{
@@ -220,8 +285,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 border: '1px solid rgba(255,255,255,0.06)',
               }}
             >
-              <b>Оборудование:</b> {bbEquipment.slice(0, 3).join(', ') || 'всё'} · <b>Специализация:</b>{' '}
-              {specTargets.map(m => MUSCLE_LABEL_RU[m] || m).join(' + ') || 'баланс'}
+              <b>Оборудование:</b> {bbEquipment.slice(0, 3).map((eq) => QL_EQUIP_RU[eq] || eq).join(', ') || 'всё'} · <b>Специализация:</b>{' '}
+              {specTargets.map(qlMuscle).join(' + ') || 'баланс'}
             </div>
             <div
               style={{
@@ -237,10 +302,10 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
             </div>
           </div>
           <div style={{ fontSize: 10, color: 'var(--text, #fff)', opacity: 0.6, display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-            <span>Уровень «{bbLevel}»</span>
-            <span>Цель «{bbGoal}»</span>
-            <span>Фокус «{bbTrainingFocus}»</span>
-            <span>Методика «{bbMethodology}»</span>
+            <span>Уровень «{QL_LEVEL_RU[bbLevel] || bbLevel}»</span>
+            <span>Цель «{QL_GOAL_RU[bbGoal] || bbGoal}»</span>
+            <span>Фокус «{QL_FOCUS_RU[bbTrainingFocus] || bbTrainingFocus}»</span>
+            <span>Методика «{methodologySpecFor(bbMethodology).labelRu}»</span>
             <span>PED ×{pedAdapt.combinedMrvMultiplier.toFixed(2)}</span>
             <span>ACWR {ratio ? ratio.ratio.toFixed(2) : '—'}</span>
           </div>
@@ -273,7 +338,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 cursor: 'pointer',
                 border: quality.mode === 'avg' ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.08)',
                 background: quality.mode === 'avg' ? 'rgba(168,85,247,0.15)' : 'transparent',
-                color: quality.mode === 'avg' ? '#a855f7' : '#fff',
+                color: quality.mode === 'avg' ? '#a855f7' : 'var(--text, #fff)',
                 fontWeight: quality.mode === 'avg' ? 800 : 400,
               }}
             >
@@ -282,7 +347,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
             {builtPlan.weeks.map((w: any) => {
               const phColor =
                 (PHASE_COLORS as any)[String((w as any).phase || ((w as any).deload ? 'deload' : 'accumulation'))] ||
-                '#fff';
+                'var(--text, #fff)';
               const active = quality.mode === w.week;
               return (
                 <button
@@ -298,7 +363,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     cursor: 'pointer',
                     border: active ? '1px solid #a855f7' : '1px solid rgba(255,255,255,0.08)',
                     background: active ? 'rgba(168,85,247,0.15)' : 'transparent',
-                    color: active ? '#a855f7' : '#fff',
+                    color: active ? '#a855f7' : 'var(--text, #fff)',
                     fontWeight: active ? 800 : 400,
                     display: 'inline-flex',
                     alignItems: 'center',
@@ -691,7 +756,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                       title={`Нед ${w.week}: ${PHASE_LABELS[p] || p}`}
                       style={{
                         flex: 1,
-                        background: PHASE_COLORS[p] || '#fff',
+                        background: PHASE_COLORS[p] || 'var(--text, #fff)',
                         opacity: isCur ? 1 : 0.55,
                         borderLeft: isCur ? '1px solid #fff' : 'none',
                         borderRight: isCur ? '1px solid #fff' : 'none',
@@ -723,11 +788,11 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     }}
                   >
                     <div>
-                      repRange: {cfg.repRange[0]}–{cfg.repRange[1]} · RIR {String((cfg as any).rir ?? '2-3')} · tempo{' '}
+                      повторы: {cfg.repRange[0]}–{cfg.repRange[1]} · RIR {String((cfg as any).rir ?? '2-3')} · темп{' '}
                       {cfg.tempo} · отдых {cfg.restBase}с
                     </div>
                     <div>
-                      volume ×{cfg.volumeMultiplier ?? 1} · intensity ×{cfg.intensityMultiplier ?? 1} ·{' '}
+                      объём ×{cfg.volumeMultiplier ?? 1} · интенсивность ×{cfg.intensityMultiplier ?? 1} ·{' '}
                       {curPh === 'deload'
                         ? 'разгрузка'
                         : curPh === 'accumulation'
@@ -737,8 +802,8 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                             : 'пик'}
                     </div>
                     <div style={{ opacity: 0.55 }}>
-                      Источник: getPhaseConfig('{curPh}', '{bbTrainingFocus}') · PED ×
-                      {pedAdapt.combinedMrvMultiplier.toFixed(2)} · уровень {bbLevel}
+                      Параметры фазы «{(PHASE_LABELS as any)[curPh] || curPh}» (фокус: {QL_FOCUS_RU[bbTrainingFocus] || bbTrainingFocus}) · PED ×
+                      {pedAdapt.combinedMrvMultiplier.toFixed(2)} · уровень {QL_LEVEL_RU[bbLevel] || bbLevel}
                     </div>
                   </div>
                 </div>
@@ -850,7 +915,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                 })()}
               </div>
             </div>
-            {needsDeloadQ && curPh !== 'deload' && (
+            {needsDeloadQ && curPh !== 'deload' && !(wkq as any).deload && (
               <div
                 style={{
                   marginBottom: 6,
@@ -863,11 +928,11 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                   fontWeight: 600,
                 }}
               >
-                🚨 ACWR {acwrQ?.ratio.toFixed(2)} &gt; 1.3 — рекомендуется разгрузка (факт фаза {PHASE_LABELS[curPh]} не
+                🚨 ACWR {acwrQ?.ratio.toFixed(2)} &gt; 1.3 — рекомендуется разгрузка (факт фаза {(PHASE_LABELS as any)[curPh] || curPh} не
                 делод).
               </div>
             )}
-            {curPh === 'deload' &&
+            {(curPh === 'deload' || !!(wkq as any).deload) &&
               (() => {
                 const dp = DELOAD_PROTOCOLS[deloadType] || DELOAD_PROTOCOLS.pump;
                 return (
@@ -881,7 +946,7 @@ export const BbQualityLoadOverview: React.FC<BbQualityLoadOverviewProps> = ({
                     }}
                   >
                     <div style={{ fontSize: 12, fontWeight: 800, color: '#22c55e', marginBottom: 6 }}>
-                      🔋 Разгрузка — активное восстановление (параметры из DELOAD_PROTOCOLS['{deloadType}'])
+                      🔋 Разгрузка — активное восстановление (протокол «{QL_DELOAD_RU[deloadType] || deloadType}»)
                     </div>
                     <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr 1fr', gap: 6, fontSize: 11 }}>
                       <div
@@ -1565,12 +1630,13 @@ export const BbQualityLoadVolume: React.FC<BbQualityLoadVolumeProps> = ({
                 const delta = wStart > 0 ? wSel - wStart : 0;
                 const deltaStr = delta > 0 ? '+' + delta : delta < 0 ? String(delta) : '0';
                 const pct = (() => {
+                  if (wSel <= 0) return 0;
                   const nonZero = ex.weights.filter((v) => v > 0);
                   if (nonZero.length < 2) return null;
                   const mn = Math.min(...nonZero),
                     mx = Math.max(...nonZero);
                   if (mx === mn) return 100;
-                  return Math.round(((wSel - mn) / (mx - mn)) * 100);
+                  return Math.max(0, Math.min(100, Math.round(((wSel - mn) / (mx - mn)) * 100)));
                 })();
                 return (
                   <div
@@ -1696,18 +1762,18 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                 'Мышца «$1» не входит в день «$2» — проверьте совместимость сплита с выбранными группами',
               );
           const paramChips: string[] = [];
-          paramChips.push(`уровень ${bbLevel}`);
+          paramChips.push(`уровень «${QL_LEVEL_RU[bbLevel] || bbLevel}»`);
           if (bbTrainingYears !== undefined) paramChips.push(`стаж ${bbTrainingYears}л`);
-          paramChips.push(`цель ${bbGoal}`);
-          paramChips.push(`фокус ${bbTrainingFocus}`);
-          paramChips.push(`методика ${bbMethodology}`);
+          paramChips.push(`цель «${QL_GOAL_RU[bbGoal] || bbGoal}»`);
+          paramChips.push(`фокус ${QL_FOCUS_RU[bbTrainingFocus] || bbTrainingFocus}`);
+          paramChips.push(`методика «${methodologySpecFor(bbMethodology).labelRu}»`);
           paramChips.push(`сплит ${builtPlan.pattern?.name || builtPlan.pattern?.id || '—'}`);
-          paramChips.push(`объём ${bbVolGoal}${trainingVolumeMode === 'high' ? ' (объёмный)' : ''}`);
-          if (weakPoints.length) paramChips.push(`слабые: ${weakPoints.join(', ')}`);
-          if (specializationMode) paramChips.push(`специализация ${specTargets.join('+')}`);
+          paramChips.push(`объём ${QL_VOL_GOAL_RU[bbVolGoal] || bbVolGoal}${trainingVolumeMode === 'high' ? ' (объёмный)' : ''}`);
+          if (weakPoints.length) paramChips.push(`слабые: ${weakPoints.map(qlMuscle).join(', ')}`);
+          if (specializationMode) paramChips.push(`специализация ${specTargets.map(qlMuscle).join(' + ')}`);
           if (bbEquipment.length)
-            paramChips.push(`оборудование ${bbEquipment.slice(0, 3).join(', ')}${bbEquipment.length > 3 ? '…' : ''}`);
-          if (injuries.length) paramChips.push(`травмы ${injuries.length}`);
+            paramChips.push(`оборудование: ${bbEquipment.slice(0, 3).map((eq) => QL_EQUIP_RU[eq] || eq).join(', ')}${bbEquipment.length > 3 ? '…' : ''}`);
+          if (injuries.length) paramChips.push(`травм: ${injuries.length}`);
           if (garbage.length === 0) {
             return (
               <div
@@ -1916,15 +1982,15 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
         })()}
       </CollapsibleCard>
       {/* Рекомендации — единственные, детали уже в них (quality.details убраны как дубль) */}
-      <CollapsibleCard
-        title="💡 Рекомендации по качеству плана"
-        defaultOpen={false}
-        headerStyle={{
-          background: 'linear-gradient(135deg, rgba(245,158,11,0.08), rgba(245,158,11,0.03))',
-          color: '#f59e0b',
-        }}
-      >
-        {quality.recommendations && quality.recommendations.length > 0 && (
+      {quality.recommendations && quality.recommendations.length > 0 && (
+        <CollapsibleCard
+          title="💡 Рекомендации по качеству плана"
+          defaultOpen={false}
+          headerStyle={{
+            background: 'linear-gradient(135deg, rgba(245,158,11,0.08), rgba(245,158,11,0.03))',
+            color: '#f59e0b',
+          }}
+        >
           <div style={{ ...CARD, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)' }}>
             <div style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', marginBottom: 6, display: 'none' }}>
               💡 Рекомендации по качеству плана
@@ -1944,66 +2010,68 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
               </div>
             ))}
           </div>
-        )}
-      </CollapsibleCard>
-      <CollapsibleCard
-        title="📊 Объём по неделям (сетов)"
-        defaultOpen={false}
-        headerStyle={{
-          background: 'linear-gradient(135deg, rgba(96,165,250,0.08), rgba(96,165,250,0.03))',
-          color: '#60a5fa',
-        }}
-      >
-        {(() => {
-          const vdata: WeekVolume[] = W.map((w) => {
-            const muscles: Record<string, number> = {};
-            w.sessions.forEach((s) =>
-              s.exercises.forEach((e) => {
-                const m = e.muscle || 'other';
-                muscles[m] = (muscles[m] || 0) + e.sets;
-              }),
-            );
-            return { week: w.week, totalSets: Object.values(muscles).reduce((a, b) => a + b, 0), muscles };
-          });
-          if (vdata.length < 2) return null;
-          return (
+        </CollapsibleCard>
+      )}
+      {(() => {
+        const vdata: WeekVolume[] = W.map((w) => {
+          const muscles: Record<string, number> = {};
+          w.sessions.forEach((s) =>
+            s.exercises.forEach((e) => {
+              if ((e as any).warmupActivator) return;
+              const m = e.muscle || 'other';
+              muscles[m] = (muscles[m] || 0) + e.sets;
+            }),
+          );
+          return { week: w.week, totalSets: Object.values(muscles).reduce((a, b) => a + b, 0), muscles };
+        });
+        if (vdata.length < 2) return null;
+        return (
+          <CollapsibleCard
+            title="📊 Объём по неделям (сетов)"
+            defaultOpen={false}
+            headerStyle={{
+              background: 'linear-gradient(135deg, rgba(96,165,250,0.08), rgba(96,165,250,0.03))',
+              color: '#60a5fa',
+            }}
+          >
             <div style={{ ...CARD }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}>
                 📊 Объём по неделям (сетов)
               </div>
               <VolumeByWeekChart data={vdata} />
             </div>
-          );
-        })()}
-      </CollapsibleCard>
-      <CollapsibleCard
-        title="📉 Динамика RIR по неделям"
-        defaultOpen={false}
-        headerStyle={{
-          background: 'linear-gradient(135deg, rgba(168,85,247,0.08), rgba(168,85,247,0.03))',
-          color: '#a855f7',
-        }}
-      >
-        {(() => {
-          const rdata: RirRecord[] = [];
-          W.forEach((w) =>
-            w.sessions.forEach((s) =>
-              s.exercises.forEach((e) =>
-                rdata.push({ week: w.week, exercise: e.name || e.muscle || '', rir: e.rir || 0 }),
-              ),
-            ),
-          );
-          if (rdata.length < 2) return null;
-          return (
+          </CollapsibleCard>
+        );
+      })()}
+      {(() => {
+        const rdata: RirRecord[] = [];
+        W.forEach((w) =>
+          w.sessions.forEach((s) =>
+            s.exercises.forEach((e) => {
+              if ((e as any).warmupActivator || (e as any).rirMissing || !Number.isFinite(e.rir)) return;
+              rdata.push({ week: w.week, exercise: e.name || e.muscle || '', rir: e.rir });
+            }),
+          ),
+        );
+        if (rdata.length < 2) return null;
+        return (
+          <CollapsibleCard
+            title="📉 Динамика RIR по неделям"
+            defaultOpen={false}
+            headerStyle={{
+              background: 'linear-gradient(135deg, rgba(168,85,247,0.08), rgba(168,85,247,0.03))',
+              color: '#a855f7',
+            }}
+          >
             <div style={{ ...CARD, marginTop: 8 }}>
               <div style={{ fontSize: 11, fontWeight: 700, color: '#a855f7', marginBottom: 6 }}>
                 📉 Динамика RIR по неделям
               </div>
               <RirDriftChart data={rdata} />
             </div>
-          );
-        })()}
-      </CollapsibleCard>
+          </CollapsibleCard>
+        );
+      })()}
       <CollapsibleCard
         title="📈 Оценка тренировочной нагрузки"
         defaultOpen={false}
@@ -2057,7 +2125,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
                 </span>
               </div>
               <div style={{ marginTop: 6, ...SMALL }}>
-                Хроническая нагрузка (28д) vs острая (7д). Цель: 0.8-1.3. Разгрузка при {`>`}1.5.
+                Хроническая нагрузка (28д) vs острая (7д). Цель: 0.8–1.3. Повышенный риск / разгрузка при {`>`}1.3 (критический пик {`>`}1.5).
               </div>
             </div>
           )}
@@ -2079,7 +2147,7 @@ export const BbQualityLoadChecks: React.FC<BbQualityLoadChecksProps> = ({ ctx })
             startVolumeSets={Math.round(
               W.reduce(
                 (s, w) =>
-                  s + w.sessions.reduce((ss, sess) => ss + sess.exercises.reduce((sss, e) => sss + e.sets, 0), 0),
+                  s + w.sessions.reduce((ss, sess) => ss + sess.exercises.filter((e: any) => !e.warmupActivator).reduce((sss, e) => sss + e.sets, 0), 0),
                 0,
               ) / Math.max(1, W.length),
             )}

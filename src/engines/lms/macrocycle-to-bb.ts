@@ -274,22 +274,43 @@ function buildBaseBBProgram(total: number, opts: MacrocycleToBBOptions, pedAdapt
   return userProg;
 }
 
+function restoreWorkingWeekIfBuilderDeload(w: UserWeek, allWeeks: UserWeek[], idx: number): UserWeek {
+  if (!w.deload && String(w.phase || '').toLowerCase() !== 'deload') return w;
+  for (let d = 1; d < allWeeks.length; d++) {
+    const prev = idx - d >= 0 ? allWeeks[idx - d] : null;
+    if (prev && !prev.deload && String(prev.phase || '').toLowerCase() !== 'deload') {
+      return cloneWeekWithFreshIds(prev, w.week, 1);
+    }
+    const next = idx + d < allWeeks.length ? allWeeks[idx + d] : null;
+    if (next && !next.deload && String(next.phase || '').toLowerCase() !== 'deload') {
+      return cloneWeekWithFreshIds(next, w.week, 1);
+    }
+  }
+  return w;
+}
+
 /**
  * Переразметить phase/deload недель UserProgram из BB-макроцикла.
  * Сохраняет все упражнения/блоки/сеты. Применяет phase-specific volume/RIR
  * для каждой фазы BB-макроцикла (Helms 2022, Bompa 2009, NSCA 2021).
  */
 function remapWeeksFromBbMacrocycle(weeks: UserWeek[], macro: BBMacrocycle): UserWeek[] {
-  return weeks.map(w => {
+  return weeks.map((w, idx) => {
     const active = bbMacroToActiveBlock(macro, w.week);
     if (!active) return w;
     const phase = bbMacroPhaseToUserPhase(active.phase);
     const deload = isDeloadLikeBbMacroPhase(active.phase);
     const periodicDeload = !deload && shouldPeriodicDeload(active.phase, w.week, active.weekOffset, active.weeks);
-    const adjustedSessions = w.sessions
-      .map(s => adjustBbSessionForPhase(s, active.phase, phase, deload || periodicDeload))
+    const targetDeload = deload || periodicDeload;
+    const sourceDeload = !!w.deload || String(w.phase || '').toLowerCase() === 'deload';
+    if (sourceDeload && targetDeload) {
+      return { ...w, phase, deload: true };
+    }
+    const baseWeek = sourceDeload && !targetDeload ? restoreWorkingWeekIfBuilderDeload(w, weeks, idx) : w;
+    const adjustedSessions = baseWeek.sessions
+      .map(s => adjustBbSessionForPhase(s, active.phase, phase, targetDeload))
       .filter((s): s is UserWeek['sessions'][number] => s !== null);
-    return { ...w, phase, deload: deload || periodicDeload, sessions: adjustedSessions };
+    return { ...baseWeek, phase, deload: targetDeload, sessions: adjustedSessions };
   });
 }
 
@@ -298,7 +319,7 @@ function remapWeeksFromBbMacrocycle(weeks: UserWeek[], macro: BBMacrocycle): Use
  * Использует MACRO_PHASE_TO_BB для маппинга фаз в BB-фазы.
  */
 function remapWeeksFromMacrocycle(weeks: UserWeek[], macro: Macrocycle): UserWeek[] {
-  return weeks.map(w => {
+  return weeks.map((w, idx) => {
     const active = macrocycleToActiveCycle(macro, w.week);
     const block: MacroBlock | undefined = active?.block;
     if (!block) return w;
@@ -306,10 +327,16 @@ function remapWeeksFromMacrocycle(weeks: UserWeek[], macro: Macrocycle): UserWee
     const phase = bbMacroPhaseToUserPhase(bbPhase);
     const deload = isDeloadLikeMacroPhase(block.phase);
     const periodicDeload = !deload && shouldPeriodicDeload(block.phase, w.week, block.weekOffset, block.weeks);
-    const adjustedSessions = w.sessions
-      .map(s => adjustBbSessionForPhase(s, bbPhase, phase, deload || periodicDeload, block.phase))
+    const targetDeload = deload || periodicDeload;
+    const sourceDeload = !!w.deload || String(w.phase || '').toLowerCase() === 'deload';
+    if (sourceDeload && targetDeload) {
+      return { ...w, phase, deload: true };
+    }
+    const baseWeek = sourceDeload && !targetDeload ? restoreWorkingWeekIfBuilderDeload(w, weeks, idx) : w;
+    const adjustedSessions = baseWeek.sessions
+      .map(s => adjustBbSessionForPhase(s, bbPhase, phase, targetDeload, block.phase))
       .filter((s): s is UserWeek['sessions'][number] => s !== null);
-    return { ...w, phase, deload: deload || periodicDeload, sessions: adjustedSessions };
+    return { ...baseWeek, phase, deload: targetDeload, sessions: adjustedSessions };
   });
 }
 

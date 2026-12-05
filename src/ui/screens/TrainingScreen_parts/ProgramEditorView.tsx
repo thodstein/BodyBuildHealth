@@ -255,7 +255,7 @@ export interface ProgramEditorProps {
   onChange: (p: UserProgram) => void;
   /** Замена состояния БЕЗ записи в историю (undo/redo). По умолчанию — onChange. */
   onReplace?: (p: UserProgram) => void;
-  onSave: (note?: string) => boolean | void;
+  onSave: (note?: string, override?: UserProgram) => boolean | void;
   onBack: () => void;
   onNext?: () => void;
   mode: ManualMode;
@@ -714,9 +714,9 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   };
   // U5: при ручном сохранении — обновляем baseline
   const handleSave = useCallback(
-    (note?: string): boolean => {
-      if (onSave(note) !== false) {
-        lastSavedRef.current = JSON.stringify(program);
+    (note?: string, override?: UserProgram): boolean => {
+      if (onSave(note, override) !== false) {
+        lastSavedRef.current = JSON.stringify(override ?? program);
         setIsDirty(false);
         setSaveTick((value) => value + 1);
         return true;
@@ -4829,7 +4829,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               </div>
             );
           })()}
-          <HybridPlanPanel program={program} onChange={(hybrid) => update({ hybrid })} onSave={onSave} />
+          <HybridPlanPanel program={program} onChange={(hybrid) => update({ hybrid })} onSave={handleSave} />
         </>
       )}
 

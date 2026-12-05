@@ -51,8 +51,7 @@ export function dataUrlToFile(dataUrl: string, filename = 'photo.jpg'): File | n
       for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     } else {
       const dec = decodeURIComponent(raw);
-      bytes = new Uint8Array(dec.length);
-      for (let i = 0; i < dec.length; i++) bytes[i] = dec.charCodeAt(i);
+      bytes = new TextEncoder().encode(dec);
     }
     return new File([bytes as BlobPart], filename, { type: mime });
   } catch {
@@ -99,9 +98,11 @@ export async function copyOrShareText(text: string, shareTitle = 'Health Engine'
  * native — Documents + Share-диалог, web — классический <a download>.
  */
 export async function saveTextFileApk(filename: string, text: string, mime = 'text/plain;charset=utf-8'): Promise<ApkShareOutcome> {
+  const omitBom = /\.(ics|json)$/i.test(filename) || /text\/calendar|application\/json/i.test(mime);
+  const payload = omitBom ? text.replace(/^\uFEFF/, '') : '\uFEFF' + text.replace(/^\uFEFF/, '');
   if (isNativeApp()) {
     try {
-      const ok = await saveTextFile(filename, text);
+      const ok = await saveTextFile(filename, payload);
       return ok ? 'saved' : 'failed';
     } catch {
       return 'failed';
@@ -111,8 +112,6 @@ export async function saveTextFileApk(filename: string, text: string, mime = 'te
     // Идемпотентность BOM: производители, которые несут BOM в самой строке
     // (диагностические CSV зоны ТА/стронг), иначе получали бы ДВА BOM на вебе.
     // Для .ics (RFC 5545) и .json (RFC 8259) BOM запрещён и ломает парсеры календарей/JSON.
-    const omitBom = /\.(ics|json)$/i.test(filename) || /text\/calendar|application\/json/i.test(mime);
-    const payload = omitBom ? text.replace(/^\uFEFF/, '') : '\uFEFF' + text.replace(/^\uFEFF/, '');
     const blob = new Blob([payload], { type: mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -195,7 +194,12 @@ export async function saveBlobApk(filename: string, blob: Blob): Promise<ApkShar
       });
       const base64 = dataUrl.includes(',') ? dataUrl.slice(dataUrl.indexOf(',') + 1) : dataUrl;
       const { Filesystem, Directory } = await import('@capacitor/filesystem');
-      const res = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Documents });
+      let res: { uri: string };
+      try {
+        res = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Documents });
+      } catch {
+        res = await Filesystem.writeFile({ path: filename, data: base64, directory: Directory.Cache });
+      }
       try {
         const { Share } = await import('@capacitor/share');
         await Share.share({ title: filename, url: res.uri });

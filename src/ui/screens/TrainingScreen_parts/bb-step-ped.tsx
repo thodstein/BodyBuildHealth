@@ -98,30 +98,52 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
   const canBlastCruise = !isMinor && peds.length > 0 && coursePhase !== 'pct' && coursePhase !== 'off';
   /* Пресет — явная макро-команда над настройками шага 1: применяем и СООБЩАЕМ,
      что изменили (раньше перезапись была тихой, а meadows не делал ничего). */
+  const methPreview = !isMinor && peds.length > 0
+    ? (() => {
+        try {
+          return recommendPEDMethodology({ peds: peds as any, pedDoses, level, goal, focus: trainingFocus, totalWeeks: weeks, phaseOverride: pedPhaseOverride });
+        } catch {
+          return null;
+        }
+      })()
+    : null;
+  const jgActive = !!methPreview?.jointGuard;
+  const canUseFst7 = level === 'enhanced' && !jgActive;
+  const canUseDcLite = level === 'advanced' || level === 'enhanced';
+
   const applyProPreset = (v: string) => {
     const aasDose = Number(pedDoses?.AAS || 0);
-    if (v === 'dc' && ((level !== 'advanced' && level !== 'enhanced') || aasDose < 750)) {
-      flash('⚠ Пресет DC требует уровень Advanced/Enhanced и курс ААС ≥ 750 мг/нед — применена облегчённая конфигурация');
+    const warnings: string[] = [];
+    if (v === 'dc' && (!canUseDcLite || aasDose < 750)) {
+      warnings.push('⚠ Пресет DC требует Advanced/Enhanced и ААС ≥ 750 мг/нед (применена облегчённая конфигурация)');
     }
-    if (v === 'fortitude' && level !== 'enhanced') {
-      flash('⚠ FST-7 в Fortitude доступен только для Enhanced; применены гигант-суперсеты');
+    if (v === 'fortitude' && !canUseFst7) {
+      warnings.push(
+        level !== 'enhanced'
+          ? '⚠ FST-7 в Fortitude доступен только для Enhanced — применены гигант-суперсеты'
+          : '⚠ FST-7 в Fortitude заблокирован защитой суставов (Joint-Guard) — применены гигант-суперсеты',
+      );
     }
     setProPreset(v);
     const changes: string[] = [];
     if (v === 'dc') {
       if (dupMode === 'none') { setDupMode('strength_hypertrophy' as DUPMode); changes.push('DUP → сила/гипертрофия'); }
-      if (!dcMode && (level === 'advanced' || level === 'enhanced') && aasDose >= 750) { setDcMode(true); changes.push('DC-лайт → вкл'); }
+      if (!dcMode && canUseDcLite && aasDose >= 750) { setDcMode(true); changes.push('DC-лайт → вкл'); }
       changes.push('сплит: рекомендация Upper/Lower или PPL');
     } else if (v === 'fortitude') {
       if (supersetMode !== 'giant') { setSupersetMode('giant'); changes.push('суперсеты → гигант'); }
-      if (volumeScheme === 'standard' && level === 'enhanced') { setVolumeScheme('fst7'); changes.push('схема объёма → FST-7'); }
+      if (volumeScheme === 'standard' && canUseFst7) { setVolumeScheme('fst7'); changes.push('схема объёма → FST-7'); }
       changes.push('сплит: рекомендация Upper/Lower 5 или FullBody 4');
     } else if (v === 'meadows') {
       if (methodology !== 'mountain_dog') { setMethodology('mountain_dog'); changes.push('порядок → Mountain Dog'); }
       changes.push('сплит: рекомендация PPL или Arnold');
     }
-    if (v === 'none') flash('Пресет снят — настройки шага 1 не меняются');
-    else if (changes.length) flash(`🏆 Пресет: ${changes.join(' · ')}`);
+    if (v === 'none') {
+      flash('Пресет снят — настройки шага 1 не меняются');
+    } else {
+      const prefix = warnings.length ? warnings.join(' · ') + ' · ' : '';
+      flash(`${prefix}🏆 Пресет: ${changes.join(' · ')}`);
+    }
   };
 
   return (
@@ -206,7 +228,35 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
               {meth.insulinSafety && <div style={{ ...NOTE, color: '#fbbf24', marginBottom: 4, padding: '5px 7px', background: 'rgba(251,191,36,0.08)', borderRadius: 6, border: '1px solid rgba(251,191,36,0.2)' }}>🛡 Инсулин {meth.insulinSafety.doseIU} IU: ≥{meth.insulinSafety.requiredCarbsG} г быстрых углеводов + 10-20 г EAA вокруг инъекции, глюкометр и сахара под рукой. Старт 3-5 IU.</div>}
               {meth.periWorkout?.intraNote && <div style={{ fontSize: 10, color: '#fbbf24', marginBottom: 4 }}>🍚 {meth.periWorkout.intraNote}</div>}
               {meth.periWorkout?.warning && <div style={{ fontSize: 10, color: '#f87171', marginBottom: 4 }}>⚠ {meth.periWorkout.warning}</div>}
-              <div style={{ ...NOTE, opacity: 0.9 }}>📋 Тяж: {meth.recommendedScheme.heavy} · Памп: {meth.recommendedScheme.pump} {proPreset !== 'none' ? `· Пресет ${proPreset}` : ''}</div>
+              {(() => {
+                const SCHEME_RU: Record<string, string> = {
+                  strength_5x5: 'Сила 5×5',
+                  hypertrophy_8_12: 'Гипертрофия 8–12',
+                  pump_15_20: 'Памп 15–20',
+                  myo_reps: 'Myo-повторы',
+                  dc_rp: 'DC Отдых-пауза',
+                  fst7: 'FST-7',
+                  gvt: 'GVT 10×10',
+                  gironda_8x8: '8×8 Жиронды',
+                  bfr: 'BFR окклюзия',
+                  lengthened_partial: 'Частичные в растянутой',
+                  cluster: 'Кластеры',
+                  fortitude_mr: 'Fortitude Muscle Rounds',
+                };
+                const PRESET_RU: Record<string, string> = {
+                  dc: 'DC Training',
+                  fortitude: 'Fortitude',
+                  meadows: 'Meadows (Mountain Dog)',
+                };
+                const hLbl = SCHEME_RU[meth.recommendedScheme.heavy] || meth.recommendedScheme.heavy;
+                const pLbl = SCHEME_RU[meth.recommendedScheme.pump] || meth.recommendedScheme.pump;
+                const prLbl = PRESET_RU[proPreset] || proPreset;
+                return (
+                  <div style={{ ...NOTE, opacity: 0.9 }}>
+                    📋 Тяж: {hLbl} · Памп: {pLbl}{proPreset !== 'none' ? ` · Пресет: ${prLbl}` : ''}
+                  </div>
+                );
+              })()}
               <div style={{ ...NOTE, opacity: 0.85, marginTop: 4 }}>🔄 Все сплиты адаптируются под фарму (выбор сохранён, объём ×{(pedAdapt.combinedMrvMultiplier || 1).toFixed(2)})</div>
               {(() => {
                 try {
@@ -254,8 +304,14 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
       >
         <BbRowSwitch checked={bfrMode} onChange={setBfrMode} icon="🩸" accent="#ec4899"
           title={`BFR окклюзия${bfrMode ? ' (30-15-15-15)' : ''}`} desc="Только памп-изоляции: 20-30% 1ПМ, схема 30-15-15-15, пауза 30 сек. Не для базы." />
-        <BbRowSwitch checked={dcMode} onChange={setDcMode} icon="🎯" accent="#ef4444"
-          title="DC-лайт (Dante)" desc="Ротация-3 топ-лифтов + widowmaker + круиз каждые 6 нед. Гейт: AAS от 750 + advanced/enhanced." />
+        <BbRowSwitch checked={dcMode} onChange={v => {
+          if (v && (!canUseDcLite || Number(pedDoses?.AAS || 0) < 750)) {
+            flash('DC-лайт требует уровень «Опытный/На курсе» и ААС ≥ 750 мг/нед');
+            return;
+          }
+          setDcMode(v);
+        }} icon="🎯" accent="#ef4444"
+          title="DC-лайт (Dante)" desc="Ротация-3 топ-лифтов + widowmaker + круиз каждые 6 нед. Гейт: AAS от 750 + продвинутый/на курсе." />
         <BbRowSwitch
           checked={canBlastCruise ? blastCruiseEnabled : false}
           onChange={v => {
@@ -325,13 +381,18 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
           const n = nut[goal] || nut.mass;
           const calMult = (pedAdapt.combinedMrvMultiplier - 1) * 3 + 1;
           const adjCal = goal === 'cut' ? n.cal : n.cal.replace(/\d+/g, m => String(Math.round(Number(m) * calMult)));
+          const mrvUp = pedAdapt.combinedMrvMultiplier > 1;
           return (
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 6, ...NOTE }}>
               <div><span>Калории: </span><span style={{ fontWeight: 700, color: '#f59e0b' }}>{adjCal}</span></div>
               <div><span>Белок: </span><span style={{ fontWeight: 700, color: '#22c55e' }}>{n.pro}</span></div>
               <div style={{ gridColumn: '1/-1' }}>💡 {n.tip}</div>
-              {pedAdapt.combinedMrvMultiplier > 1 && (
-                <div style={{ gridColumn: '1/-1', marginTop: 4, fontSize: 10, color: '#f59e0b' }}>💉 PED увеличивают потребность в калориях и белке — значения скорректированы.</div>
+              {mrvUp && (
+                <div style={{ gridColumn: '1/-1', marginTop: 4, fontSize: 10, color: '#f59e0b' }}>
+                  {goal === 'cut'
+                    ? '💉 На курсе целевой дефицит сохраняется; повышен белок и приоритет восстановления (без увеличения калорий).'
+                    : '💉 На курсе повышенная потребность в энергии и восстановлении — профицит/калории пересчитаны (белок ориентируй по верхней границе).'}
+                </div>
               )}
             </div>
           );

@@ -44,7 +44,19 @@ describe('D1 intake: helper + bits (source-guard)', () => {
   it('helper импортирован и вызывается с полями движения', () => {
     expect(SRC).toContain("import { resolveBbDiagIntakeExtras } from '../../../engines/bb/bb-diag-intake.engine';");
     expect(SRC).toContain('resolveBbDiagIntakeExtras({');
-    for (const f of ['movementDriver: bbDiag.movementDriver', 'singleLeg: bbDiag.singleLeg', 'lrVerdicts: bbDiag.lrVerdicts', 'lrTopUp: bbDiag.lrTopUp', 'shoulder: bbDiag.shoulder', 'hinge: bbDiag.hinge', 'ybt: bbDiag.ybt', 'scapPain: bbDiag.scapPain', 'videoStandard: bbDiag.videoStandard', 'driverSubs: bbDiag.driverSubs', 'asymPriority: bbDiag.asymPriority']) {
+    for (const f of [
+      'movementDriver: bbDiag.movementDriver',
+      'singleLeg: bbDiag.singleLeg',
+      'lrVerdicts: bbDiag.lrVerdicts',
+      'lrTopUp: bbDiag.lrTopUp',
+      'shoulder: bbDiag.shoulder',
+      'hinge: bbDiag.hinge',
+      'ybt: bbDiag.ybt',
+      'scapPain: bbDiag.scapPain',
+      'videoStandard: bbDiag.videoStandard',
+      'driverSubs: bbDiag.driverSubs',
+      'asymPriority: bbDiag.asymPriority',
+    ]) {
       expect(SRC.includes(f), f).toBe(true);
     }
   });
@@ -78,7 +90,8 @@ describe('D1 intake: stale-чистка по маркеру lrVerdicts (source-g
 
   it('старые ветки приёма помечены LEGACY', () => {
     expect(/LEGACY[\s\S]{0,500}if \(bbDiag\.lrTopUp/.test(SRC)).toBe(true);
-    expect(/LEGACY[\s\S]{0,500}if \(bbDiag\.returnAction/.test(SRC)).toBe(true);
+    // Условие возврата Prettier переносит: `if (` и `bbDiag.returnAction` на разных строках.
+    expect(/LEGACY[\s\S]{0,500}if \(\s*bbDiag\.returnAction/.test(SRC)).toBe(true);
   });
 
   it('сборка не тронута: движения не пишут mobilityRestrictions/lrTopUp-применение', () => {
@@ -94,7 +107,9 @@ describe('D1 intake: stale-чистка по маркеру lrVerdicts (source-g
 
 describe('П3 print: персист движений в печать плана (source-guard)', () => {
   it('импорт + вызов + вставка после rationale', () => {
-    expect(SRC).toContain("import { buildBbMovementPrintBlock } from '../../../engines/bb/bb-diagnostics-export.engine';");
+    expect(SRC).toContain(
+      "import { buildBbMovementPrintBlock } from '../../../engines/bb/bb-diagnostics-export.engine';",
+    );
     expect(SRC).toContain('movementHtml = buildBbMovementPrintBlock()');
     expect(SRC).toContain('${rationaleHtml}${movementHtml}${weeksHtml}');
   });

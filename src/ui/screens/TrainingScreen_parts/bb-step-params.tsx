@@ -48,6 +48,101 @@ import type { TrainingProfile } from './training-profile';
 import type { SavedBBPlan } from './bb-plans-store';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 
+const PARAMS_GOAL_RU: Record<string, string> = {
+  mass: 'Масса',
+  cut: 'Сушка',
+  recomp: 'Рекомпозиция',
+  maintenance: 'Поддержание',
+  strength_mass: 'Сила + Масса',
+  hypertrophy: 'Гипертрофия',
+  strength: 'Сила',
+  bodybuilding: 'Бодибилдинг',
+  peaking: 'Пикинг',
+  powerlifting: 'Пауэрлифтинг',
+  athletic: 'Атлетизм',
+  rehab: 'Реабилитация',
+};
+const PARAMS_LEVEL_RU: Record<string, string> = {
+  beginner: 'Новичок',
+  intermediate: 'Средний',
+  advanced: 'Опытный',
+  enhanced: 'На курсе (PED)',
+};
+const PARAMS_DIR_RU: Record<string, string> = {
+  bodybuilding: 'Бодибилдинг',
+  strength: 'Сила',
+  both: 'Сила + ББ',
+  powerbuilding: 'Пауэрбилдинг',
+};
+const PARAMS_CONF_RU: Record<string, string> = {
+  high: 'высокая',
+  medium: 'средняя',
+  low: 'низкая',
+};
+
+const NullableNumInput: React.FC<{
+  value: number | null | undefined;
+  min: number;
+  max: number;
+  step?: number;
+  placeholder?: string;
+  style?: React.CSSProperties;
+  onCommit: (v: number | null) => void;
+}> = ({ value, min, max, step, placeholder, style, onCommit }) => {
+  const [draft, setDraft] = React.useState(value == null ? '' : String(value));
+  const [focused, setFocused] = React.useState(false);
+  React.useEffect(() => {
+    if (!focused) setDraft(value == null ? '' : String(value));
+  }, [value, focused]);
+  const commit = () => {
+    const raw = draft.trim().replace(',', '.');
+    if (!raw) {
+      setDraft('');
+      if (value != null) onCommit(null);
+      return;
+    }
+    const parsed = parseFloat(raw);
+    if (!Number.isFinite(parsed)) {
+      setDraft(value == null ? '' : String(value));
+      return;
+    }
+    const clamped = Math.max(min, Math.min(max, parsed));
+    setDraft(String(clamped));
+    if (clamped !== value) onCommit(clamped);
+  };
+  return (
+    <input
+      type="text"
+      inputMode="decimal"
+      value={focused ? draft : (value == null ? '' : String(value))}
+      placeholder={placeholder}
+      aria-label={placeholder}
+      data-min={min}
+      data-max={max}
+      data-step={step}
+      onFocus={() => {
+        setFocused(true);
+        setDraft(value == null ? '' : String(value));
+      }}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        setFocused(false);
+        commit();
+      }}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') {
+          commit();
+          (e.currentTarget as HTMLInputElement).blur();
+        } else if (e.key === 'Escape') {
+          setDraft(value == null ? '' : String(value));
+          setFocused(false);
+        }
+      }}
+      style={style}
+    />
+  );
+};
+
 export interface BbParamsStepProps {
   planMode: PlanMode;
   setPlanMode: React.Dispatch<React.SetStateAction<PlanMode>>;
@@ -268,7 +363,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           <div style={{ minWidth: 0, flex: '1 1 200px' }}>
             <div style={{ fontSize: 12, fontWeight: 800, color: 'var(--accent, #00e68a)' }}>⚡ Быстрый старт по профилю</div>
             <div style={{ fontSize: 10.5, color: 'var(--text-dim, rgba(255,255,255,0.82))', marginTop: 2 }}>
-              {bbDays} дн/нед · {bbWeeks} нед · цель «{bbGoal}» · уровень «{bbLevel}» — собрать оптимальный сплит сразу в 1 клик.
+              {bbDays} дн/нед · {bbWeeks} нед · цель «{PARAMS_GOAL_RU[bbGoal] || bbGoal}» · уровень «{PARAMS_LEVEL_RU[bbLevel] || bbLevel}» — собрать оптимальный сплит сразу в 1 клик.
             </div>
           </div>
           <button type="button" data-bb="quick-start-btn" onClick={onQuickBuild} style={{ ...BTN, padding: '10px 14px', fontSize: 12, whiteSpace: 'nowrap' }}>
@@ -318,14 +413,14 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             {bbSource === 'cycle' && (
               <div style={{ marginTop: 8 }}>
                 <PopupSelect label="BB-цикл" value={selectedCycleId} onChange={v => { setSelectedCycleId(v); const c = getCycleById(v); if (c) { setBbDays(c.meta.sessionsPerWeek); setBbWeeks(c.meta.weeks); } }} options={
-                  bbCyclesList.map(c => ({ id: c.meta.id, label: `${c.meta.title} (${c.meta.weeks} нед, ${c.meta.sessionsPerWeek}×/нед)`, description: c.meta.description?.slice(0, 120) }))
+                  bbCyclesList.map(c => ({ id: c.meta.id, label: `${c.meta.title} (${c.meta.weeks} нед, ${c.meta.sessionsPerWeek}×/нед)`, desc: c.meta.description?.slice(0, 120) }))
                 } />
                 {selectedCycleId && (() => {
                   const c = getCycleById(selectedCycleId);
                   if (!c) return null;
                   return (
                     <div style={{ marginTop: 6, ...NOTE, lineHeight: 1.5 }}>
-                      <div><b>Уровень:</b> {c.meta.level}{c.meta.targetFocus ? <> · <b>Фокус:</b> {c.meta.targetFocus}</> : null}</div>
+                      <div><b>Уровень:</b> {PARAMS_LEVEL_RU[c.meta.level] || c.meta.level}{c.meta.targetFocus ? <> · <b>Фокус:</b> {PARAMS_GOAL_RU[c.meta.targetFocus] || MUSCLE_LABEL_RU[c.meta.targetFocus] || c.meta.targetFocus}</> : null}</div>
                       {c.meta.deloadWeeks && c.meta.deloadWeeks.length > 0 && <div><b>Разгрузка:</b> нед {c.meta.deloadWeeks.join(', ')}</div>}
                       {c.meta.rirProgression && <div><b>RIR:</b> {c.meta.rirProgression.start}→{c.meta.rirProgression.end}</div>}
                       {c.meta.phases && c.meta.phases.length > 0 && <div><b>Фазы:</b> {c.meta.phases.map(ph => ph.title || `нед ${ph.weekStart}-${ph.weekEnd}`).join(', ')}</div>}
@@ -344,7 +439,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
                   if (!p) return null;
                   return (
                     <div style={{ marginTop: 6, ...NOTE, lineHeight: 1.5 }}>
-                      <div><b>Программа:</b> {p.name} · {p.author} · {p.level} · {p.daysPerWeek} дн/нед · {p.durationWeeks} нед · цель {p.goal}{p.direction && p.direction !== p.goal ? ` (${p.direction})` : ''}</div>
+                      <div><b>Программа:</b> {p.name} · {p.author} · {PARAMS_LEVEL_RU[p.level] || p.level} · {p.daysPerWeek} дн/нед · {p.durationWeeks} нед · цель {PARAMS_GOAL_RU[p.goal] || p.goal}{p.direction && p.direction !== p.goal ? ` (${PARAMS_DIR_RU[p.direction] || p.direction})` : ''}</div>
                       {p.targetAudience && <div style={{ marginTop: 3 }}><b>Кому:</b> {p.targetAudience.slice(0, 160)}{p.targetAudience.length > 160 ? '…' : ''}</div>}
                       {p.warnings && p.warnings.length > 0 && (
                         <div style={{ marginTop: 3, padding: '4px 8px', borderRadius: 8, background: 'rgba(245,158,11,0.08)', color: '#fbbf24' }}>
@@ -404,7 +499,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             const res = inferPersonalVolumeFromDiary(loadDiarySessions(), 8, bbLevel);
             saveMEVCalibration(res.suggestedCalibration);
             setMevCal(res.suggestedCalibration);
-            flash(`📊 MEV по дневнику (${res.confidence}): ${res.notes[0] || 'готово'}`);
+            flash(`📊 MEV по дневнику (достоверность: ${PARAMS_CONF_RU[res.confidence] || res.confidence}): ${res.notes[0] || 'готово'}`);
           } catch {
             flash('⚠ Не удалось прочитать дневник тренировок');
           }
@@ -481,7 +576,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           <div style={{ fontSize: 11, fontWeight: 700, color: '#3b82f6', marginBottom: 6 }}>📦 Объёмный тренинг <span style={{ fontSize: 10, fontWeight: 400, color: 'var(--text, #fff)' }}>капы от уровня — новичок без фармы 60 сетов недоступно</span></div>
           <div style={{ display: 'flex', gap: 6 }}>
             <button onClick={() => setTrainingVolumeMode('standard')} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, border: trainingVolumeMode === 'standard' ? '2px solid #3b82f6' : '1px solid rgba(255,255,255,0.08)', background: trainingVolumeMode === 'standard' ? 'rgba(59,130,246,0.15)' : 'rgba(255,255,255,0.02)', color: trainingVolumeMode === 'standard' ? '#3b82f6' : 'var(--text, #fff)' }}>Обычный</button>
-            <button onClick={() => { if (bbLevel === 'beginner' && peds.length === 0) flash('Объёмный для новичка: капы 24/10, объём MRV, GVT/FST-7 доступны.'); setTrainingVolumeMode('high'); }} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, border: trainingVolumeMode === 'high' ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.08)', background: trainingVolumeMode === 'high' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.02)', color: trainingVolumeMode === 'high' ? '#f59e0b' : 'var(--text, #fff)' }}>Объёмный</button>
+            <button onClick={() => { if (bbLevel === 'beginner' && peds.length === 0) flash('Объёмный режим: капы сетов повышены (до 24/10), целевой объём у MRV. FST-7 и 8×8 открываются с уровня «Опытный»/«На курсе».'); setTrainingVolumeMode('high'); }} style={{ flex: 1, padding: '8px 10px', borderRadius: 10, cursor: 'pointer', fontWeight: 700, fontSize: 11, border: trainingVolumeMode === 'high' ? '2px solid #f59e0b' : '1px solid rgba(255,255,255,0.08)', background: trainingVolumeMode === 'high' ? 'rgba(245,158,11,0.15)' : 'rgba(255,255,255,0.02)', color: trainingVolumeMode === 'high' ? '#f59e0b' : 'var(--text, #fff)' }}>Объёмный</button>
           </div>
           <div style={{ marginTop: 6, ...NOTE, lineHeight: 1.5 }}>
             {trainingVolumeMode === 'standard'
@@ -720,11 +815,11 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
         <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap', alignItems: 'center' }}>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, ...NOTE }}>
             Лаб-множитель MRV (авто {labAdjust.mrvMultiplier.toFixed(2)}):
-            <input type="number" step="0.05" min={0.5} max={1.5} value={labMultOverride ?? ''} placeholder="авто" onChange={e2 => { const v = e2.target.value === '' ? null : parseFloat(e2.target.value); setLabMultOverride(v != null && Number.isFinite(v) ? Math.max(0.5, Math.min(1.5, v)) : null); }} style={{ width: 55, ...IN }} />
+            <NullableNumInput value={labMultOverride} min={0.5} max={1.5} step={0.05} placeholder="авто" onCommit={setLabMultOverride} style={{ width: 55, ...IN }} />
           </label>
           <label style={{ display: 'inline-flex', alignItems: 'center', gap: 4, ...NOTE }}>
             Множитель восстановления (0.6–1.5, авто 1.0):
-            <input type="number" step="0.05" min={0.6} max={1.5} value={recoveryOverride ?? ''} placeholder="1.0" onChange={e2 => { const v = e2.target.value === '' ? null : parseFloat(e2.target.value); setRecoveryOverride(v != null && Number.isFinite(v) ? Math.max(0.6, Math.min(1.5, v)) : null); }} style={{ width: 55, ...IN }} />
+            <NullableNumInput value={recoveryOverride} min={0.6} max={1.5} step={0.05} placeholder="1.0" onCommit={setRecoveryOverride} style={{ width: 55, ...IN }} />
           </label>
           <button onClick={() => { setLabMultOverride(null); setRecoveryOverride(null); flash('Оверрайды сброшены — авто'); }} style={{ padding: '3px 8px', borderRadius: 6, fontSize: 10, cursor: 'pointer', border: '1px solid rgba(255,255,255,0.15)', background: 'transparent', color: 'var(--text, #fff)' }}>Сбросить</button>
         </div>
@@ -859,34 +954,42 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           <div style={{ fontSize: 11, fontWeight: 700, color: '#93c5fd', marginBottom: 4 }}>📱 Восстановление (носимое / ручной)</div>
           <div style={{ ...NOTE, opacity: 0.9, marginBottom: 6 }}>Утренний HRV и сон перекрывают профиль в recovery (пишется в he_wearable_daily).</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-            <input type="number" min={10} max={200} placeholder="утр. HRV (мс)"
-              value={wearableData?.morningHRV ?? ''}
-              onChange={e => {
+            <NullableNumInput
+              value={wearableData?.morningHRV ?? null}
+              min={10}
+              max={200}
+              step={1}
+              placeholder="утр. HRV (мс)"
+              onCommit={v => {
                 try {
-                  const raw = e.target.value.trim();
                   const next = { ...(wearableData || {}) } as Record<string, any>;
-                  if (!raw) { delete next.morningHRV; }
-                  else { const v = Math.max(10, Math.min(200, Number(raw))); if (Number.isFinite(v)) next.morningHRV = v; }
+                  if (v == null) { delete next.morningHRV; }
+                  else next.morningHRV = v;
                   if (Object.keys(next).length === 0) localStorage.removeItem('he_wearable_daily');
                   else localStorage.setItem('he_wearable_daily', JSON.stringify(next));
                   setWearableTick(t => t + 1);
                 } catch { /* noop */ }
               }}
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: 'var(--text, #fff)', fontSize: 11, padding: '6px 8px', width: 115, minHeight: 36 }} />
-            <input type="number" min={1} max={14} step="0.5" placeholder="сон (ч)"
-              value={wearableData?.sleepHours ?? ''}
-              onChange={e => {
+              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: 'var(--text, #fff)', fontSize: 11, padding: '6px 8px', width: 115, minHeight: 36 }}
+            />
+            <NullableNumInput
+              value={wearableData?.sleepHours ?? null}
+              min={1}
+              max={14}
+              step={0.5}
+              placeholder="сон (ч)"
+              onCommit={v => {
                 try {
-                  const raw = e.target.value.trim();
                   const next = { ...(wearableData || {}) } as Record<string, any>;
-                  if (!raw) { delete next.sleepHours; }
-                  else { const v = Math.max(1, Math.min(14, Number(raw))); if (Number.isFinite(v)) next.sleepHours = v; }
+                  if (v == null) { delete next.sleepHours; }
+                  else next.sleepHours = v;
                   if (Object.keys(next).length === 0) localStorage.removeItem('he_wearable_daily');
                   else localStorage.setItem('he_wearable_daily', JSON.stringify(next));
                   setWearableTick(t => t + 1);
                 } catch { /* noop */ }
               }}
-              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: 'var(--text, #fff)', fontSize: 11, padding: '6px 8px', width: 95, minHeight: 36 }} />
+              style={{ background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.15)', borderRadius: 6, color: 'var(--text, #fff)', fontSize: 11, padding: '6px 8px', width: 95, minHeight: 36 }}
+            />
             {(wearableData?.morningHRV != null || wearableData?.sleepHours != null) && (
               <button type="button" onClick={() => { try { localStorage.removeItem('he_wearable_daily'); setWearableTick(t => t + 1); } catch { /* noop */ } }}
                 style={{ padding: '6px 10px', borderRadius: 6, border: '1px solid rgba(239,68,68,0.35)', background: 'rgba(239,68,68,0.1)', color: '#f87171', fontSize: 11, cursor: 'pointer', minHeight: 36 }}>

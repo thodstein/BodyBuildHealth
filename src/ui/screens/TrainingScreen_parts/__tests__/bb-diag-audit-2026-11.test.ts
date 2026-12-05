@@ -87,7 +87,7 @@ describe('W2 мост хаб → ББ-авто', () => {
     expect(AUTO).toContain('hasBbOnlyInfo');
     expect(AUTO).toMatch(/d\.orthoGuards/);
     // группы могут отсутствовать целиком
-    expect(AUTO).toMatch(/bbDiag\.groups \?\? \[\]/);
+    expect(AUTO).toMatch(/bbDiag\.groups\s*\?\?\s*\[\]/);
   });
 });
 
@@ -214,7 +214,15 @@ describe('W5 (BB-G-01/02/04) объём-recovery, deep-links, эффект ко�
       expect(HUB).not.toContain(marker);
     }
     // хаб остаётся контейнером: состояние/мемо/хендлеры, а не разметка секций
-    for (const comp of ['<BbWeakTab', '<BbExerciseTab', '<BbStimulusTab', '<BbSymmetryTab', '<BbVolumeTab', '<BbScreeningTab', '<BbNextActionsCard']) {
+    for (const comp of [
+      '<BbWeakTab',
+      '<BbExerciseTab',
+      '<BbStimulusTab',
+      '<BbSymmetryTab',
+      '<BbVolumeTab',
+      '<BbScreeningTab',
+      '<BbNextActionsCard',
+    ]) {
       expect(HUB).toContain(comp);
     }
     // секции без своего состояния: useState/localStorage только в хабе
@@ -231,7 +239,7 @@ describe('W1 дневник хаба обновляется', () => {
     expect(HUB_SURFACE).toContain('diaryNonce');
   });
 
-  it('таймеры тостов чистятся (нет голого setTimeout(() => setToast(\'\'))', () => {
+  it("таймеры тостов чистятся (нет голого setTimeout(() => setToast(''))", () => {
     // единственный таймер — внутри scheduleToastClear (с очисткой по unmount)
     expect(HUB).not.toMatch(/^\s+setTimeout\(\(\) => setToast/m);
     expect(HUB).toContain('const scheduleToastClear');

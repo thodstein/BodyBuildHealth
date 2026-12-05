@@ -85,6 +85,34 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
     .filter(e => e.name === exSwapModal.currentName || isSafeCandidate(e))
     .filter(e => e.name.toLowerCase().includes(q));
 
+  const swapNormMuscle = exSwapModal.muscle.toLowerCase().startsWith('delt_') ? 'shoulders' : exSwapModal.muscle.toLowerCase();
+  const EX_TYPE_RU: Record<string, string> = {
+    compound: 'база',
+    isolation: 'изоляция',
+    core: 'кор',
+    conditioning: 'кондиции',
+  };
+  const EQ_RU: Record<string, string> = {
+    barbell: 'штанга',
+    dumbbell: 'гантели',
+    dumbbells: 'гантели',
+    cable: 'блок',
+    cables: 'блок',
+    machine: 'тренажёр',
+    machines: 'тренажёр',
+    kettlebell: 'гиря',
+    kettlebells: 'гиря',
+    bodyweight: 'свой вес',
+    bands: 'резинки',
+    smith: 'Смит',
+    ez_bar: 'EZ-гриф',
+    trap_bar: 'трэп-гриф',
+  };
+  const fmtEq = (raw: unknown): string => {
+    const arr = Array.isArray(raw) ? raw : raw ? [raw] : [];
+    return arr.map((x) => EQ_RU[String(x).toLowerCase()] || String(x)).join(', ');
+  };
+
   const modalNode = (
     <div style={{ position:'fixed', inset:0, zIndex:250, display:'flex', alignItems:'center', justifyContent:'center', background:'rgba(0,0,0,0.85)', paddingBottom:'env(safe-area-inset-bottom, 0px)' }}
       onClick={onClose}>
@@ -92,7 +120,7 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
         <div style={{ height:3, background:'linear-gradient(90deg,#00e68a,#00c853)' }} />
         <div style={{ padding:'14px 16px', maxHeight:'calc(78vh - 3px)', overflowY:'auto' }}>
           <div style={{ fontSize:14, fontWeight:700, color:'var(--accent, #00e68a)', marginBottom:10 }}>🔄 Замена: {exSwapModal.currentName}</div>
-          {injSet.has(exSwapModal.muscle.toLowerCase()) && (
+          {injSet.has(swapNormMuscle) && (
             <div style={{ fontSize:10, color:'#fbbf24', marginBottom:8, padding:'5px 8px', borderRadius:8, background:'rgba(245,158,11,0.1)', border:'1px solid rgba(245,158,11,0.3)' }}>
               ⚠ Группа в активной травме — оставлены только безопасные варианты.
             </div>
@@ -125,7 +153,7 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
                 style={{ display:'block', width:'100%', padding:'8px 10px', borderRadius:10, minHeight:44, cursor:isCurrent?'default':'pointer', textAlign:'left', fontSize:11, fontWeight:isCurrent?400:500, background:'var(--surface-subtle, rgba(255,255,255,0.03))', border:'1px solid var(--border, rgba(255,255,255,0.08))', color:'var(--text, #fff)', opacity:isCurrent?0.5:1 }}>
                 <div style={{ display:'flex', justifyContent:'space-between', gap:6 }}>
                   <span>{ex.name}{outOfStrict ? ' ⚠' : ''}</span>
-                  <span style={{ fontSize:10.5, color:'var(--text-dim, rgba(255,255,255,0.75))', flexShrink:0 }}>{ex.type} · {ex.equipment}</span>
+                  <span style={{ fontSize:10.5, color:'var(--text-dim, rgba(255,255,255,0.75))', flexShrink:0 }}>{EX_TYPE_RU[String(ex.type || '').toLowerCase()] || ex.type} · {fmtEq(ex.equipment)}</span>
                 </div>
                 {isCurrent && <div style={{ fontSize:10.5, color:'var(--accent, #00e68a)', marginTop:2 }}>✓ текущее</div>}
               </button>;

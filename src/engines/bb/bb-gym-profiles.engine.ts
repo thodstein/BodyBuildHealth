@@ -118,18 +118,23 @@ export function loadGymProfiles(): GymProfile[] {
 
 /** Сохранить или обновить профиль зала. Возвращает актуальный список. */
 export function saveGymProfile(profile: GymProfile): GymProfile[] {
-  const existing = loadGymProfiles().filter((p) => !p.builtin || p.id === profile.id);
-  const customOnly = existing.filter((p) => !p.builtin);
-  const idx = customOnly.findIndex((p) => p.id === profile.id);
-  const saved = {
+  const all = loadGymProfiles();
+  const idx = all.findIndex((p) => p.id === profile.id);
+  const def = DEFAULT_GYM_PROFILES.find((d) => d.id === profile.id);
+  const saved: GymProfile = {
     ...profile,
-    builtin: DEFAULT_GYM_PROFILES.some((d) => d.id === profile.id) ? profile.builtin : false,
+    builtin: def ? (profile.builtin ?? def.builtin) : false,
   };
-  if (idx >= 0) customOnly[idx] = saved;
-  else customOnly.push(saved);
+  if (idx >= 0) all[idx] = saved;
+  else all.push(saved);
+  const toStore = all.filter((p) => {
+    const builtinDef = DEFAULT_GYM_PROFILES.find((d) => d.id === p.id);
+    if (!builtinDef) return true;
+    return JSON.stringify(p) !== JSON.stringify(builtinDef);
+  });
   try {
     if (typeof localStorage !== 'undefined') {
-      localStorage.setItem(GYM_PROFILES_STORAGE_KEY, JSON.stringify(customOnly));
+      localStorage.setItem(GYM_PROFILES_STORAGE_KEY, JSON.stringify(toStore));
     }
   } catch {
     /* quota */
@@ -194,7 +199,12 @@ export function adaptWeekForTravel(
     const usedNames = new Set(session.exercises.map((e) => (e.name || e.exerciseName || '').toLowerCase()));
     for (const ex of session.exercises) {
       if ((ex as any).warmupActivator) continue;
-      if ((ex as any).travelAdaptedWeek === weekNumber) continue;
+      if (
+        (ex as any).travelAdaptedWeek === weekNumber &&
+        JSON.stringify((ex as any).travelAdaptedEquipment || []) === JSON.stringify(equipment)
+      ) {
+        continue;
+      }
       const curCat = (EXERCISE_CATALOG as any[]).find(
         (c) => c.id === ex.exerciseName || c.name === ex.name || c.name === ex.exerciseName,
       );
@@ -257,6 +267,7 @@ export function adaptWeekForTravel(
         }
       }
       (ex as any).travelAdaptedWeek = weekNumber;
+      (ex as any).travelAdaptedEquipment = [...equipment];
       const setsNum = ex.sets || ex.workSets?.length || 2;
       const repsLabel = Array.isArray(ex.repsRange)
         ? `${ex.repsRange[0]}–${ex.repsRange[1]}`
@@ -280,10 +291,11 @@ export function adaptWeekForTravel(
   if (replaced > 0 && !cloned.rationale.includes(rationale)) cloned.rationale.push(rationale);
 
   try {
+    const origEquip = cloned.inputSnapshot?.equipment;
     refreshBBPlanSnapshots(cloned, {
       validationOptions: {
         level,
-        equipment,
+        equipment: Array.isArray(origEquip) && origEquip.length > 0 ? origEquip : equipment,
         excludedExercises: exclIdsBase,
         checkOrder: true,
         methodology: cloned.inputSnapshot?.methodology,

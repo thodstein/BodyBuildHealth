@@ -46,7 +46,10 @@ export function saveContestPrepEverywhere(
 ): BBContestPrepPlan | null {
   const existing = loadContestPrepPlan();
   const existingCfg = existing ? configFromPlan(existing) : null;
-  const mergedCfg: BBContestPrepConfig = existingCfg ? mergeContestPrepConfig(existingCfg, rawCfg) : rawCfg;
+  let mergedCfg: BBContestPrepConfig = existingCfg ? mergeContestPrepConfig(existingCfg, rawCfg) : rawCfg;
+  if (existingCfg && rawCfg.showDate && rawCfg.showDate !== existingCfg.showDate && rawCfg.competitions === undefined) {
+    mergedCfg = { ...mergedCfg, competitions: undefined, mainCompetitionId: undefined };
+  }
   const v = validateBBContestPrepConfig(mergedCfg);
   if (!v.ok) return null;
   if (existing && opts.preservePlan === true) {
@@ -58,7 +61,7 @@ export function saveContestPrepEverywhere(
   }
   let plan: BBContestPrepPlan;
   try {
-    plan = buildBBContestPrepPlan(mergedCfg, {
+    const rebuilt = buildBBContestPrepPlan(mergedCfg, {
       id: opts.id ?? existing?.id,
       prepWeeks: opts.prepWeeks ?? rawCfg.prepWeeks ?? existing?.preparation.weeks,
       taperWeeks: opts.taperWeeks ?? existing?.taper.weeks,
@@ -79,6 +82,22 @@ export function saveContestPrepEverywhere(
       source: opts.source ?? existing?.source ?? 'bb_auto',
       status: opts.status ?? existing?.status,
     });
+    plan = existing
+      ? {
+          ...rebuilt,
+          createdAt: existing.createdAt,
+          frozenWeeks: existing.frozenWeeks,
+          adjustments: existing.adjustments,
+          preparation: {
+            ...rebuilt.preparation,
+            ...(existing.preparation.breakDates ? { breakDates: existing.preparation.breakDates } : {}),
+          },
+          peakWeek: {
+            ...rebuilt.peakWeek,
+            ...(existing.peakWeek.visualAdjust ? { visualAdjust: existing.peakWeek.visualAdjust } : {}),
+          },
+        }
+      : rebuilt;
   } catch {
     return null;
   }

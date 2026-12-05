@@ -57,12 +57,13 @@ export function pedProfileOf(
 ): { hasAAS: boolean; hasGH: boolean; hasIns: boolean } {
   const peds = input.peds || [];
   const doses = (input.pedDoses || {}) as Record<string, number>;
-  const hasAAS = peds.some((x) => {
-    const s = String(x).toLowerCase();
-    return s.includes('aas') || s.includes('тест');
-  }) || num(doses['AAS']) >= 500;
-  const hasGH = peds.some((x) => String(x) === 'GH') || num(doses['GH']) > 0;
-  const hasIns = peds.some((x) => String(x) === 'insulin') || num(doses['insulin']) > 0;
+  const hasExplicitList = peds.length > 0;
+  const aasRe = /aas|тест|test|tren|deca|nandro|npp|bold|prim|drost|mast|stan|oxan|anavar|methan|anadrol|oxymeth|sust|equip|tbol|turinabol|dbol|dianabol|winstrol|primo|dhb|trest|ment|sdrol|superdrol|halo|provir|sarm|ostarine|lgd|rad140|yk11/i;
+  const ghRe = /^(?:gh|hgh|somatropin|гр)$/i;
+  const insRe = /^(?:insulin|инсулин|humalog|novorapid|lantus|apidra|ins)$/i;
+  const hasAAS = peds.some((x) => aasRe.test(String(x))) || (!hasExplicitList && (num(doses['AAS']) >= 500 || Object.entries(doses).some(([k, v]) => aasRe.test(k) && num(v) >= 500)));
+  const hasGH = peds.some((x) => ghRe.test(String(x).trim())) || (!hasExplicitList && (num(doses['GH']) > 0 || Object.entries(doses).some(([k, v]) => ghRe.test(k) && num(v) > 0)));
+  const hasIns = peds.some((x) => insRe.test(String(x).trim())) || (!hasExplicitList && (num(doses['insulin']) > 0 || Object.entries(doses).some(([k, v]) => insRe.test(k) && num(v) > 0)));
   return { hasAAS, hasGH, hasIns };
 }
 
@@ -86,8 +87,8 @@ export function pedClassesOf(input: PedProfileInput): PedClassProfile {
     hasAAS: nameHas(aasRe) || doseHas(aasRe) || num(doses['AAS']) > 0,
     hasGH: peds.some((x) => ghRe.test(String(x).trim())) || doseKeys.some((k) => ghRe.test(k)) || num(doses['GH']) > 0,
     hasIns: peds.some((x) => insRe.test(String(x).trim())) || doseKeys.some((k) => insRe.test(k)) || num(doses['insulin']) > 0,
-    hasMGF: peds.some((x) => /^(?:peg[-_]?)?mgf$/i.test(String(x).trim())) || num(doses['MGF']) > 0,
-    hasIGF1: peds.some((x) => /^igf/i.test(String(x).trim())) || num(doses['IGF1'] ?? doses['IGF']) > 0,
+    hasMGF: peds.some((x) => /^(?:peg[-_]?)?mgf$/i.test(String(x).trim())) || doseKeys.some((k) => /^(?:peg[-_]?)?mgf$/i.test(k)),
+    hasIGF1: peds.some((x) => /^igf/i.test(String(x).trim())) || doseKeys.some((k) => /^igf/i.test(k)),
   };
 }
 

@@ -26,7 +26,9 @@ function between(from: string, to: string): string {
   const i = SRC.indexOf(from);
   if (i < 0) throw new Error(`якорь не найден: ${from}`);
   const j = SRC.indexOf(to, i + from.length);
-  return SRC.slice(i, j < 0 ? SRC.length : j);
+  // Иначе срез уходил до EOF и проверка могла пройти по вызову из другой функции.
+  if (j < 0) throw new Error(`второй якорь не найден: ${to}`);
+  return SRC.slice(i, j);
 }
 
 describe('BB-01: пост-инъекции пере-финализируются', () => {
@@ -38,7 +40,7 @@ describe('BB-01: пост-инъекции пере-финализируются
   it('флаг ставится ровно один раз и только в блоке инъекций', () => {
     expect(count('let postPhaseInjected = false')).toBe(1);
     expect(count('postPhaseInjected = true')).toBe(1);
-    const guard = between('if (exerciseSwaps.length > 0', 'postPhaseInjected = true');
+    const guard = between('exerciseSwaps.length > 0', 'postPhaseInjected = true');
     // Все четыре источника инъекций должны включать пере-финализацию.
     expect(guard).toContain('exerciseSwaps');
     expect(guard).toContain('preferredExerciseIds');
@@ -83,7 +85,7 @@ describe('BB-08/BB-09: контекст доезжает до обоих пут�
     // Оба вызова обёрнуты в *Async: сборка считается в Worker
     // (engines/bb/bb-build-async.ts), иначе кнопка «Собрать» морозит UI.
     expect(count('programToBBPlanAsync(')).toBeGreaterThanOrEqual(1);
-    expect(count('buildBBPlanAsync({')).toBeGreaterThanOrEqual(1);
+    expect(countRe(/buildBBPlanAsync\(\s*\{/)).toBeGreaterThanOrEqual(1);
     // ... и в каждом payload есть возраст и вердикт по боли.
     expect(countRe(/\bage:\s*Number\(/)).toBeGreaterThanOrEqual(2);
     expect(countRe(/\bpainLevel:/)).toBeGreaterThanOrEqual(2);
@@ -96,11 +98,15 @@ describe('BB-08/BB-09: контекст доезжает до обоих пут�
 });
 
 describe('BB-11: пересборка остатка не подменяет чужой сплит', () => {
-  it('обработчик отказывает вне канона сплита и до 2-й недели', () => {
-    const i = SRC.indexOf('const handleReplanRemainder = async () => {');
+  it('обработчик требует план и отказывает до 2-й недели (программы/циклы — in-place)', () => {
+    const i = SRC.indexOf('const handleReplanRemainder = async (');
     expect(i).toBeGreaterThan(-1);
-    const fn = SRC.slice(i, i + 2000);
-    expect(fn).toContain('SPLIT_PATTERNS.some(p => p.id === pid)');
+    const fn = SRC.slice(i, SRC.indexOf('const handleApplySupersetsToSession', i));
+    // Гейты: без плана и до 2-й недели пересборка не запускается. Планы из
+    // программ/циклов теперь поддерживаются движком in-place (ветка
+    // !isKnownSplitPattern в bb-replan.engine), поэтому сплит-канон больше
+    // не требуется — прежний гейт снят осознанно.
+    expect(fn).toContain('if (!effectivePlan)');
     expect(fn).toContain('wk < 2');
     // Пересборка = полная сборка плана (~190 мс) → считается в воркере.
     expect(fn).toContain('replanBBMesoAsync(');

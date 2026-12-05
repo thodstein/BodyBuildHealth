@@ -32,7 +32,8 @@ import { isMobilityRestricted } from './bb-mobility.engine';
  * Возвращает null, если даты нет — вызывающий тогда падает на «все недели».
  */
 function planWeeksStartISO(plan: BBPlan, referenceISO?: string): (string | null)[] | null {
-  const base = String((plan as any)?.planStartWeek || referenceISO || '').slice(0, 10);
+  void referenceISO;
+  const base = String((plan as any)?.planStartWeek || (plan as any)?.inputSnapshot?.planStartWeek || '').slice(0, 10);
   if (!base || !/^\d{4}-\d{2}-\d{2}$/.test(base)) return null;
   const out: (string | null)[] = [];
   for (let i = 0; i < (plan.weeks?.length || 0); i++) {
@@ -50,6 +51,7 @@ export interface ExerciseLastResult {
   topWeight: number;
   topReps: number;
   actualRir: number;
+  rirMissing?: boolean;
   e1rm: number;
   totalVolume: number;
   setsDone: number;
@@ -140,6 +142,7 @@ function buildLastResultIndex(sessions: WorkoutSession[]): Map<string, ExerciseL
         topWeight: top.weight,
         topReps: top.reps,
         actualRir: top.rir,
+        ...(top.rirMissing ? { rirMissing: true } : {}),
         e1rm: e1rm(top.weight, top.reps),
         totalVolume: ex.totalVolume || 0,
         setsDone: (ex.sets || []).length,
@@ -712,8 +715,8 @@ export function autoReplaceOnPlateau(
     // Schoenfeld 2017: плато = 0% роста за 4+ недели. Используем <= 0 (строгий критерий).
     // Регресс (last < first) — НЕ плато, а перетрен/усталость → нужна другая обработка.
     const growthPct = ((last - first) / first) * 100;
-    if (growthPct <= 0) {
-      // e1RM не выросла за 4+ сессий → плато
+    if (growthPct >= -2 && growthPct <= 0.5) {
+      // e1RM стагнирует в пределах плато за 4+ сессий → ротация
       plateauExercises.add(name);
     }
   }

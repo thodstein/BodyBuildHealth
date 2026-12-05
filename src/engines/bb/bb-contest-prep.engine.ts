@@ -779,8 +779,8 @@ export function getPerMuscleTaperMult(muscle: string, weekIdx: number): number {
   return arr[Math.min(weekIdx, arr.length - 1)] ?? 0.60;
 }
 
-export function buildTrainingTaper(cfg: BBContestPrepConfig, opts?: { volumeMult?: number; skipConfigModifiers?: boolean }): TrainingTaperWeek[] {
-  const v = validateBBContestPrepConfig(cfg);
+export function buildTrainingTaper(cfg: BBContestPrepConfig, opts?: { volumeMult?: number; skipConfigModifiers?: boolean; allowPastShow?: boolean }): TrainingTaperWeek[] {
+  const v = validateBBContestPrepConfig(cfg, { allowPastShow: opts?.allowPastShow });
   if (!v.ok) return [];
   const eff = applyContestPrepSafetyGate(cfg);
   const source = eff.trainingProtocol === 'bb'
@@ -1056,8 +1056,8 @@ const PEAK_FAMILY_RU: Record<PeakFamily, string> = {
   legs: 'ноги', back: 'спина', chest: 'верх', arms: 'руки',
 };
 
-export function buildPeakWeek(cfg: BBContestPrepConfig, opts?: { carbDoseGPerKg?: number; glycogenLevel?: number }): PeakWeekDayPlan[] {
-  const v = validateBBContestPrepConfig(cfg);
+export function buildPeakWeek(cfg: BBContestPrepConfig, opts?: { carbDoseGPerKg?: number; glycogenLevel?: number; allowPastShow?: boolean }): PeakWeekDayPlan[] {
+  const v = validateBBContestPrepConfig(cfg, { allowPastShow: opts?.allowPastShow });
   if (!v.ok) return [];
   const eff = applyContestPrepSafetyGate(cfg);
   const profile = CATEGORY_PROFILES[eff.category];
@@ -1621,9 +1621,9 @@ export function buildBBContestPrep(rawCfg: BBContestPrepConfig, opts?: { carbDos
  * День 1 = D-6, день 7 = шоу.
  * PRO-2 P2: opts.carbDoseGPerKg — персональная доза trial (в ключе кэша).
  */
-export function peakWeekDayForDate(dateIso: string, cfg: BBContestPrepConfig, opts?: { carbDoseGPerKg?: number }): PeakWeekDayPlan | null {
+export function peakWeekDayForDate(dateIso: string, cfg: BBContestPrepConfig, opts?: { carbDoseGPerKg?: number; allowPastShow?: boolean }): PeakWeekDayPlan | null {
   if (!isValidIsoDate(dateIso)) return null;
-  const v = validateBBContestPrepConfig(cfg);
+  const v = validateBBContestPrepConfig(cfg, { allowPastShow: opts?.allowPastShow ?? true });
   if (!v.ok) return null;
   const showDate = resolveShowDate(cfg);
   const diff = daysBetween(dateIso, showDate); // дней от date до шоу
@@ -1793,6 +1793,7 @@ export function applyTrainingTaperToBBPlan(
   const origVolumes = weeks.map(w => { try { return weekVolume(w as any); } catch { return 0; } });
   for (let i = 0; i < windowLen; i++) {
     const idx = startIdx + i;
+    if (idx === endIdx) continue;
     const wk = weeks[idx];
     const t = usedTaper[i];
     if (!t) break;
@@ -2133,9 +2134,9 @@ export function applyContestPrepToBBPlan(
     wk.prepProtocol = 'Финальная подготовка: объём ×0.9, RIR 2–3';
   }
 
-  // Метаданные фаз для календаря (BBContestPrepPlan.phases), сжатые до недель плана.
   const usedPrep = Math.max(1, prepEnd0 + 1); // фактическое число недель подготовки в плане
-  const phases = computePrepPhaseRanges(usedPrep, taperWeeks, cfg.showDate, true);
+  const actualTaper = Math.max(1, endIdx - taperStart0);
+  const phases = computePrepPhaseRanges(usedPrep, actualTaper, cfg.showDate, true);
 
   const warnings: string[] = [];
   const notes: string[] = [];
@@ -2380,9 +2381,10 @@ export function legacyConfigFromProfile(
 
   const sex: 'male' | 'female' = personal?.sex === 'female' ? 'female' : 'male';
   const mapped = LEGACY_CATEGORY_MAP[String(goals.bbCategory || '')];
-  const category: BBContestCategory = mapped
-    ? mapped
-    : (sex === 'female' ? 'bikini' : 'mens_physique');
+  const category: BBContestCategory =
+    mapped && CATEGORY_PROFILES[mapped]?.sex === sex
+      ? mapped
+      : (sex === 'female' ? 'bikini' : 'mens_physique');
 
   return {
     sex,
@@ -2695,7 +2697,8 @@ export function buildBBContestPrepPlan(rawCfg: BBContestPrepConfig, opts: BuildP
 
   // prepWeeks выносится в профиль (cfg.prepWeeks) — приоритет opts > cfg > 12
   const taperCurve = buildTrainingTaper({ ...cfg, weeksOut: taperWeeks });
-  const phases = computePrepPhaseRanges(prepWeeks, taperWeeks, showDate, true);
+  const effTaperWeeks = taperCurve.length || taperWeeks;
+  const phases = computePrepPhaseRanges(prepWeeks, effTaperWeeks, showDate, true);
 
   const conditionLabels = professionalReviewConditions(cfg.contraindications);
   // PRO-3 Э3: RED-S-риск (женщина, %жира <14) → requiresReview: Triad 2025 update отменил порог EA,
@@ -2747,7 +2750,7 @@ export function buildBBContestPrepPlan(rawCfg: BBContestPrepConfig, opts: BuildP
   }
 
   const now = new Date().toISOString();
-  const startDate = phases[0]?.dateStart ?? isoAddDays(showDate, -(7 * (prepWeeks + taperWeeks)));
+  const startDate = phases[0]?.dateStart ?? isoAddDays(showDate, -(7 * (prepWeeks + effTaperWeeks)));
   // Женский темп осторожнее по умолчанию (0.4%/нед vs 0.5%): меньше жировой ткани,
   // выше риск RED-S и потери массы при агрессивном дефиците (Helms 2022).
   const targetRate = clamp(Number(opts.targetRatePctPerWeek) || (cfg.sex === 'female' ? 0.4 : 0.5), 0.25, 0.75);
@@ -2757,7 +2760,7 @@ export function buildBBContestPrepPlan(rawCfg: BBContestPrepConfig, opts: BuildP
     version: PREP_PLAN_VERSION,
     algorithmVersion: PREP_ALGORITHM_VERSION,
     status: opts.status ?? 'active',
-    config: { ...cfg, prepWeeks, weeksOut: taperWeeks, hasTrialPeak: hasSuccessfulTrial },
+    config: { ...cfg, prepWeeks, weeksOut: effTaperWeeks, hasTrialPeak: hasSuccessfulTrial },
     createdAt: now,
     updatedAt: now,
     source: opts.source ?? 'bb_auto',
@@ -2824,10 +2827,12 @@ export function buildBBContestPrepPlan(rawCfg: BBContestPrepConfig, opts: BuildP
 export function replanBBContestPrep(plan: BBContestPrepPlan, showDate: string, prepWeeks?: number, taperWeeks?: number): BBContestPrepPlan {
   const pw = prepWeeks ?? plan.preparation.weeks;
   const tw = taperWeeks ?? plan.taper.weeks;
-  const phases = computePrepPhaseRanges(pw, tw, showDate, plan.peakWeek.enabled);
+  const baseCfg = plan.config ? { ...plan.config, showDate, prepWeeks: pw, weeksOut: tw } : undefined;
+  const taper = baseCfg ? buildTrainingTaper({ ...baseCfg, showDate, weeksOut: tw }) : [];
+  const effTw = taper.length || tw;
+  const phases = computePrepPhaseRanges(pw, effTw, showDate, plan.peakWeek.enabled);
   const startDate = phases[0]?.dateStart ?? plan.preparation.startDate;
-  const config = plan.config ? { ...plan.config, showDate, prepWeeks: pw, weeksOut: tw } : plan.config;
-  const taper = config ? buildTrainingTaper({ ...config, showDate, weeksOut: tw }) : [];
+  const config = baseCfg ? { ...baseCfg, weeksOut: effTw } : plan.config;
   return {
     ...plan,
     showDate,
@@ -2838,7 +2843,7 @@ export function replanBBContestPrep(plan: BBContestPrepPlan, showDate: string, p
     taper: {
       ...plan.taper,
       // 26.09.2026 (аудит): фактическая длина (adaptive) — паритет с volumeProfile.
-      weeks: taper.length || tw,
+      weeks: effTw,
       volumeProfile: taper.map(t => t.volumePct),
       intensityProfile: taper.map(t => t.intensityPct),
       rirProfile: taper.map(t => [t.rirMin, t.rirMax]),
@@ -3471,11 +3476,11 @@ export interface LiveAdjustAdvice {
   note: string;
 }
 export function liveAdjustForPeakDay(flatScore: number, spillScore: number, waterRetention: number): LiveAdjustAdvice {
-  // flatScore 1-5 (1=плоско), spillScore 1-5 (5=залито), waterRetention 1-5
-  if (flatScore <= 2 || waterRetention >= 4) {
+  // flatScore 1-5 (1=плоско), spillScore 1-5 (5=залито), waterRetention 1-5 (для UI 5=вода ушла, legacy ≤2=залито)
+  if (flatScore <= 2 || (waterRetention >= 4 && flatScore <= 3)) {
     return { status: 'flat', carbDelta: 75, waterDelta: 0.3, sodiumDelta: 400, note: 'Плоско: +75г карб +0.3л вода +400мг Na, +1 круг пампа верх, фото через 3ч.' };
   }
-  if (spillScore >= 4 || waterRetention <= 2) {
+  if (spillScore >= 4 || (waterRetention <= 2 && flatScore >= 3)) {
     return { status: 'spill', carbDelta: -100, waterDelta: -0.4, sodiumDelta: 0, note: 'Залито: -100г карб, -0.4л вода, +20 мин ходьба, без соли, фото через 4ч.' };
   }
   return { status: 'on_track', carbDelta: 0, waterDelta: 0, sodiumDelta: 0, note: 'На треке: держите план, глотки воды, позирование.' };
@@ -3533,10 +3538,13 @@ export function recarbLoadFromVisual(
 export function recarbDaysForPlan(plan: BBContestPrepPlan): PeakWeekDayPlan[] {
   const cfg = configFromPlan(plan);
   const dose = plan.peakWeek.carbDoseGPerKg != null ? { carbDoseGPerKg: plan.peakWeek.carbDoseGPerKg } : undefined;
-  const days = buildPeakWeek(cfg, dose);
+  const days = buildPeakWeek(cfg, { ...dose, allowPastShow: true });
   const visual = plan.peakWeek.visualAdjust?.visual;
   if (!visual || visual === 'full') return days;
-  const loads = days.filter(d => d.phase.startsWith('load'));
+  const allLoads = days.filter(d => d.phase.startsWith('load'));
+  const at = plan.peakWeek.visualAdjust?.at;
+  const futureLoads = at ? allLoads.filter(d => d.date >= at) : allLoads;
+  const loads = futureLoads.length > 0 ? futureLoads : allLoads;
   const adjusted = recarbLoadFromVisual(loads, visual);
   const byDay = new Map(adjusted.map(d => [d.day, d]));
   return days.map(d => byDay.get(d.day) ?? d);
@@ -3885,7 +3893,10 @@ export function buildContestPrepPrintHtml(plan: BBContestPrepPlan, extra?: { com
   const profile = CATEGORY_PROFILES[plan.category];
   const post = buildPostShowPlan(plan);
   const cfg = configFromPlan(plan);
-  const peakWeek = buildPeakWeek(cfg, plan.peakWeek.carbDoseGPerKg != null ? { carbDoseGPerKg: plan.peakWeek.carbDoseGPerKg } : undefined);
+  const peakWeek = buildPeakWeek(cfg, {
+    ...(plan.peakWeek.carbDoseGPerKg != null ? { carbDoseGPerKg: plan.peakWeek.carbDoseGPerKg } : {}),
+    allowPastShow: true,
+  });
   const strategy = resolvePeakStrategy(plan);
   const timeline = buildShowTimeline(cfg);
   const rows = (arr: string[]): string => arr.map(n => `<li>${escHtml(n)}</li>`).join('');
@@ -3937,14 +3948,14 @@ ${(() => {
   const log = (extra?.postShowLog ?? []).filter(e => e && Number.isInteger(e.week));
   if (log.length === 0) return '';
   const last = [...log].sort((a, b) => a.week - b.week)[log.length - 1];
-  const m = postShowRecoveryMarkers(last, plan.preparation.startingWeightKg);
+  const m = postShowRecoveryMarkers(last, resolveStageWeightKg(plan));
   return `<h2>🔄 Восстановление post-show (лог ${m.recoveredCount}/5)</h2>` +
     `<table><tr><th>Нед</th><th>Дата</th><th>Вес</th><th>Сон</th><th>Голод</th><th>Цикл</th><th>Сила %</th></tr>` +
     [...log].sort((a, b) => a.week - b.week).map(e =>
       `<tr><td>${e.week}</td><td>${escHtml(e.dateIso)}</td><td>${e.weightKg ?? '—'}</td>` +
       `<td>${e.sleepH ?? '—'}</td><td>${e.hunger1_5 ?? '—'}</td><td>${escHtml(e.cycle ?? '—')}</td>` +
       `<td>${e.strengthReturnPct ?? '—'}</td></tr>`).join('') +
-    `</table><div class="muted">Маркеры: вес +5% ${m.weightRegained ? '✓' : '—'} · сон ${m.sleepOk ? '✓' : '—'} · голод ${m.hungerOk ? '✓' : '—'} · цикл ${m.cycleOk ? '✓' : '—'} · сила ${m.strengthOk ? '✓' : '—'}</div>` +
+    `</table><div class="muted">Маркеры: вес +10% ${m.weightRegained ? '✓' : '—'} · сон ${m.sleepOk ? '✓' : '—'} · голод ${m.hungerOk ? '✓' : '—'} · цикл ${m.cycleOk ? '✓' : '—'} · сила ${m.strengthOk ? '✓' : '—'}</div>` +
     `<ul>${rows(postShowComedownNotes())}</ul>`;
 })()}
 
@@ -4148,15 +4159,22 @@ export function buildPrepWeeklyReportHtml(plan: BBContestPrepPlan, extra?: PrepW
 }
 
 function escCsvCell(v: unknown): string {
-  return `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const s = String(v ?? '');
+  const safe = /^[=+\-@\t\r]/.test(s) ? `'${s}` : s;
+  return `"${safe.replace(/"/g, '""')}"`;
 }
 
-/** CSV чек-инов недель (неделя/дата/вес/талия/сон/шаги/сессии/психика/статус). */
+/** CSV чек-инов недель (неделя/дата/вес/талия/сон/шаги/сессии/психика/статус/заметка). */
 export function buildPrepCheckinsCsv(checkins: PrepWeeklyReportCheckin[]): string {
-  const head = ['week', 'date', 'weightAvg', 'waistCm', 'sleepAvg', 'stepsAvg', 'sessionsDone', 'psyche', 'advice'];
+  const hasNotes = checkins.some(c => c.note != null && c.note !== '');
+  const head = hasNotes
+    ? ['week', 'date', 'weightAvg', 'waistCm', 'sleepAvg', 'stepsAvg', 'sessionsDone', 'psyche', 'advice', 'note']
+    : ['week', 'date', 'weightAvg', 'waistCm', 'sleepAvg', 'stepsAvg', 'sessionsDone', 'psyche', 'advice'];
   const lines = [head.join(',')];
   for (const c of [...checkins].sort((a, b) => a.week - b.week)) {
-    lines.push([c.week, c.date ?? '', c.weightAvg ?? '', c.waistCm ?? '', c.sleepAvg ?? '', c.stepsAvg ?? '', c.sessionsDone ?? '', c.psyche ?? '', c.advice ?? ''].map(escCsvCell).join(','));
+    const cells: unknown[] = [c.week, c.date ?? '', c.weightAvg ?? '', c.waistCm ?? '', c.sleepAvg ?? '', c.stepsAvg ?? '', c.sessionsDone ?? '', c.psyche ?? '', c.advice ?? ''];
+    if (hasNotes) cells.push(c.note ?? '');
+    lines.push(cells.map(escCsvCell).join(','));
   }
   return lines.join('\n');
 }

@@ -86,6 +86,12 @@ export interface SavedBBPlan {
     customPattern?: any;
     bbAdaptMode?: string;
     autoSyncCourse?: boolean;
+    dupMode?: string;
+    dupMuscles?: string[];
+    allowStrengthLifts?: boolean;
+    autoRegOn?: boolean;
+    labMultOverride?: number;
+    recoveryOverride?: number;
   };
   metrics: {
     totalSets: number;
@@ -204,6 +210,14 @@ function migrateSavedPlan(value: any): SavedBBPlan {
       source: validSource,
       programId: typeof rawParams.programId === 'string' ? rawParams.programId : undefined,
       planMode: rawParams.planMode === 'programs' || rawParams.planMode === 'bb_cycle' ? 'programs' : 'generic_split',
+      bbAdaptMode: rawParams.bbAdaptMode === 'faithful' || rawParams.bbAdaptMode === 'adapt' ? rawParams.bbAdaptMode : undefined,
+      autoSyncCourse: typeof rawParams.autoSyncCourse === 'boolean' ? rawParams.autoSyncCourse : undefined,
+      dupMode: ['full_dup', 'strength_hypertrophy', 'heavy_light'].includes(rawParams.dupMode) ? rawParams.dupMode : undefined,
+      dupMuscles: Array.isArray(rawParams.dupMuscles) ? rawParams.dupMuscles.filter((m: any) => typeof m === 'string') : undefined,
+      allowStrengthLifts: rawParams.allowStrengthLifts === true ? true : undefined,
+      autoRegOn: typeof rawParams.autoRegOn === 'boolean' ? rawParams.autoRegOn : undefined,
+      labMultOverride: Number.isFinite(rawParams.labMultOverride) ? Number(rawParams.labMultOverride) : undefined,
+      recoveryOverride: Number.isFinite(rawParams.recoveryOverride) ? Number(rawParams.recoveryOverride) : undefined,
       cycleId: typeof rawParams.cycleId === 'string' ? rawParams.cycleId : undefined,
       abPatternRotation: rawParams.abPatternRotation === true ? true : undefined,
       packingV2: rawParams.packingV2 === true ? true : undefined,

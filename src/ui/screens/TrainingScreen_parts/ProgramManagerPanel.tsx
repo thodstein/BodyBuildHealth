@@ -841,14 +841,15 @@ export const ProgramManagerPanel: React.FC = () => {
     [refresh, flash],
   );
 
-  const commit = (note?: string): boolean => {
-    if (!editing) return false;
-    const blockingIssue = getProgramBlockingIssue(editing);
+  const commit = (note?: string, override?: UserProgram): boolean => {
+    const target = override ?? editing;
+    if (!target) return false;
+    const blockingIssue = getProgramBlockingIssue(target);
     if (blockingIssue) {
       flash('⚠ Не сохранено: ' + blockingIssue.message);
       return false;
     }
-    const saved = trySaveUserProgram(editing, note);
+    const saved = trySaveUserProgram(target, note);
     if (!saved.ok) {
       // Квота/приватный режим или битый формат: не показываем «Сохранено», иначе
       // правка молча потеряется.
@@ -859,10 +860,11 @@ export const ProgramManagerPanel: React.FC = () => {
       );
       return false;
     }
+    if (override) setEditing(override);
     refresh();
     // Годовой план: если программа открыта из блока (he_annual_block_pending) —
     // вернуть изменения в блок годового плана.
-    if (completeAnnualBlockImport(editing)) {
+    if (completeAnnualBlockImport(target)) {
       flash('✅ Сохранено · ↩ Блок годового плана обновлён');
     } else {
       flash('✅ Сохранено');

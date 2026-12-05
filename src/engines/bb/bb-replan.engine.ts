@@ -204,35 +204,63 @@ export function replanBBMesoFromFact(
   if (!isKnownSplitPattern) {
     let workingPlan: BBPlan = structuredClone(plan);
     const inPlaceChanges: string[] = [...factChanges];
-    const exclInj = new Set(mergedNewInjuries.filter((i: any) => i?.exclude !== false).map((i: any) => collapseInjMuscle(i.muscle || '')));
-    const gradedInj = mergedNewInjuries.filter((i: any) => i?.exclude === false);
+    const ov = opts.overrides || {};
+    const ovWeak = Array.isArray(ov.weakPoints) ? ov.weakPoints : undefined;
+    const ovFocus = typeof ov.focusGroup === 'string' ? ov.focusGroup : undefined;
+    const mergedInjuries = Array.isArray(ov.injuries) && ov.injuries.length > 0
+      ? [...mergedNewInjuries, ...ov.injuries]
+      : mergedNewInjuries;
+    const exclInj = new Set(mergedInjuries.filter((i: any) => i?.exclude !== false).map((i: any) => collapseInjMuscle(i.muscle || '')));
+    const gradedInj = mergedInjuries.filter((i: any) => i?.exclude === false);
+    const inPlaceEquip = Array.isArray(ov.equipment) && ov.equipment.length > 0 ? ov.equipment : effEquipment;
+    const inPlaceExclEx = Array.isArray(ov.excludedExercises) && ov.excludedExercises.length > 0
+      ? new Set(ov.excludedExercises.map((x) => String(x).toLowerCase()))
+      : null;
 
-    if (mergedNewInjuries.length > 0) {
-      inPlaceChanges.push(`🩹 Учтены новые ограничения (${mergedNewInjuries.length}) с недели ${current}`);
+    if (mergedInjuries.length > 0) {
+      inPlaceChanges.push(`🩹 Учтены новые ограничения (${mergedInjuries.length}) с недели ${current}`);
+    }
+    if (ov.goal && ov.goal !== snap.goal) {
+      (workingPlan as any).goal = ov.goal;
+      inPlaceChanges.push(`🎯 Цель обновлена: ${ov.goal}`);
+    }
+    if (ovWeak) {
+      (workingPlan as any).priorityMuscles = [...ovWeak];
+    } else if (ovFocus) {
+      (workingPlan as any).priorityMuscles = [ovFocus];
     }
     for (let wi = current - 1; wi < workingPlan.weeks.length; wi++) {
       const wObj = workingPlan.weeks[wi];
       if (!wObj) continue;
       const alreadyDeload = !!(wObj as any).deload || String((wObj as any).phase || '').toLowerCase() === 'deload';
-      // Пересчитываем веса и объём оставшихся рабочих недель от нового workMax и factScale.
-      if (!alreadyDeload && (updatedMaxCount > 0 || factScale < 1)) {
+      // Пересчитываем веса и объём оставшихся рабочих недель от нового workMax, factScale и overrides.
+      const ovGoalMult = !ov.goal || ov.goal === snap.goal ? 1 : ov.goal === 'cut' ? 0.85 : ov.goal === 'mass' ? 1.1 : 1;
+      const ovVolGoalMult = !ov.volumeGoal || ov.volumeGoal === snap.volumeGoal ? 1 : ov.volumeGoal === 'mev' ? 0.8 : ov.volumeGoal === 'mrv' ? 1.15 : 1;
+      const combScale = factScale * ovGoalMult * ovVolGoalMult * (Number.isFinite(ov.recoveryMultOverride) ? Math.max(0.6, Math.min(1.3, Number(ov.recoveryMultOverride))) : 1);
+      if (!alreadyDeload && (updatedMaxCount > 0 || Math.abs(combScale - 1) > 0.03)) {
         for (const s of wObj.sessions) {
           for (const e of s.exercises) {
             if ((e as any).warmupActivator) continue;
             const em = normalizeBBMuscle(e.muscle || '');
             const prevWm = Number(prevWorkMax[em]) || 0;
-            const nextWm = Number(baseWorkMax[em]) || 0;
+            const nextWm = Number((ov.workMax as any)?.[em] ?? baseWorkMax[em]) || 0;
             const wmRatio = prevWm > 0 && nextWm > 0 && nextWm !== prevWm ? nextWm / prevWm : 1;
             if (wmRatio !== 1 && Array.isArray(e.workSets)) {
               for (const ws of e.workSets) {
                 if (ws.weight > 0) ws.weight = Math.max(2.5, Math.round(ws.weight * wmRatio * 2) / 2);
               }
             }
-            if (factScale < 1 && (e.sets || 0) > 2) {
-              e.sets = Math.max(2, Math.round((e.sets || 2) * factScale));
+            if (combScale < 1 && (e.sets || 0) > 2) {
+              e.sets = Math.max(2, Math.round((e.sets || 2) * combScale));
               if (Array.isArray(e.workSets) && e.workSets.length > e.sets) {
                 e.workSets = e.workSets.slice(0, e.sets);
               }
+            } else if (combScale > 1 && (e.sets || 0) >= 2 && (e.sets || 0) < 6) {
+              const targetS = Math.min(6, Math.round((e.sets || 2) * combScale));
+              while ((e.workSets?.length || 0) < targetS && Array.isArray(e.workSets) && e.workSets.length > 0) {
+                e.workSets.push({ ...e.workSets[e.workSets.length - 1] });
+              }
+              e.sets = targetS;
             }
           }
         }
@@ -262,10 +290,13 @@ export function replanBBMesoFromFact(
         inPlaceChanges.push(`📅 Неделя ${current}: сжата до ${wObj.sessions.length} тренировок (пропуск ${dropCount} дн.)`);
       }
       for (const s of wObj.sessions) {
-        if (exclInj.size > 0) {
+        if (exclInj.size > 0 || inPlaceExclEx) {
           const removed = new Set<string>();
           s.exercises = s.exercises.filter(e => {
-            if (exclInj.has(collapseInjMuscle(e.muscle || ''))) {
+            const exName = String(e.name || e.exerciseName || '');
+            const isExclByInj = exclInj.size > 0 && exclInj.has(collapseInjMuscle(e.muscle || ''));
+            const isExclByList = inPlaceExclEx && (inPlaceExclEx.has(exName.toLowerCase()) || inPlaceExclEx.has(String((e as any).exerciseId || '').toLowerCase()));
+            if (isExclByInj || isExclByList) {
               removed.add(e.name);
               return false;
             }
@@ -302,43 +333,53 @@ export function replanBBMesoFromFact(
       }
     }
     syncBBPlanSetShape(workingPlan);
-    if (opts.gymEquipment && opts.gymEquipment.length > 0) {
+    const applyEquip = Array.isArray(ov.equipment) && ov.equipment.length > 0 ? ov.equipment : opts.gymEquipment;
+    if (applyEquip && applyEquip.length > 0) {
       let totalReplaced = 0;
       for (let wNum = current; wNum <= total; wNum++) {
-        const adapted = adaptWeekForTravel(workingPlan, wNum, opts.gymEquipment);
+        const adapted = adaptWeekForTravel(workingPlan, wNum, applyEquip);
         workingPlan = adapted.plan;
         totalReplaced += adapted.replaced;
       }
-      inPlaceChanges.push(`✈️ Инвентарь [${opts.gymEquipment.join(', ')}] применён к неделям ${current}–${total} (заменено ${totalReplaced} упр.)`);
+      inPlaceChanges.push(`✈️ Инвентарь [${applyEquip.join(', ')}] применён к неделям ${current}–${total} (заменено ${totalReplaced} упр.)`);
     }
     const mergedExclList = [...new Set([...exclInj, ...((plan as any).safetyConstraints?.excludedMuscles || [])])];
+    const effExclExercises = Array.isArray(ov.excludedExercises) && ov.excludedExercises.length > 0
+      ? ov.excludedExercises
+      : snap.excludedExercises;
     (workingPlan as any).safetyConstraints = {
       ...((workingPlan as any).safetyConstraints || {}),
-      equipment: effEquipment,
+      equipment: inPlaceEquip,
       excludedMuscles: mergedExclList,
     };
-    (workingPlan as any).workMax = baseWorkMax;
+    const finalWorkMax = ov.workMax ? { ...baseWorkMax, ...ov.workMax } : baseWorkMax;
+    (workingPlan as any).workMax = finalWorkMax;
     workingPlan.inputSnapshot = {
       ...(snap as Record<string, unknown>),
-      workMax: baseWorkMax,
+      planStartWeek: (snap as any).planStartWeek ?? (plan as any).planStartWeek,
+      workMax: finalWorkMax,
+      goal: ov.goal ?? snap.goal,
+      volumeGoal: ov.volumeGoal ?? snap.volumeGoal,
       baseRecoveryMultOverride: baseUserRecovery,
       recoveryMultOverride: factRecoveryMult,
-      equipment: effEquipment,
-      injuries: [...(Array.isArray(snap.injuries) ? snap.injuries : []), ...mergedNewInjuries],
+      equipment: inPlaceEquip,
+      excludedExercises: effExclExercises,
+      injuries: [...(Array.isArray(snap.injuries) ? snap.injuries : []), ...mergedInjuries],
     } as any;
     refreshBBPlanSnapshots(workingPlan, {
       validationOptions: {
-        level: ctx.level || snap.level || (plan as any).level || 'intermediate',
-        equipment: effEquipment,
-        excludedExercises: snap.excludedExercises,
-        excludedMuscles: [...exclInj, ...((plan as any).safetyConstraints?.excludedMuscles || [])],
+        level: ov.level || ctx.level || snap.level || (plan as any).level || 'intermediate',
+        equipment: inPlaceEquip,
+        excludedExercises: effExclExercises,
+        excludedMuscles: mergedExclList,
+        avoidAxialLoad: ov.avoidAxialLoad ?? snap.avoidAxialLoad,
         checkOrder: true,
-        methodology: snap.methodology,
+        methodology: ov.methodology ?? snap.methodology,
         onCourse: (workingPlan as any).onCourse,
         maxWorkingSets: (workingPlan as any).maxWorkingSets,
         maxExercises: (workingPlan as any).maxExercises,
       },
-      specTargets: ctx.priorityMuscles || (workingPlan as any).priorityMuscles || [],
+      specTargets: (workingPlan as any).priorityMuscles || ctx.priorityMuscles || [],
       refreshFrequency: true,
       refreshValidationRationale: true,
     });
@@ -537,6 +578,8 @@ export function replanBBMesoFromFact(
     inputSnapshot: {
       ...(snap as Record<string, unknown>),
       ...((rebuilt as any).inputSnapshot || {}),
+      planStartWeek: snap.planStartWeek ?? (plan as any).planStartWeek,
+      weeks: total,
       workMax: input.workMax,
       baseRecoveryMultOverride: baseUserRecovery,
       customPattern: input.customPattern || (snap as any).customPattern,
@@ -548,6 +591,12 @@ export function replanBBMesoFromFact(
   // покрывал только пересобранный остаток (8-нед план → ключи 1–6) и
   // валидация не видела замороженный префикс.
   const finalCtx: any = (rebuilt as any).buildContext || ctx;
+  const finalExcludedMuscles = [
+    ...new Set([
+      ...(((rebuilt as any).safetyConstraints?.excludedMuscles as string[]) || []),
+      ...(((plan as any).safetyConstraints?.excludedMuscles as string[]) || []),
+    ]),
+  ];
   refreshBBPlanSnapshots(out, {
     validationOptions: {
       level: finalCtx.level || input.level,
@@ -559,7 +608,7 @@ export function replanBBMesoFromFact(
       maxExercises: finalCtx.maxExercises,
       equipment: input.equipment,
       excludedExercises: input.excludedExercises,
-      excludedMuscles: (plan as any).safetyConstraints?.excludedMuscles,
+      excludedMuscles: finalExcludedMuscles,
       avoidAxialLoad: input.avoidAxialLoad,
       specializationTargets: finalCtx.priorityMuscles,
       checkOrder: true,

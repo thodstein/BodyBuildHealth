@@ -139,7 +139,13 @@ export function buildPlanValidationView(plan: BBPlan | null): PlanValidationView
     if (HIDDEN_CODES.has(issue.code)) { hiddenCount++; continue; }
     const key = `${issue.code}|${issue.message}`;
     const existing = grouped.get(key);
-    if (existing) { existing.count++; continue; }
+    if (existing) {
+      if (existing.count === 1) {
+        existing.text = canonicalBBIssueText(issue);
+      }
+      existing.count++;
+      continue;
+    }
     const base = { code: issue.code, text: formatIssue(plan, issue), count: 1 };
     if (issue.level === 'error') {
       const entry = { ...base, hint: HINT_BY_CODE[issue.code] };

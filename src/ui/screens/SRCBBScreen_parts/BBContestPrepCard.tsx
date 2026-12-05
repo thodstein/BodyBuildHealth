@@ -23,6 +23,7 @@ import {
   planFromStored, configFromPlan, prepPhaseForDate, PREP_PHASE_LABELS, PREP_PHASE_COLORS,
   type BBContestPrepConfig, type BBContestPrepPlan,
 } from '../../../engines/bb/bb-contest-prep.engine';
+import { CONTEST_PREP_UPDATED_EVENT } from '../../../engines/bb/bb-contest-prep-sync';
 
 const defaultOpenConfig = () => {
   try {
@@ -43,8 +44,8 @@ export const BBContestPrepCard: React.FC<{
   const [rev, setRev] = useState(0);
   useEffect(() => {
     const h = () => setRev(r => r + 1);
-    window.addEventListener('he-contest-prep-updated', h);
-    return () => window.removeEventListener('he-contest-prep-updated', h);
+    window.addEventListener(CONTEST_PREP_UPDATED_EVENT, h);
+    return () => window.removeEventListener(CONTEST_PREP_UPDATED_EVENT, h);
   }, []);
   const plan: BBContestPrepPlan | null = useMemo(() => {
     try {
@@ -75,6 +76,15 @@ export const BBContestPrepCard: React.FC<{
     if (!plan) return null;
     try { return prepPhaseForDate(plan, isoToday()); } catch { return null; }
   }, [plan]);
+
+  const totalPrepWeeks = plan ? plan.phases.reduce((m, p) => Math.max(m, p.weekEnd), 0) : 0;
+  const currentPrepWeek = useMemo(() => {
+    if (!plan || !plan.preparation?.startDate || totalPrepWeeks <= 0) return phaseNow?.weekStart ?? 1;
+    try {
+      const diff = isoDiffDays(plan.preparation.startDate, isoToday());
+      return Math.max(1, Math.min(totalPrepWeeks, Math.floor(diff / 7) + 1));
+    } catch { return phaseNow?.weekStart ?? 1; }
+  }, [plan, totalPrepWeeks, phaseNow]);
 
   const statusColor = cfg ? '#22c55e' : '#fff';
 
@@ -117,24 +127,24 @@ export const BBContestPrepCard: React.FC<{
             Шоу <b style={{ color: '#fff' }}>{cfg.showDate}</b> · {CONTEST_CATEGORY_LABELS[cfg.category] ?? cfg.category} · {cfg.weightKg} кг
           </div>
           {plan && (
-            <div style={{ color: '#fff', marginTop: 2 }}>
+            <div style={{ color: 'var(--text, #fff)', marginTop: 2 }}>
               {plan.preparation.weeks} нед подготовки · taper {plan.taper.weeks} нед · пик-неделя 7 дн
               {phaseNow && (
                 <span style={{ fontWeight: 700, color: PREP_PHASE_COLORS[phaseNow.key], marginLeft: 6 }}>
-                  📍 {PREP_PHASE_LABELS[phaseNow.key]}{phaseNow.key !== 'show_day' ? ` (нед ${phaseNow.weekStart} из ${plan.phases.reduce((m, p) => Math.max(m, p.weekEnd), 0)})` : ''}
+                  📍 {PREP_PHASE_LABELS[phaseNow.key]}{phaseNow.key !== 'show_day' ? ` (нед ${currentPrepWeek} из ${totalPrepWeeks})` : ''}
                 </span>
               )}
             </div>
           )}
           {!plan && (
-            <div style={{ color: '#fff' }}>
+            <div style={{ color: 'var(--text, #fff)' }}>
               Тапер {cfg.weeksOut} нед ({cfg.trainingProtocol}) · карбс {cfg.carbLoadStrategy} · вода {cfg.waterStrategy} · Na {cfg.sodiumStrategy}
             </div>
           )}
           {plan && !compact && (
             <div style={{ display: 'flex', gap: 1, alignItems: 'center', marginTop: 5 }} title="Фазы цикла по неделям">
               {(() => {
-                const maxWeek = plan.phases.reduce((m, p) => Math.max(m, p.weekEnd), 0);
+                const maxWeek = totalPrepWeeks;
                 const cells = [] as { color: string; label: string; week: number }[];
                 for (let wk = 1; wk <= maxWeek; wk++) {
                   const p = plan.phases.find(q => q.key !== 'show_day' && wk >= q.weekStart && wk <= q.weekEnd);
@@ -144,7 +154,7 @@ export const BBContestPrepCard: React.FC<{
                   <span key={i} title={c.label} style={{
                     width: 5, height: 12, borderRadius: 1, flexShrink: 0,
                     background: c.color,
-                    boxShadow: phaseNow && phaseNow.weekStart === c.week ? '0 0 5px #fff' : 'none',
+                    boxShadow: phaseNow && currentPrepWeek === c.week ? '0 0 5px #fff' : 'none',
                     opacity: 0.9,
                   }} />
                 ));
@@ -187,7 +197,7 @@ export const BBContestPrepCard: React.FC<{
       )}
       <button
         type="button"
-        onClick={onOpenConfig || defaultOpenConfig}
+        onClick={(e) => { e.stopPropagation(); (onOpenConfig || defaultOpenConfig)(); }}
         style={{
           width: '100%', marginTop: 8, padding: '9px 10px', minHeight: 44, borderRadius: 10, cursor: 'pointer',
           fontSize: 10, fontWeight: 800, border: '1px solid rgba(245,158,11,0.45)', background: 'rgba(245,158,11,0.12)', color: '#f59e0b',

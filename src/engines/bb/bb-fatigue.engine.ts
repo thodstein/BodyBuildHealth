@@ -89,22 +89,30 @@ export function estimateSessionTimeWithSupersets(session: BBSession): BBSuperset
       groups.get(g)!.push(ex);
     }
   }
-  let saved = 0;
+  let preReducedSaved = 0;
+  let unreducedSaved = 0;
   let pairs = 0;
   for (const [, exs] of groups) {
     if (exs.length < 2) continue;
-    // Экономия = время отдыха второго элемента пары (первый идёт сразу на второй).
-    // Берём по одному набору сетов второго упражнения пары.
+    const first = exs[0];
     const second = exs[1];
-    const sets = Math.max(0, second.sets || second.workSets?.length || 0);
-    const rest = Number.isFinite(Number(second.restSeconds)) ? Number(second.restSeconds) : 60;
-    saved += sets * rest;
+    const sets = Math.max(0, Math.min(first.sets || first.workSets?.length || 0, second.sets || second.workSets?.length || 0) || second.sets || second.workSets?.length || 0);
+    const firstRest = Number.isFinite(Number(first.restSeconds)) ? Number(first.restSeconds) : 60;
+    const secondRest = Number.isFinite(Number(second.restSeconds)) ? Number(second.restSeconds) : 60;
+    if (firstRest <= 25) {
+      // Отдых первого элемента пары уже сжат до 0–20с (applySupersetPairsToSession / ручной суперсет) —
+      // estimateBBSessionCost уже учитывает реальную сумму (firstRest + secondRest), повторно вычитать secondRest нельзя.
+      preReducedSaved += sets * Math.max(0, secondRest - firstRest);
+    } else {
+      unreducedSaved += sets * Math.max(0, Math.min(secondRest, firstRest - 20));
+    }
     pairs += 1;
   }
+  const supersetSeconds = Math.max(0, base - unreducedSaved);
   return {
-    baseSeconds: base,
-    supersetSeconds: Math.max(0, base - saved),
-    savedSeconds: saved,
+    baseSeconds: base + preReducedSaved,
+    supersetSeconds,
+    savedSeconds: preReducedSaved + unreducedSaved,
     pairs,
   };
 }
@@ -291,7 +299,7 @@ export function fitBBSessionToBudget(session: BBSession, budget: BBFatigueBudget
     // Малые группы + glutes: константный guard может быть сжат масштабированием
     // sessionGuard под лимит — защищаем последний стимул независимо от floor.
     const floorRaised = floorFor(exercise.muscle) > minSets;
-    const lastForMuscle = session.exercises.filter(e => e.muscle === exercise.muscle).length <= 1;
+    const lastForMuscle = workingExercises().filter(e => e.muscle === exercise.muscle).length <= 1;
     const smallGuarded = ['calves', 'traps', 'forearms', 'abs', 'glutes'].includes(exercise.muscle);
     if (lastForMuscle && (floorRaised || smallGuarded)) return -Infinity;
     const cost = estimateBBExerciseCost(exercise);

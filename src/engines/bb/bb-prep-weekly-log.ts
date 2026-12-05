@@ -166,8 +166,11 @@ export function prepStrengthTrend(
 /** Средний вес за 7 дней до даты (из weight-лога {date, weight}). */
 export function avgWeight7d(log: Array<{ date: string; weight: number }>, beforeIso: string): number | undefined {
   try {
+    const [y, m, d] = beforeIso.split('-').map(Number);
+    const minDt = new Date(y, m - 1, d - 6);
+    const minIso = `${minDt.getFullYear()}-${String(minDt.getMonth() + 1).padStart(2, '0')}-${String(minDt.getDate()).padStart(2, '0')}`;
     const rows = (log || [])
-      .filter(e => typeof e?.date === 'string' && e.date <= beforeIso && Number.isFinite(Number(e?.weight)) && Number(e.weight) > 30)
+      .filter(e => typeof e?.date === 'string' && e.date >= minIso && e.date <= beforeIso && Number.isFinite(Number(e?.weight)) && Number(e.weight) > 30)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(-7);
     if (rows.length === 0) return undefined;
@@ -178,8 +181,11 @@ export function avgWeight7d(log: Array<{ date: string; weight: number }>, before
 /** PRO-3 Э10: средний сон за 7 дней до даты (из дневника сна {date, hours}). */
 export function avgSleep7d(log: Array<{ date: string; hours: number }>, beforeIso: string): number | undefined {
   try {
+    const [y, m, d] = beforeIso.split('-').map(Number);
+    const minDt = new Date(y, m - 1, d - 6);
+    const minIso = `${minDt.getFullYear()}-${String(minDt.getMonth() + 1).padStart(2, '0')}-${String(minDt.getDate()).padStart(2, '0')}`;
     const rows = (log || [])
-      .filter(e => typeof e?.date === 'string' && e.date <= beforeIso && Number.isFinite(Number(e?.hours)) && Number(e.hours) > 0 && Number(e.hours) <= 16)
+      .filter(e => typeof e?.date === 'string' && e.date >= minIso && e.date <= beforeIso && Number.isFinite(Number(e?.hours)) && Number(e.hours) > 0 && Number(e.hours) <= 16)
       .sort((a, b) => a.date.localeCompare(b.date))
       .slice(-7);
     if (rows.length === 0) return undefined;

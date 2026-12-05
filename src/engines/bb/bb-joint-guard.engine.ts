@@ -44,7 +44,7 @@ export function jointGuardScorePenalty(ex: { equipment?: string; jointStress?: s
   const name = String(ex.name || '').toLowerCase();
 
   // Axial load: штанга стоя/присед/становая
-  const isAxial = eq.includes('barbell') && /присед|squat|тяга.*стоя|deadlift|армейск|overhead/i.test(name);
+  const isAxial = eq.includes('barbell') && /присед|squat|тяга.*стоя|становая|румынск|тяга.*наклон|deadlift|армейск|overhead/i.test(name);
   if (isAxial) return -50;
   if (stress === 'high') return -40;
   if (eq.includes('barbell') && /жим.*штанги/i.test(name)) return -20; // жим лёжа — мягче, но всё равно штраф

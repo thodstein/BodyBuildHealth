@@ -50,6 +50,8 @@ export interface BbPoseAnalyzeOptions {
   onProgress?: (pct: number) => void;
 }
 
+let lastVideoTsMs = 0;
+
 /**
  * Разбор видеоэлемента: семплирует кадры (≈3/с, 8–32 кадра) и считает сводку.
  * `null` — модель недоступна или видео без длительности; `summary.quality='none'` —
@@ -73,6 +75,7 @@ export async function analyzeBbPoseVideo(
   const maxFrames = opts.maxFrames ?? 32;
   const sampleCount = Math.min(maxFrames, Math.max(8, Math.round(duration * 3)));
   const frames: BbPoseLandmark[][] = [];
+  const videoBaseTsMs = Math.max(lastVideoTsMs + 1, 1);
 
   for (let i = 0; i < sampleCount; i++) {
     const t = (duration * (i + 0.5)) / sampleCount;
@@ -80,13 +83,28 @@ export async function analyzeBbPoseVideo(
       video.currentTime = t;
       // eslint-disable-next-line no-await-in-loop
       await new Promise<void>((res) => {
-        const onSeek = () => { video.removeEventListener('seeked', onSeek); res(); };
+        let settled = false;
+        const onSeek = () => {
+          if (settled) return;
+          settled = true;
+          clearTimeout(timer);
+          video.removeEventListener('seeked', onSeek);
+          res();
+        };
+        const timer = setTimeout(() => {
+          if (settled) return;
+          settled = true;
+          video.removeEventListener('seeked', onSeek);
+          res();
+        }, 350);
         video.addEventListener('seeked', onSeek);
-        setTimeout(res, 350);
       });
-      const lm = detect(video, Math.round(t * 1000) + 1);
-      if (lm) frames.push(lm);
+      const tsMs = Math.max(lastVideoTsMs + 1, videoBaseTsMs + Math.round(t * 1000));
+      lastVideoTsMs = tsMs;
+      const lm = detect(video, tsMs);
+      frames.push(lm ?? []);
     } catch {
+      frames.push([]);
       // Битой кадр не должен ронять весь разбор — просто меньше кадров.
     }
     opts.onProgress?.(Math.round(((i + 1) / sampleCount) * 100));
