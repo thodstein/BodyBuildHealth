@@ -15936,18 +15936,35 @@ export function findFoodByIdOrName(id?: string | null, name?: string | null): Fo
  * продукт при каждом нажатии клавиши. */
 const FOOD_HAY = FOOD_DB.map((f) => ({ food: f, name: (f.name || '').toLowerCase(), id: (f.id || '').toLowerCase() }));
 
+/**
+ * P3: в FOOD_DB есть 23 точных дубля (одно имя + те же КБЖУ, разные id).
+ * В поиске показываем один — иначе пользователь видит две одинаковые строки.
+ * Разные варианты с тем же именем, но другими макросами, остаются.
+ */
+function dedupeExactFoods(items: FoodItem[]): FoodItem[] {
+  const seen = new Set<string>();
+  const out: FoodItem[] = [];
+  for (const f of items) {
+    const key = `${(f.name || '').trim().toLowerCase()}|${f.kcal}|${f.protein}|${f.fat}|${f.carbs}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(f);
+  }
+  return out;
+}
+
 /** Аналог `FOOD_DB.filter(f => (f.name||'').toLowerCase().includes(q))`. */
 export function filterFoodsByName(query: string): FoodItem[] {
   const q = (query || '').toLowerCase();
-  if (!q) return FOOD_DB.slice();
-  return FOOD_HAY.filter((r) => r.name.includes(q)).map((r) => r.food);
+  if (!q) return dedupeExactFoods(FOOD_DB.slice());
+  return dedupeExactFoods(FOOD_HAY.filter((r) => r.name.includes(q)).map((r) => r.food));
 }
 
 /** Аналог `FOOD_DB.filter(f => name.includes(q) || id.includes(q))`. */
 export function filterFoodsByNameOrId(query: string): FoodItem[] {
   const q = (query || '').toLowerCase();
-  if (!q) return FOOD_DB.slice();
-  return FOOD_HAY.filter((r) => r.name.includes(q) || r.id.includes(q)).map((r) => r.food);
+  if (!q) return dedupeExactFoods(FOOD_DB.slice());
+  return dedupeExactFoods(FOOD_HAY.filter((r) => r.name.includes(q) || r.id.includes(q)).map((r) => r.food));
 }
 
 export function getFoodById(id: string): FoodItem | undefined {
