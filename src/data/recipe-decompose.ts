@@ -91,6 +91,11 @@ export const RECIPE_INGREDIENT_ALIASES: Record<string, string> = {
   финики: 'dates',
   сельдерей: 'celery',
   // DATA-06: топ остаточных genuine-gap (специи/ароматика) — только явные граммы.
+  чеснок: 'garlic',
+  лук: 'onion',
+  лимон: 'lemon',
+  лайм: 'lime',
+  мед: 'honey',
   'лавровый лист': 'herb_bay_leaf_dried',
   'базилик свежий': 'herb_basil_fresh',
   'мята свежая': 'herb_mint_fresh',
