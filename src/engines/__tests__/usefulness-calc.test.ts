@@ -31,7 +31,7 @@ import { analyzeNutrientGaps, NUTRIENT_CATEGORIES } from '../nutrient-gap-filler
 import { FOOD_DB, type FoodItem } from '../../core/nutrition-database';
 
 const f = (id: string): FoodItem => {
-  const food = FOOD_DB.find(x => x.id === id);
+  const food = FOOD_DB.find((x) => x.id === id);
   if (!food) throw new Error(`нет продукта ${id}`);
   return food;
 };
@@ -44,18 +44,34 @@ describe('calcMealScoreV2', () => {
     expect(Number.isFinite(r.compositeScore)).toBe(true);
   });
 
+  it('фаза профиля меняет composite приёма (PLN-16: V2-скоринг не мёртв)', () => {
+    const products = [{ foodId: 'rice_white', weightGrams: 200 }];
+    const base = calcMealScoreV2(products, getDefaultProfile());
+    const cut = calcMealScoreV2(products, { ...getDefaultProfile(), phase: 'EXTREME_CUT' as any });
+    expect(cut.compositeScore).not.toBe(base.compositeScore);
+  });
+
   it('все веса = 0 → скор 0 без NaN (пустой приём не скорится)', () => {
-    const r = calcMealScoreV2([{ foodId: 'chicken_breast', weightGrams: 0 }, { foodId: 'rice_white', weightGrams: 0 }], getDefaultProfile());
+    const r = calcMealScoreV2(
+      [
+        { foodId: 'chicken_breast', weightGrams: 0 },
+        { foodId: 'rice_white', weightGrams: 0 },
+      ],
+      getDefaultProfile(),
+    );
     expect(Number.isFinite(r.compositeScore)).toBe(true);
     expect(r.compositeScore).toBe(0);
     expect(r.productScores).toHaveLength(0);
   });
 
   it('отрицательные и NaN-веса исключаются из расчёта', () => {
-    const r = calcMealScoreV2([
-      { foodId: 'chicken_breast', weightGrams: -100 },
-      { foodId: 'rice_white', weightGrams: Number.NaN },
-    ], getDefaultProfile());
+    const r = calcMealScoreV2(
+      [
+        { foodId: 'chicken_breast', weightGrams: -100 },
+        { foodId: 'rice_white', weightGrams: Number.NaN },
+      ],
+      getDefaultProfile(),
+    );
     expect(r.compositeScore).toBe(0);
     expect(r.productScores).toHaveLength(0);
   });
@@ -69,7 +85,13 @@ describe('calcMealScoreV2', () => {
   });
 
   it('курица + рис: взвешенная композиция между продуктами', () => {
-    const r = calcMealScoreV2([{ foodId: 'chicken_breast', weightGrams: 100 }, { foodId: 'rice_white', weightGrams: 100 }], getDefaultProfile());
+    const r = calcMealScoreV2(
+      [
+        { foodId: 'chicken_breast', weightGrams: 100 },
+        { foodId: 'rice_white', weightGrams: 100 },
+      ],
+      getDefaultProfile(),
+    );
     expect(r.productScores).toHaveLength(2);
     expect(r.macros.protein).toBeGreaterThan(f('chicken_breast').protein); // белок курицы + рис
     expect(r.macros.carbs).toBeGreaterThan(f('rice_white').carbs - 1);
@@ -83,7 +105,10 @@ describe('calcMealDIAAS / calcDIAAS', () => {
   });
 
   it('смешанный приём (индейка+рис) ≥ DIAAS одного риса', () => {
-    const mixed = calcMealDIAAS([{ foodId: 'turkey_breast', weightGrams: 100 }, { foodId: 'rice_white', weightGrams: 100 }]);
+    const mixed = calcMealDIAAS([
+      { foodId: 'turkey_breast', weightGrams: 100 },
+      { foodId: 'rice_white', weightGrams: 100 },
+    ]);
     const riceOnly = calcMealDIAAS([{ foodId: 'rice_white', weightGrams: 200 }]);
     expect(mixed.diaas).toBeGreaterThanOrEqual(riceOnly.diaas - 0.01);
     expect(mixed.diaas).toBeGreaterThan(0);
@@ -105,11 +130,17 @@ describe('calcMealDIAAS / calcDIAAS', () => {
   });
 
   it('пища без амино-профиля больше не занижает DIAAS приёма (дефляция убрана)', () => {
-    const profiled = FOOD_DB.find(x => x.id === 'turkey_breast' && x.amino_acid_profile_100g);
-    const unprofiled = FOOD_DB.find(x => x.id !== 'turkey_breast' && x.protein >= 20 && !x.amino_acid_profile_100g);
-    if (!profiled || !unprofiled) { expect(true).toBe(true); return; }
+    const profiled = FOOD_DB.find((x) => x.id === 'turkey_breast' && x.amino_acid_profile_100g);
+    const unprofiled = FOOD_DB.find((x) => x.id !== 'turkey_breast' && x.protein >= 20 && !x.amino_acid_profile_100g);
+    if (!profiled || !unprofiled) {
+      expect(true).toBe(true);
+      return;
+    }
     const single = calcMealDIAAS([{ foodId: profiled.id, weightGrams: 100 }]);
-    const mixed = calcMealDIAAS([{ foodId: profiled.id, weightGrams: 100 }, { foodId: unprofiled.id, weightGrams: 100 }]);
+    const mixed = calcMealDIAAS([
+      { foodId: profiled.id, weightGrams: 100 },
+      { foodId: unprofiled.id, weightGrams: 100 },
+    ]);
     // Без фикса белок unprofiled шёл в знаменатель (аминокислоты 0) → DIAAS был занижен.
     expect(mixed.diaas).toBeGreaterThanOrEqual(single.diaas - 0.01);
     expect(mixed.diaas).toBeGreaterThan(0);
@@ -144,7 +175,10 @@ describe('analyzeDailyDiet', () => {
   });
 
   it('cortisolRisk: post-workout БЕЗ быстрых углеводов → true (недозаправка)', () => {
-    const r = analyzeDailyDiet([{ timing: 'post_workout', products: [{ foodId: 'chicken_breast', weightGrams: 150 }] }], prof);
+    const r = analyzeDailyDiet(
+      [{ timing: 'post_workout', products: [{ foodId: 'chicken_breast', weightGrams: 150 }] }],
+      prof,
+    );
     expect(r.cortisolRisk).toBe(true);
   });
 
@@ -155,22 +189,46 @@ describe('analyzeDailyDiet', () => {
   });
 
   it('PRAL: обычный приём не даёт «Закисление» (порог 100)', () => {
-    const r = analyzeDailyDiet([{ products: [{ foodId: 'chicken_breast', weightGrams: 200 }, { foodId: 'rice_white', weightGrams: 200 }, { foodId: 'broccoli', weightGrams: 150 }] }], prof);
+    const r = analyzeDailyDiet(
+      [
+        {
+          products: [
+            { foodId: 'chicken_breast', weightGrams: 200 },
+            { foodId: 'rice_white', weightGrams: 200 },
+            { foodId: 'broccoli', weightGrams: 150 },
+          ],
+        },
+      ],
+      prof,
+    );
     expect(r.pralWarning).toBe(null);
   });
 
   it('mTOR: 150г курицы + 40г сыворотки триггерит', () => {
-    const r = analyzeDailyDiet([{ products: [{ foodId: 'chicken_breast', weightGrams: 150 }, { foodId: 'whey_isolate', weightGrams: 40 }] }], prof);
+    const r = analyzeDailyDiet(
+      [
+        {
+          products: [
+            { foodId: 'chicken_breast', weightGrams: 150 },
+            { foodId: 'whey_isolate', weightGrams: 40 },
+          ],
+        },
+      ],
+      prof,
+    );
     expect(r.mtorTriggered).toBe(true);
   });
 
   it('insulinRicohet учитывает только intra-workout углеводы', () => {
     const p = getDefaultProfile();
     p.pharma.INSULIN_USE = true;
-    const r = analyzeDailyDiet([
-      { timing: 'regular', products: [{ foodId: 'rice_white', weightGrams: 500 }] },
-      { timing: 'intra_workout', products: [{ foodId: 'chicken_breast', weightGrams: 100 }] },
-    ], p);
+    const r = analyzeDailyDiet(
+      [
+        { timing: 'regular', products: [{ foodId: 'rice_white', weightGrams: 500 }] },
+        { timing: 'intra_workout', products: [{ foodId: 'chicken_breast', weightGrams: 100 }] },
+      ],
+      p,
+    );
     expect(r.insulinRicohet).toBe(false);
   });
 });
@@ -255,20 +313,30 @@ describe('composer-targeting (gap-aware)', () => {
     const gaps = analyzeNutrientGaps([{ foodId: 'rice_white', weightGrams: 400 }]).gaps;
     const cov = getGapCoverageForFood(f('spinach'), gaps);
     expect(cov.covered).toBeGreaterThan(0);
-    expect(cov.nutrients.some(n => n === 'potassium' || n === 'magnesium' || n === 'vitamin_a' || n === 'iron')).toBe(true);
+    expect(cov.nutrients.some((n) => n === 'potassium' || n === 'magnesium' || n === 'vitamin_a' || n === 'iron')).toBe(
+      true,
+    );
   });
 
   it('scoreFoodsWithGapPriority: без NaN, ≤ maxResults, gap-fillers первые', () => {
     const gapResult = analyzeNutrientGaps([{ foodId: 'rice_white', weightGrams: 400 }]);
-    const res = scoreFoodsWithGapPriority(FOOD_DB.slice(0, 300) as any, { kcal: 800, protein: 50, fat: 20, carbs: 80 }, gapResult, undefined, undefined, 15, 0.4);
+    const res = scoreFoodsWithGapPriority(
+      FOOD_DB.slice(0, 300) as any,
+      { kcal: 800, protein: 50, fat: 20, carbs: 80 },
+      gapResult,
+      undefined,
+      undefined,
+      15,
+      0.4,
+    );
     expect(res.length).toBeLessThanOrEqual(15);
     for (const r of res) {
       expect(Number.isFinite(r.matchScore)).toBe(true);
       expect(r.matchScore).toBeGreaterThanOrEqual(0);
       expect(r.matchScore).toBeLessThanOrEqual(100);
     }
-    const firstFiller = res.findIndex(r => r.isGapFiller);
-    const firstNonFiller = res.findIndex(r => !r.isGapFiller);
+    const firstFiller = res.findIndex((r) => r.isGapFiller);
+    const firstNonFiller = res.findIndex((r) => !r.isGapFiller);
     if (firstFiller !== -1 && firstNonFiller !== -1) {
       expect(firstFiller).toBeLessThan(firstNonFiller);
     }
