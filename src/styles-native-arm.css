@@ -57,7 +57,9 @@ html.app-native .train-arm.arm-apk .ad-head {
   background: var(--arm-navy-1) !important;
   border: 1px solid var(--arm-edge) !important;
   border-top: 2px solid rgba(var(--accent-rgb), 0.5) !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   backdrop-filter: blur(20px) !important;
 }
@@ -68,7 +70,9 @@ html.app-native .train-armdiag.arm-apk .ad-head {
   background: var(--arm-navy-1) !important;
   border: 1px solid var(--arm-edge) !important;
   border-top: 2px solid rgba(var(--arm-amber-rgb), 0.5) !important;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 12px 36px rgba(0, 0, 0, 0.5),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   backdrop-filter: blur(20px) !important;
 }
@@ -78,7 +82,9 @@ html.app-native .train-arm.arm-apk .ad-head-ic {
   height: 56px !important;
   border-radius: 18px !important;
   font-size: 28px !important;
-  box-shadow: 0 10px 28px var(--arm-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 10px 28px var(--arm-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-head-ic {
@@ -86,7 +92,9 @@ html.app-native .train-armdiag.arm-apk .ad-head-ic {
   height: 56px !important;
   border-radius: 18px !important;
   font-size: 28px !important;
-  box-shadow: 0 10px 28px var(--arm-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 10px 28px var(--arm-amber-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-head-title {
@@ -95,7 +103,9 @@ html.app-native .train-arm.arm-apk .ad-head-title {
 }
 
 html.app-native .train-arm.arm-apk .ad-hero-score {
-  box-shadow: 0 8px 24px var(--arm-glow), inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
+  box-shadow:
+    0 8px 24px var(--arm-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45) !important;
 }
 
 /* ─── 4. ШАГИ — стеклянная лента со snap, в потоке ───────────────── */
@@ -156,7 +166,9 @@ html.app-native .train-arm.arm-apk .ad-card {
 html.app-native .train-armdiag.arm-apk .ad-card {
   border-radius: 20px !important;
   border-top: 2px solid rgba(var(--arm-amber-rgb), 0.45) !important;
-  box-shadow: 0 16px 48px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 16px 48px rgba(0, 0, 0, 0.55),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
   -webkit-backdrop-filter: blur(20px) !important;
   backdrop-filter: blur(20px) !important;
 }
@@ -181,14 +193,18 @@ html.app-native .train-arm.arm-apk .ad-btn[data-variant='primary'] {
   min-height: 56px !important;
   border-radius: 17px !important;
   font-size: 15.5px !important;
-  box-shadow: 0 12px 32px var(--arm-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 12px 32px var(--arm-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-btn[data-variant='amber'] {
   min-height: 56px !important;
   border-radius: 17px !important;
   font-size: 15.5px !important;
-  box-shadow: 0 12px 32px var(--arm-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 12px 32px var(--arm-amber-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-btn:active {
@@ -215,11 +231,17 @@ html.app-native .train-armdiag.arm-apk .ad-btn[data-variant='ghost'] {
 
 /* ─── 7. АКТИВНЫЕ ЧИПЫ/ПИЛЮЛИ — градиент + свечение ───────────────── */
 html.app-native .train-arm.arm-apk .ad-chip[data-active='true'] {
-  box-shadow: 0 0 0 3px var(--arm-ring), 0 8px 22px var(--arm-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 0 0 3px var(--arm-ring),
+    0 8px 22px var(--arm-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-chip[data-active='true'] {
-  box-shadow: 0 0 0 3px rgba(var(--arm-amber-rgb), 0.2), 0 8px 22px var(--arm-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 0 0 3px rgba(var(--arm-amber-rgb), 0.2),
+    0 8px 22px var(--arm-amber-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-chip {
@@ -238,19 +260,27 @@ html.app-native .train-arm.arm-apk .ad-pill {
 }
 
 html.app-native .train-arm.arm-apk .ad-pill[data-active='true'] {
-  box-shadow: 0 8px 22px var(--arm-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 8px 22px var(--arm-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-pill[data-active='true'] {
-  box-shadow: 0 8px 22px var(--arm-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 8px 22px var(--arm-amber-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-step[data-active='true'] {
-  box-shadow: 0 8px 22px var(--arm-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 8px 22px var(--arm-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-step[data-active='true'] {
-  box-shadow: 0 8px 22px var(--arm-amber-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 8px 22px var(--arm-amber-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 /* ─── 8. СПЛИТ-КАРТОЧКИ — выбор с радио и скор-бейджем ───────────── */
@@ -265,7 +295,9 @@ html.app-native .train-arm.arm-apk .ad-split:active {
 }
 
 html.app-native .train-arm.arm-apk .ad-split[data-active='true'] {
-  box-shadow: 0 0 0 3px var(--arm-ring), 0 10px 26px var(--arm-glow) !important;
+  box-shadow:
+    0 0 0 3px var(--arm-ring),
+    0 10px 26px var(--arm-glow) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-split-score {
@@ -274,7 +306,9 @@ html.app-native .train-arm.arm-apk .ad-split-score {
 }
 
 html.app-native .train-arm.arm-apk .ad-split[data-active='true'] .ad-split-score {
-  box-shadow: 0 6px 16px var(--arm-glow), inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
+  box-shadow:
+    0 6px 16px var(--arm-glow),
+    inset 0 1px 0 rgba(255, 255, 255, 0.4) !important;
 }
 
 /* ─── 9. СТАТ-ТАЙЛЫ — кромка + tabular + glow ─────────────────────── */
@@ -402,7 +436,9 @@ html.app-native .train-arm.arm-apk .ad-wpill:active {
 }
 
 html.app-native .train-arm.arm-apk .ad-wpill[data-active='true'] {
-  box-shadow: 0 0 0 3px var(--arm-ring), 0 8px 22px var(--arm-glow) !important;
+  box-shadow:
+    0 0 0 3px var(--arm-ring),
+    0 8px 22px var(--arm-glow) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-wpill-t {
@@ -414,14 +450,18 @@ html.app-native .train-arm.arm-apk .ad-banner {
   border-radius: 15px !important;
   -webkit-backdrop-filter: blur(16px) !important;
   backdrop-filter: blur(16px) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-banner {
   border-radius: 15px !important;
   -webkit-backdrop-filter: blur(16px) !important;
   backdrop-filter: blur(16px) !important;
-  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow:
+    0 10px 28px rgba(0, 0, 0, 0.4),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-toast {
@@ -489,7 +529,7 @@ html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(3) {
   animation-delay: 0.1s !important;
 }
 
-html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(n+4) {
+html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess:nth-child(n + 4) {
   animation-delay: 0.15s !important;
 }
 
@@ -584,11 +624,15 @@ html.app-native .train-armdiag.arm-apk .ad-bio {
 }
 
 html.app-native .train-armdiag.arm-apk .ad-bio[data-valid='ok'] {
-  box-shadow: 0 6px 20px rgba(48, 209, 88, 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 6px 20px rgba(48, 209, 88, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-bio[data-valid='bad'] {
-  box-shadow: 0 6px 20px rgba(255, 59, 48, 0.18), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 6px 20px rgba(255, 59, 48, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
 html.app-native .train-armdiag.arm-apk .ad-angle {
@@ -652,11 +696,15 @@ html.app-native .train-armdiag.arm-apk [data-arm='vbt-inputs'] .ad-field {
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='rehab-out'] {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 html.app-native .train-armdiag.arm-apk [data-arm='tiq-out'] {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06) !important;
 }
 
 /* ─── 22. ВЕСА/ПОМОСТ + HEATMAP + ЦИКЛЫ ─────────────────────────────── */
@@ -704,7 +752,9 @@ html.app-native .train-arm.arm-apk .ad-rot {
 }
 
 html.app-native .train-arm.arm-apk .ad-bio[data-valid='warn'] {
-  box-shadow: 0 6px 20px rgba(var(--arm-amber-rgb), 0.16), inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
+  box-shadow:
+    0 6px 20px rgba(var(--arm-amber-rgb), 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.07) !important;
 }
 
 html.app-native .train-arm.arm-apk .ad-finding {
@@ -923,8 +973,7 @@ html.app-native .train-arm.arm-apk [data-arm='sheet-portal'] .ad-sheet-backdrop 
 
 /* ─── 26. ПЕРФ АПК: меньше blur + пропуск закадровых карточек ────── */
 /* Полноэкранный blur 14-20px на слабых GPU даёт лаги скролла — в native
- * достаточно 8px (TG/web без изменений). content-visibility пропускает
- * рендер закадровых карточек циклов/сессий (Chromium WebView умеет). */
+ * достаточно 8px (TG/web без изменений). */
 html.app-native .train-arm.arm-apk .ad-steps,
 html.app-native .train-arm.arm-apk .ad-cta,
 html.app-native .train-arm.arm-apk .ad-banner,
@@ -933,10 +982,13 @@ html.app-native .train-arm.arm-apk .ad-toast {
   backdrop-filter: blur(8px) !important;
 }
 
-html.app-native .train-arm.arm-apk [data-arm='cycle-picker'] .ad-split,
+/* content-visibility оставлен только для сессий плана. Сплит-карточки шага
+ * «Сплит и цикл» — длинные (300-420px) и с неточным contain-intrinsic-size
+ * схлопывали список в пустоту: после прокрутки CTA «Собрать план» не
+ * отрисовывался (live APK v3.0.27, 2026-12). */
 html.app-native .train-arm.arm-apk .ad-sess-list > .ad-sess {
   content-visibility: auto !important;
-  contain-intrinsic-size: auto 140px !important;
+  contain-intrinsic-size: auto 240px !important;
 }
 
 html.app-native .train-arm.arm-apk [data-arm='export-actions'] .ad-btn:focus-visible {

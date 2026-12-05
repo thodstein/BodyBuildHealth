@@ -72,7 +72,9 @@ function selectorProblems(css: string): string[] {
     if (!sel) continue;
     if (sel.startsWith('@')) continue;
     if (sel.startsWith('from') || sel.startsWith('to')) continue;
-    for (const p of splitTopLevel(sel).map((s) => s.trim()).filter(Boolean)) {
+    for (const p of splitTopLevel(sel)
+      .map((s) => s.trim())
+      .filter(Boolean)) {
       if (p.startsWith('html.app-native')) continue;
       if (p.startsWith('@')) continue;
       bad.push(p);
@@ -116,7 +118,9 @@ describe('APK arm pack', () => {
       if (!sel) continue;
       if (sel.startsWith('@')) continue;
       if (sel.startsWith('from') || sel.startsWith('to')) continue;
-      for (const p of splitTopLevel(sel).map((s) => s.trim()).filter(Boolean)) {
+      for (const p of splitTopLevel(sel)
+        .map((s) => s.trim())
+        .filter(Boolean)) {
         if (p.startsWith('@')) continue;
         if (/^:is\(\.train-arm/.test(p)) continue;
         bad.push(p);
@@ -131,7 +135,16 @@ describe('APK arm pack', () => {
     expect(hexHits).toEqual([]);
   });
 
-  it('хуки слоя на месте: корни, шаги, карточки, CTA, чипы', () => {    const css = readArmCss();
+  it('content-visibility не схлопывает split-карточки (CTA «Собрать план»)', () => {
+    const css = readArmCss();
+    // Сплиты шага «Сплит и цикл» длинные: content-visibility с малым
+    // contain-intrinsic-size оставлял пустой экран и прятал CTA (live APK 2026-12).
+    expect(css).not.toMatch(/\.ad-split[^{}]*\{[^}]*content-visibility/);
+    expect(css).toMatch(/content-visibility:\s*auto/);
+  });
+
+  it('хуки слоя на месте: корни, шаги, карточки, CTA, чипы', () => {
+    const css = readArmCss();
     for (const hook of [
       '.train-arm.arm-apk',
       '.train-armdiag.arm-apk',
@@ -149,9 +162,9 @@ describe('APK arm pack', () => {
       'armApkIn',
       'prefers-reduced-motion',
       // PRO-3: кнопки диаг-хаба 44px+ и новые хуки
-      ".train-armdiag.arm-apk .ad-chip",
-      ".train-armdiag.arm-apk .ad-btn",
-      ".train-armdiag.arm-apk .ad-chip:focus-visible",
+      '.train-armdiag.arm-apk .ad-chip',
+      '.train-armdiag.arm-apk .ad-btn',
+      '.train-armdiag.arm-apk .ad-chip:focus-visible',
       "[data-arm='lift-verdict']",
       "[data-arm='lift-table']",
       "[data-arm='lift-export']",
@@ -236,7 +249,10 @@ describe('APK arm pack', () => {
     };
     resetAppPlatformCache();
     const nat = render(<ArmliftingDiagnosticsHub />);
-    expect(nat.container.querySelector('.train-armdiag')?.classList.contains('arm-apk'), 'lift apk class in native').toBe(true);
+    expect(
+      nat.container.querySelector('.train-armdiag')?.classList.contains('arm-apk'),
+      'lift apk class in native',
+    ).toBe(true);
     expect(nat.container.querySelector("[data-arm='lift-export']"), 'export hook').not.toBeNull();
   });
 
@@ -276,7 +292,16 @@ describe('APK arm pack', () => {
     };
     resetAppPlatformCache();
     const c = render(<ArmAutoConstructor />);
-    for (const tab of ['1 Параметры', '2 Атлет', '3 Стол и хват', '4 Сплит и цикл', '5 План', '6 Веса и качество', '📤 Экспорт', '🗓 Год']) {
+    for (const tab of [
+      '1 Параметры',
+      '2 Атлет',
+      '3 Стол и хват',
+      '4 Сплит и цикл',
+      '5 План',
+      '6 Веса и качество',
+      '📤 Экспорт',
+      '🗓 Год',
+    ]) {
       fireEvent.click(screen.getByRole('button', { name: tab }));
       expect(c.container.querySelector('.train-arm')?.classList.contains('arm-apk'), tab).toBe(true);
     }
