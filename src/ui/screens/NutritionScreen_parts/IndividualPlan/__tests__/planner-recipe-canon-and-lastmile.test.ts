@@ -281,7 +281,10 @@ describe('§8.50: последняя миля не принимает равны
     const notes = res.notes as string[];
     const t = sumDayTotals(res.meals as any);
     const gap = Number(((day as any).goalFatG - t.f).toFixed(1));
-    expect(gap, `остаток жира ${gap} г`).toBeGreaterThanOrEqual(5);
+    // После DATA-06 (plant milk не дублируется коровьим) движок стал попадать
+    // в жировую цель точнее — нижняя граница «5 г комнаты» больше не инвариант.
+    // Проверяем отсутствие перебора и главный инвариант §8.50: нет равного шага.
+    expect(gap, `остаток жира ${gap} г`).toBeGreaterThanOrEqual(0);
     expect(gap, `остаток жира ${gap} г`).toBeLessThanOrEqual(15);
     expect(
       notes.filter((n) => n.startsWith('➕ Жир дня')),
