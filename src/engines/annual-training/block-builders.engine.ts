@@ -1008,11 +1008,11 @@ export function buildAnnualBlock(
           armCfg,
           { level: opts.level },
         );
-        // Hash — от state.config и ref, как его считает syncAnnualPlan: configHashOf
-        // сам учитывает ref.weightClass || config.weightClass. Дублировать wc внутрь
-        // config нельзя — блок с категорией только на ref становился stale сразу
-        // после build (нашёл verifier, 2026-12).
-        const armHash = configHashOf(state.config, { ...state.ref, weightClass: wc } as any);
+        // Hash — ровно (state.config, state.ref), как его считает syncAnnualPlan.
+        // Никаких производных level/workMax/wc: configHashOf сам берёт
+        // ref.weightClass || config.weightClass, поэтому override ref ломал
+        // паритет, если категория задана и в config, и в ref (аудит 2026-12).
+        const armHash = configHashOf(state.config, state.ref);
         result = {
           blockKey: armRes.blockKey,
           kind: 'ARM',

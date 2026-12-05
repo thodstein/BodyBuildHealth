@@ -121,6 +121,7 @@ import { printHtmlApk, shareOutcomeLabel, saveTextFileApk, saveCsvApk } from '..
 import { OrthoScreenCard } from './OrthoScreenCard';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import type { ArmPoseSummary } from '../../../engines/cv/pose-angles.engine';
+import { hasArmPoseSummaryCore } from '../../../engines/cv/pose-angles.engine';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
@@ -965,7 +966,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
           wristDeg: parseFloat(state.wristDeg) || 10,
           forearmDeg: parseFloat(state.forearmDeg) || 90,
         },
-        hasVideo: !!poseSummary,
+        hasVideo: hasArmPoseSummaryCore(poseSummary),
         hasVbt: !!(state.vbtWeight && state.vbtVel),
         hasGripHistory: (() => {
           try {

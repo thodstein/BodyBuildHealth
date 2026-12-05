@@ -168,6 +168,24 @@ describe('A5: tendon/table без подключённого плана', () => 
   });
 });
 
+// ─── A6: Pose-видео участвует в отчёте ───
+describe('A6: hasVideo (Pose) поднимает verification', () => {
+  const base = {
+    weakTest: {},
+    grip: {},
+    level: 'intermediate',
+    technique: 'balanced',
+    tableSessions: null,
+    totalSessions: null,
+    tendonSets: null,
+  } as any;
+  it('без видео scoring не создаётся, с hasVideo — verification 0.35', () => {
+    expect(buildArmDiagnosticsReport(base).scoring).toBeUndefined();
+    const r = buildArmDiagnosticsReport({ ...base, hasVideo: true });
+    expect(r.scoring?.verification).toBeCloseTo(0.35, 5);
+  });
+});
+
 // ─── B1: humerus-прогрессия без ложных срабатываний микро-цикла ───
 describe('B1: humerus guard нормализует weekMult', () => {
   it('возврат со stress (0.55) на moderate (1.0) — не «прогрессия 82%»', () => {

@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   armPoseAnglesFromLandmarks,
   hasArmPoseAngles,
+  hasArmPoseSummaryCore,
   poseJointAngle,
   summarizeArmPoseFrames,
+  type ArmPoseSummary,
   type PosePoint,
 } from '../pose-angles.engine';
 
@@ -131,5 +133,16 @@ describe('summarizeArmPoseFrames', () => {
         expect(Number.isNaN(joint.median as number)).toBe(false);
       }
     }
+  });
+
+  it('hasArmPoseSummaryCore: только кисть не делает видео «измеренным»', () => {
+    const wristOnly: ArmPoseSummary = JSON.parse(JSON.stringify(summarizeArmPoseFrames([])));
+    wristOnly.frames = 3;
+    wristOnly.n = 3;
+    wristOnly.left.wrist = { min: 150, max: 170, median: 160, n: 3 };
+    expect(hasArmPoseSummaryCore(wristOnly)).toBe(false);
+    expect(hasArmPoseSummaryCore(null)).toBe(false);
+    const withElbow = summarizeArmPoseFrames([landmarks()]);
+    expect(hasArmPoseSummaryCore(withElbow)).toBe(true);
   });
 });

@@ -91,6 +91,22 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(weeks.slice(-3).every((w: any) => w.taper === true)).toBe(true);
   });
 
+  it('weightClass в config и ref одновременно не делает блок stale', () => {
+    const macro: any = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const refWc = { ...plan.blocks[0].ref, weightClass: '85' } as any;
+    const built = buildAnnualBlock(
+      { ...plan.blocks[0], ref: refWc, config: { weightClass: '90' } as any },
+      plan,
+      macro,
+      { level: 'intermediate' },
+    );
+    expect(built.status).toBe('built');
+    const withBuilt = { ...plan, blocks: [{ ...built, ref: refWc }, ...plan.blocks.slice(1)] };
+    const synced = syncAnnualPlan(withBuilt, macro);
+    expect(synced.blocks[0].status).toBe('built');
+  });
+
   it('сборка → sync не помечает ARM-блок stale', () => {
     const macro = buildArmMacrocycle({ totalWeeks: 12 });
     const plan = annualPlanFromMacro(macro);

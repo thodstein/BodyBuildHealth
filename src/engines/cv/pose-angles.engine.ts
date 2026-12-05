@@ -137,6 +137,15 @@ function jointStats(values: number[]): ArmPoseJointStats {
 }
 
 /**
+ * Есть ли в сводке валидный локоть/плечо: видео, где видна только кисть,
+ * не считается «измеренным» для скоринга (как hasArmPoseAngles).
+ */
+export function hasArmPoseSummaryCore(summary: ArmPoseSummary | null | undefined): boolean {
+  if (!summary) return false;
+  return [summary.left, summary.right].some((s) => s.elbow.n > 0 || s.shoulder.n > 0);
+}
+
+/**
  * Сводка по пачке кадров (обычно 8–12 семплов из видео): по каждому суставу
  * min/max/median и число валидных кадров. Кадры без позы и null-углы
  * игнорируются — пустая пачка даёт все null и n=0, без NaN.
