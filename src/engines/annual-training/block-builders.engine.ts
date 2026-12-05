@@ -225,6 +225,10 @@ export function annualPlanFromMacro(
   const blocks: AnnualBlockState[] = (macro as any).blocks.map((block: any, idx: number) => {
     const ref = refFromBlock(block, idx, isBbMacro, isArm, competitionDateFor(macro, block));
     const config = defaultConfigForRef(ref);
+    if (isArm && (block as any).competitionPriority) {
+      // Приоритет старта из макро — иначе buildArmBlock угадывает (peaking→A).
+      config.competitionPriority = (block as any).competitionPriority;
+    }
     if (!config.daysPerWeek && opts.daysPerWeek) config.daysPerWeek = opts.daysPerWeek;
     return { ref, config, status: 'unbuilt' as const };
   });
@@ -274,12 +278,29 @@ export function syncAnnualPlan(
         exact.ref.cycleId !== ref.cycleId ||
         exact.ref.weeks !== ref.weeks ||
         exact.ref.phase !== ref.phase;
-      const status = exact.status === 'built' && (configChanged || refChanged) ? 'stale' : exact.status;
+      // Смена приоритета старта в макро меняет тейпер/фокус ARM-блока.
+      const macroPrio = (block as any).competitionPriority;
+      const prioChanged =
+        macroPrio != null &&
+        (exact.config as any).competitionPriority != null &&
+        macroPrio !== (exact.config as any).competitionPriority;
+      const status = exact.status === 'built' && (configChanged || refChanged || prioChanged) ? 'stale' : exact.status;
       // Свежая разметка побеждает для competitionId/description (иначе после
       // замены соревнования на той же неделе пик-конфиг строился бы с устаревшей датой).
       // НО kind — выбор пользователя (переключатель конструктора в панели, в т.ч. ARM):
       // свежая разметка его не знает и сносила бы в PL/BB при каждой сборке.
-      return { ...exact, ref: { ...ref, kind: exact.ref.kind }, status };
+      return {
+        ...exact,
+        // Свежая разметка не всегда несёт weightClass (макрос без категории) —
+        // не теряем ручную/прошлую категорию, иначе следующий sync даёт stale
+        // и пересборку без весовой категории (review 2026-12).
+        ref: {
+          ...ref,
+          kind: exact.ref.kind,
+          weightClass: ref.weightClass ?? exact.ref.weightClass,
+        },
+        status,
+      };
     }
     // Тот же индекс блока, но layout изменился (недели/фаза/цикл) → результат
     // сохраняем, но помечаем stale (НЕ перезаписываем без подтверждения).
@@ -945,7 +966,7 @@ function configHashOf(config: AnnualBlockConfig, ref: AnnualBlockRef): string {
     cycleId: ref.cycleId,
     competitionId: ref.competitionId,
     competitionDate: ref.competitionDate,
-    weightClass: ref.weightClass || (config as any).weightClass,
+    weightClass: (config as any).weightClass || ref.weightClass,
   });
 }
 

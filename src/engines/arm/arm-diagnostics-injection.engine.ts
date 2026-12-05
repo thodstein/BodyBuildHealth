@@ -182,17 +182,18 @@ function weightForExercise(exId: string, workMax: Record<string, number>, intens
   // билдер его уже игнорирует, а мост без workMax получал вес ~0.6–0.8×BW.
   let base = 0;
   if (low.includes('wrist') || low.includes('riser') || low.includes('cup'))
-    base = Number(workMax['wrist_flexors'] || workMax['risers'] || 0);
-  else if (low.includes('pronation')) base = Number(workMax['pronators'] || 0);
-  else if (low.includes('supination')) base = Number(workMax['supinators'] || 0);
-  else if (low.includes('hammer') || low.includes('hook_drag')) base = Number(workMax['brachialis'] || 0);
+    base = Number(workMax['wrist_flexors'] || workMax['risers'] || workMax['wrist'] || 0);
+  else if (low.includes('pronation')) base = Number(workMax['pronators'] || workMax['pron'] || 0);
+  else if (low.includes('supination')) base = Number(workMax['supinators'] || workMax['sup'] || 0);
+  else if (low.includes('hammer') || low.includes('hook_drag'))
+    base = Number(workMax['brachialis'] || workMax['biceps_short'] || 0);
   else if (low.includes('side')) base = Number(workMax['side_pressure'] || 0);
   else if (low.includes('lat_drag') || low.includes('row_strap') || low.includes('landmine'))
     base = Number(workMax['back_pressure'] || 0);
   else if (low.includes('rolling_thunder') || low.includes('apollon_axle') || low.includes('axle'))
-    base = Number(workMax['grip_support'] || 0);
+    base = Number(workMax['grip_support'] || workMax['grip'] || 0);
   else if (low.includes('hub') || low.includes('plate_pinch') || low.includes('saxon') || low.includes('coc'))
-    base = Number(workMax['grip_pinch'] || workMax['grip_support'] || 0);
+    base = Number(workMax['grip_pinch'] || workMax['grip_support'] || workMax['grip'] || 0);
   else base = 0;
   if (!Number.isFinite(base) || base <= 0) return 0;
   return Math.round(base * intensityPct * 2) / 2;

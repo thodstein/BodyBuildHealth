@@ -544,15 +544,24 @@ export function ArmPoseVideoCard({
         try {
           v.currentTime = t;
           // eslint-disable-next-line no-await-in-loop
-          await new Promise<void>((res) => {
-            const onSeek = () => {
+          const seeked = await new Promise<boolean>((res) => {
+            let done = false;
+            const finish = (ok: boolean) => {
+              if (done) return;
+              done = true;
               v.removeEventListener('seeked', onSeek);
-              res();
+              clearTimeout(timer);
+              res(ok);
             };
+            const onSeek = () => finish(true);
             v.addEventListener('seeked', onSeek);
-            // WebView может не прислать seeked (битый/короткий файл) — не ждём вечно
-            setTimeout(res, 500);
+            // WebView может не прислать seeked (4K/HEVC/битый файл) — не ждём
+            // вечно и НЕ анализируем предыдущий кадр как новый (review 2026-12).
+            const timer = setTimeout(() => finish(false), 700);
           });
+          if (!seeked) continue;
+          // Страховка от «seeked пришёл, а кадр ещё старый»: сравниваем время.
+          if (Math.abs(Number(v.currentTime) - t) > 0.35) continue;
           const out = lm.detectForVideo(v, performance.now());
           const landmarks = out?.landmarks?.[0];
           if (Array.isArray(landmarks) && landmarks.length) frames.push(landmarks as PosePoint[]);

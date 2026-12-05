@@ -457,7 +457,10 @@ describe('специализация заканчивается в баланс-
       );
 
   it('Н7–Н12 не получают спец-буст фокусной мышцы', () => {
-    const spec = make({ weeks: 12, specialization: true, focusGroup: 'pronators', weakPoints: [] }, 'intermediate');
+    const spec = make(
+      { weeks: 12, specialization: true, focusGroup: 'pronators', weakPoints: ['pronators'] },
+      'intermediate',
+    );
     const plain = make({ weeks: 12 }, 'intermediate');
     const balance = [7, 8, 9, 10, 11, 12];
     const a = weeklySets(spec, 'pronators', balance);
@@ -472,6 +475,16 @@ describe('специализация заканчивается в баланс-
     const base = weeklySets(plain, 'pronators', [2, 3, 4]);
     const sum = (xs: number[]) => xs.reduce((x, y) => x + y, 0);
     expect(sum(active)).toBeGreaterThanOrEqual(sum(base));
+  });
+});
+
+describe('legacy workMax-ключи (аудит 2026-12)', () => {
+  it('biceps_short читается планировщиком как biceps_long', () => {
+    const plan: any = make({ workMax: { biceps_short: 60 } });
+    const ex = allEx(plan).find(
+      (e: any) => e.muscle === 'biceps_long' && (e.workSets || []).some((ws: any) => Number(ws.weight) > 0),
+    );
+    expect(ex, 'вес biceps_long из legacy-ключа').toBeTruthy();
   });
 });
 

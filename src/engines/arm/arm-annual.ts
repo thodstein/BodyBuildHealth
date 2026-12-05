@@ -23,12 +23,18 @@ import { createBlank } from '../user-program/program-store';
 export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<string, number> {
   const out: Record<string, number> = {};
   try {
+    // Явный максимум блока — точный: инференс по весу не знает weekLoadMult и
+    // синглов (0.92×), из-за чего следующий блок получал завышенный максимум
+    // (review 2026-12). Инферим только ключи, которых в снапшоте нет.
+    const explicit = armWorkMaxOnly((plan?.inputSnapshot as any)?.workMax);
+    for (const [k, v] of Object.entries(explicit)) out[k] = v;
     const weeks = Array.isArray(plan?.weeks) ? plan!.weeks : [];
     if (!weeks.length) return out;
     const working = weeks.filter((w) => !w.deload && !w.taper && w.phase !== 'peaking');
     const wk = working[working.length - 1] || weeks[weeks.length - 1];
     for (const sess of wk.sessions || []) {
       for (const ex of sess.exercises || []) {
+        if (Number(out[ex.muscle]) > 0) continue;
         const top = Math.max(0, ...(ex.workSets || []).map((ws) => Number(ws.weight) || 0));
         if (!(top > 0)) continue;
         // Восстанавливаем максимум из рабочего веса по характеру дня (как
@@ -242,6 +248,15 @@ export function buildArmBlock(
     planStartWeek: config.planStartWeek,
     sex: config.sex as any,
     weightClass: (config as any).weightClass || (block as any).weightClass,
+    // Аудит 2026-12 (reviewer): годовой ARM терял профиль восстановления и возраст —
+    // recoveryMult=1, masters-deload выключен, лимиты сессии как у свежего атлета.
+    bodyFat: (config as any).bodyFat,
+    leanMass: (config as any).leanMass,
+    hrvMs: (config as any).hrvMs,
+    sleepHours: (config as any).sleepHours,
+    stressLevel: (config as any).stressLevel,
+    ageYears: (config as any).ageYears,
+    daysPerWeek: (config as any).daysPerWeek,
     // TOP wave-6: сквозные поля (опциональны, билдер gated)
     oppStyle: (config as any).oppStyle,
     oppHand: (config as any).oppHand,

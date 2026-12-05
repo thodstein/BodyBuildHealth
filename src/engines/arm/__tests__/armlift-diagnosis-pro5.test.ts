@@ -322,6 +322,15 @@ describe('PRO-5 real: инъекция коррекций в план', () => {
       for (const ws of ex.workSets) expect(Number(ws.weight) || 0).toBe(0);
     }
   });
+  it('legacy-алиас grip читается инъекцией (а не 0 кг)', () => {
+    const r = injectArmliftCorrections(fakePlan(), [{ exId: 'rolling_thunder', sets: 3, dayTag: 'SupportGrip' }], {
+      workMax: { grip: 90 } as Record<string, number>,
+    });
+    const ex = r.plan.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .find((e: any) => e.exerciseId === 'rolling_thunder');
+    expect(ex.workSets[0].weight).toBeGreaterThan(0);
+  });
   it('делод скипается, дубли давятся, бюджет держит', () => {
     const dup = injectArmliftCorrections(fakePlan(), [{ exId: 'plate_pinch_hold', sets: 3 }], { weekIdxs: [0] });
     expect(dup.injected).toBe(1);

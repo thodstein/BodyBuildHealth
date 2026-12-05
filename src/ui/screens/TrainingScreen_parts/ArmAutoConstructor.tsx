@@ -1506,16 +1506,21 @@ export function ArmAutoConstructor() {
   }, [profileSnapshot, workMaxEdit]);
 
   const armWorkMax = useMemo(() => {
-    // Профиль хранит максимумы всех направлений (BB chest/back/legs…). В ARM-план
-    // идут только ARM-мышцы/алиасы + id упражнений арм-каталога (аудит 2026-12).
+    // В план/годовой перенос идут только ARM-мышцы и legacy-алиасы: BB-ключи
+    // профиля (chest/back/legs) и exercise-id движок не читает (аудит 2026-12).
+    return armWorkMaxOnly(workMax);
+  }, [workMax]);
+  // Витрина «Веса — детали» может показать и exercise-id из профиля (rolling_thunder),
+  // но BB-ключи в неё тоже не попадают.
+  const armWorkMaxDisplay = useMemo(() => {
     const exIds = new Set((ARM_EXERCISES as any[]).map((e) => String(e.id)));
-    const base = armWorkMaxOnly(workMax);
+    const out: Record<string, number> = { ...armWorkMax };
     for (const [k, v] of Object.entries(workMax)) {
       const n = Number(v);
-      if (Number.isFinite(n) && n > 0 && exIds.has(k)) base[k] = n;
+      if (Number.isFinite(n) && n > 0 && exIds.has(k)) out[k] = n;
     }
-    return base;
-  }, [workMax]);
+    return out;
+  }, [workMax, armWorkMax]);
 
   // P0-1: число недель могут писать не только с клавиатуры (именной цикл из
   // библиотеки, восстановление варианта) — инпут обязан это отражать.
@@ -2725,10 +2730,14 @@ export function ArmAutoConstructor() {
       setBuiltPlan(plan);
       const persisted = persistArmPlan(plan);
       // P0-1: дата старта плана — база недельных окон для «План vs факт».
-      try {
-        localStorage.setItem('he_arm_plan_built_at', localIsoDate());
-      } catch {
-        /* noop */
+      // Только при успешной записи: иначе старый he_arm_last_plan выглядел бы
+      // «свежим» и кросс-мезо тянул бы старые веса (review 2026-12).
+      if (persisted) {
+        try {
+          localStorage.setItem('he_arm_plan_built_at', localIsoDate());
+        } catch {
+          /* noop */
+        }
       }
       setWeekSel(1);
       setArmEdits({});
@@ -5590,7 +5599,7 @@ export function ArmAutoConstructor() {
           >
             <>
               <div className="ad-stats">
-                {Object.entries(armWorkMax)
+                {Object.entries(armWorkMaxDisplay)
                   .filter(([k]) => k !== 'default')
                   .map(([k, v]) => (
                     <div key={k} className="ad-stat">
@@ -5602,7 +5611,7 @@ export function ArmAutoConstructor() {
                     </div>
                   ))}
               </div>
-              {Object.keys(armWorkMax).filter((k) => k !== 'default').length === 0 && (
+              {Object.keys(armWorkMaxDisplay).filter((k) => k !== 'default').length === 0 && (
                 <div className="ad-muted">
                   Максимумы не заданы — введи их в «Параметры» или вес тела в профиле, иначе веса подберутся от базы.
                 </div>
@@ -6443,6 +6452,14 @@ export function ArmAutoConstructor() {
                       goal,
                       sex: profileSnapshot.sex,
                       daysPerWeek,
+                      // Восстановление/возраст — иначе годовой блок строился с
+                      // recoveryMult=1 и без masters-делод (review 2026-12).
+                      bodyFat: profileSnapshot.bodyFat,
+                      leanMass: profileSnapshot.leanMass,
+                      hrvMs: profileSnapshot.hrvMs,
+                      sleepHours: profileSnapshot.sleepHours,
+                      stressLevel: profileSnapshot.stressLevel,
+                      ageYears: profileSnapshot.ageYears,
                       taperEnabled: b.priority !== 'C',
                       competitionPriority: b.priority,
                       cycleId: yearSuggest ? b.suggestedCycleId : undefined,
@@ -6495,6 +6512,12 @@ export function ArmAutoConstructor() {
                         goal,
                         sex: profileSnapshot.sex,
                         daysPerWeek,
+                        bodyFat: profileSnapshot.bodyFat,
+                        leanMass: profileSnapshot.leanMass,
+                        hrvMs: profileSnapshot.hrvMs,
+                        sleepHours: profileSnapshot.sleepHours,
+                        stressLevel: profileSnapshot.stressLevel,
+                        ageYears: profileSnapshot.ageYears,
                         // Тейпер: недели не фиксируем (undefined → defaultTaper по
                         // competitionPriority A=3/B=2), иначе persisted-блок получал
                         // 2 недели против 3 в превью (review 2026-12).
@@ -6522,7 +6545,7 @@ export function ArmAutoConstructor() {
                       window.removeEventListener('he-annual-plan-quota-error', onQuota);
                     }
                     annualNote = quotaFailed
-                      ? 'общий годовой план НЕ сохранён: переполнение localStorage (остаётся в памяти до перезагрузки)'
+                      ? 'общий годовой план НЕ сохранён: переполнение localStorage (освободите место и соберите год заново)'
                       : `в общий годовой план: собрано ${outcome.built}, пропущено ${outcome.skipped}, ошибок ${outcome.failed}`;
                     if (!quotaFailed && outcome.errors.length)
                       annualNote += ` · первая: ${outcome.errors[0].blockKey} — ${outcome.errors[0].message}`;

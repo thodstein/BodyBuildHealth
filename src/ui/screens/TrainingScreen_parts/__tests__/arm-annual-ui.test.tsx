@@ -40,8 +40,8 @@ describe('armWorkMaxOnly: BB-ключи не попадают в ARM', () => {
     expect(isArmWorkMaxKey('grip_pinch')).toBe(true);
     expect(isArmWorkMaxKey('chest')).toBe(false);
   });
-  it('nextArmWorkMax не переносит чужие ключи и нули', () => {
-    const inherited = nextArmWorkMax(null, { wrist_flexors: 90, chest: 100, pronators: 0 });
+  it('nextArmWorkMax не переносит чужие ключи, exercise-id и нули', () => {
+    const inherited = nextArmWorkMax(null, { wrist_flexors: 90, chest: 100, rolling_thunder: 80, pronators: 0 });
     expect(inherited).toEqual({ wrist_flexors: 90 });
   });
 });

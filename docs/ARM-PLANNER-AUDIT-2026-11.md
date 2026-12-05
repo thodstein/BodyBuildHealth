@@ -267,13 +267,15 @@
 ## 6. Проверено после правок
 | Проверка | Результат |
 |---|---|
-| `vitest src/engines/arm` | **126 файлов / 1603 теста, 0 падений** (было 116/1477 на старте; +45 feature/review, +14 audit, +2 metrics, +3 armlift, +1 export, +10 weakpoint, +4 MEV, +5 coverage, +3 biceps, +2 annual, +9 остаток, +11 аудит 2026-12) |
+| `vitest src/engines/arm` | **126 файлов / 1610 тестов, 0 падений** (было 116/1477 на старте; +45 feature/review, +14 audit, +2 metrics, +3 armlift, +1 export, +10 weakpoint, +4 MEV, +5 coverage, +3 biceps, +2 annual, +9 остаток, +11 аудит 2026-12, +6 residual review) |
 | Новый файл регрессий | `arm-planner-audit-2026-11.test.ts` (14) + `arm-metrics.test.ts` (2) + `arm-planner-features-2026-11.test.ts` (50) + coverage/biceps/annual/weakpoint/pose |
 | `npm run type-check` | **0 ошибок** (полный `tsc --noEmit`, exit 0) |
 | `vitest .../__tests__/arm-*` | **34 файла / 264 теста, 0 падений** (+pose-UI, калибровка, техника, consent, thumb/ulnar, баланс, покрытие, annual-workmax, coverage-hint, BB-ключи) |
-| `vitest annual-training + pose-angles` | **9 файлов / 142 теста, 0 падений** (в т.ч. taper из UI-конфига, discipline, build→sync не stale, весовая категория только на ref) |
+| `vitest annual-training + pose-angles` | **9 файлов / 145 тестов, 0 падений** (taper из UI-конфига, discipline, build→sync не stale, weightClass config+ref/только ref, competitionPriority, hash precedence) |
 | Полный `TrainingScreen_parts/__tests__` | 237 файлов / 2424 теста: **226 файлов / 2403 теста зелёные**, 21 падение в 11 чужих файлах (`bb-auto-*`, `bb-diag`, `bb-ex-swap`, `bb-hub-*`, `bb-wave*`, `injury-select-card`, `wl-diagnostics-hub`) — не арм-зона; `bb-auto-nav` падает и на HEAD (проверено `git show HEAD:…/BbAutoConstructor.tsx`) |
-| Независимый verifier | tsc 0; arm 126/1603; UI 34/264; annual+pose 9/142; APK OK; whitespace OK; нашёл остаточный `stale` при `weightClass` только на ref — исправлен (`configHashOf` уже учитывает ref.weightClass), тест добавлен |
+| Независимый verifier (1-й круг) | tsc 0; arm 126/1603; UI 34/264; annual+pose 9/142; APK OK; whitespace OK; нашёл остаточный `stale` при `weightClass` только на ref — исправлен, тест добавлен |
+| Reviewer (2-й круг, residual) | 0 P0, 2 P1 + 10 P2: годовой ARM терял recovery/age/days; sync ронял `ref.weightClass` и precedence хеша ≠ сборке; плюс явный workMax/priority/biceps_short/алиасы инъекций/built_at/seek/pose-core/exercise-id/weak-буст — исправлено, на каждое есть тест (кроме downstream-stale и ББ-панели — остаток) |
+| После 2-го круга | arm **126/1610**, UI **34/264**, annual+pose **9/145**, tsc — 0 ошибок в ARM-файлах (6 чужих BB-ошибок в дереве на момент прогона) |
 | Live-прогон production-сборки | `vite preview` + встроенный браузер: приложение грузится без console errors; «2 Атлет» → coverage-свитч включает подсказку; «⚡ Собрать план» → 8 нед / 33 сессии / 186 упр.; «🗓 Собрать год» → 1 блок, annual-plan записан; нашёл утечку BB-ключей (`chest/back/legs`) в ARM WorkMax — исправлено `armWorkMaxOnly` |
 | `npm run verify:apk-design` | OK |
 | Детерминизм | два прогона одного входа дают одинаковый JSON (seeded RNG сохранён) |
@@ -405,10 +407,15 @@
   (у блока такого поля нет → A-приоритет получал 2 недели вместо 3 из превью).
   Теперь недели не фиксируются, `defaultTaper` считается от `competitionPriority`.
 - **ARM-блок сразу становился stale**: хеш считался от производного конфига
-  (level/workMax), а sync — от `state.config`. Теперь хеш от `state.config`;
-  тест «build → sync не stale». Остаточный кейс «weightClass только на ref»
-  нашёл независимый verifier — исправлен (не дублируем wc внутрь config,
-  `configHashOf` уже берёт `ref.weightClass || config.weightClass`), тест добавлен.
+  (level/workMax), а sync — от `state.config`. Теперь хеш — ровно
+  `configHashOf(state.config, state.ref)`; `configHashOf` берёт
+  `config.weightClass || ref.weightClass` (тот же precedence, что сборка);
+  `syncAnnualPlan` сохраняет `ref.weightClass`, если свежая разметка его не
+  несёт. Тесты: build→sync (один и два раза), config+ref, смена config → stale.
+- **Годовой ARM терял профиль восстановления/возраст/дни**: `buildArmBlock` не
+  перекладывал `sleepHours/stressLevel/hrvMs/bodyFat/leanMass/ageYears/daysPerWeek`
+  → `recoveryMult=1`, masters-делод выключен, лимиты сессии как у свежего.
+  Поля прокинуты из конструктора в блок и в persisted annual-конфиг; тест.
 
 **P2 — исправлено**
 - Финальная строка «ниже MEV» учитывает `weekMult` (раньше противоречила floor).
@@ -436,6 +443,16 @@
 - **Чужие workMax из профиля**: live-прогон показал `chest/back/legs` в строке
   ARM WorkMax и в persisted-конфиге года. `armWorkMaxOnly`/`isArmWorkMaxKey`
   фильтруют ARM-мышцы/алиасы, карточка весов и годовая строка чистые (тесты).
+- **Второй reviewer (residual)**: `workMaxFromArmPlan` берёт явный максимум блока
+  (инференс по весу не знает weekLoadMult/синглов и завышал следующий блок);
+  `competitionPriority` из макро доезжает в annual-конфиг (B → 2 нед тейпера,
+  смена приоритета → stale); legacy `biceps_short` читается как `biceps_long`;
+  инъекции понимают алиасы `wrist/grip/pron/sup`; `he_arm_plan_built_at`
+  пишется только при успешном persist; Pose seek не анализирует старый кадр
+  (таймер очищается, время сверяется); `hasArmPoseSummaryCore` не даёт
+  verification за видео с одной кистью; exercise-id максимумы больше не
+  считаются «данными» для годового переноса (витрина весов их показывает);
+  баланс-недели снимают и weak-буст (focus⊂weakPoints).
 
 **Остаток (осознанно, P2/P3)**
 - ARM-блок из годовой панели ББ (`MacrocyclePanel`) без явной дисциплины
@@ -444,5 +461,10 @@
 - Специализация: `mrvByMuscle` в снапшоте плана — максимум по неделям (буст
   активного блока); пер-недельный кап финализатора не снижается, но кап не
   добавляет объём — дозу задаёт `target` (исправлен).
+- Downstream ARM-блок, уже `built` с унаследованным workMax, не помечается
+  stale при пересборке предыдущего (`buildAnnualPlan` пропускает built) —
+  перенос пересчитывается при «Собрать stale»/повторной сборке блока.
+- ARM-блок из `MacrocyclePanel` без профиля (recovery/age) собирается как
+  дефолтный атлет: поля прокинуты из конструктора, но ББ-панель их не передаёт.
 - `restSeconds` упражнения в `UserBlock` остаётся в `sets[].restSec` (пер-сет);
   отдельного поля блока не добавляли.

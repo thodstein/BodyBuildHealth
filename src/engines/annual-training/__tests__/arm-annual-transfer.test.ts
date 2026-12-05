@@ -105,6 +105,52 @@ describe('ARM annual: перенос workMax между блоками', () => {
     const withBuilt = { ...plan, blocks: [{ ...built, ref: refWc }, ...plan.blocks.slice(1)] };
     const synced = syncAnnualPlan(withBuilt, macro);
     expect(synced.blocks[0].status).toBe('built');
+    expect(synced.blocks[0].ref.weightClass).toBe('85');
+    const synced2 = syncAnnualPlan(synced, macro);
+    expect(synced2.blocks[0].status).toBe('built');
+    expect(synced2.blocks[0].ref.weightClass).toBe('85');
+    // Hash следит за тем же precedence, что и сборка (config важнее ref):
+    // смена config.weightClass должна пометить блок stale.
+    const changed = {
+      ...synced,
+      blocks: [
+        { ...synced.blocks[0], config: { ...synced.blocks[0].config, weightClass: '95' } },
+        ...synced.blocks.slice(1),
+      ],
+    };
+    expect(syncAnnualPlan(changed, macro).blocks[0].status).toBe('stale');
+  });
+
+  it('competitionPriority из макро доезжает в annual-конфиг (B → 2 нед тейпера)', () => {
+    const macro: any = {
+      type: 'arm',
+      level: 'intermediate',
+      totalWeeks: 4,
+      blocks: [
+        {
+          weekOffset: 0,
+          weeks: 4,
+          phase: 'peaking',
+          description: 'peak B',
+          competitionId: 'comp-b',
+          competitionPriority: 'B',
+        },
+      ],
+    };
+    const plan = annualPlanFromMacro(macro);
+    expect(plan.blocks[0].config.competitionPriority).toBe('B');
+    const built = buildAnnualBlock(
+      { ...plan.blocks[0], config: { ...plan.blocks[0].config, taper: { enabled: true } } },
+      plan,
+      macro,
+      { level: 'intermediate' },
+    );
+    expect(built.status).toBe('built');
+    const weeks = (built.result!.armPlan as any).weeks as any[];
+    expect(weeks.length).toBe(4);
+    expect(weeks.filter((w) => w.taper === true).length).toBe(2);
+    expect(weeks[weeks.length - 2].taper).toBe(true);
+    expect(weeks[weeks.length - 1].taper).toBe(true);
   });
 
   it('сборка → sync не помечает ARM-блок stale', () => {
@@ -129,5 +175,7 @@ describe('ARM annual: перенос workMax между блоками', () => {
     const withBuilt = { ...plan, blocks: [{ ...built, ref: refWithWc }, ...plan.blocks.slice(1)] };
     const synced = syncAnnualPlan(withBuilt, macro);
     expect(synced.blocks[0].status).toBe('built');
+    expect(synced.blocks[0].ref.weightClass).toBe('85');
+    expect(syncAnnualPlan(synced, macro).blocks[0].status).toBe('built');
   });
 });

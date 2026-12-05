@@ -111,7 +111,9 @@ function weightFor(cat: any, workMax: Record<string, number>, intensityPct: numb
       ? Number(workMax[key])
       : Number(workMax.grip_support) > 0
         ? Number(workMax.grip_support)
-        : 0;
+        : Number(workMax.grip) > 0
+          ? Number(workMax.grip)
+          : 0;
   // Без явного максимума вес не выдумывается (60/20 кг были ложью для пустого профиля).
   return base > 0 ? Math.round(base * intensityPct * 2) / 2 : 0;
 }

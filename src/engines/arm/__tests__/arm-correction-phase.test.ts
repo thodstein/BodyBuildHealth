@@ -10,21 +10,39 @@ import { finalizeArmPlan } from '../arm-finalize.engine';
 
 function testPlan() {
   return finalizeArmPlan(
-    buildArmPlan({ discipline: 'armwrestling', patternId: 'arm_3_full', level: 'intermediate', goal: 'strength', technique: 'toproll', weeks: 4, gripFocus: 'support', workMax: { wrist_flexors: 60, risers: 60, default: 60 } } as any),
+    buildArmPlan({
+      discipline: 'armwrestling',
+      patternId: 'arm_3_full',
+      level: 'intermediate',
+      goal: 'strength',
+      technique: 'toproll',
+      weeks: 4,
+      gripFocus: 'support',
+      workMax: { wrist_flexors: 60, risers: 60, default: 60 },
+    } as any),
     { level: 'intermediate' },
   );
 }
 
 function planExerciseIds(plan: any): string[] {
   const out: string[] = [];
-  for (const w of plan.weeks || []) for (const s of w.sessions || []) for (const e of s.exercises || []) if (e.exerciseId) out.push(String(e.exerciseId));
+  for (const w of plan.weeks || [])
+    for (const s of w.sessions || [])
+      for (const e of s.exercises || []) if (e.exerciseId) out.push(String(e.exerciseId));
   return out;
 }
 
 const findInjected = (plan: any, ids: string[]) => {
-  for (const w of plan.weeks || []) for (const s of w.sessions || []) for (const e of s.exercises || []) {
-    if (e.exerciseId && ids.includes(String(e.exerciseId)) && String(e.rationale || '').startsWith('Коррекция мёртвой точки')) return e;
-  }
+  for (const w of plan.weeks || [])
+    for (const s of w.sessions || [])
+      for (const e of s.exercises || []) {
+        if (
+          e.exerciseId &&
+          ids.includes(String(e.exerciseId)) &&
+          String(e.rationale || '').startsWith('Коррекция мёртвой точки')
+        )
+          return e;
+      }
   return null;
 };
 
@@ -95,6 +113,14 @@ describe('arm мост дозы в конструктор', () => {
     expect(ex.exerciseId).toBe('wrist_curl_behind');
     expect(ex.sets).toBe(2);
   });
+  it('legacy-алиас wrist читается инъекцией (а не 0 кг)', () => {
+    const r = injectArmCorrections(testPlan(), ['cup_hold'] as any, {
+      weekIdxs: [0],
+      workMax: { wrist: 70 } as Record<string, number>,
+    });
+    const ex = findInjected(r.plan, ARM_CORRECTIONS.cup_hold.exercises)!;
+    expect(ex.workSets[0].weight).toBeGreaterThan(0);
+  });
 });
 
 describe('arm П.1 ранжир едет в план', () => {
@@ -105,7 +131,10 @@ describe('arm П.1 ранжир едет в план', () => {
   });
   it('rankedIds первым — вставляется он, а не база', () => {
     const second = ARM_CORRECTIONS.pron_open.exercises[1];
-    const r = injectArmCorrections(testPlan(), ['pron_open'] as any, { weekIdxs: [0], rankedIds: { pron_open: [second] } });
+    const r = injectArmCorrections(testPlan(), ['pron_open'] as any, {
+      weekIdxs: [0],
+      rankedIds: { pron_open: [second] },
+    });
     expect(r.injected).toBeGreaterThan(0);
     expect(planExerciseIds(r.plan)).toContain(second);
   });
@@ -121,7 +150,10 @@ describe('arm доза по причине применяется в план', 
   });
   it('fatigue — меньше сетов, выше RIR, легче вес', () => {
     const base = injectArmCorrections(testPlan(), ['cup_hold'] as any, { weekIdxs: [0] });
-    const tired = injectArmCorrections(testPlan(), ['cup_hold'] as any, { weekIdxs: [0], causes: { cup_hold: 'fatigue' } });
+    const tired = injectArmCorrections(testPlan(), ['cup_hold'] as any, {
+      weekIdxs: [0],
+      causes: { cup_hold: 'fatigue' },
+    });
     const b = findInjected(base.plan, ARM_CORRECTIONS.cup_hold.exercises)!;
     const t = findInjected(tired.plan, ARM_CORRECTIONS.cup_hold.exercises)!;
     expect(t.sets).toBe(b.sets - 1);
@@ -130,7 +162,10 @@ describe('arm доза по причине применяется в план', 
     expect(String(t.comment)).toContain('доза:');
   });
   it('strength — 5×5, вес не ниже базы', () => {
-    const r = injectArmCorrections(testPlan(), ['back_start'] as any, { weekIdxs: [0], causes: { back_start: 'strength' } });
+    const r = injectArmCorrections(testPlan(), ['back_start'] as any, {
+      weekIdxs: [0],
+      causes: { back_start: 'strength' },
+    });
     const ex = findInjected(r.plan, ARM_CORRECTIONS.back_start.exercises)!;
     expect(ex.sets).toBe(5);
     expect(ex.workSets[0].reps).toBe(5);
@@ -167,9 +202,11 @@ describe('arm P5 честный симулятор', () => {
   it('все сессии полные (8) → blocked честно', () => {
     const p: any = testPlan();
     let n = 0;
-    for (const w of p.weeks || []) for (const s of w.sessions || []) {
-      while ((s.exercises || []).length < 8) s.exercises.push({ exerciseId: `dummy_${n++}`, muscle: 'chest', sets: 1 });
-    }
+    for (const w of p.weeks || [])
+      for (const s of w.sessions || []) {
+        while ((s.exercises || []).length < 8)
+          s.exercises.push({ exerciseId: `dummy_${n++}`, muscle: 'chest', sets: 1 });
+      }
     const d = simulateArmInjection(p, 'pron_open', null, { budget: 500 })!;
     expect(d.blocked).toContain('переполнены');
   });

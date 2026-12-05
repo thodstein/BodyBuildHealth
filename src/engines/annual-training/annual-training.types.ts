@@ -108,6 +108,10 @@ export interface AnnualBlockConfig {
   templateFromBlockKey?: string;
   /** ARM: WAF весовая категория (−55..+110) — side/back нормализация. */
   weightClass?: string;
+  /** ARM: приоритет старта (A/B/C) — тейпер и фокус блока; без него
+   *  buildArmBlock падал в fallback «peaking → A», давая 3 недели тейпера
+   *  вместо 2 для B (review 2026-12). */
+  competitionPriority?: 'A' | 'B' | 'C';
   /** ARM: дисциплина блока — иначе годовая сборка без конструктора всегда
    *  собирала армрестлинг даже для армлифтера (аудит 2026-12). */
   discipline?: 'armwrestling' | 'armlifting' | 'hybrid';

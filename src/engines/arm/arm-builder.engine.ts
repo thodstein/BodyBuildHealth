@@ -480,7 +480,10 @@ function weightForMuscle(muscle: string, workMax: Record<string, number>, pct: n
   const low = muscle.toLowerCase();
   let max = workMax[low];
   if (max == null) {
-    if (workMax['wrist'] != null && low.includes('wrist')) max = workMax['wrist'];
+    // Legacy-ключ biceps_short: планировщик работает на biceps_long
+    // (canonicalizeArmMuscle), но профиль может хранить старый ключ (review 2026-12).
+    if (low === 'biceps_long' && workMax['biceps_short'] != null) max = workMax['biceps_short'];
+    else if (workMax['wrist'] != null && low.includes('wrist')) max = workMax['wrist'];
     else if (workMax['grip'] != null && low.includes('grip')) max = workMax['grip'];
     else if (workMax['pron'] != null && low.includes('pron')) max = workMax['pron'];
     else if (workMax['sup'] != null && low.includes('sup')) max = workMax['sup'];
@@ -1299,7 +1302,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           specSchedule.active && weekSpecs.length > 0
             ? specializationMrvFactor(mus, weekSpecs, weakPoints, focusGroup)
             : specSchedule.active
-              ? specializationMrvFactor(mus, [], weakPoints, undefined)
+              ? // Баланс-неделя = обычная норма: без буста цели и без weak-буста,
+                // иначе focus⊂weakPoints оставлял ×1.2 (review 2026-12).
+                specializationMrvFactor(mus, [], [], undefined)
               : 1;
         const specPlan = planSpecFactor[mus] || 1;
         const specAdj = specSchedule.active && specPlan > 0 ? specWeek / specPlan : 1;

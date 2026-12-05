@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
-import { workMaxFromArmPlan, armPlanToUserWeeks } from '../arm-annual';
+import { workMaxFromArmPlan, armPlanToUserWeeks, buildArmBlock } from '../arm-annual';
 
 describe('workMaxFromArmPlan (годовая автосборка)', () => {
   it('восстанавливает максимум из рабочего веса последней рабочей недели', () => {
@@ -31,6 +31,56 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
       weeks: [{ week: 1, sessions: [{ exercises: [{ muscle: 'wrist_flexors', workSets: [{ weight: 0 }] }] }] }],
     };
     expect(workMaxFromArmPlan(plan)).toEqual({});
+  });
+
+  it('явный workMax блока не завышается инференсом (синглы/weekLoad)', () => {
+    const plan: any = {
+      inputSnapshot: { workMax: { wrist_flexors: 100 } },
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            {
+              exercises: [{ muscle: 'wrist_flexors', character: 'тяж', workSets: [{ weight: 96.6 }, { weight: 92 }] }],
+            },
+          ],
+        },
+      ],
+    };
+    expect(workMaxFromArmPlan(plan)).toEqual({ wrist_flexors: 100 });
+  });
+
+  it('без явного максимума инференс по весу работает', () => {
+    const plan: any = {
+      weeks: [
+        { week: 1, sessions: [{ exercises: [{ muscle: 'pronators', character: 'тяж', workSets: [{ weight: 82 }] }] }] },
+      ],
+    };
+    expect(workMaxFromArmPlan(plan)).toEqual({ pronators: 100 });
+  });
+});
+
+describe('профиль восстановления в годовом блоке (аудит 2026-12)', () => {
+  it('buildArmBlock переносит сон/стресс/возраст/дни в ArmBuilderInput', () => {
+    const res = buildArmBlock(
+      { blockKey: 'arm-1', weeks: 4, phase: 'base' },
+      {
+        discipline: 'armwrestling',
+        level: 'intermediate',
+        goal: 'strength',
+        technique: 'balanced',
+        sleepHours: 5,
+        stressLevel: 9,
+        ageYears: 55,
+        daysPerWeek: 4,
+      } as any,
+      { level: 'intermediate' },
+    );
+    const plan: any = res.armPlan;
+    expect(plan.recoveryMult).toBeLessThan(1);
+    expect(plan.inputSnapshot.sleepHours).toBe(5);
+    expect(plan.inputSnapshot.ageYears).toBe(55);
+    expect(plan.inputSnapshot.daysPerWeek).toBe(4);
   });
 });
 
