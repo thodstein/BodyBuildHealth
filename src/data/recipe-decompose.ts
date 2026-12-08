@@ -99,6 +99,8 @@ export const RECIPE_INGREDIENT_ALIASES: Record<string, string> = {
   'творог обезжиренный': 'cottage_cheese_0',
   рикотта: 'cheese_ricotta',
   моцарелла: 'cheese_mozzarella',
+  'кефир 2.5%': 'drink_kefir',
+  'куриное бедро': 'chicken_thigh',
   'лавровый лист': 'herb_bay_leaf_dried',
   'базилик свежий': 'herb_basil_fresh',
   'мята свежая': 'herb_mint_fresh',
@@ -133,6 +135,9 @@ export const INGREDIENT_FAMILIES: Record<string, string> = {
   oats_dry: 'oats_family',
   cod: 'cod_family',
   white_fish_cod: 'cod_family',
+  // Куриные части — одна роль: не добавляем бедро, если грудка уже учтена.
+  chicken_thigh: 'chicken_cut',
+  chicken_breast: 'chicken_cut',
   cauliflower: 'cauliflower_family',
   veg_cauliflower: 'cauliflower_family',
   arugula: 'arugula_family',
