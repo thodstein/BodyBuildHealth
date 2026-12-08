@@ -163,6 +163,28 @@ describe('Арм-конструктор: остаточные долги', () =>
     expect(hint!.textContent).toContain('8–9 упражнений');
     expect(hint!.textContent).toContain('10–15 мин');
   });
+
+  it('собранный ARM-план не сериализует BB-ключи в inputSnapshot.workMax', async () => {
+    localStorage.setItem(
+      'he_profile_v2',
+      JSON.stringify({
+        settings: {
+          training: { workMax: { chest: 100, back: 110, legs: 140, wrist_flexors: 80 } },
+        },
+      }),
+    );
+    render(<ArmAutoConstructor />);
+    fireEvent.click(screen.getByRole('button', { name: '4 Сплит и цикл' }));
+    fireEvent.click(screen.getByText('⚡ Собрать план'));
+    await screen.findByText(/План собран/, {}, { timeout: 60000 });
+    const stored = JSON.parse(localStorage.getItem('he_arm_last_plan') || '{}');
+    const plan = stored.plan || stored;
+    const wm = (plan.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(wm.wrist_flexors).toBe(80);
+    expect(wm.chest).toBeUndefined();
+    expect(wm.back).toBeUndefined();
+    expect(wm.legs).toBeUndefined();
+  }, 90000);
 });
 
 describe('ArmRulebookPanel: профиль, пришедший после первого рендера', () => {
