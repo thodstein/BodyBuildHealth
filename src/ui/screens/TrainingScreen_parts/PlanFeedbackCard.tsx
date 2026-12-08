@@ -17,6 +17,18 @@ import { CARD, ACCENT } from './training-ui';
 
 const btn: React.CSSProperties = { padding: '6px 12px', borderRadius: 8, cursor: 'pointer', fontWeight: 700, fontSize: 11, background: 'rgba(0,230,138,0.12)', border: '1px solid rgba(0,230,138,0.3)', color: ACCENT };
 
+const FEEDBACK_STRAT_RU: Record<string, string> = {
+  double_progression: 'двойная прогрессия',
+  linear: 'линейная',
+  wave: 'волновая',
+  rpe_based: 'RPE-авто',
+  undulating: 'волновая',
+  block: 'блочная',
+  dynamic_double: 'динамическая двойная',
+  rep_goal: 'цель по повторам',
+  step_loading: 'ступенчатая',
+};
+
 export const PlanFeedbackCard: React.FC<{
   plan: BBPlan | null;
   workMax: Record<string, number>;
@@ -74,7 +86,7 @@ export const PlanFeedbackCard: React.FC<{
         </div>
       )}
       <div style={{ marginTop: 6, fontSize: 11, color: '#fff', lineHeight: 1.4 }}>
-        RIR-дельта = факт − цель. Отрицательная (тяжелее цели) → вес растём осторожнее; положительная (легче) → +вес. Стратегия: {strategy}.
+        RIR-дельта = факт − цель. Отрицательная (тяжелее цели) → вес растём осторожнее; положительная (легче) → +вес. Стратегия: {FEEDBACK_STRAT_RU[strategy] || strategy}.
       </div>
     </div>
   );

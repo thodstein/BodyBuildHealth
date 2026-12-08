@@ -94,6 +94,14 @@ function muscleFreq(p: SplitPattern): Record<string, number> {
   return freq;
 }
 
+const SELECTOR_LEVEL_RU: Record<string, string> = {
+  beginner: 'новичок',
+  intermediate: 'средний',
+  advanced: 'продвинутый',
+  enhanced: 'продвинутый+',
+};
+const fmtLvl = (l: string) => SELECTOR_LEVEL_RU[l] || l;
+
 export function rankBBSplits(input: BBSelectorInput): BBRankedPattern[] {
   const lvl = normLevel(input.level);
   const out: BBRankedPattern[] = [];
@@ -103,8 +111,8 @@ export function rankBBSplits(input: BBSelectorInput): BBRankedPattern[] {
     const allFreqs = Object.values(freq);
     const avgFreq = allFreqs.length > 0 ? allFreqs.reduce((a,b)=>a+b,0)/allFreqs.length : 1;
 
-    if (p.level.includes(lvl)) { score += 30; rationale.push(`уровень ${lvl} подходит`); }
-    else { score -= 15; warnings.push(`уровень ${lvl} вне списка ${p.level.join('/')}`); }
+    if (p.level.includes(lvl)) { score += 30; rationale.push(`уровень ${fmtLvl(lvl)} подходит`); }
+    else { score -= 15; warnings.push(`уровень ${fmtLvl(lvl)} вне списка ${p.level.map(fmtLvl).join('/')}`); }
 
     if (input.daysPerWeek != null) {
       const eff = p.sessionsPerRotation * 7 / p.rotationDays;
@@ -484,7 +492,7 @@ export function splitFitWarnings(input: BBSelectorInput, patternId: string): str
   if (!p) return ['сплит не найден'];
   const lvl = normLevel(input.level);
   const out: string[] = [];
-  if (!p.level.includes(lvl)) out.push(`уровень «${lvl}» не в списке этого сплита (${p.level.join('/')})`);
+  if (!p.level.includes(lvl)) out.push(`уровень «${fmtLvl(lvl)}» не в списке этого сплита (${p.level.map(fmtLvl).join('/')})`);
   if (input.daysPerWeek != null) {
     const eff = p.sessionsPerRotation * 7 / p.rotationDays;
     const diff = eff - input.daysPerWeek;

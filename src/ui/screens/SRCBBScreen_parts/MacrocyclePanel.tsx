@@ -551,7 +551,20 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
   const isHighContrast = uiPrefs.contrast === 'high';
   const cardStyle = { ...CARD, padding: isCompact ? 8 : 12 };
   const levelOptions = ['beginner', 'novice', 'III-KMS', 'II-KMS', 'I-KMS', 'MS', 'intermediate', 'advanced', 'enhanced'];
-  const levelLabel = effLevel || 'Не выбран';
+  const macroLevelRu = (v: string): string => ({
+    beginner: 'Новичок',
+    novice: 'Новичок',
+    intermediate: 'Средний',
+    advanced: 'Продвинутый',
+    enhanced: 'На курсе (продвинутый+)',
+    'III-KMS': 'III–КМС',
+    'II-KMS': 'II–КМС',
+    'I-KMS': 'I–КМС',
+    MS: 'МС',
+    'KMS-MS': 'КМС–МС',
+    elite: 'Элита',
+  } as Record<string, string>)[v] || v;
+  const levelLabel = effLevel ? macroLevelRu(effLevel) : 'Не выбран';
   const goalLabel = effGoal === 'powerlifting' ? 'Пауэрлифтинг' : effGoal === 'bodybuilding' ? 'Бодибилдинг' : 'Общее';
   const focusLabel = trainingFocus === 'strength' ? 'Сила' : trainingFocus === 'endurance' ? 'Выносливость' : 'Гипертрофия';
   // 🔒 ОРИГИНАЛ ЦИКЛА: применение макроцикла с подгонкой недель под блоки
@@ -1370,7 +1383,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
               <button type="button" aria-label="Закрыть" onClick={() => setActivePopup(null)}>✕</button>
             </div>
             {activePopup === 'level' && <div className="macrocycle-popup-options">
-              {levelOptions.map(option => <button type="button" key={option} className={option === effLevel ? 'is-active' : ''} onClick={() => { onLevelChange?.(option); setLocalLevel(option); setActivePopup(null); }}>{option}</button>)}
+              {levelOptions.map(option => <button type="button" key={option} className={option === effLevel ? 'is-active' : ''} onClick={() => { onLevelChange?.(option); setLocalLevel(option); setActivePopup(null); }}>{macroLevelRu(option)}</button>)}
             </div>}
             {activePopup === 'goal' && <div className="macrocycle-popup-options">
               {(['powerlifting', 'bodybuilding', 'general'] as const).map(option => <button type="button" key={option} className={option === effGoal ? 'is-active' : ''} onClick={() => {
@@ -1602,7 +1615,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                               value={cid}
                               options={cycleOptions}
                               hint={mismatch
-                                ? `Уровень выбранного цикла (${sel?.meta.level}) не совпадает с уровнем ${effLevel}.`
+                                ? `Уровень выбранного цикла (${macroLevelRu(sel?.meta.level || '')}) не совпадает с уровнем ${macroLevelRu(effLevel)}.`
                                 : 'Цикл для под-фазы пика соревнования. «Авто» — подбор по фазе и уровню.'}
                               onChange={v => setSlot(k, v)}
                             />
@@ -1878,7 +1891,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                     {cyc ? (
                       <>
                         <div><b style={{ color: '#fff' }}>Цикл:</b> «{cyc.meta.title}»</div>
-                        <div style={{ marginTop: 2, color: '#fff' }}>{cyc.meta.sessionsPerWeek} дн/нед · {cyc.meta.level} · {periodLabelRu(cyc.meta.period)}</div>
+                        <div style={{ marginTop: 2, color: '#fff' }}>{cyc.meta.sessionsPerWeek} дн/нед · {macroLevelRu(cyc.meta.level)} · {periodLabelRu(cyc.meta.period)}</div>
                         {cyc.meta.howItWorks && <div style={{ marginTop: 4, color: '#fff', fontSize: 10 }}>{cyc.meta.howItWorks.slice(0, 160)}{cyc.meta.howItWorks.length > 160 ? '…' : ''}</div>}
                       </>
                     ) : <div style={{ color: '#ef4444' }}>Цикл {activeBlock.cycleId} не найден</div>}
@@ -1927,7 +1940,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   { id: '', label: '— цикл —', desc: '' },
                   ...LMS_CYCLES.filter(c => normalizeCycleDirection(c.meta.direction) === 'strength'
                     && (PHASE_CYCLE_PERIODS[activeBlock.phase as MacroPhase] ?? []).includes(c.meta.period))
-                    .map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${c.meta.level} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` })),
+                    .map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` })),
                 ];
                 const splitTotal = splitCycles.reduce((sum, slot) => sum + (slot.weeks || 0), 0);
                 const splitReady = splitCycles.filter(slot => slot.cycleId).length >= 2;
@@ -2397,7 +2410,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                             <PopupSelect
                               label="ПЛ-цикл из каталога"
                               value=""
-                              options={LMS_CYCLES.filter(c => normalizeCycleDirection(c.meta.direction) === 'strength').map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${c.meta.level} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` }))}
+                              options={LMS_CYCLES.filter(c => normalizeCycleDirection(c.meta.direction) === 'strength').map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` }))}
                               onChange={v => { if (v) { applyAnnualCross(b.ref.blockKey, 'PL', { cycleId: v, goal: undefined, splitPattern: undefined }); setCrossPick(null); } }}
                             />
                           </div>
@@ -2408,7 +2421,7 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
                         <PopupSelect label="СРЦ-цикл блока" value={b.config.cycleId ?? b.ref.cycleId ?? ''}
                           hint="Цикл СРЦ для блока; «— авто-цикл по фазе —» — подбор по фазе при сборке"
-                          options={[{ id: '', label: '— авто-цикл по фазе —', desc: '' }, ...LMS_CYCLES.map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${c.meta.level} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` }))]}
+                          options={[{ id: '', label: '— авто-цикл по фазе —', desc: '' }, ...LMS_CYCLES.map(c => ({ id: c.meta.id, label: c.meta.title, desc: `${macroLevelRu(c.meta.level)} · ${c.meta.sessionsPerWeek} д/нед · ${c.meta.weeks} нед` }))]}
                            onChange={v => applyAnnualConfig(b.ref.blockKey, { cycleId: v || undefined, cycleConsent: undefined })} />
                         <button type="button" aria-pressed={!!b.config.cycleConsent}
                           onClick={() => applyAnnualConfig(b.ref.blockKey, { cycleConsent: b.config.cycleConsent ? undefined : true })}

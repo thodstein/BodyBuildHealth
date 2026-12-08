@@ -340,7 +340,7 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
             lineHeight: 1.45,
           }}
         >
-          ⚠ Выбранный сплит не подходит под текущие параметры ({daysPerWeek} дн/нед · уровень «{level}»):
+          ⚠ Выбранный сплит не подходит под текущие параметры ({daysPerWeek} дн/нед · уровень «{({ beginner: 'новичок', intermediate: 'средний', advanced: 'продвинутый', enhanced: 'продвинутый+' } as Record<string, string>)[level] || level}»):
           {fitWarnings.map((w, i) => (
             <div key={i}>· {w}</div>
           ))}

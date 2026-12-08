@@ -774,7 +774,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
             ]} />}
         <div style={{ marginTop: 4, ...NOTE }}>
           {loadStrategy === 'double_progression' && 'Стратегия PRO-бодибилдеров: добейте повторы до верхней границы, затем повысьте вес на 1 шаг.'}
-          {loadStrategy === 'linear' && 'Классическая силовая прогрессия: еженедельное прибавление веса. Эффективно для новичков и intermediates.'}
+          {loadStrategy === 'linear' && 'Классическая силовая прогрессия: еженедельное прибавление веса. Эффективно для новичков и среднего уровня.'}
           {loadStrategy === 'wave' && 'Продвинутая периодизация: 3-нед циклы тяжёлая/средняя/лёгкая неделя. Управление утомлением.'}
           {loadStrategy === 'rpe_based' && 'Для опытных: вес подбирается по ощущению (RPE). Авто-регуляция под текущее состояние.'}
           {loadStrategy === 'top_set_backoff' && 'Первый рабочий сет тяжёлый на силу/натяжение, сеты 2..N со сбросом 12% для объёма гипертрофии.'}
@@ -952,7 +952,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
       >
         <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(96,165,250,0.04)', border: '1px solid rgba(96,165,250,0.14)', marginBottom: 8 }}>
           <div style={{ fontSize: 11, fontWeight: 700, color: '#93c5fd', marginBottom: 4 }}>📱 Восстановление (носимое / ручной)</div>
-          <div style={{ ...NOTE, opacity: 0.9, marginBottom: 6 }}>Утренний HRV и сон перекрывают профиль в recovery (пишется в he_wearable_daily).</div>
+          <div style={{ ...NOTE, opacity: 0.9, marginBottom: 6 }}>Утренний HRV и сон перекрывают профиль в recovery (сохраняется в локальный профиль носимого устройства).</div>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
             <NullableNumInput
               value={wearableData?.morningHRV ?? null}

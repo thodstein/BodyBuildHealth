@@ -19,6 +19,7 @@ import { CollapsibleCard, isAbRotationActive, type BBPhase } from './bb-auto-con
 import { PopupSelect } from '../SRCBBScreen_parts/TrainingPopups';
 import BbQualityV2Card, { type BbQualityV2Context } from './BbQualityV2Card';
 import { getPhaseConfig } from '../../../engines/periodization';
+import { MUSCLE_LABEL_RU } from '../../../engines/volume-landmarks.engine';
 import { PHASE_COLORS } from './PlanOutput';
 import { DELOAD_PROTOCOLS, type LoadStrategy, type DeloadType, type IntensityTechnique } from '../../../engines/bb/bb-autocoach.engine';
 import { sessionLimitsFor } from '../../../engines/bb/bb-volume.engine';
@@ -32,6 +33,38 @@ import type { PED, PEDAdaptation } from '../../../engines/bb/bb-ped-adaptation.e
 import type { InjurySelectEntry } from './InjurySelectCard';
 import { CARD } from './training-ui';
 import { ruCount, RU_SETS } from '../../../engines/ru-plural';
+
+const QUALITY_AUDIT_FLAG_RU: Record<string, string> = {
+  lowSFR: 'низкий стимул',
+  midSFR: 'стимул средний',
+  missingLengthened: 'мало растянутой фазы',
+  missingShortened: 'нет пикового сокращения',
+  lowUnilateral: 'мало односторонних',
+  highFatigue: 'высокая усталость',
+  singleAngle: 'один угол',
+};
+const formatQualityAuditFlagRu = (flag: string): string => {
+  const [base, ...rest] = String(flag).split(':');
+  const label = QUALITY_AUDIT_FLAG_RU[base] || base;
+  if (!rest.length) return label;
+  const tail = rest.map((m) => MUSCLE_LABEL_RU[m] || m).join(', ');
+  return `${label} (${tail})`;
+};
+const QUALITY_ISSUE_SOURCE_RU: Record<string, string> = {
+  validation: 'валидация',
+  balance: 'баланс',
+  rotation: 'ротация',
+  fatigue: 'утомление',
+  safety: 'безопасность',
+};
+const QUALITY_VBT_LIFT_RU: Record<string, string> = {
+  bench: 'Жим лёжа',
+  squat: 'Присед',
+  deadlift: 'Тяга',
+  ohp: 'Жим стоя',
+  row: 'Тяга в наклоне',
+  pulldown: 'Верхний блок',
+};
 
 export interface BbQualityUnifiedCardProps {
   qualityReport: ReturnType<typeof buildBBQualityReport> | null;
@@ -83,7 +116,7 @@ export const BbQualityUnifiedCard: React.FC<BbQualityUnifiedCardProps> = ({
             })()}
           </div>
           {exerciseAudit.flags.length > 0 && (
-            <div style={{ marginTop: 4, color: '#fbbf24' }}>⚠ {exerciseAudit.flags.slice(0, 3).join(' · ')}</div>
+            <div style={{ marginTop: 4, color: '#fbbf24' }}>⚠ {exerciseAudit.flags.slice(0, 3).map(formatQualityAuditFlagRu).join(' · ')}</div>
           )}
         </div>
       )}
@@ -140,7 +173,7 @@ export const BbQualityUnifiedCard: React.FC<BbQualityUnifiedCardProps> = ({
         const z = bbVbtZoneLabel(r.lossPct);
         return (
           <div style={{ fontSize: 9, padding: '5px 7px', borderRadius: 6, background: 'rgba(56,189,248,0.06)', color: '#bfdbfe', border: '1px solid rgba(56,189,248,0.2)', marginBottom: 6 }}>
-            ⚡ VBT ({vbtInput.lift}, {b.toFixed(2)}→{l.toFixed(2)} м/с): <b style={{ color: z.color }}>{z.label}</b> · {r.recommendation}
+            ⚡ VBT ({QUALITY_VBT_LIFT_RU[vbtInput.lift] || vbtInput.lift}, {b.toFixed(2)}→{l.toFixed(2)} м/с): <b style={{ color: z.color }}>{z.label}</b> · {r.recommendation}
           </div>
         );
       })()}
@@ -150,7 +183,7 @@ export const BbQualityUnifiedCard: React.FC<BbQualityUnifiedCardProps> = ({
         const o = overreachingCheck(readiness != null && Number.isFinite(readiness) ? readiness - 8 : 60, readiness != null && Number.isFinite(readiness) ? readiness : 68);
         return (
           <div style={{ fontSize: 9, padding: '5px 7px', borderRadius: 6, background: o.cleared ? 'rgba(0,230,138,0.08)' : 'rgba(251,191,36,0.08)', color: o.cleared ? '#6ee7b7' : '#fcd34d', border: '1px solid rgba(255,255,255,0.08)', marginBottom: 6 }}>
-            📉 Deload нед {deloadWeeks.join(', ')}: после разгрузки проверьте готовность — {o.recommendation}
+            📉 Разгрузка нед {deloadWeeks.join(', ')}: после разгрузки проверьте готовность — {o.recommendation}
           </div>
         );
       })()}
@@ -158,7 +191,7 @@ export const BbQualityUnifiedCard: React.FC<BbQualityUnifiedCardProps> = ({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3, maxHeight: 140, overflowY: 'auto' }}>
           {qualityReport.issues.map((iss, i) => (
             <div key={i} style={{ fontSize: 9, padding: '4px 6px', borderRadius: 6, background: iss.level === 'error' ? 'rgba(248,113,113,0.10)' : 'rgba(251,191,36,0.08)', color: iss.level === 'error' ? '#fca5a5' : '#fcd34d', border: `1px solid ${iss.level === 'error' ? 'rgba(248,113,113,0.25)' : 'rgba(251,191,36,0.2)'}` }}>
-              <b>[{iss.source}]</b>{iss.week ? ` нед ${iss.week}` : ''} · {iss.message}
+              <b>[{QUALITY_ISSUE_SOURCE_RU[iss.source] || iss.source}]</b>{iss.week ? ` нед ${iss.week}` : ''} · {iss.message}
             </div>
           ))}
         </div>
@@ -215,11 +248,14 @@ export const BbQualityPlanLogicCard: React.FC<BbQualityPlanLogicProps> = ({
   allowStrengthLifts, avoidAxialLoadUi, eccentricMult, intensityTech, abRotation, packingV2,
 }) => {
   const levelRu: Record<string,string> = { beginner:'новичок', intermediate:'средний', advanced:'продвинутый', enhanced:'продвинутый+' };
-  const goalRu: Record<string,string> = { mass:'масса', cut:'сушка', recomp:'рекомпозиция', maintenance:'поддержание', strength_mass:'сила+масса', strength:'сила' };
+  const goalRu: Record<string,string> = { mass:'масса', hypertrophy:'гипертрофия', cut:'сушка', recomp:'рекомпозиция', maintenance:'поддержание', strength_mass:'сила+масса', strength:'сила' };
   const focusRu: Record<string,string> = { hypertrophy:'гипертрофия', strength:'сила', endurance:'выносливость' };
   const methRu: Record<string,string> = { compound_first:'база → изоляция', pre_exhaust:'предутомление', post_exhaust:'пост-утомление', mountain_dog:'Mountain Dog', fst7:'FST-7 порядок', hyperemia:'Hyperemia', antagonistic:'антагонисты', giant_sets:'гигант-сеты' };
   const volRu: Record<string,string> = { mev:'минимум (MEV)', mav:'оптимум (MAV)', mrv:'максимум (MRV)' };
   const stratRu: Record<string,string> = { double_progression:'двойная', linear:'линейная', wave:'волновая', rpe_based:'RPE-регуляция', undulating:'волновая', block:'блочная' };
+  const schemeRu: Record<string,string> = { standard:'Стандарт', gvt:'GVT 10×10', fst7:'FST-7', gironda:'8×8 Жиронда' };
+  const superRu: Record<string,string> = { none:'—', antagonist:'Антагонисты', same_muscle:'Одна группа', giant:'Гигант' };
+  const dupRu: Record<string,string> = { none:'—', heavy_light:'Тяж/Лёг', strength_hypertrophy:'Сила/Гипер', full_dup:'Полный DUP' };
   const totalW = builtPlan.weeks.length;
   const phaseGroups: Record<string, number[]> = {};
   for (const w of builtPlan.weeks) { const pr = ((w as any).phase || 'accumulation') as string; if (!phaseGroups[pr]) phaseGroups[pr]=[]; phaseGroups[pr].push(w.week); }
@@ -266,7 +302,7 @@ export const BbQualityPlanLogicCard: React.FC<BbQualityPlanLogicProps> = ({
             {builtPlan.weeks.map(w=>{ const pr = ((w as any).phase || 'accumulation') as BBPhase; return <div key={w.week} title={`Нед ${w.week}: ${phaseRu[pr]||pr}`} style={{ flex:1, background: PHASE_COLORS[pr]||'#fff', opacity:0.9 }} />; })}
           </div>
           <div style={{ fontSize:10, color: 'var(--text, #fff)', lineHeight:1.35, marginTop:6 }}><b>Фазы:</b> {phaseText} · <b>RIR:</b> накопление {String((getPhaseConfig('accumulation', bbTrainingFocus as any) as any).rir || '2–3')} → интенсификация {String((getPhaseConfig('intensification', bbTrainingFocus as any) as any).rir || '1–2')} · <b>темп:</b> {getPhaseConfig('accumulation', bbTrainingFocus as any).tempo} → {getPhaseConfig('intensification', bbTrainingFocus as any).tempo}</div>
-          <div style={{ fontSize:10, color: 'var(--text, #fff)', opacity:0.62, marginTop:4 }}>Прогрессия весов: {stratRu[loadStrategy]||loadStrategy} · делод: {DELOAD_PROTOCOLS[deloadType]?.description || deloadType} · DUP {dupMode} · суперсеты {supersetMode} · схемы {volumeScheme}</div>
+          <div style={{ fontSize:10, color: 'var(--text, #fff)', opacity:0.62, marginTop:4 }}>Прогрессия весов: {stratRu[loadStrategy]||loadStrategy} · делод: {DELOAD_PROTOCOLS[deloadType]?.description || deloadType} · DUP {dupRu[dupMode]||dupMode} · суперсеты {superRu[supersetMode]||supersetMode} · схемы {schemeRu[volumeScheme]||volumeScheme}</div>
         </CollapsibleCard>
         <CollapsibleCard title="4 · Объём и восстановление — стратегия" defaultOpen={false} headerStyle={{ background: 'linear-gradient(135deg, rgba(245,158,11,0.10), rgba(245,158,11,0.03))', color: '#f59e0b' }}>
           <div style={{ display:'flex', flexWrap:'wrap', gap:5 }}>
@@ -378,7 +414,7 @@ export const BbQualityPlanLogicCard: React.FC<BbQualityPlanLogicProps> = ({
                     </div>
                   )}
                   <div style={{ fontSize:9, color: 'var(--text, #fff)', opacity:0.5, lineHeight:1.3, padding:'4px 6px', background:'rgba(255,255,255,0.02)', borderRadius:6, border:'1px solid rgba(255,255,255,0.04)' }}>
-                    Источник: `inputSnapshot` (выбор) vs `builtPlan` (факт) + `buildBBMethodologySummary` (анализ комментариев плана). Отличия — автокоррекция по уровню/травмам/оборудованию.
+                    Источник: сохранённые настройки (выбор) vs итоговый план (факт) и сводка применённых методик. Отличия — автокоррекция по уровню/травмам/оборудованию.
                   </div>
                 </div>
               );
