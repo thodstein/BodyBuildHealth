@@ -169,6 +169,41 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(nextArms[1].status).toBe('stale');
   });
 
+  it('workMaxAuto: пересборка downstream берёт свежий перенос, не старое значение', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    const first = buildAnnualBlock(
+      { ...plan.blocks[0], config: { ...plan.blocks[0].config, workMax: { wrist_flexors: 100 } } },
+      plan,
+      macro,
+      { level: 'intermediate' },
+    );
+    expect(first.status).toBe('built');
+    const withFirst = { ...plan, blocks: [first, ...plan.blocks.slice(1)] };
+    const second = withFirst.blocks[1];
+    const auto = buildAnnualBlock(
+      {
+        ...second,
+        config: { ...second.config, workMax: { wrist_flexors: 50 }, workMaxAuto: true } as any,
+      },
+      withFirst,
+      macro,
+      { level: 'intermediate' },
+    );
+    expect(auto.status).toBe('built');
+    const autoWm = (auto.result!.armPlan as any).inputSnapshot.workMax as Record<string, number>;
+    expect(autoWm.wrist_flexors).toBeGreaterThan(50);
+
+    const explicit = buildAnnualBlock(
+      { ...second, config: { ...second.config, workMax: { wrist_flexors: 50 } } as any },
+      withFirst,
+      macro,
+      { level: 'intermediate' },
+    );
+    const explicitWm = (explicit.result!.armPlan as any).inputSnapshot.workMax as Record<string, number>;
+    expect(explicitWm.wrist_flexors).toBe(50);
+  });
+
   it('сборка → sync не помечает ARM-блок stale', () => {
     const macro = buildArmMacrocycle({ totalWeeks: 12 });
     const plan = annualPlanFromMacro(macro);

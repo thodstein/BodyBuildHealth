@@ -271,11 +271,11 @@
 | Новый файл регрессий | `arm-planner-audit-2026-11.test.ts` (14) + `arm-metrics.test.ts` (2) + `arm-planner-features-2026-11.test.ts` (50) + coverage/biceps/annual/weakpoint/pose |
 | `npm run type-check` | **0 ошибок** (полный `tsc --noEmit`, exit 0) |
 | `vitest .../__tests__/arm-*` | **34 файла / 264 теста, 0 падений** (+pose-UI, калибровка, техника, consent, thumb/ulnar, баланс, покрытие, annual-workmax, coverage-hint, BB-ключи) |
-| `vitest annual-training + pose-angles` | **9 файлов / 146 тестов, 0 падений** (taper из UI-конфига, discipline, build→sync не stale, weightClass config+ref/только ref, competitionPriority, hash precedence, downstream stale) |
+| `vitest annual-training + pose-angles` | **9 файлов / 147 тестов, 0 падений** (taper, discipline, stale, weightClass config+ref/ref, priority, hash precedence, downstream stale + workMaxAuto) |
 | Полный `TrainingScreen_parts/__tests__` | 237 файлов / 2424 теста: **226 файлов / 2403 теста зелёные**, 21 падение в 11 чужих файлах (`bb-auto-*`, `bb-diag`, `bb-ex-swap`, `bb-hub-*`, `bb-wave*`, `injury-select-card`, `wl-diagnostics-hub`) — не арм-зона; `bb-auto-nav` падает и на HEAD (проверено `git show HEAD:…/BbAutoConstructor.tsx`) |
 | Независимый verifier (1-й круг) | tsc 0; arm 126/1603; UI 34/264; annual+pose 9/142; APK OK; whitespace OK; нашёл остаточный `stale` при `weightClass` только на ref — исправлен, тест добавлен |
 | Reviewer (2-й круг, residual) | 0 P0, 2 P1 + 10 P2: годовой ARM терял recovery/age/days; sync ронял `ref.weightClass` и precedence хеша ≠ сборке; плюс явный workMax/priority/biceps_short/алиасы инъекций/built_at/seek/pose-core/exercise-id/weak-буст — исправлено, на каждое есть тест (кроме downstream-stale и ББ-панели — остаток) |
-| После 2-го круга | arm **126/1610**, UI **34/264**, annual+pose **9/146**, tsc — 0 ошибок в ARM-файлах (чужие BB-ошибки в дереве на момент прогона) |
+| После 2-го круга | arm **126/1610**, UI **34/264**, annual+pose **9/147**, tsc — 0 ошибок в ARM-файлах |
 | Live-прогон production-сборки | `vite preview` + встроенный браузер: приложение грузится без console errors; «2 Атлет» → coverage-свитч включает подсказку; «⚡ Собрать план» → 8 нед / 33 сессии / 186 упр.; «🗓 Собрать год» → 1 блок, annual-plan записан; нашёл утечку BB-ключей (`chest/back/legs`) в ARM WorkMax — исправлено `armWorkMaxOnly` |
 | `npm run verify:apk-design` | OK |
 | Детерминизм | два прогона одного входа дают одинаковый JSON (seeded RNG сохранён) |
@@ -458,8 +458,8 @@
   отрисовывался. Правило оставлено только для сессий плана
   (`contain-intrinsic-size: auto 240px`); регресс-тест в `apk-arm-pack`.
 - **Downstream ARM-блок**: пересборка upstream ARM-блока помечает built-блоки
-  ниже `stale`, иначе `buildAnnualPlan` пропускал их и перенос workMax оставался
-  со старыми весами (тест: stale блок 1 → блок 2 stale).
+  ниже `stale`, а флаг `workMaxAuto` (годовая запись) заставляет их пересборку
+  взять свежий перенос, а не материализованное старое значение (тест).
 
 **Остаток (осознанно, P2/P3)**
 - ARM-блок из годовой панели ББ (`MacrocyclePanel`) без явной дисциплины
@@ -488,4 +488,8 @@
   logcat без FATAL/JS-ошибок.
 - «Год» на устройстве не завершён: эмулятор дважды завершался между сессиями (без
   crash-маркеров приложения); год проверен на web-production и юнитами.
+- Хост этого окружения: 7.9 ГБ RAM, ~0.8 ГБ свободно — release APK + WebView
+  периодически даёт ANR и завершение эмулятора (v3.0.29). Для «Года»/Pose на
+  устройстве нужен стенд с запасом RAM или физический телефон; это ограничение
+  среды, не кода (JS/FATAL в logcat нет).
 - Скриншоты: `screenshot-2026-12-05T07-01-14-542Z.png` (CTA), `...07-03-20-221Z.png` (план).

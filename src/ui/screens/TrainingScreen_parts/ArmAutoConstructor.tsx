@@ -6472,6 +6472,10 @@ export function ArmAutoConstructor() {
                       : hasArmWorkMaxData(wmForBlock)
                         ? 'prev'
                         : 'none';
+                    // Автоперенос помечаем: пересборка downstream возьмёт свежий
+                    // inherited, а не это материализованное значение (2026-12).
+                    cfg.workMax = wmForBlock;
+                    cfg.workMaxAuto = workMaxSource === 'prev' ? true : undefined;
                     const built = buildArmBlock(
                       { blockKey: b.blockKey, weeks: b.weeks, phase: b.phase },
                       { ...cfg, workMax: wmForBlock },
@@ -6529,6 +6533,9 @@ export function ArmAutoConstructor() {
                         // пустой workMax не пишем — он отключил бы штатный перенос
                         // buildAnnualPlan (§5 P2) для блоков без профильных максимумов.
                         ...(hasArmWorkMaxData(wmForBlock) ? { workMax: wmForBlock } : {}),
+                        // Перенос помечаем, чтобы пересборка downstream не
+                        // зафиксировала старое значение (2026-12).
+                        workMaxAuto: builtRow?.workMaxSource === 'prev' ? true : undefined,
                       } as any);
                     }
                     const outcome = buildAnnualPlan(plan, macro);

@@ -999,7 +999,10 @@ export function buildAnnualBlock(
             ? [...plan.blocks.slice(0, idx)].reverse().find((b) => b.ref.kind === 'ARM' && b.result?.armPlan)
             : undefined;
         const inherited = prev ? workMaxFromArmPlan(prev.result!.armPlan as any) : {};
-        const explicit = (state.config as any).workMax || {};
+        // workMaxAuto: значение в config получено автопереносом; при пересборке
+        // оно не должно фиксировать старые веса — берём свежий inherited.
+        const autoInherit = !!(state.config as any).workMaxAuto;
+        const explicit = autoInherit ? {} : (state.config as any).workMax || {};
         const mergedWorkMax = { ...inherited, ...explicit };
         const armCfg: any = {
           ...(state.config as any),
