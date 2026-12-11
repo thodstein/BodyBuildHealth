@@ -35,7 +35,7 @@ import { enrichRecipes } from './recipe-enrichment';
 // импорт вне чанка планировщика обязательно, иначе на старте APK возникает
 // цикл чанков nutrition-plan → recipe-db → nutrition-plan и TDZ 'CANNED_SUBSTITUTE'
 // (приложение не грузится). См. src/data/recipe-decompose.ts.
-import { syncRecipeHeaderFromDecomposition } from './recipe-decompose';
+import { materializeRecipeAliases, syncRecipeHeaderFromDecomposition } from './recipe-decompose';
 
 /**
  * C-требование «КБЖУ-консистентность ≤3%»: kcal рецепта не должен расходиться с формулой
@@ -61,7 +61,7 @@ function decompKcal(r: Recipe): number {
   if (!r.ingredientIds || r.ingredientIds.length === 0) return 0;
   let sum = 0;
   for (const fid of r.ingredientIds) {
-    const food = FOOD_DB.find(f => f.id === fid);
+    const food = FOOD_DB.find((f) => f.id === fid);
     if (!food) continue;
     const g = (r.portions?.[fid] ?? 100) / 100;
     sum += 4 * (food.protein || 0) * g + 9 * (food.fat || 0) * g + 4 * (food.carbs || 0) * g;
@@ -74,7 +74,7 @@ function normalizeRecipeKcal(r: Recipe): Recipe {
   let out: Recipe = r;
   const formula = 4 * (r.protein || 0) + 4 * (r.carbs || 0) + 9 * (r.fat || 0);
   if (r.kcal > 0 && formula > 0) {
-    const devPct = Math.abs(r.kcal - formula) / r.kcal * 100;
+    const devPct = (Math.abs(r.kcal - formula) / r.kcal) * 100;
     if (devPct > 3) out = { ...r, kcal: Math.max(50, Math.round(formula / 5) * 5) };
   }
   // 2. Декомпозиция порций (ingredientIds+portions → FOOD_DB) — авторитет при расхождении
@@ -93,7 +93,9 @@ function normalizeRecipeKcal(r: Recipe): Recipe {
       return {
         ...out,
         kcal: Math.max(50, Math.round((4 * protein + 9 * fat + 4 * carbs) / 5) * 5),
-        protein, fat, carbs,
+        protein,
+        fat,
+        carbs,
       };
     }
   }
@@ -113,8 +115,17 @@ const PORTION_CAPS: Array<{ test: RegExp; cap: number }> = [
   { test: /^(sauce_|mayonnaise|mayo_|ketchup|sour_cream)/, cap: 30 },
   { test: /^(spice_|herb_|seed_cumin|seed_coriander)/, cap: 10 },
   // P2-фикс: орехи/семена капаются на ингредиент (было без капа → sunflower_seeds 100 г = ~580 ккал).
-  { test: /(_seeds?$|^seeds?$|^almonds$|^walnuts$|^cashew$|^hazelnut$|^peanut|^pecan$|^pistachio|^macadamia$|^flaxseed$|^chia_seeds$|^sesame$)/, cap: 40 },
+  {
+    test: /(_seeds?$|^seeds?$|^almonds$|^walnuts$|^cashew$|^hazelnut$|^peanut|^pecan$|^pistachio|^macadamia$|^flaxseed$|^chia_seeds$|^sesame$)/,
+    cap: 40,
+  },
 ];
+
+/** Кулинарный кап порции для id (или undefined) — тот же, что применяет sanitizeRecipePortions. */
+export function portionCapFor(id: string): number | undefined {
+  for (const { test, cap } of PORTION_CAPS) if (test.test(id)) return cap;
+  return undefined;
+}
 
 function sanitizeRecipePortions(r: Recipe): Recipe {
   if (!r.portions || Object.keys(r.portions).length === 0) return r;
@@ -128,7 +139,7 @@ function sanitizeRecipePortions(r: Recipe): Recipe {
     portions['oats_dry'] = portions['oats'];
     delete portions['oats'];
     if (Array.isArray(r.ingredientIds)) {
-      ingredientIds = r.ingredientIds.map(id => id === 'oats' ? 'oats_dry' : id);
+      ingredientIds = r.ingredientIds.map((id) => (id === 'oats' ? 'oats_dry' : id));
     }
     changed = true;
   }
@@ -175,4 +186,8 @@ export const RECIPE_DB: Recipe[] = enrichRecipes([
   ...RECIPE_DB_P38,
   // p39: 4 «карб-лоад» блюда (Б/У 5.4–11.5) — видны только в экстрим-полосе (tag 'carb-load').
   ...RECIPE_DB_P39,
-]).map(sanitizeRecipePortions).map(normalizeRecipeKcal).map(syncRecipeHeaderFromDecomposition);
+])
+  .map(sanitizeRecipePortions)
+  .map(normalizeRecipeKcal)
+  .map(materializeRecipeAliases)
+  .map(syncRecipeHeaderFromDecomposition);

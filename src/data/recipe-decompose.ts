@@ -96,6 +96,10 @@ export const RECIPE_INGREDIENT_ALIASES: Record<string, string> = {
   лимон: 'lemon',
   лайм: 'lime',
   мед: 'honey',
+  'сметана 10%': 'sour_cream_10',
+  'сметана 15%': 'sour_cream_15',
+  'сливки 10%': 'cream_10',
+  'сливки 20%': 'cream_20',
   'творог обезжиренный': 'cottage_cheese_0',
   рикотта: 'cheese_ricotta',
   моцарелла: 'cheese_mozzarella',
@@ -164,6 +168,20 @@ export const INGREDIENT_FAMILIES: Record<string, string> = {
   blueberries: 'blueberry_family',
   fruit_blueberry: 'blueberry_family',
   fruit_bilberry: 'blueberry_family',
+  // Сметана/сливки — одна сливочная составляющая блюда: если id уже учитывает
+  // любой вариант (рецепты пишут «сметана 10%», а в portions стоит sour_cream_15),
+  // текстовый алиас не добавляет второй молочный жир — иначе двойной учёт.
+  cream_sour_10: 'cream_family',
+  sour_cream_10: 'cream_family',
+  sour_cream_15: 'cream_family',
+  sour_cream_20: 'cream_family',
+  sour_cream_30: 'cream_family',
+  sour_cream_35: 'cream_family',
+  cream_10: 'cream_family',
+  cream_20: 'cream_family',
+  cream_33: 'cream_family',
+  cream_33_heavy: 'cream_family',
+  cream_35: 'cream_family',
   dates: 'dates_family',
   dates_dried: 'dates_family',
   fruit_date_medjool: 'dates_family',
@@ -237,6 +255,23 @@ function parseResidualIngredient(line: string): { name: string; grams: number } 
   return { name, grams };
 }
 
+/** Любое молоко (milk/milk_almond/…) уже учтено — коровье не дублируем. */
+function hasAnyMilkId(ids: Iterable<string>): boolean {
+  for (const id of ids) if (/^milk(?:_|$)/.test(id)) return true;
+  return false;
+}
+
+/** «Миндальное/соевое/… молоко» — не повод добавлять коровье. */
+function textMentionsCowMilk(ingredients: string[] | undefined): boolean {
+  return (ingredients || []).some((line) => {
+    const t = String(line || '').toLowerCase();
+    if (!/молок/.test(t)) return false;
+    return !/(миндальн|соев|кокосов|овсян|рисов|кешью|фундук).*молок|молок.*(миндальн|соев|кокосов|овсян|рисов|кешью|фундук)/.test(
+      t,
+    );
+  });
+}
+
 /**
  * «Сырая» декомпозиция ingredientIds × portions → FOOD_DB БЕЗ масштабирования под kcal шапки.
  * Это фактически съедаемые Б/Ж/У автора раскладки (до scaleToRecipeKcal). Единственный
@@ -281,14 +316,8 @@ export function decomposeRecipeRaw(recipe: Recipe): MealItem[] {
   // завтраку → искажение декомпозиции и КБЖУ).
   // FIX (DATA-06, ревью): «миндальное молоко» — не повод добавлять коровье.
   // Если в ids уже есть ЛЮБОЕ молоко (milk/milk_almond/…), тоже не дублируем.
-  const _hasAnyMilkId = [...used].some((id) => /^milk(?:_|$)/.test(id));
-  const _textMentionsCowMilk = (recipe.ingredients || []).some((line) => {
-    const t = String(line || '').toLowerCase();
-    if (!/молок/.test(t)) return false;
-    return !/(миндальн|соев|кокосов|овсян|рисов|кешью|фундук).*молок|молок.*(миндальн|соев|кокосов|овсян|рисов|кешью|фундук)/.test(
-      t,
-    );
-  });
+  const _hasAnyMilkId = hasAnyMilkId(used);
+  const _textMentionsCowMilk = textMentionsCowMilk(recipe.ingredients);
   if (
     items.length > 0 &&
     recipe.meal === 'breakfast' &&
@@ -299,6 +328,60 @@ export function decomposeRecipeRaw(recipe: Recipe): MealItem[] {
     if (milk) items.push(makeMealItem(milk, 200, 'liquid'));
   }
   return items;
+}
+
+/**
+ * DATA-06b: материализует текстовые алиасы в `ingredientIds`/`portions` при сборке
+ * RECIPE_DB. Раньше алиас жил только в decompose-слое: макросы и приёмы его видели,
+ * а точечное исключение продукта и batch-план по `portions` — нет. Гард тот же, что
+ * в `decomposeRecipeRaw` (`used` + `usedFamilies`), поэтому двойного учёта нет.
+ * Вызывать ПОСЛЕ `sanitizeRecipePortions`: алиасные граммовки берутся из текста и,
+ * как раньше при добавлении на чтении, не режутся `PORTION_CAPS`.
+ */
+export function materializeRecipeAliases(recipe: Recipe): Recipe {
+  if (!recipe.ingredientIds || recipe.ingredientIds.length === 0) return recipe;
+  const used = new Set<string>();
+  const usedFamilies = new Set<string>();
+  for (const fid of recipe.ingredientIds) {
+    const _fid = isCannedFoodId(fid) ? (CANNED_SUBSTITUTE[fid] ?? fid) : fid;
+    if (used.has(_fid)) continue;
+    used.add(_fid);
+    usedFamilies.add(INGREDIENT_FAMILIES[_fid] ?? _fid);
+  }
+  const additions: Array<{ id: string; grams: number }> = [];
+  for (const line of recipe.ingredients) {
+    const parsed = parseResidualIngredient(line);
+    if (!parsed) continue;
+    const aliasId = RECIPE_INGREDIENT_ALIASES[parsed.name];
+    if (!aliasId) continue;
+    const family = INGREDIENT_FAMILIES[aliasId] ?? aliasId;
+    if (used.has(aliasId) || usedFamilies.has(family)) continue;
+    if (!FOOD_DB.some((f) => f.id === aliasId)) continue;
+    // Та же граммовка, что даёт makeMealItem: шаг 5 г, минимум 5 г.
+    additions.push({ id: aliasId, grams: Math.max(5, Math.round(parsed.grams / 5) * 5) });
+    used.add(aliasId);
+    usedFamilies.add(family);
+  }
+  // DATA-06b: авто-молоко из decomposeRecipeRaw тоже материализуем, иначе ids остаются
+  // неполным набором и аллерген/исключение по milk не срабатывает в жёстком гейте.
+  if (
+    recipe.meal === 'breakfast' &&
+    !hasAnyMilkId(used) &&
+    ((recipe.portions && Object.prototype.hasOwnProperty.call(recipe.portions, 'milk')) ||
+      textMentionsCowMilk(recipe.ingredients)) &&
+    FOOD_DB.some((f) => f.id === 'milk')
+  ) {
+    additions.push({ id: 'milk', grams: 200 });
+    used.add('milk');
+  }
+  if (additions.length === 0) return recipe;
+  const portions = { ...(recipe.portions || {}) };
+  for (const add of additions) portions[add.id] = add.grams;
+  return {
+    ...recipe,
+    ingredientIds: [...recipe.ingredientIds, ...additions.map((a) => a.id)],
+    portions,
+  };
 }
 
 /**

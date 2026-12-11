@@ -216,7 +216,11 @@ export function recipeCompatibility(
   const aSet = new Set(idsA);
   // Пересечение ингредиентов-«основ»: если два рецепта делят ≥2 ключевых продукта, вероятен дубль-профиль.
   const shared = idsB.filter((id) => aSet.has(id));
+  // DATA-06b: после материализации алиасов в ingredientIds попали чеснок/лук/лимон/специи.
+  // Это ароматика, а не «ключевой продукт»: два разных блюда с чесноком не дубль-профиль.
+  const isAromatic = (id: string) => /^(garlic|onion|veg_onion_red|lemon|lime|herb_|spice_)/.test(id);
   const sharedKey = shared.filter((id) => {
+    if (isAromatic(id)) return false;
     const f = FOOD_DB.find((x) => x.id === id);
     if (!f) return false;
     const cat = f.category;

@@ -4,16 +4,28 @@ import { getRecipes } from '../../../../../engines/nutrition-periodization.engin
 import type { Recipe } from '../../../../../engines/nutrition-periodization.engine';
 import { scaleRecipeToTarget, recipeCompatibility, sumMealTotals, shrinkFirstForSecond } from '../planner-recipe-mode';
 
-const mkRecipe = (over: Partial<Recipe> & { ingredientIds?: string[]; portions?: Record<string, number> } = {}): Recipe => ({
-  name: 'Тест-рецепт', meal: 'lunch', prepTimeMin: 15,
-  kcal: 480, protein: 45, fat: 15, carbs: 35,
-  ingredients: ['Куриная грудка 150 г', 'Рис 60 г'], instructions: ['Готовить'], tags: ['тест'],
+const mkRecipe = (
+  over: Partial<Recipe> & { ingredientIds?: string[]; portions?: Record<string, number> } = {},
+): Recipe => ({
+  name: 'Тест-рецепт',
+  meal: 'lunch',
+  prepTimeMin: 15,
+  kcal: 480,
+  protein: 45,
+  fat: 15,
+  carbs: 35,
+  ingredients: ['Куриная грудка 150 г', 'Рис 60 г'],
+  instructions: ['Готовить'],
+  tags: ['тест'],
   ...over,
 });
 
 describe('scaleRecipeToTarget (порции под КБЖУ приёма)', () => {
   it('тяжелее атлет (больше цель приёма) → не меньше граммовки того же рецепта (порционный ряд: 80кг → ×0.5, 110кг → ×1)', () => {
-    const r = mkRecipe({ ingredientIds: ['chicken_breast', 'rice_white'], portions: { chicken_breast: 150, rice_white: 60 } });
+    const r = mkRecipe({
+      ingredientIds: ['chicken_breast', 'rice_white'],
+      portions: { chicken_breast: 150, rice_white: 60 },
+    });
     const small = scaleRecipeToTarget(r, { kcal: 400, p: 35, f: 12, c: 40 }, 80);
     const big = scaleRecipeToTarget(r, { kcal: 800, p: 60, f: 18, c: 90 }, 110);
     expect(small).not.toBeNull();
@@ -35,7 +47,7 @@ describe('scaleRecipeToTarget (порции под КБЖУ приёма)', () =
     // Чистка-2026: ряд порций начинается с ×0.5 (полпорции — «×0.61» не бывает)
     expect(res!.portions).toBeGreaterThanOrEqual(0.5);
     expect(res!.portions).toBeLessThanOrEqual(2.2);
-    expect(res!.items.every(it => (it.amount || 0) >= 5)).toBe(true);
+    expect(res!.items.every((it) => (it.amount || 0) >= 5)).toBe(true);
   });
 
   it('пустая декомпозиция → null', () => {
@@ -47,7 +59,7 @@ describe('scaleRecipeToTarget (порции под КБЖУ приёма)', () =
 
 describe('recipeCompatibility (два рецепта в одном приёме)', () => {
   it('тот же рецепт — несовместим', () => {
-    const r = getRecipes().find(x => x.ingredientIds && x.ingredientIds.length > 2)!;
+    const r = getRecipes().find((x) => x.ingredientIds && x.ingredientIds.length > 2)!;
     const c = recipeCompatibility(r as any, r as any);
     expect(c.compatible).toBe(false);
   });
@@ -72,6 +84,21 @@ describe('recipeCompatibility (два рецепта в одном приёме)
     const c = recipeCompatibility(a as any, b as any);
     expect(c.compatible).toBe(false);
   });
+
+  it('ароматика (чеснок/лук/лимон) не считается ключевым продуктом', () => {
+    const a = mkRecipe({ name: 'А', ingredientIds: ['chicken_breast', 'rice_white', 'garlic', 'onion'] });
+    const b = mkRecipe({ name: 'Б', ingredientIds: ['chicken_breast', 'rice_white', 'lemon', 'garlic'] });
+    const c = recipeCompatibility(a as any, b as any);
+    expect(c.compatible, c.reason).toBe(true);
+  });
+
+  it('herb/spice/красный лук — тоже ароматика, не ключевые продукты', () => {
+    const ids = ['chicken_breast', 'rice_white', 'veg_onion_red', 'herb_basil_fresh', 'spice_garlic_powder'];
+    const a = mkRecipe({ name: 'А', ingredientIds: ids });
+    const b = mkRecipe({ name: 'Б', ingredientIds: ids });
+    const c = recipeCompatibility(a as any, b as any);
+    expect(c.compatible, c.reason).toBe(true);
+  });
 });
 
 describe('shrinkFirstForSecond (опция B: ужать первый под второй)', () => {
@@ -85,20 +112,20 @@ describe('shrinkFirstForSecond (опция B: ужать первый под в�
     const before = sumMealTotals(items as any).kcal;
     const res = shrinkFirstForSecond(items as any, new Set(['chicken_breast', 'rice_white']), 0.65);
     expect(res.freedKcal).toBeGreaterThan(0);
-    expect(res.items.find(i => i.id === 'chicken_breast')!.amount).toBe(130);
-    expect(res.items.find(i => i.id === 'rice_white')!.amount).toBe(130);
+    expect(res.items.find((i) => i.id === 'chicken_breast')!.amount).toBe(130);
+    expect(res.items.find((i) => i.id === 'rice_white')!.amount).toBe(130);
     // сайд (сок) не тронут
-    expect(res.items.find(i => i.id === 'orange_juice')!.amount).toBe(200);
+    expect(res.items.find((i) => i.id === 'orange_juice')!.amount).toBe(200);
     expect(sumMealTotals(res.items).kcal).toBe(before - res.freedKcal);
   });
 
   it('без ids — жмётся весь приём; ratio клампится [0.3, 0.9]', () => {
     const all = shrinkFirstForSecond(items as any, null, 0.65);
-    expect(all.items.every(i => (i.amount || 0) <= 200)).toBe(true);
+    expect(all.items.every((i) => (i.amount || 0) <= 200)).toBe(true);
     const low = shrinkFirstForSecond(items as any, null, 0.05);
-    expect(low.items.find(i => i.id === 'chicken_breast')!.amount).toBe(60); // 200×0.3
+    expect(low.items.find((i) => i.id === 'chicken_breast')!.amount).toBe(60); // 200×0.3
     const hi = shrinkFirstForSecond(items as any, null, 5);
-    expect(hi.items.find(i => i.id === 'chicken_breast')!.amount).toBe(180); // 200×0.9
+    expect(hi.items.find((i) => i.id === 'chicken_breast')!.amount).toBe(180); // 200×0.9
   });
 
   it('порции не уходят в ноль (min 5 г)', () => {

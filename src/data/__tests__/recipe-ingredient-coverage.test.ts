@@ -6,8 +6,10 @@
  *  - «Семена чиа 15 г» добавляет chia_seeds ровно 15 г;
  *  - «Тыква 100 г» при уже учтённой squash_kabocha не добавляет pumpkin;
  *  - без граммов / «шт» / «ст.л.» строка не даёт дефолтных 100 г;
+ *  - сметана/сливки — только с явным % жирности, семейный гард не даёт
+ *    учесть второй молочный жир в том же блюде;
  *  - каждый алиас существует в FOOD_DB и не создаёт дубль семейства;
- *  - точных текстовых остатков не больше замеренного долга (255 рецептов / 342 пары).
+ *  - точных текстовых остатков не больше замеренного долга (181 рецепт / 206 пар).
  */
 import { describe, it, expect } from 'vitest';
 import { FOOD_DB } from '../../core/nutrition-database';
@@ -129,6 +131,91 @@ describe('recipe-decompose: покрытие текстовых ингредие
     expect(items.find((i) => i.id === 'blueberries')?.amount).toBe(80);
   });
 
+  it('добавляет сметану и сливки по явному проценту жирности (DATA-06)', () => {
+    const sour = decomposeRecipeRaw(testRecipe({ ingredients: ['Сметана 10% 30 г'] }));
+    expect(sour.find((i) => i.id === 'sour_cream_10')?.amount).toBe(30);
+    const sour15 = decomposeRecipeRaw(testRecipe({ ingredients: ['Сметана 15% 40 г'] }));
+    expect(sour15.find((i) => i.id === 'sour_cream_15')?.amount).toBe(40);
+    // Жирность из строки, а не из id: 10 % не подменяется на 20 %.
+    const cream10 = decomposeRecipeRaw(testRecipe({ ingredients: ['Сливки 10% 40 мл'] }));
+    expect(cream10.find((i) => i.id === 'cream_10')?.amount).toBe(40);
+    const cream20 = decomposeRecipeRaw(testRecipe({ ingredients: ['Сливки 20% 30 мл'] }));
+    expect(cream20.find((i) => i.id === 'cream_20')?.amount).toBe(30);
+  });
+
+  it('сливочное семейство блокирует второй молочный жир: сметана 10% при sour_cream_15', () => {
+    const items = decomposeRecipeRaw(
+      testRecipe({
+        ingredientIds: ['sour_cream_15'],
+        portions: { sour_cream_15: 30 },
+        ingredients: ['Сметана 10% 30 г'],
+      }),
+    );
+    expect(items.map((i) => i.id)).toEqual(['sour_cream_15']);
+  });
+
+  it('сливочное семейство блокирует и кросс-тип: сливки при уже учтённой сметане', () => {
+    const items = decomposeRecipeRaw(
+      testRecipe({
+        ingredientIds: ['sour_cream_15'],
+        portions: { sour_cream_15: 30 },
+        ingredients: ['Сливки 10% 40 мл'],
+      }),
+    );
+    expect(items.map((i) => i.id)).toEqual(['sour_cream_15']);
+  });
+
+  it('сливочное семейство блокирует кросс-тип в обе стороны: сметана при уже учтённых сливках', () => {
+    const items = decomposeRecipeRaw(
+      testRecipe({
+        ingredientIds: ['cream_10'],
+        portions: { cream_10: 30 },
+        ingredients: ['Сметана 10% 30 г'],
+      }),
+    );
+    expect(items.map((i) => i.id)).toEqual(['cream_10']);
+  });
+
+  it('две сливочные строки не удваивают молочный жир', () => {
+    const items = decomposeRecipeRaw(testRecipe({ ingredients: ['Сметана 10% 20 г', 'Сливки 10% 30 мл'] }));
+    const creamIds = items.filter((i) => i.id === 'sour_cream_10' || i.id === 'cream_10').map((i) => i.id);
+    expect(creamIds).toEqual(['sour_cream_10']);
+  });
+
+  it('семейство покрывает редкие жирности сметаны/сливок', () => {
+    const items = decomposeRecipeRaw(
+      testRecipe({
+        ingredientIds: ['sour_cream_30'],
+        portions: { sour_cream_30: 30 },
+        ingredients: ['Сметана 10% 30 г'],
+      }),
+    );
+    expect(items.map((i) => i.id)).toEqual(['sour_cream_30']);
+  });
+
+  it('граммовка алиаса проходит тот же шаг 5 г, что и обычные ингредиенты', () => {
+    const items = decomposeRecipeRaw(testRecipe({ ingredients: ['Сметана 10% 32 г'] }));
+    expect(items.find((i) => i.id === 'sour_cream_10')?.amount).toBe(30);
+  });
+
+  it('каждый сливочный алиас указывает на продукт той же жирности', () => {
+    const creamAliases = Object.entries(RECIPE_INGREDIENT_ALIASES).filter(([name]) =>
+      /^(сметана|сливки) \d+%$/.test(name),
+    );
+    expect(creamAliases).toHaveLength(4);
+    for (const [name, id] of creamAliases) {
+      const fat = Number(name.match(/(\d+)%$/)![1]);
+      const food = FOOD_DB.find((f) => f.id === id);
+      expect(food, `${name} → ${id}`).toBeDefined();
+      expect(food?.fat, `${name} → ${id}`).toBe(fat);
+    }
+  });
+
+  it('не угадывает жирность: «Сметана» / «Сливки» без % не дают алиаса', () => {
+    const items = decomposeRecipeRaw(testRecipe({ ingredients: ['Сметана 20 г', 'Сливки 30 мл'] }));
+    expect(items.map((i) => i.id)).toEqual(['chicken_breast']);
+  });
+
   it('семьи ловят известные дубли id', () => {
     const pairs: Array<[string, string]> = [
       ['pumpkin', 'squash_kabocha'],
@@ -164,7 +251,7 @@ describe('recipe-decompose: покрытие текстовых ингредие
     expect(bad.slice(0, 10), bad.slice(0, 10).join('\n')).toEqual([]);
   });
 
-  it('census: точных текстовых остатков не больше 255 рецептов / 342 пар', () => {
+  it('census: точных текстовых остатков не больше 181 рецепта / 206 пар', () => {
     const recipes = new Set<string>();
     let pairs = 0;
     for (const r of RECIPE_DB) {
@@ -179,8 +266,8 @@ describe('recipe-decompose: покрытие текстовых ингредие
       }
     }
     expect(pairs, `exact-name residual pairs: ${pairs}`).toBeGreaterThan(0);
-    expect(pairs, `exact-name residual pairs: ${pairs}`).toBeLessThanOrEqual(342);
+    expect(pairs, `exact-name residual pairs: ${pairs}`).toBeLessThanOrEqual(206);
     expect(recipes.size, `exact-name residual recipes: ${recipes.size}`).toBeGreaterThan(0);
-    expect(recipes.size, `exact-name residual recipes: ${recipes.size}`).toBeLessThanOrEqual(255);
+    expect(recipes.size, `exact-name residual recipes: ${recipes.size}`).toBeLessThanOrEqual(181);
   });
 });
