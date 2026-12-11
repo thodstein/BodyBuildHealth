@@ -121,6 +121,74 @@ describe('arm мост дозы в конструктор', () => {
     const ex = findInjected(r.plan, ARM_CORRECTIONS.cup_hold.exercises)!;
     expect(ex.workSets[0].weight).toBeGreaterThan(0);
   });
+  it('инъекция не возвращает упражнение, закрытое травмой', () => {
+    const plan: any = testPlan();
+    plan.inputSnapshot.injuries = [{ muscle: 'wrist_flexors', exclude: true }];
+    const r = injectArmCorrections(plan, ['cup_hold'] as any, { weekIdxs: [0] });
+    expect(r.injected).toBe(0);
+    expect((r as any).skippedInjury).toBeGreaterThan(0);
+  });
+  it('side-инъекция режется до остатка недельного капа (≤6), не трогая базовые сеты', () => {
+    const plan: any = testPlan();
+    for (const sess of plan.weeks[0].sessions as any[])
+      sess.exercises = sess.exercises.filter((e: any) => e.muscle !== 'side_pressure');
+    const sess = plan.weeks[0].sessions[0];
+    sess.exercises.push({
+      muscle: 'side_pressure',
+      name: 'Side base',
+      role: 'primary',
+      character: 'техника',
+      sets: 5,
+      repsRange: [8, 12],
+      rir: 2,
+      workSets: Array.from({ length: 5 }, () => ({ reps: 10, rir: 2, weight: 0 })),
+    });
+    const r = injectArmCorrections(plan, ['side_mid'] as any, { weekIdxs: [0] });
+    const side = r.plan.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === 'side_pressure');
+    const total = side.reduce((a: number, e: any) => a + (Number(e.sets) || 0), 0);
+    expect(total, r.notes.join(' | ')).toBeLessThanOrEqual(6);
+  });
+  it('side-инъекция per-exercise ≤3, когда в неделе нет базового side', () => {
+    const plan: any = testPlan();
+    for (const sess of plan.weeks[0].sessions as any[])
+      sess.exercises = sess.exercises.filter((e: any) => e.muscle !== 'side_pressure');
+    const r = injectArmCorrections(plan, ['side_mid'] as any, {
+      weekIdxs: [0],
+      targetSets: { side_mid: 5 } as any,
+    });
+    const added = r.plan.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .filter((e: any) => e.muscle === 'side_pressure' && e.name !== 'Side base');
+    expect(added.length).toBeGreaterThan(0);
+    for (const e of added) expect(Number(e.sets), e.name).toBeLessThanOrEqual(3);
+  });
+  it('band-коррекция не получает кг (loadMode ≠ tool)', () => {
+    const r = injectArmCorrections(testPlan(), ['rising_top'] as any, {
+      weekIdxs: [0],
+      rankedIds: { rising_top: ['finger_containment_band'] },
+    });
+    const injected = r.plan.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .find((e: any) => e.exerciseId === 'finger_containment_band');
+    expect(injected).toBeTruthy();
+    expect(injected.loadMode).toBe('band');
+    for (const ws of injected.workSets) expect(ws.weight).toBe(0);
+  });
+  it('частичная травма режет и объём инъекции', () => {
+    const plan: any = testPlan();
+    plan.inputSnapshot.injuries = [{ muscle: 'wrist_flexors', volumePct: 25 }];
+    const r = injectArmCorrections(plan, ['cup_hold'] as any, {
+      weekIdxs: [0],
+      targetSets: { cup_hold: 4 } as any,
+    });
+    const injected = r.plan.weeks[0].sessions
+      .flatMap((s: any) => s.exercises)
+      .find((e: any) => String(e.provenanceSource || '').startsWith('arm-diagnostics:'));
+    expect(injected, r.notes.join(' | ')).toBeTruthy();
+    expect(Number(injected.sets)).toBe(1);
+  });
 });
 
 describe('arm П.1 ранжир едет в план', () => {

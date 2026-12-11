@@ -142,7 +142,10 @@ function jointStats(values: number[]): ArmPoseJointStats {
  */
 export function hasArmPoseSummaryCore(summary: ArmPoseSummary | null | undefined): boolean {
   if (!summary) return false;
-  return [summary.left, summary.right].some((s) => s.elbow.n > 0 || s.shoulder.n > 0);
+  // Один валидный кадр из 10 — не «измерено»: требуем минимум 3 кадра позы
+  // и 3 валидных значения локтя/плеча (аудит 2026-12).
+  if (summary.n < 3) return false;
+  return [summary.left, summary.right].some((s) => s.elbow.n >= 3 || s.shoulder.n >= 3);
 }
 
 /**

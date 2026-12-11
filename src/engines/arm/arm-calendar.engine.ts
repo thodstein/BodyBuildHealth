@@ -110,7 +110,7 @@ export function buildArmCalendar(input: ArmCalendarInput = {}): ArmCalendar {
   if (start > target && target > 0 && weeksOut > 0) {
     lossKg = Math.round((start - target) * 10) / 10;
     weeklyLossKg = Math.round((lossKg / Math.max(1, weeksOut)) * 100) / 100;
-    ratePct = Math.round(((weeklyLossKg / start) * 100) * 100) / 100;
+    ratePct = Math.round((weeklyLossKg / start) * 100 * 100) / 100;
   }
   const status = cutStatus(ratePct, targetRate, lossKg);
   const cutNote =
@@ -178,35 +178,56 @@ export function superSeriesYear(series: string, totalWeeks = 52): YearTemplate {
   const tail: YearStage[] =
     s === 'waf_worlds'
       ? [
-        { name: 'Сила к Worlds', weeks: 12, priority: 'B', focus: 'пронация/rising/hook-дриллы RPE8–9' },
-        { name: 'Тейпер Worlds', weeks: 3, priority: 'A', focus: 'объём ×0.65→×0.45, side минимум' },
-        { name: 'Пик Worlds', weeks: 1, priority: 'A', focus: 'contest-sim + взвешивание за 24–30ч' },
-      ]
+          { name: 'Сила к Worlds', weeks: 12, priority: 'B', focus: 'пронация/rising/hook-дриллы RPE8–9' },
+          { name: 'Тейпер Worlds', weeks: 3, priority: 'A', focus: 'объём ×0.65→×0.45, side минимум' },
+          { name: 'Пик Worlds', weeks: 1, priority: 'A', focus: 'contest-sim + взвешивание за 24–30ч' },
+        ]
       : s === 'east_vs_west'
         ? [
-          { name: 'Лагерь supermatch', weeks: 8, priority: 'B', focus: 'TUT-матчап + drain на поздние раунды' },
-          { name: 'Тейпер', weeks: 2, priority: 'B', focus: 'техника + изометрия 10с' },
-          { name: 'Пик supermatch', weeks: 1, priority: 'A', focus: 'best-of-5/6, процедура Ready→Go' },
-        ]
+            { name: 'Лагерь supermatch', weeks: 8, priority: 'B', focus: 'TUT-матчап + drain на поздние раунды' },
+            { name: 'Тейпер', weeks: 2, priority: 'B', focus: 'техника + изометрия 10с' },
+            { name: 'Пик supermatch', weeks: 1, priority: 'A', focus: 'best-of-5/6, процедура Ready→Go' },
+          ]
         : s === 'super_series'
           ? [
-            { name: 'Этап RT', weeks: 8, priority: 'B', focus: 'support-объём RPE7 + лестница' },
-            { name: 'Этап Axle', weeks: 6, priority: 'B', focus: 'трансфер RT→Axle ×1.35' },
-            { name: 'Этап Pinch/Hub', weeks: 6, priority: 'C', focus: 'щипок + большой палец, встроен' },
-            { name: 'Финал', weeks: 4, priority: 'A', focus: 'тейпер 2 + пик, попытки 90/96/102' },
-          ]
+              { name: 'Этап RT', weeks: 8, priority: 'B', focus: 'support-объём RPE7 + лестница' },
+              { name: 'Этап Axle', weeks: 6, priority: 'B', focus: 'трансфер RT→Axle ×1.35' },
+              { name: 'Этап Pinch/Hub', weeks: 6, priority: 'C', focus: 'щипок + большой палец, встроен' },
+              { name: 'Финал', weeks: 4, priority: 'A', focus: 'тейпер 2 + пик, попытки 90/96/102' },
+            ]
           : [];
   const tailSum = tail.reduce((a, t) => a + t.weeks, 0);
-  const baseWeeks = Math.max(0, total - tailSum);
+  // Хвост длиннее запрошенного года: сжимаем stages пропорционально (мин. 1 нед),
+  // иначе UI «12 недель» получал 16/24 и макро totalWeeks расходился с суммой блоков
+  // (аудит 2026-12). Приоритеты/порядок сохраняем.
+  let fitted = tail;
+  let squeezed = false;
+  if (tailSum > total && tail.length > 0) {
+    squeezed = true;
+    const n = tail.length;
+    const budget = Math.max(0, total - n);
+    const wSum = Math.max(1, tailSum);
+    const raw = tail.map((t) => (budget * t.weeks) / wSum);
+    const weeks = tail.map((_, i) => 1 + Math.floor(raw[i]));
+    let rem = total - weeks.reduce((a, b) => a + b, 0);
+    const order = raw.map((v, i) => ({ i, frac: v - Math.floor(v) })).sort((a, b) => b.frac - a.frac);
+    for (let k = 0; rem > 0; k++) {
+      weeks[order[k % n].i] += 1;
+      rem--;
+    }
+    fitted = tail.map((t, i) => ({ ...t, weeks: weeks[i] }));
+  }
+  const baseWeeks = Math.max(0, total - fitted.reduce((a, t) => a + t.weeks, 0));
   const stages: YearStage[] = [
-    ...(baseWeeks > 0 ? [{ name: 'База', weeks: baseWeeks, priority: 'C' as CalPriority, focus: 'техника RPE7, table 3/2/1, tendon' }] : []),
-    ...tail,
+    ...(baseWeeks > 0
+      ? [{ name: 'База', weeks: baseWeeks, priority: 'C' as CalPriority, focus: 'техника RPE7, table 3/2/1, tendon' }]
+      : []),
+    ...fitted,
   ];
-  // whole-year fit: если total меньше хвоста — сжать базу в ноль уже сделано; хвост не трогаем (приоритеты священны)
   return {
     series: s,
     stages,
     totalWeeks: stages.reduce((a, t) => a + t.weeks, 0),
-    note: `${s}: ${stages.map((t) => `${t.name} ${t.weeks}н(${t.priority})`).join(' → ')}`,
+    note: `${s}: ${stages.map((t) => `${t.name} ${t.weeks}н(${t.priority})`).join(' → ')}${squeezed ? ' · хвост сжат под горизонт' : ''}`,
   };
 }

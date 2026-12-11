@@ -33,6 +33,13 @@ describe('arm-export', () => {
     expect(html).toContain(`WR Rolling Thunder M ${rt.maleKg} / F ${rt.femaleKg}`);
     expect(html).not.toContain('F 77.2');
   });
+  it('печать офлайн: без внешнего QR-сервиса и без stale «каталог 91»', () => {
+    const html = buildArmPrintHtml(plan);
+    expect(html).not.toContain('qrserver');
+    expect(html).not.toMatch(/<img[^>]+src="https?:\/\//);
+    expect(html).not.toContain('каталог 91');
+    expect(html).toContain('каталог ARM');
+  });
   it('ics contains VCALENDAR and events', () => {
     const ics = buildArmIcs(plan, '2026-09-01');
     expect(ics).toContain('BEGIN:VCALENDAR');
@@ -135,5 +142,33 @@ describe('arm-export', () => {
     expect(isArmPlanExportBlocked(warning)).toBe(false);
     expect(buildArmPrintHtml(warning)).toContain(plan.pattern.name);
     expect(buildArmIcs(warning)).toContain('BEGIN:VCALENDAR');
+  });
+
+  it('MRV-overflow без safety-blocked не блокирует экспорт, структурная ошибка — блокирует', () => {
+    const mrvOnly = {
+      ...plan,
+      validation: {
+        valid: true,
+        errors: [],
+        warnings: [],
+        status: 'blocked' as const,
+        blocked: [],
+        mrvOverflow: [{ muscle: 'supinators', sets: 9, mrv: 8 }],
+      },
+    };
+    expect(isArmPlanExportBlocked(mrvOnly)).toBe(false);
+    expect(buildArmPrintHtml(mrvOnly)).toContain(plan.pattern.name);
+    const broken = {
+      ...plan,
+      validation: {
+        valid: false,
+        errors: ['Н1: sets != workSets'],
+        warnings: [],
+        status: 'blocked' as const,
+        blocked: [],
+      },
+    };
+    expect(isArmPlanExportBlocked(broken)).toBe(true);
+    expect(armPlanExportBlockReasons(broken)).toEqual(['Н1: sets != workSets']);
   });
 });

@@ -998,7 +998,8 @@ export function buildAnnualBlock(
           idx > 0
             ? [...plan.blocks.slice(0, idx)].reverse().find((b) => b.ref.kind === 'ARM' && b.result?.armPlan)
             : undefined;
-        const inherited = prev ? workMaxFromArmPlan(prev.result!.armPlan as any) : {};
+        const prevArm = (opts as any).prevArmPlan || prev?.result?.armPlan;
+        const inherited = prevArm ? workMaxFromArmPlan(prevArm as any) : {};
         // workMaxAuto: значение в config получено автопереносом; при пересборке
         // оно не должно фиксировать старые веса — берём свежий inherited.
         const autoInherit = !!(state.config as any).workMaxAuto;
@@ -1117,7 +1118,9 @@ export function buildAnnualPlan(
         config: { ...state.config, workMax: workMaxFromArmPlan(prevArmPlan as any) },
       };
     }
-    const next = buildAnnualBlock(toBuild, synced, macro, opts);
+    // prevArmPlan — последовательный: при rebuild:'all' buildAnnualBlock не должен
+    // искать prev в старом synced (иначе downstream берёт старый workMax; аудит 2026-12).
+    const next = buildAnnualBlock(toBuild, synced, macro, { ...opts, prevArmPlan } as any);
     if (next.status === 'built') built += 1;
     if (next.status === 'error') {
       failed += 1;

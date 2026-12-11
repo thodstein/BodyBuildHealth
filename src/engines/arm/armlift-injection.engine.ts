@@ -40,6 +40,8 @@ export interface ArmliftInjectionResult {
   skippedBudget: number;
   skippedDup: number;
   skippedDeload: number;
+  /** Пропущено в тейпер/пик (аудит 2026-12). */
+  skippedTaper?: number;
   notes: string[];
 }
 
@@ -128,10 +130,11 @@ export function injectArmliftCorrections(
   let injected = 0,
     skippedBudget = 0,
     skippedDup = 0,
-    skippedDeload = 0;
+    skippedDeload = 0,
+    skippedTaper = 0;
   const list = (Array.isArray(items) ? items : []).filter((t) => t && typeof t.exId === 'string').slice(0, 3);
   if (!list.length || !Array.isArray(copy.weeks)) {
-    return { plan: copy, injected, skippedBudget, skippedDup, skippedDeload, notes };
+    return { plan: copy, injected, skippedBudget, skippedDup, skippedDeload, skippedTaper, notes };
   }
   const level = String(opts.level || copy.level || 'intermediate');
   // Аудит 2026-11: доза beginner берётся с уровня ПЛАНА (copy.level), а не только opts.level —
@@ -147,9 +150,12 @@ export function injectArmliftCorrections(
       : [0];
   for (const wi of weekIdxs) {
     const week = copy.weeks[wi];
-    if (!week || (week as any).deload) {
-      for (const t of list) notes.push(`⊘ ${t.exId} — нед ${wi + 1} делод, пропуск`);
-      skippedDeload += list.length;
+    const isTaper = !!(week as any)?.taper || (week as any)?.phase === 'peaking';
+    if (!week || (week as any).deload || isTaper) {
+      const why = !week || (week as any).deload ? 'делод' : 'тейпер/пик';
+      for (const t of list) notes.push(`⊘ ${t.exId} — нед ${wi + 1} ${why}, пропуск`);
+      if (isTaper) skippedTaper += list.length;
+      else skippedDeload += list.length;
       continue;
     }
     const seen = new Set<string>();
@@ -309,7 +315,7 @@ export function injectArmliftCorrections(
   if (opts.orderNote) {
     copy.rationale = [...(copy.rationale || []), `Порядок в дне: ${opts.orderNote}`];
   }
-  return { plan: copy, injected, skippedBudget, skippedDup, skippedDeload, notes };
+  return { plan: copy, injected, skippedBudget, skippedDup, skippedDeload, skippedTaper, notes };
 }
 
 /**
@@ -387,6 +393,7 @@ export function applyArmliftSpecWave(
     skippedBudget: 0,
     skippedDup: 0,
     skippedDeload: 0,
+    skippedTaper: 0,
     notes: [],
   };
   (spec || []).slice(0, want).forEach((sw, k) => {
@@ -406,6 +413,7 @@ export function applyArmliftSpecWave(
       skippedBudget: acc.skippedBudget + r.skippedBudget,
       skippedDup: acc.skippedDup + r.skippedDup,
       skippedDeload: acc.skippedDeload + r.skippedDeload,
+      skippedTaper: (acc.skippedTaper || 0) + (r.skippedTaper || 0),
       notes: [...acc.notes, ...r.notes],
     };
   });

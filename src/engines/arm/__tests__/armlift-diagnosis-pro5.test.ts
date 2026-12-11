@@ -331,6 +331,14 @@ describe('PRO-5 real: инъекция коррекций в план', () => {
       .find((e: any) => e.exerciseId === 'rolling_thunder');
     expect(ex.workSets[0].weight).toBeGreaterThan(0);
   });
+  it('тейпер/пик не получают инъекцию (аудит 2026-12)', () => {
+    const plan: any = fakePlan();
+    plan.weeks[1].deload = false;
+    plan.weeks[1].taper = true;
+    const r = injectArmliftCorrections(plan, [{ exId: 'rolling_thunder', sets: 3 }], { weekIdxs: [1] });
+    expect(r.injected).toBe(0);
+    expect(r.skippedTaper).toBeGreaterThan(0);
+  });
   it('делод скипается, дубли давятся, бюджет держит', () => {
     const dup = injectArmliftCorrections(fakePlan(), [{ exId: 'plate_pinch_hold', sets: 3 }], { weekIdxs: [0] });
     expect(dup.injected).toBe(1);

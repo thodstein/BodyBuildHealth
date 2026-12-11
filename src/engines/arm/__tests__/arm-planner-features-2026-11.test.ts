@@ -12,6 +12,7 @@ import { hookVolumeOf } from '../arm-pro5-safety.engine';
 import { workMaxFromBenchmarks } from '../arm-load-quant.engine';
 import { aggregateArmVolume } from '../arm-volume.engine';
 import { sessionLimitsForArm } from '../arm-volume.engine';
+import { computeArmRecoveryMult } from '../arm-volume.engine';
 import { canonicalizeArmMuscle } from '../arm-tendon-sets.engine';
 import { armTendonBudgetFor } from '../arm-tendon-budget.engine';
 import { checkTendonGuard } from '../arm-injury-guard.engine';
@@ -234,6 +235,35 @@ describe('абсолютный шаг веса для лёгких нагруз�
     expect(w2).toBeGreaterThanOrEqual(w1 + 0.5);
     expect(w2).toBeLessThanOrEqual(10);
   });
+  it('все сеты одного упражнения имеют одинаковый вес (нет лесенки вниз)', () => {
+    const plan = make({ workMax: { wrist_flexors: 10 } });
+    for (const wk of plan.weeks as any[]) {
+      for (const sess of wk.sessions as any[]) {
+        for (const ex of sess.exercises as any[]) {
+          if (ex.muscle !== 'wrist_flexors') continue;
+          const ws = (ex.workSets || []).map((x: any) => Number(x.weight) || 0).filter((x: number) => x > 0);
+          if (ws.length > 1) expect(new Set(ws).size, `${wk.week} ${ex.name}`).toBe(1);
+        }
+      }
+    }
+  });
+  it('shoulder_stab в плане high-rep 12–20 и RIR≥2 (guard не ругается)', () => {
+    const plan: any = make({});
+    const exs = allEx(plan).filter((e: any) => e.muscle === 'shoulder_stab');
+    expect(exs.length).toBeGreaterThan(0);
+    for (const e of exs) {
+      expect(e.repsRange[1], e.name).toBeGreaterThanOrEqual(12);
+      expect(e.rir, e.name).toBeGreaterThanOrEqual(2);
+    }
+  });
+  it('тяжёлые tendon-сеты не переписываются в 15 повторов с прежним весом', () => {
+    const plan: any = make({ workMax: { wrist_flexors: 40 } });
+    const heavyTendon = allEx(plan).filter(
+      (e: any) => e.character === 'тяж' && e.muscle === 'wrist_flexors' && Number(e.sets) <= 4,
+    );
+    expect(heavyTendon.length).toBeGreaterThan(0);
+    for (const e of heavyTendon) expect(e.repsRange[1], `${e.name}`).toBeLessThan(15);
+  });
 });
 
 describe('тестовая неделя (P1-7)', () => {
@@ -435,6 +465,22 @@ describe('tendon-бюджет как модель (P1-10)', () => {
     );
     expect(b.conditioningSets).toBe(2);
   });
+  it('tendon-пасс не переписывает изометрию в 15 повторов', () => {
+    const plan: any = make();
+    const iso = allEx(plan).filter(
+      (e: any) =>
+        e.muscle === 'wrist_flexors' &&
+        (e.isStatic === true || (e.workSets || []).some((ws: any) => ws.technique === 'isometric')),
+    );
+    expect(iso.length).toBeGreaterThan(0);
+    for (const e of iso) {
+      expect(e.repsRange, e.name).toEqual([1, 1]);
+      for (const ws of e.workSets || []) {
+        expect(Number(ws.reps), e.name).toBe(1);
+        expect(ws.technique, e.name).toBe('isometric');
+      }
+    }
+  });
 });
 
 describe('cup-холд в бенчмарках (данные, а не мёртвый ключ)', () => {
@@ -532,6 +578,10 @@ describe('fallback-обрезка переполненной сессии (ау�
 });
 
 describe('recoveryMult доходит до финализатора (аудит 2026-12)', () => {
+  it('без входов восстановления — нейтраль 1.0, а не +10% MRV', () => {
+    expect(computeArmRecoveryMult({})).toBe(1);
+    expect(computeArmRecoveryMult({ sleepHours: 5, stressLevel: 9 })).toBeLessThan(1);
+  });
   it('билдер пишет recoveryMult, финализатор держит те же лимиты сессии', () => {
     const built: any = buildArmPlan({ ...BASE, weeks: 4 } as any);
     expect(typeof built.recoveryMult).toBe('number');

@@ -191,11 +191,13 @@ export function pedHonestyNote(pedDoses: Record<string, number> | undefined): st
 /** Честная пометка веса: workMax пуст для мышцы → вес-ориентир, прогрессия по нему не ведётся. */
 export function weightHonestyMark(muscle: string, workMax: Record<string, number>): boolean {
   const low = muscle.toLowerCase();
-  if (workMax[low] != null) return false;
-  if (workMax['wrist'] != null && low.includes('wrist')) return false;
-  if (workMax['grip'] != null && low.includes('grip')) return false;
-  if (workMax['pron'] != null && low.includes('pron')) return false;
-  if (workMax['sup'] != null && low.includes('sup')) return false;
+  const has = (k: string): boolean => Number(workMax[k]) > 0;
+  if (has(low)) return false;
+  if (low === 'biceps_long' && has('biceps_short')) return false;
+  if (has('wrist') && low.includes('wrist')) return false;
+  if (has('grip') && low.includes('grip')) return false;
+  if (has('pron') && low.includes('pron')) return false;
+  if (has('sup') && low.includes('sup')) return false;
   return true;
 }
 

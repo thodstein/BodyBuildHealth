@@ -38,8 +38,10 @@ export interface AnnualBlockRef {
   weeks: number;
   /** id соревнования (если блок привязан к старту). */
   competitionId?: string;
-  /** Дата соревнования, если она привязана к блоку. */
+  /** Дата соревнования / старта ARM-блока (losing-gate/авто-пик). */
   competitionDate?: string;
+  /** ARM: старт блока ISO (якорь weeksToStart/тейпера). */
+  planStartWeek?: string;
   /** id СРЦ-цикла (для PL-блоков ПЛ-макроцикла). */
   cycleId?: string;
   /** Человекочитаемое описание блока. */
@@ -115,14 +117,20 @@ export interface AnnualBlockConfig {
   /** ARM: дисциплина блока — иначе годовая сборка без конструктора всегда
    *  собирала армрестлинг даже для армлифтера (аудит 2026-12). */
   discipline?: 'armwrestling' | 'armlifting' | 'hybrid';
-  /** ARM PRO-5: внутрицикловой %/нед (распил correctionPct; пусто — legacy). */
+  /** ARM: внутрицикловой %/нед (распил correctionPct; пусто — legacy). */
   cyclePctPerWeek?: number;
+  /** ARM safety: ось/разминка/боль локтя/кап hook/тестовая неделя/частота —
+   *  без них годовой блок терял гейты конструктора (аудит 2026-12). */
+  axisCheck?: Record<string, boolean | undefined>;
+  warmupDone?: boolean;
+  elbowPain?: number;
+  hookCapSets?: number;
+  testWeekEvery?: number;
+  coveragePriority?: boolean;
   /** ARM PRO-5: кросс-мезо ставка %/мезоцикл (пусто — legacy/дефолт). */
   mesoRatePct?: number;
   /** ARM PRO-5: RIR по карте StrengthLog. */
   rpeParity?: boolean;
-  /** ARM PRO-5: недельный кап hook-объёма (пусто — кап 12 только для hook). */
-  hookCapSets?: number;
   /** Заметки пользователя к блоку. */
   notes?: string;
   /** ARM: рабочие максимумы (или перенос из предыдущего блока). */

@@ -42,4 +42,13 @@ describe('arm TOP T8 календарь', () => {
     expect(short.totalWeeks).toBe(11);
     expect(short.stages[0].name).not.toBe('База');
   });
+  it('короткий горизонт сжимает хвост до total (12/4), а не раздувает', () => {
+    const waf12 = superSeriesYear('waf_worlds', 12);
+    expect(waf12.totalWeeks).toBe(12);
+    expect(waf12.stages.reduce((a, s) => a + s.weeks, 0)).toBe(12);
+    expect(waf12.stages.every((s) => s.weeks >= 1)).toBe(true);
+    const ss4 = superSeriesYear('super_series', 4);
+    expect(ss4.totalWeeks).toBe(4);
+    expect(ss4.stages.every((s) => s.weeks >= 1)).toBe(true);
+  });
 });

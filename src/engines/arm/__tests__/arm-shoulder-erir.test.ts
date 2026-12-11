@@ -1,5 +1,6 @@
 /**
- * arm-shoulder-erir.test.ts — баланс ротаторов плеча ER:IR (Pascoa 2026, PMC12904635).
+ * arm-shoulder-erir.test.ts — баланс ротаторов плеча ER:IR
+ * (Gonzaga/Pascoa 2026, PMID 41696553, PMC12904635).
  * Каждый тест = одно поведение движка; нормативы подписаны источниками.
  */
 import { describe, it, expect } from 'vitest';
@@ -29,27 +30,27 @@ describe('ER:IR — расчёт и зоны', () => {
     expect(erIrRatio(NaN, 50)).toBeNull();
   });
 
-  it('норма здоровых (0.71–0.86) → ok', () => {
+  it('норма (≥0.66) → ok', () => {
     expect(erIrRatio(40, 50)).toBe(0.8);
     const v = erIrVerdict({ erKg: 40, irKg: 50 });
     expect(v.zone).toBe('ok');
     expect(v.warn).toBe(false);
   });
 
-  it('0.64–0.75 → watch: ниже нормы здоровых, добавить ER', () => {
-    const v = erIrVerdict({ erKg: 34, irKg: 50 }); // 0.68
-    expect(v.ratio).toBe(0.68);
+  it('0.64–<0.66 → watch: ниже нормы мощности, добавить ER', () => {
+    const v = erIrVerdict({ erKg: 32.5, irKg: 50 }); // 0.65
+    expect(v.ratio).toBe(0.65);
     expect(v.zone).toBe('watch');
     expect(v.warn).toBe(true);
     expect(v.fix).toContain('Внешняя ротация');
   });
 
-  it('<0.64 → risk: перекос как у армрестлеров в Pascoa-2026 (0.57)', () => {
+  it('<0.64 → risk: перекос как у армрестлеров (0.57–0.58, Gonzaga/Pascoa 2026)', () => {
     const v = erIrVerdict({ erKg: 28.5, irKg: 50 }); // 0.57
     expect(v.ratio).toBe(0.57);
     expect(v.zone).toBe('risk');
     expect(v.warn).toBe(true);
-    expect(v.line).toContain('Pascoa');
+    expect(v.line).toContain('PMID 41696553');
   });
 
   it('>1.15 → watch «проверьте замер» (ER не может быть >> IR)', () => {
@@ -58,13 +59,13 @@ describe('ER:IR — расчёт и зоны', () => {
     expect(v.line).toContain('проверьте замер');
   });
 
-  it('границы: <0.64 risk / 0.64–0.75 watch / ≥0.75 ok — без «мёртвых» зон', () => {
-    expect(erIrVerdict({ erKg: 31.5, irKg: 50 }).zone).toBe('risk'); // 0.63 — строго ниже нормы атлетов
-    expect(erIrVerdict({ erKg: 32, irKg: 50 }).zone).toBe('watch'); // 0.64 — ровно на границе норматива
+  it('границы: <0.64 risk / 0.64–<0.66 watch / ≥0.66 ok — без «мёртвых» зон', () => {
+    expect(erIrVerdict({ erKg: 31.5, irKg: 50 }).zone).toBe('risk'); // 0.63 — строго ниже нормы силы
+    expect(erIrVerdict({ erKg: 32, irKg: 50 }).zone).toBe('watch'); // 0.64 — ровно на границе нормы силы
     expect(erIrVerdict({ erKg: 32.5, irKg: 50 }).zone).toBe('watch'); // 0.65
-    expect(erIrVerdict({ erKg: 37.5, irKg: 50 }).zone).toBe('ok'); // 0.75 — граница нормы здоровых
+    expect(erIrVerdict({ erKg: 33, irKg: 50 }).zone).toBe('ok'); // 0.66 — граница нормы мощности
     expect(ERIR_ATHELETE_MIN).toBe(0.64);
-    expect(ERIR_RATIO_MIN).toBe(0.75);
+    expect(ERIR_RATIO_MIN).toBe(0.66);
     expect(ERIR_RATIO_HIGH).toBe(1.15);
   });
 });
@@ -89,8 +90,8 @@ describe('ER:IR — проводка в диагностику плеча', () =
     expect(r.info.some((i) => i.includes('2–3×5–15'))).toBe(true);
   });
 
-  it('watch-замер → warn finding', () => {
-    const r = buildArmDiagnosticsReport({ ...BASE, erIr: { erKg: 34, irKg: 50 } });
+  it('watch-замер (0.65) → warn finding', () => {
+    const r = buildArmDiagnosticsReport({ ...BASE, erIr: { erKg: 32.5, irKg: 50 } });
     const f = r.findings.find((x) => x.text.includes('ER:IR'));
     expect(f!.level).toBe('warn');
   });

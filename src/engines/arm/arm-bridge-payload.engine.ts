@@ -61,7 +61,7 @@ export interface ArmBridgeInput {
   tendonOverload?: boolean;
   waveWeek?: number | null;
   /** 26.10.2026 (§8 п.1): перекос ротаторов плеча ER:IR (risk) — конструктор
-   *  поднимает приоритет shoulder_stab (баланс ротаторов, Pascoa 2026). */
+   *  поднимает приоритет shoulder_stab (баланс ротаторов, Gonzaga/Pascoa 2026, PMID 41696553). */
   shoulderRisk?: boolean;
 }
 

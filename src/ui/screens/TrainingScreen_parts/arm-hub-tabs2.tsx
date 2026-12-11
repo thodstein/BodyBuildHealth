@@ -116,7 +116,7 @@ export function HubPressureTab({ H }: { H: any }) {
         {state.weakPoints.filter((wp: string)=>['side_mid','side_pin','back_start','back_drag'].includes(wp)).length>0 && (
           <div className="ad-muted">
             Выбрано давления: {state.weakPoints.filter((wp: string)=>['side_mid','side_pin','back_start','back_drag'].includes(wp)).join(', ')}
-            <span> ⚠ Side — прогрессия ≤10%/нед, RIR≥2, ≤3 сета первые 4н</span>
+            <span> ⚠ Side — прогрессия ≤10%/нед, RIR≥2, ≤3 сета/упр первые 4н</span>
             {state.weakPoints.filter((wp: string)=>['side_mid','side_pin','back_start','back_drag'].includes(wp)).map((wp: string)=>{
               const bio = ARM_BIOMECH[wp as keyof typeof ARM_BIOMECH];
               return <div key={wp}>{bio.label}: {bio.angleRangeDeg[0]}-{bio.angleRangeDeg[1]}° {bio.keyJoint} · угол н/п — контроль по технике{wp === 'side_pin' ? ' · дожимание оценивается вручную (по ощущению силы и времени удержания)' : ''}
@@ -128,7 +128,7 @@ export function HubPressureTab({ H }: { H: any }) {
       </AdSec>
       <AdGrid cols="2">
       <AdSec title="Humerus (side)">
-        <div className="ad-muted">{mockGuard.mock ? 'макет (реального плана нет): ' : ''}{mockGuard.humerus.length? mockGuard.humerus.join(' · ') : '✓ Нет риска: side ≤3, RIR≥2, прогрессия ≤10%/нед'}</div>
+        <div className="ad-muted">{mockGuard.mock ? 'макет (реального плана нет): ' : ''}{mockGuard.humerus.length? mockGuard.humerus.join(' · ') : '✓ Нет риска: side ≤3 сета/упр, RIR≥2, прогрессия ≤10%/нед'}</div>
         <div className="ad-muted" data-arm="wrist-balance">Баланс кисти: {wristBalance}</div>
         <div className="ad-muted">Гвард плана: side &gt;6 первые 4 нед / &gt;9 / +10%/нед — детали во вкладке P0</div>
       </AdSec>

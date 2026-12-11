@@ -135,14 +135,16 @@ describe('summarizeArmPoseFrames', () => {
     }
   });
 
-  it('hasArmPoseSummaryCore: только кисть не делает видео «измеренным»', () => {
+  it('hasArmPoseSummaryCore: один кадр/только кисть — не «измерено»', () => {
     const wristOnly: ArmPoseSummary = JSON.parse(JSON.stringify(summarizeArmPoseFrames([])));
     wristOnly.frames = 3;
     wristOnly.n = 3;
     wristOnly.left.wrist = { min: 150, max: 170, median: 160, n: 3 };
     expect(hasArmPoseSummaryCore(wristOnly)).toBe(false);
     expect(hasArmPoseSummaryCore(null)).toBe(false);
-    const withElbow = summarizeArmPoseFrames([landmarks()]);
-    expect(hasArmPoseSummaryCore(withElbow)).toBe(true);
+    const oneFrame = summarizeArmPoseFrames([landmarks()]);
+    expect(hasArmPoseSummaryCore(oneFrame)).toBe(false);
+    const threeFrames = summarizeArmPoseFrames([landmarks(), landmarks(), landmarks()]);
+    expect(hasArmPoseSummaryCore(threeFrames)).toBe(true);
   });
 });

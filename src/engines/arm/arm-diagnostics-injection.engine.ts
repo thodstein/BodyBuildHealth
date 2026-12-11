@@ -14,9 +14,10 @@ import type { ArmWeakCause } from './arm-weak-cause.engine';
 import { getArmLandmarks, tendonWeeklyLimit } from './arm-volume-landmarks.engine';
 import { getArmExercises } from '../../core/exercise-catalog-arm';
 import { isArmTendonMuscle } from './arm-tendon-sets.engine';
-import { aggregateArmVolume, armWeeklyVolumeFor, sessionLimitsForArm } from './arm-volume.engine';
+import { aggregateArmVolume, armWeeklyVolumeFor, sessionLimitsForArm, perExerciseCap } from './arm-volume.engine';
 import { armTendonBudgetFor } from './arm-tendon-budget.engine';
 import { rebalanceArmIndirectOverflow } from './arm-indirect-rebalance.engine';
+import { armInjuryVolumeFactor, armInjuryWeightFactor, mobilityBlockReason } from './arm-injury-guard.engine';
 
 export interface ArmInjectionOpts {
   dayMap?: Record<string, string>; // weakPoint → sessionTag
@@ -122,6 +123,8 @@ export interface ArmInjectionResult {
   skippedBudget: number;
   skippedDup: number;
   skippedHumerus: number;
+  /** Пропущено из-за травмы/ограничения мобильности (аудит 2026-12). */
+  skippedInjury?: number;
   notes: string[];
 }
 
@@ -205,14 +208,15 @@ export function injectArmCorrections(
   opts: ArmInjectionOpts = {},
 ): ArmInjectionResult {
   if (!weakPoints || weakPoints.length === 0)
-    return { plan, injected: 0, skippedBudget: 0, skippedDup: 0, skippedHumerus: 0, notes: [] };
+    return { plan, injected: 0, skippedBudget: 0, skippedDup: 0, skippedHumerus: 0, skippedInjury: 0, notes: [] };
   const copy: ArmPlan = JSON.parse(JSON.stringify(plan));
   const level = opts.level || (plan as any).level || 'intermediate';
   const budget = opts.budget ?? computeBudgetArm(plan as any, level);
   let injected = 0,
     skippedBudget = 0,
     skippedDup = 0,
-    skippedHumerus = 0;
+    skippedHumerus = 0,
+    skippedInjury = 0;
   const notes: string[] = [];
   const injectedWeeks = new Set<number>();
   const uniq = [...new Set(weakPoints)].slice(0, 3) as ArmWeakPoint[];
@@ -221,7 +225,8 @@ export function injectArmCorrections(
     Array.isArray(opts.weekIdxs) && opts.weekIdxs.length
       ? opts.weekIdxs.filter((i) => i >= 0 && i < allIdx.length)
       : [0];
-  if (weekIdxs.length === 0) return { plan: copy, injected, skippedBudget, skippedDup, skippedHumerus, notes };
+  if (weekIdxs.length === 0)
+    return { plan: copy, injected, skippedBudget, skippedDup, skippedHumerus, skippedInjury, notes };
 
   for (const wi of weekIdxs) {
     const week = copy.weeks[wi];
@@ -322,14 +327,46 @@ export function injectArmCorrections(
         (a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + (e.sets || 0), 0),
         0,
       );
-      const addSets = wantSets;
+      // Инъекция не должна возвращать упражнение, закрытое травмой или
+      // ограничением мобильности (аудит 2026-12; раньше фильтр жил только в builder).
+      const injSnap = (copy as any).inputSnapshot || {};
+      const targetMuscle = String(catalogEx.muscle || bio.weakMuscles?.[0] || '');
+      const injuryFactor = armInjuryVolumeFactor(injSnap.injuries, targetMuscle);
+      if (injuryFactor <= 0) {
+        skippedInjury++;
+        notes.push(`⊘ ${wp} → ${exId}: мышца закрыта травмой (${targetMuscle})`);
+        continue;
+      }
+      const mobility = mobilityBlockReason(
+        {
+          muscle: targetMuscle,
+          substitutionGroup: catalogEx.substitutionGroup,
+          movementPattern: catalogEx.movementPattern,
+          name: catalogEx.name,
+        },
+        injSnap.mobilityRestrictions,
+      );
+      if (mobility) {
+        skippedInjury++;
+        notes.push(`⊘ ${wp} → ${exId}: ограничение мобильности ${mobility}`);
+        continue;
+      }
+      let addSets = wantSets;
+      // Частичная травма (volumePct/weightPct) должна резать и инъекцию, а не
+      // только базовый план: иначе коррекция возвращала полный объём/вес
+      // (review 2026-12).
+      if (injuryFactor < 1) {
+        addSets = Math.max(1, Math.round(addSets * injuryFactor));
+        if (addSets < wantSets) notes.push(`⚠ ${wp} → ${exId}: объём ×${injuryFactor} (травма) ${wantSets}→${addSets}`);
+      }
       if (weeklySets + addSets > budget) {
         skippedBudget++;
         notes.push(`⊘ ${wp} → ${exId} превысит Budget ${budget} (нед ${wi + 1}: сейчас ${weeklySets}+${addSets})`);
         continue;
       }
-      // humerus guard: side первые 4 нед ≤3, если уже 6 — skip
-      if (['side_mid', 'side_pin'].includes(wp) && week.week <= 4) {
+      // humerus guard: side первые 4 нед ≤3/упр и ≤6/нед; добавка режется до
+      // остатка, а не проверяется «до» (аудит 2026-12: 5+6 давало 11/нед).
+      if (['side_mid', 'side_pin'].includes(wp)) {
         const sideSets = week.sessions.reduce(
           (a: number, s: any) =>
             a +
@@ -338,11 +375,15 @@ export function injectArmCorrections(
               .reduce((aa: number, e: any) => aa + (e.sets || 0), 0),
           0,
         );
-        if (sideSets >= 6) {
+        const weeklyRoom = week.week <= 4 ? Math.max(0, 6 - sideSets) : addSets;
+        const capped = Math.min(addSets, perExerciseCap('side_pressure', level), weeklyRoom);
+        if (capped < 1) {
           skippedHumerus++;
-          notes.push(`⊘ ${wp} → ${exId} humerus cap (нед ${wi + 1}: side ${sideSets}≥6 первые 4н)`);
+          notes.push(`⊘ ${wp} → ${exId} humerus cap (нед ${wi + 1}: side ${sideSets}, места нет)`);
           continue;
         }
+        if (capped < addSets) notes.push(`⚠ ${wp} → ${exId}: side-добавка урезана ${addSets}→${capped} (кап/остаток)`);
+        addSets = capped;
       }
       // tendon budget: лимит только на КОНДИЦИОНИРОВАНИЕ (холды/изометрия).
       // Спортивные сеты (стол/пронация/кисть) в лимит не входят — модель §5 п.10.
@@ -382,7 +423,22 @@ export function injectArmCorrections(
         targetSession = alt;
       }
       const workMax = opts.workMax ?? (copy as any).workMax ?? (copy as any).inputSnapshot?.workMax ?? {};
-      const weight = weightForExercise(exId, workMax, dose.intensityPct, wp);
+      const loadMode =
+        catalogEx.equipment === 'bodyweight'
+          ? 'bodyweight'
+          : catalogEx.equipment === 'band'
+            ? 'band'
+            : Number(dose.holdSeconds ?? corr.holdSeconds) > 0 || /iso|hold/i.test(String(exId))
+              ? 'isometric'
+              : 'tool';
+      // Резина/свой вес не измеряются килограммами: вес 0 (инвариант
+      // builder/MEV-floor; иначе CSV печатал «band 54 кг», review 2026-12).
+      // Изометрия с внешним отягощением (cup-холд) кг сохраняет.
+      const injuryWeightFactor = armInjuryWeightFactor(injSnap.injuries, targetMuscle);
+      const weight =
+        loadMode === 'band' || loadMode === 'bodyweight'
+          ? 0
+          : Math.round(weightForExercise(exId, workMax, dose.intensityPct, wp) * injuryWeightFactor * 2) / 2;
       const repsAvg = Math.round((dose.reps[0] + dose.reps[1]) / 2);
       const finalSession = targetSession;
       if (finalSession.exercises.length >= 8) {
@@ -434,14 +490,7 @@ export function injectArmCorrections(
         substitutionGroup: corr.substitutionGroup,
         exerciseId: exId,
         equipment: catalogEx.equipment,
-        loadMode:
-          catalogEx.equipment === 'bodyweight'
-            ? 'bodyweight'
-            : catalogEx.equipment === 'band'
-              ? 'band'
-              : Number(dose.holdSeconds ?? corr.holdSeconds) > 0 || /iso|hold/i.test(String(exId))
-                ? 'isometric'
-                : 'tool',
+        loadMode,
         provenance: 'diagnostic',
         provenanceSource: `arm-diagnostics:${exId}`,
         comment: `${bio.label} → ${corr.exercises.slice(0, 2).join('/')} @${Math.round(dose.intensityPct * 100)}%${dose.adjusted ? ` · доза: ${dose.note}` : ''}${(() => {
@@ -531,7 +580,7 @@ export function injectArmCorrections(
       }
     }
   }
-  return { plan: copy, injected, skippedBudget, skippedDup, skippedHumerus, notes };
+  return { plan: copy, injected, skippedBudget, skippedDup, skippedHumerus, skippedInjury, notes };
 }
 
 export function computeBudgetArmFallback(level: string): number {

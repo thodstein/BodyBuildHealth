@@ -204,6 +204,19 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(explicitWm.wrist_flexors).toBe(50);
   });
 
+  it('rebuild all: downstream получает workMax из свежего upstream, не из старого synced', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 12 });
+    const plan = annualPlanFromMacro(macro);
+    plan.blocks[0].config = { ...plan.blocks[0].config, workMax: { wrist_flexors: 100 } } as any;
+    plan.blocks[1].config = { ...plan.blocks[1].config, workMaxAuto: true } as any;
+    const out = buildAnnualPlan(plan, macro, { rebuild: 'all', level: 'intermediate' });
+    expect(out.failed).toBe(0);
+    const arms = out.plan.blocks.filter((b) => b.ref.kind === 'ARM' && b.result?.armPlan);
+    expect(arms.length).toBeGreaterThanOrEqual(2);
+    const wm2 = ((arms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(wm2.wrist_flexors).toBeGreaterThan(0);
+  });
+
   it('сборка → sync не помечает ARM-блок stale', () => {
     const macro = buildArmMacrocycle({ totalWeeks: 12 });
     const plan = annualPlanFromMacro(macro);

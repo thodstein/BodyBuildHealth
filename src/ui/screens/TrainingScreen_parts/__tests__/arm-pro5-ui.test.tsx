@@ -94,7 +94,7 @@ describe('Arm PRO-5 UI (controls + blocked)', () => {
     expect(container.querySelector("[data-arm='rationale']")?.textContent).toContain('StrengthLog');
   });
 
-  it('ось high: blocked виден в гейтах качества', () => {
+  it('ось high: безопасный план — warning в гейтах, не blocked', () => {
     const { container } = render(<ArmAutoConstructor />);
     goSplit(container);
     fireEvent.click(screen.getByRole('switch', { name: 'Ось humerus-2026' }));
@@ -103,9 +103,11 @@ describe('Arm PRO-5 UI (controls + blocked)', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Кисть разогнута назад' }));
     fireEvent.click(screen.getByText('⚡ Собрать план'));
     fireEvent.click(screen.getByRole('button', { name: /Веса и качество/ }));
-    const blocked = container.querySelector('[data-arm="gates-blocked"]');
-    expect(blocked).not.toBeNull();
-    expect(blocked!.textContent).toContain('Ось high');
+    expect(container.querySelector('[data-arm="gates-blocked"]')).toBeNull();
+    const stored = JSON.parse(localStorage.getItem('he_arm_last_plan') || '{}');
+    const plan = stored.plan || stored;
+    expect((plan.validation?.blocked || []).some((b: string) => b.includes('Ось high'))).toBe(false);
+    expect((plan.validation?.warnings || []).some((w: string) => w.includes('Ось high'))).toBe(true);
   });
 
   it('hook-кап: значение сквозит в гейты', () => {

@@ -123,6 +123,8 @@ describe('arm-pro5 core (P6)', () => {
     expect(weightHonestyMark('wrist_flexors', {})).toBe(true);
     expect(weightHonestyMark('wrist_flexors', { wrist_flexors: 40 })).toBe(false);
     expect(weightHonestyMark('wrist_flexors', { wrist: 30 })).toBe(false);
+    expect(weightHonestyMark('wrist_flexors', { wrist_flexors: 0, wrist: 30 })).toBe(false);
+    expect(weightHonestyMark('biceps_long', { biceps_short: 20 })).toBe(false);
   });
   it('foreignPoolWarnings: чужая группа ловится', () => {
     const bad: any = [
@@ -408,10 +410,54 @@ describe('arm-pro5 builder wiring', () => {
           if (e.muscle === 'side_pressure') expect(e.character).not.toBe('тяж');
         }
   });
+  it('losing-gate: защита + старт ≤2 нед демотит stress во всех неделях', () => {
+    const withGate: any = buildArmPlan({
+      ...BASE,
+      weeks: 8,
+      planStartWeek: '2026-12-01',
+      competitionDateIso: '2026-12-15',
+      axisCheck: { fightingFromDefense: true },
+    } as any);
+    const withoutGate: any = buildArmPlan({ ...BASE, weeks: 8 });
+    expect(withoutGate.weeks.some((w: any) => w.tableKind === 'stress')).toBe(true);
+    expect(withGate.weeks.some((w: any) => w.tableKind === 'stress')).toBe(false);
+  });
   it('без axisCheck — тихо (байт-в-байт)', () => {
     const p: any = buildArmPlan({ ...BASE });
     expect(p.rationale.some((r: string) => r.includes('ось high'))).toBe(false);
     expect(p.safetyWarnings.some((w: string) => w.startsWith('⛔'))).toBe(false);
+  });
+  it('ось high: безопасный план (side в технике) не блокирует экспорт', () => {
+    const p: any = buildArmPlan({
+      ...BASE,
+      axisCheck: { trunkRotatedTowardAttack: true, wristBehindShoulder: true, wristExtendedDorsally: true },
+    });
+    const v = validateArmPlan(p);
+    expect(v.blocked.some((b: string) => b.includes('Ось high'))).toBe(false);
+    expect(v.warnings.some((w: string) => w.includes('Ось high'))).toBe(true);
+  });
+  it('ось high + ручной тяжёлый side → blocked остаётся', () => {
+    const p: any = buildArmPlan({
+      ...BASE,
+      axisCheck: { trunkRotatedTowardAttack: true, wristBehindShoulder: true, wristExtendedDorsally: true },
+    });
+    const sess = p.weeks[0].sessions[0];
+    sess.exercises.push({
+      muscle: 'side_pressure',
+      name: 'Ручной side',
+      role: 'primary',
+      character: 'тяж',
+      sets: 3,
+      repsRange: [3, 6],
+      rir: 1,
+      workSets: [
+        { reps: 3, rir: 1, weight: 20 },
+        { reps: 3, rir: 1, weight: 20 },
+        { reps: 3, rir: 1, weight: 20 },
+      ],
+    });
+    const v = validateArmPlan(p);
+    expect(v.blocked.some((b: string) => b.includes('Ось high'))).toBe(true);
   });
   it('PED unknown id — честная строка, поведение то же', () => {
     const p: any = buildArmPlan({ ...BASE, pedDoses: { mystery_xyz: 100 }, courseIntensity: 'moderate' });
@@ -523,14 +569,14 @@ describe('arm-pro5 builder wiring', () => {
     const explicit: any = buildArmPlan({ ...BASE, technique: 'balanced', weeks: 4, hookCapSets: 4 });
     expect(explicit.safetyWarnings.some((w: string) => w.includes('hook-объём'))).toBe(true);
   });
-  it('валидатор: blocked при оси high, valid как было', () => {
+  it('валидатор: ось high безопасный план → warning, не blocked', () => {
     const p: any = buildArmPlan({
       ...BASE,
       axisCheck: { trunkRotatedTowardAttack: true, wristBehindShoulder: true, wristExtendedDorsally: true },
     });
     const v = validateArmPlan(p);
-    expect(v.blocked && v.blocked.length).toBeGreaterThan(0);
-    expect(v.blocked!.some((b) => b.includes('Ось high'))).toBe(true);
+    expect(v.blocked?.some((b) => b.includes('Ось high'))).toBe(false);
+    expect(v.warnings.some((w) => w.includes('Ось high'))).toBe(true);
     const plain: any = buildArmPlan({ ...BASE });
     expect(validateArmPlan(plain).blocked).toEqual([]);
   });

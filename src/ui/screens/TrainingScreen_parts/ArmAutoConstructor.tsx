@@ -795,6 +795,10 @@ export function applyArmEdits(
           if (ed.swapId) {
             const cat = (ARM_EXERCISES as any[]).find((e) => e.id === ed.swapId);
             if (cat) {
+              const catMode =
+                cat.equipment === 'bodyweight' ? 'bodyweight' : cat.equipment === 'band' ? 'band' : 'tool';
+              const isIso = /iso|hold/i.test(String(cat.id)) || Number((out as any).holdSeconds) > 0;
+              const loadMode = isIso ? 'isometric' : catMode;
               out = {
                 ...out,
                 name: cat.name,
@@ -802,14 +806,24 @@ export function applyArmEdits(
                 equipment: cat.equipment,
                 movementPattern: cat.movementPattern,
                 substitutionGroup: cat.substitutionGroup,
-                loadMode: cat.equipment === 'bodyweight' ? 'bodyweight' : cat.equipment === 'band' ? 'band' : 'tool',
+                loadMode,
                 comment: `🔄 Замена: ${cat.name}. ${cat.technique || ''}`.trim(),
               };
-              const base = weightBase?.[out.muscle];
-              if (base && base > 0) {
-                const w = round2(base * (CHAR_WEIGHT_PCT[out.character] ?? 0.68));
-                out.workSets = (out.workSets || []).map((ws: any) => ({ ...ws, weight: w }));
+              if (isIso) {
+                out.isStatic = true;
+                out.repsRange = [1, 1];
+                out.holdSeconds = Number(out.holdSeconds) > 0 ? out.holdSeconds : 10;
               }
+              const base = weightBase?.[out.muscle];
+              // Кг только для внешнего отягощения: резина/свой вес/изометрия — 0
+              // (инвариант builder; иначе замена давала «band 54 кг», review 2026-12).
+              const w =
+                loadMode !== 'tool' || !base || base <= 0 ? 0 : round2(base * (CHAR_WEIGHT_PCT[out.character] ?? 0.68));
+              out.workSets = (out.workSets || []).map((ws: any) => ({
+                ...ws,
+                weight: w,
+                ...(isIso ? { reps: 1, technique: 'isometric', holdSeconds: out.holdSeconds } : {}),
+              }));
             }
           }
           if (ed.sets != null && ed.sets >= 0) out.sets = Math.round(ed.sets);
@@ -5577,8 +5591,8 @@ export function ArmAutoConstructor() {
               <div className="ad-muted">✏️ Правки: {editsCount} упр. — гейты и отчёт по базовому плану.</div>
             )}
             <AdBanner tone="warn">
-              <b>4 гейта:</b> humerus (side ≤3, ≤10%/нед, RIR≥2) · UCL (hook n00b) · shoulder (≥4, 12-20, RIR≥2) ·
-              tendon (12/16/18/22) — все в валидации.
+              <b>4 гейта:</b> humerus (side ≤3 сета/упр, ≤10%/нед, RIR≥2) · UCL (hook n00b) · shoulder (≥4, 12-20,
+              RIR≥2) · tendon (12/16/18/22) — все в валидации.
             </AdBanner>
             <AdCta>
               <AdBtn variant="primary" block hero onClick={() => setStep('export')}>
@@ -5613,7 +5627,8 @@ export function ArmAutoConstructor() {
               </div>
               {Object.keys(armWorkMaxDisplay).filter((k) => k !== 'default').length === 0 && (
                 <div className="ad-muted">
-                  Максимумы не заданы — введи их в «Параметры» или вес тела в профиле, иначе веса подберутся от базы.
+                  Максимумы не заданы — введи их в «Параметры»; без них вес по RIR (0 кг), масса тела максимумом не
+                  считается.
                 </div>
               )}
               <div className="ad-muted">
@@ -6110,9 +6125,12 @@ export function ArmAutoConstructor() {
                             style={{ minWidth: 48, minHeight: 48 }}
                             onClick={() => {
                               const next = armVariants.filter((x) => x.id !== v.id);
-                              setArmVariants(next);
-                              saveArmVariants(next);
-                              flash('🗑 Вариант удалён');
+                              if (saveArmVariants(next)) {
+                                setArmVariants(next);
+                                flash('🗑 Вариант удалён');
+                              } else {
+                                flash('⚠ Не удалён: хранилище недоступно/переполнено');
+                              }
                             }}
                           >
                             ✕
@@ -6209,6 +6227,7 @@ export function ArmAutoConstructor() {
                     <input
                       type="file"
                       accept="application/json,.json"
+                      style={{ minHeight: 48 }}
                       // P1-6: импорт валидного варианта — путь спасения из blocked-плана.
                       aria-label="Импорт варианта JSON"
                       onChange={(e) => {
@@ -6247,9 +6266,12 @@ export function ArmAutoConstructor() {
                                 plan,
                               };
                               const next = [v, ...armVariants].slice(0, 10);
-                              setArmVariants(next);
-                              saveArmVariants(next);
-                              flash(`📥 Импортирован: ${v.name}`);
+                              if (saveArmVariants(next)) {
+                                setArmVariants(next);
+                                flash(`📥 Импортирован: ${v.name}`);
+                              } else {
+                                flash('⚠ Не импортирован: хранилище недоступно/переполнено');
+                              }
                             } catch {
                               flash('⚠ Битый JSON-файл');
                             }
@@ -6460,6 +6482,24 @@ export function ArmAutoConstructor() {
                       sleepHours: profileSnapshot.sleepHours,
                       stressLevel: profileSnapshot.stressLevel,
                       ageYears: profileSnapshot.ageYears,
+                      planStartWeek: planStartDate || undefined,
+                      competitionDate: proDate || undefined,
+                      axisCheck: cycAxisOn
+                        ? {
+                            ...(axTrunk ? { trunkRotatedTowardAttack: true } : {}),
+                            ...(axMisalign ? { wristElbowShoulderAligned: false } : {}),
+                            ...(axBehind ? { wristBehindShoulder: true } : {}),
+                            ...(axDorsal ? { wristExtendedDorsally: true } : {}),
+                            ...(axCold ? { coldNoWarmup: true } : {}),
+                            ...(axDefense ? { fightingFromDefense: true } : {}),
+                            ...(axSideMax ? { sideMaxAttempt: true } : {}),
+                          }
+                        : undefined,
+                      warmupDone: cycAxisOn && axCold && axWarm ? true : undefined,
+                      elbowPain: parseFloat(proElbow) || undefined,
+                      hookCapSets: parseFloat(cycHookCap) > 0 ? parseFloat(cycHookCap) : undefined,
+                      testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
+                      coveragePriority: covPrio || undefined,
                       taperEnabled: b.priority !== 'C',
                       competitionPriority: b.priority,
                       cycleId: yearSuggest ? b.suggestedCycleId : undefined,
@@ -6522,6 +6562,22 @@ export function ArmAutoConstructor() {
                         sleepHours: profileSnapshot.sleepHours,
                         stressLevel: profileSnapshot.stressLevel,
                         ageYears: profileSnapshot.ageYears,
+                        axisCheck: cycAxisOn
+                          ? {
+                              ...(axTrunk ? { trunkRotatedTowardAttack: true } : {}),
+                              ...(axMisalign ? { wristElbowShoulderAligned: false } : {}),
+                              ...(axBehind ? { wristBehindShoulder: true } : {}),
+                              ...(axDorsal ? { wristExtendedDorsally: true } : {}),
+                              ...(axCold ? { coldNoWarmup: true } : {}),
+                              ...(axDefense ? { fightingFromDefense: true } : {}),
+                              ...(axSideMax ? { sideMaxAttempt: true } : {}),
+                            }
+                          : undefined,
+                        warmupDone: cycAxisOn && axCold && axWarm ? true : undefined,
+                        elbowPain: parseFloat(proElbow) || undefined,
+                        hookCapSets: parseFloat(cycHookCap) > 0 ? parseFloat(cycHookCap) : undefined,
+                        testWeekEvery: parseFloat(testEvery) > 0 ? parseFloat(testEvery) : undefined,
+                        coveragePriority: covPrio || undefined,
                         // Тейпер: недели не фиксируем (undefined → defaultTaper по
                         // competitionPriority A=3/B=2), иначе persisted-блок получал
                         // 2 недели против 3 в превью (review 2026-12).

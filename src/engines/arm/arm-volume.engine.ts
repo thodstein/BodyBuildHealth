@@ -18,6 +18,12 @@ export interface ArmRecoveryInput {
 }
 
 export function computeArmRecoveryScore(input: ArmRecoveryInput): number {
+  // Без единого ввода восстановления нет данных для буста: 100 → ×1.10
+  // давал всем планам +10% MRV «из воздуха» (аудит 2026-12). Нейтраль = 85 (×1.0).
+  const hasAny = [input.bodyFat, input.hrvMs, input.sleepHours, input.stressLevel].some(
+    (v) => v != null && Number.isFinite(Number(v)),
+  );
+  if (!hasAny) return 85;
   let score = 100;
   if (input.bodyFat != null) {
     if (input.bodyFat < 8) score -= 10;

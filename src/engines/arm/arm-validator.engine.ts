@@ -208,8 +208,21 @@ export function validateArmPlan(plan: ArmPlan, level?: string): ArmValidationRes
   }
   try {
     const ax = (plan.inputSnapshot as any)?.axisCheck;
-    if (ax && axisScoreOf(ax) >= 3)
-      blocked.push(`Ось high (флагов: ${axisScoreOf(ax)}): side_pressure только техника, макс запрещён.`);
+    if (ax && axisScoreOf(ax) >= 3) {
+      // Билдер уже переводит side в технику при high-оси. Блокировать экспорт
+      // готового безопасного плана нельзя — блок только если тяжёлый side реально остался.
+      const sideMax = plan.weeks.some((wk) =>
+        wk.sessions.some((sess) =>
+          sess.exercises.some(
+            (ex) =>
+              ex.muscle === 'side_pressure' &&
+              (String((ex as any).character || '') === 'тяж' || Number((ex as any).rir ?? 3) < 2),
+          ),
+        ),
+      );
+      if (sideMax) blocked.push(`Ось high (флагов: ${axisScoreOf(ax)}): side_pressure только техника, макс запрещён.`);
+      else warnings.push('Ось high: side переведён в технику/изометрию — силового максимума в плане нет.');
+    }
   } catch {
     /* опционально */
   }

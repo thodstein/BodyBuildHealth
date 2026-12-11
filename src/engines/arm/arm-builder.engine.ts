@@ -435,6 +435,10 @@ function setsFor(muscle: string, character: string, week: number, targetSets: nu
 }
 
 function repsFor(muscle: string, character: string, phase: string): [number, number] {
+  // Плечевые стабилизаторы — всегда high-rep 12–20, даже в «тяжёлую» сессию:
+  // иначе checkShoulderGuard ругается на reps<12 у каждого тяжёлого упражнения
+  // (аудит 2026-12: guard и билдер противоречили друг другу).
+  if (muscle === 'shoulder_stab') return [12, 20];
   if (muscle === 'side_pressure') return character === 'тяж' ? [3, 6] : [8, 12];
   if (['grip_support', 'grip_pinch', 'grip_crush'].includes(muscle)) {
     if (character === 'тяж') return [3, 6];
@@ -479,7 +483,7 @@ function rirFor(character: string, phase: string, week: number, technique?: stri
 function weightForMuscle(muscle: string, workMax: Record<string, number>, pct: number): number {
   const low = muscle.toLowerCase();
   let max = workMax[low];
-  if (max == null) {
+  if (max == null || Number(max) <= 0) {
     // Legacy-ключ biceps_short: планировщик работает на biceps_long
     // (canonicalizeArmMuscle), но профиль может хранить старый ключ (review 2026-12).
     if (low === 'biceps_long' && workMax['biceps_short'] != null) max = workMax['biceps_short'];
@@ -916,8 +920,9 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
       rationale: `target ${target}`,
     };
   }
-  // 26.10.2026 (§8 п.1): ER:IR risk (Pascoa 2026 — у армрестлеров ER/IR ≈0.57 против
-  // норматива 0.64–0.66) → стабилизаторы плеча получают +15% объёма (кап MRV).
+  // 26.10.2026 (§8 п.1): ER:IR risk (Gonzaga/Pascoa 2026, PMID 41696553 — у армрестлеров
+  // ER/IR 0.57–0.58 против норматива 0.64–0.66) → стабилизаторы плеча получают
+  // +15% объёма (кап MRV).
   // Одна переменная за раз: только shoulder_stab, остальные мышцы не трогаем.
   if ((input as any).shoulderPriority && volumeTargets['shoulder_stab']) {
     const vt = volumeTargets['shoulder_stab'];
@@ -1151,6 +1156,8 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
   // (PRO-5 G4: явный стейт taperStateFor; поведение 1-в-1 со старым циклом).
   // Только оно идёт под кривую финализатора; срединные делоады (каждая 4-я)
   // режутся обычным weekMult 0.6 как раньше.
+  // Ориентир: Winwood 2026 (PMID 42611173) — в weightlifting тейпер 5–9 дней,
+  // объём −40–45% (самоотчёты атлетов); WAF-тейпер 3 нед — практика, не РКИ.
   let taperState = { tailStart: weeks + 1, hasTail: false, tailPhases: [] as string[] };
   try {
     taperState = taperStateFor(phaseMap as Record<number, string>, weeks);
@@ -1173,11 +1180,14 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
     const isDeload = phase === 'deload';
     const isPeaking = phase === 'peaking';
     const weekSpecs = specForWeek(specSchedule, w);
-    // Table 3/2/1 периодизация Kuznetsov внутри микроцикла
-    // PRO-5 S4: losing-gate — защита + близкий старт: стресс→heavy в хвосте.
+    // PRO-5 S4: losing-gate — защита + близкий старт: стресс→heavy во всём плане
+    // (раньше условие w > weeks-2 срабатывало на последних двух неделях, где
+    // stress уже не ставился, и гейт был no-op — аудит 2026-12).
     let kind = tableWeekKind(w, weeks);
-    if (pro5safety.forbidStressSingles && kind === 'stress' && w > weeks - 2) kind = 'heavy';
+    if (pro5safety.forbidStressSingles && kind === 'stress') kind = 'heavy';
     // weekMult: moderate 1.0, heavy 0.85, stress 0.55 + deload 0.6 + peaking 0.45.
+    // Делод 0.6 — практика ArmProgress (−⅓ объёма): делод 1×/нед по 2 сета в недели
+    // 4 и 8 не ухудшил гипертрофию и 10RM у нетренированных (Pancar 2026, PMID 41730991).
     // Исключение: non-classic тейпер-пресет цикла — ХВОСТОВОЕ окно идёт полным,
     // режет только кривая финализатора (иначе двойной срез 0.45×0.6).
     const cycleTaperActive = isCycleTaperActive(taperState, phase, w, cycleTaperPreset);
@@ -1393,10 +1403,13 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
           (input as any).rpeParity === true && !isDeload && phase !== 'peaking'
             ? strengthLogRir(Math.min(8, Math.max(1, w)), effCh)
             : rirFor(effCh, phase, w, technique);
-        const rir =
+        const rirRaw =
           wantSingles && larratt
             ? larratt.rir
             : Math.max(0, Math.min(5, rirBase + (pro.rirShift || 0) + iqRir + hookShift + peakRir));
+        // Плечевые стабилизаторы — high-rep RIR≥2 (checkShoulderGuard); иначе
+        // тяжёлая сессия ставит RIR 1 и guard ругается (аудит 2026-12).
+        const rir = mus === 'shoulder_stab' ? Math.max(2, rirRaw) : rirRaw;
         const exTpl = pickExerciseForMuscle(
           mus,
           role,
@@ -1459,61 +1472,68 @@ export function buildArmPlan(input: ArmBuilderInput): ArmPlan {
                 ? '2-1-1-0'
                 : '3-1-1-0';
         const workSets: ArmSet[] = [];
-        for (let s = 0; s < sets; s++) {
-          const repVal = repsFinal[0] + Math.floor(rng() * (repsFinal[1] - repsFinal[0] + 1));
-          // Вес по workMax + cross-meso прогрессия: тяж 82%, техника 60%, памп 68%
-          const pct =
-            wantSingles && larratt
-              ? larratt.pctOfMax
-              : effCh === 'тяж'
-                ? 0.82
-                : effCh === 'техника'
-                  ? 0.6
-                  : effCh === 'памп'
-                    ? 0.68
-                    : 0.65;
-          // cross-meso: если есть предыдущий план — его финальный вес +2.5% как база
-          let effectiveWorkMax: Record<string, number> = { ...mergedWorkMax };
-          if (crossMesoWorkMax && crossMesoWorkMax[mus] != null) {
-            const baseFromPrev = crossMesoWorkMax[mus];
-            const curMax = weightForMuscle(mus, effectiveWorkMax, 1);
-            // берём максимум из текущего workMax и предыдущего прогрессированного
-            if (baseFromPrev > curMax) {
-              effectiveWorkMax = { ...effectiveWorkMax, [mus]: baseFromPrev };
-            }
+        // Вес упражнения одинаков для всех сетов: раньше шаг +0.5 кг считался
+        // внутри цикла и обновлял lastWeightWeek на первом сете, из-за чего
+        // второй сет получал базу (лесенка вниз: 8.5 → 8.0) — аудит 2026-12.
+        const pct =
+          wantSingles && larratt
+            ? larratt.pctOfMax
+            : effCh === 'тяж'
+              ? 0.82
+              : effCh === 'техника'
+                ? 0.6
+                : effCh === 'памп'
+                  ? 0.68
+                  : 0.65;
+        // cross-meso: если есть предыдущий план — его финальный вес +2.5% как база
+        let effectiveWorkMax: Record<string, number> = { ...mergedWorkMax };
+        if (crossMesoWorkMax && crossMesoWorkMax[mus] != null) {
+          const baseFromPrev = crossMesoWorkMax[mus];
+          const curMax = weightForMuscle(mus, effectiveWorkMax, 1);
+          // берём максимум из текущего workMax и предыдущего прогрессированного
+          if (baseFromPrev > curMax) {
+            effectiveWorkMax = { ...effectiveWorkMax, [mus]: baseFromPrev };
           }
-          const injuryWeightFactor = armInjuryWeightFactor(injuries, mus);
-          // 26.10.2026: вес только для внешнего отягощения. Резина/свой вес/
-          // изометрия не измеряются килограммами на грифе — иначе «внутренняя
-          // ротация на резине» печаталась как 54.5 кг (BW×0.68).
-          const wgtBase = hasExternalLoad(loadMode)
-            ? weightForMuscle(mus, effectiveWorkMax, pct) * injuryWeightFactor
-            : 0;
-          const wgtRaw = weekLoadMult === 1 || wgtBase === 0 ? wgtBase : wgtBase * weekLoadMult;
-          let wgt = Math.round(wgtRaw * 2) / 2;
-          // Аудит 2026-11 (P1-6): 0.5%/нед на 5 кг = 0.025 кг — округление до 0.5 кг
-          // стирало прогрессию. Для лёгких ТЯЖЁЛЫХ весов (<20 кг) держим минимум +0.5 кг/нед,
-          // но только если недельная цель не ниже прошлой (техника/памп/волна не выравниваются).
-          if (
-            wgt > 0 &&
-            wgt < 20 &&
-            effCh === 'тяж' &&
-            effectiveCyclePct > 0 &&
-            !isDeload &&
-            !isPeaking &&
-            !peaksRuntime.taperWeeks.includes(w) &&
-            (lastWeightWeek[mus] ?? 0) < w
-          ) {
-            const prevW = lastWeightByMuscle[mus] || 0;
-            const maxKg = weightForMuscle(mus, effectiveWorkMax, 1);
-            if (prevW > 0 && wgtRaw >= prevW - 0.001 && wgt <= prevW && prevW + 0.5 <= maxKg) wgt = prevW + 0.5;
-          }
+        }
+        const injuryWeightFactor = armInjuryWeightFactor(injuries, mus);
+        // 26.10.2026: вес только для внешнего отягощения. Резина/свой вес/
+        // изометрия не измеряются килограммами на грифе — иначе «внутренняя
+        // ротация на резине» печаталась как 54.5 кг (BW×0.68).
+        const wgtBase = hasExternalLoad(loadMode)
+          ? weightForMuscle(mus, effectiveWorkMax, pct) * injuryWeightFactor
+          : 0;
+        const wgtRaw = weekLoadMult === 1 || wgtBase === 0 ? wgtBase : wgtBase * weekLoadMult;
+        let wgt = Math.round(wgtRaw * 2) / 2;
+        const maxKg = hasExternalLoad(loadMode) ? weightForMuscle(mus, effectiveWorkMax, 1) : 0;
+        // Аудит 2026-11 (P1-6): 0.5%/нед на 5 кг = 0.025 кг — округление до 0.5 кг
+        // стирало прогрессию. Для лёгких ТЯЖЁЛЫХ весов (<20 кг) держим минимум +0.5 кг/нед,
+        // но только если недельная цель не ниже прошлой (техника/памп/волна не выравниваются).
+        const canBump =
+          wgt > 0 &&
+          wgt < 20 &&
+          effCh === 'тяж' &&
+          effectiveCyclePct > 0 &&
+          !isDeload &&
+          !isPeaking &&
+          !peaksRuntime.taperWeeks.includes(w) &&
+          (lastWeightWeek[mus] ?? 0) < w;
+        if (canBump) {
+          const prevW = lastWeightByMuscle[mus] || 0;
+          if (prevW > 0 && wgtRaw >= prevW - 0.001 && wgt <= prevW && prevW + 0.5 <= maxKg) wgt = prevW + 0.5;
           // База шага — ПЕРВЫЙ тяжёлый вес мышцы в неделе (техника/памп её не сдвигают;
           // второй сеанс той же недели не толкает ещё +0.5).
-          if (wgt > 0 && effCh === 'тяж' && (lastWeightWeek[mus] ?? 0) < w) {
+          if (wgt > 0) {
             lastWeightByMuscle[mus] = wgt;
             lastWeightWeek[mus] = w;
           }
+        } else if (wgt > 0 && effCh === 'тяж' && (lastWeightWeek[mus] ?? 0) === w) {
+          // Второе тяжёлое упражнение той же мышцы в той же неделе получает тот же
+          // недельный вес, а не снова базу.
+          const weekW = lastWeightByMuscle[mus] || 0;
+          if (weekW > 0 && wgt <= weekW && weekW <= maxKg) wgt = weekW;
+        }
+        for (let s = 0; s < sets; s++) {
+          const repVal = repsFinal[0] + Math.floor(rng() * (repsFinal[1] - repsFinal[0] + 1));
           workSets.push({
             reps: repVal,
             rir,

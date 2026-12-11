@@ -246,6 +246,7 @@ export interface ArmBuilderInput {
   forSpecialization?: 'crush' | 'support' | 'pinch' | 'open' | 'wrist';
   axisCheck?: {
     trunkRotatedTowardAttack?: boolean;
+    wristElbowShoulderAligned?: boolean;
     wristBehindShoulder?: boolean;
     wristExtendedDorsally?: boolean;
     coldNoWarmup?: boolean;
@@ -276,7 +277,7 @@ export interface ArmBuilderInput {
   /** P1-10: недельные чек-ины — боль ≥4 две недели → разгрузка, вес-тренд в rationale. */
   checkins?: ArmWeeklyCheckin[];
   /** 26.10.2026 (§8 п.1): перекос ротаторов плеча из диагностики (ER:IR risk) —
-   *  shoulder_stab получает приоритет объёма (баланс ротаторов, Pascoa 2026). */
+   *  shoulder_stab получает приоритет объёма (баланс ротаторов, Gonzaga/Pascoa 2026, PMID 41696553). */
   shoulderPriority?: boolean;
   // ── Аудит 2026-11: калибровка и тестовая неделя ──
   /** Замеры для калибровки workMax (5–8 повт @RIR 2 / холд / сингл). */

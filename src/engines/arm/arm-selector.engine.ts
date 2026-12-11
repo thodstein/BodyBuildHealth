@@ -23,8 +23,9 @@ export interface ArmSelectorInput {
   mobilityRestrictions?: string[];
   donorMuscles?: string[];
   specialization?: boolean;
-  /** 26.10.2026 (§8 п.3): перекос ротаторов плеча из диагностики (ER:IR < 0.64) —
-   *  сплит, дающий shoulder_stab чаще, получает бонус. Пусто = без бонуса. */
+  /** 26.10.2026 (§8 п.3): перекос ротаторов плеча из диагностики (ER:IR < 0.64 —
+   *  Gonzaga/Pascoa 2026, PMID 41696553) — сплит, дающий shoulder_stab чаще,
+   *  получает бонус. Пусто = без бонуса. */
   shoulderRisk?: boolean;
 }
 

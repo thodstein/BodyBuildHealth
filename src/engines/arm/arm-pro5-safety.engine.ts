@@ -1,8 +1,13 @@
 /**
  * arm-pro5-safety.engine.ts — PRO-5 P1 safety-гейты (чистый модуль без импортов).
  *
- * Источники: Öğümsöğütlü & Özcan 2026 (ось/ротация/защита 62%), Marotta 2026
- * (hook грузит flexor-pronator), ретроспектива AMC 2023 (холод/без разминки).
+ * Источники: Öğümsöğütlü & Özcan 2026 (PMID 42204597: ось/ротация, защита 62.2%);
+ * Melkonyan & Petrosyan 2026 (PMID 42741895: hook чаще связан с травмой локтя,
+ * OR 2.5, exploratory); Marotta 2026 (Appl Sci 16(2):713, doi:10.3390/app16020713:
+ * hook-ЭМГ — PT concentric 30.14→127.3 µV, flexor-pronator нагрузка).
+ * Hook-кап 12 — практика/эвристика клуба (не РКИ);
+ * эксцентрик 3×12 — практика (эксцентрика/HSRT при тендинопатии: PMID 43108098,
+ * Achilles/patellar, не локоть); разминка перед столом — практика, не РКИ.
  * Всё gated на явных входах — без входов функции no-op (старые планы целы).
  */
 
@@ -78,8 +83,12 @@ export function applyPro5Safety(input: Pro5SafetyInput = {}): Pro5SafetyResult {
   const pain = Number(input.elbowPain ?? 0);
   if (pain >= 3) {
     res.hookRirShift = 1;
-    res.notes.push('PRO-5 safety: боль локтя ≥3 — hook RIR+1 + эксцентрик flexor-pronator (Marotta-протокол).');
-    res.warnings.push('Медиальный локоть: hook-объём урезан, добавить эксцентрик сгибателей-пронаторов 3×12.');
+    res.notes.push(
+      'PRO-5 safety: боль локтя ≥3 — hook RIR+1 + эксцентрик flexor-pronator (практика; при острой боли — к врачу).',
+    );
+    res.warnings.push(
+      'Медиальный локоть: hook-объём урезан, добавить эксцентрик сгибателей-пронаторов 3×12 (практика).',
+    );
   }
   // S4: losing-gate — защита + близкий старт = без стресс-синглов.
   if (input.axisCheck?.fightingFromDefense && input.weeksToStart != null && input.weeksToStart <= 2) {
@@ -89,8 +98,9 @@ export function applyPro5Safety(input: Pro5SafetyInput = {}): Pro5SafetyResult {
   return res;
 }
 
-/** Упражнение, которое несёт hook-специфичную нагрузку (Marotta: hook = flexor-pronator +
- *  супинированное/нейтральное предплечье, а не pronated-cup toproll). */
+/** Упражнение, которое несёт hook-специфичную нагрузку (hook = flexor-pronator +
+ *  супинированное/нейтральное предплечье, а не pronated-cup toproll;
+ *  ЭМГ hook — Marotta 2026, doi:10.3390/app16020713). */
 export interface HookVolumeExercise {
   muscle: string;
   sets: number;
@@ -102,7 +112,9 @@ export interface HookVolumeExercise {
  * 28.11.2026 было→стало: hookVolumeOf суммировал ВСЕ wrist_flexors и supinators,
  * включая cup/toproll — hook-кап ругался на плане без hook-объёма. Теперь считается
  * только hook-специфика: супинация + wrist_flexors с супинированным/нейтральным
- * предплечьем (flexor-pronator, Marotta 2026).
+ * предплечьем (flexor-pronator; hook чаще связан с травмой локтя — Melkonyan 2026,
+ * PMID 42741895, exploratory; ЭМГ-нагрузка hook — Marotta 2026,
+ * doi:10.3390/app16020713).
  *
  * `hammer` (брахиалис/брахиорадиалис) ИСКЛЮЧЁН: это сгибатели локтя, не
  * flexor-pronator; иначе кап срезал главную мышцу hook-плана до 1 сета
@@ -117,7 +129,7 @@ export function isHookVolumeExercise(ex: HookVolumeExercise): boolean {
   return forearm === 'supinated' || forearm === 'neutral';
 }
 
-/** Недельный hook-объём (hook-специфичные сеты) против капа. */
+/** Недельный hook-объём (hook-специфичные сеты) против капа (12 — практика/эвристика клуба, не РКИ). */
 export function hookVolumeOf(week: { sessions: Array<{ exercises: HookVolumeExercise[] }> }): number {
   let s = 0;
   for (const sess of week.sessions)
@@ -142,12 +154,15 @@ export function checkHookCap(
   }
   if (peak > cap)
     return [
-      `Н${peakWeek}: hook-объём ${peak} > капа ${cap} — flexor-pronator перегруз (Marotta 2026), часть перенести в toproll.`,
+      `Н${peakWeek}: hook-объём ${peak} > капа ${cap} — flexor-pronator перегруз (Melkonyan 2026, PMID 42741895; кап 12 — практика/эвристика клуба), часть перенести в toproll.`,
     ];
   return [];
 }
 
-/** Эксцентрик flexor-pronator (Marotta-реабилитация как назначаемый блок, не диагноз). */
+/**
+ * Эксцентрик flexor-pronator — практика (не РКИ по локтю), назначаемый блок, не диагноз.
+ * Эксцентрика/HSRT при тендинопатии: PMID 43108098 (Achilles/patellar, не локоть).
+ */
 export function flexorPronatorEccentric(): { name: string; sets: number; reps: string; tempo: string; note: string } {
   return {
     name: 'Эксцентрик сгибателей-пронаторов (гантель/резина)',

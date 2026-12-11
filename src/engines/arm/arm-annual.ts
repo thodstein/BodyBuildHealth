@@ -27,21 +27,43 @@ export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<str
     // синглов (0.92×), из-за чего следующий блок получал завышенный максимум
     // (review 2026-12). Инферим только ключи, которых в снапшоте нет.
     const explicit = armWorkMaxOnly((plan?.inputSnapshot as any)?.workMax);
-    for (const [k, v] of Object.entries(explicit)) out[k] = v;
+    // Точный ключ важнее legacy-алиаса: если профиль хранит и `wrist:70`, и
+    // `wrist_flexors:60`, планировщик берёт 60 (exact wins), значит наследник
+    // не должен получать 70 из алиаса (review 2026-12).
+    const exactKeys = new Set<string>();
+    for (const [k, v] of Object.entries(explicit)) {
+      const key = canonicalArmWorkMaxKey(k);
+      if (k === key) {
+        out[key] = v;
+        exactKeys.add(key);
+      } else if (!exactKeys.has(key)) {
+        out[key] = Math.max(out[key] || 0, v);
+      }
+    }
     const weeks = Array.isArray(plan?.weeks) ? plan!.weeks : [];
     if (!weeks.length) return out;
     const working = weeks.filter((w) => !w.deload && !w.taper && w.phase !== 'peaking');
     const wk = working[working.length - 1] || weeks[weeks.length - 1];
     for (const sess of wk.sessions || []) {
       for (const ex of sess.exercises || []) {
-        if (Number(out[ex.muscle]) > 0) continue;
-        const top = Math.max(0, ...(ex.workSets || []).map((ws) => Number(ws.weight) || 0));
+        const key = canonicalArmWorkMaxKey(ex.muscle);
+        if (Number(out[key]) > 0) continue;
+        // Синглы (Larratt 0.92×), изометрия и AMRAP не годятся для обратного
+        // расчёта максимума: pct дня другой, получится завышение на 10–15%
+        // (review 2026-12).
+        const usable = (ex.workSets || []).filter(
+          (ws) =>
+            (ws.reps == null || Number(ws.reps) > 1) &&
+            ws.technique !== 'stress_single' &&
+            ws.technique !== 'isometric',
+        );
+        const top = Math.max(0, ...usable.map((ws) => Number(ws.weight) || 0));
         if (!(top > 0)) continue;
         // Восстанавливаем максимум из рабочего веса по характеру дня (как
-        // arm-builder cross-meso: тяж 82%, техника 60%, памп 68%).
+        // arm-builder: тяж 82%, техника 60%, памп 68%, лёгкое 65%).
         const ch = String((ex as any).character || '');
-        const pct = ch.includes('тяж') ? 0.82 : ch.includes('техник') ? 0.6 : 0.68;
-        out[ex.muscle] = Math.max(out[ex.muscle] || 0, Math.round((top / pct) * 2) / 2);
+        const pct = ch.includes('тяж') ? 0.82 : ch.includes('техник') ? 0.6 : ch.includes('памп') ? 0.68 : 0.65;
+        out[key] = Math.max(out[key] || 0, Math.round((top / pct) * 2) / 2);
       }
     }
   } catch {
@@ -57,6 +79,19 @@ export function hasArmWorkMaxData(workMax: Record<string, number> | null | undef
 }
 
 const ARM_WORKMAX_ALIASES = new Set(['wrist', 'grip', 'pron', 'sup', 'biceps_short']);
+
+/** Legacy-алиас → каноническая мышца ARM (для переноса/инференса workMax). */
+const ARM_WORKMAX_CANON: Record<string, string> = {
+  wrist: 'wrist_flexors',
+  grip: 'grip_support',
+  pron: 'pronators',
+  sup: 'supinators',
+  biceps_short: 'biceps_long',
+};
+
+export function canonicalArmWorkMaxKey(key: string): string {
+  return ARM_WORKMAX_CANON[key] || key;
+}
 
 /** Ключ workMax относится к ARM-планировщику (мышца или legacy-алиас), а не к BB. */
 export function isArmWorkMaxKey(key: string): boolean {
@@ -90,8 +125,13 @@ export function nextArmWorkMax(
   const inherited = workMaxFromArmPlan(prevPlan);
   const given = explicit || {};
   // Паритет с buildAnnualBlock: per-key merge, явные положительные значения
-  // важнее наследования; чужие (BB) ключи и нули не переносятся.
-  const clean = armWorkMaxOnly(given);
+  // важнее наследования; чужие (BB) ключи и нули не переносятся, алиасы
+  // канонизируются, чтобы не дублировать wrist + wrist_flexors.
+  const clean: Record<string, number> = {};
+  for (const [k, v] of Object.entries(given)) {
+    if (!(Number(v) > 0) || !isArmWorkMaxKey(k)) continue;
+    clean[canonicalArmWorkMaxKey(k)] = Math.max(clean[canonicalArmWorkMaxKey(k)] || 0, Number(v));
+  }
   return { ...inherited, ...clean };
 }
 
@@ -257,6 +297,16 @@ export function buildArmBlock(
     stressLevel: (config as any).stressLevel,
     ageYears: (config as any).ageYears,
     daysPerWeek: (config as any).daysPerWeek,
+    // Даты: без competitionDate годовой блок не включал losing-gate (review 2026-12).
+    competitionDateIso: (config as any).competitionDate,
+    // Safety-входы конструктора: иначе годовой блок терял ось/разминку/боль
+    // локтя/кап hook/тест-неделю/частоту (аудит 2026-12).
+    axisCheck: (config as any).axisCheck,
+    warmupDone: (config as any).warmupDone,
+    elbowPain: (config as any).elbowPain,
+    hookCapSets: (config as any).hookCapSets,
+    testWeekEvery: (config as any).testWeekEvery,
+    coveragePriority: (config as any).coveragePriority,
     // TOP wave-6: сквозные поля (опциональны, билдер gated)
     oppStyle: (config as any).oppStyle,
     oppHand: (config as any).oppHand,
@@ -278,9 +328,6 @@ export function buildArmBlock(
     mesoRatePct: (config as any).mesoRatePct,
     rpeParity: (config as any).rpeParity,
     larrattStepKg: (config as any).larrattStepKg,
-    hookCapSets: (config as any).hookCapSets,
-    warmupDone: (config as any).warmupDone,
-    elbowPain: (config as any).elbowPain,
     cocWorking: (config as any).cocWorking,
     flatPyramid: (config as any).flatPyramid,
     flatPyramidWeightKg: (config as any).flatPyramidWeightKg,
@@ -295,13 +342,14 @@ export function buildArmBlock(
     medleyAttempts: (config as any).medleyAttempts,
     forMode: (config as any).forMode,
     forSpecialization: (config as any).forSpecialization,
-    axisCheck: (config as any).axisCheck,
   } as ArmBuilderInput;
 
   let plan: any = buildArmPlan(input);
   plan = finalizeArmPlan(plan, { level: input.level });
 
-  // taper — WAF-специфичный: A 3н 0.85/0.65/0.45 side×0.7/0.5/0.3, B 2н, C 0.
+  // taper — WAF-специфичный (практика, не РКИ): A 3н 0.85/0.65/0.45 side×0.7/0.5/0.3, B 2н, C 0.
+  // Ориентир: Winwood 2026 (PMID 42611173) — в weightlifting тейпер 5–9 дней и объём
+  // −40–45% по самоотчётам атлетов; WAF-тейпер 3 нед — практика, не РКИ.
   // Исключение: non-classic пресет цикла — тейпер уже наложен финализатором
   // (хвост размечен [arm-taper:]), годовая классика поверх не идёт, иначе
   // срез ляжет не на те недели (маркированные пропускаются точечно).

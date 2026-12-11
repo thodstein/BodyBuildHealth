@@ -141,7 +141,9 @@ function ensureFlexExtBalance(plan: ArmPlan, level: string): void {
       if (last && hasSessionRoom(plan, level, last)) {
         last.exercises.push({
           muscle: 'wrist_extensors' as any,
-          name: 'Разгибание кисти со штангой',
+          // Резина/свой вес, а не «штанга»: в билдере bodyweight всегда 0 кг,
+          // иначе печать обещала штангу без килограммов (аудит 2026-12).
+          name: 'Разгибание кисти (резина/свой вес)',
           role: 'accessory',
           character: 'памп' as any,
           sets: 2,
@@ -156,6 +158,7 @@ function ensureFlexExtBalance(plan: ArmPlan, level: string): void {
           loadMode: 'bodyweight',
           provenance: 'finalizer',
           provenanceSource: 'arm-finalize:flex-ext-balance',
+          comment: 'Разгибатели: 2–3×15–20 до/после хват-дней (практика; ArmProgress 2026).',
         });
       }
     }
@@ -376,7 +379,11 @@ function assignHoldsAndStatics(plan: ArmPlan): void {
           }
           if (ex.muscle === 'wrist_flexors' && sess.character === 'техника') {
             ex.isStatic = true;
+            // Изометрия не может печататься как «10–15 повторов»: reps=1 + hold,
+            // иначе ICS/печать обещают динамику (аудит 2026-12).
+            ex.repsRange = [1, 1];
             ex.workSets.forEach((ws) => {
+              ws.reps = 1;
               ws.technique = 'isometric';
               ws.holdSeconds = 10;
             });
@@ -422,10 +429,20 @@ function injectTendonConditioning(plan: ArmPlan, level: string): void {
         if (ex.provenanceSource === 'arm-test-week') continue;
         if (isArmTendonMuscle(ex.muscle)) {
           // GripStrength F1: 3с negative для tendon, high-rep 15-20, RPE 5-6
-          if (ex.sets <= 4) {
+          // (практика; RPE 5-6 ≈ RIR 3-4 — ставим RIR≥3, иначе комментарий врёт).
+          // Тяжёлые сеты НЕ переписываем в 15 повторов: вес остался бы прежним
+          // (~0.82 workMax), и 4×15 с ним физически невыполнимы/опасны (аудит 2026-12).
+          // Изометрию тоже не трогаем: иначе печать обещает «15–20 повт · hold 10с».
+          const isIso =
+            !!(ex as any).isStatic ||
+            /iso|hold/i.test(String(ex.name || '')) ||
+            (ex.workSets || []).some((ws) => ws.technique === 'isometric');
+          if (!isIso && ex.sets <= 4 && String((ex as any).character || '') !== 'тяж') {
             ex.repsRange = [15, 20];
+            ex.rir = Math.max(3, Number(ex.rir) || 0);
             ex.workSets.forEach((ws) => {
               ws.reps = 15;
+              ws.rir = Math.max(3, Number(ws.rir) || 0);
               if (isBeginner) ws.tempo = '3-1-1-0';
             });
           }
@@ -860,10 +877,12 @@ function ensureMevFloor(plan: ArmPlan, level: string): void {
  * Hook-кап как ИСПОЛНЯЕМЫЙ гейт (аудит 2026-11, P0-2).
  *
  * Мельконян 2026 (PMID 42741895, n=46): hook-техника ассоциирована с травмой
- * локтя (OR 2.5, 95% CI 1.1–5.8, exploratory); Marotta 2026 — flexor-pronator
- * перегруз. Раньше кап был только предупреждением: hook-план давал 18–24 сета
- * при капе 12. Теперь excess срезается с supinators (драйвер hook) и, если есть
- * место, переносится в pronation/rising того же сеанса (toproll-вектор).
+ * локтя (OR 2.5, 95% CI 1.1–5.8, exploratory); Marotta 2026
+ * (doi:10.3390/app16020713, ЭМГ hook) — flexor-pronator нагрузка; кап 12 —
+ * практика (эвристика клуба, не РКИ), а не измеренный порог. Раньше кап был только предупреждением:
+ * hook-план давал 18–24 сета при капе 12. Теперь excess срезается с supinators
+ * (драйвер hook) и, если есть место, переносится в pronation/rising того же
+ * сеанса (toproll-вектор).
  */
 function enforceHookCap(plan: ArmPlan, level: string): void {
   const snap: any = plan.inputSnapshot || {};
@@ -932,7 +951,7 @@ function enforceHookCap(plan: ArmPlan, level: string): void {
     const residual = after > cap ? ` остаток ${after} > ${cap} (упражнения нельзя резать ниже 1 сета)` : '';
     plan.rationale.push(
       moved > 0
-        ? `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано и перенесено в pronation/rising ${moved} сетов (flexor-pronator, Marotta 2026); баланс ниже может срезать часть переноса.${residual}`
+        ? `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано и перенесено в pronation/rising ${moved} сетов (flexor-pronator: Melkonyan 2026 PMID 42741895 + Marotta 2026 doi:10.3390/app16020713; кап — практика); баланс ниже может срезать часть переноса.${residual}`
         : `Н${wk.week}: hook-объём ${vol} > капа ${cap} — срезано ${vol - cap}, перенести некуда (нет pronation/rising в том же сеансе).${residual}`,
     );
   }

@@ -91,8 +91,8 @@ export function buildArmDiagnosticsReport(input: {
   hasVbt?: boolean;
   hasGripHistory?: boolean;
   benchLevel?: string; // уровень бенчмарков (beginner..elite) → grip-ветка scoring
-  /** 26.10.2026: баланс ротаторов плеча (Pascoa 2026 — прямо показывает перекос в
-   *  внутреннюю ротацию у армрестлеров). Без замеров finding не пишется. */
+  /** 26.10.2026: баланс ротаторов плеча (Gonzaga/Pascoa 2026, PMID 41696553 — прямо
+   *  показывает перекос во внутреннюю ротацию у армрестлеров). Без замеров finding не пишется. */
   erIr?: ErIrInput;
 }): ArmDiagnosticsReport {
   const detailed = diagnoseArmWeakDetailed({
@@ -219,8 +219,10 @@ export function buildArmDiagnosticsReport(input: {
       });
   }
 
-  // ER:IR ротаторы плеча (26.10.2026, Pascoa 2026): перекос во внутреннюю ротацию —
-  // часть механики перелома плеча; показываем только по факту замера.
+  // ER:IR ротаторы плеча (26.10.2026, Gonzaga/Pascoa 2026, PMID 41696553): перекос
+  // во внутреннюю ротацию связан с torsional-нагрузкой на плечо (Kruczyński 2012,
+  // PMID 22534710), но доказанной причиной перелома не считается; показываем только
+  // по факту замера.
   const erir = erIrVerdict(input.erIr || {});
   if (erir.warn) {
     findings.push({
