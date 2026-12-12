@@ -37,13 +37,17 @@ export interface BenchToWorkMaxInput {
   cupHoldSec?: number;
   cocLevel?: number;
   rtKg?: number;
+  /** Apollon Axle — второй grip-имплемент поддержки (армлифтинг). */
+  axleKg?: number;
+  /** Щипок (plate pinch) — пинч-максимум. */
+  pinchKg?: number;
   sideKg?: number;
 }
 
 /**
  * Бенчи → workMax (оценочно, вместо default-30):
- * wrist_flexors из фунтов, grip_support = RT, side = sideKg,
- * crush из CoC-уровня, pron/cup из удержаний (кабельный эквивалент).
+ * wrist_flexors из фунтов, grip_support = min(RT, Axle) при обоих (один пул),
+ * grip_pinch из щипка, side = sideKg, crush из CoC-уровня, pron/cup из удержаний.
  */
 export function workMaxFromBenchmarks(input: BenchToWorkMaxInput): Record<string, number> {
   const wm: Record<string, number> = {};
@@ -51,6 +55,15 @@ export function workMaxFromBenchmarks(input: BenchToWorkMaxInput): Record<string
     wm['wrist_flexors'] = Math.round(Number(input.wristCurlLb) * 0.4536 * 2) / 2;
   if (Number.isFinite(Number(input.rtKg)) && Number(input.rtKg) > 0)
     wm['grip_support'] = Math.round(Number(input.rtKg) * 2) / 2;
+  // Axle и RT делят пул grip_support, но это разные имплементы: один максимум
+  // не должен превращать RT-день в 117% RT 1RM. Берём min — консервативно и
+  // безопасно для обоих; точный per-implement вес потребовал бы ключей exerciseId.
+  if (Number.isFinite(Number(input.axleKg)) && Number(input.axleKg) > 0) {
+    const axle = Math.round(Number(input.axleKg) * 2) / 2;
+    wm['grip_support'] = wm['grip_support'] != null ? Math.min(wm['grip_support'], axle) : axle;
+  }
+  if (Number.isFinite(Number(input.pinchKg)) && Number(input.pinchKg) > 0)
+    wm['grip_pinch'] = Math.round(Number(input.pinchKg) * 2) / 2;
   if (Number.isFinite(Number(input.sideKg)) && Number(input.sideKg) > 0)
     wm['side_pressure'] = Math.round(Number(input.sideKg) * 2) / 2;
   if (Number.isFinite(Number(input.cocLevel)) && Number(input.cocLevel) >= 0)

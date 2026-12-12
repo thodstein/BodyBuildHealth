@@ -4,6 +4,7 @@ import { ArmDiagnosticsHub } from '../ArmDiagnosticsHub';
 
 describe('PRO-3 W3 UI: наука', () => {
   it('P8: чек-лист плеча — 5 чеков, сбой даёт стоп', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
     expect(document.body.textContent).toContain('Чек-лист плеча');

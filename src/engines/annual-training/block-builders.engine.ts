@@ -1011,6 +1011,11 @@ export function buildAnnualBlock(
         const mergedWorkMax = { ...inherited, ...explicit };
         if (autoInherit && Object.keys(mergedWorkMax).length) {
           nextConfig = { ...state.config, workMax: mergedWorkMax };
+        } else if (autoInherit) {
+          // Нет предыдущего ARM — старый auto-workMax нельзя тащить дальше:
+          // иначе он выглядит как явный и фиксирует устаревшие веса.
+          const { workMax: _drop, ...rest } = state.config as any;
+          nextConfig = rest as AnnualBlockConfig;
         }
         const armCfg: any = {
           ...(state.config as any),
@@ -1029,6 +1034,7 @@ export function buildAnnualBlock(
         if (armCfg.competitionPriority == null && (state.config as any).competitionPriority != null) {
           armCfg.competitionPriority = (state.config as any).competitionPriority;
         }
+        if (autoInherit && !Object.keys(inherited).length) delete armCfg.workMax;
         const armRes = buildArmBlockInternal(
           {
             blockKey: state.ref.blockKey,

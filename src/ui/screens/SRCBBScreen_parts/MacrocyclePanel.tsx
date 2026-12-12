@@ -56,7 +56,7 @@ import type {
 } from '../../../engines/annual-training/annual-training.types';
 import { loadAnnualTrainingPlan, saveAnnualTrainingPlan } from '../../../engines/annual-training/annual-training-storage';
 import { ARM_CYCLE_LIBRARY } from '../../../engines/arm/arm-cycle-library.engine';
-import { annualBlockCycleSuggestion } from '../../../engines/arm/arm-annual';
+import { annualBlockCycleSuggestion, armWorkMaxOnly } from '../../../engines/arm/arm-annual';
 import { armProfileSnapshot } from '../../../engines/arm/arm-profile.adapter';
 import { ruAdjCount, ruCount, RU_ADJ_BUILT, RU_BLOCKS, RU_CYCLES, RU_SESSIONS, RU_WEEKS } from '../../../engines/ru-plural';
 
@@ -139,9 +139,12 @@ function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: strin
   const snap = currentArmProfile();
   const armBlocks = plan?.blocks.filter((b) => b.ref.kind === 'ARM') ?? [];
   const preferred = preferredBlockKey ? armBlocks.find((b) => b.ref.blockKey === preferredBlockKey) : undefined;
-  const discipline = preferredBlockKey
-    ? preferred?.config.discipline || 'armwrestling'
-    : armBlocks[0]?.config.discipline;
+  // Для сборки года дисциплину не задаём глобально: каждый блок берёт свою
+  // config.discipline, иначе missing-config блоки наследовали бы первый ARM.
+  const discipline = preferredBlockKey ? preferred?.config.discipline || 'armwrestling' : undefined;
+  // BB-ключи (chest/back/…) не должны попадать в ARM-план: профиль общий,
+  // а планировщик ARM знает только свои мышцы/legacy-алиасы.
+  const workMax = snap ? armWorkMaxOnly(snap.workMax) : {};
   return {
     ...(snap?.ageYears != null ? { ageYears: snap.ageYears } : {}),
     ...(snap?.bodyFat != null ? { bodyFat: snap.bodyFat } : {}),
@@ -151,12 +154,29 @@ function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: strin
     ...(snap?.stressLevel != null ? { stressLevel: snap.stressLevel } : {}),
     ...(snap?.injuries?.length ? { injuries: snap.injuries } : {}),
     ...(snap?.mobilityRestrictions?.length ? { mobilityRestrictions: snap.mobilityRestrictions } : {}),
+    ...(snap?.favoriteExercises?.length ? { favoriteExercises: snap.favoriteExercises } : {}),
+    ...(snap?.excludedExercises?.length ? { excludedExercises: snap.excludedExercises } : {}),
     ...(snap?.equipment?.length ? { equipment: snap.equipment } : {}),
     ...(snap?.sex ? { sex: snap.sex } : {}),
-    ...(snap && Object.keys(snap.workMax).length ? { workMax: snap.workMax } : {}),
+    ...(Object.keys(workMax).length ? { workMax } : {}),
     ...(discipline ? { discipline } : {}),
   };
 }
+
+/**
+ * Массовая дисциплина ARM: один выбор на весь год (селект в карточке сборки),
+ * а не по блоку. ПЛ/ББ/ручные блоки не меняются.
+ */
+const ARM_DISCIPLINE_ALL_OPTIONS: { id: string; label: string; desc?: string }[] = [
+  { id: 'armwrestling', label: 'Армрестлинг', desc: 'Стол: старт, пронация, супинация' },
+  { id: 'armlifting', label: 'Армлифтинг', desc: 'Гриф: rolling thunder, CoC, статика' },
+  { id: 'hybrid', label: 'Гибрид', desc: 'Стол + гриф' },
+];
+const ARM_DISCIPLINE_ALL_LABELS: Record<'armwrestling' | 'armlifting' | 'hybrid', string> = {
+  armwrestling: 'армрестлинг',
+  armlifting: 'армлифтинг',
+  hybrid: 'гибрид',
+};
 
 export interface MacroScenario {  id: string;
   label: string;
@@ -1060,6 +1080,27 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
     const next = saveAnnualTrainingPlan(setAnnualBlockConfig(plan, blockKey, patch));
     setAnnualPlan(next);
     setAnnualStatusNote('⚙️ Настройки блока сохранены — блок помечен устаревшим: пересоберите («⚙️ Собрать блок»)');
+  };
+
+  /** Массово: дисциплина всем ARM-блокам года (не-ARM не трогаем). */
+  const applyArmDisciplineAll = (discipline: 'armwrestling' | 'armlifting' | 'hybrid') => {
+    const plan = annualPlan;
+    if (!plan) {
+      setAnnualStatusNote('⚠ Сначала постройте макроцикл');
+      return;
+    }
+    const armBlocks = plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    if (!armBlocks.length) {
+      setAnnualStatusNote('⚠ В плане года нет ARM-блоков');
+      return;
+    }
+    let next = plan;
+    for (const block of armBlocks) next = setAnnualBlockConfig(next, block.ref.blockKey, { discipline });
+    next = saveAnnualTrainingPlan(next);
+    setAnnualPlan(next);
+    setAnnualStatusNote(
+      `💪 Дисциплина всех ARM: ${ARM_DISCIPLINE_ALL_LABELS[discipline]} — обновлено блоков: ${armBlocks.length} (не-ARM не тронуты). Пересоберите ARM-блоки.`,
+    );
   };
 
   const applyAnnualKind = (blockKey: string, kind: AnnualBlockKind) => {
@@ -2261,7 +2302,29 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                   📸 Снапшот
                 </button>
                </div>
-                {annualPlan && (() => {
+                {annualPlan &&
+                (() => {
+                  // Массовая дисциплина: один селект на год, не на блок.
+                  // ПЛ/ББ/ручные блоки не трогаем — только config.discipline ARM.
+                  const armBlocks = annualPlan.blocks.filter((b) => b.ref.kind === 'ARM');
+                  if (armBlocks.length === 0) return null;
+                  // Показываем значение, только если оно явно задано у ВСЕХ ARM и совпадает:
+                  // иначе «Выбрать…» (массовое действие ещё не применялось).
+                  const values = armBlocks.map((b) => b.config.discipline).filter(Boolean) as string[];
+                  const value = values.length === armBlocks.length && new Set(values).size === 1 ? values[0] : '';
+                  return (
+                    <div data-arm="arm-discipline-all" style={{ marginTop: 6, maxWidth: 320 }}>
+                      <PopupSelect
+                        label="Дисциплина всех ARM"
+                        value={value}
+                        hint="Применить дисциплину ко всем ARM-блокам года. ПЛ/ББ/ручные блоки не меняются."
+                        options={ARM_DISCIPLINE_ALL_OPTIONS}
+                        onChange={(v) => applyArmDisciplineAll(v as 'armwrestling' | 'armlifting' | 'hybrid')}
+                      />
+                    </div>
+                  );
+                })()}
+              {annualPlan && (() => {
                 const v = validateAnnualPlan(annualPlan);
                 if (v.warnings.length === 0) return null;
                 return (

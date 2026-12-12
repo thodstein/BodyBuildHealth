@@ -210,6 +210,10 @@ export interface AnnualBuildOptions {
   /** ARM: травмы/мобильность из профиля (как в конструкторе). */
   injuries?: ArmInjury[];
   mobilityRestrictions?: string[];
+  /** ARM: избранные упражнения из профиля (как в конструкторе). */
+  favoriteExercises?: string[];
+  /** ARM: исключённые упражнения из профиля (как в конструкторе). */
+  excludedExercises?: string[];
   /** BB: слабые группы по умолчанию. */
   weakPoints?: string[];
   /** BB: training focus по умолчанию. */

@@ -22,7 +22,7 @@ import {
   type ArmSpecializationBlock,
   type ArmWeeklyCheckin,
 } from '../../../engines/arm/arm-types';
-import { calibrateArmWorkMax } from '../../../engines/arm/arm-calibration.engine';
+import { calibrateArmWorkMax, calibrationFromTestWeek } from '../../../engines/arm/arm-calibration.engine';
 import { ARM_TECHNIQUE_DRILLS } from '../../../engines/arm/arm-technique-curriculum.engine';
 import {
   loadArmCheckins,
@@ -524,6 +524,15 @@ function AdCta({ children }: { children: React.ReactNode }) {
 type Step = 'params' | 'athlete' | 'grip' | 'split' | 'plan' | 'quality' | 'export' | 'year';
 
 const LEVELS = ['beginner', 'intermediate', 'advanced', 'enhanced'] as const;
+/** BenchLevel (arm-benchmarks) → шкала конструктора: competitive сжимается в advanced,
+ *  elite — в enhanced. Один маппинг на мост диагностики и обе калибровки. */
+const BENCH_LEVEL_TO_ARM: Record<string, string> = {
+  beginner: 'beginner',
+  intermediate: 'intermediate',
+  advanced: 'advanced',
+  competitive: 'advanced',
+  elite: 'enhanced',
+};
 const GOALS = [
   { id: 'strength', label: 'Сила' },
   { id: 'hypertrophy', label: 'Масса предплечья' },
@@ -1252,6 +1261,8 @@ export function ArmAutoConstructor() {
   const [proLeft, setProLeft] = useState<string>('');
   const [proRight, setProRight] = useState<string>('');
   const [proBenchRt, setProBenchRt] = useState<string>('');
+  const [proBenchAxle, setProBenchAxle] = useState<string>('');
+  const [proBenchPinch, setProBenchPinch] = useState<string>('');
   const [proBenchWristLb, setProBenchWristLb] = useState<string>('');
   const [proBenchPron, setProBenchPron] = useState<string>('');
   const [proBenchSide, setProBenchSide] = useState<string>('');
@@ -1963,14 +1974,7 @@ export function ArmAutoConstructor() {
       } catch {}
       const bench = payload.data?.armBench;
       if (bench?.level) {
-        const map: Record<string, string> = {
-          beginner: 'beginner',
-          intermediate: 'intermediate',
-          advanced: 'advanced',
-          competitive: 'advanced',
-          elite: 'enhanced',
-        };
-        const lvl = map[String(bench.level)] || 'intermediate';
+        const lvl = BENCH_LEVEL_TO_ARM[String(bench.level)] || 'intermediate';
         setLevel(lvl);
         // 26.10.2026: he_arm_last_bench_level убран как write-only — уровень уже
         // применён функционально и сохранён в diagSnap.benchLevel (его читает печать).
@@ -2532,11 +2536,15 @@ export function ArmAutoConstructor() {
         diarySessions: diarySessions.length ? (diarySessions as any) : undefined,
         bench:
           parseFloat(proBenchRt) > 0 ||
+          parseFloat(proBenchAxle) > 0 ||
+          parseFloat(proBenchPinch) > 0 ||
           parseFloat(proBenchWristLb) > 0 ||
           parseFloat(proBenchPron) > 0 ||
           parseFloat(proBenchSide) > 0
             ? {
                 rtKg: parseFloat(proBenchRt) || undefined,
+                axleKg: parseFloat(proBenchAxle) || undefined,
+                pinchKg: parseFloat(proBenchPinch) || undefined,
                 wristCurlLb: parseFloat(proBenchWristLb) || undefined,
                 pronHoldSec: parseFloat(proBenchPron) || undefined,
                 sideKg: parseFloat(proBenchSide) || undefined,
@@ -2842,6 +2850,16 @@ export function ArmAutoConstructor() {
     const candidate = applyArmEdits(builtPlan, armEdits, armWorkMax);
     return candidate === builtPlan ? builtPlan : refreshArmPlanSnapshot(candidate, level);
   }, [builtPlan, armEdits, armWorkMax, level]);
+  // Замкнутый контур калибровки: заполненные замеры тестовой недели → workMax.
+  const testWeekCal = useMemo(() => {
+    try {
+      return calibrationFromTestWeek(viewPlan, {
+        bodyWeightKg: parseFloat(proBw) || profileSnapshot.bodyWeightKg,
+      });
+    } catch {
+      return null;
+    }
+  }, [viewPlan, proBw, profileSnapshot.bodyWeightKg]);
   // План↔факт / выполнение / аудит покрытия — по ПРАВЛЕНОМУ плану (viewPlan):
   // ручные правки меняют сеты, и базовый builtPlan врал бы в «План vs факт»
   // и в выборе худшей точки, тогда как печать/CSV ушли из viewPlan.
@@ -3631,12 +3649,47 @@ export function ArmAutoConstructor() {
                     for (const [k, v] of patch) next[k] = String(Math.max(Number(prev[k]) || 0, v));
                     return next;
                   });
+                  if (res.level) setLevel(BENCH_LEVEL_TO_ARM[res.level] || level);
                   flash(
                     `🧪 Калибровка (${res.confidence}): ${patch.map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v} кг`).join(', ')}`,
                   );
                 }}
               >
                 🧪 Рассчитать workMax
+              </AdBtn>
+              <AdBtn
+                variant="ghost"
+                block
+                data-arm="calibration-from-test"
+                disabled={!testWeekCal || testWeekCal.entries.length === 0}
+                onClick={() => {
+                  const res = testWeekCal?.result;
+                  if (!testWeekCal || !res || testWeekCal.entries.length === 0) {
+                    flash('⚠ В тестовой неделе нет заполненных замеров — впишите вес/время в упражнения теста');
+                    return;
+                  }
+                  const patch = Object.entries(res.workMaxPatch);
+                  if (!patch.length) {
+                    flash('⚠ Замеры тестовой недели не распознаны — нужны вес и повторы/холд');
+                    return;
+                  }
+                  // Тот же max-мерж, что и у ручной калибровки: прокси-замер не понижает максимум.
+                  setWorkMaxEdit((prev) => {
+                    const next = { ...prev };
+                    for (const [k, v] of patch) next[k] = String(Math.max(Number(prev[k]) || 0, v));
+                    return next;
+                  });
+                  if (res.level) setLevel(BENCH_LEVEL_TO_ARM[res.level] || level);
+                  flash(
+                    `🧪 Из тестовой недели (${res.confidence}): ${patch.length} замер(ов) → ${patch
+                      .map(([k, v]) => `${ARM_MUSCLE_RU[k] || k} ${v} кг`)
+                      .join(
+                        ', ',
+                      )}${res.level ? ` · уровень ${BENCH_LEVEL_TO_ARM[res.level] || res.level}` : ''} — пересоберите план`,
+                  );
+                }}
+              >
+                🧪 Взять из тестовой недели
               </AdBtn>
               <AdSwitch
                 checked={calPending}
@@ -3808,6 +3861,22 @@ export function ArmAutoConstructor() {
                 <input
                   value={proBenchRt}
                   onChange={(e) => setProBenchRt(e.target.value)}
+                  placeholder="—"
+                  inputMode="decimal"
+                />
+              </AdField>
+              <AdField label="Axle, кг">
+                <input
+                  value={proBenchAxle}
+                  onChange={(e) => setProBenchAxle(e.target.value)}
+                  placeholder="—"
+                  inputMode="decimal"
+                />
+              </AdField>
+              <AdField label="Щипок, кг">
+                <input
+                  value={proBenchPinch}
+                  onChange={(e) => setProBenchPinch(e.target.value)}
                   placeholder="—"
                   inputMode="decimal"
                 />

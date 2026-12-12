@@ -156,24 +156,36 @@ describe('goal блока из фазы года', () => {
   });
 
   it('opts: injuries/mobility/equipment/sex/workMax доезжают как fallback', () => {
-    const res = buildArmBlock(
-      { blockKey: 'arm-prof', weeks: 4, phase: 'accumulation' },
-      baseConfig,
-      {
-        level: 'intermediate',
-        injuries: [{ muscle: 'wrist_flexors', volumePct: 50, weightPct: 50 }],
-        mobilityRestrictions: ['wrist-flexion'],
-        equipment: ['gym'],
-        sex: 'female',
-        workMax: { wrist_flexors: 70 },
-      },
-    );
+    const res = buildArmBlock({ blockKey: 'arm-prof', weeks: 4, phase: 'accumulation' }, baseConfig, {
+      level: 'intermediate',
+      injuries: [{ muscle: 'wrist_flexors', volumePct: 50, weightPct: 50 }],
+      mobilityRestrictions: ['wrist-flexion'],
+      equipment: ['gym'],
+      sex: 'female',
+      workMax: { wrist_flexors: 70 },
+    });
     const snap: any = res.armPlan.inputSnapshot;
     expect(snap.injuries?.[0]?.muscle).toBe('wrist_flexors');
     expect(snap.mobilityRestrictions).toContain('wrist-flexion');
     expect(snap.equipment).toContain('gym');
     expect(snap.sex).toBe('female');
     expect(snap.workMax?.wrist_flexors).toBe(70);
+  });
+
+  it('opts: favorites/excluded доезжают, BB-ключи workMax в ARM не протекают', () => {
+    const res = buildArmBlock({ blockKey: 'arm-fav', weeks: 4, phase: 'accumulation' }, baseConfig, {
+      level: 'intermediate',
+      favoriteExercises: ['wrist_curl_db'],
+      excludedExercises: ['wrist_ext_bb'],
+      // Профиль общий для ББ и ARM: чужие ключи не должны попасть в снапшот ARM.
+      workMax: { wrist_flexors: 70, chest: 120, back: 150 } as any,
+    });
+    const snap: any = res.armPlan.inputSnapshot;
+    expect(snap.favoriteExercises).toEqual(['wrist_curl_db']);
+    expect(snap.excludedExercises).toEqual(['wrist_ext_bb']);
+    expect(snap.workMax?.wrist_flexors).toBe(70);
+    expect(snap.workMax?.chest).toBeUndefined();
+    expect(snap.workMax?.back).toBeUndefined();
   });
 });
 

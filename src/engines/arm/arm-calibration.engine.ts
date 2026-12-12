@@ -14,7 +14,7 @@
  */
 import { armEpley1RM, holdE1RM } from './arm-load-quant.engine';
 import { resolveArmLevelByTests, type BenchLevel } from './arm-benchmarks.engine';
-import type { ArmCalibrationEntry, ArmCalibrationExercise } from './arm-types';
+import type { ArmCalibrationEntry, ArmCalibrationExercise, ArmExercise, ArmPlan } from './arm-types';
 
 export type { ArmCalibrationEntry, ArmCalibrationExercise } from './arm-types';
 
@@ -140,10 +140,13 @@ export function calibrateArmWorkMax(
   let estimated = 0;
   const rank: Record<'measured' | 'estimated', number> = { measured: 2, estimated: 1 };
   const kept: Record<string, 'measured' | 'estimated'> = {};
+  const support: { rolling?: number; axle?: number } = {};
   for (const entry of entries) {
     try {
       const est = estimateEntry(entry);
       if (!est) continue;
+      if (est.key === 'grip_support' && entry.exercise === 'rolling_thunder') support.rolling = est.kg;
+      if (est.key === 'grip_support' && entry.exercise === 'apollon_axle') support.axle = est.kg;
       const prevKg = out.workMaxPatch[est.key];
       const prevConf = kept[est.key];
       if (prevKg != null && prevConf) {
@@ -160,6 +163,13 @@ export function calibrateArmWorkMax(
     } catch {
       /* один битый замер не ломает калибровку */
     }
+  }
+  if (support.rolling != null && support.axle != null) {
+    const min = Math.min(support.rolling, support.axle);
+    out.workMaxPatch['grip_support'] = min;
+    out.notes.push(
+      `grip_support: min(RT ${support.rolling}, Axle ${support.axle}) = ${min} кг — один пул, безопасный минимум`,
+    );
   }
   if (Object.keys(out.workMaxPatch).length === 0) {
     out.notes.push('Калибровка: замеры не распознаны (нужны вес и повторы/холд).');
@@ -183,6 +193,95 @@ export function calibrateArmWorkMax(
   if (measured === 0)
     out.notes.push('Все замеры — оценочные (высокие повторы/ступени): перепроверьте на 5–8 повторах.');
   return out;
+}
+
+/** Результат калибровки из тестовой недели: замеры, оценка и честные пропуски. */
+export interface ArmTestWeekCalibrationResult {
+  entries: ArmCalibrationEntry[];
+  result: ArmCalibrationResult;
+  /** Замеры, которые не калибруются весом (боковой холд, CoC без уровня). */
+  skipped: string[];
+  notes: string[];
+}
+
+/** Самый тяжёлый заполненный подход тестового упражнения (вес 0 = не заполнено). */
+function pickTestSet(ex: ArmExercise): { weightKg: number; reps: number; holdSec: number } | null {
+  let best: { weightKg: number; reps: number; holdSec: number } | null = null;
+  for (const ws of Array.isArray(ex.workSets) ? ex.workSets : []) {
+    const weightKg = Number(ws?.weight);
+    if (!Number.isFinite(weightKg) || weightKg <= 0) continue;
+    const reps = Number(ws?.reps);
+    const holdSec = Number(ws?.holdSeconds ?? ex.holdSeconds);
+    if (!best || weightKg > best.weightKg) best = { weightKg, reps, holdSec };
+  }
+  return best;
+}
+
+/**
+ * Калибровка workMax из тестовой недели (замкнутый контур: план → факт → workMax).
+ *
+ * Сканирует упражнения с `provenanceSource === 'arm-test-week'`, у которых пользователь
+ * вписал фактический вес, и переводит их в те же замеры, что и ручная калибровка.
+ * Вес 0 — тест не пройден, ничего не выдумываем. Холд бокового давления и CoC
+ * без уровня пропускаются: первый не сингл, второму нужен уровень эспандера.
+ */
+export function calibrationFromTestWeek(
+  plan: ArmPlan | null | undefined,
+  opts?: { bodyWeightKg?: number },
+): ArmTestWeekCalibrationResult {
+  const entries: ArmCalibrationEntry[] = [];
+  const skipped: string[] = [];
+  const notes: string[] = [];
+  const weeks = plan && Array.isArray(plan.weeks) ? plan.weeks : [];
+  for (const week of weeks) {
+    for (const session of week?.sessions || []) {
+      for (const ex of session?.exercises || []) {
+        if (ex?.provenanceSource !== 'arm-test-week') continue;
+        const set = pickTestSet(ex);
+        if (!set) continue;
+        const name = String(ex.name || '');
+        const id = String(ex.exerciseId || '');
+        if (id === 'rolling_thunder') {
+          entries.push({ exercise: 'rolling_thunder', weightKg: set.weightKg, reps: 1, rir: 0 });
+        } else if (id === 'apollon_axle') {
+          entries.push({ exercise: 'apollon_axle', weightKg: set.weightKg, reps: 1, rir: 0 });
+        } else if (id === 'plate_pinch_hold') {
+          entries.push({
+            exercise: 'plate_pinch_hold',
+            weightKg: set.weightKg,
+            holdSec: set.holdSec > 0 ? set.holdSec : 15,
+          });
+        } else if (String(ex.muscle) === 'wrist_flexors' && /5\s*ПМ/i.test(name)) {
+          entries.push({
+            exercise: 'wrist_curl',
+            weightKg: set.weightKg,
+            reps: Number.isFinite(set.reps) && set.reps > 0 ? set.reps : 5,
+            rir: 0,
+          });
+        } else if (String(ex.muscle) === 'pronators') {
+          entries.push({
+            exercise: 'pronation_hold',
+            weightKg: set.weightKg,
+            ...(set.holdSec > 0 ? { holdSec: set.holdSec } : {}),
+          });
+        } else if (id === 'coc_gripper' || String(ex.muscle) === 'grip_crush') {
+          skipped.push(`${name || id}: CoC — нужен уровень эспандера, вес не калибрует`);
+        } else if (String(ex.muscle) === 'side_pressure') {
+          skipped.push(`${name || 'боковое'}: холд ≠ сингл — вес не калибрует`);
+        } else {
+          skipped.push(`${name || id || String(ex.muscle)}: нет правила калибровки из теста`);
+        }
+      }
+    }
+  }
+  // Старые тестовые недели не должны перетирать свежие: на упражнение — последний замер.
+  const latest = new Map<ArmCalibrationExercise, ArmCalibrationEntry>();
+  for (const entry of entries) latest.set(entry.exercise, entry);
+  const deduped = [...latest.values()];
+  const result = calibrateArmWorkMax(deduped, { bodyWeightKg: opts?.bodyWeightKg });
+  notes.push(`Из тестовой недели: замеров ${deduped.length}, пропущено ${skipped.length}.`);
+  notes.push(...result.notes);
+  return { entries: deduped, result, skipped, notes };
 }
 
 /** Протокол калибровочной недели: что и как тестировать (практика, не мед. предписание). */

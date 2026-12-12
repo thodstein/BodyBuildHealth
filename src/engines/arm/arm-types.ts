@@ -192,6 +192,8 @@ export interface ArmBuilderInput {
     cupHoldSec?: number;
     cocLevel?: number;
     rtKg?: number;
+    axleKg?: number;
+    pinchKg?: number;
     sideKg?: number;
   };
   // ── TOP T1–T8 (все опциональны, движок обратно совместим) ──

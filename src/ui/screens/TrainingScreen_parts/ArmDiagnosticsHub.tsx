@@ -122,12 +122,12 @@ import { OrthoScreenCard } from './OrthoScreenCard';
 import { erIrVerdict } from '../../../engines/arm/arm-shoulder-erir.engine';
 import type { ArmPoseSummary } from '../../../engines/cv/pose-angles.engine';
 import { hasArmPoseSummaryCore } from '../../../engines/cv/pose-angles.engine';
+import { ARM_CONSENT_KEY } from '../../../engines/arm/arm-consent';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
 // Тестовые замеры (RT/Axle/pinch, TIQ, матчап) — данные здоровья: пишем только
 // после явного согласия. '0' — отказ, он переживает перезагрузку и блокирует и чтение.
-const ARM_CONSENT_KEY = 'he_arm_consent_v1';
 function hasArmConsentRefusal(): boolean {
   try {
     return typeof localStorage !== 'undefined' && localStorage.getItem(ARM_CONSENT_KEY) === '0';
@@ -191,6 +191,28 @@ function loadP1State(): Record<string, any> {
     return j && typeof j === 'object' ? j : {};
   } catch {
     return {};
+  }
+}
+
+/** Явный сброс: 4 ключа тестовых замеров (v4, P1, TIQ, матчап). */
+function clearArmHealthKeys(): void {
+  try {
+    if (typeof localStorage === 'undefined') return;
+    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(P1_KEY);
+    localStorage.removeItem(TIQ_KEY);
+    localStorage.removeItem(MU_KEY);
+    for (const key of [
+      'he_arm_force_trials',
+      'he_arm_measure_history',
+      'he_arm_platform_log',
+      'he_arm_asymmetry_hist',
+      'he_arm_humerus_checks',
+    ]) {
+      localStorage.removeItem(key);
+    }
+  } catch {
+    /* noop */
   }
 }
 
@@ -349,12 +371,15 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const [consent, setConsentState] = useState<boolean>(loadArmConsent);
   /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
   const changeConsent = (next: boolean) => {
-    setConsentState(next);
     try {
+      // Повторное согласие после отказа: старые скрытые замеры удаляем явно,
+      // иначе дефолтное состояние молча затирало бы их (data loss без уведомления).
+      if (next && hasArmConsentRefusal()) clearArmHealthKeys();
       if (typeof localStorage !== 'undefined') localStorage.setItem(ARM_CONSENT_KEY, next ? '1' : '0');
     } catch {
       /* noop */
     }
+    setConsentState(next);
   };
   const [tab, setTab] = useState<HubTab>('grip');
   const [toast, setToast] = useState<string>('');
@@ -523,6 +548,68 @@ export const ArmDiagnosticsHub: React.FC = () => {
     setTiqStrap(false);
     setTiqCenter('');
     setTiqFinish('');
+  };
+  /** Явное удаление сохранённых замеров: 4 ключа, state/TIQ/MU/P1 → дефолт, marker '0'. */
+  const wipeArmData = () => {
+    clearArmHealthKeys();
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(ARM_CONSENT_KEY, '0');
+    } catch {
+      /* noop */
+    }
+    setConsentState(false);
+    setState(DEFAULT_STATE);
+    setTiq([]);
+    setMuState({ opp: 'unknown', hand: 'unknown', wd: '' });
+    setSpecWeeks('6');
+    setMobWristFlex(true);
+    setMobWristExt(true);
+    setMobPron(true);
+    setMobSup(true);
+    setMobElbow(true);
+    setMobRetest('');
+    setMobMsg('');
+    setPainElbow('');
+    setPainWrist('');
+    setSleepHours('');
+    setAttKg('');
+    setAttOk(true);
+    setAttTick((x) => x + 1);
+    setMvPhase('');
+    setMvDetail('');
+    setStReaction('');
+    setStFalse('');
+    setStCenter('');
+    setVecSR('');
+    setVecSP('');
+    setVecSB('');
+    setVecSS('');
+    setVecMR('');
+    setVecMP('');
+    setVecMB('');
+    setVecMS('');
+    setVecPR('');
+    setVecPP('');
+    setVecPB('');
+    setVecPS('');
+    setTsWrist('');
+    setTsPron('');
+    setTsRising('');
+    setTsPin('');
+    setTsR1('');
+    setTsR3('');
+    setFlElbow('');
+    setFlShoulder('');
+    setFlPeg('');
+    setFlClean('');
+    setFlLosing('');
+    setDgLosing(false);
+    setDgSideMax(false);
+    setDgFatigue(false);
+    setDgPress(false);
+    setDgElbow('');
+    setToast('🗑 Сохранённые замеры удалены — согласие отозвано');
+    setTimeout(() => setToast(''), 3000);
   };
   useEffect(() => {
     // Без согласия тестовые замеры в хранилище не пишутся — состояние живёт в памяти.
@@ -2641,6 +2728,11 @@ export const ArmDiagnosticsHub: React.FC = () => {
               ? '🔒 Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) сохраняются только на этом устройстве.'
               : 'Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) хранятся локально только с согласия. Пока его нет, хаб работает, но ничего не записывает.'}
           </div>
+          {!consent && hasArmConsentRefusal() && (
+            <div data-arm="arm-consent-refusal-note" style={{ marginTop: 6, fontSize: 11, lineHeight: 1.4 }}>
+              Старые скрытые замеры будут удалены при включении согласия
+            </div>
+          )}
           <div className="ad-chips" style={{ marginTop: 8 }}>
             <AdChip
               active={consent}
@@ -2651,6 +2743,16 @@ export const ArmDiagnosticsHub: React.FC = () => {
             >
               {consent ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
             </AdChip>
+            {consent && (
+              <AdBtn
+                variant="danger"
+                data-arm="arm-consent-wipe"
+                aria-label="Удалить сохранённые замеры"
+                onClick={wipeArmData}
+              >
+                Удалить сохранённые замеры
+              </AdBtn>
+            )}
           </div>
         </div>
       </AdCard>

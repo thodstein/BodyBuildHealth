@@ -282,6 +282,8 @@ export function buildArmBlock(
     competitionDate?: string;
     injuries?: ArmInjury[];
     mobilityRestrictions?: string[];
+    favoriteExercises?: string[];
+    excludedExercises?: string[];
     equipment?: string[];
     sex?: 'male' | 'female';
     workMax?: Record<string, number>;
@@ -314,7 +316,7 @@ export function buildArmBlock(
     weeks,
     gripFocus: config.gripFocus as any,
     gripImplement: config.gripImplement as any,
-    workMax: config.workMax ?? opts?.workMax,
+    workMax: armWorkMaxOnly(config.workMax ?? opts?.workMax),
     weakPoints: config.weakPoints,
     focusGroup: config.focusGroup,
     specialization: !!config.specialization,
@@ -324,8 +326,8 @@ export function buildArmBlock(
     // списки избранного/исключённого — UI-профиль шёл в обычный buildArmPlan
     // (handleBuild), но не в buildArmBlock. Теперь патч профиля доезжает целиком.
     mobilityRestrictions: config.mobilityRestrictions ?? opts?.mobilityRestrictions,
-    favoriteExercises: config.favoriteExercises,
-    excludedExercises: config.excludedExercises,
+    favoriteExercises: config.favoriteExercises ?? opts?.favoriteExercises,
+    excludedExercises: config.excludedExercises ?? opts?.excludedExercises,
     planStartWeek: config.planStartWeek ?? opts?.planStartWeek,
     sex: (config.sex ?? opts?.sex) as any,
     weightClass: (config as any).weightClass || (block as any).weightClass,

@@ -671,7 +671,7 @@ store-модулях, per-block дисциплина). Локально, без 
 `project_verify` дважды прерывался перезапуском сервера инструментов; вместо него
 прогнаны те же команды напрямую (tsc, ARM, annual+pose, UI, APK-маркеры).
 
-### 11.3. Остаток
+### 11.3. Остаток (закрыт 2026-12-12, см. §12)
 
 - **Полный `type-check`**: единственная ошибка — чужой WIP
   `NutritionScreen_parts/IndividualPlan/IndividualPlanContext.tsx`
@@ -681,3 +681,70 @@ store-модулях, per-block дисциплина). Локально, без 
 - **Consent-политика**: прямые вызовы store-модулей теперь требуют marker `'1'`;
   импорт результата без согласия осознанно не пишет журнал помоста.
 - Релизный APK и iOS не собирались; пуша и релиза не было.
+
+## 12. Полное закрытие ARM-планировщика (2026-12-12)
+
+### 12.1. Что закрыто
+
+- **Тестовая неделя → workMax/уровень**: `calibrationFromTestWeek(plan)` сканирует
+  `provenanceSource='arm-test-week'`, берёт последний замер на упражнение (старые
+  тестовые недели не перетирают свежие), маппит RT/Axle/pinch/5ПМ кисти/пронацию,
+  возвращает patch + confidence + level. В конструкторе кнопка
+  `data-arm="calibration-from-test"` «Взять из тестовой недели»; ручная и
+  тестовая калибровка применяют `BenchLevel → ArmLevel` (competitive→advanced,
+  elite→enhanced). Боковой холд/CoC-вес честно пропускаются (не сингл/не уровень);
+  flash просит пересобрать план, т.к. workMax — вход сборки.
+- **Axle/pinch в benchmark-путь**: `BenchToWorkMaxInput` + `workMaxFromBenchmarks`
+  (`axleKg`/`pinchKg`); для общего пула `grip_support` берётся **min(RT, Axle)**,
+  а не max — иначе RT-день получал бы вес выше собственного 1RM; `pinchKg → grip_pinch`.
+  Поля в карточке бенчмарков; `ArmBuilderInput.bench` типизирован.
+- **Hybrid-тестовая неделя**: RT, боковой холд, пронация, щипок — 4 замера с весом 0.
+- **Consent**: повторное согласие после отказа явно удаляет старые health-ключи
+  (v4/P1/TIQ/MU + force/measure/platform/asymmetry/humerus) с предупреждением в
+  карточке; добавлена кнопка `data-arm="arm-consent-wipe"` «Удалить сохранённые
+  замеры» (marker `'0'`, сброс state/TIQ/MU/P1). Humerus-чеклист больше не
+  читает/пишет `he_arm_humerus_checks` без согласия; ключ consent один
+  (`arm-consent.ts`).
+- **Годовой профиль**: favorites/excluded добавлены в opts; `workMax` из профиля
+  фильтруется `armWorkMaxOnly` (BB-ключи не попадают); массовый селект
+  `data-arm="arm-discipline-all"` «Дисциплина всех ARM» меняет только ARM-блоки.
+- **Частота 2×/нед**: дефолтный `splitMuscleFrequency` уже разносит мышцу на две
+  сессии при ≥4 сетах донора; `coveragePriority` — осознанная опция, которая
+  разрешает донора с 3 сетами и расширяет ранний scope. Решение: оставить opt-in,
+  потому что канон сессии 6/24 и нет источника, требующего 2× при равном объёме.
+- **Tendon-бюджет**: числа 12/16/18/22 остаются эвристикой; в хабе подписаны
+  «эвристика, не валидированная норма». Валидированного арм-специфичного
+  недельного капа в литературе нет — число не выдаётся за норму.
+
+### 12.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `npm run type-check` | **1 чужая ошибка** `NutritionScreen_parts/IndividualPlan/planner-female-cycle.ts` (`EAStatus` union); ARM-скоуп `tsc` — **0** |
+| `vitest src/engines/arm` | **127 файлов / 1653 теста, 0 падений** |
+| `vitest annual-training + pose-angles` | **9 файлов / 150 тестов, 0 падений** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **42 файла / 367 тестов, 0 падений** |
+| `npm run verify:apk-design` | **OK** |
+| `git diff --check` | **0** |
+| APK | `build:native` + `assembleDebug` OK; install/launch OK; `logcat` пуст по FATAL/JS |
+
+### 12.3. Live APK smoke (CDP по WebView)
+
+- Открыт ARM-конструктор → «Год» → «Собрать год»: `1 блок · тейпер 0 · предупр. 4 ·
+  в общий годовой план: собрано 1, пропущено 0, ошибок 0`.
+- Открыт «Интеллект тренировки» → «Арм-диагностика»: consent-карточка видна;
+  «Дать согласие» → marker `he_arm_consent_v1='1'`; wipe → marker `'0'`,
+  `he_arm_diagnostics_hub_v4=null`, тост «Сохранённые замеры удалены».
+- `logcat` после сценария: пусто по FATAL/Uncaught/TypeError/ReferenceError.
+
+### 12.4. Остаток
+
+- Релизный APK (CI/keystore) и iOS (macOS) не собирались; пуша/релиза не было.
+- `arm-test-week` не планирует CoC по уровню (только вес) и боковой холд не
+  калибрует — это осознанно, в UI/notes подписано.
+- `grip_support` — единый пул RT/Axle: если заполнен только Axle, RT-дни
+  дозируются от Axle (UI подписан «RT/Axle»); раздельные имплементы потребовали
+  бы отдельных ключей exerciseId.
+- Годовой ARM-профиль передаётся через opts сборки, а не persists в
+  `AnnualBlockConfig`; при сборке из другого экрана без профиля блок получит
+  дефолты. `MacrocyclePanel` и `ArmAutoConstructor` профиль передают.

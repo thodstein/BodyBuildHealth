@@ -19,7 +19,8 @@ import { ruCount, RU_SETS } from '../../../engines/ru-plural';
 /** PRO-3 P8: позиционный чек-лист — локальный стейт ритуала (персистится в he_arm_humerus_checks).
  * PRO-5 №5: провалы дублируются в he_arm_humerus_checks — мост в конструктор (ось/warmup). */
 const HUMERUS_CHECKS_KEY = 'he_arm_humerus_checks';
-function loadHumerusFailed(): string[] {
+function loadHumerusFailed(consent: boolean): string[] {
+  if (!consent) return [];
   try {
     if (typeof localStorage === 'undefined') return [];
     const j = JSON.parse(localStorage.getItem(HUMERUS_CHECKS_KEY) || 'null');
@@ -27,20 +28,27 @@ function loadHumerusFailed(): string[] {
     return Array.isArray(j?.failed) ? j.failed.filter((x: unknown): x is string => typeof x === 'string' && ids.has(x)) : [];
   } catch { return []; }
 }
-function HumerusChecklist() {
+function HumerusChecklist({ consent }: { consent: boolean }) {
   // Аудит 2026-11: провалы писались в localStorage, но при ремаунте таба снова были «✓» —
   // инициализируем из сохранённого; пишем только на действие (mount не должен врать мосту).
-  const [failed, setFailed] = React.useState<string[]>(loadHumerusFailed);
-  const toggle = (id: string) => setFailed((p) => {
-    const next = p.includes(id) ? p.filter((x) => x !== id) : [...p, id];
-    try {
-      // `touchedAt` — МОМЕНТ ВО ВРЕМЕНИ, а не календарный день, поэтому здесь
-      // UTC-таймстемп без среза: контракт канона различает «календарную дату»
-      // (только из core/local-date) и «событие» (updatedAt/touchedAt — UTC).
-      if (typeof localStorage !== 'undefined') localStorage.setItem(HUMERUS_CHECKS_KEY, JSON.stringify({ failed: next, touchedAt: new Date().toISOString() }));
-    } catch { /* noop */ }
-    return next;
-  });
+  // Consent 2026-12: без согласия чек-лист живёт только в памяти и не читает старые данные.
+  const [failed, setFailed] = React.useState<string[]>(() => loadHumerusFailed(consent));
+  React.useEffect(() => {
+    setFailed(loadHumerusFailed(consent));
+  }, [consent]);
+  const toggle = (id: string) => {
+    if (!consent) return;
+    setFailed((p) => {
+      const next = p.includes(id) ? p.filter((x) => x !== id) : [...p, id];
+      try {
+        // `touchedAt` — МОМЕНТ ВО ВРЕМЕНИ, а не календарный день, поэтому здесь
+        // UTC-таймстемп без среза: контракт канона различает «календарную дату»
+        // (только из core/local-date) и «событие» (updatedAt/touchedAt — UTC).
+        if (typeof localStorage !== 'undefined') localStorage.setItem(HUMERUS_CHECKS_KEY, JSON.stringify({ failed: next, touchedAt: new Date().toISOString() }));
+      } catch { /* noop */ }
+      return next;
+    });
+  };
   const res = checkHumerusChecklist(failed);
   return (
     <div>
@@ -135,7 +143,7 @@ export function HubPressureTab({ H }: { H: any }) {
       {/* 26.10.2026: живое видео за столом (оффлайн) — трек кисти → тип траектории */}
       <ArmVideoTracker onCycles={H.onTrackCycles} />
         <AdSec title="🦴 Чек-лист плеча перед тяжёлым столом" collapsible defaultOpen={false} summary="5 чеков">
-          <HumerusChecklist />
+          <HumerusChecklist consent={!!H.consent} />
           <div className="ad-muted">Маркеры: ось «кисть–локоть–плечо», запястье не позади плеча (81% переломов — сломанная ось). Side-прогрессия ≤10%/нед, RIR≥2.</div>
         </AdSec>
         <AdSec title="Side/Back vs норма WAF">
@@ -538,7 +546,7 @@ export function HubRecoveryTab({ H }: { H: any }) {
         </AdSec>
         <AdSec title={`Tendon Load · лимит ${tendonWeeklyLimit(state.level)}`}>
           <div className="ad-muted">{report.tendonLoad != null ? `${ruCount(report.tendonLoad, RU_SETS)}/нед` : 'план не подключён — недельная нагрузка не оценена'} · Side MRV {H.landmarks.side.mrv} · TendonCap 1.2× vs Muscle 1.7×</div>
-          <div className="ad-muted">Beginner 12 / Inter 16 / Adv 18 / Enh 22 — GripStrength F1 3с эксцентрик</div>
+          <div className="ad-muted">Beginner 12 / Inter 16 / Adv 18 / Enh 22 — эвристика, не валидированная норма (GripStrength F1 3с эксцентрик)</div>
         </AdSec>
         <AdSec title="Дополнительно">
           <div className="ad-muted">Техника: {state.technique} · Уровень: {state.level} · Направление: {state.direction} · Углы: {angles.elbowDeg}°/{angles.forearmDeg}°/{angles.wristDeg}°</div>

@@ -6,7 +6,7 @@
  */
 import React from 'react';
 import { describe, expect, it, beforeEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { MacrocyclePanel } from '../MacrocyclePanel';
 import { loadAnnualTrainingPlan } from '../../../../engines/annual-training/annual-training-storage';
 import { serializeMacro, type Macrocycle } from '../../../../engines/lms/macrocycle.engine';
@@ -16,7 +16,13 @@ vi.mock('../../../../core/profile-manager', () => ({
     settings: {
       personal: { age: 41, weight: 92, sex: 'male', bodyFat: 18 },
       lifestyle: { sleepHours: 6.5, stressLevel: 7 },
-      training: { daysPerWeek: 4, equipment: ['gym'] },
+      training: {
+        daysPerWeek: 4,
+        equipment: ['gym'],
+        workMax: { wrist_flexors: 60, chest: 120 },
+        favoriteExercises: ['wrist_curl_db'],
+        excludedExercises: ['wrist_ext_bb'],
+      },
       health: {
         injuries: [{ location: 'elbow', painLevel: 4 }],
         mobilityRestrictions: ['wrist-flexion'],
@@ -78,6 +84,10 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     expect(snap!.stressLevel).toBe(7);
     expect(snap!.sex).toBe('male');
     expect(snap!.equipment).toContain('gym');
+    expect(snap!.favoriteExercises).toContain('wrist_curl_db');
+    expect(snap!.excludedExercises).toContain('wrist_ext_bb');
+    expect((snap!.workMax as any)?.wrist_flexors).toBe(60);
+    expect((snap!.workMax as any)?.chest).toBeUndefined();
     expect((snap!.mobilityRestrictions as string[]) || []).toContain('wrist-flexion');
     expect((snap!.injuries as any[])?.some((i) => i.muscle === 'elbow')).toBe(true);
     // Дисциплина по умолчанию — армрестлинг (fallback opts для ARM-года).
@@ -111,5 +121,36 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     expect(block.config.discipline).toBe('armlifting');
     const snap = block.result?.armPlan?.inputSnapshot as Record<string, unknown> | undefined;
     expect(snap?.discipline).toBe('armlifting');
+  });
+
+  it('«Дисциплина всех ARM» пишет все ARM-блоки, не-ARM не трогает', async () => {
+    await openArmBlock();
+    // Второй ARM-блок: переключаем базовый блок (нед 1–6) на арм-конструктор.
+    fireEvent.click(screen.getByLabelText(/^Блок .*недели 1-6/));
+    await waitFor(() => expect(screen.queryByText('Дисциплина блока')).toBeNull());
+    fireEvent.click(screen.getByText('💪 Арм (арм-авто)'));
+    await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks.filter((b) => b.ref.kind === 'ARM').length).toBe(2));
+
+    const before = loadAnnualTrainingPlan()!;
+    const nonArmBefore = before.blocks
+      .filter((b) => b.ref.kind !== 'ARM')
+      .map((b) => ({ key: b.ref.blockKey, discipline: b.config.discipline }));
+    expect(nonArmBefore.length).toBeGreaterThan(0);
+
+    const bulk = document.querySelector('[data-arm="arm-discipline-all"]');
+    expect(bulk).toBeTruthy();
+    fireEvent.click(within(bulk as HTMLElement).getByText('Дисциплина всех ARM'));
+    fireEvent.click(screen.getByText('Армлифтинг'));
+
+    await waitFor(() => {
+      const plan = loadAnnualTrainingPlan()!;
+      const arm = plan.blocks.filter((b) => b.ref.kind === 'ARM');
+      expect(arm.length).toBe(2);
+      expect(arm.every((b) => b.config.discipline === 'armlifting')).toBe(true);
+      const nonArm = plan.blocks.filter((b) => b.ref.kind !== 'ARM');
+      expect(nonArm.map((b) => ({ key: b.ref.blockKey, discipline: b.config.discipline }))).toEqual(nonArmBefore);
+      expect(nonArm.every((b) => b.config.discipline === undefined)).toBe(true);
+    });
+    await waitFor(() => expect(screen.getByText(/Дисциплина всех ARM: армлифтинг/)).toBeTruthy());
   });
 });

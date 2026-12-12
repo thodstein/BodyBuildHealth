@@ -6,7 +6,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildArmPlan } from '../arm-builder.engine';
 import { finalizeArmPlan } from '../arm-finalize.engine';
-import { calibrateArmWorkMax, armCalibrationProtocol } from '../arm-calibration.engine';
+import { calibrateArmWorkMax, calibrationFromTestWeek, armCalibrationProtocol } from '../arm-calibration.engine';
 import { injectArmTestWeek, planArmTestWeeks, buildArmTestExercises } from '../arm-test-week.engine';
 import { hookVolumeOf } from '../arm-pro5-safety.engine';
 import { workMaxFromBenchmarks } from '../arm-load-quant.engine';
@@ -65,6 +65,13 @@ describe('калибровка workMax (P0-1)', () => {
     ]);
     expect(r.workMaxPatch.grip_support).toBe(100);
     expect(r.workMaxPatch.grip_pinch).toBeGreaterThan(0);
+  });
+  it('armlifting: RT и Axle вместе → min, чтобы RT-день не получил Axle-максимум', () => {
+    const r = calibrateArmWorkMax([
+      { exercise: 'rolling_thunder', weightKg: 70, reps: 1, rir: 0 },
+      { exercise: 'apollon_axle', weightKg: 100, reps: 1, rir: 0 },
+    ]);
+    expect(r.workMaxPatch.grip_support).toBe(70);
   });
   it('8 повторов @RIR5 (13 eff) — оценка, а не «измеренный» максимум', () => {
     const r = calibrateArmWorkMax([{ exercise: 'wrist_curl', weightKg: 40, reps: 8, rir: 5 }]);
@@ -295,6 +302,18 @@ describe('тестовая неделя (P1-7)', () => {
     }
     expect(ex.some((e) => /сгибание кисти/.test(String(e.name)))).toBe(false);
   });
+  it('hybrid: RT + боковое 10с + пронация 15с + щипок 15с, вес 0', () => {
+    const ex = buildArmTestExercises('intermediate', { discipline: 'hybrid' });
+    expect(ex.length).toBe(4);
+    expect(ex.map((e) => e.exerciseId)).toEqual(['rolling_thunder', undefined, undefined, 'plate_pinch_hold']);
+    expect(ex.map((e) => e.muscle)).toEqual(['grip_support', 'side_pressure', 'pronators', 'grip_pinch']);
+    expect(ex[1].holdSeconds).toBe(10);
+    expect(ex[2].holdSeconds).toBe(15);
+    expect(ex[3].holdSeconds).toBe(15);
+    for (const e of ex) {
+      for (const ws of e.workSets) expect(Number(ws.weight)).toBe(0);
+    }
+  });
   it('armwrestling: шаблон замеров не меняется (кисть/пронация/боковое/RT)', () => {
     const plan = finalizeArmPlan(buildArmPlan({ ...BASE } as any), { level: 'intermediate' });
     const res = injectArmTestWeek(plan, { targets: [4], level: 'intermediate' });
@@ -386,6 +405,76 @@ describe('тестовая неделя (P1-7)', () => {
       expect(Number(b.sets)).toBe(3);
       expect(b.workSets.every((ws: any) => Number(ws.holdSeconds) === 20)).toBe(true);
     }
+  });
+});
+
+describe('калибровка из тестовой недели (замкнутый контур)', () => {
+  it('заполненные замеры плана → patch кисти/поддержки/пинча', () => {
+    const plan: any = make({ discipline: 'armlifting', testWeekEvery: 8 });
+    const testEx = allEx(plan).filter((e: any) => e.provenanceSource === 'arm-test-week');
+    expect(testEx.length).toBe(4);
+    const byId = (id: string) => testEx.find((e: any) => e.exerciseId === id);
+    const rt = byId('rolling_thunder');
+    rt.workSets.forEach((ws: any) => (ws.weight = 80));
+    const axle = byId('apollon_axle');
+    axle.workSets.forEach((ws: any) => (ws.weight = 90));
+    const pinch = byId('plate_pinch_hold');
+    pinch.workSets.forEach((ws: any) => {
+      ws.weight = 20;
+      ws.holdSeconds = 15;
+    });
+    // В armlifting-шаблоне нет 5ПМ кисти — добавляем её руками, как ручной замер.
+    const wrist = buildArmTestExercises('intermediate')[0];
+    wrist.workSets.forEach((ws: any) => {
+      ws.weight = 40;
+      ws.reps = 5;
+    });
+    const testSession = plan.weeks.flatMap((w: any) => w.sessions).find((s: any) => s.sessionTag === 'Test');
+    testSession.exercises.push(wrist);
+
+    const cal = calibrationFromTestWeek(plan, { bodyWeightKg: 80 });
+    expect(cal.entries.length).toBe(4);
+    expect(cal.result.workMaxPatch.wrist_flexors).toBe(46.5);
+    expect(cal.result.workMaxPatch.grip_support).toBe(80); // min(RT 80, Axle 90)
+    expect(cal.result.workMaxPatch.grip_pinch).toBe(21);
+    expect(cal.result.confidence).toBe('measured');
+    expect(cal.notes.some((n) => n.includes('тестовой недели'))).toBe(true);
+  });
+  it('боковой холд и CoC-вес пропускаются с пометкой, без выдуманных кг', () => {
+    const plan: any = {
+      weeks: [
+        {
+          week: 1,
+          sessions: [
+            {
+              exercises: [
+                {
+                  provenanceSource: 'arm-test-week',
+                  muscle: 'side_pressure',
+                  name: 'Тест: боковое — холд',
+                  workSets: [{ weight: 30, reps: 1, holdSeconds: 10 }],
+                  holdSeconds: 10,
+                },
+                {
+                  provenanceSource: 'arm-test-week',
+                  muscle: 'grip_crush',
+                  name: 'Тест: CoC — сингл',
+                  exerciseId: 'coc_gripper',
+                  workSets: [{ weight: 50, reps: 1 }],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    };
+    const cal = calibrationFromTestWeek(plan);
+    expect(cal.entries).toEqual([]);
+    expect(cal.skipped.length).toBe(2);
+    expect(cal.skipped.some((s) => /сингл/.test(s))).toBe(true);
+    expect(cal.skipped.some((s) => /CoC/.test(s))).toBe(true);
+    expect(cal.result.confidence).toBe('insufficient');
+    expect(cal.result.workMaxPatch).toEqual({});
   });
 });
 
@@ -531,6 +620,14 @@ describe('cup-холд в бенчмарках (данные, а не мёртв
     const wm = workMaxFromBenchmarks({ cupHoldSec: 20 });
     expect(wm.wrist_flexors).toBeGreaterThan(0);
     expect(wm['wrist_flexors_cup_hold']).toBeUndefined();
+  });
+});
+
+describe('Axle/щипок в бенчмарках (armlifting)', () => {
+  it('axle → grip_support как min(RT, Axle), pinch → grip_pinch', () => {
+    expect(workMaxFromBenchmarks({ rtKg: 80, axleKg: 90 }).grip_support).toBe(80);
+    expect(workMaxFromBenchmarks({ rtKg: 100, axleKg: 90 }).grip_support).toBe(90);
+    expect(workMaxFromBenchmarks({ pinchKg: 20 }).grip_pinch).toBe(20);
   });
 });
 

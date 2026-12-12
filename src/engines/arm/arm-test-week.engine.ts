@@ -94,11 +94,23 @@ export function buildArmTestExercises(
       base('grip_crush', 'Тест: CoC — сингл', 1, 1, undefined, 'coc_gripper'),
     ];
   }
+  // Hybrid: и стол, и grip-имплементы — 4 замера, которые калибруют и кисть/пронацию,
+  // и поддержку/пинч. Сила бокового — холд, но калибровщик честно её пропускает (не сингл).
+  if (String(opts.discipline || '').toLowerCase() === 'hybrid') {
+    return [
+      base('grip_support', 'Тест: Rolling Thunder — сингл', 1, 1, undefined, 'rolling_thunder'),
+      base('side_pressure', 'Тест: боковое — холд', 1, 1, 10),
+      base('pronators', 'Тест: пронация — холд', 1, 1, 15),
+      base('grip_pinch', 'Тест: щипок — холд', 1, 1, 15, 'plate_pinch_hold'),
+    ];
+  }
   const core = [
     base('wrist_flexors', 'Тест: сгибание кисти 5ПМ', 2, 5),
     base('pronators', 'Тест: пронация — холд', 1, 1, 15),
     base('side_pressure', 'Тест: боковое — холд', 1, 1, 10),
-    base('grip_support', 'Тест: Rolling Thunder — сингл', 1, 1),
+    // exerciseId нужен замкнутому контуру калибровки: иначе RT из теста не отличить
+    // от прочих grip_support-упражнений (calibrationFromTestWeek).
+    base('grip_support', 'Тест: Rolling Thunder — сингл', 1, 1, undefined, 'rolling_thunder'),
   ];
   // Endurance-цель: пятый замер — «долгая схватка» 3×20 с изометрия.
   // Это практика клуба, а НЕ валидированный тест: число не выдаётся за норму.
