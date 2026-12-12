@@ -36,9 +36,11 @@ export function workMaxFromArmPlan(plan: ArmPlan | null | undefined): Record<str
       if (k === key) {
         out[key] = v;
         exactKeys.add(key);
-      } else if (!exactKeys.has(key)) {
-        out[key] = Math.max(out[key] || 0, v);
       }
+    }
+    for (const [k, v] of Object.entries(explicit)) {
+      const key = canonicalArmWorkMaxKey(k);
+      if (k !== key && !exactKeys.has(key)) out[key] = v;
     }
     const weeks = Array.isArray(plan?.weeks) ? plan!.weeks : [];
     if (!weeks.length) return out;
@@ -128,9 +130,19 @@ export function nextArmWorkMax(
   // важнее наследования; чужие (BB) ключи и нули не переносятся, алиасы
   // канонизируются, чтобы не дублировать wrist + wrist_flexors.
   const clean: Record<string, number> = {};
+  const exact = new Set<string>();
   for (const [k, v] of Object.entries(given)) {
     if (!(Number(v) > 0) || !isArmWorkMaxKey(k)) continue;
-    clean[canonicalArmWorkMaxKey(k)] = Math.max(clean[canonicalArmWorkMaxKey(k)] || 0, Number(v));
+    const key = canonicalArmWorkMaxKey(k);
+    if (k === key) {
+      clean[key] = Number(v);
+      exact.add(key);
+    }
+  }
+  for (const [k, v] of Object.entries(given)) {
+    if (!(Number(v) > 0) || !isArmWorkMaxKey(k)) continue;
+    const key = canonicalArmWorkMaxKey(k);
+    if (k !== key && !exact.has(key)) clean[key] = Number(v);
   }
   return { ...inherited, ...clean };
 }
@@ -256,19 +268,43 @@ export function buildArmBlock(
     taperEnabled?: boolean;
     competitionPriority?: 'A' | 'B' | 'C';
   },
-  opts?: { level?: string },
+  opts?: {
+    level?: string;
+    discipline?: 'armwrestling' | 'armlifting' | 'hybrid';
+    ageYears?: number;
+    bodyFat?: number;
+    leanMass?: number;
+    hrvMs?: number;
+    sleepHours?: number;
+    stressLevel?: number;
+    daysPerWeek?: number;
+    planStartWeek?: string;
+    competitionDate?: string;
+  },
 ): ArmAnnualBuildResult {
   const weeks = Math.max(1, Math.min(52, block.weeks || 4));
+  const discipline = (config.discipline as any) || opts?.discipline || 'armwrestling';
   // WAF-приоритет: A → peaking + taper 3н, B → 2н, C → без taper (встроен)
   const prio = (config as any).competitionPriority || (block.phase === 'peaking' ? 'A' : 'B');
   const defaultTaper = prio === 'A' ? 3 : prio === 'B' ? 2 : 0;
   const input: ArmBuilderInput = {
-    discipline: (config.discipline as any) || 'armwrestling',
-    patternId: config.patternId || (config.discipline === 'armlifting' ? 'grip_3_support' : 'arm_4_upper_lower'),
+    discipline: discipline as any,
+    patternId: config.patternId || (discipline === 'armlifting' ? 'grip_3_support' : 'arm_4_upper_lower'),
     level: config.level || opts?.level || 'intermediate',
-    goal:
-      (config.goal as any) ||
-      (block.phase === 'peaking' ? 'peaking' : block.phase === 'transition' ? 'maintenance' : 'strength'),
+    // Цель блока решает фаза года: накопление/база/гипертрофия — гипертрофия
+    // (объём), intensification/strength — сила, peaking/transition/deload — как
+    // есть. Явный config.goal важнее фазы.
+    goal: (() => {
+      const g = String((config as any).goal || '').toLowerCase();
+      if (['strength', 'peaking', 'hypertrophy', 'endurance', 'maintenance'].includes(g)) return g as any;
+      if (block.phase === 'accumulation' || block.phase === 'base' || block.phase === 'hypertrophy')
+        return 'hypertrophy';
+      if (block.phase === 'intensification' || block.phase === 'strength') return 'strength';
+      if (block.phase === 'peaking' || block.phase === 'peak' || block.phase === 'competition') return 'peaking';
+      if (block.phase === 'transition' || block.phase === 'deload') return 'maintenance';
+      if (block.phase === 'endurance') return 'endurance';
+      return 'strength';
+    })(),
     technique: (config.technique as any) || 'balanced',
     weeks,
     gripFocus: config.gripFocus as any,
@@ -285,20 +321,21 @@ export function buildArmBlock(
     mobilityRestrictions: config.mobilityRestrictions,
     favoriteExercises: config.favoriteExercises,
     excludedExercises: config.excludedExercises,
-    planStartWeek: config.planStartWeek,
+    planStartWeek: config.planStartWeek ?? opts?.planStartWeek,
     sex: config.sex as any,
     weightClass: (config as any).weightClass || (block as any).weightClass,
     // Аудит 2026-12 (reviewer): годовой ARM терял профиль восстановления и возраст —
     // recoveryMult=1, masters-deload выключен, лимиты сессии как у свежего атлета.
-    bodyFat: (config as any).bodyFat,
-    leanMass: (config as any).leanMass,
-    hrvMs: (config as any).hrvMs,
-    sleepHours: (config as any).sleepHours,
-    stressLevel: (config as any).stressLevel,
-    ageYears: (config as any).ageYears,
-    daysPerWeek: (config as any).daysPerWeek,
+    // opts — фолбэк из MacrocyclePanel; явный config важнее.
+    bodyFat: (config as any).bodyFat ?? opts?.bodyFat,
+    leanMass: (config as any).leanMass ?? opts?.leanMass,
+    hrvMs: (config as any).hrvMs ?? opts?.hrvMs,
+    sleepHours: (config as any).sleepHours ?? opts?.sleepHours,
+    stressLevel: (config as any).stressLevel ?? opts?.stressLevel,
+    ageYears: (config as any).ageYears ?? opts?.ageYears,
+    daysPerWeek: (config as any).daysPerWeek ?? opts?.daysPerWeek,
     // Даты: без competitionDate годовой блок не включал losing-gate (review 2026-12).
-    competitionDateIso: (config as any).competitionDate,
+    competitionDateIso: (config as any).competitionDate ?? opts?.competitionDate,
     // Safety-входы конструктора: иначе годовой блок терял ось/разминку/боль
     // локтя/кап hook/тест-неделю/частоту (аудит 2026-12).
     axisCheck: (config as any).axisCheck,

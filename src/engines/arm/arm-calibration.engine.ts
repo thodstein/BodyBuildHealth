@@ -41,12 +41,13 @@ function estimateEntry(
   switch (entry.exercise) {
     case 'wrist_curl':
     case 'rolling_thunder':
+    case 'apollon_axle':
     case 'side_press': {
       if (!Number.isFinite(weight) || weight <= 0) return null;
       const key =
         entry.exercise === 'wrist_curl'
           ? 'wrist_flexors'
-          : entry.exercise === 'rolling_thunder'
+          : entry.exercise === 'rolling_thunder' || entry.exercise === 'apollon_axle'
             ? 'grip_support'
             : 'side_pressure';
       // Сингл (reps=1) — это максимум только при RIR 0. С RIR>0 вес не максимальный,
@@ -85,11 +86,17 @@ function estimateEntry(
       };
     }
     case 'pronation_hold':
-    case 'cup_hold': {
+    case 'cup_hold':
+    case 'plate_pinch_hold': {
       if (!Number.isFinite(weight) || weight <= 0 || !Number.isFinite(hold) || hold <= 0) return null;
       const e1 = holdE1RM(weight, hold);
       if (e1 == null) return null;
-      const key = entry.exercise === 'pronation_hold' ? 'pronators' : 'wrist_flexors';
+      const key =
+        entry.exercise === 'pronation_hold'
+          ? 'pronators'
+          : entry.exercise === 'plate_pinch_hold'
+            ? 'grip_pinch'
+            : 'wrist_flexors';
       return {
         key,
         kg: e1,
@@ -185,6 +192,8 @@ export function armCalibrationProtocol(): Array<{ exercise: ArmCalibrationExerci
     { exercise: 'pronation_hold', label: 'Пронация — холд на блоке', target: 'холд до отказа, 10–20 с' },
     { exercise: 'cup_hold', label: 'Кисть — cup-холд', target: 'холд 10–20 с на рабочем весе' },
     { exercise: 'rolling_thunder', label: 'Rolling Thunder', target: '1 сингл (максимум)' },
+    { exercise: 'apollon_axle', label: 'Apollon Axle', target: '1 сингл (максимум)' },
+    { exercise: 'plate_pinch_hold', label: 'Щипок (plate pinch)', target: 'холд 10–20 с на рабочем весе' },
     { exercise: 'side_press', label: 'Боковое давление', target: '1 сингл или 3–5 повт' },
     { exercise: 'coc', label: 'Эспандер CoC', target: 'закрытый уровень (0…4)' },
   ];

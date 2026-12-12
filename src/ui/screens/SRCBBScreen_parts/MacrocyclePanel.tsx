@@ -48,10 +48,16 @@ import {
   saveAnnualScenario, loadAnnualScenarios, removeAnnualScenario, restoreAnnualScenario,
   compareAnnualScenarios, annualPlanStorageBytes, loadAnnualCardioCycles, type AnnualScenario, type AnnualScenarioDiff,
 } from '../../../engines/annual-training/annual-training-storage';
-import type { AnnualTrainingPlan, AnnualBlockConfig, AnnualBlockKind } from '../../../engines/annual-training/annual-training.types';
+import type {
+  AnnualTrainingPlan,
+  AnnualBlockConfig,
+  AnnualBlockKind,
+  AnnualBuildOptions,
+} from '../../../engines/annual-training/annual-training.types';
 import { loadAnnualTrainingPlan, saveAnnualTrainingPlan } from '../../../engines/annual-training/annual-training-storage';
 import { ARM_CYCLE_LIBRARY } from '../../../engines/arm/arm-cycle-library.engine';
 import { annualBlockCycleSuggestion } from '../../../engines/arm/arm-annual';
+import { armProfileSnapshot } from '../../../engines/arm/arm-profile.adapter';
 import { ruAdjCount, ruCount, RU_ADJ_BUILT, RU_BLOCKS, RU_CYCLES, RU_SESSIONS, RU_WEEKS } from '../../../engines/ru-plural';
 
 /** Единый канон недели для даты (P2-1): движок block-builders.engine, не дублируем. */
@@ -112,6 +118,37 @@ export function profileTrainingDays(): number {
     const raw = Number(settings?.training?.daysPerWeek);
     return Number.isFinite(raw) && raw > 0 ? Math.min(6, Math.max(3, Math.round(raw))) : 4;
   } catch { return 4; }
+}
+
+/** Снимок профиля для ARM-блока (возраст/состав тела/восстановление); null — недоступен. */
+function currentArmProfile(): ReturnType<typeof armProfileSnapshot> | null {
+  try {
+    return armProfileSnapshot(getProfile());
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * ARM: профиль (возраст/состав тела/восстановление) и дисциплина — через opts
+ * сборки, а НЕ через config блока: configHashOf хэширует config+ref, поэтому
+ * дописывание полей в config помечало бы собранные блоки stale при каждой сборке.
+ * Дисциплина: явный config ARM-блока (выбранного/первого), иначе армрестлинг.
+ */
+function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: string): Partial<AnnualBuildOptions> {
+  const snap = currentArmProfile();
+  const armBlocks = plan?.blocks.filter((b) => b.ref.kind === 'ARM') ?? [];
+  const preferred = preferredBlockKey ? armBlocks.find((b) => b.ref.blockKey === preferredBlockKey) : undefined;
+  const discipline = (preferredBlockKey ? preferred : armBlocks[0])?.config.discipline || 'armwrestling';
+  return {
+    ...(snap?.ageYears != null ? { ageYears: snap.ageYears } : {}),
+    ...(snap?.bodyFat != null ? { bodyFat: snap.bodyFat } : {}),
+    ...(snap?.leanMass != null ? { leanMass: snap.leanMass } : {}),
+    ...(snap?.hrvMs != null ? { hrvMs: snap.hrvMs } : {}),
+    ...(snap?.sleepHours != null ? { sleepHours: snap.sleepHours } : {}),
+    ...(snap?.stressLevel != null ? { stressLevel: snap.stressLevel } : {}),
+    discipline,
+  };
 }
 
 export interface MacroScenario {  id: string;
@@ -1175,7 +1212,15 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
           setAnnualStatusNote('⚠ Выберите блок на таймлайне (клик по карточке блока)');
           return;
         }
-        const next = buildAnnualBlock(plan.blocks[selectedBlockIdx], plan, src, { daysPerWeek: 4, level: effLevel, strictCycleConsent: true });
+        // ARM: профиль/дисциплина — через opts сборки (config блока не мутируем,
+        // иначе configHash меняется и собранные блоки становятся stale).
+        const target = plan.blocks[selectedBlockIdx];
+        const next = buildAnnualBlock(target, plan, src, {
+          daysPerWeek: 4,
+          level: effLevel,
+          strictCycleConsent: true,
+          ...armBuildOpts(plan, target.ref.blockKey),
+        });
         const blocks = plan.blocks.map((b, i) => (i === selectedBlockIdx ? next : b));
         plan = saveAnnualTrainingPlan({ ...plan, blocks, status: planStatusFromBlocks(blocks), updatedAt: new Date().toISOString() });
         setAnnualPlan(plan);
@@ -1191,7 +1236,14 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
       // готовые built не пересобираются (дефолтное поведение buildAnnualPlan).
       const staleBefore = mode === 'stale' ? plan.blocks.filter(b => b.status === 'stale').length : 0;
       const unbuiltBefore = mode === 'stale' ? plan.blocks.filter(b => b.status === 'unbuilt' || b.status === 'error').length : 0;
-      const outcome = buildAnnualPlan(plan, src, { daysPerWeek: 4, level: effLevel, strictCycleConsent: true });
+      // ARM-блокам года — профиль/дисциплина через opts сборки (не в config:
+      // иначе configHash меняется и блоки stale; fallback в движке — на его стороне).
+      const outcome = buildAnnualPlan(plan, src, {
+        daysPerWeek: 4,
+        level: effLevel,
+        strictCycleConsent: true,
+        ...armBuildOpts(plan),
+      });
       plan = saveAnnualTrainingPlan(outcome.plan);
       setAnnualPlan(plan);
       const parts = [`собрано +${outcome.built}`];
@@ -2464,7 +2516,22 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                     })()}
                     {b.ref.kind === 'ARM' && (
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
-                        <PopupNumber label="PRO-5 цикл %/нед" value={Number(b.config.cyclePctPerWeek ?? 0)} min={0} max={5} step={0.5}
+                        <PopupSelect
+                            label="Дисциплина блока"
+                            value={b.config.discipline || 'armwrestling'}
+                            hint="Специализация ARM-блока: стол (армрестлинг), гриф (армлифтинг) или гибрид"
+                            options={[
+                              { id: 'armwrestling', label: 'Армрестлинг', desc: 'Стол: старт, пронация, супинация' },
+                              { id: 'armlifting', label: 'Армлифтинг', desc: 'Гриф: rolling thunder, CoC, статика' },
+                              { id: 'hybrid', label: 'Гибрид', desc: 'Стол + гриф' },
+                            ]}
+                            onChange={(v) =>
+                              applyAnnualConfig(b.ref.blockKey, {
+                                discipline: v as 'armwrestling' | 'armlifting' | 'hybrid',
+                              })
+                            }
+                          />
+                          <PopupNumber label="PRO-5 цикл %/нед" value={Number(b.config.cyclePctPerWeek ?? 0)} min={0} max={5} step={0.5}
                           hint="Внутрицикловой % (0 — legacy-коррекция)"
                           onChange={v => applyAnnualConfig(b.ref.blockKey, { cyclePctPerWeek: v > 0 ? Math.min(5, v) : undefined })} />
                         <PopupNumber label="PRO-5 мезо %" value={Number(b.config.mesoRatePct ?? 0)} min={0} max={5} step={0.5}
@@ -2480,7 +2547,29 @@ export const MacrocyclePanel: React.FC<Props> = ({ level, goal, onApplyCycle, on
                         </button>
                       </div>
                     )}
-                    {b.ref.kind === 'BB' && (
+                    {b.ref.kind === 'ARM' &&
+                        (() => {
+                          // Профиль, который реально уходит в блок: явный config (если
+                          // задан) важнее снимка профиля, иначе — снимок из настроек.
+                          const snap = currentArmProfile();
+                          const age = b.config.ageYears ?? snap?.ageYears;
+                          const sleep = b.config.sleepHours ?? snap?.sleepHours;
+                          const stress = b.config.stressLevel ?? snap?.stressLevel;
+                          const parts: string[] = [];
+                          if (age != null) parts.push(`возраст ${age}`);
+                          if (sleep != null) parts.push(`сон ${sleep} ч`);
+                          if (stress != null) parts.push(`стресс ${stress}/10`);
+                          if (parts.length === 0) return null;
+                          return (
+                            <div
+                              data-arm="arm-profile"
+                              style={{ fontSize: 10, color: '#fff', marginBottom: 4, lineHeight: 1.4 }}
+                            >
+                              {`профиль: ${parts.join(' · ')}`}
+                            </div>
+                          );
+                        })()}
+                      {b.ref.kind === 'BB' && (
                       <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', alignItems: 'center', marginBottom: 4 }}>
                         <PopupSelect label="Сплит блока" value={b.config.splitPattern ?? ''}
                           hint="Сплит ББ-блока; «— авто-сплит —» — подбор по фазе при сборке"

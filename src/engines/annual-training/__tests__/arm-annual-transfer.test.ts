@@ -153,20 +153,67 @@ describe('ARM annual: перенос workMax между блоками', () => {
     expect(weeks[weeks.length - 1].taper).toBe(true);
   });
 
-  it('пересборка upstream ARM помечает downstream built-блок stale', () => {
+  it('один вызов: пересборка upstream ARM обновляет downstream (не stale, свежий workMax)', () => {
     const macro = buildArmMacrocycle({ totalWeeks: 12 });
     const plan = annualPlanFromMacro(macro);
+    plan.blocks[0].config = { ...plan.blocks[0].config, workMax: { wrist_flexors: 80 } };
     const first = buildAnnualPlan(plan, macro, { rebuild: 'all', level: 'intermediate' });
     const arms = first.plan.blocks.filter((b) => b.ref.kind === 'ARM');
     expect(arms.length).toBeGreaterThanOrEqual(2);
-    const stalePlan = {
+    const oldWm = ((arms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(oldWm.wrist_flexors).toBeGreaterThan(0);
+
+    // Максимум upstream вырос: блок stale (как после syncAnnualPlan). Один вызов
+    // «Собрать год» должен пересобрать и downstream — без второго клика.
+    const changedPlan = {
       ...first.plan,
-      blocks: first.plan.blocks.map((b) => (b === arms[0] ? { ...b, status: 'stale' as const } : b)),
+      blocks: first.plan.blocks.map((b) =>
+        b.ref.blockKey === arms[0].ref.blockKey
+          ? { ...b, config: { ...b.config, workMax: { wrist_flexors: 100 } }, status: 'stale' as const }
+          : b,
+      ),
     };
-    const second = buildAnnualPlan(stalePlan, macro, { level: 'intermediate', sync: false });
+    const second = buildAnnualPlan(changedPlan, macro, { level: 'intermediate', sync: false });
     const nextArms = second.plan.blocks.filter((b) => b.ref.kind === 'ARM');
     expect(nextArms[0].status).toBe('built');
-    expect(nextArms[1].status).toBe('stale');
+    expect(nextArms[1].status).toBe('built');
+    expect(second.plan.blocks.some((b) => b.status === 'stale')).toBe(false);
+    expect(second.failed).toBe(0);
+    const newWm = ((nextArms[1].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    // Свежий перенос из пересобранного upstream, а не старый результат.
+    expect(newWm.wrist_flexors).toBeGreaterThan(oldWm.wrist_flexors!);
+    expect(newWm.wrist_flexors).toBeCloseTo(100, 0);
+  });
+
+  it('3-блочная цепочка: built-middle + unbuilt-tail получают свежий workMax за один вызов', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 24 });
+    const plan = annualPlanFromMacro(macro);
+    plan.blocks[0].config = { ...plan.blocks[0].config, workMax: { wrist_flexors: 80 } };
+    const first = buildAnnualPlan(plan, macro, { rebuild: 'all', level: 'intermediate' });
+    const arms = first.plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    expect(arms.length).toBeGreaterThanOrEqual(3);
+    const oldTailWm = ((arms[2].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(oldTailWm.wrist_flexors).toBeGreaterThan(0);
+
+    // upstream stale, middle built, tail unbuilt — раньше tail собирался в первом
+    // проходе от старого workMax middle и больше не пересобирался.
+    const changedPlan = {
+      ...first.plan,
+      blocks: first.plan.blocks.map((b) => {
+        if (b.ref.blockKey === arms[0].ref.blockKey)
+          return { ...b, config: { ...b.config, workMax: { wrist_flexors: 100 } }, status: 'stale' as const };
+        if (b.ref.blockKey === arms[2].ref.blockKey)
+          return { ...b, status: 'unbuilt' as const, result: undefined, builtAt: undefined };
+        return b;
+      }),
+    };
+    const second = buildAnnualPlan(changedPlan, macro, { level: 'intermediate', sync: false });
+    const nextArms = second.plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    expect(nextArms.every((b) => b.status === 'built')).toBe(true);
+    expect(second.plan.blocks.some((b) => b.status === 'stale')).toBe(false);
+    const tailWm = ((nextArms[2].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
+    expect(tailWm.wrist_flexors).toBeGreaterThan(oldTailWm.wrist_flexors!);
+    expect(tailWm.wrist_flexors).toBeCloseTo(100, 0);
   });
 
   it('workMaxAuto: пересборка downstream берёт свежий перенос, не старое значение', () => {

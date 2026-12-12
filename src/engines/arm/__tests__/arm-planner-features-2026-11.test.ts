@@ -58,6 +58,14 @@ describe('калибровка workMax (P0-1)', () => {
     ]);
     expect(r.workMaxPatch.wrist_flexors).toBe(50.5);
   });
+  it('armlifting: Axle → grip_support, pinch-холд → grip_pinch', () => {
+    const r = calibrateArmWorkMax([
+      { exercise: 'apollon_axle', weightKg: 100, reps: 1, rir: 0 },
+      { exercise: 'plate_pinch_hold', weightKg: 20, holdSec: 15 },
+    ]);
+    expect(r.workMaxPatch.grip_support).toBe(100);
+    expect(r.workMaxPatch.grip_pinch).toBeGreaterThan(0);
+  });
   it('8 повторов @RIR5 (13 eff) — оценка, а не «измеренный» максимум', () => {
     const r = calibrateArmWorkMax([{ exercise: 'wrist_curl', weightKg: 40, reps: 8, rir: 5 }]);
     expect(r.workMaxPatch.wrist_flexors).toBeGreaterThan(0);
@@ -275,6 +283,41 @@ describe('тестовая неделя (P1-7)', () => {
     const ex = buildArmTestExercises('intermediate');
     expect(ex.length).toBe(4);
     for (const e of ex) expect(e.sets).toBeLessThanOrEqual(2);
+  });
+  it('armlifting: замеры по grip-имплементам (RT/Axle/щипок/CoC), вес 0', () => {
+    const ex = buildArmTestExercises('intermediate', { discipline: 'armlifting' });
+    expect(ex.length).toBe(4);
+    expect(ex.map((e) => e.exerciseId)).toEqual(['rolling_thunder', 'apollon_axle', 'plate_pinch_hold', 'coc_gripper']);
+    expect(ex.map((e) => e.muscle)).toEqual(['grip_support', 'grip_support', 'grip_pinch', 'grip_crush']);
+    for (const e of ex) {
+      expect(e.sets).toBe(1);
+      for (const ws of e.workSets) expect(Number(ws.weight)).toBe(0);
+    }
+    expect(ex.some((e) => /сгибание кисти/.test(String(e.name)))).toBe(false);
+  });
+  it('armwrestling: шаблон замеров не меняется (кисть/пронация/боковое/RT)', () => {
+    const plan = finalizeArmPlan(buildArmPlan({ ...BASE } as any), { level: 'intermediate' });
+    const res = injectArmTestWeek(plan, { targets: [4], level: 'intermediate' });
+    const tests = allEx(res.plan).filter((e: any) => e.provenanceSource === 'arm-test-week');
+    expect(tests.map((e: any) => e.name)).toEqual([
+      'Тест: сгибание кисти 5ПМ',
+      'Тест: пронация — холд',
+      'Тест: боковое — холд',
+      'Тест: Rolling Thunder — сингл',
+    ]);
+  });
+  it('armlifting-план без opts.discipline получает grip-шаблон (из plan.discipline)', () => {
+    const plan = finalizeArmPlan(buildArmPlan({ ...BASE, discipline: 'armlifting' } as any), {
+      level: 'intermediate',
+    });
+    const res = injectArmTestWeek(plan, { targets: [4], level: 'intermediate' });
+    const tests = allEx(res.plan).filter((e: any) => e.provenanceSource === 'arm-test-week');
+    expect(tests.map((e: any) => e.exerciseId)).toEqual([
+      'rolling_thunder',
+      'apollon_axle',
+      'plate_pinch_hold',
+      'coc_gripper',
+    ]);
   });
   it('инъекция в 8-недельный план: все 4 замера в рабочей неделе, sets===workSets', () => {
     const plan = make({ testWeekEvery: 8 });

@@ -41,7 +41,7 @@ import {
 import { resolveArmLevelByTests } from '../../../engines/arm/arm-benchmarks.engine';
 import { ARM_MUSCLE_RU } from '../../../engines/arm/arm-types';
 import { applyToPlanner } from './planner-bridge';
-import { AdRoot, AdCard, AdBtn, AdSteps } from './arm-design-system';
+import { AdRoot, AdCard, AdBtn, AdSteps, AdChip } from './arm-design-system';
 import { TAB_DEFS } from './arm-hub-shared';
 import type { HubTab, TiqBout } from './arm-hub-shared';
 import { HubHead, HubOutput, HubP0Panel, HubAction, HubActionBar, HubTabNext, HubScenarios } from './arm-hub-panels';
@@ -125,11 +125,30 @@ import { hasArmPoseSummaryCore } from '../../../engines/cv/pose-angles.engine';
 
 const STORAGE_KEY = 'he_arm_diagnostics_hub_v4';
 
+// Тестовые замеры (RT/Axle/pinch, TIQ, матчап) — данные здоровья: пишем только
+// после явного согласия. '0' — отказ, он переживает перезагрузку и блокирует и чтение.
+const ARM_CONSENT_KEY = 'he_arm_consent_v1';
+function hasArmConsentRefusal(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(ARM_CONSENT_KEY) === '0';
+  } catch {
+    return false;
+  }
+}
+function loadArmConsent(): boolean {
+  try {
+    return typeof localStorage !== 'undefined' && localStorage.getItem(ARM_CONSENT_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 // TOP T1/T7b: Table-IQ журнал + матчап (отдельные ключи, v4-стейт не трогаем)
 const TIQ_KEY = 'he_arm_table_iq';
 const MU_KEY = 'he_arm_matchup';
 function loadTiq(): TiqBout[] {
   try {
+    if (hasArmConsentRefusal()) return [];
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(TIQ_KEY) : null;
     const j = raw ? JSON.parse(raw) : [];
     return Array.isArray(j) ? j.filter((b) => b && typeof b === 'object').slice(0, 60) : [];
@@ -137,13 +156,15 @@ function loadTiq(): TiqBout[] {
     return [];
   }
 }
-function saveTiq(bouts: TiqBout[]): void {
+function saveTiq(bouts: TiqBout[], consent: boolean): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(TIQ_KEY, JSON.stringify(bouts.slice(0, 60)));
+    if (consent && typeof localStorage !== 'undefined')
+      localStorage.setItem(TIQ_KEY, JSON.stringify(bouts.slice(0, 60)));
   } catch {}
 }
 function loadMu(): { opp: string; hand: string; wd: string } {
   try {
+    if (hasArmConsentRefusal()) return { opp: 'unknown', hand: 'unknown', wd: '' };
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(MU_KEY) : null;
     const j = raw ? JSON.parse(raw) : {};
     return {
@@ -155,15 +176,16 @@ function loadMu(): { opp: string; hand: string; wd: string } {
     return { opp: 'unknown', hand: 'unknown', wd: '' };
   }
 }
-function saveMu(mu: { opp: string; hand: string; wd: string }): void {
+function saveMu(mu: { opp: string; hand: string; wd: string }, consent: boolean): void {
   try {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(MU_KEY, JSON.stringify(mu));
+    if (consent && typeof localStorage !== 'undefined') localStorage.setItem(MU_KEY, JSON.stringify(mu));
   } catch {}
 }
 // D4: персистентность P1/P2-состояния (отдельный ключ, v4-стейт не трогаем)
 const P1_KEY = 'he_arm_diagnostics_hub_p1';
 function loadP1State(): Record<string, any> {
   try {
+    if (hasArmConsentRefusal()) return {};
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(P1_KEY) : null;
     const j = raw ? JSON.parse(raw) : {};
     return j && typeof j === 'object' ? j : {};
@@ -292,6 +314,8 @@ const DEFAULT_STATE: ArmDiagState = {
 export const ArmDiagnosticsHub: React.FC = () => {
   const [state, setState] = useState<ArmDiagState>(() => {
     try {
+      // Отказ от согласия: замеры не читаем — после reload старые значения не всплывают.
+      if (hasArmConsentRefusal()) return DEFAULT_STATE;
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
@@ -322,6 +346,16 @@ export const ArmDiagnosticsHub: React.FC = () => {
     } catch {}
     return DEFAULT_STATE;
   });
+  const [consent, setConsentState] = useState<boolean>(loadArmConsent);
+  /** Явное согласие: '1' включает запись, '0' фиксирует отказ (переживает reload). */
+  const changeConsent = (next: boolean) => {
+    setConsentState(next);
+    try {
+      if (typeof localStorage !== 'undefined') localStorage.setItem(ARM_CONSENT_KEY, next ? '1' : '0');
+    } catch {
+      /* noop */
+    }
+  };
   const [tab, setTab] = useState<HubTab>('grip');
   const [toast, setToast] = useState<string>('');
   const [forceHistoryTick, setForceHistoryTick] = useState(0);
@@ -480,7 +514,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     };
     setTiq((prev) => {
       const next = [...prev, b].slice(-60);
-      saveTiq(next);
+      saveTiq(next, consent);
       return next;
     });
     setTiqFouls('');
@@ -491,13 +525,17 @@ export const ArmDiagnosticsHub: React.FC = () => {
     setTiqFinish('');
   };
   useEffect(() => {
+    // Без согласия тестовые замеры в хранилище не пишутся — состояние живёт в памяти.
+    if (!consent) return;
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
     } catch {}
-  }, [state]);
+  }, [state, consent]);
 
   // D4: персистентность P1/P2-полей (отдельный ключ)
   useEffect(() => {
+    // Без согласия персональные данные (боль/сон/замеры) не пишутся.
+    if (!consent) return;
     try {
       localStorage.setItem(
         P1_KEY,
@@ -594,6 +632,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
     dgFatigue,
     dgPress,
     dgElbow,
+    consent,
   ]);
 
   // ACWR from diary — факт без зон
@@ -862,13 +901,13 @@ export const ArmDiagnosticsHub: React.FC = () => {
 
   const forceHistory = useMemo(() => {
     try {
-      const trials = loadForceTrials();
+      const trials = consent ? loadForceTrials() : [];
       const stats = buildWeeklyStats(trials, 12);
       return { trials, stats, fatigue: fatigueTrend(stats), trend: forceTrend(stats) };
     } catch {
       return { trials: [], stats: [], fatigue: null, trend: null };
     }
-  }, [forceHistoryTick]);
+  }, [forceHistoryTick, consent]);
 
   // Tendon sets + table ratio now from derived estimates (not hardcoded 2/4)
   // tendon/table из реального builtPlan (he_arm_last_plan) — факт, иначе честный null
@@ -970,7 +1009,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
         hasVbt: !!(state.vbtWeight && state.vbtVel),
         hasGripHistory: (() => {
           try {
-            return loadForceTrials().length > 0;
+            return consent && loadForceTrials().length > 0;
           } catch {
             return false;
           }
@@ -1238,12 +1277,12 @@ export const ArmDiagnosticsHub: React.FC = () => {
   // D4: журнал попыток помоста
   const attHistP0 = useMemo(() => {
     try {
-      return loadPlatformLog();
+      return consent ? loadPlatformLog() : [];
     } catch {
       return [];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [attTick]);
+  }, [attTick, consent]);
 
   // ── P2 E13: помост %WR + попытки; E15: снапшоты замеров ──
   const platformP0 = useMemo(() => {
@@ -1255,7 +1294,7 @@ export const ArmDiagnosticsHub: React.FC = () => {
       // (включая провалы) в расчёт не шёл, и «все сорваны» недостижимо.
       const log = (() => {
         try {
-          return loadPlatformLog();
+          return consent ? loadPlatformLog() : [];
         } catch {
           return [];
         }
@@ -1281,17 +1320,17 @@ export const ArmDiagnosticsHub: React.FC = () => {
     } catch {
       return null;
     }
-  }, [state.rtKg, state.sex, attTick]);
+  }, [state.rtKg, state.sex, attTick, consent]);
 
   const [measureTick, setMeasureTick] = useState(0);
   const measureHistP0 = useMemo(() => {
     try {
-      return loadArmMeasureHistory();
+      return consent ? loadArmMeasureHistory() : [];
     } catch {
       return [];
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [measureTick, forceHistoryTick]);
+  }, [measureTick, forceHistoryTick, consent]);
 
   // E16 P2 + D4: критический side-gate (scoring-floor) ИЛИ фактический humerus-гейт плана
   const criticalSideP0 = useMemo(() => {
@@ -2254,6 +2293,11 @@ export const ArmDiagnosticsHub: React.FC = () => {
   };
 
   const handleAddTrialsToHistory = () => {
+    if (!consent) {
+      setToast('Без согласия история замеров не сохраняется — включите согласие выше');
+      setTimeout(() => setToast(''), 2500);
+      return;
+    }
     if (!dynamicTrials.length) {
       setToast('Заполни 4 теста: кг и мс');
       setTimeout(() => setToast(''), 2000);
@@ -2341,21 +2385,28 @@ export const ArmDiagnosticsHub: React.FC = () => {
   const undoTiqBout = () => {
     setTiq((prev) => {
       const next = prev.slice(0, -1);
-      saveTiq(next);
+      saveTiq(next, consent);
       return next;
     });
   };
   const clearTiqBouts = () => {
     setTiq([]);
-    saveTiq([]);
+    saveTiq([], consent);
   };
   // PRO-3 P5: полный рестор сценария — замена журнала схваток целиком
   const saveTiqAll = (bouts: TiqBout[]) => {
     const clean = Array.isArray(bouts) ? bouts.filter((b) => b && typeof b === 'object').slice(0, 60) : [];
     setTiq(clean);
-    saveTiq(clean);
+    saveTiq(clean, consent);
   };
+  // Без согласия матчап остаётся только в памяти (тот же гейт, что у замеров).
+  const saveMuGated = (mu: { opp: string; hand: string; wd: string }) => saveMu(mu, consent);
   const onSaveBilat = () => {
+    if (!consent) {
+      setToast('Без согласия история L/R не сохраняется — включите согласие выше');
+      setTimeout(() => setToast(''), 2500);
+      return;
+    }
     const lk = parseFloat(state.leftKg);
     const rk = parseFloat(state.rightKg);
     if (Number.isFinite(lk) && Number.isFinite(rk) && lk > 0 && rk > 0) {
@@ -2412,7 +2463,8 @@ export const ArmDiagnosticsHub: React.FC = () => {
     tablePreview,
     muState,
     setMuState,
-    saveMu,
+    saveMu: saveMuGated,
+    consent,
     tiq,
     tiqFouls,
     setTiqFouls,
@@ -2580,6 +2632,28 @@ export const ArmDiagnosticsHub: React.FC = () => {
     <AdRoot rootClass="train-armdiag" maxWidth={860}>
       {/* 1 — герой: иконка/заголовок/чипы/параметры/как пользоваться (как в ТА) */}
       <HubHead H={H} />
+
+      {/* 1b — согласие: тестовые замеры хранятся на устройстве только после явного согласия */}
+      <AdCard>
+        <div data-arm="arm-consent" data-on={consent ? 'true' : 'false'}>
+          <div style={{ fontSize: 12, lineHeight: 1.45 }}>
+            {consent
+              ? '🔒 Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) сохраняются только на этом устройстве.'
+              : 'Замеры и тестовые данные (RT/Axle/pinch, TIQ, матчап) хранятся локально только с согласия. Пока его нет, хаб работает, но ничего не записывает.'}
+          </div>
+          <div className="ad-chips" style={{ marginTop: 8 }}>
+            <AdChip
+              active={consent}
+              tone={consent ? 'green' : undefined}
+              data-arm="arm-consent-toggle"
+              aria-label="Согласие на хранение замеров"
+              onClick={() => changeConsent(!consent)}
+            >
+              {consent ? '✓ Согласие дано — выключить' : 'Дать согласие на локальное хранение'}
+            </AdChip>
+          </div>
+        </div>
+      </AdCard>
 
       {/* 2 — ряд табов + «Применить» (1-в-1 с ТА) */}
       <AdCard>

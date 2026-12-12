@@ -257,6 +257,7 @@ export function HubGripTab({ H }: { H: any }) {
             <AdBtn
               variant="dark"
               onClick={() => {
+                if (!H.consent) return;
                 saveArmMeasureSnapshot({
                   rtKg: parseFloat(state.rtKg),
                   sideKg: parseFloat(state.sideKg),
@@ -319,6 +320,7 @@ export function HubGripTab({ H }: { H: any }) {
             <AdBtn
               variant="dark"
               onClick={() => {
+                if (!H.consent) return;
                 const w = parseFloat(attKg);
                 if (Number.isFinite(w) && w > 0) {
                   savePlatformLogEntry({ implement: 'rolling_thunder', sex: state.sex, weightKg: w, success: attOk });

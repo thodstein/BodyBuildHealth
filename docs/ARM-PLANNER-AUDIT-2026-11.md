@@ -599,20 +599,84 @@ MRV-overflow и P2 про синглы/травмы/band-вес/изометри
 | `npm run verify:apk-design` | **OK** |
 | `git diff --check` | **0** (whitespace) |
 
-### 10.4. Остаток (осознанно)
+### 10.4. Остаток (был закрыт 2026-12-12)
 
-- **Тестовая неделя не дисциплино-специфична для армлифтинга**: шаблон всегда
-  даёт кисть/пронацию/side/RT, а не RT/Axle/pinch/CoC. Нужен отдельный шаблон
-  замеров и продуктовое решение по нормам.
-- **Годовой блок и фаза макроцикла**: `accumulation`/`intensification` сводятся к
-  цели `strength`; отдельной hypertrophy/base-цели для ARM нет.
-- **Пересборка downstream-блоков**: после пересборки upstream ARM-блок помечает
-  нижние `stale`, но не пересобирает их в том же вызове — нужен повторный
-  «Собрать год» (тест это фиксирует).
-- **Consent армрестлинг-хаба**: в отличие от армлифтинг-хаба, у диагностики
-  армрестлинга нет отдельного consent-гейта на тестовые замеры — требует
-  продуктового решения (сейчас это локальные данные в `localStorage`).
-- **ББ-панель года** (`MacrocyclePanel`) по-прежнему не передаёт дисциплину и
-  профиль восстановления/возраста для ARM-блока (см. §8).
-- **Живой APK-прогон** этой волны не повторялся: эмулятор завершался при
-  WebView+APK на 7.9 ГБ RAM; проверка — юниты/моки/`verify:apk-design`.
+Пункты ниже закрыты в §11: дисциплино-специфичная тестовая неделя, фазовый goal
+годового блока, consent армрестлинг-хаба, профиль/дисциплина ARM в
+`MacrocyclePanel`, пересборка downstream в том же вызове и живой APK-прогон.
+
+## 11. Закрытие остатка (2026-12-12)
+
+Коммит предыдущей волны: **048fcb88a** (`fix(arm): audit 2026-12 sources and safety
+gates`), локально, без пуша. Новые правки ниже — рабочее дерево, не закоммичены.
+
+### 11.1. Что сделано
+
+- **Тестовая неделя армлифтинга**: `arm-test-week.engine.ts` — для
+  `discipline='armlifting'` 4 замера по соревновательным имплементам:
+  `rolling_thunder`/`apollon_axle` (support), `plate_pinch_hold` (pinch, 15 с),
+  `coc_gripper` (crush); вес 0, 1×1. `injectArmTestWeek` берёт
+  `opts.discipline || plan.discipline`, армрестлинг/гибрид — прежний шаблон.
+- **Фазовый goal годового блока**: `arm-annual.ts` — `accumulation|base|hypertrophy
+  → hypertrophy`, `intensification|strength → strength`, `peaking → peaking`,
+  `transition|deload → maintenance`; явный `config.goal` важнее.
+- **Consent армрестлинг-хаба**: `ArmDiagnosticsHub.tsx` — `he_arm_consent_v1`
+  (`'0'` = отказ), карточка `data-arm="arm-consent"`; без согласия не пишутся
+  `he_arm_diagnostics_hub_v4`, `_p1`, `he_arm_table_iq`, `he_arm_matchup`;
+  отказ переживает reload и блокирует чтение старых замеров.
+- **MacrocyclePanel → ARM-блок**: `armBuildOpts()` передаёт возраст/состав
+  тела/сон/стресс/HRV и дисциплину через opts сборки (не через `config`, чтобы
+  не менять `configHash` и не плодить stale); в карточке ARM-блока —
+  `PopupSelect` дисциплины (армрестлинг/армлифтинг/гибрид) и строка
+  `data-arm="arm-profile"`. `buildArmBlock` читает opts как fallback, config
+  важнее; `buildAnnualBlock` прокидывает opts и даты блока из `ref`.
+- **Downstream в том же вызове**: `buildAnnualPlan` — первый проход откладывает
+  **все** downstream ARM-блоки (built и unbuilt) в `stale`, второй внутренний
+  проход сразу пересобирает их со свежим `prevArmPlan`; `workMaxAuto` обновляется.
+  Трёхблочная цепочка (stale upstream + built middle + unbuilt tail) покрыта тестом.
+- **Consent хаба**: помимо четырёх основных ключей, гейтятся снимки замеров
+  (`he_arm_measure_history`), force trials, L/R-асимметрия и журнал помоста —
+  запись и чтение в хабе/вкладках; без согласия история не растёт и не показывается.
+- **Калибровка армлифтинга**: `apollon_axle → grip_support`,
+  `plate_pinch_hold → grip_pinch` в `calibrateArmWorkMax` и протоколе.
+- **Фазы**: `peak|competition → peaking`, `endurance → endurance`; BB-goal
+  (`mass/cut/...`) больше не протекает в ARM как валидная цель.
+- **workMax-алиасы**: exact-ключ важнее алиаса в обе стороны порядка;
+  `nextArmWorkMax` использует то же правило.
+- **APK**: собран текущий debug APK (`npm run build:native` + Gradle
+  `assembleDebug`), переустановлен на эмулятор, приложение запускается;
+  ARM-конструктор открывался в предыдущем прогоне, `logcat` без
+  FATAL/Uncaught/JS-ошибок.
+
+### 11.2. Проверки
+
+| Проверка | Результат |
+|---|---|
+| `vitest src/engines/arm` | **127 файлов / 1646 тестов, 0 падений** |
+| `vitest annual-training + pose-angles` | **9 файлов / 149 тестов, 0 падений** |
+| `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **41 файл / 361 тест, 0 падений** |
+| точечно (5 файлов P1-волны) | **146 тестов, 0 падений** |
+| `tsc --noEmit` (ARM-скоуп) | **0 ошибок** |
+| полный `npm run type-check` | 1 ошибка в чужом WIP `NutritionScreen_parts/IndividualPlan/IndividualPlanContext.tsx` (`favoritesOnly`); ARM-файлов не касается |
+| `npm run verify:apk-design` | **OK** |
+| `git diff --check` | **0** |
+| APK | `BUILD SUCCESSFUL in 52s`; install/launch OK; `logcat` пуст по FATAL/JS |
+
+`project_verify` дважды прерывался перезапуском сервера инструментов; вместо него
+прогнаны те же команды напрямую (tsc, ARM, annual+pose, UI, APK-маркеры).
+
+### 11.3. Остаток
+
+- **Consent**: UI-хаб гейтит основные замеры, снимки, force trials, L/R и журнал
+  помоста; прямые вызовы store-модулей вне хаба (например, импорт результата) не
+  проверяют marker `he_arm_consent_v1`.
+- **MacrocyclePanel**: один `discipline` в opts на весь год; если у ARM-блоков
+  нет явного `config.discipline`, все получат дисциплину первого блока.
+- **Годовой ARM-профиль**: injuries/mobility/equipment/sex/workMax из
+  `armProfileSnapshot` в `MacrocyclePanel` не прокидываются (только возраст/
+  состав тела/восстановление/дисциплина).
+- **workMaxAuto в config**: пересобранный план получает свежий workMax, но
+  `state.config.workMax` может остаться старым (hash при этом совпадает).
+- **APK**: проверены запуск и отсутствие JS-ошибок; годовую панель/consent-карточку
+  на устройстве не прокликивали (координаты/тосты), они покрыты UI-тестами.
+- Релизный APK и iOS не собирались; пуша и релиза не было.

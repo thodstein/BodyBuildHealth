@@ -19,6 +19,8 @@ export interface ArmTestWeekOptions {
   level?: string;
   /** Цель плана: в endurance добавляется 5-й замер (3×20 с). */
   goal?: string;
+  /** Дисциплина: у armlifting замеры по grip-имплементам (RT/Axle/щипок/CoC). */
+  discipline?: string;
   /** Явные номера недель (например, калибровочная неделя 1) — приоритетнее every. */
   targets?: number[];
 }
@@ -43,10 +45,20 @@ export function planArmTestWeeks(weeks: number, every = 8): number[] {
  * Тестовый блок: 4 замера (5-й — энда-холд в endurance-цели), малый объём.
  * Вес 0 — пользователь вводит фактический, движок не выдумывает килограммы.
  */
-export function buildArmTestExercises(level = 'intermediate', opts: { goal?: string } = {}): ArmExercise[] {
+export function buildArmTestExercises(
+  level = 'intermediate',
+  opts: Pick<ArmTestWeekOptions, 'goal' | 'discipline'> = {},
+): ArmExercise[] {
   const lvl = String(level || 'intermediate').toLowerCase();
   const hard = lvl === 'advanced' || lvl === 'enhanced';
-  const base = (muscle: string, name: string, sets: number, reps: number, holdSeconds?: number): ArmExercise => ({
+  const base = (
+    muscle: string,
+    name: string,
+    sets: number,
+    reps: number,
+    holdSeconds?: number,
+    exerciseId?: string,
+  ): ArmExercise => ({
     muscle: muscle as any,
     name,
     role: 'accessory',
@@ -69,7 +81,19 @@ export function buildArmTestExercises(level = 'intermediate', opts: { goal?: str
     provenance: 'diagnostic',
     provenanceSource: 'arm-test-week',
     comment: '🧪 Тест: записать фактический вес/время — это калибровка workMax.',
+    ...(exerciseId ? { exerciseId } : {}),
   });
+  // Armlifting (grip sport) измеряется соревновательными имплементами, а не
+  // движениями армрестлинга: RT/Axle — поддержка, щипок — пинч, CoC — краш.
+  // Вес 0 — пользователь вписывает факт, движок не выдумывает норматив.
+  if (String(opts.discipline || '').toLowerCase() === 'armlifting') {
+    return [
+      base('grip_support', 'Тест: Rolling Thunder — сингл', 1, 1, undefined, 'rolling_thunder'),
+      base('grip_support', 'Тест: Apollon Axle — сингл', 1, 1, undefined, 'apollon_axle'),
+      base('grip_pinch', 'Тест: щипок — холд', 1, 1, 15, 'plate_pinch_hold'),
+      base('grip_crush', 'Тест: CoC — сингл', 1, 1, undefined, 'coc_gripper'),
+    ];
+  }
   const core = [
     base('wrist_flexors', 'Тест: сгибание кисти 5ПМ', 2, 5),
     base('pronators', 'Тест: пронация — холд', 1, 1, 15),
@@ -108,7 +132,10 @@ export function injectArmTestWeek(plan: ArmPlan, opts: ArmTestWeekOptions = {}):
       : planArmTestWeeks(copy.weeks.length, opts.every ?? 8);
   if (targets.length === 0) return result;
   const level = String(opts.level || copy.level || 'intermediate');
-  const template = buildArmTestExercises(level, { goal: opts.goal || String((copy as any).goal || '') });
+  const template = buildArmTestExercises(level, {
+    goal: opts.goal || String((copy as any).goal || ''),
+    discipline: String(opts.discipline || copy.discipline || ''),
+  });
 
   const isWorking = (w: any): boolean => !w.deload && !w.taper && w.phase !== 'deload' && w.phase !== 'peaking';
   for (const target of targets) {

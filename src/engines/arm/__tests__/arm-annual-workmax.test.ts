@@ -98,6 +98,9 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
       weeks: [{ week: 1, sessions: [{ exercises: [{ muscle: 'wrist_flexors', workSets: [{ weight: 49 }] }] }] }],
     };
     expect(workMaxFromArmPlan(plan)).toEqual({ wrist_flexors: 60 });
+    const reversed: any = { ...plan, inputSnapshot: { workMax: { wrist_flexors: 60, wrist: 70 } } };
+    expect(workMaxFromArmPlan(reversed)).toEqual({ wrist_flexors: 60 });
+    expect(nextArmWorkMax(null, { wrist_flexors: 60, wrist: 70 } as any)).toEqual({ wrist_flexors: 60 });
   });
 
   it('legacy-алиас канонизируется, без дубля wrist + wrist_flexors', () => {
@@ -112,6 +115,44 @@ describe('workMaxFromArmPlan (годовая автосборка)', () => {
     };
     expect(workMaxFromArmPlan(plan)).toEqual({ wrist_flexors: 70 });
     expect(nextArmWorkMax(null, { wrist: 70, grip: 90 } as any)).toEqual({ wrist_flexors: 70, grip_support: 90 });
+  });
+});
+
+describe('goal блока из фазы года', () => {
+  const baseConfig = { discipline: 'armwrestling', level: 'intermediate', technique: 'balanced' } as any;
+
+  it('accumulation/hypertrophy без config.goal → hypertrophy, intensification/strength → strength', () => {
+    const acc = buildArmBlock({ blockKey: 'arm-acc', weeks: 4, phase: 'accumulation' }, baseConfig);
+    expect((acc.armPlan as any).goal).toBe('hypertrophy');
+    // ARM-макрос использует phase 'hypertrophy' (arm-macrocycle.engine.ts).
+    const hyp = buildArmBlock({ blockKey: 'arm-hyp', weeks: 4, phase: 'hypertrophy' }, baseConfig);
+    expect((hyp.armPlan as any).goal).toBe('hypertrophy');
+    const intens = buildArmBlock({ blockKey: 'arm-int', weeks: 4, phase: 'intensification' }, baseConfig);
+    expect((intens.armPlan as any).goal).toBe('strength');
+    const str = buildArmBlock({ blockKey: 'arm-str', weeks: 4, phase: 'strength' }, baseConfig);
+    expect((str.armPlan as any).goal).toBe('strength');
+  });
+
+  it('явная цель важнее фазы', () => {
+    const res = buildArmBlock({ blockKey: 'arm-end', weeks: 4, phase: 'accumulation' }, {
+      ...baseConfig,
+      goal: 'endurance',
+    } as any);
+    expect((res.armPlan as any).goal).toBe('endurance');
+  });
+
+  it('PL-фазы peak/competition → peaking, endurance → endurance; BB-goal не протекает', () => {
+    const peak = buildArmBlock({ blockKey: 'arm-peak', weeks: 4, phase: 'peak' }, baseConfig);
+    expect((peak.armPlan as any).goal).toBe('peaking');
+    const comp = buildArmBlock({ blockKey: 'arm-comp', weeks: 4, phase: 'competition' }, baseConfig);
+    expect((comp.armPlan as any).goal).toBe('peaking');
+    const end = buildArmBlock({ blockKey: 'arm-endu', weeks: 4, phase: 'endurance' }, baseConfig);
+    expect((end.armPlan as any).goal).toBe('endurance');
+    const bb = buildArmBlock({ blockKey: 'arm-bb', weeks: 4, phase: 'accumulation' }, {
+      ...baseConfig,
+      goal: 'mass',
+    } as any);
+    expect((bb.armPlan as any).goal).toBe('hypertrophy');
   });
 });
 

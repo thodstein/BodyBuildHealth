@@ -295,7 +295,14 @@ export interface ArmBuilderInput {
 }
 
 export type ArmCalibrationExercise =
-  'wrist_curl' | 'pronation_hold' | 'cup_hold' | 'rolling_thunder' | 'side_press' | 'coc';
+  | 'wrist_curl'
+  | 'pronation_hold'
+  | 'cup_hold'
+  | 'rolling_thunder'
+  | 'apollon_axle'
+  | 'plate_pinch_hold'
+  | 'side_press'
+  | 'coc';
 
 export interface ArmCalibrationEntry {
   exercise: ArmCalibrationExercise;

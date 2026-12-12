@@ -1031,7 +1031,13 @@ export function buildAnnualBlock(
             weightClass: wc,
           },
           armCfg,
-          { level: opts.level },
+          {
+            ...opts,
+            level: opts.level,
+            discipline: (state.config as any).discipline ?? opts.discipline,
+            planStartWeek: (state.config as any).planStartWeek ?? state.ref.planStartWeek ?? opts.planStartWeek,
+            competitionDate: (state.config as any).competitionDate ?? state.ref.competitionDate ?? opts.competitionDate,
+          },
         );
         // Hash — ровно (state.config, state.ref), как его считает syncAnnualPlan.
         // Никаких производных level/workMax/wc: configHashOf сам берёт
@@ -1090,55 +1096,84 @@ export function buildAnnualPlan(
   // (для тестов и случаев, когда оркестратор сам уже синхронизировал план).
   const synced = opts.sync === false ? plan : syncAnnualPlan(plan, macro);
   const rebuildAll = opts.rebuild === 'all';
-  let built = 0,
-    skipped = 0,
-    failed = 0;
-  const errors: AnnualBuildOutcome['errors'] = [];
-  // Годовая автосборка ARM: свежий блок 1 не виден блоку 2 через `synced`
-  // (map по неизменяемому плану), поэтому несём последний собранный ARM-план.
-  let prevArmPlan: unknown = null;
-  // Downstream ARM-блоки наследуют workMax предыдущего; если предыдущий собран
-  // заново, их результат устарел — помечаем stale, иначе buildAnnualPlan
-  // пропускает их и перенос остаётся со старыми весами (review 2026-12).
-  let armRebuiltThisRun = false;
-  const blocks = synced.blocks.map((state) => {
-    if (!rebuildAll && state.status === 'built') {
-      if (state.ref.kind === 'ARM' && armRebuiltThisRun) {
-        if (state.result?.armPlan) prevArmPlan = state.result.armPlan;
+
+  // Один проход по блокам. Первый проход откладывает все downstream ARM после
+  // пересборки upstream в stale; второй проход (armRebuiltThisRun=false, потому
+  // что upstream уже built и пропускается) собирает их со свежим prevArmPlan.
+  // Пометка не повторяется — иначе «пометил → пересобрал → снова пометил».
+  const runPass = (source: AnnualTrainingPlan, deferDownstream: boolean): AnnualBuildOutcome => {
+    let built = 0,
+      skipped = 0,
+      failed = 0;
+    const errors: AnnualBuildOutcome['errors'] = [];
+    // Годовая автосборка ARM: свежий блок 1 не виден блоку 2 через `synced`
+    // (map по неизменяемому плану), поэтому несём последний собранный ARM-план.
+    let prevArmPlan: unknown = null;
+    // Downstream ARM-блоки наследуют workMax предыдущего; если предыдущий собран
+    // заново, их результат устарел — помечаем stale, чтобы второй проход
+    // пересобрал их с новыми весами (review 2026-12).
+    let armRebuiltThisRun = false;
+    const blocks = source.blocks.map((state) => {
+      // Все downstream ARM-блоки после пересборки upstream уходят во второй
+      // проход — и built, и unbuilt: иначе tail собирается в первом проходе
+      // со старым prevArmPlan (review 2026-12, 3-блочная цепочка).
+      if (deferDownstream && !rebuildAll && state.ref.kind === 'ARM' && armRebuiltThisRun) {
         return { ...state, status: 'stale' as const };
       }
-      skipped += 1;
-      if (state.ref.kind === 'ARM' && state.result?.armPlan) prevArmPlan = state.result.armPlan;
-      return state;
-    }
-    let toBuild = state;
-    if (state.ref.kind === 'ARM' && !(state.config as any).workMax && prevArmPlan) {
-      toBuild = {
-        ...state,
-        config: { ...state.config, workMax: workMaxFromArmPlan(prevArmPlan as any) },
-      };
-    }
-    // prevArmPlan — последовательный: при rebuild:'all' buildAnnualBlock не должен
-    // искать prev в старом synced (иначе downstream берёт старый workMax; аудит 2026-12).
-    const next = buildAnnualBlock(toBuild, synced, macro, { ...opts, prevArmPlan } as any);
-    if (next.status === 'built') built += 1;
-    if (next.status === 'error') {
-      failed += 1;
-      errors.push({ blockKey: next.ref.blockKey, message: next.error ?? 'ошибка сборки' });
-    }
-    if (next.ref.kind === 'ARM' && next.result?.armPlan) {
-      prevArmPlan = next.result.armPlan;
-      if (next.status === 'built') armRebuiltThisRun = true;
-    }
-    return next;
-  });
-  const assembled = {
-    plan: { ...synced, blocks, status: planStatusFromBlocks(blocks), updatedAt: nowIso() },
-    built,
-    skipped,
-    failed,
-    errors,
+      if (!rebuildAll && state.status === 'built') {
+        skipped += 1;
+        if (state.ref.kind === 'ARM' && state.result?.armPlan) prevArmPlan = state.result.armPlan;
+        return state;
+      }
+      let toBuild = state;
+      if (state.ref.kind === 'ARM' && !(state.config as any).workMax && prevArmPlan) {
+        toBuild = {
+          ...state,
+          // workMaxAuto — перенос вычислен, а не задан пользователем: при
+          // пересборке он должен обновиться от свежего prevArmPlan, а не
+          // зафиксировать старые веса в config.
+          config: { ...state.config, workMax: workMaxFromArmPlan(prevArmPlan as any), workMaxAuto: true },
+        };
+      }
+      // prevArmPlan — последовательный: при rebuild:'all' buildAnnualBlock не должен
+      // искать prev в старом плане (иначе downstream берёт старый workMax; аудит 2026-12).
+      const next = buildAnnualBlock(toBuild, source, macro, { ...opts, prevArmPlan } as any);
+      if (next.status === 'built') built += 1;
+      if (next.status === 'error') {
+        failed += 1;
+        errors.push({ blockKey: next.ref.blockKey, message: next.error ?? 'ошибка сборки' });
+      }
+      if (next.ref.kind === 'ARM' && next.result?.armPlan) {
+        prevArmPlan = next.result.armPlan;
+        if (next.status === 'built') armRebuiltThisRun = true;
+      }
+      return next;
+    });
+    return {
+      plan: { ...source, blocks, status: planStatusFromBlocks(blocks), updatedAt: nowIso() },
+      built,
+      skipped,
+      failed,
+      errors,
+    };
   };
+
+  const first = runPass(synced, true);
+  // После первого прохода stale остаются ровно блоки, помеченные этим вызовом:
+  // все прочие stale/unbuilt/error уже собраны (или переведены в error), а
+  // buildAnnualBlock других stale-статусов не возвращает. Пересобираем их сразу,
+  // без повторной пометки stale, — второй клик «Собрать год» больше не нужен.
+  let assembled = first;
+  if (!rebuildAll && first.plan.blocks.some((b) => b.status === 'stale')) {
+    const second = runPass(first.plan, false);
+    assembled = {
+      plan: second.plan,
+      built: first.built + second.built,
+      skipped: first.skipped,
+      failed: first.failed + second.failed,
+      errors: [...first.errors, ...second.errors],
+    };
+  }
   // B7: авто-делод на стыках PL-блоков (идемпотентный пост-проход по готовым неделям).
   return { ...assembled, plan: applyPLJunctionDeloads(assembled.plan) };
 }

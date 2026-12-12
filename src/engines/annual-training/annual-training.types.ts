@@ -119,6 +119,17 @@ export interface AnnualBlockConfig {
   discipline?: 'armwrestling' | 'armlifting' | 'hybrid';
   /** ARM: внутрицикловой %/нед (распил correctionPct; пусто — legacy). */
   cyclePctPerWeek?: number;
+  /** ARM: профиль восстановления/возраст — без них годовой блок строился
+   *  как у свежего атлета (аудит 2026-12). */
+  bodyFat?: number;
+  leanMass?: number;
+  hrvMs?: number;
+  sleepHours?: number;
+  stressLevel?: number;
+  ageYears?: number;
+  /** ARM: даты блока ISO — иначе теряются losing-gate/тейпер (аудит 2026-12). */
+  planStartWeek?: string;
+  competitionDate?: string;
   /** ARM safety: ось/разминка/боль локтя/кап hook/тестовая неделя/частота —
    *  без них годовой блок терял гейты конструктора (аудит 2026-12). */
   axisCheck?: Record<string, boolean | undefined>;
@@ -207,6 +218,11 @@ export interface AnnualBuildOptions {
   hrvMs?: number;
   sleepHours?: number;
   stressLevel?: number;
+  /** ARM: возраст/дисциплина/даты (если нет в config блока). */
+  ageYears?: number;
+  discipline?: 'armwrestling' | 'armlifting' | 'hybrid';
+  planStartWeek?: string;
+  competitionDate?: string;
   /** Пол (BB: glute-приоритет). */
   sex?: 'male' | 'female';
   /** Какие блоки собирать: 'missing' — только unbuilt/stale/error, 'all' — всё заново. */

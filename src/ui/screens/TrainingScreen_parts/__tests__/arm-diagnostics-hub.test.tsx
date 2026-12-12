@@ -27,7 +27,9 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('переключение вкладок', () => {
     render(<ArmDiagnosticsHub />);
-    const wristBtn = screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON') || screen.getAllByText(/Кисть\/Ротация/)[0];
+    const wristBtn =
+      screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON') ||
+      screen.getAllByText(/Кисть\/Ротация/)[0];
     fireEvent.click(wristBtn);
     expect(document.body.textContent).toContain('Локоть');
   });
@@ -78,7 +80,9 @@ describe('ArmDiagnosticsHub PRO', () => {
     expect(sec).toMatch(/:is\(\.train-armdiag\) \.ad-cta \{[^}]*position: static/);
     expect(sec).not.toMatch(/\[data-arm='hub-action-bar'\] \{[^}]*background: #0a1629/);
     // поля ввода — метрики ТА (r10 / p10 / 16px / 44px)
-    expect(sec).toMatch(/input[\s\S]{0,400}border-radius: 10px[\s\S]{0,200}font-size: 16px[\s\S]{0,120}min-height: 44px/);
+    expect(sec).toMatch(
+      /input[\s\S]{0,400}border-radius: 10px[\s\S]{0,200}font-size: 16px[\s\S]{0,120}min-height: 44px/,
+    );
     // блок селекторов не утекает наружу арм-зон (правило 1 файла)
     for (const line of sec.split('\n')) {
       const l = line.trim();
@@ -88,8 +92,14 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('выбор упражнений и коррекция — синий язык ТА, не янтарный', () => {
-    const pick = fs.readFileSync(path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-hub-pick.tsx'), 'utf-8');
-    const corr = fs.readFileSync(path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-hub-correction-tab.tsx'), 'utf-8');
+    const pick = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-hub-pick.tsx'),
+      'utf-8',
+    );
+    const corr = fs.readFileSync(
+      path.join(process.cwd(), 'src', 'ui', 'screens', 'TrainingScreen_parts', 'arm-hub-correction-tab.tsx'),
+      'utf-8',
+    );
     for (const src of [pick, corr]) {
       expect(src).toContain('rgba(59,130,246,0.16)');
       expect(src).not.toContain('245,158,11');
@@ -104,7 +114,7 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('P4: углы подсказывают точку в табе Коррекции', () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.change(screen.getByPlaceholderText('90'), { target: { value: '140' } });
     fireEvent.click(screen.getByRole('button', { name: /Коррекция/ }));
     expect(document.body.textContent).toContain('Углы подсказывают');
@@ -133,7 +143,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   it('выбор cup → слабые зоны', () => {
     render(<ArmDiagnosticsHub />);
     // switch to wrist tab
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     const cupBtn = screen.getByText(/Кисть открывается/);
     fireEvent.click(cupBtn);
     expect(document.body.textContent).toContain('wrist_flexors');
@@ -171,8 +181,8 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('legacy cup зеркалится в чипы 12 точек', () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
-    const cupBtn = () => screen.getAllByText(/Кисть открывается/).find(el=> el.tagName==='BUTTON')!;
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
+    const cupBtn = () => screen.getAllByText(/Кисть открывается/).find((el) => el.tagName === 'BUTTON')!;
     fireEvent.click(cupBtn());
     expect(document.body.textContent).toContain('Выбрано: cup_start, cup_hold');
     // повторный клик снимает и чипы, и чекбокс
@@ -182,11 +192,11 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('кнопка применить отправляет в planner-bridge', async () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Кисть открывается/));
     expect(document.body.textContent).toContain('wrist_flexors');
     // подождать обновления diag
-    await new Promise(r => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 50));
     const btns = screen.getAllByText(/Применить в Арм-конструктор/);
     fireEvent.click(btns[btns.length - 1]);
     expect(await screen.findByText(/Применено/)).toBeTruthy();
@@ -194,7 +204,7 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('12 мёртвых точек — выбор pron_open и карточка биомеханики', async () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     // выбираем Pron откр (label с точкой ● — используем regex)
     const pronOpenBtn = screen.getByText(/Pron откр/);
     fireEvent.click(pronOpenBtn);
@@ -235,7 +245,7 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('авто-подсказка по углам предлагает точку', () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     const wristInputs = screen.getAllByPlaceholderText('10');
     // wristDeg уже 10 по умолчанию; ставим forearm 140 → pron_lock
     const foreInput = screen.getByPlaceholderText('90');
@@ -258,14 +268,14 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('P0: выбор точки показывает причину и топ-3', async () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Pron откр/));
     expect(document.body.textContent).toContain('Топ-3');
   });
 
   it('P1 E9: пороги точки на VBT-карточке после выбора', () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Pron откр/));
     fireEvent.click(screen.getByRole('button', { name: /Хват/ }));
     expect(document.body.textContent).toContain('Пороги точки pron_open');
@@ -302,6 +312,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('P2 E15: снапшот замеров копит историю', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByPlaceholderText('60'), { target: { value: '68' } });
     fireEvent.click(screen.getByText('📸 Снапшот замеров'));
@@ -311,6 +322,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('P2 E12: сохранение L/R показывает историю', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByPlaceholderText('50'), { target: { value: '40' } });
     fireEvent.change(screen.getByPlaceholderText('55'), { target: { value: '50' } });
@@ -320,7 +332,10 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('D1: боль локтя + sRPE → Side→изометрия', () => {
-    localStorage.setItem('he_srpe_sessions', JSON.stringify([{ date: new Date().toISOString().slice(0, 10), sRPE: 5, durationMin: 60 }]));
+    localStorage.setItem(
+      'he_srpe_sessions',
+      JSON.stringify([{ date: new Date().toISOString().slice(0, 10), sRPE: 5, durationMin: 60 }]),
+    );
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
     fireEvent.change(screen.getByLabelText('Боль локоть 0-10'), { target: { value: '8' } });
@@ -328,6 +343,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('D4: P1-поля персистятся (remount)', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     const first = render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
     fireEvent.change(screen.getByLabelText('Боль локоть 0-10'), { target: { value: '5' } });
@@ -338,6 +354,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('D4: попытка помоста пишется в историю с %WR', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText('Попытка помост кг'), { target: { value: '68' } });
     fireEvent.click(screen.getByText('💾 Попытку'));
@@ -345,6 +362,7 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('R1: график RT рисуется после двух снапшотов', () => {
+    localStorage.setItem('he_arm_consent_v1', '1');
     const { container } = render(<ArmDiagnosticsHub />);
     fireEvent.change(screen.getByLabelText('Попытка помост кг'), { target: { value: '60' } });
     fireEvent.click(screen.getByText('📸 Снапшот замеров'));
@@ -413,7 +431,7 @@ describe('ArmDiagnosticsHub PRO', () => {
     render(<ArmDiagnosticsHub />);
     expect(document.body.querySelector('[data-arm="hub-bridge-preview"]')).not.toBeNull();
     expect(document.body.textContent).toContain('Пока нечего отправлять');
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Pron откр/));
     expect(document.body.textContent).toContain('Что уедет в конструктор');
     expect(document.body.textContent).toContain('Точки: pron_open');
@@ -421,13 +439,36 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('ROUND-10: ICS арм-плана — без плана честно, с планом выгружает календарь', async () => {
-    try { localStorage.clear(); } catch { /* noop */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
     render(<ArmDiagnosticsHub />);
     const btn = document.body.querySelector('[data-arm="export-ics"]');
     expect(btn).not.toBeNull();
     fireEvent.click(btn!);
     await waitFor(() => expect(document.body.textContent).toContain('Нет арм-плана'));
-    localStorage.setItem('he_arm_plan_saved', JSON.stringify({ plan: { weeks: [{ week: 1, sessions: [{ day: 1, sessionTag: 'GripHeavy', character: 'тяж', exercises: [{ name: 'RT', sets: 3, repsRange: [3, 3] }] }] }] } }));
+    localStorage.setItem(
+      'he_arm_plan_saved',
+      JSON.stringify({
+        plan: {
+          weeks: [
+            {
+              week: 1,
+              sessions: [
+                {
+                  day: 1,
+                  sessionTag: 'GripHeavy',
+                  character: 'тяж',
+                  exercises: [{ name: 'RT', sets: 3, repsRange: [3, 3] }],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
     fireEvent(window, new Event('he-arm-plan-saved'));
     await waitFor(() => expect(btn).not.toBeNull());
     fireEvent.click(btn!);
@@ -438,13 +479,32 @@ describe('ArmDiagnosticsHub PRO', () => {
   });
 
   it('ICS blocked-плана показывает safety-причину и не выгружает календарь', async () => {
-    try { localStorage.clear(); } catch { /* noop */ }
-    localStorage.setItem('he_arm_plan_saved', JSON.stringify({
-      plan: {
-        validation: { valid: true, errors: [], warnings: [], status: 'blocked', blocked: ['Ось humerus high'] },
-        weeks: [{ week: 1, sessions: [{ day: 1, sessionTag: 'GripHeavy', character: 'тяж', exercises: [{ name: 'RT', sets: 3, repsRange: [3, 3] }] }] }],
-      },
-    }));
+    try {
+      localStorage.clear();
+    } catch {
+      /* noop */
+    }
+    localStorage.setItem(
+      'he_arm_plan_saved',
+      JSON.stringify({
+        plan: {
+          validation: { valid: true, errors: [], warnings: [], status: 'blocked', blocked: ['Ось humerus high'] },
+          weeks: [
+            {
+              week: 1,
+              sessions: [
+                {
+                  day: 1,
+                  sessionTag: 'GripHeavy',
+                  character: 'тяж',
+                  exercises: [{ name: 'RT', sets: 3, repsRange: [3, 3] }],
+                },
+              ],
+            },
+          ],
+        },
+      }),
+    );
     render(<ArmDiagnosticsHub />);
     const btn = document.body.querySelector('[data-arm="export-ics"]');
     fireEvent.click(btn!);
@@ -516,7 +576,7 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('R5: связка точек с матчапом', () => {
     render(<ArmDiagnosticsHub />);
-    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find(el=> el.tagName==='BUTTON')!);
+    fireEvent.click(screen.getAllByText(/Кисть\/Ротация/).find((el) => el.tagName === 'BUTTON')!);
     fireEvent.click(screen.getByText(/Pron откр/));
     fireEvent.click(screen.getByRole('button', { name: /Давление/ }));
     expect(document.body.textContent).toContain('Связка: точки pron_open');
@@ -534,7 +594,10 @@ describe('ArmDiagnosticsHub PRO', () => {
 
   it('D2: per-muscle danger виден в Recovery', () => {
     const ago = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
-    const mk = (date: string, n: number) => ({ date, exercises: [{ muscle: 'pronators', sets: Array.from({ length: n }, () => ({ weightKg: 30, reps: 8 })) }] });
+    const mk = (date: string, n: number) => ({
+      date,
+      exercises: [{ muscle: 'pronators', sets: Array.from({ length: n }, () => ({ weightKg: 30, reps: 8 })) }],
+    });
     localStorage.setItem('he_workout_log_v1', JSON.stringify([mk(ago(1), 10), mk(ago(20), 2)]));
     render(<ArmDiagnosticsHub />);
     fireEvent.click(screen.getByRole('button', { name: /Сухожилие/ }));
@@ -544,8 +607,17 @@ describe('ArmDiagnosticsHub PRO', () => {
   it('ROUND-10: dневник читается из ЖИВОГО ключа he_workout_log_v2 (v2-форма)', () => {
     const ago = (n: number) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
     const sess = (date: string, n: number, sessionId: string) => ({
-      sessionId, date, focus: 'grip',
-      exercises: [{ exerciseId: 'wrist_curl_db', exerciseName: 'Сгибание кисти', muscle: 'pronators', sets: Array.from({ length: n }, () => ({ weightKg: 30, reps: 8, rpe: 8 })) }],
+      sessionId,
+      date,
+      focus: 'grip',
+      exercises: [
+        {
+          exerciseId: 'wrist_curl_db',
+          exerciseName: 'Сгибание кисти',
+          muscle: 'pronators',
+          sets: Array.from({ length: n }, () => ({ weightKg: 30, reps: 8, rpe: 8 })),
+        },
+      ],
     });
     localStorage.setItem('he_workout_log_v2', JSON.stringify([sess(ago(1), 10, 'a'), sess(ago(20), 2, 'b')]));
     render(<ArmDiagnosticsHub />);

@@ -1,0 +1,107 @@
+/**
+ * macrocycle-panel-arm-profile.test.tsx — ARM-блок годовой сборки получает
+ * профиль атлета (возраст/сон/стресс) и дисциплину через opts сборки, а не
+ * строится «как у свежего атлета». Config блока профилем не мутируется
+ * (configHash → stale), явная дисциплина из селекта не перетирается сборкой.
+ */
+import React from 'react';
+import { describe, expect, it, beforeEach, vi } from 'vitest';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { MacrocyclePanel } from '../MacrocyclePanel';
+import { loadAnnualTrainingPlan } from '../../../../engines/annual-training/annual-training-storage';
+import { serializeMacro, type Macrocycle } from '../../../../engines/lms/macrocycle.engine';
+
+vi.mock('../../../../core/profile-manager', () => ({
+  getProfile: () => ({
+    settings: {
+      personal: { age: 41, weight: 92, sex: 'male', bodyFat: 18 },
+      lifestyle: { sleepHours: 6.5, stressLevel: 7 },
+      training: { daysPerWeek: 4 },
+      goals: {},
+    },
+  }),
+}));
+
+beforeEach(() => {
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
+});
+
+/** ПЛ-макроцикл с 3 блоками: ARM ставим на силовой блок (нед 7–12). */
+function buildPlMacroFixture(): Macrocycle {
+  return {
+    blocks: [
+      { phase: 'endurance', weeks: 6, weekOffset: 1, kind: 'SRC', cycleId: 'cycle-01', description: 'Выносливость' },
+      { phase: 'strength', weeks: 6, weekOffset: 7, kind: 'BB', description: 'Силовой BB' },
+      { phase: 'transition', weeks: 2, weekOffset: 13, kind: 'SRC', cycleId: 'cycle-01', description: 'Переход' },
+    ],
+    totalWeeks: 14,
+    rationale: [],
+  };
+}
+
+/** Открыть панель настроек ARM-блока (силовой блок, недели 7–12). */
+async function openArmBlock(): Promise<void> {
+  localStorage.setItem('he_pl_macro', serializeMacro(buildPlMacroFixture()));
+  render(<MacrocyclePanel level="II-KMS" goal="powerlifting" onApplyCycle={() => {}} />);
+  await waitFor(() => expect(screen.getByText('Сборка года по конструкторам')).toBeTruthy());
+  fireEvent.click(screen.getByLabelText(/^Блок .*недели 7-12/));
+  await waitFor(() => expect(screen.getByText('💪 Арм (арм-авто)')).toBeTruthy());
+  fireEvent.click(screen.getByText('💪 Арм (арм-авто)'));
+  await waitFor(() => expect(screen.getByText(/Конструктор блока изменён на .*Арм/)).toBeTruthy());
+}
+
+describe('MacrocyclePanel — ARM профиль и дисциплина', () => {
+  it('карточка ARM-блока показывает профиль, который пойдёт в блок', async () => {
+    await openArmBlock();
+    await waitFor(() => expect(screen.getByText('профиль: возраст 41 · сон 6.5 ч · стресс 7/10')).toBeTruthy());
+    expect(document.querySelector('[data-arm="arm-profile"]')).toBeTruthy();
+  });
+
+  it('«⚙️ Собрать блок» передаёт возраст/сон/стресс в собранный ARM-план', async () => {
+    await openArmBlock();
+    fireEvent.click(screen.getByText('⚙️ Собрать блок'));
+    await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks[1].status).toBe('built'), { timeout: 30000 });
+    const block = loadAnnualTrainingPlan()!.blocks[1];
+    const snap = block.result?.armPlan?.inputSnapshot as Record<string, unknown> | undefined;
+    expect(snap).toBeTruthy();
+    expect(snap!.ageYears).toBe(41);
+    expect(snap!.bodyFat).toBe(18);
+    expect(snap!.sleepHours).toBe(6.5);
+    expect(snap!.stressLevel).toBe(7);
+    // Дисциплина по умолчанию — армрестлинг (fallback opts для ARM-года).
+    expect(snap!.discipline).toBe('armwrestling');
+  });
+
+  it('«📦 Собрать весь год» доносит профиль до ARM-блока', async () => {
+    await openArmBlock();
+    fireEvent.click(screen.getByText('📦 Собрать весь год'));
+    await waitFor(() => expect(loadAnnualTrainingPlan()?.status).toBe('built'), { timeout: 30000 });
+    const arm = loadAnnualTrainingPlan()!.blocks.find((b) => b.ref.kind === 'ARM');
+    expect(arm).toBeTruthy();
+    const snap = arm!.result?.armPlan?.inputSnapshot as Record<string, unknown> | undefined;
+    expect(snap).toBeTruthy();
+    expect(snap!.ageYears).toBe(41);
+    expect(snap!.sleepHours).toBe(6.5);
+    expect(snap!.stressLevel).toBe(7);
+    expect(snap!.discipline).toBe('armwrestling');
+  });
+
+  it('дисциплина: селект пишет конфиг, явный выбор не перетирается сборкой', async () => {
+    await openArmBlock();
+    // По умолчанию показан армрестлинг (failsafe для ARM-года без конструктора).
+    expect(screen.getByText('Армрестлинг')).toBeTruthy();
+    fireEvent.click(screen.getByText('Дисциплина блока'));
+    fireEvent.click(screen.getByText('Армлифтинг'));
+    await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks[1].config.discipline).toBe('armlifting'));
+    fireEvent.click(screen.getByText('⚙️ Собрать блок'));
+    await waitFor(() => expect(loadAnnualTrainingPlan()?.blocks[1].status).toBe('built'), { timeout: 30000 });
+    const block = loadAnnualTrainingPlan()!.blocks[1];
+    expect(block.config.discipline).toBe('armlifting');
+    const snap = block.result?.armPlan?.inputSnapshot as Record<string, unknown> | undefined;
+    expect(snap?.discipline).toBe('armlifting');
+  });
+});
