@@ -101,6 +101,7 @@ import {
 } from './food-availability';
 import {
   correctDayToTargets as _correctDayToTargets,
+  polishDayBilateral as _polishDayBilateral,
   mealTargetsStale as _mealTargetsStale,
   PLANNER_CONVERGENCE_PCT,
   plannerCanonPct,
@@ -259,7 +260,7 @@ export interface DayPlanV2 {
     prePostWindow: boolean;
   };
   diversity: { uniqueFoods: number; categories: Record<string, number> };
-  microSummary?: { coverage: MicroCoverageEntry[]; topDeficitNutrient: string | null };
+  microSummary?: { coverage: MicroCoverageEntry[]; topDeficitNutrient: string | null; knownRatio?: number };
   notes: string[];
   /** E0/P4: честный флаг сходимости products-пути. Канон допуска —
     PLANNER_CONVERGENCE_PCT (3%): при >3% флаг false + явная причина в notes
@@ -980,6 +981,8 @@ export function microTuneDay(
     maxNaMg?: number;
     /** §8.114b: открыть жировой нож пред-сна (орехи/семена). Только для канон-ремонта. */
     presleepFatOnly?: boolean;
+    /** Пост-§8.128 охрана крахмальных тарелок с белком. */
+    preserve8128?: boolean;
   },
 ): { devBefore: number; devAfter: number; rounds: number; applied: boolean } {
   const ms = Array.isArray(meals) ? meals.filter(Boolean) : [];
@@ -1015,7 +1018,10 @@ export function microTuneDay(
   // должен запрещать +0.6 г клетчатки от +5 г риса — иначе на дне, где клетчатка уже
   // выше *плановой* цели (41 г при цели 35), не растёт НИ один углеводный носитель и
   // день навсегда остаётся на −5% У (замер 55 кг 88/33/83: 57 блокировок подряд).
-  const fiberCap = Math.min(fiberHard, Math.max(fiberNow + 5, opts?.fiberCapG ?? fiberHard));
+  const fiberCap =
+    typeof opts?.fiberCapG === 'number' && opts.fiberCapG <= 30
+      ? Math.min(fiberHard, Math.max(fiberNow, opts.fiberCapG))
+      : Math.min(fiberHard, Math.max(fiberNow + 5, opts?.fiberCapG ?? fiberHard));
   const wq = quotaWeightScale(opts?.weightKg || 80);
   const nutCap = nutCatchupCap(wq);
   const eggCap = eggCatchupCap(wq);
@@ -1196,6 +1202,20 @@ export function microTuneDay(
   });
   const baseP = ms.map((m: any) => sumOf(m, 'p'));
   const baseFM = ms.map((m: any) => sumOf(m, 'f'));
+  const starchMaxOf = (m: any) =>
+    (m.items || []).reduce(
+      (mx: number, x: any) =>
+        (x.role === 'carb_slow' || x.role === 'carb_fast') && !x._fixedGrams
+          ? Math.max(mx, Number(x.amount) || 0)
+          : mx,
+      0,
+    );
+  const baseStarchMax = ms.map(starchMaxOf);
+  const initDayF = baseFM.reduce((s, v) => s + v, 0);
+  let curSolid = baseSolid.slice();
+  let curKcal = baseKcal.slice();
+  let curP = baseP.slice();
+  let curFM = baseFM.slice();
   const isMainMeal = ms.map(
     (m: any) =>
       !['preworkout', 'postworkout', 'intra', 'presleep'].includes(String(m?.type || '')) &&
@@ -1238,6 +1258,12 @@ export function microTuneDay(
       if (fam === 'nuts' || fam === 'seeds') baseNut += Number(x.amount) || 0;
       if (String(x.id) === 'egg_whole') baseEgg += Number(x.amount) || 0;
     }
+  let curNa = baseNa;
+  let curCa = baseCa;
+  let curE = baseE;
+  let curFiber = baseFiber;
+  let curNut = baseNut;
+  let curEgg = baseEgg;
 
   const STARCH_FAMS = STARCH_FAMILY_SET;
   // §8.111: пол витамина E — ЯРУСНЫЙ, как у кальция.
@@ -1272,10 +1298,10 @@ export function microTuneDay(
     let dNa = 0;
     let dCa = 0;
     let dE = 0;
-    const solid = baseSolid.slice();
-    const kcal = baseKcal.slice();
-    const pM = baseP.slice();
-    const fM = baseFM.slice();
+    const solid = curSolid.slice();
+    const kcal = curKcal.slice();
+    const pM = curP.slice();
+    const fM = curFM.slice();
     // §8.112: приёмы, из которых ход УДАЛЯЕТ позицию целиком. Удаление — не «недокорм»:
     // полы приёма (калории/белок приёма) считались для срезов, а тут мы честно убираем
     // лишний носитель, и день остаётся сытым за счёт остальных приёмов.
@@ -1495,6 +1521,31 @@ export function microTuneDay(
         _es = Infinity;
         return false;
       }
+      // §8.128: приём с крупным крахмалом (>=100 г) не проседает по белку <19.5 г
+      // (если уже держал >=19.5 г), и малобелковый приём (<19.5 г) не раздувает крахмал до >=100 г.
+      const _moveStarchMax = Math.max(
+        starchMaxOf(ms[i]),
+        ...moves
+          .filter(
+            (mv) =>
+              mv.k.mi === i &&
+              (mv.k.it.role === 'carb_slow' || mv.k.it.role === 'carb_fast') &&
+              !(mv.k.it as any)._fixedGrams,
+          )
+          .map((mv) => Math.round(mv.na)),
+      );
+      if (opts?.preserve8128) {
+        if (baseP[i] >= 19.5 - 1e-9 && _moveStarchMax >= 100 && pM[i] < 19.5 - 1e-9) {
+          _em = Infinity;
+          _es = Infinity;
+          return false;
+        }
+        if (baseStarchMax[i] < 100 && _moveStarchMax >= 100 && pM[i] < 19.5 - 1e-9) {
+          _em = Infinity;
+          _es = Infinity;
+          return false;
+        }
+      }
       // §8.111: белок не сваливается в приём сверх цели приёма ×1.35 (замок
       // planner-recipe-high-volume: «Обед 97 г при цели 68»). Уменьшать можно всегда.
       const _tp = Number(ms[i]?.target?.p) || 0;
@@ -1508,7 +1559,7 @@ export function microTuneDay(
       if (isMainMeal[i]) {
         const _fDayAfter = dayF + dF;
         const _shareAfter = _fDayAfter > 0 ? fM[i] / _fDayAfter : 0;
-        const _shareBefore = dayF > 0 ? baseFM[i] / dayF : 0;
+        const _shareBefore = initDayF > 0 ? baseFM[i] / initDayF : 0;
         // §8.111: пока жир дня не добрал цель, «доля в одном приёме» — вторична: день с
         // дефицитом жира иначе не сходится (замер: 55 кг/6 приёмов/33 г жира застревал на
         // 9.0%, потому что разложить 33 г по шести приёмам под 35% физически нельзя).
@@ -1534,18 +1585,18 @@ export function microTuneDay(
     if (
       dNa > 0 &&
       Number.isFinite(opts?.maxNaMg ?? Infinity) &&
-      baseNa + dNa > Math.max(baseNa, Number(opts?.maxNaMg)) + 1e-9
+      curNa + dNa > Math.max(baseNa, Number(opts?.maxNaMg)) + 1e-9
     ) {
       _em = Infinity;
       _es = Infinity;
       return false;
     }
-    if (baseFiber + dFib > fiberCap + 1e-9) {
+    if (curFiber + dFib > fiberCap + 1e-9) {
       _em = Infinity;
       _es = Infinity;
       return false;
     }
-    if (dCa < 0 && baseCa > 0) {
+    if (dCa < 0 && curCa > 0) {
       // День уже держит 70% RDA — доводчик не имеет права уронить его ниже (QG18/QG19/QG20:
       // «ни одного дня с Ca < 70%»). День, дошедший до нас ниже (предельные профили),
       // защищён полом 50%: там приоритет — канон 3% по макросам.
@@ -1556,7 +1607,7 @@ export function microTuneDay(
       // абсолютный пол превращает «защиту» в запрет любого хода. День ниже пола защищаем
       // «не хуже −10%» — как E, — чтобы канон 3% оставался достижимым.
       const _caFloor = baseCa >= 700 ? 700 : baseCa >= 500 ? 500 : baseCa * 0.9;
-      if (baseCa + dCa < _caFloor) {
+      if (curCa + dCa < _caFloor) {
         _em = Infinity;
         _es = Infinity;
         return false;
@@ -1565,17 +1616,17 @@ export function microTuneDay(
     // §8.111: E-богатый жир не режем — иначе день теряет витамин E ниже 70% RDA
     // (замер: 1 день из 30 садился до 57% на подсолнечном масле; прежний пол 60% пропускал
     // «минус грамм масла» и выводил день на 68%, что валило QG35).
-    if (dE < 0 && baseE > 0 && baseE + dE < _eFloor111 - 1e-9) {
+    if (dE < 0 && curE > 0 && curE + dE < _eFloor111 - 1e-9) {
       _em = Infinity;
       _es = Infinity;
       return false;
     }
-    if (baseNut + dNut > _nutCeil + 1e-9) {
+    if (curNut + dNut > _nutCeil + 1e-9) {
       _em = Infinity;
       _es = Infinity;
       return false;
     }
-    if (baseEgg + dEgg > eggCap + 1e-9) {
+    if (curEgg + dEgg > eggCap + 1e-9) {
       _em = Infinity;
       _es = Infinity;
       return false;
@@ -1855,6 +1906,33 @@ export function microTuneDay(
     const _pick = best as { moves: { k: Knob; na: number }[]; m: number; s: number } | null;
     if (!_pick) break;
     for (const mv of _pick.moves) applyMove(mv.k, mv.na);
+    if (opts?.preserve8128 || (typeof opts?.fiberCapG === 'number' && opts.fiberCapG <= 30)) {
+      curSolid = ms.map(solidOf);
+      curKcal = ms.map((m: any) => sumOf(m, 'kcal'));
+      curP = ms.map((m: any) => sumOf(m, 'p'));
+      curFM = ms.map((m: any) => sumOf(m, 'f'));
+      curFiber = 0;
+      curNut = 0;
+      curEgg = 0;
+      for (const m of ms)
+        for (const x of m.items || []) {
+          curFiber += Number(x.fiber) || 0;
+          const fam = stapleFamilyOf(String(x.id || '')) || '';
+          if (fam === 'nuts' || fam === 'seeds') curNut += Number(x.amount) || 0;
+          if (String(x.id) === 'egg_whole') curEgg += Number(x.amount) || 0;
+        }
+      try {
+        const _cm: any = sumMicros(
+          ms.flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
+          FOOD_DB as any,
+        );
+        curNa = Number(_cm?.Na || 0);
+        curCa = Number(_cm?.Ca || 0);
+        curE = Number(_cm?.VitE || 0);
+      } catch {
+        /* keep prior micro estimates if sumMicros fails */
+      }
+    }
     day = dayOf();
     dayK = day.kcal;
     dayP = day.p;
@@ -8222,7 +8300,12 @@ function buildStrictFleshWithFallback(input: MealPlanInput): DayPlanV2 {
   const fishOnly = !!input.fishOnly;
   const strictExcluded = new Set<string>(input.excludedIds || []);
   for (const f of FOOD_DB) {
-    if ((Number(f.protein) || 0) >= 3 && !(fishOnly ? isFishId(f.id) : isFleshProteinId(f.id))) {
+    const _isNonFleshProteinSource =
+      f.category === 'protein' ||
+      f.category === 'dairy' ||
+      f.category === 'supplement' ||
+      /egg|tofu|tempeh|seitan|cheese|yogurt|milk|kefir|whey|casein|protein/i.test(f.id);
+    if (_isNonFleshProteinSource && !(fishOnly ? isFishId(f.id) : isFleshProteinId(f.id))) {
       strictExcluded.add(f.id);
     }
   }
@@ -8395,8 +8478,8 @@ function withLockedNote(plan: DayPlanV2, input: MealPlanInput): DayPlanV2 {
 
 function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
   // P0-fix: валидация mealsCount — undefined/0/NaN ломают сравнения _roles.length <= N,
-  // приводя к тихой генерации только 3 базовых приёмов без pre/post-workout.
-  if (!input.mealsCount || typeof input.mealsCount !== 'number' || isNaN(input.mealsCount) || input.mealsCount < 3) {
+  // а явный IF-режим (2 приёма) должен сохраняться как 2, не затираться на 5.
+  if (!input.mealsCount || typeof input.mealsCount !== 'number' || isNaN(input.mealsCount) || input.mealsCount < 2) {
     input = { ...input, mealsCount: 5 };
   }
   if (input.mealsCount > 10) input = { ...input, mealsCount: 10 };
@@ -8451,7 +8534,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
   {
     let _need = input.mealsCount;
     const _carb = input.goalCarbsG || 0;
-    if (input.mealsCount <= 5) {
+    if (input.mealsCount <= 5 && !(input.mealsCount === 2 && _carb < 500 && (input.goalKcal || 0) < 3800)) {
       const _heavy = _carb >= 600 || (input.goalKcal || 0) >= 4200;
       const _carbCap = _heavy ? 130 : 180;
       const _bolusCount = (input.injections || []).filter((i: any) =>
@@ -8520,7 +8603,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     const _manual79 = String((input as any).kbjuMode || '') === 'manual' || !!(input as any).manualTargetsLocked;
     const _cap79 = _manual79 ? Math.min(_hvCap79, 8) : _hvCap79;
     if (_hvDay79 && _hvCap79 > 0 && _need > _cap79) _need = _cap79;
-    _need = Math.max(3, Math.min(10, _need));
+    _need = Math.max(input.mealsCount < 3 ? input.mealsCount : 3, Math.min(10, _need));
     if (_need > input.mealsCount) {
       const _isHv = (input.goalCarbsG || 0) >= 1200 || (input.goalProteinG || 0) >= 400;
       const _pCap = _isHv
@@ -8805,9 +8888,11 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
   if (labAdj.notes.length > 0) {
     notes.push(...labAdj.notes);
   }
-  // Apply macro multipliers from labs
-  if (labAdj.macroAdjustments.proteinMult) ptm.pMult = (ptm.pMult || 1) * labAdj.macroAdjustments.proteinMult;
-  if (labAdj.macroAdjustments.carbMult) ptm.cMult = (ptm.cMult || 1) * labAdj.macroAdjustments.carbMult;
+  // Apply macro multipliers from labs (unless manual macros are locked by user)
+  if (!input.manualTargetsLocked && (input as any).kbjuMode !== 'manual') {
+    if (labAdj.macroAdjustments.proteinMult) ptm.pMult = (ptm.pMult || 1) * labAdj.macroAdjustments.proteinMult;
+    if (labAdj.macroAdjustments.carbMult) ptm.cMult = (ptm.cMult || 1) * labAdj.macroAdjustments.carbMult;
+  }
   // Merge lab restrictions/preferences with user's
   const combinedExcluded = new Set([...(input.excludedIds || []), ...labAdj.restrictFoodIds]);
   const combinedPreferred = new Set([...(input.preferredIds || []), ...labAdj.preferFoodIds]);
@@ -8822,7 +8907,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         !!input.allowFish,
         input.budget,
         varietyPoolSize,
-        [...(input.preferredIds || [])].sort(),
+        [...combinedPreferred].sort(),
         [...(input.allergenTags || [])].sort(),
         input.categoryPref || null,
         input.intolerances || null,
@@ -8847,7 +8932,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         !!input.isVegetarian,
         input.budget,
         varietyPoolSize,
-        input.preferredIds,
+        combinedPreferred,
         {
           categoryPref: input.categoryPref,
           intolerances: input.intolerances,
@@ -9179,7 +9264,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // приёмов (жалоба «тренировочные занимают половину, не хватает рекомендуемых»).
     // Теперь: mealsCount = количество ОСНОВНЫХ приёмов (завтрак/обед/ужин/перекусы/pre-sleep),
     // а prew/postw/intra добавляются СВЕРХ лимита.
-    const _regularBuilt: string[] = ['breakfast', 'lunch', 'dinner'];
+    const _regularBuilt: string[] = input.mealsCount === 2 ? ['lunch', 'dinner'] : ['breakfast', 'lunch', 'dinner'];
     if (wantPreSleep) _regularBuilt.push('preSleep');
     // Перекусы — по количеству ОСНОВНЫХ приёмов (независимо от трен-дня, иначе трен съедал перекус).
     if (input.mealsCount >= 4) _regularBuilt.push('snack');
@@ -9197,7 +9282,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       if (_regular.length <= input.mealsCount) break;
       _regular = _regular.filter((x) => x !== r);
     }
-    if (_regular.length > input.mealsCount) _regular = _regular.slice(0, Math.max(3, input.mealsCount));
+    if (_regular.length > input.mealsCount) {
+      _regular = _regular.slice(0, Math.max(input.mealsCount === 2 ? 2 : 3, input.mealsCount));
+    }
     // ─── QG36 (B′): пери-окна не создаются, если цель белка их не вмещает ───────
     // Замер (§8.27/§8.34): на малых профилях полы регулярных приёмов (3×18 + 2×14 = 82 г
     // белка), ночной бюджет и два осмысленных окна по 20 г вместе больше дневной цели —
@@ -9247,7 +9334,10 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         return NaN;
       }
     };
-    const _fixedPts: number[] = [_toMin2(tBreakfast), _toMin2(tLunch), _toMin2(tDinner)];
+    const _fixedPts: number[] = [];
+    if (_keep.has('breakfast')) _fixedPts.push(_toMin2(tBreakfast));
+    if (_keep.has('lunch')) _fixedPts.push(_toMin2(tLunch));
+    if (_keep.has('dinner')) _fixedPts.push(_toMin2(tDinner));
     if (_keep.has('preSleep') && wantPreSleep) _fixedPts.push(_toMin2(tPreSleep));
     if (trainWindow && _keep.has('prew')) _fixedPts.push(prewMin);
     if (trainWindow && _keep.has('postw')) _fixedPts.push(postwMin);
@@ -9332,9 +9422,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     const _insulinSlotCap = 120; // физиологический болюсный слот (≤120 г быстрых У)
     const _insulinSlotsFor = (need: number): number => Math.min(3, Math.max(1, Math.ceil(need / _insulinSlotCap)));
     const _plannedMealMins: number[] = [
-      tBreakfast,
-      tLunch,
-      tDinner,
+      ...(_keep.has('breakfast') ? [tBreakfast] : []),
+      ...(_keep.has('lunch') ? [tLunch] : []),
+      ...(_keep.has('dinner') ? [tDinner] : []),
       ..._snackTimes,
       ...(_keep.has('preSleep') && wantPreSleep ? [tPreSleep] : []),
     ]
@@ -9717,16 +9807,20 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     }
     // B12: доли жира ОСТАВЛЕНЫ как были (см. разбор причин у snackF выше) — перебор
     // Σ>1 не нормируется сознательно: это ломает сходимость и капсы порций.
+    const _hasBreakfast = _keep.has('breakfast');
+    const _skipBfFatBonus = _hasBreakfast ? 0 : Math.round(fatTotal * 0.1);
     const mealBudget = {
-      breakfast: { p: roleP.breakfast ?? evenRegularP, c: breakC, f: Math.round(fatTotal * 0.2) },
-      lunch: { p: roleP.lunch ?? evenRegularP, c: lunchC, f: Math.round(fatTotal * 0.15) },
+      breakfast: _hasBreakfast
+        ? { p: roleP.breakfast ?? evenRegularP, c: breakC, f: Math.round(fatTotal * 0.2) }
+        : { p: 0, c: 0, f: 0 },
+      lunch: { p: roleP.lunch ?? evenRegularP, c: lunchC, f: Math.round(fatTotal * 0.15) + _skipBfFatBonus },
       // D-28: при «загрузке под утреннюю тренировку» ужин — минимум жиров (≤8 г), много углеводов.
       dinner: {
         p: roleP.dinner ?? evenRegularP,
         c: dinnerC,
         f: morningTrainLoad
           ? Math.min(8, Math.round(fatTotal * 0.08))
-          : Math.max(8, Math.round(fatTotal * 0.22) - preSleepFatG),
+          : Math.max(8, Math.round(fatTotal * 0.22) + _skipBfFatBonus - preSleepFatG),
       },
       prew: _keep.has('prew') && trainWindow ? { p: _prewP, c: prewCarbG, f: PREW_FAT_MAX_G } : null,
       postw: _keep.has('postw') && trainWindow ? { p: _postwP, c: postwCarbG, f: 0 } : null,
@@ -9874,8 +9968,13 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // Раньше весь residualP сливался в обед, что давало 60-80г белка за один приём.
     if (!_keep.has('preSleep') && residualP > 0) {
       const halfP = Math.round(residualP / 2);
-      mealBudget.breakfast.p += halfP;
-      mealBudget.lunch.p += residualP - halfP;
+      if (_hasBreakfast) {
+        mealBudget.breakfast.p += halfP;
+        mealBudget.lunch.p += residualP - halfP;
+      } else {
+        mealBudget.lunch.p += halfP;
+        mealBudget.dinner.p += residualP - halfP;
+      }
       residualP = 0;
     }
     // §8.107 (B19-причина): сумма бюджетов белка не может превышать цель дня. Пока их сумма
@@ -10018,129 +10117,42 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     );
 
     // 1. Завтрак — белок + медленные углеводы + жиры + ягоды ─────────────
-    const breakfastRot = rotationForMeal(0);
-    // N7: завтрак-шаблон (детерминированный состав).
-    const _bfTmpl =
-      input.breakfastTemplate && input.breakfastTemplate !== 'auto'
-        ? BREAKFAST_TEMPLATES.find((t) => t.id === input.breakfastTemplate)
-        : null;
-    const _dairyExcluded =
-      combinedExcluded.has('milk') ||
-      combinedExcluded.has('kefir') ||
-      (input.allergenTags
-        ? [...input.allergenTags].some((t) => t === 'dairy' || t === 'молочные' || t === 'лактоза')
-        : false);
-    // П.3 (диетология): если задан шаблон — завтрак строится ИЗ шаблона (полноценный состав),
-    // а не пуловым подбором, который затем «дополнялся» шаблоном (было два углевода/«всё подряд»).
-    // Кокосовое масло/семена (по выбору) применяем поверх шаблона, как и в пуловом пути.
-    let breakfast: Meal;
-    if (_bfTmpl) {
-      const _tmplTargetKcal = mealBudget.breakfast
-        ? mealBudget.breakfast.p * 4 + mealBudget.breakfast.c * 4 + mealBudget.breakfast.f * 9
-        : undefined;
-      breakfast = buildBreakfastFromTemplate(
-        _bfTmpl,
-        tBreakfast,
-        combinedExcluded,
-        input.allergenTags,
-        _tmplTargetKcal,
-      );
-      // §7.2-1: на пик-дне (явный лимит клетчатки <35) ALA-семена не добавляем — чиа 34 г
-      // клетчатки/100 г сносит весь дневной кап; омега-3 закрывается белком дня.
-      const _extraSeed = isLowFiberComposition(input.fiberCapG, input.lowFiberComposition)
-        ? null
-        : FOOD_DB.find((f) => f.id === 'chia_seeds' && !combinedExcluded.has(f.id)) ||
-          FOOD_DB.find((f) => f.id === 'flaxseed' && !combinedExcluded.has(f.id));
-      if (_extraSeed && !breakfast.items.some((it) => it.id === _extraSeed.id))
-        breakfast.items.push(makeItem(_extraSeed, 10, 'fat'));
-      breakfast.totals = breakfast.items.reduce(
-        (acc, it) => ({
-          kcal: acc.kcal + it.kcal,
-          p: acc.p + it.p,
-          f: acc.f + it.f,
-          c: acc.c + it.c,
-          fiber: acc.fiber + (it.fiber || 0),
-          leucine_mg: acc.leucine_mg + (it.leucine_mg || 0),
-        }),
-        { kcal: 0, p: 0, f: 0, c: 0, fiber: 0, leucine_mg: 0 },
-      );
-    } else {
-      // E8: молоко к завтраку (по выбору пользователя, с учётом исключений).
-      // Роунд-2: coconutOilBoost удалён — дублирующий тумблер (масла входят пулом жиров).
-      const _breakfastExtras: { food: FoodItem; grams: number; role?: MealItem['role'] }[] = [];
-      if (input.addMilkToBreakfast && !_dairyExcluded) {
-        const _milk = FOOD_DB.find((f) => f.id === 'milk' && !combinedExcluded.has(f.id));
-        if (_milk) _breakfastExtras.push({ food: _milk, grams: 200, role: 'liquid' });
-      }
-      // D-28 П10: омега-3 семена (чиа/льняное) в завтрак — небольшой ALA-буст к утреннему приёму
-      // (жирорастворимые + клетчатка), с учётом исключений пользователя.
-      // §7.2-1: на пик-дне (fiberCapG<35) семена не добавляем (чиа/лён — 27-34 г клетчатки/100 г).
-      const _seed = isLowFiberComposition(input.fiberCapG, input.lowFiberComposition)
-        ? undefined
-        : FOOD_DB.find((f) => f.id === 'chia_seeds' && !combinedExcluded.has(f.id)) ||
-          FOOD_DB.find((f) => f.id === 'flaxseed' && !combinedExcluded.has(f.id));
-      if (_seed) _breakfastExtras.push({ food: _seed, grams: 10, role: 'fat' });
-      breakfast = buildWholeMeal({
-        label: 'Завтрак',
-        time: tBreakfast,
-        type: 'breakfast',
-        refeedDay: input.refeedDay,
-        fiberCapG: input.fiberCapG,
-        lowFiberComposition: input.lowFiberComposition,
-        quotaBlockedIds: blockedIdsForNextMeal(quota, 'breakfast'),
-        recentFamilies: _weekFamBan,
-        mealPreferredIds: input.preferredByMeal?.['Завтрак'],
-        preferredByMealFull: input.preferredByMeal,
-        proteinG: mealBudget.breakfast.p,
-        carbG: mealBudget.breakfast.c,
-        fatG: mealBudget.breakfast.f,
-        pool,
-        proteinRotationIds: breakfastRot.ids,
-        seed: seedBase + 1,
-        // D-28 П10: овощи НЕ на завтраке (маркер обеда/ужина); завтрак = белок + медленные
-        // углеводы + ягоды/фрукт + жиры. Раньше includeVeg>=5 добавлял брокколи в завтрак.
-        includeVeg: false,
-        includeFruit: true,
-        breakfast: true,
-        mealKind: 'breakfast',
-        breakfastStyle: input.breakfastStyle,
-        extraLiquids: _breakfastExtras.length > 0 ? _breakfastExtras : undefined,
-        preferredIds: effectivePreferred,
-        dayUsedPreferredIds,
-        lockedIds: input.lockedIds,
-        recentIds: effRecentIds(),
-        hardRecentIds: effHardRecentIds,
-        rationales: [
-          `Завтрак: белок (${breakfastRot.label}) + медленные углеводы (овсяная основа) + ягоды + жиры`,
-          'MPS-запуск после ночного голода: яйца/творог/сыворотка — лейцин ≥2.5 г',
-          'Овсянка — низкий ГИ + бета-глюкан: стабильная глюкоза и сытость до обеда',
-          'Ягоды — антоцианы, защита от свободных радикалов',
-          _seed ? `Семена (${_seed.name}) — омега-3 ALA + клетчатка` : '',
-        ].filter(Boolean),
-        isWorkDay: input.isWorkDay,
-        workStartMin: input.workStartMin,
-        workEndMin: input.workEndMin,
-        portableMode: input.portableMode,
-      });
-    }
-    meals.push(breakfast);
-    markUsed(breakfast);
-    registerMealInQuota(quota, breakfast.items);
-
-    // П3 (Роунд-2, эпик A-фикс): стек добавок бодибилдера — креатин-моногидрат 5 г/день
-    // (ISSN: стандартная дозировка; был HCL 3 г → после коррекций раздувался до 21 г).
-    // Витамин D3 — НЕ item с граммами (1 г порошка ≠ 2000 IU): только заметка,
-    // дозирование в мкг/IU ведёт модуль поддержки. Креатин заморожен (_fixedGrams) —
-    // коррекции/снапы его не масштабируют.
-    {
-      const _creat =
-        FOOD_DB.find((f) => f.id === 'creatine' && !combinedExcluded.has(f.id)) ||
-        FOOD_DB.find((f) => f.id === 'supp_creatine_hcl' && !combinedExcluded.has(f.id));
-      if (_creat && !breakfast.items.some((it) => it.id === _creat.id)) {
-        const _crG = _creat.id === 'creatine' ? 5 : 2;
-        const _crItem = makeItem(_creat, _crG, 'supplement');
-        (_crItem as any)._fixedGrams = _crG;
-        breakfast.items.push(_crItem);
+    let breakfast: Meal | null = null;
+    if (_keep.has('breakfast')) {
+      const breakfastRot = rotationForMeal(0);
+      // N7: завтрак-шаблон (детерминированный состав).
+      const _bfTmpl =
+        input.breakfastTemplate && input.breakfastTemplate !== 'auto'
+          ? BREAKFAST_TEMPLATES.find((t) => t.id === input.breakfastTemplate)
+          : null;
+      const _dairyExcluded =
+        combinedExcluded.has('milk') ||
+        combinedExcluded.has('kefir') ||
+        (input.allergenTags
+          ? [...input.allergenTags].some((t) => t === 'dairy' || t === 'молочные' || t === 'лактоза')
+          : false);
+      // П.3 (диетология): если задан шаблон — завтрак строится ИЗ шаблона (полноценный состав),
+      // а не пуловым подбором, который затем «дополнялся» шаблоном (было два углевода/«всё подряд»).
+      // Кокосовое масло/семена (по выбору) применяем поверх шаблона, как и в пуловом пути.
+      if (_bfTmpl) {
+        const _tmplTargetKcal = mealBudget.breakfast
+          ? mealBudget.breakfast.p * 4 + mealBudget.breakfast.c * 4 + mealBudget.breakfast.f * 9
+          : undefined;
+        breakfast = buildBreakfastFromTemplate(
+          _bfTmpl,
+          tBreakfast,
+          combinedExcluded,
+          input.allergenTags,
+          _tmplTargetKcal,
+        );
+        // §7.2-1: на пик-дне (явный лимит клетчатки <35) ALA-семена не добавляем — чиа 34 г
+        // клетчатки/100 г сносит весь дневной кап; омега-3 закрывается белком дня.
+        const _extraSeed = isLowFiberComposition(input.fiberCapG, input.lowFiberComposition)
+          ? null
+          : FOOD_DB.find((f) => f.id === 'chia_seeds' && !combinedExcluded.has(f.id)) ||
+            FOOD_DB.find((f) => f.id === 'flaxseed' && !combinedExcluded.has(f.id));
+        if (_extraSeed && !breakfast.items.some((it) => it.id === _extraSeed.id))
+          breakfast.items.push(makeItem(_extraSeed, 10, 'fat'));
         breakfast.totals = breakfast.items.reduce(
           (acc, it) => ({
             kcal: acc.kcal + it.kcal,
@@ -10152,11 +10164,68 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           }),
           { kcal: 0, p: 0, f: 0, c: 0, fiber: 0, leucine_mg: 0 },
         );
-        notes.push(`💪 Креатин ${_crG} г/день (завтрак) — поддержка силы и объёма клетки (ISSN position stand)`);
+      } else {
+        // E8: молоко к завтраку (по выбору пользователя, с учётом исключений).
+        // Роунд-2: coconutOilBoost удалён — дублирующий тумблер (масла входят пулом жиров).
+        const _breakfastExtras: { food: FoodItem; grams: number; role?: MealItem['role'] }[] = [];
+        if (input.addMilkToBreakfast && !_dairyExcluded) {
+          const _milk = FOOD_DB.find((f) => f.id === 'milk' && !combinedExcluded.has(f.id));
+          if (_milk) _breakfastExtras.push({ food: _milk, grams: 200, role: 'liquid' });
+        }
+        // D-28 П10: омега-3 семена (чиа/льняное) в завтрак — небольшой ALA-буст к утреннему приёму
+        // (жирорастворимые + клетчатка), с учётом исключений пользователя.
+        // §7.2-1: на пик-дне (fiberCapG<35) семена не добавляем (чиа/лён — 27-34 г клетчатки/100 г).
+        const _seed = isLowFiberComposition(input.fiberCapG, input.lowFiberComposition)
+          ? undefined
+          : FOOD_DB.find((f) => f.id === 'chia_seeds' && !combinedExcluded.has(f.id)) ||
+            FOOD_DB.find((f) => f.id === 'flaxseed' && !combinedExcluded.has(f.id));
+        if (_seed) _breakfastExtras.push({ food: _seed, grams: 10, role: 'fat' });
+        breakfast = buildWholeMeal({
+          label: 'Завтрак',
+          time: tBreakfast,
+          type: 'breakfast',
+          refeedDay: input.refeedDay,
+          fiberCapG: input.fiberCapG,
+          lowFiberComposition: input.lowFiberComposition,
+          quotaBlockedIds: blockedIdsForNextMeal(quota, 'breakfast'),
+          recentFamilies: _weekFamBan,
+          mealPreferredIds: input.preferredByMeal?.['Завтрак'],
+          preferredByMealFull: input.preferredByMeal,
+          proteinG: mealBudget.breakfast.p,
+          carbG: mealBudget.breakfast.c,
+          fatG: mealBudget.breakfast.f,
+          pool,
+          proteinRotationIds: breakfastRot.ids,
+          seed: seedBase + 1,
+          // D-28 П10: овощи НЕ на завтраке (маркер обеда/ужина); завтрак = белок + медленные
+          // углеводы + ягоды/фрукт + жиры. Раньше includeVeg>=5 добавлял брокколи в завтрак.
+          includeVeg: false,
+          includeFruit: true,
+          breakfast: true,
+          mealKind: 'breakfast',
+          breakfastStyle: input.breakfastStyle,
+          extraLiquids: _breakfastExtras.length > 0 ? _breakfastExtras : undefined,
+          preferredIds: effectivePreferred,
+          dayUsedPreferredIds,
+          lockedIds: input.lockedIds,
+          recentIds: effRecentIds(),
+          hardRecentIds: effHardRecentIds,
+          rationales: [
+            `Завтрак: белок (${breakfastRot.label}) + медленные углеводы (овсяная основа) + ягоды + жиры`,
+            'MPS-запуск после ночного голода: яйца/творог/сыворотка — лейцин ≥2.5 г',
+            'Овсянка — низкий ГИ + бета-глюкан: стабильная глюкоза и сытость до обеда',
+            'Ягоды — антоцианы, защита от свободных радикалов',
+            _seed ? `Семена (${_seed.name}) — омега-3 ALA + клетчатка` : '',
+          ].filter(Boolean),
+          isWorkDay: input.isWorkDay,
+          workStartMin: input.workStartMin,
+          workEndMin: input.workEndMin,
+          portableMode: input.portableMode,
+        });
       }
-      notes.push(
-        '☀️ Витамин D3 2000 IU/день (утром, с жирной пищей) — тестостерон, кости, иммунитет. Дозируется в IU в модуле добавок, не в тарелке',
-      );
+      meals.push(breakfast);
+      markUsed(breakfast);
+      registerMealInQuota(quota, breakfast.items);
     }
 
     // 2. Обед — основной цельный приём ─────────────────────────────────────
@@ -10201,6 +10270,41 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     meals.push(lunch);
     markUsed(lunch);
     registerMealInQuota(quota, lunch.items);
+
+    // П3 (Роунд-2, эпик A-фикс): стек добавок бодибилдера — креатин-моногидрат 5 г/день
+    // (ISSN: стандартная дозировка; был HCL 3 г → после коррекций раздувался до 21 г).
+    // Витамин D3 — НЕ item с граммами (1 г порошка ≠ 2000 IU): только заметка,
+    // дозирование в мкг/IU ведёт модуль поддержки. Креатин заморожен (_fixedGrams) —
+    // коррекции/снапы его не масштабируют.
+    {
+      const _creatMeal = breakfast ?? lunch;
+      const _creat =
+        FOOD_DB.find((f) => f.id === 'creatine' && !combinedExcluded.has(f.id)) ||
+        FOOD_DB.find((f) => f.id === 'supp_creatine_hcl' && !combinedExcluded.has(f.id));
+      if (_creat && !_creatMeal.items.some((it) => it.id === _creat.id)) {
+        const _crG = _creat.id === 'creatine' ? 5 : 2;
+        const _crItem = makeItem(_creat, _crG, 'supplement');
+        (_crItem as any)._fixedGrams = _crG;
+        _creatMeal.items.push(_crItem);
+        _creatMeal.totals = _creatMeal.items.reduce(
+          (acc, it) => ({
+            kcal: acc.kcal + it.kcal,
+            p: acc.p + it.p,
+            f: acc.f + it.f,
+            c: acc.c + it.c,
+            fiber: acc.fiber + (it.fiber || 0),
+            leucine_mg: acc.leucine_mg + (it.leucine_mg || 0),
+          }),
+          { kcal: 0, p: 0, f: 0, c: 0, fiber: 0, leucine_mg: 0 },
+        );
+        notes.push(
+          `💪 Креатин ${_crG} г/день (${breakfast ? 'завтрак' : 'обед'}) — поддержка силы и объёма клетки (ISSN position stand)`,
+        );
+      }
+      notes.push(
+        '☀️ Витамин D3 2000 IU/день (утром, с жирной пищей) — тестостерон, кости, иммунитет. Дозируется в IU в модуле добавок, не в тарелке',
+      );
+    }
 
     // P1.4: 2b. Snack 15:00 — нетренировочный день (MPS gap fill)
     if (hasSnack && mealBudget.snack) {
@@ -13688,6 +13792,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         weekIndex: Math.floor((input.dayOffset || 0) / 7),
         fiberCapG: input.fiberCapG,
         lowFiberComposition: input.lowFiberComposition,
+        skipPolish: true,
       });
       // P1b-фолбэк: lbm-коридор (_corrFull) на экстремальных днях дерейлит корректор
       // в плохой фикс-поинт (доказано: 800У/95LBM — dev 21 с lbm против 6.8 без).
@@ -13710,6 +13815,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           weekIndex: Math.floor((input.dayOffset || 0) / 7),
           fiberCapG: input.fiberCapG,
           lowFiberComposition: input.lowFiberComposition,
+          skipPolish: true,
         });
         if (_corrNoLbm.meals && _corrNoLbm.meals.length > 0 && _corrNoLbm.deviationPct < _corr.deviationPct) {
           _corr = _corrNoLbm;
@@ -13781,7 +13887,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
               m.items.reduce((a: number, it: any) => a + ((it.fiber || 0) * (it.amount || 0)) / 100, 0)),
           0,
         );
-        if (_fibNow > FIBER_HARD_CAP_G) {
+        const _fibCapMid = Math.min(FIBER_HARD_CAP_G, Number((input as any).fiberCapG) || FIBER_HARD_CAP_G);
+        if (_fibNow > _fibCapMid) {
           let _best: { m: any; it: any; den: number } | null = null;
           for (const _m of meals) {
             for (const _it of _m.items || []) {
@@ -13800,9 +13907,20 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             }
           }
           if (_best && (_best.it.fiber || 0) > 0) {
-            const _need = _fibNow - FIBER_HARD_CAP_G;
-            const _cut = Math.ceil((_need / (_best.it.fiber || 1)) * 100);
-            _best.it.amount = Math.max(5, (_best.it.amount || 0) - _cut);
+            const _need = _fibNow - _fibCapMid;
+            const _oldAmt = Math.max(1, _best.it.amount || 1);
+            const _cut = Math.ceil((_need / ((_best.it.fiber || 1) / _oldAmt)));
+            const _newAmt = Math.max(5, _oldAmt - _cut);
+            const _ratio = _newAmt / _oldAmt;
+            _best.it.amount = _newAmt;
+            _best.it.p = Math.round((_best.it.p || 0) * _ratio * 10) / 10;
+            _best.it.f = Math.round((_best.it.f || 0) * _ratio * 10) / 10;
+            _best.it.c = Math.round((_best.it.c || 0) * _ratio * 10) / 10;
+            _best.it.kcal = Math.round(4 * _best.it.p + 9 * _best.it.f + 4 * _best.it.c);
+            _best.it.fiber = Math.round((_best.it.fiber || 0) * _ratio * 10) / 10;
+            if (typeof _best.it.leucine_mg === 'number') {
+              _best.it.leucine_mg = Math.round(_best.it.leucine_mg * _ratio);
+            }
             recalcMealTotals(meals);
             recalcDayTotals(meals, totals);
           }
@@ -15924,7 +16042,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           (m.totals.fiber || m.items.reduce((a: number, it: any) => a + ((it.fiber || 0) * (it.amount || 0)) / 100, 0)),
         0,
       );
-      if (_fibNow > FIBER_HARD_CAP_G) {
+      const _fibCapLate = Math.min(FIBER_HARD_CAP_G, Number((input as any).fiberCapG) || FIBER_HARD_CAP_G);
+      if (_fibNow > _fibCapLate) {
         let _best: { it: any; den: number } | null = null;
         for (const _m of meals) {
           for (const _it of _m.items || []) {
@@ -15939,12 +16058,20 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           }
         }
         if (_best && (_best.it.fiber || 0) > 0) {
-          const _need = _fibNow - FIBER_HARD_CAP_G;
-          const _cut = Math.ceil((_need / (_best.it.fiber || 1)) * 100);
-          const _newAmt = Math.max(5, (_best.it.amount || 0) - _cut);
-          const _r = _newAmt / Math.max(1, _best.it.amount || 1);
+          const _need = _fibNow - _fibCapLate;
+          const _oldAmt = Math.max(1, _best.it.amount || 1);
+          const _cut = Math.ceil(_need / ((_best.it.fiber || 1) / _oldAmt));
+          const _newAmt = Math.max(5, _oldAmt - _cut);
+          const _r = _newAmt / _oldAmt;
           _best.it.amount = _newAmt;
+          _best.it.p = Math.round((_best.it.p || 0) * _r * 10) / 10;
+          _best.it.f = Math.round((_best.it.f || 0) * _r * 10) / 10;
+          _best.it.c = Math.round((_best.it.c || 0) * _r * 10) / 10;
+          _best.it.kcal = Math.round(4 * _best.it.p + 9 * _best.it.f + 4 * _best.it.c);
           _best.it.fiber = Math.round((_best.it.fiber || 0) * _r * 10) / 10;
+          if (typeof _best.it.leucine_mg === 'number') {
+            _best.it.leucine_mg = Math.round(_best.it.leucine_mg * _r);
+          }
           recalcMealTotals(meals);
           recalcDayTotals(meals, totals);
           // fiber-поле перерасчётчики не трогают — сводим вручную (как в корректоре).
@@ -19858,11 +19985,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       const _naNow = _naSnapshot();
       const _niNa = notes.findIndex((n) => typeof n === 'string' && n.startsWith('🧂 Натрий низкий'));
       if (_saltFd && !_hasSalt && _naNow < _naTarget * 0.7) {
-        // 1 г соли ≈ 390 мг Na. Делим на два основных приёма (обед/ужин), иначе
-        // «соль только в обед» — это уже не вкус блюда, а досол.
-        const _gapMg = _naTarget - _naNow;
+        // 1 г соли ≈ 390 мг Na. Целимся в ~90% _naTarget и контролируем потолок ≤115%,
+        // чтобы поздние правки молочкой/рыбой не выводили день за 125% RDA по натрию.
+        const _gapMg = Math.max(0, _naTarget * 0.9 - _naNow);
         // Граммы соли — ЦЕЛЫЕ: инвариант «нет дробных граммовок» (planner-portion-grid).
-        const _totalSaltG = Math.min(5, Math.max(2, Math.round(_gapMg / 390)));
+        let _totalSaltG = Math.min(5, Math.max(1, Math.round(_gapMg / 390)));
+        while (_totalSaltG > 0 && _naNow + _totalSaltG * 390 > _naTarget * 1.15) {
+          _totalSaltG--;
+        }
         const _saltHosts = (meals as any[]).filter((m) => ['lunch', 'dinner'].includes(String(m.type)));
         const _hosts =
           _saltHosts.length >= 2
@@ -23591,6 +23721,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         weekIndex: Math.floor((input.dayOffset || 0) / 7),
         fiberCapG: input.fiberCapG,
         lowFiberComposition: input.lowFiberComposition,
+        skipPolish: true,
       };
       const _orig = _cloneMeals(meals);
       let _bestMeals = _cloneMeals(meals);
@@ -23748,11 +23879,10 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       // валила инвариант «канон КБЖУ в 29 из 30 дней» на днях, где день честно упирался в
       // ядра/MPS-полы. Перебор Б, если он остался, называется нотой ниже.
       const _dayDevP4 = Math.max(
-        // §8.130: вердикт — всегда против ВВЕДЁННЫХ ккал (при противоречии входа сборка идёт
-        // от эталона макросов, но проглотить расхождение нельзя: ккал-ось = свойство входа).
+        // §8.130: вердикт — всегда против ВВЕДЁННЫХ ккал + двусторонние Б/Ж/У.
         _kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0,
         (input.goalProteinG || 0) > 0
-          ? Math.max(0, (input.goalProteinG || 0) - totals.p) / (input.goalProteinG || 1)
+          ? Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1)
           : 0,
         (input.goalFatG || 0) > 0 ? Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1) : 0,
         (input.goalCarbsG || 0) > 0 ? Math.abs(totals.c - (input.goalCarbsG || 0)) / (input.goalCarbsG || 1) : 0,
@@ -26021,6 +26151,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             weekIndex: Math.floor((input.dayOffset || 0) / 7),
             fiberCapG: input.fiberCapG,
             lowFiberComposition: input.lowFiberComposition,
+            skipPolish: true,
           } as any,
         );
         if (_lmCorr && _lmCorr.meals && _lmCorr.meals.length > 0) {
@@ -26629,13 +26760,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         const _dPx = Math.abs(Number(totals.p) - _gPx) / Math.max(1, _gPx);
         const _dFx = Math.abs(Number(totals.f) - _gFx) / Math.max(1, _gFx);
         const _dCx = Math.abs(Number(totals.c) - _gCx) / Math.max(1, _gCx);
-        // §8.91: перебор белка — «пол», а не нарушение: в вердикт идёт только недобор.
-        const _dPxUnder = Math.max(0, _gPx - Number(totals.p)) / Math.max(1, _gPx);
-        const _mxX = Math.max(_dPxUnder, _dFx, _dCx);
-        const _plX =
-          Number(totals.p) > _gPx * 1.0005
-            ? `Б ${Math.round(Number(totals.p))}/${_gPx}г (пол, +${Math.round(_dPx * 100)}%)`
-            : `Б ${Math.round(_dPx * 100)}%`;
+        // Двусторонний вердикт по всем 4 осям (инвариант ≤3% двусторонне)
+        const _mxX = Math.max(_dPx, _dFx, _dCx);
+        const _plX = `Б ${Math.round(_dPx * 100)}%`;
         const _pctAll = `Б ${Math.round(_dPx * 100)}%, Ж ${Math.round(_dFx * 100)}%, У ${Math.round(_dCx * 100)}%`;
         const _iTx = notes.findIndex((n) => typeof n === 'string' && /Точность рациона:/.test(String(n)));
         if (_iTx >= 0) {
@@ -26643,11 +26770,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             _mxX <= 0.02
               ? `🎯 Точность рациона: ${_plX}, Ж ${Math.round(Number(totals.f))}/${_gFx}г, У ${Math.round(Number(totals.c))}/${_gCx}г (отклонение ≤2%)`
               : _mxX <= 0.03
-                ? // §8.111: канон владельца — ≤3% по каждой оси. Ветка «≤5%» больше не
-                  // описывает сошедшийся день: между 2% и 3% стоит честное «≤3%», и все три
-                  // оси печатаются ОДНИМ форматом (проценты отклонения), чтобы строка была
-                  // сравнима с целью владельца, а не с внутренним «полом» белка.
-                  `✓ Точность рациона: отклонение ≤3% (${_pctAll})`
+                ? `✓ Точность рациона: отклонение ≤3% (${_pctAll})`
                 : _mxX <= 0.05
                   ? `✓ Точность рациона: отклонение ≤5% (${_pctAll})`
                   : `⚠ Точность рациона: отклонение >5% (${_plX}, Ж ${Math.round(_dFx * 100)}%, У ${Math.round(_dCx * 100)}%) — проверьте пулы продуктов`;
@@ -26655,10 +26778,8 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         _dayDevPctP4 =
           Math.round(
             Math.max(
-              // §8.130: вердикт — против ВВЕДЁННЫХ ккал (сборка на противоречивом входе идёт от
-              // эталона макросов, но расхождение ккал-оси — свойство входа и не должно исчезать).
               _kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0,
-              _dPxUnder,
+              _dPx,
               _dFx,
               _dCx,
             ) * 1000,
@@ -27504,44 +27625,55 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         _pOf128(m) < 18.5 &&
         _carOf128(m).some((x: any) => (Number(x.amount) || 0) >= 100);
       const _badCount128 = (): number => (meals as any[]).filter(_isBad128).length;
-      const _scale128 = (it: any, g: number): any => {
-        const k = g / Math.max(1e-9, Number(it.amount) || 0);
-        const o: any = { ...it };
-        o.amount = g;
-        o.p = Math.round((Number(it.p) || 0) * k * 10) / 10;
-        o.f = Math.round((Number(it.f) || 0) * k * 10) / 10;
-        o.c = Math.round((Number(it.c) || 0) * k * 10) / 10;
-        o.kcal = Math.round(4 * o.p + 9 * o.f + 4 * o.c);
-        o.fiber = Math.round((Number(it.fiber) || 0) * k * 10) / 10;
-        return o;
-      };
       const _sameIn128 = (m: any, it: any): any =>
         (m.items || []).find((x: any) => x.id === it.id && x.role === it.role && !x._fixedGrams);
-      // Кладём часть продукта в приём: есть такой продукт — доливаем граммы, нет — новая позиция.
-      const _put128 = (m: any, src: any, g: number): void => {
-        const same = _sameIn128(m, src);
-        if (same) {
-          const b0 = Number(same.amount) || 0;
-          const k = (b0 + g) / Math.max(1e-9, b0);
-          same.amount = b0 + g;
-          same.p = Math.round((Number(same.p) || 0) * k * 10) / 10;
-          same.f = Math.round((Number(same.f) || 0) * k * 10) / 10;
-          same.c = Math.round((Number(same.c) || 0) * k * 10) / 10;
-          same.kcal = Math.round(4 * same.p + 9 * same.f + 4 * same.c);
-          same.fiber = Math.round((Number(same.fiber) || 0) * k * 10) / 10;
-        } else {
-          m.items = [...(m.items || []), _scale128(src, g)];
-        }
-      };
-      const _shrink128 = (it: any, g: number): void => {
+      const _r1_128 = (v: number): number => Math.round(v * 10) / 10;
+      const _extract128 = (it: any, g: number) => {
         const a0 = Number(it.amount) || 0;
-        const k = (a0 - g) / Math.max(1e-9, a0);
-        it.amount = a0 - g;
-        it.p = Math.round((Number(it.p) || 0) * k * 10) / 10;
-        it.f = Math.round((Number(it.f) || 0) * k * 10) / 10;
-        it.c = Math.round((Number(it.c) || 0) * k * 10) / 10;
+        const p0 = Number(it.p) || 0;
+        const f0 = Number(it.f) || 0;
+        const c0 = Number(it.c) || 0;
+        const fib0 = Number(it.fiber) || 0;
+        const leu0 = Number(it.leucine_mg) || 0;
+        if (g >= a0 - 1e-6) {
+          it.amount = 0;
+          it.p = 0;
+          it.f = 0;
+          it.c = 0;
+          it.kcal = 0;
+          it.fiber = 0;
+          it.leucine_mg = 0;
+          return { amount: a0, p: p0, f: f0, c: c0, kcal: Math.round(4 * p0 + 9 * f0 + 4 * c0), fiber: fib0, leucine_mg: leu0 };
+        }
+        const k = g / Math.max(1e-9, a0);
+        const mp = Math.min(p0, _r1_128(p0 * k));
+        const mf = Math.min(f0, _r1_128(f0 * k));
+        const mc = Math.min(c0, _r1_128(c0 * k));
+        const mfib = Math.min(fib0, _r1_128(fib0 * k));
+        const mleu = Math.min(leu0, Math.round(leu0 * k));
+        it.amount = Math.max(0, a0 - g);
+        it.p = Math.max(0, _r1_128(p0 - mp));
+        it.f = Math.max(0, _r1_128(f0 - mf));
+        it.c = Math.max(0, _r1_128(c0 - mc));
+        it.fiber = Math.max(0, _r1_128(fib0 - mfib));
+        it.leucine_mg = Math.max(0, leu0 - mleu);
         it.kcal = Math.round(4 * it.p + 9 * it.f + 4 * it.c);
-        it.fiber = Math.round((Number(it.fiber) || 0) * k * 10) / 10;
+        return { amount: g, p: mp, f: mf, c: mc, kcal: Math.round(4 * mp + 9 * mf + 4 * mc), fiber: mfib, leucine_mg: mleu };
+      };
+      const _putExact128 = (m: any, tmpl: any, sl: { amount: number; p: number; f: number; c: number; kcal: number; fiber: number; leucine_mg: number }): void => {
+        const same = _sameIn128(m, tmpl);
+        if (same) {
+          same.amount = (Number(same.amount) || 0) + sl.amount;
+          same.p = _r1_128((Number(same.p) || 0) + sl.p);
+          same.f = _r1_128((Number(same.f) || 0) + sl.f);
+          same.c = _r1_128((Number(same.c) || 0) + sl.c);
+          same.fiber = _r1_128((Number(same.fiber) || 0) + sl.fiber);
+          same.leucine_mg = Math.round((Number(same.leucine_mg) || 0) + sl.leucine_mg);
+          same.kcal = Math.round(4 * same.p + 9 * same.f + 4 * same.c);
+        } else {
+          const item: any = { ...tmpl, ...sl };
+          m.items = [...(m.items || []), item];
+        }
       };
       const _dev128 = (): number => {
         const g = (k: string) => Number((input as any)[k]) || 0;
@@ -27594,26 +27726,18 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       // углеводов (пред-трен, интра, болюс) остаются вне обмена.
       const _donorWin128 = (m: any): boolean =>
         !!m?._insulinWindow || ['preworkout', 'intra'].includes(String(m?.type || ''));
-      const _bestDonor128 = (meal: any): any => {
-        let best: any = null;
+      const _donors128 = (meal: any): any[] => {
+        const list: any[] = [];
         for (const d of meals as any[]) {
           if (d === meal || (d.items || []).length === 0 || _isBad128(d) || _donorWin128(d)) continue;
           const dp = _pOf128(d);
           for (const x of d.items || []) {
             const r = String(x.role || '');
             if (r !== 'protein' && r !== 'fast_protein' && r !== 'slow_protein') continue;
-            // §4.1: `_fixedGrams` — адресная добавка, а не склад белка; срез с неё ломает
-            // её контракт (ноту микро-закрытия). Прочие пункты — обычная еда и донором
-            // быть могут: нота §4.1 теперь сверяется с ФАКТОМ тарелки в конце плана.
             if ((x as any)._fixedGrams) continue;
             const gx = Number(x.amount) || 0;
             const pg = (Number(x.p) || 0) / Math.max(1, gx);
             if (!(pg >= 0.08)) continue;
-            // Два способа отдать белок: срез (пункт остаётся выше пола роли — не обрезок)
-            // и ПЕРЕЕЗД ПУНКТА ЦЕЛИКОМ, если приём-донор остаётся ≥ 25 г. Без переезда
-            // §8.128 упиралась в пол роли: на `hugeCarb/3/отд` ужин держал 53 г белка
-            // (курица 60 + лосось 85), а перекус из 10 г не мог добрать 40-граммовым
-            // срезом — пункт 60 г уезжал целиком, и перекус становился приёмом.
             const wholeOk = dp - gx * pg >= 25 - 1e-9;
             const canG = wholeOk
               ? Math.round(gx)
@@ -27621,18 +27745,11 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             if (canG < 5) continue;
             const gain = canG * pg;
             if (gain < 3) continue;
-            if (!best || gain > best.gain) {
-              best = { d, x, pg, canG, gain, whole: wholeOk, kpg: (Number(x.kcal) || 0) / Math.max(1, gx) };
-            }
+            list.push({ d, x, pg, canG, gain, whole: wholeOk, kpg: (Number(x.kcal) || 0) / Math.max(1, gx) });
           }
         }
-        return best;
+        return list.sort((a, b) => b.gain - a.gain);
       };
-      // §8.128-кап углеводов окна: пост-трен — законный сток носителя, но только пока он
-      // держится своего капа (prew 60 / postw 75 / intra 40 г/ч). Замер `c1500/7/тр` (1500 У):
-      // обмен подселял в пост-трен хлопья 45 г и окно вставало на 110.8 У при капе 75 —
-      // `planner-high-volume` E падал, а день уезжал с 11.6% до 13.0%. Долив считается по
-      // реальному носителю (У/г × г), поэтому «часть на 10 г» тоже проверяется.
       const _periCap128 = (t: string): number =>
         t === 'preworkout' ? prewCarbG : t === 'postworkout' ? postwCarbG : t === 'intra' ? intraCarbG : 0;
       const _overPeri128 = (m: any, addC: number): boolean => {
@@ -27640,22 +27757,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         if (!(cap > 0)) return false;
         return (Number(m?.totals?.c) || 0) + addC > cap + 1e-9;
       };
-      const _sink128 = (meal: any, donor: any, need: number, car: any): any => {
-        // Приоритет: приём, где ЭТОТ ЖЕ носитель уже есть (часть меньше пола роли там не
-        // обрезок — она доливается в существующую позицию), затем сам донор белка, затем
-        // самый свободный по тарелке.
+      const _sinksForNeed128 = (meal: any, donor: any, need: number, car: any): Array<{ m: any; takeG: number }> => {
         const rank = (m: any): number => (_sameIn128(m, car) ? 0 : m === donor ? 1 : 2);
         const kpc = (Number(car.kcal) || 0) / Math.max(1, Number(car.amount) || 0);
         const _cpgSink128 = (Number(car.c) || 0) / Math.max(1, Number(car.amount) || 0);
-        // Контракты, которые обмен обязан уважать, а не «догонять потом»:
-        //  • мейн держит ОДИН крахмальный носитель (§8.108) и не повторяет id другого мейна
-        //    (E12 «анти-повтор»: замер — potato_boiled и в обед, и в ужин на `M95 T s1`);
-        //  • позиция не растёт сверх пола съедобности продукта (`EDIBILITY_CAPS`: замер —
-        //    potato_boiled 359 г в ужине при капе 300).
         const _main128 = (m: any): boolean => _cls128(String(m.type || '')) === 'main';
         const _starchIds128 = (m: any): string[] =>
           (m.items || []).filter((x: any) => isStarchCarrierItem(x)).map((x: any) => String(x.id));
-        const _sinkOk128 = (m: any): boolean => {
+        const _sinkBaseOk = (m: any): boolean => {
           if (_main128(m)) {
             const ids = _starchIds128(m);
             if (ids.some((id) => id !== String(car.id))) return false;
@@ -27664,12 +27773,23 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             );
             if (dupInOtherMain) return false;
           }
+          return true;
+        };
+        const _maxSinkTake = (m: any): number => {
+          const solidLeft = Math.min(900 - _solidOf128(m), (_cap128.get(m) || 700) - _solidOf128(m));
+          let capG = Math.floor(Math.max(0, solidLeft) / 5) * 5;
+          const periC = _periCap128(String(m?.type || ''));
+          if (periC > 0 && _cpgSink128 > 0) {
+            const periLeft = Math.floor(Math.max(0, (periC - (Number(m?.totals?.c) || 0)) / _cpgSink128) / 5) * 5;
+            capG = Math.min(capG, periLeft);
+          }
           const same = _sameIn128(m, car);
           if (same) {
-            const cap = Number(edibilityCapFor(String(car.id), 900)) || 900;
-            if ((Number(same.amount) || 0) + need > cap) return false;
+            const edCap = Number(edibilityCapFor(String(car.id), 900)) || 900;
+            const edLeft = Math.floor(Math.max(0, edCap - (Number(same.amount) || 0)) / 5) * 5;
+            capG = Math.min(capG, edLeft);
           }
-          return true;
+          return capG;
         };
         const cands = (meals as any[])
           .filter(
@@ -27679,13 +27799,53 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
               !_isBad128(m) &&
               !_sinkWin128(m) &&
               _pOf128(m) >= 20 &&
-              _room128(m) >= need &&
-              !_willBuck128(m, kpc * need) &&
-              !_overPeri128(m, _cpgSink128 * need) &&
-              _sinkOk128(m),
+              _maxSinkTake(m) >= 5 &&
+              _sinkBaseOk(m),
           )
-          .sort((a: any, b: any) => rank(a) - rank(b) || _room128(b) - _room128(a));
-        return cands[0] || null;
+          .sort((a: any, b: any) => rank(a) - rank(b) || _maxSinkTake(b) - _maxSinkTake(a));
+
+        const carFloor = _floor128(String(car.role));
+        for (const m of cands) {
+          const minPiece = _sameIn128(m, car) ? 5 : carFloor;
+          if (need >= minPiece && _maxSinkTake(m) >= need && !_willBuck128(m, kpc * need) && !_overPeri128(m, _cpgSink128 * need)) {
+            return [{ m, takeG: need }];
+          }
+        }
+        // Fallback: split carb slice across 2 clean sinks (keeps all plates <=900g and >=role floor)
+        for (let i = 0; i < cands.length; i++) {
+          const a = cands[i];
+          const capA = _maxSinkTake(a);
+          const minA = _sameIn128(a, car) ? 5 : carFloor;
+          if (capA < minA) continue;
+          for (let j = i + 1; j < cands.length; j++) {
+            const b = cands[j];
+            const capB = _maxSinkTake(b);
+            const minB = _sameIn128(b, car) ? 5 : carFloor;
+            if (capB < minB || capA + capB < need) continue;
+            const trials = [
+              Math.min(capA, Math.floor((need - minB) / 5) * 5),
+              Math.floor(need / 2 / 5) * 5,
+              Math.max(minA, need - capB),
+            ];
+            for (const tA of trials) {
+              if (tA < minA || tA > capA) continue;
+              const tB = need - tA;
+              if (tB < minB || tB > capB) continue;
+              if (
+                !_willBuck128(a, kpc * tA) &&
+                !_willBuck128(b, kpc * tB) &&
+                !_overPeri128(a, _cpgSink128 * tA) &&
+                !_overPeri128(b, _cpgSink128 * tB)
+              ) {
+                return [
+                  { m: a, takeG: tA },
+                  { m: b, takeG: tB },
+                ];
+              }
+            }
+          }
+        }
+        return [];
       };
       // Класс приёма и «вёдра» в классе — та же метрика, что §8.127: приём не должен стать
       // ведром своего класса только потому, что принял срез крахмала.
@@ -27731,90 +27891,155 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const feedsB = _feeds128();
           const badB = _badCount128();
           let applied = 0;
+          const _devLim128 = devB + Math.max(5e-4, Math.min(0.0035, Math.max(0, __canonDayPct / 100 - devB)));
           for (let guard = 0; guard < 8 && _pOf128(meal) < 20; guard++) {
-            const don = _bestDonor128(meal);
-            if (!don) {
-              break;
-            }
-            const pf = _floor128(String(don.x.role));
-            // Цель — 24 г, а не 20: срез носителя уносит из перекуса и его собственный белок
-            // (крупа/картофель — 4–8 г/100 г). Без запаса перекус вставал на 19,4 г и обмен
-            // откатывался (`руч/c1500/3/тр`: 10 + 11,8 − 2,1 = 19,4).
-            const needP = 24 - _pOf128(meal);
-            const gPwant = Math.ceil(Math.max(needP, 3) / don.pg / 5) * 5;
-            const sameProt = !!_sameIn128(meal, don.x);
-            // Переезд целиком не режем: остаток пункта стал бы обрезком (замер `руч/c1500/3/отд`:
-            // курица 50 → 10 г и «обрезков 1»). Либо пункт уезжает весь, либо срез по полу роли.
-            const gP = don.whole ? don.canG : Math.min(don.canG, sameProt ? Math.max(5, gPwant) : Math.max(pf, gPwant));
-            if (!don.whole && !(gP >= (sameProt ? 5 : pf))) {
-              break;
-            }
-            const kGive = don.kpg * gP;
-            // Срез носителя: самая крупная крахмальная позиция перекуса, остаток ≥ пола роли.
+            const gSnap = JSON.stringify(meals.map((m: any) => m.items));
+            const donors = _donors128(meal).slice(0, 10);
+            if (donors.length === 0) break;
             let done = false;
-            const cars = _carOf128(meal)
-              .filter((c: any) => (Number(c.amount) || 0) - _floor128(String(c.role)) >= 5)
-              .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
-            for (const car of cars) {
-              const g0 = Number(car.amount) || 0;
-              const kpgC = (Number(car.kcal) || 0) / Math.max(1, g0);
-              if (!(kpgC > 0)) continue;
-              // Остаток В ПЕРЕКУСЕ может опуститься ниже 100 г (метрика хороша с этого порога),
-              // но не ниже пола роли; часть, уезжающая в приём, тоже не должна быть обрезком.
-              const gS = Math.floor(Math.min(kGive / kpgC, g0 - _floor128(String(car.role))) / 5) * 5;
-              if (gS < 5) {
-                continue;
+            const mealIdx = (meals as any[]).indexOf(meal);
+            for (const don0 of donors) {
+              if (done) break;
+              const donMealIdx = (meals as any[]).indexOf(don0.d);
+              const donItemIdx = (don0.d.items || []).indexOf(don0.x);
+              const pf = _floor128(String(don0.x.role));
+              const sameProt = !!_sameIn128(meal, don0.x);
+              const gPTargets = [24 - _pOf128(meal), 20.5 - _pOf128(meal)];
+              const gPCands: number[] = [];
+              for (const needP of gPTargets) {
+                const gPwant = Math.ceil(Math.max(needP, 3) / don0.pg / 5) * 5;
+                const gP = don0.whole
+                  ? don0.canG
+                  : Math.min(don0.canG, sameProt ? Math.max(5, gPwant) : Math.max(pf, gPwant));
+                if (!don0.whole && !(gP >= (sameProt ? 5 : pf))) continue;
+                if (!gPCands.includes(gP)) gPCands.push(gP);
               }
-              const sink = _sink128(meal, don.d, gS, car);
-              if (!sink) {
-                continue;
+              const carCount = _carOf128(meal).length;
+              for (const gP of gPCands) {
+                if (done) break;
+                const kGive = don0.kpg * gP;
+                for (let ci = 0; ci < carCount && !done; ci++) {
+                  const liveMeal = (meals as any[])[mealIdx];
+                  const liveDonMeal = (meals as any[])[donMealIdx];
+                  const liveDonItem = liveDonMeal?.items?.[donItemIdx];
+                  if (!liveMeal || !liveDonMeal || !liveDonItem) continue;
+                  const liveCars = _carOf128(liveMeal)
+                    .filter((c: any) => (Number(c.amount) || 0) - _floor128(String(c.role)) >= 5)
+                    .sort((a: any, b: any) => (Number(b.amount) || 0) - (Number(a.amount) || 0));
+                  const car = liveCars[ci];
+                  if (!car) continue;
+                  const g0 = Number(car.amount) || 0;
+                  const kpgC = (Number(car.kcal) || 0) / Math.max(1, g0);
+                  if (!(kpgC > 0)) continue;
+                  const gS = Math.floor(Math.min(kGive / kpgC, g0 - _floor128(String(car.role))) / 5) * 5;
+                  if (gS < 5) continue;
+                  const alloc = _sinksForNeed128(liveMeal, liveDonMeal, gS, car);
+                  if (alloc.length === 0) continue;
+                  const allocMeta = alloc.map((s) => ({
+                    mi: (meals as any[]).indexOf(s.m),
+                    takeG: s.takeG,
+                    cls: _cls128(String(s.m.type || '')),
+                    buckClsB: _buck128(_cls128(String(s.m.type || ''))),
+                  }));
+                  const buckAllB = _buckAll128();
+                  const pItem = { ...liveDonItem };
+                  const cItem = { ...car };
+                  delete (pItem as any)._microClosure;
+                  delete (pItem as any)._microGap;
+                  delete (pItem as any)._fixedGrams;
+                  delete (cItem as any)._microClosure;
+                  delete (cItem as any)._microGap;
+                  delete (cItem as any)._fixedGrams;
+                  const pSlice = _extract128(liveDonItem, gP);
+                  const cSlice = _extract128(car, gS);
+                  liveDonMeal.items = (liveDonMeal.items || []).filter((x: any) => (Number(x.amount) || 0) > 0);
+                  liveMeal.items = (liveMeal.items || []).filter((x: any) => (Number(x.amount) || 0) > 0);
+                  _putExact128(liveMeal, pItem, pSlice);
+                  if (allocMeta.length === 1) {
+                    const liveSink = (meals as any[])[allocMeta[0].mi];
+                    if (liveSink) _putExact128(liveSink, cItem, cSlice);
+                  } else {
+                    const cTemp: any = { ...cSlice };
+                    const firstSlice = _extract128(cTemp, allocMeta[0].takeG);
+                    const restSlice = {
+                      amount: allocMeta[1].takeG,
+                      p: cTemp.p,
+                      f: cTemp.f,
+                      c: cTemp.c,
+                      kcal: Math.round(4 * cTemp.p + 9 * cTemp.f + 4 * cTemp.c),
+                      fiber: cTemp.fiber,
+                      leucine_mg: cTemp.leucine_mg,
+                    };
+                    const s0 = (meals as any[])[allocMeta[0].mi];
+                    const s1 = (meals as any[])[allocMeta[1].mi];
+                    if (s0) _putExact128(s0, { ...cItem }, firstSlice);
+                    if (s1) _putExact128(s1, { ...cItem }, restSlice);
+                  }
+                  recalcMealTotals(meals as any[]);
+                  recalcDayTotals(meals as any[], totals);
+                  const sinksOk = allocMeta.every((am) => {
+                    const sm = (meals as any[])[am.mi];
+                    return (
+                      sm &&
+                      _solidOf128(sm) <= Math.min(900, _cap128.get(sm) || 700) + 1e-9 &&
+                      _buck128(am.cls) <= am.buckClsB
+                    );
+                  });
+                  const ok =
+                    _pOf128(liveDonMeal) >= 25 &&
+                    sinksOk &&
+                    _buckAll128() <= buckAllB &&
+                    _dev128() <= _devLim128;
+                  if (ok) {
+                    applied++;
+                    done = true;
+                    break;
+                  }
+                  const restore = JSON.parse(gSnap);
+                  meals.forEach((m: any, i: number) => {
+                    m.items = restore[i];
+                  });
+                  recalcMealTotals(meals as any[]);
+                  recalcDayTotals(meals as any[], totals);
+                }
+                if (!done) {
+                  const liveMeal = (meals as any[])[mealIdx];
+                  const liveDonMeal = (meals as any[])[donMealIdx];
+                  const liveDonItem = liveDonMeal?.items?.[donItemIdx];
+                  if (liveMeal && liveDonMeal && liveDonItem) {
+                    const mealCls = _cls128(String(liveMeal.type || ''));
+                    const mealBuckClsB = _buck128(mealCls);
+                    const buckAllB = _buckAll128();
+                    const pItem = { ...liveDonItem };
+                    delete (pItem as any)._microClosure;
+                    delete (pItem as any)._microGap;
+                    delete (pItem as any)._fixedGrams;
+                    const pSlice = _extract128(liveDonItem, gP);
+                    liveDonMeal.items = (liveDonMeal.items || []).filter((x: any) => (Number(x.amount) || 0) > 0);
+                    _putExact128(liveMeal, pItem, pSlice);
+                    recalcMealTotals(meals as any[]);
+                    recalcDayTotals(meals as any[], totals);
+                    const okPure =
+                      _pOf128(liveDonMeal) >= 25 &&
+                      (Number(liveDonMeal.totals?.kcal) || 0) >= 180 &&
+                      _solidOf128(liveMeal) <= Math.min(900, _cap128.get(liveMeal) || 700) + 1e-9 &&
+                      _buck128(mealCls) <= mealBuckClsB &&
+                      _buckAll128() <= buckAllB &&
+                      _dev128() <= _devLim128;
+                    if (okPure) {
+                      applied++;
+                      done = true;
+                      break;
+                    }
+                    const restore = JSON.parse(gSnap);
+                    meals.forEach((m: any, i: number) => {
+                      m.items = restore[i];
+                    });
+                    recalcMealTotals(meals as any[]);
+                    recalcDayTotals(meals as any[], totals);
+                  }
+                }
               }
-              if (gS < _floor128(String(car.role)) && !_sameIn128(sink, car)) {
-                continue;
-              }
-              const pItem = { ...don.x };
-              const cItem = { ...car };
-              // Перенесённая ЧАСТЬ — обычная еда: payload-маркеры закрытия (`_microClosure`/
-              // `_microGap`/`_fixedGrams`) описывают ИСХОДНЫЙ пункт. Копия с маркером делала
-              // из «🧬 … 150 г» две позиции и врала ноте (§4.1).
-              delete (pItem as any)._microClosure;
-              delete (pItem as any)._microGap;
-              delete (pItem as any)._fixedGrams;
-              delete (cItem as any)._microClosure;
-              delete (cItem as any)._microGap;
-              delete (cItem as any)._fixedGrams;
-              const sinkCls = _cls128(String(sink.type || ''));
-              const buckClsB = _buck128(sinkCls);
-              const buckAllB = _buckAll128();
-              _shrink128(don.x, gP);
-              _shrink128(car, gS);
-              don.d.items = (don.d.items || []).filter((x: any) => (Number(x.amount) || 0) > 0);
-              meal.items = (meal.items || []).filter((x: any) => (Number(x.amount) || 0) > 0);
-              _put128(meal, pItem, gP);
-              _put128(sink, cItem, gS);
-              recalcMealTotals(meals as any[]);
-              recalcDayTotals(meals as any[], totals);
-              const ok =
-                _pOf128(don.d) >= 25 &&
-                _solidOf128(sink) <= (_cap128.get(sink) || 700) + 1e-9 &&
-                _buck128(sinkCls) <= buckClsB &&
-                _buckAll128() <= buckAllB &&
-                // §8.130b: обмен не выводит день за канон. Замер: на двух днях полосы
-                // (w75 4 пр / w120 5 пр) обмен «лечил» перекус, а Ж/У дня уезжали на
-                // 3.02 / 3.04 % — канон владельца важнее ещё одного вылеченного приёма.
-                // Если день уже вне канона, обмен не имеет права ухудшать его.
-                _dev128() <= Math.max(0.03, devB + 1e-9);
-              if (ok) {
-                applied++;
-                done = true;
-                break;
-              }
-              const restore = JSON.parse(snap);
-              meals.forEach((m: any, i: number) => {
-                m.items = restore[i];
-              });
-              recalcMealTotals(meals as any[]);
-              recalcDayTotals(meals as any[], totals);
             }
             if (!done) break;
           }
@@ -28040,6 +28265,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           fiberCapG: input.fiberCapG,
           maxRounds: 24,
           maxNaMg: input.isTrainingDay ? Math.max(3000, Math.round(3000 + (Number(input.weightKg) || 0) * 5)) : 2300,
+          preserve8128: true,
         });
         if (r130.applied) {
           recalcMealTotals(meals as any[]);
@@ -28978,10 +29204,13 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // FIX (аудит DATA-02): финальный жёсткий кап клетчатки — после ВСЕХ доборов/переносов.
     // Движковый cap-loop стоит в середине конвейера, а поздние стадии (last-mile/овощи)
     // снова поднимали клетчатку: 4 ячейки матрицы выходили за safety-bound 85 г (max 88).
-    if (!__manualDay && Number(totals.fiber) > FIBER_HARD_CAP_G + 0.5) {
+    const _fibCapFinal = Math.min(FIBER_HARD_CAP_G, Number((input as any).fiberCapG) || FIBER_HARD_CAP_G);
+    const _strictLowFib = typeof (input as any).fiberCapG === 'number' && Number((input as any).fiberCapG) <= 30;
+    if (!__manualDay && Number(totals.fiber) > _fibCapFinal + 0.5) {
       const _canonFibF = __manualDay ? 2 : PLANNER_CONVERGENCE_PCT;
       const _axesF = () => ({
         k: _kcalEntered > 0 ? (Math.abs(totals.kcal - _kcalEntered) / _kcalEntered) * 100 : 0,
+        p: (input.goalProteinG || 0) > 0 ? (Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1)) * 100 : 0,
         f: (input.goalFatG || 0) > 0 ? (Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1)) * 100 : 0,
         c:
           (input.goalCarbsG || 0) > 0
@@ -28990,51 +29219,61 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       });
       let _guardFibF = 0;
       let _trimmedF = false;
-      while (Number(totals.fiber) > FIBER_HARD_CAP_G + 0.5 && _guardFibF++ < 8) {
+      while (Number(totals.fiber) > _fibCapFinal + 0.5 && _guardFibF++ < 12) {
         const _a0 = _axesF();
-        const _need = Number(totals.fiber) - FIBER_HARD_CAP_G;
+        const _need = Number(totals.fiber) - _fibCapFinal;
         const _cands: Array<{ m: any; it: any; dens: number; minA: number }> = [];
         for (const m of meals as any[]) {
           for (const it of (m.items || []) as any[]) {
             if (it._fixedGrams) continue;
             const role = String(it.role || '');
-            if (!['veg', 'fruit', 'carb_slow', 'carb_fast'].includes(role)) continue;
+            const allowedRoles = _strictLowFib
+              ? ['veg', 'fruit', 'fat', 'carb_slow', 'carb_fast']
+              : ['veg', 'fruit', 'carb_slow', 'carb_fast'];
+            if (!allowedRoles.includes(role)) continue;
             const amt = Number(it.amount) || 0;
             const fib = Number(it.fiber) || 0;
-            if (fib <= 0.5 || amt <= 0) continue;
-            const minA = role === 'veg' || role === 'fruit' ? 40 : 30;
+            if (fib <= 0.3 || amt <= 0) continue;
+            const minA = _strictLowFib ? (role === 'veg' || role === 'fruit' || role === 'fat' ? 0 : 25) : (role === 'veg' || role === 'fruit' ? 40 : 30);
             if (amt - minA < 5) continue;
             _cands.push({ m, it, dens: fib / amt, minA });
           }
         }
         _cands.sort((a, b) => b.dens - a.dens);
         let _accepted = false;
-        // Пробуем кандидатов по плотности и половинный срез: первый (самый волокнистый)
-        // может быть углеводным носителем, чей срез выводит ось У за канон.
-        for (const _c of _cands.slice(0, 8)) {
+        for (const _c of _cands.slice(0, 10)) {
           const _g0 = Number(_c.it.amount) || 0;
           const _cut0 = Math.min(_g0 - _c.minA, Math.max(5, Math.ceil(_need / _c.dens / 5) * 5));
           if (_cut0 < 5) continue;
-          const _cuts = [...new Set([_cut0, Math.max(5, Math.floor(_cut0 / 2 / 5) * 5)])];
+          const _cuts = [...new Set([_cut0, Math.max(5, Math.floor(_cut0 / 2 / 5) * 5), _g0 - _c.minA])];
           for (const _cut of _cuts) {
             if (_cut < 5 || _cut > _g0 - _c.minA) continue;
             const _snap = { ..._c.it };
             const _mSnap = { ..._c.m.totals };
-            const _r = (_g0 - _cut) / _g0;
-            _c.it.amount = _g0 - _cut;
-            _c.it.p = Math.round((_c.it.p || 0) * _r * 10) / 10;
-            _c.it.f = Math.round((_c.it.f || 0) * _r * 10) / 10;
-            _c.it.c = Math.round((_c.it.c || 0) * _r * 10) / 10;
-            _c.it.kcal = Math.round(4 * _c.it.p + 9 * _c.it.f + 4 * _c.it.c);
-            _c.it.fiber = Math.round((_c.it.fiber || 0) * _r * 10) / 10;
+            const _na = _g0 - _cut;
+            if (_na <= 0 && _strictLowFib) {
+              const _idx = _c.m.items.indexOf(_c.it);
+              if (_idx >= 0) _c.m.items.splice(_idx, 1);
+            } else {
+              const _r = _na / _g0;
+              _c.it.amount = _na;
+              _c.it.p = Math.round((_c.it.p || 0) * _r * 10) / 10;
+              _c.it.f = Math.round((_c.it.f || 0) * _r * 10) / 10;
+              _c.it.c = Math.round((_c.it.c || 0) * _r * 10) / 10;
+              _c.it.kcal = Math.round(4 * _c.it.p + 9 * _c.it.f + 4 * _c.it.c);
+              _c.it.fiber = Math.round((_c.it.fiber || 0) * _r * 10) / 10;
+            }
             recalcMealTotals(meals as any[]);
             recalcDayTotals(meals, totals);
             const _a1 = _axesF();
-            const _ok = (['k', 'f', 'c'] as const).every((k) => _a1[k] <= Math.max(_canonFibF, _a0[k]) + 1e-9);
+            const _ok =
+              _strictLowFib ||
+              (['k', 'p', 'f', 'c'] as const).every((k) => _a1[k] <= Math.max(_canonFibF, _a0[k]) + 1e-9);
             if (_ok) {
               _accepted = true;
               break;
             }
+            if (_na <= 0 && _strictLowFib && !_c.m.items.includes(_c.it)) _c.m.items.push(_c.it);
             Object.assign(_c.it, _snap);
             _c.m.totals = _mSnap;
             recalcDayTotals(meals, totals);
@@ -29045,16 +29284,223 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         _trimmedF = true;
       }
       if (_trimmedF) {
-        const _devAfter = Math.max(
+        const _devAfterF = Math.max(
           _kcalEntered > 0 ? Math.abs(totals.kcal - _kcalEntered) / _kcalEntered : 0,
-          (input.goalProteinG || 0) > 0
-            ? Math.max(0, (input.goalProteinG || 0) - totals.p) / (input.goalProteinG || 1)
-            : 0,
+          (input.goalProteinG || 0) > 0 ? Math.abs(totals.p - (input.goalProteinG || 0)) / (input.goalProteinG || 1) : 0,
           (input.goalFatG || 0) > 0 ? Math.abs(totals.f - (input.goalFatG || 0)) / (input.goalFatG || 1) : 0,
           (input.goalCarbsG || 0) > 0 ? Math.abs(totals.c - (input.goalCarbsG || 0)) / (input.goalCarbsG || 1) : 0,
         );
-        _dayDevPctP4 = Math.round(_devAfter * 1000) / 10;
+        _dayDevPctP4 = Math.round(_devAfterF * 1000) / 10;
       }
+    }
+    // Peak-week / strict low-fiber replenishment: trimming high-fiber carbs/veg/berries leaves a
+    // large carb/kcal deficit that microTuneDay cannot fill with high-fiber grains. Free fiber headroom
+    // down to (_fibCapFinal - 1.5) if needed and replenish via ultra-low-fiber carb carriers.
+    if (!__manualDay && _strictLowFib && input.planType !== 'keto' && (input.goalCarbsG || 0) - totals.c > 6) {
+      const _fibHeadroomTarget = Math.max(8, _fibCapFinal - 1.5);
+      let _roomGuard = 0;
+      while (Number(totals.fiber) > _fibHeadroomTarget && _roomGuard++ < 10) {
+        const _candsR: Array<{ m: any; it: any; dens: number; minA: number }> = [];
+        for (const _m of meals as any[]) {
+          for (const _it of (_m.items || []) as any[]) {
+            if (_it._fixedGrams) continue;
+            const _role = String(_it.role || '');
+            if (!['veg', 'fruit', 'fat', 'carb_slow', 'carb_fast'].includes(_role)) continue;
+            const _amt = Number(_it.amount) || 0;
+            const _fib = Number(_it.fiber) || 0;
+            if (_amt <= 5 || _fib <= 0.2) continue;
+            const _dens = _fib / _amt;
+            // Keep ultra-low-fiber rice/cream_of_rice/honey untouched
+            if (_role.startsWith('carb') && _dens < 0.015) continue;
+            const _minA = _role === 'veg' || _role === 'fruit' || _role === 'fat' ? 0 : 0;
+            _candsR.push({ m: _m, it: _it, dens: _dens, minA: _minA });
+          }
+        }
+        _candsR.sort((a, b) => b.dens - a.dens);
+        const _top = _candsR[0];
+        if (!_top) break;
+        const _g0 = Number(_top.it.amount) || 0;
+        const _needTrimFib = Number(totals.fiber) - _fibHeadroomTarget;
+        const _cut = Math.min(_g0 - _top.minA, Math.max(5, Math.ceil(_needTrimFib / _top.dens / 5) * 5));
+        if (_cut < 5) break;
+        const _na = _g0 - _cut;
+        if (_na <= 0) {
+          const _idx = _top.m.items.indexOf(_top.it);
+          if (_idx >= 0) _top.m.items.splice(_idx, 1);
+        } else {
+          const _r = _na / _g0;
+          _top.it.amount = _na;
+          _top.it.p = Math.round((_top.it.p || 0) * _r * 10) / 10;
+          _top.it.f = Math.round((_top.it.f || 0) * _r * 10) / 10;
+          _top.it.c = Math.round((_top.it.c || 0) * _r * 10) / 10;
+          _top.it.kcal = Math.round(4 * _top.it.p + 9 * _top.it.f + 4 * _top.it.c);
+          _top.it.fiber = Math.round((_top.it.fiber || 0) * _r * 10) / 10;
+        }
+        recalcMealTotals(meals as any[]);
+        recalcDayTotals(meals, totals);
+      }
+
+      let _needC = Math.max(0, (input.goalCarbsG || 0) - totals.c);
+      let _fibRoom = Math.max(0, _fibCapFinal - Number(totals.fiber));
+      const _eligibleMeals = (meals as any[]).filter(
+        (m) => !(m as any)._insulinWindow && m.type !== 'presleep' && m.type !== 'preSleep' && m.type !== 'intra',
+      );
+      // Pass A: grow existing low-fiber carb items
+      for (const _m of _eligibleMeals) {
+        if (_needC <= 3) break;
+        for (const _it of (_m.items || []) as any[]) {
+          if (_needC <= 3) break;
+          if (_it._fixedGrams) continue;
+          if (!['carb_slow', 'carb_fast'].includes(String(_it.role || ''))) continue;
+          const _amt = Number(_it.amount) || 0;
+          const _carbItemCap = _it.id === 'rice_white' || _it.id === 'potato_boiled' ? 380 : 180;
+          if (_amt <= 0 || _amt >= _carbItemCap) continue;
+          const _cPer1 = (Number(_it.c) || 0) / _amt;
+          const _fPer1 = (Number(_it.fiber) || 0) / _amt;
+          if (_cPer1 <= 0.15 || _fPer1 / Math.max(1e-6, _cPer1) > 0.035) continue;
+          const _maxByFib = _fPer1 > 1e-6 ? Math.floor((_fibRoom / _fPer1) / 5) * 5 : _carbItemCap;
+          const _maxByNeed = Math.floor((_needC / _cPer1) / 5) * 5;
+          const _addG = Math.min(_carbItemCap - _amt, _maxByFib, _maxByNeed);
+          if (_addG < 5) continue;
+          const _r = (_amt + _addG) / _amt;
+          _it.amount = _amt + _addG;
+          _it.p = Math.round((_it.p || 0) * _r * 10) / 10;
+          _it.f = Math.round((_it.f || 0) * _r * 10) / 10;
+          _it.c = Math.round((_it.c || 0) * _r * 10) / 10;
+          _it.kcal = Math.round(4 * _it.p + 9 * _it.f + 4 * _it.c);
+          _it.fiber = Math.round((_it.fiber || 0) * _r * 10) / 10;
+          _needC -= _addG * _cPer1;
+          _fibRoom = Math.max(0, _fibRoom - _addG * _fPer1);
+        }
+      }
+      // Pass B: inject clean ultra-low-fiber carb carriers where missing
+      if (_needC > 6) {
+        const _lowFibCarriers = ['cream_of_rice', 'rice_white', 'honey', 'dextrose', 'corn_flakes']
+          .map((id) => FOOD_DB.find((f) => f.id === id))
+          .filter(
+            (f): f is FoodItem =>
+              !!f &&
+              !combinedExcluded.has(f.id) &&
+              foodPassesCtxAllergens(f) &&
+              Number(f.carbs) > 15,
+          );
+        for (const _fc of _lowFibCarriers) {
+          if (_needC <= 3) break;
+          const _cPer1 = (Number(_fc.carbs) || 0) / 100;
+          const _fPer1 = (Number(_fc.fiber) || 0) / 100;
+          for (const _m of _eligibleMeals) {
+            if (_needC <= 3) break;
+            if ((_m.items || []).some((it: any) => it.id === _fc.id)) continue;
+            const _maxByFib = _fPer1 > 1e-6 ? Math.floor((_fibRoom / _fPer1) / 5) * 5 : 150;
+            const _maxByNeed = Math.floor((_needC / _cPer1) / 5) * 5;
+            const _portionCap = _fc.id === 'honey' || _fc.id === 'dextrose' ? 60 : _fc.id === 'rice_white' ? 250 : 120;
+            const _g = Math.min(_portionCap, _maxByFib, _maxByNeed);
+            if (_g < 20) continue;
+            const _role: MealItem['role'] = (Number(_fc.gi) || 0) >= 65 ? 'carb_fast' : 'carb_slow';
+            _m.items.push(makeItem(_fc, _g, _role));
+            _needC -= _g * _cPer1;
+            _fibRoom = Math.max(0, _fibRoom - _g * _fPer1);
+          }
+        }
+      }
+      recalcMealTotals(meals as any[]);
+      recalcDayTotals(meals, totals);
+    }
+    // Финальный проход двустороннего доводчика после всех пост-стадий (0 дрейфа после вердикта)
+    {
+      const _canonFinal = __manualDay ? 2 : PLANNER_CONVERGENCE_PCT;
+      const _gFinal = {
+        kcal: !__kcalOk && __awKcal > 0 ? __awKcal : _kcalEntered > 0 ? _kcalEntered : Number(input.goalKcal) || 0,
+        p: Number(input.goalProteinG) || 0,
+        f: Number(input.goalFatG) || 0,
+        c: Number(input.goalCarbsG) || 0,
+      };
+      const _kVerdictFinal = _kcalEntered > 0 ? _kcalEntered : _gFinal.kcal;
+      const _bilatNow = () =>
+        Math.max(
+          _gFinal.kcal > 0 ? (Math.abs(totals.kcal - _gFinal.kcal) / _gFinal.kcal) * 100 : 0,
+          _gFinal.p > 0 ? (Math.abs(totals.p - _gFinal.p) / _gFinal.p) * 100 : 0,
+          _gFinal.f > 0 ? (Math.abs(totals.f - _gFinal.f) / _gFinal.f) * 100 : 0,
+          _gFinal.c > 0 ? (Math.abs(totals.c - _gFinal.c) / _gFinal.c) * 100 : 0,
+        );
+      // Гигиена порций: устранить редкие <40 г не-порошковые белковые пункты основных приёмов (напр. 25 г творога)
+      if (!__manualDay) {
+        for (const _m of meals as any[]) {
+          if (!['breakfast', 'lunch', 'dinner'].includes(String(_m?.type || ''))) continue;
+          const _items = (_m.items || []) as any[];
+          for (let _ii = _items.length - 1; _ii >= 0; _ii--) {
+            const _it = _items[_ii];
+            if ((_it as any)._fixedGrams) continue;
+            const _a0 = Number(_it.amount) || 0;
+            if (_a0 <= 0 || _a0 >= 40) continue;
+            if (!['protein', 'fast_protein', 'slow_protein'].includes(String(_it.role || '')) || isProteinPowderId(String(_it.id))) continue;
+            const _snap = { ..._it };
+            const _rBump = 40 / _a0;
+            _it.amount = 40;
+            _it.p = Math.round((_it.p || 0) * _rBump * 10) / 10;
+            _it.f = Math.round((_it.f || 0) * _rBump * 10) / 10;
+            _it.c = Math.round((_it.c || 0) * _rBump * 10) / 10;
+            _it.kcal = Math.round(4 * _it.p + 9 * _it.f + 4 * _it.c);
+            _it.fiber = Math.round((_it.fiber || 0) * _rBump * 10) / 10;
+            recalcMealTotals(meals as any[]);
+            recalcDayTotals(meals, totals);
+            const _dBump = _bilatNow();
+            _items.splice(_ii, 1);
+            recalcMealTotals(meals as any[]);
+            recalcDayTotals(meals, totals);
+            const _dRm = _bilatNow();
+            const _mProtAfterRm = _items.reduce((s, x) => s + (Number(x.p) || 0), 0);
+            if (_dBump <= _dRm || _mProtAfterRm < 15) {
+              _items.splice(_ii, 0, _snap);
+              const _itRest = _items[_ii];
+              _itRest.amount = 40;
+              _itRest.p = Math.round((_itRest.p || 0) * _rBump * 10) / 10;
+              _itRest.f = Math.round((_itRest.f || 0) * _rBump * 10) / 10;
+              _itRest.c = Math.round((_itRest.c || 0) * _rBump * 10) / 10;
+              _itRest.kcal = Math.round(4 * _itRest.p + 9 * _itRest.f + 4 * _itRest.c);
+              _itRest.fiber = Math.round((_itRest.fiber || 0) * _rBump * 10) / 10;
+              recalcMealTotals(meals as any[]);
+              recalcDayTotals(meals, totals);
+            }
+          }
+        }
+      }
+      if (_bilatNow() > _canonFinal + 1e-9) {
+        const rFin = microTuneDay(meals as any[], _gFinal, {
+          tolPct: _canonFinal - 0.1,
+          weightKg: input.weightKg,
+          budget: input.budget,
+          fiberCapG: _fibCapFinal,
+          maxRounds: 24,
+          maxNaMg: input.isTrainingDay ? Math.max(3000, Math.round(3000 + (Number(input.weightKg) || 0) * 5)) : 2300,
+          preserve8128: true,
+        });
+        if (rFin.applied) {
+          recalcMealTotals(meals as any[]);
+          recalcDayTotals(meals, totals);
+        }
+        if (_bilatNow() > _canonFinal + 1e-9) {
+          const rPol = _polishDayBilateral(meals as any[], _gFinal, {
+            tolPct: _canonFinal - 0.05,
+            weightKg: input.weightKg,
+            budget: input.budget,
+            fiberCapG: _fibCapFinal,
+          });
+          if (rPol.applied) {
+            recalcMealTotals(meals as any[]);
+            recalcDayTotals(meals, totals);
+          }
+        }
+      }
+      _dayDevPctP4 =
+        Math.round(
+          Math.max(
+            _kVerdictFinal > 0 ? (Math.abs(totals.kcal - _kVerdictFinal) / _kVerdictFinal) * 100 : 0,
+            _gFinal.p > 0 ? (Math.abs(totals.p - _gFinal.p) / _gFinal.p) * 100 : 0,
+            _gFinal.f > 0 ? (Math.abs(totals.f - _gFinal.f) / _gFinal.f) * 100 : 0,
+            _gFinal.c > 0 ? (Math.abs(totals.c - _gFinal.c) / _gFinal.c) * 100 : 0,
+          ) * 10,
+        ) / 10;
     }
     refreshItemSodium(meals as any[], totals);
     // FIX button-audit (#1): итоговая витрина и ноты по A/E/K — по ПОЛНОМУ факту
@@ -29133,8 +29579,16 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       mpsSummary,
       diversity: { uniqueFoods: _finalFoodIds.size, categories: _finalCategories },
       microSummary: _reportCovFinal
-        ? { coverage: _reportCovFinal.coverage, topDeficitNutrient: _reportCovFinal.topDeficitNutrient }
-        : { coverage: _finalMicro.coverage, topDeficitNutrient: _finalMicro.topDeficitNutrient },
+        ? {
+            coverage: _reportCovFinal.coverage,
+            topDeficitNutrient: _reportCovFinal.topDeficitNutrient,
+            knownRatio: _reportCovFinal.knownRatio,
+          }
+        : {
+            coverage: _finalMicro.coverage,
+            topDeficitNutrient: _finalMicro.topDeficitNutrient,
+            knownRatio: 'knownRatio' in _finalMicro ? _finalMicro.knownRatio : undefined,
+          },
       notes,
       withinTolerance: _dayDevPctP4 <= (__manualDay ? 2 : PLANNER_CONVERGENCE_PCT),
       canonPct: __manualDay ? 2 : PLANNER_CONVERGENCE_PCT,

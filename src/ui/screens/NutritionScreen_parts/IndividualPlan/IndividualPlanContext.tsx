@@ -69,7 +69,7 @@ import {
 } from './planner-peri-budget';
 import { readPlannedSession, planSignature, todayDowIndex, plannedDayCount } from './planner-planned-tonnage';
 import { naAfterResize, itemSodiumMg, mealSodiumMg, sumKnownNa } from './planner-meal-sodium';
-import { localIsoDate } from './planner-date-utils';
+import { localIsoDate, stepLocalIsoDate } from './planner-date-utils';
 import { loadVarietyLedger, saveVarietyLedger, LEDGER_WEEK_FAMILIES_CAP } from './planner-variety-ledger';
 // P1-7: чистые функции отчётов вынесены в planner-report-state.ts (Хвост-1)
 import { buildMealPrep } from './planner-mealprep'; // P1-7: generateMealPrep вынесен
@@ -188,6 +188,7 @@ import {
   type BBContestPrepConfig,
   type BBContestPrepPlan,
 } from '../../../../engines/bb/bb-contest-prep.engine';
+import { reconcileDayTargets } from './planner-target-reconciler';
 import {
   saveContestPrepEverywhere,
   clearContestPrepEverywhere,
@@ -1691,6 +1692,7 @@ export const IndividualPlanProvider: React.FC<{
     trainType,
     trainIntensity,
     surplusPct,
+    lifeStage,
   ]);
 
   // FIX: manual KBJU + kbjuMode теперь инициализируются из localStorage и персистятся.
@@ -1794,6 +1796,7 @@ export const IndividualPlanProvider: React.FC<{
     householdActivity,
     trainType,
     trainIntensity,
+    lifeStage,
   ]);
 
   // Эпик 3: белок-пресет (г/кг) — единственный «уровень белка»; legacy nutrLevel
@@ -1883,8 +1886,21 @@ export const IndividualPlanProvider: React.FC<{
     plannerMode !== 'pro'
       ? 0
       : weight *
-        (((injections || []).some((i: any) => i?.type === 'ААС') ? 0.3 : 0) +
-          ((injections || []).some((i: any) => i?.type === 'семаглутид' || i?.type === 'тирзепатид') ? 0.2 : 0));
+        (((injections || []).some((i: any) =>
+          /аас|aas|тестостер|тренбол|нандролон|болденон|примоболан|мастерон|оксандролон|станозолол|турик/i.test(
+            String(i?.type || ''),
+          ),
+        )
+          ? 0.3
+          : 0) +
+          ((injections || []).some((i: any) =>
+            /семаглутид|тирзепатид|ретатрутид|glp/i.test(String(i?.type || '')),
+          )
+            ? 0.2
+            : 0));
+  const _hasGLPFatCap =
+    plannerMode === 'pro' &&
+    (injections || []).some((i: any) => /семаглутид|тирзепатид|ретатрутид|glp/i.test(String(i?.type || '')));
   // P1-тренировки: объём недели берём из ФАКТИЧЕСКОГО расписания (weeklyTrainingCount
   // учитывает eod/pattern/дни недели), а не из `trainingDays.filter(Boolean).length`
   // (это массив 7 флагов, игнорирующий тип расписания). При выключенной привязке
@@ -1932,6 +1948,8 @@ export const IndividualPlanProvider: React.FC<{
         // с потолком г/кг. 0 = без потолка (контракт computeDieteticCarbTarget).
         carbCapGPerKg: carbCapOverride ? 0 : undefined,
         pharmaProteinBoostG: _pharmaProteinBoostG,
+        lifeStage: sex === 'female' ? lifeStage : 'none',
+        glpFatCap: _hasGLPFatCap,
       }),
     [
       weight,
@@ -1951,6 +1969,9 @@ export const IndividualPlanProvider: React.FC<{
       plannerMode,
       _insulinUnits,
       _pharmaProteinBoostG,
+      _hasGLPFatCap,
+      lifeStage,
+      sex,
       planType,
       carbCapOverride,
     ],
@@ -1993,12 +2014,17 @@ export const IndividualPlanProvider: React.FC<{
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') read();
     };
     const onFocus = () => read();
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === null || e.key === 'he_bb_nutrition_note') read();
+    };
     window.addEventListener('planner-apply', onFocus);
     window.addEventListener('focus', onFocus);
+    window.addEventListener('storage', onStorage);
     document.addEventListener('visibilitychange', onVis);
     return () => {
       window.removeEventListener('planner-apply', onFocus);
       window.removeEventListener('focus', onFocus);
+      window.removeEventListener('storage', onStorage);
       document.removeEventListener('visibilitychange', onVis);
     };
   }, []);
@@ -3717,17 +3743,16 @@ export const IndividualPlanProvider: React.FC<{
         (phase as any) || 'course',
         !!day?.isTrainingDay,
       );
+      const _staleHealthNote = '🔁 Состав дня изменён вручную — оценка health-score пересчитается при перегенерации (✨).';
       return {
         ...day,
-        microSummary: { ...(day.microSummary || {}), coverage: cov.coverage },
+        microSummary: { ...(day.microSummary || {}), coverage: cov.coverage, knownRatio: cov.knownRatio },
         // FIX button-audit: health-score движка считался на сгенерированном составе; после
         // ручной правки он не пересчитывается — помечаем честно, чтобы UI не выдавал его
         // за оценку текущей тарелки.
         healthScoreStale: true,
-        proNotes: [
-          ...(day.proNotes || []),
-          '🔁 Состав дня изменён вручную — оценка health-score пересчитается при перегенерации (✨).',
-        ],
+        notes: [...(day.notes || []), _staleHealthNote],
+        proNotes: [...(day.proNotes || []), _staleHealthNote],
       };
     } catch {
       return day;
@@ -6212,6 +6237,7 @@ export const IndividualPlanProvider: React.FC<{
   // FIX button-audit: набор исключений последней генерации. Ребаланс после ручных правок
   // («пропустить приём», замена рецептом) раньше шёл БЕЗ него — аллерген мог вернуться в тарелку.
   const _excludedIdsRef = useRef<Set<string>>(new Set());
+  const _genSeqRef = useRef<number>(0);
   // ─── Generate Plan ───
   const generatePlan = async (
     days: 1 | 3 | 7,
@@ -6226,6 +6252,7 @@ export const IndividualPlanProvider: React.FC<{
       };
     },
   ) => {
+    const _mySeq = ++_genSeqRef.current;
     // FIX (аудит PLN-07): валидация безопасности — в самой генерации, а не только на кнопках
     // Settings. Results/месяц/регенерация дня больше не обходят pregnancy+cutting/BMI/sleep.
     const _inputError = validatePlannerInputs({
@@ -6269,6 +6296,7 @@ export const IndividualPlanProvider: React.FC<{
       undo: undoStack,
     };
     const _restoreUi = () => {
+      if (_genSeqRef.current !== _mySeq) return;
       try {
         setPlanDays(_uiBefore.planDays);
         setSelectedDayIndex(_uiBefore.selectedDayIndex);
@@ -6551,7 +6579,9 @@ export const IndividualPlanProvider: React.FC<{
             const dayBaseGoalKcal = _dayBb ? Math.max(1200, _dayBb.kcal || baseGoalKcal) : baseGoalKcal;
             const dayBaseGoalP = _dayBb ? Math.max(80, _dayBb.protein || baseGoalP) : baseGoalP;
             const dayBaseGoalF = _dayBb ? Math.max(30, _dayBb.fats || baseGoalF) : baseGoalF;
-            const dayBaseGoalC = _dayBb ? Math.max(50, _dayBb.carbs || baseGoalC) : baseGoalC;
+            const dayBaseGoalC = _dayBb
+              ? Math.max(planType === 'keto' ? 0 : 50, _dayBb.carbs || baseGoalC)
+              : baseGoalC;
             const isTrain = isTrainDay(offset);
             // FIX (аудит PLN-25, ревью): периодизация — Pro-настройка; в simple/minimal
             // скрытая карточка не должна менять день.
@@ -6780,6 +6810,7 @@ export const IndividualPlanProvider: React.FC<{
             // граммы, потолок в нём уже отключён через carbCapGPerKg = 0) — исключения.
             const _waveC = applyCarbWave(dayBaseGoalC, dayCarbMod, weight, {
               allowSupercompensation: isRefeedDay || _manualRun,
+              minCarbG: planType === 'keto' ? 0 : undefined,
             });
             if (_waveC.waveClipped) {
               _specialNotes.push(
@@ -6839,6 +6870,26 @@ export const IndividualPlanProvider: React.FC<{
                 '🏁 Годовой план: эта неделя — contest prep, но prep-план не собран. Соберите «🏁 Contest prep» в ББ-авто (или включите «🎭 Пик-неделю» у блока в Годовом плане) — иначе цели подготовки не применяются.';
             }
             const _applyPrepTargets = !!(_peakTargets && (_peakTargets.phase || _inPrepWindow));
+            const _rawDayKcal = Math.round(
+              Math.max(1200, dayBaseGoalKcal * dayKcalMod) + (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
+            );
+            const _rawDayP = Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0));
+            const _rawDayF = Math.round(
+              Math.max(30, dayBaseGoalF * (isRefeedDay ? 0.5 : 1)) + (_diaryActive ? diaryComp.delta.f : 0),
+            );
+            const _rawDayC = Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0));
+            const _dayGoalRec =
+              !_applyPrepTargets && !_manualRun
+                ? reconcileDayTargets({
+                    kcal: _rawDayKcal,
+                    p: _rawDayP,
+                    f: _rawDayF,
+                    c: _rawDayC,
+                    priority: isRefeedDay ? 'macros' : 'kcal',
+                    dietStyle: planType,
+                    minCarbG: planType === 'keto' ? 0 : undefined,
+                  })
+                : null;
             const input: MealPlanInput = {
               weightKg: weight,
               lbmKg,
@@ -6847,22 +6898,10 @@ export const IndividualPlanProvider: React.FC<{
               // D-22: nutrMult already folded into effective* above — do NOT multiply again.
               // D-22: nutrMult folded into effective* above. Адаптация по дневнику: компенсация
               // вчерашнего отклонения применяется только к «сегодня» (offset === dayIdx).
-              goalKcal: _applyPrepTargets
-                ? _peakTargets.kcal
-                : Math.round(
-                    Math.max(1200, dayBaseGoalKcal * dayKcalMod) + (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
-                  ),
-              goalProteinG: _applyPrepTargets
-                ? _peakTargets.proteinG
-                : Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0)),
-              goalFatG: _applyPrepTargets
-                ? _peakTargets.fatG
-                : Math.round(
-                    Math.max(30, dayBaseGoalF * (isRefeedDay ? 0.5 : 1)) + (_diaryActive ? diaryComp.delta.f : 0),
-                  ),
-              goalCarbsG: _applyPrepTargets
-                ? _peakTargets.carbsG
-                : Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0)),
+              goalKcal: _applyPrepTargets ? _peakTargets.kcal : (_dayGoalRec ? _dayGoalRec.kcal : _rawDayKcal),
+              goalProteinG: _applyPrepTargets ? _peakTargets.proteinG : (_dayGoalRec ? _dayGoalRec.p : _rawDayP),
+              goalFatG: _applyPrepTargets ? _peakTargets.fatG : (_dayGoalRec ? _dayGoalRec.f : _rawDayF),
+              goalCarbsG: _applyPrepTargets ? _peakTargets.carbsG : (_dayGoalRec ? _dayGoalRec.c : _rawDayC),
               manualTargetsLocked: _manualRun,
               // QG52: справедливость приёмов в рецептурном контуре применяется ПОСЛЕ посадки
               // блюд (§8.51) — движку сообщаем, что день дальше пересоберётся из рецептов.
@@ -7376,6 +7415,7 @@ export const IndividualPlanProvider: React.FC<{
                 meals: meals as any,
                 pool: _filteredRecipes,
                 targets: { kcal: input.goalKcal, p: input.goalProteinG, f: input.goalFatG, c: input.goalCarbsG },
+                fiberCapG: input.fiberCapG,
                 excludedIds,
                 allergenTags: selectedAllergenTags(allergens || [], dietPrefs || []),
                 // P1-04: исключённые рецепты (маркеры __recipe__/__user_recipe__ в he_excluded_foods).
@@ -7592,6 +7632,11 @@ export const IndividualPlanProvider: React.FC<{
                 weekFamilies: varietyLedgerRef.current.weekFamilies,
               });
             } catch {}
+            const _dayNotes = [
+              ...(v2.notes || []),
+              ...((customNotes || '').trim() ? [`📝 Заметка: ${customNotes.trim()}`] : []),
+            ];
+            const _intraMeal = meals.find((m: any) => m?.type === 'intra');
             return {
               meals,
               // §8.143 п. 10.7 (ревью-2): тоталы дня обязаны нести `na` — иначе у только что
@@ -7620,6 +7665,15 @@ export const IndividualPlanProvider: React.FC<{
                       ? { na: (v2.totals as any).na }
                       : {}),
                   },
+              // Дневные цели (включая fiberCapG) + журнал проходов для UI-телеметрии, корректора и A/B.
+              dayTargets: {
+                kcal: Math.round(input.goalKcal),
+                p: Math.round(input.goalProteinG),
+                f: Math.round(input.goalFatG),
+                c: Math.round(input.goalCarbsG),
+                ...(typeof input.fiberCapG === 'number' ? { fiberCapG: input.fiberCapG } : {}),
+              },
+              passJournal: Array.isArray((v2 as any).passJournal) ? (v2 as any).passJournal : [],
               // Вердикт рецептурного контура — по его финальной тарелке (продуктовый удалён выше).
               ...(_asmVerdict
                 ? { deviationPct: _asmVerdict.deviationPct, withinTolerance: _asmVerdict.withinTolerance }
@@ -7653,7 +7707,7 @@ export const IndividualPlanProvider: React.FC<{
                 }
                 return wl;
               })(),
-              nutritionLogic: [],
+              nutritionLogic: (v2.notes || []).slice(0, 6),
               dietDiversity: {
                 uniqueFoods: v2.diversity.uniqueFoods,
                 totalPortions: 0,
@@ -7661,18 +7715,24 @@ export const IndividualPlanProvider: React.FC<{
                 score: Math.min(10, v2.diversity.uniqueFoods),
                 note: `${v2.diversity.uniqueFoods} уникальных продуктов`,
               },
-              timingScores: [],
-              intraWorkout: null,
+              timingScores: Array.isArray((v2 as any).timingScores) ? (v2 as any).timingScores : [],
+              intraWorkout: _intraMeal
+                ? {
+                    time: _intraMeal.time,
+                    kcal: Math.round(_intraMeal.totals?.kcal || 0),
+                    carbsG: Math.round(_intraMeal.totals?.c || 0),
+                    proteinG: Math.round(_intraMeal.totals?.p || 0),
+                    items: _intraMeal.items,
+                  }
+                : null,
               mpsSummary: v2.mpsSummary,
               // Применённые пери-окна (был синк → движок их и поставил): карточка
               // «Пери-воркаут» показывает РОВНО эти числа, а не свой пересчёт.
               peri: (v2 as any).peri,
               // P1-фикс: заметки пользователя («Заметки по питанию») больше не write-only —
-              // доезжают до плана и печати/экспорта.
-              proNotes: [
-                ...(v2.notes || []),
-                ...((customNotes || '').trim() ? [`📝 Заметка: ${customNotes.trim()}`] : []),
-              ],
+              // доезжают до плана, разбора дня (notes) и печати/экспорта (proNotes).
+              notes: _dayNotes,
+              proNotes: _dayNotes,
               microSummary: v2.microSummary,
               diaryCompensation: _diaryActive ? diaryComp : undefined,
               isRefeedDay,
@@ -7714,16 +7774,22 @@ export const IndividualPlanProvider: React.FC<{
           // баны из прошлых регенераций не наследуются).
           varietyLedgerRef.current.weekFamilies = [];
           await maybeYield();
-          const d1 = buildOneDay(dayIdx);
-          let d2: any = null,
+          if (_genSeqRef.current !== _mySeq) return false;
+          let d1: any = null,
+            d2: any = null,
             d3: any = null,
             weekDays: any[] = [],
             weekData: any = null;
-          setDayPlan(d1);
-          if (days >= 3) {
+          if (days < 7) {
+            d1 = buildOneDay(dayIdx);
+            setDayPlan(d1);
+          }
+          if (days === 3) {
             await maybeYield();
+            if (_genSeqRef.current !== _mySeq) return false;
             d2 = buildOneDay(1);
             await maybeYield();
+            if (_genSeqRef.current !== _mySeq) return false;
             d3 = buildOneDay(2);
             setThreeDayPlan({
               days: [d1, d2, d3],
@@ -7748,19 +7814,38 @@ export const IndividualPlanProvider: React.FC<{
             // давая две тренировки подряд на стыке недель).
             const _weekBase = weekIndex !== undefined ? weekIndex * 7 : 0;
             const _weekAcc: any[] = [];
-            // FIX «свалка»: новая неделя месяца — чистое окно weekFamilies (бан не тащится
-            // из прошлой недели/прошлых регенераций).
-            // P1-фикс variety: вместе с окном сбрасываем и guard повторного пуша. Раньше дни 0-2
-            // уже были собраны выше (для threeDayPlan) и помечены в _pushedFamOffsets, поэтому
-            // после этого ресета недельный цикл НЕ добавлял их семейства → гейт «одна крупа ≤2
-            // дней/нед» видел только дни 3-6 и не срабатывал с начала недели.
             varietyLedgerRef.current.weekFamilies = [];
             _pushedFamOffsets.clear();
             for (let _i = 0; _i < 7; _i++) {
               await maybeYield();
+              if (_genSeqRef.current !== _mySeq) return false;
               _weekAcc.push(buildOneDay(_weekBase + _i));
             }
+            if (_genSeqRef.current !== _mySeq) return false;
             weekDays = _weekAcc;
+            d1 = weekDays[dayIdx] ?? weekDays[0] ?? null;
+            d2 = weekDays[1] ?? null;
+            d3 = weekDays[2] ?? null;
+            if (weekIndex === undefined || weekIndex === 0) {
+              if (d1) setDayPlan(d1);
+              if (d1 && d2 && d3) {
+                setThreeDayPlan({
+                  days: [d1, d2, d3],
+                  totals: (() => {
+                    const t: any = {
+                      kcal: (d1?.totals?.kcal || 0) + (d2?.totals?.kcal || 0) + (d3?.totals?.kcal || 0),
+                      p: (d1?.totals?.p || 0) + (d2?.totals?.p || 0) + (d3?.totals?.p || 0),
+                      f: (d1?.totals?.f || 0) + (d2?.totals?.f || 0) + (d3?.totals?.f || 0),
+                      c: (d1?.totals?.c || 0) + (d2?.totals?.c || 0) + (d3?.totals?.c || 0),
+                      fiber: (d1?.totals?.fiber || 0) + (d2?.totals?.fiber || 0) + (d3?.totals?.fiber || 0),
+                    };
+                    const _na = sumNaOf([d1, d2, d3], (d: any) => d?.totals);
+                    if (_na > 0) t.na = _na;
+                    return t;
+                  })(),
+                });
+              }
+            }
             weekData = {
               days: weekDays,
               totals: (() => {
@@ -8099,14 +8184,26 @@ export const IndividualPlanProvider: React.FC<{
     }
     const applyTo = (plan: any): any => {
       if (!plan?.meals || !Array.isArray(plan.meals) || plan.meals.length === 0) return null;
+      // Персональные цели КАЖДОГО дня (для 3/7-дневного плана день 0 != день 3 по циклу/тяжёлому дню/пику),
+      // иначе корректор подгонял чужие дни под цели 0-го дня.
+      const _pt = (plan as any)?.dayTargets;
+      const _t = _pt
+        ? {
+            kcal: Number(_pt.kcal) || targets.kcal,
+            p: Number(_pt.p) || targets.p,
+            f: Number(_pt.f) || targets.f,
+            c: Number(_pt.c) || targets.c,
+          }
+        : targets;
       // P1-фикс: кнопка «Автокоррекция» вызывала корректор БЕЗ исключений/аллергенов —
-      // при недоборе жиров онMolча подкладывал орехи/молоко аллергику (движок
+      // при недоборе жиров он молчa подкладывал орехи/молоко аллергику (движок
       // generatePlan те же фильтры передаёт — три вызова с разным контрактом).
-      const res = correctDayToTargets(plan.meals, targets, {
+      const res = correctDayToTargets(plan.meals, _t, {
         weightKg: weight,
         maxIter: 60,
         excludedIds: _corrExcluded,
         allergenTags: selectedAllergenTags(allergens || [], dietPrefs || []),
+        fiberCapG: typeof _pt?.fiberCapG === 'number' ? _pt.fiberCapG : undefined,
       });
       // §8.143 п. 10: корректор только что посчитал `na` приёмов (`recalcMealTotals`),
       // а прежний `applyTo` собирал тоталы с нуля и выбрасывал поле — «Автокоррекция»
@@ -8173,38 +8270,46 @@ export const IndividualPlanProvider: React.FC<{
         return { ...prev, days, totals: _sumTotals(days) };
       });
     }
+    let _correctedWeekDay: { i: number; day: any } | null = null;
+    let _correctedThreeDay: { i: number; day: any } | null = null;
     // B6: мультидневность — правим выбранный день 3/7-дневного плана (если виден).
     if (planDays >= 7 && weekPlan?.days?.length) {
       const i = Math.min(_idx, weekPlan.days.length - 1);
       const corrected = applyTo(weekPlan.days[i]);
-      if (corrected)
+      if (corrected) {
+        _correctedWeekDay = { i, day: corrected };
         setWeekPlan((prev: any) => {
           const days = [...prev.days];
           days[i] = corrected;
           return { ...prev, days, totals: _sumTotals(days) };
         });
+      }
     }
     if (planDays === 3 && threeDayPlan?.days?.length) {
       const i = Math.min(_idx, threeDayPlan.days.length - 1);
       const corrected = applyTo(threeDayPlan.days[i]);
-      if (corrected)
+      if (corrected) {
+        _correctedThreeDay = { i, day: corrected };
         setThreeDayPlan((prev: any) => {
           const days = [...prev.days];
           days[i] = corrected;
           return { ...prev, days, totals: _sumTotals(days) };
         });
-    }
-    // Синк закупок из фактических планов (добавки корректора должны попасть в список).
-    try {
-      const allPlans: any[] = [];
-      if (correctedDay) allPlans.push(correctedDay);
-      if (planDays === 3 && threeDayPlan?.days) allPlans.push(...threeDayPlan.days);
-      if (planDays >= 7 && weekPlan?.days) allPlans.push(...weekPlan.days);
-      if (planDays === 1 && weekEditDay != null && weekPlan?.days) {
-        allPlans.push(...weekPlan.days.map((d: any, i: number) => (i === weekEditDay ? correctedDay || d : d)));
       }
-      if (planDays === 1 && threeEditDay != null && threeDayPlan?.days) {
-        allPlans.push(...threeDayPlan.days.map((d: any, i: number) => (i === threeEditDay ? correctedDay || d : d)));
+    }
+    // Синк закупок из фактических планов без дублирования дня 0 (объём = 1× каждого активного дня).
+    try {
+      let allPlans: any[] = [];
+      if (planDays >= 7 && weekPlan?.days) {
+        allPlans = weekPlan.days.map((d: any, i: number) => (_correctedWeekDay && i === _correctedWeekDay.i ? _correctedWeekDay.day : d));
+      } else if (planDays === 3 && threeDayPlan?.days) {
+        allPlans = threeDayPlan.days.map((d: any, i: number) => (_correctedThreeDay && i === _correctedThreeDay.i ? _correctedThreeDay.day : d));
+      } else if (planDays === 1 && weekEditDay != null && weekPlan?.days) {
+        allPlans = weekPlan.days.map((d: any, i: number) => (i === weekEditDay ? correctedDay || d : d));
+      } else if (planDays === 1 && threeEditDay != null && threeDayPlan?.days) {
+        allPlans = threeDayPlan.days.map((d: any, i: number) => (i === threeEditDay ? correctedDay || d : d));
+      } else if (correctedDay) {
+        allPlans = [correctedDay];
       }
       if (allPlans.length > 0) setShoppingList(buildShoppingFromPlans(allPlans));
     } catch {}
@@ -8365,21 +8470,15 @@ export const IndividualPlanProvider: React.FC<{
         let totalAdded = 0,
           totalSkipped = 0;
         if (planDays === 7 && weekPlan?.days) {
-          const base = new Date(baseDate);
           weekPlan.days.forEach((d: any, i: number) => {
-            const dt = new Date(base);
-            dt.setDate(base.getDate() + i);
-            const iso = localIsoDate(dt);
+            const iso = stepLocalIsoDate(baseDate, i);
             const r = addDay(d, iso);
             totalAdded += r.added;
             totalSkipped += r.skipped;
           });
         } else if (planDays === 3 && threeDayPlan?.days) {
-          const base = new Date(baseDate);
           threeDayPlan.days.forEach((d: any, i: number) => {
-            const dt = new Date(base);
-            dt.setDate(base.getDate() + i);
-            const iso = localIsoDate(dt);
+            const iso = stepLocalIsoDate(baseDate, i);
             const r = addDay(d, iso);
             totalAdded += r.added;
             totalSkipped += r.skipped;

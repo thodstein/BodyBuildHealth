@@ -861,7 +861,8 @@ export const IndividualPlanResults: React.FC = () => {
         // иначе недели месяца генерируются конкурентно и расы на общих recentFoodIds/hardWindow
         // портят выбор продуктов и перекрывают weekPlan.
         try {
-          await generatePlan(7, w, undefined, { skipUndo: true, async: true });
+          const ok = await generatePlan(7, w, undefined, { skipUndo: true, async: true });
+          if (ok === false) failed.push(w);
         } catch (e: any) {
           failed.push(w);
           try {
@@ -1077,7 +1078,7 @@ export const IndividualPlanResults: React.FC = () => {
           {generated &&
             (() => {
               // E5 (встройка): вкус/комфорт — адресные замечания по дню (advisory, не режет КБЖУ).
-              const _cf = comfortSummaryForPlan(dayPlan as any);
+              const _cf = comfortSummaryForPlan((visibleDayPlan || dayPlan) as any);
               if (_cf.length === 0) return null;
               return (
                 <div
@@ -1102,9 +1103,9 @@ export const IndividualPlanResults: React.FC = () => {
               );
             })()}
           {generated &&
-            dayPlan &&
-            Array.isArray(dayPlan.notes) &&
-            dayPlan.notes.some((n: string) => (n || '').includes('Перегрузка приёма')) && (
+            (visibleDayPlan || dayPlan) &&
+            Array.isArray((visibleDayPlan || dayPlan).notes) &&
+            (visibleDayPlan || dayPlan).notes.some((n: string) => (n || '').includes('Перегрузка приёма')) && (
               <div
                 role="alert"
                 style={{
@@ -1130,19 +1131,20 @@ export const IndividualPlanResults: React.FC = () => {
               </div>
             )}
           {generated &&
-            dayPlan &&
+            (visibleDayPlan || dayPlan) &&
             (() => {
+              const _explainSrc = visibleDayPlan || dayPlan;
               // Волна-3: «почему день не сошёлся» — чистый разбор notes движка (движок не меняется):
               // причины (⚠ «Не сошлось»/«Корректор…»/<60%…), компенсации (добор/дотяжка/ужатие) и
               // точечные проверки (MPS-интервалы, натрий, клетчатка).
-              const ex = explainDayPlan(dayPlan as any, ((dayPlan as any)?.dayTargets || planTargets) as any, {
+              const ex = explainDayPlan(_explainSrc as any, ((_explainSrc as any)?.dayTargets || planTargets) as any, {
                 // FIX button-audit: ручной день судит белок двусторонне (перебор = дефект дня).
                 manualLocked: kbjuMode === 'manual',
                 // §8.135: канон пути дня (ручной — 2 %) — иначе карточка объявляла бы «вне канона»
                 // по общим 3 % при красном флаге дня и наоборот.
-                tolerance: Number((dayPlan as any)?.canonPct) || undefined,
+                tolerance: Number((_explainSrc as any)?.canonPct) || undefined,
               });
-              const comp = scoreDayComposition(dayPlan as any);
+              const comp = scoreDayComposition(_explainSrc as any);
               // Заголовок честный: «не сошёлся» — только про ИТОГ дня (оси вне канона или
               // дневной вердикт). Перекос в одном приёме не делает несошедшимся весь день.
               const dayVerdict =
@@ -1834,7 +1836,7 @@ export const IndividualPlanResults: React.FC = () => {
               <button
                 onClick={() => {
                   const txt = visibleDayPlan
-                    ? `🍽 План питания\n${(Array.isArray(dayPlan.meals) ? dayPlan.meals : []).map((m: any) => `${m.time} ${m.label}: ${(Array.isArray(m.items) ? m.items : []).map((it: any) => `${it.name} ${it.amount}г`).join(', ')}  [${Math.round(m.totals?.kcal || 0)}ккал]`).join('\n')}\n\n📊 Итого: ${Math.round(dayPlan.totals?.kcal || 0)} ккал, Б${Math.round(dayPlan.totals?.p || 0)}/Ж${Math.round(dayPlan.totals?.f || 0)}/У${Math.round(dayPlan.totals?.c || 0)}, клетчатка ${Math.round(dayPlan.totals?.fiber || 0)}г${(dayPlan as any).healthScore ? `\n\n🩺 Health-score: ${(dayPlan as any).healthScore.score}/100 (${(dayPlan as any).healthScore.status}) — микро ${(dayPlan as any).healthScore.micro}/клетч ${(dayPlan as any).healthScore.fiber}/MPS ${(dayPlan as any).healthScore.mps}/EA ${(dayPlan as any).healthScore.ea}/диверс ${(dayPlan as any).healthScore.diversity}` : ''}${(dayPlan as any).energyAvailability ? `\n⚡ EA: ${(dayPlan as any).energyAvailability.ea} ккал/кг FFM (${(dayPlan as any).energyAvailability.status})` : ''}${(dayPlan as any).menstrualPhaseNote ? `\n🌸 ${(dayPlan as any).menstrualPhaseNote}` : ''}${(dayPlan as any).categoryNote ? `\n🏋 ${(dayPlan as any).categoryNote}` : ''}${(dayPlan as any).redSNote ? `\n⚠️ ${(dayPlan as any).redSNote}` : ''}${(dayPlan as any).peakWeekNote ? `\n🏆 ${(dayPlan as any).peakWeekNote}` : ''}`
+                    ? `🍽 План питания\n${(Array.isArray(visibleDayPlan.meals) ? visibleDayPlan.meals : []).map((m: any) => `${m.time} ${m.label}: ${(Array.isArray(m.items) ? m.items : []).map((it: any) => `${it.name} ${it.amount}г`).join(', ')}  [${Math.round(m.totals?.kcal || 0)}ккал]`).join('\n')}\n\n📊 Итого: ${Math.round(visibleDayPlan.totals?.kcal || 0)} ккал, Б${Math.round(visibleDayPlan.totals?.p || 0)}/Ж${Math.round(visibleDayPlan.totals?.f || 0)}/У${Math.round(visibleDayPlan.totals?.c || 0)}, клетчатка ${Math.round(visibleDayPlan.totals?.fiber || 0)}г${(visibleDayPlan as any).healthScore ? `\n\n🩺 Health-score: ${(visibleDayPlan as any).healthScore.score}/100 (${(visibleDayPlan as any).healthScore.status}) — микро ${(visibleDayPlan as any).healthScore.micro}/клетч ${(visibleDayPlan as any).healthScore.fiber}/MPS ${(visibleDayPlan as any).healthScore.mps}/EA ${(visibleDayPlan as any).healthScore.ea}/диверс ${(visibleDayPlan as any).healthScore.diversity}` : ''}${(visibleDayPlan as any).energyAvailability ? `\n⚡ EA: ${(visibleDayPlan as any).energyAvailability.ea} ккал/кг FFM (${(visibleDayPlan as any).energyAvailability.status})` : ''}${(visibleDayPlan as any).menstrualPhaseNote ? `\n🌸 ${(visibleDayPlan as any).menstrualPhaseNote}` : ''}${(visibleDayPlan as any).categoryNote ? `\n🏋 ${(visibleDayPlan as any).categoryNote}` : ''}${(visibleDayPlan as any).redSNote ? `\n⚠️ ${(visibleDayPlan as any).redSNote}` : ''}${(visibleDayPlan as any).peakWeekNote ? `\n🏆 ${(visibleDayPlan as any).peakWeekNote}` : ''}`
                     : '';
                   void shareOrCopyText('План питания', txt).then((ok) => {
                     if (!ok) setErrorMsg('Не удалось скопировать план.');
@@ -2208,11 +2210,13 @@ export const IndividualPlanResults: React.FC = () => {
       {/* #1 Микронутриентный coverage — структура по 16 нутриентам */}
       {plannerMode === 'pro' &&
         generated &&
-        dayPlan &&
-        (dayPlan as any).microSummary &&
-        (dayPlan as any).microSummary.coverage &&
+        (visibleDayPlan || dayPlan) &&
+        ((visibleDayPlan || dayPlan) as any).microSummary &&
+        ((visibleDayPlan || dayPlan) as any).microSummary.coverage &&
         (() => {
-          const cov = (dayPlan as any).microSummary.coverage as any[];
+          const _microSrc = visibleDayPlan || dayPlan;
+          const cov = (_microSrc as any).microSummary.coverage as any[];
+          const _knownRatio: number | undefined = (_microSrc as any).microSummary?.knownRatio;
           // FIX button-audit (#1): «нет данных» — в конец списка и честная подпись «—»,
           // а не ложный «0 %» у витамина, которого нет в базе продукта.
           const ordered = [...cov].sort(
@@ -2222,7 +2226,7 @@ export const IndividualPlanResults: React.FC = () => {
           // продуктов дня не несёт значение, сумма неполная — показываем «≥ N %».
           const _partialNutrients = new Set<string>();
           {
-            const _items = ((dayPlan as any).meals || []).flatMap((m: any) => m.items || []);
+            const _items = ((_microSrc as any).meals || []).flatMap((m: any) => m.items || []);
             if (_items.length > 0) {
               for (const c of cov) {
                 let _present = 0;
@@ -2269,8 +2273,13 @@ export const IndividualPlanResults: React.FC = () => {
                 marginBottom: 8,
               }}
             >
-              <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', marginBottom: 6 }}>
-                🧪 Микронутриенты (RDA coverage)
+              <div style={{ fontSize: 10, fontWeight: 700, color: '#60a5fa', marginBottom: 6, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6 }}>
+                <span>🧪 Микронутриенты (RDA coverage)</span>
+                {typeof _knownRatio === 'number' && _knownRatio < 1 && (
+                  <span style={{ fontSize: 9, fontWeight: 600, color: 'rgba(255,255,255,0.55)' }}>
+                    данные по {Math.round(_knownRatio * 100)}% нутриентов
+                  </span>
+                )}
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4,1fr)', gap: 4 }}>
                 {ordered.slice(0, 16).map((c) => (
@@ -2560,7 +2569,7 @@ export const IndividualPlanResults: React.FC = () => {
           );
         })()}
       {/* #4 Peak-week protocol */}
-      {generated && dayPlan && (dayPlan as any).peakWeekNote && (
+      {generated && (visibleDayPlan || dayPlan) && ((visibleDayPlan || dayPlan) as any).peakWeekNote && (
         <div
           style={{
             marginBottom: 6,
@@ -2574,11 +2583,11 @@ export const IndividualPlanResults: React.FC = () => {
             lineHeight: 1.4,
           }}
         >
-          {(dayPlan as any).peakWeekNote}
+          {((visibleDayPlan || dayPlan) as any).peakWeekNote}
         </div>
       )}
       {/* #10 Жизненный этап */}
-      {generated && dayPlan && (dayPlan as any).lifeStageNote && (
+      {generated && (visibleDayPlan || dayPlan) && ((visibleDayPlan || dayPlan) as any).lifeStageNote && (
         <div
           style={{
             marginBottom: 6,
@@ -2591,11 +2600,11 @@ export const IndividualPlanResults: React.FC = () => {
             lineHeight: 1.4,
           }}
         >
-          {(dayPlan as any).lifeStageNote}
+          {((visibleDayPlan || dayPlan) as any).lifeStageNote}
         </div>
       )}
       {/* #1 RED-S / Energy Availability */}
-      {generated && dayPlan && (dayPlan as any).redSNote && (
+      {generated && (visibleDayPlan || dayPlan) && ((visibleDayPlan || dayPlan) as any).redSNote && (
         <div
           style={{
             marginBottom: 6,
@@ -2609,13 +2618,13 @@ export const IndividualPlanResults: React.FC = () => {
             lineHeight: 1.4,
           }}
         >
-          {(dayPlan as any).redSNote}
+          {((visibleDayPlan || dayPlan) as any).redSNote}
         </div>
       )}
       {generated &&
-        dayPlan &&
-        (dayPlan as any).energyAvailability &&
-        (dayPlan as any).energyAvailability.status !== 'risk' && (
+        (visibleDayPlan || dayPlan) &&
+        ((visibleDayPlan || dayPlan) as any).energyAvailability &&
+        ((visibleDayPlan || dayPlan) as any).energyAvailability.status !== 'risk' && (
           <div
             style={{
               marginBottom: 6,
@@ -2628,9 +2637,9 @@ export const IndividualPlanResults: React.FC = () => {
               lineHeight: 1.4,
             }}
           >
-            ⚡ Energy Availability: {(dayPlan as any).energyAvailability.ea} ккал/кг FFM (
-            {(dayPlan as any).energyAvailability.status}) — трен. расход{' '}
-            {(dayPlan as any).energyAvailability.exerciseKcal} ккал
+            ⚡ Energy Availability: {((visibleDayPlan || dayPlan) as any).energyAvailability.ea} ккал/кг FFM (
+            {((visibleDayPlan || dayPlan) as any).energyAvailability.status}) — трен. расход{' '}
+            {((visibleDayPlan || dayPlan) as any).energyAvailability.exerciseKcal} ккал
           </div>
         )}
       {/* #2 Голод — hungerNote удалён из генерации (шумовый сигнал) */}
@@ -8468,13 +8477,14 @@ export const IndividualPlanResults: React.FC = () => {
                         <span style={{ display: 'flex', gap: 4 }}>
                           <button
                             onClick={() => {
+                              const _reportDay = (visibleDayPlan || dayPlan) as any;
                               void printPlanHtml(
                                 'Дневной отчёт питания',
                                 buildDayReportPrintHtml(calcDailyReport, {
-                                  dayScore: (dayPlan as any)?.healthScore?.score ?? null,
-                                  dayStatus: (dayPlan as any)?.healthScore?.status ?? null,
-                                  coverage: (Array.isArray((dayPlan as any)?.microSummary?.coverage)
-                                    ? (dayPlan as any).microSummary.coverage
+                                  dayScore: _reportDay?.healthScore?.score ?? null,
+                                  dayStatus: _reportDay?.healthScore?.status ?? null,
+                                  coverage: (Array.isArray(_reportDay?.microSummary?.coverage)
+                                    ? _reportDay.microSummary.coverage
                                     : []
                                   ).map((c: any) => ({ nutrient: c.nutrient, pct: c.pct, status: c.status })),
                                 }),

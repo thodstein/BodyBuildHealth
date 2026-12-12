@@ -11,8 +11,20 @@
  * сохранена исходная сигнатура (аргумент обязателен) — ею пользуются десятки
  * мест в планировщике, ломать их нельзя.
  */
-import { localIsoDate as localIsoDateCanon } from '../../../../core/local-date';
+import {
+  localIsoDate as localIsoDateCanon,
+  parseLocalIsoDate as parseLocalIsoDateCanon,
+  shiftIsoDate as shiftIsoDateCanon,
+} from '../../../../core/local-date';
 
 export function localIsoDate(d: Date): string {
   return localIsoDateCanon(d);
+}
+
+export function parseLocalIsoDate(iso: string): Date | null {
+  return parseLocalIsoDateCanon(iso);
+}
+
+export function stepLocalIsoDate(baseIso: string, offsetDays: number): string {
+  return shiftIsoDateCanon(baseIso, offsetDays);
 }

@@ -6,6 +6,8 @@
  * вызывает её и добавляет breakdown-заметки в цели дня.
  */
 
+import { reconcileDayTargets } from './planner-target-reconciler';
+
 export interface BBNutritionNote {
   kcal?: number;
   trainDays?: number[];
@@ -65,19 +67,25 @@ export function applyBBNutritionToTargets(input: BBNutritionTargetsInput): BBNut
   }
   const atwater = Math.round(input.protein * 4 + carbs * 4 + fats * 9);
   const bbKcal = (note && note.kcal != null && Number.isFinite(note.kcal) && (note.kcal as number) > 0) ? Math.round(note.kcal as number) : null;
-  // Фикс «ручной ввод КБЖУ попадает не в ту карточку» (2026-10-18): в locked (ручном)
-  // режиме калораж пользователя НЕ пересчитывается через Atwater от макросов —
-  // возвращается как введён. Раньше locked защищал только БЖУ, а kcal молча
-  // заменялся суммой макросов: карточки и движок получали значение, отличное
-  // от ручного ввода (докстринг при этом обещал «НЕ подменяет калораж»).
   const manualKcal = (input.kcal != null && Number.isFinite(input.kcal) && input.kcal > 0) ? Math.round(input.kcal) : null;
-  const kcal = (!input.locked && bbKcal && Math.abs(bbKcal - atwater) / Math.max(1, atwater) <= 0.15)
-    ? bbKcal
-    : (input.locked && manualKcal) ? manualKcal : atwater;
+  let protein = input.protein;
+  let kcal: number;
+  if (input.locked) {
+    kcal = manualKcal ?? atwater;
+  } else if (bbKcal && Math.abs(bbKcal - atwater) / Math.max(1, atwater) <= 0.15) {
+    // Выравниваем макросы под bbKcal (<=0.5% по Atwater), если расхождение в пределах ±15% sanity-коридора
+    const rec = reconcileDayTargets({ kcal: bbKcal, p: protein, f: fats, c: carbs, priority: 'kcal', minFatG: 30, minCarbG: 20 });
+    kcal = rec.kcal;
+    protein = rec.p;
+    fats = rec.f;
+    carbs = rec.c;
+  } else {
+    kcal = atwater;
+  }
   if (bbKcal) {
     breakdown.push(input.locked
       ? `🎯 Целевой калораж ББ-плана: ${bbKcal} ккал — справочно (ручной режим КБЖУ, цели не подменяются); объём ~${note?.weeklySets ?? '—'} сетов/нед.`
-      : `🎯 Целевой калораж ББ-плана: ${bbKcal} ккал (применён${kcal === bbKcal ? '' : ' с учётом макросов'}); объём ~${note?.weeklySets ?? '—'} сетов/нед.`);
+      : `🎯 Целевой калораж ББ-плана: ${bbKcal} ккал (применён с Atwater-выравниванием БЖУ → ${kcal} ккал); объём ~${note?.weeklySets ?? '—'} сетов/нед.`);
   }
-  return { protein: input.protein, fats, carbs, kcal, isTrainToday, breakdown };
+  return { protein, fats, carbs, kcal, isTrainToday, breakdown };
 }
