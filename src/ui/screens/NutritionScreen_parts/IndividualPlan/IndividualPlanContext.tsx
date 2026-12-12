@@ -188,6 +188,7 @@ import {
   type BBContestPrepConfig,
   type BBContestPrepPlan,
 } from '../../../../engines/bb/bb-contest-prep.engine';
+import { reconcileDayTargets } from './planner-target-reconciler';
 import {
   saveContestPrepEverywhere,
   clearContestPrepEverywhere,
@@ -1691,6 +1692,7 @@ export const IndividualPlanProvider: React.FC<{
     trainType,
     trainIntensity,
     surplusPct,
+    lifeStage,
   ]);
 
   // FIX: manual KBJU + kbjuMode теперь инициализируются из localStorage и персистятся.
@@ -1794,6 +1796,7 @@ export const IndividualPlanProvider: React.FC<{
     householdActivity,
     trainType,
     trainIntensity,
+    lifeStage,
   ]);
 
   // Эпик 3: белок-пресет (г/кг) — единственный «уровень белка»; legacy nutrLevel
@@ -1883,8 +1886,21 @@ export const IndividualPlanProvider: React.FC<{
     plannerMode !== 'pro'
       ? 0
       : weight *
-        (((injections || []).some((i: any) => i?.type === 'ААС') ? 0.3 : 0) +
-          ((injections || []).some((i: any) => i?.type === 'семаглутид' || i?.type === 'тирзепатид') ? 0.2 : 0));
+        (((injections || []).some((i: any) =>
+          /аас|aas|тестостер|тренбол|нандролон|болденон|примоболан|мастерон|оксандролон|станозолол|турик/i.test(
+            String(i?.type || ''),
+          ),
+        )
+          ? 0.3
+          : 0) +
+          ((injections || []).some((i: any) =>
+            /семаглутид|тирзепатид|ретатрутид|glp/i.test(String(i?.type || '')),
+          )
+            ? 0.2
+            : 0));
+  const _hasGLPFatCap =
+    plannerMode === 'pro' &&
+    (injections || []).some((i: any) => /семаглутид|тирзепатид|ретатрутид|glp/i.test(String(i?.type || '')));
   // P1-тренировки: объём недели берём из ФАКТИЧЕСКОГО расписания (weeklyTrainingCount
   // учитывает eod/pattern/дни недели), а не из `trainingDays.filter(Boolean).length`
   // (это массив 7 флагов, игнорирующий тип расписания). При выключенной привязке
@@ -1932,6 +1948,8 @@ export const IndividualPlanProvider: React.FC<{
         // с потолком г/кг. 0 = без потолка (контракт computeDieteticCarbTarget).
         carbCapGPerKg: carbCapOverride ? 0 : undefined,
         pharmaProteinBoostG: _pharmaProteinBoostG,
+        lifeStage: sex === 'female' ? lifeStage : 'none',
+        glpFatCap: _hasGLPFatCap,
       }),
     [
       weight,
@@ -1951,6 +1969,9 @@ export const IndividualPlanProvider: React.FC<{
       plannerMode,
       _insulinUnits,
       _pharmaProteinBoostG,
+      _hasGLPFatCap,
+      lifeStage,
+      sex,
       planType,
       carbCapOverride,
     ],
@@ -6551,7 +6572,9 @@ export const IndividualPlanProvider: React.FC<{
             const dayBaseGoalKcal = _dayBb ? Math.max(1200, _dayBb.kcal || baseGoalKcal) : baseGoalKcal;
             const dayBaseGoalP = _dayBb ? Math.max(80, _dayBb.protein || baseGoalP) : baseGoalP;
             const dayBaseGoalF = _dayBb ? Math.max(30, _dayBb.fats || baseGoalF) : baseGoalF;
-            const dayBaseGoalC = _dayBb ? Math.max(50, _dayBb.carbs || baseGoalC) : baseGoalC;
+            const dayBaseGoalC = _dayBb
+              ? Math.max(planType === 'keto' ? 0 : 50, _dayBb.carbs || baseGoalC)
+              : baseGoalC;
             const isTrain = isTrainDay(offset);
             // FIX (аудит PLN-25, ревью): периодизация — Pro-настройка; в simple/minimal
             // скрытая карточка не должна менять день.
@@ -6780,6 +6803,7 @@ export const IndividualPlanProvider: React.FC<{
             // граммы, потолок в нём уже отключён через carbCapGPerKg = 0) — исключения.
             const _waveC = applyCarbWave(dayBaseGoalC, dayCarbMod, weight, {
               allowSupercompensation: isRefeedDay || _manualRun,
+              minCarbG: planType === 'keto' ? 0 : undefined,
             });
             if (_waveC.waveClipped) {
               _specialNotes.push(
@@ -6839,6 +6863,26 @@ export const IndividualPlanProvider: React.FC<{
                 '🏁 Годовой план: эта неделя — contest prep, но prep-план не собран. Соберите «🏁 Contest prep» в ББ-авто (или включите «🎭 Пик-неделю» у блока в Годовом плане) — иначе цели подготовки не применяются.';
             }
             const _applyPrepTargets = !!(_peakTargets && (_peakTargets.phase || _inPrepWindow));
+            const _rawDayKcal = Math.round(
+              Math.max(1200, dayBaseGoalKcal * dayKcalMod) + (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
+            );
+            const _rawDayP = Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0));
+            const _rawDayF = Math.round(
+              Math.max(30, dayBaseGoalF * (isRefeedDay ? 0.5 : 1)) + (_diaryActive ? diaryComp.delta.f : 0),
+            );
+            const _rawDayC = Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0));
+            const _dayGoalRec =
+              !_applyPrepTargets && !_manualRun
+                ? reconcileDayTargets({
+                    kcal: _rawDayKcal,
+                    p: _rawDayP,
+                    f: _rawDayF,
+                    c: _rawDayC,
+                    priority: isRefeedDay ? 'macros' : 'kcal',
+                    dietStyle: planType,
+                    minCarbG: planType === 'keto' ? 0 : undefined,
+                  })
+                : null;
             const input: MealPlanInput = {
               weightKg: weight,
               lbmKg,
@@ -6847,22 +6891,10 @@ export const IndividualPlanProvider: React.FC<{
               // D-22: nutrMult already folded into effective* above — do NOT multiply again.
               // D-22: nutrMult folded into effective* above. Адаптация по дневнику: компенсация
               // вчерашнего отклонения применяется только к «сегодня» (offset === dayIdx).
-              goalKcal: _applyPrepTargets
-                ? _peakTargets.kcal
-                : Math.round(
-                    Math.max(1200, dayBaseGoalKcal * dayKcalMod) + (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
-                  ),
-              goalProteinG: _applyPrepTargets
-                ? _peakTargets.proteinG
-                : Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0)),
-              goalFatG: _applyPrepTargets
-                ? _peakTargets.fatG
-                : Math.round(
-                    Math.max(30, dayBaseGoalF * (isRefeedDay ? 0.5 : 1)) + (_diaryActive ? diaryComp.delta.f : 0),
-                  ),
-              goalCarbsG: _applyPrepTargets
-                ? _peakTargets.carbsG
-                : Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0)),
+              goalKcal: _applyPrepTargets ? _peakTargets.kcal : (_dayGoalRec ? _dayGoalRec.kcal : _rawDayKcal),
+              goalProteinG: _applyPrepTargets ? _peakTargets.proteinG : (_dayGoalRec ? _dayGoalRec.p : _rawDayP),
+              goalFatG: _applyPrepTargets ? _peakTargets.fatG : (_dayGoalRec ? _dayGoalRec.f : _rawDayF),
+              goalCarbsG: _applyPrepTargets ? _peakTargets.carbsG : (_dayGoalRec ? _dayGoalRec.c : _rawDayC),
               manualTargetsLocked: _manualRun,
               // QG52: справедливость приёмов в рецептурном контуре применяется ПОСЛЕ посадки
               // блюд (§8.51) — движку сообщаем, что день дальше пересоберётся из рецептов.

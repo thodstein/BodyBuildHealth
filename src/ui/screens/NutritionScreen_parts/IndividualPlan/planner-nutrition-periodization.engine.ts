@@ -30,6 +30,7 @@ import {
   PREP_SODIUM_BASE_MG,
   type BBContestPrepPlan,
 } from '../../../../engines/bb/bb-contest-prep.engine';
+import { reconcileDayTargets } from './planner-target-reconciler';
 import { shiftIsoDate, parseLocalIsoDate } from '../../../../core/local-date';
 
 // ─── Типы ────────────────────────────────────────────────────────────────────
@@ -391,10 +392,17 @@ function buildDay(
   // General-режим: цель + карб-периодизация (без контест-препа).
   // Дневниковая компенсация (§4.2) добавляется к цели дня — как в генераторе
   // (`goalKcal = max(1200, base × mod) + diaryComp.delta.kcal × dampK`).
-  const kcal = genBase.kcal + _dayKcalDelta;
-  const proteinG = genBase.proteinG;
-  const fatG = genBase.fatG;
-  const carbsG = genBase.carbsG;
+  const _recGen = reconcileDayTargets({
+    kcal: genBase.kcal + _dayKcalDelta,
+    p: genBase.proteinG,
+    f: genBase.fatG,
+    c: genBase.carbsG,
+    priority: 'kcal',
+  });
+  const kcal = _recGen.kcal;
+  const proteinG = _recGen.p;
+  const fatG = _recGen.f;
+  const carbsG = _recGen.c;
   const label = PERIODIZATION_GOAL_RU[input.goal] || 'Рацион';
   const fiberMaxG = Math.min(70, Math.max(25, round(kcal * 0.014)));
   return {

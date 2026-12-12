@@ -23,7 +23,8 @@
 
 import { calcNutrition } from '../../../../engines/nutrition.engine';
 import { calcNutritionV2 } from '../../../../engines/nutrition-v2.engine';
-import { computePalFull } from '../../../../core/metabolic-constants';
+import { computePalFull, pregnancyTDEEAdd } from '../../../../core/metabolic-constants';
+import { reconcileDayTargets } from './planner-target-reconciler';
 
 export interface PlannerTargetInput {
   weightKg: number;
@@ -53,6 +54,9 @@ export interface PlannerTargetInput {
   kbjuMode?: string;
   /** Жизненный этап (аудит PLN-01): беременность/лактация меняют цели, а не только ноту. */
   lifeStage?: string;
+  isEnhanced?: boolean;
+  trimester?: 1 | 2 | 3;
+  lactatingType?: 'exclusive' | 'mixed' | null;
 }
 
 export interface PlannerTargets {
@@ -161,13 +165,14 @@ export function applyCarbWave(
   baseCarbsG: number,
   waveMod: number,
   weightKg: number,
-  opts?: { allowSupercompensation?: boolean },
+  opts?: { allowSupercompensation?: boolean; minCarbG?: number },
 ): { carbsG: number; waveClipped: boolean } {
   const w = Math.max(1, Number(weightKg) || 0);
   const mod = Number.isFinite(waveMod) && waveMod > 0 ? waveMod : 1;
-  const planned = Math.max(50, Math.round((Number(baseCarbsG) || 0) * mod));
+  const minC = Math.max(0, opts?.minCarbG ?? 50);
+  const planned = Math.max(minC, Math.round((Number(baseCarbsG) || 0) * mod));
   if (opts?.allowSupercompensation) return { carbsG: planned, waveClipped: false };
-  const ceil = Math.max(50, Math.round(w * CARB_WAVE_HARD_CAP_G_PER_KG));
+  const ceil = Math.max(minC, Math.round(w * CARB_WAVE_HARD_CAP_G_PER_KG));
   if (planned <= ceil) return { carbsG: planned, waveClipped: false };
   return { carbsG: ceil, waveClipped: true };
 }
@@ -334,6 +339,9 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
     manualGPerKg: _manualGPerKg,
     kbjuMode,
     lifeStage,
+    isEnhanced,
+    trimester,
+    lactatingType,
   } = input;
   const weight = Math.max(40, Math.min(300, Number(_weight) || 80));
   const wpw = Math.max(0, Number(_wpw) || 0);
@@ -401,6 +409,14 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
         bodyFatPercent: bodyFatPct,
         trainingDaysPerWeek: wpw,
         avgTrainingMinutes: awm,
+        isEnhanced: Boolean(
+          isEnhanced ||
+            injections.some((i) =>
+              /аас|aas|тестостер|тренбол|нандролон|болденон|примоболан|мастерон|оксандролон|станозолол|турик/i.test(
+                String(i.type || ''),
+              ),
+            ),
+        ),
       });
     } catch {
       return null;
@@ -470,12 +486,18 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
     String(t || '')
       .toLowerCase()
       .includes('инсулин') || String(t || '').toLowerCase() === 'insulin';
-  const hasAAS = injections.some((i) => i.type === 'ААС');
+  const hasAAS = injections.some((i) =>
+    /аас|aas|тестостер|тренбол|нандролон|болденон|примоболан|мастерон|оксандролон|станозолол|турик/i.test(
+      String(i.type || ''),
+    ),
+  );
   const hasShortInsulin = injections.some(
     (i) => isInsulin(i.type) && !!i.esterType && i.esterType !== 'long' && i.esterType !== 'none',
   );
   const hasInsulin = injections.some((i) => isInsulin(i.type));
-  const hasGLP = injections.some((i) => i.type === 'семаглутид' || i.type === 'тирзепатид');
+  const hasGLP = injections.some((i) =>
+    /семаглутид|тирзепатид|ретатрутид|glp/i.test(String(i.type || '')),
+  );
 
   if (hasAAS) {
     targets.protein = Math.round(targets.protein + weight * 0.3);
@@ -501,23 +523,48 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
     targets.kcal = targets.protein * 4 + targets.fats * 9 + targets.carbs * 4;
   }
 
-  // 8. Weight adapt
+  // 8. Weight adapt (пропорционально по ккал/жирам/углям; белок не режем в дефиците)
+  const _glpMaxF = hasGLP ? Math.round(weight * 0.4) : hasInsulin ? Math.round(weight * 0.5) : undefined;
+  const _safeMinF = _glpMaxF !== undefined ? Math.min(Math.round(weight * 0.4), _glpMaxF) : Math.round(weight * 0.5);
   if (weightAdj !== 1.0) {
+    const scaleRem = weightAdj < 1 ? Math.max(0.5, weightAdj) : weightAdj;
     targets.kcal = Math.round(targets.kcal * weightAdj);
-    targets.protein = Math.round(targets.protein * weightAdj);
-    targets.fats = Math.round(targets.fats * weightAdj);
-    targets.carbs = Math.round(targets.carbs * weightAdj);
+    targets.fats = Math.max(_safeMinF, Math.round(targets.fats * scaleRem));
+    if (_glpMaxF !== undefined) targets.fats = Math.min(_glpMaxF, targets.fats);
+    const recW = reconcileDayTargets({
+      kcal: targets.kcal,
+      p: targets.protein,
+      f: targets.fats,
+      c: Math.max(0, Math.round((targets.kcal - targets.protein * 4 - targets.fats * 9) / 4)),
+      priority: 'kcal',
+      minFatG: _safeMinF,
+      maxFatG: _glpMaxF,
+    });
+    targets.kcal = recW.kcal;
+    targets.fats = recW.f;
+    targets.carbs = recW.c;
   }
 
   // 9. Metabolic adaptation
   // P2-фикс: адаптация метаболизма применяется к дефицит-целям/поддержанию, но не к набору
-  // (на массе снижение калорий противоречит цели).
+  // (на массе снижение калорий противоречит цели). Белок в дефиците не урезаем.
   if (metabolicAdaptEnabled && metabolicAdaptPct > 0 && engineGoal !== 'bulk') {
     const adaptFactor = 1 - metabolicAdaptPct / 100;
     targets.kcal = Math.round(targets.kcal * adaptFactor);
-    targets.protein = Math.round(targets.protein * adaptFactor);
-    targets.fats = Math.round(targets.fats * adaptFactor);
-    targets.carbs = Math.round(targets.carbs * adaptFactor);
+    targets.fats = Math.max(_safeMinF, Math.round(targets.fats * adaptFactor));
+    if (_glpMaxF !== undefined) targets.fats = Math.min(_glpMaxF, targets.fats);
+    const recM = reconcileDayTargets({
+      kcal: targets.kcal,
+      p: targets.protein,
+      f: targets.fats,
+      c: Math.max(0, Math.round((targets.kcal - targets.protein * 4 - targets.fats * 9) / 4)),
+      priority: 'kcal',
+      minFatG: _safeMinF,
+      maxFatG: _glpMaxF,
+    });
+    targets.kcal = recM.kcal;
+    targets.fats = recM.f;
+    targets.carbs = recM.c;
   }
   // Safety: never negative macros
   targets.protein = Math.max(0, targets.protein);
@@ -559,16 +606,35 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
   if (sex === 'female' && (lifeStage === 'pregnancy' || lifeStage === 'lactation')) {
     const _isPregnant = lifeStage === 'pregnancy';
     const _baseKcal = targets.tdee > 0 ? targets.tdee : targets.kcal;
-    targets.kcal = Math.round(_baseKcal + (_isPregnant ? 340 : 500));
+    const _add = pregnancyTDEEAdd({
+      trimester: _isPregnant ? trimester || 2 : undefined,
+      lactating: !_isPregnant ? lactatingType || 'exclusive' : null,
+    });
+    targets.kcal = Math.round(_baseKcal + _add);
     targets.protein = Math.max(targets.protein, Math.round(weight * (_isPregnant ? 1.1 : 1.3)));
     targets.fats = Math.max(targets.fats, Math.round(weight * 0.8));
     targets.carbs = Math.max(0, Math.round((targets.kcal - targets.protein * 4 - targets.fats * 9) / 4));
     warnings.push(
       _isPregnant
-        ? '🤰 Беременность: цели — поддержание +340 ккал (II триместр; III — +452) и белок ≥1.1 г/кг. Источник: IOM DRI 2002/2005; Kominiarek & Rajan 2016 (PMID 27745590). Дефицит/сушка недоступны.'
-        : '🤱 Лактация: цели — поддержание +500 ккал и белок ≥1.3 г/кг. Источник: Kominiarek & Rajan 2016 (PMID 27745590). Дефицит/сушка недоступны.',
+        ? `🤰 Беременность: цели — поддержание +${_add} ккал (триместр ${trimester || 2}) и белок ≥1.1 г/кг. Источник: IOM DRI 2002/2005; Kominiarek & Rajan 2016 (PMID 27745590). Дефицит/сушка недоступны.`
+        : `🤱 Лактация: цели — поддержание +${_add} ккал и белок ≥1.3 г/кг. Источник: Kominiarek & Rajan 2016 (PMID 27745590). Дефицит/сушка недоступны.`,
     );
   }
+
+  // Финальная синхронизация Atwater (инвариант |kcal - (4P+9F+4C)|/kcal ≤ 0.5%)
+  const _recFinal = reconcileDayTargets({
+    kcal: targets.kcal,
+    p: targets.protein,
+    f: targets.fats,
+    c: targets.carbs,
+    priority: kbjuMode === 'manual' ? 'macros' : 'kcal',
+    minFatG: _safeMinF,
+    maxFatG: _glpMaxF,
+  });
+  targets.kcal = _recFinal.kcal;
+  targets.protein = _recFinal.p;
+  targets.fats = _recFinal.f;
+  targets.carbs = _recFinal.c;
 
   if (warnings.length > 0) targets.warnings = warnings;
 

@@ -42,7 +42,6 @@ export const DENSE_CARB_LADDER: DenseCarbStep[] = [
   { id: 'dried_apricots', kind: 'dried', maxG: 60 },
   { id: 'corn_flakes', kind: 'grain', maxG: 150 },
   { id: 'rice_white', kind: 'grain', maxG: 150 },
-  { id: 'bread_white', kind: 'bake', maxG: 165 },
   { id: 'cream_of_rice', kind: 'grain', maxG: 150 },
 ];
 
@@ -193,7 +192,6 @@ export const HV_CARB_CARRIERS: HvCarbCarrier[] = [
   // Жидкие (intra/post/peri)
   { id: 'orange_juice', carbPer100: 10, portionCap: 400, gi: 50, liquid: true },
   { id: 'dextrose', carbPer100: 95, portionCap: 60, gi: 100, liquid: true },
-  { id: 'isoton', carbPer100: 6, portionCap: 500, gi: 40, liquid: true },
   { id: 'drink_isotonic', carbPer100: 6, portionCap: 500, gi: 40, liquid: true },
   // Сахаристые (быстрые)
   { id: 'honey', carbPer100: 80, portionCap: 60, gi: 50 },
@@ -271,7 +269,7 @@ export function selectHvCarbCarriers(
     if (/bread/.test(id)) return 'bread';
     if (/dates|raisins|dried_apricots|dried_banana/.test(id)) return 'dried_fruit';
     if (/honey|jam|marmalade|zefir|pastila/.test(id)) return 'sweets';
-    if (/juice|dextrose|isoton/.test(id)) return 'liquid';
+    if (/juice|dextrose|drink_isotonic/.test(id)) return 'liquid';
     if (/flakes|cookies|pryaniki|sushki/.test(id)) return 'bake';
     return 'other';
   };
@@ -443,14 +441,14 @@ export const COMPACT_FIBER_SOURCES: CompactFiberSource[] = [
   { id: 'cauliflower', fiberPer100: 2.0, kcalPer100: 25, fiberDensity: 8.0 },
   { id: 'spinach', fiberPer100: 2.2, kcalPer100: 23, fiberDensity: 9.6 },
   { id: 'cabbage', fiberPer100: 2.5, kcalPer100: 25, fiberDensity: 10.0 },
-  { id: 'bell_pepper', fiberPer100: 1.7, kcalPer100: 25, fiberDensity: 6.8 },
+  { id: 'pepper', fiberPer100: 1.7, kcalPer100: 25, fiberDensity: 6.8 },
   { id: 'cucumber', fiberPer100: 0.8, kcalPer100: 15, fiberDensity: 5.3 },
   { id: 'tomato', fiberPer100: 1.2, kcalPer100: 18, fiberDensity: 6.7 },
   { id: 'zucchini', fiberPer100: 1.0, kcalPer100: 17, fiberDensity: 5.9 },
   { id: 'eggplant', fiberPer100: 3.0, kcalPer100: 25, fiberDensity: 12.0 },
-  { id: 'raspberries', fiberPer100: 6.5, kcalPer100: 52, fiberDensity: 12.5 },
-  { id: 'blackberries', fiberPer100: 5.3, kcalPer100: 43, fiberDensity: 12.3 },
-  { id: 'strawberries', fiberPer100: 2.0, kcalPer100: 32, fiberDensity: 6.3 },
+  { id: 'raspberry', fiberPer100: 6.5, kcalPer100: 52, fiberDensity: 12.5 },
+  { id: 'fruit_blackberry', fiberPer100: 5.3, kcalPer100: 43, fiberDensity: 12.3 },
+  { id: 'strawberry', fiberPer100: 2.0, kcalPer100: 32, fiberDensity: 6.3 },
   { id: 'flaxseed', fiberPer100: 27.0, kcalPer100: 530, fiberDensity: 5.1 },
   { id: 'chia_seeds', fiberPer100: 34.0, kcalPer100: 490, fiberDensity: 6.9 },
   { id: 'psyllium_husk', fiberPer100: 71.0, kcalPer100: 20, fiberDensity: 355.0 },

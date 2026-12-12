@@ -19858,11 +19858,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       const _naNow = _naSnapshot();
       const _niNa = notes.findIndex((n) => typeof n === 'string' && n.startsWith('🧂 Натрий низкий'));
       if (_saltFd && !_hasSalt && _naNow < _naTarget * 0.7) {
-        // 1 г соли ≈ 390 мг Na. Делим на два основных приёма (обед/ужин), иначе
-        // «соль только в обед» — это уже не вкус блюда, а досол.
-        const _gapMg = _naTarget - _naNow;
+        // 1 г соли ≈ 390 мг Na. Целимся в ~90% _naTarget и контролируем потолок ≤115%,
+        // чтобы поздние правки молочкой/рыбой не выводили день за 125% RDA по натрию.
+        const _gapMg = Math.max(0, _naTarget * 0.9 - _naNow);
         // Граммы соли — ЦЕЛЫЕ: инвариант «нет дробных граммовок» (planner-portion-grid).
-        const _totalSaltG = Math.min(5, Math.max(2, Math.round(_gapMg / 390)));
+        let _totalSaltG = Math.min(5, Math.max(1, Math.round(_gapMg / 390)));
+        while (_totalSaltG > 0 && _naNow + _totalSaltG * 390 > _naTarget * 1.15) {
+          _totalSaltG--;
+        }
         const _saltHosts = (meals as any[]).filter((m) => ['lunch', 'dinner'].includes(String(m.type)));
         const _hosts =
           _saltHosts.length >= 2

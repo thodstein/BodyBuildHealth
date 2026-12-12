@@ -49,6 +49,8 @@ export interface MicroCoverageResult {
   surpluses: string[];
   /** ID продуктов-источников для самого дефицитного нутриента (для prefer-логики следующего дня). */
   topDeficitNutrient: string | null;
+  /** Доля нутриентов RDA, по которым в рационе есть данные в базе (0..1). */
+  knownRatio?: number;
 }
 
 // Канонические RDA (мужчина 19-50, бодибилдер). Размерность — единицы micros в FOOD_DB.
@@ -71,6 +73,13 @@ export const RDA_BASE: Record<string, { male: number; female: number; unit: stri
   Omega3: { male: 1600, female: 1100, unit: 'мг', label: 'Омега-3' },
 };
 
+/** Дополнительные нутриенты (включаются при наличии в рационе или `opts.includeExtended`). */
+export const EXTENDED_RDA_BASE: Record<string, { male: number; female: number; unit: string; label: string }> = {
+  Cu: { male: 0.9, female: 0.9, unit: 'мг', label: 'Медь' },
+  Iodine: { male: 150, female: 150, unit: 'мкг', label: 'Йод' },
+  Choline: { male: 550, female: 425, unit: 'мг', label: 'Холин' },
+};
+
 // Пороги покрытия: <70% = deficit (warning), 70-90% = low, 90-150% = ok, >upperLimit = high.
 const DEFICIT_PCT = 70;
 const LOW_PCT = 90;
@@ -83,6 +92,9 @@ const UPPER_LIMIT: Record<string, number> = {
   VitA: 3000, // мкг — гипервитаминоз
   VitD: 100, // мкг
   Zn: 40, // мг
+  Cu: 10, // мг — IOM UL
+  Iodine: 1100, // мкг — IOM UL
+  Choline: 3500, // мг — IOM UL
   VitC: 2000, // мг — IOM UL
   Ca: 2500, // мг — IOM UL
   Mg: 350, // мг из добавок (IOM UL)
@@ -90,15 +102,47 @@ const UPPER_LIMIT: Record<string, number> = {
 };
 
 /**
- * Таргеты с поправкой на фазу курса/тренировочный день.
+ * Таргеты с поправкой на фазу курса/тренировочный день, возраст и жизненный этап.
  * - course/AAS: Fe снижен (гематокрит), Mg/Zn повышены (андрогенная нагрузка).
  * - cutting: Na нижний порог снижен (потовые потери), K важнее.
  * - тренировочный день: Na таргет выше (потовые потери).
  */
-export function getMicroTargets(sex: Sex, weightKg: number, phase: CyclePhase, isTrainingDay: boolean): MicroTarget[] {
+export function getMicroTargets(
+  sex: Sex,
+  weightKg: number,
+  phase: CyclePhase,
+  isTrainingDay: boolean,
+  opts?: { lifeStage?: string; age?: number; includeExtended?: boolean },
+): MicroTarget[] {
   const s = sex || 'male';
-  return Object.entries(RDA_BASE).map(([nutrient, v]) => {
+  const stage = opts?.lifeStage || 'none';
+  const age = Number(opts?.age) || 30;
+  const entries = opts?.includeExtended
+    ? { ...RDA_BASE, ...EXTENDED_RDA_BASE }
+    : RDA_BASE;
+  return Object.entries(entries).map(([nutrient, v]) => {
     let target = s === 'male' ? v.male : v.female;
+    if (s === 'female') {
+      if (stage === 'pregnancy') {
+        if (nutrient === 'Fe') target = 27;
+        else if (nutrient === 'VitB9') target = 600;
+        else if (nutrient === 'Iodine') target = 220;
+        else if (nutrient === 'Choline') target = 450;
+      } else if (stage === 'lactation') {
+        if (nutrient === 'Fe') target = 9;
+        else if (nutrient === 'VitB9') target = 500;
+        else if (nutrient === 'Iodine') target = 290;
+        else if (nutrient === 'Choline') target = 550;
+        else if (nutrient === 'VitA') target = 1300;
+      } else if (stage === 'menopause' || age >= 51) {
+        if (nutrient === 'Fe') target = 8;
+        else if (nutrient === 'Ca') target = 1200;
+      }
+    } else if (age >= 71 && nutrient === 'Ca') {
+      target = 1200;
+    }
+    if (age >= 71 && nutrient === 'VitD') target = 20;
+
     // Поправки по фазе
     if (nutrient === 'Fe' && (phase === 'course' || phase === 'recovery')) {
       target = s === 'male' ? 6 : 12; // ниже на AAS (гематокрит)
@@ -120,7 +164,8 @@ export function getMicroTargets(sex: Sex, weightKg: number, phase: CyclePhase, i
     if (nutrient === 'Omega3' && (phase === 'course' || phase === 'pct')) {
       target = Math.round(target * 1.3);
     }
-    return { nutrient, target: Math.round(target), unit: v.unit };
+    const roundedTarget = target < 10 ? Math.round(target * 10) / 10 : Math.round(target);
+    return { nutrient, target: roundedTarget, unit: v.unit };
   });
 }
 
@@ -178,7 +223,7 @@ export function sumMicrosForReport(items: FoodLike[], foodDb: FoodDbLike[]): Rec
 }
 
 const NUTRIENT_LABEL: Record<string, string> = Object.fromEntries(
-  Object.entries(RDA_BASE).map(([k, v]) => [k, v.label]),
+  Object.entries({ ...RDA_BASE, ...EXTENDED_RDA_BASE }).map(([k, v]) => [k, v.label]),
 );
 
 /**
@@ -192,21 +237,30 @@ export function analyzeMicroCoverage(
   isTrainingDay: boolean,
   calciumTargetOverride?: number,
   sodiumTargetOverride?: number,
+  opts?: { lifeStage?: string; age?: number; includeExtended?: boolean },
 ): MicroCoverageResult {
-  const targets = getMicroTargets(sex, weightKg, phase, isTrainingDay);
+  const allTargets = getMicroTargets(sex, weightKg, phase, isTrainingDay, {
+    ...opts,
+    includeExtended: true,
+  });
+  const targets = allTargets.filter(
+    (t) =>
+      !(t.nutrient in EXTENDED_RDA_BASE) ||
+      Boolean(opts?.includeExtended) ||
+      Object.prototype.hasOwnProperty.call(microTotals, t.nutrient),
+  );
   const coverage: MicroCoverageEntry[] = [];
   const deficits: string[] = [];
   const surpluses: string[] = [];
+  let knownCount = 0;
 
   for (const t of targets) {
     if (t.nutrient === 'Ca' && calciumTargetOverride !== undefined) t.target = calciumTargetOverride;
     if (t.nutrient === 'Na' && sodiumTargetOverride !== undefined) t.target = sodiumTargetOverride;
-    // FIX button-audit: «нет данных» ≠ ноль. `sumMicros` кладёт ключ только если у продукта
-    // значение есть; отсутствие ключа значит «в базе нет данных», и объявлять по нему
-    // дефицит — ложный медицинский вывод (Fe 56 % в одной карточке и 125 % в другой).
     const known = Object.prototype.hasOwnProperty.call(microTotals, t.nutrient);
+    if (known) knownCount++;
     const actual = known ? microTotals[t.nutrient] || 0 : 0;
-    const pct = known ? Math.round((actual / Math.max(1, t.target)) * 100) : 0;
+    const pct = known ? Math.round((actual / Math.max(0.1, t.target)) * 100) : 0;
     const upper = UPPER_LIMIT[t.nutrient];
     let status: MicroCoverageEntry['status'] = 'ok';
     // §3F-честность: Mg-«предел» 350 мг — UL IOM для ДОБАВОК, не для еды; на еде он
@@ -216,9 +270,10 @@ export function analyzeMicroCoverage(
     else if (pct < DEFICIT_PCT) status = 'deficit';
     else if (pct < LOW_PCT) status = 'low';
     else if (upper !== undefined && !_supplementOnlyUL && actual > upper) status = 'high';
+    const fmtActual = t.target < 10 ? Math.round(actual * 10) / 10 : Math.round(actual);
     coverage.push({
       nutrient: t.nutrient,
-      actual: Math.round(actual),
+      actual: fmtActual,
       target: t.target,
       pct,
       unit: t.unit,
@@ -228,12 +283,12 @@ export function analyzeMicroCoverage(
 
     const label = NUTRIENT_LABEL[t.nutrient] || t.nutrient;
     if (known && status === 'deficit') {
-      const gap = Math.round(t.target - actual);
+      const gap = t.target < 10 ? Math.round((t.target - actual) * 10) / 10 : Math.round(t.target - actual);
       deficits.push(
-        `⚠ ${label}: ${Math.round(actual)}${t.unit} / ${t.target}${t.unit} (${pct}%) — дефицит −${gap}${t.unit}`,
+        `⚠ ${label}: ${fmtActual}${t.unit} / ${t.target}${t.unit} (${pct}%) — дефицит −${gap}${t.unit}`,
       );
     } else if (known && status === 'high') {
-      surpluses.push(`⚠ ${label}: ${Math.round(actual)}${t.unit} > верхнего предела ${upper}${t.unit} — избыток`);
+      surpluses.push(`⚠ ${label}: ${fmtActual}${t.unit} > верхнего предела ${upper}${t.unit} — избыток`);
     }
   }
 
@@ -247,7 +302,8 @@ export function analyzeMicroCoverage(
     }
   }
 
-  return { totals: microTotals, coverage, deficits, surpluses, topDeficitNutrient };
+  const knownRatio = Math.round((knownCount / Math.max(1, targets.length)) * 100) / 100;
+  return { totals: microTotals, coverage, deficits, surpluses, topDeficitNutrient, knownRatio };
 }
 
 // P2-fix: NUTRIENT_SOURCES удалён как мёртвый — prefer-пулы живут в planner-micro-pools
