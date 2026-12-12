@@ -1,4 +1,5 @@
 import { FOOD_DB_SUPPLEMENT } from './nutrition-database-supplement';
+import { canonicalFoodId } from './food-id-aliases';
 
 /**
  * ИНВАРИАНТ per100 — ЕДИНСТВЕННОЕ ПРАВИЛО КБЖУ
@@ -9456,10 +9457,11 @@ export const FOOD_DB: FoodItem[] = [
     micros: { Ca: 70, P: 60, VitA: 250, VitE: 1.5 },
   },
   {
-    id: 'cream_sour_10',
+    // Канонический id; старый cream_sour_10 — легаси-алиас (food-id-aliases.ts).
+    id: 'sour_cream_10',
     name: 'Сметана 10%',
     category: 'dairy',
-    kcal: 119,
+    kcal: 118,
     protein: 3,
     fat: 10,
     carbs: 3.5,
@@ -15913,7 +15915,7 @@ FOOD_DB.forEach((f, i) => {
 /** Быстрый аналог `FOOD_DB.find(f => f.id === id)` — без скана по массиву. */
 export function findFoodById(id?: string | null): FoodItem | undefined {
   if (!id) return undefined;
-  const i = FOOD_IDX_BY_ID.get(id);
+  const i = FOOD_IDX_BY_ID.get(canonicalFoodId(id));
   return i === undefined ? undefined : FOOD_DB[i];
 }
 
@@ -15926,7 +15928,7 @@ export function findFoodByName(name?: string | null): FoodItem | undefined {
 
 /** Ровно то же, что `FOOD_DB.find(f => f.id === id || f.name === name)`. */
 export function findFoodByIdOrName(id?: string | null, name?: string | null): FoodItem | undefined {
-  const a = id ? FOOD_IDX_BY_ID.get(id) : undefined;
+  const a = id ? FOOD_IDX_BY_ID.get(canonicalFoodId(id)) : undefined;
   const b = name ? FOOD_IDX_BY_NAME.get(name) : undefined;
   const i = a === undefined ? b : b === undefined ? a : Math.min(a, b);
   return i === undefined ? undefined : FOOD_DB[i];

@@ -12,6 +12,9 @@ import {
   SODIUM_RDA_MG,
 } from '../planner-meal-sodium';
 import { FOOD_DB } from '../../../../../core/nutrition-database';
+import { RECIPE_DB } from '../../../../../data/recipe-db';
+import { assembleRecipeDay } from '../planner-recipe-mode';
+import { isFleshProteinId } from '../food-availability';
 import { scoreRecipeForMeal } from '../recipe-engine';
 import { getMicroFromFood } from '../planner-micro-reader';
 import {
@@ -407,6 +410,39 @@ describe('режим «Мясо и рыба»: flesh-first в главных п�
     );
     expect(p.meals.length).toBeGreaterThan(0);
     expect((p.notes || []).filter((n: string) => n.includes('Мясо и рыба')).length).toBe(0);
+  });
+
+  it('рецептурный путь: доля flesh-белка считается по финальной тарелке и попадает в ноту', () => {
+    const inp = base({ randomSalt: 11, proteinSourceMode: 'meat_fish', proteinAnchors: ['salmon', 'beef_lean'] });
+    const src = buildDayPlan(inp);
+    const res = assembleRecipeDay({
+      meals: src.meals.map((m: any) => ({
+        ...m,
+        items: (m.items || []).map((i: any) => ({ ...i })),
+        totals: { ...m.totals },
+      })),
+      pool: RECIPE_DB as any,
+      targets: { kcal: inp.goalKcal, p: inp.goalProteinG, f: inp.goalFatG, c: inp.goalCarbsG },
+      excludedIds: new Set<string>(),
+      trainDay: false,
+      athleteWeightKg: inp.weightKg,
+      seed: 3,
+      goal: 'mass',
+      sex: 'male',
+      proteinSourceMode: 'meat_fish',
+      proteinAnchors: ['salmon', 'beef_lean'],
+    } as any);
+    const roles = new Set(['protein', 'slow_protein', 'fast_protein']);
+    const main = (res.meals as any[])
+      .filter((m: any) => m.type === 'lunch' || m.type === 'dinner')
+      .flatMap((m: any) => (m.items || []).filter((it: any) => roles.has(String(it.role || ''))));
+    const pTotal = main.reduce((s: number, it: any) => s + (it.p || 0), 0);
+    const pFlesh = main.filter((it: any) => isFleshProteinId(it.id)).reduce((s: number, it: any) => s + (it.p || 0), 0);
+    expect(pTotal).toBeGreaterThan(0);
+    const share = Math.round((pFlesh / pTotal) * 100);
+    const note = (res.notes as string[]).find((n) => n.includes('Мясо и рыба'));
+    expect(note, `notes: ${(res.notes as string[]).join(' | ')}`).toBeDefined();
+    expect(note).toContain(`${share}%`);
   });
 });
 

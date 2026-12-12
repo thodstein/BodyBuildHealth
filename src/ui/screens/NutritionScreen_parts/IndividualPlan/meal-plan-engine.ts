@@ -10986,9 +10986,12 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // главных приёмах. Здесь считаем фактическую долю белка из flesh-источников в
     // белковых позициях обеда/ужина и говорим пользователю, выполнен ли ориентир.
     if (input.proteinSourceMode === 'meat_fish' && !input.isVegetarian) {
+      // Все белковые роли: dairy — slow_protein, порошок — fast_protein. Раньше считались
+      // только role='protein', поэтому молочный обед мог показывать 100 % flesh.
+      const PROTEIN_ROLES = new Set(['protein', 'slow_protein', 'fast_protein']);
       const _mainProteinItems = meals
         .filter((m) => m.type === 'lunch' || m.type === 'dinner')
-        .flatMap((m) => m.items.filter((it) => it.role === 'protein'));
+        .flatMap((m) => m.items.filter((it) => PROTEIN_ROLES.has(String(it.role || ''))));
       const _pTotal = _mainProteinItems.reduce((s, it) => s + (it.p || 0), 0);
       const _pFlesh = _mainProteinItems.filter((it) => isFleshProteinId(it.id)).reduce((s, it) => s + (it.p || 0), 0);
       if (_pTotal > 0) {

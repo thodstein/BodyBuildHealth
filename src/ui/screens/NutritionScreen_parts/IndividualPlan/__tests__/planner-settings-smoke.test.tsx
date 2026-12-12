@@ -10,25 +10,38 @@ import React from 'react';
 import { IndividualPlan } from '../index';
 
 const TAPER_CFG = JSON.stringify({
-  sex: 'male', category: 'mens_physique', weightKg: 80, showDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
-  weeksOut: 2, trainingProtocol: 'bb', carbLoadStrategy: 'moderate',
-  waterStrategy: 'minimal', sodiumStrategy: 'constant',
+  sex: 'male',
+  category: 'mens_physique',
+  weightKg: 80,
+  showDate: new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10),
+  weeksOut: 2,
+  trainingProtocol: 'bb',
+  carbLoadStrategy: 'moderate',
+  waterStrategy: 'minimal',
+  sodiumStrategy: 'constant',
 });
 
 describe('D-28 settings smoke', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch {}
+    try {
+      localStorage.clear();
+    } catch {}
   });
 
   it('«Отключить тапер» виден при активном bbPeakConfig и сбрасывает конфиг', () => {
     try {
-      localStorage.setItem('he_profile_v2', JSON.stringify({
-        settings: { goals: { bbPeakConfig: TAPER_CFG, peakWeek: true } },
-      }));
+      localStorage.setItem(
+        'he_profile_v2',
+        JSON.stringify({
+          settings: { goals: { bbPeakConfig: TAPER_CFG, peakWeek: true } },
+        }),
+      );
     } catch {}
     const profile = { settings: { goals: { bbPeakConfig: TAPER_CFG, peakWeek: true } } } as any;
     render(<IndividualPlan profile={profile} course={[]} labs={[]} labAnalysis={null} />);
-    const offBtn = Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('Отключить тапер'));
+    const offBtn = Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('Отключить тапер'),
+    );
     expect(offBtn).toBeTruthy();
     if (offBtn) {
       fireEvent.click(offBtn);
@@ -44,11 +57,26 @@ describe('D-28 settings smoke', () => {
 
   it('тумблер «Загрузка под утреннюю тренировку» присутствует и переключается', () => {
     render(<IndividualPlan profile={null} course={[]} labs={[]} labAnalysis={null} />);
-    const toggle = Array.from(document.querySelectorAll('button')).find(b => (b.textContent || '').includes('Загрузка под утреннюю тренировку'));
+    const toggle = Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('Загрузка под утреннюю тренировку'),
+    );
     expect(toggle).toBeTruthy();
     if (toggle) {
       fireEvent.click(toggle);
       expect((toggle.textContent || '').includes('ВКЛ')).toBe(true);
     }
+  });
+
+  it('вегетарианская диета отключает режим «Мясо и рыба»', () => {
+    const profile = { settings: { nutrition: { tasteProfile: ['vegetarian'] } } } as any;
+    localStorage.setItem('he_profile_v2', JSON.stringify(profile));
+    localStorage.setItem('he_diet_preferences', JSON.stringify(['vegetarian']));
+    render(<IndividualPlan profile={profile} course={[]} labs={[]} labAnalysis={null} />);
+    const btn = Array.from(document.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('Мясо и рыба'),
+    ) as HTMLButtonElement | undefined;
+    expect(btn).toBeTruthy();
+    expect(btn?.disabled).toBe(true);
+    expect(document.body.textContent || '').toContain('режим «Мясо и рыба» недоступен');
   });
 });

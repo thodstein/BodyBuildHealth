@@ -416,6 +416,13 @@ export const IndividualPlanSettings: React.FC = () => {
     saveToProfile,
   } = usePlanCtx();
 
+  // Режим «Мясо и рыба» недоступен, когда диета исключает мясо/рыбу. Пескатарианская
+  // диета тоже отключает режим: его якоря включают говядину/курицу, а не только рыбу.
+  const vegetarianDiet =
+    (Array.isArray(dietPrefs) &&
+      (dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'))) ||
+    planType === 'vegetarian';
+
   // P1-11: валидация ввода перед генерацией (TMA-роль: не позволить абсурдные комбинации).
   // FIX B27 (аудит 2026-10): проверки вынесены в `planner-input-validation.ts`, чтобы
   // границы возраста/веса/роста были ОДНИМ источником правды для инпутов и валидации
@@ -4520,17 +4527,23 @@ export const IndividualPlanSettings: React.FC = () => {
           <div style={{ fontSize: 10, fontWeight: 800, color: '#fff', marginBottom: 6 }}>Источник белка</div>
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 6 }}>
             {PROTEIN_SOURCE_MODES.map((m) => {
-              const active = proteinSourceMode === m.id;
+              const disabled = m.id === 'meat_fish' && vegetarianDiet;
+              const active = (vegetarianDiet ? 'balanced' : proteinSourceMode) === m.id;
               return (
                 <button
                   key={m.id}
-                  onClick={() => setProteinSourceMode(m.id)}
+                  onClick={() => {
+                    if (!disabled) setProteinSourceMode(m.id);
+                  }}
+                  disabled={disabled}
                   aria-pressed={active}
+                  aria-disabled={disabled}
                   style={{
                     padding: '9px 6px',
                     borderRadius: 12,
-                    cursor: 'pointer',
+                    cursor: disabled ? 'not-allowed' : 'pointer',
                     textAlign: 'center',
+                    opacity: disabled ? 0.45 : 1,
                     background: active ? 'linear-gradient(135deg,#00e68a,#00c8a0)' : '#202023',
                     border: active ? '2px solid #00e68a' : '1px solid rgba(255,255,255,0.06)',
                     color: active ? '#000' : 'rgba(255,255,255,0.7)',
@@ -4555,7 +4568,13 @@ export const IndividualPlanSettings: React.FC = () => {
               );
             })}
           </div>
-          {proteinSourceMode === 'meat_fish' && (
+          {vegetarianDiet && (
+            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
+              Вегетарианская/пескатарианская диета: режим «Мясо и рыба» недоступен — белок собирается из разрешённых
+              источников.
+            </div>
+          )}
+          {proteinSourceMode === 'meat_fish' && !vegetarianDiet && (
             <>
               <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', marginBottom: 4 }}>
                 Якоря режима — с них начинается выбор белка в обед и ужин:

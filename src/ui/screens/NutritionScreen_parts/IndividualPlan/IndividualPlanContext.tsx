@@ -6854,8 +6854,10 @@ export const IndividualPlanProvider: React.FC<{
               })(),
               // Режим белка «мясо и рыба» (мягкий): обед/ужин предпочитают flesh-белок,
               // завтрак/перекусы остаются яйцами/творогом/сывороткой (MPS-типология).
-              proteinSourceMode: _isProMode ? proteinSourceMode : 'balanced',
-              proteinAnchors: _isProMode ? proteinAnchors : undefined,
+              // Кнопка видна во всех режимах планировщика (карточка «Источник белка»),
+              // поэтому режим не гейтится по Pro: иначе simple/minimal молча игнорировали выбор.
+              proteinSourceMode,
+              proteinAnchors,
               // P0-фикс: привязка к тренировке больше НЕ гейтится по plannerMode —
               // тумблер «Привязать к тренировкам» включён → пред-/пост-трен и тайминг
               // работают во ВСЕХ режимах (раньше в simple/minimal peri-окна молча

@@ -31,6 +31,7 @@ import {
   blockedIdsForNextMeal,
   foodAvailableWithQuota,
   isProteinPowderId,
+  isFleshProteinId,
   stapleFamilyOf,
   isPortableFood,
   isWorkWindowMeal,
@@ -5415,6 +5416,28 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       notes = [
         ...notes,
         `🥦 Вегетарианский день: убрано мясо/рыба из ${_removed} позиц. — граммы добраны разрешёнными источниками.`,
+      ];
+    }
+  }
+  // Режим «Мясо и рыба»: доля flesh-белка в главных приёмах — по ФИНАЛЬНОЙ тарелке,
+  // а не по промежуточному движку (посадка рецептов меняет состав). Роли включают
+  // slow/fast protein, иначе молочка не попадала в знаменатель.
+  if (args.proteinSourceMode === 'meat_fish' && !args.isVegetarian) {
+    const PROTEIN_ROLES = new Set(['protein', 'slow_protein', 'fast_protein']);
+    const mainProtein = (outMeals as any[])
+      .filter((m) => m.type === 'lunch' || m.type === 'dinner')
+      .flatMap((m) => (m.items || []).filter((it: any) => PROTEIN_ROLES.has(String(it.role || ''))));
+    const pTotal = mainProtein.reduce((s: number, it: any) => s + (it.p || 0), 0);
+    const pFlesh = mainProtein
+      .filter((it: any) => isFleshProteinId(it.id))
+      .reduce((s: number, it: any) => s + (it.p || 0), 0);
+    if (pTotal > 0) {
+      const share = Math.round((pFlesh / pTotal) * 100);
+      notes = [
+        ...notes,
+        share >= 60
+          ? `🥩 Режим «Мясо и рыба»: ${share}% белка главных приёмов — из мяса/рыбы (ориентир ≥60% выполнен).`
+          : `⚠ Режим «Мясо и рыба»: только ${share}% белка обед/ужин — из мяса/рыбы (ориентир ≥60%). Часть белка пришла из молочки/порошка — проверьте доступность flesh-продуктов и якоря режима.`,
       ];
     }
   }
