@@ -16,7 +16,7 @@ import { weightCutSafetyBanner } from '../../../engines/combat/combat-weight-cut
 import { coreVolumeCheck } from '../../../engines/combat/combat-core.engine';
 import { conditioningBudgetCost, conditioningNeedsAerobicMaintenance } from '../../../engines/combat/combat-conditioning.engine';
 import { combatLoadStatus, combatHrvReportEwma, vbtVelocityForPct } from '../../../engines/combat/combat-monitoring.engine';
-import { getNeckMeta, ufcNeckMatrixCategory } from '../../../engines/combat/combat-neck.engine';
+import { getNeckMeta, ufcNeckMatrixCategory, neckVolumeCheck, collinsNoteForLevel } from '../../../engines/combat/combat-neck.engine';
 import {
   cutRisk,
   disciplineProfile,
@@ -46,7 +46,7 @@ export const CbCampIntelCard: React.FC<{
     //    и ISSN-проверки «>15 г клетчатки при сгоне >4 кг» не доходили до экрана)
     const snap: any = plan?.inputSnapshot || {};
     const wc = snap?.weightCutProtocol || null;
-    const banner = weightCutSafetyBanner(wc ?? null, snap?.bodyweightKg, snap?.sex);
+    const banner = weightCutSafetyBanner(wc ?? null, snap?.bodyweightKg, snap?.sex, plan?.weeks);
     if (wc || banner) {
       const lossKg = (wc?.targetLossKg ?? snap?.weightCutKg ?? 0) as number;
       const risk = cutRisk(lossKg, snap?.bodyweightKg ?? snap?.bodyweight, snap?.sex);
@@ -148,6 +148,26 @@ export const CbCampIntelCard: React.FC<{
         tone: cats.length >= 2 ? 'ok' : 'warn',
         body: `${neckIds.length} упражн. · ${cats.join(' / ')}`,
         badge: cats.length >= 2 ? 'разносторонне' : 'одна ось',
+      });
+
+      // 6b. Объём шеи — neckVolumeCheck по каждой неделе плана (ok = все 4
+      //     плоскости закрыты) + Collins-заметка для уровня плана.
+      const weeksVolume = (plan?.weeksData || []).map(w => ({
+        week: w.week,
+        check: neckVolumeCheck(w.sessions.flatMap(s => s.exercises.map(e => e.id))),
+      }));
+      const allOk = weeksVolume.length > 0 && weeksVolume.every(w => w.check.ok);
+      const ovr = plan?.inputSnapshot?.neckLevelOverride;
+      const neckLevel = typeof ovr === 'number' && Number.isFinite(ovr)
+        ? Math.max(1, Math.min(4, Math.round(ovr)))
+        : plan?.level === 'beginner' ? 1 : plan?.level === 'intermediate' ? 2 : plan?.level === 'advanced' ? 3 : 4;
+      out.push({
+        key: 'neckvol',
+        icon: '📏',
+        title: 'Объём шеи по неделям',
+        tone: allOk ? 'ok' : 'warn',
+        body: `${weeksVolume.map(w => `нед ${w.week}: ${w.check.flexion}/${w.check.extension}/${w.check.lateral}/${w.check.rotation}`).join(' · ')} (сгиб/разг/бок/рот) · ${allOk ? 'MEV закрыт — все 4 плоскости' : 'ниже MEV — есть непокрытые плоскости'} · ${collinsNoteForLevel(neckLevel)}`,
+        badge: allOk ? '4/4' : 'пробел',
       });
     }
 

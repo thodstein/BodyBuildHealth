@@ -24,6 +24,14 @@ export function applyCombatIntensity(plan: CombatPlan, tech: CombatIntensity = '
         } else if (tech === 'cluster' && ex.role === 'primary' && ['squat','bench_bar','row_bar','trap_bar_dead','push_press'].includes(ex.id)) {
           ex.comment = (ex.comment ? ex.comment + ' | ' : '') + 'Cluster: 3×3 /20с внутри сета, RIR2';
           ex.workSets = ex.workSets.map(s=> ({...s, reps: 3, rir: 2, restSeconds: 20 } as any));
+          // ИНВАРИАНТ (баг-фикс PRO-4): заголовок упражнения обязан совпадать с
+          // workSets — иначе план печатает «5-8 повт · 150с» над сетами 3 повт / 20с.
+          // DUP чинится тем же приёмом (combat-dup.ts:syncHeadline).
+          ex.reps = '3';
+          ex.restSeconds = 20;
+          // заголовок обязан совпадать с workSets и по RIR (было: rir 2 в сетах,
+          // а ex.rir оставался прежним — печать/UI показывали другой RIR)
+          ex.rir = 2;
         } else if (tech === 'contrast' && sess.sessionTag.includes('power')) {
           // только для power сессий: добавляем пометку контраста (тяж 3×3 + плио 3×5)
           if (ex.role === 'primary' && !ex.comment?.includes('Contrast')) {

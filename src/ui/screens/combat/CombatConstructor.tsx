@@ -6,7 +6,19 @@
  * DOM-хуки .cb-* для APK-слоя (§92/§93) сохранены.
  */
 import React from 'react';
-import { buildCombatPlan, cbExerciseName, resolveCombatSwapMeta } from '../../../engines/combat/combat-builder.engine';
+import {
+  buildCombatPlan,
+  cbExerciseName,
+  resolveCombatSwapMeta,
+  validateCombatPlan,
+} from '../../../engines/combat/combat-builder.engine';
+import {
+  COMBAT_MESO_MAP_KEY,
+  recordMesoPlan,
+  rescaleWarmup,
+  resolveMesocycleBase,
+  validateExPatch,
+} from './combat-edit-guard';
 import { ruCount, RU_CYCLES } from '../../../engines/ru-plural';
 import {
   finalizeCombatPlan,
@@ -37,6 +49,7 @@ import {
   addCompetitionToAnnual,
   removeCompetitionFromAnnual,
   autoAnnualWithFightTaper,
+  mergeAnnualPreservingManual,
   buildAnnualPlans,
 } from '../../../engines/combat/combat-annual';
 import { autoCombatCyclePhase } from '../../../engines/combat/combat-female-cycle';
@@ -46,9 +59,11 @@ import { CbCampIntelCard } from './cb-camp-intel';
 import {
   buildCombatPrintHtml,
   downloadCombatCsv,
-  buildCombatPlanIcs,
+  downloadCombatIcs,
+  printCombatPlan,
 } from '../../../engines/combat/combat-print.engine';
 import { downloadCombatXlsx } from '../../../engines/combat/combat-xlsx.engine';
+import { copyOrShareText, printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
 import type { CombatInput, CombatPlan } from '../../../engines/combat/combat.types';
 import { getCombat } from '../../../engines/combat/combat-volume';
@@ -79,6 +94,7 @@ import { getDiaryTrendCB, getDiaryTrendCBAsync } from '../../../engines/combat/c
 import { loadHrvHistory, hrvEwma, hrvGrade, hrvFromHistory } from '../../../engines/combat/combat-monitoring.engine';
 import {
   loadRtp,
+  recordCombatCut,
   rtpIncomplete,
   loadSparring,
   sparringJournalToLoad,
@@ -316,6 +332,22 @@ const CbSec: React.FC<{
     </section>
   );
 };
+
+/** PRO-4 review: карта hash→planId (кап 10) — «та же конфигурация», а не «последний план». */
+function loadMesoMap(): Record<string, string> {
+  try {
+    const raw = localStorage.getItem(COMBAT_MESO_MAP_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+    return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+function saveMesoMap(map: Record<string, string>) {
+  try {
+    localStorage.setItem(COMBAT_MESO_MAP_KEY, JSON.stringify(map));
+  } catch {}
+}
 
 export const CombatConstructor: React.FC = () => {
   const {
@@ -659,8 +691,10 @@ export const CombatConstructor: React.FC = () => {
     } catch {}
   };
 
-  const build = async () => {
-    let extra: any = {};
+  /** P0-7/P1-29: профильные поля входа (жир/HRV/сон/фарма/предпочтения) —
+   *  один источник для сборки плана и сборки блоков года. */
+  const readProfileExtra = (): any => {
+    const extra: any = {};
     try {
       const raw = localStorage.getItem('he_profile_v2');
       if (raw) {
@@ -736,6 +770,29 @@ export const CombatConstructor: React.FC = () => {
         extra.labMrvMultiplier = typeof p.labs?.mrvMultiplier === 'number' ? p.labs.mrvMultiplier : undefined;
       }
     } catch {}
+    return extra;
+  };
+
+  /** PRO-5: протокол весогонки — тот же для плана и для блоков года. */
+  const buildWcProtocol = () =>
+    weightCut > 0
+      ? buildWeightCutProtocol(weightCut, {
+          startWeightKg: bodyweight,
+          waterMode,
+          sodiumMode,
+          carbMode,
+          heatSessions,
+          weighInType: weighInType as any,
+          confirmedManipulation,
+          orsSodiumMmolPerDl: orsSodium,
+          discipline,
+          fiberGPerDay: weightCutFiber,
+          dailyStepsTarget: weightCutSteps,
+        } as any)
+      : null;
+
+  const build = async () => {
+    const extra: any = readProfileExtra();
     // P1-27: RTP-гейт — если протокол возврата начат и не завершён, сборка ограничивает интенсивность
     try {
       const rtpFlag = rtpIncomplete(loadRtp());
@@ -751,22 +808,7 @@ export const CombatConstructor: React.FC = () => {
         /* no-op */
       }
     }
-    const wcProtocol =
-      weightCut > 0
-        ? buildWeightCutProtocol(weightCut, {
-            startWeightKg: bodyweight,
-            waterMode,
-            sodiumMode,
-            carbMode,
-            heatSessions,
-            weighInType: weighInType as any,
-            confirmedManipulation,
-            orsSodiumMmolPerDl: orsSodium,
-            discipline,
-            fiberGPerDay: weightCutFiber,
-            dailyStepsTarget: weightCutSteps,
-          } as any)
-        : null;
+    const wcProtocol = buildWcProtocol();
     // P1-12: спарринг учитывается только при включённом мастере «нагрузка вне зала»
     // Э1.1: avgDurationMin из журнала (кнопка «Из журнала») масштабирует нагрузку
     const sparringLoad =
@@ -854,16 +896,24 @@ export const CombatConstructor: React.FC = () => {
     // входами не бампает веса заново (было: 10 пересборов = +25 кг) и не смешивает дисциплины
     let mesoHash: string | null = null;
     try {
-      const prev = loadCombatPlans()[0];
-      if (prev) {
-        mesoHash = combatMesocycleHash(input);
-        let lastHash: string | null = null;
-        try {
-          lastHash = localStorage.getItem('he_combat_meso_hash_v1');
-        } catch {}
-        if (shouldApplyCombatMesocycle(prev, input, lastHash)) {
-          input = applyCombatMesocycle(prev, input) as any;
-        }
+      mesoHash = combatMesocycleHash(input);
+    } catch {}
+    try {
+      const plans = loadCombatPlans();
+      const prev = plans[0];
+      let lastHash: string | null = null;
+      try {
+        lastHash = localStorage.getItem('he_combat_meso_hash_v1');
+      } catch {}
+      // PRO-4 review: база — план СВОЕЙ конфигурации из карты hash→planId.
+      // Одиночный lastHash подставлял веса последнего плана (B) в пересбор A.
+      const base = resolveMesocycleBase(plans, mesoHash, input, lastHash, loadMesoMap());
+      if (base?.inputSnapshot) {
+        const snap: any = base.inputSnapshot;
+        input.workMax = snap.workMax ?? input.workMax;
+        input.workMaxByExercise = snap.workMaxByExercise ?? input.workMaxByExercise;
+      } else if (prev && shouldApplyCombatMesocycle(prev, input, lastHash)) {
+        input = applyCombatMesocycle(prev, input) as any;
       }
     } catch {}
     let p = buildCombatPlan(input);
@@ -872,15 +922,36 @@ export const CombatConstructor: React.FC = () => {
     // №1 hard-block: при errors план показываем (красный блок), но не сохраняем,
     // не рассылаем в питание/кардио и не трогаем годовой — сначала исправления/врач
     if ((p.validation?.errors?.length || 0) > 0) {
+      // PRO-4: заблокированная сборка не должна оставлять в питании/кардио
+      // payload ПРЕДЫДУЩЕГО плана — иначе экран плана и соседние вкладки врут.
+      try {
+        localStorage.removeItem('he_combat_nutrition_payload');
+        localStorage.removeItem('he_combat_cardio_payload');
+      } catch {}
+      try {
+        window.dispatchEvent(
+          new CustomEvent('he-combat-updated', {
+            detail: { planId: p.id, nutrition: null, cardio: null, blocked: true },
+          }),
+        );
+      } catch {}
       setMsg(`⛔ Сборка заблокирована: ошибок ${p.validation!.errors.length} — исправьте и соберите заново`);
       setTimeout(() => setMsg(''), 4000);
       setStep('plan');
       return;
     }
     saveCombatPlan(p);
+    // PRO-5: старт весогонки фиксируем в журнале замеров — успешная сборка, не ошибка
+    try {
+      recordCombatCut(wcProtocol as any, localIsoDate());
+    } catch {}
     // P0-6: фиксируем хэш успешной сборки — повторный клик с теми же входами идемпотентен
     try {
-      if (mesoHash) localStorage.setItem('he_combat_meso_hash_v1', mesoHash);
+      if (mesoHash) {
+        localStorage.setItem('he_combat_meso_hash_v1', mesoHash);
+        // PRO-4 review: hash→planId — пересбор A не подставит веса B.
+        saveMesoMap(recordMesoPlan(loadMesoMap(), mesoHash, p.id));
+      }
     } catch {}
     try {
       const nut: CombatNutritionPayload = {
@@ -909,9 +980,16 @@ export const CombatConstructor: React.FC = () => {
     } catch {}
     try {
       const hist = loadCombatPlans().slice(0, 6);
-      const ann = autoAnnualWithFightTaper(hist);
-      saveAnnualCB(ann);
-      setAnnual(ann);
+      // PRO-4 review: без startDate `addCompetitionToAnnual` якорится на Date.now() —
+      // один план в разные дни давал разные недели боя. Сначала планы со стартом.
+      const histSafe = hist.filter((h) => !!(h.inputSnapshot as any)?.startDate);
+      // PRO-4: ручные бои (и приоритеты) переживают перегенерацию года.
+      const merged = mergeAnnualPreservingManual(
+        loadAnnualCB(),
+        autoAnnualWithFightTaper(histSafe.length ? histSafe : hist),
+      );
+      saveAnnualCB(merged);
+      setAnnual(merged);
     } catch {}
     setMsg(
       '✦ План собран · ' +
@@ -967,7 +1045,13 @@ export const CombatConstructor: React.FC = () => {
   ) => {
     setPlan((prev) => {
       if (!prev) return prev;
-      pushHistory(prev);
+      // PRO-4: сначала гейт патча — отклонённая правка не должна попадать в историю.
+      const bad = validateExPatch(patch);
+      if (bad) {
+        setMsg(bad);
+        setTimeout(() => setMsg(''), 1800);
+        return prev;
+      }
       const copy: CombatPlan = JSON.parse(JSON.stringify(prev));
       const wk = copy.weeksData[wkIdx];
       if (!wk) return prev;
@@ -975,14 +1059,15 @@ export const CombatConstructor: React.FC = () => {
       if (!sess) return prev;
       const ex = sess.exercises.find((e) => e.id === exId);
       if (!ex) return prev;
+      // PRO-4: история пишется только когда правка реально применяется.
+      pushHistory(prev);
       if (patch.weight != null) {
-        if (patch.weight < 0 || patch.weight > 500) {
-          setMsg('Вес 0–500');
-          setTimeout(() => setMsg(''), 1800);
-          return prev;
-        }
+        const oldWeight = ex.weight;
         ex.weight = patch.weight;
         ex.workSets = ex.workSets.map((s) => ({ ...s, weight: patch.weight! }));
+        // PRO-4 review: разминка строилась под старый вес — пересчитываем лестницу.
+        const warmup = rescaleWarmup(oldWeight, patch.weight, ex.warmupSets);
+        if (warmup) ex.warmupSets = warmup;
       }
       if (patch.reps != null) {
         const raw = patch.reps.trim();
@@ -1009,15 +1094,12 @@ export const CombatConstructor: React.FC = () => {
         }
       }
       if (patch.rir != null) {
-        if (patch.rir < 0 || patch.rir > 5) {
-          setMsg('RIR 0–5');
-          setTimeout(() => setMsg(''), 1800);
-          return prev;
-        }
         ex.rir = patch.rir;
         ex.workSets = ex.workSets.map((s) => ({ ...s, rir: patch.rir! }));
       }
       recomputeWeekAgg(wk);
+      // PRO-4: validation — по факту плана, иначе экспортные гейты остаются от сборки.
+      copy.validation = validateCombatPlan(copy);
       saveCombatPlan(copy);
       return copy;
     });
@@ -1025,7 +1107,6 @@ export const CombatConstructor: React.FC = () => {
   const moveEx = (wkIdx: number, day: number, exId: string, dir: -1 | 1) => {
     setPlan((prev) => {
       if (!prev) return prev;
-      pushHistory(prev);
       const copy: CombatPlan = JSON.parse(JSON.stringify(prev));
       const sess = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
       if (!sess) return prev;
@@ -1033,10 +1114,13 @@ export const CombatConstructor: React.FC = () => {
       if (idx < 0) return prev;
       const nIdx = idx + dir;
       if (nIdx < 0 || nIdx >= sess.exercises.length) return prev;
+      // PRO-4: история — только когда обмен реально произойдёт.
+      pushHistory(prev);
       const tmp = sess.exercises[idx];
       sess.exercises[idx] = sess.exercises[nIdx];
       sess.exercises[nIdx] = tmp;
       recomputeWeekAgg(copy.weeksData[wkIdx]);
+      copy.validation = validateCombatPlan(copy);
       saveCombatPlan(copy);
       return copy;
     });
@@ -1044,40 +1128,12 @@ export const CombatConstructor: React.FC = () => {
   const swapEx = (wkIdx: number, day: number, exId: string, newId: string) => {
     setPlan((prev) => {
       if (!prev) return prev;
-      const metaMap: Record<string, { name: string; group: string; pattern: string }> = {
-        bench_bar: { name: 'Жим лёжа', group: 'chest', pattern: 'horizontal_push' },
-        row_bar: { name: 'Тяга штанги', group: 'back', pattern: 'horizontal_pull' },
-        ohp: { name: 'Жим стоя', group: 'shoulders', pattern: 'vertical_push' },
-        pullup: { name: 'Подтягивания', group: 'back', pattern: 'vertical_pull' },
-        neck_harness_ext: { name: 'Шея с упряжью', group: 'neck', pattern: 'isolation' },
-        neck_lateral_flex: { name: 'Шея боковая', group: 'neck', pattern: 'isolation' },
-        neck_bridge_wrestler: { name: 'Борцовский мост', group: 'neck', pattern: 'isolation' },
-        neck_flexion: { name: 'Шея сгибание', group: 'neck', pattern: 'isolation' },
-        neck_rotation: { name: 'Шея ротация', group: 'neck', pattern: 'isolation' },
-        gi_grip_pullup: { name: 'Подтягивания на кимоно', group: 'back', pattern: 'vertical_pull' },
-        face_pull: { name: 'Тяга к лицу', group: 'shoulders', pattern: 'isolation' },
-        squat: { name: 'Присед', group: 'legs', pattern: 'squat' },
-        front_squat: { name: 'Фронт-присед', group: 'legs', pattern: 'squat' },
-        rdl: { name: 'Румынская тяга', group: 'legs', pattern: 'hinge' },
-        bulgarian_split_heavy: { name: 'Болгарский тяжёлый', group: 'legs', pattern: 'lunge' },
-        single_leg_rdl_combat: { name: 'Румынка на одной', group: 'legs', pattern: 'hinge' },
-        cossack_squat: { name: 'Казачий присед', group: 'legs', pattern: 'squat' },
-        calf_raise: { name: 'Подъёмы на носки', group: 'legs', pattern: 'isolation' },
-        plate_pinch: { name: 'Щипок блинов', group: 'grip', pattern: 'isolation' },
-        landmine_rotation: { name: 'Лэндмайн ротация', group: 'core', pattern: 'rotation' },
-        landmine_180: { name: 'Лэндмайн 180', group: 'core', pattern: 'rotation' },
-        pallof_rotation_press: { name: 'Паллоф+ротация', group: 'core', pattern: 'anti_rotation' },
-        suitcase_carry: { name: 'Чемодан', group: 'core', pattern: 'carry' },
-        med_ball_throw: { name: 'Медбол бросок', group: 'core', pattern: 'plyo' },
-        wrist_roller: { name: 'Валик', group: 'grip', pattern: 'isolation' },
-        hang_clean: { name: 'Взятие с виса', group: 'back', pattern: 'hinge' },
-      };
       const curSess = prev.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
       const curEx = curSess?.exercises.find((e) => e.id === exId);
       if (!curSess || !curEx) return prev;
-      const meta =
-        metaMap[newId] ||
-        resolveCombatSwapMeta(newId, { name: curEx.name, group: curEx.group, pattern: curEx.pattern });
+      // PRO-4: метаданные — только канон движка (локальная копия каталога в UI
+      // разошлась с CB_EX_META: hang_clean был back/hinge вместо legs/oly).
+      const meta = resolveCombatSwapMeta(newId, { name: curEx.name, group: curEx.group, pattern: curEx.pattern });
       pushHistory(prev);
       const copy: CombatPlan = JSON.parse(JSON.stringify(prev));
       const sess = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
@@ -1092,6 +1148,7 @@ export const CombatConstructor: React.FC = () => {
       // (раньше оставался вес и комментарий прежнего — «показано ≠ факт»)
       try {
         const snapAny: any = copy.inputSnapshot || {};
+        const oldWeight = ex.weight;
         const w = weightForCombatExerciseResolved(newId, {
           workMaxByExercise: snapAny.workMaxByExercise ?? null,
           workMax: snapAny.workMax ?? null,
@@ -1100,11 +1157,15 @@ export const CombatConstructor: React.FC = () => {
         });
         ex.weight = w;
         ex.workSets = ex.workSets.map((st) => ({ ...st, weight: w }));
+        // PRO-4 review: новое упражнение — новая лестница разминки.
+        const warmup = rescaleWarmup(oldWeight, w, ex.warmupSets);
+        if (warmup) ex.warmupSets = warmup;
         ex.tempo = tempoForCB(newId, ex.role === 'primary', ex.character as any);
         ex.restSeconds = restForCB(ex.role === 'primary', ex.character as any, newId);
         ex.comment = `↻ Замена: ${meta.name} — проверьте вес`;
       } catch {}
       recomputeWeekAgg(copy.weeksData[wkIdx]);
+      copy.validation = validateCombatPlan(copy);
       saveCombatPlan(copy);
       setMsg(`↻ Заменено: ${newId}`);
       setTimeout(() => setMsg(''), 1800);
@@ -1137,14 +1198,16 @@ export const CombatConstructor: React.FC = () => {
     try {
       localStorage.setItem('he_last_combat_program', JSON.stringify(prog));
     } catch {}
-    try {
-      navigator.clipboard?.writeText(JSON.stringify(prog, null, 2));
-    } catch {}
+    // PRO-5: выдача JSON через единый АПК-слой (Share на native, clipboard на web)
+    void copyOrShareText(JSON.stringify(prog, null, 2), 'Программа единоборств').catch(() => {});
   };
 
   const handleBuildATR = () => {
     const effCycles = Math.max(1, Math.min(4, Math.floor(annualWeeks / 8)));
-    const ann = buildAnnualATR(discipline as any, annualWeeks, startDate || null, { cycles: annualCycles } as any);
+    const ann = buildAnnualATR(discipline as any, annualWeeks, startDate || null, {
+      cycles: annualCycles,
+      competitions: annual?.competitions ?? [],
+    });
     saveAnnualCB(ann);
     setAnnual(ann);
     setMsg(
@@ -1160,6 +1223,13 @@ export const CombatConstructor: React.FC = () => {
     }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(competitionDate) || !Number.isFinite(new Date(competitionDate).getTime())) {
       setMsg('⚠ Некорректная дата боя — формат ГГГГ-ММ-ДД');
+      setTimeout(() => setMsg(''), 2200);
+      return;
+    }
+    // PRO-4 review: без валидного старта addCompetitionToAnnual якорится на
+    // Date.now() — бой вставал в разные недели года при сборках в разные дни.
+    if (!startDate || !/^\d{4}-\d{2}-\d{2}$/.test(startDate) || !Number.isFinite(new Date(startDate).getTime())) {
+      setMsg('Сначала укажите дату старта плана');
       setTimeout(() => setMsg(''), 2200);
       return;
     }
@@ -1208,35 +1278,31 @@ export const CombatConstructor: React.FC = () => {
     setMsg('🗑 Годовой ATR удалён');
     setTimeout(() => setMsg(''), 1800);
   };
-  const handlePrintAnnual = () => {
+  const handlePrintAnnual = async () => {
     if (!annual) return;
     try {
-      const html = buildAnnualPrintHtml(annual);
-      const w = window.open('', '_blank');
-      if (w) {
-        w.document.write(html);
-        w.document.close();
-        w.print();
-      } else {
-        navigator.clipboard?.writeText(html);
-        setMsg('HTML скопирован');
+      const outcome = await printHtmlApk(buildAnnualPrintHtml(annual), `combat-annual-${annual.totalWeeks}w.html`);
+      if (outcome === 'failed') {
+        setMsg('⚠ Не удалось напечатать год — данные повреждены, пересоберите год');
+        setTimeout(() => setMsg(''), 2600);
       }
     } catch (e) {
       setMsg('⚠ Не удалось напечатать год — данные повреждены, пересоберите год');
       setTimeout(() => setMsg(''), 2600);
     }
   };
-  const handleDownloadIcs = () => {
+  const handleDownloadIcs = async () => {
     if (!annual) return;
     try {
-      const ics = buildAnnualIcs(annual, startDate || null);
-      const blob = new Blob([ics], { type: 'text/calendar' });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `combat-annual-${annual.totalWeeks}w.ics`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      const outcome = await saveTextFileApk(
+        `combat-annual-${annual.totalWeeks}w.ics`,
+        buildAnnualIcs(annual, startDate || null),
+        'text/calendar',
+      );
+      if (outcome === 'failed') {
+        setMsg('⚠ Не удалось выгрузить календарь — проверьте даты боя');
+        setTimeout(() => setMsg(''), 2600);
+      }
     } catch (e) {
       setMsg('⚠ Не удалось выгрузить календарь — проверьте даты боя');
       setTimeout(() => setMsg(''), 2600);
@@ -1258,6 +1324,7 @@ export const CombatConstructor: React.FC = () => {
       }
     }
     try {
+      const extra = readProfileExtra();
       const next = buildAnnualPlans(annual, {
         level: level as any,
         daysPerWeek: days,
@@ -1270,6 +1337,28 @@ export const CombatConstructor: React.FC = () => {
         mobilityRestrictions: mobility,
         injuries,
         startDate: startDate || null,
+        // PRO-5: методика/режимы/фарма/нагрузка доезжают до блоков года
+        conditioningMode: conditioningMode as any,
+        avoidAxialLoad: avoidAxialLoad as any,
+        favoriteExercises: extra.favoriteExercises,
+        excludedExercises: extra.excludedExercises,
+        methodology,
+        dupMode,
+        intensityTech,
+        fightStyle: fightStyle as any,
+        workMax: workMax as any,
+        workMaxByExercise: Object.keys(workMaxByExercise).length ? (workMaxByExercise as any) : undefined,
+        outsideLoad: outsideEnabled && !sparringEnabled ? outside : null,
+        acwr: acwr as any,
+        peds: extra.peds,
+        pedDoses: extra.pedDoses,
+        weightCutProtocol: buildWcProtocol() as any,
+        labMrvMultiplier: extra.labMrvMultiplier,
+        sleepHours: extra.sleepHours,
+        stressLevel: extra.stressLevel,
+        hrvMs: extra.hrvMs,
+        calorieSurplus: extra.calorieSurplus,
+        proteinPerKg: extra.proteinPerKg,
       });
       saveAnnualCB(next);
       setAnnual(next);
@@ -1280,22 +1369,18 @@ export const CombatConstructor: React.FC = () => {
       doMsg('⚠ Не удалось собрать планы блоков');
     }
   };
-  const handlePrintAnnualBlock = (b: any) => {
+  const handlePrintAnnualBlock = async (b: any) => {
     if (!b?.plan) {
       doMsg('⚠ У блока нет собранного плана');
       return;
     }
     try {
-      const html = buildCombatPrintHtml(b.plan);
-      const w = window.open('', '_blank');
-      if (w) {
-        w.document.write(html);
-        w.document.close();
-        w.print();
-      } else {
-        navigator.clipboard?.writeText(html);
-        doMsg('HTML скопирован');
-      }
+      const outcome = await printHtmlApk(
+        buildCombatPrintHtml(b.plan),
+        `combat-block-${b.startWeek ?? 1}-${b.weeks ?? 1}w.html`,
+        buildCombatReport(b.plan),
+      );
+      doMsg(outcome === 'failed' ? '⚠ Не удалось напечатать блок' : `🖨 ${shareOutcomeLabel(outcome)}`);
     } catch {
       doMsg('⚠ Не удалось напечатать блок');
     }
@@ -1641,6 +1726,8 @@ export const CombatConstructor: React.FC = () => {
                     { id: 'auto', label: 'Авто', desc: 'alactic+lactic+aerobic' },
                     { id: 'off', label: 'Выкл', desc: 'только зал' },
                     { id: 'aerobic', label: 'Aerobic Zone2', desc: '40′ low' },
+                    { id: 'alactic', label: 'Алактатная 8×10с', desc: 'фосфаген: спринты/броски, полный отдых' },
+                    { id: 'lactic', label: 'Лактатная 5×3′', desc: 'гликолиз: интервалы 3 мин, отдых 1:1' },
                   ]}
                 />
               </div>
@@ -2238,17 +2325,13 @@ export const CombatConstructor: React.FC = () => {
                   onChange={(e) => {
                     const v = Number(e.target.value);
                     setWeightCut(v);
-                    if (v === 0) {
-                      setWaterMode('stable');
-                      setSodiumMode('stable');
-                      setCarbMode('stable');
-                      setHeatSessions(false);
-                      return;
-                    }
-                    if (v >= 3) setHeatSessions(true);
-                    if (v >= 4) setWaterMode('load_cut');
-                    if (v >= 3) setSodiumMode('moderate_cut');
-                    if (v >= 5) setCarbMode('deplete_reload');
+                    // PRO-4: режимы — функция от значения на КАЖДОМ шаге. Раньше
+                    // понижение ползунка (кроме 0) оставляло load_cut/deplete_reload
+                    // от прошлой позиции, и план получал манипуляции при 1–2 кг.
+                    setHeatSessions(v >= 3);
+                    setWaterMode(v >= 4 ? 'load_cut' : 'stable');
+                    setSodiumMode(v >= 3 ? 'moderate_cut' : 'stable');
+                    setCarbMode(v >= 5 ? 'deplete_reload' : 'stable');
                   }}
                 />
               </Field>
@@ -3417,10 +3500,9 @@ export const CombatConstructor: React.FC = () => {
               <GroupHeading icon="⎙" text="Копировать и печать" desc="Быстрый обмен" />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px,1fr))', gap: 8 }}>
                 <button
-                  onClick={() => {
-                    const txt = buildCombatReport(plan);
-                    navigator.clipboard?.writeText(txt);
-                    doMsg('Скопировано');
+                  onClick={async () => {
+                    const outcome = await copyOrShareText(buildCombatReport(plan), 'План единоборств');
+                    doMsg(shareOutcomeLabel(outcome));
                   }}
                   style={{ ...BTN, ...(isCombatPlanBlocked(plan) ? { opacity: 0.4 } : {}) }}
                   disabled={isCombatPlanBlocked(plan)}
@@ -3429,17 +3511,9 @@ export const CombatConstructor: React.FC = () => {
                   ⎙ Копировать
                 </button>
                 <button
-                  onClick={() => {
-                    const html = buildCombatPrintHtml(plan);
-                    const w = window.open('', '_blank');
-                    if (w) {
-                      w.document.write(html);
-                      w.document.close();
-                      w.print();
-                    } else {
-                      navigator.clipboard?.writeText(html);
-                      doMsg('HTML скопирован');
-                    }
+                  onClick={async () => {
+                    const ok = await printCombatPlan(plan);
+                    doMsg(ok ? 'Печать открыта' : 'Не удалось открыть печать');
                   }}
                   style={{ ...BTN, ...(isCombatPlanBlocked(plan) ? { opacity: 0.4 } : {}) }}
                   disabled={isCombatPlanBlocked(plan)}
@@ -3460,9 +3534,9 @@ export const CombatConstructor: React.FC = () => {
               <GroupHeading icon="📊" text="Файлы" desc="CSV для Excel · ICS для календаря" />
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px,1fr))', gap: 8 }}>
                 <button
-                  onClick={() => {
-                    downloadCombatCsv(plan);
-                    doMsg('CSV скачан');
+                  onClick={async () => {
+                    const ok = await downloadCombatCsv(plan);
+                    doMsg(ok ? '📊 CSV сохранён' : '⚠️ Не удалось сохранить CSV');
                   }}
                   style={{ ...BTN, ...(isCombatPlanBlocked(plan) ? { opacity: 0.4 } : {}) }}
                   disabled={isCombatPlanBlocked(plan)}
@@ -3471,9 +3545,9 @@ export const CombatConstructor: React.FC = () => {
                   📊 CSV
                 </button>
                 <button
-                  onClick={() => {
-                    downloadCombatXlsx(plan);
-                    doMsg('XLS скачан');
+                  onClick={async () => {
+                    const ok = await downloadCombatXlsx(plan);
+                    doMsg(ok ? '📗 XLSX сохранён' : '⚠️ Не удалось сохранить XLSX');
                   }}
                   style={{ ...BTN, ...(isCombatPlanBlocked(plan) ? { opacity: 0.4 } : {}) }}
                   disabled={isCombatPlanBlocked(plan)}
@@ -3482,16 +3556,9 @@ export const CombatConstructor: React.FC = () => {
                   📗 XLSX
                 </button>
                 <button
-                  onClick={() => {
-                    const ics = buildCombatPlanIcs(plan, startDate || null);
-                    const blob = new Blob([ics], { type: 'text/calendar' });
-                    const url = URL.createObjectURL(blob);
-                    const a = document.createElement('a');
-                    a.href = url;
-                    a.download = `combat-plan-${plan.discipline}-${plan.weeks}w.ics`;
-                    a.click();
-                    setTimeout(() => URL.revokeObjectURL(url), 1000);
-                    doMsg('ICS скачан');
+                  onClick={async () => {
+                    const ok = await downloadCombatIcs(plan, startDate || null);
+                    doMsg(ok ? '📅 ICS сохранён' : '⚠️ Не удалось сохранить ICS');
                   }}
                   style={{ ...BTN, ...(isCombatPlanBlocked(plan) ? { opacity: 0.4 } : {}) }}
                   disabled={isCombatPlanBlocked(plan)}

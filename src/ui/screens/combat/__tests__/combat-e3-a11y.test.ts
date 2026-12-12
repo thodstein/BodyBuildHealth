@@ -97,7 +97,7 @@ describe('E3.5 — a11y: аккордеон недель', () => {
   });
 
   it('тело недели имеет id, на который ссылается aria-controls', () => {
-    expect(PLAN_VIEW).toMatch(/id=\{`cb-wk-\$\{wk\.week\}`\} className="cb-plan-weekbody"/);
+    expect(PLAN_VIEW).toMatch(/id=\{`cb-wk-\$\{wk\.week\}`\}\s+className="cb-plan-weekbody"/);
   });
 });
 

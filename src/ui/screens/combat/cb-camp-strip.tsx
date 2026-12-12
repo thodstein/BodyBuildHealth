@@ -20,10 +20,7 @@ export const CampStrip: React.FC<{
 }> = ({ plan, expandedWeek, onPickWeek }) => {
   const weeks = plan?.weeksData || [];
   const maxSets = Math.max(1, ...weeks.map(w => w.totalSets || 0));
-  const firstSets = weeks.length ? (weeks[0].totalSets || 0) : 0;
-  const lastSets = weeks.length ? (weeks[weeks.length - 1].totalSets || 0) : 0;
   const heatSessions = Number((plan?.inputSnapshot as any)?.heatSessionsCount || 0);
-  const heatActive = !!(plan?.inputSnapshot as any)?.heatSessions;
 
   return (
     <div data-cb="camp-strip" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -62,12 +59,11 @@ export const CampStrip: React.FC<{
           );
         })}
       </div>
-      {heatActive && (
+      {heatSessions > 0 && (
         <div style={{ fontSize: 10.5, color: '#fff', display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
           <Highlight color="#f59e0b">🌡 Тепловая адаптация</Highlight>
           <span>
-            пауза <Highlight>{heatSessions || '—'}</Highlight> из {plan.weeks} нед
-            {weeks.length > 1 && <> · нагрузка падает по неделям на {ruCount(firstSets - lastSets, RU_SETS)}</>}
+            сауна 15–20′ × <Highlight>{heatSessions}</Highlight> /нед
           </span>
         </div>
       )}

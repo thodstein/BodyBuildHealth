@@ -54,11 +54,17 @@ describe('E5.1 — неделя цикла навигируема', () => {
 });
 
 describe('E5.2 — траектория нагрузки лагеря', () => {
-  it('разница объёмов первой и последней недели показана', () => {
+  // PRO-4: блок тепловой адаптации раньше был мёртв (флаг никто не писал) и печатал
+  // «пауза N из M нед» — подпись обещала несуществующую метрику. Теперь билдер пишет
+  // heatSessionsCount, а строка называет протокол: «сауна 15–20′ × 3 /нед».
+  it('тепловая адаптация: сауна ×3/нед, без фальшивой «паузы»', () => {
     const plan = mkPlan();
-    const delta = (plan.weeksData[0].totalSets || 0) - (plan.weeksData[plan.weeksData.length - 1].totalSets || 0);
     render(<CampStrip plan={{ ...plan, inputSnapshot: { ...(plan.inputSnapshot as any), heatSessions: true, heatSessionsCount: 3 } } as any} expandedWeek={null} onPickWeek={() => {}} />);
-    expect(screen.getByText(new RegExp(`нагрузка падает по неделям на ${delta} (сет|сета|сетов)(?![а-яё])`))).toBeTruthy();
+    const heat = screen.getByText(/Тепловая адаптация/).closest('div');
+    expect(heat?.textContent).toContain('сауна 15–20′');
+    expect(heat?.textContent).toMatch(/3\s*\/нед/);
+    expect(screen.queryByText(/пауза/)).toBeNull();
+    expect(screen.queryByText(/нагрузка падает по неделям/)).toBeNull();
   });
 
   it('без тепловой адаптации блока нет (не показываем пустую строку)', () => {

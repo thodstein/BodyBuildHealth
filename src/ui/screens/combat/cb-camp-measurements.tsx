@@ -17,6 +17,7 @@ import {
   loadTests, addTest, testBattery, COMBAT_TEST_BATTERY, COMBAT_TEST_BY_ID,
   loadRmr, addRmr, loadPower, addPower, rmrDeltaFromJournal, powerDeltaPctFromJournal,
   readScreenManual, writeScreenManual, resolveScreenInputs, COMBAT_TESTS_KEY, estimateTrainingKcalFromDiary,
+  loadCombatCuts, cutHistorySummary, cutHistoryNote,
   type RtpStageId, type CombatTestId, type ScreenField, type ScreenSource,
   type SparType, type GripHand,
 } from '../../../engines/combat/combat-measurements.engine';
@@ -83,16 +84,34 @@ export const CbCampMeasurementsCard: React.FC<{
     today: localIsoDate(),
   }), [weighins, snap]);
   // P1-28: совет по темпу сгона (одна переменная за раз), тапер/файт-вик — без коррекций
+  // PRO-4: совет по темпу обязан знать, что идёт тапер/бой-неделя — движок
+  // в этих фазах коррекции запрещает, а экран раньше передавал только пол.
+  const cutPhase = useMemo<'prep' | 'taper' | 'fight_week' | null>(() => {
+    const fd = snap?.fightDate;
+    if (typeof fd !== 'string' || !fd) return null;
+    const today = Date.parse(localIsoDate());
+    const fight = Date.parse(fd);
+    if (!Number.isFinite(today) || !Number.isFinite(fight)) return null;
+    const days = Math.ceil((fight - today) / 86400000);
+    if (days < 0) return null;
+    return days <= 7 ? 'fight_week' : days <= 21 ? 'taper' : 'prep';
+  }, [snap?.fightDate]);
   const cutAdvice = useMemo(() => cutWeightAdvice(weighins, {
     today: localIsoDate(),
     sex: snap?.sex,
-  }), [weighins, snap]);
+    phase: cutPhase,
+  }), [weighins, snap, cutPhase]);
+
+  // PRO-5: повторные сгонки — только чтение факта (запись делает конструктор).
+  const cutSummary = useMemo(() => cutHistorySummary(loadCombatCuts(), localIsoDate()), [plan?.id]);
+  const cutNote = cutHistoryNote(cutSummary);
 
   const onAddWeigh = useCallback(() => {
     const ok = addWeighIn(wDate, Number(wKg.replace(',', '.')));
     if (!ok) { setWMsg('⚠️ Нужны корректные дата и вес (20-400 кг).'); return; }
     setWDate(''); setWKg(''); setWMsg('✅ Запись добавлена');
     setWeighins(loadWeighIns());
+    window.dispatchEvent(new CustomEvent('he-combat-weighin'));
   }, [wDate, wKg]);
 
   // ── журнал спарринга ──
@@ -212,6 +231,7 @@ export const CbCampMeasurementsCard: React.FC<{
   const [pwrRows, setPwrRows] = useState(() => loadPower());
   const [rmrDate, setRmrDate] = useState('');
   const [rmrVal, setRmrVal] = useState('');
+  const [pDate, setPDate] = useState('');
   const [pwrVal, setPwrVal] = useState('');
   const [wpMsg, setWpMsg] = useState<string | null>(null);
   const cycleVerdict = useMemo(() => weightCycleVerdict({
@@ -255,6 +275,13 @@ export const CbCampMeasurementsCard: React.FC<{
             {cutAdvice.status === 'too_fast' ? '🔺' : cutAdvice.status === 'too_slow' ? '🔻' : '✅'} {cutAdvice.advice}
           </div>
         ) : weighins.length > 0 ? <Line tone="warn">{cutAdvice.advice}</Line> : null}
+      </div>
+
+      {/* PRO-5: повторные сгонки — факт и ссылка, без выдуманного порога «≥3» */}
+      <div data-cb="cut-history" style={{ fontSize: 12, color: '#fff', marginBottom: 8 }}>
+        {cutNote
+          ? <Line tone="warn">{cutNote}</Line>
+          : <span>Сгонок за 12 мес: {cutSummary.total12mo} — записей сгонки нет.</span>}
       </div>
 
       {/* 8.2 — журнал спарринга */}
@@ -487,11 +514,13 @@ export const CbCampMeasurementsCard: React.FC<{
           }}>＋ RMR</button>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+          {/* Э5.5: у мощности своя дата — раньше запись уходила на дату RMR. */}
+          <input aria-label="Дата мощности" data-cb="power-date" type="date" style={{ ...inp(pDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }} value={pDate} onChange={e => setPDate(e.target.value)} />
           <input aria-label="Мощность, Вт" data-cb="pwr-watts" inputMode="numeric" style={{ ...inp(pwrVal, 'Вт (макс.)'), flex: '1 1 90px' }} value={pwrVal} onChange={e => setPwrVal(e.target.value)} />
           <button data-cb="pwr-add" style={{ ...BTN, background: '#3b82f6', color: '#fff', border: 0, borderRadius: 12 }} onClick={() => {
-            const ok = addPower(rmrDate || localIsoDate(), Number(pwrVal.replace(',', '.')));
+            const ok = addPower(pDate || localIsoDate(), Number(pwrVal.replace(',', '.')));
             if (!ok) { setWpMsg('⚠ Нужна мощность 30–2000 Вт'); return; }
-            setPwrVal(''); setWpMsg('✅ Мощность записана'); setPwrRows(loadPower());
+            setPDate(''); setPwrVal(''); setWpMsg('✅ Мощность записана'); setPwrRows(loadPower());
           }}>＋ Мощность</button>
         </div>
         {wpMsg ? <div data-cb="wp-msg" style={{ fontSize: 12, color: '#fff' }}>{wpMsg}</div> : null}

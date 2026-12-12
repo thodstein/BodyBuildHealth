@@ -53,7 +53,8 @@ describe('E8.W — проводка входов LEA/тепла из план-в
   });
 
   it('аварийный путь есть: движок не должен ронять рендер плана', () => {
-    expect(view).toMatch(/try \{ return combatToNutritionPayload\(plan\)\.kcal \?\? null; \} catch \{ return null; \}/);
+    // PRO-4: экран считает KБЖУ по показанному плану (`shown`), а не по скрытому live.
+    expect(view).toMatch(/try\s*\{\s*return combatToNutritionPayload\((shown|plan)\)\.kcal \?\? null;\s*\}\s*catch\s*\{/);
   });
 });
 

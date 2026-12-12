@@ -48,8 +48,10 @@ describe('E4.2 — сгон веса: баннер движка на экран�
     const plan = mkPlan({ goal: 'weight_cut', weightCutKg: 8, weightCutProtocol: protocol, weightCut: 8 });
     render(<CbCampIntelCard plan={plan} />);
     expect(screen.getByText(/Сгон веса/)).toBeTruthy();
-    // баннер существует у движка и совпадает с тем, что на экране
-    const banner = weightCutSafetyBanner(protocol, 80, 'male');
+    // баннер существует у движка и совпадает с тем, что на экране.
+    // было: weightCutSafetyBanner(protocol, 80, 'male') без плана — карточка не
+    // знала, что план (2 нед) короче протокола; стало: 4-й аргумент plan.weeks.
+    const banner = weightCutSafetyBanner(protocol, 80, 'male', plan.weeks);
     expect(banner).toBeTruthy();
     expect(screen.getByText(new RegExp(banner!.slice(0, 24).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')))).toBeTruthy();
   });

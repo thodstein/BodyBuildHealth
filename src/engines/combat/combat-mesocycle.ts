@@ -4,6 +4,8 @@
  */
 import type { CombatPlan } from './combat.types';
 import type { CombatInput } from './combat.types';
+// канон сериализации входов — один на combatPlanId и combatMesocycleHash
+import { canonicalInputValue } from './combat-builder.engine';
 
 function bumpWeight(v: number, isCompound: boolean): number {
   const inc = isCompound ? 2.5 : 1.0;
@@ -80,7 +82,9 @@ export function combatMesocycleHash(input: CombatInput): string {
     outside: src.outsideLoad ? { s: src.outsideLoad.sessionsPerWeek ?? 0 } : null,
     sparring: src.sparringLoad ? { h: src.sparringLoad.hardSparSessions ?? 0, t: src.sparringLoad.techSparSessions ?? 0, w: src.sparringLoad.wrestlingSessions ?? 0 } : null,
   };
-  const s = JSON.stringify(stable);
+  // PRO-4 review: сырой JSON.stringify был чувствителен к порядку ключей в
+  // workMax/workMaxByExercise → переставленные карты давали новый хэш и лишний бамп.
+  const s = JSON.stringify(canonicalInputValue(stable));
   let h = 2166136261;
   for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); }
   return (h >>> 0).toString(16);

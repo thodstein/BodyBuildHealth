@@ -58,17 +58,46 @@ function planTotals(plan: CombatPlan): { sets: number; tonnage: number } {
   return { sets, tonnage };
 }
 
+/** FNV-1a 32-bit: короткая детерминированная подпись (без RNG/Date.now). */
+function fnv1a(s: string): string {
+  let h = 0x811c9dc5;
+  for (let i = 0; i < s.length; i++) {
+    h ^= s.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return h.toString(36);
+}
+
+/**
+ * Подпись состава плана: «неделя.день.упражнение» всех сессий, отсортированные.
+ * Две разные сборки с одинаковыми суммами (разные упражнения/длина) больше не
+ * получают один id — раньше второй вариант молча вытеснял первый в addCombatVariant.
+ */
+function compositionSignature(plan: CombatPlan): string {
+  const rows: string[] = [];
+  for (const w of plan.weeksData || []) {
+    for (const sess of w.sessions || []) {
+      for (const ex of sess.exercises || []) {
+        rows.push(`${w.week ?? '?'}.${sess.day ?? '?'}.${ex.id || '?'}`);
+      }
+    }
+  }
+  return fnv1a(rows.sort().join('|'));
+}
+
 export function variantFromPlan(plan: CombatPlan, name: string, now = new Date().toISOString()): CombatVariant {
   const { sets, tonnage } = planTotals(plan);
   const s: any = plan?.inputSnapshot || {};
+  const inputs = variantInputs(plan);
   return {
     // id детерминирован по содержимому: повторное сохранение того же плана
-    // не плодит дубли, и вариант переживает перезагрузку
-    id: `cv_${planTotals(plan).sets}_${planTotals(plan).tonnage}_${s.patternId || plan.patternId || 'x'}_${s.daysPerWeek || 0}`,
+    // не плодит дубли, и вариант переживает перезагрузку. Префикс — прежний
+    // (суммы/сплит/дни), дальше дисциплина, недели и подпись состава.
+    id: `cv_${sets}_${tonnage}_${inputs.patternId}_${inputs.daysPerWeek}_${inputs.discipline}_${inputs.weeks}_${compositionSignature(plan)}`,
     name: (name || '').trim() || `Вариант ${plan.weeks}нд`,
     createdAt: now,
     plan,
-    inputs: variantInputs(plan),
+    inputs,
     totalSets: sets,
     tonnage,
     hasFight: typeof s.fightDate === 'string' && !!s.fightDate,
