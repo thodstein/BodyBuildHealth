@@ -22,7 +22,7 @@ import { localIsoDate, localIsoDateOffset } from '../core/local-date';
 
 export interface CalendarDay {
   date: string;
-  dayOfWeek: number;     // 0=Mon..6=Sun
+  dayOfWeek: number; // 0=Mon..6=Sun
   isTrainingDay: boolean;
   plannedFocus: string;
   plannedExercises: number;
@@ -39,7 +39,7 @@ export interface CalendarDay {
   isFuture: boolean;
   weekNumber: number;
   mesocyclePhase: string;
-  compliance: number;       // 0-100: % выполнения плана
+  compliance: number; // 0-100: % выполнения плана
   status: 'done' | 'partial' | 'missed' | 'rest' | 'planned' | 'none';
 }
 
@@ -47,6 +47,8 @@ export interface CalendarWeek {
   weekNumber: number;
   days: CalendarDay[];
   plannedSessions: number;
+  /** Плановые сессии, которые уже наступили (или закрыты фактом) — знаменатель compliance. */
+  dueSessions?: number;
   completedSessions: number;
   plannedVolume: number;
   actualVolume: number;
@@ -74,7 +76,7 @@ export interface MesocycleOverview {
 
 export interface CalendarHeatmapData {
   date: string;
-  value: number;          // 0-100 (compliance or volume)
+  value: number; // 0-100 (compliance or volume)
   plannedVolume: number;
   actualVolume: number;
   status: CalendarDay['status'];
@@ -114,7 +116,7 @@ export interface WaterStats {
   monthAvg: number;
   bestDay: { date: string; amount: number };
   streak: number; // days meeting goal
-  trend: number;  // % change vs last week
+  trend: number; // % change vs last week
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -122,7 +124,8 @@ export interface WaterStats {
 // ═══════════════════════════════════════════════════════════════════════════
 
 export function generateCalendarMonth(
-  year: number, month: number,
+  year: number,
+  month: number,
   plannedSessions: { date: string; focus: string; exercises: number; duration?: number }[],
   actualSessions: { date: string; completed: boolean; duration: number; volume: number }[],
 ): CalendarMonth {
@@ -139,20 +142,25 @@ export function generateCalendarMonth(
     currentWeek.push(makeEmptyDay(i, 0));
   }
 
-  let totalPlanned = 0, totalCompleted = 0, totalVolume = 0;
+  let totalPlanned = 0,
+    totalCompleted = 0,
+    totalDue = 0,
+    totalVolume = 0;
 
   for (let day = 1; day <= daysInMonth; day++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-    const planned = plannedSessions.find(s => s.date === dateStr);
-    const actual = actualSessions.find(s => s.date === dateStr);
+    const planned = plannedSessions.find((s) => s.date === dateStr);
+    const actual = actualSessions.find((s) => s.date === dateStr);
 
     const dayOfWeek = (firstDay + day - 1) % 7;
-    if (planned) totalPlanned++;
-    if (actual?.completed) { totalCompleted++; totalVolume += actual.volume || 0; }
-
     const isTraining = !!planned;
     const isPast = dateStr < today;
     const isFuture = dateStr > today;
+    if (planned) totalPlanned++;
+    // В знаменатель compliance входят только уже наступившие дни (и дни с фактом):
+    // будущие и ещё не закрытая сегодняшняя тренировка не должны выглядеть «пропуском».
+    if (isTraining && (isPast || !!actual?.completed)) totalDue++;
+    if (actual?.completed) totalVolume += actual.volume || 0;
 
     let status: CalendarDay['status'] = 'none';
     let compliance = 0;
@@ -171,23 +179,31 @@ export function generateCalendarMonth(
       }
     } else if (isTraining && isPast) {
       status = 'missed';
-    } else if (isTraining && isFuture) {
+    } else if (isTraining) {
+      // Сегодня ещё не закончилось: плановая тренировка — «запланирована», а не
+      // «пропущена» с 00:00 (раньше `dateStr === today` попадал в missed).
       status = 'planned';
     } else if (!isTraining && actual?.completed) {
       status = 'done';
     }
+    // В числитель — только реально закрытые плановые дни: partial (30 кг из 300)
+    // больше не даёт месяцу 100 % при недельном 0 %.
+    if (isTraining && status === 'done') totalCompleted++;
 
     currentWeek.push({
-      date: dateStr, dayOfWeek, isTrainingDay: isTraining,
+      date: dateStr,
+      dayOfWeek,
+      isTrainingDay: isTraining,
       plannedFocus: planned?.focus || '',
       plannedExercises: planned?.exercises || 0,
-       plannedDuration: planned?.duration,
+      plannedDuration: planned?.duration,
       plannedVolume: 0,
       plannedSets: 0,
       actualCompleted: actual?.completed || false,
       actualDuration: actual?.duration || 0,
       actualVolume: actual?.volume || 0,
-      actualSets: 0, actualExercises: 0,
+      actualSets: 0,
+      actualExercises: 0,
       isToday: dateStr === today,
       isPast,
       isFuture,
@@ -207,12 +223,13 @@ export function generateCalendarMonth(
   }
 
   return {
-    year, month,
+    year,
+    month,
     weeks,
     totalPlannedSessions: totalPlanned,
     totalCompleted,
     totalVolume,
-    compliance: totalPlanned > 0 ? Math.round((totalCompleted / totalPlanned) * 100) : 0,
+    compliance: totalDue > 0 ? Math.round(Math.min(100, (totalCompleted / totalDue) * 100)) : 0,
   };
 }
 
@@ -236,7 +253,20 @@ export function getDayTrainingFocus(dayOfWeek: number, split: string): string {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const DAY_NAMES_RU = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
-const MONTH_NAMES_RU = ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+const MONTH_NAMES_RU = [
+  'Январь',
+  'Февраль',
+  'Март',
+  'Апрель',
+  'Май',
+  'Июнь',
+  'Июль',
+  'Август',
+  'Сентябрь',
+  'Октябрь',
+  'Ноябрь',
+  'Декабрь',
+];
 
 export { DAY_NAMES_RU, MONTH_NAMES_RU };
 
@@ -255,11 +285,18 @@ interface ActualSession {
   sets: number;
   volume: number;
   duration: number;
+  /**
+   * Ручная отметка «✓ Отм.» в календаре: пользователь подтвердил, что тренировка
+   * была, но объём/подходы не вводил. Такой день закрыт как выполненный без
+   * выдуманного объёма.
+   */
+  manual?: boolean;
 }
 
 /** Построить календарь с планом vs факт из реальных данных (BridgeSession + WorkoutLog) */
 export function generateTrainingCalendar(
-  year: number, month: number,
+  year: number,
+  month: number,
   plannedMap: Map<string, PlannedSession>,
   actualMap: Map<string, ActualSession>,
   mesoPhases?: Map<string, string>,
@@ -276,7 +313,10 @@ export function generateTrainingCalendar(
     currentWeek.push(makeEmptyDay(i, 0));
   }
 
-  let totalPlanned = 0, totalCompleted = 0, totalVol = 0;
+  let totalPlanned = 0,
+    totalCompleted = 0,
+    totalDue = 0,
+    totalVol = 0;
 
   for (let day = 1; day <= daysInMonth; day++) {
     const dateStr = `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
@@ -286,18 +326,37 @@ export function generateTrainingCalendar(
 
     const dow = (firstDay + day - 1) % 7;
     const isTraining = !!planned;
+    const isPast = dateStr < today;
     if (isTraining) totalPlanned++;
+    // Знаменатель compliance — только наступившие дни и дни с фактом. Плановая
+    // тренировка «сегодня» не должна понижать compliance до тех пор, пока день
+    // не закончился, и уж тем более не должна быть «пропущенной» с 00:00.
+    if (isTraining && (isPast || !!actual)) totalDue++;
 
     let status: CalendarDay['status'] = 'none';
     let compliance = 0;
     if (isTraining && actual) {
-      compliance = planned!.volume > 0 ? Math.round(Math.min(100, (actual.volume / planned!.volume) * 100)) : (actual.sets > 0 ? 100 : 0);
-      status = compliance >= 80 ? 'done' : compliance >= 30 ? 'partial' : 'missed';
-      totalCompleted++;
+      if (actual.manual) {
+        // Ручная отметка: факт тренировки подтверждён, но объём не вводился.
+        // Закрываем день как выполненный и не подставляем выдуманные килограммы.
+        compliance = 100;
+        status = 'done';
+      } else {
+        compliance =
+          planned!.volume > 0
+            ? Math.round(Math.min(100, (actual.volume / planned!.volume) * 100))
+            : actual.sets > 0
+              ? 100
+              : 0;
+        status = compliance >= 80 ? 'done' : compliance >= 30 ? 'partial' : 'missed';
+      }
+      if (status === 'done') totalCompleted++;
       totalVol += actual.volume;
-    } else if (isTraining && dateStr <= today) {
+    } else if (isTraining && isPast) {
       status = 'missed';
-    } else if (isTraining && dateStr > today) {
+    } else if (isTraining) {
+      // Сегодня или будущее: план ещё не провален. Раньше `dateStr <= today`
+      // помечал сегодняшнюю тренировку «Пропущено» сразу после полуночи.
       status = 'planned';
     } else if (!isTraining && actual) {
       status = 'done';
@@ -307,11 +366,12 @@ export function generateTrainingCalendar(
     }
 
     const cd: CalendarDay = {
-      date: dateStr, dayOfWeek: dow,
+      date: dateStr,
+      dayOfWeek: dow,
       isTrainingDay: isTraining,
       plannedFocus: planned?.focus || '',
       plannedExercises: planned?.exercises?.length || 0,
-       plannedDuration: planned?.duration,
+      plannedDuration: planned?.duration,
       plannedVolume: planned?.volume || 0,
       plannedSets: planned?.sets || 0,
       actualCompleted: !!actual,
@@ -342,41 +402,64 @@ export function generateTrainingCalendar(
   const weekSummaries = buildWeekSummaries(weeks);
 
   return {
-    year, month,
+    year,
+    month,
     weeks,
     weekSummaries,
     totalPlannedSessions: totalPlanned,
-    totalCompleted: weeks.flat().filter(d => d.status === 'done').length,
+    // Только плановые дни: внеплановая тренировка в среду не должна закрывать
+    // пропущенный понедельник в числителе compliance.
+    totalCompleted,
     totalVolume: totalVol,
-    compliance: totalPlanned > 0 ? Math.round((totalCompleted / totalPlanned) * 100) : 0,
+    compliance: totalDue > 0 ? Math.round(Math.min(100, (totalCompleted / totalDue) * 100)) : 0,
   };
 }
 
 function makeEmptyDay(dow: number, wk: number): CalendarDay {
   return {
-    date: '', dayOfWeek: dow, isTrainingDay: false,
-    plannedFocus: '', plannedExercises: 0, plannedDuration: 0, plannedVolume: 0, plannedSets: 0,
-    actualCompleted: false, actualDuration: 0, actualVolume: 0, actualSets: 0, actualExercises: 0,
-    isToday: false, isPast: false, isFuture: true, weekNumber: wk, mesocyclePhase: '',
-    compliance: 0, status: 'none',
+    date: '',
+    dayOfWeek: dow,
+    isTrainingDay: false,
+    plannedFocus: '',
+    plannedExercises: 0,
+    plannedDuration: 0,
+    plannedVolume: 0,
+    plannedSets: 0,
+    actualCompleted: false,
+    actualDuration: 0,
+    actualVolume: 0,
+    actualSets: 0,
+    actualExercises: 0,
+    isToday: false,
+    isPast: false,
+    isFuture: true,
+    weekNumber: wk,
+    mesocyclePhase: '',
+    compliance: 0,
+    status: 'none',
   };
 }
 
 function buildWeekSummaries(weeks: CalendarDay[][]): CalendarWeek[] {
   return weeks.map((days, i) => {
-    const active = days.filter(d => d.date);
-    const planned = active.filter(d => d.isTrainingDay);
-    const completed = active.filter(d => d.status === 'done');
+    const active = days.filter((d) => d.date);
+    const planned = active.filter((d) => d.isTrainingDay);
+    // Будущие плановые дни и ещё не закрытая сегодняшняя тренировка не входят
+    // в знаменатель: иначе неделя «проваливается» в первый же её день.
+    const due = planned.filter((d) => d.isPast || d.actualCompleted);
+    // Только плановые: иначе внеплановая тренировка завышает compliance недели.
+    const completed = planned.filter((d) => d.status === 'done');
     const plannedVol = planned.reduce((s, d) => s + d.plannedVolume, 0);
     const actualVol = active.reduce((s, d) => s + d.actualVolume, 0);
     return {
       weekNumber: i + 1,
       days,
       plannedSessions: planned.length,
+      dueSessions: due.length,
       completedSessions: completed.length,
       plannedVolume: plannedVol,
       actualVolume: actualVol,
-      compliance: planned.length > 0 ? Math.round((completed.length / planned.length) * 100) : 0,
+      compliance: due.length > 0 ? Math.round(Math.min(100, (completed.length / due.length) * 100)) : 0,
       startDate: active[0]?.date || '',
       endDate: active[active.length - 1]?.date || '',
       mesocyclePhase: planned[0]?.mesocyclePhase || '',
@@ -386,7 +469,8 @@ function buildWeekSummaries(weeks: CalendarDay[][]): CalendarWeek[] {
 
 /** Построить heatmap за период (для визуализации интенсивности тренировок) */
 export function getCalendarHeatmap(
-  startDate: string, endDate: string,
+  startDate: string,
+  endDate: string,
   actualMap: Map<string, ActualSession>,
 ): CalendarHeatmapData[] {
   const out: CalendarHeatmapData[] = [];
@@ -407,7 +491,7 @@ export function getCalendarHeatmap(
       value,
       plannedVolume: plannedVol,
       actualVolume: actualVol,
-      status: actual ? (actualVol > 0 ? 'done' : 'rest') : (ds > today ? 'planned' : 'rest'),
+      status: actual ? (actualVol > 0 ? 'done' : 'rest') : ds > today ? 'planned' : 'rest',
     });
 
     cursor.setDate(cursor.getDate() + 1);
@@ -418,8 +502,16 @@ export function getCalendarHeatmap(
 
 /** Извлечь данные плана из BridgeSession[] и построить plannedMap */
 export function buildPlannedMapFromBridgeSessions(
-  sessions: { date: string; focus: string; exercises: { exerciseName: string }[]; totalSets: number; totalVolume: number; duration?: number; }[],
-  startDate: string, endDate: string,
+  sessions: {
+    date: string;
+    focus: string;
+    exercises: { exerciseName: string }[];
+    totalSets: number;
+    totalVolume: number;
+    duration?: number;
+  }[],
+  startDate: string,
+  endDate: string,
 ): Map<string, PlannedSession> {
   const map = new Map<string, PlannedSession>();
   for (const s of sessions) {
@@ -427,7 +519,7 @@ export function buildPlannedMapFromBridgeSessions(
       map.set(s.date, {
         date: s.date,
         focus: s.focus || 'Тренировка',
-        exercises: s.exercises.map(e => e.exerciseName),
+        exercises: s.exercises.map((e) => e.exerciseName),
         sets: s.totalSets,
         volume: s.totalVolume,
         duration: s.duration,
@@ -439,8 +531,16 @@ export function buildPlannedMapFromBridgeSessions(
 
 /** Извлечь данные факта из WorkoutLog[] */
 export function buildActualMapFromWorkoutLogs(
-  logs: { date: string; exercises?: { exerciseName?: string; sets?: any[]; totalVolume?: number }[]; duration?: number }[],
-  startDate: string, endDate: string,
+  logs: {
+    date: string;
+    id?: string;
+    split?: string;
+    manual?: boolean;
+    exercises?: { exerciseName?: string; sets?: any[]; totalVolume?: number }[];
+    duration?: number;
+  }[],
+  startDate: string,
+  endDate: string,
 ): Map<string, ActualSession> {
   const map = new Map<string, ActualSession>();
   for (const l of logs) {
@@ -450,10 +550,13 @@ export function buildActualMapFromWorkoutLogs(
       const sets = exs.reduce((sum, e) => sum + (e.sets?.length || 0), 0);
       map.set(l.date, {
         date: l.date,
-        exercises: exs.map(e => e.exerciseName || ''),
+        exercises: exs.map((e) => e.exerciseName || ''),
         sets,
         volume: vol,
         duration: l.duration || 0,
+        // Маркер ручной отметки: сам лог-виртуалка имеет id `cal_man_*` и
+        // `split: 'manual'`, явное поле manual тоже принимаем.
+        manual: l.manual === true || l.split === 'manual' || String(l.id || '').startsWith('cal_man_'),
       });
     }
   }
@@ -462,19 +565,37 @@ export function buildActualMapFromWorkoutLogs(
 
 /**
  * Обзор мезоцикла — агрегация по неделям с планом vs факт.
- * weeks — массив { weekNumber, plannedSessions, completedSessions, plannedVolume, actualVolume }
+ * weeks — массив { weekNumber, plannedSessions, dueSessions?, completedSessions, plannedVolume, actualVolume }
  */
 export function getMesocycleOverview(
-  id: string, name: string,
-  startDate: string, endDate: string,
-  weeks: { weekNumber: number; plannedSessions: number; completedSessions: number; plannedVolume: number; actualVolume: number; mesocyclePhase?: string }[],
+  id: string,
+  name: string,
+  startDate: string,
+  endDate: string,
+  weeks: {
+    weekNumber: number;
+    plannedSessions: number;
+    dueSessions?: number;
+    completedSessions: number;
+    plannedVolume: number;
+    actualVolume: number;
+    mesocyclePhase?: string;
+  }[],
 ): MesocycleOverview {
   const phaseMap = new Map<string, { weeks: number; compliance: number }>();
-  let totalPlanned = 0, totalCompleted = 0, totalPlannedVol = 0, totalActualVol = 0;
+  let totalPlanned = 0,
+    totalDue = 0,
+    totalCompleted = 0,
+    totalPlannedVol = 0,
+    totalActualVol = 0;
 
-  const weekCompliance = weeks.map(w => {
-    const compliance = w.plannedSessions > 0 ? Math.round((w.completedSessions / w.plannedSessions) * 100) : 0;
+  const weekCompliance = weeks.map((w) => {
+    // Знаменатель — наступившие/закрытые сессии (dueSessions); для старых
+    // вызывающих без поля остаётся прежний plannedSessions.
+    const due = typeof w.dueSessions === 'number' ? w.dueSessions : w.plannedSessions;
+    const compliance = due > 0 ? Math.round(Math.min(100, (w.completedSessions / due) * 100)) : 0;
     totalPlanned += w.plannedSessions;
+    totalDue += due;
     totalCompleted += w.completedSessions;
     totalPlannedVol += w.plannedVolume;
     totalActualVol += w.actualVolume;
@@ -487,10 +608,12 @@ export function getMesocycleOverview(
   });
 
   const phaseDistribution = Array.from(phaseMap.entries()).map(([phase, v]) => ({
-    phase, weeks: v.weeks, compliance: Math.round(v.compliance / v.weeks),
+    phase,
+    weeks: v.weeks,
+    compliance: Math.round(v.compliance / v.weeks),
   }));
 
-  const overallCompliance = totalPlanned > 0 ? Math.round((totalCompleted / totalPlanned) * 100) : 0;
+  const overallCompliance = totalDue > 0 ? Math.round(Math.min(100, (totalCompleted / totalDue) * 100)) : 0;
 
   // Trend: сравниваем первую и последнюю неделю
   let trend: MesocycleOverview['trend'] = 'stable';
@@ -500,7 +623,10 @@ export function getMesocycleOverview(
   }
 
   return {
-    id, name, startDate, endDate,
+    id,
+    name,
+    startDate,
+    endDate,
     totalWeeks: weeks.length,
     weekCompliance,
     totalPlannedSessions: totalPlanned,
@@ -522,7 +648,7 @@ import { loadWaterLog, addWater } from './nutrition-tracker.engine';
 export function getTodayWaterLog(goalMl: number = 3000): WaterLog {
   const today = localIsoDate();
   const entries = loadWaterLog();
-  const todayEntry = entries.find(e => e.date === today);
+  const todayEntry = entries.find((e) => e.date === today);
   const total = todayEntry?.amountMl || 0;
 
   // Generate hourly dummy log (simplified)
@@ -548,47 +674,45 @@ export function getWaterStats(): WaterStats {
   const today = localIsoDate();
 
   // Today
-  const todayEntry = entries.find(e => e.date === today) || { date: today, amountMl: 0 };
+  const todayEntry = entries.find((e) => e.date === today) || { date: today, amountMl: 0 };
   const todayLog: WaterLog = {
-    date: today, hourlyLogs: [], totalMl: todayEntry.amountMl,
-    goalMl: 3000, percentComplete: Math.round((todayEntry.amountMl / 3000) * 100),
+    date: today,
+    hourlyLogs: [],
+    totalMl: todayEntry.amountMl,
+    goalMl: 3000,
+    percentComplete: Math.round((todayEntry.amountMl / 3000) * 100),
   };
 
   // Week avg
   const weekAgo = localIsoDateOffset(-7);
-  const weekEntries = entries.filter(e => e.date >= weekAgo);
-  const weekAvg = weekEntries.length > 0
-    ? Math.round(weekEntries.reduce((s, e) => s + e.amountMl, 0) / weekEntries.length)
-    : 0;
+  const weekEntries = entries.filter((e) => e.date >= weekAgo);
+  const weekAvg =
+    weekEntries.length > 0 ? Math.round(weekEntries.reduce((s, e) => s + e.amountMl, 0) / weekEntries.length) : 0;
 
   // Month avg
   const monthAgo = localIsoDateOffset(-30);
-  const monthEntries = entries.filter(e => e.date >= monthAgo);
-  const monthAvg = monthEntries.length > 0
-    ? Math.round(monthEntries.reduce((s, e) => s + e.amountMl, 0) / monthEntries.length)
-    : 0;
+  const monthEntries = entries.filter((e) => e.date >= monthAgo);
+  const monthAvg =
+    monthEntries.length > 0 ? Math.round(monthEntries.reduce((s, e) => s + e.amountMl, 0) / monthEntries.length) : 0;
 
   // Best day
   const sorted = [...entries].sort((a, b) => b.amountMl - a.amountMl);
-  const bestDay = sorted.length > 0
-    ? { date: sorted[0].date, amount: sorted[0].amountMl }
-    : { date: today, amount: 0 };
+  const bestDay = sorted.length > 0 ? { date: sorted[0].date, amount: sorted[0].amountMl } : { date: today, amount: 0 };
 
   // Streak
   let streak = 0;
-  const dates = [...new Set(entries.map(e => e.date))].sort().reverse();
+  const dates = [...new Set(entries.map((e) => e.date))].sort().reverse();
   for (const d of dates) {
-    const entry = entries.find(e => e.date === d);
+    const entry = entries.find((e) => e.date === d);
     if (entry && entry.amountMl >= 2500) streak++;
     else break;
   }
 
   // Trend
   const prevWeek = localIsoDateOffset(-14);
-  const prevWeekEntries = entries.filter(e => e.date >= prevWeek && e.date < weekAgo);
-  const prevAvg = prevWeekEntries.length > 0
-    ? prevWeekEntries.reduce((s, e) => s + e.amountMl, 0) / prevWeekEntries.length
-    : weekAvg;
+  const prevWeekEntries = entries.filter((e) => e.date >= prevWeek && e.date < weekAgo);
+  const prevAvg =
+    prevWeekEntries.length > 0 ? prevWeekEntries.reduce((s, e) => s + e.amountMl, 0) / prevWeekEntries.length : weekAvg;
   const trend = prevAvg > 0 ? Math.round(((weekAvg - prevAvg) / prevAvg) * 100) : 0;
 
   return { today: todayLog, weekAvg, monthAvg, bestDay, streak, trend };
@@ -621,5 +745,7 @@ export function exportWorkoutsToCSV(): string {
       }
     }
     return csv;
-  } catch { return 'No data'; }
+  } catch {
+    return 'No data';
+  }
 }

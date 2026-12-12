@@ -17,6 +17,7 @@ import { ruCount, RU_SESSIONS, RU_WEEKS } from '../ru-plural';
 import { getCycleById } from '../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../data/lms-cycles/lms-types';
 import type { BBPlan, BBWeek, BBSession, BBExercise, BBSet } from '../bb/bb-builder.engine';
+import { notifyPlRuntimeSaved, PL_RUNTIME_KEY } from '../../core/pl-runtime-events';
 import {
   type UserProgram,
   type ProgramMeta,
@@ -217,17 +218,60 @@ export function saveUserProgram(program: UserProgram, note?: string): UserProgra
   return trySaveUserProgram(program, note).programs;
 }
 
+/**
+ * Снять опубликованный план, если sidecar `he_pl_runtime_src` относится к
+ * удаляемой программе. Импортировать `plan-auto-advance` нельзя — он сам
+ * импортирует `getUserProgram` из этого модуля (цикл), поэтому ключи читаем
+ * напрямую, а сигнал шлём из `core/pl-runtime-events`.
+ */
+function clearRuntimeForDeletedProgram(id: string): void {
+  let owned = false;
+  try {
+    const raw = localStorage.getItem('he_pl_runtime_src');
+    if (raw) {
+      const sidecar = JSON.parse(raw) as { programId?: unknown } | null;
+      owned = !!sidecar && typeof sidecar === 'object' && sidecar.programId === id;
+    }
+  } catch {
+    owned = false;
+  }
+  if (!owned) return;
+  try {
+    localStorage.removeItem('he_pl_runtime_src');
+    localStorage.removeItem(PL_RUNTIME_KEY);
+    notifyPlRuntimeSaved();
+  } catch {
+    /* хранилище недоступно — удаление программы уже состоялось, runtime не трогаем */
+  }
+}
+
+/** Сигнал UI об изменении undo-истории (имя события принадлежит
+ *  `TrainingScreen_parts/hooks/program-undo-history.ts`, импорт UI из engine не нужен). */
+function notifyEditorHistoryChangedLocal(): void {
+  try {
+    if (typeof window !== 'undefined') window.dispatchEvent(new Event('he-editor-history-changed'));
+  } catch {
+    /* SSR/тест без window */
+  }
+}
+
 export function deleteUserProgram(id: string): UserProgram[] {
   const all = loadUserPrograms().filter((p) => p.meta.id !== id);
   try {
     localStorage.setItem(KEY, JSON.stringify(all));
-  } catch (_e) {
-    /* ignore */
+  } catch {
+    // Запись не легла — программа осталась в хранилище. Возвращаем реальное
+    // состояние, чтобы UI не показывал «Удалено» и не терял runtime-план.
+    return loadUserPrograms();
   }
+  clearRuntimeForDeletedProgram(id);
+  notifyEditorHistoryChangedLocal();
   return all;
 }
 
-/** Удалить одну запись из meta.revisions (по индексу). Пересохраняет программу без неё. */
+/** Удалить одну запись из meta.revisions (по индексу). Пересохраняет программу без неё.
+ *  При ошибке записи возвращает null: ревизия остаётся и в хранилище, и в UI —
+ *  молча терять её нельзя (вызывающий не применяет null). */
 export function deleteRevision(id: string, revIdx: number): UserProgram | null {
   const all = loadUserPrograms();
   const idx = all.findIndex((p) => p.meta.id === id);
@@ -241,7 +285,9 @@ export function deleteRevision(id: string, revIdx: number): UserProgram | null {
   try {
     localStorage.setItem(KEY, JSON.stringify(all));
   } catch {
-    /* ignore */
+    // Запись не легла: возвращаем null (UI не меняем), иначе удалённая ревизия
+    // исчезнет из состояния до следующего успешного сохранения.
+    return null;
   }
   return updated;
 }
@@ -284,6 +330,63 @@ function supersetCycleLength(graph: Record<string, string>, start: string): numb
     id = next;
   }
   return 0;
+}
+
+/** Валидация обязательного содержимого блока (BB/ARM/COMBAT): ошибки, а не косметика. */
+function pushExerciseContentIssues(
+  issues: ValidationIssue[],
+  block: UserBlock,
+  week: number,
+  sessionName: string,
+): void {
+  const where = `Нед ${week} ${sessionName || 'Тренировка'}`;
+  const name = typeof block.exerciseName === 'string' ? block.exerciseName.trim() : '';
+  const sets = Array.isArray(block.sets) ? block.sets : [];
+  // Блок-черновик: имя ещё не выбрано, осмысленной нагрузки нет — такие блоки создают
+  // resizeTrainingSessions и авто-заполнение. Пока это заготовка, она не блокирует
+  // сохранение; публикация (ManualExport) всё равно отбрасывает блоки без exerciseName.
+  const isDraft =
+    !name &&
+    sets.length <= 1 &&
+    !block.supersetWith &&
+    !block.supersetKind &&
+    sets.every(
+      (set) =>
+        !set ||
+        (!(typeof set.weight === 'number' && set.weight > 0) &&
+          set.pctOf1RM == null &&
+          set.velocityMs == null &&
+          !set.technique &&
+          !set.techniques?.length &&
+          (!set.setKind || set.setKind === 'normal')),
+    );
+  if (!name && !isDraft) {
+    issues.push({
+      level: 'error',
+      code: 'NO_EXERCISE_NAME',
+      message: `${where}: блок без exerciseName — выберите упражнение`,
+    });
+  }
+  const label = name || 'блок';
+  if (sets.length === 0) {
+    issues.push({
+      level: 'error',
+      code: 'BLOCK_EMPTY_SETS',
+      message: `${where} ${label}: 0 подходов — добавьте хотя бы один`,
+    });
+    return;
+  }
+  // 0 повторов допустим только в сете, помеченном AMRAP (setKind). AMRAP-строка
+  // в соседнем сете не оправдывает numeric 0: блок [AMRAP, 0] — ошибка.
+  const isAmrapSet = (set: UserSet): boolean =>
+    set?.setKind === 'amrap' || (typeof set?.reps === 'string' && /amrap|max/i.test(set.reps));
+  if (sets.some((set) => set?.reps === 0 && !isAmrapSet(set))) {
+    issues.push({
+      level: 'error',
+      code: 'BLOCK_ZERO_REPS',
+      message: `${where} ${label}: 0 повторений без AMRAP — укажите повторы числами или AMRAP`,
+    });
+  }
 }
 
 /** Валидировать UserProgram: errors (блокирующие), warnings (предупреждения), info (информация). */
@@ -330,6 +433,7 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
         const blockIds = new Set(s.blocks.map((b) => b.id));
         for (const b of s.blocks) {
           totalExercises++;
+          pushExerciseContentIssues(issues, b, w.week, s.name);
           const m = (b.muscle || 'other').toLowerCase();
           if (!m) continue;
           weekSets[m] = (weekSets[m] || 0) + (b.sets?.length || 0);
@@ -452,6 +556,7 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
             });
           }
           for (const b of s.blocks || []) {
+            pushExerciseContentIssues(issues, b, w.week, s.name);
             for (const st of b.sets ?? []) {
               if (typeof st.rir === 'number' && (st.rir < 0 || st.rir > 5)) {
                 issues.push({
@@ -482,6 +587,7 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
           });
         }
         for (const b of s.blocks) {
+          pushExerciseContentIssues(issues, b, w.week, s.name);
           for (const st of b.sets ?? []) {
             if (typeof st.rir === 'number' && (st.rir < 0 || st.rir > 5)) {
               issues.push({ level: 'warning', code: 'RIR_RANGE', message: `${b.exerciseName}: RIR ${st.rir} вне 0-5` });
@@ -500,10 +606,43 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
     if (!program.pl.sourceCycleId && (!program.pl.customWeeks || program.pl.customWeeks.length === 0)) {
       issues.push({ level: 'error', code: 'NO_CYCLE', message: 'Не выбран ПЛ-цикл и нет своего custom-цикла' });
     }
-    if (program.pl.customWeeks && program.pl.customWeeks.length > 0) {
+    // Проверки содержимого — только для своего цикла: у LMS-ссылки customWeeks лишь
+    // оверлей/скелет и на публикацию не влияет.
+    const customWeeks = !program.pl.sourceCycleId ? program.pl.customWeeks : undefined;
+    if (customWeeks && customWeeks.length > 0) {
       let totalPLEx = 0;
-      for (const w of program.pl.customWeeks) {
-        for (const d of w.days) totalPLEx += d.exercises?.length || 0;
+      for (const w of customWeeks) {
+        for (const d of w.days ?? []) {
+          const dayLabel = `Нед ${w.week} ${d.name || 'День'}`;
+          for (const ex of d.exercises ?? []) {
+            totalPLEx++;
+            // Имя в ПЛ — подпись поверх lift; runtime сохраняет безымянные упражнения
+            // (данные не теряются), поэтому пустое имя — предупреждение, не блокер.
+            const exName = typeof ex.name === 'string' ? ex.name.trim() : '';
+            const label = exName || 'упражнение';
+            if (!exName) {
+              issues.push({
+                level: 'warning',
+                code: 'NO_EXERCISE_NAME',
+                message: `${dayLabel}: упражнение без названия — выберите упражнение`,
+              });
+            }
+            const exSets = Array.isArray(ex.sets) ? ex.sets : [];
+            if (exSets.length === 0) {
+              issues.push({
+                level: 'error',
+                code: 'BLOCK_EMPTY_SETS',
+                message: `${dayLabel} ${label}: 0 подходов — добавьте хотя бы один`,
+              });
+            } else if (exSets.some((set) => set?.reps === 0)) {
+              issues.push({
+                level: 'error',
+                code: 'BLOCK_ZERO_REPS',
+                message: `${dayLabel} ${label}: 0 повторений — укажите повторы`,
+              });
+            }
+          }
+        }
       }
       if (totalPLEx === 0) {
         issues.push({
@@ -532,6 +671,13 @@ export function validateProgram(program: UserProgram): ValidationIssue[] {
       } else if (program.hybrid.bbWeeks.length === 0) {
         issues.push({ level: 'info', code: 'HYBRID_NO_BB', message: 'Hybrid без ББ-недель — добавьте ББ-аксессуары' });
       } else {
+        for (const week of program.hybrid.bbWeeks) {
+          for (const session of week.sessions ?? []) {
+            for (const block of session.blocks ?? []) {
+              pushExerciseContentIssues(issues, block, week.week, session.name);
+            }
+          }
+        }
         if (
           typeof program.hybrid.weeksOverride === 'number' &&
           program.hybrid.weeksOverride !== program.hybrid.bbWeeks.length

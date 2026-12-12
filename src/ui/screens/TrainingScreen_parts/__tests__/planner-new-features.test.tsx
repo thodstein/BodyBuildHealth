@@ -154,6 +154,34 @@ describe('RirWaveControl — массовая волна RIR', () => {
 
     expect(getByTestId('rir-wave-panel').textContent).toContain('Н1: RIR 3');
   });
+
+  it('beginner: волна не опускает RIR ниже 1', () => {
+    const onApply = vi.fn();
+    const weeks = [week(1, 2), week(2, 2), week(3, 2)];
+
+    const { getByLabelText } = render(<RirWaveControl weeks={weeks} level="beginner" onApply={onApply} />);
+
+    fireEvent.click(getByLabelText('RIR-волна по неделям'));
+    fireEvent.change(getByLabelText('Стартовый RIR'), { target: { value: '1' } });
+    fireEvent.click(getByLabelText('Применить RIR-волну'));
+
+    const out: UserWeek[] = onApply.mock.calls[0][0];
+    expect(out.map((w) => w.sessions[0].blocks[0].sets[0].rir)).toEqual([1, 1, 1]);
+  });
+
+  it('advanced: RIR 0 только в последнюю неделю', () => {
+    const onApply = vi.fn();
+    const weeks = [week(1, 2), week(2, 2), week(3, 2)];
+
+    const { getByLabelText } = render(<RirWaveControl weeks={weeks} level="advanced" onApply={onApply} />);
+
+    fireEvent.click(getByLabelText('RIR-волна по неделям'));
+    fireEvent.change(getByLabelText('Стартовый RIR'), { target: { value: '1' } });
+    fireEvent.click(getByLabelText('Применить RIR-волну'));
+
+    const out: UserWeek[] = onApply.mock.calls[0][0];
+    expect(out.map((w) => w.sessions[0].blocks[0].sets[0].rir)).toEqual([1, 1, 0]);
+  });
 });
 
 function programFixture(): UserProgram {

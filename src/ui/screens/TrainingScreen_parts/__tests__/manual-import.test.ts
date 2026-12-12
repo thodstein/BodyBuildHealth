@@ -5,6 +5,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createElement } from 'react';
 import { readFileSync } from 'node:fs';
+import * as XLSX from 'xlsx';
 import { render } from '@testing-library/react';
 import { buildProgramCsv, buildProgramXlsx } from '../../../../engines/manual-constructor/manual-export-pro.engine';
 import { loadUserPrograms, trySaveUserProgram } from '../../../../engines/user-program/program-store';
@@ -879,23 +880,262 @@ describe('маркер «Блок» — компактные ПЛ-строки',
     expect(block.sets.map((set) => set.reps)).toEqual([5, 5, 5]);
   });
 
-  it('opts.week: индексы сессии/блока считаются внутри выбранной недели', () => {
-    const csv = buildProgramCsv(makeTwoWeekPlProgram(), { week: 2 });
-    expect(csv.split('\n')[0].endsWith(',Сессия,Блок')).toBe(true);
-    const rows = csv.trim().split('\n').slice(1);
-    expect(rows).toHaveLength(2);
-    expect(rows.map((line) => line.split(',').slice(-2))).toEqual([
+  it('opts.week: индексы сессии/блока считаются внутри недели и не сдвигаются', () => {
+    // Полный экспорт: маркеры «Сессия»/«Блок» начинаются с 1 на каждой неделе.
+    const full = buildProgramCsv(makeTwoWeekPlProgram());
+    expect(full.split('\n')[0].endsWith(',Сессия,Блок')).toBe(true);
+    expect(
+      full
+        .trim()
+        .split('\n')
+        .slice(1)
+        .map((line) => line.split(',').slice(-2)),
+    ).toEqual([
+      ['1', '1'],
       ['1', '1'],
       ['1', '2'],
     ]);
+
+    const csv = buildProgramCsv(makeTwoWeekPlProgram(), { week: 1 });
+    const rows = csv.trim().split('\n').slice(1);
+    expect(rows).toHaveLength(1);
+    expect(rows.map((line) => line.split(',').slice(-2))).toEqual([['1', '1']]);
 
     const result = parseProgramCsv(csv);
     expect(result.ok, result.ok ? '' : result.error).toBe(true);
     if (!result.ok) return;
 
     const weeks = result.program.bb!.weeks;
-    expect(weeks.map((week) => week.week)).toEqual([2]);
+    expect(weeks.map((week) => week.week)).toEqual([1]);
+    expect(weeks[0].sessions[0].blocks.map((block) => block.exerciseName)).toEqual(['Приседания']);
+    expect(result.program.meta.weeks).toBe(1);
+    expect(result.program.meta.daysPerWeek).toBe(1);
+  });
+
+  it('экспорт только недели 2 (opts.week) перенумеровывается в 1 и импортируется', () => {
+    const csv = buildProgramCsv(makeTwoWeekPlProgram(), { week: 2 });
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const weeks = result.program.bb!.weeks;
+    expect(weeks.map((week) => week.week)).toEqual([1]);
     expect(weeks[0].sessions[0].blocks.map((block) => block.exerciseName)).toEqual(['Приседания', 'Жим лёжа']);
+    expect(weeks[0].sessions[0].blocks.map((block) => block.sets.length)).toEqual([3, 3]);
+    expect(result.program.meta.weeks).toBe(1);
+  });
+});
+
+describe('краевые случаи импорта: имена, %1RM, недели, повторы, неконечные числа', () => {
+  it('пустое «Упражнение» — ошибка с номером строки, а не тихий пропуск', () => {
+    const result = parseProgramCsv([HEADER, csvRow({ exercise: '' })].join('\n'));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('Строка 2');
+      expect(result.error).toContain('«Упражнение»');
+      expect(result.error).toContain('пустое');
+    }
+  });
+
+  it('частично пустая ПЛ-программа: имя упражнения пустое — ошибка, подходы не теряются молча', () => {
+    const program = makeCompactPlProgram();
+    program.pl!.customWeeks[0].days[0].exercises[0].name = '';
+
+    const result = parseProgramCsv(buildProgramCsv(program));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('Строка 2');
+      expect(result.error).toContain('«Упражнение»');
+      expect(result.error).toContain('пустое');
+    }
+  });
+
+  it('%1RM: доля вместо процентов — подсказка «укажите проценты (75), а не долю (0.75)»', () => {
+    for (const pct of ['0.75', '0,75', '0.05']) {
+      const result = parseProgramCsv([HEADER, csvRow({ pct })].join('\n'));
+      expect(result.ok, `pct=${pct}`).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain('Строка 2');
+        expect(result.error).toContain('а не долю');
+      }
+    }
+  });
+
+  it('%1RM: 0 и 250 — ошибка диапазона 1–200', () => {
+    for (const pct of ['0', '250']) {
+      const result = parseProgramCsv([HEADER, csvRow({ pct })].join('\n'));
+      expect(result.ok, `pct=${pct}`).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain('Строка 2');
+        expect(result.error).toContain('1–200');
+      }
+    }
+  });
+
+  it('%1RM: 5 % (скорость/реабилитация) проходит и переживает round-trip', () => {
+    const result = parseProgramCsv([HEADER, csvRow({ pct: '5' })].join('\n'));
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+
+    const set = result.program.bb!.weeks[0].sessions[0].blocks[0].sets[0];
+    expect(set.pctOf1RM).toBe(0.05);
+    expect(set.weightMode).toBe('pct');
+
+    // Экспорт пишет «5», импорт снова даёт 0.05 — файл не ломается на низких %.
+    const csv = buildProgramCsv(result.program);
+    const again = parseProgramCsv(csv);
+    expect(again.ok, again.ok ? '' : again.error).toBe(true);
+    if (again.ok) {
+      expect(again.program.bb!.weeks[0].sessions[0].blocks[0].sets[0].pctOf1RM).toBe(0.05);
+    }
+  });
+
+  it('%1RM: дробные проценты (72.5) сохраняются как 0.725, граница 10 — как 0.1', () => {
+    const fractional = parseProgramCsv([HEADER, csvRow({ pct: '72.5' })].join('\n'));
+    expect(fractional.ok, fractional.ok ? '' : fractional.error).toBe(true);
+    if (fractional.ok) {
+      const set = fractional.program.bb!.weeks[0].sessions[0].blocks[0].sets[0];
+      expect(set.pctOf1RM).toBe(0.725);
+      expect(set.weightMode).toBe('pct');
+    }
+
+    const boundary = parseProgramCsv([HEADER, csvRow({ pct: '10' })].join('\n'));
+    expect(boundary.ok, boundary.ok ? '' : boundary.error).toBe(true);
+    if (boundary.ok) {
+      expect(boundary.program.bb!.weeks[0].sessions[0].blocks[0].sets[0].pctOf1RM).toBe(0.1);
+    }
+  });
+
+  it('недели 1 и 5 — ошибка «недели должны идти подряд 1..N»', () => {
+    const csv = [
+      HEADER,
+      csvRow({ week: '1', exercise: 'Жим лёжа' }),
+      csvRow({ week: '5', exercise: 'Приседания' }),
+    ].join('\n');
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('подряд 1..2');
+      expect(result.error).toContain('в файле 1, 5');
+    }
+  });
+
+  it('только неделя 2 (без первой) — ошибка: runtime индексирует по week-1', () => {
+    const result = parseProgramCsv([HEADER, csvRow({ week: '2' })].join('\n'));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('подряд 1..1');
+      expect(result.error).toContain('в файле 2');
+    }
+  });
+
+  it('meta: weeks — длина цикла, daysPerWeek — максимум дней при разной ширине недель', () => {
+    const csv = [
+      HEADER,
+      csvRow({ week: '1', day: 'День 1', exercise: 'Жим лёжа' }),
+      csvRow({ week: '2', day: 'День 1', exercise: 'Приседания' }),
+      csvRow({ week: '2', day: 'День 2', exercise: 'Тяга штанги' }),
+    ].join('\n');
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    expect(result.program.meta.weeks).toBe(2);
+    expect(result.program.meta.daysPerWeek).toBe(2);
+    expect(result.program.bb!.weeks.map((week) => week.sessions.length)).toEqual([1, 2]);
+  });
+
+  it('повторы: диапазоны «8-10»/«8–10» — строкой, одиночное число — числом, AMRAP — как раньше', () => {
+    const csv = [
+      HEADER,
+      csvRow({ exercise: 'Жим лёжа', reps: '8-10' }),
+      csvRow({ exercise: 'Тяга штанги', reps: '8–10' }),
+      csvRow({ exercise: 'Приседания', reps: '5' }),
+      csvRow({ exercise: 'Подтягивания', reps: 'AMRAP' }),
+    ].join('\n');
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const blocks = result.program.bb!.weeks[0].sessions[0].blocks;
+    expect(blocks.map((block) => block.sets.map((set) => set.reps))).toEqual([['8-10'], ['8-10'], [5], ['AMRAP']]);
+  });
+
+  it('нечисловой диапазон повторов («восемь-десять») — ошибка строки', () => {
+    const result = parseProgramCsv([HEADER, csvRow({ reps: 'восемь-десять' })].join('\n'));
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('Строка 2');
+      expect(result.error).toContain('«Повт»');
+    }
+  });
+
+  it('«Infinity»/«1e309» в числовых ячейках — ошибка строки, не неконечное значение', () => {
+    const cases: Array<{ label: string; row: string }> = [
+      { label: 'кг', row: csvRow({ weight: 'Infinity' }) },
+      { label: 'кг', row: csvRow({ weight: '1e309' }) },
+      { label: '%1RM', row: csvRow({ pct: 'Infinity' }) },
+      { label: 'Сеты', row: csvRow({ sets: '1e309' }) },
+      { label: 'Повт', row: csvRow({ reps: '1e309' }) },
+    ];
+    for (const { label, row } of cases) {
+      const result = parseProgramCsv([HEADER, row].join('\n'));
+      expect(result.ok, `${label}: ${row}`).toBe(false);
+      if (!result.ok) {
+        expect(result.error).toContain('Строка 2');
+        expect(result.error).toContain(`«${label}»`);
+      }
+    }
+  });
+
+  it('XLSX: неконечное число в «кг» — ошибка строки, а не потерянная ячейка', () => {
+    const sheet = XLSX.utils.aoa_to_sheet([
+      ['Неделя', 'День', 'Упражнение', 'Сеты', 'Повт', 'кг'],
+      [1, 'День 1', 'Жим лёжа', 1, 8, Infinity],
+    ]);
+    const book = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(book, sheet, 'Программа');
+    const bytes = XLSX.write(book, { type: 'array', bookType: 'xlsx' }) as ArrayBuffer;
+
+    const result = parseProgramXlsx(bytes);
+
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain('Строка 2');
+      expect(result.error).toContain('«кг»');
+    }
+  });
+
+  it('«accumulation (deload)» — фаза accumulation с флагом deload', () => {
+    const result = parseProgramCsv([HEADER, csvRow({ phase: 'accumulation (deload)' })].join('\n'));
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const week = result.program.bb!.weeks[0];
+    expect(week.phase).toBe('accumulation');
+    expect(week.deload).toBe(true);
+  });
+
+  it('BB phase «deload» с deload:false импортируется как deload:true (ожидаемо)', () => {
+    const program = makeProgram();
+    program.bb!.weeks[1].phase = 'deload';
+    program.bb!.weeks[1].deload = false;
+
+    // Экспорт пишет «deload» без суффикса: фаза уже deload.
+    const csv = buildProgramCsv(program);
+    const result = parseProgramCsv(csv);
+
+    expect(result.ok, result.ok ? '' : result.error).toBe(true);
+    if (!result.ok) return;
+    const week = result.program.bb!.weeks[1];
+    expect(week.phase).toBe('deload');
+    expect(week.deload).toBe(true);
   });
 });
 

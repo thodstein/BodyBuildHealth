@@ -21,10 +21,17 @@
 import type { BBPlan } from './bb-builder.engine';
 import { ruAdjCount, RU_ADJ_DIRECT, RU_SETS } from '../ru-plural';
 import { BB_MRV_TOLERANCE } from './bb-validator.engine';
-import { QUALITY_GRADE_THRESHOLDS } from '../quality-score-v2.engine';
+import { QUALITY_GRADE_THRESHOLDS, SESSION_MAV_CAP } from '../quality-score-v2.engine';
 import { getVolumeLandmarks, MUSCLE_LABEL_RU } from '../volume-landmarks.engine';
 import { aggregateBBVolume, computeMuscleBalance, sessionLimitsFor } from './bb-volume.engine';
-import { canonicalMuscle, specResForWeekSchedule, tradeoffForWeek, expandDonorMuscles, isSpecializationWeak, isSpecializationFocus } from './bb-specialization.engine';
+import {
+  canonicalMuscle,
+  specResForWeekSchedule,
+  tradeoffForWeek,
+  expandDonorMuscles,
+  isSpecializationWeak,
+  isSpecializationFocus,
+} from './bb-specialization.engine';
 import { sessionsWithMuscleInWeek } from './bb-frequency';
 import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
 import { derivePattern } from '../movement-pattern';
@@ -111,7 +118,14 @@ export interface BBProWeekScore {
   patterns: BBProPatternRow[];
   angles: BBProAngleRow[];
   stretches: BBProStretchRow[];
-  technique: { totalBlocks: number; withTechnique: number; pct: number; distinct: string[]; ok: boolean; issue?: string };
+  technique: {
+    totalBlocks: number;
+    withTechnique: number;
+    pct: number;
+    distinct: string[];
+    ok: boolean;
+    issue?: string;
+  };
   goalAlignment: { goal: string; ok: boolean; issue?: string; recommendation?: string };
   totalIssues: string[];
   totalRecommendations: string[];
@@ -191,7 +205,9 @@ function snapOf(plan: PlanLike): Record<string, any> {
     calorieSurplus: s.calorieSurplus,
     proteinPerKg: s.proteinPerKg,
     labMrvMultiplier: s.labMrvMultiplier,
-    injuries: s.injuries ?? (plan as any).safetyConstraints?.excludedMuscles?.map((m: string) => ({ muscle: m, exclude: true })),
+    injuries:
+      s.injuries ??
+      (plan as any).safetyConstraints?.excludedMuscles?.map((m: string) => ({ muscle: m, exclude: true })),
     equipment: s.equipment ?? (plan as any).safetyConstraints?.equipment,
     autoDeload: s.autoDeload,
     weakPoints: s.weakPoints,
@@ -208,7 +224,10 @@ function weekByNo(plan: PlanLike, weekNo: number): any | undefined {
   return weeks.find((w: any) => w.week === weekNo) || weeks[weekNo - 1];
 }
 
-function weekVolumeOf(plan: PlanLike, week: any): Record<string, { directSets: number; effectiveSets: number; fatigueWeightedSets: number }> {
+function weekVolumeOf(
+  plan: PlanLike,
+  week: any,
+): Record<string, { directSets: number; effectiveSets: number; fatigueWeightedSets: number }> {
   const stored = (plan as any).weeklyVolume?.[week.week];
   if (stored) return stored;
   return aggregateBBVolume(week.sessions || []);
@@ -223,15 +242,18 @@ function isTaperWeek(week: any): boolean {
 }
 
 function weekTotalSets(week: any): number {
-  return (week?.sessions || []).reduce((a: number, s: any) =>
-    a + (s.exercises || []).reduce((b: number, e: any) => b + (Number(e.sets) || 0), 0), 0);
+  return (week?.sessions || []).reduce(
+    (a: number, s: any) => a + (s.exercises || []).reduce((b: number, e: any) => b + (Number(e.sets) || 0), 0),
+    0,
+  );
 }
 
 function weekMinRir(week: any): number | null {
   const rirs: number[] = [];
-  for (const s of week?.sessions || []) for (const e of s.exercises || []) {
-    if (Number.isFinite(e.rir)) rirs.push(e.rir);
-  }
+  for (const s of week?.sessions || [])
+    for (const e of s.exercises || []) {
+      if (Number.isFinite(e.rir)) rirs.push(e.rir);
+    }
   return rirs.length ? Math.min(...rirs) : null;
 }
 
@@ -244,11 +266,22 @@ function injurySets(plan: PlanLike): { excluded: Set<string>; graded: Set<string
   for (const inj of list) {
     const m = inj?.muscle;
     if (!m) continue;
-    if (inj.exclude) { excluded.add(m); excluded.add(canonicalMuscle(m)); }
-    else { graded.add(m); graded.add(canonicalMuscle(m)); }
+    if (inj.exclude) {
+      excluded.add(m);
+      excluded.add(canonicalMuscle(m));
+    } else {
+      graded.add(m);
+      graded.add(canonicalMuscle(m));
+    }
   }
-  for (const m of ((plan as any).gradedMuscles || []) as string[]) { graded.add(m); graded.add(canonicalMuscle(m)); }
-  for (const m of ((plan as any).safetyConstraints?.excludedMuscles || []) as string[]) { excluded.add(m); excluded.add(canonicalMuscle(m)); }
+  for (const m of ((plan as any).gradedMuscles || []) as string[]) {
+    graded.add(m);
+    graded.add(canonicalMuscle(m));
+  }
+  for (const m of ((plan as any).safetyConstraints?.excludedMuscles || []) as string[]) {
+    excluded.add(m);
+    excluded.add(canonicalMuscle(m));
+  }
   // Исключение сильнее щадящего: чистим пересечения.
   for (const m of excluded) graded.delete(m);
   return { excluded, graded };
@@ -274,7 +307,9 @@ const sessionsWithMuscle = (week: any, muscle: string): number =>
  *  41 сет задуман, кап 42/46). Без лифта карточка штрафовала то, что
  *  конструктор построил осознанно. isPPL — тот же предикат (id содержит 'ppl'). */
 function isPPLPlan(plan: PlanLike): boolean {
-  return String((plan as any).pattern?.id || '').toLowerCase().includes('ppl');
+  return String((plan as any).pattern?.id || '')
+    .toLowerCase()
+    .includes('ppl');
 }
 
 const SHOULDER_HEADS = ['delt_front', 'delt_mid', 'delt_rear', 'shoulders'];
@@ -293,15 +328,33 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
   const muscles: BBWeeklyMuscleRow[] = [];
   if (!week) {
     return {
-      week: weekNo, phase: '—', isDeload: false, isTaper: false, score: 0, grade: gradeFor(0),
-      issues: [{ week: weekNo, severity: 'info', code: 'week_missing', message: `Недели ${weekNo} нет в плане`, source: 'факт плана' }],
-      muscles, balance: [], recommendations: [],
+      week: weekNo,
+      phase: '—',
+      isDeload: false,
+      isTaper: false,
+      score: 0,
+      grade: gradeFor(0),
+      issues: [
+        {
+          week: weekNo,
+          severity: 'info',
+          code: 'week_missing',
+          message: `Недели ${weekNo} нет в плане`,
+          source: 'факт плана',
+        },
+      ],
+      muscles,
+      balance: [],
+      recommendations: [],
     };
   }
   const level = levelOf(plan);
   const snap = snapOf(plan);
   const vol = weekVolumeOf(plan, week);
-  const targets = ((plan as any).volumeTargets || {}) as Record<string, { muscle: string; frequency: number; mev: number; mav: number; mrv: number; targetSets: number }>;
+  const targets = ((plan as any).volumeTargets || {}) as Record<
+    string,
+    { muscle: string; frequency: number; mev: number; mav: number; mrv: number; targetSets: number }
+  >;
   const caps = ((plan as any).mrvByMuscle || {}) as Record<string, number>;
   const schedule = (plan as any).specializationSchedule;
   const weekSpec = schedule
@@ -314,7 +367,11 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
   const deload = isDeloadWeek(week);
   const taper = !deload && isTaperWeek(week);
   let score = 100;
-  const penalize = (sev: BBQualityWeeklySeverity, pts: number, issue: Omit<BBQualityWeeklyIssue, 'week' | 'severity'>) => {
+  const penalize = (
+    sev: BBQualityWeeklySeverity,
+    pts: number,
+    issue: Omit<BBQualityWeeklyIssue, 'week' | 'severity'>,
+  ) => {
     issues.push({ week: week.week, severity: sev, ...issue });
     if (sev !== 'info') score -= pts;
   };
@@ -335,12 +392,21 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
     const targetFreq = t?.frequency ?? (plan as any).muscleFrequency?.[m] ?? 0;
     const factFreq = sessionsWithMuscle(week, m);
     const isTarget = weekSpec.active
-      ? (isSpecializationWeak(m, weekSpec as any) || isSpecializationFocus(m, weekSpec as any))
+      ? isSpecializationWeak(m, weekSpec as any) || isSpecializationFocus(m, weekSpec as any)
       : (snap.weakPoints || []).some((w: string) => canonicalMuscle(w) === canonicalMuscle(m));
     const row: BBWeeklyMuscleRow = {
-      muscle: m, label: muscleRu(m), directSets: factDirect, effectiveSets: factEff,
-      targetSets, mev, mav, mrv: cap || mrv, frequency: factFreq, targetFrequency: targetFreq,
-      status: 'ok', note: '',
+      muscle: m,
+      label: muscleRu(m),
+      directSets: factDirect,
+      effectiveSets: factEff,
+      targetSets,
+      mev,
+      mav,
+      mrv: cap || mrv,
+      frequency: factFreq,
+      targetFrequency: targetFreq,
+      status: 'ok',
+      note: '',
     };
 
     // 1. Исключённая травмой мышца: объём > 0 — нарушение параметра пользователя.
@@ -349,9 +415,12 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
         row.status = 'over';
         row.note = 'исключение нарушено';
         penalize('error', 12, {
-          muscle: m, code: 'excluded_muscle_trained',
+          muscle: m,
+          code: 'excluded_muscle_trained',
           message: `${muscleRu(m)}: исключена травмой (параметр), но в неделе ${ruAdjCount(factDirect, RU_ADJ_DIRECT, RU_SETS)}`,
-          source: 'параметр: исключение травмы', fact: factDirect, expected: 0,
+          source: 'параметр: исключение травмы',
+          fact: factDirect,
+          expected: 0,
         });
       } else {
         row.status = 'skipped';
@@ -362,7 +431,7 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
     }
 
     const graded = isGraded(m, inj);
-    const donor = donors.some(d => d === m || canonicalMuscle(d) === canonicalMuscle(m));
+    const donor = donors.some((d) => d === m || canonicalMuscle(d) === canonicalMuscle(m));
     const maintenance = !!(schedule?.active && !isTarget && t);
 
     const resens = String((week as any)?.phase || '').toLowerCase() === 'resensitization';
@@ -373,9 +442,12 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
       if (cap > 0 && factEff > cap * BB_MRV_TOLERANCE) {
         row.status = 'over';
         penalize('warning', 6, {
-          muscle: m, code: 'effective_mrv_overflow',
+          muscle: m,
+          code: 'effective_mrv_overflow',
           message: `${muscleRu(m)}: effective ${factEff} > капа плана ${cap} даже в ${deload ? 'делод' : 'taper'}`,
-          source: `кап плана ${cap} ×${BB_MRV_TOLERANCE}`, fact: factEff, expected: cap,
+          source: `кап плана ${cap} ×${BB_MRV_TOLERANCE}`,
+          fact: factEff,
+          expected: cap,
         });
       }
       muscles.push(row);
@@ -387,9 +459,12 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
       row.status = 'over';
       row.note = `перебор капа ${cap}`;
       penalize('warning', 6, {
-        muscle: m, code: 'effective_mrv_overflow',
+        muscle: m,
+        code: 'effective_mrv_overflow',
         message: `${muscleRu(m)}: effective ${factEff} > кап плана ${cap} (×${BB_MRV_TOLERANCE})`,
-        source: `кап плана ${cap}`, fact: factEff, expected: cap,
+        source: `кап плана ${cap}`,
+        fact: factEff,
+        expected: cap,
       });
       muscles.push(row);
       continue;
@@ -401,14 +476,24 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
       if (factDirect === 0 && factEff === 0) {
         row.status = 'by_design';
         row.note = 'щадящий режим — без нагрузки';
-        issues.push({ week: week.week, muscle: m, severity: 'info', code: 'graded_no_load', message: `${muscleRu(m)}: щадящий режим, нагрузка пропущена`, source: 'параметр: щадящая травма' });
+        issues.push({
+          week: week.week,
+          muscle: m,
+          severity: 'info',
+          code: 'graded_no_load',
+          message: `${muscleRu(m)}: щадящий режим, нагрузка пропущена`,
+          source: 'параметр: щадящая травма',
+        });
       } else if (factEff < floor) {
         row.status = 'low';
         row.note = 'ниже щадящего минимума';
         penalize('warning', 4, {
-          muscle: m, code: 'graded_below_floor',
+          muscle: m,
+          code: 'graded_below_floor',
           message: `${muscleRu(m)}: ${factEff} eff < щадящего минимума ${round1(floor)} (50% MEV ${mev})`,
-          source: `параметр: щадящая травма → минимум ${round1(floor)}`, fact: factEff, expected: round1(floor),
+          source: `параметр: щадящая травма → минимум ${round1(floor)}`,
+          fact: factEff,
+          expected: round1(floor),
         });
       } else {
         row.status = 'by_design';
@@ -421,14 +506,19 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
     // 5. Поддержание / донор: ожидаем MEV-полку, а не MAV.
     if (maintenance || donor) {
       const floor = mev * (donor ? donorFloorMult : 1) * DEFICIT_FLOOR;
-      const kind = donor ? `донор блока (пол ${round1(mev * donorFloorMult)})` : 'поддержание (цель блока — другие мышцы)';
+      const kind = donor
+        ? `донор блока (пол ${round1(mev * donorFloorMult)})`
+        : 'поддержание (цель блока — другие мышцы)';
       if (factEff < floor && mev > 0) {
         row.status = 'low';
         row.note = kind;
         penalize('warning', 4, {
-          muscle: m, code: donor ? 'donor_below_floor' : 'maintenance_below_mev',
+          muscle: m,
+          code: donor ? 'donor_below_floor' : 'maintenance_below_mev',
           message: `${muscleRu(m)}: ${factEff} eff < минимума ${round1(floor)} — ${kind}`,
-          source: `${donor ? `донорская полка ${round1(mev * donorFloorMult)}` : `MEV ${mev}`} (план)`, fact: factEff, expected: round1(floor),
+          source: `${donor ? `донорская полка ${round1(mev * donorFloorMult)}` : `MEV ${mev}`} (план)`,
+          fact: factEff,
+          expected: round1(floor),
         });
       } else {
         row.status = 'by_design';
@@ -443,52 +533,88 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
       row.status = 'low';
       row.note = `ниже минимума ${round1(mev * DEFICIT_FLOOR)}`;
       penalize('warning', 6, {
-        muscle: m, code: 'below_mev_floor',
+        muscle: m,
+        code: 'below_mev_floor',
         message: `${muscleRu(m)}: ${factEff} eff < 70% MEV (${round1(mev * DEFICIT_FLOOR)} при MEV ${mev})${isTarget ? ' — цель недели недогружена' : ''}`,
-        source: `MEV ${mev} (цель плана)`, fact: factEff, expected: round1(mev * DEFICIT_FLOOR),
+        source: `MEV ${mev} (цель плана)`,
+        fact: factEff,
+        expected: round1(mev * DEFICIT_FLOOR),
       });
     } else if (targetSets > 0 && Math.abs(factDirect - targetSets) > Math.max(3, targetSets * 0.3)) {
       row.status = factDirect > targetSets ? 'high' : 'low';
       row.note = `цель плана ${targetSets}`;
       penalize('warning', 2, {
-        muscle: m, code: 'off_target',
+        muscle: m,
+        code: 'off_target',
         message: `${muscleRu(m)}: ${ruAdjCount(factDirect, RU_ADJ_DIRECT, RU_SETS)} vs цель плана ${targetSets}`,
-        source: `цель плана ${targetSets}`, fact: factDirect, expected: targetSets,
+        source: `цель плана ${targetSets}`,
+        fact: factDirect,
+        expected: targetSets,
       });
     } else {
       row.status = 'ok';
       row.note = isTarget ? 'цель недели' : 'в цели плана';
     }
 
-    // 7. Частота — только если цель требует ≥2 и сплит физически позволяет.
+    // 7. Частота: при равном объёме 1× допустим (Schoenfeld 2019, PMID 30558493),
+    // если объём ≤ MAV и сессия ≤ практического cap (SESSION_MAV_CAP). Штраф —
+    // только когда объём реально требует разбивки и сплит это позволяет.
     if (targetFreq >= 2 && factFreq < 2 && factDirect > 0) {
       const pattern = (plan as any).pattern;
       const sessionsPerRotation = pattern?.sessionsPerRotation ?? week.sessions.length;
       const allows = sessionsPerRotation >= 4 || week.sessions.length >= 4;
-      if (allows) {
+      const oneSessionFits = mav > 0 && factDirect <= mav && factDirect <= SESSION_MAV_CAP;
+      if (allows && !oneSessionFits) {
         penalize('warning', 3, {
-          muscle: m, code: 'low_frequency',
-          message: `${muscleRu(m)}: частота ${factFreq}×/нед при цели ${targetFreq}× — сплит позволяет чаще`,
-          source: `частота цели ${targetFreq}× (план)`, fact: factFreq, expected: targetFreq,
+          muscle: m,
+          code: 'low_frequency',
+          message: `${muscleRu(m)}: частота ${factFreq}×/нед при цели ${targetFreq}× — объём ${factDirect} выше комфортного для одной сессии`,
+          source: `частота цели ${targetFreq}× (план)`,
+          fact: factFreq,
+          expected: targetFreq,
         });
         row.note += row.note ? ' · частота 1×' : 'частота 1×';
+      } else if (oneSessionFits) {
+        issues.push({
+          week: week.week,
+          muscle: m,
+          severity: 'info',
+          code: 'frequency_once_ok',
+          message: `${muscleRu(m)}: частота 1× при объёме ${factDirect} ≤ MAV (${mav}) — допустимо: при равном объёме 1×≈2× (Schoenfeld 2019)`,
+          source: `сплит ${pattern?.name || 'текущий'}`,
+        });
       } else {
-        issues.push({ week: week.week, muscle: m, severity: 'info', code: 'frequency_by_split', message: `${muscleRu(m)}: частота ${factFreq}× — предел сплита`, source: `сплит ${pattern?.name || 'текущий'}` });
+        issues.push({
+          week: week.week,
+          muscle: m,
+          severity: 'info',
+          code: 'frequency_by_split',
+          message: `${muscleRu(m)}: частота ${factFreq}× — предел сплита`,
+          source: `сплит ${pattern?.name || 'текущий'}`,
+        });
       }
     }
     muscles.push(row);
   }
 
   // Плечи суммарно — информация без штрафа (пучки уже проверены по своим целям выше).
-  const headFacts = SHOULDER_HEADS.map(h => ({ h, v: vol[h]?.directSets || 0 })).filter(x => x.v > 0);
+  const headFacts = SHOULDER_HEADS.map((h) => ({ h, v: vol[h]?.directSets || 0 })).filter((x) => x.v > 0);
   if (headFacts.length > 1) {
     const total = round1(headFacts.reduce((a, x) => a + x.v, 0));
     const shLm = getVolumeLandmarks(level, 'shoulders');
     muscles.push({
-      muscle: 'shouldersΣ', label: 'Плечи Σ', directSets: total, effectiveSets: total,
-      targetSets: 0, mev: shLm?.mev ?? 0, mav: shLm?.mav ?? 0, mrv: caps['shoulders'] ?? shLm?.mrv ?? 0,
-      frequency: 0, targetFrequency: 0, status: 'by_design',
-      note: `суммарно по пучкам: ${headFacts.map(x => `${x.h} ${x.v}`).join(' + ')}`,
+      muscle: 'shouldersΣ',
+      label: 'Плечи Σ',
+      directSets: total,
+      effectiveSets: total,
+      targetSets: 0,
+      mev: shLm?.mev ?? 0,
+      mav: shLm?.mav ?? 0,
+      mrv: caps['shoulders'] ?? shLm?.mrv ?? 0,
+      frequency: 0,
+      targetFrequency: 0,
+      status: 'by_design',
+      note: `суммарно по пучкам: ${headFacts.map((x) => `${x.h} ${x.v}`).join(' + ')}`,
     });
   }
 
@@ -507,7 +633,9 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
           : null;
         if (weekSpec?.active) snapTargets.push(...weekSpec.targets, ...weekSpec.weak);
         return snapTargets;
-      } catch { return []; }
+      } catch {
+        return [];
+      }
     })(),
   });
   for (const b of balance.issues.slice(0, 2)) {
@@ -519,15 +647,23 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
   try {
     // Проход 17: режим объёма — из контекста сборки (пептиды ≠ курс), а не
     // «есть pedAdaptation ⇒ курс». Раньше IGF1-план судился курсовыми капами 52/15.
-    const limits = sessionLimitsFor({
-      level, trainingYears: snap.trainingYears,
-      volumeRegime: (plan as any).buildContext?.volumeRegime,
-      onCourse: (plan as any).onCourse,
-      peds: snap.peds, pedDoses: snap.pedDoses, courseIntensity: snap.courseIntensity,
-      calorieSurplus: snap.calorieSurplus, proteinPerKg: snap.proteinPerKg,
-      labMrvMultiplier: snap.labMrvMultiplier, trainingVolumeMode: snap.trainingVolumeMode,
-      patternId: (plan as any).pattern?.id,
-    } as any, (plan as any).pattern ? { id: (plan as any).pattern.id } as any : undefined);
+    const limits = sessionLimitsFor(
+      {
+        level,
+        trainingYears: snap.trainingYears,
+        volumeRegime: (plan as any).buildContext?.volumeRegime,
+        onCourse: (plan as any).onCourse,
+        peds: snap.peds,
+        pedDoses: snap.pedDoses,
+        courseIntensity: snap.courseIntensity,
+        calorieSurplus: snap.calorieSurplus,
+        proteinPerKg: snap.proteinPerKg,
+        labMrvMultiplier: snap.labMrvMultiplier,
+        trainingVolumeMode: snap.trainingVolumeMode,
+        patternId: (plan as any).pattern?.id,
+      } as any,
+      (plan as any).pattern ? ({ id: (plan as any).pattern.id } as any) : undefined,
+    );
     const ppl = isPPLPlan(plan);
     const maxSets = ppl ? Math.max(limits.maxWorkingSets, level === 'enhanced' ? 46 : 42) : limits.maxWorkingSets;
     let capped = 0;
@@ -544,7 +680,9 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
         });
       }
     });
-  } catch { /* нет данных — нет штрафа */ }
+  } catch {
+    /* нет данных — нет штрафа */
+  }
 
   // Делод/taper-правила (паритет с bb-validator + факт предыдущей недели).
   const prev = weekByNo(plan, week.week - 1);
@@ -553,11 +691,23 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
     const tot = weekTotalSets(week);
     const prevTot = weekTotalSets(prev);
     if (tot > Math.ceil(prevTot * 0.75)) {
-      penalize('warning', 4, { code: 'deload_volume_not_reduced', message: `Делод: объём ${tot} не снижен vs ${prevTot} (нужно ≤75%)`, source: 'делод (факт предыдущей недели)', fact: tot, expected: Math.ceil(prevTot * 0.75) });
+      penalize('warning', 4, {
+        code: 'deload_volume_not_reduced',
+        message: `Делод: объём ${tot} не снижен vs ${prevTot} (нужно ≤75%)`,
+        source: 'делод (факт предыдущей недели)',
+        fact: tot,
+        expected: Math.ceil(prevTot * 0.75),
+      });
     }
     const minRir = weekMinRir(week);
     if (minRir != null && minRir < 3) {
-      penalize('warning', 3, { code: 'deload_rir_too_low', message: `Делод: минимальный RIR ${minRir} < 3`, source: 'делод (факт)', fact: minRir, expected: 3 });
+      penalize('warning', 3, {
+        code: 'deload_rir_too_low',
+        message: `Делод: минимальный RIR ${minRir} < 3`,
+        source: 'делод (факт)',
+        fact: minRir,
+        expected: 3,
+      });
     }
   }
   // Taper после делода: рост объёма vs разгрузочной недели — возврат к работе
@@ -566,7 +716,13 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
     const tot = weekTotalSets(week);
     const prevTot = weekTotalSets(prev);
     if (tot > prevTot) {
-      penalize('warning', 4, { code: 'taper_volume_increased', message: `Taper/пик: объём ${tot} выше предыдущей недели ${prevTot}`, source: 'taper (факт)', fact: tot, expected: prevTot });
+      penalize('warning', 4, {
+        code: 'taper_volume_increased',
+        message: `Taper/пик: объём ${tot} выше предыдущей недели ${prevTot}`,
+        source: 'taper (факт)',
+        fact: tot,
+        expected: prevTot,
+      });
     }
   }
 
@@ -574,7 +730,10 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
   // а не идеальное соответствие. Раньше `score` стартовал со 100 и не получал ни
   // одного штрафа → пустой план показывал 🟢 Отлично. Источник объёма тот же, что
   // у всей шкалы (`weekVolumeOf`: сохранённая сводка недели или сессии).
-  const weekPlannedSets = Object.values(vol).reduce((sum, v) => sum + Math.max(Number(v?.directSets) || 0, Number(v?.effectiveSets) || 0), 0);
+  const weekPlannedSets = Object.values(vol).reduce(
+    (sum, v) => sum + Math.max(Number(v?.directSets) || 0, Number(v?.effectiveSets) || 0),
+    0,
+  );
   if (weekPlannedSets === 0) {
     issues.push({
       week: week.week,
@@ -588,38 +747,51 @@ export function scoreVolumeWeek(plan: PlanLike, weekNo: number): BBVolumeWeekSco
 
   score = Math.max(0, Math.min(100, Math.round(score)));
   const recommendations: string[] = [];
-  for (const i of issues.filter(x => x.severity !== 'info').slice(0, 5)) {
+  for (const i of issues.filter((x) => x.severity !== 'info').slice(0, 5)) {
     recommendations.push(`→ ${i.message} [${i.source}]`);
   }
   return {
-    week: week.week, phase: String(week.phase || (week.deload ? 'deload' : 'accumulation')),
-    isDeload: deload, isTaper: taper, score, grade: gradeFor(score),
-    issues, muscles, balance: balance.issues, recommendations,
+    week: week.week,
+    phase: String(week.phase || (week.deload ? 'deload' : 'accumulation')),
+    isDeload: deload,
+    isTaper: taper,
+    score,
+    grade: gradeFor(score),
+    issues,
+    muscles,
+    balance: balance.issues,
+    recommendations,
   };
 }
 
 // ─── Шкала B: PRO-техника по факту недели ───
 
 function normName(s: string): string {
-  return String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ').trim();
+  return String(s || '')
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function findCatalogMeta(name: string, id?: string): any | null {
   if (id) {
-    const byId = (EXERCISE_CATALOG as any[]).find(e => e.id === id);
+    const byId = (EXERCISE_CATALOG as any[]).find((e) => e.id === id);
     if (byId) return byId;
   }
   try {
     const aliasId = resolveCatalogId(name);
     if (aliasId) {
-      const byId = (EXERCISE_CATALOG as any[]).find(e => e.id === aliasId);
+      const byId = (EXERCISE_CATALOG as any[]).find((e) => e.id === aliasId);
       if (byId) return byId;
     }
-  } catch { /* без алиасов — дальше по имени */ }
+  } catch {
+    /* без алиасов — дальше по имени */
+  }
   const n = normName(name);
-  let ex = (EXERCISE_CATALOG as any[]).find(e => normName(e.name) === n);
+  let ex = (EXERCISE_CATALOG as any[]).find((e) => normName(e.name) === n);
   if (ex) return ex;
-  ex = (EXERCISE_CATALOG as any[]).find(e => {
+  ex = (EXERCISE_CATALOG as any[]).find((e) => {
     const en = normName(e.name);
     return en.length > 3 && n.length > 3 && (en.includes(n) || n.includes(en));
   });
@@ -682,15 +854,22 @@ function collectWeekPro(week: any): ProEx[] {
       const meta = findCatalogMeta(e.name || e.exerciseName || '', e.exerciseName);
       let pattern = '';
       try {
-        pattern = String(derivePattern({ name: e.name, group: e.muscle, type: (e as any).exerciseType } as any) || '').toLowerCase();
-      } catch { pattern = ''; }
+        pattern = String(
+          derivePattern({ name: e.name, group: e.muscle, type: (e as any).exerciseType } as any) || '',
+        ).toLowerCase();
+      } catch {
+        pattern = '';
+      }
       if (!pattern) pattern = String(meta?.movementPattern || '').toLowerCase();
       const ws = Array.isArray(e.workSets) ? e.workSets : [];
-      const tech = ws.map((x: any) => String(x?.technique || '').toLowerCase()).find((t: string) => t && t !== 'none') || '';
+      const tech =
+        ws.map((x: any) => String(x?.technique || '').toLowerCase()).find((t: string) => t && t !== 'none') || '';
       const canon = canonicalMuscle(String(e.muscle || ''));
-      const group = ['quads', 'hamstrings', 'glutes'].includes(canon) ? 'legs'
-        : (canon === 'shoulders' || /^delt_/.test(String(e.muscle || ''))) ? 'shoulders'
-        : canon;
+      const group = ['quads', 'hamstrings', 'glutes'].includes(canon)
+        ? 'legs'
+        : canon === 'shoulders' || /^delt_/.test(String(e.muscle || ''))
+          ? 'shoulders'
+          : canon;
       out.push({
         name: e.name || e.exerciseName || '',
         muscle: group,
@@ -707,9 +886,8 @@ function collectWeekPro(week: any): ProEx[] {
 export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeekScore {
   const weeks = (plan as any).weeks || [];
   const scope = weekNo === 'meso' ? 'meso' : `week:${weekNo}`;
-  const targetWeeks = weekNo === 'meso'
-    ? weeks.filter((w: any) => !isDeloadWeek(w))
-    : [weekByNo(plan, weekNo as number)].filter(Boolean);
+  const targetWeeks =
+    weekNo === 'meso' ? weeks.filter((w: any) => !isDeloadWeek(w)) : [weekByNo(plan, weekNo as number)].filter(Boolean);
   const scopeWeeks = targetWeeks.length ? targetWeeks : weeks.slice(0, 1);
   const level = levelOf(plan);
   const snap = snapOf(plan);
@@ -743,9 +921,10 @@ export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeek
   // детали карточки ищут p.muscle==='arms' для рук).
   const patterns: BBProPatternRow[] = [];
   for (const mu of ['chest', 'back', 'legs', 'shoulders', 'arms']) {
-    const pool = collectWeekPro({ sessions: scopeWeeks.flatMap((w: any) => w.sessions || []) })
-      .filter(e => (mu === 'arms' ? ['biceps', 'triceps', 'arms'].includes(e.muscle) : e.muscle === mu) && e.pattern);
-    const distinct = Array.from(new Set(pool.map(e => e.pattern)));
+    const pool = collectWeekPro({ sessions: scopeWeeks.flatMap((w: any) => w.sessions || []) }).filter(
+      (e) => (mu === 'arms' ? ['biceps', 'triceps', 'arms'].includes(e.muscle) : e.muscle === mu) && e.pattern,
+    );
+    const distinct = Array.from(new Set(pool.map((e) => e.pattern)));
     const expected = BB_PATTERN_EXPECT[mu] || [];
     // P2-4 (аудит 2026-11): гейт «существенный объём» был тавтологией для всех групп,
     // кроме ног: `avgDirect(...) >= 0 || pool.length > 0` — среднее всегда ≥ 0, поэтому
@@ -775,7 +954,11 @@ export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeek
     let issue: string | undefined;
     if (!ok && distinct.length > 0) {
       issue = `${groupRu(mu)}: паттернов ${distinct.length} < ${need} (факт: ${distinct.map(patternRuSafe).join(', ')})`;
-      minus(4, `🔀 Паттерн ${groupRu(mu)}: ${distinct.length} < ${need} — факт недели`, `➕ ${groupRu(mu)}: добавьте ${patternRuSafe(expected.find(p => !distinct.includes(p)) || 'вариацию')}`);
+      minus(
+        4,
+        `🔀 Паттерн ${groupRu(mu)}: ${distinct.length} < ${need} — факт недели`,
+        `➕ ${groupRu(mu)}: добавьте ${patternRuSafe(expected.find((p) => !distinct.includes(p)) || 'вариацию')}`,
+      );
     }
     patterns.push({ muscle: mu, patterns: distinct, expected, distinct: distinct.length, ok, issue });
   }
@@ -783,8 +966,10 @@ export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeek
   // Углы — покрытие ≥50% при существенном объёме.
   const angles: BBProAngleRow[] = [];
   for (const mu of ['chest', 'back', 'legs', 'shoulders']) {
-    const pool = collectWeekPro({ sessions: scopeWeeks.flatMap((w: any) => w.sessions || []) }).filter(e => e.muscle === mu);
-    const angs = pool.map(e => patternToAngle(e.pattern, mu)).filter(Boolean) as string[];
+    const pool = collectWeekPro({ sessions: scopeWeeks.flatMap((w: any) => w.sessions || []) }).filter(
+      (e) => e.muscle === mu,
+    );
+    const angs = pool.map((e) => patternToAngle(e.pattern, mu)).filter(Boolean) as string[];
     const distinctAngles = Array.from(new Set(angs));
     const expected = BB_ANGLE_EXPECT[mu] || [];
     const coverage = expected.length ? distinctAngles.length / expected.length : 1;
@@ -793,7 +978,11 @@ export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeek
     let issue: string | undefined;
     if (!ok && distinctAngles.length > 0) {
       issue = `${groupRu(mu)}: углов ${distinctAngles.length}/${expected.length} (факт)`;
-      minus(3, `📐 Углы ${groupRu(mu)}: ${distinctAngles.length}/${expected.length} — факт недели`, `➕ ${groupRu(mu)}: добавьте угол ${expected.find(a => !distinctAngles.includes(a))}`);
+      minus(
+        3,
+        `📐 Углы ${groupRu(mu)}: ${distinctAngles.length}/${expected.length} — факт недели`,
+        `➕ ${groupRu(mu)}: добавьте угол ${expected.find((a) => !distinctAngles.includes(a))}`,
+      );
     }
     angles.push({ muscle: mu, angles: distinctAngles, expected, coverage, ok, issue });
   }
@@ -810,27 +999,37 @@ export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeek
     }
   }
   const eq = snap.equipment;
-  const poolLimited = Array.isArray(eq) && eq.length > 0 && !eq.some((e: string) => /cable|machine|barbell/i.test(String(e)));
+  const poolLimited =
+    Array.isArray(eq) && eq.length > 0 && !eq.some((e: string) => /cable|machine|barbell/i.test(String(e)));
   const allEx = collectWeekPro({ sessions: scopeWeeks.flatMap((w: any) => w.sessions || []) });
   for (const mu of ['chest', 'back', 'quads', 'hamstrings', 'glutes', 'shoulders', 'biceps', 'triceps']) {
     const canon = mu === 'shoulders' ? 'shoulders' : canonicalMuscle(mu);
-    const groupEx = allEx.filter(e => e.muscle === (['quads', 'hamstrings', 'glutes'].includes(mu) ? 'legs' : mu === 'shoulders' ? 'shoulders' : canon));
+    const groupEx = allEx.filter(
+      (e) =>
+        e.muscle ===
+        (['quads', 'hamstrings', 'glutes'].includes(mu) ? 'legs' : mu === 'shoulders' ? 'shoulders' : canon),
+    );
     if (groupEx.length === 0) continue;
-    const stretchEx = groupEx.filter(e => e.stretch).map(e => e.name);
+    const stretchEx = groupEx.filter((e) => e.stretch).map((e) => e.name);
     const hasStretch = stretchEx.length > 0;
-    const isTarget = scopeTargets.size === 0 || scopeTargets.has(canon) || (mu === 'shoulders' && scopeTargets.has('shoulders'));
+    const isTarget =
+      scopeTargets.size === 0 || scopeTargets.has(canon) || (mu === 'shoulders' && scopeTargets.has('shoulders'));
     const highVol = groupEx.length >= 2;
     const ok = hasStretch || !isTarget || !highVol || poolLimited;
     if (!ok) {
-      minus(3, `🧘 Растяжка ${groupRu(mu)}: нет stretch-фазы при высоком объёме цели — факт недели`, `➕ ${groupRu(mu)}: добавьте движение с растяжением`);
+      minus(
+        3,
+        `🧘 Растяжка ${groupRu(mu)}: нет stretch-фазы при высоком объёме цели — факт недели`,
+        `➕ ${groupRu(mu)}: добавьте движение с растяжением`,
+      );
     }
     stretches.push({ muscle: mu, hasStretch, stretchExercises: stretchEx, ok });
   }
 
   // Техники — по факту workSets, с учётом уровня.
-  const withTech = allEx.filter(e => e.technique).length;
+  const withTech = allEx.filter((e) => e.technique).length;
   const pct = allEx.length ? Math.round((withTech / allEx.length) * 100) : 0;
-  const distinctTech = Array.from(new Set(allEx.map(e => e.technique).filter(Boolean)));
+  const distinctTech = Array.from(new Set(allEx.map((e) => e.technique).filter(Boolean)));
   const lvl = String(level).toLowerCase();
   const isAdvanced = lvl === 'advanced' || lvl === 'enhanced';
   let techOk = true;
@@ -872,8 +1071,15 @@ export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeek
 
   // P1-3 (аудит 2026-11): пустой скоуп — 0, а не «100/100» из стартового значения.
   // Объём берём тем же источником, что и шкала (`weekVolumeOf`).
-  const scopePlannedSets = scopeWeeks.reduce((sum: number, w: any) =>
-    sum + Object.values(weekVolumeOf(plan, w)).reduce((a: number, v: any) => a + Math.max(Number(v?.directSets) || 0, Number(v?.effectiveSets) || 0), 0), 0);
+  const scopePlannedSets = scopeWeeks.reduce(
+    (sum: number, w: any) =>
+      sum +
+      Object.values(weekVolumeOf(plan, w)).reduce(
+        (a: number, v: any) => a + Math.max(Number(v?.directSets) || 0, Number(v?.effectiveSets) || 0),
+        0,
+      ),
+    0,
+  );
   if (scopeWeeks.length > 0 && scopePlannedSets === 0) {
     score = 0;
     issues.push('🚫 Нет ни одного рабочего подхода в скоупе — оценивать нечего (факт плана)');
@@ -881,10 +1087,23 @@ export function scoreProWeek(plan: PlanLike, weekNo: number | 'meso'): BBProWeek
 
   score = Math.max(0, Math.min(100, Math.round(score)));
   return {
-    scope, score, grade: gradeFor(score), patterns, angles, stretches,
-    technique: { totalBlocks: allEx.length, withTechnique: withTech, pct, distinct: distinctTech, ok: techOk, issue: techIssue },
+    scope,
+    score,
+    grade: gradeFor(score),
+    patterns,
+    angles,
+    stretches,
+    technique: {
+      totalBlocks: allEx.length,
+      withTechnique: withTech,
+      pct,
+      distinct: distinctTech,
+      ok: techOk,
+      issue: techIssue,
+    },
     goalAlignment: { goal: String(goal || 'mass'), ok: goalOk, issue: goalIssue, recommendation: goalRec },
-    totalIssues: issues, totalRecommendations: recs,
+    totalIssues: issues,
+    totalRecommendations: recs,
   };
 }
 
@@ -903,7 +1122,10 @@ export function averageWeeklyScores(plan: PlanLike): BBAverageQuality {
   const basis = working.length ? working : weeks;
 
   // Средние строки по рабочим неделям (вид «Среднее», экспорт).
-  const targets = ((plan as any).volumeTargets || {}) as Record<string, { mev: number; mav: number; mrv: number; targetSets: number; frequency: number }>;
+  const targets = ((plan as any).volumeTargets || {}) as Record<
+    string,
+    { mev: number; mav: number; mrv: number; targetSets: number; frequency: number }
+  >;
   const caps = ((plan as any).mrvByMuscle || {}) as Record<string, number>;
   const keys = new Set<string>();
   for (const w of basis) {
@@ -934,12 +1156,26 @@ export function averageWeeklyScores(plan: PlanLike): BBAverageQuality {
     const avgE = round1(e / n);
     let status: BBWeeklyMuscleRow['status'] = 'ok';
     let note = `среднее по ${basis.length} раб. нед`;
-    if (mrv > 0 && avgE > mrv * BB_MRV_TOLERANCE) { status = 'over'; note += ' · перебор капа'; }
-    else if (mev > 0 && avgE < mev * DEFICIT_FLOOR) { status = 'low'; note += ' · ниже 70% MEV'; }
+    if (mrv > 0 && avgE > mrv * BB_MRV_TOLERANCE) {
+      status = 'over';
+      note += ' · перебор капа';
+    } else if (mev > 0 && avgE < mev * DEFICIT_FLOOR) {
+      status = 'low';
+      note += ' · ниже 70% MEV';
+    }
     avgMuscles.push({
-      muscle: m, label: muscleRu(m), directSets: avgD, effectiveSets: avgE,
-      targetSets, mev, mav, mrv, frequency: round1(f / n), targetFrequency: t?.frequency ?? 0,
-      status, note,
+      muscle: m,
+      label: muscleRu(m),
+      directSets: avgD,
+      effectiveSets: avgE,
+      targetSets,
+      mev,
+      mav,
+      mrv,
+      frequency: round1(f / n),
+      targetFrequency: t?.frequency ?? 0,
+      status,
+      note,
     });
   }
   avgMuscles.sort((a, b) => b.effectiveSets - a.effectiveSets);
@@ -966,8 +1202,8 @@ export function averageWeeklyScores(plan: PlanLike): BBAverageQuality {
   return {
     weeks: weeks.length,
     workingWeeks: basis.length,
-    avgVolume: avg(perWeek.map(p => p.volume)),
-    avgPro: avg(perWeek.map(p => p.pro)),
+    avgVolume: avg(perWeek.map((p) => p.volume)),
+    avgPro: avg(perWeek.map((p) => p.pro)),
     perWeek,
     avgMuscles,
     recurringVolumeIssues,

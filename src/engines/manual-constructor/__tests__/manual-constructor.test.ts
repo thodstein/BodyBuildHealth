@@ -241,7 +241,7 @@ describe('computePlanQualityFor', () => {
     }
   });
 
-  it('adjusts landmarks for onCourse (higher MRV/MAV/MEV)', () => {
+  it('adjusts landmarks for onCourse (higher MRV/MAV; MEV не масштабируется)', () => {
     const weeks = makeWeeks(4, ['chest'], 4);
     const prog = makeBBProgram(weeks);
     const natural = computePlanQualityFor(prog, 'intermediate');
@@ -251,10 +251,11 @@ describe('computePlanQualityFor', () => {
     if (naturalChest && onCourseChest) {
       expect(onCourseChest.mrv).toBeGreaterThan(naturalChest.mrv);
       expect(onCourseChest.mav).toBeGreaterThan(naturalChest.mav);
+      expect(onCourseChest.mev).toBe(naturalChest.mev);
     }
   });
 
-  it('adjusts landmarks for labMult < 1 (lower MRV/MAV/MEV)', () => {
+  it('adjusts landmarks for labMult < 1 (lower MRV/MAV; MEV не масштабируется)', () => {
     const weeks = makeWeeks(4, ['chest'], 4);
     const prog = makeBBProgram(weeks);
     const normal = computePlanQualityFor(prog, 'intermediate');
@@ -263,6 +264,7 @@ describe('computePlanQualityFor', () => {
     const labChest = labReduced.perMuscle.find(p => p.muscle === 'chest');
     if (normalChest && labChest) {
       expect(labChest.mrv).toBeLessThan(normalChest.mrv);
+      expect(labChest.mev).toBe(normalChest.mev);
     }
   });
 

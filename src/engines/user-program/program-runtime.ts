@@ -176,11 +176,11 @@ function dayLabel(weekNumber: number, name: unknown, index: number): string {
   return `Нед ${weekNumber} · ${clean || `День ${index + 1}`}`;
 }
 
-/** День недели 0..6 или null: отсутствующее/битое значение не достраиваем. */
+/** День недели 0..6 или null: отсутствующее/битое значение не достраиваем.
+ *  `''`/`null`/`'2'` — не расписание (Number('') === 0 давал ложный понедельник). */
 function validDayOfWeek(value: unknown): number | null {
-  if (value == null) return null;
-  const dow = Number(value);
-  return Number.isInteger(dow) && dow >= 0 && dow <= 6 ? dow : null;
+  if (typeof value !== 'number') return null;
+  return Number.isInteger(value) && value >= 0 && value <= 6 ? value : null;
 }
 
 /**
@@ -324,7 +324,20 @@ function assignSupersets(blocks: UserBlock[], slots: RuntimeExercise[]): void {
 }
 
 function runtimeExercisesFromBlocks(blocks: UserBlock[]): RuntimeExercise[] {
-  const safeBlocks = Array.isArray(blocks) ? blocks : [];
+  // Пустые блоки-заготовки (resizeTrainingSessions/авто-черновик) не публикуем:
+  // иначе в плеер уходило упражнение без имени. Осмысленный безымянный блок
+  // (вес/%1RM/скорость/техника — legacy/ПЛ) сохраняем: данные не теряются.
+  const safeBlocks = (Array.isArray(blocks) ? blocks : []).filter((block) => {
+    if (String(block?.exerciseName ?? '').trim()) return true;
+    return (Array.isArray(block?.sets) ? block.sets : []).some(
+      (set) =>
+        (typeof set?.weight === 'number' && set.weight > 0) ||
+        set?.pctOf1RM != null ||
+        set?.velocityMs != null ||
+        !!set?.technique ||
+        !!set?.techniques?.length,
+    );
+  });
   const exercises = safeBlocks.map((block) => runtimeExerciseFromBlock(block));
   assignSupersets(safeBlocks, exercises);
   return exercises;

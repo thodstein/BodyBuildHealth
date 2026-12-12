@@ -223,6 +223,27 @@ describe('collectManualBackup — состав бэкапа', () => {
     expect(collectManualBackup(storage)).toBeNull();
   });
 
+  it('битые программы не блокируют бэкап: валидные экспортируются, droppedPrograms считает битые', () => {
+    const storage = new FakeStorage();
+    const valid = makeProgram();
+    storage.setItem(USER_PROGRAMS_KEY, JSON.stringify([valid, { meta: { id: 'broken' } }, null]));
+
+    const backup = collectManualBackup(storage);
+    expect(backup).not.toBeNull();
+    expect(backup!.droppedPrograms).toBe(2);
+    const kept = JSON.parse(backup!.keys[USER_PROGRAMS_KEY]);
+    expect(kept).toHaveLength(1);
+    expect(kept[0].meta.id).toBe(valid.meta.id);
+    // Файл с отфильтрованным подмножеством принимается обратно.
+    expect(parseManualBackup(JSON.stringify(backup)).error).toBeNull();
+  });
+
+  it('только битые программы: null — экспортировать нечего', () => {
+    const storage = new FakeStorage();
+    storage.setItem(USER_PROGRAMS_KEY, JSON.stringify([{ meta: { id: 'broken' } }]));
+    expect(collectManualBackup(storage)).toBeNull();
+  });
+
   it('getItem по программам бросил — это не «нет программ», а ошибка чтения', () => {
     const storage = new FakeStorage();
     storage.throwOnGet.add(USER_PROGRAMS_KEY);
@@ -231,7 +252,7 @@ describe('collectManualBackup — состав бэкапа', () => {
 
   it('слишком большое значение — в oversize[] по UTF-16 байтам, а не молча', () => {
     const storage = new FakeStorage();
-    storage.setItem(USER_PROGRAMS_KEY, '[]');
+    storage.setItem(USER_PROGRAMS_KEY, JSON.stringify([makeProgram()]));
     const hugeKey = historyKey('prog_huge');
     storage.setItem(hugeKey, 'x'.repeat(MANUAL_BACKUP_VALUE_MAX_BYTES / 2 + 1));
 
@@ -239,7 +260,7 @@ describe('collectManualBackup — состав бэкапа', () => {
     expect(backup).not.toBeNull();
     expect(backup!.oversize).toEqual([hugeKey]);
     expect(backup!.keys[hugeKey]).toBeUndefined();
-    expect(backup!.keys[USER_PROGRAMS_KEY]).toBe('[]');
+    expect(JSON.parse(backup!.keys[USER_PROGRAMS_KEY])).toHaveLength(1);
     expect(MANUAL_BACKUP_VALUE_MAX_BYTES).toBe(4 * 1024 * 1024);
   });
 
@@ -278,6 +299,14 @@ describe('collectManualBackup — состав бэкапа', () => {
 });
 
 describe('parseManualBackup — формат, allowlist и битые данные', () => {
+  it('BOM в начале файла снимается до JSON.parse (как CSV-импорт)', () => {
+    const file = '\uFEFF' + backupFile({ [USER_PROGRAMS_KEY]: JSON.stringify([makeProgram()]) });
+    const parsed = parseManualBackup(file);
+    expect(parsed.error).toBeNull();
+    expect(parsed.backup).not.toBeNull();
+    expect(JSON.parse(parsed.backup!.keys[USER_PROGRAMS_KEY])).toHaveLength(1);
+  });
+
   it('старый/чужой JSON — понятная ошибка', () => {
     const plBackup = JSON.stringify({ app: 'bodybuildhealth', kind: 'pl-backup', version: 1, keys: {} });
     expect(parseManualBackup(plBackup).error).toContain('планировщик');
@@ -390,7 +419,7 @@ describe('parseManualBackup — формат, allowlist и битые данны
 describe('restoreManualBackup — атомарная запись и честные ошибки', () => {
   it('квота: откат записанного к снапшоту, error + rolledBack', () => {
     const source = new FakeStorage();
-    source.setItem(USER_PROGRAMS_KEY, '[]');
+    source.setItem(USER_PROGRAMS_KEY, JSON.stringify([makeProgram()]));
     source.setItem(CHECKPOINTS_KEY, '[]');
     const backup = collectManualBackup(source)!;
 
@@ -416,6 +445,7 @@ describe('restoreManualBackup — атомарная запись и честн�
       kind: MANUAL_BACKUP_KIND,
       version: MANUAL_BACKUP_VERSION,
       createdAt: '',
+      droppedPrograms: 0,
       keys: { [USER_PROGRAMS_KEY]: JSON.stringify([makeProgram()]) },
     };
     const target = new FakeStorage();
@@ -435,6 +465,7 @@ describe('restoreManualBackup — атомарная запись и честн�
       kind: MANUAL_BACKUP_KIND,
       version: MANUAL_BACKUP_VERSION,
       createdAt: '',
+      droppedPrograms: 0,
       keys: { [USER_PROGRAMS_KEY]: '[]', he_pl_session: '{"secret":true}' },
     };
     const target = new FakeStorage();
@@ -460,7 +491,7 @@ describe('restoreManualBackup — атомарная запись и честн�
       PL_RUNTIME_SRC_KEY,
       '{"programId":"old","week":1,"startDate":"2026-01-01","enabled":true,"token":"t"}',
     );
-    target.setItem(CHECKPOINTS_KEY, '[]'); // не сирота: просто нет в этом бэкапе
+    target.setItem(CHECKPOINTS_KEY, '[]'); // ключа нет в бэкапе → сирота
 
     const historyChanged = vi.fn();
     window.addEventListener(EDITOR_HISTORY_EVENT, historyChanged);
@@ -468,17 +499,94 @@ describe('restoreManualBackup — атомарная запись и честн�
       const result = restoreManualBackup(backup, target);
       expect(result.error).toBeNull();
       expect(result.removed).toEqual(
-        expect.arrayContaining([historyKey('orphan'), PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY]),
+        expect.arrayContaining([CHECKPOINTS_KEY, historyKey('orphan'), PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY]),
       );
       expect(target.getItem(historyKey('orphan'))).toBeNull();
       expect(target.getItem(PL_RUNTIME_KEY)).toBeNull();
       expect(target.getItem(PL_RUNTIME_SRC_KEY)).toBeNull();
-      expect(target.getItem(CHECKPOINTS_KEY)).toBe('[]');
+      expect(target.getItem(CHECKPOINTS_KEY)).toBeNull();
       expect(target.getItem(historyKey('prog_backup'))).toBe('{"past":[],"future":[]}');
       expect(historyChanged).toHaveBeenCalled();
     } finally {
       window.removeEventListener(EDITOR_HISTORY_EVENT, historyChanged);
     }
+  });
+
+  it('restore без he_planner_checkpoints удаляет старые точки как сирот', () => {
+    const source = new FakeStorage();
+    source.setItem(USER_PROGRAMS_KEY, JSON.stringify([makeProgram()]));
+    const backup = collectManualBackup(source)!;
+
+    const target = new FakeStorage();
+    target.setItem(CHECKPOINTS_KEY, '[]');
+    const result = restoreManualBackup(backup, target);
+
+    expect(result.error).toBeNull();
+    expect(result.removed).toContain(CHECKPOINTS_KEY);
+    expect(target.getItem(CHECKPOINTS_KEY)).toBeNull();
+  });
+
+  it('битые точки бэкапа отбрасываются, валидные восстанавливаются', () => {
+    const program = makeProgram();
+    const point = {
+      id: 'cp_good',
+      programId: program.meta.id,
+      title: 'Целая',
+      at: '2026-12-01T10:00:00.000Z',
+      weeks: 1,
+      sessions: 1,
+      json: JSON.stringify(program),
+    };
+    const file = backupFile({
+      [USER_PROGRAMS_KEY]: JSON.stringify([program]),
+      [CHECKPOINTS_KEY]: JSON.stringify([
+        point,
+        { ...point, id: 'cp_bad_json', json: '{oops' },
+        { ...point, id: 'cp_wrong_shape', json: JSON.stringify({ meta: { id: 'x' } }) },
+      ]),
+    });
+
+    const parsed = parseManualBackup(file);
+    expect(parsed.error).toBeNull();
+    expect(parsed.backup!.droppedCheckpoints).toBe(2);
+
+    const target = new FakeStorage();
+    const result = restoreManualBackup(parsed.backup!, target);
+    expect(result.error).toBeNull();
+    expect(result.droppedCheckpoints).toBe(2);
+    const written = JSON.parse(target.getItem(CHECKPOINTS_KEY)!);
+    expect(written).toHaveLength(1);
+    expect(written[0].id).toBe('cp_good');
+  });
+
+  it('restore напрямую отбрасывает точку с битым json, не отменяя программы', () => {
+    const program = makeProgram();
+    const point = {
+      id: 'cp_good',
+      programId: program.meta.id,
+      title: 'Целая',
+      at: '2026-12-01T10:00:00.000Z',
+      weeks: 1,
+      sessions: 1,
+      json: JSON.stringify(program),
+    };
+    const backup: ManualBackup = {
+      app: 'bodybuildhealth',
+      kind: MANUAL_BACKUP_KIND,
+      version: MANUAL_BACKUP_VERSION,
+      createdAt: '',
+      droppedPrograms: 0,
+      keys: {
+        [USER_PROGRAMS_KEY]: JSON.stringify([program]),
+        [CHECKPOINTS_KEY]: JSON.stringify([point, { ...point, id: 'cp_bad', json: '{' }]),
+      },
+    };
+    const target = new FakeStorage();
+    const result = restoreManualBackup(backup, target);
+
+    expect(result.error).toBeNull();
+    expect(result.droppedCheckpoints).toBe(1);
+    expect(JSON.parse(target.getItem(CHECKPOINTS_KEY)!)).toHaveLength(1);
   });
 
   it('he_pl_runtime в бэкапе: syncPlanWeek после restore на чистом устройстве не теряет sidecar', () => {
@@ -525,6 +633,24 @@ describe('ManualBackupCard — APK-сохранение и честные ста
     const status = await screen.findByRole('status');
     expect(status.textContent).toContain('Сохранено');
     expect(status.textContent).toContain('1 программа');
+  });
+
+  it('APK: битые программы не блокируют экспорт, статус говорит сколько пропущено', async () => {
+    localStorage.setItem(USER_PROGRAMS_KEY, JSON.stringify([makeProgram(), { meta: { id: 'broken' } }]));
+    saveTextFileApkMock.mockResolvedValue('saved');
+    render(createElement(ManualBackupCard, { onRestored: () => undefined }));
+
+    fireEvent.click(screen.getByLabelText('Скачать бэкап планировщика'));
+    await waitFor(() => expect(saveTextFileApkMock).toHaveBeenCalledTimes(1));
+
+    const [, text] = saveTextFileApkMock.mock.calls[0];
+    const savedPrograms = JSON.parse(JSON.parse(text).keys[USER_PROGRAMS_KEY]);
+    expect(savedPrograms).toHaveLength(1);
+
+    const status = await screen.findByRole('status');
+    expect(status.textContent).toContain('1 программа');
+    expect(status.textContent).toContain('Пропущено 1 битая программа');
+    expect(status.textContent).not.toContain('Бэкап не создан');
   });
 
   it('APK: отказ сохранения — ошибка, а не «скачано»', async () => {

@@ -27,33 +27,35 @@ const ALIASES: Record<string, string> = {
   core: 'abs',
   // Русские лейблы из muscleLabel() / he_workout_log_v2 — чинит замкнутый контур
   // Дневник → Диагностика/Симметрия/SessionPlayer для новых и исторических записей.
-  'грудь': 'chest',
-  'спина': 'back',
-  'ноги': 'legs',
-  'квадрицепсы': 'quads',
-  'квадры': 'quads',
+  грудь: 'chest',
+  спина: 'back',
+  ноги: 'legs',
+  квадрицепсы: 'quads',
+  квадры: 'quads',
   'бицепс бедра': 'hamstrings',
   'задняя поверхность бедра': 'hamstrings',
-  'ягодицы': 'glutes',
-  'плечи': 'shoulders',
-  'дельты': 'shoulders',
+  ягодицы: 'glutes',
+  плечи: 'shoulders',
+  дельты: 'shoulders',
   'передняя дельта': 'delt_front',
   'средняя дельта': 'delt_mid',
   'задняя дельта': 'delt_rear',
-  'бицепс': 'biceps',
-  'трицепс': 'triceps',
-  'предплечья': 'forearms',
-  'трапеции': 'traps',
-  'икры': 'calves',
-  'пресс': 'abs',
+  бицепс: 'biceps',
+  трицепс: 'triceps',
+  предплечья: 'forearms',
+  трапеции: 'traps',
+  икры: 'calves',
+  пресс: 'abs',
   'пресс / кор': 'abs',
-  'кор': 'abs',
-  'шея': 'neck',
-  'руки': 'arms',
+  кор: 'abs',
+  шея: 'neck',
+  руки: 'arms',
 };
 
 export function normalizeBBMuscle(muscle: string | null | undefined): string {
-  const value = String(muscle || '').toLowerCase().trim();
+  const value = String(muscle || '')
+    .toLowerCase()
+    .trim();
   return ALIASES[value] || value;
 }
 
@@ -177,7 +179,8 @@ export function computeBBRecoveryScore(input: {
     else if (s >= 6) score -= 5;
     else score -= 15;
   }
-  if (Number.isFinite(input.sleepQuality)) score += (input.sleepQuality as number >= 7 ? 3 : input.sleepQuality as number < 4 ? -5 : 0);
+  if (Number.isFinite(input.sleepQuality))
+    score += (input.sleepQuality as number) >= 7 ? 3 : (input.sleepQuality as number) < 4 ? -5 : 0;
   if (Number.isFinite(input.stressLevel)) {
     const st = input.stressLevel as number;
     if (st >= 7) score -= 15;
@@ -222,9 +225,10 @@ export function computeBBWeeklyBudget(input: {
   /** Явный режим объёма (приоритет выше пересчёта по списку препаратов). */
   volumeRegime?: VolumeRegime;
 }): number {
-  let regime = input.doseAwareMrv != null && Number.isFinite(input.doseAwareMrv) && input.doseAwareMrv > 0
-    ? computeMrvMult(input)
-    : computeRegimeMrvMult(input);
+  let regime =
+    input.doseAwareMrv != null && Number.isFinite(input.doseAwareMrv) && input.doseAwareMrv > 0
+      ? computeMrvMult(input)
+      : computeRegimeMrvMult(input);
   // Женский физиологический потолок объёма на курсе: женские дозы/переносимость не дают мужских 224 сетов.
   if (input.sex === 'female' && regime > 1) {
     regime = Math.min(regime, 1.55);
@@ -233,17 +237,20 @@ export function computeBBWeeklyBudget(input: {
   // Вторичные/игнор-мышцы вне этого бюджета.
   const base = Math.round(112 * Math.max(1.0, regime));
   const rec = recoveryScoreToMult(input.recoveryScore ?? 80);
-  const nutrition = computeBBNutritionMultiplier({ calorieSurplus: input.calorieSurplus, proteinPerKg: input.proteinPerKg });
+  const nutrition = computeBBNutritionMultiplier({
+    calorieSurplus: input.calorieSurplus,
+    proteinPerKg: input.proteinPerKg,
+  });
   const lab = input.labMrvMultiplier ?? 1;
   return Math.round(base * rec * nutrition * lab);
 }
 
 /**
  * По-цикловые капы: НЕДЕЛЬНЫЙ бюджет общий, ПО-СЕССИОННЫЕ капы — производные от
- * сплита. Централизует 13 дублированных тернарников (24/40/60 сетов, 10/14/18
- * упражнений) в один источник. Значения по-сессионных капов сохранены (инварианты:
- * натурал ≤24/≤10, enhanced 60/18), чтобы не ломать существующие планы; недельный
- * бюджет — новое поле (общее восстановление).
+ * сплита. Исторические 24/40/60 сетов и 10/14/18 упражнений централизованы здесь.
+ * 60/18 — ВНЕ доказанного диапазона (ACSM 2026, PMID 41843416: ≥10 сетов/нед уже
+ * стимул; >24 сетов/нед — экстраполяция), значения сохранены ради обратной
+ * совместимости существующих планов. Недельный бюджет — новое поле.
  */
 export function sessionLimitsFor(
   input: {
@@ -276,18 +283,25 @@ export function sessionLimitsFor(
   const regime = input.volumeRegime ?? volumeRegimeOf(input);
   const onCourse = regime === 'course';
   // Сохранённые по-сессионные капы (исходный тернарник 24/40/60 и 10/14/18) + high-объём +15-20%
-  let maxWorkingSets: number; let maxExercises: number;
-  if (onCourse && years >= 3) { // про НА ПЕД: без ПЕД — тир advanced (пропорционально ниже)
+  let maxWorkingSets: number;
+  let maxExercises: number;
+  if (onCourse && years >= 3) {
+    // про НА ПЕД: без ПЕД — тир advanced (пропорционально ниже)
     maxWorkingSets = years >= 6 ? 60 : 52;
     maxExercises = years >= 6 ? 16 : 15;
-  }
-  else if (onCourse && years >= 1) {
-    maxWorkingSets = (level === 'advanced' || level === 'enhanced') ? 44 : 36;
+  } else if (onCourse && years >= 1) {
+    maxWorkingSets = level === 'advanced' || level === 'enhanced' ? 44 : 36;
     maxExercises = 14;
+  } else if (level === 'enhanced' || level === 'advanced') {
+    maxWorkingSets = 40;
+    maxExercises = 15;
+  } else if (level === 'beginner') {
+    maxWorkingSets = 18;
+    maxExercises = 8;
+  } else {
+    maxWorkingSets = 24;
+    maxExercises = 10;
   }
-  else if (level === 'enhanced' || level === 'advanced') { maxWorkingSets = 40; maxExercises = 15; }
-  else if (level === 'beginner') { maxWorkingSets = 18; maxExercises = 8; }
-  else { maxWorkingSets = 24; maxExercises = 10; }
   const splitId = split?.id || (input as any).patternId || (input as any).splitId || '';
   const isPPL = /ppl/i.test(splitId);
   if (isPPL) {
@@ -314,8 +328,9 @@ export function sessionLimitsFor(
     const baseSets = maxWorkingSets;
     // Объёмный режим НИКОГДА не опускает кап ниже базового (было: 52/60 на
     // курсе ×1.2 → min(50) = 50 < 52 — «объёмный» режим УРЕЗАЛ сессию).
-    // Абсолютный потолок 60 сетов — канон владельца «про на ПЕД» (спина
-    // 60/нед ÷ 2 стимула = 30/сессию), 18 упражнений — практика дня ~2 ч.
+    // Абсолютный потолок 60 сетов / 18 упражнений — ВНЕ доказанного диапазона
+    // (ACSM 2026, PMID 41843416); это legacy-потолок «про на ПЕД» (спина 60/нед ÷
+    // 2 стимула = 30/сессию), а не измеренный оптимум. 18 упражнений — практика ~2 ч.
     maxWorkingSets = Math.min(60, Math.max(baseSets, Math.round(baseSets * (isMaxExp ? 1.3 : 1.2))));
     maxExercises = Math.min(18, maxExercises + (isMaxExp ? 3 : 2));
   } else if (input.volumeGoal === 'mrv') {
@@ -340,10 +355,12 @@ export function computeBBRecoveryMultiplier(input: {
 }): number {
   let value = 1;
   if (input.bodyFat != null) value *= input.bodyFat > 25 ? 0.9 : input.bodyFat > 20 ? 0.95 : 1;
-  if (input.leanMass != null) value *= input.leanMass >= 90 ? 1.15 : input.leanMass >= 75 ? 1.05 : input.leanMass >= 60 ? 1 : 0.9;
-  const hrvSig: HrvRecoverySignal = (input.hrvBaseline != null || input.hrvBaselineZ != null)
-    ? { hrvMs: input.hrvMs, hrvBaseline: input.hrvBaseline, hrvBaselineZ: input.hrvBaselineZ }
-    : hrvSignalFromStore(input.hrvMs);
+  if (input.leanMass != null)
+    value *= input.leanMass >= 90 ? 1.15 : input.leanMass >= 75 ? 1.05 : input.leanMass >= 60 ? 1 : 0.9;
+  const hrvSig: HrvRecoverySignal =
+    input.hrvBaseline != null || input.hrvBaselineZ != null
+      ? { hrvMs: input.hrvMs, hrvBaseline: input.hrvBaseline, hrvBaselineZ: input.hrvBaselineZ }
+      : hrvSignalFromStore(input.hrvMs);
   value *= hrvRecoveryMult(hrvSig).mult;
   if (input.sleepHours != null) value *= input.sleepHours >= 7 ? 1.05 : input.sleepHours >= 6 ? 1 : 0.85;
   if (input.stressLevel != null) value *= input.stressLevel < 3 ? 1.05 : input.stressLevel < 6 ? 1 : 0.85;
@@ -421,23 +438,22 @@ export function perSessionMuscleCap(input: {
 /** Shared nutrition soft-cap used by every BB source (Helms 2022, Murphy & Koehler 2021).
  *  Дефицит >500 ккал/сут критически подавляет прирост сухой массы (ES = -0.57,
  *  анаболическая резистентность) → требуем большее урезание объёма восстановления (0.72). */
-export function computeBBNutritionMultiplier(input: {
-  calorieSurplus?: number;
-  proteinPerKg?: number;
-}): number {
+export function computeBBNutritionMultiplier(input: { calorieSurplus?: number; proteinPerKg?: number }): number {
   let value = 1;
   if (input.calorieSurplus != null) {
-    value *= input.calorieSurplus > 300
-      ? 1.1
-      : input.calorieSurplus > 100
-        ? 1.05
-        : input.calorieSurplus <= -500
-          ? 0.72
-          : input.calorieSurplus < -200
-            ? 0.88
-            : 1.0;
+    value *=
+      input.calorieSurplus > 300
+        ? 1.1
+        : input.calorieSurplus > 100
+          ? 1.05
+          : input.calorieSurplus <= -500
+            ? 0.72
+            : input.calorieSurplus < -200
+              ? 0.88
+              : 1.0;
   }
-  if (input.proteinPerKg != null) value *= input.proteinPerKg >= 2.0 ? 1.1 : input.proteinPerKg >= 1.6 ? 1.05 : input.proteinPerKg < 1.0 ? 0.85 : 1.0;
+  if (input.proteinPerKg != null)
+    value *= input.proteinPerKg >= 2.0 ? 1.1 : input.proteinPerKg >= 1.6 ? 1.05 : input.proteinPerKg < 1.0 ? 0.85 : 1.0;
   return Math.max(0.6, Math.min(1.5, value));
 }
 
@@ -484,11 +500,15 @@ export function buildBBVolumeTarget(input: {
   const emphasis = (input.weakPoint ? 1.2 : 1) * (input.focus ? 1.3 : 1);
   const recovery = Math.max(0.6, Math.min(1.1, input.recoveryMultiplier ?? 1));
   const phase = Math.max(0.4, Math.min(1.1, input.phaseMultiplier ?? 1));
-  const targetSets = Math.round(Math.max(
-    input.landmarks.mev,
-    Math.min(Math.round(input.landmarks.mrv * recovery), Math.round((input.rotationSets ?? base) * emphasis * phase)),
-  ));
-  const maxSetsPerSession = Math.max(2, Math.min(8, Math.ceil(input.landmarks.mrv / frequency)));
+  const targetSets = Math.round(
+    Math.max(
+      input.landmarks.mev,
+      Math.min(Math.round(input.landmarks.mrv * recovery), Math.round((input.rotationSets ?? base) * emphasis * phase)),
+    ),
+  );
+  // 10 — единый практический cap: ~11 fractional сетов/сессию — точка убывающей
+  // отдачи (Remmert 2026, PMID 43155272); выше 10 объём дробится на 2 сессии.
+  const maxSetsPerSession = Math.max(2, Math.min(10, Math.ceil(input.landmarks.mrv / frequency)));
   const minSetsPerSession = Math.max(2, Math.min(maxSetsPerSession, Math.ceil(input.landmarks.mev / frequency)));
   const rationale: string[] = [`${goal.toUpperCase()} target: ${targetSets} direct sets`];
   if (input.weakPoint) rationale.push('weak-point multiplier ×1.2');
@@ -519,10 +539,13 @@ function hasAny(name: string, patterns: RegExp): boolean {
 }
 
 /** Вторичные мышцы и консервативные коэффициенты для compound-работы. */
-export function indirectMuscleContributions(exercise: BBExerciseVolumeLike): Array<{ muscle: string; coefficient: number }> {
+export function indirectMuscleContributions(
+  exercise: BBExerciseVolumeLike,
+): Array<{ muscle: string; coefficient: number }> {
   const name = String(exercise.name || '').toLowerCase();
   const type = String(exercise.type || exercise.exerciseType || '').toLowerCase();
-  const isIsolation = type === 'isolation' || /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|crunch|скручив/i.test(name);
+  const isIsolation =
+    type === 'isolation' || /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|crunch|скручив/i.test(name);
   if (isIsolation) return [];
 
   // Жимы рук/груди (НЕ «жим ногами» — это квадрицепс-движение и даёт
@@ -530,23 +553,24 @@ export function indirectMuscleContributions(exercise: BBExerciseVolumeLike): Arr
   // Дифференциация P1-4: узкий хват сильнее грузит трицепс, вертикальный жим — плечи.
   if (hasAny(name, /жим|bench|press|dip|отжим.*брус/i) && !/ног|leg.?press|жим.*ног/i.test(name)) {
     const isNarrow = /узк|close.?grip|narrow|алмаз.*отжим/i.test(name);
-    const isVertical = /стоя|сидя.*армей|overhead|ohp|военный|military|армейск/i.test(name) && !/лёж|лежа|bench|гориз/i.test(name);
+    const isVertical =
+      /стоя|сидя.*армей|overhead|ohp|военный|military|армейск/i.test(name) && !/лёж|лежа|bench|гориз/i.test(name);
     const isDip = /брус|dip|отжим.*брус/i.test(name);
     if (isNarrow) {
       return [
-        { muscle: 'triceps', coefficient: 0.60 },
+        { muscle: 'triceps', coefficient: 0.6 },
         { muscle: 'shoulders', coefficient: 0.15 },
       ];
     }
     if (isVertical) {
       return [
-        { muscle: 'triceps', coefficient: 0.30 },
+        { muscle: 'triceps', coefficient: 0.3 },
         { muscle: 'shoulders', coefficient: 0.35 },
       ];
     }
     if (isDip) {
       return [
-        { muscle: 'triceps', coefficient: 0.50 },
+        { muscle: 'triceps', coefficient: 0.5 },
         { muscle: 'shoulders', coefficient: 0.25 },
       ];
     }
@@ -555,7 +579,7 @@ export function indirectMuscleContributions(exercise: BBExerciseVolumeLike): Arr
       // 0.5 завышал effective — fullbody-сплиты 5x/нед уходили в MRV-overflow.
       // НЕ снижать ради PPL: коэффициенты запинены тестами bb-volume/fatigue.
       { muscle: 'triceps', coefficient: 0.45 },
-      { muscle: 'shoulders', coefficient: 0.20 },
+      { muscle: 'shoulders', coefficient: 0.2 },
     ];
   }
   if (hasAny(name, /подтяг|pull.?up|pulldown|пуллдаун|тяга.*верх/i)) {
@@ -602,14 +626,16 @@ export function exerciseVolumeContributions(exercise: BBExerciseVolumeLike): BBV
   }
   const rir = Math.max(0, Math.min(5, Number(exercise.rir ?? 2)));
   const fatigueWeight = 1 + Math.max(0, 2 - rir) * 0.2;
-  const result: BBVolumeContribution[] = [{
-    muscle: direct,
-    directSets: sets,
-    effectiveSets: sets,
-    fatigueWeightedSets: sets * fatigueWeight,
-    coefficient: 1,
-    source: 'direct',
-  }];
+  const result: BBVolumeContribution[] = [
+    {
+      muscle: direct,
+      directSets: sets,
+      effectiveSets: sets,
+      fatigueWeightedSets: sets * fatigueWeight,
+      coefficient: 1,
+      source: 'direct',
+    },
+  ];
   for (const secondary of indirectMuscleContributions(exercise)) {
     const muscle = normalizeBBMuscle(secondary.muscle);
     if (!muscle || muscle === direct || (direct.startsWith('delt_') && muscle === 'shoulders')) continue;
@@ -632,7 +658,9 @@ export function aggregateBBVolume(
   for (const session of sessions) {
     for (const exercise of session.exercises || []) {
       for (const contribution of exerciseVolumeContributions(exercise)) {
-        const target = totals[contribution.muscle] || (totals[contribution.muscle] = { directSets: 0, effectiveSets: 0, fatigueWeightedSets: 0 });
+        const target =
+          totals[contribution.muscle] ||
+          (totals[contribution.muscle] = { directSets: 0, effectiveSets: 0, fatigueWeightedSets: 0 });
         target.directSets += contribution.directSets;
         target.effectiveSets += contribution.effectiveSets;
         target.fatigueWeightedSets += contribution.fatigueWeightedSets;
@@ -679,7 +707,8 @@ export function aggregateFractionalVolume(
       if (direct === 'shoulders') {
         const nm = String((exercise as any).name || '').toLowerCase();
         if (/задн|rear|обратн|лиц.*тяга|face.*pull/i.test(nm)) direct = 'delt_rear';
-        else if (/жим|press|армей|overhead|военный/i.test(nm) && !/мах|lateral|отведен/i.test(nm)) direct = 'delt_front';
+        else if (/жим|press|армей|overhead|военный/i.test(nm) && !/мах|lateral|отведен/i.test(nm))
+          direct = 'delt_front';
         else if (/мах|lateral|отведен|raise|подъем/i.test(nm)) direct = 'delt_mid';
       }
       totals[direct] = (totals[direct] || 0) + sets;
@@ -722,15 +751,19 @@ export function resolveMrvCap(input: {
   const lab = input.labMrvMultiplier ?? 1;
   const legF = input.legFreqMult ?? 1;
   const recOv = input.recoveryOverride ?? 1;
-  let cap = Math.round(input.baseMrv * input.regimeMult * lab * input.recoveryMult * input.nutritionMult * legF * recOv);
+  let cap = Math.round(
+    input.baseMrv * input.regimeMult * lab * input.recoveryMult * input.nutritionMult * legF * recOv,
+  );
   if (input.highVolume) {
     const isMax = input.level === 'enhanced' && (input.trainingYears ?? 0) >= 6;
     cap = Math.round(cap * (isMax ? 1.25 : 1.15));
   }
   if (input.armBoost === 'main') {
-    const effYears = input.trainingYears ?? (input.level === 'beginner' ? 1 : input.level === 'intermediate' ? 3 : input.level === 'advanced' ? 5 : 6);
+    const effYears =
+      input.trainingYears ??
+      (input.level === 'beginner' ? 1 : input.level === 'intermediate' ? 3 : input.level === 'advanced' ? 5 : 6);
     if (effYears >= 3) {
-      const mult = effYears >= 6 ? (input.isPPL ? 1.6 : 1.35) : (input.isPPL ? 1.6 : 1.25);
+      const mult = effYears >= 6 ? (input.isPPL ? 1.6 : 1.35) : input.isPPL ? 1.6 : 1.25;
       cap = Math.round(cap * mult);
     }
   } else if (input.armBoost === 'pro') {
@@ -751,7 +784,7 @@ export const PUOS_SESSION_FRACTIONAL = 11;
  *
  * Источники: Henselmans 2022 «maximum productive training volume per session»
  * (9–13 сетов на группу), Remmert 2025 (PUOS ≈ 11 fractional — сверх этого
- * отдача падает), Schoenfeld 2016 (1×/нед >12-16 — уже избыток),
+ * отдача падает), Schoenfeld 2019 (PMID 30558493: при равном объёме 1×≈2×; >12–16 сетов в одну сессию — уже избыток),
  * практика про-тренировок (Upper/Pull-день: 4–6 сетов на мышцу).
  *
  * Классы мышц: big — спина/ноги/грудь (могут больше), mid — плечи/трапы/икры/
@@ -761,7 +794,10 @@ export const PUOS_SESSION_FRACTIONAL = 11;
  * Смысл: большая цель (enhanced MAV×режим) распределяется по частоте сплита,
  * а не сваливается в одну сессию (жалоба: Upper-день 18-20 упражнений).
  */
-export const SESSION_MUSCLE_REALISM: Record<'beginner' | 'intermediate' | 'advanced' | 'course_1' | 'course_3' | 'course_6', { big: number; mid: number; small: number }> = {
+export const SESSION_MUSCLE_REALISM: Record<
+  'beginner' | 'intermediate' | 'advanced' | 'course_1' | 'course_3' | 'course_6',
+  { big: number; mid: number; small: number }
+> = {
   // БАЗА — про на курсе (course_6). Остальные тиры считаются от неё
   // ПРОПОРЦИОНАЛЬНО (см. TIER_WEEKLY_MULT): это не «разные таблицы», а одна
   // калибровка, из которой тиры только выводятся.
@@ -776,13 +812,13 @@ export const SESSION_MUSCLE_REALISM: Record<'beginner' | 'intermediate' | 'advan
   // beginner/intermediate — ОТКАЛИБРОВАННЫЕ значения (исследовательская база
   // для этих уровней). Поднятие их вместе с про-тирами давало реальный
   // MRV-overflow (beginner × ppl_6: ovf 1 в матрице проф-методик).
-  beginner:     { big: 8,  mid: 7,  small: 7 },
-  intermediate: { big: 12, mid: 9,  small: 8 },
+  beginner: { big: 8, mid: 7, small: 7 },
+  intermediate: { big: 12, mid: 9, small: 8 },
   // advanced и курсовые тиры — выше пропорционально (база «про на курсе»).
-  advanced:     { big: 20, mid: 12, small: 10 },
-  course_1:     { big: 22, mid: 12, small: 10 },
-  course_3:     { big: 26, mid: 13, small: 11 },
-  course_6:     { big: 30, mid: 14, small: 11 },
+  advanced: { big: 20, mid: 12, small: 10 },
+  course_1: { big: 22, mid: 12, small: 10 },
+  course_3: { big: 26, mid: 13, small: 11 },
+  course_6: { big: 30, mid: 14, small: 11 },
 };
 
 /**
@@ -797,17 +833,24 @@ export const SESSION_MUSCLE_REALISM: Record<'beginner' | 'intermediate' | 'advan
  *  (единственный потребитель: `perSessionMuscleCap`), третья копия была
  *  мертва. Эти множители оставлены как задокументированный fallback на случай
  *  недоступных лендмарков (основной путь — `computeMrvMult`). */
-export const TIER_WEEKLY_MULT: Record<'beginner' | 'intermediate' | 'advanced' | 'course_1' | 'course_3' | 'course_6', number> = {
+export const TIER_WEEKLY_MULT: Record<
+  'beginner' | 'intermediate' | 'advanced' | 'course_1' | 'course_3' | 'course_6',
+  number
+> = {
   course_6: 1.0,
   course_3: 0.87,
   course_1: 0.73,
   advanced: 0.67,
-  intermediate: 0.50,
+  intermediate: 0.5,
   beginner: 0.37,
 };
 
 /** Тир профиля по уровню/стажу/курсу (единый вход). */
-export function bbVolumeTier(input: { level?: string; trainingYears?: number; onCourse?: boolean }): keyof typeof TIER_WEEKLY_MULT {
+export function bbVolumeTier(input: {
+  level?: string;
+  trainingYears?: number;
+  onCourse?: boolean;
+}): keyof typeof TIER_WEEKLY_MULT {
   const level = (input.level || 'intermediate').toLowerCase();
   const years = Number.isFinite(input.trainingYears) ? (input.trainingYears as number) : 0;
   // ПРИЗНАК «на курсе» — фактический ПЕД, а НЕ уровень 'enhanced'.
@@ -872,7 +915,13 @@ export function weeklyCapFor(input: {
   const anchor = USER_ANCHOR_CAPS[m] || 0;
   const lm = getVolumeLandmarks(input.level || 'intermediate', m);
   if (!lm) return anchor;
-  const pedMult = computeMrvMult({ onCourse: input.onCourse, courseIntensity: input.courseIntensity, doseAwareMrv: input.doseAwareMrv, volumeRegime: input.volumeRegime, peds: input.peds });
+  const pedMult = computeMrvMult({
+    onCourse: input.onCourse,
+    courseIntensity: input.courseIntensity,
+    doseAwareMrv: input.doseAwareMrv,
+    volumeRegime: input.volumeRegime,
+    peds: input.peds,
+  });
   let cap = Math.round(lm.mrv * pedMult);
   // Потолок владельца бьёт только там, где он задан (спина/ноги).
   if (anchor > 0) cap = Math.min(cap, anchor);
@@ -881,7 +930,11 @@ export function weeklyCapFor(input: {
   // ниже канона (43/нед вместо 60). Якоря НОГ остаются потолками (32/30/18),
   // спина — ФЛОР. perSessionMuscleCap('back') = 60/2 = 30/сессию (требование).
   const lvl = String(input.level || '').toLowerCase();
-  const strongCourse = !!input.onCourse && (lvl === 'enhanced' || lvl === 'advanced') && (input.trainingYears ?? 0) >= 3 && (input.doseAwareMrv ?? 1) >= 1.25;
+  const strongCourse =
+    !!input.onCourse &&
+    (lvl === 'enhanced' || lvl === 'advanced') &&
+    (input.trainingYears ?? 0) >= 3 &&
+    (input.doseAwareMrv ?? 1) >= 1.25;
   if (m === 'back' && strongCourse && anchor > 0) cap = Math.max(cap, anchor);
   return Math.max(3, cap);
 }
@@ -890,7 +943,8 @@ export function weeklyCapFor(input: {
 export function sessionMuscleClass(muscle: string): 'big' | 'mid' | 'small' {
   const m = String(muscle || '').toLowerCase();
   if (['back', 'chest', 'quads', 'hamstrings', 'glutes', 'legs'].includes(m)) return 'big';
-  if (['shoulders', 'delt_front', 'delt_mid', 'delt_rear', 'traps', 'calves', 'abs', 'lower_back', 'arms'].includes(m)) return 'mid';
+  if (['shoulders', 'delt_front', 'delt_mid', 'delt_rear', 'traps', 'calves', 'abs', 'lower_back', 'arms'].includes(m))
+    return 'mid';
   return 'small';
 }
 
@@ -933,25 +987,25 @@ export function sessionMuscleRealismCap(input: {
     cap = Math.max(3, Math.round(cap * densityFactor));
   }
   return cap;
-  }
-  
-  /**
-  * Кап сессии, ПОСЧИТАННЫЙ ОТ РЕЦЕПТА мышцы, а не взят из плоской таблицы.
-  *
-  * Аудит 2026-09 (Волна 0, п. 0.1 + замечание владельца): у спины рецепт
-  * 60 прямых сетов в неделю (про, ПЛ), но потолок сессии был один и тот же
-  * для всех «big»-мышц и не зависел от того, сколько стимулов получает
-  * мышца. Для 2 стимулов это 30/сессию — заведомо недостижимо, и мышца
-  * молча теряла объём (фактически прижималась к 2 сетам на упражнение).
-  *
-  * Принцип: сколько нужно за сессию = недельный рецепт / число стимулов.
-  * Результат зажат снизу (минимум 3) и сверху (потолок реализма для
-  * уровня, с поправкой на плотность дня) — но НЕ заменяется ими молча.
-  *
-  * @param weeklyTarget  недельный рецепт прямых сетов мышцы
-  * @param stimuliPerWeek сколько сессий в неделю реально работает эта мышца
-  */
-  export function prescribedSessionCap(input: {
+}
+
+/**
+ * Кап сессии, ПОСЧИТАННЫЙ ОТ РЕЦЕПТА мышцы, а не взят из плоской таблицы.
+ *
+ * Аудит 2026-09 (Волна 0, п. 0.1 + замечание владельца): у спины рецепт
+ * 60 прямых сетов в неделю (про, ПЛ), но потолок сессии был один и тот же
+ * для всех «big»-мышц и не зависел от того, сколько стимулов получает
+ * мышца. Для 2 стимулов это 30/сессию — заведомо недостижимо, и мышца
+ * молча теряла объём (фактически прижималась к 2 сетам на упражнение).
+ *
+ * Принцип: сколько нужно за сессию = недельный рецепт / число стимулов.
+ * Результат зажат снизу (минимум 3) и сверху (потолок реализма для
+ * уровня, с поправкой на плотность дня) — но НЕ заменяется ими молча.
+ *
+ * @param weeklyTarget  недельный рецепт прямых сетов мышцы
+ * @param stimuliPerWeek сколько сессий в неделю реально работает эта мышца
+ */
+export function prescribedSessionCap(input: {
   muscle: string;
   weeklyTarget?: number;
   stimuliPerWeek?: number;
@@ -959,7 +1013,7 @@ export function sessionMuscleRealismCap(input: {
   trainingYears?: number;
   onCourse?: boolean;
   groupsInSession?: number;
-  }): number {
+}): number {
   const ceiling = sessionMuscleRealismCap(input);
   const weekly = Number(input.weeklyTarget);
   const stimuli = Number(input.stimuliPerWeek);
@@ -968,7 +1022,7 @@ export function sessionMuscleRealismCap(input: {
   const perSession = Math.round(weekly / stimuli);
   // Нижняя граница — 3 сета (1-2 сета = разминка, а не рабочий объём).
   return Math.max(3, Math.min(ceiling, perSession));
-  }
+}
 
 /** Потолок числа упражнений на мышцу в сессии: ≥2 сета на упражнение (Schoenfeld). */
 export function sessionMuscleExerciseCap(setsForMuscle: number): number {
@@ -1000,18 +1054,30 @@ export function distributeSetsByRole(total: number, count: number, caps: number[
     let v = base + (i < rem ? 1 : 0);
     const rawCap = caps[i] != null && Number.isFinite(Number(caps[i])) ? Number(caps[i]) : 99;
     const cap = Math.max(2, Math.floor(rawCap));
-    if (v > cap) { v = cap; }
+    if (v > cap) {
+      v = cap;
+    }
     out.push(Math.max(2, v));
   }
   // Добираем/урезаем остаток до точного total с учётом капов.
   let diff = t - out.reduce((s, v) => s + v, 0);
   let guard = 0;
   while (diff !== 0 && guard++ < 200) {
-    const idx = diff > 0
-      ? out.findIndex((v, i) => v < (caps[i] != null && Number.isFinite(Number(caps[i])) ? Math.max(2, Math.floor(Number(caps[i]))) : 99))
-      : out.findIndex((v) => v > 2);
+    const idx =
+      diff > 0
+        ? out.findIndex(
+            (v, i) =>
+              v < (caps[i] != null && Number.isFinite(Number(caps[i])) ? Math.max(2, Math.floor(Number(caps[i]))) : 99),
+          )
+        : out.findIndex((v) => v > 2);
     if (idx < 0) break;
-    if (diff > 0) { out[idx]++; diff--; } else { out[idx]--; diff++; }
+    if (diff > 0) {
+      out[idx]++;
+      diff--;
+    } else {
+      out[idx]--;
+      diff++;
+    }
   }
   return out;
 }
@@ -1076,9 +1142,10 @@ export function computeMuscleBalance(
     if (key === 'back_width' || key === 'back_thickness' || key === 'lats') targets.add('back');
     if (key === 'chest_upper' || key === 'chest_lower') targets.add('chest');
   }
-  const isTarget = (...muscles: string[]) => muscles.some(m => targets.has(normalizeBBMuscle(m)));
+  const isTarget = (...muscles: string[]) => muscles.some((m) => targets.has(normalizeBBMuscle(m)));
   /** Перекос создан целью акцента: вместо «исправь» — пометка об ожидаемости. */
-  const accentNote = (accentMuscle: string) => `«${MUSCLE_LABEL_RU[accentMuscle] || accentMuscle}» — цель акцента блока: дисбаланс ожидаем и не требует правки (остальные группы держат MEV).`;
+  const accentNote = (accentMuscle: string) =>
+    `«${MUSCLE_LABEL_RU[accentMuscle] || accentMuscle}» — цель акцента блока: дисбаланс ожидаем и не требует правки (остальные группы держат MEV).`;
 
   // chest/back
   const chest = get('chest');

@@ -159,6 +159,19 @@ describe('buildManualRuntimePayload — ББ', () => {
     if (!result.ok) expect(result.reason).toContain('подходами');
   });
 
+  it('блок-заготовка без имени и нагрузки не публикуется, но именованный остаётся', () => {
+    const program = bbProgram();
+    program.bb!.weeks[0].sessions[0].blocks = [
+      // Такой блок создаёт resizeTrainingSessions для нового дня в делод-неделе.
+      makeBlock('draft', '', [{ reps: 15, rir: 4, weight: 0 }]),
+      makeBlock('real', 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100 }]),
+    ];
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+
+    expect(result.payload.days[0].exercises.map((exercise) => exercise.name)).toEqual(['Жим лёжа']);
+  });
+
   it('opts.today — якорь, когда startDate не задан', () => {
     const program = bbProgram();
     program.bb!.weeks[0].sessions[0].blocks = [makeBlock('b1', 'Жим лёжа', [{ reps: 8, rir: 2, weight: 100 }])];
@@ -214,6 +227,17 @@ describe('buildManualRuntimePayload — дни недели и даты', () => 
 
     expect(days.every((day) => day.dayOfWeek === undefined)).toBe(true);
     expect(days.every((day) => day.date === undefined)).toBe(true);
+  });
+
+  it('bb: битый dayOfWeek (пустая строка/числовая строка) не превращается в понедельник', () => {
+    // legacy/JSON: `Number('') === 0` давал ложный понедельник, `'2'` — среду.
+    const program = bbWeekWithDays([undefined, undefined]);
+    (program.bb!.weeks[0].sessions[0] as unknown as { dayOfWeek: unknown }).dayOfWeek = '';
+    (program.bb!.weeks[0].sessions[1] as unknown as { dayOfWeek: unknown }).dayOfWeek = '2';
+
+    const result = expectOk(buildManualRuntimePayload(program, { startDate: '2026-01-05' }));
+
+    expect(result.payload.days.every((day) => day.dayOfWeek === undefined)).toBe(true);
   });
 
   it('custom ПЛ: dayOfWeek дней доходит до payload', () => {

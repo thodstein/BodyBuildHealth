@@ -1,10 +1,31 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createBlank } from '../../../../engines/user-program/program-store';
 import { historyKeyFor } from '../hooks/useProgramUndo';
-import { pushSnapshot } from '../hooks/program-undo-history';
-import { readProgramHistory } from '../ProgramHistoryCard';
+import { MAX_HISTORY, pushSnapshot } from '../hooks/program-undo-history';
+import { parseHistorySnapshot, readProgramHistory } from '../ProgramHistoryCard';
 import { computeStorageUsage } from '../ProgramStorageCard';
-import { loadCheckpoints, parseCheckpoint, removeCheckpoint, saveCheckpoint } from '../checkpoints';
+import {
+  CHECKPOINTS_KEY,
+  MAX_CHECKPOINT_BYTES,
+  loadCheckpoints,
+  loadCheckpointsWithMeta,
+  parseCheckpoint,
+  removeCheckpoint,
+  saveCheckpoint,
+  type ProgramCheckpoint,
+} from '../checkpoints';
+
+function makePoint(programId: string, index: number, json = '{}'): ProgramCheckpoint {
+  return {
+    id: `cp_${index}`,
+    programId,
+    title: `точка ${index}`,
+    at: new Date(2026, 0, 1, 0, index).toISOString(),
+    weeks: 1,
+    sessions: 1,
+    json,
+  };
+}
 
 describe('ProgramHistoryCard — чтение снапшотов', () => {
   beforeEach(() => localStorage.clear());
@@ -30,6 +51,32 @@ describe('ProgramHistoryCard — чтение снапшотов', () => {
     const program = createBlank('bb');
     localStorage.setItem(historyKeyFor(program), JSON.stringify({ past: ['not json'], future: [] }));
     expect(readProgramHistory(program)).toEqual([]);
+  });
+
+  it('снапшот не-UserProgram не показывается и не восстанавливается', () => {
+    const program = createBlank('bb');
+    const broken = JSON.stringify({ meta: { id: 'x', title: 'битая' } });
+    localStorage.setItem(historyKeyFor(program), JSON.stringify({ past: [broken], future: [] }));
+
+    expect(readProgramHistory(program)).toEqual([]);
+    expect(parseHistorySnapshot(broken)).toBeNull();
+    expect(parseHistorySnapshot('{oops')).toBeNull();
+  });
+
+  it('показывает до 50 снапшотов (как MAX_HISTORY)', () => {
+    const program = createBlank('bb');
+    const past: string[] = [];
+    for (let i = 0; i < 60; i += 1) {
+      const snapshot = JSON.parse(JSON.stringify(program));
+      snapshot.meta.title = `Версия ${i}`;
+      past.push(JSON.stringify(snapshot));
+    }
+    localStorage.setItem(historyKeyFor(program), JSON.stringify({ past, future: [] }));
+
+    const items = readProgramHistory(program);
+    expect(items).toHaveLength(MAX_HISTORY);
+    expect(items[0].title).toBe('Версия 59');
+    expect(items[MAX_HISTORY - 1].title).toBe('Версия 10');
   });
 });
 
@@ -66,7 +113,7 @@ describe('checkpoints — именованные контрольные точк
     expect(parseCheckpoint(points[0])?.meta.title).toBe('База');
   });
 
-  it('держится лимита 20 точек на программу, свежие первыми', () => {
+  it('держит лимит 20 точек на программу, свежие первыми', () => {
     const program = createBlank('bb');
     for (let i = 0; i < 23; i += 1) {
       saveCheckpoint(program, `точка ${i}`, localStorage, new Date(2026, 0, 1, 0, i));
@@ -75,6 +122,48 @@ describe('checkpoints — именованные контрольные точк
     expect(points).toHaveLength(20);
     expect(points[0].title).toBe('точка 22');
     expect(points.some((point) => point.title === 'точка 0')).toBe(false);
+  });
+
+  it('бюджет 1 МБ считается в UTF-16 байтах: старые точки удаляются, dropped сообщает', () => {
+    const program = createBlank('bb');
+    program.meta.title = 'x'.repeat(120_000);
+    let last: ReturnType<typeof saveCheckpoint> | null = null;
+    for (let i = 0; i < 5; i += 1) {
+      last = saveCheckpoint(program, `точка ${i}`, localStorage, new Date(2026, 0, 1, 0, i));
+      expect(last.ok).toBe(true);
+    }
+    const raw = localStorage.getItem(CHECKPOINTS_KEY)!;
+    expect(raw.length * 2).toBeLessThanOrEqual(MAX_CHECKPOINT_BYTES);
+    expect(last!.dropped).toBeGreaterThan(0);
+    expect(loadCheckpoints(program.meta.id)[0].title).toBe('точка 4');
+  });
+
+  it('loadCheckpoints обрезает >20 точек на программу и сообщает dropped', () => {
+    const program = createBlank('bb');
+    localStorage.setItem(
+      CHECKPOINTS_KEY,
+      JSON.stringify(Array.from({ length: 25 }, (_, i) => makePoint(program.meta.id, i))),
+    );
+
+    const loaded = loadCheckpointsWithMeta(program.meta.id);
+    expect(loaded.points).toHaveLength(20);
+    expect(loaded.dropped).toBe(5);
+    expect(loaded.points[0].title).toBe('точка 24');
+    expect(loadCheckpoints(program.meta.id)).toHaveLength(20);
+  });
+
+  it('loadCheckpoints обрезает точки сверх 1 МБ UTF-16 и сообщает dropped', () => {
+    const program = createBlank('bb');
+    const huge = JSON.stringify({ ...program, meta: { ...program.meta, title: 'x'.repeat(40_000) } });
+    localStorage.setItem(
+      CHECKPOINTS_KEY,
+      JSON.stringify(Array.from({ length: 20 }, (_, i) => makePoint(program.meta.id, i, huge))),
+    );
+
+    const loaded = loadCheckpointsWithMeta(program.meta.id);
+    expect(loaded.points.length).toBeLessThan(20);
+    expect(loaded.dropped).toBe(20 - loaded.points.length);
+    expect(JSON.stringify(loaded.points).length * 2).toBeLessThanOrEqual(MAX_CHECKPOINT_BYTES);
   });
 
   it('пустое имя и недоступное хранилище — честная ошибка', () => {

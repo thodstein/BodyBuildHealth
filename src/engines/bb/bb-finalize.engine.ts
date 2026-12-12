@@ -1,9 +1,38 @@
 import type { BBPlan } from './bb-builder.engine';
 import type { VolumeRegime } from './bb-ped-profile';
-import { syncBBPlanSetShape, validateBBPlan, resolveExerciseCatalogEntry, BB_MRV_TOLERANCE } from './bb-validator.engine';
-import { tidySessionExercises, orderSessionExercises, arrangeSupersetBlocks, axialCostOf, isCompoundEx, shouldInterleave, MUSCLE_RU_SHORT, type SessionMethodology } from './bb-session-order.engine';
+import {
+  syncBBPlanSetShape,
+  validateBBPlan,
+  resolveExerciseCatalogEntry,
+  BB_MRV_TOLERANCE,
+} from './bb-validator.engine';
+import {
+  tidySessionExercises,
+  orderSessionExercises,
+  arrangeSupersetBlocks,
+  axialCostOf,
+  isCompoundEx,
+  shouldInterleave,
+  MUSCLE_RU_SHORT,
+  type SessionMethodology,
+} from './bb-session-order.engine';
 import { sanitizeTempoNotation } from './bb-tempo-rest';
-import { aggregateBBVolume, buildBBVolumeTarget, exerciseVolumeContributions, indirectMuscleContributions, normalizeBBMuscle, sessionLimitsFor as centralizedSessionLimits, perExerciseCap, sessionMuscleRealismCap, sessionMuscleClass, prescribedSessionCap, weeklyCapFor, perSessionMuscleCap, sessionMuscleExerciseCap, distributeSetsByRole } from './bb-volume.engine';
+import {
+  aggregateBBVolume,
+  buildBBVolumeTarget,
+  exerciseVolumeContributions,
+  indirectMuscleContributions,
+  normalizeBBMuscle,
+  sessionLimitsFor as centralizedSessionLimits,
+  perExerciseCap,
+  sessionMuscleRealismCap,
+  sessionMuscleClass,
+  prescribedSessionCap,
+  weeklyCapFor,
+  perSessionMuscleCap,
+  sessionMuscleExerciseCap,
+  distributeSetsByRole,
+} from './bb-volume.engine';
 
 /**
  * Indirect-вклад упражнения в мышцу с паритетом aggregateBBVolume
@@ -34,7 +63,7 @@ function finalizeSessionLimits(options: BBFinalizeOptions, plan?: any) {
       trainingVolumeMode: (options as any).trainingVolumeMode,
       volumeGoal: options.volumeGoal ?? (plan as any)?.volumeGoal,
     } as any,
-    plan?.pattern ? { id: plan.pattern.id } as any : undefined,
+    plan?.pattern ? ({ id: plan.pattern.id } as any) : undefined,
   );
   return {
     ...lim,
@@ -57,16 +86,36 @@ import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
 import { catalogByMuscle, findCatalogExercise } from './bb-catalog-index';
 import { trueMuscleOf, derivePattern } from '../movement-pattern';
 import { bbExerciseTier, isInappropriateBB } from './bb-exercise-tier.engine';
-import { isHardAdvanced, isPoolAllowed, isLevelAllowed, isCandidateAllowed, swapExerciseForLevel } from './bb-exercise-levels.engine';
+import {
+  isHardAdvanced,
+  isPoolAllowed,
+  isLevelAllowed,
+  isCandidateAllowed,
+  swapExerciseForLevel,
+} from './bb-exercise-levels.engine';
 import { isAxialLoadExercise } from '../exercise-selector.engine';
 import { computeVolumeLandmarks, getVolumeLandmarks } from '../volume-landmarks.engine';
 import { MUSCLE_LABEL_RU } from '../volume-landmarks.engine';
 import { ruCount, ruAdjCount, RU_SETS, RU_EXERCISES, RU_ADJ_SECONDARY } from '../ru-plural';
 import { calibratedLandmarksFor, type MEVCalibration } from './bb-mev-calibration.engine';
-import { refreshBBPlanSnapshots, validationRationaleLines, rotationRationaleLines, VALIDATION_LINE_PREFIX, ERROR_LINE_PREFIX, ROTATION_LINE_PREFIX } from './bb-plan-snapshot.engine';
+import {
+  refreshBBPlanSnapshots,
+  validationRationaleLines,
+  rotationRationaleLines,
+  VALIDATION_LINE_PREFIX,
+  ERROR_LINE_PREFIX,
+  ROTATION_LINE_PREFIX,
+} from './bb-plan-snapshot.engine';
 import { buildExerciseInstructions } from './bb-exercise-instructions.engine';
 import { applyTaperToFinalWeeks, isDeloadLikeWeek } from './bb-autocoach.engine';
-import { annotateBackExercise, verticalPullProfile, classifyLegExercise, annotateArmExercise, classifyArmExercise, classifyBackExercise } from './bb-back-quality.engine';
+import {
+  annotateBackExercise,
+  verticalPullProfile,
+  classifyLegExercise,
+  annotateArmExercise,
+  classifyArmExercise,
+  classifyBackExercise,
+} from './bb-back-quality.engine';
 import { WEAK_TO_MUSCLE, isBBJunk } from './bb-builder.engine';
 // G1-рампа: кап недельного потолка «Вход в мезоцикл» переустанавливается на
 // revalidate (см. финал finalizeBBPlan). Импорт из билдера — функция уровня
@@ -74,7 +123,14 @@ import { WEAK_TO_MUSCLE, isBBJunk } from './bb-builder.engine';
 // bb-finalize существует и для normalizeWeekMrv ниже).
 import { normalizeWeekMrv, enforceRampWeeklyCap } from './bb-builder.engine';
 import { isMobilityRestricted } from './bb-mobility.engine';
-import { expandDonorMuscles, isSpecializationFocus, isSpecializationWeak, specResForWeekSchedule, tradeoffForWeek, type SpecializationSchedule } from './bb-specialization.engine';
+import {
+  expandDonorMuscles,
+  isSpecializationFocus,
+  isSpecializationWeak,
+  specResForWeekSchedule,
+  tradeoffForWeek,
+  type SpecializationSchedule,
+} from './bb-specialization.engine';
 import { ANGLE_CLASSES, lengthenedBonus } from './bb-exercise-selection.engine';
 import { SPLIT_PATTERNS } from './bb-split-patterns';
 import { normalizeEquipmentIds, equipmentAllows } from './bb-equipment';
@@ -84,7 +140,12 @@ function bbLateCandidateOk(x: any, options: BBFinalizeOptions, strictLevel = tru
   const cap = options.bodyweightCapability;
   const nm = String(x.name || '');
   if (/подтяг|pull.?up|chin.?up/i.test(nm)) {
-    const canPull = cap && ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0 || (cap.assistedPullUpLoad ?? 0) > 0);
+    const canPull =
+      cap &&
+      ((cap.pullUpsStrict ?? 0) >= 5 ||
+        (cap.chinUpsStrict ?? 0) >= 5 ||
+        (cap.weightedPullUpLoad ?? 0) > 0 ||
+        (cap.assistedPullUpLoad ?? 0) > 0);
     if (!canPull) return false;
   }
   if (cap?.dipsStrict === 0 && /брус|\bdips?\b/i.test(nm) && !/гравитрон|трен|машин|assist/i.test(nm)) return false;
@@ -136,7 +197,7 @@ function tradeoffDonorsForWeek(options: BBFinalizeOptions, week: number): Set<st
   if (!schedule) return new Set();
   const policy = tradeoffForWeek(schedule, week);
   if (!policy || policy.mode === 'none' || policy.donorMuscles.length === 0) return new Set();
-  return new Set(expandDonorMuscles(policy.donorMuscles).map(m => WEAK_TO_MUSCLE[m] || m));
+  return new Set(expandDonorMuscles(policy.donorMuscles).map((m) => WEAK_TO_MUSCLE[m] || m));
 }
 
 /**
@@ -157,7 +218,11 @@ function ensureWeakPatternCoverage(session: any, options: BBFinalizeOptions): vo
   const abAvoid: string[] = (session as any)?.abAvoidPatterns || [];
   const isAvoided = (x: any): boolean => {
     if (!abAvoid.length) return false;
-    try { return abAvoid.includes(derivePattern(x)); } catch { return false; }
+    try {
+      return abAvoid.includes(derivePattern(x));
+    } catch {
+      return false;
+    }
   };
   // Кандидат целевого паттерна с учётом строгого A/B: предпочитаем
   // не-avoided; если ВСЕ кандидаты избегаемые — undefined (ротация побеждает
@@ -173,14 +238,14 @@ function ensureWeakPatternCoverage(session: any, options: BBFinalizeOptions): vo
     let matches = (EXERCISE_CATALOG as any[]).filter(matchPred(true));
     if (!matches.length) matches = (EXERCISE_CATALOG as any[]).filter(matchPred(false));
     if (!matches.length) return undefined;
-    return matches.find(m => !isAvoided(m)) || undefined;
+    return matches.find((m) => !isAvoided(m)) || undefined;
   };
-      const working = session.exercises.filter((e: any) => !(e as any).warmupActivator);
+  const working = session.exercises.filter((e: any) => !(e as any).warmupActivator);
   for (const wp of weakPoints) {
     const pattern = WEAK_PATTERN_REQ[wp];
     if (!pattern) continue;
     const canonical = WEAK_TO_MUSCLE[wp] || wp;
-        const hasAny = working.some((e: any) => (e.muscle || '') === canonical);
+    const hasAny = working.some((e: any) => (e.muscle || '') === canonical);
     if (!hasAny) continue; // сессия не релевантна слабой группе
     // Паттерн проверяем ТОЛЬКО на упражнениях canonical мышцы (иначе «Тяга
     // штанги в наклоне» или «Подъём на наклонной скамье» ловят чужие regex).
@@ -189,9 +254,10 @@ function ensureWeakPatternCoverage(session: any, options: BBFinalizeOptions): vo
     // Замена: непрофильная изоляция слабой мышцы → целевой паттерн. Если
     // изоляций нет (все жимы primary) — заменяем второй primary (не главный
     // compound), чтобы слабая подгруппа получила целевое движение.
-    const slot = canonicalItems.find((e: any) => e.role === 'accessory' && !pattern.test(e.name || ''))
-      || canonicalItems.filter((e: any) => e.role === 'primary' && !pattern.test(e.name || '')).slice(1)[0];
-        if (slot) {
+    const slot =
+      canonicalItems.find((e: any) => e.role === 'accessory' && !pattern.test(e.name || '')) ||
+      canonicalItems.filter((e: any) => e.role === 'primary' && !pattern.test(e.name || '')).slice(1)[0];
+    if (slot) {
       const candidate = findCandidate(wp, canonical, working);
       if (candidate) {
         slot.name = candidate.name;
@@ -203,15 +269,33 @@ function ensureWeakPatternCoverage(session: any, options: BBFinalizeOptions): vo
       continue;
     }
     // Нет слотов — добавляем, если позволяет лимит упражнений сессии.
-    const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1 ? 14 : 10;
+    const maxEx =
+      options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+        ? 14
+        : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1
+          ? 12
+          : 10;
     if (working.length >= maxEx) continue;
     const candidate = findCandidate(wp, canonical, working);
     if (!candidate) continue;
     const baseWeight = options.workMax?.[canonical] || 50;
     session.exercises.push({
-      muscle: canonical, name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: 'памп',
-      sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-      workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(baseWeight * 0.35 * 10) / 10, restSeconds: 60 })),
+      muscle: canonical,
+      name: candidate.name,
+      exerciseName: candidate.name,
+      role: 'accessory',
+      character: 'памп',
+      sets: 3,
+      repsRange: [12, 18],
+      rir: 3,
+      restSeconds: 60,
+      warmupSets: [],
+      workSets: Array.from({ length: 3 }, () => ({
+        reps: 15,
+        rir: 3,
+        weight: Math.round(baseWeight * 0.35 * 10) / 10,
+        restSeconds: 60,
+      })),
       rationale: `Специализация: слабая «${wp}» → ${candidate.name} (памп 3×12-18)`,
     });
   }
@@ -219,26 +303,42 @@ function ensureWeakPatternCoverage(session: any, options: BBFinalizeOptions): vo
 
 const SMALL_MUSCLES = new Set(['biceps', 'triceps', 'forearms', 'calves', 'traps', 'abs', 'shoulders']);
 
-function dedupeAdaptivePatterns(session: { exercises: any[] }, priorityMuscles: string[] = [], optionsHighVolumeBack = false, isPPL = false): void {
+function dedupeAdaptivePatterns(
+  session: { exercises: any[] },
+  priorityMuscles: string[] = [],
+  optionsHighVolumeBack = false,
+  isPPL = false,
+): void {
   const priority = new Set(priorityMuscles);
   const counts = new Map<string, number>();
-  const ranked = session.exercises.map((exercise, index) => ({ exercise, index })).sort((a: any, b: any) => {
-    const primary = (b.exercise.role === 'primary' ? 1 : 0) - (a.exercise.role === 'primary' ? 1 : 0);
-    if (primary) return primary;
-    const priorityDiff = (priority.has(a.exercise.muscle) ? 1 : 0) - (priority.has(b.exercise.muscle) ? 1 : 0);
-    return priorityDiff || a.index - b.index;
-  });
+  const ranked = session.exercises
+    .map((exercise, index) => ({ exercise, index }))
+    .sort((a: any, b: any) => {
+      const primary = (b.exercise.role === 'primary' ? 1 : 0) - (a.exercise.role === 'primary' ? 1 : 0);
+      if (primary) return primary;
+      const priorityDiff = (priority.has(a.exercise.muscle) ? 1 : 0) - (priority.has(b.exercise.muscle) ? 1 : 0);
+      return priorityDiff || a.index - b.index;
+    });
   const keep = new Set<any>();
   for (const item of ranked) {
     const muscle = item.exercise.muscle || '';
-    const pattern = item.exercise.muscle === 'back'
-      ? (annotateBackExercise(item.exercise).movementPattern || derivePattern(item.exercise))
-      : derivePattern(item.exercise);
+    const pattern =
+      item.exercise.muscle === 'back'
+        ? annotateBackExercise(item.exercise).movementPattern || derivePattern(item.exercise)
+        : derivePattern(item.exercise);
     const key = `${muscle}:${pattern}`;
     const highVolumeBack = muscle === 'back' && optionsHighVolumeBack;
     const cap = highVolumeBack
-      ? (pattern === 'vertical_pull' ? 1 : pattern === 'heavy_row' ? 2 : 1)
-      : (isPPL && ['shoulders', 'biceps', 'triceps'].includes(muscle) ? 2 : (SMALL_MUSCLES.has(muscle) ? 1 : 2));
+      ? pattern === 'vertical_pull'
+        ? 1
+        : pattern === 'heavy_row'
+          ? 2
+          : 1
+      : isPPL && ['shoulders', 'biceps', 'triceps'].includes(muscle)
+        ? 2
+        : SMALL_MUSCLES.has(muscle)
+          ? 1
+          : 2;
     const count = counts.get(key) || 0;
     // Back specialization is not a license for repeated primary rows. Keep
     // the pattern cap even for primary exercises; volume is distributed into
@@ -247,8 +347,8 @@ function dedupeAdaptivePatterns(session: { exercises: any[] }, priorityMuscles: 
     counts.set(key, count + 1);
     keep.add(item.exercise);
   }
-  session.exercises = session.exercises.filter(exercise => keep.has(exercise));
-  }
+  session.exercises = session.exercises.filter((exercise) => keep.has(exercise));
+}
 
 /**
  * Финальная раскладка back-бюджета для experienced enhanced.
@@ -278,7 +378,7 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
   // FullBody уже планирует back штатно через buildSession; дополнительный
   // allocation здесь вытесняет ноги/руки/плечи из остальных FullBody-сессий.
   if (!/^(Upper|UpperPower|UpperHyp|Pull|Back|ChestBack|Torso)$/i.test(session.sessionTag || '')) return;
-    // Чередование тяж/памп для про: нечётный день — тяж (horizontal rows 4-5×6-10
+  // Чередование тяж/памп для про: нечётный день — тяж (horizontal rows 4-5×6-10
   // RIR 1-2, механическое напряжение); чётный — памп (vertical + lat-изоляции
   // 3-4×12-18 RIR 3, метаболический стресс).
   const heavyDay = (session.day ?? 1) % 2 === 1;
@@ -294,7 +394,10 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
       e.character = 'памп';
       e.rir = 3;
       e.repsRange = [12, 18];
-      if (e.sets > 4) { e.sets = 4; e.workSets = e.workSets.slice(0, 4); }
+      if (e.sets > 4) {
+        e.sets = 4;
+        e.workSets = e.workSets.slice(0, 4);
+      }
     }
     syncExHeaderToSets(e);
   }
@@ -317,10 +420,25 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
     if (!seed) return;
     const wm = options.workMax?.back || 80;
     const base = {
-      muscle: 'back', name: seed.name, exerciseName: seed.name, role: 'primary', character: 'тяж',
-      sets: 4, repsRange: [8, 12], rir: 2, exerciseType: seed.type || 'compound', restSeconds: 150,
-      workSets: Array.from({ length: 4 }, () => ({ reps: 10, rir: 2, weight: Math.round(wm * 0.65 * 10) / 10, restSeconds: 150 })),
-      warmupSets: [], rationale: 'Опытный уровень: адаптация — распределение объёма спины (добавлен полноценный блок из 4 сетов)', comment: 'Адаптация: добавлен полноценный блок спины для покрытия объёма (тяж, 4×8-12, RIR 2).',
+      muscle: 'back',
+      name: seed.name,
+      exerciseName: seed.name,
+      role: 'primary',
+      character: 'тяж',
+      sets: 4,
+      repsRange: [8, 12],
+      rir: 2,
+      exerciseType: seed.type || 'compound',
+      restSeconds: 150,
+      workSets: Array.from({ length: 4 }, () => ({
+        reps: 10,
+        rir: 2,
+        weight: Math.round(wm * 0.65 * 10) / 10,
+        restSeconds: 150,
+      })),
+      warmupSets: [],
+      rationale: 'Опытный уровень: адаптация — распределение объёма спины (добавлен полноценный блок из 4 сетов)',
+      comment: 'Адаптация: добавлен полноценный блок спины для покрытия объёма (тяж, 4×8-12, RIR 2).',
     };
     session.exercises.push(base);
     current = [base];
@@ -334,8 +452,12 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
   // спины = 60/нед ÷ 2 Pull = 30 сетов/сессию и 7 упражнений (правило «6-8
   // упражнений на мышцу»). Зашитые числа делали недельный рецепт недостижимым.
   const canonWeeklyBack = weeklyCapFor({
-    muscle: 'back', level: options.level, trainingYears: options.trainingYears,
-    onCourse: options.onCourse, courseIntensity: options.courseIntensity, doseAwareMrv: options.doseAwareMrv,
+    muscle: 'back',
+    level: options.level,
+    trainingYears: options.trainingYears,
+    onCourse: options.onCourse,
+    courseIntensity: options.courseIntensity,
+    doseAwareMrv: options.doseAwareMrv,
     volumeRegime: options.volumeRegime,
   });
   const canonSessSets = Math.max(years >= 6 ? 22 : 18, Math.round(canonWeeklyBack / 2));
@@ -347,8 +469,8 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
   const patternOrder = heavyDay
     ? ['heavy_row', 'supported_row', 'unilateral_row', 'vertical_pull', 'lat_isolation', 'upper_back']
     : ['vertical_pull', 'lat_isolation', 'upper_back', 'heavy_row', 'supported_row', 'unilateral_row'];
-  const usedNames = new Set(current.map(e => e.name));
-  const usedPatterns = new Set(current.map(e => annotateBackExercise(e).movementPattern));
+  const usedNames = new Set(current.map((e) => e.name));
+  const usedPatterns = new Set(current.map((e) => annotateBackExercise(e).movementPattern));
   const template = current[0];
   const normEqBack = normalizeEquipmentIds(options.equipment || []);
   const excludedBack = new Set(options.excludedExercises || []);
@@ -362,7 +484,12 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
     // выбираются как primary — берём pulldown/машину вместо.
     if (/подтяг|pull.?up|chin/i.test(candidate.name || '')) {
       const cap = options.bodyweightCapability;
-      const canPullUp = cap && ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0 || (cap.assistedPullUpLoad ?? 0) > 0);
+      const canPullUp =
+        cap &&
+        ((cap.pullUpsStrict ?? 0) >= 5 ||
+          (cap.chinUpsStrict ?? 0) >= 5 ||
+          (cap.weightedPullUpLoad ?? 0) > 0 ||
+          (cap.assistedPullUpLoad ?? 0) > 0);
       if (!canPullUp) return false;
     }
     if (normEqBack.length > 0 && !equipmentAllows(normEqBack, candidate.equipment as any)) return false;
@@ -376,7 +503,10 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
   for (const wantedPattern of patternOrder) {
     if (current.length >= targetExercises) break;
     if (usedPatterns.has(wantedPattern)) continue;
-    const candidate = EXERCISE_CATALOG.find((x: any) => allowed(x) && annotateBackExercise({ ...template, name: x.name } as any).movementPattern === wantedPattern);
+    const candidate = EXERCISE_CATALOG.find(
+      (x: any) =>
+        allowed(x) && annotateBackExercise({ ...template, name: x.name } as any).movementPattern === wantedPattern,
+    );
     if (!candidate) continue;
     const tagged: any = annotateBackExercise({ ...template, name: candidate.name } as any);
     const added: any = structuredClone(template);
@@ -462,7 +592,11 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
   // равна цели: 30 по 7 → 5+5+4+4+4+4+4. Раньше добор шёл «до 5 в каждое по
   // кругу» и остаток валился в одно движение (3+3+3+3+3+3+8), из-за чего
   // недельный рецепт спины 60 не набирался.
-  const roleDist = distributeSetsByRole(targetSets, current.length, current.map(() => perExerciseCap(options.level, 'back', options.trainingYears, options.onCourse)));
+  const roleDist = distributeSetsByRole(
+    targetSets,
+    current.length,
+    current.map(() => perExerciseCap(options.level, 'back', options.trainingYears, options.onCourse)),
+  );
   for (let i = 0; i < current.length; i++) {
     const ex = current[i];
     const want = roleDist[i];
@@ -473,7 +607,7 @@ function allocateExperiencedBackSession(session: any, week: any, options: BBFina
     while (ex.workSets.length < want) ex.workSets.push({ ...sampleWs });
     if (ex.workSets.length > want) ex.workSets = ex.workSets.slice(0, want);
   }
-  }
+}
 
 /**
  * Баланс спины width/thickness (план D): широчайшие (vertical + lat-изоляции)
@@ -491,7 +625,8 @@ function ensureBackBalance(session: any, week: any, options: BBFinalizeOptions):
   if (!back.length) return;
   const isWidth = (p: string) => p === 'vertical_pull' || p === 'lat_isolation';
   const isThickness = (p: string) => p === 'heavy_row' || p === 'supported_row' || p === 'unilateral_row';
-  let width = 0, thickness = 0;
+  let width = 0,
+    thickness = 0;
   for (const e of back) {
     const p = annotateBackExercise(e).movementPattern || '';
     if (isWidth(p)) width += e.sets;
@@ -500,7 +635,7 @@ function ensureBackBalance(session: any, week: any, options: BBFinalizeOptions):
   if (thickness <= 0 || width >= thickness * 0.6) return;
   const target = Math.ceil(thickness * 0.6);
   const usedNames = new Set(back.map((e: any) => e.name));
-  const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : 10;
+  const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 14 : 10;
   const workingCount = session.exercises.filter((e: any) => !(e as any).warmupActivator).length;
   // Vertical в сессии уже есть (любой профиль) → добираем lat_isolation (пуловер),
   // чтобы не создавать дубль vertical-профиля (repairBackFrequency не успевает).
@@ -530,7 +665,12 @@ function ensureBackBalance(session: any, week: any, options: BBFinalizeOptions):
     if (!isPoolAllowed(options.level, x)) return false;
     if (/подтяг|pull.?up|chin.?up/i.test(x.name || '')) {
       const cap = options.bodyweightCapability;
-      const canPull = cap && ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0 || (cap.assistedPullUpLoad ?? 0) > 0);
+      const canPull =
+        cap &&
+        ((cap.pullUpsStrict ?? 0) >= 5 ||
+          (cap.chinUpsStrict ?? 0) >= 5 ||
+          (cap.weightedPullUpLoad ?? 0) > 0 ||
+          (cap.assistedPullUpLoad ?? 0) > 0);
       if (!canPull) return false;
     }
     if (eqNormBack.length > 0 && !equipmentAllows(eqNormBack, x.equipment as any)) return false;
@@ -548,23 +688,40 @@ function ensureBackBalance(session: any, week: any, options: BBFinalizeOptions):
       const base = back[0];
       const sample = base.workSets?.[0] || { reps: 12, rir: 2, weight: 0 };
       session.exercises.push({
-        muscle: 'back', name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: 'памп',
-        sets: Math.min(5, target - width), repsRange: [12, 18], rir: 3, restSeconds: 75, warmupSets: [],
-        workSets: Array.from({ length: Math.min(5, target - width) }, () => ({ ...sample, reps: 15, rir: 3, restSeconds: 75 })),
+        muscle: 'back',
+        name: candidate.name,
+        exerciseName: candidate.name,
+        role: 'accessory',
+        character: 'памп',
+        sets: Math.min(5, target - width),
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 75,
+        warmupSets: [],
+        workSets: Array.from({ length: Math.min(5, target - width) }, () => ({
+          ...sample,
+          reps: 15,
+          rir: 3,
+          restSeconds: 75,
+        })),
         rationale: 'Баланс спины: добивка широчайших (width) под 60% толщины',
       });
     }
   } else if (width < target && workingCount >= maxEx) {
     // Лимит упражнений исчерпан: заменяем accessory-row (толщина сохраняется
     // в других сессиях недели) на vertical/lat — ширину нельзя терять.
-    const slot = back.find((e: any) => e.role === 'accessory' && isThickness(annotateBackExercise(e).movementPattern || ''));
-    const candidate = slot ? EXERCISE_CATALOG.find((x: any) => {
-      if (trueMuscleOf(x) !== 'back') return false;
-      if (usedNames.has(x.name)) return false;
-      const p = annotateBackExercise({ ...slot, name: x.name } as any).movementPattern || '';
-      if (!wantedWidth(p)) return false;
-      return isBackCandAllowed(x);
-    }) : undefined;
+    const slot = back.find(
+      (e: any) => e.role === 'accessory' && isThickness(annotateBackExercise(e).movementPattern || ''),
+    );
+    const candidate = slot
+      ? EXERCISE_CATALOG.find((x: any) => {
+          if (trueMuscleOf(x) !== 'back') return false;
+          if (usedNames.has(x.name)) return false;
+          const p = annotateBackExercise({ ...slot, name: x.name } as any).movementPattern || '';
+          if (!wantedWidth(p)) return false;
+          return isBackCandAllowed(x);
+        })
+      : undefined;
     if (slot && candidate) {
       const tagged = annotateBackExercise({ ...slot, name: candidate.name } as any);
       slot.name = candidate.name;
@@ -607,7 +764,8 @@ function allocateExperiencedArmSession(session: any, week: any, options: BBFinal
     const candidates = EXERCISE_CATALOG.filter((candidate: any) => {
       if (trueMuscleOf(candidate) !== targetMuscle) return false;
       if (isBBJunk(candidate) || isInappropriateBB(candidate)) return false;
-      if (options.excludedExercises?.includes(candidate.id) || options.excludedExercises?.includes(candidate.name)) return false;
+      if (options.excludedExercises?.includes(candidate.id) || options.excludedExercises?.includes(candidate.name))
+        return false;
       if (options.avoidAxialLoad && isAxialLoadExercise(candidate)) return false;
       if (isMobilityRestricted(candidate, options.mobilityRestrictions)) return false;
       if (!isPoolAllowed(options.level, candidate)) return false;
@@ -628,7 +786,12 @@ function allocateExperiencedArmSession(session: any, week: any, options: BBFinal
       sets,
       repsRange: [10, 15],
       rir: 3,
-      workSets: Array.from({ length: sets }, () => ({ reps: 12, rir: 3, weight: Math.round(baseWeight * 0.35 * 10) / 10, restSeconds: 75 })),
+      workSets: Array.from({ length: sets }, () => ({
+        reps: 12,
+        rir: 3,
+        weight: Math.round(baseWeight * 0.35 * 10) / 10,
+        restSeconds: 75,
+      })),
       restSeconds: 75,
       warmupSets: [],
       rationale: `Опытный уровень: ${targetMuscle} — остаточный прямой объём после учёта косвенной нагрузки (добивка для покрытия MEV)`,
@@ -644,7 +807,13 @@ function allocateExperiencedArmSession(session: any, week: any, options: BBFinal
  * Максимум 5 сетов на одно упражнение (про-объём добивается упражнениями,
  * а не 7-8 подходами в одном движении).
  */
-function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: string, target: number, heavyQuads: boolean): void {
+function ensureLegHeavyBlock(
+  session: any,
+  options: BBFinalizeOptions,
+  muscle: string,
+  target: number,
+  heavyQuads: boolean,
+): void {
   let items: any[] = session.exercises.filter((e: any) => e.muscle === muscle && !(e as any).warmupActivator);
   // Тяж-день: все существующие compound-упражнения мышцы становятся тяжёлыми
   // (6-10 reps, RIR ≤2); изоляции не трогаем (они — памп-добивка шага 3).
@@ -652,7 +821,13 @@ function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: s
   // для вызванной мышцы (функция вызывается только для heavyMuscle).
   for (const e of items) {
     const p = classifyLegExercise(e.name).pattern;
-    const isCompound = p === 'compound_squat' || p === 'lunge' || p === 'belt_stepup' || p === 'sissy_lengthened' || p === 'rdl_hinge' || /присед|жим.*ног|leg.?press|хак|hack|выпад|lunge|румын|rdl|гудморнинг|мёртв/i.test(e.name);
+    const isCompound =
+      p === 'compound_squat' ||
+      p === 'lunge' ||
+      p === 'belt_stepup' ||
+      p === 'sissy_lengthened' ||
+      p === 'rdl_hinge' ||
+      /присед|жим.*ног|leg.?press|хак|hack|выпад|lunge|румын|rdl|гудморнинг|мёртв/i.test(e.name);
     if (!isCompound) continue;
     e.character = 'тяж';
     e.rir = Math.min(e.rir ?? 2, 2);
@@ -669,23 +844,56 @@ function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: s
   };
   // Аудит Sep 2026: вторичка/памп здесь брали из каталога БЕЗ уровневого
   // гейта — новичку ехал нордик (эксцентрик-скилл) вторым паттерном хамов.
-  const findCatalog = (pred: (c: any) => boolean) => EXERCISE_CATALOG.find((c: any) => trueMuscleOf(c) === muscle && !used(c) && equipmentOk(c) && !isMobilityRestricted(c, options.mobilityRestrictions) && !(options.avoidAxialLoad && isAxialLoadExercise(c)) && isPoolAllowed(options.level, c) && !isBBJunk(c) && pred(c));
+  const findCatalog = (pred: (c: any) => boolean) =>
+    EXERCISE_CATALOG.find(
+      (c: any) =>
+        trueMuscleOf(c) === muscle &&
+        !used(c) &&
+        equipmentOk(c) &&
+        !isMobilityRestricted(c, options.mobilityRestrictions) &&
+        !(options.avoidAxialLoad && isAxialLoadExercise(c)) &&
+        isPoolAllowed(options.level, c) &&
+        !isBBJunk(c) &&
+        pred(c),
+    );
 
   // 1. Primary compound: присед (quads) / RDL (hamstrings). Тяжёлая нагрузка.
-  const compoundKey = muscle === 'quads' ? /присед|squat|хак|hack|гакк|фронт/i : /румын|rdl|гудморнинг|good.?morning|мёртв.*прям|колодец|колодце|well.?squat|гакк.*бицепс|hack.*ham/i;
-  let compound = items.find((e: any) => classifyLegExercise(e.name).pattern === 'compound_squat' || (muscle === 'hamstrings' && /румын|rdl|гудморнинг/i.test(e.name)));
-  if (!compound && muscle === 'hamstrings') compound = items.find((e: any) => /румын|rdl|гудморнинг|мёртв/i.test(e.name));
+  const compoundKey =
+    muscle === 'quads'
+      ? /присед|squat|хак|hack|гакк|фронт/i
+      : /румын|rdl|гудморнинг|good.?morning|мёртв.*прям|колодец|колодце|well.?squat|гакк.*бицепс|hack.*ham/i;
+  let compound = items.find(
+    (e: any) =>
+      classifyLegExercise(e.name).pattern === 'compound_squat' ||
+      (muscle === 'hamstrings' && /румын|rdl|гудморнинг/i.test(e.name)),
+  );
+  if (!compound && muscle === 'hamstrings')
+    compound = items.find((e: any) => /румын|rdl|гудморнинг|мёртв/i.test(e.name));
   if (!compound) {
     const candidate = findCatalog((c: any) => compoundKey.test(c.name || ''));
     if (candidate) {
       const wm = options.workMax?.[muscle] || 80;
       const added: any = {
-        muscle, name: candidate.name, exerciseName: candidate.name, role: 'primary', character: 'тяж',
-        sets: 5, repsRange: [6, 10], rir: 2, restSeconds: 150, warmupSets: [],
-        workSets: Array.from({ length: 5 }, () => ({ reps: 8, rir: 2, weight: Math.round(wm * 0.7 * 10) / 10, restSeconds: 150 })),
+        muscle,
+        name: candidate.name,
+        exerciseName: candidate.name,
+        role: 'primary',
+        character: 'тяж',
+        sets: 5,
+        repsRange: [6, 10],
+        rir: 2,
+        restSeconds: 150,
+        warmupSets: [],
+        workSets: Array.from({ length: 5 }, () => ({
+          reps: 8,
+          rir: 2,
+          weight: Math.round(wm * 0.7 * 10) / 10,
+          restSeconds: 150,
+        })),
         rationale: `Опытный уровень: тяжёлый ${muscle} compound (день ${heavyQuads ? 'quads' : 'hamstrings'})`,
       };
-      session.exercises.push(added); items.push(added);
+      session.exercises.push(added);
+      items.push(added);
       compound = added;
     }
   } else if (compound && !compound.warmupActivator) {
@@ -695,7 +903,8 @@ function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: s
     compound.repsRange = [6, 10];
     while (compound.sets < 5 && compound.workSets.length < 5) {
       const sample = compound.workSets?.[compound.workSets.length - 1] || { reps: 8, rir: 2, weight: 0 };
-      compound.workSets.push({ ...sample }); compound.sets += 1;
+      compound.workSets.push({ ...sample });
+      compound.sets += 1;
     }
   }
   let total = items.reduce((n, e) => n + (e.sets || 0), 0);
@@ -707,14 +916,23 @@ function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: s
   // аудита — по derivePattern («1 изоляция-паттерн/сессия», для advanced+
   // допускается 2). Гвардим выбор по derivePattern, иначе TRX-сгибание ехало
   // вторым «уникальным» паттерном поверх leg curl.
-  const lvlRank = options.level === 'advanced' || options.level === 'enhanced' ? 2 : (options.level === 'intermediate' ? 1 : 0);
+  const lvlRank =
+    options.level === 'advanced' || options.level === 'enhanced' ? 2 : options.level === 'intermediate' ? 1 : 0;
   const isoAllowed = lvlRank >= 2 ? 2 : 1;
   const isoPatternCount = (m: string) => {
     try {
       const p = derivePattern({ name: m } as any);
       if (!/^isolation/.test(p)) return 0;
-      return items.filter((e: any) => { try { return derivePattern({ name: e.name } as any) === p; } catch { return false; } }).length;
-    } catch { return 0; }
+      return items.filter((e: any) => {
+        try {
+          return derivePattern({ name: e.name } as any) === p;
+        } catch {
+          return false;
+        }
+      }).length;
+    } catch {
+      return 0;
+    }
   };
   const isoOk = (c: any) => isoPatternCount(c.name) < isoAllowed;
   const hasLegPress = items.some((e: any) => /жим.*ног|leg.?press|хак|hack/i.test(e.name));
@@ -726,34 +944,55 @@ function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: s
   } else if (muscle === 'hamstrings' && !hasCurl && items.length < 4) {
     second = findCatalog((c: any) => /сгибан.*ног|leg.?curl/i.test(c.name || '') && !usedNames.has(c.name) && isoOk(c));
   } else if (items.length < 4) {
-    second = findCatalog((c: any) => !usedNames.has(c.name) && !usedPatterns.has(classifyLegExercise(c.name).pattern) && isoOk(c));
+    second = findCatalog(
+      (c: any) => !usedNames.has(c.name) && !usedPatterns.has(classifyLegExercise(c.name).pattern) && isoOk(c),
+    );
   }
   if (second) {
     const base = compound || items[0];
     const added: any = structuredClone(base);
-    added.name = second.name; added.exerciseName = second.name; added.role = 'accessory'; added.character = 'тяж';
+    added.name = second.name;
+    added.exerciseName = second.name;
+    added.role = 'accessory';
+    added.character = 'тяж';
     added.sets = Math.min(5, Math.max(3, target - total));
-    added.repsRange = [8, 12]; added.rir = 2; added.restSeconds = 120;
+    added.repsRange = [8, 12];
+    added.rir = 2;
+    added.restSeconds = 120;
     const sample = base?.workSets?.[0] || { reps: 10, rir: 2, weight: 0 };
     added.workSets = Array.from({ length: added.sets }, () => ({ ...sample, reps: 10, rir: 2, restSeconds: 120 }));
     added.rationale = `Опытный уровень: второй паттерн ${muscle} (${second.name})`;
-    session.exercises.push(added); items.push(added); usedNames.add(second.name); total += added.sets;
+    session.exercises.push(added);
+    items.push(added);
+    usedNames.add(second.name);
+    total += added.sets;
   }
 
   // 3. Остаток до target — памп-изоляция мышцы (max 5 сетов на упражнение).
   if (total < target) {
     const pumpKey = muscle === 'quads' ? /разгибан.*ног|leg.?extension/i : /сгибан.*ног|leg.?curl/i;
-    const pump = findCatalog((c: any) => pumpKey.test(c.name || '') && !usedNames.has(c.name) && isoOk(c)) || findCatalog((c: any) => !usedNames.has(c.name) && !usedPatterns.has(classifyLegExercise(c.name).pattern) && isoOk(c));
+    const pump =
+      findCatalog((c: any) => pumpKey.test(c.name || '') && !usedNames.has(c.name) && isoOk(c)) ||
+      findCatalog(
+        (c: any) => !usedNames.has(c.name) && !usedPatterns.has(classifyLegExercise(c.name).pattern) && isoOk(c),
+      );
     if (pump) {
       const base = items[0];
       const added: any = structuredClone(base);
-      added.name = pump.name; added.exerciseName = pump.name; added.role = 'accessory'; added.character = 'памп';
+      added.name = pump.name;
+      added.exerciseName = pump.name;
+      added.role = 'accessory';
+      added.character = 'памп';
       added.sets = Math.min(5, Math.min(4, target - total));
-      added.repsRange = [12, 18]; added.rir = 3; added.restSeconds = 60;
+      added.repsRange = [12, 18];
+      added.rir = 3;
+      added.restSeconds = 60;
       const sample = base?.workSets?.[0] || { reps: 15, rir: 3, weight: 0 };
       added.workSets = Array.from({ length: added.sets }, () => ({ ...sample, reps: 15, rir: 3, restSeconds: 60 }));
       added.rationale = `Опытный уровень: памп-добивка ${muscle} (растянутая позиция)`;
-      session.exercises.push(added); items.push(added); total += added.sets;
+      session.exercises.push(added);
+      items.push(added);
+      total += added.sets;
     }
   }
   // 4. Только для 6+ лет: ещё одно упражнение, если target большой (16 сетов).
@@ -762,13 +1001,19 @@ function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: s
     if (extra) {
       const base = items[0];
       const added: any = structuredClone(base);
-      added.name = extra.name; added.exerciseName = extra.name; added.role = 'accessory'; added.character = 'памп';
+      added.name = extra.name;
+      added.exerciseName = extra.name;
+      added.role = 'accessory';
+      added.character = 'памп';
       added.sets = Math.min(5, Math.min(3, target - total));
-      added.repsRange = [10, 15]; added.rir = 2; added.restSeconds = 90;
+      added.repsRange = [10, 15];
+      added.rir = 2;
+      added.restSeconds = 90;
       const sample = base?.workSets?.[0] || { reps: 12, rir: 2, weight: 0 };
       added.workSets = Array.from({ length: added.sets }, () => ({ ...sample, reps: 12, rir: 2, restSeconds: 90 }));
       added.rationale = 'Опытный уровень 6+: дополнительное leg-упражнение (5-сетовый потолок)';
-      session.exercises.push(added); total += added.sets;
+      session.exercises.push(added);
+      total += added.sets;
     }
   }
 }
@@ -776,25 +1021,40 @@ function ensureLegHeavyBlock(session: any, options: BBFinalizeOptions, muscle: s
 /** Памп-блок пассивной мышцы ног (hamstrings в quads-день и наоборот): 4×12-15.
  *  Существующие compound-упражнения памп-мышцы перерабатываются в лёгкий памп
  *  (≤3 сета, 12-20 reps, RIR 3) — в памп-день не должно быть тяжёлой работы. */
-function ensureLegPumpBlock(session: any, options: BBFinalizeOptions, muscle: string, target: number, totalCap = false): void {
+function ensureLegPumpBlock(
+  session: any,
+  options: BBFinalizeOptions,
+  muscle: string,
+  target: number,
+  totalCap = false,
+): void {
   const existing = session.exercises.filter((e: any) => e.muscle === muscle && !(e as any).warmupActivator);
   for (const e of existing) {
     // Памп-мышца: любое упражнение становится лёгким (12-20 reps, RIR 3, ≤4 сета).
     e.character = 'памп';
     e.rir = 3;
     e.repsRange = [12, 20];
-    if (e.sets > 4) { e.sets = 4; e.workSets = e.workSets.slice(0, 4); }
+    if (e.sets > 4) {
+      e.sets = 4;
+      e.workSets = e.workSets.slice(0, 4);
+    }
     if (e.workSets?.length && e.workSets.length > 4) e.workSets = e.workSets.slice(0, 4);
   }
   {
     const isScheme = (e: any) => /GVT|FST-?7|8\s*[x×]\s*8|Gironda/i.test(String(e.comment || ''));
     const nonScheme = () => existing.filter((e: any) => !isScheme(e));
     let total = existing.reduce((a: number, e: any) => a + (e.sets || 0), 0);
-    const trim = (e: any) => { e.sets -= 1; if (Array.isArray(e.workSets) && e.workSets.length > e.sets) e.workSets = e.workSets.slice(0, e.sets); };
+    const trim = (e: any) => {
+      e.sets -= 1;
+      if (Array.isArray(e.workSets) && e.workSets.length > e.sets) e.workSets = e.workSets.slice(0, e.sets);
+    };
     if (totalCap) {
       const bySets = [...nonScheme()].sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
       for (const e of bySets) {
-        while (total > target && (e.sets || 0) > 2) { trim(e); total -= 1; }
+        while (total > target && (e.sets || 0) > 2) {
+          trim(e);
+          total -= 1;
+        }
       }
       let guard = 0;
       while (total > target && nonScheme().length > 1 && guard++ < 8) {
@@ -809,15 +1069,33 @@ function ensureLegPumpBlock(session: any, options: BBFinalizeOptions, muscle: st
   const wantRe = muscle === 'quads' ? /разгибан.*ног|leg.?extension/i : /сгибан.*ног|leg.?curl/i;
   if (existing.some((e: any) => classifyLegExercise(e.name).pattern === wantPat || wantRe.test(e.name))) return;
   const key = muscle === 'quads' ? /разгибан.*ног|leg.?extension/i : /сгибан.*ног|leg.?curl/i;
-  const candidate = EXERCISE_CATALOG.find((c: any) => trueMuscleOf(c) === muscle && key.test(c.name || '') && bbLateCandidateOk(c, options, true))
-    || EXERCISE_CATALOG.find((c: any) => trueMuscleOf(c) === muscle && key.test(c.name || '') && bbLateCandidateOk(c, options, false));
+  const candidate =
+    EXERCISE_CATALOG.find(
+      (c: any) => trueMuscleOf(c) === muscle && key.test(c.name || '') && bbLateCandidateOk(c, options, true),
+    ) ||
+    EXERCISE_CATALOG.find(
+      (c: any) => trueMuscleOf(c) === muscle && key.test(c.name || '') && bbLateCandidateOk(c, options, false),
+    );
   if (!candidate) return;
   const baseWeight = options.workMax?.[muscle] || 50;
   const sets = Math.min(4, target);
   session.exercises.push({
-    muscle, name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: 'памп',
-    sets, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-    workSets: Array.from({ length: sets }, () => ({ reps: 15, rir: 3, weight: Math.round(baseWeight * 0.3 * 10) / 10, restSeconds: 60 })),
+    muscle,
+    name: candidate.name,
+    exerciseName: candidate.name,
+    role: 'accessory',
+    character: 'памп',
+    sets,
+    repsRange: [12, 18],
+    rir: 3,
+    restSeconds: 60,
+    warmupSets: [],
+    workSets: Array.from({ length: sets }, () => ({
+      reps: 15,
+      rir: 3,
+      weight: Math.round(baseWeight * 0.3 * 10) / 10,
+      restSeconds: 60,
+    })),
     rationale: `Опытный уровень: памповый ${muscle} (день ${muscle === 'quads' ? 'hamstrings' : 'quads'})`,
   });
 }
@@ -832,27 +1110,50 @@ function ensureGlutesBlock(session: any, options: BBFinalizeOptions, target: num
       thrust.character = 'тяж';
       while (thrust.sets < 5 && thrust.workSets.length < 5) {
         const sample = thrust.workSets?.[thrust.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
-        thrust.workSets.push({ ...sample }); thrust.sets += 1;
+        thrust.workSets.push({ ...sample });
+        thrust.sets += 1;
       }
     }
     return;
   }
-  const pattern = heavyQuads ? /мост|hip.?thrust|glute.?bridge/i : /отведен.*бедр|abduction|kick.?back|ягодичн.*отвед|мах.*ног/i;
-  const candidate = EXERCISE_CATALOG.find((c: any) => trueMuscleOf(c) === 'glutes' && pattern.test(c.name || '') && bbLateCandidateOk(c, options, true))
-    || EXERCISE_CATALOG.find((c: any) => trueMuscleOf(c) === 'glutes' && pattern.test(c.name || '') && bbLateCandidateOk(c, options, false));
+  const pattern = heavyQuads
+    ? /мост|hip.?thrust|glute.?bridge/i
+    : /отведен.*бедр|abduction|kick.?back|ягодичн.*отвед|мах.*ног/i;
+  const candidate =
+    EXERCISE_CATALOG.find(
+      (c: any) => trueMuscleOf(c) === 'glutes' && pattern.test(c.name || '') && bbLateCandidateOk(c, options, true),
+    ) ||
+    EXERCISE_CATALOG.find(
+      (c: any) => trueMuscleOf(c) === 'glutes' && pattern.test(c.name || '') && bbLateCandidateOk(c, options, false),
+    );
   if (!candidate) return;
   const baseWeight = options.workMax?.glutes || 60;
   const sets = heavyQuads ? Math.min(5, target) : Math.min(4, target);
   session.exercises.push({
-    muscle: 'glutes', name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: heavyQuads ? 'тяж' : 'памп',
-    sets, repsRange: heavyQuads ? [8, 12] : [12, 18], rir: heavyQuads ? 2 : 3, restSeconds: heavyQuads ? 120 : 60, warmupSets: [],
-    workSets: Array.from({ length: sets }, () => ({ reps: heavyQuads ? 10 : 15, rir: heavyQuads ? 2 : 3, weight: Math.round(baseWeight * (heavyQuads ? 0.5 : 0.25) * 10) / 10, restSeconds: heavyQuads ? 120 : 60 })),
+    muscle: 'glutes',
+    name: candidate.name,
+    exerciseName: candidate.name,
+    role: 'accessory',
+    character: heavyQuads ? 'тяж' : 'памп',
+    sets,
+    repsRange: heavyQuads ? [8, 12] : [12, 18],
+    rir: heavyQuads ? 2 : 3,
+    restSeconds: heavyQuads ? 120 : 60,
+    warmupSets: [],
+    workSets: Array.from({ length: sets }, () => ({
+      reps: heavyQuads ? 10 : 15,
+      rir: heavyQuads ? 2 : 3,
+      weight: Math.round(baseWeight * (heavyQuads ? 0.5 : 0.25) * 10) / 10,
+      restSeconds: heavyQuads ? 120 : 60,
+    })),
     rationale: `Опытный уровень: glutes ${heavyQuads ? 'тяж (hip thrust)' : 'памп (отведение)'}`,
   });
 }
 
 function ensureQuadsCoverageForGluteTags(plan: any, options: BBFinalizeOptions): void {
-  const hasGluteTags = plan.weeks.some((w: any) => (w.sessions || []).some((s: any) => /Glutes/i.test(s.sessionTag || '')));
+  const hasGluteTags = plan.weeks.some((w: any) =>
+    (w.sessions || []).some((s: any) => /Glutes/i.test(s.sessionTag || '')),
+  );
   if (!hasGluteTags) return;
   const excludedMuscles = expandExcludedMuscles(options.excludedMuscles || []);
   const gradedMuscles = new Set(options.gradedMuscles || []);
@@ -863,13 +1164,23 @@ function ensureQuadsCoverageForGluteTags(plan: any, options: BBFinalizeOptions):
   const floor = Math.max(3, Math.round(lm.mev * 0.7));
   const pickQuads = (patterns: RegExp[], usedNames: Set<string>) => {
     for (const pattern of patterns) {
-      const c = (EXERCISE_CATALOG as any[]).find((x: any) =>
-        trueMuscleOf(x) === 'quads' && pattern.test(x.name || '') && !usedNames.has(x.name) && bbLateCandidateOk(x, options, true));
+      const c = (EXERCISE_CATALOG as any[]).find(
+        (x: any) =>
+          trueMuscleOf(x) === 'quads' &&
+          pattern.test(x.name || '') &&
+          !usedNames.has(x.name) &&
+          bbLateCandidateOk(x, options, true),
+      );
       if (c) return c;
     }
     for (const pattern of patterns) {
-      const c = (EXERCISE_CATALOG as any[]).find((x: any) =>
-        trueMuscleOf(x) === 'quads' && pattern.test(x.name || '') && !usedNames.has(x.name) && bbLateCandidateOk(x, options, false));
+      const c = (EXERCISE_CATALOG as any[]).find(
+        (x: any) =>
+          trueMuscleOf(x) === 'quads' &&
+          pattern.test(x.name || '') &&
+          !usedNames.has(x.name) &&
+          bbLateCandidateOk(x, options, false),
+      );
       if (c) return c;
     }
     return undefined;
@@ -878,29 +1189,41 @@ function ensureQuadsCoverageForGluteTags(plan: any, options: BBFinalizeOptions):
   // дублируем гард: вызов уже пропущен при planHasPrep; generic taper = 2 последние недели)
   for (const week of plan.weeks) {
     const w: any = week;
-    const wkExcl = expandExcludedMuscles([...(options.excludedMuscles || []), ...(Array.isArray(w.excludedMuscles) ? w.excludedMuscles : [])]);
+    const wkExcl = expandExcludedMuscles([
+      ...(options.excludedMuscles || []),
+      ...(Array.isArray(w.excludedMuscles) ? w.excludedMuscles : []),
+    ]);
     if (wkExcl.has('quads')) continue;
     const total = plan.weeks.length;
-    if (w.contestPhase === 'taper' || w.contestPhase === 'peak_week'
-      || (typeof w.prepProtocol === 'string' && !String(w.prepProtocol).startsWith('Пропущена')) || w.peakWeek === true) continue;
-    if ((w.phase === 'deload' || w.deload)) continue;
+    if (
+      w.contestPhase === 'taper' ||
+      w.contestPhase === 'peak_week' ||
+      (typeof w.prepProtocol === 'string' && !String(w.prepProtocol).startsWith('Пропущена')) ||
+      w.peakWeek === true
+    )
+      continue;
+    if (w.phase === 'deload' || w.deload) continue;
     if (w.taperApplied === true || w.taper === true) continue; // ауто-taper: объём намеренно снижен
     if (total >= 4 && w.week >= total - 2) continue; // generic taper
     if (tradeoffDonorsForWeek(options, w?.week ?? 0).has('quads')) continue;
     const existing = new Set<string>();
     let quadsSets = 0;
-    for (const s of week.sessions || []) for (const e of s.exercises || []) {
-      if ((e as any).warmupActivator) continue;
-      if (e.muscle !== 'quads') continue;
-      existing.add(e.exerciseName || e.name);
-      quadsSets += e.sets || 0;
-    }
+    for (const s of week.sessions || [])
+      for (const e of s.exercises || []) {
+        if ((e as any).warmupActivator) continue;
+        if (e.muscle !== 'quads') continue;
+        existing.add(e.exerciseName || e.name);
+        quadsSets += e.sets || 0;
+      }
     if (quadsSets >= floor) continue;
     const deficit = floor - quadsSets;
-    const heavySess = week.sessions.find((s: any) => /GlutesHams/i.test(s.sessionTag || ''))
-      || week.sessions.find((s: any) => /Glutes/i.test(s.sessionTag || ''));
-    const pumpSess = week.sessions.find((s: any) => /Glutes/i.test(s.sessionTag || '') && String((s as any).character) === 'памп' && s !== heavySess)
-      || week.sessions.find((s: any) => /Glutes/i.test(s.sessionTag || '') && s !== heavySess);
+    const heavySess =
+      week.sessions.find((s: any) => /GlutesHams/i.test(s.sessionTag || '')) ||
+      week.sessions.find((s: any) => /Glutes/i.test(s.sessionTag || ''));
+    const pumpSess =
+      week.sessions.find(
+        (s: any) => /Glutes/i.test(s.sessionTag || '') && String((s as any).character) === 'памп' && s !== heavySess,
+      ) || week.sessions.find((s: any) => /Glutes/i.test(s.sessionTag || '') && s !== heavySess);
     const wm = options.workMax?.quads || 90;
     // Волна 5.4 (Plotkin 2023 MRI, Barbalho 2020, Kassiano 2024): у ТРЕНИРОВАННЫХ
     // женщин присед ≥ hip thrust по ягодицам (присед ≈ траст), у нетренированных
@@ -919,12 +1242,24 @@ function ensureQuadsCoverageForGluteTags(plan: any, options: BBFinalizeOptions):
         ? 'Тренированные: присед ≥ hip thrust по ягодицам (Plotkin 2023 MRI; Barbalho 2020 — присед ≈ траст)'
         : 'Нетренированные: машинный носитель leg press/гакк (Kassiano 2024: leg press + SLDL + thrust)';
       heavySess.exercises.push({
-        muscle: 'quads', name: heavyCand.name, exerciseName: heavyCand.name, role: 'accessory', character: 'памп',
-        sets, repsRange: [12, 15], rir: 2, warmupSets: [],
+        muscle: 'quads',
+        name: heavyCand.name,
+        exerciseName: heavyCand.name,
+        role: 'accessory',
+        character: 'памп',
+        sets,
+        repsRange: [12, 15],
+        rir: 2,
+        warmupSets: [],
         // coverageFill: намеренная добивка ног в глут-сплите — валидатор не
         // должен считать это «утечкой мышцы» (session_muscle_leak).
         coverageFill: true,
-        workSets: Array.from({ length: sets }, () => ({ reps: 12, rir: 2, weight: Math.round(wm * 0.5 * 10) / 10, restSeconds: 90 })),
+        workSets: Array.from({ length: sets }, () => ({
+          reps: 12,
+          rir: 2,
+          weight: Math.round(wm * 0.5 * 10) / 10,
+          restSeconds: 90,
+        })),
         comment: `🦵 Quads-гарантия: ${heavyCand.name} ${sets}×12 RIR 2 — глут-сплит не имеет quads-слота (TAG_MUSCLES.Glutes), недельный прямой объём < 0.7×MEV (${quadsSets}/${floor}). ${heavyScience}.`,
         rationale: 'Quads coverage для glute-сплитов: поддерживающий объём ≥ 0.7×MEV',
       });
@@ -935,11 +1270,23 @@ function ensureQuadsCoverageForGluteTags(plan: any, options: BBFinalizeOptions):
     if (pumpSess && pumpCand && deficit2 > 0) {
       const sets = Math.min(3, deficit2);
       pumpSess.exercises.push({
-        muscle: 'quads', name: pumpCand.name, exerciseName: pumpCand.name, role: 'accessory', character: 'памп',
-        sets, repsRange: [15, 20], rir: 3, warmupSets: [],
+        muscle: 'quads',
+        name: pumpCand.name,
+        exerciseName: pumpCand.name,
+        role: 'accessory',
+        character: 'памп',
+        sets,
+        repsRange: [15, 20],
+        rir: 3,
+        warmupSets: [],
         coverageFill: true,
-        workSets: Array.from({ length: sets }, () => ({ reps: 18, rir: 3, weight: Math.round(wm * 0.3 * 10) / 10, restSeconds: 60 })),
-        comment: `🦵 Quads-памп: ${pumpCand.name} ${sets}×18 RIR 3 — вторая quads-сессия недели (частота 2×, Schoenfeld 2016).`,
+        workSets: Array.from({ length: sets }, () => ({
+          reps: 18,
+          rir: 3,
+          weight: Math.round(wm * 0.3 * 10) / 10,
+          restSeconds: 60,
+        })),
+        comment: `🦵 Quads-памп: ${pumpCand.name} ${sets}×18 RIR 3 — вторая quads-сессия недели (частота 2×, Schoenfeld 2019, PMID 30558493).`,
         rationale: 'Quads frequency 2×/нед для glute-сплитов',
       });
     }
@@ -963,40 +1310,72 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
   // им ноги не навязываем (cycle-to-plan-legs-leak).
   const builtIn = SPLIT_PATTERNS.find((p: any) => p.id === pattern?.id);
   if (!builtIn) return;
-  const builtInTags = new Set((builtIn.schedule || []).filter((d: any) => d?.kind === 'тренировка').map((d: any) => String(d?.sessionTag || '')));
-  const planTags = new Set(schedule.filter((d: any) => d?.kind === 'тренировка').map((d: any) => String(d?.sessionTag || '')));
-  if (planTags.size === 0 || [...planTags].some(t => !builtInTags.has(t))) return;
-  const hasLegSession = schedule.some((d: any) => d?.kind === 'тренировка'
-    && /Legs|Lower|FullBody|Glutes|Torso/i.test(String(d?.sessionTag || '')));
+  const builtInTags = new Set(
+    (builtIn.schedule || []).filter((d: any) => d?.kind === 'тренировка').map((d: any) => String(d?.sessionTag || '')),
+  );
+  const planTags = new Set(
+    schedule.filter((d: any) => d?.kind === 'тренировка').map((d: any) => String(d?.sessionTag || '')),
+  );
+  if (planTags.size === 0 || [...planTags].some((t) => !builtInTags.has(t))) return;
+  const hasLegSession = schedule.some(
+    (d: any) => d?.kind === 'тренировка' && /Legs|Lower|FullBody|Glutes|Torso/i.test(String(d?.sessionTag || '')),
+  );
   if (hasLegSession) return;
   const excludedMuscles = expandExcludedMuscles(options.excludedMuscles || []);
   if (excludedMuscles.has('quads') && excludedMuscles.has('hamstrings') && excludedMuscles.has('glutes')) return;
   const gradedMuscles = new Set(options.gradedMuscles || []);
   const pick = (muscle: string, patterns: RegExp[], used: Set<string>) => {
     for (const pattern of patterns) {
-      const c = (EXERCISE_CATALOG as any[]).find((x: any) => trueMuscleOf(x) === muscle
-        && pattern.test(x.name || '') && !used.has(x.name) && bbLateCandidateOk(x, options, true));
+      const c = (EXERCISE_CATALOG as any[]).find(
+        (x: any) =>
+          trueMuscleOf(x) === muscle &&
+          pattern.test(x.name || '') &&
+          !used.has(x.name) &&
+          bbLateCandidateOk(x, options, true),
+      );
       if (c) return c;
     }
     for (const pattern of patterns) {
-      const c = (EXERCISE_CATALOG as any[]).find((x: any) => trueMuscleOf(x) === muscle
-        && pattern.test(x.name || '') && !used.has(x.name) && bbLateCandidateOk(x, options, false));
+      const c = (EXERCISE_CATALOG as any[]).find(
+        (x: any) =>
+          trueMuscleOf(x) === muscle &&
+          pattern.test(x.name || '') &&
+          !used.has(x.name) &&
+          bbLateCandidateOk(x, options, false),
+      );
       if (c) return c;
     }
     return undefined;
   };
-  let maxEx = 14, maxSets = 24;
+  let maxEx = 14,
+    maxSets = 24;
   try {
     const lim = finalizeSessionLimits(options, plan);
-    maxEx = lim.maxExercises; maxSets = lim.maxWorkingSets;
-  } catch { /* фолбэк-лимиты */ }
+    maxEx = lim.maxExercises;
+    maxSets = lim.maxWorkingSets;
+  } catch {
+    /* фолбэк-лимиты */
+  }
   const totalWeeks = plan.weeks.length;
   const mk = (c: any, muscle: string, sets: number, reps: [number, number], wm: number, note: string) => ({
-    muscle, name: c.name, exerciseName: c.name, role: 'primary', character: 'тяж',
-    sets, repsRange: reps, rir: 2, restSeconds: 120, warmupSets: [],
+    muscle,
+    name: c.name,
+    exerciseName: c.name,
+    role: 'primary',
+    character: 'тяж',
+    sets,
+    repsRange: reps,
+    rir: 2,
+    restSeconds: 120,
+    warmupSets: [],
     // coverageFill: ноги добавлены намеренно в сплит без дня ног — не «утечка».
     coverageFill: true,
-    workSets: Array.from({ length: sets }, () => ({ reps: reps[1], rir: 2, weight: Math.round(wm * 0.5 * 10) / 10, restSeconds: 120 })),
+    workSets: Array.from({ length: sets }, () => ({
+      reps: reps[1],
+      rir: 2,
+      weight: Math.round(wm * 0.5 * 10) / 10,
+      restSeconds: 120,
+    })),
     comment: `🦵 Ноги-покрытие: ${note} (сплит без дня ног — низ не может быть нулевым).`,
     rationale: 'Legs coverage для сплитов без ног: поддерживающий объём нижней части тела',
   });
@@ -1010,12 +1389,13 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
     let legsSets = 0;
     let glutesSets = 0;
     let calvesSets = 0;
-    for (const s of week.sessions) for (const e of s.exercises) {
-      if ((e as any).warmupActivator) continue;
-      if (['quads', 'hamstrings', 'glutes'].includes(e.muscle)) legsSets += e.sets || 0;
-      if (e.muscle === 'glutes') glutesSets += e.sets || 0;
-      if (e.muscle === 'calves') calvesSets += e.sets || 0;
-    }
+    for (const s of week.sessions)
+      for (const e of s.exercises) {
+        if ((e as any).warmupActivator) continue;
+        if (['quads', 'hamstrings', 'glutes'].includes(e.muscle)) legsSets += e.sets || 0;
+        if (e.muscle === 'glutes') glutesSets += e.sets || 0;
+        if (e.muscle === 'calves') calvesSets += e.sets || 0;
+      }
     // Гард идемпотентности — ЦЕЛЕВОЙ, а не «существования».
     // Было `if (legsSets > 0) continue;`: любой финишёр, дающий 3 сета квадров,
     // глушил весь проход — сплит без дня ног (push_pull_2) уезжал с 3 сетами
@@ -1028,10 +1408,12 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
     const CALF_COVERAGE_TARGET = 4;
     // Гард идемпотентности — по всем трём группам: раньше 6 сетов квадров+хамсов
     // глушили проход, и glutes/calves оставались нулевыми (push_pull_2: 0/0).
-    if (legsSets >= LEGS_COVERAGE_TARGET && glutesSets >= GLUTE_COVERAGE_TARGET && calvesSets >= CALF_COVERAGE_TARGET) continue;
+    if (legsSets >= LEGS_COVERAGE_TARGET && glutesSets >= GLUTE_COVERAGE_TARGET && calvesSets >= CALF_COVERAGE_TARGET)
+      continue;
     const sessions = (week.sessions || []).filter((s: any) => !(s as any).deload);
     if (sessions.length === 0) continue;
-    const sessSets = (s: any) => s.exercises.filter((e: any) => !(e as any).warmupActivator).reduce((a: number, e: any) => a + (e.sets || 0), 0);
+    const sessSets = (s: any) =>
+      s.exercises.filter((e: any) => !(e as any).warmupActivator).reduce((a: number, e: any) => a + (e.sets || 0), 0);
     const sessCount = (s: any) => s.exercises.filter((e: any) => !(e as any).warmupActivator).length;
     // Место в сессии: если сессия уже на капе сетов — ужимаем крупнейший
     // accessory на нужное число (низ обязателен; аксессуары дублируют паттерны).
@@ -1039,10 +1421,17 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
     // (или самое дешёвое не-ножное упражнение), иначе ноги не добавить.
     const ensureRoom = (s: any, needSets: number): boolean => {
       if (sessCount(s) >= maxEx) {
-        const victim = s.exercises.find((e: any) => !(e as any).warmupActivator && (e as any).optional
-          && /abs|forearms/.test(String(e.muscle || '')))
-          || s.exercises.slice()
-            .filter((e: any) => !(e as any).warmupActivator && !['quads', 'hamstrings', 'glutes', 'calves'].includes(e.muscle))
+        const victim =
+          s.exercises.find(
+            (e: any) =>
+              !(e as any).warmupActivator && (e as any).optional && /abs|forearms/.test(String(e.muscle || '')),
+          ) ||
+          s.exercises
+            .slice()
+            .filter(
+              (e: any) =>
+                !(e as any).warmupActivator && !['quads', 'hamstrings', 'glutes', 'calves'].includes(e.muscle),
+            )
             .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
         if (!victim) return false;
         s.exercises = s.exercises.filter((x: any) => x !== victim);
@@ -1050,8 +1439,13 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
       let over = sessSets(s) + needSets - maxSets;
       if (over > 0) {
         const donors = s.exercises
-          .filter((e: any) => !(e as any).warmupActivator && (e as any).role === 'accessory' && (e.sets || 0) > 2
-            && !['quads', 'hamstrings', 'glutes', 'calves'].includes(e.muscle))
+          .filter(
+            (e: any) =>
+              !(e as any).warmupActivator &&
+              (e as any).role === 'accessory' &&
+              (e.sets || 0) > 2 &&
+              !['quads', 'hamstrings', 'glutes', 'calves'].includes(e.muscle),
+          )
           .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
         for (const d of donors) {
           if (over <= 0) break;
@@ -1069,19 +1463,38 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
     // смотрело только s1/s2 и glutes/calves оставались нулевыми (или резали
     // аксессуары в переполненной сессии), хотя в неделе есть свободный день.
     const roomy = (sets: number, ...preferred: any[]): any | null => {
-      const ordered = [...preferred, ...sessions].filter((s: any, i: number, arr: any[]) => !!s && arr.indexOf(s) === i);
+      const ordered = [...preferred, ...sessions].filter(
+        (s: any, i: number, arr: any[]) => !!s && arr.indexOf(s) === i,
+      );
       return ordered.find((s: any) => sessSets(s) + sets <= maxSets && sessCount(s) < maxEx) || null;
     };
     const used = new Set<string>();
-    const wkExcl = expandExcludedMuscles([...(options.excludedMuscles || []), ...(Array.isArray(w.excludedMuscles) ? w.excludedMuscles : [])]);
-    const quadsCand = wkExcl.has('quads') || gradedMuscles.has('quads') ? undefined
-      : pick('quads', [/жим.*ног|leg.?press/i, /гакк|hack/i, /присед|squat|гоблет|goblet/i, /выпад|lunge/i], used);
-    const hamsCand = wkExcl.has('hamstrings') || gradedMuscles.has('hamstrings') ? undefined
-      : pick('hamstrings', [/румын|rdl|мёртв|мертв/i, /сгибан.*ног|leg.?curl/i, /гакк.*бицепс|hack.?ham/i], used);
-    const gluteCand = wkExcl.has('glutes') || gradedMuscles.has('glutes') ? undefined
-      : pick('glutes', [/мост|hip.?thrust|glute.?bridge/i, /болгар|bulgarian|выпад|lunge|зашаг|step.?up|присед|squat|жим.*ног|leg.?press/i, /отведен|abduct|kickback|кикбэк/i], used);
-    const calfCand = wkExcl.has('calves') || gradedMuscles.has('calves') ? undefined
-      : pick('calves', [/икр|calf|носок|носоч/i], used);
+    const wkExcl = expandExcludedMuscles([
+      ...(options.excludedMuscles || []),
+      ...(Array.isArray(w.excludedMuscles) ? w.excludedMuscles : []),
+    ]);
+    const quadsCand =
+      wkExcl.has('quads') || gradedMuscles.has('quads')
+        ? undefined
+        : pick('quads', [/жим.*ног|leg.?press/i, /гакк|hack/i, /присед|squat|гоблет|goblet/i, /выпад|lunge/i], used);
+    const hamsCand =
+      wkExcl.has('hamstrings') || gradedMuscles.has('hamstrings')
+        ? undefined
+        : pick('hamstrings', [/румын|rdl|мёртв|мертв/i, /сгибан.*ног|leg.?curl/i, /гакк.*бицепс|hack.?ham/i], used);
+    const gluteCand =
+      wkExcl.has('glutes') || gradedMuscles.has('glutes')
+        ? undefined
+        : pick(
+            'glutes',
+            [
+              /мост|hip.?thrust|glute.?bridge/i,
+              /болгар|bulgarian|выпад|lunge|зашаг|step.?up|присед|squat|жим.*ног|leg.?press/i,
+              /отведен|abduct|kickback|кикбэк/i,
+            ],
+            used,
+          );
+    const calfCand =
+      wkExcl.has('calves') || gradedMuscles.has('calves') ? undefined : pick('calves', [/икр|calf|носок|носоч/i], used);
     const s1 = sessions[0];
     const s2 = sessions[1] || sessions[0];
     if (legsSets < LEGS_COVERAGE_TARGET && quadsCand) {
@@ -1095,7 +1508,9 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
     if (legsSets < LEGS_COVERAGE_TARGET && hamsCand) {
       const sets = 3;
       if (roomFor(s2, sets)) {
-        s2.exercises.push(mk(hamsCand, 'hamstrings', sets, [8, 12], options.workMax?.hamstrings || 80, 'румынская тяга/сгибания'));
+        s2.exercises.push(
+          mk(hamsCand, 'hamstrings', sets, [8, 12], options.workMax?.hamstrings || 80, 'румынская тяга/сгибания'),
+        );
         used.add(hamsCand.name);
         legsSets += sets;
       }
@@ -1129,7 +1544,9 @@ function ensureLegsCoverageForUpperOnlySplits(plan: any, options: BBFinalizeOpti
     if (legsSets === 0 && !quadsCand && !hamsCand && !gluteCand && !calfCand) {
       // Оборудование/травмы не дают ни одного ножного упражнения — честно
       // сообщаем в rationale (пустой низ остаётся осознанным исключением).
-      plan.rationale.push('⚠ Ноги-покрытие: сплит без дня ног и без доступного ножного упражнения (оборудование/травмы) — низ остался вне недели.');
+      plan.rationale.push(
+        '⚠ Ноги-покрытие: сплит без дня ног и без доступного ножного упражнения (оборудование/травмы) — низ остался вне недели.',
+      );
       continue;
     }
   }
@@ -1166,18 +1583,30 @@ function ensureChestBackBalance(plan: any, options: BBFinalizeOptions): void {
   try {
     const lim = finalizeSessionLimits(options, plan);
     maxSets = lim.maxWorkingSets;
-  } catch { /* фолбэк-лимит */ }
+  } catch {
+    /* фолбэк-лимит */
+  }
   const backExCap = perExerciseCap(options.level, 'back', options.trainingYears, options.onCourse);
   const patternOf = (name: string) => annotateBackExercise({ name, muscle: 'back' } as any).movementPattern || 'other';
   const mkReplacement = (catalogEntry: any, source: any, sets: number, note: string) => {
     const wm = options.workMax?.back || 80;
     const character = String(source?.character || 'памп');
     return {
-      muscle: 'back', name: catalogEntry.name, exerciseName: catalogEntry.name,
-      role: 'accessory', character,
-      sets, repsRange: [8, 12], rir: 2, restSeconds: 90, warmupSets: [],
+      muscle: 'back',
+      name: catalogEntry.name,
+      exerciseName: catalogEntry.name,
+      role: 'accessory',
+      character,
+      sets,
+      repsRange: [8, 12],
+      rir: 2,
+      restSeconds: 90,
+      warmupSets: [],
       workSets: Array.from({ length: sets }, () => ({
-        reps: 10, rir: 2, weight: Math.round(wm * 0.55 * 10) / 10, restSeconds: 90,
+        reps: 10,
+        rir: 2,
+        weight: Math.round(wm * 0.55 * 10) / 10,
+        restSeconds: 90,
       })),
       movementPattern: patternOf(catalogEntry.name),
       comment: `↔ Баланс спина/грудь: ${catalogEntry.name} ${sets}×8-12 — ${note}. Спина не должна отставать от груди в Upper-дне.`,
@@ -1208,8 +1637,12 @@ function ensureChestBackBalance(plan: any, options: BBFinalizeOptions): void {
       // изоляции нет (FullBody из жимов), отдаём младший по сетам пуш-слот —
       // но только когда грудь всё же остаётся представленной (≥3 сетов).
       const isos = chest.filter((e: any) => chestIso.test(String(e.name || '')) && (e.sets || 0) >= 2);
-      const swappable = isos.length ? isos
-        : chest.filter((e: any) => chestSets - (e.sets || 0) >= 3).sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0)).slice(0, 1);
+      const swappable = isos.length
+        ? isos
+        : chest
+            .filter((e: any) => chestSets - (e.sets || 0) >= 3)
+            .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))
+            .slice(0, 1);
       let swapped = 0;
       for (const victim of swappable) {
         if (need < 2 || swapped >= 2) break;
@@ -1217,22 +1650,43 @@ function ensureChestBackBalance(plan: any, options: BBFinalizeOptions): void {
         const usedNames = new Set(working().map((e: any) => e.name));
         const usedPatterns = new Set(back.map((e: any) => patternOf(e.name)));
         const wantWidth = !usedPatterns.has('vertical_pull') && !usedPatterns.has('lat_isolation');
-        const wanted = wantWidth ? ['vertical_pull', 'lat_isolation'] : ['heavy_row', 'supported_row', 'unilateral_row'];
-        const cand = (EXERCISE_CATALOG as any[]).find((c: any) => trueMuscleOf(c) === 'back'
-          && wanted.includes(patternOf(c.name)) && !usedNames.has(c.name) && bbLateCandidateOk(c, options, true))
-          || (EXERCISE_CATALOG as any[]).find((c: any) => trueMuscleOf(c) === 'back'
-            && wanted.includes(patternOf(c.name)) && !usedNames.has(c.name) && bbLateCandidateOk(c, options, false));
+        const wanted = wantWidth
+          ? ['vertical_pull', 'lat_isolation']
+          : ['heavy_row', 'supported_row', 'unilateral_row'];
+        const cand =
+          (EXERCISE_CATALOG as any[]).find(
+            (c: any) =>
+              trueMuscleOf(c) === 'back' &&
+              wanted.includes(patternOf(c.name)) &&
+              !usedNames.has(c.name) &&
+              bbLateCandidateOk(c, options, true),
+          ) ||
+          (EXERCISE_CATALOG as any[]).find(
+            (c: any) =>
+              trueMuscleOf(c) === 'back' &&
+              wanted.includes(patternOf(c.name)) &&
+              !usedNames.has(c.name) &&
+              bbLateCandidateOk(c, options, false),
+          );
         if (!cand) break;
         const sets = Math.min(4, Math.max(2, victim.sets || 3));
         const idx = (session.exercises as any[]).indexOf(victim);
         if (idx < 0) break;
-        (session.exercises as any)[idx] = mkReplacement(cand, victim, sets,
-          `${victim.name} заменено на тягу (${sets} сетов, обмен без роста сессии)`);
-        need -= sets; chestSets -= victim.sets || sets; backSets += sets; swapped += 1;
+        (session.exercises as any)[idx] = mkReplacement(
+          cand,
+          victim,
+          sets,
+          `${victim.name} заменено на тягу (${sets} сетов, обмен без роста сессии)`,
+        );
+        need -= sets;
+        chestSets -= victim.sets || sets;
+        backSets += sets;
+        swapped += 1;
       }
       // (2) Добор в существующую тягу, если бюджет сессии позволяет.
       if (need >= 2) {
-        const totalSets = () => (session.exercises as any[]).reduce((a: number, e: any) => a + (e.warmupActivator ? 0 : (e.sets || 0)), 0);
+        const totalSets = () =>
+          (session.exercises as any[]).reduce((a: number, e: any) => a + (e.warmupActivator ? 0 : e.sets || 0), 0);
         const room = Math.max(0, maxSets - totalSets());
         const backTarget = (session.exercises as any[])
           .filter((e: any) => e.muscle === 'back' && !e.warmupActivator && (e.sets || 0) < backExCap)
@@ -1242,7 +1696,10 @@ function ensureChestBackBalance(plan: any, options: BBFinalizeOptions): void {
         let donor: any = null;
         if (room <= 0) {
           donor = (session.exercises as any[])
-            .filter((e: any) => e.muscle === 'chest' && !e.warmupActivator && (e.sets || 0) > 2 && chestSets - (e.sets || 0) >= 3)
+            .filter(
+              (e: any) =>
+                e.muscle === 'chest' && !e.warmupActivator && (e.sets || 0) > 2 && chestSets - (e.sets || 0) >= 3,
+            )
             .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
         }
         if (backTarget) {
@@ -1255,10 +1712,12 @@ function ensureChestBackBalance(plan: any, options: BBFinalizeOptions): void {
             backSets += add;
             if (donor) {
               donor.sets = (donor.sets || 0) - add;
-              if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets) donor.workSets = donor.workSets.slice(0, donor.sets);
+              if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets)
+                donor.workSets = donor.workSets.slice(0, donor.sets);
               chestSets -= add;
             }
-            backTarget.comment = `${String(backTarget.comment || '').trim()} ↔ Баланс спина/грудь: +${add} ${add === 1 ? 'сет' : 'сетов'} (спина ${backSets} vs грудь ${chestSets} в сессии)${donor ? `, перенос с груди` : ''}.`.trim();
+            backTarget.comment =
+              `${String(backTarget.comment || '').trim()} ↔ Баланс спина/грудь: +${add} ${add === 1 ? 'сет' : 'сетов'} (спина ${backSets} vs грудь ${chestSets} в сессии)${donor ? `, перенос с груди` : ''}.`.trim();
           }
         }
       }
@@ -1293,8 +1752,11 @@ function ensureDeltCoverageForUpperWeeks(plan: any, options: BBFinalizeOptions):
       { level: options.level, trainingYears: options.trainingYears, patternId: (plan as any)?.pattern?.id } as any,
       { id: (plan as any)?.pattern?.id } as any,
     );
-    maxEx = lim.maxExercises; maxSets = lim.maxWorkingSets;
-  } catch { /* фолбэк-лимиты */ }
+    maxEx = lim.maxExercises;
+    maxSets = lim.maxWorkingSets;
+  } catch {
+    /* фолбэк-лимиты */
+  }
   const equipmentOk = (c: any) => {
     if (!options.equipment?.length) return true;
     const eq = Array.isArray(c.equipment) ? c.equipment : [String(c.equipment || '')];
@@ -1304,7 +1766,10 @@ function ensureDeltCoverageForUpperWeeks(plan: any, options: BBFinalizeOptions):
     const pred = (strict: boolean) => (c: any) => {
       if (trueMuscleOf(c) !== 'shoulders') return false;
       const nm = String(c.name || '').toLowerCase();
-      const isSide = /мах[а-яё]*\s*(гантел|рук)?[а-яё]*\s*в\s*сторон|в\s*сторон[а-яё]*\s*мах|боков|side.?raise|латеральн|разведен[а-яё]*\s*в\s*сторон/.test(nm);
+      const isSide =
+        /мах[а-яё]*\s*(гантел|рук)?[а-яё]*\s*в\s*сторон|в\s*сторон[а-яё]*\s*мах|боков|side.?raise|латеральн|разведен[а-яё]*\s*в\s*сторон/.test(
+          nm,
+        );
       const isRear = /обратн[а-яё]*\s*(сведен|разведен)|rear.?delt|задн[а-яё]*\s*дельт|face.?pull|к\s*лицу/.test(nm);
       if (kind === 'side' ? !isSide : !isRear) return false;
       return bbLateCandidateOk(c, options, strict);
@@ -1314,18 +1779,27 @@ function ensureDeltCoverageForUpperWeeks(plan: any, options: BBFinalizeOptions):
   const sideCand = pickDelt('side');
   if (!sideCand) return;
   const rearCand = pickDelt('rear');
-  const mkDelt = (c: any, sets: number, rear: boolean) => ({
-    muscle: rear ? 'delt_rear' : 'delt_mid', name: c.name, exerciseName: c.name,
-    role: 'accessory', character: 'памп', sets,
-    repsRange: rear ? [15, 20] : [12, 20], rir: 2, restSeconds: 60, warmupSets: [],
-    workSets: Array.from({ length: sets }, () => ({
-      reps: rear ? 18 : 15, rir: 2,
-      weight: Math.round((options.workMax?.[rear ? 'delt_rear' : 'delt_mid'] || 12) * 0.35 * 10) / 10,
+  const mkDelt = (c: any, sets: number, rear: boolean) =>
+    ({
+      muscle: rear ? 'delt_rear' : 'delt_mid',
+      name: c.name,
+      exerciseName: c.name,
+      role: 'accessory',
+      character: 'памп',
+      sets,
+      repsRange: rear ? [15, 20] : [12, 20],
+      rir: 2,
       restSeconds: 60,
-    })),
-    comment: `🎯 Дельты-покрытие: ${c.name} ${sets}×${rear ? '18' : '15'} — неделя без прямых сетов на дельты (жимы дают только косвенный объём).`,
-    rationale: 'Дельты: боковая/задняя головка не получают прямого объёма от жимов',
-  } as any);
+      warmupSets: [],
+      workSets: Array.from({ length: sets }, () => ({
+        reps: rear ? 18 : 15,
+        rir: 2,
+        weight: Math.round((options.workMax?.[rear ? 'delt_rear' : 'delt_mid'] || 12) * 0.35 * 10) / 10,
+        restSeconds: 60,
+      })),
+      comment: `🎯 Дельты-покрытие: ${c.name} ${sets}×${rear ? '18' : '15'} — неделя без прямых сетов на дельты (жимы дают только косвенный объём).`,
+      rationale: 'Дельты: боковая/задняя головка не получают прямого объёма от жимов',
+    }) as any;
   for (const week of plan.weeks) {
     const w: any = week;
     if (w.phase === 'deload' || w.deload) continue;
@@ -1337,7 +1811,8 @@ function ensureDeltCoverageForUpperWeeks(plan: any, options: BBFinalizeOptions):
     const sessions = (w.sessions || []).filter((s: any) => upperTag.test(String(s.sessionTag || '')));
     if (!sessions.length) continue;
     // Дельты уходят в день с наименьшим объёмом (обычно памп/верх).
-    const totalSets = (s: any) => (s.exercises || []).reduce((a: number, e: any) => a + (e.warmupActivator ? 0 : (e.sets || 0)), 0);
+    const totalSets = (s: any) =>
+      (s.exercises || []).reduce((a: number, e: any) => a + (e.warmupActivator ? 0 : e.sets || 0), 0);
     const candidates = [...sessions].sort((a: any, b: any) => totalSets(a) - totalSets(b));
     for (const session of candidates) {
       let roomEx = maxEx - (session.exercises || []).filter((e: any) => !e.warmupActivator).length;
@@ -1345,9 +1820,13 @@ function ensureDeltCoverageForUpperWeeks(plan: any, options: BBFinalizeOptions):
       // Место берём только у «опциональных» abs/forearms (сам движок называет их
       // «при наличии сил и времени»), сохраняя недельный объём пресса ≥ 4.
       if (roomEx < 1 || roomSets < 2) {
-        const optIdx = (session.exercises as any[]).findIndex((e: any) => e.optional && /abs|forearms/.test(String(e.muscle || '')));
+        const optIdx = (session.exercises as any[]).findIndex(
+          (e: any) => e.optional && /abs|forearms/.test(String(e.muscle || '')),
+        );
         if (optIdx < 0) continue;
-        const absWeek = allEx.filter((e: any) => e.muscle === 'abs').reduce((a: number, e: any) => a + (e.sets || 0), 0);
+        const absWeek = allEx
+          .filter((e: any) => e.muscle === 'abs')
+          .reduce((a: number, e: any) => a + (e.sets || 0), 0);
         const dropped = (session.exercises as any[])[optIdx];
         if (dropped.muscle === 'abs' && absWeek - (dropped.sets || 0) < 4) continue;
         (session.exercises as any[]).splice(optIdx, 1);
@@ -1418,9 +1897,18 @@ function bbMinimumProfile(patternId: string, level: string, sex?: 'male' | 'fema
   const targets: Record<string, number> = {};
   const max: Record<string, number> = {};
   const floors: Record<string, number> = {
-    chest: female ? 4 : 6, back: female ? 4 : 6, shoulders: 2,
-    quads: 4, hamstrings: 3, glutes: 4, biceps: 2, triceps: 2,
-    calves: 2, abs: female ? 0 : 2, traps: 4, forearms: female ? 0 : 2,
+    chest: female ? 4 : 6,
+    back: female ? 4 : 6,
+    shoulders: 2,
+    quads: 4,
+    hamstrings: 3,
+    glutes: 4,
+    biceps: 2,
+    triceps: 2,
+    calves: 2,
+    abs: female ? 0 : 2,
+    traps: 4,
+    forearms: female ? 0 : 2,
   };
   if (female) {
     targets.glutes = beginner ? 12 : advanced ? 18 : 16;
@@ -1475,7 +1963,8 @@ function bbMinimumProfile(patternId: string, level: string, sex?: 'male' | 'fema
 }
 
 function bbSessionTotal(session: any): number {
-  return (session.exercises || []).filter((e: any) => !(e as any).warmupActivator)
+  return (session.exercises || [])
+    .filter((e: any) => !(e as any).warmupActivator)
     .reduce((a: number, e: any) => a + (e.sets || 0), 0);
 }
 
@@ -1488,8 +1977,8 @@ function bbWorking(session: any): any[] {
  *  20 повторов widowmaker, 5×10 GVT) и появляются дубли/overflow. */
 function bbIsTechniqueEx(e: any): boolean {
   if (!e) return false;
-  if (e.techniqueTag || e.schemeAssignedSets || e.dcMode
-    || e.widowmaker || e.fst7 || e.gvt || e.negativeTempo) return true;
+  if (e.techniqueTag || e.schemeAssignedSets || e.dcMode || e.widowmaker || e.fst7 || e.gvt || e.negativeTempo)
+    return true;
   // Legacy: некоторые схемы (DC/кластер) помечают host только комментарием.
   return /DC Rest-Pause|widowmaker|Кластер|GVT|FST-7|Негатив/i.test(String(e.comment || ''));
 }
@@ -1497,9 +1986,10 @@ function bbIsTechniqueEx(e: any): boolean {
 function bbWeeklySets(week: any, muscle: string): number {
   const want = bbMuscleGroup(muscle);
   let n = 0;
-  for (const s of week.sessions || []) for (const e of bbWorking(s)) {
-    if (bbMuscleGroup(e.muscle) === want) n += e.sets || 0;
-  }
+  for (const s of week.sessions || [])
+    for (const e of bbWorking(s)) {
+      if (bbMuscleGroup(e.muscle) === want) n += e.sets || 0;
+    }
   return n;
 }
 
@@ -1543,36 +2033,48 @@ function bbSessionsForMuscle(week: any, muscle: string): any[] {
     traps: /Upper|Pull|Back|Shoulder|Torso|FullBody|Limbs/i,
   };
   const suitable = (week.sessions || []).filter((s: any) => re[g]?.test(String(s.sessionTag || '')));
-  return (suitable.length ? suitable : (week.sessions || [])).slice()
-    .sort((a: any, b: any) => {
-      const tagA = bbTagAllows(String(a.sessionTag || ''), muscle) ? 0 : 1;
-      const tagB = bbTagAllows(String(b.sessionTag || ''), muscle) ? 0 : 1;
-      if (tagA !== tagB) return tagA - tagB;
-      return bbSessionTotal(a) - bbSessionTotal(b);
-    });
+  return (suitable.length ? suitable : week.sessions || []).slice().sort((a: any, b: any) => {
+    const tagA = bbTagAllows(String(a.sessionTag || ''), muscle) ? 0 : 1;
+    const tagB = bbTagAllows(String(b.sessionTag || ''), muscle) ? 0 : 1;
+    if (tagA !== tagB) return tagA - tagB;
+    return bbSessionTotal(a) - bbSessionTotal(b);
+  });
 }
 
 /** Исправление известных мис-тегов в готовом плане (обратная дельта,
  *  ягодичная гиперэкстензия). Имена плана не несут group/targetMuscle. */
 export function normalizePlanMuscleTags(plan: any): void {
-  for (const week of plan.weeks || []) for (const session of week.sessions || []) for (const e of session.exercises || []) {
-    const nm = String(e.name || '');
-    // Только реальный мис-тег: каталожные rear-delt-упражнения с group='back'.
-    // Не трогаем уже корректные 'shoulders' — иначе graded-травма плеча
-    // теряет все упражнения (injury-gentle) и меняется семантика дня.
-    if (/обратн[а-яё]*\s*(сведен|разведен)|reverse.?(fly|pec)|задн[а-яё]*\s*дельт|rear.?delt|face.?pull|к\s*лицу/i.test(nm)
-      && e.muscle === 'back') {
-      e.muscle = 'delt_rear';
-    }
-    if (/гиперэкстенз[а-яё]*(\s*45°?)?\s*(на|для)\s*ягодиц|ягодичн[а-яё]*\s*гипер|обратн[а-яё]*\s*гипер|reverse.?hyper|glute.?hyper/i.test(nm)
-      && e.muscle === 'hamstrings') {
-      e.muscle = 'glutes';
-    }
-  }
+  for (const week of plan.weeks || [])
+    for (const session of week.sessions || [])
+      for (const e of session.exercises || []) {
+        const nm = String(e.name || '');
+        // Только реальный мис-тег: каталожные rear-delt-упражнения с group='back'.
+        // Не трогаем уже корректные 'shoulders' — иначе graded-травма плеча
+        // теряет все упражнения (injury-gentle) и меняется семантика дня.
+        if (
+          /обратн[а-яё]*\s*(сведен|разведен)|reverse.?(fly|pec)|задн[а-яё]*\s*дельт|rear.?delt|face.?pull|к\s*лицу/i.test(
+            nm,
+          ) &&
+          e.muscle === 'back'
+        ) {
+          e.muscle = 'delt_rear';
+        }
+        if (
+          /гиперэкстенз[а-яё]*(\s*45°?)?\s*(на|для)\s*ягодиц|ягодичн[а-яё]*\s*гипер|обратн[а-яё]*\s*гипер|reverse.?hyper|glute.?hyper/i.test(
+            nm,
+          ) &&
+          e.muscle === 'hamstrings'
+        ) {
+          e.muscle = 'glutes';
+        }
+      }
 }
 
 const BB_MUSCLE_PATTERNS: Record<string, RegExp[]> = {
-  chest: [/жим.*(л[её]жа|наклон|горизонт)|bench|incline.*press|развод|fly|кроссовер|crossover|пек.?дек|бабочк/i, /жим|press|отжим|брус/i],
+  chest: [
+    /жим.*(л[её]жа|наклон|горизонт)|bench|incline.*press|развод|fly|кроссовер|crossover|пек.?дек|бабочк/i,
+    /жим|press|отжим|брус/i,
+  ],
   back: [/тяга|row|pull.?down|подтягив|pull.?up|пуловер|pullover/i],
   shoulders: [
     /мах[а-яё]*\s*(гантел|рук)?[а-яё]*\s*в\s*сторон|в\s*сторон[а-яё]*\s*мах|боков|side.?raise|латеральн|разведен[а-яё]*\s*в\s*сторон/i,
@@ -1598,15 +2100,28 @@ function bbPickCatalog(muscle: string, usedNames: Set<string>, options: BBFinali
   const g = bbMuscleGroup(muscle);
   const patterns = BB_MUSCLE_PATTERNS[g] || [];
   for (const re of patterns) {
-    const findMatch = (strict: boolean) => (EXERCISE_CATALOG as any[]).find((x: any) =>
-      trueMuscleOf(x) === g && re.test(String(x.name || '')) && !usedNames.has(x.name) && bbLateCandidateOk(x, options, strict));
+    const findMatch = (strict: boolean) =>
+      (EXERCISE_CATALOG as any[]).find(
+        (x: any) =>
+          trueMuscleOf(x) === g &&
+          re.test(String(x.name || '')) &&
+          !usedNames.has(x.name) &&
+          bbLateCandidateOk(x, options, strict),
+      );
     const c = findMatch(true) || findMatch(false);
     if (c) return c;
   }
   return undefined;
 }
 
-function bbNewExercise(c: any, muscle: string, sets: number, options: BBFinalizeOptions, note: string, coverage: boolean): any {
+function bbNewExercise(
+  c: any,
+  muscle: string,
+  sets: number,
+  options: BBFinalizeOptions,
+  note: string,
+  coverage: boolean,
+): any {
   const g = bbMuscleGroup(muscle);
   const wm = options.workMax?.[g] || options.workMax?.[muscle] || 60;
   const pump = !['chest', 'back', 'quads', 'hamstrings', 'glutes'].includes(g);
@@ -1620,13 +2135,19 @@ function bbNewExercise(c: any, muscle: string, sets: number, options: BBFinalize
   }
   return {
     muscle: actual,
-    name: c.name, exerciseName: c.name,
-    role: 'accessory', character: pump ? 'памп' : 'тяж',
-    sets, repsRange: pump ? [12, 20] : [8, 12], rir: pump ? 3 : 2,
-    restSeconds: pump ? 60 : 120, warmupSets: [],
+    name: c.name,
+    exerciseName: c.name,
+    role: 'accessory',
+    character: pump ? 'памп' : 'тяж',
+    sets,
+    repsRange: pump ? [12, 20] : [8, 12],
+    rir: pump ? 3 : 2,
+    restSeconds: pump ? 60 : 120,
+    warmupSets: [],
     ...(coverage ? { coverageFill: true } : {}),
     workSets: Array.from({ length: sets }, () => ({
-      reps: pump ? 15 : 10, rir: pump ? 3 : 2,
+      reps: pump ? 15 : 10,
+      rir: pump ? 3 : 2,
       weight: Math.round(wm * (pump ? 0.35 : 0.55) * 10) / 10,
       restSeconds: pump ? 60 : 120,
     })),
@@ -1641,11 +2162,12 @@ function bbTrimMuscleToMax(week: any, muscle: string, max: number): void {
   let total = bbWeeklySets(week, muscle);
   if (total <= max) return;
   for (const s of week.sessions || []) {
-    const exs = bbWorking(s).filter((e: any) => bbMuscleGroup(e.muscle) === g)
+    const exs = bbWorking(s)
+      .filter((e: any) => bbMuscleGroup(e.muscle) === g)
       .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
     for (const e of exs) {
       if (total <= max) return;
-      const cut = Math.min((e.sets || 0), total - max);
+      const cut = Math.min(e.sets || 0, total - max);
       if (cut <= 0) continue;
       e.sets -= cut;
       if (Array.isArray(e.workSets) && e.workSets.length > e.sets) e.workSets = e.workSets.slice(0, e.sets);
@@ -1667,11 +2189,14 @@ function bbEnsureGluteAnchorAndOrder(week: any, options: BBFinalizeOptions): voi
     const unilateralHip = /b-?stance|одна нога|одной ног|single.?leg|one.?leg/i;
     // B-stance/одноножный вариант — вариация, не «якорь» дня: двусторонний
     // hip thrust/мост должен быть главным движением, если он доступен.
-    const hasAnchor = glutes.some((e: any) => /мост|hip.?thrust|glute.?bridge/i.test(String(e.name || ''))
-      && !unilateralHip.test(String(e.name || '')));
+    const hasAnchor = glutes.some(
+      (e: any) =>
+        /мост|hip.?thrust|glute.?bridge/i.test(String(e.name || '')) && !unilateralHip.test(String(e.name || '')),
+    );
     if (!hasAnchor && glutes.length > 0) {
-      const iso = glutes.find((e: any) => /отведен|abduct|kickback|кикбэк|разведен.*ног/i.test(String(e.name || '')))
-        || glutes.slice().sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
+      const iso =
+        glutes.find((e: any) => /отведен|abduct|kickback|кикбэк|разведен.*ног/i.test(String(e.name || ''))) ||
+        glutes.slice().sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
       let anchor = bbPickCatalog('glutes', usedNames, options);
       // Для якоря glute-дня сначала двусторонний hip thrust/мост: B-stance —
       // вариация для продвинутых, а новичку в главном движении дня нужна
@@ -1684,14 +2209,18 @@ function bbEnsureGluteAnchorAndOrder(week: any, options: BBFinalizeOptions): voi
           if (!eq.length || eq.includes('bodyweight')) return true;
           return eq.some((x: string) => options.equipment!.includes(x));
         };
-        const bilateral = (EXERCISE_CATALOG as any[]).find((c: any) =>
-          trueMuscleOf(c) === 'glutes'
-          && /мост|hip.?thrust|glute.?bridge/i.test(String(c.name || ''))
-          && !unilateralHip.test(String(c.name || ''))
-          && !usedNames.has(c.name) && !isBBJunk(c) && equipmentOk(c)
-          && !isMobilityRestricted(c, options.mobilityRestrictions)
-          && !(options.avoidAxialLoad && isAxialLoadExercise(c))
-          && !(options.excludedExercises?.includes(c.id) || options.excludedExercises?.includes(c.name)));
+        const bilateral = (EXERCISE_CATALOG as any[]).find(
+          (c: any) =>
+            trueMuscleOf(c) === 'glutes' &&
+            /мост|hip.?thrust|glute.?bridge/i.test(String(c.name || '')) &&
+            !unilateralHip.test(String(c.name || '')) &&
+            !usedNames.has(c.name) &&
+            !isBBJunk(c) &&
+            equipmentOk(c) &&
+            !isMobilityRestricted(c, options.mobilityRestrictions) &&
+            !(options.avoidAxialLoad && isAxialLoadExercise(c)) &&
+            !(options.excludedExercises?.includes(c.id) || options.excludedExercises?.includes(c.name)),
+        );
         if (bilateral) anchor = bilateral;
       }
       if (iso && anchor && /мост|hip.?thrust|glute.?bridge/i.test(String(anchor.name || ''))) {
@@ -1709,7 +2238,13 @@ function bbEnsureGluteAnchorAndOrder(week: any, options: BBFinalizeOptions): voi
     }
     // Порядок: не ломаем явные методики (pre_exhaust / mountain_dog / fst7 / hyperemia)
     // и не сваливаем все не-ягодичные мышцы в один ключ: порядок ведёт единый orderSessionExercises.
-    if (options.methodology === 'pre_exhaust' || options.methodology === 'mountain_dog' || options.methodology === 'fst7' || options.methodology === 'hyperemia') continue;
+    if (
+      options.methodology === 'pre_exhaust' ||
+      options.methodology === 'mountain_dog' ||
+      options.methodology === 'fst7' ||
+      options.methodology === 'hyperemia'
+    )
+      continue;
     s.exercises = orderSessionExercises(s.exercises || [], {
       sessionTag: s.sessionTag,
       methodology: options.methodology,
@@ -1768,9 +2303,13 @@ function bbMakeRoom(session: any, need: number, ctx: BBTopUpCtx): number {
   // Крупные компаунды (квадры/хамсы/ягодицы) не опускаем ниже 3 сетов.
   const targetMuscles = new Set(Object.keys(ctx.profile.targets));
   const protectedDonors = ctx.protectDonors || new Set<string>();
-  const donorFloor = (g: string) => ['quads', 'hamstrings', 'glutes', 'biceps', 'triceps'].includes(g) ? 3 : 2;
-  const donorSurplus = (g: string) => ['chest', 'back', 'quads', 'hamstrings', 'glutes'].includes(g) ? 4
-    : ['biceps', 'triceps', 'shoulders', 'calves'].includes(g) ? 4 : 2;
+  const donorFloor = (g: string) => (['quads', 'hamstrings', 'glutes', 'biceps', 'triceps'].includes(g) ? 3 : 2);
+  const donorSurplus = (g: string) =>
+    ['chest', 'back', 'quads', 'hamstrings', 'glutes'].includes(g)
+      ? 4
+      : ['biceps', 'triceps', 'shoulders', 'calves'].includes(g)
+        ? 4
+        : 2;
   const candidates = bbWorking(session)
     .filter((e: any) => {
       const g = bbMuscleGroup(e.muscle);
@@ -1832,10 +2371,11 @@ function bbFreeSlotForTarget(session: any, targetG: string, ctx: BBTopUpCtx): bo
       // у женского сплита нецелевые traps/forearms (нет в profile.targets) можно
       // освободить ради недостающей целевой группы (biceps/delts); иначе — floor.
       if (ctx.profile.female && !(g in ctx.profile.targets) && (g === 'traps' || g === 'forearms')) return true;
-      const keep = bbWeeklySets(ctx.week, targetG) === 0
-        && session.exercises.filter((x: any) => !(x as any).warmupActivator && bbMuscleGroup(x.muscle) === g).length >= 2
-        ? Math.max(ctx.profile.floors[g] ?? 2, 4)
-        : Math.max(ctx.profile.floors[g] ?? 2, ctx.profile.targets[g] ?? 0);
+      const keep =
+        bbWeeklySets(ctx.week, targetG) === 0 &&
+        session.exercises.filter((x: any) => !(x as any).warmupActivator && bbMuscleGroup(x.muscle) === g).length >= 2
+          ? Math.max(ctx.profile.floors[g] ?? 2, 4)
+          : Math.max(ctx.profile.floors[g] ?? 2, ctx.profile.targets[g] ?? 0);
       return bbWeeklySets(ctx.week, g) - (e.sets || 0) >= keep;
     })
     .sort((a: any, b: any) => {
@@ -1857,12 +2397,17 @@ function bbFreeSlotForTarget(session: any, targetG: string, ctx: BBTopUpCtx): bo
  *  финальные реалоукейты могли оставить 7 сетов (4+3) — добиваем до 8. */
 function bbEnsurePullBicepsInvariant(week: any, ctx: BBTopUpCtx): void {
   const cap = (m: string) => {
-    try { return perExerciseCap(ctx.options.level, m, ctx.options.trainingYears, ctx.options.onCourse); }
-    catch { return 5; }
+    try {
+      return perExerciseCap(ctx.options.level, m, ctx.options.trainingYears, ctx.options.onCourse);
+    } catch {
+      return 5;
+    }
   };
   for (const s of week.sessions || []) {
     if (!/Pull|Back/i.test(String(s.sessionTag || ''))) continue;
-    const bis = bbWorking(s).filter((e: any) => bbMuscleGroup(e.muscle) === 'biceps' && !(ctx.protectTechnique && bbIsTechniqueEx(e)));
+    const bis = bbWorking(s).filter(
+      (e: any) => bbMuscleGroup(e.muscle) === 'biceps' && !(ctx.protectTechnique && bbIsTechniqueEx(e)),
+    );
     if (bis.length < 2) continue;
     let total = bis.reduce((a: number, e: any) => a + (e.sets || 0), 0);
     if (total >= 8) continue;
@@ -1892,8 +2437,11 @@ function bbTopUpMuscle(week: any, muscle: string, need: number, ctx: BBTopUpCtx)
   if (need <= 0) return;
   const g = bbMuscleGroup(muscle);
   const cap = (m: string) => {
-    try { return perExerciseCap(ctx.options.level, m, ctx.options.trainingYears, ctx.options.onCourse); }
-    catch { return 5; }
+    try {
+      return perExerciseCap(ctx.options.level, m, ctx.options.trainingYears, ctx.options.onCourse);
+    } catch {
+      return 5;
+    }
   };
   const sessions = bbSessionsForMuscle(week, muscle);
   for (const s of sessions) {
@@ -1906,7 +2454,9 @@ function bbTopUpMuscle(week: any, muscle: string, need: number, ctx: BBTopUpCtx)
     let guard = 0;
     while (need > 0 && guard++ < 10) {
       // Существующие упражнения мышцы: сначала не-жимовые дельты.
-      let exs = bbWorking(s).filter((e: any) => bbMuscleGroup(e.muscle) === g && !(ctx.protectTechnique && bbIsTechniqueEx(e)));
+      let exs = bbWorking(s).filter(
+        (e: any) => bbMuscleGroup(e.muscle) === g && !(ctx.protectTechnique && bbIsTechniqueEx(e)),
+      );
       if (g === 'shoulders') {
         const nonPress = exs.filter((e: any) => !/жим|press|арнольд|ohp/i.test(String(e.name || '')));
         if (nonPress.length) exs = nonPress;
@@ -1921,8 +2471,10 @@ function bbTopUpMuscle(week: any, muscle: string, need: number, ctx: BBTopUpCtx)
         const add = Math.min(need, exCap - (e.sets || 0), room);
         if (add <= 0) continue;
         bbAddSets(e, add);
-        need -= add; room -= add;
-        e.comment = `${String(e.comment || '').trim()} ↔ Минимум ${MUSCLE_LABEL_RU[g] || g}: +${add} ${add === 1 ? 'сет' : 'сетов'} до недельной нормы.`.trim();
+        need -= add;
+        room -= add;
+        e.comment =
+          `${String(e.comment || '').trim()} ↔ Минимум ${MUSCLE_LABEL_RU[g] || g}: +${add} ${add === 1 ? 'сет' : 'сетов'} до недельной нормы.`.trim();
       }
       if (need <= 0) break;
       // 2) Есть ли вообще куда добавлять: свободный сетовый бюджет под
@@ -1945,8 +2497,14 @@ function bbTopUpMuscle(week: any, muscle: string, need: number, ctx: BBTopUpCtx)
         if (room >= 2) {
           const sets = Math.min(Math.max(need, 2), 4, room);
           const coverage = !bbTagAllows(String(s.sessionTag || ''), g);
-          const added = bbNewExercise(cand, g, sets, ctx.options,
-            `${MUSCLE_LABEL_RU[g] || g} ниже недельного минимума (${bbWeeklySets(week, g) + sets}/${ctx.profile.targets[g] ?? '—'})`, coverage);
+          const added = bbNewExercise(
+            cand,
+            g,
+            sets,
+            ctx.options,
+            `${MUSCLE_LABEL_RU[g] || g} ниже недельного минимума (${bbWeeklySets(week, g) + sets}/${ctx.profile.targets[g] ?? '—'})`,
+            coverage,
+          );
           s.exercises.push(added);
           ctx.usedNames.add(cand.name);
           need -= sets;
@@ -1997,15 +2555,17 @@ function bbEnsureWeeklyChestBack(week: any, ctx: BBTopUpCtx): void {
 function bbWeekOverflowsMrv(week: any, plan: any, options: BBFinalizeOptions): boolean {
   const vol = aggregateBBVolume(week.sessions || []);
   for (const [m, x] of Object.entries(vol)) {
-    const cap = Number((plan as any).mrvByMuscle?.[m]) || weeklyCapFor({
-      muscle: m,
-      level: options.level,
-      trainingYears: options.trainingYears,
-      onCourse: options.onCourse,
-      courseIntensity: (options as any).courseIntensity,
-      doseAwareMrv: (options as any).doseAwareMrv,
-      volumeRegime: options.volumeRegime,
-    });
+    const cap =
+      Number((plan as any).mrvByMuscle?.[m]) ||
+      weeklyCapFor({
+        muscle: m,
+        level: options.level,
+        trainingYears: options.trainingYears,
+        onCourse: options.onCourse,
+        courseIntensity: (options as any).courseIntensity,
+        doseAwareMrv: (options as any).doseAwareMrv,
+        volumeRegime: options.volumeRegime,
+      });
     if (cap > 0 && ((x as any).effectiveSets || 0) > cap * BB_MRV_TOLERANCE + 1e-6) return true;
   }
   return false;
@@ -2026,8 +2586,11 @@ export function ensureBodybuildingMinimums(plan: any, options: BBFinalizeOptions
   let maxEx = 10;
   try {
     const lim = finalizeSessionLimits(options, plan);
-    maxSets = lim.maxWorkingSets; maxEx = lim.maxExercises;
-  } catch { /* фолбэк-лимиты */ }
+    maxSets = lim.maxWorkingSets;
+    maxEx = lim.maxExercises;
+  } catch {
+    /* фолбэк-лимиты */
+  }
   const totalWeeks = plan.weeks.length;
   for (const week of plan.weeks) {
     const w: any = week;
@@ -2045,19 +2608,38 @@ export function ensureBodybuildingMinimums(plan: any, options: BBFinalizeOptions
     if (totalWeeks >= 4 && w.week >= totalWeeks - 2) continue;
     // Целевая мышца не может быть донором сама себе: иначе glute-специализация
     // объявляла бицепс донором, и профильный минимум бицепса молча пропускался.
-    const donors = new Set([...tradeoffDonorsForWeek(options, w.week ?? 0)]
-      .filter(m => !(m in profile.targets) && m !== 'abs' && m !== 'forearms'));
+    const donors = new Set(
+      [...tradeoffDonorsForWeek(options, w.week ?? 0)].filter(
+        (m) => !(m in profile.targets) && m !== 'abs' && m !== 'forearms',
+      ),
+    );
     const usedNames = new Set<string>();
     for (const s of w.sessions || []) for (const e of bbWorking(s)) usedNames.add(String(e.name || ''));
-    const ctx: BBTopUpCtx = { week: w, options, profile, excluded: new Set([...excluded, ...donors]), donors, maxSets, maxEx, usedNames, protectTechnique: !!(options as any).late };
-    const targetDeficit = () => Object.entries(profile.targets).reduce((acc, [m, t]) =>
-      acc + (excluded.has(m) || donors.has(m) ? 0 : Math.max(0, t - bbWeeklySets(w, m))), 0);
+    const ctx: BBTopUpCtx = {
+      week: w,
+      options,
+      profile,
+      excluded: new Set([...excluded, ...donors]),
+      donors,
+      maxSets,
+      maxEx,
+      usedNames,
+      protectTechnique: !!(options as any).late,
+    };
+    const targetDeficit = () =>
+      Object.entries(profile.targets).reduce(
+        (acc, [m, t]) => acc + (excluded.has(m) || donors.has(m) ? 0 : Math.max(0, t - bbWeeklySets(w, m))),
+        0,
+      );
     const isLate = !!(options as any).late;
     const totalBefore = isLate ? bbTotalWorkingSets(w) : 0;
     const deficitBefore = isLate ? targetDeficit() : 0;
     const weekSnap = isLate ? JSON.stringify(w.sessions) : '';
     const guarded = (fn: () => void) => {
-      if (!(options as any).late) { fn(); return; }
+      if (!(options as any).late) {
+        fn();
+        return;
+      }
       const before = bbWeekOverflowsMrv(w, plan, options);
       const snapshot = JSON.stringify(w.sessions);
       fn();
@@ -2133,20 +2715,29 @@ export function ensureFemaleHamstringFloor(plan: any, options: BBFinalizeOptions
   if (!patternId.startsWith('female_') && options.sex !== 'female') return;
   if (!/lower|glute|wellness/i.test(patternId)) return;
   const profile = bbMinimumProfile(patternId, options.level || '', options.sex);
-  let maxSets = 24; let maxEx = 10;
+  let maxSets = 24;
+  let maxEx = 10;
   try {
     const lim = finalizeSessionLimits(options, plan);
-    maxSets = lim.maxWorkingSets; maxEx = lim.maxExercises;
-  } catch { /* фолбэк-лимиты */ }
+    maxSets = lim.maxWorkingSets;
+    maxEx = lim.maxExercises;
+  } catch {
+    /* фолбэк-лимиты */
+  }
   const excluded = new Set([...(options.excludedMuscles || []), ...(options.gradedMuscles || [])]);
   const hamTarget = Number((plan as any).volumeTargets?.hamstrings?.targetSets) || 0;
   if (hamTarget <= 0) return;
-  let best: any = null; let bestEff = -1;
+  let best: any = null;
+  let bestEff = -1;
   for (const w of plan.weeks) {
-    if (w.phase === 'deload' || w.deload || isDeloadLikeWeek(w) || w.taperApplied === true || w.taper === true) continue;
+    if (w.phase === 'deload' || w.deload || isDeloadLikeWeek(w) || w.taperApplied === true || w.taper === true)
+      continue;
     if (w.contestPhase === 'taper' || w.contestPhase === 'peak_week' || w.peakWeek === true) continue;
     const eff = aggregateBBVolume(w.sessions || []).hamstrings?.effectiveSets || 0;
-    if (eff > bestEff) { bestEff = eff; best = w; }
+    if (eff > bestEff) {
+      bestEff = eff;
+      best = w;
+    }
   }
   const minEff = hamTarget * 0.9 - 0.01;
   if (!best || bestEff >= minEff) return;
@@ -2156,10 +2747,14 @@ export function ensureFemaleHamstringFloor(plan: any, options: BBFinalizeOptions
   for (const s of best.sessions || []) for (const e of bbWorking(s)) bestNames.add(String(e.name || ''));
   // hamstrings в targets — только чтобы bbMakeRoom не выбрал саму цель донором.
   bbTopUpMuscle(best, 'hamstrings', need, {
-    week: best, options,
+    week: best,
+    options,
     profile: { ...profile, targets: { ...profile.targets, hamstrings: 1 } },
-    excluded: new Set([...excluded, ...bestDonors]), donors: bestDonors,
-    maxSets, maxEx, usedNames: bestNames,
+    excluded: new Set([...excluded, ...bestDonors]),
+    donors: bestDonors,
+    maxSets,
+    maxEx,
+    usedNames: bestNames,
   });
 }
 
@@ -2184,8 +2779,10 @@ function rebalanceSpecFrequency(plan: any, options: BBFinalizeOptions): void {
       if (w.phase === 'deload' || w.deload) continue;
       const sessions = (week.sessions || []).filter((s: any) => tagRe.test(s.sessionTag || ''));
       if (sessions.length < 3) continue;
-      const setsOf = (s: any) => s.exercises.filter((e: any) => e.muscle === muscle && !(e as any).warmupActivator)
-        .reduce((t: number, e: any) => t + (e.sets || 0), 0);
+      const setsOf = (s: any) =>
+        s.exercises
+          .filter((e: any) => e.muscle === muscle && !(e as any).warmupActivator)
+          .reduce((t: number, e: any) => t + (e.sets || 0), 0);
       const empties = sessions.filter((s: any) => setsOf(s) === 0);
       if (!empties.length) continue;
       const donors = sessions.filter((s: any) => setsOf(s) >= 5).sort((a: any, b: any) => setsOf(b) - setsOf(a));
@@ -2195,16 +2792,21 @@ function rebalanceSpecFrequency(plan: any, options: BBFinalizeOptions): void {
         // Перенос ЦЕЛОГО упражнения: cap-adjust уже ужимает донора к полу 2 сета
         // (sets>2 не найти — резать нечего). Lead-thrust не трогаем (главное движение
         // дня стабильно); кандидаты — изоляции мышцы с ≥2 сетами.
-        const movable = (donor.exercises as any[]).filter((e: any) => e.muscle === muscle
-          && !(e as any).warmupActivator && (e.sets || 0) >= 2
-          && !/мост|hip.?thrust|glute.?bridge/i.test(e.name || ''))
+        const movable = (donor.exercises as any[])
+          .filter(
+            (e: any) =>
+              e.muscle === muscle &&
+              !(e as any).warmupActivator &&
+              (e.sets || 0) >= 2 &&
+              !/мост|hip.?thrust|glute.?bridge/i.test(e.name || ''),
+          )
           .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
         const ex = movable[0];
         if (!ex) continue;
         const move = ex.sets || 0;
         donor.exercises = (donor.exercises as any[]).filter((x: any) => x !== ex);
         ex.character = 'памп';
-        ex.comment = `🔁 Частота: упражнение перенесено из тяж-дня в dedicated-сессию — частота ${muscle} 3×/нед (Schoenfeld 2016), недельный объём не изменён.`;
+        ex.comment = `🔁 Частота: упражнение перенесено из тяж-дня в dedicated-сессию — частота ${muscle} 3×/нед (Schoenfeld 2019, PMID 30558493), недельный объём не изменён.`;
         ex.rationale = 'Spec frequency rebalance: объём-нейтральное восстановление 3-й сессии';
         empty.exercises.push(ex);
       }
@@ -2215,7 +2817,7 @@ function rebalanceSpecFrequency(plan: any, options: BBFinalizeOptions): void {
 function allocateExperiencedLegSession(session: any, week: any, options: BBFinalizeOptions): void {
   if (options.preserveSource) return;
   const legDonors = tradeoffDonorsForWeek(options, (week as any)?.week ?? 0);
-  if (['quads', 'hamstrings', 'glutes', 'calves'].some(m => legDonors.has(m))) return;
+  if (['quads', 'hamstrings', 'glutes', 'calves'].some((m) => legDonors.has(m))) return;
   if (!/Legs|Lower|LowerPower|LowerHyp/.test(session.sessionTag || '')) return;
   // BUG-FIX (audit 2026-08): травмы и мобильность. Исключённые мышцы
   // (exclude=true) не возвращаются аллокацией; градированные (exclude=false)
@@ -2238,10 +2840,12 @@ function allocateExperiencedLegSession(session: any, week: any, options: BBFinal
   const heavyMuscle = heavyQuads ? 'quads' : 'hamstrings';
   const pumpMuscle = heavyQuads ? 'hamstrings' : 'quads';
   const alternateLegs = weekLegs.length >= 2;
-  const heavyTarget = level === 'enhanced' ? (years >= 6 ? 16 : 12) : level === 'advanced' ? 12 : level === 'intermediate' ? 10 : 8;
+  const heavyTarget =
+    level === 'enhanced' ? (years >= 6 ? 16 : 12) : level === 'advanced' ? 12 : level === 'intermediate' ? 10 : 8;
   if (!muscleBlocked(heavyMuscle)) ensureLegHeavyBlock(session, options, heavyMuscle, heavyTarget, heavyQuads);
   if (!muscleBlocked(pumpMuscle)) ensureLegPumpBlock(session, options, pumpMuscle, 4, alternateLegs);
-  if (!muscleBlocked('glutes')) ensureGlutesBlock(session, options, level === 'enhanced' ? (years >= 6 ? 12 : 10) : 8, heavyQuads);
+  if (!muscleBlocked('glutes'))
+    ensureGlutesBlock(session, options, level === 'enhanced' ? (years >= 6 ? 12 : 10) : 8, heavyQuads);
   // Повторная переработка памп-мышцы: поздние добавления (добивки) тоже становятся лёгкими
   if (!muscleBlocked(pumpMuscle)) ensureLegPumpBlock(session, options, pumpMuscle, 4, alternateLegs);
   // Икры — каждый Legs-день обеспечивает ensureSmallMuscleQuality (pump 3-4 сета)
@@ -2268,7 +2872,9 @@ function diversifyExperiencedChestSession(session: any, week: any, options: BBFi
   if (donors.has('chest') || donors.has('shoulders')) return;
   if (!/^(Push|Chest|ChestBack|Upper|UpperPower|UpperHyp|Torso)$/i.test(session.sessionTag || '')) return;
   // Задняя дельта не работает в Push-дне (rear delt — тяговая мышца, идёт со спиной).
-  const rearDelt = session.exercises.find((e: any) => e.muscle === 'shoulders' && /обратн|rear|задн.*дельт|задн.*пуч/i.test(e.name));
+  const rearDelt = session.exercises.find(
+    (e: any) => e.muscle === 'shoulders' && /обратн|rear|задн.*дельт|задн.*пуч/i.test(e.name),
+  );
   if (rearDelt) {
     const lateral = EXERCISE_CATALOG.find((x: any) => {
       if (trueMuscleOf(x) !== 'shoulders') return false;
@@ -2289,14 +2895,22 @@ function diversifyExperiencedChestSession(session: any, week: any, options: BBFi
   // Чередование тяж/памп для про-уровня (средняя дельта идёт с грудью в Push).
   if (heavyDay) {
     for (const e of chest) {
-      if (/жим|press|отжим/i.test(e.name)) { e.character = 'тяж'; e.rir = Math.min(e.rir ?? 2, 2); e.repsRange = [6, 10]; syncExHeaderToSets(e); }
+      if (/жим|press|отжим/i.test(e.name)) {
+        e.character = 'тяж';
+        e.rir = Math.min(e.rir ?? 2, 2);
+        e.repsRange = [6, 10];
+        syncExHeaderToSets(e);
+      }
     }
   } else {
     for (const e of chest) {
       e.character = 'памп';
       e.rir = 3;
       e.repsRange = [10, 15];
-      if (e.sets > 4) { e.sets = 4; e.workSets = e.workSets.slice(0, 4); }
+      if (e.sets > 4) {
+        e.sets = 4;
+        e.workSets = e.workSets.slice(0, 4);
+      }
       syncExHeaderToSets(e);
     }
   }
@@ -2342,8 +2956,16 @@ function diversifyExperiencedChestSession(session: any, week: any, options: BBFi
       const base = chest[0];
       const sample = base.workSets?.[0] || { reps: 15, rir: 3, weight: 0 };
       session.exercises.push({
-        muscle: 'chest', name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
+        muscle: 'chest',
+        name: candidate.name,
+        exerciseName: candidate.name,
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
         workSets: Array.from({ length: 3 }, () => ({ ...sample, reps: 15, rir: 3, restSeconds: 60 })),
         rationale: 'Опытный уровень: pump-day chest fly (растянутая позиция)',
       });
@@ -2351,30 +2973,49 @@ function diversifyExperiencedChestSession(session: any, week: any, options: BBFi
   }
   // Средняя дельта идёт с грудью (Push-связка): если mid-delt изоляции нет —
   // гарантируем lateral raise (3×12-18 памп) в пределах лимита сессии.
-  const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : 10;
+  const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 14 : 10;
   const workingCount = session.exercises.filter((e: any) => !(e as any).warmupActivator).length;
-  const hasMidDelt = session.exercises.some((e: any) => e.muscle === 'shoulders' && /мах|lateral|raise|отведен|разведен|жим/i.test(e.name || '') && !/наклон|задн|rear|обратн|лёжа|лёж|жим ногам|жим.*тренаж/i.test(e.name || ''));
+  const hasMidDelt = session.exercises.some(
+    (e: any) =>
+      e.muscle === 'shoulders' &&
+      /мах|lateral|raise|отведен|разведен|жим/i.test(e.name || '') &&
+      !/наклон|задн|rear|обратн|лёжа|лёж|жим ногам|жим.*тренаж/i.test(e.name || ''),
+  );
   if (!hasMidDelt && workingCount < maxEx) {
     const dayIdx = Number(session.day ?? 1);
     const preferMachine = dayIdx % 2 === 0;
-    const findLateral = (machineOnly: boolean | null): any => EXERCISE_CATALOG.find((x: any) => {
-      if (trueMuscleOf(x) !== 'shoulders') return false;
-      if (!/мах|lateral|raise|отведен|разведен/i.test(x.name || '')) return false;
-      if (/наклон|задн|rear|обратн/i.test(x.name || '')) return false;
-      if (session.exercises.some((e: any) => e.name === x.name)) return false;
-      if (options.excludedExercises?.includes(x.id) || options.excludedExercises?.includes(x.name)) return false;
-      if (machineOnly === true) return /тренаж|машин|кроссовер|crossover|cable|блок/i.test(x.name);
-      if (machineOnly === false) return /гантел|dumbbell/i.test(x.name);
-      return true;
-    });
+    const findLateral = (machineOnly: boolean | null): any =>
+      EXERCISE_CATALOG.find((x: any) => {
+        if (trueMuscleOf(x) !== 'shoulders') return false;
+        if (!/мах|lateral|raise|отведен|разведен/i.test(x.name || '')) return false;
+        if (/наклон|задн|rear|обратн/i.test(x.name || '')) return false;
+        if (session.exercises.some((e: any) => e.name === x.name)) return false;
+        if (options.excludedExercises?.includes(x.id) || options.excludedExercises?.includes(x.name)) return false;
+        if (machineOnly === true) return /тренаж|машин|кроссовер|crossover|cable|блок/i.test(x.name);
+        if (machineOnly === false) return /гантел|dumbbell/i.test(x.name);
+        return true;
+      });
     let lateral: any = findLateral(preferMachine);
     if (!lateral) lateral = findLateral(null);
     if (lateral) {
       const baseWeight = options.workMax?.shoulders || 50;
       session.exercises.push({
-        muscle: 'shoulders', name: lateral.name, exerciseName: lateral.name, role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 45, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(baseWeight * 0.25 * 10) / 10, restSeconds: 45 })),
+        muscle: 'shoulders',
+        name: lateral.name,
+        exerciseName: lateral.name,
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 45,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(baseWeight * 0.25 * 10) / 10,
+          restSeconds: 45,
+        })),
         rationale: 'Опытный уровень: mid delt с грудью (Push-связка, lateral raise)',
       });
     }
@@ -2388,7 +3029,7 @@ function diversifyExperiencedChestSession(session: any, week: any, options: BBFi
   const targetSets = years >= 6 ? 18 : 14;
   if (chestSets < targetSets) {
     const usedNames = new Set(chestNow.map((e: any) => e.name));
-    const maxEx = options.level === 'enhanced' && years >= 3 ? 18 : 10;
+    const maxEx = options.level === 'enhanced' && years >= 3 ? 14 : 10;
     let addedSets = 0;
     // 1) Добить сеты существующих жимов до 4-5.
     for (const e of chestNow) {
@@ -2396,13 +3037,17 @@ function diversifyExperiencedChestSession(session: any, week: any, options: BBFi
       const isPress = /жим|press|отжим|брус/.test(e.name);
       if (isPress && e.sets < 4) {
         const add = Math.min(4 - e.sets, targetSets - chestSets - addedSets);
-        e.sets += add; addedSets += add;
+        e.sets += add;
+        addedSets += add;
         const sample = e.workSets?.[e.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
         if (Array.isArray(e.workSets)) for (let k = 0; k < add; k++) e.workSets.push({ ...sample });
       }
     }
     // 2) Если всё ещё мало — добавить ещё одно грудное упражнение (разные углы).
-    while (addedSets < targetSets - chestSets && chestNow.length + session.exercises.filter((e:any)=>!(e as any).warmupActivator).length < maxEx) {
+    while (
+      addedSets < targetSets - chestSets &&
+      chestNow.length + session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
+    ) {
       const cand = EXERCISE_CATALOG.find((x: any) => {
         if (trueMuscleOf(x) !== 'chest') return false;
         if (usedNames.has(x.name)) return false;
@@ -2414,9 +3059,22 @@ function diversifyExperiencedChestSession(session: any, week: any, options: BBFi
       const wm = options.workMax?.chest || 100;
       const sets = Math.min(4, targetSets - chestSets - addedSets);
       session.exercises.push({
-        muscle: 'chest', name: cand.name, exerciseName: cand.name, role: 'accessory', character: heavyDay ? 'тяж' : 'памп',
-        sets, repsRange: heavyDay ? [8, 12] : [12, 15], rir: heavyDay ? 2 : 3, restSeconds: 90, warmupSets: [],
-        workSets: Array.from({ length: sets }, () => ({ reps: heavyDay ? 10 : 12, rir: heavyDay ? 2 : 3, weight: Math.round(wm * (heavyDay ? 0.7 : 0.5) * 10) / 10, restSeconds: 90 })),
+        muscle: 'chest',
+        name: cand.name,
+        exerciseName: cand.name,
+        role: 'accessory',
+        character: heavyDay ? 'тяж' : 'памп',
+        sets,
+        repsRange: heavyDay ? [8, 12] : [12, 15],
+        rir: heavyDay ? 2 : 3,
+        restSeconds: 90,
+        warmupSets: [],
+        workSets: Array.from({ length: sets }, () => ({
+          reps: heavyDay ? 10 : 12,
+          rir: heavyDay ? 2 : 3,
+          weight: Math.round(wm * (heavyDay ? 0.7 : 0.5) * 10) / 10,
+          restSeconds: 90,
+        })),
         rationale: 'Опытный уровень: chest volume top-up (Upper/Push co-main)',
       });
       usedNames.add(cand.name);
@@ -2430,7 +3088,9 @@ function ensureRearDeltInPull(session: any, week: any, options: BBFinalizeOption
   if (options.preserveSource || options.level !== 'enhanced' || (options.trainingYears ?? 0) < 3) return;
   if (tradeoffDonorsForWeek(options, (week as any)?.week ?? 0).has('shoulders')) return;
   if (!/^(Pull|Back|Upper|UpperPower|UpperHyp|Torso)$/i.test(session.sessionTag || '')) return;
-  const hasRear = session.exercises.some((e: any) => e.muscle === 'shoulders' && /обратн|rear|задн.*дельт|задн.*пуч|лиц.*тяга|face.?pull/i.test(e.name));
+  const hasRear = session.exercises.some(
+    (e: any) => e.muscle === 'shoulders' && /обратн|rear|задн.*дельт|задн.*пуч|лиц.*тяга|face.?pull/i.test(e.name),
+  );
   if (hasRear) return;
   const candidate = EXERCISE_CATALOG.find((x: any) => {
     if (trueMuscleOf(x) !== 'shoulders') return false;
@@ -2450,7 +3110,12 @@ function ensureRearDeltInPull(session: any, week: any, options: BBFinalizeOption
     sets: 3,
     repsRange: [12, 18],
     rir: 3,
-    workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(baseWeight * 0.35 * 10) / 10, restSeconds: 60 })),
+    workSets: Array.from({ length: 3 }, () => ({
+      reps: 15,
+      rir: 3,
+      weight: Math.round(baseWeight * 0.35 * 10) / 10,
+      restSeconds: 60,
+    })),
     restSeconds: 60,
     warmupSets: [],
     rationale: 'Опытный уровень: rear delt (Pull-работа)',
@@ -2473,7 +3138,10 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
   if (donors.has('biceps') && donors.has('triceps')) return;
   const tag = session.sessionTag || '';
   if (!/Upper|Pull|Push|Arms|Back/.test(tag) && tag !== '') return;
-  const arms = () => session.exercises.filter((e: any) => ['biceps', 'triceps'].includes(e.muscle) && !(e as any).warmupActivator && !donors.has(e.muscle));
+  const arms = () =>
+    session.exercises.filter(
+      (e: any) => ['biceps', 'triceps'].includes(e.muscle) && !(e as any).warmupActivator && !donors.has(e.muscle),
+    );
   const trimSets = (e: any, sets: number): void => {
     e.sets = sets;
     if (Array.isArray(e.workSets) && e.workSets.length > sets) e.workSets = e.workSets.slice(0, sets);
@@ -2485,7 +3153,8 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
       // M3 FIX: кандидат с именем, уже присутствующим в сессии, создавал дубль
       // (cycle-bb-m-arms-8: источник нёс incline-curl с композитной мышцей 'arms',
       // а head-coverage переименовывал в него молотки → два одинаковых имени).
-      if (session.exercises.some((e: any) => String(e.name || e.exerciseName || '') === String(x.name || ''))) return false;
+      if (session.exercises.some((e: any) => String(e.name || e.exerciseName || '') === String(x.name || '')))
+        return false;
       if (options.excludedExercises?.includes(x.id) || options.excludedExercises?.includes(x.name)) return false;
       if (isMobilityRestricted(x, options.mobilityRestrictions)) return false;
       if (options.equipment?.length) {
@@ -2498,7 +3167,13 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
   /** Баланс головок мышцы: mustHead ≥ 3 при total ≥ 5; altHead — замена дубля
    * паттерна (total ≥ 5) или разгружение перегруженной mustHead (≥4 сетов,
    * total ≥ 6) в пользу altHead (brachialis/lateral+medial). */
-  const balanceHeads = (muscle: 'biceps' | 'triceps', mustHead: string, altHead: string, altPattern: RegExp, altNote: string): void => {
+  const balanceHeads = (
+    muscle: 'biceps' | 'triceps',
+    mustHead: string,
+    altHead: string,
+    altPattern: RegExp,
+    altNote: string,
+  ): void => {
     const exs = arms().filter((e: any) => e.muscle === muscle);
     if (exs.length < 2) return;
     const total = exs.reduce((a: number, e: any) => a + (e.sets || 0), 0);
@@ -2506,7 +3181,9 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
     if (must) {
       // 1) Длинная головка получает ≥3 сетов за счёт остальных (не ниже 2).
       if (must.sets < 3 && total >= 5) {
-        const donors = exs.filter((e: any) => e !== must && (e.sets || 0) > 2 && !(Number((e as any).schemeAssignedSets) > 0)).sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
+        const donors = exs
+          .filter((e: any) => e !== must && (e.sets || 0) > 2 && !(Number((e as any).schemeAssignedSets) > 0))
+          .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
         for (const d of donors) {
           while (must.sets < 3 && d.sets > 2) {
             d.sets -= 1;
@@ -2543,13 +3220,19 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
     // уходит в altHead (новый слот, сумма сессии не меняется).
     if (total >= 5 && must && must.sets >= 5 && !(Number((must as any).schemeAssignedSets) > 0)) {
       const working = session.exercises.filter((e: any) => !(e as any).warmupActivator);
-      const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1 ? 14 : 10;
+      const maxEx =
+        options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+          ? 14
+          : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1
+            ? 12
+            : 10;
       if (working.length < maxEx) {
         const candidate = findCatalog(muscle, altPattern);
         if (candidate) {
           const take = Math.min(must.sets - 3, 2);
           must.sets -= take;
-          if (Array.isArray(must.workSets) && must.workSets.length > must.sets) must.workSets = must.workSets.slice(0, must.sets);
+          if (Array.isArray(must.workSets) && must.workSets.length > must.sets)
+            must.workSets = must.workSets.slice(0, must.sets);
           const sample = must.workSets?.[0] || { reps: 12, rir: 3, weight: 0, restSeconds: 60 };
           // Аудит Sep 2026 (качество цикла): раньше слот строился spread'ом
           // session.exercises[0] — новый слот наследовал ЧУЖОЙ executionProfile
@@ -2574,8 +3257,15 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
   };
   // Biceps: растянутая позиция (incline curl).
   const biceps = session.exercises.filter((e: any) => e.muscle === 'biceps' && !(e as any).warmupActivator);
-  if (!donors.has('biceps') && biceps.length > 0 && !biceps.some((e: any) => classifyArmExercise(e.name).pattern === 'biceps_lengthened')) {
-    const slot = biceps.find((e: any) => classifyArmExercise(e.name).pattern === 'biceps_shortened' || classifyArmExercise(e.name).pattern === 'other');
+  if (
+    !donors.has('biceps') &&
+    biceps.length > 0 &&
+    !biceps.some((e: any) => classifyArmExercise(e.name).pattern === 'biceps_lengthened')
+  ) {
+    const slot = biceps.find(
+      (e: any) =>
+        classifyArmExercise(e.name).pattern === 'biceps_shortened' || classifyArmExercise(e.name).pattern === 'other',
+    );
     if (slot) {
       const candidate = findCatalog('biceps', /наклон.*скам|incline/i);
       if (candidate) {
@@ -2585,11 +3275,27 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
       }
     }
   }
-  if (!donors.has('biceps')) balanceHeads('biceps', 'biceps_lengthened', 'biceps_hammer', /молот|hammer/i, 'Brachialis (hammer): распределение объёма по головкам');
+  if (!donors.has('biceps'))
+    balanceHeads(
+      'biceps',
+      'biceps_lengthened',
+      'biceps_hammer',
+      /молот|hammer/i,
+      'Brachialis (hammer): распределение объёма по головкам',
+    );
   // Triceps: overhead (длинная головка).
   const triceps = session.exercises.filter((e: any) => e.muscle === 'triceps' && !(e as any).warmupActivator);
-  if (!donors.has('triceps') && triceps.length > 0 && !triceps.some((e: any) => classifyArmExercise(e.name).pattern === 'triceps_overhead')) {
-    const slot = triceps.find((e: any) => classifyArmExercise(e.name).pattern === 'triceps_pushdown' || classifyArmExercise(e.name).pattern === 'triceps_compound' || classifyArmExercise(e.name).pattern === 'other');
+  if (
+    !donors.has('triceps') &&
+    triceps.length > 0 &&
+    !triceps.some((e: any) => classifyArmExercise(e.name).pattern === 'triceps_overhead')
+  ) {
+    const slot = triceps.find(
+      (e: any) =>
+        classifyArmExercise(e.name).pattern === 'triceps_pushdown' ||
+        classifyArmExercise(e.name).pattern === 'triceps_compound' ||
+        classifyArmExercise(e.name).pattern === 'other',
+    );
     if (slot) {
       const candidate = findCatalog('triceps', /француз|french|из.?за.*голов|overhead/i);
       if (candidate) {
@@ -2599,7 +3305,14 @@ function ensureArmHeadCoverage(session: any, week: any, options: BBFinalizeOptio
       }
     }
   }
-  if (!donors.has('triceps')) balanceHeads('triceps', 'triceps_overhead', 'triceps_pushdown', /разгибан.*блок|pushdown|канат.*рукоят|трицепс.*блок/i, 'Lateral/medial головки трицепса (pushdown): распределение объёма по головкам');
+  if (!donors.has('triceps'))
+    balanceHeads(
+      'triceps',
+      'triceps_overhead',
+      'triceps_pushdown',
+      /разгибан.*блок|pushdown|канат.*рукоят|трицепс.*блок/i,
+      'Lateral/medial головки трицепса (pushdown): распределение объёма по головкам',
+    );
 }
 
 /**
@@ -2618,7 +3331,9 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
   const excludedMuscles = new Set(options.excludedMuscles || []);
   const gradedMuscles = new Set(options.gradedMuscles || []);
   const muscleExcluded = (m: string) => excludedMuscles.has(m) || gradedMuscles.has(m) || donors.has(m);
-  const weekCountOf = (m: string) => week.sessions.filter((s: any) => s.exercises.some((e: any) => e.muscle === m && !(e as any).warmupActivator)).length;
+  const weekCountOf = (m: string) =>
+    week.sessions.filter((s: any) => s.exercises.some((e: any) => e.muscle === m && !(e as any).warmupActivator))
+      .length;
   const used = (c: any) => options.excludedExercises?.includes(c.id) || options.excludedExercises?.includes(c.name);
   const equipmentOk = (c: any) => {
     if (!options.equipment?.length) return true;
@@ -2628,50 +3343,104 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
     return eq.some((e: string) => options.equipment!.includes(e));
   };
   const working = session.exercises.filter((e: any) => !(e as any).warmupActivator);
-  const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1 ? 14 : 10;
+  const maxEx =
+    options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+      ? 14
+      : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1
+        ? 12
+        : 10;
   const isEnhanced = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3;
-  const addEx = (muscle: string, pattern: RegExp, sets: number, reps: [number, number], note: string, opts?: { optional?: boolean }): void => {
-    const candidate = EXERCISE_CATALOG.find((c: any) => trueMuscleOf(c) === muscle && !used(c) && equipmentOk(c) && pattern.test(c.name || '') && !/tibialis|tibia/i.test(c.name || '') && !working.some((e: any) => e.name === c.name) && !isMobilityRestricted(c, options.mobilityRestrictions));
+  const addEx = (
+    muscle: string,
+    pattern: RegExp,
+    sets: number,
+    reps: [number, number],
+    note: string,
+    opts?: { optional?: boolean },
+  ): void => {
+    const candidate = EXERCISE_CATALOG.find(
+      (c: any) =>
+        trueMuscleOf(c) === muscle &&
+        !used(c) &&
+        equipmentOk(c) &&
+        pattern.test(c.name || '') &&
+        !/tibialis|tibia/i.test(c.name || '') &&
+        !working.some((e: any) => e.name === c.name) &&
+        !isMobilityRestricted(c, options.mobilityRestrictions),
+    );
     if (!candidate) return;
     const baseWeight = options.workMax?.[muscle] || 40;
     if (opts?.optional) {
       // «При наличии сил»: вне капа сессии (не занимает слот 10/14/18,
       // не считается в 24/40/60) — добровольная добивка.
       session.exercises.push({
-        muscle, name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: 'памп',
-        sets, repsRange: reps, rir: 3, restSeconds: 45, warmupSets: [], optional: true,
+        muscle,
+        name: candidate.name,
+        exerciseName: candidate.name,
+        role: 'accessory',
+        character: 'памп',
+        sets,
+        repsRange: reps,
+        rir: 3,
+        restSeconds: 45,
+        warmupSets: [],
+        optional: true,
         comment: 'Опционально — при наличии сил и времени.',
-        workSets: Array.from({ length: sets }, () => ({ reps: reps[1], rir: 3, weight: Math.round(baseWeight * 0.3 * 10) / 10, restSeconds: 45 })),
+        workSets: Array.from({ length: sets }, () => ({
+          reps: reps[1],
+          rir: 3,
+          weight: Math.round(baseWeight * 0.3 * 10) / 10,
+          restSeconds: 45,
+        })),
         rationale: note,
       });
       return;
     }
     if (working.length < maxEx) {
       session.exercises.push({
-        muscle, name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: 'памп',
-        sets, repsRange: reps, rir: 3, restSeconds: 45, warmupSets: [],
-        workSets: Array.from({ length: sets }, () => ({ reps: reps[1], rir: 3, weight: Math.round(baseWeight * 0.3 * 10) / 10, restSeconds: 45 })),
+        muscle,
+        name: candidate.name,
+        exerciseName: candidate.name,
+        role: 'accessory',
+        character: 'памп',
+        sets,
+        repsRange: reps,
+        rir: 3,
+        restSeconds: 45,
+        warmupSets: [],
+        workSets: Array.from({ length: sets }, () => ({
+          reps: reps[1],
+          rir: 3,
+          weight: Math.round(baseWeight * 0.3 * 10) / 10,
+          restSeconds: 45,
+        })),
         rationale: note,
       });
     } else {
       // Сессия на лимите упражнений: заменяем accessory другой мышцы с дублем
       // (стимул той мышцы сохраняется), чтобы малая группа получила работу —
       // иначе fullbody-сплиты теряют calves/traps/abs (их нет в musclePlans).
-      const slot = working.find((e: any) =>
-        e.role === 'accessory' &&
-        !['calves', 'traps', 'forearms', 'abs'].includes(e.muscle) &&
-        !/(шраг|скручив|подъём.*носк|подъем.*носк|calf|запяст|wrist|зоттман)/i.test(e.name || '') &&
-        // Слот MGF/IGF1 — намеренная фича PED (частота цели + dayMap инъекций):
-        // перепрофилирование в чужую мышцу оставляло комментарий «🧬 MGF/IGF1 слот
-        // ... для biceps» на упражнении с меткой traps (замер upper_lower_4/12 нед,
-        // нед 9: «Шраги со штангой» + MGF-комментарий; тест слотов краснел).
-        !/MGF\/IGF1\s+слот/i.test(String(e.comment || '')) &&
-        working.filter((x: any) => x.muscle === e.muscle).length > 1,
+      const slot = working.find(
+        (e: any) =>
+          e.role === 'accessory' &&
+          !['calves', 'traps', 'forearms', 'abs'].includes(e.muscle) &&
+          !/(шраг|скручив|подъём.*носк|подъем.*носк|calf|запяст|wrist|зоттман)/i.test(e.name || '') &&
+          // Слот MGF/IGF1 — намеренная фича PED (частота цели + dayMap инъекций):
+          // перепрофилирование в чужую мышцу оставляло комментарий «🧬 MGF/IGF1 слот
+          // ... для biceps» на упражнении с меткой traps (замер upper_lower_4/12 нед,
+          // нед 9: «Шраги со штангой» + MGF-комментарий; тест слотов краснел).
+          !/MGF\/IGF1\s+слот/i.test(String(e.comment || '')) &&
+          working.filter((x: any) => x.muscle === e.muscle).length > 1,
       );
       if (slot) {
-        // Замена не должна повышать сеты сверх лимита сессии (24/40/60).
+        // Замена не должна повышать сеты сверх лимита сессии (24/40/34).
         const sessionSets = session.exercises.reduce((sum: number, x: any) => sum + (x.sets || 0), 0);
-        const maxSessionSets = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 60 : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1 ? 40 : 24;
+        const maxSessionSets =
+          options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+            ? 40
+            : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1
+              ? 34
+              : 24;
         const room = maxSessionSets - sessionSets;
         const slotSets = slot.sets || 0;
         // 26.09.2026 (аудит): прежний Math.max(2, room) при room≤0 и слоте <2 сетов
@@ -2688,7 +3457,12 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
         slot.repsRange = reps;
         slot.rir = 3;
         slot.restSeconds = 45;
-        slot.workSets = Array.from({ length: targetSets }, () => ({ reps: reps[1], rir: 3, weight: Math.round(baseWeight * 0.3 * 10) / 10, restSeconds: 45 }));
+        slot.workSets = Array.from({ length: targetSets }, () => ({
+          reps: reps[1],
+          rir: 3,
+          weight: Math.round(baseWeight * 0.3 * 10) / 10,
+          restSeconds: 45,
+        }));
         slot.rationale = note;
       }
     }
@@ -2700,23 +3474,40 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
     const calves = working.filter((e: any) => e.muscle === 'calves');
     const calvesSessions = weekCountOf('calves');
     // Стоя / жим ногами — растянутая икроножная (прямое колено).
-    const standing = calves.find((e: any) => /носк|calf|жим.*ног.*нос/i.test(e.name || '') && !/сидя|sitting|seated/i.test(e.name || ''));
+    const standing = calves.find(
+      (e: any) => /носк|calf|жим.*ног.*нос/i.test(e.name || '') && !/сидя|sitting|seated/i.test(e.name || ''),
+    );
     if (standing) {
       // Доводим стоячие до 5-6 сетов (stretch-позиция, задержка): 6 при единственной
       // calves-сессии в неделю (MEV enhanced 10 = 6 стоя + 4 сидя), 5 при двух.
       const targetSets = isEnhanced ? (calvesSessions <= 1 ? 6 : 5) : 4;
       if (standing.sets < targetSets) {
         const sample = standing.workSets?.[standing.workSets.length - 1] || { reps: 15, rir: 3, weight: 0 };
-        while (standing.sets < targetSets) { standing.workSets.push({ ...sample }); standing.sets += 1; }
+        while (standing.sets < targetSets) {
+          standing.workSets.push({ ...sample });
+          standing.sets += 1;
+        }
       }
     } else {
       // Стоя или в жиме ногами — оба закрывают растянутую позицию.
-      addEx('calves', /подъём.*носк|подъем.*носк|жим.*ног.*носк|жим.*платформ|calf.*raise|leg.*press.*calf/i, isEnhanced ? 4 : 4, [12, 20], 'Икры: стоя / в жиме ногами — растянутая икроножная (прямое колено, пауза 2 сек внизу)');
+      addEx(
+        'calves',
+        /подъём.*носк|подъем.*носк|жим.*ног.*носк|жим.*платформ|calf.*raise|leg.*press.*calf/i,
+        isEnhanced ? 4 : 4,
+        [12, 20],
+        'Икры: стоя / в жиме ногами — растянутая икроножная (прямое колено, пауза 2 сек внизу)',
+      );
     }
     // Сидячие (камбаловидная) — обязательно во второй слот КАЖДОГО дня ног.
     const seated = calves.find((e: any) => /сидя|sitting|seated/i.test(e.name || ''));
     if (!seated) {
-      addEx('calves', /подъём.*носк.*сидя|подъем.*носк.*сидя|сидя.*носк|seated.*calf|ослик|donkey/i, 3, [15, 25], 'Икры: сидя — камбаловидная (колено 90°, пауза 1 сек в растяжке, ослик)');
+      addEx(
+        'calves',
+        /подъём.*носк.*сидя|подъем.*носк.*сидя|сидя.*носк|seated.*calf|ослик|donkey/i,
+        3,
+        [15, 25],
+        'Икры: сидя — камбаловидная (колено 90°, пауза 1 сек в растяжке, ослик)',
+      );
     }
   }
   // Пресс: скручивания/подъёмы ног добираются до MEV (5 сетов) в Upper/FullBody.
@@ -2726,10 +3517,20 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
       const targetSets = isEnhanced ? 5 : 4;
       if (absEx.sets < targetSets) {
         const sample = absEx.workSets?.[absEx.workSets.length - 1] || { reps: 15, rir: 3, weight: 0 };
-        while (absEx.sets < targetSets) { absEx.workSets.push({ ...sample }); absEx.sets += 1; }
+        while (absEx.sets < targetSets) {
+          absEx.workSets.push({ ...sample });
+          absEx.sets += 1;
+        }
       }
     } else if (weekCountOf('abs') < 2) {
-      addEx('abs', /скручиван|crunch|подъём.*ног|подъем.*ног|велосипед/i, isEnhanced ? 5 : 4, [15, 25], 'Малые группы: пресс (скручивания) — при наличии сил', { optional: true });
+      addEx(
+        'abs',
+        /скручиван|crunch|подъём.*ног|подъем.*ног|велосипед/i,
+        isEnhanced ? 5 : 4,
+        [15, 25],
+        'Малые группы: пресс (скручивания) — при наличии сил',
+        { optional: true },
+      );
     }
   }
   // Предплечья — с тягами (Pull/Back/Upper/FullBody): хватовая работа.
@@ -2737,7 +3538,14 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
   if (/Pull|Back|Upper|Torso|FullBody/.test(tag) && !muscleExcluded('forearms')) {
     const hasForearms = working.some((e: any) => e.muscle === 'forearms');
     if (!hasForearms && weekCountOf('forearms') < 2) {
-      addEx('forearms', /запяст|wrist|зоттман/i, isEnhanced ? 4 : 3, [12, 20], 'Малые группы: предплечья с тягами (хват) — при наличии сил', { optional: true });
+      addEx(
+        'forearms',
+        /запяст|wrist|зоттман/i,
+        isEnhanced ? 4 : 3,
+        [12, 20],
+        'Малые группы: предплечья с тягами (хват) — при наличии сил',
+        { optional: true },
+      );
     }
   }
   // Трапеции: шраги в КАЖДЫЙ день спины по логике дня.
@@ -2748,11 +3556,20 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
       const targetSets = isEnhanced ? 6 : 5;
       if (shrug.sets < targetSets) {
         const sample = shrug.workSets?.[shrug.workSets.length - 1] || { reps: 12, rir: 3, weight: 0 };
-        while (shrug.sets < targetSets) { shrug.workSets.push({ ...sample }); shrug.sets += 1; }
+        while (shrug.sets < targetSets) {
+          shrug.workSets.push({ ...sample });
+          shrug.sets += 1;
+        }
       }
     } else {
       // Гарантируем шраги в каждом тяговом/верхнем дне (включая FullBody/ChestBack).
-      addEx('traps', /шраг|shrug/i, isEnhanced ? 6 : 5, [12, 18], 'Трапеции: шраги в день спины — растянутая трапеция, лопатки к ушам, пауза 1 сек вверху');
+      addEx(
+        'traps',
+        /шраг|shrug/i,
+        isEnhanced ? 6 : 5,
+        [12, 18],
+        'Трапеции: шраги в день спины — растянутая трапеция, лопатки к ушам, пауза 1 сек вверху',
+      );
     }
   }
   // Ягодицы: hip thrust/отведение в Legs/FullBody — natural-сплиты теряют их
@@ -2760,13 +3577,23 @@ function ensureSmallMuscleQuality(session: any, week: any, options: BBFinalizeOp
   if (/Legs|Lower|LowerPower|LowerHyp|FullBody/.test(tag) && !muscleExcluded('glutes')) {
     const gl = working.filter((e: any) => e.muscle === 'glutes');
     if (!gl.length && weekCountOf('glutes') < 2) {
-      addEx('glutes', /мост|hip.?thrust|отведен.*бедр|abduction|kick.?back/i, isEnhanced ? 5 : 4, [12, 18], 'Ягодицы: hip thrust/отведение (покрытие группы)');
+      addEx(
+        'glutes',
+        /мост|hip.?thrust|отведен.*бедр|abduction|kick.?back/i,
+        isEnhanced ? 5 : 4,
+        [12, 18],
+        'Ягодицы: hip thrust/отведение (покрытие группы)',
+      );
     }
   }
 }
 
 function isPPLPattern(options: any, plan: any): boolean {
-  const raw = String((plan && (plan as any).pattern && (plan as any).pattern.id) || (options && ((options as any).patternId || (options as any).pattern?.id)) || '').toLowerCase();
+  const raw = String(
+    (plan && (plan as any).pattern && (plan as any).pattern.id) ||
+      (options && ((options as any).patternId || (options as any).pattern?.id)) ||
+      '',
+  ).toLowerCase();
   return raw.includes('ppl');
 }
 
@@ -2787,13 +3614,17 @@ export function pplWeeklyFloorFor(
   counts: { pullCnt: number; pushCnt: number; legsCnt: number },
   level?: string,
 ): number | null {
-  const perSession = level === 'beginner'
-    ? { traps: 3, biceps: 4, triceps: 4, calves: 5, shoulders: 3, delt_rear: 3, delt_mid: 2 }[muscle]
-    : { traps: 5, biceps: 8, triceps: 8, calves: 9, shoulders: 6, delt_rear: 5, delt_mid: 3 }[muscle];
+  const perSession =
+    level === 'beginner'
+      ? { traps: 3, biceps: 4, triceps: 4, calves: 5, shoulders: 3, delt_rear: 3, delt_mid: 2 }[muscle]
+      : { traps: 5, biceps: 8, triceps: 8, calves: 9, shoulders: 6, delt_rear: 5, delt_mid: 3 }[muscle];
   if (perSession == null) return null;
-  const per = muscle === 'triceps' || muscle === 'delt_mid' ? counts.pushCnt
-    : muscle === 'calves' ? counts.legsCnt
-    : counts.pullCnt;
+  const per =
+    muscle === 'triceps' || muscle === 'delt_mid'
+      ? counts.pushCnt
+      : muscle === 'calves'
+        ? counts.legsCnt
+        : counts.pullCnt;
   return perSession * Math.max(1, per);
 }
 
@@ -2820,8 +3651,14 @@ function findCatalogCandidate(muscle: string, pattern: RegExp, options: BBFinali
 function pplPushAllowed(options: BBFinalizeOptions, ...names: string[]): boolean {
   for (const name of names) {
     const cat = resolveExerciseCatalogEntry(name);
-    if (!options.equipment?.length && !options.avoidAxialLoad && !options.mobilityRestrictions?.length && !options.excludedExercises?.length) {
-      if (cat && !isPoolAllowed(options.level, cat as any) && String(options.level || '').toLowerCase() === 'beginner') return false;
+    if (
+      !options.equipment?.length &&
+      !options.avoidAxialLoad &&
+      !options.mobilityRestrictions?.length &&
+      !options.excludedExercises?.length
+    ) {
+      if (cat && !isPoolAllowed(options.level, cat as any) && String(options.level || '').toLowerCase() === 'beginner')
+        return false;
       continue;
     }
     if (!cat) return false;
@@ -2837,8 +3674,8 @@ function ensurePPLTraps(session: any, week: any, options: BBFinalizeOptions) {
   if (excluded.has('traps')) return;
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   if (donors.has('traps')) return;
-  // PPL-gated by applyPPLRules; ensure helpers are PPL-only -> maxEx 14 (18 for enhanced 3+)
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  // PPL-gated by applyPPLRules; ensure helpers are PPL-only -> maxEx 14 (12 for enhanced 1–2 лет)
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   const working = session.exercises.filter((e: any) => !e.warmupActivator);
   if (working.length >= maxEx) return;
   let shrug = working.find((e: any) => e.muscle === 'traps' && /шраг|shrug/i.test(e.name || ''));
@@ -2846,12 +3683,13 @@ function ensurePPLTraps(session: any, week: any, options: BBFinalizeOptions) {
   if (shrug) {
     const need = targetSets - shrug.sets;
     if (need > 0) {
-      const sample = shrug.workSets && shrug.workSets[shrug.workSets.length - 1] || { reps: 12, rir: 3, weight: 0 };
+      const sample = (shrug.workSets && shrug.workSets[shrug.workSets.length - 1]) || { reps: 12, rir: 3, weight: 0 };
       for (let i = 0; i < need; i++) shrug.workSets.push({ ...sample });
       shrug.sets = targetSets;
     } else if (shrug.sets > targetSets) {
       shrug.sets = targetSets;
-      if (Array.isArray(shrug.workSets) && shrug.workSets.length > targetSets) shrug.workSets = shrug.workSets.slice(0, targetSets);
+      if (Array.isArray(shrug.workSets) && shrug.workSets.length > targetSets)
+        shrug.workSets = shrug.workSets.slice(0, targetSets);
     }
     shrug.rir = 2;
     shrug.repsRange = [10, 15];
@@ -2868,9 +3706,22 @@ function ensurePPLTraps(session: any, week: any, options: BBFinalizeOptions) {
     }
     const w = (options.workMax && options.workMax.traps) || 60;
     session.exercises.push({
-      muscle: 'traps', name: candName, exerciseName: candName, role: 'accessory', character: 'памп',
-      sets: targetSets, repsRange: [10, 15], rir: 2, restSeconds: 75, warmupSets: [],
-      workSets: Array.from({ length: targetSets }, () => ({ reps: 12, rir: 2, weight: Math.round(w * 0.5 * 10) / 10, restSeconds: 75 })),
+      muscle: 'traps',
+      name: candName,
+      exerciseName: candName,
+      role: 'accessory',
+      character: 'памп',
+      sets: targetSets,
+      repsRange: [10, 15],
+      rir: 2,
+      restSeconds: 75,
+      warmupSets: [],
+      workSets: Array.from({ length: targetSets }, () => ({
+        reps: 12,
+        rir: 2,
+        weight: Math.round(w * 0.5 * 10) / 10,
+        restSeconds: 75,
+      })),
       rationale: 'PPL: трапеции в день спины 5 сетов',
     });
   }
@@ -2882,12 +3733,19 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
   if (excluded.has('shoulders')) return;
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   if (donors.has('shoulders')) return;
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   const countWorking = () => session.exercises.filter((e: any) => !(e as any).warmupActivator).length;
   const freeUp = () => {
     if (countWorking() < maxEx) return;
     const cand = session.exercises
-      .filter((e: any) => !(e as any).warmupActivator && e.muscle !== 'shoulders' && e.muscle !== 'delt_rear' && e.muscle !== 'delt_mid' && (e.sets || 0) > 1)
+      .filter(
+        (e: any) =>
+          !(e as any).warmupActivator &&
+          e.muscle !== 'shoulders' &&
+          e.muscle !== 'delt_rear' &&
+          e.muscle !== 'delt_mid' &&
+          (e.sets || 0) > 1,
+      )
       .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
     if (cand) session.exercises = session.exercises.filter((x: any) => x !== cand);
   };
@@ -2902,16 +3760,21 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
     try {
       const cat = resolveExerciseCatalogEntry(nm);
       if (!cat) return false;
-      const eq = Array.isArray((cat as any).equipment) ? (cat as any).equipment : [String((cat as any).equipment || '')];
-      if (eq.length && !eq.includes('bodyweight') && !eq.some((x: string) => options.equipment!.includes(x))) return false;
-    } catch { return false; }
+      const eq = Array.isArray((cat as any).equipment)
+        ? (cat as any).equipment
+        : [String((cat as any).equipment || '')];
+      if (eq.length && !eq.includes('bodyweight') && !eq.some((x: string) => options.equipment!.includes(x)))
+        return false;
+    } catch {
+      return false;
+    }
     return true;
   };
   // ППЛ-контракт задней дельты: РОВНО пара «тяж (тяга к лицу) + махи» 5-8 сетов.
   // Раньше ensure не узнавал машинную разводку («Разводка сидя в наклоне» —
   // muscle delt_rear, но имя без «задн») и надстраивал третье движение; затем
   // реализм-кап раскидывал тройку по 2 сета и ВИДИМАЯ тесту пара падала до 4.
-  const heavyRe = /лиц|face.?pull/i;           // поиск тяжёлого (любой порядок: «тяга … к лицу»)
+  const heavyRe = /лиц|face.?pull/i; // поиск тяжёлого (любой порядок: «тяга … к лицу»)
   const heavyVisibleRe = /лиц.*тяга|face.?pull/i; // инвариант: имя «тяга к лицу»
   const visibleRe = /задн|rear|обратн.*разведен|reverse.*fly|face.?pull|махи.*наклон/i;
   const flyRe = /мах.*наклон|мах.*задн|задн.*мах|обратн.*разведен|reverse.*fly|развед.*наклон|разводк/i;
@@ -2919,8 +3782,8 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
   // delt_rear по МЫШЦЕ — заднедельтовое по определению (даже если имя без «задн»:
   // «Тяга верхнего блока к лицу», «Разводка сидя в наклоне») — иначе ensure не
   // узнавал его и надстраивал третье движение, а реализм-кап резал пару ниже 5.
-  const isRear = (e: any) => e.muscle === 'delt_rear'
-    || ((e.muscle === 'shoulders' || e.muscle === 'delt_mid') && broadRe.test(e.name || ''));
+  const isRear = (e: any) =>
+    e.muscle === 'delt_rear' || ((e.muscle === 'shoulders' || e.muscle === 'delt_mid') && broadRe.test(e.name || ''));
   const rear = session.exercises.filter((e: any) => !(e as any).warmupActivator && isRear(e));
   // 1. Тяж — тяга к лицу (добавляем при отсутствии; имя нормализуем к канону).
   let heavy = rear.find((e: any) => heavyRe.test(e.name || ''));
@@ -2928,9 +3791,22 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
     freeUp();
     if (countWorking() < maxEx && pplPushAllowed(options, HEAVY)) {
       session.exercises.push({
-        muscle: 'shoulders', name: HEAVY, exerciseName: HEAVY, role: 'accessory', character: 'тяж',
-        sets: 3, repsRange: [8, 12], rir: 2, restSeconds: 90, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 10, rir: 2, weight: Math.round(w * 0.35 * 10) / 10, restSeconds: 90 })),
+        muscle: 'shoulders',
+        name: HEAVY,
+        exerciseName: HEAVY,
+        role: 'accessory',
+        character: 'тяж',
+        sets: 3,
+        repsRange: [8, 12],
+        rir: 2,
+        restSeconds: 90,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 10,
+          rir: 2,
+          weight: Math.round(w * 0.35 * 10) / 10,
+          restSeconds: 90,
+        })),
         rationale: 'PPL Pull: задняя дельта тяжёлое (тяга к лицу) 3×8-12',
       });
     }
@@ -2939,26 +3815,42 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
     // «Тяга верхнего блока к лицу» → канон «Тяга к лицу (face pull)»: тот же
     // паттерн, но инвариант/тест читают буквенную форму «лицо→тяга».
     // Смена имени только при совместимом снаряде канона (иначе валидатор).
-    heavy.name = HEAVY; heavy.exerciseName = HEAVY;
+    heavy.name = HEAVY;
+    heavy.exerciseName = HEAVY;
     heavy.rationale = 'PPL Pull: задние дельты — канон «тяга к лицу»';
   }
   // 2. Памп-махи — каноническое имя для теста/инварианта (машинную разводку
   // переименовываем, если снаряд канона разрешён; иначе оставляем как есть).
-  let fly = rear.find((e: any) => e !== heavy && /мах.*наклон|мах.*задн/i.test(e.name || ''))
-    || rear.find((e: any) => e !== heavy && visibleRe.test(e.name || ''))
-    || rear.find((e: any) => e !== heavy && flyRe.test(e.name || ''))
-    || rear.find((e: any) => e !== heavy); // последний фолбэк: любой заднедельтовый
+  let fly =
+    rear.find((e: any) => e !== heavy && /мах.*наклон|мах.*задн/i.test(e.name || '')) ||
+    rear.find((e: any) => e !== heavy && visibleRe.test(e.name || '')) ||
+    rear.find((e: any) => e !== heavy && flyRe.test(e.name || '')) ||
+    rear.find((e: any) => e !== heavy); // последний фолбэк: любой заднедельтовый
   if (fly && !/махи.*наклоне/i.test(fly.name || '') && nameEquipOk(FLY)) {
-    fly.name = FLY; fly.exerciseName = FLY;
+    fly.name = FLY;
+    fly.exerciseName = FLY;
     fly.rationale = 'PPL Pull: задние дельты — канон пары «тяга к лицу + махи в наклоне»';
   }
   if (!fly) {
     freeUp();
     if (countWorking() < maxEx && pplPushAllowed(options, FLY)) {
       session.exercises.push({
-        muscle: 'shoulders', name: FLY, exerciseName: FLY, role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(w * 0.25 * 10) / 10, restSeconds: 60 })),
+        muscle: 'shoulders',
+        name: FLY,
+        exerciseName: FLY,
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(w * 0.25 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: 'PPL Pull: задняя дельта махи в наклоне 3×12-18',
       });
     }
@@ -2978,8 +3870,11 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
     if (!e) return;
     const t = Math.max(2, Math.min(5, targetSets));
     if ((e.sets || 0) < t) {
-      const sample = e.workSets && e.workSets[e.workSets.length - 1] || { reps: 12, rir: 2, weight: 0 };
-      while ((e.sets || 0) < t) { e.workSets.push({ ...sample }); e.sets = (e.sets || 0) + 1; }
+      const sample = (e.workSets && e.workSets[e.workSets.length - 1]) || { reps: 12, rir: 2, weight: 0 };
+      while ((e.sets || 0) < t) {
+        e.workSets.push({ ...sample });
+        e.sets = (e.sets || 0) + 1;
+      }
     } else if ((e.sets || 0) > t) {
       e.sets = t;
       if (Array.isArray(e.workSets) && e.workSets.length > t) e.workSets = e.workSets.slice(0, t);
@@ -2987,8 +3882,10 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
   };
   const heavyF = session.exercises.find((e: any) => !(e as any).warmupActivator && heavyRe.test(e.name || ''));
   const flyF = session.exercises.find((e: any) => !(e as any).warmupActivator && e !== heavyF && isRear(e));
-  if (heavyF && flyF) { norm(heavyF, 3); norm(flyF, 3); }
-  else {
+  if (heavyF && flyF) {
+    norm(heavyF, 3);
+    norm(flyF, 3);
+  } else {
     // Одиночный заднедельтовый (оборудование не дало пару) — объём не режем.
     const solo = heavyF || flyF;
     if (solo && (solo.sets || 0) < 4) norm(solo, 4);
@@ -2998,23 +3895,28 @@ function ensurePPLRearDelts(session: any, week: any, options: BBFinalizeOptions)
   let total = pair.reduce((a: number, e: any) => a + (e.sets || 0), 0);
   let guard = 0;
   while (pair.length >= 2 && total < 5 && guard++ < 8) {
-    const target = [...pair].sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0)).find((e: any) => (e.sets || 0) < 5);
+    const target = [...pair]
+      .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))
+      .find((e: any) => (e.sets || 0) < 5);
     if (!target) break;
     const sample = target.workSets?.[target.workSets.length - 1] || { reps: 12, rir: 2, weight: 0 };
-    target.workSets.push({ ...sample }); target.sets += 1; total += 1;
+    target.workSets.push({ ...sample });
+    target.sets += 1;
+    total += 1;
   }
   while (pair.length >= 2 && total > 8 && guard++ < 16) {
     const target = [...pair].sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
     if (!target || (target.sets || 0) <= 2) break;
-    target.sets -= 1; target.workSets.pop(); total -= 1;
+    target.sets -= 1;
+    target.workSets.pop();
+    total -= 1;
   }
 }
 // Единое имя из каталога: хардкод «Сгибание рук на блоке (бицепс)» не совпадал
 // с каталогом (`cable_curl` = «Сгибания на бицепс в блоке») и проходил
 // equipment-тест только пока late-пасс не добирал второй бицепс.
 const PPL_CABLE_CURL_NAME = String(
-  (EXERCISE_CATALOG as any[]).find((c: any) => c.id === 'cable_curl')?.name
-  || 'Сгибания на бицепс в блоке',
+  (EXERCISE_CATALOG as any[]).find((c: any) => c.id === 'cable_curl')?.name || 'Сгибания на бицепс в блоке',
 );
 function ensurePPLBiceps(session: any, week: any, options: BBFinalizeOptions) {
   if (options.preserveSource) return;
@@ -3022,7 +3924,7 @@ function ensurePPLBiceps(session: any, week: any, options: BBFinalizeOptions) {
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   if (donors.has('biceps')) return;
   if ((options.excludedMuscles || []).includes('biceps')) return;
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length >= maxEx) return;
   const working = session.exercises.filter((e: any) => !e.warmupActivator && e.muscle === 'biceps');
   const w = (options.workMax && options.workMax.biceps) || 40;
@@ -3034,17 +3936,43 @@ function ensurePPLBiceps(session: any, week: any, options: BBFinalizeOptions) {
     if (!pplPushAllowed(options, PPL_CABLE_CURL_NAME, 'Подъём штанги на бицепс стоя')) return;
     if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx) {
       session.exercises.push({
-        muscle: 'biceps', name: PPL_CABLE_CURL_NAME, exerciseName: PPL_CABLE_CURL_NAME, role: 'accessory', character: 'памп',
-        sets: targetPerEx, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: targetPerEx }, () => ({ reps: 15, rir: 3, weight: Math.round(w * 0.35 * 10) / 10, restSeconds: 60 })),
+        muscle: 'biceps',
+        name: PPL_CABLE_CURL_NAME,
+        exerciseName: PPL_CABLE_CURL_NAME,
+        role: 'accessory',
+        character: 'памп',
+        sets: targetPerEx,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: targetPerEx }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(w * 0.35 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: `PPL Pull: бицепс памп ${targetPerEx}×12-18`,
       });
     }
     if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx) {
       session.exercises.push({
-        muscle: 'biceps', name: 'Подъём штанги на бицепс стоя', exerciseName: 'Подъём штанги на бицепс стоя', role: 'accessory', character: 'тяж',
-        sets: targetPerEx, repsRange: [8, 12], rir: 2, restSeconds: 90, warmupSets: [],
-        workSets: Array.from({ length: targetPerEx }, () => ({ reps: 10, rir: 2, weight: Math.round(w * 0.5 * 10) / 10, restSeconds: 90 })),
+        muscle: 'biceps',
+        name: 'Подъём штанги на бицепс стоя',
+        exerciseName: 'Подъём штанги на бицепс стоя',
+        role: 'accessory',
+        character: 'тяж',
+        sets: targetPerEx,
+        repsRange: [8, 12],
+        rir: 2,
+        restSeconds: 90,
+        warmupSets: [],
+        workSets: Array.from({ length: targetPerEx }, () => ({
+          reps: 10,
+          rir: 2,
+          weight: Math.round(w * 0.5 * 10) / 10,
+          restSeconds: 90,
+        })),
         rationale: `PPL Pull: бицепс база ${targetPerEx}×8-12`,
       });
     }
@@ -3054,18 +3982,38 @@ function ensurePPLBiceps(session: any, week: any, options: BBFinalizeOptions) {
     const existing = working[0];
     if (existing.sets < targetPerEx) {
       const need = targetPerEx - existing.sets;
-      const sample = existing.workSets && existing.workSets[existing.workSets.length - 1] || { reps: 12, rir: 2, weight: 0 };
+      const sample = (existing.workSets && existing.workSets[existing.workSets.length - 1]) || {
+        reps: 12,
+        rir: 2,
+        weight: 0,
+      };
       for (let i = 0; i < need; i++) existing.workSets.push({ ...sample });
       existing.sets = targetPerEx;
     }
     const pumpExists = working.some((e: any) => /блок|cable/i.test(e.name));
     const fbName = pumpExists ? 'Подъём штанги на бицепс стоя' : PPL_CABLE_CURL_NAME;
     if (!pplPushAllowed(options, fbName)) return;
-    if (!session.exercises.some((e: any) => e.name===fbName) && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx) {
+    if (
+      !session.exercises.some((e: any) => e.name === fbName) &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
+    ) {
       session.exercises.push({
-        muscle: 'biceps', name: fbName, exerciseName: fbName, role: 'accessory', character: pumpExists ? 'тяж' : 'памп',
-        sets: targetPerEx, repsRange: pumpExists ? [8, 12] : [12, 18], rir: pumpExists ? 2 : 3, restSeconds: pumpExists ? 90 : 60, warmupSets: [],
-        workSets: Array.from({ length: targetPerEx }, () => ({ reps: pumpExists ? 10 : 15, rir: pumpExists ? 2 : 3, weight: Math.round(w * (pumpExists ? 0.5 : 0.35) * 10) / 10, restSeconds: pumpExists ? 90 : 60 })),
+        muscle: 'biceps',
+        name: fbName,
+        exerciseName: fbName,
+        role: 'accessory',
+        character: pumpExists ? 'тяж' : 'памп',
+        sets: targetPerEx,
+        repsRange: pumpExists ? [8, 12] : [12, 18],
+        rir: pumpExists ? 2 : 3,
+        restSeconds: pumpExists ? 90 : 60,
+        warmupSets: [],
+        workSets: Array.from({ length: targetPerEx }, () => ({
+          reps: pumpExists ? 10 : 15,
+          rir: pumpExists ? 2 : 3,
+          weight: Math.round(w * (pumpExists ? 0.5 : 0.35) * 10) / 10,
+          restSeconds: pumpExists ? 90 : 60,
+        })),
         rationale: pumpExists ? 'PPL Pull: бицепс база добавлен' : 'PPL Pull: бицепс памп добавлен',
       });
     }
@@ -3075,13 +4023,17 @@ function ensurePPLBiceps(session: any, week: any, options: BBFinalizeOptions) {
   if (total < targetTotal) {
     const need = targetTotal - total;
     const target = working[0];
-    const sample = target.workSets && target.workSets[target.workSets.length - 1] || { reps: 12, rir: 2, weight: 0 };
+    const sample = (target.workSets && target.workSets[target.workSets.length - 1]) || { reps: 12, rir: 2, weight: 0 };
     for (let i = 0; i < need; i++) target.workSets.push({ ...sample });
     target.sets += need;
   } else if (total > targetTotal) {
     let over = total - targetTotal;
     for (const ex of working.sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))) {
-      while (over > 0 && ex.sets > (isBeg ? 2 : 3)) { ex.sets--; ex.workSets.pop(); over--; }
+      while (over > 0 && ex.sets > (isBeg ? 2 : 3)) {
+        ex.sets--;
+        ex.workSets.pop();
+        over--;
+      }
       if (over <= 0) break;
     }
   }
@@ -3092,7 +4044,7 @@ function ensurePPLTriceps(session: any, week: any, options: BBFinalizeOptions) {
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   if (donors.has('triceps')) return;
   if ((options.excludedMuscles || []).includes('triceps')) return;
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length >= maxEx) return;
   const working = session.exercises.filter((e: any) => !e.warmupActivator && e.muscle === 'triceps');
   const w = (options.workMax && options.workMax.triceps) || 50;
@@ -3105,53 +4057,119 @@ function ensurePPLTriceps(session: any, week: any, options: BBFinalizeOptions) {
     if (!pplPushAllowed(options, 'Французский жим лёжа (EZ-гриф)', 'Разгибания трицепса канатной рукояткой')) return;
     if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx) {
       session.exercises.push({
-        muscle: 'triceps', name: 'Французский жим лёжа (EZ-гриф)', exerciseName: 'Французский жим лёжа (EZ-гриф)', role: 'accessory', character: 'тяж',
-        sets: targetPerEx, repsRange: [8, 12], rir: 2, restSeconds: 90, warmupSets: [],
-        workSets: Array.from({ length: targetPerEx }, () => ({ reps: 10, rir: 2, weight: Math.round(w * 0.5 * 10) / 10, restSeconds: 90 })),
+        muscle: 'triceps',
+        name: 'Французский жим лёжа (EZ-гриф)',
+        exerciseName: 'Французский жим лёжа (EZ-гриф)',
+        role: 'accessory',
+        character: 'тяж',
+        sets: targetPerEx,
+        repsRange: [8, 12],
+        rir: 2,
+        restSeconds: 90,
+        warmupSets: [],
+        workSets: Array.from({ length: targetPerEx }, () => ({
+          reps: 10,
+          rir: 2,
+          weight: Math.round(w * 0.5 * 10) / 10,
+          restSeconds: 90,
+        })),
         rationale: `PPL Push: трицепс overhead ${targetPerEx}×8-12`,
       });
     }
     if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx) {
       session.exercises.push({
-        muscle: 'triceps', name: 'Разгибания трицепса канатной рукояткой', exerciseName: 'Разгибания трицепса канатной рукояткой', role: 'accessory', character: 'памп',
-        sets: targetPerEx, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: targetPerEx }, () => ({ reps: 15, rir: 3, weight: Math.round(w * 0.35 * 10) / 10, restSeconds: 60 })),
+        muscle: 'triceps',
+        name: 'Разгибания трицепса канатной рукояткой',
+        exerciseName: 'Разгибания трицепса канатной рукояткой',
+        role: 'accessory',
+        character: 'памп',
+        sets: targetPerEx,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: targetPerEx }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(w * 0.35 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: `PPL Push: трицепс памп ${targetPerEx}×12-18`,
       });
     }
     return;
   }
   const hasOverhead = working.some((e: any) => /из.?за.*голов|overhead|француз|french/i.test(e.name || ''));
-  if (!hasOverhead && working.length < 3 && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-    && pplPushAllowed(options, 'Французский жим лёжа (EZ-гриф)')) {
+  if (
+    !hasOverhead &&
+    working.length < 3 &&
+    session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+    pplPushAllowed(options, 'Французский жим лёжа (EZ-гриф)')
+  ) {
     session.exercises.push({
-      muscle: 'triceps', name: 'Французский жим лёжа (EZ-гриф)', exerciseName: 'Французский жим лёжа (EZ-гриф)', role: 'accessory', character: 'тяж',
-      sets: targetPerEx, repsRange: [8, 12], rir: 2, restSeconds: 90, warmupSets: [],
-      workSets: Array.from({ length: targetPerEx }, () => ({ reps: 10, rir: 2, weight: Math.round(w * 0.5 * 10) / 10, restSeconds: 90 })),
+      muscle: 'triceps',
+      name: 'Французский жим лёжа (EZ-гриф)',
+      exerciseName: 'Французский жим лёжа (EZ-гриф)',
+      role: 'accessory',
+      character: 'тяж',
+      sets: targetPerEx,
+      repsRange: [8, 12],
+      rir: 2,
+      restSeconds: 90,
+      warmupSets: [],
+      workSets: Array.from({ length: targetPerEx }, () => ({
+        reps: 10,
+        rir: 2,
+        weight: Math.round(w * 0.5 * 10) / 10,
+        restSeconds: 90,
+      })),
       rationale: 'PPL Push: overhead добавлен',
     });
   }
   const hasPump = working.some((e: any) => /блок|pushdown|канат/i.test(e.name || ''));
-  if (!hasPump && working.length < 3 && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-    && pplPushAllowed(options, 'Разгибания трицепса канатной рукояткой')) {
+  if (
+    !hasPump &&
+    working.length < 3 &&
+    session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+    pplPushAllowed(options, 'Разгибания трицепса канатной рукояткой')
+  ) {
     session.exercises.push({
-      muscle: 'triceps', name: 'Разгибания трицепса канатной рукояткой', exerciseName: 'Разгибания трицепса канатной рукояткой', role: 'accessory', character: 'памп',
-      sets: targetPerEx, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-      workSets: Array.from({ length: targetPerEx }, () => ({ reps: 15, rir: 3, weight: Math.round(w * 0.35 * 10) / 10, restSeconds: 60 })),
+      muscle: 'triceps',
+      name: 'Разгибания трицепса канатной рукояткой',
+      exerciseName: 'Разгибания трицепса канатной рукояткой',
+      role: 'accessory',
+      character: 'памп',
+      sets: targetPerEx,
+      repsRange: [12, 18],
+      rir: 3,
+      restSeconds: 60,
+      warmupSets: [],
+      workSets: Array.from({ length: targetPerEx }, () => ({
+        reps: 15,
+        rir: 3,
+        weight: Math.round(w * 0.35 * 10) / 10,
+        restSeconds: 60,
+      })),
       rationale: 'PPL Push: памп добавлен',
     });
   }
-  let total = session.exercises.filter((e: any) => e.muscle === 'triceps' && !e.warmupActivator).reduce((s: any, x: any) => s + (x.sets || 0), 0);
+  let total = session.exercises
+    .filter((e: any) => e.muscle === 'triceps' && !e.warmupActivator)
+    .reduce((s: any, x: any) => s + (x.sets || 0), 0);
   if (total < minTotal) {
     const need = minTotal - total;
     const target = working[0];
-    const sample = target.workSets && target.workSets[target.workSets.length - 1] || { reps: 12, rir: 2, weight: 0 };
+    const sample = (target.workSets && target.workSets[target.workSets.length - 1]) || { reps: 12, rir: 2, weight: 0 };
     for (let i = 0; i < need; i++) target.workSets.push({ ...sample });
     target.sets += need;
   } else if (total > maxTotal) {
     let over = total - maxTotal;
     for (const ex of working.sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))) {
-      while (over > 0 && ex.sets > (isBeg ? 2 : 3)) { ex.sets--; ex.workSets.pop(); over--; }
+      while (over > 0 && ex.sets > (isBeg ? 2 : 3)) {
+        ex.sets--;
+        ex.workSets.pop();
+        over--;
+      }
       if (over <= 0) break;
     }
   }
@@ -3163,7 +4181,7 @@ function ensurePPLCalves(session: any, week: any, options: BBFinalizeOptions) {
   if (excluded.has('calves')) return;
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   if (donors.has('calves')) return;
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   const countWorking = () => session.exercises.filter((e: any) => !(e as any).warmupActivator).length;
   // ОСВОБОДИТЬ МЕСТО (ТЗ): если сессия на лимите упражнений — ранний выход
   // раньше оставлял Legs без сидячей икры. Удаляем наименьшее не-икорное
@@ -3176,11 +4194,17 @@ function ensurePPLCalves(session: any, week: any, options: BBFinalizeOptions) {
       .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
     if (cand) session.exercises = session.exercises.filter((x: any) => x !== cand);
   };
-  const isStanding = (e: any) => /подъём.*носк.*стоя|подъем.*носк.*стоя|standing.*calf|жим.*ног.*носк|leg.?press.*calf|ослик|осёл/i.test(e.name || '');
-  const isSeated = (e: any) => /подъём.*носк.*сидя|подъем.*носк.*сидя|носков.*сидя|носки.*сидя|seated.*calf|сидя/i.test(e.name || '');
+  const isStanding = (e: any) =>
+    /подъём.*носк.*стоя|подъем.*носк.*стоя|standing.*calf|жим.*ног.*носк|leg.?press.*calf|ослик|осёл/i.test(
+      e.name || '',
+    );
+  const isSeated = (e: any) =>
+    /подъём.*носк.*сидя|подъем.*носк.*сидя|носков.*сидя|носки.*сидя|seated.*calf|сидя/i.test(e.name || '');
   // Лишние «икроножные» (тибиалис и прочие не-стоя/сидя) — убрать:
   // ППЛ-контракт «стоя 5 + сидя 4, ровно 2 упражнения» (bb-ppl-invariant).
-  for (const extra of session.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === 'calves' && !isStanding(e) && !isSeated(e))) {
+  for (const extra of session.exercises.filter(
+    (e: any) => !(e as any).warmupActivator && e.muscle === 'calves' && !isStanding(e) && !isSeated(e),
+  )) {
     session.exercises = session.exercises.filter((x: any) => x !== extra);
   }
   const working = session.exercises.filter((e: any) => !e.warmupActivator && e.muscle === 'calves');
@@ -3192,16 +4216,34 @@ function ensurePPLCalves(session: any, week: any, options: BBFinalizeOptions) {
     freeUp();
     if (countWorking() < maxEx) {
       // Каталог первым (имя «Подъёмы на носки стоя»), хардкод — фолбэк.
-      const cat = findCatalogCandidate('calves', /носк.*стоя|calf.*raise|standing/i, options, new Set(working.map((e: any) => e.name)));
+      const cat = findCatalogCandidate(
+        'calves',
+        /носк.*стоя|calf.*raise|standing/i,
+        options,
+        new Set(working.map((e: any) => e.name)),
+      );
       // Аудит 2026-11: хардкод-фолбэк («Подъём на носки стоя») ставился даже когда
       // каталог отфильтрован оборудованием/mobility → machine-упражнение в
       // dumbbell-плане и ошибка equipment_restriction_violation. Нет кандидата — не добавляем.
       if (cat) {
         const nm = cat.name;
         session.exercises.push({
-          muscle: 'calves', name: nm, exerciseName: nm, role: 'accessory', character: 'памп',
-          sets: 5, repsRange: [12, 20], rir: 3, restSeconds: 60, warmupSets: [],
-          workSets: Array.from({ length: 5 }, () => ({ reps: 15, rir: 3, weight: Math.round(w * 0.35 * 10) / 10, restSeconds: 60 })),
+          muscle: 'calves',
+          name: nm,
+          exerciseName: nm,
+          role: 'accessory',
+          character: 'памп',
+          sets: 5,
+          repsRange: [12, 20],
+          rir: 3,
+          restSeconds: 60,
+          warmupSets: [],
+          workSets: Array.from({ length: 5 }, () => ({
+            reps: 15,
+            rir: 3,
+            weight: Math.round(w * 0.35 * 10) / 10,
+            restSeconds: 60,
+          })),
           rationale: 'PPL Legs: икры стоя/жим ногами 5×12-20',
         });
       }
@@ -3220,15 +4262,33 @@ function ensurePPLCalves(session: any, week: any, options: BBFinalizeOptions) {
       // по имени помнить про «носки», а не «носок» (на опечатке уже терялся
       // поиск в других проходах). Хардкод-фолбэк резолвится в каталоге точным
       // именем «Подъём на носки сидя».
-      const cat = findCatalogCandidate('calves', /носк.*сидя|носков.*сидя|seated.*calf|сидя/i, options, new Set(working.map((e: any) => e.name)));
+      const cat = findCatalogCandidate(
+        'calves',
+        /носк.*сидя|носков.*сидя|seated.*calf|сидя/i,
+        options,
+        new Set(working.map((e: any) => e.name)),
+      );
       // Аудит 2026-11: см. standing-ветку — без каталожного кандидата хардкод
       // (machine) нарушал инвентарь. Пропускаем.
       if (cat) {
         const nm = cat.name;
         session.exercises.push({
-          muscle: 'calves', name: nm, exerciseName: nm, role: 'accessory', character: 'памп',
-          sets: 4, repsRange: [15, 25], rir: 3, restSeconds: 45, warmupSets: [],
-          workSets: Array.from({ length: 4 }, () => ({ reps: 20, rir: 3, weight: Math.round(w * 0.3 * 10) / 10, restSeconds: 45 })),
+          muscle: 'calves',
+          name: nm,
+          exerciseName: nm,
+          role: 'accessory',
+          character: 'памп',
+          sets: 4,
+          repsRange: [15, 25],
+          rir: 3,
+          restSeconds: 45,
+          warmupSets: [],
+          workSets: Array.from({ length: 4 }, () => ({
+            reps: 20,
+            rir: 3,
+            weight: Math.round(w * 0.3 * 10) / 10,
+            restSeconds: 45,
+          })),
           rationale: 'PPL Legs: икры сидя 4×15-25',
         });
       }
@@ -3246,7 +4306,7 @@ function ensurePPLChest(session: any, week: any, options: BBFinalizeOptions) {
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   if (donors.has('chest')) return;
   if ((options.excludedMuscles || []).includes('chest')) return;
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   const countWorking = () => session.exercises.filter((e: any) => !(e as any).warmupActivator).length;
   // ОСВОБОДИТЬ МЕСТО (ТЗ): наклон/горизонт Push обязательны — при заполненной
   // сессии ранний return оставлял день без горизонтального жима. Удаляем
@@ -3268,37 +4328,85 @@ function ensurePPLChest(session: any, week: any, options: BBFinalizeOptions) {
       const w = (options.workMax && options.workMax.chest) || 80;
       // hardcoded fallback ensures spec even if catalog filtered
       session.exercises.unshift({
-        muscle: 'chest', name: 'Жим штанги на наклонной (30°)', exerciseName: 'Жим штанги на наклонной (30°)', role: 'primary', character: 'тяж',
-        sets: 4, repsRange: [8, 12], rir: 2, restSeconds: 120, warmupSets: [],
-        workSets: Array.from({ length: 4 }, () => ({ reps: 10, rir: 2, weight: Math.round(w * 0.65 * 10) / 10, restSeconds: 120 })),
+        muscle: 'chest',
+        name: 'Жим штанги на наклонной (30°)',
+        exerciseName: 'Жим штанги на наклонной (30°)',
+        role: 'primary',
+        character: 'тяж',
+        sets: 4,
+        repsRange: [8, 12],
+        rir: 2,
+        restSeconds: 120,
+        warmupSets: [],
+        workSets: Array.from({ length: 4 }, () => ({
+          reps: 10,
+          rir: 2,
+          weight: Math.round(w * 0.65 * 10) / 10,
+          restSeconds: 120,
+        })),
         rationale: 'PPL Push: наклонный жим 30° обязателен',
       });
     }
   }
-  const hasHorizontal = session.exercises.filter((e: any) => e.muscle === 'chest' && !e.warmupActivator).some((e: any) => /жим.*(лёжа|лежа|гориз)|bench.*press/i.test(e.name || '') && !/наклон|incline/i.test(e.name || ''));
+  const hasHorizontal = session.exercises
+    .filter((e: any) => e.muscle === 'chest' && !e.warmupActivator)
+    .some(
+      (e: any) => /жим.*(лёжа|лежа|гориз)|bench.*press/i.test(e.name || '') && !/наклон|incline/i.test(e.name || ''),
+    );
   if (!hasHorizontal) {
     if (!pplPushAllowed(options, 'Жим штанги лёжа')) return;
     freeUp();
     if (countWorking() < maxEx) {
       const w = (options.workMax && options.workMax.chest) || 80;
       session.exercises.push({
-        muscle: 'chest', name: 'Жим штанги лёжа', exerciseName: 'Жим штанги лёжа', role: 'primary', character: 'тяж',
-        sets: 4, repsRange: [6, 10], rir: 2, restSeconds: 150, warmupSets: [],
-        workSets: Array.from({ length: 4 }, () => ({ reps: 8, rir: 2, weight: Math.round(w * 0.7 * 10) / 10, restSeconds: 150 })),
+        muscle: 'chest',
+        name: 'Жим штанги лёжа',
+        exerciseName: 'Жим штанги лёжа',
+        role: 'primary',
+        character: 'тяж',
+        sets: 4,
+        repsRange: [6, 10],
+        rir: 2,
+        restSeconds: 150,
+        warmupSets: [],
+        workSets: Array.from({ length: 4 }, () => ({
+          reps: 8,
+          rir: 2,
+          weight: Math.round(w * 0.7 * 10) / 10,
+          restSeconds: 150,
+        })),
         rationale: 'PPL Push: горизонтальный жим обязателен',
       });
     }
   }
-  const flyCount = session.exercises.filter((e: any) => e.muscle === 'chest' && !e.warmupActivator && /развод|fly|crossover|кроссов|сведен|пек.?дек|бабоч/i.test(e.name || '')).length;
+  const flyCount = session.exercises.filter(
+    (e: any) =>
+      e.muscle === 'chest' &&
+      !e.warmupActivator &&
+      /развод|fly|crossover|кроссов|сведен|пек.?дек|бабоч/i.test(e.name || ''),
+  ).length;
   if (flyCount < 1) {
     if (!pplPushAllowed(options, 'Сведение в кроссовере (сверху)')) return;
     freeUp();
     if (countWorking() < maxEx) {
       const w = (options.workMax && options.workMax.chest) || 80;
       session.exercises.push({
-        muscle: 'chest', name: 'Сведение в кроссовере (сверху)', exerciseName: 'Сведение в кроссовере (сверху)', role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(w * 0.4 * 10) / 10, restSeconds: 60 })),
+        muscle: 'chest',
+        name: 'Сведение в кроссовере (сверху)',
+        exerciseName: 'Сведение в кроссовере (сверху)',
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(w * 0.4 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: 'PPL Push: разводка/кроссовер обязателен 1-2',
       });
     }
@@ -3310,14 +4418,17 @@ function ensurePPLBack(session: any, week: any, options: BBFinalizeOptions) {
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   if (donors.has('back')) return;
   if ((options.excludedMuscles || []).includes('back')) return;
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   // Переименование рабочих пулловеров — ДО maxEx-gate (объём не меняет,
   // только паттерн; иначе переполненная сессия пропускает rename и тест
   // wide/parallel падает при полном дне).
-  const workingPullovers = session.exercises.filter((e: any) => !e.warmupActivator && e.muscle === 'back' && /пулловер|pullover|прям.*рук/i.test(e.name || ''));
+  const workingPullovers = session.exercises.filter(
+    (e: any) => !e.warmupActivator && e.muscle === 'back' && /пулловер|pullover|прям.*рук/i.test(e.name || ''),
+  );
   if (workingPullovers.length > 0 && pplPushAllowed(options, 'Тяга верхнего блока широким хватом')) {
     for (const ex of workingPullovers) {
-      ex.name = 'Тяга верхнего блока широким хватом'; ex.exerciseName = 'Тяга верхнего блока широким хватом';
+      ex.name = 'Тяга верхнего блока широким хватом';
+      ex.exerciseName = 'Тяга верхнего блока широким хватом';
       ex.rationale = 'PPL Pull: пулловер только разминка, заменён на тягу';
     }
   }
@@ -3327,25 +4438,58 @@ function ensurePPLBack(session: any, week: any, options: BBFinalizeOptions) {
     if (!pplPushAllowed(options, 'Пуловер на блоке с верёвкой')) return;
     const w = (options.workMax && options.workMax.back) || 60;
     session.exercises.unshift({
-      muscle: 'back', name: 'Пуловер на блоке с верёвкой', exerciseName: 'Пуловер на блоке с верёвкой', role: 'accessory', character: 'памп',
-      sets: 3, repsRange: [10, 15], rir: 4, restSeconds: 45, warmupActivator: true, warmupSets: [],
-      workSets: Array.from({ length: 3 }, () => ({ reps: 12, rir: 4, weight: Math.round(w * 0.25 * 10) / 10, restSeconds: 45 })),
+      muscle: 'back',
+      name: 'Пуловер на блоке с верёвкой',
+      exerciseName: 'Пуловер на блоке с верёвкой',
+      role: 'accessory',
+      character: 'памп',
+      sets: 3,
+      repsRange: [10, 15],
+      rir: 4,
+      restSeconds: 45,
+      warmupActivator: true,
+      warmupSets: [],
+      workSets: Array.from({ length: 3 }, () => ({
+        reps: 12,
+        rir: 4,
+        weight: Math.round(w * 0.25 * 10) / 10,
+        restSeconds: 45,
+      })),
       rationale: 'PPL Pull: разминка канат-пулловер в кроссовере',
     });
   }
-  const hasWideOrParallel = session.exercises.filter((e: any) => e.muscle === 'back' && !e.warmupActivator).some((e: any) => /широк|wide|параллел|parallel|v.?bar/i.test(e.name || ''));
+  const hasWideOrParallel = session.exercises
+    .filter((e: any) => e.muscle === 'back' && !e.warmupActivator)
+    .some((e: any) => /широк|wide|параллел|parallel|v.?bar/i.test(e.name || ''));
   if (!hasWideOrParallel) {
     const target = session.exercises.find((e: any) => e.muscle === 'back' && !e.warmupActivator);
     if (target && pplPushAllowed(options, 'Тяга верхнего блока широким хватом')) {
-      target.name = 'Тяга верхнего блока широким хватом'; target.exerciseName = 'Тяга верхнего блока широким хватом'; target.rationale = 'PPL Pull: широкий/параллельный хват обязателен';
-    } else if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Тяга верхнего блока широким хватом')) {
+      target.name = 'Тяга верхнего блока широким хватом';
+      target.exerciseName = 'Тяга верхнего блока широким хватом';
+      target.rationale = 'PPL Pull: широкий/параллельный хват обязателен';
+    } else if (
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Тяга верхнего блока широким хватом')
+    ) {
       // hardcoded fallback ensures spec even if catalog filtered / no back exercise at all
       const w = (options.workMax && options.workMax.back) || 60;
       session.exercises.push({
-        muscle: 'back', name: 'Тяга верхнего блока широким хватом', exerciseName: 'Тяга верхнего блока широким хватом', role: 'primary', character: 'тяж',
-        sets: 4, repsRange: [8, 12], rir: 2, restSeconds: 120, warmupSets: [],
-        workSets: Array.from({ length: 4 }, () => ({ reps: 10, rir: 2, weight: Math.round(w * 0.6 * 10) / 10, restSeconds: 120 })),
+        muscle: 'back',
+        name: 'Тяга верхнего блока широким хватом',
+        exerciseName: 'Тяга верхнего блока широким хватом',
+        role: 'primary',
+        character: 'тяж',
+        sets: 4,
+        repsRange: [8, 12],
+        rir: 2,
+        restSeconds: 120,
+        warmupSets: [],
+        workSets: Array.from({ length: 4 }, () => ({
+          reps: 10,
+          rir: 2,
+          weight: Math.round(w * 0.6 * 10) / 10,
+          restSeconds: 120,
+        })),
         rationale: 'PPL Pull: широкий/параллельный хват обязателен (fallback)',
       });
     }
@@ -3356,91 +4500,231 @@ function ensurePPLLegs(session: any, week: any, options: BBFinalizeOptions, heav
   if (!/Legs|Lower/i.test(session.sessionTag || '')) return;
   const donors = tradeoffDonorsForWeek(options, (week && week.week) || 0);
   const excluded = new Set(options.excludedMuscles || []);
-  const maxEx = (options as any).level === 'enhanced' && ((options as any).trainingYears ?? 0) >= 3 ? 18 : 14;
+  const maxEx = (options as any).level === 'enhanced' ? (((options as any).trainingYears ?? 0) >= 3 ? 14 : 12) : 14;
   if (session.exercises.filter((e: any) => !(e as any).warmupActivator).length >= maxEx) return;
   const hasRomanian = session.exercises.some((e: any) => /румын|rdl/i.test(e.name || ''));
-  const hasDead = session.exercises.some((e: any) => /мёртв|мертв/i.test(e.name || '') && !/румын|rdl/i.test(e.name || ''));
+  const hasDead = session.exercises.some(
+    (e: any) => /мёртв|мертв/i.test(e.name || '') && !/румын|rdl/i.test(e.name || ''),
+  );
   if (hasRomanian && hasDead) {
-    const deadEx = session.exercises.find((e: any) => /мёртв|мертв|deadlift/i.test(e.name || '') && !/румын|rdl/i.test(e.name || ''));
+    const deadEx = session.exercises.find(
+      (e: any) => /мёртв|мертв|deadlift/i.test(e.name || '') && !/румын|rdl/i.test(e.name || ''),
+    );
     // Аудит 2026-11: переименование в тренажёрное движение без проверки инвентаря
     // давало machine-упражнение в плане с гантелями.
-    if (deadEx && pplPushAllowed(options, 'Сгибания ног в тренажёре лёжа')) { deadEx.name = 'Сгибания ног в тренажёре лёжа'; deadEx.exerciseName = 'Сгибания ног в тренажёре лёжа'; deadEx.muscle = 'hamstrings'; }
+    if (deadEx && pplPushAllowed(options, 'Сгибания ног в тренажёре лёжа')) {
+      deadEx.name = 'Сгибания ног в тренажёре лёжа';
+      deadEx.exerciseName = 'Сгибания ног в тренажёре лёжа';
+      deadEx.muscle = 'hamstrings';
+    }
   }
   if (heavyQuads) {
     const wHam = (options.workMax && options.workMax.hamstrings) || 60;
-    if (!session.exercises.some((e: any) => e.muscle==='hamstrings' && /румын|rdl/i.test(e.name||'')) && !excluded.has('hamstrings') && !donors.has('hamstrings') && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Румынская тяга')) {
+    if (
+      !session.exercises.some((e: any) => e.muscle === 'hamstrings' && /румын|rdl/i.test(e.name || '')) &&
+      !excluded.has('hamstrings') &&
+      !donors.has('hamstrings') &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Румынская тяга')
+    ) {
       session.exercises.push({
-        muscle: 'hamstrings', name: 'Румынская тяга', exerciseName: 'Румынская тяга', role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 75, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(wHam * 0.35 * 10) / 10, restSeconds: 75 })),
+        muscle: 'hamstrings',
+        name: 'Румынская тяга',
+        exerciseName: 'Румынская тяга',
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 75,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(wHam * 0.35 * 10) / 10,
+          restSeconds: 75,
+        })),
         rationale: 'PPL Legs (квадр-день): румынская тяга лёгкая 3×12-18',
       });
     }
-    if (!session.exercises.some((e: any) => e.muscle==='hamstrings' && /сгибан.*ног|leg.?curl/i.test(e.name||'')) && !excluded.has('hamstrings') && !donors.has('hamstrings') && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Сгибания ног в тренажёре лёжа')) {
+    if (
+      !session.exercises.some((e: any) => e.muscle === 'hamstrings' && /сгибан.*ног|leg.?curl/i.test(e.name || '')) &&
+      !excluded.has('hamstrings') &&
+      !donors.has('hamstrings') &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Сгибания ног в тренажёре лёжа')
+    ) {
       session.exercises.push({
-        muscle: 'hamstrings', name: 'Сгибания ног в тренажёре лёжа', exerciseName: 'Сгибания ног в тренажёре лёжа', role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(wHam * 0.35 * 10) / 10, restSeconds: 60 })),
+        muscle: 'hamstrings',
+        name: 'Сгибания ног в тренажёре лёжа',
+        exerciseName: 'Сгибания ног в тренажёре лёжа',
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(wHam * 0.35 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: 'PPL Legs (квадр-день): сгибания ног обязательны 3×12-18',
       });
     }
-    if (session.exercises.filter((e: any) => e.muscle === 'hamstrings' && !e.warmupActivator).length < 3 && !excluded.has('hamstrings') && !donors.has('hamstrings') && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Гиперэкстензия (45°)')) {
+    if (
+      session.exercises.filter((e: any) => e.muscle === 'hamstrings' && !e.warmupActivator).length < 3 &&
+      !excluded.has('hamstrings') &&
+      !donors.has('hamstrings') &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Гиперэкстензия (45°)')
+    ) {
       session.exercises.push({
-        muscle: 'hamstrings', name: 'Гиперэкстензия (45°)', exerciseName: 'Гиперэкстензия (45°)', role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 18], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(wHam * 0.3 * 10) / 10, restSeconds: 60 })),
+        muscle: 'hamstrings',
+        name: 'Гиперэкстензия (45°)',
+        exerciseName: 'Гиперэкстензия (45°)',
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 18],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(wHam * 0.3 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: 'PPL Legs (квадр-день): третье сведение/гиперэкстензия',
       });
     }
     for (const ex of session.exercises.filter((e: any) => e.muscle === 'hamstrings' && !e.warmupActivator)) {
-      ex.character = 'памп'; ex.rir = 3; if (ex.repsRange && ex.repsRange[0] < 10) ex.repsRange = [12, 18];
+      ex.character = 'памп';
+      ex.rir = 3;
+      if (ex.repsRange && ex.repsRange[0] < 10) ex.repsRange = [12, 18];
       syncExHeaderToSets(ex);
     }
   } else {
     const wQuad = (options.workMax && options.workMax.quads) || 80;
-    if (!session.exercises.some((e: any) => e.muscle==='quads' && /жим.*ног|leg.?press/i.test(e.name||'')) && !excluded.has('quads') && !donors.has('quads') && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Жим ногами (45°)')) {
+    if (
+      !session.exercises.some((e: any) => e.muscle === 'quads' && /жим.*ног|leg.?press/i.test(e.name || '')) &&
+      !excluded.has('quads') &&
+      !donors.has('quads') &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Жим ногами (45°)')
+    ) {
       session.exercises.push({
-        muscle: 'quads', name: 'Жим ногами (45°)', exerciseName: 'Жим ногами (45°)', role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 20], rir: 3, restSeconds: 75, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(wQuad * 0.4 * 10) / 10, restSeconds: 75 })),
+        muscle: 'quads',
+        name: 'Жим ногами (45°)',
+        exerciseName: 'Жим ногами (45°)',
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 20],
+        rir: 3,
+        restSeconds: 75,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(wQuad * 0.4 * 10) / 10,
+          restSeconds: 75,
+        })),
         rationale: 'PPL Legs (хам-день): квадры жим ногами лёгкий памп',
       });
     }
-    if (!session.exercises.some((e: any) => e.muscle==='quads' && /разгибан.*ног|leg.?extension/i.test(e.name||'')) && !excluded.has('quads') && !donors.has('quads') && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Разгибания ног в тренажёре')) {
+    if (
+      !session.exercises.some((e: any) => e.muscle === 'quads' && /разгибан.*ног|leg.?extension/i.test(e.name || '')) &&
+      !excluded.has('quads') &&
+      !donors.has('quads') &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Разгибания ног в тренажёре')
+    ) {
       session.exercises.push({
-        muscle: 'quads', name: 'Разгибания ног в тренажёре', exerciseName: 'Разгибания ног в тренажёре', role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 20], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 18, rir: 3, weight: Math.round(wQuad * 0.35 * 10) / 10, restSeconds: 60 })),
+        muscle: 'quads',
+        name: 'Разгибания ног в тренажёре',
+        exerciseName: 'Разгибания ног в тренажёре',
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 20],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 18,
+          rir: 3,
+          weight: Math.round(wQuad * 0.35 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: 'PPL Legs (хам-день): квадры разгибания лёгкие',
       });
     }
-    if (session.exercises.filter((e: any) => e.muscle === 'quads' && !e.warmupActivator).length < 3 && !excluded.has('quads') && !donors.has('quads') && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Выпады с гантелями')) {
+    if (
+      session.exercises.filter((e: any) => e.muscle === 'quads' && !e.warmupActivator).length < 3 &&
+      !excluded.has('quads') &&
+      !donors.has('quads') &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Выпады с гантелями')
+    ) {
       session.exercises.push({
-        muscle: 'quads', name: 'Выпады с гантелями', exerciseName: 'Выпады с гантелями', role: 'accessory', character: 'памп',
-        sets: 3, repsRange: [12, 20], rir: 3, restSeconds: 60, warmupSets: [],
-        workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: 3, weight: Math.round(wQuad * 0.35 * 10) / 10, restSeconds: 60 })),
+        muscle: 'quads',
+        name: 'Выпады с гантелями',
+        exerciseName: 'Выпады с гантелями',
+        role: 'accessory',
+        character: 'памп',
+        sets: 3,
+        repsRange: [12, 20],
+        rir: 3,
+        restSeconds: 60,
+        warmupSets: [],
+        workSets: Array.from({ length: 3 }, () => ({
+          reps: 15,
+          rir: 3,
+          weight: Math.round(wQuad * 0.35 * 10) / 10,
+          restSeconds: 60,
+        })),
         rationale: 'PPL Legs (хам-день): квадры третье лёгкое',
       });
     }
     for (const ex of session.exercises.filter((e: any) => e.muscle === 'quads' && !e.warmupActivator)) {
-      ex.character = 'памп'; ex.rir = 3;
+      ex.character = 'памп';
+      ex.rir = 3;
     }
-    const hasWell = session.exercises.filter((e: any) => e.muscle === 'hamstrings' && !e.warmupActivator).some((e: any) => /колодец|колодце|well.?squat|гакк.*бицепс|hack.*ham/i.test(e.name || ''));
+    const hasWell = session.exercises
+      .filter((e: any) => e.muscle === 'hamstrings' && !e.warmupActivator)
+      .some((e: any) => /колодец|колодце|well.?squat|гакк.*бицепс|hack.*ham/i.test(e.name || ''));
     // rotationMode 'forbid': primary-состав frozen между неделями (bb-rotation-mode) —
     // базу-колодец|колодце не добавляем (иначе w2+ отличаются от w1).
-    if (!hasWell && (options as any).rotationMode !== 'forbid' && !excluded.has('hamstrings') && !donors.has('hamstrings') && session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx
-      && pplPushAllowed(options, 'Гакк-присед на бицепс бедра (стопы высоко)')) {
+    if (
+      !hasWell &&
+      (options as any).rotationMode !== 'forbid' &&
+      !excluded.has('hamstrings') &&
+      !donors.has('hamstrings') &&
+      session.exercises.filter((e: any) => !(e as any).warmupActivator).length < maxEx &&
+      pplPushAllowed(options, 'Гакк-присед на бицепс бедра (стопы высоко)')
+    ) {
       const wHam = (options.workMax && options.workMax.hamstrings) || 60;
       session.exercises.push({
-        muscle: 'hamstrings', name: 'Гакк-присед на бицепс бедра (стопы высоко)', exerciseName: 'Гакк-присед на бицепс бедра (стопы высоко)', role: 'primary', character: 'тяж',
-        sets: 4, repsRange: [6, 10], rir: 2, restSeconds: 120, warmupSets: [],
-        workSets: Array.from({ length: 4 }, () => ({ reps: 8, rir: 2, weight: Math.round(wHam * 0.65 * 10) / 10, restSeconds: 120 })),
+        muscle: 'hamstrings',
+        name: 'Гакк-присед на бицепс бедра (стопы высоко)',
+        exerciseName: 'Гакк-присед на бицепс бедра (стопы высоко)',
+        role: 'primary',
+        character: 'тяж',
+        sets: 4,
+        repsRange: [6, 10],
+        rir: 2,
+        restSeconds: 120,
+        warmupSets: [],
+        workSets: Array.from({ length: 4 }, () => ({
+          reps: 8,
+          rir: 2,
+          weight: Math.round(wHam * 0.65 * 10) / 10,
+          restSeconds: 120,
+        })),
         rationale: 'PPL Legs (хам-день): приседания в колодце база обязательна',
       });
     }
@@ -3502,11 +4786,12 @@ function addWarmupActivator(session: any, options: BBFinalizeOptions): void {
   // чтобы «день груди» не начинался с МАХИ-плеч), иначе — первая primary.
   const tagLead = WARMUP_LEAD[session.sessionTag || ''];
   const firstPrimaryMuscle = session.exercises.find((e: any) => !e.warmupActivator && e.role === 'primary')?.muscle;
-  const lead = (tagLead === 'quads' && firstPrimaryMuscle === 'hamstrings')
-    ? 'hamstrings'
-    : (session.sessionTag === 'Arms' && (firstPrimaryMuscle === 'triceps' || firstPrimaryMuscle === 'biceps'))
-      ? firstPrimaryMuscle
-      : (tagLead || firstPrimaryMuscle);
+  const lead =
+    tagLead === 'quads' && firstPrimaryMuscle === 'hamstrings'
+      ? 'hamstrings'
+      : session.sessionTag === 'Arms' && (firstPrimaryMuscle === 'triceps' || firstPrimaryMuscle === 'biceps')
+        ? firstPrimaryMuscle
+        : tagLead || firstPrimaryMuscle;
   // BUG-FIX: не добавлять разминку для мышцы, исключённой травмой (exclude=true).
   const excludedMuscles = new Set(options.excludedMuscles || []);
   if (!lead || excludedMuscles.has(lead)) return;
@@ -3524,12 +4809,20 @@ function addWarmupActivator(session: any, options: BBFinalizeOptions): void {
   if (!candidate) return;
   // Не добавляем разминку, если ТОЧНО такое же упражнение уже в сессии (защита от дублей
   // «две тяги/два жима подряд»). Разминка другим движением того же паттерна — допустима.
-  const hasSameName = session.exercises.some((e: any) => (e.name || '') === candidate.name || (e.exerciseName || '') === candidate.name);
+  const hasSameName = session.exercises.some(
+    (e: any) => (e.name || '') === candidate.name || (e.exerciseName || '') === candidate.name,
+  );
   if (hasSameName) return;
   // Аудит Sep 2026: глут-дни — разминка-активатор дублировал паттерн дня (heavy hip thrust
   // уже рабочее движение, а сверху шёл «мост на полу 3s» на 20 кг в НАЧАЛЕ сессии).
   // Если день уже содержит thrust/bridge как рабочее движение — активатор не нужен.
-  if (lead === 'glutes' && session.exercises.some((e: any) => !(e as any).warmupActivator && /мост|hip.?thrust|glute.?bridge/i.test(e.name || e.exerciseName || ''))) return;
+  if (
+    lead === 'glutes' &&
+    session.exercises.some(
+      (e: any) => !(e as any).warmupActivator && /мост|hip.?thrust|glute.?bridge/i.test(e.name || e.exerciseName || ''),
+    )
+  )
+    return;
   const base = options.workMax?.[lead] || 50;
   // Разминка не может быть тяжелее первого рабочего сета той же мышцы:
   // 25% от 1RM — ориентир, но у гантельных/блочных движений workMax и вес
@@ -3537,9 +4830,12 @@ function addWarmupActivator(session: any, options: BBFinalizeOptions): void {
   // оказывались ВЫШЕ рабочего веса. Ограничиваем половиной минимального
   // рабочего веса мышцы; если рабочих сетов ещё нет — оставляем 25%.
   const sameMuscleWork = session.exercises
-    .filter((e: any) => !(e as any).warmupActivator
-      && bbMuscleGroup(e.muscle) === bbMuscleGroup(lead)
-      && Number(e.workSets?.[0]?.weight) > 0)
+    .filter(
+      (e: any) =>
+        !(e as any).warmupActivator &&
+        bbMuscleGroup(e.muscle) === bbMuscleGroup(lead) &&
+        Number(e.workSets?.[0]?.weight) > 0,
+    )
     .map((e: any) => Number(e.workSets[0].weight));
   const workCap = sameMuscleWork.length ? Math.min(...sameMuscleWork) * 0.5 : Infinity;
   const weight = Math.max(5, Math.round(Math.min(base * 0.25, workCap) * 10) / 10);
@@ -3564,11 +4860,26 @@ function addWarmupActivator(session: any, options: BBFinalizeOptions): void {
 
 /** Целевая группа дня (по sessionTag) — выбираем мышцу, где warmup не дублирует основной паттерн (чтобы не было 3 пуловера/3 разгибания). */
 const WARMUP_LEAD: Record<string, string> = {
-  Chest: 'chest', Back: 'back', Shoulders: 'shoulders', Arms: 'biceps',
-  Push: 'chest', Pull: 'back', ChestBack: 'chest', ShouldersArms: 'shoulders',
-  Upper: 'chest', UpperPower: 'chest', UpperHyp: 'chest',
-  Torso: 'chest', Legs: 'quads', Lower: 'quads', LowerPower: 'quads', LowerHyp: 'quads',
-  Glutes: 'glutes', GlutesHams: 'glutes', LegsBiceps: 'quads', Limbs: 'quads',
+  Chest: 'chest',
+  Back: 'back',
+  Shoulders: 'shoulders',
+  Arms: 'biceps',
+  Push: 'chest',
+  Pull: 'back',
+  ChestBack: 'chest',
+  ShouldersArms: 'shoulders',
+  Upper: 'chest',
+  UpperPower: 'chest',
+  UpperHyp: 'chest',
+  Torso: 'chest',
+  Legs: 'quads',
+  Lower: 'quads',
+  LowerPower: 'quads',
+  LowerHyp: 'quads',
+  Glutes: 'glutes',
+  GlutesHams: 'glutes',
+  LegsBiceps: 'quads',
+  Limbs: 'quads',
 };
 
 /**
@@ -3579,7 +4890,9 @@ const WARMUP_LEAD: Record<string, string> = {
  */
 function repairBackFrequency(week: any, options: BBFinalizeOptions): void {
   if (options.preserveSource) return;
-  const backSessionCount = week.sessions.filter((session: any) => session.exercises.some((e: any) => e.muscle === 'back')).length;
+  const backSessionCount = week.sessions.filter((session: any) =>
+    session.exercises.some((e: any) => e.muscle === 'back'),
+  ).length;
   // Профиль можно повторить до 2×/нед (PPL: wide и в тяж-, и в памп-Pull —
   // bb-ppl-invariant требует широкий/параллельный в КАЖДОМ Pull); 3-й повтор
   // (FullBody 3× одинаковые подтягивания) заменяется. Внутри сессии дубли
@@ -3610,7 +4923,10 @@ function repairBackFrequency(week: any, options: BBFinalizeOptions): void {
       const capAllowed = (candidate: any) => {
         if (!/подтяг|pull.?up|chin/i.test(candidate.name || '')) return true;
         const cap = options.bodyweightCapability;
-        return !!(cap && ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0));
+        return !!(
+          cap &&
+          ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0)
+        );
       };
       // bb-safety: замена тоже уважает оборудование (иначе чиним вертикаль барбеллом в machine-only).
       const eqAllowed = (candidate: any) => {
@@ -3618,26 +4934,41 @@ function repairBackFrequency(week: any, options: BBFinalizeOptions): void {
         const eq = Array.isArray(candidate.equipment) ? candidate.equipment : [String(candidate.equipment || '')];
         return !eq.length || eq.includes('bodyweight') || eq.some((e: string) => options.equipment!.includes(e));
       };
-      const verticalAlt = sessionHasKeptVertical ? undefined : EXERCISE_CATALOG.find((candidate: any) => {
-        if (trueMuscleOf(candidate) !== 'back') return false;
-        if (!capAllowed(candidate)) return false;
-        if (!eqAllowed(candidate)) return false;
-        if (isAxialLoadExercise(candidate) && options.avoidAxialLoad) return false;
-        if (options.excludedExercises?.includes(candidate.id) || options.excludedExercises?.includes(candidate.name)) return false;
-        const next = annotateBackExercise({ ...exercise, name: candidate.name, exerciseName: candidate.name } as any);
-        if (next.movementPattern !== 'vertical_pull') return false;
-        const candidateProfile = verticalPullProfile(candidate.name);
-        return candidateProfile !== null && candidateProfile !== profile && (keptProfiles.get(candidateProfile) || 0) < 2;
-      });
-      const replacement = verticalAlt || EXERCISE_CATALOG.find((candidate: any) => {
-        if (trueMuscleOf(candidate) !== 'back') return false;
-        if (!capAllowed(candidate)) return false;
-        if (!eqAllowed(candidate)) return false;
-        if (isAxialLoadExercise(candidate) && options.avoidAxialLoad) return false;
-        if (options.excludedExercises?.includes(candidate.id) || options.excludedExercises?.includes(candidate.name)) return false;
-        const next = annotateBackExercise({ ...exercise, name: candidate.name, exerciseName: candidate.name } as any);
-        return next.movementPattern !== 'vertical_pull';
-      });
+      const verticalAlt = sessionHasKeptVertical
+        ? undefined
+        : EXERCISE_CATALOG.find((candidate: any) => {
+            if (trueMuscleOf(candidate) !== 'back') return false;
+            if (!capAllowed(candidate)) return false;
+            if (!eqAllowed(candidate)) return false;
+            if (isAxialLoadExercise(candidate) && options.avoidAxialLoad) return false;
+            if (
+              options.excludedExercises?.includes(candidate.id) ||
+              options.excludedExercises?.includes(candidate.name)
+            )
+              return false;
+            const next = annotateBackExercise({
+              ...exercise,
+              name: candidate.name,
+              exerciseName: candidate.name,
+            } as any);
+            if (next.movementPattern !== 'vertical_pull') return false;
+            const candidateProfile = verticalPullProfile(candidate.name);
+            return (
+              candidateProfile !== null && candidateProfile !== profile && (keptProfiles.get(candidateProfile) || 0) < 2
+            );
+          });
+      const replacement =
+        verticalAlt ||
+        EXERCISE_CATALOG.find((candidate: any) => {
+          if (trueMuscleOf(candidate) !== 'back') return false;
+          if (!capAllowed(candidate)) return false;
+          if (!eqAllowed(candidate)) return false;
+          if (isAxialLoadExercise(candidate) && options.avoidAxialLoad) return false;
+          if (options.excludedExercises?.includes(candidate.id) || options.excludedExercises?.includes(candidate.name))
+            return false;
+          const next = annotateBackExercise({ ...exercise, name: candidate.name, exerciseName: candidate.name } as any);
+          return next.movementPattern !== 'vertical_pull';
+        });
       if (!replacement) continue;
       const next = annotateBackExercise({ ...exercise, name: replacement.name, exerciseName: replacement.name } as any);
       exercise.name = replacement.name;
@@ -3654,12 +4985,14 @@ function repairBackFrequency(week: any, options: BBFinalizeOptions): void {
 /** Ограничивает specialization/weak-point additions по частоте. */
 function capAdaptiveSpecializationFrequency(week: any, options: BBFinalizeOptions): void {
   if (options.preserveSource || !options.priorityMuscles?.length) return;
-  const priorities = new Set(options.priorityMuscles.map(m => String(m)));
+  const priorities = new Set(options.priorityMuscles.map((m) => String(m)));
   const maxSessions = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 3 : 2;
   const sessionsByMuscle = new Map<string, any[]>();
   for (const session of week.sessions) {
     for (const exercise of session.exercises) {
-      const marked = /Weak pump-finisher|Фидер-сет|Auto-MEV-feeder|specialization|специализац|отстающ/i.test(`${exercise.comment || ''} ${exercise.rationale || ''}`);
+      const marked = /Weak pump-finisher|Фидер-сет|Auto-MEV-feeder|specialization|специализац|отстающ/i.test(
+        `${exercise.comment || ''} ${exercise.rationale || ''}`,
+      );
       if (!marked || !priorities.has(exercise.muscle)) continue;
       const list = sessionsByMuscle.get(exercise.muscle) || [];
       if (!list.includes(session)) list.push(session);
@@ -3670,14 +5003,14 @@ function capAdaptiveSpecializationFrequency(week: any, options: BBFinalizeOption
     if (sessions.length <= maxSessions) continue;
     for (const session of sessions.slice(maxSessions)) {
       session.exercises = session.exercises.filter((exercise: any) => {
-        const marked = /Weak pump-finisher|Фидер-сет|Auto-MEV-feeder|specialization|специализац|отстающ/i.test(`${exercise.comment || ''} ${exercise.rationale || ''}`);
+        const marked = /Weak pump-finisher|Фидер-сет|Auto-MEV-feeder|specialization|специализац|отстающ/i.test(
+          `${exercise.comment || ''} ${exercise.rationale || ''}`,
+        );
         return !(marked && exercise.muscle === muscle);
       });
     }
   }
 }
-
-
 
 export interface BBFinalizeOptions {
   reorder?: boolean;
@@ -3725,7 +5058,13 @@ export interface BBFinalizeOptions {
   gradedMuscles?: string[];
   /** Полные записи градированных травм (muscle + weightPct/volumePct/repsCap) —
    *  для соблюдения repsCap в leg-аллокации. */
-  gradedInjuries?: Array<{ muscle: string; exclude?: boolean; weightPct?: number; volumePct?: number; repsCap?: number }>;
+  gradedInjuries?: Array<{
+    muscle: string;
+    exclude?: boolean;
+    weightPct?: number;
+    volumePct?: number;
+    repsCap?: number;
+  }>;
   /** Ограничения мобильности (биомеханика): shoulder/hip/ankle/lower_back/wrist.
    *  Добавляемые финализатором упражнения тоже фильтруются. */
   mobilityRestrictions?: string[];
@@ -3798,11 +5137,17 @@ export interface BBFinalizeOptions {
  *  добиваются до RIR 0-1), икры-спец (темп 2-2-1-0, сеты ≥4), спец-частота
  *  (целевая мышца ≥2×/нед — добавляем изоляции во вторую подходящую сессию). */
 const SPEC_FREQ_TAGS: Record<string, string[]> = {
-  chest: ['Push', 'Upper'], back: ['Pull', 'Upper', 'FullBody'],
-  shoulders: ['Push', 'Upper', 'Arms'], quads: ['Legs', 'Lower', 'FullBody'],
-  hamstrings: ['Legs', 'Lower', 'FullBody'], glutes: ['Legs', 'Lower', 'FullBody'],
-  biceps: ['Pull', 'Arms', 'FullBody'], triceps: ['Push', 'Arms', 'FullBody'],
-  calves: ['Legs', 'Lower', 'FullBody'], abs: ['FullBody', 'Torso'], traps: ['Pull', 'Upper'],
+  chest: ['Push', 'Upper'],
+  back: ['Pull', 'Upper', 'FullBody'],
+  shoulders: ['Push', 'Upper', 'Arms'],
+  quads: ['Legs', 'Lower', 'FullBody'],
+  hamstrings: ['Legs', 'Lower', 'FullBody'],
+  glutes: ['Legs', 'Lower', 'FullBody'],
+  biceps: ['Pull', 'Arms', 'FullBody'],
+  triceps: ['Push', 'Arms', 'FullBody'],
+  calves: ['Legs', 'Lower', 'FullBody'],
+  abs: ['FullBody', 'Torso'],
+  traps: ['Pull', 'Upper'],
 };
 /**
  * 26.09.2026 (аудит): неделя под управлением taper/prep/пика (объём уже срезан
@@ -3840,7 +5185,12 @@ function lmForFinalize(
   muscle: string,
 ): ReturnType<typeof getVolumeLandmarks> {
   try {
-    return calibratedLandmarksFor(options.level || 'intermediate', muscle, 7, options.mevCalibration ?? null) as ReturnType<typeof getVolumeLandmarks>;
+    return calibratedLandmarksFor(
+      options.level || 'intermediate',
+      muscle,
+      7,
+      options.mevCalibration ?? null,
+    ) as ReturnType<typeof getVolumeLandmarks>;
   } catch {
     return getVolumeLandmarks(options.level || 'intermediate', muscle);
   }
@@ -3860,22 +5210,28 @@ export function applySpecializationPass(plan: BBPlan, options: BBFinalizeOptions
 
   const gradedSet = new Set(options.gradedMuscles || []);
   for (const week of plan.weeks) {
-    if (isDeloadLikeWeek(week) || week.phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week)) continue;
-    const wkExcl = expandExcludedMuscles([...(options.excludedMuscles || []), ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : [])]);
-    const weekTargets = (schedule && schedule.active)
-      ? specResForWeekSchedule(schedule, week.week).targets
-      : priority.map(collapse);
+    if (isDeloadLikeWeek(week) || week.phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week))
+      continue;
+    const wkExcl = expandExcludedMuscles([
+      ...(options.excludedMuscles || []),
+      ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : []),
+    ]);
+    const weekTargets =
+      schedule && schedule.active ? specResForWeekSchedule(schedule, week.week).targets : priority.map(collapse);
     if (!weekTargets.length) continue;
     const targetMuscles = new Set(weekTargets.map(collapse));
     for (const focusMuscle of targetMuscles) {
       if (wkExcl.has(focusMuscle) || gradedSet.has(focusMuscle)) continue;
-      const freq = week.sessions.filter(s => s.exercises.some((e: any) => e.muscle === focusMuscle && !(e as any).warmupActivator)).length;
+      const freq = week.sessions.filter((s) =>
+        s.exercises.some((e: any) => e.muscle === focusMuscle && !(e as any).warmupActivator),
+      ).length;
       if (freq < 2) {
         const tags = SPEC_FREQ_TAGS[focusMuscle];
         if (tags) {
-          const target = week.sessions.find(s =>
-            !s.exercises.some((e: any) => e.muscle === focusMuscle && !(e as any).warmupActivator) &&
-            tags.some(t => (s.sessionTag || '').includes(t)),
+          const target = week.sessions.find(
+            (s) =>
+              !s.exercises.some((e: any) => e.muscle === focusMuscle && !(e as any).warmupActivator) &&
+              tags.some((t) => (s.sessionTag || '').includes(t)),
           );
           if (target) {
             const working = target.exercises.filter((e: any) => !(e as any).warmupActivator);
@@ -3884,13 +5240,30 @@ export function applySpecializationPass(plan: BBPlan, options: BBFinalizeOptions
             const maxSessionSets = options.maxWorkingSets ?? centralizedLimits.maxWorkingSets;
             const sessionSets = working.reduce((a: number, e: any) => a + (e.sets || 0), 0);
             const cap = (plan as any).mrvByMuscle?.[focusMuscle];
-            const weekDirect = week.sessions.flatMap(s => s.exercises).filter((e: any) => e.muscle === focusMuscle && !(e as any).warmupActivator).reduce((a: number, e: any) => a + (e.sets || 0), 0);
+            const weekDirect = week.sessions
+              .flatMap((s) => s.exercises)
+              .filter((e: any) => e.muscle === focusMuscle && !(e as any).warmupActivator)
+              .reduce((a: number, e: any) => a + (e.sets || 0), 0);
             if (working.length < maxEx && sessionSets + 3 <= maxSessionSets && (!cap || weekDirect + 3 <= cap)) {
-              const candMuscle = (c: any) => trueMuscleOf(c)
-                || (/отведен.*бедр|abduction/i.test(c.name || '') ? 'glutes' : null)
-                || (/подъём.*носк|подъем.*носк|calf/i.test(c.name || '') ? 'calves' : null);
-              const candidate = EXERCISE_CATALOG.find((c: any) => candMuscle(c) === focusMuscle && c.type === 'isolation' && !working.some((e: any) => e.name === c.name) && bbLateCandidateOk(c, options, true))
-                || EXERCISE_CATALOG.find((c: any) => candMuscle(c) === focusMuscle && c.type === 'isolation' && !working.some((e: any) => e.name === c.name) && bbLateCandidateOk(c, options, false));
+              const candMuscle = (c: any) =>
+                trueMuscleOf(c) ||
+                (/отведен.*бедр|abduction/i.test(c.name || '') ? 'glutes' : null) ||
+                (/подъём.*носк|подъем.*носк|calf/i.test(c.name || '') ? 'calves' : null);
+              const candidate =
+                EXERCISE_CATALOG.find(
+                  (c: any) =>
+                    candMuscle(c) === focusMuscle &&
+                    c.type === 'isolation' &&
+                    !working.some((e: any) => e.name === c.name) &&
+                    bbLateCandidateOk(c, options, true),
+                ) ||
+                EXERCISE_CATALOG.find(
+                  (c: any) =>
+                    candMuscle(c) === focusMuscle &&
+                    c.type === 'isolation' &&
+                    !working.some((e: any) => e.name === c.name) &&
+                    bbLateCandidateOk(c, options, false),
+                );
               if (candidate) {
                 const baseWeight = options.workMax?.[focusMuscle] || 40;
                 const rirAdded = options.level === 'beginner' ? 2 : 1;
@@ -3906,7 +5279,12 @@ export function applySpecializationPass(plan: BBPlan, options: BBFinalizeOptions
                   rir: rirAdded,
                   restSeconds: 60,
                   warmupSets: [],
-                  workSets: Array.from({ length: 3 }, () => ({ reps: 15, rir: rirAdded, weight: Math.round(baseWeight * 0.3 * 10) / 10, restSeconds: 60 })),
+                  workSets: Array.from({ length: 3 }, () => ({
+                    reps: 15,
+                    rir: rirAdded,
+                    weight: Math.round(baseWeight * 0.3 * 10) / 10,
+                    restSeconds: 60,
+                  })),
                   comment: `Спец-частота 2×/нед: ${candidate.name} (вторая сессия целевой мышцы)`,
                   rationale: 'Специализация: вторая сессия целевой мышцы (частота ≥2×/нед)',
                 });
@@ -3925,7 +5303,10 @@ export function applySpecializationPass(plan: BBPlan, options: BBFinalizeOptions
         // (добивка до отказа, как в методиках массонабора). Определяем по
         // названию, а не по role: при специализации изоляции становятся
         // primary (сведение/махи/разгибания и т.д.), но всё равно добиваются.
-        const isIso = /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|сведен|отведен|подъём.*бицепс|подъем.*бицепс/i.test(ex.name || '');
+        const isIso =
+          /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|сведен|отведен|подъём.*бицепс|подъем.*бицепс/i.test(
+            ex.name || '',
+          );
         const specFloor = options.level === 'beginner' ? 2 : 0;
         if (isIso && (ex.rir ?? 2) > specFloor) {
           // Добивка до RIR 0-1 (для beginner пол безопасности RIR 2).
@@ -3933,13 +5314,19 @@ export function applySpecializationPass(plan: BBPlan, options: BBFinalizeOptions
           ex.rir = newRir;
           if (Array.isArray(ex.workSets)) for (const ws of ex.workSets) ws.rir = Math.max(specFloor, newRir);
           if (!ex.comment || !ex.comment.includes('Спец-добивка')) {
-            ex.comment = (ex.comment || '') + (ex.comment ? ' · ' : '') + (specFloor >= 2 ? 'Спец-добивка: RIR 2' : 'Спец-добивка: RIR 0-1');
+            ex.comment =
+              (ex.comment || '') +
+              (ex.comment ? ' · ' : '') +
+              (specFloor >= 2 ? 'Спец-добивка: RIR 2' : 'Спец-добивка: RIR 0-1');
           }
         }
         // Икры-спец: пауза 2с внизу + 2с вверху, сеты ≥4 (12-20 подходов/нед).
         if (ex.muscle === 'calves' && (ex.sets ?? 0) < 4) {
           const cap = (plan as any).mrvByMuscle?.calves;
-          const weekDirect = week.sessions.flatMap(s => s.exercises).filter((e: any) => e.muscle === 'calves' && !(e as any).warmupActivator).reduce((a: number, e: any) => a + (e.sets || 0), 0);
+          const weekDirect = week.sessions
+            .flatMap((s) => s.exercises)
+            .filter((e: any) => e.muscle === 'calves' && !(e as any).warmupActivator)
+            .reduce((a: number, e: any) => a + (e.sets || 0), 0);
           if (!cap || weekDirect + (4 - (ex.sets ?? 0)) <= cap) {
             ex.sets = 4;
             if (Array.isArray(ex.workSets)) {
@@ -3966,7 +5353,10 @@ export function applySpecializationPass(plan: BBPlan, options: BBFinalizeOptions
  *  Optional-добивки («при наличии сил», ⚡) вне капа — не считаются
  *  и никогда не удаляются (не вытесняют обязательную работу). */
 function enforceSessionExerciseLimit(plan: BBPlan, options: BBFinalizeOptions): void {
-  const iso = (n: string) => /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|отведен|сведен|face.?pull|тяга.*лиц|подъём.*бицепс|подъем.*бицепс|подъём гантел|подъем гантел|наклонн.*скам|incline.*curl|молот|hammer|француз|french|из.?за.*голов|overhead/i.test(n);
+  const iso = (n: string) =>
+    /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|отведен|сведен|face.?pull|тяга.*лиц|подъём.*бицепс|подъем.*бицепс|подъём гантел|подъем гантел|наклонн.*скам|incline.*curl|молот|hammer|француз|french|из.?за.*голов|overhead/i.test(
+      n,
+    );
   // Лимит упражнений — строго из централизованного источника (PPL-aware: 11
   // для натуралов). Локальный флор 12 противоречил валидатору (кап 10→11) и
   // пропускал 11-упражнениевые сессии — убран.
@@ -3978,16 +5368,28 @@ function enforceSessionExerciseLimit(plan: BBPlan, options: BBFinalizeOptions): 
       const lim = finalizeSessionLimits(options, plan);
       maxEx = lim.maxExercises;
     } catch {
-      maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1 ? 14 : 10;
+      maxEx =
+        options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+          ? 14
+          : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1
+            ? 12
+            : 10;
     }
   }
   for (const week of plan.weeks) {
-    const weekNum = (week as any).week ?? (plan.weeks.indexOf(week) + 1);
-    const weekSpec = options.specializationSchedule ? specResForWeekSchedule(options.specializationSchedule, weekNum) : null;
+    const weekNum = (week as any).week ?? plan.weeks.indexOf(week) + 1;
+    const weekSpec = options.specializationSchedule
+      ? specResForWeekSchedule(options.specializationSchedule, weekNum)
+      : null;
     const isSpecTarget = (muscle: string) => {
       if (!weekSpec || !weekSpec.active) return false;
       const am = WEAK_TO_MUSCLE[muscle] || muscle;
-      return weekSpec.weak.includes(muscle) || weekSpec.weak.includes(am) || weekSpec.targets.includes(muscle) || weekSpec.targets.includes(am);
+      return (
+        weekSpec.weak.includes(muscle) ||
+        weekSpec.weak.includes(am) ||
+        weekSpec.targets.includes(muscle) ||
+        weekSpec.targets.includes(am)
+      );
     };
     for (const session of week.sessions) {
       // Валидатор считает ВСЕ рабочие упражнения, включая optional («при наличии
@@ -4005,7 +5407,10 @@ function enforceSessionExerciseLimit(plan: BBPlan, options: BBFinalizeOptions): 
       // Изоляции по имени (в спец-планах они primary — но дубли паттернов
       // всё равно лишние), затем accessory-не-изоляции; compound не трогаем.
       const isoRemovable = (ex: any) => iso(ex.name || '');
-      let candidates = working().filter(isoRemovable).filter((ex: any) => !isSpecTarget(ex.muscle)).sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
+      let candidates = working()
+        .filter(isoRemovable)
+        .filter((ex: any) => !isSpecTarget(ex.muscle))
+        .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
       for (const ex of candidates) {
         if (working().length <= maxEx) break;
         const count = working().filter((x: any) => x.muscle === ex.muscle).length;
@@ -4018,14 +5423,24 @@ function enforceSessionExerciseLimit(plan: BBPlan, options: BBFinalizeOptions): 
         // Специализация — не удаляем цели блока.
         // MGF-слот (+1 частота) — не удаляем: он минимальный (2 сета) и ушёл
         // бы первым, обнуляя фичу; объём держит MRV-кап и fit-бюджет.
-        candidates = working().filter((ex: any) => iso(ex.name || '') && !/calves|abs|forearms|traps/.test(ex.muscle) && !isSpecTarget(ex.muscle) && !/MGF\/IGF1 слот/.test(String((ex as any).comment || ''))).sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
+        candidates = working()
+          .filter(
+            (ex: any) =>
+              iso(ex.name || '') &&
+              !/calves|abs|forearms|traps/.test(ex.muscle) &&
+              !isSpecTarget(ex.muscle) &&
+              !/MGF\/IGF1 слот/.test(String((ex as any).comment || '')),
+          )
+          .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
         for (const ex of candidates) {
           if (working().length <= maxEx) break;
           session.exercises = session.exercises.filter((x: any) => x !== ex);
         }
       }
       if (working().length > maxEx) {
-        candidates = working().filter((e: any) => e.role === 'accessory' && !isSpecTarget((e as any).muscle)).sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
+        candidates = working()
+          .filter((e: any) => e.role === 'accessory' && !isSpecTarget((e as any).muscle))
+          .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
         for (const ex of candidates) {
           if (working().length <= maxEx) break;
           const count = working().filter((x: any) => x.muscle === ex.muscle).length;
@@ -4050,14 +5465,18 @@ function enforceSessionExerciseLimit(plan: BBPlan, options: BBFinalizeOptions): 
  * последнее упражнение мышцы не удаляется.
  */
 export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions = {}): void {
-  const isIso = (n: string) => /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|отведен|сведен|face.?pull|тяга.*лиц|подъём.*бицепс|подъем.*бицепс|подъём гантел|подъем гантел|наклонн.*скам|incline.*curl|молот|hammer|француз|french|из.?за.*голов|overhead/i.test(n);
+  const isIso = (n: string) =>
+    /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|отведен|сведен|face.?pull|тяга.*лиц|подъём.*бицепс|подъем.*бицепс|подъём гантел|подъем гантел|наклонн.*скам|incline.*curl|молот|hammer|француз|french|из.?за.*голов|overhead/i.test(
+      n,
+    );
   let maxEx: number;
   if (options.maxExercises != null) maxEx = options.maxExercises;
   else {
     try {
       maxEx = finalizeSessionLimits(options, plan).maxExercises;
     } catch {
-      maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 15 : options.level === 'enhanced' ? 13 : 10;
+      maxEx =
+        options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 14 : options.level === 'enhanced' ? 12 : 10;
     }
   }
   let maxSets: number;
@@ -4066,16 +5485,24 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
     try {
       maxSets = finalizeSessionLimits(options, plan).maxWorkingSets;
     } catch {
-      maxSets = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 40 : options.level === 'enhanced' ? 34 : 24;
+      maxSets =
+        options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 40 : options.level === 'enhanced' ? 34 : 24;
     }
   }
   for (const week of plan.weeks) {
-    const weekNum = (week as any).week ?? (plan.weeks.indexOf(week) + 1);
-    const weekSpec = options.specializationSchedule ? specResForWeekSchedule(options.specializationSchedule, weekNum) : null;
+    const weekNum = (week as any).week ?? plan.weeks.indexOf(week) + 1;
+    const weekSpec = options.specializationSchedule
+      ? specResForWeekSchedule(options.specializationSchedule, weekNum)
+      : null;
     const isSpecTarget = (muscle: string) => {
       if (!weekSpec || !weekSpec.active) return false;
       const am = WEAK_TO_MUSCLE[muscle] || muscle;
-      return weekSpec.weak.includes(muscle) || weekSpec.weak.includes(am) || weekSpec.targets.includes(muscle) || weekSpec.targets.includes(am);
+      return (
+        weekSpec.weak.includes(muscle) ||
+        weekSpec.weak.includes(am) ||
+        weekSpec.targets.includes(muscle) ||
+        weekSpec.targets.includes(am)
+      );
     };
     for (const session of week.sessions) {
       const working = () => session.exercises.filter((e: any) => !(e as any).warmupActivator && !(e as any).optional);
@@ -4090,7 +5517,8 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
       // обычными упражнениями, а не схемой (иначе FST-7 терял 7 сетов и методика
       // становилась NO-OP). GVT/Gironda/8×8 держат ≤5 сетов сами — их НЕ исключаем
       // из бюджета (иначе сессия уходит за кап → overflow).
-      const isSchemeEx = (e: any) => Number((e as any).schemeAssignedSets) > 0 || /FST-?7|GVT|Gironda|8\s*[x×]\s*8/i.test(String(e.comment || ''));
+      const isSchemeEx = (e: any) =>
+        Number((e as any).schemeAssignedSets) > 0 || /FST-?7|GVT|Gironda|8\s*[x×]\s*8/i.test(String(e.comment || ''));
       const isSchemeHard = isSchemeEx;
       while (!packingSession && totalWorkingSets() > maxSets && setGuard++ < 120) {
         // Приоритет резки (жалоба «Upper 18 упражнений / 59 сетов»): сначала
@@ -4099,7 +5527,13 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
         // Цели специализации неприкосновенны, PPL-минимумы рук сохраняются
         // (в Pull/Push бюджет не переполнен и проход не срабатывает).
         const soft = working()
-          .filter((e: any) => !isSchemeEx(e) && sessionMuscleClass((e as any).muscle) !== 'big' && !isSpecTarget((e as any).muscle) && (e.sets || 0) > 4)
+          .filter(
+            (e: any) =>
+              !isSchemeEx(e) &&
+              sessionMuscleClass((e as any).muscle) !== 'big' &&
+              !isSpecTarget((e as any).muscle) &&
+              (e.sets || 0) > 4,
+          )
           .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
         let victim: any = soft.find((e: any) => e.role === 'accessory' || isIso(e.name || '')) || soft[0] || null;
         if (!victim) {
@@ -4110,7 +5544,8 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
         }
         if (!victim) break;
         victim.sets = (victim.sets || 0) - 1;
-        if (Array.isArray(victim.workSets) && victim.workSets.length > victim.sets) victim.workSets = victim.workSets.slice(0, victim.sets);
+        if (Array.isArray(victim.workSets) && victim.workSets.length > victim.sets)
+          victim.workSets = victim.workSets.slice(0, victim.sets);
       }
       // (1) Кап сетов мышцы за сессию.
       const byMuscle = new Map<string, any[]>();
@@ -4123,7 +5558,9 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
         try {
           const contribs: any[] = exerciseVolumeContributions(ex as any) as any;
           if (Array.isArray(contribs) && contribs.length > 0 && contribs[0]?.muscle) group = contribs[0].muscle;
-        } catch { /* оставляем поле muscle */ }
+        } catch {
+          /* оставляем поле muscle */
+        }
         const list = byMuscle.get(group) || [];
         list.push(ex);
         byMuscle.set(group, list);
@@ -4138,8 +5575,12 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
         // это уже пересчитанные по финальному плану числа.
         const vTarget = Number((plan as any).volumeTargets?.[muscle]?.targetSets) || 0;
         const anchorTarget = weeklyCapFor({
-          muscle, level: options.level, trainingYears: options.trainingYears,
-          onCourse: options.onCourse, courseIntensity: options.courseIntensity, doseAwareMrv: options.doseAwareMrv,
+          muscle,
+          level: options.level,
+          trainingYears: options.trainingYears,
+          onCourse: options.onCourse,
+          courseIntensity: options.courseIntensity,
+          doseAwareMrv: options.doseAwareMrv,
           volumeRegime: options.volumeRegime,
         });
         const mrvCapForMuscle = Number((plan as any).mrvByMuscle?.[muscle]) || 0;
@@ -4165,7 +5606,9 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
             onCourse: options.onCourse,
             groupsInSession: uniqueMuscles.size,
           });
-        } catch { cap = 0; }
+        } catch {
+          cap = 0;
+        }
         if (cap <= 0) continue;
         // PPL-КОНТРАКТ поверх формулы: бицепс/трицепс 8-10, трапы 5 — жёсткие
         // требования дизайна PPL; формула (недельный кап ÷ стимулы) не должна
@@ -4175,8 +5618,14 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
           const isPull = /Pull|Back/i.test(tag);
           const isPush = /Push|Chest/i.test(tag);
           const PPL_FLOOR: Record<string, number> = {};
-          if (isPull) { PPL_FLOOR['biceps'] = 8; PPL_FLOOR['delt_rear'] = 6; PPL_FLOOR['traps'] = 5; }
-          if (isPush) { PPL_FLOOR['triceps'] = 8; }
+          if (isPull) {
+            PPL_FLOOR['biceps'] = 8;
+            PPL_FLOOR['delt_rear'] = 6;
+            PPL_FLOOR['traps'] = 5;
+          }
+          if (isPush) {
+            PPL_FLOOR['triceps'] = 8;
+          }
           const floorPpl = PPL_FLOOR[muscle] || 0;
           if (floorPpl > cap) cap = floorPpl;
         }
@@ -4203,12 +5652,11 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
         // (accessory в первую очередь; primary — только если остаётся ≥2).
         while (total > cap && list.length > 1) {
           const sortedList = [...list].sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
-          const victim = sortedList.find((e: any) => e.role !== 'primary')
-            || (list.length > 2 ? sortedList[0] : null);
+          const victim = sortedList.find((e: any) => e.role !== 'primary') || (list.length > 2 ? sortedList[0] : null);
           if (!victim) break;
           session.exercises = session.exercises.filter((x: any) => x !== victim);
           list.splice(list.indexOf(victim), 1);
-          total -= (victim.sets || 0);
+          total -= victim.sets || 0;
         }
       }
       // (2) Строгий кап числа упражнений (после аддитивных проходов).
@@ -4219,10 +5667,12 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
         if (alive.length === 0) return null;
         const bySets = (a: any, b: any) => (a.sets || 0) - (b.sets || 0);
         return (
-          alive.filter((e: any) => isIso(e.name || '') && /calves|abs|forearms|traps/.test((e as any).muscle) === false).sort(bySets)[0]
-          || alive.filter((e: any) => e.role === 'accessory' && isIso(e.name || '')).sort(bySets)[0]
-          || alive.filter((e: any) => e.role === 'accessory').sort(bySets)[0]
-          || null
+          alive
+            .filter((e: any) => isIso(e.name || '') && /calves|abs|forearms|traps/.test((e as any).muscle) === false)
+            .sort(bySets)[0] ||
+          alive.filter((e: any) => e.role === 'accessory' && isIso(e.name || '')).sort(bySets)[0] ||
+          alive.filter((e: any) => e.role === 'accessory').sort(bySets)[0] ||
+          null
         );
       };
       let guard = 0;
@@ -4238,19 +5688,18 @@ export function enforceSessionRealism(plan: BBPlan, options: BBFinalizeOptions =
 /** Суперсеты-антагонисты: пары грудь↔спина, бицепс↔трицепс, квадры↔хамсы.
  *  Помечаем supersetWith + comment (лимиты не меняются), максимум 3 пары/сессию. */
 const ANTAGONIST_PAIRS: Array<[string, string]> = [
-  ['chest', 'back'], ['back', 'chest'],
-  ['biceps', 'triceps'], ['triceps', 'biceps'],
-  ['quads', 'hamstrings'], ['hamstrings', 'quads'],
+  ['chest', 'back'],
+  ['back', 'chest'],
+  ['biceps', 'triceps'],
+  ['triceps', 'biceps'],
+  ['quads', 'hamstrings'],
+  ['hamstrings', 'quads'],
 ];
 
 /** Фаза 2.8: закодировать структуру пары — supersetGroup/supersetSlot + rest=0
  *  на первом упражнении (сразу на партнёра, отдых после второго). Детерминизм:
  *  groupId вычисляется из week/session/pair, без module-level счётчика. */
-function pairSupersetStructure(
-  a: any, b: any,
-  groupId: number,
-  label: string,
-): void {
+function pairSupersetStructure(a: any, b: any, groupId: number, label: string): void {
   a.supersetWith = b.name;
   b.supersetWith = a.name;
   a.supersetGroup = groupId;
@@ -4279,12 +5728,17 @@ export function markAntagonistSupersets(plan: BBPlan): void {
       for (const ex of working) {
         if (paired.has(ex)) continue;
         const axA = axialCostOf(ex.name || '');
-        const mate = working.find((o: any) => !paired.has(o) && o !== ex
-          && !(axA >= 2 && axialCostOf(o.name || '') >= 2)
-          && ANTAGONIST_PAIRS.some(([a, b]) => a === ex.muscle && b === o.muscle));
+        const mate = working.find(
+          (o: any) =>
+            !paired.has(o) &&
+            o !== ex &&
+            !(axA >= 2 && axialCostOf(o.name || '') >= 2) &&
+            ANTAGONIST_PAIRS.some(([a, b]) => a === ex.muscle && b === o.muscle),
+        );
         if (!mate) continue;
         pairSupersetStructure(ex, mate, week.week * 100 + (session.weekOffset || 0) * 10 + pairs, 'антагонист');
-        paired.add(ex); paired.add(mate);
+        paired.add(ex);
+        paired.add(mate);
         pairs++;
         if (pairs >= 3) break;
       }
@@ -4309,11 +5763,20 @@ export function markSameMuscleSupersets(plan: BBPlan): void {
         if (pairs >= 2) break;
         // compound (primary) этой мышцы + её изоляция (по имени — роль может
         // быть primary в спец-планах; «пробить» = база + изоляция одной группы).
-        const compound = exs.find(e => !paired.has(e) && isCompoundEx(e));
-        const iso = exs.find(e => !paired.has(e) && e !== compound && !isCompoundEx(e) && (e.role === 'accessory' || e.character === 'памп'));
+        const compound = exs.find((e) => !paired.has(e) && isCompoundEx(e));
+        const iso = exs.find(
+          (e) =>
+            !paired.has(e) && e !== compound && !isCompoundEx(e) && (e.role === 'accessory' || e.character === 'памп'),
+        );
         if (!compound || !iso) continue;
-        pairSupersetStructure(compound, iso, week.week * 100 + (session.weekOffset || 0) * 10 + pairs + 20, 'одна группа — добить');
-        paired.add(compound); paired.add(iso);
+        pairSupersetStructure(
+          compound,
+          iso,
+          week.week * 100 + (session.weekOffset || 0) * 10 + pairs + 20,
+          'одна группа — добить',
+        );
+        paired.add(compound);
+        paired.add(iso);
         pairs++;
       }
     }
@@ -4330,18 +5793,28 @@ export function markPreExhaustPairs(plan: BBPlan): void {
       const working = session.exercises.filter((e: any) => !(e as any).warmupActivator);
       if (working.length < 2) continue;
       // Целевой компаунд дня = первый primary+тяж compound (не занятый другим суперсетом).
-      const compound = working.find(e => e.role === 'primary' && e.character === 'тяж' && isCompoundEx(e) && !e.supersetWith);
+      const compound = working.find(
+        (e) => e.role === 'primary' && e.character === 'тяж' && isCompoundEx(e) && !e.supersetWith,
+      );
       if (!compound) continue;
       const muscle = compound.muscle;
       // Изоляция той же мышцы, идущая ПЕРЕД компаундом (pre-exhaust).
-      const iso = working.find(e => e !== compound && e.muscle === muscle && !isCompoundEx(e) && working.indexOf(e) < working.indexOf(compound) && !e.supersetWith);
+      const iso = working.find(
+        (e) =>
+          e !== compound &&
+          e.muscle === muscle &&
+          !isCompoundEx(e) &&
+          working.indexOf(e) < working.indexOf(compound) &&
+          !e.supersetWith,
+      );
       if (!iso) continue;
       // Пред-истощение: изоляция идёт ПЕРВОЙ, компаунд сразу за ней (rest=0 на изоляции).
       // Маркер '⚡ Пред-истощение: без отдыха →' — контракт тестов/UI (f06c841b7);
       // pairSupersetStructure пишет только '🔗 Суперсет' (F2.8), маркер добавляем.
       pairSupersetStructure(iso, compound, week.week * 100 + (session.weekOffset || 0) * 10 + 40, 'пред-истощение');
       if (!String((iso as any).comment || '').includes('Пред-истощение')) {
-        (iso as any).comment = `${(iso as any).comment || ''} · ⚡ Пред-истощение: без отдыха → «${compound.name}»`.replace(/^\s*·\s*/, '');
+        (iso as any).comment =
+          `${(iso as any).comment || ''} · ⚡ Пред-истощение: без отдыха → «${compound.name}»`.replace(/^\s*·\s*/, '');
       }
     }
   }
@@ -4354,15 +5827,22 @@ export function markPostExhaustPairs(plan: BBPlan): void {
     for (const session of week.sessions) {
       const working = session.exercises.filter((e: any) => !(e as any).warmupActivator);
       if (working.length < 2) continue;
-      const compound = working.find(e => e.role === 'primary' && isCompoundEx(e) && !e.supersetWith);
+      const compound = working.find((e) => e.role === 'primary' && isCompoundEx(e) && !e.supersetWith);
       if (!compound) continue;
-      const iso = working.find(e => e !== compound && e.muscle === compound.muscle && !isCompoundEx(e) && !e.supersetWith);
+      const iso = working.find(
+        (e) => e !== compound && e.muscle === compound.muscle && !isCompoundEx(e) && !e.supersetWith,
+      );
       if (!iso) continue;
       compound.restSeconds = 40;
-      if (Array.isArray(compound.workSets)) compound.workSets = compound.workSets.map((ws: any) => ({ ...ws, restSeconds: 40 }));
+      if (Array.isArray(compound.workSets))
+        compound.workSets = compound.workSets.map((ws: any) => ({ ...ws, restSeconds: 40 }));
       pairSupersetStructure(compound, iso, week.week * 100 + (session.weekOffset || 0) * 10 + 45, 'post-exhaust');
       if (!String((compound as any).comment || '').includes('Post-exhaust')) {
-        (compound as any).comment = `${(compound as any).comment || ''} · 🎯 Post-exhaust: добивка без длинной паузы (40с) → «${iso.name}»`.replace(/^\s*·\s*/, '');
+        (compound as any).comment =
+          `${(compound as any).comment || ''} · 🎯 Post-exhaust: добивка без длинной паузы (40с) → «${iso.name}»`.replace(
+            /^\s*·\s*/,
+            '',
+          );
       }
     }
   }
@@ -4371,16 +5851,17 @@ export function markPostExhaustPairs(plan: BBPlan): void {
 /** Убрать точные дубли упражнений в сессии («две тяги подряд»): оставляем первое
  *  (после упорядочивания — обычно primary/тяжелее). Разминка не трогается. */
 function dedupeExactExercises(plan: BBPlan): void {
-  for (const week of plan.weeks) for (const session of week.sessions) {
-    const seen = new Set<string>();
-    session.exercises = session.exercises.filter((e: any) => {
-      if ((e as any).warmupActivator) return true;
-      const key = `${e.muscle}:${e.name}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      return true;
-    });
-  }
+  for (const week of plan.weeks)
+    for (const session of week.sessions) {
+      const seen = new Set<string>();
+      session.exercises = session.exercises.filter((e: any) => {
+        if ((e as any).warmupActivator) return true;
+        const key = `${e.muscle}:${e.name}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+      });
+    }
 }
 
 /** Гигант-сет: 3 упражнения ОДНОЙ группы (компаунд + 2 изоляции) подряд без отдыха.
@@ -4397,15 +5878,15 @@ export function markGiantSets(plan: BBPlan): void {
       for (const exs of Object.values(byMuscle)) {
         if (done) break;
         if (exs.length < 3) continue;
-        const compound = exs.find(e => isCompoundEx(e));
-        const others = exs.filter(e => e !== compound);
+        const compound = exs.find((e) => isCompoundEx(e));
+        const others = exs.filter((e) => e !== compound);
         if (!compound || others.length < 2) continue;
         // Гигант-сет — 3 упражнения ОДНОЙ группы: база + 2 других движения
         // группы (изоляции в приоритете; в спец-планах изоляции могут быть
         // primary — это не отменяет методику).
-        const isos = others.filter(e => !isCompoundEx(e));
+        const isos = others.filter((e) => !isCompoundEx(e));
         const members = [compound, ...(isos.length >= 2 ? isos.slice(0, 2) : others.slice(0, 2))];
-        const label = members.map(e => e.name).join(' → ');
+        const label = members.map((e) => e.name).join(' → ');
         const groupId = week.week * 100 + (session.weekOffset || 0) * 10 + 70;
         members.forEach((m, idx) => {
           m.supersetGroup = groupId;
@@ -4413,7 +5894,10 @@ export function markGiantSets(plan: BBPlan): void {
           if (idx < members.length - 1 && Array.isArray(m.workSets)) {
             for (const ws of m.workSets) ws.restSeconds = 0;
           }
-          m.comment = (m.comment || '') + (m.comment ? ' · ' : '') + `🔄 Гигант-сет: ${label} — 3 упражнения одной группы без отдыха`;
+          m.comment =
+            (m.comment || '') +
+            (m.comment ? ' · ' : '') +
+            `🔄 Гигант-сет: ${label} — 3 упражнения одной группы без отдыха`;
         });
         done = true;
       }
@@ -4425,23 +5909,50 @@ export function markGiantSets(plan: BBPlan): void {
  *  памп-изоляциям сессии (cap 5 сетов/упражнение сохраняется).
  *  Волна-3.4: единый источник — REP_SCHEMES (repRange/rest/имя): GVT = ровно
  *  10×10 (ранее reps[1]=12 → фактически 12 повторов), Gironda = 8×8 (было 10). */
-const VOLUME_SCHEMES: Record<string, { target: number; reps: [number, number]; rest: number; label: string; tempo: string }> = {
-  gvt: { target: 10, reps: REP_SCHEMES.gvt.repRange, rest: REP_SCHEMES.gvt.restSec, label: REP_SCHEMES.gvt.nameRu, tempo: REP_SCHEMES.gvt.tempo },
-  fst7: { target: 7, reps: REP_SCHEMES.fst7.repRange, rest: REP_SCHEMES.fst7.restSec, label: REP_SCHEMES.fst7.nameRu, tempo: REP_SCHEMES.fst7.tempo },
-  gironda: { target: 8, reps: REP_SCHEMES.gironda_8x8.repRange, rest: REP_SCHEMES.gironda_8x8.restSec, label: REP_SCHEMES.gironda_8x8.nameRu, tempo: REP_SCHEMES.gironda_8x8.tempo },
+const VOLUME_SCHEMES: Record<
+  string,
+  { target: number; reps: [number, number]; rest: number; label: string; tempo: string }
+> = {
+  gvt: {
+    target: 10,
+    reps: REP_SCHEMES.gvt.repRange,
+    rest: REP_SCHEMES.gvt.restSec,
+    label: REP_SCHEMES.gvt.nameRu,
+    tempo: REP_SCHEMES.gvt.tempo,
+  },
+  fst7: {
+    target: 7,
+    reps: REP_SCHEMES.fst7.repRange,
+    rest: REP_SCHEMES.fst7.restSec,
+    label: REP_SCHEMES.fst7.nameRu,
+    tempo: REP_SCHEMES.fst7.tempo,
+  },
+  gironda: {
+    target: 8,
+    reps: REP_SCHEMES.gironda_8x8.repRange,
+    rest: REP_SCHEMES.gironda_8x8.restSec,
+    label: REP_SCHEMES.gironda_8x8.nameRu,
+    tempo: REP_SCHEMES.gironda_8x8.tempo,
+  },
 };
 /** Применить схему объёма к одному упражнению (сеты/reps/отдых/темп/workSets/коммент). */
-function assignSchemeSets(ex: any, sets: number, cfg: { reps: [number, number]; rest: number; label: string; tempo?: string }, weightScale = 1): void {
+function assignSchemeSets(
+  ex: any,
+  sets: number,
+  cfg: { reps: [number, number]; rest: number; label: string; tempo?: string },
+  weightScale = 1,
+): void {
   if (cfg.tempo) {
     (ex as any).tempoSpec = cfg.tempo;
     if (Array.isArray(ex.workSets)) ex.workSets = ex.workSets.map((ws: any) => ({ ...ws, tempo: cfg.tempo }));
   }
-  const needsUpdate = sets !== ex.sets
-    || !ex.repsRange
-    || ex.repsRange[0] !== cfg.reps[0]
-    || ex.repsRange[1] !== cfg.reps[1]
-    || ex.restSeconds !== cfg.rest
-    || Number((ex as any).schemeAssignedSets) !== sets;
+  const needsUpdate =
+    sets !== ex.sets ||
+    !ex.repsRange ||
+    ex.repsRange[0] !== cfg.reps[0] ||
+    ex.repsRange[1] !== cfg.reps[1] ||
+    ex.restSeconds !== cfg.rest ||
+    Number((ex as any).schemeAssignedSets) !== sets;
   if (needsUpdate) {
     ex.sets = sets;
     ex.repsRange = cfg.reps;
@@ -4451,23 +5962,37 @@ function assignSchemeSets(ex: any, sets: number, cfg: { reps: [number, number]; 
     const applyWeightScale = weightScale !== 1 && !(ex as any).__schemeWeightScaled;
     if (Array.isArray(ex.workSets) && ex.workSets.length > 0) {
       const sample = ex.workSets[ex.workSets.length - 1];
-      const scaledW = applyWeightScale && Number(sample.weight) > 0
-        ? Math.max(5, Math.round(Number(sample.weight) * weightScale * 10) / 10)
-        : sample.weight;
-      ex.workSets = Array.from({ length: sets }, () => ({ ...sample, weight: scaledW, reps: cfg.reps[1], restSeconds: cfg.rest, ...(cfg.tempo ? { tempo: cfg.tempo } : {}) }));
+      const scaledW =
+        applyWeightScale && Number(sample.weight) > 0
+          ? Math.max(5, Math.round(Number(sample.weight) * weightScale * 10) / 10)
+          : sample.weight;
+      ex.workSets = Array.from({ length: sets }, () => ({
+        ...sample,
+        weight: scaledW,
+        reps: cfg.reps[1],
+        restSeconds: cfg.rest,
+        ...(cfg.tempo ? { tempo: cfg.tempo } : {}),
+      }));
     }
     if (applyWeightScale) {
       (ex as any).__schemeWeightScaled = true;
       if (Array.isArray(ex.warmupSets) && ex.warmupSets.length > 0) {
         ex.warmupSets = ex.warmupSets.map((ws: any) => ({
           ...ws,
-          ...(Number.isFinite(Number(ws?.load)) ? { load: Math.max(0, Math.round(Number(ws.load) * weightScale * 2) / 2) } : {}),
-          ...(Number.isFinite(Number(ws?.weight)) ? { weight: Math.max(0, Math.round(Number(ws.weight) * weightScale * 2) / 2) } : {}),
+          ...(Number.isFinite(Number(ws?.load))
+            ? { load: Math.max(0, Math.round(Number(ws.load) * weightScale * 2) / 2) }
+            : {}),
+          ...(Number.isFinite(Number(ws?.weight))
+            ? { weight: Math.max(0, Math.round(Number(ws.weight) * weightScale * 2) / 2) }
+            : {}),
         }));
       }
     }
     if (!String(ex.comment || '').includes(cfg.label)) {
-      ex.comment = (ex.comment || '') + (ex.comment ? ' · ' : '') + `${cfg.label} (${sets}×${cfg.reps[0]}-${cfg.reps[1]}, отдых ${cfg.rest}с)`;
+      ex.comment =
+        (ex.comment || '') +
+        (ex.comment ? ' · ' : '') +
+        `${cfg.label} (${sets}×${cfg.reps[0]}-${cfg.reps[1]}, отдых ${cfg.rest}с)`;
     }
     (ex as any).schemeBaseComment = ex.comment;
   }
@@ -4481,7 +6006,6 @@ function assignSchemeSets(ex: any, sets: number, cfg: { reps: [number, number]; 
  */
 export { reconcileSchemeComments } from './bb-scheme-comment-reconcile';
 
-
 export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Seven?: boolean }): void {
   const cfg = VOLUME_SCHEMES[scheme];
   if (!cfg) return;
@@ -4491,12 +6015,14 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
   const fst7MrvSkips: string[] = [];
   const fst7Overflow: Array<{ muscle: string; extra: number }> = [];
   for (const week of plan.weeks) {
-    if (isDeloadLikeWeek(week) || week.phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week)) continue;
+    if (isDeloadLikeWeek(week) || week.phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week))
+      continue;
     const weekDirect: Record<string, number> = {};
-    for (const s of week.sessions) for (const e of s.exercises) {
-      if ((e as any).warmupActivator) continue;
-      weekDirect[e.muscle] = (weekDirect[e.muscle] || 0) + (e.sets || 0);
-    }
+    for (const s of week.sessions)
+      for (const e of s.exercises) {
+        if ((e as any).warmupActivator) continue;
+        weekDirect[e.muscle] = (weekDirect[e.muscle] || 0) + (e.sets || 0);
+      }
     const schemeApplied = new Set<string>();
     const musclesWithPumpAccessory = new Set<string>();
     for (const s of week.sessions) {
@@ -4508,7 +6034,10 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
     }
     const sessionsByPref = isClassical
       ? [...week.sessions]
-      : [...week.sessions.filter(s => s.character === 'памп'), ...week.sessions.filter(s => s.character !== 'памп')];
+      : [
+          ...week.sessions.filter((s) => s.character === 'памп'),
+          ...week.sessions.filter((s) => s.character !== 'памп'),
+        ];
     for (const session of sessionsByPref) {
       const byMuscle: Record<string, any[]> = {};
       for (const ex of session.exercises) {
@@ -4530,10 +6059,11 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
             continue;
           }
           let weekIndirect = 0;
-          for (const s of week.sessions) for (const e of s.exercises) {
-            if ((e as any).warmupActivator) continue;
-            weekIndirect += indirectToMuscle(e, muscle);
-          }
+          for (const s of week.sessions)
+            for (const e of s.exercises) {
+              if ((e as any).warmupActivator) continue;
+              weekIndirect += indirectToMuscle(e, muscle);
+            }
           if (newTotal + weekIndirect > cap * BB_MRV_TOLERANCE) {
             if (scheme === 'fst7') fst7MrvSkips.push(muscle);
             continue;
@@ -4541,17 +6071,24 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
         }
         // Классический GVT (10×10 ~60% 1RM) / Gironda (8×8 ~60% 1RM): одно главное движение мышцы.
         if (isClassical) {
-          const mainEx = exs.find(e => e.role === 'primary' && isCompoundEx(e))
-            || exs.find(e => isCompoundEx(e))
-            || exs[0];
-          if (!isCompoundEx(mainEx) && ['hamstrings', 'quads', 'glutes', 'chest', 'back', 'shoulders'].includes(muscle)) {
+          const mainEx =
+            exs.find((e) => e.role === 'primary' && isCompoundEx(e)) || exs.find((e) => isCompoundEx(e)) || exs[0];
+          if (
+            !isCompoundEx(mainEx) &&
+            ['hamstrings', 'quads', 'glutes', 'chest', 'back', 'shoulders'].includes(muscle)
+          ) {
             continue;
           }
           const before = Number((mainEx as any).sets) || 0;
           const potentialDonors = week.sessions
-            .flatMap(s => s.exercises)
-            .filter((e: any) => e !== mainEx && !(e as any).warmupActivator
-              && e.muscle === muscle && Number((e as any).schemeAssignedSets || 0) === 0);
+            .flatMap((s) => s.exercises)
+            .filter(
+              (e: any) =>
+                e !== mainEx &&
+                !(e as any).warmupActivator &&
+                e.muscle === muscle &&
+                Number((e as any).schemeAssignedSets || 0) === 0,
+            );
           const cuttable = potentialDonors.reduce((acc: number, d: any) => {
             const floor = d.role === 'primary' ? 3 : 2;
             return acc + Math.max(0, (Number(d.sets) || 0) - floor);
@@ -4560,22 +6097,32 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
           const projectedDirect = (weekDirect[muscle] || 0) + rawAdd - Math.min(rawAdd, cuttable);
           if (cap) {
             let weekIndirect = 0;
-            for (const s of week.sessions) for (const e of s.exercises) {
-              if ((e as any).warmupActivator) continue;
-              weekIndirect += indirectToMuscle(e, muscle);
-            }
+            for (const s of week.sessions)
+              for (const e of s.exercises) {
+                if ((e as any).warmupActivator) continue;
+                weekIndirect += indirectToMuscle(e, muscle);
+              }
             if (projectedDirect + weekIndirect > cap * BB_MRV_TOLERANCE) continue;
           }
           schemeApplied.add(muscle);
-          const loadMult = scheme === 'gvt' ? 0.80 : 0.78;
+          const loadMult = scheme === 'gvt' ? 0.8 : 0.78;
           assignSchemeSets(mainEx, cfg.target, cfg, loadMult);
           let need = cfg.target - before;
           if (need > 0) {
             const donors = week.sessions
-              .flatMap(s => s.exercises)
-              .filter((e: any) => e !== mainEx && !(e as any).warmupActivator
-                && e.muscle === muscle && Number((e as any).schemeAssignedSets || 0) === 0)
-              .sort((a: any, b: any) => (a.role === 'accessory' ? -1 : 1) - (b.role === 'accessory' ? -1 : 1) || (b.sets || 0) - (a.sets || 0));
+              .flatMap((s) => s.exercises)
+              .filter(
+                (e: any) =>
+                  e !== mainEx &&
+                  !(e as any).warmupActivator &&
+                  e.muscle === muscle &&
+                  Number((e as any).schemeAssignedSets || 0) === 0,
+              )
+              .sort(
+                (a: any, b: any) =>
+                  (a.role === 'accessory' ? -1 : 1) - (b.role === 'accessory' ? -1 : 1) ||
+                  (b.sets || 0) - (a.sets || 0),
+              );
             for (const d of donors as any[]) {
               if (need <= 0) break;
               const floor = d.role === 'primary' ? 3 : 2;
@@ -4591,7 +6138,7 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
         }
         schemeApplied.add(muscle);
         if (scheme === 'fst7' && opts?.fst7Seven) {
-          const fin = [...exs].reverse().find(e => (e as any).role === 'accessory') || exs[exs.length - 1];
+          const fin = [...exs].reverse().find((e) => (e as any).role === 'accessory') || exs[exs.length - 1];
           const before = Number((fin as any).sets) || 0;
           assignSchemeSets(fin, 7, cfg);
           // Финишер не должен ДОБАВЛЯТЬ недельный объём: FST-7 — это
@@ -4604,9 +6151,14 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
           let need = 7 - before;
           if (need > 0) {
             const donors = week.sessions
-              .flatMap(s => s.exercises)
-              .filter((e: any) => e !== fin && !(e as any).warmupActivator
-                && e.muscle === muscle && !/FST-7/.test(String(e.comment || '')))
+              .flatMap((s) => s.exercises)
+              .filter(
+                (e: any) =>
+                  e !== fin &&
+                  !(e as any).warmupActivator &&
+                  e.muscle === muscle &&
+                  !/FST-7/.test(String(e.comment || '')),
+              )
               .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
             for (const d of donors as any[]) {
               if (need <= 0) break;
@@ -4638,13 +6190,13 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
     }
   }
   if (scheme === 'fst7' && fst7MrvSkips.length) {
-    const uniq = [...new Set(fst7MrvSkips)].map(m => MUSCLE_RU_SHORT[m] || m).join(', ');
+    const uniq = [...new Set(fst7MrvSkips)].map((m) => MUSCLE_RU_SHORT[m] || m).join(', ');
     const line = `📐 FST-7 (5+2) не применён на ${uniq}: мышца уже на MRV недели. Режим «7 в одном» объём не добавляет и применяется всегда; если нужен именно он — включите 7-сетовый финишер (enhanced, без joint-guard).`;
     const rat = ((plan as any).rationale ||= []);
     if (!rat.includes(line)) rat.push(line);
   }
   if (scheme === 'fst7' && fst7Overflow.length) {
-    const uniq = [...new Set(fst7Overflow.map(o => MUSCLE_RU_SHORT[o.muscle] || o.muscle))].join(', ');
+    const uniq = [...new Set(fst7Overflow.map((o) => MUSCLE_RU_SHORT[o.muscle] || o.muscle))].join(', ');
     const total = fst7Overflow.reduce((a, b) => a + b.extra, 0);
     const line = `📐 FST-7 (${uniq}): финишер получил 7 подходов, доноров не хватило — недельный объём вырос на ${ruCount(total, RU_SETS)}. Это осознанный оверрич на блок: следите за восстановлением и силовыми.`;
     const rat = ((plan as any).rationale ||= []);
@@ -4658,8 +6210,12 @@ function addAdaptiveMEVFeeders(plan: BBPlan, options: BBFinalizeOptions): void {
   const excludedMuscles = new Set(options.excludedMuscles || []);
   const gradedMuscles = new Set(options.gradedMuscles || []);
   const equipment = normalizeEquipmentIds(options.equipment || []);
-  const candidates = EXERCISE_CATALOG.filter(candidate => {
-    if (candidate.type !== 'isolation' && (candidate as any).exerciseType !== 'isolation' || bbExerciseTier(candidate) > 2) return false;
+  const candidates = EXERCISE_CATALOG.filter((candidate) => {
+    if (
+      (candidate.type !== 'isolation' && (candidate as any).exerciseType !== 'isolation') ||
+      bbExerciseTier(candidate) > 2
+    )
+      return false;
     if (excluded.has(candidate.id) || excluded.has(candidate.name)) return false;
     if (excludedMuscles.has(candidate.group) || excludedMuscles.has(trueMuscleOf(candidate) || '')) return false;
     if (options.avoidAxialLoad && isAxialLoadExercise(candidate as any)) return false;
@@ -4667,7 +6223,7 @@ function addAdaptiveMEVFeeders(plan: BBPlan, options: BBFinalizeOptions): void {
     if (equipment.length > 0 && !equipmentAllows(equipment, candidate.equipment as any)) return false;
     return trueMuscleOf(candidate) !== null;
   });
-  const muscles = [...new Set(candidates.map(candidate => trueMuscleOf(candidate) || ''))].filter(Boolean);
+  const muscles = [...new Set(candidates.map((candidate) => trueMuscleOf(candidate) || ''))].filter(Boolean);
   for (const week of plan.weeks) {
     // Волна 5.3: единый структурный детектор разгрузки (флаг/фаза/deload;
     // комментарий — только legacy-фолбэк для планов из storage).
@@ -4684,22 +6240,25 @@ function addAdaptiveMEVFeeders(plan: BBPlan, options: BBFinalizeOptions): void {
     // группу заново (UL4enh: пресс-жим в добавку поверх накормленных пучков).
     const groupEffectiveOf = (muscle: string): number => {
       if (muscle !== 'shoulders') return weekVolume[muscle]?.effectiveSets || 0;
-      return ['shoulders', 'delt_front', 'delt_mid', 'delt_rear']
-        .reduce((a, k) => a + (weekVolume[k]?.effectiveSets || 0), 0);
+      return ['shoulders', 'delt_front', 'delt_mid', 'delt_rear'].reduce(
+        (a, k) => a + (weekVolume[k]?.effectiveSets || 0),
+        0,
+      );
     };
     // Prioritize muscles by target-volume deficit (target vs effective), not just MEV.
     const deficitByMuscle = muscles
-      .filter(muscle => !donors.has(muscle))
+      .filter((muscle) => !donors.has(muscle))
       .map((muscle: string) => {
-      const landmarks = lmForFinalize(options, muscle);
-      const effectiveSets = groupEffectiveOf(muscle);
-      const target = plan.volumeTargets?.[muscle];
-      const targetSets = target?.targetSets ?? landmarks?.mav ?? 0;
-      const mev = landmarks?.mev ?? 0;
-      const deficit = Math.max(0, targetSets - effectiveSets);
-      const mevDeficit = Math.max(0, mev - effectiveSets);
-      return { muscle, landmarks, effectiveSets, target, targetSets, deficit, mevDeficit };
-    }).filter(item => item.landmarks && item.mevDeficit > 0)
+        const landmarks = lmForFinalize(options, muscle);
+        const effectiveSets = groupEffectiveOf(muscle);
+        const target = plan.volumeTargets?.[muscle];
+        const targetSets = target?.targetSets ?? landmarks?.mav ?? 0;
+        const mev = landmarks?.mev ?? 0;
+        const deficit = Math.max(0, targetSets - effectiveSets);
+        const mevDeficit = Math.max(0, mev - effectiveSets);
+        return { muscle, landmarks, effectiveSets, target, targetSets, deficit, mevDeficit };
+      })
+      .filter((item) => item.landmarks && item.mevDeficit > 0)
       .sort((a: any, b: any) => b.deficit - a.deficit || b.mevDeficit - a.mevDeficit);
 
     for (const { muscle, landmarks, effectiveSets, target } of deficitByMuscle) {
@@ -4709,19 +6268,32 @@ function addAdaptiveMEVFeeders(plan: BBPlan, options: BBFinalizeOptions): void {
       if (gradedMuscles.has(muscle)) continue;
       // Интеграция с builder-feeder: если мышца уже получила MEV coverage
       // (builder-путь, до normalize) — finalize не дублирует свою добивку.
-      const weekHasBuilderFeeder = week.sessions.some(s => s.exercises.some(e =>
-        /MEV coverage/.test(e.rationale || '') && bbMuscleGroup(e.muscle) === bbMuscleGroup(muscle)));
+      const weekHasBuilderFeeder = week.sessions.some((s) =>
+        s.exercises.some(
+          (e) => /MEV coverage/.test(e.rationale || '') && bbMuscleGroup(e.muscle) === bbMuscleGroup(muscle),
+        ),
+      );
       if (weekHasBuilderFeeder) continue;
-      const session = week.sessions.find(item => item.exercises.some(exercise => (trueMuscleOf({ name: exercise.name, muscle: exercise.muscle, type: (exercise as any).exerciseType } as any) || exercise.muscle) === muscle));
+      const session = week.sessions.find((item) =>
+        item.exercises.some(
+          (exercise) =>
+            (trueMuscleOf({
+              name: exercise.name,
+              muscle: exercise.muscle,
+              type: (exercise as any).exerciseType,
+            } as any) || exercise.muscle) === muscle,
+        ),
+      );
       if (!session || session.exercises.length >= (options.feederMaxExercises ?? 10)) continue;
       // Feeder volume is capped by MEV deficit, not full target deficit,
       // to avoid overloading the session with isolation feeders.
       let remaining = Math.max(0, landmarks.mev - effectiveSets);
       const sessionVolume = aggregateBBVolume([session])[muscle]?.directSets || 0;
-      const maxSetsPerSession = target?.maxSetsPerSession ?? Math.max(2, Math.ceil(landmarks.mrv / Math.max(1, target?.frequency || 1)));
+      const maxSetsPerSession =
+        target?.maxSetsPerSession ?? Math.max(2, Math.ceil(landmarks.mrv / Math.max(1, target?.frequency || 1)));
       remaining = Math.min(remaining, Math.max(0, maxSetsPerSession - sessionVolume));
       if (remaining <= 0) continue;
-      const used = new Set(session.exercises.map(exercise => exercise.name));
+      const used = new Set(session.exercises.map((exercise) => exercise.name));
       const baseWeight = options.workMax?.[muscle] || 50;
       const weight = Math.max(5, Math.round(baseWeight * 0.3 * 10) / 10);
       // Интеграция с allocation: максимум 2 feeder-слота на мышцу (3+ одинаковых
@@ -4731,14 +6303,17 @@ function addAdaptiveMEVFeeders(plan: BBPlan, options: BBFinalizeOptions): void {
       // Строгий A/B: избегаемый паттерн — в конец очереди (мягко — добивка
       // до MEV обязана встать, но выбираем не-avoided при наличии).
       const sessAvoid: string[] = (session as any)?.abAvoidPatterns || [];
-      const feederQueue = candidates.filter(item => trueMuscleOf(item) === muscle && !used.has(item.name));
+      const feederQueue = candidates.filter((item) => trueMuscleOf(item) === muscle && !used.has(item.name));
       if (sessAvoid.length > 0) {
         feederQueue.sort((a, b) => {
-          let pa = 0, pb = 0;
+          let pa = 0,
+            pb = 0;
           try {
             if (sessAvoid.includes(derivePattern(a))) pa = 1;
             if (sessAvoid.includes(derivePattern(b))) pb = 1;
-          } catch { /* одно упражнение не ломает добивку */ }
+          } catch {
+            /* одно упражнение не ломает добивку */
+          }
           return pa - pb;
         });
       }
@@ -4747,14 +6322,30 @@ function addAdaptiveMEVFeeders(plan: BBPlan, options: BBFinalizeOptions): void {
         // remaining — float (effectiveSets из aggregateBBVolume несёт косвенные
         // доли); без округления второй слот пушит sets=2.4000000000000004 →
         // sets_mismatch валидатора (female-beginner матрица).
-        const sets = feederSlots === 0
-          ? Math.min(5, Math.max(2, Math.ceil(remaining / 2)))
-          : Math.min(3, Math.max(2, Math.round(remaining)));
+        const sets =
+          feederSlots === 0
+            ? Math.min(5, Math.max(2, Math.ceil(remaining / 2)))
+            : Math.min(3, Math.max(2, Math.round(remaining)));
         if (sets < 2) break;
-        const workSets = Array.from({ length: sets }, () => ({ reps: 15, rir: 3, weight, tempo: '3-0-1-0', restSeconds: 45 }));
+        const workSets = Array.from({ length: sets }, () => ({
+          reps: 15,
+          rir: 3,
+          weight,
+          tempo: '3-0-1-0',
+          restSeconds: 45,
+        }));
         session.exercises.push({
-          muscle, name: candidate.name, exerciseName: candidate.name, role: 'accessory', character: 'памп', sets,
-          repsRange: [12, 20], rir: 3, workSets, tempoSpec: '3-0-1-0', restSeconds: 45,
+          muscle,
+          name: candidate.name,
+          exerciseName: candidate.name,
+          role: 'accessory',
+          character: 'памп',
+          sets,
+          repsRange: [12, 20],
+          rir: 3,
+          workSets,
+          tempoSpec: '3-0-1-0',
+          restSeconds: 45,
           comment: `Добивка до минимума MEV: ${sets}×12-20 (RIR 3, темп 3-0-1-0, отдых 45с) для покрытия минимума MEV ${ruCount(landmarks.mev, RU_SETS)} @${weight} кг; лимит сессии ${maxSetsPerSession}. Дефицит до цели: ${ruCount(target ? target.targetSets - effectiveSets : 0, RU_SETS)} — добивка даёт базовый стимул, не перегружая.`,
           rationale: `Авто-добивка до MEV для «${muscle}»: добавлен ${candidate.name} ${sets}×12-20 — минимум для роста, без перегрузки`,
           warmupSets: [],
@@ -4775,18 +6366,37 @@ function addAdaptiveMEVFeeders(plan: BBPlan, options: BBFinalizeOptions): void {
  * ровно один раз на кандидата, победитель — первый с максимальным счётом
  * (как у стабильной сортировки).
  */
-function bestReplacementFor<T>(candidates: readonly T[], score: (c: T) => number, ok: (c: T) => boolean): T | undefined {
+function bestReplacementFor<T>(
+  candidates: readonly T[],
+  score: (c: T) => number,
+  ok: (c: T) => boolean,
+): T | undefined {
   let best: T | undefined;
   let bestScore = -Infinity;
   for (const candidate of candidates) {
     if (!ok(candidate)) continue;
     const value = score(candidate);
-    if (value > bestScore) { bestScore = value; best = candidate; }
+    if (value > bestScore) {
+      bestScore = value;
+      best = candidate;
+    }
   }
   return best;
 }
 
-function applyControlledAccessoryRotation(plan: BBPlan, options: Pick<BBFinalizeOptions, 'equipment' | 'excludedExercises' | 'avoidAxialLoad' | 'excludedMuscles' | 'mobilityRestrictions' | 'level' | 'rotationMode'> = {}): void {
+function applyControlledAccessoryRotation(
+  plan: BBPlan,
+  options: Pick<
+    BBFinalizeOptions,
+    | 'equipment'
+    | 'excludedExercises'
+    | 'avoidAxialLoad'
+    | 'excludedMuscles'
+    | 'mobilityRestrictions'
+    | 'level'
+    | 'rotationMode'
+  > = {},
+): void {
   if (options.rotationMode === 'forbid') return;
   const optionsEquipment = options.equipment || [];
   const excluded = new Set(options.excludedExercises || []);
@@ -4809,14 +6419,15 @@ function applyControlledAccessoryRotation(plan: BBPlan, options: Pick<BBFinalize
             if (/тренажёр|тренажер|машин/.test(value)) return 'machine';
             return 'other';
           };
-          const phaseEquipment = phase === 'accumulation'
-            ? ['machine', 'cable', 'dumbbell']
-            : phase === 'deload'
-              ? ['machine', 'cable', 'bodyweight']
-              : ['barbell', 'smith', 'machine', 'dumbbell'];
-          const replacementScore = (candidate: typeof EXERCISE_CATALOG[number]): number => {
+          const phaseEquipment =
+            phase === 'accumulation'
+              ? ['machine', 'cable', 'dumbbell']
+              : phase === 'deload'
+                ? ['machine', 'cable', 'bodyweight']
+                : ['barbell', 'smith', 'machine', 'dumbbell'];
+          const replacementScore = (candidate: (typeof EXERCISE_CATALOG)[number]): number => {
             const eq = String(candidate.equipment || '').toLowerCase();
-            const phaseIndex = phaseEquipment.findIndex(preferred => eq.includes(preferred));
+            const phaseIndex = phaseEquipment.findIndex((preferred) => eq.includes(preferred));
             const sameEquipment = eq === equipmentOf(exercise.name) ? 1 : 0;
             const canonical = bbExerciseTier(candidate) === 1 ? 2 : 0;
             const phaseBonus = phaseIndex < 0 ? 0 : (phaseEquipment.length - phaseIndex) * 3;
@@ -4825,7 +6436,8 @@ function applyControlledAccessoryRotation(plan: BBPlan, options: Pick<BBFinalize
           const replacement = bestReplacementFor(catalogByMuscle(exercise.muscle), replacementScore, (candidate) => {
             if (isBBJunk(candidate) || !isPoolAllowed(options.level, candidate)) return false;
             if (excluded.has(candidate.id) || excluded.has(candidate.name)) return false;
-            if (excludedMuscles.has(candidate.group) || excludedMuscles.has(trueMuscleOf(candidate) || '')) return false;
+            if (excludedMuscles.has(candidate.group) || excludedMuscles.has(trueMuscleOf(candidate) || ''))
+              return false;
             if (options.avoidAxialLoad && isAxialLoadExercise(candidate as any)) return false;
             if (isMobilityRestricted(candidate, options.mobilityRestrictions)) return false;
             if (usedNames.has(candidate.name) || bbExerciseTier(candidate) > 2) return false;
@@ -4849,16 +6461,26 @@ function applyControlledAccessoryRotation(plan: BBPlan, options: Pick<BBFinalize
                 const type = typeHint || String((cat as any)?.type || '');
                 return derivePattern({ name, group: exercise.muscle, type: type || undefined } as any);
               };
-              const curClass = /^isolation/.test(patOf(exercise.name, String((exercise as any).type || (exercise as any).exerciseType || '')));
+              const curClass = /^isolation/.test(
+                patOf(exercise.name, String((exercise as any).type || (exercise as any).exerciseType || '')),
+              );
               const candClass = /^isolation/.test(patOf(candidate.name, String((candidate as any).type || '')));
               if (curClass !== candClass) return false;
             }
             if (optionsEquipment.length > 0) {
-              const candidateEquipment = Array.isArray(candidate.equipment) ? candidate.equipment : [String(candidate.equipment || '')];
-              if (candidateEquipment.length > 0 && !candidateEquipment.some(item => optionsEquipment.includes(item))) return false;
+              const candidateEquipment = Array.isArray(candidate.equipment)
+                ? candidate.equipment
+                : [String(candidate.equipment || '')];
+              if (candidateEquipment.length > 0 && !candidateEquipment.some((item) => optionsEquipment.includes(item)))
+                return false;
             }
-            if (derivePattern(candidate) === pattern && equipmentOf(candidate.name) === equipmentOf(exercise.name)) return false;
-            return candidate.type === 'isolation' || (exercise as any).type === 'compound' || (exercise as any).exerciseType === 'compound';
+            if (derivePattern(candidate) === pattern && equipmentOf(candidate.name) === equipmentOf(exercise.name))
+              return false;
+            return (
+              candidate.type === 'isolation' ||
+              (exercise as any).type === 'compound' ||
+              (exercise as any).exerciseType === 'compound'
+            );
           });
           if (replacement) {
             const oldName = exercise.name;
@@ -4878,12 +6500,19 @@ function applyControlledAccessoryRotation(plan: BBPlan, options: Pick<BBFinalize
             const loadRatio = newRatio / oldRatio;
             exercise.name = replacement.name;
             exercise.exerciseName = replacement.name;
-            exercise.workSets = (exercise.workSets || []).map(set => ({
+            exercise.workSets = (exercise.workSets || []).map((set) => ({
               ...set,
               weight: Math.round(set.weight * loadRatio * 10) / 10,
             }));
-            exercise.comment = [exercise.comment?.replace(/\.\s*$/, ''), `Оборудование ротации: ${oldEquipment} → ${newEquipment}; вес скорректирован ×${loadRatio.toFixed(2)}`].filter(Boolean).join('. ');
-            exercise.rationale = [exercise.rationale, `Controlled rotation: ${oldName} -> ${replacement.name}`].filter(Boolean).join(' | ');
+            exercise.comment = [
+              exercise.comment?.replace(/\.\s*$/, ''),
+              `Оборудование ротации: ${oldEquipment} → ${newEquipment}; вес скорректирован ×${loadRatio.toFixed(2)}`,
+            ]
+              .filter(Boolean)
+              .join('. ');
+            exercise.rationale = [exercise.rationale, `Controlled rotation: ${oldName} -> ${replacement.name}`]
+              .filter(Boolean)
+              .join(' | ');
             usedNames.add(replacement.name);
             previousPatternByMuscle.set(exercise.muscle, derivePattern(replacement));
             continue;
@@ -4903,7 +6532,11 @@ function repairAdaptiveSafety(plan: BBPlan, options: BBFinalizeOptions): void {
   const bwOk = (candidate: any) => {
     const nm = String(candidate?.name || '');
     if (/подтяг|pull.?up|chin.?up/i.test(nm) && cap) {
-      const canPull = (cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0 || (cap.assistedPullUpLoad ?? 0) > 0;
+      const canPull =
+        (cap.pullUpsStrict ?? 0) >= 5 ||
+        (cap.chinUpsStrict ?? 0) >= 5 ||
+        (cap.weightedPullUpLoad ?? 0) > 0 ||
+        (cap.assistedPullUpLoad ?? 0) > 0;
       if (!canPull) return false;
     }
     if (cap?.dipsStrict === 0 && /брус|\bdips?\b/i.test(nm) && !/гравитрон|трен|машин|assist/i.test(nm)) return false;
@@ -4911,12 +6544,15 @@ function repairAdaptiveSafety(plan: BBPlan, options: BBFinalizeOptions): void {
     return true;
   };
   for (const week of plan.weeks) {
-    const excludedMuscles = expandExcludedMuscles([...(options.excludedMuscles || []), ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : [])]);
+    const excludedMuscles = expandExcludedMuscles([
+      ...(options.excludedMuscles || []),
+      ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : []),
+    ]);
     for (const session of week.sessions) {
       const toRemove = new Set<any>();
       for (const exercise of session.exercises) {
         if ((exercise as any).warmupActivator) continue;
-        const equipmentAllowed = (candidate: typeof EXERCISE_CATALOG[number]) => {
+        const equipmentAllowed = (candidate: (typeof EXERCISE_CATALOG)[number]) => {
           if (!candidate || !candidate.name) return false;
           if (!equipment.length) return true;
           const raw = Array.isArray(candidate.equipment) ? candidate.equipment : [String(candidate.equipment || '')];
@@ -4925,22 +6561,36 @@ function repairAdaptiveSafety(plan: BBPlan, options: BBFinalizeOptions): void {
         const catalogExercise = findCatalogExercise(exercise.name) || findCatalogExercise(exercise.exerciseName);
         const unknownWithEquipmentRestriction = equipment.length > 0 && !catalogExercise;
         const equipmentViolation = !!catalogExercise && !equipmentAllowed(catalogExercise as any);
-        const unsafe = excludedExercises.has(exercise.name)
-          || excludedExercises.has(exercise.exerciseName || '')
-          || (!!catalogExercise?.id && excludedExercises.has(catalogExercise.id))
-          || (options.avoidAxialLoad && isAxialLoadExercise({ name: exercise.name, id: exercise.exerciseName } as any))
-          || isMobilityRestricted(exercise, options.mobilityRestrictions)
-          || unknownWithEquipmentRestriction
-          || equipmentViolation;
+        const unsafe =
+          excludedExercises.has(exercise.name) ||
+          excludedExercises.has(exercise.exerciseName || '') ||
+          (!!catalogExercise?.id && excludedExercises.has(catalogExercise.id)) ||
+          (options.avoidAxialLoad && isAxialLoadExercise({ name: exercise.name, id: exercise.exerciseName } as any)) ||
+          isMobilityRestricted(exercise, options.mobilityRestrictions) ||
+          unknownWithEquipmentRestriction ||
+          equipmentViolation;
         // Исключённые мышцы здесь не ремонтируются: их удаляет purgeExcludedMuscleExercises.
         if (!unsafe) continue;
-        const sessionNames = new Set((session.exercises || [])
-          .filter((e: any) => e !== exercise)
-          .map((e: any) => String(e.name || '')));
+        const sessionNames = new Set(
+          (session.exercises || []).filter((e: any) => e !== exercise).map((e: any) => String(e.name || '')),
+        );
         const replacement = bestReplacementFor(
           catalogByMuscle(exercise.muscle),
-          (candidate: any) => -(exercise.role === 'primary' ? bbExerciseTier(candidate) : (candidate.type === 'isolation' ? 0 : 1)),
-          (candidate) => !isBBJunk(candidate) && isPoolAllowed(options.level, candidate) && bbExerciseTier(candidate) <= 2 && trueMuscleOf(candidate) === exercise.muscle && !excludedExercises.has(candidate.id) && !excludedExercises.has(candidate.name) && !excludedMuscles.has(candidate.group) && (!options.avoidAxialLoad || !isAxialLoadExercise(candidate as any)) && !isMobilityRestricted(candidate, options.mobilityRestrictions) && bwOk(candidate) && equipmentAllowed(candidate) && !sessionNames.has(String(candidate.name || '')),
+          (candidate: any) =>
+            -(exercise.role === 'primary' ? bbExerciseTier(candidate) : candidate.type === 'isolation' ? 0 : 1),
+          (candidate) =>
+            !isBBJunk(candidate) &&
+            isPoolAllowed(options.level, candidate) &&
+            bbExerciseTier(candidate) <= 2 &&
+            trueMuscleOf(candidate) === exercise.muscle &&
+            !excludedExercises.has(candidate.id) &&
+            !excludedExercises.has(candidate.name) &&
+            !excludedMuscles.has(candidate.group) &&
+            (!options.avoidAxialLoad || !isAxialLoadExercise(candidate as any)) &&
+            !isMobilityRestricted(candidate, options.mobilityRestrictions) &&
+            bwOk(candidate) &&
+            equipmentAllowed(candidate) &&
+            !sessionNames.has(String(candidate.name || '')),
         );
         if (!replacement) {
           // Небезопасное упражнение нечем заменить в рамках ограничений — удаляем из сессии.
@@ -4950,7 +6600,14 @@ function repairAdaptiveSafety(plan: BBPlan, options: BBFinalizeOptions): void {
         const oldName = exercise.name;
         exercise.name = replacement.name;
         exercise.exerciseName = replacement.name;
-        const loadRatio: Record<string, number> = { barbell: 1, smith: 0.9, machine: 0.85, dumbbell: 0.8, cable: 0.8, bodyweight: 0.7 };
+        const loadRatio: Record<string, number> = {
+          barbell: 1,
+          smith: 0.9,
+          machine: 0.85,
+          dumbbell: 0.8,
+          cable: 0.8,
+          bodyweight: 0.7,
+        };
         const equipmentOfName = (name: string): string => {
           const value = name.toLowerCase();
           if (/гантел|dumbbell/.test(value)) return 'dumbbell';
@@ -4964,8 +6621,16 @@ function repairAdaptiveSafety(plan: BBPlan, options: BBFinalizeOptions): void {
           ? replacement.equipment.find((item: any) => loadRatio[String(item)] != null)
           : replacement.equipment;
         const ratio = (loadRatio[String(replacementEquipment)] || 1) / (loadRatio[equipmentOfName(oldName)] || 1);
-        exercise.workSets = exercise.workSets.map(set => ({ ...set, weight: Math.round(set.weight * ratio * 10) / 10 }));
-        exercise.comment = [exercise.comment?.replace(/\.\s*$/, ''), `Safety repair: ${oldName} → ${replacement.name}; вес скорректирован ×${ratio.toFixed(2)}`].filter(Boolean).join('. ');
+        exercise.workSets = exercise.workSets.map((set) => ({
+          ...set,
+          weight: Math.round(set.weight * ratio * 10) / 10,
+        }));
+        exercise.comment = [
+          exercise.comment?.replace(/\.\s*$/, ''),
+          `Safety repair: ${oldName} → ${replacement.name}; вес скорректирован ×${ratio.toFixed(2)}`,
+        ]
+          .filter(Boolean)
+          .join('. ');
         exercise.rationale = [exercise.rationale, 'Adaptive safety replacement'].filter(Boolean).join(' | ');
       }
       if (toRemove.size > 0) {
@@ -4999,7 +6664,9 @@ function repairAdaptiveSafety(plan: BBPlan, options: BBFinalizeOptions): void {
 function expandExcludedMuscles(raw: Iterable<string>): Set<string> {
   const out = new Set<string>();
   for (const item of raw) {
-    const k = String(item || '').toLowerCase().trim();
+    const k = String(item || '')
+      .toLowerCase()
+      .trim();
     if (!k) continue;
     out.add(k);
     if (k === 'shoulders') {
@@ -5025,10 +6692,13 @@ function purgeExcludedMuscleExercises(plan: BBPlan, options: BBFinalizeOptions):
   const allRemovedMuscles = new Set<string>();
   const removedNames: string[] = [];
   for (const week of plan.weeks) {
-    const excludedMuscles = expandExcludedMuscles([...globalExcluded, ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : [])]);
+    const excludedMuscles = expandExcludedMuscles([
+      ...globalExcluded,
+      ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : []),
+    ]);
     if (!excludedMuscles.size) continue;
     for (const session of week.sessions) {
-      const kept = session.exercises.filter(exercise => !excludedMuscles.has(exercise.muscle));
+      const kept = session.exercises.filter((exercise) => !excludedMuscles.has(exercise.muscle));
       if (kept.length === session.exercises.length) continue;
       for (const exercise of session.exercises) {
         if (excludedMuscles.has(exercise.muscle)) {
@@ -5037,17 +6707,22 @@ function purgeExcludedMuscleExercises(plan: BBPlan, options: BBFinalizeOptions):
         }
       }
       session.exercises = kept;
-      if (kept.length > 0 && !kept.some(exercise => exercise.role === 'primary')) {
-        const promoted = kept.find(exercise => exercise.role === 'accessory') || kept[0];
+      if (kept.length > 0 && !kept.some((exercise) => exercise.role === 'primary')) {
+        const promoted = kept.find((exercise) => exercise.role === 'accessory') || kept[0];
         promoted.role = 'primary';
-        promoted.comment = [promoted.comment?.replace(/\.\s*$/, ''), 'Роль primary: прежнее основное движение исключено ограничениями травм'].filter(Boolean).join('. ');
+        promoted.comment = [
+          promoted.comment?.replace(/\.\s*$/, ''),
+          'Роль primary: прежнее основное движение исключено ограничениями травм',
+        ]
+          .filter(Boolean)
+          .join('. ');
       }
     }
   }
   if (!removedNames.length) return;
   const unique = [...new Set(removedNames)];
   const note = `🚫 Исключённые мышцы (${[...allRemovedMuscles].join(', ')}): убрано упражнений ${removedNames.length} (${unique.slice(0, 4).join(', ')}${unique.length > 4 ? '…' : ''}).`;
-  if (!plan.rationale.some(line => line.startsWith('🚫 Исключённые мышцы'))) plan.rationale.push(note);
+  if (!plan.rationale.some((line) => line.startsWith('🚫 Исключённые мышцы'))) plan.rationale.push(note);
 }
 
 /**
@@ -5063,10 +6738,13 @@ function enforceBodyweightPullCapability(plan: BBPlan, options: BBFinalizeOption
   const cap = options.bodyweightCapability;
   const beginner = options.level === 'beginner' || options.level === 'novice';
   if (!cap && !beginner) return;
-  const canPullUp = !!(cap && ((cap.pullUpsStrict ?? 0) >= 5
-    || (cap.chinUpsStrict ?? 0) >= 5
-    || (cap.weightedPullUpLoad ?? 0) > 0
-    || (cap.assistedPullUpLoad ?? 0) > 0));
+  const canPullUp = !!(
+    cap &&
+    ((cap.pullUpsStrict ?? 0) >= 5 ||
+      (cap.chinUpsStrict ?? 0) >= 5 ||
+      (cap.weightedPullUpLoad ?? 0) > 0 ||
+      (cap.assistedPullUpLoad ?? 0) > 0)
+  );
   const banDips = cap?.dipsStrict === 0;
   const banPushUps = cap?.pushUpsStrict === 0;
   if (canPullUp && !banDips && !banPushUps) return;
@@ -5075,71 +6753,83 @@ function enforceBodyweightPullCapability(plan: BBPlan, options: BBFinalizeOption
     const eq = Array.isArray(c.equipment) ? c.equipment : [String(c.equipment || '')];
     return !eq.length || eq.includes('bodyweight') || eq.some((x: string) => options.equipment!.includes(x));
   };
-  for (const week of plan.weeks) for (const session of week.sessions) {
-    const used = new Set(session.exercises.map((e: any) => String(e.name || '')));
-    for (let i = 0; i < session.exercises.length; i += 1) {
-      const e: any = session.exercises[i];
-      const nm = String(e.name || e.exerciseName || '');
-      const isPullViolation = !canPullUp && /подтяг|pull.?up|chin.?up/i.test(nm);
-      const isDipViolation = banDips && /брус|\bdips?\b/i.test(nm) && !/гравитрон|трен|машин|assist/i.test(nm);
-      const isPushViolation = banPushUps && /отжиман.*пол|push.?up/i.test(nm);
-      if (!isPullViolation && !isDipViolation && !isPushViolation) continue;
-      const targetMuscle = isPullViolation ? 'back' : e.muscle;
-      const alt = (EXERCISE_CATALOG as any[]).find((c: any) => trueMuscleOf(c) === targetMuscle
-        && (isPullViolation
-          ? /тяга верхн|верхн.*блок|lat.?pull|pulldown/i.test(String(c.name || ''))
-          : !(/брус|\bdips?\b|отжиман.*пол|push.?up/i.test(String(c.name || ''))))
-        && !used.has(c.name) && equipmentOk(c)
-        && !isBBJunk(c) && isPoolAllowed(options.level, c)
-        && !options.excludedExercises?.includes(c.id)
-        && !options.excludedExercises?.includes(c.name)
-        && !isMobilityRestricted(c, options.mobilityRestrictions)
-        && !(options.avoidAxialLoad && isAxialLoadExercise(c as any)));
-      if (alt) {
-        const oldName = nm;
-        used.delete(oldName);
-        const sets = Math.max(1, e.sets || 3);
-        const wm = options.workMax?.[targetMuscle] || 60;
-        const weight = Math.max(5, Math.round(wm * 0.5 * 10) / 10);
-        Object.assign(e, {
-          name: alt.name, exerciseName: alt.name, muscle: targetMuscle,
-          exerciseType: alt.type || 'compound', type: alt.type || 'compound',
-          sets, repsRange: [10, 12], rir: 3, restSeconds: 90,
-          workSets: Array.from({ length: sets }, () => ({ reps: 10, rir: 3, weight, restSeconds: 90 })),
-          comment: isPullViolation
-            ? '🛡 Подтягивания заменены тягой верхнего блока: способность к подтягиваниям не подтверждена (bodyweight safety).'
-            : '🛡 Bodyweight-движение заменено безопасной альтернативой (bodyweight safety).',
-        });
-        used.add(alt.name);
-        for (const other of session.exercises as any[]) {
-          if (other !== e && other.supersetWith === oldName) other.supersetWith = alt.name;
-        }
-      } else {
-        const oldName = nm;
-        const sets = e.sets || 0;
-        session.exercises = session.exercises.filter((x: any) => x !== e);
-        i -= 1;
-        for (const other of session.exercises as any[]) {
-          if (other.supersetWith === oldName) {
-            delete other.supersetWith;
-            delete other.supersetGroup;
-            delete other.supersetSlot;
-            if (Number(other.restSeconds) <= 25) {
-              const restored = other.character === 'тяж' ? 180 : 75;
-              other.restSeconds = restored;
-              if (Array.isArray(other.workSets)) {
-                for (const ws of other.workSets) if (ws && Number(ws.restSeconds) <= 25) ws.restSeconds = restored;
+  for (const week of plan.weeks)
+    for (const session of week.sessions) {
+      const used = new Set(session.exercises.map((e: any) => String(e.name || '')));
+      for (let i = 0; i < session.exercises.length; i += 1) {
+        const e: any = session.exercises[i];
+        const nm = String(e.name || e.exerciseName || '');
+        const isPullViolation = !canPullUp && /подтяг|pull.?up|chin.?up/i.test(nm);
+        const isDipViolation = banDips && /брус|\bdips?\b/i.test(nm) && !/гравитрон|трен|машин|assist/i.test(nm);
+        const isPushViolation = banPushUps && /отжиман.*пол|push.?up/i.test(nm);
+        if (!isPullViolation && !isDipViolation && !isPushViolation) continue;
+        const targetMuscle = isPullViolation ? 'back' : e.muscle;
+        const alt = (EXERCISE_CATALOG as any[]).find(
+          (c: any) =>
+            trueMuscleOf(c) === targetMuscle &&
+            (isPullViolation
+              ? /тяга верхн|верхн.*блок|lat.?pull|pulldown/i.test(String(c.name || ''))
+              : !/брус|\bdips?\b|отжиман.*пол|push.?up/i.test(String(c.name || ''))) &&
+            !used.has(c.name) &&
+            equipmentOk(c) &&
+            !isBBJunk(c) &&
+            isPoolAllowed(options.level, c) &&
+            !options.excludedExercises?.includes(c.id) &&
+            !options.excludedExercises?.includes(c.name) &&
+            !isMobilityRestricted(c, options.mobilityRestrictions) &&
+            !(options.avoidAxialLoad && isAxialLoadExercise(c as any)),
+        );
+        if (alt) {
+          const oldName = nm;
+          used.delete(oldName);
+          const sets = Math.max(1, e.sets || 3);
+          const wm = options.workMax?.[targetMuscle] || 60;
+          const weight = Math.max(5, Math.round(wm * 0.5 * 10) / 10);
+          Object.assign(e, {
+            name: alt.name,
+            exerciseName: alt.name,
+            muscle: targetMuscle,
+            exerciseType: alt.type || 'compound',
+            type: alt.type || 'compound',
+            sets,
+            repsRange: [10, 12],
+            rir: 3,
+            restSeconds: 90,
+            workSets: Array.from({ length: sets }, () => ({ reps: 10, rir: 3, weight, restSeconds: 90 })),
+            comment: isPullViolation
+              ? '🛡 Подтягивания заменены тягой верхнего блока: способность к подтягиваниям не подтверждена (bodyweight safety).'
+              : '🛡 Bodyweight-движение заменено безопасной альтернативой (bodyweight safety).',
+          });
+          used.add(alt.name);
+          for (const other of session.exercises as any[]) {
+            if (other !== e && other.supersetWith === oldName) other.supersetWith = alt.name;
+          }
+        } else {
+          const oldName = nm;
+          const sets = e.sets || 0;
+          session.exercises = session.exercises.filter((x: any) => x !== e);
+          i -= 1;
+          for (const other of session.exercises as any[]) {
+            if (other.supersetWith === oldName) {
+              delete other.supersetWith;
+              delete other.supersetGroup;
+              delete other.supersetSlot;
+              if (Number(other.restSeconds) <= 25) {
+                const restored = other.character === 'тяж' ? 180 : 75;
+                other.restSeconds = restored;
+                if (Array.isArray(other.workSets)) {
+                  for (const ws of other.workSets) if (ws && Number(ws.restSeconds) <= 25) ws.restSeconds = restored;
+                }
               }
             }
           }
+          const host = session.exercises
+            .filter((x: any) => x.muscle === targetMuscle && !x.warmupActivator)
+            .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
+          if (host && sets > 0) bbAddSets(host, sets);
         }
-        const host = session.exercises
-          .filter((x: any) => x.muscle === targetMuscle && !x.warmupActivator)
-          .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
-        if (host && sets > 0) bbAddSets(host, sets);
       }
     }
-  }
 }
 
 /**
@@ -5166,19 +6856,26 @@ export function enforceFinalEffectiveMrv(plan: BBPlan): void {
       const eff = volume[muscle]?.effectiveSets || 0;
       if (eff <= cap * BB_MRV_TOLERANCE + 1e-6) continue;
       let indirect = 0;
-      for (const s of week.sessions) for (const e of s.exercises) {
-        if ((e as any).warmupActivator) continue;
-        indirect += indirectToMuscle(e, muscle);
-      }
+      for (const s of week.sessions)
+        for (const e of s.exercises) {
+          if ((e as any).warmupActivator) continue;
+          indirect += indirectToMuscle(e, muscle);
+        }
       const targetDirect = Math.max(0, Math.floor(cap * BB_MRV_TOLERANCE - indirect));
       const direct = volume[muscle]?.directSets || 0;
       let need = direct - targetDirect;
       let remainingDirect = direct;
       if (need <= 0) continue;
       const candidates = week.sessions
-        .flatMap(s => s.exercises)
-        .filter((e: any) => !(e as any).warmupActivator && e.muscle === muscle
-          && (e.sets || 0) > 2 && String(e.role) !== 'primary' && !(Number((e as any).schemeAssignedSets) > 0))
+        .flatMap((s) => s.exercises)
+        .filter(
+          (e: any) =>
+            !(e as any).warmupActivator &&
+            e.muscle === muscle &&
+            (e.sets || 0) > 2 &&
+            String(e.role) !== 'primary' &&
+            !(Number((e as any).schemeAssignedSets) > 0),
+        )
         .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
       for (const e of candidates as any[]) {
         if (need <= 0) break;
@@ -5197,17 +6894,26 @@ export function enforceFinalEffectiveMrv(plan: BBPlan): void {
       // не опустошить специализированный день.
       if (need > 0) {
         const removalFloor = Math.max(2, targetDirect - 2);
-        const sameMuscleIn = (s: any) => s.exercises.filter((x: any) => !(x as any).warmupActivator && x.muscle === muscle).length;
-        const isIso = (e: any) => String(e.exerciseType || '') === 'isolation' || /^isolation/i.test(String(e.movementPattern || ''));
+        const sameMuscleIn = (s: any) =>
+          s.exercises.filter((x: any) => !(x as any).warmupActivator && x.muscle === muscle).length;
+        const isIso = (e: any) =>
+          String(e.exerciseType || '') === 'isolation' || /^isolation/i.test(String(e.movementPattern || ''));
         const removable = week.sessions
-          .flatMap((s: any) => s.exercises
-            .filter((e: any) => !(e as any).warmupActivator && e.muscle === muscle
-              && String(e.role) !== 'primary' && (e.sets || 0) >= 2
-              && !/GVT|FST-7|8\s*[x×]\s*8/i.test(String(e.comment || '')))
-            .filter(() => sameMuscleIn(s) > 1)
-            .map((e: any) => ({ e, s, count: sameMuscleIn(s), iso: isIso(e) ? 1 : 0 })))
+          .flatMap((s: any) =>
+            s.exercises
+              .filter(
+                (e: any) =>
+                  !(e as any).warmupActivator &&
+                  e.muscle === muscle &&
+                  String(e.role) !== 'primary' &&
+                  (e.sets || 0) >= 2 &&
+                  !/GVT|FST-7|8\s*[x×]\s*8/i.test(String(e.comment || '')),
+              )
+              .filter(() => sameMuscleIn(s) > 1)
+              .map((e: any) => ({ e, s, count: sameMuscleIn(s), iso: isIso(e) ? 1 : 0 })),
+          )
           .filter(({ e }) => remainingDirect - (e.sets || 0) >= removalFloor)
-          .sort((a: any, b: any) => (b.iso - a.iso) || ((a.e.sets || 0) - (b.e.sets || 0)) || (b.count - a.count));
+          .sort((a: any, b: any) => b.iso - a.iso || (a.e.sets || 0) - (b.e.sets || 0) || b.count - a.count);
         for (const { e, s } of removable as any[]) {
           if (need <= 0) break;
           // Динамическая проверка: не опустошаем сессию, если предыдущая итерация уже сняла парное упражнение.
@@ -5228,8 +6934,8 @@ export function enforceFinalEffectiveMrv(plan: BBPlan): void {
               }
             }
           }
-          remainingDirect -= (e.sets || 0);
-          need -= (e.sets || 0);
+          remainingDirect -= e.sets || 0;
+          need -= e.sets || 0;
         }
       }
     }
@@ -5251,18 +6957,22 @@ export function enforceFinalEffectiveMrv(plan: BBPlan): void {
 function syncExerciseMetadataFromCatalog(plan: BBPlan): void {
   const byName = new Map<string, any>();
   for (const c of EXERCISE_CATALOG as any[]) if (c?.name) byName.set(String(c.name), c);
-  for (const week of plan.weeks) for (const session of week.sessions) {
-    for (const ex of session.exercises as any[]) {
-      const c = byName.get(String(ex.name || '')) || byName.get(String(ex.exerciseName || ''));
-      if (!c) continue;
-      if (c.type) { ex.exerciseType = c.type; ex.type = c.type; }
-      // movementPattern может быть контекстным (biceps_lengthened/triceps_overhead
-      // у рук) — не затираем уже проставленный аннотатором/пассом акцент.
-      if (c.movementPattern && !ex.movementPattern) ex.movementPattern = c.movementPattern;
-      if (c.equipment && !ex.equipment) ex.equipment = c.equipment;
-      if (c.jointStress && !ex.jointStress) ex.jointStress = c.jointStress;
+  for (const week of plan.weeks)
+    for (const session of week.sessions) {
+      for (const ex of session.exercises as any[]) {
+        const c = byName.get(String(ex.name || '')) || byName.get(String(ex.exerciseName || ''));
+        if (!c) continue;
+        if (c.type) {
+          ex.exerciseType = c.type;
+          ex.type = c.type;
+        }
+        // movementPattern может быть контекстным (biceps_lengthened/triceps_overhead
+        // у рук) — не затираем уже проставленный аннотатором/пассом акцент.
+        if (c.movementPattern && !ex.movementPattern) ex.movementPattern = c.movementPattern;
+        if (c.equipment && !ex.equipment) ex.equipment = c.equipment;
+        if (c.jointStress && !ex.jointStress) ex.jointStress = c.jointStress;
+      }
     }
-  }
 }
 
 /**
@@ -5273,28 +6983,29 @@ function syncExerciseMetadataFromCatalog(plan: BBPlan): void {
  * вокруг изоляции. Роль понижаем до accessory; сеты/характер не меняем.
  */
 function normalizeIsolationRoles(plan: BBPlan): void {
-  for (const week of plan.weeks) for (const session of week.sessions) {
-    const byMuscle = new Map<string, any[]>();
-    for (const ex of session.exercises as any[]) {
-      if (ex.warmupActivator) continue;
-      // Точная мышца, а не bbMuscleGroup: delt_rear-изоляция не должна
-      // понижаться из-за жима delt_front — это разные акценты, и в
-      // специализации задней дельты изоляция остаётся главной.
-      const g = String(ex.muscle || '');
-      byMuscle.set(g, [...(byMuscle.get(g) || []), ex]);
-    }
-    for (const [, list] of byMuscle) {
-      const primary = list.filter(ex => ex.role === 'primary');
-      // Только «второй primary»: если изоляция — единственный primary, а
-      // компаунд стоит accessory (pre-exhaust), роль НЕ трогаем: это осознанная
-      // методика, а не поздний top-up.
-      if (!primary.some(ex => ex.exerciseType === 'compound' || ex.type === 'compound')) continue;
-      if (!primary.some(ex => !(ex.exerciseType === 'compound' || ex.type === 'compound'))) continue;
-      for (const ex of primary) {
-        if (!(ex.exerciseType === 'compound' || ex.type === 'compound')) ex.role = 'accessory';
+  for (const week of plan.weeks)
+    for (const session of week.sessions) {
+      const byMuscle = new Map<string, any[]>();
+      for (const ex of session.exercises as any[]) {
+        if (ex.warmupActivator) continue;
+        // Точная мышца, а не bbMuscleGroup: delt_rear-изоляция не должна
+        // понижаться из-за жима delt_front — это разные акценты, и в
+        // специализации задней дельты изоляция остаётся главной.
+        const g = String(ex.muscle || '');
+        byMuscle.set(g, [...(byMuscle.get(g) || []), ex]);
+      }
+      for (const [, list] of byMuscle) {
+        const primary = list.filter((ex) => ex.role === 'primary');
+        // Только «второй primary»: если изоляция — единственный primary, а
+        // компаунд стоит accessory (pre-exhaust), роль НЕ трогаем: это осознанная
+        // методика, а не поздний top-up.
+        if (!primary.some((ex) => ex.exerciseType === 'compound' || ex.type === 'compound')) continue;
+        if (!primary.some((ex) => !(ex.exerciseType === 'compound' || ex.type === 'compound'))) continue;
+        for (const ex of primary) {
+          if (!(ex.exerciseType === 'compound' || ex.type === 'compound')) ex.role = 'accessory';
+        }
       }
     }
-  }
 }
 
 /**
@@ -5308,22 +7019,23 @@ function normalizeIsolationRoles(plan: BBPlan): void {
  */
 function finalOrderSessions(plan: BBPlan, options: BBFinalizeOptions): void {
   if (options.reorder === false || options.preserveSource) return;
-  for (const week of plan.weeks) for (const session of week.sessions) {
-    const warmups = session.exercises.filter((e: any) => (e as any).warmupActivator);
-    const rest = session.exercises.filter((e: any) => !(e as any).warmupActivator);
-    const ordered = arrangeSupersetBlocks(
-      orderSessionExercises(rest as any, {
-        sessionTag: session.sessionTag,
-        methodology: options.methodology,
-        goal: options.goal,
-        priorityMuscles: options.priorityMuscles,
-        leadMuscles: options.priorityMuscles,
-        interleave: shouldInterleave(session.sessionTag, rest as any),
-        axialAware: /Legs|Lower|Glute|FullBody/i.test(String(session.sessionTag || '')),
-      }) as any,
-    );
-    session.exercises = [...warmups, ...(ordered as any[])];
-  }
+  for (const week of plan.weeks)
+    for (const session of week.sessions) {
+      const warmups = session.exercises.filter((e: any) => (e as any).warmupActivator);
+      const rest = session.exercises.filter((e: any) => !(e as any).warmupActivator);
+      const ordered = arrangeSupersetBlocks(
+        orderSessionExercises(rest as any, {
+          sessionTag: session.sessionTag,
+          methodology: options.methodology,
+          goal: options.goal,
+          priorityMuscles: options.priorityMuscles,
+          leadMuscles: options.priorityMuscles,
+          interleave: shouldInterleave(session.sessionTag, rest as any),
+          axialAware: /Legs|Lower|Glute|FullBody/i.test(String(session.sessionTag || '')),
+        }) as any,
+      );
+      session.exercises = [...warmups, ...(ordered as any[])];
+    }
 }
 
 function applyAdaptivePhaseSafety(plan: BBPlan): void {
@@ -5333,52 +7045,70 @@ function applyAdaptivePhaseSafety(plan: BBPlan): void {
     const isDeloadWeek = isDeloadLikeWeek(week) || weekPhase === 'transition';
     if (!isDeloadWeek) continue;
     const previous = plan.weeks[index - 1];
-    const prevAll = previous.sessions.flatMap(item => item.exercises).filter((item: any) => !item?.warmupActivator);
+    const prevAll = previous.sessions.flatMap((item) => item.exercises).filter((item: any) => !item?.warmupActivator);
     for (const session of week.sessions) {
       for (const exercise of session.exercises) {
         if ((exercise as any).warmupActivator) continue;
-        const exactPrev = prevAll.find(item => item.name === exercise.name && item.muscle === exercise.muscle);
+        const exactPrev = prevAll.find((item) => item.name === exercise.name && item.muscle === exercise.muscle);
         if (!exactPrev) {
           // Ротированное упражнение в неделе, уже построенной как разгрузка: не режем повторно.
           exercise.rir = Math.max(3, exercise.rir ?? 2);
-          exercise.workSets = (exercise.workSets || []).slice(0, exercise.sets).map(set => ({ ...set, rir: Math.max(3, set.rir ?? 2) }));
+          exercise.workSets = (exercise.workSets || [])
+            .slice(0, exercise.sets)
+            .map((set) => ({ ...set, rir: Math.max(3, set.rir ?? 2) }));
           continue;
         }
         const previousSets = exactPrev.sets;
-        const isMiniDeload = (week as any).deloadType === 'mini'
-          || /мини-делоад|mini/i.test(String(exercise.comment || ''));
+        const isMiniDeload =
+          (week as any).deloadType === 'mini' || /мини-делоад|mini/i.test(String(exercise.comment || ''));
         const ratio = isMiniDeload ? 0.7 : 0.6;
         const targetSets = Math.max(1, Math.ceil(previousSets * ratio));
         if (exercise.sets > targetSets) exercise.sets = targetSets;
         exercise.rir = Math.max(3, exercise.rir ?? 2);
-        exercise.workSets = (exercise.workSets || []).slice(0, exercise.sets).map(set => ({ ...set, rir: Math.max(3, set.rir ?? 2) }));
+        exercise.workSets = (exercise.workSets || [])
+          .slice(0, exercise.sets)
+          .map((set) => ({ ...set, rir: Math.max(3, set.rir ?? 2) }));
       }
     }
   }
 }
 
 function enrichExerciseRationale(plan: BBPlan): void {
-  for (const week of plan.weeks) for (const session of week.sessions) for (const [index, exercise] of session.exercises.entries()) {
-    const contributions = exerciseVolumeContributions(exercise);
-    const direct = contributions.find(item => item.source === 'direct');
-    const indirect = contributions.filter(item => item.source === 'indirect').map(item => `${item.muscle} +${item.effectiveSets.toFixed(1)}`).join(', ');
-    // Человеко-читаемая логика: почему упражнение в программе
-    const why: string[] = [];
-    if (exercise.role === 'primary') why.push('Основное — максимальный механический стимул для гипертрофии');
-    else why.push('Добивка — памп для слабой зоны/баланса углов');
-    why.push(`прямые сеты: ${direct?.directSets ?? exercise.sets}`);
-    if (indirect) why.push(`косвенная нагрузка: ${indirect} (учитывается в бюджете)`);
-    if ((exercise as any).substituted) why.push(`замена исходного «${(exercise as any).originalName}» по оборудованию/безопасности`);
-    const angleEntry = ANGLE_CLASSES[exercise.muscle]?.find(ac => ac.match(exercise as any));
-    if (angleEntry) why.push(`угол: ${angleEntry.name} — покрытие отстающего пучка`);
-    if (lengthenedBonus(exercise.name || '')) why.push('растянутая позиция — приоритет гипертрофии (Schoenfeld 2022)');
-    if ((exercise as any).supersetWith) why.push(`суперсет с «${(exercise as any).supersetWith}» для плотности`);
-    // Позиция в сессии
-    const position = index === 0 ? 'ведущее (первое, тяжёлое)' : exercise.role === 'primary' ? 'второе базовое' : exercise.character === 'памп' ? 'финишер памп' : 'добивка';
-    why.push(`позиция в сессии: ${position} (#${index + 1})`);
-    // Сохраняем предыдущий rationale (если был) + добавляем почему
-    exercise.rationale = [exercise.rationale, why.join('; ')].filter(Boolean).join(' | ');
-  }
+  for (const week of plan.weeks)
+    for (const session of week.sessions)
+      for (const [index, exercise] of session.exercises.entries()) {
+        const contributions = exerciseVolumeContributions(exercise);
+        const direct = contributions.find((item) => item.source === 'direct');
+        const indirect = contributions
+          .filter((item) => item.source === 'indirect')
+          .map((item) => `${item.muscle} +${item.effectiveSets.toFixed(1)}`)
+          .join(', ');
+        // Человеко-читаемая логика: почему упражнение в программе
+        const why: string[] = [];
+        if (exercise.role === 'primary') why.push('Основное — максимальный механический стимул для гипертрофии');
+        else why.push('Добивка — памп для слабой зоны/баланса углов');
+        why.push(`прямые сеты: ${direct?.directSets ?? exercise.sets}`);
+        if (indirect) why.push(`косвенная нагрузка: ${indirect} (учитывается в бюджете)`);
+        if ((exercise as any).substituted)
+          why.push(`замена исходного «${(exercise as any).originalName}» по оборудованию/безопасности`);
+        const angleEntry = ANGLE_CLASSES[exercise.muscle]?.find((ac) => ac.match(exercise as any));
+        if (angleEntry) why.push(`угол: ${angleEntry.name} — покрытие отстающего пучка`);
+        if (lengthenedBonus(exercise.name || ''))
+          why.push('растянутая позиция — приоритет гипертрофии (Schoenfeld 2022)');
+        if ((exercise as any).supersetWith) why.push(`суперсет с «${(exercise as any).supersetWith}» для плотности`);
+        // Позиция в сессии
+        const position =
+          index === 0
+            ? 'ведущее (первое, тяжёлое)'
+            : exercise.role === 'primary'
+              ? 'второе базовое'
+              : exercise.character === 'памп'
+                ? 'финишер памп'
+                : 'добивка';
+        why.push(`позиция в сессии: ${position} (#${index + 1})`);
+        // Сохраняем предыдущий rationale (если был) + добавляем почему
+        exercise.rationale = [exercise.rationale, why.join('; ')].filter(Boolean).join(' | ');
+      }
 }
 
 /**
@@ -5405,12 +7135,22 @@ export function enforceExerciseLevels(plan: BBPlan, options: BBFinalizeOptions):
       for (const ex of session.exercises) {
         if ((ex as any).warmupActivator) continue;
         const cat = EXERCISE_CATALOG.find((c: any) => c.name === (ex as any).name || c.id === (ex as any).exerciseName);
-        const exObj = cat || { id: (ex as any).exerciseName, name: (ex as any).name, difficulty: (ex as any).difficulty };
+        const exObj = cat || {
+          id: (ex as any).exerciseName,
+          name: (ex as any).name,
+          difficulty: (ex as any).difficulty,
+        };
         if (isPoolAllowed(lvl, exObj as any)) continue;
         const swapped = swapExerciseForLevel(
           { id: (cat as any)?.id || (ex as any).exerciseName, name: (ex as any).name },
           lvl,
-          (c: any) => { try { return trueMuscleOf(c); } catch { return null; } },
+          (c: any) => {
+            try {
+              return trueMuscleOf(c);
+            } catch {
+              return null;
+            }
+          },
           EXERCISE_CATALOG as any,
           {
             equipment: options.equipment,
@@ -5426,7 +7166,10 @@ export function enforceExerciseLevels(plan: BBPlan, options: BBFinalizeOptions):
         (ex as any).name = swapped.name;
         (ex as any).exerciseName = swapped.name;
         if (Array.isArray((ex as any).workSets)) {
-          (ex as any).workSets = (ex as any).workSets.map((s: any) => ({ ...s, weight: Math.round((s.weight || 0) * swapped.loadRatio * 10) / 10 }));
+          (ex as any).workSets = (ex as any).workSets.map((s: any) => ({
+            ...s,
+            weight: Math.round((s.weight || 0) * swapped.loadRatio * 10) / 10,
+          }));
         }
         used.add(swapped.name);
         // Своп рвёт supersetWith-ссылки (указывали на старое имя) — чиним
@@ -5434,7 +7177,12 @@ export function enforceExerciseLevels(plan: BBPlan, options: BBFinalizeOptions):
         for (const other of session.exercises) {
           if ((other as any).supersetWith === oldName) (other as any).supersetWith = swapped.name;
         }
-        (ex as any).rationale = [String((ex as any).rationale || ''), `Замена по уровню (${lvl}): «${oldName}» → «${swapped.name}»`].filter(Boolean).join(' | ');
+        (ex as any).rationale = [
+          String((ex as any).rationale || ''),
+          `Замена по уровню (${lvl}): «${oldName}» → «${swapped.name}»`,
+        ]
+          .filter(Boolean)
+          .join(' | ');
       }
     }
   }
@@ -5457,10 +7205,10 @@ export function ensureMuscleSessionCapacity(week: any, plan: BBPlan, options: BB
   if (!(options as any).expandAllMuscles) return;
   const yrs = options.trainingYears ?? 0;
   const onCourse = !!options.onCourse;
-  const maxSessionSets = options.maxWorkingSets ?? 60;
-  const maxEx = options.maxExercises ?? 16;
+  const maxSessionSets = options.maxWorkingSets ?? (options.level === 'enhanced' ? 40 : 60);
+  const maxEx = options.maxExercises ?? (options.level === 'enhanced' ? 14 : 16);
   const excludedMuscles = new Set(options.excludedMuscles || []);
-  const graded = new Set([...(options.gradedMuscles || []), ...((options.gradedInjuries || []).map(g => g.muscle))]);
+  const graded = new Set([...(options.gradedMuscles || []), ...(options.gradedInjuries || []).map((g) => g.muscle)]);
   const equipmentOk = (c: any): boolean => {
     if (!options.equipment?.length) return true;
     const eq = Array.isArray(c.equipment) ? c.equipment : [String(c.equipment || '')];
@@ -5486,7 +7234,10 @@ export function ensureMuscleSessionCapacity(week: any, plan: BBPlan, options: BB
       const lm = lmForFinalize(options, m);
       let perSessionGoal = Math.max(2, Math.ceil(Math.max(t, lm?.mev ?? 0) / f));
       if (m === 'back' && options.level === 'enhanced' && yrs >= 3 && !/FullBody/i.test(s.sessionTag || '')) {
-        perSessionGoal = Math.max(perSessionGoal, perSessionMuscleCap({ muscle: 'back', level: options.level, trainingYears: yrs, onCourse }));
+        perSessionGoal = Math.max(
+          perSessionGoal,
+          perSessionMuscleCap({ muscle: 'back', level: options.level, trainingYears: yrs, onCourse }),
+        );
       }
       const exCap = perExerciseCap(options.level, m, yrs, onCourse);
       // До 2 добавлений на мышцу/сессию (иначе сессия из одного движения
@@ -5504,21 +7255,26 @@ export function ensureMuscleSessionCapacity(week: any, plan: BBPlan, options: BB
         // Аудит P3-6: добивка ставила ВТОРОЕ упражнение того же паттерна в один день
         // (два жима лёжа подряд). Сначала ищем кандидата с другим паттерном; прежний
         // поиск остаётся запасным — цель сессии важнее «идеального» выбора движения.
-        const sessionPatterns = new Set(working()
-          .map((e: any) => String(e.movementPattern || ''))
-          .filter(Boolean));
-        const findCand = (avoidSamePattern: boolean) => EXERCISE_CATALOG.find((x: any) =>
-          bbExerciseTier(x) <= 2
-          && trueMuscleOf(x) === m
-          && !used.has(x.name)
-          && (!avoidSamePattern || !sessionPatterns.has(String((x as any).movementPattern || '')))
-          && !options.excludedExercises?.includes(x.id)
-          && !options.excludedExercises?.includes(x.name)
-          && !excludedMuscles.has((x as any).group)
-          && (options.allowStrengthLifts === true || !strengthLiftName.test(x.name))
-          && (!options.avoidAxialLoad || !isAxialLoadExercise(x))
-          && !isMobilityRestricted(x, options.mobilityRestrictions)
-          && equipmentOk(x));
+        const sessionPatterns = new Set(
+          working()
+            .map((e: any) => String(e.movementPattern || ''))
+            .filter(Boolean),
+        );
+        const findCand = (avoidSamePattern: boolean) =>
+          EXERCISE_CATALOG.find(
+            (x: any) =>
+              bbExerciseTier(x) <= 2 &&
+              trueMuscleOf(x) === m &&
+              !used.has(x.name) &&
+              (!avoidSamePattern || !sessionPatterns.has(String((x as any).movementPattern || ''))) &&
+              !options.excludedExercises?.includes(x.id) &&
+              !options.excludedExercises?.includes(x.name) &&
+              !excludedMuscles.has((x as any).group) &&
+              (options.allowStrengthLifts === true || !strengthLiftName.test(x.name)) &&
+              (!options.avoidAxialLoad || !isAxialLoadExercise(x)) &&
+              !isMobilityRestricted(x, options.mobilityRestrictions) &&
+              equipmentOk(x),
+          );
         const cand = findCand(true) || findCand(false);
         if (!cand) break;
         const room = maxSessionSets - sessSets();
@@ -5528,20 +7284,30 @@ export function ensureMuscleSessionCapacity(week: any, plan: BBPlan, options: BB
         // Вес — по ФАКТИЧЕСКОЙ интенсивности этой мышцы в сессии (аудит P3-6: жёсткие
         // 50 % workMax ставили второму жиму «ровный» вес, не связанный со схемой дня —
         // например 82.5 кг при схеме 40/60 %). Нет данных о рабочих весах — прежние 50 %.
-        const ratios = exs.flatMap((e: any) => (Array.isArray(e.workSets) ? e.workSets : [])
-          .map((ws: any) => Number(ws?.weight))
-          .filter((wt: number) => Number.isFinite(wt) && wt > 0)
-          .map((wt: number) => wt / wm));
+        const ratios = exs.flatMap((e: any) =>
+          (Array.isArray(e.workSets) ? e.workSets : [])
+            .map((ws: any) => Number(ws?.weight))
+            .filter((wt: number) => Number.isFinite(wt) && wt > 0)
+            .map((wt: number) => wt / wm),
+        );
         const ratio = ratios.length
           ? Math.min(0.9, Math.max(0.4, ratios.reduce((a: number, b: number) => a + b, 0) / ratios.length))
           : 0.5;
         const w = Math.round(wm * ratio * 10) / 10;
         s.exercises.push({
-          muscle: m, name: cand.name, exerciseName: cand.name, role: 'accessory', character: 'памп',
+          muscle: m,
+          name: cand.name,
+          exerciseName: cand.name,
+          role: 'accessory',
+          character: 'памп',
           // Паттерн движения из каталога: без него отчёты/сводки по паттернам видели
           // добавленное упражнение как «без паттерна» (аудит P3-6).
           movementPattern: (cand as any).movementPattern,
-          sets, repsRange: [10, 15], rir: 3, restSeconds: 90, warmupSets: [],
+          sets,
+          repsRange: [10, 15],
+          rir: 3,
+          restSeconds: 90,
+          warmupSets: [],
           workSets: Array.from({ length: sets }, () => ({ reps: 12, rir: 3, weight: w, restSeconds: 90 })),
           comment: `➕ Ёмкость сессии: ${cand.name} (${m}) — упражнения мышцы на капе ${exCap}, цель сессии ${ruCount(perSessionGoal, RU_SETS)}.`,
           rationale: 'Cycle capacity: движение вместо раздувания одного упражнения',
@@ -5561,33 +7327,63 @@ export function ensureMuscleSessionCapacity(week: any, plan: BBPlan, options: BB
  * Раньше это жило только в цикловом `expandPlanToTargets` — generic PPL давал
  * спину 22/сессию при капе 30 (владелец: «30/сессию, 60/нед»).
  */
-export function prioritizeBackSessions(plan: BBPlan, opts: {
-  level?: string; trainingYears?: number; onCourse?: boolean; maxWorkingSets?: number;
-}): void {
+export function prioritizeBackSessions(
+  plan: BBPlan,
+  opts: {
+    level?: string;
+    trainingYears?: number;
+    onCourse?: boolean;
+    maxWorkingSets?: number;
+  },
+): void {
   const level = String(opts.level || '');
   // Enhanced без курса намеренно НЕ включаем: контракт
   // bb-back-volume-priority — ≤25 сетов/сессию (прежнее поведение).
   const enhancedOnCourse = !!opts.onCourse && level === 'enhanced';
   if (!enhancedOnCourse && level !== 'advanced') return;
   const yrs = Number.isFinite(opts.trainingYears) ? (opts.trainingYears as number) : 0;
-  const backWeekly = Number((plan as any).volumeTargets?.back?.targetSets) || Number((plan as any).mrvByMuscle?.back) || 0;
+  const backWeekly =
+    Number((plan as any).volumeTargets?.back?.targetSets) || Number((plan as any).mrvByMuscle?.back) || 0;
   if (backWeekly <= 0) return;
   for (const week of plan.weeks) {
     const w: any = week;
-    if (w.phase === 'deload' || w.deload === true || w.taperApplied === true || w.taper === true || w.prepProtocol || w.contestPhase || w.peakWeek) continue;
+    if (
+      w.phase === 'deload' ||
+      w.deload === true ||
+      w.taperApplied === true ||
+      w.taper === true ||
+      w.prepProtocol ||
+      w.contestPhase ||
+      w.peakWeek
+    )
+      continue;
     // Только ВЫДЕЛЕННЫЕ тяговые дни (PPL Pull / bro Back): в Upper/Lower спина
     // co-main с грудью — форс 30/сессию вытеснял грудь (bb-split-balance
     // «грудь не голодает»). Владелец: «спины ППЛ 30/сессию».
-    const backSessions = week.sessions.filter(s => /Pull|Back/i.test(String((s as any).sessionTag || '')) && s.exercises.some(e => !(e as any).warmupActivator && e.muscle === 'back'));
+    const backSessions = week.sessions.filter(
+      (s) =>
+        /Pull|Back/i.test(String((s as any).sessionTag || '')) &&
+        s.exercises.some((e) => !(e as any).warmupActivator && e.muscle === 'back'),
+    );
     if (!backSessions.length) continue;
-    const perSessCanon = perSessionMuscleCap({ muscle: 'back', level: opts.level, trainingYears: yrs, onCourse: opts.onCourse });
+    const perSessCanon = perSessionMuscleCap({
+      muscle: 'back',
+      level: opts.level,
+      trainingYears: yrs,
+      onCourse: opts.onCourse,
+    });
     const perSessGoal = Math.max(2, Math.min(perSessCanon, Math.ceil(backWeekly / backSessions.length)));
     const exCap = perExerciseCap(opts.level, 'back', yrs, opts.onCourse);
-    const backExsOf = (s: any) => s.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === 'back' && !/FST-7/.test(String((e as any).comment || '')));
+    const backExsOf = (s: any) =>
+      s.exercises.filter(
+        (e: any) =>
+          !(e as any).warmupActivator && e.muscle === 'back' && !/FST-7/.test(String((e as any).comment || '')),
+      );
     const setsOf = (arr: any[]) => arr.reduce((a: number, e: any) => a + (e.sets || 0), 0);
-    const pickSmallestBack = (s: any) => backExsOf(s)
-      .filter((e: any) => (e.sets || 0) < exCap)
-      .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0) || String(a.name).localeCompare(String(b.name)))[0];
+    const pickSmallestBack = (s: any) =>
+      backExsOf(s)
+        .filter((e: any) => (e.sets || 0) < exCap)
+        .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0) || String(a.name).localeCompare(String(b.name)))[0];
     const addSet = (e: any) => {
       const sample = e.workSets?.[e.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
       if (Array.isArray(e.workSets)) e.workSets.push({ ...sample });
@@ -5601,19 +7397,29 @@ export function prioritizeBackSessions(plan: BBPlan, opts: {
         const cand = pickSmallestBack(s);
         if (!cand) break;
         if (opts.maxWorkingSets && sesSets >= opts.maxWorkingSets) break;
-        addSet(cand); backSets++; sesSets++;
+        addSet(cand);
+        backSets++;
+        sesSets++;
       }
       if (backSets < perSessGoal) {
-        const pickDonor = () => s.exercises
-          .filter((e: any) => !(e as any).warmupActivator && e.muscle !== 'back' && !/FST-7/.test(String((e as any).comment || '')) && (e.sets || 0) > 2)
-          .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0) || String(a.name).localeCompare(String(b.name)))[0];
+        const pickDonor = () =>
+          s.exercises
+            .filter(
+              (e: any) =>
+                !(e as any).warmupActivator &&
+                e.muscle !== 'back' &&
+                !/FST-7/.test(String((e as any).comment || '')) &&
+                (e.sets || 0) > 2,
+            )
+            .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0) || String(a.name).localeCompare(String(b.name)))[0];
         let guard = 0;
         while (backSets < perSessGoal && guard++ < 120) {
           const cand = pickSmallestBack(s);
           const donor = pickDonor();
           if (!cand || !donor) break;
           donor.sets -= 1;
-          if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets) donor.workSets = donor.workSets.slice(0, donor.sets);
+          if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets)
+            donor.workSets = donor.workSets.slice(0, donor.sets);
           addSet(cand);
           backSets++;
         }
@@ -5636,7 +7442,16 @@ export function reconcileVolumeTargets(plan: BBPlan, opts: { maxWorkingSets?: nu
   const achieved: Record<string, number> = {};
   for (const week of plan.weeks) {
     const w: any = week;
-    if (w.phase === 'deload' || w.deload === true || w.taperApplied === true || w.taper === true || w.prepProtocol || w.contestPhase || w.peakWeek) continue;
+    if (
+      w.phase === 'deload' ||
+      w.deload === true ||
+      w.taperApplied === true ||
+      w.taper === true ||
+      w.prepProtocol ||
+      w.contestPhase ||
+      w.peakWeek
+    )
+      continue;
     const v = aggregateBBVolume(week.sessions) as any;
     for (const [m, x] of Object.entries(v)) achieved[m] = Math.max(achieved[m] || 0, (x as any).effectiveSets || 0);
   }
@@ -5647,7 +7462,7 @@ export function reconcileVolumeTargets(plan: BBPlan, opts: { maxWorkingSets?: nu
     // вызываться повторно, и оставленная старая строка врала бы о текущей цели.
     const label = MUSCLE_LABEL_RU[m] || m;
     const prefix = `📉 Цель «${label}» переопределена`;
-    plan.rationale = plan.rationale.filter(l => !String(l).startsWith(prefix));
+    plan.rationale = plan.rationale.filter((l) => !String(l).startsWith(prefix));
     if (t <= 0) continue;
     const got = achieved[m] || 0;
     if (got < t * 0.9) {
@@ -5657,7 +7472,9 @@ export function reconcileVolumeTargets(plan: BBPlan, opts: { maxWorkingSets?: nu
       let next = Math.round(got);
       if (next > got) next = Math.floor(got);
       target.targetSets = next;
-      plan.rationale.push(`📉 Цель «${label}» переопределена до достижимой: ${prev} → ${ruCount(target.targetSets, RU_SETS)}/нед (сессионный бюджет ${opts.maxWorkingSets ?? '—'}, число движений источника, perExerciseCap/кап).`);
+      plan.rationale.push(
+        `📉 Цель «${label}» переопределена до достижимой: ${prev} → ${ruCount(target.targetSets, RU_SETS)}/нед (сессионный бюджет ${opts.maxWorkingSets ?? '—'}, число движений источника, perExerciseCap/кап).`,
+      );
     }
   }
 }
@@ -5671,7 +7488,7 @@ export function reconcileVolumeTargets(plan: BBPlan, opts: { maxWorkingSets?: nu
 export function assignProgressionRules(next: BBPlan, options: BBFinalizeOptions = {}): void {
   const specMusclesForRules = new Set<string>([
     ...((options.priorityMuscles as string[]) || []),
-    ...((((next as any).priorityMuscles) as string[]) || []),
+    ...(((next as any).priorityMuscles as string[]) || []),
   ]);
   const focusForRules = String((next as any).trainingFocus || '');
   for (const week of next.weeks) {
@@ -5686,7 +7503,9 @@ export function assignProgressionRules(next: BBPlan, options: BBFinalizeOptions 
             isSpecMuscle: specMusclesForRules.has(ex.muscle),
             trainingFocus: focusForRules,
           });
-        } catch { /* правило не критично для плана — финализацию не роняем */ }
+        } catch {
+          /* правило не критично для плана — финализацию не роняем */
+        }
       }
     }
   }
@@ -5713,17 +7532,22 @@ export function repairSingleSetExercises(next: BBPlan): void {
     if (!week || !Array.isArray(week.sessions)) continue;
     for (const session of week.sessions) {
       if (!session || !Array.isArray(session.exercises)) continue;
-      session.exercises = session.exercises.map((e: any) => e ? {
-        ...e,
-        workSets: Array.isArray(e.workSets) ? e.workSets.map((ws: any) => (ws ? { ...ws } : ws)) : e.workSets,
-      } : e);
+      session.exercises = session.exercises.map((e: any) =>
+        e
+          ? {
+              ...e,
+              workSets: Array.isArray(e.workSets) ? e.workSets.map((ws: any) => (ws ? { ...ws } : ws)) : e.workSets,
+            }
+          : e,
+      );
     }
   }
   const isTechnique = (e: any): boolean => {
     if (!e) return true;
     if (Array.isArray(e.workSets) && e.workSets.some((ws: any) => !!ws?.technique)) return true;
-    return /DC Rest-Pause|Rest-Pause|Myo-reps|Drop-set|дроп|кластер|cluster|21s|негатив|lengthened|FST-7|GVT|Gironda|DoggCrapp|BFR|окклюз|partial/i
-      .test(String(e.comment || ''));
+    return /DC Rest-Pause|Rest-Pause|Myo-reps|Drop-set|дроп|кластер|cluster|21s|негатив|lengthened|FST-7|GVT|Gironda|DoggCrapp|BFR|окклюз|partial/i.test(
+      String(e.comment || ''),
+    );
   };
   const canDonate = (e: any): boolean => {
     if (!e || e.optional || e.warmupActivator || isTechnique(e)) return false;
@@ -5752,9 +7576,13 @@ export function repairSingleSetExercises(next: BBPlan): void {
       donor.sets = Math.max(2, Number(donor.sets) - 1);
     }
     if (!Array.isArray(target.workSets)) target.workSets = [];
-    const template = target.workSets[target.workSets.length - 1]
-      || target.workSets[0]
-      || { reps: target.repsRange?.[0] || 10, rir: target.rir ?? 2, weight: 0, restSeconds: target.restSeconds ?? 90 };
+    const template = target.workSets[target.workSets.length - 1] ||
+      target.workSets[0] || {
+        reps: target.repsRange?.[0] || 10,
+        rir: target.rir ?? 2,
+        weight: 0,
+        restSeconds: target.restSeconds ?? 90,
+      };
     const clone = { ...template };
     // Не дублируем технику последнего подхода при клонировании
     if ((clone as any).technique) delete (clone as any).technique;
@@ -5765,13 +7593,21 @@ export function repairSingleSetExercises(next: BBPlan): void {
   for (const week of next.weeks as any[]) {
     if (!week || !Array.isArray(week.sessions)) continue;
     const phase = String(week.phase || '').toLowerCase();
-    if (week.deload === true || week.taper === true || week.taperApplied === true
-      || week.peakWeek === true || week.contestPhase || phase === 'deload'
-      || (typeof week.prepProtocol === 'string' && week.prepProtocol)) continue;
+    if (
+      week.deload === true ||
+      week.taper === true ||
+      week.taperApplied === true ||
+      week.peakWeek === true ||
+      week.contestPhase ||
+      phase === 'deload' ||
+      (typeof week.prepProtocol === 'string' && week.prepProtocol)
+    )
+      continue;
     for (const session of week.sessions) {
       if (!session || !Array.isArray(session.exercises)) continue;
       for (const target of [...session.exercises]) {
-        if (!target || Number(target.sets) !== 1 || target.optional || target.warmupActivator || isTechnique(target)) continue;
+        if (!target || Number(target.sets) !== 1 || target.optional || target.warmupActivator || isTechnique(target))
+          continue;
         // target мог быть удалён предыдущей консолидацией — не трогаем.
         if (!session.exercises.includes(target)) continue;
         // 1) донор в той же сессии — не меняет структуру дня.
@@ -5793,9 +7629,15 @@ export function repairSingleSetExercises(next: BBPlan): void {
         // не ремонт «переносом»: объединяем два слота в один, повторяя
         // собственный шаблон target. Недельный объём мышцы сохраняется —
         // удалённый сет возвращается как второй рабочий сет target.
-        const twin = session.exercises.find((d: any) =>
-          d !== target && Number(d.sets) === 1 && !d.optional && !d.warmupActivator
-          && !isTechnique(d) && sameMuscle(d, target));
+        const twin = session.exercises.find(
+          (d: any) =>
+            d !== target &&
+            Number(d.sets) === 1 &&
+            !d.optional &&
+            !d.warmupActivator &&
+            !isTechnique(d) &&
+            sameMuscle(d, target),
+        );
         if (!twin) continue;
         // Не удаляем главное движение ради изоляции: при pre_exhaust изоляция
         // может стоять первой, и target окажется accessory. Оставляем слот с
@@ -5804,8 +7646,7 @@ export function repairSingleSetExercises(next: BBPlan): void {
         const keeper = keepRank(twin) > keepRank(target) ? twin : target;
         const loser = keeper === target ? twin : target;
         if (!Array.isArray(keeper.workSets)) keeper.workSets = [];
-        const template = keeper.workSets[0]
-          || { reps: keeper.repsRange?.[0] || 8, rir: keeper.rir ?? 2, weight: 0 };
+        const template = keeper.workSets[0] || { reps: keeper.repsRange?.[0] || 8, rir: keeper.rir ?? 2, weight: 0 };
         if (keeper.workSets.length > 2) keeper.workSets = keeper.workSets.slice(0, 2);
         while (keeper.workSets.length < 2) keeper.workSets.push({ ...template });
         keeper.sets = 2;
@@ -5822,25 +7663,35 @@ export function repairSingleSetExercises(next: BBPlan): void {
  * по-прежнему запускали полный пересчёт.
  */
 function bbFinalizeInputFingerprint(plan: any): string {
-  const weeks = Array.isArray(plan?.weeks) ? plan.weeks.map((w: any) => ({
-    week: w?.week,
-    phase: w?.phase,
-    deload: !!w?.deload,
-    taper: !!(w?.taper || w?.taperApplied),
-    sessions: (w?.sessions || []).map((s: any) => ({
-      tag: s?.sessionTag ?? s?.tag,
-      exercises: (s?.exercises || []).map((e: any) => [
-        e?.name || e?.exerciseName,
-        e?.muscle,
-        e?.sets,
-        e?.role,
-        (Array.isArray(e?.workSets) ? e.workSets : []).map((ws: any) => [
-          ws?.weight, ws?.reps, ws?.rir, ws?.technique || '',
-        ]),
-      ]),
-    })),
-  })) : [];
-  return JSON.stringify({ weeks, vt: plan?.volumeTargets, pm: plan?.priorityMuscles, ss: plan?.specializationSchedule });
+  const weeks = Array.isArray(plan?.weeks)
+    ? plan.weeks.map((w: any) => ({
+        week: w?.week,
+        phase: w?.phase,
+        deload: !!w?.deload,
+        taper: !!(w?.taper || w?.taperApplied),
+        sessions: (w?.sessions || []).map((s: any) => ({
+          tag: s?.sessionTag ?? s?.tag,
+          exercises: (s?.exercises || []).map((e: any) => [
+            e?.name || e?.exerciseName,
+            e?.muscle,
+            e?.sets,
+            e?.role,
+            (Array.isArray(e?.workSets) ? e.workSets : []).map((ws: any) => [
+              ws?.weight,
+              ws?.reps,
+              ws?.rir,
+              ws?.technique || '',
+            ]),
+          ]),
+        })),
+      }))
+    : [];
+  return JSON.stringify({
+    weeks,
+    vt: plan?.volumeTargets,
+    pm: plan?.priorityMuscles,
+    ss: plan?.specializationSchedule,
+  });
 }
 
 /**
@@ -5851,24 +7702,62 @@ function bbFinalizeInputFingerprint(plan: any): string {
 export function stampBBPlanFinalizeSignature(plan: BBPlan): void {
   const ctx = (plan as any)?.buildContext;
   if (!ctx || typeof ctx !== 'object') return;
-  const optionsFp = typeof ctx.finalizeOptionsFingerprint === 'string'
-    ? ctx.finalizeOptionsFingerprint
-    : bbFinalizeOptionsFingerprint(ctx);
+  const optionsFp =
+    typeof ctx.finalizeOptionsFingerprint === 'string'
+      ? ctx.finalizeOptionsFingerprint
+      : bbFinalizeOptionsFingerprint(ctx);
   ctx.finalizeSignature = `${bbFinalizeInputFingerprint(plan)}|${optionsFp}`;
 }
 
 function bbFinalizeOptionsFingerprint(options: any): string {
   const pick = [
-    'level', 'trainingYears', 'onCourse', 'volumeRegime', 'doseAwareMrv', 'courseIntensity',
-    'maxWorkingSets', 'maxExercises', 'priorityMuscles', 'specializationSchedule', 'specExplicitSchedule',
-    'mrvMultiplier', 'gradedMuscles', 'gradedInjuries', 'mobilityRestrictions', 'autoTaper', 'sex',
-    'patternId', 'trainingVolumeMode', 'autoIntensityTechniques', 'ensureMinimumVolume',
-    'controlledRotation', 'rotationMode', 'volumeGoal', 'volumeScheme', 'supersetMode',
-    'goal', 'preserveSource', 'bodyweightCapability', 'favoriteExercises', 'allowStrengthLifts',
-    'expandAllMuscles', 'feederMaxExercises', 'mevCalibration', 'inputWarnings',
-    'equipment', 'excludedExercises', 'excludedMuscles', 'avoidAxialLoad',
-    'methodology', 'checkOrder', 'reorder', 'phaseSafety', 'workMax',
-    'fst7Seven', 'soloInsulin', 'dcWidowmaker',
+    'level',
+    'trainingYears',
+    'onCourse',
+    'volumeRegime',
+    'doseAwareMrv',
+    'courseIntensity',
+    'maxWorkingSets',
+    'maxExercises',
+    'priorityMuscles',
+    'specializationSchedule',
+    'specExplicitSchedule',
+    'mrvMultiplier',
+    'gradedMuscles',
+    'gradedInjuries',
+    'mobilityRestrictions',
+    'autoTaper',
+    'sex',
+    'patternId',
+    'trainingVolumeMode',
+    'autoIntensityTechniques',
+    'ensureMinimumVolume',
+    'controlledRotation',
+    'rotationMode',
+    'volumeGoal',
+    'volumeScheme',
+    'supersetMode',
+    'goal',
+    'preserveSource',
+    'bodyweightCapability',
+    'favoriteExercises',
+    'allowStrengthLifts',
+    'expandAllMuscles',
+    'feederMaxExercises',
+    'mevCalibration',
+    'inputWarnings',
+    'equipment',
+    'excludedExercises',
+    'excludedMuscles',
+    'avoidAxialLoad',
+    'methodology',
+    'checkOrder',
+    'reorder',
+    'phaseSafety',
+    'workMax',
+    'fst7Seven',
+    'soloInsulin',
+    'dcWidowmaker',
   ];
   const out: Record<string, unknown> = {};
   for (const key of pick) out[key] = options?.[key];
@@ -5884,7 +7773,20 @@ function bbFinalizeOptionsFingerprint(options: any): string {
 export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): BBPlan {
   if (!plan) {
     console.warn('[bb-finalize] finalizeBBPlan: plan is null/undefined — returning empty plan');
-    return { pattern: { id: 'unknown', name: 'Unknown', rotationDays: 7, sessionsPerRotation: 1, schedule: [], level: [], description: '' }, weeks: [], rotationMuscleVolume: {}, rationale: [] };
+    return {
+      pattern: {
+        id: 'unknown',
+        name: 'Unknown',
+        rotationDays: 7,
+        sessionsPerRotation: 1,
+        schedule: [],
+        level: [],
+        description: '',
+      },
+      weeks: [],
+      rotationMuscleVolume: {},
+      rationale: [],
+    };
   }
   if (!plan.weeks || plan.weeks.length === 0) {
     console.warn('[bb-finalize] finalizeBBPlan: plan.weeks is empty — returning plan as-is');
@@ -5965,9 +7867,9 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
       ...(options.excludedMuscles !== undefined ? { excludedMuscles: options.excludedMuscles } : {}),
       ...(options.avoidAxialLoad !== undefined ? { avoidAxialLoad: options.avoidAxialLoad } : {}),
     },
-    weeks: plan.weeks.map(week => ({
+    weeks: plan.weeks.map((week) => ({
       ...week,
-      sessions: week.sessions.map(session => ({
+      sessions: week.sessions.map((session) => ({
         ...session,
         exercises: session.exercises.map((ex: any) => ({
           ...ex,
@@ -5980,9 +7882,7 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
                 })),
               }
             : {}),
-          ...(Array.isArray(ex?.warmupSets)
-            ? { warmupSets: ex.warmupSets.map((ws: any) => ({ ...ws })) }
-            : {}),
+          ...(Array.isArray(ex?.warmupSets) ? { warmupSets: ex.warmupSets.map((ws: any) => ({ ...ws })) } : {}),
         })),
       })),
     })),
@@ -6031,9 +7931,10 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
     dcWidowmaker: options.dcWidowmaker,
     inputWarnings: options.inputWarnings,
   };
-  for (const week of next.weeks) for (const session of week.sessions) {
-    session.exercises = session.exercises.map(ex => ex.muscle === 'back' ? annotateBackExercise(ex) : ex);
-  }
+  for (const week of next.weeks)
+    for (const session of week.sessions) {
+      session.exercises = session.exercises.map((ex) => (ex.muscle === 'back' ? annotateBackExercise(ex) : ex));
+    }
   syncBBPlanSetShape(next);
   // 🏁 Contest prep guard: план сконфигурирован каноническим prep-движком
   // (contestPhase/peakWeek/prepProtocol) — его недели уже сформированы:
@@ -6042,7 +7943,15 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
   // в «Коррекции») НЕ должна перестраивать состав/объём — только форма.
   // Ручные правки пользователя применяются ДО revalidate (exerciseEdits →
   // applyEditsToPlan), поэтому ранний return их не теряет.
-  if (next.weeks.some((w: any) => w.peakWeek === true || w.contestPhase === 'taper' || w.contestPhase === 'peak_week' || (typeof w.prepProtocol === 'string' && !String(w.prepProtocol).startsWith('Пропущена')))) {
+  if (
+    next.weeks.some(
+      (w: any) =>
+        w.peakWeek === true ||
+        w.contestPhase === 'taper' ||
+        w.contestPhase === 'peak_week' ||
+        (typeof w.prepProtocol === 'string' && !String(w.prepProtocol).startsWith('Пропущена')),
+    )
+  ) {
     // Safety-backstop поверх prep: HARD-движения новичка/любителя меняются на
     // регрессию той же мышцы (объём цел — только имя/вес). Позиция — до return,
     // иначе prep-план после revalidate остаётся со становой у новичка.
@@ -6083,8 +7992,10 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
   // от финализатора при повторной финализации (revalidate после ручных правок):
   // иначе leg-target/feeders/back-аллокации «раздувают» taper обратно.
   const isPrepControlled = (w: any): boolean =>
-    w.contestPhase === 'taper' || w.contestPhase === 'peak_week'
-    || (typeof w.prepProtocol === 'string' && !String(w.prepProtocol).startsWith('Пропущена')) || w.peakWeek === true;
+    w.contestPhase === 'taper' ||
+    w.contestPhase === 'peak_week' ||
+    (typeof w.prepProtocol === 'string' && !String(w.prepProtocol).startsWith('Пропущена')) ||
+    w.peakWeek === true;
   const planHasPrep = next.weeks.some(isPrepControlled);
   // Generic taper: последние 3 недели перед deload/концом — объём ×0.75/0.50.
   // Leg/back heavy allocation не должен раздувать taper (иначе ×0.5 от накрученных 12).
@@ -6095,7 +8006,12 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
     if (total < 4) return false;
     const patId = String((next as any).pattern?.id || '');
     const isProgramSource = patId.startsWith('program_') || patId.startsWith('cycle');
-    if (options.autoTaper === false && !isProgramSource && (w as any).taperApplied !== true && (w as any).taper !== true) {
+    if (
+      options.autoTaper === false &&
+      !isProgramSource &&
+      (w as any).taperApplied !== true &&
+      (w as any).taper !== true
+    ) {
       return false;
     }
     return w.week >= total - 2;
@@ -6109,58 +8025,73 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
     for (const week of next.weeks) {
       if (isPrepControlled(week) || isGenericTaperWeek(week)) continue; // prep/taper-недели не раздуваем
       if ((week as any).phase === 'deload' || (week as any).deload) continue;
-      const wkLegExcl = expandExcludedMuscles([...globalLegExcl, ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : [])]);
+      const wkLegExcl = expandExcludedMuscles([
+        ...globalLegExcl,
+        ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : []),
+      ]);
       for (const session of week.sessions) {
-      if (!/Legs|Lower|LowerPower|LowerHyp/.test(session.sessionTag || '')) continue;
-      const target = (options.trainingYears ?? 0) >= 6 ? 12 : 10;
-      for (const muscle of ['quads', 'hamstrings', 'glutes']) {
-        if (wkLegExcl.has(muscle) || gradedLegSet.has(muscle)) continue;
-        const items = session.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === muscle);
-        if (!items.length) continue;
-        let total = items.reduce((n: number, e: any) => n + e.sets, 0);
-        for (const e of items) {
-          while (total < target && e.sets < 5) {
-            const sample = e.workSets?.[e.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
-            e.sets += 1; e.workSets.push({ ...sample }); total += 1;
+        if (!/Legs|Lower|LowerPower|LowerHyp/.test(session.sessionTag || '')) continue;
+        const target = (options.trainingYears ?? 0) >= 6 ? 12 : 10;
+        for (const muscle of ['quads', 'hamstrings', 'glutes']) {
+          if (wkLegExcl.has(muscle) || gradedLegSet.has(muscle)) continue;
+          const items = session.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === muscle);
+          if (!items.length) continue;
+          let total = items.reduce((n: number, e: any) => n + e.sets, 0);
+          for (const e of items) {
+            while (total < target && e.sets < 5) {
+              const sample = e.workSets?.[e.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
+              e.sets += 1;
+              e.workSets.push({ ...sample });
+              total += 1;
+            }
+            if (total >= target) break;
           }
-          if (total >= target) break;
-        }
-        if (total < target) {
-          const used = new Set(items.map((e: any) => e.name));
-          const candidate = EXERCISE_CATALOG.find((x: any) => trueMuscleOf(x) === muscle && !used.has(x.name) && bbLateCandidateOk(x, options, true))
-            || EXERCISE_CATALOG.find((x: any) => trueMuscleOf(x) === muscle && !used.has(x.name) && bbLateCandidateOk(x, options, false));
-          if (candidate) {
-            const base: any = items[0];
-            const wm = options.workMax?.[muscle] || 80;
-            const sets = Math.min(4, target - total);
-            const legChar = base?.character || 'тяж';
-            const legRepsRange: [number, number] =
-              Array.isArray(base?.repsRange) && base.repsRange.length >= 2
-                ? [Number(base.repsRange[0]) || 8, Number(base.repsRange[1]) || 12]
-                : [8, 12];
-            const legRir = base?.rir ?? 2;
-            const legRest = base?.restSeconds ?? 90;
-            const legReps = base?.workSets?.[0]?.reps ?? 10;
-            const legWeight = Math.round(wm * 0.45 * 10) / 10;
-            session.exercises.push({
-              muscle,
-              name: candidate.name,
-              exerciseName: candidate.name,
-              role: 'accessory',
-              character: legChar,
-              sets,
-              repsRange: legRepsRange,
-              rir: legRir,
-              restSeconds: legRest,
-              warmupSets: [],
-              workSets: Array.from({ length: sets }, () => ({ reps: legReps, rir: legRir, weight: legWeight, restSeconds: legRest })),
-              rationale: 'Опытный уровень: добор целевого объёма ног',
-            });
+          if (total < target) {
+            const used = new Set(items.map((e: any) => e.name));
+            const candidate =
+              EXERCISE_CATALOG.find(
+                (x: any) => trueMuscleOf(x) === muscle && !used.has(x.name) && bbLateCandidateOk(x, options, true),
+              ) ||
+              EXERCISE_CATALOG.find(
+                (x: any) => trueMuscleOf(x) === muscle && !used.has(x.name) && bbLateCandidateOk(x, options, false),
+              );
+            if (candidate) {
+              const base: any = items[0];
+              const wm = options.workMax?.[muscle] || 80;
+              const sets = Math.min(4, target - total);
+              const legChar = base?.character || 'тяж';
+              const legRepsRange: [number, number] =
+                Array.isArray(base?.repsRange) && base.repsRange.length >= 2
+                  ? [Number(base.repsRange[0]) || 8, Number(base.repsRange[1]) || 12]
+                  : [8, 12];
+              const legRir = base?.rir ?? 2;
+              const legRest = base?.restSeconds ?? 90;
+              const legReps = base?.workSets?.[0]?.reps ?? 10;
+              const legWeight = Math.round(wm * 0.45 * 10) / 10;
+              session.exercises.push({
+                muscle,
+                name: candidate.name,
+                exerciseName: candidate.name,
+                role: 'accessory',
+                character: legChar,
+                sets,
+                repsRange: legRepsRange,
+                rir: legRir,
+                restSeconds: legRest,
+                warmupSets: [],
+                workSets: Array.from({ length: sets }, () => ({
+                  reps: legReps,
+                  rir: legRir,
+                  weight: legWeight,
+                  restSeconds: legRest,
+                })),
+                rationale: 'Опытный уровень: добор целевого объёма ног',
+              });
+            }
           }
         }
       }
     }
-  }
   }
   // P1-2 (аудит 2026-11): исключённые мышцы убираем всегда (и в faithful-режиме) —
   // это выполнение ограничения травм, а не перестановка упражнений. До
@@ -6178,8 +8109,9 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
   // 🏁 Prep guard: feeders/ротация добавляют или заменяют упражнения — для taper/пик
   // недель это нарушает «без новых упражнений и без роста объёма».
   if (!options.preserveSource && options.ensureMinimumVolume && !planHasPrep) addAdaptiveMEVFeeders(next, options);
-  if (!options.preserveSource && options.controlledRotation && !planHasPrep) applyControlledAccessoryRotation(next, options);
-    // Последний back allocation после rotation/fatigue/taper: именно здесь
+  if (!options.preserveSource && options.controlledRotation && !planHasPrep)
+    applyControlledAccessoryRotation(next, options);
+  // Последний back allocation после rotation/fatigue/taper: именно здесь
   // проверяем фактические финальные сеты, а не промежуточный план.
   for (const week of next.weeks) {
     if (isPrepControlled(week) || isGenericTaperWeek(week)) continue; // prep/taper-недели: объём и состав фиксированы
@@ -6190,23 +8122,23 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
     // малые группы) на повторной финализации — иначе taper откатывается.
     if ((week as any).taperApplied === true || (week as any).taper === true) continue;
     for (const session of week.sessions) {
-    allocateExperiencedArmSession(session, week, options);
-    allocateExperiencedLegSession(session, week, options);
-    diversifyExperiencedChestSession(session, week, options);
-    ensureRearDeltInPull(session, week, options);
-    ensureArmHeadCoverage(session, week, options);
-    // Специализация/малые группы — только для генераторных планов (pattern.id):
-    // произвольные/faithful входы сохраняют исходный набор упражнений.
-    if ((next as any).pattern?.id) {
-      const weekOptions = options.specializationSchedule?.active
-        ? {
-            ...options,
-            priorityMuscles: specResForWeekSchedule(options.specializationSchedule, week.week).targets,
-          }
-        : options;
-      ensureWeakPatternCoverage(session, weekOptions);
-      ensureSmallMuscleQuality(session, week, options);
-    }
+      allocateExperiencedArmSession(session, week, options);
+      allocateExperiencedLegSession(session, week, options);
+      diversifyExperiencedChestSession(session, week, options);
+      ensureRearDeltInPull(session, week, options);
+      ensureArmHeadCoverage(session, week, options);
+      // Специализация/малые группы — только для генераторных планов (pattern.id):
+      // произвольные/faithful входы сохраняют исходный набор упражнений.
+      if ((next as any).pattern?.id) {
+        const weekOptions = options.specializationSchedule?.active
+          ? {
+              ...options,
+              priorityMuscles: specResForWeekSchedule(options.specializationSchedule, week.week).targets,
+            }
+          : options;
+        ensureWeakPatternCoverage(session, weekOptions);
+        ensureSmallMuscleQuality(session, week, options);
+      }
     }
   }
   // Аудит Sep 2026 (P0-3): quads-гарантия для женских глут-сплитов (female_glute_5
@@ -6215,7 +8147,7 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
   // Аудит-2 (Волна 0): сплиты БЕЗ дня ног (push_pull_2) давали ногам 0 прямого
   // объёма — покрывающий проход добивает низ (нижняя часть тела обязательна).
   if (!options.preserveSource && !planHasPrep) ensureLegsCoverageForUpperOnlySplits(next, options);
-for (const week of next.weeks) {
+  for (const week of next.weeks) {
     // 🏁 Prep guard: недели, управляемые contest prep, не проходят MEV-guard/
     // tidy/fit/repair/back-баланс — повторная финализация (revalidate после ручных
     // правок) НЕ должна менять их упражнения/объём (пользовательские правки и
@@ -6247,13 +8179,24 @@ for (const week of next.weeks) {
           // enhanced), forearms/abs 5, glutes 4 (natural-сплиты теряют их).
           const isBegGuard = options.level === 'beginner';
           const isIntGuard = options.level === 'intermediate';
-          guardMap[muscle] = muscle === 'traps'
-            ? (isBegGuard ? 3 : isIntGuard ? 4 : 6)
-            : ['calves', 'forearms', 'abs'].includes(muscle)
-              ? (isBegGuard ? 3 : isIntGuard ? 4 : 5)
-              : muscle === 'glutes'
-                ? (isBegGuard ? 3 : 4)
-                : Math.max(2, Math.ceil(lm.mev / freq));
+          guardMap[muscle] =
+            muscle === 'traps'
+              ? isBegGuard
+                ? 3
+                : isIntGuard
+                  ? 4
+                  : 6
+              : ['calves', 'forearms', 'abs'].includes(muscle)
+                ? isBegGuard
+                  ? 3
+                  : isIntGuard
+                    ? 4
+                    : 5
+                : muscle === 'glutes'
+                  ? isBegGuard
+                    ? 3
+                    : 4
+                  : Math.max(2, Math.ceil(lm.mev / freq));
         }
       }
     }
@@ -6267,7 +8210,10 @@ for (const week of next.weeks) {
         const sesGuard: Record<string, number> = {};
         for (const e of session.exercises) {
           const g = guardMap[e.muscle];
-          if (g) { sesGuard[e.muscle] = g; totalGuard += g; }
+          if (g) {
+            sesGuard[e.muscle] = g;
+            totalGuard += g;
+          }
         }
         if (totalGuard > maxWorkingSets) {
           const scale = maxWorkingSets / totalGuard;
@@ -6297,20 +8243,33 @@ for (const week of next.weeks) {
           options.level === 'enhanced' && (options.trainingYears ?? 0) >= 6 ? 6 : 4,
           options.goal,
         );
-        dedupeAdaptivePatterns(session, options.priorityMuscles, options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3, isPPLPattern(options, next));
+        dedupeAdaptivePatterns(
+          session,
+          options.priorityMuscles,
+          options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3,
+          isPPLPattern(options, next),
+        );
       }
       // Faithful сохраняет исходный набор и порядок, но safety-budget
       // обязателен для каждого режима и источника BB-auto.
-      const fitted = options.preserveSource ? { removed: [], cost: estimateBBSessionCost(session) } : fitBBSessionToBudget(session, {
-        maxExercises: options.maxExercises ?? (isPPLPattern(options, next) ? 12 : 10),
-        maxWorkingSets,
-        minSetsByMuscle: sessionGuard,
-        ...(options.avoidAxialLoad ? { maxAxial: 8 } : {}),
-        maxTimeSeconds: (options.trainingYears ?? 0) >= 6 && (options.level === 'enhanced' || options.onCourse) ? 175 * 60
-          : options.onCourse ? 135 * 60 : 112 * 60,
-      });
+      const fitted = options.preserveSource
+        ? { removed: [], cost: estimateBBSessionCost(session) }
+        : fitBBSessionToBudget(session, {
+            maxExercises: options.maxExercises ?? (isPPLPattern(options, next) ? 12 : 10),
+            maxWorkingSets,
+            minSetsByMuscle: sessionGuard,
+            ...(options.avoidAxialLoad ? { maxAxial: 8 } : {}),
+            maxTimeSeconds:
+              (options.trainingYears ?? 0) >= 6 && (options.level === 'enhanced' || options.onCourse)
+                ? 175 * 60
+                : options.onCourse
+                  ? 135 * 60
+                  : 112 * 60,
+          });
       if (fitted.removed.length > 0) {
-        next.rationale.push(`Fatigue budget: ${session.sessionTag || `день ${session.day}`} — удалено ${ruAdjCount(fitted.removed.length, RU_ADJ_SECONDARY, RU_EXERCISES)}, расчётная длительность ${Math.round(fitted.cost.timeSeconds / 60)} мин.`);
+        next.rationale.push(
+          `Fatigue budget: ${session.sessionTag || `день ${session.day}`} — удалено ${ruAdjCount(fitted.removed.length, RU_ADJ_SECONDARY, RU_EXERCISES)}, расчётная длительность ${Math.round(fitted.cost.timeSeconds / 60)} мин.`,
+        );
       }
     }
   }
@@ -6325,8 +8284,17 @@ for (const week of next.weeks) {
     const chestMaxSets = options.maxWorkingSets ?? chestLimits.maxWorkingSets;
     for (const week of next.weeks) {
       // P1-5: chest co-main invariant не должен раздувать грудь в делод/тапер-неделях!
-      if (isPrepControlled(week) || isGenericTaperWeek(week) || (week as any).deload || (week as any).phase === 'deload') continue;
-      const chestExclWk = expandExcludedMuscles([...chestExclGlobal, ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : [])]);
+      if (
+        isPrepControlled(week) ||
+        isGenericTaperWeek(week) ||
+        (week as any).deload ||
+        (week as any).phase === 'deload'
+      )
+        continue;
+      const chestExclWk = expandExcludedMuscles([
+        ...chestExclGlobal,
+        ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : []),
+      ]);
       if (chestExclWk.has('chest') || chestGradedSet.has('chest')) continue;
       for (const session of week.sessions) {
         if (!/^(Push|Chest|ChestBack|Upper|UpperPower|UpperHyp|Torso)$/i.test(session.sessionTag || '')) continue;
@@ -6346,31 +8314,50 @@ for (const week of next.weeks) {
           if (/жим|press|отжим|брус/.test(e.name) && e.sets < 4) {
             const add = Math.min(4 - e.sets, targetSets - current - added, chestMaxSets - workingSetsSum);
             if (add <= 0) break;
-            e.sets += add; added += add; workingSetsSum += add;
+            e.sets += add;
+            added += add;
+            workingSetsSum += add;
             const sample = e.workSets?.[e.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
             if (Array.isArray(e.workSets)) for (let k = 0; k < add; k++) e.workSets.push({ ...sample });
           }
         }
         if (added < targetSets - current && working.length < chestMaxEx && chestMaxSets - workingSetsSum >= 2) {
-          const cand = EXERCISE_CATALOG.find((x: any) =>
-            trueMuscleOf(x) === 'chest'
-            && !usedNames.has(x.name)
-            && !session.exercises.some((e: any) => e.name === x.name)
-            && bbLateCandidateOk(x, options, true),
-          ) || EXERCISE_CATALOG.find((x: any) =>
-            trueMuscleOf(x) === 'chest'
-            && !usedNames.has(x.name)
-            && !session.exercises.some((e: any) => e.name === x.name)
-            && bbLateCandidateOk(x, options, false),
-          );
+          const cand =
+            EXERCISE_CATALOG.find(
+              (x: any) =>
+                trueMuscleOf(x) === 'chest' &&
+                !usedNames.has(x.name) &&
+                !session.exercises.some((e: any) => e.name === x.name) &&
+                bbLateCandidateOk(x, options, true),
+            ) ||
+            EXERCISE_CATALOG.find(
+              (x: any) =>
+                trueMuscleOf(x) === 'chest' &&
+                !usedNames.has(x.name) &&
+                !session.exercises.some((e: any) => e.name === x.name) &&
+                bbLateCandidateOk(x, options, false),
+            );
           if (cand) {
             const wm = options.workMax?.chest || 100;
             const sets = Math.min(4, targetSets - current - added, chestMaxSets - workingSetsSum);
             if (sets >= 2) {
               session.exercises.push({
-                muscle: 'chest', name: cand.name, exerciseName: cand.name, role: 'accessory', character: 'памп',
-                sets, repsRange: [10, 15], rir: 3, restSeconds: 90, warmupSets: [],
-                workSets: Array.from({ length: sets }, () => ({ reps: 12, rir: 3, weight: Math.round(wm * 0.5 * 10) / 10, restSeconds: 90 })),
+                muscle: 'chest',
+                name: cand.name,
+                exerciseName: cand.name,
+                role: 'accessory',
+                character: 'памп',
+                sets,
+                repsRange: [10, 15],
+                rir: 3,
+                restSeconds: 90,
+                warmupSets: [],
+                workSets: Array.from({ length: sets }, () => ({
+                  reps: 12,
+                  rir: 3,
+                  weight: Math.round(wm * 0.5 * 10) / 10,
+                  restSeconds: 90,
+                })),
                 rationale: 'Опытный уровень: chest co-main invariant (Upper/Push)',
               });
             }
@@ -6401,17 +8388,22 @@ for (const week of next.weeks) {
   // на главных — 8). Раньше хардкод 5 срезал enhanced-минимумы обратно после билдера.
   // BIG на курсе (8-10) приходит из билдера через mrv-капы; финализатор не душит ниже perExerciseCap.
   if (!options.preserveSource) {
-    for (const week of next.weeks) for (const session of week.sessions) {
-      for (const e of session.exercises) {
-        if ((e as any).warmupActivator) continue;
-        let exCap = 5;
-        try { exCap = perExerciseCap(options.level, (e as any).muscle, options.trainingYears, options.onCourse); } catch { exCap = 5; }
-        if (e.sets > exCap) {
-          e.sets = exCap;
-          if (Array.isArray(e.workSets) && e.workSets.length > exCap) e.workSets = e.workSets.slice(0, exCap);
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        for (const e of session.exercises) {
+          if ((e as any).warmupActivator) continue;
+          let exCap = 5;
+          try {
+            exCap = perExerciseCap(options.level, (e as any).muscle, options.trainingYears, options.onCourse);
+          } catch {
+            exCap = 5;
+          }
+          if (e.sets > exCap) {
+            e.sets = exCap;
+            if (Array.isArray(e.workSets) && e.workSets.length > exCap) e.workSets = e.workSets.slice(0, exCap);
+          }
         }
       }
-    }
   }
   // MEV-repair по ФАКТУ (после фита/fill/нормализации): мышцы с direct < MEV
   // получают подъём сетов до ceil(MEV/частота) в пределах cap 5 и лимита
@@ -6420,14 +8412,15 @@ for (const week of next.weeks) {
   if (options.level && !options.preserveSource && (next as any).pattern?.id) {
     // Артефакт 'arms' (синтетическая группа FullBody): разворачиваем по факту
     // упражнения (жим узким хватом → triceps, сгибания → biceps).
-    for (const week of next.weeks) for (const session of week.sessions) {
-      for (const e of session.exercises) {
-        if (e.muscle === 'arms') {
-          const tm = trueMuscleOf({ name: e.name } as any);
-          if (tm === 'biceps' || tm === 'triceps') e.muscle = tm;
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        for (const e of session.exercises) {
+          if (e.muscle === 'arms') {
+            const tm = trueMuscleOf({ name: e.name } as any);
+            if (tm === 'biceps' || tm === 'triceps') e.muscle = tm;
+          }
         }
       }
-    }
     for (const week of next.weeks) {
       // 🏁 Prep guard: MEV-repair/back-баланс не трогает недели contest prep.
       if (isPrepControlled(week)) continue;
@@ -6462,7 +8455,8 @@ for (const week of next.weeks) {
           // Цикловой путь (expandAllMuscles): поднимаем ВСЕ мышцы до цели.
           if (!(options as any).expandAllMuscles) {
             if (['biceps', 'triceps', 'forearms'].includes(e.muscle)) continue;
-            if (/жим|press|присед|squat|выпад|lunge|мост|hip.?thrust|разгибан.*ног|leg.?extension/i.test(e.name || '')) continue;
+            if (/жим|press|присед|squat|выпад|lunge|мост|hip.?thrust|разгибан.*ног|leg.?extension/i.test(e.name || ''))
+              continue;
           }
           const lm = lmForFinalize(options, e.muscle);
           if (!lm) continue;
@@ -6483,15 +8477,31 @@ for (const week of next.weeks) {
           if ((options as any).specExplicitSchedule && options.specializationSchedule) {
             const wNo = (week as any)?.week ?? 0;
             const wres = specResForWeekSchedule(options.specializationSchedule, wNo);
-            if (wres.active && !tradeoffForWeek(options.specializationSchedule, wNo) && !isSpecializationWeak(e.muscle, wres) && !isSpecializationFocus(e.muscle, wres)) goal = lm.mev;
+            if (
+              wres.active &&
+              !tradeoffForWeek(options.specializationSchedule, wNo) &&
+              !isSpecializationWeak(e.muscle, wres) &&
+              !isSpecializationFocus(e.muscle, wres)
+            )
+              goal = lm.mev;
           }
           let perSessionGoal = Math.max(2, Math.ceil(goal / f));
           // Спина для опытных: цель сессии — из КАНОНА (недельный рецепт ÷
           // число стимулов), а не зашитые 18/22. Зашитое число делало недельный
           // рецепт 60 недостижимым: ремонт добивал день до 22 и останавливался,
           // хотя канон для про-на-курсе — 30/сессию.
-          if (e.muscle === 'back' && options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 && !/FullBody/i.test(s.sessionTag || '')) {
-            const canonSess = perSessionMuscleCap({ muscle: 'back', level: options.level, trainingYears: options.trainingYears, onCourse: options.onCourse });
+          if (
+            e.muscle === 'back' &&
+            options.level === 'enhanced' &&
+            (options.trainingYears ?? 0) >= 3 &&
+            !/FullBody/i.test(s.sessionTag || '')
+          ) {
+            const canonSess = perSessionMuscleCap({
+              muscle: 'back',
+              level: options.level,
+              trainingYears: options.trainingYears,
+              onCourse: options.onCourse,
+            });
             perSessionGoal = Math.max(perSessionGoal, canonSess);
           }
           if ((sessDirect[e.muscle] || 0) >= perSessionGoal) continue;
@@ -6535,7 +8545,9 @@ for (const week of next.weeks) {
         // Страховка лимита: поздние подъёмы не должны превышать maxSessionSets
         // (вторичные accessory сеты срезаются до лимита, минимум 2).
         if (sesSets > maxSessionSets) {
-          const reducible = s.exercises.filter((x: any) => !(x as any).warmupActivator && x.role === 'accessory' && x.sets > 2);
+          const reducible = s.exercises.filter(
+            (x: any) => !(x as any).warmupActivator && x.role === 'accessory' && x.sets > 2,
+          );
           for (const e of reducible) {
             while (sesSets > maxSessionSets && e.sets > 2) {
               e.sets -= 1;
@@ -6552,7 +8564,8 @@ for (const week of next.weeks) {
         const backExs = s.exercises.filter((x: any) => !(x as any).warmupActivator && x.muscle === 'back');
         const tag = s.sessionTag || '';
         if (/Pull|FullBody|Torso|Upper|Back/i.test(tag)) {
-          let w = 0, t = 0;
+          let w = 0,
+            t = 0;
           for (const e of backExs) {
             const c = classifyBackExercise(e.name);
             if (c.subgroup === 'back_width') w += e.sets;
@@ -6561,16 +8574,22 @@ for (const week of next.weeks) {
           const wantVertical = backExs.length === 0 || (t > 0 && w < t * 0.6);
           if (wantVertical) {
             const targetW = backExs.length === 0 ? 3 : Math.ceil(t * 0.65);
-            const verts = backExs.filter(e => classifyBackExercise(e.name).subgroup === 'back_width');
+            const verts = backExs.filter((e) => classifyBackExercise(e.name).subgroup === 'back_width');
             const deficit = Math.min(targetW - w, 3);
             if (deficit > 0 && sesSets + deficit > maxSessionSets) {
               // Освобождаем место: сет с самой большой горизонтальной тяги
               // (пока держим баланс t >= 0.6*w и back-стандарт 18/22),
               // затем с мелких изоляций.
               let sessBack = backExs.reduce((sum: number, e: any) => sum + (e.sets || 0), 0);
-              const backFloor = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 && !/FullBody/i.test(tag)
-                ? ((options.trainingYears ?? 0) >= 6 ? 22 : 18) : 0;
-              const heavies = backExs.filter(e => classifyBackExercise(e.name).subgroup === 'back_thickness').sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
+              const backFloor =
+                options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 && !/FullBody/i.test(tag)
+                  ? (options.trainingYears ?? 0) >= 6
+                    ? 22
+                    : 18
+                  : 0;
+              const heavies = backExs
+                .filter((e) => classifyBackExercise(e.name).subgroup === 'back_thickness')
+                .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0));
               for (const e of heavies) {
                 while (sesSets + deficit > maxSessionSets && e.sets > 2) {
                   const after = t - 1;
@@ -6583,7 +8602,13 @@ for (const week of next.weeks) {
                   sessBack -= 1;
                 }
               }
-              const cuttable = s.exercises.filter((x: any) => !(x as any).warmupActivator && x.sets > 2 && (/calves|forearms|abs|traps/.test(x.muscle) || (x.role === 'accessory' && /shoulders|biceps|triceps/.test(x.muscle))));
+              const cuttable = s.exercises.filter(
+                (x: any) =>
+                  !(x as any).warmupActivator &&
+                  x.sets > 2 &&
+                  (/calves|forearms|abs|traps/.test(x.muscle) ||
+                    (x.role === 'accessory' && /shoulders|biceps|triceps/.test(x.muscle))),
+              );
               for (const e of cuttable) {
                 while (sesSets + deficit > maxSessionSets && e.sets > 2) {
                   e.sets -= 1;
@@ -6604,53 +8629,78 @@ for (const week of next.weeks) {
             } else {
               // Вертикальной тяги нет вообще — добавляем (с учётом оборудования
               // и bodyweight-капабилити), но не более одной на сессию.
-              const maxEx = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1 ? 14 : 10;
-  const eqNormPull = normalizeEquipmentIds(options.equipment || []);
-  const exclMusclesPull = expandExcludedMuscles(options.excludedMuscles || []);
-  const equipmentOk = (c: any) => {
-    if (!eqNormPull.length) return true;
-    return equipmentAllows(eqNormPull, c.equipment as any);
-  };
-  const isPullCandAllowed = (x: any): boolean => {
-    if (exclMusclesPull.has('back')) return false;
-    if (isBBJunk(x) || isInappropriateBB(x)) return false;
-    if (options.excludedExercises?.includes(x.id) || options.excludedExercises?.includes(x.name)) return false;
-    if (options.avoidAxialLoad && isAxialLoadExercise(x)) return false;
-    if (isMobilityRestricted(x, options.mobilityRestrictions)) return false;
-    if (!isPoolAllowed(options.level, x)) return false;
-    return equipmentOk(x);
-  };
+              const maxEx =
+                options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+                  ? 14
+                  : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1
+                    ? 12
+                    : 10;
+              const eqNormPull = normalizeEquipmentIds(options.equipment || []);
+              const exclMusclesPull = expandExcludedMuscles(options.excludedMuscles || []);
+              const equipmentOk = (c: any) => {
+                if (!eqNormPull.length) return true;
+                return equipmentAllows(eqNormPull, c.equipment as any);
+              };
+              const isPullCandAllowed = (x: any): boolean => {
+                if (exclMusclesPull.has('back')) return false;
+                if (isBBJunk(x) || isInappropriateBB(x)) return false;
+                if (options.excludedExercises?.includes(x.id) || options.excludedExercises?.includes(x.name))
+                  return false;
+                if (options.avoidAxialLoad && isAxialLoadExercise(x)) return false;
+                if (isMobilityRestricted(x, options.mobilityRestrictions)) return false;
+                if (!isPoolAllowed(options.level, x)) return false;
+                return equipmentOk(x);
+              };
               const cap = options.bodyweightCapability;
-              const canPullUp = !!(cap && ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0));
+              const canPullUp = !!(
+                cap &&
+                ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0)
+              );
               const pool = EXERCISE_CATALOG.filter((x: any) => /подтяг|pull.?up/i.test(x.name || ''));
               const pool2 = EXERCISE_CATALOG.filter((x: any) => /тяга верхн|lat.?pull/i.test(x.name || ''));
-              const pull = (canPullUp
-                ? pool.find((x: any) => isPullCandAllowed(x) && !/с подхватом|широким хватом|узким/i.test(x.name || '')) || pool.find((x: any) => isPullCandAllowed(x))
-                : null)
-                || pool2.find((x: any) => isPullCandAllowed(x));
+              const pull =
+                (canPullUp
+                  ? pool.find(
+                      (x: any) => isPullCandAllowed(x) && !/с подхватом|широким хватом|узким/i.test(x.name || ''),
+                    ) || pool.find((x: any) => isPullCandAllowed(x))
+                  : null) || pool2.find((x: any) => isPullCandAllowed(x));
               // Аудит Sep 2026 (качество цикла): и заменённый слот, и добавленный
               // строятся с весом ОТ workMax спины (раньше spread шаблона тащил
               // вес чужого упражнения и чужой executionProfile).
               const pullWeight = Math.max(5, Math.round((options.workMax?.back || 60) * 0.5 * 10) / 10);
-              const pullSets = (n: number) => Array.from({ length: n }, () => ({ reps: 10, rir: 3, weight: pullWeight, restSeconds: 60 }));
+              const pullSets = (n: number) =>
+                Array.from({ length: n }, () => ({ reps: 10, rir: 3, weight: pullWeight, restSeconds: 60 }));
               if (pull) {
                 let placed = false;
                 if (working.length >= maxEx) {
                   // Лимит упражнений исчерпан: заменяем мелкую изоляцию
                   // (calves/forearms/abs/traps до 3 сетов) на vertical pull.
-                  const repIdx = s.exercises.findIndex((x: any) => !(x as any).warmupActivator && /calves|forearms|abs|traps/.test(x.muscle) && (x.sets || 0) <= 3);
+                  const repIdx = s.exercises.findIndex(
+                    (x: any) =>
+                      !(x as any).warmupActivator && /calves|forearms|abs|traps/.test(x.muscle) && (x.sets || 0) <= 3,
+                  );
                   if (repIdx >= 0) {
                     const old = s.exercises[repIdx];
                     const oldSets = old.sets || 0;
                     const newSets = Math.max(deficit, oldSets);
                     Object.assign(old, {
-                      name: (pull as any).name, exerciseName: (pull as any).name,
-                      muscle: 'back', role: 'accessory', character: 'памп', sets: newSets,
-                      repsRange: [8, 12], rir: 3, restSeconds: 60,
+                      name: (pull as any).name,
+                      exerciseName: (pull as any).name,
+                      muscle: 'back',
+                      role: 'accessory',
+                      character: 'памп',
+                      sets: newSets,
+                      repsRange: [8, 12],
+                      rir: 3,
+                      restSeconds: 60,
                       workSets: pullSets(newSets),
                       // Чужие хвосты шаблона/старого слота не переносим.
-                      supersetWith: undefined, supersetGroup: undefined, supersetSlot: undefined,
-                      techniqueTag: undefined, optional: false, executionProfile: undefined,
+                      supersetWith: undefined,
+                      supersetGroup: undefined,
+                      supersetSlot: undefined,
+                      techniqueTag: undefined,
+                      optional: false,
+                      executionProfile: undefined,
                       comment: 'Баланс ширины спины: замена мелкой изоляции на vertical pull',
                     });
                     sesSets += newSets - oldSets;
@@ -6659,9 +8709,16 @@ for (const week of next.weeks) {
                 }
                 if (!placed && working.length < maxEx && sesSets + deficit <= maxSessionSets) {
                   s.exercises.push({
-                    muscle: 'back', name: (pull as any).name || 'Подтягивания', exerciseName: (pull as any).name || 'Подтягивания',
-                    role: 'accessory', character: 'памп', sets: deficit,
-                    repsRange: [8, 12], rir: 3, restSeconds: 60, warmupSets: [],
+                    muscle: 'back',
+                    name: (pull as any).name || 'Подтягивания',
+                    exerciseName: (pull as any).name || 'Подтягивания',
+                    role: 'accessory',
+                    character: 'памп',
+                    sets: deficit,
+                    repsRange: [8, 12],
+                    rir: 3,
+                    restSeconds: 60,
+                    warmupSets: [],
                     workSets: pullSets(deficit),
                     comment: 'Баланс ширины спины: vertical pull (подтягивания/верхний блок)',
                   } as any);
@@ -6700,7 +8757,12 @@ for (const week of next.weeks) {
   if (!options.preserveSource) {
     const excludedMusclesFinal = new Set(options.excludedMuscles || []);
     const gradedMusclesFinal = new Set(options.gradedMuscles || []);
-    const fillSets = (muscle: string) => ['calves', 'abs', 'traps', 'forearms'].includes(muscle) ? 3 : (options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 4 : 3);
+    const fillSets = (muscle: string) =>
+      ['calves', 'abs', 'traps', 'forearms'].includes(muscle)
+        ? 3
+        : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+          ? 4
+          : 3;
     // P0-6 (аудит 2026-09): единый источник сессионных лимитов — centralizedSessionLimits
     // (level/стаж/PPL-оверрайд), а не локальный хардкод 18/14/10 и 60/40/24, который
     // разошёлся бы при изменении капов (tier 6+ = 65/20, PPL = 36/11).
@@ -6708,108 +8770,156 @@ for (const week of next.weeks) {
     for (const week of next.weeks) {
       // Ф1.1: deload-недели не добираются fill'ом — иначе pump-разгрузка (×0.5
       // сетов) откатывается добором до паритета с рабочей неделей (73=73).
-      if (isPrepControlled(week) || isGenericTaperWeek(week) || week.phase === 'deload' || (week as any).deload) continue; // prep/taper/deload-недели не добираем
+      if (isPrepControlled(week) || isGenericTaperWeek(week) || week.phase === 'deload' || (week as any).deload)
+        continue; // prep/taper/deload-недели не добираем
       const donors = tradeoffDonorsForWeek(options, week.week);
       // Natural: малые группы (abs/traps) добираем ТОЛЬКО если их нет во всей
       // неделе — иначе fill дублирует пресс в каждой сессии (> MRV).
-      const weekMuscles = new Set(week.sessions.flatMap(s => s.exercises.map((e: any) => e.muscle)));
+      const weekMuscles = new Set(week.sessions.flatMap((s) => s.exercises.map((e: any) => e.muscle)));
       const weekHas = (m: string) => weekMuscles.has(m);
       // Сколько сессий недели уже содержат мышцу (для natural-лимитов дублей).
-      const weekCount = (m: string) => week.sessions.filter(s => s.exercises.some((e: any) => e.muscle === m)).length;
+      const weekCount = (m: string) => week.sessions.filter((s) => s.exercises.some((e: any) => e.muscle === m)).length;
       for (const session of week.sessions) {
-      const tag = session.sessionTag || '';
-      if (!/Legs|Lower|LowerPower|LowerHyp/.test(tag) && !/FullBody/.test(tag) && !/Upper|Push|Pull/.test(tag) && !/Torso|Limbs/.test(tag)) continue;
-      const present = new Set(session.exercises.map((e: any) => e.muscle));
-      const template = session.exercises[0];
-      if (!template) continue;
-      // Не превышаем level-aware лимит упражнений в сессии (единый источник — см. execLimits).
-      const maxEx = execLimits.maxExercises;
-      const workingCount = () => session.exercises.filter((e: any) => !(e as any).warmupActivator).length;
-      if (workingCount() >= maxEx) continue;
-      // Сетовой лимит сессии — единый источник (см. execLimits).
-      const maxSessionSets = execLimits.maxWorkingSets;
-      const sessionSets = () => session.exercises.reduce((sum: number, e: any) => sum + (e.sets || 0), 0);
-      const isPPLPattern2 = String((next && next.pattern && next.pattern.id) || (options && options.patternId) || '').toLowerCase().includes('ppl');
-      const needMuscles = /FullBody/.test(tag)
-        ? ['chest', 'back', 'quads', 'hamstrings', 'glutes', 'shoulders', 'biceps', 'triceps', 'calves', 'forearms', 'abs', 'traps']
-        : isPPLPattern2
-          ? (/Pull|Back/.test(tag) ? ['traps', 'abs'] : /Push|Chest/.test(tag) ? ['abs'] : /Legs|Lower/.test(tag) ? ['glutes', 'quads', 'hamstrings', 'calves', 'abs'] : ['traps', 'abs'])
-          : /Upper|Push|Pull/.test(tag)
-            ? ['traps', 'abs']
-            : ['glutes', 'quads', 'hamstrings', 'calves', 'abs'];
-      for (const muscle of needMuscles) {
-        // BUG-FIX: fill не должен добирать мышцы, исключённые травмами (exclude=true)
-        // или находящиеся в щадящем режиме (graded — объём снижен намеренно).
-        if (excludedMusclesFinal.has(muscle) || gradedMusclesFinal.has(muscle) || donors.has(muscle)) continue;
-        if (present.has(muscle)) continue;
-        // Дубли малых групп по сессиям: abs до 2 источников (natural) / 3
-        // (enhanced 1-3, MEV выше); traps/calves до 2 (обе Pull/Lower сессии).
-        const isFullEnhanced = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3;
-        if (!isFullEnhanced) {
-          const absCap = options.level === 'enhanced' ? 3 : 2;
-          if (['abs'].includes(muscle) && weekCount(muscle) >= absCap) continue;
-          if (['traps', 'calves'].includes(muscle) && weekCount(muscle) >= 2) continue;
+        const tag = session.sessionTag || '';
+        if (
+          !/Legs|Lower|LowerPower|LowerHyp/.test(tag) &&
+          !/FullBody/.test(tag) &&
+          !/Upper|Push|Pull/.test(tag) &&
+          !/Torso|Limbs/.test(tag)
+        )
+          continue;
+        const present = new Set(session.exercises.map((e: any) => e.muscle));
+        const template = session.exercises[0];
+        if (!template) continue;
+        // Не превышаем level-aware лимит упражнений в сессии (единый источник — см. execLimits).
+        const maxEx = execLimits.maxExercises;
+        const workingCount = () => session.exercises.filter((e: any) => !(e as any).warmupActivator).length;
+        if (workingCount() >= maxEx) continue;
+        // Сетовой лимит сессии — единый источник (см. execLimits).
+        const maxSessionSets = execLimits.maxWorkingSets;
+        const sessionSets = () => session.exercises.reduce((sum: number, e: any) => sum + (e.sets || 0), 0);
+        const isPPLPattern2 = String((next && next.pattern && next.pattern.id) || (options && options.patternId) || '')
+          .toLowerCase()
+          .includes('ppl');
+        const needMuscles = /FullBody/.test(tag)
+          ? [
+              'chest',
+              'back',
+              'quads',
+              'hamstrings',
+              'glutes',
+              'shoulders',
+              'biceps',
+              'triceps',
+              'calves',
+              'forearms',
+              'abs',
+              'traps',
+            ]
+          : isPPLPattern2
+            ? /Pull|Back/.test(tag)
+              ? ['traps', 'abs']
+              : /Push|Chest/.test(tag)
+                ? ['abs']
+                : /Legs|Lower/.test(tag)
+                  ? ['glutes', 'quads', 'hamstrings', 'calves', 'abs']
+                  : ['traps', 'abs']
+            : /Upper|Push|Pull/.test(tag)
+              ? ['traps', 'abs']
+              : ['glutes', 'quads', 'hamstrings', 'calves', 'abs'];
+        for (const muscle of needMuscles) {
+          // BUG-FIX: fill не должен добирать мышцы, исключённые травмами (exclude=true)
+          // или находящиеся в щадящем режиме (graded — объём снижен намеренно).
+          if (excludedMusclesFinal.has(muscle) || gradedMusclesFinal.has(muscle) || donors.has(muscle)) continue;
+          if (present.has(muscle)) continue;
+          // Дубли малых групп по сессиям: abs до 2 источников (natural) / 3
+          // (enhanced 1-3, MEV выше); traps/calves до 2 (обе Pull/Lower сессии).
+          const isFullEnhanced = options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3;
+          if (!isFullEnhanced) {
+            const absCap = options.level === 'enhanced' ? 3 : 2;
+            if (['abs'].includes(muscle) && weekCount(muscle) >= absCap) continue;
+            if (['traps', 'calves'].includes(muscle) && weekCount(muscle) >= 2) continue;
+          }
+          if (workingCount() >= maxEx) break;
+          // Строгий сетовой лимит сессии: если добавление не влезает — не добавляем
+          // (иначе 24/60 нарушается; MEV покрывается guardMap в budget-фите).
+          const addSets = fillSets(muscle);
+          // Пресс/предплечья — «при наличии сил» (optional, вне капа сессии).
+          const isOptionalSmall = muscle === 'abs' || muscle === 'forearms';
+          if (!isOptionalSmall && sessionSets() + addSets > maxSessionSets) continue;
+          const fillEqNorm = normalizeEquipmentIds(options.equipment || []);
+          const fillOpt: BBFinalizeOptions = { ...options, equipment: fillEqNorm };
+          const fillPred = (strict: boolean) => (x: any) =>
+            trueMuscleOf(x) === muscle && bbLateCandidateOk(x, fillOpt, strict);
+          const candidate = EXERCISE_CATALOG.find(fillPred(true)) || EXERCISE_CATALOG.find(fillPred(false));
+          if (!candidate) continue;
+          // Аудит Sep 2026 (качество цикла): раньше — `structuredClone(session.exercises[0])`,
+          // и добор наследовал ВЕС/повторы/профиль лид-упражнения (fill предплечий
+          // получал вес и инструкции приседа — 153% ПМ, «приседательный паттерн»).
+          // Теперь слот строится заново: вес от workMax СВОЕЙ мышцы, профиль
+          // достраивает enrich-проход по собственному имени.
+          const isCompoundCand = String((candidate as any).type || '') === 'compound';
+          const addWeight = Math.max(
+            5,
+            Math.round((options.workMax?.[muscle] || 40) * (isCompoundCand ? 0.5 : 0.3) * 10) / 10,
+          );
+          const addReps = isCompoundCand ? 10 : 15;
+          session.exercises.push({
+            muscle,
+            name: candidate.name,
+            exerciseName: candidate.name,
+            role: 'accessory',
+            character: 'памп',
+            // Покрытие «выпавшей» мышцы намеренное (MEV-гарантия), а не утечка
+            // чужой мышцы в день — иначе валидатор сыпал session_muscle_leak.
+            coverageFill: true,
+            sets: addSets,
+            repsRange: isCompoundCand ? [8, 12] : [12, 20],
+            rir: 3,
+            restSeconds: 60,
+            warmupSets: [],
+            workSets: Array.from({ length: addSets }, () => ({
+              reps: addReps,
+              rir: 3,
+              weight: addWeight,
+              restSeconds: 60,
+            })),
+            ...(isOptionalSmall
+              ? { optional: true, comment: 'Опционально — при наличии сил и времени.' }
+              : { rationale: `Добор малой/выпавшей группы ${muscle}: ${addSets}×${addReps} RIR 3 (MEV-гарантия)` }),
+          } as any);
+          present.add(muscle);
         }
-        if (workingCount() >= maxEx) break;
-        // Строгий сетовой лимит сессии: если добавление не влезает — не добавляем
-        // (иначе 24/60 нарушается; MEV покрывается guardMap в budget-фите).
-        const addSets = fillSets(muscle);
-        // Пресс/предплечья — «при наличии сил» (optional, вне капа сессии).
-        const isOptionalSmall = muscle === 'abs' || muscle === 'forearms';
-        if (!isOptionalSmall && sessionSets() + addSets > maxSessionSets) continue;
-        const fillEqNorm = normalizeEquipmentIds(options.equipment || []);
-        const fillOpt: BBFinalizeOptions = { ...options, equipment: fillEqNorm };
-        const fillPred = (strict: boolean) => (x: any) => trueMuscleOf(x) === muscle && bbLateCandidateOk(x, fillOpt, strict);
-        const candidate = EXERCISE_CATALOG.find(fillPred(true)) || EXERCISE_CATALOG.find(fillPred(false));
-        if (!candidate) continue;
-        // Аудит Sep 2026 (качество цикла): раньше — `structuredClone(session.exercises[0])`,
-        // и добор наследовал ВЕС/повторы/профиль лид-упражнения (fill предплечий
-        // получал вес и инструкции приседа — 153% ПМ, «приседательный паттерн»).
-        // Теперь слот строится заново: вес от workMax СВОЕЙ мышцы, профиль
-        // достраивает enrich-проход по собственному имени.
-        const isCompoundCand = String((candidate as any).type || '') === 'compound';
-        const addWeight = Math.max(5, Math.round((options.workMax?.[muscle] || 40) * (isCompoundCand ? 0.5 : 0.3) * 10) / 10);
-        const addReps = isCompoundCand ? 10 : 15;
-        session.exercises.push({
-          muscle, name: candidate.name, exerciseName: candidate.name,
-          role: 'accessory', character: 'памп',
-          // Покрытие «выпавшей» мышцы намеренное (MEV-гарантия), а не утечка
-          // чужой мышцы в день — иначе валидатор сыпал session_muscle_leak.
-          coverageFill: true,
-          sets: addSets, repsRange: isCompoundCand ? [8, 12] : [12, 20],
-          rir: 3, restSeconds: 60, warmupSets: [],
-          workSets: Array.from({ length: addSets }, () => ({ reps: addReps, rir: 3, weight: addWeight, restSeconds: 60 })),
-          ...(isOptionalSmall
-            ? { optional: true, comment: 'Опционально — при наличии сил и времени.' }
-            : { rationale: `Добор малой/выпавшей группы ${muscle}: ${addSets}×${addReps} RIR 3 (MEV-гарантия)` }),
-        } as any);
-        present.add(muscle);
-      }
       }
     }
   }
   // Повторный MRV-кап ПОСЛЕ fill/ensureSmall/alloc: builder-кап был до
   // finalize, а поздние проходы могли добавить сверх (overflow-контроль).
   if ((next as any).mrvByMuscle) {
-    for (const week of next.weeks) normalizeWeekMrv(week.sessions, (next as any).mrvByMuscle, !!(week as any).deload, { level: options.level, trainingYears: options.trainingYears, onCourse: options.onCourse });
+    for (const week of next.weeks)
+      normalizeWeekMrv(week.sessions, (next as any).mrvByMuscle, !!(week as any).deload, {
+        level: options.level,
+        trainingYears: options.trainingYears,
+        onCourse: options.onCourse,
+      });
     syncBBPlanSetShape(next);
   }
-    // Повторный tidy ПОСЛЕ allocation/дозаполнения: добавленные упражнения
+  // Повторный tidy ПОСЛЕ allocation/дозаполнения: добавленные упражнения
   // должны встать в правильные группы (иначе quads → hamstrings → quads).
   // Только сортировка — НЕ capExercisesPerMuscle (это срезало бы добавленный
   // allocation back-объём до 4 упражнений).
   if (!options.preserveSource) {
-    for (const week of next.weeks) for (const session of week.sessions) {
-      session.exercises = arrangeSupersetBlocks(orderSessionExercises(
-        session.exercises,
-        {
-          sessionTag: session.sessionTag,
-          methodology: options.methodology,
-          goal: options.goal,
-          priorityMuscles: options.priorityMuscles,
-        },
-      ));
-    }
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        session.exercises = arrangeSupersetBlocks(
+          orderSessionExercises(session.exercises, {
+            sessionTag: session.sessionTag,
+            methodology: options.methodology,
+            goal: options.goal,
+            priorityMuscles: options.priorityMuscles,
+          }),
+        );
+      }
     syncBBPlanSetShape(next);
   }
   // Последний adaptive-проход: после дозаполнения и всех поздних проходов
@@ -6818,17 +8928,24 @@ for (const week of next.weeks) {
   for (const week of next.weeks) capAdaptiveSpecializationFrequency(week, options);
   syncBBPlanSetShape(next);
   if (options.level) {
-    const peakWeek = next.weeks.reduce((best, week) => {
-      const total = week.sessions.reduce((sum, session) => sum + session.exercises.reduce((s, exercise) => s + exercise.sets, 0), 0);
-      return total > best.total ? { total, week } : best;
-    }, { total: -1, week: next.weeks[0] });
+    const peakWeek = next.weeks.reduce(
+      (best, week) => {
+        const total = week.sessions.reduce(
+          (sum, session) => sum + session.exercises.reduce((s, exercise) => s + exercise.sets, 0),
+          0,
+        );
+        return total > best.total ? { total, week } : best;
+      },
+      { total: -1, week: next.weeks[0] },
+    );
     const peakSessions = peakWeek.week?.sessions || [];
     const peakVolume = aggregateBBVolume(peakSessions);
     const frequency: Record<string, number> = {};
-    for (const week of next.weeks) for (const session of week.sessions) {
-      const seen = new Set(session.exercises.map(exercise => exercise.muscle));
-      for (const muscle of seen) frequency[muscle] = (frequency[muscle] || 0) + 1 / Math.max(1, next.weeks.length);
-    }
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        const seen = new Set(session.exercises.map((exercise) => exercise.muscle));
+        for (const muscle of seen) frequency[muscle] = (frequency[muscle] || 0) + 1 / Math.max(1, next.weeks.length);
+      }
     const targets: NonNullable<BBPlan['volumeTargets']> = {};
     // Композитные ключи (shoulders/arms/legs) — фантомные цели: peak-факт их
     // учитывает (косвенный shoulders, агрегат arms/legs), но объём мышцы
@@ -6860,14 +8977,20 @@ for (const week of next.weeks) {
   // Проф-тренер назначает: cable fly → dropset, leg extension → myo_rep,
   // curl → rest_pause. Без этого 0% планов имеют intensity techniques.
   if (!options.preserveSource && options.autoIntensityTechniques !== false) {
-    autoAssignIntensityTechniques(next, options.level || 'intermediate', options.priorityMuscles, options.specializationSchedule, !(options as any).soloInsulin);
+    autoAssignIntensityTechniques(
+      next,
+      options.level || 'intermediate',
+      options.priorityMuscles,
+      options.specializationSchedule,
+      !(options as any).soloInsulin,
+    );
   }
   const rotation = analyzeBBRotation(next);
   next.rotationReport = rotation;
   // Предел 20 прежний, но без молчаливого обреза: сначала смена базы внутри фазы,
   // затем «нет ротации весь план», затем локальные повторы; скрытое суммируется.
   const rotationWarnings = rotationRationaleLines(
-    rotation.issues.filter(issue => issue.code !== 'primary_changed' || options.reorder === false),
+    rotation.issues.filter((issue) => issue.code !== 'primary_changed' || options.reorder === false),
     ROTATION_LINE_PREFIX,
   );
   if (rotationWarnings.length) next.rationale = [...next.rationale, ...rotationWarnings];
@@ -6879,13 +9002,18 @@ for (const week of next.weeks) {
   // Финальная страховка лимита сессии (после всех проходов): ни одна сессия
   // не превышает maxWorkingSets (вторичные accessory сеты срезаются, мин. 2).
   // PPL-лифт 42/46 убран: централизованный лимит уже PPL-aware (30/11 натурал,
-  // 40-60 enhanced) — явный options.maxWorkingSets приоритетнее, иначе центр.
+  // 40 enhanced / 34 для 1–2 лет; 60/18 — вне доказанного диапазона, ACSM 2026,
+  // PMID 41843416) — явный options.maxWorkingSets приоритетнее, иначе центр.
   // Optional-добивки («при наличии сил») в кап не входят.
-  const finMaxSets = options.maxWorkingSets ?? (() => {
-    try {
-      return finalizeSessionLimits(options, next).maxWorkingSets;
-    } catch { return 24; }
-  })();
+  const finMaxSets =
+    options.maxWorkingSets ??
+    (() => {
+      try {
+        return finalizeSessionLimits(options, next).maxWorkingSets;
+      } catch {
+        return 24;
+      }
+    })();
   for (const week of next.weeks) {
     for (const session of week.sessions) {
       const workingEx = session.exercises.filter((e: any) => !(e as any).warmupActivator && !(e as any).optional);
@@ -6898,11 +9026,18 @@ for (const week of next.weeks) {
       for (const x of workingEx) sessTotals[x.muscle] = (sessTotals[x.muscle] || 0) + (x.sets || 0);
       const sessMin: Record<string, number> = /Pull|Back/i.test(tag)
         ? { traps: 5, biceps: 8, delt_rear: 5, shoulders: 5 }
-        : /Push|Chest/i.test(tag) ? { triceps: 10 }
-        : /Legs|Lower/i.test(tag) ? { calves: 9 } : {};
+        : /Push|Chest/i.test(tag)
+          ? { triceps: 10 }
+          : /Legs|Lower/i.test(tag)
+            ? { calves: 9 }
+            : {};
       const isProtected = (x: any): boolean => {
         const m = x.muscle as string;
-        if (/Legs|Lower/i.test(tag) && m === 'calves' && /стоя|standing|сидя|seated|жим.*ног|leg.?press|ослик/i.test(x.name || '')) {
+        if (
+          /Legs|Lower/i.test(tag) &&
+          m === 'calves' &&
+          /стоя|standing|сидя|seated|жим.*ног|leg.?press|ослик/i.test(x.name || '')
+        ) {
           return (x.sets || 0) <= (/стоя|standing|жим.*ног|leg.?press|ослик/i.test(x.name || '') ? 5 : 4);
         }
         if (m === 'traps' && /шраг|shrug/i.test(x.name || '')) return (x.sets || 0) <= 5;
@@ -6941,16 +9076,21 @@ for (const week of next.weeks) {
     else if (options.supersetMode === 'same_muscle') markSameMuscleSupersets(next);
     else if (options.supersetMode === 'giant') {
       if (options.level === 'advanced' || options.level === 'enhanced') markGiantSets(next);
-      else if (Array.isArray(next.rationale)) next.rationale.push('⛔ Гигант-сеты (3 упр. без отдыха): доступны с уровня advanced — отключены для intermediate.');
+      else if (Array.isArray(next.rationale))
+        next.rationale.push(
+          '⛔ Гигант-сеты (3 упр. без отдыха): доступны с уровня advanced — отключены для intermediate.',
+        );
     }
     if (options.methodology === 'pre_exhaust') markPreExhaustPairs(next);
     else if (options.methodology === 'post_exhaust') markPostExhaustPairs(next);
     dedupeExactExercises(next);
-    if (options.volumeScheme && options.volumeScheme !== 'standard') applyVolumeScheme(next, options.volumeScheme, { fst7Seven: (options as any).fst7Seven });
+    if (options.volumeScheme && options.volumeScheme !== 'standard')
+      applyVolumeScheme(next, options.volumeScheme, { fst7Seven: (options as any).fst7Seven });
     if (!options.preserveSource) {
-      for (const week of next.weeks) for (const session of week.sessions) {
-        session.exercises = arrangeSupersetBlocks(session.exercises);
-      }
+      for (const week of next.weeks)
+        for (const session of week.sessions) {
+          session.exercises = arrangeSupersetBlocks(session.exercises);
+        }
     }
   }
   // Метаданные каталога (type/movementPattern) должны быть проставлены ДО
@@ -6966,8 +9106,27 @@ for (const week of next.weeks) {
     // последними. Резка больших снижает ИХ direct и ЧУЖОЙ indirect (тяги→
     // бицепс, жимы→трицепс), освобождая место под PPL-флоры рук; иначе руки
     // режутся первыми по завышенному indirect, а флор потом не влезает.
-    const CAP_MUSCLES = ['quads', 'hamstrings', 'glutes', 'chest', 'back', 'shoulders', 'calves', 'forearms', 'traps', 'abs', 'delt_front', 'delt_mid', 'delt_rear', 'triceps', 'biceps'] as const;
-    const isIsolationName = (n: string) => /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|отведен|сведен|face.?pull|тяга.*лиц|подъём.*бицепс|подъем.*бицепс|подъём гантел|подъем гантел|наклонн.*скам|incline.*curl|молот|hammer|француз|french|из.?за.*голов|overhead/i.test(n);
+    const CAP_MUSCLES = [
+      'quads',
+      'hamstrings',
+      'glutes',
+      'chest',
+      'back',
+      'shoulders',
+      'calves',
+      'forearms',
+      'traps',
+      'abs',
+      'delt_front',
+      'delt_mid',
+      'delt_rear',
+      'triceps',
+      'biceps',
+    ] as const;
+    const isIsolationName = (n: string) =>
+      /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|скручив|отведен|сведен|face.?pull|тяга.*лиц|подъём.*бицепс|подъем.*бицепс|подъём гантел|подъем гантел|наклонн.*скам|incline.*curl|молот|hammer|француз|french|из.?за.*голов|overhead/i.test(
+        n,
+      );
     // Аудит Sep 2026: определение изоляции — по каталогу (exerciseType/type), имя-regex
     // только fallback для неизвестных имён. Раньше «Раскладушка»/«Гидрант» (не матчат
     // regex) считались не-изоляцией и переживали резку, а machine abduction снимался.
@@ -6994,21 +9153,26 @@ for (const week of next.weeks) {
         // (раньше 1.05 — резал строже валидатора 1.15: план «зелёный», но урезанный).
         if (eff <= cap * BB_MRV_TOLERANCE) continue;
         let indirectTotal = 0;
-        for (const s of week.sessions) for (const e of s.exercises) {
-          if ((e as any).warmupActivator) continue;
-          indirectTotal += indirectToMuscle(e, muscle);
-        }
+        for (const s of week.sessions)
+          for (const e of s.exercises) {
+            if ((e as any).warmupActivator) continue;
+            indirectTotal += indirectToMuscle(e, muscle);
+          }
         const directTotal = volume[muscle]?.directSets || 0;
         // PPL-флор: нижняя граница резки (не только гейт входа). Новичкам флор
         // MEV-масштаба; остальным — низ пользовательских требований
         // (bb-ppl-invariant: biceps 8/Pull, triceps 8/Push, shrug 5, calves 9).
         let pplFloor: number | null = null;
         if (isPPLPattern(options, next)) {
-          const minWeekly2 = pplWeeklyFloorFor(muscle, {
-            pullCnt: (week as any).sessions.filter((s: any) => /Pull|Back/i.test(s.sessionTag || '')).length || 1,
-            pushCnt: (week as any).sessions.filter((s: any) => /Push|Chest/i.test(s.sessionTag || '')).length || 1,
-            legsCnt: (week as any).sessions.filter((s: any) => /Legs|Lower/i.test(s.sessionTag || '')).length || 1,
-          }, options.level);
+          const minWeekly2 = pplWeeklyFloorFor(
+            muscle,
+            {
+              pullCnt: (week as any).sessions.filter((s: any) => /Pull|Back/i.test(s.sessionTag || '')).length || 1,
+              pushCnt: (week as any).sessions.filter((s: any) => /Push|Chest/i.test(s.sessionTag || '')).length || 1,
+              legsCnt: (week as any).sessions.filter((s: any) => /Legs|Lower/i.test(s.sessionTag || '')).length || 1,
+            },
+            options.level,
+          );
           // Флор ограничен сверху не только капом, но и местом, которое остаётся
           // после indirect: иначе direct 8 при floor 9 и indirect 6 даёт effective
           // 14 > 12×1.15, а ранний continue вообще пропускает резку (PPL glutes).
@@ -7025,7 +9189,9 @@ for (const week of next.weeks) {
         let need = Math.max(0, directTotal - targetDirect);
         if (need <= 0) continue;
         // Изоляции в первую очередь (памп-сеты ценности ниже), по всем сессиям.
-        const candidates = week.sessions.flatMap(s => s.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === muscle && e.sets > 2));
+        const candidates = week.sessions.flatMap((s) =>
+          s.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === muscle && e.sets > 2),
+        );
         // Порядок резки изоляций: по sets-asc (legacy) для всех мышц; для glutes —
         // fatigue-first (rehab-дрели первыми) + отведение последним
         // (NSCA Hodge: abduction — отдельный глут-паттерн, не «добивка»).
@@ -7033,10 +9199,13 @@ for (const week of next.weeks) {
         // сдвигало калиброванные объёмы (tradeoff/zero-state).
         const abdLast = (e: any) => (/отведен.*бедр|abduction/i.test(e.name || '') ? 1 : 0);
         const isolations = candidates.filter(isIsolationEx).sort((a: any, b: any) => {
-          if (muscle === 'glutes') return ((a.sets || 0) - (b.sets || 0)) || (fatigueOf(a) - fatigueOf(b)) || (abdLast(a) - abdLast(b));
+          if (muscle === 'glutes')
+            return (a.sets || 0) - (b.sets || 0) || fatigueOf(a) - fatigueOf(b) || abdLast(a) - abdLast(b);
           return (a.sets || 0) - (b.sets || 0);
         });
-        const others = candidates.filter(e => !isIsolationEx(e)).sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
+        const others = candidates
+          .filter((e) => !isIsolationEx(e))
+          .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
         // PPL-минимумы по-сессионно (bb-ppl-invariant: Pull biceps 8, Push
         // triceps 8): режем сначала сессии ВЫШЕ минимума, сессии на минимуме
         // щадим — иначе глобальный smallest-first складывает всю резку в одну
@@ -7044,8 +9213,8 @@ for (const week of next.weeks) {
         // сидят ровно на своих минимумах). Недобранный остаток — старым путём
         // (floor 2), чтобы не ломать overflow-инварианты. Остальные мышцы и
         // не-PPL — строго старый путь.
-        const useSessAware = isPPLPattern(options, next) && options.level !== 'beginner'
-          && (muscle === 'biceps' || muscle === 'triceps');
+        const useSessAware =
+          isPPLPattern(options, next) && options.level !== 'beginner' && (muscle === 'biceps' || muscle === 'triceps');
         if (useSessAware) {
           const sessMinForCap = (s: any): number => {
             const tag = s.sessionTag || '';
@@ -7090,8 +9259,9 @@ for (const week of next.weeks) {
         // стабильная — внутри групп порядок sets-asc сохранён, без схем — путь
         // байт-в-байт как раньше.
         const isSchemeMarked = (e: any) => /GVT|FST-7|8×8/.test(String((e as any).comment || ''));
-        const cutOrder = [...isolations, ...others].sort((a: any, b: any) =>
-          (isSchemeMarked(a) ? 1 : 0) - (isSchemeMarked(b) ? 1 : 0));
+        const cutOrder = [...isolations, ...others].sort(
+          (a: any, b: any) => (isSchemeMarked(a) ? 1 : 0) - (isSchemeMarked(b) ? 1 : 0),
+        );
         for (const e of cutOrder) {
           if (need <= 0) break;
           // FST-7 7-in-1 — назначенный про-протокол (гейт в билдере, MRV-гейт в
@@ -7111,7 +9281,9 @@ for (const week of next.weeks) {
         // (дубли паттернов по сессиям), оставляя минимум 1 упражнение
         // мышцы на неделю (indirect от compound уже покрывает стимул).
         if (need > 0) {
-          let weekCount = week.sessions.flatMap(s => s.exercises).filter((x: any) => x.muscle === muscle && !(x as any).warmupActivator).length;
+          let weekCount = week.sessions
+            .flatMap((s) => s.exercises)
+            .filter((x: any) => x.muscle === muscle && !(x as any).warmupActivator).length;
           // Частотная защита FullBody (validator low_training_frequency + GVT):
           // рукам нужно 2×/нед (Schoenfeld) — не удаляем ПОСЛЕДНЕЕ упражнение
           // biceps/triceps в сессии, если мышца останется <2 сессий в неделю.
@@ -7120,12 +9292,14 @@ for (const week of next.weeks) {
           // (w1): w2/w3 сбривает taper ×0.75/×0.5. Скоуп строго FullBody —
           // PPL/bro не трогаем (там removal работает корректно, а unmet-need
           // каскад в compound-синглы для beginner-PPL доказан).
-          const isFBWeek = (muscle === 'biceps' || muscle === 'triceps')
-            && (week.sessions as any[]).some((s: any) => /FullBody/i.test(s.sessionTag || ''));
+          const isFBWeek =
+            (muscle === 'biceps' || muscle === 'triceps') &&
+            (week.sessions as any[]).some((s: any) => /FullBody/i.test(s.sessionTag || ''));
           const sessWithMuscle = new Set<any>();
           if (isFBWeek) {
             for (const ss of week.sessions) {
-              if ((ss.exercises as any[]).some((x: any) => !(x as any).warmupActivator && x.muscle === muscle)) sessWithMuscle.add(ss);
+              if ((ss.exercises as any[]).some((x: any) => !(x as any).warmupActivator && x.muscle === muscle))
+                sessWithMuscle.add(ss);
             }
           }
           // PPL-хамсы: контракт квадр-дня — «RDL + сгибания/гипер» (bb-ppl-invariant).
@@ -7137,7 +9311,7 @@ for (const week of next.weeks) {
           const protectQuadCurl = muscle === 'hamstrings' && isPPLPattern(options, next) && legsSessions.length >= 2;
           const legsIdx = (s: any) => legsSessions.indexOf(s);
           const sessOrder = protectQuadCurl
-            ? [...week.sessions].sort((a: any, b: any) => ((legsIdx(a) <= 0 ? 1 : 0) - (legsIdx(b) <= 0 ? 1 : 0)))
+            ? [...week.sessions].sort((a: any, b: any) => (legsIdx(a) <= 0 ? 1 : 0) - (legsIdx(b) <= 0 ? 1 : 0))
             : (week.sessions as any[]);
           for (const s2 of sessOrder) {
             for (const e of [...s2.exercises]) {
@@ -7147,9 +9321,16 @@ for (const week of next.weeks) {
               // Удаляем только изоляции (дубли паттернов: сгибания сидя +
               // сгибания в тренажёре и т.п.); compound-движения не трогаем.
               if (!isIsolationName(e.name || '')) continue;
-              if (protectQuadCurl && legsIdx(s2) <= 0
-                && /сгибан.*ног|leg.?curl|гипер|hyper|сведен|отведен/i.test(e.name || '')
-                && legsSessions.some((ss: any) => ss !== s2 && (ss.exercises as any[]).some((x: any) => !(x as any).warmupActivator && x.muscle === muscle))) {
+              if (
+                protectQuadCurl &&
+                legsIdx(s2) <= 0 &&
+                /сгибан.*ног|leg.?curl|гипер|hyper|сведен|отведен/i.test(e.name || '') &&
+                legsSessions.some(
+                  (ss: any) =>
+                    ss !== s2 &&
+                    (ss.exercises as any[]).some((x: any) => !(x as any).warmupActivator && x.muscle === muscle),
+                )
+              ) {
                 continue;
               }
               // FST-7 7-in-1 не удаляем целиком (иначе схема бессмысленна);
@@ -7161,18 +9342,32 @@ for (const week of next.weeks) {
               // Минимум 1 изоляция на неделю — НО если косвенный объём уже
               // покрывает почти весь кап (indirect >= 0.9×cap), последнюю
               // изоляцию можно убрать (direct 0 — стимул даёт indirect).
-              const sessArmCount = (s2.exercises as any[]).filter((x: any) => !(x as any).warmupActivator && x.muscle === muscle).length;
+              const sessArmCount = (s2.exercises as any[]).filter(
+                (x: any) => !(x as any).warmupActivator && x.muscle === muscle,
+              ).length;
               if (useSessAware && sessArmCount <= 2) continue;
               let curDirect = 0;
-              for (const ss of week.sessions) for (const xx of ss.exercises) if (!(xx as any).warmupActivator && xx.muscle === muscle) curDirect += xx.sets || 0;
-              if (!isPPLPattern(options, next) && (muscle === 'biceps' || muscle === 'triceps') && curDirect - (e.sets || 0) < 4) continue;
+              for (const ss of week.sessions)
+                for (const xx of ss.exercises)
+                  if (!(xx as any).warmupActivator && xx.muscle === muscle) curDirect += xx.sets || 0;
+              if (
+                !isPPLPattern(options, next) &&
+                (muscle === 'biceps' || muscle === 'triceps') &&
+                curDirect - (e.sets || 0) < 4
+              )
+                continue;
               if (weekCount <= 1 && indirectTotal < cap * 0.9) break;
-              if (isFBWeek && sessWithMuscle.size <= 2
-                && ![...s2.exercises].some((x: any) => x !== e && !(x as any).warmupActivator && x.muscle === muscle)) continue;
+              if (
+                isFBWeek &&
+                sessWithMuscle.size <= 2 &&
+                ![...s2.exercises].some((x: any) => x !== e && !(x as any).warmupActivator && x.muscle === muscle)
+              )
+                continue;
               need -= e.sets || 0;
               weekCount -= 1;
               s2.exercises = s2.exercises.filter((x: any) => x !== e);
-              if (![...s2.exercises].some((x: any) => !(x as any).warmupActivator && x.muscle === muscle)) sessWithMuscle.delete(s2);
+              if (![...s2.exercises].some((x: any) => !(x as any).warmupActivator && x.muscle === muscle))
+                sessWithMuscle.delete(s2);
             }
             if (need <= 0) break;
           }
@@ -7185,18 +9380,23 @@ for (const week of next.weeks) {
         for (let iter = 0; iter < 20; iter++) {
           let indirect2 = 0;
           let direct2 = 0;
-          for (const s of week.sessions) for (const e of s.exercises) {
-            if ((e as any).warmupActivator) continue;
-            if (e.muscle === muscle) direct2 += e.sets || 0;
-            indirect2 += indirectToMuscle(e, muscle);
-          }
+          for (const s of week.sessions)
+            for (const e of s.exercises) {
+              if ((e as any).warmupActivator) continue;
+              if (e.muscle === muscle) direct2 += e.sets || 0;
+              indirect2 += indirectToMuscle(e, muscle);
+            }
           const eff2 = direct2 + indirect2;
           // Резерв под восстановление PPL-минимумов топ-апом: если direct ниже
           // флора и флор влезает в кап — режем compounds, пока не влезет флор
           // целиком (иначе топ-ап упрётся в MRV и минимум не восстановится).
           // Без флора/дона — старый порог cap×1.15.
           let effTarget = cap * BB_MRV_TOLERANCE;
-          if (pplFloor != null && direct2 < Math.min(pplFloor, cap) && pplFloor + indirect2 <= cap * BB_MRV_TOLERANCE + 2) {
+          if (
+            pplFloor != null &&
+            direct2 < Math.min(pplFloor, cap) &&
+            pplFloor + indirect2 <= cap * BB_MRV_TOLERANCE + 2
+          ) {
             effTarget = cap * BB_MRV_TOLERANCE - (Math.min(pplFloor, cap) - direct2);
           }
           if (eff2 <= effTarget) break;
@@ -7206,7 +9406,15 @@ for (const week of next.weeks) {
           // Пол упражнения — 2 рабочих сета (инвариант аудит-матрицы `single work
           // set`): «жим на 1 сет» не стимул и не валидный день. Поэтому compound
           // режется только пока у него есть запас над полом.
-          const comps = week.sessions.flatMap(s => s.exercises).filter((e: any) => !(e as any).warmupActivator && (e.sets || 0) > 2 && !isIsolationName(e.name || '') && indirectMuscleContributions(e).some((c: any) => c.muscle === muscle));
+          const comps = week.sessions
+            .flatMap((s) => s.exercises)
+            .filter(
+              (e: any) =>
+                !(e as any).warmupActivator &&
+                (e.sets || 0) > 2 &&
+                !isIsolationName(e.name || '') &&
+                indirectMuscleContributions(e).some((c: any) => c.muscle === muscle),
+            );
           if (comps.length) {
             const e2 = comps[0];
             e2.sets -= 1;
@@ -7216,15 +9424,20 @@ for (const week of next.weeks) {
           // Все вкладчики уже на полу → освобождаем объём ЦЕЛЫМИ слотами, а не
           // калечим чужой примари-жим до 1 сета.
           const hostOf = (target: any) => week.sessions.find((s: any) => (s.exercises as any[]).includes(target));
-          const droppable = (target: any) => !(target as any).warmupActivator && !(target as any).optional
-            && !/FST-7|MGF\/IGF1 слот|GVT|Gironda|8×8/.test(String((target as any).comment || ''));
+          const droppable = (target: any) =>
+            !(target as any).warmupActivator &&
+            !(target as any).optional &&
+            !/FST-7|MGF\/IGF1 слот|GVT|Gironda|8×8/.test(String((target as any).comment || ''));
           // (a) Дубль упражнения САМОЙ перегруженной мышцы (дубль паттерна в другой
           // сессии). Замер fullbody_4/beginner/mass: «Жим в Смите на наклонной»
           // (примари груди) резался 2→1 из-за косвенного вклада в трицепс
           // (eff 11.6 против допуска 11.5) → план уходил в `single_work_set`.
           // Оставляем минимум два упражнения мышцы на неделе.
-          const own = week.sessions.flatMap((s: any) => (s.exercises as any[]).filter((x: any) =>
-            droppable(x) && x.muscle === muscle && (x as any).role !== 'primary'));
+          const own = week.sessions.flatMap((s: any) =>
+            (s.exercises as any[]).filter(
+              (x: any) => droppable(x) && x.muscle === muscle && (x as any).role !== 'primary',
+            ),
+          );
           own.sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
           if (own.length > 2) {
             const victim: any = own[0];
@@ -7242,17 +9455,34 @@ for (const week of next.weeks) {
           // на 7.6 при допуске 6.9 (indirect 3.6 против 2.7).
           // Условия: не лид сессии, не изоляция, даёт indirect перегруженной
           // мышце, у своей мышцы останется ≥2 упражнения в неделе.
-          const dupSlot = week.sessions.flatMap((s: any) => {
-            const work = (s.exercises as any[]).filter((x: any) => droppable(x));
-            return work.slice(1).map((x: any) => ({ host: s, x })).filter(({ x }) =>
-              x.muscle !== muscle
-              && !isIsolationName(x.name || '')
-              && indirectToMuscle(x, muscle) > 0
-              && work.some((o: any) => o !== x && o.muscle === x.muscle
-                && derivePattern({ name: o.name, group: o.muscle, type: (o as any).exerciseType } as any)
-                  === derivePattern({ name: x.name, group: x.muscle, type: (x as any).exerciseType } as any)));
-          }).find(({ x }) => week.sessions
-            .reduce((n: number, s: any) => n + (s.exercises as any[]).filter((y: any) => droppable(y) && y.muscle === x.muscle).length, 0) >= 3);
+          const dupSlot = week.sessions
+            .flatMap((s: any) => {
+              const work = (s.exercises as any[]).filter((x: any) => droppable(x));
+              return work
+                .slice(1)
+                .map((x: any) => ({ host: s, x }))
+                .filter(
+                  ({ x }) =>
+                    x.muscle !== muscle &&
+                    !isIsolationName(x.name || '') &&
+                    indirectToMuscle(x, muscle) > 0 &&
+                    work.some(
+                      (o: any) =>
+                        o !== x &&
+                        o.muscle === x.muscle &&
+                        derivePattern({ name: o.name, group: o.muscle, type: (o as any).exerciseType } as any) ===
+                          derivePattern({ name: x.name, group: x.muscle, type: (x as any).exerciseType } as any),
+                    ),
+                );
+            })
+            .find(
+              ({ x }) =>
+                week.sessions.reduce(
+                  (n: number, s: any) =>
+                    n + (s.exercises as any[]).filter((y: any) => droppable(y) && y.muscle === x.muscle).length,
+                  0,
+                ) >= 3,
+            );
           if (!dupSlot) break;
           dupSlot.host.exercises = (dupSlot.host.exercises as any[]).filter((x: any) => x !== dupSlot.x);
         }
@@ -7273,18 +9503,27 @@ for (const week of next.weeks) {
   // <8, Push triceps <10). Добиваем smallest-упражнение мышцы +1 сет (в
   // пределах per-exercise капа и лимита сессии). Только intermediate+:
   // новичок держит MEV-масштаб. Структуру (упражнения/пары) не меняем.
-  if (!options.preserveSource && (next as any).pattern?.id && options.level !== 'beginner' && isPPLPattern(options, next)) {
+  if (
+    !options.preserveSource &&
+    (next as any).pattern?.id &&
+    options.level !== 'beginner' &&
+    isPPLPattern(options, next)
+  ) {
     let sessCap = 30;
     try {
       sessCap = finalizeSessionLimits(options, next).maxWorkingSets;
-    } catch { sessCap = 30; }
+    } catch {
+      sessCap = 30;
+    }
     for (const week of next.weeks) {
       if ((week as any).phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week)) continue;
       for (const s of week.sessions) {
         const tag = s.sessionTag || '';
         const need = /Pull|Back/i.test(tag)
           ? { muscle: 'biceps', min: 8 }
-          : /Push|Chest/i.test(tag) ? { muscle: 'triceps', min: 8 } : null;
+          : /Push|Chest/i.test(tag)
+            ? { muscle: 'triceps', min: 8 }
+            : null;
         if (!need) continue;
         const items = s.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === need.muscle);
         if (!items.length) continue;
@@ -7299,18 +9538,24 @@ for (const week of next.weeks) {
           const total = items.reduce((a: number, e: any) => a + (e.sets || 0), 0);
           if (total >= need.min) break;
           const cap0 = caps0[need.muscle];
-          let d = 0, ind = 0;
+          let d = 0,
+            ind = 0;
           if (cap0) {
-            for (const ss of week.sessions) for (const ex of ss.exercises) {
-              if ((ex as any).warmupActivator) continue;
-              if (ex.muscle === need.muscle) d += ex.sets || 0;
-              ind += indirectToMuscle(ex, need.muscle);
-            }
+            for (const ss of week.sessions)
+              for (const ex of ss.exercises) {
+                if ((ex as any).warmupActivator) continue;
+                if (ex.muscle === need.muscle) d += ex.sets || 0;
+                ind += indirectToMuscle(ex, need.muscle);
+              }
           }
           // Путь 1: plain +1 — влезает в cap×1.15 (порог инвариантов) и кап сессии.
           const target = [...items].sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
           let exCap = 5;
-          try { exCap = perExerciseCap(options.level, need.muscle, options.trainingYears, options.onCourse); } catch { exCap = 5; }
+          try {
+            exCap = perExerciseCap(options.level, need.muscle, options.trainingYears, options.onCourse);
+          } catch {
+            exCap = 5;
+          }
           const sessTotal = s.exercises
             .filter((e: any) => !(e as any).warmupActivator && !(e as any).optional)
             .reduce((a: number, e: any) => a + (e.sets || 0), 0);
@@ -7337,15 +9582,21 @@ for (const week of next.weeks) {
                 sessMuscleTotals[x.muscle] = (sessMuscleTotals[x.muscle] || 0) + (x.sets || 0);
               }
               const donor = s.exercises
-                .filter((e: any) => !(e as any).warmupActivator && !(e as any).optional
-                  && e.muscle !== need.muscle && (e.role === 'accessory' || e.muscle === 'abs')
-                  && (e.sets || 0) > 2
-                  && !/FST-7/.test(String((e as any).comment || ''))
-                  && (sessMuscleTotals[e.muscle] || 0) - 1 >= sessMinFor(e.muscle))
+                .filter(
+                  (e: any) =>
+                    !(e as any).warmupActivator &&
+                    !(e as any).optional &&
+                    e.muscle !== need.muscle &&
+                    (e.role === 'accessory' || e.muscle === 'abs') &&
+                    (e.sets || 0) > 2 &&
+                    !/FST-7/.test(String((e as any).comment || '')) &&
+                    (sessMuscleTotals[e.muscle] || 0) - 1 >= sessMinFor(e.muscle),
+                )
                 .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
               if (!donor) break;
               donor.sets -= 1;
-              if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets) donor.workSets = donor.workSets.slice(0, donor.sets);
+              if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets)
+                donor.workSets = donor.workSets.slice(0, donor.sets);
             }
             target.sets += 1;
             const sample = target.workSets?.[target.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
@@ -7371,7 +9622,8 @@ for (const week of next.weeks) {
             .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
           if (!sibDonor) break;
           sibDonor.sets -= 1;
-          if (Array.isArray(sibDonor.workSets) && sibDonor.workSets.length > sibDonor.sets) sibDonor.workSets = sibDonor.workSets.slice(0, sibDonor.sets);
+          if (Array.isArray(sibDonor.workSets) && sibDonor.workSets.length > sibDonor.sets)
+            sibDonor.workSets = sibDonor.workSets.slice(0, sibDonor.sets);
           target.sets += 1;
           const sample2 = target.workSets?.[target.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
           if (Array.isArray(target.workSets)) target.workSets.push({ ...sample2 });
@@ -7392,37 +9644,48 @@ for (const week of next.weeks) {
   if (!options.preserveSource && (next as any).pattern?.id) {
     for (const week of next.weeks) {
       if ((week as any).phase === 'deload' || (week as any).deload) continue;
-      for (const s of week.sessions) for (const e of s.exercises) {
-        if ((e as any).warmupActivator) continue;
-        let exCap = 5;
-        try {
-          exCap = perExerciseCap(options.level, (e as any).muscle, options.trainingYears, options.onCourse);
-        } catch { exCap = 5; }
-        // FST-7 7-in-1 (явное разрешение fst7Seven): финишер держит ровно 7 —
-        // не разбираем обратно на 5+2. Выше 7 — всё равно разбираем (защита
-        // от мусора). Остальные схемы — как раньше (GVT и так ≤5).
-        if (Number((e as any).schemeAssignedSets) > 0 || ((e.sets || 0) > exCap && (e.sets || 0) <= 7 && /FST-7/.test(String((e as any).comment || '')))) continue;
-        let excess = (e.sets || 0) - exCap;
-        if (excess <= 0) continue;
-        const sibs = s.exercises
-          .filter((x: any) => x !== e && !(x as any).warmupActivator && x.muscle === (e as any).muscle && (x.sets || 0) < exCap)
-          .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
-        for (const sib of sibs) {
-          if (excess <= 0) break;
-          const room = exCap - ((sib as any).sets || 0);
-          if (room <= 0) continue;
-          const move = Math.min(excess, room);
-          (sib as any).sets += move;
-          const sample = (sib as any).workSets?.[(sib as any).workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
-          if (Array.isArray((sib as any).workSets)) {
-            for (let k = 0; k < move; k++) (sib as any).workSets.push({ ...sample });
+      for (const s of week.sessions)
+        for (const e of s.exercises) {
+          if ((e as any).warmupActivator) continue;
+          let exCap = 5;
+          try {
+            exCap = perExerciseCap(options.level, (e as any).muscle, options.trainingYears, options.onCourse);
+          } catch {
+            exCap = 5;
           }
-          excess -= move;
+          // FST-7 7-in-1 (явное разрешение fst7Seven): финишер держит ровно 7 —
+          // не разбираем обратно на 5+2. Выше 7 — всё равно разбираем (защита
+          // от мусора). Остальные схемы — как раньше (GVT и так ≤5).
+          if (
+            Number((e as any).schemeAssignedSets) > 0 ||
+            ((e.sets || 0) > exCap && (e.sets || 0) <= 7 && /FST-7/.test(String((e as any).comment || '')))
+          )
+            continue;
+          let excess = (e.sets || 0) - exCap;
+          if (excess <= 0) continue;
+          const sibs = s.exercises
+            .filter(
+              (x: any) =>
+                x !== e && !(x as any).warmupActivator && x.muscle === (e as any).muscle && (x.sets || 0) < exCap,
+            )
+            .sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0));
+          for (const sib of sibs) {
+            if (excess <= 0) break;
+            const room = exCap - ((sib as any).sets || 0);
+            if (room <= 0) continue;
+            const move = Math.min(excess, room);
+            (sib as any).sets += move;
+            const sample = (sib as any).workSets?.[(sib as any).workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
+            if (Array.isArray((sib as any).workSets)) {
+              for (let k = 0; k < move; k++) (sib as any).workSets.push({ ...sample });
+            }
+            excess -= move;
+          }
+          // Остаток без комнаты — режем (инвариант важнее; объём уже у сиблингов).
+          e.sets = exCap;
+          if (Array.isArray((e as any).workSets) && (e as any).workSets.length > e.sets)
+            (e as any).workSets = (e as any).workSets.slice(0, e.sets);
         }
-        // Остаток без комнаты — режем (инвариант важнее; объём уже у сиблингов).
-        e.sets = exCap;
-        if (Array.isArray((e as any).workSets) && (e as any).workSets.length > e.sets) (e as any).workSets = (e as any).workSets.slice(0, e.sets);
-      }
     }
   }
 
@@ -7442,35 +9705,53 @@ for (const week of next.weeks) {
     // для него ноги разрешены в Push/Pull-сессиях (иначе гигиена снесла бы
     // добивку и низ остался бы нулевым).
     const scheduleLegs: any[] = Array.isArray((next as any).pattern?.schedule) ? (next as any).pattern.schedule : [];
-    const upperOnlySplit = scheduleLegs.length > 0 && !scheduleLegs.some((d: any) => d?.kind === 'тренировка'
-      && /Legs|Lower|FullBody|Glutes|Torso/i.test(String(d?.sessionTag || '')));
+    const upperOnlySplit =
+      scheduleLegs.length > 0 &&
+      !scheduleLegs.some(
+        (d: any) => d?.kind === 'тренировка' && /Legs|Lower|FullBody|Glutes|Torso/i.test(String(d?.sessionTag || '')),
+      );
     for (const week of next.weeks) {
       if ((week as any).phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week)) continue;
       for (const s of week.sessions) {
         const t = String(s.sessionTag || '').toLowerCase();
-        const forbidden: Set<string> | null =
-          t.includes('push') ? new Set(upperOnlySplit ? ['back'] : ['back', 'quads', 'hamstrings', 'glutes', 'calves'])
-          : t.includes('pull') ? new Set(upperOnlySplit ? ['chest'] : ['chest', 'quads', 'hamstrings', 'glutes', 'calves'])
-          : (t.includes('lower') || t.includes('legs')) ? new Set(['chest', 'back', 'shoulders', 'triceps'])
-          : null;
+        const forbidden: Set<string> | null = t.includes('push')
+          ? new Set(upperOnlySplit ? ['back'] : ['back', 'quads', 'hamstrings', 'glutes', 'calves'])
+          : t.includes('pull')
+            ? new Set(upperOnlySplit ? ['chest'] : ['chest', 'quads', 'hamstrings', 'glutes', 'calves'])
+            : t.includes('lower') || t.includes('legs')
+              ? new Set(['chest', 'back', 'shoulders', 'triceps'])
+              : null;
         if (!forbidden) continue;
         const before = s.exercises.length;
         s.exercises = s.exercises.filter((e: any) => (e as any).warmupActivator || !forbidden.has(e.muscle));
         if (s.exercises.length !== before) {
-          (next as any).rationale = [...((next as any).rationale || []), `🧹 TAG-гигиена: убрано ${before - s.exercises.length} кросс-мышечных из ${s.sessionTag}`];
+          (next as any).rationale = [
+            ...((next as any).rationale || []),
+            `🧹 TAG-гигиена: убрано ${before - s.exercises.length} кросс-мышечных из ${s.sessionTag}`,
+          ];
         }
       }
     }
   }
 
-  // Frequency-guard для fullbody (bb-focus-phase, Schoenfeld 2016 2×):
+  // Frequency-guard для fullbody (bb-focus-phase, Schoenfeld 2019: 2× — удобный дефолт):
   // у fullbody каждая мажорная мышца должна быть минимум в 2 сессиях недели.
   // Ротация аксессуаров может оставить мышцу в 1× (w4 без бицепса) — добавляем
   // маленькую изоляцию (3 сета) в сессию без неё. ТОЛЬКО fullbody-паттерны:
   // у bro-сплитов 1× — дизайн (там warning валидатора корректен).
-  if (!options.preserveSource && (next as any).pattern?.id && /fullbody/i.test(String((next as any).pattern.id || ''))) {
+  if (
+    !options.preserveSource &&
+    (next as any).pattern?.id &&
+    /fullbody/i.test(String((next as any).pattern.id || ''))
+  ) {
     const MAJORS = ['chest', 'back', 'quads', 'hamstrings', 'shoulders', 'glutes', 'biceps', 'triceps'];
-    const fbMaxEx = options.maxExercises ?? (options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3 ? 18 : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1 ? 14 : 10);
+    const fbMaxEx =
+      options.maxExercises ??
+      (options.level === 'enhanced' && (options.trainingYears ?? 0) >= 3
+        ? 14
+        : options.level === 'enhanced' && (options.trainingYears ?? 0) >= 1
+          ? 12
+          : 10);
     const freqEqNorm = normalizeEquipmentIds(options.equipment || []);
     const gradedSet = new Set((options.gradedMuscles || []).map((g: any) => String(g).toLowerCase()));
     for (const week of next.weeks) {
@@ -7480,11 +9761,14 @@ for (const week of next.weeks) {
       for (const m of MAJORS) {
         if (freqExclMuscles.has(m) || gradedSet.has(m) || donors.has(m)) continue;
         const withMuscle = week.sessions.filter((s: any) =>
-          s.exercises.some((e: any) => !(e as any).warmupActivator && e.muscle === m));
+          s.exercises.some((e: any) => !(e as any).warmupActivator && e.muscle === m),
+        );
         if (withMuscle.length >= 2) continue;
-        const target = week.sessions.find((s: any) =>
-          !s.exercises.some((e: any) => !(e as any).warmupActivator && e.muscle === m)
-          && s.exercises.filter((e: any) => !(e as any).warmupActivator).length < fbMaxEx);
+        const target = week.sessions.find(
+          (s: any) =>
+            !s.exercises.some((e: any) => !(e as any).warmupActivator && e.muscle === m) &&
+            s.exercises.filter((e: any) => !(e as any).warmupActivator).length < fbMaxEx,
+        );
         if (!target) continue;
         const used = new Set(target.exercises.map((e: any) => e.name));
         const cand = EXERCISE_CATALOG.find((x: any) => {
@@ -7498,7 +9782,12 @@ for (const week of next.weeks) {
           if (!isPoolAllowed(options.level, x)) return false;
           if (/подтяг|pull.?up|chin.?up/i.test(x.name || '')) {
             const cap = options.bodyweightCapability;
-            const canPull = cap && ((cap.pullUpsStrict ?? 0) >= 5 || (cap.chinUpsStrict ?? 0) >= 5 || (cap.weightedPullUpLoad ?? 0) > 0 || (cap.assistedPullUpLoad ?? 0) > 0);
+            const canPull =
+              cap &&
+              ((cap.pullUpsStrict ?? 0) >= 5 ||
+                (cap.chinUpsStrict ?? 0) >= 5 ||
+                (cap.weightedPullUpLoad ?? 0) > 0 ||
+                (cap.assistedPullUpLoad ?? 0) > 0);
             if (!canPull) return false;
           }
           if (freqEqNorm.length > 0 && !equipmentAllows(freqEqNorm, x.equipment as any)) return false;
@@ -7507,12 +9796,26 @@ for (const week of next.weeks) {
         if (!cand) continue;
         const wm = (options.workMax as any)?.[m] || 50;
         target.exercises.push({
-          muscle: m, name: cand.name, exerciseName: cand.name, role: 'accessory',
-          character: 'памп', sets: 3, repsRange: [10, 15], rir: 3, restSeconds: 60,
+          muscle: m,
+          name: cand.name,
+          exerciseName: cand.name,
+          role: 'accessory',
+          character: 'памп',
+          sets: 3,
+          repsRange: [10, 15],
+          rir: 3,
+          restSeconds: 60,
           tempoSpec: '2-1-1-0',
-          workSets: Array.from({ length: 3 }, () => ({ reps: 12, rir: 3, weight: Math.round(wm * 0.4 * 10) / 10, tempo: '2-1-1-0', restSeconds: 60 })),
+          workSets: Array.from({ length: 3 }, () => ({
+            reps: 12,
+            rir: 3,
+            weight: Math.round(wm * 0.4 * 10) / 10,
+            tempo: '2-1-1-0',
+            restSeconds: 60,
+          })),
           warmupSets: [],
-          comment: '📡 Frequency-guard: мышца реже 2×/нед в fullbody — добивка 3×12 для частоты (Schoenfeld 2016).',
+          comment:
+            '📡 Frequency-guard: мышца реже 2×/нед в fullbody — добивка 3×12 для частоты (Schoenfeld 2019, PMID 30558493).',
           rationale: 'Frequency guard fullbody 2×',
         });
       }
@@ -7530,8 +9833,12 @@ for (const week of next.weeks) {
       // по определению не должно быть новой работы.
       if ((week as any).phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week)) continue;
       for (const s of week.sessions) {
-        const verts = s.exercises.filter((e: any) => !(e as any).warmupActivator
-          && e.muscle === 'back' && classifyBackExercise(e.name).pattern === 'vertical_pull');
+        const verts = s.exercises.filter(
+          (e: any) =>
+            !(e as any).warmupActivator &&
+            e.muscle === 'back' &&
+            classifyBackExercise(e.name).pattern === 'vertical_pull',
+        );
         if (verts.length <= 1) continue;
         // Wide/parallel держим в первую очередь (bb-ppl-invariant требует
         // широкий/параллельный хват в каждом Pull; заменяем НЕ-wide).
@@ -7576,31 +9883,41 @@ for (const week of next.weeks) {
   // Cleanup dangling supersetWith после всех удалений (fit/cap/donor/superset)
   // Per-session: партнёр должен быть в той же сессии, global check ложно считал
   // существующим, если имя есть в другой неделе.
-  for (const w of next.weeks) for (const s of w.sessions) {
-    const remaining = new Set(s.exercises.map(e => (e as any).exerciseName || (e as any).name));
-    for (const e of s.exercises as any[]) {
-      if (e.supersetWith && !remaining.has(e.supersetWith)) {
-        delete e.supersetWith;
-        delete e.supersetGroup;
-        delete e.supersetSlot;
-        const baseRest = Number(e.restSeconds) > 25 ? Number(e.restSeconds) : (e.character === 'тяж' ? 180 : 75);
-        if (Number(e.restSeconds) <= 25) e.restSeconds = baseRest;
-        if (Array.isArray(e.workSets)) {
-          for (const ws of e.workSets) {
-            if (ws && Number(ws.restSeconds) <= 25) ws.restSeconds = baseRest;
+  for (const w of next.weeks)
+    for (const s of w.sessions) {
+      const remaining = new Set(s.exercises.map((e) => (e as any).exerciseName || (e as any).name));
+      for (const e of s.exercises as any[]) {
+        if (e.supersetWith && !remaining.has(e.supersetWith)) {
+          delete e.supersetWith;
+          delete e.supersetGroup;
+          delete e.supersetSlot;
+          const baseRest = Number(e.restSeconds) > 25 ? Number(e.restSeconds) : e.character === 'тяж' ? 180 : 75;
+          if (Number(e.restSeconds) <= 25) e.restSeconds = baseRest;
+          if (Array.isArray(e.workSets)) {
+            for (const ws of e.workSets) {
+              if (ws && Number(ws.restSeconds) <= 25) ws.restSeconds = baseRest;
+            }
           }
+          if (e.comment)
+            e.comment = e.comment
+              .replace(/\s*\[Суперсет с:[^\]]*\]/, '')
+              .replace(/Суперсет с\s*“[^”]*”\s*·?/g, '')
+              .trim();
+          if (e.comment) e.comment = e.comment.replace(/🔗 Суперсет с[^·]*·?/g, '').trim();
         }
-        if (e.comment) e.comment = e.comment.replace(/\s*\[Суперсет с:[^\]]*\]/, '').replace(/Суперсет с\s*“[^”]*”\s*·?/g, '').trim();
-        if (e.comment) e.comment = e.comment.replace(/🔗 Суперсет с[^·]*·?/g, '').trim();
       }
     }
-  }
 
   // Поздняя доводка PPL-минимумов (перед weeklyVolume): ранний топ-ап решал
   // по до-трим цифрам (cap-adjust ещё не срезал / лимитер не удалял), здесь —
   // по финальным. Сначала plain +1 (MRV+капы на финальных цифрах), иначе
   // баланс из sibling-сессии выше минимума (недельный объём неизменен).
-  if (!options.preserveSource && (next as any).pattern?.id && options.level !== 'beginner' && isPPLPattern(options, next)) {
+  if (
+    !options.preserveSource &&
+    (next as any).pattern?.id &&
+    options.level !== 'beginner' &&
+    isPPLPattern(options, next)
+  ) {
     let lateCap = 30;
     try {
       lateCap = centralizedSessionLimits(
@@ -7615,12 +9932,14 @@ for (const week of next.weeks) {
           trainingVolumeMode: (options as any).trainingVolumeMode,
           volumeGoal: options.volumeGoal ?? (next as any)?.volumeGoal,
         } as any,
-        (next as any).pattern ? { id: (next as any).pattern.id } as any : undefined,
+        (next as any).pattern ? ({ id: (next as any).pattern.id } as any) : undefined,
       ).maxWorkingSets;
       if (Number.isFinite(options.maxWorkingSets) && (options.maxWorkingSets as number) > lateCap) {
         lateCap = options.maxWorkingSets as number;
       }
-    } catch { lateCap = 30; }
+    } catch {
+      lateCap = 30;
+    }
     const lateCaps = (next as any).mrvByMuscle || {};
     for (const week of next.weeks) {
       // Аудит 2026-10: поздний PPL-топ-ап обязан пропускать taper/пик-недели, как
@@ -7632,89 +9951,110 @@ for (const week of next.weeks) {
         // PPL-минимумы сессии (bb-ppl-invariant): руки 8 + шраги 5 в Pull.
         // Проверяем обе мышцы Pull (biceps, затем traps), Push — triceps.
         const needs = /Pull|Back/i.test(tag)
-          ? [{ muscle: 'biceps', min: 8 }, { muscle: 'traps', min: 5 }]
-          : /Push|Chest/i.test(tag) ? [{ muscle: 'triceps', min: 8 }] : [];
+          ? [
+              { muscle: 'biceps', min: 8 },
+              { muscle: 'traps', min: 5 },
+            ]
+          : /Push|Chest/i.test(tag)
+            ? [{ muscle: 'triceps', min: 8 }]
+            : [];
         for (const need of needs) {
-        // До 4 итераций: добивка 2→5 требует 3 шага.
-        for (let guard = 0; guard < 4; guard++) {
-          const items = s.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === need.muscle);
-          if (!items.length) break;
-          const total = items.reduce((a: number, e: any) => a + (e.sets || 0), 0);
-          if (total >= need.min) break;
-          const target = [...items].sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
-          let exCap = 5;
-          try { exCap = perExerciseCap(options.level, need.muscle, options.trainingYears, options.onCourse); } catch { exCap = 5; }
-          if ((target.sets || 0) >= exCap) break;
-          const sessTotal = s.exercises
-            .filter((e: any) => !(e as any).warmupActivator && !(e as any).optional)
-            .reduce((a: number, e: any) => a + (e.sets || 0), 0);
-          // Сессия полная — донор из НЕ-минимума той же сессии (итог неизменен).
-          // Донор не должен уронить СВОЮ мышцу ниже её PPL-минимума (иначе
-          // чиним трапеции за счёт бицепса: одна дыра закрывается, другая нет).
-          if (sessTotal + 1 > lateCap) {
-            const sessMinFor = (m: string): number => {
-              if (/Pull|Back/i.test(tag)) {
-                if (m === 'traps') return 5;
-                if (m === 'biceps') return 8;
-                if (m === 'delt_rear' || m === 'shoulders') return 5;
-              } else if (/Push|Chest/i.test(tag)) {
-                if (m === 'triceps') return 8;
-              } else if (/Legs|Lower/i.test(tag)) {
-                if (m === 'calves') return 9;
+          // До 4 итераций: добивка 2→5 требует 3 шага.
+          for (let guard = 0; guard < 4; guard++) {
+            const items = s.exercises.filter((e: any) => !(e as any).warmupActivator && e.muscle === need.muscle);
+            if (!items.length) break;
+            const total = items.reduce((a: number, e: any) => a + (e.sets || 0), 0);
+            if (total >= need.min) break;
+            const target = [...items].sort((a: any, b: any) => (a.sets || 0) - (b.sets || 0))[0];
+            let exCap = 5;
+            try {
+              exCap = perExerciseCap(options.level, need.muscle, options.trainingYears, options.onCourse);
+            } catch {
+              exCap = 5;
+            }
+            if ((target.sets || 0) >= exCap) break;
+            const sessTotal = s.exercises
+              .filter((e: any) => !(e as any).warmupActivator && !(e as any).optional)
+              .reduce((a: number, e: any) => a + (e.sets || 0), 0);
+            // Сессия полная — донор из НЕ-минимума той же сессии (итог неизменен).
+            // Донор не должен уронить СВОЮ мышцу ниже её PPL-минимума (иначе
+            // чиним трапеции за счёт бицепса: одна дыра закрывается, другая нет).
+            if (sessTotal + 1 > lateCap) {
+              const sessMinFor = (m: string): number => {
+                if (/Pull|Back/i.test(tag)) {
+                  if (m === 'traps') return 5;
+                  if (m === 'biceps') return 8;
+                  if (m === 'delt_rear' || m === 'shoulders') return 5;
+                } else if (/Push|Chest/i.test(tag)) {
+                  if (m === 'triceps') return 8;
+                } else if (/Legs|Lower/i.test(tag)) {
+                  if (m === 'calves') return 9;
+                }
+                return 0;
+              };
+              const sessMuscleTotals: Record<string, number> = {};
+              for (const x of s.exercises) {
+                if ((x as any).warmupActivator || (x as any).optional) continue;
+                sessMuscleTotals[x.muscle] = (sessMuscleTotals[x.muscle] || 0) + (x.sets || 0);
               }
-              return 0;
+              const donor = s.exercises
+                .filter(
+                  (e: any) =>
+                    !(e as any).warmupActivator &&
+                    !(e as any).optional &&
+                    e.muscle !== need.muscle &&
+                    (e.role === 'accessory' || e.muscle === 'abs') &&
+                    (e.sets || 0) > 2 &&
+                    !/FST-7/.test(String((e as any).comment || '')) &&
+                    (sessMuscleTotals[e.muscle] || 0) - 1 >= sessMinFor(e.muscle),
+                )
+                .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
+              if (!donor) break;
+              donor.sets -= 1;
+              if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets)
+                donor.workSets = donor.workSets.slice(0, donor.sets);
+              sessMuscleTotals[donor.muscle] = (sessMuscleTotals[donor.muscle] || 0) - 1;
+            }
+            const cap0 = lateCaps[need.muscle];
+            let d = 0,
+              ind = 0;
+            if (cap0) {
+              for (const ss of week.sessions)
+                for (const ex of ss.exercises) {
+                  if ((ex as any).warmupActivator) continue;
+                  if (ex.muscle === need.muscle) d += ex.sets || 0;
+                  ind += indirectToMuscle(ex, need.muscle);
+                }
+            }
+            const addOne = () => {
+              target.sets += 1;
+              const smp = target.workSets?.[target.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
+              if (Array.isArray(target.workSets)) target.workSets.push({ ...smp });
             };
-            const sessMuscleTotals: Record<string, number> = {};
-            for (const x of s.exercises) {
-              if ((x as any).warmupActivator || (x as any).optional) continue;
-              sessMuscleTotals[x.muscle] = (sessMuscleTotals[x.muscle] || 0) + (x.sets || 0);
+            if (!cap0 || d + ind + 1 <= cap0 * BB_MRV_TOLERANCE) {
+              addOne();
+              continue;
             }
-            const donor = s.exercises
-              .filter((e: any) => !(e as any).warmupActivator && !(e as any).optional
-                && e.muscle !== need.muscle && (e.role === 'accessory' || e.muscle === 'abs')
-                && (e.sets || 0) > 2
-                && !/FST-7/.test(String((e as any).comment || ''))
-                && (sessMuscleTotals[e.muscle] || 0) - 1 >= sessMinFor(e.muscle))
+            const sib = week.sessions
+              .filter((ss: any) => ss !== s)
+              .map((ss: any) => ({
+                ss,
+                tot: ss.exercises
+                  .filter((e: any) => !(e as any).warmupActivator && e.muscle === need.muscle)
+                  .reduce((a: number, e: any) => a + (e.sets || 0), 0),
+              }))
+              .filter((r: any) => r.tot > need.min)
+              .sort((a: any, b: any) => b.tot - a.tot)[0];
+            if (!sib) break;
+            const sibDonor = [...sib.ss.exercises]
+              .filter((e: any) => !(e as any).warmupActivator && e.muscle === need.muscle && (e.sets || 0) > 2)
               .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
-            if (!donor) break;
-            donor.sets -= 1;
-            if (Array.isArray(donor.workSets) && donor.workSets.length > donor.sets) donor.workSets = donor.workSets.slice(0, donor.sets);
-            sessMuscleTotals[donor.muscle] = (sessMuscleTotals[donor.muscle] || 0) - 1;
+            if (!sibDonor) break;
+            sibDonor.sets -= 1;
+            if (Array.isArray(sibDonor.workSets) && sibDonor.workSets.length > sibDonor.sets)
+              sibDonor.workSets = sibDonor.workSets.slice(0, sibDonor.sets);
+            addOne();
           }
-          const cap0 = lateCaps[need.muscle];
-          let d = 0, ind = 0;
-          if (cap0) {
-            for (const ss of week.sessions) for (const ex of ss.exercises) {
-              if ((ex as any).warmupActivator) continue;
-              if (ex.muscle === need.muscle) d += ex.sets || 0;
-              ind += indirectToMuscle(ex, need.muscle);
-            }
-          }
-          const addOne = () => {
-            target.sets += 1;
-            const smp = target.workSets?.[target.workSets.length - 1] || { reps: 10, rir: 2, weight: 0 };
-            if (Array.isArray(target.workSets)) target.workSets.push({ ...smp });
-          };
-          if (!cap0 || d + ind + 1 <= cap0 * BB_MRV_TOLERANCE) { addOne(); continue; }
-          const sib = week.sessions
-            .filter((ss: any) => ss !== s)
-            .map((ss: any) => ({
-              ss,
-              tot: ss.exercises
-                .filter((e: any) => !(e as any).warmupActivator && e.muscle === need.muscle)
-                .reduce((a: number, e: any) => a + (e.sets || 0), 0),
-            }))
-            .filter((r: any) => r.tot > need.min)
-            .sort((a: any, b: any) => b.tot - a.tot)[0];
-          if (!sib) break;
-          const sibDonor = [...sib.ss.exercises]
-            .filter((e: any) => !(e as any).warmupActivator && e.muscle === need.muscle && (e.sets || 0) > 2)
-            .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))[0];
-          if (!sibDonor) break;
-          sibDonor.sets -= 1;
-          if (Array.isArray(sibDonor.workSets) && sibDonor.workSets.length > sibDonor.sets) sibDonor.workSets = sibDonor.workSets.slice(0, sibDonor.sets);
-          addOne();
-        }
         }
       }
     }
@@ -7739,22 +10079,23 @@ for (const week of next.weeks) {
           trainingVolumeMode: (options as any).trainingVolumeMode,
           volumeGoal: options.volumeGoal ?? (next as any)?.volumeGoal,
         } as any,
-        (next as any).pattern ? { id: (next as any).pattern.id } as any : undefined,
+        (next as any).pattern ? ({ id: (next as any).pattern.id } as any) : undefined,
       ).maxWorkingSets;
       if (Number.isFinite(options.maxWorkingSets) && (options.maxWorkingSets as number) > lateCap) {
         lateCap = options.maxWorkingSets as number;
       }
-    } catch { lateCap = 34; }
+    } catch {
+      lateCap = 34;
+    }
     for (const week of next.weeks) {
       if ((week as any).phase === 'deload' || (week as any).deload) continue;
       for (const s of week.sessions) {
         const tag = s.sessionTag || '';
-        const includeOptionalInCap = /fullbody/i.test(String((next as any).pattern?.id || (options as any).patternId || ''))
-          || /fullbody/i.test(String(tag));
+        const includeOptionalInCap =
+          /fullbody/i.test(String((next as any).pattern?.id || (options as any).patternId || '')) ||
+          /fullbody/i.test(String(tag));
         const allWorking = s.exercises.filter((e: any) => !(e as any).warmupActivator);
-        const workingEx = includeOptionalInCap
-          ? allWorking
-          : allWorking.filter((e: any) => !(e as any).optional);
+        const workingEx = includeOptionalInCap ? allWorking : allWorking.filter((e: any) => !(e as any).optional);
         let total = workingEx.reduce((a: number, e: any) => a + (e.sets || 0), 0);
         if (total <= lateCap) continue;
         // FullBody: все группы сидят в одной сессии, поэтому optional-добивки (abs/forearms)
@@ -7775,19 +10116,32 @@ for (const week of next.weeks) {
         for (const x of workingEx) sessTotals[x.muscle] = (sessTotals[x.muscle] || 0) + (x.sets || 0);
         const sessMin: Record<string, number> = /Pull|Back/i.test(tag)
           ? { traps: 5, biceps: 8, delt_rear: 5, shoulders: 5 }
-          : /Push|Chest/i.test(tag) ? { triceps: 8 }
-          : /Legs|Lower/i.test(tag) ? { calves: 9 } : {};
+          : /Push|Chest/i.test(tag)
+            ? { triceps: 8 }
+            : /Legs|Lower/i.test(tag)
+              ? { calves: 9 }
+              : {};
         const prot = (x: any): boolean => {
           if (includeOptionalInCap && (x as any).optional) return (x.sets || 0) <= 2;
           const f = sessMin[x.muscle];
-          if (x.muscle === 'calves' && /Legs|Lower/i.test(tag)) return (x.sets || 0) <= (/стоя|standing|жим.*ног|leg.?press|ослик/i.test(x.name || '') ? 5 : 4);
+          if (x.muscle === 'calves' && /Legs|Lower/i.test(tag))
+            return (x.sets || 0) <= (/стоя|standing|жим.*ног|leg.?press|ослик/i.test(x.name || '') ? 5 : 4);
           if (x.muscle === 'traps' && /шраг|shrug/i.test(x.name || '')) return (x.sets || 0) <= 5;
           if (f == null) return false;
           return (sessTotals[x.muscle] || 0) <= f;
         };
-        const isSchemeProtected = (x: any) => Number((x as any).schemeAssignedSets) > 0 || /GVT|Gironda|8\s*[x×]\s*8/i.test(String((x as any).comment || ''));
+        const isSchemeProtected = (x: any) =>
+          Number((x as any).schemeAssignedSets) > 0 ||
+          /GVT|Gironda|8\s*[x×]\s*8/i.test(String((x as any).comment || ''));
         const accCands = workingEx
-          .filter((x: any) => !(x as any).optional && x.role === 'accessory' && x.sets > 2 && !prot(x) && !/FST-7/.test(String((x as any).comment || '')))
+          .filter(
+            (x: any) =>
+              !(x as any).optional &&
+              x.role === 'accessory' &&
+              x.sets > 2 &&
+              !prot(x) &&
+              !/FST-7/.test(String((x as any).comment || '')),
+          )
           .sort((a: any, b: any) => (isSchemeProtected(a) ? 1 : 0) - (isSchemeProtected(b) ? 1 : 0));
         for (const e of accCands) {
           const isSchemeLate = isSchemeProtected(e);
@@ -7801,7 +10155,9 @@ for (const week of next.weeks) {
           if (total <= lateCap) break;
         }
         if (total > lateCap) {
-          for (const e of workingEx.filter((x: any) => x.role === 'primary' && x.sets > 3 && !isSchemeProtected(x)).sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))) {
+          for (const e of workingEx
+            .filter((x: any) => x.role === 'primary' && x.sets > 3 && !isSchemeProtected(x))
+            .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0))) {
             while (total > lateCap && e.sets > 3) {
               e.sets -= 1;
               if (Array.isArray(e.workSets) && e.workSets.length > e.sets) e.workSets = e.workSets.slice(0, e.sets);
@@ -7833,7 +10189,11 @@ for (const week of next.weeks) {
     const maxSets = options.maxWorkingSets ?? 30;
     const wmQ = (options as any).workMax?.['quads'] ?? 140;
     let hostCap = 5;
-    try { hostCap = perExerciseCap(options.level, 'quads', options.trainingYears, options.onCourse); } catch { hostCap = 5; }
+    try {
+      hostCap = perExerciseCap(options.level, 'quads', options.trainingYears, options.onCourse);
+    } catch {
+      hostCap = 5;
+    }
     let widowWeeks = 0;
     for (const week of next.weeks) {
       // Волна 5.3: единый детектор разгрузки (фаза/делод/флаг/legacy-комментарий).
@@ -7841,10 +10201,11 @@ for (const week of next.weeks) {
       // добавлять в неделю, где объём уже срезан по кривой тайпера.
       if (isDeloadLikeWeek(week) || isTaperPrepOrPeakWeek(week)) continue;
       let qDirect = 0;
-      for (const s of week.sessions) for (const ex of s.exercises) {
-        if ((ex as any).warmupActivator) continue;
-        if ((ex as any).muscle === 'quads') qDirect += ex.sets || 0;
-      }
+      for (const s of week.sessions)
+        for (const ex of s.exercises) {
+          if ((ex as any).warmupActivator) continue;
+          if ((ex as any).muscle === 'quads') qDirect += ex.sets || 0;
+        }
       if (capQ && qDirect + 1 > capQ) continue;
       let bestHost: any = null;
       let bestScore = -Infinity;
@@ -7855,11 +10216,24 @@ for (const week of next.weeks) {
         const wSets = working.reduce((a: number, x: any) => a + (x.sets || 0), 0);
         if (wSets + 1 > maxSets) continue;
         const host = working
-          .filter((x: any) => (x as any).muscle === 'quads' && (x.sets || 0) >= 2 && (x.sets || 0) < hostCap && Array.isArray((x as any).workSets) && !isWidowmakerExercise(x))
-          .sort((a: any, b: any) => (a.role === 'primary' ? 1 : 0) - (b.role === 'primary' ? 1 : 0) || (b.sets || 0) - (a.sets || 0))[0];
+          .filter(
+            (x: any) =>
+              (x as any).muscle === 'quads' &&
+              (x.sets || 0) >= 2 &&
+              (x.sets || 0) < hostCap &&
+              Array.isArray((x as any).workSets) &&
+              !isWidowmakerExercise(x),
+          )
+          .sort(
+            (a: any, b: any) =>
+              (a.role === 'primary' ? 1 : 0) - (b.role === 'primary' ? 1 : 0) || (b.sets || 0) - (a.sets || 0),
+          )[0];
         if (!host) continue;
         const score = (host.role === 'primary' ? -10000 : 0) + (maxSets - wSets) * 10 + ((host as any).sets || 0);
-        if (score > bestScore) { bestScore = score; bestHost = host; }
+        if (score > bestScore) {
+          bestScore = score;
+          bestHost = host;
+        }
       }
       if (!bestHost) continue;
       const wgt = Math.max(20, Math.round(wmQ * 0.55 * 10) / 10);
@@ -7868,10 +10242,15 @@ for (const week of next.weeks) {
       // Волна 5.3: структурный тег рядом с комментарием (потребители читают тег,
       // комментарий остаётся для UI/печати).
       bestHost.techniqueTag = 'widowmaker';
-      bestHost.comment = `${(bestHost as any).comment || ''} · 💀 DC widowmaker 1×20 @${wgt}кг (Dante — добивочный 20-повторный сет).`.replace(/^\s*·\s*/, '');
+      bestHost.comment =
+        `${(bestHost as any).comment || ''} · 💀 DC widowmaker 1×20 @${wgt}кг (Dante — добивочный 20-повторный сет).`.replace(
+          /^\s*·\s*/,
+          '',
+        );
       widowWeeks++;
     }
-    if (widowWeeks > 0 && Array.isArray((next as any).rationale)) (next as any).rationale.push(`💀 DC widowmaker: 1×20 квадрам в ${widowWeeks} нед.`);
+    if (widowWeeks > 0 && Array.isArray((next as any).rationale))
+      (next as any).rationale.push(`💀 DC widowmaker: 1×20 квадрам в ${widowWeeks} нед.`);
   }
 
   // Аудит Sep 2026: инвариант аудита «изол-паттернов на сессию/мышцу»
@@ -7887,7 +10266,12 @@ for (const week of next.weeks) {
     const dedupeActive = lvl === 'beginner' || lvl === 'intermediate';
     const isoLimitFor = (p: string): number => {
       if (p === 'isolation_calves' || p === 'isolation_legs_quad' || p === 'isolation_shoulders') return 2;
-      if (isPPLPattern(options, next) && lvl !== 'beginner' && (p === 'isolation_elbow_flex' || p === 'isolation_elbow_ext' || p === 'isolation_arms')) return 2;
+      if (
+        isPPLPattern(options, next) &&
+        lvl !== 'beginner' &&
+        (p === 'isolation_elbow_flex' || p === 'isolation_elbow_ext' || p === 'isolation_arms')
+      )
+        return 2;
       return 1;
     };
     if (dedupeActive) {
@@ -7898,7 +10282,11 @@ for (const week of next.weeks) {
             if ((ex as any).warmupActivator) continue;
             const m = String((ex as any).muscle || '');
             let p = '';
-            try { p = derivePattern({ name: (ex as any).name, group: m } as any); } catch { continue; }
+            try {
+              p = derivePattern({ name: (ex as any).name, group: m } as any);
+            } catch {
+              continue;
+            }
             if (!/^isolation/.test(p)) continue;
             const key = `${m}:${p}`;
             const list = seen.get(key) || [];
@@ -7931,7 +10319,12 @@ for (const week of next.weeks) {
                   delete (ex as any).supersetWith;
                   delete (ex as any).supersetGroup;
                   delete (ex as any).supersetSlot;
-                  if (ex.comment) ex.comment = ex.comment.replace(/\s*\[Суперсет с:[^\]]*\]/, '').replace(/Суперсет с\s*“[^”]*”\s*·?/g, '').replace(/🔗 Суперсет с[^·]*·?/g, '').trim();
+                  if (ex.comment)
+                    ex.comment = ex.comment
+                      .replace(/\s*\[Суперсет с:[^\]]*\]/, '')
+                      .replace(/Суперсет с\s*“[^”]*”\s*·?/g, '')
+                      .replace(/🔗 Суперсет с[^·]*·?/g, '')
+                      .trim();
                 }
               }
             }
@@ -7956,12 +10349,22 @@ for (const week of next.weeks) {
         // Ключ = оба поля с фолбэком друг на друга: раньше отсутствие `exerciseName`
         // у одного из дублей давало ключи `name||` vs `name||name` и дубль выживал
         // (cycle-bb-m-arms-8 beginner: два «Подъём гантелей на наклонной скамье»).
-        const primary = String(ex.exerciseName || ex.name || '').toLowerCase().trim();
-        const alias = String(ex.name || ex.exerciseName || '').toLowerCase().trim();
+        const primary = String(ex.exerciseName || ex.name || '')
+          .toLowerCase()
+          .trim();
+        const alias = String(ex.name || ex.exerciseName || '')
+          .toLowerCase()
+          .trim();
         const key = `${primary}||${alias}`;
-        if (key === '||') { passthrough.push({ ex, pos: order++ }); continue; }
+        if (key === '||') {
+          passthrough.push({ ex, pos: order++ });
+          continue;
+        }
         const g = groups.get(key);
-        if (!g) { groups.set(key, { survivor: ex, pos: order++, extras: [] }); continue; }
+        if (!g) {
+          groups.set(key, { survivor: ex, pos: order++, extras: [] });
+          continue;
+        }
         if (g.survivor.role !== 'primary' && ex.role === 'primary') {
           g.extras.push(g.survivor);
           g.survivor = ex;
@@ -7972,12 +10375,19 @@ for (const week of next.weeks) {
       for (const g of groups.values()) {
         if (!g.extras.length) continue;
         let cap = 5;
-        try { cap = perExerciseCap(options.level, g.survivor.muscle, options.trainingYears, options.onCourse); } catch { cap = 5; }
-        let cur = Array.isArray(g.survivor.workSets) ? g.survivor.workSets.length : (Number(g.survivor.sets) || 0);
+        try {
+          cap = perExerciseCap(options.level, g.survivor.muscle, options.trainingYears, options.onCourse);
+        } catch {
+          cap = 5;
+        }
+        let cur = Array.isArray(g.survivor.workSets) ? g.survivor.workSets.length : Number(g.survivor.sets) || 0;
         const add: any[] = [];
         for (const extra of g.extras) {
           const ws = Array.isArray(extra.workSets) ? extra.workSets : [];
-          for (const st of ws) { if (cur + add.length >= cap) break; add.push(st); }
+          for (const st of ws) {
+            if (cur + add.length >= cap) break;
+            add.push(st);
+          }
           if (cur + add.length >= cap) break;
         }
         if (add.length) {
@@ -7986,20 +10396,16 @@ for (const week of next.weeks) {
           g.survivor.sets = g.survivor.workSets.length;
         }
       }
-      const entries = [
-        ...passthrough,
-        ...[...groups.values()].map(g => ({ ex: g.survivor, pos: g.pos })),
-      ].sort((a, b) => a.pos - b.pos);
-      s.exercises = entries.map(e => e.ex);
+      const entries = [...passthrough, ...[...groups.values()].map((g) => ({ ex: g.survivor, pos: g.pos }))].sort(
+        (a, b) => a.pos - b.pos,
+      );
+      s.exercises = entries.map((e) => e.ex);
     }
   }
 
   // weeklyVolume нужен ДО validateBBPlan: target_volume_deficit проверяет
   // фактический объём, а не пустой/устаревший объект.
-  next.weeklyVolume = Object.fromEntries(next.weeks.map(week => [
-    week.week,
-    aggregateBBVolume(week.sessions),
-  ]));
+  next.weeklyVolume = Object.fromEntries(next.weeks.map((week) => [week.week, aggregateBBVolume(week.sessions)]));
   // Канон опций валидации: одни и те же числа, что финализатор применил.
   // Аудит 2026-09 (0.3) — раньше сюда не доходили maxWorkingSets/maxExercises/
   // onCourse, поэтому валидатор считал по дефолтным 24/10 и получал ложные
@@ -8021,33 +10427,54 @@ for (const week of next.weeks) {
   } as any;
   const validation = validateBBPlan(next, validationOptions);
   next.validation = validation;
-  next.fatigueReport = next.weeks.map(week => ({
+  next.fatigueReport = next.weeks.map((week) => ({
     week: week.week,
-    sessions: week.sessions.map(session => estimateBBSessionCost(session)),
+    sessions: week.sessions.map((session) => estimateBBSessionCost(session)),
   }));
   if (options.level && next.weeks.length > 0) {
-    const peak = next.weeks.reduce((best, week) => {
-      const total = week.sessions.reduce((sum, session) => sum + session.exercises.reduce((s, exercise) => s + exercise.sets, 0), 0);
-      return total > best.total ? { total, week } : best;
-    }, { total: -1, week: next.weeks[0] }).week;
+    const peak = next.weeks.reduce(
+      (best, week) => {
+        const total = week.sessions.reduce(
+          (sum, session) => sum + session.exercises.reduce((s, exercise) => s + exercise.sets, 0),
+          0,
+        );
+        return total > best.total ? { total, week } : best;
+      },
+      { total: -1, week: next.weeks[0] },
+    ).week;
     const directPeak: Record<string, number> = {};
-    for (const session of peak.sessions) for (const exercise of session.exercises) {
-      directPeak[exercise.muscle] = (directPeak[exercise.muscle] || 0) + exercise.sets;
-    }
-    next.volumeLandmarks = computeVolumeLandmarks(directPeak, options.level, { labMult: options.mrvMultiplier, peakWeek: peak.week });
+    for (const session of peak.sessions)
+      for (const exercise of session.exercises) {
+        directPeak[exercise.muscle] = (directPeak[exercise.muscle] || 0) + exercise.sets;
+      }
+    next.volumeLandmarks = computeVolumeLandmarks(directPeak, options.level, {
+      labMult: options.mrvMultiplier,
+      peakWeek: peak.week,
+    });
   }
   // Порядок — по важности, с честным «ещё N» (аудит 2026-11, P3-7): раньше обрез
   // `slice(0, 20)` в порядке выдачи валидатора скрывал дефицит объёма до MEV.
   const warnings = validationRationaleLines(validation.issues, VALIDATION_LINE_PREFIX, { level: 'warning' });
   if (warnings.length) {
     const seen = new Set(next.rationale);
-    for (const w of warnings) if (!seen.has(w)) { seen.add(w); next.rationale.push(w); }
+    for (const w of warnings)
+      if (!seen.has(w)) {
+        seen.add(w);
+        next.rationale.push(w);
+      }
   }
   // Пересчитываем функциональную разметку спины после всех поздних проходов
   // (rotation/dedupe/taper/fill могут клонировать упражнения без полей).
-  for (const week of next.weeks) for (const session of week.sessions) {
-    session.exercises = session.exercises.map(ex => ex.muscle === 'back' ? annotateBackExercise(ex) : (['biceps', 'triceps', 'forearms'].includes(ex.muscle) ? annotateArmExercise(ex) : ex));
-  }
+  for (const week of next.weeks)
+    for (const session of week.sessions) {
+      session.exercises = session.exercises.map((ex) =>
+        ex.muscle === 'back'
+          ? annotateBackExercise(ex)
+          : ['biceps', 'triceps', 'forearms'].includes(ex.muscle)
+            ? annotateArmExercise(ex)
+            : ex,
+      );
+    }
   // День-гард малых мышц: трапеции/предплечья — только в тяговых/верхних днях
   // (Pull/Back/Upper/Shoulders/FullBody/Torso), икры — в ножных. В Push/Chest-only их НЕТ.
   // По ТЗ: трапы — в каждый день спины, икры — в каждый день ног (стоя+сидя).
@@ -8058,7 +10485,7 @@ for (const week of next.weeks) {
       const isUpperPull = /Pull|Back|Upper|FullBody|Torso|Shoulders|ChestBack|ShouldersArms/.test(tag);
       const isForearmsDay = isUpperPull || /Arms|Limbs/.test(tag);
       const isLegsDay = /Legs|Lower|Limbs|GlutesHams/.test(tag);
-      session.exercises = session.exercises.filter(ex => {
+      session.exercises = session.exercises.filter((ex) => {
         if ((ex as any).warmupActivator) return true;
         if (ex.muscle === 'traps') return isUpperPull;
         if (ex.muscle === 'forearms') return isForearmsDay;
@@ -8067,7 +10494,14 @@ for (const week of next.weeks) {
       });
       // Убрать stale-комментарий/инструкцию, если остался от чужой мышцы (slot-замена).
       for (const ex of session.exercises) {
-        if (ex.comment && /Основное: (chest|back|quads|shoulders)/.test(ex.comment) && ex.muscle !== 'chest' && ex.muscle !== 'back' && ex.muscle !== 'quads' && ex.muscle !== 'shoulders') {
+        if (
+          ex.comment &&
+          /Основное: (chest|back|quads|shoulders)/.test(ex.comment) &&
+          ex.muscle !== 'chest' &&
+          ex.muscle !== 'back' &&
+          ex.muscle !== 'quads' &&
+          ex.muscle !== 'shoulders'
+        ) {
           const muscleRu = MUSCLE_LABEL_RU[ex.muscle] || ex.muscle;
           ex.comment = `⚡ ${ex.name} — вспомогательная работа (${muscleRu}). См. паттерн/хват выше.`;
           ex.executionProfile = undefined;
@@ -8086,9 +10520,10 @@ for (const week of next.weeks) {
   // Повторная гарантия головок рук ПОСЛЕ всех проходов (фит/тапер/филл могли
   // вернуть pushdown-изоляцию; замена — не добавление, лимиты не нарушаются).
   if (!options.preserveSource && (next as any).pattern?.id) {
-    for (const week of next.weeks) for (const session of week.sessions) {
-      ensureArmHeadCoverage(session, week, options);
-    }
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        ensureArmHeadCoverage(session, week, options);
+      }
   }
   // Гейт уровней (backstop): всё добавленное выше, что выше уровня атлета,
   // меняется на регрессию той же мышцы (объём цел — только имя/вес).
@@ -8103,67 +10538,81 @@ for (const week of next.weeks) {
   // По ТЗ: разминочное — ВСЕГДА первое в дне.
   // Только для реальных генераторных планов (pattern.id задан) и не-faithful.
   if (!options.preserveSource && (next as any).pattern?.id) {
-    for (const week of next.weeks) for (const session of week.sessions) {
-      addWarmupActivator(session, options);
-    }
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        addWarmupActivator(session, options);
+      }
     // Гарантия: warmupActivator — первым в дне (поверх любой сортировки).
-    for (const week of next.weeks) for (const session of week.sessions) {
-      const warmups = session.exercises.filter((e: any) => (e as any).warmupActivator);
-      const rest = session.exercises.filter((e: any) => !(e as any).warmupActivator);
-      if (warmups.length) session.exercises = [...warmups, ...rest];
-    }
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        const warmups = session.exercises.filter((e: any) => (e as any).warmupActivator);
+        const rest = session.exercises.filter((e: any) => !(e as any).warmupActivator);
+        if (warmups.length) session.exercises = [...warmups, ...rest];
+      }
     // Пост-разминочная дедупликация: warmup не должен дублировать изолирующий паттерн
     // (3 разгибания/3 пуловера из-за одновременного наличия regular + warmup). Если
     // warmup паттерн уже есть в сессии среди рабочих — удаляем warmup (рабочий важнее).
-    for (const week of next.weeks) for (const session of week.sessions) {
-      const warmups = session.exercises.filter((e:any)=> e.warmupActivator);
-      for (const w of warmups) {
-        // Удаляем warmup ТОЛЬКО если рабочий сет имеет ТОЧНО такое же имя (защита от
-        // дубля «warmup + рабочий жим лёжа»). Раньше сравнивали по ПАТТЕРНУ — это
-        // удаляло разминку всякий раз, когда день уже тренировал целевую мышцу
-        // (Push-день → «Сведение» дублирует паттерн «Разводка» → разминки нет).
-        const hasDup = session.exercises.some((e:any)=> !e.warmupActivator && ((e.name || '') === (w.name || '') || (e.exerciseName || '') === (w.name || '')));
-        if (hasDup) {
-          session.exercises = session.exercises.filter((e:any)=> e!==w);
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        const warmups = session.exercises.filter((e: any) => e.warmupActivator);
+        for (const w of warmups) {
+          // Удаляем warmup ТОЛЬКО если рабочий сет имеет ТОЧНО такое же имя (защита от
+          // дубля «warmup + рабочий жим лёжа»). Раньше сравнивали по ПАТТЕРНУ — это
+          // удаляло разминку всякий раз, когда день уже тренировал целевую мышцу
+          // (Push-день → «Сведение» дублирует паттерн «Разводка» → разминки нет).
+          const hasDup = session.exercises.some(
+            (e: any) =>
+              !e.warmupActivator && ((e.name || '') === (w.name || '') || (e.exerciseName || '') === (w.name || '')),
+          );
+          if (hasDup) {
+            session.exercises = session.exercises.filter((e: any) => e !== w);
+          }
         }
       }
-    }
     // Финальная дедупликация головок рук: 2 overhead в Arms-дне — ужас, один заменяется на pushdown
     // (паттерн-дубль из ensureArmHeadCoverage + selection). Держим 1 overhead + 1 pushdown.
     // Разминка (warmupActivator) не участвует — она всегда первая и не считается за головку.
-    for (const week of next.weeks) for (const session of week.sessions) {
-      const seen = new Set<string>();
-      const filtered: any[] = [];
-      for (const e of session.exercises) {
-        if ((e as any).warmupActivator) { filtered.push(e); continue; }
-        if (e.muscle === 'triceps' || e.muscle === 'biceps') {
-          const pat = classifyArmExercise(e.name).pattern;
-          const key = e.muscle + ':' + pat;
-          if (seen.has(key)) {
-            // дубль головки — пропускаем, но попробуем заменить на альтернативную головку
-            // (bb-safety: замена уважает оборудование/осевую, иначе дроп).
-            const altPred = (strict: boolean) => (x: any) => {
-              if (trueMuscleOf(x) !== e.muscle) return false;
-              if (session.exercises.some((y: any) => y.name === x.name) || filtered.some((y: any) => y.name === x.name)) return false;
-              const ap = classifyArmExercise(x.name).pattern;
-              if (ap === pat) return false;
-              if (seen.has(e.muscle + ':' + ap)) return false;
-              return bbLateCandidateOk(x, options, strict);
-            };
-            const alt = EXERCISE_CATALOG.find(altPred(true)) || EXERCISE_CATALOG.find(altPred(false));
-            if (alt) {
-              const rep:any = { ...e, name: alt.name, exerciseName: alt.name };
-              filtered.push(rep);
-              seen.add(e.muscle+':'+classifyArmExercise(alt.name).pattern);
-            }
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        const seen = new Set<string>();
+        const filtered: any[] = [];
+        for (const e of session.exercises) {
+          if ((e as any).warmupActivator) {
+            filtered.push(e);
             continue;
           }
-          seen.add(key);
+          if (e.muscle === 'triceps' || e.muscle === 'biceps') {
+            const pat = classifyArmExercise(e.name).pattern;
+            const key = e.muscle + ':' + pat;
+            if (seen.has(key)) {
+              // дубль головки — пропускаем, но попробуем заменить на альтернативную головку
+              // (bb-safety: замена уважает оборудование/осевую, иначе дроп).
+              const altPred = (strict: boolean) => (x: any) => {
+                if (trueMuscleOf(x) !== e.muscle) return false;
+                if (
+                  session.exercises.some((y: any) => y.name === x.name) ||
+                  filtered.some((y: any) => y.name === x.name)
+                )
+                  return false;
+                const ap = classifyArmExercise(x.name).pattern;
+                if (ap === pat) return false;
+                if (seen.has(e.muscle + ':' + ap)) return false;
+                return bbLateCandidateOk(x, options, strict);
+              };
+              const alt = EXERCISE_CATALOG.find(altPred(true)) || EXERCISE_CATALOG.find(altPred(false));
+              if (alt) {
+                const rep: any = { ...e, name: alt.name, exerciseName: alt.name };
+                filtered.push(rep);
+                seen.add(e.muscle + ':' + classifyArmExercise(alt.name).pattern);
+              }
+              continue;
+            }
+            seen.add(key);
+          }
+          filtered.push(e);
         }
-        filtered.push(e);
+        session.exercises = filtered;
       }
-      session.exercises = filtered;
-    }
   }
   // Финальный реализм сессий (аудит 2026-09): после всех аддитивных проходов
   // (гарантии головок рук/частоты, фидеры) приводим сессии к практическим
@@ -8180,61 +10629,79 @@ for (const week of next.weeks) {
     ensureChestBackBalance(next, options);
     // Чистим dangling supersetWith после удалений реализм-прохода (партнёр
     // мог быть удалён как дубль/лишний объём).
-    for (const w of next.weeks) for (const s of w.sessions) {
-      const remaining = new Set(s.exercises.map(e => (e as any).exerciseName || (e as any).name));
-      for (const e of s.exercises as any[]) {
-        if (e.supersetWith && !remaining.has(e.supersetWith)) {
-          delete e.supersetWith;
-          delete e.supersetGroup;
-          delete e.supersetSlot;
-          if (Number(e.restSeconds) === 0) e.restSeconds = 60;
-          if (e.comment) e.comment = e.comment.replace(/\s*\[Суперсет с:[^\]]*\]/, '').replace(/Суперсет с\s*“[^”]*”\s*·?/g, '').trim();
-          if (e.comment) e.comment = e.comment.replace(/🔗 Суперсет с[^·]*·?/g, '').trim();
+    for (const w of next.weeks)
+      for (const s of w.sessions) {
+        const remaining = new Set(s.exercises.map((e) => (e as any).exerciseName || (e as any).name));
+        for (const e of s.exercises as any[]) {
+          if (e.supersetWith && !remaining.has(e.supersetWith)) {
+            delete e.supersetWith;
+            delete e.supersetGroup;
+            delete e.supersetSlot;
+            if (Number(e.restSeconds) === 0) e.restSeconds = 60;
+            if (e.comment)
+              e.comment = e.comment
+                .replace(/\s*\[Суперсет с:[^\]]*\]/, '')
+                .replace(/Суперсет с\s*“[^”]*”\s*·?/g, '')
+                .trim();
+            if (e.comment) e.comment = e.comment.replace(/🔗 Суперсет с[^·]*·?/g, '').trim();
+          }
+        }
+        // Dangling гигант-сет: маркер ставится на тройку, но поздние проходы
+        // (cap-adjust/реализм/канон задней дельты) могли удалить одного —
+        // «гигант из двух» не гигант: снимаем маркер с неполной группы.
+        const giants = s.exercises.filter((e: any) => /🔄 Гигант-сет/.test(String((e as any).comment || '')));
+        if (giants.length > 0 && giants.length % 3 !== 0) {
+          for (const e of giants as any[]) {
+            e.comment = String(e.comment || '')
+              .replace(/\s*·?\s*🔄 Гигант-сет[^·]*(·\s*)?/g, ' ')
+              .replace(/\s{2,}/g, ' ')
+              .trim();
+          }
         }
       }
-      // Dangling гигант-сет: маркер ставится на тройку, но поздние проходы
-      // (cap-adjust/реализм/канон задней дельты) могли удалить одного —
-      // «гигант из двух» не гигант: снимаем маркер с неполной группы.
-      const giants = s.exercises.filter((e: any) => /🔄 Гигант-сет/.test(String((e as any).comment || '')));
-      if (giants.length > 0 && giants.length % 3 !== 0) {
-        for (const e of giants as any[]) {
-          e.comment = String(e.comment || '').replace(/\s*·?\s*🔄 Гигант-сет[^·]*(·\s*)?/g, ' ').replace(/\s{2,}/g, ' ').trim();
-        }
-      }
-    }
   }
   // Enrich: каждое упражнение — executionProfile/comment/tempo не пустые (качество подбора, вкладки)
   // FIX: авто-MEV, GVT и другие добивки получали минимальный comment — дополняем до полной инструкции
-  for (const week of next.weeks) for (const session of week.sessions) for (const ex of session.exercises) {
-    if (!(ex as any).executionProfile) {
-      try {
-        (ex as any).executionProfile = buildExerciseInstructions({ exerciseName: ex.name, muscle: ex.muscle, role: ex.role, level: options.level, trainingFocus: (options as any).trainingFocus as any, tempo: (ex as any).tempoSpec, restSeconds: ex.restSeconds } as any);
-      } catch {}
-    }
-    const prof: any = (ex as any).executionProfile;
-    // Дополняем comment полной инструкцией, даже если уже есть короткий feeder/GVT комментарий
-    if (prof) {
-      if (!ex.comment || !ex.comment.includes(prof.pattern)) {
-        ex.comment = (ex.comment ? ex.comment + ' · ' : '') + `Паттерн: ${prof.pattern} · Порядок: ${prof.order}`;
+  for (const week of next.weeks)
+    for (const session of week.sessions)
+      for (const ex of session.exercises) {
+        if (!(ex as any).executionProfile) {
+          try {
+            (ex as any).executionProfile = buildExerciseInstructions({
+              exerciseName: ex.name,
+              muscle: ex.muscle,
+              role: ex.role,
+              level: options.level,
+              trainingFocus: (options as any).trainingFocus as any,
+              tempo: (ex as any).tempoSpec,
+              restSeconds: ex.restSeconds,
+            } as any);
+          } catch {}
+        }
+        const prof: any = (ex as any).executionProfile;
+        // Дополняем comment полной инструкцией, даже если уже есть короткий feeder/GVT комментарий
+        if (prof) {
+          if (!ex.comment || !ex.comment.includes(prof.pattern)) {
+            ex.comment = (ex.comment ? ex.comment + ' · ' : '') + `Паттерн: ${prof.pattern} · Порядок: ${prof.order}`;
+          }
+          if (prof.cues?.length && !ex.comment.includes('Техника:')) {
+            ex.comment = ex.comment + ' · ' + `Техника: ${prof.cues.slice(0, 2).join('; ')}`;
+          }
+          if (prof.progression && !ex.comment.includes('Прогрессия:')) {
+            ex.comment = ex.comment + ' · ' + `Прогрессия: ${prof.progression}`;
+          }
+        } else if (!ex.comment || ex.comment.trim().length < 10) {
+          ex.comment = (ex.comment || '') + ` · ${ex.muscle} — ${ex.name}`;
+        }
+        if (!ex.workSets?.[0]?.tempo && !(ex as any).tempoSpec) {
+          const prof2: any = (ex as any).executionProfile;
+          const cleanTempo = sanitizeTempoNotation(prof2?.tempo);
+          if (cleanTempo) {
+            for (const ws of ex.workSets || []) if (!(ws as any).tempo) (ws as any).tempo = cleanTempo;
+            (ex as any).tempoSpec = cleanTempo;
+          }
+        }
       }
-      if (prof.cues?.length && !ex.comment.includes('Техника:')) {
-        ex.comment = ex.comment + ' · ' + `Техника: ${prof.cues.slice(0, 2).join('; ')}`;
-      }
-      if (prof.progression && !ex.comment.includes('Прогрессия:')) {
-        ex.comment = ex.comment + ' · ' + `Прогрессия: ${prof.progression}`;
-      }
-    } else if (!ex.comment || ex.comment.trim().length < 10) {
-      ex.comment = (ex.comment || '') + ` · ${ex.muscle} — ${ex.name}`;
-    }
-    if (!ex.workSets?.[0]?.tempo && !(ex as any).tempoSpec) {
-      const prof2: any = (ex as any).executionProfile;
-      const cleanTempo = sanitizeTempoNotation(prof2?.tempo);
-      if (cleanTempo) {
-        for (const ws of ex.workSets || []) if (!(ws as any).tempo) (ws as any).tempo = cleanTempo;
-        (ex as any).tempoSpec = cleanTempo;
-      }
-    }
-  }
   // Гарантия: разминка-активация всегда первая в дне — даже после GVT/ротации/добивок.
   // P2-7 (аудит 2026-11): раньше вся эта финальная сортировка+кап применялись только к
   // сессиям, где уже есть `warmupActivator` (по факту — дни спины). Остальные дни
@@ -8242,15 +10709,28 @@ for (const week of next.weeks) {
   // аддитивные проходы, и без финального капа упражнений на мышцу. Теперь проход
   // выполняется для КАЖДОЙ сессии; при наличии разминки она по-прежнему первая.
   if (options.reorder !== false && !options.preserveSource) {
-    for (const week of next.weeks) for (const session of week.sessions) {
-      const warmups: any[] = (session.exercises as any[]).filter((e: any) => (e as any).warmupActivator);
-      const rest: any[] = (session.exercises as any[]).filter((e: any) => !(e as any).warmupActivator);
-      // Сохраняем порядок остальных через orderSessionExercises, но warmup — вне очереди, первым
-      const orderedRest = (() => {
-        try { return tidySessionExercises(rest as any, undefined, (session as any).sessionTag, options.priorityMuscles, options.methodology, options.level === 'enhanced' && (options.trainingYears ?? 0) >= 6 ? 6 : 4, options.goal) as any; } catch { return rest; }
-      })();
-      (session as any).exercises = warmups.length ? [...warmups, ...orderedRest] : orderedRest;
-    }
+    for (const week of next.weeks)
+      for (const session of week.sessions) {
+        const warmups: any[] = (session.exercises as any[]).filter((e: any) => (e as any).warmupActivator);
+        const rest: any[] = (session.exercises as any[]).filter((e: any) => !(e as any).warmupActivator);
+        // Сохраняем порядок остальных через orderSessionExercises, но warmup — вне очереди, первым
+        const orderedRest = (() => {
+          try {
+            return tidySessionExercises(
+              rest as any,
+              undefined,
+              (session as any).sessionTag,
+              options.priorityMuscles,
+              options.methodology,
+              options.level === 'enhanced' && (options.trainingYears ?? 0) >= 6 ? 6 : 4,
+              options.goal,
+            ) as any;
+          } catch {
+            return rest;
+          }
+        })();
+        (session as any).exercises = warmups.length ? [...warmups, ...orderedRest] : orderedRest;
+      }
   }
   // Bodyweight-safety: последний проход, потому что поздние аддитивные пассы
   // (back balance/frequency/top-up) исторически возвращали подтягивания в
@@ -8267,24 +10747,33 @@ for (const week of next.weeks) {
   }
   // Повторная очистка dangling superset/giant-set после capExercisesPerMuscle,
   // enforceFinalEffectiveMrv и purgeExcludedMuscleExercises.
-  for (const w of next.weeks) for (const s of w.sessions) {
-    const remaining = new Set(s.exercises.map(e => (e as any).exerciseName || (e as any).name));
-    for (const e of s.exercises as any[]) {
-      if (e.supersetWith && !remaining.has(e.supersetWith)) {
-        delete e.supersetWith;
-        delete e.supersetGroup;
-        delete e.supersetSlot;
-        if (Number(e.restSeconds) === 0) e.restSeconds = 60;
-        if (e.comment) e.comment = e.comment.replace(/\s*\[Суперсет с:[^\]]*\]/, '').replace(/Суперсет с\s*“[^”]*”\s*·?/g, '').replace(/🔗 Суперсет с[^·]*·?/g, '').trim();
+  for (const w of next.weeks)
+    for (const s of w.sessions) {
+      const remaining = new Set(s.exercises.map((e) => (e as any).exerciseName || (e as any).name));
+      for (const e of s.exercises as any[]) {
+        if (e.supersetWith && !remaining.has(e.supersetWith)) {
+          delete e.supersetWith;
+          delete e.supersetGroup;
+          delete e.supersetSlot;
+          if (Number(e.restSeconds) === 0) e.restSeconds = 60;
+          if (e.comment)
+            e.comment = e.comment
+              .replace(/\s*\[Суперсет с:[^\]]*\]/, '')
+              .replace(/Суперсет с\s*“[^”]*”\s*·?/g, '')
+              .replace(/🔗 Суперсет с[^·]*·?/g, '')
+              .trim();
+        }
+      }
+      const giants = s.exercises.filter((e: any) => /🔄 Гигант-сет/.test(String((e as any).comment || '')));
+      if (giants.length > 0 && giants.length % 3 !== 0) {
+        for (const e of giants as any[]) {
+          e.comment = String(e.comment || '')
+            .replace(/\s*·?\s*🔄 Гигант-сет[^·]*(·\s*)?/g, ' ')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+        }
       }
     }
-    const giants = s.exercises.filter((e: any) => /🔄 Гигант-сет/.test(String((e as any).comment || '')));
-    if (giants.length > 0 && giants.length % 3 !== 0) {
-      for (const e of giants as any[]) {
-        e.comment = String(e.comment || '').replace(/\s*·?\s*🔄 Гигант-сет[^·]*(·\s*)?/g, ' ').replace(/\s{2,}/g, ' ').trim();
-      }
-    }
-  }
   normalizeIsolationRoles(next);
   finalOrderSessions(next, options);
   // ── Итерация C (D-1): правило прогрессии на каждое упражнение ──
@@ -8309,8 +10798,14 @@ for (const week of next.weeks) {
     const wAny = week as any;
     // Недели с назначенной кривой объёма не режем: авто-taper и prep-контур
     // уже задали свой профиль (паритет с финальным применением в билдере).
-    if (wAny.taperApplied === true || wAny.taper === true || wAny.peakWeek === true
-      || wAny.contestPhase || (typeof wAny.prepProtocol === 'string' && wAny.prepProtocol)) continue;
+    if (
+      wAny.taperApplied === true ||
+      wAny.taper === true ||
+      wAny.peakWeek === true ||
+      wAny.contestPhase ||
+      (typeof wAny.prepProtocol === 'string' && wAny.prepProtocol)
+    )
+      continue;
     enforceRampWeeklyCap(week.sessions, caps);
   }
   syncBBPlanSetShape(next);
@@ -8367,14 +10862,20 @@ for (const week of next.weeks) {
  * Только для level >= intermediate. Только для accessory/памп упражнений.
  * Не более 1 техники на упражнение, не более 2-3 на сессию.
  */
-export function autoAssignIntensityTechniques(plan: BBPlan, level: string, priorityMuscles?: string[], schedule?: SpecializationSchedule, allowFailureTechniques = true): void {
+export function autoAssignIntensityTechniques(
+  plan: BBPlan,
+  level: string,
+  priorityMuscles?: string[],
+  schedule?: SpecializationSchedule,
+  allowFailureTechniques = true,
+): void {
   // P0-1 (аудит 2026-11): у новичков принудительные дроп-сеты/отказные техники
   // по умолчанию отключены — фокус на технике и RIR ≥ 2.
   const normLvl = String(level || '').toLowerCase();
   if (normLvl === 'beginner') return;
   const allowedTechs = new Set<string>([
-    ...techniquesFor('памп', normLvl).map(t => t.technique),
-    ...techniquesFor('тяж', normLvl).map(t => t.technique),
+    ...techniquesFor('памп', normLvl).map((t) => t.technique),
+    ...techniquesFor('тяж', normLvl).map((t) => t.technique),
   ]);
   /** Честная замена, если уровень не разрешает выбранную по имени технику. */
   const levelFallback: Record<string, string[]> = {
@@ -8384,7 +10885,7 @@ export function autoAssignIntensityTechniques(plan: BBPlan, level: string, prior
   };
   const whyOf = (t: string): string => {
     if (t === 'twenty_ones') return 'специализация бицепса: плотность и памп без роста осевой усталости';
-    return INTENSITY_TECHNIQUES.find(x => x.technique === t)?.whyRu || '';
+    return INTENSITY_TECHNIQUES.find((x) => x.technique === t)?.whyRu || '';
   };
   for (const week of plan.weeks) {
     if (week.phase === 'deload') continue; // deload — без intensity techniques
@@ -8396,10 +10897,8 @@ export function autoAssignIntensityTechniques(plan: BBPlan, level: string, prior
     if (w.phase === 'peaking' || w.taper === true || w.deload === true) continue;
     if (w.contestPhase === 'taper' || w.contestPhase === 'peak_week' || w.peakWeek === true) continue;
     if (typeof w.prepProtocol === 'string' && !String(w.prepProtocol).startsWith('Пропущена')) continue;
-    const weekPriority = schedule?.active
-      ? specResForWeekSchedule(schedule, week.week).targets
-      : (priorityMuscles || []);
-    const bicepsPriority = weekPriority.some(m => (WEAK_TO_MUSCLE[m] || m) === 'biceps');
+    const weekPriority = schedule?.active ? specResForWeekSchedule(schedule, week.week).targets : priorityMuscles || [];
+    const bicepsPriority = weekPriority.some((m) => (WEAK_TO_MUSCLE[m] || m) === 'biceps');
     for (const session of week.sessions) {
       let techniquesInSession = 0;
       const maxPerSession = normLvl === 'enhanced' ? 3 : normLvl === 'advanced' ? 3 : 2;
@@ -8409,7 +10908,7 @@ export function autoAssignIntensityTechniques(plan: BBPlan, level: string, prior
         if (ex.role !== 'accessory') continue;
         if (ex.character !== 'памп') continue;
         // Не перезаписывать если уже есть technique
-        if (ex.workSets?.some(ws => ws.technique)) continue;
+        if (ex.workSets?.some((ws) => ws.technique)) continue;
         const name = (ex.exerciseName || ex.name || '').toLowerCase();
         let technique: string | undefined;
         // Cable fly / сведение → dropset
@@ -8445,7 +10944,7 @@ export function autoAssignIntensityTechniques(plan: BBPlan, level: string, prior
           // другого файла, поэтому она разрешена по смыслу (не в INTENSITY_TECHNIQUES).
           let finalTech = technique;
           if (finalTech !== 'twenty_ones' && !allowedTechs.has(finalTech)) {
-            finalTech = (levelFallback[finalTech] || []).find(t => allowedTechs.has(t)) || '';
+            finalTech = (levelFallback[finalTech] || []).find((t) => allowedTechs.has(t)) || '';
             if (!finalTech) continue; // уровень не разрешает ни технику, ни замену — честно пропускаем
           }
           // Назначить технику на последний сет
@@ -8454,11 +10953,17 @@ export function autoAssignIntensityTechniques(plan: BBPlan, level: string, prior
           techniquesInSession++;
           // Добавить комментарий — с причиной, а не только названием (M-3).
           const techNames: Record<string, string> = {
-            dropset: 'Дроп-сет', rest_pause: 'Rest-pause', myo_rep: 'Myo-reps', twenty_ones: '21s (7-7-7)',
-            mechanical_drop: 'Механический дроп', slow_eccentric: 'Медленный эксцентрик',
+            dropset: 'Дроп-сет',
+            rest_pause: 'Rest-pause',
+            myo_rep: 'Myo-reps',
+            twenty_ones: '21s (7-7-7)',
+            mechanical_drop: 'Механический дроп',
+            slow_eccentric: 'Медленный эксцентрик',
           };
           const why = whyOf(finalTech);
-          ex.comment = (ex.comment || '') + ` | 💥 ${techNames[finalTech] || finalTech} на последнем подходе${why ? ` (почему: ${why})` : ''}.`;
+          ex.comment =
+            (ex.comment || '') +
+            ` | 💥 ${techNames[finalTech] || finalTech} на последнем подходе${why ? ` (почему: ${why})` : ''}.`;
         }
       }
     }

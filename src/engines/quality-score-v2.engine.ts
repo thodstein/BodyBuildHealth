@@ -10,11 +10,13 @@
  * опциональных входах (без новых входов — байт-в-байт старое поведение). Старые сигнатуры
  * НЕ ломаются. Числа VOLUME_LANDMARKS_DB НЕ переписываются.
  *
- * Источники: Israetel/RP MEV-MAV-MRV + MV 0–6 + session MAV 5–12 (Arvo/TrainerStudio 2026);
- * Schoenfeld 2016 (2×>1×) + Grgic 2018 / Hamarsland 2022 (2×≈3–4× при равном объёме);
- * Refalo 2024 (1–2 RIR ≈ отказ) + Martikainen 2025 (волна RIR 4→1); Rogerson Delphi 2024
- * (делод 6.4±1.7 дня каждые 5.6±2.3 нед, объём −30…−50%); Maeo 2021–2023 / Kassiano 2023 /
- * Wolf 2023 / Strey 2026 (длина > короткой, ES 0.283); Gabbett ACWR 0.8–1.3; Foster монотония.
+ * Источники: MEV/MAV/MRV и session MAV 5–12 (Israetel/RP) — ЭВРИСТИКА, не РКИ;
+ * Schoenfeld 2019 (PMID 30558493: при равном объёме 2×≈1×; 2× — удобный дефолт);
+ * Refalo 2023/2024 (PMID 36334240/38393985: отказ не превосходит 1–3 RIR);
+ * Rogerson 2024 (PMID 38499934: делод каждые 5.6±2.3 нед, RIR↑, частота та же);
+ * Coleman 2024 (PMID 38274324: полная неделя отдыха — гипертрофия без разницы, сила хуже);
+ * Pancar 2026 (PMID 41730991: делод не навредил, бонуса нет); Maeo/Kassiano/Wolf/Strey —
+ * длина; Gabbett ACWR 0.8–1.3; Foster монотония. Доли 15%/30% — эвристика.
  */
 import { ruAdjCount, ruCount, RU_ADJ_CRITICAL_F, RU_PROBLEMS, RU_SETS } from './ru-plural';
 
@@ -37,11 +39,7 @@ export const QUALITY_GRADE_THRESHOLDS = { excellent: 85, good: 65, fair: 45 } as
 
 /** Канонический грейд V2. Legacy-грейды S1 («🟢 Профессионально ≥85») совпадают по границам;
  *  S3 («A ≥90») и S5 (riskLevel) оставлены как есть, V2-грейд — для новых поверхностей. */
-export type QualityV2Grade =
-  | '🟢 Профессионально'
-  | '🟡 Хорошо'
-  | '🟠 Удовлетворительно'
-  | '🔴 Требует доработки';
+export type QualityV2Grade = '🟢 Профессионально' | '🟡 Хорошо' | '🟠 Удовлетворительно' | '🔴 Требует доработки';
 
 export function gradeQualityScore(score: number): QualityV2Grade {
   if (score >= QUALITY_GRADE_THRESHOLDS.excellent) return '🟢 Профессионально';
@@ -55,7 +53,19 @@ export type QualityV2Severity = 'critical' | 'warning' | 'info';
 export interface QualityV2Issue {
   id: string;
   severity: QualityV2Severity;
-  category: 'volume' | 'frequency' | 'balance' | 'deload' | 'weak_point' | 'progression' | 'exercise' | 'injury' | 'rir' | 'shoulder' | 'length' | 'load';
+  category:
+    | 'volume'
+    | 'frequency'
+    | 'balance'
+    | 'deload'
+    | 'weak_point'
+    | 'progression'
+    | 'exercise'
+    | 'injury'
+    | 'rir'
+    | 'shoulder'
+    | 'length'
+    | 'load';
   message: string;
   muscle?: string;
   fix?: string;
@@ -98,32 +108,27 @@ export function maintenanceFloor(mev: number): number {
   return Math.max(2, Math.ceil(mev * 0.5));
 }
 
-export function mvStatus(
-  sets: number,
-  mev: number,
-): 'below_mev' | 'maintenance' | 'at_or_above_mev' {
+export function mvStatus(sets: number, mev: number): 'below_mev' | 'maintenance' | 'at_or_above_mev' {
   if (mev <= 0) return 'at_or_above_mev';
   if (sets >= mev) return 'at_or_above_mev';
   if (sets >= maintenanceFloor(mev)) return 'maintenance';
   return 'below_mev';
 }
 
-// ─── Session-кап (P1): ≤10 прямых сетов на мышцу за сессию (RP session MAV 5–12) ───
+// ─── Session-кап (P1): 10 прямых сетов — практический cap; ~11 fractional сетов/сессию —
+// точка убывающей отдачи (Remmert 2026, PMID 43155272). ───
 
 export const SESSION_MAV_CAP = 10;
 
 /** maxSetsInSession — максимум прямых сетов мышцы в одной сессии недели. */
-export function checkSessionCap(
-  muscle: string,
-  maxSetsInSession: number | null | undefined,
-): QualityV2Issue | null {
+export function checkSessionCap(muscle: string, maxSetsInSession: number | null | undefined): QualityV2Issue | null {
   if (maxSetsInSession == null || maxSetsInSession <= SESSION_MAV_CAP) return null;
   return {
     id: `session_cap_${muscle}`,
     severity: 'warning',
     category: 'volume',
     muscle,
-    message: `${muscle}: ${maxSetsInSession} сетов в одной сессии > ${SESSION_MAV_CAP} — разбейте на 2 сессии (session MAV 5–12, Israetel/RP)`,
+    message: `${muscle}: ${maxSetsInSession} сетов в одной сессии > ${SESSION_MAV_CAP} — разбейте на 2 сессии (~11 fractional/сессию — diminishing returns, Remmert 2026; 10 — практический cap)`,
     fix: `Разбить объём ${muscle} на 2 сессии по ≤${SESSION_MAV_CAP} сетов`,
   };
 }
@@ -181,34 +186,47 @@ export function frequencyForVolume(
 ): QualityV2Issue | null {
   if (freq < 1) {
     return {
-      id: `freq_zero_${muscle}`, severity: 'critical', category: 'frequency', muscle,
+      id: `freq_zero_${muscle}`,
+      severity: 'critical',
+      category: 'frequency',
+      muscle,
       message: `${muscle}: тренируется 0×/нед — группа не получает нагрузки`,
       fix: `Добавить день с ${muscle}`,
     };
   }
-  if (freq >= 2) return null; // 2×≈3–4× при равном объёме — не штрафуем
+  if (freq >= 2) return null; // 2× — удобный дефолт; при равном объёме 1× допустим (Schoenfeld 2019) — не штрафуем
   // freq === 1
   if (sets > mrv) {
     return {
-      id: `freq_split_${muscle}`, severity: 'critical', category: 'frequency', muscle,
+      id: `freq_split_${muscle}`,
+      severity: 'critical',
+      category: 'frequency',
+      muscle,
       message: `${muscle}: ${sets} сетов в 1 сессию/нед > MRV (${mrv}) — разбить на ≥2 сессии`,
-      fix: `Разбить объём ${muscle} на 2 сессии (Schoenfeld 2016: 2×>1×)`,
+      fix: `Разбить объём ${muscle} на 2 сессии (Schoenfeld 2019, PMID 30558493: при равном объёме 1× допустим; >MRV в одну сессию — риск)`,
     };
   }
   if (sets > mav) {
     return {
-      id: `freq_split_${muscle}`, severity: 'warning', category: 'frequency', muscle,
-      message: `${muscle}: ${sets} сетов/нед в 1×/нед > MAV (${mav}) — разбейте на 2× (session MAV ≤${SESSION_MAV_CAP})`,
+      id: `freq_split_${muscle}`,
+      severity: 'warning',
+      category: 'frequency',
+      muscle,
+      message: `${muscle}: ${sets} сетов/нед в 1×/нед > MAV (${mav}) — распределить на 2 сессии удобнее (session cap ≤${SESSION_MAV_CAP}); при равном объёме 1× допустим (Schoenfeld 2019)`,
       fix: `Разбить объём ${muscle} на 2 сессии`,
     };
   }
   return {
-    id: `freq_once_ok_${muscle}`, severity: 'info', category: 'frequency', muscle,
+    id: `freq_once_ok_${muscle}`,
+    severity: 'info',
+    category: 'frequency',
+    muscle,
     message: `${muscle}: 1×/нед при объёме ${sets} ≤ MAV (${mav}) — допустимо (bro-сплит)`,
   };
 }
 
-// ─── RIR-гейты (P2): средний RIR 1–3, доля RIR≤2 ≥30%, RIR 0 не новичку ───
+// ─── RIR-гейты (P2): средний RIR 1–3, доля RIR≤2 ≥30%, RIR 0 не новичку.
+// Доли 15% (отказ) и 30% (RIR≤2) — эвристика, не РКИ-порог. ───
 
 export interface RirStats {
   avgRir: number;
@@ -224,29 +242,39 @@ export function rirProfileCheck(stats: RirStats | null | undefined, level: strin
   const isBeginner = lvl === 'beginner' || lvl === 'novice' || lvl === 'новичок';
   if (isBeginner && stats.fracRir0 > 0) {
     out.push({
-      id: 'rir_beginner_failure', severity: 'critical', category: 'rir',
+      id: 'rir_beginner_failure',
+      severity: 'critical',
+      category: 'rir',
       message: `Новичок с отказными сетами (RIR 0: ${Math.round(stats.fracRir0 * 100)}%) — техника и связки под риском, держите RIR 2–3`,
       fix: 'Поднять RIR до 2–3 во всех сетах',
     });
     return out;
   }
+  // 15% — эвристика (не РКИ-порог).
   if (!isBeginner && stats.fracRir0 > 0.15) {
     out.push({
-      id: 'rir_too_much_failure', severity: 'warning', category: 'rir',
-      message: `Отказных сетов ${Math.round(stats.fracRir0 * 100)}% (>15%) — усталость растёт быстрее стимула (Refalo 2024: 1–2 RIR достаточно)`,
+      id: 'rir_too_much_failure',
+      severity: 'warning',
+      category: 'rir',
+      message: `Отказных сетов ${Math.round(stats.fracRir0 * 100)}% (>15%) — усталость растёт быстрее стимула (Refalo 2023/2024, PMID 36334240/38393985: отказ не превосходит 1–3 RIR)`,
       fix: 'Оставить отказ ≤15% сетов, остальное RIR 1–2',
     });
   }
+  // 30% — эвристика (не РКИ-порог).
   if (stats.fracRirLE2 < 0.3) {
     out.push({
-      id: 'rir_junk_volume', severity: 'warning', category: 'rir',
+      id: 'rir_junk_volume',
+      severity: 'warning',
+      category: 'rir',
       message: `Тяжёлых сетов (RIR≤2) только ${Math.round(stats.fracRirLE2 * 100)}% — остальное «мусорный объём», стимула мало`,
       fix: 'Довести долю RIR≤2 до ≥30% сетов',
     });
   }
   if (stats.avgRir > 3.5 && stats.fracRirLE2 < 0.2) {
     out.push({
-      id: 'rir_too_easy', severity: 'warning', category: 'rir',
+      id: 'rir_too_easy',
+      severity: 'warning',
+      category: 'rir',
       message: `Средний RIR ${stats.avgRir.toFixed(1)} — слишком легко, гипертрофии почти нет`,
       fix: 'Снизить средний RIR к 1–3',
     });
@@ -286,7 +314,9 @@ export function deloadQualityCheck(d: DeloadQualityInput): QualityV2Issue[] {
   // поэтому НЕ выдумываем ни «нет делода» (critical), ни «призрак делода».
   if (d.unknown) {
     out.push({
-      id: 'deload_unknown', severity: 'info', category: 'deload',
+      id: 'deload_unknown',
+      severity: 'info',
+      category: 'deload',
       message: 'Разгрузочные недели неизвестны: программа разобрана по ШАБЛОНУ цикла, а не собрана',
       fix: 'Собери программу в ПЛ-конструкторе (шаблон знает только week1 — фаз и делодов в нём нет)',
     });
@@ -294,9 +324,11 @@ export function deloadQualityCheck(d: DeloadQualityInput): QualityV2Issue[] {
   }
   if (!d.hasDeload && d.totalWeeks >= 6 && tag !== 'taper' && tag !== 'peak') {
     out.push({
-      id: 'no_deload', severity: 'critical', category: 'deload',
-      message: `Нет разгрузочной фазы при мезо ${d.totalWeeks} нед — риск перетренированности`,
-      fix: 'Добавить разгрузку каждые 4–6 недель (объём −30…−50%, RIR+2)',
+      id: 'no_deload',
+      severity: 'critical',
+      category: 'deload',
+      message: `Нет разгрузочной фазы при мезо ${d.totalWeeks} нед — плановая разгрузка не обязательна (Pancar 2026, PMID 41730991: делод не вредил, бонуса не дал), но проверьте восстановление и симптомы усталости`,
+      fix: 'Добавить разгрузку ~каждые 5–6 нед (Rogerson 2024, PMID 38499934: 5.6±2.3; объём −30…−50%, RIR+2). Полная неделя отдыха не лучше: Coleman 2024, PMID 38274324 — сила хуже',
     });
     return out;
   }
@@ -304,22 +336,28 @@ export function deloadQualityCheck(d: DeloadQualityInput): QualityV2Issue[] {
   // Призрачный делод: флаг есть, среза нет
   if (d.depthVolume != null && d.depthVolume < 0.15) {
     out.push({
-      id: 'deload_ghost', severity: 'warning', category: 'deload',
-      message: `Делод-призрак: флаг есть, а объём срезан лишь на ${Math.round(d.depthVolume * 100)}% (<15%) — усталость не уйдёт`,
+      id: 'deload_ghost',
+      severity: 'warning',
+      category: 'deload',
+      message: `Делод-призрак: флаг есть, а объём срезан лишь на ${Math.round(d.depthVolume * 100)}% (<15%) — эвристика: усталость вряд ли уйдёт`,
       fix: 'Срезать объём делода на 30–50%',
     });
   }
   if (d.rirShift != null && d.rirShift < 1 && tag === 'deload') {
     out.push({
-      id: 'deload_no_rir_shift', severity: 'warning', category: 'deload',
-      message: 'Делод без сдвига RIR — добавьте +2 RIR к рабочим весам',
+      id: 'deload_no_rir_shift',
+      severity: 'warning',
+      category: 'deload',
+      message: 'Делод без сдвига RIR — добавьте +2 RIR к рабочим весам (Rogerson 2024: RIR↑ в делоде, частота та же)',
       fix: 'Поднять RIR делода на +2',
     });
   }
   // Taper держит интенсивность — это норма, не ошибка
   if (tag === 'taper' && d.loadDrop != null && d.loadDrop > 0.3) {
     out.push({
-      id: 'taper_intensity_drop', severity: 'info', category: 'deload',
+      id: 'taper_intensity_drop',
+      severity: 'info',
+      category: 'deload',
       message: 'Тапер со срезом нагрузки >30% — для пика держите интенсивность (Bosquet/Travis), режьте объём',
       fix: 'В tapere резать объём, нагрузку держать',
     });
@@ -328,8 +366,10 @@ export function deloadQualityCheck(d: DeloadQualityInput): QualityV2Issue[] {
     const interval = d.totalWeeks / d.deloadWeeks.length;
     if (interval > 7) {
       out.push({
-        id: 'deload_rare', severity: 'warning', category: 'deload',
-        message: `Разгрузка каждые ${Math.round(interval)} нед — рекомендуется каждые 4–6 нед`,
+        id: 'deload_rare',
+        severity: 'warning',
+        category: 'deload',
+        message: `Разгрузка каждые ${Math.round(interval)} нед — ориентир ~5–6 нед (Rogerson 2024, PMID 38499934: 5.6±2.3); это эвристика, не жёсткое правило`,
       });
     }
   }
@@ -352,22 +392,30 @@ export function shoulderBalanceCheck(s: ShoulderBalanceInput): QualityV2Issue[] 
   const ratio = s.pullSets > 0 ? s.pressSets / s.pullSets : s.pressSets > 0 ? 99 : 0;
   if (ratio > 1.8) {
     out.push({
-      id: 'shoulder_press_dominant', severity: 'warning', category: 'shoulder',
+      id: 'shoulder_press_dominant',
+      severity: 'warning',
+      category: 'shoulder',
       message: `Жимовая доминация верха: жимы ${s.pressSets} vs тяги ${s.pullSets} (×${ratio.toFixed(1)}) — проверьте технику жимов и добавьте тяг`,
       fix: 'Добавить горизонтальную/вертикальную тягу (rows, pull-ups)',
     });
   }
   if (!s.hasVerticalPull || !s.hasHorizontalPull) {
-    const missing = [!s.hasVerticalPull ? 'вертикальной тяги' : '', !s.hasHorizontalPull ? 'горизонтальной тяги' : ''].filter(Boolean).join(' и ');
+    const missing = [!s.hasVerticalPull ? 'вертикальной тяги' : '', !s.hasHorizontalPull ? 'горизонтальной тяги' : '']
+      .filter(Boolean)
+      .join(' и ');
     out.push({
-      id: 'shoulder_plane_gap', severity: 'warning', category: 'shoulder',
+      id: 'shoulder_plane_gap',
+      severity: 'warning',
+      category: 'shoulder',
       message: `Нет ${missing} — для здоровья плеча нужны обе плоскости (лопатка: подъём + сведение)`,
       fix: `Добавить ${missing}`,
     });
   }
   if (s.pressSets >= 12 && !s.hasFacePullOrER) {
     out.push({
-      id: 'shoulder_no_facepull', severity: 'info', category: 'shoulder',
+      id: 'shoulder_no_facepull',
+      severity: 'info',
+      category: 'shoulder',
       message: 'При жимах ≥12 сетов/нед нет тяги к лицу/наружной ротации — добавьте 2–3 сета для ротаторной манжеты',
       fix: 'Добавить face-pull 2–3×15–20',
     });
@@ -390,7 +438,10 @@ export function lengthBiasCheck(
     const share = v.totalSets > 0 ? v.lengthSets / v.totalSets : 0;
     if (share < 0.5) {
       out.push({
-        id: `length_low_${muscle}`, severity: 'warning', category: 'length', muscle,
+        id: `length_low_${muscle}`,
+        severity: 'warning',
+        category: 'length',
+        muscle,
         message: `${muscle}: на длине только ${Math.round(share * 100)}% сетов (<50%) — добавьте RDL/инклайн/overhead/глубокий присед (Maeo/Kassiano: длина растит больше)`,
         fix: `Довести долю длины ${muscle} до ≥50%`,
       });
@@ -412,14 +463,18 @@ export function loadLayerCheck(l: LoadLayerInput): { issues: QualityV2Issue[]; s
   const issues: QualityV2Issue[] = [];
   if (l.acwr != null && (l.acwr > 1.5 || l.acwr < 0.6)) {
     issues.push({
-      id: 'load_acwr_danger', severity: 'warning', category: 'load',
+      id: 'load_acwr_danger',
+      severity: 'warning',
+      category: 'load',
       message: `ACWR ${l.acwr.toFixed(2)} вне 0.6–1.5 (Gabbett) — ${l.acwr > 1.5 ? 'резкий скачок объёма, риск травмы' : 'растренированность, стимула мало'}`,
       fix: l.acwr > 1.5 ? 'Снизить объём недели на 15–20%' : 'Плавно поднять объём к MAV',
     });
   }
   if (l.monotony != null && l.monotony > 2.0) {
     issues.push({
-      id: 'load_monotony_high', severity: 'info', category: 'load',
+      id: 'load_monotony_high',
+      severity: 'info',
+      category: 'load',
       message: `Монотония ${l.monotony.toFixed(2)} > 2.0 (Foster) — однообразная нагрузка, добавьте вариативность дней`,
     });
   }
@@ -495,7 +550,10 @@ export function composeQualityScoreV2(input: V2ComposerInput): QualityScoreV2 {
       status = 'exceeding_mrv';
       b.volume = Math.max(0, b.volume - 8);
       issues.push({
-        id: `vol_over_${muscle}`, severity: 'critical', category: 'volume', muscle,
+        id: `vol_over_${muscle}`,
+        severity: 'critical',
+        category: 'volume',
+        muscle,
         message: `${muscle}: ${shown} сетов/нед > MRV (${mrv}) — риск перетренированности`,
         fix: `Снизить до ${mav} сетов/нед (MAV)`,
       });
@@ -503,7 +561,10 @@ export function composeQualityScoreV2(input: V2ComposerInput): QualityScoreV2 {
       status = 'approaching_mrv';
       b.volume = Math.max(0, b.volume - 2);
       issues.push({
-        id: `vol_high_${muscle}`, severity: 'warning', category: 'volume', muscle,
+        id: `vol_high_${muscle}`,
+        severity: 'warning',
+        category: 'volume',
+        muscle,
         message: `${muscle}: ${shown} сетов/нед > MAV (${mav}) — зона толерантности`,
         fix: `Оптимально ${mav} сетов/нед`,
       });
@@ -512,13 +573,23 @@ export function composeQualityScoreV2(input: V2ComposerInput): QualityScoreV2 {
     } else if (isSpecMaintenance(muscle, shown, mev, input.specTargets, input.maintenanceMuscles)) {
       status = 'maintenance';
       issues.push({
-        id: `vol_maint_${muscle}`, severity: 'info', category: 'volume', muscle,
+        id: `vol_maint_${muscle}`,
+        severity: 'info',
+        category: 'volume',
+        muscle,
         message: `${muscle}: ${ruCount(shown, RU_SETS)} — поддержание (MV-режим спец-блока), не штрафуется`,
       });
-    } else if (mvStatus(shown, mev) === 'maintenance' && !input.specTargets?.length && !input.maintenanceMuscles?.length) {
+    } else if (
+      mvStatus(shown, mev) === 'maintenance' &&
+      !input.specTargets?.length &&
+      !input.maintenanceMuscles?.length
+    ) {
       status = 'maintenance';
       issues.push({
-        id: `vol_maint_${muscle}`, severity: 'info', category: 'volume', muscle,
+        id: `vol_maint_${muscle}`,
+        severity: 'info',
+        category: 'volume',
+        muscle,
         message: `${muscle}: ${ruCount(shown, RU_SETS)} — поддержание (между MV и MEV), для роста добавьте до ${mev}`,
         fix: `Добавить ${ruCount(toMev, RU_SETS)}/нед (до MEV)`,
       });
@@ -526,7 +597,10 @@ export function composeQualityScoreV2(input: V2ComposerInput): QualityScoreV2 {
       status = 'below_mev';
       b.volume = Math.max(0, b.volume - 6);
       issues.push({
-        id: `vol_low_${muscle}`, severity: 'warning', category: 'volume', muscle,
+        id: `vol_low_${muscle}`,
+        severity: 'warning',
+        category: 'volume',
+        muscle,
         message: `${muscle}: ${ruCount(shown, RU_SETS)}/нед < MEV (${mev})`,
         fix: `Добавить ${ruCount(toMev, RU_SETS)}/нед (до MEV)`,
       });
@@ -551,8 +625,14 @@ export function composeQualityScoreV2(input: V2ComposerInput): QualityScoreV2 {
     }
 
     perMuscle.push({
-      muscle, weeklySets: sets, effectiveSets: shown,
-      frequency: freq, mev, mav, mrv, status,
+      muscle,
+      weeklySets: sets,
+      effectiveSets: shown,
+      frequency: freq,
+      mev,
+      mav,
+      mrv,
+      status,
     });
   }
 
@@ -589,7 +669,9 @@ export function composeQualityScoreV2(input: V2ComposerInput): QualityScoreV2 {
       const div = new Set(flat).size / flat.length;
       if (div < 0.4) {
         issues.push({
-          id: 'low_diversity', severity: 'info', category: 'exercise',
+          id: 'low_diversity',
+          severity: 'info',
+          category: 'exercise',
           message: `Низкое разнообразие упражнений (${new Set(flat).size}/${flat.length}) — рассмотрите вариации`,
         });
         b.length = Math.max(0, b.length - 1);
@@ -606,10 +688,11 @@ export function composeQualityScoreV2(input: V2ComposerInput): QualityScoreV2 {
     }
   }
 
-  const score = Math.max(0, Math.min(100, Math.round(
-    b.volume + b.frequency + b.rir + b.deload + b.shoulder + b.length + b.load,
-  )));
-  const criticals = issues.filter(i => i.severity === 'critical');
+  const score = Math.max(
+    0,
+    Math.min(100, Math.round(b.volume + b.frequency + b.rir + b.deload + b.shoulder + b.length + b.load)),
+  );
+  const criticals = issues.filter((i) => i.severity === 'critical');
   if (criticals.length > 0) {
     recommendations.unshift(`⚠ ${ruAdjCount(criticals.length, RU_ADJ_CRITICAL_F, RU_PROBLEMS)} — исправить до начала`);
   }

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { createBlank } from '../../../../engines/user-program/program-store';
+import { createBlank, validateProgram } from '../../../../engines/user-program/program-store';
 import { newId } from '../../../../engines/user-program/user-program.types';
 import type { UserProgram, UserWeek, ProgramMeta } from '../../../../engines/user-program/user-program.types';
 import { resizeProgramWeeks, syncProgramMetaWithBody, weeksWithContentBeyond } from '../program-editor-logic';
@@ -236,5 +236,42 @@ describe('resizeProgramWeeks', () => {
     const program = createBlank('bb');
     expect(resizeProgramWeeks(program, 0).meta.weeks).toBe(1);
     expect(resizeProgramWeeks(program, 999).meta.weeks).toBe(52);
+  });
+
+  it('hybrid: resize обновляет weeksOverride (8→10→8) и не даёт HYBRID_WEEKS_MISMATCH', () => {
+    const program = createBlank('hybrid');
+    expect(program.hybrid!.weeksOverride).toBe(8);
+
+    const ten = resizeProgramWeeks(program, 10);
+    expect(ten.hybrid!.bbWeeks).toHaveLength(10);
+    expect(ten.hybrid!.weeksOverride).toBe(10);
+    expect(ten.meta.weeks).toBe(10);
+    expect(validateProgram(ten).filter((issue) => issue.code === 'HYBRID_WEEKS_MISMATCH')).toEqual([]);
+
+    const eight = resizeProgramWeeks(ten, 8);
+    expect(eight.hybrid!.bbWeeks).toHaveLength(8);
+    expect(eight.hybrid!.weeksOverride).toBe(8);
+    expect(eight.meta.weeks).toBe(8);
+    expect(validateProgram(eight).filter((issue) => issue.code === 'HYBRID_WEEKS_MISMATCH')).toEqual([]);
+  });
+
+  it('hybrid: запись bbWeeks не через resize (макроцикл/панель) чинится syncProgramMetaWithBody', () => {
+    // createBlank('hybrid') стартует с пустым bbWeeks и weeksOverride=8 — сначала
+    // материализуем 8 недель, как это делает редактор.
+    const base = resizeProgramWeeks(createBlank('hybrid'), 8);
+    expect(base.hybrid!.bbWeeks).toHaveLength(8);
+
+    // Так пишут макроцикл, HybridPlanPanel и «ББ-часть создана»: bbWeeks заменён,
+    // weeksOverride остался старым.
+    const written: UserProgram = {
+      ...base,
+      hybrid: { ...base.hybrid!, bbWeeks: [...base.hybrid!.bbWeeks, weekWithSessions(9, 3)] },
+    };
+    expect(validateProgram(written).some((i) => i.code === 'HYBRID_WEEKS_MISMATCH')).toBe(true);
+
+    const synced = syncProgramMetaWithBody(written);
+    expect(synced.hybrid!.weeksOverride).toBe(9);
+    expect(synced.meta.weeks).toBe(9);
+    expect(validateProgram(synced).filter((i) => i.code === 'HYBRID_WEEKS_MISMATCH')).toEqual([]);
   });
 });

@@ -96,6 +96,8 @@ import {
   CARD_BTN,
   MANUAL_STYLE_TAG,
 } from './ManualUI';
+import { copyOrShareText, printHtmlApk, type ApkShareOutcome } from '../../../core/apk-share';
+import { isNativeApp } from '../../../core/app-platform';
 import { buildProgramIcs, downloadIcs } from './ManualExport';
 import {
   buildProgramCsv,
@@ -152,6 +154,7 @@ import {
   syncProgramMetaWithBody,
   resizeProgramWeeks,
   weeksWithContentBeyond,
+  MAX_PROGRAM_WEEKS,
 } from './program-editor-logic';
 import { DAY_TEMPLATES } from './ProgramEditorComponents';
 import { BulkApplyCard } from './BulkApplyCard';
@@ -205,6 +208,54 @@ const SOURCE_LABEL: Record<string, string> = {
   from_build: 'из сборки',
 };
 
+/** Авто-черновик умеет собирать только ББ/ПЛ/Hybrid (см. auto-fill-draft.ts):
+ *  для АРМ и единоборств кнопка должна быть недоступна с честной подсказкой,
+ *  а не «нажимается — и ничего». */
+export function autoFillSupportsDirection(direction: string): boolean {
+  return direction === 'bb' || direction === 'pl' || direction === 'hybrid';
+}
+
+/** Есть ли в программе заполненные упражнения (любое направление) — защита
+ *  авто-черновика от перезаписи без подтверждения. Combat раньше не считался,
+ *  и авто-сборка могла молча затереть заполненные единоборства. */
+export function programHasContent(program: UserProgram): boolean {
+  if (
+    program.bb?.weeks?.some((w) =>
+      w.sessions.some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+    )
+  )
+    return true;
+  if (
+    program.arm?.weeks?.some((w) =>
+      w.sessions.some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+    )
+  )
+    return true;
+  if (
+    program.combat?.weeks?.some((w) =>
+      w.sessions.some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+    )
+  )
+    return true;
+  if (program.pl?.customWeeks?.some((w) => w.days.some((d) => d.exercises.some((e) => e.name && e.name.trim()))))
+    return true;
+  if (
+    program.hybrid?.bbWeeks?.some((w) =>
+      w.sessions?.some((s) => (s.blocks ?? []).some((b) => b.exerciseName && b.exerciseName.trim())),
+    )
+  )
+    return true;
+  return false;
+}
+
+/** Неделя выполнения всегда внутри доступных недель: после уменьшения
+ *  «Недель» не должно остаться публикуемой невидимой недели. */
+export function clampExecWeek(week: number, weeks: number): number {
+  const total = Math.max(1, Math.round(Number.isFinite(weeks) ? weeks : 1));
+  const value = Number.isFinite(week) ? Math.round(week) : 1;
+  return Math.max(1, Math.min(total, value));
+}
+
 /** Внутренние шаги редактора — единый конструктор с режимами без перегрузки.
  *  Standard: Параметры → Недели (2 шага). Pro: Профиль → Параметры → Недели (3 шага).
  *  Анализ / Обратная связь / Инструменты — не отдельные шаги, а аккордеоны внутри «Недели»
@@ -247,6 +298,172 @@ export function escapeHtml(value: unknown): string {
     .replace(/'/g, '&#39;');
 }
 
+function fmtPct(pct: number): number {
+  return Math.round(pct * 10000) / 100;
+}
+
+/**
+ * Окно QR/payload: только локальная QR-картинка (внешний api.qrserver.com не используется),
+ * title и payload экранируются — meta.title с `<img onerror>` не должен выполняться.
+ * Импорта по QR в приложении нет, поэтому подпись честная: «данные плана».
+ */
+export function buildQrWindowHtml(title: string, payload: string, qrDataUrl = ''): string {
+  const safeTitle = escapeHtml(title);
+  const safePayload = escapeHtml(payload);
+  const src = /^data:image\//i.test(qrDataUrl) ? escapeHtml(qrDataUrl) : '';
+  const img = src
+    ? `<img src="${src}" alt="QR" style="width:320px;height:320px;border:1px solid #e5e7eb;border-radius:12px"/>`
+    : '';
+  return `<html><head><meta charset="utf-8"><title>QR — ${safeTitle}</title></head><body style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;font-family:sans-serif"><h3>${safeTitle}</h3>${img}<pre style="max-width:600px;word-break:break-all;background:#f9fafb;padding:10px;border-radius:8px;font-size:11px;white-space:pre-wrap">${safePayload}</pre><p style="font-size:11px;color:#6b7280">Данные плана (JSON). Импорт по QR не поддерживается — скопируйте текст.</p></body></html>`;
+}
+
+/** HTML печатной версии программы. Все пользовательские строки экранируются,
+ *  combat печатается как BB, подходы — отдельными строками с RIR и весом. */
+export function buildPrintedProgramHtml(program: UserProgram): string {
+  const safeTitle = escapeHtml(program.meta.title);
+  const html: string[] = [];
+  html.push(
+    `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><title>${safeTitle}</title><style>`,
+  );
+  html.push('body{font-family:"Segoe UI",Arial,"Noto Sans",sans-serif;margin:20px;color:#1a1a1a;background:#fff}');
+  html.push('h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:16px 0 6px;color:#333}');
+  html.push('table{border-collapse:collapse;width:100%;margin:6px 0;font-size:12px}');
+  html.push('th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f0f0f0}');
+  html.push('.meta{color:#666;font-size:11px;margin-bottom:12px}');
+  html.push(
+    '.phase{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px}',
+  );
+  html.push('</style></head><body>');
+  html.push(`<h1>${safeTitle}</h1>`);
+  html.push(
+    `<div class="meta">Цель: ${escapeHtml(goalLabelOf(program.meta.goal))} · Уровень: ${escapeHtml(LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level)} · ${program.meta.daysPerWeek} дн/нед × ${program.meta.weeks} нед</div>`,
+  );
+  // F2.5: тренерские заметки в PDF
+  if (program.meta.notes) {
+    html.push(
+      `<div style="white-space:pre-wrap;background:#f5f5f5;padding:10px;border-left:3px solid #60a5fa;margin:10px 0;font-size:11px;color:#333;">📝 <b>Заметки тренера:</b><br>${escapeHtml(program.meta.notes)}</div>`,
+    );
+  }
+  const weekBodyWeeks = program.bb?.weeks ?? program.arm?.weeks ?? program.combat?.weeks;
+  if (weekBodyWeeks) {
+    for (const w of weekBodyWeeks) {
+      html.push(
+        `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#00e68a20'};color:${w.deload ? '#f59e0b' : '#00e68a'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
+      );
+      if (w.note)
+        html.push(
+          `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
+        );
+      for (const s of w.sessions) {
+        html.push(
+          `<table><thead><tr><th colspan="8">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
+        );
+        for (const b of s.blocks) {
+          if (!b.exerciseName) continue;
+          const sup = b.supersetWith ? '⊕' : '-';
+          const sets: Array<(typeof b.sets)[number] | null> = b.sets.length ? b.sets : [null];
+          sets.forEach((st, si) => {
+            const tempo = st?.tempo || b.tempoSpec || '-';
+            html.push(
+              `<tr><td>${si === 0 ? escapeHtml(b.exerciseName) : ''}</td><td>${si === 0 ? escapeHtml(GROUP_RU[b.muscle] ?? b.muscle) : ''}</td><td>${si + 1}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${st && typeof st.weight === 'number' ? escapeHtml(st.weight) + ' кг' : '-'}</td><td>${escapeHtml(tempo)}</td><td>${si === 0 ? escapeHtml(sup) : ''}</td></tr>`,
+            );
+          });
+        }
+        html.push('</tbody></table>');
+        if (s.note)
+          html.push(
+            `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
+          );
+      }
+    }
+  } else if (program.pl) {
+    // P4-4: PL в PDF — customWeeks (таблицы) или LMS-расписание
+    if (program.pl.sourceCycleId == null && program.pl.customWeeks) {
+      // Свой PL-цикл — таблицы как BB
+      for (const w of program.pl.customWeeks) {
+        html.push(
+          `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#a78bfa20'};color:${w.deload ? '#f59e0b' : '#a78bfa'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
+        );
+        for (const d of w.days) {
+          html.push(
+            `<table><thead><tr><th colspan="6">${escapeHtml(d.name)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th></tr></thead><tbody>`,
+          );
+          for (const ex of d.exercises) {
+            if (!ex.name) continue;
+            const groups = ex.sets.length ? ex.sets : [null];
+            groups.forEach((st, si) => {
+              html.push(
+                `<tr><td>${si === 0 ? escapeHtml(ex.name) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscle || ex.lift || '') : ''}</td><td>${st && typeof st.pct === 'number' ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td></tr>`,
+              );
+            });
+          }
+          html.push('</tbody></table>');
+        }
+      }
+    } else {
+      // LMS-цикл — расписание через plLmsScheduleDays
+      const plDays = plLmsScheduleDays(program);
+      html.push(`<h2>ПЛ-цикл: ${escapeHtml(program.pl.sourceCycleId)}</h2>`);
+      html.push(
+        `<div class="meta">ПМ: присед ${program.pl.workMax?.squat ?? '-'} · жим ${program.pl.workMax?.bench ?? '-'} · тяга ${program.pl.workMax?.dead ?? '-'} кг</div>`,
+      );
+      for (const pd of plDays) {
+        html.push(
+          `<table><thead><tr><th colspan="7">${escapeHtml(pd.label)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th><th>RIR</th><th>Вес</th></tr></thead><tbody>`,
+        );
+        for (const ex of pd.exercises as any[]) {
+          const groups = Array.isArray(ex.sets) && ex.sets.length ? ex.sets : [null];
+          groups.forEach((st: any, si: number) => {
+            html.push(
+              `<tr><td>${si === 0 ? escapeHtml(ex.name) : ''}</td><td>${si === 0 ? escapeHtml(ex.muscleGroup || '') : ''}</td><td>${typeof st?.pct === 'number' && st.pct > 0 ? fmtPct(st.pct) + '%' : '-'}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.sets ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${typeof st?.weight === 'number' && st.weight > 0 ? escapeHtml(st.weight) + ' кг' : '-'}</td></tr>`,
+            );
+          });
+        }
+        html.push('</tbody></table>');
+      }
+    }
+    if (program.pl.notes) html.push(`<p>${escapeHtml(program.pl.notes)}</p>`);
+  } else if (program.hybrid) {
+    html.push(`<h2>Hybrid: ПЛ + ББ</h2>`);
+    html.push(
+      `<div class="meta">ПЛ-цикл: ${escapeHtml(program.hybrid.plRef?.sourceCycleId || 'не выбран')} · ББ-недель: ${program.hybrid.bbWeeks?.length ?? 0}</div>`,
+    );
+    for (const w of program.hybrid.bbWeeks ?? []) {
+      html.push(
+        `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#3b82f620'};color:${w.deload ? '#f59e0b' : '#3b82f6'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
+      );
+      if (w.note)
+        html.push(
+          `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
+        );
+      for (const s of w.sessions ?? []) {
+        html.push(
+          `<table><thead><tr><th colspan="8">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сет</th><th>Повт</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
+        );
+        for (const b of s.blocks ?? []) {
+          if (!b.exerciseName) continue;
+          const sup = (b as any).supersetWith ? '⊕' : '-';
+          const sets: Array<(typeof b.sets)[number] | null> = b.sets?.length ? b.sets : [null];
+          sets.forEach((st, si) => {
+            const tempo = st?.tempo || (b as any).tempoSpec || '-';
+            html.push(
+              `<tr><td>${si === 0 ? escapeHtml(b.exerciseName) : ''}</td><td>${si === 0 ? escapeHtml(GROUP_RU[b.muscle] ?? b.muscle) : ''}</td><td>${si + 1}</td><td>${escapeHtml(st?.reps ?? '-')}</td><td>${escapeHtml(st?.rir ?? '-')}</td><td>${st && typeof st.weight === 'number' ? escapeHtml(st.weight) + ' кг' : '-'}</td><td>${escapeHtml(tempo)}</td><td>${si === 0 ? escapeHtml(sup) : ''}</td></tr>`,
+            );
+          });
+        }
+        html.push('</tbody></table>');
+        if (s.note)
+          html.push(
+            `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
+          );
+      }
+    }
+    if (program.hybrid.notes) html.push(`<p>${escapeHtml(program.hybrid.notes)}</p>`);
+  }
+  html.push('</body></html>');
+  return html.join('');
+}
+
 /** Попап карточки «🗓 Неделя — расписание»: перенос существующей сессии или назначение на свободный день. */
 type SchedulePick = { kind: 'move'; sessionIdx: number; day: number } | { kind: 'assign'; day: number };
 
@@ -277,6 +494,10 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   const dir = program.meta.direction;
   /** PL-программа, привязанная к LMS-циклу: недели задаёт цикл, а не пользователь. */
   const plCycleLocked = dir === 'pl' && !!program.pl?.sourceCycleId;
+  /** Дни у ПЛ задаются днями недель, у Hybrid = ПЛ + ББ: числовое поле
+   *  «Дней/нед» их тело не каскадирует, поэтому поле только показывает значение. */
+  const daysPerWeekLocked = dir === 'pl' || dir === 'hybrid';
+  const autoFillSupported = autoFillSupportsDirection(dir);
   // UNIFIED: pro и standard объединены — все фичи доступны всем, прогрессивное раскрытие через аккордеоны.
   // mode/onMode сохранены для совместимости, но не влияют на отображение.
   const isPro = true;
@@ -745,30 +966,15 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // с реальными упражнениями и весами, а не пустую заготовку.
   // Читает единый профиль тренированности (equipment, weakPoints, avoidAxialLoad,
   // workMax, onCourse, favoriteExercises, excludedExercises) + лаб. коррекцию.
-  const hasProgramContent = useCallback(() => {
-    if (
-      program.bb?.weeks?.some((w) =>
-        w.sessions.some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
-      )
-    )
-      return true;
-    if (
-      program.arm?.weeks?.some((w) =>
-        w.sessions.some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
-      )
-    )
-      return true;
-    if (program.pl?.customWeeks?.some((w) => w.days.some((d) => d.exercises.some((e) => e.name && e.name.trim()))))
-      return true;
-    if (
-      program.hybrid?.bbWeeks?.some((w) =>
-        w.sessions?.some((s) => (s.blocks ?? []).some((b) => b.exerciseName && b.exerciseName.trim())),
-      )
-    )
-      return true;
-    return false;
-  }, [program]);
+  const hasProgramContent = useCallback(() => programHasContent(program), [program]);
   const autoFillDraft = useCallback(async () => {
+    if (!autoFillSupported) {
+      showToast(
+        '⚠ Авто-сборка поддерживает ББ, ПЛ и Hybrid — для АРМ и единоборств заполните упражнения вручную',
+        'warning',
+      );
+      return;
+    }
     // Защита от случайной потери данных: если программа уже заполнена — спросить подтверждение
     if (hasProgramContent()) {
       const ok = await confirm({
@@ -808,7 +1014,17 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
     } finally {
       setIsAutoFilling(false);
     }
-  }, [program, tprofile, linked.profile, labAdjust.mrvMultiplier, update, showToast, hasProgramContent, confirm]);
+  }, [
+    program,
+    tprofile,
+    linked.profile,
+    labAdjust.mrvMultiplier,
+    update,
+    showToast,
+    hasProgramContent,
+    confirm,
+    autoFillSupported,
+  ]);
 
   // «🚚 К выполнению» — единый движок `program-runtime.ts`: неделя обязательна (включая
   // LMS-цикл), строковые повторы не выдумываются, суперсеты и длительность доходят до
@@ -819,6 +1035,11 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   // в прошлое (календарь рисует «пропущено», плеер открывает не тот день).
   const [execStartDate, setExecStartDate] = useState<string>(() => localIsoDate());
   const execWeeks = availableWeeks(program);
+  // Уменьшение «Недель» не должно оставлять публикуемую неделю за пределами
+  // тела: иначе «К вып.» предлагает неделю, которой в программе уже нет.
+  useEffect(() => {
+    setExecWeek((week) => clampExecWeek(week, execWeeks));
+  }, [execWeeks]);
   const sendToExecution = useCallback(() => {
     // Публикация кладёт в sidecar id программы: если она ещё не сохранена,
     // авто-переход не найдёт её и молча не сработает. Сохраняем до публикации.
@@ -892,151 +1113,46 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
   }, [program, showToast, execWeek, execStartDate, onSave]);
 
   /** 🖨 PDF-печать программы — print-friendly окно с таблицами */
-  const printProgram = useCallback(() => {
-    const w = window.open('', '_blank', 'width=800,height=900');
-    if (!w) {
-      showToast('⚠ Разрешите всплывающие окна');
-      return;
+  const [exportBusy, setExportBusy] = useState<string | null>(null);
+  const exportLock = useRef(false);
+  const beginExport = useCallback((key: string) => {
+    if (exportLock.current) return false;
+    exportLock.current = true;
+    setExportBusy(key);
+    return true;
+  }, []);
+  const endExport = useCallback(() => {
+    exportLock.current = false;
+    setExportBusy(null);
+  }, []);
+  const reportOutcome = useCallback(
+    (outcome: ApkShareOutcome, okMessage: string) => {
+      if (outcome === 'failed') showToast('⚠ Не удалось создать файл — повторите или проверьте разрешения', 'error');
+      else if (outcome === 'shared') showToast('📤 Отправлено');
+      else if (outcome === 'saved') showToast(okMessage);
+      else showToast('📋 Скопировано');
+    },
+    [showToast],
+  );
+  const exportBaseName = (program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '').trim() || 'program';
+  // ПЛ-ссылка на LMS-цикл: если шаблон не найден, недель для CSV/XLSX/HTML/ICS нет —
+  // кнопки не должны обещать файл (экспорт остался бы с одним заголовком).
+  const plCycleMissing = useMemo(
+    () => dir === 'pl' && !!program.pl?.sourceCycleId && !getReferencedCycle(program),
+    [dir, program],
+  );
+  const printProgram = useCallback(async () => {
+    if (!beginExport('print')) return;
+    try {
+      const html = buildPrintedProgramHtml(program);
+      const outcome = await printHtmlApk(html, exportBaseName + '.html', program.meta.title || 'Программа');
+      reportOutcome(outcome, '🖨 Печать открыта / файл сохранён');
+    } catch {
+      showToast('⚠ Не удалось открыть печать', 'error');
+    } finally {
+      endExport();
     }
-    const safeTitle = escapeHtml(program.meta.title);
-    const html: string[] = [];
-    html.push(
-      `<!DOCTYPE html><html lang="ru"><head><meta charset="UTF-8"><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"><title>${safeTitle}</title><style>`,
-    );
-    html.push('body{font-family:"Segoe UI",Arial,"Noto Sans",sans-serif;margin:20px;color:#1a1a1a;background:#fff}');
-    html.push('h1{font-size:20px;margin:0 0 6px}h2{font-size:14px;margin:16px 0 6px;color:#333}');
-    html.push('table{border-collapse:collapse;width:100%;margin:6px 0;font-size:12px}');
-    html.push('th,td{border:1px solid #ccc;padding:4px 8px;text-align:left}th{background:#f0f0f0}');
-    html.push('.meta{color:#666;font-size:11px;margin-bottom:12px}');
-    html.push(
-      '.phase{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700;margin-left:6px}',
-    );
-    html.push('</style></head><body>');
-    html.push(`<h1>${safeTitle}</h1>`);
-    html.push(
-      `<div class="meta">Цель: ${goalLabelOf(program.meta.goal)} · Уровень: ${LEVEL_OPTS.find((l) => l.id === program.meta.level)?.label ?? program.meta.level} · ${program.meta.daysPerWeek} дн/нед × ${program.meta.weeks} нед</div>`,
-    );
-    // F2.5: тренерские заметки в PDF
-    if (program.meta.notes) {
-      html.push(
-        `<div style="white-space:pre-wrap;background:#f5f5f5;padding:10px;border-left:3px solid #60a5fa;margin:10px 0;font-size:11px;color:#333;">📝 <b>Заметки тренера:</b><br>${escapeHtml(program.meta.notes)}</div>`,
-      );
-    }
-    const weekBodyWeeks = program.bb?.weeks ?? program.arm?.weeks;
-    if (weekBodyWeeks) {
-      for (const w of weekBodyWeeks) {
-        html.push(
-          `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#00e68a20'};color:${w.deload ? '#f59e0b' : '#00e68a'}">${w.phase}${w.deload ? ' · делод' : ''}</span></h2>`,
-        );
-        if (w.note)
-          html.push(
-            `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
-          );
-        for (const s of w.sessions) {
-          html.push(
-            `<table><thead><tr><th colspan="7">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сеты</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
-          );
-          for (const b of s.blocks) {
-            if (!b.exerciseName) continue;
-            const setsStr = b.sets.map((st) => `${st.reps}×`).join(', ');
-            const rir = b.sets[0]?.rir ?? '-';
-            const wt = b.sets[0]?.weight ?? 0;
-            const tempo = b.tempoSpec || b.sets[0]?.tempo || '-';
-            const sup = (b as any).supersetWith ? '⊕' : '-';
-            html.push(
-              `<tr><td>${escapeHtml(b.exerciseName)}</td><td>${escapeHtml(GROUP_RU[b.muscle] ?? b.muscle)}</td><td>${escapeHtml(setsStr)}</td><td>${escapeHtml(rir)}</td><td>${escapeHtml(wt)} кг</td><td>${escapeHtml(tempo)}</td><td>${escapeHtml(sup)}</td></tr>`,
-            );
-          }
-          html.push('</tbody></table>');
-          if (s.note)
-            html.push(
-              `<p style="margin:2px 0 8px;padding:6px 10px;background:#f0fdf4;border-left:3px solid #00e68a;font-size:11px;color:#166534;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
-            );
-        }
-      }
-    } else if (program.pl) {
-      // P4-4: PL в PDF — customWeeks (таблицы) или LMS-расписание
-      if (program.pl.sourceCycleId == null && program.pl.customWeeks) {
-        // Свой PL-цикл — таблицы как BB
-        for (const w of program.pl.customWeeks) {
-          html.push(
-            `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#a78bfa20'};color:${w.deload ? '#f59e0b' : '#a78bfa'}">${w.phase}${w.deload ? ' · делод' : ''}</span></h2>`,
-          );
-          for (const d of w.days) {
-            html.push(
-              `<table><thead><tr><th colspan="5">${escapeHtml(d.name)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>%1RM</th><th>Повт</th><th>Сетов</th></tr></thead><tbody>`,
-            );
-            for (const ex of d.exercises) {
-              if (!ex.name) continue;
-              html.push(
-                `<tr><td>${escapeHtml(ex.name)}</td><td>${escapeHtml(ex.muscle || ex.lift || '')}</td><td>${Math.round((ex.sets[0]?.pct ?? 0) * 100)}%</td><td>${escapeHtml(ex.sets[0]?.reps ?? '-')}</td><td>${ex.sets.length}</td></tr>`,
-              );
-            }
-            html.push('</tbody></table>');
-          }
-        }
-      } else {
-        // LMS-цикл — расписание через plLmsScheduleDays
-        const plDays = plLmsScheduleDays(program);
-        html.push(`<h2>ПЛ-цикл: ${escapeHtml(program.pl.sourceCycleId)}</h2>`);
-        html.push(
-          `<div class="meta">ПМ: присед ${program.pl.workMax?.squat ?? '-'} · жим ${program.pl.workMax?.bench ?? '-'} · тяга ${program.pl.workMax?.dead ?? '-'} кг</div>`,
-        );
-        for (const pd of plDays) {
-          html.push(
-            `<table><thead><tr><th colspan="4">${escapeHtml(pd.label)}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Повт</th><th>Вес</th></tr></thead><tbody>`,
-          );
-          for (const ex of pd.exercises as any[]) {
-            html.push(
-              `<tr><td>${escapeHtml(ex.name)}</td><td>${escapeHtml(ex.muscleGroup || '')}</td><td>${escapeHtml((ex.sets ?? []).map((s: any) => s.reps).join(', '))}</td><td>${escapeHtml((ex.sets ?? []).map((s: any) => s.weight ?? 0).join(', '))} кг</td></tr>`,
-            );
-          }
-          html.push('</tbody></table>');
-        }
-      }
-      if (program.pl.notes) html.push(`<p>${escapeHtml(program.pl.notes)}</p>`);
-    } else if (program.hybrid) {
-      html.push(`<h2>Hybrid: ПЛ + ББ</h2>`);
-      html.push(
-        `<div class="meta">ПЛ-цикл: ${escapeHtml(program.hybrid.plRef?.sourceCycleId || 'не выбран')} · ББ-недель: ${program.hybrid.bbWeeks?.length ?? 0}</div>`,
-      );
-      for (const w of program.hybrid.bbWeeks ?? []) {
-        html.push(
-          `<h2>Неделя ${w.week} <span class="phase" style="background:${w.deload ? '#f59e0b20' : '#3b82f620'};color:${w.deload ? '#f59e0b' : '#3b82f6'}">${escapeHtml(w.phase)}${w.deload ? ' · делод' : ''}</span></h2>`,
-        );
-        if (w.note)
-          html.push(
-            `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">🗓 Неделя: ${escapeHtml(w.note)}</p>`,
-          );
-        for (const s of w.sessions ?? []) {
-          html.push(
-            `<table><thead><tr><th colspan="7">${escapeHtml(s.name || 'День')} ${s.focus ? '· ' + escapeHtml(s.focus) : ''}</th></tr><tr><th>Упражнение</th><th>Группа</th><th>Сеты</th><th>RIR</th><th>Вес</th><th>Темп</th><th>Суперсет</th></tr></thead><tbody>`,
-          );
-          for (const b of s.blocks ?? []) {
-            if (!b.exerciseName) continue;
-            const sets = b.sets ?? [];
-            const tempoH = (b as any).tempoSpec || sets[0]?.tempo || '-';
-            const supH = (b as any).supersetWith ? '⊕' : '-';
-            html.push(
-              `<tr><td>${escapeHtml(b.exerciseName)}</td><td>${escapeHtml(GROUP_RU[b.muscle] ?? b.muscle)}</td><td>${escapeHtml(sets.map((st) => `${st.reps}×`).join(', '))}</td><td>${escapeHtml(sets[0]?.rir ?? '-')}</td><td>${escapeHtml(sets[0]?.weight ?? 0)} кг</td><td>${escapeHtml(tempoH)}</td><td>${escapeHtml(supH)}</td></tr>`,
-            );
-          }
-          html.push('</tbody></table>');
-          if (s.note)
-            html.push(
-              `<p style="margin:2px 0 8px;padding:6px 10px;background:#eff6ff;border-left:3px solid #3b82f6;font-size:11px;color:#1e40af;white-space:pre-wrap">💬 ${escapeHtml(s.note)}</p>`,
-            );
-        }
-      }
-      if (program.hybrid.notes) html.push(`<p>${escapeHtml(program.hybrid.notes)}</p>`);
-    }
-    html.push('</body></html>');
-    w.document.write(html.join(''));
-    w.document.close();
-    setTimeout(() => {
-      w.print();
-    }, 300);
-  }, [program, dir, showToast]);
+  }, [program, showToast, beginExport, endExport, reportOutcome, exportBaseName]);
 
   return (
     <div
@@ -1182,28 +1298,32 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
             padding: 3,
           }}
         >
-          <button
-            style={{
-              display: 'inline-flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: 5,
-              padding: '5px 10px',
-              borderRadius: 8,
-              cursor: 'pointer',
-              background: showTableView ? 'rgba(0,230,138,0.14)' : 'transparent',
-              border: showTableView ? '1px solid rgba(0,230,138,0.30)' : '1px solid transparent',
-              color: showTableView ? '#00e68a' : 'rgba(255,255,255,0.75)',
-              fontSize: 11,
-              fontWeight: 700,
-              minHeight: 32,
-            }}
-            onClick={() => setShowTableView((v) => !v)}
-            title={showTableView ? 'Переключить в редактор' : 'Показать таблицу плана'}
-          >
-            {showTableView ? '✏️ Редактор' : '📋 Таблица'}
-          </button>
-          <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.08)' }} />
+          {dir === 'bb' && (
+            <>
+              <button
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 5,
+                  padding: '5px 10px',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  background: showTableView ? 'rgba(0,230,138,0.14)' : 'transparent',
+                  border: showTableView ? '1px solid rgba(0,230,138,0.30)' : '1px solid transparent',
+                  color: showTableView ? '#00e68a' : 'rgba(255,255,255,0.75)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  minHeight: 44,
+                }}
+                onClick={() => setShowTableView((v) => !v)}
+                title={showTableView ? 'Переключить в редактор' : 'Показать таблицу плана'}
+              >
+                {showTableView ? '✏️ Редактор' : '📋 Таблица'}
+              </button>
+              <div style={{ width: 1, height: 18, background: 'rgba(255,255,255,0.08)' }} />
+            </>
+          )}
           <button
             className="editor-undo-btn"
             aria-label="Отменить последнее изменение"
@@ -1273,12 +1393,14 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               color: '#a78bfa',
               fontSize: 11,
               fontWeight: 700,
-              minHeight: 32,
+              minHeight: 44,
+              opacity: exportBusy !== null ? 0.55 : 1,
             }}
             onClick={printProgram}
-            title="Печать / PDF (окно)"
+            disabled={exportBusy !== null}
+            title="Печать / PDF (на APK — файл + Share)"
           >
-            🖨 PDF
+            {exportBusy === 'print' ? '⏳ PDF' : '🖨 PDF'}
           </button>
           <button
             style={{
@@ -1294,20 +1416,27 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               color: '#38bdf8',
               fontSize: 11,
               fontWeight: 700,
-              minHeight: 32,
+              minHeight: 44,
+              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
             }}
-            onClick={() => {
+            disabled={exportBusy !== null || plCycleMissing}
+            title={
+              plCycleMissing ? 'Цикл не найден — HTML-экспорт недоступен' : 'Скачать HTML файл для печати/отправки'
+            }
+            onClick={async () => {
+              if (!beginExport('html')) return;
               try {
                 const html = buildProgramPrintHtmlFile(program, program.meta.level);
-                downloadHtml((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.html', html);
-                showToast('🖨 HTML файл скачан');
+                const outcome = await downloadHtml(exportBaseName + '.html', html);
+                reportOutcome(outcome, '🖨 HTML сохранён');
               } catch {
                 showToast('⚠ Не удалось собрать HTML', 'error');
+              } finally {
+                endExport();
               }
             }}
-            title="Скачать HTML файл для печати/отправки"
           >
-            🖨 HTML
+            {exportBusy === 'html' ? '⏳ HTML' : '🖨 HTML'}
           </button>
           <button
             style={{
@@ -1323,20 +1452,29 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               color: '#f59e0b',
               fontSize: 11,
               fontWeight: 700,
-              minHeight: 32,
+              minHeight: 44,
+              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
             }}
-            onClick={() => {
+            disabled={exportBusy !== null || plCycleMissing}
+            title={
+              plCycleMissing
+                ? 'Цикл не найден — CSV-экспорт недель недоступен'
+                : 'Скачать CSV (Неделя,День,Упражнение,Сеты×Повт,RIR,кг,%1RM,tempo)'
+            }
+            onClick={async () => {
+              if (!beginExport('csv')) return;
               try {
                 const csv = buildProgramCsv(program);
-                downloadCsv((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.csv', csv);
-                showToast('📄 CSV скачан');
+                const outcome = await downloadCsv(exportBaseName + '.csv', csv);
+                reportOutcome(outcome, '📄 CSV сохранён');
               } catch {
                 showToast('⚠ Не удалось собрать CSV', 'error');
+              } finally {
+                endExport();
               }
             }}
-            title="Скачать CSV (Неделя,День,Упражнение,Сеты×Повт,RIR,кг,%1RM,tempo)"
           >
-            📄 CSV
+            {exportBusy === 'csv' ? '⏳ CSV' : '📄 CSV'}
           </button>
           <button
             style={{
@@ -1352,20 +1490,29 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               color: '#22c55e',
               fontSize: 11,
               fontWeight: 700,
-              minHeight: 32,
+              minHeight: 44,
+              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
             }}
-            onClick={() => {
+            disabled={exportBusy !== null || plCycleMissing}
+            title={
+              plCycleMissing
+                ? 'Цикл не найден — XLSX-экспорт недель недоступен'
+                : 'Скачать XLSX (лист Программа + Сводка)'
+            }
+            onClick={async () => {
+              if (!beginExport('xlsx')) return;
               try {
                 const xlsx = buildProgramXlsx(program, program.meta.level);
-                downloadXlsx((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.xlsx', xlsx);
-                showToast('📊 XLSX скачан');
+                const outcome = await downloadXlsx(exportBaseName + '.xlsx', xlsx);
+                reportOutcome(outcome, '📊 XLSX сохранён');
               } catch (e) {
                 showToast('⚠ Не удалось собрать XLSX: ' + (e as Error).message, 'error');
+              } finally {
+                endExport();
               }
             }}
-            title="Скачать XLSX (лист Программа + Сводка)"
           >
-            📊 XLSX
+            {exportBusy === 'xlsx' ? '⏳ XLSX' : '📊 XLSX'}
           </button>
           <button
             style={{
@@ -1381,20 +1528,25 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               color: '#a78bfa',
               fontSize: 11,
               fontWeight: 700,
-              minHeight: 32,
+              minHeight: 44,
+              opacity: exportBusy !== null ? 0.55 : 1,
             }}
-            onClick={() => {
+            disabled={exportBusy !== null}
+            onClick={async () => {
+              if (!beginExport('json')) return;
               try {
                 const json = buildProgramJsonForCoach(program, program.meta.level);
-                downloadJson((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '-coach.json', json);
-                showToast('📤 JSON тренеру скачан');
+                const outcome = await downloadJson(exportBaseName + '-coach.json', json);
+                reportOutcome(outcome, '📤 JSON тренеру сохранён');
               } catch {
                 showToast('⚠ Не удалось собрать JSON', 'error');
+              } finally {
+                endExport();
               }
             }}
             title="JSON для тренера (enriched + volume analysis)"
           >
-            📤 JSON
+            {exportBusy === 'json' ? '⏳ JSON' : '📤 JSON'}
           </button>
           <input
             type="number"
@@ -1408,7 +1560,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               width: 44,
               padding: '4px 4px',
               fontSize: 11,
-              minHeight: 30,
+              minHeight: 44,
               borderRadius: 6,
               border: '1px solid rgba(255,255,255,0.12)',
               background: 'rgba(0,0,0,0.25)',
@@ -1429,7 +1581,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               width: 50,
               padding: '4px 4px',
               fontSize: 11,
-              minHeight: 30,
+              minHeight: 44,
               borderRadius: 6,
               border: '1px solid rgba(255,255,255,0.12)',
               background: 'rgba(0,0,0,0.25)',
@@ -1451,20 +1603,25 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               color: '#00e68a',
               fontSize: 11,
               fontWeight: 700,
-              minHeight: 32,
+              minHeight: 44,
+              opacity: exportBusy !== null || plCycleMissing ? 0.55 : 1,
             }}
-            onClick={() => {
+            disabled={exportBusy !== null || plCycleMissing}
+            title={plCycleMissing ? 'Цикл не найден — календарь собрать не из чего' : 'Скачать календарь (.ics)'}
+            onClick={async () => {
+              if (!beginExport('ics')) return;
               try {
                 const ics = buildProgramIcs(program, undefined, { startHour: icsHour, durationMin: icsDur });
-                downloadIcs((program.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.ics', ics);
-                showToast('📅 ICS скачан');
+                const outcome = await downloadIcs(exportBaseName + '.ics', ics);
+                reportOutcome(outcome, '📅 ICS сохранён');
               } catch {
                 showToast('⚠ Не удалось собрать ICS', 'error');
+              } finally {
+                endExport();
               }
             }}
-            title="Скачать календарь (.ics)"
           >
-            📅 ICS
+            {exportBusy === 'ics' ? '⏳ ICS' : '📅 ICS'}
           </button>
           <button
             style={{
@@ -1479,29 +1636,47 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               border: '1px solid rgba(255,255,255,0.10)',
               color: 'rgba(255,255,255,0.60)',
               fontSize: 11,
-              minHeight: 32,
+              minHeight: 44,
+              opacity: exportBusy !== null ? 0.55 : 1,
             }}
+            disabled={exportBusy !== null}
+            title="Скопировать данные плана (JSON). Импорта по QR нет"
             onClick={async () => {
+              if (!beginExport('qr')) return;
               try {
                 const payload = buildProgramQrPayload(program);
-                await navigator.clipboard.writeText(payload);
+                const copied = await copyOrShareText(payload, 'Данные плана: ' + (program.meta.title || 'программа'));
+                if (copied === 'failed') {
+                  showToast('⚠ Не удалось скопировать данные плана', 'error');
+                  return;
+                }
+                if (isNativeApp()) {
+                  showToast('🔗 Данные плана отправлены · импорт по QR не поддерживается');
+                  return;
+                }
                 const dataUrl = await buildProgramQrDataUrl(program);
                 const w = window.open('', '_blank');
-                if (w) {
-                  w.document.write(
-                    `<html><head><meta charset="utf-8"><title>QR — ${program.meta.title}</title></head><body style="display:flex;flex-direction:column;align-items:center;gap:12px;padding:20px;font-family:sans-serif"><h3>${program.meta.title}</h3><img src="${dataUrl}" style="width:320px;height:320px;border:1px solid #e5e7eb;border-radius:12px"/><pre style="max-width:600px;word-break:break-all;background:#f9fafb;padding:10px;border-radius:8px;font-size:11px;white-space:pre-wrap">${payload}</pre><p style="font-size:11px;color:#6b7280">Payload скопирован в буфер — отсканируйте QR для импорта</p></body></html>`,
-                  );
-                  w.document.close();
+                if (!w) {
+                  showToast('🔗 Данные плана скопированы · импорта по QR нет');
+                  return;
                 }
-                showToast('🔗 QR payload скопирован + QR открыт');
+                w.document.write(buildQrWindowHtml(program.meta.title, payload, dataUrl));
+                w.document.close();
+                showToast('🔗 Данные плана скопированы · импорта по QR нет');
               } catch {
-                showToast('⚠ Не удалось скопировать QR', 'error');
+                showToast('⚠ Не удалось подготовить данные плана', 'error');
+              } finally {
+                endExport();
               }
             }}
-            title="QR payload + QR-картинка"
           >
-            🔗 QR
+            {exportBusy === 'qr' ? '⏳ Данные' : '🔗 Данные'}
           </button>
+          {plCycleMissing && (
+            <span style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>
+              ⚠ Цикл не найден — недели CSV/XLSX/HTML/ICS недоступны
+            </span>
+          )}
         </div>
         {(dir === 'bb' || dir === 'pl' || dir === 'arm' || dir === 'combat' || dir === 'hybrid') && (
           <span
@@ -1545,7 +1720,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 max={Math.max(1, execWeeks)}
                 onChange={(e) => {
                   const v = Number(e.target.value);
-                  if (Number.isFinite(v)) setExecWeek(Math.max(1, Math.min(Math.max(1, execWeeks), Math.round(v))));
+                  if (Number.isFinite(v)) setExecWeek(clampExecWeek(v, execWeeks));
                 }}
                 aria-label="Неделя для выполнения"
                 inputMode="numeric"
@@ -1637,7 +1812,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
           }}
         >
           <button
-            disabled={isAutoFilling}
+            disabled={isAutoFilling || !autoFillSupported}
             style={{
               display: 'flex',
               flexDirection: 'column',
@@ -1645,20 +1820,26 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
               gap: 2,
               padding: '10px 11px',
               borderRadius: 12,
-              cursor: isAutoFilling ? 'not-allowed' : 'pointer',
+              cursor: isAutoFilling || !autoFillSupported ? 'not-allowed' : 'pointer',
               background: 'rgba(0,230,138,0.08)',
               border: '1px solid rgba(0,230,138,0.22)',
               color: '#00e68a',
-              opacity: isAutoFilling ? 0.65 : 1,
+              opacity: isAutoFilling || !autoFillSupported ? 0.5 : 1,
               minHeight: 56,
               textAlign: 'left',
             }}
             onClick={autoFillDraft}
-            title="Авто-черновик из профиля — соберёт недели и упражнения под ваш уровень"
+            title={
+              autoFillSupported
+                ? 'Авто-черновик из профиля — соберёт недели и упражнения под ваш уровень'
+                : 'Авто-сборка поддерживает ББ, ПЛ и Hybrid — для АРМ и единоборств заполните упражнения вручную'
+            }
           >
             <span style={{ fontSize: 13 }}>⚡</span>
             <span style={{ fontSize: 11, fontWeight: 800 }}>Авто-черновик</span>
-            <span style={{ fontSize: 10, color: 'rgba(0,230,138,0.70)' }}>из профиля</span>
+            <span style={{ fontSize: 10, color: 'rgba(0,230,138,0.70)' }}>
+              {autoFillSupported ? 'из профиля' : 'вручную для АРМ'}
+            </span>
           </button>
           <button
             style={{
@@ -4099,22 +4280,40 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                 >
                   Дней / нед
                 </span>
-                {/* U3: meta.daysPerWeek каскад — при изменении добавляет/удаляет сессии в bb.weeks; при уменьшении с контентом — подтверждение */}
+                {/* U3: meta.daysPerWeek каскад — при изменении добавляет/удаляет сессии в bb/arm/combat.weeks;
+                    при уменьшении с контентом — подтверждение. ПЛ и Hybrid правят дни в неделях. */}
                 <input
                   aria-label="Дней тренировок в неделю"
                   type="number"
                   inputMode="numeric"
-                  style={IN}
+                  style={{ ...IN, ...(daysPerWeekLocked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }}
                   value={program.meta.daysPerWeek}
                   min={1}
                   max={7}
+                  disabled={daysPerWeekLocked}
+                  title={
+                    dir === 'pl'
+                      ? 'Дни ПЛ задаются в редакторе недель — добавьте или уберите день'
+                      : dir === 'hybrid'
+                        ? 'Дни Hybrid = ПЛ + ББ — правятся в панели Hybrid'
+                        : 'Число тренировочных дней в неделю'
+                  }
                   onChange={async (e) => {
                     const parsed = Number(e.target.value);
                     if (!Number.isFinite(parsed)) return;
                     const v = Math.max(1, Math.min(7, Math.round(parsed)));
-                    if (v < program.meta.daysPerWeek && program.bb) {
-                      const willDeleteContent = program.bb.weeks.some((w) =>
-                        w.sessions.slice(v).some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+                    // Тело ББ/АРМ/combat каскадируется: сессии добавляются/удаляются
+                    // во всех неделях. При уменьшении с упражнениями — подтверждение.
+                    const bodies = [program.bb?.weeks, program.arm?.weeks, program.combat?.weeks].filter(
+                      (weeks): weeks is UserWeek[] => Array.isArray(weeks),
+                    );
+                    if (v < program.meta.daysPerWeek && bodies.length > 0) {
+                      const willDeleteContent = bodies.some((weeks) =>
+                        weeks.some((w) =>
+                          w.sessions
+                            .slice(v)
+                            .some((s) => s.blocks.some((b) => b.exerciseName && b.exerciseName.trim())),
+                        ),
                       );
                       if (willDeleteContent) {
                         const ok = await confirm({
@@ -4130,32 +4329,42 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                       }
                     }
                     const newMeta = { ...program.meta, daysPerWeek: v };
-                    let newProgram = { ...program, meta: newMeta };
-                    // Каскад на bb.weeks: выровнять кол-во сессий
-                    if (program.bb) {
-                      const weeks = program.bb.weeks;
-                      const updated = weeks.map((w) => {
-                        const target = v;
-                        return { ...w, sessions: resizeTrainingSessions(w.sessions, target, w.deload) };
-                      });
-                      newProgram = { ...newProgram, bb: { ...program.bb, weeks: updated } };
-                    }
+                    let newProgram: UserProgram = { ...program, meta: newMeta };
+                    const resize = (weeks: UserWeek[]) =>
+                      weeks.map((w) => ({ ...w, sessions: resizeTrainingSessions(w.sessions, v, w.deload) }));
+                    if (program.bb)
+                      newProgram = { ...newProgram, bb: { ...program.bb, weeks: resize(program.bb.weeks) } };
+                    if (program.arm)
+                      newProgram = { ...newProgram, arm: { ...program.arm, weeks: resize(program.arm.weeks) } };
+                    if (program.combat)
+                      newProgram = {
+                        ...newProgram,
+                        combat: { ...program.combat, weeks: resize(program.combat.weeks) },
+                      };
                     onChangeWithUndo(newProgram);
                   }}
                 />
                 <span
                   style={{
                     fontSize: 9,
-                    color: program.meta.daysPerWeek < 2 || program.meta.daysPerWeek > 6 ? '#f59e0b' : DIM,
+                    color: daysPerWeekLocked
+                      ? DIM
+                      : program.meta.daysPerWeek < 2 || program.meta.daysPerWeek > 6
+                        ? '#f59e0b'
+                        : DIM,
                   }}
                 >
-                  {program.meta.daysPerWeek < 3
-                    ? '💡 3д — минимум для прогрессии'
-                    : program.meta.daysPerWeek > 5 &&
-                        program.meta.level !== 'advanced' &&
-                        program.meta.level !== 'enhanced'
-                      ? '⚠ 6д — только для продвинутых'
-                      : '✓ ' + program.meta.daysPerWeek + 'д — оптимально'}
+                  {daysPerWeekLocked
+                    ? dir === 'pl'
+                      ? 'дни задаются в редакторе недель (ПЛ)'
+                      : 'дни = ПЛ + ББ, правятся в панели Hybrid'
+                    : program.meta.daysPerWeek < 3
+                      ? '💡 3д — минимум для прогрессии'
+                      : program.meta.daysPerWeek > 5 &&
+                          program.meta.level !== 'advanced' &&
+                          program.meta.level !== 'enhanced'
+                        ? '⚠ 6д — только для продвинутых'
+                        : '✓ ' + program.meta.daysPerWeek + 'д — оптимально'}
                 </span>
               </label>
               <label
@@ -4190,7 +4399,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   style={{ ...IN, ...(plCycleLocked ? { opacity: 0.55, cursor: 'not-allowed' } : {}) }}
                   value={program.meta.weeks}
                   min={1}
-                  max={24}
+                  max={MAX_PROGRAM_WEEKS}
                   disabled={plCycleLocked}
                   title={
                     plCycleLocked
@@ -4200,7 +4409,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
                   onChange={async (e) => {
                     const parsed = Number(e.target.value);
                     if (!Number.isFinite(parsed)) return;
-                    const v = Math.max(1, Math.min(24, Math.round(parsed)));
+                    const v = Math.max(1, Math.min(MAX_PROGRAM_WEEKS, Math.round(parsed)));
                     if (v < program.meta.weeks) {
                       const contentWeeks = weeksWithContentBeyond(program, v);
                       if (contentWeeks > 0) {

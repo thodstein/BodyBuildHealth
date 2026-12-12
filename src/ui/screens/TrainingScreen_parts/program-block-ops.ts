@@ -10,7 +10,14 @@
  */
 import type { UserBlock, UserSession, UserWeek, UserSet } from '../../../engines/user-program/user-program.types';
 import { newId } from '../../../engines/user-program/user-program.types';
-import { cloneWeekProgression, firstFreeTrainingDay } from './program-editor-logic';
+import {
+  applyDeloadProtocol,
+  cloneBlocksWithNewIds,
+  cloneWeekProgression,
+  firstFreeTrainingDay,
+} from './program-editor-logic';
+
+export { cloneBlocksWithNewIds } from './program-editor-logic';
 
 /** Максимум тренировочных дней в неделе: при 8+ meta.daysPerWeek становится > 7,
  *  и `isUserProgramShape`/`validateProgram` не пропускают программу к сохранению. */
@@ -19,33 +26,6 @@ export const MAX_SESSIONS_PER_WEEK = 7;
 /** Глубокий клон подходов (объекты не разделяются с оригиналом). */
 function cloneSets(sets: UserSet[] | undefined): UserSet[] {
   return (sets ?? []).map((set) => ({ ...set }));
-}
-
-/** Копия блоков с новыми id. `supersetWith` переназначается на новый id партнёра,
- *  если партнёр есть в этом же массиве; иначе ссылка и `supersetKind` снимаются. */
-export function cloneBlocksWithNewIds(blocks: UserBlock[]): UserBlock[] {
-  const idMap = new Map<string, string>();
-  for (const block of blocks) idMap.set(block.id, newId('blk'));
-  return blocks.map((block) => {
-    const copy: UserBlock = {
-      ...block,
-      id: idMap.get(block.id)!,
-      sets: cloneSets(block.sets),
-      // Массивы/объекты метаданных тоже не разделяем с оригиналом: иначе правка
-      // копии (например, разминки) незаметно меняет исходный блок.
-      ...(block.warmupSets ? { warmupSets: block.warmupSets.map((warmup) => ({ ...warmup })) } : {}),
-      ...(block.repsRange ? { repsRange: [...block.repsRange] as [number, number] } : {}),
-      ...(block.armMetadata ? { armMetadata: { ...block.armMetadata } } : {}),
-    };
-    const partnerId = block.supersetWith ? idMap.get(block.supersetWith) : undefined;
-    if (partnerId) {
-      copy.supersetWith = partnerId;
-    } else {
-      delete copy.supersetWith;
-      delete copy.supersetKind;
-    }
-    return copy;
-  });
 }
 
 /** Глубокая копия сессии: новый id, новые id блоков, все поля сохранены.
@@ -84,9 +64,54 @@ export function copySessionToWeek(
     dayOfWeek: firstFreeTrainingDay(targetSessions),
     name: `${source.name} (копия)`,
   });
+  // Копия в делод-неделю обязана быть делодом: объём −30%, RIR +2, вес тот же.
+  // Если источник сам делод, протокол уже применён — второй раз не режем (single owner).
+  const sourceWeek = weeks[fromWeekIdx];
+  const sourceIsDeload = !!sourceWeek && (sourceWeek.deload || sourceWeek.phase === 'deload');
+  if ((target.deload || target.phase === 'deload') && !sourceIsDeload) {
+    copy.blocks = applyDeloadProtocol(copy.blocks);
+  }
   return weeks.map((week, index) =>
     index === toWeekIdx ? { ...week, sessions: [...(week.sessions ?? []), copy] } : week,
   );
+}
+
+/**
+ * Снять суперсет со всей группы, к которой принадлежат `ids`.
+ *
+ * Связь двусторонняя/цепная (giant A→B, B↔C), поэтому удаление или unlink одного
+ * блока обязан чистить и партнёров: иначе в дне остаётся `supersetWith` на
+ * несуществующий/отвязанный id (`SUPERSET_ORPHAN`). Обход — по неориентированным
+ * рёбрам, чтобы порвать всю связку, а не только выбранные блоки.
+ */
+export function detachSuperset(blocks: UserBlock[], ids: Iterable<string>): UserBlock[] {
+  const byId = new Map(blocks.map((block) => [block.id, block]));
+  const adjacent = new Map<string, Set<string>>();
+  const link = (a: string, b: string) => {
+    if (!adjacent.has(a)) adjacent.set(a, new Set());
+    if (!adjacent.has(b)) adjacent.set(b, new Set());
+    adjacent.get(a)!.add(b);
+    adjacent.get(b)!.add(a);
+  };
+  for (const block of blocks) {
+    if (block.supersetWith && byId.has(block.supersetWith)) link(block.id, block.supersetWith);
+  }
+  const group = new Set<string>();
+  const stack = [...ids].filter((id) => byId.has(id));
+  while (stack.length > 0) {
+    const id = stack.pop()!;
+    if (group.has(id)) continue;
+    group.add(id);
+    for (const partner of adjacent.get(id) ?? []) {
+      if (!group.has(partner)) stack.push(partner);
+    }
+  }
+  if (group.size === 0) return blocks;
+  return blocks.map((block) => {
+    if (!group.has(block.id) || (!block.supersetWith && !block.supersetKind)) return block;
+    const { supersetWith: _drop, supersetKind: _dropKind, ...rest } = block;
+    return rest;
+  });
 }
 
 /** Масштабирование веса с округлением до блина 2.5 кг. 0/undefined не трогаем. */

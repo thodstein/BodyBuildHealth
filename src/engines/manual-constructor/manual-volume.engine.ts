@@ -18,7 +18,18 @@ import {
 import type { UserProgram, UserWeek, UserSession, UserBlock } from '../user-program/user-program.types';
 
 /** Какие мышцы считаем per-head (не агрегатом). */
-const PER_HEAD_MUSCLES = new Set(['delt_front', 'delt_mid', 'delt_rear', 'chest_upper', 'chest_lower', 'back_width', 'back_thickness', 'quads', 'hamstrings', 'glutes']);
+const PER_HEAD_MUSCLES = new Set([
+  'delt_front',
+  'delt_mid',
+  'delt_rear',
+  'chest_upper',
+  'chest_lower',
+  'back_width',
+  'back_thickness',
+  'quads',
+  'hamstrings',
+  'glutes',
+]);
 
 function normMuscle(m: string): string {
   const v = (m || '').toLowerCase().trim();
@@ -33,7 +44,9 @@ function normMuscle(m: string): string {
   return normalizeBBMuscle(v);
 }
 
-function contributionForBlock(block: UserBlock): Array<{ muscle: string; effective: number; direct: number; coeff: number }> {
+function contributionForBlock(
+  block: UserBlock,
+): Array<{ muscle: string; effective: number; direct: number; coeff: number }> {
   const sets = block.sets?.length || 0;
   if (!sets) return [];
   const directRaw = normMuscle(block.muscle || 'other');
@@ -44,8 +57,15 @@ function contributionForBlock(block: UserBlock): Array<{ muscle: string; effecti
     { muscle: direct, effective: sets, direct: sets, coeff: 1 },
   ];
   // indirect через bb-volume (использует имя упражнения и тип)
-  const fakeEx: any = { name: block.exerciseName, type: block.type === 'compound' ? 'compound' : block.type === 'isolation' ? 'isolation' : 'accessory', muscle: direct, rir };
-  const isIsolation = /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|crunch|скручив/i.test((block.exerciseName || '').toLowerCase());
+  const fakeEx: any = {
+    name: block.exerciseName,
+    type: block.type === 'compound' ? 'compound' : block.type === 'isolation' ? 'isolation' : 'accessory',
+    muscle: direct,
+    rir,
+  };
+  const isIsolation = /разгибан|сгибан|curl|raise|fly|мах|развод|шраг|pushdown|crunch|скручив/i.test(
+    (block.exerciseName || '').toLowerCase(),
+  );
   if (isIsolation && block.type === 'isolation') {
     // изоляция не даёт indirect (как в bb-volume)
   } else {
@@ -95,7 +115,7 @@ export interface ManualVolumeAnalysis {
   weeklyBudget: number;
   sessionLimits: { weeklyWorkingSets: number; maxWorkingSets: number; maxExercises: number };
   /** issues для валидации */
-  issues: { level: 'error'|'warning'|'info'; code: string; message: string; muscle?: string; week?: number }[];
+  issues: { level: 'error' | 'warning' | 'info'; code: string; message: string; muscle?: string; week?: number }[];
   perExerciseCaps: Array<{ exercise: string; muscle: string; sets: number; cap: number; week: number }>;
 }
 
@@ -118,11 +138,16 @@ export function analyzeManualVolume(
     proteinPerKg?: number;
     labMrvMultiplier?: number;
     trainingYears?: number;
-    trainingVolumeMode?: 'standard'|'high';
+    trainingVolumeMode?: 'standard' | 'high';
     patternId?: string;
   },
 ): ManualVolumeAnalysis {
-  const weeksSrc: UserWeek[] = program.bb?.weeks ?? program.arm?.weeks ?? (program.hybrid?.bbWeeks as UserWeek[] | undefined) ?? [];
+  const weeksSrc: UserWeek[] =
+    program.bb?.weeks ??
+    program.arm?.weeks ??
+    program.combat?.weeks ??
+    (program.hybrid?.bbWeeks as UserWeek[] | undefined) ??
+    [];
   const weeklyBudget = computeBBWeeklyBudget({
     onCourse: opts?.onCourse,
     peds: opts?.peds,
@@ -133,19 +158,22 @@ export function analyzeManualVolume(
     proteinPerKg: opts?.proteinPerKg,
     labMrvMultiplier: opts?.labMrvMultiplier,
   });
-  const sessionLimits = sessionLimitsFor({
-    onCourse: opts?.onCourse,
-    peds: opts?.peds,
-    pedDoses: opts?.pedDoses,
-    courseIntensity: opts?.courseIntensity,
-    recoveryScore: opts?.recoveryScore ?? 80,
-    calorieSurplus: opts?.calorieSurplus,
-    proteinPerKg: opts?.proteinPerKg,
-    labMrvMultiplier: opts?.labMrvMultiplier,
-    level,
-    trainingYears: opts?.trainingYears,
-    trainingVolumeMode: opts?.trainingVolumeMode,
-  }, { id: opts?.patternId });
+  const sessionLimits = sessionLimitsFor(
+    {
+      onCourse: opts?.onCourse,
+      peds: opts?.peds,
+      pedDoses: opts?.pedDoses,
+      courseIntensity: opts?.courseIntensity,
+      recoveryScore: opts?.recoveryScore ?? 80,
+      calorieSurplus: opts?.calorieSurplus,
+      proteinPerKg: opts?.proteinPerKg,
+      labMrvMultiplier: opts?.labMrvMultiplier,
+      level,
+      trainingYears: opts?.trainingYears,
+      trainingVolumeMode: opts?.trainingVolumeMode,
+    },
+    { id: opts?.patternId },
+  );
 
   const weeks: ManualVolumeWeek[] = [];
   const peakEffective: Record<string, number> = {};
@@ -163,7 +191,7 @@ export function analyzeManualVolume(
       const s = w.sessions[si];
       let sessDirect = 0;
       let sessEffective = 0;
-      for (const b of (s.blocks ?? [])) {
+      for (const b of s.blocks ?? []) {
         const contribs = contributionForBlock(b);
         for (const c of contribs) {
           if (!totals[c.muscle]) totals[c.muscle] = { direct: 0, effective: 0 };
@@ -190,13 +218,29 @@ export function analyzeManualVolume(
           // не пушим issue здесь — соберём после цикла weeks
         }
       }
-      sessions.push({ sessionIdx: si, name: s.name, directSets: sessDirect, effectiveSets: sessEffective, exerciseCount: s.blocks.length });
+      sessions.push({
+        sessionIdx: si,
+        name: s.name,
+        directSets: sessDirect,
+        effectiveSets: sessEffective,
+        exerciseCount: s.blocks.length,
+      });
       // session cap check
       if (sessDirect > sessionLimits.maxWorkingSets) {
-        issues.push({ level: 'warning', code: 'SESSION_SETS_EXCEED', message: `Нед ${w.week} ${s.name}: ${sessDirect} сетов > лимита ${sessionLimits.maxWorkingSets}`, week: w.week });
+        issues.push({
+          level: 'warning',
+          code: 'SESSION_SETS_EXCEED',
+          message: `Нед ${w.week} ${s.name}: ${sessDirect} сетов > лимита ${sessionLimits.maxWorkingSets}`,
+          week: w.week,
+        });
       }
       if (s.blocks.length > sessionLimits.maxExercises) {
-        issues.push({ level: 'warning', code: 'SESSION_EX_EXCEED', message: `Нед ${w.week} ${s.name}: ${s.blocks.length} упр > лимита ${sessionLimits.maxExercises}`, week: w.week });
+        issues.push({
+          level: 'warning',
+          code: 'SESSION_EX_EXCEED',
+          message: `Нед ${w.week} ${s.name}: ${s.blocks.length} упр > лимита ${sessionLimits.maxExercises}`,
+          week: w.week,
+        });
       }
     }
     // weekly budget: сумма effective по muscles вне IGNORE
@@ -210,7 +254,12 @@ export function analyzeManualVolume(
     }
     // недельный бюджет — общий кап (warning)
     if (weekTotalEffective > weeklyBudget) {
-      issues.push({ level: 'warning', code: 'WEEKLY_BUDGET_EXCEED', message: `Нед ${w.week}: effective ${Math.round(weekTotalEffective)} > недельного бюджета ${weeklyBudget}`, week: w.week });
+      issues.push({
+        level: 'warning',
+        code: 'WEEKLY_BUDGET_EXCEED',
+        message: `Нед ${w.week}: effective ${Math.round(weekTotalEffective)} > недельного бюджета ${weeklyBudget}`,
+        week: w.week,
+      });
     }
     weeks.push({ week: w.week, phase: w.phase, deload: !!w.deload, sessions, totals });
   }
@@ -225,10 +274,26 @@ export function analyzeManualVolume(
 
   // per-exercise cap issues
   for (const c of perExerciseCaps) {
-    issues.push({ level: 'warning', code: 'EXERCISE_CAP_EXCEED', message: `${c.exercise} (${c.muscle}): ${c.sets} сетов > капа ${c.cap} (нед ${c.week})`, muscle: c.muscle, week: c.week });
+    issues.push({
+      level: 'warning',
+      code: 'EXERCISE_CAP_EXCEED',
+      message: `${c.exercise} (${c.muscle}): ${c.sets} сетов > капа ${c.cap} (нед ${c.week})`,
+      muscle: c.muscle,
+      week: c.week,
+    });
   }
 
-  return { weeks, peakEffective, peakDirect, avgEffective, avgDirect, weeklyBudget, sessionLimits, issues, perExerciseCaps };
+  return {
+    weeks,
+    peakEffective,
+    peakDirect,
+    avgEffective,
+    avgDirect,
+    weeklyBudget,
+    sessionLimits,
+    issues,
+    perExerciseCaps,
+  };
 }
 
 /** RIR drift: floor((phaseWeek-1)/2) — каждые 2 недели -1 RIR (как bb-builder). */

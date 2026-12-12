@@ -15,12 +15,16 @@
  *    Массив программ не режем по 4 МБ — бэкап без него бесполезен;
  *  • restore атомарен: сначала снимаем снапшот allowlisted-ключей и проверяем
  *    свободное место, и только потом пишем. Ошибка записи → откат к снапшоту;
- *  • программы проверяются `isUserProgramShape`: битый JSON не восстанавливаем,
+ *    сироты (чекпоинты/рантайм/история), которых нет в бэкапе, удаляются;
+ *  • программы проверяются `isUserProgramShape`: битые записи не блокируют
+ *    бэкап, в файл попадает только валидное подмножество (`droppedPrograms`),
  *    иначе «успех» перезапишет рабочие программы мусором;
+ *  • контрольные точки проверяются `isCheckpoint` + `isUserProgramShape` через
+ *    `json`: битые отбрасываются (`droppedCheckpoints`), а не отменяют restore;
  *  • ничего не пишем молча: collect возвращает `oversize[]`, restore —
- *    `restored/skipped/removed/error/rolledBack`.
+ *    `restored/skipped/removed/droppedCheckpoints/error/rolledBack`.
  */
-import { CHECKPOINTS_KEY, isCheckpoint } from './checkpoints';
+import { CHECKPOINTS_KEY, isCheckpoint, sanitizeCheckpoints, trimCheckpoints } from './checkpoints';
 import { UNDO_HISTORY_KEY, notifyEditorHistoryChanged } from './hooks/program-undo-history';
 import { PL_RUNTIME_KEY, notifyPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { PL_RUNTIME_SRC_KEY } from '../../../engines/user-program/plan-auto-advance';
@@ -73,6 +77,12 @@ export interface ManualBackup {
   createdAt: string;
   /** Ключ → JSON-строка значения. */
   keys: Record<string, string>;
+  /** Сколько записей `he_user_programs` не прошли `isUserProgramShape` и не вошли
+   *  в бэкап (битые программы не блокируют экспорт валидного подмножества). */
+  droppedPrograms: number;
+  /** Сколько контрольных точек отброшено при разборе/восстановлении: битый `json`
+   *  или превышение лимита 20 на программу / 1 МБ. */
+  droppedCheckpoints?: number;
   /** Ключи, которые есть в хранилище, но не вошли (больше лимита или не читаются) —
    *  UI обязан это показать, а не молча потерять данные. */
   oversize?: string[];
@@ -120,9 +130,12 @@ function listHistoryKeys(storage: ManualBackupReadStorage): string[] {
 }
 
 /**
- * Собрать бэкап из хранилища. `null` — программ нет вовсе (бэкапить нечего).
- * `getItem` для `he_user_programs` бросил → исключение (это не «нет программ»,
- * а отказ доступа: UI обязан сказать «не удалось прочитать», а не «нечего бэкапить»).
+ * Собрать бэкап из хранилища. `null` — валидных программ нет вовсе (бэкапить
+ * нечего). `getItem` для `he_user_programs` бросил → исключение (это не «нет
+ * программ», а отказ доступа: UI обязан сказать «не удалось прочитать», а не
+ * «нечего бэкапить»).
+ * Битые записи `he_user_programs` не блокируют бэкап: в файл попадает только
+ * валидное подмножество, их число — в `droppedPrograms`.
  * Программы идут первыми: если места/лимита не хватит, в `oversize` попадут
  * менее важные данные, а не сам массив программ.
  */
@@ -133,6 +146,7 @@ export function collectManualBackup(
   const keys: Record<string, string> = {};
   const oversize: string[] = [];
   let sawPrograms = false;
+  let droppedPrograms = 0;
   let total = 0;
 
   for (const key of [
@@ -144,19 +158,25 @@ export function collectManualBackup(
   ]) {
     if (!isManualBackupKeyAllowed(key)) continue;
     const read = readValue(storage, key);
-    if (key === USER_PROGRAMS_KEY) {
-      if (!read.ok) {
-        throw new Error('Не удалось прочитать программы из локального хранилища — доступ к данным заблокирован.');
-      }
-      if (typeof read.value !== 'string' || read.value.length === 0) return null;
-      sawPrograms = true;
+    if (key === USER_PROGRAMS_KEY && !read.ok) {
+      throw new Error('Не удалось прочитать программы из локального хранилища — доступ к данным заблокирован.');
     }
     if (!read.ok) {
       oversize.push(key);
       continue;
     }
-    const value = read.value;
-    if (typeof value !== 'string' || value.length === 0) continue;
+    let value = read.value;
+    if (typeof value !== 'string' || value.length === 0) {
+      if (key === USER_PROGRAMS_KEY) return null;
+      continue;
+    }
+    if (key === USER_PROGRAMS_KEY) {
+      const filtered = filterUserPrograms(value);
+      if (!filtered) return null;
+      value = filtered.value;
+      droppedPrograms = filtered.dropped;
+      sawPrograms = true;
+    }
     const bytes = manualBackupBytes(value);
     // Массив программ не режем по 4 МБ: если он физически лежит в localStorage,
     // бэкап без него бесполезен. Для него действует только общий бюджет.
@@ -179,9 +199,24 @@ export function collectManualBackup(
     version: MANUAL_BACKUP_VERSION,
     createdAt: now(),
     keys,
+    droppedPrograms,
   };
   if (oversize.length > 0) backup.oversize = oversize;
   return backup;
+}
+
+/** Оставить валидные программы; `null` — ни одной валидной записи. */
+function filterUserPrograms(raw: string): { value: string; dropped: number } | null {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return null;
+  }
+  if (!Array.isArray(parsed)) return null;
+  const valid = parsed.filter(isUserProgramShape);
+  if (valid.length === 0) return null;
+  return { value: JSON.stringify(valid), dropped: parsed.length - valid.length };
 }
 
 export interface ManualBackupParseResult {
@@ -211,29 +246,46 @@ function validatePrograms(raw: string): string | null {
   return null;
 }
 
-/** `he_planner_checkpoints`: массив, каждая запись — валидная точка (`isCheckpoint`). */
-function validateCheckpoints(raw: string): string | null {
+interface PreparedCheckpointValue {
+  value: string;
+  dropped: number;
+}
+
+/** Разобрать массив точек в безопасное подмножество: битый json и лишнее — в `dropped`. */
+function prepareCheckpointValue(parsed: readonly unknown[]): PreparedCheckpointValue {
+  const sanitized = sanitizeCheckpoints(parsed);
+  const trimmed = trimCheckpoints(sanitized.points);
+  return { value: JSON.stringify(trimmed.points), dropped: sanitized.dropped + trimmed.dropped };
+}
+
+/** `he_planner_checkpoints`: массив, каждая запись — валидная точка (`isCheckpoint`).
+ *  Точки с `json`, не разбирающимся в UserProgram, отбрасываются и считаются в `dropped`. */
+function validateCheckpoints(raw: string): { value: string; dropped: number; error: string | null } {
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    return 'Контрольные точки в бэкапе повреждены: he_planner_checkpoints — не JSON.';
+    return { value: '', dropped: 0, error: 'Контрольные точки в бэкапе повреждены: he_planner_checkpoints — не JSON.' };
   }
-  if (!Array.isArray(parsed)) return 'Контрольные точки в бэкапе повреждены: ожидался массив.';
+  if (!Array.isArray(parsed)) {
+    return { value: '', dropped: 0, error: 'Контрольные точки в бэкапе повреждены: ожидался массив.' };
+  }
   for (let i = 0; i < parsed.length; i += 1) {
     if (!isCheckpoint(parsed[i])) {
-      return `Контрольная точка №${i + 1} повреждена — восстановление отменено.`;
+      return { value: '', dropped: 0, error: `Контрольная точка №${i + 1} повреждена — восстановление отменено.` };
     }
   }
-  return null;
+  return { ...prepareCheckpointValue(parsed), error: null };
 }
 
-/** Разбор файла: формат, версия, allowlist, лимиты и валидность программ/точек. */
+/** Разбор файла: формат, версия, allowlist, лимиты и валидность программ/точек.
+ *  UTF-8 BOM (как у CSV-импорта) снимается до `JSON.parse`. */
 export function parseManualBackup(text: string): ManualBackupParseResult {
-  if (!text || !text.trim()) return { backup: null, error: 'Пустой файл — это не бэкап планировщика.' };
+  const clean = text.replace(/^\uFEFF/, '');
+  if (!clean || !clean.trim()) return { backup: null, error: 'Пустой файл — это не бэкап планировщика.' };
   let raw: unknown;
   try {
-    raw = JSON.parse(text);
+    raw = JSON.parse(clean);
   } catch {
     return { backup: null, error: 'Это не JSON — выберите файл бэкапа целиком.' };
   }
@@ -256,10 +308,18 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
 
   const keys: Record<string, string> = {};
   let total = 0;
+  let droppedCheckpoints = 0;
   for (const [key, value] of Object.entries(obj.keys as Record<string, unknown>)) {
     if (!isManualBackupKeyAllowed(key)) continue; // чужие ключи не принимаем
     if (typeof value !== 'string' || value.length === 0) continue;
-    const bytes = manualBackupBytes(value);
+    let prepared = value;
+    if (key === CHECKPOINTS_KEY) {
+      const checkpoints = validateCheckpoints(value);
+      if (checkpoints.error) return { backup: null, error: checkpoints.error };
+      prepared = checkpoints.value;
+      droppedCheckpoints += checkpoints.dropped;
+    }
+    const bytes = manualBackupBytes(prepared);
     const limit = key === USER_PROGRAMS_KEY ? MANUAL_BACKUP_TOTAL_MAX_BYTES : MANUAL_BACKUP_VALUE_MAX_BYTES;
     if (bytes > limit) {
       return {
@@ -274,7 +334,7 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
         error: `Бэкап больше ${manualBackupMb(MANUAL_BACKUP_TOTAL_MAX_BYTES)} МБ — локальное хранилище его не примет.`,
       };
     }
-    keys[key] = value;
+    keys[key] = prepared;
   }
 
   const programsRaw = keys[USER_PROGRAMS_KEY];
@@ -283,11 +343,6 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
   }
   const programsError = validatePrograms(programsRaw);
   if (programsError) return { backup: null, error: programsError };
-  const checkpointsRaw = keys[CHECKPOINTS_KEY];
-  if (checkpointsRaw !== undefined) {
-    const checkpointsError = validateCheckpoints(checkpointsRaw);
-    if (checkpointsError) return { backup: null, error: checkpointsError };
-  }
 
   return {
     backup: {
@@ -296,6 +351,8 @@ export function parseManualBackup(text: string): ManualBackupParseResult {
       version: MANUAL_BACKUP_VERSION,
       createdAt: typeof obj.createdAt === 'string' ? obj.createdAt : '',
       keys,
+      droppedPrograms: 0,
+      ...(droppedCheckpoints > 0 ? { droppedCheckpoints } : {}),
     },
     error: null,
   };
@@ -306,8 +363,10 @@ export interface ManualBackupRestoreResult {
   restored: string[];
   /** Ключи, которые не записаны (чужой формат/ошибка, при откате — все). */
   skipped: string[];
-  /** Сироты, удалённые после успешной записи (история/план недели). */
+  /** Сироты, удалённые после успешной записи (история/чекпоинты/план недели). */
   removed: string[];
+  /** Точки, выброшенные при восстановлении: битый json, >20 на программу или >1 МБ. */
+  droppedCheckpoints: number;
   error: string | null;
   /** Запись упала, и изменения откачены к снапшоту. */
   rolledBack: boolean;
@@ -364,7 +423,10 @@ function readStorageUsage(storage: ManualBackupWriteStorage, backupKeys: Readonl
       if (!isManualBackupKeyAllowed(key)) continue;
       const orphan =
         !backupKeys.has(key) &&
-        (key === PL_RUNTIME_KEY || key === PL_RUNTIME_SRC_KEY || key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX));
+        (key === CHECKPOINTS_KEY ||
+          key === PL_RUNTIME_KEY ||
+          key === PL_RUNTIME_SRC_KEY ||
+          key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX));
       if (backupKeys.has(key) || orphan) reclaimableBytes += bytes;
     }
     return { usedBytes, reclaimableBytes };
@@ -397,16 +459,16 @@ function rollbackWritten(
 }
 
 /**
- * Удалить сирот после успешного restore: undo-историю и sidecar/рантайм недели,
- * которых нет в бэкапе. Иначе «чистое» восстановление оставляет чужой план и
- * `syncPlanWeek` выкидывает sidecar как `replaced`.
+ * Удалить сирот после успешного restore: контрольные точки, undo-историю и
+ * sidecar/рантайм недели, которых нет в бэкапе. Иначе «чистое» восстановление
+ * оставляет чужие точки/план и `syncPlanWeek` выкидывает sidecar как `replaced`.
  */
 function removeOrphans(storage: ManualBackupWriteStorage, backupKeys: ReadonlySet<string>): string[] {
   const removed: string[] = [];
   try {
     const len = typeof storage.length === 'number' ? storage.length : 0;
     if (typeof storage.key !== 'function') {
-      for (const key of [PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY]) {
+      for (const key of [CHECKPOINTS_KEY, PL_RUNTIME_KEY, PL_RUNTIME_SRC_KEY]) {
         if (backupKeys.has(key)) continue;
         storage.removeItem(key);
         removed.push(key);
@@ -417,7 +479,12 @@ function removeOrphans(storage: ManualBackupWriteStorage, backupKeys: ReadonlySe
     for (let i = 0; i < len; i += 1) {
       const key = storage.key(i);
       if (typeof key !== 'string' || backupKeys.has(key) || !isManualBackupKeyAllowed(key)) continue;
-      if (key === PL_RUNTIME_KEY || key === PL_RUNTIME_SRC_KEY || key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX)) {
+      if (
+        key === CHECKPOINTS_KEY ||
+        key === PL_RUNTIME_KEY ||
+        key === PL_RUNTIME_SRC_KEY ||
+        key.startsWith(MANUAL_BACKUP_HISTORY_PREFIX)
+      ) {
         orphans.push(key);
       }
     }
@@ -431,9 +498,23 @@ function removeOrphans(storage: ManualBackupWriteStorage, backupKeys: ReadonlySe
   return removed;
 }
 
+/** Безопасно подготовить `he_planner_checkpoints` из бэкапа (битые записи отбрасываются). */
+function prepareRestoredCheckpoints(raw: string): PreparedCheckpointValue {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    return { value: '[]', dropped: 0 };
+  }
+  if (!Array.isArray(parsed)) return { value: '[]', dropped: 0 };
+  return prepareCheckpointValue(parsed);
+}
+
 /**
  * Записать значения бэкапа атомарно: снапшот → preflight по свободному месту →
  * запись; ошибка `setItem` откатывает уже записанное и возвращает `rolledBack`.
+ * Точки с битым `json` и точки сверх лимита 20/1 МБ отбрасываются и считаются
+ * в `droppedCheckpoints`.
  */
 export function restoreManualBackup(
   backup: ManualBackup,
@@ -443,6 +524,7 @@ export function restoreManualBackup(
   const entries: Array<[string, string]> = [];
   const ignored: string[] = [];
   let backupBytes = 0;
+  let droppedCheckpoints = backup.droppedCheckpoints ?? 0;
   let oversizeKey: { key: string; bytes: number } | null = null;
 
   for (const [key, value] of Object.entries(backup.keys)) {
@@ -450,14 +532,20 @@ export function restoreManualBackup(
       ignored.push(key);
       continue;
     }
-    const bytes = manualBackupBytes(value);
+    let prepared = value;
+    if (key === CHECKPOINTS_KEY) {
+      const checkpoints = prepareRestoredCheckpoints(value);
+      prepared = checkpoints.value;
+      droppedCheckpoints += checkpoints.dropped;
+    }
+    const bytes = manualBackupBytes(prepared);
     const limit = key === USER_PROGRAMS_KEY ? MANUAL_BACKUP_TOTAL_MAX_BYTES : MANUAL_BACKUP_VALUE_MAX_BYTES;
     if (bytes > limit) {
       oversizeKey = { key, bytes };
       break;
     }
     backupBytes += bytes;
-    entries.push([key, value]);
+    entries.push([key, prepared]);
   }
 
   if (oversizeKey) {
@@ -465,6 +553,7 @@ export function restoreManualBackup(
       restored: [],
       skipped: Object.keys(backup.keys),
       removed: [],
+      droppedCheckpoints,
       error: `Значение «${oversizeKey.key}» (${manualBackupMb(oversizeKey.bytes)} МБ) больше лимита — восстановление отменено.`,
       rolledBack: false,
     };
@@ -474,6 +563,7 @@ export function restoreManualBackup(
       restored: [],
       skipped: Object.keys(backup.keys),
       removed: [],
+      droppedCheckpoints,
       error: `Бэкап больше ${manualBackupMb(MANUAL_BACKUP_TOTAL_MAX_BYTES)} МБ — восстановление отменено.`,
       rolledBack: false,
     };
@@ -489,6 +579,7 @@ export function restoreManualBackup(
       restored: [],
       skipped: Object.keys(backup.keys),
       removed: [],
+      droppedCheckpoints,
       error: 'Не удалось прочитать текущее состояние хранилища — восстановление отменено, данные не тронуты.',
       rolledBack: false,
     };
@@ -505,6 +596,7 @@ export function restoreManualBackup(
         restored: [],
         skipped: Object.keys(backup.keys),
         removed: [],
+        droppedCheckpoints,
         error:
           `Не хватает места в локальном хранилище: бэкап ${manualBackupMb(backupBytes)} МБ, ` +
           `свободно ${manualBackupMb(freeBytes)} МБ. Освободите данные и повторите — текущие данные не тронуты.`,
@@ -535,6 +627,7 @@ export function restoreManualBackup(
       restored: persisted,
       skipped: Object.keys(backup.keys).filter((key) => !persisted.includes(key)),
       removed: [],
+      droppedCheckpoints,
       error: rolledBack
         ? `${error} Изменения откачены — текущие данные остались как были.`
         : `${error} Откатить изменения не удалось — проверьте программы перед продолжением.`,
@@ -553,7 +646,7 @@ export function restoreManualBackup(
     notifyPlRuntimeSaved();
   }
 
-  return { restored, skipped: ignored, removed, error: null, rolledBack: false };
+  return { restored, skipped: ignored, removed, droppedCheckpoints, error: null, rolledBack: false };
 }
 
 /** Человекочитаемое имя ключа для статусов в UI. */

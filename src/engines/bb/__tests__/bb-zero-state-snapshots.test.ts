@@ -117,8 +117,12 @@ describe('BB zero-state snapshots (baseline Этапа 10)', () => {
     // Re-baseline 15 (аудит Pass-3, 2026-12): верифицированные SFR/каталоговые ID (`bb-sfr-db.ts`)
     // и памп-отдых 75с сместили 2 сета между головками дельт (delt_front 0→2, delt_rear 5→3;
     // суммарный объём 0-sum, валидатор valid=true, errors=0, mrvOvf=0).
+    // Re-baseline 16 (2026-12, evidence caps): enhanced-сессия ограничена 40/14 вместо
+    // 60/18 (ACSM 2026, PMID 41843416; 60/18 — вне доказанного диапазона). Это
+    // перераспределило малые группы: delt_mid 2→5, delt_rear 3→4, forearms 2→6,
+    // biceps 6→7, traps 6→4, back 44→46; delt_front ушёл в 0. Сумма и валидатор целы.
     expect(directVolume(plan)).toEqual({
-      abs: 10, back: 44, biceps: 6, calves: 9, chest: 33, delt_front: 2, delt_mid: 2, delt_rear: 3, forearms: 2, glutes: 11, hamstrings: 27, quads: 16, shoulders: 0, traps: 6, triceps: 5,
+      abs: 10, back: 46, biceps: 7, calves: 9, chest: 33, delt_mid: 5, delt_rear: 4, forearms: 6, glutes: 11, hamstrings: 27, quads: 16, shoulders: 0, traps: 4, triceps: 5,
     });
   });
 
@@ -203,8 +207,10 @@ describe('BB zero-state snapshots (baseline Этапа 10)', () => {
     // угловой класс `cable_crunch` и памп-отдых 75с сдвинули внутрибюджетное распределение
     // (abs 12→13, calves 13→15, chest 24→22, forearms 12→11, hamstrings 17→18, quads 23→22;
     // 0-sum, valid=true, errors=0, mrvOvf=0).
+    // Re-baseline 7 (2026-12, evidence caps): 40/14 вместо 60/18 (ACSM 2026,
+    // PMID 41843416) — zero-sum: forearms 11→12, hamstrings 18→16.
     expect(directVolume(plan)).toEqual({
-      abs: 13, back: 18, biceps: 14, calves: 15, chest: 22, delt_front: 2, delt_mid: 2, delt_rear: 10, forearms: 11, glutes: 8, hamstrings: 18, quads: 22, shoulders: 0, traps: 12, triceps: 13,
+      abs: 13, back: 18, biceps: 14, calves: 15, chest: 22, delt_front: 2, delt_mid: 2, delt_rear: 10, forearms: 12, glutes: 8, hamstrings: 16, quads: 22, shoulders: 0, traps: 12, triceps: 13,
     });
   });
 

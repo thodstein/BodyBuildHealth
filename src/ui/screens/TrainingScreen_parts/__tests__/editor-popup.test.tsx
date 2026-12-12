@@ -232,3 +232,77 @@ describe('EditorPopupNumber', () => {
     expect(document.activeElement).toBe(trigger);
   });
 });
+
+describe('фон, Android back и scroll lock', () => {
+  let app: HTMLDivElement;
+
+  const historyMarker = () => (window.history.state as Record<string, unknown> | null)?.['__editorPopup'] === true;
+
+  beforeEach(() => {
+    window.history.replaceState(null, '');
+    document.body.style.overflow = '';
+    app = document.createElement('div');
+    app.id = 'app';
+    document.body.appendChild(app);
+  });
+
+  afterEach(() => {
+    cleanup();
+    app.remove();
+    document.body.style.overflow = '';
+    window.history.replaceState(null, '');
+  });
+
+  it('пока попап открыт, #app inert + aria-hidden, после закрытия — снято', () => {
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} />, { container: app });
+    const trigger = screen.getByRole('button', { name: '✂️ Сушка' });
+    fireEvent.click(trigger);
+
+    expect(app.hasAttribute('inert')).toBe(true);
+    expect(app.getAttribute('aria-hidden')).toBe('true');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(app.hasAttribute('inert')).toBe(false);
+    expect(app.getAttribute('aria-hidden')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+  });
+
+  it('popstate (Android back) закрывает попап и возвращает фокус на триггер', () => {
+    render(<EditorPopupNumber value={3} min={1} max={4} onChange={() => {}} />, { container: app });
+    const trigger = screen.getByRole('button', { name: '3' });
+    fireEvent.click(trigger);
+
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(historyMarker()).toBe(true);
+    expect(app.hasAttribute('inert')).toBe(true);
+
+    fireEvent.popState(window);
+
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.activeElement).toBe(trigger);
+    expect(app.hasAttribute('inert')).toBe(false);
+  });
+
+  it('блокирует скролл body и восстанавливает прежнее значение', () => {
+    document.body.style.overflow = 'auto';
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} />, { container: app });
+    const trigger = screen.getByRole('button', { name: '✂️ Сушка' });
+
+    fireEvent.click(trigger);
+    expect(document.body.style.overflow).toBe('hidden');
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.body.style.overflow).toBe('auto');
+  });
+
+  it('не перезаписывает чужой scroll lock (body уже hidden)', () => {
+    document.body.style.overflow = 'hidden';
+    render(<EditorPopupSelect value="cut" options={OPTIONS} onChange={() => {}} />, { container: app });
+    fireEvent.click(screen.getByRole('button', { name: '✂️ Сушка' }));
+
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(document.body.style.overflow).toBe('hidden');
+  });
+});

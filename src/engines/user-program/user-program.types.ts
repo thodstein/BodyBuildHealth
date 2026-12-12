@@ -36,7 +36,8 @@ export type LoadStrategy = 'double_progression' | 'linear' | 'wave' | 'rpe_based
 export type DeloadProtocol = 'pump' | 'neural' | 'full_rest' | 'mini';
 
 /** Интенсив-техника (зеркалирует IntensityTechnique из bb-autocoach). */
-export type IntensityTechnique = 'rest_pause' | 'drop_set' | 'myo_reps' | 'pause_rep' | 'mechanical_drop' | 'negative' | 'twenty_ones' | 'none';
+export type IntensityTechnique =
+  'rest_pause' | 'drop_set' | 'myo_reps' | 'pause_rep' | 'mechanical_drop' | 'negative' | 'twenty_ones' | 'none';
 
 /** Роль блока в сессии. compound/accessory/isolation/finisher — ББ; power_* — ПЛ-вкладка в гибриде. */
 export type BlockType = 'compound' | 'accessory' | 'isolation' | 'finisher' | 'power_main' | 'power_accessory';
@@ -45,16 +46,52 @@ export type MuscleRole = 'primary' | 'accessory';
 
 /** Канонические мышцы ББ (совместимо с TAG_MUSCLES + гранулярные). Свободная строка сохранена для legacy, но новый код должен использовать BBMuscle. */
 export type BBMuscle =
-  | 'chest' | 'chest_upper' | 'chest_lower'
-  | 'back' | 'back_width' | 'back_thickness'
-  | 'quads' | 'hamstrings' | 'glutes' | 'calves'
-  | 'shoulders' | 'delt_front' | 'delt_mid' | 'delt_rear'
-  | 'biceps' | 'triceps' | 'forearms' | 'traps' | 'abs' | 'lower_back' | 'core' | 'other';
+  | 'chest'
+  | 'chest_upper'
+  | 'chest_lower'
+  | 'back'
+  | 'back_width'
+  | 'back_thickness'
+  | 'quads'
+  | 'hamstrings'
+  | 'glutes'
+  | 'calves'
+  | 'shoulders'
+  | 'delt_front'
+  | 'delt_mid'
+  | 'delt_rear'
+  | 'biceps'
+  | 'triceps'
+  | 'forearms'
+  | 'traps'
+  | 'abs'
+  | 'lower_back'
+  | 'core'
+  | 'other';
 
 export const BB_MUSCLES: readonly BBMuscle[] = [
-  'chest','chest_upper','chest_lower','back','back_width','back_thickness',
-  'quads','hamstrings','glutes','calves','shoulders','delt_front','delt_mid','delt_rear',
-  'biceps','triceps','forearms','traps','abs','lower_back','core','other',
+  'chest',
+  'chest_upper',
+  'chest_lower',
+  'back',
+  'back_width',
+  'back_thickness',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'shoulders',
+  'delt_front',
+  'delt_mid',
+  'delt_rear',
+  'biceps',
+  'triceps',
+  'forearms',
+  'traps',
+  'abs',
+  'lower_back',
+  'core',
+  'other',
 ] as const;
 
 export function isBBMuscle(v: string): v is BBMuscle {
@@ -70,25 +107,25 @@ export type CycleLength = 5 | 6 | 7 | 8 | 9;
 /* ───────────────────────── Подход / Блок / Сессия ───────────────────────── */
 
 export interface UserSet {
-  reps: number | string;   // число или 'AMRAP'
-  rir: number;            // repetitions in reserve (0-5)
-  weight?: number;        // кг (рабочий вес); для ПЛ может быть не задан → считается из %1RM
-  pctOf1RM?: number;      // ПЛ-стиль: доля от предельного максимума (0.68 = 68%)
+  reps: number | string; // число или 'AMRAP'
+  rir: number; // repetitions in reserve (0-5)
+  weight?: number; // кг (рабочий вес); для ПЛ может быть не задан → считается из %1RM
+  pctOf1RM?: number; // ПЛ-стиль: доля от предельного максимума (0.68 = 68%)
   weightMode?: WeightMode; // как задан вес: кг / % / RPE / velocity
-  velocityMs?: number;    // VBT скорость штанги м/с (опционально, для авто-веса)
+  velocityMs?: number; // VBT скорость штанги м/с (опционально, для авто-веса)
   technique?: IntensityTechnique;
   /** Мульти-выбор техник - можно комбинировать несколько */
   techniques?: IntensityTechnique[];
-  tempo?: string;         // нотация темпа "3-1-1-0"
+  tempo?: string; // нотация темпа "3-1-1-0"
   restSec?: number;
   holdSeconds?: number;
   note?: string;
   // Динамические поля для техник
-  dropWeight?: number;    // вес дропа (кг) для drop_set
-  dropReps?: number;      // повторения дропа для drop_set
-  miniReps?: number;      // мини-повторения для myo_reps
-  miniRestSec?: number;   // мини-отдых (сек) для myo_reps
-  pauseSec?: number;      // пауза (сек) для pause_rep
+  dropWeight?: number; // вес дропа (кг) для drop_set
+  dropReps?: number; // повторения дропа для drop_set
+  miniReps?: number; // мини-повторения для myo_reps
+  miniRestSec?: number; // мини-отдых (сек) для myo_reps
+  pauseSec?: number; // пауза (сек) для pause_rep
   /** First-class set types (Colossus): amrap / emom / cluster / dropset-steps — хранятся как technique + note, но флаг для экспорта/логгера. */
   setKind?: 'normal' | 'amrap' | 'emom' | 'cluster' | 'dropset' | 'myo';
 }
@@ -97,7 +134,7 @@ export interface UserBlock {
   id: string;
   type: BlockType;
   exerciseName: string;
-  muscle: string;          // первичная мышечная группа (BBMuscle, legacy — свободная строка)
+  muscle: string; // первичная мышечная группа (BBMuscle, legacy — свободная строка)
   role: MuscleRole;
   sets: UserSet[];
   /** id блока-партнёра для суперсета/антагониста/pre-exhaust (скобка объединения). */
@@ -126,14 +163,14 @@ export interface UserBlock {
 
 export interface UserSession {
   id: string;
-  name: string;           // "День 1: Грудь / Трицепс"
+  name: string; // "День 1: Грудь / Трицепс"
   /** 0-6 — день недели (необязательная привязка к календарю). Для cycleLength 5-9 раскладывается по календарю независимо от недели. */
   dayOfWeek?: number;
   /** Переопределение фазы на уровне сессии (DUP внутри недели: тяж/лёг/памп). Если задано — переопределяет UserWeek.phase для этой сессии. */
   phaseOverride?: Phase;
   /** Характер сессии для DUP: 'тяж' | 'памп' | 'лёг' | null (вычисляется из phaseOverride/RIR). */
   character?: 'тяж' | 'памп' | 'лёг' | null;
-  focus: string;          // "Upper" / "Push" / список мышц
+  focus: string; // "Upper" / "Push" / список мышц
   blocks: UserBlock[];
   warmup?: string;
   cooldown?: string;
@@ -144,9 +181,12 @@ export interface UserSession {
 }
 
 export interface UserWeek {
-  week: number;           // 1-based
+  week: number; // 1-based
   phase: Phase;
   deload: boolean;
+  /** Протокол делода уже применён к этой неделе (объём −30 %, RIR +2).
+   *  Не даёт повторно урезать подходы при «выкл → вкл»; выключение флага объём не возвращает. */
+  deloadApplied?: boolean;
   /** Сессии недели. Пустой массив → рендерится из microcycleTemplate (скелет сплита). */
   sessions: UserSession[];
   /** Заметка к неделе (для тренера, отображается в редакторе/экспорте/PDF). */
@@ -158,10 +198,10 @@ export interface UserWeek {
 
 export interface VolumeBudgetEntry {
   muscle: string;
-  mev: number;            // минимальный эффективный объём, сетов/нед
-  mav: number;            // максимальный адаптивный объём
-  mrv: number;            // максимальный восстанавливаемый объём
-  target: number;         // целевой объём (что планирует пользователь)
+  mev: number; // минимальный эффективный объём, сетов/нед
+  mav: number; // максимальный адаптивный объём
+  mrv: number; // максимальный восстанавливаемый объём
+  target: number; // целевой объём (что планирует пользователь)
 }
 
 export type VolumeBudget = Record<string, VolumeBudgetEntry>;
@@ -187,8 +227,8 @@ export interface ProgramProgression {
 /** Скелет сплита: какие мышцы в какой день микроцикла, с ролью. */
 export interface MicrocycleTemplate {
   daySlots: {
-    day: number;          // 1-based
-    label: string;        // "Upper" / "Push" / "День 1"
+    day: number; // 1-based
+    label: string; // "Upper" / "Push" / "День 1"
     muscles: { muscle: string; role: MuscleRole }[];
   }[];
 }
@@ -268,6 +308,8 @@ export interface PLWeek {
   week: number;
   phase: 'accumulation' | 'intensification' | 'deload' | 'peaking';
   deload: boolean;
+  /** Протокол делода уже применён (см. UserWeek.deloadApplied). */
+  deloadApplied?: boolean;
   days: PLDay[];
 }
 
@@ -347,7 +389,9 @@ export interface UserProgram {
 export function newId(prefix: string): string {
   const now = Date.now();
   newId._counter = (newId._counter ?? 0) + 1;
-  return prefix + '_' + now.toString(36) + '_' + newId._counter.toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+  return (
+    prefix + '_' + now.toString(36) + '_' + newId._counter.toString(36) + '_' + Math.random().toString(36).slice(2, 6)
+  );
 }
 newId._counter = 0 as number;
 

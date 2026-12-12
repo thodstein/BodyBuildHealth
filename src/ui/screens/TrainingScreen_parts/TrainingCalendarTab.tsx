@@ -18,7 +18,7 @@ import type { WorkoutLog } from '../../../core/types';
 import { localIsoDate } from './diary-shared';
 import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { mondayIndex, planDatesForIndexes, planDayHasContent } from '../../../engines/training-day.engine';
-import { shiftIsoDate } from '../../../core/local-date';
+import { shiftIsoDate, isIsoDate } from '../../../core/local-date';
 import { getProfile } from '../../../core/profile-manager';
 import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { saveCsvApk, saveTextFileApk } from '../../../core/apk-share';
@@ -73,10 +73,13 @@ const STATUS_LABELS: Record<string, string> = {
 
 const MANUAL_FLAG_KEY = 'he_cal_manual';
 
-/** Ручные отметки дат из localStorage (Set ISO-дат). */
+/** Ручные отметки дат из localStorage (Set ISO-дат).
+ *  Битого JSON/не-массива/мусорных элементов не боимся: только валидные ISO. */
 export function readManualFlags(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(MANUAL_FLAG_KEY) || '[]'));
+    const parsed = JSON.parse(localStorage.getItem(MANUAL_FLAG_KEY) || '[]');
+    if (!Array.isArray(parsed)) return new Set<string>();
+    return new Set(parsed.filter((value): value is string => typeof value === 'string' && isIsoDate(value)));
   } catch {
     return new Set<string>();
   }
@@ -92,14 +95,16 @@ export function manualVirtualLog(date: string): WorkoutLog {
     overallRPE: 7,
     recoveryBefore: 5,
     split: 'manual',
+    // Маркер для actualMap: день закрыт вручную, объём не выдумываем.
+    manual: true,
   } as WorkoutLog;
 }
 
-/** ISO-дата (YYYY-MM-DD) или null: произвольную строку датой не считаем. */
+/** ISO-дата (YYYY-MM-DD) или null: произвольную строку/невозможную дату датой не считаем. */
 function isoDateOrNull(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const iso = value.slice(0, 10);
-  return /^\d{4}-\d{2}-\d{2}$/.test(iso) ? iso : null;
+  return isIsoDate(iso) ? iso : null;
 }
 
 /**
@@ -462,18 +467,26 @@ export const TrainingCalendarTab: React.FC = () => {
       const next = new Set(prev);
       if (next.has(date)) next.delete(date);
       else next.add(date);
-      localStorage.setItem(MANUAL_FLAG_KEY, JSON.stringify([...next]));
+      try {
+        localStorage.setItem(MANUAL_FLAG_KEY, JSON.stringify([...next]));
+      } catch {
+        // Квота/private mode: отметка остаётся в памяти на сессию, но не роняет экран.
+      }
       return next;
     });
   }, []);
 
-  // После ручного флага обновляем historyWorkouts — добавляем виртуальный лог
+  // После смены ручного флага синхронизируем historyWorkouts: добавляем
+  // виртуальный лог с маркером `manual` и убираем его при снятии отметки, иначе
+  // «✓ Отм.» нельзя было отменить — день оставался выполненным.
   useEffect(() => {
-    if (flaggedDates.size === 0) return;
     // Функциональный апдейт без чтения замыкания: дублей нет при любом порядке эффектов.
     setHistoryWorkouts((prev) => {
-      const extra = [...flaggedDates].filter((d) => !prev.some((w) => w.date === d)).map((d) => manualVirtualLog(d));
-      return extra.length > 0 ? [...prev, ...extra] : prev;
+      const withoutRemoved = prev.filter((w) => !String(w.id || '').startsWith('cal_man_') || flaggedDates.has(w.date));
+      const extra = [...flaggedDates]
+        .filter((d) => !withoutRemoved.some((w) => w.date === d))
+        .map((d) => manualVirtualLog(d));
+      return extra.length > 0 || withoutRemoved.length !== prev.length ? [...withoutRemoved, ...extra] : prev;
     });
   }, [flaggedDates]);
 
@@ -917,7 +930,9 @@ export const TrainingCalendarTab: React.FC = () => {
                               color: STATUS_COLORS[day.status] || DIM,
                             }}
                           >
-                            {STATUS_LABELS[day.status] || ''}
+                            {day.isToday && day.status === 'planned'
+                              ? 'Сегодня · план'
+                              : STATUS_LABELS[day.status] || ''}
                           </span>
                         </div>
                       </div>
@@ -944,11 +959,18 @@ export const TrainingCalendarTab: React.FC = () => {
                             <span style={{ color: DIM }}>Соблюдение:</span>{' '}
                             <span
                               style={{
-                                color: day.compliance >= 80 ? ACCENT : day.compliance >= 30 ? '#f59e0b' : '#ef4444',
+                                color:
+                                  day.status === 'planned'
+                                    ? '#3b82f6'
+                                    : day.compliance >= 80
+                                      ? ACCENT
+                                      : day.compliance >= 30
+                                        ? '#f59e0b'
+                                        : '#ef4444',
                                 fontWeight: 700,
                               }}
                             >
-                              {day.compliance}%
+                              {day.status === 'planned' ? '—' : `${day.compliance}%`}
                             </span>
                           </div>
                         </div>
@@ -975,7 +997,7 @@ export const TrainingCalendarTab: React.FC = () => {
                         </div>
                       )}
 
-                      {day.isTrainingDay && day.plannedVolume > 0 && (
+                      {day.isTrainingDay && day.plannedVolume > 0 && day.status !== 'planned' && (
                         <div style={{ marginTop: 6 }}>
                           <div
                             style={{
@@ -1005,8 +1027,9 @@ export const TrainingCalendarTab: React.FC = () => {
                         </div>
                       )}
 
-                      {flaggedDates.has(day.date) && !day.actualCompleted && (
+                      {flaggedDates.has(day.date) && (
                         <div
+                          data-manual="true"
                           style={{
                             fontSize: 10,
                             color: '#f59e0b',
@@ -1039,6 +1062,7 @@ export const TrainingCalendarTab: React.FC = () => {
             weekSummaries.map((w) => ({
               weekNumber: w.weekNumber,
               plannedSessions: w.plannedSessions,
+              dueSessions: w.dueSessions,
               completedSessions: w.completedSessions,
               plannedVolume: w.plannedVolume,
               actualVolume: w.actualVolume,

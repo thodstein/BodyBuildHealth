@@ -8,11 +8,12 @@
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
+import { isUserProgramShape } from '../../../engines/user-program/program-store';
 import { historyKeyFor } from './hooks/useProgramUndo';
-import { EDITOR_HISTORY_EVENT, loadHistory } from './hooks/program-undo-history';
+import { EDITOR_HISTORY_EVENT, MAX_HISTORY, loadHistory } from './hooks/program-undo-history';
 import {
   MAX_CHECKPOINT_TITLE,
-  loadCheckpoints,
+  loadCheckpointsWithMeta,
   parseCheckpoint,
   removeCheckpoint,
   saveCheckpoint,
@@ -32,8 +33,18 @@ export interface ProgramHistoryItem {
   json: string;
 }
 
-/** Последние снапшоты программы (свежие первыми), максимум `limit`. */
-export function readProgramHistory(program: UserProgram, limit = 20): ProgramHistoryItem[] {
+/** Разобрать снапшот истории: null — битый JSON или не UserProgram. */
+export function parseHistorySnapshot(json: string): UserProgram | null {
+  try {
+    const parsed: unknown = JSON.parse(json);
+    return isUserProgramShape(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Последние снапшоты программы (свежие первыми), максимум `limit` (по умолчанию MAX_HISTORY). */
+export function readProgramHistory(program: UserProgram, limit = MAX_HISTORY): ProgramHistoryItem[] {
   let storage: Storage | null = null;
   try {
     storage = typeof localStorage !== 'undefined' ? localStorage : null;
@@ -45,20 +56,17 @@ export function readProgramHistory(program: UserProgram, limit = 20): ProgramHis
   const items: ProgramHistoryItem[] = [];
   for (let index = hist.past.length - 1; index >= 0 && items.length < limit; index -= 1) {
     const json = hist.past[index];
-    try {
-      const saved = JSON.parse(json) as UserProgram;
-      const counts = programCounts(saved);
-      items.push({
-        index,
-        title: saved.meta?.title || '—',
-        updatedAt: saved.meta?.updatedAt || '',
-        weeks: counts.weeks,
-        sessions: counts.sessions,
-        json,
-      });
-    } catch {
-      /* битый снапшот — пропускаем */
-    }
+    const saved = parseHistorySnapshot(json);
+    if (!saved) continue; // битый снапшот — пропускаем
+    const counts = programCounts(saved);
+    items.push({
+      index,
+      title: saved.meta?.title || '—',
+      updatedAt: saved.meta?.updatedAt || '',
+      weeks: counts.weeks,
+      sessions: counts.sessions,
+      json,
+    });
   }
   return items;
 }
@@ -90,7 +98,12 @@ export const ProgramHistoryCard: React.FC<{
     // updatedAt меняется после каждого сохранения/восстановления.
     [program.meta.id, program.meta.updatedAt, nonce],
   );
-  const points = useMemo(() => loadCheckpoints(program.meta.id), [program.meta.id, nonce]);
+  const pointsState = useMemo(
+    () => loadCheckpointsWithMeta(program.meta.id),
+    // updatedAt меняется после каждого сохранения/восстановления.
+    [program.meta.id, nonce],
+  );
+  const points = pointsState.points;
   // История пишется из useProgramUndo (в т.ч. Ctrl+Z в другом инстансе) —
   // без события список оставался снимком на момент монтирования.
   useEffect(() => {
@@ -107,7 +120,7 @@ export const ProgramHistoryCard: React.FC<{
       confirmLabel: 'Восстановить',
     });
     if (!ok) return;
-    const snapshot = 'at' in item ? parseCheckpoint(item) : (JSON.parse(item.json) as UserProgram);
+    const snapshot = 'at' in item ? parseCheckpoint(item) : parseHistorySnapshot(item.json);
     if (!snapshot) {
       setMsg('Снапшот повреждён — восстановление отменено.');
       return;
@@ -119,11 +132,21 @@ export const ProgramHistoryCard: React.FC<{
   const addPoint = () => {
     const result = saveCheckpoint(program, title);
     if (!result.ok) {
-      setMsg(result.error === 'empty' ? 'Введите имя контрольной точки.' : 'Нет места: удалите старые точки.');
+      setMsg(
+        result.error === 'empty'
+          ? 'Введите имя контрольной точки.'
+          : result.error === 'oversize'
+            ? 'Снапшот программы больше лимита 1 МБ — точка не сохранена.'
+            : 'Нет места: удалите старые точки.',
+      );
       return;
     }
     setTitle('');
-    setMsg('Контрольная точка сохранена.');
+    setMsg(
+      result.dropped
+        ? `Контрольная точка сохранена; старых точек удалено из-за лимита 20/1 МБ: ${result.dropped}.`
+        : 'Контрольная точка сохранена.',
+    );
     setNonce((value) => value + 1);
   };
 
@@ -254,6 +277,12 @@ export const ProgramHistoryCard: React.FC<{
               </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {pointsState.dropped > 0 && (
+        <div role="status" aria-live="polite" style={{ fontSize: 10, color: '#f59e0b', marginBottom: 8 }}>
+          Скрыто точек: {pointsState.dropped} — лимит 20 на программу и 1 МБ.
         </div>
       )}
 

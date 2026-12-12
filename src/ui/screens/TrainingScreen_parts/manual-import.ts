@@ -31,6 +31,14 @@
  *
  * Пустые числовые ячейки остаются пустыми (вес/RIR/%1RM/скорость/отдых): «2 по
  * умолчанию» было бы выдуманным значением, а потребители и так читают `rir ?? 2`.
+ *
+ * Краевые случаи проверяются явно, а не теряются молча: пустое «Упражнение» —
+ * ошибка строки (иначе подходы частично заполненной ПЛ-программы исчезали без
+ * сообщения), недели обязаны идти подряд 1..N (runtime читает `weeks[week - 1]`),
+ * нечисловые/неконечные значения («Infinity», «1e309») — ошибка строки. Повторы-
+ * диапазоны «8-10»/«8–10» сохраняются строкой (UserSet.reps — number | string),
+ * одиночное число — числом, AMRAP — как раньше. «%1RM» — проценты 10–200
+ * (72.5 → 0.725); значение 0 < x < 10 — ошибка «укажите проценты, а не долю».
  */
 
 import * as XLSX from 'xlsx';
@@ -178,7 +186,8 @@ interface RowData {
   exercise: string;
   muscle: string;
   sets: number;
-  reps: number | 'AMRAP';
+  /** Число повторений, диапазон строкой («8-10») или 'AMRAP'. */
+  reps: number | string;
   rir?: number;
   weight?: number;
   pct?: number;
@@ -262,7 +271,12 @@ function parseDataRow(
   };
 
   const exercise = cell('exercise');
-  if (!exercise) return null; // ПЛ-мастер иногда пишет упражнение без названия — пропускаем, как и экспорт.
+  if (!exercise) {
+    // ПЛ-мастер и ручные файлы пишут упражнение без названия — подходы такой
+    // строки терять молча нельзя: сообщаем номер строки и просим заполнить.
+    errors.push(`Строка ${line}: «Упражнение» пустое — в строке нет названия упражнения.`);
+    return null;
+  }
 
   const weekRaw = cell('week');
   const week = readNumber(weekRaw);
@@ -279,16 +293,25 @@ function parseDataRow(
   }
 
   const repsRaw = cell('reps');
-  let reps: number | 'AMRAP';
+  let reps: number | string;
   if (/^amrap$/i.test(repsRaw)) {
     reps = 'AMRAP';
   } else {
     const repsNumber = readNumber(repsRaw);
-    if (typeof repsNumber !== 'number' || !Number.isInteger(repsNumber) || repsNumber < 1) {
-      errors.push(`Строка ${line}: «Повт» — ожидается число повторений или AMRAP, получено «${show(repsRaw)}».`);
-      return null;
+    if (typeof repsNumber === 'number' && Number.isInteger(repsNumber) && repsNumber >= 1) {
+      reps = repsNumber;
+    } else {
+      // Диапазон «8-10»/«8–10» — штатная запись для гипертрофии: UserSet.reps
+      // допускает строку, сохраняем как есть (с приведением к дефису).
+      const range = parseRepsRange(repsRaw);
+      if (!range) {
+        errors.push(
+          `Строка ${line}: «Повт» — ожидается число повторений, диапазон (8-10) или AMRAP, получено «${show(repsRaw)}».`,
+        );
+        return null;
+      }
+      reps = range;
     }
-    reps = repsNumber;
   }
 
   const phaseCell = cell('phase');
@@ -333,8 +356,26 @@ function parseDataRow(
   const weight = numberField('weight', 'кг', (v) => v >= 0, 'число ≥ 0');
   if (weight === false) return null;
 
-  const pctRaw = numberField('pct', '%1RM', (v) => v > 0 && v <= 200, 'проценты 1–200 (например 75)');
-  if (pctRaw === false) return null;
+  const pctCell = cell('pct');
+  let pctPercent: number | undefined;
+  if (pctCell) {
+    const value = readNumber(pctCell);
+    if (typeof value !== 'number' || !Number.isFinite(value)) {
+      errors.push(`Строка ${line}: «%1RM» — ожидаются проценты 1–200 (например 75), получено «${show(pctCell)}».`);
+      return null;
+    }
+    if (value > 0 && value < 1) {
+      // Частая ошибка ручного файла: записали долю (0.75) вместо процентов (75).
+      // 1–9 % — это уже проценты (скорость/реабилитация), а не доля.
+      errors.push(`Строка ${line}: «%1RM» — укажите проценты (75), а не долю (0.75), получено «${show(pctCell)}».`);
+      return null;
+    }
+    if (value < 1 || value > 200) {
+      errors.push(`Строка ${line}: «%1RM» — ожидаются проценты 1–200 (например 75), получено «${show(pctCell)}».`);
+      return null;
+    }
+    pctPercent = value;
+  }
 
   const velocity = numberField('velocity', 'Скорость м/с', (v) => v > 0 && v <= 10, 'число 0–10');
   if (velocity === false) return null;
@@ -346,16 +387,20 @@ function parseDataRow(
   let session: number | undefined;
   let sessionText = false;
   if (sessionRaw) {
-    const value = readNumber(sessionRaw);
-    if (typeof value !== 'number' || !Number.isFinite(value)) {
+    const numeric = Number(normalizeNumberText(sessionRaw));
+    if (Number.isNaN(numeric)) {
       // «Утро»/«Вечер» и прочий текст — не ошибка: маркера для этой строки нет,
       // читаем её легаси-раном, как файл без колонки «Сессия».
       sessionText = true;
-    } else if (!Number.isInteger(value) || value < 1) {
+    } else if (!Number.isFinite(numeric)) {
+      // «Infinity»/«1e309» — не текст, а битое число: сообщаем строку.
+      errors.push(`Строка ${line}: «Сессия» — ожидается целое ≥ 1, получено «${show(sessionRaw)}».`);
+      return null;
+    } else if (!Number.isInteger(numeric) || numeric < 1) {
       errors.push(`Строка ${line}: «Сессия» — ожидается целое ≥ 1, получено «${show(sessionRaw)}».`);
       return null;
     } else {
-      session = value;
+      session = numeric;
     }
   }
 
@@ -373,7 +418,7 @@ function parseDataRow(
     reps,
     rir: rir === undefined ? undefined : rir,
     weight: weight === undefined ? undefined : weight,
-    pct: pctRaw === undefined ? undefined : pctRaw / 100,
+    pct: pctPercent === undefined ? undefined : pctPercent / 100,
     velocity: velocity === undefined ? undefined : velocity,
     tempo: cell('tempo') || undefined,
     rest: rest === undefined ? undefined : rest,
@@ -427,6 +472,16 @@ function buildProgram(rows: RowData[], opts?: ParseProgramOptions, hasSessionCol
   const weeks: UserWeek[] = [];
   let daysPerWeek = 0;
 
+  // Runtime читает неделю как `weeks[week - 1]`: файл с неделями 1,5 или только 2
+  // дал бы программу, где часть недель недоступна. Ошибка безопаснее тихой
+  // перенумерации — пользователь видит, что экспорт неполный.
+  const lastWeek = weekNumbers[weekNumbers.length - 1] ?? 0;
+  if (weekNumbers[0] !== 1 || lastWeek !== weekNumbers.length) {
+    errors.push(
+      `Недели должны идти подряд 1..${weekNumbers.length} (без пропусков): в файле ${weekNumbers.join(', ')}.`,
+    );
+  }
+
   for (const weekNumber of weekNumbers) {
     const dayEntries = byWeek.get(weekNumber)!;
     if (dayEntries.length > MAX_DAYS_PER_WEEK) {
@@ -479,7 +534,8 @@ function buildProgram(rows: RowData[], opts?: ParseProgramOptions, hasSessionCol
       goal: 'hypertrophy',
       level: 'intermediate',
       daysPerWeek,
-      weeks: Math.max(...weekNumbers),
+      // Недели проверены на непрерывность 1..N выше — их число и есть длина цикла.
+      weeks: weeks.length,
       direction: 'bb',
       createdAt: now,
       updatedAt: now,
@@ -661,7 +717,9 @@ function normalizeHeader(value: string): string {
 
 function cellText(value: unknown): string {
   if (value == null) return '';
-  if (typeof value === 'number') return Number.isFinite(value) ? String(value) : '';
+  // Неконечное число не должно становиться пустой ячейкой: отдаём «Infinity»/«NaN»
+  // текстом, чтобы readNumber пометил строку ошибкой, а не потерял значение.
+  if (typeof value === 'number') return String(value);
   if (typeof value === 'boolean') return value ? 'да' : '';
   if (value instanceof Date) return value.toISOString();
   return String(value);
@@ -673,12 +731,32 @@ function cleanCell(value: string): string {
   return /^'[=+\-@]/.test(trimmed) ? trimmed.slice(1).trim() : trimmed;
 }
 
-/** Число из ячейки: `null` — пусто, `NaN` — не число. RU-запятая как десятичный разделитель. */
-function readNumber(raw: string): number | null {
+/** Текст ячейки к виду числа: RU-запятая как десятичный разделитель, пробелы-разряды убраны. */
+function normalizeNumberText(raw: string): string {
   const value = cleanCell(raw).replace(/\s+/g, '');
-  if (!value) return null;
-  const normalized = value.includes('.') ? value : value.replace(',', '.');
-  return Number(normalized);
+  if (!value) return '';
+  return value.includes('.') ? value : value.replace(',', '.');
+}
+
+/**
+ * Число из ячейки: `null` — пусто, `NaN` — не число. «Infinity»/«1e309» тоже
+ * `NaN`: неконечные значения не должны просачиваться в программу.
+ */
+function readNumber(raw: string): number | null {
+  const normalized = normalizeNumberText(raw);
+  if (!normalized) return null;
+  const value = Number(normalized);
+  return Number.isFinite(value) ? value : NaN;
+}
+
+/** Диапазон повторений «8-10»/«8–10» → каноническое «8-10»; иначе undefined. */
+function parseRepsRange(raw: string): string | undefined {
+  const match = cleanCell(raw).match(/^(\d{1,3})\s*[-–—]\s*(\d{1,3})$/);
+  if (!match) return undefined;
+  const min = Number(match[1]);
+  const max = Number(match[2]);
+  if (min < 1 || max < min) return undefined;
+  return `${min}-${max}`;
 }
 
 function show(raw: string): string {

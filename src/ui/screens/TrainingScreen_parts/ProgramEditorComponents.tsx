@@ -51,14 +51,21 @@ import {
 import { loadTrainingProfile } from './training-profile';
 import {
   addWeakToWeekLogic,
+  applyDeloadProtocol,
+  applyPlDeloadProtocol,
   applyRirWave,
+  buildPlSchedule,
   calcW as calcWLogic,
   copyPlDayToWeek,
   firstFreeTrainingDay,
+  parseRepsInput,
+  isRepsInputComplete,
   resizeTrainingSessions,
+  rirFloorForWeeks,
   rirForWeekIndex,
   sessionDayOfWeek,
   trainingDayForIndex,
+  withPhaseFlags,
 } from './program-editor-logic';
 import {
   applySupersetPartners,
@@ -66,6 +73,7 @@ import {
   cloneSessionDeep,
   cloneWeekDeep,
   copySessionToWeek,
+  detachSuperset,
   instantiatePastedBlock,
   MAX_SESSIONS_PER_WEEK,
   supersetPartnersFor,
@@ -128,6 +136,15 @@ export const MAX_WEEKS_PER_PROGRAM = 52;
  *  Сверх лимита программа не сохраняется, поэтому добавление ограничиваем в UI. */
 export const MAX_BLOCKS_PER_DAY = 10;
 const DAY_COLORS = ['#f59e0b', '#3b82f6', '#22c55e', '#a78bfa', '#ef4444', '#06b6d4', '#ec4899'];
+
+/** Delete/Enter-хоткеи не должны перехватывать ввод в полях и contentEditable. */
+function isEditableKeyboardTarget(target: EventTarget | null): boolean {
+  const element = target instanceof HTMLElement ? target : null;
+  if (!element) return false;
+  if (element.isContentEditable) return true;
+  if (element.closest('input, textarea, select, [contenteditable="true"], [contenteditable=""]')) return true;
+  return false;
+}
 
 /* ─── Попап-выбор в редакторе: DayOfWeekPicker и PhasePicker теперь используют
    единый EditorPopupSelect (один портал, единый стиль, нет вложенных overlay). */
@@ -646,10 +663,12 @@ const EditorToggle: React.FC<{
  * Показывает предпросмотр по каждой неделе; применяет только `rir` рабочих
  * подходов (вес/повторы/темп/отдых не меняются). Делод можно пропустить.
  */
-export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: UserWeek[]) => void }> = ({
-  weeks,
-  onApply,
-}) => {
+export const RirWaveControl: React.FC<{
+  weeks: UserWeek[];
+  onApply: (weeks: UserWeek[]) => void;
+  /** Уровень ограничивает RIR 0: только advanced/enhanced и только в последнюю неделю. */
+  level?: string;
+}> = ({ weeks, onApply, level }) => {
   const [open, setOpen] = useState(false);
   // Строка, а не число: очистка поля (backspace) не должна мгновенно давать RIR 0.
   // Валидное значение считаем при предпросмотре/применении, на blur — нормализуем.
@@ -661,11 +680,11 @@ export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: User
   const startValue =
     startRir.trim() !== '' && Number.isFinite(startNumber) ? Math.max(0, Math.min(5, Math.round(startNumber))) : 3;
 
-  const preview = weeks.map((week, index) =>
-    skipDeload && week.deload
-      ? `Н${week.week}: делод — пропуск`
-      : `Н${week.week}: RIR ${rirForWeekIndex(startValue, step, index)}`,
-  );
+  const preview = weeks.map((week, index) => {
+    if (skipDeload && (week.deload || week.phase === 'deload')) return `Н${week.week}: делод — пропуск`;
+    const floor = rirFloorForWeeks(level, index, weeks.length);
+    return `Н${week.week}: RIR ${rirForWeekIndex(startValue, step, index, floor)}`;
+  });
 
   return (
     <div className="editor-rir-wave" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -743,6 +762,10 @@ export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: User
             {preview.length > 0 ? preview.join(' · ') : 'Нет недель — сначала добавьте неделю'}
           </div>
           <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 4 }}>
+            RIR ±1 повтор — ориентир, не точное число.{' '}
+            {level && level !== 'advanced' && level !== 'enhanced'
+              ? 'Для новичков и средних минимум RIR 1: 0 — только опытным в последнюю неделю.'
+              : 'RIR 0 — только опытным и только в последнюю неделю.'}{' '}
             Меняется только RIR рабочих подходов; вес, повторы, темп и отдых остаются.{' '}
             {skipDeload ? 'Делод занимает шаг волны — его RIR не меняется.' : 'Делод тоже получает RIR своей недели.'}
           </div>
@@ -752,7 +775,7 @@ export const RirWaveControl: React.FC<{ weeks: UserWeek[]; onApply: (weeks: User
               aria-label="Применить RIR-волну"
               disabled={weeks.length === 0}
               onClick={() => {
-                onApply(applyRirWave(weeks, { startRir: startValue, step, skipDeload }));
+                onApply(applyRirWave(weeks, { startRir: startValue, step, skipDeload, level }));
                 setOpen(false);
               }}
               style={{
@@ -918,6 +941,9 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     }
   });
   const [showHeatmap, setShowHeatmap] = useState(false);
+  // Раскрыт ли блок в любом дне: Delete принадлежит блоку, а не неделе (иначе оба
+  // глобальных keydown-обработчика срабатывают и удаляют неделю вместе с упражнением).
+  const [blockExpanded, setBlockExpanded] = useState(false);
   // MesoHeatmap мемоизирован по `program`: объект должен пересобираться только
   // при изменении тела/уровня, а не на каждый рендер BBEditor.
   const heatmapProgram = React.useMemo(() => {
@@ -946,6 +972,11 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     );
     setVolWeekIdx((current) => (current != null && current < body.weeks.length ? current : null));
   }, [body.weeks.length]);
+  // Переключение недели/режима размонтирует BlockList — снимаем флаг раскрытого
+  // блока, иначе Delete продолжил бы считаться «удалением упражнения».
+  React.useEffect(() => {
+    setBlockExpanded(false);
+  }, [expandedWeekIdx, showAllWeeks]);
   const bodyRef = React.useRef(body);
   bodyRef.current = body;
   const weekDays = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'];
@@ -960,7 +991,26 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     setExpandedWeekIdx(n - 1);
   };
   const updateWeek = (wi: number, patch: Partial<UserWeek>) => {
-    const w2 = bodyRef.current.weeks.map((w, i) => (i === wi ? { ...w, ...patch } : w));
+    const currentWeek = bodyRef.current.weeks[wi];
+    if (!currentWeek) return;
+    // phase и deload — один источник правды (тумблер/пикер не расходятся с бейджами и RIR-волной).
+    const phaseFlags = withPhaseFlags(currentWeek, patch);
+    const wasDeload = currentWeek.deload || currentWeek.phase === 'deload';
+    let nextWeek: UserWeek = { ...currentWeek, ...patch, ...phaseFlags };
+    // Включение делода применяет протокол ровно один раз за жизнь недели. Выключение
+    // только снимает флаги (объём не восстанавливаем), а повторное включение не режет
+    // подходы ещё раз — `deloadApplied` помнит, что протокол уже применён.
+    if (!wasDeload && phaseFlags.deload === true && !currentWeek.deloadApplied) {
+      nextWeek = {
+        ...nextWeek,
+        deloadApplied: true,
+        sessions: (nextWeek.sessions ?? []).map((session) => ({
+          ...session,
+          blocks: applyDeloadProtocol(session.blocks ?? []),
+        })),
+      };
+    }
+    const w2 = bodyRef.current.weeks.map((w, i) => (i === wi ? nextWeek : w));
     setWeeks(w2);
   };
   const resizeWeek = async (wi: number, count: number) => {
@@ -980,7 +1030,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
         if (!ok) return;
       }
     }
-    const sessions = resizeTrainingSessions(week.sessions, count, week.deload);
+    const sessions = resizeTrainingSessions(week.sessions, count, week.deload || week.phase === 'deload');
     setWeeks(current.weeks.map((w, index) => (index === wi ? { ...w, sessions } : w)));
   };
   // U4/F4: confirm-диалог при удалении недели — ConfirmDialog вместо window.confirm
@@ -1084,16 +1134,15 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
   // Keyboard shortcuts for week navigation (проф-удобство)
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))
-        return;
+      if (isEditableKeyboardTarget(e.target)) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
         if (expandedWeekIdx >= 0 && expandedWeekIdx < body.weeks.length) {
           e.preventDefault();
           cloneWeek(expandedWeekIdx);
         }
-      } else if (e.key === 'Delete' && expandedWeekIdx >= 0 && body.weeks.length > 1) {
-        // Delete — удалить раскрытую неделю (с подтверждением внутри removeWeek)
+      } else if (e.key === 'Delete' && !blockExpanded && expandedWeekIdx >= 0 && body.weeks.length > 1) {
+        // Delete при открытом упражнении принадлежит BlockList: здесь неделю не трогаем,
+        // иначе один keydown удалял и упражнение, и неделю.
         if (!e.ctrlKey && !e.metaKey && !e.altKey) {
           e.preventDefault();
           removeWeek(expandedWeekIdx);
@@ -1102,7 +1151,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [expandedWeekIdx, body.weeks.length]);
+  }, [expandedWeekIdx, body.weeks.length, blockExpanded]);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -1191,7 +1240,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
           вручную.
         </div>
       )}
-      {body.weeks.length > 0 && <RirWaveControl weeks={body.weeks} onApply={setWeeks} />}
+      {body.weeks.length > 0 && <RirWaveControl weeks={body.weeks} level={level} onApply={setWeeks} />}
       {/* Live качество — score + баланс, мемоизировано (liveQuality) */}
       {liveQuality &&
         (() => {
@@ -2091,6 +2140,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
                     }))
                     .filter((target) => target.index !== wi)}
                   onCopyToWeek={(si, toWi) => copySessionIntoWeek(wi, si, toWi)}
+                  onBlockExpandChange={setBlockExpanded}
                   onChange={(sessions) => updateWeek(wi, { sessions })}
                 />
               </div>
@@ -2250,12 +2300,16 @@ const SessionList: React.FC<{
   /** Другие недели программы для «копировать день в неделю» (текущая исключена). */
   weekTargets?: Array<{ index: number; label: string; disabled?: boolean }>;
   onCopyToWeek?: (si: number, targetWeekIdx: number) => void;
+  /** Прокидывает наверх «открыто упражнение» — Delete принадлежит только блоку. */
+  onBlockExpandChange?: (expanded: boolean) => void;
   onChange: (s: UserSession[]) => void;
-}> = ({ sessions, phase, boardMode, level: levelProp, onChange, weekTargets, onCopyToWeek }) => {
+}> = ({ sessions, phase, boardMode, level: levelProp, onChange, weekTargets, onCopyToWeek, onBlockExpandChange }) => {
   const { confirm } = useConfirmDialog();
   const [noteOpenIdx, setNoteOpenIdx] = useState<number | null>(null);
   const [copyOpenIdx, setCopyOpenIdx] = useState<number | null>(null);
-  const addSession = () =>
+  const atSessionLimit = sessions.length >= MAX_SESSIONS_PER_WEEK;
+  const addSession = () => {
+    if (atSessionLimit) return;
     onChange([
       ...sessions,
       {
@@ -2266,8 +2320,10 @@ const SessionList: React.FC<{
         blocks: [],
       },
     ]);
+  };
   // Быстрый день из шаблона — с готовыми упражнениями из каталога
   const addSessionFromTemplate = (tmpl: (typeof DAY_TEMPLATES)[0]) => {
+    if (atSessionLimit) return;
     onChange([
       ...sessions,
       {
@@ -2302,6 +2358,7 @@ const SessionList: React.FC<{
   };
   // U12: клонировать сессию
   const cloneSession = (si: number) => {
+    if (atSessionLimit) return;
     const src = sessions[si];
     if (!src) return;
     // cloneSessionDeep: новые id блоков + переназначенный supersetWith + все поля сессии.
@@ -2349,9 +2406,10 @@ const SessionList: React.FC<{
     if (!block) return;
     // Лимит целевого дня: иначе перенос делает программу несохраняемой (DAY_CAP_EXCEEDED).
     if (sessions[toSi].blocks.length >= MAX_BLOCKS_PER_DAY) return;
-    const newFrom = fromBlocks.filter((_, i) => i !== bi);
-    // instantiatePastedBlock: новый id и снятый суперсет — партнёр остался в старом дне,
-    // иначе оба блока получают висячую ссылку (SUPERSET_ORPHAN).
+    // detachSuperset сначала рвёт связку в старом дне (партнёр не должен ссылаться
+    // на переехавший блок), затем блок удаляется; instantiatePastedBlock снимает
+    // ссылку у самой копии — в новом дне старого партнёра нет.
+    const newFrom = detachSuperset(fromBlocks, [block.id]).filter((_, i) => i !== bi);
     const toBlocks = [...sessions[toSi].blocks, instantiatePastedBlock(block)];
     onChange(
       sessions.map((s, idx) =>
@@ -2680,7 +2738,8 @@ const SessionList: React.FC<{
                     fontSize: 11,
                   }}
                   onClick={() => cloneSession(si)}
-                  title="Клонировать"
+                  disabled={atSessionLimit}
+                  title={atSessionLimit ? `Лимит ${MAX_SESSIONS_PER_WEEK} дней` : 'Клонировать'}
                 >
                   ⧉
                 </button>
@@ -2964,6 +3023,7 @@ const SessionList: React.FC<{
                   .map((os, oi) => ({ idx: oi, name: os.name || `День ${oi + 1}` }))
                   .filter((_, oi) => oi !== si)}
                 onMoveBlock={(bi, targetSi) => moveBlockToSession(si, bi, targetSi)}
+                onExpandedChange={onBlockExpandChange}
                 onChange={(blocks) => updateSession(si, { blocks })}
               />
             </div>
@@ -2978,8 +3038,15 @@ const SessionList: React.FC<{
             width: '100%',
             borderColor: 'rgba(0,230,138,0.25)',
             background: 'linear-gradient(180deg, rgba(0,230,138,0.10), rgba(255,255,255,0.02))',
+            ...(atSessionLimit ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
           }}
           onClick={addSession}
+          disabled={atSessionLimit}
+          title={
+            atSessionLimit
+              ? `В неделе уже ${MAX_SESSIONS_PER_WEEK} дней — больше валидатор не сохранит`
+              : 'Добавить пустой тренировочный день'
+          }
         >
           <span style={{ fontSize: 18 }}>＋</span>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 1 }}>
@@ -2987,6 +3054,11 @@ const SessionList: React.FC<{
             <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.55)' }}>пустой день — назначьте Пн–Вс и фокус</span>
           </div>
         </button>
+        {atSessionLimit && (
+          <div role="status" style={{ fontSize: 10, color: '#f59e0b', fontWeight: 700 }}>
+            ⚠ Лимит {MAX_SESSIONS_PER_WEEK} дней в неделе: 8-й день сделает программу несохраняемой
+          </div>
+        )}
         <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
           <span style={{ fontSize: 10, color: DIM, fontWeight: 700 }}>или шаблоном:</span>
           <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.35)' }}>1 клик — готовый день</span>
@@ -2996,9 +3068,14 @@ const SessionList: React.FC<{
             <button
               key={t.label}
               onClick={() => addSessionFromTemplate(t)}
-              title={`Добавить день «${t.name}» с упражнениями из каталога`}
+              title={
+                atSessionLimit
+                  ? `Лимит ${MAX_SESSIONS_PER_WEEK} дней в неделе`
+                  : `Добавить день «${t.name}» с упражнениями из каталога`
+              }
               className="editor-action-card"
-              style={CARD_BTN}
+              style={{ ...CARD_BTN, ...(atSessionLimit ? { opacity: 0.45, cursor: 'not-allowed' } : {}) }}
+              disabled={atSessionLimit}
             >
               <span style={{ fontSize: 16 }}>{t.icon}</span>
               <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>{t.label}</span>
@@ -3018,8 +3095,10 @@ const BlockList: React.FC<{
   sessionName?: string;
   otherSessions?: Array<{ idx: number; name: string }>;
   onMoveBlock?: (bi: number, targetSi: number) => void;
+  /** Сообщает наверх, что открыт/закрыт блок: только один Delete-обработчик активен. */
+  onExpandedChange?: (expanded: boolean) => void;
   onChange: (b: UserBlock[]) => void;
-}> = ({ blocks, phase, sessionFocus, sessionName, otherSessions, onMoveBlock, onChange }) => {
+}> = ({ blocks, phase, sessionFocus, sessionName, otherSessions, onMoveBlock, onExpandedChange, onChange }) => {
   const { confirm } = useConfirmDialog();
   const inferMuscleFromSession = (focus?: string, name?: string): string => {
     const txt = (focus || name || '').toLowerCase();
@@ -3109,7 +3188,9 @@ const BlockList: React.FC<{
       danger: true,
     });
     if (!ok) return;
-    onChange(blocks.filter((b) => !selected.has(b.id)));
+    onChange(detachSuperset(blocks, selected).filter((b) => !selected.has(b.id)));
+    setExpandedBlock(null);
+    onExpandedChange?.(false);
     clearSel();
   };
   const bulkTempo = (tempo: string) =>
@@ -3129,8 +3210,7 @@ const BlockList: React.FC<{
     const kind = ids.length > 2 ? ('giant' as const) : ('superset' as const);
     onChange(applySupersetPartners(blocks, supersetPartnersFor(ids), kind));
   };
-  const bulkUnlinkSuperset = () =>
-    onChange(blocks.map((b) => (selected.has(b.id) ? { ...b, supersetWith: undefined, supersetKind: undefined } : b)));
+  const bulkUnlinkSuperset = () => onChange(detachSuperset(blocks, selected));
   // P0-3: быстрый старт — группа мышц → упражнения из движка подбора + поиск
   const [quickGroup, setQuickGroup] = useState<string | null>(null);
   const [quickSearch, setQuickSearch] = useState('');
@@ -3238,6 +3318,7 @@ const BlockList: React.FC<{
   // U4/F4: confirm-диалог при удалении блока — ConfirmDialog
   const removeBlock = async (bi: number) => {
     const b = blocks[bi];
+    if (!b) return;
     const ok = await confirm({
       title: `Удалить "${b.exerciseName || 'упражнение'}"?`,
       message: `Будет потеряно ${ruCount(b.sets.length, RU_SETS)}. Это нельзя отменить.`,
@@ -3245,7 +3326,11 @@ const BlockList: React.FC<{
       danger: true,
     });
     if (!ok) return;
-    onChange(blocks.filter((_, i) => i !== bi));
+    // Сначала рвём всю superset-группу (партнёры не должны ссылаться на удалённый id),
+    // затем удаляем сам блок; раскрытие сбрасываем, чтобы повторный Delete не бил по stale-индексу.
+    onChange(detachSuperset(blocks, [b.id]).filter((_, i) => i !== bi));
+    setExpandedBlock(null);
+    onExpandedChange?.(false);
   };
   // U12: клонировать блок
   const cloneBlock = (bi: number) => {
@@ -3271,20 +3356,30 @@ const BlockList: React.FC<{
   const unlinkSuperset = (bi: number) => {
     const current = blocks[bi];
     if (!current) return;
-    onChange(
-      blocks.map((b) => {
-        if (b.id === current.id || b.supersetWith === current.id) {
-          const { supersetWith: _drop, supersetKind: _dropKind, ...rest } = b;
-          return rest;
-        }
-        return b;
-      }),
-    );
+    // Рвём всю связку (giant A→B, B↔C), а не только пару: иначе остаются
+    // односторонние ссылки партнёров на уже отвязанный блок.
+    onChange(detachSuperset(blocks, [current.id]));
   };
   // 🔄 Замена упражнения: findSubstitutions подбирает альтернативы
   const [substFor, setSubstFor] = useState<number | null>(null);
   const [expandedBlock, setExpandedBlock] = useState<number | null>(null);
   const [movePicker, setMovePicker] = useState<number | null>(null);
+  // Unmount (смена недели/удаление дня) не должен оставлять наверху «блок раскрыт».
+  const onExpandedChangeRef = React.useRef(onExpandedChange);
+  onExpandedChangeRef.current = onExpandedChange;
+  React.useEffect(
+    () => () => {
+      onExpandedChangeRef.current?.(false);
+    },
+    [],
+  );
+  // Список блоков стал короче (удаление/перенос) — stale-индекс раскрытия не должен жить.
+  React.useEffect(() => {
+    if (expandedBlock != null && expandedBlock >= blocks.length) {
+      setExpandedBlock(null);
+      onExpandedChange?.(false);
+    }
+  }, [blocks.length, expandedBlock, onExpandedChange]);
   const substResults = useMemo(() => {
     if (substFor == null) return [];
     const b = blocks[substFor];
@@ -3314,12 +3409,11 @@ const BlockList: React.FC<{
     onChange(arr);
   };
 
-  // Keyboard: Ctrl+C/V — копировать/вставить блок, Delete — удалить раскрытый, Enter — свернуть/развернуть
+  // Keyboard: Ctrl+C/V — копировать/вставить блок, Delete — удалить раскрытый.
+  // Delete живёт ТОЛЬКО здесь (BBEditor удаляет неделю лишь когда ни один блок не раскрыт).
   React.useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      const t = e.target as HTMLElement | null;
-      if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable))
-        return;
+      if (isEditableKeyboardTarget(e.target)) return;
       if (expandedBlock == null) return;
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'c') {
         e.preventDefault();
@@ -3330,8 +3424,6 @@ const BlockList: React.FC<{
       } else if (e.key === 'Delete') {
         e.preventDefault();
         removeBlock(expandedBlock);
-      } else if (e.key === 'Enter' && expandedBlock != null) {
-        // Enter на раскрытом — ничего, уже раскрыт; на закрытом — раскрыть (обрабатывается в другом месте)
       }
     };
     window.addEventListener('keydown', onKey);
@@ -4438,7 +4530,11 @@ const BlockList: React.FC<{
             <button
               className="bb-block-expand"
               type="button"
-              onClick={() => setExpandedBlock(expandedBlock === bi ? null : bi)}
+              onClick={() => {
+                const next = expandedBlock === bi ? null : bi;
+                setExpandedBlock(next);
+                onExpandedChange?.(next != null);
+              }}
               aria-expanded={expandedBlock === bi}
             >
               {expandedBlock === bi ? '▲ Детали' : '▼ Детали'}
@@ -4464,6 +4560,8 @@ const BlockList: React.FC<{
                   onClick={() => {
                     onMoveBlock(bi, os.idx);
                     setMovePicker(null);
+                    setExpandedBlock(null);
+                    onExpandedChange?.(false);
                   }}
                   style={{
                     ...BTN_GHOST,
@@ -4848,6 +4946,16 @@ const SetEditor: React.FC<{
   workMax?: Record<string, number>;
 }> = ({ sets, onChange, muscle, workMax }) => {
   const { confirm } = useConfirmDialog();
+  // Черновик строки «повторы»: набор «8-10»/«AMRAP» нельзя коммитить на каждый символ —
+  // «8-» откатывался к 8, и получалось 81. В модель уходит только полное значение.
+  const [repsDraft, setRepsDraft] = useState<Record<number, string>>({});
+  const clearRepsDraft = (i: number) =>
+    setRepsDraft((prev) => {
+      if (!(i in prev)) return prev;
+      const next = { ...prev };
+      delete next[i];
+      return next;
+    });
   const add = () => onChange([...sets, { reps: 10, rir: 2, weight: 0, restSec: 90 }]);
   const upd = (i: number, patch: Partial<UserSet>) => onChange(sets.map((s, j) => (j === i ? { ...s, ...patch } : s)));
   const del = (i: number) => onChange(sets.filter((_, j) => j !== i));
@@ -5129,24 +5237,28 @@ const SetEditor: React.FC<{
               style={{ display: 'flex', alignItems: 'center', gap: 2 }}
             >
               <input
-                type="number"
+                type="text"
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 42, minHeight: 44, textAlign: 'center' }}
-                value={typeof s.reps === 'number' ? s.reps : 0}
+                // Строка как есть: AMRAP/8-10 не должны превращаться в 0 при показе.
+                value={repsDraft[i] ?? (typeof s.reps === 'number' || typeof s.reps === 'string' ? String(s.reps) : '')}
                 onChange={(e) => {
-                  const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { reps: Math.max(0, Math.round(v)) });
+                  const raw = e.target.value;
+                  setRepsDraft((prev) => ({ ...prev, [i]: raw }));
+                  // Коммитим только полное значение: иначе «8-» → 8, «8-1» → 81.
+                  if (isRepsInputComplete(raw)) upd(i, { reps: parseRepsInput(raw, s.reps) });
                 }}
-                title="повторения"
+                onBlur={() => clearRepsDraft(i)}
+                title="повторения (число, AMRAP или диапазон 8-10)"
                 placeholder="повт"
                 aria-label={`Повторения подхода ${i + 1}`}
-                inputMode="numeric"
               />
               <div className="bb-set-steppers" style={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <button
                   type="button"
                   onClick={() => {
+                    clearRepsDraft(i);
                     const cur = typeof s.reps === 'number' ? s.reps : 10;
-                    upd(i, { reps: cur + 1 });
+                    upd(i, { reps: Math.min(100, cur + 1) });
                   }}
                   style={{
                     width: 18,
@@ -5166,6 +5278,7 @@ const SetEditor: React.FC<{
                 <button
                   type="button"
                   onClick={() => {
+                    clearRepsDraft(i);
                     const cur = typeof s.reps === 'number' ? s.reps : 10;
                     upd(i, { reps: Math.max(1, cur - 1) });
                   }}
@@ -5197,10 +5310,12 @@ const SetEditor: React.FC<{
                 min={0}
                 max={5}
                 onChange={(e) => {
+                  // Пустая строка (backspace) — не 0: оставляем прежнее значение до ввода.
+                  if (e.target.value.trim() === '') return;
                   const v = Number(e.target.value);
                   if (Number.isFinite(v)) upd(i, { rir: Math.max(0, Math.min(5, Math.round(v))) });
                 }}
-                title="RIR: повторения в запасе"
+                title="RIR: повторения в запасе (≈ ±1 повтор)"
                 placeholder="RIR"
                 aria-label={`RIR подхода ${i + 1}`}
                 inputMode="numeric"
@@ -5413,13 +5528,15 @@ const SetEditor: React.FC<{
                 style={{ ...IN, padding: '4px 6px', fontSize: 11, width: 40, minHeight: 44, textAlign: 'center' }}
                 value={s.restSec ?? 90}
                 min={0}
-                max={600}
+                max={3600}
                 step={15}
                 onChange={(e) => {
+                  // Пустое поле не превращаем в 0 — ждём ввода (прежнее значение сохраняется).
+                  if (e.target.value.trim() === '') return;
                   const v = Number(e.target.value);
-                  if (Number.isFinite(v)) upd(i, { restSec: Math.max(0, Math.min(600, Math.round(v))) });
+                  if (Number.isFinite(v)) upd(i, { restSec: Math.max(0, Math.min(3600, Math.round(v))) });
                 }}
-                title="отдых (сек)"
+                title="отдых (сек, до 3600)"
                 placeholder="отд"
                 aria-label="Отдых в секундах"
                 inputMode="numeric"
@@ -5690,16 +5807,23 @@ const SetEditor: React.FC<{
                   borderColor: 'rgba(167,139,250,0.18)',
                   background: 'rgba(167,139,250,0.06)',
                 }}
-                onClick={() =>
+                onClick={() => {
+                  // Шаблон меняет схему, но не режим веса: %1RM/кг из первого сета
+                  // переносим, иначе «AMRAP» и проценты молча терялись.
+                  const base = sets[0];
+                  const weightMode = base?.weightMode;
+                  const pctOf1RM = base?.pctOf1RM;
                   onChange(
                     Array.from({ length: tmpl.sets }, () => ({
                       reps: tmpl.reps,
                       rir: tmpl.rir,
                       restSec: tmpl.rest,
-                      weight: sets[0]?.weight ?? 0,
+                      weight: base?.weight ?? 0,
+                      ...(weightMode ? { weightMode } : {}),
+                      ...(typeof pctOf1RM === 'number' ? { pctOf1RM } : {}),
                     })),
-                  )
-                }
+                  );
+                }}
               >
                 <span style={{ fontSize: 11, fontWeight: 800, color: '#a78bfa' }}>{key}</span>
                 <span style={{ fontSize: 10, color: 'rgba(255,255,255,0.65)' }}>
@@ -5756,6 +5880,7 @@ const PLSetEditor: React.FC<{
                 min={30}
                 max={110}
                 onChange={(e) => {
+                  if (e.target.value.trim() === '') return;
                   const value = Number(e.target.value);
                   if (Number.isFinite(value)) updSet(i, { pct: Math.max(0.3, Math.min(1.1, value / 100)) });
                 }}
@@ -5768,8 +5893,12 @@ const PLSetEditor: React.FC<{
                 style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 46, minHeight: 44 }}
                 value={s.reps}
                 min={1}
-                max={20}
-                onChange={(e) => updSet(i, { reps: Math.max(1, Number(e.target.value) || 1) })}
+                max={100}
+                onChange={(e) => {
+                  if (e.target.value.trim() === '') return;
+                  const value = Number(e.target.value);
+                  if (Number.isFinite(value)) updSet(i, { reps: Math.max(1, Math.min(100, Math.round(value))) });
+                }}
                 placeholder="повт"
               />
               <span style={{ fontSize: 10, color: DIM }}>повт</span>
@@ -5779,8 +5908,12 @@ const PLSetEditor: React.FC<{
                 style={{ ...IN, padding: '5px 7px', fontSize: 11, width: 48, minHeight: 44 }}
                 value={s.sets}
                 min={1}
-                max={12}
-                onChange={(e) => updSet(i, { sets: Math.max(1, Number(e.target.value) || 1) })}
+                max={30}
+                onChange={(e) => {
+                  if (e.target.value.trim() === '') return;
+                  const value = Number(e.target.value);
+                  if (Number.isFinite(value)) updSet(i, { sets: Math.max(1, Math.min(30, Math.round(value))) });
+                }}
                 placeholder="сетов"
               />
               <span style={{ fontSize: 10, color: DIM }}>сетов</span>
@@ -5796,6 +5929,7 @@ const PLSetEditor: React.FC<{
                   min={0}
                   max={5}
                   onChange={(e) => {
+                    if (e.target.value.trim() === '') return;
                     const v = Number(e.target.value);
                     if (Number.isFinite(v)) updSet(i, { rir: Math.max(0, Math.min(5, Math.round(v))) });
                   }}
@@ -5876,12 +6010,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     });
     set({
       customWeeks: weeks,
-      schedule: weeks.flatMap((w, wi) =>
-        w.days.map((d, di) => ({
-          sessionIdx: weeks.slice(0, wi).reduce((a, ww) => a + ww.days.length, 0) + di,
-          dayOfWeek: d.dayOfWeek ?? di,
-        })),
-      ),
+      schedule: buildPlSchedule(weeks),
     });
     setExpandedWeek(n - 1);
   };
@@ -5889,12 +6018,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     const weeks = bodyRef.current.customWeeks?.filter((_, i) => i !== wi).map((w, i) => ({ ...w, week: i + 1 })) ?? [];
     set({
       customWeeks: weeks,
-      schedule: weeks.flatMap((w, wwi) =>
-        w.days.map((d, di) => ({
-          sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + di,
-          dayOfWeek: d.dayOfWeek ?? di,
-        })),
-      ),
+      schedule: buildPlSchedule(weeks),
     });
     setExpandedWeek(weeks.length === 0 ? null : Math.min(wi, weeks.length - 1));
   };
@@ -5906,8 +6030,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     if (weeks.length >= MAX_WEEKS_PER_PROGRAM) return;
     const cloned: PLWeek = {
       week: weeks.length + 1,
-      phase: src.phase,
-      deload: src.deload,
+      ...withPhaseFlags(src, {}),
       days: src.days.map((d) => ({
         name: d.name,
         dayOfWeek: d.dayOfWeek,
@@ -5916,17 +6039,29 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     };
     set({
       customWeeks: [...weeks, cloned],
-      schedule: [...weeks, cloned].flatMap((w, wwi) =>
-        w.days.map((d, di) => ({
-          sessionIdx: [...weeks, cloned].slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + di,
-          dayOfWeek: d.dayOfWeek ?? di,
-        })),
-      ),
+      schedule: buildPlSchedule([...weeks, cloned]),
     });
     setExpandedWeek(weeks.length);
   };
   const updateWeek = (wi: number, patch: Partial<PLWeek>) => {
-    const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) => (i === wi ? { ...w, ...patch } : w));
+    const current = bodyRef.current.customWeeks?.[wi];
+    if (!current) return;
+    const phaseFlags = withPhaseFlags(current, patch);
+    const wasDeload = current.deload || current.phase === 'deload';
+    let nextWeek: PLWeek = { ...current, ...patch, ...phaseFlags };
+    // Включение делода применяет протокол ровно один раз; выключение только снимает флаги,
+    // повторное включение не режет подходы второй раз (`deloadApplied`).
+    if (!wasDeload && phaseFlags.deload === true && !current.deloadApplied) {
+      nextWeek = {
+        ...nextWeek,
+        deloadApplied: true,
+        days: (nextWeek.days ?? []).map((day) => ({
+          ...day,
+          exercises: applyPlDeloadProtocol(day.exercises ?? []),
+        })),
+      };
+    }
+    const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) => (i === wi ? nextWeek : w));
     set({ customWeeks: weeks });
   };
   const updateDay = (wi: number, di: number, patch: Partial<PLDay>) => {
@@ -5935,15 +6070,13 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     );
     set({
       customWeeks: weeks,
-      schedule: weeks.flatMap((w, wwi) =>
-        w.days.map((d, dayIndex) => ({
-          sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + dayIndex,
-          dayOfWeek: d.dayOfWeek ?? dayIndex,
-        })),
-      ),
+      schedule: buildPlSchedule(weeks),
     });
   };
   const addDay = (wi: number) => {
+    const currentWeek = bodyRef.current.customWeeks?.[wi];
+    // 8-й день недели делает meta.daysPerWeek/runtime несогласованными — не создаём.
+    if (!currentWeek || currentWeek.days.length >= MAX_SESSIONS_PER_WEEK) return;
     const weeks = (bodyRef.current.customWeeks ?? []).map((w, i) =>
       i === wi
         ? {
@@ -5957,12 +6090,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     );
     set({
       customWeeks: weeks,
-      schedule: weeks.flatMap((w, wwi) =>
-        w.days.map((d, di) => ({
-          sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + di,
-          dayOfWeek: d.dayOfWeek ?? di,
-        })),
-      ),
+      schedule: buildPlSchedule(weeks),
     });
   };
   const removeDay = (wi: number, di: number) => {
@@ -5971,12 +6099,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     );
     set({
       customWeeks: weeks,
-      schedule: weeks.flatMap((w, wwi) =>
-        w.days.map((d, di) => ({
-          sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + di,
-          dayOfWeek: d.dayOfWeek ?? di,
-        })),
-      ),
+      schedule: buildPlSchedule(weeks),
     });
   };
   /** Копия custom-ПЛ дня в другую неделю + пересборка плоского расписания. */
@@ -5987,14 +6110,8 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
     if (weeks === source) return;
     set({
       customWeeks: weeks,
-      schedule: weeks.flatMap((w, wwi) =>
-        w.days.map((d, dayIndex) => ({
-          sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + dayIndex,
-          // Тот же fallback, что у DayOfWeekPicker и firstFreeTrainingDay: иначе
-          // legacy-день без dayOfWeek получает в schedule день 1, а в UI — Ср.
-          dayOfWeek: d.dayOfWeek ?? trainingDayForIndex(dayIndex),
-        })),
-      ),
+      // Один канон расписания: fallback дня = trainingDayForIndex, как у DayOfWeekPicker.
+      schedule: buildPlSchedule(weeks),
     });
     setExpandedWeek(toWi);
   };
@@ -6233,6 +6350,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
 
   // ── Custom PL: full editable structure ──
   const weeks = body.customWeeks ?? [];
+  const firstWeekFull = (weeks[0]?.days.length ?? 0) >= MAX_SESSIONS_PER_WEEK;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
       <div style={{ ...panelStyle('#a78bfa'), padding: 10 }}>
@@ -6332,26 +6450,27 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
               key={t.label}
               onClick={() => {
                 const w0 = bodyRef.current.customWeeks?.[0] ?? null;
-                if (!w0) return;
-                const newDay = {
+                if (!w0 || w0.days.length >= MAX_SESSIONS_PER_WEEK) return;
+                const newDay: PLDay = {
                   name: t.name,
-                  dayOfWeek: firstFreeTrainingDay(w0.days as any),
+                  dayOfWeek: firstFreeTrainingDay(w0.days),
                   exercises: t.exercises.map((e) => ({ ...e, sets: e.sets.map((s) => ({ ...s })) })),
                 };
                 const weeks = (bodyRef.current.customWeeks ?? []).map((w, wi) =>
-                  wi === 0 ? { ...w, days: [...w.days, newDay as any] } : w,
+                  wi === 0 ? { ...w, days: [...w.days, newDay] } : w,
                 );
                 set({
                   customWeeks: weeks,
-                  schedule: weeks.flatMap((w, wwi) =>
-                    w.days.map((d, di) => ({
-                      sessionIdx: weeks.slice(0, wwi).reduce((a, ww) => a + ww.days.length, 0) + di,
-                      dayOfWeek: d.dayOfWeek ?? di,
-                    })),
-                  ),
+                  schedule: buildPlSchedule(weeks),
                 });
               }}
               className="editor-pl-day-tpl"
+              disabled={firstWeekFull}
+              title={
+                firstWeekFull
+                  ? `В первой неделе уже ${MAX_SESSIONS_PER_WEEK} дней`
+                  : `Добавить «${t.name}» в первую неделю`
+              }
               style={{
                 ...BTN_GHOST,
                 padding: '6px 10px',
@@ -6359,6 +6478,7 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                 minHeight: 36,
                 borderColor: 'rgba(167,139,250,0.25)',
                 color: '#a78bfa',
+                ...(firstWeekFull ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
               }}
             >
               {t.icon} {t.label}
@@ -6767,8 +6887,15 @@ const PLEditor: React.FC<{ body: PLProgramBody; onChange: (b: PLProgramBody) => 
                     borderColor: 'rgba(167,139,250,0.18)',
                     background: 'rgba(167,139,250,0.06)',
                     padding: '8px 12px',
+                    ...(w.days.length >= MAX_SESSIONS_PER_WEEK ? { opacity: 0.45, cursor: 'not-allowed' } : {}),
                   }}
                   onClick={() => addDay(wi)}
+                  disabled={w.days.length >= MAX_SESSIONS_PER_WEEK}
+                  title={
+                    w.days.length >= MAX_SESSIONS_PER_WEEK
+                      ? `В неделе уже ${MAX_SESSIONS_PER_WEEK} дней — больше валидатор не сохранит`
+                      : 'Добавить тренировочный день'
+                  }
                 >
                   <span style={{ fontSize: 14, color: '#a78bfa' }}>＋</span>
                   <span style={{ fontSize: 11, fontWeight: 700, color: '#a78bfa' }}>День</span>
@@ -7013,7 +7140,7 @@ const WeakPointChips: React.FC<{ value: string[]; onChange: (v: string[]) => voi
       <MethodHint
         icon="🎯"
         title="Как работает специализация без калькулятора"
-        text="Выберите 1-2 отстающие → им +30% сетов 6 недель за счёт других, не сверху. Через 6 недель — баланс. Так же делает BB-авто."
+        text="Выберите 1-2 отстающие → им +30% сетов 6 недель за счёт других, не сверху. +30%/6 нед — эвристика (не РКИ); через 6 недель — баланс."
         color="#ec4899"
       />
     </div>
@@ -7143,7 +7270,7 @@ const BBConstraintsPanel: React.FC<{
           <MethodHint
             icon="📈"
             title="Двойная прогрессия"
-            text="Сначала расти повторами (8→12), затем +2.5 кг и снова 8. Без расчётов — просто следи за диапазоном."
+            text="2–10% ACSM 2009; Plotkin 2022: вес и повторы дают сходный результат. На практике: сначала расти повторами (8→12), затем +2.5 кг и снова 8."
             color="#22c55e"
           />
         </div>
@@ -7161,7 +7288,7 @@ const BBConstraintsPanel: React.FC<{
           <MethodHint
             icon="🔄"
             title="Делод"
-            text="Каждая 4-я неделя — −30% объёма, вес тот же, RIR +2. Лёгкая неделя спасает суставы лучше полного отдыха."
+            text="Делод — эвристика, не РКИ: ~1 нед каждые 5–6 нед. Полная неделя отдыха не улучшила гипертрофию и снизила силу (Coleman 2024); практика — Rogerson 2024. Объём −30%, вес тот же, RIR +2."
             color="#f59e0b"
           />
         </div>

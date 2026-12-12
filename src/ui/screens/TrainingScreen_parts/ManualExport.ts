@@ -2,8 +2,11 @@
  * ManualExport.ts — экспорт ручной программы (ICS календарь + helpers).
  */
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
-import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
+import { getReferencedCycle } from '../../../engines/user-program/program-store';
 import { lmsCycleToSchedule } from '../../../engines/lms/lms-to-pl';
+import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
+import { isNativeApp } from '../../../core/app-platform';
+import { saveTextFileApk, type ApkShareOutcome } from '../../../core/apk-share';
 
 function pad(n: number): string {
   return String(n).padStart(2, '0');
@@ -73,10 +76,12 @@ function pushFolded(lines: string[], line: string) {
   lines.push(foldIcsLine(line));
 }
 
-function mondayOfWeek(date: Date): Date {
+/** Ближайший понедельник на/после даты (если сама дата — понедельник, она же), 09:00 локально.
+ *  Раньше брался понедельник текущей недели — экспорт в среду молча писал события в прошлое. */
+function mondayOnOrAfter(date: Date): Date {
   const d = new Date(date);
   const day = d.getDay(); // 0 Sun .. 6 Sat
-  const diff = day === 0 ? -6 : 1 - day; // Monday = 1
+  const diff = day === 1 ? 0 : (8 - day) % 7; // Monday = 1
   d.setDate(d.getDate() + diff);
   d.setHours(9, 0, 0, 0);
   return d;
@@ -85,7 +90,7 @@ function mondayOfWeek(date: Date): Date {
 /**
  * Генерирует ICS-календарь для ручной программы.
  * Каждая сессия — отдельное событие VEVENT.
- * startDate — ISO дата начала недели 1 (по умолчанию следующий понедельник, 09:00 локального времени).
+ * startDate — ISO дата начала недели 1 (по умолчанию ближайший понедельник, 09:00 локального времени).
  */
 export function buildProgramIcs(
   program: UserProgram,
@@ -99,7 +104,7 @@ export function buildProgramIcs(
   pushFolded(lines, 'CALSCALE:GREGORIAN');
   pushFolded(lines, 'METHOD:PUBLISH');
   pushFolded(lines, `X-WR-CALNAME:${escapeIcs(program.meta.title || 'Программа')}`);
-  const startRef = startDateIso ? parseStartDate(startDateIso) : mondayOfWeek(new Date());
+  const startRef = startDateIso ? mondayOnOrAfter(parseStartDate(startDateIso)) : mondayOnOrAfter(new Date());
   const startHour = opts?.startHour ?? 9;
   const durationMin = opts?.durationMin ?? 75;
   // локальные 09:00: «тренировка в 9 утра» должна совпадать с локальным временем пользователя,
@@ -122,9 +127,14 @@ export function buildProgramIcs(
       }>;
     }>,
     phase: string,
+    uidPrefix = '',
   ) => {
     sessions.forEach((s, si) => {
-      const dow = typeof s.dayOfWeek === 'number' ? s.dayOfWeek : si % 7; // 0 Mon
+      // Только настоящий день недели 0..6: `dayOfWeek: 9` из битого JSON уезжал
+      // в следующую неделю и сталкивался с обычным днём (два события на дату).
+      const rawDow = s.dayOfWeek;
+      const dow =
+        typeof rawDow === 'number' && Number.isInteger(rawDow) && rawDow >= 0 && rawDow <= 6 ? rawDow : si % 7;
       const sessionDate = new Date(startRef);
       sessionDate.setDate(startRef.getDate() + (weekNum - 1) * 7 + dow);
       const endDate = new Date(sessionDate);
@@ -150,7 +160,7 @@ export function buildProgramIcs(
       const desc = descParts.join('\n');
       // UID детерминированный (без времени): повторный экспорт того же плана обновляет
       // события в календаре, а не добавляет дубликаты.
-      const uid = `${uidBase}-w${weekNum}-d${si}@bodybuildhealth.local`;
+      const uid = `${uidBase}-${uidPrefix}w${weekNum}-d${si}@bodybuildhealth.local`;
       pushFolded(lines, 'BEGIN:VEVENT');
       pushFolded(lines, `UID:${uid}`);
       pushFolded(lines, `DTSTAMP:${formatIcsDate(new Date())}`);
@@ -162,21 +172,17 @@ export function buildProgramIcs(
     });
   };
 
-  if (program.bb?.weeks?.length) {
-    for (const w of program.bb.weeks) {
-      addWeek(w.week, w.sessions as any, w.phase);
-    }
-  } else if (program.pl?.sourceCycleId) {
-    // ПЛ-ссылка на LMS-цикл: недели берём из самого цикла, а не из пустого оверлея —
-    // иначе в календарь уезжала одна неделя стартера с тремя пустыми упражнениями.
-    const cycleId = program.pl.sourceCycleId;
-    const cycle = getCycleById(cycleId);
-    const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
-    const dowBySession: Record<number, number> = {};
-    for (const s of program.pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
-    const phaseLabel = cycle?.meta.period ?? 'цикл';
+  /** LMS-цикл → события календаря (PL-ссылка и PL-половина гибрида). */
+  const addLmsWeeks = (
+    cycleId: string,
+    workMax: { squat?: number; bench?: number; dead?: number },
+    dowBySession: Record<number, number>,
+    totalWeeks: number,
+    phaseLabel: string,
+    uidPrefix = '',
+  ) => {
     for (let weekNumber = 1; weekNumber <= totalWeeks; weekNumber++) {
-      const days = lmsCycleToSchedule(cycleId, program.pl.workMax ?? {}, dowBySession, weekNumber);
+      const days = lmsCycleToSchedule(cycleId, workMax, dowBySession, weekNumber);
       if (days.length === 0) break;
       const sessions = days.map((day, di) => ({
         name: day.dowLabel ? `${day.label} (${day.dowLabel})` : day.label,
@@ -194,8 +200,23 @@ export function buildProgramIcs(
           ),
         })),
       }));
-      addWeek(weekNumber, sessions as any, phaseLabel);
+      addWeek(weekNumber, sessions as any, phaseLabel, uidPrefix);
     }
+  };
+
+  if (program.bb?.weeks?.length) {
+    for (const w of program.bb.weeks) {
+      addWeek(w.week, w.sessions as any, w.phase);
+    }
+  } else if (program.pl?.sourceCycleId) {
+    // ПЛ-ссылка на LMS-цикл: недели берём из самого цикла, а не из пустого оверлея —
+    // иначе в календарь уезжала одна неделя стартера с тремя пустыми упражнениями.
+    const cycleId = program.pl.sourceCycleId;
+    const cycle = getReferencedCycle(program);
+    const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
+    const dowBySession: Record<number, number> = {};
+    for (const s of program.pl.schedule ?? []) dowBySession[s.sessionIdx] = s.dayOfWeek;
+    addLmsWeeks(cycleId, program.pl.workMax ?? {}, dowBySession, totalWeeks, cycle?.meta.period ?? 'цикл');
   } else if (program.pl?.customWeeks?.length) {
     for (const w of program.pl.customWeeks) {
       const sess = w.days.map((d, di) => ({
@@ -204,7 +225,14 @@ export function buildProgramIcs(
         focus: '',
         blocks: d.exercises.map((e) => ({
           exerciseName: e.name,
-          sets: e.sets.map((s) => ({ reps: s.reps, rir: s.rir ?? 2, weight: undefined })),
+          // `sets: 3` — это 3 подхода; одним элементом массив давал в календаре «1×5».
+          sets: (e.sets ?? []).flatMap((s) =>
+            Array.from({ length: Math.max(1, Math.trunc(Number(s.sets)) || 1) }, () => ({
+              reps: s.reps,
+              rir: s.rir ?? 2,
+              weight: undefined,
+            })),
+          ),
         })),
       }));
       addWeek(w.week, sess as any, w.phase);
@@ -217,9 +245,28 @@ export function buildProgramIcs(
     for (const w of program.combat.weeks) {
       addWeek(w.week, w.sessions as any, w.phase);
     }
-  } else if (program.hybrid?.bbWeeks?.length) {
-    for (const w of program.hybrid.bbWeeks) {
-      addWeek(w.week, w.sessions as any, w.phase);
+  } else if (program.hybrid && (program.hybrid.bbWeeks?.length || program.hybrid.plRef?.sourceCycleId)) {
+    // Гибрид = BB-часть + PL-часть. Без PL-ссылки экспортируем только bbWeeks
+    // (прежнее поведение). С plRef.sourceCycleId дополнительно разворачиваем
+    // LMS-цикл: getReferencedCycle читает только pl.sourceCycleId, поэтому
+    // гибридную ссылку резолвим напрямую.
+    for (const w of program.hybrid.bbWeeks ?? []) {
+      addWeek(w.week, w.sessions as any, w.phase, 'bb-');
+    }
+    const cycleId = program.hybrid.plRef?.sourceCycleId;
+    if (cycleId) {
+      const cycle = getCycleById(cycleId);
+      const totalWeeks = Math.max(1, Math.min(52, cycle?.meta.weeks ?? program.meta.weeks ?? 4));
+      const wm = program.hybrid.workMax;
+      // hybrid.workMax называет становую «deadlift», lmsCycleToSchedule ждёт «dead».
+      addLmsWeeks(
+        cycleId,
+        { squat: wm?.squat, bench: wm?.bench, dead: wm?.deadlift },
+        {},
+        totalWeeks,
+        cycle?.meta.period ?? 'цикл',
+        'pl-',
+      );
     }
   } else {
     // fallback: meta.weeks as empty (с тем же потолком, что в валидаторе)
@@ -233,14 +280,28 @@ export function buildProgramIcs(
   return lines.join('\r\n');
 }
 
-export function downloadIcs(filename: string, ics: string): void {
-  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = filename.endsWith('.ics') ? filename : filename + '.ics';
-  document.body.appendChild(a);
-  a.click();
-  document.body.removeChild(a);
-  URL.revokeObjectURL(url);
+export async function downloadIcs(filename: string, ics: string): Promise<ApkShareOutcome> {
+  const name = filename.toLowerCase().endsWith('.ics') ? filename : filename + '.ics';
+  if (isNativeApp()) return saveTextFileApk(name, ics, 'text/calendar;charset=utf-8');
+  try {
+    // RFC 5545: BOM в календаре ломает парсеры; веб-путь — Blob с отложенным revoke.
+    const blob = new Blob([ics.replace(/^\uFEFF/, '')], { type: 'text/calendar;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => {
+      try {
+        URL.revokeObjectURL(url);
+      } catch {
+        /* ignore */
+      }
+    }, 1000);
+    return 'saved';
+  } catch {
+    return 'failed';
+  }
 }

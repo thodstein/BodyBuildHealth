@@ -143,6 +143,7 @@ import { distributePhases, PHASE_CONFIGS } from './phase-periodization';
 import { suggestFeeders } from '../../../engines/bb/bb-autocoach.engine';
 import { useDataLink } from '../../../core/data-link';
 import { isNativeApp } from '../../../core/app-platform';
+import { saveTextFileApk, type ApkShareOutcome } from '../../../core/apk-share';
 import { NativeEmptyArt } from '../../native/NativeEmpty';
 import { findSubstitutions } from '../../../engines/exercise-substitution.engine';
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
@@ -151,7 +152,7 @@ import type { Exercise } from '../../../core/types';
 import { detectLift } from '../../../engines/lms/lms-to-pl';
 import { ManualProgramWizard, type WizardStep, type WizardDirection } from './ManualProgramWizard';
 import { buildBBUserProgramFromProfileAsync } from './auto-fill-draft';
-import { sessionDayOfWeek } from './program-editor-logic';
+import { applyPlDeloadProtocol, sessionDayOfWeek } from './program-editor-logic';
 import { periodLabelRu } from '../../../data/lms-cycles/period-labels';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
 
@@ -208,6 +209,25 @@ const SOURCE_LABEL: Record<string, string> = {
   cloned_cycle: 'клон цикла',
   from_build: 'из сборки',
 };
+
+/** Программа всё ещё в хранилище после `deleteUserProgram` → запись не легла
+ *  (квота/приватный режим). Чекпоинты и undo-историю в этом случае чистить
+ *  нельзя: они принадлежат живой программе. */
+export function programStillExists(list: UserProgram[], id: string): boolean {
+  return list.some((p) => p.meta.id === id);
+}
+
+/** Программа из внешнего JSON: форма + блокирующие ошибки (пустое имя
+ *  упражнения, 0 подходов, пустой заголовок…). Возвращает причину отказа,
+ *  чтобы тост объяснил пользователю, что именно не так. */
+export function checkImportedProgram(
+  value: unknown,
+): { ok: true; program: UserProgram } | { ok: false; reason: string } {
+  if (!isUserProgramShape(value)) return { ok: false, reason: 'не похоже на программу' };
+  const blocking = getProgramBlockingIssue(value);
+  if (blocking) return { ok: false, reason: blocking.message };
+  return { ok: true, program: value };
+}
 
 const btn: React.CSSProperties = { ...BTN, flex: 1, minWidth: 0 };
 const ghostBtn: React.CSSProperties = { ...BTN_GHOST, flex: 1, minWidth: 0 };
@@ -397,6 +417,7 @@ export const ProgramManagerPanel: React.FC = () => {
   const [emptyQuickExpanded, setEmptyQuickExpanded] = useState(false);
   const [icsHour, setIcsHour] = useState(9);
   const [icsDur, setIcsDur] = useState(75);
+  const [exportBusy, setExportBusy] = useState<string | null>(null);
 
   // Последовательные шаги конструктора. Создание/открытие программы
   // автоматически переводит на шаг «Редактор», сохранение на «Итог» — обратно в выбор.
@@ -465,6 +486,15 @@ export const ProgramManagerPanel: React.FC = () => {
     setToast(m);
     setTimeout(() => setToast(''), 2200);
   }, []);
+  const reportExport = useCallback(
+    (outcome: ApkShareOutcome, okMessage: string) => {
+      if (outcome === 'failed') flash('⚠ Не удалось сохранить файл — повторите');
+      else if (outcome === 'shared') flash('📤 Отправлено');
+      else if (outcome === 'saved') flash(okMessage);
+      else flash('📋 Скопировано');
+    },
+    [flash],
+  );
 
   const closeEditor = useCallback(() => {
     setEditing(null);
@@ -631,6 +661,17 @@ export const ProgramManagerPanel: React.FC = () => {
             ],
           })),
         }));
+        // Каждая 4-я неделя — делод: протокол (−30 % подходов, RIR +2) применяем сразу,
+        // иначе бейдж «Разгрузка» расходится с содержимым до первого ручного тумблера.
+        p.pl.customWeeks = p.pl.customWeeks.map((week) =>
+          week.deload
+            ? {
+                ...week,
+                deloadApplied: true,
+                days: week.days.map((day) => ({ ...day, exercises: applyPlDeloadProtocol(day.exercises) })),
+              }
+            : week,
+        );
         p.pl.schedule = Array.from({ length: wizardDays }, (_, i) => ({ sessionIdx: i, dayOfWeek: i % 7 }));
       } else if (wizardDir === 'hybrid' && p.hybrid) {
         p.hybrid.bbWeeks = buildBBSkeleton(Math.max(1, wizardDays - 2), wizardWeeks);
@@ -769,7 +810,14 @@ export const ProgramManagerPanel: React.FC = () => {
       danger: true,
     });
     if (!ok) return;
-    deleteUserProgram(id);
+    const remaining = deleteUserProgram(id);
+    if (programStillExists(remaining, id)) {
+      // Запись не легла — программа осталась в хранилище. Чистка чекпоинтов и
+      // undo-истории здесь уничтожила бы данные живой программы.
+      refresh();
+      flash('⚠ Не удалось удалить программу: хранилище недоступно');
+      return;
+    }
     // Сироты: снимки undo и контрольные точки удалённой программы занимали бы
     // квоту и не были бы видны ни в одной карточке.
     removeCheckpointsForProgram(id);
@@ -792,17 +840,19 @@ export const ProgramManagerPanel: React.FC = () => {
       if (!file) return;
       try {
         const text = await file.text();
-        const data = JSON.parse(text);
+        // Excel/Windows-редакторы часто пишут BOM: JSON.parse('\uFEFF{...}') падает.
+        const data = JSON.parse(text.replace(/^\uFEFF/, ''));
         const candidate: unknown = Array.isArray(data) ? (data as unknown[])[0] : data;
-        if (!isUserProgramShape(candidate)) {
-          flash('⚠ Неверный формат JSON — не похоже на программу');
+        const checked = checkImportedProgram(candidate);
+        if (!checked.ok) {
+          flash('⚠ Импорт отклонён: ' + checked.reason);
           return;
         }
-        const prog = candidate as import('../../../engines/user-program/user-program.types').UserProgram;
+        const prog = checked.program;
         if (programs.some((p) => p.meta.id === prog.meta.id)) {
           prog.meta.id = prog.meta.id + '_' + Date.now().toString(36);
         }
-        const imported = trySaveUserProgram(prog as any, 'Импорт JSON');
+        const imported = trySaveUserProgram(prog, 'Импорт JSON');
         if (!imported.ok) {
           flash(
             imported.reason === 'invalid'
@@ -1490,16 +1540,23 @@ export const ProgramManagerPanel: React.FC = () => {
               </button>
               <button
                 style={{ ...CARD_BTN, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                onClick={() => {
-                  const json = JSON.stringify(p, null, 2);
-                  const blob = new Blob([json], { type: 'application/json' });
-                  const url = URL.createObjectURL(blob);
-                  const a = document.createElement('a');
-                  a.href = url;
-                  a.download = (p.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.json';
-                  a.click();
-                  URL.revokeObjectURL(url);
-                  flash('📤 Экспортировано');
+                disabled={exportBusy !== null}
+                onClick={async () => {
+                  if (exportBusy) return;
+                  setExportBusy('json');
+                  try {
+                    const json = JSON.stringify(p, null, 2);
+                    const outcome = await saveTextFileApk(
+                      (p.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.json',
+                      json,
+                      'application/json;charset=utf-8',
+                    );
+                    reportExport(outcome, '📤 JSON сохранён');
+                  } catch {
+                    flash('⚠ Не удалось экспортировать JSON');
+                  } finally {
+                    setExportBusy(null);
+                  }
                 }}
               >
                 <span style={{ fontSize: 16 }}>📄</span>
@@ -1508,13 +1565,25 @@ export const ProgramManagerPanel: React.FC = () => {
               </button>
               <button
                 style={{ ...CARD_BTN, minHeight: 56, alignItems: 'center', justifyContent: 'center', gap: 4 }}
-                onClick={() => {
+                disabled={exportBusy !== null}
+                onClick={async () => {
+                  if (exportBusy) return;
+                  if (p.meta.direction === 'pl' && p.pl?.sourceCycleId && !getReferencedCycle(p)) {
+                    flash('⚠ Цикл не найден — календарь собрать не из чего');
+                    return;
+                  }
+                  setExportBusy('ics');
                   try {
                     const ics = buildProgramIcs(p, undefined, { startHour: icsHour, durationMin: icsDur });
-                    downloadIcs((p.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.ics', ics);
-                    flash('📅 ICS скачан');
+                    const outcome = await downloadIcs(
+                      (p.meta.title || 'program').replace(/[^\wа-яА-ЯёЁ -]/g, '') + '.ics',
+                      ics,
+                    );
+                    reportExport(outcome, '📅 ICS сохранён');
                   } catch {
                     flash('⚠ Не удалось собрать ICS');
+                  } finally {
+                    setExportBusy(null);
                   }
                 }}
               >
@@ -2550,20 +2619,27 @@ export const ProgramManagerPanel: React.FC = () => {
           {/* P1-6: JSON экспорт/импорт — иконки исправлены: 📤 экспорт, 📥 импорт */}
           <button
             style={{ ...BTN_GHOST, padding: '3px 8px', fontSize: 10, minHeight: 44 }}
-            onClick={() => {
-              const json = JSON.stringify(programs, null, 2);
-              const blob = new Blob([json], { type: 'application/json' });
-              const url = URL.createObjectURL(blob);
-              const a = document.createElement('a');
-              a.href = url;
-              a.download = 'bodybuildhealth-programs-' + localIsoDate() + '.json';
-              a.click();
-              URL.revokeObjectURL(url);
-              flash('📤 Экспортировано ' + programs.length + ' программ');
+            disabled={exportBusy !== null}
+            onClick={async () => {
+              if (exportBusy) return;
+              setExportBusy('bulk');
+              try {
+                const json = JSON.stringify(programs, null, 2);
+                const outcome = await saveTextFileApk(
+                  'bodybuildhealth-programs-' + localIsoDate() + '.json',
+                  json,
+                  'application/json;charset=utf-8',
+                );
+                reportExport(outcome, '📤 Экспортировано ' + programs.length + ' программ');
+              } catch {
+                flash('⚠ Не удалось экспортировать программы');
+              } finally {
+                setExportBusy(null);
+              }
             }}
             title="Экспорт всех программ в JSON"
           >
-            📤 Экспорт
+            {exportBusy === 'bulk' ? '⏳ Экспорт' : '📤 Экспорт'}
           </button>
           <label
             style={{
@@ -2579,6 +2655,7 @@ export const ProgramManagerPanel: React.FC = () => {
             <input
               type="file"
               accept=".json"
+              aria-label="Импортировать все программы из JSON"
               style={{ position: 'absolute', inset: 0, opacity: 0, cursor: 'pointer' }}
               onChange={(e) => {
                 const file = e.target.files?.[0];
@@ -2586,26 +2663,37 @@ export const ProgramManagerPanel: React.FC = () => {
                 const reader = new FileReader();
                 reader.onload = () => {
                   try {
-                    const imported = JSON.parse(reader.result as string);
+                    // BOM из Windows/Excel перед JSON.parse: снимаем, иначе «неверный формат».
+                    const imported = JSON.parse(String(reader.result ?? '').replace(/^\uFEFF/, ''));
                     if (!Array.isArray(imported)) throw new Error('Not an array');
                     let added = 0;
+                    let invalid = 0;
                     let failed = 0;
                     const importedIds = new Set(programs.map((program) => program.meta.id));
                     for (const p of imported) {
-                      if (!isUserProgramShape(p)) continue;
-                      if (importedIds.has(p.meta.id)) continue;
-                      const saved = trySaveUserProgram(p, 'Импорт JSON');
+                      // Форма + блокирующие ошибки: битую программу не пишем,
+                      // иначе она всплывёт в списке и «сломает» сохранение.
+                      const checked = checkImportedProgram(p);
+                      if (!checked.ok) {
+                        invalid += 1;
+                        continue;
+                      }
+                      const prog = checked.program;
+                      if (importedIds.has(prog.meta.id)) continue;
+                      const saved = trySaveUserProgram(prog, 'Импорт JSON');
                       if (!saved.ok) {
                         failed += 1;
                         continue;
                       }
-                      importedIds.add(p.meta.id);
+                      importedIds.add(prog.meta.id);
                       added++;
                     }
                     refresh();
+                    const rejected = invalid + failed;
                     flash(
-                      failed > 0
-                        ? `⚠ Импортировано ${added}, не сохранено ${failed}: нет места в хранилище`
+                      rejected > 0
+                        ? `⚠ Импортировано ${added}, отклонено ${rejected}` +
+                            (failed > 0 ? ' · нет места в хранилище' : ' · неверный формат или ошибки валидации')
                         : '📥 Импортировано: ' + added + ' новых программ',
                     );
                   } catch {

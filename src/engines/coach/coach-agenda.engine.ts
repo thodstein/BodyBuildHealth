@@ -398,6 +398,12 @@ function readSessionDates(storage: AgendaStorage | null | undefined): Set<string
       if (iso) out.add(iso);
     }
   }
+  // «✓ Отм.» календаря закрывает день без лога — иначе агенда показывала
+  // тренировку невыполненной после ручной отметки.
+  for (const raw of readArray(storage, 'he_cal_manual')) {
+    const iso = validIso(raw);
+    if (iso) out.add(iso);
+  }
   return out;
 }
 
@@ -891,6 +897,17 @@ function takenSubstances(ctx: AgendaContext, iso: string): Set<string> {
   return out;
 }
 
+/**
+ * Время старта тренировки в минутах от полуночи — из графика профиля
+ * (`schedule.startTime`). Без валидного времени не выдумываем окно preWO/intra.
+ */
+function trainingStartMinutes(training: JsonRecord | null): number | undefined {
+  const schedule = training && isRecord(training.schedule) ? training.schedule : null;
+  const start = validTime(schedule?.startTime);
+  if (!start) return undefined;
+  return Number(start.slice(0, 2)) * 60 + Number(start.slice(3, 5));
+}
+
 function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   // «Образ жизни» — не приём БАДов: у него свой источник и своя строка.
   const planIds = ctx.supplementPlan.filter((id) => !isLifestyleSupportId(id));
@@ -900,18 +917,32 @@ function supplementEvents(ctx: AgendaContext, from: string, to: string): CoachAg
   const weightKg = Math.max(30, num(personal?.weight) || 80);
   const sex = text(personal?.sex, 10) === 'female' ? 'female' : 'male';
   const goal = text(training?.primaryGoal, 20) || undefined;
+  // Окно тренировки: без него preWO уезжал к завтраку, а intra — в «любой приём».
+  const trainStartMin = trainingStartMinutes(training);
 
   const supplements = planIds.map((id) => ({ id, nameRu: supportNameRu(id) }));
   const out: CoachAgendaEvent[] = [];
 
   eachDate(from, to, (iso) => {
     const { meals } = mealsForDate(ctx, iso);
+    const trainingDay = isPlanTrainingDay(ctx, training, iso);
+    let trainDurationMin: number | undefined;
+    if (trainingDay && ctx.runtimeDays.length > 0) {
+      const idx = pickTrainingDayIndex(ctx, training, iso, ctx.runtimeDays.length);
+      const day = ctx.runtimeDays[idx % ctx.runtimeDays.length];
+      if (isRecord(day)) {
+        const duration = num(day.durationMin) || num(day.duration);
+        if (duration > 0) trainDurationMin = Math.round(duration);
+      }
+    }
     let timing;
     try {
       timing = buildSupplementTiming({
         supplements,
         meals,
-        isTrainingDay: isPlanTrainingDay(ctx, training, iso),
+        isTrainingDay: trainingDay,
+        trainStartMin: trainingDay ? trainStartMin : undefined,
+        trainDurationMin,
         weightKg,
         sex,
         goal,

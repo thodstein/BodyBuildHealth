@@ -16,7 +16,7 @@ import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
 import { RU_POINTS, RU_PROGRAMS, ruCount } from '../../../engines/ru-plural';
 import { isUserProgramShape } from '../../../engines/user-program/program-store';
-import { isCheckpoint } from './checkpoints';
+import { isCheckpoint, parseCheckpoint } from './checkpoints';
 import { useConfirmDialog } from './ConfirmDialog';
 import {
   CHECKPOINTS_KEY,
@@ -33,6 +33,9 @@ import {
 import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, HINT_SM } from './ManualUI';
 
 type Status = { tone: 'ok' | 'error' | 'info'; text: string };
+
+/** «1 битая программа», «2 битые программы», «5 битых программ». */
+const RU_DROPPED_PROGRAMS = ['битая программа', 'битые программы', 'битых программ'] as const;
 
 function localStore(): Storage | null {
   try {
@@ -52,11 +55,13 @@ function countPrograms(backup: ManualBackup): number {
   }
 }
 
-/** Только валидные контрольные точки (`isCheckpoint`: id/programId/title/at/json). */
+/** Только валидные контрольные точки (`isCheckpoint` + json разбирается в UserProgram). */
 function countCheckpoints(backup: ManualBackup): number {
   try {
     const parsed = JSON.parse(backup.keys[CHECKPOINTS_KEY] ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter(isCheckpoint).length : 0;
+    return Array.isArray(parsed)
+      ? parsed.filter((item) => isCheckpoint(item) && parseCheckpoint(item) !== null).length
+      : 0;
   } catch {
     return 0;
   }
@@ -143,9 +148,13 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
       const oversizeNote = oversize.length
         ? `\n⚠ Не вошли в бэкап: ${oversize.map(manualBackupKeyLabel).join(', ')}.`
         : '';
+      const droppedNote =
+        backup.droppedPrograms > 0
+          ? `\n⚠ Пропущено ${ruCount(backup.droppedPrograms, RU_DROPPED_PROGRAMS)}: повреждены и не вошли в файл.`
+          : '';
       setStatus({
         tone: 'ok',
-        text: `${shareOutcomeLabel(outcome)}: ${describeBackupKeys(backup, Object.keys(backup.keys))}.${oversizeNote}`,
+        text: `${shareOutcomeLabel(outcome)}: ${describeBackupKeys(backup, Object.keys(backup.keys))}.${oversizeNote}${droppedNote}`,
       });
     } catch (err) {
       setStatus({
@@ -198,14 +207,18 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
       const skippedNote = result.skipped.length
         ? `\nНе записано: ${result.skipped.map(manualBackupKeyLabel).join(', ')}.`
         : '';
+      const checkpointNote =
+        result.droppedCheckpoints > 0
+          ? `\n⚠ Пропущено контрольных точек: ${result.droppedCheckpoints} (битые или сверх лимита 20/1 МБ).`
+          : '';
       if (result.error) {
-        setStatus({ tone: 'error', text: `⚠ ${result.error}${skippedNote}` });
+        setStatus({ tone: 'error', text: `⚠ ${result.error}${skippedNote}${checkpointNote}` });
         if (!result.rolledBack && result.restored.length > 0) onRestored(false);
         return;
       }
       setStatus({
         tone: 'ok',
-        text: `✅ Восстановлено: ${describeBackupKeys(parsed.backup, result.restored)}.${skippedNote}`,
+        text: `✅ Восстановлено: ${describeBackupKeys(parsed.backup, result.restored)}.${skippedNote}${checkpointNote}`,
       });
       onRestored(true);
     } catch (err) {

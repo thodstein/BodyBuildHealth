@@ -14,8 +14,9 @@
  *  - Cluster (Haff), Lengthened partials (Wolf 2023), Meadows Mountain Dog (pre-exhaust)
  *
  * Волна 5.5 (BB-AUTO-EXHAUSTIVE-PRO): философия схем — ТАЙМ-ЭФФЕКТИВНОСТЬ и
- * управляемость утомления, не превосходство. Sødal 2023: drop-set ≈ традиционные
- * подходы (SMD 0.04); Havers 2026 / Tsartsapakis 2026: rest-pause — небольшой плюс;
+ * управляемость утомления, не превосходство. Sødal 2023 (PMID 37523092): drop-set ≈
+ * традиционные подходы (between-group SMD 0.155, p=0.392 — разницы нет);
+ * Havers 2026 / Tsartsapakis 2026: rest-pause — небольшой плюс;
  * Enes 2025: темп/схема минимально влияют при равном усилии до отказа. Схема
  * выбирается по времени, комфорту суставов и профилю атлета, а не как «лучшая».
  */
@@ -108,7 +109,8 @@ export const REP_SCHEMES: Record<RepSchemeId, RepScheme> = {
     restSec: 15,
     tempo: '2-1-1-0',
     techniques: ['myo_reps'],
-    description: 'Активация 12-20 + мини-сеты 4×4 с 15с паузой. Тайм-эффективность: меньше полных подходов, стимул сопоставим (Sødal 2023).',
+    description:
+      'Активация 12-20 + мини-сеты 4×4 с 15с паузой. Тайм-эффективность: меньше полных подходов, стимул сопоставим (Sødal 2023).',
     evidence: 'Borge Fagerli Myo-reps',
     pedHint: ['MGF', 'IGF1', 'GH'],
   },
@@ -148,7 +150,8 @@ export const REP_SCHEMES: Record<RepSchemeId, RepScheme> = {
     restSec: 75,
     tempo: '3-1-1-0',
     techniques: ['gvt'],
-    description: 'GVT: 10×10, 75с, 60% 1RM. Высокообъёмный блок — плотность по времени; превосходства над классикой нет (Schoenfeld 2017: 6-30 повт эквивалентны при равном усилии).',
+    description:
+      'GVT: 10×10, 75с, 60% 1RM. Высокообъёмный блок — плотность по времени; превосходства над классикой нет (Schoenfeld 2017: 6-30 повт эквивалентны при равном усилии).',
     evidence: 'Poliquin GVT',
   },
   gironda_8x8: {
@@ -223,7 +226,15 @@ export interface SchemeForInput {
   goal?: string;
   focus?: BBTrainingFocus;
   phase?: BBPhase;
-  pedProfile?: { hasAAS?: boolean; hasGH?: boolean; hasInsulin?: boolean; hasMGF?: boolean; hasIGF1?: boolean; ghPlusInsulin?: boolean; pedPhase?: 'proliferation' | 'differentiation' | 'both' };
+  pedProfile?: {
+    hasAAS?: boolean;
+    hasGH?: boolean;
+    hasInsulin?: boolean;
+    hasMGF?: boolean;
+    hasIGF1?: boolean;
+    ghPlusInsulin?: boolean;
+    pedPhase?: 'proliferation' | 'differentiation' | 'both';
+  };
   level?: string;
   character?: 'тяж' | 'памп' | 'лёг';
   /**
@@ -245,7 +256,8 @@ export function schemeFor(input: SchemeForInput): RepSchemeId {
   const isAdv = level === 'advanced' || level === 'enhanced';
 
   // P0/P1-8: GH+insulin pump window — приоритетно для памп-дней (в intensification — BFR только при явном bfrAllowed !== false)
-  if (pedProfile?.ghPlusInsulin && phase === 'intensification' && character === 'памп' && input.bfrAllowed !== false) return 'bfr';
+  if (pedProfile?.ghPlusInsulin && phase === 'intensification' && character === 'памп' && input.bfrAllowed !== false)
+    return 'bfr';
   if (pedProfile?.ghPlusInsulin && character === 'памп') return 'pump_15_20';
 
   // MGF/IGF1 — фазировка (bb-ped-phasing.engine): MGF = пролиферация
@@ -264,7 +276,8 @@ export function schemeFor(input: SchemeForInput): RepSchemeId {
   // AAS heavy — DC / cluster для тяж. DC — только при явном разрешении
   // вызывающего (builder: dcMode + AAS ≥ 750). Иначе любая доза AAS
   // автоматически превращала intensification в 1-сетовый rest-pause.
-  if (pedProfile?.hasAAS && isAdv && character === 'тяж' && phase === 'intensification' && input.dcAllowed !== false) return 'dc_rp';
+  if (pedProfile?.hasAAS && isAdv && character === 'тяж' && phase === 'intensification' && input.dcAllowed !== false)
+    return 'dc_rp';
   if (pedProfile?.hasAAS && character === 'тяж' && phase === 'peaking') return 'cluster';
 
   // GH solo — BFR (только если разрешён явно) или lengthened_partial для суставов
@@ -329,9 +342,10 @@ export function levelMeetsMin(level: string | undefined, minLevel: string | unde
 export function applyBfrPattern(ex: any, workMaxValue: number): void {
   if ((ex as any).__bfrApplied || String(ex.comment || '').includes('BFR 30-15-15-15')) return;
   const existingWeight = Number(ex.workSets?.[0]?.weight || 0);
-  const bfrW = existingWeight > 0
-    ? Math.max(5, Math.round(existingWeight * 0.35 * 10) / 10)
-    : Math.max(5, Math.round(workMaxValue * 0.25 * 10) / 10);
+  const bfrW =
+    existingWeight > 0
+      ? Math.max(5, Math.round(existingWeight * 0.35 * 10) / 10)
+      : Math.max(5, Math.round(workMaxValue * 0.25 * 10) / 10);
   const reps = [30, 15, 15, 15];
   ex.sets = 4;
   ex.repsRange = [15, 30];
@@ -339,7 +353,13 @@ export function applyBfrPattern(ex: any, workMaxValue: number): void {
   ex.restSeconds = 30;
   ex.tempoSpec = '2-1-1-0';
   (ex as any).__bfrApplied = true;
-  ex.workSets = reps.map((r, i) => ({ reps: r, rir: i === 3 ? 1 : 2, weight: bfrW, tempo: '2-1-1-0', restSeconds: 30 }));
+  ex.workSets = reps.map((r, i) => ({
+    reps: r,
+    rir: i === 3 ? 1 : 2,
+    weight: bfrW,
+    tempo: '2-1-1-0',
+    restSeconds: 30,
+  }));
   if (!String(ex.comment || '').includes('BFR')) {
     ex.comment = `${ex.comment || ''} | 🩸 BFR 30-15-15-15 @${bfrW}кг (20-30% 1RM, 30с)`.trim().replace(/^\|\s*/, '');
   }
@@ -424,17 +444,15 @@ export function applySchemeToPlan(
         // primary дня (тяж и памп), иначе «4-й pamp-primary» оставался бы
         // урезанным без метки (аудит 2026-10).
         const exChar = ex.character || sess.character || 'тяж';
-        const heavyMatch = isHeavyTarget && ex.role === 'primary'
-          && (exChar === 'тяж' || scheme.id === 'dc_rp');
+        const heavyMatch = isHeavyTarget && ex.role === 'primary' && (exChar === 'тяж' || scheme.id === 'dc_rp');
         const pumpMatch = !isHeavyTarget && (exChar === 'памп' || exChar === 'лёг') && ex.role === 'accessory';
         if (!heavyMatch && !pumpMatch) continue;
         // Сохраняем число сетов (кап 5; 6 при packingApplied), меняем только loading.
         // DC (DoggCrapp) — протокол «1 рабочий слот» (RP 7+4+3): схема
         // действительно сокращает число подходов до одного.
         const maxSetCap = (sess as any).packingApplied ? 6 : 5;
-        const setCount = scheme.id === 'dc_rp'
-          ? 1
-          : Math.max(1, Math.min(maxSetCap, ex.workSets?.length || ex.sets || 3));
+        const setCount =
+          scheme.id === 'dc_rp' ? 1 : Math.max(1, Math.min(maxSetCap, ex.workSets?.length || ex.sets || 3));
         // Вес: относительное масштабирование от текущего веса упражнения (если он задан),
         // с фолбэком на Brzycki от workMax мышцы.
         const wm = workMax[ex.muscle] || proWorkmaxRatio?.(ex.muscle)?.(workMax) || defaultWorkMax?.(ex.muscle) || 50;
@@ -456,7 +474,7 @@ export function applySchemeToPlan(
           const prevRef = weightForRepMax(
             Math.max(1, Number(prevAnchor.reps) || 10),
             wm,
-            Number.isFinite(Number(prevAnchor.rir)) ? Number(prevAnchor.rir) : (Number(ex.rir) || 2),
+            Number.isFinite(Number(prevAnchor.rir)) ? Number(prevAnchor.rir) : Number(ex.rir) || 2,
             1,
           );
           if (prevRef > 0 && Math.abs(prevAnchor.weight - prevRef) / prevRef > 0.08) {
@@ -469,16 +487,18 @@ export function applySchemeToPlan(
         ex.rir = loading.rir;
         ex.restSeconds = loading.restSec;
         ex.tempoSpec = loading.tempo;
-        const carryTech = scheme.id !== 'dc_rp' && prevLast?.technique
-          ? { technique: prevLast.technique, miniSets: (prevLast as any).miniSets }
-          : null;
+        const carryTech =
+          scheme.id !== 'dc_rp' && prevLast?.technique
+            ? { technique: prevLast.technique, miniSets: (prevLast as any).miniSets }
+            : null;
         ex.sets = setCount;
         const topRatio = oldTopWeight > 0 && roundedNewWeight > 0 ? roundedNewWeight / oldTopWeight : 1;
         ex.workSets = Array.from({ length: setCount }, (_, idx) => {
           const prevSetW = Number(oldSetsSnapshot[idx]?.weight || 0);
-          const setW = idx === 0 || oldTopWeight <= 0 || prevSetW <= 0
-            ? roundedNewWeight
-            : Math.max(2.5, Math.min(roundedNewWeight, Math.round(prevSetW * topRatio * 10) / 10));
+          const setW =
+            idx === 0 || oldTopWeight <= 0 || prevSetW <= 0
+              ? roundedNewWeight
+              : Math.max(2.5, Math.min(roundedNewWeight, Math.round(prevSetW * topRatio * 10) / 10));
           const ws: any = {
             reps: loading.reps,
             rir: loading.rir,
@@ -492,12 +512,22 @@ export function applySchemeToPlan(
           }
           return ws;
         });
-        if (Array.isArray(ex.warmupSets) && ex.warmupSets.length > 0 && oldTopWeight > 0 && roundedNewWeight > 0 && oldTopWeight !== roundedNewWeight) {
+        if (
+          Array.isArray(ex.warmupSets) &&
+          ex.warmupSets.length > 0 &&
+          oldTopWeight > 0 &&
+          roundedNewWeight > 0 &&
+          oldTopWeight !== roundedNewWeight
+        ) {
           const wRatio = roundedNewWeight / oldTopWeight;
           ex.warmupSets = ex.warmupSets.map((ws: any) => ({
             ...ws,
-            ...(Number.isFinite(Number(ws?.load)) ? { load: Math.max(0, Math.round(Number(ws.load) * wRatio * 2) / 2) } : {}),
-            ...(Number.isFinite(Number(ws?.weight)) ? { weight: Math.max(0, Math.round(Number(ws.weight) * wRatio * 2) / 2) } : {}),
+            ...(Number.isFinite(Number(ws?.load))
+              ? { load: Math.max(0, Math.round(Number(ws.load) * wRatio * 2) / 2) }
+              : {}),
+            ...(Number.isFinite(Number(ws?.weight))
+              ? { weight: Math.max(0, Math.round(Number(ws.weight) * wRatio * 2) / 2) }
+              : {}),
           }));
         }
         // Не оставлять старую заявку «3×8-12» рядом с новым числом сетов/повторов.
