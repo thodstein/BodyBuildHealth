@@ -79,6 +79,7 @@ import {
 import { postShowRecoveryProgress } from '../../../engines/bb/bb-peak-pro.engine';
 import { getWeightLog } from '../../../engines/profile-store';
 import { ruCount, RU_DAYS, RU_SESSIONS_IN, RU_WEEKS } from '../../../engines/ru-plural';
+import { BbPrepVisualCheckinCard } from './BbPrepVisualCheckinCard';
 
 export interface BbContestPrepCtx {
   [key: string]: any;
@@ -1004,6 +1005,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
     setWkSteps,
     flash,
     savePrepToProfile,
+    onApplySpecTargets,
   } = ctx;
   return (
     <>
@@ -1880,6 +1882,13 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
           )}
         </div>
       )}
+
+      <BbPrepVisualCheckinCard
+        category={(prepPlan.category || 'classic_physique') as BBContestCategory}
+        weeksOut={prepPlan.preparation?.weeks ?? 12}
+        defaultWeightKg={Number(wkWeight) || 80}
+        onApplySpecTargets={onApplySpecTargets}
+      />
 
       {/* <</Preview>> */}
     </>

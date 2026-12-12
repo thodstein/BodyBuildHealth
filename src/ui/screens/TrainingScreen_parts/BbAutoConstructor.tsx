@@ -308,6 +308,7 @@ import {
   type BBInlineEdit,
 } from './bb-auto-constructor-shared';
 import { resolveBbAutoOpenStep, shouldFollowExternalPlan, annualBlockCtxIsFresh, clampBbWeek } from './bb-auto-nav';
+import { buildBBQualityReportTxt } from './bb-auto-plan-utils';
 import { BbSplitStep } from './bb-step-split';
 import { BbPedWorkMaxStep } from './bb-step-ped';
 import { BbWeightsStep } from './bb-step-weights';
@@ -973,6 +974,15 @@ export const BbAutoConstructor: React.FC = () => {
       return null;
     }
   }, [wearableTick]);
+  useEffect(() => {
+    const syncWearable = () => setWearableTick(t => t + 1);
+    window.addEventListener('he-wearable-updated', syncWearable);
+    window.addEventListener('storage', syncWearable);
+    return () => {
+      window.removeEventListener('he-wearable-updated', syncWearable);
+      window.removeEventListener('storage', syncWearable);
+    };
+  }, []);
   // P1: VBT — ввод скорости лучшего/последнего повтора для рекомендации нагрузки.
   const [vbtInput, setVbtInput] = useState<{ lift: string; best: string; last: string }>({
     lift: 'bench',
@@ -6253,30 +6263,14 @@ export const BbAutoConstructor: React.FC = () => {
         message: string;
       }>;
       const recs = generateActionableRecommendations(plan, issues as any);
-      const lines: string[] = [`ББ-ПЛАН: ${plan.pattern?.name || 'план'} · ${plan.weeks.length} нед`, ''];
+      const safety = computePlanSafety(plan);
+      let reportText = '';
       try {
-        lines.push(buildBBPlanReportText(plan));
+        reportText = buildBBPlanReportText(plan);
       } catch {
         /* базовая сводка недоступна */
       }
-      if (qualityReport) {
-        lines.push('', `КАЧЕСТВО: ${qualityReport.score}/100 (${qualityReport.riskLevel})`);
-        for (const i of (qualityReport.issues || []).slice(0, 15))
-          lines.push(`  • [${i.source}]${i.week ? ` нед ${i.week}` : ''} ${i.message}`);
-      }
-      const safety = computePlanSafety(plan);
-
-      lines.push('', `БЕЗОПАСНОСТЬ: ${safety.score}/100 (${safety.riskLevel})`);
-      for (const r of (safety.recommendations || []).slice(0, 5)) lines.push(`  • ${r}`);
-      const errs = issues.filter((i) => i.level === 'error');
-      const warns = issues.filter((i) => i.level === 'warning');
-      lines.push('', `ВАЛИДАТОР: ${ruCount(errs.length, RU_ERRORS)}, ${ruCount(warns.length, RU_WARNINGS)}`);
-      for (const i of issues.slice(0, 20)) lines.push(`  [${i.level}] ${i.message}`);
-      if (recs.length) {
-        lines.push('', 'РЕКОМЕНДАЦИИ:');
-        for (const r of recs.slice(0, 10)) lines.push(`  (${r.priority}) ${r.action}`);
-      }
-      const text = lines.join('\n');
+      const text = buildBBQualityReportTxt(plan, { reportText, qualityReport, safety, recommendations: recs });
       void saveTextFileApk(`bb-report-${plan.pattern?.id || 'plan'}.txt`, text, 'text/plain;charset=utf-8').then(
         (res) => {
           flash(
@@ -7617,6 +7611,24 @@ export const BbAutoConstructor: React.FC = () => {
       liveFull,
       liveVisual,
       liveWater,
+      onApplySpecTargets: (muscles: string[]) => {
+        const nextTargets = normalizeSpecializationTargets(muscles).slice(0, 2);
+        if (nextTargets.length === 0) return;
+        setSpecBlocks((prev) =>
+          prev.length > 0
+            ? [{ ...prev[0], targets: nextTargets }, ...prev.slice(1)]
+            : [
+                {
+                  id: 'spec-block-1',
+                  weeks: Math.min(6, Math.max(3, bbWeeks || 5)),
+                  targets: nextTargets,
+                  tradeoffMode: 'none' as const,
+                  donors: [],
+                },
+              ],
+        );
+        flash(`🎯 Специализация обновлена: ${nextTargets.join(', ')}`);
+      },
       peakSpec,
       peakWeekCategory,
       peds: effectivePeds,

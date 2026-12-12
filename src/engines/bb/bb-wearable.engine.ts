@@ -1,70 +1,104 @@
 /**
- * bb-wearable.engine.ts — P2 D: слой-слияние данных носимых устройств в recovery.
- *
- * Per плана §2.4: реального источника данных в приложении пока нет (Telegram Mini App),
- * поэтому реализуется ТОЛЬКО слой-слияние: если появится ключ `he_wearable_daily`
- * (HRV baseline/утренний, сон, шаги, resting HR), он перекрывает ручной ввод
- * в computeBBRecoveryScore. Без данных — нейтрально (ручной ввод из профиля остаётся).
- *
- * Капы не меняются — мягкое уточнение восстановления.
+ * bb-wearable.engine.ts — интеграция данных носимого устройства (Apple Health /
+ * Health Connect / Garmin / Oura / Whoop) в расчёт восстановления и адаптации BB-плана.
  */
 
+import {
+  computePersonalHrvBaseline,
+  loadWearableHistory,
+  WEARABLE_DAILY_KEY,
+  type WearableSource,
+} from '../../core/health-telemetry-bridge';
+
 export interface WearableDaily {
-  morningHRV?: number;
-  restingHR?: number;
-  sleepHours?: number;
+  morningHRV?: number; // мс (утренний RMSSD)
+  restingHR?: number; // уд/мин
+  sleepHours?: number; // часы
   steps?: number;
-  date?: string;
+  date?: string; // ISO
+  /** Персональный baseline HRV (мс) за скользящие 14-30 дней. */
+  hrvBaseline?: number;
+  /** Источник данных телеметрии. */
+  source?: WearableSource;
+  syncedAt?: string;
 }
 
-/** Прочитать дневные данные носимого (null — нет). */
+/** Безопасное чтение последних данных из localStorage (`he_wearable_daily`). */
 export function readWearableDaily(): WearableDaily | null {
   try {
-    const raw = localStorage.getItem('he_wearable_daily');
+    if (typeof localStorage === 'undefined') return null;
+    const raw = localStorage.getItem(WEARABLE_DAILY_KEY);
     if (!raw) return null;
     const p = JSON.parse(raw);
-    if (p === null || typeof p !== 'object') return null;
-    return p as WearableDaily;
+    return p && typeof p === 'object' ? (p as WearableDaily) : null;
   } catch {
     return null;
   }
 }
 
-/** Слить носимые данные с ручным профилем: носимые приоритетнее, если число валидно. */
-export function mergeWearableIntoRecovery(
-  profile: { hrvMs?: number; sleepHours?: number; stressLevel?: number },
-  wearable: WearableDaily | null,
-): { hrvMs?: number; sleepHours?: number; stressLevel?: number } {
-  const out: { hrvMs?: number; sleepHours?: number; stressLevel?: number } = { ...profile };
-  if (!wearable) return out;
-  if (Number.isFinite(wearable.morningHRV) && (wearable.morningHRV as number) > 0) {
-    out.hrvMs = wearable.morningHRV;
-  }
-  if (Number.isFinite(wearable.sleepHours) && (wearable.sleepHours as number) > 0) {
-    out.sleepHours = wearable.sleepHours;
-  }
-  // Стресс не измеряется носимым напрямую — оставляем ручной, если он задан.
-  return out;
+/** Слияние ручных полей профиля с дневными данными носимого. Носимое перекрывает, если заполнено. */
+export function mergeWearableIntoRecovery<
+  T extends { hrvMs?: number; sleepHours?: number; stressLevel?: number; hrvBaseline?: number },
+>(base: T, wearable?: WearableDaily | null): T {
+  const w = wearable === undefined ? readWearableDaily() : wearable;
+  if (!w) return base;
+  return {
+    ...base,
+    hrvMs: Number.isFinite(w.morningHRV) && (w.morningHRV as number) > 0 ? w.morningHRV : base.hrvMs,
+    sleepHours: Number.isFinite(w.sleepHours) && (w.sleepHours as number) > 0 ? w.sleepHours : base.sleepHours,
+    ...(w.hrvBaseline != null && w.hrvBaseline >= 20 ? { hrvBaseline: w.hrvBaseline } : {}),
+  };
 }
 
-/** Множитель recovery от носимых данных (0.85-1.05). Без данных — 1.0. */
-export function wearableRecoveryFactor(wearable: WearableDaily | null): number {
-  if (!wearable) return 1.0;
-  let score = 1.0;
-  if (Number.isFinite(wearable.morningHRV) && (wearable.morningHRV as number) > 0) {
-    const hrv = wearable.morningHRV as number;
-    if (hrv < 45) score *= 0.93;
-    else if (hrv < 60) score *= 0.97;
-    else if (hrv > 75) score *= 1.05;
+/**
+ * Коэффициент корректировки объёма/восстановления по дневным данным носимого устройства
+ * (0.80..1.05). При наличии персонального `hrvBaseline` оценивает относительное
+ * отклонение `morningHRV / baseline` (Plews et al. / Kiviniemi HRV-guided training);
+ * без baseline сохраняет обратную совместимость с популяционными порогами.
+ */
+export function wearableRecoveryFactor(
+  wearable?: WearableDaily | null,
+  personalHrvBaseline?: number,
+): number {
+  const w = wearable === undefined ? readWearableDaily() : wearable;
+  if (!w) return 1.0;
+
+  let baseline =
+    w.hrvBaseline != null && w.hrvBaseline >= 20
+      ? w.hrvBaseline
+      : personalHrvBaseline != null && personalHrvBaseline >= 20
+        ? personalHrvBaseline
+        : undefined;
+
+  if (baseline == null && w.morningHRV != null) {
+    baseline = computePersonalHrvBaseline(loadWearableHistory());
   }
-  if (Number.isFinite(wearable.sleepHours) && (wearable.sleepHours as number) > 0) {
-    const s = wearable.sleepHours as number;
-    if (s < 6) score *= 0.95;
-    else if (s >= 7.5) score *= 1.03;
+
+  let f = 1.0;
+  if (Number.isFinite(w.morningHRV) && (w.morningHRV as number) > 0) {
+    const hrv = w.morningHRV as number;
+    if (baseline != null && baseline >= 20) {
+      const ratio = hrv / baseline;
+      if (ratio < 0.8) f -= 0.12;
+      else if (ratio < 0.9) f -= 0.05;
+      else if (ratio >= 1.08) f += 0.03;
+    } else {
+      if (hrv < 45) f -= 0.07;
+      else if (hrv < 60) f -= 0.03;
+      else if (hrv > 75) f += 0.05;
+    }
   }
-  if (Number.isFinite(wearable.restingHR) && (wearable.restingHR as number) > 0) {
-    const rhr = wearable.restingHR as number;
-    if (rhr > 65) score *= 0.97; // повышенный resting HR — недо-восстановление
+  if (Number.isFinite(w.restingHR) && (w.restingHR as number) > 0) {
+    const rhr = w.restingHR as number;
+    if (rhr > 72) f -= 0.05;
+    else if (rhr > 65) f -= 0.03;
+    else if (rhr < 52) f += 0.02;
   }
-  return Math.max(0.85, Math.min(1.05, score));
+  if (Number.isFinite(w.sleepHours) && (w.sleepHours as number) > 0) {
+    const s = w.sleepHours as number;
+    if (s < 6) f -= 0.05;
+    else if (s < 7) f -= 0.03;
+    else if (s >= 7.5) f += 0.03;
+  }
+  return Math.max(0.8, Math.min(1.05, Math.round(f * 100) / 100));
 }

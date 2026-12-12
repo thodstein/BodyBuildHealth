@@ -52,6 +52,7 @@ import { EditorPopupSelect } from './EditorPopup';
 import { sessionTagLabel, muscleLabel, exerciseTargetNote } from './bb-labels';
 import { ExpandableCard } from '../SRCBBScreen_parts/TrainingPopups';
 import { ruCount, RU_APPROACHES, RU_MUSCLES, RU_SETS, RU_WARNINGS } from '../../../engines/ru-plural';
+import { BbClosedLoopBanner } from './BbClosedLoopBanner';
 
 export interface BbPlanStepProps {
   builtPlan: BBPlan | null;
@@ -233,6 +234,8 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
             </button>
           </div>
         </div>
+
+        <BbClosedLoopBanner compact level={bbLevel} />
 
         {midWizardOpen && onMidMesoReplan && (
           <div

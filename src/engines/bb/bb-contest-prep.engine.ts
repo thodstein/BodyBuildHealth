@@ -34,6 +34,28 @@ import {
 // PRO-2 P6: тип записей восстановления + маркеры/памятка для экспорта (value-импорт
 // безопасен: bb-prep-post-show-log ни от кого не зависит, циклов нет).
 import { postShowRecoveryMarkers, postShowComedownNotes, type PostShowWeekEntry } from './bb-prep-post-show-log.engine';
+import {
+  CONTEST_SPECIALIZATION_LABELS,
+  CATEGORY_PROFILES,
+  CARB_DISTRIBUTION,
+  PHASES_BY_STRATEGY,
+  CONTEST_CATEGORY_LABELS,
+  TAPER_VS_DELOAD_NOTE,
+  PREP_PHASE_LABELS,
+  PREP_PHASE_COLORS,
+  type CategoryProfile,
+} from './bb-contest-prep-tables';
+export {
+  CONTEST_SPECIALIZATION_LABELS,
+  CATEGORY_PROFILES,
+  CARB_DISTRIBUTION,
+  PHASES_BY_STRATEGY,
+  CONTEST_CATEGORY_LABELS,
+  TAPER_VS_DELOAD_NOTE,
+  PREP_PHASE_LABELS,
+  PREP_PHASE_COLORS,
+  type CategoryProfile,
+};
 
 // ═══════════════════════════════════════════════════════════════════════════
 // Типы
@@ -58,22 +80,6 @@ export type ContestSpecialization =
   | 'biceps' | 'triceps'
   | 'quads' | 'hamstrings' | 'glutes' | 'calves'
   | 'abs' | 'traps';
-
-export const CONTEST_SPECIALIZATION_LABELS: Record<ContestSpecialization, string> = {
-  none: 'Без специализации',
-  chest: 'Грудь',
-  back: 'Спина',
-  shoulders: 'Плечи',
-  arms: 'Руки (бицепс+трицепс)',
-  biceps: 'Бицепс',
-  triceps: 'Трицепс',
-  quads: 'Квадрицепс',
-  hamstrings: 'Бицепс бедра',
-  glutes: 'Ягодицы',
-  calves: 'Икры',
-  abs: 'Пресс',
-  traps: 'Трапеции',
-};
 
 /** Соревнование в календаре подготовки (поддержка нескольких стартов). */
 export interface ContestEventEntry {
@@ -250,66 +256,7 @@ export interface PeakNutritionTargets {
   note: string;
 }
 
-// ═══════════════════════════════════════════════════════════════════════════
-// Таблицы категорий (профессиональный контент)
-// ═══════════════════════════════════════════════════════════════════════════
-
-interface CategoryProfile {
-  label: string;
-  sex: 'male' | 'female';
-  /** Целевой % жира для stage condition (Escalante 2021, скорректировано под судейство 2024). */
-  targetBodyFatPct: number;
-  /** Гликогеновая загрузка: г/кг/день по стратегиям (LEGACY — сохранён для compat, canonical — CARB_TOTAL_BUDGET). */
-  carbLoadGPerKg: { front: [number, number]; moderate: [number, number]; back: [number, number] };
-  /** Суммарный карб-бюджет загрузки за 36-48ч (г/кг) — Escalante 8-12г/кг total, не в день! */
-  carbTotalBudgetGPerKg: [number, number];
-  /** Карбс деплеции, г/кг/день (современно 1.2-1.8, не 0.7 — Homer 2024). */
-  depleteCarbsGPerKg: number;
-  /** Белок, г/кг/день (постоянный всю пик-неделю). */
-  proteinGPerKg: number;
-  /** Мягкая категория — не пересушивать (bikini/wellness). */
-  light: boolean;
-}
-
-/** PRO-модель 2025: суммарный карб-бюджет за загрузку (36-48ч), а не в день. Escalante 8-12 total. */
-export const CATEGORY_PROFILES: Record<BBContestCategory, CategoryProfile> = {
-  mens_bb:          { label: 'Bodybuilding (открытая)', sex: 'male',   targetBodyFatPct: 5,  carbLoadGPerKg: { front: [7, 8], moderate: [6, 7], back: [4, 5] }, carbTotalBudgetGPerKg: [9, 12], depleteCarbsGPerKg: 1.2, proteinGPerKg: 2.5, light: false },
-  bb_212:           { label: '212 Olympia',             sex: 'male',   targetBodyFatPct: 5,  carbLoadGPerKg: { front: [7, 8], moderate: [6, 7], back: [4, 5] }, carbTotalBudgetGPerKg: [9, 12], depleteCarbsGPerKg: 1.2, proteinGPerKg: 2.5, light: false },
-  classic_physique: { label: 'Classic Physique',        sex: 'male',   targetBodyFatPct: 6,  carbLoadGPerKg: { front: [7, 8], moderate: [6, 7], back: [4, 5] }, carbTotalBudgetGPerKg: [8, 11], depleteCarbsGPerKg: 1.3, proteinGPerKg: 2.4, light: false },
-  mens_physique:    { label: "Men's Physique",          sex: 'male',   targetBodyFatPct: 7,  carbLoadGPerKg: { front: [5, 6], moderate: [4, 5], back: [3, 4] }, carbTotalBudgetGPerKg: [6, 9], depleteCarbsGPerKg: 1.5, proteinGPerKg: 2.3, light: false },
-  womens_bb:        { label: "Women's Bodybuilding",    sex: 'female', targetBodyFatPct: 8,  carbLoadGPerKg: { front: [5, 6], moderate: [4, 5], back: [3, 4] }, carbTotalBudgetGPerKg: [6, 9], depleteCarbsGPerKg: 1.4, proteinGPerKg: 2.2, light: false },
-  womens_physique:  { label: "Women's Physique",        sex: 'female', targetBodyFatPct: 9,  carbLoadGPerKg: { front: [5, 6], moderate: [4, 5], back: [3, 4] }, carbTotalBudgetGPerKg: [5, 8], depleteCarbsGPerKg: 1.5, proteinGPerKg: 2.2, light: false },
-  figure:           { label: 'Figure',                  sex: 'female', targetBodyFatPct: 11, carbLoadGPerKg: { front: [4, 5], moderate: [3, 4], back: [2, 3] }, carbTotalBudgetGPerKg: [4.5, 7], depleteCarbsGPerKg: 1.6, proteinGPerKg: 2.2, light: false },
-  bikini:           { label: 'Bikini',                  sex: 'female', targetBodyFatPct: 13, carbLoadGPerKg: { front: [3, 4], moderate: [2.5, 3], back: [2, 2.5] }, carbTotalBudgetGPerKg: [3.5, 5.5], depleteCarbsGPerKg: 1.8, proteinGPerKg: 2.0, light: true },
-  wellness:         { label: 'Wellness',                sex: 'female', targetBodyFatPct: 14, carbLoadGPerKg: { front: [3, 4], moderate: [2.5, 3], back: [2, 2.5] }, carbTotalBudgetGPerKg: [3.5, 5.5], depleteCarbsGPerKg: 1.8, proteinGPerKg: 2.0, light: true },
-};
-
-/** Распределение суммарного карб-бюджета по load-дням (сумма=1.0). Pro: 5 стратегий, включая undulating. */
-export const CARB_DISTRIBUTION: Record<CarbLoadStrategy, number[]> = {
-  front: [0.42, 0.35, 0.23],          // ранняя загрузка 42% → 35% → 23% (время на коррекцию)
-  moderate: [0.25, 0.35, 0.40],       // классика нарастающая 25-35-40 (mid)
-  back: [0.35, 0.65],                 // поздняя 35-65 на 2 дня загрузки (load_1, load_2; сумма = 1.0)
-  undulating: [0.30, 0.20, 0.50],     // волна 30-20-50 для непредсказуемых
-  linear: [0.33, 0.33, 0.34],         // ровно
-  // PRO-3 Э5 (Homer 2024: деплеция НЕ обязательна для суперкомпенсации): загрузка с дня 1
-  // без деплеции-дней, 36–48 ч нагрузки ранним фронт-лоадом (гликоген держится до 5 дней).
-  direct: [0.30, 0.28, 0.24, 0.18],
-};
-
-/** Фазы пик-недели по стратегии (PRO-3 Э5: 'direct' — без деплеции). */
-export const PHASES_BY_STRATEGY: Record<CarbLoadStrategy, PeakDayPhase[]> = {
-  front: ['deplete_1', 'deplete_2', 'load_1', 'load_2', 'load_3', 'peak', 'show'],
-  moderate: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'load_3', 'show'],
-  back: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'peak', 'show'],
-  undulating: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'load_3', 'show'],
-  linear: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'load_3', 'show'],
-  // 4 дня плавной загрузки (D-6…D-3) + 2 дня пика (D-2, D-1) + шоу — 7 дней без деплеции.
-  direct: ['load_1', 'load_2', 'load_3', 'load_4', 'peak', 'peak_2', 'show'],
-};
-
-export const CONTEST_CATEGORY_LABELS: Record<BBContestCategory, string> = Object.fromEntries(
-  (Object.keys(CATEGORY_PROFILES) as BBContestCategory[]).map(k => [k, CATEGORY_PROFILES[k].label]),
-) as Record<BBContestCategory, string>;
+// Таблицы категорий и пик-недели вынесены в `./bb-contest-prep-tables`.
 
 /** Канонические мышцы BB-планов, на которые влияет специализация. */
 const SPEC_TO_MUSCLES: Record<Exclude<ContestSpecialization, 'none'>, string[]> = {
@@ -1022,9 +969,7 @@ export function lastHardDayForMuscle(muscle: string | null | undefined): string 
     ?? LAST_HARD_BY_GROUP.chest;
 }
 
-/** Explainer «тапер ≠ делод» для шага contest (строка, без новой математики). */
-export const TAPER_VS_DELOAD_NOTE =
-  '📉 Тапер держит вес (≥85%) и режет только объём — готовность к сцене. Делод роняет всё (вес ×0.6, RIR+3) — восстановление внутри цикла. У вас наложен тапер (Bell 2025).';
+/* TAPER_VS_DELOAD_NOTE реэкспортируется из ./bb-contest-prep-tables */
 
 // ═══════════════════════════════════════════════════════════════════════════
 // PRO-2 P4-wire: per-group last-hard в сессиях пик-недели (не только чипы).
@@ -2550,24 +2495,6 @@ export interface BBContestPrepPlan {
 
 export const PREP_PLAN_VERSION = 3;
 export const PREP_ALGORITHM_VERSION = 3;
-
-export const PREP_PHASE_LABELS: Record<PrepPhaseKey, string> = {
-  preparation: 'Подготовка',
-  final_preparation: 'Финальная подготовка',
-  taper: 'Taper',
-  peak_week: 'Peak week',
-  show_day: 'Show day',
-  post_show: 'Post-show',
-};
-
-export const PREP_PHASE_COLORS: Record<PrepPhaseKey, string> = {
-  preparation: '#3b82f6',
-  final_preparation: '#8b5cf6',
-  taper: '#f59e0b',
-  peak_week: '#ec4899',
-  show_day: '#fbbf24',
-  post_show: '#22c55e',
-};
 
 /** Расширенный список противопоказаний, при которых нужен requiresReview. */
 const PROFESSIONAL_REVIEW_CONDITIONS: Array<{ id: string; label: string; re: RegExp }> = [

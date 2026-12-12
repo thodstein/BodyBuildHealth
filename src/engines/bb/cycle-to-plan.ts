@@ -16,7 +16,7 @@ import type {
 import { ruCount, RU_SETS } from '../ru-plural';
 import type { BBPlan, BBWeek, BBSession, BBExercise, BBSet } from './bb-builder.engine';
 import type { BBPhase } from './bb-types';
-import { femalePosteriorBoost, mastersAdjust } from './bb-demographics';
+import { femalePosteriorBoost, femaleAdjust, mastersAdjust } from './bb-demographics';
 import {
   getBBVolumeLandmarks,
   isWeak,
@@ -87,6 +87,18 @@ import { FOCUS_RIR_TABLE } from './bb-goal-types';
 import { finalizeBBPlan, reconcileVolumeTargets, type BBFinalizeOptions } from './bb-finalize.engine';
 import { refreshBBPlanSnapshots } from './bb-plan-snapshot.engine';
 import { buildBBPlanReport } from './bb-report.engine';
+import {
+  computeAcwrCyclePlan,
+  addDaysISO,
+  withMEVCalibration,
+  isPrimaryByLoad,
+  inferCycleRirProgression,
+  inferCycleDeloadWeeks,
+  exGroupForPLMap,
+  classifySessionTag,
+  classifyAngle,
+} from './cycle-to-plan-helpers';
+export { inferCycleRirProgression, inferCycleDeloadWeeks };
 import { computeBBRecoveryMultiplier, computeBBNutritionMultiplier, normalizeBBMuscle } from './bb-volume.engine';
 import {
   applyFeedbackToBuild,
@@ -118,48 +130,7 @@ import { cycleVolumeFactor } from './bb-cycle.engine';
  * дублируем логику здесь, чтобы MODE 2 (cycle/program) тоже учитывал PED-логику первого режима
  * (autoDeload по ACWR).
  */
-function computeAcwrCyclePlan(): { ratio: number; zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous' } {
-  try {
-    const sessions = loadSRPESessions();
-    if (!sessions || sessions.length < 2) return { ratio: 1, zone: 'optimal' };
-    const daily = toDailyLoads(sessions as any);
-    const r = acuteChronicRatio(daily);
-    if (!r || !isFinite(r.ratio) || (r as any).lowBase) return { ratio: 1, zone: 'optimal' };
-    const zone = r.ratio < 0.8 ? 'undertrained' : r.ratio <= 1.3 ? 'optimal' : r.ratio <= 1.5 ? 'caution' : 'dangerous';
-    return { ratio: r.ratio, zone };
-  } catch {
-    return { ratio: 1, zone: 'optimal' };
-  }
-}
-
-function addDaysISO(from: string, days: number): string {
-  const d = new Date(from + 'T00:00:00');
-  // Проход 200: неразборная дата — сегодняшний календарный день, не UTC-день.
-  if (isNaN(d.getTime())) return localIsoDate();
-  d.setDate(d.getDate() + days);
-  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
-}
-
-/**
- * Личный MEV (калибровка шага 1) → лендмарки цикла/программы: персональные
- * значения перекрывают популяционные по мышцам с завершённой калибровкой.
- * Без калибровки возвращается исходный объект (байт-в-байт).
- * Ранее «🧪 Личный MEV» работал только в генерик-сплите.
- */
-function withMEVCalibration<T extends { mev: number; mav: number; mrv: number }>(
-  level: string,
-  base: Record<string, T>,
-): Record<string, T> {
-  try {
-    const cal = loadMEVCalibration();
-    if (!isMEVCalibrationComplete(cal)) return base;
-    return Object.fromEntries(
-      Object.entries(base).map(([m, v]) => [m, (personalLandmarksFor(level, m, 7, cal) ?? v) as T]),
-    );
-  } catch {
-    return base;
-  }
-}
+/* computeAcwrCyclePlan / addDaysISO / withMEVCalibration вынесены в ./cycle-to-plan-helpers */
 
 export type BBVolumeGoal = 'mev' | 'mav' | 'mrv';
 
@@ -1320,51 +1291,7 @@ function computeRirForEx(
   return 2;
 }
 
-function isPrimaryByLoad(load: string | undefined): boolean {
-  return load === 'Тяжелая' || !load;
-}
-
-/**
- * Ф3.2 (CYCLE-SYSTEM-FULL-AUDIT): 93 из 110 циклов не несут meta.rirProgression —
- * fallback был плоский RIR 2 на весь цикл (нет прогрессии, нет пика). Выводим
- * лестницу из периода/уровня: mass 3→1, strength 2→0, peak 1→0, endurance 3→2;
- * новичку +1 запас (4→2); короткие циклы (≤4н) сжимаются на 1.
- */
-export function inferCycleRirProgression(meta: { period?: string; level?: string; weeks?: number }): {
-  start: number;
-  end: number;
-} {
-  const base: Record<string, [number, number]> = {
-    mass: [3, 1],
-    cutting: [3, 1],
-    mixed: [3, 1],
-    strength: [2, 0],
-    peak: [1, 0],
-    endurance: [3, 2],
-  };
-  let [start, end] = base[String(meta.period || 'mass')] || [3, 1];
-  if (meta.level === 'novice' || meta.level === 'beginner') start = Math.min(4, start + 1);
-  if ((meta.weeks || 0) <= 4) {
-    start = Math.max(1, start - 1);
-    end = Math.max(0, end);
-    if (end > start) end = start;
-  }
-  return { start, end };
-}
-
-/**
- * Ф3.1 (CYCLE-SYSTEM-FULL-AUDIT): 93 из 110 циклов без meta.deloadWeeks —
- * BB-конверсия выдавала план без единой разгрузки (единственный делод — ACWR).
- * Выводим делод-недели: каждые ~6 недель для планов ≥8н (нед 6, 12, …), финал
- * цикла всегда делод при ≥8н (восстановление перед следующим блоком).
- */
-export function inferCycleDeloadWeeks(weeks: number): number[] {
-  if (weeks < 8) return [];
-  const out: number[] = [];
-  for (let w = 6; w < weeks; w += 6) out.push(w);
-  if (out[out.length - 1] !== weeks) out.push(weeks);
-  return out;
-}
+/* isPrimaryByLoad / inferCycleRirProgression / inferCycleDeloadWeeks вынесены в ./cycle-to-plan-helpers */
 
 /**
  * BB-ФИЛЬТР: заменить ПЛ/олимпийские упражнения на ББ-альтернативы.
@@ -1547,44 +1474,7 @@ function replacePLForBB(exName: string, group: string): { name: string; group: s
 
 /** Маппинг из канонического EN-ключа мышцы (chest/back/...) в человеко-читаемую группу,
  *  которую ожидает `replacePLForBB` (Грудь/Спина/Плечи/Ноги/Руки/Кор). */
-function exGroupForPLMap(muscle: string): string {
-  const m = (muscle || '').toLowerCase();
-  if (m === 'chest') return 'Грудь';
-  if (m === 'back') return 'Спина';
-  if (m === 'shoulders') return 'Плечи';
-  if (['quads', 'hamstrings', 'glutes', 'calves'].includes(m)) return 'Ноги';
-  if (['biceps', 'triceps', 'forearms', 'arms'].includes(m)) return 'Руки';
-  if (['abs', 'core'].includes(m)) return 'Кор';
-  return 'Кор';
-}
-
-/** P2-7: Единая функция классификации sessionTag по составу мышц дня.
- *  Ранее дублировалась в 3 местах (lines ~975, ~1395, ~1705) с вариациями.
- *  Теперь — единый источник правды. */
-function classifySessionTag(muscles: string[]): string {
-  const s = new Set(muscles);
-  const hasChest = s.has('chest'),
-    hasBack = s.has('back'),
-    hasShoulders = s.has('shoulders');
-  const hasQuads = s.has('quads'),
-    hasHams = s.has('hamstrings'),
-    hasGlutes = s.has('glutes');
-  const hasLegs = s.has('legs') || s.has('calves');
-  const isLegs = hasQuads || hasHams || hasGlutes || hasLegs;
-  const hasBi = s.has('biceps'),
-    hasTri = s.has('triceps');
-  if (hasChest && hasBack && !isLegs) return 'ChestBack';
-  if (hasChest && hasTri && !hasBack && !isLegs) return 'Push';
-  if (hasBack && hasBi && !hasChest && !isLegs) return 'Pull';
-  if (hasShoulders && (hasBi || hasTri) && !hasChest && !hasBack && !isLegs) return 'ShouldersArms';
-  if (hasChest && !hasBack && !isLegs) return 'Chest';
-  if (hasBack && !hasChest && !isLegs) return 'Back';
-  if (hasShoulders && !hasChest && !hasBack && !isLegs) return 'Shoulders';
-  if ((hasBi || hasTri) && !hasChest && !hasBack && !isLegs && !hasShoulders) return 'Arms';
-  if (isLegs && !hasChest && !hasBack) return 'Legs';
-  if (hasChest && hasBack && isLegs) return 'FullBody';
-  return 'FullBody';
-}
+/* exGroupForPLMap / classifySessionTag вынесены в ./cycle-to-plan-helpers */
 
 /** Найти замену для исключённого/осевого упражнения из той же группы, с учётом угла.
  *  Пытается выбрать упражнение с ДРУГИМ углом, чем уже есть в дне (diversity). */
@@ -1645,33 +1535,7 @@ function findReplacementForCycle(
   return { name: pool[0].name, group };
 }
 
-/** Классифицировать угол/паттерн упражнения (для diversity). */
-function classifyAngle(exName: string): string {
-  const n = (exName || '').toLowerCase();
-  // Грудь
-  if (/жим.*(лёжа|лежа|гориз)|bench.*press/i.test(n) && !/наклон|incline|decline/i.test(n)) return 'hor_press';
-  if (/жим.*(наклон|incline|верх)/i.test(n) || /incline.*press/i.test(n)) return 'inc_press';
-  if (/развод|fly|crossover|кроссов/i.test(n)) return 'fly';
-  // Спина
-  if (/подтяг|pull.?up|тяга.*верх|lat.?pull|пуллдаун/i.test(n)) return 'vert_pull';
-  if (/тяга.*(наклон|блок|гантел|штанг|к пояс)/i.test(n) && !/верх/i.test(n)) return 'hor_row';
-  // Ноги
-  if (/присед.*штанг|squat/i.test(n) && !/гантел|фронт|гоблет|болгар/i.test(n)) return 'bb_squat';
-  if (/жим.*ног|leg.?press|хак/i.test(n)) return 'leg_press';
-  if (/сгибан.*ног|leg.?curl/i.test(n)) return 'leg_curl';
-  if (/ягодичн.*мост|hip.?thrust/i.test(n)) return 'hip_thrust';
-  // Плечи
-  if (/жим.*(стоя|сидя|армей)/i.test(n)) return 'ohp';
-  if (/мах|подъём.*стороны|lateral|raise/i.test(n)) return 'lateral';
-  if (/наклон.*дельт|rear|лиц.*тяга|face.?pull/i.test(n)) return 'rear_delt';
-  // Руки
-  if (/сгибан.*штанг|barbell.*curl/i.test(n)) return 'bb_curl';
-  if (/сгибан.*гантел|dumbbell.*curl/i.test(n) && !/молот/i.test(n)) return 'db_curl';
-  if (/молот|hammer/i.test(n)) return 'hammer';
-  if (/разгибан.*блок|pushdown/i.test(n)) return 'pushdown';
-  if (/француз|french|overhead.*triceps/i.test(n)) return 'french';
-  return 'other';
-}
+/* classifyAngle вынесен в ./cycle-to-plan-helpers */
 
 /**
  * Convert an SRCycleTemplate (BB cycle with concrete exercises) to a full BBPlan.
@@ -2593,7 +2457,10 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
               const boost = level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
               capMrv = Math.round(capMrv * boost);
             }
-            if (input.sex === 'female' && (m === 'glutes' || m === 'hamstrings')) capMrv = Math.round(capMrv * 1.2);
+            if (input.sex === 'female') {
+              if (m === 'glutes' || m === 'hamstrings') capMrv = Math.round(capMrv * 1.2);
+              else capMrv = Math.round(capMrv * femaleAdjust().mrvMultiplier);
+            }
             mrvMap[m] = capMrv;
           }
           raiseBackCapToOwnerCanon(mrvMap, {
@@ -2730,8 +2597,11 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
       }
     }
     if (input.sex === 'female') {
-      if (expandCaps.glutes) expandCaps.glutes = Math.round(expandCaps.glutes * 1.2);
-      if (expandCaps.hamstrings) expandCaps.hamstrings = Math.round(expandCaps.hamstrings * 1.2);
+      const femMult = femaleAdjust().mrvMultiplier;
+      for (const key of Object.keys(expandCaps)) {
+        if (key === 'glutes' || key === 'hamstrings') expandCaps[key] = Math.round(expandCaps[key] * 1.2);
+        else expandCaps[key] = Math.round(expandCaps[key] * femMult);
+      }
     }
     raiseBackCapToOwnerCanon(expandCaps, {
       level,
@@ -2857,7 +2727,10 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
             const boost = level === 'enhanced' && (input.trainingYears ?? 0) >= 6 ? 1.35 : level === 'enhanced' ? 1.3 : 1.25;
             baseCap = Math.round(baseCap * boost);
           }
-          if (input.sex === 'female' && (t === 'glutes' || t === 'hamstrings')) baseCap = Math.round(baseCap * 1.2);
+          if (input.sex === 'female') {
+            if (t === 'glutes' || t === 'hamstrings') baseCap = Math.round(baseCap * 1.2);
+            else baseCap = Math.round(baseCap * femaleAdjust().mrvMultiplier);
+          }
           caps[t] = Math.round(baseCap * specializationMrvFactor(t, weekRes));
         }
       }

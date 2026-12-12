@@ -17,6 +17,7 @@
  */
 
 import { cachedClassification } from '../ex-classify-cache';
+import { computeBlendedSfr } from './bb-personal-sfr.engine';
 
 export type ResistanceProfile = 'lengthened' | 'mid' | 'short';
 
@@ -194,9 +195,10 @@ function findByName(n: string): string | null {
   return null;
 }
 
-/** SFR записи для упражнения (по id, fallback по имени). */
-export function sfrOf(ex: { id?: string; name?: string }): number | null {
-  return cachedClassification('sfr', ex, sfrOfUncached);
+/** SFR записи для упражнения (по id, fallback по имени + персональная адаптация). */
+export function sfrOf(ex: { id?: string; name?: string; exerciseKey?: string }): number | null {
+  const base = cachedClassification('sfr', ex, sfrOfUncached);
+  return computeBlendedSfr(ex, base);
 }
 
 function sfrOfUncached(ex: { id?: string; name?: string }): number | null {

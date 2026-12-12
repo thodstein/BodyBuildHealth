@@ -56,6 +56,8 @@ export const BB_WORKER_STORAGE_KEYS = [
   'he_prep_week_checkins_v1',
   'he_prep_postshow_v1',
   'he_wearable_daily',
+  'he_wearable_history_v1',
+  'he_bb_personal_sfr_v1',
   'he_bb_lvp_profile',
   // P1-9: ключи, читаемые workout-logger / diary-feedback (раньше вызывали sync-fallback).
   'he_workout_log_trimmed',

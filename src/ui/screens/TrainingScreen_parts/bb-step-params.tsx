@@ -33,6 +33,7 @@ import { jointGuardActive } from '../../../engines/bb/bb-joint-guard.engine';
 import { getCycleById } from '../../../data/lms-cycles/lms-cycle-index';
 import type { SRCycleTemplate } from '../../../data/lms-cycles/lms-types';
 import type { FullProgram } from '../../../engines/complete-program-library.engine';
+import { BbWearableSyncBar } from './BbWearableSyncBar';
 import { getBBSuggestions } from './bb-compat';
 import { labTrainingAdjust } from './lab-training-adjust';
 import { sessionLimitsFor } from '../../../engines/bb/bb-volume.engine';
@@ -997,6 +998,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               </button>
             )}
           </div>
+          <BbWearableSyncBar wearableData={wearableData} onSynced={() => setWearableTick(t => t + 1)} />
         </div>
 
         {(isFemaleProfile || bbGoal === 'cut' || bbGoal === 'recomp') && (

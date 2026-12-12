@@ -392,3 +392,110 @@ export function inferPersonalVolumeFromDiary(
     },
   };
 }
+
+export interface MesocycleAutoCalibrationResult extends DiaryVolumeInferenceResult {
+  mesocyclesAnalyzed: number;
+  persisted: boolean;
+}
+
+/**
+ * Кросс-мезоцикловая авто-калибровка MEV/MAV/MRV по завершённым мезоциклам
+ * (разбивает хронологию дневника на 4-недельные окна, сравнивает переносимый
+ * объём, долю RIR≤1 и динамику e1RM между ранними и поздними мезоциклами).
+ */
+export function calibrateFromCompletedMesocycles(
+  sessions: Array<{
+    date?: string;
+    exercises?: Array<{
+      id?: string;
+      exerciseId?: string;
+      name?: string;
+      exerciseName?: string;
+      muscle?: string;
+      muscleGroup?: string;
+      sets?: Array<{ weightKg?: number; weight?: number; reps?: number; rir?: number; rirMissing?: boolean }>;
+    }>;
+  }>,
+  level: string = 'intermediate',
+  opts?: { minWeeks?: number; persist?: boolean },
+): MesocycleAutoCalibrationResult {
+  const minWeeks = Math.max(4, Math.min(24, Math.round(opts?.minWeeks ?? 8)));
+  const ordered = (Array.isArray(sessions) ? sessions : [])
+    .filter((s) => s && Array.isArray(s.exercises) && s.exercises.length > 0)
+    .slice()
+    .sort((a, b) => String(a.date || '').localeCompare(String(b.date || '')));
+
+  const parsedMs = ordered.map((s) => (s.date ? Date.parse(String(s.date).slice(0, 10)) : NaN)).filter(Number.isFinite);
+  const spanDays = parsedMs.length >= 2 ? Math.max(1, Math.round((Math.max(...parsedMs) - Math.min(...parsedMs)) / 86400000) + 1) : 0;
+  const spanWeeks = spanDays > 0 ? Math.max(1, Math.ceil(spanDays / 7)) : Math.max(1, Math.ceil(ordered.length / 3));
+  const mesocyclesAnalyzed = ordered.length < 4 ? 0 : Math.max(1, Math.floor(Math.max(spanWeeks, Math.ceil(ordered.length / 3)) / 4));
+
+  const windowWeeks = Math.max(minWeeks, Math.min(24, spanWeeks));
+  const baseInference = inferPersonalVolumeFromDiary(ordered, windowWeeks, level);
+
+  // Кросс-мезо тренд: сравниваем 1-й блок (ранний) с последним блоком при >= 2 мезоциклах.
+  const refinedLandmarks: Record<string, { mev: number; mav: number; mrv: number }> = {
+    ...baseInference.adjustedLandmarks,
+  };
+  const notes = [...baseInference.notes];
+
+  if (mesocyclesAnalyzed >= 2 && ordered.length >= 8) {
+    const splitAt = Math.floor(ordered.length / 2);
+    const earlyInf = inferPersonalVolumeFromDiary(ordered.slice(0, splitAt), Math.max(4, Math.floor(windowWeeks / 2)), level);
+    const lateInf = inferPersonalVolumeFromDiary(ordered.slice(splitAt), Math.max(4, Math.ceil(windowWeeks / 2)), level);
+
+    for (const m of allCalibrationMuscles(level)) {
+      const base = getVolumeLandmarks(level, m) || { mev: 6, mav: 12, mrv: 18 };
+      const cur = refinedLandmarks[m] || { ...base };
+      const early = earlyInf.adjustedLandmarks[m] || base;
+      const late = lateInf.adjustedLandmarks[m] || base;
+
+      let mev = cur.mev;
+      let mav = cur.mav;
+      let mrv = cur.mrv;
+
+      // Если во 2-м мезо вырос переносимый MAV при сохранении контроля -> мягко поднимаем MAV/MRV.
+      if (late.mav > early.mav && late.mrv >= early.mrv) {
+        mav = Math.round((cur.mav + late.mav) / 2);
+        mrv = Math.max(mav + 2, Math.round((cur.mrv + late.mrv) / 2));
+        notes.push(`${m}: кросс-мезо прогрессия (${mesocyclesAnalyzed} мезо) → MAV=${mav}, MRV=${mrv}`);
+      } else if (late.mrv < early.mrv) {
+        // Системная усталость во 2-м мезо -> сдвигаем MRV вниз и MEV на безопасный уровень.
+        mrv = Math.max(base.mev + 2, Math.min(cur.mrv, late.mrv));
+        mav = Math.min(mrv - 1, Math.round((cur.mav + late.mav) / 2));
+        notes.push(`${m}: кросс-мезо усталость → потолок MRV скорректирован до ${mrv}`);
+      }
+
+      const maxCap = Math.round(base.mrv * 1.3);
+      const clampedMrv = Math.min(maxCap, Math.max(4, mrv));
+      const clampedMav = Math.max(3, Math.min(clampedMrv - 1, mav));
+      const clampedMev = Math.max(2, Math.min(clampedMav - 1, mev));
+      refinedLandmarks[m] = { mev: clampedMev, mav: clampedMav, mrv: clampedMrv };
+      baseInference.suggestedCalibration.userMevByMuscle![m] = clampedMev;
+      baseInference.suggestedCalibration.userMavByMuscle![m] = clampedMav;
+      baseInference.suggestedCalibration.userMrvByMuscle![m] = clampedMrv;
+    }
+  }
+
+  const confidence: 'low' | 'medium' | 'high' =
+    mesocyclesAnalyzed >= 2 && ordered.length >= 12
+      ? 'high'
+      : baseInference.confidence === 'high' || ordered.length >= 6
+        ? 'medium'
+        : 'low';
+
+  let persisted = false;
+  if (opts?.persist && confidence !== 'low') {
+    saveMEVCalibration(baseInference.suggestedCalibration);
+    persisted = true;
+  }
+
+  return {
+    adjustedLandmarks: refinedLandmarks,
+    confidence,
+    notes,
+    suggestedCalibration: baseInference.suggestedCalibration,
+    mesocyclesAnalyzed,
+    persisted,
+  };
+}

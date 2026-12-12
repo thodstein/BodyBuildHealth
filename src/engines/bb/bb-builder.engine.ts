@@ -81,7 +81,11 @@ import {
   PACKING_MUSCLES,
 } from './bb-packing.engine';
 import { computeVolumeLandmarks, type VolumeLandmarkRow } from '../volume-landmarks.engine';
-import { FEMALE_POSTERIOR_BOOST } from './bb-demographics';
+import { FEMALE_POSTERIOR_BOOST, femaleAdjust } from './bb-demographics';
+import { enforceSessionWorkingSetCap } from './bb-volume-pipeline.engine';
+import { PHASE_EQUIPMENT_PREF, WEAK_TO_MUSCLE, DEFAULT_WORKMAX } from './bb-builder-tables';
+import { applyMacrocycleToBBPlan } from './bb-builder-macrocycle';
+export { PHASE_EQUIPMENT_PREF, WEAK_TO_MUSCLE, DEFAULT_WORKMAX, applyMacrocycleToBBPlan };
 import { applyRecoveryRelief, type PainLevel } from './bb-recovery-relief.engine';
 
 /**
@@ -232,16 +236,6 @@ export function resolveBBPhaseConfig(phase: string, focus?: BBTrainingFocus) {
 export function resolveBBPhaseVolumeMult(phase: string, focus?: BBTrainingFocus): number {
   return resolveBBPhaseConfig(phase, focus).volumeMultiplier ?? 1.0;
 }
-
-// P7: приоритет equipment по фазе (формирует пропорцию compound/isolation/cable/machine из PHASE_CONFIGS)
-export const PHASE_EQUIPMENT_PREF: Record<string, string[]> = {
-  accumulation: ['cable', 'dumbbell', 'machine', 'barbell'],
-  intensification: ['barbell', 'machine', 'dumbbell', 'cable'],
-  peaking: ['barbell', 'machine', 'dumbbell', 'cable'],
-  deload: ['cable', 'bodyweight', 'dumbbell', 'machine'],
-  resensitization: ['cable', 'dumbbell', 'machine', 'barbell'],
-  metabolite: ['cable', 'dumbbell', 'machine'],
-};
 
 export type BBGoal = 'mass' | 'cut' | 'recomp' | 'maintenance' | 'strength_mass';
 export type BBVolumeGoal = 'mev' | 'mav' | 'mrv';
@@ -1020,45 +1014,7 @@ function weakExerciseBonus(exName: string, weakPoints: string[]): number {
   return bonus;
 }
 
-/** Маппинг гранулярных слабых групп в канонические мышцы (для объёма/MRV).
- *  P0-3 (audit 2026-08): экспортирован для переиспользования в cycle-to-plan / bb-weakpoint / bb-selector,
- *  чтобы гранулярные слабые группы (chest_upper, back_width, delt_mid) корректно
- *  маппились в канонические мышцы (chest, back, shoulders) при проверках. */
-export const WEAK_TO_MUSCLE: Record<string, string> = {
-  chest: 'chest',
-  chest_upper: 'chest',
-  chest_lower: 'chest',
-  // Волна 5.2 (BB-AUTO-EXHAUSTIVE-PRO): зоны WEAK_PATTERN_REQ (chest_mid/upper_back/rear_delts)
-  // раньше падали в фолбэк «каноническая = сама зона» → гарантия паттерна была молча мёртвой.
-  chest_mid: 'chest',
-  upper_back: 'back',
-  rear_delts: 'shoulders',
-  back: 'back',
-  back_width: 'back',
-  back_thickness: 'back',
-  shoulders: 'shoulders',
-  delt_front: 'shoulders',
-  delt_mid: 'shoulders',
-  delt_rear: 'shoulders',
-  quads: 'quads',
-  hamstrings: 'hamstrings',
-  glutes: 'glutes',
-  calves: 'calves',
-  biceps: 'biceps',
-  triceps: 'triceps',
-  forearms: 'forearms',
-  abs: 'abs',
-  traps: 'traps',
-  // Нижняя спина (зона WEAK_PATTERN_REQ, паттерн — гиперэкстензия): в ББ-классификации
-  // гиперэкстензия/back-extension = hamstrings (hinge-ветка), поэтому гарантия должна
-  // искаться в ham-сессиях, а не в 'back' (иначе кандидатов нет и паттерн молчит).
-  lower_back: 'hamstrings',
-  neck: 'traps',
-  // Аддукторы (K1 CORR-HUB): отдельной мышцы в BB-модели нет — тазовая зона,
-  // ведём через glutes (учёт объёма/сессия/вес инъекции); сила-тест — сигнал add-weak.
-  adductor: 'glutes',
-};
-
+/* WEAK_TO_MUSCLE вынесен в ./bb-builder-tables */
 /** Для каких мышц в BB-контексте ВСЕГДА брать только изоляцию (нет compound аналогов). */
 const ALWAYS_ISOLATION: Set<string> = new Set(['calves', 'forearms', 'abs']);
 
@@ -2066,30 +2022,6 @@ export function applyPreExhaustLoadsToPlan(plan: BBPlan): void {
 // fix E: реалистичные значения workMax по умолчанию (кг) — используются,
 // только если пользователь не ввёл свои рабочие максимумы. Убирает магический «80»
 // и даёт осмысленные веса в сгенерированном плане даже без ввода.
-export const DEFAULT_WORKMAX: Record<string, number> = {
-  chest: 100,
-  back: 120,
-  shoulders: 70,
-  arms: 50,
-  quads: 140,
-  hamstrings: 100,
-  glutes: 150,
-  calves: 90,
-  abs: 80,
-  traps: 90,
-  delt_front: 70,
-  delt_mid: 70,
-  delt_rear: 70,
-  forearms: 45,
-  biceps: 45,
-  triceps: 50,
-  lower_back: 120,
-  neck: 70,
-  // Легаси-композиты WEAK_GROUPS ('legs'/'core') — алиасы; без них defaultWorkMax('legs'/'core')
-  // падал в fallback 80 кг (ниже реальных дефолтов) и шумел предупреждением.
-  legs: 140,
-  core: 80,
-};
 export const defaultWorkMax = (key: string): number => {
   const collapsed = collapseKey(key);
   const val = DEFAULT_WORKMAX[collapsed] ?? DEFAULT_WORKMAX[key];
@@ -5215,6 +5147,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     calorieSurplus: input.calorieSurplus,
     proteinPerKg: input.proteinPerKg,
   });
+  const cycVolFactor = cycleVolumeFactor(input.cycleDay, input.cycleLength, input.sex);
   // Общая цепочка модификаторов целевого объёма (уровень/стаж/PED/lab/meso) —
   // применяется к ЛЮБОМУ варианту целевого объёма (спец-блок или баланс).
   const applyRotationModifiers = (m: string, v: number, spec?: SpecializationResolution): number => {
@@ -5262,6 +5195,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     if (Math.abs(recoveryMult * nutritionMult - 1) > 1e-4) {
       v = Math.max(2, Math.round(v * recoveryMult * nutritionMult));
     }
+    if (cycVolFactor < 1) {
+      v = Math.max(2, Math.round(v * cycVolFactor));
+    }
     return v;
   };
   const planAgeMult = mastersMrvMult(input.age);
@@ -5287,7 +5223,6 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
     if (input.volumeGoal === 'mrv') return lm.mrv;
     return lm.mav;
   };
-  const cycVolFactor = cycleVolumeFactor(input.cycleDay, input.cycleLength, input.sex);
   for (const m of Object.keys(muscleSessionCount)) {
     const lm = lmFor(m, pattern.rotationDays);
     if (lm) {
@@ -5405,11 +5340,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
             doseAwareMrv: pedAdapt?.combinedMrvMultiplier,
           })
         : 0;
-      // Женская glute-специализация: scoped-кап 24 (18–20 прямых + indirect).
+      // Женская glute-специализация: scoped-кап 26 (18–20 прямых + indirect).
+      const femAdj = input.sex === 'female' ? femaleAdjust() : null;
       const gluteScopedCeiling = femaleGluteHigh && m === 'glutes' ? FEMALE_GLUTE_HIGH_CAP : 0;
       const ceiling = Math.max(userCeiling, gluteScopedCeiling);
       const mrvRaw = ceiling > 0 ? Math.min(capMrv, ceiling) : capMrv;
-      const mrvWithCycle = cycVolFactor < 1 ? Math.max(4, Math.round(mrvRaw * cycVolFactor)) : mrvRaw;
+      const mrvFem =
+        femAdj && !(femaleGluteHigh && m === 'glutes') ? Math.round(mrvRaw * femAdj.mrvMultiplier) : mrvRaw;
+      const mrvWithCycle = cycVolFactor < 1 ? Math.max(4, Math.round(mrvFem * cycVolFactor)) : mrvFem;
       mrvByMuscle[m] = planAgeMult < 1 ? Math.max(4, Math.round(mrvWithCycle * planAgeMult)) : mrvWithCycle;
     }
   }
@@ -5448,7 +5386,9 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
         specFactor: specializationMrvFactor(m, specRes),
         blast: effBlastCruise,
       });
-      mrvByMuscle[m] = planAgeMult < 1 ? Math.max(4, Math.round(mrvPro * planAgeMult)) : mrvPro;
+      const femProAdj = input.sex === 'female' ? femaleAdjust() : null;
+      const mrvProFem = femProAdj ? Math.round(mrvPro * femProAdj.mrvMultiplier) : mrvPro;
+      mrvByMuscle[m] = planAgeMult < 1 ? Math.max(4, Math.round(mrvProFem * planAgeMult)) : mrvProFem;
     }
   }
   // Спина: канон владельца 60/нед на курсе — ЦЕЛЬ, не потолок формулы.
@@ -6428,6 +6368,14 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
       ? [
           `PED-адаптация: MRV×${pedAdapt.combinedMrvMultiplier.toFixed(2)}, восстановление×${pedAdapt.combinedRecoveryMultiplier.toFixed(2)}${pedAdapt.activePEDs.length > 0 ? ' (' + pedAdapt.perPED.map((p) => `${p.ped}${p.dose > 0 ? ' ' + p.dose : ''}`).join(' + ') + (pedAdapt.courseIntensity !== 'moderate' ? ', ' + pedAdapt.courseIntensity : '') + ')' : ''}`,
         ]
+      : []),
+    ...(input.sex === 'female'
+      ? (() => {
+          const fa = femaleAdjust();
+          return [
+            `Женский профиль (femaleAdjust): MRV ×${fa.mrvMultiplier.toFixed(2)}, прехаб: ${fa.extraPrehab.join(', ')}.`,
+          ];
+        })()
       : []),
     ...(injuries.length > 0
       ? [
@@ -8505,39 +8453,7 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   // FullBody и high-tier курсовые сессии (cap ≥ 52): поздние добивки
   // (fill optional + ensureBodybuildingMinimums) не должны выводить суммарное
   // число рабочих подходов за канонический потолок сессии (sessLimits.maxWorkingSets).
-  if (
-    sessLimits.maxWorkingSets > 0 &&
-    (/fullbody/i.test(String(pattern?.id || '')) || sessLimits.maxWorkingSets >= 52)
-  ) {
-    const cap = sessLimits.maxWorkingSets;
-    for (const w of finalized.weeks as any[]) {
-      if (w.phase === 'deload' || w.deload) continue;
-      for (const s of w.sessions || []) {
-        const working = (s.exercises || []).filter((e: any) => !e.warmupActivator);
-        let sum = working.reduce((a: number, e: any) => a + (e.sets || 0), 0);
-        if (sum <= cap) continue;
-        const isProtectedScheme = (e: any) =>
-          Number(e.schemeAssignedSets) > 0 || /FST-?7|GVT|Gironda/i.test(String(e.comment || ''));
-        const order = [
-          ...working.filter((e: any) => (e as any).optional).sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0)),
-          ...working
-            .filter((e: any) => !(e as any).optional && e.role === 'accessory' && !isProtectedScheme(e))
-            .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0)),
-          ...working
-            .filter((e: any) => !(e as any).optional && e.role === 'primary' && !isProtectedScheme(e))
-            .sort((a: any, b: any) => (b.sets || 0) - (a.sets || 0)),
-        ];
-        for (const e of order) {
-          if (sum <= cap) break;
-          while (sum > cap && (e.sets || 0) > 2) {
-            e.sets -= 1;
-            if (Array.isArray(e.workSets) && e.workSets.length > e.sets) e.workSets = e.workSets.slice(0, e.sets);
-            sum -= 1;
-          }
-        }
-      }
-    }
-  }
+  enforceSessionWorkingSetCap(finalized, sessLimits.maxWorkingSets, pattern?.id);
   const hitPreserveHigherRir = (effAutoReg?.rirShift ?? 0) > 0 || (vbtReg?.rirShift ?? 0) > 0;
   // Позднее закрепление методологий (HIT / SMH / Myo-rep match) ставим ДО финальной реконсиляции целей,
   // чтобы target_volume_deficit не опирался на старые объёмы до срезки HIT/Myo-rep.
@@ -8805,115 +8721,7 @@ function compensateCrossDayWeakPoints(
   return { ...plan, weeks };
 }
 
-/* ──────────── Применение макроцикла к ББ-плану ──────────── */
-
-/**
- * Применить фазы макроцикла (5 фаз: endurance/strength/peak/competition/transition)
- * к существующему BBPlan. Перераспределяет объём/интенсивность по неделям.
- *
- * Логика:
- *  - Для каждой недели плана находим макро-блок (по weekOffset+weeks).
- *  - Маппим MacroPhase → BBPhase через phase-bridge (endurance→accumulation, и т.д.).
- *  - Применяем getPhaseVolumeMult() к кол-ву сетов на упражнение.
- *  - Корректируем RIR: competition/peaking → RIR→0-1, transition/deload → +3, остальные → базовый.
- *  - Корректируем deload-флаг: transition/deload → deload=true.
- *  - Возвращаем НОВЫЙ план (immutable). Старый не трогаем.
- */
-export function applyMacrocycleToBBPlan(plan: BBPlan, macro: Macrocycle | BBMacrocycle): BBPlan {
-  if (!macro?.blocks || macro.blocks.length === 0 || plan.weeks.length === 0) return plan;
-
-  const isBbMacro = 'trainingFocus' in macro;
-  if (isBbMacro) {
-    return applyBbMacroToBBPlan(plan, macro as BBMacrocycle);
-  }
-
-  // PL-макроцикл (Macrocycle, 5 фаз)
-  const findBlockForWeek = (weekNum: number) => {
-    for (const block of macro.blocks) {
-      if (weekNum >= block.weekOffset && weekNum < block.weekOffset + block.weeks) return block;
-    }
-    return null;
-  };
-
-  const macroPhaseToBBPhase: Record<MacroPhase, BBPhase> = {
-    endurance: 'accumulation',
-    strength: 'intensification',
-    peak: 'peaking',
-    competition: 'peaking',
-    transition: 'deload',
-  };
-
-  const newWeeks = plan.weeks.map((wk, wi) => {
-    const weekNum = wi + 1;
-    const block = findBlockForWeek(weekNum);
-    if (!block) return wk;
-    const bbPhase: BBPhase = macroPhaseToBBPhase[block.phase] ?? 'accumulation';
-    const volMult = getPhaseVolumeMult(bbPhase);
-    const isDeload = bbPhase === 'deload';
-    const blockWeek = weekNum - block.weekOffset + 1;
-    const periodicDeload =
-      !isDeload && (block.phase === 'endurance' || block.phase === 'strength') && blockWeek % 4 === 0;
-    const rirShift = bbPhase === 'peaking' ? -2 : bbPhase === 'deload' ? +3 : 0;
-    const sessions = wk.sessions.map((ses) => {
-      const exs = ses.exercises
-        .map((ex) => {
-          if ((ex as any).warmupActivator) return ex;
-          const origSets = Math.max(1, Number(ex.sets) || 1);
-          const effectiveVolMult = periodicDeload ? volMult * 0.6 : volMult;
-          const effectiveRirShift = periodicDeload ? Math.max(rirShift, 2) : rirShift;
-          const rawTargetSets = Math.round((ex.sets || 0) * effectiveVolMult);
-          const targetSets = origSets <= 1 ? Math.max(1, rawTargetSets) : Math.max(2, rawTargetSets);
-          const newRir = (isDeload || periodicDeload)
-            ? Math.max(3, Math.min(5, (ex.rir ?? 2) + effectiveRirShift))
-            : Math.max(0, Math.min(5, (ex.rir ?? 2) + effectiveRirShift));
-          const weightScale = periodicDeload ? 0.8 : 1;
-          const workSets = Array.from({ length: targetSets }, (_, i) => {
-            const src = ex.workSets[i];
-            if (src) {
-              return {
-                ...src,
-                ...(weightScale !== 1 && Number(src.weight) > 0 ? { weight: Math.round(src.weight * weightScale * 10) / 10 } : {}),
-                rir: (isDeload || periodicDeload) ? Math.max(3, Math.min(5, (src.rir ?? 2) + effectiveRirShift)) : Math.max(0, Math.min(5, (src.rir ?? 2) + effectiveRirShift)),
-              };
-            }
-            const tpl = ex.workSets[0] ?? { reps: 8, rir: 2, weight: 0, restSeconds: 90 };
-            return {
-              ...tpl,
-              ...(weightScale !== 1 && Number(tpl.weight) > 0 ? { weight: Math.round(tpl.weight * weightScale * 10) / 10 } : {}),
-              rir: (isDeload || periodicDeload) ? Math.max(3, Math.min(5, (tpl.rir ?? 2) + effectiveRirShift)) : Math.max(0, Math.min(5, (tpl.rir ?? 2) + effectiveRirShift)),
-            };
-          });
-          return {
-            ...ex,
-            sets: targetSets,
-            rir: newRir,
-            workSets,
-          };
-        })
-        .filter((ex) => !(block.phase === 'competition' && !(ex as any).warmupActivator && ex.role !== 'primary'));
-      const keptNames = new Set(exs.map((e: any) => e.exerciseName || e.name));
-      const cleanExs = exs.map((e: any) => {
-        if (e.supersetWith && !keptNames.has(e.supersetWith)) {
-          const { supersetWith: _w, supersetGroup: _g, supersetSlot: _s, ...rest } = e;
-          return Number(rest.restSeconds) === 0 ? { ...rest, restSeconds: 60 } : rest;
-        }
-        return e;
-      });
-      return { ...ses, exercises: cleanExs };
-    });
-    return { ...wk, phase: bbPhase, deload: isDeload || periodicDeload, ...(isDeload || periodicDeload ? { isDeloadLike: true } : {}), sessions };
-  });
-
-  const phaseList = macro.blocks.map((b) => `${b.phase}×${b.weeks}`).join(' → ');
-  const newRationale = [
-    ...(plan.rationale ?? []),
-    `Макроцикл применён: ${phaseList} (фазы маппированы, объём × ${getPhaseVolumeMult('accumulation')}/${getPhaseVolumeMult('intensification')}/${getPhaseVolumeMult('peaking')}/${getPhaseVolumeMult('deload')})`,
-  ];
-
-  const out: BBPlan = { ...plan, weeks: newWeeks, rationale: newRationale };
-  refreshBBPlanSnapshots(out, { refreshFrequency: true, refreshValidationRationale: true, refreshRotationRationale: false });
-  return out;
-}
+/* ──────────── Применение макроцикла вынесено в ./bb-builder-macrocycle ──────────── */
 
 /**
  * Позднее закрепление специфических методологий (HIT Heavy Duty / SMH / Myo-rep match)
@@ -9170,135 +8978,4 @@ export function enforceMaxSessionMinutes(
   return timeTrimApplied;
 }
 
-/**
- * BB-макроцикл → BBPlan. Применяет BB-специфичные volume mult и RIR.
- */
-function applyBbMacroToBBPlan(plan: BBPlan, macro: BBMacrocycle): BBPlan {
-  const BB_VOLUME = {
-    hypertrophy: { compound: 1.0, accessory: 1.0 },
-    strength: { compound: 0.85, accessory: 0.8 },
-    contest_prep: { compound: 0.5, accessory: 0.3 },
-    transition: { compound: 0.5, accessory: 0.3 },
-  };
-  const BB_RIR = {
-    hypertrophy: { compound: [2, 3] as [number, number], accessory: [3, 4] as [number, number] },
-    strength: { compound: [1, 2] as [number, number], accessory: [2, 3] as [number, number] },
-    contest_prep: { compound: [0, 1] as [number, number], accessory: [1, 2] as [number, number] },
-    transition: { compound: [3, 4] as [number, number], accessory: [4, 5] as [number, number] },
-  };
-  // P2-4 (аудит 2026-11): фаза блока должна доезжать до недели плана. Раньше
-  // менялись только объём/RIR/флаг делода, а `week.phase` оставалась той, что
-  // выдал билдер: план «соревновательная подготовка» был помечен accumulation,
-  // и валидатор/качество/UI считали объём и RIR по чужой фазе.
-  const BB_BLOCK_TO_WEEK_PHASE: Record<string, BBPhase> = {
-    hypertrophy: 'accumulation',
-    strength: 'intensification',
-    contest_prep: 'peaking',
-    transition: 'deload',
-  };
-
-  const findBlockForWeek = (weekNum: number) => {
-    for (const block of macro.blocks) {
-      if (weekNum >= block.weekOffset && weekNum < block.weekOffset + block.weeks) return block;
-    }
-    return null;
-  };
-
-  const newWeeks = plan.weeks.map((wk, wi) => {
-    const weekNum = wi + 1;
-    const block = findBlockForWeek(weekNum);
-    if (!block) return wk;
-
-    const phaseVol = (BB_VOLUME as any)[block.phase] ?? BB_VOLUME.hypertrophy;
-    const phaseRir = (BB_RIR as any)[block.phase] ?? BB_RIR.hypertrophy;
-    const volC = phaseVol.compound;
-    const volA = phaseVol.accessory;
-
-    const isDeload = block.phase === 'transition';
-    const blockWeek = weekNum - block.weekOffset + 1;
-    const periodicDeload =
-      !isDeload && (block.phase === 'hypertrophy' || block.phase === 'strength') && blockWeek % 4 === 0;
-
-    // P2-4: раньше из диапазона брался ТОЛЬКО минимум, и весь блок шёл на самом
-    // тяжёлом краю (hypertrophy [2,3] → RIR 2 в каждой неделе). Теперь RIR
-    // дрейфует от максимума к минимуму внутри блока (накопление усталости), как
-    // и в PL-ветке макроцикла; делод-неделя внутри блока — на сет легче.
-    const rirInRange = (range: [number, number]): number => {
-      const [min, max] = range;
-      const lastBlockWeek = Math.max(1, block.weeks);
-      const t = lastBlockWeek > 1 ? Math.min(1, (blockWeek - 1) / (lastBlockWeek - 1)) : 1;
-      const v = Math.round(max - (max - min) * t) + (periodicDeload ? 1 : 0);
-      return Math.max(0, Math.min(5, v));
-    };
-
-    const sessions = wk.sessions.map((ses) => {
-      const exs = ses.exercises
-        .map((ex) => {
-          if ((ex as any).warmupActivator) return ex;
-          if (block.phase === 'contest_prep' && ex.role !== 'primary') return null;
-          const isCompound = ex.role === 'primary';
-          const origSets = Math.max(1, Number(ex.sets) || 1);
-          const effectiveVol = periodicDeload ? (isCompound ? volC * 0.6 : volA * 0.6) : isCompound ? volC : volA;
-
-          const rawTarget = Math.round((ex.sets || 0) * effectiveVol);
-          const targetSets = origSets <= 1 ? Math.max(1, rawTarget) : Math.max(2, rawTarget);
-          const baseRir = rirInRange(isCompound ? phaseRir.compound : phaseRir.accessory);
-          const targetRir = (isDeload || periodicDeload) ? Math.max(3, Math.min(5, baseRir)) : baseRir;
-          const weightScale = periodicDeload ? 0.8 : 1;
-
-          const workSets = Array.from({ length: targetSets }, (_, i) => {
-            const src = ex.workSets[i];
-            if (src) {
-              return {
-                ...src,
-                ...(weightScale !== 1 && Number(src.weight) > 0 ? { weight: Math.round(src.weight * weightScale * 10) / 10 } : {}),
-                rir: targetRir,
-              };
-            }
-            const tpl = ex.workSets[0] ?? { reps: 8, rir: 2, weight: 0, restSeconds: 90 };
-            return {
-              ...tpl,
-              ...(weightScale !== 1 && Number(tpl.weight) > 0 ? { weight: Math.round(tpl.weight * weightScale * 10) / 10 } : {}),
-              rir: targetRir,
-            };
-          });
-
-          return {
-            ...ex,
-            sets: targetSets,
-            rir: targetRir,
-            workSets,
-          };
-        })
-        .filter((ex): ex is BBExercise => ex !== null);
-      const keptNames = new Set(exs.map((e: any) => e.exerciseName || e.name));
-      const cleanExs = exs.map((e: any) => {
-        if (e.supersetWith && !keptNames.has(e.supersetWith)) {
-          const { supersetWith: _w, supersetGroup: _g, supersetSlot: _s, ...rest } = e;
-          return Number(rest.restSeconds) === 0 ? { ...rest, restSeconds: 60 } : rest;
-        }
-        return e;
-      });
-      return { ...ses, exercises: cleanExs };
-    });
-
-    // P2-4: фаза недели приводится к фазе блока макроцикла.
-    return {
-      ...wk,
-      phase: BB_BLOCK_TO_WEEK_PHASE[block.phase] ?? wk.phase,
-      deload: isDeload || periodicDeload,
-      ...(isDeload || periodicDeload ? { isDeloadLike: true } : {}),
-      sessions,
-    };
-  });
-
-  const phaseList = macro.blocks.map((b) => `${b.phase}×${b.weeks}`).join(' → ');
-  const newRationale = [
-    ...(plan.rationale ?? []),
-    `BB-макроцикл применён: ${phaseList} (BB-фазы, объём × ${BB_VOLUME.hypertrophy.compound}/${BB_VOLUME.strength.compound}/${BB_VOLUME.contest_prep.compound}/${BB_VOLUME.transition.compound})`,
-  ];
-
-  const out: BBPlan = { ...plan, weeks: newWeeks, rationale: newRationale };
-  refreshBBPlanSnapshots(out, { refreshFrequency: true, refreshValidationRationale: true, refreshRotationRationale: false });
-  return out;
-}
+/* applyBbMacroToBBPlan вынесен в ./bb-builder-macrocycle */

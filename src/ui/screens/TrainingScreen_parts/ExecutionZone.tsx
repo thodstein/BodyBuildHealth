@@ -39,6 +39,7 @@ import {
   writePlanDaySelection,
 } from '../../../core/plan-day-selection';
 import { ruCount, RU_APPROACHES, RU_SESSIONS, RU_SETS, RU_TRAININGS } from '../../../engines/ru-plural';
+import { BbClosedLoopBanner } from './BbClosedLoopBanner';
 
 const isDumbbellEx = (n?: string) => !!(n && /гантел|dumbbell/i.test(n));
 
@@ -399,7 +400,9 @@ export const ExecutionZone: React.FC<Props> = (p) => {
             {/* Запуск построенного плана ПЛ/ББ — единая сворачиваемая карточка.
               SessionPlayer НЕ размонтируется при сворачивании: прогресс сессии сохраняется. */}
             {plRuntime && planDays.length > 0 && (
-              <div
+              <>
+                {plRuntime.track === 'bb' && <BbClosedLoopBanner compact onApplied={loadDiaryStats} />}
+                <div
                 className="card"
                 style={{
                   padding: plRunOpen ? '10px 12px' : '6px',
@@ -597,6 +600,7 @@ export const ExecutionZone: React.FC<Props> = (p) => {
                   )}
                 </div>
               </div>
+              </>
             )}
             {/* Универсальная запись из сгенерированного плана — показывается только если нет активного ПЛ/ББ плана */}
             {planDays.length > 0 ? null : (
