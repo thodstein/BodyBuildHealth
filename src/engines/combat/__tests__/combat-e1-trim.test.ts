@@ -98,37 +98,30 @@ describe('E1.7.2 — группы не превышают MRV после три�
     expect(tagged).toBeGreaterThan(0);
   });
 
-  // ── НАХОДКА аудита, зафиксирована честно ──────────────────────────────
-  // На момент этого раунда билдер НЕ добавляет упражнения rotational и plyo
-  // ни при каком fightStyle (проверено на hybrid/striker/grappler). То есть их
-  // MEV/MAV/MRV и trimToMRV для них — числа и код без упражнений за собой.
-  //
-  // ВАЖНО: этот тест НЕ закрепляет пустоту как норму. Он падает, если группы
-  // начнут наполняться — тогда тест удаляется/переписывается, и это будет
-  // сигналом, что находка закрыта. Пока намеренного «0» тут быть не должно:
-  // пустые группы не считаются находкой сами по себе, находкой считается
-  // расхождение «есть MRV — нет упражнений», и оно вынесено в план.
-  it('НАХОДКА: rotational и plyo сейчас пусты во всех fightStyle (см. план §E1.7)', () => {
-    const counts: Record<string, Set<string>> = {};
-    for (const style of ['striker', 'grappler', 'hybrid'] as const) {
+  // ── E1.7: ротация/плио реально наполняются по fightStyle ──────────────
+  // Силовые дни upper/lower/full получили классы CB_ANGLE_CLASSES и пул этих
+  // упражнений, а билдер гарантирует их ЗАМЕНОЙ самого дешёвого аксессуара
+  // (не вставкой). Проверяем ФАКТ после finalizeCombatPlan: бюджетный срез и
+  // MRV-трим не должны срезать группы обратно в ноль. База — 4 дня (сплит
+  // combat_4 без full_conditioning), т.е. группы закрывают сами силовые дни.
+  it('E1.7: striker закрывает ротацию+плио, hybrid/grappler — ротацию', () => {
+    const idsOf = (style: 'striker' | 'grappler' | 'hybrid', group: string) => {
       const p = build({ fightStyle: style });
-      for (const g of GROUPS) {
-        if (!counts[g]) counts[g] = new Set();
-        for (const wk of p.weeksData) {
-          for (const sess of wk.sessions) {
-            for (const ex of sess.exercises) if (inCombatGroup(ex.id, g)) counts[g].add(ex.id);
-          }
+      const ids = new Set<string>();
+      for (const wk of p.weeksData) {
+        for (const sess of wk.sessions) {
+          for (const ex of sess.exercises) if (inCombatGroup(ex.id, group)) ids.add(ex.id);
         }
       }
+      return ids;
+    };
+    for (const style of ['striker', 'grappler', 'hybrid'] as const) {
+      expect(idsOf(style, 'neck').size, `${style}: шея`).toBeGreaterThan(0);
+      expect(idsOf(style, 'grip').size, `${style}: хват`).toBeGreaterThan(0);
+      expect(idsOf(style, 'unilateral').size, `${style}: унилатераль`).toBeGreaterThan(0);
+      expect(idsOf(style, 'rotational').size, `${style}: ротация`).toBeGreaterThan(0);
     }
-    // наполняются
-    expect(counts.neck.size, 'neck должен наполняться').toBeGreaterThan(0);
-    expect(counts.grip.size, 'grip должен наполняться').toBeGreaterThan(0);
-    expect(counts.unilateral.size, 'unilateral должен наполняться').toBeGreaterThan(0);
-    // эти — нет; если тест упал ниже проверок выше, значит их починили
-    expect({ rotational: counts.rotational.size, plyo: counts.plyo.size }).toEqual({
-      rotational: 0, plyo: 0,
-    });
+    expect(idsOf('striker', 'plyo').size, 'striker: плио').toBeGreaterThan(0);
   });
 });
 

@@ -96,8 +96,12 @@ describe('экспорт в ручной конструктор не теряе�
 
   it('SetEditor рендерит и редактирует холд', () => {
     const src = read('src/ui/screens/TrainingScreen_parts/ProgramEditorComponents.tsx');
-    // тумблер включения холда + поле секунд + aria-label
-    expect(src).toContain('aria-pressed={sets.length > 0 && sets.every(s => s.holdSeconds != null)}');
+    // тумблер включения холда + поле секунд + aria-label.
+    // Инвариант, а не форматирование: `aria-pressed` тумблера обязан зависеть от
+    // holdSeconds всех сетов. Литерал с конкретными скобками (`s =>` vs `(s) =>`)
+    // ломался от одного prettier-прохода при живом поведении (12 дек 2026).
+    const ariaPressed = [...src.matchAll(/aria-pressed=\{([^}]*)\}/g)].map((m) => m[1]);
+    expect(ariaPressed.some((expr) => /holdSeconds != null/.test(expr))).toBe(true);
     expect(src).toContain('Удержание подхода ${i + 1} в секундах');
     expect(src).toContain('holdSeconds: s.holdSeconds ?? 20');
     // колонка «Холд» в шапке таблицы

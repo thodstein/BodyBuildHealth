@@ -87,15 +87,17 @@ describe('combat P4 builder wiring', () => {
     expect(validateCombatPlan(plan).warnings.some(w => w.includes('+12–15%'))).toBe(true);
   });
 
-  it('ISSN-пункты протокола всплывают: мед-блок → errors, темп → warnings', () => {
+  it('ISSN-пункты протокола всплывают: мед-блок и кап темпа → errors (severity из аудита)', () => {
     const plan = buildCombatPlan({
       discipline: 'mma', goal: 'weight_cut', level: 'intermediate', weeks: 6, daysPerWeek: 3,
       bodyweight: 80, weightCutKg: 8,
       weightCutProtocol: { targetLossKg: 8, weeksOut: 4, waterMode: 'stable', sodiumMode: 'stable', carbMode: 'stable' } as any,
     } as any);
     const v = validateCombatPlan(plan);
-    // темп 2кг/нед — совет, не мед-блок
-    expect(v.warnings.some(w => w.includes('кг/нед'))).toBe(true);
+    // было→стало (review-фикс PRO-4): severity больше не выводится из текста.
+    // Темп 1.67% массы/нед выше капа — ERROR аудита; мед-гейт обязан блокировать план.
+    expect(v.errors.some(w => w.includes('% массы/нед'))).toBe(true);
+    expect(v.warnings.some(w => w.includes('% массы/нед'))).toBe(false);
     const medical = buildCombatPlan({
       discipline: 'mma', goal: 'weight_cut', level: 'intermediate', weeks: 6, daysPerWeek: 3,
       bodyweight: 80, weightCutKg: 9,

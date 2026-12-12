@@ -31,6 +31,9 @@ export function admitCombatExercise(id: string, ctx: CombatAdmitCtx): boolean {
     if (TEEN_BANNED_EXERCISES.includes(id)) return false;
   }
   if (ctx.injuries?.length && filterByInjuryCB([id], ctx.injuries).length === 0) return false;
+  // E1.7: высокоударное плио не допускаем при graded травме колена/голени:
+  // для прыжков «щадящий» вес не работает (снаряд — тело), gentle даёт лишь +повтор.
+  if (['box_jump', 'depth_jump', 'broad_jump'].includes(id) && hasGradedImpactJointCB(ctx.injuries)) return false;
   if (ctx.mobilityRestrictions?.length && isMobilityRestrictedCB(id, ctx.mobilityRestrictions)) return false;
   if (ctx.avoidAxialLoad && isAxialLoadExerciseCB(id)) return false;
   if (ctx.equipment?.length) {
@@ -50,6 +53,9 @@ export const CB_ANGLE_CLASSES: Record<string, Record<string, string[]>> = {
     neck: ['neck_harness_ext', 'neck_lateral_flex', 'neck_flexion', 'neck_rotation', 'neck_isometric_front', 'neck_isometric_back', 'neck_isometric_side', 'neck_band_rotation_isometric'],
     grip: ['gi_grip_pullup', 'plate_pinch', 'towel_pullup', 'rope_climb'],
     prehab: ['band_external_rotation', 'band_pull_apart', 'ytw_raise', 'face_pull'],
+    // E1.7: силовой день тоже закрывает ротацию/плио для ударника (медбол — ударная механика).
+    rotation: ['landmine_rotation', 'med_ball_rot_throw', 'pallof_rotation_press'],
+    plyo: ['med_ball_throw', 'med_ball_slam'],
   },
   lower_power: {
     bilateral: ['squat', 'front_squat', 'rdl', 'trap_bar_dead', 'zercher_squat', 'hip_thrust'],
@@ -57,6 +63,8 @@ export const CB_ANGLE_CLASSES: Record<string, Record<string, string[]>> = {
     posterior: ['nordic_curl', 'glute_ham_raise', 'rdl'],
     calf: ['calf_raise'],
     carry: ['sled_push', 'sled_pull'],
+    rotation: ['landmine_180', 'med_ball_rot_throw'],
+    plyo: ['box_jump', 'broad_jump'],
   },
   full_power: {
     push: ['bench_bar', 'ohp', 'push_press'],
@@ -64,6 +72,9 @@ export const CB_ANGLE_CLASSES: Record<string, Record<string, string[]>> = {
     legs: ['squat', 'rdl', 'trap_bar_dead'],
     oly: ['hang_clean', 'high_pull', 'kb_swing'],
     neck_grip: ['neck_harness_ext', 'plate_pinch'],
+    rotation: ['landmine_rotation', 'med_ball_rot_throw', 'pallof_rotation_press'],
+    // med_ball_rot_throw уже в rotation — без дублей внутри тега
+    plyo: ['box_jump'],
   },
   full_conditioning: {
     neck: ['neck_harness_ext', 'neck_lateral_flex', 'neck_flexion', 'neck_rotation', 'neck_bridge_wrestler', 'neck_isometric_front', 'neck_isometric_back', 'neck_isometric_side', 'neck_band_rotation_isometric', 'neck_eccentric_flexion'],
@@ -138,6 +149,13 @@ export function getGradedInjuriesCB(injuries: any[] | undefined): any[] {
   if (!Array.isArray(injuries) || injuries.length===0) return [];
   return injuries.filter(it => !isExcludeInjuryCB(it));
 }
+/** graded травма колена/голени/лодыжки — ударная нагрузка приземления запрещена. */
+function hasGradedImpactJointCB(injuries: any[] | undefined): boolean {
+  return getGradedInjuriesCB(injuries).some(it => {
+    const loc = injuryLocationText(it);
+    return loc.includes('knee') || loc.includes('колен') || loc.includes('ankle') || loc.includes('голен') || loc.includes('лодыж');
+  });
+}
 export function injuryLocationText(it: any): string {
   if (typeof it === 'string') return it.toLowerCase();
   return String(it?.location || it?.muscle || it?.zone || it?.name || JSON.stringify(it)).toLowerCase();
@@ -191,9 +209,14 @@ export function filterByInjuryCB(pool: string[], injuries: any[] | undefined): s
   return out;
 }
 
-export function ensureStrictCombatCoverage(pool: string[], chosen: string[], count: number, favorite: Set<string>): string[] {
+export function ensureStrictCombatCoverage(pool: string[], chosen: string[], count: number, favorite: Set<string>, tag?: string): string[] {
   const out = [...chosen];
+  // E1.7: на силовых днях ротацию/плио добирает билдер по fightStyle (замена
+  // самого дешёвого аксессуара): здесь нет ролей, и покрытие жертвовало базой
+  // (жим/тяга) или prehab, раздувая объём. Full_conditioning покрытие сохраняет.
+  const isPowerTag = tag === 'upper_power' || tag === 'lower_power' || tag === 'full_power';
   for (const [g, ids] of Object.entries(CB_STRICT_GROUPS)) {
+    if (isPowerTag && (g === 'rotation' || g === 'plyo')) continue;
     const poolHas = pool.some(id => ids.includes(id));
     if (!poolHas) continue;
     const chosenHas = out.some(id => ids.includes(id));
@@ -231,6 +254,6 @@ export function selectDiverseCB(pool: string[], tag: string, count: number, favo
   }
   for (const id of favFirst) { if (chosen.length>=count) break; if (!chosen.includes(id)) chosen.push(id); }
   // строгое покрытие — гарантируем представителя каждой доступной STRICT группы
-  const ensured = ensureStrictCombatCoverage(pool, chosen, count, favorite);
+  const ensured = ensureStrictCombatCoverage(pool, chosen, count, favorite, tag);
   return ensured.slice(0,count);
 }

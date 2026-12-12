@@ -233,34 +233,84 @@ export function weightCutRehydrationNotes(lossKg: number): string[] {
   ];
 }
 
-export function validateWeightCutProtocol(p: WeightCutProtocol, opts?: { bodyweightKg?: number; sex?: 'male'|'female'; discipline?: string; planWeeks?: number | null }): string[] {
-  const errs: string[] = [];
-  if (p.targetLossKg > 8) errs.push('Сгонка >8кг — высокий риск, требуется врач');
-  if (p.targetLossKg / p.weeksOut > 1.5) errs.push(`Темп ${(p.targetLossKg / p.weeksOut).toFixed(1)}кг/нед >1.5 — агрессивно, риск срыва`);
-  if (p.targetLossKg > 5 && p.weeksOut < 8) errs.push('При сгонке >5кг нужно ≥8 нед');
-  // PRO-3: фазы весогонки (camp/taper/fight_week) считаются от ДЛИНЫ ПЛНА,
-  // а не от `weeksOut` протокола. Без этой проверки протокол проходил как
-  // «безопасные 10 недель», а выдавался за 4 — реальный темп в 2.5× выше
-  // заявленного, и ни одной ошибки. Теперь это блок.
+export interface WeightCutProtocolAudit {
+  errors: string[];
+  warnings: string[];
+}
+
+export function weightCutProtocolAudit(
+  p: WeightCutProtocol,
+  opts?: { bodyweightKg?: number; sex?: 'male' | 'female'; discipline?: string; planWeeks?: number | null },
+): WeightCutProtocolAudit {
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  if (p.targetLossKg > 8) errors.push('Сгонка >8кг — высокий риск, требуется врач');
+  // ISSN 2025: рекомендация ≤1% массы/нед; регуляторный кап 1.5%/нед (при известной массе решает только процент).
   const planWeeks = opts?.planWeeks;
-  if (planWeeks != null && Number.isFinite(planWeeks) && planWeeks >= 1 && planWeeks < p.weeksOut) {
-    errs.push(`План ${planWeeks}нед короче протокола сгонки ${p.weeksOut}нед — реальный темп ${(p.targetLossKg / planWeeks).toFixed(1)}кг/нед вместо ${(p.targetLossKg / p.weeksOut).toFixed(1)}: увеличьте план или сократите сгонку`);
+  const hasPlanWeeks = planWeeks != null && Number.isFinite(planWeeks) && planWeeks >= 1;
+  const rawWeeks = hasPlanWeeks ? (planWeeks as number) : p.weeksOut;
+  const weeks = Math.max(1, Number.isFinite(rawWeeks) ? rawWeeks : 1);
+  const kgPerWeek = p.targetLossKg / weeks;
+  const bw = opts?.bodyweightKg;
+  const pctPerWeek = typeof bw === 'number' && Number.isFinite(bw) && bw >= 30 ? (kgPerWeek / bw) * 100 : null;
+  const rateText = pctPerWeek == null ? `${kgPerWeek.toFixed(1)}кг/нед` : `${pctPerWeek.toFixed(2)}% массы/нед`;
+  // При известной массе решает только процент; кг-порог (1.5/1.0) — фолбэк без массы.
+  const overCap = pctPerWeek != null ? pctPerWeek > 1.5 + 1e-9 : kgPerWeek > 1.5;
+  const overRec = pctPerWeek != null ? pctPerWeek > 1.0 + 1e-9 : kgPerWeek > 1.0;
+  // PRO-3: фазы весогонки считаются от ДЛИНЫ ПЛАНА, а не от `weeksOut` протокола.
+  // Расхождение само по себе — предупреждение; блокирует только фактический темп >1.5%.
+  const shortPlan = hasPlanWeeks && (planWeeks as number) < p.weeksOut;
+  const capText = pctPerWeek != null ? '1.5% массы/нед' : '1.5кг/нед';
+  if (overCap) {
+    if (shortPlan) {
+      errors.push(
+        `План ${planWeeks}нед короче протокола сгонки ${p.weeksOut}нед — фактический темп ${rateText}: выше капа ${capText}, увеличьте план или сократите сгонку`,
+      );
+    } else {
+      errors.push(`Темп ${rateText} — выше капа ${capText}, агрессивно, риск срыва`);
+    }
+  } else if (shortPlan) {
+    warnings.push(
+      `План ${planWeeks}нед короче протокола сгонки ${p.weeksOut}нед — фактический темп ${rateText}: ${overRec ? 'выше рекомендации ISSN ≤1%/нед, но ' : ''}ниже регуляторного капа ${capText} — увеличьте план или сократите сгонку`,
+    );
+  } else if (overRec) {
+    warnings.push(`Темп ${rateText} — выше рекомендации ISSN ≤1%/нед (регуляторный кап ${capText})`);
   }
+  if (p.targetLossKg > 5 && p.weeksOut < 8) errors.push('При сгонке >5кг нужно ≥8 нед');
   // ISSN: острая потеря воды ≤4% BM /24ч
-  if (p.startWeightKg && p.targetLossKg / p.startWeightKg > 0.04 && p.weeksOut <= 1) errs.push(`Острая потеря ${(p.targetLossKg/p.startWeightKg*100).toFixed(1)}% BM за 1нед >4% — ISSN лимит 2-4% /24ч`);
+  if (p.startWeightKg && p.targetLossKg / p.startWeightKg > 0.04 && p.weeksOut <= 1)
+    errors.push(
+      `Острая потеря ${((p.targetLossKg / p.startWeightKg) * 100).toFixed(1)}% BM за 1нед >4% — ISSN лимит 2-4% /24ч`,
+    );
   // female cap 5%
-  if (opts?.sex === 'female' && p.startWeightKg && p.targetLossKg / p.startWeightKg > 0.05) errs.push(`Женщины: сгонка ${(p.targetLossKg/p.startWeightKg*100).toFixed(1)}% >5% — ISSN консервативно, учтите цикл`);
+  if (opts?.sex === 'female' && p.startWeightKg && p.targetLossKg / p.startWeightKg > 0.05)
+    errors.push(
+      `Женщины: сгонка ${((p.targetLossKg / p.startWeightKg) * 100).toFixed(1)}% >5% — ISSN консервативно, учтите цикл`,
+    );
   // same-day window
-  if (p.weighInType === 'same_day_2h' && p.targetLossKg > 3) errs.push('Same-day 1-2ч: сгонка >3кг — нет времени на регидратацию, опирайтесь на жир/lean mass');
-  if (p.weighInType === 'same_day_2h' && p.waterMode === 'load_cut') errs.push('Same-day: water load_cut не рекомендуется — window 1-2ч недостаточен');
+  if (p.weighInType === 'same_day_2h' && p.targetLossKg > 3)
+    errors.push('Same-day 1-2ч: сгонка >3кг — нет времени на регидратацию, опирайтесь на жир/lean mass');
+  if (p.weighInType === 'same_day_2h' && p.waterMode === 'load_cut')
+    errors.push('Same-day: water load_cut не рекомендуется — window 1-2ч недостаточен');
   // fiber
-  if ((p.fiberGPerDay ?? 28) > 15 && p.targetLossKg >= 4) errs.push('Fight week клетчатка >15г — ISSN <10г/день ×4д для 1-2% BM');
+  if ((p.fiberGPerDay ?? 28) > 15 && p.targetLossKg >= 4)
+    errors.push('Fight week клетчатка >15г — ISSN <10г/день ×4д для 1-2% BM');
   // ORS: единый коридор 50-90 (ISSN), как в weightCutOrsProtocol и тексте ошибки
-  if (p.orsSodiumMmolPerDl != null && (p.orsSodiumMmolPerDl < 50 || p.orsSodiumMmolPerDl > 90)) errs.push(`ORS Na ${p.orsSodiumMmolPerDl} вне 50-90 (ISSN) — скорректируйте`);
+  if (p.orsSodiumMmolPerDl != null && (p.orsSodiumMmolPerDl < 50 || p.orsSodiumMmolPerDl > 90))
+    errors.push(`ORS Na ${p.orsSodiumMmolPerDl} вне 50-90 (ISSN) — скорректируйте`);
   // heat
-  if (p.heatSessions && p.targetLossKg > 6) errs.push('Heat sessions + сгонка >6кг — только под наблюдением врача, не соло-сауна');
-  if (!p.confirmedManipulation && (p.waterMode === 'load_cut' || p.carbMode === 'deplete_reload') && p.targetLossKg > 5) errs.push('Экстремальный протокол (load_cut/deplete) требует подтверждения — чекбокс "Подтверждаю манипуляции"');
-  return errs;
+  if (p.heatSessions && p.targetLossKg > 6)
+    errors.push('Heat sessions + сгонка >6кг — только под наблюдением врача, не соло-сауна');
+  if (!p.confirmedManipulation && (p.waterMode === 'load_cut' || p.carbMode === 'deplete_reload') && p.targetLossKg > 5)
+    errors.push('Экстремальный протокол (load_cut/deplete) требует подтверждения — чекбокс "Подтверждаю манипуляции"');
+  return { errors, warnings };
+}
+
+export function validateWeightCutProtocol(
+  p: WeightCutProtocol,
+  opts?: { bodyweightKg?: number; sex?: 'male' | 'female'; discipline?: string; planWeeks?: number | null },
+): string[] {
+  return weightCutProtocolAudit(p, opts).errors;
 }
 
 export function weightCutSafetyBanner(p: WeightCutProtocol | null, bodyweightKg?: number, sex?: 'male'|'female', planWeeks?: number | null): string | null {

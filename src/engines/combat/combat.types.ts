@@ -19,7 +19,6 @@ export interface CombatInput {
   bodyweight?: number;
   sex?: 'male' | 'female';
   age?: number;
-  trainingYears?: number;
   equipment?: string[];
   injuries?: any[];
   mobilityRestrictions?: string[];

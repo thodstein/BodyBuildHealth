@@ -76,7 +76,10 @@ export function buildCampSeries(plan: CombatPlan | null | undefined): CampSeries
     const sets = num(w.totalSets);
     const sessions = (w.sessions || []).length;
     const exercises = (w.sessions || []).reduce((a: number, s: any) => a + (s.exercises?.length || 0), 0);
-    const tonnage = (w.sessions || []).reduce(
+    // PRO-4 review: тоннаж недели — ФАКТ (w.totalTonnage считается по workSets),
+    // а не оценка weight×sets×max(reps): оценка расходилась с totalTonnage и
+    // завышала тоннаж. Оценка остаётся фолбэком для старых планов без поля.
+    const tonnageEstimate = (w.sessions || []).reduce(
       (a: number, s: any) => a + (s.exercises || []).reduce((b: number, e: any) => {
         const setsN = Math.max(1, num(e.sets) || (e.workSets?.length ?? 1));
         const reps = String(e.reps || '').split('-').reduce((mx, tok) => {
@@ -85,6 +88,8 @@ export function buildCampSeries(plan: CombatPlan | null | undefined): CampSeries
         }, 0) || 1;
         return b + num(e.weight) * setsN * reps;
       }, 0), 0);
+    const tonnageFact = typeof w.totalTonnage === 'number' && Number.isFinite(w.totalTonnage) ? w.totalTonnage : null;
+    const tonnage = tonnageFact ?? tonnageEstimate;
     return {
       week: num(w.week) || i + 1,
       phase: (w.phase || 'accumulation') as CombatPhase,
@@ -122,4 +127,156 @@ export function polylinePoints(values: number[], max: number, w: number, h: numb
     x: pad + i * stepX,
     y: pad + (1 - (max > 0 ? Math.max(0, Math.min(1, v / max)) : 0)) * (h - pad * 2),
   }));
+}
+
+// ─── E6.1 / E8.1: ACWR-тренд и траектория веса ─────────────────────────────
+//
+// Оба ряда — чистые функции: данные приходят аргументом, время не читается
+// (никаких Date.now/localStorage внутри), поэтому тесты и UI видят одно и то же.
+
+const DAY_MS = 86400000;
+
+/**
+ * Индекс календарного дня из YYYY-MM-DD (UTC-полночь, без DST-скачков).
+ * Обратная сверка отсекает «2026-02-31»: Date молча переносит день в март.
+ */
+function dayIndex(iso: string): number | null {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso ?? ''));
+  if (!m) return null;
+  const y = Number(m[1]),
+    mo = Number(m[2]),
+    d = Number(m[3]);
+  const t = Date.UTC(y, mo - 1, d);
+  const dt = new Date(t);
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  return Math.round(t / DAY_MS);
+}
+
+function dayIso(day: number): string {
+  const d = new Date(day * DAY_MS);
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getUTCFullYear()}-${p(d.getUTCMonth() + 1)}-${p(d.getUTCDate())}`;
+}
+
+/** Пороги проекта — те же, что в combatACWR (0.8 / 1.3 / 1.5). */
+export type AcwrZone = 'undertrained' | 'optimal' | 'caution' | 'dangerous';
+
+export interface AcwrPoint {
+  date: string;
+  ratio: number;
+  zone: AcwrZone;
+}
+
+function acwrZone(ratio: number): AcwrZone {
+  if (ratio < 0.8) return 'undertrained';
+  if (ratio > 1.5) return 'dangerous';
+  if (ratio > 1.3) return 'caution';
+  return 'optimal';
+}
+
+/**
+ * ACWR 7/28 по дневным AU (sRPE × минуты).
+ *
+ * Точка считается ТОЛЬКО там, где есть полные 28 календарных дней истории:
+ * иначе хроническая «база» была бы средним по тому, что вспомнили, и ratio
+ * врал бы. Пропущенный день внутри покрытия = 0 AU (реальный отдых).
+ * ratio = (Σ 7д / 7) / (Σ 28д / 28) — как в combatACWRFromLoads.
+ */
+export function buildAcwrSeries(dailyLoads: { date: string; load: number }[]): AcwrPoint[] {
+  const byDay = new Map<number, number>();
+  for (const r of dailyLoads || []) {
+    const d = dayIndex(r?.date);
+    const load = Number(r?.load);
+    if (d === null || !Number.isFinite(load) || load <= 0) continue;
+    byDay.set(d, (byDay.get(d) ?? 0) + load);
+  }
+  const days = [...byDay.keys()].sort((a, b) => a - b);
+  if (!days.length) return [];
+  const first = days[0],
+    last = days[days.length - 1];
+  if (last - first < 27) return []; // меньше 28 календарных дней — не выдумываем базу
+  const out: AcwrPoint[] = [];
+  let acute = 0,
+    chronic = 0;
+  for (let d = first; d <= last; d++) {
+    const load = byDay.get(d) ?? 0;
+    acute += load - (byDay.get(d - 7) ?? 0);
+    chronic += load - (byDay.get(d - 28) ?? 0);
+    if (d - first < 27) continue;
+    if (chronic <= 0) continue; // нулевая база — ratio не существует
+    const ratio = acute / 7 / (chronic / 28);
+    out.push({ date: dayIso(d), ratio: Math.round(ratio * 100) / 100, zone: acwrZone(ratio) });
+  }
+  return out;
+}
+
+export interface WeightPoint {
+  date: string;
+  kg: number;
+}
+
+export interface WeightSeries {
+  points: WeightPoint[];
+  /** Средний темп последних 7 дней против предыдущих 7, кг/нед; null если данных мало. */
+  trendKgPerWeek: number | null;
+  /** Прогноз даты достижения targetKg при текущем темпе; null если темп не отрицательный/мало данных. */
+  etaToTargetDays: number | null;
+  note: string;
+}
+
+/**
+ * Траектория веса и честный прогноз.
+ *
+ * Тренд — среднее последних 7 календарных дней против предыдущих 7; окна
+ * привязаны к последнему замеру, а не к «сегодня», поэтому функция
+ * детерминирована. ETA — линейный прогноз по последним замерам, а не гарантия:
+ * вода/еда/сон двигают вес сильнее, чем жир.
+ */
+export function buildWeightSeries(
+  weighins: WeightPoint[],
+  opts?: { targetKg?: number | null; today?: string | null },
+): WeightSeries {
+  const byDay = new Map<number, WeightPoint>();
+  for (const r of weighins || []) {
+    const d = dayIndex(r?.date);
+    const kg = Number(r?.kg);
+    if (d === null || !Number.isFinite(kg) || kg <= 0) continue;
+    byDay.set(d, { date: dayIso(d), kg });
+  }
+  const rows = [...byDay.entries()].sort((a, b) => a[0] - b[0]);
+  const points = rows.map(([, p]) => p);
+  const lastDay = rows.length ? rows[rows.length - 1][0] : null;
+
+  let trendKgPerWeek: number | null = null;
+  if (lastDay !== null) {
+    const recent = rows.filter(([d]) => d > lastDay - 7).map(([, p]) => p.kg);
+    const prev = rows.filter(([d]) => d > lastDay - 14 && d <= lastDay - 7).map(([, p]) => p.kg);
+    if (recent.length >= 2 && prev.length >= 2) {
+      const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+      trendKgPerWeek = Math.round((mean(recent) - mean(prev)) * 100) / 100;
+    }
+  }
+
+  const target = opts?.targetKg;
+  const current = points.length ? points[points.length - 1].kg : null;
+  let etaToTargetDays: number | null = null;
+  if (
+    typeof target === 'number' &&
+    Number.isFinite(target) &&
+    current !== null &&
+    trendKgPerWeek !== null &&
+    trendKgPerWeek < 0 &&
+    points.length >= 3
+  ) {
+    const perDay = -trendKgPerWeek / 7;
+    etaToTargetDays = Math.max(0, Math.min(180, Math.ceil((current - target) / perDay)));
+  }
+
+  let note: string;
+  if (!points.length) note = 'Замеров веса нет — график появится после двух записей.';
+  else if (trendKgPerWeek === null) note = 'Мало данных для тренда: нужно ≥2 замера в каждой из двух последних недель.';
+  else if (etaToTargetDays === null)
+    note = `Тренд ${trendKgPerWeek.toFixed(2)} кг/нед по последним замерам, не гарантия.`;
+  else note = `Прогноз по последним замерам (${trendKgPerWeek.toFixed(2)} кг/нед), не гарантия.`;
+  return { points, trendKgPerWeek, etaToTargetDays, note };
 }

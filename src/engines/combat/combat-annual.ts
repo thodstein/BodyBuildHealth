@@ -8,34 +8,160 @@ import { finalizeCombatPlan } from './combat-finalize.engine';
 import { TAPER_SC_PRE, TAPER_SC_FIGHT, TAPER_SC_FIGHT_SHORT } from './combat-taper.engine';
 import type { CombatCyclePhase } from './combat-female-cycle';
 export type AnnualCBPhase = 'accumulation' | 'transmutation' | 'realization' | 'transition' | 'gpp' | 'power' | 'taper';
-export interface AnnualCBBlock { id: string; startWeek:number; weeks:number; discipline:string; phase: AnnualCBPhase; status:'built'|'planned'|'error'; plan?: CombatPlan; fightDate?: string | null; /** Э5.2: дата старта блока (неделя 1) — якорь от startDate года. */ startDate?: string | null; /** Э5.2: честная причина, если блок не собрался (status='error'). */ error?: string | null; }
-export interface AnnualCBCompetition { id:string; name:string; date:string; weightClass?:string; /** P7: main → полный тапер 2нед, secondary → мини-тапер 1нед (−25…−35%) */ priority?: 'main' | 'secondary'; }
-export interface AnnualCB { id:string; totalWeeks:number; discipline:string; blocks: AnnualCBBlock[]; competitions: AnnualCBCompetition[]; createdAt:string; updatedAt?:string; }
-const KEY='he_combat_annual_v1';
-export function saveAnnualCB(a: AnnualCB){ try{ localStorage.setItem(KEY, JSON.stringify(a)); }catch{} }
+export interface AnnualCBBlock {
+  id: string;
+  startWeek: number;
+  weeks: number;
+  discipline: string;
+  phase: AnnualCBPhase;
+  status: 'built' | 'planned' | 'error';
+  plan?: CombatPlan;
+  fightDate?: string | null;
+  /** Э5.2: дата старта блока (неделя 1) — якорь от startDate года. */ startDate?: string | null;
+  /** Э5.2: честная причина, если блок не собрался (status='error'). */ error?: string | null;
+}
+export interface AnnualCBCompetition {
+  id: string;
+  name: string;
+  date: string;
+  weightClass?: string;
+  /** P7: main → полный тапер 2нед, secondary → мини-тапер 1нед (−25…−35%) */ priority?: 'main' | 'secondary';
+}
+export interface AnnualCB {
+  id: string;
+  totalWeeks: number;
+  discipline: string;
+  blocks: AnnualCBBlock[];
+  competitions: AnnualCBCompetition[];
+  createdAt: string;
+  updatedAt?: string;
+}
+const KEY = 'he_combat_annual_v1';
+export function saveAnnualCB(a: AnnualCB) {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(a));
+  } catch {}
+}
 /** P0-11: валидация формы — битый стор больше не роняет print/ICS/Gantt. */
 export function isAnnualCBShape(v: unknown): v is AnnualCB {
   if (!v || typeof v !== 'object') return false;
   const a = v as Partial<AnnualCB>;
   if (typeof a.totalWeeks !== 'number' || !Number.isFinite(a.totalWeeks) || a.totalWeeks < 1) return false;
   if (!Array.isArray(a.blocks) || !Array.isArray(a.competitions)) return false;
-  return a.blocks.every(b => !!b && typeof b.weeks === 'number' && Number.isFinite(b.weeks) && b.weeks >= 1
-    && typeof b.startWeek === 'number' && Number.isFinite(b.startWeek));
+  return a.blocks.every(
+    (b) =>
+      !!b &&
+      typeof b.weeks === 'number' &&
+      Number.isFinite(b.weeks) &&
+      b.weeks >= 1 &&
+      typeof b.startWeek === 'number' &&
+      Number.isFinite(b.startWeek),
+  );
 }
-export function loadAnnualCB(): AnnualCB | null { try{ const r=localStorage.getItem(KEY); if(!r) return null; const parsed=JSON.parse(r); return isAnnualCBShape(parsed) ? parsed : null;}catch{return null;} }
-export function removeAnnualCB(): void { try{ localStorage.removeItem(KEY); }catch{} }
+export function loadAnnualCB(): AnnualCB | null {
+  try {
+    const r = localStorage.getItem(KEY);
+    if (!r) return null;
+    const parsed = JSON.parse(r);
+    return isAnnualCBShape(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+export function removeAnnualCB(): void {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {}
+}
 
 // legacy: склейка из планов (совместимость) — фазы auto ATR
 export function buildAnnualFromCB(plans: CombatPlan[]): AnnualCB {
-  let w=1; const blocks: AnnualCBBlock[] = plans.map((p, idx)=>{
+  let w = 1;
+  const blocks: AnnualCBBlock[] = plans.map((p, idx) => {
     // фаза по позиции: 0→accum, 1→trans, 2→real, иначе gpp
-    const phase: AnnualCBPhase = idx===0 ? 'accumulation' : idx===1 ? 'transmutation' : idx===2 ? 'realization' : 'gpp';
-    return { id:p.id, startWeek:w, weeks:p.weeks, discipline:p.discipline, phase, plan:p, status:'built' as const };
+    const phase: AnnualCBPhase =
+      idx === 0 ? 'accumulation' : idx === 1 ? 'transmutation' : idx === 2 ? 'realization' : 'gpp';
+    return {
+      id: p.id,
+      startWeek: w,
+      weeks: p.weeks,
+      discipline: p.discipline,
+      phase,
+      plan: p,
+      status: 'built' as const,
+    };
   });
-  for(let i=0;i<blocks.length;i++){ blocks[i].startWeek=w; w+=blocks[i].weeks; }
+  for (let i = 0; i < blocks.length; i++) {
+    blocks[i].startWeek = w;
+    w += blocks[i].weeks;
+  }
   const disc = plans[0]?.discipline || 'mma';
-  const tot = w-1;
-  return { id:`ann_cb_${disc}_${tot}_${plans.length}`, totalWeeks:tot, discipline: disc, blocks, competitions:[], createdAt:new Date().toISOString() };
+  const tot = w - 1;
+  return {
+    id: `ann_cb_${disc}_${tot}_${plans.length}`,
+    totalWeeks: tot,
+    discipline: disc,
+    blocks,
+    competitions: [],
+    createdAt: new Date().toISOString(),
+  };
+}
+
+/** Кап списка соревнований при слиянии — защита от роста на каждой пересборке. */
+const MAX_ANNUAL_COMPETITIONS = 24;
+
+/**
+ * Сохранить ручные соревнования (id не auto_*) при перегенерации года.
+ * `auto` — база (totalWeeks/blocks/id от неё), ручные бои из `prev` добавляются,
+ * дедуп по (date, name), сортировка по дате. Битый/пустой `prev` — `auto` как есть.
+ * Раньше `autoAnnualWithFightTaper`/`buildAnnualATR` строили `competitions: []`,
+ * и каждая сборка плана/года стирала ручные бои и их приоритеты.
+ */
+export function mergeAnnualPreservingManual(prev: AnnualCB | null | undefined, auto: AnnualCB): AnnualCB {
+  if (!prev || !Array.isArray(prev.competitions)) return auto;
+  const seen = new Set<string>();
+  const merged: AnnualCBCompetition[] = [];
+  const push = (c: AnnualCBCompetition) => {
+    if (!c || typeof c.date !== 'string' || typeof c.name !== 'string') return;
+    if (!c.date || !c.name) return;
+    const key = `${c.date}|${c.name}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    merged.push({ ...c });
+  };
+  for (const c of auto?.competitions || []) push(c);
+  for (const c of prev.competitions) {
+    if (!c || String(c.id).startsWith('auto_')) continue;
+    push(c);
+  }
+  merged.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  const base: AnnualCB = { ...auto, competitions: merged.slice(0, MAX_ANNUAL_COMPETITIONS) };
+  // PRO-4: ручные бои живут не только в списке, но и в taper-блоках. buildAnnualATR
+  // теперь вставляет таперы сам, но у старых/битых годов блок мог остаться только
+  // в prev — переносим его, чтобы «Собрать год» не стирал тапер.
+  const autoIds = new Set((auto.blocks || []).map((b) => b.id));
+  const manualTapers = (prev.blocks || [])
+    .filter(
+      (b) =>
+        b &&
+        b.phase === 'taper' &&
+        String(b.id).startsWith('taper_') &&
+        !autoIds.has(b.id) &&
+        Number.isFinite(b.startWeek) &&
+        Number.isFinite(b.weeks) &&
+        b.startWeek + b.weeks - 1 <= auto.totalWeeks,
+    )
+    .map((b) => ({ ...b }));
+  if (!manualTapers.length) return base;
+  const blocks = [...(auto.blocks || []).map((b) => ({ ...b })), ...manualTapers].sort(
+    (a, b) => a.startWeek - b.startWeek,
+  );
+  let cur = 1;
+  for (const b of blocks) {
+    b.startWeek = cur;
+    cur += b.weeks;
+  }
+  return { ...base, blocks };
 }
 
 /**
@@ -50,10 +176,13 @@ export function normalizeAnnualBlockWeeks(blocks: AnnualCBBlock[], totalWeeks: n
   let diff = totalWeeks - sum();
   for (let i = blocks.length - 1; i >= 0 && diff !== 0; i--) {
     const b = blocks[i];
-    if (diff > 0) { b.weeks += diff; diff = 0; }
-    else {
+    if (diff > 0) {
+      b.weeks += diff;
+      diff = 0;
+    } else {
       const take = Math.min(b.weeks - 1, -diff);
-      b.weeks -= take; diff += take;
+      b.weeks -= take;
+      diff += take;
     }
   }
   diff = totalWeeks - sum();
@@ -77,7 +206,11 @@ export function annualBlockGoal(phase: AnnualCBPhase): CombatGoal {
  * Дата старта блока = startDate года + (startWeek − 1) недель.
  * Невалидный/отсутствующий startDate → null (честно, без Date.now-догадок).
  */
-export function blockStartDate(annual: AnnualCB | null, block: AnnualCBBlock, startDate?: string | null): string | null {
+export function blockStartDate(
+  annual: AnnualCB | null,
+  block: AnnualCBBlock,
+  startDate?: string | null,
+): string | null {
   if (!block || !Number.isFinite(block.startWeek) || block.startWeek < 1) return null;
   if (!startDate || !isValidIsoDateAnnual(startDate)) return null;
   const d = new Date(startDate + 'T00:00:00Z');
@@ -105,7 +238,9 @@ function fitPlanToBlockWeeks(plan: CombatPlan, target: number): void {
       copy.week = w;
       plan.weeksData.push(copy);
     }
-    plan.rationale.push(`🔁 Блок ${t} нед > лимита мезоцикла 12: собран повторным циклом базового мезо (недели перенумерованы, фазы внутри блока повторяются)`);
+    plan.rationale.push(
+      `🔁 Блок ${t} нед > лимита мезоцикла 12: собран повторным циклом базового мезо (недели перенумерованы, фазы внутри блока повторяются)`,
+    );
   }
   plan.weeks = plan.weeksData.length;
   if (plan.inputSnapshot) plan.inputSnapshot.weeks = plan.weeks;
@@ -147,6 +282,38 @@ export interface AnnualPlanBuildOptions {
   injuries?: any[];
   /** Якорь даты года (неделя 1 = startDate). Тот же, что при добавлении боёв. */
   startDate?: string | null;
+  // PRO-5: профиль/методика/нагрузка/фарма блоков. undefined — прежнее поведение
+  // билдера (кондиция auto, осевые разрешены, пул из дефолтов).
+  conditioningMode?: CombatInput['conditioningMode'];
+  avoidAxialLoad?: CombatInput['avoidAxialLoad'];
+  favoriteExercises?: CombatInput['favoriteExercises'];
+  excludedExercises?: CombatInput['excludedExercises'];
+  methodology?: CombatInput['methodology'];
+  dupMode?: CombatInput['dupMode'];
+  intensityTech?: CombatInput['intensityTech'];
+  fightStyle?: CombatInput['fightStyle'];
+  workMax?: CombatInput['workMax'];
+  workMaxByExercise?: CombatInput['workMaxByExercise'];
+  outsideLoad?: CombatInput['outsideLoad'];
+  acwr?: CombatInput['acwr'];
+  peds?: CombatInput['peds'];
+  pedDoses?: CombatInput['pedDoses'];
+  weightCutProtocol?: CombatInput['weightCutProtocol'];
+  labMrvMultiplier?: CombatInput['labMrvMultiplier'];
+  sleepHours?: CombatInput['sleepHours'];
+  stressLevel?: CombatInput['stressLevel'];
+  hrvMs?: CombatInput['hrvMs'];
+  calorieSurplus?: CombatInput['calorieSurplus'];
+  proteinPerKg?: CombatInput['proteinPerKg'];
+}
+
+/** Проброс в блок только заданных опций: undefined не перетирает дефолты билдера. */
+function withoutUndefined<T extends object>(src: T): Partial<T> {
+  const out: Partial<T> = {};
+  for (const k of Object.keys(src) as Array<keyof T>) {
+    if (src[k] !== undefined) out[k] = src[k];
+  }
+  return out;
 }
 
 /**
@@ -158,19 +325,46 @@ export interface AnnualPlanBuildOptions {
 export function buildAnnualPlans(annual: AnnualCB, opts?: AnnualPlanBuildOptions): AnnualCB {
   const next: AnnualCB = {
     ...annual,
-    blocks: annual.blocks.map(b => ({ ...b, plan: b.plan, status: b.status })),
+    blocks: annual.blocks.map((b) => ({ ...b, plan: b.plan, status: b.status })),
     updatedAt: new Date().toISOString(),
   } as AnnualCB;
   for (const b of next.blocks) {
     try {
       const target = Math.round(Number(b.weeks));
       if (!Number.isFinite(target) || target < 1 || target > 52) {
-        b.status = 'error'; b.plan = undefined;
+        b.status = 'error';
+        b.plan = undefined;
         b.error = `некорректная длительность блока (${String(b.weeks)})`;
         continue;
       }
       const startIso = blockStartDate(next, b, opts?.startDate ?? null);
       const isTaperBlock = b.phase === 'taper';
+      // PRO-5: профиль/методика/нагрузка/фарма доезжают до блоков — «Кондиция:
+      // Выкл», «Без осевой», исключённые упражнения и т.п. не теряются на году.
+      // Только заданные значения: undefined оставляет дефолты билдера.
+      const blockOpts = withoutUndefined<Partial<CombatInput>>({
+        conditioningMode: opts?.conditioningMode,
+        avoidAxialLoad: opts?.avoidAxialLoad,
+        favoriteExercises: opts?.favoriteExercises,
+        excludedExercises: opts?.excludedExercises,
+        methodology: opts?.methodology,
+        dupMode: opts?.dupMode,
+        intensityTech: opts?.intensityTech,
+        fightStyle: opts?.fightStyle,
+        workMax: opts?.workMax,
+        workMaxByExercise: opts?.workMaxByExercise,
+        outsideLoad: opts?.outsideLoad,
+        acwr: opts?.acwr,
+        peds: opts?.peds,
+        pedDoses: opts?.pedDoses,
+        weightCutProtocol: opts?.weightCutProtocol,
+        labMrvMultiplier: opts?.labMrvMultiplier,
+        sleepHours: opts?.sleepHours,
+        stressLevel: opts?.stressLevel,
+        hrvMs: opts?.hrvMs,
+        calorieSurplus: opts?.calorieSurplus,
+        proteinPerKg: opts?.proteinPerKg,
+      });
       const input: CombatInput = {
         discipline: b.discipline as CombatInput['discipline'],
         goal: annualBlockGoal(b.phase),
@@ -187,6 +381,7 @@ export function buildAnnualPlans(annual: AnnualCB, opts?: AnnualPlanBuildOptions
         injuries: opts?.injuries,
         startDate: startIso,
         fightDate: b.fightDate ?? null,
+        ...blockOpts,
       } as any;
       // без даты боя taper-блок строим linear'но (иначе camp_8 сам срежет
       // хвост и явный mini-taper дал бы двойной срез)
@@ -216,10 +411,39 @@ export function buildAnnualPlans(annual: AnnualCB, opts?: AnnualPlanBuildOptions
   return next;
 }
 
+/**
+ * PRO-4: тапер-блоки всех соревнований года. «Собрать год» принимает ручные бои
+ * через opts.competitions, но раньше клал их только в список — блок тапера
+ * исчезал. Без валидного startDate таперы не вставляем: даты от Date.now дали
+ * бы плавающий год.
+ */
+function applyCompetitionTapers(annual: AnnualCB, startDate?: string | null): AnnualCB {
+  if (!startDate || !isValidIsoDateAnnual(startDate)) return annual;
+  let out = annual;
+  for (const comp of annual.competitions || []) {
+    try {
+      out = addCompetitionTaperOnly(out, comp, startDate);
+    } catch {
+      /* битый comp не роняет год */
+    }
+  }
+  return out;
+}
+
 // ATR 10нед: 5 Accum /3 Trans /2 Real (+ transition 2-4нед после главного)
 // Issurin residual: strength 30-40д, aerobic 25-35д, anaerobic 18-24д, speed 2-7д — для multi-cycle кумуляция
-export function buildAnnualATR(discipline: string, totalWeeks = 52, startDate?: string | null, opts?: { cycles?: number; disciplinePerCycle?: string[] }): AnnualCB {
+export function buildAnnualATR(
+  discipline: string,
+  totalWeeks = 52,
+  startDate?: string | null,
+  opts?: { cycles?: number; disciplinePerCycle?: string[]; competitions?: AnnualCBCompetition[] },
+): AnnualCB {
   const tw = Math.max(8, Math.min(52, Math.round(totalWeeks)));
+  // Клонируем и сортируем: аргумент не мутируется, ручные бои переживают «Собрать год».
+  const competitions = (opts?.competitions || [])
+    .filter((c): c is AnnualCBCompetition => !!c)
+    .map((c) => ({ ...c }))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   // P0-10: цикл требует ≥8 нед — больше 4 и больше floor(tw/8) циклов не бывает
   const maxCycles = Math.max(1, Math.min(4, Math.floor(tw / 8)));
   const cycles = Math.max(1, Math.min(maxCycles, Math.round(opts?.cycles ?? 1)));
@@ -229,19 +453,65 @@ export function buildAnnualATR(discipline: string, totalWeeks = 52, startDate?: 
     const trans = Math.round(tw * 0.3);
     const real = Math.max(1, tw - accum - trans);
     const blocks: AnnualCBBlock[] = [
-      { id:`atr_acc_${discipline}_${tw}`, startWeek:1, weeks:accum, discipline, phase:'accumulation', status:'planned' },
-      { id:`atr_trans_${discipline}_${tw}`, startWeek:accum+1, weeks:trans, discipline, phase:'transmutation', status:'planned' },
-      { id:`atr_real_${discipline}_${tw}`, startWeek:accum+trans+1, weeks:real, discipline, phase:'realization', status:'planned' },
+      {
+        id: `atr_acc_${discipline}_${tw}`,
+        startWeek: 1,
+        weeks: accum,
+        discipline,
+        phase: 'accumulation',
+        status: 'planned',
+      },
+      {
+        id: `atr_trans_${discipline}_${tw}`,
+        startWeek: accum + 1,
+        weeks: trans,
+        discipline,
+        phase: 'transmutation',
+        status: 'planned',
+      },
+      {
+        id: `atr_real_${discipline}_${tw}`,
+        startWeek: accum + trans + 1,
+        weeks: real,
+        discipline,
+        phase: 'realization',
+        status: 'planned',
+      },
     ];
     if (tw >= 40) {
       const transWeeks = 2;
       blocks[2].weeks = Math.max(1, blocks[2].weeks - transWeeks);
-      blocks.push({ id:`atr_transit_${discipline}_${tw}`, startWeek: tw - transWeeks + 1, weeks: transWeeks, discipline, phase:'transition', status:'planned' });
-      let cur=1; for(const b of blocks){ b.startWeek=cur; cur+=b.weeks; }
+      blocks.push({
+        id: `atr_transit_${discipline}_${tw}`,
+        startWeek: tw - transWeeks + 1,
+        weeks: transWeeks,
+        discipline,
+        phase: 'transition',
+        status: 'planned',
+      });
+      let cur = 1;
+      for (const b of blocks) {
+        b.startWeek = cur;
+        cur += b.weeks;
+      }
     } else {
-      let cur=1; for(const b of blocks){ b.startWeek=cur; cur+=b.weeks; }
+      let cur = 1;
+      for (const b of blocks) {
+        b.startWeek = cur;
+        cur += b.weeks;
+      }
     }
-    return { id:`ann_atr_${discipline}_${tw}`, totalWeeks: tw, discipline, blocks, competitions:[], createdAt:new Date().toISOString() };
+    return applyCompetitionTapers(
+      {
+        id: `ann_atr_${discipline}_${tw}`,
+        totalWeeks: tw,
+        discipline,
+        blocks,
+        competitions,
+        createdAt: new Date().toISOString(),
+      },
+      startDate,
+    );
   }
   // Multi-cycle: делим год на cycles макро-циклов 8-13нед (Issurin 8-13), каждый 5/3/2
   const basePerCycle = Math.floor(tw / cycles);
@@ -253,38 +523,95 @@ export function buildAnnualATR(discipline: string, totalWeeks = 52, startDate?: 
     const cDisc = opts?.disciplinePerCycle?.[c] || discipline;
     // внутри цикла 50/30/20 с transition 2нед между циклами (кроме последнего)
     const isLast = c === cycles - 1;
-    const effWeeks = isLast && tw >= 40 ? cWeeks : (cWeeks > 10 ? cWeeks - 1 : cWeeks); // резерв 1нед transition между циклами
+    const effWeeks = isLast && tw >= 40 ? cWeeks : cWeeks > 10 ? cWeeks - 1 : cWeeks; // резерв 1нед transition между циклами
     const accum = Math.round(effWeeks * 0.5);
     const trans = Math.round(effWeeks * 0.3);
     const real = Math.max(1, effWeeks - accum - trans);
-    blocks.push({ id:`atr_c${c+1}_acc_${cDisc}`, startWeek: curWeek, weeks: accum, discipline: cDisc, phase:'accumulation', status:'planned' });
+    blocks.push({
+      id: `atr_c${c + 1}_acc_${cDisc}`,
+      startWeek: curWeek,
+      weeks: accum,
+      discipline: cDisc,
+      phase: 'accumulation',
+      status: 'planned',
+    });
     curWeek += accum;
-    blocks.push({ id:`atr_c${c+1}_trans_${cDisc}`, startWeek: curWeek, weeks: trans, discipline: cDisc, phase:'transmutation', status:'planned' });
+    blocks.push({
+      id: `atr_c${c + 1}_trans_${cDisc}`,
+      startWeek: curWeek,
+      weeks: trans,
+      discipline: cDisc,
+      phase: 'transmutation',
+      status: 'planned',
+    });
     curWeek += trans;
-    blocks.push({ id:`atr_c${c+1}_real_${cDisc}`, startWeek: curWeek, weeks: real, discipline: cDisc, phase:'realization', status:'planned' });
+    blocks.push({
+      id: `atr_c${c + 1}_real_${cDisc}`,
+      startWeek: curWeek,
+      weeks: real,
+      discipline: cDisc,
+      phase: 'realization',
+      status: 'planned',
+    });
     curWeek += real;
     if (!isLast) {
       // transition 1-2нед: residual strength 30-40д покрывает, aerobic 25-35д — активный отдых
-      blocks.push({ id:`atr_c${c+1}_transit`, startWeek: curWeek, weeks: 1, discipline: cDisc, phase:'transition', status:'planned' });
+      blocks.push({
+        id: `atr_c${c + 1}_transit`,
+        startWeek: curWeek,
+        weeks: 1,
+        discipline: cDisc,
+        phase: 'transition',
+        status: 'planned',
+      });
       curWeek += 1;
     } else if (tw >= 40) {
-      blocks.push({ id:`atr_transit_final`, startWeek: curWeek, weeks: 2, discipline: cDisc, phase:'transition', status:'planned' });
+      blocks.push({
+        id: `atr_transit_final`,
+        startWeek: curWeek,
+        weeks: 2,
+        discipline: cDisc,
+        phase: 'transition',
+        status: 'planned',
+      });
       curWeek += 2;
     }
   }
   // P0-10: нормализация суммы недель до tw (каскад с конца)
   normalizeAnnualBlockWeeks(blocks, tw);
-  let w = 1; for (const b of blocks) { b.startWeek = w; w += b.weeks; }
-  return { id:`ann_atr_${discipline}_${tw}_${cycles}c`, totalWeeks: tw, discipline, blocks, competitions:[], createdAt:new Date().toISOString() };
+  let w = 1;
+  for (const b of blocks) {
+    b.startWeek = w;
+    w += b.weeks;
+  }
+  return applyCompetitionTapers(
+    {
+      id: `ann_atr_${discipline}_${tw}_${cycles}c`,
+      totalWeeks: tw,
+      discipline,
+      blocks,
+      competitions,
+      createdAt: new Date().toISOString(),
+    },
+    startDate,
+  );
 }
 
-export function buildAnnualATRCycles(discipline: string, cycles: number, totalWeeks = 52, startDate?: string | null, disciplinePerCycle?: string[]): AnnualCB {
+export function buildAnnualATRCycles(
+  discipline: string,
+  cycles: number,
+  totalWeeks = 52,
+  startDate?: string | null,
+  disciplinePerCycle?: string[],
+): AnnualCB {
   return buildAnnualATR(discipline, totalWeeks, startDate, { cycles, disciplinePerCycle });
 }
 
 export function annualResidualNote(cycle: number): string {
   // Issurin residual table
-  const notes = ['Сила 30-40д · аэроб 25-35д · анаэроб 18-24д · скорость 2-7д — следующий цикл опирается на базу предыдущего'];
+  const notes = [
+    'Сила 30-40д · аэроб 25-35д · анаэроб 18-24д · скорость 2-7д — следующий цикл опирается на базу предыдущего',
+  ];
   return notes[0];
 }
 
@@ -297,33 +624,43 @@ export function annualCBPhaseForWeek(annual: AnnualCB | null, week: number): Ann
 function isValidIsoDateAnnual(s: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
   const d = new Date(s);
-  return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===s;
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0, 10) === s;
 }
-export function addCompetitionToAnnual(annual: AnnualCB, comp: AnnualCBCompetition, startDate?: string | null): AnnualCB {
+/**
+ * Тапер-блок под соревнование БЕЗ повторного добавления боя в `competitions`.
+ * Нужен «Собрать год»: список боёв уже лежит в annual, а блоки тапера надо вернуть.
+ */
+export function addCompetitionTaperOnly(
+  annual: AnnualCB,
+  comp: AnnualCBCompetition,
+  startDate?: string | null,
+): AnnualCB {
   // P0-11: невалидная дата НЕ попадает в стор (раньше comp добавлялся и ронял ICS)
   if (!comp || !isValidIsoDateAnnual(comp.date)) return annual;
-  const next: AnnualCB = { ...annual, competitions: [...annual.competitions, comp], updatedAt: new Date().toISOString(), blocks: annual.blocks.map(b=> ({...b})) } as AnnualCB;
+  const next: AnnualCB = { ...annual, blocks: annual.blocks.map((b) => ({ ...b })) } as AnnualCB;
   try {
     const d = new Date(comp.date).getTime();
     // детерм: если передан startDate — считаем от него, иначе от сегодня (fallback)
-    const startRef = (startDate && isValidIsoDateAnnual(startDate)) ? new Date(startDate).getTime() : Date.now();
+    const startRef = startDate && isValidIsoDateAnnual(startDate) ? new Date(startDate).getTime() : Date.now();
     if (d < startRef) return next; // бой до старта — не вставляем тапер
-    const w = Math.floor((d - startRef)/ (7*86400000)) +1;
-    if (w>=1 && w<=annual.totalWeeks) {
+    const w = Math.floor((d - startRef) / (7 * 86400000)) + 1;
+    if (w >= 1 && w <= annual.totalWeeks) {
       // P1-5 + P7: тапер-блок перед боем (main — 2нед полный, secondary — 1нед мини −25…−35%), с проверкой перекрытия таперов
       const taperWeeks = comp.priority === 'secondary' ? 1 : 2;
       if (w >= taperWeeks && w <= annual.totalWeeks) {
         const taperStart = w - taperWeeks + 1;
         const taperEnd = w;
-        const hasOverlap = next.blocks.some(b=> b.phase==='taper' && !(taperEnd < b.startWeek || taperStart > b.startWeek + b.weeks -1));
+        const hasOverlap = next.blocks.some(
+          (b) => b.phase === 'taper' && !(taperEnd < b.startWeek || taperStart > b.startWeek + b.weeks - 1),
+        );
         if (hasOverlap) {
           // перекрытие таперов — не вставляем второй, просто помечаем ближайший блок
-          for(const b of next.blocks) if (w>=b.startWeek && w< b.startWeek+b.weeks) b.fightDate = comp.date;
+          for (const b of next.blocks) if (w >= b.startWeek && w < b.startWeek + b.weeks) b.fightDate = comp.date;
           return next;
         }
         // найдём блок, содержащий taperStart (`taperStart < start+weeks` —
         // последняя неделя блока включена: при weeks=7, start=1 это 7 ≤ 7).
-        const idx = next.blocks.findIndex(b => taperStart >= b.startWeek && taperStart < b.startWeek + b.weeks);
+        const idx = next.blocks.findIndex((b) => taperStart >= b.startWeek && taperStart < b.startWeek + b.weeks);
         if (idx >= 0) {
           const b = next.blocks[idx];
           // проверим что taper помещается внутри одного блока (обычный случай — большой ATR блок)
@@ -332,25 +669,57 @@ export function addCompetitionToAnnual(annual: AnnualCB, comp: AnnualCBCompetiti
             const prefixWeeks = taperStart - b.startWeek;
             const suffixWeeks = bEnd - taperEnd;
             const newBlocks: AnnualCBBlock[] = [];
-            for (let i=0;i<next.blocks.length;i++) {
-              if (i !== idx) { newBlocks.push(next.blocks[i]); continue; }
-              if (prefixWeeks > 0) newBlocks.push({ ...b, id: `${b.id}_pre`, weeks: prefixWeeks, fightDate: null } as any);
-              newBlocks.push({ id: `taper_${comp.id}`, startWeek: taperStart, weeks: taperWeeks, discipline: b.discipline, phase: 'taper' as AnnualCBPhase, status: 'planned' as const, fightDate: comp.date });
-              if (suffixWeeks > 0) newBlocks.push({ ...b, id: `${b.id}_post`, weeks: suffixWeeks, fightDate: null } as any);
+            for (let i = 0; i < next.blocks.length; i++) {
+              if (i !== idx) {
+                newBlocks.push(next.blocks[i]);
+                continue;
+              }
+              if (prefixWeeks > 0)
+                newBlocks.push({ ...b, id: `${b.id}_pre`, weeks: prefixWeeks, fightDate: null } as any);
+              newBlocks.push({
+                id: `taper_${comp.id}`,
+                startWeek: taperStart,
+                weeks: taperWeeks,
+                discipline: b.discipline,
+                phase: 'taper' as AnnualCBPhase,
+                status: 'planned' as const,
+                fightDate: comp.date,
+              });
+              if (suffixWeeks > 0)
+                newBlocks.push({ ...b, id: `${b.id}_post`, weeks: suffixWeeks, fightDate: null } as any);
             }
             // пересчёт startWeek
-            let cur=1; for(const nb of newBlocks){ nb.startWeek=cur; cur+=nb.weeks; }
+            let cur = 1;
+            for (const nb of newBlocks) {
+              nb.startWeek = cur;
+              cur += nb.weeks;
+            }
             next.blocks = newBlocks;
-            next.totalWeeks = cur-1;
+            next.totalWeeks = cur - 1;
             return next;
           }
         }
       }
       // fallback: просто помечаем блок
-      for(const b of next.blocks) if (w>=b.startWeek && w< b.startWeek+b.weeks) b.fightDate = comp.date;
+      for (const b of next.blocks) if (w >= b.startWeek && w < b.startWeek + b.weeks) b.fightDate = comp.date;
     }
   } catch {}
   return next;
+}
+
+/** Сохранить бой и вставить/пометить его тапер-блок (полный путь UI). */
+export function addCompetitionToAnnual(
+  annual: AnnualCB,
+  comp: AnnualCBCompetition,
+  startDate?: string | null,
+): AnnualCB {
+  if (!comp || !isValidIsoDateAnnual(comp.date)) return annual;
+  const next: AnnualCB = {
+    ...annual,
+    competitions: [...annual.competitions, comp],
+    updatedAt: new Date().toISOString(),
+  } as AnnualCB;
+  return addCompetitionTaperOnly(next, comp, startDate);
 }
 
 /**
@@ -360,16 +729,16 @@ export function addCompetitionToAnnual(annual: AnnualCB, comp: AnnualCBCompetiti
  * «разъезжался» на длину тапера и полоса фаз врала).
  */
 export function removeCompetitionFromAnnual(annual: AnnualCB, compId: string): AnnualCB {
-  const comp = (annual?.competitions || []).find(c => c.id === compId);
+  const comp = (annual?.competitions || []).find((c) => c.id === compId);
   if (!comp) return annual;
   const next: AnnualCB = {
     ...annual,
-    competitions: annual.competitions.filter(c => c.id !== compId),
-    blocks: annual.blocks.map(b => ({ ...b })),
+    competitions: annual.competitions.filter((c) => c.id !== compId),
+    blocks: annual.blocks.map((b) => ({ ...b })),
     updatedAt: new Date().toISOString(),
   } as AnnualCB;
   if (!comp.date) return next;
-  const kept = next.blocks.filter(b => !(b.phase === 'taper' && b.fightDate === comp.date));
+  const kept = next.blocks.filter((b) => !(b.phase === 'taper' && b.fightDate === comp.date));
   if (kept.length !== next.blocks.length) {
     const merged: AnnualCBBlock[] = [];
     for (const b of kept) {
@@ -382,7 +751,10 @@ export function removeCompetitionFromAnnual(annual: AnnualCB, compId: string): A
       }
     }
     let cur = 1;
-    for (const b of merged) { b.startWeek = cur; cur += b.weeks; }
+    for (const b of merged) {
+      b.startWeek = cur;
+      cur += b.weeks;
+    }
     next.blocks = merged;
     next.totalWeeks = cur - 1;
   } else {
@@ -411,55 +783,108 @@ export function autoAnnualWithFightTaper(hist: CombatPlan[]): AnnualCB {
     }
     fights.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
     fights.forEach((f, i) => {
-      ann = addCompetitionToAnnual(ann, { id: `auto_${f.id}_${i}`, name: 'Бой (из плана)', date: f.date } as AnnualCBCompetition, f.ref);
+      ann = addCompetitionToAnnual(
+        ann,
+        { id: `auto_${f.id}_${i}`, name: 'Бой (из плана)', date: f.date } as AnnualCBCompetition,
+        f.ref,
+      );
     });
-  } catch { /* no-op */ }
+  } catch {
+    /* no-op */
+  }
   return ann;
 }
 
 export function buildAnnualPrintHtml(annual: AnnualCB): string {
-  const esc = (s:string)=> String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
-  const phaseColor: Record<string,string> = { accumulation:'#3b82f6', transmutation:'#a855f7', realization:'#ef4444', transition:'#f59e0b', gpp:'#10b981', power:'#f97316', taper:'#06b6d4', deload:'#eab308', conjugate:'#6366f1' };
-  const rows = annual.blocks.map(b=>{
-    const col = phaseColor[b.phase] || '#6b7280';
-    // Э5.2: per-block строка плана — сколько недель/сетов/нед даёт собранный план
-    const pw = b.plan && Array.isArray(b.plan.weeksData) && b.plan.weeksData.length ? b.plan.weeksData : null;
-    const planInfo = pw
-      ? `<br><span style="font-size:9px;color:#6b7280">план блока: ${b.plan!.weeks} нед · ${Math.round(pw.reduce((s,w)=>s+(w.totalSets||0),0)/Math.max(1,b.plan!.weeks))} сетов/нед · ${esc(cbAnnualPhaseName((pw[0]?.phase as any) || b.phase))}</span>`
-      : '';
-    const errInfo = b.status === 'error' && b.error ? `<br><span style="font-size:9px;color:#b91c1c">${esc(b.error)}</span>` : '';
-    return `<tr style="background:${col}14; border-left:4px solid ${col}"><td>${b.startWeek}-${b.startWeek+b.weeks-1}</td><td><span style="background:${col};color:#fff;padding:2px 6px;border-radius:4px;font-size:10px">${esc(cbAnnualPhaseName(b.phase))}</span></td><td>${esc(cbDisciplineName(b.discipline))}</td><td>${b.weeks}нед</td><td>${esc(cbAnnualStatusName(b.status))}${planInfo}${errInfo}</td><td>${b.fightDate? esc(b.fightDate):''}</td></tr>`;
-  }).join('');
-  const comps = annual.competitions.map(c=> `<li>${esc(c.name)} — ${esc(c.date)} ${c.weightClass? '('+esc(c.weightClass)+')':''}</li>`).join('');
+  const esc = (s: string) =>
+    String(s)
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  const phaseColor: Record<string, string> = {
+    accumulation: '#3b82f6',
+    transmutation: '#a855f7',
+    realization: '#ef4444',
+    transition: '#f59e0b',
+    gpp: '#10b981',
+    power: '#f97316',
+    taper: '#06b6d4',
+    deload: '#eab308',
+    conjugate: '#6366f1',
+  };
+  const rows = annual.blocks
+    .map((b) => {
+      const col = phaseColor[b.phase] || '#6b7280';
+      // Э5.2: per-block строка плана — сколько недель/сетов/нед даёт собранный план
+      const pw = b.plan && Array.isArray(b.plan.weeksData) && b.plan.weeksData.length ? b.plan.weeksData : null;
+      const planInfo = pw
+        ? `<br><span style="font-size:9px;color:#6b7280">план блока: ${b.plan!.weeks} нед · ${Math.round(pw.reduce((s, w) => s + (w.totalSets || 0), 0) / Math.max(1, b.plan!.weeks))} сетов/нед · ${esc(cbAnnualPhaseName((pw[0]?.phase as any) || b.phase))}</span>`
+        : '';
+      const errInfo =
+        b.status === 'error' && b.error ? `<br><span style="font-size:9px;color:#b91c1c">${esc(b.error)}</span>` : '';
+      return `<tr style="background:${col}14; border-left:4px solid ${col}"><td>${b.startWeek}-${b.startWeek + b.weeks - 1}</td><td><span style="background:${col};color:#fff;padding:2px 6px;border-radius:4px;font-size:10px">${esc(cbAnnualPhaseName(b.phase))}</span></td><td>${esc(cbDisciplineName(b.discipline))}</td><td>${b.weeks}нед</td><td>${esc(cbAnnualStatusName(b.status))}${planInfo}${errInfo}</td><td>${b.fightDate ? esc(b.fightDate) : ''}</td></tr>`;
+    })
+    .join('');
+  const comps = annual.competitions
+    .map((c) => `<li>${esc(c.name)} — ${esc(c.date)} ${c.weightClass ? '(' + esc(c.weightClass) + ')' : ''}</li>`)
+    .join('');
   // Gantt — горизонтальная полоса ATR (как annual-training-print)
-  const ganttSegs = annual.blocks.map(b=> {
-    const col = phaseColor[b.phase] || '#6b7280';
-    const w = (b.weeks / annual.totalWeeks * 100).toFixed(2);
-    const label = `${esc(cbAnnualPhaseName(b.phase))} ${b.weeks}н`;
-    return `<div title="${label} нед ${b.startWeek}-${b.startWeek+b.weeks-1}${b.fightDate? ' бой '+esc(b.fightDate):''}" style="width:${w}%;background:${col};display:flex;align-items:center;justify-content:center;color:#fff;font-size:7px;font-weight:700;overflow:hidden;white-space:nowrap;border-right:0.5px solid #fff">${b.weeks>=3? label : ''}</div>`;
-  }).join('');
+  const ganttSegs = annual.blocks
+    .map((b) => {
+      const col = phaseColor[b.phase] || '#6b7280';
+      const w = ((b.weeks / annual.totalWeeks) * 100).toFixed(2);
+      const label = `${esc(cbAnnualPhaseName(b.phase))} ${b.weeks}н`;
+      return `<div title="${label} нед ${b.startWeek}-${b.startWeek + b.weeks - 1}${b.fightDate ? ' бой ' + esc(b.fightDate) : ''}" style="width:${w}%;background:${col};display:flex;align-items:center;justify-content:center;color:#fff;font-size:7px;font-weight:700;overflow:hidden;white-space:nowrap;border-right:0.5px solid #fff">${b.weeks >= 3 ? label : ''}</div>`;
+    })
+    .join('');
   const gantt = `<div style="display:flex;height:14px;border-radius:6px;overflow:hidden;border:0.5px solid #e5e7eb;margin:8px 0 4px">${ganttSegs}</div><div style="display:flex;justify-content:space-between;font-size:8px;color:#6b7280"><span>Нед 1</span><span>Нед ${annual.totalWeeks}</span></div>`;
-  const hash = `cb-${annual.discipline}-${annual.totalWeeks}w-${annual.blocks.map(b=> b.phase[0]).join('')}`;
-  return `<html><head><meta charset="utf-8"><title>Годовой план ${esc(cbDisciplineName(annual.discipline))} ${annual.totalWeeks}нед</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}table th{background:#f3f4f6} h1{margin:0 0 8px} @media print{body{padding:8px}}</style></head><body><h1>${esc(cbDisciplineName(annual.discipline).toUpperCase())} · ${annual.totalWeeks}нед · ATR</h1>${gantt}<table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:8px"><tr><th>Недели</th><th>Фаза</th><th>Дисциплина</th><th>Длит.</th><th>Статус</th><th>Бой</th></tr>${rows}</table><h3>Соревнования (${annual.competitions.length})</h3><ul>${comps||'<li>нет</li>'}</ul><div style="margin-top:12px;padding:8px 10px;background:#f3f4f6;border-radius:6px;font-size:10px;color:#6b7280">hash: ${esc(hash)} · #combat-annual · печать: Ctrl+P → PDF</div></body></html>`;
+  const hash = `cb-${annual.discipline}-${annual.totalWeeks}w-${annual.blocks.map((b) => b.phase[0]).join('')}`;
+  return `<html><head><meta charset="utf-8"><title>Годовой план ${esc(cbDisciplineName(annual.discipline))} ${annual.totalWeeks}нед</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}table th{background:#f3f4f6} h1{margin:0 0 8px} @media print{body{padding:8px}}</style></head><body><h1>${esc(cbDisciplineName(annual.discipline).toUpperCase())} · ${annual.totalWeeks}нед · ATR</h1>${gantt}<table border="1" cellpadding="6" style="border-collapse:collapse;width:100%;margin-top:8px"><tr><th>Недели</th><th>Фаза</th><th>Дисциплина</th><th>Длит.</th><th>Статус</th><th>Бой</th></tr>${rows}</table><h3>Соревнования (${annual.competitions.length})</h3><ul>${comps || '<li>нет</li>'}</ul><div style="margin-top:12px;padding:8px 10px;background:#f3f4f6;border-radius:6px;font-size:10px;color:#6b7280">hash: ${esc(hash)} · #combat-annual · печать: Ctrl+P → PDF</div></body></html>`;
 }
 
 export function buildAnnualIcs(annual: AnnualCB, startDate?: string | null): string {
   const startRaw = startDate ? new Date(startDate) : new Date();
   const start = Number.isFinite(startRaw.getTime()) ? startRaw : new Date();
-  const fmt = (d: Date)=> (Number.isFinite(d.getTime()) ? d : new Date()).toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
-  const escIcs = (s:string)=> s.replace(/,/g,'\\,').replace(/;/g,'\\;').replace(/\n/g,'\\n');
-  const lines: string[] = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//BodyBuildHealth//Combat Annual//RU','CALSCALE:GREGORIAN'];
+  const fmt = (d: Date) =>
+    (Number.isFinite(d.getTime()) ? d : new Date()).toISOString().replace(/[-:]/g, '').slice(0, 15) + 'Z';
+  const escIcs = (s: string) => s.replace(/,/g, '\\,').replace(/;/g, '\\;').replace(/\n/g, '\\n');
+  const lines: string[] = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//BodyBuildHealth//Combat Annual//RU',
+    'CALSCALE:GREGORIAN',
+  ];
   for (const b of annual.blocks) {
-    const s = new Date(start.getTime() + (b.startWeek-1)*7*86400000);
-    const e = new Date(s.getTime() + b.weeks*7*86400000);
-    lines.push('BEGIN:VEVENT', `UID:cb-${b.id}@bodybuild`, `DTSTAMP:${fmt(new Date())}`, `DTSTART:${fmt(s)}`, `DTEND:${fmt(e)}`, `SUMMARY:${escIcs(`${cbAnnualPhaseName(b.phase)} ${cbDisciplineName(b.discipline)} ${b.weeks}нед`)}`, `DESCRIPTION:${escIcs(`Фаза ${cbAnnualPhaseName(b.phase)}, статус ${cbAnnualStatusName(b.status)}${b.fightDate?' бой '+b.fightDate:''}`)}`, 'END:VEVENT');
+    const s = new Date(start.getTime() + (b.startWeek - 1) * 7 * 86400000);
+    const e = new Date(s.getTime() + b.weeks * 7 * 86400000);
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:cb-${b.id}@bodybuild`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(s)}`,
+      `DTEND:${fmt(e)}`,
+      `SUMMARY:${escIcs(`${cbAnnualPhaseName(b.phase)} ${cbDisciplineName(b.discipline)} ${b.weeks}нед`)}`,
+      `DESCRIPTION:${escIcs(`Фаза ${cbAnnualPhaseName(b.phase)}, статус ${cbAnnualStatusName(b.status)}${b.fightDate ? ' бой ' + b.fightDate : ''}`)}`,
+      'END:VEVENT',
+    );
   }
   for (const c of annual.competitions) {
     // P0-11: невалидная дата соревнования пропускается, а не роняет экспорт
     if (!isValidIsoDateAnnual(c.date)) continue;
     const d = new Date(c.date);
-    const e = new Date(d.getTime()+86400000);
-    lines.push('BEGIN:VEVENT', `UID:comp-${c.id}@bodybuild`, `DTSTAMP:${fmt(new Date())}`, `DTSTART:${fmt(d)}`, `DTEND:${fmt(e)}`, `SUMMARY:${escIcs(`Бой: ${c.name}`)}`, `DESCRIPTION:${escIcs(c.weightClass||'')}`, 'END:VEVENT');
+    const e = new Date(d.getTime() + 86400000);
+    lines.push(
+      'BEGIN:VEVENT',
+      `UID:comp-${c.id}@bodybuild`,
+      `DTSTAMP:${fmt(new Date())}`,
+      `DTSTART:${fmt(d)}`,
+      `DTEND:${fmt(e)}`,
+      `SUMMARY:${escIcs(`Бой: ${c.name}`)}`,
+      `DESCRIPTION:${escIcs(c.weightClass || '')}`,
+      'END:VEVENT',
+    );
   }
   lines.push('END:VCALENDAR');
   return lines.join('\r\n');

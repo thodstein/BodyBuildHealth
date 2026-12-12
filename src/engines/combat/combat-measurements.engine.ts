@@ -1396,3 +1396,103 @@ export function powerDeltaPctFromJournal(rows: PowerEntry[]): number | null {
   if (!(first > 0)) return null;
   return Math.round(((rows[rows.length - 1].watts - first) / first * 100) * 10) / 10;
 }
+
+// ─── Журнал повторных сгонок (RED-S) ───────────────────────────────────────
+//
+// Считаем только ФАКТ: сколько сгонок за 12 мес и когда последняя. Порога
+// «≥3 сгонок = блок» здесь нет: повторные циклы связаны с RED-S, но
+// валидированного cut-off, по которому можно запрещать сгонку, источник не даёт.
+// Источник: Bulínová 2025, doi:10.3389/fspor.2025.1599131 (weight cycling +
+// RED-S у элитной тайской спортсменки).
+
+export const COMBAT_CUTS_KEY = 'he_combat_cuts_v1';
+/** 40 записей — многолетняя история сгонок; новые первыми. */
+export const COMBAT_CUTS_CAP = 40;
+
+export interface CombatCutEntry {
+  date: string;
+  lossKg: number;
+  bodyweightKg: number | null;
+}
+
+function validCut(r: any): CombatCutEntry | null {
+  if (!r || !isIso(r.date)) return null;
+  const loss = num(r.lossKg);
+  if (loss === null || !(loss > 0)) return null;
+  const bw = num(r.bodyweightKg);
+  // та же санитарная граница веса, что у журнала взвешиваний (20–400 кг)
+  return { date: r.date, lossKg: loss, bodyweightKg: bw !== null && bw >= 20 && bw <= 400 ? bw : null };
+}
+
+/** Валидация + кап; новые записи первыми (журнал читается сверху). */
+function normalizeCombatCuts(rows: any[]): CombatCutEntry[] {
+  const out: CombatCutEntry[] = [];
+  const seen = new Set<string>();
+  for (const r of rows || []) {
+    const v = validCut(r);
+    if (!v) continue;
+    const k = `${v.date}|${v.lossKg}`;
+    if (seen.has(k)) continue;
+    seen.add(k);
+    out.push(v);
+  }
+  return out.sort((a, b) => b.date.localeCompare(a.date)).slice(0, COMBAT_CUTS_CAP);
+}
+
+export function loadCombatCuts(): CombatCutEntry[] {
+  return normalizeCombatCuts(readStore<any>(COMBAT_CUTS_KEY));
+}
+
+/** Запись сгонки из протокола. Дубль по дате+loss не пишется. */
+export function recordCombatCut(
+  protocol: { targetLossKg?: number; startWeightKg?: number } | null,
+  date?: string,
+): boolean {
+  try {
+    if (!protocol) return false;
+    const loss = num(protocol.targetLossKg);
+    if (loss === null || !(loss > 0)) return false;
+    const d = date === undefined ? localIsoDate() : (isIso(date) ? date : '');
+    if (!d) return false;
+    const rows = readStore<any>(COMBAT_CUTS_KEY);
+    if (rows.some((r: any) => r?.date === d && num(r?.lossKg) === loss)) return false;
+    const bw = num(protocol.startWeightKg);
+    const entry: CombatCutEntry = {
+      date: d,
+      lossKg: loss,
+      bodyweightKg: bw !== null && bw >= 20 && bw <= 400 ? bw : null,
+    };
+    return writeStore(COMBAT_CUTS_KEY, normalizeCombatCuts([...rows, entry]));
+  } catch {
+    return false;
+  }
+}
+
+/** 12 мес — календарное окно счётчика (365 дней). */
+const CUT_WINDOW_DAYS = 365;
+
+/** Только факт по окну: сколько сгонок за 12 мес и дата последней. */
+export function cutHistorySummary(
+  rows: CombatCutEntry[],
+  today?: string,
+): { total12mo: number; lastDate: string | null } {
+  const ref = Date.parse(typeof today === 'string' && isIso(today) ? today : localIsoDate());
+  const from = ref - CUT_WINDOW_DAYS * 86400000;
+  let total12mo = 0;
+  let lastDate: string | null = null;
+  for (const r of Array.isArray(rows) ? rows : []) {
+    if (!r || !isIso(r.date)) continue;
+    const t = Date.parse(r.date);
+    if (!isFinite(t) || t > ref || t < from) continue;
+    total12mo++;
+    if (lastDate === null || r.date > lastDate) lastDate = r.date;
+  }
+  return { total12mo, lastDate };
+}
+
+/** Факт + ссылка; при нуле — null (не пугаем выдуманным порогом). */
+export function cutHistoryNote(summary: { total12mo: number; lastDate: string | null }): string | null {
+  if (!summary || !(summary.total12mo > 0)) return null;
+  const last = summary.lastDate ? ` (последняя ${summary.lastDate})` : '';
+  return `Сгонок за 12 мес: ${summary.total12mo}${last}. Повторные циклы сгонки связаны с риском RED-S — проверьте энергетическую доступность (LEA-скрин). Источник: Bulínová 2025, doi:10.3389/fspor.2025.1599131`;
+}

@@ -6,6 +6,7 @@
  * Факторы тапера/делода — из combat-taper.engine (TAPER_COND/TAPER_DELOAD), дубли запрещены.
  */
 import { TAPER_COND, TAPER_DELOAD } from './combat-taper.engine';
+import type { CombatInput } from './combat.types';
 export type ConditioningModality = 'alactic' | 'lactic' | 'aerobic' | 'mixed' | 'off';
 export type ConditioningPhase = 'accumulation' | 'transmutation' | 'realization' | 'gpp' | 'power' | 'taper' | 'deload' | 'conjugate';
 
@@ -59,16 +60,25 @@ export function conditioningSessionsForWeek(
   week: number,
   phase: ConditioningPhase,
   goal: string,
-  outsideSessions: number
+  outsideSessions: number,
+  mode?: CombatInput['conditioningMode']
 ): ConditioningSession[] {
+  // PRO-4: режим из UI реально фильтрует модальности. 'auto'/undefined — прежнее
+  // поведение байт-в-байт; 'off' — кондиции нет (вызывающий тоже это проверяет).
+  if (mode === 'off') return [];
+  const requested: ConditioningModality | null =
+    mode === 'aerobic' || mode === 'alactic' || mode === 'lactic' ? mode : null;
   if (outsideSessions >= 5) {
+    // при 5+ вне зала движок держит только аэробное поддержание: запрос другой
+    // модальности честно невыполним (пусто, без выдуманных сессий)
+    if (requested && requested !== 'aerobic') return [];
     // P0-2 + Boxing Science 77% aerobic: даже при 5× татами Zone2 30′ обязателен для восстановления между взрывами
     // alactic/lactic — 0 (внешняя покрывает), aerobic — 1× поддержание
     if (phase === 'deload') return [{ id: `cond_aerobic_w${week}_maint`, modality: 'aerobic', durationMin: 18, intervals: '18′ Zone2 (делод ×0.6) — cardiac output 130-145 <ANT', hrZone: 'Zone2 130-145 <ANT', rpe: 5, description: 'Поддержание cardiac output при высокой внезальной (делод) — eccentric hypertrophy', exercises: ['kb_swing', 'farmer_carry'] }];
     if (phase === 'realization' || phase === 'taper') return [{ id: `cond_aerobic_w${week}_maint`, modality: 'aerobic', durationMin: 21, intervals: '21′ Zone2 (тапер ×0.7) 130-145', hrZone: 'Zone2 130-145', rpe: 5, description: 'Тапер: лёгкий Zone2 maintenance', exercises: ['kb_swing'] }];
     return [{ id: `cond_aerobic_w${week}_maint`, modality: 'aerobic', durationMin: 30, intervals: '30′ Zone2 cardiac output 130-150 <ANT', hrZone: 'Zone2 130-145 <ANT', rpe: 6, description: 'Аэробаза 77% (Boxing Science) — cardiac output eccentric hypertrophy — даже при 5× татами 1× Zone2 сохраняем', exercises: ['kb_swing', 'sled_push'] }];
   }
-  const mods = modalityForWeek(goal, phase);
+  const mods = modalityForWeek(goal, phase).filter(m => !requested || m === requested);
   const out: ConditioningSession[] = [];
   const isAccum = phase === 'accumulation' || phase === 'gpp';
   const isTrans = phase === 'transmutation' || phase === 'power';
@@ -222,19 +232,57 @@ export function conditioningSessionsForWeek(
   return out.map((s, i) => ({ ...s, suggestedDays: [days[i] ?? 2] }));
 }
 
-export function buildConditioningRationale(goal: string, outsideSessions: number, weeks: number): string[] {
+export function buildConditioningRationale(
+  goal: string,
+  outsideSessions: number,
+  weeks: number,
+  mode?: CombatInput['conditioningMode']
+): string[] {
   const lines: string[] = [];
-  if (outsideSessions >= 5) {
-    lines.push(`Кондиция: цель ${goal} · вне зала ${outsideSessions}× → 1× Zone2 30′ поддержание (77% aerobic — Boxing Science)`);
+  // PRO-4: явный режим — текст не должен обещать «3 системы», если выбрана одна.
+  const explicit = mode === 'aerobic' || mode === 'alactic' || mode === 'lactic' ? mode : null;
+  if (explicit) {
+    lines.push(`Кондиция: режим ${explicit} · цель ${goal} · вне зала ${outsideSessions}×`);
+    lines.push(
+      explicit === 'aerobic'
+        ? 'Режим aerobic: только Zone2 40′ (130–150 уд) — alactic/lactic в этом режиме не назначаются'
+        : explicit === 'alactic'
+          ? 'Режим alactic: 8×10с / 50–60с отдых (ATP-PCr), Zone2 не назначается'
+          : 'Режим lactic: 5×3′ / 90с отдых (гликолиз), Zone2 не назначается'
+    );
   } else {
-    lines.push(`Кондиция: цель ${goal} · вне зала ${outsideSessions}× → ${modalityForWeek(goal, 'accumulation').join(' + ')}`);
+    if (outsideSessions >= 5) {
+      lines.push(`Кондиция: цель ${goal} · вне зала ${outsideSessions}× → 1× Zone2 30′ поддержание (77% aerobic — Boxing Science)`);
+    } else {
+      lines.push(`Кондиция: цель ${goal} · вне зала ${outsideSessions}× → ${modalityForWeek(goal, 'accumulation').join(' + ')}`);
+    }
+    lines.push('Системы: alactic 10с/50с (ATP-PCr) + lactic 3мин/90с (глюколиз) + aerobic Zone2 40′ (130-150 уд, cardiac output)');
   }
-  lines.push('Системы: alactic 10с/50с (ATP-PCr) + lactic 3мин/90с (глюколиз) + aerobic Zone2 40′ (130-150 уд, cardiac output)');
   if (weeks >= 8) lines.push('Периодизация кондиции: Off аэробаза → Pre alactic+lac → Camp поддержание + тапер (Jamieson)');
   if (outsideSessions >= 5) lines.push('При 5× татами: alactic/lactic покрыты спаррингом — сохраняем 1× Zone2 для восстановления между раундами');
   lines.push('Размещение: Пн/Чт или Вт/Пт — разнос ≥36ч от hard spar и тяжёлого зала (Boxing Science)');
   lines.push('Волна накопления: нечётные недели — power-акценты (полный отдых), чётные — capacity (Jamieson)');
   return lines;
+}
+
+/**
+ * PRO-4: честная строка о выбранном режиме, у которого в фазе нет модальности.
+ * Числа не выдумываем — только факт «в этой фазе такого режима нет».
+ */
+export function conditioningModeNotes(
+  goal: string,
+  phases: ConditioningPhase[],
+  outsideSessions: number,
+  mode?: CombatInput['conditioningMode']
+): string[] {
+  if (mode !== 'aerobic' && mode !== 'alactic' && mode !== 'lactic') return [];
+  const missing: ConditioningPhase[] = [];
+  for (const phase of [...new Set(phases)]) {
+    if (!missing.includes(phase) && conditioningSessionsForWeek(1, phase, goal, outsideSessions, mode).length === 0) {
+      missing.push(phase);
+    }
+  }
+  return missing.map(ph => `Кондиция-режим ${mode}: в фазе ${ph} нет подходящей модальности — кондиция пуста`);
 }
 
 export function conditioningBudgetCost(sessions: ConditioningSession[]): number {

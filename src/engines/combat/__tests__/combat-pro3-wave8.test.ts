@@ -212,8 +212,10 @@ describe('Э5.7 — женская модуляция по фазе цикла',
   it('лютеиновая: объём ниже, RIR не ниже, строка в rationale; без фазы — байт-в-байт', () => {
     const without = finalizeCombatPlan(buildCombatPlan({ ...base } as any));
     const follicular = finalizeCombatPlan(buildCombatPlan({ ...base, cyclePhase: 'follicular' } as any));
-    // фолликулярная — норма: математика и rationale идентичны (фаза не модулирует)
-    expect(follicular.id).toBe(without.id);
+    // фолликулярная — норма: математика и rationale идентичны (фаза не модулирует).
+    // было→стало (review-фикс PRO-4): cyclePhase входит в id как значимый вход
+    // (undefined ≠ 'follicular'), поэтому id различаются при идентичном плане.
+    expect(follicular.id).not.toBe(without.id);
     expect(JSON.stringify(follicular.weeksData)).toBe(JSON.stringify(without.weeksData));
     expect(follicular.rationale).toEqual(without.rationale);
     // male + лютеиновая — модуляции нет

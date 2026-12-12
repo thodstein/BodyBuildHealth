@@ -2,7 +2,7 @@
  * combat-finalize.engine.ts — финальные проверки для единоборств.
  * Отдельно от ББ/ПЛ, не трогает их логику.
  */
-import type { CombatPlan, CombatSession } from './combat.types';
+import type { CombatPlan } from './combat.types';
 import { ruCount, RU_SESSIONS, RU_SETS } from '../ru-plural';
 import { isDayConflictWithOutside } from '../outside-load.engine';
 import { getCombat } from './combat-volume';
@@ -11,81 +11,11 @@ import { sessionLimitsForCombat, validateSyncCombat } from './combat-limits';
 import { cbRuInterference } from './combat-builder.engine';
 import { admitCombatExercise } from './combat-selection';
 
-/** Порог «не трогать»: единственный стимул мышцы. */
-const PROTECTED_SCORE = 100;
-
-/** «Цена удаления» упражнения: чем выше, тем жальнее удалять.
- *  primary-база и последний стимул мышцы получают высокий балл (их не режем). */
-function removalPriority(ex: any, muscleCounts: Map<string, number>): number {
-  const grp = ex.group || '';
-  let score = 0;
-  if ((muscleCounts.get(grp) || 0) <= 1) score += PROTECTED_SCORE; // единственный стимул мышцы
-  if (ex.role === 'primary') score += 50;                            // база
-  if (ex.pattern === 'plyo') score += 20;                           // плиометрика: легко вернуть
-  if (inCombatGroup(ex.id, 'neck')) score += 40;                     // шея — превенция травм
-  if (inCombatGroup(ex.id, 'grip')) score += 30;
-  if (ex.pattern === 'isolation') score += 10;
-  score += (ex.sets || 0);                                           // многосетные сетим первыми
-  return score;
-}
-
-/**
- * ПРИМЕНЯЕТ лимиты сессии: удаляет упражнения, пока не влезем в
- * maxSets/maxExercises. Возвращает число удалённых упражнений (0 = уже ок).
- * Раньше превышение только предупреждалось, и перегруженная сессия доходила
- * до пользователя и в печать как есть.
- */
-export function enforceSessionBudget(
-  sess: CombatSession,
-  lim: { maxSets: number; maxExercises: number },
-  totalSets?: number,
-  note?: (msg: string) => void,
-): number {
-  const setsOf = (s: CombatSession) => s.exercises.reduce((a, e) => a + (e.sets || 0), 0);
-  let total = typeof totalSets === 'number' ? totalSets : setsOf(sess);
-  let removed = 0;
-  const recount = () => {
-    const counts = new Map<string, number>();
-    for (const e of sess.exercises) counts.set(e.group || '', (counts.get(e.group || '') || 0) + 1);
-    return counts;
-  };
-  const prune = (overEx: number, overSets: number) => {
-    while (sess.exercises.length > overEx || total > overSets) {
-      const counts = recount();
-      // priority = «цена удаления» (чем ниже, тем легче жертвуем); берём минимальную
-      const candidates = sess.exercises.map((ex, i) => ({ ex, i, p: removalPriority(ex, counts) }));
-      if (!candidates.length) return;
-      candidates.sort((a, b) => a.p - b.p);
-      const victim = candidates[0];
-      if (victim.p >= PROTECTED_SCORE) return; // всё защищено (единственные стимулы/база) — предупреждение ниже
-      note?.(`удалён ${victim.ex.name} — ${sess.exercises.length} упр / ${total} сетов > лимита ${overEx} / ${overSets}.`);
-      sess.exercises.splice(victim.i, 1);
-      total = setsOf(sess);
-      removed++;
-    }
-  };
-  prune(lim.maxExercises, lim.maxSets);
-  // Если упражнения кончились (всё — последние стимулы своих мышц), уменьшаем
-  // СЕТЫ вместо нарушения лимита: лучше 2×6, чем 3×6 при бюджете 14.
-  const setFloor = (ex: any) => (ex.role === 'primary' ? 2 : 1);
-  while (total > lim.maxSets) {
-    const counts = recount();
-    const reducible = sess.exercises
-      .map((ex, i) => ({ ex, i, p: removalPriority(ex, counts) }))
-      .filter(c => (c.ex.sets || 0) > setFloor(c.ex))
-      .sort((a, b) => a.p - b.p);
-    if (!reducible.length) break;
-    const target = reducible[0].ex;
-    target.sets -= 1;
-    target.workSets = target.workSets.slice(0, target.sets);
-    total = setsOf(sess);
-    note?.(`${target.name}: сеты ${target.sets + 1}→${target.sets} ради лимита ${lim.maxSets} (упражнения кончились).`);
-  }
-  if (sess.exercises.length > lim.maxExercises || total > lim.maxSets) {
-    note?.(`не влезло в лимит (${lim.maxExercises} упр / ${lim.maxSets} сетов): осталось ${sess.exercises.length} / ${total} — только база и последние стимулы мышц, снизьте сеты вручную.`);
-  }
-  return removed;
-}
+// Сессионный бюджет и приоритеты удаления вынесены в combat-trim (один канон
+// с недельным срезом тапера); старый импорт из finalize сохраняется ре-экспортом.
+import { enforceSessionBudget, taperFactLine } from './combat-trim';
+import { fightWeekIndex } from './combat-taper.engine';
+export { enforceSessionBudget } from './combat-trim';
 
 /** Пересчёт агрегатов недели. Вызывается для КАЖДОЙ недели (в т.ч. деload/тапер) —
  * иначе срезанные сеты не попадают в totalSets/tonnage и печать/XLSX/год врут. */
@@ -131,7 +61,14 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
 
   // Группы vs landmarks + кап + auto-trim до MRV (единый классификатор combat-groups)
   for (const wk of plan.weeksData) {
-    if (wk.deload) continue;
+    // Делод/тапер — ЗАПЛАНИРОВАННОЕ снижение объёма: MEV-недобор тут не дефект,
+    // и «доберите шею/хват» противоречило бы самому смыслу недели. Одна честная
+    // строка вместо двух ложных советов; остальные проверки структуры остаются.
+    const lowWeek = !!wk.deload || !!wk.taper;
+    if (lowWeek) {
+      warnings.push(`Нед ${wk.week}: делод/тапер — объём ниже MEV намеренно, не добирайте.`);
+      if (wk.deload) continue;
+    }
     const neckSets = weekGroupSets(wk.sessions, 'neck');
     const gripSets = weekGroupSets(wk.sessions, 'grip');
     const rotSets = weekGroupSets(wk.sessions, 'rotational');
@@ -195,8 +132,8 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
     recomputeWeekAggregates(wk);
     const neckAfter = weekGroupSets(wk.sessions, 'neck');
     const gripAfter = weekGroupSets(wk.sessions, 'grip');
-    if (lmN && neckAfter < lmN.mev) warnings.push(`Нед ${wk.week}: шея ${neckAfter} < MEV ${lmN.mev} — недобор (Collins: +0.45кг шеи = −5% сотряс).`);
-    if (lmG && gripAfter < (lmG.mev || 4)) warnings.push(`Нед ${wk.week}: хват ${gripAfter} < MEV ${lmG.mev} — добавьте хват.`);
+    if (!lowWeek && lmN && neckAfter < lmN.mev) warnings.push(`Нед ${wk.week}: шея ${neckAfter} < MEV ${lmN.mev} — недобор (Collins: +0.45кг шеи = −5% сотряс).`);
+    if (!lowWeek && lmG && gripAfter < (lmG.mev || 4)) warnings.push(`Нед ${wk.week}: хват ${gripAfter} < MEV ${lmG.mev} — добавьте хват.`);
     if (neckAfter > 14) warnings.push(`Нед ${wk.week}: шея ${neckAfter} сетов >14 — риск перегруза, оставьте изометрию.`);
     // шея 4 плоскости: флексия/экстензия/латераль/ротация — проверка мультипланарности (BJSM Delphi)
     const neckIds = wk.sessions.flatMap(s => s.exercises.filter(e => inCombatGroup(e.id, 'neck')).map(e => e.id));
@@ -204,8 +141,11 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
     const hasExt = neckIds.some(id => ['neck_harness_ext', 'neck_bridge_wrestler', 'neck_isometric_back'].includes(id));
     const hasLat = neckIds.some(id => ['neck_lateral_flex', 'neck_isometric_side'].includes(id));
     const hasRot = neckIds.some(id => ['neck_rotation', 'neck_harness_rotation', 'neck_band_rotation_isometric'].includes(id));
-    if (!hasFlex || !hasExt || !hasLat || !hasRot) warnings.push(`Нед ${wk.week}: шея не мультипланарна (flex:${hasFlex ? '✓' : '✗'} ext:${hasExt ? '✓' : '✗'} lat:${hasLat ? '✓' : '✗'} rot:${hasRot ? '✓' : '✗'}) — добавьте изометрию 4 плоскости (Iron Neck).`);
-    if (coreAnti < 4) warnings.push(`Нед ${wk.week}: core anti <4 сетов (${coreAnti}) — добавьте deadbug/side plank/pallof.`);
+    // PRO-4 review: в делод/тапере объём снижен намеренно — советы «добавьте» там
+    // противоречат самой неделе (как и MEV-недоборы выше). Факт мультипланарности
+    // на обычных неделях сохранён полностью.
+    if (!lowWeek && (!hasFlex || !hasExt || !hasLat || !hasRot)) warnings.push(`Нед ${wk.week}: шея не мультипланарна (flex:${hasFlex ? '✓' : '✗'} ext:${hasExt ? '✓' : '✗'} lat:${hasLat ? '✓' : '✗'} rot:${hasRot ? '✓' : '✗'}) — добавьте изометрию 4 плоскости (Iron Neck).`);
+    if (!lowWeek && coreAnti < 4) warnings.push(`Нед ${wk.week}: core anti <4 сетов (${coreAnti}) — добавьте deadbug/side plank/pallof.`);
     // prehab: auto-добавка если <3 сетов на upper — вставляем face_pull 3×15 в первую upper/full сессию (изолировано, не ломает бюджет)
     const hasUpper = wk.sessions.some(s=> s.sessionTag.includes('upper') || s.sessionTag.includes('full_power'));
     if (hasUpper) {
@@ -268,13 +208,29 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
     const bi = wk.sessions.flatMap(s=> s.exercises.filter(e=> ['squat','front_squat','trap_bar_dead','zercher_squat'].includes(e.id))).reduce((a,e)=>a+e.sets,0);
     if (wk.sessions.some(s=> s.sessionTag==='lower_power' || s.sessionTag==='full_power')) {
       if (uni===0) warnings.push(`Нед ${wk.week}: нет унилатеральных ног — добавьте болгарский/казачий/step-up для баланса.`);
-      if (bi===0 && uni>0) warnings.push(`Нед ${wk.week}: нет билатеральных ног — добавьте присед/тягу.`);
+      // avoidAxialLoad — осевые (присед/тяга) сняты ГЕЙТОМ, и совет «добавьте присед/тягу»
+      // противоречил бы входному ограничению: говорим факт и куда переложен баланс.
+      if (bi===0 && uni>0) {
+        if (plan.inputSnapshot?.avoidAxialLoad === true) warnings.push(`Нед ${wk.week}: билатеральные ноги отключены гейтом осевой нагрузки — баланс ног на унилатерали.`);
+        else warnings.push(`Нед ${wk.week}: нет билатеральных ног — добавьте присед/тягу.`);
+      }
     }
   }
 
   // Фактические агрегаты для КАЖДОЙ недели (в т.ч. деload/тапер) — честные числа
   // для UI/печати/XLSX/года. Срезы per-exercise cap и MRV-трим уже применены выше.
   for (const wk of plan.weeksData) recomputeWeekAggregates(wk);
+
+  // Тапер-факт: пересчёт по ФИНАЛЬНЫМ числам. MRV-трим групп (шея/хват) может
+  // изменить и бой-неделю, и пик уже ПОСЛЕ сборки — строка обязана называть факт,
+  // а не план. Обновляем только существующую строку (её ставит builder при тапере).
+  const factIdx = plan.rationale.findIndex((r: string) => r.startsWith('Тапер-факт:'));
+  const fightDate = plan.inputSnapshot?.fightDate;
+  if (factIdx >= 0 && fightDate) {
+    const fw = fightWeekIndex(fightDate, plan.inputSnapshot?.startDate ?? null, plan.weeks);
+    const fact = taperFactLine(plan.weeksData, fw);
+    if (fact) plan.rationale[factIdx] = fact;
+  }
 
   // outside конфликт — уже в builder, дублируем проверку
   const out = plan.inputSnapshot?.outsideLoad;
