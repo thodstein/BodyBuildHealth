@@ -126,6 +126,36 @@ describe('D-28 settings smoke', () => {
     expect(strict?.textContent || '').toContain('Только рыба');
   });
 
+  it('кнопка «Исправить цель» приводит ккал к 4Б+9Ж+4У и снимает предупреждение', () => {
+    localStorage.setItem('he_planner_mode', 'pro');
+    localStorage.setItem('he_kbju_mode', 'manual');
+    localStorage.setItem('he_manual_kcal', '2000');
+    localStorage.setItem('he_manual_p', '250');
+    localStorage.setItem('he_manual_f', '80');
+    localStorage.setItem('he_manual_c', '300');
+    const profile = {
+      settings: {
+        nutrition: {
+          kbjuMode: 'manual',
+          manualTargets: { kcal: 2000, protein: 250, fat: 80, carbs: 300 },
+        },
+      },
+    } as any;
+    render(<IndividualPlan profile={profile} course={[]} labs={[]} labAnalysis={null} />);
+    const alert = document.querySelector('[data-kbju-feasibility="1"]');
+    expect(alert).toBeTruthy();
+    expect(alert?.textContent || '').toContain('4Б+4У+9Ж = 2920');
+    const fixBtn = Array.from(alert!.querySelectorAll('button')).find((b) =>
+      (b.textContent || '').includes('Исправить цель'),
+    ) as HTMLButtonElement | undefined;
+    expect(fixBtn).toBeTruthy();
+    expect(fixBtn?.textContent || '').toContain('2920');
+    expect(fixBtn?.style.minHeight).toBe('44px');
+    fireEvent.click(fixBtn!);
+    expect(localStorage.getItem('he_manual_kcal')).toBe('2920');
+    expect(document.querySelector('[data-kbju-feasibility="1"]')).toBeNull();
+  });
+
   it('UI: кнопка исправления КБЖУ и strict-предупреждение присутствуют', () => {
     const src = readFileSync(join(__dirname, '..', 'IndividualPlanSettings.tsx'), 'utf8');
     expect(src).toContain('data-kbju-feasibility');

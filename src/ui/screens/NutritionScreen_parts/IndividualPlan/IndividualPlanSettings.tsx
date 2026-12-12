@@ -3986,6 +3986,52 @@ export const IndividualPlanSettings: React.FC = () => {
                         );
                       })}
                     </div>
+                    {(() => {
+                      // E0.3 (feasibility-гейт) в ручном режиме Pro: ккал обязан ≈ 4Б+4У+9Ж.
+                      // Без этого предупреждения пользователь вводил 2000 ккал при макросах на
+                      // 2920 и получал fallback-ноту уже после генерации, не понимая причины.
+                      const c = checkTargetsConsistency(mvKcal, mvP, mvF, mvC);
+                      if (c.consistent) return null;
+                      return (
+                        <div
+                          data-kbju-feasibility="1"
+                          role="alert"
+                          style={{
+                            fontSize: 9,
+                            color: '#fff',
+                            padding: '5px 8px',
+                            marginBottom: 7,
+                            background: 'rgba(245,158,11,0.10)',
+                            border: '1px solid rgba(245,158,11,0.35)',
+                            borderRadius: 6,
+                            lineHeight: 1.4,
+                          }}
+                        >
+                          ⚖️ Введено {mvKcal} ккал, но 4Б+4У+9Ж = {c.atwaterKcal} ккал (расхождение {c.devPct}%). План
+                          будет собран на {c.atwaterKcal} ккал (канон ≤{PLANNER_CONVERGENCE_PCT}%). Если нужны именно{' '}
+                          {mvKcal} ккал — измените белки/жиры/углеводы.
+                          <button
+                            onClick={() => setManualKcal(c.atwaterKcal)}
+                            style={{
+                              display: 'block',
+                              width: '100%',
+                              minHeight: 44,
+                              marginTop: 6,
+                              padding: '8px 10px',
+                              borderRadius: 8,
+                              cursor: 'pointer',
+                              fontSize: 10,
+                              fontWeight: 800,
+                              background: 'rgba(0,230,138,0.14)',
+                              border: '1px solid rgba(0,230,138,0.4)',
+                              color: '#00e68a',
+                            }}
+                          >
+                            Исправить цель: ккал = 4Б+9Ж+4У = {c.atwaterKcal}
+                          </button>
+                        </div>
+                      );
+                    })()}
                     <div style={{ marginBottom: 6 }}>
                       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.85)', marginBottom: 3 }}>
                         Распределение макронутриентов
