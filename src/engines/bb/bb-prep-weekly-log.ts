@@ -204,7 +204,7 @@ export interface PrepStepsTrend {
 export function prepStepsTrend(checkins: PrepWeekCheckin[] | null | undefined): PrepStepsTrend | null {
   try {
     const withSteps = (checkins || [])
-      .filter(c => Number.isFinite(Number(c?.stepsAvg)) && Number(c.stepsAvg) > 1000)
+      .filter(c => Number.isFinite(Number(c?.stepsAvg)) && Number(c.stepsAvg) > 0)
       .sort((a, b) => a.week - b.week);
     if (withSteps.length < 2) return null;
     const last = Number(withSteps[withSteps.length - 1].stepsAvg);

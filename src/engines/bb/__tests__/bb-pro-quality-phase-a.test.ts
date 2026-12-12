@@ -253,7 +253,8 @@ describe('A6: applyTaperToFinalWeeks — RIR+2 и tempo', () => {
     const w5Ex = result.weeks[4].sessions[0].exercises[0];
     expect(w5Ex.rir).toBeGreaterThan(2); // RIR должен вырасти
     expect(w5Ex.tempoSpec).toBeDefined(); // tempo должен быть задан
-    expect(w5Ex.tempoSpec).toContain('4'); // deload-style tempo (4-2-2-0)
+    // Pass-3 (Bosquet 2005 / Helms 2022): на финальной неделе тапера без 4с тяжёлых эксцентриков → 2-0-1-0
+    expect(w5Ex.tempoSpec).toBe('2-0-1-0');
   });
 
   it('taper: weight сохраняется (Bosquet 2005)', () => {

@@ -300,7 +300,7 @@ export const CARB_DISTRIBUTION: Record<CarbLoadStrategy, number[]> = {
 export const PHASES_BY_STRATEGY: Record<CarbLoadStrategy, PeakDayPhase[]> = {
   front: ['deplete_1', 'deplete_2', 'load_1', 'load_2', 'load_3', 'peak', 'show'],
   moderate: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'load_3', 'show'],
-  back: ['deplete_1', 'deplete_2', 'deplete_3', 'peak', 'load_1', 'load_2', 'show'],
+  back: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'peak', 'show'],
   undulating: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'load_3', 'show'],
   linear: ['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'load_3', 'show'],
   // 4 дня плавной загрузки (D-6…D-3) + 2 дня пика (D-2, D-1) + шоу — 7 дней без деплеции.
@@ -456,11 +456,14 @@ export function carbToleranceMult(cfg: BBContestPrepConfig): number {
   return clamp(m, 1, 1.35);
 }
 
-/** Detect luteal-phase water retention risk (female). Simple 28-day model. */
-export function isLutealPhase(cycleDay?: number): boolean {
+/** Detect luteal-phase water retention risk (female). Supports variable 21–35 day cycles. */
+export function isLutealPhase(cycleDay?: number, cycleLength?: number): boolean {
   if (cycleDay == null || !Number.isFinite(cycleDay)) return false;
   const d = Math.round(cycleDay);
-  return d >= 15 && d <= 28;
+  const len = cycleLength != null && Number.isFinite(cycleLength) ? clamp(Math.round(cycleLength), 21, 35) : 28;
+  const lutealStart = Math.max(12, len - 14);
+  const upper = cycleLength != null ? len : 35;
+  return d >= lutealStart && d <= upper;
 }
 
 /**
@@ -666,7 +669,7 @@ export function validateBBContestPrepConfig(
   // SGLT1 guard: натрий срезается во время карб-загрузки — дросселирует SGLT1
   const canonNa = canonicalSodiumStrategy(cfg.sodiumStrategy);
   const isLoadingStrategy = ['front','moderate','back','undulating','linear','direct'].includes(cfg.carbLoadStrategy);
-  if (isLoadingStrategy && canonNa !== 'stable' && cfg.carbLoadStrategy !== 'moderate') {
+  if (isLoadingStrategy && canonNa !== 'stable') {
     warnings.push('⚠ SGLT1: натрий срезается во время карб-загрузки — глюкоза (SGLT1) требует Na для транспорта. Держите натрий stable до D-1.');
   }
   if (isLutealPhase(cfg.cycleDay)) {
@@ -817,23 +820,37 @@ export interface BBTaperRecommendation {
   reasons: string[];
 }
 
-/** sRPE (Foster): монотонность = mean/sd, strain = mean × n. */
-export function sRPEAdjustment(sessions?: Array<{ sRPE?: number }>): { monotony: number; strain: number; mean: number } {
-  if (!sessions || sessions.length === 0) return { monotony: 0, strain: 0, mean: 0 };
-  const rpes = sessions.map(s => Number(s.sRPE)).filter(r => Number.isFinite(r) && r > 0);
-  if (rpes.length < 3) return { monotony: 0, strain: 0, mean: 0 };
-  const mean = rpes.reduce((a, b) => a + b, 0) / rpes.length;
-  const variance = rpes.reduce((a, b) => a + (b - mean) ** 2, 0) / rpes.length;
+/** sRPE (Foster): монотонность = mean/sd, strain = totalLoad × monotony (или sum(RPE) для 1..10). */
+export function sRPEAdjustment(sessions?: Array<{ sRPE?: number; loadAU?: number; durationMin?: number }>): { monotony: number; strain: number; mean: number; isRpeScale: boolean } {
+  if (!sessions || sessions.length === 0) return { monotony: 0, strain: 0, mean: 0, isRpeScale: true };
+  const vals = sessions
+    .map(s => {
+      const rpe = Number(s.sRPE);
+      const dur = Number(s.durationMin);
+      const explicitAu = Number(s.loadAU);
+      if (Number.isFinite(explicitAu) && explicitAu > 0) return { val: explicitAu, isRpe: false };
+      if (Number.isFinite(rpe) && rpe > 0 && Number.isFinite(dur) && dur > 0) return { val: rpe * dur, isRpe: false };
+      if (Number.isFinite(rpe) && rpe > 0) return { val: rpe, isRpe: rpe <= 10 };
+      return null;
+    })
+    .filter((v): v is { val: number; isRpe: boolean } => v !== null);
+  if (vals.length < 3) return { monotony: 0, strain: 0, mean: 0, isRpeScale: true };
+  const nums = vals.map(v => v.val);
+  const isRpeScale = vals.every(v => v.isRpe);
+  const mean = nums.reduce((a, b) => a + b, 0) / nums.length;
+  const variance = nums.reduce((a, b) => a + (b - mean) ** 2, 0) / nums.length;
   const sd = Math.sqrt(variance);
-  const monotony = sd > 0 ? mean / sd : (mean > 0 ? 2 : 0);
-  return { monotony: Math.round(monotony * 100) / 100, strain: Math.round(mean * rpes.length), mean: Math.round(mean * 100) / 100 };
+  const monotony = sd > 0 ? Math.min(4, mean / sd) : (mean > 0 ? 2 : 0);
+  const totalLoad = nums.reduce((a, b) => a + b, 0);
+  const fosterStrain = isRpeScale ? totalLoad : totalLoad * monotony;
+  return { monotony: Math.round(monotony * 100) / 100, strain: Math.round(fosterStrain), mean: Math.round(mean * 100) / 100, isRpeScale };
 }
 
 export function recommendBBTaperConfig(input: {
   fatigue?: number;
   /** `null` = ACWR не измерен (нет sRPE-данных) — не 0 и не норма (ядро P3-5). */
   acwrRatio?: number | null;
-  recentSessions?: Array<{ sRPE?: number }>;
+  recentSessions?: Array<{ sRPE?: number; loadAU?: number; durationMin?: number }>;
   baseWeeksOut?: number;
 }): BBTaperRecommendation {
   const reasons: string[] = [];
@@ -853,8 +870,12 @@ export function recommendBBTaperConfig(input: {
     else if (acwr < 0.8) { weeksOut = Math.min(weeksOut, 2); reasons.push(`ACWR ${acwr.toFixed(2)} — недогруз: taper 2 нед`); }
   }
   const srpe = sRPEAdjustment(input.recentSessions);
-  // Высокая монотонность при высокой интенсивности (RPE ≥ 8) или большой strain → перегрузка.
-  if (srpe.strain > 200 || (srpe.monotony >= 2 && srpe.mean >= 8)) {
+  const sessCount = (input.recentSessions ?? []).filter(s => Number(s.sRPE) > 0 || Number(s.loadAU) > 0).length;
+  // AU-шкала (RPE×мин): Foster strain > 2000 или монотонность >= 2.0 при высоком RPE.
+  // Для чистых 1–10 RPE без длительности: требуется ≥4 сессии и mean >= 8.5 (3 одинаковые сессии RPE 8 не дают ложную перегрузку).
+  const overloadByAu = !srpe.isRpeScale && (srpe.strain > 2000 || (srpe.monotony >= 2 && srpe.mean >= 8));
+  const overloadByRpe = srpe.isRpeScale && ((sessCount >= 4 && srpe.monotony >= 2 && srpe.mean >= 8.5) || srpe.mean >= 9.5);
+  if (overloadByAu || overloadByRpe) {
     weeksOut = Math.max(weeksOut, 3);
     volumeMult *= 0.9;
     reasons.push(`sRPE: mean ${srpe.mean}, monotony ${srpe.monotony} — перегрузка: taper 3 нед, объём −10%`);
@@ -1151,14 +1172,7 @@ export function buildPeakWeek(cfg: BBContestPrepConfig, opts?: { carbDoseGPerKg?
   // ── PRO SODIUM MODEL: stable vs tapered -30% за 48ч, SGLT1-guard ──
   const canonNa = canonicalSodiumStrategy(eff.sodiumStrategy);
   const naKey = canonNa === 'tapered' ? 'tapered' : 'stable';
-  // Отображаем старый ключ constant/cut → новый
-  const sodiumKeyLegacy = (eff.sodiumStrategy === 'constant' || eff.sodiumStrategy === 'stable') ? 'stable' : (eff.sodiumStrategy === 'tapered' ? 'tapered' : naKey);
-  const naRow = [...(SODIUM_DAY_MG[eff.sodiumStrategy] ?? SODIUM_DAY_MG[sodiumKeyLegacy] ?? SODIUM_DAY_MG.stable)];
-  // Если ключ не найден (high/old), маппим на tapered/stable
-  if (!SODIUM_DAY_MG[eff.sodiumStrategy]) {
-    const mapped = SODIUM_DAY_MG[naKey] ?? SODIUM_DAY_MG.stable;
-    for (let i=0;i<7;i++) (naRow as any)[i] = mapped[i];
-  }
+  const naRow = [...(SODIUM_DAY_MG[naKey] ?? SODIUM_DAY_MG.stable)];
   // Tren → потоотделение: +15% Na в последние 3 дня (мягче чем было 20%)
   if (eff.pedContext?.trenMg && eff.pedContext.trenMg > 200) {
     for (let i = 4; i < naRow.length; i++) naRow[i] = Math.round(naRow[i] * 1.15);
@@ -1212,8 +1226,8 @@ export function buildPeakWeek(cfg: BBContestPrepConfig, opts?: { carbDoseGPerKg?
     if (phase.startsWith('load')) waterLiters += glycogenWaterBoost(carbsG);
     // SGLT1 guard floor: на load-днях вода не ниже 2.2л, иначе карбы не всосутся
     if (phase.startsWith('load')) waterLiters = Math.max(waterLiters, isFemale ? 2.0 : 2.2);
-    // Женщины: минимум 1.5 л/день на show и ≥1.5 л в пик-неделю (риск гипонатриемии при малой массе).
-    waterLiters = round1(Math.max(isFemale ? 1.5 : 0.6, waterLiters));
+    // Женщины ≥1.5 л/день, мужчины ≥1.2 л/день на show (защита от гипогидратации/гипонатриемии).
+    waterLiters = round1(Math.max(isFemale ? 1.5 : 1.2, waterLiters));
     // Натрий: SGLT1 floor — на load не ниже 2600 (если tapered) / 2200 (если stable+карбы)
     let sodiumMg = naRow[idx];
     if (phase.startsWith('load') && sodiumMg < 2600 && canonNa === 'tapered') sodiumMg = 2600;
@@ -1259,7 +1273,7 @@ export function buildPeakWeek(cfg: BBContestPrepConfig, opts?: { carbDoseGPerKg?
       if (phase.startsWith('load') || phase === 'peak' || phase === 'peak_2') mealNotes.push('Женщины: кальций 1000–1200 мг/день (молочные/обогащённые) — защита костей при низком % жира.');
       if (phase !== 'show' && isLutealPhase(eff.cycleDay)) mealNotes.push('Лютеиновая фаза активна: вода +0.5л и натрий ≥2100мг уже учтены, не усиливайте дефицит.');
       else if (phase !== 'show') mealNotes.push('Женщины: в лютеиновую фазу (15-28 день) возможна задержка воды +0.5–1 кг — это норма, не усиливайте дефицит.');
-      if (day === 7) mealNotes.push(`Женщины: вода не ниже 0.9 л на шоу; натрий не ниже ${showNaFloor}мг — гипонатриемия.`);
+      if (day === 7) mealNotes.push(`Женщины: вода не ниже 1.5 л на шоу; натрий не ниже ${showNaFloor} мг — профилактика гипонатриемии.`);
     }
     // Carb tolerance note for enhanced
     if (tolMult > 1.15 && phase.startsWith('load')) mealNotes.push(`Курс/PED: карб-толерантность ×${tolMult.toFixed(2)} (инсулин/GH) — бюджет повышен, spill-контроль фото каждые 4ч.`);
@@ -1764,7 +1778,7 @@ function toPeakWeekSession(
 export function applyTrainingTaperToBBPlan(
   plan: BBPlan,
   rawCfg: BBContestPrepConfig,
-  opts?: { weekNumber?: number; force?: boolean; carbDoseGPerKg?: number },
+  opts?: { weekNumber?: number; force?: boolean; carbDoseGPerKg?: number; taperWeeks?: number },
 ): BBPlanWithPrep {
   if (!plan || !Array.isArray(plan.weeks) || plan.weeks.length === 0) return plan as BBPlanWithPrep;
   const v = validateBBContestPrepConfig(rawCfg);
@@ -1776,14 +1790,22 @@ export function applyTrainingTaperToBBPlan(
   const existing = (plan as BBPlanWithPrep).contestPrep;
   const force = opts?.force === true;
 
-  const taper = buildTrainingTaper(cfg);
+  const hasExplicitTaperWeeks = opts?.taperWeeks != null && Number.isFinite(opts.taperWeeks);
+  const effectiveCfgForTaper = hasExplicitTaperWeeks
+    ? { ...cfg, weeksOut: clamp(Math.round(opts!.taperWeeks!), 1, 4) }
+    : cfg;
+  const taper = buildTrainingTaper(effectiveCfgForTaper);
   const n = taper.length;
   const weeks = plan.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => ({ ...s, exercises: s.exercises.map(e => ({ ...e, workSets: (e.workSets || []).map(ws => ({ ...ws })) })) })) })) as any[];
   const total = weeks.length;
   const endIdx = clamp((opts?.weekNumber ?? total) - 1, 0, total - 1);
-  const startIdx = Math.max(0, endIdx - n + 1);
+  const startIdx = hasExplicitTaperWeeks
+    ? Math.max(0, endIdx - n)
+    : Math.max(0, endIdx - n + 1);
   const windowLen = endIdx - startIdx + 1;
-  const usedTaper = taper.slice(n - windowLen);
+  const taperCount = hasExplicitTaperWeeks ? Math.max(0, endIdx - startIdx) : windowLen;
+  const usedTaper = taper.slice(Math.max(0, n - taperCount));
+  const perMuscleOffset = Math.max(0, 4 - taperCount);
   const appliedWeeks: number[] = [];
 
   const weekAlreadyPrepped = (wk: any): boolean =>
@@ -1835,7 +1857,7 @@ export function applyTrainingTaperToBBPlan(
       s.exercises = s.exercises.map((e: any) => {
         const isSpec = muscleMatchesSpecialization(e.muscle, cfg.specialization);
         const muscleKey = String(e.muscle || '').toLowerCase();
-        const perMuscleBase = getPerMuscleTaperMult(muscleKey, i);
+        const perMuscleBase = getPerMuscleTaperMult(muscleKey, perMuscleOffset + i);
         // ⭐ Специализация щадится +18% (кап 1.0), per-muscle уже учитывает ноги/спину раньше
         const specMult = isSpec ? Math.min(1, perMuscleBase * 1.18) : perMuscleBase;
         const effMult = Math.max(0.35, specMult);
@@ -2031,9 +2053,13 @@ export function applyContestPrepToBBPlan(
   const prepWeeks = Math.max(1, Math.round(opts.prepWeeks ?? 12));
   const needed = prepWeeks + taperWeeks + 1;
 
-  // 1) Taper + пик-неделя на последние taperWeeks+1 недель.
+  // 1) Taper + пик-неделя на последние taperWeeks + 1 (пик) недель.
   //    force=true: повторное наложение ОБНОВЛЯЕТ уже размеченные недели (изменения настроек).
-  const tapered = applyTrainingTaperToBBPlan(plan, { ...rawCfg, showDate: cfg.showDate, weeksOut: Math.min(4, taperWeeks + 1) }, { weekNumber: opts.weekNumber, force: opts.force === true, carbDoseGPerKg: opts.carbDoseGPerKg }) as BBPlanWithPrep;
+  const tapered = applyTrainingTaperToBBPlan(
+    plan,
+    { ...rawCfg, showDate: cfg.showDate, weeksOut: taperWeeks },
+    { weekNumber: opts.weekNumber, force: opts.force === true, carbDoseGPerKg: opts.carbDoseGPerKg, taperWeeks },
+  ) as BBPlanWithPrep;
   const weeks = tapered.weeks as any[];
   const total = weeks.length;
   const endIdx = clamp((opts.weekNumber ?? total) - 1, 0, total - 1);
@@ -2738,15 +2764,15 @@ export function buildBBContestPrepPlan(rawCfg: BBContestPrepConfig, opts: BuildP
       warnings.push('⛔ Диуретик указан — water load/cut требует врачебного контроля, GFR/электролиты обязательны.');
     }
     if (ped.ghIU && ped.ghIU > 4) {
-      warnings.push(`⚠ GH ${ped.ghIU} IU — удержание воды +20%, пик-вода скорректирована.`);
+      warnings.push(`⚠ GH ${ped.ghIU} IU — риск задержки воды: пик-вода скорректирована (+15%).`);
     }
     if (ped.trenMg && ped.trenMg > 200) {
-      warnings.push(`⚠ Tren ${ped.trenMg} мг — потоотделение ↑, Na +500 мг в пик-неделе.`);
+      warnings.push(`⚠ Tren ${ped.trenMg} мг — потоотделение ↑, Na +15% в последние 3 дня пик-недели.`);
     }
   }
   // Возраст
   if (cfg.age && cfg.age > 40) {
-    warnings.push(`ℹ️ Возраст ${cfg.age}: целевой % жира +1, восстановление -5%, контроль GFR.`);
+    warnings.push(`ℹ️ Возраст ${cfg.age}: целевой % жира +1, более щадящее восстановление в тапере, контроль GFR.`);
   }
 
   const now = new Date().toISOString();
@@ -2755,12 +2781,26 @@ export function buildBBContestPrepPlan(rawCfg: BBContestPrepConfig, opts: BuildP
   // выше риск RED-S и потери массы при агрессивном дефиците (Helms 2022).
   const targetRate = clamp(Number(opts.targetRatePctPerWeek) || (cfg.sex === 'female' ? 0.4 : 0.5), 0.25, 0.75);
 
+  const effectiveStoredWater: WaterStrategy = !allowedManipulation
+    ? 'stable'
+    : highWithoutTrial && canonicalWaterStrategy(cfg.waterStrategy) === 'high'
+      ? 'stable'
+      : cfg.waterStrategy;
+  const effectiveStoredSodium: SodiumStrategy = !allowedManipulation ? 'stable' : cfg.sodiumStrategy;
+
   const plan: BBContestPrepPlan = {
     id: planId,
     version: PREP_PLAN_VERSION,
     algorithmVersion: PREP_ALGORITHM_VERSION,
     status: opts.status ?? 'active',
-    config: { ...cfg, prepWeeks, weeksOut: effTaperWeeks, hasTrialPeak: hasSuccessfulTrial },
+    config: {
+      ...cfg,
+      waterStrategy: effectiveStoredWater,
+      sodiumStrategy: effectiveStoredSodium,
+      prepWeeks,
+      weeksOut: effTaperWeeks,
+      hasTrialPeak: hasSuccessfulTrial,
+    },
     createdAt: now,
     updatedAt: now,
     source: opts.source ?? 'bb_auto',
@@ -3009,6 +3049,10 @@ export function configFromPlan(plan: BBContestPrepPlan, trialOverride?: TestPeak
   if (!plan.config) {
     cfg.waterStrategy = String(plan.peakWeek.waterMode) === 'high' ? 'high' : plan.peakWeek.waterMode === 'moderate' ? 'tapered' : 'stable';
     cfg.sodiumStrategy = plan.peakWeek.sodiumMode === 'moderate' ? 'tapered' : 'stable';
+  }
+  if (plan.safety.blockedProtocol || (plan.config != null && cfg.confirmedManipulation !== true)) {
+    cfg.waterStrategy = 'stable';
+    cfg.sodiumStrategy = 'stable';
   }
   let trial = trialOverride;
   if (trial === undefined) trial = plan.testPeakWeekId ? latestTestPeakWeek(plan.id) : null;
@@ -3681,20 +3725,26 @@ export function prepWeightAdvice(
   ].join(' ');
 
   if (lossPerWeek < fastBound) {
-    // Слишком быстро (или наоборот — набор на сушке).
+    // Слишком быстро.
     base.status = 'too_fast';
-    const femaleCycleNote = plan.sex === 'female'
-      ? ' Учтите фазу цикла: задержка воды в лютеиновую фазу может маскировать реальную потерю — проверьте среднее за 14 дней, не усиливайте дефицит. '
-      : ' Задержка воды, стресс, сон? ';
-    base.recommendation = `Темп ${(Math.abs(lossPerWeek)).toFixed(2)}%/нед — быстрее цели (${targetRate}%/нед).${femaleCycleNote}${steps} Шаг: +150 ккал ИЛИ −20 мин кардио/нед (одна переменная).`;
+    const femaleFastCycleNote = plan.sex === 'female'
+      ? ' Учтите фазу цикла: сброс воды после менструации может ускорять отвес — проверьте среднее за 14 дней.'
+      : '';
+    base.recommendation = `Темп ${(Math.abs(lossPerWeek)).toFixed(2)}%/нед — быстрее цели (${targetRate}%/нед).${femaleFastCycleNote} Стресс/сон? ${steps} Шаг: +150 ккал ИЛИ −20 мин кардио/нед (одна переменная).`;
     base.adjustCalories = 150;
     base.adjustCardioMin = -20;
     return base;
   }
   if (lossPerWeek > slowBound) {
-    // Слишком медленно / плато.
+    // Слишком медленно / плато / прибавка.
     base.status = 'too_slow';
-    base.recommendation = `Темп ${(Math.abs(lossPerWeek)).toFixed(2)}%/нед — медленнее цели (${targetRate}%/нед)${delta14d != null && Math.abs(delta14d) < 0.3 ? ', плато 2+ недели' : ''}. ${steps} Шаг: калории −150…−200 ИЛИ кардио +15…20 мин/нед (одна переменная).`;
+    const femaleCycleNote = plan.sex === 'female'
+      ? ' Учтите фазу цикла: задержка воды в лютеиновую фазу может маскировать реальную потерю — проверьте среднее за 14 дней, не усиливайте дефицит.'
+      : '';
+    const directionNote = lossPerWeek > 0
+      ? `Прибавка +${lossPerWeek.toFixed(2)}%/нед вместо снижения (−${targetRate}%/нед)`
+      : `Темп ${(Math.abs(lossPerWeek)).toFixed(2)}%/нед — медленнее цели (${targetRate}%/нед)`;
+    base.recommendation = `${directionNote}${delta14d != null && Math.abs(delta14d) < 0.3 ? ', плато 2+ недели' : ''}.${femaleCycleNote} ${steps} Шаг: калории −150…−200 ИЛИ кардио +15…20 мин/нед (одна переменная).`;
     base.adjustCalories = -175;
     base.adjustCardioMin = 20;
     return base;

@@ -25,7 +25,7 @@ import { autoAssignIntensityTechniques } from './bb-finalize.engine';
 import { reconcileSchemeCommentsIn } from './bb-scheme-comment-reconcile';
 import type { BBTrainingFocus } from './bb-goal-types';
 import { applyDUPOverlay, type DUPMode } from './bb-dup.engine';
-import { buildBBContestPrepPlan, applyContestPrepToBBPlan, CATEGORY_PROFILES, isoToday, isoDiffDays, isoAddDays, prepPhaseForWeek, buildPeakWeek, configFromPlan, isMonotonicTaper, prepDietBreaks, isPrepRefeedDay, syncPrepDietBreaksWithPlan, type BBContestCategory, type BBContestPrepConfig, type BBContestPrepPlan, type BBPlanWithPrep, type CarbLoadStrategy, type ContestEventEntry, type ContestSpecialization, type ExperienceLevel, type SodiumStrategy, type WaterStrategy } from './bb-contest-prep.engine';
+import { buildBBContestPrepPlan, applyContestPrepToBBPlan, CATEGORY_PROFILES, isoToday, isoDiffDays, isoAddDays, prepPhaseForWeek, buildPeakWeek, configFromPlan, isMonotonicTaper, prepDietBreaks, isPrepRefeedDay, syncPrepDietBreaksWithPlan, prepMaintenanceKcal, type BBContestCategory, type BBContestPrepConfig, type BBContestPrepPlan, type BBPlanWithPrep, type CarbLoadStrategy, type ContestEventEntry, type ContestSpecialization, type ExperienceLevel, type SodiumStrategy, type WaterStrategy } from './bb-contest-prep.engine';
 import { prepSplitProfile, PREP_MINIMAL_MODE_LABELS, type PrepMinimalMode } from './bb-prep-splits';
 import { hrvRecoveryMult, hrvSignalFromStore } from '../pro/hrv-baseline.engine';
 import type { TrainingExperienceData } from './bb-taper-adaptive.engine';
@@ -441,18 +441,28 @@ export function buildPrepCycle(raw: PrepCycleConfig, opts: PrepCycleBuildOpts = 
   // ФИНАЛЬНЫЕ сеты. В пик-неделю убираем failure-протоколы (negative/RIR 0), но
   // оставляем dropset/rest-pause/21s (гипертрофия допустима в финальной подготовке).
   if (cfg.intensityTechnique !== 'none') {
-    autoAssignIntensityTechniques(bbPlanPrep, cfg.level || 'intermediate', accent);
+    const workOnlyWeeks = bbPlanPrep.weeks.filter(
+      (w: any) => w.contestPhase !== 'taper' && w.contestPhase !== 'peak_week',
+    );
+    if (workOnlyWeeks.length > 0) {
+      autoAssignIntensityTechniques({ ...bbPlanPrep, weeks: workOnlyWeeks }, cfg.level || 'intermediate', accent);
+    }
   }
   for (const week of bbPlanPrep.weeks) {
-    if ((week as any).contestPhase !== 'peak_week') continue;
+    const cp = (week as any).contestPhase;
+    if (cp !== 'taper' && cp !== 'peak_week') continue;
     for (const session of (week.sessions || [])) for (const ex of (session.exercises || [])) {
+      if ((ex as any).technique) delete (ex as any).technique;
       const ws = ex.workSets;
-      if (!Array.isArray(ws)) continue;
-      for (const s of ws) {
-        if (s.technique && /negative|негатив/i.test(String(s.technique))) s.technique = undefined;
-        if (Number(s.rir) <= 0) s.rir = 1;
+      if (Array.isArray(ws)) {
+        for (const s of ws) {
+          if (s.technique) s.technique = undefined;
+          if (cp === 'peak_week' && Number(s.rir) <= 0) s.rir = 1;
+        }
       }
-      if (ex.comment && /негатив/i.test(ex.comment)) ex.comment = ex.comment.replace(/[|] 💥[^|]*негатив[^|]*/i, '');
+      if (ex.comment) {
+        ex.comment = ex.comment.replace(/\s*\|\s*💥[^|]*/g, '').replace(/💥[^|]*/g, '').trim();
+      }
     }
   }
 
@@ -679,7 +689,7 @@ export function buildPrepNutritionPlan(
     } else if (isBreakWeek) {
       // PRO-2 P7: diet-break — неделя на поддержании (ступень дефицита на паузе),
       // точные ккал дня — в живых целях рациона; рефида нет (не двойной бонус).
-      kcal = baseKcal;
+      kcal = Math.max(isFemale ? 1400 : 1200, prepMaintenanceKcal(prepPlan));
       refeed = false;
       carbsG = Math.max(carbsMinG, Math.round((kcal - proteinG * 4 - fatFloorG * 9) / 4));
       note = `🏖 Diet break (нед ${i}): неделя на поддержании — гормоны/психика восстанавливаются, дефицит продолжится.`;
@@ -999,8 +1009,13 @@ export function applyPrepVolumeCascade(
 
   // Нормализация тапера: якорь = средний объём финала подготовки × нисходящий фактор,
   // чтобы тапер гарантированно был ниже prep-финала (монотонная кривая к пику).
-  const prepWk = weeks.filter((w: any) => w.contestPhase === 'preparation' || w.contestPhase === 'final_preparation');
-  const setsOf = (w: any) => (w.sessions || []).reduce((a: number, s: any) => a + (s.exercises || []).reduce((b: number, e: any) => b + (e.sets || 0), 0), 0);
+  const prepWk = weeks.filter((w: any) =>
+    (w.contestPhase === 'preparation' || w.contestPhase === 'final_preparation')
+    && !((w as any).deload || String((w as any).phase || '').toLowerCase() === 'deload'));
+  const setsOf = (w: any) => (w.sessions || []).reduce(
+    (a: number, s: any) => a + (s.exercises || []).filter((e: any) => !(e as any).warmupActivator).reduce((b: number, e: any) => b + (e.sets || 0), 0),
+    0,
+  );
   if (prepWk.length > 0) {
     const lateCount = Math.max(1, Math.floor(prepWk.length * 0.2));
     const lateAvg = prepWk.slice(-lateCount).reduce((a, w) => a + setsOf(w), 0) / lateCount;
@@ -1051,6 +1066,7 @@ export function applyPrepDeloads(
   if (every <= 0 || !plan || !Array.isArray(plan.weeks)) return plan;
   const weeks = (plan.weeks as any[]).map((wk, idx) => {
     if (wk.contestPhase !== 'preparation' && wk.contestPhase !== 'final_preparation') return wk;
+    if (wk.deload === true || String(wk.phase || '').toLowerCase() === 'deload') return wk;
     const wk1 = idx + 1;
     if (wk1 % every !== 0) return wk;
     const sessions = (wk.sessions || []).map((s: any) => ({

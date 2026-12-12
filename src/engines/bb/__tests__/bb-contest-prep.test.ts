@@ -267,7 +267,7 @@ describe('buildPeakWeek', () => {
 
   it('back: поздняя загрузка 2 дня', () => {
     const days = buildPeakWeek(baseConfig({ carbLoadStrategy: 'back' }));
-    expect(days.map(d => d.phase)).toEqual(['deplete_1', 'deplete_2', 'deplete_3', 'peak', 'load_1', 'load_2', 'show']);
+    expect(days.map(d => d.phase)).toEqual(['deplete_1', 'deplete_2', 'deplete_3', 'load_1', 'load_2', 'peak', 'show']);
   });
 
   it('карбс-загрузка нарастает (load_1 ≤ load_2 ≤ load_3)', () => {
@@ -303,7 +303,8 @@ describe('buildPeakWeek', () => {
     expect(days[0].waterLiters).toBeCloseTo(8, 0.5);
     expect(days[4].waterLiters).toBeLessThan(days[3].waterLiters);
     expect(days[5].waterLiters).toBeLessThan(days[4].waterLiters);
-    expect(days[6].waterLiters).toBeLessThan(1.2);
+    // Pass-3 safety floor raised male show-day water minimum to 1.2 L
+    expect(days[6].waterLiters).toBeLessThanOrEqual(1.2);
   });
 
   it('вода minimal/stable: без агрессивного cut (день перед шоу ≈ день 1, PRO: stable 35мл/кг)', () => {

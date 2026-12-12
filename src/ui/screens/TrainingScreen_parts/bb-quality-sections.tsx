@@ -42,6 +42,7 @@ const QUALITY_AUDIT_FLAG_RU: Record<string, string> = {
   lowUnilateral: 'мало односторонних',
   highFatigue: 'высокая усталость',
   singleAngle: 'один угол',
+  noTempo: 'не задан темп',
 };
 const formatQualityAuditFlagRu = (flag: string): string => {
   const [base, ...rest] = String(flag).split(':');
@@ -138,8 +139,8 @@ export const BbQualityUnifiedCard: React.FC<BbQualityUnifiedCardProps> = ({
             { id: 'pulldown', label: 'Верхний блок' },
           ]}
         />
-        <input type="number" step="0.01" placeholder="лучший" value={vbtInput.best} onChange={e => setVbtInput({ ...vbtInput, best: e.target.value })} style={{ background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', borderRadius:6, color: 'var(--text, #fff)', fontSize:10, padding:'2px 6px', width:64 }} />
-        <input type="number" step="0.01" placeholder="последний" value={vbtInput.last} onChange={e => setVbtInput({ ...vbtInput, last: e.target.value })} style={{ background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', borderRadius:6, color: 'var(--text, #fff)', fontSize:10, padding:'2px 6px', width:76 }} />
+        <input type="number" step="0.01" aria-label="Лучшая скорость, м/с" placeholder="лучший" value={vbtInput.best} onChange={e => setVbtInput({ ...vbtInput, best: e.target.value })} style={{ background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', borderRadius:6, color: 'var(--text, #fff)', fontSize:12, padding:'6px 8px', minHeight:44, width:76 }} />
+        <input type="number" step="0.01" aria-label="Последняя скорость, м/с" placeholder="последний" value={vbtInput.last} onChange={e => setVbtInput({ ...vbtInput, last: e.target.value })} style={{ background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.15)', borderRadius:6, color: 'var(--text, #fff)', fontSize:12, padding:'6px 8px', minHeight:44, width:88 }} />
       </div>
       <div style={{ fontSize: 9, opacity: 0.75, marginBottom: 6 }}>
         Применяется при сборке генерик-сплита (объём/RIR по порогу потери скорости, Pareja-Blanco). В режиме источника — справочно.
@@ -220,6 +221,7 @@ export interface BbQualityPlanLogicProps {
   bbWeeks: number;
   weakPoints: string[];
   specTargets: string[];
+  specBlocks?: Array<{ weeks: number; targets: string[] }>;
   injuries: InjurySelectEntry[];
   mobilityRestrictions: string[];
   bbEquipment: string[];
@@ -243,7 +245,7 @@ export interface BbQualityPlanLogicProps {
 export const BbQualityPlanLogicCard: React.FC<BbQualityPlanLogicProps> = ({
   ranked, builtPlan, bbLevel, bbTrainingYears, bbGoal, bbTrainingFocus, bbMethodology, bbVolGoal,
   trainingVolumeMode, loadStrategy, deloadType, dupMode, supersetMode, volumeScheme, bbDays, bbWeeks,
-  weakPoints, specTargets, injuries, mobilityRestrictions, bbEquipment, pedAdapt, peds,
+  weakPoints, specTargets, specBlocks, injuries, mobilityRestrictions, bbEquipment, pedAdapt, peds,
   bfrMode, blastCruiseEnabled, blastWeeks, cruiseWeeks, autoDeload, rotationMode, fewerCompound,
   allowStrengthLifts, avoidAxialLoadUi, eccentricMult, intensityTech, abRotation, packingV2,
 }) => {
@@ -314,7 +316,7 @@ export const BbQualityPlanLogicCard: React.FC<BbQualityPlanLogicProps> = ({
         <CollapsibleCard title="5 · Приоритеты" defaultOpen={false} headerStyle={{ background: 'linear-gradient(135deg, rgba(236,72,153,0.10), rgba(236,72,153,0.03))', color: '#ec4899' }}>
           <div style={{ fontSize:10, color: 'var(--text, #fff)', lineHeight:1.45 }}>
             <div><b>Слабые:</b> {weakPoints.length? weakPoints.join(' · ') : 'баланс — без акцента'}</div>
-            <div><b>Специализация:</b> {specText}{specTargets.length? ` · блоки: ${specTargets.length} (по ${Math.round(bbWeeks/Math.max(1,specTargets.length))} нед)` : ''}</div>
+            <div><b>Специализация:</b> {specText}{(specBlocks && specBlocks.length > 0) ? ` · блоки: ${specBlocks.length} (${specBlocks.map(b => `${b.weeks} нед`).join(' + ')})` : specTargets.length ? ` · фокусных групп: ${specTargets.length}` : ''}</div>
             {builtPlan.rationale?.some((r:string)=> /специализ|донор/i.test(r)) && <div style={{ opacity:0.75, marginTop:4 }}>Донорское перераспределение сохраняет косвенную нагрузку до MEV — прямой объём донора снижается, целевой растёт.</div>}
           </div>
         </CollapsibleCard>

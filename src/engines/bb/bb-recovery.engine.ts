@@ -80,6 +80,7 @@ export function applyRehabToPlan(plan: RehabPlanLike, injuredMuscles: string[], 
   const changes: string[] = [];
   if (!injuredMuscles?.length || !plan?.weeks?.length) return { changes };
   const normSet = new Set(injuredMuscles.map(normMuscle));
+  const loggedChangeKeys = new Set<string>();
   for (const wk of plan.weeks) {
     const phase = rehabWeekForWeek(wk.week, weekStart);
     if (!phase) continue;
@@ -87,7 +88,8 @@ export function applyRehabToPlan(plan: RehabPlanLike, injuredMuscles: string[], 
       const m = normMuscle(ex.muscle || '');
       if (!normSet.has(m)) continue;
       if (Array.isArray(ex.workSets) && ex.workSets.length > 0) {
-        const newCount = Math.max(1, Math.round(ex.workSets.length * phase.volumePct));
+        const minKeep = Math.min(ex.workSets.length, 2);
+        const newCount = Math.max(minKeep, Math.round(ex.workSets.length * phase.volumePct));
         ex.workSets = ex.workSets.slice(0, newCount).map(st => ({
           ...st,
           weight: Math.round(Number(st.weight ?? 0) * phase.weightPct * 2) / 2,
@@ -96,7 +98,9 @@ export function applyRehabToPlan(plan: RehabPlanLike, injuredMuscles: string[], 
         ex.sets = newCount;
       }
       if (typeof ex.rir === 'number') ex.rir = Math.min(5, Math.round((ex.rir + phase.rirShift) * 10) / 10);
-      if (!changes.includes(ex.muscle as string)) {
+      const chKey = `${wk.week}:${m}`;
+      if (!loggedChangeKeys.has(chKey)) {
+        loggedChangeKeys.add(chKey);
         changes.push(`🩹 rehab «${ex.muscle}» нед ${wk.week}: объём ×${Math.round(phase.volumePct * 100)}%, вес ×${Math.round(phase.weightPct * 100)}%, RIR+${phase.rirShift}`);
       }
     }
@@ -134,12 +138,14 @@ export function extractPlanTonnage(plan: TonnagePlanLike): { byMuscle: Record<st
  */
 export function tonnageProgression(prevPlans: TonnagePlanLike[]): number {
   if (!prevPlans || prevPlans.length < 2) return 1.0;
-  const totals = prevPlans.map(extractPlanTonnage).map(t => t.total).filter(t => t > 0);
+  const totals = prevPlans
+    .map(p => extractPlanTonnage(p).total / Math.max(1, p.weeks?.length || 1))
+    .filter(t => t > 0);
   if (totals.length < 2) return 1.0;
   const first = totals[0];
   const last = totals[totals.length - 1];
   if (first <= 0) return 1.0;
-  const growth = last / first; // за весь период
+  const growth = last / first; // за весь период (нормализовано по неделям)
   const perMeso = Math.pow(growth, 1 / (totals.length - 1)); // средний рост на мезо
   return Math.max(0.9, Math.min(1.15, perMeso));
 }
@@ -168,7 +174,7 @@ export function overreachingCheck(readinessBefore: number, readinessAfter: numbe
   const after = Number.isFinite(readinessAfter) ? Math.max(0, Math.min(100, readinessAfter)) : before;
   const delta = after - before;
   const sorenessElevated = (opts.muscleSoreness ?? 0) >= 3;
-  const cleared = (delta >= 5 || after > 70) && !sorenessElevated;
+  const cleared = (delta >= 5 || (after > 70 && delta >= 0)) && !sorenessElevated;
   let recommendation: string;
   if (cleared) {
     recommendation = `✅ Deload эффективен: готовность ${before}→${after} (${delta >= 0 ? '+' : ''}${delta}). Возвращайтесь к полному объёму.`;

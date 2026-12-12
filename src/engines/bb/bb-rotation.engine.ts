@@ -40,10 +40,9 @@ export function analyzeBBRotation(plan: BBPlan): BBRotationReport {
   const primaryByMuscle: Record<string, string[]> = {};
   const accessoryPatternsByMuscle: Record<string, string[]> = {};
   const issues: BBRotationIssue[] = [];
-  // Stability is measured inside a phase block. A deliberate phase boundary
-  // may rotate the primary, but it must not change mid-block.
-  const primaryNames = new Map<string, string>();
-   const previousAccessories = new Map<string, string>();
+  // Stability is measured per phase block and day slot so multi-primary A/B splits do not false-flag.
+  const primaryNames = new Map<string, Set<string>>();
+  const previousAccessories = new Map<string, string>();
 
   for (const week of plan.weeks) {
     for (const session of week.sessions) {
@@ -51,15 +50,19 @@ export function analyzeBBRotation(plan: BBPlan): BBRotationReport {
         const muscle = exercise.muscle;
         const phase = String((week as any).phase || 'accumulation').toLowerCase();
         const phaseMuscle = `${phase}|${muscle}`;
+        const phaseMuscleDay = `${phase}|${muscle}|${session.day ?? 1}`;
         const pattern = derivePattern(exercise);
         if (exercise.role === 'primary') {
           (primaryByMuscle[muscle] ||= []).push(exercise.name);
-          const previous = primaryNames.get(phaseMuscle);
-          if (previous && previous !== exercise.name) {
-            issues.push({ code: 'primary_changed', muscle, phase, message: `${ruMuscle(muscle)}: основное движение сменилось внутри фазы «${phase}» — было «${previous}», стало «${exercise.name}». Держите базу стабильной внутри блока.` });
-          } else if (!previous) {
-            primaryNames.set(phaseMuscle, exercise.name);
+          const daySet = primaryNames.get(phaseMuscleDay) || new Set<string>();
+          if (daySet.size > 0 && !daySet.has(exercise.name)) {
+            const previous = [...daySet][0];
+            if (!issues.some(issue => issue.code === 'primary_changed' && issue.muscle === muscle && issue.phase === phase)) {
+              issues.push({ code: 'primary_changed', muscle, phase, message: `${ruMuscle(muscle)}: основное движение сменилось внутри фазы «${phase}» — было «${previous}», стало «${exercise.name}». Держите базу стабильной внутри блока.` });
+            }
           }
+          daySet.add(exercise.name);
+          primaryNames.set(phaseMuscleDay, daySet);
         } else {
           (accessoryPatternsByMuscle[muscle] ||= []).push(pattern);
            const previous = previousAccessories.get(phaseMuscle);

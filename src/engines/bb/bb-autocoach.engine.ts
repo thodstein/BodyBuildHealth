@@ -49,6 +49,8 @@ export function prescribeLoad(
   plannedRir?: number,
   /** Фаза 1.3: микрозагрузка — доступные микропластины (1.25 кг) для компаундов. */
   microPlates?: boolean,
+  /** Опциональный прогресс внутри текущей фазы (для rpe_based). */
+  phaseProgressOpts?: { phaseWeek?: number; phaseWeeksTotal?: number },
 ): LoadStrategyPrescription {
   // P1-7: success-aware коррекция по RIR-отклонению факта от цели.
   // Если plannedRir задан — корректируем прогрессию.
@@ -97,8 +99,10 @@ export function prescribeLoad(
       const typeBase: Record<string, number> = { compound: 2.5, machine_compound: 1.5, cable: 1.25, machine: 1.0, isolation: 1.0, accessory: 0.5 };
       const baseIncr = typeBase[exType || 'compound'] ?? (role === 'accessory' ? 0.5 : 1.5);
       const plate = plateStepFor(exType, role, microPlates);
-      const increment = Math.max(plate, baseIncr * phaseMult);
-      return { nextWeight: roundToPlate(currentWeight + increment, plate), nextReps: currentReps, nextRIR: Math.max(0, currentRIR - 1), label: `Линейная +${increment.toFixed(1)} кг/нед` };
+      const step = phaseMult < 1 ? Math.min(plate, Math.max(0.5, baseIncr * phaseMult)) : plate;
+      const increment = Math.max(step, baseIncr * phaseMult);
+      const roundedNext = roundToPlate(currentWeight + increment, step);
+      return { nextWeight: roundedNext, nextReps: currentReps, nextRIR: Math.max(0, currentRIR - 1), label: `Линейная +${increment.toFixed(1)} кг/нед` };
     }
     case 'wave': {
       const pos = (week - 1) % 3;
@@ -109,7 +113,11 @@ export function prescribeLoad(
     case 'rpe_based': {
       const phaseStartRir: Record<string, [number, number]> = { accumulation: [3, 1], intensification: [2, 0], peaking: [1, 0], deload: [4, 4] };
       const rirRange = phaseStartRir[phase] || [2, 0];
-      const phaseProgress = totalWeeks > 1 ? (week - 1) / (totalWeeks - 1) : 0;
+      const pw = phaseProgressOpts?.phaseWeek;
+      const pt = phaseProgressOpts?.phaseWeeksTotal;
+      const phaseProgress = (pw != null && pt != null)
+        ? (pt > 1 ? Math.max(0, Math.min(1, (pw - 1) / (pt - 1))) : 0)
+        : (totalWeeks > 1 ? (week - 1) / (totalWeeks - 1) : 0);
       const targetRir = Math.max(0, Math.round(rirRange[0] - phaseProgress * (rirRange[0] - rirRange[1])));
       const rirDelta = currentRIR - targetRir;
       const weightMult = rirDelta >= 1 ? 1.025 : rirDelta <= -1 ? 0.97 : 1.0;
@@ -118,7 +126,8 @@ export function prescribeLoad(
     case 'top_set_backoff': {
       const plate = plateStepFor(exType, role, microPlates);
       const isPrimary = role === 'primary' || exType === 'compound';
-      const stepUp = currentWeight > 0 ? roundToPlate(currentWeight + (isPrimary ? plate : plate * 0.5), plate) : currentWeight;
+      const step = isPrimary ? plate : Math.max(0.5, plate * 0.5);
+      const stepUp = currentWeight > 0 ? roundToPlate(currentWeight + step, step) : currentWeight;
       const targetReps = phase === 'peaking' ? Math.max(4, Math.min(6, currentReps)) : Math.max(6, Math.min(10, currentReps));
       return {
         nextWeight: stepUp,
@@ -167,10 +176,10 @@ export function roundToPlate(weight: number, plateStep: number = 2.5): number {
   return Math.round((weight + 0.0001) / step) * step;
 }
 
-/** Пластиночный шаг для упражнения: compound/штанга → 2.5, микропластины → 1.25, изоляция/кабель → 1.0. */
+/** Пластиночный шаг для упражнения: compound/штанга → 2.5, микропластины → 1.25, изоляция/кабель/машина/подсобка → 1.0. */
 export function plateStepFor(exType?: string, role?: 'primary' | 'accessory', microPlates = false): number {
   if (microPlates) return 1.25;
-  const isLight = exType === 'isolation' || exType === 'cable' || exType === 'accessory';
+  const isLight = exType === 'isolation' || exType === 'cable' || exType === 'machine' || exType === 'accessory' || role === 'accessory';
   if (isLight) return 1.0;
   return 2.5;
 }
@@ -191,7 +200,10 @@ export interface DeloadProtocol {
 }
 
 export const DELOAD_PROTOCOLS: Record<DeloadType, DeloadProtocol> = {
-  pump: { type: 'pump', volumeMultiplier: 0.5, intensityMultiplier: 0.55, rirTarget: 4, repRange: [15, 20], restSeconds: 45, description: 'Pump-разгрузка', instructions: '50% объёма, 55% веса, отдых 45с.' },
+  // Bell et al. 2023 (Delphi consensus) & Coleman et al. 2024 (PeerJ):
+  // оптимальный делоад снижает объём (~50%) и близость к отказу (RIR 3-4),
+  // но сохраняет достаточный вес (~75%) и паттерны, не роняя силу в 55%.
+  pump: { type: 'pump', volumeMultiplier: 0.5, intensityMultiplier: 0.75, rirTarget: 4, repRange: [10, 15], restSeconds: 75, description: 'Разгрузка (объём −50%)', instructions: '50% объёма, 75% веса, RIR 4, отдых 75с (Bell 2023).' },
   neural: { type: 'neural', volumeMultiplier: 0.4, intensityMultiplier: 0.7, rirTarget: 3, repRange: [3, 5], restSeconds: 180, description: 'Нейральная разгрузка', instructions: '40% объёма, 70% веса, отдых 3мин.' },
   full_rest: { type: 'full_rest', volumeMultiplier: 0.2, intensityMultiplier: 0.4, rirTarget: 5, repRange: [10, 12], restSeconds: 60, description: 'Полный отдых', instructions: '20% объёма, 40% веса.' },
   mini: { type: 'mini', volumeMultiplier: 0.70, intensityMultiplier: 0.92, rirTarget: 3, repRange: [6, 12], restSeconds: 120, keepOriginalReps: true, description: 'Мини-делоад', instructions: '70% объёма, 92% веса, RIR 3.' },
@@ -223,16 +235,18 @@ const DELOAD_SWAP_MAP: Record<string, string> = {
   'жим гантелей лёжа': 'жим в тренажёре',
   'жим стоя': 'жим гантелей сидя',
   'присед со штангой': 'жим ногами',
-  'становой тяга': 'румынская тяга с гантелями',
+  'становая тяга': 'румынская тяга с гантелями',
   'тяга в наклоне': 'тяга верхнего блока',
   'подтягивания': 'тяга верхнего блока',
   'армейский жим': 'жим гантелей сидя',
 };
 
 function findDeloadSwap(exName: string): string | null {
-  const n = (exName || '').toLowerCase();
+  const n = (exName || '').toLowerCase().trim();
+  if (!n) return null;
   for (const [heavy, light] of Object.entries(DELOAD_SWAP_MAP)) {
-    if (n.includes(heavy.toLowerCase()) || heavy.toLowerCase().includes(n)) return light;
+    const h = heavy.toLowerCase();
+    if (n.includes(h) || (n.length >= 6 && h.includes(n))) return light;
   }
   return null;
 }
@@ -249,6 +263,8 @@ export function applyDeloadToWeek(week: BBWeek, protocol: DeloadProtocol, opts?:
   const w2 = JSON.parse(JSON.stringify(week)) as BBWeek;
   for (const s of w2.sessions) {
     for (const e of s.exercises) {
+      if ((e as any).warmupActivator) continue;
+      const minDeloadSets = 1;
       const swapName = swapExercises ? findDeloadSwap(e.exerciseName || e.name || '') : null;
       if (swapName) {
         const swapEx = (EXERCISE_CATALOG as any).find((ex: any) =>
@@ -260,8 +276,10 @@ export function applyDeloadToWeek(week: BBWeek, protocol: DeloadProtocol, opts?:
           e.exerciseName = swapEx.name;
           e.muscle = swapEx.targetMuscle || e.muscle;
           if (!protocol.keepOriginalReps) e.repsRange = [protocol.repRange[0], protocol.repRange[1]];
-          e.sets = Math.max(1, Math.round(e.sets * protocol.volumeMultiplier));
+          e.sets = Math.max(minDeloadSets, Math.round(e.sets * protocol.volumeMultiplier));
           e.rir = protocol.rirTarget;
+          e.restSeconds = protocol.restSeconds;
+          (e as any).tempoSpec = '2-0-1-0';
           const originalSets = e.workSets.slice();
           e.workSets = originalSets.slice(0, e.sets);
           while (e.workSets.length < e.sets) {
@@ -272,6 +290,7 @@ export function applyDeloadToWeek(week: BBWeek, protocol: DeloadProtocol, opts?:
             ws.rir = protocol.rirTarget;
             ws.weight = Math.round(ws.weight * protocol.intensityMultiplier * 10) / 10;
             ws.restSeconds = protocol.restSeconds;
+            (ws as any).tempo = '2-0-1-0';
             delete (ws as any).technique;
             delete (ws as any).miniSets;
           }
@@ -281,8 +300,10 @@ export function applyDeloadToWeek(week: BBWeek, protocol: DeloadProtocol, opts?:
           continue;
         }
       }
-      e.sets = Math.max(1, Math.round(e.sets * protocol.volumeMultiplier));
+      e.sets = Math.max(minDeloadSets, Math.round(e.sets * protocol.volumeMultiplier));
       e.rir = protocol.rirTarget;
+      e.restSeconds = protocol.restSeconds;
+      (e as any).tempoSpec = '2-0-1-0';
       if (!protocol.keepOriginalReps) e.repsRange = [protocol.repRange[0], protocol.repRange[1]];
       const originalSets = e.workSets.slice();
       e.workSets = originalSets.slice(0, e.sets);
@@ -294,6 +315,7 @@ export function applyDeloadToWeek(week: BBWeek, protocol: DeloadProtocol, opts?:
         ws.rir = protocol.rirTarget;
         ws.weight = Math.round(ws.weight * protocol.intensityMultiplier * 10) / 10;
         ws.restSeconds = protocol.restSeconds;
+        (ws as any).tempo = '2-0-1-0';
         delete (ws as any).technique;
         delete (ws as any).miniSets;
       }
@@ -457,14 +479,15 @@ function applyIntensityTechniqueToExercise(
       break;
     }
     case 'drop_set': {
-      // 1×10 → -20% → 1×6 → -20% → 1×4
+      // 1×10 → (0-5с сброс) −20% → 1×6 → −20% → 1×4 (Sødal 2023)
+      const dsRir = Math.min(1, lastSet.rir);
       lastSet.technique = 'drop_set';
       (lastSet as any).miniSets = [
-        { reps: 6, rir: lastSet.rir, weight: Math.round(baseWeight * 0.8 * 10) / 10, tempo: '2-0-1-0', restSeconds: 30 },
-        { reps: 4, rir: lastSet.rir, weight: Math.round(baseWeight * 0.64 * 10) / 10, tempo: '2-0-1-0', restSeconds: 30 },
+        { reps: 6, rir: dsRir, weight: Math.round(baseWeight * 0.8 * 10) / 10, tempo: '2-0-1-0', restSeconds: 5 },
+        { reps: 4, rir: dsRir, weight: Math.round(baseWeight * 0.64 * 10) / 10, tempo: '2-0-1-0', restSeconds: 5 },
       ];
       if (!e.comment || !e.comment.includes('Drop-set')) {
-        e.comment = (e.comment || '') + (e.comment ? ' · ' : '') + '🎯 Drop-set (-20%×2)';
+        e.comment = (e.comment || '') + (e.comment ? ' · ' : '') + '🎯 Drop-set (−20%×2 без паузы, экономия времени)';
       }
       break;
     }
@@ -532,14 +555,14 @@ function applyIntensityTechniqueToExercise(
       break;
     }
     case 'lengthened_partials': {
-      // Частичные в растянутой позиции (Wolf 2023/2025) — мини-сет 8 частичных после
-      // последнего сета; хранится в miniSets, не обрезается syncBBPlanSetShape.
+      // Частичные в растянутой позиции (Wolf 2023/2025, Pedrosa) — сразу после
+      // отказа без паузы тем же весом в нижней половине амплитуды.
       lastSet.technique = 'lengthened_partials';
       (lastSet as any).miniSets = [
-        { reps: 8, rir: lastSet.rir, weight: Math.round(baseWeight * 0.85 * 10) / 10, tempo: '2-1-1-0', restSeconds: 15, technique: 'lengthened_partials' },
+        { reps: 6, rir: 0, weight: baseWeight, tempo: '2-1-1-0', restSeconds: 0, technique: 'lengthened_partials' },
       ];
       if (!e.comment || !e.comment.includes('Lengthened')) {
-        e.comment = (e.comment || '') + (e.comment ? ' · ' : '') + '🧩 Lengthened partials: мини-сет 8 частичных в растянутой позиции';
+        e.comment = (e.comment || '') + (e.comment ? ' · ' : '') + '🧩 Lengthened partials: сразу после отказа тем же весом в растянутой позиции';
       }
       break;
     }
@@ -1021,19 +1044,29 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
       const prevWorkWeek = w.week > 1
         ? weeks.slice(0, weeks.indexOf(w)).reverse().find(pw => {
             const pph = phaseMap.get(pw.week) || 'accumulation';
-            return pph !== 'deload' && !(pw as any).deload;
+            return pph === ph && pph !== 'deload' && !(pw as any).deload;
           })
         : undefined;
+      const phaseStartWeek = weeks.find(pw => (phaseMap.get(pw.week) || 'accumulation') === ph && !(pw as any).deload);
+      const findInSession = (targetWk: BBWeek | undefined, sess: BBSession, ex: BBExercise) => {
+        if (!targetWk) return undefined;
+        const siCur = w.sessions.indexOf(sess);
+        const sameSess = (siCur >= 0 && targetWk.sessions[siCur])
+          || targetWk.sessions.find(ps => ps.sessionTag === sess.sessionTag && ps.character === sess.character)
+          || targetWk.sessions.find(ps => ps.character === sess.character);
+        return sameSess?.exercises.find(pe => pe.name === ex.name && pe.muscle === ex.muscle && pe.character === ex.character)
+          || targetWk.sessions.flatMap(ps => ps.exercises).find(pe => pe.name === ex.name && pe.muscle === ex.muscle && pe.character === ex.character);
+      };
       for (const s of w.sessions) {
         for (const e of s.exercises) {
           if ((e as any).warmupActivator) continue;
-          const prevEx = prevWorkWeek?.sessions.flatMap(ps => ps.exercises).find(pe => pe.name === e.name && pe.muscle === e.muscle);
+          const prevEx = findInSession(prevWorkWeek, s, e);
           if (loadStrategy === 'top_set_backoff' && e.workSets.length >= 2 && e.workSets[0].weight > 0) {
             const refW = prevEx?.workSets?.[0]?.weight || e.workSets[0].weight;
             const refR = prevEx?.workSets?.[0]?.reps || e.workSets[0].reps;
             const maxW = workMax[e.muscle] || defaultWorkMax(e.muscle);
-            const prescr = w.week > 1
-              ? prescribeLoad('top_set_backoff', refW, refR, e.rir, maxW, w.week, totalWeeks, ph, (e as any).exerciseType, e.role)
+            const prescr = prevEx
+              ? prescribeLoad('top_set_backoff', refW, refR, e.rir, maxW, w.week, totalWeeks, ph, (e as any).exerciseType, e.role, undefined, undefined, { phaseWeek: weeksInPhase, phaseWeeksTotal })
               : { nextWeight: refW, nextReps: refR, nextRIR: e.rir, label: '' };
             const topW = Math.round(prescr.nextWeight * 10) / 10;
             const backoffW = Math.max(2.5, roundToPlate(topW * 0.88, plateStepFor((e as any).exerciseType, e.role)));
@@ -1045,13 +1078,11 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
             }
             continue;
           }
-          if (w.week === 1) continue;
-          const baseWeek1 = weeks[0]?.sessions.flatMap(ps => ps.exercises).find(pe => pe.name === e.name && pe.muscle === e.muscle);
+          if (w.week === 1 || !prevEx) continue;
+          const basePhaseEx = findInSession(phaseStartWeek, s, e) || prevEx;
           for (let si = 0; si < e.workSets.length; si++) {
             const ws = e.workSets[si];
-            // Wave всегда строится от базового веса W1 (иначе множители накладываются друг на друга и экспоненциально занижают веса).
-            const waveBaseWs = baseWeek1?.workSets?.[si] || baseWeek1?.workSets?.[baseWeek1.workSets.length - 1] || ws;
-            // При росте сетов на неделях 2..N новый хвост наследует последний сет (рабочий/back-off), а не топ-сет [0].
+            const waveBaseWs = basePhaseEx?.workSets?.[si] || basePhaseEx?.workSets?.[basePhaseEx.workSets.length - 1] || ws;
             const prevWs = prevEx?.workSets?.[si] || prevEx?.workSets?.[prevEx.workSets.length - 1] || ws;
             const refWs = loadStrategy === 'wave' ? waveBaseWs : prevWs;
             if (refWs.weight <= 0) continue;
@@ -1060,6 +1091,9 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
               loadStrategy, refWs.weight, refWs.reps, e.rir, maxW, w.week, totalWeeks, ph,
               (e as any).exerciseType,
               e.role,
+              undefined,
+              undefined,
+              { phaseWeek: weeksInPhase, phaseWeeksTotal },
             );
             ws.weight = Math.round(prescr.nextWeight * 10) / 10;
             if (loadStrategy === 'double_progression' || loadStrategy === 'dynamic_double' || loadStrategy === 'rep_goal' || loadStrategy === 'step_loading') {
@@ -1078,8 +1112,11 @@ export function applyPostPhaseProcessing(input: PostPhaseInput): BBPlan {
 
     // Every source, including faithful programs, receives an explicit phase
     // marker even when no load strategy or intensity technique is selected.
-    for (const session of w.sessions) {
-      for (const exercise of session.exercises) rebuildComment(exercise, cfg.label);
+    const alreadyDeloadTagged = (needsDeload || explicitDeloadType) && ph === 'deload' && deloadProtocol && deloadProtocol.type !== 'pump';
+    if (!alreadyDeloadTagged) {
+      for (const session of w.sessions) {
+        for (const exercise of session.exercises) rebuildComment(exercise, cfg.label);
+      }
     }
 
     // P6: intensity-techniques — применяется с учётом методики и группы.
@@ -1349,36 +1386,20 @@ export function applyTaperToFinalWeeks(plan: BBPlan, _totalWeeks: number, opts?:
   const isStrengthGoal = opts?.goal === 'strength_mass' || opts?.goal === 'strength' || (plan as any).goal === 'strength_mass';
   const TAPER_VOLUME = [1.0, 0.75, 0.50];
   const TAPER_RIR_SHIFT = [0, 1, 2];
-  const TAPER_TEMPO = isStrengthGoal ? ['2-0-1-0', '2-1-1-0', '2-0-1-0'] : ['3-1-1-0', '4-1-2-0', '4-2-2-0'];
+  // Bosquet 2005 + Helms 2022: на финальном тапере убираем тяжёлые эксцентрики (без 4-2-2-0), сохраняем чёткий контролируемый темп 2-0-1-0.
+  const TAPER_TEMPO = isStrengthGoal ? ['2-0-1-0', '2-1-1-0', '2-0-1-0'] : ['3-1-1-0', '2-1-1-0', '2-0-1-0'];
 
   const newWeeks = weeks.map((w, idx) => {
     if (idx < taperStart || idx >= taperEnd) return w; // не taper-неделя
-    // Волна 0, п. 0.5 (идемпотентность): неделя уже прошла авто-taper —
-    // повторная финализация (revalidate после правок в «Коррекции») НЕ
-    // накладывает кривую второй раз (было ×0.75×0.75 и ×0.50×0.50,
-    // суммарно −8.13% объёма за 3 прогона).
     if ((w as any).taperApplied === true) return w;
-    // P0-fix: пропускать недели, уже являющиеся deload (объём < 60% предыдущей).
-    // Иначе taper×deload = двойное снижение (0.50×0.45 = 22.5% объёма = перетрен).
     const curSets = w.sessions.flatMap(s => s.exercises).reduce((sum, e) => sum + e.sets, 0);
     const prevSets = idx > 0 ? weeks[idx - 1].sessions.flatMap(s => s.exercises).reduce((sum, e) => sum + e.sets, 0) : curSets;
     if (w.deload === true || w.phase === 'deload' || curSets < prevSets * 0.6) return w; // уже deload-неделя — не taper
     const taperWeek = idx - taperStart + profileShift; // профиль с конца окна
     const volumeMult = TAPER_VOLUME[taperWeek] ?? 0.50;
     const rirShift = TAPER_RIR_SHIFT[taperWeek] ?? 2;
-    const taperTempo = TAPER_TEMPO[Math.min(taperWeek, TAPER_TEMPO.length - 1)] ?? '4-2-2-0';
+    const taperTempo = TAPER_TEMPO[Math.min(taperWeek, TAPER_TEMPO.length - 1)] ?? '2-0-1-0';
     const intensityMult = 1.0; // вес сохраняется (Bosquet 2005)
-    // Аудит 2026-10: первая неделя 3-недельного окна получала множитель 1.0 /
-    // RIR +0 — фактически не являлась taper'ом, но помечалась `taper: true`.
-    // Следствия: (1) объем-добавляющие проходы финализатора её пропускали, хотя
-    // объём не сокращался; (2) в комментарий упражнения писалась ложь
-    // «📉 Taper: объём ×1.0, RIR +0».
-    // Решение: неделя остаётся помеченной (окно из 3 недель сохранено —
-    // «вход в пик» с тем же объёмом), но на ней ставится ФАКТИЧЕСКИЙ
-    // множитель `taperVolumeMult`. Гейты финализатора (isTaperPrepOrPeakWeek)
-    // пропускают только недели с реальной редукцией (<1): неделя входа
-    // остаётся рабочей и добирается fill'/PPL-гарантией как обычно.
-    // Комментарий тайпера пишется только при фактическом изменении.
     const isRealTaper = volumeMult < 1 || rirShift > 0;
     const taperNote = isRealTaper
       ? ` | 📉 Taper: объём ×${volumeMult}, RIR +${rirShift}, темп ${taperTempo} (Bosquet 2005, Helms 2022).`
@@ -1387,22 +1408,23 @@ export function applyTaperToFinalWeeks(plan: BBPlan, _totalWeeks: number, opts?:
       ...s,
       exercises: s.exercises.map(e => {
         if ((e as any).warmupActivator) return e;
-        // Минимум 2 сета — 1 сет = разминка, не рабочий объём (fix A7).
-        const sets = Math.max(2, Math.round(e.sets * volumeMult));
+        // Минимум 2 сета для многоподходных, но сохраняем намеренные 1-сетовые (DC/HIT/widowmaker).
+        const minSets = (e.sets || 0) <= 1 ? 1 : 2;
+        const sets = Math.max(minSets, Math.round(e.sets * volumeMult));
         const source = e.workSets || [];
         const template = source[source.length - 1] || { reps: e.repsRange[0], rir: e.rir, weight: 0 };
         const workSets = Array.from({ length: sets }, (_, setIndex) => ({
           ...(source[setIndex] || template),
           weight: Math.round((source[setIndex]?.weight ?? template.weight) * intensityMult * 10) / 10,
           rir: Math.min(5, (source[setIndex]?.rir ?? template.rir) + rirShift),
-          tempo: taperTempo,
+          ...(isRealTaper ? { tempo: taperTempo } : {}),
         }));
         return {
           ...e,
           sets,
           workSets,
           rir: Math.min(5, e.rir + rirShift),
-          tempoSpec: taperTempo,
+          ...(isRealTaper ? { tempoSpec: taperTempo } : {}),
           comment: (e.comment || '') + taperNote,
         };
       }),

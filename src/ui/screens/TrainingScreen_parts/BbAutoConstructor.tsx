@@ -1020,7 +1020,7 @@ export const BbAutoConstructor: React.FC = () => {
   // specializationMode больше не выбирается в UI: специализация включается
   // автоматически при выборе 1-2 отстающих мышц (specTargets).
   const specializationMode = specTargets.length > 0;
-  const [editMode, setEditMode] = useState<{ dayIdx: number; exIdx: number } | null>(null);
+  const [editMode, setEditMode] = useState<{ week?: number; dayIdx: number; exIdx: number } | null>(null);
   const [exerciseEdits, setExerciseEdits] = useState<Record<string, BBInlineEdit>>({});
   // Фаза 4.26: undo/redo + bulk-редактирование упражнений.
   const editsRef = useRef(exerciseEdits);
@@ -1659,6 +1659,7 @@ export const BbAutoConstructor: React.FC = () => {
         force: true,
       });
       setBuiltPlan(updated);
+      persistPlanAndRuntime(updated);
       setExerciseEdits({});
       setEditsHistory([]);
       setRedosHistory([]);
@@ -1748,6 +1749,7 @@ export const BbAutoConstructor: React.FC = () => {
         force: true,
       });
       setBuiltPlan(updated);
+      persistPlanAndRuntime(updated);
       setExerciseEdits({});
       setEditsHistory([]);
       setRedosHistory([]);
@@ -1917,7 +1919,7 @@ export const BbAutoConstructor: React.FC = () => {
   const [lastTest, setLastTest] = useState<ReturnType<typeof latestTestPeakWeek>>(null);
   // Сохранение преференсов Prep-цикла (авто-восстановление) после инициализации всех prep-полей.
   useEffect(() => {
-    if (!prepMode) return;
+    if (!prepMode || !stateHydratedRef.current) return;
     try {
       localStorage.setItem(
         'he_prep_cycle_v1',
@@ -1939,7 +1941,7 @@ export const BbAutoConstructor: React.FC = () => {
           prepGlycogenLevel,
           prepContraExtra,
           prepConfirmedManip,
-          lastTestPlanId: lastTest?.id ?? null,
+          lastTestPlanId: lastTest?.planId ?? null,
         }),
       );
     } catch {
@@ -2147,6 +2149,7 @@ export const BbAutoConstructor: React.FC = () => {
    * «шаг/неделя» не восстанавливалась бы никогда).
    */
   const persistReadyRef = useRef(false);
+  const stateHydratedRef = useRef(false);
   useEffect(() => {
     const persist = () => {
       try {
@@ -2228,8 +2231,10 @@ export const BbAutoConstructor: React.FC = () => {
       }
     };
     // Первый проход — ДО восстановления из хранилища: не затираем сохранённое.
-    if (persistReadyRef.current) persist();
-    else persistReadyRef.current = true;
+    if (stateHydratedRef.current) {
+      if (persistReadyRef.current) persist();
+      else persistReadyRef.current = true;
+    }
     const onHidden = () => {
       if (document.visibilityState === 'hidden') persist();
     };
@@ -3514,6 +3519,10 @@ export const BbAutoConstructor: React.FC = () => {
         if (hasPlan) setBbWeekSel(clampBbWeek(persistedWeek, planWeeks));
       }
     } catch {}
+    finally {
+      stateHydratedRef.current = true;
+      persistReadyRef.current = true;
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
@@ -3652,15 +3661,22 @@ export const BbAutoConstructor: React.FC = () => {
   };
   applyAnnualBlockCtxRef.current = applyAnnualBlockCtx;
 
+  const preserveManualCutRef = useRef(false);
   const revalidateEditedPlan = (plan: BBPlan): BBPlan => {
+    const preserveManualCut = preserveManualCutRef.current;
+    preserveManualCutRef.current = false;
     const libCycleMeta =
       planMode === 'programs' && bbSource === 'cycle' && selectedCycleId
         ? getCycleById(selectedCycleId)?.meta
         : undefined;
     const effectiveMethodology = resolveEffectiveMethodology(bbMethodology, libCycleMeta as any);
     const edited = structuredClone(plan) as BBPlan;
+    const isFaithful =
+      (planMode === 'programs' && bbAdaptMode === 'faithful') ||
+      (edited as any).preserveSource === true;
     const out = finalizeBBPlan(edited, {
       reorder: false,
+      preserveSource: isFaithful,
       phaseSafety: true,
       methodology: effectiveMethodology as any,
       level: bbLevel,
@@ -3675,7 +3691,7 @@ export const BbAutoConstructor: React.FC = () => {
       priorityMuscles: edited.priorityMuscles,
       trainingYears: bbTrainingYears,
       mrvMultiplier: edited.mrvMultiplier,
-      ensureMinimumVolume: true,
+      ensureMinimumVolume: !isFaithful && !preserveManualCut,
       controlledRotation: false,
       // Та же цель taper, что при сборке: гипертрофийные цели не режут финал.
       // План несёт goal на top-level (см. setBuiltPlan), иначе — состояние UI.
@@ -3685,16 +3701,15 @@ export const BbAutoConstructor: React.FC = () => {
       gradedMuscles: edited.gradedMuscles,
       mobilityRestrictions: edited.mobilityRestrictions,
     });
-    // Паритет с buildBBPlan: тяговая сессия добивает спину до 30/сессию
-    // (60/нед). Без этого revalidate ТЕРЯЛ объём спины относительно сборки —
-    // замер ppl_6 enhanced: back W1 54→44, peak 56→46 (план перестал
-    // доходить до своей цели). Проход build-only, поэтому дублируем его здесь.
-    prioritizeBackSessions(out, {
-      level: bbLevel as any,
-      trainingYears: bbTrainingYears,
-      onCourse: bbOnCourse,
-      maxWorkingSets: edited.maxWorkingSets,
-    });
+    if (!isFaithful && !preserveManualCut) {
+      // Паритет с buildBBPlan: тяговая сессия добивает спину до 30/сессию
+      prioritizeBackSessions(out, {
+        level: bbLevel as any,
+        trainingYears: bbTrainingYears,
+        onCourse: bbOnCourse,
+        maxWorkingSets: edited.maxWorkingSets,
+      });
+    }
     // Паритет с buildBBPlan (часть 2): после топ-апа спины переустановить
     // недельный потолок рампы «Вход в мезоцикл» — иначе revalidate раздувал
     // ранние недели к анкерной цели (замер: chest W1 29→34).
@@ -3712,13 +3727,6 @@ export const BbAutoConstructor: React.FC = () => {
         continue;
       enforceRampWeeklyCap(week.sessions, caps);
     }
-    // Паритет с buildBBPlan (часть 3): снимки факта. Финализатор снимает
-    // weeklyVolume/validation/balanceReport/expandedSummary в конце СВОЕГО
-    // прохода, а два прохода выше (топ-ап спины, рампа) идут ПОСЛЕ него — и
-    // правка пользователя меняет сеты уже после всех снимков. Замер: на 12
-    // планах «Итого: N рабочих сетов/нед» и карточки качества расходились в
-    // 9 случаях (1-7 сетов), т.е. UI показывал цифры прежней версии плана.
-    // Пересчитываем последними — тем же движком, что и сборка.
     refreshBBPlanSnapshots(out, {
       validationOptions: {
         level: bbLevel,
@@ -3727,12 +3735,17 @@ export const BbAutoConstructor: React.FC = () => {
         excludedExercises: out.safetyConstraints?.excludedExercises,
         excludedMuscles: out.safetyConstraints?.excludedMuscles,
         avoidAxialLoad: out.safetyConstraints?.avoidAxialLoad,
-        checkOrder: true,
+        checkOrder: !isFaithful,
         methodology: effectiveMethodology as any,
         specializationTargets: out.priorityMuscles,
+        peds: effectivePeds,
+        courseIntensity: effectiveCourseIntensity,
+        volumeRegime: bbVolumeRegime,
+        trainingVolumeMode,
         onCourse: bbOnCourse,
         maxWorkingSets: out.maxWorkingSets,
         maxExercises: out.maxExercises,
+        patternId: out.pattern?.id,
       },
       specTargets: out.priorityMuscles,
       canonicalMuscle,
@@ -3771,6 +3784,7 @@ export const BbAutoConstructor: React.FC = () => {
           e.sets = next;
         }
     }
+    preserveManualCutRef.current = mult < 1;
     setBuiltPlan(revalidateEditedPlan({ ...effectivePlan, weeks: w2 }));
     setExerciseEdits({});
     setEditsHistory([]);
@@ -3796,6 +3810,7 @@ export const BbAutoConstructor: React.FC = () => {
           }
         }
     }
+    preserveManualCutRef.current = mult < 1;
     setBuiltPlan(revalidateEditedPlan({ ...effectivePlan, weeks: w2 }));
     setExerciseEdits({});
     setEditsHistory([]);
@@ -4283,7 +4298,9 @@ export const BbAutoConstructor: React.FC = () => {
       if (bbAnnualMacrocycle) {
         // BB-1 FIX: use applyMacrocycleToBBPlan for proper volume/RIR adjustments
         // (compound×accessory multipliers, RIR ranges, accessory removal in contest_prep)
+        const preMacroSnap = (plan as any)._preMacroPlan || structuredClone(plan);
         plan = applyMacrocycleToBBPlan(plan, bbAnnualMacrocycle);
+        (plan as any)._preMacroPlan = preMacroSnap;
       }
 
       // P1-2: DUP теперь применяется внутри buildBBPlan и programToBBPlan до финальных снимков
@@ -5053,8 +5070,8 @@ export const BbAutoConstructor: React.FC = () => {
     }
   };
 
-  const persistPlanAndRuntime = (nextPlan: BBPlan) => {
-    persistSavedPlanSafe(nextPlan);
+  const persistPlanAndRuntime = (nextPlan: BBPlan): boolean => {
+    const savedOk = persistSavedPlanSafe(nextPlan);
     try {
       const val = nextPlan.validation || validateBBPlan(nextPlan, nextPlan.safetyConstraints);
       const saf = computePlanSafety(nextPlan);
@@ -5075,6 +5092,7 @@ export const BbAutoConstructor: React.FC = () => {
     } catch {
       /* ignore */
     }
+    return savedOk;
   };
 
   const handleWeightsPlanChange: React.Dispatch<React.SetStateAction<BBPlan | null>> = (action) => {
@@ -5269,26 +5287,7 @@ export const BbAutoConstructor: React.FC = () => {
         return;
       }
       commitEffectivePlan(planToSave);
-      const savedOk = persistSavedPlanSafe(planToSave);
-      try {
-        const val = planToSave.validation || validateBBPlan(planToSave, planToSave.safetyConstraints);
-        if (val.valid && !bbPlanSaveBlockReason({ ...planToSave, validation: val }, saveSafety)) {
-          const playerDays = serializePlanToPlayerDays(planToSave);
-          localStorage.setItem(
-            'he_pl_runtime',
-            JSON.stringify({
-              days: playerDays,
-              focus: planToSave.pattern?.name || 'ББ-сплит',
-              week: 1,
-              track: 'bb',
-              startDate: planAnchorIso(),
-            }),
-          );
-          notifyPlRuntimeSaved();
-        }
-      } catch {
-        /* runtime sync best-effort */
-      }
+      const savedOk = persistPlanAndRuntime(planToSave);
       try {
         localStorage.removeItem('he_bb_plan_saved_prev');
         localStorage.removeItem('he_bb_plan_history');
@@ -5423,7 +5422,7 @@ export const BbAutoConstructor: React.FC = () => {
           dupMode: dupMode !== 'none' ? dupMode : undefined,
           dupMuscles: dupMuscles.length > 0 ? dupMuscles : undefined,
           allowStrengthLifts: allowStrengthLifts === true ? true : undefined,
-          autoRegOn: autoRegOn !== true ? autoRegOn : undefined,
+          autoRegOn: autoRegOn === true ? true : undefined,
           labMultOverride: labMultOverride ?? undefined,
           recoveryOverride: recoveryOverride ?? undefined,
           equipment: bbEquipment.slice(),
@@ -5689,15 +5688,24 @@ export const BbAutoConstructor: React.FC = () => {
     setBfrMode(Boolean(vp.bfrMode));
     setBlastCruiseEnabled(Boolean(vp.blastCruiseEnabled));
     setDcMode(Boolean(vp.dcMode));
-    if (Number.isFinite(vp.blastWeeks)) setBlastWeeks(Number(vp.blastWeeks));
-    if (Number.isFinite(vp.cruiseWeeks)) setCruiseWeeks(Number(vp.cruiseWeeks));
-    if (vp.platePreset) setPlatePreset(vp.platePreset);
-    if (Number.isFinite(vp.targetBodyFat)) setTargetBodyFat(Number(vp.targetBodyFat));
+    setBlastWeeks(Number.isFinite(vp.blastWeeks) ? Number(vp.blastWeeks) : 8);
+    setCruiseWeeks(Number.isFinite(vp.cruiseWeeks) ? Number(vp.cruiseWeeks) : 4);
+    setPlatePreset(vp.platePreset || 'standard');
+    setTargetBodyFat(Number.isFinite(vp.targetBodyFat) ? Number(vp.targetBodyFat) : undefined);
     if (Number.isFinite(vp.cycleDay)) setCycleDay(Number(vp.cycleDay));
+    setTempoProfile((vp.tempoProfile as any) || 'auto');
+    setMesoTemplate((['classic', 'resensitization', 'metabolite'].includes(vp.mesoTemplate) ? vp.mesoTemplate : 'classic') as any);
+    setMaxSessionMinutes(Number.isFinite(vp.maxSessionMinutes) ? Number(vp.maxSessionMinutes) : 0);
+    setRehabWeekStart(Number.isFinite(vp.rehabWeekStart) ? Number(vp.rehabWeekStart) : 1);
+    setRehabMuscles(Array.isArray(vp.rehabMuscles) ? vp.rehabMuscles.map((m: any) => String(m)) : []);
+    setManualPedPhase((vp.manualPedPhase as any) || 'auto');
+    setCustomPattern(vp.customPattern || null);
+    setBbAdaptMode(vp.bbAdaptMode === 'adapt' ? 'adapt' : 'faithful');
+    setAutoSyncCourse(vp.autoSyncCourse !== false);
     setDupMode((['full_dup', 'strength_hypertrophy', 'heavy_light'].includes(vp.dupMode) ? vp.dupMode : 'none') as DUPMode);
     setDupMuscles(Array.isArray(vp.dupMuscles) ? vp.dupMuscles.map((m: any) => String(m)) : []);
     setAllowStrengthLifts(Boolean(vp.allowStrengthLifts));
-    setAutoRegOn(vp.autoRegOn === false ? false : true);
+    setAutoRegOn(vp.autoRegOn === true);
     setLabMultOverride(Number.isFinite(vp.labMultOverride) ? Number(vp.labMultOverride) : null);
     setRecoveryOverride(Number.isFinite(vp.recoveryOverride) ? Number(vp.recoveryOverride) : null);
     // Аудит 2026-10: params варианта несёт не все входы билдера — при загрузке
@@ -6487,8 +6495,9 @@ export const BbAutoConstructor: React.FC = () => {
 
   /** APK-совместимый экспорт и импорт полного бэкапа плана в JSON-файл. */
   const handleExportPlanJson = () => {
-    if (!effectivePlan) return;
-    const plan = effectivePlan;
+    const rawPlan = builtPlan || effectivePlan;
+    if (!rawPlan) return;
+    const plan = rawPlan;
     const payload = JSON.stringify(
       {
         format: 'bb-auto-plan-v1',
@@ -6614,8 +6623,6 @@ export const BbAutoConstructor: React.FC = () => {
           flash(`Цикл не автосохранён: ${blockReason}`);
         } else {
           persistSavedPlanSafe(effectivePlan);
-          localStorage.removeItem('he_bb_plan_saved_prev');
-          localStorage.removeItem('he_bb_plan_history');
           flash('Построенный цикл сохранён — годовой план можно строить и возвращаться');
         }
       } catch {
@@ -7101,7 +7108,7 @@ export const BbAutoConstructor: React.FC = () => {
       manualPedPhase={manualPedPhase}
       setManualPedPhase={setManualPedPhase}
       onBuild={buildBb}
-      onNext={() => setStep('split')}
+      onNext={() => setStep(planMode === 'programs' ? (builtPlan ? 'plan' : 'params') : 'split')}
       onBackToParams={() => setStep('params')}
       flash={flash}
     />
@@ -7181,7 +7188,7 @@ export const BbAutoConstructor: React.FC = () => {
           const splitId = String((effectivePlan as any).pattern?.id || '');
           const isSplitPlan =
             SPLIT_PATTERNS.some((p) => p.id === splitId) || loadCustomSplitPatterns().some((p) => p.id === splitId);
-          const wkNow = Number(currentWeek?.week) || 0;
+          const wkNow = Number(currentWeek?.week) || (bbWeekSel >= 2 ? bbWeekSel : 0);
           const disabled = wkNow < 2;
           const hint =
             wkNow < 2
@@ -7351,6 +7358,7 @@ export const BbAutoConstructor: React.FC = () => {
           bbWeeks={bbWeeks}
           weakPoints={weakPoints}
           specTargets={specTargets}
+          specBlocks={specBlocks}
           injuries={injuries}
           mobilityRestrictions={mobilityRestrictions}
           bbEquipment={bbEquipment}

@@ -135,6 +135,7 @@ export function sessionLimitsFor(options: BBPlanValidationOptions): { maxExercis
     peds: options.peds,
     courseIntensity: options.courseIntensity,
     trainingVolumeMode: options.trainingVolumeMode,
+    volumeGoal: (options as any).volumeGoal,
     // patternId/splitId едем и во вход (канон читает оба варианта) и в split.
     patternId: splitId,
     splitId,
@@ -290,7 +291,11 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
   if (!plan || !Array.isArray((plan as any).weeks)) {
     return { valid: false, issues: [{ level: 'error', code: 'empty_plan', message: 'План не содержит массива недель.' }] };
   }
-  const resolvedOptions = { ...options, patternId: (options as any).patternId || (options as any).splitId || (plan as any).pattern?.id } as BBPlanValidationOptions;
+  const resolvedOptions = {
+    ...options,
+    patternId: (options as any).patternId || (options as any).splitId || (plan as any).pattern?.id,
+    volumeGoal: (options as any).volumeGoal ?? (plan as any)?.volumeGoal ?? (plan as any)?.inputSnapshot?.volumeGoal,
+  } as BBPlanValidationOptions;
   const issues: BBPlanValidationIssue[] = [];
   if (!plan.weeks.length) issues.push({ level: 'error', code: 'empty_plan', message: 'План не содержит недель.' });
   // P1-1 (аудит 2026-11): повреждённые/импортированные недели и сессии не должны
@@ -329,7 +334,8 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
     const exercises = session.exercises.filter(Boolean);
     const allowedMuscles = TAG_MUSCLES[session.sessionTag || ''];
     if (allowedMuscles?.length) for (const exercise of exercises) {
-      const canonical = trueMuscleOf({ name: exercise.name, muscle: exercise.muscle } as any) || exercise.muscle;
+      const catEntry = resolveExerciseCatalogEntry(exercise.name, exercise.exerciseName);
+      const canonical = (catEntry ? trueMuscleOf(catEntry) : trueMuscleOf({ name: exercise.name, muscle: exercise.muscle } as any)) || exercise.muscle;
       const allowed = allowedMuscles.includes(canonical) || (canonical === 'shoulders' && allowedMuscles.some(muscle => /^delt_/.test(muscle)))
         // Ф1.1 (CYCLE-SYSTEM-FULL-AUDIT): малые мышцы-финишёры (пресс/икры/
         // предплечья/трапы) легитимны в ЛЮБОЙ день (добивка конца сессии) —
@@ -535,11 +541,11 @@ export function validateBBPlan(plan: BBPlan, options: BBPlanValidationOptions = 
     issues.push({ level: 'warning', code: 'goal_focus_mismatch', message: `Сушка + силовой фокус (низкие повторы) на ${plan.weeks.length} нед — риск потери мышц, предпочтителен hypertrophy фокус при дефиците.`, exercise: 'trainingFocus' });
   }
   if (plan.volumeTargets) {
+    const computedWeeklyVolumeRows = (!plan.weeklyVolume || Object.keys(plan.weeklyVolume).length === 0)
+      ? plan.weeks.map(w => aggregateBBVolume(w.sessions || []))
+      : Object.values(plan.weeklyVolume);
     for (const [muscle, target] of Object.entries(plan.volumeTargets)) {
-      // P2-5 (аудит 2026-11): `Math.max(...[])` = -Infinity, и это попадало в
-      // пользовательский текст («эффективных сетов -Infinity ниже минимума MEV 8
-      // (-Infinity%)»), когда `weeklyVolume` есть, но пуст.
-      const weeklyVolumeRows = plan.weeklyVolume ? Object.values(plan.weeklyVolume) : [];
+      const weeklyVolumeRows = computedWeeklyVolumeRows;
       const peakVolume = weeklyVolumeRows.length
         ? Math.max(...weeklyVolumeRows.map((week: any) => {
             if (muscle === 'shoulders') {

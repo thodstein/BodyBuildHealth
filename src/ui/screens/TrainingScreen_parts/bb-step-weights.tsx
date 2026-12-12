@@ -72,7 +72,7 @@ const DecimalWeightInput: React.FC<{
         const norm = next.trim().replace(',', '.');
         if (!norm) {
           onCommit(null);
-        } else if (/^\d+(?:\.\d+)?$/.test(norm)) {
+        } else if (/^(?:\d+|\d*\.\d+)$/.test(norm)) {
           const parsed = Number(norm);
           if (Number.isFinite(parsed) && parsed >= 0) onCommit(parsed);
         }

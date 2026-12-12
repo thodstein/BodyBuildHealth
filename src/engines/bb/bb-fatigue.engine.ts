@@ -46,7 +46,7 @@ export function estimateBBExerciseCost(exercise: BBExercise): BBExerciseCost {
   const systemic = sets * systemicBase * proximity;
   const joint = sets * (isolation ? 0.8 : 1.2) * (/француз|behind neck|за голов|upright|подбород/i.test(name) ? 1.35 : 1);
   const rawRest = exercise.restSeconds;
-  const rest = Number.isFinite(Number(rawRest)) ? Number(rawRest) : (exercise.character === 'тяж' ? 180 : exercise.character === 'памп' ? 60 : 90);
+  const rest = Number.isFinite(Number(rawRest)) ? Number(rawRest) : (exercise.character === 'тяж' ? 180 : exercise.character === 'памп' ? 75 : 90);
   const rawTempo = exercise.workSets?.[0]?.tempo || (exercise as any).tempoSpec;
   const tutPerRep = parseTempoTutPerRep(rawTempo, reps >= 15 ? 3 : 4);
   const tutSeconds = sets * Math.max(15, reps * tutPerRep);
@@ -126,12 +126,11 @@ export interface BBSupersetSuggestion {
   estimatedMinutes: number;
 }
 
-/** Классические антагонистские пары по мышцам. */
+/** Классические антагонистские пары по мышцам (Zhang 2025: антагонисты сохраняют объём нагрузки; синергисты вроде спины+плеч исключены). */
 const ANTAGONIST_PAIRS: Array<[string, string]> = [
   ['chest', 'back'],
   ['biceps', 'triceps'],
   ['quads', 'hamstrings'],
-  ['shoulders', 'back'],
 ];
 
 function isHeavyCompoundForSuperset(ex: BBExercise): boolean {
@@ -147,9 +146,9 @@ export function suggestSupersetPairs(
   maxMinutes: number,
   opts?: { methodology?: string },
 ): BBSupersetSuggestion {
-  const estimate = estimateBBSessionCost(session);
-  const overSeconds = Math.max(0, estimate.timeSeconds - maxMinutes * 60);
-  if (overSeconds <= 0) return { pairs: [], totalSavedSeconds: 0, estimatedMinutes: Math.round(estimate.timeSeconds / 60) };
+  const estimate = estimateSessionTimeWithSupersets(session);
+  const overSeconds = Math.max(0, estimate.supersetSeconds - maxMinutes * 60);
+  if (overSeconds <= 0) return { pairs: [], totalSavedSeconds: 0, estimatedMinutes: Math.max(1, Math.round(estimate.supersetSeconds / 60)) };
 
   const byMuscle = new Map<string, BBExercise[]>();
   for (const ex of session.exercises) {
@@ -167,29 +166,32 @@ export function suggestSupersetPairs(
     const exs1 = byMuscle.get(m1) || [], exs2 = byMuscle.get(m2) || [];
     if (!exs1.length || !exs2.length) continue;
     // Подбираем пару с минимальной разницей в подходах (предпочтительно изоляцию в конце).
-    let bestA = exs1[exs1.length - 1];
-    let bestB = exs2[exs2.length - 1];
+    let bestI = exs1.length - 1;
+    let bestJ = exs2.length - 1;
     let bestDiff = Infinity;
     for (let i = exs1.length - 1; i >= 0; i--) {
       for (let j = exs2.length - 1; j >= 0; j--) {
         const diff = Math.abs((exs1[i].sets || 2) - (exs2[j].sets || 2));
         if (diff < bestDiff) {
           bestDiff = diff;
-          bestA = exs1[i];
-          bestB = exs2[j];
+          bestI = i;
+          bestJ = j;
         }
       }
     }
+    const bestA = exs1.splice(bestI, 1)[0];
+    const bestB = exs2.splice(bestJ, 1)[0];
     const sets = Math.min(bestA.sets || bestA.workSets?.length || 0, bestB.sets || bestB.workSets?.length || 0);
-    const rest = Number.isFinite(Number(bestB.restSeconds)) ? Number(bestB.restSeconds) : 60;
-    const s = Math.max(0, sets * rest);
+    const restA = Number.isFinite(Number(bestA.restSeconds)) ? Number(bestA.restSeconds) : 75;
+    const restB = Number.isFinite(Number(bestB.restSeconds)) ? Number(bestB.restSeconds) : 75;
+    const s = Math.max(0, sets * Math.max(0, Math.min(restB, restA - 20)));
     pairs.push({ a: m1, b: m2, aExercise: bestA.name, bExercise: bestB.name, savedSeconds: s });
     saved += s;
   }
   return {
     pairs,
     totalSavedSeconds: saved,
-    estimatedMinutes: Math.max(1, Math.round((estimate.timeSeconds - saved) / 60)),
+    estimatedMinutes: Math.max(1, Math.round((estimate.supersetSeconds - saved) / 60)),
   };
 }
 
@@ -300,8 +302,8 @@ export function fitBBSessionToBudget(session: BBSession, budget: BBFatigueBudget
     // sessionGuard под лимит — защищаем последний стимул независимо от floor.
     const floorRaised = floorFor(exercise.muscle) > minSets;
     const lastForMuscle = workingExercises().filter(e => e.muscle === exercise.muscle).length <= 1;
-    const smallGuarded = ['calves', 'traps', 'forearms', 'abs', 'glutes'].includes(exercise.muscle);
-    if (lastForMuscle && (floorRaised || smallGuarded)) return -Infinity;
+    const smallGuarded = ['chest', 'back', 'quads', 'hamstrings', 'calves', 'traps', 'forearms', 'abs', 'glutes'].includes(exercise.muscle);
+    if (lastForMuscle && !(exercise as any).optional && (floorRaised || smallGuarded)) return -Infinity;
     const cost = estimateBBExerciseCost(exercise);
     const finisher = exercise.character === 'памп' || exercise.repsRange?.[0] >= 15 ? 20 : 0;
     const accessory = exercise.role === 'accessory' ? 10 : 0;
@@ -315,6 +317,7 @@ export function fitBBSessionToBudget(session: BBSession, budget: BBFatigueBudget
   const reducible = (exercise: BBExercise): number => {
     if ((exercise as any).warmupActivator) return -Infinity;
     if (exercise.role === 'primary') return -Infinity;
+    if (Number((exercise as any).schemeAssignedSets) > 0) return -Infinity;
     if (exerciseSetCount(exercise) <= minSets) return -Infinity;
     // P2: сравниваем общий объём мышцы в сессии с полом мышцы (а не сеты 1 упражнения).
     if (muscleSetsInSession(exercise.muscle) - 1 < floorFor(exercise.muscle)) return -Infinity;
@@ -328,12 +331,18 @@ export function fitBBSessionToBudget(session: BBSession, budget: BBFatigueBudget
     const workingCount = workingExercises().length;
     const workingSets = workingExercises().reduce((sum, ex) => sum + exerciseSetCount(ex), 0);
     if (workingCount <= maxExercises && workingSets <= maxWorkingSets && cost.timeSeconds <= maxTime && cost.axial <= maxAxial) break;
+    const axialOnlyExceeded = budget.maxAxial != null
+      && cost.axial > maxAxial
+      && workingCount <= maxExercises
+      && workingSets <= maxWorkingSets
+      && cost.timeSeconds <= maxTime;
     const present = muscles();
     const setCandidates = session.exercises
       .map((exercise, index) => ({ exercise, index, score: reducible(exercise) }))
       .filter(item => Number.isFinite(item.score))
+      .filter(item => !axialOnlyExceeded || estimateBBExerciseCost(item.exercise).axial > 0)
       .sort((a, b) => b.score - a.score);
-    const setCandidate = workingSets > maxWorkingSets || workingCount <= maxExercises ? setCandidates[0] : undefined;
+    const setCandidate = (workingSets > maxWorkingSets || workingCount <= maxExercises) ? setCandidates[0] : undefined;
     if (setCandidate) {
       syncSets(setCandidate.exercise, exerciseSetCount(setCandidate.exercise) - 1);
       continue;
@@ -342,6 +351,7 @@ export function fitBBSessionToBudget(session: BBSession, budget: BBFatigueBudget
       .map((exercise, index) => ({ exercise, index, score: removable(exercise) }))
       .filter(item => Number.isFinite(item.score))
       .filter(item => item.exercise.role !== 'primary')
+      .filter(item => !axialOnlyExceeded || estimateBBExerciseCost(item.exercise).axial > 0)
       .filter(item => session.exercises.filter(ex => ex.muscle === item.exercise.muscle).length > 1 || present.size > 1)
       .sort((a, b) => b.score - a.score);
     const candidate = candidates[0];

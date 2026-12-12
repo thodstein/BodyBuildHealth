@@ -464,7 +464,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
             <button
               onClick={() => onSelectSplit(bestSplit.pattern.id)}
               style={{
-                padding: '6px 16px',
+                padding: '8px 16px',
+                minHeight: 44,
                 borderRadius: 10,
                 fontSize: 11,
                 fontWeight: 700,
@@ -480,7 +481,8 @@ export const BbSplitStep: React.FC<BbSplitStepProps> = ({
               onClick={onBuild}
               disabled={isBuilding}
               style={{
-                padding: '6px 16px',
+                padding: '8px 16px',
+                minHeight: 44,
                 borderRadius: 10,
                 fontSize: 11,
                 fontWeight: 700,

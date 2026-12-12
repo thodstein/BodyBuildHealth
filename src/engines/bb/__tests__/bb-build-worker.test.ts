@@ -215,4 +215,20 @@ describe('BB build worker — клиент и fallback', () => {
     const plan = await buildBBPlanAsync(INPUT);
     expect(plan).toEqual(buildBBPlan(INPUT));
   });
+
+  it('rejectOnTimeout=true отклоняет промис по таймауту вместо зависания или двойного счёта', async () => {
+    class SilentWorker {
+      onmessage: ((e: any) => void) | null = null;
+      onerror: ((e: any) => void) | null = null;
+      onmessageerror: ((e: any) => void) | null = null;
+      constructor(_url: URL, _opts?: any) {}
+      postMessage(_msg: any) { /* намеренно не отвечает */ }
+      terminate() {}
+    }
+    (globalThis as any).Worker = SilentWorker;
+    __resetBBWorkerClient();
+    await expect(
+      buildBBPlanAsync(INPUT, undefined, { timeoutMs: 20, rejectOnTimeout: true }),
+    ).rejects.toThrow(/timeout|timed out/i);
+  });
 });

@@ -92,7 +92,11 @@ function computeE1RMAlerts(sessions: WorkoutSession[]): E1RMAlert[] {
   return out.slice(0, 6);
 }
 
-export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions: WorkoutSession[]): BBDiaryFeedback {
+export function computeBBDiaryFeedback(
+  plan: BBPlan | null | undefined,
+  sessions: WorkoutSession[],
+  opts?: { srpeSessions?: any[]; referenceISO?: string },
+): BBDiaryFeedback {
   const hasPlan = !!(plan && plan.weeks && plan.weeks.length > 0);
   const hasSessions = sessions.length > 0;
   const warnings: string[] = [];
@@ -106,10 +110,10 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
 
   // ACWR global from sRPE
   try {
-    const srpe = loadSRPESessions();
+    const srpe = Array.isArray(opts?.srpeSessions) ? opts!.srpeSessions : loadSRPESessions();
     if (srpe.length >= 14) {
       const r = acuteChronicRatio(toDailyLoads(srpe as any));
-      if (r && typeof r.ratio === 'number' && Number.isFinite(r.ratio)) {
+      if (r && !r.lowBase && typeof r.ratio === 'number' && Number.isFinite(r.ratio)) {
         let zone: 'optimal' | 'caution' | 'dangerous' | 'undertrained' = 'optimal';
         if (r.ratio > 1.5) zone = 'dangerous';
         else if (r.ratio > 1.3) zone = 'caution';
@@ -140,7 +144,8 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
     const plannedVolume = w.sessions.reduce((s, sess) => s + sess.exercises.filter(e => !(e as any).warmupActivator).reduce((a, e) => {
       const ws = Array.isArray(e.workSets) ? e.workSets : [];
       if (ws.length > 0) return a + ws.reduce((sum, st) => sum + (Number(st?.weight) || 0) * (Number(st?.reps) || 0), 0);
-      return a + (e.sets || 0) * (e.repsRange?.[0] || 10) * 0;
+      const fallbackWeight = Number((e as any).weight) || 0;
+      return a + (e.sets || 0) * (e.repsRange?.[0] || 10) * fallbackWeight;
     }, 0), 0);
     totalPlannedSets += plannedSets;
     weekly.push({ week: w.week, phase: (w as any).phase, plannedSets, completedSets: 0, plannedVolume, completedVolume: 0, adherencePct: null });
@@ -216,9 +221,22 @@ export function computeBBDiaryFeedback(plan: BBPlan | null | undefined, sessions
       w.completedVolume += vol;
       byWeek[wkIdx] = (byWeek[wkIdx] || 0) + 1;
     });
-    for (const w of weekly) {
+    const todayIsoForWeekly = opts?.referenceISO || (() => {
+      const n = new Date();
+      return `${n.getFullYear()}-${String(n.getMonth() + 1).padStart(2, '0')}-${String(n.getDate()).padStart(2, '0')}`;
+    })();
+    weekly.forEach((w, wi) => {
+      if (hasStartIso) {
+        const [yy, mm, dd] = planStartIso.split('-').map(Number);
+        const wkStartDate = new Date(yy, mm - 1, dd + wi * 7, 12, 0, 0);
+        const wkStartIso = `${wkStartDate.getFullYear()}-${String(wkStartDate.getMonth() + 1).padStart(2, '0')}-${String(wkStartDate.getDate()).padStart(2, '0')}`;
+        if (wkStartIso > todayIsoForWeekly && w.completedSets === 0) {
+          w.adherencePct = null;
+          return;
+        }
+      }
       if (w.plannedSets > 0) w.adherencePct = Math.min(150, Math.round((w.completedSets / w.plannedSets) * 100));
-    }
+    });
   }
 
   // validator warnings

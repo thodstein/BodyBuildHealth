@@ -231,7 +231,7 @@ export function prewarmBBWorker(): void {
 }
 
 /** Общая отправка задачи в воркер с fallback на синхронную сборку. */
-function submit<T = BBPlan>(req: BBTaskRequest, timeoutMs: number): Promise<T> {
+function submit<T = BBPlan>(req: BBTaskRequest, timeoutMs: number, rejectOnTimeout = false): Promise<T> {
   const w = getWorker();
   if (!w) {
     try {
@@ -258,6 +258,17 @@ function submit<T = BBPlan>(req: BBTaskRequest, timeoutMs: number): Promise<T> {
         try { worker.terminate(); } catch { /* ignore */ }
         worker = null;
       }
+      if (rejectOnTimeout) {
+        const remainingEntries = Array.from(pending.entries());
+        pending.clear();
+        const err = new Error(`Worker timeout after ${timeoutMs}ms`);
+        for (const [, entry] of remainingEntries) {
+          if (entry.timer) clearTimeout(entry.timer);
+          entry.reject(err);
+        }
+        reject(err);
+        return;
+      }
       if (pending.size > 0) failAll('worker-timeout');
       fallback();
     }, timeoutMs);
@@ -277,64 +288,63 @@ function submit<T = BBPlan>(req: BBTaskRequest, timeoutMs: number): Promise<T> {
 export async function buildBBPlanAsync(
   input: any,
   pedAdapt?: any,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; rejectOnTimeout?: boolean } = {},
 ): Promise<BBPlan> {
-  return submit({ kind: 'build', input, pedAdapt }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return submit({ kind: 'build', input, pedAdapt }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.rejectOnTimeout === true);
 }
 
 /** Собрать план из FullProgram (путь «ПРО-цикл/программа») вне главного потока. */
 export async function programToBBPlanAsync(
   program: any,
   opts: any,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; rejectOnTimeout?: boolean } = {},
 ): Promise<BBPlan> {
-  return submit({ kind: 'program', program, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return submit({ kind: 'program', program, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.rejectOnTimeout === true);
 }
 
-/** Пересобрать остаток мезоцикла по факту («Пересобрать остаток», ~190 мс). */
 /** Пересобрать остаток мезоцикла по факту («Пересобрать остаток», ~190 мс). */
 export async function replanBBMesoAsync(
   plan: any,
   sessions: any,
   opts: any,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; rejectOnTimeout?: boolean } = {},
 ): Promise<ReplanBBResult | null> {
-  return submit<ReplanBBResult | null>({ kind: 'replan', plan, sessions, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return submit<ReplanBBResult | null>({ kind: 'replan', plan, sessions, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.rejectOnTimeout === true);
 }
 
 /** Авто-черновик плана (ручной конструктор, годовой план, сборка блока, ~240 мс). */
 export async function autodraftBBPlanAsync(
   opts: any,
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; rejectOnTimeout?: boolean } = {},
 ): Promise<BBPlan> {
-  return submit({ kind: 'autodraft', opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return submit({ kind: 'autodraft', opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.rejectOnTimeout === true);
 }
 
 /** Prep-цикл подготовки к соревнованиям (~350 мс). */
 export async function buildPrepCycleAsync(
   cfg: any,
   opts: any = {},
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; rejectOnTimeout?: boolean } = {},
 ): Promise<PrepCycleResult> {
-  return submit<PrepCycleResult>({ kind: 'prep-cycle', cfg, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return submit<PrepCycleResult>({ kind: 'prep-cycle', cfg, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.rejectOnTimeout === true);
 }
 
 /** Сезон подготовки (N стартов × prep-цикл — самый дорогой экран препа). */
 export async function buildPrepSeasonAsync(
   cfg: any,
   opts: any = {},
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; rejectOnTimeout?: boolean } = {},
 ): Promise<PrepSeasonResult> {
-  return submit<PrepSeasonResult>({ kind: 'prep-season', cfg, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return submit<PrepSeasonResult>({ kind: 'prep-season', cfg, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.rejectOnTimeout === true);
 }
 
 /** Contest-prep план (дёшево — ~0.1 мс; вынесен для единообразия вызовов). */
 export async function buildContestPrepPlanAsync(
   cfg: any,
   opts: any = {},
-  options: { timeoutMs?: number } = {},
+  options: { timeoutMs?: number; rejectOnTimeout?: boolean } = {},
 ): Promise<any> {
-  return submit({ kind: 'prep-plan', cfg, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  return submit({ kind: 'prep-plan', cfg, opts }, options.timeoutMs ?? DEFAULT_TIMEOUT_MS, options.rejectOnTimeout === true);
 }
 
 /** Только для тестов: сбросить состояние клиента (воркер, очередь). */

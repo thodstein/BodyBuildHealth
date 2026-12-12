@@ -43,7 +43,7 @@ describe('BB critical regressions', () => {
     expect(exercise.sets).toBe(2);
     expect(exercise.workSets).toHaveLength(2);
     expect(exercise.workSets.every(set => set.rir === 4)).toBe(true);
-    expect(exercise.workSets.every(set => set.weight === 55)).toBe(true); // ×0.55 pump
+    expect(exercise.workSets.every(set => set.weight === 75)).toBe(true); // ×0.75 pump (Bell 2023)
   });
 
   it('reduces non-swapped exercises and keeps workSets synchronized', () => {

@@ -24,9 +24,14 @@ export function jointGuardActive(input: JointGuardInput): boolean {
   if (input.hasGH && (input.ghDose ?? 0) >= 4) return true;
   if (input.hasGH && input.hasAAS && (input.ghDose ?? 0) >= 2 && (input.aasDose ?? 0) >= 500) return true;
   if ((input.labMrvMultiplier ?? 1) < 0.65) return true;
+  const parseStanDose = (v: unknown): number => {
+    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    if (v == null) return 0;
+    return parseFloat(String(v).replace(',', '.').replace(/[^0-9.\-eE]/g, '')) || 0;
+  };
   const stanRe = /winstrol|stan|stanozolol|станозолол|винстрол/i;
   const hasStanozolol = (input.peds || []).some((p) => stanRe.test(String(p)))
-    || Object.entries(input.pedDoses || {}).some(([k, v]) => (Number(v) || 0) > 0 && stanRe.test(k));
+    || Object.entries(input.pedDoses || {}).some(([k, v]) => parseStanDose(v) > 0 && stanRe.test(k));
   if (hasStanozolol) return true;
   if (input.estradiolPgMl != null && Number.isFinite(input.estradiolPgMl) && input.estradiolPgMl < 15) return true;
   return false;

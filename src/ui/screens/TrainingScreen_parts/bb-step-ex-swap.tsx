@@ -136,7 +136,7 @@ export const BbExSwapModal: React.FC<BbExSwapModalProps> = ({
                 type="button"
                 data-bb="swap-toggle-all-muscle"
                 onClick={() => setShowAllMuscle(v => !v)}
-                style={{ padding:'4px 8px', borderRadius:8, fontSize:10, fontWeight:700, cursor:'pointer', border:'1px solid var(--border, rgba(255,255,255,0.18))', background:'var(--surface-subtle, rgba(255,255,255,0.05))', color:'var(--text, #fff)' }}
+                style={{ padding:'6px 10px', minHeight:44, borderRadius:8, fontSize:11, fontWeight:700, cursor:'pointer', border:'1px solid var(--border, rgba(255,255,255,0.18))', background:'var(--surface-subtle, rgba(255,255,255,0.05))', color:'var(--text, #fff)' }}
               >
                 {showAllMuscle ? 'Только однотипные' : 'Вся мышца'}
               </button>

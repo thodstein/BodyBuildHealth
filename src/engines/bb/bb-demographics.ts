@@ -31,7 +31,8 @@ export interface DemographicAdjust {
 export function femaleAdjust(): DemographicAdjust {
   return {
     emphasisMuscles: ['glutes', 'hamstrings', 'quads', 'calves'],
-    mrvMultiplier: 0.95,
+    // Hunter 2014/2016: у женщин выше устойчивость к утомлению и быстрее восстановление между подходами → +5% к MRV-толерантности.
+    mrvMultiplier: 1.05,
     extraPrehab: ['таз/симфиз', 'колени'],
     // D1: Female glute focus — dedicated 5×/нед split with 3 glute sessions.
     splitByDays: 'female_glute_5',
@@ -40,8 +41,8 @@ export function femaleAdjust(): DemographicAdjust {
       'Женский сплит 5×/нед: 3 glute-сессии (2 тяж + 1 памп) + 2 upper.',
       'Задняя цепь: glutes+hamstrings +20% (Plotkin 2023 MRI — хамсы растут только от прямого объёма; Kassiano 2024 — leg press + SLDL + thrust).',
       'Присед и hip thrust равноценны для ягодиц (Barbalho 2020); у ТРЕНИРОВАННЫХ женщин присед ≥ траст (Plotkin 2023) — приоритет приседания на продвинутом уровне.',
-      'Фолликулярная фаза (1-14дн): выше толерантность к интенсивности/объёму.',
-      'Лютеальная фаза (15-28дн): возможен больший объём, но больше утомления → следить за восстановлением.',
+      'Авторегуляция по симптомам цикла (Colenso-Semple 2023/2025): без выраженных симптомов сила и объём не снижаются жёстко по фазам; корректировка только при реальном утомлении/симптомах.',
+      'Быстрое восстановление между подходами (Hunter 2016): допустим чуть больший недельный объём при контроле RIR.',
     ],
   };
 }

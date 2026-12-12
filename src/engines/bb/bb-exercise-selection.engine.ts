@@ -98,9 +98,9 @@ export const ANGLE_CLASSES: Record<string, AngleClass[]> = {
     { name: 'dips_triceps', match: (e) => /отжим.*брус|dip|брусь/i.test(e.name) },
   ],
   abs: [
-    { name: 'crunch', match: (e) => /скручиван|crunch|пресс.*скручив/i.test(e.name) },
+    { name: 'crunch', match: (e) => /скручиван|crunch|пресс.*скручив/i.test(e.name) && !/блок|кроссовер|верхн|cable/i.test(e.name) },
     { name: 'leg_raise', match: (e) => /подъём.*ног|подъем.*ног|leg.?raise|подниман.*ног/i.test(e.name) },
-    { name: 'cable_crunch', match: (e) => /пресс.*блок|cable.*crunch|скручиван.*блок/i.test(e.name) },
+    { name: 'cable_crunch', match: (e) => /пресс.*блок|cable.*crunch|скручиван.*(блок|кроссовер|верхн)/i.test(e.name) || /^(cable_crunch|cable_crunch_v2|crunch_cable_kneeling)$/i.test(e.id || '') },
   ],
   // Плечи: три головки — три угла (середина/задняя/передняя + вертикальный жим).
   // Дельты — топ слабых зон, без угловых классов стимул-карта слепая.
@@ -283,11 +283,11 @@ export const STRICT_EXERCISE_GROUPS: Record<string, StrictExerciseGroup[]> = {
   quads: [
     {
       key: 'quad_squat', label: 'Приседание со штангой/гакк',
-      ids: ['squat', 'squat_bar', 'front_squat', 'front_squat_v2', 'squat_ssb', 'squat_smith', 'squat_lowbar',
+      ids: ['squat', 'squat_bar', 'front_squat', 'front_squat_v2', 'front_squat_v3', 'front_squat_clean', 'squat_ssb', 'squat_smith', 'squat_lowbar',
         'squat_pause', 'squat_tempo', 'squat_anderson', 'squat_box', 'squat_zercher',
         'hack_squat', 'hack_squat_v2', 'hack_squat_reverse'],
-      re: /присед|squat|хак|hack|гакк/i,
-      not: /жим.*ног|leg.?press|выпад|lunge|болгар|bulgarian|пистол|pistol|split|над голов|overhead|сисси|sissy|поясн|belt|пендул|pendulum|сумо|sumo|гоблет|goblet|рывков|clean|snatch/i,
+      re: /присед|squat|хак|hack|гакк|фронтальн/i,
+      not: /жим.*ног|leg.?press|выпад|lunge|болгар|bulgarian|пистол|pistol|split|над голов|overhead|сисси|sissy|поясн|belt|пендул|pendulum|сумо|sumo|гоблет|goblet|рывков|snatch/i,
     },
     {
       key: 'quad_ext', label: 'Разгибания ног сидя',
@@ -323,8 +323,8 @@ export const STRICT_EXERCISE_GROUPS: Record<string, StrictExerciseGroup[]> = {
     },
     {
       key: 'shoulder_lateral', label: 'Махи в стороны (середина дельты)',
-      ids: ['lateral_raise', 'cable_lateral'],
-      re: /махи.*сторон|разведен.*сторон|lateral.*raise|махи.*гантел/i,
+      ids: ['lateral_raise', 'lateral_raise_v2', 'cable_lateral', 'lateral_raise_cable', 'lateral_raise_machine', 'lateral_raise_single', 'leaning_lateral_raise'],
+      re: /махи.*сторон|разведен.*сторон|lateral.*raise|махи.*гантел|махи.*одной рукой|отведен.*кроссовер/i,
       not: /жим|press|задн.*дельт|rear.?delt|лиц.*тяга|face.?pull|подбород|upright/i,
     },
     {
@@ -352,7 +352,7 @@ export const STRICT_EXERCISE_GROUPS: Record<string, StrictExerciseGroup[]> = {
     },
     {
       key: 'bicep_peak', label: 'Пиковая: проповедник/концентрация/паук + наклонная',
-      ids: ['preacher_curl', 'curl_concentration', 'curl_spider', 'curl_spider_db', 'curl_incline', 'curl_cable_high'],
+      ids: ['preacher_curl', 'curl_concentration', 'curl_spider', 'curl_spider_db', 'curl_incline', 'incline_db_curl', 'incline_curls', 'curl_db_incline_45', 'curl_cable_high'],
       re: /проповед|preacher|концентр|concentrat|пауч|spider|сгибан.*наклон|incline.*curl|скотт/i,
       not: /молот|hammer|трицепс|tricep|разгибан/i,
     },
@@ -366,9 +366,9 @@ export const STRICT_EXERCISE_GROUPS: Record<string, StrictExerciseGroup[]> = {
     },
     {
       key: 'tricep_overhead', label: 'Разгибания из-за головы (длинная)',
-      ids: ['overhead_tricep_ext', 'tricep_overhead_rope', 'db_skullcrusher', 'french_press_bar'],
+      ids: ['overhead_tricep_ext', 'tricep_overhead_rope', 'overhead_tricep_db_both', 'db_skullcrusher', 'french_press_bar', 'french_press_db', 'tate_press'],
       re: /разгибан.*из.?за|overhead.*triceps|француз|french|череп|skull/i,
-      not: /блок|pushdown|жим|press|брус|dip/i,
+      not: /разгибан.*блок.*вниз|pushdown|жим.*узк|close.?grip|брус|dip|груд|chest/i,
     },
     {
       key: 'tricep_press', label: 'Жимовая база: брусья/узкий жим',

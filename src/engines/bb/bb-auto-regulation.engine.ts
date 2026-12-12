@@ -61,8 +61,8 @@ export function assessReadiness(input: {
     try {
       const srpe = loadSRPESessions();
       if (srpe.length >= 4) {
-        const r = acuteChronicRatio(toDailyLoads(srpe)).ratio;
-        if (Number.isFinite(r)) acwr = r;
+        const res = acuteChronicRatio(toDailyLoads(srpe));
+        if (res && !res.lowBase && Number.isFinite(res.ratio)) acwr = res.ratio;
       }
     } catch { /* ignore */ }
   }
@@ -95,7 +95,7 @@ export function assessReadiness(input: {
     } else {
       factors.hrv = 'low';
       score -= 25;
-      recommendations.push('HRV значительно ниже базы (>10%) — признак перетренированности.');
+      recommendations.push('HRV значительно ниже базы (>=20%) — признак перетренированности.');
     }
   }
 
@@ -160,13 +160,21 @@ export function assessReadiness(input: {
 
   score = Math.max(0, Math.min(100, Math.round(score)));
 
+  const hasRedFlag =
+    factors.acwr === 'dangerous' ||
+    factors.hrv === 'low' ||
+    factors.sleep === 'low' ||
+    factors.stress === 'high' ||
+    (Number.isFinite(input.subjectiveReadiness) && (input.subjectiveReadiness as number) < 4);
+
   let level: ReadinessLevel;
   let action: TrainingAction;
 
-  if (score >= 80) {
+  if (score >= 80 && !hasRedFlag) {
     level = 'optimal';
     action = 'train';
   } else if (score >= 60) {
+    if (hasRedFlag) score = Math.min(score, 79);
     level = 'moderate';
     action = 'reduced';
     recommendations.unshift('Умеренная готовность — снизьте объём на 20%.');

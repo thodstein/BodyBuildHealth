@@ -75,6 +75,8 @@ export interface PEDMethodologyInput {
   phase?: BBPhase;
   /** Эстрадиол (пг/мл) из анализов: <15 включается joint guard. */
   estradiolPgMl?: number;
+  /** Явный BFR-гейт вызывающего: false запрещает навязывать BFR при GH/GH+инсулине. */
+  bfrAllowed?: boolean;
 }
 
 function has(peds: PED[], k: PED): boolean { return peds.includes(k); }
@@ -247,7 +249,7 @@ export function applyPEDMethodologyToPlan(
 ): import('./bb-builder.engine').BBPlan {
   // 26.09.2026 (аудит): идемпотентность — повторное применение (revalidate/повторный
   // program-оверлей) дублировало rationale-строки. Маркеры уже применённого оверлея.
-  if ((plan.rationale || []).some(r => /💊 |🍚 Peri-WO:|🧬 MGF\/IGF1|🧬 GH\+insulin pump window/.test(String(r)))) return plan;
+  if ((plan.rationale || []).some(r => /💊 |🍚 Peri-WO:|🧬 MGF\/IGF1|💉 GH\+insulin pump window|💉 Insulin window:/i.test(String(r)))) return plan;
   if (!meth.insulinPumpWindow && !meth.jointGuard && !meth.mgfTargetMuscles.length) {
     // Даже без окна — добавить periWorkout rationale
     if (meth.periWorkout.intraNote || meth.periWorkout.warning) {

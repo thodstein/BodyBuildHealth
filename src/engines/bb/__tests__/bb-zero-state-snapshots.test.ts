@@ -114,8 +114,11 @@ describe('BB zero-state snapshots (baseline Этапа 10)', () => {
     // недобор спины (back 31→42, ≥36 по бюджету), грудь 15→23, трицепс 4→6, rear 2→3.
     // Stage A-C + Bucket A перекалибровка: без MRV-раздутия без стажа/курса,
     // единый tier/perExerciseCap (6 для главных мышц на курсе) и сбалансированные пучки дельт.
+    // Re-baseline 15 (аудит Pass-3, 2026-12): верифицированные SFR/каталоговые ID (`bb-sfr-db.ts`)
+    // и памп-отдых 75с сместили 2 сета между головками дельт (delt_front 0→2, delt_rear 5→3;
+    // суммарный объём 0-sum, валидатор valid=true, errors=0, mrvOvf=0).
     expect(directVolume(plan)).toEqual({
-      abs: 10, back: 44, biceps: 6, calves: 9, chest: 33, delt_mid: 2, delt_rear: 5, forearms: 2, glutes: 11, hamstrings: 27, quads: 16, shoulders: 0, traps: 6, triceps: 5,
+      abs: 10, back: 44, biceps: 6, calves: 9, chest: 33, delt_front: 2, delt_mid: 2, delt_rear: 3, forearms: 2, glutes: 11, hamstrings: 27, quads: 16, shoulders: 0, traps: 6, triceps: 5,
     });
   });
 
@@ -196,8 +199,12 @@ describe('BB zero-state snapshots (baseline Этапа 10)', () => {
     // 60/16 и MRV-кривая дозы. Факт W1: 178 прямых сетов < бюджета 224,
     // новых MRV-переливов нет (ошибки валидатора те же 16 × session_exercise_cap
     // — его собственный дефолт 10 упражнений, было и до прохода).
+    // Re-baseline 6 (аудит Pass-3, 2026-12): каталоговые SFR-ID (`leg_curl_seated: 'lengthened'`),
+    // угловой класс `cable_crunch` и памп-отдых 75с сдвинули внутрибюджетное распределение
+    // (abs 12→13, calves 13→15, chest 24→22, forearms 12→11, hamstrings 17→18, quads 23→22;
+    // 0-sum, valid=true, errors=0, mrvOvf=0).
     expect(directVolume(plan)).toEqual({
-      abs: 12, back: 18, biceps: 14, calves: 13, chest: 24, delt_front: 2, delt_mid: 2, delt_rear: 10, forearms: 12, glutes: 8, hamstrings: 17, quads: 23, shoulders: 0, traps: 12, triceps: 13,
+      abs: 13, back: 18, biceps: 14, calves: 15, chest: 22, delt_front: 2, delt_mid: 2, delt_rear: 10, forearms: 11, glutes: 8, hamstrings: 18, quads: 22, shoulders: 0, traps: 12, triceps: 13,
     });
   });
 
@@ -223,8 +230,12 @@ describe('BB zero-state snapshots (baseline Этапа 10)', () => {
     // Re-baseline 7 (аудит 2026-11, P0-17): finalizeBBPlan больше не сбрасывает
     // курсовой лимит enhanced 6+ до натуральных 40 сетов — трицепс 5→12 и бицепс
     // 10→15 добираются в пределах канонического бюджета курса без лишних шраг (15→9).
+    // Re-baseline 8 (аудит Pass-3, 2026-12): `ANGLE_CLASSES.abs` (cable_crunch), верифицированный
+    // SFR-каталог, памп-отдых 75с и защита базовых мышц над `optional`-добивками в `fitBBSessionToBudget`
+    // (back 22→26, chest 18→22, triceps 12→13, quads 28→26, optional abs/calves/forearms/traps
+    // перераспределены в пределах бюджета; valid=true, errors=0, mrvOvf=0).
     expect(directVolume(plan)).toEqual({
-      abs: 13, back: 22, biceps: 15, calves: 15, chest: 18, delt_front: 3, delt_mid: 2, delt_rear: 10, forearms: 10, glutes: 8, hamstrings: 15, quads: 28, shoulders: 0, traps: 9, triceps: 12,
+      abs: 12, back: 26, biceps: 15, calves: 13, chest: 22, delt_front: 3, delt_mid: 2, delt_rear: 10, forearms: 7, glutes: 8, hamstrings: 15, quads: 26, shoulders: 0, traps: 8, triceps: 13,
     });
   });
 

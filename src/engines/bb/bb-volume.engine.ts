@@ -133,16 +133,14 @@ export function computeMrvMult(input: {
   const regime = input.volumeRegime ?? volumeRegimeOf(input);
   if (regime === 'natural') return 1.0;
   const dose = Number(input.doseAwareMrv);
-  const doseAware = Number.isFinite(dose) && dose > 1;
+  const doseAware = Number.isFinite(dose) && dose > 0;
   if (regime === 'peptides') {
-    return doseAware ? Math.min(PEPTIDE_MRV_CEILING, dose) : computeRegimeMrvMult(input);
+    return doseAware ? Math.min(PEPTIDE_MRV_CEILING, Math.max(1.0, dose)) : computeRegimeMrvMult(input);
   }
   if (doseAware) {
-    // Дозо-зависимая кривая adaptForPEDs: TRT 125 мг → ~1.1, лёгкий 250 → ~1.18,
-    // средний 500 → ~1.30, мега-стек → до 2.15.
-    // Аудит 2026-09: нижний флор 1.9 убивал дозо-зависимость (TRT получал ×1.9) —
-    // флор снят, кривая непрерывна. Без doseAwareMrv — прежнее плоское ×2.0.
-    return Math.min(2.15, dose);
+    // Дозо-зависимая кривая adaptForPEDs: 0 мг → 1.0 (без провала в плоский ×2.0!),
+    // TRT 125 мг → ~1.1, лёгкий 250 → ~1.18, средний 500 → ~1.30, мега-стек → до 2.15.
+    return Math.min(2.15, Math.max(1.0, dose));
   }
   return computeRegimeMrvMult(input);
 }
@@ -262,6 +260,7 @@ export function sessionLimitsFor(
     level?: string;
     trainingYears?: number;
     trainingVolumeMode?: 'standard' | 'high';
+    volumeGoal?: 'mev' | 'mav' | 'mrv';
     /** Явный режим объёма (приоритет выше пересчёта по списку препаратов). */
     volumeRegime?: VolumeRegime;
   },
@@ -319,6 +318,8 @@ export function sessionLimitsFor(
     // 60/нед ÷ 2 стимула = 30/сессию), 18 упражнений — практика дня ~2 ч.
     maxWorkingSets = Math.min(60, Math.max(baseSets, Math.round(baseSets * (isMaxExp ? 1.3 : 1.2))));
     maxExercises = Math.min(18, maxExercises + (isMaxExp ? 3 : 2));
+  } else if (input.volumeGoal === 'mrv') {
+    maxWorkingSets = Math.min(60, Math.max(maxWorkingSets, Math.round(maxWorkingSets * 1.1)));
   }
   return { weeklyWorkingSets, maxWorkingSets, maxExercises };
 }
@@ -417,13 +418,25 @@ export function perSessionMuscleCap(input: {
   return legacy;
 }
 
-/** Shared nutrition soft-cap used by every BB source (Helms 2022). */
+/** Shared nutrition soft-cap used by every BB source (Helms 2022, Murphy & Koehler 2021).
+ *  Дефицит >500 ккал/сут критически подавляет прирост сухой массы (ES = -0.57,
+ *  анаболическая резистентность) → требуем большее урезание объёма восстановления (0.72). */
 export function computeBBNutritionMultiplier(input: {
   calorieSurplus?: number;
   proteinPerKg?: number;
 }): number {
   let value = 1;
-  if (input.calorieSurplus != null) value *= input.calorieSurplus > 300 ? 1.1 : input.calorieSurplus > 100 ? 1.05 : input.calorieSurplus < -200 ? 0.8 : 1.0;
+  if (input.calorieSurplus != null) {
+    value *= input.calorieSurplus > 300
+      ? 1.1
+      : input.calorieSurplus > 100
+        ? 1.05
+        : input.calorieSurplus <= -500
+          ? 0.72
+          : input.calorieSurplus < -200
+            ? 0.88
+            : 1.0;
+  }
   if (input.proteinPerKg != null) value *= input.proteinPerKg >= 2.0 ? 1.1 : input.proteinPerKg >= 1.6 ? 1.05 : input.proteinPerKg < 1.0 ? 0.85 : 1.0;
   return Math.max(0.6, Math.min(1.5, value));
 }
@@ -716,7 +729,10 @@ export function resolveMrvCap(input: {
   }
   if (input.armBoost === 'main') {
     const effYears = input.trainingYears ?? (input.level === 'beginner' ? 1 : input.level === 'intermediate' ? 3 : input.level === 'advanced' ? 5 : 6);
-    if (effYears >= 3) cap = Math.round(cap * (effYears >= 6 ? 1.35 : input.isPPL ? 1.6 : 1.25));
+    if (effYears >= 3) {
+      const mult = effYears >= 6 ? (input.isPPL ? 1.6 : 1.35) : (input.isPPL ? 1.6 : 1.25);
+      cap = Math.round(cap * mult);
+    }
   } else if (input.armBoost === 'pro') {
     const years = input.trainingYears;
     if (years !== undefined && years >= 3) cap = Math.round(cap * (years >= 6 ? 1.35 : 1.25));
@@ -824,9 +840,11 @@ export const USER_ANCHOR_CAPS: Record<string, number> = {
 };
 
 /** Точечный недельный/сессионный кап женской glute-специализации: 18–20
- *  ПРЯМЫХ сетов + запас на indirect. Глобальный якорь 18 остаётся для всех
- *  остальных планов. */
-export const FEMALE_GLUTE_HIGH_CAP = 24;
+ *  ПРЯМЫХ сетов + запас на indirect (на 3-дневных сплитах с heavy Lowers
+ *  косвенный вклад приседов/выпадов/RDL достигает ~10 сетов → нужно 26,
+ *  чтобы 18 direct + 10 indirect укладывались в cap × 1.15). Глобальный якорь
+ *  18 остаётся для всех остальных планов. */
+export const FEMALE_GLUTE_HIGH_CAP = 26;
 /** Верхняя граница ЦЕЛИ (не MRV) для женской glute-специализации: ровно 18–20,
  *  чтобы поднятый MRV-кап не тянул targetSets к 24. */
 export const FEMALE_GLUTE_TARGET_CAP = 20;
@@ -863,7 +881,7 @@ export function weeklyCapFor(input: {
   // ниже канона (43/нед вместо 60). Якоря НОГ остаются потолками (32/30/18),
   // спина — ФЛОР. perSessionMuscleCap('back') = 60/2 = 30/сессию (требование).
   const lvl = String(input.level || '').toLowerCase();
-  const strongCourse = !!input.onCourse && lvl !== 'beginner' && ((input.doseAwareMrv ?? 1) >= 1.25 || (lvl === 'enhanced' && (input.trainingYears ?? 0) >= 3));
+  const strongCourse = !!input.onCourse && (lvl === 'enhanced' || lvl === 'advanced') && (input.trainingYears ?? 0) >= 3 && (input.doseAwareMrv ?? 1) >= 1.25;
   if (m === 'back' && strongCourse && anchor > 0) cap = Math.max(cap, anchor);
   return Math.max(3, cap);
 }

@@ -25,6 +25,8 @@ import { SPLIT_PATTERNS, loadCustomSplitPatterns } from './bb-split-patterns';
 import { normalizeBBMuscle } from './bb-volume.engine';
 import { adaptWeekForTravel } from './bb-gym-profiles.engine';
 import { syncBBPlanSetShape } from './bb-validator.engine';
+import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
+import { trueMuscleOf } from '../movement-pattern';
 import type { WorkoutSession } from '../workout-logger.engine';
 
 function addDaysIsoLocal(iso: string, days: number): string {
@@ -84,24 +86,27 @@ export function replanBBMesoFromFact(
   const total = plan.weeks.length;
   const current = Math.floor(Number(opts.currentWeek));
   if (!Number.isFinite(current) || current < 2 || current > total) return null;
-  const remaining = total - current + 1;
-  if (remaining < 1) return null;
 
   // Входы восстанавливаем из снапшота плана. Без него пересборка была бы
   // угадыванием настроек пользователя — честный null лучше молчаливого другого плана.
   const snap: any = (plan as any).inputSnapshot;
   if (!snap || typeof snap !== 'object') return null;
 
-  const patternId = String((plan as any).pattern?.id || (plan as any).patternId || snap.patternId || '');
+  const ov: Partial<BBBuilderInput> = opts.overrides || {};
+  const patternId = String(ov.patternId || (plan as any).pattern?.id || (plan as any).patternId || snap.patternId || '');
   if (!patternId) return null;
+  const remaining = Number.isFinite(Number(ov.weeks)) && Number(ov.weeks) > 0
+    ? (Number(ov.weeks) > current - 1 ? Math.round(Number(ov.weeks)) - (current - 1) : Math.round(Number(ov.weeks)))
+    : total - current + 1;
+  if (remaining < 1) return null;
   const customSplits = loadCustomSplitPatterns();
-  const resolvedCustomPattern = opts.overrides?.customPattern
+  const resolvedCustomPattern = ov.customPattern
     || snap.customPattern
     || customSplits.find(p => p.id === patternId);
   const isKnownSplitPattern = SPLIT_PATTERNS.some(p => p.id === patternId)
     || customSplits.some(p => p.id === patternId)
     || !!snap.customPattern
-    || !!opts.overrides?.customPattern;
+    || !!ov.customPattern;
 
   const frozen = plan.weeks.slice(0, current - 1);
   const previousPlan: BBPlan = { ...plan, weeks: frozen };
@@ -124,8 +129,12 @@ export function replanBBMesoFromFact(
   const highRatioNonCompoundRe = /leg.?press|жим ногами|hack|гакк|smith|смит|развод|fly|мах|raise|сгибан|разгибан|curl|extension|кроссов|butterfly|пек.?дек/i;
   for (const sess of relevantSessions) {
     for (const ex of sess.exercises || []) {
-      const m = normalizeBBMuscle((ex as any).muscle || ex.muscleGroup || '');
-      const exTitle = String((ex as any).name || (ex as any).exerciseName || (ex as any).exerciseId || '');
+      const exId = String((ex as any).exerciseId || '');
+      const exTitle = String((ex as any).name || (ex as any).exerciseName || exId);
+      const catEntry = (EXERCISE_CATALOG as any[]).find(
+        (c: any) => (exId && c.id === exId) || (exTitle && String(c.name || '').toLowerCase() === exTitle.toLowerCase()),
+      );
+      const m = normalizeBBMuscle((catEntry ? trueMuscleOf(catEntry) : null) || (ex as any).muscle || ex.muscleGroup || '');
       const allowWorkMaxSample = !highRatioNonCompoundRe.test(exTitle) || smallDirectWorkMax.has(m);
       for (const st of ex.sets || []) {
         loggedSets += 1;
@@ -412,6 +421,30 @@ export function replanBBMesoFromFact(
         .filter((b: any) => b.weekEnd >= 1)
         .map((b: any) => ({ ...b, weekStart: Math.max(1, b.weekStart) }))
     : undefined;
+  const unionInjuries = [
+    ...(Array.isArray(snap.injuries) ? snap.injuries : []),
+    ...mergedNewInjuries,
+    ...(Array.isArray(ov.injuries) ? ov.injuries : []),
+  ];
+  const rawRehabStart = Number.isFinite(Number(ov.rehabWeekStart))
+    ? Number(ov.rehabWeekStart)
+    : Number.isFinite(Number(snap.rehabWeekStart))
+      ? Number(snap.rehabWeekStart)
+      : undefined;
+  const shiftedRehabStart = rawRehabStart != null ? Math.max(1, rawRehabStart - (current - 1)) : undefined;
+  const effCycleLen = Number.isFinite(Number(ov.cycleLength)) && Number(ov.cycleLength) > 0
+    ? Number(ov.cycleLength)
+    : Number.isFinite(Number(snap.cycleLength)) && Number(snap.cycleLength) > 0
+      ? Number(snap.cycleLength)
+      : 28;
+  const rawCycleDay = Number.isFinite(Number(ov.cycleDay))
+    ? Number(ov.cycleDay)
+    : Number.isFinite(Number(snap.cycleDay))
+      ? Number(snap.cycleDay)
+      : undefined;
+  const shiftedCycleDay = rawCycleDay != null
+    ? ((((Math.round(rawCycleDay) - 1 + (current - 1) * 7) % effCycleLen) + effCycleLen) % effCycleLen) + 1
+    : undefined;
   const baseInput: BBBuilderInput = {
     patternId,
     customPattern: resolvedCustomPattern,
@@ -444,10 +477,7 @@ export function replanBBMesoFromFact(
     packingV2: snap.packingV2,
     intensityLevel: snap.intensityLevel,
     avoidAxialLoad: snap.avoidAxialLoad,
-    injuries: [
-      ...(Array.isArray(snap.injuries) ? snap.injuries : []),
-      ...mergedNewInjuries,
-    ],
+    injuries: unionInjuries,
     mobilityRestrictions: Array.isArray(snap.mobilityRestrictions) ? snap.mobilityRestrictions : [],
     favoriteExercises: Array.isArray(snap.favoriteExercises) ? snap.favoriteExercises : [],
     excludedExercises: Array.isArray(snap.excludedExercises) ? snap.excludedExercises : [],
@@ -495,13 +525,13 @@ export function replanBBMesoFromFact(
     volumeWave: snap.volumeWave,
     volumeRamp: snap.volumeRamp as BBBuilderInput['volumeRamp'],
     age: Number.isFinite(snap.age) ? snap.age : undefined,
-    cycleDay: Number.isFinite(snap.cycleDay) ? snap.cycleDay : undefined,
-    cycleLength: Number.isFinite(snap.cycleLength) ? snap.cycleLength : undefined,
+    cycleDay: shiftedCycleDay,
+    cycleLength: Number.isFinite(Number(ov.cycleLength)) ? Number(ov.cycleLength) : (Number.isFinite(snap.cycleLength) ? snap.cycleLength : undefined),
     painLevel: snap.painLevel,
     painLocation: snap.painLocation,
     soreness010: snap.soreness010,
     rehabMuscles: Array.isArray(snap.rehabMuscles) ? snap.rehabMuscles : undefined,
-    rehabWeekStart: Number.isFinite(snap.rehabWeekStart) ? snap.rehabWeekStart : undefined,
+    rehabWeekStart: shiftedRehabStart,
     bodyweightCapability: snap.bodyweightCapability,
     availablePlates: Array.isArray(snap.availablePlates) ? snap.availablePlates : undefined,
     previousPlan,
@@ -509,7 +539,16 @@ export function replanBBMesoFromFact(
     planStartWeek: tailStartWeek,
   } as BBBuilderInput;
   const input: BBBuilderInput = opts.overrides
-    ? { ...baseInput, weeks: remaining, patternId, ...opts.overrides }
+    ? {
+        ...baseInput,
+        ...opts.overrides,
+        weeks: remaining,
+        patternId,
+        customPattern: resolvedCustomPattern,
+        injuries: unionInjuries,
+        rehabWeekStart: shiftedRehabStart,
+        cycleDay: shiftedCycleDay,
+      }
     : baseInput;
 
   let rebuilt: BBPlan;

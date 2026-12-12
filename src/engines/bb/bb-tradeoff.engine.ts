@@ -14,7 +14,7 @@
 import type { BBPlan, BBWeek, BBExercise } from './bb-builder.engine';
 import { ruCount, RU_SETS } from '../ru-plural';
 import { isBBJunk } from './bb-builder.engine';
-import { aggregateBBVolume } from './bb-volume.engine';
+import { aggregateBBVolume, indirectMuscleContributions } from './bb-volume.engine';
 import { canonicalMuscle, expandDonorMuscles, type VolumeTradeoffPolicy } from './bb-specialization.engine';
 import { matchesAnyZonePattern } from './bb-specialization-registry';
 import { getVolumeLandmarks } from '../volume-landmarks.engine';
@@ -85,11 +85,12 @@ function trimDonorIsolations(
       if ((ex as any).warmupActivator) continue;
       const m = canonicalMuscle(ex.muscle);
       if (!donorCanonical.has(m)) continue;
-      const floor = Math.max(1, Math.round(adaptedMev(m) * floorMult));
+      const floor = floorMult <= 0 ? 0 : Math.max(1, Math.round(adaptedMev(m) * floorMult));
       const indirect = effectiveNow(m) - directNow(m);
       const targetDirect = mode === 'remove_direct_when_indirect_covers_floor' && indirect >= floor
         ? 0
         : Math.max(0, floor - indirect);
+      const secondaryContribs = indirectMuscleContributions(ex as any);
       // Снимаем сеты с упражнения, пока direct выше целевого.
       while ((ex.sets ?? 0) > 0 && directNow(m) > targetDirect) {
         ex.sets -= 1;
@@ -98,6 +99,15 @@ function trimDonorIsolations(
         }
         volume[m].directSets -= 1;
         volume[m].effectiveSets = Math.max(volume[m].directSets, (volume[m].effectiveSets ?? 0) - 1);
+        for (const c of secondaryContribs) {
+          const secKey = canonicalMuscle(c.muscle);
+          if (secKey !== m && volume[secKey]) {
+            volume[secKey].effectiveSets = Math.max(
+              volume[secKey].directSets,
+              Math.round(((volume[secKey].effectiveSets ?? 0) - c.coefficient) * 100) / 100,
+            );
+          }
+        }
         removed[0] += 1;
       }
       // Упражнение без сетов удаляем из сессии целиком.
@@ -206,8 +216,10 @@ function addToRecipient(
           return true;
         });
         if (!candidate) continue;
-        const baseWeight = Math.max(5, Math.round((opts.workMax[m] || 50) * 0.55 * 10) / 10);
         const addSets = Math.min(3, budget - transferred);
+        if (addSets < 2) continue;
+        const weightMult = (candidate as any).type === 'isolation' ? 0.30 : 0.55;
+        const baseWeight = Math.max(5, Math.round((opts.workMax[m] || 50) * weightMult * 10) / 10);
         session.exercises.push({
           muscle: m,
           name: candidate.name,
@@ -225,7 +237,7 @@ function addToRecipient(
           executionProfile: {} as any,
         } as any);
         usedNames.add(candidate.name);
-        transferred += Math.min(3, budget - transferred);
+        transferred += addSets;
       }
     }
   }

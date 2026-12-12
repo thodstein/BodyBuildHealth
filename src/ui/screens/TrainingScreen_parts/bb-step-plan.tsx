@@ -68,8 +68,8 @@ export interface BbPlanStepProps {
   setExerciseEdits: React.Dispatch<React.SetStateAction<Record<string, BBInlineEdit>>>;
   /** Единая запись правки с undo/redo (шаг 7); fallback — прямой setter. */
   commitEdits?: (next: Record<string, BBInlineEdit>) => void;
-  editMode: { dayIdx: number; exIdx: number } | null;
-  setEditMode: React.Dispatch<React.SetStateAction<{ dayIdx: number; exIdx: number } | null>>;
+  editMode: { week?: number; dayIdx: number; exIdx: number } | null;
+  setEditMode: React.Dispatch<React.SetStateAction<{ week?: number; dayIdx: number; exIdx: number } | null>>;
   collapsedDays: Set<number>;
   setCollapsedDays: React.Dispatch<React.SetStateAction<Set<number>>>;
   collapsedExercises: Set<string>;
@@ -813,18 +813,49 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
           {(() => {
             const snap: any = (builtPlan as any).inputSnapshot || {};
             const strat = snap.loadStrategy;
-            const stratTitle =
-              strat === 'load_pct'
-                ? 'Линейная (%1ПМ / рабочий вес)'
-                : strat === 'rir'
-                  ? 'Авторегуляция по RIR'
-                  : 'Двойная прогрессия';
-            const stratDesc =
-              strat === 'load_pct'
-                ? 'интенсивность растёт по плановым % от рабочего веса/1ПМ внутри каждой фазы, затем фиксируется перед разгрузкой.'
-                : strat === 'rir'
-                  ? 'нагрузка подбирается под целевой запас повторений (RIR) по неделям фазы — от запаса к работе у отказа.'
-                  : 'сначала доведите все подходы до верхней границы повторов на целевом RIR, затем минимальный шаг веса вверх и возврат к нижней границе диапазона.';
+            const stratMap: Record<string, [string, string]> = {
+              load_pct: [
+                'Линейная (%1ПМ / рабочий вес)',
+                'интенсивность растёт по плановым % от рабочего веса/1ПМ внутри каждой фазы, затем фиксируется перед разгрузкой.',
+              ],
+              rir: [
+                'Авторегуляция по RIR',
+                'нагрузка подбирается под целевой запас повторений (RIR) по неделям фазы — от запаса к работе у отказа.',
+              ],
+              rpe_based: [
+                'Авторегуляция по RPE / RIR',
+                'вес и подходы адаптируются по целевому RIR (обратному RPE) от текущей недели фазы.',
+              ],
+              linear: [
+                'Линейная прогрессия веса',
+                'плановое добавление веса по микрошагу пластин от недели к неделе с контролем RIR.',
+              ],
+              wave: [
+                'Волновая прогрессия (3:1)',
+                'три недели подъёма нагрузки (объём/вес) и разгрузочный откат с выходом на новый пик.',
+              ],
+              top_set_backoff: [
+                'Топ-сет + бэкоффы',
+                'один тяжёлый рабочий топ-сет задаёт ориентир дня, далее бэкофф-подходы на −12% веса.',
+              ],
+              dynamic_double: [
+                'Динамическая двойная прогрессия',
+                'каждый сет независимо идёт к верху диапазона повторов; вес шагает на сете, где цель выполнена.',
+              ],
+              rep_goal: [
+                'Целевая сумма повторений',
+                'сумма повторов во всех подходах тянется к целевому бюджету, затем шаг веса вверх.',
+              ],
+              step_loading: [
+                'Ступенчатая прогрессия',
+                'вес держится 2 недели для адаптации, затем плановый подъём на следующую ступень.',
+              ],
+              double_progression: [
+                'Двойная прогрессия',
+                'сначала доведите все подходы до верхней границы повторов на целевом RIR, затем минимальный шаг веса вверх и возврат к нижней границе диапазона.',
+              ],
+            };
+            const [stratTitle, stratDesc] = stratMap[strat] || stratMap.double_progression;
             const volGoalRu =
               snap.volumeGoal === 'mev'
                 ? 'ориентир на MEV (минимальный эффективный)'
@@ -833,12 +864,30 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                   : snap.volumeGoal === 'cut'
                     ? 'удержание объёма на сушке'
                     : 'MEV → MAV → MRV по неделям';
+            const RAMP_LABELS_RU: Record<string, string> = {
+              preloaded: 'с высокого старта',
+              flat: 'ровный объём',
+              gentle: 'мягкий вход',
+              build_up: 'наборный',
+              recovery_start: 'восстановительный',
+              aggressive: 'агрессивный',
+            };
             const rampRu =
               snap.volumeRamp && snap.volumeRamp !== 'standard'
-                ? ` · старт «${({ gentle: 'мягкий вход', build_up: 'наборный', recovery_start: 'восстановительный', aggressive: 'агрессивный' } as Record<string, string>)[snap.volumeRamp] || snap.volumeRamp}»`
+                ? ` · старт «${RAMP_LABELS_RU[snap.volumeRamp] || snap.volumeRamp}»`
                 : '';
             const effDeload = snap.autoDeload ?? autoDeload;
-            const deloadLabel = ({ volume: 'снижение объёма (−40%)', intensity: 'снижение весов (−20%)', full: 'лёгкая разгрузка', active_rest: 'активный отдых' } as Record<string, string>)[snap.deloadType || ''] || 'стандартный делод';
+            const DELOAD_LABELS_RU: Record<string, string> = {
+              volume: 'снижение объёма (−40%)',
+              intensity: 'снижение весов (−20%)',
+              full: 'лёгкая разгрузка',
+              active_rest: 'активный отдых',
+              pump: 'памп-разгрузка (−35% сетов, 75% веса)',
+              taper: 'подводка / тапер',
+              standard: 'классический делод',
+              none: 'без авто-разгрузки',
+            };
+            const deloadLabel = DELOAD_LABELS_RU[snap.deloadType || ''] || 'стандартный делод';
             const deloadRu = effDeload ? `разгрузка — ${deloadLabel}` : 'без авто-разгрузки';
             return (
               <>
@@ -1661,7 +1710,10 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                         const edit = hasExplicitEdit
                           ? { ...storedEdit!, exerciseKey }
                           : { sets: adjSets0, reps: e.workSets[0]?.reps || 10, weight: adjW, exerciseKey };
-                        const isEditing = editMode?.dayIdx === si && editMode?.exIdx === ei;
+                        const isEditing =
+                          (editMode?.week == null || editMode.week === wk.week) &&
+                          editMode?.dayIdx === si &&
+                          editMode?.exIdx === ei;
                         const comment =
                           e.comment ||
                           exerciseComment(
@@ -1932,10 +1984,13 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                       : setSubTarget({ dayIdx: si, exIdx: ei, sessionIdx: si })
                                   }
                                   title="Заменить"
+                                  aria-label="Заменить упражнение"
                                   style={{
-                                    padding: '3px 8px',
+                                    padding: '6px 10px',
+                                    minHeight: 44,
+                                    minWidth: 44,
                                     borderRadius: 8,
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: 600,
                                     cursor: 'pointer',
                                     border: '1px solid rgba(0,230,138,0.2)',
@@ -1947,8 +2002,9 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                 </button>
                                 <button
                                   type="button"
+                                  aria-label={isEditing ? 'Завершить правку упражнения' : 'Править упражнение'}
                                   onClick={() => {
-                                    const nextEditing = isEditing ? null : { dayIdx: si, exIdx: ei };
+                                    const nextEditing = isEditing ? null : { week: wk.week, dayIdx: si, exIdx: ei };
                                     setEditMode(nextEditing);
                                     if (nextEditing && collapsedExercises.has(exCollapseKey)) {
                                       setCollapsedExercises((prev) => {
@@ -1960,9 +2016,11 @@ export const BbPlanStep: React.FC<BbPlanStepProps> = React.memo(
                                   }}
                                   title="Править"
                                   style={{
-                                    padding: '3px 8px',
+                                    padding: '6px 10px',
+                                    minHeight: 44,
+                                    minWidth: 44,
                                     borderRadius: 8,
-                                    fontSize: 11,
+                                    fontSize: 12,
                                     fontWeight: 600,
                                     cursor: 'pointer',
                                     border: '1px solid rgba(255,255,255,0.1)',

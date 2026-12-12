@@ -334,11 +334,11 @@ export function buildSpecializationSchedule(
     cursor = start > cursor ? b.weekEnd + 1 : Math.max(cursor, b.weekEnd + 1);
   }
   if (cursor <= safeTotalWeeks) filled.push({ id: `balance-${cursor}`, weekStart: cursor, weekEnd: safeTotalWeeks, targets: [] });
-  const primary = filled.find(b => b.targets.length > 0);
+  const primaryTargets = [...new Set(filled.flatMap(b => b.targets))];
   return {
     blocks: filled.length > 0 ? filled : [{ id: 'balance-1', weekStart: 1, weekEnd: safeTotalWeeks, targets: [] }],
     active: filled.some(b => b.targets.length > 0),
-    primaryTargets: primary ? primary.targets : [],
+    primaryTargets,
     focus,
     weak: base.weak,
   };

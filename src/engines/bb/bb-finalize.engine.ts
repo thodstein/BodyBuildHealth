@@ -32,6 +32,7 @@ function finalizeSessionLimits(options: BBFinalizeOptions, plan?: any) {
       pedDoses: (options as any).pedDoses,
       volumeRegime: (options as any).volumeRegime,
       trainingVolumeMode: (options as any).trainingVolumeMode,
+      volumeGoal: options.volumeGoal ?? (plan as any)?.volumeGoal,
     } as any,
     plan?.pattern ? { id: plan.pattern.id } as any : undefined,
   );
@@ -3859,7 +3860,7 @@ export function applySpecializationPass(plan: BBPlan, options: BBFinalizeOptions
 
   const gradedSet = new Set(options.gradedMuscles || []);
   for (const week of plan.weeks) {
-    if (week.phase === 'deload' || isTaperPrepOrPeakWeek(week)) continue;
+    if (isDeloadLikeWeek(week) || week.phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week)) continue;
     const wkExcl = expandExcludedMuscles([...(options.excludedMuscles || []), ...(Array.isArray((week as any).excludedMuscles) ? (week as any).excludedMuscles : [])]);
     const weekTargets = (schedule && schedule.active)
       ? specResForWeekSchedule(schedule, week.week).targets
@@ -4447,12 +4448,23 @@ function assignSchemeSets(ex: any, sets: number, cfg: { reps: [number, number]; 
     ex.restSeconds = cfg.rest;
     (ex as any).schemeAssignedSets = sets;
     (ex as any).schemeLabel = cfg.label;
+    const applyWeightScale = weightScale !== 1 && !(ex as any).__schemeWeightScaled;
     if (Array.isArray(ex.workSets) && ex.workSets.length > 0) {
       const sample = ex.workSets[ex.workSets.length - 1];
-      const scaledW = weightScale !== 1 && Number(sample.weight) > 0
+      const scaledW = applyWeightScale && Number(sample.weight) > 0
         ? Math.max(5, Math.round(Number(sample.weight) * weightScale * 10) / 10)
         : sample.weight;
       ex.workSets = Array.from({ length: sets }, () => ({ ...sample, weight: scaledW, reps: cfg.reps[1], restSeconds: cfg.rest, ...(cfg.tempo ? { tempo: cfg.tempo } : {}) }));
+    }
+    if (applyWeightScale) {
+      (ex as any).__schemeWeightScaled = true;
+      if (Array.isArray(ex.warmupSets) && ex.warmupSets.length > 0) {
+        ex.warmupSets = ex.warmupSets.map((ws: any) => ({
+          ...ws,
+          ...(Number.isFinite(Number(ws?.load)) ? { load: Math.max(0, Math.round(Number(ws.load) * weightScale * 2) / 2) } : {}),
+          ...(Number.isFinite(Number(ws?.weight)) ? { weight: Math.max(0, Math.round(Number(ws.weight) * weightScale * 2) / 2) } : {}),
+        }));
+      }
     }
     if (!String(ex.comment || '').includes(cfg.label)) {
       ex.comment = (ex.comment || '') + (ex.comment ? ' · ' : '') + `${cfg.label} (${sets}×${cfg.reps[0]}-${cfg.reps[1]}, отдых ${cfg.rest}с)`;
@@ -4479,7 +4491,7 @@ export function applyVolumeScheme(plan: BBPlan, scheme: string, opts?: { fst7Sev
   const fst7MrvSkips: string[] = [];
   const fst7Overflow: Array<{ muscle: string; extra: number }> = [];
   for (const week of plan.weeks) {
-    if (week.phase === 'deload' || isTaperPrepOrPeakWeek(week)) continue;
+    if (isDeloadLikeWeek(week) || week.phase === 'deload' || (week as any).deload || isTaperPrepOrPeakWeek(week)) continue;
     const weekDirect: Record<string, number> = {};
     for (const s of week.sessions) for (const e of s.exercises) {
       if ((e as any).warmupActivator) continue;
@@ -5112,6 +5124,13 @@ function enforceBodyweightPullCapability(plan: BBPlan, options: BBFinalizeOption
             delete other.supersetWith;
             delete other.supersetGroup;
             delete other.supersetSlot;
+            if (Number(other.restSeconds) <= 25) {
+              const restored = other.character === 'тяж' ? 180 : 75;
+              other.restSeconds = restored;
+              if (Array.isArray(other.workSets)) {
+                for (const ws of other.workSets) if (ws && Number(ws.restSeconds) <= 25) ws.restSeconds = restored;
+              }
+            }
           }
         }
         const host = session.exercises
@@ -5191,6 +5210,8 @@ export function enforceFinalEffectiveMrv(plan: BBPlan): void {
           .sort((a: any, b: any) => (b.iso - a.iso) || ((a.e.sets || 0) - (b.e.sets || 0)) || (b.count - a.count));
         for (const { e, s } of removable as any[]) {
           if (need <= 0) break;
+          // Динамическая проверка: не опустошаем сессию, если предыдущая итерация уже сняла парное упражнение.
+          if (sameMuscleIn(s) <= 1) continue;
           const oldName = String(e.name || e.exerciseName || '');
           s.exercises = s.exercises.filter((x: any) => x !== e);
           for (const other of s.exercises as any[]) {
@@ -5198,6 +5219,13 @@ export function enforceFinalEffectiveMrv(plan: BBPlan): void {
               delete other.supersetWith;
               delete other.supersetGroup;
               delete other.supersetSlot;
+              if (Number(other.restSeconds) <= 25) {
+                const restored = other.character === 'тяж' ? 180 : 75;
+                other.restSeconds = restored;
+                if (Array.isArray(other.workSets)) {
+                  for (const ws of other.workSets) if (ws && Number(ws.restSeconds) <= 25) ws.restSeconds = restored;
+                }
+              }
             }
           }
           remainingDirect -= (e.sets || 0);
@@ -5305,11 +5333,22 @@ function applyAdaptivePhaseSafety(plan: BBPlan): void {
     const isDeloadWeek = isDeloadLikeWeek(week) || weekPhase === 'transition';
     if (!isDeloadWeek) continue;
     const previous = plan.weeks[index - 1];
+    const prevAll = previous.sessions.flatMap(item => item.exercises).filter((item: any) => !item?.warmupActivator);
     for (const session of week.sessions) {
       for (const exercise of session.exercises) {
-        const previousExercise = previous.sessions.flatMap(item => item.exercises).find(item => item.name === exercise.name && item.muscle === exercise.muscle);
-        const previousSets = previousExercise?.sets ?? exercise.sets;
-        const targetSets = Math.max(1, Math.ceil(previousSets * 0.6));
+        if ((exercise as any).warmupActivator) continue;
+        const exactPrev = prevAll.find(item => item.name === exercise.name && item.muscle === exercise.muscle);
+        if (!exactPrev) {
+          // Ротированное упражнение в неделе, уже построенной как разгрузка: не режем повторно.
+          exercise.rir = Math.max(3, exercise.rir ?? 2);
+          exercise.workSets = (exercise.workSets || []).slice(0, exercise.sets).map(set => ({ ...set, rir: Math.max(3, set.rir ?? 2) }));
+          continue;
+        }
+        const previousSets = exactPrev.sets;
+        const isMiniDeload = (week as any).deloadType === 'mini'
+          || /мини-делоад|mini/i.test(String(exercise.comment || ''));
+        const ratio = isMiniDeload ? 0.7 : 0.6;
+        const targetSets = Math.max(1, Math.ceil(previousSets * ratio));
         if (exercise.sets > targetSets) exercise.sets = targetSets;
         exercise.rir = Math.max(3, exercise.rir ?? 2);
         exercise.workSets = (exercise.workSets || []).slice(0, exercise.sets).map(set => ({ ...set, rir: Math.max(3, set.rir ?? 2) }));
@@ -5928,7 +5967,24 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
     },
     weeks: plan.weeks.map(week => ({
       ...week,
-      sessions: week.sessions.map(session => ({ ...session, exercises: [...session.exercises] })),
+      sessions: week.sessions.map(session => ({
+        ...session,
+        exercises: session.exercises.map((ex: any) => ({
+          ...ex,
+          ...(Array.isArray(ex?.repsRange) ? { repsRange: [...ex.repsRange] } : {}),
+          ...(Array.isArray(ex?.workSets)
+            ? {
+                workSets: ex.workSets.map((ws: any) => ({
+                  ...ws,
+                  ...(Array.isArray(ws?.miniSets) ? { miniSets: ws.miniSets.map((ms: any) => ({ ...ms })) } : {}),
+                })),
+              }
+            : {}),
+          ...(Array.isArray(ex?.warmupSets)
+            ? { warmupSets: ex.warmupSets.map((ws: any) => ({ ...ws })) }
+            : {}),
+        })),
+      })),
     })),
   };
   (next as any).buildContext = {
@@ -6033,10 +6089,15 @@ export function finalizeBBPlan(plan: BBPlan, options: BBFinalizeOptions = {}): B
   // Generic taper: последние 3 недели перед deload/концом — объём ×0.75/0.50.
   // Leg/back heavy allocation не должен раздувать taper (иначе ×0.5 от накрученных 12).
   const isGenericTaperWeek = (w: any): boolean => {
-    const total = next.weeks.length;
-    if (total < 4) return false;
     if (isPrepControlled(w)) return false;
     if (w.phase === 'deload' || (w as any).deload) return false;
+    const total = next.weeks.length;
+    if (total < 4) return false;
+    const patId = String((next as any).pattern?.id || '');
+    const isProgramSource = patId.startsWith('program_') || patId.startsWith('cycle');
+    if (options.autoTaper === false && !isProgramSource && (w as any).taperApplied !== true && (w as any).taper !== true) {
+      return false;
+    }
     return w.week >= total - 2;
   };
   // Final hard invariant for adaptive high-volume leg sessions. This is kept
@@ -6244,13 +6305,9 @@ for (const week of next.weeks) {
         maxExercises: options.maxExercises ?? (isPPLPattern(options, next) ? 12 : 10),
         maxWorkingSets,
         minSetsByMuscle: sessionGuard,
-        // BIG-сессии курса не влезают в дефолтные 100 мин движка: тайм-трим
-        // сбривал бы руки/добивки под корень при защищённых праймари.
-        // Лимит времени — пара к сет-бюджету (65 сетов × ~150 с ≈ 165 мин),
-        // условия те же, что у сет-капа: стаж 6+ на enhanced/курсе — 165 мин,
-        // остальной курс — 120, натуралы — дефолт движка.
-        maxTimeSeconds: (options.trainingYears ?? 0) >= 6 && (options.level === 'enhanced' || options.onCourse) ? 165 * 60
-          : options.onCourse ? 120 * 60 : undefined,
+        ...(options.avoidAxialLoad ? { maxAxial: 8 } : {}),
+        maxTimeSeconds: (options.trainingYears ?? 0) >= 6 && (options.level === 'enhanced' || options.onCourse) ? 175 * 60
+          : options.onCourse ? 135 * 60 : 112 * 60,
       });
       if (fitted.removed.length > 0) {
         next.rationale.push(`Fatigue budget: ${session.sessionTag || `день ${session.day}`} — удалено ${ruAdjCount(fitted.removed.length, RU_ADJ_SECONDARY, RU_EXERCISES)}, расчётная длительность ${Math.round(fitted.cost.timeSeconds / 60)} мин.`);
@@ -7492,6 +7549,8 @@ for (const week of next.weeks) {
             const rp = classifyBackExercise(x.name).pattern;
             if (rp === 'vertical_pull') return false;
             if (!['heavy_row', 'supported_row', 'unilateral_row', 'lat_isolation'].includes(rp)) return false;
+            if (isBBJunk(x) || isInappropriateBB(x)) return false;
+            if (!isPoolAllowed(options.level, x)) return false;
             if (options.excludedExercises?.includes(x.id) || options.excludedExercises?.includes(x.name)) return false;
             if (options.avoidAxialLoad && isAxialLoadExercise(x)) return false;
             if (isMobilityRestricted(x, options.mobilityRestrictions)) return false;
@@ -7499,9 +7558,13 @@ for (const week of next.weeks) {
             return true;
           });
           if (!rep) continue;
+          const prevName = String(dup.name || dup.exerciseName || '');
           used.add(rep.name);
           dup.name = rep.name;
           dup.exerciseName = rep.name;
+          for (const other of s.exercises as any[]) {
+            if (other !== dup && other.supersetWith === prevName) other.supersetWith = rep.name;
+          }
           const ann = annotateBackExercise(dup);
           dup.movementPattern = ann.movementPattern;
           dup.backSubgroup = ann.backSubgroup;
@@ -7520,10 +7583,11 @@ for (const week of next.weeks) {
         delete e.supersetWith;
         delete e.supersetGroup;
         delete e.supersetSlot;
+        const baseRest = Number(e.restSeconds) > 25 ? Number(e.restSeconds) : (e.character === 'тяж' ? 180 : 75);
+        if (Number(e.restSeconds) <= 25) e.restSeconds = baseRest;
         if (Array.isArray(e.workSets)) {
-          const baseRest = Number(e.restSeconds) || 90;
           for (const ws of e.workSets) {
-            if (ws && Number(ws.restSeconds) === 0) ws.restSeconds = baseRest;
+            if (ws && Number(ws.restSeconds) <= 25) ws.restSeconds = baseRest;
           }
         }
         if (e.comment) e.comment = e.comment.replace(/\s*\[Суперсет с:[^\]]*\]/, '').replace(/Суперсет с\s*“[^”]*”\s*·?/g, '').trim();
@@ -7549,6 +7613,7 @@ for (const week of next.weeks) {
           pedDoses: (options as any).pedDoses,
           volumeRegime: (options as any).volumeRegime,
           trainingVolumeMode: (options as any).trainingVolumeMode,
+          volumeGoal: options.volumeGoal ?? (next as any)?.volumeGoal,
         } as any,
         (next as any).pattern ? { id: (next as any).pattern.id } as any : undefined,
       ).maxWorkingSets;
@@ -7672,6 +7737,7 @@ for (const week of next.weeks) {
           pedDoses: (options as any).pedDoses,
           volumeRegime: (options as any).volumeRegime,
           trainingVolumeMode: (options as any).trainingVolumeMode,
+          volumeGoal: options.volumeGoal ?? (next as any)?.volumeGoal,
         } as any,
         (next as any).pattern ? { id: (next as any).pattern.id } as any : undefined,
       ).maxWorkingSets;
@@ -7681,9 +7747,10 @@ for (const week of next.weeks) {
     } catch { lateCap = 34; }
     for (const week of next.weeks) {
       if ((week as any).phase === 'deload' || (week as any).deload) continue;
-      const includeOptionalInCap = /fullbody/i.test(String((next as any).pattern?.id || (options as any).patternId || ''));
       for (const s of week.sessions) {
         const tag = s.sessionTag || '';
+        const includeOptionalInCap = /fullbody/i.test(String((next as any).pattern?.id || (options as any).patternId || ''))
+          || /fullbody/i.test(String(tag));
         const allWorking = s.exercises.filter((e: any) => !(e as any).warmupActivator);
         const workingEx = includeOptionalInCap
           ? allWorking
@@ -7989,17 +8056,20 @@ for (const week of next.weeks) {
     for (const session of week.sessions) {
       const tag = session.sessionTag || '';
       const isUpperPull = /Pull|Back|Upper|FullBody|Torso|Shoulders|ChestBack|ShouldersArms/.test(tag);
-      const isLegsDay = /Legs|Lower/.test(tag);
+      const isForearmsDay = isUpperPull || /Arms|Limbs/.test(tag);
+      const isLegsDay = /Legs|Lower|Limbs|GlutesHams/.test(tag);
       session.exercises = session.exercises.filter(ex => {
         if ((ex as any).warmupActivator) return true;
-        if (ex.muscle === 'traps' || ex.muscle === 'forearms') return isUpperPull;
+        if (ex.muscle === 'traps') return isUpperPull;
+        if (ex.muscle === 'forearms') return isForearmsDay;
         if (ex.muscle === 'calves') return isLegsDay || /FullBody|Lower/.test(tag);
         return true;
       });
       // Убрать stale-комментарий/инструкцию, если остался от чужой мышцы (slot-замена).
       for (const ex of session.exercises) {
         if (ex.comment && /Основное: (chest|back|quads|shoulders)/.test(ex.comment) && ex.muscle !== 'chest' && ex.muscle !== 'back' && ex.muscle !== 'quads' && ex.muscle !== 'shoulders') {
-          ex.comment = `⚡ ${ex.name} — вспомогательная работа (${ex.muscle}). См. паттерн/хват выше.`;
+          const muscleRu = MUSCLE_LABEL_RU[ex.muscle] || ex.muscle;
+          ex.comment = `⚡ ${ex.name} — вспомогательная работа (${muscleRu}). См. паттерн/хват выше.`;
           ex.executionProfile = undefined;
         }
       }

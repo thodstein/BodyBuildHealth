@@ -191,20 +191,24 @@ export function auditPlanExercises(plan: any): PlanExerciseAudit | null {
 
   // покрытие углов/строгих/регионов per muscle
   for (const [muscle, bm] of Object.entries(byMuscle)) finalizeBucket(muscle, bm);
-  // …и per head: углы/строгие/субрегионы берём из канонической мышцы
-  // (иначе для зоны покрытие было бы «0 из 0»), а сет-факты — свои.
-  for (const [zone, bm] of Object.entries(byZone)) {
-    if (bm) finalizeBucket(String(canonicalOfZone(zone)), bm);
+  // Для отдельных головок (byZone) считаем только avgSfr и fatigueDensity — без полного мышечного грейдинга углов/строгих групп.
+  for (const bm of Object.values(byZone)) {
+    if (!bm) continue;
+    let sSum = 0, sCnt = 0;
+    for (const e of bm.exercises) if (e.sfr != null) { sSum += e.sfr * e.directSets; sCnt += e.directSets; }
+    bm.avgSfr = sCnt ? Math.round((sSum / sCnt) * 10) / 10 : null;
+    bm.fatigueDensity = bm.totalSets ? Math.round((bm.exercises.reduce((a, e) => a + e.fatigueWeighted, 0) / bm.totalSets) * 100) / 100 : 0;
   }
 
   const avgSfr = sfrCnt ? Math.round((sfrSum / sfrCnt) * 10) / 10 : null;
   const lengthenedRatio = totalSets ? Math.round((lengthened / totalSets) * 100) / 100 : 0;
   const unilateralRatio = totalSets ? Math.round((unilateralSets / totalSets) * 100) / 100 : 0;
   const fatigueDensity = totalSets ? Math.round((totalFatigueWeighted / totalSets) * 100) / 100 : 0;
+  const weekCount = Math.max(1, (plan.weeks as any[]).length);
 
   const flags: string[] = [];
   if (avgSfr != null && avgSfr < 3.5) flags.push('lowSFR');
-  if (avgSfr != null && avgSfr < 4.0) flags.push('midSFR');
+  else if (avgSfr != null && avgSfr < 4.0) flags.push('midSFR');
   if (lengthenedRatio < 0.3) flags.push('missingLengthened');
   if (unilateralRatio < 0.08) flags.push('lowUnilateral');
   if (fatigueDensity > 1.35) flags.push('highFatigue');
@@ -218,13 +222,12 @@ export function auditPlanExercises(plan: any): PlanExerciseAudit | null {
     if (bm.regionalCoverage.total) globalRegional[m] = { total: bm.regionalCoverage.total, covered: bm.regionalCoverage.covered };
   }
 
-  // singleAngle flag: мышца с 1 углом при ≥6 сетов
-  for (const [m, bm] of Object.entries(byMuscle)) if (bm.angleCoverage.total > 1 && bm.angleCoverage.covered === 1 && bm.totalSets >= 6) flags.push(`singleAngle:${m}`);
-  // missingShortened flag («сечка»): мышца с объёмом ≥6 сетов без пиковой работы —
-  // детализация/сепарация без короткой позиции не строится (зеркало lengthenedRatio<0.3)
-  for (const [m, bm] of Object.entries(byMuscle)) if (bm.totalSets >= 6 && bm.shortened === 0) flags.push(`missingShortened:${m}`);
-  // BB-D-28: объём есть, а темп не задан ни в одном сете — причина «темп» перестаёт быть мёртвой
-  for (const [m, bm] of Object.entries(byMuscle)) if (bm.totalSets >= 6 && bm.tempoSets === 0) flags.push(`noTempo:${m}`);
+  // singleAngle flag: мышца с 1 углом при ≥6 сетов/нед
+  for (const [m, bm] of Object.entries(byMuscle)) if (bm.angleCoverage.total > 1 && bm.angleCoverage.covered === 1 && (bm.totalSets / weekCount) >= 6) flags.push(`singleAngle:${m}`);
+  // missingShortened flag («сечка»): мышца с объёмом ≥6 сетов/нед без пиковой работы
+  for (const [m, bm] of Object.entries(byMuscle)) if ((bm.totalSets / weekCount) >= 6 && bm.shortened === 0) flags.push(`missingShortened:${m}`);
+  // BB-D-28: объём есть, а темп не задан ни в одном сете
+  for (const [m, bm] of Object.entries(byMuscle)) if ((bm.totalSets / weekCount) >= 6 && bm.tempoSets === 0) flags.push(`noTempo:${m}`);
 
   return {
     totalExercises: allEff.length,

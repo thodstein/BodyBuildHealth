@@ -13,12 +13,12 @@
 import type { Injury } from '../manual-plan-builder';
 
 export const MOBILITY_PATTERNS: Record<string, RegExp> = {
-  shoulder: /overhead|жим.*стоя|ohp|за.*голов|behind.?neck|upright.?row|тяга.*подбород|арнольд|arnold|отжиман.*брус|dips/i,
-  hip: /atg|ass.?to.?grass|глубок.*присед|гоблет.*присед|goblet.*squat|sissy|сисси|фронт.*присед|front.?squat|болгар|bulgarian|выпад|lunge|присед.*штанг|back.?squat/i,
-  ankle: /присед.*штанг|back.?squat|front.?squat|выпад|lunge|болгар|bulgarian/i,
-  knee: /разгибан.*ног|leg.?ext|сисси|sissy|глубок.*присед|atg|выпад|lunge|присед.*штанг|back.?squat|фронт.*присед|front.?squat/i,
+  shoulder: /overhead|жим.*стоя|ohp|за.*голов|из.?за.*голов|behind.?neck|upright.?row|тяга.*подбород|арнольд|arnold|отжиман.*брус|dips/i,
+  hip: /atg|ass.?to.?grass|глубок.*присед|гоблет.*присед|goblet.*squat|sissy|сисси|фронт.*присед|front.?squat|болгар|bulgarian|выпад|lunge|присед.*штанг|back.?squat|гакк|hack.?squat|пендул|pendulum.?squat/i,
+  ankle: /присед.*штанг|back.?squat|front.?squat|выпад|lunge|болгар|bulgarian|гакк|hack.?squat|смит|squat.?smith|пендул|pendulum.?squat/i,
+  knee: /разгибан.*ног|leg.?ext|сисси|sissy|глубок.*присед|atg|выпад|lunge|болгар|bulgarian|присед.*штанг|back.?squat|фронт.*присед|front.?squat|гакк|hack.?squat|жим.*ног|leg.?press|смит|squat.?smith|пендул|pendulum.?squat/i,
   lower_back: /станов.*классик|conventional.*deadlift|deadlift|тяга.*наклон|barbell.?row|good.?morning|гудморнинг|румынск|rdl|мёртв|мертв|присед.*штанг|back.?squat|тяга.*т-?гриф|t-?bar|гиперэкстенз|hyperext|ссб|safety.?squat|ssb|фронт.*присед|front.?squat/i,
-  wrist: /штанг.*бицепс|бицепс.*штанг|barbell.?curl|француз.*(штанг|гриф)|french.?press.*barbell|skullcrusher.*barbell|фронтальн.*присед|front.?squat|отжиман.*пол|push.?up|жим.*штанг|barbell.*bench|bench.*press/i,
+  wrist: /штанг.*бицепс|бицепс.*штанг|подъ[её]м.*штанги.*бицепс|curl_bar|barbell.?curl|curl_ez|француз.*(штанг|гриф|жим)|french.?press.*bar|skullcrusher.*barbell|фронтальн.*присед|front.?squat|отжиман.*пол|push.?up|жим.*штанг|barbell.*bench|bench.*press/i,
 };
 
 export function isMobilityRestricted(ex: any, restrictions?: string[]): boolean {

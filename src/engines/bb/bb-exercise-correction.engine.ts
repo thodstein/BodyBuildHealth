@@ -2,7 +2,7 @@
  * bb-exercise-correction.engine.ts — коррекция упражнения (что делать).
  * Типы: substitute | add | modifyPattern | modifyExecution | modifyTempo | modifyROM | modifyLoad | mobilitySwap | unilateral
  */
-import { EXERCISE_CATALOG, canReplace } from '../../core/exercise-catalog';
+import { EXERCISE_CATALOG, canReplace, getSubstitutes } from '../../core/exercise-catalog';
 import { getProfExecutionProfile } from './bb-execution-prof.engine';
 import { tempoFor } from './bb-tempo-rest';
 import { buildExerciseInstructions } from './bb-exercise-instructions.engine';
@@ -46,6 +46,22 @@ function rankSubstituteCandidates(
 ): Array<{ id: string; name: string; score: number; reason: string }> {
   const muscle = String(ctx.muscle || ex.muscle || '').toLowerCase();
   const curId = ex.id || '';
+  const curEntry = curId ? findCatalog(curId) : null;
+  let forbiddenIds: Set<string> | null = null;
+  if (curId) {
+    try {
+      const sub = getSubstitutes(curId);
+      if (sub?.forbidden?.length) forbiddenIds = new Set(sub.forbidden.map((f) => f.id));
+    } catch { /* ignore */ }
+  }
+  const isForbiddenSub = (targetId: string): boolean => {
+    if (!curId || !targetId) return false;
+    if (curEntry?.cannotReplace?.includes(targetId)) return true;
+    const tEntry = findCatalog(targetId);
+    if (tEntry?.cannotReplace?.includes(curId)) return true;
+    if (forbiddenIds?.has(targetId)) return true;
+    return false;
+  };
   // MAX PRO ранжир (статический импорт, без require — ESM/browser-safe)
   try {
     const ranked = rankCorrectionsForWeak(muscle, null, {
@@ -57,7 +73,7 @@ function rankSubstituteCandidates(
       missingStrict: ctx.missingStrict,
       inPlanIds: [...(ctx.inPlanIds || []), ...(curId ? [curId] : [])],
       sex: ctx.sex,
-    });
+    }).filter((r) => !isForbiddenSub(r.id));
     if (ranked.length > 0) return ranked.map((r) => ({ id: r.id, name: r.name, score: r.score, reason: r.reason }));
   } catch { /* fallback ниже */ }
   // K6: fallback-пул с РЕАЛЬНЫМИ фильтрами (раньше пустые if-блоки только обещали фильтры):
@@ -65,6 +81,7 @@ function rankSubstituteCandidates(
   const pool = EXERCISE_CATALOG.filter(c => {
     if (muscle && c.group !== muscle) return false;
     if (c.id === curId) return false;
+    if (isForbiddenSub(c.id)) return false;
     if (!equipmentAllows((c as any).equipment, ctx.equipment, { machineAlways: false })) return false;
     if (isMobilityRestricted(c, ctx.mobilityRestrictions)) return false;
     return true;

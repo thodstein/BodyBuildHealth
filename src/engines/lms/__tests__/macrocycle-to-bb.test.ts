@@ -86,8 +86,8 @@ describe('macrocycleToBBProgram', () => {
         );
         if (compoundSets.length > 0) {
           for (const s of compoundSets) {
-            expect(s.rir).toBeGreaterThanOrEqual(0);
-            expect(s.rir).toBeLessThanOrEqual(1);
+            expect(s.rir).toBeGreaterThanOrEqual(2);
+            expect(s.rir).toBeLessThanOrEqual(3);
           }
         }
       }

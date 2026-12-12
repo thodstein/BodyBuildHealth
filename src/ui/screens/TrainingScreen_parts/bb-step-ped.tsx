@@ -95,10 +95,15 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
   const femaleSafety = !isMinor && sex === 'female' && peds.length > 0
     ? assessFemalePedSafety({ sex, peds, pedDoses })
     : null;
-  const canBlastCruise = !isMinor && peds.length > 0 && coursePhase !== 'pct' && coursePhase !== 'off';
+  const effectiveCoursePhase =
+    manualPedPhase !== 'auto'
+      ? (manualPedPhase === 'on' ? 'course' : manualPedPhase)
+      : coursePhase;
+  const isPedPhaseSuppressed = effectiveCoursePhase === 'pct' || effectiveCoursePhase === 'off';
+  const canBlastCruise = !isMinor && peds.length > 0 && !isPedPhaseSuppressed;
   /* Пресет — явная макро-команда над настройками шага 1: применяем и СООБЩАЕМ,
      что изменили (раньше перезапись была тихой, а meadows не делал ничего). */
-  const methPreview = !isMinor && peds.length > 0
+  const methPreview = !isMinor && peds.length > 0 && !isPedPhaseSuppressed
     ? (() => {
         try {
           return recommendPEDMethodology({ peds: peds as any, pedDoses, level, goal, focus: trainingFocus, totalWeeks: weeks, phaseOverride: pedPhaseOverride });
@@ -213,7 +218,7 @@ export const BbPedWorkMaxStep: React.FC<BbPedWorkMaxStepProps> = ({
       />
       <PedAdaptationCard adaptation={pedAdapt} />
 
-      {!isMinor && peds.length > 0 && (() => {
+      {!isMinor && peds.length > 0 && !isPedPhaseSuppressed && (() => {
         try {
           const meth = recommendPEDMethodology({ peds: peds as any, pedDoses, level, goal, focus: trainingFocus, totalWeeks: weeks, phaseOverride: pedPhaseOverride });
           return (

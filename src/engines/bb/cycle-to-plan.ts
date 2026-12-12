@@ -124,7 +124,7 @@ function computeAcwrCyclePlan(): { ratio: number; zone: 'undertrained' | 'optima
     if (!sessions || sessions.length < 2) return { ratio: 1, zone: 'optimal' };
     const daily = toDailyLoads(sessions as any);
     const r = acuteChronicRatio(daily);
-    if (!r || !isFinite(r.ratio)) return { ratio: 1, zone: 'optimal' };
+    if (!r || !isFinite(r.ratio) || (r as any).lowBase) return { ratio: 1, zone: 'optimal' };
     const zone = r.ratio < 0.8 ? 'undertrained' : r.ratio <= 1.3 ? 'optimal' : r.ratio <= 1.5 ? 'caution' : 'dangerous';
     return { ratio: r.ratio, zone };
   } catch {
@@ -235,7 +235,7 @@ export function programToCycleTemplate(program: FullProgram): SRCycleTemplate {
                       : 'Грудь',
         coef: 1.0,
         mnosz: 1,
-        load: rir <= 1 ? 'Тяжелая' : rir <= 3 ? 'Тяжелая' : 'Средняя',
+        load: rir <= 1 ? 'Тяжелая' : rir <= 3 ? 'Средняя' : 'Легкая',
         sets: [{ pct, reps, sets: ex.sets, rir }] as SRSetSpec[],
       };
       exercises.push(spec);
@@ -1958,6 +1958,39 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
     const weekDate = addDaysISO(today, (w - 1) * 7);
     const weekExcluded = w === 1 ? excludedMuscles : getExcludedMuscles(injuries, weekDate);
     const weekGraded = w === 1 ? gradedInjuries : getGradedInjuries(injuries, weekDate);
+    const weekSynCycle = w === 1
+      ? { mobilityRestrictions: effCycleMob, syndromeBannedNeedles: cycleSynBanned, avoidAxialLoad: cycleSynAxial }
+      : resolveInjurySyndromeFilters(injuries, weekDate, input.mobilityRestrictions || []);
+    const weekCycleMob = weekSynCycle.mobilityRestrictions;
+    const weekAvoidAxialCycle = !!avoidAxialLoad || weekSynCycle.avoidAxialLoad;
+    const weekCycleBannedIds = weekSynCycle.syndromeBannedNeedles.length > 0
+      ? EXERCISE_CATALOG.filter((ex: any) => {
+          const hay = `${ex.id || ''} ${ex.name || ''} ${ex.movementPattern || ''}`.toLowerCase();
+          return weekSynCycle.syndromeBannedNeedles.some((n: string) => hay.includes(String(n).toLowerCase()));
+        }).flatMap((ex: any) => [ex.id, ex.name].filter(Boolean))
+      : [];
+    const weekMergedExcl = weekCycleBannedIds.length > 0 ? [...excludedExercises, ...weekCycleBannedIds] : mergedExcl;
+    const weekExclIdSet = weekCycleBannedIds.length > 0 ? new Set(weekMergedExcl) : exclIdSet;
+    const weekExclNameSet = weekCycleBannedIds.length > 0
+      ? new Set(weekMergedExcl.map((id) => EXERCISE_CATALOG.find((e) => e.id === id)?.name || id).filter(Boolean))
+      : exclNameSet;
+    const weekExclPartial = weekCycleBannedIds.length > 0
+      ? weekMergedExcl.map((id) => EXERCISE_CATALOG.find((e) => e.id === id)?.name || id).filter(Boolean)
+      : exclPartial;
+    const weekCycleSafety: CycleReplacementSafety = weekCycleBannedIds.length > 0 || w > 1
+      ? {
+          exclIds: weekExclIdSet,
+          exclNames: weekExclNameSet,
+          avoidAxialLoad: weekAvoidAxialCycle,
+          mobilityRestrictions: weekCycleMob,
+          equipment,
+        }
+      : cycleSafety;
+    const cycleLenCycle = input.cycleLength ?? 28;
+    const dynCycleDayCycle = Number.isFinite(input.cycleDay)
+      ? (((Number(input.cycleDay) - 1 + (w - 1) * 7) % cycleLenCycle) + cycleLenCycle) % cycleLenCycle + 1
+      : input.cycleDay;
+    const weekCycleDayMult = cycleVolumeFactor(dynCycleDayCycle, cycleLenCycle, input.sex ?? 'male');
     // L7: для каждой недели берём дословный набор дней из tpl.weeks[w-1], если есть.
     const currentWeekDays = hasExplicitWeeks && (cycle as any).weeks[w - 1] ? (cycle as any).weeks[w - 1] : week1Days;
     const sessions: BBSession[] = currentWeekDays.map((daySpec: any, dayIdx: number) => {
@@ -2002,9 +2035,9 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
           };
           const catId = catEntry?.id || '';
           const isExcluded =
-            exclNameSet.has(bbExName) ||
-            exclIdSet.has(catId) ||
-            exclPartial.some((n) => n.includes(bbExName) || bbExName.includes(n));
+            weekExclNameSet.has(bbExName) ||
+            weekExclIdSet.has(catId) ||
+            weekExclPartial.some((n) => n.includes(bbExName) || bbExName.includes(n));
           if (isExcluded) {
             const rep = findReplacementForCycle(
               bbExName,
@@ -2012,7 +2045,7 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
               favNames,
               favIdSet,
               seenNames,
-              cycleSafety,
+              weekCycleSafety,
             );
             if (rep) {
               finalExName = rep.name;
@@ -2021,15 +2054,15 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
               return null as any;
             }
           }
-          // Проверка: осевая нагрузка (если effAvoidAxialCycle) → замена на не-осевую
-          if (effAvoidAxialCycle && catEntry && isAxialLoadExercise(catEntry)) {
+          // Проверка: осевая нагрузка (если weekAvoidAxialCycle) → замена на не-осевую
+          if (weekAvoidAxialCycle && catEntry && isAxialLoadExercise(catEntry)) {
             const rep = findReplacementForCycle(
               finalExName,
               muscleGroupFromExName(finalExName, EXERCISE_CATALOG),
               favNames,
               favIdSet,
               seenNames,
-              cycleSafety,
+              weekCycleSafety,
             );
             if (rep) {
               finalExName = rep.name;
@@ -2049,7 +2082,7 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
               favNames,
               favIdSet,
               seenNames,
-              cycleSafety,
+              weekCycleSafety,
             );
             if (rep) {
               finalExName = rep.name;
@@ -2069,7 +2102,7 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
                 favNames,
                 favIdSet,
                 seenNames,
-                cycleSafety,
+                weekCycleSafety,
               );
               if (rep && /гакк|смит|жим ногами|тренаж|поддержан|на лавке|chest.?supported/.test(rep.name.toLowerCase())) {
                 finalExName = rep.name;
@@ -2078,14 +2111,14 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
             }
           }
           // PRO: mobility restrictions + суставные синдромы — замена упражнений по биомеханике
-          if (effCycleMob.length > 0 && catEntry && isMobilityRestricted(catEntry, effCycleMob)) {
+          if (weekCycleMob.length > 0 && catEntry && isMobilityRestricted(catEntry, weekCycleMob)) {
             const rep = findReplacementForCycle(
               finalExName,
               muscleGroupFromExName(finalExName, EXERCISE_CATALOG),
               favNames,
               favIdSet,
               seenNames,
-              cycleSafety,
+              weekCycleSafety,
             );
             if (rep) {
               finalExName = rep.name;
@@ -2105,7 +2138,7 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
                 favNames,
                 favIdSet,
                 seenNames,
-                cycleSafety,
+                weekCycleSafety,
               );
               if (rep) {
                 finalExName = rep.name;
@@ -2144,7 +2177,7 @@ export function convertCycleToBBPlan(input: CycleToPlanInput): BBPlan {
           // PED: primary × mrvMult, accessory × max(1, mrvMult×0.8) — как в buildBBPlan.
           // Для натуральных в adapt-режиме учитываем питание/восстановление/возраст/фазу цикла.
           // Faithful: pedFactor=1.0 — не меняем объём программы.
-          const envFactor = Math.max(0.75, recoveryMult * nutritionMult * labMult * ageMultCycle * cycleDayMult);
+          const envFactor = Math.max(0.75, recoveryMult * nutritionMult * labMult * ageMultCycle * weekCycleDayMult);
           const pedFactor =
             mode === 'adapt'
               ? peds.length > 0
@@ -3820,13 +3853,16 @@ export function programToBBPlan(program: FullProgram, opts: ProgramToBBPlanOpts)
           // (лютеиновая −5%) — паритет с generic-путём; дефолты (нет данных) = 1.0.
           const bodyCompFProgram = bodyCompVolumeFactor(opts.bodyFat, opts.targetBodyFat, g);
           if (bodyCompFProgram !== 1.0) adjSets = Math.round(adjSets * bodyCompFProgram);
-          const cycleFProgram = cycleVolumeFactor(opts.cycleDay, opts.cycleLength ?? 28, opts.sex ?? 'male');
+          const cycleLenProg = opts.cycleLength ?? 28;
+          const dynCycleDayProg = Number.isFinite(opts.cycleDay)
+            ? (((Number(opts.cycleDay) - 1 + wIdx * 7) % cycleLenProg) + cycleLenProg) % cycleLenProg + 1
+            : opts.cycleDay;
+          const cycleFProgram = cycleVolumeFactor(dynCycleDayProg, cycleLenProg, opts.sex ?? 'male');
           if (cycleFProgram !== 1.0) adjSets = Math.round(adjSets * cycleFProgram);
-          // Единый резолвер акцентов НЕДЕЛИ: focus ×1.3 / weak ×1.15 — без стэкинга.
+          // Единый резолвер акцентов НЕДЕЛИ: focus ×1.3 / weak ×1.2 / non-target ×0.7 — без стэкинга.
           const isWeakMuscle = isSpecializationWeak(muscle, weekSpec);
-          const isFocus = isSpecializationFocus(muscle, weekSpec);
-          if (isWeakMuscle) adjSets = Math.round(adjSets * 1.15);
-          if (isFocus) adjSets = Math.round(adjSets * 1.3);
+          const specFactorProgram = specializationVolumeFactor(muscle, weekSpec);
+          if (specFactorProgram !== 1.0) adjSets = Math.round(adjSets * specFactorProgram);
           if (isWeakMuscle) adjRir = Math.max(0, rir - 1);
           // P0-1: female posterior boost ×1.2 (паритет с generic-путём: glutes + hamstrings).
           // Волна 5.4: единый источник — femalePosteriorBoost (bb-demographics).

@@ -19,6 +19,7 @@ export interface RotationHistoryEntry {
   pattern: string;
   week: number;
   phase: string;
+  role?: 'primary' | 'accessory';
 }
 
 export interface RotationRecommendation {
@@ -75,6 +76,7 @@ export function extractRotationHistory(plan: BBPlan): RotationHistoryEntry[] {
           pattern: derivePattern(ex),
           week: w.week,
           phase: String(w.phase || 'accumulation'),
+          role: ex.role,
         });
       }
     }
@@ -93,12 +95,16 @@ export function canUseExercise(
   exerciseName: string,
   currentWeek: number,
   history: RotationHistoryEntry[],
+  role?: 'primary' | 'accessory',
 ): { allowed: boolean; cooldownRemaining: number; reason: string } {
-  const pattern = history.find(h => h.exerciseName === exerciseName)?.pattern || '';
-  // Проверка cooldown: не использовать упражнение в течение 4 недель после последнего использования
-  const lastUsed = history
-    .filter(h => h.exerciseName === exerciseName && h.week < currentWeek)
-    .sort((a, b) => b.week - a.week)[0];
+  const effectiveRole = role ?? history.find(h => h.exerciseName === exerciseName)?.role;
+  // Основные базовые движения (primary) освобождены от cooldown — их нужно держать стабильными для прогрессии.
+  if (effectiveRole === 'primary') {
+    return { allowed: true, cooldownRemaining: 0, reason: '' };
+  }
+  const prior = history.filter(h => h.exerciseName === exerciseName && h.week < currentWeek);
+  // Проверка cooldown: не использовать accessory-упражнение в течение 4 недель после последнего использования
+  const lastUsed = [...prior].sort((a, b) => b.week - a.week)[0];
 
   if (lastUsed) {
     const weeksSinceLastUse = currentWeek - lastUsed.week;
@@ -111,8 +117,8 @@ export function canUseExercise(
     }
   }
 
-  // Проверка max repeats per mesocycle
-  const useCount = history.filter(h => h.exerciseName === exerciseName).length;
+  // Проверка max repeats per mesocycle (только по прошедшим неделям)
+  const useCount = prior.length;
   if (useCount >= MAX_REPEATS_PER_MESO) {
     return {
       allowed: false,
@@ -161,24 +167,39 @@ export function analyzeRotation(plan: BBPlan): {
   const issues: string[] = [];
   const recommendations: RotationRecommendation[] = [];
 
-  // Проверка повторов в течение 4 недель
+  // Проверка повторов в течение 4 недель (только для accessory — primary освобождены)
   const exerciseWeeks: Record<string, number[]> = {};
+  const roleByName = new Map<string, 'primary' | 'accessory' | undefined>();
   for (const h of history) {
+    if (!roleByName.has(h.exerciseName)) roleByName.set(h.exerciseName, h.role);
     if (!exerciseWeeks[h.exerciseName]) exerciseWeeks[h.exerciseName] = [];
     exerciseWeeks[h.exerciseName].push(h.week);
   }
 
   for (const [name, weeks] of Object.entries(exerciseWeeks)) {
+    if (roleByName.get(name) === 'primary') continue;
     if (weeks.length < 2) continue;
     const sorted = [...weeks].sort((a, b) => a - b);
+    let minGap = Infinity;
     for (let i = 1; i < sorted.length; i++) {
       const gap = sorted[i] - sorted[i - 1];
       if (gap < COOLDOWN_WEEKS && gap > 0) {
+        if (gap < minGap) minGap = gap;
         issues.push(`${name}: повтор на неделях ${sorted[i - 1]} и ${sorted[i]} (gap ${gap} нед < ${COOLDOWN_WEEKS} cooldown).`);
       }
     }
     if (weeks.length > MAX_REPEATS_PER_MESO) {
       issues.push(`${name}: ${weeks.length} повторов за мезоцикл (максимум ${MAX_REPEATS_PER_MESO}).`);
+    }
+    if (minGap < COOLDOWN_WEEKS || weeks.length > MAX_REPEATS_PER_MESO) {
+      const cooldownRemaining = minGap < COOLDOWN_WEEKS ? COOLDOWN_WEEKS - minGap : 0;
+      recommendations.push({
+        exerciseName: name,
+        reason: minGap < COOLDOWN_WEEKS
+          ? `Чередуйте угол/хват внутри паттерна (cooldown ${cooldownRemaining} нед.)`
+          : `Превышен лимит повторов (${weeks.length} > ${MAX_REPEATS_PER_MESO}) — замените на альтернативу по паттерну`,
+        cooldownRemaining,
+      });
     }
   }
 

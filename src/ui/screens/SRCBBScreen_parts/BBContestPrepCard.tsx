@@ -128,7 +128,7 @@ export const BBContestPrepCard: React.FC<{
           </div>
           {plan && (
             <div style={{ color: 'var(--text, #fff)', marginTop: 2 }}>
-              {plan.preparation.weeks} нед подготовки · taper {plan.taper.weeks} нед · пик-неделя 7 дн
+              {plan.preparation.weeks} нед подготовки · тапер {plan.taper.weeks} нед · пик-неделя 7 дн
               {phaseNow && (
                 <span style={{ fontWeight: 700, color: PREP_PHASE_COLORS[phaseNow.key], marginLeft: 6 }}>
                   📍 {PREP_PHASE_LABELS[phaseNow.key]}{phaseNow.key !== 'show_day' ? ` (нед ${currentPrepWeek} из ${totalPrepWeeks})` : ''}
@@ -136,11 +136,16 @@ export const BBContestPrepCard: React.FC<{
               )}
             </div>
           )}
-          {!plan && (
-            <div style={{ color: 'var(--text, #fff)' }}>
-              Тапер {cfg.weeksOut} нед ({cfg.trainingProtocol}) · карбс {cfg.carbLoadStrategy} · вода {cfg.waterStrategy} · Na {cfg.sodiumStrategy}
-            </div>
-          )}
+          {!plan && (() => {
+            const protoRu: Record<string, string> = { maintain_intensity: 'интенсивность', pump_deplete: 'деплеция', minimal: 'минимальный' };
+            const carbRu: Record<string, string> = { front: 'впереди', back: 'в конце', mid: 'в середине', steady: 'ровно' };
+            const wsRu: Record<string, string> = { stable: 'ровно', mild_taper: 'мягкий', moderate: 'умеренный', aggressive: 'агрессивный' };
+            return (
+              <div style={{ color: 'var(--text, #fff)' }}>
+                Тапер {cfg.weeksOut} нед ({protoRu[cfg.trainingProtocol] || cfg.trainingProtocol}) · углеводы {carbRu[cfg.carbLoadStrategy] || cfg.carbLoadStrategy} · вода {wsRu[cfg.waterStrategy] || cfg.waterStrategy} · натрий {wsRu[cfg.sodiumStrategy] || cfg.sodiumStrategy}
+              </div>
+            );
+          })()}
           {plan && !compact && (
             <div style={{ display: 'flex', gap: 1, alignItems: 'center', marginTop: 5 }} title="Фазы цикла по неделям">
               {(() => {

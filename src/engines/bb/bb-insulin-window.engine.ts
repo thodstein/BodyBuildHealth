@@ -20,7 +20,7 @@ export function insulinWindowActive(input: InsulinWindowInput): boolean {
 export function applyInsulinWindowToPlan(plan: BBPlan, input: InsulinWindowInput): BBPlan {
   if (!insulinWindowActive(input)) return plan;
   // 26.09.2026 (аудит): идемпотентность — повторное применение дублировало rationale-строку.
-  if ((plan.rationale || []).some(r => String(r).includes('💉 Insulin window:'))) return plan;
+  if ((plan.rationale || []).some(r => /💉 (?:Insulin window:|GH\+insulin)/i.test(String(r)))) return plan;
   const copy: BBPlan = {
     ...plan,
     weeks: plan.weeks.map(w => ({ ...w, sessions: w.sessions.map(s => ({ ...s, exercises: s.exercises.map(e => ({ ...e, workSets: [...e.workSets] })) })) })),
@@ -33,6 +33,7 @@ export function applyInsulinWindowToPlan(plan: BBPlan, input: InsulinWindowInput
       // Только памп/лёг — тяж не трогаем
       if (s.character !== 'памп' && s.character !== 'лёг') continue;
       for (const ex of s.exercises) {
+        if ((ex as any).warmupActivator) continue;
         if (!ex.comment) ex.comment = '';
         if (!ex.comment.includes('Insulin window')) {
           ex.comment = `${ex.comment} | ${intraNote}`.trim().replace(/^\|\s*/, '');

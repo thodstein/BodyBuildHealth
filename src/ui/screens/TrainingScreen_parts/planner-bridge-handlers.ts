@@ -507,7 +507,7 @@ const tempoRollbackHandler: Handler = (payload, { program: p, update, showToast 
     showToast('⚠ Откат темпа: снимка нет (сначала примените темп)');
     return;
   }
-  if (snap.programId && snap.programId !== p.meta.id) {
+  if (snap.programId && p.meta?.id && snap.programId !== p.meta.id) {
     showToast('⚠ Откат темпа: снимок относится к другой программе', 'warning');
     return;
   }
@@ -871,8 +871,9 @@ const bbNutritionHandler: Handler = (payload, { showToast }) => {
   const trainDaysLabel = trainDays.length
     ? `Трен-дни: ${trainDays.map(day => ['Пн','Вт','Ср','Чт','Пт','Сб','Вс'][day - 1] ?? day).join(', ')} — углеводы выше в трен-дни, ниже в отдых.`
     : '';
+  const goalLabelMap: Record<string, string> = { mass: 'масса', hypertrophy: 'гипертрофия', cut: 'сушка', recomp: 'рекомпозиция', maintenance: 'поддержание', strength_mass: 'сила+масса', strength: 'сила' };
   const basisLabel = (typeof d?.weightKg === 'number' && d.weightKg > 0)
-    ? `Основа расчёта: вес ${d.weightKg} кг · цель ${d.goal || '—'} · ${d.sex === 'female' ? 'жен' : d.sex === 'male' ? 'муж' : 'пол не указан'} (ориентир; уточните в планировщике).`
+    ? `Основа расчёта: вес ${d.weightKg} кг · цель ${d.goal ? (goalLabelMap[d.goal] || d.goal) : '—'} · ${d.sex === 'female' ? 'жен' : d.sex === 'male' ? 'муж' : 'пол не указан'} (ориентир; уточните в планировщике).`
     : '';
   const insulinLabel = insulinCarbsG ? `Окно инсулина (${insulinIU ?? '?'} МЕ): ≥${insulinCarbsG} г быстрых углеводов в трен-день.` : '';
   const kcalLabel = kcal ? `Целевой калораж: ~${kcal} ккал/день.` : '';

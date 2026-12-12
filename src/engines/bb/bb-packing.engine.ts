@@ -124,15 +124,15 @@ export function distributePackingSets(
 ): number[] | null {
   const n = floors.length;
   if (n === 0 || caps.length !== n || locked.length !== n) return null;
-  const out = [...floors];
-  let remaining = total - floors.reduce((a, b) => a + b, 0);
+  const out = floors.map((f, i) => Math.min(f, caps[i] ?? f));
+  let remaining = total - out.reduce((a, b) => a + b, 0);
   if (remaining < 0) return null;
   // Фикс-категория: ровная доля, кламп 3–4 (план пользователя).
   for (let i = 0; i < n; i++) {
     if (!locked[i]) continue;
-    const want = Math.max(3, Math.min(4, evenShare));
-    if (want < floors[i]) return null;
-    remaining -= (want - floors[i]);
+    const want = Math.min(caps[i] ?? 4, Math.max(3, Math.min(4, evenShare)));
+    if (want < out[i]) return null;
+    remaining -= (want - out[i]);
     out[i] = want;
     if (remaining < 0) return null;
   }

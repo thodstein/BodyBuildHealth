@@ -19,7 +19,7 @@ import { epley1RM } from '../e1rm';
 import type { WorkoutSession, WorkoutExercise } from '../workout-logger.engine';
 import { prescribeLoad, type LoadStrategy } from './bb-autocoach.engine';
 import { EXERCISE_CATALOG } from '../../core/exercise-catalog';
-import { trueMuscleOf } from '../movement-pattern';
+import { trueMuscleOf, derivePattern } from '../movement-pattern';
 import { canonicalMuscle } from './bb-specialization.engine';
 import { bbExerciseTier } from './bb-exercise-tier.engine';
 import { localIsoDate } from '../../core/local-date';
@@ -229,12 +229,15 @@ function scaleWorkSetsFromTop(
   const arr = workSets || [];
   if (arr.length === 0) return [];
   const prevTop = Number(arr[0]?.weight) || 0;
+  const prevTopReps = Number(arr[0]?.reps) || nextReps;
   const ratio = prevTop > 0 && nextWeight > 0 ? nextWeight / prevTop : 1;
   return arr.map((ws, i) => {
     if (i === 0) return { ...ws, weight: nextWeight, reps: nextReps, rir: nextRir };
     const prevW = Number(ws?.weight) || 0;
     const scaledW = prevW > 0 ? Math.round(prevW * ratio * 2) / 2 : nextWeight;
-    return { ...ws, weight: scaledW, reps: nextReps, rir: nextRir };
+    const repOffset = Number.isFinite(Number(ws?.reps)) ? Number(ws.reps) - prevTopReps : 0;
+    const backoffReps = Math.max(1, nextReps + repOffset);
+    return { ...ws, weight: scaledW, reps: backoffReps, rir: nextRir };
   });
 }
 
@@ -307,6 +310,8 @@ export function applyFeedbackToBuild(
   const newWeeks = plan.weeks.map((wk, wIdx) => {
     if (wIdx === 0) return wk; // неделя 1 — без факта (нет предыдущей)
     if ((wk as any).deload || String((wk as any).phase || '').toLowerCase() === 'deload') return wk;
+    // Snapshot/commit carryState once per week so duplicate exercises in the same week share one weekly step.
+    const nextCarryUpdates = new Map<string, { topWeight: number; topReps: number; actualRir: number }>();
     const newSessions = wk.sessions.map(s => ({
       ...s,
       exercises: s.exercises.map((ex: BBExercise) => {
@@ -319,8 +324,9 @@ export function applyFeedbackToBuild(
         const exType = ex.role === 'primary' ? 'compound' : 'isolation';
         const phase = ((wk as any).phase || 'intensification') as any;
         const rec = prescribeLoad(strategy, cur.topWeight, cur.topReps, cur.actualRir, maxW, wk.week, tw, phase, exType, ex.role, plannedRir);
-        // Переносим предписанный прогресс на следующую неделю (накопительная прогрессия)
-        carryState.set(key, { topWeight: rec.nextWeight, topReps: rec.nextReps, actualRir: rec.nextRIR });
+        if (!nextCarryUpdates.has(key)) {
+          nextCarryUpdates.set(key, { topWeight: rec.nextWeight, topReps: rec.nextReps, actualRir: rec.nextRIR });
+        }
         const comment = (ex.comment || '') + ` | ↻ из факта: ${cur.topWeight}×${cur.topReps} RIR${cur.actualRir} → ${rec.nextWeight}×${rec.nextReps} RIR${rec.nextRIR}`;
         return {
           ...ex,
@@ -330,6 +336,9 @@ export function applyFeedbackToBuild(
         };
       }),
     }));
+    for (const [k, v] of nextCarryUpdates.entries()) {
+      carryState.set(k, v);
+    }
     return { ...wk, sessions: newSessions };
   });
 
@@ -357,13 +366,14 @@ export function applyDiaryVolumeCorrection(
   // умножал сеты ещё раз (adherence 0.75 дважды → 0.5625). Маркер в комментарии.
   const alreadyCorrected = plan.weeks.some(w => (w.sessions || []).some(s => (s.exercises || []).some(e => String(e.comment || '').includes('📉 объём скорректирован по дневнику'))));
   if (alreadyCorrected) return { plan, changes: [] };
-  let perMuscleACWR: Record<string, { ratio: number; zone: string }> = {};
+  let perMuscleACWR: Record<string, { ratio: number; zone: string; lowBase?: boolean }> = {};
   try { perMuscleACWR = computePerMuscleACWR(sessions); } catch { return { plan, changes: [] }; }
 
   const changes: string[] = [];
-  // 1) per-muscle ACWR → muscle → set-cut factor
+  // 1) per-muscle ACWR → muscle → set-cut factor (игнорируем lowBase — малая база)
   const muscleReduction: Record<string, number> = {};
   for (const [m, v] of Object.entries(perMuscleACWR)) {
+    if (v.lowBase) continue;
     if (v.zone === 'dangerous') muscleReduction[m] = 0.25;
     else if (v.zone === 'caution') muscleReduction[m] = 0.12;
   }
@@ -680,6 +690,7 @@ export function autoReplaceOnPlateau(
     avoidAxialLoad?: boolean;
     excludedExercises?: string[];
     mobilityRestrictions?: string[];
+    injuries?: any[];
   },
 ): { plan: BBPlan; changes: string[] } {
   if (!sessions || sessions.length < 6 || plan.weeks.length === 0) {
@@ -728,133 +739,147 @@ export function autoReplaceOnPlateau(
   const avoidAxial = opts?.avoidAxialLoad ?? !!snap.avoidAxialLoad;
   const exclSet = new Set<string>(opts?.excludedExercises ?? snap.excludedExercises ?? []);
   const mobRestr: string[] = opts?.mobilityRestrictions ?? snap.mobilityRestrictions ?? [];
+  const injuredMuscles = new Set<string>(
+    (opts?.injuries ?? snap.injuries ?? [])
+      .filter((inj: any) => inj?.exclude !== false)
+      .map((inj: any) => collapseKeyLocal(String(inj?.muscle || ''))),
+  );
 
   // Заменяем упражнения в плане (только primary — accessory не критично)
   const newWeeks = plan.weeks.map(wk => ({
     ...wk,
-    sessions: wk.sessions.map(s => ({
-      ...s,
-      exercises: s.exercises.map((ex: BBExercise) => {
-        if ((ex as any).warmupActivator) return ex;
-        const key = normName(ex.name || ex.exerciseName || '');
-        if (!plateauExercises.has(key)) return ex;
-        if (ex.role !== 'primary') return ex; // только primary
-        // Ищем альтернативу по той же мышце, compound, ДРУГОЕ имя + соблюдаем оборудование/травмы/осевые
-        const origName = ex.name || ex.exerciseName || '';
-        const origNorm = normName(origName);
-        const alternatives = (EXERCISE_CATALOG as any[]).filter((e: any) => {
-          if (e.id === origName || normName(e.name || '') === origNorm) return false;
-          if (exclSet.has(e.id) || exclSet.has(e.name)) return false;
-          const mg = e.group || e.muscleGroup || '';
-          if (mg !== ex.muscle && mg !== collapseKeyLocal(ex.muscle)) return false;
-          if (e.type !== 'compound' && e.exerciseType !== 'compound') return false;
-          if (avoidAxial && isAxialLoadExercise(e)) return false;
-          if (mobRestr.length > 0 && isMobilityRestricted(e, mobRestr)) return false;
-          if (eqNorm.length > 0 && !equipmentAllows(eqNorm, e.equipment)) return false;
-          return true;
-        }).sort((a: any, b: any) => {
-          const tierDiff = bbExerciseTier(a) - bbExerciseTier(b);
-          if (tierDiff !== 0) return tierDiff;
-          const difficulty = ({ beginner: 0, intermediate: 1, advanced: 2 } as Record<string, number>);
-          return (difficulty[String(a.difficulty || '')] ?? 1) - (difficulty[String(b.difficulty || '')] ?? 1);
-        });
-        if (alternatives.length === 0) return ex;
-        const sub = alternatives[0];
-        const subName = sub.name || sub.id;
-        const ratio = transferWeightRatio(origName, subName, sub.equipment);
-        const scaledWorkSets = (ex.workSets || []).map(ws => ({
-          ...ws,
-          weight: Number(ws.weight) > 0 ? Math.round(Number(ws.weight) * ratio * 2) / 2 : ws.weight,
-        }));
-        changes.push(`🔄 ${origName} → ${subName}: e1RM на плато 4+ нед, замена (вес ×${ratio.toFixed(2)}).`);
-        return {
-          ...ex,
-          name: subName,
-          exerciseName: subName,
-          workSets: scaledWorkSets,
-          comment: (ex.comment || '') + ` | 🔄 Замена по плато: ${origName} → ${subName} (вес ×${ratio.toFixed(2)}, e1RM стабилен 4+ нед).`,
-          rationale: 'Авто-замена: e1RM на плато, нужна новая вариация для стимула.',
-        };
-      }),
-    })),
+    sessions: wk.sessions.map(s => {
+      const sessionUsedNames = new Set(
+        (s.exercises || []).map((item: BBExercise) => normName(item.name || item.exerciseName || '')),
+      );
+      return {
+        ...s,
+        exercises: s.exercises.map((ex: BBExercise) => {
+          if ((ex as any).warmupActivator) return ex;
+          const key = normName(ex.name || ex.exerciseName || '');
+          if (!plateauExercises.has(key)) return ex;
+          if (ex.role !== 'primary') return ex; // только primary
+          // Ищем альтернативу по trueMuscleOf + derivePattern + инвентарь/травмы/осевые + без дубликатов в сессии
+          const origName = ex.name || ex.exerciseName || '';
+          const origNorm = normName(origName);
+          const origCat = (EXERCISE_CATALOG as any[]).find(
+            (c: any) => c.id === (ex as any).exerciseId || normName(c.name || '') === origNorm,
+          );
+          const origPattern = origCat ? derivePattern(origCat) : derivePattern({ name: origName, muscleGroup: ex.muscle });
+          const targetMuscle = collapseKeyLocal(ex.muscle || (origCat ? (trueMuscleOf(origCat) || '') : ''));
+          const alternatives = (EXERCISE_CATALOG as any[]).filter((e: any) => {
+            const candNorm = normName(e.name || '');
+            if (e.id === origName || candNorm === origNorm) return false;
+            if (sessionUsedNames.has(candNorm)) return false;
+            if (exclSet.has(e.id) || exclSet.has(e.name)) return false;
+            const trueM = trueMuscleOf(e) || e.group || e.muscleGroup || '';
+            const cM = collapseKeyLocal(trueM);
+            if (cM !== targetMuscle) return false;
+            if (injuredMuscles.has(cM)) return false;
+            if (e.type !== 'compound' && e.exerciseType !== 'compound') return false;
+            if (avoidAxial && isAxialLoadExercise(e)) return false;
+            if (mobRestr.length > 0 && isMobilityRestricted(e, mobRestr)) return false;
+            if (eqNorm.length > 0 && !equipmentAllows(eqNorm, e.equipment)) return false;
+            return true;
+          }).sort((a: any, b: any) => {
+            const patA = derivePattern(a) === origPattern ? 0 : 1;
+            const patB = derivePattern(b) === origPattern ? 0 : 1;
+            if (patA !== patB) return patA - patB;
+            const tierDiff = bbExerciseTier(a) - bbExerciseTier(b);
+            if (tierDiff !== 0) return tierDiff;
+            const difficulty = ({ beginner: 0, intermediate: 1, advanced: 2 } as Record<string, number>);
+            return (difficulty[String(a.difficulty || '')] ?? 1) - (difficulty[String(b.difficulty || '')] ?? 1);
+          });
+          if (alternatives.length === 0) return ex;
+          const sub = alternatives[0];
+          const subName = sub.name || sub.id;
+          sessionUsedNames.add(normName(subName));
+          const ratio = transferWeightRatio(origName, subName, sub.equipment);
+          const scaledWorkSets = (ex.workSets || []).map(ws => ({
+            ...ws,
+            weight: Number(ws.weight) > 0 ? Math.round(Number(ws.weight) * ratio * 2) / 2 : ws.weight,
+          }));
+          changes.push(`🔄 ${origName} → ${subName}: e1RM на плато 4+ нед, замена (вес ×${ratio.toFixed(2)}).`);
+          return {
+            ...ex,
+            name: subName,
+            exerciseName: subName,
+            workSets: scaledWorkSets,
+            comment: (ex.comment || '') + ` | 🔄 Замена по плато: ${origName} → ${subName} (вес ×${ratio.toFixed(2)}, e1RM стабилен 4+ нед).`,
+            rationale: 'Авто-замена: e1RM на плато, нужна новая вариация для стимула.',
+          };
+        }),
+      };
+    }),
   }));
 
   return { plan: { ...plan, weeks: newWeeks }, changes: [...new Set(changes)] };
 }
 
-/**
- * Per-muscle ACWR — соотношение объёма текущей недели к 4-недельному среднему
- * по КАЖДОЙ мышце отдельно (не общий sRPE-ACWR).
- *
- * Для ББ per-muscle sets ratio релевантнее общего тоннажа: одна мышца может
- * быть перетренирована (chest ACWR 1.8) при нормальном общем ACWR (1.2).
- *
- * @param sessions — WorkoutSession[] из дневника
- * @returns Record<muscle, { ratio, zone }> — per-muscle ACWR + зона (optimal/caution/dangerous)
- */
 export function computePerMuscleACWR(
   sessions: WorkoutSession[],
-): Record<string, { ratio: number; zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous' }> {
+): Record<string, { ratio: number; zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous'; lowBase?: boolean }> {
   if (!sessions || sessions.length < 4) return {};
 
-  // Группируем сессии по неделям (ISO week start Monday).
-  // 26.09.2026 (аудит): раньше new Date('YYYY-MM-DD') = полночь UTC, а getDay/setDate —
-  // локальные, toISOString — снова UTC: в UTC- зонах ключ понедельника уезжал на день.
-  // Теперь всё в локальном времени (полдень — DST-безопасно).
-  const weekKey = (dateStr: string): string => {
+  const parseLocalDayMs = (dateStr: string): number | null => {
     const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(dateStr));
-    if (!m) return String(dateStr).slice(0, 10);
-    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0);
-    const day = d.getDay() || 7; // 0=Sunday → 7
-    d.setDate(d.getDate() - (day - 1)); // понедельник
-    const yy = d.getFullYear(); const mm = String(d.getMonth() + 1).padStart(2, '0'); const dd = String(d.getDate()).padStart(2, '0');
-    return `${yy}-${mm}-${dd}`;
+    if (!m) return null;
+    return new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]), 12, 0, 0).getTime();
   };
 
-  // muscle → week → total sets
-  const muscleWeekSets: Record<string, Record<string, number>> = {};
+  let latestMs = -Infinity;
+  const parsed: Array<{ dayMs: number; weekIdx: number; s: WorkoutSession }> = [];
   for (const s of sessions) {
-    const wk = weekKey(s.date);
-    for (const ex of s.exercises || []) {
-      // AUDIT 2026-11 (BB-D-31): `ex.sets?.length` считал только массив сетов;
-      // при `sets: 3` (число) объём выходил 0 и мышца считалась «нетренированной».
-      // Канонизируем группу — иначе 'chest'/'грудь'/'CHEST' жили раздельно.
+    const ms = parseLocalDayMs(s.date);
+    if (ms == null) continue;
+    if (ms > latestMs) latestMs = ms;
+    parsed.push({ dayMs: ms, weekIdx: 0, s });
+  }
+  if (!Number.isFinite(latestMs) || parsed.length < 4) return {};
+
+  const DAY_MS = 86400000;
+  // Календарное окно относительно последней тренировки: acute [0..6д] (текущая нед),
+  // chronic 4 предшествующие 7-дневные недели [7..34д].
+  const muscleWeekSets: Record<string, [number, number, number, number, number]> = {};
+  for (const item of parsed) {
+    const diffDays = Math.floor((latestMs - item.dayMs) / DAY_MS);
+    if (diffDays < 0 || diffDays >= 35) continue;
+    const bucket = diffDays < 7 ? 0 : Math.floor(diffDays / 7); // 0=acute, 1..4=chronic weeks
+    for (const ex of item.s.exercises || []) {
       const rawMuscle = String(ex.muscleGroup || (ex as any).muscle || '');
       const muscle = (() => { try { return canonicalMuscle(rawMuscle); } catch { return rawMuscle; } })();
       if (!muscle) continue;
       const setsCount = Array.isArray(ex.sets)
         ? ex.sets.length
         : (Number.isFinite(Number(ex.sets)) ? Math.max(0, Number(ex.sets)) : 0);
-      if (!muscleWeekSets[muscle]) muscleWeekSets[muscle] = {};
-      muscleWeekSets[muscle][wk] = (muscleWeekSets[muscle][wk] || 0) + setsCount;
+      if (!muscleWeekSets[muscle]) muscleWeekSets[muscle] = [0, 0, 0, 0, 0];
+      muscleWeekSets[muscle][bucket] += setsCount;
     }
   }
 
-  // Для каждой мышцы: текущая неделя vs 4-нед среднее (без делод-недель)
-  const result: Record<string, { ratio: number; zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous' }> = {};
-  const allWeeks = [...new Set(sessions.map(s => weekKey(s.date)))].sort();
-  const recentWeeks = allWeeks.slice(-5); // последние 5 нед (1 текущая + 4 для chronic)
-  if (recentWeeks.length < 2) return {};
-
-  const currentWeek = recentWeeks[recentWeeks.length - 1];
-  const chronicWeeks = recentWeeks.slice(0, -1).slice(-4); // 4 нед до текущей
-
-  for (const [muscle, weekSets] of Object.entries(muscleWeekSets)) {
-    const currentSets = weekSets[currentWeek] || 0;
-    // Фильтруем делод-недели из chronic (объём < 50% от среднего)
-    const chronicValues = chronicWeeks.map(wk => weekSets[wk] || 0);
-    const chronicAvgAll = chronicValues.reduce((s, v) => s + v, 0) / Math.max(1, chronicValues.length);
-    const nonDeloadWeeks = chronicWeeks.filter((wk, i) => chronicValues[i] >= chronicAvgAll * 0.5);
-    const nonDeloadAvg = nonDeloadWeeks.length > 0
-      ? nonDeloadWeeks.reduce((s, wk) => s + (weekSets[wk] || 0), 0) / nonDeloadWeeks.length
-      : chronicAvgAll;
-    if (nonDeloadAvg < 1) continue; // недостаточно данных
-    const ratio = currentSets / nonDeloadAvg;
+  const result: Record<string, { ratio: number; zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous'; lowBase?: boolean }> = {};
+  for (const [muscle, buckets] of Object.entries(muscleWeekSets)) {
+    const acuteSets = buckets[0];
+    const chronicBuckets = buckets.slice(1).filter(v => v > 0);
+    if (chronicBuckets.length === 0) continue;
+    const activeSum = chronicBuckets.reduce((s, v) => s + v, 0);
+    const activeAvg = activeSum / chronicBuckets.length;
+    const nonDeload = chronicBuckets.filter(v => v >= activeAvg * 0.5);
+    const chronicAvg = nonDeload.length > 0
+      ? nonDeload.reduce((s, v) => s + v, 0) / nonDeload.length
+      : activeAvg;
+    if (chronicAvg < 1) continue;
+    const lowBase = chronicAvg < 4;
+    const ratio = acuteSets / chronicAvg;
     let zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous' = 'optimal';
     if (ratio < 0.8) zone = 'undertrained';
     else if (ratio > 1.5) zone = 'dangerous';
     else if (ratio > 1.3) zone = 'caution';
-    result[muscle] = { ratio: Math.round(ratio * 100) / 100, zone };
+    result[muscle] = {
+      ratio: Math.round(ratio * 100) / 100,
+      zone: lowBase && (zone === 'caution' || zone === 'dangerous') ? 'optimal' : zone,
+      ...(lowBase ? { lowBase: true } : {}),
+    };
   }
 
   return result;

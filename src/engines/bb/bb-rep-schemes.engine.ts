@@ -91,12 +91,12 @@ export const REP_SCHEMES: Record<RepSchemeId, RepScheme> = {
     name: 'Pump 15-20',
     nameRu: 'Памп 15-20',
     repRange: [15, 20],
-    rir: 3,
-    restSec: 60,
-    tempo: '3-2-1-1',
+    rir: 2,
+    restSec: 75,
+    tempo: '3-0-1-1',
     techniques: ['dropset'],
-    description: 'Памп 15-20, RIR 3, 60с. Метаболический стресс.',
-    evidence: 'Schoenfeld metabolic stress',
+    description: 'Памп 15-20, RIR 1-2, 75с (Robinson 2024: RIR≤2, Singer 2024: >60с отдых сохраняет объём нагрузки).',
+    evidence: 'Robinson 2024 / Singer 2024',
     pedHint: ['GH', 'insulin'],
   },
   myo_reps: {
@@ -232,6 +232,8 @@ export interface SchemeForInput {
    * DC включался только при dcMode + AAS ≥ 750.
    */
   dcAllowed?: boolean;
+  /** Явный BFR-гейт вызывающего (`builder` передаёт `!!input.bfrMode`, без флага — BFR не навязывается принудительно). */
+  bfrAllowed?: boolean;
 }
 
 /**
@@ -242,8 +244,8 @@ export function schemeFor(input: SchemeForInput): RepSchemeId {
   const { focus, phase, pedProfile, character, level } = input;
   const isAdv = level === 'advanced' || level === 'enhanced';
 
-  // P0/P1-8: GH+insulin pump window — приоритетно для памп-дней (в intensification — BFR)
-  if (pedProfile?.ghPlusInsulin && phase === 'intensification' && character === 'памп') return 'bfr';
+  // P0/P1-8: GH+insulin pump window — приоритетно для памп-дней (в intensification — BFR только при явном bfrAllowed !== false)
+  if (pedProfile?.ghPlusInsulin && phase === 'intensification' && character === 'памп' && input.bfrAllowed !== false) return 'bfr';
   if (pedProfile?.ghPlusInsulin && character === 'памп') return 'pump_15_20';
 
   // MGF/IGF1 — фазировка (bb-ped-phasing.engine): MGF = пролиферация
@@ -265,8 +267,10 @@ export function schemeFor(input: SchemeForInput): RepSchemeId {
   if (pedProfile?.hasAAS && isAdv && character === 'тяж' && phase === 'intensification' && input.dcAllowed !== false) return 'dc_rp';
   if (pedProfile?.hasAAS && character === 'тяж' && phase === 'peaking') return 'cluster';
 
-  // GH solo — BFR / lengthened для суставов
-  if (pedProfile?.hasGH && !pedProfile?.hasInsulin && character === 'памп') return 'bfr';
+  // GH solo — BFR (только если разрешён явно) или lengthened_partial для суставов
+  if (pedProfile?.hasGH && !pedProfile?.hasInsulin && character === 'памп') {
+    return input.bfrAllowed !== false ? 'bfr' : 'lengthened_partial';
+  }
 
   // Характер дня
   if (character === 'тяж') {
@@ -323,6 +327,7 @@ export function levelMeetsMin(level: string | undefined, minLevel: string | unde
  * вместо прежних «всем сетам reps=23».
  */
 export function applyBfrPattern(ex: any, workMaxValue: number): void {
+  if ((ex as any).__bfrApplied || String(ex.comment || '').includes('BFR 30-15-15-15')) return;
   const existingWeight = Number(ex.workSets?.[0]?.weight || 0);
   const bfrW = existingWeight > 0
     ? Math.max(5, Math.round(existingWeight * 0.35 * 10) / 10)
@@ -333,6 +338,7 @@ export function applyBfrPattern(ex: any, workMaxValue: number): void {
   ex.rir = 2;
   ex.restSeconds = 30;
   ex.tempoSpec = '2-1-1-0';
+  (ex as any).__bfrApplied = true;
   ex.workSets = reps.map((r, i) => ({ reps: r, rir: i === 3 ? 1 : 2, weight: bfrW, tempo: '2-1-1-0', restSeconds: 30 }));
   if (!String(ex.comment || '').includes('BFR')) {
     ex.comment = `${ex.comment || ''} | 🩸 BFR 30-15-15-15 @${bfrW}кг (20-30% 1RM, 30с)`.trim().replace(/^\|\s*/, '');
@@ -441,22 +447,24 @@ export function applySchemeToPlan(
           applied++;
           continue;
         }
-        const prevLast = ex.workSets?.[ex.workSets.length - 1];
+        const oldSetsSnapshot = Array.isArray(ex.workSets) ? ex.workSets : [];
+        const prevAnchor = oldSetsSnapshot[0] || oldSetsSnapshot[oldSetsSnapshot.length - 1];
+        const prevLast = oldSetsSnapshot[oldSetsSnapshot.length - 1];
         const calcWeight = weightForRepMax(loading.reps, wm, loading.rir, intensityMult);
         let weight = calcWeight;
-        if (prevLast && Number.isFinite(Number(prevLast.weight)) && Number(prevLast.weight) > 0) {
+        if (prevAnchor && Number.isFinite(Number(prevAnchor.weight)) && Number(prevAnchor.weight) > 0) {
           const prevRef = weightForRepMax(
-            Math.max(1, Number(prevLast.reps) || 10),
+            Math.max(1, Number(prevAnchor.reps) || 10),
             wm,
-            Number.isFinite(Number(prevLast.rir)) ? Number(prevLast.rir) : (Number(ex.rir) || 2),
+            Number.isFinite(Number(prevAnchor.rir)) ? Number(prevAnchor.rir) : (Number(ex.rir) || 2),
             1,
           );
-          if (prevRef > 0 && Math.abs(prevLast.weight - prevRef) / prevRef > 0.08) {
-            weight = Math.max(2.5, Number(prevLast.weight) * (calcWeight / prevRef));
+          if (prevRef > 0 && Math.abs(prevAnchor.weight - prevRef) / prevRef > 0.08) {
+            weight = Math.max(2.5, Number(prevAnchor.weight) * (calcWeight / prevRef));
           }
         }
         const roundedNewWeight = Math.round(weight * 10) / 10;
-        const oldTopWeight = Number(ex.workSets?.[0]?.weight || prevLast?.weight || 0);
+        const oldTopWeight = Number(oldSetsSnapshot[0]?.weight || prevLast?.weight || 0);
         ex.repsRange = [scheme.repRange[0], scheme.repRange[1]];
         ex.rir = loading.rir;
         ex.restSeconds = loading.restSec;
@@ -465,11 +473,16 @@ export function applySchemeToPlan(
           ? { technique: prevLast.technique, miniSets: (prevLast as any).miniSets }
           : null;
         ex.sets = setCount;
+        const topRatio = oldTopWeight > 0 && roundedNewWeight > 0 ? roundedNewWeight / oldTopWeight : 1;
         ex.workSets = Array.from({ length: setCount }, (_, idx) => {
+          const prevSetW = Number(oldSetsSnapshot[idx]?.weight || 0);
+          const setW = idx === 0 || oldTopWeight <= 0 || prevSetW <= 0
+            ? roundedNewWeight
+            : Math.max(2.5, Math.min(roundedNewWeight, Math.round(prevSetW * topRatio * 10) / 10));
           const ws: any = {
             reps: loading.reps,
             rir: loading.rir,
-            weight: roundedNewWeight,
+            weight: setW,
             tempo: loading.tempo,
             restSeconds: loading.restSec,
           };
@@ -483,7 +496,8 @@ export function applySchemeToPlan(
           const wRatio = roundedNewWeight / oldTopWeight;
           ex.warmupSets = ex.warmupSets.map((ws: any) => ({
             ...ws,
-            load: Math.max(0, Math.round((Number(ws.load ?? ws.weight) || 0) * wRatio * 2) / 2),
+            ...(Number.isFinite(Number(ws?.load)) ? { load: Math.max(0, Math.round(Number(ws.load) * wRatio * 2) / 2) } : {}),
+            ...(Number.isFinite(Number(ws?.weight)) ? { weight: Math.max(0, Math.round(Number(ws.weight) * wRatio * 2) / 2) } : {}),
           }));
         }
         // Не оставлять старую заявку «3×8-12» рядом с новым числом сетов/повторов.

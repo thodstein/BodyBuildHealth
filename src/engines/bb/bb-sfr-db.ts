@@ -29,15 +29,23 @@ export interface SFRRecord {
   unilateral?: boolean;
 }
 
-/** Идентификаторы топ-60 упражнений (ключи EXERCISE_CATALOG). */
+/** Идентификаторы упражнений (реальные ключи EXERCISE_CATALOG). */
 export const SFR_EXERCISE_DB: Record<string, SFRRecord> = {
   // ── Грудь ──────────────────────────────────────────────────────────────
   fly_cable:            { sfr: 5, resistanceProfile: 'lengthened' },
+  cable_fly:            { sfr: 5, resistanceProfile: 'lengthened' },
+  cable_fly_mid:        { sfr: 5, resistanceProfile: 'mid' },
+  cable_fly_incline:    { sfr: 5, resistanceProfile: 'lengthened' },
+  cable_fly_low:        { sfr: 5, resistanceProfile: 'lengthened' },
+  cable_decline_fly:    { sfr: 4, resistanceProfile: 'short' },
+  crossover_cable:      { sfr: 4, resistanceProfile: 'short' },
   fly_db:               { sfr: 4, resistanceProfile: 'lengthened' },
   fly_incline_db:       { sfr: 4, resistanceProfile: 'lengthened' },
-  crossover_cable:      { sfr: 4, resistanceProfile: 'short' },
+  incline_fly_db:       { sfr: 4, resistanceProfile: 'lengthened' },
+  incline_fly_cable:    { sfr: 5, resistanceProfile: 'lengthened' },
   pec_deck:             { sfr: 5, resistanceProfile: 'mid' },
   butterfly:            { sfr: 4, resistanceProfile: 'mid' },
+  machine_fly:          { sfr: 5, resistanceProfile: 'mid' },
   machine_chest_press:  { sfr: 4, resistanceProfile: 'mid' },
   machine_incline_press:{ sfr: 4, resistanceProfile: 'lengthened' },
   incline_bar:          { sfr: 4, resistanceProfile: 'lengthened' },
@@ -49,88 +57,133 @@ export const SFR_EXERCISE_DB: Record<string, SFRRecord> = {
   pulldown:             { sfr: 4, resistanceProfile: 'lengthened' },
   pulldown_wide:        { sfr: 4, resistanceProfile: 'lengthened' },
   pulldown_vbar:        { sfr: 4, resistanceProfile: 'lengthened' },
+  pulldown_single:      { sfr: 4, resistanceProfile: 'lengthened', unilateral: true },
   pullup:               { sfr: 4, resistanceProfile: 'lengthened' },
   chinup:               { sfr: 4, resistanceProfile: 'lengthened' },
-  pullup_wide:          { sfr: 4, resistanceProfile: 'lengthened' },
   row_bar:              { sfr: 3, resistanceProfile: 'mid' },
   row_tbar:             { sfr: 4, resistanceProfile: 'mid' },
-  row_db:               { sfr: 3, resistanceProfile: 'mid' },
+  row_db:               { sfr: 3, resistanceProfile: 'mid', unilateral: true },
+  row_db_v2:            { sfr: 3, resistanceProfile: 'mid', unilateral: true },
+  row_cable_single:     { sfr: 4, resistanceProfile: 'mid', unilateral: true },
+  row_meadows:          { sfr: 4, resistanceProfile: 'lengthened', unilateral: true },
   row_chest_supported:  { sfr: 5, resistanceProfile: 'mid' },
   row_seal:             { sfr: 4, resistanceProfile: 'mid' },
   row_pendlay:          { sfr: 3, resistanceProfile: 'mid' },
   yates_row:            { sfr: 3, resistanceProfile: 'mid' },
+  lat_pushdown:         { sfr: 4, resistanceProfile: 'lengthened' },
+  straight_arm_pulldown:{ sfr: 4, resistanceProfile: 'lengthened' },
   straight_arm_pullover:{ sfr: 4, resistanceProfile: 'lengthened' },
   dumbbell_pullover:    { sfr: 4, resistanceProfile: 'lengthened' },
+  pullup_wide:          { sfr: 4, resistanceProfile: 'lengthened' },
   face_pull:            { sfr: 4, resistanceProfile: 'short' },
   // ── Квадрицепс ─────────────────────────────────────────────────────────
   leg_ext:              { sfr: 5, resistanceProfile: 'short' },
   leg_ext_v2:           { sfr: 5, resistanceProfile: 'short' },
   hack_squat:           { sfr: 4, resistanceProfile: 'lengthened' },
+  hack_squat_v2:        { sfr: 4, resistanceProfile: 'lengthened' },
   squat_smith:          { sfr: 4, resistanceProfile: 'lengthened' },
   leg_press:            { sfr: 4, resistanceProfile: 'lengthened' },
+  leg_press_single:     { sfr: 4, resistanceProfile: 'lengthened', unilateral: true },
   squat:                { sfr: 3, resistanceProfile: 'lengthened' },
+  front_squat:          { sfr: 3, resistanceProfile: 'lengthened' },
   bulgarian_split_squat:{ sfr: 4, resistanceProfile: 'lengthened', unilateral: true },
   walking_lunge:        { sfr: 3, resistanceProfile: 'lengthened', unilateral: true },
   walking_lunge_db:     { sfr: 3, resistanceProfile: 'lengthened', unilateral: true },
+  pendulum_squat:       { sfr: 4, resistanceProfile: 'lengthened' },
   // ── Бицепс бедра ───────────────────────────────────────────────────────
   rdl:                  { sfr: 4, resistanceProfile: 'lengthened' },
   deadlift_romanian:    { sfr: 4, resistanceProfile: 'lengthened' },
   leg_curl:             { sfr: 5, resistanceProfile: 'short' },
   leg_curl_lying:       { sfr: 5, resistanceProfile: 'short' },
-  leg_curl_seated:      { sfr: 5, resistanceProfile: 'short' },
+  lying_leg_curl:       { sfr: 5, resistanceProfile: 'short' },
+  // Maeo 2021: seated leg curl нагружает бицепс бедра в растянутой позиции (сгибание в тазе)
+  leg_curl_seated:      { sfr: 5, resistanceProfile: 'lengthened' },
+  leg_curl_seated_v2:   { sfr: 5, resistanceProfile: 'lengthened' },
+  seated_leg_curl:      { sfr: 5, resistanceProfile: 'lengthened' },
+  leg_curl_single:      { sfr: 5, resistanceProfile: 'short', unilateral: true },
   // ── Плечи ──────────────────────────────────────────────────────────────
   lateral_raise:        { sfr: 5, resistanceProfile: 'mid' },
   lateral_raise_cable:  { sfr: 5, resistanceProfile: 'mid' },
   lateral_raise_machine:{ sfr: 5, resistanceProfile: 'mid' },
+  lateral_raise_single: { sfr: 5, resistanceProfile: 'mid', unilateral: true },
   rear_delt_fly:        { sfr: 4, resistanceProfile: 'short' },
+  ohp_seated:           { sfr: 3, resistanceProfile: 'mid' },
   ohp_seated_bar:       { sfr: 3, resistanceProfile: 'mid' },
-  db_press:             { sfr: 3, resistanceProfile: 'mid' },
   smith_shoulder_press: { sfr: 4, resistanceProfile: 'mid' },
+  db_press:             { sfr: 3, resistanceProfile: 'mid' },
+  arnold_press:         { sfr: 3, resistanceProfile: 'mid' },
   // ── Руки ───────────────────────────────────────────────────────────────
   curl_bar:             { sfr: 4, resistanceProfile: 'mid' },
   curl_db:              { sfr: 4, resistanceProfile: 'mid' },
   hammer_curl:          { sfr: 4, resistanceProfile: 'mid' },
   incline_curl:         { sfr: 4, resistanceProfile: 'lengthened' },
+  incline_db_curl:      { sfr: 4, resistanceProfile: 'lengthened' },
+  curl_incline:         { sfr: 4, resistanceProfile: 'lengthened' },
+  incline_curls:        { sfr: 4, resistanceProfile: 'lengthened' },
   preacher_curl:        { sfr: 4, resistanceProfile: 'short' },
   tricep_pushdown_rope: { sfr: 5, resistanceProfile: 'short' },
   tricep_pushdown_bar:  { sfr: 5, resistanceProfile: 'short' },
   overhead_triceps:     { sfr: 4, resistanceProfile: 'lengthened' },
+  overhead_tricep_ext:  { sfr: 4, resistanceProfile: 'lengthened' },
+  tricep_overhead_rope: { sfr: 4, resistanceProfile: 'lengthened' },
+  overhead_tricep_db_both: { sfr: 4, resistanceProfile: 'lengthened' },
   french_press:         { sfr: 4, resistanceProfile: 'lengthened' },
+  french_press_bar:     { sfr: 4, resistanceProfile: 'lengthened' },
+  french_press_db:      { sfr: 4, resistanceProfile: 'lengthened' },
   // ── Икры / Пресс ───────────────────────────────────────────────────────
+  // Стоя / осёл: растянутая позиция икроножной (Costa 2021 / Kinoshita 2023); сидя: короткая камбаловидная
   calf_raise:           { sfr: 5, resistanceProfile: 'lengthened' },
+  calf_raise_standing:  { sfr: 5, resistanceProfile: 'lengthened' },
+  standing_calf:        { sfr: 5, resistanceProfile: 'lengthened' },
+  donkey_calf_raise:    { sfr: 5, resistanceProfile: 'lengthened' },
+  donkey_calf_raise_v2: { sfr: 5, resistanceProfile: 'lengthened' },
+  calf_raise_donkey:    { sfr: 5, resistanceProfile: 'lengthened' },
+  calf_raise_single:    { sfr: 5, resistanceProfile: 'lengthened', unilateral: true },
+  calf_raise_seated:    { sfr: 5, resistanceProfile: 'short' },
+  calf_raise_seated_v2: { sfr: 5, resistanceProfile: 'short' },
+  seated_calf:          { sfr: 5, resistanceProfile: 'short' },
   crunch:               { sfr: 4, resistanceProfile: 'mid' },
+  cable_crunch:         { sfr: 5, resistanceProfile: 'lengthened' },
 };
 
-/** RU-ключевые слова → id упражнения (для sfrOf по русскому имени из каталога). */
+/** RU-ключевые слова → id упражнения (более специфичные шаблоны идут первыми). */
 const RU_NAME_LOOKUP: Array<[RegExp, string]> = [
+  [/разводк.*блок|сведен.*блок|кроссовер/, 'cable_fly'],
+  [/разводк.*наклон/, 'incline_fly_db'],
   [/разводк.*гантел|разводк.*л[её]жа/, 'fly_db'],
-  [/разводк.*блок|сведен.*блок|кроссовер/, 'crossover_cable'],
   [/пек.?дек|бабочк|бабочка/, 'pec_deck'],
   [/сведен.*тренаж|сведени.*в тренаж/, 'pec_deck'],
+  [/жим.*наклон.*(штан|смит)/, 'incline_bar'],
+  [/жим гантел.*наклон/, 'incline_db'],
+  [/жим гантел.*сидя|жим.*сидя/, 'db_press'],
   [/жим штанги л[её]жа|жим.*л[её]жа/, 'bench_bar'],
-  [/жим гантел.*л[её]жа|жим гантел.*наклон/, 'incline_db'],
-  [/жим.*наклон.*(штанга|смит)/, 'incline_bar'],
   [/тяга верхн|пуллдаун|вертик.*блок/, 'pulldown'],
   [/подтягивания/, 'pullup'],
+  [/тяга.*грудь.*упор|тяга.*тренаж/, 'row_chest_supported'],
+  [/тяга гантели.*одной|тяга.*одной рукой/, 'row_db'],
   [/тяга штанги в наклон|тяга.*наклон/, 'row_bar'],
-  [/тяга.*тренаж|тяга.*грудь.*упор/, 'row_chest_supported'],
   [/разгибание ног|разгибан.*ног/, 'leg_ext'],
   [/жим ногами/, 'leg_press'],
-  [/приседания/, 'squat'],
   [/болгар/, 'bulgarian_split_squat'],
-  [/выпад/, 'walking_lunge'],
+  [/фронтальн.*присед/, 'front_squat'],
+  [/приседания/, 'squat'],
   [/румынская тяга|румын/, 'rdl'],
+  [/сгибание ног.*сидя|сгибан.*сидя/, 'leg_curl_seated'],
   [/сгибание ног|сгибан.*ног/, 'leg_curl'],
+  [/махи.*одной рукой/, 'lateral_raise_single'],
+  [/развед.*блок|отведен.*кроссовер/, 'lateral_raise_cable'],
   [/махи гантел.*сторон|развед.*гантел|махи в стороны/, 'lateral_raise'],
-  [/развед.*блок/, 'lateral_raise_cable'],
-  [/жим гантел.*сидя|жим.*сидя/, 'db_press'],
-  [/сгибание рук|подъём штанги на бицепс/, 'curl_bar'],
-  [/сгибание рук.*гантел/, 'curl_db'],
+  [/сгибание рук.*наклон|бицепс.*наклон/, 'incline_db_curl'],
   [/молоток|молот/, 'hammer_curl'],
-  [/сгибание рук.*наклон/, 'incline_curl'],
+  [/проповедник|скотт/, 'preacher_curl'],
+  [/сгибание рук.*гантел/, 'curl_db'],
+  [/сгибание рук|подъём штанги на бицепс/, 'curl_bar'],
+  [/разгибание.*из.?за голов/, 'overhead_tricep_ext'],
+  [/француз/, 'french_press_bar'],
   [/разгибание рук.*блок|трицепс.*блок|канат/, 'tricep_pushdown_rope'],
-  [/француз/, 'french_press'],
-  [/подъём на носки|подъем на носки|calf/, 'calf_raise'],
+  [/подъ[её]м на носки.*сидя|seated.*calf/, 'calf_raise_seated'],
+  [/подъ[её]м на носки|подъем на носки|ослин|calf/, 'calf_raise'],
+  [/скручиван.*блок|пресс.*блок/, 'cable_crunch'],
   [/скручивани/, 'crunch'],
 ];
 
@@ -161,9 +214,11 @@ function sfrOfUncached(ex: { id?: string; name?: string }): number | null {
 export function resistanceProfileOf(ex: { id?: string; name?: string }): ResistanceProfile | null {
   const n = String(ex?.name || '').toLowerCase();
   if (ex?.id && SFR_EXERCISE_DB[ex.id]) return SFR_EXERCISE_DB[ex.id].resistanceProfile;
-  // Эвристика: явные lengthened-маркеры (Maeo 2023).
-  if (/rdl|румын|наклон.*скам|incline|француз|french|overhead|сисси|sissy|дефицит|deficit|пуловер|pullover|подтяг|pull.?up|выпад|lunge|болгар|разводк|fly/i.test(n)) return 'lengthened';
-  if (/концентр|concentration|проповед|preacher|crossover|кроссовер|сведен|разгибан.*блок|pushdown|подъём.*нос|calf/i.test(n)) return 'short';
+  const idByName = findByName(n);
+  if (idByName && SFR_EXERCISE_DB[idByName]) return SFR_EXERCISE_DB[idByName].resistanceProfile;
+  // Эвристика: явные lengthened-маркеры (Maeo 2021/2023).
+  if (/сгибан.*ног.*сидя|seated.*leg.*curl|подъ[её]м.*нос.*(стоя|ослин)|standing.*calf|donkey.*calf|rdl|румын|наклон.*скам|incline|француз|french|overhead|сисси|sissy|дефицит|deficit|пуловер|pullover|подтяг|pull.?up|выпад|lunge|болгар|разводк|fly/i.test(n)) return 'lengthened';
+  if (/концентр|concentration|проповед|preacher|crossover|кроссовер|сведен|разгибан.*блок|pushdown|подъём.*нос.*сидя|seated.*calf/i.test(n)) return 'short';
   return 'mid';
 }
 

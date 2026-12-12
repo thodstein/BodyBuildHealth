@@ -82,7 +82,7 @@ export function pedClassesOf(input: PedProfileInput): PedClassProfile {
   const doseHas = (re: RegExp) => doseKeys.some((k) => re.test(k));
   const aasRe = /aas|тест|test|tren|deca|nandro|npp|bold|prim|drost|mast|stan|oxan|anavar|methan|anadrol|oxymeth|sust|equip|tbol|turinabol|dbol|dianabol|winstrol|primo|dhb|trest|ment|sdrol|superdrol|halo|provir|sarm|ostarine|lgd|rad140|yk11/;
   const ghRe = /^(?:gh|hgh|somatropin|гр)$/i;
-  const insRe = /^(?:insulin|инсулин|humalog|novorapid|lantus|apidra)$/i;
+  const insRe = /^(?:insulin|инсулин|humalog|novorapid|lantus|apidra|ins)$/i;
   return {
     hasAAS: nameHas(aasRe) || doseHas(aasRe) || num(doses['AAS']) > 0,
     hasGH: peds.some((x) => ghRe.test(String(x).trim())) || doseKeys.some((k) => ghRe.test(k)) || num(doses['GH']) > 0,
@@ -101,11 +101,23 @@ export function pedClassesOf(input: PedProfileInput): PedClassProfile {
  */
 export function volumeRegimeOf(input: PedProfileInput & { onCourse?: boolean }): VolumeRegime {
   if (input.onCourse != null) return input.onCourse === true ? 'course' : 'natural';
-  // Список препаратов — источник истины, если он задан: форма держит дозы «по
-  // умолчанию» для НЕвыбранных препаратов (AAS 500 в состоянии UI), и такая
-  // доза не должна делать атлета курсовым. Дозы решают, только когда списка нет
-  // (цикловой путь с одними дозами).
   const peds = input.peds || [];
+  // Если в pedDoses явно заданы дозы для всех выбранных препаратов и ВСЕ они <= 0 — режим натуральный.
+  if (input.pedDoses && Object.keys(input.pedDoses).length > 0 && peds.length > 0) {
+    const hasNonZero = peds.some((p) => {
+      const k = String(p).trim();
+      if (k in input.pedDoses!) return num(input.pedDoses![k]) > 0;
+      const kl = k.toLowerCase();
+      return Object.entries(input.pedDoses!).some(([dk, dv]) => dk.toLowerCase() === kl && num(dv) > 0);
+    });
+    const allExplicitlyZero = peds.every((p) => {
+      const k = String(p).trim();
+      const kl = k.toLowerCase();
+      const hit = Object.entries(input.pedDoses!).find(([dk]) => dk.toLowerCase() === kl);
+      return hit != null && num(hit[1]) <= 0;
+    });
+    if (!hasNonZero && allExplicitlyZero) return 'natural';
+  }
   const c = pedClassesOf(peds.length > 0 ? { peds } : { pedDoses: input.pedDoses });
   if (c.hasAAS || c.hasGH || c.hasIns) return 'course';
   if (c.hasMGF || c.hasIGF1) return 'peptides';

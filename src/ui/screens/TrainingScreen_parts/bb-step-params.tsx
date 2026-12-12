@@ -937,7 +937,7 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
           <div style={{ ...NOTE, opacity: 0.9, marginBottom: 6 }}>Веса плана округляются к реально достижимым на вашем наборе (стандарт / микрозагрузка / домашний / машины-шаг 1).</div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {PLATE_SET_PRESETS.map(p => (
-              <button key={p.id} onClick={() => setPlatePreset(p.id)} style={{ padding: '3px 8px', borderRadius: 999, fontSize: 10, fontWeight: 700, cursor: 'pointer', minHeight: 28,
+              <button key={p.id} onClick={() => setPlatePreset(p.id)} style={{ padding: '6px 10px', borderRadius: 999, fontSize: 10, fontWeight: 700, cursor: 'pointer', minHeight: 44,
                 background: platePreset === p.id ? 'rgba(147,197,253,0.15)' : 'rgba(255,255,255,0.03)',
                 border: platePreset === p.id ? '1px solid rgba(147,197,253,0.4)' : '1px solid rgba(255,255,255,0.08)',
                 color: platePreset === p.id ? '#93c5fd' : 'var(--text, #fff)' }}>{p.label}</button>

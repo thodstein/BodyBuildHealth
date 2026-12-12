@@ -64,7 +64,7 @@ export function saveContestPrepEverywhere(
     const rebuilt = buildBBContestPrepPlan(mergedCfg, {
       id: opts.id ?? existing?.id,
       prepWeeks: opts.prepWeeks ?? rawCfg.prepWeeks ?? existing?.preparation.weeks,
-      taperWeeks: opts.taperWeeks ?? existing?.taper.weeks,
+      taperWeeks: opts.taperWeeks ?? existing?.taper.weeks ?? rawCfg.weeksOut,
       currentCalories: opts.currentCalories ?? existing?.preparation.currentCalories,
       stepsPerDay: opts.stepsPerDay ?? existing?.preparation.stepsPerDay,
       cardioMinutesPerWeek: opts.cardioMinutesPerWeek ?? existing?.preparation.cardioMinutesPerWeek,

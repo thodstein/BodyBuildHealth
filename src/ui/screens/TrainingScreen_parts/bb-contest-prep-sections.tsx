@@ -1224,7 +1224,8 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                 (a: number, s: any) => a + s.exercises.reduce((b: number, e: any) => b + (e.sets || 0), 0),
                 0,
               );
-              const rirMin = Math.min(...w.sessions.flatMap((s: any) => s.exercises.map((e: any) => e.rir ?? 3)));
+              const rirs = w.sessions.flatMap((s: any) => s.exercises.map((e: any) => e.rir ?? 3));
+              const rirMin = rirs.length ? Math.min(...rirs) : 3;
               const firstEx = w.sessions[0]?.exercises?.[0];
               return { w, wi, totalSets, rirMin, firstEx };
             });
@@ -1370,7 +1371,7 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                     updatedAt: new Date().toISOString(),
                     peakWeek: {
                       ...prepPlan.peakWeek,
-                      visualAdjust: { visual: vis, deltaCarbsG: delta, appliedAt: new Date().toISOString() },
+                      visualAdjust: { visual: vis, deltaCarbsG: delta, at: new Date().toISOString(), appliedAt: new Date().toISOString() } as any,
                     },
                   };
                   savePrepToProfile(next, configFromPlan(next));
@@ -1396,7 +1397,8 @@ export const BbContestPrepPreview: React.FC<{ ctx: BbContestPrepCtx }> = ({ ctx 
                 (a: number, s: any) => a + s.exercises.reduce((b: number, e: any) => b + (e.sets || 0), 0),
                 0,
               );
-              const rir = Math.min(...w.sessions.flatMap((s: any) => s.exercises.map((e: any) => e.rir ?? 3)));
+              const rirs = w.sessions.flatMap((s: any) => s.exercises.map((e: any) => e.rir ?? 3));
+              const rir = rirs.length ? Math.min(...rirs) : 3;
               return { w, totalSets, rir };
             });
           if (prepWeeksList.length === 0) return null;

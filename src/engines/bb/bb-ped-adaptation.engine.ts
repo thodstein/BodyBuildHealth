@@ -139,7 +139,7 @@ export function computeAASEquivDose(pedDoses?: Record<string, number>): number {
     if (!canon || AAS_SUBSTANCE_TEQ[canon] == null) continue;
     specificTotal += parseDose(v) * AAS_SUBSTANCE_TEQ[canon];
   }
-  if (aasVal > 0 && specificTotal > 0 && Math.abs(aasVal - Math.round(specificTotal)) <= 1) {
+  if (aasVal > 0 && specificTotal > 0 && Math.abs(aasVal - Math.round(specificTotal)) <= 2) {
     return Math.round(specificTotal * 10) / 10;
   }
   return Math.round((aasVal + specificTotal) * 10) / 10;
@@ -291,8 +291,8 @@ export function peptideMrvMultOf(
     : 'moderate';
   let mult = 1;
   for (const ped of ['MGF', 'IGF1'] as PED[]) {
-    const nameHit = ped === 'MGF' ? has(/^mgf$/i) : has(/^igf/i);
-    const raw = ped === 'IGF1' ? d['IGF1'] ?? d['IGF'] : d[ped];
+    const nameHit = ped === 'MGF' ? has(/^(?:peg[-_]?)?mgf$/i) : has(/^igf/i);
+    const raw = ped === 'IGF1' ? d['IGF1'] ?? d['IGF'] ?? d['IGF1_LR3'] : d['MGF'] ?? d['PEG-MGF'] ?? d['peg_mgf'];
     const dose = parseDose(raw);
     if (!nameHit && !(dose > 0)) continue;
     // Без дозы — база препарата (как в adaptForPEDs), с дозой — интерполяция кривой.
@@ -350,11 +350,11 @@ export function adaptForPEDs(
     // P0-2: unified parser via parseDose() — handles "500mg", "1,5г", numbers.
     // Если агрегированный ключ 'AAS' не задан явно, но в pedDoses переданы
     // отдельные вещества (test_e/tren_ace/deca...), берём их T-equiv как дозу AAS.
-    const rawDose = ped === 'AAS' && !('AAS' in doses)
-      ? computeAASEquivDose(doses)
-      : parseDose(doses[ped]);
+    const explicitAas = parseDose(doses['AAS']);
+    const equivAas = ped === 'AAS' && !(explicitAas > 0) ? computeAASEquivDose(doses) : 0;
+    const rawDose = ped === 'AAS' && !(explicitAas > 0) ? equivAas : parseDose(doses[ped]);
     const dose = rawDose;
-    const doseProvided = (ped in doses) || (ped === 'AAS' && rawDose > 0);
+    const doseProvided = (ped in doses) || (ped === 'AAS' && equivAas > 0);
     let doseMrv: number, doseRec: number;
     if (doseProvided && PED_DOSE_CURVES[ped]) {
       const interp = interpolateDose(ped, dose);
@@ -426,7 +426,8 @@ export function adaptForPEDs(
   if (activePEDs.includes('MGF')) risks.push('MGF: непредсказуемая локальная гипертрофия, отёчность, болезненность в месте инъекции.');
   if (activePEDs.includes('AAS')) {
     risks.push('ААС: контроль гематокрита, эстрадиола, липидов, оси HPTA.');
-    if (aasTEquiv >= 1500) risks.push(`⚠ Высокая доза ААС (${aasDose} мг/нед, T-equiv ${aasTEquiv}): риск эритроцитоза (HCT>54), гипертонии, дислипидемии. Сократить объём при росте АД/усталости.`);
+    const shownAas = aasDose > 0 ? aasDose : Math.round(aasTEquiv);
+    if (aasTEquiv >= 1500) risks.push(`⚠ Высокая доза ААС (${shownAas} мг/нед, T-equiv ${aasTEquiv}): риск эритроцитоза (HCT>54), гипертонии, дислипидемии. Сократить объём при росте АД/усталости.`);
   }
   if (activePEDs.length > 0) {
     rationale.push('ⓘ Оценки MRV/T-equiv ориентировочные (harm-reduction модель, не медназначение) — корректируйте объём по восстановлению и анализам.');

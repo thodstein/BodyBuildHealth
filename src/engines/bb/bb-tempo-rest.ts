@@ -31,7 +31,7 @@ export const TEMPO_BY_CHARACTER: Record<DayCharacter, TempoSpec> = {
 
 export const REST_BY_CHARACTER: Record<DayCharacter, number> = {
   тяж: 180,  // 2-4 мин → 180с
-  памп: 60,  // 45-90с → 60с
+  памп: 75,  // 60-90с → 75с (Bell 2023/2024)
   лёг: 90,
 };
 
@@ -206,8 +206,8 @@ export function tempoFor(
       base.tutPerRep = parts[0] + parts[1] + parts[2] + parts[3];
     }
   }
-  if (technique === 'slow_eccentric' || technique === 'negatives') {
-    base.eccentric = 4; base.notation = '4-0-1-0'; base.tutPerRep = 5;
+  if (phase !== 'deload' && (technique === 'slow_eccentric' || technique === 'negatives')) {
+    base.eccentric = 4; base.pause = 0; base.concentric = 1; base.notation = '4-0-1-0'; base.tutPerRep = 5;
   }
   return base;
 }

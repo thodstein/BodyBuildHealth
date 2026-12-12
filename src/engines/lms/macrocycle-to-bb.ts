@@ -22,6 +22,8 @@ import { autodraftBBPlan } from '../manual-constructor/manual-draft.engine';
 import { createFromBuild } from '../user-program/program-store';
 import type { BBTrainingFocus } from '../bb/bb-goal-types';
 import { adaptForPEDs, type PEDAdaptation } from '../bb/bb-ped-adaptation.engine';
+import { roundToPlate } from '../bb/bb-autocoach.engine';
+import { getAllVolumeLandmarks } from '../volume-landmarks.engine';
 
 export interface MacrocycleToBBOptions {
   level: string;
@@ -82,7 +84,7 @@ const BB_PHASE_VOLUME_MULT: Record<BBMacroPhase, { compound: number; accessory: 
 const BB_PHASE_RIR: Record<BBMacroPhase, { compound: [number, number]; accessory: [number, number] }> = {
   hypertrophy:  { compound: [2, 3], accessory: [3, 4] },
   strength:     { compound: [1, 2], accessory: [2, 3] },
-  contest_prep: { compound: [0, 1], accessory: [1, 2] },
+  contest_prep: { compound: [2, 3], accessory: [2, 4] },
   transition:   { compound: [3, 4], accessory: [4, 5] },
 };
 
@@ -165,13 +167,19 @@ function macrocycleToBBProgramInner(
   // MC-5: PED adaptation (if PED parameters provided)
   let pedAdapt: PEDAdaptation | undefined;
   if (opts.peds && opts.peds.length > 0) {
-    const baseMrv: Record<string, number> = {}; // default MRV (will be overridden by plan)
+    const lms = getAllVolumeLandmarks(opts.level || 'intermediate');
+    const baseMrv: Record<string, number> = Object.fromEntries(
+      Object.entries(lms).map(([m, lm]) => [m, (lm as { mrv: number }).mrv]),
+    );
     pedAdapt = adaptForPEDs(opts.peds as any, baseMrv, opts.pedDoses, opts.courseIntensity);
   }
+  const pedVolMult = pedAdapt?.combinedMrvMultiplier && pedAdapt.combinedMrvMultiplier > 1
+    ? Math.min(1.2, pedAdapt.combinedMrvMultiplier)
+    : 1.0;
   // 1. Попытаться собрать ББ-план с упражнениями.
   let baseProgram: UserProgram | null = null;
   try {
-    baseProgram = buildBaseBBProgram(total, effectiveOpts, pedAdapt);
+    baseProgram = buildBaseBBProgram(total, effectiveOpts);
   } catch (error) {
     // P2-11: previously silently swallowed build errors — user saw empty program with no
     // diagnostic info. Now logs a warning so the fallback path is traceable.
@@ -184,8 +192,8 @@ function macrocycleToBBProgramInner(
   let meta: UserProgram['meta'];
   if (baseProgram && baseProgram.bb && baseProgram.bb.weeks.length > 0) {
     weeks = isBbMacro
-      ? remapWeeksFromBbMacrocycle(baseProgram.bb.weeks, macro as BBMacrocycle)
-      : remapWeeksFromMacrocycle(baseProgram.bb.weeks, macro as Macrocycle);
+      ? remapWeeksFromBbMacrocycle(baseProgram.bb.weeks, macro as BBMacrocycle, pedVolMult)
+      : remapWeeksFromMacrocycle(baseProgram.bb.weeks, macro as Macrocycle, pedVolMult);
     meta = baseProgram.meta;
   } else {
     // Fallback: скелет с пустыми sessions + переразмеченные фазы.
@@ -225,7 +233,7 @@ function macrocycleToBBProgramInner(
  * Собрать базовый ББ-план через autodraftBBPlan → createFromBuild.
  * Возвращает UserProgram или бросает при ошибке сборки.
  */
-function buildBaseBBProgram(total: number, opts: MacrocycleToBBOptions, pedAdapt?: PEDAdaptation): UserProgram {
+function buildBaseBBProgram(total: number, opts: MacrocycleToBBOptions): UserProgram {
   const bbPlan = autodraftBBPlan({
     level: opts.level,
     goal: opts.goal,
@@ -266,7 +274,7 @@ function buildBaseBBProgram(total: number, opts: MacrocycleToBBOptions, pedAdapt
       // The BB builder is capped at 16 weeks. Continue the underlying
       // progression between repeated blocks instead of copying identical loads.
       const blockIndex = Math.floor((w - 1) / srcWeeks.length);
-      const progressionFactor = src.deload ? 1 : Math.pow(1.005, blockIndex * srcWeeks.length);
+      const progressionFactor = Math.pow(1.005, blockIndex * srcWeeks.length);
       fullWeeks.push(cloneWeekWithFreshIds(src, w, progressionFactor));
     }
     userProg.bb.weeks = fullWeeks;
@@ -294,7 +302,7 @@ function restoreWorkingWeekIfBuilderDeload(w: UserWeek, allWeeks: UserWeek[], id
  * Сохраняет все упражнения/блоки/сеты. Применяет phase-specific volume/RIR
  * для каждой фазы BB-макроцикла (Helms 2022, Bompa 2009, NSCA 2021).
  */
-function remapWeeksFromBbMacrocycle(weeks: UserWeek[], macro: BBMacrocycle): UserWeek[] {
+function remapWeeksFromBbMacrocycle(weeks: UserWeek[], macro: BBMacrocycle, pedVolMult = 1.0): UserWeek[] {
   return weeks.map((w, idx) => {
     const active = bbMacroToActiveBlock(macro, w.week);
     if (!active) return w;
@@ -303,12 +311,9 @@ function remapWeeksFromBbMacrocycle(weeks: UserWeek[], macro: BBMacrocycle): Use
     const periodicDeload = !deload && shouldPeriodicDeload(active.phase, w.week, active.weekOffset, active.weeks);
     const targetDeload = deload || periodicDeload;
     const sourceDeload = !!w.deload || String(w.phase || '').toLowerCase() === 'deload';
-    if (sourceDeload && targetDeload) {
-      return { ...w, phase, deload: true };
-    }
     const baseWeek = sourceDeload && !targetDeload ? restoreWorkingWeekIfBuilderDeload(w, weeks, idx) : w;
     const adjustedSessions = baseWeek.sessions
-      .map(s => adjustBbSessionForPhase(s, active.phase, phase, targetDeload))
+      .map(s => adjustBbSessionForPhase(s, active.phase, phase, targetDeload, undefined, pedVolMult))
       .filter((s): s is UserWeek['sessions'][number] => s !== null);
     return { ...baseWeek, phase, deload: targetDeload, sessions: adjustedSessions };
   });
@@ -318,7 +323,7 @@ function remapWeeksFromBbMacrocycle(weeks: UserWeek[], macro: BBMacrocycle): Use
  * Переразметить phase/deload недель UserProgram из PL-макроцикла (Macrocycle).
  * Использует MACRO_PHASE_TO_BB для маппинга фаз в BB-фазы.
  */
-function remapWeeksFromMacrocycle(weeks: UserWeek[], macro: Macrocycle): UserWeek[] {
+function remapWeeksFromMacrocycle(weeks: UserWeek[], macro: Macrocycle, pedVolMult = 1.0): UserWeek[] {
   return weeks.map((w, idx) => {
     const active = macrocycleToActiveCycle(macro, w.week);
     const block: MacroBlock | undefined = active?.block;
@@ -329,12 +334,9 @@ function remapWeeksFromMacrocycle(weeks: UserWeek[], macro: Macrocycle): UserWee
     const periodicDeload = !deload && shouldPeriodicDeload(block.phase, w.week, block.weekOffset, block.weeks);
     const targetDeload = deload || periodicDeload;
     const sourceDeload = !!w.deload || String(w.phase || '').toLowerCase() === 'deload';
-    if (sourceDeload && targetDeload) {
-      return { ...w, phase, deload: true };
-    }
     const baseWeek = sourceDeload && !targetDeload ? restoreWorkingWeekIfBuilderDeload(w, weeks, idx) : w;
     const adjustedSessions = baseWeek.sessions
-      .map(s => adjustBbSessionForPhase(s, bbPhase, phase, targetDeload, block.phase))
+      .map(s => adjustBbSessionForPhase(s, bbPhase, phase, targetDeload, block.phase, pedVolMult))
       .filter((s): s is UserWeek['sessions'][number] => s !== null);
     return { ...baseWeek, phase, deload: targetDeload, sessions: adjustedSessions };
   });
@@ -348,16 +350,19 @@ function cloneWeekWithFreshIds(source: UserWeek, week: number, weightFactor = 1)
     sessions: source.sessions.map(session => ({
       ...session,
       id: newId('ses'),
-      blocks: session.blocks.map(block => ({
-        ...block,
-        id: newId('blk'),
-        sets: block.sets.map(set => ({
-          ...set,
-          weight: typeof set.weight === 'number' && set.weight > 0 && !isBodyweightExercise(block.exerciseName)
-            ? Math.round(set.weight * weightFactor * 10) / 10
-            : set.weight,
-        })),
-      })),
+      blocks: session.blocks.map(block => {
+        const plateStep = block.type === 'compound' ? 2.5 : 1.25;
+        return {
+          ...block,
+          id: newId('blk'),
+          sets: block.sets.map(set => ({
+            ...set,
+            weight: typeof set.weight === 'number' && set.weight > 0 && !isBodyweightExercise(block.exerciseName) && weightFactor !== 1
+              ? Math.max(plateStep, roundToPlate(set.weight * weightFactor, plateStep))
+              : set.weight,
+          })),
+        };
+      }),
     })),
   };
 }
@@ -395,13 +400,15 @@ function adjustBbSessionForPhase(
   phase: Phase,
   deload: boolean,
   origMacroPhase?: MacroPhase,
+  pedVolMult = 1.0,
 ): UserWeek['sessions'][number] | null {
   const adjustedBlocks = session.blocks.map(b => {
     const isCompound = b.type === 'compound';
-    const volMult = bbVolumeMultiplierFor(bbMacroPhase, isCompound);
+    const baseVolMult = bbVolumeMultiplierFor(bbMacroPhase, isCompound);
+    const volMult = (bbMacroPhase === 'hypertrophy' || bbMacroPhase === 'strength') ? baseVolMult * pedVolMult : baseVolMult;
     const [targetMin, targetMax] = bbTargetRirRange(bbMacroPhase, isCompound);
-    // Additional deload/peaking multiplier on top of phase volume
-    const phaseMult = deload ? 0.75 : phase === 'peaking' ? 0.75 : 1.0;
+    // Avoid double 0.75 cut on contest_prep when phase is already peaking
+    const phaseMult = deload ? 0.75 : (phase === 'peaking' && bbMacroPhase !== 'contest_prep') ? 0.75 : 1.0;
     const volumeMult = volMult * phaseMult;
 
     // Contest prep: remove accessory blocks ONLY for competition (not peak).
@@ -410,28 +417,29 @@ function adjustBbSessionForPhase(
       return null;
     }
 
+    const minSetsKeep = Math.min(b.sets.length, 2);
+
     if (deload) {
-      // Deload (Helms, NSCA): RIR +3, volume scaled by phase
+      // Deload (Helms, NSCA): RIR +3 (в рамках целевого диапазона), объём по phase
       const targetRir = Math.min(5, Math.max(targetMax, (b.sets[0]?.rir ?? 2) + 3));
-      const sets = b.sets.map((s: UserSet) => ({ ...s, rir: Math.min(5, (s.rir ?? 2) + 3) }));
-      const cutSets = sets
-        .map((s, i) => i < Math.max(1, Math.ceil(sets.length * volumeMult)) ? s : null)
-        .filter((s): s is UserSet => s !== null);
-      return { ...b, sets: cutSets.length > 0 ? cutSets : sets };
+      const sets = b.sets.map((s: UserSet) => ({
+        ...s,
+        rir: Math.min(5, Math.max(targetRir, (s.rir ?? 2) + 3)),
+      }));
+      const keepN = Math.min(sets.length, Math.max(minSetsKeep, Math.ceil(sets.length * volumeMult)));
+      return { ...b, sets: sets.slice(0, keepN) };
     }
 
     if (phase === 'peaking') {
-      // Peaking: compounds RIR targetMin-targetMax (Bosquet 2005), accessory controlled
+      // Peaking: compounds & accessory RIR in target range (Bosquet 2005 / Helms 2022)
       const sets = b.sets.map((s: UserSet) => ({
         ...s,
         rir: isCompound
           ? Math.max(targetMin, Math.min(targetMax, s.rir ?? targetMin))
           : Math.max(targetMin, Math.min(targetMax, (s.rir ?? targetMin) + 1)),
       }));
-      const cutSets = sets
-        .map((s, i) => i < Math.max(1, Math.ceil(sets.length * volumeMult)) ? s : null)
-        .filter((s): s is UserSet => s !== null);
-      return { ...b, sets: cutSets.length > 0 ? cutSets : sets };
+      const keepN = Math.min(sets.length, Math.max(minSetsKeep, Math.ceil(sets.length * volumeMult)));
+      return { ...b, sets: sets.slice(0, keepN) };
     }
 
     // All other phases: apply volume multiplier + target RIR
@@ -440,10 +448,8 @@ function adjustBbSessionForPhase(
       rir: Math.max(targetMin, Math.min(targetMax, s.rir ?? targetMin)),
     }));
     if (volumeMult < 1) {
-      const cutSets = sets
-        .map((s: UserSet, i: number) => i < Math.max(1, Math.ceil(b.sets.length * volumeMult)) ? s : null)
-        .filter((s): s is UserSet => s !== null);
-      return { ...b, sets: cutSets.length > 0 ? cutSets : sets };
+      const keepN = Math.min(sets.length, Math.max(minSetsKeep, Math.ceil(b.sets.length * volumeMult)));
+      return { ...b, sets: sets.slice(0, keepN) };
     }
     return { ...b, sets };
   }).filter((b): b is NonNullable<typeof b> => b !== null);
