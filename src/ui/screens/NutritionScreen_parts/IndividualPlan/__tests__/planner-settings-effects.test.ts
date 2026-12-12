@@ -43,6 +43,8 @@ const dayCarbs = (plan: any): number =>
   (plan?.meals || []).reduce((s: number, m: any) => s + (Number(m?.totals?.c) || 0), 0);
 const dayFiber = (plan: any): number =>
   (plan?.meals || []).reduce((s: number, m: any) => s + (Number(m?.totals?.fiber) || 0), 0);
+const noteOf = (plan: any): string =>
+  (plan?.notes || []).find((n: string) => n.includes('Только любимые') || n.includes('не хватило')) || '';
 const dinnerOf = (plan: any): any => (plan?.meals || []).find((m: any) => /Ужин/i.test(m?.label || ''));
 const lunchOf = (plan: any): any => (plan?.meals || []).find((m: any) => /Обед/i.test(m?.label || ''));
 const breakfastOf = (plan: any): any =>
@@ -110,6 +112,87 @@ describe('Настройки: ограничения и предпочтения
       return ids(p).includes('salmon');
     });
     expect(hit, 'salmon ни разу не выбран из 5 сидов').toBe(true);
+  });
+
+  it('favoritesOnly → строгий день только из любимых, сходимость не хуже обычной', () => {
+    const fav = new Set([
+      'chicken_breast',
+      'turkey_breast',
+      'salmon',
+      'cod',
+      'egg_whole',
+      'egg_white',
+      'cottage_cheese_5',
+      'yogurt_greek',
+      'whey_protein',
+      'rice_white',
+      'rice_basmati',
+      'buckwheat',
+      'oats',
+      'oats_dry',
+      'potato_boiled',
+      'pasta_durum',
+      'broccoli',
+      'spinach',
+      'tomato',
+      'cucumber',
+      'olive_oil',
+      'avocado',
+      'blueberries',
+      'banana',
+      'milk',
+    ]);
+    const balanced = buildDayPlan(base());
+    const strict = buildDayPlan(base({ favoritesOnly: true, favoriteIds: fav, randomSalt: 3 }));
+    expect(strict.notes.join(' | ')).toMatch(/Только любимые|не хватило/);
+    expect(noteOf(strict), strict.notes.join(' | ')).toContain('Только любимые');
+    expect(
+      strict.deviationPct,
+      `strict ${strict.deviationPct} vs balanced ${balanced.deviationPct}`,
+    ).toBeLessThanOrEqual(3.0);
+    expect(strict.meals.every((m: any) => (m.items || []).length > 0)).toBe(true);
+    if (noteOf(strict).includes('Только любимые')) {
+      const outside = (strict.meals as any[])
+        .filter((m) => !['preworkout', 'postworkout', 'intra'].includes(String(m.type || '')))
+        .flatMap((m) => m.items || [])
+        .filter((it: any) => it?.role !== 'supplement' && !it?._microGap && !it?._fixedGrams && !fav.has(it.id))
+        .map((it: any) => it.id);
+      expect(outside, `вне любимых: ${outside.join(', ')}`).toEqual([]);
+    }
+  });
+
+  it('favoritesOnly с одним любимым → fallback на полный пул, сходимость не хуже', () => {
+    const balanced = buildDayPlan(base());
+    const strict = buildDayPlan(base({ favoritesOnly: true, favoriteIds: new Set(['salmon']), randomSalt: 3 }));
+    expect(noteOf(strict)).toContain('не хватило');
+    expect(strict.deviationPct).toBeLessThanOrEqual(balanced.deviationPct + 0.2);
+    expect(strict.meals.every((m: any) => (m.items || []).length > 0)).toBe(true);
+  });
+
+  it('«Мясо и рыба» → сходимость не хуже обычного дня (3 профиля × 3 seed)', () => {
+    const profiles = [
+      {},
+      { weightKg: 85, lbmKg: 70, goalKcal: 2600, goalProteinG: 175, goalFatG: 80, goalCarbsG: 320 },
+      { weightKg: 100, lbmKg: 82, goalKcal: 3400, goalProteinG: 200, goalFatG: 90, goalCarbsG: 450 },
+    ];
+    for (const over of profiles) {
+      for (const seed of [1, 3, 7]) {
+        const balanced = buildDayPlan(base({ ...over, randomSalt: seed }));
+        const flesh = buildDayPlan(
+          base({
+            ...over,
+            randomSalt: seed,
+            proteinSourceMode: 'meat_fish',
+            proteinAnchors: ['salmon', 'beef_lean'],
+          }),
+        );
+        expect(
+          flesh.deviationPct,
+          `flesh ${flesh.deviationPct} vs balanced ${balanced.deviationPct} (${(over as any).goalKcal || 3000}/s${seed})`,
+        ).toBeLessThanOrEqual(Math.max(balanced.deviationPct + 0.5, 3));
+        expect(flesh.meals.every((m: any) => (m.items || []).length > 0)).toBe(true);
+      }
+    }
   });
 });
 

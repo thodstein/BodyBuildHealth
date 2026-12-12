@@ -314,6 +314,12 @@ export interface MealPlanInput {
   // (тесты, прямые вызовы buildDayPlan без резолвера).
   allergenTags?: Set<string>;
   preferredIds?: Set<string>;
+  /** «Только любимые»: жёсткий фильтр пула по favoriteIds с fallback на полный пул,
+   *  если любимых не хватает для сходимости (день не должен стать хуже текущего). */
+  favoritesOnly?: boolean;
+  favoriteIds?: Set<string>;
+  /** Любимые рецепты (имена) для рецептурного пути; приоритет/фильтр. */
+  favoriteRecipeNames?: Set<string>;
   // D-28: meal-bound preferred — food bound to a specific meal (e.g. rice_cream only on breakfast).
   preferredByMeal?: Record<string, Set<string>>;
   // D-28+: advanced user-preference filters
@@ -8172,7 +8178,7 @@ function reportMicroOfMeals(meals: any[], key: string): number {
   );
 }
 
-export function buildDayPlan(input: MealPlanInput): DayPlanV2 {
+function buildDayPlanBalanced(input: MealPlanInput): DayPlanV2 {
   const plain = buildDayPlanCore({ ...(input as any), vegTopUp88: false } as unknown as MealPlanInput);
   if ((input as any).vegTopUp88 === false) return withLockedNote(plain, input);
   // День уже держит QG10 (200 г и два вида) — вторая сборка не нужна: цена плана не растёт.
@@ -8182,6 +8188,90 @@ export function buildDayPlan(input: MealPlanInput): DayPlanV2 {
   const veg = buildDayPlanCore(input);
   const _pick122 = preferVegPlan122(veg, plain, input) ? veg : plain;
   return withLockedNote(_pick122, input);
+}
+
+/**
+ * «Рацион только по любимым»: жёсткий фильтр пула по favoriteIds, но с честным
+ * fallback. Строгий день принимается, если все не-микро позиции — любимые, в каждом
+ * приёме есть еда и отклонение не выходит за канон пути (2 % ручной / 3 % авто) и не
+ * хуже обычного дня +0.2 п.п. Иначе — полный пул + нота, чтобы кнопка не ухудшала
+ * сходимость (требование владельца).
+ */
+/**
+ * «Мясо и рыба»: flesh-first строится отдельно, но принимается только если не хуже
+ * обычного дня (+0.5 п.п. или канон). Иначе возвращается обычный день + нота — кнопка
+ * не имеет права ухудшать сходимость (требование владельца).
+ */
+function buildMeatFishWithFallback(input: MealPlanInput): DayPlanV2 {
+  if (input.proteinSourceMode !== 'meat_fish' || input.isVegetarian) return buildDayPlanBalanced(input);
+  const flesh = buildDayPlanBalanced(input);
+  const balanced = buildDayPlanBalanced({
+    ...(input as any),
+    proteinSourceMode: 'balanced' as const,
+    proteinAnchors: undefined,
+  } as MealPlanInput);
+  const canonPct = Number((flesh as any).canonPct ?? (balanced as any).canonPct ?? 3) || 3;
+  const limit = Math.max(Number(balanced.deviationPct) + 0.5, canonPct);
+  const fleshOk =
+    Array.isArray(flesh.meals) &&
+    flesh.meals.length > 0 &&
+    flesh.meals.every((m: any) => (m.items || []).length > 0) &&
+    Number.isFinite(Number(flesh.deviationPct)) &&
+    Number(flesh.deviationPct) <= limit;
+  const chosen = fleshOk ? flesh : balanced;
+  const note = fleshOk
+    ? '⭐ Мясо и рыба: день собран с flesh-first (обед/ужин).'
+    : `⚠ Мясо и рыба: flesh-first дал ${Number(flesh.deviationPct).toFixed(1)} % против ${Number(balanced.deviationPct).toFixed(1)} % — день собран без него, чтобы не ухудшить сходимость.`;
+  return { ...chosen, notes: [note, ...(chosen.notes || [])] };
+}
+
+export function buildDayPlan(input: MealPlanInput): DayPlanV2 {
+  const favoriteIds = input.favoritesOnly ? input.favoriteIds : undefined;
+  if (!favoriteIds || favoriteIds.size === 0) return buildMeatFishWithFallback(input);
+  const strictExcluded = new Set<string>(input.excludedIds || []);
+  for (const f of FOOD_DB) if (!favoriteIds.has(f.id)) strictExcluded.add(f.id);
+  let strict: DayPlanV2 | null = null;
+  try {
+    strict = buildMeatFishWithFallback({
+      ...(input as any),
+      excludedIds: strictExcluded,
+      favoritesOnly: false,
+    } as MealPlanInput);
+  } catch {
+    strict = null;
+  }
+  const balanced = buildMeatFishWithFallback({ ...(input as any), favoritesOnly: false } as MealPlanInput);
+  const strictDev = Number(strict?.deviationPct ?? Number.POSITIVE_INFINITY);
+  const balancedDev = Number(balanced.deviationPct ?? Number.POSITIVE_INFINITY);
+  const strictAllFav =
+    !!strict &&
+    Array.isArray(strict.meals) &&
+    strict.meals.length > 0 &&
+    strict.meals.every((m: any) => {
+      if ((m.items || []).length === 0) return false;
+      // Peri-workout (пред/интра/пост) — топливо сессии, а не выбор продукта; добавки
+      // и микро-добавки структурны. Их не гоним через «только любимые».
+      const peri = ['preworkout', 'postworkout', 'intra'].includes(String(m.type || ''));
+      return (m.items || []).every(
+        (it: any) =>
+          peri ||
+          it?.role === 'supplement' ||
+          it?._microGap ||
+          it?._fixedGrams ||
+          favoriteIds.has(String(it?.id || '')),
+      );
+    });
+  // «Не хуже текущего» = не выходим за канон пути (2 % ручной / 3 % авто) и не хуже
+  // обычного дня более чем на 0.2 п.п. При balanced 0 % строгий день 2 % остаётся
+  // в каноне 3 % — это тот же продуктовый гарант, что и раньше.
+  const canonPct = Number((strict as any)?.canonPct ?? (balanced as any)?.canonPct ?? 3) || 3;
+  const devLimit = Math.max(Number.isFinite(balancedDev) ? balancedDev + 0.2 : canonPct, canonPct);
+  const strictOk = strictAllFav && Number.isFinite(strictDev) && strictDev <= devLimit;
+  const chosen = strictOk ? strict! : balanced;
+  const note = strictOk
+    ? `⭐ Только любимые: день собран из любимых продуктов (${favoriteIds.size} id).`
+    : `⚠ Любимых не хватило для сходимости (${Number.isFinite(strictDev) ? strictDev.toFixed(1) : '—'} % против ${balancedDev.toFixed(1)} %) — день собран из полного пула, чтобы не ухудшить сходимость.`;
+  return { ...chosen, notes: [note, ...(chosen.notes || [])] };
 }
 
 /**

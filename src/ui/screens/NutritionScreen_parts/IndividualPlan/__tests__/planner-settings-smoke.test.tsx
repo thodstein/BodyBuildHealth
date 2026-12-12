@@ -79,4 +79,14 @@ describe('D-28 settings smoke', () => {
     expect(btn?.disabled).toBe(true);
     expect(document.body.textContent || '').toContain('режим «Мясо и рыба» недоступен');
   });
+
+  it('кнопка «Рацион только по любимым» переключается', () => {
+    render(<IndividualPlan profile={null} course={[]} labs={[]} labAnalysis={null} />);
+    const btn = document.querySelector('button[aria-label="Рацион только по любимым"]') as HTMLButtonElement | null;
+    expect(btn).toBeTruthy();
+    const before = btn?.getAttribute('aria-pressed');
+    fireEvent.click(btn!);
+    expect(btn?.getAttribute('aria-pressed')).not.toBe(before);
+    expect(localStorage.getItem('he_favorites_only')).toBe('true');
+  });
 });

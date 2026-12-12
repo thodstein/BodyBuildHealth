@@ -3023,6 +3023,9 @@ export interface AssembleRecipeDayArgs {
   /** Режим «Мясо и рыба»: приоритет рецептам и белковым сайдам из мяса/рыбы (и якорей) на обед/ужин */
   proteinSourceMode?: 'balanced' | 'meat_fish';
   proteinAnchors?: string[];
+  /** «Только любимые»: фильтр пула рецептов по favoriteRecipeNames с fallback. */
+  favoritesOnly?: boolean;
+  favoriteRecipeNames?: Set<string>;
 }
 
 export interface AssembleRecipeDayResult {
@@ -3248,7 +3251,20 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
   // байт-в-байт прежние (теги фильтруются до выбора кандидатов);
   // (б) ранжирование кандидатов взвешивается в пользу углеводов (иначе мясные блюда
   // выигрывают по дистанции белка и день перебирает Б ядер на +24…29%).
-  const pool = filterRecipePoolForBand(_poolRaw, targets?.c || 0, targets?.p || 0, args.athleteWeightKg ?? 80);
+  let _favPoolUsed = false;
+  const pool = (() => {
+    // «Только любимые»: если любимых рецептов достаточно и они проходят полосовой
+    // фильтр, рецептурный пул сужается до них; иначе полный пул + нота ниже.
+    if (args.favoritesOnly && args.favoriteRecipeNames && args.favoriteRecipeNames.size > 0) {
+      const _favPool = _poolRaw.filter((r) => args.favoriteRecipeNames!.has(r.name));
+      const _favBand = filterRecipePoolForBand(_favPool, targets?.c || 0, targets?.p || 0, args.athleteWeightKg ?? 80);
+      if (_favBand.length >= 3) {
+        _favPoolUsed = true;
+        return _favBand;
+      }
+    }
+    return filterRecipePoolForBand(_poolRaw, targets?.c || 0, targets?.p || 0, args.athleteWeightKg ?? 80);
+  })();
   // §3I: микро-плотная добавка продукт-дня (fixed veg: морковь/семечки) — снимаем её с входа:
   // рецептурный путь добьёт VitA/VitE САМ в конце, а во входе она сдвигала targetKcal мейнов
   // (targetKcal = фактические тоталы приёма) и уводила выбор рецептов (проба: жир +19 г, dev 21%).
@@ -4207,6 +4223,14 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     canonPct: _canonPct,
   });
   let notes = [...rb.notes];
+  if (args.favoritesOnly) {
+    const _favRecipes = args.favoriteRecipeNames?.size || 0;
+    notes.push(
+      _favPoolUsed
+        ? `⭐ Только любимые: рецепты из любимых (${_favRecipes} в пуле).`
+        : `⭐ Только любимые: любимых рецептов ${_favRecipes} — для сходимости пул рецептов полный; продукты фильтруются.`,
+    );
+  }
   // Peri-капы сразу после ребаланса (до корректора): топ-апы/сайды могли залить окна.
   notes.push(...trimPeriCarbs(rb.meals));
 

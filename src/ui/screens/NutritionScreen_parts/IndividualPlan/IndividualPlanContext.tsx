@@ -432,6 +432,9 @@ export interface PlanCtx {
   setPlanType: (v: PlanType) => void;
   preferredFoods: string[];
   setPreferredFoods: (v: any) => void;
+  /** «Рацион только по любимым»: строгий фильтр с fallback, чтобы не ухудшить сходимость. */
+  favoritesOnly: boolean;
+  setFavoritesOnly: (v: boolean) => void;
   excludedFoods: string[];
   setExcludedFoods: (v: any) => void;
   preferredByMeal: Record<string, string[]>;
@@ -2486,6 +2489,26 @@ export const IndividualPlanProvider: React.FC<{
       updateSection('nutrition', { preferredFoods });
     } catch {}
   }, [preferredFoods]);
+  // «Рацион только по любимым»: persisted рядом с preferredFoods; по умолчанию off.
+  const [favoritesOnly, setFavoritesOnly] = useState<boolean>(() => {
+    try {
+      const v = (s as any)?.nutrition?.favoritesOnly;
+      if (typeof v === 'boolean') return v;
+    } catch {}
+    try {
+      return localStorage.getItem('he_favorites_only') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      updateSection('nutrition', { favoritesOnly } as any);
+    } catch {}
+    try {
+      localStorage.setItem('he_favorites_only', String(favoritesOnly));
+    } catch {}
+  }, [favoritesOnly]);
   const [quickAddMealIdx, setQuickAddMealIdx] = useState<number | null>(null);
   const [quickAddSearch, setQuickAddSearch] = useState('');
   const cleanPlannerNotes = (v: unknown): string | null => {
@@ -5641,6 +5664,8 @@ export const IndividualPlanProvider: React.FC<{
         }
         if (s.nutrition.excludedFoods) setExcludedFoods(s.nutrition.excludedFoods);
         if (s.nutrition.preferredFoods) setPreferredFoods(s.nutrition.preferredFoods);
+        if (typeof (s.nutrition as any).favoritesOnly === 'boolean')
+          setFavoritesOnly((s.nutrition as any).favoritesOnly);
         if (s.nutrition.preferredByMeal) setPreferredByMeal(s.nutrition.preferredByMeal);
         // FIX 1.1: читаем split-объект г/кг из профиля (не numeric proteinPerKg).
         const _mg = (s.nutrition as any).manualGPerKgSplit;
@@ -5826,6 +5851,7 @@ export const IndividualPlanProvider: React.FC<{
       next.nutrition.foodAllergies = allergens;
       next.nutrition.excludedFoods = excludedFoods;
       next.nutrition.preferredFoods = preferredFoods;
+      (next.nutrition as any).favoritesOnly = favoritesOnly;
       next.nutrition.preferredByMeal = preferredByMeal || {};
       // FIX 1.1: ручной г/кг — объект {protein,fat,carbs} пишется в отдельное поле manualGPerKgSplit,
       // НЕ в numeric proteinPerKg (раньше ломал числовое поле для ББ-авто/organ-load).
@@ -6904,6 +6930,28 @@ export const IndividualPlanProvider: React.FC<{
               preferredByMeal: Object.fromEntries(
                 Object.entries(preferredByMeal || {}).map(([k, v]) => [k, new Set((v as string[]) || [])]),
               ),
+              // «Только любимые»: только реальные FOOD_DB-id из любимых (не recipe-маркеры),
+              // уже прошедшие аллергены/исключения. Пусто → движок вернёт обычный день.
+              favoritesOnly,
+              favoriteIds: (() => {
+                const fav = new Set<string>();
+                const add = (id: string) => {
+                  if (!id || id.startsWith('__')) return;
+                  if (excludedIds.has(id)) return;
+                  if (FOOD_DB.some((f) => f.id === id)) fav.add(id);
+                };
+                (preferredFoods || []).forEach(add);
+                Object.values(preferredByMeal || {}).forEach((ids) => (ids || []).forEach(add));
+                return fav;
+              })(),
+              favoriteRecipeNames: (() => {
+                const rec = new Set<string>(favoriteRecipes);
+                for (const id of preferredFoods || []) {
+                  if (id.startsWith('__recipe__')) rec.add(id.replace(/^__recipe__/, ''));
+                  else if (id.startsWith('__user_recipe__')) rec.add(id.replace(/^__user_recipe__/, ''));
+                }
+                return rec;
+              })(),
               // Эпик-хвост (8г): specificity удалён из генерации (legacy no-op, UI нет) — движок использует default
               intolerances,
               tasteProfile: _isProMode && !Array.isArray(tasteProfile) ? tasteProfile : undefined,
@@ -7326,6 +7374,15 @@ export const IndividualPlanProvider: React.FC<{
                 athleteWeightKg: weight,
                 proteinSourceMode,
                 proteinAnchors,
+                favoritesOnly,
+                favoriteRecipeNames: (() => {
+                  const _pref = new Set<string>(favoriteRecipes);
+                  for (const id of preferredFoods || []) {
+                    if (id.startsWith('__recipe__')) _pref.add(id.replace(/^__recipe__/, ''));
+                    else if (id.startsWith('__user_recipe__')) _pref.add(id.replace(/^__user_recipe__/, ''));
+                  }
+                  return _pref.size > 0 ? _pref : undefined;
+                })(),
                 // C2/C5 (Эпик C): peri-рецепты только в трен-день; субротация доборов по seed дня.
                 trainDay: isTrainDay(offset),
                 seed: planRandomSalt + offset,
@@ -8692,6 +8749,8 @@ export const IndividualPlanProvider: React.FC<{
       setProteinAnchors,
       preferredFoods,
       setPreferredFoods,
+      favoritesOnly,
+      setFavoritesOnly,
       preferredByMeal,
       setPreferredByMeal,
       intolerances,

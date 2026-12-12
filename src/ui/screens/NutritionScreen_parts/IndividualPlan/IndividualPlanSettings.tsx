@@ -302,6 +302,8 @@ export const IndividualPlanSettings: React.FC = () => {
     setPlanType,
     preferredFoods,
     setPreferredFoods,
+    favoritesOnly,
+    setFavoritesOnly,
     preferredByMeal,
     setPreferredByMeal,
     excludedFoods,
@@ -5969,6 +5971,51 @@ export const IndividualPlanSettings: React.FC = () => {
             >
               ⭐ Любимых продуктов: {preferredFoods.length} — они будут приоритетны при генерации плана (белок,
               углеводы, жиры, овощи, фрукты).
+            </div>
+          )}
+          <div
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: 8,
+              padding: '6px 8px',
+              borderRadius: 8,
+              background: favoritesOnly ? 'rgba(0,230,138,0.1)' : '#202023',
+              border: favoritesOnly ? '1px solid rgba(0,230,138,0.35)' : '1px solid rgba(255,255,255,0.06)',
+              marginBottom: 6,
+            }}
+          >
+            <div>
+              <div style={{ fontSize: 10, fontWeight: 800, color: '#fff' }}>⭐ Рацион только по любимым</div>
+              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.65)', marginTop: 2, lineHeight: 1.35 }}>
+                Строгий фильтр продуктового пула (кроме микро-добавок и peri-workout). Если любимых не хватает для
+                сходимости, день соберётся из полного пула с предупреждением. В рецептурном режиме любимые рецепты —
+                приоритет.
+              </div>
+            </div>
+            <button
+              onClick={() => setFavoritesOnly(!favoritesOnly)}
+              aria-pressed={favoritesOnly}
+              aria-label="Рацион только по любимым"
+              style={{
+                padding: '6px 10px',
+                borderRadius: 8,
+                cursor: 'pointer',
+                fontSize: 9,
+                fontWeight: 800,
+                whiteSpace: 'nowrap',
+                background: favoritesOnly ? '#00e68a' : 'rgba(255,255,255,0.06)',
+                border: favoritesOnly ? '1px solid #00e68a' : '1px solid rgba(255,255,255,0.12)',
+                color: favoritesOnly ? '#000' : 'rgba(255,255,255,0.75)',
+              }}
+            >
+              {favoritesOnly ? 'ВКЛ' : 'ВЫКЛ'}
+            </button>
+          </div>
+          {favoritesOnly && preferredFoods.length === 0 && (
+            <div style={{ fontSize: 8, color: '#fbbf24', marginBottom: 6, lineHeight: 1.35 }}>
+              Добавьте хотя бы один любимый продукт — иначе режим вернёт обычный день.
             </div>
           )}
           {/* Чистка-2026 (P7): тройная настройка завтрака (молоко + основа + шаблон) → один пресет */}

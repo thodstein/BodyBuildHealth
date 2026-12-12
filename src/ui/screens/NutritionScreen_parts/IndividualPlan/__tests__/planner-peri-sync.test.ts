@@ -444,6 +444,36 @@ describe('режим «Мясо и рыба»: flesh-first в главных п�
     expect(note, `notes: ${(res.notes as string[]).join(' | ')}`).toBeDefined();
     expect(note).toContain(`${share}%`);
   });
+
+  it('рецептурный путь: «только любимые» фильтрует пул по любимым рецептам', () => {
+    const names = new Set(
+      [
+        RECIPE_DB.find((r) => r.meal === 'breakfast')?.name,
+        RECIPE_DB.find((r) => r.meal === 'lunch')?.name,
+        RECIPE_DB.find((r) => r.meal === 'dinner')?.name,
+      ].filter(Boolean) as string[],
+    );
+    const inp = base({ randomSalt: 11 });
+    const src = buildDayPlan(inp);
+    const res = assembleRecipeDay({
+      meals: src.meals.map((m: any) => ({
+        ...m,
+        items: (m.items || []).map((i: any) => ({ ...i })),
+        totals: { ...m.totals },
+      })),
+      pool: RECIPE_DB as any,
+      targets: { kcal: inp.goalKcal, p: inp.goalProteinG, f: inp.goalFatG, c: inp.goalCarbsG },
+      excludedIds: new Set<string>(),
+      trainDay: false,
+      athleteWeightKg: inp.weightKg,
+      seed: 3,
+      goal: 'mass',
+      sex: 'male',
+      favoritesOnly: true,
+      favoriteRecipeNames: names,
+    } as any);
+    expect((res.notes as string[]).join(' | ')).toContain('рецепты из любимых');
+  });
 });
 
 describe('соль по приёмам в готовом рационе', () => {
