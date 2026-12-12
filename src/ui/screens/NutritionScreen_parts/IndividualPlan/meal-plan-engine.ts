@@ -105,6 +105,7 @@ import {
   PLANNER_CONVERGENCE_PCT,
   plannerCanonPct,
   checkTargetsConsistency,
+  checkStrictFeasibility,
 } from './day-target-corrector';
 import type { PassJournalEntry } from './planner-day-explain';
 import { reconcileDay } from './planner-day-reconciler';
@@ -330,6 +331,8 @@ export interface MealPlanInput {
   deprioritizedIds?: Set<string>; // B: adaptive history — frequently-replaced foods
   budget: 'low' | 'medium' | 'max' | 'enhanced';
   isVegetarian?: boolean;
+  /** Пескетарианец: рыба разрешена, мясо — нет. */
+  allowFish?: boolean;
   isCutting?: boolean;
   dayOffset: number;
   cyclePhase?: 'course' | 'pct' | 'cutting' | 'bridge' | 'recovery' | 'maintenance';
@@ -464,6 +467,10 @@ export interface MealPlanInput {
   proteinSourceMode?: 'balanced' | 'meat_fish';
   /** Якоря режима «мясо и рыба» (id FOOD_DB), порядок = приоритет. */
   proteinAnchors?: string[];
+  /** Строгий all-day: все белковые позиции — только мясо/рыба (или рыба при fishOnly). */
+  strictFlesh?: boolean;
+  /** Строгий fish-only (пескетарианец): мясо и молочные/яичные белки исключены. */
+  fishOnly?: boolean;
 }
 
 // ─── Константы (клинические ориентиры) ─────────────────────────────────
@@ -4985,6 +4992,8 @@ function buildFoodPools(
     saltSeed?: number;
     /** FIX button-audit: закреплённые пользователем продукты не отсекаются бюджетом. */
     lockedIds?: Set<string>;
+    /** Пескетарианец: рыба разрешена, мясо — нет. */
+    allowFish?: boolean;
   },
 ) {
   // P0-5 ОТЗВАН: соляной сид variety-трима ломал калиброванные гарантии (яйцо-квота
@@ -5029,9 +5038,11 @@ function buildFoodPools(
       if (matchesAllergenTags(f)) return false;
       if (isVeg) {
         const diet = FOOD_ALLERGEN_DIET[f.id];
-        if (diet && diet.isVegetarian === false) return false;
-        if (diet === undefined && f.isVegetarian === false) return false;
-        if (diet === undefined && isMeatId(f.id) && f.isVegetarian !== true && f.isVegan !== true) return false;
+        const fishOk = !!opts?.allowFish && isFishId(f.id);
+        if (!fishOk && diet && diet.isVegetarian === false) return false;
+        if (!fishOk && diet === undefined && f.isVegetarian === false) return false;
+        if (!fishOk && diet === undefined && isMeatId(f.id) && f.isVegetarian !== true && f.isVegan !== true)
+          return false;
       }
       return pred(f);
     });
@@ -5067,10 +5078,12 @@ function buildFoodPools(
     // Vegetarian (lacto-ovo) ALLOWS dairy and eggs — only isVegan excludes them, so we don't use isVegan here.
     if (isVeg) {
       const diet = FOOD_ALLERGEN_DIET[f.id];
+      const fishOk = !!opts?.allowFish && isFishId(f.id);
       if (
-        (diet && diet.isVegetarian === false) ||
-        (diet === undefined && f.isVegetarian === false) ||
-        (diet === undefined && isMeatId(f.id) && f.isVegetarian !== true && f.isVegan !== true)
+        !fishOk &&
+        ((diet && diet.isVegetarian === false) ||
+          (diet === undefined && f.isVegetarian === false) ||
+          (diet === undefined && isMeatId(f.id) && f.isVegetarian !== true && f.isVegan !== true))
       )
         return false;
     }
@@ -5401,7 +5414,7 @@ function buildWholeMeal(params: {
    * из этих якорей. Пусто/undefined — прежнее поведение. Завтрак и перекусы не трогаются
    * (яйца/творог/сыворотка там уместны — иначе режим ломает MPS-типологию).
    */
-  fleshFirst?: { anchors: string[] };
+  fleshFirst?: { anchors: string[]; fishOnly?: boolean };
 }): Meal {
   const {
     label,
@@ -5709,13 +5722,15 @@ function buildWholeMeal(params: {
     !(proteinSource && lockedIds && lockedIds.has(proteinSource.id))
   ) {
     const _anchors = (fleshFirst.anchors || []).filter(Boolean);
-    const _fleshPool = _allProteinPool.filter((f) => isFleshProteinId(f.id));
+    const _fishOnly = !!fleshFirst.fishOnly;
+    const _allowedFlesh = (id: string) => (_fishOnly ? isFishId(id) : isFleshProteinId(id));
+    const _fleshPool = _allProteinPool.filter((f) => _allowedFlesh(f.id));
     const _anchorPool = _anchors.length > 0 ? _fleshPool.filter((f) => _anchors.includes(f.id)) : [];
     const _isFavFlesh =
-      !!proteinSource && !!preferredIds && preferredIds.has(proteinSource.id) && isFleshProteinId(proteinSource.id);
+      !!proteinSource && !!preferredIds && preferredIds.has(proteinSource.id) && _allowedFlesh(proteinSource.id);
     const _needReplace =
       !proteinSource ||
-      !isFleshProteinId(proteinSource.id) ||
+      !_allowedFlesh(proteinSource.id) ||
       (_anchorPool.length > 0 && !_anchors.includes(proteinSource.id) && !_isFavFlesh);
     if (_needReplace) {
       const _basePickFrom = _anchorPool.length > 0 ? _anchorPool : _fleshPool;
@@ -8198,12 +8213,94 @@ function buildDayPlanBalanced(input: MealPlanInput): DayPlanV2 {
  * сходимость (требование владельца).
  */
 /**
+ * Строгий all-day flesh: все белковые позиции — только мясо/рыба (или рыба при fishOnly).
+ * Как и мягкий режим, принимается только если день не хуже обычного (+0.2 п.п. / канон);
+ * иначе fallback на мягкий/обычный день с нотой, чтобы не ухудшить сходимость.
+ */
+function buildStrictFleshWithFallback(input: MealPlanInput): DayPlanV2 {
+  if (!input.strictFlesh) return buildMeatFishWithFallback(input);
+  const fishOnly = !!input.fishOnly;
+  const strictExcluded = new Set<string>(input.excludedIds || []);
+  for (const f of FOOD_DB) {
+    if ((Number(f.protein) || 0) >= 3 && !(fishOnly ? isFishId(f.id) : isFleshProteinId(f.id))) {
+      strictExcluded.add(f.id);
+    }
+  }
+  let strict: DayPlanV2 | null = null;
+  const fallback = buildMeatFishWithFallback({
+    ...(input as any),
+    strictFlesh: false,
+    fishOnly: fishOnly ? true : false,
+    ...(fishOnly ? { proteinSourceMode: 'meat_fish' as const } : {}),
+  } as MealPlanInput);
+  // Математический предохранитель: если даже Б+У (без жира) не влезают в ккал,
+  // strict-день физически не может сойтись; не пытаемся и не переедаем молча.
+  const _strictFeas = checkStrictFeasibility(
+    Number(input.goalKcal) || 0,
+    Number(input.goalProteinG) || 0,
+    Number(input.goalFatG) || 0,
+    Number(input.goalCarbsG) || 0,
+  );
+  if (_strictFeas.impossible) {
+    return {
+      ...fallback,
+      notes: [
+        `⚠ Строгий режим: Б+У уже дают ${_strictFeas.minKcal} ккал при цели ${Math.round(Number(input.goalKcal))} — даже без жира цель не сходится. Уменьшите белки/углеводы или увеличьте ккал; день собран в мягком режиме.`,
+        ...(fallback.notes || []),
+      ],
+    };
+  }
+  try {
+    strict = buildDayPlanBalanced({
+      ...(input as any),
+      excludedIds: strictExcluded,
+      strictFlesh: false,
+      fishOnly: false,
+      proteinSourceMode: 'balanced' as const,
+      proteinAnchors: undefined,
+    } as MealPlanInput);
+  } catch {
+    strict = null;
+  }
+  const strictDev = Number(strict?.deviationPct ?? Number.POSITIVE_INFINITY);
+  const fallbackDev = Number(fallback.deviationPct ?? Number.POSITIVE_INFINITY);
+  const canonPct = Number((strict as any)?.canonPct ?? (fallback as any)?.canonPct ?? 3) || 3;
+  const proteinRoles = new Set(['protein', 'slow_protein', 'fast_protein']);
+  const allowed = (id: string) => (fishOnly ? isFishId(id) : isFleshProteinId(id));
+  const strictOk =
+    !!strict &&
+    Array.isArray(strict.meals) &&
+    strict.meals.length > 0 &&
+    strict.meals.every(
+      (m: any) =>
+        (m.items || []).length > 0 &&
+        (m.items || []).every(
+          (it: any) =>
+            (Number(it.p) || 0) < 3 || !proteinRoles.has(String(it.role || '')) || allowed(String(it.id || '')),
+        ),
+    ) &&
+    Number.isFinite(strictDev) &&
+    strictDev <= canonPct;
+  const chosen = strictOk ? strict! : fallback;
+  const note = strictOk
+    ? `⭐ Строгий режим: весь видимый белок — ${fishOnly ? 'рыба' : 'мясо/рыба'}, без яиц/молочки/порошка.`
+    : `⚠ Строгий режим (${fishOnly ? 'рыба' : 'мясо/рыба'}) не сошёлся (${Number.isFinite(strictDev) ? strictDev.toFixed(1) : '—'} % против ${Number.isFinite(fallbackDev) ? fallbackDev.toFixed(1) : '—'} %) — день собран в мягком режиме с яйцами/молочкой, чтобы не ухудшить сходимость.`;
+  return { ...chosen, notes: [note, ...(chosen.notes || [])] };
+}
+
+/** Строгий режим важнее мягкого: strictFlesh → strict all-day, иначе soft meat/fish. */
+function buildModeWithFallback(input: MealPlanInput): DayPlanV2 {
+  return input.strictFlesh ? buildStrictFleshWithFallback(input) : buildMeatFishWithFallback(input);
+}
+
+/**
  * «Мясо и рыба»: flesh-first строится отдельно, но принимается только если не хуже
  * обычного дня (+0.5 п.п. или канон). Иначе возвращается обычный день + нота — кнопка
  * не имеет права ухудшать сходимость (требование владельца).
  */
 function buildMeatFishWithFallback(input: MealPlanInput): DayPlanV2 {
-  if (input.proteinSourceMode !== 'meat_fish' || input.isVegetarian) return buildDayPlanBalanced(input);
+  if (input.proteinSourceMode !== 'meat_fish' || (input.isVegetarian && !input.fishOnly))
+    return buildDayPlanBalanced(input);
   const flesh = buildDayPlanBalanced(input);
   const balanced = buildDayPlanBalanced({
     ...(input as any),
@@ -8227,12 +8324,12 @@ function buildMeatFishWithFallback(input: MealPlanInput): DayPlanV2 {
 
 export function buildDayPlan(input: MealPlanInput): DayPlanV2 {
   const favoriteIds = input.favoritesOnly ? input.favoriteIds : undefined;
-  if (!favoriteIds || favoriteIds.size === 0) return buildMeatFishWithFallback(input);
+  if (!favoriteIds || favoriteIds.size === 0) return buildModeWithFallback(input);
   const strictExcluded = new Set<string>(input.excludedIds || []);
   for (const f of FOOD_DB) if (!favoriteIds.has(f.id)) strictExcluded.add(f.id);
   let strict: DayPlanV2 | null = null;
   try {
-    strict = buildMeatFishWithFallback({
+    strict = buildModeWithFallback({
       ...(input as any),
       excludedIds: strictExcluded,
       favoritesOnly: false,
@@ -8240,7 +8337,7 @@ export function buildDayPlan(input: MealPlanInput): DayPlanV2 {
   } catch {
     strict = null;
   }
-  const balanced = buildMeatFishWithFallback({ ...(input as any), favoritesOnly: false } as MealPlanInput);
+  const balanced = buildModeWithFallback({ ...(input as any), favoritesOnly: false } as MealPlanInput);
   const strictDev = Number(strict?.deviationPct ?? Number.POSITIVE_INFINITY);
   const balancedDev = Number(balanced.deviationPct ?? Number.POSITIVE_INFINITY);
   const strictAllFav =
@@ -8548,10 +8645,11 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       'bread_white',
     ]);
     const _expandedProtAnchors: string[] = [];
-    if (input.proteinSourceMode === 'meat_fish' && !input.isVegetarian) {
+    if (input.proteinSourceMode === 'meat_fish' && (!input.isVegetarian || input.fishOnly)) {
       const _rawAnchors = Array.isArray(input.proteinAnchors) ? input.proteinAnchors : [];
       for (const id of _rawAnchors) {
         if (!id) continue;
+        if (input.fishOnly && !isFishId(id)) continue;
         const sub = (CANNED_SUBSTITUTE as Record<string, string>)[id];
         if (sub && !_expandedProtAnchors.includes(sub)) _expandedProtAnchors.push(sub);
         if (id === 'tuna_canned' && !_expandedProtAnchors.includes('tuna_fresh')) {
@@ -8559,15 +8657,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         }
         if (!_expandedProtAnchors.includes(id)) _expandedProtAnchors.push(id);
       }
-      const _defaultFleshRot = [
-        'chicken_breast',
-        'turkey_breast',
-        'pollock',
-        'cod',
-        'tuna_steak',
-        'beef_lean',
-        'salmon',
-      ];
+      const _defaultFleshRot = input.fishOnly
+        ? ['pollock', 'cod', 'tuna_steak', 'salmon']
+        : ['chicken_breast', 'turkey_breast', 'pollock', 'cod', 'tuna_steak', 'beef_lean', 'salmon'];
       const _userAnchors = _rot2(_expandedProtAnchors);
       _pickCtx.dayProtAnchors =
         _userAnchors.length >= 2
@@ -8589,13 +8681,15 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
   // Режим «Мясо и рыба»: конфиг для buildWholeMeal (обед/ужин flesh-first).
   // Вегетарианская диета сильнее режима — он молча отключается, а день не ломается.
   const _fleshFirstCfg =
-    input.proteinSourceMode === 'meat_fish' && !input.isVegetarian
+    input.proteinSourceMode === 'meat_fish' && (!input.isVegetarian || input.fishOnly)
       ? {
+          fishOnly: !!input.fishOnly,
           anchors: (() => {
             const raw = Array.isArray(input.proteinAnchors) ? input.proteinAnchors : [];
             const out: string[] = [];
             for (const id of raw) {
               if (!id) continue;
+              if (input.fishOnly && !isFishId(id)) continue;
               const sub = (CANNED_SUBSTITUTE as Record<string, string>)[id];
               if (sub && !out.includes(sub)) out.push(sub);
               if (id === 'tuna_canned' && !out.includes('tuna_fresh')) out.push('tuna_fresh');
@@ -8725,6 +8819,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       const key = JSON.stringify([
         [...combinedExcluded].sort(),
         !!input.isVegetarian,
+        !!input.allowFish,
         input.budget,
         varietyPoolSize,
         [...(input.preferredIds || [])].sort(),
@@ -8761,6 +8856,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           allergenTags: input.allergenTags,
           portableMode: input.portableMode,
           lockedIds: input.lockedIds,
+          allowFish: input.allowFish,
         },
       );
       if (_poolCache.size >= 12) {
@@ -8777,6 +8873,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         deprioritizedIds: input.deprioritizedIds,
         allergenTags: input.allergenTags,
         portableMode: input.portableMode,
+        allowFish: input.allowFish,
       });
     }
   })();
@@ -11075,15 +11172,16 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     // Мягкий режим (выбор владельца): не запрет порошка, а приоритет мяса/рыбы в
     // главных приёмах. Здесь считаем фактическую долю белка из flesh-источников в
     // белковых позициях обеда/ужина и говорим пользователю, выполнен ли ориентир.
-    if (input.proteinSourceMode === 'meat_fish' && !input.isVegetarian) {
+    if (input.proteinSourceMode === 'meat_fish' && (!input.isVegetarian || input.fishOnly)) {
       // Все белковые роли: dairy — slow_protein, порошок — fast_protein. Раньше считались
       // только role='protein', поэтому молочный обед мог показывать 100 % flesh.
       const PROTEIN_ROLES = new Set(['protein', 'slow_protein', 'fast_protein']);
+      const _allowedFlesh = input.fishOnly ? isFishId : isFleshProteinId;
       const _mainProteinItems = meals
         .filter((m) => m.type === 'lunch' || m.type === 'dinner')
         .flatMap((m) => m.items.filter((it) => PROTEIN_ROLES.has(String(it.role || ''))));
       const _pTotal = _mainProteinItems.reduce((s, it) => s + (it.p || 0), 0);
-      const _pFlesh = _mainProteinItems.filter((it) => isFleshProteinId(it.id)).reduce((s, it) => s + (it.p || 0), 0);
+      const _pFlesh = _mainProteinItems.filter((it) => _allowedFlesh(it.id)).reduce((s, it) => s + (it.p || 0), 0);
       if (_pTotal > 0) {
         const _share = Math.round((_pFlesh / _pTotal) * 100);
         notes.push(

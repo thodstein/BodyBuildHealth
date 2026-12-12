@@ -136,7 +136,7 @@ import { effectiveSpecialMealTarget } from './planner-special-meal-state';
 import { PLANNER_BOUNDS, validatePlannerInputs } from './planner-input-validation';
 import { autoCyclePhase, getCycleLog, saveCyclePeriod, clearCycleLog, CYCLE_PHASE_RU } from './planner-cycle-calendar';
 import { computeEnergyAvailability } from './planner-female-cycle';
-import { checkTargetsConsistency, PLANNER_CONVERGENCE_PCT } from './day-target-corrector';
+import { checkTargetsConsistency, checkStrictFeasibility, PLANNER_CONVERGENCE_PCT } from './day-target-corrector';
 import { MANUAL_GOAL_FLOORS } from './planner-day-limits';
 import { getRecipes, type Recipe } from '../../../../engines/nutrition-periodization.engine';
 import { CardioKcalNote } from './CardioKcalNote';
@@ -304,6 +304,8 @@ export const IndividualPlanSettings: React.FC = () => {
     setPreferredFoods,
     favoritesOnly,
     setFavoritesOnly,
+    strictFlesh,
+    setStrictFlesh,
     preferredByMeal,
     setPreferredByMeal,
     excludedFoods,
@@ -418,11 +420,11 @@ export const IndividualPlanSettings: React.FC = () => {
     saveToProfile,
   } = usePlanCtx();
 
-  // Режим «Мясо и рыба» недоступен, когда диета исключает мясо/рыбу. Пескатарианская
-  // диета тоже отключает режим: его якоря включают говядину/курицу, а не только рыбу.
+  // Режим «Мясо и рыба» недоступен, когда диета исключает и мясо, и рыбу (vegetarian/vegan).
+  // Пескетарианец рыбу ест — ему доступен fish-only (строгий режим).
+  const pescatarian = Array.isArray(dietPrefs) && dietPrefs.includes('pescatarian');
   const vegetarianDiet =
-    (Array.isArray(dietPrefs) &&
-      (dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'))) ||
+    (Array.isArray(dietPrefs) && (dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan'))) ||
     planType === 'vegetarian';
 
   // P1-11: валидация ввода перед генерацией (TMA-роль: не позволить абсурдные комбинации).
@@ -1100,9 +1102,27 @@ export const IndividualPlanSettings: React.FC = () => {
                   }}
                 >
                   ⚖️ Введено {manualKcal ?? effectiveKcal} ккал, но 4Б+4У+9Ж = {c.atwaterKcal} ккал (расхождение{' '}
-                  {c.devPct}%). Калорийность будет приведена к БЖУ — {c.atwaterKcal} ккал, чтобы день реально сходился
-                  (канон ≤{PLANNER_CONVERGENCE_PCT}%). Если нужны именно {manualKcal ?? effectiveKcal} ккал — измените
-                  белки/жиры/углеводы.
+                  {c.devPct}%). План будет собран на {c.atwaterKcal} ккал (канон ≤{PLANNER_CONVERGENCE_PCT}%). Если
+                  нужны именно {manualKcal ?? effectiveKcal} ккал — измените белки/жиры/углеводы.
+                  <button
+                    onClick={() => setManualKcal(c.atwaterKcal)}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      minHeight: 44,
+                      marginTop: 6,
+                      padding: '8px 10px',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      fontSize: 10,
+                      fontWeight: 800,
+                      background: 'rgba(0,230,138,0.14)',
+                      border: '1px solid rgba(0,230,138,0.4)',
+                      color: '#00e68a',
+                    }}
+                  >
+                    Исправить цель: ккал = 4Б+9Ж+4У = {c.atwaterKcal}
+                  </button>
                 </div>
               );
             })()}
@@ -4530,12 +4550,18 @@ export const IndividualPlanSettings: React.FC = () => {
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5, marginBottom: 6 }}>
             {PROTEIN_SOURCE_MODES.map((m) => {
               const disabled = m.id === 'meat_fish' && vegetarianDiet;
+              const fishMode = m.id === 'meat_fish' && pescatarian;
+              const label = fishMode ? 'Рыба' : m.label;
+              const desc = fishMode ? 'Основной белок главных приёмов — рыба/морепродукты' : m.desc;
               const active = (vegetarianDiet ? 'balanced' : proteinSourceMode) === m.id;
               return (
                 <button
                   key={m.id}
                   onClick={() => {
-                    if (!disabled) setProteinSourceMode(m.id);
+                    if (disabled) return;
+                    setProteinSourceMode(m.id);
+                    // Пескетарианец: пресет по умолчанию — строгая рыба, без мяса.
+                    if (m.id === 'meat_fish' && pescatarian) setStrictFlesh(true);
                   }}
                   disabled={disabled}
                   aria-pressed={active}
@@ -4555,7 +4581,7 @@ export const IndividualPlanSettings: React.FC = () => {
                   }}
                 >
                   <div style={{ fontSize: 14, marginBottom: 2 }}>{m.icon}</div>
-                  <div style={{ fontWeight: 800 }}>{m.label}</div>
+                  <div style={{ fontWeight: 800 }}>{label}</div>
                   <div
                     style={{
                       fontSize: 8,
@@ -4564,7 +4590,7 @@ export const IndividualPlanSettings: React.FC = () => {
                       lineHeight: 1.35,
                     }}
                   >
-                    {m.desc}
+                    {desc}
                   </div>
                 </button>
               );
@@ -4572,17 +4598,98 @@ export const IndividualPlanSettings: React.FC = () => {
           </div>
           {vegetarianDiet && (
             <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
-              Вегетарианская/пескатарианская диета: режим «Мясо и рыба» недоступен — белок собирается из разрешённых
+              Вегетарианская/веганская диета: режим «Мясо и рыба» недоступен — белок собирается из разрешённых
               источников.
+            </div>
+          )}
+          {pescatarian && !vegetarianDiet && (
+            <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.4 }}>
+              Пескетарианская диета: мясо исключено; режим использует рыбу. Пресет включает строгий fish-only.
             </div>
           )}
           {proteinSourceMode === 'meat_fish' && !vegetarianDiet && (
             <>
+              <button
+                onClick={() => setStrictFlesh(!strictFlesh)}
+                aria-pressed={strictFlesh}
+                aria-label="Строгий режим: только мясо/рыба"
+                style={{
+                  width: '100%',
+                  padding: '7px 9px',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  fontSize: 9,
+                  fontWeight: 700,
+                  background: strictFlesh ? 'rgba(0,230,138,0.12)' : '#202023',
+                  border: strictFlesh ? '1px solid rgba(0,230,138,0.4)' : '1px solid rgba(255,255,255,0.06)',
+                  color: strictFlesh ? '#00e68a' : 'rgba(255,255,255,0.75)',
+                  marginBottom: 4,
+                }}
+              >
+                {strictFlesh ? '✅' : '☐'} {pescatarian ? 'Только рыба' : 'Только мясо/рыба'} во всех приёмах (без
+                яиц/молочки/порошка)
+              </button>
+              <div style={{ fontSize: 8, color: 'rgba(255,255,255,0.6)', marginBottom: 6, lineHeight: 1.35 }}>
+                Если строгий день не сходится, включится мягкий режим с нотой — сходимость не ухудшается. В рецептурном
+                режиме строгий профиль не применяется (продуктовый день).
+              </div>
+              {strictFlesh &&
+                (() => {
+                  const k = Number(manualKcal ?? effectiveKcal) || 0;
+                  const p = Number(manualP ?? effectiveP) || 0;
+                  const f = Number(manualF ?? effectiveF) || 0;
+                  const c = Number(manualC ?? effectiveC) || 0;
+                  const feas = checkStrictFeasibility(k, p, f, c);
+                  if (!feas.impossible) return null;
+                  const at = feas.atwaterKcal;
+                  const minKcal = feas.minKcal;
+                  return (
+                    <div
+                      data-strict-feasibility="1"
+                      role="alert"
+                      style={{
+                        fontSize: 9,
+                        color: '#fff',
+                        padding: '5px 8px',
+                        marginBottom: 6,
+                        background: 'rgba(245,158,11,0.10)',
+                        border: '1px solid rgba(245,158,11,0.35)',
+                        borderRadius: 6,
+                        lineHeight: 1.4,
+                      }}
+                    >
+                      ⚠️ Строгий режим: Б+У уже дают {Math.round(minKcal)} ккал при цели {Math.round(k)} — даже без жира
+                      цель не сходится, день уйдёт в fallback. Уменьшите белки/углеводы или увеличьте ккал.
+                      {kbjuMode === 'manual' && (
+                        <button
+                          onClick={() => setManualKcal(at)}
+                          style={{
+                            display: 'block',
+                            width: '100%',
+                            minHeight: 44,
+                            marginTop: 6,
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            cursor: 'pointer',
+                            fontSize: 10,
+                            fontWeight: 800,
+                            background: 'rgba(0,230,138,0.14)',
+                            border: '1px solid rgba(0,230,138,0.4)',
+                            color: '#00e68a',
+                          }}
+                        >
+                          Исправить цель: ккал = 4Б+9Ж+4У = {at}
+                        </button>
+                      )}
+                    </div>
+                  );
+                })()}
               <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.75)', marginBottom: 4 }}>
                 Якоря режима — с них начинается выбор белка в обед и ужин:
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-                {PROTEIN_ANCHOR_OPTIONS.map((o) => {
+                {PROTEIN_ANCHOR_OPTIONS.filter((o) => !pescatarian || o.fish).map((o) => {
                   const on = proteinAnchors.includes(o.id);
                   return (
                     <button

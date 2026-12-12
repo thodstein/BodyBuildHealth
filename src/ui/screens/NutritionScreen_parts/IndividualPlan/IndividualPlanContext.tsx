@@ -435,6 +435,9 @@ export interface PlanCtx {
   /** «Рацион только по любимым»: строгий фильтр с fallback, чтобы не ухудшить сходимость. */
   favoritesOnly: boolean;
   setFavoritesOnly: (v: boolean) => void;
+  /** Строгий all-day: весь белок — мясо/рыба (или рыба при пескетарианской диете). */
+  strictFlesh: boolean;
+  setStrictFlesh: (v: boolean) => void;
   excludedFoods: string[];
   setExcludedFoods: (v: any) => void;
   preferredByMeal: Record<string, string[]>;
@@ -2509,6 +2512,26 @@ export const IndividualPlanProvider: React.FC<{
       localStorage.setItem('he_favorites_only', String(favoritesOnly));
     } catch {}
   }, [favoritesOnly]);
+  // Строгий all-day flesh; для пескетарианца превращается в fish-only (мясо исключено диетой).
+  const [strictFlesh, setStrictFlesh] = useState<boolean>(() => {
+    try {
+      const v = (s as any)?.nutrition?.strictFlesh;
+      if (typeof v === 'boolean') return v;
+    } catch {}
+    try {
+      return localStorage.getItem('he_strict_flesh') === 'true';
+    } catch {
+      return false;
+    }
+  });
+  useEffect(() => {
+    try {
+      updateSection('nutrition', { strictFlesh } as any);
+    } catch {}
+    try {
+      localStorage.setItem('he_strict_flesh', String(strictFlesh));
+    } catch {}
+  }, [strictFlesh]);
   const [quickAddMealIdx, setQuickAddMealIdx] = useState<number | null>(null);
   const [quickAddSearch, setQuickAddSearch] = useState('');
   const cleanPlannerNotes = (v: unknown): string | null => {
@@ -4519,6 +4542,7 @@ export const IndividualPlanProvider: React.FC<{
         cookProfile: prof,
         isVegetarian:
           dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+        allowFish: dietPrefs.includes('pescatarian'),
         maxPrepTimeMin: budget,
         preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
         proteinSourceMode,
@@ -4638,6 +4662,7 @@ export const IndividualPlanProvider: React.FC<{
           categoryPref: _categoryPref,
           isVegetarian:
             dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+          allowFish: dietPrefs.includes('pescatarian'),
           maxPrepTimeMin: budget,
           preferredRecipeNames: favoriteRecipes.size > 0 ? favoriteRecipes : undefined,
           proteinSourceMode,
@@ -5012,6 +5037,7 @@ export const IndividualPlanProvider: React.FC<{
             categoryPref,
             isVegetarian:
               dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+            allowFish: dietPrefs.includes('pescatarian'),
             maxPrepTimeMin: 60,
             proteinSourceMode,
             proteinAnchors,
@@ -6840,7 +6866,10 @@ export const IndividualPlanProvider: React.FC<{
               manualTargetsLocked: _manualRun,
               // QG52: справедливость приёмов в рецептурном контуре применяется ПОСЛЕ посадки
               // блюд (§8.51) — движку сообщаем, что день дальше пересоберётся из рецептов.
-              recipeAssembly: _isProMode && generationModeRef.current === 'recipes',
+              recipeAssembly:
+                _isProMode &&
+                generationModeRef.current === 'recipes' &&
+                !(proteinSourceMode === 'meat_fish' && strictFlesh),
               // ─── Синхронизация с пери-воркаутом (тумблер + кнопка «Взять из плана») ───
               // Тумблер ВКЛЮЧАЕТ потребление бюджета, но сам бюджет существует только после
               // синка (he_peri_sync пишет кнопка «Взять из плана тренировок»). Поэтому здесь НЕТ
@@ -6993,6 +7022,9 @@ export const IndividualPlanProvider: React.FC<{
               budget: kbjuMode === 'manual' ? 'medium' : _isMinimalMode ? 'low' : !_isProMode ? 'medium' : budget,
               isVegetarian:
                 dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+              allowFish: dietPrefs.includes('pescatarian'),
+              strictFlesh: proteinSourceMode === 'meat_fish' && strictFlesh,
+              fishOnly: dietPrefs.includes('pescatarian'),
               isCutting: goal === 'cutting' || goal === 'fat_loss',
               dayOffset: offset,
               cyclePhase: (_isProMode ? phase : 'maintenance') as any,
@@ -7217,7 +7249,10 @@ export const IndividualPlanProvider: React.FC<{
             }));
             // 🍳 Режим генерации: 'recipes' → основные приёмы (Завтрак/Обед/Ужин) собираются
             // из готовых рецептов, перекусы остаются продуктами. 'products' → классика.
-            const _genRecipes = _isProMode && generationModeRef.current === 'recipes';
+            const _genRecipes =
+              _isProMode &&
+              generationModeRef.current === 'recipes' &&
+              !(proteinSourceMode === 'meat_fish' && strictFlesh);
             // 🍲 Рецепты-подсказки: к каждому приёму подбираем 1-3 подходящих рецепта
             // (Эпик 8: тумблер useRecipesInPlan удалён — подсказки работают всегда;
             // в режиме «по рецептам» основные приёмы пересобираются assembleRecipeDay).
@@ -7356,6 +7391,7 @@ export const IndividualPlanProvider: React.FC<{
                 maxPrepTimeMin: _recipeBudgetRaw,
                 isVegetarian:
                   dietPrefs.includes('vegetarian') || dietPrefs.includes('vegan') || dietPrefs.includes('pescatarian'),
+                allowFish: dietPrefs.includes('pescatarian'),
                 categoryPref: { preferred: [], excluded: excludedCategories || [] },
                 // ⭐ Избранное + «предпочтительные» рецепты из карточки предпочтений:
                 // раньше маркеры __recipe__/__user_recipe__ в preferredFoods игнорировались,
@@ -8751,6 +8787,8 @@ export const IndividualPlanProvider: React.FC<{
       setPreferredFoods,
       favoritesOnly,
       setFavoritesOnly,
+      strictFlesh,
+      setStrictFlesh,
       preferredByMeal,
       setPreferredByMeal,
       intolerances,

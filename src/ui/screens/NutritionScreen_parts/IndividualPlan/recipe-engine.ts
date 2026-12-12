@@ -28,7 +28,7 @@ import {
 export { decomposeRecipeRaw, syncRecipeHeaderFromDecomposition } from '../../../../data/recipe-decompose';
 import { getFoodAllergenTags } from './planner-restrictions';
 import { matchesCategoryPref, type CategoryPref } from './planner-preferences';
-import { isFleshProteinId } from './food-availability';
+import { isFleshProteinId, isFishId } from './food-availability';
 
 // C3 (Эпик C): кэш декомпозиции легаси-рецептов (парсинг строк дорогой — гейт аллергенов
 // вызывает его на каждый скоринг; WeakMap кэш делает это O(1) после первого прохода).
@@ -127,11 +127,13 @@ export interface RecipeMatchOptions {
   athleteWeightKg?: number;
   proteinSourceMode?: 'balanced' | 'meat_fish';
   proteinAnchors?: string[];
+  /** Пескетарианец: рыба разрешена, мясо — нет. */
+  allowFish?: boolean;
 }
 
 type RecipeRestrictionOptions = Pick<
   RecipeMatchOptions,
-  'excludedIds' | 'allergenTags' | 'excludedRecipeNames' | 'isVegetarian' | 'categoryPref'
+  'excludedIds' | 'allergenTags' | 'excludedRecipeNames' | 'isVegetarian' | 'categoryPref' | 'allowFish'
 >;
 
 // ─── Декомпозиция рецепта в MealItem[] ─────────────────────────────────
@@ -375,7 +377,14 @@ export function recipeViolatesHardRestrictions(recipe: Recipe, opts: RecipeRestr
         if (food && !matchesCategoryPref(food, opts.categoryPref)) return true;
       }
     }
-    if (opts.isVegetarian && allIds.some((fid) => FOOD_ALLERGEN_DIET[fid]?.isVegetarian === false)) return true;
+    if (
+      opts.isVegetarian &&
+      allIds.some((fid) => {
+        if (FOOD_ALLERGEN_DIET[fid]?.isVegetarian !== false) return false;
+        return !(opts.allowFish && isFishId(fid));
+      })
+    )
+      return true;
   }
   if (!allIds && opts.categoryPref?.excluded?.length) {
     const items = decomposeRecipe(recipe);
@@ -389,6 +398,22 @@ export function recipeViolatesHardRestrictions(recipe: Recipe, opts: RecipeRestr
   }
   // Строковый фолбэк для НЕраспознанных декомпозицией ингредиентов (менее точно).
   if (!hasIds && opts.isVegetarian) {
+    const FISH_WORDS = new Set([
+      'рыб',
+      'лосос',
+      'форел',
+      'тунец',
+      'скумбри',
+      'сельд',
+      'сард',
+      'кревет',
+      'миди',
+      'кальмар',
+      'осьмин',
+      'устриц',
+      'икра',
+      'угорь',
+    ]);
     for (const ing of recipe.ingredients) {
       const lower = ing.toLowerCase();
       if (
@@ -424,7 +449,7 @@ export function recipeViolatesHardRestrictions(recipe: Recipe, opts: RecipeRestr
           'устриц',
           'икра',
           'угорь',
-        ].some((k) => lower.includes(k))
+        ].some((k) => lower.includes(k) && !(opts.allowFish && FISH_WORDS.has(k)))
       )
         return true;
     }
@@ -528,7 +553,7 @@ export function scoreRecipeForMeal(recipe: Recipe, opts: RecipeMatchOptions): nu
   // 7b. Режим «Мясо и рыба»: в главных приёмах (lunch/dinner) приоритет рецептам с мясом/рыбой и якорями режима
   if (
     opts.proteinSourceMode === 'meat_fish' &&
-    !opts.isVegetarian &&
+    (!opts.isVegetarian || opts.allowFish) &&
     (opts.mealType === 'lunch' || opts.mealType === 'dinner')
   ) {
     const rawAnchors = Array.isArray(opts.proteinAnchors) ? opts.proteinAnchors.filter(Boolean) : [];

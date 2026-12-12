@@ -7,6 +7,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { IndividualPlan } from '../index';
 
 const TAPER_CFG = JSON.stringify({
@@ -88,5 +90,46 @@ describe('D-28 settings smoke', () => {
     fireEvent.click(btn!);
     expect(btn?.getAttribute('aria-pressed')).not.toBe(before);
     expect(localStorage.getItem('he_favorites_only')).toBe('true');
+  });
+
+  it('строгий режим мяса/рыбы включается и сохраняется', () => {
+    render(<IndividualPlan profile={null} course={[]} labs={[]} labAnalysis={null} />);
+    const modeBtn = Array.from(document.querySelectorAll('button')).find(
+      (b) => (b.textContent || '').includes('Мясо и рыба') && (b.textContent || '').includes('Основной белок'),
+    );
+    expect(modeBtn).toBeTruthy();
+    fireEvent.click(modeBtn!);
+    const strict = document.querySelector(
+      'button[aria-label="Строгий режим: только мясо/рыба"]',
+    ) as HTMLButtonElement | null;
+    expect(strict).toBeTruthy();
+    fireEvent.click(strict!);
+    expect(strict?.getAttribute('aria-pressed')).toBe('true');
+    expect(localStorage.getItem('he_strict_flesh')).toBe('true');
+  });
+
+  it('пескетарианец: пресет «Рыба» включает строгий fish-only', () => {
+    const profile = { settings: { nutrition: { tasteProfile: ['pescatarian'] } } } as any;
+    localStorage.setItem('he_profile_v2', JSON.stringify(profile));
+    localStorage.setItem('he_diet_preferences', JSON.stringify(['pescatarian']));
+    render(<IndividualPlan profile={profile} course={[]} labs={[]} labAnalysis={null} />);
+    const modeBtn = Array.from(document.querySelectorAll('button')).find(
+      (b) => (b.textContent || '').includes('Рыба') && (b.textContent || '').includes('морепродукты'),
+    );
+    expect(modeBtn).toBeTruthy();
+    fireEvent.click(modeBtn!);
+    const strict = document.querySelector(
+      'button[aria-label="Строгий режим: только мясо/рыба"]',
+    ) as HTMLButtonElement | null;
+    expect(strict).toBeTruthy();
+    expect(strict?.getAttribute('aria-pressed')).toBe('true');
+    expect(strict?.textContent || '').toContain('Только рыба');
+  });
+
+  it('UI: кнопка исправления КБЖУ и strict-предупреждение присутствуют', () => {
+    const src = readFileSync(join(__dirname, '..', 'IndividualPlanSettings.tsx'), 'utf8');
+    expect(src).toContain('data-kbju-feasibility');
+    expect(src).toContain('Исправить цель: ккал = 4Б+9Ж+4У');
+    expect(src).toContain('data-strict-feasibility');
   });
 });

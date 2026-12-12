@@ -93,6 +93,22 @@ export function checkTargetsConsistency(
   return { atwaterKcal, devPct: Math.round(devPct * 10) / 10, consistent: devPct <= tolPct + 1e-9 };
 }
 
+/**
+ * Строгий all-day (только flesh) не может сойтись, если даже Б+У без жира
+ * превышают ккал: мясо/рыба обязательно несут жир. UI предлагает исправить
+ * цель (ккал = Atwater), а не ослаблять канон.
+ */
+export function checkStrictFeasibility(
+  kcal: number,
+  p: number,
+  f: number,
+  c: number,
+): { minKcal: number; atwaterKcal: number; impossible: boolean } {
+  const minKcal = Math.round(4 * (p || 0) + 4 * (c || 0));
+  const atwaterKcal = Math.round(4 * (p || 0) + 9 * (f || 0) + 4 * (c || 0));
+  return { minKcal, atwaterKcal, impossible: (kcal || 0) > 0 && minKcal > (kcal || 0) * 1.03 };
+}
+
 export interface DayTargets {
   kcal: number;
   p: number;

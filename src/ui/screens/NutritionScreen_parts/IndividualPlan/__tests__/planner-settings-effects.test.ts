@@ -10,6 +10,8 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { buildDayPlan, type MealPlanInput } from '../meal-plan-engine';
 import { FOOD_DB, FOOD_ALLERGEN_DIET } from '../../../../../core/nutrition-database';
+import { isFleshProteinId, isFishId } from '../food-availability';
+import { recipeViolatesHardRestrictions } from '../recipe-engine';
 
 const base = (over: Partial<MealPlanInput> = {}): MealPlanInput => ({
   weightKg: 90,
@@ -193,6 +195,255 @@ describe('Настройки: ограничения и предпочтения
         expect(flesh.meals.every((m: any) => (m.items || []).length > 0)).toBe(true);
       }
     }
+  });
+
+  it('allowFish: пескетарианец получает рыбу, без allowFish — нет', () => {
+    const hit = (allowFish: boolean) =>
+      [1, 2, 3, 4, 5].some((seed) =>
+        ids(
+          buildDayPlan(
+            base({
+              isVegetarian: true,
+              allowFish,
+              preferredIds: new Set(['salmon']),
+              randomSalt: seed,
+            }),
+          ),
+        ).includes('salmon'),
+      );
+    expect(hit(true), 'рыба не попала в пескетарианский день').toBe(true);
+    expect(hit(false), 'рыба попала без allowFish').toBe(false);
+  });
+
+  it('allowFish: рецептурный гейт пропускает рыбу и режет мясо', () => {
+    const recipe: any = {
+      name: 'Лосось с рисом',
+      meal: 'lunch',
+      kcal: 500,
+      protein: 40,
+      fat: 15,
+      carbs: 50,
+      prepTimeMin: 20,
+      ingredientIds: ['salmon', 'rice_white'],
+      portions: { salmon: 150, rice_white: 100 },
+      ingredients: ['Лосось 150 г', 'Рис 100 г'],
+      instructions: [],
+      tags: [],
+    };
+    const baseOpts: any = { excludedIds: new Set<string>(), isVegetarian: true };
+    expect(recipeViolatesHardRestrictions(recipe, { ...baseOpts, allowFish: true })).toBe(false);
+    expect(recipeViolatesHardRestrictions(recipe, { ...baseOpts, allowFish: false })).toBe(true);
+    const meat = { ...recipe, name: 'Курица с рисом', ingredientIds: ['chicken_breast', 'rice_white'] };
+    expect(recipeViolatesHardRestrictions(meat, { ...baseOpts, allowFish: true })).toBe(true);
+  });
+
+  it('strictFlesh: весь видимый белок — мясо/рыба, иначе fallback с нотой', () => {
+    const p = buildDayPlan(base({ proteinSourceMode: 'meat_fish', strictFlesh: true, fishOnly: false, randomSalt: 3 }));
+    const note = (p.notes as string[]).find((n) => n.includes('Строгий режим')) || '';
+    const roles = new Set(['protein', 'slow_protein', 'fast_protein']);
+    const proteins = (p.meals as any[])
+      .flatMap((m: any) => m.items || [])
+      .filter((i: any) => roles.has(String(i.role || '')) && (Number(i.p) || 0) >= 3);
+    const baseline = buildDayPlan(base({ proteinSourceMode: 'meat_fish', randomSalt: 3 }));
+    expect(p.deviationPct).toBeLessThanOrEqual(Math.max(baseline.deviationPct + 0.2, 3));
+    if (note.includes('весь видимый белок')) {
+      expect(proteins.filter((i: any) => !isFleshProteinId(i.id)).map((i: any) => i.id)).toEqual([]);
+    } else {
+      expect(note).toContain('не сошёлся');
+    }
+    // 3400-ккал профиль строгий режим реально собирает (не только fallback).
+    const high = buildDayPlan(
+      base({
+        weightKg: 100,
+        lbmKg: 82,
+        goalKcal: 3400,
+        goalProteinG: 200,
+        goalFatG: 90,
+        goalCarbsG: 450,
+        proteinSourceMode: 'meat_fish',
+        strictFlesh: true,
+        fishOnly: false,
+        randomSalt: 1,
+      }),
+    );
+    expect((high.notes as string[]).join(' | ')).toContain('весь видимый белок');
+    const highBad = (high.meals as any[])
+      .flatMap((m: any) => m.items || [])
+      .filter((i: any) => roles.has(String(i.role || '')) && (Number(i.p) || 0) >= 3 && !isFleshProteinId(i.id));
+    expect(highBad.map((i: any) => i.id)).toEqual([]);
+  });
+
+  it('fishOnly: пескетарианский строгий день — только рыба или fallback', () => {
+    const p = buildDayPlan(
+      base({
+        isVegetarian: true,
+        allowFish: true,
+        proteinSourceMode: 'meat_fish',
+        strictFlesh: true,
+        fishOnly: true,
+        randomSalt: 3,
+      }),
+    );
+    const note = (p.notes as string[]).find((n) => n.includes('Строгий режим')) || '';
+    const roles = new Set(['protein', 'slow_protein', 'fast_protein']);
+    const proteins = (p.meals as any[])
+      .flatMap((m: any) => m.items || [])
+      .filter((i: any) => roles.has(String(i.role || '')) && (Number(i.p) || 0) >= 3);
+    const baseline = buildDayPlan(
+      base({ isVegetarian: true, allowFish: true, proteinSourceMode: 'balanced', randomSalt: 3 }),
+    );
+    expect(p.deviationPct).toBeLessThanOrEqual(Math.max(baseline.deviationPct + 0.2, 3));
+    if (note.includes('весь видимый белок')) {
+      expect(proteins.filter((i: any) => !isFishId(i.id)).map((i: any) => i.id)).toEqual([]);
+      expect(proteins.some((i: any) => isFishId(i.id))).toBe(true);
+    } else {
+      expect(note).toContain('не сошёлся');
+    }
+    // 3400-ккал пескетарианский профиль: строгий fish-only реально собирается.
+    const high = buildDayPlan(
+      base({
+        weightKg: 100,
+        lbmKg: 82,
+        goalKcal: 3400,
+        goalProteinG: 200,
+        goalFatG: 90,
+        goalCarbsG: 450,
+        isVegetarian: true,
+        allowFish: true,
+        proteinSourceMode: 'meat_fish',
+        strictFlesh: true,
+        fishOnly: true,
+        randomSalt: 1,
+      }),
+    );
+    expect((high.notes as string[]).join(' | ')).toContain('весь видимый белок');
+    const highProteins = (high.meals as any[])
+      .flatMap((m: any) => m.items || [])
+      .filter((i: any) => roles.has(String(i.role || '')) && (Number(i.p) || 0) >= 3);
+    expect(highProteins.filter((i: any) => !isFishId(i.id)).map((i: any) => i.id)).toEqual([]);
+    expect(highProteins.some((i: any) => isFishId(i.id))).toBe(true);
+  });
+
+  it('fishOnly soft: пескетарианец получает рыбу в обед/ужин, без мяса', () => {
+    const p = buildDayPlan(
+      base({
+        isVegetarian: true,
+        allowFish: true,
+        proteinSourceMode: 'meat_fish',
+        fishOnly: true,
+        strictFlesh: false,
+        randomSalt: 3,
+      }),
+    );
+    const roles = new Set(['protein', 'slow_protein', 'fast_protein']);
+    const main = (p.meals as any[])
+      .filter((m: any) => m.type === 'lunch' || m.type === 'dinner')
+      .flatMap((m: any) => (m.items || []).filter((i: any) => roles.has(String(i.role || ''))));
+    expect(main.some((i: any) => isFishId(i.id))).toBe(true);
+    expect(main.filter((i: any) => !isFishId(i.id) && isFleshProteinId(i.id)).map((i: any) => i.id)).toEqual([]);
+    expect(p.deviationPct).toBeLessThanOrEqual(3.5);
+  });
+
+  it('strictFlesh: Б+У больше ккал — fallback с предупреждением, без переедания молча', () => {
+    const p = buildDayPlan(
+      base({
+        goalKcal: 2000,
+        goalProteinG: 250,
+        goalFatG: 80,
+        goalCarbsG: 300,
+        proteinSourceMode: 'meat_fish',
+        strictFlesh: true,
+        fishOnly: false,
+        randomSalt: 3,
+      }),
+    );
+    expect((p.notes as string[]).join(' | ')).toContain('Б+У уже дают');
+    expect((p.notes as string[]).join(' | ')).toContain('Уменьшите белки/углеводы');
+  });
+
+  it('strictFlesh на 2600 (P175/F78/C300) сходится во всех seed и остаётся flesh-only', () => {
+    const roles = new Set(['protein', 'slow_protein', 'fast_protein']);
+    for (const seed of [1, 3, 7, 11]) {
+      const p = buildDayPlan(
+        base({
+          weightKg: 85,
+          lbmKg: 70,
+          goalKcal: 2600,
+          goalProteinG: 175,
+          goalFatG: 78,
+          goalCarbsG: 300,
+          proteinSourceMode: 'meat_fish',
+          strictFlesh: true,
+          fishOnly: false,
+          randomSalt: seed,
+        }),
+      );
+      expect((p.notes as string[]).join(' | '), `seed ${seed}`).toContain('весь видимый белок');
+      expect(p.deviationPct, `seed ${seed}`).toBeLessThanOrEqual(3);
+      const bad = (p.meals as any[])
+        .flatMap((m: any) => m.items || [])
+        .filter((i: any) => roles.has(String(i.role || '')) && (Number(i.p) || 0) >= 3 && !isFleshProteinId(i.id));
+      expect(
+        bad.map((i: any) => i.id),
+        `seed ${seed}`,
+      ).toEqual([]);
+    }
+  });
+
+  it('fishOnly на 2600 (P175/F78/C300) сходится во всех seed и остаётся рыбой', () => {
+    const roles = new Set(['protein', 'slow_protein', 'fast_protein']);
+    for (const seed of [1, 3, 7, 11]) {
+      const p = buildDayPlan(
+        base({
+          weightKg: 85,
+          lbmKg: 70,
+          goalKcal: 2600,
+          goalProteinG: 175,
+          goalFatG: 78,
+          goalCarbsG: 300,
+          isVegetarian: true,
+          allowFish: true,
+          proteinSourceMode: 'meat_fish',
+          strictFlesh: true,
+          fishOnly: true,
+          randomSalt: seed,
+        }),
+      );
+      expect((p.notes as string[]).join(' | '), `seed ${seed}`).toContain('весь видимый белок');
+      expect(p.deviationPct, `seed ${seed}`).toBeLessThanOrEqual(3);
+      const proteins = (p.meals as any[])
+        .flatMap((m: any) => m.items || [])
+        .filter((i: any) => roles.has(String(i.role || '')) && (Number(i.p) || 0) >= 3);
+      expect(
+        proteins.filter((i: any) => !isFishId(i.id)).map((i: any) => i.id),
+        `seed ${seed}`,
+      ).toEqual([]);
+      expect(
+        proteins.some((i: any) => isFishId(i.id)),
+        `seed ${seed}`,
+      ).toBe(true);
+    }
+  });
+
+  it('«Мясо и рыба» — мягкий режим: обед/ужин flesh, завтрак/перекусы сохраняют яйца/молочку', () => {
+    const p = buildDayPlan(
+      base({ proteinSourceMode: 'meat_fish', proteinAnchors: ['salmon', 'beef_lean'], randomSalt: 3 }),
+    );
+    const roles = new Set(['protein', 'slow_protein', 'fast_protein']);
+    const items = (p.meals as any[]).flatMap((m: any) =>
+      (m.items || []).filter((i: any) => roles.has(String(i.role || ''))).map((i: any) => ({ ...i, meal: m.type })),
+    );
+    const totalP = items.reduce((s: number, i: any) => s + (i.p || 0), 0);
+    const fleshP = items.filter((i: any) => isFleshProteinId(i.id)).reduce((s: number, i: any) => s + (i.p || 0), 0);
+    const main = items.filter((i: any) => i.meal === 'lunch' || i.meal === 'dinner');
+    const mainFleshP = main.filter((i: any) => isFleshProteinId(i.id)).reduce((s: number, i: any) => s + (i.p || 0), 0);
+    const mainP = main.reduce((s: number, i: any) => s + (i.p || 0), 0);
+    expect(mainP).toBeGreaterThan(0);
+    expect(mainFleshP / mainP).toBeGreaterThanOrEqual(0.99);
+    // Не весь дневной белок: завтрак/перекусы/пре-слип — яйца/творог/сыворотка.
+    expect(fleshP / Math.max(1, totalP)).toBeLessThan(0.99);
+    const nonFleshMeals = items.filter((i: any) => !isFleshProteinId(i.id)).map((i: any) => i.meal);
+    expect(nonFleshMeals.some((m: string) => ['breakfast', 'snack', 'presleep'].includes(m))).toBe(true);
   });
 });
 

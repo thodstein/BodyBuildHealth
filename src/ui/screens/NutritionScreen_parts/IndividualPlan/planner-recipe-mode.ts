@@ -32,6 +32,7 @@ import {
   foodAvailableWithQuota,
   isProteinPowderId,
   isFleshProteinId,
+  isFishId,
   stapleFamilyOf,
   isPortableFood,
   isWorkWindowMeal,
@@ -3023,6 +3024,8 @@ export interface AssembleRecipeDayArgs {
   /** Режим «Мясо и рыба»: приоритет рецептам и белковым сайдам из мяса/рыбы (и якорей) на обед/ужин */
   proteinSourceMode?: 'balanced' | 'meat_fish';
   proteinAnchors?: string[];
+  /** Пескетарианец: рыба разрешена, мясо — нет. */
+  allowFish?: boolean;
   /** «Только любимые»: фильтр пула рецептов по favoriteRecipeNames с fallback. */
   favoritesOnly?: boolean;
   favoriteRecipeNames?: Set<string>;
@@ -3474,6 +3477,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       athleteWeightKg: args.athleteWeightKg,
       proteinSourceMode: args.proteinSourceMode,
       proteinAnchors: args.proteinAnchors,
+      allowFish: args.allowFish,
     };
     // Шире сеть кандидатов — финальный отбор по фактической декомпозиции ниже
     // Для тяжей 100-120кг — масштабирование до 3.0 и 2-3 порции, иначе 14г каши.
@@ -3792,7 +3796,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
             const _isMainFlesh =
               !_isBfP &&
               args.proteinSourceMode === 'meat_fish' &&
-              !args.isVegetarian &&
+              (!args.isVegetarian || args.allowFish) &&
               (matchMealType === 'lunch' || matchMealType === 'dinner');
             const _anchorSides = _isMainFlesh
               ? (args.proteinAnchors || [])
@@ -5446,14 +5450,16 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
   // Режим «Мясо и рыба»: доля flesh-белка в главных приёмах — по ФИНАЛЬНОЙ тарелке,
   // а не по промежуточному движку (посадка рецептов меняет состав). Роли включают
   // slow/fast protein, иначе молочка не попадала в знаменатель.
-  if (args.proteinSourceMode === 'meat_fish' && !args.isVegetarian) {
+  if (args.proteinSourceMode === 'meat_fish' && (!args.isVegetarian || args.allowFish)) {
     const PROTEIN_ROLES = new Set(['protein', 'slow_protein', 'fast_protein']);
+    const fishOnly = !!args.isVegetarian && !!args.allowFish;
+    const allowedFlesh = (id: string) => (fishOnly ? isFishId(id) : isFleshProteinId(id));
     const mainProtein = (outMeals as any[])
       .filter((m) => m.type === 'lunch' || m.type === 'dinner')
       .flatMap((m) => (m.items || []).filter((it: any) => PROTEIN_ROLES.has(String(it.role || ''))));
     const pTotal = mainProtein.reduce((s: number, it: any) => s + (it.p || 0), 0);
     const pFlesh = mainProtein
-      .filter((it: any) => isFleshProteinId(it.id))
+      .filter((it: any) => allowedFlesh(it.id))
       .reduce((s: number, it: any) => s + (it.p || 0), 0);
     if (pTotal > 0) {
       const share = Math.round((pFlesh / pTotal) * 100);
