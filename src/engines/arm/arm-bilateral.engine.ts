@@ -9,6 +9,7 @@
  */
 
 import { localIsoDate } from '../../core/local-date';
+import { armConsentGranted } from './arm-consent';
 
 export interface BilateralInput {
   leftKg?: number; // сила слабой/левой (RT, прон или cup — одна метрика)
@@ -108,15 +109,21 @@ export interface BilateralHistEntry {
 
 /** История L/R-замеров (E12 P1): кап 52, устойчив к битому JSON. */
 export function loadBilateralHist(): BilateralHistEntry[] {
+  if (!armConsentGranted()) return [];
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(BILATERAL_HIST_KEY) : null;
     const arr = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(arr)) return [];
-    return arr.filter((e: any) => e && typeof e.date === 'string' && Number.isFinite(Number(e.asymmetryPct))).slice(-52);
-  } catch { return []; }
+    return arr
+      .filter((e: any) => e && typeof e.date === 'string' && Number.isFinite(Number(e.asymmetryPct)))
+      .slice(-52);
+  } catch {
+    return [];
+  }
 }
 
 export function saveBilateralEntry(leftKg: number, rightKg: number, dateIso?: string): BilateralHistEntry[] {
+  if (!armConsentGranted()) return [];
   const pct = bilateralAsymmetryPct(leftKg, rightKg);
   if (pct == null) return loadBilateralHist();
   const entry: BilateralHistEntry = {
@@ -126,7 +133,11 @@ export function saveBilateralEntry(leftKg: number, rightKg: number, dateIso?: st
     asymmetryPct: pct,
   };
   const next = [...loadBilateralHist(), entry].slice(-52);
-  try { localStorage.setItem(BILATERAL_HIST_KEY, JSON.stringify(next)); } catch { /* noop */ }
+  try {
+    localStorage.setItem(BILATERAL_HIST_KEY, JSON.stringify(next));
+  } catch {
+    /* noop */
+  }
   return next;
 }
 
@@ -139,6 +150,8 @@ export function bilateralTrend(hist: BilateralHistEntry[]): { delta: number; imp
   return {
     delta,
     improving,
-    text: improving ? `Асимметрия ↓ ${Math.abs(delta)}% за ${hist.length} зам. — выравнивается` : `Асимметрия ↑ ${Math.abs(delta)}% — усилить слабую сторону`,
+    text: improving
+      ? `Асимметрия ↓ ${Math.abs(delta)}% за ${hist.length} зам. — выравнивается`
+      : `Асимметрия ↑ ${Math.abs(delta)}% — усилить слабую сторону`,
   };
 }

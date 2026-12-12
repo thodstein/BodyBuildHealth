@@ -2,7 +2,7 @@
  * arm-annual.ts — блок-билдер для годового плана (как strength-sport-annual).
  * Интегрируется в annual-training/block-builders через case 'ARM'.
  */
-import type { ArmBuilderInput, ArmPlan } from './arm-types';
+import type { ArmBuilderInput, ArmInjury, ArmPlan } from './arm-types';
 import { ARM_MUSCLES } from './arm-types';
 import { buildArmPlan } from './arm-builder.engine';
 import { finalizeArmPlan } from './arm-finalize.engine';
@@ -280,6 +280,11 @@ export function buildArmBlock(
     daysPerWeek?: number;
     planStartWeek?: string;
     competitionDate?: string;
+    injuries?: ArmInjury[];
+    mobilityRestrictions?: string[];
+    equipment?: string[];
+    sex?: 'male' | 'female';
+    workMax?: Record<string, number>;
   },
 ): ArmAnnualBuildResult {
   const weeks = Math.max(1, Math.min(52, block.weeks || 4));
@@ -309,20 +314,20 @@ export function buildArmBlock(
     weeks,
     gripFocus: config.gripFocus as any,
     gripImplement: config.gripImplement as any,
-    workMax: config.workMax,
+    workMax: config.workMax ?? opts?.workMax,
     weakPoints: config.weakPoints,
     focusGroup: config.focusGroup,
     specialization: !!config.specialization,
-    equipment: config.equipment,
-    injuries: config.injuries,
+    equipment: config.equipment ?? opts?.equipment,
+    injuries: config.injuries ?? opts?.injuries,
     // 26.10.2026 было→стало: годовая сборка теряла ограничения мобильности и
     // списки избранного/исключённого — UI-профиль шёл в обычный buildArmPlan
     // (handleBuild), но не в buildArmBlock. Теперь патч профиля доезжает целиком.
-    mobilityRestrictions: config.mobilityRestrictions,
+    mobilityRestrictions: config.mobilityRestrictions ?? opts?.mobilityRestrictions,
     favoriteExercises: config.favoriteExercises,
     excludedExercises: config.excludedExercises,
     planStartWeek: config.planStartWeek ?? opts?.planStartWeek,
-    sex: config.sex as any,
+    sex: (config.sex ?? opts?.sex) as any,
     weightClass: (config as any).weightClass || (block as any).weightClass,
     // Аудит 2026-12 (reviewer): годовой ARM терял профиль восстановления и возраст —
     // recoveryMult=1, masters-deload выключен, лимиты сессии как у свежего атлета.

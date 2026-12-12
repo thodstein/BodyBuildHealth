@@ -982,6 +982,10 @@ export function buildAnnualBlock(
 ): AnnualBlockState {
   try {
     let result: AnnualBlockBuildResult;
+    // Config может обновиться в процессе сборки (ARM workMaxAuto / PL cycle) — его
+    // нужно вернуть вместе с блоком, иначе план получает свежий workMax, а config
+    // остаётся старым и hash «случайно» совпадает (review 2026-12).
+    let nextConfig: AnnualBlockConfig = state.config;
     switch (state.ref.kind) {
       case 'PL':
         result = buildPLBlock(state, macro, opts);
@@ -1005,6 +1009,9 @@ export function buildAnnualBlock(
         const autoInherit = !!(state.config as any).workMaxAuto;
         const explicit = autoInherit ? {} : (state.config as any).workMax || {};
         const mergedWorkMax = { ...inherited, ...explicit };
+        if (autoInherit && Object.keys(mergedWorkMax).length) {
+          nextConfig = { ...state.config, workMax: mergedWorkMax };
+        }
         const armCfg: any = {
           ...(state.config as any),
           weightClass: wc,
@@ -1043,7 +1050,7 @@ export function buildAnnualBlock(
         // Никаких производных level/workMax/wc: configHashOf сам берёт
         // ref.weightClass || config.weightClass, поэтому override ref ломал
         // паритет, если категория задана и в config, и в ref (аудит 2026-12).
-        const armHash = configHashOf(state.config, state.ref);
+        const armHash = configHashOf(nextConfig, state.ref);
         result = {
           blockKey: armRes.blockKey,
           kind: 'ARM',
@@ -1076,7 +1083,7 @@ export function buildAnnualBlock(
       result = { ...result, configHash: configHashOf(syncedConfig, state.ref) };
       return { ...state, config: syncedConfig, status: 'built', result, builtAt: nowIso(), error: undefined };
     }
-    return { ...state, status: 'built', result, builtAt: nowIso(), error: undefined };
+    return { ...state, config: nextConfig, status: 'built', result, builtAt: nowIso(), error: undefined };
   } catch (e) {
     return { ...state, status: 'error', error: (e as Error).message, builtAt: nowIso() };
   }

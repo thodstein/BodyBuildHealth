@@ -8,7 +8,7 @@ import {
 import { loadPlatformLog } from '../arm-platform.engine';
 
 describe('arm-result-import', () => {
-  beforeEach(() => { localStorage.clear(); });
+  beforeEach(() => { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); });
 
   it('normalizeArmImplement: алиасы и мусор', () => {
     expect(normalizeArmImplement('RT')).toBe('rolling_thunder');

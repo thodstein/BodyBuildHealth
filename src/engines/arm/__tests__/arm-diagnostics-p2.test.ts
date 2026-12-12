@@ -63,7 +63,7 @@ describe('arm P2 E14: export', () => {
 });
 
 describe('arm P2 E15: snapshots', () => {
-  beforeEach(() => { localStorage.clear(); });
+  beforeEach(() => { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); });
   it('roundtrip RT/side/back/L/R', () => {
     saveArmMeasureSnapshot({ rtKg: 68, sideKg: 30, backKg: 50, leftKg: 40, rightKg: 50 });
     const h = loadArmMeasureHistory();

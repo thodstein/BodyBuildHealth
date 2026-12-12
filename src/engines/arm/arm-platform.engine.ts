@@ -8,6 +8,7 @@
  */
 
 import { localIsoDate } from '../../core/local-date';
+import { armConsentGranted } from './arm-consent';
 
 export interface PlatformAttempt {
   attempt: number; // 1-3
@@ -43,16 +44,41 @@ export interface PlatformResult {
  * Grandfather Clock 90/50 и Anvil 30/16 (только лидерборды; лучший известный Country Crush 2"
  * ~198.04 кг Dingey 2021 GripSport — выше нашего числа, т.е. это точно не WR). */
 export const PLATFORM_WR: Record<string, { maleKg: number; femaleKg: number; name: string; wrRef?: string }> = {
-  rolling_thunder: { maleKg: 130.5, femaleKg: 80.0, name: 'Rolling Thunder', wrRef: 'Тюкалов 130.5, 30.06.2013 · Ж Hafsa Mason 80.0, 21.08.2024' },
-  apollon_axle: { maleKg: 237.5, femaleKg: 137.9, name: 'Apollon Axle', wrRef: 'Майерско 237.5, 16.12.2022 · Ж Гайдученко 137.9, 02.03.2019' },
+  rolling_thunder: {
+    maleKg: 130.5,
+    femaleKg: 80.0,
+    name: 'Rolling Thunder',
+    wrRef: 'Тюкалов 130.5, 30.06.2013 · Ж Hafsa Mason 80.0, 21.08.2024',
+  },
+  apollon_axle: {
+    maleKg: 237.5,
+    femaleKg: 137.9,
+    name: 'Apollon Axle',
+    wrRef: 'Майерско 237.5, 16.12.2022 · Ж Гайдученко 137.9, 02.03.2019',
+  },
   saxon_bar: { maleKg: 133, femaleKg: 70, name: 'Saxon Bar (ориентир)' },
-  hub: { maleKg: 44.8, femaleKg: 28.51, name: 'IronMind Hub', wrRef: 'Толонен 44.80, 10.02.2019 · Ж Кулагина 28.51, 20.12.2021' },
+  hub: {
+    maleKg: 44.8,
+    femaleKg: 28.51,
+    name: 'IronMind Hub',
+    wrRef: 'Толонен 44.80, 10.02.2019 · Ж Кулагина 28.51, 20.12.2021',
+  },
   // 80/45 — внутренний ориентир хаба для щипковых блоков РАЗНОЙ ширины/высоты
   // (к % не сводятся). Действующий WR канонического IronMind Block: М 51.40 / Ж 31.55.
-  pinch_block: { maleKg: 80, femaleKg: 45, name: 'Pinch Block', wrRef: 'внутр. ориентир хаба · WR IronMind Block 51.40/31.55 (Толонен 2018 / Робертс 2017)' },
+  pinch_block: {
+    maleKg: 80,
+    femaleKg: 45,
+    name: 'Pinch Block',
+    wrRef: 'внутр. ориентир хаба · WR IronMind Block 51.40/31.55 (Толонен 2018 / Робертс 2017)',
+  },
   // Гриппер в кг не меряется: знаменатель — официальная poundage-оценка No.3 (280 lb),
   // на которой стоит программа сертификации IronMind.
-  coc_gripper: { maleKg: 127.0, femaleKg: 127.0, name: 'CoC (No.3 = 280 lb)', wrRef: 'IronMind poundage No.3 = 280 lb ≈ 127.0 кг (оценка, не замер)' },
+  coc_gripper: {
+    maleKg: 127.0,
+    femaleKg: 127.0,
+    name: 'CoC (No.3 = 280 lb)',
+    wrRef: 'IronMind poundage No.3 = 280 lb ≈ 127.0 кг (оценка, не замер)',
+  },
   grandfather_clock: { maleKg: 90, femaleKg: 50, name: 'Grandfather Clock' },
   anvil: { maleKg: 30, femaleKg: 16, name: 'SSE Anvil' },
   country_crush: { maleKg: 100, femaleKg: 55, name: 'Country Crush' },
@@ -64,8 +90,17 @@ export const PLATFORM_WR: Record<string, { maleKg: number; femaleKg: number; nam
  * единственная опубликованная шкала — на ней строится ordinal-оценка.
  */
 export const COC_ORDINAL_KG: Record<string, number> = {
-  guide: 27.2, sport: 36.3, trainer: 45.4, '0.5': 54.4, 1: 63.5, '1.5': 76.0,
-  2: 88.5, '2.5': 107.7, 3: 127.0, '3.5': 146.3, 4: 165.6,
+  guide: 27.2,
+  sport: 36.3,
+  trainer: 45.4,
+  '0.5': 54.4,
+  1: 63.5,
+  '1.5': 76.0,
+  2: 88.5,
+  '2.5': 107.7,
+  3: 127.0,
+  '3.5': 146.3,
+  4: 165.6,
 };
 
 /** Плоскость сертификации IronMind — No.3 (280 lb). */
@@ -130,7 +165,7 @@ export function planLastManStanding(targetKg: number): number[] {
   if (!Number.isFinite(t) || t <= 0) return [];
   const step = t >= 100 ? 5 : 2.5;
   const out: number[] = [];
-  let w = Math.round((t * 0.85) * 2) / 2;
+  let w = Math.round(t * 0.85 * 2) / 2;
   if (w < 2.5) w = 2.5;
   let guard = 0;
   while (w < t && guard < 12) {
@@ -174,7 +209,7 @@ export function scorePlatform(input: {
 
 /** Ротация снарядов по неделям: support → pinch → crush (цикл 3). */
 export function platformRotationForWeek(week: number): 'support' | 'pinch' | 'crush' {
-  const pos = ((Math.max(1, Math.round(week)) - 1) % 3 + 3) % 3;
+  const pos = (((Math.max(1, Math.round(week)) - 1) % 3) + 3) % 3;
   return pos === 0 ? 'support' : pos === 1 ? 'pinch' : 'crush';
 }
 
@@ -190,17 +225,25 @@ export interface PlatformLogEntry {
 
 /** Журнал попыток помоста (D4): кап 52, устойчив к битому JSON. */
 export function loadPlatformLog(): PlatformLogEntry[] {
+  if (!armConsentGranted()) return [];
   try {
     const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(PLATFORM_LOG_KEY) : null;
     const arr = raw ? JSON.parse(raw) : [];
     if (!Array.isArray(arr)) return [];
-    return arr
-      .filter((e: any) => e && typeof e.date === 'string' && Number.isFinite(Number(e.weightKg)))
-      .slice(-52);
-  } catch { return []; }
+    return arr.filter((e: any) => e && typeof e.date === 'string' && Number.isFinite(Number(e.weightKg))).slice(-52);
+  } catch {
+    return [];
+  }
 }
 
-export function savePlatformLogEntry(input: { implement?: string; sex?: string; weightKg: number; success: boolean; dateIso?: string }): PlatformLogEntry[] {
+export function savePlatformLogEntry(input: {
+  implement?: string;
+  sex?: string;
+  weightKg: number;
+  success: boolean;
+  dateIso?: string;
+}): PlatformLogEntry[] {
+  if (!armConsentGranted()) return [];
   const w = Number(input.weightKg);
   if (!Number.isFinite(w) || w <= 0) return loadPlatformLog();
   const implement = input.implement || 'rolling_thunder';
@@ -213,6 +256,10 @@ export function savePlatformLogEntry(input: { implement?: string; sex?: string; 
     wrPct: wr > 0 ? Math.round((w / wr) * 1000) / 10 : 0,
   };
   const next = [...loadPlatformLog(), entry].slice(-52);
-  try { localStorage.setItem(PLATFORM_LOG_KEY, JSON.stringify(next)); } catch { /* noop */ }
+  try {
+    localStorage.setItem(PLATFORM_LOG_KEY, JSON.stringify(next));
+  } catch {
+    /* noop */
+  }
   return next;
 }

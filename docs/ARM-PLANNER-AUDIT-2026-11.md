@@ -625,18 +625,23 @@ gates`), локально, без пуша. Новые правки ниже —
   `he_arm_diagnostics_hub_v4`, `_p1`, `he_arm_table_iq`, `he_arm_matchup`;
   отказ переживает reload и блокирует чтение старых замеров.
 - **MacrocyclePanel → ARM-блок**: `armBuildOpts()` передаёт возраст/состав
-  тела/сон/стресс/HRV и дисциплину через opts сборки (не через `config`, чтобы
-  не менять `configHash` и не плодить stale); в карточке ARM-блока —
-  `PopupSelect` дисциплины (армрестлинг/армлифтинг/гибрид) и строка
+  тела/сон/стресс/HRV, **injuries/mobility/equipment/sex/workMax** и дисциплину
+  через opts сборки (не через `config`, чтобы не менять `configHash` и не плодить
+  stale); в карточке ARM-блока — `PopupSelect` дисциплины и строка
   `data-arm="arm-profile"`. `buildArmBlock` читает opts как fallback, config
   важнее; `buildAnnualBlock` прокидывает opts и даты блока из `ref`.
+  Если у блока года нет `config.discipline`, он больше не наследует дисциплину
+  первого ARM-блока — остаётся `armwrestling` по умолчанию.
 - **Downstream в том же вызове**: `buildAnnualPlan` — первый проход откладывает
   **все** downstream ARM-блоки (built и unbuilt) в `stale`, второй внутренний
-  проход сразу пересобирает их со свежим `prevArmPlan`; `workMaxAuto` обновляется.
-  Трёхблочная цепочка (stale upstream + built middle + unbuilt tail) покрыта тестом.
-- **Consent хаба**: помимо четырёх основных ключей, гейтятся снимки замеров
-  (`he_arm_measure_history`), force trials, L/R-асимметрия и журнал помоста —
-  запись и чтение в хабе/вкладках; без согласия история не растёт и не показывается.
+  проход сразу пересобирает их со свежим `prevArmPlan`; `workMaxAuto` пишется
+  обратно в `config` и hash считается от него. Трёхблочная цепочка (stale
+  upstream + built middle + unbuilt tail) покрыта тестом.
+- **Consent**: помимо четырёх основных ключей хаба, гейт вынесен в
+  `armConsentGranted()` (`src/engines/arm/arm-consent.ts`) и проверяется в
+  store-модулях (`arm-force-history.store`, `arm-platform.engine`,
+  `arm-bilateral.engine`): прямые вызовы вне хаба тоже не пишут/не читают
+  health-замеры без согласия.
 - **Калибровка армлифтинга**: `apollon_axle → grip_support`,
   `plate_pinch_hold → grip_pinch` в `calibrateArmWorkMax` и протоколе.
 - **Фазы**: `peak|competition → peaking`, `endurance → endurance`; BB-goal
@@ -652,10 +657,10 @@ gates`), локально, без пуша. Новые правки ниже —
 
 | Проверка | Результат |
 |---|---|
-| `vitest src/engines/arm` | **127 файлов / 1646 тестов, 0 падений** |
-| `vitest annual-training + pose-angles` | **9 файлов / 149 тестов, 0 падений** |
+| `vitest src/engines/arm` | **127 файлов / 1647 тестов, 0 падений** |
+| `vitest annual-training + pose-angles` | **9 файлов / 150 тестов, 0 падений** |
 | `vitest arm-* + apk-arm-pack + macrocycle-panel-*` | **41 файл / 361 тест, 0 падений** |
-| точечно (5 файлов P1-волны) | **146 тестов, 0 падений** |
+| точечно (P1/P2-волна) | **42 теста, 0 падений** |
 | `tsc --noEmit` (ARM-скоуп) | **0 ошибок** |
 | полный `npm run type-check` | 1 ошибка в чужом WIP `NutritionScreen_parts/IndividualPlan/IndividualPlanContext.tsx` (`favoritesOnly`); ARM-файлов не касается |
 | `npm run verify:apk-design` | **OK** |
@@ -667,16 +672,11 @@ gates`), локально, без пуша. Новые правки ниже —
 
 ### 11.3. Остаток
 
-- **Consent**: UI-хаб гейтит основные замеры, снимки, force trials, L/R и журнал
-  помоста; прямые вызовы store-модулей вне хаба (например, импорт результата) не
-  проверяют marker `he_arm_consent_v1`.
-- **MacrocyclePanel**: один `discipline` в opts на весь год; если у ARM-блоков
-  нет явного `config.discipline`, все получат дисциплину первого блока.
-- **Годовой ARM-профиль**: injuries/mobility/equipment/sex/workMax из
-  `armProfileSnapshot` в `MacrocyclePanel` не прокидываются (только возраст/
-  состав тела/восстановление/дисциплина).
-- **workMaxAuto в config**: пересобранный план получает свежий workMax, но
-  `state.config.workMax` может остаться старым (hash при этом совпадает).
+- **Полный `type-check`**: единственная ошибка — чужой WIP
+  `NutritionScreen_parts/IndividualPlan/IndividualPlanContext.tsx`
+  (`favoritesOnly`); ARM-скоуп `tsc` — 0.
 - **APK**: проверены запуск и отсутствие JS-ошибок; годовую панель/consent-карточку
   на устройстве не прокликивали (координаты/тосты), они покрыты UI-тестами.
+- **Consent-политика**: прямые вызовы store-модулей теперь требуют marker `'1'`;
+  импорт результата без согласия осознанно не пишет журнал помоста.
 - Релизный APK и iOS не собирались; пуша и релиза не было.

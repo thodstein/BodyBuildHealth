@@ -16,7 +16,11 @@ vi.mock('../../../../core/profile-manager', () => ({
     settings: {
       personal: { age: 41, weight: 92, sex: 'male', bodyFat: 18 },
       lifestyle: { sleepHours: 6.5, stressLevel: 7 },
-      training: { daysPerWeek: 4 },
+      training: { daysPerWeek: 4, equipment: ['gym'] },
+      health: {
+        injuries: [{ location: 'elbow', painLevel: 4 }],
+        mobilityRestrictions: ['wrist-flexion'],
+      },
       goals: {},
     },
   }),
@@ -72,6 +76,10 @@ describe('MacrocyclePanel — ARM профиль и дисциплина', () =>
     expect(snap!.bodyFat).toBe(18);
     expect(snap!.sleepHours).toBe(6.5);
     expect(snap!.stressLevel).toBe(7);
+    expect(snap!.sex).toBe('male');
+    expect(snap!.equipment).toContain('gym');
+    expect((snap!.mobilityRestrictions as string[]) || []).toContain('wrist-flexion');
+    expect((snap!.injuries as any[])?.some((i) => i.muscle === 'elbow')).toBe(true);
     // Дисциплина по умолчанию — армрестлинг (fallback opts для ARM-года).
     expect(snap!.discipline).toBe('armwrestling');
   });

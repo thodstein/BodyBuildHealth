@@ -139,7 +139,9 @@ function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: strin
   const snap = currentArmProfile();
   const armBlocks = plan?.blocks.filter((b) => b.ref.kind === 'ARM') ?? [];
   const preferred = preferredBlockKey ? armBlocks.find((b) => b.ref.blockKey === preferredBlockKey) : undefined;
-  const discipline = (preferredBlockKey ? preferred : armBlocks[0])?.config.discipline || 'armwrestling';
+  const discipline = preferredBlockKey
+    ? preferred?.config.discipline || 'armwrestling'
+    : armBlocks[0]?.config.discipline;
   return {
     ...(snap?.ageYears != null ? { ageYears: snap.ageYears } : {}),
     ...(snap?.bodyFat != null ? { bodyFat: snap.bodyFat } : {}),
@@ -147,7 +149,12 @@ function armBuildOpts(plan: AnnualTrainingPlan | null, preferredBlockKey?: strin
     ...(snap?.hrvMs != null ? { hrvMs: snap.hrvMs } : {}),
     ...(snap?.sleepHours != null ? { sleepHours: snap.sleepHours } : {}),
     ...(snap?.stressLevel != null ? { stressLevel: snap.stressLevel } : {}),
-    discipline,
+    ...(snap?.injuries?.length ? { injuries: snap.injuries } : {}),
+    ...(snap?.mobilityRestrictions?.length ? { mobilityRestrictions: snap.mobilityRestrictions } : {}),
+    ...(snap?.equipment?.length ? { equipment: snap.equipment } : {}),
+    ...(snap?.sex ? { sex: snap.sex } : {}),
+    ...(snap && Object.keys(snap.workMax).length ? { workMax: snap.workMax } : {}),
+    ...(discipline ? { discipline } : {}),
   };
 }
 

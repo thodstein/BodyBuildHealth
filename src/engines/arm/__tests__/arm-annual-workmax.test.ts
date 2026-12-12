@@ -154,6 +154,27 @@ describe('goal блока из фазы года', () => {
     } as any);
     expect((bb.armPlan as any).goal).toBe('hypertrophy');
   });
+
+  it('opts: injuries/mobility/equipment/sex/workMax доезжают как fallback', () => {
+    const res = buildArmBlock(
+      { blockKey: 'arm-prof', weeks: 4, phase: 'accumulation' },
+      baseConfig,
+      {
+        level: 'intermediate',
+        injuries: [{ muscle: 'wrist_flexors', volumePct: 50, weightPct: 50 }],
+        mobilityRestrictions: ['wrist-flexion'],
+        equipment: ['gym'],
+        sex: 'female',
+        workMax: { wrist_flexors: 70 },
+      },
+    );
+    const snap: any = res.armPlan.inputSnapshot;
+    expect(snap.injuries?.[0]?.muscle).toBe('wrist_flexors');
+    expect(snap.mobilityRestrictions).toContain('wrist-flexion');
+    expect(snap.equipment).toContain('gym');
+    expect(snap.sex).toBe('female');
+    expect(snap.workMax?.wrist_flexors).toBe(70);
+  });
 });
 
 describe('профиль восстановления в годовом блоке (аудит 2026-12)', () => {

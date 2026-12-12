@@ -51,7 +51,7 @@ describe('arm D2: per-muscle ACWR', () => {
 });
 
 describe('arm D4: platform log', () => {
-  beforeEach(() => { localStorage.clear(); });
+  beforeEach(() => { localStorage.clear(); localStorage.setItem('he_arm_consent_v1', '1'); });
   it('roundtrip + %WR', () => {
     savePlatformLogEntry({ implement: 'rolling_thunder', sex: 'male', weightKg: 68, success: true });
     const h = loadPlatformLog();

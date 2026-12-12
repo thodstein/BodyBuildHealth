@@ -12,6 +12,7 @@
  * но НЕ перезаписывает собранный результат — пользователь решает, пересобирать ли.
  */
 import type { UserWeek, UserProgram } from '../user-program/user-program.types';
+import type { ArmInjury } from '../arm/arm-types';
 
 /** Тип конструктора блока годового плана. */
 export type AnnualBlockKind = 'PL' | 'BB' | 'ARM' | 'MANUAL';
@@ -206,6 +207,9 @@ export interface AnnualBuildOptions {
   daysPerWeek?: number;
   /** BB: оборудование по умолчанию. */
   equipment?: string[];
+  /** ARM: травмы/мобильность из профиля (как в конструкторе). */
+  injuries?: ArmInjury[];
+  mobilityRestrictions?: string[];
   /** BB: слабые группы по умолчанию. */
   weakPoints?: string[];
   /** BB: training focus по умолчанию. */

@@ -183,6 +183,8 @@ describe('ARM annual: перенос workMax между блоками', () => {
     // Свежий перенос из пересобранного upstream, а не старый результат.
     expect(newWm.wrist_flexors).toBeGreaterThan(oldWm.wrist_flexors!);
     expect(newWm.wrist_flexors).toBeCloseTo(100, 0);
+    expect((nextArms[1].config.workMax as any)?.wrist_flexors).toBeCloseTo(100, 0);
+    expect((nextArms[1].config as any).workMaxAuto).toBe(true);
   });
 
   it('3-блочная цепочка: built-middle + unbuilt-tail получают свежий workMax за один вызов', () => {
@@ -214,6 +216,25 @@ describe('ARM annual: перенос workMax между блоками', () => {
     const tailWm = ((nextArms[2].result!.armPlan as any)?.inputSnapshot?.workMax || {}) as Record<string, number>;
     expect(tailWm.wrist_flexors).toBeGreaterThan(oldTailWm.wrist_flexors!);
     expect(tailWm.wrist_flexors).toBeCloseTo(100, 0);
+  });
+
+  it('дисциплина не наследуется от первого ARM-блока: missing config → armwrestling', () => {
+    const macro = buildArmMacrocycle({ totalWeeks: 24 });
+    const plan = annualPlanFromMacro(macro);
+    const arms = plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    expect(arms.length).toBeGreaterThanOrEqual(2);
+    plan.blocks = plan.blocks.map((b) =>
+      b.ref.blockKey === arms[0].ref.blockKey
+        ? { ...b, config: { ...b.config, discipline: 'armlifting' as const } }
+        : b.ref.kind === 'ARM'
+          ? { ...b, config: { ...b.config, discipline: undefined } }
+          : b,
+    );
+    const out = buildAnnualPlan(plan, macro, { level: 'intermediate', sync: false });
+    const next = out.plan.blocks.filter((b) => b.ref.kind === 'ARM');
+    const snap = (b: any) => b.result?.armPlan?.inputSnapshot?.discipline;
+    expect(snap(next[0])).toBe('armlifting');
+    expect(snap(next[1])).toBe('armwrestling');
   });
 
   it('workMaxAuto: пересборка downstream берёт свежий перенос, не старое значение', () => {
