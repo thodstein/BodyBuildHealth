@@ -14,7 +14,7 @@
  * Модуль чистый (без React) — покрывается прямыми тестами.
  */
 
-import { FOOD_DB } from '../../../../core/nutrition-database';
+import { FOOD_DB, FOOD_ALLERGEN_DIET } from '../../../../core/nutrition-database';
 import type { FoodItem } from '../../../../core/nutrition-database';
 import type { Recipe } from '../../../../engines/nutrition-periodization.engine';
 import {
@@ -51,7 +51,9 @@ import {
   mergeDuplicateItems,
   RICE_BUCKET_IDS,
 } from './meal-plan-engine';
-import { correctDayToTargets, PLANNER_CONVERGENCE_PCT } from './day-target-corrector';
+import { correctDayToTargets, polishDayBilateral, PLANNER_CONVERGENCE_PCT } from './day-target-corrector';
+import { matchesSelectedAllergen } from './planner-restrictions';
+import { FIBER_HARD_CAP_G } from './planner-day-limits';
 import { itemSodiumMg, naAfterResize } from './planner-meal-sodium';
 import { toRawPurchaseAmount } from './planner-weight-mode';
 import { getMicroFromFood } from './planner-micro-reader';
@@ -872,6 +874,11 @@ export function closeRecipeDayToCanon(
     m.totals = totalsAfterGramChange(m);
   };
   const addItem = (m: any, fd: any, grams: number, role: string): void => {
+    const existing = (m.items || []).find((x: any) => x.id === fd.id && !x._fixedGrams);
+    if (existing) {
+      resize(m, existing, Math.round((Number(existing.amount) || 0) + grams));
+      return;
+    }
     m.items = [
       ...(m.items || []),
       scaleItem(
@@ -941,16 +948,18 @@ export function closeRecipeDayToCanon(
           }
         }
         if (bestF) {
-          const cut = Math.max(2, Math.min((bestF.it.amount || 0) - 2, Math.ceil(fatOver / bestF.dens)));
-          if (cut >= 2) fatTrim = { meal: bestF.meal, it: bestF.it, newA: Math.max(2, (bestF.it.amount || 0) - cut) };
+          const _oilMin = (bestF.dens || 0) >= 0.8 ? 5 : 10;
+          const cut = Math.max(1, Math.min((bestF.it.amount || 0) - _oilMin, Math.ceil(fatOver / bestF.dens)));
+          if (cut >= 1 && (bestF.it.amount || 0) - cut >= _oilMin) {
+            fatTrim = { meal: bestF.meal, it: bestF.it, newA: (bestF.it.amount || 0) - cut };
+          }
         }
       }
       if (host && fd && gapP >= 3) {
-        // FIX calibration (#5/аудит P1-3): цельный белок не подаётся «дегустационными» 20–30 г.
-        // Минимум порции — 40 г продукта (порошок — 10 г). Раньше пол 10 г создавал
-        // turkey_breast 20–30 г в основных приёмах (6 ячеек матрицы).
+        // FIX calibration (#5/аудит P1-3): цельный белок не подаётся «дегустационными» 10–35 г.
+        // Минимум цельной белковой порции — 50 г продукта (порошок — 20 г, яйцо/белок — 50 г).
         const _isPowderGap = /whey|casein|isolate/i.test(String(fd.id)) || Number(fd.protein) >= 60;
-        const _minGGap = _isPowderGap ? 10 : 40;
+        const _minGGap = _isPowderGap ? 20 : 50;
         const g = Math.max(
           _minGGap,
           Math.min(120, Math.round(((gapP / Math.max(0.01, fd.protein || 1)) * 100) / 10) * 10),
@@ -976,15 +985,16 @@ export function closeRecipeDayToCanon(
         for (const m of flexMeals()) {
           for (const it of m.items || []) {
             if (!editable(m, it, ['fat'])) continue;
-            if ((it.amount || 0) < 5 || (it.f || 0) <= 0) continue;
+            if ((it.amount || 0) <= 5 || (it.f || 0) <= 0) continue;
             const dens = (it.f || 0) / Math.max(1, it.amount || 1);
             if (!best || dens > best.dens) best = { meal: m, it, dens };
           }
         }
         if (best) {
-          const cut = Math.max(2, Math.min((best.it.amount || 0) - 2, Math.ceil(over / best.dens)));
-          if (cut >= 2) {
-            const newA = Math.max(2, (best.it.amount || 0) - cut);
+          const _oilMin2 = (best.dens || 0) >= 0.8 ? 5 : 10;
+          const cut = Math.max(1, Math.min((best.it.amount || 0) - _oilMin2, Math.ceil(over / best.dens)));
+          if (cut >= 1 && (best.it.amount || 0) - cut >= _oilMin2) {
+            const newA = Math.max(_oilMin2, (best.it.amount || 0) - cut);
             move = {
               meal: best.meal,
               why: `Срез жира дня: ${best.it.name} ${best.it.amount} → ${newA} г`,
@@ -999,9 +1009,10 @@ export function closeRecipeDayToCanon(
           (x: any, y: any) => (x.totals?.f || 0) - (y.totals?.f || 0),
         )[0];
         const gap = -over;
-        // §8.96b: остаток 1–2 г масла — тоже остаток. Округление вниз (floor) оставляло день
-        // на −4% жира (70 кг cut/4: 38.4 из 40); шаг 2 г вверх даёт +0.4 г (1%), приёмка решает.
-        const g = Math.min(15, Math.max(2, Math.round(gap)));
+        const hasSameOil = !!(fd && host && (host.items || []).some((x: any) => x.id === fd.id && !x._fixedGrams));
+        const g = hasSameOil
+          ? Math.min(15, Math.max(1, Math.round(gap)))
+          : Math.min(15, Math.max(5, Math.round(gap)));
         if (host && fd) {
           move = {
             meal: host,
@@ -3029,6 +3040,8 @@ export interface AssembleRecipeDayArgs {
   /** «Только любимые»: фильтр пула рецептов по favoriteRecipeNames с fallback. */
   favoritesOnly?: boolean;
   favoriteRecipeNames?: Set<string>;
+  /** Ограничение клетчатки дня (пик-неделя ББ / JKT) — уважается финальным ребалансом. */
+  fiberCapG?: number;
 }
 
 export interface AssembleRecipeDayResult {
@@ -3237,6 +3250,23 @@ export function trimQuotaOverflowForDay(
 
 export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDayResult {
   const { meals, pool: _poolRaw, targets, excludedIds, cookProfile, usedNamesAcrossDays } = args;
+  const _foodAllowedForArgs = (f: FoodItem): boolean => {
+    if (excludedIds.has(f.id)) return false;
+    if (args.allergenTags && args.allergenTags.size > 0) {
+      for (const tag of args.allergenTags) {
+        if (matchesSelectedAllergen(f, tag, FOOD_DB)) return false;
+      }
+    }
+    if (args.isVegetarian) {
+      const fishOk = !!args.allowFish && isFishId(f.id);
+      if (!fishOk) {
+        if (isFleshProteinId(f.id)) return false;
+        const diet = FOOD_ALLERGEN_DIET[f.id];
+        if (diet && diet.isVegetarian === false) return false;
+      }
+    }
+    return true;
+  };
   // §8.140: имена, занятые ПРОШЛЫМИ днями, — снимок ДО посадки сегодняшних. Свап ядра видит
   // живой набор (в нём к концу дня лежат и сегодняшние имена) и не должен считать их «чужими».
   const _prevUsedNames = new Set<string>(usedNamesAcrossDays || []);
@@ -3762,7 +3792,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
           const sidePoolFor = (ids: string[]) =>
             ids
               .map((id) => FOOD_DB.find((f) => f.id === id))
-              .filter((f): f is FoodItem => !!f && !used.has(f.id) && !excludedIds.has(f.id));
+              .filter((f): f is FoodItem => !!f && !used.has(f.id) && _foodAllowedForArgs(f));
           let pool: FoodItem[];
           let macroOf: (f: FoodItem) => number;
           let dMacro: number;
@@ -3808,7 +3838,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
                   .filter(Boolean)
               : [];
             const _pIds = _isBfP
-              ? ['egg_whole', 'cottage_cheese_5', 'cottage_cheese_0', 'yogurt_greek']
+              ? ['egg_whole', 'cottage_cheese_5', 'cottage_cheese_0', 'yogurt_greek', 'tofu']
               : _isMainFlesh
                 ? [
                     ..._anchorSides,
@@ -3821,7 +3851,18 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
                     'tuna_steak',
                     'salmon',
                   ]
-                : ['chicken_breast', 'cottage_cheese_5', 'turkey_breast', 'egg_whole', 'tuna_fresh'];
+                : [
+                    'chicken_breast',
+                    'cottage_cheese_5',
+                    'turkey_breast',
+                    'egg_whole',
+                    'tuna_fresh',
+                    'tofu',
+                    'tempeh',
+                    'edamame',
+                    'seitan',
+                    'yogurt_greek',
+                  ];
             pool = sidePoolFor(_pIds.filter((id) => !_isBfP || !isBreakfastBannedProtein(id)));
             macroOf = (f) => f.protein || 0;
             dMacro = dP;
@@ -4265,8 +4306,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       const _gap = (targets.f || 0) - (_t.f || 0);
       if (_gap < 2 || _gap > 45) break;
       const _oil = FOOD_DB.find(
-        (f: any) =>
-          (f.id === 'oil_olive' || f.id === 'oil_sunflower_unrefined') && !(excludedIds && excludedIds.has(f.id)),
+        (f: any) => (f.id === 'oil_olive' || f.id === 'oil_sunflower_unrefined') && _foodAllowedForArgs(f),
       );
       if (!_oil) break;
       const _host = [..._mains].sort((a: any, b: any) => (a.totals?.f || 0) - (b.totals?.f || 0))[0];
@@ -4592,7 +4632,10 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         // `planner-recipe-high-volume`: в каждом перекусе пункт ≥5 г белка; замер R-1500 —
         // яйцо 48 → 5 г, приём 15 → 9.7 г). Для яйца пол — 40 г, для изолята — 10 г.
         const _pPer100R = Number(_fd.protein) || 0;
-        const _minAmountR = Math.max(5, Math.ceil(((5 / Math.max(1e-6, _pPer100R)) * 100) / 5) * 5);
+        const _isPowderEarlyR = isProteinPowderId(String(_prot.id)) || _pPer100R >= 60;
+        const _minAmountR = _isPowderEarlyR
+          ? Math.max(20, Math.ceil(((5 / Math.max(1e-6, _pPer100R)) * 100) / 5) * 5)
+          : Math.max(50, Math.ceil(((5 / Math.max(1e-6, _pPer100R)) * 100) / 5) * 5);
         const _cutG = Math.min(
           Math.max(0, (_prot.amount || 0) - _minAmountR),
           Math.floor(_excessP / (_fd.protein / 100) / 5) * 5,
@@ -4780,8 +4823,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         const _fatGap = (targets.f || 0) - (_t.f || 0);
         if (_fatGap < 2 || _fatGap > 45) return false;
         const _oil = FOOD_DB.find(
-          (f: any) =>
-            (f.id === 'oil_olive' || f.id === 'oil_sunflower_unrefined') && !(excludedIds && excludedIds.has(f.id)),
+          (f: any) => (f.id === 'oil_olive' || f.id === 'oil_sunflower_unrefined') && _foodAllowedForArgs(f),
         );
         const _hostF = [..._mlMains].sort((a: any, b: any) => (a.totals?.f || 0) - (b.totals?.f || 0))[0];
         // QG51-лок: добавленная позиция — «реальная порция», а не крошка. Окно 2–4 г закрывало
@@ -5199,7 +5241,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       if (_vitA < RDA_VITA * 0.7) {
         let fd: any = null;
         for (const id of VITA_IDS) {
-          const f = FOOD_DB.find((x: any) => x.id === id && !excludedIds.has(x.id));
+          const f = FOOD_DB.find((x: any) => x.id === id && _foodAllowedForArgs(x));
           if (f) {
             fd = f;
             break;
@@ -5247,11 +5289,41 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     }
   }
 
-  // FIX calibration (§4.6-финал): перебор белка ПОСЛЕ всех доборов/тримов. Ранний трим
-  // (только `_pOverR <= 0.15`) пропускал день, который до последней мили был +21.7 %, а после
-  // доборов — +13.1 %: 27 г перебора сидели в не-ядровом твороге 150 г (w130/mass/6/recipes/s0).
-  // Режем не-ядровые белковые пункты до пола порции (цельный белок 40 г / порошок 5 г Б),
-  // только пока это не выводит ккал/Ж/У за канон дня и реально уменьшает перебор белка.
+  // Вегетарианская страховка: запускается ДО финального доводчика и вердикта, чтобы
+  // убранное мясо/рыба (с уважением allowFish для пескетарианцев) гарантированно добралось в канон.
+  if (args.isVegetarian) {
+    const FLESH =
+      /beef|chicken|turkey|pork|lamb|salmon|tuna|cod|fish|snapper|shrimp|sardine|mackerel|herring|veal|duck|bacon|ham|sausage|liver/i;
+    let _removed = 0;
+    outMeals.forEach((m) => {
+      const items = (m.items || []) as any[];
+      const keep = items.filter((it) => {
+        if (args.allowFish && isFishId(it.id)) return true;
+        const f = FOOD_DB.find((x) => x.id === it.id);
+        const isFlesh =
+          isFleshProteinId(it.id) ||
+          FLESH.test(it.id || '') ||
+          (!!f && f.category === 'protein' && FOOD_ALLERGEN_DIET[f.id]?.isVegetarian === false);
+        if (isFlesh) {
+          _removed++;
+          return false;
+        }
+        return true;
+      });
+      if (keep.length !== items.length) {
+        m.items = keep as any;
+        m.totals = totalsAfterGramChange(m);
+      }
+    });
+    if (_removed > 0) {
+      notes = [
+        ...notes,
+        `🥦 Вегетарианский день: убрано мясо/рыба из ${_removed} позиц. — граммы добраны разрешёнными источниками.`,
+      ];
+    }
+  }
+
+  // FIX calibration (§4.6-финал): перебор белка ПОСЛЕ всех доборов/тримов с поправкой индексации отката.
   {
     const _canonR = typeof _canonPct === 'number' ? _canonPct : PLANNER_CONVERGENCE_PCT;
     const _axesR = (t: any) => ({
@@ -5262,11 +5334,11 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     const _overR = (t: any) => ((targets?.p || 0) > 0 ? Math.max(0, (t.p - targets.p) / targets.p) : 0);
     const _cutDesc: string[] = [];
     let _guardR = 0;
-    while (_overR(sumDayTotals(outMeals)) > 0.05 && _guardR++ < 8) {
+    while (_overR(sumDayTotals(outMeals)) > _canonR / 100 && _guardR++ < 10) {
       const _t0 = sumDayTotals(outMeals);
       const _excessP = _t0.p - (targets.p || 0);
       const _a0 = _axesR(_t0);
-      let _best: { m: any; it: any; fd: any; cut: number; minA: number } | null = null;
+      let _best: { m: any; ii: number; it: any; fd: any; cut: number; minA: number } | null = null;
       for (const m of outMeals as any[]) {
         const _mt = String((m as any).type || '');
         if ((m as any)._insulinWindow || ['presleep', 'preworkout', 'intra', 'postworkout'].includes(_mt)) continue;
@@ -5274,17 +5346,17 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
           ...(((m as any).recipeAppliedData as any)?.ingredientIds || []),
           ...(((m as any).recipeAppliedData2 as any)?.ingredientIds || []),
         ]);
-        for (const it of (m.items || []) as any[]) {
+        const mItems = (m.items || []) as any[];
+        for (let ii = 0; ii < mItems.length; ii++) {
+          const it = mItems[ii];
           if (!['protein', 'fast_protein', 'slow_protein'].includes(String(it.role))) continue;
           if (it._fixedGrams || _core.has(it.id) || (Number(it.p) || 0) <= 1) continue;
           const fd = FOOD_DB.find((f) => f.id === it.id);
           if (!fd || !(Number(fd.protein) > 0)) continue;
-          const _isPowder = /whey|casein|isolate/i.test(String(it.id)) || Number(fd.protein) >= 60;
-          // Пол порции: цельный белок — 40 г продукта (не «дегустационные» 20–30 г),
-          // порошок — 5 г белка (10 г изолята).
+          const _isPowder = isProteinPowderId(String(it.id)) || Number(fd.protein) >= 60;
           const _minA = _isPowder
-            ? Math.max(5, Math.ceil(((5 / Math.max(1e-6, Number(fd.protein) || 1)) * 100) / 5) * 5)
-            : 40;
+            ? Math.max(20, Math.ceil(((5 / Math.max(1e-6, Number(fd.protein) || 1)) * 100) / 5) * 5)
+            : 50;
           const _avail = (Number(it.amount) || 0) - _minA;
           if (_avail < 5) continue;
           const _cut = Math.min(
@@ -5292,23 +5364,25 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
             Math.max(5, Math.floor(_excessP / (Math.max(1, Number(fd.protein)) / 100) / 5) * 5),
           );
           if (!_best || (Number(it.p) || 0) > (Number(_best.it.p) || 0)) {
-            _best = { m, it, fd, cut: _cut, minA: _minA };
+            _best = { m, ii, it, fd, cut: _cut, minA: _minA };
           }
         }
       }
       if (!_best) break;
       const _m = _best.m;
-      const _it = _best.it;
-      const _g0 = Number(_it.amount) || 0;
+      const _ii = _best.ii;
+      const _g0 = Number(_best.it.amount) || 0;
       const _snap = (_m.items as any[]).map((x: any) => ({ ...x }));
       const _applyCut = (g: number) => {
+        const _liveIt = (_m.items as any[])[_ii];
+        if (!_liveIt) return;
         const _r = g / Math.max(1, _g0);
-        _it.amount = g;
-        _it.p = Math.round((_it.p || 0) * _r * 10) / 10;
-        _it.f = Math.round((_it.f || 0) * _r * 10) / 10;
-        _it.c = Math.round((_it.c || 0) * _r * 10) / 10;
-        _it.kcal = Math.round(4 * _it.p + 9 * _it.f + 4 * _it.c);
-        _it.fiber = Math.round((_it.fiber || 0) * _r * 10) / 10;
+        _liveIt.amount = g;
+        _liveIt.p = Math.round((_liveIt.p || 0) * _r * 10) / 10;
+        _liveIt.f = Math.round((_liveIt.f || 0) * _r * 10) / 10;
+        _liveIt.c = Math.round((_liveIt.c || 0) * _r * 10) / 10;
+        _liveIt.kcal = Math.round(4 * _liveIt.p + 9 * _liveIt.f + 4 * _liveIt.c);
+        _liveIt.fiber = Math.round((_liveIt.fiber || 0) * _r * 10) / 10;
         _m.totals = totalsAfterGramChange(_m);
       };
       let _accepted: number | null = null;
@@ -5323,7 +5397,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
           break;
         }
         (_m.items as any[]).length = 0;
-        _snap.forEach((x: any) => (_m.items as any[]).push(x));
+        _snap.forEach((x: any) => (_m.items as any[]).push({ ...x }));
         _m.totals = totalsAfterGramChange(_m);
       }
       if (_accepted === null) break;
@@ -5338,28 +5412,350 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     }
   }
 
-  // Тримы/доборы меняют тоталы — пересчитываем честную девиацию (иначе врём на ~1 п.п.).
-  const _finTot = sumDayTotals(outMeals);
-  /** §8.91: канон дня — двусторонний по ккал/Ж/У + НЕДОБОР белка (белок — пол). */
-  const _floorDev = (t: any): number => {
-    const dk = (Math.abs((t.kcal || 0) - (targets.kcal || 0)) / Math.max(1, targets.kcal || 1)) * 100;
-    const df = (Math.abs((t.f || 0) - (targets.f || 0)) / Math.max(1, targets.f || 1)) * 100;
-    const dc = (Math.abs((t.c || 0) - (targets.c || 0)) / Math.max(1, targets.c || 1)) * 100;
-    const dpUnder = (Math.max(0, (targets.p || 0) - (t.p || 0)) / Math.max(1, targets.p || 1)) * 100;
-    return Math.max(dk, dpUnder, df, dc);
+  // Финальный проход рецептурного качества + двусторонняя 4-осевая сходимость (<= _canonPct)
+  const _bilatDevR = (t: any): number => {
+    const dk = (targets?.kcal || 0) > 0 ? (Math.abs((t.kcal || 0) - targets.kcal) / targets.kcal) * 100 : 0;
+    const dp = (targets?.p || 0) > 0 ? (Math.abs((t.p || 0) - targets.p) / targets.p) * 100 : 0;
+    const df = (targets?.f || 0) > 0 ? (Math.abs((t.f || 0) - targets.f) / targets.f) * 100 : 0;
+    const dc = (targets?.c || 0) > 0 ? (Math.abs((t.c || 0) - targets.c) / targets.c) * 100 : 0;
+    return Math.max(dk, dp, df, dc);
   };
-  const _finDev = _floorDev(_finTot);
+  {
+    const _canonR = typeof _canonPct === 'number' ? _canonPct : PLANNER_CONVERGENCE_PCT;
+    const _fibCapR = Math.min(
+      FIBER_HARD_CAP_G,
+      typeof args.fiberCapG === 'number' && args.fiberCapG > 0 ? args.fiberCapG : FIBER_HARD_CAP_G,
+    );
+    const _fibNowR = () =>
+      (outMeals as any[]).reduce(
+        (s, m) => s + (m.items || []).reduce((a: number, it: any) => a + (Number(it.fiber) || 0), 0),
+        0,
+      );
+    const _solidOfMealR = (m: any) =>
+      (m.items || []).reduce((s: number, it: any) => (it.role === 'liquid' ? s : s + (Number(it.amount) || 0)), 0);
+
+    // 1. Устранение вырожденных порций (<40г не-порошковый белок в мейнах / <50г не-ядровое мясо/рыба / 1-4г масло / <15г гарнир)
+    const _cleanDegenerateR = () => {
+      for (const m of outMeals as any[]) {
+        const isMainM = ['breakfast', 'lunch', 'dinner'].includes(String((m as any).type || ''));
+        const items = (m.items || []) as any[];
+        for (let ii = items.length - 1; ii >= 0; ii--) {
+          const it = items[ii];
+          if (it._fixedGrams) continue;
+          const a = Number(it.amount) || 0;
+          if (a <= 0) {
+            items.splice(ii, 1);
+            continue;
+          }
+          const fd = FOOD_DB.find((f) => f.id === it.id);
+          const isOil = fd && (Number(fd.fat) || 0) >= 80 && it.role === 'fat';
+          const isPowder = isProteinPowderId(String(it.id)) || (fd && Number(fd.protein) >= 60);
+          const isWholeProt =
+            (it.role === 'protein' || it.role === 'fast_protein' || it.role === 'slow_protein') && !isPowder;
+          const isFlesh = isFleshProteinId(String(it.id));
+
+          if (isOil && a < 5) {
+            const devKeep = (() => {
+              const sc = scaleItem(it, 5);
+              items[ii] = sc;
+              const d = _bilatDevR(sumDayTotals(outMeals));
+              items[ii] = it;
+              return d;
+            })();
+            const devRm = (() => {
+              items.splice(ii, 1);
+              const d = _bilatDevR(sumDayTotals(outMeals));
+              items.splice(ii, 0, it);
+              return d;
+            })();
+            if (devRm < devKeep) items.splice(ii, 1);
+            else items[ii] = scaleItem(it, 5);
+          } else if (isWholeProt && ((isMainM && a < 40) || (isFlesh && a < 50))) {
+            const floorG = isFlesh ? 50 : 40;
+            const devBump = (() => {
+              items[ii] = scaleItem(it, floorG);
+              const d = _bilatDevR(sumDayTotals(outMeals));
+              items[ii] = it;
+              return d;
+            })();
+            const mProt = items.reduce((s, x) => s + (x === it ? 0 : Number(x.p) || 0), 0);
+            const devRm =
+              isMainM && mProt < 15
+                ? Infinity
+                : (() => {
+                    items.splice(ii, 1);
+                    const d = _bilatDevR(sumDayTotals(outMeals));
+                    items.splice(ii, 0, it);
+                    return d;
+                  })();
+            if (devRm < devBump) items.splice(ii, 1);
+            else items[ii] = scaleItem(it, floorG);
+          } else if (isMainM && it.role === 'carb_slow' && a < 15) {
+            const devBump = (() => {
+              items[ii] = scaleItem(it, 20);
+              const d = _bilatDevR(sumDayTotals(outMeals));
+              items[ii] = it;
+              return d;
+            })();
+            const devRm = (() => {
+              items.splice(ii, 1);
+              const d = _bilatDevR(sumDayTotals(outMeals));
+              items.splice(ii, 0, it);
+              return d;
+            })();
+            if (devRm < devBump) items.splice(ii, 1);
+            else items[ii] = scaleItem(it, 20);
+          }
+        }
+        m.totals = totalsAfterGramChange(m);
+      }
+    };
+    _cleanDegenerateR();
+
+    // 2. Жёсткий кап клетчатки min(85, args.fiberCapG) с сохранением углеводов
+    const _fibTolR = _fibCapR <= 30 ? 0.02 : 0.3;
+    const _enforceFibCapR = (): boolean => {
+      let trimmedAny = false;
+      let _fibGuardR = 0;
+      while (_fibNowR() > _fibCapR + _fibTolR && _fibGuardR++ < 14) {
+        let bestF: { m: any; ii: number; it: any; dens: number; minG: number } | null = null;
+        for (const m of outMeals as any[]) {
+          const items = (m.items || []) as any[];
+          for (let ii = 0; ii < items.length; ii++) {
+            const it = items[ii];
+            if (it._fixedGrams) continue;
+            const fib = Number(it.fiber) || 0;
+            const amt = Number(it.amount) || 0;
+            if (fib <= 0.15 || amt <= 5) continue;
+            const minG =
+              _fibCapR <= 30 && ['veg', 'fruit', 'fat'].includes(String(it.role))
+                ? 0
+                : it.role === 'carb_slow'
+                  ? 20
+                  : 15;
+            if (amt - minG < 5) continue;
+            const dens = fib / amt;
+            if (!bestF || dens > bestF.dens) bestF = { m, ii, it, dens, minG };
+          }
+        }
+        if (!bestF) break;
+        const g0 = Number(bestF.it.amount) || 0;
+        const needCut = Math.min(g0 - bestF.minG, Math.max(5, Math.ceil((_fibNowR() - _fibCapR) / bestF.dens / 5) * 5));
+        if (needCut < 5) break;
+        const na = g0 - needCut;
+        if (na <= 0) bestF.m.items.splice(bestF.ii, 1);
+        else bestF.m.items[bestF.ii] = scaleItem(bestF.it, na);
+        bestF.m.totals = totalsAfterGramChange(bestF.m);
+        trimmedAny = true;
+      }
+      return trimmedAny;
+    };
+    _enforceFibCapR();
+
+    // 3. Двусторонний цикл сходимости (сайды -> единый скейл рецепта -> чистые сайд-добавки -> полировка)
+    const _l1ErrR = (t: any) =>
+      ((targets.kcal ? Math.abs(t.kcal - targets.kcal) / targets.kcal : 0) +
+        (targets.p ? Math.abs(t.p - targets.p) / targets.p : 0) +
+        (targets.f ? Math.abs(t.f - targets.f) / targets.f : 0) +
+        (targets.c ? Math.abs(t.c - targets.c) / targets.c : 0)) *
+      100;
+    const _cumScale = new Map<any, number>();
+    const _eligibleRecipeScale = (m: any) =>
+      !(m as any)._insulinWindow &&
+      !['presleep', 'preworkout', 'intra'].includes(String((m as any).type || '')) &&
+      (!!m.recipeApplied || !!(m as any).recipeApplied2) &&
+      (m.items || []).length > 0;
+
+    if (_bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9) {
+      polishDayBilateral(outMeals as any[], targets, {
+        tolPct: _canonR - 0.05,
+        weightKg: args.athleteWeightKg,
+        fiberCapG: _fibCapR,
+        allowCoreScale: false,
+      });
+    }
+
+    for (let _roundR = 0; _roundR < 16 && _bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9; _roundR++) {
+      let progressed = false;
+      const curTot = sumDayTotals(outMeals);
+      let bestDev = _bilatDevR(curTot);
+      let bestL1 = _l1ErrR(curTot);
+
+      // 3a) Единый пропорциональный скейл всего рецепта (сохраняет кулинарную пропорцию)
+      let bestScaleMove: { m: any; nextItems: any[]; factor: number } | null = null;
+      for (const m of outMeals as any[]) {
+        if (!_eligibleRecipeScale(m)) continue;
+        const cScale = _cumScale.get(m) ?? 1;
+        const origItems = (m.items || []) as any[];
+        const origTotals = m.totals;
+        for (const mult of [0.95, 0.9, 0.85, 1.05, 1.1, 1.15]) {
+          const nextCum = cScale * mult;
+          if (nextCum < 0.65 || nextCum > 1.45) continue;
+          let valid = true;
+          const candItems = origItems.map((it: any) => {
+            if (it._fixedGrams) return it;
+            const fd = FOOD_DB.find((f) => f.id === it.id);
+            const isOil = fd && (Number(fd.fat) || 0) >= 80 && it.role === 'fat';
+            const isPowder = isProteinPowderId(String(it.id)) || (fd && Number(fd.protein) >= 60);
+            const isProt = ['protein', 'fast_protein', 'slow_protein'].includes(String(it.role)) && !isPowder;
+            const rawG = Math.round((Number(it.amount) || 0) * mult);
+            const stepG = isOil ? rawG : Math.round(rawG / 5) * 5;
+            const g = Math.max(isOil ? 5 : isProt ? 50 : 15, stepG);
+            if (isOil && g < 5) valid = false;
+            if (isProt && ['breakfast', 'lunch', 'dinner'].includes(String(m.type)) && g < 40) valid = false;
+            return scaleItem(it, g);
+          });
+          if (!valid) continue;
+          m.items = candItems;
+          m.totals = totalsAfterGramChange(m);
+          if (_solidOfMealR(m) > 900 || _fibNowR() > _fibCapR + _fibTolR) {
+            m.items = origItems;
+            m.totals = origTotals;
+            continue;
+          }
+          const t1 = sumDayTotals(outMeals);
+          const d1 = _bilatDevR(t1);
+          const l1 = _l1ErrR(t1);
+          if (d1 < bestDev - 0.02 || (Math.abs(d1 - bestDev) <= 0.02 && l1 < bestL1 - 0.05)) {
+            bestDev = d1;
+            bestL1 = l1;
+            bestScaleMove = { m, nextItems: candItems, factor: mult };
+          }
+          m.items = origItems;
+          m.totals = origTotals;
+        }
+      }
+      if (bestScaleMove) {
+        bestScaleMove.m.items = bestScaleMove.nextItems;
+        bestScaleMove.m.totals = totalsAfterGramChange(bestScaleMove.m);
+        _cumScale.set(bestScaleMove.m, (_cumScale.get(bestScaleMove.m) ?? 1) * bestScaleMove.factor);
+        progressed = true;
+      }
+
+      // 3b) Если не хватает одного из макросов и нечем добрать на тарелках — добавить чистый разрешённый сайд
+      if (!progressed && _bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9) {
+        const tNow = sumDayTotals(outMeals);
+        const relGap = {
+          c: (targets.c || 0) > 0 ? ((targets.c - tNow.c) / targets.c) * 100 : 0,
+          p: (targets.p || 0) > 0 ? ((targets.p - tNow.p) / targets.p) * 100 : 0,
+          f: (targets.f || 0) > 0 ? ((targets.f - tNow.f) / targets.f) * 100 : 0,
+        };
+        let addIds: string[] = [];
+        let addRole: 'carb_slow' | 'protein' | 'fat' = 'carb_slow';
+        let needGApprox = 30;
+        let minPart = 25;
+        if (relGap.c >= relGap.p && relGap.c >= relGap.f && relGap.c > 2) {
+          addIds = _fibCapR <= 30 ? ['cream_of_rice', 'rice_white', 'honey', 'dextrose', 'corn_flakes'] : ['cream_of_rice', 'rice_white', 'corn_flakes', 'buckwheat'];
+          addRole = 'carb_slow';
+          needGApprox = Math.max(25, Math.min(140, Math.round(((targets.c - tNow.c) / 0.5) / 5) * 5));
+          minPart = 25;
+        } else if (relGap.p >= relGap.f && relGap.p > 2) {
+          addIds = ['chicken_breast', 'turkey_breast', 'cod', 'egg_white', 'cottage_cheese_5', 'tofu', 'tempeh', 'seitan', 'whey_isolate'];
+          addRole = 'protein';
+          needGApprox = Math.max(50, Math.min(120, Math.round(((targets.p - tNow.p) / 0.22) / 5) * 5));
+          minPart = 50;
+        } else if (relGap.f > 2) {
+          addIds = ['oil_olive', 'oil_sunflower_unrefined', 'avocado', 'walnuts'];
+          addRole = 'fat';
+          needGApprox = Math.max(5, Math.min(20, Math.round(targets.f - tNow.f)));
+          minPart = 5;
+        }
+        const candFd = addIds
+          .map((id) => FOOD_DB.find((f) => f.id === id))
+          .find((f): f is FoodItem => !!f && _foodAllowedForArgs(f));
+        const flexHosts = (outMeals as any[])
+          .filter(
+            (m) =>
+              !(m as any)._insulinWindow &&
+              !['presleep', 'intra'].includes(String((m as any).type || '')) &&
+              !(m.items || []).some((x: any) => x.id === candFd?.id),
+          )
+          .sort((a, b) => _solidOfMealR(a) - _solidOfMealR(b));
+        if (candFd && flexHosts.length > 0) {
+          const host = flexHosts[0];
+          const isPow = isProteinPowderId(candFd.id) || (candFd.protein || 0) >= 60;
+          const isOil = (candFd.fat || 0) >= 80 && addRole === 'fat';
+          const effMin = isPow ? 20 : isOil ? 5 : minPart;
+          const gAdd = Math.max(effMin, needGApprox);
+          if (_solidOfMealR(host) + gAdd <= 900 && _fibNowR() + ((candFd.fiber || 0) * gAdd) / 100 <= _fibCapR + _fibTolR) {
+            const snapI = [...(host.items || [])];
+            const snapT = host.totals;
+            const newIt = scaleItem(
+              {
+                name: candFd.name,
+                id: candFd.id,
+                amount: 100,
+                kcal: Math.round(candFd.kcal || 0),
+                p: candFd.protein || 0,
+                f: candFd.fat || 0,
+                c: candFd.carbs || 0,
+                fiber: candFd.fiber || 0,
+                role: addRole,
+              },
+              gAdd,
+            );
+            host.items = [...snapI, newIt];
+            host.totals = totalsAfterGramChange(host);
+            const t1 = sumDayTotals(outMeals);
+            if (_bilatDevR(t1) < _bilatDevR(curTot) - 0.05) progressed = true;
+            else {
+              host.items = snapI;
+              host.totals = snapT;
+            }
+          }
+        }
+      }
+
+      if (_bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9) {
+        const pol = polishDayBilateral(outMeals as any[], targets, {
+          tolPct: _canonR - 0.05,
+          weightKg: args.athleteWeightKg,
+          fiberCapG: _fibCapR,
+          allowCoreScale: false,
+        });
+        if (pol.applied) progressed = true;
+      }
+      if (!progressed) break;
+    }
+
+    // Последняя финальная полировка разрешает гибкую подстройку всех не-фиксированных позиций, если всё ещё > _canonR
+    if (_bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9) {
+      polishDayBilateral(outMeals as any[], targets, {
+        tolPct: _canonR - 0.05,
+        weightKg: args.athleteWeightKg,
+        fiberCapG: _fibCapR,
+        allowCoreScale: true,
+      });
+    }
+    _cleanDegenerateR();
+    _enforceFibCapR();
+    if (_bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9) {
+      polishDayBilateral(outMeals as any[], targets, {
+        tolPct: _canonR - 0.05,
+        weightKg: args.athleteWeightKg,
+        fiberCapG: _fibCapR,
+        allowCoreScale: true,
+      });
+    }
+    if (_fibNowR() > _fibCapR + _fibTolR) {
+      _enforceFibCapR();
+      if (_bilatDevR(sumDayTotals(outMeals)) > _canonR + 1e-9) {
+        polishDayBilateral(outMeals as any[], targets, {
+          tolPct: _canonR - 0.05,
+          weightKg: args.athleteWeightKg,
+          fiberCapG: _fibCapR,
+          allowCoreScale: false,
+        });
+      }
+    }
+  }
+
+  // Честная двусторонняя 4-осевая девиация по ФИНАЛЬНОЙ тарелке
+  const _finTot = sumDayTotals(outMeals);
+  const _finDev = _bilatDevR(_finTot);
   const _finDevR = Math.round(_finDev * 10) / 10;
-  // §8.143 п. 8(2): вердикт судится НЕокруглённым отклонением. Раньше сравнивался `_finDevR`
-  // (`Math.round(dev*10)/10`), и день с фактом 2.022 % печатал «2 %» и проходил `<= 2`: флаг
-  // «в допуске» стоял на дне ЗА каноном (сетка 80 дней — ровно один такой день, seed 30 при
-  // каноне 2; отсюда 65 «в каноне» по флагу против 64 по факту). Для показа в этом единственном
-  // пограничном случае берём два знака — иначе нота «не сведён: 2 %» противоречила бы сама себе.
   const _inCanon = _finDev <= _canonPct + 1e-9;
   const _finDevShown = _inCanon ? _finDevR : _finDevR <= _canonPct ? Math.round(_finDev * 100) / 100 : _finDevR;
-  // FIX (аудит DATA-11): нота корректора писалась до поздних проходов (extremeCarbTopUp/
-  // белковый инвариант/переносы) и могла говорить «✓ 16% → 4.5%» при финале ≤2%.
-  // Переписываем её по ФИНАЛЬНОЙ тарелке — с маркером канона только если день реально в нём.
   {
     const _ci = notes.findIndex((n) => typeof n === 'string' && n.includes('Корректор дневных целей'));
     if (_ci >= 0) {
@@ -5370,18 +5766,11 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         : `✓ Корректор дневных целей: ${_pre}% → ${_finDevShown}%`;
     }
   }
-  // §8.103: единственная нота о сведении дня — по ФИНАЛЬНЫМ тоталам (после раскладки, переносов
-  // тарелок и овощей). Ядро — авторский рецепт, поэтому когда база не сходится, ккал/Ж/У уже
-  // «упёрлись»; честнее сказать «не сведён».
   {
     const _fmt = `${Math.round(_finTot.kcal)}/${Math.round(_finTot.p)}/${Math.round(_finTot.f)}/${Math.round(_finTot.c)}`;
-    // §8.135: вердикт «сведён/не сведён» — по канону ПУТИ. Иначе ручной день на 2.3 % писал
-    // «✓ День сведён к цели» рядом с «⚠ … 2.3% (>2%)» — два противоположных вердикта в одной ленте.
     if (_inCanon) {
       notes = [...notes, `✓ День сведён к цели: ${_finDevShown}% (${_fmt})`];
     } else if (_closeDev <= _canonPct) {
-      // Закрыватель дошёл до канона, но следующий шаг (справедливость/перенос тарелки/овощи)
-      // сдвинул день обратно за канон — это ДЕФЕКТ раскладки, и он обязан быть видимым.
       notes = [
         ...notes,
         `⚠ День не сведён к цели: ${_finDevShown}% (${_fmt}) — закрыватель дошёл до ${_closeDev}%, но последующая раскладка увела день обратно`,
@@ -5390,62 +5779,27 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       notes = [...notes, `⚠ День не сведён к цели: ${_finDevShown}% (${_fmt}) — остаток сидит в ядрах рецептов`];
     }
   }
-  // §3E-честность (остаток E): ядра рецептов НЕ режутся (авторские пропорции), поэтому
-  // день может перебирать Б (яичница/чечевица/макароны с индейкой). §8.91: белок — ПОЛ,
-  // поэтому перебор Б не дефект дня, но он ВИДЕН: называем эффективную цель Б (= факт ядер)
-  // и отклонение к ней (по ккал/Ж/У), плюс явно — насколько факт выше вашей цели.
   let _effTargets: { effP: number; effDevR: number } | null = null;
   {
     const _goalP = targets?.p || 0;
     const _devP = _goalP > 0 ? (_finTot.p - _goalP) / _goalP : 0;
-    if (_devP > 0.05 && _finTot.p > 0) {
+    if (_devP > Math.max(0.05, _canonPct / 100) && _finTot.p > 0) {
       const _effP = Math.round(_finTot.p);
-      const _effDev = _floorDev({ ..._finTot, p: _effP });
-      _effTargets = { effP: _effP, effDevR: Math.round(_effDev * 10) / 10 };
+      const dk = (Math.abs((_finTot.kcal || 0) - (targets.kcal || 0)) / Math.max(1, targets.kcal || 1)) * 100;
+      const df = (Math.abs((_finTot.f || 0) - (targets.f || 0)) / Math.max(1, targets.f || 1)) * 100;
+      const dc = (Math.abs((_finTot.c || 0) - (targets.c || 0)) / Math.max(1, targets.c || 1)) * 100;
+      _effTargets = { effP: _effP, effDevR: Math.round(Math.max(dk, df, dc) * 10) / 10 };
       notes = [
         ...notes,
-        `📐 Режим «по рецептам»: белок — пол: ${Math.round(_finTot.p)} г при цели ${_goalP} г (+${Math.round(_devP * 100)}%) — ядра рецептов не режутся; канон по ккал/Ж/У: ${_effTargets.effDevR}%`,
+        `📐 Режим «по рецептам»: белок ${Math.round(_finTot.p)} г при цели ${_goalP} г (+${Math.round(_devP * 100)}%); отклонение ккал/Ж/У: ${_effTargets.effDevR}%`,
       ];
     }
   }
-  // P2 (честность флага): квота/peri-тримы могли увести за канон ПОСЛЕ tolerance-проверки
-  // ребаланса — предупреждение обязательно (иначе property-тест «нет предупреждения» падает).
-  // §8.135: порог — канон пути (`_canonPct`), иначе ручной день на 2.5 % получал красный
-  // флаг БЕЗ объяснения в нотах.
   if (!_inCanon) {
     notes = [
       ...notes,
       `⚠ Режим «по рецептам»: дневное отклонение от целей ${_finDevShown}% (>${_canonPct}%) — попробуйте выбрать другие варианты рецептов.`,
     ];
-  }
-  // FIX button-audit: страховка вегетарианского рецептурного дня. Гейты выбора рецептов и
-  // доборы фильтруют мясо, но отдельные пути (неканонические id в составе, добивки) могли
-  // протащить мясо/рыбу. Финальный проход убирает их и честно сообщает; граммы добирает
-  // корректор дня (канон проверяется тестом ≤3 %).
-  if (args.isVegetarian) {
-    const FLESH =
-      /beef|chicken|turkey|pork|lamb|salmon|tuna|cod|fish|snapper|shrimp|sardine|mackerel|herring|veal|duck|bacon|ham|sausage|liver/i;
-    let _removed = 0;
-    outMeals.forEach((m) => {
-      const items = (m.items || []) as any[];
-      const keep = items.filter((it) => {
-        const f = FOOD_DB.find((x) => x.id === it.id);
-        if (!f || f.category !== 'protein') return true;
-        const isFlesh = FLESH.test(it.id || '');
-        if (isFlesh) _removed++;
-        return !isFlesh;
-      });
-      if (keep.length !== items.length) {
-        m.items = keep as any;
-        m.totals = totalsAfterGramChange(m);
-      }
-    });
-    if (_removed > 0) {
-      notes = [
-        ...notes,
-        `🥦 Вегетарианский день: убрано мясо/рыба из ${_removed} позиц. — граммы добраны разрешёнными источниками.`,
-      ];
-    }
   }
   // Режим «Мясо и рыба»: доля flesh-белка в главных приёмах — по ФИНАЛЬНОЙ тарелке,
   // а не по промежуточному движку (посадка рецептов меняет состав). Роли включают

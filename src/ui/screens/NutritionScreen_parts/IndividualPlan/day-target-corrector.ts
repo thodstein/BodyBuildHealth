@@ -274,6 +274,12 @@ export const TOPUP_PROTEIN_IDS = [
   'casein',
   'egg_whole',
   'tuna_steak',
+  'tofu',
+  'tempeh',
+  'edamame',
+  'seitan',
+  'lentils',
+  'chickpeas',
 ];
 export const TOPUP_CARB_IDS = [
   'rice_white',
@@ -567,6 +573,8 @@ export function correctDayToTargets(
      *  «в допуске» обязаны судиться им: иначе корректор останавливается на 3 %, а день
      *  объявляется «не сведённым» по 2 % — пользователь видит упрёк без попытки лечить. */
     tolPct?: number;
+    /** Пропустить финальный двусторонний доводчик (движок запускает его позже — после §8.128). */
+    skipPolish?: boolean;
   },
 ): { meals: CorrectorMeal[]; withinTolerance: boolean; deviationPct: number } {
   const maxIter = opts?.maxIter ?? 80;
@@ -1271,7 +1279,7 @@ export function correctDayToTargets(
       });
       let improved = false;
       for (const cand of cands) {
-        // P1a: MPS-коридор — белок в полном приёме не растим (тест F2).
+        // P1a: MPS-коридор — не трогаем наполненные приёмы в основном цикле; финальный двусторонний доводчик дожмёт при devOut > _tolPct.
         if (eff === 'p' && _corrFull(meals[cand.mi])) continue;
         const isCore = isCoreRecipeItem(meals[cand.mi], cand.it.id);
         if (isCore && opts?.allowCoreScale === false) continue;
@@ -1462,7 +1470,6 @@ export function correctDayToTargets(
           addG = Math.min(addG, maxByFiber);
           if (addG < 10) continue;
         }
-        const newAmount = cand.it.amount + addG;
         // P0 (D-24): приём не раздуваем сверх ~850 г твёрдого — иначе «обед 1300 г»,
         // который потом режет plate-проход с потерей −100У. Дефицит уходит в другие
         // приёмы/новые пункты (капы порций всё равно за этим).
@@ -1471,6 +1478,7 @@ export function correctDayToTargets(
           .reduce((s: number, x: any) => s + (x.amount || 0), 0);
         if (_solidM + addG > 850) addG = Math.max(0, 850 - _solidM);
         if (addG < 10) continue;
+        const newAmount = cand.it.amount + addG;
         // P1b: вёдра не растим — большой дефицит закрывает коктейль (ветка newItem
         // ниже): «яйца 580 г», «курица 400 г». Диверт только вёдер при cocktail-дефиците
         // (Б≥30/У≥60, порция уже >250/300 г); рост мелочи идёт как раньше.
@@ -2642,13 +2650,210 @@ export function correctDayToTargets(
     }
   }
 
-  const finalTotals = sumTotals(meals);
-  const devOut = maxDevPct(finalTotals as DayTargets, safeTargets);
+  if (!opts?.skipPolish) {
+    polishDayBilateral(meals, safeTargets, {
+      tolPct: _tolPct,
+      weightKg,
+      budget: opts?.budget,
+      fiberCapG: _corrFiberCap,
+      nutCapG: _corrNutCap,
+      allowCoreScale: opts?.allowCoreScale,
+    });
+  }
+
   // финальный пересчёт kcal по формуле для каждого item/meal
   for (const m of meals)
     for (const it of m.items) it.kcal = Math.round(4 * (it.p || 0) + 9 * (it.f || 0) + 4 * (it.c || 0));
   recalcMealTotals(meals);
+  const finalTotals = sumTotals(meals);
+  const devOut = maxDevPct(finalTotals as DayTargets, safeTargets);
   return { meals, withinTolerance: devOut <= _tolPct, deviationPct: Math.round(devOut * 10) / 10 };
+}
+
+/**
+ * Детерминированный двусторонний доводчик координатного спуска (kcal/P/F/C <= tolPct).
+ * Сохраняет все порционные полы, §8.128 (не создаёт крахмальные тарелки без белка) и лимит <=900 г на тарелку.
+ */
+export function polishDayBilateral(
+  meals: CorrectorMeal[],
+  targets: DayTargets,
+  opts?: {
+    tolPct?: number;
+    weightKg?: number;
+    budget?: string;
+    fiberCapG?: number;
+    nutCapG?: number;
+    allowCoreScale?: boolean;
+  },
+): { applied: boolean; deviationPct: number } {
+  const _tolPct = opts?.tolPct ?? PLANNER_CONVERGENCE_PCT;
+  const weightKg = opts?.weightKg ?? 80;
+  const weightScaleCorr = Math.max(1, Math.min(1.6, weightKg / 80));
+  const safeTargets: DayTargets = {
+    kcal: Number.isFinite(targets.kcal) && targets.kcal > 0 ? targets.kcal : 0,
+    p: Number.isFinite(targets.p) && targets.p > 0 ? targets.p : 0,
+    f: Number.isFinite(targets.f) && targets.f > 0 ? targets.f : 0,
+    c: Number.isFinite(targets.c) && targets.c > 0 ? targets.c : 0,
+  };
+  let finalTotals = sumTotals(meals);
+  let devOut = maxDevPct(finalTotals as DayTargets, safeTargets);
+  if (devOut <= _tolPct + 1e-9) {
+    return { applied: false, deviationPct: Math.round(devOut * 10) / 10 };
+  }
+
+  type PolishKnob = { mi: number; it: CorrectorItem; minA: number; maxA: number; step: number };
+  const pKnobs: PolishKnob[] = [];
+  meals.forEach((m, mi) => {
+    const mType = String(m.type || '');
+    const isMain = ['breakfast', 'lunch', 'dinner'].includes(mType);
+    (m.items || []).forEach((it) => {
+      if ((it as any)._fixedGrams) return;
+      const curA = Math.round(Number(it.amount) || 0);
+      if (curA <= 0) return;
+      const isCore = isCoreRecipeItem(m, it.id);
+      if (isCore && opts?.allowCoreScale === false) return;
+      const fd = FOOD_DB.find((f) => f.id === it.id);
+      const fam = stapleFamilyOf(it.id) || '';
+      let minA = 15;
+      let maxA = 600;
+      let step = 5;
+      if (isProteinPowderId(it.id) || fd?.category === 'supplement') {
+        minA = 20;
+        maxA = (fd?.fiber || 0) >= 30 ? 10 : POWDER_PORTION_CAP_G;
+      } else if (it.role === 'protein' || it.role === 'fast_protein' || it.role === 'slow_protein') {
+        const fl = Math.round((isMain ? 60 : 50) * weightScaleCorr);
+        minA = curA < fl ? curA : fl;
+        maxA = opts?.budget === 'max' ? 350 : 300;
+      } else if (it.role === 'fat') {
+        if (fam === 'nuts' || fam === 'seeds') {
+          minA = 10;
+          maxA = 25;
+        } else if (fd && (fd.fat || 0) >= 80) {
+          minA = 5;
+          maxA = 50;
+          step = 1;
+        } else {
+          minA = 20;
+          maxA = 150;
+        }
+      } else if (it.role === 'carb_slow' || it.role === 'carb_fast') {
+        minA = isMain ? 30 : 25;
+        maxA = /glass|funchose|rice_noodles/.test(it.id) ? 100 : isConcentrateFoodId(it.id) ? 50 : 600;
+      } else if (it.role === 'veg' || it.role === 'fruit') {
+        minA = 40;
+        maxA = it.role === 'fruit' ? citrusFruitCapG(it.id) : 200;
+      }
+      if (curA < minA) minA = curA;
+      if (maxA > minA) pKnobs.push({ mi, it, minA, maxA, step });
+    });
+  });
+
+  const initialFibP = currentFiber(meals);
+  const fibCeilP =
+    typeof opts?.fiberCapG === 'number'
+      ? Math.max(initialFibP, Math.min(FIBER_HARD_CAP_G, opts.fiberCapG))
+      : Math.max(initialFibP, FIBER_HARD_CAP_G);
+  const initialNutP = currentNutGrams(meals);
+  const _defaultNutCap = Math.round(60 * Math.min(2, weightScaleCorr * dayTargetScale(safeTargets.kcal))) + 10;
+  const nutCeilP = Math.max(initialNutP, opts?.nutCapG ?? _defaultNutCap);
+  const solidOfMeal = (m: CorrectorMeal) =>
+    (m.items || []).reduce((s, it) => ((it as any).role === 'liquid' ? s : s + (Number(it.amount) || 0)), 0);
+  const baseSolidPerMeal = meals.map((m) => solidOfMeal(m));
+  const baseProtPerMeal = meals.map((m) =>
+    (m.items || []).reduce((s, it) => s + (Number(it.p) || 0), 0),
+  );
+  const hasNotFoodMeal = (m: CorrectorMeal) => {
+    const mp = (m.items || []).reduce((s, it) => s + (Number(it.p) || 0), 0);
+    const maxSt = (m.items || []).reduce(
+      (mx, it) =>
+        (it.role === 'carb_slow' || it.role === 'carb_fast') && !(it as any)._fixedGrams
+          ? Math.max(mx, Number(it.amount) || 0)
+          : mx,
+      0,
+    );
+    return maxSt >= 100 && mp < 19.5;
+  };
+  const baseNotFoodPerMeal = meals.map((m) => hasNotFoodMeal(m));
+  const l1Err = (t: DayTargets) => {
+    const k = safeTargets.kcal ? Math.abs(t.kcal - safeTargets.kcal) / safeTargets.kcal : 0;
+    const p = safeTargets.p ? Math.abs(t.p - safeTargets.p) / safeTargets.p : 0;
+    const f = safeTargets.f ? Math.abs(t.f - safeTargets.f) / safeTargets.f : 0;
+    const c = safeTargets.c ? Math.abs(t.c - safeTargets.c) / safeTargets.c : 0;
+    return (k + p + f + c) * 100;
+  };
+  const isValidPolish = (candMeals: CorrectorMeal[]): { m: number; l1: number } | null => {
+    const _fibTolP = typeof opts?.fiberCapG === 'number' && opts.fiberCapG <= 30 ? 0.02 : 0.2;
+    if (currentFiber(candMeals) > fibCeilP + _fibTolP) return null;
+    if (currentNutGrams(candMeals) > nutCeilP + 0.2) return null;
+    for (let mi = 0; mi < candMeals.length; mi++) {
+      const m = candMeals[mi];
+      const sol = solidOfMeal(m);
+      if (sol > Math.max(850, baseSolidPerMeal[mi]) + 0.5) return null;
+      if (baseSolidPerMeal[mi] <= 900 && sol > 900 + 0.5) return null;
+      const mp = (m.items || []).reduce((s, it) => s + (Number(it.p) || 0), 0);
+      const bp = baseProtPerMeal[mi];
+      const minMp = bp >= 25 ? 25 : bp >= 20 ? 20 : 0;
+      if (mp < minMp - 0.1) return null;
+      if (!baseNotFoodPerMeal[mi] && hasNotFoodMeal(m)) return null;
+    }
+    const t = sumTotals(candMeals) as DayTargets;
+    return { m: maxDevPct(t, safeTargets), l1: l1Err(t) };
+  };
+
+  let applied = false;
+  for (let pr = 0; pr < 24 && devOut > _tolPct + 1e-9; pr++) {
+    let bestMove: Array<{ k: PolishKnob; amt: number }> | null = null;
+    let bestM = devOut;
+    let bestL1 = l1Err(finalTotals as DayTargets);
+
+    const tryCand = (moves: Array<{ k: PolishKnob; amt: number }>) => {
+      const snaps = moves.map((mv) => ({
+        k: mv.k,
+        prev: mv.k.it.amount,
+        next: Math.min(mv.k.maxA, Math.max(mv.k.minA, Math.round(mv.amt / mv.k.step) * mv.k.step)),
+      }));
+      if (snaps.every((s) => s.next === s.prev)) return;
+      for (const s of snaps) scaleItem(s.k.it, s.next);
+      recalcMealTotals(meals);
+      const ev = isValidPolish(meals);
+      const better = ev !== null && (ev.m < bestM - 0.01 || (Math.abs(ev.m - bestM) <= 0.01 && ev.l1 < bestL1 - 0.02));
+      for (const s of snaps) scaleItem(s.k.it, s.prev);
+      recalcMealTotals(meals);
+      if (better && ev) {
+        bestM = ev.m;
+        bestL1 = ev.l1;
+        bestMove = snaps.map((s) => ({ k: s.k, amt: s.next }));
+      }
+    };
+
+    for (const pk of pKnobs) {
+      const a0 = pk.it.amount;
+      for (const mult of [-4, -2, -1, 1, 2, 4]) tryCand([{ k: pk, amt: a0 + mult * pk.step }]);
+    }
+    const topK = pKnobs.slice(0, 12);
+    for (let i = 0; i < topK.length; i++) {
+      for (let j = i + 1; j < topK.length; j++) {
+        const ka = topK[i],
+          kb = topK[j];
+        for (const da of [-2, -1, 1, 2]) {
+          for (const db of [-2, -1, 1, 2]) {
+            tryCand([
+              { k: ka, amt: ka.it.amount + da * ka.step },
+              { k: kb, amt: kb.it.amount + db * kb.step },
+            ]);
+          }
+        }
+      }
+    }
+    const pickedMove = bestMove as Array<{ k: PolishKnob; amt: number }> | null;
+    if (!pickedMove) break;
+    for (const mv of pickedMove) scaleItem(mv.k.it, mv.amt);
+    recalcMealTotals(meals);
+    applied = true;
+    finalTotals = sumTotals(meals);
+    devOut = maxDevPct(finalTotals as DayTargets, safeTargets);
+  }
+  return { applied, deviationPct: Math.round(devOut * 10) / 10 };
 }
 
 export function deviationPct(totals: DayTargets, targets: DayTargets): number {
