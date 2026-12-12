@@ -55,9 +55,10 @@ export function getHealthBridgeAvailability(): HealthBridgeAvailability {
     rawPlatform === 'android' ? 'android' : rawPlatform === 'ios' ? 'ios' : 'web';
 
   const plugins = cap?.Plugins as Record<string, any> | undefined;
-  if (native && plugins) {
+  const hasIsPluginAvailable = typeof cap?.isPluginAvailable === 'function';
+  if (native && (plugins || hasIsPluginAvailable)) {
     for (const name of KNOWN_PLUGINS) {
-      if (plugins[name]) {
+      if (plugins?.[name] || (hasIsPluginAvailable && cap.isPluginAvailable(name))) {
         return { native: true, available: true, platform, pluginName: name };
       }
     }
@@ -244,7 +245,15 @@ export async function syncNativeHealthTelemetry(): Promise<{
 
   try {
     const cap = getCapacitorObject();
-    const plugin = cap?.Plugins?.[avail.pluginName];
+    let plugin = cap?.Plugins?.[avail.pluginName];
+    if (!plugin && avail.pluginName === 'Health') {
+      try {
+        const mod = await import('@capgo/capacitor-health');
+        plugin = mod?.Health;
+      } catch {
+        plugin = null;
+      }
+    }
     if (!plugin) {
       return { ok: false, source: 'none', message: `Плагин ${avail.pluginName} не найден в Capacitor.Plugins.` };
     }
@@ -323,7 +332,16 @@ export async function syncNativeHealthTelemetry(): Promise<{
         if (stepsSum > 0) collected.steps = Math.round(stepsSum);
       }
     } else if (typeof plugin.readSamples === 'function') {
-      // 3. Единый `@capgo/capacitor-health` (`readSamples`)
+      // 3. Единый `@capgo/capacitor-health` (`requestAuthorization` + `readSamples`)
+      if (typeof plugin.requestAuthorization === 'function') {
+        try {
+          await plugin.requestAuthorization({
+            read: ['heartRateVariability', 'restingHeartRate', 'sleep', 'steps'],
+          });
+        } catch {
+          /* non-fatal: attempt reading authorized scopes anyway */
+        }
+      }
       const safeCapgo = async (dataType: string): Promise<any[]> => {
         try {
           const out = await plugin.readSamples({ dataType, startDate: start.toISOString(), endDate: end.toISOString() });
@@ -332,12 +350,19 @@ export async function syncNativeHealthTelemetry(): Promise<{
           return [];
         }
       };
-      const [rhrList, stepList, sleepList] = await Promise.all([
-        safeCapgo('heartRate'),
-        safeCapgo('steps'),
+      const [hrvList, rhrList, sleepList, stepList] = await Promise.all([
+        safeCapgo('heartRateVariability'),
+        safeCapgo('restingHeartRate'),
         safeCapgo('sleep'),
+        safeCapgo('steps'),
       ]);
-      const rhrVal = Number(rhrList[rhrList.length - 1]?.value);
+      const hrvVal = Number(hrvList[hrvList.length - 1]?.value);
+      if (Number.isFinite(hrvVal) && hrvVal > 0) collected.morningHRV = Math.round(hrvVal);
+      let rhrVal = Number(rhrList[rhrList.length - 1]?.value);
+      if (!Number.isFinite(rhrVal) || rhrVal <= 0) {
+        const hrFallback = await safeCapgo('heartRate');
+        rhrVal = Number(hrFallback[hrFallback.length - 1]?.value);
+      }
       if (Number.isFinite(rhrVal) && rhrVal > 0) collected.restingHR = Math.round(rhrVal);
       if (stepList.length > 0) {
         collected.steps = Math.round(stepList.reduce((a, s) => a + (Number(s?.value ?? 0) || 0), 0));

@@ -31,13 +31,21 @@ import {
 } from '../bb-closed-loop.engine';
 import {
   computePersonalHrvBaseline,
+  getHealthBridgeAvailability,
   parseWearableImportText,
   saveWearableDaily,
   syncNativeHealthTelemetry,
 } from '../../../core/health-telemetry-bridge';
 import { EXCLUDED_KEYS, EXCLUDED_PREFIXES } from '../../../core/cloud-kv';
 import { buildBBPlan, applyLateMethodologyEnforcement, enforceMaxSessionMinutes } from '../bb-builder.engine';
-import { buildPrepCheckinsCsv, buildPrepIcs } from '../bb-contest-prep.engine';
+import {
+  buildContestPrepPrintHtml,
+  buildPrepCheckinsCsv,
+  buildPrepIcs,
+  postShowRecoveryDiet,
+  prepTrainingCompliance,
+  resolveStageWeightKg,
+} from '../bb-contest-prep.engine';
 import { wearableRecoveryFactor } from '../bb-wearable.engine';
 import {
   analyzePrepVisualCheckin,
@@ -420,5 +428,52 @@ describe('Waves H–I: native Health plugins, cloud sync eligibility & modular r
       phases: [],
     } as any);
     expect(ics).toContain('BEGIN:VCALENDAR');
+  });
+
+  it('Wave L & Wave N: Capacitor.isPluginAvailable(Health) + readSamples и пост-шоу реэкспорты', async () => {
+    const prevCap = (window as any).Capacitor;
+    let authCalled = false;
+    try {
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+        isPluginAvailable: (name: string) => name === 'Health',
+        Plugins: {
+          Health: {
+            requestAuthorization: async (opts: { read?: string[] }) => {
+              authCalled = Array.isArray(opts.read) && opts.read.includes('heartRateVariability');
+              return { readAuthorized: opts.read ?? [] };
+            },
+            readSamples: async ({ dataType }: { dataType: string }) => {
+              if (dataType === 'heartRateVariability') return { samples: [{ value: 68 }] };
+              if (dataType === 'restingHeartRate') return { samples: [{ value: 53 }] };
+              if (dataType === 'sleep') return { samples: [{ value: 450 }] };
+              if (dataType === 'steps') return { samples: [{ value: 9300 }] };
+              return { samples: [] };
+            },
+          },
+        },
+      };
+      const avail = getHealthBridgeAvailability();
+      expect(avail.available).toBe(true);
+      expect(avail.pluginName).toBe('Health');
+
+      const res = await syncNativeHealthTelemetry();
+      expect(authCalled).toBe(true);
+      expect(res.ok).toBe(true);
+      expect(res.source).toBe('health_connect');
+      expect(res.data?.morningHRV).toBe(68);
+      expect(res.data?.restingHR).toBe(53);
+      expect(res.data?.sleepHours).toBe(7.5);
+      expect(res.data?.steps).toBe(9300);
+    } finally {
+      if (prevCap === undefined) delete (window as any).Capacitor;
+      else (window as any).Capacitor = prevCap;
+    }
+
+    expect(typeof resolveStageWeightKg).toBe('function');
+    expect(typeof postShowRecoveryDiet).toBe('function');
+    expect(typeof prepTrainingCompliance).toBe('function');
+    expect(typeof buildContestPrepPrintHtml).toBe('function');
   });
 });

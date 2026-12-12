@@ -86,6 +86,10 @@ import { enforceSessionWorkingSetCap } from './bb-volume-pipeline.engine';
 import { PHASE_EQUIPMENT_PREF, WEAK_TO_MUSCLE, DEFAULT_WORKMAX } from './bb-builder-tables';
 import { applyMacrocycleToBBPlan } from './bb-builder-macrocycle';
 import { applyLateMethodologyEnforcement, enforceMaxSessionMinutes } from './bb-builder-post';
+import {
+  WEAKPOINT_DAY_TAGS,
+  compensateCrossDayWeakPoints as compensateCrossDayWeakPointsImpl,
+} from './bb-builder-crossday';
 export {
   PHASE_EQUIPMENT_PREF,
   WEAK_TO_MUSCLE,
@@ -8535,29 +8539,8 @@ export function buildBBPlan(input: BBBuilderInput, pedAdapt?: PEDAdaptation): BB
   return finalized;
 }
 
-/* ───────────────────────── Cross-Day WeakPoints Compensation ───────────────────────── */
+/* ───────────────────────── Cross-Day WeakPoints Compensation (вынесено в ./bb-builder-crossday) ───────────────────────── */
 
-/** Карта: слабая мышца → подходящие теги дней, куда можно вставить feeder. */
-const WEAKPOINT_DAY_TAGS: Record<string, string[]> = {
-  chest: ['Push', 'Upper', 'FullBody', 'Chest'],
-  back: ['Pull', 'Upper', 'FullBody', 'Back'],
-  shoulders: ['Push', 'Pull', 'Upper', 'FullBody', 'Shoulders'],
-  delt_front: ['Push', 'Upper', 'FullBody', 'Shoulders'],
-  delt_mid: ['Push', 'Upper', 'FullBody', 'Shoulders'],
-  delt_rear: ['Pull', 'Upper', 'FullBody', 'Shoulders'],
-  biceps: ['Pull', 'Upper', 'FullBody', 'Arms'],
-  triceps: ['Push', 'Upper', 'FullBody', 'Arms'],
-  forearms: ['Pull', 'Upper', 'FullBody', 'Arms'],
-  traps: ['Pull', 'Upper', 'FullBody', 'Back'],
-  quads: ['Legs', 'Lower', 'FullBody'],
-  hamstrings: ['Legs', 'Lower', 'FullBody'],
-  glutes: ['Legs', 'Lower', 'FullBody'],
-  calves: ['Legs', 'Lower', 'FullBody'],
-  abs: ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'FullBody', 'Core'],
-  core: ['Push', 'Pull', 'Legs', 'Upper', 'Lower', 'FullBody', 'Core'],
-};
-
-/** Cross-day компенсация: если слабая мышца получает < MEV за неделю, добавляет feeder в ближайший релевантный день. */
 function compensateCrossDayWeakPoints(
   plan: BBPlan,
   weakPoints: string[],
@@ -8574,159 +8557,30 @@ function compensateCrossDayWeakPoints(
   allowStrengthLifts?: boolean,
   bannedPatterns?: string[],
 ): BBPlan {
-  if (!plan.weeks || plan.weeks.length === 0) return plan;
-  // Аудит Sep 2026: было `{ week, sessions }` — phase/deload терялись, все weak-планы
-  // шли без фазовой разметки (volume/RIR периодизация молча выключалась).
-  const weeks = plan.weeks.map((w) => ({
-    ...w,
-    week: w.week,
-    sessions: w.sessions.map((s) => ({ ...s, exercises: [...s.exercises] })),
-  }));
-  const normLvl = normLevel(level);
-  const usedAcrossWeeks = new Set<string>(); // (weekIdx|sessionIdx|exName) — глобальная дедупликация по плану
-
-  // BUG-B1: считаем объём PER-WEEK (а не за весь план).
-  // Раньше: totalSets суммировал все недели → 12-нед план chest=6×12=72 >> MEV=8 → feeder НИКОГДА.
-  // Теперь: для каждой недели отдельно проверяем < MEV и добавляем feeder в эту конкретную неделю.
-  for (const wpRaw of weakPoints) {
-    const wp = collapseKey(wpRaw);
-    if (globalExcludedMuscles?.has(wp)) continue;
-    const lm = getVolumeLandmarks(normLvl, wp);
-    if (!lm) continue;
-    const targetMEV = Math.round(lm.mev * (pedMrvMult || 1));
-    const allowedTags = WEAKPOINT_DAY_TAGS[wp] ?? ['Upper', 'FullBody'];
-
-    // Идём по каждой неделе отдельно
-    for (let wi = 0; wi < weeks.length; wi++) {
-      // 26.09.2026 (аудит): делод/тапер-недели НЕ добиваем feeder'ами — низкий объём
-      // там намеренный (паритет с addAdaptiveMEVFeeders в bb-finalize, который их скипает).
-      // Без этого guard'а делод-неделя (объём ×0.6 < MEV) всегда получала +2 сета слабой мышцы.
-      const wkFlags = weeks[wi] as any;
-      if (wkFlags.deload || wkFlags.phase === 'deload' || wkFlags.taper || wkFlags.taperApplied || wkFlags.isDeloadLike)
-        continue;
-      const wkExclCp = expandExcludedMusclesSet(wkFlags.excludedMuscles || []);
-      if (wkExclCp.has(wp)) continue;
-      // Считаем недельный объём по слабой мышце
-      let weekSets = 0;
-      for (const s of weeks[wi].sessions) {
-        for (const ex of s.exercises) {
-          if (collapseKey(ex.muscle) === wp) weekSets += ex.workSets?.length || ex.sets || 0;
-        }
-      }
-      if (weekSets >= targetMEV) continue; // эта неделя уже достаточно нагружена
-
-      // B2: приоритет дню, в котором мышца УЖЕ есть, но объём < MEV (добиваем до MEV).
-      // Только если такого дня нет — ищем день без мышцы (cross-day compensation).
-      let bestSlot: { weekIdx: number; sessionIdx: number; session: any } | null = null;
-      let bestScore = -Infinity;
-      // Сначала — дни С мышцей (добить до MEV)
-      for (let si = 0; si < weeks[wi].sessions.length; si++) {
-        const sess = weeks[wi].sessions[si];
-        const tag = (sess.sessionTag || '').toLowerCase();
-        if (!allowedTags.some((at) => tag.includes(at.toLowerCase()))) continue;
-        const hasMuscle = sess.exercises.some((e: any) => collapseKey(e.muscle) === wp);
-        if (!hasMuscle) continue; // в этой итерации ищем только дни С мышцей
-        const key = `${wi}|${si}|${wp}`;
-        if (usedAcrossWeeks.has(key)) continue;
-        const score = sess.exercises.length * 10 + (si === weeks[wi].sessions.length - 1 ? 5 : 0);
-        if (score > bestScore) {
-          bestScore = score;
-          bestSlot = { weekIdx: wi, sessionIdx: si, session: sess };
-        }
-      }
-      // B2 fallback: если день С мышцей не найден — ищем день БЕЗ мышцы (cross-day)
-      if (!bestSlot) {
-        bestScore = -Infinity;
-        for (let si = 0; si < weeks[wi].sessions.length; si++) {
-          const sess = weeks[wi].sessions[si];
-          const tag = (sess.sessionTag || '').toLowerCase();
-          if (!allowedTags.some((at) => tag.includes(at.toLowerCase()))) continue;
-          if (sess.exercises.some((e: any) => collapseKey(e.muscle) === wp)) continue; // уже есть
-          const key = `${wi}|${si}|${wp}`;
-          if (usedAcrossWeeks.has(key)) continue;
-          const score = sess.exercises.length * 10 + (si === weeks[wi].sessions.length - 1 ? 5 : 0);
-          if (score > bestScore) {
-            bestScore = score;
-            bestSlot = { weekIdx: wi, sessionIdx: si, session: sess };
-          }
-        }
-      }
-      if (!bestSlot) continue;
-
-      // Выбрать feeder-упражнение: изоляция на wp, не rear-delt в push, не junk
-      const normEqFeeder = normalizeEquipmentIds(equipment || []);
-      const feederPred = (strict: boolean) => (e: any) => {
-        const raw = e.group;
-        const mg = collapseKey(trueMuscleOf(e) || raw);
-        if (raw !== wp && mg !== wp) return false;
-        if (e.exerciseType !== 'isolation' && e.type !== 'isolation') return false;
-        if (isBBJunk(e) || isInappropriateBB(e)) return false;
-        if (isPoolPolicyBlocked(e, { level: normLvl, allowStrengthLifts, bannedPatterns })) return false;
-        if (!isBodyweightCapable(e, bodyweightCapability)) return false;
-        if (isRearDeltExercise(e.name) && (bestSlot.session.sessionTag || '').toLowerCase().includes('push'))
-          return false;
-        return isCandidateAllowed(e, {
-          level,
-          strictLevel: strict,
-          equipment: normEqFeeder,
-          excludedExercises: excludeIds,
-          avoidAxialLoad: avAxial,
-          mobilityRestrictions,
-          maxTier: level === 'advanced' || level === 'enhanced' ? 3 : 2,
-        });
-      };
-      let feederPool = (EXERCISE_CATALOG as any[]).filter(feederPred(true));
-      if (!feederPool.length) feederPool = (EXERCISE_CATALOG as any[]).filter(feederPred(false));
-      if (!feederPool.length) continue;
-      // Берём самое короткое (минимизируем время) изоляционное упражнение.
-      // Строгий A/B: при stash'нутом avoid сессии-слота предпочитаем
-      // не-avoided паттерн (мягко — фидер обязан встать ради MEV).
-      const slotAvoid: string[] = (bestSlot.session as any)?.abAvoidPatterns || [];
-      feederPool.sort((a, b) => {
-        const lenDiff = (a.name?.length || 0) - (b.name?.length || 0);
-        if (!slotAvoid.length) return lenDiff;
-        let pa = 0,
-          pb = 0;
-        try {
-          if (slotAvoid.includes(derivePattern(a))) pa -= 1000;
-          if (slotAvoid.includes(derivePattern(b))) pb -= 1000;
-        } catch {
-          /* одно упражнение не ломает неделю */
-        }
-        return pb - pa || lenDiff;
-      });
-      const fData = feederPool[0];
-      const fName = fData.name || fData.id;
-      const fBase = (workMax as any)[wp] || DEFAULT_WORKMAX[wp] || 50;
-      const feederWeight = Math.max(5, Math.round(fBase * 0.3 * 10) / 10);
-      const fTempo = tempoFor('памп', undefined, phaseByWeek?.get(weeks[bestSlot.weekIdx].week) || 'accumulation');
-      const feederSetCount = 2;
-      bestSlot.session.exercises.push({
-        muscle: wp,
-        name: fName,
-        role: 'accessory' as const,
-        character: 'памп' as DayCharacter,
-        sets: feederSetCount,
-        repsRange: [15, 20] as [number, number],
-        rir: 3,
-        workSets: Array.from({ length: feederSetCount }, () => ({
-          reps: 18,
-          rir: 3,
-          weight: feederWeight,
-          tempo: fTempo.notation,
-          restSeconds: 30,
-        })),
-        exerciseName: fName,
-        tempoSpec: fTempo.notation,
-        restSeconds: 30,
-        comment: `Cross-day weak-point feeder для ${wp}: 2×15-20 RIR 3 @${feederWeight}кг, добивочный памп-сет в ближайшем релевантном дне (недельный объём < MEV ${targetMEV}).`,
-        warmupSets: [],
-        rationale: 'Weak-point coverage: вставка feeder-сетов, чтобы достичь MEV.',
-      });
-      usedAcrossWeeks.add(`${bestSlot.weekIdx}|${bestSlot.sessionIdx}|${wp}`);
-    } // for wi
-  } // for wpRaw
-  return { ...plan, weeks };
+  return compensateCrossDayWeakPointsImpl(
+    plan,
+    weakPoints,
+    level,
+    workMax,
+    equipment,
+    pedMrvMult,
+    avAxial,
+    phaseByWeek,
+    excludeIds,
+    mobilityRestrictions,
+    globalExcludedMuscles,
+    bodyweightCapability,
+    allowStrengthLifts,
+    bannedPatterns,
+    {
+      collapseKey,
+      expandExcludedMusclesSet,
+      isBBJunk,
+      isPoolPolicyBlocked,
+      isBodyweightCapable,
+      isRearDeltExercise,
+    },
+  );
 }
 
 /* ──────────── Применение макроцикла вынесено в ./bb-builder-macrocycle ──────────── */

@@ -40,6 +40,10 @@ jobs:
           NODE_OPTIONS: "--max-old-space-size=2048"
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL || 'https://placeholder.supabase.co' }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY || 'placeholder-key' }}
+      - name: Run BB-Auto Playwright E2E smoke
+        run: |
+          npx playwright install --with-deps chromium
+          npm run e2e:bb-auto
       
       - name: Check bundle size
         run: |
