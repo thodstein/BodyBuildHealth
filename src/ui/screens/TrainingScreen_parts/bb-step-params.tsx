@@ -998,7 +998,9 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
               </button>
             )}
           </div>
-          <BbWearableSyncBar wearableData={wearableData} onSynced={() => setWearableTick(t => t + 1)} />
+          {paramsDepth === 'pro' && (
+            <BbWearableSyncBar wearableData={wearableData} onSynced={() => setWearableTick(t => t + 1)} />
+          )}
         </div>
 
         {(isFemaleProfile || bbGoal === 'cut' || bbGoal === 'recomp') && (
@@ -1077,10 +1079,11 @@ export const BbParamsStep: React.FC<BbParamsStepProps> = ({
         </div>
       </BbCard>
       </div>
-      {/* Базовый режим: быстрый доступ к травмам без PRO-настроек */}
+      {/* Базовый режим: быстрый доступ к травмам и синхронизации телеметрии без PRO-настроек */}
       {paramsDepth === 'basic' && (
-        <div style={{ marginTop: 8 }}>
+        <div style={{ marginTop: 8, display: 'flex', flexDirection: 'column', gap: 8 }}>
           <InjurySelectCard injuries={injuries} onChange={setInjuries} />
+          <BbWearableSyncBar wearableData={wearableData} onSynced={() => setWearableTick(t => t + 1)} />
         </div>
       )}
 

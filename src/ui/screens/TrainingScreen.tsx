@@ -1219,7 +1219,7 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
                 top: 0,
                 zIndex: 2,
                 flexShrink: 0,
-                padding: '10px 12px',
+                padding: '10px 96px 10px 12px',
                 minHeight: 56,
                 background: 'rgba(10,10,12,0.75)',
                 backdropFilter: 'blur(12px)',

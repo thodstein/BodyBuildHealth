@@ -15,7 +15,41 @@ import {
   type VisualCategoryInput,
 } from '../../../engines/bb/bb-prep-checkin-visual.engine';
 import { CONTEST_CATEGORY_LABELS, isoToday } from '../../../engines/bb/bb-contest-prep.engine';
+import type { BbPoseSummary } from '../../../engines/bb/bb-pose-metrics.engine';
+import { BbPoseCard } from './bb-hub-pose-card';
 import { muscleLabel } from './bb-labels';
+
+function compressPoseThumbnail(dataUrl: string, maxDim = 480): Promise<string> {
+  return new Promise((resolve) => {
+    if (typeof document === 'undefined' || typeof Image === 'undefined') {
+      resolve(dataUrl.slice(0, 260000));
+      return;
+    }
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const w = img.naturalWidth || img.width || maxDim;
+        const h = img.naturalHeight || img.height || maxDim;
+        const scale = Math.min(1, maxDim / Math.max(w, h));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(w * scale));
+        canvas.height = Math.max(1, Math.round(h * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(dataUrl.slice(0, 260000));
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        const compressed = canvas.toDataURL('image/jpeg', 0.72);
+        resolve(compressed || dataUrl.slice(0, 260000));
+      } catch {
+        resolve(dataUrl.slice(0, 260000));
+      }
+    };
+    img.onerror = () => resolve(dataUrl.slice(0, 260000));
+    img.src = dataUrl;
+  });
+}
 
 export interface BbPrepVisualCheckinCardProps {
   category: VisualCategoryInput;
@@ -47,6 +81,8 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
   const [fullScore, setFullScore] = React.useState<number>(() => latest?.fullnessScore ?? 3);
   const [symScore, setSymScore] = React.useState<number>(() => latest?.symmetryScore ?? 3);
   const [photoUrl, setPhotoUrl] = React.useState<string | undefined>(undefined);
+  const [poseScanOpen, setPoseScanOpen] = React.useState(false);
+  const [poseSummary, setPoseSummary] = React.useState<BbPoseSummary | null>(() => latest?.poseSummary ?? null);
   const [savedToast, setSavedToast] = React.useState<string | null>(null);
 
   const draftCheckin: PrepVisualCheckin = React.useMemo(
@@ -64,8 +100,9 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
       fullnessScore: fullScore,
       symmetryScore: symScore,
       ...(photoUrl ? { posePhotoDataUrl: photoUrl } : {}),
+      ...(poseSummary ? { poseSummary } : {}),
     }),
-    [weeksOut, weightKg, defaultWeightKg, waistCm, shoulderCm, hipCm, thighCm, armCm, condScore, fullScore, symScore, photoUrl],
+    [weeksOut, weightKg, defaultWeightKg, waistCm, shoulderCm, hipCm, thighCm, armCm, condScore, fullScore, symScore, photoUrl, poseSummary],
   );
 
   const analysis = React.useMemo(
@@ -79,7 +116,7 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
-        setPhotoUrl(reader.result.slice(0, 260000));
+        void compressPoseThumbnail(reader.result).then(setPhotoUrl);
       }
     };
     reader.readAsDataURL(file);
@@ -318,7 +355,42 @@ export const BbPrepVisualCheckinCard: React.FC<BbPrepVisualCheckinCardProps> = (
           <span>📷 Фото позы</span>
           <input type="file" accept="image/*" onChange={handlePhotoUpload} style={{ display: 'none' }} />
         </label>
+
+        <button
+          type="button"
+          data-bb="prep-visual-pose-toggle"
+          onClick={() => setPoseScanOpen((v) => !v)}
+          style={{
+            minHeight: 44,
+            padding: '8px 12px',
+            borderRadius: 10,
+            border: '1px solid rgba(56,189,248,0.45)',
+            background: 'rgba(56,189,248,0.12)',
+            color: '#38bdf8',
+            fontSize: 11,
+            fontWeight: 700,
+            cursor: 'pointer',
+          }}
+        >
+          {poseScanOpen ? '▲ Скрыть скан BlazePose' : poseSummary ? '✅ Скан BlazePose учтён' : '🎥 Скан позы BlazePose'}
+        </button>
       </div>
+
+      {poseScanOpen && (
+        <div data-bb="prep-visual-pose-panel" style={{ marginTop: 6 }}>
+          <BbPoseCard
+            view="front"
+            onView={() => undefined}
+            saved={poseSummary}
+            applied={!!poseSummary}
+            onResult={(s) => setPoseSummary(s)}
+            onApply={() => {
+              setPoseScanOpen(false);
+              setSavedToast('Метрики симметрии BlazePose учтены в анализе пропорций.');
+            }}
+          />
+        </div>
+      )}
 
       {photoUrl && (
         <img

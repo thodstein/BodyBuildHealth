@@ -26,6 +26,14 @@ jobs:
         run: npm run type-check
         env:
           NODE_OPTIONS: "--max-old-space-size=2048"
+      - name: Verify APK markers & CI
+        run: |
+          npm run verify:apk-design
+          npm run verify:apk-ci
+      - name: Run BB-Auto PRO regression tests
+        run: npx vitest run src/engines/bb/__tests__/bb-pro-evolution.test.ts src/ui/screens/TrainingScreen_parts/__tests__/bb-pro-evolution-ui.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/bb-auto-wiring.test.ts
+        env:
+          NODE_OPTIONS: "--max-old-space-size=4096"
       - name: Build
         run: npm run build
         env:

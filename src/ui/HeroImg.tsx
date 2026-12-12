@@ -16,10 +16,14 @@ interface HeroImgProps extends React.ImgHTMLAttributes<HTMLImageElement> {
   webp: string;
 }
 
-export const HeroImg: React.FC<HeroImgProps> = ({ webp, ...img }) => (
-  <picture style={{ display: 'contents' }}>
-    <source srcSet={webp} type="image/webp" />
-    {/* eslint-disable-next-line jsx-a11y/alt-text */}
-    <img {...img} />
-  </picture>
-);
+export const HeroImg: React.FC<HeroImgProps> = ({ webp, ...img }) => {
+  const { fetchPriority, ...rest } = img as React.ImgHTMLAttributes<HTMLImageElement> & { fetchPriority?: string };
+  const domProps = fetchPriority ? ({ ...rest, fetchpriority: fetchPriority } as React.ImgHTMLAttributes<HTMLImageElement>) : rest;
+  return (
+    <picture style={{ display: 'contents' }}>
+      <source srcSet={webp} type="image/webp" />
+      {/* eslint-disable-next-line jsx-a11y/alt-text */}
+      <img {...domProps} />
+    </picture>
+  );
+};

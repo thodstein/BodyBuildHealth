@@ -533,7 +533,8 @@ export const BbAutoConstructor: React.FC = () => {
       : [];
   });
   // Цели первого блока — зеркало для движка/сплит-селектора (weakPoints).
-  const specTargets = specBlocks[0]?.targets ?? [];
+  // Стабильная ссылка обязательна: иначе `?? []` пересоздаётся каждый рендер и триггерит эффект ниже.
+  const specTargets = useMemo(() => specBlocks[0]?.targets ?? [], [specBlocks]);
   // Явные блоки для движка: недели рассчитываются подряд из длительностей.
   const buildSpecBlocks = useMemo(() => {
     if (specBlocks.length === 0) return undefined;
@@ -922,7 +923,9 @@ export const BbAutoConstructor: React.FC = () => {
   const [weightsCollapsed, setWeightsCollapsed] = useState<Record<string, boolean>>({});
   // weakPoints — зеркало specTargets (единый источник выбора в UI).
   useEffect(() => {
-    setWeakPoints(specTargets);
+    setWeakPoints((prev) =>
+      prev.length === specTargets.length && prev.every((v, i) => v === specTargets[i]) ? prev : specTargets,
+    );
   }, [specTargets]);
   const [injuries, setInjuries] = useState<InjurySelectEntry[]>(prof.injuries || []);
   // R1: мышцы для реабилитации (прогрессивная рампа возврата). По умолчанию — щадящие травмы.

@@ -11,7 +11,6 @@ import {
   reapplyRampWeeklyCaps,
   runPostMutationVolumePipeline,
 } from '../bb-volume-pipeline.engine';
-import { buildBBPlan } from '../bb-builder.engine';
 import { convertCycleToBBPlan } from '../cycle-to-plan';
 import { LMS_CYCLES } from '../../../data/lms-cycles/lms-cycle-index';
 import {
@@ -34,7 +33,11 @@ import {
   computePersonalHrvBaseline,
   parseWearableImportText,
   saveWearableDaily,
+  syncNativeHealthTelemetry,
 } from '../../../core/health-telemetry-bridge';
+import { EXCLUDED_KEYS, EXCLUDED_PREFIXES } from '../../../core/cloud-kv';
+import { buildBBPlan, applyLateMethodologyEnforcement, enforceMaxSessionMinutes } from '../bb-builder.engine';
+import { buildPrepCheckinsCsv, buildPrepIcs } from '../bb-contest-prep.engine';
 import { wearableRecoveryFactor } from '../bb-wearable.engine';
 import {
   analyzePrepVisualCheckin,
@@ -326,5 +329,96 @@ describe('Wave D: bb-prep-checkin-visual proportions & tracker', () => {
     expect(loadPrepVisualCheckins()).toHaveLength(1);
     deletePrepVisualCheckin('b1');
     expect(loadPrepVisualCheckins()).toHaveLength(0);
+  });
+});
+
+describe('Waves H–I: native Health plugins, cloud sync eligibility & modular re-exports', () => {
+  it('syncNativeHealthTelemetry читает HealthConnect (readRecords) и CapacitorHealthkit (queryHKitSampleType)', async () => {
+    const prevCap = (window as any).Capacitor;
+    try {
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'android',
+        Plugins: {
+          HealthConnect: {
+            readRecords: async ({ type }: { type: string }) => {
+              if (type === 'HeartRateVariabilityRmssd') return { records: [{ heartRateVariabilityMillis: 67 }] };
+              if (type === 'RestingHeartRate') return { records: [{ beatsPerMinute: 55 }] };
+              if (type === 'SleepSession') {
+                return { records: [{ startTime: '2026-12-11T23:00:00Z', endTime: '2026-12-12T07:00:00Z' }] };
+              }
+              if (type === 'Steps') return { records: [{ count: 8400 }] };
+              return { records: [] };
+            },
+          },
+        },
+      };
+      const hc = await syncNativeHealthTelemetry();
+      expect(hc.ok).toBe(true);
+      expect(hc.source).toBe('health_connect');
+      expect(hc.data?.morningHRV).toBe(67);
+      expect(hc.data?.restingHR).toBe(55);
+      expect(hc.data?.sleepHours).toBe(8);
+      expect(hc.data?.steps).toBe(8400);
+
+      (window as any).Capacitor = {
+        isNativePlatform: () => true,
+        getPlatform: () => 'ios',
+        Plugins: {
+          CapacitorHealthkit: {
+            queryHKitSampleType: async ({ sampleName }: { sampleName: string }) => {
+              if (sampleName === 'heartRateVariabilitySDNN') return { resultData: [{ quantity: 72 }] };
+              if (sampleName === 'restingHeartRate') return { resultData: [{ quantity: 52 }] };
+              if (sampleName === 'sleepAnalysis') return { resultData: [{ duration: 7.5 }] };
+              if (sampleName === 'stepCount') return { resultData: [{ quantity: 9100 }] };
+              return { resultData: [] };
+            },
+          },
+        },
+      };
+      const hk = await syncNativeHealthTelemetry();
+      expect(hk.ok).toBe(true);
+      expect(hk.source).toBe('apple_health');
+      expect(hk.data?.morningHRV).toBe(72);
+      expect(hk.data?.sleepHours).toBe(7.5);
+    } finally {
+      if (prevCap === undefined) delete (window as any).Capacitor;
+      else (window as any).Capacitor = prevCap;
+    }
+  });
+
+  it('новые ключи he_* совместимы с cloud-kv и реэкспорты Wave I работают', () => {
+    const newKeys = [
+      'he_bb_personal_sfr_v1',
+      'he_wearable_history_v1',
+      'he_wearable_daily',
+      'he_bb_prep_visual_checkins_v1',
+    ];
+    for (const k of newKeys) {
+      expect(k.startsWith('he_')).toBe(true);
+      expect(EXCLUDED_KEYS.has(k)).toBe(false);
+      expect(EXCLUDED_PREFIXES.some((p) => k.startsWith(p))).toBe(false);
+    }
+
+    const plan = buildBBPlan({
+      patternId: 'upper_lower_4',
+      level: 'intermediate',
+      goal: 'mass',
+      weeks: 4,
+      workMax: { chest: 100, back: 100, quads: 120, hamstrings: 100 },
+    });
+    expect(typeof applyLateMethodologyEnforcement(plan, 'smh_lengthened')).toBe('boolean');
+    expect(typeof enforceMaxSessionMinutes(plan, 60, 'smh_lengthened')).toBe('boolean');
+
+    const csv = buildPrepCheckinsCsv([{ week: 1, date: '2026-12-01', weightAvg: 80, waistCm: 76 }]);
+    expect(csv).toContain('weightAvg');
+    const ics = buildPrepIcs({
+      id: 'p1',
+      showDate: '2026-12-30',
+      category: 'classic_physique',
+      sex: 'male',
+      phases: [],
+    } as any);
+    expect(ics).toContain('BEGIN:VCALENDAR');
   });
 });

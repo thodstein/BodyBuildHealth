@@ -251,29 +251,133 @@ export async function syncNativeHealthTelemetry(): Promise<{
 
     const end = new Date();
     const start = new Date(end.getTime() - 24 * 3600 * 1000);
-    const reader =
-      plugin.getDailySummary || plugin.queryAggregated || plugin.readRecords || plugin.queryHrv;
-    if (typeof reader !== 'function') {
-      return {
-        ok: false,
-        source: 'none',
-        message: `Плагин ${avail.pluginName} не экспортирует поддерживаемый метод чтения метрик.`,
+    const source: WearableSource = avail.platform === 'ios' ? 'apple_health' : 'health_connect';
+    const collected: Partial<WearableTelemetryPayload> = {};
+
+    // 1. Android Health Connect (`readRecords({ type, timeRangeFilter })`)
+    if (typeof plugin.readRecords === 'function') {
+      const tr = { type: 'between', startTime: start.toISOString(), endTime: end.toISOString() };
+      const safeRecords = async (type: string): Promise<any[]> => {
+        try {
+          const out = await plugin.readRecords({ type, timeRangeFilter: tr });
+          return Array.isArray(out?.records) ? out.records : Array.isArray(out) ? out : [];
+        } catch {
+          return [];
+        }
       };
+      const [hrvRecs, rhrRecs, sleepRecs, stepRecs] = await Promise.all([
+        safeRecords('HeartRateVariabilityRmssd'),
+        safeRecords('RestingHeartRate'),
+        safeRecords('SleepSession'),
+        safeRecords('Steps'),
+      ]);
+      const lastHrv = hrvRecs[hrvRecs.length - 1];
+      const hrvVal = Number(lastHrv?.heartRateVariabilityMillis ?? lastHrv?.rmssd ?? lastHrv?.value);
+      if (Number.isFinite(hrvVal) && hrvVal > 0) collected.morningHRV = Math.round(hrvVal);
+      const lastRhr = rhrRecs[rhrRecs.length - 1];
+      const rhrVal = Number(lastRhr?.beatsPerMinute ?? lastRhr?.bpm ?? lastRhr?.value);
+      if (Number.isFinite(rhrVal) && rhrVal > 0) collected.restingHR = Math.round(rhrVal);
+      if (sleepRecs.length > 0) {
+        const ms = sleepRecs.reduce((sum, r) => {
+          const sMs = Date.parse(String(r?.startTime || ''));
+          const eMs = Date.parse(String(r?.endTime || ''));
+          return Number.isFinite(sMs) && Number.isFinite(eMs) && eMs > sMs ? sum + (eMs - sMs) : sum;
+        }, 0);
+        if (ms > 0) collected.sleepHours = Math.round((ms / 3600000) * 10) / 10;
+      }
+      if (stepRecs.length > 0) {
+        const stSum = stepRecs.reduce((sum, r) => sum + (Number(r?.count ?? r?.steps ?? 0) || 0), 0);
+        if (stSum > 0) collected.steps = Math.round(stSum);
+      }
+    } else if (typeof plugin.queryHKitSampleType === 'function') {
+      // 2. Apple HealthKit (`CapacitorHealthkit`: `queryHKitSampleType`)
+      const safeHKit = async (sampleName: string): Promise<any[]> => {
+        try {
+          const out = await plugin.queryHKitSampleType({
+            sampleName,
+            startDate: start.toISOString(),
+            endDate: end.toISOString(),
+            limit: 50,
+          });
+          return Array.isArray(out?.resultData) ? out.resultData : Array.isArray(out) ? out : [];
+        } catch {
+          return [];
+        }
+      };
+      const [hrvList, rhrList, sleepList, stepList] = await Promise.all([
+        safeHKit('heartRateVariabilitySDNN'),
+        safeHKit('restingHeartRate'),
+        safeHKit('sleepAnalysis'),
+        safeHKit('stepCount'),
+      ]);
+      const hrvVal = Number(hrvList[hrvList.length - 1]?.quantity ?? hrvList[hrvList.length - 1]?.value);
+      if (Number.isFinite(hrvVal) && hrvVal > 0) collected.morningHRV = Math.round(hrvVal);
+      const rhrVal = Number(rhrList[rhrList.length - 1]?.quantity ?? rhrList[rhrList.length - 1]?.value);
+      if (Number.isFinite(rhrVal) && rhrVal > 0) collected.restingHR = Math.round(rhrVal);
+      if (sleepList.length > 0) {
+        const hrs = sleepList.reduce((acc, s) => acc + (Number(s?.duration ?? 0) || 0), 0);
+        if (hrs > 0) collected.sleepHours = Math.round(hrs * 10) / 10;
+      }
+      if (stepList.length > 0) {
+        const stepsSum = stepList.reduce((acc, s) => acc + (Number(s?.quantity ?? s?.value ?? 0) || 0), 0);
+        if (stepsSum > 0) collected.steps = Math.round(stepsSum);
+      }
+    } else if (typeof plugin.readSamples === 'function') {
+      // 3. Единый `@capgo/capacitor-health` (`readSamples`)
+      const safeCapgo = async (dataType: string): Promise<any[]> => {
+        try {
+          const out = await plugin.readSamples({ dataType, startDate: start.toISOString(), endDate: end.toISOString() });
+          return Array.isArray(out?.samples) ? out.samples : Array.isArray(out) ? out : [];
+        } catch {
+          return [];
+        }
+      };
+      const [rhrList, stepList, sleepList] = await Promise.all([
+        safeCapgo('heartRate'),
+        safeCapgo('steps'),
+        safeCapgo('sleep'),
+      ]);
+      const rhrVal = Number(rhrList[rhrList.length - 1]?.value);
+      if (Number.isFinite(rhrVal) && rhrVal > 0) collected.restingHR = Math.round(rhrVal);
+      if (stepList.length > 0) {
+        collected.steps = Math.round(stepList.reduce((a, s) => a + (Number(s?.value ?? 0) || 0), 0));
+      }
+      if (sleepList.length > 0) {
+        const hrs = sleepList.reduce((a, s) => a + (Number(s?.value ?? 0) || 0), 0) / 60;
+        if (hrs > 0) collected.sleepHours = Math.round(hrs * 10) / 10;
+      }
+    } else {
+      // 4. Универсальный summary-метод (`getDailySummary` / `queryAggregated` / `queryHrv`)
+      const reader = plugin.getDailySummary || plugin.queryAggregated || plugin.queryHrv;
+      if (typeof reader !== 'function') {
+        return {
+          ok: false,
+          source: 'none',
+          message: `Плагин ${avail.pluginName} не экспортирует поддерживаемый метод чтения метрик.`,
+        };
+      }
+      const res = await reader.call(plugin, {
+        startDate: start.toISOString(),
+        endDate: end.toISOString(),
+      });
+      if (Number.isFinite(Number(res?.morningHRV ?? res?.hrv))) {
+        collected.morningHRV = Math.round(Number(res.morningHRV ?? res.hrv));
+      }
+      if (Number.isFinite(Number(res?.restingHR ?? res?.rhr))) {
+        collected.restingHR = Math.round(Number(res.restingHR ?? res.rhr));
+      }
+      if (Number.isFinite(Number(res?.sleepHours ?? res?.sleep))) {
+        collected.sleepHours = Number(res.sleepHours ?? res.sleep);
+      }
+      if (Number.isFinite(Number(res?.steps))) {
+        collected.steps = Math.round(Number(res.steps));
+      }
     }
 
-    const res = await reader.call(plugin, {
-      startDate: start.toISOString(),
-      endDate: end.toISOString(),
-    });
-
-    const source: WearableSource = avail.platform === 'ios' ? 'apple_health' : 'health_connect';
     const rawDaily: WearableTelemetryPayload = {
       date: localIsoDate(),
       source,
-      ...(Number.isFinite(Number(res?.morningHRV ?? res?.hrv)) ? { morningHRV: Math.round(Number(res.morningHRV ?? res.hrv)) } : {}),
-      ...(Number.isFinite(Number(res?.restingHR ?? res?.rhr)) ? { restingHR: Math.round(Number(res.restingHR ?? res.rhr)) } : {}),
-      ...(Number.isFinite(Number(res?.sleepHours ?? res?.sleep)) ? { sleepHours: Number(res.sleepHours ?? res.sleep) } : {}),
-      ...(Number.isFinite(Number(res?.steps)) ? { steps: Math.round(Number(res.steps)) } : {}),
+      ...collected,
     };
 
     const saved = saveWearableDaily(rawDaily, { appendHistory: true });

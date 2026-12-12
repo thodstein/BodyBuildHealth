@@ -4,6 +4,7 @@
  * Mobile-first, dark theme. Принимает нормализованный план (дни → упражнения → целевые сеты).
  */
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
+import { SessionSfrFeedbackRow } from './SessionSfrFeedbackRow';
 import {
   startSession,
   addExerciseToSession,
@@ -7460,6 +7461,13 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
                     ⏱ Отдых между упражнениями (2 мин)
                   </button>
                 </div>
+
+                {/* Быстрая 3-шаговая оценка личного SFR по упражнению (Волна H) */}
+                <SessionSfrFeedbackRow
+                  exerciseId={ex.name}
+                  exerciseName={shownExerciseName(ex, ei) || ex.name}
+                  muscle={ex.muscle}
+                />
 
                 {/* индикация суперсета/круга */}
                 {(supersetMode || circuitMode) && supersetExercises.length > 0 && (

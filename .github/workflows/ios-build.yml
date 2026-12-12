@@ -150,6 +150,14 @@ jobs:
           VITE_FOOD_VISION_URL: ${{ secrets.VITE_FOOD_VISION_URL || 'https://body-build-health.vercel.app/api/food-vision' }}
         run: npm run build:ios
 
+      - name: Ensure HealthKit usage description in Info.plist
+        run: |
+          PLIST="ios/App/App/Info.plist"
+          if [ -f "$PLIST" ]; then
+            /usr/libexec/PlistBuddy -c "Add :NSHealthShareUsageDescription string 'Чтение утреннего HRV, пульса покоя, сна и шагов для адаптации тренировочной нагрузки'" "$PLIST" 2>/dev/null || \
+            /usr/libexec/PlistBuddy -c "Set :NSHealthShareUsageDescription 'Чтение утреннего HRV, пульса покоя, сна и шагов для адаптации тренировочной нагрузки'" "$PLIST"
+          fi
+
       # --- Подпись -----------------------------------------------------
       # Наличие секретов Apple решает режим: с ними — подписанный IPA
       # (ставится/заливается в App Store Connect), без них — неподписанный

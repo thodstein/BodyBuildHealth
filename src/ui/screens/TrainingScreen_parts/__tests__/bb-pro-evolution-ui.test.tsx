@@ -7,9 +7,14 @@
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { BbClosedLoopBanner } from '../BbClosedLoopBanner';
 import { BbWearableSyncBar } from '../BbWearableSyncBar';
 import { BbPrepVisualCheckinCard } from '../BbPrepVisualCheckinCard';
+import { SessionSfrFeedbackRow } from '../../SRCBBScreen_parts/SessionSfrFeedbackRow';
+import { sfrOf } from '../../../../engines/bb/bb-sfr-db';
+import { PERSONAL_SFR_STORAGE_KEY } from '../../../../engines/bb/bb-personal-sfr.engine';
 import { saveSessions } from '../../../../engines/workout-logger.engine';
 import { PL_RUNTIME_KEY } from '../../../../core/pl-runtime-events';
 import { WEARABLE_DAILY_KEY, WEARABLE_UPDATED_EVENT } from '../../../../core/health-telemetry-bridge';
@@ -168,5 +173,39 @@ describe('BbPrepVisualCheckinCard UI', () => {
     const calledWith = onApplySpecTargets.mock.calls[0][0] as string[];
     expect(Array.isArray(calledWith)).toBe(true);
     expect(calledWith.length).toBeGreaterThan(0);
+
+    const poseToggle = container.querySelector('[data-bb="prep-visual-pose-toggle"]') as HTMLButtonElement;
+    expect(poseToggle).not.toBeNull();
+    fireEvent.click(poseToggle);
+    expect(container.querySelector('[data-bb="prep-visual-pose-panel"]')).not.toBeNull();
+  });
+});
+
+describe('Waves G–H UI: SessionSfrFeedbackRow & Basic-mode stability locks', () => {
+  it('SessionSfrFeedbackRow записывает отклик и обновляет персональный SFR в localStorage', () => {
+    const baseSfr = sfrOf({ id: 'bench_bar', name: 'Жим штанги лёжа' })!;
+    const { container } = render(
+      <SessionSfrFeedbackRow exerciseId="bench_bar" exerciseName="Жим штанги лёжа" muscle="chest" />,
+    );
+    fireEvent.click(container.querySelector('[data-bb="session-sfr-toggle"]') as HTMLButtonElement);
+    fireEvent.click(container.querySelector('[data-bb="sfr-pump-5"]') as HTMLButtonElement);
+    fireEvent.click(container.querySelector('[data-bb="sfr-soreness-2"]') as HTMLButtonElement);
+    fireEvent.click(container.querySelector('[data-bb="sfr-joint-0"]') as HTMLButtonElement);
+    fireEvent.click(container.querySelector('[data-bb="session-sfr-save"]') as HTMLButtonElement);
+
+    expect(container.querySelector('[data-bb="session-sfr-saved"]')?.textContent).toContain('Записано');
+    expect(localStorage.getItem(PERSONAL_SFR_STORAGE_KEY)).toContain('bench_bar');
+    const updatedSfr = sfrOf({ id: 'bench_bar', name: 'Жим штанги лёжа' })!;
+    expect(updatedSfr).toBeGreaterThanOrEqual(baseSfr);
+  });
+
+  it('bb-step-params рендерит BbWearableSyncBar и в базовом, и в PRO-режиме; specTargets мемоизирован', () => {
+    const dir = resolve(__dirname, '..');
+    const paramsSrc = readFileSync(resolve(dir, 'bb-step-params.tsx'), 'utf8');
+    const ctorSrc = readFileSync(resolve(dir, 'BbAutoConstructor.tsx'), 'utf8');
+
+    expect((paramsSrc.match(/<BbWearableSyncBar/g) || []).length).toBe(2);
+    expect(paramsSrc).toContain("paramsDepth === 'basic'");
+    expect(ctorSrc).toContain('useMemo(() => specBlocks[0]?.targets ?? [], [specBlocks])');
   });
 });
