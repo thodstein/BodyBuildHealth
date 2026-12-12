@@ -91,7 +91,7 @@ type Props = {
   annualCyclesHint?: number;
   onPrintAnnual?: () => void;
   onDownloadIcs?: () => void;
-  onExportProgram?: () => void;
+  onExportProgram?: (p?: CombatPlan) => void;
   /** Э5.2: сборка/печать/загрузка планов блоков года. */
   onBuildPlans?: () => void;
   onPrintBlock?: (block: any) => void;
@@ -247,6 +247,18 @@ const CB_TREND_RU: Record<string, string> = {
   core: 'Кор',
 };
 
+/** PRO-7: подписи модальностей кондиции — только фактически собранные. */
+const CONDITIONING_RU: Record<string, string> = {
+  alactic: 'Alactic',
+  lactic: 'Lactic',
+  aerobic: 'Aerobic',
+};
+const CONDITIONING_REF: Record<string, { color: string; text: string }> = {
+  alactic: { color: '#a855f7', text: 'Alactic 8×10с' },
+  lactic: { color: '#ef4444', text: 'Lactic 5×3′' },
+  aerobic: { color: '#0ea5e9', text: 'Aerobic 40′ Zone2' },
+};
+
 /* Дневник: e1RM-тренды групп из реального лога (были видны только движку) */
 export const CbDiaryCard: React.FC<{ trends: DiaryTrendCB[] | null }> = ({ trends }) => {
   if (!trends || !trends.length) return null;
@@ -323,6 +335,8 @@ export const CombatPlanView: React.FC<Props> = ({
   const [expandedWeek, setExpandedWeek] = React.useState<number | null>(0);
   const [openSess, setOpenSess] = React.useState<Record<string, boolean>>({});
   const [restored, setRestored] = React.useState<CombatPlan | null>(null);
+  /** PRO-7: раскладка КБЖУ — 4 или 5 приёмов (печать/xlsx остаются на 4). */
+  const [mealCount, setMealCount] = React.useState<4 | 5>(4);
   const shown = restored || plan;
   // PRO-6 (BLOCKER): лист замены обязан проходить тот же admit-гейт, что и сборка,
   // иначе lowImpactMode обходится одним тапом. Контекст — из снимка показанного плана.
@@ -368,6 +382,23 @@ export const CombatPlanView: React.FC<Props> = ({
   // PRO-4: пустая неделя кондиции имеет РАЗНУЮ причину — «внезал покрывает»
   // верно только для авто; явный режим и off обязаны называть себя.
   const condMode = String((shown.inputSnapshot as any)?.conditioningMode ?? 'auto');
+  // PRO-7: заголовок/подпись кондиции называют фактический union модальностей
+  // собранного плана. Раньше всегда писали про три, даже при одном режиме.
+  const condModalities = React.useMemo(() => {
+    const set = new Set<string>();
+    const weeks = ((shown as any).conditioning?.sessions || []) as any[][];
+    for (const week of weeks) {
+      for (const s of week || []) {
+        const m = String(s?.modality || '').toLowerCase();
+        if (m) set.add(m);
+      }
+    }
+    return [...set];
+  }, [shown]);
+  const condTitle = condModalities.length
+    ? `Кондиция — ${ruCount(condModalities.length, ['система', 'системы', 'систем'] as const)}`
+    : 'Кондиция';
+  const condModalityLabel = condModalities.map((m) => CONDITIONING_RU[m] ?? m).join(' / ');
   const blockedTitle = blocked ? 'Сначала исправьте ошибки' : undefined;
   const blockedDim = blocked ? ({ opacity: 0.4 } as const) : {};
 
@@ -571,7 +602,13 @@ export const CombatPlanView: React.FC<Props> = ({
                 // weightCutNutritionForWeek собирает ккал как P*4 + C*4 + F*9,
                 // поэтому остаток калорий — это жир; процент «из головы» не нужен.
                 const fatG = Math.round((nut.kcal - nut.proteinG * 4 - nut.carbsG * 4) / 9);
-                const meal = buildMealSchedule({ kcal: nut.kcal, proteinG: nut.proteinG, carbsG: nut.carbsG, fatG });
+                const meal = buildMealSchedule({
+                  kcal: nut.kcal,
+                  proteinG: nut.proteinG,
+                  carbsG: nut.carbsG,
+                  fatG,
+                  meals: mealCount,
+                });
                 if (!meal) return null;
                 return (
                   <div
@@ -587,7 +624,20 @@ export const CombatPlanView: React.FC<Props> = ({
                       border: '0.5px solid rgba(168,85,247,0.22)',
                     }}
                   >
-                    <Highlight color="#a855f7">Раскладка КБЖУ по приёмам — неделя 1</Highlight>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'flex-end', flexWrap: 'wrap' }}>
+                      <Highlight color="#a855f7">Раскладка КБЖУ по приёмам — неделя 1</Highlight>
+                      <div data-cb="meal-count" style={{ marginLeft: 'auto', minWidth: 132 }}>
+                        <CombatPopupSelect
+                          label="Приёмов"
+                          value={String(mealCount)}
+                          onChange={(v) => setMealCount(v === '5' ? 5 : 4)}
+                          options={[
+                            { id: '4', label: '4 приёма', desc: 'базовая раскладка' },
+                            { id: '5', label: '5 приёмов', desc: 'с послетренировочным' },
+                          ]}
+                        />
+                      </div>
+                    </div>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
                       {meal.slots.map((slot) => (
                         <div
@@ -699,15 +749,15 @@ export const CombatPlanView: React.FC<Props> = ({
         </InfoBanner>
       ))}
 
-      {/* Кондиция — Apple 3-системы с Highlights */}
+      {/* Кондиция — Apple: только фактически собранные модальности */}
       {(shown as any).conditioning && (
         <SectionCard
           icon="🏃"
-          title="Кондиция — 3 системы"
+          title={condTitle}
           subtitle={`Вне зала ${outside?.sessionsPerWeek ?? 0}× · объём ×${outsideMetrics?.volumeMultiplier ?? 1}`}
           accent
         >
-          <GroupHeading icon="⚡️" text="Alactic / Lactic / Aerobic" desc="Issurin ATR — кондиция по неделям" />
+          <GroupHeading icon="⚡️" text={condModalityLabel || 'модальности'} desc="Issurin ATR — кондиция по неделям" />
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
             {(shown as any).conditioning.sessions.map((week: any[], wi: number) => (
               <div
@@ -749,19 +799,30 @@ export const CombatPlanView: React.FC<Props> = ({
               </div>
             ))}
           </div>
-          <div
-            style={{
-              fontSize: 11,
-              color: '#fff',
-              background: 'rgba(59,130,246,0.08)',
-              padding: '6px 10px',
-              borderRadius: 8,
-              border: '0.5px solid rgba(59,130,246,0.14)',
-            }}
-          >
-            <Highlight color="#3b82f6">Alactic 8×10с</Highlight> · <Highlight color="#ef4444">Lactic 5×3′</Highlight> ·{' '}
-            <Highlight color="#0ea5e9">Aerobic 40′ Zone2</Highlight>
-          </div>
+          {condModalities.length > 0 && (
+            <div
+              style={{
+                fontSize: 11,
+                color: '#fff',
+                background: 'rgba(59,130,246,0.08)',
+                padding: '6px 10px',
+                borderRadius: 8,
+                border: '0.5px solid rgba(59,130,246,0.14)',
+              }}
+            >
+              {condModalities
+                .filter((m) => !!CONDITIONING_REF[m])
+                .map((m, i) => {
+                  const ref = CONDITIONING_REF[m]!;
+                  return (
+                    <React.Fragment key={m}>
+                      {i > 0 ? ' · ' : null}
+                      <Highlight color={ref.color}>{ref.text}</Highlight>
+                    </React.Fragment>
+                  );
+                })}
+            </div>
+          )}
         </SectionCard>
       )}
 
@@ -1549,7 +1610,7 @@ export const CombatPlanView: React.FC<Props> = ({
               🖨 Печать
             </button>
             <button
-              onClick={onExportProgram}
+              onClick={() => onExportProgram?.(shown)}
               style={{ ...BTN_PRIMARY, ...blockedDim }}
               disabled={blocked}
               title={blockedTitle}

@@ -8,7 +8,12 @@ import type { CombatInput, CombatPlan } from '../../../engines/combat/combat.typ
 import type { OutsideLoad } from '../../../engines/outside-load.engine';
 import { defaultOutsideLoadFor, computeOutsideMetrics } from '../../../engines/outside-load.engine';
 import { localIsoDate } from '../../../core/local-date';
-import { combatACWR, combatACWRHonest, combatHrvReport, combatHrvReportWithSource } from '../../../engines/combat/combat-monitoring.engine';
+import {
+  combatACWR,
+  combatACWRHonest,
+  combatHrvReport,
+  combatHrvReportWithSource,
+} from '../../../engines/combat/combat-monitoring.engine';
 import { sparringToOutsideLoad, normalizeSparringLoad } from '../../../engines/combat/combat-sparring.engine';
 import { loadAnnualCB } from '../../../engines/combat/combat-annual';
 import type { AnnualCB } from '../../../engines/combat/combat-annual';
@@ -23,11 +28,11 @@ export function useCombatWizard() {
   const [weeks, setWeeks] = useState(6);
   const [days, setDays] = useState(3);
   const [weightCut, setWeightCut] = useState(0);
-  const [waterMode, setWaterMode] = useState<'stable'|'load_cut'>('stable');
-  const [sodiumMode, setSodiumMode] = useState<'stable'|'moderate_cut'>('stable');
-  const [carbMode, setCarbMode] = useState<'stable'|'deplete_reload'>('stable');
+  const [waterMode, setWaterMode] = useState<'stable' | 'load_cut'>('stable');
+  const [sodiumMode, setSodiumMode] = useState<'stable' | 'moderate_cut'>('stable');
+  const [carbMode, setCarbMode] = useState<'stable' | 'deplete_reload'>('stable');
   const [heatSessions, setHeatSessions] = useState(false);
-  const [weighInType, setWeighInType] = useState<'day_before_24h'|'same_day_2h'>('day_before_24h');
+  const [weighInType, setWeighInType] = useState<'day_before_24h' | 'same_day_2h'>('day_before_24h');
   const [confirmedManipulation, setConfirmedManipulation] = useState(false);
   const [orsSodium, setOrsSodium] = useState(65);
   const [weightCutFiber, setWeightCutFiber] = useState(10);
@@ -45,31 +50,47 @@ export function useCombatWizard() {
   const [sparringEnabled, setSparringEnabled] = useState(false);
   /** Э1.1: средняя длительность из журнала спарринга (кнопка «Из журнала»). */
   const [sparringAvgDur, setSparringAvgDur] = useState<number | null>(null);
-  const [fightStyle, setFightStyle] = useState<'striker'|'grappler'|'hybrid'>('hybrid');
+  const [fightStyle, setFightStyle] = useState<'striker' | 'grappler' | 'hybrid'>('hybrid');
   const [avoidAxialLoad, setAvoidAxialLoad] = useState(false);
   const [equipment, setEquipment] = useState<string[]>([]);
   const [mobility, setMobility] = useState<string[]>([]);
   const [injuries, setInjuries] = useState<any[]>([]);
   const [injInput, setInjInput] = useState('');
   const [injExclude, setInjExclude] = useState(false);
-  const [bodyweight, setBodyweight] = useState(80);
-  const [sex, setSex] = useState<'male'|'female'>('male');
+  /** PRO-7: 0 = вес не указан. Раньше 80 кг уходило в движок как «настоящая»
+   *  масса, и каждый план с UI получал КБЖУ/LEA фиктивного атлета. */
+  const [bodyweight, setBodyweight] = useState(0);
+  const [sex, setSex] = useState<'male' | 'female'>('male');
   const [age, setAge] = useState(28);
   const [fightDate, setFightDate] = useState('');
   /** Э5.4: длительность поединка (мин) — энергопрофиль в rationale/интелидже. */
   const [fightMinutes, setFightMinutes] = useState(0);
   const [taperWeeks, setTaperWeeks] = useState(2);
   const [startDate, setStartDate] = useState(() => localIsoDate());
-  const [acwr, setAcwr] = useState<{ ratio:number; zone:string; method?: 'ewma_uncoupled' | 'ra_coupled'; shortHistory?: boolean }|null>(null);
+  const [acwr, setAcwr] = useState<{
+    ratio: number;
+    zone: string;
+    method?: 'ewma_uncoupled' | 'ra_coupled';
+    shortHistory?: boolean;
+  } | null>(null);
   // VBT из визарда убран (решение 2026-09-27): velocityLoss/vbtBest/vbtLast/
   // vbtPerLift/vbtHistory больше не пишутся в план. Движки и старые планы
   // эти поля по-прежнему читают — обратная совместимость не сломана.
-  const [hrvLine, setHrvLine] = useState<string|null>(null);
+  const [hrvLine, setHrvLine] = useState<string | null>(null);
   const [patternId, setPatternId] = useState('');
-  const [workMax, setWorkMax] = useState<Record<string,number>>({ bench:80, squat:90, deadlift:100, chest:80, back:70, quads:90, hamstrings:80, shoulders:50 });
-  const [workMaxByExercise, setWorkMaxByExercise] = useState<Record<string,number>>({});
+  const [workMax, setWorkMax] = useState<Record<string, number>>({
+    bench: 80,
+    squat: 90,
+    deadlift: 100,
+    chest: 80,
+    back: 70,
+    quads: 90,
+    hamstrings: 80,
+    shoulders: 50,
+  });
+  const [workMaxByExercise, setWorkMaxByExercise] = useState<Record<string, number>>({});
   const [showExactWM, setShowExactWM] = useState(false);
-  const [plan, setPlan] = useState<CombatPlan|null>(null);
+  const [plan, setPlan] = useState<CombatPlan | null>(null);
   const [history, setHistory] = useState<CombatPlan[]>([]);
   const [annual, setAnnual] = useState<AnnualCB | null>(() => loadAnnualCB());
   const [diaryLoad, setDiaryLoad] = useState<number | null>(null);
@@ -103,7 +124,11 @@ export function useCombatWizard() {
   const outsideMetrics = useMemo(() => {
     if (!outsideEnabled) return computeOutsideMetrics(null);
     if (sparringEnabled) {
-      const sl = normalizeSparringLoad({ hardSparSessions: sparringHard, techSparSessions: sparringTech, wrestlingSessions: sparringWrest });
+      const sl = normalizeSparringLoad({
+        hardSparSessions: sparringHard,
+        techSparSessions: sparringTech,
+        wrestlingSessions: sparringWrest,
+      });
       return computeOutsideMetrics(sparringToOutsideLoad(sl, discipline));
     }
     return computeOutsideMetrics(outside);
@@ -123,58 +148,185 @@ export function useCombatWizard() {
           const dur = Number(s?.durationMin);
           return Number.isFinite(rpe) && Number.isFinite(dur) && rpe > 0 && dur > 0 ? rpe * dur : 0;
         };
-        const week = arr.slice(-7).reduce((a:any, s:any)=> a + sessionAU(s), 0);
+        const week = arr.slice(-7).reduce((a: any, s: any) => a + sessionAU(s), 0);
         setDiaryLoad(week);
-        try{
+        try {
           // P6: честный ACWR — EWMA-uncoupled при ≥14д, иначе RA-coupled с пометкой (одна шкала sRPE×мин)
           const daily: Record<string, number> = {};
-          for(const s of arr){ const d=(s.date||'').slice(0,10); if(d) daily[d]=(daily[d]||0)+sessionAU(s); }
+          for (const s of arr) {
+            const d = (s.date || '').slice(0, 10);
+            if (d) daily[d] = (daily[d] || 0) + sessionAU(s);
+          }
           const vals = Object.values(daily).slice(-28);
-          if(vals.length>=7){
+          if (vals.length >= 7) {
             const h = combatACWRHonest(vals);
-            if (h.report) setAcwr({ ratio: h.report.ratio, zone: h.report.zone, method: h.method, shortHistory: h.shortHistory });
+            if (h.report)
+              setAcwr({ ratio: h.report.ratio, zone: h.report.zone, method: h.method, shortHistory: h.shortHistory });
             else {
-              const acute = vals.slice(-7).reduce((a,c)=>a+c,0)/7;
-              const chronic = vals.reduce((a,c)=>a+c,0)/vals.length;
-              const r = combatACWR(acute*7, chronic*7);
+              const acute = vals.slice(-7).reduce((a, c) => a + c, 0) / 7;
+              const chronic = vals.reduce((a, c) => a + c, 0) / vals.length;
+              const r = combatACWR(acute * 7, chronic * 7);
               setAcwr({ ratio: r.ratio, zone: r.zone, method: 'ra_coupled', shortHistory: true });
             }
           }
-        }catch{}
+        } catch {}
       }
-      try{
+      try {
         // P6: HRV с источником — один замер честно помечен, а не молчаливый null
         const h = combatHrvReportWithSource() || combatHrvReport();
-        if(h) setHrvLine(`HRV ${h.last}мс (ср ${h.mean}±${h.sd}) — ${h.grade}: ${h.note}${(h as any).source === 'single' ? ' (1 замер)' : ''}`);
+        if (h)
+          setHrvLine(
+            `HRV ${h.last}мс (ср ${h.mean}±${h.sd}) — ${h.grade}: ${h.note}${(h as any).source === 'single' ? ' (1 замер)' : ''}`,
+          );
         else setHrvLine(null);
-      }catch{ setHrvLine(null); }
+      } catch {
+        setHrvLine(null);
+      }
     } catch {}
   }, [plan]);
 
   return {
     // step
-    step, setStep,
-    discipline, setDiscipline, goal, setGoal, level, setLevel, weeks, setWeeks, days, setDays,
-    weightCut, setWeightCut, waterMode, setWaterMode, sodiumMode, setSodiumMode, carbMode, setCarbMode, heatSessions, setHeatSessions, weighInType, setWeighInType, confirmedManipulation, setConfirmedManipulation, orsSodium, setOrsSodium,
-    weightCutFiber, setWeightCutFiber, weightCutSteps, setWeightCutSteps,
-    methodology, setMethodology, dupMode, setDupMode, intensityTech, setIntensityTech,
-    periodizationModel, setPeriodizationModel, conditioningMode, setConditioningMode,
-    outside, setOutside, outsideEnabled, setOutsideEnabled, sparringHard, setSparringHard, sparringTech, setSparringTech, sparringWrest, setSparringWrest, sparringEnabled, setSparringEnabled,
-    sparringAvgDur, setSparringAvgDur,
-    fightStyle, setFightStyle, avoidAxialLoad, setAvoidAxialLoad,
-    equipment, setEquipment, mobility, setMobility, injuries, setInjuries, injInput, setInjInput, injExclude, setInjExclude,
-    bodyweight, setBodyweight, sex, setSex, age, setAge,
-    fightDate, setFightDate, taperWeeks, setTaperWeeks, startDate, setStartDate,
-    fightMinutes, setFightMinutes,
-    acwr, setAcwr, hrvLine, setHrvLine,
-    patternId, setPatternId,
-    workMax, setWorkMax, workMaxByExercise, setWorkMaxByExercise, showExactWM, setShowExactWM,
-    plan, setPlan, history, setHistory, annual, setAnnual, diaryLoad, setDiaryLoad, msg, setMsg,
-    annualWeeks, setAnnualWeeks, annualCycles, setAnnualCycles, competitionName, setCompetitionName, competitionDate, setCompetitionDate, competitionWeight, setCompetitionWeight, competitionPriority, setCompetitionPriority,
-    concussionHistory, setConcussionHistory, neckExtensionKg, setNeckExtensionKg, neckFlexExtRatio, setNeckFlexExtRatio,
-    neckLevelOverride, setNeckLevelOverride, weakSide, setWeakSide,
-    weightClass, setWeightClass, weightClassLimitKg, setWeightClassLimitKg, weightClassRuleset, setWeightClassRuleset, travelMode, setTravelMode, lutealPhase, setLutealPhase,
-    courseIntensity, setCourseIntensity,
+    step,
+    setStep,
+    discipline,
+    setDiscipline,
+    goal,
+    setGoal,
+    level,
+    setLevel,
+    weeks,
+    setWeeks,
+    days,
+    setDays,
+    weightCut,
+    setWeightCut,
+    waterMode,
+    setWaterMode,
+    sodiumMode,
+    setSodiumMode,
+    carbMode,
+    setCarbMode,
+    heatSessions,
+    setHeatSessions,
+    weighInType,
+    setWeighInType,
+    confirmedManipulation,
+    setConfirmedManipulation,
+    orsSodium,
+    setOrsSodium,
+    weightCutFiber,
+    setWeightCutFiber,
+    weightCutSteps,
+    setWeightCutSteps,
+    methodology,
+    setMethodology,
+    dupMode,
+    setDupMode,
+    intensityTech,
+    setIntensityTech,
+    periodizationModel,
+    setPeriodizationModel,
+    conditioningMode,
+    setConditioningMode,
+    outside,
+    setOutside,
+    outsideEnabled,
+    setOutsideEnabled,
+    sparringHard,
+    setSparringHard,
+    sparringTech,
+    setSparringTech,
+    sparringWrest,
+    setSparringWrest,
+    sparringEnabled,
+    setSparringEnabled,
+    sparringAvgDur,
+    setSparringAvgDur,
+    fightStyle,
+    setFightStyle,
+    avoidAxialLoad,
+    setAvoidAxialLoad,
+    equipment,
+    setEquipment,
+    mobility,
+    setMobility,
+    injuries,
+    setInjuries,
+    injInput,
+    setInjInput,
+    injExclude,
+    setInjExclude,
+    bodyweight,
+    setBodyweight,
+    sex,
+    setSex,
+    age,
+    setAge,
+    fightDate,
+    setFightDate,
+    taperWeeks,
+    setTaperWeeks,
+    startDate,
+    setStartDate,
+    fightMinutes,
+    setFightMinutes,
+    acwr,
+    setAcwr,
+    hrvLine,
+    setHrvLine,
+    patternId,
+    setPatternId,
+    workMax,
+    setWorkMax,
+    workMaxByExercise,
+    setWorkMaxByExercise,
+    showExactWM,
+    setShowExactWM,
+    plan,
+    setPlan,
+    history,
+    setHistory,
+    annual,
+    setAnnual,
+    diaryLoad,
+    setDiaryLoad,
+    msg,
+    setMsg,
+    annualWeeks,
+    setAnnualWeeks,
+    annualCycles,
+    setAnnualCycles,
+    competitionName,
+    setCompetitionName,
+    competitionDate,
+    setCompetitionDate,
+    competitionWeight,
+    setCompetitionWeight,
+    competitionPriority,
+    setCompetitionPriority,
+    concussionHistory,
+    setConcussionHistory,
+    neckExtensionKg,
+    setNeckExtensionKg,
+    neckFlexExtRatio,
+    setNeckFlexExtRatio,
+    neckLevelOverride,
+    setNeckLevelOverride,
+    weakSide,
+    setWeakSide,
+    weightClass,
+    setWeightClass,
+    weightClassLimitKg,
+    setWeightClassLimitKg,
+    weightClassRuleset,
+    setWeightClassRuleset,
+    travelMode,
+    setTravelMode,
+    lutealPhase,
+    setLutealPhase,
+    courseIntensity,
+    setCourseIntensity,
     outsideMetrics,
   };
 }

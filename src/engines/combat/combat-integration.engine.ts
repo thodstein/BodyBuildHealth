@@ -6,11 +6,22 @@ import type { CombatPlan } from './combat.types';
 import { weightCutNutritionForWeek, weightCutFiberForWeek, weightCutOrsProtocol, combatWeightCutToMealInput } from './combat-weight-cut.engine';
 
 export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; fiberG: number | null; waterMl: number | null; sodiumMg: number | null; weeklyTrainingKcal?: number | null; note: string; weighInType?: string; orsMmol?: number; mealInput?: any } {
-  const bw = (plan.inputSnapshot as any)?.bodyweight || 80;
-  const sex = (plan.inputSnapshot as any)?.sex || 'male';
-  const wcProtocol = (plan.inputSnapshot as any)?.weightCutProtocol || null;
+  const snap: any = plan.inputSnapshot || {};
+  const rawBw = Number(snap.bodyweightKg ?? snap.bodyweight);
+  const bw = Number.isFinite(rawBw) && rawBw > 30 ? rawBw : null;
+  const sex = snap.sex || 'male';
+  const wcProtocol = snap.weightCutProtocol || null;
+  // Без массы тела КБЖУ не считаем: прежний фолбэк 80 кг — выдуманный атлет,
+  // а payload уходит в IndividualPlanContext и применяет macros пользователю.
+  if (bw == null) {
+    return {
+      kcal: null, proteinG: null, carbsG: null, fatG: null, fiberG: null,
+      waterMl: null, sodiumMg: null, weeklyTrainingKcal: null,
+      note: 'Укажите вес тела в антропометрии — КБЖУ моста не рассчитаны',
+    };
+  }
   // если есть весогонка — берём точный nutrition из weight-cut (ISSN) для недели 1 (camp) как payload
-  if (wcProtocol && bw > 30) {
+  if (wcProtocol) {
     const nut = weightCutNutritionForWeek(1, plan.weeks, wcProtocol, bw, sex);
     const meal = combatWeightCutToMealInput(1, plan.weeks, wcProtocol, bw, sex);
     const fiber = weightCutFiberForWeek(1, plan.weeks, wcProtocol);
@@ -169,6 +180,8 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
         fightStyle: snap.fightStyle,
         patternId: plan.patternId,
         weeks: plan.weeks,
+        lowImpactMode: snap.lowImpactMode === true,
+        impactLoad: plan.impactLoad ?? null,
       },
     },
   };

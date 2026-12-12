@@ -707,8 +707,12 @@ export function addCompetitionTaperOnly(
           (b) => b.phase === 'taper' && !(taperEnd < b.startWeek || taperStart > b.startWeek + b.weeks - 1),
         );
         if (hasOverlap) {
-          // перекрытие таперов — не вставляем второй, просто помечаем ближайший блок
-          for (const b of next.blocks) if (w >= b.startWeek && w < b.startWeek + b.weeks) b.fightDate = comp.date;
+          // P1-7: перекрытие таперов — второй тапер не создаём; блок помечаем,
+          // только если боя у него ещё нет. Раньше fightDate перезаписывался, и
+          // удаление второго боя снимало тапер первого (remove ищет по дате).
+          for (const b of next.blocks) {
+            if (w >= b.startWeek && w < b.startWeek + b.weeks && b.fightDate == null) b.fightDate = comp.date;
+          }
           return next;
         }
         // найдём блок, содержащий taperStart (`taperStart < start+weeks` —
@@ -754,7 +758,8 @@ export function addCompetitionTaperOnly(
         }
       }
       // fallback: просто помечаем блок
-      for (const b of next.blocks) if (w >= b.startWeek && w < b.startWeek + b.weeks) b.fightDate = comp.date;
+      for (const b of next.blocks)
+        if (w >= b.startWeek && w < b.startWeek + b.weeks && b.fightDate == null) b.fightDate = comp.date;
     }
   } catch {}
   return next;
@@ -776,6 +781,15 @@ export function addCompetitionToAnnual(
 }
 
 /**
+ * P1-7: честный ответ для UI — создан ли тапер этого боя (блок id `taper_<compId>`).
+ * При перекрытии с чужим тапером бой остаётся в `competitions`, но тапера нет.
+ */
+export function taperCreatedFor(annual: AnnualCB | null | undefined, compId: string): boolean {
+  const tag = `taper_${compId}`;
+  return (annual?.blocks || []).some((b) => !!b && String(b.id) === tag);
+}
+
+/**
  * Удаление боя. Бой нельзя было удалить вообще: он оставался в annual.competitions
  * навсегда, а его тапер-блок — тоже. Здесь снимаем и бой, и созданный под него
  * taper-блок, склеивая `_pre`/`_post` обратно и пересчитывая startWeek (иначе год
@@ -791,7 +805,16 @@ export function removeCompetitionFromAnnual(annual: AnnualCB, compId: string): A
     updatedAt: new Date().toISOString(),
   } as AnnualCB;
   if (!comp.date) return next;
-  const kept = next.blocks.filter((b) => !(b.phase === 'taper' && b.fightDate === comp.date));
+  // P1-7: тапер боя опознаём по id `taper_<compId>` (для легаси-годов без такого
+  // id — по fightDate). Тапер, чей id принадлежит ДРУГОМУ бою, не трогаем:
+  // раньше второй бой в ту же/соседнюю неделю перезаписывал fightDate первого,
+  // и удаление второго снимало чужой тапер.
+  const ownTaperId = `taper_${comp.id}`;
+  const belongsToOtherFight = (b: AnnualCBBlock) =>
+    b.phase === 'taper' && String(b.id).startsWith('taper_') && String(b.id) !== ownTaperId;
+  const isOwnTaper = (b: AnnualCBBlock) =>
+    b.phase === 'taper' && !belongsToOtherFight(b) && (String(b.id) === ownTaperId || b.fightDate === comp.date);
+  const kept = next.blocks.filter((b) => !isOwnTaper(b));
   if (kept.length !== next.blocks.length) {
     const merged: AnnualCBBlock[] = [];
     for (const b of kept) {
@@ -809,9 +832,21 @@ export function removeCompetitionFromAnnual(annual: AnnualCB, compId: string): A
       cur += b.weeks;
     }
     next.blocks = merged;
-    next.totalWeeks = cur - 1;
+    // PRO-7: удаление боя не должно укорачивать год — возвращаем недели в блоки.
+    const originalTotal = Number(annual.totalWeeks) > 0 ? Math.round(annual.totalWeeks) : null;
+    if (originalTotal) {
+      normalizeAnnualBlockWeeks(merged, originalTotal);
+      let cur2 = 1;
+      for (const b of merged) {
+        b.startWeek = cur2;
+        cur2 += b.weeks;
+      }
+      next.totalWeeks = originalTotal;
+    } else {
+      next.totalWeeks = cur - 1;
+    }
   } else {
-    for (const b of next.blocks) if (b.fightDate === comp.date) b.fightDate = null;
+    for (const b of next.blocks) if (!belongsToOtherFight(b) && b.fightDate === comp.date) b.fightDate = null;
   }
   return next;
 }

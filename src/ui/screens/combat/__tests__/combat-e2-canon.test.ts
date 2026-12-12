@@ -96,7 +96,7 @@ describe('E2.4/E5 — удаление боя и обратный отсчёт',
   it('removeCompetitionFromAnnual снимает и бой, и его taper-блок', () => {
     expect(ANNUAL).toContain('export function removeCompetitionFromAnnual');
     // без этого год «разъезжался» на длину тапера после удаления
-    expect(ANNUAL).toMatch(/kept\s*=\s*next\.blocks\.filter\([\s\S]{0,200}phase === 'taper'/);
+    expect(ANNUAL).toMatch(/kept\s*=\s*next\.blocks\.filter\([\s\S]{0,200}(phase === 'taper'|isOwnTaper)/);
     expect(ANNUAL).toMatch(/next\.blocks = merged/);
     expect(ANNUAL).toMatch(/next\.totalWeeks = cur - 1/);
   });

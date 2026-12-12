@@ -121,7 +121,8 @@ describe('PRO-6 impact-gate: recomputeImpactLoad честен после пра�
 
     expect(plan.impactLoad!.plyoSets).toBe(factPlyoSets(plan));
     expect(plan.impactLoad!.plyoSets).not.toBe(999);
-    expect(plan.impactLoad!.jumpSets).toBeLessThanOrEqual(plan.impactLoad!.plyoSets);
+    // PRO-7: jumpSets включает слэм (HIGH_IMPACT_IDS), plyoSets — только прыжки.
+    expect(plan.impactLoad!.jumpSets).toBeGreaterThanOrEqual(plan.impactLoad!.plyoSets);
     expect(plan.impactLoad!.jumpSets).toBeGreaterThan(0);
     expect(plan.impactLoad!.perWeek.length).toBe(plan.weeks);
     expect(plan.impactLoad!.perWeek.every((n) => n >= 0)).toBe(true);

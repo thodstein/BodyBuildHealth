@@ -1031,8 +1031,13 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     rationale.push(
       `Протокол весогонки: ${wcProtocol.targetLossKg}кг за ${wcProtocol.weeksOut}нед · в плане ${delivered}нед · вода ${CB_RU_MODE[wcProtocol.waterMode] || wcProtocol.waterMode} · Na ${CB_RU_MODE[wcProtocol.sodiumMode] || wcProtocol.sodiumMode} · угли ${CB_RU_MODE[wcProtocol.carbMode] || wcProtocol.carbMode}${wcProtocol.heatSessions ? ' · сауна' : ''}`,
     );
-    const nut = weightCutNutritionForWeek(1, wcWeeks, wcProtocol, input.bodyweight || 80, input.sex as any);
-    if (nut.kcal)
+    // PRO-7: без массы не выдумываем 80 кг — строка КБЖУ не печатается.
+    const bwNut = Number(input.bodyweight);
+    const nut =
+      Number.isFinite(bwNut) && bwNut > 30
+        ? weightCutNutritionForWeek(1, wcWeeks, wcProtocol, bwNut, input.sex as any)
+        : null;
+    if (nut && nut.kcal)
       rationale.push(
         `Питание W1: ${nut.kcal}ккал P${nut.proteinG}/C${nut.carbsG} · вода ${nut.waterMl}мл Na ${nut.sodiumMg}мг`,
       );
@@ -1740,24 +1745,23 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // PRO-6: честная сводка ударной нагрузки по ФАКТУ плана (после бюджетного
   // трима). Без порогов и гейтов — валидированной кумулятивной метрики для
   // единоборств нет (инструментальные капы мерят peak acceleration, не план).
+  // PRO-7: plyoSets — только прыжковое плио (группа plyo, 3 id), а jumpSets —
+  // ВСЕ высокоударные сеты (HIGH_IMPACT_IDS: прыжки + med_ball_slam): слэм
+  // запрещён lowImpactMode и обязан учитываться в «ударных сетах».
   const impactPerWeek = weeksData.map((wk) =>
     wk.sessions.reduce(
       (a, sess) => a + sess.exercises.filter((e) => inCombatGroup(e.id, 'plyo')).reduce((x, e) => x + e.sets, 0),
       0,
     ),
   );
-  const jumpIds = new Set<string>(HIGH_IMPACT_IDS.filter((id) => id !== 'med_ball_slam'));
+  const impactIds = new Set<string>(HIGH_IMPACT_IDS);
   const impactLoad = {
     plyoSets: impactPerWeek.reduce((a, b) => a + b, 0),
     jumpSets: weeksData.reduce(
       (a, wk) =>
         a +
         wk.sessions.reduce(
-          (x, sess) =>
-            x +
-            sess.exercises
-              .filter((e) => jumpIds.has(e.id))
-              .reduce((y, e) => y + e.sets, 0),
+          (x, sess) => x + sess.exercises.filter((e) => impactIds.has(e.id)).reduce((y, e) => y + e.sets, 0),
           0,
         ),
       0,
@@ -2188,6 +2192,42 @@ export function canonicalInjuries(list: any): any {
 }
 
 /**
+ * PRO-7: VBT-входы в каноническом виде для combatPlanId. Билдер читает
+ * `velocityLossPct` (скаляр), `velocityLossPerLift` (per-id) и `vbtHistory`
+ * (EWMA по лифту) — они меняют RIR/вес, но раньше не входили в id: две
+ * материально разные сборки получали один id и `saveCombatPlan` затирал историю.
+ * История — отсортированные пары `exercise|date|velocity`, чтобы порядок лога
+ * не менял id. `null` — входа нет (undefined/пустая история/неположительные
+ * значения, которые билдер игнорирует): id планов без VBT остаётся прежним.
+ */
+function canonicalVbtInputs(input: any): {
+  velocityLossPct: number | null;
+  velocityLossPerLift: any;
+  vbtHistory: any;
+} | null {
+  const rawLoss = input?.velocityLossPct;
+  const lossPct = typeof rawLoss === 'number' && Number.isFinite(rawLoss) && rawLoss > 0 ? rawLoss : null;
+
+  const rawPerLift = input?.velocityLossPerLift;
+  const perLiftObj: Record<string, number> = {};
+  if (rawPerLift && typeof rawPerLift === 'object') {
+    for (const [k, v] of Object.entries(rawPerLift)) {
+      if (typeof v === 'number' && Number.isFinite(v) && v > 0) perLiftObj[k] = v;
+    }
+  }
+  const perLift = Object.keys(perLiftObj).length ? canonicalInputValue(perLiftObj) : null;
+
+  const rawHist = input?.vbtHistory;
+  const hist =
+    Array.isArray(rawHist) && rawHist.length
+      ? canonicalInputValue(rawHist.map((e: any) => `${e?.liftId ?? ''}|${e?.date ?? ''}|${e?.velocity ?? ''}`))
+      : null;
+
+  if (lossPct == null && perLift == null && hist == null) return null;
+  return { velocityLossPct: lossPct, velocityLossPerLift: perLift, vbtHistory: hist };
+}
+
+/**
  * Идентификатор плана = хеш ЗНАЧИМЫХ входов (не Date.now/random).
  * Одинаковый вход → одинаковый id: планы можно диффать, дедуплицировать
  * в хранилище и в годовом плане, а rebuild с теми же параметрами идемпотентен.
@@ -2286,6 +2326,8 @@ export function combatPlanId(input: any): string {
     neckExtensionKg: input?.neckExtensionKg ?? null,
     neckFlexExtRatio: input?.neckFlexExtRatio ?? null,
     weightClass: input?.weightClass || null,
+    // PRO-7: VBT-входы (скаляр, per-lift, история) — см. canonicalVbtInputs.
+    ...(canonicalVbtInputs(input) ?? {}),
   };
   return `cb_${fnv1a(JSON.stringify(stable))}`;
 }
@@ -2336,9 +2378,7 @@ export function validateCombatPlan(plan: CombatPlan): { ok: boolean; warnings: s
   // упражнений входные гейты не отменяют. Наборы дедуплицируются (Set ниже).
   // PRO-6: impact-warning пересчитывается по факту — старая копия из снимка не должна
   // пережить удаление высокоударного упражнения.
-  const saved = (plan.validation?.warnings || []).filter(
-    (w) => !w.startsWith('Режим «меньше ударной нагрузки»:'),
-  );
+  const saved = (plan.validation?.warnings || []).filter((w) => !w.startsWith('Режим «меньше ударной нагрузки»:'));
   for (const w of saved) if (!warnings.includes(w)) warnings.push(w);
   const savedErr = plan.validation?.errors || [];
   for (const e of savedErr) if (!errors.includes(e)) errors.push(e);

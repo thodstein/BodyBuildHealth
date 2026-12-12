@@ -8,6 +8,8 @@ import { ruCount, RU_SETS } from '../ru-plural';
 import { getCombat } from './combat-volume';
 import { weekGroupSets } from './combat-groups';
 import { cbSessionTagName, cbDisciplineName, cbAnnualPhaseName } from './combat-builder.engine';
+import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
+import { buildMealSchedule, type MealSchedule } from './combat-meal-schedule';
 import { saveBlobApk, saveTextFileApk } from '../../core/apk-share';
 
 const CB_RU_GOAL_X: Record<string, string> = {
@@ -46,6 +48,35 @@ function escHtml(s: string): string {
 function escCell(v: any): string {
   const s = String(v ?? '');
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** PRO-7: раскладка КБЖУ недели 1 — тот же вход, что у PlanView: ккал собирает
+ *  weightCutNutritionForWeek (P*4 + C*4 + F*9), поэтому остаток калорий после
+ *  белка и углей и есть жир. Нет данных — null, не правдоподобные нули. */
+function combatMealSchedule(plan: CombatPlan): MealSchedule | null {
+  const snap: any = plan.inputSnapshot || {};
+  const proto = snap.weightCutProtocol;
+  if (!proto) return null;
+  const rawBw = Number(snap.bodyweightKg ?? snap.bodyweight);
+  const bw = Number.isFinite(rawBw) && rawBw > 30 ? rawBw : undefined;
+  const sex = snap.sex || 'male';
+  const nut = weightCutNutritionForWeek(1, plan.weeks, proto, bw, sex);
+  if (nut.kcal == null || nut.proteinG == null || nut.carbsG == null) return null;
+  const fatG = Math.round((nut.kcal - nut.proteinG * 4 - nut.carbsG * 4) / 9);
+  return buildMealSchedule({ kcal: nut.kcal, proteinG: nut.proteinG, carbsG: nut.carbsG, fatG });
+}
+
+/** PRO-7: блок «Раскладка КБЖУ» (шапка + 4 приёма) для HTML-XLSX. */
+function buildMealScheduleHtmlX(plan: CombatPlan): string {
+  const schedule = combatMealSchedule(plan);
+  if (!schedule) return '';
+  const rows = schedule.slots
+    .map(
+      (slot) =>
+        `<tr><td>${escCell(slot.title)}</td><td>${escCell(slot.time)}</td><td>${slot.kcal}</td><td>${slot.proteinG}</td><td>${slot.fatG}</td><td>${slot.carbsG}</td></tr>`,
+    )
+    .join('');
+  return `<h3 style="margin:8px 0 4px;">Раскладка КБЖУ по приёмам (неделя 1, пример)</h3><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px;"><tr style="background:#1f1f23;color:#fff;"><th>Приём</th><th>Время</th><th>ккал</th><th>Б</th><th>Ж</th><th>У</th></tr>${rows}</table><p style="font-size:10px;color:#6b7280;margin:4px 0 0;">Равномерная раскладка — не меню продуктов.</p>`;
 }
 
 export function buildCombatXlsxHtml(plan: CombatPlan): string {
@@ -126,14 +157,19 @@ export function buildCombatXlsxHtml(plan: CombatPlan): string {
     snap.fightStyle
       ? `<tr><td>Стиль</td><td>${escCell(snap.fightStyle === 'striker' ? 'ударник' : snap.fightStyle === 'grappler' ? 'борец' : 'гибрид')} — ${snap.fightStyle === 'striker' ? 'ротация+плио' : snap.fightStyle === 'grappler' ? 'шея/хват' : 'баланс'}</td></tr>`
       : '',
+    plan.impactLoad
+      ? `<tr><td>Ударная нагрузка</td><td>ударных ${plan.impactLoad.jumpSets} · hard spar ${plan.impactLoad.hardSparSessions}/нед</td></tr>`
+      : '',
+    snap.lowImpactMode === true ? `<tr><td>Режим</td><td>меньше ударной нагрузки</td></tr>` : '',
   ]
     .filter(Boolean)
     .join('');
   const metaTable = metaRows
     ? `<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;margin:8px 0;font-size:11px;"><tr style="background:#1f1f23;color:#fff;"><th>Параметр</th><th>Значение</th></tr>${metaRows}</table>`
     : '';
+  const mealTable = buildMealScheduleHtmlX(plan);
   const hash = `cb-${plan.discipline}-${plan.weeks}w-${plan.patternId}`;
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;padding:12px;color:#111} h2{margin:0} h3{margin:8px 0 4px} table th{background:#1f1f23;color:#fff} @media print{body{padding:8px}}</style></head><body><h2>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL_X[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL_X[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px;">${header}${ganttRow}</table><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;margin:6px 0;font-size:11px;"><tr style="background:#1f1f23;color:#fff;"><th>Heatmap</th>${plan.weeksData.map((w) => `<th>Н${w.week}</th>`).join('')}</tr>${heatRows}</table>${metaTable}${weeksHtml}<div style="margin-top:12px;font-size:10px;color:#6b7280;">hash: ${escHtml(hash)} · #combat-xlsx · Excel HTML</div></body></html>`;
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta charset="utf-8"><style>body{font-family:Calibri,Arial,sans-serif;padding:12px;color:#111} h2{margin:0} h3{margin:8px 0 4px} table th{background:#1f1f23;color:#fff} @media print{body{padding:8px}}</style></head><body><h2>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL_X[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL_X[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px;">${header}${ganttRow}</table><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;margin:6px 0;font-size:11px;"><tr style="background:#1f1f23;color:#fff;"><th>Heatmap</th>${plan.weeksData.map((w) => `<th>Н${w.week}</th>`).join('')}</tr>${heatRows}</table>${metaTable}${mealTable}${weeksHtml}<div style="margin-top:12px;font-size:10px;color:#6b7280;">hash: ${escHtml(hash)} · #combat-xlsx · Excel HTML</div></body></html>`;
 }
 
 export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
@@ -236,6 +272,22 @@ export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
         'Стиль',
         snap.fightStyle === 'striker' ? 'ударник' : snap.fightStyle === 'grappler' ? 'борец' : 'гибрид',
       ]);
+    // PRO-7: сводки PRO-6 попадают и в бинарный .xlsx (не только в HTML-фолбэк).
+    if (plan.impactLoad)
+      meta.push([
+        'Ударная нагрузка',
+        `ударных ${plan.impactLoad.jumpSets} · hard spar ${plan.impactLoad.hardSparSessions}/нед`,
+      ]);
+    if (snap.lowImpactMode === true) meta.push(['Режим', 'меньше ударной нагрузки']);
+    const meal = combatMealSchedule(plan);
+    if (meal) {
+      for (const slot of meal.slots) {
+        meta.push([
+          `${slot.title} (${slot.time})`,
+          `${slot.kcal} ккал · Б ${slot.proteinG} · Ж ${slot.fatG} · У ${slot.carbsG}`,
+        ]);
+      }
+    }
     meta.push(['Hash', `cb-${plan.discipline}-${plan.weeks}w-${plan.patternId}`]);
     const ws3 = XLSX.utils.aoa_to_sheet(meta);
     ws3['!cols'] = [{ wch: 16 }, { wch: 48 }];

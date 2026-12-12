@@ -4,8 +4,11 @@
  */
 import type { CombatPlan } from './combat.types';
 import { buildFightWeekProtocol } from './combat-fight-week.engine';
+import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
+import { buildMealSchedule } from './combat-meal-schedule';
 import { ruCount, RU_SETS } from '../ru-plural';
 import { cbSessionTagName, cbDisciplineName, cbAnnualPhaseName } from './combat-builder.engine';
+import { HIGH_IMPACT_IDS } from './combat-selection';
 import { buildCombatReport } from './combat-finalize.engine';
 import { saveCsvApk, saveTextFileApk, printHtmlApk } from '../../core/apk-share';
 
@@ -61,6 +64,30 @@ function escCsv(v: any): string {
   return s;
 }
 
+/** PRO-7: раскладка КБЖУ недели 1 для печати — тот же вход, что у PlanView:
+ *  ккал собирает weightCutNutritionForWeek (P*4 + C*4 + F*9), поэтому остаток
+ *  калорий после белка и углей и есть жир. Нет данных — пустая строка, не нули. */
+function buildMealScheduleHtml(plan: CombatPlan): string {
+  const snap: any = plan.inputSnapshot || {};
+  const proto = snap.weightCutProtocol;
+  if (!proto) return '';
+  const rawBw = Number(snap.bodyweightKg ?? snap.bodyweight);
+  const bw = Number.isFinite(rawBw) && rawBw > 30 ? rawBw : undefined;
+  const sex = snap.sex || 'male';
+  const nut = weightCutNutritionForWeek(1, plan.weeks, proto, bw, sex);
+  if (nut.kcal == null || nut.proteinG == null || nut.carbsG == null) return '';
+  const fatG = Math.round((nut.kcal - nut.proteinG * 4 - nut.carbsG * 4) / 9);
+  const schedule = buildMealSchedule({ kcal: nut.kcal, proteinG: nut.proteinG, carbsG: nut.carbsG, fatG });
+  if (!schedule) return '';
+  const rows = schedule.slots
+    .map(
+      (slot) =>
+        `<tr><td>${escHtml(slot.title)}</td><td>${escHtml(slot.time)}</td><td>${slot.kcal}</td><td>${slot.proteinG}</td><td>${slot.fatG}</td><td>${slot.carbsG}</td></tr>`,
+    )
+    .join('');
+  return `<h3>Раскладка КБЖУ по приёмам (неделя 1, пример)</h3><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Приём</th><th>Время</th><th>ккал</th><th>Б</th><th>Ж</th><th>У</th></tr>${rows}</table><p style="font-size:10px;color:#6b7280;margin:4px 0 0">Равномерная раскладка — не меню продуктов.</p>`;
+}
+
 export function buildCombatPrintHtml(plan: CombatPlan): string {
   const phaseColor: Record<string, string> = {
     accumulation: '#3b82f6',
@@ -109,6 +136,23 @@ export function buildCombatPrintHtml(plan: CombatPlan): string {
     ? `<p><b>Спарринг:</b> жёсткий ${(plan.inputSnapshot as any).sparringLoad.hardSparSessions}× RPE 8.5 / технический ${(plan.inputSnapshot as any).sparringLoad.techSparSessions}× RPE 5.5 / борьба ${(plan.inputSnapshot as any).sparringLoad.wrestlingSessions}× RPE 7.5 — Collins шея +0.45кг=−5% сотряс</p>`
     : '';
   const wcSnap = (plan.inputSnapshot as any)?.weightCutProtocol;
+  // PRO-7: сводки PRO-6 (ударная нагрузка, безударный режим, раскладка КБЖУ)
+  // раньше жили только на экране — распечатанный план их не нёс.
+  const impact = plan.impactLoad
+    ? `<p><b>Ударная нагрузка:</b> ударных сетов ${plan.impactLoad.jumpSets} (прыжки ${plan.impactLoad.plyoSets}) за цикл · hard spar ${plan.impactLoad.hardSparSessions}/нед из входа · без порога (валидированной кумулятивной метрики нет)</p>`
+    : '';
+  const highImpactLeft = (plan.weeksData || []).some((w) =>
+    (w.sessions || []).some((sess) =>
+      (sess.exercises || []).some((ex) => (HIGH_IMPACT_IDS as readonly string[]).includes(ex.id)),
+    ),
+  );
+  const lowImpact =
+    (plan.inputSnapshot as any)?.lowImpactMode === true
+      ? highImpactLeft
+        ? `<p style="color:#b45309">⚠️ Режим «меньше ударной нагрузки»: в плане остались ударные упражнения — проверьте замену</p>`
+        : `<p style="color:#b45309">⚠️ Режим «меньше ударной нагрузки»: прыжковое плио и слэм не назначены</p>`
+      : '';
+  const meal = buildMealScheduleHtml(plan);
   const wcut = wcSnap
     ? `<p><b>Весогонка ISSN 2025:</b> ${wcSnap.targetLossKg}кг · ${wcSnap.weighInType === 'same_day_2h' ? 'взвешивание в день' : 'взвешивание за 24ч'} · вода ${CB_RU_MODE[wcSnap.waterMode] || escHtml(wcSnap.waterMode)} · Na ${CB_RU_MODE[wcSnap.sodiumMode] || escHtml(wcSnap.sodiumMode)} · угли ${CB_RU_MODE[wcSnap.carbMode] || escHtml(wcSnap.carbMode)} · ORS ${wcSnap.orsSodiumMmolPerDl || 65} mmol/дл · волокно ${wcSnap.fiberGPerDay || 10}г${wcSnap.confirmedManipulation ? ' · подтверждено' : ''}<br/><i style="font-size:10px;color:#6b7280">Post: ORS 1-1.5л/ч 50-90 mmol → ≤60г/ч углей → 8-12г/кг (сильная) / 4-7г/кг (умеренная) за 24ч · 125-150% жидкости · жиры исключить 6ч</i></p>`
     : '';
@@ -141,7 +185,7 @@ export function buildCombatPrintHtml(plan: CombatPlan): string {
     .join('');
   const gantt = `<div style="display:flex;height:14px;border-radius:6px;overflow:hidden;border:0.5px solid #e5e7eb;margin:8px 0 4px">${ganttSegs}</div><div style="display:flex;justify-content:space-between;font-size:8px;color:#6b7280"><span>Нед 1</span><span>Нед ${plan.weeks}</span></div>`;
   const hash = `cb-${plan.discipline}-${plan.weeks}w-${plan.patternId}-${plan.weeksData.map((w) => w.phase[0]).join('')}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} ${plan.weeks}нед ${escHtml(plan.patternId)}</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}h2{margin:0}h3{margin:12px 0 6px}table th{background:#f3f4f6} @media print{body{padding:8px}}</style></head><body><h2>Единоборства: ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2>${gantt}<p>Модель ${escHtml(CB_RU_MODEL[(plan.inputSnapshot as any)?.periodizationModel] || (plan.inputSnapshot as any)?.periodizationModel || 'ATR 5/3/2')} · DUP ${escHtml(CB_RU_DUP[(plan.inputSnapshot as any)?.dupMode] || (plan.inputSnapshot as any)?.dupMode || 'выкл')} · ${(plan.inputSnapshot as any)?.fightDate ? `бой ${(plan.inputSnapshot as any).fightDate} тапер ${(plan.inputSnapshot as any)?.taperWeeks || 1}нед` : ''}</p>${sparr}${wcut}${fight}${fstyle}${axial}${weeks}${cond}<h3>Обоснование</h3><ul>${rationale}</ul>${errs ? `<h3>Ошибки (сборка заблокирована)</h3><ul>${errs}</ul>` : ''}${warns ? `<h3>Предупреждения</h3><ul>${warns}</ul>` : ''}<div style="margin-top:12px;padding:8px 10px;background:#f3f4f6;border-radius:6px;font-size:10px;color:#6b7280">hash: ${escHtml(hash)} · #combat-plan · Ctrl+P → PDF</div></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} ${plan.weeks}нед ${escHtml(plan.patternId)}</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}h2{margin:0}h3{margin:12px 0 6px}table th{background:#f3f4f6} @media print{body{padding:8px}}</style></head><body><h2>Единоборства: ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(CB_RU_GOAL[plan.goal] || plan.goal)} · ${escHtml(CB_RU_LEVEL[plan.level] || plan.level)} · ${plan.weeks}нед · ${escHtml(plan.patternId)}</h2>${gantt}<p>Модель ${escHtml(CB_RU_MODEL[(plan.inputSnapshot as any)?.periodizationModel] || (plan.inputSnapshot as any)?.periodizationModel || 'ATR 5/3/2')} · DUP ${escHtml(CB_RU_DUP[(plan.inputSnapshot as any)?.dupMode] || (plan.inputSnapshot as any)?.dupMode || 'выкл')} · ${(plan.inputSnapshot as any)?.fightDate ? `бой ${(plan.inputSnapshot as any).fightDate} тапер ${(plan.inputSnapshot as any)?.taperWeeks || 1}нед` : ''}</p>${sparr}${impact}${lowImpact}${wcut}${meal}${fight}${fstyle}${axial}${weeks}${cond}<h3>Обоснование</h3><ul>${rationale}</ul>${errs ? `<h3>Ошибки (сборка заблокирована)</h3><ul>${errs}</ul>` : ''}${warns ? `<h3>Предупреждения</h3><ul>${warns}</ul>` : ''}<div style="margin-top:12px;padding:8px 10px;background:#f3f4f6;border-radius:6px;font-size:10px;color:#6b7280">hash: ${escHtml(hash)} · #combat-plan · Ctrl+P → PDF</div></body></html>`;
 }
 
 /**

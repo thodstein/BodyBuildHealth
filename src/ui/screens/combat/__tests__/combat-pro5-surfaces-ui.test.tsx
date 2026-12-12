@@ -32,7 +32,7 @@ const mkPlan = (over: any = {}) =>
 describe('PRO-5 — объём шеи на карточке разведки', () => {
   it('строка объёма шеи приходит из neckVolumeCheck', () => {
     const html = renderToStaticMarkup(<CbCampIntelCard plan={mkPlan()} />);
-    expect(html).toContain('Объём шеи по неделям');
+    expect(html).toContain('Плоскости шеи по неделям');
     expect(html).toMatch(/нед 1: \d+\/\d+\/\d+\/\d+/);
     expect(html).toContain('Collins');
   });
@@ -43,12 +43,12 @@ describe('PRO-5 — счётчик сгонок на экране замеров
     localStorage.setItem(COMBAT_CUTS_KEY, JSON.stringify([{ date: localIsoDate(), lossKg: 4, bodyweightKg: 80 }]));
     const html = renderToStaticMarkup(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(html).toContain('data-cb="cut-history"');
-    expect(html).toContain('Сгонок за 12 мес: 1');
+    expect(html).toContain('За 12 мес: 1 сгонка');
     expect(html).toContain('RED-S');
   });
 
   it('без записей — честный ноль, а не выдуманный порог', () => {
     const html = renderToStaticMarkup(<CbCampMeasurementsCard plan={mkPlan()} />);
-    expect(html).toContain('Сгонок за 12 мес: 0');
+    expect(html).toContain('За 12 мес: 0');
   });
 });

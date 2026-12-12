@@ -52,6 +52,7 @@ import {
   autoAnnualWithFightTaper,
   mergeAnnualPreservingManual,
   buildAnnualPlans,
+  taperCreatedFor,
 } from '../../../engines/combat/combat-annual';
 import { autoCombatCyclePhase } from '../../../engines/combat/combat-female-cycle';
 import { parseHoldSeconds } from '../../../engines/combat/combat-core.engine';
@@ -778,11 +779,13 @@ export const CombatConstructor: React.FC = () => {
     return extra;
   };
 
-  /** PRO-5: протокол весогонки — тот же для плана и для блоков года. */
+  /** PRO-5: протокол весогонки — тот же для плана и для блоков года.
+   *  PRO-7: без массы (≤30 кг) не подставляем фиктивный вес — движок сам
+   *  отдаёт null для КБЖУ/LEA. */
   const buildWcProtocol = () =>
     weightCut > 0
       ? buildWeightCutProtocol(weightCut, {
-          startWeightKg: bodyweight,
+          startWeightKg: bodyweight > 30 ? bodyweight : undefined,
           waterMode,
           sodiumMode,
           carbMode,
@@ -845,7 +848,7 @@ export const CombatConstructor: React.FC = () => {
       taperWeeks: fightDate ? taperWeeks : undefined,
       startDate,
       fightMinutes: fightMinutes > 0 ? fightMinutes : undefined,
-      bodyweight,
+      bodyweight: bodyweight > 30 ? bodyweight : undefined,
       sex,
       age,
       workMax: workMax as any,
@@ -967,7 +970,15 @@ export const CombatConstructor: React.FC = () => {
         discipline,
         goal,
       };
-      localStorage.setItem('he_combat_nutrition_payload', JSON.stringify(nut));
+      // PRO-7: без массы тела мост отдаёт kcal=null — не пишем «пустой» payload,
+      // иначе кнопка «Применить» в питании включала ручной режим без целей.
+      if (nut.kcal == null) {
+        try {
+          localStorage.removeItem('he_combat_nutrition_payload');
+        } catch {}
+      } else {
+        localStorage.setItem('he_combat_nutrition_payload', JSON.stringify(nut));
+      }
       const cardio: CombatCardioPayload | null = (() => {
         const c = combatToCardioPayload(p);
         return c ? { planId: p.id, ...c } : null;
@@ -982,7 +993,10 @@ export const CombatConstructor: React.FC = () => {
           localStorage.removeItem('he_combat_cardio_payload');
         } catch {}
       }
-      window.dispatchEvent(new CustomEvent('he-combat-updated', { detail: { planId: p.id, nutrition: nut, cardio } }));
+      const nutForEvent = nut.kcal == null ? null : nut;
+      window.dispatchEvent(
+        new CustomEvent('he-combat-updated', { detail: { planId: p.id, nutrition: nutForEvent, cardio } }),
+      );
     } catch {}
     try {
       const hist = loadCombatPlans().slice(0, 6);
@@ -1200,17 +1214,20 @@ export const CombatConstructor: React.FC = () => {
     });
   };
 
-  const exportToUserProgram = () => {
-    if (!plan) return;
+  /** PRO-7: PlanView может прислать показанный вариант — экспортируем его,
+   *  а не скрытый live-план. Без аргумента — текущая сборка. */
+  const exportToUserProgram = (p?: CombatPlan) => {
+    const src = p || plan;
+    if (!src) return;
     // Гейт внутри функции (оборона в глубину: кнопки disabled, но прямой вызов тоже блочится)
-    if (isCombatPlanBlocked(plan)) {
+    if (isCombatPlanBlocked(src)) {
       setMsg('⛔ Экспорт заблокирован — сначала исправьте ошибки');
       setTimeout(() => setMsg(''), 2600);
       return;
     }
     // P0-5: полноценный UserProgram (direction:'combat' + недельная форма) —
     // раньше объект отбраковывался saveUserProgram, а тост врал
-    const prog = combatPlanToUserProgram(plan);
+    const prog = combatPlanToUserProgram(src);
     // trySaveUserProgram честно сообщает об отказе localStorage (квота/приватный режим):
     // раньше saveUserProgram глотал исключение, и тост «Экспортировано» врал.
     const saved = trySaveUserProgram(prog);
@@ -1266,10 +1283,11 @@ export const CombatConstructor: React.FC = () => {
       setTimeout(() => setMsg(''), 2200);
       return;
     }
+    const compId = `comp_${Date.now()}`;
     const next = addCompetitionToAnnual(
       ann,
       {
-        id: `comp_${Date.now()}`,
+        id: compId,
         name: competitionName,
         date: competitionDate,
         weightClass: competitionWeight || undefined,
@@ -1284,7 +1302,12 @@ export const CombatConstructor: React.FC = () => {
     }
     saveAnnualCB(next);
     setAnnual(next);
-    setMsg(`✦ Бой добавлен (${competitionPriority === 'secondary' ? 'мини-тапер 1нед' : 'тапер 2нед'})`);
+    // PRO-7: не обещаем тапер, если недели заняты другим боем.
+    setMsg(
+      taperCreatedFor(next, compId)
+        ? `✦ Бой добавлен (${competitionPriority === 'secondary' ? 'мини-тапер 1нед' : 'тапер 2нед'})`
+        : '✦ Бой добавлен без тапера — недели заняты другим боем',
+    );
     setTimeout(() => setMsg(''), 1800);
     setCompetitionName('');
     setCompetitionDate('');
@@ -1292,10 +1315,11 @@ export const CombatConstructor: React.FC = () => {
   };
   const handleRemoveCompetition = (id: string) => {
     if (!annual) return;
+    const hadTaper = taperCreatedFor(annual, id);
     const next = removeCompetitionFromAnnual(annual, id);
     saveAnnualCB(next);
     setAnnual(next);
-    setMsg('✕ Бой удалён — тапер-блок снят, год пересобран');
+    setMsg(hadTaper ? '✕ Бой удалён — тапер-блок снят, год пересобран' : '✕ Бой удалён — тапера у него не было');
     setTimeout(() => setMsg(''), 1800);
   };
   const handleRemoveAnnual = () => {
@@ -1357,7 +1381,7 @@ export const CombatConstructor: React.FC = () => {
         daysPerWeek: days,
         patternId: patternId || null,
         weightCutKg: weightCut > 0 ? weightCut : undefined,
-        bodyweight,
+        bodyweight: bodyweight > 30 ? bodyweight : undefined,
         sex,
         cyclePhase: phase,
         equipment,
@@ -1419,7 +1443,11 @@ export const CombatConstructor: React.FC = () => {
       return;
     }
     try {
-      setPlan(JSON.parse(JSON.stringify(b.plan)));
+      const p = JSON.parse(JSON.stringify(b.plan)) as CombatPlan;
+      setPlan(p);
+      // PRO-7: режим «без прыжков» — часть входа плана; без восстановления
+      // тумблер показывал выключено, а следующий билд возвращал прыжки.
+      setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
       go('plan');
       doMsg(`📂 План блока (нед ${b.startWeek}-${b.startWeek + b.weeks - 1}) загружен в конструктор`);
     } catch {
@@ -1522,7 +1550,7 @@ export const CombatConstructor: React.FC = () => {
   );
   void SelectWrap;
 
-  const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет`;
+  const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight > 30 ? `${bodyweight}кг` : 'вес —'} · ${age} лет`;
   const outsideSummary =
     sparringEnabled && outsideEnabled
       ? `спарринг ${sparringHard + sparringTech + sparringWrest}×`
@@ -1856,7 +1884,7 @@ export const CombatConstructor: React.FC = () => {
                 }}
               >
                 Профиль: <Highlight color="#a855f7">{sex === 'male' ? 'Мужской' : 'Женский'}</Highlight> ·{' '}
-                <Highlight>{bodyweight}кг</Highlight> · <Highlight>{age} лет</Highlight>
+                <Highlight>{bodyweight > 30 ? `${bodyweight}кг` : 'кг'}</Highlight> · <Highlight>{age} лет</Highlight>
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px,1fr))', gap: 10 }}>
                 <CombatPopupSelect
@@ -1885,6 +1913,11 @@ export const CombatConstructor: React.FC = () => {
                   onChange={(v) => setConcussionHistory(v)}
                 />
               </div>
+              {bodyweight <= 30 && (
+                <div data-cb="bodyweight-hint">
+                  <InfoBanner tone="warn">Укажите вес — без него КБЖУ/LEA не считаются</InfoBanner>
+                </div>
+              )}
               {age <= 15 && (
                 <InfoBanner tone="warn">
                   Подросток 14–15: только изометрия шеи (мост/динамика/плио/сани убраны), hard spar запрещён,
@@ -1998,8 +2031,11 @@ export const CombatConstructor: React.FC = () => {
                 />
               </div>
               <div style={{ fontSize: 10.5, color: '#fff' }}>
-                Cutoff экстензии 3.71 N/кг (≈{(bodyweight * 0.378).toFixed(1)}кг при {bodyweight}кг) · flex/ext &gt;0.74
-                — риск ×3 (подростки регби 2024) · шея — модифицируемый фактор, не гарантия (JOSPT)
+                Cutoff экстензии 3.71 N/кг
+                {bodyweight > 30
+                  ? ` (≈${(bodyweight * 0.378).toFixed(1)}кг при ${bodyweight}кг)`
+                  : ' (укажите вес для пересчёта в кг)'}{' '}
+                · flex/ext &gt;0.74 — риск ×3 (подростки регби 2024) · шея — модифицируемый фактор, не гарантия (JOSPT)
               </div>
               <CbSwitch
                 checked={travelMode === 'hotel'}
@@ -2351,6 +2387,11 @@ export const CombatConstructor: React.FC = () => {
                   : 'Выключена — стабильный режим'
               }
             >
+              {bodyweight <= 30 && (
+                <div data-cb="wc-weight-hint">
+                  <InfoBanner tone="warn">Укажите вес — без него КБЖУ/LEA не считаются</InfoBanner>
+                </div>
+              )}
               <Field label={`Сгонка · ${weightCut} кг`}>
                 <input
                   type="range"
@@ -2439,6 +2480,7 @@ export const CombatConstructor: React.FC = () => {
                     </div>
                   )}
                   {weightClassLimitKg > 30 &&
+                    bodyweight > 30 &&
                     weightClassLine(bodyweight, weightCut, weightClassLimitKg, weightClass) && (
                       <InfoBanner tone={bodyweight - weightCut <= weightClassLimitKg ? 'ok' : 'warn'}>
                         {weightClassLine(bodyweight, weightCut, weightClassLimitKg, weightClass)}
@@ -3435,7 +3477,10 @@ export const CombatConstructor: React.FC = () => {
                     data-cb="plan-load"
                     style={BTN}
                     onClick={() => {
-                      setPlan(sp);
+                      const p = sp as CombatPlan;
+                      setPlan(p);
+                      // PRO-7: восстановить lowImpactMode из снимка загруженного плана
+                      setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
                       go('plan');
                       doMsg('📂 План загружен — правьте и сохраняйте');
                     }}
@@ -3558,7 +3603,7 @@ export const CombatConstructor: React.FC = () => {
                   🖨 Печать
                 </button>
                 <button
-                  onClick={exportToUserProgram}
+                  onClick={() => exportToUserProgram()}
                   style={{ ...BTN_PRIMARY, ...(isCombatPlanBlocked(plan) ? { opacity: 0.4 } : {}) }}
                   disabled={isCombatPlanBlocked(plan)}
                   title={isCombatPlanBlocked(plan) ? 'Сначала исправьте ошибки' : undefined}

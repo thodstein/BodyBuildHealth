@@ -186,6 +186,16 @@ export const CbCampCharts: React.FC<{ plan: CombatPlan }> = ({ plan }) => {
             countText={ruCount(acwrValues.length, RU_POINTS)}
           />
         )}
+        {showAcwr && (() => {
+          const last = extra.acwr[extra.acwr.length - 1];
+          const col =
+            last.zone === 'dangerous' ? '#ef4444' : last.zone === 'caution' ? '#f59e0b' : last.zone === 'undertrained' ? '#60a5fa' : '#34c759';
+          return (
+            <div data-cb="acwr-zone" style={{ fontSize: 10.5, color: '#fff' }}>
+              <Highlight color={col}>зона {last.zone}</Highlight> · последний {last.ratio.toFixed(2)} · ориентир, не прогноз травмы
+            </div>
+          );
+        })()}
         <div style={{ fontSize: 10, color: '#fff', display: 'flex', gap: 8, flexWrap: 'wrap' }}>
           <span><Highlight color="#f59e0b">▮</Highlight> деload</span>
           <span><Highlight color="#60a5fa">▮</Highlight> тапер</span>

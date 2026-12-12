@@ -10,11 +10,17 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { readFileSync } from 'node:fs';
 import React from 'react';
 import { CbCampMeasurementsCard } from '../cb-camp-measurements';
-import { writeScreenManual } from '../../../../engines/combat/combat-measurements.engine';
+import { writeScreenManual, saveRedsCheck } from '../../../../engines/combat/combat-measurements.engine';
 
 beforeEach(() => localStorage.clear());
 
 const mkPlan = (): any => ({ id: 'pro6', inputSnapshot: {}, weeks: 4, weeksData: [] });
+const mkPlanSex = (sex: 'male' | 'female'): any => ({
+  id: `pro6-${sex}`,
+  inputSnapshot: { sex },
+  weeks: 4,
+  weeksData: [],
+});
 
 describe('PRO-6 UI: чек-лист RED-S на карточке замеров', () => {
   it('видны «Скрининг RED-S» и ровно 8 пунктов с data-id', () => {
@@ -49,6 +55,35 @@ describe('PRO-6 UI: чек-лист RED-S на карточке замеров',
     const html = renderToStaticMarkup(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(html).toContain('data-cb="reds-manual-hint"');
     expect(html).toContain('Чек-лист сейчас перекрыт ручным числом');
+  });
+});
+
+describe('PRO-7 UI: пункт про менструацию только у женского профиля', () => {
+  it('мужской профиль: 7 пунктов, счётчик «из 7», вопроса про цикл нет', () => {
+    const html = renderToStaticMarkup(<CbCampMeasurementsCard plan={mkPlanSex('male')} />);
+    const items = html.match(/data-cb="reds-item"/g) || [];
+    expect(items).toHaveLength(7);
+    expect(html).not.toContain('data-id="menstrual_cycle"');
+    expect(html).not.toContain('Нарушение менструального цикла');
+    expect(html).toContain('Отмечено 0 из 7');
+    expect(html).toContain('для текущего профиля');
+  });
+
+  it('женский профиль: 8 пунктов, аменорея на месте', () => {
+    const html = renderToStaticMarkup(<CbCampMeasurementsCard plan={mkPlanSex('female')} />);
+    const items = html.match(/data-cb="reds-item"/g) || [];
+    expect(items).toHaveLength(8);
+    expect(html).toContain('data-id="menstrual_cycle"');
+    expect(html).toContain('Нарушение менструального цикла');
+    expect(html).toContain('Отмечено 0 из 8');
+  });
+
+  it('мужской счётчик не поднимает отмеченная аменорея', () => {
+    saveRedsCheck({ menstrual_cycle: true, fatigue_persistent: true });
+    const male = renderToStaticMarkup(<CbCampMeasurementsCard plan={mkPlanSex('male')} />);
+    expect(male).toContain('Отмечено 1 из 7');
+    const female = renderToStaticMarkup(<CbCampMeasurementsCard plan={mkPlanSex('female')} />);
+    expect(female).toContain('Отмечено 2 из 8');
   });
 });
 

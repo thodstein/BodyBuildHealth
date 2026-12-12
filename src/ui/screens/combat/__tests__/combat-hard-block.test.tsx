@@ -47,6 +47,10 @@ describe('Combat hard-block сборки', () => {
 
   it('контроль: чистый план сохраняется и рассылается', async () => {
     render(<CombatConstructor />);
+    // PRO-7: вес больше не подставляется (80 кг по умолчанию удалены) — задаём явно,
+    // иначе честный мост отдаёт kcal=null и payload не пишется.
+    go('2 Атлет');
+    setPopupNumber(/Вес тела/, '80');
     go('4 Сплит');
     fireEvent.click(screen.getByRole('button', { name: /Собрать PRO-план/ }));
     await screen.findByText('Сводка плана', {}, { timeout: 25000 });

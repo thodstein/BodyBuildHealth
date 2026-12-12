@@ -139,7 +139,7 @@ describe('E1.7.3 — контракт в коде (source-guard)', () => {
   });
 
   it('срез берётся из упражнений своей сессии', () => {
-    expect(body).toMatch(/sess\.exercises\.filter\(e => inCombatGroup/);
+    expect(body).toMatch(/sess\.exercises\.filter\(\(?e\)?\s*=>\s*inCombatGroup/);
   });
 
   it('внутрисессионная сортировка: самые объёмные первыми', () => {

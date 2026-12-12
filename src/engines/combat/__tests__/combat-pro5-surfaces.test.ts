@@ -82,7 +82,7 @@ describe('PRO-5 — cutHistoryNote', () => {
 
   it('при >0 — только факт, RED-S и DOI, без порога «≥3 = блок»', () => {
     const note = cutHistoryNote({ total12mo: 2, lastDate: '2026-11-01' })!;
-    expect(note).toContain('Сгонок за 12 мес: 2');
+    expect(note).toContain('За 12 мес: 2 сгонки');
     expect(note).toContain('2026-11-01');
     expect(note).toContain('RED-S');
     expect(note).toContain('doi:10.3389/fspor.2025.1599131');

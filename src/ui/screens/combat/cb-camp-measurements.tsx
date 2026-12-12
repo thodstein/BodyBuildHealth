@@ -51,12 +51,12 @@ import {
   resolveScreenInputs,
   COMBAT_TESTS_KEY,
   estimateTrainingKcalFromDiary,
-  REDS_CHECK_ITEMS,
   REDS_CHECK_CAVEAT,
   REDS_CHECK_SOURCE,
   loadRedsCheck,
   saveRedsCheck,
   redsCheckCount,
+  redsCheckItemsFor,
   loadCombatCuts,
   cutHistorySummary,
   cutHistoryNote,
@@ -123,6 +123,10 @@ export const CbCampMeasurementsCard: React.FC<{
   heatSessions?: number | null;
 }> = ({ plan, trainingKcal, sleepHours, cat2Flags, kcal, ffmKg, heatSessions }) => {
   const snap: any = plan?.inputSnapshot || {};
+
+  // P1: пол профиля решает, задавать ли пункт про менструальный цикл.
+  // Мусор из снапшота трактуем как «пол не указан» — тогда показываем все пункты.
+  const profileSex: 'male' | 'female' | null = snap?.sex === 'male' || snap?.sex === 'female' ? snap.sex : null;
 
   // ── журнал веса ──
   const [weighins, setWeighins] = useState<ReturnType<typeof loadWeighIns>>(() => loadWeighIns());
@@ -279,14 +283,17 @@ export const CbCampMeasurementsCard: React.FC<{
   // Чек-лист RED-S: источник числа пунктов RED-S, пока пользователь не ввёл ручное число.
   const [reds, setReds] = useState<Record<string, boolean>>(() => loadRedsCheck());
   const [redsMsg, setRedsMsg] = useState<string | null>(null);
-  const redsCount = useMemo(() => redsCheckCount(reds), [reds]);
+  // Пункты и счётчик — только применимые к полу: у мужчины аменореи нет (7 пунктов).
+  const redsItems = useMemo(() => redsCheckItemsFor(profileSex), [profileSex]);
+  const redsCount = useMemo(() => redsCheckCount(reds, profileSex), [reds, profileSex]);
   const resolved = useMemo(
     () =>
       resolveScreenInputs(
         { kcal, trainingKcal: trainingKcal ?? autoTraining.kcal, ffmKg, cat2Flags, heatSessions },
         manual,
+        { sex: profileSex },
       ),
-    [kcal, trainingKcal, autoTraining.kcal, ffmKg, cat2Flags, heatSessions, manual, reds],
+    [kcal, trainingKcal, autoTraining.kcal, ffmKg, cat2Flags, heatSessions, manual, reds, profileSex],
   );
   // Подпись источника: авто-расход из дневника не должен называться «из плана».
   const srcName = useCallback(
@@ -427,7 +434,7 @@ export const CbCampMeasurementsCard: React.FC<{
         {cutNote ? (
           <Line tone="warn">{cutNote}</Line>
         ) : (
-          <span>Сгонок за 12 мес: {cutSummary.total12mo} — записей сгонки нет.</span>
+          <span>За 12 мес: {ruCount(cutSummary.total12mo, ['сгонка', 'сгонки', 'сгонок'])} — записей сгонки нет.</span>
         )}
       </div>
 
@@ -704,7 +711,7 @@ export const CbCampMeasurementsCard: React.FC<{
         <div data-cb="reds-check" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
           <Highlight>🩺 Скрининг RED-S</Highlight>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-            {REDS_CHECK_ITEMS.map((item) => {
+            {redsItems.map((item) => {
               const on = reds[item.id] === true;
               return (
                 <button
@@ -735,7 +742,7 @@ export const CbCampMeasurementsCard: React.FC<{
             })}
           </div>
           <span data-cb="reds-count" style={{ fontSize: 12, color: '#fff' }}>
-            Отмечено {redsCount} из {REDS_CHECK_ITEMS.length}
+            Отмечено {redsCount} из {redsItems.length} — для текущего профиля
           </span>
           {redsMsg ? (
             <div data-cb="reds-msg" role="status" style={{ fontSize: 12, color: '#fff' }}>

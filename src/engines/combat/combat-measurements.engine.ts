@@ -11,6 +11,7 @@
 import type { SparringLoad } from './combat-sparring.engine';
 import { loadCardioLog, estimateCardioEntryKcal, type CardioLogEntry } from '../lms/cardio-diary.engine';
 import { localIsoDate } from '../../core/local-date';
+import { ruCount } from '../ru-plural';
 
 // ─── 8.1 Журнал веса ───────────────────────────────────────────────────────
 
@@ -1040,10 +1041,17 @@ export function testBattery(rows: TestEntry[]): TestBattery {
 // Это НЕ диагностический балл CAT2: стратификацию (green/yellow/orange/red)
 // делает врач, поэтому громкая подпись «CAT2» здесь неуместна.
 
-export const REDS_CHECK_ITEMS: { id: string; label: string; domain: string }[] = [
+export const REDS_CHECK_ITEMS: { id: string; label: string; domain: string; sex?: 'female' }[] = [
   { id: 'fatigue_persistent', label: 'Постоянная усталость, не проходящая после отдыха', domain: 'fatigue' },
   { id: 'bone_stress_injury', label: 'Повторяющиеся стресс-переломы или боли в костях', domain: 'bone' },
-  { id: 'menstrual_cycle', label: 'Нарушение менструального цикла / аменорея', domain: 'menstrual' },
+  {
+    id: 'menstrual_cycle',
+    label: 'Нарушение менструального цикла / аменорея',
+    domain: 'menstrual',
+    // домен RED-S «менструальная дисфункция» существует только у женщин:
+    // мужчине этот пункт не задаём и в счётчик не берём
+    sex: 'female',
+  },
   { id: 'libido_low', label: 'Снижение либидо', domain: 'endocrine' },
   { id: 'immune_frequent', label: 'Частые простуды/инфекции', domain: 'immune' },
   { id: 'gi_training', label: 'Проблемы ЖКТ на тренировках (вздутие, диарея, запор)', domain: 'gi' },
@@ -1062,7 +1070,15 @@ export const REDS_CHECK_SOURCE = 'IOC RED-S 2018 (PMID 29773536) · IOC REDs CAT
 export const REDS_CHECK_CAVEAT =
   'Это скрининг по доменам, а не диагностический балл CAT2: стратификацию риска (green/yellow/orange/red) делает врач.';
 
-const REDS_CHECK_IDS = new Set(REDS_CHECK_ITEMS.map((item) => item.id));
+/**
+ * Пункты, применимые к полу профиля: при `'male'` пункт про менструальный
+ * цикл скрыт (7 пунктов), иначе — весь список из 8. `null`/`undefined`
+ * (пол не указан) трактуем как «показываем всё», чтобы ничего не терять.
+ */
+export function redsCheckItemsFor(sex?: 'male' | 'female' | null): typeof REDS_CHECK_ITEMS {
+  if (sex === 'male') return REDS_CHECK_ITEMS.filter((item) => item.sex !== 'female');
+  return REDS_CHECK_ITEMS;
+}
 
 /** Только известные id и только boolean: мусор из хранилища не считается симптомом. */
 export function loadRedsCheck(): Record<string, boolean> {
@@ -1088,9 +1104,10 @@ export function saveRedsCheck(next: Record<string, boolean>): boolean {
   }
 }
 
-export function redsCheckCount(check: Record<string, boolean>): number {
+/** Отмеченные пункты, применимые к полу: у мужчины аменорея не считается. */
+export function redsCheckCount(check: Record<string, boolean>, sex?: 'male' | 'female' | null): number {
   let count = 0;
-  for (const id of REDS_CHECK_IDS) if (check?.[id] === true) count++;
+  for (const item of redsCheckItemsFor(sex)) if (check?.[item.id] === true) count++;
   return count;
 }
 
@@ -1191,10 +1208,12 @@ export function clearScreenField(f: ScreenField): ScreenManual {
 /**
  * Итог: ручное значение выигрывает у авто, авто — у «нет данных».
  * `autoKcal` приходит из плана (combatToNutritionPayload), `autoFfm` — из профиля.
+ * `opts.sex` сужает чек-лист RED-S: мужчине пункт про менструальный цикл не задаётся.
  */
 export function resolveScreenInputs(
   auto: Partial<Record<ScreenField, number | null>>,
   manual: ScreenManual,
+  opts?: { sex?: 'male' | 'female' | null },
 ): ScreenResolved {
   const pick = (f: ScreenField) => {
     if (typeof manual[f] === 'number') return { v: manual[f], s: 'manual' as ScreenSource };
@@ -1213,7 +1232,7 @@ export function resolveScreenInputs(
   // чек-лист перекрыт (см. data-cb="reds-manual-hint").
   const c = (() => {
     if (typeof manual.cat2Flags === 'number') return { v: manual.cat2Flags, s: 'manual' as ScreenSource };
-    const checked = redsCheckCount(loadRedsCheck());
+    const checked = redsCheckCount(loadRedsCheck(), opts?.sex);
     if (checked > 0) return { v: checked, s: 'checklist' as ScreenSource };
     const a = plausibleScreen('cat2Flags', auto.cat2Flags ?? null);
     if (a !== null) return { v: a, s: 'auto' as ScreenSource };
@@ -1789,5 +1808,5 @@ export function cutHistorySummary(
 export function cutHistoryNote(summary: { total12mo: number; lastDate: string | null }): string | null {
   if (!summary || !(summary.total12mo > 0)) return null;
   const last = summary.lastDate ? ` (последняя ${summary.lastDate})` : '';
-  return `Сгонок за 12 мес: ${summary.total12mo}${last}. Повторные циклы сгонки связаны с риском RED-S — проверьте энергетическую доступность (LEA-скрин). Источник: Bulínová 2025, doi:10.3389/fspor.2025.1599131`;
+  return `За 12 мес: ${ruCount(summary.total12mo, ['сгонка', 'сгонки', 'сгонок'])}${last}. Повторные циклы сгонки связаны с риском RED-S — проверьте энергетическую доступность (LEA-скрин). Источник: Bulínová 2025, doi:10.3389/fspor.2025.1599131`;
 }

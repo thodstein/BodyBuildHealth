@@ -4,7 +4,7 @@
  * Source-guard: лист замены в CombatPlanView фильтрует id тем же admit-гейтом,
  * swapEx в конструкторе гейтит до мутации, сводка пересчитывается после правок,
  * а карточка разведки выводит impactLoad под хуком data-cb="impact-load".
- * DOM: CbCampIntelCard на плане с impactLoad содержит «Прыжковых сетов»,
+ * DOM: CbCampIntelCard на плане с impactLoad содержит «Ударных сетов»,
  * без impactLoad строки нет.
  */
 import { describe, it, expect, beforeEach } from 'vitest';
@@ -61,18 +61,18 @@ describe('PRO-6 impact-gate: source-guard', () => {
   it('cb-camp-intel: строка impactLoad под data-cb-хуком', () => {
     expect(INTEL).toContain("dataCb: 'impact-load'");
     expect(INTEL).toContain('data-cb={r.dataCb}');
-    expect(INTEL).toContain('Прыжковых сетов');
+    expect(INTEL).toContain('Ударных сетов');
     expect(INTEL).toContain('без порога (нет валидированной метрики)');
   });
 });
 
 describe('PRO-6 impact-gate: карточка разведки', () => {
-  it('план с impactLoad: строка «Прыжковых сетов» и хук data-cb="impact-load"', () => {
+  it('план с impactLoad: строка «Ударных сетов» и хук data-cb="impact-load"', () => {
     const plan = mkPlan();
     expect(plan.impactLoad).toBeTruthy();
     const html = renderToStaticMarkup(<CbCampIntelCard plan={plan} />);
     expect(html).toContain('data-cb="impact-load"');
-    expect(html).toContain('Прыжковых сетов');
+    expect(html).toContain('Ударных сетов');
     expect(html).toContain('без порога');
   });
 
@@ -80,6 +80,6 @@ describe('PRO-6 impact-gate: карточка разведки', () => {
     const plan = { ...mkPlan(), impactLoad: null } as CombatPlan;
     const html = renderToStaticMarkup(<CbCampIntelCard plan={plan} />);
     expect(html).not.toContain('data-cb="impact-load"');
-    expect(html).not.toContain('Прыжковых сетов');
+    expect(html).not.toContain('Ударных сетов');
   });
 });

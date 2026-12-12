@@ -30,6 +30,7 @@ import {
   neckVolumeCheck,
   collinsNoteForLevel,
 } from '../../../engines/combat/combat-neck.engine';
+import { weekGroupSets } from '../../../engines/combat/combat-groups';
 import {
   cutRisk,
   disciplineProfile,
@@ -209,7 +210,7 @@ export const CbCampIntelCard: React.FC<{
         icon: '🦶',
         title: 'Ударная нагрузка',
         tone: 'ok',
-        body: `Прыжковых сетов ${impact.jumpSets} за цикл · hard spar ${impact.hardSparSessions}/нед · без порога (нет валидированной метрики)`,
+        body: `Ударных сетов ${impact.jumpSets} · плио ${impact.plyoSets} · hard spar ${impact.hardSparSessions}/нед · без порога (нет валидированной метрики)${impact.perWeek?.length ? ` · по неделям ${impact.perWeek.join('/')}` : ''}`,
         dataCb: 'impact-load',
       });
     }
@@ -233,11 +234,13 @@ export const CbCampIntelCard: React.FC<{
         badge: cats.length >= 2 ? 'разносторонне' : 'одна ось',
       });
 
-      // 6b. Объём шеи — neckVolumeCheck по каждой неделе плана (ok = все 4
-      //     плоскости закрыты) + Collins-заметка для уровня плана.
+      // 6b. Плоскости шеи — neckVolumeCheck по каждой неделе плана (ok = все 4
+      //     плоскости закрыты) + сеты каноном weekGroupSets: число упражнений
+      //     не равно объёму (1 упражнение × 5 сетов — не закрытый MEV).
       const weeksVolume = (plan?.weeksData || []).map((w) => ({
         week: w.week,
         check: neckVolumeCheck(w.sessions.flatMap((s) => s.exercises.map((e) => e.id))),
+        sets: weekGroupSets(w.sessions, 'neck'),
       }));
       const allOk = weeksVolume.length > 0 && weeksVolume.every((w) => w.check.ok);
       const ovr = plan?.inputSnapshot?.neckLevelOverride;
@@ -254,10 +257,10 @@ export const CbCampIntelCard: React.FC<{
       out.push({
         key: 'neckvol',
         icon: '📏',
-        title: 'Объём шеи по неделям',
+        title: 'Плоскости шеи по неделям',
         tone: allOk ? 'ok' : 'warn',
-        body: `${weeksVolume.map((w) => `нед ${w.week}: ${w.check.flexion}/${w.check.extension}/${w.check.lateral}/${w.check.rotation}`).join(' · ')} (сгиб/разг/бок/рот) · ${allOk ? 'MEV закрыт — все 4 плоскости' : 'ниже MEV — есть непокрытые плоскости'} · ${collinsNoteForLevel(neckLevel)}`,
-        badge: allOk ? '4/4' : 'пробел',
+        body: `${weeksVolume.map((w) => `нед ${w.week}: ${w.check.flexion}/${w.check.extension}/${w.check.lateral}/${w.check.rotation} · сетов ${w.sets}`).join(' · ')} (сгиб/разг/бок/рот) · ${allOk ? 'все 4 плоскости покрыты' : 'есть непокрытые плоскости'} · ${collinsNoteForLevel(neckLevel)}`,
+        badge: allOk ? '4/4 плоскости' : 'пробел',
       });
     }
 
