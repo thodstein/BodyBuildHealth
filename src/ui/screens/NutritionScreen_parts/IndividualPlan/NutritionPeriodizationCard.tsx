@@ -306,6 +306,7 @@ export const NutritionPeriodizationCard: React.FC<Props> = ({
                         <td style={{ ...td, textAlign: 'left' }}>{d.isTraining ? '🏋️' : '🛌'}{d.isHeavy ? ' тяж' : ''}</td>
                         <td style={td}>{d.kcal}</td>
                         <td style={td}>{d.proteinG}/{d.fatG}/{d.carbsG}</td>
+                        <td style={td}>—</td>
                         <td style={td}>{(d.waterMl / 1000).toFixed(1)} л</td>
                         <td style={td}>{d.sodiumMg}</td>
                         <td style={td}><DayMarkers d={d} /></td>

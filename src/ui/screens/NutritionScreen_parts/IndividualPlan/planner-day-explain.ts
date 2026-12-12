@@ -345,7 +345,7 @@ export function explainDayPlan(
   // Нота «⚠ «Не сошлось»: отклонение дня 3.7%» пишется до пост-проходов (добор,
   // дотяжка, §8.88/рецепты), поэтому в живом плане спорила с итогами: день
   // 141/112 г белка объявлял «сошёлся 0.6%», а нота — «не сошлось 3.7%».
-  const worstAxis = axes.length > 0 ? dayWorstAxis(axes) : null;
+  const worstAxis = axes.length > 0 ? dayWorstAxis(axes, _manualLocked) : null;
   const verdictRaw = () => {
     if (devPct == null) return '';
     if (!worstAxis) return `Отклонение дня ${devPct}% — сравнить не с чем: цели не переданы`;

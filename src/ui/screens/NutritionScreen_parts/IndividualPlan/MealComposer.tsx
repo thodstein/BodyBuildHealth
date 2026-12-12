@@ -27,10 +27,10 @@ const KbjuProgressBars: React.FC<{
 }> = ({ dayPlan, targetKcal, targetP, targetF, targetC }) => {
   if (!dayPlan?.totals) return null;
   const t = dayPlan.totals;
-  const pct = (val: number, target: number) => Math.min(100, Math.round((val / Math.max(1, target)) * 100));
-  const color = (pct: number) => {
-    if (pct >= 90 && pct <= 110) return '#22c55e';
-    if (pct >= 70 && pct <= 130) return '#f59e0b';
+  const pct = (val: number, target: number) => Math.round((val / Math.max(1, target)) * 100);
+  const color = (p: number) => {
+    if (p >= 97 && p <= 103) return '#22c55e';
+    if (p >= 90 && p <= 110) return '#f59e0b';
     return '#ef4444';
   };
 
@@ -159,7 +159,7 @@ const KbjuProgressBars: React.FC<{
             <div style={{ height: 5, borderRadius: 999, background: 'rgba(255,255,255,0.07)', overflow: 'hidden' }}>
               <div
                 style={{
-                  width: `${item.pct}%`,
+                  width: `${Math.min(100, Math.max(0, item.pct))}%`,
                   height: '100%',
                   borderRadius: 999,
                   background: (item as any).grad,

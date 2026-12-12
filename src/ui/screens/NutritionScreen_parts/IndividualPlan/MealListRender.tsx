@@ -696,7 +696,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
         onCart={() => {
           addToCart({
             name: sheetItem.name,
-            kcal: sheetItem.kcal * (sheetItem.amount / 100),
+            kcal: Math.round(Number(sheetItem.kcal) || 0),
             amount: sheetItem.amount,
             category: sheetItem.category,
           });
