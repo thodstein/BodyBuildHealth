@@ -532,7 +532,17 @@ export const CombatPopupSelect: React.FC<{ label: string; value: string | undefi
   );
 };
 
-export const CombatPopupNumber: React.FC<{ label: string; value: number; min?: number; max?: number; step?: number; suffix?: string; onChange: (v: number) => void }> = ({ label, value, min, max, step = 1, suffix = '', onChange }) => {
+export const CombatPopupNumber: React.FC<{
+  label: string;
+  value: number;
+  min?: number;
+  max?: number;
+  step?: number;
+  suffix?: string;
+  /** PRO-7: текст вместо нуля (например «кг» у ещё не указанного веса). */
+  placeholder?: string;
+  onChange: (v: number) => void;
+}> = ({ label, value, min, max, step = 1, suffix = '', placeholder, onChange }) => {
   const [open, setOpen] = React.useState(false);
   const [edit, setEdit] = React.useState(String(value));
   const accent = ACCENT;
@@ -541,7 +551,7 @@ export const CombatPopupNumber: React.FC<{ label: string; value: number; min?: n
     <>
       <button onClick={() => { setEdit(String(value)); setOpen(true); }} className="cb-pop-trig" style={popCardBtn(true, accent)} aria-haspopup="dialog" aria-label={`${label}: ${value}${suffix ? ' ' + suffix : ''}`}>
         <div style={popLabelStyle}>{label}</div>
-        <div style={{ fontSize: 14, color: accent, overflowWrap: 'anywhere', wordBreak: 'break-word', fontVariantNumeric: 'tabular-nums' }}>{value}{suffix ? ` ${suffix}` : ''}</div>
+        <div style={{ fontSize: 14, color: accent, overflowWrap: 'anywhere', wordBreak: 'break-word', fontVariantNumeric: 'tabular-nums' }}>{value > 0 || !placeholder ? `${value}${suffix ? ` ${suffix}` : ''}` : placeholder}</div>
       </button>
       {open && (
         <div className="cb-pop-backdrop" style={POP_OVERLAY} onClick={() => setOpen(false)} role="presentation">

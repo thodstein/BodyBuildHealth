@@ -351,6 +351,17 @@ function saveMesoMap(map: Record<string, string>) {
   } catch {}
 }
 
+/** PRO-7: id боя детерминирован (date+name+priority), а не Date.now() —
+ *  годовой дифф не «пляшет» от каждого добавления, повторный клик не плодит дубль. */
+function combatCompId(name: string, date: string, priority: string): string {
+  const src = `${name}|${date}|${priority}`;
+  let h = 0x811c9dc5;
+  for (let i = 0; i < src.length; i++) {
+    h ^= src.charCodeAt(i);
+    h = Math.imul(h, 0x01000193) >>> 0;
+  }
+  return `comp_${date.replace(/-/g, '')}_${h.toString(36)}`;
+}
 export const CombatConstructor: React.FC = () => {
   const {
     step,
@@ -1283,7 +1294,7 @@ export const CombatConstructor: React.FC = () => {
       setTimeout(() => setMsg(''), 2200);
       return;
     }
-    const compId = `comp_${Date.now()}`;
+    const compId = combatCompId(competitionName, competitionDate, competitionPriority);
     const next = addCompetitionToAnnual(
       ann,
       {
@@ -1899,6 +1910,7 @@ export const CombatConstructor: React.FC = () => {
                 <CombatPopupNumber
                   label="Вес тела"
                   value={bodyweight}
+                  placeholder="кг"
                   min={40}
                   max={140}
                   suffix="кг"
