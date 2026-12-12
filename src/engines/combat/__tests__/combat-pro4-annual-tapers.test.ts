@@ -64,7 +64,13 @@ describe('PRO-4 annual: таперы ручных соревнований', () 
     const merged = mergeAnnualPreservingManual(prev, auto);
     expect(merged.totalWeeks).toBe(52);
     expect(merged.competitions.some((c) => c.id === 'comp_1')).toBe(true);
-    expect(merged.blocks.some((b) => b.id === 'taper_comp_1' && b.phase === 'taper')).toBe(true);
+    // было → стало: раньше ручной тапер добавлялся сверху, не вырезая недели из
+    // блока-контейнера (10+2+40 + 2 = 54 при totalWeeks 52). Теперь он заменяет
+    // свои недели внутри auto-блока: 10+2+40 = 52, тапер ровно один.
+    const tapers = merged.blocks.filter((b) => b.phase === 'taper');
+    expect(tapers).toHaveLength(1);
+    expect(tapers[0]).toMatchObject({ id: 'taper_comp_1', startWeek: 11, weeks: 2, discipline: 'mma' });
+    expect(merged.blocks.reduce((s, b) => s + b.weeks, 0)).toBe(52);
   });
 
   it('mergeAnnualPreservingManual дропает taper за пределами auto.totalWeeks', () => {

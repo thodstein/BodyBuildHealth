@@ -13,6 +13,8 @@ export interface CombatAdmitCtx {
   injuries?: any[];
   mobilityRestrictions?: string[];
   avoidAxialLoad?: boolean;
+  /** PRO-6: без прыжкового плио и медбол-слэма (щадящий режим по приземлению). */
+  lowImpactMode?: boolean;
   equipment?: string[];
 }
 
@@ -20,6 +22,15 @@ export interface CombatAdmitCtx {
  *  (паритет с filterPool: equipment пуст = всё доступно). */
 const CABLE_REQUIRED_IDS = ['pallof_rotation_press', 'band_external_rotation', 'band_pull_apart', 'rope_climb'];
 const SLED_IDS = ['sled_push', 'sled_pull'];
+
+/** PRO-6: высокоударные id (приземление с прыжка или слэм мяча). Единый список
+ *  для гейта lowImpactMode, сводки impactLoad и предупреждения валидатора. */
+export const HIGH_IMPACT_IDS = ['box_jump', 'depth_jump', 'broad_jump', 'med_ball_slam'] as const;
+
+/** Членство в HIGH_IMPACT_IDS — один источник для admit-гейта и валидатора. */
+export function violatesLowImpact(id: string): boolean {
+  return (HIGH_IMPACT_IDS as readonly string[]).includes(id);
+}
 
 export function admitCombatExercise(id: string, ctx: CombatAdmitCtx): boolean {
   if (!id) return false;
@@ -34,6 +45,9 @@ export function admitCombatExercise(id: string, ctx: CombatAdmitCtx): boolean {
   // E1.7: высокоударное плио не допускаем при graded травме колена/голени:
   // для прыжков «щадящий» вес не работает (снаряд — тело), gentle даёт лишь +повтор.
   if (['box_jump', 'depth_jump', 'broad_jump'].includes(id) && hasGradedImpactJointCB(ctx.injuries)) return false;
+  // PRO-6: пользовательский режим «меньше ударной нагрузки» — прыжки (снаряд —
+  // тело, щадящий вес не работает) и медбол-слэм не допускаем; остальное не трогаем.
+  if (ctx.lowImpactMode && violatesLowImpact(id)) return false;
   if (ctx.mobilityRestrictions?.length && isMobilityRestrictedCB(id, ctx.mobilityRestrictions)) return false;
   if (ctx.avoidAxialLoad && isAxialLoadExerciseCB(id)) return false;
   if (ctx.equipment?.length) {

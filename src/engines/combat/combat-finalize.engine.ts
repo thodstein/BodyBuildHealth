@@ -9,7 +9,7 @@ import { getCombat } from './combat-volume';
 import { inCombatGroup, weekGroupSets } from './combat-groups';
 import { sessionLimitsForCombat, validateSyncCombat } from './combat-limits';
 import { cbRuInterference } from './combat-builder.engine';
-import { admitCombatExercise } from './combat-selection';
+import { admitCombatExercise, HIGH_IMPACT_IDS } from './combat-selection';
 
 // Сессионный бюджет и приоритеты удаления вынесены в combat-trim (один канон
 // с недельным срезом тапера); старый импорт из finalize сохраняется ре-экспортом.
@@ -22,6 +22,26 @@ export { enforceSessionBudget } from './combat-trim';
 function recomputeWeekAggregates(wk: CombatPlan['weeksData'][number]): void {
   wk.totalSets = wk.sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + e.sets, 0), 0);
   (wk as any).totalTonnage = wk.sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0), 0);
+}
+
+/** PRO-6: сводка ударной нагрузки по ФАКТИЧЕСКИМ сетам плана. Экспортируется,
+ * чтобы конструктор пересчитывал её после правок (иначе сводка остаётся от сборки).
+ * Прыжковые id — производные от HIGH_IMPACT_IDS (слэм не прыжок). */
+export function recomputeImpactLoad(plan: CombatPlan): void {
+  if (!plan?.impactLoad) return;
+  const jumpIds = new Set<string>(HIGH_IMPACT_IDS.filter((id) => id !== 'med_ball_slam'));
+  const perWeek = plan.weeksData.map((w) => weekGroupSets(w.sessions, 'plyo'));
+  const plyoSets = perWeek.reduce((s, n) => s + n, 0);
+  const jumpSets = plan.weeksData.reduce(
+    (s, w) =>
+      s +
+      w.sessions.reduce(
+        (a, sess) => a + sess.exercises.filter((e) => jumpIds.has(e.id)).reduce((x, e) => x + e.sets, 0),
+        0,
+      ),
+    0,
+  );
+  plan.impactLoad = { ...plan.impactLoad, plyoSets, jumpSets, perWeek };
 }
 
 export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
@@ -220,6 +240,10 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
   // Фактические агрегаты для КАЖДОЙ недели (в т.ч. деload/тапер) — честные числа
   // для UI/печати/XLSX/года. Срезы per-exercise cap и MRV-трим уже применены выше.
   for (const wk of plan.weeksData) recomputeWeekAggregates(wk);
+
+  // PRO-6: сводка ударной нагрузки — по ФИНАЛЬНЫМ сетам: бюджет сессии и MRV-трим
+  // могли срезать прыжки/плио уже после того, как билдер её посчитал.
+  recomputeImpactLoad(plan);
 
   // Тапер-факт: пересчёт по ФИНАЛЬНЫМ числам. MRV-трим групп (шея/хват) может
   // изменить и бой-неделю, и пик уже ПОСЛЕ сборки — строка обязана называть факт,

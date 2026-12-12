@@ -6,7 +6,8 @@
 export type CombatDiscipline = 'boxing' | 'mma' | 'wrestling' | 'kickboxing' | 'general';
 export type CombatGoal = 'power' | 'endurance' | 'maintenance' | 'camp' | 'weight_cut';
 export type CombatLevel = 'beginner' | 'intermediate' | 'advanced' | 'enhanced';
-export type CombatPhase = 'accumulation' | 'transmutation' | 'realization' | 'gpp' | 'power' | 'taper' | 'deload' | 'conjugate';
+export type CombatPhase =
+  'accumulation' | 'transmutation' | 'realization' | 'gpp' | 'power' | 'taper' | 'deload' | 'conjugate';
 export type CombatFightStyle = 'striker' | 'grappler' | 'hybrid';
 
 export interface CombatInput {
@@ -45,6 +46,8 @@ export interface CombatInput {
   fightStyle?: CombatFightStyle;
   patternId?: string;
   avoidAxialLoad?: boolean;
+  /** PRO-6: режим «меньше ударной нагрузки» — без прыжкового плио и медбол-слэма. */
+  lowImpactMode?: boolean;
   previousPlanId?: string | null;
   // Recovery / PED
   peds?: string[];
@@ -148,6 +151,9 @@ export interface CombatPlan {
   patternId: string;
   weeksData: CombatWeek[];
   outsideMetrics?: import('../outside-load.engine').OutsideLoadMetrics | null;
+  /** PRO-6: сводка ударной нагрузки за цикл — БЕЗ порогов и гейтов (нет
+   *  валидированной кумулятивной метрики для единоборств). */
+  impactLoad?: { plyoSets: number; jumpSets: number; hardSparSessions: number; perWeek: number[] } | null;
   conditioning?: import('./combat-conditioning.engine').ConditioningPlan | null;
   validation?: { ok: boolean; warnings: string[]; errors: string[] };
   rationale: string[];

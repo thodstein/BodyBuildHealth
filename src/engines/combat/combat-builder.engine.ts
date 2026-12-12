@@ -11,7 +11,6 @@ import {
   type OutsideLoad,
 } from '../outside-load.engine';
 import { getCombatPattern, recommendCombatPattern, type CombatPattern } from './combat-split-patterns';
-import { phaseForCombatWeek, rirForCombat, repsForCombat } from './combat-progression';
 import {
   phaseForCombatWeekATR,
   rirForCombatPhase,
@@ -59,6 +58,7 @@ import {
   gentleFactorForCB,
   repsCapForCB,
   admitCombatExercise,
+  HIGH_IMPACT_IDS,
   type CombatAdmitCtx,
 } from './combat-selection';
 import { accentForDiscipline, accentForFightStyle, styleNarrative } from './combat-specialization';
@@ -493,6 +493,7 @@ function admitCtxFor(input: CombatInput): CombatAdmitCtx {
     injuries: input.injuries as any,
     mobilityRestrictions: input.mobilityRestrictions,
     avoidAxialLoad: input.avoidAxialLoad,
+    lowImpactMode: input.lowImpactMode,
     equipment: input.equipment,
   };
 }
@@ -632,6 +633,12 @@ function cheapestStyleSlot(chosen: string[], primaryCount: number, newId: string
 }
 
 /**
+ * PRO-6: безударная замена прыжкового плио для striker при lowImpactMode.
+ * Только кандидаты — допуск решают pool и admitCombatExercise.
+ */
+const LOW_IMPACT_PLYO_SUBSTITUTES_CB = ['med_ball_rot_throw', 'landmine_180', 'battle_rope'];
+
+/**
  * E1.7: стилевая гарантия силового дня. Ротация (striker/hybrid/grappler)
  * и плио (striker) добавляются ЗАМЕНОЙ самого дешёвого аксессуара — число
  * упражнений сессии не растёт. Кандидат обязан быть в отфильтрованном пуле
@@ -669,10 +676,16 @@ function applyStylePowerCoverage(
   if (wantRotation) {
     // grappler — медбол (бросок от бедра/клинча), ударникам — лэндмайн/медбол по классам дня
     const rotCands =
-      style === 'grappler' ? (classes.rotation || []).filter((id) => id.startsWith('med_ball')) : classes.rotation || [];
+      style === 'grappler'
+        ? (classes.rotation || []).filter((id) => id.startsWith('med_ball'))
+        : classes.rotation || [];
     tryAdd(rotCands, 'rotational');
   }
-  if (wantPlyo) tryAdd(classes.plyo || [], 'plyo');
+  if (wantPlyo) {
+    // PRO-6: при «меньше ударной нагрузки» ударник вместо прыжков получает
+    // безударные броски/ротацию — только если они есть в пуле и допустимы.
+    tryAdd(input.lowImpactMode === true ? LOW_IMPACT_PLYO_SUBSTITUTES_CB : classes.plyo || [], 'plyo');
+  }
   return out;
 }
 
@@ -1146,11 +1159,10 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         const meta = getExerciseMeta(id) || { name: id, group: 'core', pattern: 'unknown' };
         const isPrimary = idx < primaryCount;
         // reps/rir через ATR-aware (совместимо с linear)
+        // PRO-6: combat-progression удалён — repsForCombatPhase/rirForCombatPhase
+        // всегда возвращают число, прежние fallback-ветки были недостижимы.
         let reps: [number, number] = repsForCombatPhase(phase as any, effectiveCharacter as any, goal);
-        // fallback на старый если phase неизвестна (например 'gpp' vs 'accumulation')
-        if (!reps || (reps[0] as any) == null) reps = repsForCombat(goal, effectiveCharacter);
         let rir = rirForCombatPhase(phase as any, effectiveCharacter as any, goal);
-        if (rir == null) rir = rirForCombat(goal, phase, effectiveCharacter);
         // Э2.4: conjugate — ME/DE/RE по сессиям (единый канон combat-periodization;
         // раньше conjugateMethodForSession был мёртв, модель меняла только фазу)
         const conjMethod = periodModel === 'conjugate' && !deload && !taper ? conjugateMethodForSession(tag, w) : null;
@@ -1725,6 +1737,35 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     }
   }
 
+  // PRO-6: честная сводка ударной нагрузки по ФАКТУ плана (после бюджетного
+  // трима). Без порогов и гейтов — валидированной кумулятивной метрики для
+  // единоборств нет (инструментальные капы мерят peak acceleration, не план).
+  const impactPerWeek = weeksData.map((wk) =>
+    wk.sessions.reduce(
+      (a, sess) => a + sess.exercises.filter((e) => inCombatGroup(e.id, 'plyo')).reduce((x, e) => x + e.sets, 0),
+      0,
+    ),
+  );
+  const jumpIds = new Set<string>(HIGH_IMPACT_IDS.filter((id) => id !== 'med_ball_slam'));
+  const impactLoad = {
+    plyoSets: impactPerWeek.reduce((a, b) => a + b, 0),
+    jumpSets: weeksData.reduce(
+      (a, wk) =>
+        a +
+        wk.sessions.reduce(
+          (x, sess) =>
+            x +
+            sess.exercises
+              .filter((e) => jumpIds.has(e.id))
+              .reduce((y, e) => y + e.sets, 0),
+          0,
+        ),
+      0,
+    ),
+    hardSparSessions: input.sparringLoad?.hardSparSessions || 0,
+    perWeek: impactPerWeek,
+  };
+
   const warnings: string[] = [];
   const errors: string[] = [];
 
@@ -2072,6 +2113,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // сохранённую запись (квота 20 планов), а самому плану не нужны.
   delete snap.diaryTrendCB;
   delete snap.diaryLastResultIndex;
+  // PRO-6: false/undefined не должны менять снимок (и id) — поле живёт только
+  // при включённом режиме, как и в combatPlanId.
+  if (snap.lowImpactMode !== true) delete snap.lowImpactMode;
   const plan: CombatPlan = {
     id: combatPlanId({ ...snap, discipline, goal, level, weeks, patternId: pattern.id }),
     discipline,
@@ -2084,6 +2128,7 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     version: 3,
     weeksData,
     outsideMetrics,
+    impactLoad,
     conditioning: conditioningPlan,
     validation: { ok: errors.length === 0, warnings, errors },
     rationale,
@@ -2218,6 +2263,9 @@ export function combatPlanId(input: any): string {
     favoriteExercises: canonicalInputValue(input?.favoriteExercises || null),
     excludedExercises: canonicalInputValue(input?.excludedExercises || null),
     avoidAxialLoad: input?.avoidAxialLoad ?? null,
+    // PRO-6: ключ добавляется только при включённом режиме — id планов без него
+    // (undefined/false) остаётся прежним.
+    ...(input?.lowImpactMode === true ? { lowImpactMode: true } : {}),
     mobilityRestrictions: canonicalInputValue(input?.mobilityRestrictions || null),
     travelMode: input?.travelMode || null,
     cyclePhase: input?.cyclePhase || null,
@@ -2266,12 +2314,31 @@ export function validateCombatPlan(plan: CombatPlan): { ok: boolean; warnings: s
       if (fact !== wk.totalSets) errors.push(`Нед ${wk.week}: totalSets ${wk.totalSets} ≠ факт ${fact}`);
     }
   }
+  // PRO-6: режим «меньше ударной нагрузки» не должен молча обходиться ручной
+  // заменой через лист — список замены фильтруется admit-гейтом, а валидатор
+  // называет фактически попавшие в план высокоударные id.
+  if (plan.inputSnapshot?.lowImpactMode === true) {
+    const used = new Set(
+      weeks.flatMap((wk) => (wk.sessions || []).flatMap((sess) => (sess.exercises || []).map((e) => e.id))),
+    );
+    const impactIds = HIGH_IMPACT_IDS.filter((id) => used.has(id));
+    if (impactIds.length)
+      warnings.push(
+        `Режим «меньше ударной нагрузки»: в плане есть прыжковое плио/слэм (${impactIds.join(
+          ', ',
+        )}) — замените упражнение`,
+      );
+  }
   for (const e of validateSyncCombat(plan)) warnings.push(e);
   // Сохранённые warnings/errors переносим: они рождаются входными гейтами сборки
   // (мед-блок, границы категории, делод-спарринг и т.п.) и структурно не
   // пересчитываются. Свежесть обеспечивается ре-сборкой (build) — правки
   // упражнений входные гейты не отменяют. Наборы дедуплицируются (Set ниже).
-  const saved = plan.validation?.warnings || [];
+  // PRO-6: impact-warning пересчитывается по факту — старая копия из снимка не должна
+  // пережить удаление высокоударного упражнения.
+  const saved = (plan.validation?.warnings || []).filter(
+    (w) => !w.startsWith('Режим «меньше ударной нагрузки»:'),
+  );
   for (const w of saved) if (!warnings.includes(w)) warnings.push(w);
   const savedErr = plan.validation?.errors || [];
   for (const e of savedErr) if (!errors.includes(e)) errors.push(e);

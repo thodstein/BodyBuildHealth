@@ -14,9 +14,22 @@ import { SectionCard, InfoBanner, Highlight, Badge } from './CombatUI';
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import { weightCutSafetyBanner } from '../../../engines/combat/combat-weight-cut.engine';
 import { coreVolumeCheck } from '../../../engines/combat/combat-core.engine';
-import { conditioningBudgetCost, conditioningNeedsAerobicMaintenance } from '../../../engines/combat/combat-conditioning.engine';
-import { combatLoadStatus, combatHrvReportEwma, vbtVelocityForPct } from '../../../engines/combat/combat-monitoring.engine';
-import { getNeckMeta, ufcNeckMatrixCategory, neckVolumeCheck, collinsNoteForLevel } from '../../../engines/combat/combat-neck.engine';
+import {
+  conditioningBudgetCost,
+  conditioningNeedsAerobicMaintenance,
+} from '../../../engines/combat/combat-conditioning.engine';
+import {
+  combatLoadStatus,
+  combatHrvReportEwma,
+  lnRmssdReport,
+  vbtVelocityForPct,
+} from '../../../engines/combat/combat-monitoring.engine';
+import {
+  getNeckMeta,
+  ufcNeckMatrixCategory,
+  neckVolumeCheck,
+  collinsNoteForLevel,
+} from '../../../engines/combat/combat-neck.engine';
 import {
   cutRisk,
   disciplineProfile,
@@ -40,7 +53,15 @@ export const CbCampIntelCard: React.FC<{
   fightMinutes?: number | null;
 }> = ({ plan, acwr, outsideSessions, fightMinutes }) => {
   const rows = useMemo(() => {
-    const out: { key: string; icon: string; title: string; tone: 'ok' | 'warn' | 'danger'; body: string; badge?: string }[] = [];
+    const out: {
+      key: string;
+      icon: string;
+      title: string;
+      tone: 'ok' | 'warn' | 'danger';
+      body: string;
+      badge?: string;
+      dataCb?: string;
+    }[] = [];
 
     // 1. Сгон — баннер безопасности от движка (раньше UI писал текст руками,
     //    и ISSN-проверки «>15 г клетчатки при сгоне >4 кг» не доходили до экрана)
@@ -54,21 +75,31 @@ export const CbCampIntelCard: React.FC<{
         key: 'wc',
         icon: '⚖️',
         title: 'Сгон веса',
-        tone: banner ? (banner.startsWith('⛔') || banner.includes('Same-day') ? 'danger' : 'warn')
-          : risk.level === 'danger' ? 'danger' : risk.level === 'caution' ? 'warn' : 'ok',
-        body: banner || (wc
-          ? `Протокол собран: цель ${(wc?.targetLossKg ?? 0).toFixed(1)} кг · вода ${wc?.waterMode === 'load_cut' ? 'загрузка-срез' : 'стабильно'} · натрий ${wc?.sodiumMode === 'moderate_cut' ? 'плавный срез' : 'стабильно'}`
-          : risk.note),
+        tone: banner
+          ? banner.startsWith('⛔') || banner.includes('Same-day')
+            ? 'danger'
+            : 'warn'
+          : risk.level === 'danger'
+            ? 'danger'
+            : risk.level === 'caution'
+              ? 'warn'
+              : 'ok',
+        body:
+          banner ||
+          (wc
+            ? `Протокол собран: цель ${(wc?.targetLossKg ?? 0).toFixed(1)} кг · вода ${wc?.waterMode === 'load_cut' ? 'загрузка-срез' : 'стабильно'} · натрий ${wc?.sodiumMode === 'moderate_cut' ? 'плавный срез' : 'стабильно'}`
+            : risk.note),
         badge: risk.unsafe ? `${(risk.pct * 100).toFixed(1)}% · ${risk.source}` : undefined,
       });
     }
 
     // 2. Кор — 4 оси (антиэкс/антирот/антилат/ротационная мощь)
-    const weekIds = (plan?.weeksData || []).flatMap(w => w.sessions.flatMap(s => s.exercises.map(e => e.id)));
+    const weekIds = (plan?.weeksData || []).flatMap((w) => w.sessions.flatMap((s) => s.exercises.map((e) => e.id)));
     if (weekIds.length) {
       const core = coreVolumeCheck(weekIds as string[]);
       const parts = (Object.keys(CORE_LABELS) as (keyof typeof CORE_LABELS)[])
-        .map(k => `${CORE_LABELS[k]} ${core[k as keyof typeof core] as number}`).join(' · ');
+        .map((k) => `${CORE_LABELS[k]} ${core[k as keyof typeof core] as number}`)
+        .join(' · ');
       out.push({
         key: 'core',
         icon: '🧱',
@@ -104,9 +135,12 @@ export const CbCampIntelCard: React.FC<{
     //    говорим, когда её не задали (вместо того, чтобы выдумать 3×3 по умолчанию).
     {
       const disc = disciplineProfile(`${snap?.discipline || ''} ${snap?.fightStyle || ''}`);
-      const mins = typeof fightMinutes === 'number' && fightMinutes > 0
-        ? fightMinutes
-        : (typeof snap?.fightMinutes === 'number' && snap.fightMinutes > 0 ? snap.fightMinutes : null);
+      const mins =
+        typeof fightMinutes === 'number' && fightMinutes > 0
+          ? fightMinutes
+          : typeof snap?.fightMinutes === 'number' && snap.fightMinutes > 0
+            ? snap.fightMinutes
+            : null;
       const energy = mins ? fightEnergyProfile(mins) : FIGHT_ENERGY_3X3;
       const energyText = mins
         ? `Бой ${mins} мин: аэробная ${Math.round(energy.aerobic * 100)}% · АТФ-ФК ${Math.round(energy.alactic * 100)}% · гликолитическая ${Math.round(energy.glycolytic * 100)}% · ЧСС ${energy.hrPct}%`
@@ -132,13 +166,62 @@ export const CbCampIntelCard: React.FC<{
         key: 'load',
         icon: '📡',
         title: 'Нагрузка и восстановление',
-        tone: /danger|critical/i.test(loadNotes.join(' ')) ? 'danger' : /caution/i.test(loadNotes.join(' ')) ? 'warn' : 'ok',
+        tone: /danger|critical/i.test(loadNotes.join(' '))
+          ? 'danger'
+          : /caution/i.test(loadNotes.join(' '))
+            ? 'warn'
+            : 'ok',
         body: loadNotes.join(' · '),
       });
     }
 
+    // 5b. lnRMSSD + SWC — канон Plews/Buchheit: лог снимает скошенность RMSSD,
+    //     SWC = max(0.5×SD 7-дневных средних, 0.03) — «наименьшее стоящее изменение».
+    //     Статус — по среднему последних 3 замеров. Без ≥21 валидного замера
+    //     (3 полных окна) порог не выдумываем, а честно просим данные.
+    const lnr = lnRmssdReport();
+    out.push(
+      lnr
+        ? {
+            key: 'hrvln',
+            icon: '❤️',
+            title: 'lnRMSSD',
+            tone: lnr.status === 'below' ? 'warn' : 'ok',
+            body: `lnRMSSD (3-замерное среднее) ${lnr.lnRmssd.toFixed(2)} SWC ±${lnr.swc.toFixed(2)} — ${lnr.note}`,
+            dataCb: 'hrv-lnrmssd',
+          }
+        : {
+            key: 'hrvln',
+            icon: '❤️',
+            title: 'lnRMSSD',
+            tone: 'warn',
+            body: 'lnRMSSD: нужно ≥21 замера',
+            dataCb: 'hrv-lnrmssd',
+          },
+    );
+
+    // 5c. PRO-6: ударная нагрузка — честная сводка по факту плана. Порога нет:
+    // валидированной кумулятивной метрики для единоборств не существует.
+    const impact = plan?.impactLoad;
+    if (impact) {
+      out.push({
+        key: 'impact',
+        icon: '🦶',
+        title: 'Ударная нагрузка',
+        tone: 'ok',
+        body: `Прыжковых сетов ${impact.jumpSets} за цикл · hard spar ${impact.hardSparSessions}/нед · без порога (нет валидированной метрики)`,
+        dataCb: 'impact-load',
+      });
+    }
+
     // 6. Шея — матрица UFC по фактическим упражнениям плана
-    const neckIds = [...new Set((plan?.weeksData || []).flatMap(w => w.sessions.flatMap(s => s.exercises.map(e => e.id))).filter(id => !!getNeckMeta(id)))];
+    const neckIds = [
+      ...new Set(
+        (plan?.weeksData || [])
+          .flatMap((w) => w.sessions.flatMap((s) => s.exercises.map((e) => e.id)))
+          .filter((id) => !!getNeckMeta(id)),
+      ),
+    ];
     if (neckIds.length) {
       const cats = [...new Set(neckIds.map(ufcNeckMatrixCategory))];
       out.push({
@@ -152,21 +235,28 @@ export const CbCampIntelCard: React.FC<{
 
       // 6b. Объём шеи — neckVolumeCheck по каждой неделе плана (ok = все 4
       //     плоскости закрыты) + Collins-заметка для уровня плана.
-      const weeksVolume = (plan?.weeksData || []).map(w => ({
+      const weeksVolume = (plan?.weeksData || []).map((w) => ({
         week: w.week,
-        check: neckVolumeCheck(w.sessions.flatMap(s => s.exercises.map(e => e.id))),
+        check: neckVolumeCheck(w.sessions.flatMap((s) => s.exercises.map((e) => e.id))),
       }));
-      const allOk = weeksVolume.length > 0 && weeksVolume.every(w => w.check.ok);
+      const allOk = weeksVolume.length > 0 && weeksVolume.every((w) => w.check.ok);
       const ovr = plan?.inputSnapshot?.neckLevelOverride;
-      const neckLevel = typeof ovr === 'number' && Number.isFinite(ovr)
-        ? Math.max(1, Math.min(4, Math.round(ovr)))
-        : plan?.level === 'beginner' ? 1 : plan?.level === 'intermediate' ? 2 : plan?.level === 'advanced' ? 3 : 4;
+      const neckLevel =
+        typeof ovr === 'number' && Number.isFinite(ovr)
+          ? Math.max(1, Math.min(4, Math.round(ovr)))
+          : plan?.level === 'beginner'
+            ? 1
+            : plan?.level === 'intermediate'
+              ? 2
+              : plan?.level === 'advanced'
+                ? 3
+                : 4;
       out.push({
         key: 'neckvol',
         icon: '📏',
         title: 'Объём шеи по неделям',
         tone: allOk ? 'ok' : 'warn',
-        body: `${weeksVolume.map(w => `нед ${w.week}: ${w.check.flexion}/${w.check.extension}/${w.check.lateral}/${w.check.rotation}`).join(' · ')} (сгиб/разг/бок/рот) · ${allOk ? 'MEV закрыт — все 4 плоскости' : 'ниже MEV — есть непокрытые плоскости'} · ${collinsNoteForLevel(neckLevel)}`,
+        body: `${weeksVolume.map((w) => `нед ${w.week}: ${w.check.flexion}/${w.check.extension}/${w.check.lateral}/${w.check.rotation}`).join(' · ')} (сгиб/разг/бок/рот) · ${allOk ? 'MEV закрыт — все 4 плоскости' : 'ниже MEV — есть непокрытые плоскости'} · ${collinsNoteForLevel(neckLevel)}`,
         badge: allOk ? '4/4' : 'пробел',
       });
     }
@@ -174,16 +264,17 @@ export const CbCampIntelCard: React.FC<{
     // 7. Ориентир скорости по %ПМ — движок знает, какой скорости ждать на
     //    каждом диапазоне интенсивности; сверяться было не с чем.
     //    План хранит кг, а не %ПМ, поэтому показываем референс-лестницу.
-    const ladder = [95, 90, 85, 80, 75, 70, 60]
-      .map(p => ({ p, z: vbtVelocityForPct(p) }))
-      .filter(x => !!x.z) as { p: number; z: { velocity: number; quality: string } }[];
+    const ladder = [95, 90, 85, 80, 75, 70, 60].map((p) => ({ p, z: vbtVelocityForPct(p) })).filter((x) => !!x.z) as {
+      p: number;
+      z: { velocity: number; quality: string };
+    }[];
     if (ladder.length) {
       out.push({
         key: 'vpct',
         icon: '🎚',
         title: 'Ориентир скорости по %ПМ',
         tone: 'ok',
-        body: ladder.map(x => `${x.p}% ≈ ${x.z.velocity.toFixed(2)}`).join(' · '),
+        body: ladder.map((x) => `${x.p}% ≈ ${x.z.velocity.toFixed(2)}`).join(' · '),
         badge: 'VBT-лестница',
       });
     }
@@ -194,13 +285,22 @@ export const CbCampIntelCard: React.FC<{
   if (!rows.length) return null;
 
   return (
-    <SectionCard icon="🧠" title="Разведка лагеря" subtitle="расчёты движка, которые раньше не доходили до экрана" accent>
+    <SectionCard
+      icon="🧠"
+      title="Разведка лагеря"
+      subtitle="расчёты движка, которые раньше не доходили до экрана"
+      accent
+    >
       <div className="cb-camp-intel" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-        {rows.map(r => (
+        {rows.map((r) => (
           <InfoBanner key={r.key} tone={r.tone === 'danger' ? 'warn' : r.tone === 'warn' ? 'warn' : 'info'}>
             <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-              <Highlight color={r.tone === 'ok' ? '#34c759' : r.tone === 'warn' ? '#f59e0b' : '#ef4444'}>{r.icon} {r.title}</Highlight>
-              <span style={{ color: '#fff' }}>{r.body}</span>
+              <Highlight color={r.tone === 'ok' ? '#34c759' : r.tone === 'warn' ? '#f59e0b' : '#ef4444'}>
+                {r.icon} {r.title}
+              </Highlight>
+              <span data-cb={r.dataCb} style={{ color: '#fff' }}>
+                {r.body}
+              </span>
               {r.badge && <Badge color={r.tone === 'ok' ? '#34c759' : '#f59e0b'}>{r.badge}</Badge>}
             </span>
           </InfoBanner>

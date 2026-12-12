@@ -24,6 +24,7 @@ import {
   finalizeCombatPlan,
   buildCombatReport,
   isCombatPlanBlocked,
+  recomputeImpactLoad,
 } from '../../../engines/combat/combat-finalize.engine';
 import { COMBAT_PATTERNS, recommendCombatPattern } from '../../../engines/combat/combat-split-patterns';
 import { COMBAT_CYCLE_LIBRARY, getCombatCycle } from '../../../engines/combat/combat-cycle-library';
@@ -89,7 +90,7 @@ import {
 } from '../../../engines/combat/combat-integration.engine';
 import type { CombatNutritionPayload, CombatCardioPayload } from '../../../engines/combat/combat-integration.engine';
 import { getPlannerApply, subscribePlannerApply } from '../TrainingScreen_parts/planner-bridge';
-import { CB_STRICT_GROUPS, cbStrictGroupFor } from '../../../engines/combat/combat-selection';
+import { CB_STRICT_GROUPS, cbStrictGroupFor, admitCombatExercise } from '../../../engines/combat/combat-selection';
 import { getDiaryTrendCB, getDiaryTrendCBAsync } from '../../../engines/combat/combat-diary.engine';
 import { loadHrvHistory, hrvEwma, hrvGrade, hrvFromHistory } from '../../../engines/combat/combat-monitoring.engine';
 import {
@@ -494,6 +495,10 @@ export const CombatConstructor: React.FC = () => {
     outsideMetrics,
   } = useCombatWizard();
   usePlannerStepScroll('combat', [step]);
+  /** PRO-6: пользовательский режим «меньше ударной нагрузки» (без прыжков).
+   *  Локальный стейт: в план попадает только при включении (иначе undefined —
+   *  прежнее поведение и id). */
+  const [lowImpactMode, setLowImpactMode] = React.useState(false);
   const [cycFilter, setCycFilter] = React.useState<string>('all');
   /** Э4.1: менеджер сохранённых планов (тик — перечитать список после удаления). */
   const [plansTick, setPlansTick] = React.useState(0);
@@ -850,6 +855,7 @@ export const CombatConstructor: React.FC = () => {
       sparringLoad,
       fightStyle: fightStyle as any,
       avoidAxialLoad: avoidAxialLoad as any,
+      lowImpactMode: lowImpactMode || undefined,
       equipment,
       injuries,
       mobilityRestrictions: mobility as any,
@@ -1098,6 +1104,8 @@ export const CombatConstructor: React.FC = () => {
         ex.workSets = ex.workSets.map((s) => ({ ...s, rir: patch.rir! }));
       }
       recomputeWeekAgg(wk);
+      // PRO-6: сводка ударной нагрузки — по факту после правки, иначе она stale.
+      recomputeImpactLoad(copy);
       // PRO-4: validation — по факту плана, иначе экспортные гейты остаются от сборки.
       copy.validation = validateCombatPlan(copy);
       saveCombatPlan(copy);
@@ -1120,6 +1128,7 @@ export const CombatConstructor: React.FC = () => {
       sess.exercises[idx] = sess.exercises[nIdx];
       sess.exercises[nIdx] = tmp;
       recomputeWeekAgg(copy.weeksData[wkIdx]);
+      recomputeImpactLoad(copy);
       copy.validation = validateCombatPlan(copy);
       saveCombatPlan(copy);
       return copy;
@@ -1131,11 +1140,28 @@ export const CombatConstructor: React.FC = () => {
       const curSess = prev.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
       const curEx = curSess?.exercises.find((e) => e.id === exId);
       if (!curSess || !curEx) return prev;
+      const copy: CombatPlan = JSON.parse(JSON.stringify(prev));
+      // PRO-6 (BLOCKER): лист замены обязан проходить тот же admit-гейт, что и
+      // сборка, — иначе lowImpactMode обходится одним тапом и impactLoad врёт.
+      const snap: any = copy.inputSnapshot || {};
+      const allowed = admitCombatExercise(newId, {
+        excludedExercises: snap.excludedExercises,
+        age: snap.age,
+        injuries: snap.injuries,
+        mobilityRestrictions: snap.mobilityRestrictions,
+        avoidAxialLoad: snap.avoidAxialLoad,
+        equipment: snap.equipment,
+        lowImpactMode: snap.lowImpactMode,
+      });
+      if (!allowed) {
+        setMsg('⚠️ Упражнение недоступно при текущих ограничениях');
+        setTimeout(() => setMsg(''), 1800);
+        return prev;
+      }
       // PRO-4: метаданные — только канон движка (локальная копия каталога в UI
       // разошлась с CB_EX_META: hang_clean был back/hinge вместо legs/oly).
       const meta = resolveCombatSwapMeta(newId, { name: curEx.name, group: curEx.group, pattern: curEx.pattern });
       pushHistory(prev);
-      const copy: CombatPlan = JSON.parse(JSON.stringify(prev));
       const sess = copy.weeksData[wkIdx]?.sessions.find((s) => s.day === day);
       if (!sess) return prev;
       const ex = sess.exercises.find((e) => e.id === exId);
@@ -1165,6 +1191,7 @@ export const CombatConstructor: React.FC = () => {
         ex.comment = `↻ Замена: ${meta.name} — проверьте вес`;
       } catch {}
       recomputeWeekAgg(copy.weeksData[wkIdx]);
+      recomputeImpactLoad(copy);
       copy.validation = validateCombatPlan(copy);
       saveCombatPlan(copy);
       setMsg(`↻ Заменено: ${newId}`);
@@ -1340,6 +1367,7 @@ export const CombatConstructor: React.FC = () => {
         // PRO-5: методика/режимы/фарма/нагрузка доезжают до блоков года
         conditioningMode: conditioningMode as any,
         avoidAxialLoad: avoidAxialLoad as any,
+        lowImpactMode: lowImpactMode || undefined,
         favoriteExercises: extra.favoriteExercises,
         excludedExercises: extra.excludedExercises,
         methodology,
@@ -2247,6 +2275,14 @@ export const CombatConstructor: React.FC = () => {
                   ))}
                 </div>
               </Field>
+              <Divider />
+              <CbSwitch
+                checked={lowImpactMode}
+                onChange={setLowImpactMode}
+                label="🦶 Меньше ударной нагрузки (без прыжков)"
+                desc="Плио заменяется на безударные броски/ротацию"
+                tone="red"
+              />
             </SectionCard>
           </CbSec>
 

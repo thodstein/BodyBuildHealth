@@ -9,17 +9,63 @@ import { SectionCard, Highlight, Badge, CombatPopupSelect } from './CombatUI';
 import { localIsoDate } from '../../../core/local-date';
 import type { CombatPlan } from '../../../engines/combat/combat.types';
 import {
-  loadWeighIns, addWeighIn, removeWeighIn, weighTrajectory, cutDeviation, cutWeightAdvice,
-  loadSparring, addSparring, removeSparring, sparringSummary, sparringJournalToLoad,
-  leaScreen, sleepVerdict, heatProtocol,
-  loadGrip, addGrip, gripSummary, gripP50Ref,
-  loadRtp, addRtp, rtpSummary, RTP_STAGES, RTP_STAGE_BY_ID, RTP_EARLY_AEROBIC_NOTE, RTP_SOURCE_IDS, HEAT_EVIDENCE,
-  loadTests, addTest, testBattery, COMBAT_TEST_BATTERY, COMBAT_TEST_BY_ID,
-  loadRmr, addRmr, loadPower, addPower, rmrDeltaFromJournal, powerDeltaPctFromJournal,
-  readScreenManual, writeScreenManual, resolveScreenInputs, COMBAT_TESTS_KEY, estimateTrainingKcalFromDiary,
-  loadCombatCuts, cutHistorySummary, cutHistoryNote,
-  type RtpStageId, type CombatTestId, type ScreenField, type ScreenSource,
-  type SparType, type GripHand,
+  loadWeighIns,
+  addWeighIn,
+  removeWeighIn,
+  weighTrajectory,
+  cutDeviation,
+  cutWeightAdvice,
+  loadSparring,
+  addSparring,
+  removeSparring,
+  sparringSummary,
+  sparringJournalToLoad,
+  leaScreen,
+  sleepVerdict,
+  heatProtocol,
+  loadGrip,
+  addGrip,
+  gripSummary,
+  gripP50Ref,
+  loadRtp,
+  addRtp,
+  rtpSummary,
+  RTP_STAGES,
+  RTP_STAGE_BY_ID,
+  RTP_EARLY_AEROBIC_NOTE,
+  RTP_SOURCE_IDS,
+  HEAT_EVIDENCE,
+  loadTests,
+  addTest,
+  testBattery,
+  COMBAT_TEST_BATTERY,
+  COMBAT_TEST_BY_ID,
+  loadRmr,
+  addRmr,
+  loadPower,
+  addPower,
+  rmrDeltaFromJournal,
+  powerDeltaPctFromJournal,
+  readScreenManual,
+  writeScreenManual,
+  resolveScreenInputs,
+  COMBAT_TESTS_KEY,
+  estimateTrainingKcalFromDiary,
+  REDS_CHECK_ITEMS,
+  REDS_CHECK_CAVEAT,
+  REDS_CHECK_SOURCE,
+  loadRedsCheck,
+  saveRedsCheck,
+  redsCheckCount,
+  loadCombatCuts,
+  cutHistorySummary,
+  cutHistoryNote,
+  type RtpStageId,
+  type CombatTestId,
+  type ScreenField,
+  type ScreenSource,
+  type SparType,
+  type GripHand,
 } from '../../../engines/combat/combat-measurements.engine';
 import { weightCycleVerdict } from '../../../engines/combat/combat-science';
 import { ruCount, RU_ENTRIES, RU_MEASUREMENTS } from '../../../engines/ru-plural';
@@ -28,8 +74,14 @@ const IN = 16;
 const BTN: React.CSSProperties = { minHeight: 44, fontSize: IN, padding: '8px 12px' };
 const BTN_GHOST: React.CSSProperties = { ...BTN, background: 'transparent' };
 const inp = (v: string | number, ph: string) => ({
-  fontSize: IN, minHeight: 44, padding: '8px 10px', width: '100%',
-  background: 'rgba(255,255,255,0.06)', color: '#fff', border: '1px solid rgba(255,255,255,0.18)', borderRadius: 12,
+  fontSize: IN,
+  minHeight: 44,
+  padding: '8px 10px',
+  width: '100%',
+  background: 'rgba(255,255,255,0.06)',
+  color: '#fff',
+  border: '1px solid rgba(255,255,255,0.18)',
+  borderRadius: 12,
   placeholder: ph,
 });
 
@@ -40,13 +92,14 @@ const SCREEN_INPUT_ROWS: { field: ScreenField; label: string; placeholder: strin
   { field: 'kcal', label: 'Потребление, ккал', placeholder: 'ккал' },
   { field: 'trainingKcal', label: 'Трен. расход, ккал', placeholder: 'ккал' },
   { field: 'ffmKg', label: 'Безжировая масса, кг', placeholder: 'кг' },
-  { field: 'cat2Flags', label: 'Признаки CAT2', placeholder: '0 = нет' },
+  { field: 'cat2Flags', label: 'Пункты RED-S', placeholder: '0 = нет' },
   { field: 'heatSessions', label: 'Тепловых сессий', placeholder: 'сессий' },
 ];
 
 const SCREEN_SRC_LABEL: Record<ScreenSource, string> = {
   auto: 'из плана',
   manual: 'вручную',
+  checklist: 'чек-лист',
   none: 'нет данных',
 };
 
@@ -60,7 +113,7 @@ export const CbCampMeasurementsCard: React.FC<{
   trainingKcal?: number | null;
   /** Сон за ночь, ч. */
   sleepHours?: number | null;
-  /** CAT2-опросник: число отмеченных симптомов. */
+  /** Отмеченные пункты скрининга RED-S (не диагностический балл CAT2). */
   cat2Flags?: number | null;
   /** Потребление, ккал/сут (из КБЖУ). */
   kcal?: number | null;
@@ -77,30 +130,43 @@ export const CbCampMeasurementsCard: React.FC<{
   const [wKg, setWKg] = useState('');
   const [wMsg, setWMsg] = useState<string | null>(null);
   const traj = useMemo(() => weighTrajectory(weighins), [weighins]);
-  const dev = useMemo(() => cutDeviation(weighins, {
-    startKg: snap?.bodyweightKg ?? snap?.bodyweight ?? null,
-    targetKg: snap?.weightClassLimitKg ?? null,
-    weeks: snap?.weeks ?? null,
-    today: localIsoDate(),
-  }), [weighins, snap]);
+  const dev = useMemo(
+    () =>
+      cutDeviation(weighins, {
+        startKg: snap?.bodyweightKg ?? snap?.bodyweight ?? null,
+        targetKg: snap?.weightClassLimitKg ?? null,
+        weeks: snap?.weeks ?? null,
+        today: localIsoDate(),
+      }),
+    [weighins, snap],
+  );
   // P1-28: совет по темпу сгона (одна переменная за раз), тапер/файт-вик — без коррекций
   // PRO-4: совет по темпу обязан знать, что идёт тапер/бой-неделя — движок
   // в этих фазах коррекции запрещает, а экран раньше передавал только пол.
-  const cutPhase = useMemo<'prep' | 'taper' | 'fight_week' | null>(() => {
+  // M9: дни до боя — от локальной полуночи (localIsoDate), а не от Date.now():
+  // иначе на границе 7/8 дней в UTC+X тепловой гейт переключался на день раньше.
+  // Одно вычисление на cutPhase и fightWeek, чтобы фазы не расходились.
+  const daysToFight = useMemo<number | null>(() => {
     const fd = snap?.fightDate;
     if (typeof fd !== 'string' || !fd) return null;
     const today = Date.parse(localIsoDate());
     const fight = Date.parse(fd);
     if (!Number.isFinite(today) || !Number.isFinite(fight)) return null;
-    const days = Math.ceil((fight - today) / 86400000);
-    if (days < 0) return null;
-    return days <= 7 ? 'fight_week' : days <= 21 ? 'taper' : 'prep';
+    return Math.ceil((fight - today) / 86400000);
   }, [snap?.fightDate]);
-  const cutAdvice = useMemo(() => cutWeightAdvice(weighins, {
-    today: localIsoDate(),
-    sex: snap?.sex,
-    phase: cutPhase,
-  }), [weighins, snap, cutPhase]);
+  const cutPhase = useMemo<'prep' | 'taper' | 'fight_week' | null>(() => {
+    if (daysToFight === null || daysToFight < 0) return null;
+    return daysToFight <= 7 ? 'fight_week' : daysToFight <= 21 ? 'taper' : 'prep';
+  }, [daysToFight]);
+  const cutAdvice = useMemo(
+    () =>
+      cutWeightAdvice(weighins, {
+        today: localIsoDate(),
+        sex: snap?.sex,
+        phase: cutPhase,
+      }),
+    [weighins, snap, cutPhase],
+  );
 
   // PRO-5: повторные сгонки — только чтение факта (запись делает конструктор).
   const cutSummary = useMemo(() => cutHistorySummary(loadCombatCuts(), localIsoDate()), [plan?.id]);
@@ -108,8 +174,13 @@ export const CbCampMeasurementsCard: React.FC<{
 
   const onAddWeigh = useCallback(() => {
     const ok = addWeighIn(wDate, Number(wKg.replace(',', '.')));
-    if (!ok) { setWMsg('⚠️ Нужны корректные дата и вес (20-400 кг).'); return; }
-    setWDate(''); setWKg(''); setWMsg('✅ Запись добавлена');
+    if (!ok) {
+      setWMsg('⚠️ Нужны корректные дата и вес (20-400 кг).');
+      return;
+    }
+    setWDate('');
+    setWKg('');
+    setWMsg('✅ Запись добавлена');
     setWeighins(loadWeighIns());
     window.dispatchEvent(new CustomEvent('he-combat-weighin'));
   }, [wDate, wKg]);
@@ -122,16 +193,17 @@ export const CbCampMeasurementsCard: React.FC<{
   const [sRpe, setSRpe] = useState('');
   const [sMsg, setSMsg] = useState<string | null>(null);
   const sparSummary = useMemo(() => sparringSummary(spar), [spar]);
-  const sparLoad = useMemo(
-    () => sparringJournalToLoad(spar, localIsoDate()),
-    [spar],
-  );
+  const sparLoad = useMemo(() => sparringJournalToLoad(spar, localIsoDate()), [spar]);
 
   const onAddSpar = useCallback(() => {
     const today = localIsoDate();
     const ok = addSparring(today, sType, Number(sRounds), Number(sRoundMin), sRpe ? Number(sRpe) : undefined);
-    if (!ok) { setSMsg('⚠️ Проверьте раунды (1-15), минуты раунда (1-15) и тип.'); return; }
-    setSRpe(''); setSMsg('✅ Сессия записана');
+    if (!ok) {
+      setSMsg('⚠️ Проверьте раунды (1-15), минуты раунда (1-15) и тип.');
+      return;
+    }
+    setSRpe('');
+    setSMsg('✅ Сессия записана');
     setSpar(loadSparring());
   }, [sType, sRounds, sRoundMin, sRpe]);
 
@@ -151,13 +223,14 @@ export const CbCampMeasurementsCard: React.FC<{
   const [rMsg, setRMsg] = useState<string | null>(null);
   const today = localIsoDate();
   const rSum = useMemo(() => rtpSummary(rtp, today), [rtp, today]);
-  const onAddRtp = useCallback((symptomsFree: boolean) => {
-    const wrote = addRtp(rDate, rStage, symptomsFree);
-    setRMsg(wrote
-      ? `Записано: ${RTP_STAGE_BY_ID[rStage].label}.`
-      : 'Нужны корректные дата и ступень.');
-    setRtp(loadRtp());
-  }, [rDate, rStage]);
+  const onAddRtp = useCallback(
+    (symptomsFree: boolean) => {
+      const wrote = addRtp(rDate, rStage, symptomsFree);
+      setRMsg(wrote ? `Записано: ${RTP_STAGE_BY_ID[rStage].label}.` : 'Нужны корректные дата и ступень.');
+      setRtp(loadRtp());
+    },
+    [rDate, rStage],
+  );
 
   // ── 8.5 журнал тестов (своя динамика) ──
   const [tests, setTests] = useState<ReturnType<typeof loadTests>>(() => loadTests());
@@ -168,17 +241,15 @@ export const CbCampMeasurementsCard: React.FC<{
   const battery = useMemo(() => testBattery(tests), [tests]);
   const onAddTest = useCallback(() => {
     const wrote = addTest(tDate, tId, Number(tVal.replace(',', '.')));
-    setTMsg(wrote
-      ? `Записано: ${COMBAT_TEST_BY_ID[tId].label}.`
-      : 'Нужны корректные дата и правдоподобное значение.');
+    setTMsg(wrote ? `Записано: ${COMBAT_TEST_BY_ID[tId].label}.` : 'Нужны корректные дата и правдоподобное значение.');
     setTVal('');
     setTests(loadTests());
   }, [tDate, tId, tVal]);
   const onAddGrip = useCallback(() => {
     const wrote = addGrip(gDate, gHand, Number(gKg.replace(',', '.')));
-    setGMsg(wrote
-      ? `Записано: ${gHand === 'L' ? 'левая' : 'правая'}.`
-      : 'Нужны корректные дата и значение (10–120 кг).');
+    setGMsg(
+      wrote ? `Записано: ${gHand === 'L' ? 'левая' : 'правая'}.` : 'Нужны корректные дата и значение (10–120 кг).',
+    );
     setGKg('');
     setGrip(loadGrip());
   }, [gDate, gHand, gKg]);
@@ -188,44 +259,88 @@ export const CbCampMeasurementsCard: React.FC<{
   // всё, что ввёл сам спортсмен, лежит персистом и здесь перекрывает авто.
   // ВСЕ пять пропсов идут в auto: родитель может передать любой из них, и это
   // валидный источник. Сейчас CombatPlanView передаёт только kcal и ffmKg —
-  // расход и симптомы приходят исключительно из ручного ввода.
+  // расход приходит из дневника или ручного ввода, пункты RED-S — из чек-листа
+  // или ручного числа (ручное важнее).
   // Э5.7: авто-тренировочный расход из дневника (кардио — MET-оценки; силовая
   // часть честно не выводится). Ручной ввод в `manual` перекрывает авто.
   const autoTraining = useMemo(() => {
     let srpe: unknown[] = [];
-    try { const raw = JSON.parse(localStorage.getItem('he_srpe_sessions') || '[]'); if (Array.isArray(raw)) srpe = raw; } catch { /* no-op */ }
-    return estimateTrainingKcalFromDiary(srpe, { weightKg: (snap as any)?.bodyweight ?? (snap as any)?.bodyweightKg ?? null });
+    try {
+      const raw = JSON.parse(localStorage.getItem('he_srpe_sessions') || '[]');
+      if (Array.isArray(raw)) srpe = raw;
+    } catch {
+      /* no-op */
+    }
+    return estimateTrainingKcalFromDiary(srpe, {
+      weightKg: (snap as any)?.bodyweight ?? (snap as any)?.bodyweightKg ?? null,
+    });
   }, [snap?.bodyweight, (snap as any)?.bodyweightKg]);
-  const [manual, setManual] = useState(() => readScreenManual());  const resolved = useMemo(
-    () => resolveScreenInputs({ kcal, trainingKcal: trainingKcal ?? autoTraining.kcal, ffmKg, cat2Flags, heatSessions }, manual),
-    [kcal, trainingKcal, autoTraining.kcal, ffmKg, cat2Flags, heatSessions, manual]);
+  const [manual, setManual] = useState(() => readScreenManual());
+  // Чек-лист RED-S: источник числа пунктов RED-S, пока пользователь не ввёл ручное число.
+  const [reds, setReds] = useState<Record<string, boolean>>(() => loadRedsCheck());
+  const [redsMsg, setRedsMsg] = useState<string | null>(null);
+  const redsCount = useMemo(() => redsCheckCount(reds), [reds]);
+  const resolved = useMemo(
+    () =>
+      resolveScreenInputs(
+        { kcal, trainingKcal: trainingKcal ?? autoTraining.kcal, ffmKg, cat2Flags, heatSessions },
+        manual,
+      ),
+    [kcal, trainingKcal, autoTraining.kcal, ffmKg, cat2Flags, heatSessions, manual, reds],
+  );
   // Подпись источника: авто-расход из дневника не должен называться «из плана».
-  const srcName = useCallback((f: ScreenField): string =>
-    resolved.source[f] === 'auto' && f === 'trainingKcal' && trainingKcal == null && autoTraining.partial
-      ? 'из дневника'
-      : SCREEN_SRC_LABEL[resolved.source[f]], [resolved, trainingKcal, autoTraining.partial]);
+  const srcName = useCallback(
+    (f: ScreenField): string =>
+      resolved.source[f] === 'auto' && f === 'trainingKcal' && trainingKcal == null && autoTraining.partial
+        ? 'из дневника'
+        : SCREEN_SRC_LABEL[resolved.source[f]],
+    [resolved, trainingKcal, autoTraining.partial],
+  );
   const onSetManual = useCallback((f: ScreenField, raw: string) => {
-    const next = writeScreenManual({ ...readScreenManual(), [f]: raw === '' ? null : Number(raw.replace(',', '.')) } as any);
+    const next = writeScreenManual({
+      ...readScreenManual(),
+      [f]: raw === '' ? null : Number(raw.replace(',', '.')),
+    } as any);
     setManual(next);
   }, []);
+  const onToggleReds = useCallback(
+    (id: string) => {
+      const next = { ...reds, [id]: !reds[id] };
+      // m1: при отказе хранилища состояние не меняем — иначе счётчик на экране
+      // расходится с LEA, который читает персист.
+      if (!saveRedsCheck(next)) {
+        setRedsMsg('⚠️ Не сохранено — проверьте хранилище');
+        return;
+      }
+      setRedsMsg(null);
+      setReds(next);
+    },
+    [reds],
+  );
 
-  const lea = useMemo(() => leaScreen({
-    kcal: resolved.kcal, trainingKcal: resolved.trainingKcal, ffmKg: resolved.ffmKg,
-    cat2Flags: resolved.cat2Flags, sex: snap?.sex,
-  }), [resolved, snap?.sex]);
+  const lea = useMemo(
+    () =>
+      leaScreen({
+        kcal: resolved.kcal,
+        trainingKcal: resolved.trainingKcal,
+        ffmKg: resolved.ffmKg,
+        cat2Flags: resolved.cat2Flags,
+        sex: snap?.sex,
+      }),
+    [resolved, snap?.sex],
+  );
   const sleep = useMemo(() => sleepVerdict(sleepHours), [sleepHours]);
   // P1-26: fight week из даты боя плана (было захардкожено false — ветка не работала)
-  const fightWeek = useMemo(() => {
-    const fd = snap?.fightDate;
-    if (!fd) return false;
-    const diff = Math.ceil((Date.parse(fd) - Date.now()) / 86400000);
-    return diff >= 0 && diff <= 7;
-  }, [snap?.fightDate]);
-  const heat = useMemo(() => heatProtocol({
-    sessionsDone: resolved.heatSessions,
-    inWeightCut: !!(snap?.weightCutKg || snap?.weightCutProtocol),
-    fightWeek,
-  }), [resolved.heatSessions, snap, fightWeek]);
+  const fightWeek = daysToFight !== null && daysToFight >= 0 && daysToFight <= 7;
+  const heat = useMemo(
+    () =>
+      heatProtocol({
+        sessionsDone: resolved.heatSessions,
+        inWeightCut: !!(snap?.weightCutKg || snap?.weightCutProtocol),
+        fightWeek,
+      }),
+    [resolved.heatSessions, snap, fightWeek],
+  );
   // Э5.5: журналы RMR/мощности → сигналы «весовых качелей» (weightCycleVerdict)
   const [rmrRows, setRmrRows] = useState(() => loadRmr());
   const [pwrRows, setPwrRows] = useState(() => loadPower());
@@ -234,11 +349,15 @@ export const CbCampMeasurementsCard: React.FC<{
   const [pDate, setPDate] = useState('');
   const [pwrVal, setPwrVal] = useState('');
   const [wpMsg, setWpMsg] = useState<string | null>(null);
-  const cycleVerdict = useMemo(() => weightCycleVerdict({
-    rmrDelta: rmrDeltaFromJournal(rmrRows),
-    powerDeltaPct: powerDeltaPctFromJournal(pwrRows),
-    ffmDeltaKg: null,
-  }), [rmrRows, pwrRows]);
+  const cycleVerdict = useMemo(
+    () =>
+      weightCycleVerdict({
+        rmrDelta: rmrDeltaFromJournal(rmrRows),
+        powerDeltaPct: powerDeltaPctFromJournal(pwrRows),
+        ffmDeltaKg: null,
+      }),
+    [rmrRows, pwrRows],
+  );
 
   return (
     <SectionCard title="Замеры, журналы и скрининги" accent>
@@ -246,14 +365,34 @@ export const CbCampMeasurementsCard: React.FC<{
       <div data-cb="measure-weigh" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginBottom: 8 }}>
         <Highlight>⚖️ Журнал веса ({ruCount(weighins.length, RU_ENTRIES)})</Highlight>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <input aria-label="Дата взвешивания" data-cb="weigh-date" style={{ ...inp(wDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
-            value={wDate} onChange={e => setWDate(e.target.value)} />
-          <input aria-label="Вес кг" data-cb="weigh-kg" inputMode="decimal" style={{ ...inp(wKg, 'кг'), flex: '1 1 90px' }}
-            value={wKg} onChange={e => setWKg(e.target.value)} />
-          <button data-cb="weigh-add" style={{ ...BTN, background: '#a855f7', color: '#fff', border: 0, borderRadius: 12 }}
-            onClick={onAddWeigh}>＋ Взвесить</button>
+          <input
+            aria-label="Дата взвешивания"
+            data-cb="weigh-date"
+            style={{ ...inp(wDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
+            value={wDate}
+            onChange={(e) => setWDate(e.target.value)}
+          />
+          <input
+            aria-label="Вес кг"
+            data-cb="weigh-kg"
+            inputMode="decimal"
+            style={{ ...inp(wKg, 'кг'), flex: '1 1 90px' }}
+            value={wKg}
+            onChange={(e) => setWKg(e.target.value)}
+          />
+          <button
+            data-cb="weigh-add"
+            style={{ ...BTN, background: '#a855f7', color: '#fff', border: 0, borderRadius: 12 }}
+            onClick={onAddWeigh}
+          >
+            ＋ Взвесить
+          </button>
         </div>
-        {wMsg ? <div data-cb="weigh-msg" style={{ fontSize: 12 }}>{wMsg}</div> : null}
+        {wMsg ? (
+          <div data-cb="weigh-msg" style={{ fontSize: 12 }}>
+            {wMsg}
+          </div>
+        ) : null}
         {traj ? (
           <div data-cb="weigh-traj" style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
             <Line tone={traj.level === 'cutting' ? 'ok' : traj.level === 'gaining' ? 'warn' : 'warn'}>
@@ -264,24 +403,32 @@ export const CbCampMeasurementsCard: React.FC<{
               {traj.level === 'cutting' ? 'идёт на сгон' : traj.level === 'gaining' ? 'набор массы' : 'вес держится'}
             </span>
           </div>
-        ) : <Line tone="warn">Нет двух замеров — траектория не считается.</Line>}
+        ) : (
+          <Line tone="warn">Нет двух замеров — траектория не считается.</Line>
+        )}
         {dev.level !== 'unknown' ? (
           <div data-cb="weigh-dev" style={{ fontSize: 12, color: '#fff' }}>
             План на сегодня {dev.plannedKg!.toFixed(1)} кг · факт {dev.actualKg!.toFixed(1)} кг · {dev.note}
           </div>
-        ) : dev.actualKg !== null ? <Line tone="warn">{dev.note}</Line> : null}
+        ) : dev.actualKg !== null ? (
+          <Line tone="warn">{dev.note}</Line>
+        ) : null}
         {cutAdvice.status !== 'no_data' ? (
           <div data-cb="weigh-advice" style={{ fontSize: 12, color: '#fff' }}>
             {cutAdvice.status === 'too_fast' ? '🔺' : cutAdvice.status === 'too_slow' ? '🔻' : '✅'} {cutAdvice.advice}
           </div>
-        ) : weighins.length > 0 ? <Line tone="warn">{cutAdvice.advice}</Line> : null}
+        ) : weighins.length > 0 ? (
+          <Line tone="warn">{cutAdvice.advice}</Line>
+        ) : null}
       </div>
 
       {/* PRO-5: повторные сгонки — факт и ссылка, без выдуманного порога «≥3» */}
       <div data-cb="cut-history" style={{ fontSize: 12, color: '#fff', marginBottom: 8 }}>
-        {cutNote
-          ? <Line tone="warn">{cutNote}</Line>
-          : <span>Сгонок за 12 мес: {cutSummary.total12mo} — записей сгонки нет.</span>}
+        {cutNote ? (
+          <Line tone="warn">{cutNote}</Line>
+        ) : (
+          <span>Сгонок за 12 мес: {cutSummary.total12mo} — записей сгонки нет.</span>
+        )}
       </div>
 
       {/* 8.2 — журнал спарринга */}
@@ -291,7 +438,7 @@ export const CbCampMeasurementsCard: React.FC<{
           <CombatPopupSelect
             label="Тип спарринга"
             value={sType}
-            onChange={v => setSType(v as SparType)}
+            onChange={(v) => setSType(v as SparType)}
             options={[
               { id: 'hard', label: 'Интенсивный' },
               { id: 'tech', label: 'Технический' },
@@ -299,28 +446,64 @@ export const CbCampMeasurementsCard: React.FC<{
               { id: 'conditioning', label: 'Общеподготовительный' },
             ]}
           />
-          <input aria-label="Раундов" data-cb="spar-rounds" inputMode="numeric" style={{ ...inp(sRounds, 'раундов'), flex: '1 1 80px' }}
-            value={sRounds} onChange={e => setSRounds(e.target.value)} />
-          <input aria-label="Минут в раунде" data-cb="spar-roundmin" inputMode="numeric" style={{ ...inp(sRoundMin, 'мин/раунд'), flex: '1 1 80px' }}
-            value={sRoundMin} onChange={e => setSRoundMin(e.target.value)} />
-          <input aria-label="RPE" data-cb="spar-rpe" inputMode="numeric" style={{ ...inp(sRpe, 'RPE 1-10'), flex: '1 1 80px' }}
-            value={sRpe} onChange={e => setSRpe(e.target.value)} />
-          <button data-cb="spar-add" style={{ ...BTN, background: '#ec4899', color: '#fff', border: 0, borderRadius: 12 }}
-            onClick={onAddSpar}>＋ Записать</button>
+          <input
+            aria-label="Раундов"
+            data-cb="spar-rounds"
+            inputMode="numeric"
+            style={{ ...inp(sRounds, 'раундов'), flex: '1 1 80px' }}
+            value={sRounds}
+            onChange={(e) => setSRounds(e.target.value)}
+          />
+          <input
+            aria-label="Минут в раунде"
+            data-cb="spar-roundmin"
+            inputMode="numeric"
+            style={{ ...inp(sRoundMin, 'мин/раунд'), flex: '1 1 80px' }}
+            value={sRoundMin}
+            onChange={(e) => setSRoundMin(e.target.value)}
+          />
+          <input
+            aria-label="RPE"
+            data-cb="spar-rpe"
+            inputMode="numeric"
+            style={{ ...inp(sRpe, 'RPE 1-10'), flex: '1 1 80px' }}
+            value={sRpe}
+            onChange={(e) => setSRpe(e.target.value)}
+          />
+          <button
+            data-cb="spar-add"
+            style={{ ...BTN, background: '#ec4899', color: '#fff', border: 0, borderRadius: 12 }}
+            onClick={onAddSpar}
+          >
+            ＋ Записать
+          </button>
         </div>
-        {sMsg ? <div data-cb="spar-msg" style={{ fontSize: 12 }}>{sMsg}</div> : null}
+        {sMsg ? (
+          <div data-cb="spar-msg" style={{ fontSize: 12 }}>
+            {sMsg}
+          </div>
+        ) : null}
         <div data-cb="spar-summary" style={{ fontSize: 12, color: '#fff' }}>
           Сессий {sparSummary.sessions} · нагрузка {sparSummary.load}
           {sparSummary.missingRpe ? ` · без RPE ${sparSummary.missingRpe}` : ''}
         </div>
-        {sparSummary.notes.map((n, i) => <Line key={i} tone="warn">{n}</Line>)}
+        {sparSummary.notes.map((n, i) => (
+          <Line key={i} tone="warn">
+            {n}
+          </Line>
+        ))}
         {spar.length ? (
-          <button data-cb="spar-clear" style={{ ...BTN_GHOST, color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}
+          <button
+            data-cb="spar-clear"
+            style={{ ...BTN_GHOST, color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }}
             onClick={() => {
               const last = spar[spar.length - 1];
               removeSparring(last.date, last.type);
               setSpar(loadSparring());
-            }}>↩ Убрать последнюю</button>
+            }}
+          >
+            ↩ Убрать последнюю
+          </button>
         ) : null}
       </div>
 
@@ -331,17 +514,40 @@ export const CbCampMeasurementsCard: React.FC<{
           <CombatPopupSelect
             label="Рука"
             value={gHand}
-            onChange={v => setGHand(v as GripHand)}
-            options={[{ id: 'L', label: 'Левая' }, { id: 'R', label: 'Правая' }]}
+            onChange={(v) => setGHand(v as GripHand)}
+            options={[
+              { id: 'L', label: 'Левая' },
+              { id: 'R', label: 'Правая' },
+            ]}
           />
-          <input aria-label="Дата замера хвата" data-cb="grip-date" style={{ ...inp(gDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
-            value={gDate} onChange={e => setGDate(e.target.value)} />
-          <input aria-label="Сила хвата кг" data-cb="grip-kg" inputMode="decimal" style={{ ...inp(gKg, 'кг'), flex: '1 1 90px' }}
-            value={gKg} onChange={e => setGKg(e.target.value)} />
-          <button data-cb="grip-add" style={{ ...BTN, background: '#f59e0b', color: '#fff', border: 0, borderRadius: 12 }}
-            onClick={onAddGrip}>＋ Замерить</button>
+          <input
+            aria-label="Дата замера хвата"
+            data-cb="grip-date"
+            style={{ ...inp(gDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
+            value={gDate}
+            onChange={(e) => setGDate(e.target.value)}
+          />
+          <input
+            aria-label="Сила хвата кг"
+            data-cb="grip-kg"
+            inputMode="decimal"
+            style={{ ...inp(gKg, 'кг'), flex: '1 1 90px' }}
+            value={gKg}
+            onChange={(e) => setGKg(e.target.value)}
+          />
+          <button
+            data-cb="grip-add"
+            style={{ ...BTN, background: '#f59e0b', color: '#fff', border: 0, borderRadius: 12 }}
+            onClick={onAddGrip}
+          >
+            ＋ Замерить
+          </button>
         </div>
-        {gMsg ? <div data-cb="grip-msg" style={{ fontSize: 12, color: '#fff' }}>{gMsg}</div> : null}
+        {gMsg ? (
+          <div data-cb="grip-msg" style={{ fontSize: 12, color: '#fff' }}>
+            {gMsg}
+          </div>
+        ) : null}
         <div data-cb="grip-summary" style={{ fontSize: 12, color: '#fff' }}>
           {gSum.bestL !== null ? `Л ${gSum.bestL.toFixed(0)}` : 'Л —'}
           {' · '}
@@ -350,17 +556,23 @@ export const CbCampMeasurementsCard: React.FC<{
           {gSum.dropFromPeakPct !== null && gSum.dropFromPeakPct > 0 ? ` · от пика −${gSum.dropFromPeakPct}%` : ''}
           {' кг'}
         </div>
-        <Line tone={gSum.level === 'ok' ? 'ok' : gSum.level === 'no_data' || gSum.level === 'one_hand' ? 'warn' : 'danger'}>
+        <Line
+          tone={gSum.level === 'ok' ? 'ok' : gSum.level === 'no_data' || gSum.level === 'one_hand' ? 'warn' : 'danger'}
+        >
           {gSum.note}
         </Line>
-        <span data-cb="grip-source" style={{ fontSize: 11, color: '#fff' }}>Своя база: {gSum.source}</span>
+        <span data-cb="grip-source" style={{ fontSize: 11, color: '#fff' }}>
+          Своя база: {gSum.source}
+        </span>
         {gP50 ? (
           <div data-cb="grip-p50" style={{ fontSize: 12, color: '#fff' }}>
             Ориентир P50 {gP50.kg.toFixed(1)} кг ({gP50.age}) — сравнение с общей популяцией, не гейт.
-            {gSum.bestL !== null ? ` Ваш пик: ${(((gSum.bestL) / gP50.kg) * 100).toFixed(0)}% от P50.` : ''}
+            {gSum.bestL !== null ? ` Ваш пик: ${((gSum.bestL / gP50.kg) * 100).toFixed(0)}% от P50.` : ''}
           </div>
         ) : null}
-        <span data-cb="grip-p50-source" style={{ fontSize: 11, color: '#fff' }}>{gP50 ? gP50.source : 'Ориентир P50: внесите пол в профиле.'}</span>
+        <span data-cb="grip-p50-source" style={{ fontSize: 11, color: '#fff' }}>
+          {gP50 ? gP50.source : 'Ориентир P50: внесите пол в профиле.'}
+        </span>
       </div>
 
       {/* 8.6 — градуированный RTP после сотрясения */}
@@ -371,17 +583,36 @@ export const CbCampMeasurementsCard: React.FC<{
           <CombatPopupSelect
             label="Ступень"
             value={rStage}
-            onChange={v => setRStage(v as RtpStageId)}
+            onChange={(v) => setRStage(v as RtpStageId)}
             options={RTP_STAGES.map((s) => ({ id: s.id, label: s.label }))}
           />
-          <input aria-label="Дата ступени" data-cb="rtp-date" style={{ ...inp(rDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
-            value={rDate} onChange={e => setRDate(e.target.value)} />
-          <button data-cb="rtp-pass" style={{ ...BTN, background: '#22c55e', color: '#fff', border: 0, borderRadius: 12 }}
-            onClick={() => onAddRtp(true)}>✓ Без симптомов</button>
-          <button data-cb="rtp-sym" style={{ ...BTN, background: '#ef4444', color: '#fff', border: 0, borderRadius: 12 }}
-            onClick={() => onAddRtp(false)}>⚠ Есть симптомы</button>
+          <input
+            aria-label="Дата ступени"
+            data-cb="rtp-date"
+            style={{ ...inp(rDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
+            value={rDate}
+            onChange={(e) => setRDate(e.target.value)}
+          />
+          <button
+            data-cb="rtp-pass"
+            style={{ ...BTN, background: '#22c55e', color: '#fff', border: 0, borderRadius: 12 }}
+            onClick={() => onAddRtp(true)}
+          >
+            ✓ Без симптомов
+          </button>
+          <button
+            data-cb="rtp-sym"
+            style={{ ...BTN, background: '#ef4444', color: '#fff', border: 0, borderRadius: 12 }}
+            onClick={() => onAddRtp(false)}
+          >
+            ⚠ Есть симптомы
+          </button>
         </div>
-        {rMsg ? <div data-cb="rtp-msg" style={{ fontSize: 12, color: '#fff' }}>{rMsg}</div> : null}
+        {rMsg ? (
+          <div data-cb="rtp-msg" style={{ fontSize: 12, color: '#fff' }}>
+            {rMsg}
+          </div>
+        ) : null}
         <div data-cb="rtp-status" style={{ fontSize: 12, color: '#fff' }}>
           {rSum.passedStage ? `Пройдено: ${rSum.passedStage.label}` : 'Ещё не пройдено ни одной ступени'}
           {rSum.currentStage ? ` · сейчас: ${rSum.currentStage.label}` : ' · протокол завершён'}
@@ -391,10 +622,15 @@ export const CbCampMeasurementsCard: React.FC<{
             {rSum.blocked}
           </div>
         ) : null}
-        <div data-cb="rtp-window" style={{ fontSize: 12, color: '#fff' }}>{rSum.windowNote}</div>
-        <span data-cb="rtp-source" style={{ fontSize: 11, color: '#fff' }}>{RTP_SOURCE_IDS}</span>
+        <div data-cb="rtp-window" style={{ fontSize: 12, color: '#fff' }}>
+          {rSum.windowNote}
+        </div>
+        <span data-cb="rtp-source" style={{ fontSize: 11, color: '#fff' }}>
+          {RTP_SOURCE_IDS}
+        </span>
         <span data-cb="rtp-stages-note" style={{ fontSize: 11, color: '#fff' }}>
-          Последовательность ступеней — структура приложения: для единоборств одобренных протоколов нет (пробел в источниках выше).
+          Последовательность ступеней — структура приложения: для единоборств одобренных протоколов нет (пробел в
+          источниках выше).
         </span>
       </div>
 
@@ -406,12 +642,12 @@ export const CbCampMeasurementsCard: React.FC<{
         </div>
         <Line tone="ok">{battery.note}</Line>
         <div data-cb="test-form" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <CombatPopupSelect
-              label="Тест"
-              value={tId}
-              onChange={v => setTId(v as CombatTestId)}
-              options={COMBAT_TEST_BATTERY.map((t) => ({ id: t.id as string, label: t.label }))}
-            />
+          <CombatPopupSelect
+            label="Тест"
+            value={tId}
+            onChange={(v) => setTId(v as CombatTestId)}
+            options={COMBAT_TEST_BATTERY.map((t) => ({ id: t.id as string, label: t.label }))}
+          />
           <input
             aria-label="Дата теста"
             data-cb="test-date"
@@ -429,18 +665,33 @@ export const CbCampMeasurementsCard: React.FC<{
             onChange={(e) => setTVal(e.target.value)}
             style={{ ...inp(tVal, COMBAT_TEST_BY_ID[tId].unit), flex: '0 1 110px' }}
           />
-          <button data-cb="test-add" onClick={onAddTest} style={BTN_GHOST}>Записать</button>
+          <button data-cb="test-add" onClick={onAddTest} style={BTN_GHOST}>
+            Записать
+          </button>
         </div>
-        {tMsg ? <div data-cb="test-msg" role="status" style={{ fontSize: 12, color: '#fff' }}>{tMsg}</div> : null}
-        {battery.lines.filter((l) => l.count > 0).map((l) => (
-          <div key={l.testId} data-cb="test-row" data-trend={l.trend} style={{ fontSize: 12, color: '#fff' }}>
-            {l.label}: {l.latest} {l.unit}
-            <span> · лучший {l.best} {l.unit}</span>
-            {l.vsBestPct !== null && l.vsBestPct !== 0
-              ? <span> · {l.vsBestPct > 0 ? '+' : ''}{l.vsBestPct}% к пику</span>
-              : null}
+        {tMsg ? (
+          <div data-cb="test-msg" role="status" style={{ fontSize: 12, color: '#fff' }}>
+            {tMsg}
           </div>
-        ))}
+        ) : null}
+        {battery.lines
+          .filter((l) => l.count > 0)
+          .map((l) => (
+            <div key={l.testId} data-cb="test-row" data-trend={l.trend} style={{ fontSize: 12, color: '#fff' }}>
+              {l.label}: {l.latest} {l.unit}
+              <span>
+                {' '}
+                · лучший {l.best} {l.unit}
+              </span>
+              {l.vsBestPct !== null && l.vsBestPct !== 0 ? (
+                <span>
+                  {' '}
+                  · {l.vsBestPct > 0 ? '+' : ''}
+                  {l.vsBestPct}% к пику
+                </span>
+              ) : null}
+            </div>
+          ))}
       </div>
 
       {/* 8.4 — LEA / RED-S */}
@@ -450,9 +701,68 @@ export const CbCampMeasurementsCard: React.FC<{
           {lea.reason}
         </Line>
         {lea.level !== 'optimal' ? <span style={{ fontSize: 12, color: '#fff' }}>{lea.advice}</span> : null}
+        <div data-cb="reds-check" style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 2 }}>
+          <Highlight>🩺 Скрининг RED-S</Highlight>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            {REDS_CHECK_ITEMS.map((item) => {
+              const on = reds[item.id] === true;
+              return (
+                <button
+                  key={item.id}
+                  data-cb="reds-item"
+                  data-id={item.id}
+                  data-domain={item.domain}
+                  aria-pressed={on}
+                  onClick={() => onToggleReds(item.id)}
+                  style={{
+                    minHeight: 44,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 8,
+                    textAlign: 'left',
+                    fontSize: 13,
+                    padding: '8px 10px',
+                    borderRadius: 12,
+                    color: '#fff',
+                    background: on ? 'rgba(168,85,247,0.22)' : 'rgba(255,255,255,0.06)',
+                    border: on ? '1px solid rgba(168,85,247,0.6)' : '1px solid rgba(255,255,255,0.18)',
+                  }}
+                >
+                  <span aria-hidden>{on ? '✓' : '○'}</span>
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </div>
+          <span data-cb="reds-count" style={{ fontSize: 12, color: '#fff' }}>
+            Отмечено {redsCount} из {REDS_CHECK_ITEMS.length}
+          </span>
+          {redsMsg ? (
+            <div data-cb="reds-msg" role="status" style={{ fontSize: 12, color: '#fff' }}>
+              {redsMsg}
+            </div>
+          ) : null}
+          <span style={{ fontSize: 11, color: '#fff' }}>{REDS_CHECK_CAVEAT}</span>
+          <Badge>{REDS_CHECK_SOURCE}</Badge>
+        </div>
+        {resolved.source.cat2Flags === 'manual' ? (
+          <span data-cb="reds-manual-hint" style={{ fontSize: 11, color: '#fff' }}>
+            Чек-лист сейчас перекрыт ручным числом — очистите поле «Пункты RED-S», чтобы считать по чек-листу.
+          </span>
+        ) : null}
         <div data-cb="lea-inputs" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {SCREEN_INPUT_ROWS.map((r) => (
-            <label key={r.field} style={{ fontSize: 11, color: '#fff', display: 'flex', flexDirection: 'column', gap: 2, flex: '0 1 132px' }}>
+            <label
+              key={r.field}
+              style={{
+                fontSize: 11,
+                color: '#fff',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 2,
+                flex: '0 1 132px',
+              }}
+            >
               <span data-cb={`lea-src-${r.field}`} data-src={resolved.source[r.field]}>
                 {r.label} · {srcName(r.field)}
                 {resolved[r.field] !== null ? ` = ${resolved[r.field]}` : ''}
@@ -473,11 +783,15 @@ export const CbCampMeasurementsCard: React.FC<{
         </div>
         {autoTraining.partial && trainingKcal == null && (
           <span data-cb="lea-diary-note" style={{ fontSize: 11, color: '#fff' }}>
-            🩺 Дневник: ≈{autoTraining.kcal} ккал/сут (кардио-часть за {autoTraining.windowDays} дн). {autoTraining.note}
+            🩺 Дневник: ≈{autoTraining.kcal} ккал/сут (кардио-часть за {autoTraining.windowDays} дн).{' '}
+            {autoTraining.note}
           </span>
         )}
         <div data-cb="lea-src-note" style={{ fontSize: 11, color: '#fff' }}>
-          «Из плана», «из профиля» и «из дневника» подставляются автоматически, «вручную» — то, что вы ввели сами. Трен. расход авто берётся только из кардио-дневника (MET-оценки); силовая часть и признаки CAT2 вводятся только вручную: перевести sRPE в ккал без выдуманного коэффициента нельзя.
+          «Из плана», «из профиля» и «из дневника» подставляются автоматически, «вручную» — то, что вы ввели сами. Трен.
+          расход авто берётся только из кардио-дневника (MET-оценки): перевести sRPE в ккал без выдуманного коэффициента
+          нельзя, поэтому силовую часть введите вручную. Чек-лист RED-S подставляет число пунктов автоматически; ручное
+          число имеет приоритет.
         </div>
         <Badge>{lea.source}</Badge>
       </div>
@@ -495,37 +809,99 @@ export const CbCampMeasurementsCard: React.FC<{
         <Line tone={heat.gate.blocked ? 'warn' : 'ok'}>
           Ступень: {heat.label} · {heat.sessionMin} мин при {heat.tempC} °C / {heat.humidityPct}% ВВ
         </Line>
-        {heat.gate.reasons.map((r, i) => <Line key={i} tone="warn">{r}</Line>)}
+        {heat.gate.reasons.map((r, i) => (
+          <Line key={i} tone="warn">
+            {r}
+          </Line>
+        ))}
         <span style={{ fontSize: 12, color: '#fff' }}>{heat.hydration}</span>
         {/* Э5.6: доказательная база теплового протокола (раньше HEAT_EVIDENCE был мёртвым экспортом) */}
-        <span data-cb="heat-evidence" style={{ fontSize: 11, color: '#fff' }}>{HEAT_EVIDENCE}</span>
+        <span data-cb="heat-evidence" style={{ fontSize: 11, color: '#fff' }}>
+          {HEAT_EVIDENCE}
+        </span>
       </div>
 
       {/* Э5.5 — журналы RMR и мощности: сигналы «весовых качелей» (weightCycleVerdict) */}
       <div data-cb="measure-cycle-signals" style={{ display: 'flex', flexDirection: 'column', gap: 6, marginTop: 8 }}>
         <Highlight>📉 Весовые качели: RMR и мощность</Highlight>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          <input aria-label="Дата RMR" data-cb="rmr-date" style={{ ...inp(rmrDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }} value={rmrDate} onChange={e => setRmrDate(e.target.value)} />
-          <input aria-label="RMR ккал/сут" data-cb="rmr-kcal" inputMode="numeric" style={{ ...inp(rmrVal, 'ккал/сут'), flex: '1 1 90px' }} value={rmrVal} onChange={e => setRmrVal(e.target.value)} />
-          <button data-cb="rmr-add" style={{ ...BTN, background: '#22c55e', color: '#111', border: 0, borderRadius: 12 }} onClick={() => {
-            const ok = addRmr(rmrDate, Number(rmrVal.replace(',', '.')));
-            if (!ok) { setWpMsg('⚠ Нужны дата и RMR 600–5000 ккал/сут'); return; }
-            setRmrDate(''); setRmrVal(''); setWpMsg('✅ RMR записан'); setRmrRows(loadRmr());
-          }}>＋ RMR</button>
+          <input
+            aria-label="Дата RMR"
+            data-cb="rmr-date"
+            style={{ ...inp(rmrDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
+            value={rmrDate}
+            onChange={(e) => setRmrDate(e.target.value)}
+          />
+          <input
+            aria-label="RMR ккал/сут"
+            data-cb="rmr-kcal"
+            inputMode="numeric"
+            style={{ ...inp(rmrVal, 'ккал/сут'), flex: '1 1 90px' }}
+            value={rmrVal}
+            onChange={(e) => setRmrVal(e.target.value)}
+          />
+          <button
+            data-cb="rmr-add"
+            style={{ ...BTN, background: '#22c55e', color: '#111', border: 0, borderRadius: 12 }}
+            onClick={() => {
+              const ok = addRmr(rmrDate, Number(rmrVal.replace(',', '.')));
+              if (!ok) {
+                setWpMsg('⚠ Нужны дата и RMR 600–5000 ккал/сут');
+                return;
+              }
+              setRmrDate('');
+              setRmrVal('');
+              setWpMsg('✅ RMR записан');
+              setRmrRows(loadRmr());
+            }}
+          >
+            ＋ RMR
+          </button>
         </div>
         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
           {/* Э5.5: у мощности своя дата — раньше запись уходила на дату RMR. */}
-          <input aria-label="Дата мощности" data-cb="power-date" type="date" style={{ ...inp(pDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }} value={pDate} onChange={e => setPDate(e.target.value)} />
-          <input aria-label="Мощность, Вт" data-cb="pwr-watts" inputMode="numeric" style={{ ...inp(pwrVal, 'Вт (макс.)'), flex: '1 1 90px' }} value={pwrVal} onChange={e => setPwrVal(e.target.value)} />
-          <button data-cb="pwr-add" style={{ ...BTN, background: '#3b82f6', color: '#fff', border: 0, borderRadius: 12 }} onClick={() => {
-            const ok = addPower(pDate || localIsoDate(), Number(pwrVal.replace(',', '.')));
-            if (!ok) { setWpMsg('⚠ Нужна мощность 30–2000 Вт'); return; }
-            setPDate(''); setPwrVal(''); setWpMsg('✅ Мощность записана'); setPwrRows(loadPower());
-          }}>＋ Мощность</button>
+          <input
+            aria-label="Дата мощности"
+            data-cb="power-date"
+            type="date"
+            style={{ ...inp(pDate, 'ГГГГ-ММ-ДД'), flex: '1 1 130px' }}
+            value={pDate}
+            onChange={(e) => setPDate(e.target.value)}
+          />
+          <input
+            aria-label="Мощность, Вт"
+            data-cb="pwr-watts"
+            inputMode="numeric"
+            style={{ ...inp(pwrVal, 'Вт (макс.)'), flex: '1 1 90px' }}
+            value={pwrVal}
+            onChange={(e) => setPwrVal(e.target.value)}
+          />
+          <button
+            data-cb="pwr-add"
+            style={{ ...BTN, background: '#3b82f6', color: '#fff', border: 0, borderRadius: 12 }}
+            onClick={() => {
+              const ok = addPower(pDate || localIsoDate(), Number(pwrVal.replace(',', '.')));
+              if (!ok) {
+                setWpMsg('⚠ Нужна мощность 30–2000 Вт');
+                return;
+              }
+              setPDate('');
+              setPwrVal('');
+              setWpMsg('✅ Мощность записана');
+              setPwrRows(loadPower());
+            }}
+          >
+            ＋ Мощность
+          </button>
         </div>
-        {wpMsg ? <div data-cb="wp-msg" style={{ fontSize: 12, color: '#fff' }}>{wpMsg}</div> : null}
+        {wpMsg ? (
+          <div data-cb="wp-msg" style={{ fontSize: 12, color: '#fff' }}>
+            {wpMsg}
+          </div>
+        ) : null}
         <div data-cb="cycle-verdict" style={{ fontSize: 12, color: '#fff' }}>
-          {cycleVerdict.level === 'danger' ? '⛔' : cycleVerdict.level === 'watch' ? '⚠' : '✅'} {cycleVerdict.signals.join(' · ')}
+          {cycleVerdict.level === 'danger' ? '⛔' : cycleVerdict.level === 'watch' ? '⚠' : '✅'}{' '}
+          {cycleVerdict.signals.join(' · ')}
         </div>
         <span style={{ fontSize: 11, color: '#fff' }}>{cycleVerdict.source}</span>
       </div>

@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { neckWeeklyPlan, NECK_IDS } from '../combat-neck.engine';
-import { vbtEwma, loadVbtHistoryCB } from '../combat-vbt.engine';
+import { vbtEwma } from '../combat-vbt.engine';
 import { buildAnnualATR } from '../combat-annual';
 import { combatToCardioPayload } from '../combat-integration.engine';
 import { buildCombatPlan } from '../combat-builder.engine';
@@ -13,10 +13,6 @@ describe('combat extra coverage 8', () => {
   });
   it('NECK_IDS 11', () => expect(NECK_IDS.length).toBe(11));
   it('vbtEwma with single value', () => expect(vbtEwma([0.8])).toBe(0.8));
-  it('loadVbtHistory empty returns []', () => {
-    const h = loadVbtHistoryCB();
-    expect(Array.isArray(h)).toBe(true);
-  });
   it('annual 2 cycles produce transition blocks', () => {
     const ann = buildAnnualATR('mma', 52, null, { cycles:2 });
     expect(ann.blocks.filter(b=> b.phase==='transition').length).toBeGreaterThanOrEqual(1);

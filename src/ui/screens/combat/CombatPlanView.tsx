@@ -36,7 +36,7 @@ import { ffmFromProfile } from '../../../engines/combat/combat-measurements.engi
 import { useProfileSection } from '../../../core/profile-manager';
 import { combatMesocycleSummary } from '../../../engines/combat/combat-mesocycle';
 import type { DiaryTrendCB } from '../../../engines/combat/combat-diary.engine';
-import { CB_STRICT_GROUPS, cbStrictGroupFor } from '../../../engines/combat/combat-selection';
+import { CB_STRICT_GROUPS, cbStrictGroupFor, admitCombatExercise } from '../../../engines/combat/combat-selection';
 import {
   buildCombatPrintHtml,
   buildCombatPlanIcs,
@@ -47,6 +47,7 @@ import {
 import { downloadCombatXlsx } from '../../../engines/combat/combat-xlsx.engine';
 import { copyOrShareText, shareOutcomeLabel } from '../../../core/apk-share';
 import { weightCutNutritionForWeek } from '../../../engines/combat/combat-weight-cut.engine';
+import { buildMealSchedule } from '../../../engines/combat/combat-meal-schedule';
 import { weekGroupSets, inCombatGroup } from '../../../engines/combat/combat-groups';
 import { ruCount, RU_SESSIONS } from '../../../engines/ru-plural';
 
@@ -323,6 +324,20 @@ export const CombatPlanView: React.FC<Props> = ({
   const [openSess, setOpenSess] = React.useState<Record<string, boolean>>({});
   const [restored, setRestored] = React.useState<CombatPlan | null>(null);
   const shown = restored || plan;
+  // PRO-6 (BLOCKER): лист замены обязан проходить тот же admit-гейт, что и сборка,
+  // иначе lowImpactMode обходится одним тапом. Контекст — из снимка показанного плана.
+  const admitCtx = React.useMemo(() => {
+    const snap: any = shown.inputSnapshot || {};
+    return {
+      excludedExercises: snap.excludedExercises,
+      age: snap.age,
+      injuries: snap.injuries,
+      mobilityRestrictions: snap.mobilityRestrictions,
+      avoidAxialLoad: snap.avoidAxialLoad,
+      equipment: snap.equipment,
+      lowImpactMode: snap.lowImpactMode,
+    };
+  }, [shown]);
   const doMsg = (m: string) => {
     setMsg?.(m);
     setTimeout(() => setMsg?.(''), 2200);
@@ -544,6 +559,65 @@ export const CombatPlanView: React.FC<Props> = ({
                   );
                 })}
               </div>
+              {(() => {
+                const proto = (shown.inputSnapshot as any)?.weightCutProtocol;
+                const rawBw = Number(
+                  (shown.inputSnapshot as any)?.bodyweightKg ?? (shown.inputSnapshot as any)?.bodyweight,
+                );
+                const bw = Number.isFinite(rawBw) && rawBw > 30 ? rawBw : null;
+                const sex = (shown.inputSnapshot as any)?.sex || 'male';
+                const nut = weightCutNutritionForWeek(1, shown.weeks, proto, bw ?? undefined, sex);
+                if (nut.kcal == null || nut.proteinG == null || nut.carbsG == null) return null;
+                // weightCutNutritionForWeek собирает ккал как P*4 + C*4 + F*9,
+                // поэтому остаток калорий — это жир; процент «из головы» не нужен.
+                const fatG = Math.round((nut.kcal - nut.proteinG * 4 - nut.carbsG * 4) / 9);
+                const meal = buildMealSchedule({ kcal: nut.kcal, proteinG: nut.proteinG, carbsG: nut.carbsG, fatG });
+                if (!meal) return null;
+                return (
+                  <div
+                    data-cb="meal-schedule"
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 6,
+                      marginTop: 4,
+                      padding: '10px 12px',
+                      borderRadius: 12,
+                      background: 'rgba(168,85,247,0.08)',
+                      border: '0.5px solid rgba(168,85,247,0.22)',
+                    }}
+                  >
+                    <Highlight color="#a855f7">Раскладка КБЖУ по приёмам — неделя 1</Highlight>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                      {meal.slots.map((slot) => (
+                        <div
+                          key={slot.id}
+                          data-cb="meal-slot"
+                          data-id={slot.id}
+                          style={{
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            gap: 8,
+                            fontSize: 11,
+                            color: '#fff',
+                            background: 'rgba(255,255,255,0.03)',
+                            padding: '6px 8px',
+                            borderRadius: 8,
+                          }}
+                        >
+                          <span>
+                            {slot.time} · {slot.title}
+                          </span>
+                          <span>
+                            {slot.kcal} ккал · P{slot.proteinG} C{slot.carbsG} F{slot.fatG}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                    <span style={{ fontSize: 10, color: TEXT_3 }}>{meal.note}</span>
+                  </div>
+                );
+              })()}
               <InfoBanner tone="info">
                 Кнопка копирует строку макросов в буфер обмена — вставьте её в планировщик питания вручную
                 (автоприменения нет)
@@ -1336,7 +1410,7 @@ export const CombatPlanView: React.FC<Props> = ({
                                   options={[
                                     { id: ex.id, label: `${cbExerciseName(ex.id)} · текущий` },
                                     ...(cbStrictGroupFor(ex.id) ? CB_STRICT_GROUPS[cbStrictGroupFor(ex.id)!] : [])
-                                      .filter((id) => id !== ex.id)
+                                      .filter((id) => id !== ex.id && admitCombatExercise(id, admitCtx))
                                       .map((id) => ({ id, label: cbExerciseName(id) })),
                                   ]}
                                 />

@@ -46,10 +46,15 @@ export function buildWeightCutProtocol(
   let waterMode: WaterMode = (opts?.waterMode as WaterMode) ?? (isSameDay ? 'stable' : (lossKg >= 4 ? 'load_cut' : 'stable'));
   let sodiumMode: SodiumMode = (opts?.sodiumMode as SodiumMode) ?? (isSameDay ? 'stable' : (lossKg >= 3 ? 'moderate_cut' : 'stable'));
   let carbMode: CarbMode = (opts?.carbMode as CarbMode) ?? (isSameDay ? 'stable' : (lossKg >= 5 ? 'deplete_reload' : 'stable'));
-  // confirmed gate: без подтверждения — форсим stable для load_cut у >5кг
+  let heatSessions = opts?.heatSessions ?? (isSameDay ? false : lossKg >= 3);
+  // confirmed gate: без подтверждения — экстремальные манипуляции (>5 кг) не включаем.
+  // Раньше гейт закрывал только воду/угли, а Na-срез и сауна оставались активными
+  // при той же сгонке — теперь политика одна для всех четырёх рычагов.
   if (!opts?.confirmedManipulation && lossKg > 5) {
     if (waterMode === 'load_cut') waterMode = 'stable';
     if (carbMode === 'deplete_reload') carbMode = 'stable';
+    if (sodiumMode === 'moderate_cut') sodiumMode = 'stable';
+    heatSessions = false;
   }
   return {
     targetLossKg: lossKg,
@@ -59,7 +64,7 @@ export function buildWeightCutProtocol(
     waterMode,
     sodiumMode,
     carbMode,
-    heatSessions: opts?.heatSessions ?? (isSameDay ? false : lossKg >= 3),
+    heatSessions,
     dailyStepsTarget: opts?.dailyStepsTarget,
     weighInType,
     fiberGPerDay: opts?.fiberGPerDay ?? (lossKg >= 2 ? 10 : 28),
@@ -303,6 +308,9 @@ export function weightCutProtocolAudit(
     errors.push('Heat sessions + сгонка >6кг — только под наблюдением врача, не соло-сауна');
   if (!p.confirmedManipulation && (p.waterMode === 'load_cut' || p.carbMode === 'deplete_reload') && p.targetLossKg > 5)
     errors.push('Экстремальный протокол (load_cut/deplete) требует подтверждения — чекбокс "Подтверждаю манипуляции"');
+  // PRO-6: Na-срез и сауна — те же экстремальные манипуляции; без подтверждения при >5 кг не пропускаем.
+  if (!p.confirmedManipulation && p.targetLossKg > 5 && (p.sodiumMode === 'moderate_cut' || p.heatSessions))
+    errors.push('Na-срез/сауна при сгонке >5 кг требуют подтверждения — чекбокс "Подтверждаю манипуляции"');
   return { errors, warnings };
 }
 

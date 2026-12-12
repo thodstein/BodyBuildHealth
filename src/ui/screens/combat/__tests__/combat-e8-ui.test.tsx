@@ -9,14 +9,28 @@ import React from 'react';
 import { CbCampMeasurementsCard } from '../cb-camp-measurements';
 import { buildCombatPlan } from '../../../../engines/combat/combat-builder.engine';
 import { finalizeCombatPlan } from '../../../../engines/combat/combat-finalize.engine';
-import { COMBAT_SPARRING_KEY, COMBAT_WIGHINS_KEY, COMBAT_GRIP_KEY, COMBAT_RTP_KEY, COMBAT_TESTS_KEY } from '../../../../engines/combat/combat-measurements.engine';
+import {
+  COMBAT_SPARRING_KEY,
+  COMBAT_WIGHINS_KEY,
+  COMBAT_GRIP_KEY,
+  COMBAT_RTP_KEY,
+  COMBAT_TESTS_KEY,
+} from '../../../../engines/combat/combat-measurements.engine';
 
 beforeEach(() => localStorage.clear());
 
 const mkPlan = (over: any = {}) =>
-  finalizeCombatPlan(buildCombatPlan({
-    discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 2, daysPerWeek: 3, bodyweight: 80, ...over,
-  } as any));
+  finalizeCombatPlan(
+    buildCombatPlan({
+      discipline: 'mma',
+      goal: 'power',
+      level: 'intermediate',
+      weeks: 2,
+      daysPerWeek: 3,
+      bodyweight: 80,
+      ...over,
+    } as any),
+  );
 
 const q = (sel: string) => document.querySelector(sel) as HTMLElement | null;
 
@@ -45,10 +59,13 @@ describe('E8.1 — журнал веса на экране', () => {
   });
 
   it('две записи из хранилища сразу дают траекторию', () => {
-    localStorage.setItem(COMBAT_WIGHINS_KEY, JSON.stringify([
-      { date: '2026-03-01', weightKg: 80 },
-      { date: '2026-03-15', weightKg: 79.4 },
-    ]));
+    localStorage.setItem(
+      COMBAT_WIGHINS_KEY,
+      JSON.stringify([
+        { date: '2026-03-01', weightKg: 80 },
+        { date: '2026-03-15', weightKg: 79.4 },
+      ]),
+    );
     render(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(q('[data-cb="weigh-traj"]')).toBeTruthy();
     expect(screen.getByText(/80.0 → 79.4 кг/)).toBeTruthy();
@@ -65,9 +82,12 @@ describe('E8.2 — журнал спарринга на экране', () => {
   });
 
   it('с RPE нагрузка считается и недели видно', () => {
-    localStorage.setItem(COMBAT_SPARRING_KEY, JSON.stringify([
-      { date: new Date().toISOString().slice(0, 10), type: 'hard', rounds: 5, roundMinutes: 5, rpe: 9 },
-    ]));
+    localStorage.setItem(
+      COMBAT_SPARRING_KEY,
+      JSON.stringify([
+        { date: new Date().toISOString().slice(0, 10), type: 'hard', rounds: 5, roundMinutes: 5, rpe: 9 },
+      ]),
+    );
     render(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(screen.getByText(/неделя: учтён/)).toBeTruthy();
     expect(screen.getByText(/нагрузка 225/)).toBeTruthy();
@@ -92,9 +112,10 @@ describe('E8.4 — скрининг LEA на экране', () => {
     expect(screen.getByText(/Сгон поверх этого/)).toBeTruthy();
   });
 
-  it('CAT2 важнее цифры', () => {
+  it('пункты RED-S важнее цифры', () => {
     render(<CbCampMeasurementsCard plan={mkPlan()} kcal={4000} trainingKcal={1000} ffmKg={60} cat2Flags={2} />);
-    expect(screen.getByText(/CAT2-опросник отмечен/)).toBeTruthy();
+    expect(screen.getByText(/пунктов скрининга RED-S/)).toBeTruthy();
+    expect(screen.queryByText(/CAT2-опросник/)).toBeNull();
   });
 });
 
@@ -155,10 +176,13 @@ describe('E8.3 — сила хвата на экране', () => {
   });
 
   it('разрыв рук виден на экране, а не прячется в движке', () => {
-    localStorage.setItem(COMBAT_GRIP_KEY, JSON.stringify([
-      { date: '2026-03-01', hand: 'L', gripKg: 60 },
-      { date: '2026-03-01', hand: 'R', gripKg: 45 },
-    ]));
+    localStorage.setItem(
+      COMBAT_GRIP_KEY,
+      JSON.stringify([
+        { date: '2026-03-01', hand: 'L', gripKg: 60 },
+        { date: '2026-03-01', hand: 'R', gripKg: 45 },
+      ]),
+    );
     render(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(screen.getByText(/разрыв 25%/)).toBeTruthy();
     expect(screen.getByText(/разошлись/)).toBeTruthy();
@@ -222,9 +246,10 @@ describe('E8.6 — RTP на экране', () => {
   });
 
   it('симптомы держат ступень и это видно на экране', () => {
-    localStorage.setItem(COMBAT_RTP_KEY, JSON.stringify([
-      { date: '2026-03-01', stage: 'rest_light', symptomsFree: false },
-    ]));
+    localStorage.setItem(
+      COMBAT_RTP_KEY,
+      JSON.stringify([{ date: '2026-03-01', stage: 'rest_light', symptomsFree: false }]),
+    );
     render(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(screen.getByText(/Симптомы/)).toBeTruthy();
   });
@@ -277,12 +302,15 @@ describe('E8 UI — 8.5 журнал тестов', () => {
   });
 
   it('после записи видна своя динамика: последний, лучший, отклонение к пику', () => {
-    localStorage.setItem(COMBAT_TESTS_KEY, JSON.stringify([
-      { date: '2026-09-01', testId: 'pushup', value: 20 },
-      { date: '2026-09-10', testId: 'pushup', value: 25 },
-      { date: '2026-09-01', testId: 'shuttle_4x10', value: 19 },
-      { date: '2026-09-10', testId: 'shuttle_4x10', value: 24 },
-    ]));
+    localStorage.setItem(
+      COMBAT_TESTS_KEY,
+      JSON.stringify([
+        { date: '2026-09-01', testId: 'pushup', value: 20 },
+        { date: '2026-09-10', testId: 'pushup', value: 25 },
+        { date: '2026-09-01', testId: 'shuttle_4x10', value: 19 },
+        { date: '2026-09-10', testId: 'shuttle_4x10', value: 24 },
+      ]),
+    );
     const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} />);
     const h = container.innerHTML;
     expect(h).toContain('test-row');
@@ -294,21 +322,27 @@ describe('E8 UI — 8.5 журнал тестов', () => {
   });
 
   it('когда всё растёт — сводка прямо говорит, что форма растёт', () => {
-    localStorage.setItem(COMBAT_TESTS_KEY, JSON.stringify([
-      { date: '2026-09-01', testId: 'pushup', value: 20 },
-      { date: '2026-09-10', testId: 'pushup', value: 25 },
-      { date: '2026-09-01', testId: 'plank', value: 60 },
-      { date: '2026-09-10', testId: 'plank', value: 90 },
-    ]));
+    localStorage.setItem(
+      COMBAT_TESTS_KEY,
+      JSON.stringify([
+        { date: '2026-09-01', testId: 'pushup', value: 20 },
+        { date: '2026-09-10', testId: 'pushup', value: 25 },
+        { date: '2026-09-01', testId: 'plank', value: 60 },
+        { date: '2026-09-10', testId: 'plank', value: 90 },
+      ]),
+    );
     render(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(screen.getByText(/Форма растёт/)).toBeTruthy();
   });
 
   it('форма растёт вверх — сетка данных не придумывает норм', () => {
-    localStorage.setItem(COMBAT_TESTS_KEY, JSON.stringify([
-      { date: '2026-09-01', testId: 'plank', value: 60 },
-      { date: '2026-09-10', testId: 'plank', value: 120 },
-    ]));
+    localStorage.setItem(
+      COMBAT_TESTS_KEY,
+      JSON.stringify([
+        { date: '2026-09-01', testId: 'plank', value: 60 },
+        { date: '2026-09-10', testId: 'plank', value: 120 },
+      ]),
+    );
     render(<CbCampMeasurementsCard plan={mkPlan()} />);
     expect(screen.getByText(/Планка: 120 с/)).toBeTruthy();
   });
@@ -318,8 +352,7 @@ describe('E8 UI — 8.4/8.8 входы скринингов', () => {
   beforeEach(() => localStorage.clear());
 
   it('переданные пропсы помечены как авто-источник', () => {
-    const { container } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
+    const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
     const h = container.innerHTML;
     expect(h).toContain('lea-inputs');
     expect(h).toMatch(/Потребление, ккал · из плана = 3000/);
@@ -335,8 +368,7 @@ describe('E8 UI — 8.4/8.8 входы скринингов', () => {
   });
 
   it('источник каждого поля виден в data-src, а не только в тексте', () => {
-    const { container } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
+    const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
     const auto = container.querySelector('[data-cb="lea-in-trainingKcal"]');
     const none = container.querySelector('[data-cb="lea-in-heatSessions"]');
     expect(auto?.getAttribute('data-src')).toBe('auto');
@@ -344,8 +376,7 @@ describe('E8 UI — 8.4/8.8 входы скринингов', () => {
   });
 
   it('LEA оживает, когда пользователь ввёл недостающее', () => {
-    const { container } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} ffmKg={70} />);
+    const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} ffmKg={70} />);
     // до ввода — просит данных
     expect(container.innerHTML).toMatch(/Не хватает данных/);
     // вводим тренировочный расход
@@ -356,8 +387,7 @@ describe('E8 UI — 8.4/8.8 входы скринингов', () => {
   });
 
   it('ручной ввод перекрывает авто и это видно', () => {
-    const { container } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} ffmKg={70} trainingKcal={500} />);
+    const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} ffmKg={70} trainingKcal={500} />);
     fireEvent.change(q('[data-cb="lea-in-kcal"]')!, { target: { value: '2400' } });
     const h = container.innerHTML;
     expect(h).toMatch(/Потребление, ккал · вручную = 2400/);
@@ -365,28 +395,24 @@ describe('E8 UI — 8.4/8.8 входы скринингов', () => {
     expect(h).toMatch(/Трен\. расход, ккал · из плана = 500/);
   });
 
-  it('признаки CAT2 вводятся вручную и поднимают уровень до cat2', () => {
-    const { container } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
+  it('пункты RED-S вводятся вручную и поднимают уровень до cat2', () => {
+    const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
     fireEvent.change(q('[data-cb="lea-in-cat2Flags"]')!, { target: { value: '2' } });
     const h = container.innerHTML;
-    expect(h).toMatch(/CAT2-опросник отмечен/);
+    expect(h).toMatch(/пунктов скрининга RED-S/);
   });
 
   it('ручные значения переживают перемонтирование карточки', () => {
-    const { unmount } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
+    const { unmount } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
     fireEvent.change(q('[data-cb="lea-in-trainingKcal"]')!, { target: { value: '700' } });
     unmount();
-    const { container } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
+    const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
     // вручную поставленное 700 должно перекрыть авто 500
     expect(container.innerHTML).toMatch(/Трен\. расход, ккал · вручную = 700/);
   });
 
   it('обнуление поля возвращает авто-значение, а не ноль', () => {
-    const { container } = render(
-      <CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
+    const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} kcal={3000} trainingKcal={500} ffmKg={70} />);
     fireEvent.change(q('[data-cb="lea-in-trainingKcal"]')!, { target: { value: '700' } });
     expect(container.innerHTML).toMatch(/вручную = 700/);
     fireEvent.change(q('[data-cb="lea-in-trainingKcal"]')!, { target: { value: '' } });
@@ -397,15 +423,18 @@ describe('E8 UI — 8.4/8.8 входы скринингов', () => {
     const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} />);
     const h = container.innerHTML;
     expect(h).toContain('lea-src-note');
-    expect(h).toMatch(/вводятся только вручную/);
+    expect(h).toMatch(/силовую часть введите вручную/);
     expect(h).toMatch(/без выдуманного коэффициента нельзя/);
+    // чек-лист подставляет число сам — противоречия «только вручную» больше нет
+    expect(h).toMatch(/Чек-лист RED-S подставляет число пунктов автоматически/);
+    expect(h).toMatch(/ручное\s+число имеет приоритет|ручное число имеет приоритет/);
   });
 
-  it('подпись «Признаки CAT2» не путается с симптомами сотрясения в RTP', () => {
+  it('подпись «Пункты RED-S» не путается с симптомами сотрясения в RTP', () => {
     const { container } = render(<CbCampMeasurementsCard plan={mkPlan()} cat2Flags={1} />);
     const h = container.innerHTML;
-    // в форме скрининга — «Признаки CAT2»
-    expect(h).toMatch(/Признаки CAT2/);
+    // в форме скрининга — «Пункты RED-S»
+    expect(h).toMatch(/Пункты RED-S/);
     // «Симптомы» остались только в RTP («Есть симптомов») — ровно в двух кнопках.
     // Раньше подпись «Симптомы CAT2» давала третье совпадение и ломала поиск по /Симптомы/.
     const hits = (h.match(/симптом/gi) || []).length;

@@ -113,7 +113,8 @@ const MAX_ANNUAL_COMPETITIONS = 24;
 /**
  * Сохранить ручные соревнования (id не auto_*) при перегенерации года.
  * `auto` — база (totalWeeks/blocks/id от неё), ручные бои из `prev` добавляются,
- * дедуп по (date, name), сортировка по дате. Битый/пустой `prev` — `auto` как есть.
+ * дедуп по (date, name) с приоритетом ручных, кап 24: ручные всегда, затем main
+ * (по дате), затем secondary (по дате). Битый/пустой `prev` — `auto` как есть.
  * Раньше `autoAnnualWithFightTaper`/`buildAnnualATR` строили `competitions: []`,
  * и каждая сборка плана/года стирала ручные бои и их приоритеты.
  */
@@ -129,13 +130,29 @@ export function mergeAnnualPreservingManual(prev: AnnualCB | null | undefined, a
     seen.add(key);
     merged.push({ ...c });
   };
-  for (const c of auto?.competitions || []) push(c);
+  // PRO-6: ручные первыми — иначе авто-запись с тем же (date,name) вытесняла
+  // ручной бой и его priority/weightClass терялись.
   for (const c of prev.competitions) {
     if (!c || String(c.id).startsWith('auto_')) continue;
     push(c);
   }
-  merged.sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
-  const base: AnnualCB = { ...auto, competitions: merged.slice(0, MAX_ANNUAL_COMPETITIONS) };
+  for (const c of auto?.competitions || []) push(c);
+  const byDate = (a: AnnualCBCompetition, b: AnnualCBCompetition) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+  const byPriorityThenDate = (a: AnnualCBCompetition, b: AnnualCBCompetition) => {
+    const pa = a.priority === 'secondary' ? 1 : 0;
+    const pb = b.priority === 'secondary' ? 1 : 0;
+    return pa !== pb ? pa - pb : byDate(a, b);
+  };
+  // PRO-6: кап по приоритету — ручные бои не вытесняются авто, дальше все main
+  // (по дате), затем secondary (по дате): иначе 24 отсекали поздние бои раньше
+  // ранних второстепенных, а авто-запись могла выкинуть ручной бой.
+  const selectionRank = (c: AnnualCBCompetition) =>
+    String(c.id).startsWith('auto_') ? (c.priority === 'secondary' ? 2 : 1) : 0;
+  const kept = new Set(
+    [...merged].sort((a, b) => selectionRank(a) - selectionRank(b) || byDate(a, b)).slice(0, MAX_ANNUAL_COMPETITIONS),
+  );
+  const competitions = merged.filter((c) => kept.has(c)).sort((a, b) => byDate(a, b) || byPriorityThenDate(a, b));
+  const base: AnnualCB = { ...auto, competitions };
   // PRO-4: ручные бои живут не только в списке, но и в taper-блоках. buildAnnualATR
   // теперь вставляет таперы сам, но у старых/битых годов блок мог остаться только
   // в prev — переносим его, чтобы «Собрать год» не стирал тапер.
@@ -149,19 +166,53 @@ export function mergeAnnualPreservingManual(prev: AnnualCB | null | undefined, a
         !autoIds.has(b.id) &&
         Number.isFinite(b.startWeek) &&
         Number.isFinite(b.weeks) &&
+        b.weeks >= 1 &&
         b.startWeek + b.weeks - 1 <= auto.totalWeeks,
     )
     .map((b) => ({ ...b }));
   if (!manualTapers.length) return base;
-  const blocks = [...(auto.blocks || []).map((b) => ({ ...b })), ...manualTapers].sort(
-    (a, b) => a.startWeek - b.startWeek,
-  );
+  // PRO-6: инвариант sum(blocks.weeks) === totalWeeks. Раньше ручной тапер
+  // добавлялся сверху, не вырезая свои недели из блока-контейнера (10+2+40 +
+  // тапер = 54 при totalWeeks 52), а один бой мог получить два тапера
+  // (`taper_comp_…` из prev + `taper_auto_…` из auto), потому что overlap-
+  // проверка была только внутри своего набора. Теперь ручной тапер — замена
+  // недель в контейнере (префикс/суффикс, как addCompetitionTaperOnly), а
+  // пересечение по неделям с существующим тапером или дубль боя пропускаются.
+  const blocks: AnnualCBBlock[] = (auto.blocks || []).map((b) => ({ ...b }));
+  let inserted = 0;
+  for (const m of manualTapers.sort((a, b) => a.startWeek - b.startWeek)) {
+    const start = Math.round(m.startWeek);
+    const weeks = Math.max(1, Math.round(m.weeks));
+    const end = start + weeks - 1;
+    const clashesWithTaper = blocks.some(
+      (b) =>
+        b.phase === 'taper' &&
+        ((!!m.fightDate && b.fightDate === m.fightDate) || !(end < b.startWeek || start > b.startWeek + b.weeks - 1)),
+    );
+    if (clashesWithTaper) continue;
+    // тапер должен целиком лежать в одном блоке — иначе места нет, не добавляем
+    const idx = blocks.findIndex((b) => start >= b.startWeek && start < b.startWeek + b.weeks);
+    if (idx < 0) continue;
+    const b = blocks[idx];
+    const bEnd = b.startWeek + b.weeks - 1;
+    if (end > bEnd) continue;
+    const prefixWeeks = start - b.startWeek;
+    const suffixWeeks = bEnd - end;
+    const replacement: AnnualCBBlock[] = [];
+    if (prefixWeeks > 0) replacement.push({ ...b, id: `${b.id}_pre`, weeks: prefixWeeks, fightDate: null });
+    replacement.push({ ...m, startWeek: start, weeks, discipline: b.discipline, phase: 'taper' });
+    if (suffixWeeks > 0) replacement.push({ ...b, id: `${b.id}_post`, weeks: suffixWeeks, fightDate: null });
+    blocks.splice(idx, 1, ...replacement);
+    inserted++;
+  }
+  if (!inserted) return base;
+  normalizeAnnualBlockWeeks(blocks, auto.totalWeeks);
   let cur = 1;
   for (const b of blocks) {
     b.startWeek = cur;
     cur += b.weeks;
   }
-  return { ...base, blocks };
+  return { ...base, totalWeeks: auto.totalWeeks, blocks };
 }
 
 /**
@@ -286,6 +337,7 @@ export interface AnnualPlanBuildOptions {
   // билдера (кондиция auto, осевые разрешены, пул из дефолтов).
   conditioningMode?: CombatInput['conditioningMode'];
   avoidAxialLoad?: CombatInput['avoidAxialLoad'];
+  lowImpactMode?: CombatInput['lowImpactMode'];
   favoriteExercises?: CombatInput['favoriteExercises'];
   excludedExercises?: CombatInput['excludedExercises'];
   methodology?: CombatInput['methodology'];
@@ -345,6 +397,7 @@ export function buildAnnualPlans(annual: AnnualCB, opts?: AnnualPlanBuildOptions
       const blockOpts = withoutUndefined<Partial<CombatInput>>({
         conditioningMode: opts?.conditioningMode,
         avoidAxialLoad: opts?.avoidAxialLoad,
+        lowImpactMode: opts?.lowImpactMode,
         favoriteExercises: opts?.favoriteExercises,
         excludedExercises: opts?.excludedExercises,
         methodology: opts?.methodology,

@@ -27,6 +27,9 @@ function removalPriority(ex: any, muscleCounts: Map<string, number>): number {
   if ((muscleCounts.get(grp) || 0) <= 1) score += PROTECTED_SCORE; // единственный стимул мышцы
   if (ex.role === 'primary') score += 50; // база
   if (ex.pattern === 'plyo') score += 20; // плиометрика: легко вернуть
+  // PRO-6: ротация — основной боевой паттерн (удар/бросок); не срезаем её
+  // раньше обычного аксессуара в тапере.
+  if (ex.pattern === 'rotation' || inCombatGroup(ex.id, 'rotational')) score += 20;
   if (inCombatGroup(ex.id, 'neck')) score += 40; // шея — превенция травм
   if (inCombatGroup(ex.id, 'grip')) score += 30;
   if (ex.pattern === 'isolation') score += 10;

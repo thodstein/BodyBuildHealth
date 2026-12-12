@@ -103,7 +103,10 @@ export function addWeighIn(date: string, weightKg: number, note?: string): boole
 
 export function removeWeighIn(date: string): boolean {
   if (!isIso(date)) return false;
-  return writeStore(COMBAT_WIGHINS_KEY, readStore<any>(COMBAT_WIGHINS_KEY).filter((r: any) => r?.date !== date));
+  return writeStore(
+    COMBAT_WIGHINS_KEY,
+    readStore<any>(COMBAT_WIGHINS_KEY).filter((r: any) => r?.date !== date),
+  );
 }
 
 export interface WeighTrajectory {
@@ -128,7 +131,8 @@ export function weighTrajectory(rows: WeighIn[]): WeighTrajectory | null {
   const perWeek = ((first - last) / days) * 7;
   // допуск на погрешность float: 0.3 кг/нед может посчитаться как 0.2999999
   const EPS = 1e-6;
-  const level: WeighTrajectory['level'] = perWeek >= 0.3 - EPS ? 'cutting' : perWeek <= -0.3 + EPS ? 'gaining' : 'holding';
+  const level: WeighTrajectory['level'] =
+    perWeek >= 0.3 - EPS ? 'cutting' : perWeek <= -0.3 + EPS ? 'gaining' : 'holding';
   return { first, last, perWeek, days, level, source: 'журнал веса' };
 }
 
@@ -144,15 +148,30 @@ export interface CutDeviation {
 }
 
 /** Отклонение от плана сгона: сравниваем факт с линией «старт → цель». */
-export function cutDeviation(rows: WeighIn[], opts: { startKg?: number | null; targetKg?: number | null; weeks?: number | null; today?: string }): CutDeviation {
+export function cutDeviation(
+  rows: WeighIn[],
+  opts: { startKg?: number | null; targetKg?: number | null; weeks?: number | null; today?: string },
+): CutDeviation {
   const latest = rows.length ? rows[rows.length - 1] : null;
   const actual = latest ? latest.weightKg : null;
   const { startKg, targetKg, weeks, today } = opts;
   if (actual === null || typeof startKg !== 'number' || typeof targetKg !== 'number' || !(startKg > targetKg)) {
-    return { actualKg: actual, plannedKg: null, deltaKg: null, level: 'unknown', note: 'Для сравнения с планом нужны вес на старте и вес категории.' };
+    return {
+      actualKg: actual,
+      plannedKg: null,
+      deltaKg: null,
+      level: 'unknown',
+      note: 'Для сравнения с планом нужны вес на старте и вес категории.',
+    };
   }
   if (typeof weeks !== 'number' || weeks <= 0) {
-    return { actualKg: actual, plannedKg: null, deltaKg: null, level: 'unknown', note: 'Не задан срок сгона — график не построить.' };
+    return {
+      actualKg: actual,
+      plannedKg: null,
+      deltaKg: null,
+      level: 'unknown',
+      note: 'Не задан срок сгона — график не построить.',
+    };
   }
   const totalWeeks = Math.max(1, Math.round(weeks));
   // clampDays возвращает ДНИ, поэтому и плановую точку считаем в днях.
@@ -164,10 +183,16 @@ export function cutDeviation(rows: WeighIn[], opts: { startKg?: number | null; t
   const delta = actual - planned;
   const level: CutDeviation['level'] = delta <= -0.5 ? 'ahead' : delta >= 0.5 ? 'behind' : 'on_track';
   return {
-    actualKg: actual, plannedKg: planned, deltaKg: delta, level,
-    note: level === 'ahead' ? 'Впереди графика — не ускоряйте сгон, это уходит в мышцы.'
-      : level === 'behind' ? 'Отстаёте от графика сгона.'
-      : 'Идёте по графику.',
+    actualKg: actual,
+    plannedKg: planned,
+    deltaKg: delta,
+    level,
+    note:
+      level === 'ahead'
+        ? 'Впереди графика — не ускоряйте сгон, это уходит в мышцы.'
+        : level === 'behind'
+          ? 'Отстаёте от графика сгона.'
+          : 'Идёте по графику.',
   };
 }
 
@@ -190,38 +215,91 @@ export interface CutWeightAdvice {
  */
 export function cutWeightAdvice(
   rows: WeighIn[],
-  opts?: { today?: string; sex?: 'male' | 'female'; goalRatePctPerWeek?: number; phase?: 'prep' | 'taper' | 'fight_week' | null }
+  opts?: {
+    today?: string;
+    sex?: 'male' | 'female';
+    goalRatePctPerWeek?: number;
+    phase?: 'prep' | 'taper' | 'fight_week' | null;
+  },
 ): CutWeightAdvice {
-  const target = typeof opts?.goalRatePctPerWeek === 'number' && Number.isFinite(opts.goalRatePctPerWeek)
-    ? opts.goalRatePctPerWeek
-    : (opts?.sex === 'female' ? 0.4 : 0.5);
-  const base: CutWeightAdvice = { status: 'no_data', avg7d: null, prev7d: null, weeklyChangePct: null, targetRatePctPerWeek: target, advice: '', action: { kind: 'none' } };
+  const target =
+    typeof opts?.goalRatePctPerWeek === 'number' && Number.isFinite(opts.goalRatePctPerWeek)
+      ? opts.goalRatePctPerWeek
+      : opts?.sex === 'female'
+        ? 0.4
+        : 0.5;
+  const base: CutWeightAdvice = {
+    status: 'no_data',
+    avg7d: null,
+    prev7d: null,
+    weeklyChangePct: null,
+    targetRatePctPerWeek: target,
+    advice: '',
+    action: { kind: 'none' },
+  };
   if (!Array.isArray(rows) || rows.length < 4) {
     return { ...base, advice: 'Для авто-совета по темпу нужно ≥4 записей веса (ведите журнал).' };
   }
   if (opts?.phase === 'taper' || opts?.phase === 'fight_week') {
-    return { ...base, status: 'on_track', advice: 'Тапер/файт-вик: вес управляется протоколом — калории и кардио не корректируем.' };
+    return {
+      ...base,
+      status: 'on_track',
+      advice: 'Тапер/файт-вик: вес управляется протоколом — калории и кардио не корректируем.',
+    };
   }
   const t = opts?.today && isIso(opts.today) ? Date.parse(opts.today) : Date.now();
   const day = 86400000;
   const mean = (arr: WeighIn[]) => arr.reduce((a, r) => a + r.weightKg, 0) / Math.max(1, arr.length);
-  const recent = rows.filter(r => { const d = Date.parse(r.date); return isFinite(d) && d <= t && d >= t - 7 * day; });
-  const prev = rows.filter(r => { const d = Date.parse(r.date); return isFinite(d) && d < t - 7 * day && d >= t - 14 * day; });
+  const recent = rows.filter((r) => {
+    const d = Date.parse(r.date);
+    return isFinite(d) && d <= t && d >= t - 7 * day;
+  });
+  const prev = rows.filter((r) => {
+    const d = Date.parse(r.date);
+    return isFinite(d) && d < t - 7 * day && d >= t - 14 * day;
+  });
   if (recent.length < 2 || prev.length < 2) {
-    return { ...base, advice: 'Недостаточно данных за 14 дней (нужно ≥2 записи в каждой неделе) — продолжайте журнал.' };
+    return {
+      ...base,
+      advice: 'Недостаточно данных за 14 дней (нужно ≥2 записи в каждой неделе) — продолжайте журнал.',
+    };
   }
   const avg7d = Math.round(mean(recent) * 10) / 10;
   const prev7d = Math.round(mean(prev) * 10) / 10;
-  const weeklyChangePct = prev7d > 0 ? Math.round(((prev7d - avg7d) / prev7d * 100) * 10) / 10 : null;
+  const weeklyChangePct = prev7d > 0 ? Math.round(((prev7d - avg7d) / prev7d) * 100 * 10) / 10 : null;
   if (weeklyChangePct == null) return { ...base, advice: 'Недостаточно данных для расчёта темпа.' };
   const diff = weeklyChangePct - target;
   if (diff > 0.25) {
-    return { status: 'too_fast', avg7d, prev7d, weeklyChangePct, targetRatePctPerWeek: target, advice: `Темп ${weeklyChangePct}%/нед выше цели ${target}% — риск потери мышц: +150 ккал ИЛИ −20 мин кардио (одна переменная).`, action: { kind: 'calories', delta: 150 } };
+    return {
+      status: 'too_fast',
+      avg7d,
+      prev7d,
+      weeklyChangePct,
+      targetRatePctPerWeek: target,
+      advice: `Темп ${weeklyChangePct}%/нед выше цели ${target}% — риск потери мышц: +150 ккал ИЛИ −20 мин кардио (одна переменная).`,
+      action: { kind: 'calories', delta: 150 },
+    };
   }
   if (diff < -0.25) {
-    return { status: 'too_slow', avg7d, prev7d, weeklyChangePct, targetRatePctPerWeek: target, advice: `Темп ${weeklyChangePct}%/нед ниже цели ${target}% — −150 ккал ИЛИ +20 мин кардио (одна переменная).`, action: { kind: 'calories', delta: -150 } };
+    return {
+      status: 'too_slow',
+      avg7d,
+      prev7d,
+      weeklyChangePct,
+      targetRatePctPerWeek: target,
+      advice: `Темп ${weeklyChangePct}%/нед ниже цели ${target}% — −150 ккал ИЛИ +20 мин кардио (одна переменная).`,
+      action: { kind: 'calories', delta: -150 },
+    };
   }
-  return { status: 'on_track', avg7d, prev7d, weeklyChangePct, targetRatePctPerWeek: target, advice: `Темп ${weeklyChangePct}%/нед — по цели ${target}%, ничего не меняем.`, action: { kind: 'none' } };
+  return {
+    status: 'on_track',
+    avg7d,
+    prev7d,
+    weeklyChangePct,
+    targetRatePctPerWeek: target,
+    advice: `Темп ${weeklyChangePct}%/нед — по цели ${target}%, ничего не меняем.`,
+    action: { kind: 'none' },
+  };
 }
 
 function clampDays(rows: WeighIn[], today: string | undefined, totalWeeks: number): number {
@@ -260,7 +338,10 @@ function validSpar(r: any): SparringEntry | null {
   if (rm === null || rm < 1 || rm > 15) return null;
   const rpe = num(r.rpe);
   return {
-    date: r.date, type, rounds, roundMinutes: rm,
+    date: r.date,
+    type,
+    rounds,
+    roundMinutes: rm,
     rpe: rpe !== null && rpe >= 1 && rpe <= 10 ? rpe : undefined,
     note: typeof r.note === 'string' ? r.note.slice(0, 200) : undefined,
   };
@@ -269,13 +350,13 @@ function validSpar(r: any): SparringEntry | null {
 export function normalizeSparring(rows: any[]): SparringEntry[] {
   const seen = new Set<string>();
   const out: SparringEntry[] = [];
-  for (const r of (rows || [])) {
+  for (const r of rows || []) {
     const v = validSpar(r);
     if (!v) continue;
     // одна сессия на дату+тип: повторная правка заменяет запись
     const k = `${v.date}|${v.type}`;
     if (seen.has(k)) {
-      const i = out.findIndex(x => `${x.date}|${x.type}` === k);
+      const i = out.findIndex((x) => `${x.date}|${x.type}` === k);
       if (i >= 0) out[i] = v;
       continue;
     }
@@ -290,7 +371,14 @@ export function loadSparring(): SparringEntry[] {
   return normalizeSparring(readStore<any>(COMBAT_SPARRING_KEY));
 }
 
-export function addSparring(date: string, type: SparType, rounds: number, roundMinutes: number, rpe?: number, note?: string): boolean {
+export function addSparring(
+  date: string,
+  type: SparType,
+  rounds: number,
+  roundMinutes: number,
+  rpe?: number,
+  note?: string,
+): boolean {
   const v = validSpar({ date, type, rounds, roundMinutes, rpe, note });
   if (!v) return false;
   return writeStore(COMBAT_SPARRING_KEY, normalizeSparring([...readStore<any>(COMBAT_SPARRING_KEY), v]));
@@ -298,7 +386,10 @@ export function addSparring(date: string, type: SparType, rounds: number, roundM
 
 export function removeSparring(date: string, type: SparType): boolean {
   if (!isIso(date)) return false;
-  return writeStore(COMBAT_SPARRING_KEY, readStore<any>(COMBAT_SPARRING_KEY).filter((r: any) => !(r?.date === date && r?.type === type)));
+  return writeStore(
+    COMBAT_SPARRING_KEY,
+    readStore<any>(COMBAT_SPARRING_KEY).filter((r: any) => !(r?.date === date && r?.type === type)),
+  );
 }
 
 /**
@@ -326,7 +417,9 @@ export interface SparringSummary {
 }
 
 export function sparringSummary(rows: SparringEntry[]): SparringSummary {
-  let load = 0, missingRpe = 0, hard = 0;
+  let load = 0,
+    missingRpe = 0,
+    hard = 0;
   for (const e of rows) {
     const l = sparringSessionLoad(e);
     if (l === null) missingRpe++;
@@ -334,7 +427,10 @@ export function sparringSummary(rows: SparringEntry[]): SparringSummary {
     if (e.type === 'hard') hard++;
   }
   const notes: string[] = [];
-  if (missingRpe) notes.push(`RPE не внесён в ${missingRpe} сессиях — их нагрузка не посчитана (снимите RPE через 10 мин после сессии).`);
+  if (missingRpe)
+    notes.push(
+      `RPE не внесён в ${missingRpe} сессиях — их нагрузка не посчитана (снимите RPE через 10 мин после сессии).`,
+    );
   if (hard >= 2) notes.push('Интенсивных спаррингов 2+ за окно — риск перетренированности, следите за общим объёмом.');
   return { sessions: rows.length, load, missingRpe, hardSessions: hard, notes, source: 'PMID 28933715 (session-RPE)' };
 }
@@ -346,23 +442,23 @@ export function sparringSummary(rows: SparringEntry[]): SparringSummary {
  */
 export function sparringJournalToLoad(rows: SparringEntry[], today: string | null | undefined): SparringLoad | null {
   const ref = isIso(today) ? Date.parse(today) : Date.now();
-  const inWeek = rows.filter(r => {
+  const inWeek = rows.filter((r) => {
     const d = Date.parse(r.date);
     return isFinite(d) && d <= ref && d >= ref - 6 * 86400000;
   });
   if (!inWeek.length) return null;
-  const hard = inWeek.filter(r => r.type === 'hard');
-  const hardDays = hard.map(r => weekdayMon0(r.date));
+  const hard = inWeek.filter((r) => r.type === 'hard');
+  const hardDays = hard.map((r) => weekdayMon0(r.date));
   // P1-18: средняя фактическая длительность (rounds×roundMinutes) вместо фабричных 90/60/75/40
   const durs = inWeek
-    .map(r => (Number(r.rounds) > 0 && Number(r.roundMinutes) > 0) ? Number(r.rounds) * Number(r.roundMinutes) : null)
+    .map((r) => (Number(r.rounds) > 0 && Number(r.roundMinutes) > 0 ? Number(r.rounds) * Number(r.roundMinutes) : null))
     .filter((x): x is number => x != null && x > 0);
   const avgDurationMin = durs.length ? Math.round(durs.reduce((a, b) => a + b, 0) / durs.length) : undefined;
   return {
     hardSparSessions: hard.length,
-    techSparSessions: inWeek.filter(r => r.type === 'tech').length,
-    wrestlingSessions: inWeek.filter(r => r.type === 'wrestling').length,
-    conditioningSessions: inWeek.filter(r => r.type === 'conditioning').length,
+    techSparSessions: inWeek.filter((r) => r.type === 'tech').length,
+    wrestlingSessions: inWeek.filter((r) => r.type === 'wrestling').length,
+    conditioningSessions: inWeek.filter((r) => r.type === 'conditioning').length,
     hardDays: hardDays.length ? [...new Set(hardDays)] : undefined,
     ...(avgDurationMin ? { avgDurationMin } : {}),
   } as SparringLoad;
@@ -409,7 +505,8 @@ export const GRIP_P50_SOURCE =
 
 /** Ориентир P50 по полу. `null` — пол не внесён, сравнивать не с чем. */
 export function gripP50Ref(sex: string | null | undefined): { kg: number; age: string; source: string } | null {
-  if (sex === 'female' || sex === 'ж') return { kg: GRIP_P50_REF_FEMALE, age: GRIP_P50_AGE_FEMALE, source: GRIP_P50_SOURCE };
+  if (sex === 'female' || sex === 'ж')
+    return { kg: GRIP_P50_REF_FEMALE, age: GRIP_P50_AGE_FEMALE, source: GRIP_P50_SOURCE };
   if (sex === 'male' || sex === 'м') return { kg: GRIP_P50_REF_MALE, age: GRIP_P50_AGE_MALE, source: GRIP_P50_SOURCE };
   return null;
 }
@@ -471,7 +568,10 @@ export function addGrip(date: string, hand: GripHand, gripKg: number, note?: str
 
 export function removeGrip(date: string, hand: GripHand): boolean {
   if (!isIso(date)) return false;
-  return writeStore(COMBAT_GRIP_KEY, readStore<any>(COMBAT_GRIP_KEY).filter((r: any) => !(r?.date === date && r?.hand === hand)));
+  return writeStore(
+    COMBAT_GRIP_KEY,
+    readStore<any>(COMBAT_GRIP_KEY).filter((r: any) => !(r?.date === date && r?.hand === hand)),
+  );
 }
 
 export type GripLevel = 'no_data' | 'one_hand' | 'ok' | 'asym' | 'dropped';
@@ -504,8 +604,15 @@ export function gripSummary(rows: GripEntry[]): GripSummary {
   const latestR = right.length ? right[right.length - 1].gripKg : null;
 
   const base: GripSummary = {
-    bestL, bestR, latestL, latestR, asymmetryPct: null, dropFromPeakPct: null,
-    level: 'no_data', note: 'Нет замеров хвата.', source: GRIP_SOURCE,
+    bestL,
+    bestR,
+    latestL,
+    latestR,
+    asymmetryPct: null,
+    dropFromPeakPct: null,
+    level: 'no_data',
+    note: 'Нет замеров хвата.',
+    source: GRIP_SOURCE,
   };
   if (bestL === null && bestR === null) return base;
   if (bestL === null || bestR === null) {
@@ -574,8 +681,7 @@ export const RTP_SOURCE =
 /** Короткая ссылка на источники — чтобы не печатать числа второй раз на карточке. */
 export const RTP_SOURCE_IDS = 'PMID 28152320 · 42379672 · 41557117';
 
-export type RtpStageId =
-  | 'rest_light' | 'aerobic' | 'strength' | 'tech' | 'light_contact' | 'full';
+export type RtpStageId = 'rest_light' | 'aerobic' | 'strength' | 'tech' | 'light_contact' | 'full';
 
 export interface RtpStage {
   id: RtpStageId;
@@ -593,9 +699,13 @@ export const RTP_STAGES: RtpStage[] = [
   { id: 'full', label: 'Полный контакт', minDays: 1 },
 ];
 
-export const RTP_STAGE_BY_ID: Record<RtpStageId, RtpStage> = RTP_STAGES.reduce((a, s) => {
-  a[s.id] = s; return a;
-}, {} as Record<RtpStageId, RtpStage>);
+export const RTP_STAGE_BY_ID: Record<RtpStageId, RtpStage> = RTP_STAGES.reduce(
+  (a, s) => {
+    a[s.id] = s;
+    return a;
+  },
+  {} as Record<RtpStageId, RtpStage>,
+);
 
 export const COMBAT_RTP_KEY = 'he_combat_rtp_v1';
 /** 60 записей — длинный сдвиг по ступеням с повторами. */
@@ -613,7 +723,12 @@ function validRtp(r: any): RtpLog | null {
   if (!r || !isIso(r.date)) return null;
   const st = (r.stage as string) in RTP_STAGE_BY_ID ? (r.stage as RtpStageId) : null;
   if (!st) return null;
-  return { date: r.date, stage: st, symptomsFree: r.symptomsFree === true, note: typeof r.note === 'string' ? r.note.slice(0, 200) : undefined };
+  return {
+    date: r.date,
+    stage: st,
+    symptomsFree: r.symptomsFree === true,
+    note: typeof r.note === 'string' ? r.note.slice(0, 200) : undefined,
+  };
 }
 
 export function normalizeRtp(rows: any[]): RtpLog[] {
@@ -637,7 +752,10 @@ export function addRtp(date: string, stage: RtpStageId, symptomsFree: boolean, n
 
 export function removeRtp(date: string, stage: RtpStageId): boolean {
   if (!isIso(date)) return false;
-  return writeStore(COMBAT_RTP_KEY, readStore<any>(COMBAT_RTP_KEY).filter((r: any) => !(r?.date === date && r?.stage === stage)));
+  return writeStore(
+    COMBAT_RTP_KEY,
+    readStore<any>(COMBAT_RTP_KEY).filter((r: any) => !(r?.date === date && r?.stage === stage)),
+  );
 }
 
 export type RtpStatus = 'no_log' | 'symptoms' | 'stage' | 'complete' | 'no_same_day';
@@ -684,15 +802,24 @@ export function rtpSummary(rows: RtpLog[], today: string | null | undefined): Rt
   const windowNote = `Окно протокола ${RTP_DURATION_MIN_D}–${RTP_DURATION_MAX_D} сут, типичное ${RTP_DURATION_TYPICAL_D}; восстановление взрослых чаще ~${RTP_TYPICAL_RECOVERY_D} сут.`;
   const base: RtpSummary = {
     passedStage: passed ? RTP_STAGE_BY_ID[passed.stage] : null,
-    currentStage: current, status: 'no_log', canPass: false, blocked: null,
-    daysSinceLast, windowNote, source: RTP_SOURCE,
+    currentStage: current,
+    status: 'no_log',
+    canPass: false,
+    blocked: null,
+    daysSinceLast,
+    windowNote,
+    source: RTP_SOURCE,
   };
   if (!rows.length) {
     return { ...base, status: 'no_log', blocked: 'Нет записей RTP. Начните с покоя и лёгкой активности.' };
   }
   // симптомы на последней записи — держим ступень
   if (lastSymptoms && (!lastAny || lastSymptoms.date >= lastAny.date)) {
-    return { ...base, status: 'symptoms', blocked: 'Симптомы на последней ступени — держим текущий уровень, разговор с врачом.' };
+    return {
+      ...base,
+      status: 'symptoms',
+      blocked: 'Симптомы на последней ступени — держим текущий уровень, разговор с врачом.',
+    };
   }
   if (!current) {
     return { ...base, status: 'complete', canPass: false, blocked: 'Полный контакт пройден.' };
@@ -714,15 +841,21 @@ export function rtpSummary(rows: RtpLog[], today: string | null | undefined): Rt
  */
 export function rtpIncomplete(rows: RtpLog[], today?: string | null): boolean {
   if (!Array.isArray(rows) || rows.length === 0) return false;
-  const t = today || (() => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; })();
+  const t =
+    today ||
+    (() => {
+      const d = new Date();
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    })();
   try {
     const s = rtpSummary(rows, t);
     return s.currentStage != null; // все ступени пройдены → currentStage null
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
-export const RTP_EARLY_AEROBIC_NOTE =
-  `Первые 24–72 ч: постепенная аэробная активность ускоряет восстановление, а не покой (PMID 42379672).`;
+export const RTP_EARLY_AEROBIC_NOTE = `Первые 24–72 ч: постепенная аэробная активность ускоряет восстановление, а не покой (PMID 42379672).`;
 
 // ─── 8.5 Журнал тестов (своя динамика, без норм) ────────────────────────────
 //
@@ -743,8 +876,7 @@ export const COMBAT_TESTS_KEY = 'he_combat_tests_v1';
 export const COMBAT_TESTS_CAP = 200;
 
 export type CombatTestId =
-  | 'pushup' | 'pullup' | 'squat_bw' | 'standing_long_jump'
-  | 'med_ball_throw' | 'plank' | 'shuttle_4x10';
+  'pushup' | 'pullup' | 'squat_bw' | 'standing_long_jump' | 'med_ball_throw' | 'plank' | 'shuttle_4x10';
 
 export interface CombatTestDef {
   id: CombatTestId;
@@ -766,9 +898,13 @@ export const COMBAT_TEST_BATTERY: CombatTestDef[] = [
   { id: 'shuttle_4x10', label: 'Челночный 4×10 м', unit: 'с', direction: 'down', plausible: [10, 90] },
 ];
 
-export const COMBAT_TEST_BY_ID: Record<CombatTestId, CombatTestDef> = COMBAT_TEST_BATTERY.reduce((a, t) => {
-  a[t.id] = t; return a;
-}, {} as Record<CombatTestId, CombatTestDef>);
+export const COMBAT_TEST_BY_ID: Record<CombatTestId, CombatTestDef> = COMBAT_TEST_BATTERY.reduce(
+  (a, t) => {
+    a[t.id] = t;
+    return a;
+  },
+  {} as Record<CombatTestId, CombatTestDef>,
+);
 
 /** Оговорка, которая печатается на карточке. Не украшение, а смысл блока. */
 export const TEST_BATTERY_CAVEAT =
@@ -813,7 +949,10 @@ export function addTest(date: string, testId: CombatTestId, value: number, note?
 
 export function removeTest(date: string, testId: CombatTestId): boolean {
   if (!isIso(date)) return false;
-  return writeStore(COMBAT_TESTS_KEY, readStore<any>(COMBAT_TESTS_KEY).filter((r: any) => !(r?.date === date && r?.testId === testId)));
+  return writeStore(
+    COMBAT_TESTS_KEY,
+    readStore<any>(COMBAT_TESTS_KEY).filter((r: any) => !(r?.date === date && r?.testId === testId)),
+  );
 }
 
 export type TestTrend = 'no_data' | 'up' | 'down' | 'flat';
@@ -846,7 +985,16 @@ export function testLine(rows: TestEntry[], testId: CombatTestId): TestLine {
   const def = COMBAT_TEST_BY_ID[testId];
   const mine = rows.filter((r) => r.testId === testId);
   if (!mine.length) {
-    return { testId, label: def.label, unit: def.unit, latest: null, best: null, vsBestPct: null, trend: 'no_data', count: 0 };
+    return {
+      testId,
+      label: def.label,
+      unit: def.unit,
+      latest: null,
+      best: null,
+      vsBestPct: null,
+      trend: 'no_data',
+      count: 0,
+    };
   }
   const latest = mine[mine.length - 1].value;
   const best = def.direction === 'down' ? Math.min(...mine.map((r) => r.value)) : Math.max(...mine.map((r) => r.value));
@@ -884,6 +1032,68 @@ export function testBattery(rows: TestEntry[]): TestBattery {
   return { lines, direction, testsWithData, note, caveat: TEST_BATTERY_CAVEAT };
 }
 
+// ─── 8.4a Чек-лист RED-S: домены IOC вместо «числа из головы» ──────────────
+//
+// Раньше число «признаков CAT2» вводилось вручную — спортсмен складывал его
+// сам. Теперь это самоотчёт по восьми доменам IOC RED-S: пункты не имеют
+// порогов, чек-лист только считает отмеченные и отдаёт число в LEA.
+// Это НЕ диагностический балл CAT2: стратификацию (green/yellow/orange/red)
+// делает врач, поэтому громкая подпись «CAT2» здесь неуместна.
+
+export const REDS_CHECK_ITEMS: { id: string; label: string; domain: string }[] = [
+  { id: 'fatigue_persistent', label: 'Постоянная усталость, не проходящая после отдыха', domain: 'fatigue' },
+  { id: 'bone_stress_injury', label: 'Повторяющиеся стресс-переломы или боли в костях', domain: 'bone' },
+  { id: 'menstrual_cycle', label: 'Нарушение менструального цикла / аменорея', domain: 'menstrual' },
+  { id: 'libido_low', label: 'Снижение либидо', domain: 'endocrine' },
+  { id: 'immune_frequent', label: 'Частые простуды/инфекции', domain: 'immune' },
+  { id: 'gi_training', label: 'Проблемы ЖКТ на тренировках (вздутие, диарея, запор)', domain: 'gi' },
+  {
+    id: 'psych_food_weight',
+    label: 'Тревога/подавленность или навязчивые мысли о еде и весе',
+    domain: 'psychological',
+  },
+  { id: 'performance_drop', label: 'Незапланированное падение результата/силы', domain: 'performance' },
+];
+
+export const REDS_CHECK_KEY = 'he_combat_reds_check_v1';
+
+export const REDS_CHECK_SOURCE = 'IOC RED-S 2018 (PMID 29773536) · IOC REDs CAT2 2023 (PMID 37752002)';
+
+export const REDS_CHECK_CAVEAT =
+  'Это скрининг по доменам, а не диагностический балл CAT2: стратификацию риска (green/yellow/orange/red) делает врач.';
+
+const REDS_CHECK_IDS = new Set(REDS_CHECK_ITEMS.map((item) => item.id));
+
+/** Только известные id и только boolean: мусор из хранилища не считается симптомом. */
+export function loadRedsCheck(): Record<string, boolean> {
+  const raw = readJsonObject(REDS_CHECK_KEY);
+  const out: Record<string, boolean> = {};
+  for (const item of REDS_CHECK_ITEMS) {
+    if (typeof raw[item.id] === 'boolean') out[item.id] = raw[item.id] as boolean;
+  }
+  return out;
+}
+
+/** true — чек-лист реально дошёл до хранилища (иначе UI не должен делать вид, что сохранил). */
+export function saveRedsCheck(next: Record<string, boolean>): boolean {
+  try {
+    const clean: Record<string, boolean> = {};
+    for (const item of REDS_CHECK_ITEMS) {
+      const value = next?.[item.id];
+      if (typeof value === 'boolean') clean[item.id] = value;
+    }
+    return writeJsonObject(REDS_CHECK_KEY, clean);
+  } catch {
+    return false;
+  }
+}
+
+export function redsCheckCount(check: Record<string, boolean>): number {
+  let count = 0;
+  for (const id of REDS_CHECK_IDS) if (check?.[id] === true) count++;
+  return count;
+}
+
 // ─── 8.4/8.8 входы скринингов: автоподтягивание + ручная правка ───────────
 //
 // ДО ЛЮБОГО расчёта LEA нужны числа, а они живут в трёх разных местах:
@@ -902,7 +1112,7 @@ export type ScreenField = 'kcal' | 'trainingKcal' | 'ffmKg' | 'cat2Flags' | 'hea
 /** Что можно переопределить руками. Отсутствие ключа = «взято авто / нет данных». */
 export type ScreenManual = Partial<Record<ScreenField, number>>;
 
-export type ScreenSource = 'auto' | 'manual' | 'none';
+export type ScreenSource = 'auto' | 'manual' | 'checklist' | 'none';
 
 export interface ScreenResolved {
   kcal: number | null;
@@ -935,7 +1145,10 @@ function plausibleScreen(field: ScreenField, v: unknown): number | null {
  * возвращаем null, а НЕ подставляем «15% жира = 85% БМ». Выдуманный
  * знаменатель дал бы правдоподобный, но ничем не подкреплённый EA.
  */
-export function ffmFromProfile(weightKg: number | null | undefined, bodyFatPct: number | null | undefined): number | null {
+export function ffmFromProfile(
+  weightKg: number | null | undefined,
+  bodyFatPct: number | null | undefined,
+): number | null {
   if (typeof weightKg !== 'number' || !isFinite(weightKg) || weightKg <= 20) return null;
   if (typeof bodyFatPct !== 'number' || !isFinite(bodyFatPct)) return null;
   // границы 3–70% — тот же санитарный коридор, что в cardio-движке
@@ -992,10 +1205,27 @@ export function resolveScreenInputs(
   const k = pick('kcal');
   const t = pick('trainingKcal');
   const f = pick('ffmKg');
-  const c = pick('cat2Flags');
+  // cat2Flags — не свободное число: по умолчанию это счётчик чек-листа RED-S.
+  // Ручное число (старый путь) остаётся override-ом и важнее чек-листа; при
+  // пустом чек-листе авто-значение (если родитель его передал) не теряется.
+  // M2: если ключа REDS_CHECK_KEY ещё нет, а ручное число уже сохранено —
+  // данные не удаляем и оставляем manual; UI по source обязан показать, что
+  // чек-лист перекрыт (см. data-cb="reds-manual-hint").
+  const c = (() => {
+    if (typeof manual.cat2Flags === 'number') return { v: manual.cat2Flags, s: 'manual' as ScreenSource };
+    const checked = redsCheckCount(loadRedsCheck());
+    if (checked > 0) return { v: checked, s: 'checklist' as ScreenSource };
+    const a = plausibleScreen('cat2Flags', auto.cat2Flags ?? null);
+    if (a !== null) return { v: a, s: 'auto' as ScreenSource };
+    return { v: 0, s: 'checklist' as ScreenSource };
+  })();
   const h = pick('heatSessions');
   return {
-    kcal: k.v, trainingKcal: t.v, ffmKg: f.v, cat2Flags: c.v, heatSessions: h.v,
+    kcal: k.v,
+    trainingKcal: t.v,
+    ffmKg: f.v,
+    cat2Flags: c.v,
+    heatSessions: h.v,
     source: { kcal: k.s, trainingKcal: t.s, ffmKg: f.s, cat2Flags: c.s, heatSessions: h.s },
   };
 }
@@ -1062,14 +1292,21 @@ export function estimateTrainingKcalFromDiary(
   opts?: { cardioEntries?: CardioLogEntry[] | null; days?: number; todayIso?: string; weightKg?: number | null },
 ): DiaryTrainingKcal {
   const days = Math.max(1, Math.min(28, Math.round(opts?.days ?? 7)));
-  const today = typeof opts?.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.todayIso) ? opts.todayIso : todayIsoLocal();
+  const today =
+    typeof opts?.todayIso === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(opts.todayIso) ? opts.todayIso : todayIsoLocal();
   const from = isoShiftDays(today, -(days - 1));
   const inWindow = (d: unknown): boolean =>
     typeof d === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= from && d <= today;
 
   let entries: CardioLogEntry[];
   if (Array.isArray(opts?.cardioEntries)) entries = opts!.cardioEntries!;
-  else { try { entries = loadCardioLog(); } catch { entries = []; } }
+  else {
+    try {
+      entries = loadCardioLog();
+    } catch {
+      entries = [];
+    }
+  }
 
   let cardioEntries = 0;
   let cardioSum = 0;
@@ -1080,19 +1317,19 @@ export function estimateTrainingKcalFromDiary(
     if (!Number.isFinite(dur) || dur <= 0) continue;
     cardioEntries++;
     const stored = Number(e.calories);
-    cardioSum += Number.isFinite(stored) && stored > 0
-      ? stored
-      : estimateCardioEntryKcal(e.type, dur, opts?.weightKg ?? undefined, { sport: e.sport });
+    cardioSum +=
+      Number.isFinite(stored) && stored > 0
+        ? stored
+        : estimateCardioEntryKcal(e.type, dur, opts?.weightKg ?? undefined, { sport: e.sport });
   }
   const cardioKcalPerDay = cardioEntries > 0 ? Math.round(cardioSum / days) : null;
-  const srpeCount = Array.isArray(srpeSessions)
-    ? srpeSessions.filter((s: any) => inWindow(s?.date)).length
-    : 0;
-  const note = cardioKcalPerDay === null
-    ? 'Кардио-дневник за окно пуст — тренировочный расход введите вручную.'
-    : srpeCount > 0
-      ? 'Взята только кардио-часть (ккал записей дневника): подписанной формулы sRPE→ккал нет — силовой вклад введите вручную.'
-      : 'Кардио-часть из дневника (ккал записей; без ккал — MET-оценка по дисциплине); силовой вклад не входит — при необходимости введите вручную.';
+  const srpeCount = Array.isArray(srpeSessions) ? srpeSessions.filter((s: any) => inWindow(s?.date)).length : 0;
+  const note =
+    cardioKcalPerDay === null
+      ? 'Кардио-дневник за окно пуст — тренировочный расход введите вручную.'
+      : srpeCount > 0
+        ? 'Взята только кардио-часть (ккал записей дневника): подписанной формулы sRPE→ккал нет — силовой вклад введите вручную.'
+        : 'Кардио-часть из дневника (ккал записей; без ккал — MET-оценка по дисциплине); силовой вклад не входит — при необходимости введите вручную.';
   return {
     kcal: cardioKcalPerDay,
     cardioKcalPerDay,
@@ -1128,7 +1365,7 @@ export interface LeaInput {
   trainingKcal?: number | null;
   /** Безжировая масса, кг. */
   ffmKg?: number | null;
-  /** CAT2-опросник: 0 = нет симптомов, 1 = есть. */
+  /** Отмеченные пункты скрининга RED-S (не диагностический балл CAT2). */
   cat2Flags?: number | null;
   sex?: 'male' | 'female';
 }
@@ -1156,7 +1393,8 @@ export function leaScreen(input: LeaInput): LeaScreen {
   if (typeof ffmKg !== 'number' || !(ffmKg > 0)) missing.push('безжировая масса');
   if (missing.length) {
     return {
-      level: 'no_data', ea: null,
+      level: 'no_data',
+      ea: null,
       reason: `Не хватает данных: ${missing.join(', ')}.`,
       advice: 'Внесите потребление, тренировочный расход и БМ — без них вердикт был бы догадкой.',
       source: LEA_SOURCE,
@@ -1165,30 +1403,38 @@ export function leaScreen(input: LeaInput): LeaScreen {
   const ea = (kcal! - trainingKcal!) / ffmKg!;
   if (typeof cat2Flags === 'number' && cat2Flags > 0) {
     return {
-      level: 'cat2', ea,
-      reason: `CAT2-опросник отмечен (${cat2Flags}). По симптомам это важнее цифры.`,
-      advice: sex === 'female' ? 'Симптомы REDs у спортсменок требуют врача, а не подгонки рациона.' : 'Симптомы REDs требуют врача, а не подгонки рациона.',
+      level: 'cat2',
+      ea,
+      reason: `Отмечено ${cat2Flags} пунктов скрининга RED-S (не балл CAT2 — стратификацию делает врач).`,
+      advice:
+        sex === 'female'
+          ? 'Симптомы REDs у спортсменок требуют врача, а не подгонки рациона.'
+          : 'Симптомы REDs требуют врача, а не подгонки рациона.',
       source: LEA_SOURCE,
     };
   }
   if (ea < LEA_RED) {
     return {
-      level: 'reds', ea,
+      level: 'reds',
+      ea,
       reason: `${ea.toFixed(0)} ккал/кг БМ — ниже порога 30. Зона REDs.`,
-      advice: 'Снижайте тренировочный расход или повышайте потребление. Сгон поверх этого — путь к REDs (PMID 40254934: к соревнованиям LEA выявлялась у всех).',
+      advice:
+        'Снижайте тренировочный расход или повышайте потребление. Сгон поверх этого — путь к REDs (PMID 40254934: к соревнованиям LEA выявлялась у всех).',
       source: LEA_SOURCE,
     };
   }
   if (ea < LEA_PELLET) {
     return {
-      level: 'caution', ea,
+      level: 'caution',
+      ea,
       reason: `${ea.toFixed(0)} ккал/кг БМ — ниже оптимума 45, но выше порога 30.`,
       advice: 'Жёлтая зона: недоступная энергия уже влияет на здоровье и результат.',
       source: LEA_SOURCE,
     };
   }
   return {
-    level: 'optimal', ea,
+    level: 'optimal',
+    ea,
     reason: `${ea.toFixed(0)} ккал/кг БМ — в оптимуме (≥${LEA_PELLET}).`,
     advice: 'Энергетическая доступность в норме.',
     source: LEA_SOURCE,
@@ -1206,7 +1452,8 @@ export function leaScreen(input: LeaInput): LeaScreen {
  */
 export const SLEEP_TARGET_H = 8;
 export const SLEEP_MIN_H = 7;
-export const SLEEP_SOURCE = 'PMID 41824810 (8 ч против 4 ч; рекомендация 7-9 ч, не ставить интенсивное после плохой ночи)';
+export const SLEEP_SOURCE =
+  'PMID 41824810 (8 ч против 4 ч; рекомендация 7-9 ч, не ставить интенсивное после плохой ночи)';
 
 export interface SleepVerdict {
   hours: number | null;
@@ -1221,7 +1468,9 @@ export interface SleepVerdict {
 export function sleepVerdict(hours: number | null | undefined): SleepVerdict {
   if (typeof hours !== 'number' || !isFinite(hours) || hours <= 0) {
     return {
-      hours: null, level: 'unknown', blockHardSession: false,
+      hours: null,
+      level: 'unknown',
+      blockHardSession: false,
       reason: 'Сон за ночь не внесён.',
       advice: 'Внесите часы сна — без этого предупреждение о плохой ночи не сработает.',
       source: SLEEP_SOURCE,
@@ -1230,24 +1479,32 @@ export function sleepVerdict(hours: number | null | undefined): SleepVerdict {
   const h = Math.round(hours * 10) / 10;
   if (h < 5) {
     return {
-      hours: h, level: 'critical', blockHardSession: true,
+      hours: h,
+      level: 'critical',
+      blockHardSession: true,
       reason: `${h} ч — критично мало.`,
-      advice: 'Интенсивную работу сегодня перенесите. После 4 ч сна в исследовании падали и реакция, и прыжок, и аэробный результат.',
+      advice:
+        'Интенсивную работу сегодня перенесите. После 4 ч сна в исследовании падали и реакция, и прыжок, и аэробный результат.',
       source: SLEEP_SOURCE,
     };
   }
   if (h < SLEEP_MIN_H) {
     return {
-      hours: h, level: 'short', blockHardSession: true,
+      hours: h,
+      level: 'short',
+      blockHardSession: true,
       reason: `${h} ч — меньше ${SLEEP_MIN_H} ч.`,
       advice: 'Сегодня — лёгкая техника или отдых. Авторы прямо советуют не планировать интенсивное после плохой ночи.',
       source: SLEEP_SOURCE,
     };
   }
   return {
-    hours: h, level: 'ok', blockHardSession: false,
+    hours: h,
+    level: 'ok',
+    blockHardSession: false,
     reason: `${h} ч — в норме.`,
-    advice: h < SLEEP_TARGET_H ? `Цель — ${SLEEP_TARGET_H} ч; сейчас ${h}.` : `Сон достаточный (цель ${SLEEP_TARGET_H} ч).`,
+    advice:
+      h < SLEEP_TARGET_H ? `Цель — ${SLEEP_TARGET_H} ч; сейчас ${h}.` : `Сон достаточный (цель ${SLEEP_TARGET_H} ч).`,
     source: SLEEP_SOURCE,
   };
 }
@@ -1276,7 +1533,8 @@ export const HEAT_SESSION_MIN = 60;
 export const HEAT_TEMP_C = 32;
 export const HEAT_HUMIDITY_PCT = 70;
 export const HEAT_SOURCE = 'PMID 35510889 (5 дней, 60 мин, 32 °C, 70% ВВ; спринт 13→19, p=0.03)';
-export const HEAT_EVIDENCE = 'PMID 31094260 (акклиматизация + гипогидратация после сгона ухудшают результат — связка с гидратацией)';
+export const HEAT_EVIDENCE =
+  'PMID 31094260 (акклиматизация + гипогидратация после сгона ухудшают результат — связка с гидратацией)';
 
 export interface HeatGate {
   blocked: boolean;
@@ -1298,18 +1556,33 @@ export interface HeatProtocol {
   source: string;
 }
 
-export function heatProtocol(input: { sessionsDone?: number | null; inWeightCut?: boolean | null; fightWeek?: boolean | null }): HeatProtocol {
+export function heatProtocol(input: {
+  sessionsDone?: number | null;
+  inWeightCut?: boolean | null;
+  fightWeek?: boolean | null;
+}): HeatProtocol {
   const done = Math.max(0, Math.floor(num(input.sessionsDone) ?? 0));
   let step: (typeof HEAT_STEPS)[number] = HEAT_STEPS[0];
   for (const s of HEAT_STEPS) if (done >= s.sessions) step = s;
   const reasons: string[] = [];
-  if (input.inWeightCut) reasons.push('Сгон: акклиматация поверх дефицита — лишний стресс, в исследовании это отдельно ухудшало результат.');
+  if (input.inWeightCut)
+    reasons.push('Сгон: акклиматация поверх дефицита — лишний стресс, в исследовании это отдельно ухудшало результат.');
   if (input.fightWeek) reasons.push('Неделя боя: протокол стартует за 3-4 недели, а не в соревновательную неделю.');
   return {
-    sessionsDone: done, step: step.sessions, label: step.label, verified: step.verified,
-    sessionMin: HEAT_SESSION_MIN, tempC: HEAT_TEMP_C, humidityPct: HEAT_HUMIDITY_PCT,
-    hydration: 'Пейте по плану: в исследовании гидратация до сессии сама по себе не изменилась (p=0.07) — акклиматизация не отменяет питьё.',
-    gate: { blocked: reasons.length > 0, reasons, note: reasons.length ? 'Протокол отложен.' : 'Протокол можно начинать.' },
+    sessionsDone: done,
+    step: step.sessions,
+    label: step.label,
+    verified: step.verified,
+    sessionMin: HEAT_SESSION_MIN,
+    tempC: HEAT_TEMP_C,
+    humidityPct: HEAT_HUMIDITY_PCT,
+    hydration:
+      'Пейте по плану: в исследовании гидратация до сессии сама по себе не изменилась (p=0.07) — акклиматизация не отменяет питьё.',
+    gate: {
+      blocked: reasons.length > 0,
+      reasons,
+      note: reasons.length ? 'Протокол отложен.' : 'Протокол можно начинать.',
+    },
     source: HEAT_SOURCE,
   };
 }
@@ -1324,14 +1597,26 @@ export const COMBAT_RMR_CAP = 120;
 export const COMBAT_POWER_KEY = 'he_combat_power_v1';
 export const COMBAT_POWER_CAP = 120;
 
-export interface RmrEntry { date: string; kcalPerDay: number; note?: string }
-export interface PowerEntry { date: string; watts: number; note?: string }
+export interface RmrEntry {
+  date: string;
+  kcalPerDay: number;
+  note?: string;
+}
+export interface PowerEntry {
+  date: string;
+  watts: number;
+  note?: string;
+}
 
 function validRmr(r: any): RmrEntry | null {
   if (!r || !isIso(r.date)) return null;
   const v = num(r.kcalPerDay);
   if (v === null || v < 600 || v > 5000) return null; // человеческий RMR, мусор отсекаем
-  return { date: r.date, kcalPerDay: Math.round(v), note: typeof r.note === 'string' ? r.note.slice(0, 200) : undefined };
+  return {
+    date: r.date,
+    kcalPerDay: Math.round(v),
+    note: typeof r.note === 'string' ? r.note.slice(0, 200) : undefined,
+  };
 }
 function validPower(r: any): PowerEntry | null {
   if (!r || !isIso(r.date)) return null;
@@ -1363,8 +1648,12 @@ export function normalizePower(rows: any[]): PowerEntry[] {
   return out.sort((a, b) => a.date.localeCompare(b.date)).slice(-COMBAT_POWER_CAP);
 }
 
-export function loadRmr(): RmrEntry[] { return normalizeRmr(readStore<any>(COMBAT_RMR_KEY)); }
-export function loadPower(): PowerEntry[] { return normalizePower(readStore<any>(COMBAT_POWER_KEY)); }
+export function loadRmr(): RmrEntry[] {
+  return normalizeRmr(readStore<any>(COMBAT_RMR_KEY));
+}
+export function loadPower(): PowerEntry[] {
+  return normalizePower(readStore<any>(COMBAT_POWER_KEY));
+}
 
 export function addRmr(date: string, kcalPerDay: number, note?: string): boolean {
   const v = validRmr({ date, kcalPerDay, note });
@@ -1378,11 +1667,17 @@ export function addPower(date: string, watts: number, note?: string): boolean {
 }
 export function removeRmr(date: string): boolean {
   if (!isIso(date)) return false;
-  return writeStore(COMBAT_RMR_KEY, readStore<any>(COMBAT_RMR_KEY).filter((r: any) => r?.date !== date));
+  return writeStore(
+    COMBAT_RMR_KEY,
+    readStore<any>(COMBAT_RMR_KEY).filter((r: any) => r?.date !== date),
+  );
 }
 export function removePower(date: string): boolean {
   if (!isIso(date)) return false;
-  return writeStore(COMBAT_POWER_KEY, readStore<any>(COMBAT_POWER_KEY).filter((r: any) => r?.date !== date));
+  return writeStore(
+    COMBAT_POWER_KEY,
+    readStore<any>(COMBAT_POWER_KEY).filter((r: any) => r?.date !== date),
+  );
 }
 
 /** Дельта RMR (последний − первый, ккал/день) и дельта мощности (%); null при <2 записях. */
@@ -1394,7 +1689,7 @@ export function powerDeltaPctFromJournal(rows: PowerEntry[]): number | null {
   if (!Array.isArray(rows) || rows.length < 2) return null;
   const first = rows[0].watts;
   if (!(first > 0)) return null;
-  return Math.round(((rows[rows.length - 1].watts - first) / first * 100) * 10) / 10;
+  return Math.round(((rows[rows.length - 1].watts - first) / first) * 100 * 10) / 10;
 }
 
 // ─── Журнал повторных сгонок (RED-S) ───────────────────────────────────────
@@ -1452,7 +1747,7 @@ export function recordCombatCut(
     if (!protocol) return false;
     const loss = num(protocol.targetLossKg);
     if (loss === null || !(loss > 0)) return false;
-    const d = date === undefined ? localIsoDate() : (isIso(date) ? date : '');
+    const d = date === undefined ? localIsoDate() : isIso(date) ? date : '';
     if (!d) return false;
     const rows = readStore<any>(COMBAT_CUTS_KEY);
     if (rows.some((r: any) => r?.date === d && num(r?.lossKg) === loss)) return false;
