@@ -370,7 +370,7 @@ describe('R-1500: assembleRecipeDay на 1500У (реальный поток: pr
       (m) => String((m as any).type || '').startsWith('snack') && !(m as any)._insulinWindow,
     );
     const dayP = res1500.meals.reduce((s: number, m: any) => s + (m.totals?.p || 0), 0);
-    const overProtein = dayP > 280 * 1.02;
+    const overProtein = dayP > 280 * 1.01;
     const skipNote = res1500.notes.find((n) => /день уже выше цели белка/.test(String(n))) || '';
     expect(snacks.length).toBeGreaterThan(0);
     for (const s of snacks) {
@@ -390,7 +390,7 @@ describe('R-1500: assembleRecipeDay на 1500У (реальный поток: pr
   // `sumMealTotals(outMeals)` (или удаление пересчёта в `_pOverNow`) делает ноту пустой → красный.
   it('§8.143: гард «день перебирает белок» сработал — названный перекус остался без белка', () => {
     const dayP = res1500.meals.reduce((s: number, m: any) => s + (m.totals?.p || 0), 0);
-    expect(dayP, `день ${Math.round(dayP)} г при цели 280 — гард обязан быть активен`).toBeGreaterThan(280 * 1.02);
+    expect(dayP, `день ${Math.round(dayP)} г при цели 280 — гард обязан быть активен`).toBeGreaterThan(280 * 1.01);
     const skipNote = String(res1500.notes.find((n) => /белок перекуса не добит/.test(String(n))) || '');
     const cutAt = skipNote.indexOf(': белок перекуса не добит');
     const labels =

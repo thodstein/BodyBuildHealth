@@ -409,7 +409,26 @@ export function enrichFoodItemV2(f: FoodItem): FoodItem {
 
   f.electrolytes_100g = {
     sodium_mg:
-      m.Na ?? (isDairy ? 300 : isFish ? 60 : isRedMeat ? 55 : isGrain ? 2 : isBeverage ? 20 : isVegetable ? 10 : 50),
+      m.Na ??
+      (f.id.includes('cheese') && !f.id.includes('cottage')
+        ? 550
+        : isDairy
+          ? 50
+          : isFish
+            ? 60
+            : isRedMeat
+              ? 55
+              : isGrain
+                ? 2
+                : isFruit
+                  ? 1
+                  : f.category === 'fat'
+                    ? 0
+                    : isBeverage
+                      ? 15
+                      : isVegetable
+                        ? 10
+                        : 30),
     potassium_mg:
       m.K ??
       (isFish
@@ -487,7 +506,15 @@ export function enrichFoodItemV2(f: FoodItem): FoodItem {
 
   f.trace_elements_100g = {
     iron_total_mg: m.Fe ?? (isRedMeat ? 2.5 : isFish ? 0.5 : isLegume ? 3 : isGrain ? 2 : isVegetable ? 0.8 : 0.3),
-    iron_heme_mg: isAnimal ? (m.Fe ?? (isRedMeat ? 2.5 : isFish ? 0.5 : 0.3)) * 0.6 : 0,
+    iron_heme_mg:
+      !isDairy &&
+      !isEgg_sup &&
+      !isSuppPlant &&
+      f.category === 'protein' &&
+      !/tofu|tempeh|seitan|soy|pea|whey|casein|collagen|protein_powder/i.test(f.id) &&
+      !/тофу|темпе|протеин|яйц/i.test(f.name)
+        ? (m.Fe ?? (isRedMeat ? 2.5 : isFish ? 0.5 : 0.3)) * 0.6
+        : 0,
     zinc_mg:
       m.Zn ?? (isRedMeat ? 4.5 : isFish ? 0.6 : isLegume ? 1.5 : isNut ? 3 : isGrain ? 1.5 : isVegetable ? 0.4 : 0.3),
     selenium_mcg: m.Se ?? (isFish ? 30 : isRedMeat ? 20 : isNut ? 10 : isGrain ? 15 : 2),
@@ -523,12 +550,18 @@ export function enrichFoodItemV2(f: FoodItem): FoodItem {
           : 0,
   };
 
+  // Monash University FODMAP: твёрдые/ферментированные молочные (йогурт/кефир/творог/твёрдые сыры/гхи/изолят) — LOW FODMAP.
+  const isLowFodmapDairy =
+    isDairy &&
+    /yogurt|kefir|cottage_cheese|cheese_hard|cheddar|parmesan|mozzarella|feta|ghee|whey_isolate/i.test(f.id);
+  const isHighFodmapItem =
+    (isDairy && !isLowFodmapDairy) ||
+    isLegume ||
+    /apple|pear|watermelon|mango|peach|plum|cherry|apricot|blackberry|onion|garlic|cabbage|cauliflower|broccoli|mushroom|wheat|rye|barley|honey|agave|inulin|dates|raisins|cashew|pistachio|milk_condensed|ice_cream/i.test(
+      f.id,
+    );
   f.gastro_tags = {
-    fodmap_group: isSupplement
-      ? 'LOW'
-      : (f.fiber > 3 && !isGrain) || isDairy || f.id.includes('apple')
-        ? 'LOW'
-        : 'HIGH',
+    fodmap_group: isSupplement ? 'LOW' : isHighFodmapItem ? 'HIGH' : 'LOW',
     enzyme_demand_score: isSupplement
       ? 1
       : isRedMeat && f.protein > 20
@@ -3014,11 +3047,9 @@ export const FOOD_DB: FoodItem[] = [
     fiber: 0,
     gi: 20,
     servingSize: '100 г',
-    bestFor: ['maintenance', 'recomp', 'cut'],
-    timing: 'any',
     pharmaNote: 'Пробиотики + белок — поддержка кишечника и восстановление',
     tier: 'mid',
-    micros: { Ca: 38, Fe: 0.7, Mg: 27, P: 54, K: 475, Na: 36, Zn: 0.3, Se: 0.6, VitA: 961, VitC: 2.4 },
+    micros: { Ca: 110, Fe: 0.1, Mg: 11, P: 135, K: 140, Na: 50, Zn: 0.4, Se: 9.7, VitB2: 0.3, VitB12: 0.7 },
   },
   {
     id: 'blueberries',
@@ -18090,18 +18121,28 @@ export { RATION_TIERS };
     const isFat = cat === 'fat';
     const isSupp = cat === 'supplement';
     const isOther = cat === 'other' || cat === 'fast_food';
-    const hasGluten =
-      ['grain', 'carb'].includes(cat) ||
-      f.id.includes('bread') ||
-      f.id.includes('pasta') ||
-      f.id.includes('noodle') ||
-      f.id.includes('flour') ||
-      f.id.includes('cereal');
+    const isNaturallyGfId =
+      /^(rice|buckwheat|quinoa|millet|corn|polenta|potato|sweet_potato|tapioca|amaranth|sorghum|teff|chia|flax|coconut|dates|raisins|apricot|banana|honey|jam|marmalade|zefir|pastila|dextrose|sugar|lentil|chickpea|bean|peas|oat)/i.test(
+        f.id,
+      ) ||
+      /rice_cakes|rice_noodles|cream_of_rice|corn_flakes|grain_amaranth|grain_buckwheat|grain_quinoa|grain_millet|grain_tapioca|grain_coconut|rice_flour|almond_flour|coconut_flour|buckwheat_flour|corn_flour|chickpea_flour|glass_noodles|soba_100/i.test(
+        f.id,
+      );
+    const hasExplicitGlutenGrain =
+      /wheat|rye|barley|spelt|seitan|couscous|bulgur|semolina|farro|kamut|triticale|bread|pasta|macaroni|spaghetti|noodle|flour|cereal|soy_sauce|malt|muesli|granola|pancake|waffle|pita|lavash|pelmeni|pizza|chebureki|pyanse|mantua|dumpling|cookie|pryaniki|sushki|croissant|bagel|muffin|donut|cracker|pretzel|mcd_|bk_|kfc_|vt_/i.test(
+        f.id,
+      );
+    const hasGluten = !isNaturallyGfId && hasExplicitGlutenGrain;
     // C4-фикс (Эпик C/H): растительные молока (миндальное/овсяное/соевое/кокосовое)
     // ошибочно классифицировались как «dairy» → isVegan:false — веган-гейт рецептов
     // отвергал все растительные молока. Список растительных молок исключает их из dairy.
     const isPlantMilk =
-      /^(milk_|oat_milk|almond_milk|soy_milk|coconut_milk|drink_oat)/.test(f.id) && !f.id.startsWith('milk_powder');
+      /^(milk_|oat_milk|almond_milk|soy_milk|coconut_milk|drink_oat|coconut_cream)/.test(f.id) &&
+      !f.id.startsWith('milk_powder');
+    const isPlantButterOrCream =
+      /peanut_butter|almond_butter|cashew_butter|cocoa_butter|shea_butter|nut_butter|cream_of_rice|coconut_cream/i.test(
+        f.id,
+      );
     const hasDairy =
       (isDairy ||
         f.id.includes('milk') ||
@@ -18109,9 +18150,24 @@ export { RATION_TIERS };
         f.id.includes('cream') ||
         f.id.includes('yogurt') ||
         f.id.includes('kefir') ||
+        f.id.includes('ryazhenka') ||
+        f.id.includes('ayran') ||
+        f.id.includes('ghee') ||
+        f.id.includes('butter') ||
+        f.id.includes('tvorog') ||
+        f.id.includes('curd') ||
+        f.id.includes('smetana') ||
+        f.id.includes('ricotta') ||
+        f.id.includes('mozzarella') ||
+        f.id.includes('parmesan') ||
+        f.id.includes('cheddar') ||
+        f.id.includes('feta') ||
         f.id.includes('whey') ||
-        f.id.includes('casein')) &&
-      !isPlantMilk;
+        f.id.includes('casein') ||
+        f.id === 'mcd_royale' ||
+        f.id.includes('pizza')) &&
+      !isPlantMilk &&
+      !isPlantButterOrCream;
     // P0-фикс: расширенный список рыбных id (tilapia/halibut/sea_bass/pollock/hake/…)
     // Раньше «Тилапия», «Палтус», «Сибас», «Минтай (pollock)» не получали тег fish,
     // т.к. их id не содержал 'fish'/'salmon'/'cod' — рыбный аллергик их не исключал.
@@ -18146,17 +18202,22 @@ export { RATION_TIERS };
       f.id.includes('scallop') ||
       f.id.includes('octopus') ||
       f.id.includes('squid');
-    const hasEggs = f.id.includes('egg');
+    const hasEggs = f.id.includes('egg') && !f.id.includes('eggplant');
     const hasNuts =
-      f.id.includes('almond') ||
-      f.id.includes('walnut') ||
-      f.id.includes('cashew') ||
-      f.id.includes('pistachio') ||
-      f.id.includes('hazelnut') ||
-      f.id.includes('pecan') ||
-      f.id.includes('macadamia') ||
-      f.id.includes('nut') ||
-      f.id.includes('peanut');
+      (f.id.includes('almond') ||
+        f.id.includes('walnut') ||
+        f.id.includes('cashew') ||
+        f.id.includes('pistachio') ||
+        f.id.includes('hazelnut') ||
+        f.id.includes('pecan') ||
+        f.id.includes('macadamia') ||
+        f.id.includes('cedar') ||
+        f.id.includes('brazil_nut') ||
+        f.id.includes('nut') ||
+        f.id.includes('peanut')) &&
+      !f.id.includes('coconut') &&
+      !f.id.includes('nutmeg') &&
+      !f.id.includes('butternut');
     const hasSoy = f.id.includes('soy') || f.id.includes('tofu') || f.id.includes('tempeh') || f.id.includes('edamame');
     // P0-фикс: объединяем эвристику с явными метаданными литерала.
     //  • literal allergens — ДОБАВЛЯЮТСЯ (pollock/red_caviar → fish);
@@ -18190,15 +18251,27 @@ export { RATION_TIERS };
       !f.id.includes('bison') &&
       !f.id.includes('elk') &&
       !f.id.includes('boar') &&
-      !f.id.includes('game');
+      !f.id.includes('game') &&
+      !/mcd_|bk_|kfc_|vt_|bacon|sausage|salami|pepperoni|lard|tallow|gelatin|collagen|liver|kidney|tongue|pelmeni|chebureki|pyanse/i.test(
+        f.id,
+      ) &&
+      !(f.id.includes('heart') && !f.id.includes('artichoke'));
     // P0-фикс: явный флаг литерала приоритетнее эвристики. Иначе red_caviar (category:'fat',
     // isVegetarian:false) классифицировался как вегетарианский и попадал в вегетарианский рацион,
     // а глютен-свободные grain/carb (millet/corn_flakes/cream_of_rice, isGlutenFree:true) ложно
-    // помечались глютеновыми. Флаг рыбы/моллюсков отменяет вегетарианство безусловно.
-    const hasAnimalAllergen = allergens.has('fish') || allergens.has('shellfish');
-    const isVegetarian = typeof f.isVegetarian === 'boolean' ? f.isVegetarian && !hasAnimalAllergen : heurVegetarian;
+    // помечались глютеновыми. Флаг рыбы/моллюсков и животных аллергенов отменяет веган/вегетарианство безусловно.
+    const hasAnimalFleshAllergen = allergens.has('fish') || allergens.has('shellfish');
+    const hasAnyAnimalAllergen = hasAnimalFleshAllergen || allergens.has('dairy') || allergens.has('eggs');
+    const isVegetarian = (typeof f.isVegetarian === 'boolean' ? f.isVegetarian : heurVegetarian) && !hasAnimalFleshAllergen && heurVegetarian;
+    const hasNonVeganToken =
+      /honey|gelatin|collagen|whey|casein|ghee|lard|tallow/i.test(f.id) && !/honeydew/i.test(f.id);
     const isVegan =
-      typeof f.isVegan === 'boolean' ? f.isVegan : isVegetarian && !hasDairy && !hasEggs && !f.id.includes('honey');
+      (typeof f.isVegan === 'boolean' ? f.isVegan : isVegetarian) &&
+      isVegetarian &&
+      !hasDairy &&
+      !hasEggs &&
+      !hasAnyAnimalAllergen &&
+      !hasNonVeganToken;
     const isGlutenFree = typeof f.isGlutenFree === 'boolean' ? f.isGlutenFree : !hasGluten;
     const isDairyFree = typeof f.isDairyFree === 'boolean' ? f.isDairyFree : !hasDairy;
     const dietTags: string[] = [];

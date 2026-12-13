@@ -164,7 +164,7 @@ describe('Настройки: ограничения и предпочтения
   });
 
   it('favoritesOnly с одним любимым → fallback на полный пул, сходимость не хуже', () => {
-    const balanced = buildDayPlan(base());
+    const balanced = buildDayPlan(base({ randomSalt: 3 }));
     const strict = buildDayPlan(base({ favoritesOnly: true, favoriteIds: new Set(['salmon']), randomSalt: 3 }));
     expect(noteOf(strict)).toContain('не хватило');
     expect(strict.deviationPct).toBeLessThanOrEqual(balanced.deviationPct + 0.2);

@@ -1130,13 +1130,14 @@ export function microTuneDay(
           return undefined;
         }
       })();
-      // §8.111: порошок/добавка — не витрина, а макро-рабочий белок, но со своим полом
-      // (≥10 г, «пустая ложка» не порция). Раньше такие позиции просто выкидывались из
-      // доводчика, и предельный день (55 кг / 6 приёмов / 275 У) не мог снять лишний белок:
-      // сыворотка была единственным белковым ножом в перекусах.
+      // Коктейльная квота: порошок протеина ≤60 г/порция (иначе появляется «ведро» 67+ г).
       const _isPowder371 =
+        isProteinPowderId(_idKnob) ||
         String(_fd371?.category || '').toLowerCase() === 'supplement' ||
         String(_fd371?.foodState || '').toLowerCase() === 'powder';
+      if (isProteinPowderId(_idKnob) || String(_fd371?.foodState || '').toLowerCase() === 'powder') {
+        maxG = Math.max(amount, Math.min(maxG, 60));
+      }
       // Пол цельного белка: F1-гарантия «цельный белок основного приёма ≥75 г у атлетов
       // ≥80 кг» (замок planner-realism-guarantees: луциан 40 г в ужине на 90 кг).
       const _wholeFloor371 =
@@ -8304,7 +8305,8 @@ function buildStrictFleshWithFallback(input: MealPlanInput): DayPlanV2 {
       f.category === 'protein' ||
       f.category === 'dairy' ||
       f.category === 'supplement' ||
-      /egg|tofu|tempeh|seitan|cheese|yogurt|milk|kefir|whey|casein|protein/i.test(f.id);
+      (f.category as string) === 'legume' ||
+      /egg|tofu|tempeh|seitan|edamame|lentil|chickpea|soybean|cheese|yogurt|milk|kefir|whey|casein|protein/i.test(f.id);
     if (_isNonFleshProteinSource && !(fishOnly ? isFishId(f.id) : isFleshProteinId(f.id))) {
       strictExcluded.add(f.id);
     }
@@ -8314,6 +8316,7 @@ function buildStrictFleshWithFallback(input: MealPlanInput): DayPlanV2 {
     ...(input as any),
     strictFlesh: false,
     fishOnly: fishOnly ? true : false,
+    allowFish: fishOnly ? true : input.allowFish,
     ...(fishOnly ? { proteinSourceMode: 'meat_fish' as const } : {}),
   } as MealPlanInput);
   // Математический предохранитель: если даже Б+У (без жира) не влезают в ккал,
@@ -8339,6 +8342,7 @@ function buildStrictFleshWithFallback(input: MealPlanInput): DayPlanV2 {
       excludedIds: strictExcluded,
       strictFlesh: false,
       fishOnly: false,
+      allowFish: fishOnly ? true : input.allowFish,
       proteinSourceMode: 'balanced' as const,
       proteinAnchors: undefined,
     } as MealPlanInput);
@@ -15926,7 +15930,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           for (const _cand of _underList) {
             const _items = _cand.m.items || [];
             const _cands = [
-              _items.find((it: any) => isProteinPowderId(it.id) && !(it as any)._fixedGrams && (it.amount || 0) < 300),
+              _items.find((it: any) => isProteinPowderId(it.id) && !(it as any)._fixedGrams && (it.amount || 0) < 60),
               _items.find(
                 (it: any) => it.role === 'slow_protein' && !(it as any)._fixedGrams && (it.amount || 0) < 300,
               ),
@@ -15946,8 +15950,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _rFd = FOOD_DB.find((f: any) => f.id === _recv.id);
           const _rPer100 = _rFd ? _rFd.protein || 0 : 0;
           if (_rPer100 <= 0) break;
+          const _recvCap = isProteinPowderId(_recv.id) ? 60 : 300;
           const _addG = Math.min(
-            300 - (_recv.amount || 0),
+            _recvCap - (_recv.amount || 0),
             Math.max(5, Math.round(((_freedP / _rPer100) * 100) / 5) * 5),
           );
           if (_addG < 5) break;
@@ -28590,8 +28595,9 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const rPerG = (Number(rIt.p) || 0) / Math.max(1, rAmt0);
           if (!(rPerG > 0.03)) break;
           // Цель — на 0.5 г выше порога, шаг порции 5 г, пол порции соблюдаем.
+          const _rCap72 = isProteinPowderId(rIt?.id) ? (SUPPLEMENT_MAX_G[rIt.id] ?? 60) : 200;
           const _rWant = Math.min(
-            200,
+            _rCap72,
             Math.max(_minPortion72(rIt, recv), Math.round((rAmt0 + (_pd72 + 0.5 - pNow) / rPerG) / 5) * 5),
           );
           let _accepted = false;
@@ -29423,7 +29429,28 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           _gFinal.f > 0 ? (Math.abs(totals.f - _gFinal.f) / _gFinal.f) * 100 : 0,
           _gFinal.c > 0 ? (Math.abs(totals.c - _gFinal.c) / _gFinal.c) * 100 : 0,
         );
-      // Гигиена порций: устранить редкие <40 г не-порошковые белковые пункты основных приёмов (напр. 25 г творога)
+      // Гигиена порций: порошковый белок ≤60 г/порция (без 67+ г «вёдер») и не-порошковые белковые <40 г
+      for (const _m of meals as any[]) {
+        for (const _it of (_m.items || []) as any[]) {
+          if ((_it as any)._fixedGrams) continue;
+          const _idP = String(_it.id || '');
+          if (!isProteinPowderId(_idP)) continue;
+          const _pCap = Math.min(60, SUPPLEMENT_MAX_G[_idP] ?? 60);
+          const _curAmt = Number(_it.amount) || 0;
+          if (_curAmt > _pCap) {
+            const _rCapP = _pCap / _curAmt;
+            _it.amount = _pCap;
+            _it.p = Math.round((_it.p || 0) * _rCapP * 10) / 10;
+            _it.f = Math.round((_it.f || 0) * _rCapP * 10) / 10;
+            _it.c = Math.round((_it.c || 0) * _rCapP * 10) / 10;
+            _it.kcal = Math.round(4 * _it.p + 9 * _it.f + 4 * _it.c);
+            _it.fiber = Math.round((_it.fiber || 0) * _rCapP * 10) / 10;
+            if (typeof _it.leucine_mg === 'number') _it.leucine_mg = Math.round(_it.leucine_mg * _rCapP);
+          }
+        }
+      }
+      recalcMealTotals(meals as any[]);
+      recalcDayTotals(meals, totals);
       if (!__manualDay) {
         for (const _m of meals as any[]) {
           if (!['breakfast', 'lunch', 'dinner'].includes(String(_m?.type || ''))) continue;

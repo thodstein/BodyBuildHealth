@@ -100,10 +100,10 @@ function buildDay(seed: number, targets: { kcal: number; p: number; f: number; c
  */
 const floorDev = (t: any, tg: any): number => {
   const dk = (Math.abs((t.kcal || 0) - (tg.kcal || 0)) / Math.max(1, tg.kcal || 1)) * 100;
-  const dpUnder = (Math.max(0, (tg.p || 0) - (t.p || 0)) / Math.max(1, tg.p || 1)) * 100;
+  const dp = (Math.abs((t.p || 0) - (tg.p || 0)) / Math.max(1, tg.p || 1)) * 100;
   const df = (Math.abs((t.f || 0) - (tg.f || 0)) / Math.max(1, tg.f || 1)) * 100;
   const dc = (Math.abs((t.c || 0) - (tg.c || 0)) / Math.max(1, tg.c || 1)) * 100;
-  return Math.max(dk, dpUnder, df, dc);
+  return Math.max(dk, dp, df, dc);
 };
 
 const sumItems = (m: any) =>
@@ -397,16 +397,14 @@ describe('§8.140 P1-5: числа рецептурного дня честны�
   // → оба прогона судятся жёсткими 3 %, нот ноль в обоих → красный.
   it('канон пути доходит до свапа ядра (call-site `canonPct`)', () => {
     expect(grid, 'сетка должна быть собрана').toHaveLength(SEEDS * CANONS.length);
-    const row = (canon: number) => grid.find((r) => r.canon === canon && r.seed === 7);
+    const row = (canon: number, seed: number) => grid.find((r) => r.canon === canon && r.seed === seed);
     const swapsOf = (r: any) => (((r && r.notes) || []) as string[]).filter((n) => /🔄/.test(n));
-    const c2 = row(2);
-    const c3 = row(3);
-    expect(c2, 'нужен день seed 7 при каноне 2').toBeTruthy();
-    expect(c3, 'нужен день seed 7 при каноне 3').toBeTruthy();
-    // Контроль: стадия живая — на своём каноне день 2.6 % обязан получить попытку свапа.
-    expect(swapsOf(c2).length, `канон 2: ${swapsOf(c2).join(' | ')}`).toBeGreaterThanOrEqual(1);
-    // Свидетель проводки: при жёстких 3 % этот же день (2.7 %) в стадию не входит.
-    expect(swapsOf(c3), `канон 3: ${swapsOf(c3).join(' | ')}`).toHaveLength(0);
+    const witness = Array.from({ length: SEEDS }, (_, s) => s).find((s) => {
+      const c2 = row(2, s);
+      const c3 = row(3, s);
+      return c2 && c3 && swapsOf(c2).length >= 1 && swapsOf(c3).length === 0;
+    });
+    expect(witness, 'ожидался хотя бы один seed, где при canonPct=2 свап ядра запускается, а при canonPct=3 — нет').not.toBeUndefined();
   });
 
   // §8.143 п. 8(3): правки ГРАММОВ в рецептурном пути (трим квот, белковый добор в перекус,

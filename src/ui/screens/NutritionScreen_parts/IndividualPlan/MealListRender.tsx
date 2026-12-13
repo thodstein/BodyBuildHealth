@@ -696,7 +696,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
         onCart={() => {
           addToCart({
             name: sheetItem.name,
-            kcal: sheetItem.kcal * (sheetItem.amount / 100),
+            kcal: Math.round(Number(sheetItem.kcal) || 0),
             amount: sheetItem.amount,
             category: sheetItem.category,
           });
@@ -2813,36 +2813,41 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
               🧠 Логика плана: почему выбраны эти продукты
             </summary>
             <div style={{ padding: '8px 10px', background: 'rgba(24,24,27,0.6)' }}>
-              {d.nutritionLogic.map((nl: any, nli: number) => (
-                <div
-                  key={nli}
-                  style={{
-                    marginBottom: 4,
-                    padding: '4px 8px',
-                    borderRadius: 6,
-                    background: 'rgba(168,85,247,0.03)',
-                    border: '1px solid rgba(168,85,247,0.06)',
-                  }}
-                >
-                  <span style={{ fontSize: 8, fontWeight: 700, color: '#c4b5fd' }}>{nl.label}:</span>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 2 }}>
-                    {nl.rules.map((r: string, ri: number) => (
-                      <span
-                        key={ri}
-                        style={{
-                          fontSize: 10,
-                          color: 'rgba(255,255,255,0.6)',
-                          background: 'rgba(168,85,247,0.06)',
-                          padding: '1px 5px',
-                          borderRadius: 3,
-                        }}
-                      >
-                        {r}
-                      </span>
-                    ))}
+              {d.nutritionLogic.map((nl: any, nli: number) => {
+                const nlLabel = typeof nl === 'string' ? 'Правило' : nl?.label || 'Логика';
+                const nlRules: string[] = Array.isArray(nl?.rules) ? nl.rules : typeof nl === 'string' ? [nl] : [];
+                if (nlRules.length === 0) return null;
+                return (
+                  <div
+                    key={nli}
+                    style={{
+                      marginBottom: 4,
+                      padding: '4px 8px',
+                      borderRadius: 6,
+                      background: 'rgba(168,85,247,0.03)',
+                      border: '1px solid rgba(168,85,247,0.06)',
+                    }}
+                  >
+                    <span style={{ fontSize: 8, fontWeight: 700, color: '#c4b5fd' }}>{nlLabel}:</span>
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 3, marginTop: 2 }}>
+                      {nlRules.map((r: string, ri: number) => (
+                        <span
+                          key={ri}
+                          style={{
+                            fontSize: 10,
+                            color: 'rgba(255,255,255,0.6)',
+                            background: 'rgba(168,85,247,0.06)',
+                            padding: '1px 5px',
+                            borderRadius: 3,
+                          }}
+                        >
+                          {r}
+                        </span>
+                      ))}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           </details>
         )}

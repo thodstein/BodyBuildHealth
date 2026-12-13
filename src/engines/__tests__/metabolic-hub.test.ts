@@ -70,18 +70,17 @@ describe('metabolic-hub — E1.2: единая метка BMR (без «Mifflin�
   });
 
   it('разброс — это про разные формулы, а НЕ доверительный интервал (E1.2-ловушка)', () => {
-    // Замерено пробой, а не выдумано: 46–75% на реальных профилях.
-    // Раньше в комментарии стояло «единицы процентов» — это было бы новой ложью.
+    // Замерено после исправления констант Ten Haaf / Henry / Livingston (без артефакта +615 в Livingston):
+    // разброс между формулами реальный (не «единицы процентов»), но физиологичный.
     const lean = computeBMR({ weight: 55, height: 175, age: 25, sex: 'male' });
     const heavy = computeBMR({ weight: 130, height: 175, age: 25, sex: 'male' });
     const sLean = bmrMethodSpread(lean.allMethods)!;
     const sHeavy = bmrMethodSpread(heavy.allMethods)!;
-    // точные замеренные значения — чтобы правка формул не прошла молча
-    expect(sLean.spreadPct).toBe(74.7);
-    expect(sHeavy.spreadPct).toBe(46);
-    // и фиксируем, что разброс велик И по неприменимым формулам:
-    // Livingston при BMI 18 даёт 2128 — абсурд, посчитанный «для сравнения»
-    expect(lean.allMethods!.livingston).toBeGreaterThan(lean.bmr!);
+    expect(sLean.spreadPct).toBe(19.4);
+    expect(sHeavy.spreadPct).toBeGreaterThan(5);
+    expect(sHeavy.spreadPct).toBeLessThan(35);
+    expect(lean.allMethods!.livingston).toBeGreaterThan(1250);
+    expect(lean.allMethods!.livingston).toBeLessThan(1650);
     expect(lean.method).not.toBe('livingston');
   });
 

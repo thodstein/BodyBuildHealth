@@ -7707,7 +7707,10 @@ export const IndividualPlanProvider: React.FC<{
                 }
                 return wl;
               })(),
-              nutritionLogic: (v2.notes || []).slice(0, 6),
+              nutritionLogic:
+                (v2.notes || []).length > 0
+                  ? [{ label: 'Параметры подбора', rules: (v2.notes || []).slice(0, 6) }]
+                  : [],
               dietDiversity: {
                 uniqueFoods: v2.diversity.uniqueFoods,
                 totalPortions: 0,

@@ -49,7 +49,7 @@ export const MENSTRUAL_PHASE_NUTRITION: Record<Exclude<MenstrualPhase, 'none'>, 
       'spinach',
       'almonds',
     ],
-    avoidIds: ['alcohol', 'processed_food'],
+    avoidIds: ['french_fries', 'sugar_cookies', 'kfc_wings'],
     microFocus: ['protein', 'Mg', 'Zn'],
     note: '🌸 Фолликулярная фаза: пиковая инсулиночувствительность и сила — нормальные углеводы, можно высокую интенсивность. Белок 2.2–2.5 г/кг.',
   },
@@ -58,32 +58,32 @@ export const MENSTRUAL_PHASE_NUTRITION: Record<Exclude<MenstrualPhase, 'none'>, 
     carbMod: 1.05,
     carbGiPref: 'normal',
     priorityIds: ['salmon', 'egg_whole', 'avocado', 'olive_oil', 'spinach', 'berries', 'dark_chocolate'],
-    avoidIds: ['alcohol', 'sugar', 'processed_food'],
+    avoidIds: ['french_fries', 'sugar_cookies', 'kfc_wings'],
     microFocus: ['Mg', 'Zn', 'VitE'],
     note: '🌸 Овуляция: кратковременный пик эстрогена — лёгкий профицит, антиоксиданты (VitE, омега-3). Mg/Zn для гормональной оси.',
   },
   luteal: {
-    kcalMod: 1.08, // +~150-250 ккал BMR
+    kcalMod: 1.04, // +2–5% RMR (Benton 2020 / McNulty 2020)
     carbMod: 0.85, // ниже углеводы (инсулинорезистентность)
     carbGiPref: 'low', // низкий GI
     priorityIds: [
       'salmon',
       'avocado',
       'olive_oil',
-      'nuts_almonds',
+      'almonds',
       'dark_chocolate',
       'turkey_breast',
       'egg_whole',
       'spinach',
       'pumpkin_seeds',
       'flaxseed',
-      'tart_cherry',
+      'fruit_cherry_tart',
       'chickpeas',
       'lentils',
     ],
-    avoidIds: ['sugar', 'bread_white', 'rice_white', 'potato_boiled', 'alcohol', 'caffeine_high'],
+    avoidIds: ['sugar_cookies', 'bread_white', 'rice_white', 'potato_boiled', 'french_fries', 'coffee_espresso'],
     microFocus: ['Mg', 'B6', 'tryptophan', 'Fe', 'omega3'],
-    note: '🌸 Лютеиновая фаза: +100–300 ккал BMR, инсулинорезистентность → НИЗКИЙ GI углеводов, больше белка/здоровых жиров. Mg (400мг, PMS/судороги), B6, триптофан (настроение/сон, индейка/яйцо), омега-3 (противовоспалительно). Возможны тяги — удовлетворяй через complex carbs/тёмный шоколад, не сахар.',
+    note: '🌸 Лютеиновая фаза: небольшой рост RMR (+3–5%), инсулинорезистентность → НИЗКИЙ GI углеводов, больше белка/здоровых жиров. Mg (400мг, PMS/судороги), B6, триптофан (настроение/сон, индейка/яйцо), омега-3 (противовоспалительно). Возможны тяги — удовлетворяй через complex carbs/тёмный шоколад, не сахар.',
   },
   menstrual: {
     kcalMod: 0.97,
@@ -100,11 +100,11 @@ export const MENSTRUAL_PHASE_NUTRITION: Record<Exclude<MenstrualPhase, 'none'>, 
       'kiwi',
       'pepper',
       'turmeric',
-      'ginger',
+      'ginger_root',
       'bone_broth',
       'dark_chocolate',
     ],
-    avoidIds: ['alcohol', 'caffeine_high', 'processed_food', 'sugar'],
+    avoidIds: ['french_fries', 'coffee_espresso', 'kfc_wings', 'sugar_cookies'],
     microFocus: ['Fe', 'VitC', 'Mg', 'omega3', 'Ca'],
     note: '🌸 Менструация: потеря железа → гемовый Fe (говядина/печень) + витамин C (цитрус/перец/киви) для абсорбции. Противовоспалительные: омега-3, куркумин, имбирь. Mg от судорог. Ниже интенсивность тренировок. Избегать кофеина/алкоголя.',
   },
@@ -139,13 +139,13 @@ export function getCalciumTarget(
   if (sex !== 'female') return { target: base, boneRisk: false, note: '' };
   const lowBf = bodyFatPct !== undefined && bodyFatPct < 18;
   const menopausal = age >= 50;
-  const amenorrhea = hasAmenorrhea || (cyclePhase === 'none' && lowBf); // спортсменки с низким %жира и без регулярного цикла
+  const amenorrhea = hasAmenorrhea;
   const boneRisk = lowBf || menopausal || amenorrhea;
   if (menopausal)
     return {
-      target: 1500,
+      target: 1200,
       boneRisk: true,
-      note: '🦴 Менопауза: Ca 1500 мг/день (потеря костной массы), VitD 2000–4000 МЕ + K2, силовые тренировки.',
+      note: '🦴 Менопауза: Ca 1200 мг/день (IOM RDA 51+, защита костной массы), VitD 2000–4000 МЕ + K2, силовые тренировки.',
     };
   if (amenorrhea)
     return {
@@ -196,7 +196,7 @@ export const FEMALE_SUPPLEMENT_RULES: FemaleSupplementRule[] = [
   },
   {
     supplement: 'B6',
-    rule: '50–100 мг в лютеиновой фазе (снижение PMS-симптомов, поддержка серотонина).',
+    rule: '5–10 мг в лютеиновой фазе (не превышая безопасный лимит EFSA 12 мг/сут).',
     applies: (p) => p === 'luteal',
   },
   {
@@ -236,16 +236,14 @@ export function getLifeStageNote(stage: LifeStage): string | null {
 export interface EnergyAvailabilityResult {
   ea: number; // ккал/кг FFM/день
   exerciseKcal: number;
-  status: 'optimal' | 'reduced' | 'risk' | 'severe';
+  status: EAStatus;
   note: string | null;
 }
 
 // E4 (Эпик E): ЕДИНАЯ EA-функция — делегирует в planner-ea.engine (раньше две функции
 // с расходящимися порогами: reduced <40 здесь vs <45 в движке). Женская специфика —
-// только текст заметки; пороги и расчёт — один источник (planner-ea: severe<20/risk<30/reduced<45).
-// P1-фикс: 'severe' больше не склоняется в 'risk' — терялось действие «+500-700 ккал»
-// (критический дефицит требует вмешательства сильнее, чем обычный риск).
-import { computeEA } from './planner-ea.engine';
+// только текст заметки; пороги и расчёт — один источник (planner-ea: IOC REDs 2023 с учётом пола).
+import { computeEA, type EAStatus } from './planner-ea.engine';
 
 export function computeEnergyAvailability(
   intakeKcal: number,
@@ -265,6 +263,7 @@ export function computeEnergyAvailability(
     isTrainingDay,
     trainDurationMin,
     trainIntensity,
+    sex,
     bodyFatEstimated,
   });
   let note: string | null = r.note || null;

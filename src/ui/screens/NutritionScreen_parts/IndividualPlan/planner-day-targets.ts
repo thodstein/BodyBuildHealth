@@ -21,6 +21,7 @@
  */
 
 import { computeDieteticCarbTarget, plannerGoalCategory } from './planner-targets';
+import { reconcileDayTargets } from './planner-target-reconciler';
 import { PROTEIN_G_PER_KG_RANGE } from './types';
 import type { PlannerTargets } from './planner-targets';
 
@@ -44,7 +45,7 @@ export function planTypeFloorMods(planType?: string | null): { pMult: number; cM
     case 'keto': return { pMult: 1.0, cMult: 0.1 };              // низкоуглеводный → флор углей вниз
     case 'highcarb': return { pMult: 0.85, cMult: 1.35 };        // больше углей → флор выше, MPS-порция меньше
     case 'mediterranean': return { pMult: 1.0, cMult: 0.85 };
-    case 'vegetarian': return { pMult: 0.8, cMult: 1.0 };        // растительный → MPS-порция ниже (лейцин реже)
+    case 'vegetarian': return { pMult: 1.15, cMult: 1.0 };        // растительный → потребность в общем белке +15% (ниже DIAAS/лейцин)
     default: return { pMult: 1.0, cMult: 1.0 };
   }
 }
@@ -73,10 +74,14 @@ export interface DayTargetsInput {
   /**
    * P1-фикс: фарма-надбавка белка (ААС +0.3 г/кг, GLP +0.2 г/кг), которую раньше считал
    * computePlannerTargets, но auto-день её игнорировал (брал только пресет). Теперь
-   * прибавляется к пресету (кап 2.6 г/кг), чтобы чип «+ААС +N г» совпадал с днём.
+   * прибавляется к пресету (кап 2.4 г/кг), чтобы чип «+ААС +N г» совпадал с днём.
    * 0/undefined → поведение прежнее (байт-в-байт).
    */
   pharmaProteinBoostG?: number;
+  /** Беременность / лактация (защита минимального белка 1.1 / 1.3 г/кг). */
+  lifeStage?: string;
+  /** Агонисты ГПП-1 (семаглутид/тирзепатид/ретатрутид): потолок жиров 0.4 г/кг. */
+  glpFatCap?: boolean;
 }
 
 export interface DayTargetsResult {
@@ -267,10 +272,21 @@ export function buildDayTargets(input: DayTargetsInput): DayTargetsResult {
       }
     } else if (kcalGiven) {
       kcal = Math.round(Number(manual.kcal));
-      // страховка: если остаток ушёл в минус/ноль, набор неисполним — берём Атwater
-      if (Math.abs(kcal - atwaterKcal) / Math.max(1, kcal) > 0.15) {
-        notes.push(`ккал ${kcal} не сходятся с БЖУ (${atwaterKcal}) — цель по ккал приведена к БЖУ`);
-        kcal = atwaterKcal;
+      // Синхронизируем Atwater при расхождении > 0.5% (чтобы частичный ручной ввод был исполним в ≤3%)
+      if (Math.abs(kcal - atwaterKcal) / Math.max(1, kcal) > 0.005) {
+        const rec = reconcileDayTargets({
+          kcal,
+          p,
+          f,
+          c,
+          priority: 'kcal',
+          dietStyle: input.dietStyle,
+        });
+        p = rec.p;
+        f = rec.f;
+        c = rec.c;
+        kcal = rec.kcal;
+        notes.push(`ккал ${Math.round(Number(manual.kcal))} синхронизированы с БЖУ (${kcal})`);
       }
     } else {
       kcal = atwaterKcal;
@@ -303,13 +319,22 @@ export function buildDayTargets(input: DayTargetsInput): DayTargetsResult {
   // совпадала с чипом «+ААС +N г». Потолок авто-белка = верх диапазона 2.4 г/кг
   // (решение владельца 2026-11: «от 1.8 — 2.4, больше уже в ручных целях»):
   // выше 2.4 авто-режим не выходит даже с фарма-надбавкой — только ручное КБЖУ.
+  const stageProteinFloor =
+    input.lifeStage === 'lactation' ? weight * 1.3 : input.lifeStage === 'pregnancy' ? weight * 1.1 : 0;
   const pharmaBoost = Math.max(0, Number(input.pharmaProteinBoostG) || 0);
-  const protein = Math.round(Math.min(weight * PROTEIN_G_PER_KG_RANGE.max, weight * preset + pharmaBoost));
-  // Инсулин: научный кап жира 0.5 г/кг СИЛЬНЕЕ пола (planner-targets правило 6).
+  const protein = Math.round(
+    Math.max(stageProteinFloor, Math.min(weight * PROTEIN_G_PER_KG_RANGE.max, weight * preset + pharmaBoost)),
+  );
+  // Инсулин: научный кап жира 0.5 г/кг СИЛЬНЕЕ пола; GLP-1: безопасный кап 0.4 г/кг.
   const fatFloorAbs = Math.round(weight * fatFloor);
-  const fats = insulinUnits > 0
-    ? Math.max(20, Math.min(fatFloorAbs, Math.round(weight * 0.5)))
-    : Math.max(fatFloorAbs, Math.max(0, Math.round(base.fats || 0)));
+  const glpCap = input.glpFatCap ? Math.max(20, Math.round(weight * 0.4)) : null;
+  const insulinCap = insulinUnits > 0 ? Math.max(20, Math.round(weight * 0.5)) : null;
+  const strictFatCap =
+    glpCap !== null && insulinCap !== null ? Math.min(glpCap, insulinCap) : (glpCap ?? insulinCap);
+  const fats =
+    strictFatCap !== null
+      ? Math.max(20, Math.min(fatFloorAbs, strictFatCap))
+      : Math.max(fatFloorAbs, Math.max(0, Math.round(base.fats || 0)));
   const kcalTarget = Math.max(1200, Math.round(base.kcal || 0));
   const carbsRaw = Math.max(0, (kcalTarget - protein * 4 - fats * 9) / 4);
   const vol = Math.max(0, Number(input.trainingVolumeMinPerWeek) || 0);
@@ -330,9 +355,12 @@ export function buildDayTargets(input: DayTargetsInput): DayTargetsResult {
     // P1-фикс: инсулиновый кап жира 0.5 г/кг СИЛЬНЕЕ стиля — раньше кето молча
     // переписывал кап (150–190 г жиров на 100 кг вместо 50), а строка breakdown
     // «инсулин: кап 0.5 г/кг сильнее пола» при этом врала.
-    const insulinFatCap = insulinUnits > 0 ? Math.max(20, Math.round(weight * 0.5)) : null;
+    const insulinFatCap = strictFatCap;
     let fatsKeto = Math.max(fatFloorAbs, Math.round((kcalTarget - protein * 4 - carbsKeto * 4) / 9));
-    if (insulinFatCap !== null && fatsKeto > insulinFatCap) { fatsKeto = insulinFatCap; carbsKeto = Math.max(0, Math.round((kcalTarget - protein * 4 - fatsKeto * 9) / 4)); }
+    if (insulinFatCap !== null && fatsKeto > insulinFatCap) {
+      fatsKeto = insulinFatCap;
+      carbsKeto = Math.max(0, Math.round((kcalTarget - protein * 4 - fatsKeto * 9) / 4));
+    }
     const fatsCapKeto = Math.round(weight * 3.0);
     if (fatsKeto > fatsCapKeto) {
       fatsFinal = fatsCapKeto;
@@ -364,11 +392,15 @@ export function buildDayTargets(input: DayTargetsInput): DayTargetsResult {
   // Эпик 2: предупреждения согласованности (цель vs фарма-фаза) — в карточке целей.
   if (Array.isArray((base as any).warnings)) (base as any).warnings.forEach((w: string) => breakdown.push(w));
   breakdown.push(`Белок: пресет ${preset} г/кг → ${protein} г`);
-  if (pharmaBoost > 0) breakdown.push(`💉 Фарма-надбавка белка: +${Math.round(pharmaBoost)} г (ААС/GLP, кап 2.6 г/кг)`);
+  if (pharmaBoost > 0) breakdown.push(`💉 Фарма-надбавка белка: +${Math.round(pharmaBoost)} г (ААС/GLP, кап ${PROTEIN_G_PER_KG_RANGE.max} г/кг)`);
   if (base.protein > protein * 1.12) breakdown.push(`Научный белок ${Math.round(base.protein)} г выше пресета — пресет приоритетен (поднимите «🥩 Пресет белка» при необходимости)`);
-  breakdown.push(insulinUnits > 0
-    ? `Жиры: ${fatsFinal} г (инсулин: кап 0.5 г/кг сильнее пола)`
-    : `Жиры: ${fatsFinal} г (пол ${fatFloor} г/кг)`);
+  breakdown.push(
+    insulinUnits > 0
+      ? `Жиры: ${fatsFinal} г (инсулин: кап 0.5 г/кг сильнее пола)`
+      : input.glpFatCap
+        ? `Жиры: ${fatsFinal} г (ГПП-1: безопасный кап 0.4 г/кг)`
+        : `Жиры: ${fatsFinal} г (пол ${fatFloor} г/кг)`,
+  );
   breakdown.push(`Углеводы: остаток до ${kcalTarget} ккал → ${carbs} г (диетологический потолок ${goalPhase})`);
   if (dietStyle === 'keto') {
     const ketoCapG = Math.max(20, Math.min(Math.round(kcalTarget * 0.06 / 4), 60));

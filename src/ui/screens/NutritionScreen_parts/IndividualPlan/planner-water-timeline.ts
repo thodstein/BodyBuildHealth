@@ -99,7 +99,8 @@ export function buildWaterTimeline(args: WaterTimelineArgs): WaterEntry[] {
   // 3. Тренировка: предтрен за час, послетрен после сессии.
   if (args.isTrainingDay && preMl > 0) {
     const start = toMin(args.trainStart) ?? 18 * 60;
-    push(start - 60, preMl, 'За 60 мин до тренировки');
+    const preMin = Math.max(wake, start - 60);
+    push(preMin, preMl, 'За 60 мин до тренировки');
     const end = start + Math.max(20, Number(args.trainDurationMin) || 60);
     push(
       end,
@@ -109,8 +110,9 @@ export function buildWaterTimeline(args: WaterTimelineArgs): WaterEntry[] {
     );
   }
 
-  // 4. Вечер — за 90 мин до сна.
-  push(bed - 90, eveningMl, 'Вечер: не позже чем за 1–2 ч до сна');
+  // 4. Вечер — за 90 мин до сна (учитываем сон после полуночи 00:00–03:59).
+  const bedEff = bed < wake ? bed + 1440 : bed;
+  push(Math.max(wake + 60, bedEff - 90), eveningMl, 'Вечер: не позже чем за 1–2 ч до сна');
 
   // 5. Одно время — одна строка: подъём/приём/предтрен/сон могут совпасть
   // (аудит P3: 20/2000 дублей). Сумма при этом сохраняется.

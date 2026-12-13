@@ -11,6 +11,7 @@ export interface NutritionV2Input {
   goal: 'deficit' | 'maintenance' | 'bulk' | 'mini_cut' | 'cut' | 'strength' | 'recomp' | 'rehab' | 'health';
   trainingDaysPerWeek?: number;
   avgTrainingMinutes?: number;
+  isEnhanced?: boolean;
 }
 
 export interface NutritionV2Output {
@@ -41,7 +42,7 @@ export function calcNutritionV2(input: NutritionV2Input): NutritionV2Output {
   // 1. LBM + 2. BMR — via centralized metabolic-constants (унификация с хабом)
   const bfPct = (input.bodyFatPercent && input.bodyFatPercent > 3) ? input.bodyFatPercent : (input.sex === 'male' ? 12 : 22);
   const lbm = input.weightKg * (1 - bfPct / 100);
-  const bmrRes = computeBMR({ weight: input.weightKg, height: input.heightCm, age: input.age, sex: input.sex, bodyFat: input.bodyFatPercent });
+  const bmrRes = computeBMR({ weight: input.weightKg, height: input.heightCm, age: input.age, sex: input.sex, bodyFat: input.bodyFatPercent, isEnhanced: input.isEnhanced });
   let bmr = bmrRes.bmr;
   let bmrMethod: string = bmrRes.method as string;
 
@@ -124,7 +125,7 @@ export function calcNutritionV2(input: NutritionV2Input): NutritionV2Output {
   else if (input.goal === 'health') carbMinFromVolume *= 0.9;
   const trainingCarbFloor = Math.round(input.weightKg * carbMinFromVolume);
   // Raise carb floor if training demands more (but don't exceed calorie budget)
-  carbsG = Math.max(carbsG, Math.min(trainingCarbFloor, Math.max(carbFloorG, Math.round((targetKcal - proteinKcal - fatKcal) / 3.5))));
+  carbsG = Math.max(carbsG, Math.min(trainingCarbFloor, Math.max(carbFloorG, Math.round((targetKcal - proteinKcal - fatKcal) / 4))));
 
   // kcal from macros — should be close to targetKcal (B2 fix: one unified pathway)
   // Audit-fix: ниже убран повторный пересчёт carbsG (дублировал строку выше и

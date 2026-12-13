@@ -28,11 +28,9 @@ export function bmrMifflin(weightKg: number, heightCm: number, age: number, sex:
     : 10 * weightKg + 6.25 * heightCm - 5 * age - 161;
 }
 export function bmrTenHaaf(weightKg: number, heightCm: number, age: number, sex: 'male' | 'female'): number {
-  // Ten Haaf 2014: спорт-популяция 18-35л
+  // Ten Haaf & Weijs 2014 (PLoS ONE 9:e108460): 11.936*W + 587.728*hM - 8.129*age + 191.027*sex(M=1) + 29.279
   const hM = heightCm / 100;
-  return sex === 'male'
-    ? 11.1 * weightKg + 8.4 * heightCm - 5.6 * age + 103 * hM - 366
-    : 11.1 * weightKg + 8.4 * heightCm - 5.6 * age + 103 * hM - 476;
+  return 11.936 * weightKg + 587.728 * hM - 8.129 * age + (sex === 'male' ? 191.027 : 0) + 29.279;
 }
 export function bmrHarrisRevised(weightKg: number, heightCm: number, age: number, sex: 'male' | 'female'): number {
   // Harris-Benedict Revised by Roza & Shizgal 1984 — классика для сравнения
@@ -41,9 +39,9 @@ export function bmrHarrisRevised(weightKg: number, heightCm: number, age: number
     : 447.593 + 9.247 * weightKg + 3.098 * heightCm - 4.33 * age;
 }
 export function bmrHenry(weightKg: number, age: number, sex: 'male' | 'female'): number {
-  // Henry 2005 Oxford (FAO/WHO замена Schofield) — вес-доминантная, точнее для 30-60л, r=0.85 vs DLW
+  // Henry 2005 Oxford (weight-only equations, Br J Nutr 2005)
   if (sex === 'male') {
-    if (age < 30) return 14.4 * weightKg + 313 + 113; // упрощено; точная — в bmrHenryFull
+    if (age < 30) return 16.0 * weightKg + 545;
     if (age < 60) return 11.4 * weightKg + 541;
     return 11.1 * weightKg + 667;
   } else {
@@ -53,11 +51,10 @@ export function bmrHenry(weightKg: number, age: number, sex: 'male' | 'female'):
   }
 }
 export function bmrHenryFull(weightKg: number, heightCm: number, age: number, sex: 'male' | 'female'): number {
-  // Henry Oxford 2005 weight+height (точнее, r=0.87) — для кросс-чека
-  // Источник: Henry CJ, Br J Nutr 2005, уравнения 18-30/30-60/>60 по полу
+  // Henry Oxford 2005 weight+height (Br J Nutr 2005, уравнения 18-30/30-60/>60 по полу)
   const hM = heightCm / 100;
   if (sex === 'male') {
-    if (age < 30) return 14.2 * weightKg + 593 * hM + 95; // 18-30 M
+    if (age < 30) return 14.4 * weightKg + 313 * hM + 113; // 18-30 M
     if (age < 60) return 11.4 * weightKg + 541; // 30-60 M (height незнач.)
     return 11.1 * weightKg + 667;
   } else {
@@ -67,10 +64,10 @@ export function bmrHenryFull(weightKg: number, heightCm: number, age: number, se
   }
 }
 export function bmrLivingston(weightKg: number, age: number, sex: 'male' | 'female'): number {
-  // Livingston & Kohlstadt 2005 — BMI-зависимая, Frankfield 2015 лучшая при BMI>35
-  // BMR = 293 * W^0.4330 - 5.92*age + sex поправка (Mifflin sex diff пропорциональна)
-  const base = 293 * Math.pow(weightKg, 0.4330) - 5.92 * age;
-  return sex === 'male' ? base + 615 : base + 447;
+  // Livingston & Kohlstadt 2005 (Obesity Research 13:1255), Frankfield 2015 лучшая при BMI>=35
+  return sex === 'male'
+    ? 293 * Math.pow(weightKg, 0.4330) - 5.92 * age
+    : 248 * Math.pow(weightKg, 0.4356) - 5.09 * age;
 }
 // ── BMR PRO-гарды (Calorique DLW 2026, IOM 2025, Henry 2005) ──
 /** Boer 1984 LBM-оценка без BF: M (0.407W+0.267H−19.2), F (0.252W+0.473H−48.3) */
@@ -143,7 +140,7 @@ export interface BMRResult {
   method: BMRMethod;
   allMethods?: Record<BMRMethod, number>;
 }
-export function computeBMR(input: { weight: number; height: number; age: number; sex: 'male' | 'female'; bodyFat?: number; postBariatric?: boolean; ethnicity?: 'european' | 'african' | 'east_asian'; untreatedHypothyroid?: boolean }): BMRResult {
+export function computeBMR(input: { weight: number; height: number; age: number; sex: 'male' | 'female'; bodyFat?: number; postBariatric?: boolean; ethnicity?: 'european' | 'african' | 'east_asian'; untreatedHypothyroid?: boolean; isEnhanced?: boolean }): BMRResult {
   const bf = input.bodyFat;
   const hasBF = typeof bf === 'number' && bf > 3 && bf < 70;
   let lean: number;
@@ -161,10 +158,10 @@ export function computeBMR(input: { weight: number; height: number; age: number;
       bmr = bmrKatchMcArdle(lean);
       method = 'katch_mcardle';
     }
-    // guard: FFMI >26.2 Helms 2023 — LBM невозможен, кламп (Kouri 25 устарел)
+    // guard: FFMI >26.2 (натуральный предел Helms 2023); на курсе (isEnhanced) потолок не ограничиваем.
     const hM = (input.height || 175) / 100;
     const ffmi = lean / (hM * hM) + 6.1 * (1.80 - hM);
-    if (ffmi > 26.2) {
+    if (!input.isEnhanced && ffmi > 26.2) {
       const maxLean = (26.2 - 6.1 * (1.80 - hM)) * hM * hM;
       lean = Math.min(lean, maxLean);
       bmr = Math.min(bmr, bmrCunningham(lean));
@@ -384,7 +381,7 @@ export function computePalFull(opts: {
   const wpw = opts.workoutsPerWeek ?? 0;
   const awm = opts.avgWorkoutMinutes ?? 0;
   let pal = opts.basePal ?? (1.2 + wpw * 0.075);
-  if (opts.basePal === undefined) {
+  if (opts.basePal === undefined && wpw > 0) {
     if (awm > 60) pal += 0.1;
     if (awm > 90) pal += 0.05;
     if (wpw >= 6) pal += 0.05;
@@ -397,14 +394,16 @@ export function computePalFull(opts: {
   if (ha === 'active') pal += 0.15;
   else if (ha === 'moderate') pal += 0.1;
   else if (ha === 'light') pal += 0.05;
-  const tt = String(opts.trainType || '').toLowerCase();
-  if (tt === 'hiit') pal += 0.1;
-  else if (tt === 'cardio') pal += 0.05;
-  else if (tt === 'mixed') pal += 0.03;
-  const ti = String(opts.trainIntensity || '').toLowerCase();
-  if (ti === 'high') pal += 0.1;
-  else if (ti === 'medium') pal += 0.05;
-  return Math.min(1.9, Math.max(1.2, Math.round(pal * 1000) / 1000));
+  if (wpw > 0) {
+    const tt = String(opts.trainType || '').toLowerCase();
+    if (tt === 'hiit') pal += 0.1;
+    else if (tt === 'cardio') pal += 0.05;
+    else if (tt === 'mixed') pal += 0.03;
+    const ti = String(opts.trainIntensity || '').toLowerCase();
+    if (ti === 'high') pal += 0.1;
+    else if (ti === 'medium') pal += 0.05;
+  }
+  return Math.min(2.4, Math.max(1.2, Math.round(pal * 1000) / 1000));
 }
 
 // ── cm → inch ──

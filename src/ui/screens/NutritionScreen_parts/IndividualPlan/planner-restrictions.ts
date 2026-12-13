@@ -234,9 +234,9 @@ export function resolveAllExcludedFoodIds(foods: FoodItem[], allergens: string[]
 }
 
 /**
- * FIX button-audit: профильные диеты «Веган» и «Пескетарианец» игнорировались генерацией —
- * движок гейтил только литерал 'vegetarian', поэтому веган получал мясо/рыбу/молочку.
- * Возвращает id продуктов, запрещённых типом диеты (мягко: только то, что точно нельзя).
+ * FIX button-audit: профильные диеты «Веган», «Пескетарианец», «Халяль»,
+ * «Без глютена», «Без лактозы/молочки», «Без орехов» — фильтр по канону
+ * `FOOD_ALLERGEN_DIET[id]` + текстовым фоллбэкам, чтобы не было протечек.
  */
 export function resolveDietTypeExclusions(
   foods: ReadonlyArray<{ id: string; category?: string; isVegetarian?: boolean; isVegan?: boolean }>,
@@ -244,21 +244,86 @@ export function resolveDietTypeExclusions(
 ): string[] {
   const prefs = (dietPrefs || []).map((x) => String(x || '').toLowerCase());
   const vegan = prefs.includes('vegan') || prefs.includes('veganism');
+  const vegetarian = prefs.includes('vegetarian');
   const pesc = prefs.includes('pescatarian') || prefs.includes('pescetarian');
-  if (!vegan && !pesc) return [];
-  const FISH = /fish|salmon|tuna|cod|sardine|mackerel|herring|shrimp|prawn|squid|seafood|trout|hake|pollock|snapper|caviar|anchov/i;
+  const glutenFree = prefs.includes('gluten_free') || prefs.includes('gluten-free') || prefs.includes('без глютена');
+  const dairyFree =
+    prefs.includes('dairy_free') ||
+    prefs.includes('dairy-free') ||
+    prefs.includes('lactose_free') ||
+    prefs.includes('без молочных') ||
+    prefs.includes('без лактозы');
+  const nutFree = prefs.includes('nut_free') || prefs.includes('nut-free') || prefs.includes('без орехов');
+  const halal = prefs.includes('halal') || prefs.includes('халяль');
+  if (!vegan && !vegetarian && !pesc && !glutenFree && !dairyFree && !nutFree && !halal) return [];
+
+  const FISH = /fish|salmon|tuna|cod|sardine|mackerel|herring|shrimp|prawn|squid|seafood|trout|hake|pollock|snapper|caviar|anchov|tilapia|halibut|sea_bass|dorado|carp|perch|catfish|pike|eel|crab|lobster|mussel|oyster|scallop|octopus|crawfish/i;
+  const PORK_OR_NON_HALAL = /\bpork|bacon|ham\b|lard|sausage_pork|bratwurst|pepperoni|prosciutto|salami|pancetta|chorizo|blood_sausage|wine|beer|vodka|whiskey|rum|cognac|liqueur|brandy|champagne|cider|alcohol/i;
   const out: string[] = [];
   for (const f of foods || []) {
     const id = String(f?.id || '');
     if (!id) continue;
-    const isAnimalFlesh = f?.isVegetarian === false || String(f?.category || '') === 'protein';
-    const isDairyOrEgg = String(f?.category || '') === 'dairy' || /egg|milk|cheese|yogurt|kefir|curd|casein|whey/i.test(id);
+    const tags = FOOD_ALLERGEN_DIET[id];
+    const allergens = tags?.allergens || [];
+    const isAnimalFlesh = f?.isVegetarian === false || tags?.isVegetarian === false || String(f?.category || '') === 'protein';
+    const isPlantMilk = /^(milk_|oat_milk|almond_milk|soy_milk|coconut_milk|drink_oat)/.test(id) && !id.startsWith('milk_powder');
+    const isDairyOrEgg =
+      allergens.includes('dairy') ||
+      allergens.includes('eggs') ||
+      tags?.isDairyFree === false ||
+      String(f?.category || '') === 'dairy' ||
+      (/egg|milk|cheese|yogurt|kefir|curd|casein|whey|ghee|ayran|ricotta|mozzarella|parmesan/i.test(id) &&
+        !isPlantMilk &&
+        !/eggplant/i.test(id));
     if (vegan) {
-      if (f?.isVegan === false || isAnimalFlesh || isDairyOrEgg) out.push(id);
+      if (
+        (tags && !tags.isVegan) ||
+        f?.isVegan === false ||
+        isAnimalFlesh ||
+        isDairyOrEgg ||
+        allergens.includes('fish') ||
+        allergens.includes('shellfish') ||
+        /honey|gelatin|collagen|whey|casein|ghee|lard|tallow/i.test(id)
+      ) {
+        out.push(id);
+        continue;
+      }
+    }
+    if (vegetarian && !vegan) {
+      if ((tags && !tags.isVegetarian) || isAnimalFlesh || allergens.includes('fish') || allergens.includes('shellfish')) {
+        if (!isDairyOrEgg && !/tofu|tempeh|seitan|soy|pea_protein|protein_plant/i.test(id)) {
+          out.push(id);
+          continue;
+        }
+        if (tags && !tags.isVegetarian) {
+          out.push(id);
+          continue;
+        }
+      }
+    }
+    if (pesc) {
+      const hasFishTag = allergens.includes('fish') || allergens.includes('shellfish') || FISH.test(id);
+      if ((tags ? !tags.isVegetarian : isAnimalFlesh) && !hasFishTag && !isDairyOrEgg) {
+        out.push(id);
+        continue;
+      }
+    }
+    if (glutenFree && ((tags && !tags.isGlutenFree) || allergens.includes('gluten'))) {
+      out.push(id);
       continue;
     }
-    // Пескетарианец: рыба/морепродукты можно, мясо/птицу — нет.
-    if (isAnimalFlesh && !FISH.test(id) && !isDairyOrEgg) out.push(id);
+    if (dairyFree && ((tags && !tags.isDairyFree) || allergens.includes('dairy'))) {
+      out.push(id);
+      continue;
+    }
+    if (nutFree && (allergens.includes('tree_nuts') || allergens.includes('peanuts') || allergens.includes('nuts'))) {
+      out.push(id);
+      continue;
+    }
+    if (halal && (PORK_OR_NON_HALAL.test(id) || id.includes('pork') || id.includes('bacon') || id.includes('lard'))) {
+      out.push(id);
+      continue;
+    }
   }
   return out;
 }

@@ -12,7 +12,7 @@
  * Дополнительно: автоматические ограничения при генерации плана — addToAutoExclude()
  * возвращает список ID для исключения (пробрасывается в excludedFoods).
  */
-import type { FoodItem } from "../../../../core/nutrition-database";
+import { FOOD_ALLERGEN_DIET, type FoodItem } from "../../../../core/nutrition-database";
 
 export interface OrganLoadBadge {
   icon: string;
@@ -114,12 +114,20 @@ export function getOrganLoadBadges(food: FoodItem, healthIssues: string[]): Orga
     }
   }
 
-  // 🫁 Подагра — пурины ( liver, kidney, certain fish)
+  // 🫁 Подагра — пурины (liver, kidney, heart, mackerel, sardines, anchovies, mussels, herring)
   if (healthIssues.includes('gout')) {
-    if (food.id.includes('liver') || food.id.includes('kidney') ||
-        food.id.includes('sardine') || food.id.includes('anchov') ||
-        food.id.includes('mussel') || food.id.includes('herring') ||
-        food.id.includes('sprat') || food.id.includes('tuna_canned')) {
+    if (
+      food.id.includes('liver') ||
+      food.id.includes('kidney') ||
+      (food.id.includes('heart') && !food.id.includes('artichoke')) ||
+      food.id.includes('sardine') ||
+      food.id.includes('anchov') ||
+      food.id.includes('mussel') ||
+      food.id.includes('herring') ||
+      food.id.includes('mackerel') ||
+      food.id.includes('sprat') ||
+      food.id.includes('tuna_canned')
+    ) {
       out.push({
         icon: '🦶', label: 'Подагра', color: '#ef4444',
         tooltip: `Высокое содержание пуринов. Ограничить при подагре.`,
@@ -140,11 +148,24 @@ export function getOrganLoadBadges(food: FoodItem, healthIssues: string[]): Orga
     }
   }
 
-  // 🥛 Лактоза
+  // 🥛 Лактоза (исключаем растительные молока и твёрдые низколактозные сыры по FOOD_ALLERGEN_DIET)
   if (healthIssues.includes('lactose_intolerance')) {
-    if (food.id.includes('milk') || food.id.includes('cottage_cheese') ||
-        food.id.includes('ricotta') || food.id.includes('mozzarella') ||
-        food.id.includes('ice_cream') || food.id.includes('condensed_milk')) {
+    const _diet = FOOD_ALLERGEN_DIET[food.id];
+    const _isPlantMilk =
+      /^(milk_|oat_milk|almond_milk|soy_milk|coconut_milk|drink_oat|coconut_cream)/.test(food.id) &&
+      !food.id.startsWith('milk_powder');
+    const _hasLactoseDairy =
+      !_isPlantMilk &&
+      ((_diet ? !_diet.isDairyFree : false) ||
+        food.id.includes('milk') ||
+        food.id.includes('cottage_cheese') ||
+        food.id.includes('ricotta') ||
+        food.id.includes('mozzarella') ||
+        food.id.includes('ice_cream') ||
+        food.id.includes('condensed_milk') ||
+        food.id.includes('yogurt') ||
+        food.id.includes('kefir'));
+    if (_hasLactoseDairy) {
       out.push({
         icon: '🥛', label: 'Лактоза', color: '#f59e0b',
         tooltip: `Содержит лактозу. Ограничить при непереносимости.`,
@@ -153,12 +174,14 @@ export function getOrganLoadBadges(food: FoodItem, healthIssues: string[]): Orga
     }
   }
 
-  // 🌾 Глютен
+  // 🌾 Глютен (канон FOOD_ALLERGEN_DIET — без ложного срабатывания на чистый овёс/рис)
   if (healthIssues.includes('gluten_intolerance')) {
-    if (food.id.includes('bread') || food.id.includes('pasta') ||
-        food.id.includes('oats') || food.id.includes('pancake') ||
-        food.id.includes('pita') || food.id.includes('lavash') ||
-        food.id.includes('muesli') || food.id.includes('pelmeni')) {
+    const _diet = FOOD_ALLERGEN_DIET[food.id];
+    const _hasGluten = _diet
+      ? !_diet.isGlutenFree
+      : /bread|pasta|wheat|rye|barley|spelt|seitan|pancake|pita|lavash|muesli|pelmeni/i.test(food.id) &&
+        !/rice|buckwheat|corn|oat/i.test(food.id);
+    if (_hasGluten) {
       out.push({
         icon: '🌾', label: 'Глютен', color: '#f59e0b',
         tooltip: `Содержит глютен. Ограничить при непереносимости.`,

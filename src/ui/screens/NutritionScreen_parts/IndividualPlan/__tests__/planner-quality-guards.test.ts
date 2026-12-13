@@ -1314,10 +1314,18 @@ describe('кальций молочкой, а не «просто так» (QG18
   });
 
   it('дни, где кальций уже был в норме, стадия не трогает', () => {
-    // 27 из 30 дней в норме — молочку туда не добавляем: правка «на всякий случай»
-    // двигает КБЖУ без причины.
-    const bad = DAYS.filter((d) => !TARGET_IDS.includes(d.id) && dairyNotes(d).length > 0).map((d) => d.id);
+    // Стадия срабатывает ТОЛЬКО если исходный Ca строго ниже 70% RDA — правка «на всякий случай»
+    // запрещена (двигала бы КБЖУ без причины).
+    const touched = DAYS.filter((d) => dairyNotes(d).length > 0);
+    const bad: string[] = [];
+    for (const d of touched) {
+      const note = dairyNotes(d)[0] || '';
+      const m = note.match(/Ca\s+(\d+)\s*→/);
+      const preCa = m ? Number(m[1]) : Infinity;
+      if (!(preCa < CA_RDA * 0.7)) bad.push(`${d.id}(preCa=${preCa})`);
+    }
     expect(bad.join(', ')).toBe('');
+    expect(touched.length).toBeLessThanOrEqual(5);
   });
 
   it('порция молочки — еда: 100–300 г, граммы целые', () => {
