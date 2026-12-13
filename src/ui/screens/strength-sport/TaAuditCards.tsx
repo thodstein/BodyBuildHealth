@@ -7,6 +7,7 @@ import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3 } from './StrengthUI';
 import { buildMeetDayPlan } from '../../../engines/strength-sport/strength-sport-ta-meet-day.engine';
+import { wlAttemptSuccessNote } from '../../../engines/strength-sport/strength-sport-attempts.engine';
 import { TaGamxCard } from './TaGamxCard';
 import { TaStrongmanMockCard } from './TaStrongmanMockCard';
 
@@ -272,6 +273,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             <div style={{ color: TEXT_3 }}>
               Окно попытки: {meetDay.attemptWindowMin ?? '—'} мин (оценка) · два подряд — 2 мин.
             </div>
+            <div style={{ color: TEXT_3 }}>{wlAttemptSuccessNote()}</div>
             <div style={{ fontSize: 10, color: TEXT_3 }}>{meetDay.notes.join(' ')}</div>
           </div>
         </SectionCard>

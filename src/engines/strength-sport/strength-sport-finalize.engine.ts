@@ -669,7 +669,10 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
       );
     if (lmC && m1.liftsClean > lmC.mrv)
       warnings.push(`Нед ${wk.week}: толчок ${m1.liftsClean} подъёмов > MRV ${lmC.mrv}.`);
-    if (lmS && m1.liftsSnatch < lmS.mev && plan.mode !== 'strongman')
+    // MEV — ориентир рабочей фазы. В тейпере/пике объём сознательно ниже MEV:
+    // раньше финальная неделя плана получала «рывок 20 < MEV 25 — недобор объёма».
+    const mevPhaseOk = !wk.taper && ['accumulation', 'intensification', 'integration'].includes(String(wk.phase));
+    if (lmS && mevPhaseOk && m1.liftsSnatch < lmS.mev && plan.mode !== 'strongman')
       warnings.push(`Нед ${wk.week}: рывок ${m1.liftsSnatch} < MEV ${lmS.mev} — недобор объёма.`);
     if (lmSq && m1.liftsSquat > lmSq.mrv)
       warnings.push(`Нед ${wk.week}: присед ${m1.liftsSquat} сетов > MRV ${lmSq.mrv}.`);
@@ -1287,7 +1290,9 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
       wk.sessions
         .flatMap((s) => s.exercises.filter((e) => ['row_bar', 'row_db', 'pullup'].includes(e.id)))
         .reduce((a, e) => a + e.sets, 0);
-    if (push > 0 && pull > 0 && plan.mode !== 'strongman') {
+    // Баланс push/pull — зальный ориентир гибрида (жимы vs тяги). В ТА/стронге
+    // классика и ивенты не делятся на push/pull: предупреждение было шумом каждую неделю.
+    if (push > 0 && pull > 0 && plan.mode === 'hybrid') {
       const ratio = push / Math.max(1, pull);
       if (ratio > 1.8 || ratio < 0.55)
         warnings.push(

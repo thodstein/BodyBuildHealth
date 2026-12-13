@@ -33,6 +33,29 @@ export const WL_STRATEGY_PCT_LABEL: Record<WLStrategy, string> = {
 
 export const WL_WARMUP_STEPS = [0.5, 0.65, 0.75, 0.85, 0.9];
 
+/**
+ * Доля зачёта попыток у медалистов IWF ЧМ 2011-2023 (рывок / толчок), проценты.
+ * Источник: Erdağı K., Işık B., Özbay E. Sci Rep 2024;14:28076 (PMID 39543189),
+ * Table 6 (мужчины, лёгкие/средние веса: 1-я 80.0-87.5 / 84.0-90.8,
+ * 2-я 74.7-77.5 / 66.7-79.2, 3-я 48.0-63.9 / 43.8-50.9). Table 3 (медалисты
+ * в среднем по всем попыткам): рывок 70.6-80.2, толчок 68.2-81.1.
+ * Это ориентир элиты, а не прогноз конкретной попытки: в UI показываем диапазон.
+ */
+export const WL_ATTEMPT_SUCCESS_BANDS: Array<{
+  attempt: 1 | 2 | 3;
+  snatch: [number, number];
+  cleanJerk: [number, number];
+}> = [
+  { attempt: 1, snatch: [80, 88], cleanJerk: [84, 91] },
+  { attempt: 2, snatch: [75, 78], cleanJerk: [67, 79] },
+  { attempt: 3, snatch: [48, 64], cleanJerk: [44, 51] },
+];
+
+/** Подпись-ориентир для карточки попыток: честно называет источник и «не прогноз». */
+export function wlAttemptSuccessNote(): string {
+  return 'Зачёт у медалистов IWF ЧМ 2011-2023: 1-я ~80-88% (рывок) / 84-91% (толчок), 2-я ~67-79%, 3-я ~44-64% — решают 2-я и 3-я попытки. Ориентир элиты, не прогноз (Erdağı 2024, PMID 39543189).';
+}
+
 export interface WLAttemptSet {
   opener: number;
   second: number;

@@ -15,6 +15,7 @@ import { buildSMEventPlan } from '../strength-sport-strongman-attempts.engine';
 import { pmForWeek } from '../strength-sport-progression';
 import { basePmFor, variantPmFactor } from '../strength-sport-pool.engine';
 import { injectTAWeakPoints } from '../strength-sport-ta-injection.engine';
+import { WL_ATTEMPT_SUCCESS_BANDS, wlAttemptSuccessNote } from '../strength-sport-attempts.engine';
 import { getExerciseMeta, VARIANT_PM_FACTOR } from '../strength-sport-pool.engine';
 import { recommendStrengthSportPattern, STRENGTH_SPORT_PATTERNS } from '../strength-sport-split-patterns';
 import { buildTaperRationale } from '../strength-sport-taper.engine';
@@ -375,6 +376,46 @@ describe('ТА/стронг PRO — декабрь 2026', () => {
       const out = finalizeStrengthSportPlan(synthetic);
       const warns = (out.validation?.warnings || []).join(' ');
       expect(warns).toMatch(/рывок 10 < MEV 15/);
+    });
+  });
+
+  describe('новые проверки (декабрь-2)', () => {
+    it('тейпер не ругается «< MEV»: объём ниже MEV в пике — норма', () => {
+      const plan = build({
+        weeks: 12,
+        daysPerWeek: 5,
+        goal: 'peaking',
+        competitionDate: '2027-03-28',
+        startDate: '2027-01-04',
+        taperWeeks: 2,
+        entryTotalKg: 250,
+      } as Partial<StrengthSportInput>);
+      const taperWeeks = plan.weeksData.filter((w) => w.taper || w.phase === 'peaking').map((w) => w.week);
+      expect(taperWeeks.length).toBeGreaterThan(0);
+      const mevLines = (plan.validation?.warnings || []).filter((w) => /MEV/.test(w));
+      for (const line of mevLines) {
+        const m = line.match(/Нед (\d+)/);
+        if (m) expect(taperWeeks).not.toContain(Number(m[1]));
+      }
+    });
+
+    it('ТА-план не получает «дисбаланс push/pull» (это ориентир гибрида)', () => {
+      const plan = build({ weeks: 8, daysPerWeek: 4 });
+      expect((plan.validation?.warnings || []).join(' ')).not.toMatch(/дисбаланс push/);
+    });
+
+    it('ориентир зачёта попыток: диапазоны и источник (Erdağı 2024)', () => {
+      expect(WL_ATTEMPT_SUCCESS_BANDS.map((b) => b.attempt)).toEqual([1, 2, 3]);
+      for (const b of WL_ATTEMPT_SUCCESS_BANDS) {
+        expect(b.snatch[0]).toBeLessThanOrEqual(b.snatch[1]);
+        expect(b.cleanJerk[0]).toBeLessThanOrEqual(b.cleanJerk[1]);
+      }
+      // 1-я > 3-я по нижней границе: зачёт падает к третьей попытке
+      expect(WL_ATTEMPT_SUCCESS_BANDS[0].snatch[0]).toBeGreaterThan(WL_ATTEMPT_SUCCESS_BANDS[2].snatch[0]);
+      const note = wlAttemptSuccessNote();
+      expect(note).toMatch(/39543189/);
+      expect(note).toMatch(/80-88%/);
+      expect(note).toMatch(/не прогноз/);
     });
   });
 
