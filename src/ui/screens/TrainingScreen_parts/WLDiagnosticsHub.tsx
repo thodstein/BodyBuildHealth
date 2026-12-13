@@ -1249,7 +1249,7 @@ export const WLDiagnosticsHub: React.FC = () => {
       setTimeout(() => setToast(''), 2000);
       return;
     }
-    setToast(`📦 Оверлей ТА сохранён локально: нед ${startWeek}–${startWeek + weeks.length - 1} · he_ta_annual_sync_v1. Годовой планировщик его пока НЕ читает — не жди эффекта в годовом блоке.`);
+    setToast(`📦 Оверлей ТА сохранён локально: нед ${startWeek}–${startWeek + weeks.length - 1} · he_ta_annual_sync_v1. Годовой план из циклов читает его: фокус-недели попадут в блоки года при сборке.`);
     setTimeout(() => setToast(''), 2500);
   };
 
