@@ -100,13 +100,34 @@ export function femalePhasePlan(
   note: string;
 } {
   const mode = input?.femalePhaseMode;
+  const total = Math.max(0, Math.round(Number(weeks) || 0));
+
+  // Режим «по самочувствию»: чек-ин ≤2.5/5 — снижаем объём рабочих недель на
+  // выбранный процент. Это авторегуляция по жалобам, а не фазовая «наука».
+  if (mode === 'symptoms') {
+    const pctSym = Math.max(0, Math.min(20, Math.round(Number(input?.femaleSymptomVolumePct) || 0)));
+    if (pctSym <= 0) return { weeks: [], pct: 0, note: '' };
+    const score = Number(input?.checkinScore);
+    if (!Number.isFinite(score)) {
+      return { weeks: [], pct: 0, note: 'Режим «по самочувствию» включён, но чек-ина нет — объём не меняем' };
+    }
+    if (score > 2.5) {
+      return { weeks: [], pct: 0, note: `Режим «по самочувствию»: чек-ин ${score}/5 — объём не снижаем` };
+    }
+    return {
+      weeks: Array.from({ length: total }, (_, i) => i + 1),
+      pct: pctSym,
+      note: `Самочувствие: чек-ин ${score}/5 ≤ 2.5 → −${pctSym}% объёма рабочих недель (авторегуляция по жалобам, не фазовая норма)`,
+    };
+  }
+
   const pct = Math.max(0, Math.min(20, Math.round(Number(input?.femaleLutealVolumePct) || 0)));
   if (mode !== 'calendar' || pct <= 0) return { weeks: [], pct: 0, note: '' };
   const list = femaleLutealWeeks({
     cycleStartDate: input?.femaleCycleStartDate,
     planStart,
     cycleLengthDays: input?.femaleCycleLengthDays,
-    weeks: Math.max(0, Math.round(Number(weeks) || 0)),
+    weeks: total,
   });
   return {
     weeks: list,

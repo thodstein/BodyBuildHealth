@@ -33,7 +33,7 @@ describe('strength-sport builder isolated', () => {
   it('finalize adds warnings for high outside + 5x', () => {
     const plan = buildStrengthSportPlan({ mode: 'weightlifting', goal: 'strength', level: 'intermediate', weeks: 4, daysPerWeek: 5, workMax: { snatch: 70 }, outsideLoad: { sessionsPerWeek: 5, avgDurationMin: 90, avgSRPE: 8, interference: 'high' } });
     const fin = finalizeStrengthSportPlan(plan, { outsideLoad: { sessionsPerWeek: 5, avgDurationMin: 90, avgSRPE: 8 } });
-    expect(fin.validation.warnings.length).toBeGreaterThan(0);
+    expect(fin.validation!.warnings.length).toBeGreaterThan(0);
   });
 
   it('isolated meta: no BB dependency', () => {

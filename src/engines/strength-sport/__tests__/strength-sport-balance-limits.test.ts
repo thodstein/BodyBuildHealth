@@ -15,7 +15,7 @@ describe('strength balance/limits', () => {
       wk.sessions[0].exercises.push({ ...pushEx, id: 'bench_bar3' } as any);
     }
     const fin = finalizeStrengthSportPlan(plan);
-    const hasBalance = fin.validation.warnings.some(w=> w.includes('дисбаланс'));
+    const hasBalance = fin.validation!.warnings.some(w=> w.includes('дисбаланс'));
     expect(typeof hasBalance).toBe('boolean');
   });
   it('sessionLimitsFor enhanced larger', () => {

@@ -124,6 +124,14 @@ export function wlAttemptClassFor(
   return src <= 67 ? 'LW' : src <= mwMax ? 'MW' : 'HW';
 }
 
+/** Юношеские категории IWF 13-17: групповая таблица статьи — взрослая. */
+export function isYouthAttemptAge(age?: number | null): boolean {
+  const a = Number(age);
+  return Number.isFinite(a) && a >= 13 && a <= 17;
+}
+
+const YOUTH_ATTEMPT_CAVEAT = 'юношеская категория: группы Table 6 — взрослые; ориентир, не норма';
+
 /**
  * Строки зачёта для пола/весовой группы; без данных — null (UI покажет
  * общий диапазон элиты, а не выдуманную персональную цифру).
@@ -134,15 +142,22 @@ export function wlAttemptBandsFor(p: {
   /** Заявленная IWF-категория (предел, кг): приоритетнее массы тела. */
   categoryKg?: number | null;
   weightClass?: WlAttemptClass | null;
-}): { klass: WlAttemptClass | null; rows: Array<{ attempt: 1 | 2 | 3; snatch: number; cleanJerk: number }> | null } {
+  /** Возраст: 13-17 → youth-оговорка, сами группы остаются взрослыми (Table 6). */
+  age?: number | null;
+}): {
+  klass: WlAttemptClass | null;
+  rows: Array<{ attempt: 1 | 2 | 3; snatch: number; cleanJerk: number }> | null;
+  youth: boolean;
+} {
+  const youth = isYouthAttemptAge(p.age);
   // Без пола таблицу не подставляем: «мужская» по умолчанию соврала бы
   // половине пользователей. Тогда UI покажет общий диапазон элиты.
   const sexKind = p.sex === 'female' ? 'female' : p.sex === 'male' ? 'male' : null;
-  if (!sexKind) return { klass: null, rows: null };
+  if (!sexKind) return { klass: null, rows: null, youth };
   const klass = p.weightClass || wlAttemptClassFor(p.bodyweight, sexKind, p.categoryKg);
-  if (!klass) return { klass: null, rows: null };
+  if (!klass) return { klass: null, rows: null, youth };
   const rows = WL_ATTEMPT_SUCCESS_BY_CLASS[sexKind][klass];
-  return { klass, rows };
+  return { klass, rows, youth };
 }
 
 /** Подпись-ориентир для карточки попыток: честно называет источник и «не прогноз». */
@@ -151,14 +166,17 @@ export function wlAttemptSuccessNote(args?: {
   bodyweight?: number | null;
   categoryKg?: number | null;
   weightClass?: WlAttemptClass | null;
+  age?: number | null;
 }): string {
-  const { klass, rows } = args ? wlAttemptBandsFor(args) : { klass: null, rows: null };
+  const bands = args ? wlAttemptBandsFor(args) : { klass: null, rows: null, youth: false };
+  const { klass, rows } = bands;
   const src = 'Erdağı 2024, PMID 39543189';
+  const youthNote = bands.youth ? ` ${YOUTH_ATTEMPT_CAVEAT}.` : '';
   if (klass && rows) {
     const f = (r: (typeof rows)[number]) => `${r.attempt}-я ${r.snatch}% / ${r.cleanJerk}%`;
-    return `Зачёт у медалистов ЧМ (группа ${klass}, ваш пол/вес): ${rows.map(f).join(', ')} (рывок / толчок). Ориентир элиты, не прогноз (${src}, Table 6).`;
+    return `Зачёт у медалистов ЧМ (группа ${klass}, ваш пол/вес): ${rows.map(f).join(', ')} (рывок / толчок). Ориентир элиты, не прогноз (${src}, Table 6).${youthNote}`;
   }
-  return 'Зачёт у медалистов IWF ЧМ 2011-2023: 1-я ~80-92% (рывок) / 81-92% (толчок), 2-я ~64-85% / 67-81%, 3-я ~48-70% / 44-60% — решают 2-я и 3-я попытки. Ориентир элиты, не прогноз (Erdağı 2024, PMID 39543189).';
+  return `Зачёт у медалистов IWF ЧМ 2011-2023: 1-я ~80-92% (рывок) / 81-92% (толчок), 2-я ~64-85% / 67-81%, 3-я ~48-70% / 44-60% — решают 2-я и 3-я попытки. Ориентир элиты, не прогноз (Erdağı 2024, PMID 39543189).${youthNote}`;
 }
 
 export interface WLAttemptSet {

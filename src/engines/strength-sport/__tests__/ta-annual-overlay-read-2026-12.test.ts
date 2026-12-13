@@ -35,23 +35,23 @@ describe('годовой overlay ТА читается планировщико�
     const withOverlay = buildAnnualFromSSCycles(['ss-ta-general-8'], INPUT, {
       annualOverlay: overlayFor(['snatch_pull_under'], [1, 2]) as any,
     });
-    const plan = withOverlay.blocks[0].plan;
+    const plan = withOverlay.blocks[0].plan!;
     expect(plan.rationale.join(' | ')).toMatch(/Годовой overlay ТА: фокус применён в нед 1, 2/);
     const week1 = plan.weeksData[0].sessions.flatMap((s) => s.exercises.map((e) => e.id));
     expect(week1).toContain('high_hang_snatch');
     // эффект: в покрытые недели добавлен объём коррекции
-    const baseSets = base.blocks[0].plan.weeksData[0].totalSets || 0;
+    const baseSets = base.blocks[0].plan!.weeksData[0].totalSets || 0;
     expect(plan.weeksData[0].totalSets || 0).toBeGreaterThan(baseSets);
   });
 
   it('без overlay (или вне блока) — план без изменений', () => {
     const base = buildAnnualFromSSCycles(['ss-ta-general-8'], INPUT, { annualOverlay: null });
-    expect(base.blocks[0].plan.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
+    expect(base.blocks[0].plan!.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
     const outside = buildAnnualFromSSCycles(['ss-ta-general-8'], INPUT, {
       annualOverlay: overlayFor(['snatch_pull_under'], [30, 31]) as any,
     });
-    expect(outside.blocks[0].plan.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
-    expect(outside.blocks[0].plan.weeksData[0].totalSets).toBe(base.blocks[0].plan.weeksData[0].totalSets);
+    expect(outside.blocks[0].plan!.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
+    expect(outside.blocks[0].plan!.weeksData[0].totalSets).toBe(base.blocks[0].plan!.weeksData[0].totalSets);
   });
 });
 
@@ -80,13 +80,13 @@ describe('годовой overlay стронга читается планиро�
     const withOverlay = buildAnnualFromSSCycles(['ss-sm-moving-8'], SM_INPUT, {
       annualOverlaySM: overlayFor(['log_dip'], [1, 2]) as any,
     });
-    const plan = withOverlay.blocks[0].plan;
+    const plan = withOverlay.blocks[0].plan!;
     expect(plan.rationale.join(' | ')).toMatch(/Годовой overlay стронга: фокус применён в нед 1, 2/);
   });
 
   it('без SM-overlay — без изменений', () => {
     const base = buildAnnualFromSSCycles(['ss-sm-moving-8'], SM_INPUT, { annualOverlaySM: null });
-    expect(base.blocks[0].plan.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
+    expect(base.blocks[0].plan!.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
   });
 });
 
@@ -110,7 +110,7 @@ describe('гибридный год читает оба overlay', () => {
       annualOverlay: overlayFor(['snatch_pull_under'], [1]) as any,
       annualOverlaySM: overlayFor(['log_dip'], [1]) as any,
     });
-    const plan = annual.blocks[0].plan;
+    const plan = annual.blocks[0].plan!;
     const rationale = plan.rationale.join(' | ');
     expect(rationale).toMatch(/Годовой overlay ТА: фокус применён в нед 1/);
     expect(rationale).toMatch(/Годовой overlay стронга: фокус применён в нед 1/);
@@ -126,7 +126,7 @@ describe('гибридный год читает оба overlay', () => {
       mode: 'hybrid',
       annualOverlaySM: overlayFor(['yoke_walk'], [1]) as any,
     });
-    const rationale = annual.blocks[0].plan.rationale.join(' | ');
+    const rationale = annual.blocks[0].plan!.rationale.join(' | ');
     expect(rationale).toMatch(/Годовой overlay стронга: не применён в нед 1 \(дубли\/бюджет\/делод\)/);
   });
 });

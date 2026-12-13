@@ -34,9 +34,11 @@ import { warmupRampFor } from './strength-sport-warmup';
 import { applyDUP } from './strength-sport-dup';
 import { applyIntensity } from './strength-sport-intensity';
 import {
-  applyVolumeWave,
+  applyVolumePipeline,
   clampVolumeWaveAmp,
   volumeWaveFactor,
+  type VolumePipelineResult,
+  type VolumeScope,
   type VolumeWaveLimits,
 } from './strength-sport-volume-wave.engine';
 import { sessionLimitsFor } from './strength-sport-limits';
@@ -627,6 +629,12 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   const frequencyPenaltyTriggered =
     outsideFrequencyPenalty(input.outsideLoad as OutsideLoad) === 1 && actualWeeklySessions >= 4;
   let effectiveDaysPerWeek = daysPerWeek;
+  // Masters: часы/нед (6-10 для 35-59, 4-7 для 60+) ограничивают число сессий
+  // при средней длительности ~2 ч. Частотный кап ниже всё равно приоритетнее.
+  if (masters?.weeklyHoursRange) {
+    const byHours = Math.max(2, Math.floor(masters.weeklyHoursRange[1] / 2));
+    if (effectiveDaysPerWeek > byHours) effectiveDaysPerWeek = byHours;
+  }
   if (frequencyPenaltyTriggered) {
     effectiveDaysPerWeek = 3;
   }
@@ -755,14 +763,16 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       .maxSets,
     maxWeekSets: weeklyBudget,
   };
+  // Область волны: вся неделя / только классика / только аксессуары.
+  const waveScope: VolumeScope =
+    (input as any).volumeWaveScope === 'classics'
+      ? 'classics'
+      : (input as any).volumeWaveScope === 'accessories'
+        ? 'accessories'
+        : 'all';
   let waveWeekIdx = 0;
-  const waveReport: Array<{
-    week: number;
-    before: number;
-    after: number;
-    requested: number;
-    target: number;
-  }> = [];
+  const volumeReport: Array<VolumePipelineResult & { week: number }> = [];
+  const deepWeeks: number[] = [];
   for (let w = 1; w <= weeks; w++) {
     const rawPhase = phaseAt(w);
     const nextPhase = w < weeks ? phaseAt(w + 1) : rawPhase;
@@ -1493,23 +1503,24 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     // Высокая неделя добавляет сеты в пределах cap/бюджета, низкая — снимает;
     // соревновательные попытки и opener не трогаются. Индекс шага двигаем
     // здесь же — неделя, ставшая тейпером, шаг не съедает.
-    if (waveAmp > 0 && waveWorking && !weekHadTaper) {
-      const factor = volumeWaveFactor(waveWeekIdx, waveAmp);
-      // Базовая неделя паттерна (factor = 1) — не «волна не применилась».
-      if (Math.abs(factor - 1) > 0.001) {
-        waveReport.push({ week: w, ...applyVolumeWave(sessions, factor, waveLimits) });
+    // Единый проход объёма: волна × фаза × masters за ОДИН расчёт (без
+    // перемножения округлений), с логом вклада и порогом суммарного снижения.
+    if (waveWorking && !weekHadTaper) {
+      const waveFactor = waveAmp > 0 ? volumeWaveFactor(waveWeekIdx, waveAmp) : 1;
+      if (waveAmp > 0) waveWeekIdx++;
+      const phasePct = phasePlan.pct > 0 && phaseWeeks.has(w) ? phasePlan.pct : 0;
+      const mastersPct = masters && mastersVolPct > 0 ? mastersVolPct : 0;
+      const pipeline = applyVolumePipeline(sessions, {
+        waveFactor,
+        phasePct,
+        mastersPct,
+        scope: waveScope,
+        limits: waveLimits,
+      });
+      if (pipeline.sources.length) {
+        volumeReport.push({ week: w, ...pipeline });
+        if (pipeline.tooDeep) deepWeeks.push(w);
       }
-      waveWeekIdx++;
-    }
-    // Фазовая коррекция (если пользователь включил календарь): тот же механизм,
-    // что у волны, поверх неё; делод/тейпер не трогаем.
-    if (phasePlan.pct > 0 && phaseWeeks.has(w) && !deload && !weekHadTaper && waveWorking) {
-      applyVolumeWave(sessions, 1 - phasePlan.pct / 100, waveLimits);
-    }
-    // Masters-объём — параметр пользователя (норм «% от молодых» в источниках нет):
-    // тот же недельный механизм, чтобы он реально влиял на план, а не только на cap.
-    if (masters && mastersVolPct > 0 && !deload && !weekHadTaper && waveWorking) {
-      applyVolumeWave(sessions, 1 - mastersVolPct / 100, waveLimits);
     }
     const totalSets = sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + e.sets, 0), 0);
     const totalTonnage = sessions.reduce(
@@ -1518,28 +1529,46 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     );
     // Дата-/Winwood-тейпер не выставлял week.taper, и такие недели попадали в
     // базу среднего объёма финализатора → ложное «делод > 60%». Помечаем неделю.
-    weeksData.push({ week: w, phase, deload, taper: isTaperWeek || weekHadTaper, sessions, totalSets, totalTonnage });
+    // Метка волны для UI (только если волна включена и неделя рабочая).
+    const volumeTag: 'high' | 'base' | 'low' | undefined =
+      waveAmp > 0 && waveWorking && !weekHadTaper
+        ? volumeWaveFactor(waveWeekIdx - 1, waveAmp) > 1.001
+          ? 'high'
+          : volumeWaveFactor(waveWeekIdx - 1, waveAmp) < 0.999
+            ? 'low'
+            : 'base'
+        : undefined;
+    weeksData.push({
+      week: w,
+      phase,
+      volumeTag,
+      deload,
+      taper: isTaperWeek || weekHadTaper,
+      sessions,
+      totalSets,
+      totalTonnage,
+    });
   }
   // Волна объёма — отчёт по факту: параметр может примениться частично
   // (минимум сетов), и об этом надо сказать, а не обещать амплитуду.
   const waveFlatWeeks: number[] = [];
-  if (waveReport.length) {
-    const pct = (r: { before: number; after: number }) =>
+  const waveWeeks = volumeReport.filter((r) => r.sources.some((x) => x.id === 'wave'));
+  if (waveAmp > 0 && waveWeeks.length) {
+    const pctOf = (r: { before: number; after: number }) =>
       r.before > 0 ? Math.round(((r.after - r.before) / r.before) * 100) : 0;
     // Классифицируем по ЗАПРОШЕННОЙ амплитуде, а не по цели после бюджета:
     // иначе «высокая» неделя, упёршаяся в бюджет, попадала бы в «низкие».
-    const drops = waveReport.filter((r) => r.requested < r.before);
-    const rises = waveReport.filter((r) => r.requested > r.before && r.after > r.before);
-    const maxDrop = drops.length ? Math.min(...drops.map(pct)) : 0;
-    const maxRise = rises.length ? Math.max(...rises.map(pct)) : 0;
+    const drops = waveWeeks.filter((r) => r.requested < r.before);
+    const rises = waveWeeks.filter((r) => r.requested > r.before && r.after > r.before);
+    const maxDrop = drops.length ? Math.min(...drops.map(pctOf)) : 0;
+    const maxRise = rises.length ? Math.max(...rises.map(pctOf)) : 0;
     const parts: string[] = [];
     if (maxDrop < 0) parts.push(`низкие недели до ${maxDrop}%`);
     if (maxRise > 0) parts.push(`высокие недели до +${maxRise}%`);
     rationale.push(
-      `Волна объёма: параметр ${Math.round(waveAmp * 100)}% → недели высок/база/низк (+${Math.round(waveAmp * 100)}/0/−${Math.round(waveAmp * 100)}%), факт ${parts.join(', ') || 'без изменений'} (целые сеты, бюджет недели — предел; до финальных ограничителей)`,
+      `Волна объёма: параметр ${Math.round(waveAmp * 100)}% → недели высок/база/низк, факт ${parts.join(', ') || 'без изменений'} (целые сеты, бюджет недели — предел; до финальных ограничителей)`,
     );
-    // Неделя «не снижена» — честное предупреждение только для низкой недели.
-    waveFlatWeeks.push(...waveReport.filter((r) => r.requested < r.before && r.after >= r.before).map((r) => r.week));
+    waveFlatWeeks.push(...waveWeeks.filter((r) => r.requested < r.before && r.after >= r.before).map((r) => r.week));
   }
   // Masters/female: проверяемые ориентиры в rationale (не «на глаз» скорректированный объём).
   if (phasePlan.note) rationale.push(phasePlan.note);
@@ -1629,6 +1658,11 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   // Волна объёма: недели, где снизить не удалось (все упражнения на минимуме).
   if (waveFlatWeeks.length) {
     warnings.push(`Волна объёма: нед ${waveFlatWeeks.join(', ')} не снижены — все упражнения уже на минимуме сетов`);
+  }
+  if (deepWeeks.length) {
+    warnings.push(
+      `Суммарное снижение объёма > 30% в неделях ${deepWeeks.join(', ')} (волна + фаза + masters) — проверьте, не слишком ли глубоко`,
+    );
   }
   // P0-5 честность: пустой/невалидный workMax не должен молча давать «веса из воздуха».
   const wmRaw = (input.workMax || {}) as Record<string, unknown>;

@@ -1373,6 +1373,13 @@ export function buildStrengthSportReport(plan: StrengthSportPlan): string {
       }
     }
   }
+  // Masters: Q-Masters считается IMWA, а не Sinclair; тейпер/частота — ориентиры
+  // практики (Huebner 2022, Winwood 2026), а не медицинское предписание.
+  if (plan.masters) {
+    lines.push(
+      `Masters ${plan.masters.ageGroup}: Q-Masters — IMWA (не Sinclair); практика 3-4 сессии/нед; тейпер 5-9 дней, объём −40-45% (Winwood 2026)`,
+    );
+  }
   if (plan.mockMeet)
     lines.push(
       `Mock-старт: рывок ${plan.mockMeet.snatch.join('/')} · толчок ${plan.mockMeet.cleanJerk.join('/')} · тотал ${plan.mockMeet.total}кг (симуляция 3+3, 1 кг, 20-кг правило)`,

@@ -98,7 +98,7 @@ describe('SM movement P4: log window', () => {
   it('дип в окне — ok, вне — warn', () => {
     expect(diagnoseLogWindow(33, 8)?.verdict).toBe('ok');
     expect(diagnoseLogWindow(33, 12)?.verdict).toBe('warn');
-    expect(diagnoseLogWindow(null)?.__proto__).toBe(undefined);
+    expect((diagnoseLogWindow(null) as any)?.__proto__).toBe(undefined);
   });
 });
 

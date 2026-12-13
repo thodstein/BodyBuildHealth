@@ -574,11 +574,13 @@ export const StrengthSportConstructor: React.FC = () => {
   // «расширить горизонт» не должна писать 26 в поле, которое обрежет builder.
   const [seasonHorizon, setSeasonHorizon] = React.useState<number | null>(initialSeason?.requestedWeeks ?? null);
   // Фазовый режим и masters-объём — параметры пользователя (выкл/0 по умолчанию).
-  const [femalePhaseMode, setFemalePhaseMode] = React.useState<'off' | 'calendar'>('off');
+  const [femalePhaseMode, setFemalePhaseMode] = React.useState<'off' | 'calendar' | 'symptoms'>('off');
   const [femaleCycleStart, setFemaleCycleStart] = React.useState('');
   const [femaleCycleLen, setFemaleCycleLen] = React.useState(28);
   const [femaleLutealPct, setFemaleLutealPct] = React.useState(0);
   const [mastersVolPct, setMastersVolPct] = React.useState(0);
+  const [volumeWaveScope, setVolumeWaveScope] = React.useState<'all' | 'classics' | 'accessories'>('all');
+  const [femaleSymptomPct, setFemaleSymptomPct] = React.useState(0);
   // Заявленная категория IWF (предел в кг; 999 = «+»): приоритетнее массы тела
   // для групповой таблицы попыток (атлет 97 кг в категории 95 — это MW).
   const [wlCategoryKg, setWlCategoryKg] = React.useState(0);
@@ -761,6 +763,9 @@ export const StrengthSportConstructor: React.FC = () => {
         femaleCycleLengthDays: femaleCycleLen,
         femaleLutealVolumePct: femaleLutealPct,
         mastersVolumePct: mastersVolPct || undefined,
+        volumeWaveScope,
+        femaleSymptomVolumePct: femaleSymptomPct || undefined,
+        checkinScore: checkinScore ?? undefined,
         wlCategoryKg: wlCategoryKg || undefined,
         entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
         attemptsFromForecast: attemptsFromForecast || undefined,
@@ -2396,18 +2401,33 @@ export const StrengthSportConstructor: React.FC = () => {
                 ]}
               />
               {(!cycleId || cycleMode === 'adapt') && (
-                <StrengthPopupSelect
-                  label="Волна объёма"
-                  value={String(volumeWavePct)}
-                  onChange={(v) => setVolumeWavePct(Number(v) || 0)}
-                  options={[
-                    { id: '0', label: 'Выкл', desc: 'объём ровный' },
-                    { id: '5', label: '5%', desc: 'недели: +5 / 0 / −5%' },
-                    { id: '10', label: '10%', desc: 'недели: +10 / 0 / −10%' },
-                    { id: '15', label: '15%', desc: 'недели: +15 / 0 / −15%' },
-                    { id: '20', label: '20%', desc: 'недели: +20 / 0 / −20%' },
-                  ]}
-                />
+                <>
+                  <Field label="Волна объёма, %">
+                    <input
+                      type="number"
+                      min={0}
+                      max={20}
+                      step={1}
+                      aria-label="Волна объёма, %"
+                      value={volumeWavePct}
+                      onChange={(e) => {
+                        const v = Number(e.target.value);
+                        setVolumeWavePct(Number.isFinite(v) ? Math.max(0, Math.min(20, Math.round(v))) : 0);
+                      }}
+                      style={INPUT}
+                    />
+                  </Field>
+                  <StrengthPopupSelect
+                    label="Область волны"
+                    value={volumeWaveScope}
+                    onChange={(v) => setVolumeWaveScope(v as any)}
+                    options={[
+                      { id: 'all', label: 'Вся неделя', desc: 'классика + аксессуары' },
+                      { id: 'classics', label: 'Только классика', desc: 'рывок/толчок и варианты' },
+                      { id: 'accessories', label: 'Только аксессуары', desc: 'не трогая классику' },
+                    ]}
+                  />
+                </>
               )}
             </div>
             {!(cycleId && cycleMode !== 'adapt') ? (
@@ -2635,8 +2655,21 @@ export const StrengthSportConstructor: React.FC = () => {
                   options={[
                     { id: 'off', label: 'Не учитывать', desc: 'доказательств обязательных коррекций нет' },
                     { id: 'calendar', label: 'Календарь', desc: 'ваш старт цикла и ваш % снижения' },
+                    { id: 'symptoms', label: 'По самочувствию', desc: 'чек-ин ≤2.5/5 → ваш %' },
                   ]}
                 />
+                {femalePhaseMode === 'symptoms' && (
+                  <StrengthPopupSelect
+                    label="Снижение по самочувствию"
+                    value={String(femaleSymptomPct)}
+                    onChange={(v) => setFemaleSymptomPct(Number(v) || 0)}
+                    options={[0, 5, 10, 15, 20].map((n) => ({
+                      id: String(n),
+                      label: n ? `−${n}%` : 'Выкл',
+                      desc: 'при чек-ине ≤2.5',
+                    }))}
+                  />
+                )}
                 {femalePhaseMode === 'calendar' && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
                     <Field label="Первый день цикла">
@@ -4353,13 +4386,26 @@ export const StrengthSportConstructor: React.FC = () => {
                         ...seasonPresetsFor(mode).map((p) => ({ id: p.id, label: p.label, desc: p.desc })),
                       ]}
                     />
-                    <StrengthPopupSelect
-                      label="Горизонт сезона"
-                      value={seasonHorizon == null ? 'auto' : String(seasonHorizon)}
-                      onChange={(v) => setSeasonHorizon(v === 'auto' ? null : Number(v))}
-                      strong={mode === 'strongman'}
-                      options={seasonHorizonOptions}
-                    />
+                    <Field label="Горизонт сезона, нед">
+                      <input
+                        type="number"
+                        min={4}
+                        max={52}
+                        step={1}
+                        aria-label="Горизонт сезона, недель"
+                        value={seasonHorizon ?? weeks}
+                        onChange={(e) => {
+                          const v = Number(e.target.value);
+                          setSeasonHorizon(
+                            Number.isFinite(v) && v > 0 ? Math.max(4, Math.min(52, Math.round(v))) : null,
+                          );
+                        }}
+                        style={INPUT}
+                      />
+                      <div style={{ fontSize: 10, color: '#fff', opacity: 0.6, marginTop: 4 }}>
+                        Авто = слайдер мезоцикла ({weeks} нед); 4-52 - вручную
+                      </div>
+                    </Field>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                       <button
                         data-ss="season-recommend"

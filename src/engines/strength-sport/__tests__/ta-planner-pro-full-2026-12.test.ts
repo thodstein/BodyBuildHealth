@@ -259,6 +259,83 @@ describe('женский фазовый режим и masters-объём (пар
   });
 });
 
+describe('единый конвейер объёма: область, метки, симптомы, порог', () => {
+  it('область волны: classics не трогает аксессуары, accessories — классику', () => {
+    const byScope = (scope: 'classics' | 'accessories') => build({ volumeWavePct: 15, volumeWaveScope: scope } as any);
+    const base = build();
+    const setsOf = (p: StrengthSportPlan, id: string) => {
+      const ex = p.weeksData
+        .flatMap((w) => w.sessions)
+        .flatMap((x) => x.exercises)
+        .find((e) => e.id === id);
+      return ex ? ex.sets : null;
+    };
+    // Классика: snatch теряет сеты в низкую неделю; аксессуары (rdl) — нет.
+    const classics = byScope('classics');
+    const acc = byScope('accessories');
+    const w3 = (p: StrengthSportPlan) => p.weeksData.find((w) => w.week === 3)!;
+    const snatch3 = (p: StrengthSportPlan) =>
+      w3(p)
+        .sessions.flatMap((x) => x.exercises)
+        .find((e) => e.id === 'snatch')?.sets;
+    const acc3 = (p: StrengthSportPlan) =>
+      w3(p)
+        .sessions.flatMap((x) => x.exercises)
+        .find((e) => e.id === 'bench_bar')?.sets;
+    expect(snatch3(classics)).toBeLessThan(snatch3(base)!);
+    expect(acc3(classics)).toBe(acc3(base));
+    expect(acc3(acc)).toBeLessThan(acc3(base)!);
+    // volumeTag: низкая неделя помечена.
+    expect(w3(classics).volumeTag).toBe('low');
+  });
+
+  it('volumeTag: высокая/базовая/низкая по неделям, делод без метки', () => {
+    const p = build({ volumeWavePct: 10 } as any);
+    const tags = p.weeksData.map((w) => w.volumeTag);
+    expect(tags[0]).toBe('high');
+    expect(tags[1]).toBe('base');
+    expect(tags[2]).toBe('low');
+    const deload = p.weeksData.find((w) => w.deload);
+    if (deload) expect(deload.volumeTag).toBeUndefined();
+  });
+
+  it('женский режим «по самочувствию»: чек-ин ≤2.5 снижает объём, >2.5 — нет', () => {
+    const common = {
+      sex: 'female',
+      weeks: 8,
+      startDate: '2027-01-04',
+      femalePhaseMode: 'symptoms',
+      femaleSymptomVolumePct: 10,
+    } as any;
+    const base = build({ sex: 'female', weeks: 8, startDate: '2027-01-04' } as any);
+    const low = build({ ...common, checkinScore: 2 } as any);
+    const ok = build({ ...common, checkinScore: 4 } as any);
+    const none = build(common);
+    const sum = (p: StrengthSportPlan) => p.weeksData.reduce((a, w) => a + Number(w.totalSets), 0);
+    expect(sum(low)).toBeLessThan(sum(base));
+    expect(sum(ok)).toBe(sum(base));
+    expect(sum(none)).toBe(sum(base));
+    expect(low.rationale.join(' ')).toMatch(/Самочувствие: чек-ин 2/);
+    expect(ok.rationale.join(' ')).toMatch(/объём не снижаем/);
+  });
+
+  it('порог суммарного снижения: волна 20 + фаза 20 + masters 20 → предупреждение', () => {
+    const p = build({
+      sex: 'female',
+      age: 50,
+      weeks: 8,
+      startDate: '2027-01-04',
+      femaleCycleStartDate: '2027-01-01',
+      femaleCycleLengthDays: 28,
+      femalePhaseMode: 'calendar',
+      femaleLutealVolumePct: 20,
+      mastersVolumePct: 20,
+      volumeWavePct: 20,
+    } as any);
+    expect((p.validation?.warnings || []).join(' ')).toMatch(/Суммарное снижение объёма > 30%/);
+  });
+});
+
 describe('персональная вероятность попытки: дневник + групповая априорка', () => {
   it('статистика по лифтам: 2 старта → 6 попыток на лифт', () => {
     const st = attemptLogStats([

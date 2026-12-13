@@ -14,9 +14,13 @@ import {
 import {
   attemptLiftProbability,
   attemptLogStats,
+  exportAttemptLog,
+  importAttemptLog,
   loadAttemptLog,
   pushAttemptEntry,
+  removeAttemptEntry,
   saveAttemptLog,
+  updateAttemptEntry,
   type AttemptLogEntry,
 } from '../../../engines/strength-sport/strength-sport-attempt-log.engine';
 import { localIsoDate } from '../../../core/local-date';
@@ -26,6 +30,30 @@ import { TaStrongmanMockCard } from './TaStrongmanMockCard';
 type Props = { plan: StrengthSportPlan | null };
 
 const fmt = (v: number | undefined): string => (typeof v === 'number' && Number.isFinite(v) ? `${v}` : '—');
+
+const pct = (v: number): string => `${Math.round(v * 100)}%`;
+const ci80Text = (ci: [number, number]): string => `80% ДИ ${pct(ci[0])}–${pct(ci[1])}`;
+
+const entryBtnStyle: React.CSSProperties = {
+  padding: '2px 7px',
+  borderRadius: 7,
+  border: '0.5px solid rgba(255,255,255,0.18)',
+  background: 'rgba(255,255,255,0.06)',
+  color: '#fff',
+  fontSize: 11,
+  fontVariantNumeric: 'tabular-nums',
+  cursor: 'pointer',
+};
+
+const actionBtnStyle: React.CSSProperties = {
+  padding: '6px 10px',
+  borderRadius: 9,
+  border: '0.5px solid rgba(255,255,255,0.18)',
+  background: 'rgba(255,255,255,0.06)',
+  color: '#fff',
+  fontSize: 12,
+  fontWeight: 600,
+};
 
 export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   if (!plan) return null;
@@ -46,12 +74,19 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
   const [attemptLog, setAttemptLog] = React.useState<AttemptLogEntry[]>(() => loadAttemptLog());
   const [snMade, setSnMade] = React.useState(3);
   const [cjMade, setCjMade] = React.useState(3);
+  const [exportFallback, setExportFallback] = React.useState<string | null>(null);
+  const [importError, setImportError] = React.useState<string | null>(null);
+  const [mockHint, setMockHint] = React.useState(false);
+  // Симулированные (mock) записи по умолчанию не входят в статистику.
   const attemptStats = attemptLogStats(attemptLog);
-  const groupRows = wlAttemptBandsFor({
+  const age = (plan.inputSnapshot as any)?.age as number | undefined;
+  const groupBands = wlAttemptBandsFor({
     sex: (plan.inputSnapshot as any)?.sex,
     bodyweight: (plan.inputSnapshot as any)?.bodyweight,
     categoryKg: (plan.inputSnapshot as any)?.wlCategoryKg,
-  }).rows;
+    age,
+  });
+  const groupRows = groupBands.rows;
   const snProb = attemptLiftProbability(
     groupRows?.map((r) => r.snatch),
     attemptStats.snatchMade,
@@ -62,6 +97,8 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     attemptStats.cleanJerkMade,
     attemptStats.cleanJerkAttempts,
   );
+  const snHasData = !!groupRows || attemptStats.snatchAttempts > 0;
+  const cjHasData = !!groupRows || attemptStats.cleanJerkAttempts > 0;
   const addAttemptMeet = () => {
     const next = pushAttemptEntry(attemptLog, {
       date: localIsoDate(new Date()),
@@ -69,11 +106,69 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       cleanJerkMade: cjMade,
     });
     setAttemptLog(next);
+    setMockHint(false);
   };
   const clearAttemptLog = () => {
     saveAttemptLog([]);
     setAttemptLog([]);
   };
+  const cycleEntry = (index: number, field: 'snatchMade' | 'cleanJerkMade') => {
+    const cur = attemptLog[index]?.[field] ?? 0;
+    const patch = field === 'snatchMade' ? { snatchMade: (cur + 1) % 4 } : { cleanJerkMade: (cur + 1) % 4 };
+    setAttemptLog(updateAttemptEntry(attemptLog, index, patch));
+  };
+  const deleteEntry = (index: number) => {
+    setAttemptLog(removeAttemptEntry(attemptLog, index));
+  };
+  const copyExportLog = () => {
+    const raw = exportAttemptLog(attemptLog);
+    setImportError(null);
+    try {
+      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+      if (clipboard?.writeText) {
+        clipboard.writeText(raw).then(
+          () => setExportFallback(null),
+          () => setExportFallback(raw),
+        );
+        return;
+      }
+    } catch {
+      // ниже фолбэк — текст в readOnly-textarea
+    }
+    setExportFallback(raw);
+  };
+  const readImportLog = () => {
+    setImportError(null);
+    setExportFallback(null);
+    const apply = (raw: string) => {
+      const parsed = importAttemptLog(raw);
+      if (!parsed) {
+        setImportError('не удалось импортировать: нужен JSON дневника (version 1)');
+        return;
+      }
+      setAttemptLog(parsed);
+      setMockHint(false);
+    };
+    try {
+      const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+      if (clipboard?.readText) {
+        clipboard
+          .readText()
+          .then(apply, () => setImportError('нет доступа к буферу обмена — импорт из JSON не выполнен'));
+        return;
+      }
+    } catch {
+      // ниже строка ошибки
+    }
+    setImportError('нет доступа к буферу обмена — импорт из JSON не выполнен');
+  };
+  const takeMockAttempts = () => {
+    setSnMade(3);
+    setCjMade(3);
+    setMockHint(true);
+  };
+  // В карточке — последние 5 стартов с реальными индексами дневника.
+  const shownEntries = attemptLog.map((entry, index) => ({ entry, index })).slice(-5);
 
   return (
     <div data-ss="ta-audit" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -292,7 +387,9 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
         summary={
           attemptStats.meets
             ? `${attemptStats.meets} старт(ов) · рывок ${snProb.label}`
-            : 'нет записей — только групповая оценка'
+            : attemptLog.length
+              ? `${attemptLog.length} симуляц. (не в статистике)`
+              : 'нет записей — только групповая оценка'
         }
       >
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
@@ -301,11 +398,27 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
             не прогноз.
           </div>
           <div>
-            <b>Рывок:</b> {snProb.label}
+            <b>Рывок:</b>{' '}
+            {snHasData ? (
+              <>
+                {pct(snProb.p)} <span style={{ color: TEXT_3 }}>({ci80Text(snProb.ci80)})</span>
+              </>
+            ) : (
+              snProb.label
+            )}
           </div>
+          {snHasData && <div style={{ fontSize: 10, color: TEXT_3 }}>{snProb.label}</div>}
           <div>
-            <b>Толчок:</b> {cjProb.label}
+            <b>Толчок:</b>{' '}
+            {cjHasData ? (
+              <>
+                {pct(cjProb.p)} <span style={{ color: TEXT_3 }}>({ci80Text(cjProb.ci80)})</span>
+              </>
+            ) : (
+              cjProb.label
+            )}
           </div>
+          {cjHasData && <div style={{ fontSize: 10, color: TEXT_3 }}>{cjProb.label}</div>}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <label style={{ color: TEXT_3 }}>
               Рывок зачёт{' '}
@@ -337,40 +450,87 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 ))}
               </select>
             </label>
-            <button
-              onClick={addAttemptMeet}
-              style={{
-                padding: '6px 10px',
-                borderRadius: 9,
-                border: '0.5px solid rgba(255,255,255,0.18)',
-                background: 'rgba(255,255,255,0.06)',
-                color: '#fff',
-                fontSize: 12,
-                fontWeight: 600,
-              }}
-            >
+            <button onClick={addAttemptMeet} style={actionBtnStyle}>
               + старт
             </button>
-            {attemptStats.meets > 0 && (
-              <button
-                onClick={clearAttemptLog}
-                style={{
-                  ...{
-                    padding: '6px 10px',
-                    borderRadius: 9,
-                    border: '0.5px solid rgba(255,255,255,0.18)',
-                    background: 'rgba(255,255,255,0.06)',
-                    color: '#fff',
-                    fontSize: 12,
-                    fontWeight: 600,
-                  },
-                  opacity: 0.7,
-                }}
-              >
+            {mock && (
+              <button onClick={takeMockAttempts} style={actionBtnStyle}>
+                взять из mock
+              </button>
+            )}
+            <button onClick={copyExportLog} style={actionBtnStyle}>
+              экспорт
+            </button>
+            <button onClick={readImportLog} style={actionBtnStyle}>
+              импорт
+            </button>
+            {attemptLog.length > 0 && (
+              <button onClick={clearAttemptLog} style={{ ...actionBtnStyle, opacity: 0.7 }}>
                 очистить
               </button>
             )}
           </div>
+          {mockHint && (
+            <div style={{ fontSize: 10, color: '#ff9f0a' }}>
+              mock — план, а не результат; поправьте перед добавлением
+            </div>
+          )}
+          {exportFallback && (
+            <textarea
+              readOnly
+              aria-label="Экспорт дневника"
+              value={exportFallback}
+              rows={3}
+              style={{
+                width: '100%',
+                fontSize: 10,
+                borderRadius: 8,
+                padding: 6,
+                background: 'rgba(58,58,60,0.72)',
+                color: '#fff',
+                border: '0.5px solid rgba(255,255,255,0.18)',
+              }}
+            />
+          )}
+          {importError && <div style={{ fontSize: 10, color: '#ff9f0a' }}>{importError}</div>}
+          {shownEntries.length > 0 && (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+              <div style={{ fontSize: 10, color: TEXT_3 }}>Последние старты (нажмите счёт, чтобы поправить):</div>
+              {shownEntries.map(({ entry, index }) => (
+                <div
+                  key={`${entry.date}-${index}`}
+                  style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap', fontSize: 11 }}
+                >
+                  <span style={{ fontVariantNumeric: 'tabular-nums' }}>{entry.date}</span>
+                  <button
+                    type="button"
+                    aria-label={`Рывок ${entry.date}`}
+                    onClick={() => cycleEntry(index, 'snatchMade')}
+                    style={entryBtnStyle}
+                  >
+                    рывок {entry.snatchMade}/3
+                  </button>
+                  <button
+                    type="button"
+                    aria-label={`Толчок ${entry.date}`}
+                    onClick={() => cycleEntry(index, 'cleanJerkMade')}
+                    style={entryBtnStyle}
+                  >
+                    толчок {entry.cleanJerkMade}/3
+                  </button>
+                  {entry.simulated && <span style={{ color: '#ff9f0a' }}>симуляция</span>}
+                  <button
+                    type="button"
+                    aria-label={`Удалить старт ${entry.date}`}
+                    onClick={() => deleteEntry(index)}
+                    style={entryBtnStyle}
+                  >
+                    ×
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
           <div style={{ fontSize: 10, color: TEXT_3 }}>
             Модель приложения: априорка Beta(группа, 12 «виртуальных» попыток) + ваши попытки; при 0 записей
             показывается только групповая доля. Дневник хранится на устройстве.
@@ -455,6 +615,7 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
                 sex: (plan.inputSnapshot as any)?.sex,
                 bodyweight: (plan.inputSnapshot as any)?.bodyweight,
                 categoryKg: (plan.inputSnapshot as any)?.wlCategoryKg,
+                age,
               })}
             </div>
             <div style={{ fontSize: 10, color: TEXT_3 }}>{meetDay.notes.join(' ')}</div>

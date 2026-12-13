@@ -887,6 +887,27 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ fontSize: 15, fontWeight: 800, color: '#fff', lineHeight: 1.2 }}>
                     Неделя {wk.week} · {ruLabel(PHASE_RU, wk.phase)}
+                    {wk.volumeTag && (
+                      <span
+                        style={{
+                          marginLeft: 6,
+                          fontSize: 10,
+                          fontWeight: 800,
+                          padding: '2px 6px',
+                          borderRadius: 6,
+                          background:
+                            wk.volumeTag === 'high'
+                              ? 'rgba(48,209,88,0.15)'
+                              : wk.volumeTag === 'low'
+                                ? 'rgba(255,159,10,0.15)'
+                                : 'rgba(255,255,255,0.08)',
+                          color: '#fff',
+                          verticalAlign: 'middle',
+                        }}
+                      >
+                        {wk.volumeTag === 'high' ? '▲ высокая' : wk.volumeTag === 'low' ? '▼ низкая' : '● база'}
+                      </span>
+                    )}
                   </div>
                   <div
                     style={{

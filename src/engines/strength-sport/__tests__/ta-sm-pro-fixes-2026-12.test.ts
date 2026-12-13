@@ -595,7 +595,7 @@ describe('ТА/стронг PRO — декабрь 2026', () => {
       const log = buildSMEventPlan('log_press', 120, 'balanced');
       expect(log!.format).toBe('max');
       expect(log!.attemptsApplicable).toBe(true);
-      expect(log!.second).toBeUndefined();
+      expect((log as any).second).toBeUndefined();
       // повторы: рабочий вес 85% и никаких «попыток»
       const viking = buildSMEventPlan('viking_press', 160, 'balanced');
       expect(viking!.format).toBe('reps');

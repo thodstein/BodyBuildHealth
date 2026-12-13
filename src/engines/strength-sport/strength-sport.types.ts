@@ -162,13 +162,19 @@ export interface StrengthSportInput {
    */
   /** Заявленная IWF-категория (предел, кг): для групповой таблицы попыток. */
   wlCategoryKg?: number;
-  femalePhaseMode?: 'off' | 'calendar';
+  femalePhaseMode?: 'off' | 'calendar' | 'symptoms';
   /** Первый день последней менструации (ISO) — якорь календаря. */
   femaleCycleStartDate?: string;
   /** Длина цикла, дней (21-35, дефолт 28). */
   femaleCycleLengthDays?: number;
   /** Снижение объёма в лютеиновой фазе, % (0-20, дефолт 0). */
   femaleLutealVolumePct?: number;
+  /** Снижение объёма по самочувствию (режим symptoms), % (0-20, дефолт 0). */
+  femaleSymptomVolumePct?: number;
+  /** Балл последнего недельного чек-ина (1-5): триггер режима «по самочувствию». */
+  checkinScore?: number;
+  /** Область волны: вся неделя / только классика / только аксессуары. */
+  volumeWaveScope?: 'all' | 'classics' | 'accessories';
   /** Пользовательское снижение объёма для masters, % (0-20; норм в литературе нет). */
   mastersVolumePct?: number;
   // Заявленный entry total для 20-кг правила IWF (пусто = сумма ПМ).
@@ -303,6 +309,8 @@ export interface StrengthSportSession {
 export interface StrengthSportWeek {
   week: number;
   phase: StrengthSportPhase;
+  /** Метка волны объёма для UI: высокая / базовая / низкая (только рабочие недели). */
+  volumeTag?: 'high' | 'base' | 'low';
   deload?: boolean;
   taper?: boolean;
   sessions: StrengthSportSession[];

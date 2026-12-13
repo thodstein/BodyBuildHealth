@@ -109,7 +109,7 @@ describe('Strongman PRO F: finalize grip/axial', () => {
     p.weeksData[0].sessions[0].exercises.push({ id:'farmers_walk_heavy', name:'Фермер', group:'back', pattern:'carry', role:'primary', character:'тяж', sets:8, reps:'1', rir:2, weight:100, workSets: Array(8).fill({ reps:1, rir:2, weight:100, pct:80, tempo:'1-0-1-0', restSeconds:300, distanceM:40 } as any), tempo:'1-0-1-0', restSeconds:300 } as any);
     p.weeksData[0].totalSets = p.weeksData[0].sessions.reduce((a,s)=>a+s.exercises.reduce((x,e)=>x+e.sets,0),0);
     const fin = finalizeStrengthSportPlan(p);
-    expect(fin.validation.warnings.some(w=> w.includes('хват'))).toBe(true);
+    expect(fin.validation!.warnings.some(w=> w.includes('хват'))).toBe(true);
   });
   it('axial weekly warning', () => {
     const p = buildStrengthSportPlan({ mode:'strongman', goal:'strength', level:'advanced', weeks:2, daysPerWeek:4, workMax:{ yokeWalk:300, atlasStone:150 }, bodyweight:90 } as any);
@@ -123,7 +123,7 @@ describe('Strongman PRO F: finalize grip/axial', () => {
     p.weeksData[0].totalSets = 40;
     const fin = finalizeStrengthSportPlan(p);
     // either осевая or carryMeters
-    expect(fin.validation.warnings.length).toBeGreaterThan(0);
+    expect(fin.validation!.warnings.length).toBeGreaterThan(0);
   });
 });
 
@@ -227,7 +227,7 @@ describe('Strongman PRO property: weeklySets <= budget + distance', () => {
     p.weeksData[0].totalSets = p.weeksData[0].sessions.reduce((a,s)=>a+s.exercises.reduce((x,e)=>x+e.sets,0),0);
     const fin = finalizeStrengthSportPlan(JSON.parse(JSON.stringify(p)));
     const hasPrehab = fin.weeksData[0].sessions.some(s=> s.exercises.some(e=> (e.comment||'').includes('Prehab')));
-    const hasWarn = fin.validation.warnings.some(w=> w.includes('хват'));
+    const hasWarn = fin.validation!.warnings.some(w=> w.includes('хват'));
     expect(hasPrehab || hasWarn).toBe(true);
   });
 });

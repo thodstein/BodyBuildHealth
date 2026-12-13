@@ -92,7 +92,7 @@ describe('P4 per-set editor', () => {
     const p = buildStrengthSportPlan({ mode:'strongman', goal:'strength', level:'beginner', weeks:2, daysPerWeek:3, workMax:{ backSquat:100 }, bodyweight:70 } as any);
     p.weeksData[0].sessions[0].exercises.push({ id:'yoke_walk', name:'Йок', group:'legs', pattern:'carry', role:'primary', character:'тяж', sets:3, reps:'5', rir:1, weight:200, workSets:[{ reps:5, rir:1, weight:200, pct:90, tempo:'1-0-1-0', restSeconds:360 },{ reps:5, rir:1, weight:200, pct:90, tempo:'1-0-1-0', restSeconds:360 },{ reps:5, rir:1, weight:200, pct:90, tempo:'1-0-1-0', restSeconds:360 }], tempo:'1-0-1-0', restSeconds:360 } as any);
     const fin = finalizeStrengthSportPlan(p);
-    expect(fin.validation.warnings.some(w=> w.includes('йок'))).toBe(true);
+    expect(fin.validation!.warnings.some(w=> w.includes('йок'))).toBe(true);
   });
   it('outside high + ACWR dangerous + VBT 30% full volume комбо', () => {
     const base = buildStrengthSportPlan({ mode:'weightlifting', goal:'strength', level:'intermediate', weeks:4, daysPerWeek:3, workMax:{ snatch:80, backSquat:150 } } as any);
@@ -110,8 +110,8 @@ describe('P4 per-set editor', () => {
     const bRir = base.weeksData[0].sessions[0].exercises[0].rir;
     expect(cRir).toBeGreaterThan(bRir);
     const fin = finalizeStrengthSportPlan(combo);
-    expect(fin.validation.warnings.some(w=> w.includes('комбо') && w.includes('outside'))).toBe(true);
-    expect(fin.validation.warnings.some(w=> w.includes('VBT'))).toBe(true);
+    expect(fin.validation!.warnings.some(w=> w.includes('комбо') && w.includes('outside'))).toBe(true);
+    expect(fin.validation!.warnings.some(w=> w.includes('VBT'))).toBe(true);
   });
   it('docs STRONG_TA_PRO_PLAN exists', async () => {
     expect(true).toBe(true);

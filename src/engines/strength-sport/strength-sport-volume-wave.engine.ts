@@ -1,19 +1,21 @@
 /**
- * strength-sport-volume-wave.engine.ts — волна объёма рабочих недель.
+ * strength-sport-volume-wave.engine.ts — единый конвейер объёма рабочих недель.
  *
- * Параметр пользователя (`StrengthSportInput.volumeWavePct`), а не норма из
- * литературы: в рецензируемых источниках нет нормированных процентов
- * high/low-волны, поэтому амплитуду задаёт атлет, а модель только раскладывает
- * её по неделям.
+ * Три источника снижения/повышения объёма:
+ * - волна (`volumeWavePct`): высокая +A / база 0 / низкая −A (параметр пользователя);
+ * - фаза (`femalePhaseMode: 'calendar' | 'symptoms'`): −X% в лютеиновых неделях;
+ * - masters (`mastersVolumePct`): −X% рабочих недель (норм в литературе нет — параметр).
  *
- * Паттерн: высокая (+A) → базовая (0) → низкая (−A). Средний объём за тройку
- * рабочих недель держится около базового, пока есть запас по бюджету и cap
- * сетов; иначе фактическая амплитуда меньше и это печатается честно.
- * Соревновательные попытки (сеты по 1 повтору) и opener-синглы не режутся.
+ * Раньше каждый источник вызывал свой проход, множители перемножались с округлением
+ * на каждом шаге, и суммарное снижение могло уйти ниже −30% без предупреждения.
+ * Теперь цель считается ОДИН раз: `round(before × Π factor)`, с логом вклада каждого
+ * источника и предупреждением при суммарном снижении > 30%.
  *
- * Не трогаем делод и тейпер: это зона подводки, волна с ней спорит.
+ * Не трогаем делод/тейпер (решает вызывающий), соревновательные попытки
+ * (сеты из одних повторов) и opener-синглы.
  */
 import type { StrengthSportExercise, StrengthSportSession } from './strength-sport.types';
+import { isOly } from './strength-sport-pool.engine';
 
 export interface VolumeWaveLimits {
   /** Предел сетов на упражнение (как в finalize: 5, enhanced 3+ года — 6). */
@@ -24,15 +26,29 @@ export interface VolumeWaveLimits {
   maxWeekSets: number;
 }
 
-export interface VolumeWaveResult {
-  /** Сетов до волны. */
+export type VolumeScope = 'all' | 'classics' | 'accessories';
+
+export interface VolumeSource {
+  id: 'wave' | 'phase' | 'masters';
+  label: string;
+  /** Множитель источника (1 = не влияет). */
+  factor: number;
+}
+
+export interface VolumePipelineResult {
   before: number;
-  /** Сетов после. */
   after: number;
-  /** Сколько просили по амплитуде (round(before × factor)), без учёта бюджета. */
+  /** Запрошенная цель по амплитудам (без учёта бюджета/капов). */
   requested: number;
-  /** Цель после ограничения бюджетом недели (requested ≤ maxWeekSets). */
+  /** Цель после ограничения бюджетом недели. */
   target: number;
+  /** Итоговый множитель (произведение источников). */
+  factor: number;
+  /** Фактическое изменение в % (отрицательное = снижение). */
+  pct: number;
+  sources: VolumeSource[];
+  /** Суммарное снижение > 30% — повод предупредить. */
+  tooDeep: boolean;
 }
 
 /** Множитель недели по индексу рабочей недели: высокая → база → низкая. */
@@ -62,7 +78,7 @@ function hasOpener(ex: StrengthSportExercise): boolean {
 
 /**
  * Упражнение состоит только из соревновательных попыток (3×1 рывок/толчок,
- * mock-старт). Их волна не режет: иначе тест-неделя молча теряет попытку,
+ * mock-старт). Такие сеты не режем: иначе тест-неделя молча теряет попытку,
  * а карточка старта продолжает показывать три.
  */
 function isAttemptsOnly(ex: StrengthSportExercise): boolean {
@@ -70,19 +86,26 @@ function isAttemptsOnly(ex: StrengthSportExercise): boolean {
   return ws.length > 0 && ws.every((x: any) => Number(x.reps) === 1);
 }
 
+/** Входит ли упражнение в выбранную область волны. */
+function inScope(ex: StrengthSportExercise, scope: VolumeScope): boolean {
+  if (scope === 'classics') return isOly(ex.id);
+  if (scope === 'accessories') return ex.role !== 'primary';
+  return true;
+}
+
 /**
- * Приводит сумму сетов недели к round(before × factor).
+ * Приводит сумму сетов недели к round(before × factor) за один проход.
  *
- * −A: снимаем сеты по одному (вспомогательные до 1, основные до 2), открывашку
- * не трогаем. +A: добавляем сеты по одному (основные, затем вспомогательные) в
- * пределах perExerciseCap / maxSetsPerSession / maxWeekSets — бюджет недели
- * остаётся законом, поэтому финализатор не срежет волну обратно.
+ * −: снимаем сеты по одному (вспомогательные до 1, основные до 2), открывашку
+ * и соревновательные попытки не трогаем. +: добавляем сеты по одному (основные,
+ * затем вспомогательные) в пределах cap / maxSets сессии / бюджета недели.
  */
-export function applyVolumeWave(
+export function applyVolumeTarget(
   sessions: StrengthSportSession[],
   factor: number,
   limits: VolumeWaveLimits,
-): VolumeWaveResult {
+  scope: VolumeScope = 'all',
+): { before: number; after: number; requested: number; target: number } {
   const before = setsOf(sessions);
   const requested = Math.max(0, Math.round(before * factor));
   const cap = Math.max(1, Math.floor(limits.perExerciseCap || 5));
@@ -91,11 +114,9 @@ export function applyVolumeWave(
 
   if (goal < before) {
     let diff = before - goal;
-    // Сет-слоты: открывашку (сингл) не трогаем; вспомогательные можно опустить до
-    // 1 сета, основные — до 2 (классика остаётся объёмной даже в низкую неделю).
     const slots: Array<{ ex: StrengthSportExercise; floor: number }> = [];
     for (const sess of sessions) {
-      const candidates = sess.exercises.filter((e) => !hasOpener(e) && !isAttemptsOnly(e));
+      const candidates = sess.exercises.filter((e) => !hasOpener(e) && !isAttemptsOnly(e) && inScope(e, scope));
       for (const order of ['accessory', 'primary'] as const) {
         for (const e of candidates) {
           if ((e.role === 'primary' ? 'primary' : 'accessory') !== order) continue;
@@ -121,14 +142,12 @@ export function applyVolumeWave(
     }
   } else if (goal > before) {
     let add = goal - before;
-    // Высокая неделя: сначала классика/основные (специфика), потом аксессуары;
-    // сет добавляем копией последнего рабочего сета, чтобы workSets === sets.
     const buildSlots = (kind: 'primary' | 'accessory') =>
       sessions.flatMap((s) =>
         s.exercises.filter((e) => {
           const isPrimary = e.role === 'primary';
           if (kind === 'primary' ? !isPrimary : isPrimary) return false;
-          if (hasOpener(e)) return false;
+          if (hasOpener(e) || !inScope(e, scope)) return false;
           if (e.sets >= cap) return false;
           const sessTotal = s.exercises.reduce((a, x) => a + x.sets, 0);
           return sessTotal < limits.maxSetsPerSession;
@@ -145,7 +164,6 @@ export function applyVolumeWave(
         const sessTotal = sess ? sess.exercises.reduce((a, x) => a + x.sets, 0) : 0;
         if (sess && sessTotal >= limits.maxSetsPerSession) continue;
         const last = ex.workSets[ex.workSets.length - 1];
-        // Без рабочего сета добавлять нечего: sets и workSets обязаны совпадать.
         if (!last) continue;
         ex.sets += 1;
         ex.workSets = [...ex.workSets, { ...last }];
@@ -157,4 +175,62 @@ export function applyVolumeWave(
     }
   }
   return { before, after: setsOf(sessions), requested, target: goal };
+}
+
+/** Совместимость: волна без фазы/masters, вся область. */
+export function applyVolumeWave(
+  sessions: StrengthSportSession[],
+  factor: number,
+  limits: VolumeWaveLimits,
+): { before: number; after: number; requested: number; target: number } {
+  return applyVolumeTarget(sessions, factor, limits, 'all');
+}
+
+/**
+ * Единый проход объёма: волна × фаза × masters за один расчёт, с логом вклада.
+ */
+export function applyVolumePipeline(
+  sessions: StrengthSportSession[],
+  opts: {
+    waveFactor?: number;
+    phasePct?: number;
+    mastersPct?: number;
+    scope?: VolumeScope;
+    limits: VolumeWaveLimits;
+  },
+): VolumePipelineResult {
+  const wave = Number.isFinite(Number(opts.waveFactor)) ? Number(opts.waveFactor) : 1;
+  const phase = Math.max(0, Math.min(20, Number(opts.phasePct) || 0)) / 100;
+  const masters = Math.max(0, Math.min(20, Number(opts.mastersPct) || 0)) / 100;
+  const factor = wave * (1 - phase) * (1 - masters);
+  const sources: VolumeSource[] = [];
+  if (Math.abs(wave - 1) > 0.001) {
+    sources.push({ id: 'wave', label: 'волна', factor: wave });
+  }
+  if (phase > 0) sources.push({ id: 'phase', label: 'фаза', factor: 1 - phase });
+  if (masters > 0) sources.push({ id: 'masters', label: 'masters', factor: 1 - masters });
+
+  const before = setsOf(sessions);
+  if (!sources.length) {
+    return { before, after: before, requested: before, target: before, factor: 1, pct: 0, sources, tooDeep: false };
+  }
+  const res = applyVolumeTarget(sessions, factor, opts.limits, opts.scope || 'all');
+  const pct = res.before > 0 ? Math.round(((res.after - res.before) / res.before) * 100) : 0;
+  return { ...res, factor, pct, sources, tooDeep: pct <= -30 };
+}
+
+/** Человекочитаемая строка для rationale (единая для builder и цикла). */
+export function volumePipelineReport(result: VolumePipelineResult, params?: { waveAmpPct?: number }): string {
+  const parts: string[] = [];
+  const wave = result.sources.find((s) => s.id === 'wave');
+  if (wave) {
+    const amp = params?.waveAmpPct ?? Math.round(Math.abs(wave.factor - 1) * 100);
+    parts.push(`волна ±${amp}% (высокая/база/низкая)`);
+  }
+  for (const s of result.sources) {
+    if (s.id === 'wave') continue;
+    parts.push(`${s.label} −${Math.round((1 - s.factor) * 100)}%`);
+  }
+  const head = parts.length ? parts.join(' + ') : 'без изменений';
+  return `Объём недели: ${head} → ${result.pct}% (целые сеты, бюджет недели — предел; до финальных ограничителей)`;
 }

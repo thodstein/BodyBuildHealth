@@ -116,7 +116,7 @@ describe('AUDIT-2026-10-2: CSV-экспорт несёт BOM (APK-native пиш�
   });
 
   it('buildWLCsv тоже несёт BOM (сестрая поверхность зоны)', () => {
-    const csv = buildWLCsv({ ...snap, weakPoints: ['snatch_pull_under'] } as never);
+    const csv = buildWLCsv({ ...(snap as any), weakPoints: ['snatch_pull_under'] } as never);
     expect(csv.charCodeAt(0)).toBe(0xFEFF);
   });
 });

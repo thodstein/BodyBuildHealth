@@ -20,6 +20,8 @@ export interface AttemptLogEntry {
   snatchMade: number;
   /** Зачётные попытки из 3 в толчке. */
   cleanJerkMade: number;
+  /** Симуляция (mock): по умолчанию не идёт в статистику, пока не поправят. */
+  simulated?: boolean;
 }
 
 export const ATTEMPT_LOG_KEY = 'he_ss_attempt_log_v1';
@@ -37,21 +39,31 @@ function isIsoDate(s: unknown): s is string {
   return typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 }
 
+/** Нормализовать запись: дата обязательна, счётчики клэмпятся 0..3, simulated только true. */
+function normalizeEntry(x: any): AttemptLogEntry | null {
+  if (!x || !isIsoDate(x.date)) return null;
+  const entry: AttemptLogEntry = {
+    date: x.date,
+    snatchMade: clampMade(x.snatchMade),
+    cleanJerkMade: clampMade(x.cleanJerkMade),
+  };
+  if (x.simulated === true) entry.simulated = true;
+  return entry;
+}
+
+function normalizeList(list: unknown): AttemptLogEntry[] {
+  return (Array.isArray(list) ? list : [])
+    .map(normalizeEntry)
+    .filter((x): x is AttemptLogEntry => x !== null)
+    .slice(-ATTEMPT_LOG_CAP);
+}
+
 export function loadAttemptLog(): AttemptLogEntry[] {
   try {
     if (typeof localStorage === 'undefined') return [];
     const raw = localStorage.getItem(ATTEMPT_LOG_KEY);
     if (!raw) return [];
-    const arr = JSON.parse(raw);
-    if (!Array.isArray(arr)) return [];
-    return arr
-      .filter((x: any) => x && isIsoDate(x.date))
-      .map((x: any) => ({
-        date: x.date,
-        snatchMade: clampMade(x.snatchMade),
-        cleanJerkMade: clampMade(x.cleanJerkMade),
-      }))
-      .slice(-ATTEMPT_LOG_CAP);
+    return normalizeList(JSON.parse(raw));
   } catch {
     return [];
   }
@@ -60,28 +72,88 @@ export function loadAttemptLog(): AttemptLogEntry[] {
 export function saveAttemptLog(list: AttemptLogEntry[]): boolean {
   try {
     if (typeof localStorage === 'undefined') return false;
-    const clean = (Array.isArray(list) ? list : [])
-      .filter((x) => x && isIsoDate(x.date))
-      .map((x) => ({ date: x.date, snatchMade: clampMade(x.snatchMade), cleanJerkMade: clampMade(x.cleanJerkMade) }))
-      .slice(-ATTEMPT_LOG_CAP);
-    localStorage.setItem(ATTEMPT_LOG_KEY, JSON.stringify(clean));
+    localStorage.setItem(ATTEMPT_LOG_KEY, JSON.stringify(normalizeList(list)));
     return true;
   } catch {
     return false;
   }
 }
 
-/** Добавить старт (дата, зачёт в рывке/толчке из 3) и сохранить. */
+/** Добавить старт (дата, зачёт в рывке/толчке из 3, признак симуляции) и сохранить. */
 export function pushAttemptEntry(
   list: AttemptLogEntry[],
-  entry: { date: string; snatchMade: number; cleanJerkMade: number },
+  entry: { date: string; snatchMade: number; cleanJerkMade: number; simulated?: boolean },
 ): AttemptLogEntry[] {
-  const next = [
-    ...(Array.isArray(list) ? list : []),
-    { date: entry.date, snatchMade: clampMade(entry.snatchMade), cleanJerkMade: clampMade(entry.cleanJerkMade) },
-  ].slice(-ATTEMPT_LOG_CAP);
+  const base = normalizeList(list);
+  const added = normalizeEntry(entry);
+  const next = (added ? [...base, added] : base).slice(-ATTEMPT_LOG_CAP);
   saveAttemptLog(next);
   return next;
+}
+
+/** Удалить старт по индексу (вне диапазона — без изменений) и сохранить. */
+export function removeAttemptEntry(list: AttemptLogEntry[], index: number): AttemptLogEntry[] {
+  const base = normalizeList(list);
+  const i = Math.trunc(Number(index));
+  const next = i >= 0 && i < base.length ? base.filter((_, j) => j !== i) : base;
+  saveAttemptLog(next);
+  return next;
+}
+
+/** Поправить старт по индексу (счётчики клэмпятся 0..3) и сохранить. */
+export function updateAttemptEntry(
+  list: AttemptLogEntry[],
+  index: number,
+  patch: Partial<Pick<AttemptLogEntry, 'date' | 'snatchMade' | 'cleanJerkMade' | 'simulated'>>,
+): AttemptLogEntry[] {
+  const base = normalizeList(list);
+  const i = Math.trunc(Number(index));
+  if (i < 0 || i >= base.length) return base;
+  const cur = base[i];
+  const nextEntry: AttemptLogEntry = {
+    date: isIsoDate(patch.date) ? patch.date : cur.date,
+    snatchMade: patch.snatchMade !== undefined ? clampMade(patch.snatchMade) : cur.snatchMade,
+    cleanJerkMade: patch.cleanJerkMade !== undefined ? clampMade(patch.cleanJerkMade) : cur.cleanJerkMade,
+  };
+  const simulated = patch.simulated !== undefined ? patch.simulated : cur.simulated;
+  if (simulated === true) nextEntry.simulated = true;
+  const next = base.slice();
+  next[i] = nextEntry;
+  saveAttemptLog(next);
+  return next;
+}
+
+/** Экспорт дневника в JSON-строку для переноса между устройствами. */
+export function exportAttemptLog(list: AttemptLogEntry[]): string {
+  return JSON.stringify({ version: 1, entries: normalizeList(list) });
+}
+
+/** Импорт JSON-строки; при ошибке — null, при успехе список сохраняется. */
+export function importAttemptLog(raw: string): AttemptLogEntry[] | null {
+  try {
+    const parsed = JSON.parse(raw);
+    if (!parsed || typeof parsed !== 'object' || parsed.version !== 1) return null;
+    if (!Array.isArray(parsed.entries)) return null;
+    const cleaned: AttemptLogEntry[] = [];
+    for (const x of parsed.entries) {
+      if (!x || typeof x !== 'object' || !isIsoDate(x.date)) return null;
+      const snatchMade = Number(x.snatchMade);
+      const cleanJerkMade = Number(x.cleanJerkMade);
+      if (!Number.isFinite(snatchMade) || !Number.isFinite(cleanJerkMade)) return null;
+      const entry: AttemptLogEntry = {
+        date: x.date,
+        snatchMade: clampMade(snatchMade),
+        cleanJerkMade: clampMade(cleanJerkMade),
+      };
+      if (x.simulated === true) entry.simulated = true;
+      cleaned.push(entry);
+    }
+    const next = cleaned.slice(-ATTEMPT_LOG_CAP);
+    saveAttemptLog(next);
+    return next;
+  } catch {
+    return null;
+  }
 }
 
 export interface AttemptLogStats {
@@ -98,8 +170,8 @@ export interface AttemptLogStats {
   cleanJerkMade: number;
 }
 
-export function attemptLogStats(log: AttemptLogEntry[]): AttemptLogStats {
-  const list = Array.isArray(log) ? log : [];
+export function attemptLogStats(log: AttemptLogEntry[], opts?: { includeSimulated?: boolean }): AttemptLogStats {
+  const list = (Array.isArray(log) ? log : []).filter((e) => (opts?.includeSimulated ? true : e.simulated !== true));
   const snatchMade = list.reduce((a, e) => a + clampMade(e.snatchMade), 0);
   const cjMade = list.reduce((a, e) => a + clampMade(e.cleanJerkMade), 0);
   const attempts = list.length * 6;
@@ -118,12 +190,17 @@ export function attemptLogStats(log: AttemptLogEntry[]): AttemptLogStats {
 
 export interface AttemptLiftProbability {
   p: number;
+  /** 80% доверительный интервал (нормальное приближение к Beta-постериору), 0..1. */
+  ci80: [number, number];
   prior: number;
   personal: number | null;
   attempts: number;
   made: number;
   label: string;
 }
+
+/** z для двустороннего 80% интервала (1.2816). */
+const CI80_Z = 1.2816;
 
 /** Постериор для одного лифта: априорка = средняя доля зачёта по 3 попыткам группы. */
 export function attemptLiftProbability(
@@ -136,6 +213,7 @@ export function attemptLiftProbability(
   if (!rates.length && attempts === 0) {
     return {
       p: 0,
+      ci80: [0, 1],
       prior: 0,
       personal: null,
       attempts: 0,
@@ -145,19 +223,28 @@ export function attemptLiftProbability(
   }
   const prior = rates.length ? rates.reduce((a, b) => a + Number(b), 0) / rates.length / 100 : 0.5;
   const k = ATTEMPT_PRIOR_STRENGTH;
-  const p = (made + prior * k) / (attempts + k);
-  const personal = attempts > 0 ? made / attempts : null;
+  const attemptsN = Math.max(0, Number(attempts) || 0);
+  const madeN = Math.max(0, Math.min(attemptsN, Number(made) || 0));
+  // Beta-постериор: mean = a/(a+b), дисперсия = a*b/((a+b)^2*(a+b+1)).
+  const a = madeN + prior * k;
+  const b = attemptsN - madeN + (1 - prior) * k;
+  const p = a / (a + b);
+  const se = Math.sqrt((a * b) / ((a + b) * (a + b) * (a + b + 1)));
+  const half = CI80_Z * se;
+  const round3 = (v: number) => Math.round(v * 1000) / 1000;
+  const personal = attemptsN > 0 ? madeN / attemptsN : null;
   return {
-    p: Math.round(p * 1000) / 1000,
-    prior: Math.round(prior * 1000) / 1000,
+    p: round3(p),
+    ci80: [round3(Math.max(0, p - half)), round3(Math.min(1, p + half))],
+    prior: round3(prior),
     personal,
-    attempts,
-    made,
+    attempts: attemptsN,
+    made: madeN,
     label: !rates.length
-      ? `личные ${made}/${attempts} (группа неизвестна) → ${Math.round(p * 100)}%`
-      : attempts === 0
+      ? `личные ${madeN}/${attemptsN} (группа неизвестна) → ${Math.round(p * 100)}%`
+      : attemptsN === 0
         ? `групповая ${Math.round(prior * 100)}% (личных попыток нет)`
-        : `личные ${made}/${attempts} + группа ${Math.round(prior * 100)}% → ${Math.round(p * 100)}%`,
+        : `личные ${madeN}/${attemptsN} + группа ${Math.round(prior * 100)}% → ${Math.round(p * 100)}%`,
   };
 }
 

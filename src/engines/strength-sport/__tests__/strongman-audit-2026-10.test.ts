@@ -114,7 +114,7 @@ describe('P1: честные подписи — «добавлено» толь�
   it('biceps prehab: подпись «добавлен hammer» ТОЛЬКО при фактической инъекции', () => {
     const p = plan();
     // каждый план со stones/tire имеет hammer в плане → подпись должна быть о факте
-    const w = p.validation.warnings.filter(x => x.includes('🦾'));
+    const w = p.validation!.warnings.filter(x => x.includes('🦾'));
     expect(w.length).toBeGreaterThan(0);
     for (const line of w) {
       // либо «добавлен» + hammer в плане, либо «не влез»
@@ -127,7 +127,7 @@ describe('P1: честные подписи — «добавлено» толь�
 
   it('QL: подпись не обещает side plank, которого нет в плане', () => {
     const p = plan();
-    const ql = p.validation.warnings.filter(x => x.includes('QL'));
+    const ql = p.validation!.warnings.filter(x => x.includes('QL'));
     for (const line of ql) {
       expect(line).not.toContain('+ side plank 2×30с (McGill');
     }
@@ -137,7 +137,7 @@ describe('P1: честные подписи — «добавлено» толь�
     // До фикса: warning «переноски 385м > MRV 380» печатался на значениях ДО
     // enforce, а план уже был разрезан (400м в факте) — подпись врала.
     const p = plan();
-    const carryW = p.validation.warnings.filter(x => x.includes('переноски'));
+    const carryW = p.validation!.warnings.filter(x => x.includes('переноски'));
     for (const line of carryW) {
       const m = /(\d+)м > MRV (\d+)м/.exec(line);
       if (m) {
@@ -156,7 +156,7 @@ describe('P1: камни и переноски — enforce, а не только
     // До фикса medley шёл в stoneIds → двойной счёт с overhead → ложный перебор MRV
     // каждую неделю (42 «камня» при 22 MRV).
     const p = plan();
-    const stoneW = p.validation.warnings.filter(x => x.includes('камни'));
+    const stoneW = p.validation!.warnings.filter(x => x.includes('камни'));
     expect(stoneW.length).toBe(0);
   });
 

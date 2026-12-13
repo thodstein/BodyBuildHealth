@@ -53,14 +53,13 @@ describe('конструктор: волна объёма и снаряды', ()
     // Конструктор открывается на шаге 1 (params) — карточка «Методика и волны» уже в DOM.
     expect(document.body.textContent).toContain('Режим и цель');
 
-    const waveBtn = screen.getByLabelText('Волна объёма');
-    expect(waveBtn.textContent).toContain('Выкл');
+    const waveInput = screen.getByLabelText('Волна объёма, %') as HTMLInputElement;
+    expect(waveInput.value).toBe('0');
 
-    fireEvent.click(waveBtn);
-    // Подпись — амплитуда шага: 10% даёт недели база / −10% / −20%.
-    fireEvent.click(screen.getByText('10%'));
+    // Свободная амплитуда 0-20% (числовой ввод), а не список.
+    fireEvent.change(waveInput, { target: { value: '10' } });
 
-    expect(screen.getByLabelText('Волна объёма').textContent).toContain('10%');
+    expect((screen.getByLabelText('Волна объёма, %') as HTMLInputElement).value).toBe('10');
     expect(container.textContent).toContain('волна ±10%');
   });
 
@@ -122,8 +121,8 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(saveSeasonPlan(seededSeason)).toBe(true);
 
     render(<StrengthSportConstructor />);
-    // Гидрирование: план собран с волной 10% — селектор не должен показывать «Выкл».
-    expect(screen.getByLabelText('Волна объёма').textContent).toContain('10%');
+    // Гидрирование: план собран с волной 10% — поле должно показывать 10.
+    expect((screen.getByLabelText('Волна объёма, %') as HTMLInputElement).value).toBe('10');
 
     fireEvent.click(screen.getByText(/Экспорт/));
     const btn = screen.getByText(/Расширить горизонт до 26 нед/);
@@ -134,7 +133,7 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(loadSeasonPlan()?.totalWeeks).toBe(26);
     expect(loadSeasonPlan()?.blocks.map((b) => b.cycleId)).toEqual(seededSeason.blocks.map((b: any) => b.cycleId));
     // Значение 26 видно в контроле (а не «Выбрать…»): опции добирают текущий горизонт.
-    expect(screen.getByLabelText('Горизонт сезона').textContent).toContain('26');
+    expect((screen.getByLabelText('Горизонт сезона, недель') as HTMLInputElement).value).toBe('26');
   });
 
   it('контрол «Горизонт сезона» 4-52: выбор 40 нед уходит в сезон, слайдер 2-16 не меняется', () => {
@@ -160,8 +159,7 @@ describe('конструктор: волна объёма и снаряды', ()
       expect(Number(slider.max || 16)).toBeLessThanOrEqual(16);
     }
 
-    fireEvent.click(screen.getByLabelText('Горизонт сезона'));
-    fireEvent.click(screen.getByText('40 нед'));
+    fireEvent.change(screen.getByLabelText('Горизонт сезона, недель'), { target: { value: '40' } });
     fireEvent.click(screen.getByText(/Рассчитать сезон/));
 
     expect(loadSeasonPlan()?.requestedWeeks).toBe(40);

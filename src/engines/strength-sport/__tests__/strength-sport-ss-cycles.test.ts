@@ -121,7 +121,7 @@ describe('ss-cycle-to-plan faithful (дословный)', () => {
     const plan = buildSSCyclePlan('ss-sm-cube-12',
       { mode: 'strongman', goal: 'strength', level: 'intermediate', weeks: 12, daysPerWeek: 4, workMax: WM, equipment: ['barbell'] } as any,
       { cycleMode: 'faithful' });
-    expect(plan.validation.warnings.join(' ')).toMatch(/замены/);
+    expect(plan.validation!.warnings.join(' ')).toMatch(/замены/);
     const yoke = plan.weeksData[0].sessions.flatMap(s => s.exercises).find(e => e.id === 'yoke_walk')!;
     expect(yoke.comment).toMatch(/×0.73/);
   });
@@ -145,7 +145,7 @@ describe('ss-cycle-to-plan adapt', () => {
     const fSets = faithful.weeksData[0].totalSets || 0;
     const aSets = adapt.weeksData[0].totalSets || 0;
     expect(aSets).toBeLessThan(fSets);
-    expect(faithful.validation.warnings.join(' ')).toMatch(/Дословный режим/);
+    expect(faithful.validation!.warnings.join(' ')).toMatch(/Дословный режим/);
   });
   it('травма колена режет вес приседа даже в faithful', () => {
     const plan = buildSSCyclePlan('ss-ta-general-8',
@@ -193,7 +193,7 @@ describe('ss-cycle-to-plan adapt', () => {
   });
   it('гибрид с профильным циклом — честное предупреждение', () => {
     const plan = buildSSCyclePlan('ss-ta-general-8', baseInput({ mode: 'hybrid' }), { cycleMode: 'faithful' });
-    expect(plan.validation.warnings.join(' ')).toMatch(/Гибрид/);
+    expect(plan.validation!.warnings.join(' ')).toMatch(/Гибрид/);
   });
 });
 
@@ -304,16 +304,16 @@ describe('ss-parity-2: контест, дата-тейпер, бюджет, DUP,
   it('кап бюджета: adapt режет до 60 (beginner), faithful предупреждает', () => {
     const adapt = buildSSCyclePlan('ss-ta-general-8', baseInput({ level: 'beginner' }), { cycleMode: 'adapt' });
     expect(adapt.weeksData[0].totalSets).toBeLessThanOrEqual(60);
-    expect(adapt.validation.warnings.join(' ')).toMatch(/бюджет 60/);
+    expect(adapt.validation!.warnings.join(' ')).toMatch(/бюджет 60/);
     const faithful = buildSSCyclePlan('ss-ta-general-8', baseInput({ level: 'beginner' }), { cycleMode: 'faithful' });
     expect(faithful.weeksData[0].totalSets).toBeGreaterThan(60);
-    expect(faithful.validation.warnings.join(' ')).toMatch(/бюджет/);
+    expect(faithful.validation!.warnings.join(' ')).toMatch(/бюджет/);
   });
   it('DUP в adapt применяется, в faithful — предупреждение', () => {
     const adapt = buildSSCyclePlan('ss-ta-general-8', baseInput({ dupMode: 'heavy_light' }), { cycleMode: 'adapt' });
     expect(adapt.rationale.join(' ')).toMatch(/DUP heavy_light/);
     const faithful = buildSSCyclePlan('ss-ta-general-8', baseInput({ dupMode: 'heavy_light' }), { cycleMode: 'faithful' });
-    expect(faithful.validation.warnings.join(' ')).toMatch(/DUP/);
+    expect(faithful.validation!.warnings.join(' ')).toMatch(/DUP/);
   });
   it('методика pre_exhaust в adapt выносит accessory первым', () => {
     const adapt = buildSSCyclePlan('ss-sm-start-12',
@@ -326,7 +326,7 @@ describe('ss-parity-2: контест, дата-тейпер, бюджет, DUP,
       { mode: 'strongman', goal: 'strength', level: 'beginner', weeks: 12, daysPerWeek: 4, workMax: WM, methodology: 'pre_exhaust' } as any,
       { cycleMode: 'faithful' });
     expect(faithful.weeksData[0].sessions[0].exercises[0].id).toBe('back_squat');
-    expect(faithful.validation.warnings.join(' ')).toMatch(/методики/);
+    expect(faithful.validation!.warnings.join(' ')).toMatch(/методики/);
   });
 });
 
@@ -348,12 +348,12 @@ describe('ss-parity-3: фокус, частота, кондиция, делод,
       { mode: 'strongman', goal: 'strength', level: 'intermediate', weeks: 12, daysPerWeek: 4, workMax: WM, outsideLoad: outside } as any,
       { cycleMode: 'adapt' });
     expect(adapt.weeksData[4].sessions.length).toBe(3);
-    expect(adapt.validation.warnings.join(' ')).toMatch(/frequencyPenalty/);
+    expect(adapt.validation!.warnings.join(' ')).toMatch(/frequencyPenalty/);
     const faithful = buildSSCyclePlan('ss-sm-start-12',
       { mode: 'strongman', goal: 'strength', level: 'intermediate', weeks: 12, daysPerWeek: 4, workMax: WM, outsideLoad: outside } as any,
       { cycleMode: 'faithful' });
     expect(faithful.weeksData[4].sessions.length).toBe(4);
-    expect(faithful.validation.warnings.join(' ')).toMatch(/день не снят/);
+    expect(faithful.validation!.warnings.join(' ')).toMatch(/день не снят/);
   });
   it('conditioning-день добавляется в накоплении чётных недель (adapt)', () => {
     const adapt = buildSSCyclePlan('ss-sm-start-12',

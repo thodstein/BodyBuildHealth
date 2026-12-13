@@ -90,7 +90,7 @@ describe('P0-4 budget per level', () => {
     wk.sessions[0].exercises.push({ id:'yoke_walk', name:'Йок', group:'legs', pattern:'carry', role:'primary', character:'тяж', sets:16, reps:'5', rir:2, weight:200, workSets: Array(16).fill({ reps:5, rir:2, weight:200, pct:80, tempo:'1-0-1-0', restSeconds:360 }), tempo:'1-0-1-0', restSeconds:360 } as any);
     wk.totalSets = wk.sessions.reduce((a,s)=> a+s.exercises.reduce((x,e)=>x+e.sets,0),0);
     const fin = finalizeStrengthSportPlan(p);
-    expect(fin.validation.warnings.some(w=> w.includes('переноски') || w.includes('carry') || w.includes('MRV'))).toBe(true);
+    expect(fin.validation!.warnings.some(w=> w.includes('переноски') || w.includes('carry') || w.includes('MRV'))).toBe(true);
   });
 });
 
@@ -115,7 +115,7 @@ describe('P0-9 limits enforce', () => {
     const fin = finalizeStrengthSportPlan(p);
     const total = fin.weeksData[0].sessions[0].exercises.reduce((a,e)=>a+e.sets,0);
     expect(total).toBeLessThanOrEqual(24);
-    expect(fin.validation.warnings.some(w=> w.includes('лимита'))).toBe(true);
+    expect(fin.validation!.warnings.some(w=> w.includes('лимита'))).toBe(true);
   });
 });
 

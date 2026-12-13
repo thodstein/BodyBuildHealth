@@ -8,7 +8,7 @@ import React from 'react';
 import { StrengthSportConstructor } from '../StrengthSportConstructor';
 import { TaReferencePanel } from '../TaReferencePanel';
 import { TaAuditCards } from '../TaAuditCards';
-import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import type { StrengthSportPlan } from '../../../../engines/strength-sport/strength-sport.types';
 
 beforeEach(() => {
   localStorage.clear();

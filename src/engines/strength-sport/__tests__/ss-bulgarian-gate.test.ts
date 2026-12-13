@@ -49,8 +49,8 @@ describe('P0: болгарский daily-max — fail-closed гейт в бил�
   it('5) валидный вход (advanced + согласие) — план собирается, ошибок нет', () => {
     const plan = buildSSCyclePlan(BUL, ok());
     expect(plan.weeksData.length).toBe(8);
-    expect(plan.validation.errors.length).toBe(0);
-    expect(plan.validation.ok).toBe(true);
+    expect(plan.validation!.errors.length).toBe(0);
+    expect(plan.validation!.ok).toBe(true);
   });
 
   it('6) rationale обещает согласие ТОЛЬКО когда оно реально есть', () => {
@@ -107,7 +107,7 @@ describe('P0: болгарский daily-max — fail-closed гейт в бил�
     for (const id of ['ss-ta-general-8', 'ss-ta-soviet-8', 'ss-sm-start-12']) {
       const plan = buildSSCyclePlan(id, ok({ level: 'beginner', cycleConsent: false, weeks: 4, daysPerWeek: 3 }));
       expect(plan.weeksData.length, id).toBeGreaterThan(0);
-      expect(plan.validation.errors.length, id).toBe(0);
+      expect(plan.validation!.errors.length, id).toBe(0);
     }
   });
 

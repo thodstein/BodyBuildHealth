@@ -122,7 +122,7 @@ describe('workMax: честность фиктивных баз', () => {
       workMax: {},
     } as any);
     expect(
-      plan.validation.warnings.some((w) => w.includes('ПМ не заданы/некорректны') && w.includes('60/80/100')),
+      plan.validation!.warnings.some((w) => w.includes('ПМ не заданы/некорректны') && w.includes('60/80/100')),
     ).toBe(true);
   });
 
@@ -135,7 +135,7 @@ describe('workMax: честность фиктивных баз', () => {
       daysPerWeek: 3,
       workMax: { snatch: Number.NaN, backSquat: -10 } as any,
     } as any);
-    expect(plan.validation.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(true);
+    expect(plan.validation!.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(true);
   });
 
   it('валидный workMax — без этого предупреждения', () => {
@@ -147,7 +147,7 @@ describe('workMax: честность фиктивных баз', () => {
       daysPerWeek: 3,
       workMax: { snatch: 80, backSquat: 140 },
     } as any);
-    expect(plan.validation.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(false);
+    expect(plan.validation!.warnings.some((w) => w.includes('ПМ не заданы/некорректны'))).toBe(false);
   });
 });
 
@@ -169,7 +169,7 @@ describe('masters frequencyCap реально ограничивает план'
     expect(text).toMatch(/Masters 55-59/);
     expect(text).toMatch(/частота в плане 3\/нед/);
     expect(text).not.toMatch(/частота ≤3\/нед/);
-    expect(plan.validation.warnings.some((w) => w.includes('ориентира 3/нед'))).toBe(false);
+    expect(plan.validation!.warnings.some((w) => w.includes('ориентира 3/нед'))).toBe(false);
   });
 
   it('55 лет strongman 6 дней — cond_day не выводит за cap', () => {
@@ -186,7 +186,7 @@ describe('masters frequencyCap реально ограничивает план'
     const maxSessions = Math.max(...plan.weeksData.map((w: any) => w.sessions.length));
     expect(plan.masters?.frequencyCap).toBe(3);
     expect(maxSessions).toBeLessThanOrEqual(3);
-    expect(plan.validation.warnings.some((w) => w.includes('ориентира 3/нед'))).toBe(false);
+    expect(plan.validation!.warnings.some((w) => w.includes('ориентира 3/нед'))).toBe(false);
   });
 
   it('45 лет, 6 дней — cap 4 и без ложной причины frequencyPenalty', () => {

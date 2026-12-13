@@ -356,7 +356,7 @@ describe('даты сессий: учебные дни, а не подряд', (
     });
     const dates = plan.weeksData[0].sessions.map((s) => s.date);
     expect(dates).toEqual(['2026-01-05', '2026-01-06', '2026-01-07', '2026-01-09', '2026-01-10']);
-    const gaps = dates.slice(1).map((d, i) => (new Date(d).getTime() - new Date(dates[i]).getTime()) / 86400000);
+    const gaps = dates.slice(1).map((d, i) => (new Date(d!).getTime() - new Date(dates[i]!).getTime()) / 86400000);
     expect(gaps.some((g) => g > 1)).toBe(true);
   });
 });
