@@ -526,6 +526,58 @@ function computeBudget(input: {
 
 // Доменные name/group/pattern/technique живут в pool (SS_EX_META/SS_TECHNIQUE):
 // дубли здесь были мёртвым кодом и давали вторую, «тихую» карту для дрейфа.
+/**
+ * Волна объёма недели: приводим сумму сетов недели к round(total × factor),
+ * снимая сеты по одному (сначала вспомогательные, потом основные, до 2 сетов).
+ *
+ * Почему не «умножить каждый сет на коэффициент»: при 5 сетах 0.9 — это 4.5,
+ * целых сетов нет, и любое округление делало из ±10% фактически −20% (или 0).
+ * Недельный бюджет сокращается крупным планом, при этом амплитуда остаётся той,
+ * что задал пользователь.
+ *
+ * Возвращает фактические «до/после» — план печатает реальное снижение, а не
+ * обещание параметра (на минимуме сетов волна может примениться частично).
+ */
+function applyVolumeWave(sessions: StrengthSportSession[], factor: number): { before: number; after: number } {
+  const total = sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
+  let diff = total - Math.max(0, Math.round(total * factor));
+  if (diff <= 0) return { before: total, after: total };
+  // Сет-слоты: открывашку (сингл) не трогаем; вспомогательные можно опустить до
+  // 1 сета, основные — до 2 (классика остаётся объёмной даже в низкую неделю).
+  const slots: Array<{ ex: StrengthSportExercise; floor: number }> = [];
+  for (const sess of sessions) {
+    const candidates = sess.exercises.filter((e) => !((e.workSets as any[]) || []).some((ws: any) => ws && ws.opener));
+    for (const order of ['accessory', 'primary'] as const) {
+      for (const e of candidates) {
+        if ((e.role === 'primary' ? 'primary' : 'accessory') !== order) continue;
+        const floor = order === 'primary' ? 2 : 1;
+        if (e.sets > floor) slots.push({ ex: e, floor });
+      }
+    }
+  }
+  let guard = 0;
+  while (diff > 0 && guard++ < 500) {
+    let changed = false;
+    for (const slot of slots) {
+      if (diff <= 0) break;
+      if (slot.ex.sets > slot.floor) {
+        slot.ex.sets -= 1;
+        slot.ex.workSets = slot.ex.workSets.slice(0, slot.ex.sets);
+        // Переноски/кондиция держат число сетов в подписи reps («3×20м», «3×10с»):
+        // после снятия сета подпись обязана совпадать с sets, иначе «2×3×20м».
+        if (typeof slot.ex.reps === 'string' && /^\d+×/.test(slot.ex.reps)) {
+          slot.ex.reps = slot.ex.reps.replace(/^\d+/, String(slot.ex.sets));
+        }
+        diff -= 1;
+        changed = true;
+      }
+    }
+    if (!changed) break;
+  }
+  const after = sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + e.sets, 0), 0);
+  return { before: total, after };
+}
+
 export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSportPlan {
   const weeks = clampWeeks(input.weeks);
   const daysPerWeek = clampDays(input.daysPerWeek);
@@ -728,6 +780,13 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     (input.competitionDate && (input as any).startDate
       ? phaseForDate(ww, weeks, goal, input.competitionDate, (input as any).startDate, mode)
       : phaseForWeek(ww, weeks, goal, mode)) as any;
+  // Волна объёма: амплитуда задаётся пользователем (volumeWavePct), а не «наукой».
+  // Рабочие недели чередуются база / −A / −2A; делод и тейпер не трогаем.
+  // Индекс недели сдвигается ТОЛЬКО при фактическом применении (см. конец недели):
+  // неделя, ставшая дата-/Winwood-тейпером, не должна съедать шаг волны.
+  const waveAmp = Math.min(0.2, Math.max(0, (Number((input as any).volumeWavePct) || 0) / 100));
+  let waveWeekIdx = 0;
+  const waveReport: Array<{ week: number; before: number; after: number }> = [];
   for (let w = 1; w <= weeks; w++) {
     const rawPhase = phaseAt(w);
     const nextPhase = w < weeks ? phaseAt(w + 1) : rawPhase;
@@ -735,6 +794,12 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       autoDeloadSet.has(w) && rawPhase !== 'deload' && rawPhase !== 'peaking' && nextPhase !== 'deload';
     const phase = isAutoDeload ? ('deload' as any) : rawPhase;
     const deload = phase === 'deload' || isAutoDeload;
+    const taperWeeksOuter = (input as any).taperWeeks ?? (goal === 'peaking' ? 1 : 0);
+    const isTaperWeek =
+      taperWeeksOuter > 0 &&
+      w > weeks - taperWeeksOuter &&
+      (goal === 'peaking' || phase === 'peaking' || phase === 'deload');
+    const waveWorking = !deload && !isTaperWeek;
     const sessions: StrengthSportSession[] = [];
     let weekHadTaper = false;
     // PRO: поддержка rolling (rotationDays 4) → modulo, иначе 7
@@ -742,7 +807,9 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       // Rolling 3/1: цикл считается от АБСОЛЮТНОГО дня плана, а не от дня недели,
       // иначе каждый понедельник цикл начинается заново и 3+1 превращается в 6 подряд.
       const rollingDay = (w - 1) * 7 + d;
-      const slot = (pattern as StrengthSportPattern).schedule[rollingDay % (pattern as StrengthSportPattern).rotationDays];
+      const slot = (pattern as StrengthSportPattern).schedule[
+        rollingDay % (pattern as StrengthSportPattern).rotationDays
+      ];
       if (!slot || slot.kind !== 'тренировка') continue;
       const tag = slot.sessionTag || 'strength_day';
       const character = slot.character as any;
@@ -767,7 +834,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       // C2: strongman event_day — гарантируем medley 2+1 (2 carries + 1 stone) как требует PRO
       // Contest Packet PRO: приоритизируем ивенты из заявленного контеста поверх generic
       const contest: any = (input as any).contest;
-      const isEventCapableDay = tag === 'event_day' || (mode === 'strongman' && !patternHasEventDay && tag === 'deadlift_day');
+      const isEventCapableDay =
+        tag === 'event_day' || (mode === 'strongman' && !patternHasEventDay && tag === 'deadlift_day');
       if (isEventCapableDay && mode === 'strongman' && Array.isArray(contest?.events) && contest.events.length) {
         const contestIds = contest.events.map((e: any) => e.id).filter((id: string) => typeof id === 'string');
         // вставляем контентовые carries приоритетно
@@ -1122,6 +1190,23 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         } catch {
           /* no-op */
         }
+        // Снаряд: вес покрышки/саней — отдельное поле. Если оно задано, вес в
+        // плане — % от снаряда (модель прогрессии), а не масса снаряда; если нет —
+        // это прокси сопротивления, и об этом честно сказано в заметке.
+        const implementKg =
+          id === 'tire_flip'
+            ? Number((input.workMax as any)?.tire) || 0
+            : id.startsWith('sled')
+              ? Number((input.workMax as any)?.sled) || 0
+              : 0;
+        if (id === 'tire_flip' || id.startsWith('sled')) {
+          const note = implementKg
+            ? `снаряд ${implementKg} кг · вес ниже — % от снаряда (прогрессия), не масса`
+            : id === 'tire_flip'
+              ? 'вес — прокси сопротивления; укажите вес покрышки в ПМ'
+              : 'вес — прокси сопротивления; укажите вес саней в ПМ';
+          techniqueNote = techniqueNote ? `${techniqueNote} · ${note}` : note;
+        }
         const eqFallback = (input.equipment || []).map((s: string) => String(s).toLowerCase());
         const hasSpec = eqFallback.includes('other') || eqFallback.includes('specialty') || eqFallback.length === 0;
         if (!hasSpec && isStrong(id)) {
@@ -1425,19 +1510,39 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     }
     // сортировка по дню
     sessions.sort((a, b) => a.day - b.day);
+    // Волна объёма — на неделю целиком, после всех тейперов/делодов: их сеты
+    // не трогаем (волна спорила бы с подводкой), а рабочие недели получают
+    // база / −A / −2A от того объёма, который посчитала модель.
+    // Волна работает только ВНИЗ: финализатор ограничивает 5 сетов на упражнение
+    // (perExerciseCap), поэтому «высокая» неделя — базовый объём. Индекс шага
+    // двигаем здесь же — неделя, ставшая тейпером, шаг не съедает.
+    if (waveAmp > 0 && waveWorking && !weekHadTaper) {
+      const factor = 1 - waveAmp * [0, 1, 2][waveWeekIdx % 3];
+      // Базовая неделя паттерна (factor = 1) — не «волна не применилась»:
+      // в отчёт попадают только недели, где снижение действительно ожидалось.
+      if (factor < 1) waveReport.push({ week: w, ...applyVolumeWave(sessions, factor) });
+      waveWeekIdx++;
+    }
     const totalSets = sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + e.sets, 0), 0);
     const totalTonnage = sessions.reduce(
       (s, sess) => s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0),
       0,
     );
-    const taperWeeksOuter = (input as any).taperWeeks ?? (goal === 'peaking' ? 1 : 0);
-    const isTaperWeek =
-      taperWeeksOuter > 0 &&
-      w > weeks - taperWeeksOuter &&
-      (goal === 'peaking' || phase === 'peaking' || phase === 'deload');
     // Дата-/Winwood-тейпер не выставлял week.taper, и такие недели попадали в
     // базу среднего объёма финализатора → ложное «делод > 60%». Помечаем неделю.
     weeksData.push({ week: w, phase, deload, taper: isTaperWeek || weekHadTaper, sessions, totalSets, totalTonnage });
+  }
+  // Волна объёма — отчёт по факту: параметр может примениться частично
+  // (минимум сетов), и об этом надо сказать, а не обещать амплитуду.
+  const waveFlatWeeks: number[] = [];
+  if (waveReport.length) {
+    const maxDrop = Math.max(
+      ...waveReport.map((r) => (r.before > 0 ? Math.round(((r.before - r.after) / r.before) * 100) : 0)),
+    );
+    rationale.push(
+      `Волна объёма: параметр ${Math.round(waveAmp * 100)}% → недели база/−A/−2A, фактическое снижение до −${maxDrop}% (целые сеты)`,
+    );
+    waveFlatWeeks.push(...waveReport.filter((r) => r.before > 0 && r.after >= r.before).map((r) => r.week));
   }
   // Planner PRO P7-opener: строка только если сингл реально вшит (честно, не декларативно).
   if (openerDone) rationale.push(`${PRO_OPENER_NOTE}${openerExName ? ` — ${openerExName}` : ''}`);
@@ -1502,6 +1607,10 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   // Валидация
   const warnings: string[] = [];
   const errors: string[] = [];
+  // Волна объёма: недели, где снизить не удалось (все упражнения на минимуме).
+  if (waveFlatWeeks.length) {
+    warnings.push(`Волна объёма: нед ${waveFlatWeeks.join(', ')} не снижены — все упражнения уже на минимуме сетов`);
+  }
   // P0-5 честность: пустой/невалидный workMax не должен молча давать «веса из воздуха».
   const wmRaw = (input.workMax || {}) as Record<string, unknown>;
   const hasValidWorkMax = Object.keys(wmRaw).some((k) => {
@@ -1687,7 +1796,9 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       ...new Set(
         weeksData
           .flatMap((w) => w.sessions)
-          .filter((x) => x.sessionTag === 'event_day' || x.sessionTag === 'overhead_day' || x.sessionTag === 'deadlift_day')
+          .filter(
+            (x) => x.sessionTag === 'event_day' || x.sessionTag === 'overhead_day' || x.sessionTag === 'deadlift_day',
+          )
           .flatMap((x) => x.exercises.map((e) => e.id))
           .filter(isStrongmanMockEventId),
       ),

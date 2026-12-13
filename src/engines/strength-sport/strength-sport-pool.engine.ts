@@ -156,6 +156,10 @@ export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number
   // от overheadPress 60 и весь план лога уезжал в 160% ПМ.
   if (id === 'log_press') return wm.logPress || wm.overheadPress || wm.bench || 60;
   if (['deadlift','sumo_dl','rdl','deficit_pull','pause_pull'].includes(id) || id.includes('deadlift')) return wm.deadlift || 120;
+  // Снаряд (покрышка/сани) — свой вес, а не прокси от приседа/становой.
+  // Пусто — старый фолбэк (совместимость), но в плане будет честная подпись.
+  if (id === 'tire_flip') return (wm as any).tire || wm.backSquat || 100;
+  if (id.startsWith('sled')) return (wm as any).sled || wm.deadlift || 120;
   if (id === 'yoke_walk') return (wm as any).yokeWalk || wm.deadlift || 180;
   if (id === 'frame_carry') return (wm as any).frameCarry || (wm as any).farmersWalk || wm.deadlift || 140;
   if (id === 'husafell_carry') return (wm as any).husafellCarry || (wm as any).farmersWalk || wm.deadlift || 140;

@@ -104,7 +104,9 @@ describe('P1: wizard — персист согласия и хронология
     const src = read(WIZARD);
     // голый setItem без условия писал бы '' в стор (мусорный ключ навсегда)
     expect(src).not.toMatch(/try\s*\{\s*localStorage\.setItem\('he_ss_cycle_v1', cycleId\)/);
-    expect(src).toMatch(/if \(cycleId\) localStorage\.setItem\('he_ss_cycle_v1', cycleId\);\s*else localStorage\.removeItem/);
+    expect(src).toMatch(
+      /if \(cycleId\) localStorage\.setItem\('he_ss_cycle_v1', cycleId\);\s*else localStorage\.removeItem/,
+    );
   });
 
   it('окно ACWR сортируется по дате (не по порядку вставки)', () => {
@@ -124,7 +126,10 @@ describe('P1: handleBuildSeason честен при отказе', () => {
     const block = src.slice(start, end > start ? end : start + 1400);
     // catch с пустым телом (молчаливый отказ) — проверяем ВНЕШНИЙ try,
     // вложенный `try { console.warn } catch {}` — законный guard для консоли
-    const outerCatch = block.replace(/try \{ console\.warn\([^)]*\)[^;]*; \} catch \{\}/g, '');
+    // catch с телом (читаемый отказ) — проверяем внешний try,
+    // исключая `try { console.warn(...) } catch {}` — законный guard для console
+    // (Prettier может разложить его на строки, поэтому regex терпит переводы строк).
+    const outerCatch = block.replace(/try \{\s*console\.warn\([^)]*\)[^;]*;\s*\} catch \{\}/g, '');
     expect(outerCatch).not.toContain('catch {}');
     expect(outerCatch).toContain('setMsg(`⛔ Сезон не собран');
     // gpp/transition из состояния, не хардкод 4/2
@@ -132,6 +137,6 @@ describe('P1: handleBuildSeason честен при отказе', () => {
     expect(block).toContain('transitionWeeks: seasonTransWeeks');
     // plan! убран: без плана сборка падала молча
     expect(block).not.toContain('[plan!, p2]');
-    expect(block).toContain("if (!plan)");
+    expect(block).toContain('if (!plan)');
   });
 });

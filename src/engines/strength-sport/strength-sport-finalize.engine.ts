@@ -230,9 +230,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
   for (const wk of plan.weeksData) {
     if (wk.deload && !faithfulCycle) {
       const baseWeeks = plan.weeksData.filter((w) => !w.deload && !w.taper && (w.totalSets || 0) > 0);
-      const avg = baseWeeks.length
-        ? baseWeeks.reduce((s, w) => s + (w.totalSets || 0), 0) / baseWeeks.length
-        : 0;
+      const avg = baseWeeks.length ? baseWeeks.reduce((s, w) => s + (w.totalSets || 0), 0) / baseWeeks.length : 0;
       if (avg > 0 && (wk.totalSets || 0) > avg * 0.6 + 0.5) {
         warnings.push(
           `Делод нед ${wk.week}: объём ${wk.totalSets} > 60% рабочей недели (${Math.round(avg)}) — делод должен быть легче (Helms 45-50%).`,
@@ -352,14 +350,7 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     liftsClean: wk.sessions
       .flatMap((s: any) =>
         s.exercises.filter((e: any) =>
-          [
-            'clean_and_jerk',
-            'hang_clean',
-            'power_clean',
-            'muscle_clean',
-            'push_jerk',
-            'split_jerk',
-          ].includes(e.id),
+          ['clean_and_jerk', 'hang_clean', 'power_clean', 'muscle_clean', 'push_jerk', 'split_jerk'].includes(e.id),
         ),
       )
       .reduce((a: number, e: any) => a + e.workSets.reduce((x: number, s: any) => x + s.reps, 0), 0),
@@ -1237,6 +1228,11 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
           return wm.logPress || wm.overheadPress || 60;
         if (['car_deadlift_18', 'car_deadlift_side', 'deadlift_max', 'axle_deadlift'].includes(id))
           return wm.deadlift || 140;
+        // Покрышка/сани — свой снаряд, а не generic 100 кг: прогноз очков
+        // иначе считался от выдуманной базы. Фолбэки — как в basePmFor:
+        // покрышка 100 (присед), сани 120 (становая).
+        if (id === 'tire_flip') return wm.tire || wm.backSquat || 100;
+        if (id.startsWith('sled')) return wm.sled || wm.deadlift || 120;
         return 100;
       };
       const rows = contestAny.events.map((e: any) => {

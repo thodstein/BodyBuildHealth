@@ -28,7 +28,12 @@ import { shiftIsoDate, localIsoDate } from '../../core/local-date';
 export type SSSeasonPhase = 'gpp' | 'base' | 'build' | 'peak' | 'taper' | 'transition';
 
 export const SEASON_PHASE_META: Record<SSSeasonPhase, { label: string; short: string; color: string; desc: string }> = {
-  gpp: { label: 'GPP / межсезонье', short: 'GPP', color: '#30d158', desc: 'Общая подготовка: масса и работоспособность' },
+  gpp: {
+    label: 'GPP / межсезонье',
+    short: 'GPP',
+    color: '#30d158',
+    desc: 'Общая подготовка: масса и работоспособность',
+  },
   base: { label: 'База', short: 'База', color: '#0a84ff', desc: 'Техника/объём, фундамент силы' },
   build: { label: 'Наращивание', short: 'Наращ.', color: '#f59e0b', desc: 'Интенсивность и силовая работа' },
   peak: { label: 'Пик', short: 'Пик', color: '#ef4444', desc: 'Максимальные проценты, свежесть' },
@@ -40,12 +45,7 @@ export const SEASON_PHASE_ORDER: SSSeasonPhase[] = ['gpp', 'base', 'build', 'pea
 
 // ——— Пресеты сезона ———
 export type SSSeasonPresetId =
-  | 'single_peak'
-  | 'double_peak'
-  | 'comp_prep'
-  | 'beginner_year'
-  | 'off_season_strength'
-  | 'event_specialization';
+  'single_peak' | 'double_peak' | 'comp_prep' | 'beginner_year' | 'off_season_strength' | 'event_specialization';
 
 export interface SSSeasonPresetPhase {
   phase: SSSeasonPhase;
@@ -259,7 +259,16 @@ function hasSpecialty(equipment?: string[]): boolean {
 export function rankCyclesForSeasonPhase(
   mode: SSCycleMode,
   phase: SSSeasonPhase,
-  opts: { level: string; targetWeeks: number; equipment?: string[]; age?: number; cycleConsent?: boolean; daysPerWeek?: number; weakPoints?: string[]; goal?: string },
+  opts: {
+    level: string;
+    targetWeeks: number;
+    equipment?: string[];
+    age?: number;
+    cycleConsent?: boolean;
+    daysPerWeek?: number;
+    weakPoints?: string[];
+    goal?: string;
+  },
 ): Array<{ cycle: SSCycleTemplate; score: number; reasons: string[]; blocked?: string }> {
   const specialty = hasSpecialty(opts.equipment);
   const lvl = LEVEL_RANK[opts.level] ?? 1;
@@ -271,30 +280,54 @@ export function rankCyclesForSeasonPhase(
     let score = 50;
     // Свой режим приоритетнее: ТА-сезон берёт ТА-циклы, стронг — стронговые,
     // а гибридный сезон — гибридные (штанга + ивенты в одном блоке).
-    if (t.meta.mode === mode) { score += 10; reasons.push('свой режим +10'); }
-    else if (mode === 'hybrid' && t.meta.mode === 'hybrid') { score += 8; reasons.push('гибридный цикл +8'); }
+    if (t.meta.mode === mode) {
+      score += 10;
+      reasons.push('свой режим +10');
+    } else if (mode === 'hybrid' && t.meta.mode === 'hybrid') {
+      score += 8;
+      reasons.push('гибридный цикл +8');
+    }
     // Фаза
     const cp = cycleSeasonPhase(t);
-    if (cp === phase) { score += 30; reasons.push(`фаза ${phase} совпала +30`); }
+    if (cp === phase) {
+      score += 30;
+      reasons.push(`фаза ${phase} совпала +30`);
+    }
     // Профессиональные ограничения длительности фаз-обёрток:
     // тейпер — только тейпер-цикл (≤4 нед, интенсивность сохранена),
     // переход — только короткий режим-нейтральный цикл (≤3 нед).
     if (phase === 'taper') {
       const isTaper = cp === 'taper' && m.weeks <= 4;
-      if (isTaper) { score += 50; reasons.push('тейпер-цикл +50'); }
-      else { score -= 70; reasons.push('не тейпер-цикл −70'); }
+      if (isTaper) {
+        score += 50;
+        reasons.push('тейпер-цикл +50');
+      } else {
+        score -= 70;
+        reasons.push('не тейпер-цикл −70');
+      }
     }
     if (phase === 'transition') {
       const isTransit = cp === 'transition' && m.weeks <= 3;
-      if (isTransit) { score += 50; reasons.push('переходный цикл +50'); }
-      else { score -= 70; reasons.push('не переходный цикл −70'); }
+      if (isTransit) {
+        score += 50;
+        reasons.push('переходный цикл +50');
+      } else {
+        score -= 70;
+        reasons.push('не переходный цикл −70');
+      }
     }
     if (phase === 'peak') {
       // Пик — именно пиковый блок; тейпер-цикл здесь недопустим,
       // пиковый с тейпером/mock внутри — идеален.
       if (cp === 'peak') score += 20;
-      if (cp === 'taper') { score -= 40; reasons.push('тейпер-цикл не «пик» −40'); }
-      if (m.taperWeeks?.length || m.mockWeeks?.length) { score += 10; reasons.push('пик с тейпером/mock +10'); }
+      if (cp === 'taper') {
+        score -= 40;
+        reasons.push('тейпер-цикл не «пик» −40');
+      }
+      if (m.taperWeeks?.length || m.mockWeeks?.length) {
+        score += 10;
+        reasons.push('пик с тейпером/mock +10');
+      }
     }
     if (cp !== phase) {
       // Соседние фазы допустимы (base↔build↔peak), переход — только короткие
@@ -306,11 +339,18 @@ export function rankCyclesForSeasonPhase(
     }
     // Уровень. Цикл, который СЛОЖНЕЕ пользователя, штрафуется жёстко
     // (новичку не ставим intermediate-only спец-блоки); проще — мягкий штраф.
-    if (m.level.includes(opts.level as any)) { score += 25; reasons.push('уровень совпал +25'); }
-    else {
+    if (m.level.includes(opts.level as any)) {
+      score += 25;
+      reasons.push('уровень совпал +25');
+    } else {
       const minCycle = Math.min(...m.level.map((l) => LEVEL_RANK[l] ?? 1));
-      if (minCycle > lvl) { score -= 35; reasons.push(`цикл сложнее (${m.level.join('/')}) −35`); }
-      else { score -= 6; reasons.push(`цикл проще (${m.level.join('/')}) −6`); }
+      if (minCycle > lvl) {
+        score -= 35;
+        reasons.push(`цикл сложнее (${m.level.join('/')}) −35`);
+      } else {
+        score -= 6;
+        reasons.push(`цикл проще (${m.level.join('/')}) −6`);
+      }
     }
     // Длина блока
     const dLen = Math.abs(m.weeks - opts.targetWeeks);
@@ -327,26 +367,63 @@ export function rankCyclesForSeasonPhase(
       }
     }
     // Снаряды
-    if (m.needsSpecialty && !specialty) { score -= 12; reasons.push('без снарядов −12 (фолбэк)'); }
+    if (m.needsSpecialty && !specialty) {
+      score -= 12;
+      reasons.push('без снарядов −12 (фолбэк)');
+    }
     // Возраст
-    if ((opts.age ?? 0) >= 50 && m.bulgarian) { out.push({ cycle: t, score: -1000, reasons, blocked: 'daily-max запрещён 50+' }); continue; }
-    if ((opts.age ?? 0) >= 40 && m.sessionsPerWeek >= 6) { score -= 14; reasons.push('40+: 6д/нед −14'); }
+    if ((opts.age ?? 0) >= 50 && m.bulgarian) {
+      out.push({ cycle: t, score: -1000, reasons, blocked: 'daily-max запрещён 50+' });
+      continue;
+    }
+    if ((opts.age ?? 0) >= 40 && m.sessionsPerWeek >= 6) {
+      score -= 14;
+      reasons.push('40+: 6д/нед −14');
+    }
     // Болгарский гейт
     if (m.bulgarian) {
-      if (lvl < 2) { out.push({ cycle: t, score: -1000, reasons, blocked: 'daily-max только advanced+' }); continue; }
-      if (!opts.cycleConsent) { out.push({ cycle: t, score: -1000, reasons, blocked: 'daily-max — нужно согласие' }); continue; }
+      if (lvl < 2) {
+        out.push({ cycle: t, score: -1000, reasons, blocked: 'daily-max только advanced+' });
+        continue;
+      }
+      if (!opts.cycleConsent) {
+        out.push({ cycle: t, score: -1000, reasons, blocked: 'daily-max — нужно согласие' });
+        continue;
+      }
     }
     // Цель
-    if (opts.goal === 'technique' && (m.tags || []).includes('technique')) { score += 12; reasons.push('техника: техничный цикл +12'); }
-    if (opts.goal === 'hypertrophy' && (m.tags || []).some((x) => ['gpp', 'hypertrophy', 'mass'].includes(x))) { score += 12; reasons.push('масса: GPP/гипертрофия +12'); }
-    if (opts.goal === 'peaking' && phase === 'peak' && (m.taperWeeks?.length || m.mockWeeks?.length)) { score += 10; reasons.push('пик: тейпер/mock +10'); }
+    if (opts.goal === 'technique' && (m.tags || []).includes('technique')) {
+      score += 12;
+      reasons.push('техника: техничный цикл +12');
+    }
+    if (opts.goal === 'hypertrophy' && (m.tags || []).some((x) => ['gpp', 'hypertrophy', 'mass'].includes(x))) {
+      score += 12;
+      reasons.push('масса: GPP/гипертрофия +12');
+    }
+    if (opts.goal === 'peaking' && phase === 'peak' && (m.taperWeeks?.length || m.mockWeeks?.length)) {
+      score += 10;
+      reasons.push('пик: тейпер/mock +10');
+    }
     // Слабые точки (токены) — как в селекторе
     if (opts.weakPoints?.length) {
       const ids: string[] = [];
-      try { for (const wk of t.weeks) for (const d of wk) for (const e of d.exercises) ids.push(String(e.id).toLowerCase()); } catch { /* пусто */ }
-      const toks = opts.weakPoints.flatMap((w) => String(w).toLowerCase().split(/[^a-zа-яё]+/)).filter((x) => x.length > 2);
+      try {
+        for (const wk of t.weeks) for (const d of wk) for (const e of d.exercises) ids.push(String(e.id).toLowerCase());
+      } catch {
+        /* пусто */
+      }
+      const toks = opts.weakPoints
+        .flatMap((w) =>
+          String(w)
+            .toLowerCase()
+            .split(/[^a-zа-яё]+/),
+        )
+        .filter((x) => x.length > 2);
       const hit = toks.filter((tk) => ids.some((id) => id.includes(tk) || tk.includes(id))).length;
-      if (hit > 0) { score += Math.min(14, hit * 7); reasons.push(`слабые покрыты ${hit} +${Math.min(14, hit * 7)}`); }
+      if (hit > 0) {
+        score += Math.min(14, hit * 7);
+        reasons.push(`слабые покрыты ${hit} +${Math.min(14, hit * 7)}`);
+      }
     }
     out.push({ cycle: t, score, reasons });
   }
@@ -386,7 +463,10 @@ export function recommendSeasonPresetId(input: SSSeasonInput): SSSeasonPresetId 
 }
 
 /** Масштабирование весов пресета под горизонт (мин 1 нед/фаза, тейпер/переход ≥1). */
-export function scalePresetPhases(preset: SSSeasonPreset, weeks?: number): Array<SSSeasonPresetPhase & { targetWeeks: number }> {
+export function scalePresetPhases(
+  preset: SSSeasonPreset,
+  weeks?: number,
+): Array<SSSeasonPresetPhase & { targetWeeks: number }> {
   const totalW = preset.phases.reduce((a, p) => a + p.weight, 0);
   const target = weeks && weeks > 0 ? Math.round(weeks) : totalW;
   const out: Array<SSSeasonPresetPhase & { targetWeeks: number }> = [];
@@ -403,14 +483,19 @@ export function scalePresetPhases(preset: SSSeasonPreset, weeks?: number): Array
 export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
   // Планирование ОТ ДАТЫ: если заданы и дата старта, и дата соревнования —
   // горизонт берётся из календаря (сколько недель реально осталось).
-  const dateWeeks = input.competitionDate && input.startDate
-    ? weeksUntilDate(input.competitionDate, input.startDate)
-    : null;
+  const dateWeeks =
+    input.competitionDate && input.startDate ? weeksUntilDate(input.competitionDate, input.startDate) : null;
   const useDateHorizon = dateWeeks != null;
   let presetId = recommendSeasonPresetId(input);
   const lvl = LEVEL_RANK[input.level] ?? 1;
   // Короткое окно (4-16 нед) — это не «год», а соревновательный блок
-  if (useDateHorizon && (dateWeeks as number) <= 16 && (dateWeeks as number) >= 1 && lvl > 0 && presetId !== 'comp_prep') {
+  if (
+    useDateHorizon &&
+    (dateWeeks as number) <= 16 &&
+    (dateWeeks as number) >= 1 &&
+    lvl > 0 &&
+    presetId !== 'comp_prep'
+  ) {
     presetId = 'comp_prep';
   }
   const preset = getSeasonPreset(presetId) || SEASON_PRESETS[0];
@@ -446,12 +531,17 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
   }
   const scaled = scalePresetPhases(preset, horizon);
   rationale.push(`🧭 Сезон: ${preset.label} · горизонт ${horizon} нед`);
-  if (horizon > 52) warnings.push(`Горизонт ${horizon} нед > 52 — типичный сезон ≤52; рассмотрите два сезона или двухпиковый пресет`);
-  if (input.competitionDate) rationale.push(`⚓ Дата старта: ${input.competitionDate} — тейпер ставится в хвост сезона`);
+  if (horizon > 52)
+    warnings.push(`Горизонт ${horizon} нед > 52 — типичный сезон ≤52; рассмотрите два сезона или двухпиковый пресет`);
+  if (input.competitionDate)
+    rationale.push(`⚓ Дата старта: ${input.competitionDate} — тейпер ставится в хвост сезона`);
   if (input.competitionDate && lvl === 0) {
     warnings.push('Новичку пик к дате не строится: сезон базовый, дата старта — ориентир, не повод для пикового блока');
   }
-  if (!hasSpecialty(input.equipment)) warnings.push('Нет спец-снарядов: циклы с ивентами соберутся с фолбэком (коэффы STRONG_FALLBACK_COEFF, бейдж в плане)');
+  if (!hasSpecialty(input.equipment))
+    warnings.push(
+      'Нет спец-снарядов: циклы с ивентами соберутся с фолбэком (коэффы STRONG_FALLBACK_COEFF, бейдж в плане)',
+    );
 
   const blocks: SSSeasonBlockPlan[] = [];
   const used: string[] = [];
@@ -469,14 +559,17 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
   const pushBlock = (phase: SSSeasonPhase, cycle: SSCycleTemplate, targetWeeks: number, label: string) => {
     used.push(cycle.meta.id);
     const dW = cycle.meta.weeks - targetWeeks;
-    const note = dW === 0
-      ? 'длина 1-в-1'
-      : dW > 0
-        ? `цикл длиннее плана на ${dW} нед (возьмутся все ${cycle.meta.weeks} нед)`
-        : `цикл короче плана на ${Math.abs(dW)} нед (фаза ${cycle.meta.weeks} нед)`;
+    const note =
+      dW === 0
+        ? 'длина 1-в-1'
+        : dW > 0
+          ? `цикл длиннее плана на ${dW} нед (возьмутся все ${cycle.meta.weeks} нед)`
+          : `цикл короче плана на ${Math.abs(dW)} нед (фаза ${cycle.meta.weeks} нед)`;
     if (Math.abs(dW) >= 3) warnings.push(`Фаза «${label}»: ${note}`);
     if (!cycle.meta.level.includes(input.level as any)) {
-      warnings.push(`Фаза «${label}»: цикл уровня ${cycle.meta.level.join('/')} при вашем ${input.level} — следите за нагрузкой`);
+      warnings.push(
+        `Фаза «${label}»: цикл уровня ${cycle.meta.level.join('/')} при вашем ${input.level} — следите за нагрузкой`,
+      );
     }
     blocks.push({ phase, cycleId: cycle.meta.id, weeks: cycle.meta.weeks, title: cycle.meta.title, targetWeeks, note });
   };
@@ -486,11 +579,14 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
     const strictBeginner = (LEVEL_RANK[input.level] ?? 1) === 0 && (ph.phase === 'peak' || ph.phase === 'taper');
     let cycle: SSCycleTemplate | null;
     if (strictBeginner) {
-      const cand = rankCyclesForSeasonPhase(input.mode, ph.phase, pickOpts(ph.targetWeeks))
-        .filter((r) => !r.blocked && r.cycle.meta.level.includes('beginner') && cycleSeasonPhase(r.cycle) === ph.phase);
+      const cand = rankCyclesForSeasonPhase(input.mode, ph.phase, pickOpts(ph.targetWeeks)).filter(
+        (r) => !r.blocked && r.cycle.meta.level.includes('beginner') && cycleSeasonPhase(r.cycle) === ph.phase,
+      );
       cycle = cand[0]?.cycle || null;
       if (!cycle) {
-        warnings.push(`Фаза «${ph.label}»: новичку пик/тейпер не ставится (нет beginner-цикла фазы) — пропущена, тест-неделя внутри базы`);
+        warnings.push(
+          `Фаза «${ph.label}»: новичку пик/тейпер не ставится (нет beginner-цикла фазы) — пропущена, тест-неделя внутри базы`,
+        );
         continue;
       }
     } else {
@@ -512,8 +608,9 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
   // Добор подбирает цикл, который ФАКТИЧЕСКИ влезает в остаток (≤52 и ≈горизонт)
   const pickFitting = (phase: SSSeasonPhase, targetWeeks: number, maxWeeks: number): SSCycleTemplate | null => {
     const cap = Math.min(maxWeeks, 52 - totalWeeks);
-    const cand = rankCyclesForSeasonPhase(input.mode, phase, pickOpts(targetWeeks))
-      .filter((r) => !r.blocked && r.cycle.meta.weeks <= cap && !used.slice(-1).includes(r.cycle.meta.id));
+    const cand = rankCyclesForSeasonPhase(input.mode, phase, pickOpts(targetWeeks)).filter(
+      (r) => !r.blocked && r.cycle.meta.weeks <= cap && !used.slice(-1).includes(r.cycle.meta.id),
+    );
     return cand[0]?.cycle || null;
   };
   while (allowFill && horizon - totalWeeks >= 4 && (beginner || peaks < 3) && guard++ < 8) {
@@ -523,7 +620,11 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
     if (beginner) {
       if (lastPhase !== 'transition') {
         const tr = pickFitting('transition', 2, 3);
-        if (tr) { pushBlock('transition', tr, 2, 'Переход (добор)'); totalWeeks += tr.meta.weeks; continue; }
+        if (tr) {
+          pushBlock('transition', tr, 2, 'Переход (добор)');
+          totalWeeks += tr.meta.weeks;
+          continue;
+        }
       }
       const ph2: SSSeasonPhase = lastPhase === 'base' ? 'gpp' : 'base';
       const c = pickFitting(ph2, 8, 10);
@@ -534,13 +635,19 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
     }
     if (lastPhase !== 'transition') {
       const tr = pickFitting('transition', 2, 3);
-      if (tr) { pushBlock('transition', tr, 2, 'Переход (добор)'); totalWeeks += tr.meta.weeks; }
+      if (tr) {
+        pushBlock('transition', tr, 2, 'Переход (добор)');
+        totalWeeks += tr.meta.weeks;
+      }
     }
     const pk = pickFitting('peak', 8, 12) || pickFitting('peak', 4, 6) || pickFitting('peak', 2, 3);
     if (!pk) break;
     if (horizon - totalWeeks - pk.meta.weeks >= 4) {
       const bld = pickFitting('build', 8, 12) || pickFitting('build', 6, 8);
-      if (bld) { pushBlock('build', bld, 8, 'Наращивание (добор)'); totalWeeks += bld.meta.weeks; }
+      if (bld) {
+        pushBlock('build', bld, 8, 'Наращивание (добор)');
+        totalWeeks += bld.meta.weeks;
+      }
     }
     pushBlock('peak', pk, 8, 'Пик (добор)');
     totalWeeks += pk.meta.weeks;
@@ -550,25 +657,82 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
   if (!blocks.length) warnings.push('Сезон не собран: ни один блок не подобран — проверьте режим/уровень');
   if (totalWeeks > 52) warnings.push(`Сезон ${totalWeeks} нед > 52 — урежьте горизонт или разбейте на два сезона`);
   if (blocks.length && horizon - totalWeeks >= 4) {
-    warnings.push(`Горизонт ${horizon} нед, сезон ${totalWeeks} нед: не хватило валидных циклов — добавьте блок вручную или выберите пресет «Два пика»`);
+    warnings.push(
+      `Горизонт ${horizon} нед, сезон ${totalWeeks} нед: не хватило валидных циклов — добавьте блок вручную или выберите пресет «Два пика»`,
+    );
   }
   if (blocks.length && totalWeeks - horizon >= 4) {
-    warnings.push(`Сезон ${totalWeeks} нед длиннее окна ${horizon} нед на ${totalWeeks - horizon}: старт не помещается — уберите блок или возьмите короткие циклы (тейпер-2/пик-4)`);
+    warnings.push(
+      `Сезон ${totalWeeks} нед длиннее окна ${horizon} нед на ${totalWeeks - horizon}: старт не помещается — уберите блок или возьмите короткие циклы (тейпер-2/пик-4)`,
+    );
   }
-  if (totalWeeks !== horizon && blocks.length) rationale.push(`Итог ${totalWeeks} нед (сумма длин циклов; расхождение с горизонтом — честное)`);
+  if (totalWeeks !== horizon && blocks.length)
+    rationale.push(`Итог ${totalWeeks} нед (сумма длин циклов; расхождение с горизонтом — честное)`);
 
   // Возрастные/уровневые заметки
   if ((input.age ?? 0) >= 40) rationale.push('Masters 40+: 6-дневные циклы штрафуются при подборе, daily-max исключён');
   if ((LEVEL_RANK[input.level] ?? 1) === 0) rationale.push('Новичок: daily-max-циклы исключены подбором');
 
-  return { presetId, presetLabel: preset.label, mode: input.mode, totalWeeks, requestedWeeks: horizon, blocks, rationale, warnings, inputSig: seasonInputSignature(input) };
+  return {
+    presetId,
+    presetLabel: preset.label,
+    mode: input.mode,
+    totalWeeks,
+    requestedWeeks: horizon,
+    blocks,
+    rationale,
+    warnings,
+    inputSig: seasonInputSignature(input),
+  };
 }
 
 // ——— Сборка сезона ———
+/**
+ * Куда расширить горизонт сезона: фактическая длина, если она больше заявленной
+ * и влезает в 52 нед; иначе null (расширять нечего или уже за пределом).
+ * Чистая функция — UI показывает по ней кнопку, тест проверяет границы.
+ */
+export function seasonExtendTarget(
+  plan: Pick<SSSeasonPlan, 'totalWeeks' | 'requestedWeeks'> | null | undefined,
+  maxWeeks = 52,
+): number | null {
+  if (!plan) return null;
+  const total = Number(plan.totalWeeks) || 0;
+  const req = Number(plan.requestedWeeks) || 0;
+  if (total <= req || total > maxWeeks) return null;
+  return total;
+}
+
+/**
+ * Принять фактическую длину сезона как горизонт (кнопка «Расширить до N нед»).
+ *
+ * Блоки НЕ пересобираются: это не новый подбор под другое число недель, иначе
+ * план дрейфовал бы (22 → 24 → 24 на каждом нажатии). Меняется только заявленный
+ * горизонт и снимается предупреждение «сезон длиннее окна» — потому что окно и
+ * есть фактическая длина, подтверждённая пользователем.
+ *
+ * `inputSig` остаётся сигнатурой прежнего входа (горизонта): вызывающий UI
+ * пересчитывает её под новый горизонт, если держит вход сезона отдельно.
+ */
+export function widenSeasonHorizon(plan: SSSeasonPlan | null, opts?: { maxWeeks?: number }): SSSeasonPlan | null {
+  const target = seasonExtendTarget(plan, opts?.maxWeeks ?? 52);
+  if (!plan || target == null) return null;
+  const warnings = (plan.warnings || []).filter((w) => !/длиннее окна/.test(w));
+  const rationale = (plan.rationale || [])
+    .filter((r) => !/расхождение с горизонтом/.test(r))
+    .concat(`📐 Горизонт расширен до ${target} нед (подтверждено): блоки те же, длина честная`);
+  return { ...plan, requestedWeeks: target, warnings, rationale };
+}
+
 export function buildSeasonPlan(
   plan: SSSeasonPlan,
   baseInput: StrengthSportInput,
-  opts?: { cycleMode?: 'faithful' | 'adapt'; competitionDate?: string; taperWeeks?: number; progressBetweenBlocks?: boolean },
+  opts?: {
+    cycleMode?: 'faithful' | 'adapt';
+    competitionDate?: string;
+    taperWeeks?: number;
+    progressBetweenBlocks?: boolean;
+  },
 ): AnnualSS {
   if (!plan.blocks.length) throw new Error('Сезон пуст — нет блоков для сборки');
   const annual = buildAnnualFromSSCycles(
@@ -598,7 +762,8 @@ export function validateSeasonPeriodization(plan: SSSeasonPlan): { ok: boolean; 
   }
   // 2) Два пика подряд без перехода
   for (let i = 1; i < phases.length; i++) {
-    if (phases[i] === 'peak' && phases[i - 1] === 'peak') warnings.push(`Блоки ${i} и ${i + 1}: два пика подряд без перехода`);
+    if (phases[i] === 'peak' && phases[i - 1] === 'peak')
+      warnings.push(`Блоки ${i} и ${i + 1}: два пика подряд без перехода`);
   }
   // 3) Тейпер в хвосте (последний или предпоследний с переходом)
   if (phases.includes('taper')) {
@@ -610,8 +775,10 @@ export function validateSeasonPeriodization(plan: SSSeasonPlan): { ok: boolean; 
   }
   // 3a) Длительности фаз-обёрток: тейпер 1-2 нед, переход до 4 нед
   for (const b of plan.blocks) {
-    if (b.phase === 'taper' && b.weeks > 2) warnings.push(`Тейпер ${b.weeks} нед (${b.title}) — должен быть 1-2 нед (объём ↓, интенсивность сохранена)`);
-    if (b.phase === 'transition' && b.weeks > 4) warnings.push(`Переход ${b.weeks} нед (${b.title}) — должен быть коротким (≤4 нед)`);
+    if (b.phase === 'taper' && b.weeks > 2)
+      warnings.push(`Тейпер ${b.weeks} нед (${b.title}) — должен быть 1-2 нед (объём ↓, интенсивность сохранена)`);
+    if (b.phase === 'transition' && b.weeks > 4)
+      warnings.push(`Переход ${b.weeks} нед (${b.title}) — должен быть коротким (≤4 нед)`);
   }
   // 3b) Мульти-пик не более 3 (иначе «вечный пик»)
   const peakCount = phases.filter((p) => p === 'peak').length;
@@ -659,7 +826,7 @@ export function seasonTimeline(annual: AnnualSS): SSSeasonTimelineRow[] {
     const plan = b.plan;
     const cycle = plan?.inputSnapshot?.cycleId as string | undefined;
     const t = cycle ? SS_CYCLES.find((c) => c.meta.id === cycle) : undefined;
-    const phase: SSSeasonPhase = t ? cycleSeasonPhase(t) : (b.weeks <= 2 ? 'transition' : 'build');
+    const phase: SSSeasonPhase = t ? cycleSeasonPhase(t) : b.weeks <= 2 ? 'transition' : 'build';
     const meta = SEASON_PHASE_META[phase];
     rows.push({
       index: i + 1,
@@ -756,7 +923,7 @@ export function activeSeasonBlockForDate(
         const weekInBlock = week - w + 1;
         const cid = b.plan?.inputSnapshot?.cycleId as string | undefined;
         const t = cid ? SS_CYCLES.find((c) => c.meta.id === cid) : undefined;
-        const phase: SSSeasonPhase = t ? cycleSeasonPhase(t) : (b.weeks <= 2 ? 'transition' : 'build');
+        const phase: SSSeasonPhase = t ? cycleSeasonPhase(t) : b.weeks <= 2 ? 'transition' : 'build';
         const meta = SEASON_PHASE_META[phase];
         const wd: any = b.plan?.weeksData?.[weekInBlock - 1];
         return {
@@ -777,7 +944,9 @@ export function activeSeasonBlockForDate(
       w += b.weeks;
     }
     return null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 // ——— Визуальный таймлайн (по плану сезона, без AnnualSS) ———
@@ -819,7 +988,10 @@ export function seasonPlanWeekCells(plan: SSSeasonPlan): SSSeasonWeekCell[] {
 }
 
 /** Текстовая сводка сезона (для буфера/тренера/тоста). */
-export function buildSeasonSummaryText(plan: SSSeasonPlan, opts?: { modeLabel?: string; competitionDate?: string }): string {
+export function buildSeasonSummaryText(
+  plan: SSSeasonPlan,
+  opts?: { modeLabel?: string; competitionDate?: string },
+): string {
   const lines: string[] = [];
   lines.push(`СЕЗОН · ${plan.presetLabel}${opts?.modeLabel ? ` · ${opts.modeLabel}` : ''}`);
   lines.push(`Горизонт ${plan.requestedWeeks} нед · собрано ${plan.totalWeeks} нед · блоков ${plan.blocks.length}`);
@@ -846,23 +1018,34 @@ export function buildSeasonSummaryText(plan: SSSeasonPlan, opts?: { modeLabel?: 
   return lines.join('\n');
 }
 
-const escH = (s: unknown): string => String(s ?? '')
-  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
-  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+const escH = (s: unknown): string =>
+  String(s ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
 
 /** Печатная HTML-сводка сезона (все пользовательские строки — escaped). */
-export function buildSeasonPrintHtml(plan: SSSeasonPlan, opts?: { modeLabel?: string; competitionDate?: string; startDate?: string }): string {
+export function buildSeasonPrintHtml(
+  plan: SSSeasonPlan,
+  opts?: { modeLabel?: string; competitionDate?: string; startDate?: string },
+): string {
   const v = validateSeasonPeriodization(plan);
-  const rows = seasonPlanWeekCells(plan).map((c) =>
-    `<span style="display:inline-block;width:16px;height:22px;margin:1px;border-radius:4px;background:${escH(c.color)}33;border:1px solid ${escH(c.color)}88" title="Нед ${c.week}: ${escH(c.phaseLabel)} — ${escH(c.title)}"></span>`,
-  ).join('');
-  const blockRows = plan.blocks.map((b, i) => {
-    const meta = SEASON_PHASE_META[b.phase];
-    return `<tr><td>${i + 1}</td><td style="color:${escH(meta.color)};font-weight:700">${escH(meta.label)}</td><td>${escH(b.title)}</td><td>${b.weeks}</td><td>${escH(b.note)}</td></tr>`;
-  }).join('');
-  const list = (title: string, items: string[], prefix = '') => items.length
-    ? `<h3>${escH(title)}</h3><ul>${items.map((x) => `<li>${prefix}${escH(x)}</li>`).join('')}</ul>`
-    : '';
+  const rows = seasonPlanWeekCells(plan)
+    .map(
+      (c) =>
+        `<span style="display:inline-block;width:16px;height:22px;margin:1px;border-radius:4px;background:${escH(c.color)}33;border:1px solid ${escH(c.color)}88" title="Нед ${c.week}: ${escH(c.phaseLabel)} — ${escH(c.title)}"></span>`,
+    )
+    .join('');
+  const blockRows = plan.blocks
+    .map((b, i) => {
+      const meta = SEASON_PHASE_META[b.phase];
+      return `<tr><td>${i + 1}</td><td style="color:${escH(meta.color)};font-weight:700">${escH(meta.label)}</td><td>${escH(b.title)}</td><td>${b.weeks}</td><td>${escH(b.note)}</td></tr>`;
+    })
+    .join('');
+  const list = (title: string, items: string[], prefix = '') =>
+    items.length ? `<h3>${escH(title)}</h3><ul>${items.map((x) => `<li>${prefix}${escH(x)}</li>`).join('')}</ul>` : '';
   return `<!DOCTYPE html><html lang="ru"><head><meta charset="utf-8"><title>Сезон ТА/стронг</title>
 <style>body{font-family:-apple-system,system-ui,Segoe UI,sans-serif;padding:24px;color:#111}h1{font-size:20px}h2{font-size:15px;margin-top:18px}h3{font-size:13px;margin:12px 0 4px}table{border-collapse:collapse;width:100%;font-size:12px}td,th{border:1px solid #bbb;padding:4px 6px;text-align:left}th{background:#f0f0f0}.meta{font-size:12px;color:#444}ul{font-size:12px;margin:4px 0 0 18px}</style></head><body>
 <h1>🧭 Профессиональный сезон — ${escH(plan.presetLabel)}</h1>
@@ -885,8 +1068,12 @@ export interface SSSeasonIcsOpts {
   title?: string;
 }
 
-const icsEsc = (s: unknown): string => String(s ?? '')
-  .replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const icsEsc = (s: unknown): string =>
+  String(s ?? '')
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r?\n/g, '\\n');
 const icsDate = (iso: string): string => String(iso).replace(/-/g, '');
 const isIsoDay = (s: string): boolean => /^\d{4}-\d{2}-\d{2}$/.test(String(s || ''));
 
@@ -898,7 +1085,10 @@ export function buildSeasonIcs(plan: SSSeasonPlan, opts: SSSeasonIcsOpts): strin
   const start = String(opts?.startDate || '').slice(0, 10);
   if (!isIsoDay(start)) return null;
   if (!plan || !Array.isArray(plan.blocks) || !plan.blocks.length) return null;
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '');
+  const stamp = new Date()
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '');
   const title = opts.title || `Сезон ТА/стронг: ${plan.presetLabel}${opts.modeLabel ? ` (${opts.modeLabel})` : ''}`;
   const lines: string[] = [
     'BEGIN:VCALENDAR',
@@ -960,7 +1150,9 @@ export function saveSeasonPlan(plan: SSSeasonPlan): boolean {
     if (!isSeasonPlanShape(plan)) return false;
     localStorage.setItem(SS_SEASON_PLAN_KEY, JSON.stringify(plan));
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export function loadSeasonPlan(): SSSeasonPlan | null {
@@ -970,9 +1162,15 @@ export function loadSeasonPlan(): SSSeasonPlan | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     return isSeasonPlanShape(parsed) ? parsed : null;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }
 
 export function clearSeasonPlan(): void {
-  try { if (typeof localStorage !== 'undefined') localStorage.removeItem(SS_SEASON_PLAN_KEY); } catch { /* quota/ssr */ }
+  try {
+    if (typeof localStorage !== 'undefined') localStorage.removeItem(SS_SEASON_PLAN_KEY);
+  } catch {
+    /* quota/ssr */
+  }
 }

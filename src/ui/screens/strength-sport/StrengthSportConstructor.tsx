@@ -95,6 +95,8 @@ import {
   seasonPresetsFor,
   recommendSeasonPlan,
   seasonInputSignature,
+  seasonExtendTarget,
+  widenSeasonHorizon,
   buildSeasonPlan,
   validateSeasonPeriodization,
   seasonSummaryLines,
@@ -201,7 +203,8 @@ function buzzStep(): void {
     /* no-op */
   }
 }
-const WM_LABEL_RU: Record<string, string> = {
+/** Подписи ПМ/стронг-ивентов. Экспорт — для теста полноты карты (tire/sled). */
+export const WM_LABEL_RU: Record<string, string> = {
   backSquat: 'Присед',
   frontSquat: 'Фронт. присед',
   deadlift: 'Тяга',
@@ -219,6 +222,8 @@ const WM_LABEL_RU: Record<string, string> = {
   atlasStone: 'Камень',
   axleDeadlift: 'Аксель',
   logPress: 'Лог',
+  tire: 'Покрышка (снаряд)',
+  sled: 'Сани (снаряд)',
 };
 
 const RU_DOW = ['Вс', 'Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб'];
@@ -244,6 +249,13 @@ function safeStringList(raw: unknown): string[] | null {
 function safeIsoDate(raw: unknown): string | null {
   return typeof raw === 'string' && isIsoDate(raw) ? raw : null;
 }
+
+/**
+ * Цель кнопки «расширить горизонт» — из движка (`strength-sport-season-planner`):
+ * единая функция для UI и тестов, без второго определения. Реэкспорт сохранён,
+ * чтобы существующие потребители/тест конструктора не зависели от пути движка.
+ */
+export { seasonExtendTarget };
 
 /**
  * Правка medley в собранном плане: дистанция/cap уходят во все workSets,
@@ -293,6 +305,8 @@ export const StrengthSportConstructor: React.FC = () => {
     setDupMode,
     intensityTech,
     setIntensityTech,
+    volumeWavePct,
+    setVolumeWavePct,
     workMax,
     setWorkMax,
     equipment,
@@ -441,6 +455,12 @@ export const StrengthSportConstructor: React.FC = () => {
     if (snap.methodology) setMethodology(snap.methodology);
     if (snap.dupMode) setDupMode(snap.dupMode);
     if (snap.intensityTech) setIntensityTech(snap.intensityTech);
+    // Волна объёма — параметр плана: без восстановления селектор показывал «Выкл»
+    // при плане, собранном с волной. Значение приводим к шагу селектора (0/5/…/20).
+    if (Number.isFinite(Number(snap.volumeWavePct))) {
+      const waveSaved = Math.max(0, Math.min(20, Number(snap.volumeWavePct)));
+      setVolumeWavePct(Math.round(waveSaved / 5) * 5);
+    }
     const planStart = safeIsoDate(snap.startDate);
     if (planStart) setStartDate(mondayOfIso(planStart) || planStart);
     setCycleId(typeof snap.cycleId === 'string' ? snap.cycleId : '');
@@ -550,6 +570,9 @@ export const StrengthSportConstructor: React.FC = () => {
   }, []);
   const [seasonPresetId, setSeasonPresetId] = React.useState<string>(initialSeason?.presetId || '');
   const [seasonPlan, setSeasonPlan] = React.useState<SSSeasonPlan | null>(initialSeason);
+  // Горизонт сезона (4–52) отдельно от слайдера мезоцикла (2–16): кнопка
+  // «расширить горизонт» не должна писать 26 в поле, которое обрежет builder.
+  const [seasonHorizon, setSeasonHorizon] = React.useState<number | null>(initialSeason?.requestedWeeks ?? null);
   // Длина межсезонья/перехода сезона 2 пиков. Раньше в UI стояли readOnly-заглушки
   // «4»/«2», а сборка брала хардкод — вход выглядел живым, но не делал ничего.
   const [seasonGppWeeks, setSeasonGppWeeks] = React.useState<number>(() => {
@@ -712,6 +735,8 @@ export const StrengthSportConstructor: React.FC = () => {
         methodology,
         dupMode,
         intensityTech,
+        // Волна объёма рабочих недель: 0 = выкл (дефолт движка).
+        volumeWavePct,
         outsideLoad: outsideEnabled ? outside : null,
         equipment,
         injuries,
@@ -1512,7 +1537,9 @@ export const StrengthSportConstructor: React.FC = () => {
       setTimeout(() => setMsg(''), saved ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
-      try { console.warn('[SS season]', m); } catch {}
+      try {
+        console.warn('[SS season]', m);
+      } catch {}
       setMsg(`⛔ Сезон не собран: ${m}`);
       setTimeout(() => setMsg(''), 3400);
     }
@@ -1600,7 +1627,9 @@ export const StrengthSportConstructor: React.FC = () => {
       mode: mode as any,
       level,
       daysPerWeek: days,
-      weeks,
+      // Горизонт сезона: max(слайдер мезоцикла 2–16, подтверждённое расширение
+      // до 52). Иначе builder молча собрал бы 16 недель из «сезона 26».
+      weeks: Math.max(weeks, seasonHorizon ?? 0),
       goal,
       competitionDate: competitionDate || undefined,
       startDate,
@@ -1610,7 +1639,20 @@ export const StrengthSportConstructor: React.FC = () => {
       cycleConsent,
       weakPoints: weakPoints.length ? (weakPoints as any) : undefined,
     }),
-    [mode, level, days, weeks, goal, competitionDate, equipment, age, seasonPresetId, cycleConsent, weakPoints],
+    [
+      mode,
+      level,
+      days,
+      weeks,
+      seasonHorizon,
+      goal,
+      competitionDate,
+      equipment,
+      age,
+      seasonPresetId,
+      cycleConsent,
+      weakPoints,
+    ],
   );
   const seasonSigNow = React.useMemo(() => {
     try {
@@ -1647,13 +1689,50 @@ export const StrengthSportConstructor: React.FC = () => {
   /** Рассчитать сезон (фазы → циклы) без записи — превью для пользователя. */
   const handleRecommendSeason = () => {
     try {
-      const season = recommendSeasonPlan(seasonInputNow);
+      // Явный пересчёт идёт от горизонта мастера и снимает прежнее расширение:
+      // иначе после одного «до 26» все следующие рекомендации оставались ≥26.
+      const season = recommendSeasonPlan({ ...seasonInputNow, weeks });
+      setSeasonHorizon(null);
       setSeasonPlan(season);
       const saved = saveSeasonPlan(season);
       setMsg(
         saved
           ? `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`
           : `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
+      );
+      setTimeout(() => setMsg(''), saved ? 2400 : 4200);
+    } catch (e) {
+      const m = e instanceof Error ? e.message : String(e);
+      setMsg(`⛔ ${m}`);
+      setTimeout(() => setMsg(''), 4600);
+    }
+  };
+
+  /**
+   * Расширить горизонт до фактической длины сезона (24 → 26 нед).
+   *
+   * Блоки НЕ пересобираются (`widenSeasonHorizon`): повторный `recommendSeasonPlan`
+   * с неделями = totalWeeks подбирал бы циклы заново и дрейфовал (22 → 24 → 24),
+   * то есть кнопка меняла бы сам сезон, а не горизонт. Горизонт мастера
+   * синхронизируется с фактической длиной, чтобы вход сезона и stale-детект
+   * оставались согласованными.
+   */
+  const handleExtendSeason = () => {
+    const target = seasonExtendTarget(seasonPlan);
+    if (!seasonPlan || target == null) return;
+    try {
+      const prevHorizon = seasonPlan.requestedWeeks;
+      const widened = widenSeasonHorizon(seasonPlan);
+      if (!widened) return;
+      // Горизонт сезона — отдельный стейт: слайдер мезоцикла (2–16) не трогаем.
+      setSeasonHorizon(target);
+      const next = { ...widened, inputSig: seasonInputSignature({ ...seasonInputNow, weeks: target }) };
+      setSeasonPlan(next);
+      const saved = saveSeasonPlan(next);
+      setMsg(
+        saved
+          ? `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед`
+          : `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
       );
       setTimeout(() => setMsg(''), saved ? 2400 : 4200);
     } catch (e) {
@@ -1784,6 +1863,9 @@ export const StrengthSportConstructor: React.FC = () => {
     return annual;
   }, [annual, seasonPlan]);
 
+  /** Кнопка «расширить горизонт» живёт только когда сезон длиннее запрошенного (и ≤52 нед). */
+  const seasonExtendTo = seasonExtendTarget(seasonPlan);
+
   /** Открыть собранный блок сезона как активный план (замкнуть контур «сезон → план»). */
   const handleOpenSeasonBlock = (idx: number) => {
     try {
@@ -1862,7 +1944,7 @@ export const StrengthSportConstructor: React.FC = () => {
   );
 
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
-  const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'}`;
+  const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId ? 'цикл: волна недоступна' : volumeWavePct > 0 ? `волна до −${volumeWavePct * 2}%` : 'объём ровный'}`;
   const qualitySummary = weakPoints.length
     ? `Слабые: ${weakPoints.length}`
     : injuries.length
@@ -2245,7 +2327,7 @@ export const StrengthSportConstructor: React.FC = () => {
             collapsible
             defaultOpen={false}
             summary={methodologySummary}
-            status={dupMode !== 'off' || intensityTech !== 'none' ? 'ok' : undefined}
+            status={dupMode !== 'off' || intensityTech !== 'none' || (!cycleId && volumeWavePct > 0) ? 'ok' : undefined}
           >
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 10 }}>
               <StrengthPopupSelect
@@ -2277,7 +2359,38 @@ export const StrengthSportConstructor: React.FC = () => {
                   { id: 'cluster', label: 'Кластер 3×1', desc: 'база' },
                 ]}
               />
+              {!cycleId && (
+                <StrengthPopupSelect
+                  label="Волна объёма"
+                  value={String(volumeWavePct)}
+                  onChange={(v) => setVolumeWavePct(Number(v) || 0)}
+                  options={[
+                    { id: '0', label: 'Выкл', desc: 'объём ровный' },
+                    { id: '5', label: '5%', desc: 'недели: база / −5% / −10%' },
+                    { id: '10', label: '10%', desc: 'недели: база / −10% / −20%' },
+                    { id: '15', label: '15%', desc: 'недели: база / −15% / −30%' },
+                    { id: '20', label: '20%', desc: 'недели: база / −20% / −40%' },
+                  ]}
+                />
+              )}
             </div>
+            {!cycleId ? (
+              <div style={{ fontSize: 10.5, color: '#fff', opacity: 0.7, lineHeight: 1.4, marginTop: 8 }}>
+                волна снижает объём рабочих недель: база / −A / −2A · амплитуда — ваш параметр, не норма из литературы
+              </div>
+            ) : (
+              <div
+                style={{
+                  fontSize: 11,
+                  color: '#fff',
+                  background: 'rgba(255,255,255,0.04)',
+                  padding: '7px 10px',
+                  borderRadius: 9,
+                }}
+              >
+                Волна объёма не применяется к выбранному циклу — она для параметрической сборки.
+              </div>
+            )}
           </SectionCard>
 
           {renderNavRow(null, 'athlete')}
@@ -2692,6 +2805,8 @@ export const StrengthSportConstructor: React.FC = () => {
                       'carDeadlift',
                       'axlePress',
                       'logPress',
+                      'tire',
+                      'sled',
                     ] as const
                   ).map((k) => (
                     <Field key={k} label={WM_LABEL_RU[k] || k}>
@@ -4143,6 +4258,15 @@ export const StrengthSportConstructor: React.FC = () => {
                       >
                         ✦ Собрать сезон
                       </button>
+                      {seasonExtendTo != null && (
+                        <button
+                          data-ss="season-extend"
+                          onClick={handleExtendSeason}
+                          style={{ ...BTN_SMALL, flex: 1, minWidth: 150 }}
+                        >
+                          Расширить горизонт до {seasonExtendTo} нед
+                        </button>
+                      )}
                     </div>
                     {seasonPlan?.inputSig && seasonSigNow && seasonPlan.inputSig !== seasonSigNow && (
                       <div

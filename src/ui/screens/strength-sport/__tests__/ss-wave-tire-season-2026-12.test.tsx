@@ -1,0 +1,136 @@
+/**
+ * ss-wave-tire-season-2026-12.test.tsx — UI-проводка трёх входов конструктора ТА/стронг:
+ * волна объёма (volumeWavePct, параметр пользователя), вес снаряда tire/sled (а не прокси)
+ * и кнопка «расширить горизонт» сезона (24 → 26 нед).
+ * Поведение движка здесь НЕ проверяется — только UI-контракт.
+ */
+import { describe, it, expect, beforeEach } from 'vitest';
+import { render, screen, fireEvent } from '@testing-library/react';
+import React from 'react';
+import { StrengthSportConstructor, WM_LABEL_RU, seasonExtendTarget } from '../StrengthSportConstructor';
+import { readFileSync } from 'fs';
+import { buildStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-builder.engine';
+import { finalizeStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-finalize.engine';
+import {
+  loadSeasonPlan,
+  saveSeasonPlan,
+} from '../../../../engines/strength-sport/strength-sport-season-planner.engine';
+import { saveStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-storage';
+
+beforeEach(() => {
+  localStorage.clear();
+});
+
+describe('seasonExtendTarget', () => {
+  it('сезон длиннее горизонта → фактическая длина', () => {
+    // {requestedWeeks, totalWeeks}: просили 24, вышло 26 → расширяем до 26.
+    expect(seasonExtendTarget({ requestedWeeks: 24, totalWeeks: 26 })).toBe(26);
+  });
+
+  it('горизонт уже покрывает сезон → кнопки нет', () => {
+    expect(seasonExtendTarget({ requestedWeeks: 26, totalWeeks: 26 })).toBeNull();
+    expect(seasonExtendTarget({ requestedWeeks: 24, totalWeeks: 24 })).toBeNull();
+  });
+
+  it('фактическая длина больше 52 нед → null (за пределами горизонта планировщика)', () => {
+    expect(seasonExtendTarget({ requestedWeeks: 50, totalWeeks: 60 })).toBeNull();
+    expect(seasonExtendTarget({ requestedWeeks: 24, totalWeeks: 60 })).toBeNull();
+    expect(seasonExtendTarget(null)).toBeNull();
+  });
+});
+
+describe('WM_LABEL_RU', () => {
+  it('снаряды стронга подписаны как снаряд, а не как лифт', () => {
+    expect(WM_LABEL_RU.tire).toBe('Покрышка (снаряд)');
+    expect(WM_LABEL_RU.sled).toBe('Сани (снаряд)');
+  });
+});
+
+describe('конструктор: волна объёма и снаряды', () => {
+  it('шаг 1: селектор «Волна объёма» есть, выбор 10% уходит в саммари карточки', () => {
+    const { container } = render(<StrengthSportConstructor />);
+    // Конструктор открывается на шаге 1 (params) — карточка «Методика и волны» уже в DOM.
+    expect(document.body.textContent).toContain('Режим и цель');
+
+    const waveBtn = screen.getByLabelText('Волна объёма');
+    expect(waveBtn.textContent).toContain('Выкл');
+
+    fireEvent.click(waveBtn);
+    // Подпись — амплитуда шага: 10% даёт недели база / −10% / −20%.
+    fireEvent.click(screen.getByText('10%'));
+
+    expect(screen.getByLabelText('Волна объёма').textContent).toContain('10%');
+    expect(container.textContent).toContain('волна до −20%');
+  });
+
+  it('стронг: поля «Покрышка (снаряд)» и «Сани (снаряд)» отрисованы', () => {
+    localStorage.setItem('he_strength_sport_mode', 'strongman');
+    render(<StrengthSportConstructor />);
+    fireEvent.click(screen.getByText(/Далее → 2 Атлет/));
+
+    expect(document.body.textContent).toContain('Покрышка (снаряд)');
+    expect(document.body.textContent).toContain('Сани (снаряд)');
+  });
+
+  it('кнопка «Расширить горизонт» существует и зовёт widenSeasonHorizon из движка', () => {
+    // Полный рендер шага «Экспорт» требует собранного плана и пройденных шагов
+    // мастера — здесь проверяем саму проводку (source-guard), а поведение
+    // расширения покрыто движком (widenSeasonHorizon) и юнитами seasonExtendTarget.
+    const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
+    expect(src).toContain('data-ss="season-extend"');
+    expect(src).toMatch(/\{seasonExtendTo != null && \(/);
+    expect(src).toMatch(/widenSeasonHorizon\(seasonPlan\)/);
+    // Кнопка не пересобирает сезон повторным подбором (это давало дрейф 22 → 24).
+    expect(src).not.toMatch(/recommendSeasonPlan\(\{ \.\.\.seasonInputNow, weeks:/);
+    // Горизонт мастера синхронизируется с принятой длиной (отдельный стейт).
+    expect(src).toMatch(/setSeasonHorizon\(target\)/);
+    // Слайдер мезоцикла (2–16) не получает 17–52: builder молча обрезал бы до 16.
+    expect(src).not.toMatch(/setWeeks\(target\)/);
+  });
+
+  it('клик по кнопке расширяет горизонт; волна гидрируется из снапшота плана', () => {
+    // Настоящий план (не мок) — иначе stored-план не пройдёт проверку хранилища.
+    const plan = finalizeStrengthSportPlan(
+      buildStrengthSportPlan({
+        mode: 'weightlifting',
+        goal: 'strength',
+        level: 'intermediate',
+        weeks: 8,
+        daysPerWeek: 4,
+        startDate: '2027-01-04',
+        volumeWavePct: 10,
+        workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, frontSquat: 160, deadlift: 200 },
+      } as any),
+    );
+    expect(saveStrengthSportPlan(plan)).toBe(true);
+    const seededSeason = {
+      presetId: 'year_2peak',
+      presetLabel: 'Год (2 пика)',
+      mode: 'weightlifting',
+      totalWeeks: 26,
+      requestedWeeks: 24,
+      blocks: [
+        { phase: 'gpp', cycleId: 'ss-ta-gpp-8', weeks: 8, title: 'GPP', targetWeeks: 8, note: '' },
+        { phase: 'base', cycleId: 'ss-ta-base-8', weeks: 8, title: 'База', targetWeeks: 8, note: '' },
+        { phase: 'build', cycleId: 'ss-ta-build-6', weeks: 6, title: 'Наращивание', targetWeeks: 6, note: '' },
+        { phase: 'peak', cycleId: 'ss-ta-peak-4', weeks: 4, title: 'Пик', targetWeeks: 4, note: '' },
+      ],
+      rationale: ['Итог 26 нед (сумма длин циклов; расхождение с горизонтом — честное)'],
+      warnings: ['Сезон 26 нед длиннее окна 24 нед на 2: старт не помещается — уберите блок'],
+    } as any;
+    expect(saveSeasonPlan(seededSeason)).toBe(true);
+
+    render(<StrengthSportConstructor />);
+    // Гидрирование: план собран с волной 10% — селектор не должен показывать «Выкл».
+    expect(screen.getByLabelText('Волна объёма').textContent).toContain('10%');
+
+    fireEvent.click(screen.getByText(/Экспорт/));
+    const btn = screen.getByText(/Расширить горизонт до 26 нед/);
+    fireEvent.click(btn);
+
+    expect(document.body.textContent).toContain('Горизонт расширен: 24 → 26 нед');
+    expect(loadSeasonPlan()?.requestedWeeks).toBe(26);
+    expect(loadSeasonPlan()?.totalWeeks).toBe(26);
+    expect(loadSeasonPlan()?.blocks.map((b) => b.cycleId)).toEqual(seededSeason.blocks.map((b: any) => b.cycleId));
+  });
+});

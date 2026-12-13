@@ -7,7 +7,8 @@
 export type StrengthSportMode = 'weightlifting' | 'strongman' | 'hybrid';
 export type StrengthSportGoal = 'strength' | 'hypertrophy' | 'peaking' | 'technique' | 'maintenance';
 export type StrengthSportLevel = 'beginner' | 'intermediate' | 'advanced' | 'enhanced';
-export type StrengthSportPhase = 'accumulation' | 'intensification' | 'integration' | 'peaking' | 'deload' | 'transition';
+export type StrengthSportPhase =
+  'accumulation' | 'intensification' | 'integration' | 'peaking' | 'deload' | 'transition';
 
 export interface StrengthSportWorkMax {
   snatch?: number;
@@ -32,6 +33,10 @@ export interface StrengthSportWorkMax {
   kegToss?: number;
   carDeadlift?: number;
   axlePress?: number;
+  /** Вес покрышки (кг) — снаряд, а не прокси от приседа. Пусто = старый прокси. */
+  tire?: number;
+  /** Вес саней/волокуши (кг) — снаряд, а не прокси от становой. */
+  sled?: number;
 }
 
 /** Чек-лист IWF L1: готовность новичка к полным рывку/толчку. */
@@ -184,11 +189,17 @@ export interface StrengthSportInput {
   // P0-1 + P0-7: соревнование и авторегуляция
   competitionDate?: string;
   startDate?: string;
-  acwr?: { ratio: number; zone: 'undertrained'|'optimal'|'caution'|'dangerous' } | null;
+  acwr?: { ratio: number; zone: 'undertrained' | 'optimal' | 'caution' | 'dangerous' } | null;
   velocityLossPct?: number; // P1 VBT: потеря скорости % (скаляр legacy)
   velocityHistory?: Record<string, number[]>; // P1 VBT: по 3 точки на лифт {yoke_walk:[1.1,1.0,0.85]}
   cardioSuggested?: boolean; // P2: zone2 подсказан
   taperWeeks?: number; // P3: тейпер недель перед стартом (1-2)
+  /**
+   * Амплитуда волны объёма в рабочих неделях, % (0 = выкл, 5-20 разумно).
+   * Это ПАРАМЕТР пользователя, а не норма из литературы: модель приложения
+   * чередует рабочие недели база / −A / −2A, чтобы объём не был плоским.
+   */
+  volumeWavePct?: number;
   diaryTrend?: { lift: string; changePct: number }[] | null; // P3: e1RM тренд 28д
   // Весогонка (лайт для ТА/стронга)
   weightCutKg?: number;

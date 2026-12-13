@@ -295,31 +295,18 @@ function workMaxFamilyFor(id: string): { label: string; keys: string[] } {
   if (id.includes('pull') && /clean|deficit|pause/.test(id)) return { label: 'становая', keys: ['deadlift'] };
   if (id.includes('squat')) return { label: 'присед', keys: ['backSquat', 'frontSquat'] };
   if (id === 'yoke_walk') return { label: 'йок', keys: ['yokeWalk', 'deadlift'] };
-  if (id === 'frame_carry')
-    return { label: 'переноски', keys: ['frameCarry', 'farmersWalk', 'deadlift'] };
-  if (id === 'husafell_carry')
-    return { label: 'переноски', keys: ['husafellCarry', 'farmersWalk', 'deadlift'] };
-  if (
-    [
-      'farmers_walk_heavy',
-      'zercher_carry',
-      'sandbag_carry',
-      'conan_wheel',
-      'shield_carry',
-      'duck_walk',
-    ].includes(id)
-  )
+  if (id === 'frame_carry') return { label: 'переноски', keys: ['frameCarry', 'farmersWalk', 'deadlift'] };
+  if (id === 'husafell_carry') return { label: 'переноски', keys: ['husafellCarry', 'farmersWalk', 'deadlift'] };
+  if (['farmers_walk_heavy', 'zercher_carry', 'sandbag_carry', 'conan_wheel', 'shield_carry', 'duck_walk'].includes(id))
     return { label: 'переноски', keys: ['farmersWalk', 'frameCarry', 'deadlift'] };
   if (['atlas_stone_load', 'atlas_stone_over_bar', 'natural_stone_shoulder', 'stone_lift'].includes(id))
     return { label: 'камень', keys: ['atlasStone', 'deadlift'] };
   if (['sandbag_shoulder', 'sandbag_load', 'sandbag_over_bar', 'keg_over_bar', 'keg_load'].includes(id))
     return { label: 'мешок', keys: ['sandbagLoad', 'atlasStone', 'deadlift'] };
-  if (id === 'axle_deadlift')
-    return { label: 'становая (аксель)', keys: ['axleDeadlift', 'deadlift'] };
+  if (id === 'axle_deadlift') return { label: 'становая (аксель)', keys: ['axleDeadlift', 'deadlift'] };
   if (id === 'car_deadlift_18' || id === 'car_deadlift_side')
     return { label: 'становая (рама)', keys: ['carDeadlift', 'deadlift'] };
-  if (id === 'deadlift_max')
-    return { label: 'становая (макс)', keys: ['deadlift', 'axleDeadlift'] };
+  if (id === 'deadlift_max') return { label: 'становая (макс)', keys: ['deadlift', 'axleDeadlift'] };
   if (id === 'keg_toss' || id === 'sandbag_toss') return { label: 'бочка', keys: ['kegToss', 'atlasStone'] };
   if (id === 'axle_press') return { label: 'ось-жим', keys: ['axlePress', 'logPress', 'overheadPress'] };
   if (id === 'circus_db_press' || id === 'circus_db_medley')
@@ -329,6 +316,8 @@ function workMaxFamilyFor(id: string): { label: string; keys: string[] } {
   if (id === 'bench_bar') return { label: 'жим', keys: ['bench', 'overheadPress'] };
   if (id.includes('press') || id === 'bench_bar' || id === 'pin_press' || id.includes('jerk'))
     return { label: 'жим', keys: ['overheadPress', 'bench', 'logPress'] };
+  if (id === 'tire_flip') return { label: 'покрышка', keys: ['tire', 'backSquat'] };
+  if (id.startsWith('sled')) return { label: 'сани', keys: ['sled', 'deadlift'] };
   if (id.includes('deadlift') || id === 'rdl' || id === 'sumo_dl') return { label: 'становая', keys: ['deadlift'] };
   return { label: 'присед', keys: ['backSquat'] };
 }
@@ -713,7 +702,10 @@ export function buildSSCyclePlan(
       const medPrevCap = Number(medPrevAny?.timeCapS);
       const medleyPreviewIds =
         medPrevDist > 0 || medPrevCap > 0
-          ? d.exercises.filter((e) => isCarryEvent(e.id)).slice(0, 2).map((e) => e.id)
+          ? d.exercises
+              .filter((e) => isCarryEvent(e.id))
+              .slice(0, 2)
+              .map((e) => e.id)
           : [];
       for (const espec of d.exercises) {
         // ТА-тяги без явной base падают на становую — предупреждаем (вес не меняем).
@@ -1364,11 +1356,15 @@ export function buildSSCyclePlan(
     const explicitMockWeekNo = [...(t.meta.mockWeeks || [])].reverse().find((wn) => explicitMockWeekNos.has(wn));
     const fromExplicitWeek =
       explicitMockWeekNo != null
-        ? mockMeetFromExplicitWeek(weeksData.find((wk) => wk.week === explicitMockWeekNo), strategy, {
-            entryTotalKg: (input as any).entryTotalKg,
-            snatchMax: (attemptMax as any).snatch,
-            cleanJerkMax: (attemptMax as any).cleanJerk,
-          })
+        ? mockMeetFromExplicitWeek(
+            weeksData.find((wk) => wk.week === explicitMockWeekNo),
+            strategy,
+            {
+              entryTotalKg: (input as any).entryTotalKg,
+              snatchMax: (attemptMax as any).snatch,
+              cleanJerkMax: (attemptMax as any).cleanJerk,
+            },
+          )
         : null;
     const mockWeekNo = fromExplicitWeek
       ? (explicitMockWeekNo ?? undefined)
@@ -1457,6 +1453,12 @@ export function buildSSCyclePlan(
     }
   }
   if (female) for (const pr of female.prompts) rationale.push(`♀ ${pr}`);
+  // Цикл идёт по данным шаблона: волна объёма из мастера к нему не применяется.
+  if (Number((input as any).volumeWavePct) > 0) {
+    warnings.push(
+      `Волна объёма ${Number((input as any).volumeWavePct)}% не применяется к циклу «${t.meta.title}» — она работает только в параметрической сборке (объём цикла задан шаблоном)`,
+    );
+  }
   if (plan.forecast) rationale.push(plan.forecast.note);
   plan.validation = { ok: errors.length === 0, warnings, errors };
   return plan;

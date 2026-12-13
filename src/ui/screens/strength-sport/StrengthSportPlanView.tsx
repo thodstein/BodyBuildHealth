@@ -702,6 +702,12 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                     return wm.atlasStone || 100;
                   if (['log_press', 'axle_press', 'viking_press', 'circus_db_press'].includes(e.id))
                     return wm.logPress || wm.overheadPress || 60;
+                  if (['car_deadlift_18', 'car_deadlift_side'].includes(e.id))
+                    return wm.carDeadlift || wm.deadlift || 120;
+                  if (e.id === 'deadlift_max' || e.id === 'axle_deadlift') return wm.deadlift || 120;
+                  // Покрышка/сани — свой снаряд (паритет с движком), фолбэк как в basePmFor.
+                  if (e.id === 'tire_flip') return wm.tire || wm.backSquat || 100;
+                  if (String(e.id).startsWith('sled')) return wm.sled || wm.deadlift || 120;
                   return 100;
                 })();
                 const ratio = e.weight ? Math.round((pm / e.weight) * 100) : 100;

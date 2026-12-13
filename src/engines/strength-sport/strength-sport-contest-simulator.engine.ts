@@ -22,9 +22,9 @@ import type { StrengthSportWorkMax } from './strength-sport.types';
 export interface ContestSimEvent {
   id: string;
   weight?: number;
-  ratio: number;          // 0 при hasData:false
+  ratio: number; // 0 при hasData:false
   effectiveRatio: number; // 0 при hasData:false
-  points: number;         // 0 при hasData:false
+  points: number; // 0 при hasData:false
   fatigueFactor: number;
   isWeak: boolean;
   /** Есть ли честная база для оценки (свой ПМ + нагрузка или implements). */
@@ -83,6 +83,9 @@ const EVENT_WM_KEY: Record<string, keyof StrengthSportWorkMax> = {
   car_deadlift_18: 'carDeadlift',
   car_deadlift_side: 'carDeadlift',
   deadlift_max: 'deadlift',
+  // покрышка: масса снаряда = нагрузка ивента (сани/волокуши — намеренно
+  // без прогноза: в weight заявки входит машина/платформа, не только снаряд)
+  tire_flip: 'tire',
 };
 
 /** Тяговые/динамические ивенты: `weight` — это вес СНАРЯДА, а не нагрузка атлета. */
@@ -122,19 +125,32 @@ function pointsForRatio(r: number): number {
   if (r >= 1.05) return 10;
   if (r >= 1.0) return 9;
   if (r >= 0.95) return 7;
-  if (r >= 0.90) return 5;
+  if (r >= 0.9) return 5;
   if (r >= 0.85) return 3;
-  if (r >= 0.80) return 2;
+  if (r >= 0.8) return 2;
   return 1;
 }
 
-const CARRY_IDS = ['yoke_walk', 'farmers_walk_heavy', 'frame_carry', 'husafell_carry', 'shield_carry', 'duck_walk', 'sandbag_carry', 'zercher_carry'];
+const CARRY_IDS = [
+  'yoke_walk',
+  'farmers_walk_heavy',
+  'frame_carry',
+  'husafell_carry',
+  'shield_carry',
+  'duck_walk',
+  'sandbag_carry',
+  'zercher_carry',
+];
 
-export function simulateContest(contest: StrongmanContest | null | undefined, workMax: StrengthSportWorkMax, strategy: 'conservative'|'balanced'|'aggressive' = 'balanced'): ContestSimResult | null {
+export function simulateContest(
+  contest: StrongmanContest | null | undefined,
+  workMax: StrengthSportWorkMax,
+  strategy: 'conservative' | 'balanced' | 'aggressive' = 'balanced',
+): ContestSimResult | null {
   if (!contest || !Array.isArray(contest.events) || contest.events.length === 0) return null;
   const events = contest.events;
   const strategyMult = strategy === 'conservative' ? 0.97 : strategy === 'aggressive' ? 1.03 : 1;
-  const simEvents: ContestSimEvent[] = events.map((ev, idx)=> {
+  const simEvents: ContestSimEvent[] = events.map((ev, idx) => {
     const wm = workMaxForEvent(ev.id, workMax);
     const target = eventTargetWeight(ev);
     let ratio = 0;
@@ -144,15 +160,19 @@ export function simulateContest(contest: StrongmanContest | null | undefined, wo
     if (Array.isArray(ev.implements) && ev.implements.length) {
       // medley: ограничивает СЛАБЕЙШИЙ элемент (нетривиально для своего ПМ)
       const impls = ev.implements;
-      const ratios = impls.map(id => {
-        const iw = workMaxForEvent(id, workMax);
-        const it = (events.find(e => e.id === id) as SMContestEvent | undefined);
-        const itarget = it ? eventTargetWeight(it) : null;
-        if (iw == null || itarget == null || itarget <= 0) return null;
-        return (iw * strategyMult) / itarget;
-      }).filter((r): r is number => r != null);
-      if (ratios.length) { ratio = Math.min(...ratios); hasData = true; }
-      else noDataReason = `medley «${ev.id}»: нет данных по элементам ${impls.join('/')}`;
+      const ratios = impls
+        .map((id) => {
+          const iw = workMaxForEvent(id, workMax);
+          const it = events.find((e) => e.id === id) as SMContestEvent | undefined;
+          const itarget = it ? eventTargetWeight(it) : null;
+          if (iw == null || itarget == null || itarget <= 0) return null;
+          return (iw * strategyMult) / itarget;
+        })
+        .filter((r): r is number => r != null);
+      if (ratios.length) {
+        ratio = Math.min(...ratios);
+        hasData = true;
+      } else noDataReason = `medley «${ev.id}»: нет данных по элементам ${impls.join('/')}`;
     } else if (wm == null) {
       noDataReason = `нет своего ПМ по «${ev.id}» — добавьте его в рабочие максимумы (прогноз не выдумывается)`;
     } else if (target == null || target <= 0) {
@@ -164,37 +184,50 @@ export function simulateContest(contest: StrongmanContest | null | undefined, wo
     }
 
     // fatigue 3% по порядку + 2% если предыдущий был carry
-    const prevIsCarry = idx > 0 && CARRY_IDS.includes(events[idx-1].id);
+    const prevIsCarry = idx > 0 && CARRY_IDS.includes(events[idx - 1].id);
     const fatigueFactor = Math.max(0.82, 1 - idx * 0.03 - (prevIsCarry ? 0.02 : 0));
     const effectiveRatio = hasData ? Math.round(ratio * fatigueFactor * 100) / 100 : 0;
     const pts = hasData ? pointsForRatio(effectiveRatio) : 0;
     return {
-      id: ev.id, weight: target ?? ev.weight,
+      id: ev.id,
+      weight: target ?? ev.weight,
       ratio: hasData ? Math.round(ratio * 100) / 100 : 0,
-      effectiveRatio, points: pts,
+      effectiveRatio,
+      points: pts,
       fatigueFactor: Math.round(fatigueFactor * 100) / 100,
       isWeak: hasData && pts <= 3,
-      hasData, noDataReason,
+      hasData,
+      noDataReason,
     };
   });
 
-  const scored = simEvents.filter(e => e.hasData);
+  const scored = simEvents.filter((e) => e.hasData);
   // Ни одного ивента с честной базой: прогноз НЕ выдумываем, но и не молчим —
   // возвращаем результат без оценки (hasEstimate=false) с причиной по каждому ивенту.
   // Иначе поверхности прячут блок целиком, и «нет данных» неотличимо от «нет контеста».
   if (!scored.length) {
-    const noDataIds = simEvents.filter(e => !e.hasData).map(e => e.id);
-    const noDataNote = simEvents.map(e => e.noDataReason).filter(Boolean).join('; ');
+    const noDataIds = simEvents.filter((e) => !e.hasData).map((e) => e.id);
+    const noDataNote = simEvents
+      .map((e) => e.noDataReason)
+      .filter(Boolean)
+      .join('; ');
     return {
-      events: simEvents, totalPoints: 0, avgPoints: 0, predictedPlace: 0,
-      weakEvents: [], strongEvents: [], noData: noDataIds, recOrder: [...noDataIds],
-      hasEstimate: false, noDataNote,
+      events: simEvents,
+      totalPoints: 0,
+      avgPoints: 0,
+      predictedPlace: 0,
+      weakEvents: [],
+      strongEvents: [],
+      noData: noDataIds,
+      recOrder: [...noDataIds],
+      hasEstimate: false,
+      noDataNote,
       rationale: [`⚠ Прогноз не вычислен — нет честной базы ни по одному ивенту. ${noDataNote}`],
     };
   }
 
   const totalPoints = scored.reduce((a, e) => a + e.points, 0);
-  const avgPoints = Math.round(totalPoints / scored.length * 10) / 10;
+  const avgPoints = Math.round((totalPoints / scored.length) * 10) / 10;
   // Место vs поле: средний соперник — 6 очков на ивент
   const fieldAvg = 6 * scored.length;
   let predictedPlace: number;
@@ -204,19 +237,19 @@ export function simulateContest(contest: StrongmanContest | null | undefined, wo
   else if (totalPoints >= fieldAvg - 6) predictedPlace = 7;
   else predictedPlace = 9;
 
-  const weakEvents = scored.filter(e => e.isWeak).map(e => e.id);
-  const strongEvents = scored.filter(e => e.points >= 7).map(e => e.id);
-  const noData = simEvents.filter(e => !e.hasData).map(e => e.id);
+  const weakEvents = scored.filter((e) => e.isWeak).map((e) => e.id);
+  const strongEvents = scored.filter((e) => e.points >= 7).map((e) => e.id);
+  const noData = simEvents.filter((e) => !e.hasData).map((e) => e.id);
 
   // Порядок: известные по ratio (сильнейшие первыми), неизвестные — в конец
-  const known = [...scored].sort((a, b) => b.ratio - a.ratio).map(e => e.id);
-  const unknown = simEvents.filter(e => !e.hasData).map(e => e.id);
+  const known = [...scored].sort((a, b) => b.ratio - a.ratio).map((e) => e.id);
+  const unknown = simEvents.filter((e) => !e.hasData).map((e) => e.id);
   let recOrder = [...known, ...unknown];
   // йок перед фермером, если оба есть (снижает утомление переноски)
   const yi = recOrder.indexOf('yoke_walk');
   const fi = recOrder.indexOf('farmers_walk_heavy');
   if (yi >= 0 && fi >= 0 && fi < yi) {
-    recOrder = recOrder.filter(id => id !== 'yoke_walk' && id !== 'farmers_walk_heavy');
+    recOrder = recOrder.filter((id) => id !== 'yoke_walk' && id !== 'farmers_walk_heavy');
     recOrder.unshift('yoke_walk');
     recOrder.splice(1, 0, 'farmers_walk_heavy');
   }
@@ -224,13 +257,31 @@ export function simulateContest(contest: StrongmanContest | null | undefined, wo
   const rationale: string[] = [];
   if (weakEvents.length) rationale.push(`Слабые: ${weakEvents.join(', ')} — приоритет ×1.15 объёма`);
   if (strongEvents.length) rationale.push(`Сильные: ${strongEvents.join(', ')} — держать taper`);
-  if (noData.length) rationale.push(`⚠ Без честной базы (очки не начислены): ${noData.join(', ')} — задайте свой ПМ по этим ивентам`);
+  if (noData.length)
+    rationale.push(`⚠ Без честной базы (очки не начислены): ${noData.join(', ')} — задайте свой ПМ по этим ивентам`);
   rationale.push(`Порядок fatigue 3%/ивент +2% после carry — recOrder: ${recOrder.join(' → ')}`);
-  rationale.push(`Стратегия ${strategy} (×${strategyMult}) — ${totalPoints} pts по ${scored.length} ив. → прогноз ${predictedPlace} место из 10`);
-  return { events: simEvents, totalPoints, avgPoints, predictedPlace, weakEvents, strongEvents, noData, recOrder, hasEstimate: true, noDataNote: noData.map(id => simEvents.find(e => e.id === id)?.noDataReason).filter(Boolean).join('; '), rationale };
+  rationale.push(
+    `Стратегия ${strategy} (×${strategyMult}) — ${totalPoints} pts по ${scored.length} ив. → прогноз ${predictedPlace} место из 10`,
+  );
+  return {
+    events: simEvents,
+    totalPoints,
+    avgPoints,
+    predictedPlace,
+    weakEvents,
+    strongEvents,
+    noData,
+    recOrder,
+    hasEstimate: true,
+    noDataNote: noData
+      .map((id) => simEvents.find((e) => e.id === id)?.noDataReason)
+      .filter(Boolean)
+      .join('; '),
+    rationale,
+  };
 }
 
 export function recommendOrderForContest(contest: StrongmanContest, workMax: StrengthSportWorkMax): string[] {
   const sim = simulateContest(contest, workMax);
-  return sim ? sim.recOrder : contest.events.map(e=> e.id);
+  return sim ? sim.recOrder : contest.events.map((e) => e.id);
 }

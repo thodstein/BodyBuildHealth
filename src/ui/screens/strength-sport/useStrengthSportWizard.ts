@@ -45,6 +45,7 @@ type WizardPersisted = {
   mobility?: string[];
   startDate?: string;
   sessionTime?: 'morning' | 'evening';
+  volumeWavePct?: number;
 };
 
 function readWizardPersisted(): WizardPersisted {
@@ -102,6 +103,11 @@ export function useStrengthSportWizard() {
   const [methodology, setMethodology] = useState<StrengthSportInput['methodology']>('compound_first');
   const [dupMode, setDupMode] = useState<StrengthSportInput['dupMode']>('off');
   const [intensityTech, setIntensityTech] = useState<StrengthSportInput['intensityTech']>('none');
+  // Волна объёма рабочих недель (0 = выкл). Амплитуда — параметр пользователя, не норма из литературы.
+  const [volumeWavePct, setVolumeWavePct] = useState<number>(() => {
+    const v = Number(boot.volumeWavePct);
+    return Number.isFinite(v) ? Math.max(0, Math.min(20, v)) : 0;
+  });
   const [workMax, setWorkMax] = useState<StrengthSportInput['workMax']>(
     () =>
       ({
@@ -199,7 +205,9 @@ export function useStrengthSportWizard() {
   });
 
   const attemptsFromForecastEffective = attemptsFromForecast ?? !!competitionDate;
-  const [sessionTime, setSessionTime] = useState<'morning' | 'evening'>(() => (boot.sessionTime === 'evening' ? 'evening' : 'morning'));
+  const [sessionTime, setSessionTime] = useState<'morning' | 'evening'>(() =>
+    boot.sessionTime === 'evening' ? 'evening' : 'morning',
+  );
   // Ручной выбор циклов для годовой сборки (null = авто топ-3), персист
   const [annualCycleSel, setAnnualCycleSel] = useState<string[] | null>(() => {
     try {
@@ -616,10 +624,11 @@ export function useStrengthSportWizard() {
         mobility,
         startDate,
         sessionTime,
+        volumeWavePct,
       };
       localStorage.setItem(WIZARD_STATE_KEY, JSON.stringify(persisted));
     } catch {}
-  }, [workMax, sex, bodyweight, age, equipment, injuries, mobility, startDate, sessionTime]);
+  }, [workMax, sex, bodyweight, age, equipment, injuries, mobility, startDate, sessionTime, volumeWavePct]);
   // Ранжирование интернет-циклов под текущие параметры (селектор ss-cycles)
   const rankedCycles = useMemo(() => {
     try {
@@ -709,6 +718,8 @@ export function useStrengthSportWizard() {
     setDupMode,
     intensityTech,
     setIntensityTech,
+    volumeWavePct,
+    setVolumeWavePct,
     workMax,
     setWorkMax,
     equipment,
