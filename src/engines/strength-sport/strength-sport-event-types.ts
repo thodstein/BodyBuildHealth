@@ -43,7 +43,8 @@ export const EVENT_META: Record<string, EventMeta> = {
   sandbag_shoulder: { label: 'Мешок на плечо', class: 'loading_race', stepKg: 5 },
   keg_over_bar: { label: 'Бочка через планку', class: 'loading_race', stepKg: 2, defaultTimeCapS: 60 },
   keg_load: { label: 'Бочка загрузка', class: 'loading_race', stepKg: 2, defaultTimeCapS: 60 },
-  tire_flip: { label: 'Покрышка', class: 'reps_60s', stepKg: 0, defaultTimeCapS: 60 },
+  // stepKg:0 ломал паспорт (validatePassport делил по шагу 0 → «вес не кратен 0кг»).
+  tire_flip: { label: 'Покрышка', class: 'reps_60s', stepKg: 2.5, defaultTimeCapS: 60 },
   sled_push_sprint: { label: 'Сани спринт', class: 'medley_time', stepKg: 5, defaultDistanceM: 25, defaultTimeCapS: 30 },
   car_deadlift_18: { label: 'Автодедлифт 18″', class: 'reps_60s', stepKg: 10 },
   car_deadlift_side: { label: 'Автодедлифт боковой', class: 'reps_60s', stepKg: 10 },
@@ -56,6 +57,25 @@ export const EVENT_META: Record<string, EventMeta> = {
   sled_push: { label: 'Толкание саней', class: 'medley_distance', stepKg: 5, defaultDistanceM: 20 },
   circus_db_medley: { label: 'Гантели медили', class: 'loading_race', stepKg: 2.5, defaultTimeCapS: 75 },
 };
+
+/**
+ * Ивенты, у которых «вес» из контеста — вес машины/снаряда, а не рабочий вес
+ * атлета: тяга грузовика (5000 кг), сани, покрышка. План не должен превращать
+ * такую цифру в назначенный рабочий вес (это давало «тяга 4250-5000 кг»),
+ * а симулятор контеста такие ивенты честно не оценивает по весу.
+ */
+export const VEHICLE_WEIGHT_EVENTS: readonly string[] = [
+  'truck_pull',
+  'arm_over_arm',
+  'sled_drag',
+  'sled_push',
+  'sled_push_sprint',
+  'tire_flip',
+];
+
+export function isVehicleWeightEvent(id: string): boolean {
+  return VEHICLE_WEIGHT_EVENTS.includes(id);
+}
 
 export function getEventMeta(id: string): EventMeta | null {
   return EVENT_META[id] || null;

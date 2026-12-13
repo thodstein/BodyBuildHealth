@@ -18,7 +18,12 @@ import { basePmFor, isOly, isStrong, gentleFactor } from './strength-sport-pool.
 import { rirForWeek, phaseForWeek, pmForWeek } from './strength-sport-progression';
 import { tempoForSS, restForSS } from './strength-sport-loading';
 import { warmupRampFor } from './strength-sport-warmup';
-import { EVENT_META, STRONG_FALLBACK_COEFF, isCarry as isCarryEvent } from './strength-sport-event-types';
+import {
+  EVENT_META,
+  STRONG_FALLBACK_COEFF,
+  isCarry as isCarryEvent,
+  isVehicleWeightEvent,
+} from './strength-sport-event-types';
 import { SS_TAG_MUSCLES } from './strength-sport-day-types';
 import { TAPER_CESSATION_DAYS, WINWOOD_TAPER, WL_TAPER } from './strength-sport-taper.engine';
 import { applyDUP } from './strength-sport-dup';
@@ -768,9 +773,18 @@ export function buildSSCyclePlan(
           // Травмы — всегда (безопасность выше дословности)
           if (gentle < 1 && weight > 0) weight = round25(weight * gentle);
           // Контест-прогрессия к заявке — паритет с билдером (оба режима)
-          if (ce && ce.weight > 0 && weight > 0 && !isDeload && dateTaper?.kind !== 'winwood') {
+          // См. builder: вес машины (тяга грузовика) и >3×BW не становятся
+          // назначенным рабочим весом атлета.
+          if (
+            ce &&
+            ce.weight > 0 &&
+            weight > 0 &&
+            !isDeload &&
+            !isVehicleWeightEvent(espec.id) &&
+            dateTaper?.kind !== 'winwood'
+          ) {
             const progress = weeks > 1 ? (w - 1) / (weeks - 1) : 1;
-            const targetW = ce.weight;
+            const targetW = Math.min(ce.weight, ((input as any).bodyweight || 80) * 3);
             const startW = Math.round((targetW * 0.85) / 2.5) * 2.5;
             const contestW = Math.round((startW + (targetW - startW) * progress) / 2.5) * 2.5;
             const prevWeight = weight;
@@ -1251,6 +1265,8 @@ export function buildSSCyclePlan(
     validation: { ok: errors.length === 0, warnings: [...new Set(warnings)], errors },
     rationale,
     inputSnapshot: snap,
+    // Бюджет, с которым цикл собран: инъекция коррекций уважает его, а не уровень.
+    weeklyBudget: budget,
   };
   // DUP / интенсив-техника поверх цикла — как в билдере (только adapt)
   const dupMode = (input as any).dupMode as string | undefined;

@@ -4,6 +4,9 @@
  */
 import type { StrengthSportPlan, StrengthSportSession, StrengthSportWeek } from './strength-sport.types';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
+import { buildSMEventPlan, SM_EVENT_LABEL, type SMStrategy } from './strength-sport-strongman-attempts.engine';
+import { basePmFor } from './strength-sport-pool.engine';
+import { CONTEST_FORMAT_RU } from './strength-sport-contest.types';
 import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-date';
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
 
@@ -282,11 +285,100 @@ function buildMedleySection(plan: StrengthSportPlan): string {
     )
     .map(
       ({ w, e }) =>
-        `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week} · ${escHtml(w.phase)}${(w as any).taper ? ' · taper' : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м cap ${(e.workSets[0] as any)?.timeCapS || 60}с · 90с переход ${(e.comment || '').includes('Contest') ? ' · Contest' : ''} ${contestImplements ? `· implements ${contestImplements.join('→')}` : ''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev: any) => ev.id === e.id)?.heightCm ? `· ${(plan.inputSnapshot as any).contest.events.find((ev: any) => ev.id === e.id).heightCm}см` : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment || '')}</td></tr>`,
+        `<tr><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">Н${w.week} · ${escHtml(w.phase)}${(w as any).taper ? ' · taper' : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.name)} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м cap ${(e.workSets[0] as any)?.timeCapS || 60}с · 90с переход ${(e.comment || '').includes('Contest') ? ' · Contest' : ''} ${contestImplements ? `· implements ${escHtml(contestImplements.join('→'))}` : ''} ${(plan.inputSnapshot as any)?.contest?.events?.find((ev: any) => ev.id === e.id)?.heightCm ? `· ${(plan.inputSnapshot as any).contest.events.find((ev: any) => ev.id === e.id).heightCm}см` : ''}</td><td style="border:1px solid #e5e7eb;padding:6px 8px;font-size:11px">${escHtml(e.comment || '')}</td></tr>`,
     )
     .join('');
   if (!rows) return '';
   return `<section style="margin:12px 0"><h3 style="font-size:15px;font-weight:800;margin:0 0 8px;letter-spacing:-0.01em">⛓️ Medley цепь — 2+1 (carry+stone)</h3><table style="width:100%;border-collapse:collapse">${`<tr><th style="border:1px solid #ddd;padding:6px 8px;background:#f3f4f6;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">Неделя/фаза</th><th style="border:1px solid #ddd;padding:6px 8px;background:#f3f4f6;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">Ивент (дист · cap)</th><th style="border:1px solid #ddd;padding:6px 8px;background:#f3f4f6;font-size:11px;text-transform:uppercase;letter-spacing:0.04em">Состав цепи</th></tr>`}${rows}</table></section>`;
+}
+
+/**
+ * Честная секция «Стронг: попытки по ивентам»: каждый ивент карточки контеста
+ * (`inputSnapshot.contest.events`) с проекцией попыток от ПМ (`buildSMEventPlan`).
+ * Веса подписаны как проекция от ПМ, а не результат; регламент (снаряд/дистанция/
+ * cap/ступени/состав medley) — из карточки контеста. Нет контеста — нет секции;
+ * ТА-режим не затронут.
+ */
+function buildStrongmanAttemptsSection(plan: StrengthSportPlan): string {
+  if (plan.mode === 'weightlifting') return '';
+  const contest = plan.inputSnapshot?.contest;
+  if (!contest || !Array.isArray(contest.events) || contest.events.length === 0) return '';
+  const strategy: SMStrategy = plan.inputSnapshot?.contestStrategy || 'balanced';
+  // Без единого введённого ПМ basePmFor отдаёт плейсхолдеры 60/80/100/120 —
+  // печатать их как попытки атлета нельзя: показываем регламент и «нет данных ПМ».
+  const hasAnyMax = Object.values(plan.workMax || {}).some((v) => Number.isFinite(Number(v)) && Number(v) > 0);
+  const td = (html: string) =>
+    `<td style="border:1px solid #e5e7eb;padding:5px 8px;font-size:11px;vertical-align:top">${html}</td>`;
+  const th = (label: string) =>
+    `<th style="border:1px solid #ddd;padding:6px 8px;background:#f3f4f6;font-size:11px;text-transform:uppercase;letter-spacing:0.04em;text-align:left">${label}</th>`;
+  const rows = contest.events
+    .map((ev) => {
+      const id = String(ev?.id || '');
+      const label = SM_EVENT_LABEL[id] || id;
+      const reg: string[] = [];
+      const format = ev?.format ? CONTEST_FORMAT_RU[ev.format] : '';
+      if (format) reg.push(escHtml(format));
+      const weight = Number(ev?.weight);
+      if (Number.isFinite(weight) && weight > 0) reg.push(`снаряд ${weight}кг`);
+      const dist = Number(ev?.distanceM);
+      if (Number.isFinite(dist) && dist > 0) reg.push(`${dist}м`);
+      const cap = Number(ev?.timeCapS);
+      if (Number.isFinite(cap) && cap > 0) reg.push(`cap ${cap}с`);
+      const reps = Number(ev?.repsTarget);
+      if (Number.isFinite(reps) && reps > 0) reg.push(`${reps} повт`);
+      if (ev?.turn === true) reg.push('разворот 180°');
+      const height = Number(ev?.heightCm);
+      if (Number.isFinite(height) && height > 0) reg.push(`платформа ${height}см`);
+      if (Array.isArray(ev?.ladderWeights) && ev.ladderWeights.length)
+        reg.push(`ступени ${ev.ladderWeights.map((w) => escHtml(String(w))).join('/')}кг`);
+      if (Array.isArray(ev?.implements) && ev.implements.length >= 2)
+        reg.push(
+          `состав: ${ev.implements.map((sub) => escHtml(SM_EVENT_LABEL[String(sub)] || String(sub))).join(' → ')}`,
+        );
+      const pm = Number(basePmFor(id, plan.workMax));
+      // Регламент старта сильнее класса EVENT_META: лог на повторы не печатается
+      // как три попытки «к максимуму».
+      const fmtForEngine = (() => {
+        const f = String(ev?.format || '');
+        if (!f) return undefined;
+        if (f === 'max') return 'max' as const;
+        if (f === 'medley_distance' || f === 'medley_time' || f === 'carry' || f === 'hold') return 'medley' as const;
+        if (f === 'reps_60s' || f === 'reps_75s' || f === 'ladder' || f === 'loading_race') return 'reps' as const;
+        return undefined;
+      })();
+      const attemptPlan = hasAnyMax && Number.isFinite(pm) && pm > 0 ? buildSMEventPlan(id, pm, strategy, fmtForEngine) : null;
+      // Движок попыток (2026-12) помечает ивенты без кг-попыток (повторы/медли/
+      // высота) через attemptsApplicable/formatLines. Поля читаем опционально:
+      // в более старой версии движка их нет — тогда печатаем цепочку как раньше.
+      const formatPlanned = attemptPlan as { attemptsApplicable?: boolean; formatLines?: string[] } | null;
+      const noKgAttempts = formatPlanned?.attemptsApplicable === false;
+      const formatLines: string[] = Array.isArray(formatPlanned?.formatLines)
+        ? (formatPlanned?.formatLines as string[])
+        : [];
+      const planParts: string[] = [];
+      if (attemptPlan) {
+        if (attemptPlan.ladder) {
+          // Камни/лестница: план — ступени, а не «три попытки».
+          planParts.push(`лестница (проекция): ${attemptPlan.ladder.weights.join(' → ')} кг`);
+          planParts.push(`ПМ ${pm}кг · ${escHtml(strategy)}`);
+        } else if (noKgAttempts && formatLines.length) {
+          for (const line of formatLines) planParts.push(escHtml(line));
+          planParts.push(`ПМ ${pm}кг · ${escHtml(strategy)}`);
+        } else {
+          planParts.push(
+            `<b>${attemptPlan.attempts.opener} → ${attemptPlan.attempts.second} → ${attemptPlan.attempts.third} кг</b>`,
+          );
+          planParts.push(`ПМ ${pm}кг · ${escHtml(strategy)}`);
+        }
+      } else {
+        planParts.push('нет данных ПМ — попытки не рассчитаны');
+      }
+      const title =
+        label === id ? escHtml(label) : `<b>${escHtml(label)}</b> <span style="color:#6b7280">${escHtml(id)}</span>`;
+      return `<tr>${td(title)}${td(reg.join(' · ') || '—')}${td(planParts.join('<br/>'))}</tr>`;
+    })
+    .join('');
+  return `<section style="margin:12px 0"><h3 style="font-size:15px;font-weight:800;margin:0 0 4px;letter-spacing:-0.01em">🏗️ Стронг: попытки по ивентам</h3><p style="font-size:10px;color:#6b7280;margin:0 0 8px">Попытки — проекция от ПМ (${escHtml(strategy)}), не результат и не гарантия; не введённый ПМ ивента движок берёт по фолбэку (родственное движение/дефолт), регламент — из карточки контеста.</p><table style="width:100%;border-collapse:collapse"><tr>${th('Ивент')}${th('Регламент')}${th('Попытки (проекция от ПМ)')}</tr>${rows}</table></section>`;
 }
 
 export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
@@ -305,13 +397,13 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
     if (snap.cycleId)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Интернет-цикл:</b> ${escHtml(snap.cycleId)} · ${escHtml(snap.cycleMode || 'faithful')}${snap.cycleMode === 'adapt' ? ' (с гардами ACWR/VBT)' : ' (дословно)'}</p>`;
     if (snap.contest?.events?.length)
-      extra += `<p style="font-size:11px;margin:4px 0"><b>Контест:</b> ${snap.contest.events.map((e: any) => e.id).join(' + ')}${snap.contest.name ? ` · ${escHtml(snap.contest.name)}` : ''} · ${snap.contestStrategy || 'balanced'}</p>`;
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Контест:</b> ${snap.contest.events.map((e: any) => escHtml(String(e.id))).join(' + ')}${snap.contest.name ? ` · ${escHtml(snap.contest.name)}` : ''} · ${snap.contestStrategy || 'balanced'}</p>`;
     if (snap.weightCutProtocolSS)
       extra += `<p style="font-size:11px;margin:4px 0"><b>Весогонка ТА:</b> ${snap.weightCutProtocolSS.targetLossKg}кг · вода ${snap.weightCutProtocolSS.waterMode} · Na ${snap.weightCutProtocolSS.sodiumMode}</p>`;
     if (snap.weakPoints && snap.weakPoints.length)
-      extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${snap.weakPoints.join(', ')} · объём ×1.15</p>`;
+      extra += `<p style="font-size:11px;margin:4px 0"><b>Слабые лифты:</b> ${escHtml(snap.weakPoints.join(', '))} · объём ×1.15</p>`;
     if (Array.isArray(snap.peds) && snap.peds.length)
-      extra += `<p style="font-size:11px;margin:4px 0"><b>PED:</b> ${snap.peds.join(', ')} · капы 1.35(весогонка)/1.70</p>`;
+      extra += `<p style="font-size:11px;margin:4px 0"><b>PED:</b> ${escHtml(snap.peds.join(', '))} · капы 1.35(весогонка)/1.70</p>`;
     if (snap.competitionDate)
       extra +=
         plan.mode === 'weightlifting'
@@ -335,6 +427,7 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
     }
   } catch {}
   const medleySection = buildMedleySection(plan);
+  const smAttemptsSection = buildStrongmanAttemptsSection(plan);
   const proSection = buildStrengthProSection((plan as any).inputSnapshot);
   const gantt = buildPhaseGantt(plan);
   const headerHtml = buildPrintHeader(plan);
@@ -342,7 +435,7 @@ export function buildStrengthPrintHtml(plan: StrengthSportPlan): string {
   // точки, имя контеста). В HTML он обязан быть экранирован — иначе `<script>`
   // в имени точки исполнялся при печати плана.
   const summary = `<div style="margin:10px 0;padding:12px 14px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:10px;font-size:12px;line-height:1.55;color:#1f2937"><b>${title}</b> · ${plan.weeksData.map((w) => `Н${w.week}:${escHtml(w.phase)}${(w as any).taper ? ' taper' : ''}${w.deload ? ' дел' : ''} ${w.totalSets}сет`).join(' | ')}<br/>Бюджет: ${escHtml(plan.rationale.join(' | '))}</div>`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${gantt}${extra}${proSection}${medleySection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${title}</title><style>body{font-family:system-ui,-apple-system,'Segoe UI',Arial,sans-serif;padding:20px;max-width:1020px;margin:0 auto;color:#111;line-height:1.45} table{border-collapse:collapse;width:100%} table tr:nth-child(even) td{background:#f8fafc} @media print{body{padding:0;max-width:none} header{break-inside:avoid} section.gantt{break-inside:avoid} table{break-inside:auto} tr{break-inside:avoid}}</style></head><body>${headerHtml}${gantt}${extra}${smAttemptsSection}${proSection}${medleySection}${summary}<table>${header}${body}</table><script>window.onload=()=> setTimeout(()=> window.print(), 300)</script></body></html>`;
 }
 
 export function downloadStrengthCsv(plan: StrengthSportPlan) {

@@ -60,6 +60,7 @@ import {
 } from './StrengthUI';
 import { StrengthGantt, StrengthHeatmap, EventCard } from './StrengthUI';
 import { MODE_RU, LEVEL_RU, PHASE_RU, ruLabel } from './StrengthUI';
+import { SmEventPlanCard } from './SmEventPlanCard';
 import { ruCount, RU_SESSIONS, RU_SETS, RU_BLOCKS, RU_EVENTS, RU_EVENT_DAYS } from '../../../engines/ru-plural';
 
 const SESSION_TAG_RU: Record<string, string> = {
@@ -760,121 +761,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
           </SectionCard>
         ) : null;
       })()}
-      {plan.mode !== 'weightlifting' &&
-        (() => {
-          const yoke = (plan.workMax as any).yokeWalk || (plan.workMax as any).deadlift;
-          const log = (plan.workMax as any).logPress || (plan.workMax as any).overheadPress;
-          const yPlan = yoke ? buildSMEventPlan('yoke_walk', yoke, (plan.inputSnapshot as any)?.contestStrategy) : null;
-          const lPlan = log ? buildSMEventPlan('log_press', log, (plan.inputSnapshot as any)?.contestStrategy) : null;
-          // medley для ивент-дня: берём первые 2 carries недели 1
-          const medleyEx =
-            plan.weeksData[0]?.sessions
-              .find((s) => s.sessionTag === 'event_day')
-              ?.exercises.filter((e) =>
-                ['yoke_walk', 'farmers_walk_heavy', 'frame_carry', 'husafell_carry', 'sled_push_sprint'].includes(e.id),
-              )
-              .slice(0, 2) || [];
-          return yPlan || lPlan || medleyEx.length >= 2 ? (
-            <div data-ss="attempts">
-              <SectionCard
-                icon="🪨"
-                title="Попытки стронг + Medley"
-                subtitle="шаг йок 10кг / лог 2.5кг · medley 90с переход cap 180с"
-                strong
-                collapsible
-                defaultOpen={false}
-                summary="опенеры 90/96/102 · medley 90с"
-              >
-                <div style={{ display: 'grid', gridTemplateColumns: yPlan && lPlan ? '1fr 1fr' : '1fr', gap: 10 }}>
-                  {yPlan && (
-                    <div
-                      style={{
-                        background: 'rgba(255,159,10,0.08)',
-                        padding: '10px 12px',
-                        borderRadius: 12,
-                        border: '0.5px solid rgba(255,159,10,0.18)',
-                      }}
-                    >
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>
-                        🚜 Йок {(yPlan.warmup[0] as any)?.distanceM || 20}м cap{' '}
-                        {(yPlan.warmup[0] as any)?.timeCapS || 60}с
-                      </div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: 8,
-                          marginTop: 8,
-                          fontSize: 16,
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        <HighlightStrong>{yPlan.attempts.opener}кг</HighlightStrong>
-                        <span style={{ color: TEXT_3 }}>→</span>
-                        <HighlightStrong>{yPlan.attempts.second}кг</HighlightStrong>
-                        <span style={{ color: TEXT_3 }}>→</span>
-                        <HighlightStrong>{yPlan.attempts.third}кг</HighlightStrong>
-                      </div>
-                      {yPlan.ladder && (
-                        <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
-                          Лестница: {yPlan.ladder.weights.slice(0, 3).join('→')}кг
-                        </div>
-                      )}
-                    </div>
-                  )}
-                  {lPlan && (
-                    <div
-                      style={{
-                        background: 'rgba(255,159,10,0.08)',
-                        padding: '10px 12px',
-                        borderRadius: 12,
-                        border: '0.5px solid rgba(255,159,10,0.18)',
-                      }}
-                    >
-                      <div style={{ fontSize: 11, fontWeight: 700, color: '#fff' }}>🪵 Лог</div>
-                      <div
-                        style={{
-                          display: 'flex',
-                          gap: 8,
-                          marginTop: 8,
-                          fontSize: 16,
-                          fontVariantNumeric: 'tabular-nums',
-                        }}
-                      >
-                        <HighlightStrong>{lPlan.attempts.opener}кг</HighlightStrong>
-                        <span style={{ color: TEXT_3 }}>→</span>
-                        <HighlightStrong>{lPlan.attempts.second}кг</HighlightStrong>
-                        <span style={{ color: TEXT_3 }}>→</span>
-                        <HighlightStrong>{lPlan.attempts.third}кг</HighlightStrong>
-                      </div>
-                    </div>
-                  )}
-                </div>
-                {medleyEx.length >= 2 && (
-                  <div
-                    style={{
-                      background: 'rgba(59,130,246,0.08)',
-                      border: '0.5px solid rgba(59,130,246,0.18)',
-                      padding: '8px 10px',
-                      borderRadius: 10,
-                      fontSize: 11,
-                      color: TEXT_2,
-                    }}
-                  >
-                    <b style={{ color: '#60a5fa' }}>Medley</b> ·{' '}
-                    {medleyEx
-                      .map((e) => `${e.name} ${e.weight}кг ${(e.workSets[0] as any)?.distanceM || 20}м`)
-                      .join(' → ')}{' '}
-                    <span style={{ color: TEXT_3 }}>· переход 90с · cap 180с</span>
-                  </div>
-                )}
-                <div style={{ fontSize: 10, color: TEXT_3, lineHeight: 1.4 }}>
-                  {yPlan && smEventRationale(yPlan).slice(0, 2).join(' · ')}{' '}
-                  {lPlan && smEventRationale(lPlan).slice(0, 2).join(' · ')}
-                </div>
-              </SectionCard>
-            </div>
-          ) : null;
-        })()}
+      {plan.mode !== 'weightlifting' && <SmEventPlanCard plan={plan} />}
 
       {plan.validation?.warnings.map((w, i) => (
         <InfoBanner key={i} tone="warn">

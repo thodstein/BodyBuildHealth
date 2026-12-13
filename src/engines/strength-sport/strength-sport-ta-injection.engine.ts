@@ -9,16 +9,17 @@ import type { StrengthSportPlan, StrengthSportSession, StrengthSportExercise } f
 import { WL_WEAKPOINT_CORRECTION, type WLWeakPoint } from './strength-sport-weakpoint';
 import { TA_BIOMECH } from './strength-sport-biomechanics.engine';
 import { correctiveById, correctiveMetaOf } from './strength-sport-ta-corrective.engine';
+import { basePmFor, variantPmFactor } from './strength-sport-pool.engine';
+import { pmForWeek } from './strength-sport-progression';
+import { recomputeAllWeekTotals, refreshPctFromWeights } from './strength-sport-aggregates';
+import { auditInol } from './strength-sport-ta-inol.engine';
+import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import '../../core/exercise-catalog-ta-supplement';
 
 function basePmForTA(id: string, wm: any): number {
-  const low = id.toLowerCase();
-  if (low.includes('snatch')) return wm.snatch || 60;
-  if (low.includes('clean') || low.includes('jerk')) return wm.cleanJerk || wm.clean || 80;
-  if (low.includes('squat') || low.includes('overhead')) return wm.backSquat || 100;
-  if (low.includes('pull') || low.includes('deficit')) return wm.deadlift || 120;
-  if (low.includes('press') || low.includes('jerk')) return wm.overheadPress || 60;
-  return wm.backSquat || 80;
+  // Один источник (pool.basePmFor): локальная копия не знала overheadPress и
+  // давала жимовым коррекциям вес от приседа.
+  return basePmFor(id, wm);
 }
 
 function sessionForInjection(week: any, weakPoint: WLWeakPoint): StrengthSportSession | null {
@@ -126,6 +127,11 @@ export interface TAInjectionResult {
 }
 
 function computeBudgetTA(plan: StrengthSportPlan): number {
+  // Бюджет, с которым план СОБРАН (PED/питание/восстановление/весогонка).
+  // Фолбэк по уровню — только для планов, сохранённых до появления поля.
+  if (typeof plan.weeklyBudget === 'number' && Number.isFinite(plan.weeklyBudget) && plan.weeklyBudget > 0) {
+    return plan.weeklyBudget;
+  }
   const level = (plan as any).level ?? (plan as any).inputSnapshot?.level ?? 'intermediate';
   const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 135 };
   return map[level] ?? 85;
@@ -235,6 +241,29 @@ export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPo
 
   if (injected > 0) {
     copy.rationale = [...(copy.rationale || []), `ТА-диагностика: инъецировано ${injected} коррекций (${uniq.join(', ')})`];
+    // Инъекция меняет workSets: недельные суммы и PRO-аудиты обязаны следовать за
+    // фактическим планом, иначе карточки объёма/INOL и тоннаж остаются от старой версии.
+    recomputeAllWeekTotals(copy.weeksData);
+    const snap: any = copy.inputSnapshot || {};
+    refreshPctFromWeights(copy.weeksData, (ex, wk) => {
+      const base = basePmFor(ex.id, snap.workMax || copy.workMax || {}) * variantPmFactor(ex.id);
+      return pmForWeek(base, wk.week, snap, ex.id);
+    });
+    // Opener-сингл — 90% от ПМ, а не от тренировочного максимума недели.
+    for (const wk of copy.weeksData)
+      for (const sess of wk.sessions)
+        for (const ex of sess.exercises)
+          ex.workSets = (ex.workSets || []).map((ws) => ((ws as any).opener ? { ...ws, pct: 90 } : ws));
+    try {
+      copy.volumeAudit = auditVolumeAndIntensity(copy);
+    } catch {
+      /* аудит не критичен для сохранения плана */
+    }
+    try {
+      copy.inolAudit = auditInol({ weeksData: copy.weeksData });
+    } catch {
+      /* аудит не критичен для сохранения плана */
+    }
   }
 
   return { plan: copy, injected, skippedBudget, skippedDup, notes };

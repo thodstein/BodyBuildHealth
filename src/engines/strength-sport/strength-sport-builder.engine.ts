@@ -22,7 +22,6 @@ import {
   phaseForDate,
   buildPhaseDistribution,
 } from './strength-sport-progression';
-import { getExerciseById } from '../../core/exercise-catalog';
 import { filterByTier, filterByInjury, selectDiverse } from './strength-sport-selection';
 import { volumeMultForExercise } from './strength-sport-specialization';
 import { tempoForSS, restForSS, pctForSS, repsForSS } from './strength-sport-loading';
@@ -42,7 +41,12 @@ import {
   validateWeightCutProtocolSS,
 } from './strength-sport-weight-cut.engine';
 import { computeRecoveryMultiplier, computeNutritionMultiplier } from '../recovery-budget.engine';
-import { EVENT_META, STRONG_FALLBACK_COEFF, isCarry as isCarryEvent } from './strength-sport-event-types';
+import {
+  EVENT_META,
+  STRONG_FALLBACK_COEFF,
+  isCarry as isCarryEvent,
+  isVehicleWeightEvent,
+} from './strength-sport-event-types';
 import { buildMedleyPlan, buildStoneLadder } from './strength-sport-strongman-attempts.engine';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
 import { buildMockMeet } from './strength-sport-ta-mock.engine';
@@ -77,6 +81,8 @@ import {
   filterPool,
   gentleFactor,
   basePmFor,
+  getExerciseMeta,
+  variantPmFactor,
 } from './strength-sport-pool.engine';
 import { isBodyweightExerciseSS } from './strength-sport-load-model';
 import { buildStrongmanMock, isStrongmanMockEventId } from './strength-sport-sm-mock.engine';
@@ -103,7 +109,7 @@ import { mastersInfo } from './strength-sport-ta-masters.engine';
 import { femaleScreen } from './strength-sport-ta-female.engine';
 import { buildAutoregulation } from './strength-sport-ta-autoregulation.engine';
 import { stoneMoment } from './strength-sport-stone-moment.engine';
-import { recomputeAllWeekTotals, recomputeWeekTotals } from './strength-sport-aggregates';
+import { recomputeAllWeekTotals, recomputeWeekTotals, refreshPctFromWeights } from './strength-sport-aggregates';
 import type {
   StrengthSportInput,
   StrengthSportPlan,
@@ -148,7 +154,9 @@ export { isBodyweightExerciseSS };
 function weightForExercise(id: string, input: StrengthSportInput, pct: number, week: number): number {
   if (isBodyweightExerciseSS(id)) return 0;
   const wm = input.workMax || {};
-  const base = basePmFor(id, wm);
+  // Вариант классики (тяга/масл/силовой/вис) — свой ПМ относительно родительского
+  // движения; иначе один % сессии давал тягу легче рывка и масл-рывок = рывок.
+  const base = basePmFor(id, wm) * variantPmFactor(id);
   const pm = pmForWeek(base, week, input, id);
   // Коэфф замены без спец-снарядов — по таблице STRONG_FALLBACK_COEFF (йок 0.73, камень 0.66)
   const eq = (input.equipment || []).map((s: string) => String(s).toLowerCase());
@@ -516,204 +524,8 @@ function computeBudget(input: {
   return Math.round(base * lab * nut * rec);
 }
 
-const SS_EX_META: Record<string, { name: string; group: string; pattern: string }> = {
-  snatch: { name: 'Рывок классический', group: 'legs', pattern: 'hinge' },
-  hang_snatch: { name: 'Рывок с виса', group: 'legs', pattern: 'hinge' },
-  power_snatch: { name: 'Рывок силовой', group: 'legs', pattern: 'hinge' },
-  muscle_snatch: { name: 'Масл-рывок', group: 'shoulders', pattern: 'vertical_push' },
-  snatch_pull: { name: 'Рывковая тяга', group: 'back', pattern: 'hinge' },
-  snatch_balance: { name: 'Рывковый баланс', group: 'legs', pattern: 'squat' },
-  overhead_squat_v2: { name: 'Присед оверхед', group: 'legs', pattern: 'squat' },
-  back_squat: { name: 'Присед со штангой', group: 'legs', pattern: 'squat' },
-  front_squat: { name: 'Фронтальный присед', group: 'legs', pattern: 'squat' },
-  front_squat_clean_grip: { name: 'Фронт-присед чистый хват', group: 'legs', pattern: 'squat' },
-  clean_and_jerk: { name: 'Толчок классический', group: 'legs', pattern: 'hinge' },
-  hang_clean: { name: 'Взятие с виса', group: 'legs', pattern: 'hinge' },
-  power_clean: { name: 'Взятие силовое', group: 'legs', pattern: 'hinge' },
-  muscle_clean: { name: 'Масл-взятие', group: 'back', pattern: 'hinge' },
-  push_jerk: { name: 'Толчковый швунг', group: 'shoulders', pattern: 'vertical_push' },
-  split_jerk: { name: 'Толчок в ножницы', group: 'shoulders', pattern: 'vertical_push' },
-  push_press: { name: 'Жимовой швунг', group: 'shoulders', pattern: 'vertical_push' },
-  clean_pull: { name: 'Толчковая тяга', group: 'back', pattern: 'hinge' },
-  jerk_dip: { name: 'Подсед для толчка', group: 'legs', pattern: 'squat' },
-  squat: { name: 'Присед', group: 'legs', pattern: 'squat' },
-  deadlift: { name: 'Становая', group: 'back', pattern: 'hinge' },
-  sumo_dl: { name: 'Сумо тяга', group: 'back', pattern: 'hinge' },
-  rdl: { name: 'Румынская тяга', group: 'legs', pattern: 'hinge' },
-  bench_bar: { name: 'Жим лёжа', group: 'chest', pattern: 'horizontal_push' },
-  ohp: { name: 'Жим стоя', group: 'shoulders', pattern: 'vertical_push' },
-  db_press: { name: 'Жим гантелей', group: 'shoulders', pattern: 'vertical_push' },
-  row_bar: { name: 'Тяга штанги', group: 'back', pattern: 'horizontal_pull' },
-  row_db: { name: 'Тяга гантели', group: 'back', pattern: 'horizontal_pull' },
-  pullup: { name: 'Подтягивания', group: 'back', pattern: 'vertical_pull' },
-  lateral_raise: { name: 'Махи в стороны', group: 'shoulders', pattern: 'isolation' },
-  face_pull: { name: 'Тяга к лицу', group: 'shoulders', pattern: 'isolation' },
-  hip_thrust: { name: 'Ягодичный мост', group: 'legs', pattern: 'squat' },
-  hack_squat: { name: 'Гакк-присед', group: 'legs', pattern: 'squat' },
-  leg_press: { name: 'Жим ногами', group: 'legs', pattern: 'squat' },
-  bulgarian_split: { name: 'Болгарский сплит', group: 'legs', pattern: 'lunge' },
-  calf_raise: { name: 'Подъёмы на носки', group: 'legs', pattern: 'isolation' },
-  log_press: { name: 'Лог-пресс', group: 'shoulders', pattern: 'vertical_push' },
-  axle_press: { name: 'Аксель-пресс', group: 'shoulders', pattern: 'vertical_push' },
-  viking_press: { name: 'Викинг-пресс', group: 'shoulders', pattern: 'vertical_push' },
-  circus_db_press: { name: 'Цирковой жим', group: 'shoulders', pattern: 'vertical_push' },
-  circus_db_medley: { name: 'Гантели-лестница', group: 'shoulders', pattern: 'vertical_push' },
-  axle_deadlift: { name: 'Становая аксель', group: 'back', pattern: 'hinge' },
-  car_deadlift_18: { name: 'Автодедлифт 18″', group: 'back', pattern: 'hinge' },
-  car_deadlift_side: { name: 'Автодедлифт боковой', group: 'back', pattern: 'hinge' },
-  deadlift_max: { name: 'Тяга макс', group: 'back', pattern: 'hinge' },
-  farmers_walk_heavy: { name: 'Фермер тяжёлый', group: 'back', pattern: 'carry' },
-  frame_carry: { name: 'Рама', group: 'back', pattern: 'carry' },
-  husafell_carry: { name: 'Хусафелл', group: 'back', pattern: 'carry' },
-  conan_wheel: { name: 'Колесо Конана', group: 'legs', pattern: 'carry' },
-  shield_carry: { name: 'Щит', group: 'legs', pattern: 'carry' },
-  duck_walk: { name: 'Утиная походка', group: 'legs', pattern: 'carry' },
-  truck_pull: { name: 'Тяга грузовика', group: 'back', pattern: 'carry' },
-  arm_over_arm: { name: 'Канат к себе', group: 'back', pattern: 'carry' },
-  yoke_walk: { name: 'Йок', group: 'legs', pattern: 'carry' },
-  atlas_stone_load: { name: 'Атлас-камень', group: 'legs', pattern: 'hinge' },
-  atlas_stone_over_bar: { name: 'Камень через планку', group: 'legs', pattern: 'hinge' },
-  natural_stone_shoulder: { name: 'Натуральный камень', group: 'legs', pattern: 'hinge' },
-  stone_lift: { name: 'Камень', group: 'legs', pattern: 'hinge' },
-  sandbag_shoulder: { name: 'Мешок на плечо', group: 'legs', pattern: 'hinge' },
-  sandbag_load: { name: 'Загрузка мешка', group: 'legs', pattern: 'hinge' },
-  sandbag_over_bar: { name: 'Мешок через планку', group: 'legs', pattern: 'hinge' },
-  sandbag_carry: { name: 'Перенос мешка', group: 'back', pattern: 'carry' },
-  keg_toss: { name: 'Бросок бочки', group: 'legs', pattern: 'hinge' },
-  keg_over_bar: { name: 'Бочка через планку', group: 'legs', pattern: 'hinge' },
-  keg_load: { name: 'Бочка на платформу', group: 'legs', pattern: 'hinge' },
-  sandbag_toss: { name: 'Бросок мешка', group: 'legs', pattern: 'hinge' },
-  zercher_carry: { name: 'Зерчер', group: 'back', pattern: 'carry' },
-  tire_flip: { name: 'Покрышка', group: 'legs', pattern: 'hinge' },
-  sled_push_sprint: { name: 'Сани спринт', group: 'legs', pattern: 'carry' },
-  sled_drag: { name: 'Тяга саней', group: 'back', pattern: 'carry' },
-  sled_push: { name: 'Толкание саней', group: 'legs', pattern: 'carry' },
-  // P0-5: 15+ вариаций ТА для про-вариативности
-  deficit_snatch: { name: 'Рывок с дефицита', group: 'legs', pattern: 'hinge' },
-  block_snatch: { name: 'Рывок с блоков', group: 'legs', pattern: 'hinge' },
-  pause_snatch: { name: 'Рывок с паузой', group: 'legs', pattern: 'hinge' },
-  high_hang_snatch: { name: 'Рывок с высокого виса', group: 'legs', pattern: 'hinge' },
-  deficit_clean: { name: 'Взятие с дефицита', group: 'legs', pattern: 'hinge' },
-  block_clean: { name: 'Взятие с блоков', group: 'legs', pattern: 'hinge' },
-  low_block_clean: { name: 'Взятие с низких блоков', group: 'legs', pattern: 'hinge' },
-  pause_clean: { name: 'Взятие с паузой', group: 'legs', pattern: 'hinge' },
-  pause_squat: { name: 'Присед с паузой', group: 'legs', pattern: 'squat' },
-  tempo_squat: { name: 'Присед темповый 3-0-1', group: 'legs', pattern: 'squat' },
-  jerk_recovery: { name: 'Восстановление после толчка', group: 'legs', pattern: 'squat' },
-  behind_neck_jerk: { name: 'Толчок из-за головы', group: 'shoulders', pattern: 'vertical_push' },
-  pause_jerk: { name: 'Толчок с паузой', group: 'shoulders', pattern: 'vertical_push' },
-  pause_pull: { name: 'Тяга с паузой', group: 'back', pattern: 'hinge' },
-  deficit_pull: { name: 'Тяга с дефицита', group: 'back', pattern: 'hinge' },
-  pin_press: { name: 'Жим с пинов', group: 'chest', pattern: 'horizontal_push' },
-};
-const SS_TECHNIQUE: Record<string, string> = {
-  snatch: 'Рывок: широкий хват, тяга + подрыв + уход в сед, фиксация над головой',
-  hang_snatch: 'С виса: контроль спины, взрыв бёдрами',
-  power_snatch: 'Без полного седа, скорость',
-  muscle_snatch: 'Силой без подседа, малый вес',
-  snatch_pull: 'Тяга до груди, без ухода, 90-110% рывка',
-  snatch_balance: 'Подсед + жим в сед, баланс',
-  overhead_squat_v2: 'Оверхед: штанга над головой, глубокий сед',
-  back_squat: 'Гриф на трапециях, глубина ниже параллели',
-  front_squat: 'Гриф на груди, вертикальный корпус',
-  front_squat_clean_grip: 'Фронт хватом чистого, локти высоко',
-  clean_and_jerk: 'Толчок: взятие + толчок в ножницы',
-  hang_clean: 'С виса, локти высоко',
-  power_clean: 'Силой, без полного седа',
-  muscle_clean: 'Силой без подседа, тяга',
-  push_jerk: 'Подсед + выталкивание, полуприсед',
-  split_jerk: 'Ножницы, фиксация',
-  push_press: 'Толчок ногами + жим',
-  clean_pull: 'Узкий хват, тяга до груди, 90-110% взятия',
-  jerk_dip: 'Подсед 8-12см, вертикально',
-  hack_squat: 'Спина прижата, колени по носкам',
-  leg_press: 'Стопы на ширине плеч, не блокировать колени',
-  bulgarian_split: 'Задняя нога на скамье, корпус вертикально',
-  calf_raise: 'Полная амплитуда, пауза вверху',
-  log_press: 'Бревно на груди, локти высоко, толчок',
-  axle_press: 'Аксель: толстый гриф 50мм, заброс + толчок, без вращения',
-  viking_press: 'Викинг: вертикальная машина/рама, жим от груди, кор напряжён',
-  circus_db_press: 'Толстая гантель, заброс + толчок одной',
-  circus_db_medley: 'Гантели-лестница: 3 веса по 2 повт, быстрый clean',
-  axle_deadlift: 'Толстый гриф, двойной хват без лямок',
-  car_deadlift_18: 'Автодедлифт 18″: рама-рычаг, квад-доминант, спина вертикально',
-  car_deadlift_side: 'Боковой автодедлифт: ручки сбоку, тяга вертикально',
-  yoke_walk: 'Кор напряжён, короткие шаги, не округлять. Brace 2с перед стартом',
-  farmers_walk_heavy: 'Хват без лямок, грудь вверх. 40м за 60с — темп',
-  frame_carry: 'Рама: как фермер тяжёлый, ручки сбоку, стабильность',
-  husafell_carry: 'Хусафелл на груди, обхват снизу, ходьба 40м, грудь к снаряду',
-  conan_wheel: 'Колесо Конана: обхват на груди, ход по кругу, дыхание',
-  shield_carry: 'Щит: прижать к груди, ход 20м, не ронять',
-  duck_walk: 'Утиная походка: низкий присед, гуськом 20м, кор напряжён',
-  truck_pull: 'Тяга грузовика: канат к себе/упряжь, ноги коротко, 20м/90с',
-  arm_over_arm: 'Канат: сидя, перехват к себе, ноги в упор',
-  atlas_stone_load: 'Обхват, через колени, мощное разгибание. Lap 2с',
-  atlas_stone_over_bar: 'Через планку 140см: lap + взрыв через высоту, подхват',
-  natural_stone_shoulder: 'Натуральный камень: неровный хват, на плечо, мощно',
-  stone_lift: 'Камень: обхват, подъём через колени',
-  sandbag_shoulder: 'Мешок: взрыв на плечо',
-  sandbag_load: 'Мешок: через колени на платформу 120-140см, взрыв разгибанием',
-  sandbag_over_bar: 'Мешок через планку: ниже чем камень, быстрый lap',
-  sandbag_carry: 'Мешок на груди, ходьба 30м, кор напряжён',
-  keg_toss: 'Бочка: взрыв бёдрами за спину через 3-4м планку',
-  keg_over_bar: 'Бочка через планку 140см: как sandbag_over_bar, легче',
-  keg_load: 'Бочка на платформу 100см: обхват, lap + нагрузка',
-  zercher_carry: 'Зерчер: штанга в сгибах локтей, кор напряжён',
-  tire_flip: 'Покрышка: присед + взрыв + толчок коленом. 60с AMRAP при тапере',
-  sled_push_sprint: 'Сани: лёгкий вес, спринт 25м, cap 30с',
-  sled_drag: 'Тяга саней: канат, спина прямая, короткие шаги',
-  sled_push: 'Толкание саней: упереться, толкать 20м',
-  deficit_snatch: 'С дефицита (2-4см): тяга длиннее, контроль спины',
-  block_snatch: 'С блоков: старт выше колен, акцент на подрыв',
-  pause_snatch: 'Пауза 2с у колен + взрыв, без потери позиции',
-  high_hang_snatch: 'Высокий вис 10см выше колен, короткий разгон, скорость',
-  deficit_clean: 'С дефицита: глубокая тяга, пятки прижаты',
-  block_clean: 'С блоков: мощный подрыв, быстрый уход',
-  low_block_clean: 'Низкие блоки 15см: старт с паузой, тяга длиннее',
-  pause_clean: 'Пауза у колен 2с, затем взятие',
-  pause_squat: 'Пауза 2-3с внизу, без отбива',
-  tempo_squat: 'Темп 3-0-1: медленно вниз, без паузы, мощно вверх',
-  jerk_recovery: 'Вставание из ножниц с весом над головой',
-  behind_neck_jerk: 'Из-за головы: вертикальный толчок, баланс',
-  pause_jerk: 'Пауза 2с в подседе перед толчком, синхрон',
-  pause_pull: 'Пауза 2с у колен, тяга до груди',
-  deficit_pull: 'С дефицита 3-5см, длинная амплитуда',
-  pin_press: 'Жим с пинов: старт с груди без импульса, сила',
-  deadlift: 'Нейтральная спина, гриф по ногам',
-  sumo_dl: 'Сумо: ноги широко, носки наружу',
-  rdl: 'Таз назад, гриф по ногам, растяжение бицепса бедра',
-  squat: 'Глубина, колени по носкам',
-  bench_bar: 'Лопатки сведены, грудь вверх',
-  ohp: 'Кор напряжён, без прогиба',
-  db_press: 'Гантели на уровне ушей, сведение вверху',
-  row_bar: 'Тяга к низу живота, сведение лопаток',
-  row_db: 'Упор, тяга к поясу, разворот',
-  pullup: 'Тяга грудью к перекладине, без раскачки',
-  lateral_raise: 'Махи до уровня плеч, мизинец вверх',
-  face_pull: 'Трос к лицу, разворот кистей',
-  hip_thrust: 'Таз вверх, пауза 2с, без переразгиба',
-};
-function getExerciseMeta(
-  id: string,
-): { name: string; group: string; pattern: string; equipment: string; technique?: string } | null {
-  // P3: пробуем основной каталог 584 для обогащения (оборудование, техника)
-  try {
-    const main: any = (getExerciseById as any)(id);
-    if (main) {
-      return {
-        name: main.name || SS_EX_META[id]?.name || id,
-        group: main.group || SS_EX_META[id]?.group || 'legs',
-        pattern: main.movementPattern || (main as any).pattern || SS_EX_META[id]?.pattern || 'unknown',
-        equipment: main.equipment || 'barbell',
-        technique: SS_TECHNIQUE[id] || main.technique,
-      };
-    }
-  } catch {}
-  const m = SS_EX_META[id];
-  if (!m) return { name: id, group: 'legs', pattern: 'unknown', equipment: 'barbell', technique: SS_TECHNIQUE[id] };
-  return { name: m.name, group: m.group, pattern: m.pattern, equipment: 'barbell', technique: SS_TECHNIQUE[id] };
-}
-
+// Доменные name/group/pattern/technique живут в pool (SS_EX_META/SS_TECHNIQUE):
+// дубли здесь были мёртвым кодом и давали вторую, «тихую» карту для дрейфа.
 export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSportPlan {
   const weeks = clampWeeks(input.weeks);
   const daysPerWeek = clampDays(input.daysPerWeek);
@@ -873,13 +685,13 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       `Частота скорректирована: внезальная высокая → зал ${actualWeeklySessions}× → ${effectiveDaysPerWeek}× (frequencyPenalty)`,
     );
   if (mode === 'strongman' || mode === 'weightlifting') {
-    rationale.push(...buildTaperRationale(weeks, input.competitionDate, mode));
     const cond0 = buildConditioningRationale(1, weeks, mode);
     if (cond0.length) rationale.push(`Кондиция: ${cond0.join(' | ')}`);
   }
   const autoDeloadWeeksArr = (input as any).autoDeload === false ? [] : autoDeloadWeeks(weeks);
-  if (autoDeloadWeeksArr.length)
-    rationale.push(`Авто-разгрузка: нед ${autoDeloadWeeksArr.join(', ')} (разгрузка 60% объёма)`);
+  // Строка про авто-разгрузку печатается ПОСЛЕ сборки недель — по фактическим
+  // deload-неделям. Раньше печатался план 4/7/11, даже когда 7-я была пиком,
+  // а 11-я — тейпером: rationale обещал разгрузку, которой в плане нет.
   // Planner PRO P1–P7: статические строки (математика ниже, по неделям)
   try {
     const proSex: any = (input as any).sex || 'male';
@@ -900,21 +712,31 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
 
   // auto-deload 4,7,11 для длительных циклов (StrongmanPlan) — кроме уже deload последней недели
   const autoDeloadSet = new Set(autoDeloadWeeksArr);
+  // 2-дневный стронг (sm_2) не имеет event_day, а вся инъекция ивентов была
+  // привязана к нему → план стронга без ивентов. Если в паттерне нет event_day,
+  // ивенты ставим в deadlift_day (честная замена, а не «нет событий»).
+  const patternHasEventDay = (pattern as StrengthSportPattern).schedule.some((s) => s.sessionTag === 'event_day');
   // Planner PRO P7-opener: настоящий сингл 90% — только при явном openerSingles===true
   // (конструктор включает; движок без флага байт-в-байт, старые тесты целы).
   const openerOn = (input as any).openerSingles === true && mode === 'strongman' && !!(input as any).competitionDate;
   let openerDone = false;
   let openerExName = '';
+  // Фаза недели считается одной функцией для текущей и следующей недели: нужно,
+  // чтобы авто-разгрузка не вставала прямо перед штатной делод-неделей. Иначе
+  // 8-недельный план заканчивался ДВУМЯ разгрузками подряд (нед 7 и 8).
+  const phaseAt = (ww: number) =>
+    (input.competitionDate && (input as any).startDate
+      ? phaseForDate(ww, weeks, goal, input.competitionDate, (input as any).startDate, mode)
+      : phaseForWeek(ww, weeks, goal, mode)) as any;
   for (let w = 1; w <= weeks; w++) {
-    const rawPhase = (
-      input.competitionDate && (input as any).startDate
-        ? phaseForDate(w, weeks, goal, input.competitionDate, (input as any).startDate, mode)
-        : phaseForWeek(w, weeks, goal, mode)
-    ) as any;
-    const isAutoDeload = autoDeloadSet.has(w) && rawPhase !== 'deload' && rawPhase !== 'peaking';
+    const rawPhase = phaseAt(w);
+    const nextPhase = w < weeks ? phaseAt(w + 1) : rawPhase;
+    const isAutoDeload =
+      autoDeloadSet.has(w) && rawPhase !== 'deload' && rawPhase !== 'peaking' && nextPhase !== 'deload';
     const phase = isAutoDeload ? ('deload' as any) : rawPhase;
     const deload = phase === 'deload' || isAutoDeload;
     const sessions: StrengthSportSession[] = [];
+    let weekHadTaper = false;
     // PRO: поддержка rolling (rotationDays 4) → modulo, иначе 7
     for (let d = 0; d < 7; d++) {
       // Rolling 3/1: цикл считается от АБСОЛЮТНОГО дня плана, а не от дня недели,
@@ -945,7 +767,8 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       // C2: strongman event_day — гарантируем medley 2+1 (2 carries + 1 stone) как требует PRO
       // Contest Packet PRO: приоритизируем ивенты из заявленного контеста поверх generic
       const contest: any = (input as any).contest;
-      if (tag === 'event_day' && mode === 'strongman' && Array.isArray(contest?.events) && contest.events.length) {
+      const isEventCapableDay = tag === 'event_day' || (mode === 'strongman' && !patternHasEventDay && tag === 'deadlift_day');
+      if (isEventCapableDay && mode === 'strongman' && Array.isArray(contest?.events) && contest.events.length) {
         const contestIds = contest.events.map((e: any) => e.id).filter((id: string) => typeof id === 'string');
         // вставляем контентовые carries приоритетно
         const isStoneContest = (id: string) =>
@@ -1036,7 +859,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
           // оставляем как есть — overhead вынесется в overhead_day отдельно
         }
       }
-      if (tag === 'event_day' && mode === 'strongman' && (!contest || !contest.events?.length)) {
+      if (isEventCapableDay && mode === 'strongman' && (!contest || !contest.events?.length)) {
         const isStoneId = (id: string) =>
           [
             'atlas_stone_load',
@@ -1191,6 +1014,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
             }
           }
         }
+        if (dateTapered || winwoodTaper) weekHadTaper = true;
         if (winwoodTaper) {
           // Planner PRO P5: toro4 — мягкий тапер последней недели ×0.65 (копия, константу не мутируем)
           if ((input as any).blockModel === 'toro4' && winwoodTaper.weekFromEnd === 1) {
@@ -1222,13 +1046,21 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         // Contest weight progression: если контест задал вес для этого ивента — подгоняем прогрессию к нему
         if (contest?.events?.length) {
           const ce = contest.events.find((e: any) => e.id === id);
-          if (ce?.weight && ce.weight > 0) {
+          // Вес машины/снаряда (тяга грузовика 5000 кг, сани, покрышка) — не рабочий
+          // вес атлета: раньше он подставлялся в план как назначение. Потолок 4×BW
+          // (Winwood: йок 3-4×BW) страхует от абсурдной заявки, но не режет реальный
+          // снаряд; цель рампы дополнительно ограничена 115% ПМ этого движения, чтобы
+          // «прогрессия к заявке» не назначала вес выше максимума.
+          if (ce?.weight && ce.weight > 0 && !isVehicleWeightEvent(id)) {
             const progress = weeks > 1 ? (w - 1) / (weeks - 1) : 1;
-            const targetW = ce.weight;
+            const pmCap = basePmFor(id, input.workMax || {}) * variantPmFactor(id) * 1.15;
+            const targetW = Math.min(ce.weight, ((input as any).bodyweight || 80) * 4, pmCap);
             const startW = Math.round((targetW * 0.85) / 2.5) * 2.5;
             const contestW = Math.round((startW + (targetW - startW) * progress) / 2.5) * 2.5;
-            // не опускаем ниже построенного, но не выше target
-            if (!deload && !winwoodTaper) finalWeight = Math.min(contestW, Math.max(finalWeight, contestW * 0.85));
+            // Дат-тейпер/тейпер уже срезали вес — контест-рампа их не перебивает.
+            if (!deload && !winwoodTaper && !dateTapered && !taper) {
+              finalWeight = Math.min(contestW, Math.max(finalWeight, contestW * 0.85));
+            }
             if (winwoodTaper && winwoodTaper.weekFromEnd === 1) finalWeight = Math.min(finalWeight, targetW * 0.55);
           }
           if (ce?.distanceM && isCarryEvent(id)) {
@@ -1378,7 +1210,18 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         exercises.push(ex);
         // Planner PRO P7-opener: +1 сингл 90% к первому primary последней недели (sets/workSets в синке).
         // Первым сетом (не последним): срезы с конца и DUP-волны бьют по хвосту, opener-репетиция идёт первой.
-        if (openerOn && !openerDone && w === weeks && isPrimary && tag !== 'cond_day') {
+        // Opener-репетиция 90% не ставится в делод/тейпер и в cessation-окно
+        // (<5 дней до старта): раньше она перебивала дат-тейпер, и неделя,
+        // ужатая до 50% за 2 дня до старта, получала сингл 90%.
+        if (
+          openerOn &&
+          !openerDone &&
+          w === weeks &&
+          isPrimary &&
+          tag !== 'cond_day' &&
+          !dateTapered &&
+          (sessionDaysOut == null || sessionDaysOut >= 5)
+        ) {
           try {
             const openerW = Math.round((basePmFor(id, input.workMax || {}) * 0.9) / 2.5) * 2.5;
             if (openerW > 0) {
@@ -1403,7 +1246,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
         }
       }
       // C2 medley: strongman event_day с ≥2 carries → цепь 2+1 (90с переход cap 180с) PRO: contest medley variable 2-4
-      if (tag === 'event_day' && mode === 'strongman') {
+      if (isEventCapableDay && mode === 'strongman') {
         // если контест задал medley implements — используем их
         const contestMedleyIds: string[] | null = (() => {
           const ceMed = contest?.events?.find(
@@ -1416,22 +1259,40 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
           if (medContest && medContest.length >= 2) return medContest.slice(0, 4);
           return null;
         })();
+        // Медли-слайдеры конструктора (до сборки): дистанция/cap применяются к
+        // первым двум переноскам медли-дня; раньше жили только в UI.
+        const medPrev = (input as any).medleyPreview as { distanceM?: number; timeCapS?: number } | null | undefined;
+        const prevDist = Number(medPrev?.distanceM);
+        const prevCap = Number(medPrev?.timeCapS);
+        const previewCarry = (c?: StrengthSportExercise) => {
+          if (!c) return;
+          if (!(prevDist > 0) && !(prevCap > 0)) return;
+          c.workSets = (c.workSets || []).map((ws: any) => ({
+            ...ws,
+            ...(prevDist > 0 ? { distanceM: Math.round(prevDist) } : {}),
+            ...(prevCap > 0 ? { timeCapS: Math.round(prevCap) } : {}),
+          }));
+          if (prevDist > 0) c.reps = `${c.sets}×${Math.round(prevDist)}м`;
+        };
         const carries = exercises.filter((e) => isCarryEvent(e.id));
+        carries.slice(0, 2).forEach(previewCarry);
         if (contestMedleyIds && contestMedleyIds.length >= 2) {
           const medNames = contestMedleyIds.map((id) => exercises.find((e) => e.id === id)?.name || id).join(' → ');
           const firstMed = exercises.find((e) => e.id === contestMedleyIds[0]);
           if (firstMed) {
+            contestMedleyIds.slice(0, 2).forEach((id) => previewCarry(exercises.find((e) => e.id === id)));
             const totalDistM = contestMedleyIds.reduce(
               (a, id) => a + ((exercises.find((e) => e.id === id)?.workSets[0] as any)?.distanceM || 20),
               0,
             );
-            const note = `Contest Medley: ${medNames} ${totalDistM}м (90с переход, cap 180с)`;
+            const medCap = prevCap > 0 ? Math.round(prevCap) : 180;
+            const note = `Contest Medley: ${medNames} ${totalDistM}м (90с переход, cap ${medCap}с)`;
             firstMed.comment = firstMed.comment ? `${firstMed.comment} · ${note}` : note;
             contestMedleyIds.slice(0, 2).forEach((id) => {
               const c = exercises.find((e) => e.id === id);
               if (c) {
                 c.workSets.forEach((ws: any) => {
-                  ws.timeCapS = 180;
+                  ws.timeCapS = prevCap > 0 ? Math.round(prevCap) : 180;
                   ws.restSeconds = 90;
                 });
                 c.restSeconds = 90;
@@ -1445,12 +1306,13 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
             .map((c) => c.name)
             .join(' → ');
           const totalDist = carries.slice(0, 2).reduce((a, c) => a + ((c.workSets[0] as any)?.distanceM || 20), 0);
-          const note = `Medley: ${medleyNames} ${totalDist}м (90с переход, cap 180с)`;
+          const medCap = prevCap > 0 ? Math.round(prevCap) : 180;
+          const note = `Medley: ${medleyNames} ${totalDist}м (90с переход, cap ${medCap}с)`;
           const first = carries[0];
           first.comment = first.comment ? `${first.comment} · ${note}` : note;
           carries.slice(0, 2).forEach((c) => {
             c.workSets.forEach((ws: any) => {
-              ws.timeCapS = 180;
+              ws.timeCapS = prevCap > 0 ? Math.round(prevCap) : 180;
               ws.restSeconds = 90;
             });
             c.restSeconds = 90;
@@ -1573,10 +1435,49 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       taperWeeksOuter > 0 &&
       w > weeks - taperWeeksOuter &&
       (goal === 'peaking' || phase === 'peaking' || phase === 'deload');
-    weeksData.push({ week: w, phase, deload, taper: isTaperWeek, sessions, totalSets, totalTonnage });
+    // Дата-/Winwood-тейпер не выставлял week.taper, и такие недели попадали в
+    // базу среднего объёма финализатора → ложное «делод > 60%». Помечаем неделю.
+    weeksData.push({ week: w, phase, deload, taper: isTaperWeek || weekHadTaper, sessions, totalSets, totalTonnage });
   }
   // Planner PRO P7-opener: строка только если сингл реально вшит (честно, не декларативно).
   if (openerDone) rationale.push(`${PRO_OPENER_NOTE}${openerExName ? ` — ${openerExName}` : ''}`);
+  // Авто-разгрузка — только фактически разгруженные недели (см. комментарий у autoDeloadWeeksArr).
+  const actualDeloadWeeks = weeksData.filter((w) => w.deload).map((w) => w.week);
+  if (autoDeloadWeeksArr.length && actualDeloadWeeks.length) {
+    rationale.push(`Авто-разгрузка: нед ${actualDeloadWeeks.join(', ')} (разгрузка 60% объёма)`);
+  }
+  // Тейпер: дат-тейпер умеет только окно 0-14 дней до старта. Дата дальше —
+  // обещать «тейпер к старту» нельзя (раньше строка печаталась всегда).
+  if (mode === 'strongman' || mode === 'weightlifting') {
+    const taperWeeksForText = (input as any).taperWeeks ?? (goal === 'peaking' ? 1 : 0);
+    const lastWeekSessions = weeksData[weeksData.length - 1]?.sessions || [];
+    const lastSessionDate = lastWeekSessions[lastWeekSessions.length - 1]?.date;
+    const meetDaysOut =
+      input.competitionDate && lastSessionDate ? daysUntil(input.competitionDate, lastSessionDate) : null;
+    const dateTaperPlanned = meetDaysOut != null && meetDaysOut >= 0 && meetDaysOut <= 14;
+    if (input.competitionDate && !dateTaperPlanned) {
+      rationale.push(
+        `Старт ${input.competitionDate} вне окна дат-тейпера (последняя сессия ${lastSessionDate ?? '—'}): тейпер к этому старту не строится.`,
+      );
+    } else {
+      rationale.push(...buildTaperRationale(weeks, input.competitionDate, mode, taperWeeksForText, dateTaperPlanned));
+    }
+  }
+
+  // Тейпер/делод/контест переписали вес в цикле недель — pct обязан следовать
+  // за весом (иначе UI/печать/INOL показывают 90-92% на срезанном сете).
+  // Делаем ДО DUP: волны DUP сами назначают pct-подпись, и пересчёт её ломал.
+  refreshPctFromWeights(weeksData, (ex, wk) => {
+    if (isBodyweightExerciseSS(ex.id)) return 0;
+    const base = basePmFor(ex.id, input.workMax || {}) * variantPmFactor(ex.id);
+    return pmForWeek(base, wk.week, input, ex.id);
+  });
+  // Opener-сингл задан в % от ПМ (90), а не от тренировочного максимума недели —
+  // его подпись не пересчитываем.
+  for (const wk of weeksData)
+    for (const sess of wk.sessions)
+      for (const ex of sess.exercises)
+        ex.workSets = (ex.workSets || []).map((ws) => ((ws as any).opener ? { ...ws, pct: 90 } : ws));
 
   // DUP / intensity (изолированно, только зал)
   // Planner PRO P5: blockModel 'wave' включает DUP-wave без явного dupMode (дефолт strong5 → off, байт-в-байт)
@@ -1835,6 +1736,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     masters: masters || undefined,
     female: female || undefined,
     autoregulation: autoregulation || undefined,
+    weeklyBudget,
     attemptBasis: (input as any).attemptsFromForecast === true && forecast ? 'projected' : 'current',
   } as any;
   if (wcProto) (plan as any).weightCutProtocol = wcProto;

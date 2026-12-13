@@ -37,6 +37,7 @@
 
 import type { WLWeakPoint } from './strength-sport-weakpoint';
 import type { TAWeakCause } from './strength-sport-ta-weak-cause.engine';
+import { basePmFor } from './strength-sport-pool.engine';
 
 export type TACorrectiveLevel = 'all' | 'novice' | 'intermediate' | 'advanced';
 export type TACorrectivePhase = 'technique' | 'strength' | 'stability';
@@ -811,13 +812,10 @@ export function estimateCorrectiveKg(
 ): number | null {
   try {
     if (!wm) return null;
-    const low = String(corrId || '').toLowerCase();
-    let base = 0;
-    if (low.includes('snatch')) base = wm.snatch || 60;
-    else if (low.includes('clean') || low.includes('jerk') || low.includes('press')) base = (wm as any).cleanJerk || wm.clean || 80;
-    else if (low.includes('squat') || low.includes('overhead')) base = wm.backSquat || 100;
-    else if (low.includes('pull') || low.includes('deficit') || low.includes('deadlift') || low.includes('rdl')) base = wm.deadlift || 120;
-    else base = wm.backSquat || 80;
+    // Один источник базы ПМ: pool.basePmFor. Локальная эвристика давала
+    // 'ohp' → 0.6×backSquat (108 кг строгого жима при приседе 180) и 'rdl'
+    // от приседа вместо становой — та же ошибка была в инъекции и симуляторе.
+    const base = basePmFor(corrId, wm as any);
     const p = Number(pct);
     if (!Number.isFinite(p) || p <= 0) return null;
     return Math.round(((base * p) / 100) / 2.5) * 2.5;

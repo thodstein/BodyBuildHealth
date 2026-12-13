@@ -125,12 +125,25 @@ export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number
   // Безликие тяги (пауза/дефицит) не привязаны к классике — остаются от тяги.
   if (id === 'pause_pull' || id === 'deficit_pull') return wm.deadlift || 120;
   if (id.includes('pull') && (id.includes('snatch') || id.includes('clean') || id.includes('deficit') || id.includes('pause'))) return wm.deadlift || 120;
-  if (['snatch','hang_snatch','power_snatch','high_hang_snatch','muscle_snatch','deficit_snatch','block_snatch','pause_snatch','snatch_balance','overhead_squat_v2'].includes(id) || id.includes('snatch')) return wm.snatch || 60;
+  // Оверхед-присед — не рывок: при отсутствии ПМ рывка это 70% приседа
+  // (OHS/squat ≈ 0.65-0.70, Everett/Zecchin), а не плейсхолдер «рывок 60 кг».
+  // Иначе стронгмен без рывка получал OHS 40 кг «из воздуха».
+  if (id === 'overhead_squat_v2') {
+    if (wm.snatch) return wm.snatch;
+    return wm.backSquat ? Math.round((wm.backSquat * 0.7) / 2.5) * 2.5 : 60;
+  }
+  if (['snatch','hang_snatch','power_snatch','high_hang_snatch','muscle_snatch','deficit_snatch','block_snatch','pause_snatch','snatch_balance'].includes(id) || id.includes('snatch')) return wm.snatch || 60;
   // front_squat_clean_grip — фронт-присед, а не взятие: раньше он попадал в
   // ветку clean (выше) и считался от толчка, занижая фронт-присед на ~20-25%.
   // front squat имеет СВОЙ ПМ в UI: раньше он игнорировался (брался backSquat),
   // и введённый фронт-присед не влиял ни на один вес плана.
-  if (id === 'front_squat' || id === 'front_squat_clean_grip') return wm.frontSquat || wm.backSquat || 100;
+  if (id === 'front_squat' || id === 'front_squat_clean_grip') {
+    // Без явного ПМ фронт-приседа — 85% от приседа, а не 100%: фронт всегда легче
+    // спины (Everett/Catalyst: front/back ≈ 0.85-0.93). Раньше фронт-присед
+    // получал вес как у спины и выглядел переоценённым.
+    if (wm.frontSquat) return wm.frontSquat;
+    return wm.backSquat ? Math.round((wm.backSquat * 0.85) / 2.5) * 2.5 : 100;
+  }
   if (['clean_and_jerk','hang_clean','power_clean','muscle_clean','deficit_clean','block_clean','low_block_clean','pause_clean','push_jerk','split_jerk','pause_jerk','jerk_dip','jerk_recovery','behind_neck_jerk'].includes(id) || id.includes('clean') || id.includes('jerk')) return wm.cleanJerk || wm.clean || wm.frontSquat || 80;
   if (['squat','back_squat','hack_squat','pause_squat','tempo_squat','overhead_squat_v2'].includes(id) || id.includes('squat')) return wm.backSquat || wm.frontSquat || 100;
   // Strongman event-specific max (PRO): отдельный ввод, не фоллбэк через deadlift.
@@ -155,8 +168,68 @@ export function basePmFor(id: string, wm: StrengthSportInput['workMax']): number
   if (id === 'viking_press') return (wm as any).axlePress || wm.logPress || wm.overheadPress || 60;
   if (id === 'truck_pull' || id === 'arm_over_arm') return wm.deadlift || 140;
   if (id === 'bench_bar') return wm.bench || wm.overheadPress || 60;
-  if (['ohp','push_press','log_press','circus_db_press','pin_press','jerk_recovery','behind_neck_jerk','pause_jerk'].includes(id) || id.includes('press') || id.includes('jerk')) return wm.overheadPress || wm.bench || wm.logPress || 60;
+  if (
+    ['ohp', 'push_press', 'log_press', 'circus_db_press', 'pin_press', 'jerk_recovery', 'behind_neck_jerk', 'pause_jerk'].includes(id) ||
+    id.includes('press') ||
+    id.includes('jerk') ||
+    // оверхед-холды/балансы (коррекции) — жимовая база, а не присед
+    id.includes('overhead')
+  )
+    return wm.overheadPress || wm.bench || wm.logPress || 60;
+  // Болгарский сплит — гантельный односторонний присед, а не штанга: раньше
+  // падал в общий фолбэк wm.backSquat и при приседе 180 кг получал 135 кг
+  // (75% сессии от ДВУСТОРОННЕГО ПМ). 45% приседа — суммарный вес двух гантелей.
+  if (id === 'bulgarian_split') {
+    const sq = wm.backSquat || wm.frontSquat || 100;
+    return Math.round((sq * 0.45) / 2.5) * 2.5;
+  }
   return wm.backSquat || 80;
+}
+
+/**
+ * Отношение ПМ варианта к ПМ родительского движения (только параметрический
+ * билдер: он задаёт ОДИН % на сессию и умножает его на PM упражнения).
+ *
+ * Без коэффициентов один и тот же % давал физически неверные веса: рывковая
+ * тяга выходила ЛЕГЧЕ рывка (75% от рывка вместо 90-110%), а масл-рывок —
+ * равен классическому рывку (должен быть 60-70%).
+ *
+ * Коридоры: G. Everett (Catalyst Athletics, 2013) и Zecchin 2023
+ * (PMID 36728004) — сводка в docs/TA-PLANNER-AUDIT-2026-11.md §6.3.
+ * Циклы (src/data/ss-cycles) сюда не ходят: там % заданы в данных упражнения.
+ */
+export const VARIANT_PM_FACTOR: Record<string, number> = {
+  // вис / высокий вис
+  hang_snatch: 0.95,
+  hang_clean: 0.95,
+  high_hang_snatch: 0.85,
+  // силовые варианты (без полного подседа)
+  power_snatch: 0.85,
+  power_clean: 0.85,
+  power_jerk: 0.85,
+  push_jerk: 0.9,
+  // «мышцами» — заметно легче классики
+  muscle_snatch: 0.6,
+  muscle_clean: 0.65,
+  // дефицит / блоки / паузы
+  deficit_snatch: 0.9,
+  deficit_clean: 0.9,
+  block_snatch: 0.95,
+  block_clean: 0.95,
+  low_block_clean: 0.9,
+  pause_snatch: 0.9,
+  pause_clean: 0.9,
+  pause_squat: 0.9,
+  tempo_squat: 0.85,
+  snatch_balance: 0.95,
+  overhead_squat_v2: 0.9,
+  // тяги классики — ТЯЖЕЛЕЕ классики (90-110%), а не легче
+  snatch_pull: 1.2,
+  clean_pull: 1.2,
+};
+
+export function variantPmFactor(id: string): number {
+  return VARIANT_PM_FACTOR[id] ?? 1;
 }
 
 export const SS_EX_META: Record<string, { name: string; group: string; pattern: string }> = {
@@ -337,20 +410,40 @@ export const SS_TECHNIQUE: Record<string,string> = {
   hip_thrust:'Таз вверх, пауза 2с, без переразгиба',
 };
 
+/**
+ * Метаданные упражнения для strength-sport.
+ *
+ * Приоритет — доменная карта SS_EX_META, а не общий каталог: каталог заполняет
+ * пустые movementPattern через derivePattern по группе, и для snatch /
+ * clean_and_jerk (group:'legs' без собственного тега) это давало pattern:'squat'.
+ * В плане рывок и толчок печатались как «присед», а логика по pattern считала их
+ * сквотами. Каталог остаётся источником equipment/technique/loadModel.
+ */
 export function getExerciseMeta(id: string): { name: string; group: string; pattern: string; equipment: string; technique?: string } | null {
-  try{
-    const main: any = (getExerciseById as any)(id);
-    if (main) {
-      return {
-        name: main.name || SS_EX_META[id]?.name || id,
-        group: main.group || SS_EX_META[id]?.group || 'legs',
-        pattern: main.movementPattern || (main as any).pattern || SS_EX_META[id]?.pattern || 'unknown',
-        equipment: main.equipment || 'barbell',
-        technique: SS_TECHNIQUE[id] || main.technique,
-      };
-    }
-  }catch{}
   const m = SS_EX_META[id];
-  if (!m) return { name: id, group: 'legs', pattern: 'unknown', equipment: 'barbell', technique: SS_TECHNIQUE[id] };
-  return { name: m.name, group: m.group, pattern: m.pattern, equipment: 'barbell', technique: SS_TECHNIQUE[id] };
+  let main: any = null;
+  try {
+    main = (getExerciseById as any)(id) || null;
+  } catch {
+    main = null;
+  }
+  if (m) {
+    return {
+      name: main?.name || m.name,
+      group: m.group,
+      pattern: m.pattern,
+      equipment: main?.equipment || 'barbell',
+      technique: SS_TECHNIQUE[id] || main?.technique,
+    };
+  }
+  if (main) {
+    return {
+      name: main.name || id,
+      group: main.group || 'legs',
+      pattern: main.movementPattern || (main as any).pattern || 'unknown',
+      equipment: main.equipment || 'barbell',
+      technique: SS_TECHNIQUE[id] || main.technique,
+    };
+  }
+  return { name: id, group: 'legs', pattern: 'unknown', equipment: 'barbell', technique: SS_TECHNIQUE[id] };
 }

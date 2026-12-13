@@ -33,7 +33,7 @@ import {
 import { defaultOutsideLoadFor } from '../../../engines/outside-load.engine';
 import { WL_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sport-weakpoint';
 import { CONTEST_PRESETS, type StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
-import { EVENT_META } from '../../../engines/strength-sport/strength-sport-event-types';
+import { EVENT_META, isCarry } from '../../../engines/strength-sport/strength-sport-event-types';
 import { syncStrengthAnnualToGeneral } from '../../../engines/strength-sport/strength-sport-annual-bridge';
 import {
   estimate1RMFromVelocitySS,
@@ -106,7 +106,11 @@ import {
   SEASON_PHASE_META,
   type SSSeasonPlan,
 } from '../../../engines/strength-sport/strength-sport-season-planner.engine';
-import type { StrengthSportInput, StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
+import type {
+  StrengthSportExercise,
+  StrengthSportInput,
+  StrengthSportPlan,
+} from '../../../engines/strength-sport/strength-sport.types';
 import { getWL, getStrong } from '../../../engines/strength-sport/strength-sport-volume';
 import { isNativeApp } from '../../../core/app-platform';
 import {
@@ -171,6 +175,7 @@ import {
   PLANNER_STEP_NAV_WRAP,
   PLANNER_FLASH,
 } from '../TrainingScreen_parts/training-ui';
+import { loadTrainingProfile } from '../TrainingScreen_parts/training-profile';
 
 type Step = StrengthSportStep;
 /** Подписи шагов — в формате ББ-авто: номер + текст, эмодзи у шага выдачи. */
@@ -236,6 +241,27 @@ function safeStringList(raw: unknown): string[] | null {
 
 function safeIsoDate(raw: unknown): string | null {
   return typeof raw === 'string' && isIsoDate(raw) ? raw : null;
+}
+
+/**
+ * Правка medley в собранном плане: дистанция/cap уходят во все workSets,
+ * а подпись переноски синхронизируется с форматом билдера (`${sets}×${distanceM}м`).
+ * `sets` не трогаем — инвариант sets === workSets.length; у камней/загрузок
+ * (не carry) подпись — диапазон повторов, её не переписываем.
+ */
+export function applyMedleyPreviewLabel(
+  ex: Pick<StrengthSportExercise, 'id' | 'sets' | 'reps' | 'workSets'>,
+  distanceM?: number,
+  timeCapS?: number,
+): void {
+  for (const ws of ex.workSets) {
+    if (distanceM != null) ws.distanceM = distanceM;
+    if (timeCapS != null) ws.timeCapS = timeCapS;
+  }
+  if (!isCarry(ex.id)) return;
+  const d = distanceM ?? ex.workSets[0]?.distanceM;
+  if (d == null) return;
+  ex.reps = `${ex.sets}×${d}м`;
 }
 
 /** Подпись частоты: у rolling-цикла «N×/нед» неверна — показываем «N / M дня». */
@@ -587,6 +613,19 @@ export const StrengthSportConstructor: React.FC = () => {
     try {
       // Даём UI отрисовать busy-строку до тяжёлого синхронного расчёта.
       await new Promise<void>((r) => setTimeout(r, 30));
+      // Медли-слайдеры до сборки жили только в UI: в input уходит первый carry-ивент
+      // (йок/фермер/рама), движок применяет его дистанцию/cap к переноскам медли-дня.
+      const medleyCarryPreview = medleyPreview.find((e) => e.distanceM > 0) || null;
+      // Стаж из профиля тренированности: без него лимиты сессии считались как для 0 лет.
+      let trainingYears = 0;
+      try {
+        const prof = loadTrainingProfile();
+        if (typeof prof.trainingYears === 'number' && Number.isFinite(prof.trainingYears) && prof.trainingYears >= 0) {
+          trainingYears = prof.trainingYears;
+        }
+      } catch {
+        /* профиль недоступен (тесты/APK) — консервативно 0 лет */
+      }
       let extra: any = {};
       try {
         const raw = localStorage.getItem('he_profile_v2');
@@ -678,6 +717,7 @@ export const StrengthSportConstructor: React.FC = () => {
         sex,
         bodyweight,
         age,
+        trainingYears,
         beginnerReadiness: beginnerReadiness && Object.keys(beginnerReadiness).length ? beginnerReadiness : undefined,
         femaleScreen: femaleScreen && Object.keys(femaleScreen).length ? femaleScreen : undefined,
         entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
@@ -713,6 +753,9 @@ export const StrengthSportConstructor: React.FC = () => {
         cycleId: cycleId || undefined,
         cycleMode: cycleId ? cycleMode : undefined,
         cycleConsent: cycleId ? cycleConsent : undefined,
+        medleyPreview: medleyCarryPreview
+          ? { distanceM: medleyCarryPreview.distanceM, timeCapS: medleyCarryPreview.timeCapS }
+          : null,
         ...extra,
       } as any;
       try {
@@ -1420,10 +1463,7 @@ export const StrengthSportConstructor: React.FC = () => {
       for (const wk of copy.weeksData)
         for (const sess of wk.sessions.filter((s: any) => s.sessionTag === 'event_day'))
           for (const ex of sess.exercises.filter((e: any) => e.id === id)) {
-            for (const ws of ex.workSets) {
-              if (patch.distanceM != null) (ws as any).distanceM = patch.distanceM;
-              if (patch.timeCapS != null) (ws as any).timeCapS = patch.timeCapS;
-            }
+            applyMedleyPreviewLabel(ex, patch.distanceM, patch.timeCapS);
           }
       const refreshed = refreshStrengthSportDerived(copy);
       try {

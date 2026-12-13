@@ -147,24 +147,42 @@ export function taperDaysOutFor(competitionDate: string, sessionDateISO: string)
   } catch { return null; }
 }
 
-export function buildTaperRationale(weeks: number, competitionDate?: string, mode?: string): string[] {
+export function buildTaperRationale(
+  weeks: number,
+  competitionDate?: string,
+  mode?: string,
+  taperWeeks = 0,
+  dateTaperPlanned = true,
+): string[] {
   const lines: string[] = [];
   // ТА: свой тейпер (Pritchard/IWF), а не стронговый Winwood — раньше в
   // rationale ТА-плана печаталось «intensity 50% + йок/камень/тяга 7д».
+  //
+  // Без даты старта тейпер применяется только при taperWeeks > 0 (goal=peaking
+  // или явный вход). Раньше строка печаталась любому плану ≥8 недель, хотя в
+  // плане на goal=strength никакого тейпера нет — rationale обещал несуществующее.
   if (mode === 'weightlifting') {
-    if (competitionDate) {
+    if (competitionDate && dateTaperPlanned) {
       lines.push('Тейпер ТА: 10-14 дн до старта, объём −30…−40%, интенсивность 88-92% (Pritchard/IWF)');
       lines.push('Cessation ТА: тяжёлая классика/приседы — за 4 дня; W-1 объём ×0.60, вес ×0.90 (WL_TAPER)');
-    } else if (weeks >= 8) {
-      lines.push('Тейпер ТА: W-2 объём 70% / вес 92%, W-1 объём 60% / вес 90% (WL_TAPER)');
+    } else if (weeks >= 8 && taperWeeks > 0) {
+      lines.push(
+        taperWeeks >= 2
+          ? 'Тейпер ТА: W-2 объём 70% / вес 92%, W-1 объём 60% / вес 90% (WL_TAPER)'
+          : 'Тейпер ТА: последняя неделя — объём 60% / вес 90% (WL_TAPER)',
+      );
     }
     return lines;
   }
-  if (competitionDate) {
+  if (competitionDate && dateTaperPlanned) {
     lines.push(`Taper Winwood: step 8.6д, vol -45.5% (−12.9%), cess 3.9д — последняя нед intensity 50%`);
     lines.push(`Cessation: йок/камень/тяга 7д, лог/фермер 5д, покрышка/броски 4д, сани 3д`);
-  } else if (weeks >= 8) {
-    lines.push(`Taper: 2 нед step — W-2 vol 55% int 75% assist reduced, W-1 vol 45% int 50% assist none (Winwood n=454)`);
+  } else if (weeks >= 8 && taperWeeks > 0) {
+    lines.push(
+      taperWeeks >= 2
+        ? `Taper: 2 нед step — W-2 vol 55% int 75% assist reduced, W-1 vol 45% int 50% assist none (Winwood n=454)`
+        : `Taper: последняя неделя — vol 45% int 50% assist none (Winwood n=454)`,
+    );
   }
   return lines;
 }

@@ -344,6 +344,8 @@ export function useStrengthSportWizard() {
     smCorrectiveDetail: string[] | null;
     smUnilateral: Record<string, string> | null;
     smWaveSets: number[] | null;
+    /** Фильтры зала из стронг-хаба: приоритетнее локального equipment. */
+    smCorrEquipment: string[] | null;
   }>({
     attempts: null,
     sinclair: null,
@@ -360,6 +362,7 @@ export function useStrengthSportWizard() {
     smCorrectiveDetail: null,
     smUnilateral: null,
     smWaveSets: null,
+    smCorrEquipment: null,
   });
   // Приём из хабов ТА/стронг (planner-bridge weakpoints → weightlifting/strongman)
   // через чистый parseSmBridgePayload (см. sm-bridge-intake.ts + его тест).
@@ -489,7 +492,8 @@ export function useStrengthSportWizard() {
         p.smWeakCauses ||
         p.smCorrectiveDetail ||
         p.smUnilateral ||
-        p.smWaveSets
+        p.smWaveSets ||
+        p.smCorrEquipment
       ) {
         try {
           setTaBridge({
@@ -508,6 +512,7 @@ export function useStrengthSportWizard() {
             smCorrectiveDetail: p.smCorrectiveDetail,
             smUnilateral: p.smUnilateral,
             smWaveSets: p.smWaveSets,
+            smCorrEquipment: p.smCorrEquipment ?? null,
           });
         } catch {}
       }

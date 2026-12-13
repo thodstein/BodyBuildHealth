@@ -26,20 +26,28 @@ export interface TAAnnualSync {
 }
 
 /**
- * Раскладка спец-блока по неделям года: недели startWeek..+total — фокус фаз,
- * дальше до totalYearWeeks — поддержание (пустой фокус).
+ * Раскладка спец-блока по неделям года.
+ *
+ * ВАЖНО: opts.totalYearWeeks — это КОЛИЧЕСТВО недель оверлея (не абсолютный номер
+ * последней недели года). Недели: startWeek..startWeek+count-1, клип по 52-й.
+ * Внутри спец-блока — фокус фаз, хвост оверлея — поддержание (пустой фокус).
+ * Некорректный старт (< 1 / нечисло) или count <= 0 / нечисло → [].
  */
 export function buildTAAnnualOverlay(
   spec: TASpecBlock | null | undefined,
   opts: { startWeek?: number; totalYearWeeks?: number } = {},
 ): TAAnnualWeek[] | null {
   if (!spec || !Array.isArray(spec.weeks) || spec.weeks.length === 0) return null;
-  const start = Number.isInteger(opts.startWeek) && (opts.startWeek as number) > 0 ? (opts.startWeek as number) : 1;
-  const totalYear = Number.isInteger(opts.totalYearWeeks) && (opts.totalYearWeeks as number) > 0
-    ? Math.min(52, opts.totalYearWeeks as number)
-    : Math.min(52, start - 1 + spec.totalWeeks);
+  const start = opts.startWeek === undefined ? 1 : opts.startWeek;
+  if (!Number.isInteger(start) || start < 1) return [];
+  // totalYearWeeks трактуется как count: хаб передаёт end - start + 1 (см. WLDiagnosticsHub).
+  const rawCount = opts.totalYearWeeks === undefined ? spec.totalWeeks : opts.totalYearWeeks;
+  if (!Number.isFinite(rawCount)) return [];
+  const count = Math.min(52, Math.floor(rawCount));
+  if (count <= 0) return [];
+  const endWeek = Math.min(52, start + count - 1);
   const out: TAAnnualWeek[] = [];
-  for (let w = start; w <= totalYear; w++) {
+  for (let w = start; w <= endWeek; w++) {
     const si = w - start;
     const specWeek = spec.weeks[si];
     if (specWeek) {
@@ -57,7 +65,9 @@ export function saveTAAnnualOverlay(weeks: TAAnnualWeek[], startWeek = 1): boole
     const payload: TAAnnualSync = { updatedAt: new Date().toISOString(), startWeek, weeks };
     localStorage.setItem(TA_ANNUAL_SYNC_KEY, JSON.stringify(payload));
     return true;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export function loadTAAnnualOverlay(): TAAnnualSync | null {
@@ -67,5 +77,7 @@ export function loadTAAnnualOverlay(): TAAnnualSync | null {
     const j = JSON.parse(raw);
     if (!j || !Array.isArray(j.weeks)) return null;
     return j as TAAnnualSync;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
 }

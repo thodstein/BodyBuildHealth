@@ -201,6 +201,26 @@ export const STRENGTH_SPORT_PATTERNS: StrengthSportPattern[] = [
   },
   // ——— HYBRID ———
   {
+    // 2 дня: минимум для гибрида (высокая внезальная нагрузка / новичок).
+    // Раньше паттерна на 2 дня не было, и recommendStrengthSportPattern отдавал
+    // hyb_3 → слайдер «2×» молча давал 3 сессии.
+    id: 'hyb_2',
+    name: 'Гибрид 2×/нед — минимум',
+    mode: 'hybrid',
+    rotationDays: 7, sessionsPerRotation: 2,
+    schedule: [
+      { kind: 'тренировка', character: 'тяж', sessionTag: 'oly_day' },
+      { kind: 'отдых', character: null },
+      { kind: 'отдых', character: null },
+      { kind: 'тренировка', character: 'тяж', sessionTag: 'event_day' },
+      { kind: 'отдых', character: null },
+      { kind: 'отдых', character: null },
+      { kind: 'отдых', character: null },
+    ],
+    level: ['beginner', 'intermediate', 'advanced', 'enhanced'],
+    description: '2×/нед: олимпийка+сила / стронг-ивенты. Минимум при высокой внешней нагрузке.',
+  },
+  {
     id: 'hyb_3',
     name: 'Гибрид 3×/нед',
     mode: 'hybrid',

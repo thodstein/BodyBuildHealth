@@ -10,6 +10,7 @@
 
 import type { StrengthSportPlan } from './strength-sport.types';
 import { ruCount, RU_SETS } from '../ru-plural';
+import { basePmFor } from './strength-sport-pool.engine';
 import { auditTAPlan } from './strength-sport-ta-plan-audit.engine';
 import { TA_BIOMECH } from './strength-sport-biomechanics.engine';
 import type { WLWeakPoint } from './strength-sport-weakpoint';
@@ -37,12 +38,8 @@ export interface TASimDelta {
 
 /** Оценка базы ПМ движения по токену коррекции (как в инъекции). */
 export function estimateCorrBasePm(corrId: string, wm: Record<string, number>): number {
-  const low = String(corrId).toLowerCase();
-  if (low.includes('snatch')) return wm.snatch || 60;
-  if (low.includes('clean') || low.includes('jerk') || low.includes('press')) return wm.cleanJerk || wm.clean || 80;
-  if (low.includes('squat') || low.includes('overhead')) return wm.backSquat || 100;
-  if (low.includes('pull') || low.includes('deficit') || low.includes('deadlift')) return wm.deadlift || 120;
-  return wm.backSquat || 80;
+  // Тот же канон, что в инъекции (pool.basePmFor), а не локальная копия.
+  return basePmFor(corrId, wm as any);
 }
 
 export function simulateTACorrection(plan: StrengthSportPlan | null | undefined, action: TASimAction): TASimDelta | null {

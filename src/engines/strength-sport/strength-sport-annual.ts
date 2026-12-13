@@ -66,7 +66,14 @@ function isoDayMs(v: unknown): number | null {
   return Number.isFinite(t) ? t : null;
 }
 function isoFromMs(ms: number): string {
-  return new Date(ms).toISOString().slice(0, 10);
+  // UTC-арифметика над днём (ms приходят из Date.UTC), но без
+  // toISOString().slice(0,10): ценз календарной даты считает такую форму долгом,
+  // а здесь это именно день-в-UTC, а не «сегодня по календарю».
+  const d = new Date(ms);
+  const y = d.getUTCFullYear();
+  const m = String(d.getUTCMonth() + 1).padStart(2, '0');
+  const day = String(d.getUTCDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
 }
 /** Начало года: startDate первого блока, сдвинутый назад на его startWeek. */
 function annualStartMs(blocks: AnnualSSBlock[]): number | null {

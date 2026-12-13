@@ -61,7 +61,8 @@ export function validatePassport(eventId: string, input: PassportInput): Passpor
         if (input.weight < lo) warnings.push(`${eventId}: вес ${input.weight}кг < ${lo}кг — легко для уровня`);
         if (input.weight > hi) warnings.push(`${eventId}: вес ${input.weight}кг > ${hi}кг — выше элиты`);
       }
-      if (meta?.stepKg && input.weight % meta.stepKg !== 0) warnings.push(`${eventId}: вес ${input.weight} не кратен шагу ${meta.stepKg}кг`);
+      if (meta?.stepKg && meta.stepKg > 0 && input.weight % meta.stepKg !== 0)
+        warnings.push(`${eventId}: вес ${input.weight} не кратен шагу ${meta.stepKg}кг`);
     }
   }
 

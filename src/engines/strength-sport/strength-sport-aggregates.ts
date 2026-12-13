@@ -43,3 +43,31 @@ export function syncExerciseFromSets(ex: StrengthSportExercise): void {
 export function recomputeAllWeekTotals(weeks: StrengthSportWeek[]): void {
   for (const wk of weeks || []) recomputeWeekTotals(wk);
 }
+
+/**
+ * Пересчитать pct сетов из фактического веса и ПМ недели.
+ *
+ * Нужно после любой мутации веса (тейпер, делод, DUP, инъекция): вес срезан,
+ * а pct оставался исходным — UI/печать/INOL показывали «90%» на 50-килограммовом
+ * сете. baseOf возвращает ПМ движения ДЛЯ ЭТОЙ недели (с прогрессией), 0 —
+ * упражнение без внешнего веса.
+ */
+export function refreshPctFromWeights(
+  weeks: StrengthSportWeek[],
+  baseOf: (ex: StrengthSportExercise, week: StrengthSportWeek) => number,
+): void {
+  for (const wk of weeks || []) {
+    for (const sess of wk.sessions || []) {
+      for (const ex of sess.exercises || []) {
+        const base = Number(baseOf(ex, wk));
+        if (!(base > 0)) continue;
+        ex.workSets = (ex.workSets || []).map((ws) => {
+          const w = Number(ws.weight);
+          if (!(w > 0)) return ws;
+          const pct = Math.round((w / base) * 1000) / 10;
+          return pct === ws.pct ? ws : { ...ws, pct };
+        });
+      }
+    }
+  }
+}

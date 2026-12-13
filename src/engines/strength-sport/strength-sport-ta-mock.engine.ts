@@ -40,7 +40,7 @@ export function mockMeetFromExplicitWeek(
     }
     return null;
   };
-  const warmupsOf = (id: string) => {
+  const warmupsOf = (id: string, opener: number) => {
     const ordered = [
       ...week.sessions.filter((s) => s.sessionTag === 'mock_meet'),
       ...week.sessions.filter((s) => s.sessionTag !== 'mock_meet'),
@@ -51,7 +51,13 @@ export function mockMeetFromExplicitWeek(
         const sets = (ex.warmupSets || []).filter((w) => Number(w.weight) > 0);
         if (sets.length)
           return sets.map((w) => ({
-            pct: (Number(w.pct) || 0) / 100,
+            // WarmSet не хранит pct (рампа считается от веса) → выводим % от
+            // opener. Раньше карточка печатала «0%×5» для mock из цикла.
+            pct: (() => {
+              const raw = Number(w.pct);
+              if (Number.isFinite(raw) && raw > 0) return raw > 1 ? raw / 100 : raw;
+              return opener > 0 ? Number(w.weight) / opener : 0;
+            })(),
             weight: Number(w.weight),
             reps: Number(w.reps) || 1,
           }));
@@ -63,8 +69,8 @@ export function mockMeetFromExplicitWeek(
   const snatch = attemptsOf('snatch');
   const cleanJerk = attemptsOf('clean_and_jerk');
   if (!snatch || !cleanJerk) return null;
-  const snatchWarmup = warmupsOf('snatch');
-  const cleanJerkWarmup = warmupsOf('clean_and_jerk');
+  const snatchWarmup = warmupsOf('snatch', snatch[0]);
+  const cleanJerkWarmup = warmupsOf('clean_and_jerk', cleanJerk[0]);
   return {
     strategy,
     week: week.week,

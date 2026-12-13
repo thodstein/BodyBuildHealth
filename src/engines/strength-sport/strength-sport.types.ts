@@ -208,6 +208,11 @@ export interface StrengthSportInput {
   openerSingles?: boolean; // P7: opener-сингл 90% в последнюю неделю — только при явном true (конструктор включает; без флага байт-в-байт)
   /** Время сессий: утро/вечер (для календаря и подписи). */
   sessionTime?: 'morning' | 'evening';
+  /**
+   * Предпросмотр медли в конструкторе (до сборки): дистанция/cap применяются
+   * к переноскам медли-дня. Раньше слайдеры жили только в UI и в план не доходили.
+   */
+  medleyPreview?: { distanceM?: number; timeCapS?: number } | null;
 }
 
 export interface StrengthSportSet {
@@ -304,6 +309,8 @@ export interface StrengthSportPlan {
   attemptBasis?: 'current' | 'projected';
   wlMeetPlan?: import('./strength-sport-attempts.engine').WLMeetPlan | null;
   inputSnapshot?: StrengthSportInput;
+  /** Недельный бюджет сетов, с которым собран план (PED/питание/восстановление). */
+  weeklyBudget?: number;
 }
 
 export const STRENGTH_SPORT_LEVELS: StrengthSportLevel[] = ['beginner', 'intermediate', 'advanced', 'enhanced'];

@@ -223,15 +223,19 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     }
   }
 
-  // Deload — Helms: объём делода 45-50% среднего — enforce до 50% если перебор
+  // Deload — Helms: объём делода 45-50% среднего — enforce до 50% если перебор.
+  // База сравнения — рабочие (не делод и не тейпер) недели: тейпер сам по себе
+  // лёгкий, и включение его в среднее занижало базу так, что корректный делод
+  // (31 сет при 52 в накоплении) объявлялся «> 60% среднего 48».
   for (const wk of plan.weeksData) {
     if (wk.deload && !faithfulCycle) {
-      const avg =
-        plan.weeksData.filter((w) => !w.deload).reduce((s, w) => s + (w.totalSets || 0), 0) /
-        Math.max(1, plan.weeksData.filter((w) => !w.deload).length);
-      if ((wk.totalSets || 0) > avg * 0.6) {
+      const baseWeeks = plan.weeksData.filter((w) => !w.deload && !w.taper && (w.totalSets || 0) > 0);
+      const avg = baseWeeks.length
+        ? baseWeeks.reduce((s, w) => s + (w.totalSets || 0), 0) / baseWeeks.length
+        : 0;
+      if (avg > 0 && (wk.totalSets || 0) > avg * 0.6 + 0.5) {
         warnings.push(
-          `Делод нед ${wk.week}: объём ${wk.totalSets} > 60% среднего ${Math.round(avg)} — делод должен быть легче (Helms 45-50%).`,
+          `Делод нед ${wk.week}: объём ${wk.totalSets} > 60% рабочей недели (${Math.round(avg)}) — делод должен быть легче (Helms 45-50%).`,
         );
       }
       // enforce: если делод >50% среднего — режем accessory до 50%
@@ -332,9 +336,16 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
     liftsSnatch: wk.sessions
       .flatMap((s: any) =>
         s.exercises.filter((e: any) =>
-          ['snatch', 'hang_snatch', 'power_snatch', 'muscle_snatch', 'snatch_balance', 'overhead_squat_v2'].includes(
-            e.id,
-          ),
+          [
+            'snatch',
+            'hang_snatch',
+            'power_snatch',
+            'muscle_snatch',
+            'deficit_snatch',
+            'block_snatch',
+            'pause_snatch',
+            'high_hang_snatch',
+          ].includes(e.id),
         ),
       )
       .reduce((a: number, e: any) => a + e.workSets.reduce((x: number, s: any) => x + s.reps, 0), 0),
@@ -348,7 +359,6 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
             'muscle_clean',
             'push_jerk',
             'split_jerk',
-            'clean_pull',
           ].includes(e.id),
         ),
       )
@@ -570,11 +580,10 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
           'hang_snatch',
           'power_snatch',
           'muscle_snatch',
-          'snatch_balance',
-          'overhead_squat_v2',
           'deficit_snatch',
           'block_snatch',
           'pause_snatch',
+          'high_hang_snatch',
         ],
         m0.liftsSnatch,
         lmS.mrv,
@@ -752,7 +761,12 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
       }
     axialLoad = Math.round(axialLoad);
     if (axialSets >= 12 && (carryMeters > 300 || stoneLifts > 18 || axialLoad > 3500)) {
-      const axWarn = `Нед ${wk.week}: осевая ${axialSets} сетов + ${carryMeters}м + ${stoneLifts} камней · load ${axialLoad} (yoke 1.5×) — высокая компрессия, добавьте кор 2× и +1 отдых.`;
+      // Текст зависит от режима: в ТА-плане не может быть «йока» и «камней»,
+      // раньше предупреждение печаталось одной строкой для всех режимов.
+      const axWarn =
+        plan.mode === 'weightlifting'
+          ? `Нед ${wk.week}: осевая нагрузка ${axialSets} сетов (присед/тяга) · load ${axialLoad} — высокая компрессия, добавьте кор 2× и +1 отдых.`
+          : `Нед ${wk.week}: осевая ${axialSets} сетов + ${carryMeters}м + ${stoneLifts} камней · load ${axialLoad} (yoke 1.5×) — высокая компрессия, добавьте кор 2× и +1 отдых.`;
       if (!warnings.includes(axWarn)) warnings.push(axWarn);
     }
     // Grip prehab auto — резка accessory как combat face_pull, без maxSets блока
@@ -960,9 +974,18 @@ export function finalizeStrengthSportPlan(plan: StrengthSportPlan, opts?: Finali
         ),
       );
       if (hasDeadlift && hasBicepsRisk) {
-        warnings.push(
-          `Нед ${wk.week}: mixed grip тяга — используйте hook grip / лямки (Heazlewood 2025 distal biceps, supination → разрыв).`,
-        );
+        // Честность: раньше строка «mixed grip тяга» печаталась всем, включая
+        // тех, кто выбрал overhand/лямки или не выбирал хват вообще.
+        const gripChoice = plan.inputSnapshot?.deadliftGrip;
+        if (gripChoice === 'mixed') {
+          warnings.push(
+            `Нед ${wk.week}: mixed grip тяга — используйте hook grip / лямки (Heazlewood 2025 distal biceps, supination → разрыв).`,
+          );
+        } else if (!gripChoice) {
+          warnings.push(
+            `Нед ${wk.week}: если тянете разнохватом — hook grip / лямки (Heazlewood 2025: супинация + тяга → риск дистального бицепса).`,
+          );
+        }
       }
       if (!faithfulCycle && hasBicepsRisk) {
         // P1-честность: строка теперь только если prehab РЕАЛЬНО добавлен

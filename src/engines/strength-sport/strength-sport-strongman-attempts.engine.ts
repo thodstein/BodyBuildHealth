@@ -1,7 +1,12 @@
 /**
  * strength-sport-strongman-attempts.engine.ts — план попыток для стронг-ивентов.
  * Max: лог/аксель 85/92/98-102%; Reps: 60с AMRAP; Medley: дистанция+время; Ladder: камни 5 ступеней.
+ *
+ * С 2026-12 формат ивента определяет, применимы ли «попытки кг» (см. smEventFormatFor):
+ * у повторов/медли/высоты попыток нет — только рабочий вес/темп/шаги.
  */
+
+import { EVENT_META, isVehicleWeightEvent } from './strength-sport-event-types';
 
 export type SMStrategy = 'conservative' | 'balanced' | 'aggressive';
 
@@ -45,33 +50,85 @@ export interface SMEventPlan {
   strategy: SMStrategy;
   medley?: { events: string[]; totalTimeS: number; timeCapS: number; transitionsS: number };
   ladder?: { weights: number[]; platformHeights?: number[] };
+  /** Формат ивента: три «попытки кг» существуют только у max. */
+  format?: 'max' | 'reps' | 'medley' | 'height';
+  /** false — килограммовые попытки не применяются (повторы/медли/высота). */
+  attemptsApplicable?: boolean;
+  /** Готовая подпись под формат (рабочий вес/темп/шаги высоты). */
+  formatLines?: string[];
+}
+
+const HEIGHT_FORMAT_EVENTS = ['keg_toss', 'sandbag_toss'];
+const REPS_FORMAT_EVENTS = ['viking_press', 'tire_flip', 'car_deadlift_18', 'car_deadlift_side'];
+
+/**
+ * Формат ивента по классу EVENT_META: max — единственный, где имеет смысл
+ * «опенер/вторая/третья». Раньше buildSMEventPlan выдавал 85/92/98% всем:
+ * жим на повторы за 60 с превращался в три подхода к максимуму, а медли —
+ * в «попытки кг», которых в правилах нет (WSM/Arnold).
+ */
+export function smEventFormatFor(eventId: string): 'max' | 'reps' | 'medley' | 'height' {
+  if (HEIGHT_FORMAT_EVENTS.includes(eventId)) return 'height';
+  if (REPS_FORMAT_EVENTS.includes(eventId)) return 'reps';
+  const cls = (EVENT_META as any)[eventId]?.class;
+  if (cls === 'max') return 'max';
+  if (cls === 'reps_60s' || cls === 'loading_race') return 'reps';
+  return 'medley';
 }
 
 export function buildSMEventPlan(
   eventId: string,
   pm: number,
   strategy: SMStrategy = 'balanced',
+  format?: 'max' | 'reps' | 'medley' | 'height' | null,
 ): SMEventPlan | null {
   if (!Number.isFinite(pm) || pm <= 0) return null;
   const step = SM_EVENT_STEP[eventId] || 2.5;
   const attempts = smAttemptsFor(pm, strategy, step);
+  const fmt = format || smEventFormatFor(eventId);
   const isCarry = ['yoke_walk','frame_carry','husafell_carry','farmers_walk_heavy','sandbag_carry','zercher_carry','conan_wheel','shield_carry','duck_walk','truck_pull','arm_over_arm','sled_drag','sled_push'].includes(eventId);
   const isStone = ['atlas_stone_load','atlas_stone_over_bar','natural_stone_shoulder','stone_lift','sandbag_load','sandbag_over_bar','keg_over_bar','keg_load'].includes(eventId);
   const isReps = ['keg_toss','sandbag_toss','tire_flip','car_deadlift_18','car_deadlift_side','viking_press'].includes(eventId);
   const warmupPct = [0.50, 0.65, 0.75, 0.85];
   const warmup = warmupPct.map(p => ({
     pct: p,
-    weight: isReps && p >= 0.85 ? 0 : Math.round(pm * p / step) * step,
+    // Раньше ивенты на повторы получали 0 кг на 85% («разминка 0 кг × 3»):
+    // разминка без веса бессмысленна, а вес снаряда в контесте фиксирован.
+    // У машины/саней/покрышки не существует «разминочного веса»: кг считались
+    // от ПМ становой и печатались как реальный снаряд.
+    weight: isVehicleWeightEvent(eventId) ? 0 : Math.round(pm * p / step) * step,
     reps: isCarry ? 1 : isReps ? (p >= 0.85 ? 3 : 5) : p < 0.65 ? 3 : p < 0.80 ? 2 : 1,
     distanceM: isCarry ? (p >= 0.85 ? 10 : 20) : undefined,
     timeCapS: isCarry ? 60 : isReps ? 60 : undefined,
   }));
+  const formatLines = (() => {
+    if (fmt === 'reps') {
+      const work = Math.round((pm * 0.85) / step) * step;
+      return [`Повторы: рабочий ${work} кг (85% ПМ) — максимум повторов за отрезок, без отказа на первом отрезке`];
+    }
+    if (fmt === 'medley') {
+      return ['Медли: килограммовых попыток нет — темп ~90% ПМ на отрезке, переход 5-10 с, разворот без остановки'];
+    }
+    if (fmt === 'height') {
+      return ['Высота: шаги по 0.5 м от стартовой высоты, без «трёх попыток кг»'];
+    }
+    return [];
+  })();
   // для камней — ladder по умолчанию
   if (isStone) {
     const ladder = buildStoneLadder(pm, 5, step);
-    return { event: eventId, attempts, warmup, strategy, ladder: { weights: ladder } };
+    return {
+      event: eventId,
+      attempts,
+      warmup,
+      strategy,
+      ladder: { weights: ladder },
+      format: fmt,
+      attemptsApplicable: fmt === 'max',
+      formatLines,
+    };
   }
-  return { event: eventId, attempts, warmup, strategy };
+  return { event: eventId, attempts, warmup, strategy, format: fmt, attemptsApplicable: fmt === 'max', formatLines };
 }
 
 export function buildStoneLadder(pm: number, count = 5, step = 5): number[] {
