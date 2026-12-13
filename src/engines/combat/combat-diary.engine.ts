@@ -17,6 +17,16 @@ function epley(weight: number, reps: number): number {
 
 function groupForExercise(nameOrId: string): string | null {
   const n = nameOrId.toLowerCase();
+  // PRO-8: плеер пишет в дневник РУС sketch-имя упражнения ('Жим лёжа'), а не id.
+  // Без русских маркеров groupForExercise возвращал null, тренды групп были пусты
+  // и авторегуляция по дневнику молча не работала.
+  if (/шея|изометри/.test(n)) return 'neck';
+  if (/лэндмайн|паллоф|медбол|кувалда|канат|ротац/.test(n)) return 'rotational';
+  if (/кист|хват|щипок|валик|фермер|полотенц|канат/.test(n)) return 'grip';
+  if (/жим|отжим/.test(n)) return 'push';
+  if (/тяга|подтяг|швунг/.test(n)) return 'pull';
+  if (/присед|выпад|румын|болгар|казач|нордик|ghr|зашаг|мост|прыж|толчок|рывок/.test(n)) return 'legs';
+  if (/жук|лодочк|планк|колесо|копенгаген|скручив|пресс/.test(n)) return 'core';
   if (n.includes('neck')) return 'neck';
   // P1-5: ротация раньше хвата — battle_rope (маркер 'battle') больше не уходит в grip
   if (n.includes('landmine') || n.includes('pallof') || n.includes('med_ball') || n.includes('sledge') || n.includes('battle')) return 'rotational';

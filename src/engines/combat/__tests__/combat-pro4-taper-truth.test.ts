@@ -155,13 +155,19 @@ describe('PRO-4: 2–3 дня — явные ожидаемые числа (бы
     expect(two.weeksData.find((w) => w.week === 5)?.totalSets).toBe(20);
   });
 
-  it('weeks=6, 3 дня: бой-неделя 30→28 (tw=1) и 30→23 (tw=2)', () => {
+  it('weeks=6, 3 дня: бой-неделя 30→27 (tw=1) и 30→22 (tw=2)', () => {
     const one = finalizeCombatPlan(buildCombatPlan(makeInput(6, 3, 1)));
-    expect(peakOf(one, 6)).toBe(48); // 51 до MRV-трима шеи (15→12), 48 после
-    expect(fightWeek(one, 6).totalSets).toBe(28); // было 30 = 58.8% пика; стало 28 = 58% от 48 (цель 28 от пика 51)
+    // PRO-8: было 48. Шея больше не «позиционная база» (roleForCombatExercise:
+    // tier2 → accessory), поэтому в тяж-днях она держит 3 сета акцента, а не 4:
+    // пик 51→50 до MRV-трима, 48→47 после. Инвариант тот же — это факт, не послабление.
+    expect(peakOf(one, 6)).toBe(47);
+    // было 28 = 58% от 48; стало 27 = 57% от 47 (цель трима round(50×0.55)=28,
+    // трим снял лишний сет аксессуара на полу структуры).
+    expect(fightWeek(one, 6).totalSets).toBe(27);
     const two = finalizeCombatPlan(buildCombatPlan(makeInput(6, 3, 2)));
-    expect(fightWeek(two, 6).totalSets).toBe(23); // было 30 = 58.8%; стало 23 = 48% от 48 (цель round(51×0.45)=23)
-    // предтапер-неделя 5: 30 ≤ round(51×0.65)=33 — не трогалась
+    // было 23 = 48% от 48; стало 22 = 47% от 47 (цель round(50×0.45)=23).
+    expect(fightWeek(two, 6).totalSets).toBe(22);
+    // предтапер-неделя 5: 30 ≤ round(50×0.65)=33 — не трогалась (было 30 и осталось)
     expect(two.weeksData.find((w) => w.week === 5)?.totalSets).toBe(30);
   });
 });

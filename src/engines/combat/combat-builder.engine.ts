@@ -28,7 +28,13 @@ import {
   fightWeekIndex,
   recommendTaperWeeks,
 } from './combat-taper.engine';
-import { taperFactLine, taperPeakSets, trimWeekToSets } from './combat-trim';
+import {
+  taperFactLine,
+  taperPeakSets,
+  trimWeekToSets,
+  recomputeSessionDuration,
+  recomputeWeekAggregates,
+} from './combat-trim';
 import {
   weightCutVolumeMultiplier,
   weightCutNutritionForWeek,
@@ -105,7 +111,7 @@ import {
 } from './combat-vbt.engine';
 import type { VbtHistoryEntry } from './combat-vbt.engine';
 import { coreWeeklyPlan, parseHoldSeconds } from './combat-core.engine';
-import { neckWeeklyPlan, neckProgressionFor, NECK_IDS } from './combat-neck.engine';
+import { neckWeeklyPlan, neckProgressionFor, NECK_IDS, getNeckMeta } from './combat-neck.engine';
 import type {
   CombatInput,
   CombatPlan,
@@ -605,19 +611,91 @@ function gentleFactorCB(id: string, injuries: any[] | undefined): number {
   return gentleFactorForCB(id, injuries);
 }
 
+export type CombatSemanticRole = 'power' | 'primary' | 'accessory' | 'core';
+
+/**
+ * P1: семантическая роль упражнения в сессии — по tier/паттерну/группе, а не по
+ * позиции в списке. Раньше `isPrimary = idx < primaryCount`: при pre_exhaust
+ * (обратная сортировка) шея/хват/ab_wheel становились «базой» — 4 сета, ramp,
+ * топ-сет и защита +50 в триме, — а жим шёл аксессуаром.
+ *
+ * power — взрывная работа oly/plyo (`hang_clean`, `box_jump`, медбол-бросок/слэм);
+ * primary — tier1 база (`bench_bar`, `squat`, `row_bar`); core — анти-экстензия/
+ * анти-ротация/анти-латераль и carry; остальное — accessory (в т.ч. вся шея, хват
+ * и tier3-баллистика без oly/plyo: `kb_swing`, ротация медболом, кувалда, канаты —
+ * это доноры стилевой замены, а не «взрывной блок» дня).
+ */
+export function roleForCombatExercise(id: string): CombatSemanticRole {
+  if (inCombatGroup(id, 'core_anti') || id === 'suitcase_carry') return 'core';
+  const pattern = getExerciseMeta(id)?.pattern;
+  if (pattern === 'oly' || pattern === 'plyo') return 'power';
+  if (tierForCB(id) === 1) return 'primary';
+  return 'accessory';
+}
+
+/** Ранг роли в порядке сессии. */
+const CB_ROLE_RANK: Record<CombatSemanticRole, number> = { power: 0, primary: 1, accessory: 2, core: 3 };
+/** pre_exhaust: изоляция ПЕРЕД базой; взрывная работа всё равно первой (её не предутомляют). */
+const CB_PRE_EXHAUST_RANK: Record<CombatSemanticRole, number> = { power: 0, accessory: 1, primary: 2, core: 3 };
+
+const roleOf = (id: string) => roleForCombatExercise(id);
+
+/**
+ * post_exhaust как пара «база → изоляция той же группы»: сразу за compound идёт
+ * первый аксессуар его группы (раньше опция была no-op — тот же `else`, что и
+ * compound_first, т.е. UI-обещание не выполнялось).
+ */
+function pairPostExhaust(ordered: string[]): string[] {
+  const out = [...ordered];
+  for (let i = 0; i < out.length; i++) {
+    if (roleOf(out[i]) !== 'primary') continue;
+    const group = getExerciseMeta(out[i])?.group;
+    if (!group) continue;
+    for (let j = i + 1; j < out.length; j++) {
+      if (roleOf(out[j]) !== 'accessory' || getExerciseMeta(out[j])?.group !== group) continue;
+      const [pick] = out.splice(j, 1);
+      out.splice(i + 1, 0, pick);
+      break;
+    }
+  }
+  return out;
+}
+
+/**
+ * P1: порядок сессии по роли — power → primary → accessory → core.
+ * pre_exhaust — accessory → primary (роль базы при этом остаётся primary: ramp,
+ * топ-сет и защита ею и определяются). Внутри роли — tier выбранной методики
+ * (compound_first: tier1→4, pre_exhaust: дорогие первыми), затем стабильный порядок.
+ */
+function orderCombatSession(ids: string[], methodology?: string): string[] {
+  const preExhaust = methodology === 'pre_exhaust';
+  const rank = preExhaust ? CB_PRE_EXHAUST_RANK : CB_ROLE_RANK;
+  const tierSign = preExhaust ? -1 : 1;
+  const ordered = [...ids].sort((a, b) => {
+    const byRole = rank[roleOf(a)] - rank[roleOf(b)];
+    if (byRole !== 0) return byRole;
+    return tierSign * (tierForCB(a) - tierForCB(b));
+  });
+  return methodology === 'post_exhaust' ? pairPostExhaust(ordered) : ordered;
+}
+
 /**
  * E1.7: слот «самого дешёвого аксессуара» для стилевой замены. Не трогаем
- * primary, шею, хват, prehab, уже закрытые ротацию/плио и последний стимул
- * своей группы мышц. Из допустимых берём самый высокий tier (он и есть самый
- * дешёвый), при равенстве — дальний по порядку (аксессуар стоит после базы).
+ * базу и взрывную работу (роль primary/power — не позиция в списке), шею, хват,
+ * prehab, уже закрытые ротацию/плио и последний стимул своей группы мышц. Из
+ * допустимых берём самый высокий tier (он и есть самый дешёвый), при равенстве —
+ * дальний по порядку (аксессуар стоит после базы).
  */
-function cheapestStyleSlot(chosen: string[], primaryCount: number, newId: string): number {
+function cheapestStyleSlot(chosen: string[], newId: string): number {
   const groupOf = (id: string) => getExerciseMeta(id)?.group || 'core';
   const newGroup = groupOf(newId);
   let slot = -1;
   let slotTier = -1;
-  for (let i = primaryCount; i < chosen.length; i++) {
+  for (let i = 0; i < chosen.length; i++) {
     const id = chosen[i];
+    // PRO-8: базу/взрывную работу под стилевую замену не отдаём (роль, а не индекс)
+    const role = roleOf(id);
+    if (role === 'primary' || role === 'power') continue;
     if (inCombatGroup(id, 'neck') || inCombatGroup(id, 'grip') || inCombatGroup(id, 'prehab')) continue;
     // уже стоящие ротация/плио закрывают свои группы — не отнимаем их ради второй
     if (inCombatGroup(id, 'rotational') || inCombatGroup(id, 'plyo')) continue;
@@ -646,13 +724,7 @@ const LOW_IMPACT_PLYO_SUBSTITUTES_CB = ['med_ball_rot_throw', 'landmine_180', 'b
  * плио не навязываем через graded-травму. Нет кандидата/слота — оставляем
  * сессию как есть, без выдуманных упражнений.
  */
-function applyStylePowerCoverage(
-  chosen: string[],
-  tag: string,
-  primaryCount: number,
-  pool: string[],
-  input: CombatInput,
-): string[] {
+function applyStylePowerCoverage(chosen: string[], tag: string, pool: string[], input: CombatInput): string[] {
   if (tag !== 'upper_power' && tag !== 'lower_power' && tag !== 'full_power') return chosen;
   const style = (input.fightStyle as string | undefined) || 'hybrid';
   const wantRotation = style === 'striker' || style === 'hybrid' || style === 'grappler';
@@ -667,7 +739,7 @@ function applyStylePowerCoverage(
       if (out.includes(cand) || !pool.includes(cand)) continue;
       if (!admitCombatExercise(cand, ctx)) continue;
       if (group === 'plyo' && gentleFactorCB(cand, input.injuries as any) < 1) continue;
-      const slot = cheapestStyleSlot(out, primaryCount, cand);
+      const slot = cheapestStyleSlot(out, cand);
       if (slot < 0) continue;
       out[slot] = cand;
       return;
@@ -695,7 +767,9 @@ function roundWeightCB(v: number, small = false): number {
   return Math.round(v / step) * step;
 }
 
-function weightForCombatExercise(id: string, input: CombatInput, goal: string): number {
+/** P1: вес по полной цепочке сборки (goal × outside × female × equipment × округление).
+ *  Экспорт — чтобы UI-замена упражнения считала те же числа, что билдер. */
+export function weightForCombatExercise(id: string, input: CombatInput, goal: string): number {
   const goalMult = goal === 'weight_cut' ? 0.92 : goal === 'maintenance' ? 0.95 : 1;
   const outsideMult = outsideVolumeMultiplier(input.outsideLoad as OutsideLoad) || 1;
   const bodyweightIds = new Set([
@@ -878,6 +952,33 @@ function applyFemaleCycleVolumeCut(sessions: CombatSession[], mult: number): voi
   }
 }
 
+/**
+ * P1: HRV вне optimal → RIR+1 у ВСЕХ упражнений недели, включая автодобавки
+ * ядра/шеи (они собираются после основной петли). Работает на уровне недели,
+ * делод/тапер вызов не делают. Заголовок и сеты держим синхронными.
+ */
+function applyHrvRirBump(sessions: CombatSession[], rirAdd: number): void {
+  if (!(rirAdd > 0)) return;
+  for (const sess of sessions)
+    for (const ex of sess.exercises) {
+      ex.rir = Math.min(4, (Number(ex.rir) || 0) + rirAdd);
+      ex.workSets = (ex.workSets || []).map((s) => ({ ...s, rir: ex.rir }));
+    }
+}
+
+/** PRO-8: канонические reps шеи для холда. Если упражнения нет в недельном
+ *  плане уровня (например, teen-фолбэк front у level 2), берём его собственный
+ *  рецепт из базы уровней, а не подставляем диапазон повторов. */
+function neckIsoRepsFor(id: string, level: string, w: number, phase?: string): string | undefined {
+  const weekly = neckWeeklyPlan(level, w, phase).find((x) => x.id === id);
+  if (weekly) return weekly.reps;
+  for (const l of [1, 4]) {
+    const fb = neckProgressionFor(l).exercises.find((x) => x.id === id);
+    if (fb) return fb.reps;
+  }
+  return undefined;
+}
+
 export function buildCombatPlan(input: CombatInput): CombatPlan {
   const weeks = clampWeeks(input.weeks);
   const daysPerWeek = clampDays(input.daysPerWeek);
@@ -889,6 +990,10 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   const outsideSessions = effectiveOutsideLoad?.sessionsPerWeek ?? 0;
   const level = input.level || 'intermediate';
   const goal = input.goal || (outsideSessions >= 4 ? 'maintenance' : 'power');
+  // P1: градация HRV из профиля. Финализатор печатает «HRV … RIR+1» — это
+  // единственный источник истины для надбавки, чтобы строка не была обещанием.
+  const hrvGradeInput = (input as any).hrvGrade as string | undefined;
+  const hrvRirAdd = hrvGradeInput && hrvGradeInput !== 'optimal' ? 1 : 0;
 
   let pattern: CombatPattern | undefined = input.patternId ? getCombatPattern(input.patternId) : undefined;
   const patternLevelMismatch = !!pattern && !pattern.level.includes(level);
@@ -1124,19 +1229,13 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       const effectiveCharacter = conflict && isLegOrPlyo && character === 'тяж' ? 'памп' : character;
       const poolIds = POOL_BY_TAG[tag] || POOL_BY_TAG.full_power;
       let pool = filterPool(poolIds, input);
-      const primaryCount = effectiveCharacter === 'тяж' ? 3 : 2;
+      /** Минимальный размер сессии (база + 1) — это НЕ роль упражнения. */
+      const minSessionSize = effectiveCharacter === 'тяж' ? 3 : 2;
       const total = 5;
       // P1-6: кап упражнения — единый источник (было 6 при лимите 4/5)
       const perExCap = sessionLimitsForCombat(level, Array.isArray(input.peds) && input.peds.length > 0).perExerciseCap;
       const favSet = new Set((input.favoriteExercises || []).map((s) => s.toLowerCase()));
       let chosen = selectDiverseCB(pool, tag, total, favSet);
-      // methodology ordering: compound_first/post_exhaust → tier1 first, pre_exhaust → tier2+ first (изоляция перед базой)
-      if (input.methodology === 'pre_exhaust') {
-        chosen = [...chosen].sort((a, b) => tierForCB(b) - tierForCB(a));
-      } else {
-        // compound_first / post_exhaust / default — база первой (tier1→4)
-        chosen = [...chosen].sort((a, b) => tierForCB(a) - tierForCB(b));
-      }
       if (tag === 'full_conditioning' && !chosen.some((id) => id.includes('neck'))) {
         // P0-1: вставка идёт через единый admit-гейт (teen-бан/травма/исключение/
         // мобильность/оборудование) — раньше unshift обходил filterPool
@@ -1149,7 +1248,7 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           chosen.splice(total);
         }
       }
-      if (chosen.length < primaryCount + 1) {
+      if (chosen.length < minSessionSize + 1) {
         for (const id of pool) {
           if (chosen.length >= total) break;
           if (!chosen.includes(id)) chosen.push(id);
@@ -1157,12 +1256,21 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       }
       // E1.7: ротация/плио силового дня — замена самого дешёвого аксессуара,
       // а не вставка сверх total/maxExercises (иначе плывут бюджеты и трим).
-      chosen = applyStylePowerCoverage(chosen, tag, primaryCount, pool, input);
+      chosen = applyStylePowerCoverage(chosen, tag, pool, input);
+      // P1: порядок — по семантической роли (power → primary → accessory → core),
+      // а не по позиции в списке: шея, вставленная unshift, остаётся аксессуаром,
+      // взрывная работа (oly/plyo) стоит до базы — её не делают на уставших ногах.
+      chosen = orderCombatSession(chosen, input.methodology);
       const exercises: CombatExercise[] = [];
       for (let idx = 0; idx < chosen.length; idx++) {
         const id = chosen[idx];
         const meta = getExerciseMeta(id) || { name: id, group: 'core', pattern: 'unknown' };
-        const isPrimary = idx < primaryCount;
+        // P1: роль — по tier/паттерну (roleForCombatExercise), а не по индексу.
+        // Базой считается только tier1: шея/хват/ядро ею не становятся даже при
+        // pre_exhaust, где они стоят ПЕРЕД базой.
+        const semanticRole = roleOf(id);
+        const isPrimary = semanticRole === 'primary';
+        const isPower = semanticRole === 'power';
         // reps/rir через ATR-aware (совместимо с linear)
         // PRO-6: combat-progression удалён — repsForCombatPhase/rirForCombatPhase
         // всегда возвращают число, прежние fallback-ветки были недостижимы.
@@ -1183,6 +1291,30 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         if (conjMethod && !conjLogged) {
           conjLogged = true;
           rationale.push(`Сопряжённая ротация W${w}: сессии ME/DE/RE (макс/динамик/повторы)`);
+        }
+        // PRO-8: изометрии ядра/шеи — время, а не повторы. В пулах они есть, и без
+        // этого прохода холд терялся: сессия печатала «3×12-20» без секунд.
+        const neckMeta = getNeckMeta(id);
+        const isIsoId =
+          neckMeta?.mode === 'isometric' || ['hollow_hold', 'side_plank', 'copenhagen_plank', 'plank'].includes(id);
+        let isoReps: string | undefined;
+        if (isIsoId) {
+          isoReps = neckMeta
+            ? neckIsoRepsFor(id, level, w, phase)
+            : coreWeeklyPlan(level, w, phase).find((p: any) => (p.exercises || []).includes(id))?.reps;
+        }
+        const isoHoldSec = isIsoId ? parseHoldSeconds(isoReps) : null;
+        if (isoHoldSec != null) reps = [1, 1];
+        // PRO-8: зальные правила поверх фазы. Прыжковое плио не тренируют на 12-20
+        // повторов (это уже не плио), а шея не «тяжёлая база» на 6-10 — в технике
+        // зоны записан диапазон 12-20 повт. Режем до честных диапазонов; холды
+        // (время) не трогаем — у них reps=1 и holdSeconds.
+        if (meta.pattern === 'plyo' && isoHoldSec == null) {
+          reps = [3, 5];
+          rir = Math.max(2, Math.min(rir, 3));
+        } else if (meta.group === 'neck' && !id.includes('bridge') && isoHoldSec == null) {
+          reps = [12, 20];
+          rir = Math.max(2, Math.min(rir, 3));
         }
         let sets = effectiveCharacter === 'тяж' ? (isPrimary ? 4 : 3) : deload || taper ? 2 : 3;
         const accentMap = accentForDiscipline(discipline as any);
@@ -1343,6 +1475,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             weight = Math.round((weight * wMult) / 2.5) * 2.5;
           }
         }
+        // P1: HRV вне optimal — RIR+1 на всю неделю (одно место, после сборки
+        // сессий: покрывает и автодобавки ядра/шеи). Финализатор печатает
+        // «HRV … RIR+1», и обещание обязано исполняться.
         const isTopSetBase = isPrimary && effectiveCharacter === 'тяж';
         const workSets = buildWorkSets(
           reps,
@@ -1389,11 +1524,19 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           role: isPrimary ? 'primary' : 'accessory',
           character: deload ? 'лёг' : (effectiveCharacter as any),
           sets,
-          reps: `${reps[0]}-${reps[1]}`,
+          reps: isoHoldSec != null ? String(isoReps || `${isoHoldSec}с`) : `${reps[0]}-${reps[1]}`,
           rir,
           weight,
-          workSets: workSets.map((s) => ({ ...s, tempo, restSeconds: rest })),
-          warmupSets: isPrimary ? buildWarmupLadder(weight, tempo) : [],
+          ...(isoHoldSec != null ? { holdSeconds: isoHoldSec } : {}),
+          workSets: workSets.map((s) => ({
+            ...s,
+            tempo,
+            restSeconds: rest,
+            ...(isoHoldSec != null ? { holdSeconds: isoHoldSec } : {}),
+          })),
+          // P1: ramp — у базы и у взрывной работы (power идёт первой в сессии,
+          // без разминочной лестницы тяжёлое взятие/прыжки делать нельзя).
+          warmupSets: isPrimary || isPower ? buildWarmupLadder(weight, tempo) : [],
           tempo,
           restSeconds: rest,
           comment:
@@ -1418,7 +1561,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         sessionTag: tag,
         character: deload ? 'лёг' : (effectiveCharacter as any),
         exercises,
-        durationMin: exercises.length * 10 + 10,
+        // P1: реальная длительность считается после всех правок недели
+        // (recomputeSessionDuration), а не «упражнений×10+10».
+        durationMin: 0,
       });
     }
     sessions.sort((a, b) => a.day - b.day);
@@ -1448,7 +1593,13 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         const needExt = !sessions
           .flatMap((s) => s.exercises)
           .some((e) => ['deadbug', 'hollow_hold', 'ab_wheel'].includes(e.id));
-        const needRot = !sessions.flatMap((s) => s.exercises).some((e) => e.id === 'pallof_rotation_press');
+        // PRO-8: анти-ротацию закрывает только анти-ротационный лифт (pallof/
+        // landmine). Броски/канаты — ротационная мощность, они не заменяют
+        // anti-rotation, иначе автодобавка молча пропускает функцию ядра.
+        // Дубли при этом режет presentCoreIds ниже.
+        const needRot = !sessions
+          .flatMap((s) => s.exercises)
+          .some((e) => ['pallof_rotation_press', 'landmine_rotation', 'landmine_180'].includes(e.id));
         const needLat = !sessions
           .flatMap((s) => s.exercises)
           .some((e) => ['side_plank', 'copenhagen_plank', 'suitcase_carry'].includes(e.id));
@@ -1476,7 +1627,21 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             coreId = (alt.exercises as string[]).find((x: string) => admitCombatExercise(x, coreAdmitCtx)) || coreId;
           }
         }
-        if (admitCombatExercise(coreId, coreAdmitCtx)) {
+        // PRO-8: не дублируем уже стоящее упражнение (в pre_exhaust ротация могла
+        // прийти из пула, и автодобавка ставила второй такой же id).
+        const presentCoreIds = new Set(sessions.flatMap((s) => s.exercises.map((e) => e.id)));
+        if (presentCoreIds.has(coreId)) {
+          const altId = corePlans
+            .flatMap((p: any) => p.exercises || [])
+            .find((x: string) => !presentCoreIds.has(x) && admitCombatExercise(x, coreAdmitCtx));
+          if (altId) {
+            coreId = altId;
+            // Дозировка (сеты/reps/rest/холд) обязана идти от той функции, из
+            // которой взята альтернатива, а не от старого `prog`.
+            prog = corePlans.find((p: any) => (p.exercises || []).includes(altId)) || prog;
+          }
+        }
+        if (admitCombatExercise(coreId, coreAdmitCtx) && !presentCoreIds.has(coreId)) {
           const coreMeta = getExerciseMeta(coreId) || {
             name: coreId,
             group: 'core',
@@ -1485,6 +1650,8 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           const coreHoldSec = parseHoldSeconds(prog.reps);
           const isHold = coreHoldSec != null;
           const repsNum = isHold ? 1 : parseInt(prog.reps) || 8;
+          // PRO-8: автодобавка ядра тоже уважает снаряд — landmine/carry не 0 кг.
+          const coreWeight = weightForCombatExercise(coreId, input, goal);
           const coreEx: any = {
             id: coreId,
             name: coreMeta.name,
@@ -1495,12 +1662,12 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             sets: prog.sets,
             reps: prog.reps,
             rir: 3,
-            weight: 0,
+            weight: coreWeight,
             holdSeconds: coreHoldSec ?? undefined,
             workSets: Array.from({ length: prog.sets }, () => ({
               reps: repsNum,
               rir: 3,
-              weight: 0,
+              weight: coreWeight,
               tempo: '2-1-1-0',
               restSeconds: prog.rest,
               ...(coreHoldSec != null ? { holdSeconds: coreHoldSec } : {}),
@@ -1510,7 +1677,6 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             comment: `Core Boxing Science: ${prog.function} L${prog.level} (${prog.cue}) — авто`,
           };
           target.exercises.push(coreEx);
-          target.durationMin = (target.durationMin || 0) + 6;
         }
       }
     }
@@ -1613,10 +1779,15 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           // P1-31: не превышаем лимиты сессии (было: сеты добавляемого не учитывались → 23 > 22)
           if (targetNeck.exercises.length >= 8 || roomSets + setsN > 22) break;
           const nm = getExerciseMeta(pick) || { name: pick, group: 'neck', pattern: 'isolation' };
-          const repsN = neckProg ? neckProg.reps : '15с/стор';
-          const neckHoldSec = parseHoldSeconds(repsN);
+          const repsN = neckProg ? neckProg.reps : (neckIsoRepsFor(pick, level, w, phase) ?? '15с/стор');
+          // PRO-8: холд — только изометрия по мете. Эксцентрика «8-10 (3с вниз)»
+          // раньше ловилась парсером «3с» и превращалась в холд 3 секунды.
+          const neckMetaN = getNeckMeta(pick);
+          const neckHoldSec = neckMetaN?.mode === 'isometric' ? parseHoldSeconds(repsN) : null;
           const isHoldN = neckHoldSec != null;
           const repsNumN = isHoldN ? 1 : parseInt(repsN) || 12;
+          // PRO-8: шея с упряжью/блином — не 0 кг; изометрии остаются 0.
+          const neckWeight = weightForCombatExercise(pick, input, goal);
           targetNeck.exercises.push({
             id: pick,
             name: nm.name,
@@ -1627,12 +1798,12 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             sets: setsN,
             reps: repsN,
             rir: 3,
-            weight: 0,
+            weight: neckWeight,
             holdSeconds: neckHoldSec ?? undefined,
             workSets: Array.from({ length: setsN }, () => ({
               reps: repsNumN,
               rir: 3,
-              weight: 0,
+              weight: neckWeight,
               tempo: '2-1-1-0',
               restSeconds: 60,
               ...(neckHoldSec != null ? { holdSeconds: neckHoldSec } : {}),
@@ -1641,7 +1812,6 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
             restSeconds: 60,
             comment: `Шея Collins 2.0: ${pick} — авто 4 плоскости (Iron Neck ${hasFlex ? '' : 'flex '} ${hasExt ? '' : 'ext '} ${hasLat ? '' : 'lat '} ${hasRot ? '' : 'rot '})`,
           } as any);
-          targetNeck.durationMin = (targetNeck.durationMin || 0) + 5;
         }
       }
     }
@@ -1649,6 +1819,11 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     // (на упражнении −7%/−10% округлялись до нуля при 2-3 сетах);
     // делод/тапер уже лёгкие — повторно не режем
     if (femaleCycleMod && !deload && !taper) applyFemaleCycleVolumeCut(sessions, femaleCycleMod.volumeMult);
+    // P1: HRV вне optimal — RIR+1 на всю неделю (кроме делода/тапера): обещание
+    // финализатора «HRV … RIR+1» исполняется здесь, одним местом.
+    if (!deload && !taper) applyHrvRirBump(sessions, hrvRirAdd);
+    // P1: длительность — по факту сетов/отдыха и после автодобавок ядра/шеи.
+    for (const sess of sessions) recomputeSessionDuration(sess);
     const totalSets = sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + e.sets, 0), 0);
     const totalTonnage = sessions.reduce(
       (s, sess) => s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0),
@@ -1733,12 +1908,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         // защита от бесконечности
         if (idx > MAX_TRIM_ITERATIONS) break;
       }
-      // пересчёт тоннажа после обрезки
-      wk.totalTonnage = wk.sessions.reduce(
-        (s, sess) =>
-          s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0),
-        0,
-      );
+      // пересчёт тоннажа/длительностей после обрезки
+      recomputeWeekAggregates(wk);
+      for (const sess of wk.sessions) recomputeSessionDuration(sess);
     }
   }
 
@@ -1805,6 +1977,14 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       const fact = taperFactLine(weeksData, fw, taperPeak);
       if (fact) rationale.push(fact);
     }
+  }
+  // P1: финальные агрегаты и длительности — ВСЕГДА и ПОСЛЕ всех мутаций
+  // (DUP/интенсивы/бюджет-трим/тапер-трим). Раньше totalTonnage считался до DUP
+  // и пересчитывался только в ветке бюджет-трима, а durationMin не пересчитывался
+  // вообще — печать/ICS/UI показывали числа, не связанные с фактическими сетами.
+  for (const wk of weeksData) {
+    for (const sess of wk.sessions) recomputeSessionDuration(sess);
+    recomputeWeekAggregates(wk);
   }
   // P1-гейт: мусорные даты боя — error, а не молчаливый totalWeeks
   if (input.fightDate) {

@@ -18,14 +18,21 @@ import { buildWeightCutProtocol, validateWeightCutProtocol, weightCutSafetyBanne
 import { travelPoolFilter } from '../combat-female-travel.engine';
 import { buildAnnualPlans } from '../combat-annual';
 
-const base = { discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 6, daysPerWeek: 3, bodyweight: 80 } as any;
+const base = {
+  discipline: 'mma',
+  goal: 'power',
+  level: 'intermediate',
+  weeks: 6,
+  daysPerWeek: 3,
+  bodyweight: 80,
+} as any;
 
 describe('P0-1: nutrition payload — ккал-цель дня против недельного расхода', () => {
   it('kcal = Atwater собственных макро-целей, а не недельный расход сетов', () => {
     const plan = buildCombatPlan(base);
     const nut = combatToNutritionPayload(plan);
     // было: avgSets*38*sessions/3 — недельный расход уезжал в ДНЕВНУЮ цель
-    const atwater = (nut.proteinG! * 4) + (nut.carbsG! * 4) + (nut.fatG! * 9);
+    const atwater = nut.proteinG! * 4 + nut.carbsG! * 4 + nut.fatG! * 9;
     expect(nut.kcal).toBe(atwater);
     // и он больше не противоречит макросам того же объекта
     expect(Math.abs(nut.kcal! - atwater)).toBeLessThanOrEqual(2);
@@ -43,7 +50,12 @@ describe('P0-1: nutrition payload — ккал-цель дня против не
   it('readership: IndividualPlanContext пихает kcal в manualKcal (дневную цель)', () => {
     // контракт-лок: reader существует и обязан получить дневное число
     const src = require('fs').readFileSync(
-      require('path').join(process.cwd(), 'src/ui/screens/NutritionScreen_parts/IndividualPlan/IndividualPlanContext.tsx'), 'utf8');
+      require('path').join(
+        process.cwd(),
+        'src/ui/screens/NutritionScreen_parts/IndividualPlan/IndividualPlanContext.tsx',
+      ),
+      'utf8',
+    );
     expect(src).toContain('setManualKcal');
     const plan = buildCombatPlan(base);
     const nut = combatToNutritionPayload(plan);
@@ -53,7 +65,8 @@ describe('P0-1: nutrition payload — ккал-цель дня против не
 });
 
 describe('P1-2: taper rationale — кривая БЕРЁТСЯ из scMult', () => {
-  const cfg = (o: Partial<TaperConfig>): TaperConfig => ({ fightDate: '2026-12-01', taperWeeks: 1, startDate: '2026-10-01', ...o } as TaperConfig);
+  const cfg = (o: Partial<TaperConfig>): TaperConfig =>
+    ({ fightDate: '2026-12-01', taperWeeks: 1, startDate: '2026-10-01', ...o }) as TaperConfig;
 
   it('тапер 1 нед: строка называет ×0.55, а не 0.65→0.45', () => {
     const r = buildTaperRationale(cfg({ taperWeeks: 1 }), 12).join(' ');
@@ -76,9 +89,12 @@ describe('P1-2: taper rationale — кривая БЕРЁТСЯ из scMult', ()
       // берём ТОЛЬКО объёмные множители из фрагмента «объём зала ×…»:
       // в той же строке есть ×cond и ×sparringHard — их не путаем с залом
       const volPart = line.slice(line.indexOf('объём зала'), line.indexOf(', интенсивность'));
-      const vols = [...volPart.matchAll(/×([\d.]+)/g)].map(m => Number(m[1]));
+      const vols = [...volPart.matchAll(/×([\d.]+)/g)].map((m) => Number(m[1]));
       const real: number[] = [];
-      for (let w = 1; w <= 12; w++) { const v = taperVolumeMultiplier(w, 12, c, false); if (v < 1) real.push(Number(v.toFixed(2))); }
+      for (let w = 1; w <= 12; w++) {
+        const v = taperVolumeMultiplier(w, 12, c, false);
+        if (v < 1) real.push(Number(v.toFixed(2)));
+      }
       expect(vols).toEqual(real);
     }
   });
@@ -97,30 +113,46 @@ describe('P1-3: DUP — заголовок упражнения = его раб�
 
   it('power_endurance: headline reps/reps в workSets совпадают', () => {
     for (const wk of plan('power_endurance').weeksData) {
-      for (const s of wk.sessions) for (const ex of s.exercises) {
-        if (!ex.workSets.length) continue;
-        const setReps = ex.workSets[0].reps;
-        const label = parseInt(ex.reps, 10);
-        if (!Number.isFinite(label)) continue;
-        // заявленный диапазон обязан накрывать фактический reps сета
-        const m = ex.reps.match(/(\d+)\s*-\s*(\d+)/);
-        if (m) {
-          expect(setReps).toBeGreaterThanOrEqual(Number(m[1]));
-          expect(setReps).toBeLessThanOrEqual(Number(m[2]));
-        } else {
-          expect(label).toBe(setReps);
+      for (const s of wk.sessions)
+        for (const ex of s.exercises) {
+          if (!ex.workSets.length) continue;
+          const setReps = ex.workSets[0].reps;
+          // PRO-8: изометрии держат reps=1 намеренно — время живёт в holdSeconds
+          // (контракт combat-hold-seconds.test.ts). Их заголовок «30с + 30м» —
+          // время, а не повторы, поэтому в сравнение повторов не входит.
+          if (ex.holdSeconds != null) {
+            expect(setReps).toBe(1);
+            expect(ex.workSets.every((ws) => ws.holdSeconds === ex.holdSeconds)).toBe(true);
+            continue;
+          }
+          const label = parseInt(ex.reps, 10);
+          if (!Number.isFinite(label)) continue;
+          // заявленный диапазон обязан накрывать фактический reps сета
+          const m = ex.reps.match(/(\d+)\s*-\s*(\d+)/);
+          if (m) {
+            expect(setReps).toBeGreaterThanOrEqual(Number(m[1]));
+            expect(setReps).toBeLessThanOrEqual(Number(m[2]));
+          } else {
+            expect(label).toBe(setReps);
+          }
         }
-      }
     }
   });
 
   it('heavy_light: полнobody-тег получает волну (power-ветка), а не «среднюю»', () => {
-    const p = buildCombatPlan({ discipline: 'general', goal: 'maintenance', level: 'intermediate', weeks: 4, daysPerWeek: 2, bodyweight: 80 } as any);
-    const tags = p.weeksData[0].sessions.map(s => s.sessionTag);
+    const p = buildCombatPlan({
+      discipline: 'general',
+      goal: 'maintenance',
+      level: 'intermediate',
+      weeks: 4,
+      daysPerWeek: 2,
+      bodyweight: 80,
+    } as any);
+    const tags = p.weeksData[0].sessions.map((s) => s.sessionTag);
     expect(tags.length).toBeGreaterThan(0);
     const out = applyCombatDUP(p, 'heavy_light');
     for (const s of out.weeksData[0].sessions) {
-      const heavyBefore = s.exercises.map(e => e.workSets.map(x => x.weight));
+      const heavyBefore = s.exercises.map((e) => e.workSets.map((x) => x.weight));
       expect(s.sessionTag.length).toBeGreaterThan(0);
       // тяж-волна подняла веса: убеждаемся, что хоть один сет изменился против себя
       expect(heavyBefore.length).toBeGreaterThan(0);
@@ -130,10 +162,12 @@ describe('P1-3: DUP — заголовок упражнения = его раб�
   it('RIR остаётся целым во всех режимах', () => {
     for (const mode of ['power_endurance', 'heavy_light', 'conjugate']) {
       const p = plan(mode);
-      for (const wk of p.weeksData) for (const s of wk.sessions) for (const ex of s.exercises) {
-        expect(Number.isInteger(ex.rir)).toBe(true);
-        for (const ws of ex.workSets) expect(Number.isInteger(ws.rir)).toBe(true);
-      }
+      for (const wk of p.weeksData)
+        for (const s of wk.sessions)
+          for (const ex of s.exercises) {
+            expect(Number.isInteger(ex.rir)).toBe(true);
+            for (const ws of ex.workSets) expect(Number.isInteger(ws.rir)).toBe(true);
+          }
     }
   });
 });
@@ -143,27 +177,39 @@ describe('P1-4: весогонка — weeksOut против длины план
     const proto = buildWeightCutProtocol(5, { startWeightKg: 80 } as any);
     expect(proto.weeksOut).toBeGreaterThan(4);
     const errs = validateWeightCutProtocol(proto, { bodyweightKg: 80, sex: 'male', planWeeks: 4 });
-    expect(errs.some(e => e.includes('короче протокола'))).toBe(true);
+    expect(errs.some((e) => e.includes('короче протокола'))).toBe(true);
   });
 
   it('план = длине протокола — ошибки нет', () => {
     const proto = buildWeightCutProtocol(5, { startWeightKg: 80 } as any);
     const errs = validateWeightCutProtocol(proto, { bodyweightKg: 80, sex: 'male', planWeeks: proto.weeksOut });
-    expect(errs.some(e => e.includes('короче протокола'))).toBe(false);
+    expect(errs.some((e) => e.includes('короче протокола'))).toBe(false);
   });
 
   it('ошибка доезжает до validation.errors и БЛОКИРУЕТ сборку', () => {
     const proto = buildWeightCutProtocol(5, { startWeightKg: 80 } as any);
-    const p = buildCombatPlan({ ...base, goal: 'weight_cut', weeks: 4, weightCutProtocol: proto, bodyweight: 80 } as any);
+    const p = buildCombatPlan({
+      ...base,
+      goal: 'weight_cut',
+      weeks: 4,
+      weightCutProtocol: proto,
+      bodyweight: 80,
+    } as any);
     const errs = p.validation?.errors || [];
-    expect(errs.some(e => e.includes('короче протокола'))).toBe(true);
+    expect(errs.some((e) => e.includes('короче протокола'))).toBe(true);
     expect(p.validation?.ok).toBe(false);
   });
 
   it('rationale называет сколько недель РЕАЛЬНО отдаёт план', () => {
     const proto = buildWeightCutProtocol(5, { startWeightKg: 80 } as any);
-    const p = buildCombatPlan({ ...base, goal: 'weight_cut', weeks: 8, weightCutProtocol: proto, bodyweight: 80 } as any);
-    const line = p.rationale.find(r => r.includes('Протокол весогонки'))!;
+    const p = buildCombatPlan({
+      ...base,
+      goal: 'weight_cut',
+      weeks: 8,
+      weightCutProtocol: proto,
+      bodyweight: 80,
+    } as any);
+    const line = p.rationale.find((r) => r.includes('Протокол весогонки'))!;
     expect(line).toContain(`за ${proto.weeksOut}нед`);
     expect(line).toContain('в плане 8нед');
   });
@@ -178,12 +224,19 @@ describe('P1-4: весогонка — weeksOut против длины план
 
 describe('P1-5: rotational/plyo не делят id', () => {
   it('медибол/кувалда/канаты больше не считаются дважды', () => {
-    const shared = CB_GROUP_IDS.rotational.filter(id => CB_GROUP_IDS.plyo.includes(id));
+    const shared = CB_GROUP_IDS.rotational.filter((id) => CB_GROUP_IDS.plyo.includes(id));
     expect(shared).toEqual([]);
   });
 
   it('weekGroupSets по plyo не захватывает ротационные id', () => {
-    const sessions = [{ exercises: [{ id: 'med_ball_slam', sets: 3 }, { id: 'box_jump', sets: 2 }] }] as any;
+    const sessions = [
+      {
+        exercises: [
+          { id: 'med_ball_slam', sets: 3 },
+          { id: 'box_jump', sets: 2 },
+        ],
+      },
+    ] as any;
     expect(weekGroupSets(sessions, 'plyo')).toBe(2);
     expect(weekGroupSets(sessions, 'rotational')).toBe(3);
   });
@@ -198,8 +251,10 @@ describe('P1-6: gripSummary — доля от СВОЕГО пика', () => {
 
   it('сильная рука падает — denominator её собственный пик', () => {
     const s = gripSummary([
-      g('2026-09-01', 'L', 60), g('2026-09-01', 'R', 59),
-      g('2026-09-20', 'L', 58), g('2026-09-20', 'R', 45),
+      g('2026-09-01', 'L', 60),
+      g('2026-09-01', 'R', 59),
+      g('2026-09-20', 'L', 58),
+      g('2026-09-20', 'R', 45),
     ]);
     // было 25 (пик сильной 60); стало 23.7 (пик самой слабой 59)
     expect(s.dropFromPeakPct).toBe(23.7);
@@ -212,8 +267,10 @@ describe('P1-6: gripSummary — доля от СВОЕГО пика', () => {
     // Старый код: (maxPeak 45 − 38)/45 = 15.5% → уровень 'dropped' из воздуха.
     // Новый: пик САМОЙ слабой (R 42) → 9.5% → «держится».
     const s = gripSummary([
-      g('2026-09-01', 'L', 45), g('2026-09-01', 'R', 42),
-      g('2026-09-20', 'L', 42), g('2026-09-20', 'R', 38),
+      g('2026-09-01', 'L', 45),
+      g('2026-09-01', 'R', 42),
+      g('2026-09-20', 'L', 42),
+      g('2026-09-20', 'R', 38),
     ]);
     expect(s.asymmetryPct).toBeCloseTo(6.7, 1);
     expect(s.dropFromPeakPct).toBeCloseTo(9.5, 1);
@@ -223,8 +280,10 @@ describe('P1-6: gripSummary — доля от СВОЕГО пика', () => {
   it('числитель больше не смешивает «провал руки» с «разрывом пиков»', () => {
     // аудит-сценарий 1:1 — L пик 50, R пик 40, R просела до 38.
     const s = gripSummary([
-      g('2026-09-01', 'L', 50), g('2026-09-01', 'R', 40),
-      g('2026-09-20', 'L', 50), g('2026-09-20', 'R', 38),
+      g('2026-09-01', 'L', 50),
+      g('2026-09-01', 'R', 40),
+      g('2026-09-20', 'L', 50),
+      g('2026-09-20', 'R', 38),
     ]);
     expect(s.dropFromPeakPct).toBe(5); // было 24 — десять килограммов чужих пиков
   });
@@ -232,7 +291,17 @@ describe('P1-6: gripSummary — доля от СВОЕГО пика', () => {
 
 describe('P1-7: annual mini-taper rationale = применённый множитель', () => {
   it('1-недельный taper-блок печатает ×0.55 (а не ×0.45)', () => {
-    const ann = buildAnnualPlans({ totalWeeks: 2, discipline: 'mma', level: 'intermediate', daysPerWeek: 3, series: 'single_peak', blocks: [] } as any, {});
+    const ann = buildAnnualPlans(
+      {
+        totalWeeks: 2,
+        discipline: 'mma',
+        level: 'intermediate',
+        daysPerWeek: 3,
+        series: 'single_peak',
+        blocks: [],
+      } as any,
+      {},
+    );
     const taperBlocks = ann.blocks.filter((b: any) => (b.goalPhase || b.phase) === 'taper' || b.kind === 'taper');
     for (const b of taperBlocks) {
       if (!b.plan) continue;
@@ -262,11 +331,10 @@ describe('P1-8: hotel fallback уважает травмы/исключения'
 
 describe('P1-9: HRV-warning называет фактический множитель', () => {
   it('caution → −5%, dangerous → −15% (computeRecoveryMultiplier)', () => {
-    const mk = (hrvGrade: string) => finalizeCombatPlan(
-      buildCombatPlan({ ...base, hrvGrade, weeks: 4 } as any));
-    const w1 = (mk('caution').validation?.warnings || []).find(w => w.startsWith('HRV'))!;
+    const mk = (hrvGrade: string) => finalizeCombatPlan(buildCombatPlan({ ...base, hrvGrade, weeks: 4 } as any));
+    const w1 = (mk('caution').validation?.warnings || []).find((w) => w.startsWith('HRV'))!;
     expect(w1).toContain('−5%');
-    const w2 = (mk('dangerous').validation?.warnings || []).find(w => w.startsWith('HRV'))!;
+    const w2 = (mk('dangerous').validation?.warnings || []).find((w) => w.startsWith('HRV'))!;
     expect(w2).toContain('−15%');
   });
 });
@@ -278,7 +346,10 @@ describe('P1-10: cardio payload очищается при пересборке �
   });
 
   it('конструктор удаляет ключ, а не оставляет прошлый (source-guard)', () => {
-    const src = require('fs').readFileSync(require('path').join(process.cwd(), 'src/ui/screens/combat/CombatConstructor.tsx'), 'utf8');
+    const src = require('fs').readFileSync(
+      require('path').join(process.cwd(), 'src/ui/screens/combat/CombatConstructor.tsx'),
+      'utf8',
+    );
     expect(src).toContain("localStorage.removeItem('he_combat_cardio_payload')");
   });
 });
@@ -292,8 +363,10 @@ describe('смежное: мосты и каноны не сломались', (
   it('план валиден по умолчанию (инвариант на набор фиксов)', () => {
     const p = finalizeCombatPlan(buildCombatPlan(base));
     expect(p.validation?.errors).toEqual([]);
-    for (const wk of p.weeksData) for (const s of wk.sessions) for (const ex of s.exercises) {
-      expect(ex.sets).toBe(ex.workSets.length);
-    }
+    for (const wk of p.weeksData)
+      for (const s of wk.sessions)
+        for (const ex of s.exercises) {
+          expect(ex.sets).toBe(ex.workSets.length);
+        }
   });
 });

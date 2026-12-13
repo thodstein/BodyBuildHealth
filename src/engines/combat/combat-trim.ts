@@ -13,6 +13,51 @@ import { inCombatGroup } from './combat-groups';
 export const PROTECTED_SCORE = 100;
 
 /**
+ * P1: оценка темпа повтора (с) — подъём+опускание в среднем темпе. Это допущение
+ * движка, а не физиологическая константа: нужно только переводить сеты в минуты.
+ */
+const WORK_SEC_PER_REP = 3.5;
+/** 8′ разминки/переходов на сессию — единая надбавка (задана каноном длительности). */
+const SESSION_WARMUP_MIN = 8;
+const SESSION_DURATION_MIN = 20;
+const SESSION_DURATION_MAX = 120;
+
+/**
+ * Длительность сессии по ФАКТУ: Σ(рабочие сеты × (работа + отдых)) + 8′ разминки,
+ * кламп 20–120 мин. Работа сета — reps × 3.5с, для изометрий — holdSeconds.
+ * Раньше `durationMin = упражнений×10+10` и после тримов/DUP/правок не
+ * пересчитывался: UI/печать/XLSX/ICS показывали число, не связанное с планом.
+ */
+export function recomputeSessionDuration(sess: CombatSession): number {
+  let sec = 0;
+  for (const ex of sess?.exercises || []) {
+    const exRest = Number(ex.restSeconds);
+    const fallbackRest = Number.isFinite(exRest) && exRest >= 0 ? exRest : 75;
+    for (const s of ex.workSets || []) {
+      const hold = Number((s as any).holdSeconds);
+      const reps = Number(s.reps);
+      const work =
+        Number.isFinite(hold) && hold > 0 ? hold : Math.max(0, Number.isFinite(reps) ? reps : 0) * WORK_SEC_PER_REP;
+      const rest = Number(s.restSeconds);
+      sec += work + (Number.isFinite(rest) && rest > 0 ? rest : fallbackRest);
+    }
+  }
+  const minutes = Math.round(sec / 60) + SESSION_WARMUP_MIN;
+  sess.durationMin = Math.max(SESSION_DURATION_MIN, Math.min(SESSION_DURATION_MAX, minutes));
+  return sess.durationMin;
+}
+
+/** Пересчёт агрегатов недели по факту: иначе печать/XLSX/год и гейты читают старые числа. */
+export function recomputeWeekAggregates(wk: CombatWeek): void {
+  if (!wk?.sessions) return;
+  wk.totalSets = wk.sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + (e.sets || 0), 0), 0);
+  wk.totalTonnage = wk.sessions.reduce(
+    (s, sess) => s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0),
+    0,
+  );
+}
+
+/**
  * Минимальный объём prehab за неделю. Финализатор добивает face_pull до 3×15
  * (плечо/скапула), поэтому срезать prehab ниже этого в тапере бессмысленно:
  * финализация вернула бы сеты обратно, и обещанная кривая объёма стала бы ложью.
@@ -241,11 +286,10 @@ export function trimWeekToSets(wk: CombatWeek, targetSets: number, note?: (msg: 
   }
 
   // Агрегаты недели — по ФАКТУ: иначе печать/XLSX/год и гейт читают старые числа.
+  // Длительности сессий — тоже: после среза сетов старое «упражнений×10+10» врало.
   const achieved = totalOf();
   wk.totalSets = achieved;
-  wk.totalTonnage = sessions.reduce(
-    (s, sess) => s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0),
-    0,
-  );
+  recomputeWeekAggregates(wk);
+  for (const sess of sessions) recomputeSessionDuration(sess);
   return { removed, achieved, shortfall: Math.max(0, achieved - target) };
 }

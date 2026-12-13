@@ -153,6 +153,10 @@ export interface UserBlock {
   tempoSpec?: string;
   /** Схема разминки compounds (из BBPlan.warmupSets). Пирамида bar×15→50%×10→70%×5→80%×3 как в BB-builder. */
   warmupSets?: { load: number; reps: number }[];
+  /** План знает, что вес 0 — это своё тело, а не «неизвестная штанга».
+   *  Перекрывает угадывание по имени в program-runtime (deadbug/лодочка/щипок блинов
+   *  не опознавались регуляркой, и плеер не давал завершить сессию). */
+  isBodyweight?: boolean;
   /** Тренерский комментарий из BBPlan.comment (роль/слабые/фаза/нагрузка/⚠ Замена/⭐ Фокус). */
   comment?: string;
   /** Угол/паттерн для multi-angle покрытия (ANGLE_CLASSES). */
@@ -372,7 +376,17 @@ export interface ArmProgramBody extends Omit<BBProgramBody, 'direction'> {
 export interface CombatProgramBody extends Omit<BBProgramBody, 'direction'> {
   direction: 'combat';
   /** Дисциплина/цель/стиль/спарринг — метаданные для карточки библиотеки. */
-  combatMeta?: { discipline?: string; goal?: string; fightStyle?: string; patternId?: string; weeks?: number };
+  combatMeta?: {
+    discipline?: string;
+    goal?: string;
+    fightStyle?: string;
+    patternId?: string;
+    weeks?: number;
+    /** PRO-7: режим «меньше ударной нагрузки» — библиотека не должна вернуть прыжки при замене. */
+    lowImpactMode?: boolean;
+    /** PRO-7: сводка ударной нагрузки исходного плана (без порогов). */
+    impactLoad?: { plyoSets: number; jumpSets: number; hardSparSessions: number; perWeek: number[] } | null;
+  };
 }
 
 export interface UserProgram {

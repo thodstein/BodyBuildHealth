@@ -1302,7 +1302,7 @@ export function createBlank(direction: ProgramDirection): UserProgram {
         goal: 'strength',
         level: 'intermediate',
         daysPerWeek: combatDays,
-        weeks: 8,
+        weeks: combatWeeks.length,
         direction: 'combat',
         source: 'custom',
         tags: ['custom', 'combat'],

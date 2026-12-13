@@ -15,19 +15,9 @@ import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
 
 // Сессионный бюджет и приоритеты удаления вынесены в combat-trim (один канон
 // с недельным срезом тапера); старый импорт из finalize сохраняется ре-экспортом.
-import { enforceSessionBudget, taperFactLine } from './combat-trim';
+import { enforceSessionBudget, taperFactLine, recomputeSessionDuration, recomputeWeekAggregates } from './combat-trim';
 import { fightWeekIndex } from './combat-taper.engine';
 export { enforceSessionBudget } from './combat-trim';
-
-/** Пересчёт агрегатов недели. Вызывается для КАЖДОЙ недели (в т.ч. деload/тапер) —
- * иначе срезанные сеты не попадают в totalSets/tonnage и печать/XLSX/год врут. */
-function recomputeWeekAggregates(wk: CombatPlan['weeksData'][number]): void {
-  wk.totalSets = wk.sessions.reduce((s, sess) => s + sess.exercises.reduce((a, e) => a + e.sets, 0), 0);
-  (wk as any).totalTonnage = wk.sessions.reduce(
-    (s, sess) => s + sess.exercises.reduce((a, e) => a + e.workSets.reduce((x, ws) => x + ws.weight * ws.reps, 0), 0),
-    0,
-  );
-}
 
 /** PRO-6: сводка ударной нагрузки по ФАКТИЧЕСКИМ сетам плана. Экспортируется,
  * чтобы конструктор пересчитывал её после правок (иначе сводка остаётся от сборки).
@@ -267,7 +257,6 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
                 restSeconds: 60,
                 comment: 'Prehab: скапула/ротаторы — авто',
               } as any);
-              target.durationMin = (target.durationMin || 0) + 6;
             } else {
               warnings.push(
                 `Нед ${wk.week}: prehab <3 сетов (${prehab}) — в сессии нет места под face_pull, добейте вручную`,
@@ -357,9 +346,14 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
     }
   }
 
-  // Фактические агрегаты для КАЖДОЙ недели (в т.ч. деload/тапер) — честные числа
-  // для UI/печати/XLSX/года. Срезы per-exercise cap и MRV-трим уже применены выше.
-  for (const wk of plan.weeksData) recomputeWeekAggregates(wk);
+  // Фактические агрегаты и длительности для КАЖДОЙ недели (в т.ч. деload/тапер) —
+  // честные числа для UI/печати/XLSX/года. Срезы per-exercise cap, MRV-трим и
+  // prehab-добавка уже применены выше; durationMin пересчитывается тем же проходом,
+  // иначе после тримов остаётся «упражнений×10+10» из builder.
+  for (const wk of plan.weeksData) {
+    for (const sess of wk.sessions) recomputeSessionDuration(sess);
+    recomputeWeekAggregates(wk);
+  }
 
   // PRO-6: сводка ударной нагрузки — по ФИНАЛЬНЫМ сетам: бюджет сессии и MRV-трим
   // могли срезать прыжки/плио уже после того, как билдер её посчитал.

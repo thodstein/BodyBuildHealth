@@ -3,6 +3,8 @@
  */
 
 import type { CombatPlan } from './combat.types';
+import { cbSessionTagName } from './combat-builder.engine';
+import type { SparringLoad } from './combat-sparring.engine';
 import { weightCutNutritionForWeek, weightCutFiberForWeek, weightCutOrsProtocol, combatWeightCutToMealInput } from './combat-weight-cut.engine';
 
 export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | null; proteinG: number | null; carbsG: number | null; fatG: number | null; fiberG: number | null; waterMl: number | null; sodiumMg: number | null; weeklyTrainingKcal?: number | null; note: string; weighInType?: string; orsMmol?: number; mealInput?: any } {
@@ -41,8 +43,10 @@ export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | nul
     };
   }
   const weeks = plan.weeksData;
+  // `totalSets` недели — уже сумма за неделю. Прежняя формула `avgSets × 38 ×
+  // sessionsPerWeek / 3` домножала её на число тренировок (50 сетов/нед и 4 дня
+  // давали 2533 ккал вместо 1900): расход зала = сеты/нед × ~38 ккал/сет.
   const avgSets = weeks.reduce((a, w) => a + (w.totalSets || 0), 0) / Math.max(1, weeks.length);
-  const sessionsPerWeek = Math.max(1, weeks[0]?.sessions?.length || 3);
   // Расход силовой части за НЕДЕЛЮ (сеты × ~38 ккал/сет). Это НЕ целевые ккал
   // дня: раньше именно это число уезжало в `kcal`, а читатель
   // (IndividualPlanContext.applyCombatNutrition) пихал его в manualKcal —
@@ -51,7 +55,7 @@ export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | nul
   // при kcal≈1520). Теперь ккал-цель = Atwater от публикуемых макро-целей
   // (конвенция проекта «kcal из формулы макросов»), а недельный расход вынесен
   // в отдельное честное поле и в note (плюс TDEE — как и была обещана строка).
-  const weeklyTrainingKcal = Math.round(avgSets * 38 * sessionsPerWeek / 3);
+  const weeklyTrainingKcal = Math.round(avgSets * 38);
   const protein = Math.round(bw * ((plan.goal === 'weight_cut') ? 2.3 : 2.0));
   const carbs = Math.round(bw * ((plan.goal === 'weight_cut') ? 3 : 5));
   const fat = Math.round(bw * (sex === 'female' ? 0.8 : 0.6));
@@ -61,6 +65,18 @@ export function combatToNutritionPayload(plan: CombatPlan): { kcal: number | nul
     waterMl: Math.round(bw * 35), sodiumMg: 5000, weeklyTrainingKcal,
     note: `Оценка под план ${plan.discipline} avg ${Math.round(avgSets)} сетов/нед · расход зала ~${weeklyTrainingKcal} ккал/нед — прибавь к своему TDEE; дневная цель ${kcal} ккал = P${protein}/C${carbs}/F${fat} (Atwater)`,
   };
+}
+
+/** Внешние сессии/нед из входа: явный OutsideLoad, иначе спарринг-декомпозиция
+ *  (hard+tech+wrest, кламп 0..4 как в sparringWeeklyLoad). Нет данных — 0, не 5. */
+function outsideSessionsPerWeek(plan: CombatPlan): number {
+  const snap: any = plan.inputSnapshot || {};
+  const outside = Number(snap.outsideLoad?.sessionsPerWeek);
+  if (Number.isFinite(outside) && outside > 0) return outside;
+  const sparring = snap.sparringLoad as SparringLoad | null | undefined;
+  if (!sparring) return 0;
+  const clamp = (v: unknown) => Math.max(0, Math.min(4, Math.round(Number(v) || 0)));
+  return clamp(sparring.hardSparSessions) + clamp(sparring.techSparSessions) + clamp(sparring.wrestlingSessions);
 }
 
 export function combatToCardioPayload(plan: CombatPlan): { zone2MinPerWeek: number; hiitSessions: number; totalConditioningMin: number; outsideLoad: number | null; needsAerobicMaintenance: boolean } | null {
@@ -73,7 +89,7 @@ export function combatToCardioPayload(plan: CombatPlan): { zone2MinPerWeek: numb
   const outsideLoad = (plan as any).outsideMetrics?.weeklyLoad ?? snapLoad ?? null;
   if (!cond) {
     // даже без кондиции — даём maintenance Zone2 если высокая внезальная (P0-2)
-    const outsideSessions = (plan.inputSnapshot as any)?.sparringLoad ? 5 : ((plan.inputSnapshot as any)?.outsideLoad?.sessionsPerWeek ?? 0);
+    const outsideSessions = outsideSessionsPerWeek(plan);
     if (outsideSessions >= 5) return { zone2MinPerWeek: 30, hiitSessions: 0, totalConditioningMin: 30, outsideLoad, needsAerobicMaintenance: true };
     return null;
   }
@@ -84,7 +100,7 @@ export function combatToCardioPayload(plan: CombatPlan): { zone2MinPerWeek: numb
     total += (s as any).durationMin || 0;
   }
   const weeks = (plan as any).weeks || 1;
-  const outsideSessions = (plan.inputSnapshot as any)?.outsideLoad?.sessionsPerWeek ?? 0;
+  const outsideSessions = outsideSessionsPerWeek(plan);
   return { zone2MinPerWeek: Math.round(zone2 / weeks), hiitSessions: Math.round(hiit / weeks), totalConditioningMin: Math.round(total / weeks), outsideLoad, needsAerobicMaintenance: outsideSessions >= 5 };
 }
 
@@ -120,30 +136,47 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
     week: w.week,
     phase: combatPhaseToUserPhase(w.phase),
     deload: !!w.deload,
-    sessions: (w.sessions || []).map(s => ({
-      id: `cbs_${plan.id}_${w.week}_${s.day}`,
-      name: s.sessionTag || `День ${s.day}`,
-      focus: s.sessionTag,
-      character: s.character || null,
-      estimatedMin: s.durationMin,
-      blocks: (s.exercises || []).map((e, ei) => ({
-        id: `cbb_${plan.id}_${w.week}_${s.day}_${ei}`,
-        type: e.role === 'primary' ? 'compound' : 'accessory',
-        exerciseName: e.name,
-        muscle: e.group,
-        role: e.role,
-        character: e.character,
-        note: e.comment,
-        sets: (e.workSets || []).map(st => ({
-          reps: st.reps,
-          rir: st.rir,
-          weight: st.weight,
-          ...(st.tempo ? { tempo: st.tempo } : {}),
-          ...(st.restSeconds != null ? { restSec: st.restSeconds } : {}),
-          ...(st.holdSeconds != null ? { holdSeconds: st.holdSeconds } : {}),
-        })),
-      })),
-    })),
+    sessions: (w.sessions || []).map(s => {
+      const tag = String(s.sessionTag || '');
+      return {
+        id: `cbs_${plan.id}_${w.week}_${s.day}`,
+        // Имя — человекочитаемое (cbSessionTagName: upper_power → «Верх · тяж»),
+        // сырой тег остаётся в focus: по нему матчатся дни и редактор.
+        name: tag ? cbSessionTagName(tag) : `День ${s.day}`,
+        focus: tag,
+        character: s.character || null,
+        estimatedMin: s.durationMin,
+        // День недели (0=Пн…6=Вс) из 1-based `day` сессии: без него календарь
+        // ставил дни подряд от startDate и терял расписание программы.
+        dayOfWeek: Math.max(0, Math.min(6, (s.day || 1) - 1)),
+        blocks: (s.exercises || []).map((e, ei) => {
+          const sets = (e.workSets || []).map(st => ({
+            reps: st.reps,
+            rir: st.rir,
+            weight: st.weight,
+            ...(st.tempo ? { tempo: st.tempo } : {}),
+            ...(st.restSeconds != null ? { restSec: st.restSeconds } : {}),
+            ...(st.holdSeconds != null ? { holdSeconds: st.holdSeconds } : {}),
+          }));
+          // План сам знает, где вес 0 — это своё тело: regex по имени не ловил
+          // deadbug/лодочку/изометрии шеи, и плеер не давал завершить сессию.
+          const bodyweight = sets.length > 0 && sets.every(st => Number(st.weight) <= 0);
+          const warmupSets = (e.warmupSets || []).map(wu => ({ load: wu.weight, reps: wu.reps }));
+          return {
+            id: `cbb_${plan.id}_${w.week}_${s.day}_${ei}`,
+            type: e.role === 'primary' ? 'compound' : 'accessory',
+            exerciseName: e.name,
+            muscle: e.group,
+            role: e.role,
+            character: e.character,
+            note: e.comment,
+            sets,
+            ...(bodyweight ? { isBodyweight: true } : {}),
+            ...(warmupSets.length > 0 ? { warmupSets } : {}),
+          };
+        }),
+      };
+    }),
   }));
   const firstWeek = plan.weeksData?.[0];
   const daysPerWeek = Math.max(1, Math.min(7, firstWeek?.sessions?.length || snap.daysPerWeek || 3));

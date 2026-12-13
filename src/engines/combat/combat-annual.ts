@@ -347,6 +347,9 @@ export interface AnnualPlanBuildOptions {
   workMax?: CombatInput['workMax'];
   workMaxByExercise?: CombatInput['workMaxByExercise'];
   outsideLoad?: CombatInput['outsideLoad'];
+  /** P1: спарринг-нагрузка доезжает до блоков года так же, как до одиночного
+   *  плана (срез объёма/даунгрейд сплита/гейты). Раньше терялась на году. */
+  sparringLoad?: CombatInput['sparringLoad'];
   acwr?: CombatInput['acwr'];
   peds?: CombatInput['peds'];
   pedDoses?: CombatInput['pedDoses'];
@@ -407,6 +410,7 @@ export function buildAnnualPlans(annual: AnnualCB, opts?: AnnualPlanBuildOptions
         workMax: opts?.workMax,
         workMaxByExercise: opts?.workMaxByExercise,
         outsideLoad: opts?.outsideLoad,
+        sparringLoad: opts?.sparringLoad,
         acwr: opts?.acwr,
         peds: opts?.peds,
         pedDoses: opts?.pedDoses,

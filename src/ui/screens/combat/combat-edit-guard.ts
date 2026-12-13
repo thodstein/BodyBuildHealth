@@ -38,8 +38,10 @@ export function rescaleWarmup(
   if (!(oldWeight > 0) || !(newWeight > 0) || !Array.isArray(warmupSets) || warmupSets.length === 0) return null;
   return warmupSets.map((s) => {
     const ratio = (Number.isFinite(s.weight) ? s.weight : 0) / oldWeight;
-    // шаг 2.5 кг; не выше рабочего веса и не ниже 20 кг (если рабочий < 20 — он и есть потолок)
-    const scaled = Math.min(newWeight, Math.max(20, roundTo2_5(newWeight * ratio)));
+    // PRO-8: пол лестницы относительный. Абсолютные 20 кг превращали разминку
+    // 25-кг упражнения в «20/20/20», то есть в один вес вместо лестницы.
+    const floor = newWeight >= 40 ? 20 : Math.max(2.5, roundTo2_5(newWeight * 0.4));
+    const scaled = Math.min(newWeight, Math.max(floor, roundTo2_5(newWeight * ratio)));
     return { ...s, weight: scaled };
   });
 }

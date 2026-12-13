@@ -11,6 +11,7 @@ import {
   cbExerciseName,
   resolveCombatSwapMeta,
   validateCombatPlan,
+  weightForCombatExercise,
 } from '../../../engines/combat/combat-builder.engine';
 import {
   COMBAT_MESO_MAP_KEY,
@@ -1198,21 +1199,33 @@ export const CombatConstructor: React.FC = () => {
       // P1-10: пересчёт веса/темпа/отдыха/комментария под НОВОЕ упражнение
       // (раньше оставался вес и комментарий прежнего — «показано ≠ факт»)
       try {
-        const snapAny: any = copy.inputSnapshot || {};
         const oldWeight = ex.weight;
-        const w = weightForCombatExerciseResolved(newId, {
-          workMaxByExercise: snapAny.workMaxByExercise ?? null,
-          workMax: snapAny.workMax ?? null,
-          bodyweight: snapAny.bodyweightKg ?? snapAny.bodyweight ?? null,
-          goalMult: copy.goal === 'weight_cut' ? 0.92 : copy.goal === 'maintenance' ? 0.95 : 1,
-        });
+        // P1: вес по ПОЛНОЙ цепочке билдера (female / outside / equipment /
+        // округление <20 кг), а не по урезанному goalMult: снимок плана — тот же
+        // вход, что у сборки. Старый план без снимка — прежний fallback.
+        const snapAny: any = copy.inputSnapshot;
+        const w = snapAny
+          ? // bodyweightKg — алиас снимка: старые планы могли нести только его
+            weightForCombatExercise(
+              newId,
+              { ...snapAny, bodyweight: snapAny.bodyweight ?? snapAny.bodyweightKg } as CombatInput,
+              copy.goal,
+            )
+          : weightForCombatExerciseResolved(newId, {
+              workMaxByExercise: null,
+              workMax: null,
+              bodyweight: null,
+              goalMult: copy.goal === 'weight_cut' ? 0.92 : copy.goal === 'maintenance' ? 0.95 : 1,
+            });
         ex.weight = w;
-        ex.workSets = ex.workSets.map((st) => ({ ...st, weight: w }));
         // PRO-4 review: новое упражнение — новая лестница разминки.
         const warmup = rescaleWarmup(oldWeight, w, ex.warmupSets);
         if (warmup) ex.warmupSets = warmup;
         ex.tempo = tempoForCB(newId, ex.role === 'primary', ex.character as any);
         ex.restSeconds = restForCB(ex.role === 'primary', ex.character as any, newId);
+        // P1: плеер читает per-set rest (program-runtime) — синхронизируем сеты
+        // после смены веса/темпа/отдыха, иначе новый отдых остаётся только на карточке.
+        ex.workSets = ex.workSets.map((st) => ({ ...st, weight: ex.weight, restSeconds: ex.restSeconds }));
         ex.comment = `↻ Замена: ${meta.name} — проверьте вес`;
       } catch {}
       recomputeWeekAgg(copy.weeksData[wkIdx]);
@@ -1387,6 +1400,18 @@ export const CombatConstructor: React.FC = () => {
     }
     try {
       const extra = readProfileExtra();
+      // P1: блоки года получают ТОТ ЖЕ sparring-вход, что и одиночный план
+      // (`build()` ниже) — иначе срез объёма/даунгрейд сплита/гейты спарринга
+      // на году терялись. При выключенном спарринге объект null.
+      const yearSparringLoad =
+        sparringEnabled && outsideEnabled
+          ? ({
+              hardSparSessions: sparringHard,
+              techSparSessions: sparringTech,
+              wrestlingSessions: sparringWrest,
+              ...(sparringAvgDur ? { avgDurationMin: sparringAvgDur } : {}),
+            } as any)
+          : null;
       const next = buildAnnualPlans(annual, {
         level: level as any,
         daysPerWeek: days,
@@ -1412,6 +1437,7 @@ export const CombatConstructor: React.FC = () => {
         workMax: workMax as any,
         workMaxByExercise: Object.keys(workMaxByExercise).length ? (workMaxByExercise as any) : undefined,
         outsideLoad: outsideEnabled && !sparringEnabled ? outside : null,
+        sparringLoad: yearSparringLoad,
         acwr: acwr as any,
         peds: extra.peds,
         pedDoses: extra.pedDoses,

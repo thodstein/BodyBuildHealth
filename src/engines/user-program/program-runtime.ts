@@ -54,6 +54,8 @@ export interface RuntimeExercise {
   targetSets: RuntimeTargetSet[];
   restSec: number;
   isBodyweight?: boolean;
+  /** Разминка плана (из `UserBlock.warmupSets`) — не рабочие подходы, плеер их не логирует. */
+  warmupSets?: { load: number; reps: number }[];
   supersetGroup?: number;
   supersetSlot?: 0 | 1;
 }
@@ -266,7 +268,15 @@ function runtimeExerciseFromBlock(block: UserBlock): RuntimeExercise {
     targetSets,
     restSec: firstRestSec(sets),
   };
-  if (looksBodyweight(name, targetSets)) exercise.isBodyweight = true;
+  // Явный флаг плана сильнее угадывания по имени: «Мёртвый жук», «Лодочка», «Щипок
+  // блинов», изометрии шеи не подходили под регулярку, и плеер отказывался писать
+  // подход с весом 0. Явный `false` не форсим — оставляем прежнюю эвристику.
+  if (block.isBodyweight === true) exercise.isBodyweight = true;
+  else if (looksBodyweight(name, targetSets)) exercise.isBodyweight = true;
+  const warmupSets = (Array.isArray(block.warmupSets) ? block.warmupSets : [])
+    .map((set) => ({ load: Number(set?.load), reps: Number(set?.reps) }))
+    .filter((set) => Number.isFinite(set.load) && set.load >= 0 && Number.isFinite(set.reps) && set.reps > 0);
+  if (warmupSets.length > 0) exercise.warmupSets = warmupSets;
   return exercise;
 }
 
