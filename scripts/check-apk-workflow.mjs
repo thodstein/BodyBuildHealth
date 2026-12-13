@@ -17,10 +17,27 @@ lines.forEach((l, i) => {
 
 const text = lines.join('\n');
 const gates = (text.match(/if:\s*\$\{\{\s*env\.ANDROID_KEYSTORE_BASE64 != ''\s*\}\}/g) || []).length;
-if (gates !== 4) fails.push(`гейтов release по env: ${gates}, ждали 4`);
-const decl = (
-  text.match(/ANDROID_KEYSTORE_BASE64:\s*\$\{\{\s*secrets\.ANDROID_KEYSTORE_BASE64\s*\}\}/g) || []
-).length;
+if (gates !== 5) fails.push(`гейтов release по env: ${gates}, ждали 5 (restore, assemble, verify, AAB, APK)`);
+// Подпись проверяется apksigner'ом, а не «Gradle сказал success»: release-APK
+// без сертификата не должен доехать до релиза (телефон увидит это первым).
+if (!/name:\s*Verify debug APK signature/.test(text)) {
+  fails.push('build не проверяет подпись debug APK (apksigner verify)');
+}
+if (!/name:\s*Verify release APK signature/.test(text)) {
+  fails.push('release не проверяет подпись release APK (apksigner verify)');
+}
+if (!/apksigner"\s+verify\s+--verbose\s+--print-certs/.test(text)) {
+  fails.push('verify-шаги не вызывают apksigner verify --print-certs');
+}
+// Публикация без успешного release (и без app-release.apk в артефактах)
+// означала бы «релиз не подписан» — такой запуск обязан падать.
+if (!/needs\.release\.result\s*==\s*'success'/.test(text)) {
+  fails.push('publish не требует успешный release — возможен релиз без подписанного APK');
+}
+if (!/artifacts-signed\/app-release\.apk/.test(text)) {
+  fails.push('publish не проверяет наличие подписанного app-release.apk');
+}
+const decl = (text.match(/ANDROID_KEYSTORE_BASE64:\s*\$\{\{\s*secrets\.ANDROID_KEYSTORE_BASE64\s*\}\}/g) || []).length;
 if (decl !== 2) fails.push(`объявлений секрета в env: ${decl}, ждали 2 (build + release)`);
 
 // Обе сборки обязаны брать один и тот же стабильный ключ: debug-APK,
@@ -115,10 +132,7 @@ if (!text.includes('timeout-minutes:')) fails.push('нет timeout-minutes у jo
   const seen = new Map();
   for (const f of readdirSync(join(__dirname, '..', 'android', 'app', 'src', 'main', 'res', 'values'))) {
     if (!f.endsWith('.xml')) continue;
-    const body = readFileSync(
-      join(__dirname, '..', 'android', 'app', 'src', 'main', 'res', 'values', f),
-      'utf-8',
-    );
+    const body = readFileSync(join(__dirname, '..', 'android', 'app', 'src', 'main', 'res', 'values', f), 'utf-8');
     for (const m of body.matchAll(/<(color|string|style|dimen|bool|integer|array)\s+name="([^"]+)"/g)) {
       const key = `${m[1]}/${m[2]}`;
       if (seen.has(key)) fails.push(`duplicate resource ${key}: ${seen.get(key)} + ${f}`);
