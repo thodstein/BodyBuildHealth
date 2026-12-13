@@ -52,6 +52,41 @@ describe('годовой overlay ТА читается планировщико�
   });
 });
 
+describe('годовой overlay стронга читается планировщиком', () => {
+  const SM_INPUT: StrengthSportInput = {
+    mode: 'strongman',
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 8,
+    daysPerWeek: 4,
+    workMax: {
+      deadlift: 220,
+      backSquat: 180,
+      overheadPress: 80,
+      logPress: 90,
+      yokeWalk: 300,
+      farmersWalk: 120,
+      atlasStone: 120,
+    },
+    startDate: '2027-01-04',
+    bodyweight: 95,
+    sex: 'male',
+  } as StrengthSportInput;
+
+  it('фокус overlay стронга применяется к неделям года', () => {
+    const withOverlay = buildAnnualFromSSCycles(['ss-sm-moving-8'], SM_INPUT, {
+      annualOverlaySM: overlayFor(['yoke_walk'], [1, 2]) as any,
+    });
+    const plan = withOverlay.blocks[0].plan;
+    expect(plan.rationale.join(' | ')).toMatch(/Годовой overlay стронга: фокус yoke_walk в нед 1, 2/);
+  });
+
+  it('без SM-overlay — без изменений', () => {
+    const base = buildAnnualFromSSCycles(['ss-sm-moving-8'], SM_INPUT, { annualOverlaySM: null });
+    expect(base.blocks[0].plan.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
+  });
+});
+
 describe('медли-слайдеры в цикловом пути', () => {
   it('переноски event_day получают дистанцию/cap из medleyPreview', () => {
     const input: StrengthSportInput = {

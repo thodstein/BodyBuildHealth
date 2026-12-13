@@ -68,12 +68,8 @@ describe('Wave-0 Э0.4: годовые оверлеи ТА/стронг — не
       const readers = productionReaders(c.loader, c.engineFile).map((f) =>
         f.replace(/\\/g, '/').split('/src/')[1] || f,
       );
-      // ТА: единственный намеренный потребитель — годовой сборщик из циклов.
-      // Стронг: потребителя нет (overlay пишется, но в год не применяется).
-      const expected =
-        c.label === 'ТА'
-          ? ['engines/strength-sport/strength-sport-ss-annual.engine.ts']
-          : [];
+      // ТА и стронг: единственный намеренный потребитель — годовой сборщик из циклов.
+      const expected = ['engines/strength-sport/strength-sport-ss-annual.engine.ts'];
       expect(
         readers,
         `набор потребителей ${c.loader} изменился: ${readers.join(', ')} — обнови guard и тост хаба`,

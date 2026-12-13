@@ -80,6 +80,10 @@ export interface SMInjectionResult {
 }
 
 function computeBudgetSM(plan: StrengthSportPlan): number {
+  // Бюджет сборки (PED/питание/восстановление/весогонка), как у ТА-инъекции.
+  if (typeof plan.weeklyBudget === 'number' && Number.isFinite(plan.weeklyBudget) && plan.weeklyBudget > 0) {
+    return plan.weeklyBudget;
+  }
   const level = (plan as any).level ?? (plan as any).inputSnapshot?.level ?? 'intermediate';
   const map: Record<string, number> = { beginner: 60, intermediate: 85, advanced: 110, enhanced: 135 };
   return map[level] ?? 85;

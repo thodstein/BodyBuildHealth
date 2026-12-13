@@ -1378,7 +1378,7 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
       setTimeout(() => setToast(''), 3000);
       return;
     }
-    setToast(`📦 Оверлей стронга сохранён локально: ${weeks.length} нед · he_sm_annual_sync_v1. Годовой планировщик его пока НЕ читает.`);
+    setToast(`📦 Оверлей стронга сохранён локально: ${weeks.length} нед · he_sm_annual_sync_v1. Годовой план из циклов читает его: фокус-недели попадут в блоки года при сборке.`);
     setTimeout(() => setToast(''), 4000);
   };
 
