@@ -21,6 +21,9 @@ export interface ConditioningSession {
   exercises: string[]; // ids
   /** Э5.3: рекомендуемые дни недели (0=Пн) — разнос ≥36ч от hard spar/тяжёлого зала. */
   suggestedDays?: number[];
+  /** G14: структурный блок «раунды/EMOM» (собирает combat-fight-sim.engine
+   *  только при явном флаге входа; это канон формата, не норматив). */
+  fightSim?: { mode: 'rounds' | 'emom'; rounds: number; workSec: number; restSec: number; note: string };
 }
 
 /** Э5.3: размещение кондиции по дням недели (0=Пн), разнос ≥36 ч. */

@@ -243,12 +243,18 @@ export const CbCampMeasurementsCard: React.FC<{
   const [tVal, setTVal] = useState('');
   const [tMsg, setTMsg] = useState<string | null>(null);
   const battery = useMemo(() => testBattery(tests), [tests]);
+  // G7: календарь тест-батареи слушает это событие в той же вкладке (storage
+  // срабатывает только между вкладками). Шлём после успешной записи журнала.
+  const notifyTestsUpdated = useCallback(() => {
+    window.dispatchEvent(new CustomEvent('he-combat-tests-updated'));
+  }, []);
   const onAddTest = useCallback(() => {
     const wrote = addTest(tDate, tId, Number(tVal.replace(',', '.')));
     setTMsg(wrote ? `Записано: ${COMBAT_TEST_BY_ID[tId].label}.` : 'Нужны корректные дата и правдоподобное значение.');
     setTVal('');
     setTests(loadTests());
-  }, [tDate, tId, tVal]);
+    if (wrote) notifyTestsUpdated();
+  }, [tDate, tId, tVal, notifyTestsUpdated]);
   const onAddGrip = useCallback(() => {
     const wrote = addGrip(gDate, gHand, Number(gKg.replace(',', '.')));
     setGMsg(
@@ -256,7 +262,8 @@ export const CbCampMeasurementsCard: React.FC<{
     );
     setGKg('');
     setGrip(loadGrip());
-  }, [gDate, gHand, gKg]);
+    if (wrote) notifyTestsUpdated();
+  }, [gDate, gHand, gKg, notifyTestsUpdated]);
 
   // ── скрининги ──
   // Калории и Безжировая масса, если их передали, считаются АВТО-источником;

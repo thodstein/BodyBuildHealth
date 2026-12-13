@@ -5,17 +5,50 @@
  * Источники: Issurin ATR 10нед, Vitruve Off/Pre/Camp, Performance MMA 4 фазы.
  */
 import type { CombatPhase } from './combat.types';
+import { fightWeekIndex, validateTaperConfig } from './combat-taper.engine';
 export type { CombatPhase };
 export type CombatPeriodizationModel = 'atr_10' | 'linear_12' | 'conjugate' | 'camp_8' | 'linear';
 
-function clamp(n: number, min: number, max: number): number { return Math.max(min, Math.min(max, n)); }
+function clamp(n: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, n));
+}
+
+// ── G11: в сезоне + переход после боя ────────────────────────────────────────
+// Доли объёма — параметры движка (не физиологический порог): в сезоне зал
+// поддержанческий, после боя идёт разгрузочная переходная неделя.
+/** Доля недельного бюджета сетов для недели «в сезоне». */
+export const IN_SEASON_SET_SHARE = 0.4;
+/** Доля тапер-пика для переходной недели после боя. */
+export const POST_FIGHT_SET_SHARE = 0.4;
+
+/** G11: 1–2 зальные сессии в сезоне; всё остальное — 2 (дефолт поддержания). */
+export function clampInSeasonSessions(v: number | null | undefined): 1 | 2 {
+  return v === 1 ? 1 : 2;
+}
+
+/**
+ * G11: индекс переходной недели после боя = fight week + 1. `null`, если боя нет,
+ * даты невалидны (validateTaperConfig) или бой заканчивает план — неделю после
+ * боя не выдумываем.
+ */
+export function postFightWeekIndex(
+  fightDate: string | null | undefined,
+  startDate: string | null | undefined,
+  totalWeeks: number,
+): number | null {
+  if (!fightDate) return null;
+  if (validateTaperConfig(fightDate, startDate).length > 0) return null;
+  const fw = fightWeekIndex(fightDate, startDate, totalWeeks);
+  if (!(fw < totalWeeks)) return null;
+  return fw + 1;
+}
 
 // ATR: для totalWeeks >=8 — 50%/30%/20% (5/3/2 на 10нед)
 // для <8 — линейная 40%/40%/20% с делодом 3/1
 // Использует метод наибольшего остатка для точного распределения целых недель
 function largestRemainder(total: number, ratios: number[]): number[] {
-  const exact = ratios.map(r => total * r);
-  const floors = exact.map(v => Math.floor(v));
+  const exact = ratios.map((r) => total * r);
+  const floors = exact.map((v) => Math.floor(v));
   let remainder = total - floors.reduce((a, b) => a + b, 0);
   const fractions = exact.map((v, i) => ({ i, frac: v - floors[i] })).sort((a, b) => b.frac - a.frac);
   for (let k = 0; k < fractions.length && remainder > 0; k++) {
@@ -53,7 +86,12 @@ function atrBounds(totalWeeks: number): { accum: number; trans: number; real: nu
   return { accum, trans: 0, real: Math.max(1, totalWeeks - accum) };
 }
 
-export function isDeloadWeekATR(week: number, totalWeeks: number, model: CombatPeriodizationModel, goal: string): boolean {
+export function isDeloadWeekATR(
+  week: number,
+  totalWeeks: number,
+  model: CombatPeriodizationModel,
+  goal: string,
+): boolean {
   // делод не ставится в тапер-недели — иначе 3 недели подряд низкий объём (deload 0.60 × taper 0.45 = 0.27)
   if (isTaperWeek(week, totalWeeks, model, goal)) return false;
   // короткие циклы <8нед — Issurin: linear, не ATR — делод реже
@@ -84,7 +122,7 @@ export function phaseForCombatWeekATR(
   week: number,
   totalWeeks: number,
   goal: string,
-  model: CombatPeriodizationModel = 'linear'
+  model: CombatPeriodizationModel = 'linear',
 ): CombatPhase {
   const w = clamp(Math.round(week), 1, totalWeeks);
   // weight_cut — особый: taper всегда последние 2 нед
@@ -155,7 +193,11 @@ export function rirForCombatPhase(phase: CombatPhase, character: 'тяж' | 'п�
   return 2;
 }
 
-export function repsForCombatPhase(phase: CombatPhase, character: 'тяж' | 'памп' | 'лёг', goal: string): [number, number] {
+export function repsForCombatPhase(
+  phase: CombatPhase,
+  character: 'тяж' | 'памп' | 'лёг',
+  goal: string,
+): [number, number] {
   if (phase === 'conjugate') {
     if (character === 'тяж') return [1, 3]; // max effort
     return [8, 12];

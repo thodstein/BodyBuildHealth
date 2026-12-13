@@ -4,6 +4,7 @@
  */
 import { TEEN_BANNED_EXERCISES } from './combat-safety.engine';
 import { isMobilityRestrictedCB, isAxialLoadExerciseCB } from './combat-mobility';
+import { equipmentAllows, isCableCombatId, isBandCombatId, isSledCombatId } from './combat-equipment';
 
 /** Единый safety-гейт (P0): любое добавление упражнения (пул, fallback,
  *  авто-core/шея, prehab) обязано проходить эту проверку. */
@@ -18,10 +19,8 @@ export interface CombatAdmitCtx {
   equipment?: string[];
 }
 
-/** Оборудование-зависимые id: без кабеля/резинок и без саней они недопустимы
- *  (паритет с filterPool: equipment пуст = всё доступно). */
-const CABLE_REQUIRED_IDS = ['pallof_rotation_press', 'band_external_rotation', 'band_pull_apart', 'rope_climb'];
-const SLED_IDS = ['sled_push', 'sled_pull'];
+/** Оборудование-зависимые id больше не задаются здесь списками: класс снаряда
+ *  живёт в `combat-equipment.ts` (G8). Пустой список оборудования = всё доступно. */
 
 /** PRO-6: высокоударные id (приземление с прыжка или слэм мяча). Единый список
  *  для гейта lowImpactMode, сводки impactLoad и предупреждения валидатора. */
@@ -50,20 +49,16 @@ export function admitCombatExercise(id: string, ctx: CombatAdmitCtx): boolean {
   if (ctx.lowImpactMode && violatesLowImpact(id)) return false;
   if (ctx.mobilityRestrictions?.length && isMobilityRestrictedCB(id, ctx.mobilityRestrictions)) return false;
   if (ctx.avoidAxialLoad && isAxialLoadExerciseCB(id)) return false;
-  if (ctx.equipment?.length) {
-    const eq = ctx.equipment.map(s => String(s).toLowerCase());
-    const hasCable = eq.includes('cable') || eq.includes('other');
-    const hasSled = eq.includes('other') || eq.includes('sled');
-    if (!hasCable && CABLE_REQUIRED_IDS.includes(id)) return false;
-    if (!hasSled && SLED_IDS.includes(id)) return false;
-  }
+  if (!equipmentAllows(id, ctx.equipment)) return false;
   return true;
 }
 
 export const CB_ANGLE_CLASSES: Record<string, Record<string, string[]>> = {
   upper_power: {
-    push: ['bench_bar', 'ohp', 'push_press', 'landmine_press'],
-    pull: ['row_bar', 'pullup', 'fat_bar_row', 'single_arm_row', 'towel_pullup'],
+    // G8-review: db-замены стоят сразу за штангой — в гантельном зале класс
+    // выбирает их, а не оставляет день без жима/тяги
+    push: ['bench_bar', 'bench_db', 'ohp', 'db_press', 'push_press', 'landmine_press'],
+    pull: ['row_bar', 'row_db', 'pullup', 'fat_bar_row', 'single_arm_row', 'towel_pullup'],
     neck: ['neck_harness_ext', 'neck_lateral_flex', 'neck_flexion', 'neck_rotation', 'neck_isometric_front', 'neck_isometric_back', 'neck_isometric_side', 'neck_band_rotation_isometric'],
     grip: ['gi_grip_pullup', 'plate_pinch', 'towel_pullup', 'rope_climb'],
     prehab: ['band_external_rotation', 'band_pull_apart', 'ytw_raise', 'face_pull'],
@@ -72,7 +67,7 @@ export const CB_ANGLE_CLASSES: Record<string, Record<string, string[]>> = {
     plyo: ['med_ball_throw', 'med_ball_slam'],
   },
   lower_power: {
-    bilateral: ['squat', 'front_squat', 'rdl', 'trap_bar_dead', 'zercher_squat', 'hip_thrust'],
+    bilateral: ['squat', 'goblet_squat', 'front_squat', 'rdl', 'rdl_db', 'trap_bar_dead', 'zercher_squat', 'hip_thrust'],
     unilateral: ['bulgarian_split_heavy', 'single_leg_rdl_combat', 'cossack_squat', 'step_up'],
     posterior: ['nordic_curl', 'glute_ham_raise', 'rdl'],
     calf: ['calf_raise'],
@@ -81,9 +76,9 @@ export const CB_ANGLE_CLASSES: Record<string, Record<string, string[]>> = {
     plyo: ['box_jump', 'broad_jump'],
   },
   full_power: {
-    push: ['bench_bar', 'ohp', 'push_press'],
-    pull: ['row_bar', 'pullup', 'high_pull'],
-    legs: ['squat', 'rdl', 'trap_bar_dead'],
+    push: ['bench_bar', 'bench_db', 'ohp', 'db_press', 'push_press'],
+    pull: ['row_bar', 'row_db', 'pullup', 'high_pull'],
+    legs: ['squat', 'goblet_squat', 'rdl', 'rdl_db', 'trap_bar_dead'],
     oly: ['hang_clean', 'high_pull', 'kb_swing'],
     neck_grip: ['neck_harness_ext', 'plate_pinch'],
     rotation: ['landmine_rotation', 'med_ball_rot_throw', 'pallof_rotation_press'],
@@ -122,6 +117,9 @@ export function cbStrictGroupFor(id: string): string | null {
 export const CB_TIER: Record<string, 1|2|3|4> = {
   // tier1 база 3-6 повт, tier2 аксессуар 8-12, tier3 explosive, tier4 exotic
   bench_bar:1, squat:1, front_squat:1, rdl:1, row_bar:1, pullup:1, ohp:1, trap_bar_dead:1,
+  // G8-review: гантельные замены штанговой базы — тоже tier1 (день без штанги
+  // получает базу, а не только аксессуары)
+  bench_db:1, row_db:1, db_press:1, goblet_squat:1, rdl_db:1,
   zercher_squat:2, bulgarian_split_heavy:2, single_leg_rdl_combat:2, cossack_squat:2, step_up:2, hip_thrust:2, calf_raise:2,
   face_pull:2, single_arm_row:2, fat_bar_row:2, landmine_press:2, push_press:2, landmine_rotation:2, landmine_180:2, pallof_rotation_press:2, suitcase_carry:2, farmer_carry:2, plate_pinch:2, wrist_flexion:2, wrist_extension:2, wrist_roller:2, band_external_rotation:2, band_pull_apart:2, ytw_raise:2,
   deadbug:2, hollow_hold:2, side_plank:2, copenhagen_plank:2, neck_harness_ext:2, neck_lateral_flex:2, neck_flexion:2, neck_rotation:2, neck_isometric_front:2, neck_isometric_back:2, neck_isometric_side:2, neck_band_rotation_isometric:2, neck_eccentric_flexion:2, neck_harness_rotation:2,
@@ -146,10 +144,11 @@ export function filterByTierCB(pool: string[], level: string, hasCable?: boolean
     if (!allowT4) out = out.filter(id => tierForCB(id) !== 4);
     else if (level === 'intermediate' && !allowExotic) out = out.filter(id => !['neck_bridge_wrestler','depth_jump'].includes(id));
   }
-  if (hasCable === false) out = out.filter(id => !['pallof_rotation_press','band_external_rotation','band_pull_apart'].includes(id));
+  // G8: наборы выводятся из карты снаряда, а не из локальных списков
+  if (hasCable === false) out = out.filter(id => !isCableCombatId(id) && !isBandCombatId(id));
   // санки требуют sled/другое, не кабель — если hasSled не передан, считаем что есть (совместимость)
   const sledAllowed = hasSled ?? true;
-  if (sledAllowed === false) out = out.filter(id => !['sled_push','sled_pull'].includes(id));
+  if (sledAllowed === false) out = out.filter(id => !isSledCombatId(id));
   // если фильтр вырезал всё — вернуть хотя бы tier1-2
   if (out.length === 0) return pool.filter(id => tierForCB(id) <= 2).slice(0, 3);
   return out;

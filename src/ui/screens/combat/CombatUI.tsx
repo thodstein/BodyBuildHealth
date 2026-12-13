@@ -221,6 +221,8 @@ export const EQUIP_RU: Record<string, string> = {
   machine: 'Тренажёр',
   cable: 'Блоки',
   sled: 'Сани',
+  kettlebell: 'Гиря',
+  band: 'Резинки',
   other: 'Прочее',
 };
 export const MOBILITY_RU: Record<string, string> = {

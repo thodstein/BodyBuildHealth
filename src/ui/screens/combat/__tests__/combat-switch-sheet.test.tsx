@@ -5,6 +5,8 @@
  * значение, бэкдроп/«Готово» закрывают; нативных checkbox/select в зоне ноль.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, fireEvent, within } from '@testing-library/react';
 import React from 'react';
 import { CombatConstructor } from '../CombatConstructor';
@@ -12,6 +14,9 @@ import { CombatPlanView } from '../CombatPlanView';
 import { buildCombatPlan } from '../../../../engines/combat/combat-builder.engine';
 import { finalizeCombatPlan } from '../../../../engines/combat/combat-finalize.engine';
 import { buildAnnualATR, saveAnnualCB } from '../../../../engines/combat/combat-annual';
+import { loadCombatPlans } from '../../../../engines/combat/combat-storage';
+
+const ROOT = resolve(__dirname, '../../../../..');
 
 beforeEach(() => {
   localStorage.clear();
@@ -87,7 +92,9 @@ describe('Combat sheet select', () => {
   });
 
   it('замена упражнения через шит зовёт onSwapEx', () => {
-    const plan = finalizeCombatPlan(buildCombatPlan({ discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 2, daysPerWeek: 3 } as any));
+    const plan = finalizeCombatPlan(
+      buildCombatPlan({ discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 2, daysPerWeek: 3 } as any),
+    );
     const onSwapEx = vi.fn();
     render(
       <CombatPlanView
@@ -106,7 +113,9 @@ describe('Combat sheet select', () => {
       fireEvent.click(t);
       const dlg = screen.queryByRole('dialog', { name: 'Замена' });
       if (!dlg) continue;
-      const opts = within(dlg).getAllByRole('button').filter((b) => b.textContent !== 'Готово');
+      const opts = within(dlg)
+        .getAllByRole('button')
+        .filter((b) => b.textContent !== 'Готово');
       if (opts.length > 1) {
         const target = opts.find((b) => !b.textContent!.includes('· текущий')) || opts[opts.length - 1];
         picked = { trig: t, target };
@@ -124,7 +133,9 @@ describe('Combat sheet select', () => {
 
 describe('Combat quality step', () => {
   it('карта качества рендерится в плане', () => {
-    const plan = finalizeCombatPlan(buildCombatPlan({ discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 2, daysPerWeek: 3 } as any));
+    const plan = finalizeCombatPlan(
+      buildCombatPlan({ discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 2, daysPerWeek: 3 } as any),
+    );
     render(
       <CombatPlanView
         plan={plan}
@@ -154,7 +165,9 @@ describe('Combat quality step', () => {
 
 describe('Combat plan controls', () => {
   it('в плане нет нативных селектов', () => {
-    const plan = finalizeCombatPlan(buildCombatPlan({ discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 2, daysPerWeek: 3 } as any));
+    const plan = finalizeCombatPlan(
+      buildCombatPlan({ discipline: 'mma', goal: 'power', level: 'intermediate', weeks: 2, daysPerWeek: 3 } as any),
+    );
     const { container } = render(
       <CombatPlanView
         plan={plan}
@@ -175,12 +188,40 @@ describe('Combat RU guard', () => {
     render(<CombatConstructor />);
     for (const s of ['1 Параметры', '2 Атлет', '3 Вне зала', '4 Сплит', '📤 Экспорт']) go(s);
     const txt = document.body.textContent || '';
-    const banned = ['bench_bar', 'row_bar', 'compound_first', 'pre_exhaust', 'post_exhaust', 'power_endurance', 'heavy_light', 'rest_pause', 'myo_reps', 'upper_power', 'lower_power', 'full_power', 'OutsideLoad', 'P0-6', 'fight week', 'low fiber', 'Hard spar', 'Tech spar', 'day_before_24h', 'same_day_2h', 'load_cut', 'deplete_reload', 'moderate_cut', 'mma · power', 'striker +', 'grappler +'];
+    const banned = [
+      'bench_bar',
+      'row_bar',
+      'compound_first',
+      'pre_exhaust',
+      'post_exhaust',
+      'power_endurance',
+      'heavy_light',
+      'rest_pause',
+      'myo_reps',
+      'upper_power',
+      'lower_power',
+      'full_power',
+      'OutsideLoad',
+      'P0-6',
+      'fight week',
+      'low fiber',
+      'Hard spar',
+      'Tech spar',
+      'day_before_24h',
+      'same_day_2h',
+      'load_cut',
+      'deplete_reload',
+      'moderate_cut',
+      'mma · power',
+      'striker +',
+      'grappler +',
+    ];
     for (const b of banned) expect(txt, b).not.toContain(b);
   });
 });
 
-describe('Combat cycles', () => {  it('применение цикла выставляет сплит и тост', () => {
+describe('Combat cycles', () => {
+  it('применение цикла выставляет сплит и тост', () => {
     render(<CombatConstructor />);
     go('4 Сплит');
     expect(screen.getByText(/Готовые циклы/)).toBeTruthy();
@@ -273,4 +314,67 @@ describe('Combat bugfixes', () => {
     fireEvent.change(hardInput, { target: { value: '4' } });
     expect(document.body.textContent).toContain('Hard spar >3×/нед');
   });
+});
+
+describe('P3: гиря и резинки доступны в UI', () => {
+  it('чипы «Гиря» и «Резинки» есть в оборудовании (44px-чип, не селект)', () => {
+    const { container } = render(<CombatConstructor />);
+    go('2 Атлет');
+    openSec(/Оборудование и ограничения/);
+    const kb = screen.getByRole('button', { name: 'Гиря' });
+    const band = screen.getByRole('button', { name: 'Резинки' });
+    expect(kb.className).toContain('cb-chip');
+    expect(band.className).toContain('cb-chip');
+    expect(kb.getAttribute('aria-pressed')).toBe('false');
+    expect(kb.style.minHeight).toBe('44px');
+    expect(container.querySelectorAll('select').length).toBe(0);
+    // клик — это выбор снаряда (чип «включён»), повторный — снятие
+    fireEvent.click(kb);
+    expect(screen.getByRole('button', { name: 'Гиря' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Гиря' }));
+    expect(screen.getByRole('button', { name: 'Гиря' }).getAttribute('aria-pressed')).toBe('false');
+  });
+});
+
+describe('P2-review: своп на свой вес не оставляет кг-разминку', () => {
+  const SRC = readFileSync(resolve(ROOT, 'src/ui/screens/combat/CombatConstructor.tsx'), 'utf8');
+
+  it('source-guard: ветка «вес ≤0 → warmupSets=[]» и снап rescaled-лестницы', () => {
+    expect(SRC).toMatch(/if \(!\(w > 0\)\) \{\s*ex\.warmupSets = \[\];/);
+    expect(SRC).toMatch(/snapCombatWeightToEquipment\(newId, st\.weight, eq\)/);
+  });
+
+  it('DOM: замена жима на «Отжимания от пола» → 0 кг и пустая разминка', async () => {
+    render(<CombatConstructor />);
+    go('4 Сплит');
+    fireEvent.click(screen.getByRole('button', { name: /Собрать PRO-план/ }));
+    await screen.findByText('Сводка плана', {}, { timeout: 25000 });
+    if (!screen.queryAllByRole('button', { name: 'Замена' }).length) go('5 План');
+    const triggers = screen.getAllByRole('button', { name: 'Замена' });
+    expect(triggers.length).toBeGreaterThan(0);
+    let swapped = false;
+    for (const t of triggers) {
+      fireEvent.click(t);
+      const dlg = screen.queryByRole('dialog', { name: 'Замена' });
+      if (!dlg) continue;
+      const opt = within(dlg)
+        .getAllByRole('button')
+        .find((b) => b.textContent === 'Отжимания от пола');
+      if (opt) {
+        fireEvent.click(opt);
+        swapped = true;
+        break;
+      }
+      fireEvent.click(document.querySelector('.cb-pop-backdrop')!);
+    }
+    expect(swapped).toBe(true);
+    const plan = loadCombatPlans()[0];
+    const pushup = plan.weeksData
+      .flatMap((w) => w.sessions)
+      .flatMap((s) => s.exercises)
+      .find((e) => e.id === 'pushup');
+    expect(pushup).toBeTruthy();
+    expect(pushup!.weight).toBe(0);
+    expect(pushup!.warmupSets?.length ?? 0).toBe(0);
+  }, 40000);
 });

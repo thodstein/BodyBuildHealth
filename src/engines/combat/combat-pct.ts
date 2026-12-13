@@ -17,8 +17,18 @@
  * (0.3..1.1) проверяет только мост в UserSet (combat-integration): неправдоподобный
  * процент он не публикует, но кг сохраняет.
  *
+ * G15 (аддитивно): вместе с `pct` рабочему сету ставится `targetVelocity` —
+ * целевая скорость штанги из ПРО-профиля LVP (`pro/vbt.engine`) ДЛЯ ЭТОГО
+ * движения (`mapCombatLift`). Баллистика/неизвестное движение (удары, медбол,
+ * прыжки, изоляции на блоке) кривой «скорость-%1RM» не имеют: жимом/приседом их
+ * «калибровать» — врать, поэтому скорости у них нет. VBT-вводов в план/UI это не
+ * добавляет. Сетам, у которых `pct` уже стоял (старый план), скорость добирается
+ * при повторной аннотации; повторный вызов значение не меняет.
+ *
  * Модуль чистый и идемпотентный: повторный вызов не меняет уже размеченные сеты.
  */
+import { mapCombatLift } from './combat-vbt.engine';
+import { velocityForPct } from '../pro/vbt.engine';
 import type { CombatPlan } from './combat.types';
 
 /** Границы pct для МОСТА в UserSet / store (0.3..1.1), не физиологическая норма.
@@ -94,9 +104,33 @@ export function combatPctOfAnchor(weight: unknown, anchor: unknown): number | nu
   return pct > 0 ? pct : null;
 }
 
+/** G15: правдоподобный диапазон целевой скорости штанги (м/с). Профили LVP дают
+ *  0.16..1.27; вне 0.1..1.5 — артефакт расчёта, а не прескрипция. */
+const TARGET_VELOCITY_MIN = 0.1;
+const TARGET_VELOCITY_MAX = 1.5;
+
+/**
+ * G15: целевая скорость на реальном pct из ПРО-профиля LVP движения (2 знака).
+ * null, если pct нет или он вне 30..110 (границы store: скорость края профиля для
+ * 10% или 200% — не прескрипция), движение не калибруется (баллистика/удар/
+ * изоляция/неизвестное) либо скорость вышла за правдоподобные границы.
+ * `velocityForPct` держит pct в пределах профиля: 101..110% дают скорость 100%
+ * (край профиля), ниже 30% не считаем вовсе.
+ */
+export function combatTargetVelocityForPct(exId: string, pct: number | null | undefined): number | null {
+  const p = Number(pct);
+  if (!Number.isFinite(p) || p < COMBAT_PCT_MIN || p > COMBAT_PCT_MAX) return null;
+  const lift = mapCombatLift(String(exId || ''));
+  if (!lift) return null;
+  const v = velocityForPct(lift, p / 100);
+  if (!Number.isFinite(v) || v < TARGET_VELOCITY_MIN || v > TARGET_VELOCITY_MAX) return null;
+  return Math.round(v * 100) / 100;
+}
+
 /**
  * Проставляет `pct` рабочим сетам с весом и точным якорем упражнения. Изометрические
  * холды/сеты с reps=1 не выделяются: процент от 1ПМ для них — тот же вес.
+ * Вместе с `pct` — `targetVelocity` для калибруемых движений (G15).
  * Тёплые сеты (warmupSets) не трогаем: разминка не прескрибируется в %1RM.
  */
 export function annotateCombatPct(plan: CombatPlan): CombatPlan {
@@ -110,14 +144,28 @@ export function annotateCombatPct(plan: CombatPlan): CombatPlan {
         let anchor: number | null = null;
         for (const set of workSets) {
           const weight = Number(set?.weight);
-          if (!Number.isFinite(weight) || weight <= 0 || set.pct != null) continue;
+          if (!Number.isFinite(weight) || weight <= 0) continue;
+          if (set.pct != null) {
+            // G15 legacy: pct уже есть (старый план / внешний источник), а скорости
+            // нет — добираем её из того же pct. Повторная разметка значение не меняет.
+            if (set.targetVelocity == null) {
+              const legacyVelocity = combatTargetVelocityForPct(ex.id, set.pct);
+              if (legacyVelocity != null) set.targetVelocity = legacyVelocity;
+            }
+            continue;
+          }
           if (!anchorResolved) {
             anchor = combatPctAnchor(ex.id, snapshot);
             anchorResolved = true;
           }
           if (anchor == null) break;
           const pct = combatPctOfAnchor(weight, anchor);
-          if (pct != null) set.pct = pct;
+          if (pct != null) {
+            set.pct = pct;
+            // G15: скорость — от того же реального pct и калибруемого движения.
+            const targetVelocity = combatTargetVelocityForPct(ex.id, pct);
+            if (targetVelocity != null) set.targetVelocity = targetVelocity;
+          }
         }
         // Зеркало на упражнение: только когда ВСЕ рабочие сеты несут один pct.
         if (ex.pct == null && workSets.length > 0) {

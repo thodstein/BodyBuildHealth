@@ -2,23 +2,37 @@
  * combat-finalize.engine.ts — финальные проверки для единоборств.
  * Отдельно от ББ/ПЛ, не трогает их логику.
  */
-import type { CombatPlan } from './combat.types';
+import type { CombatInput, CombatPlan } from './combat.types';
 import { ruCount, RU_SESSIONS, RU_SETS } from '../ru-plural';
 import { isDayConflictWithOutside } from '../outside-load.engine';
 import { getCombat } from './combat-volume';
 import { inCombatGroup, weekGroupSets } from './combat-groups';
 import { sessionLimitsForCombat, validateSyncCombat } from './combat-limits';
-import { cbRuInterference } from './combat-builder.engine';
+import {
+  cbRuInterference,
+  cbTechniqueFor,
+  combatInSeasonRationaleLine,
+  combatWeeklySetBudget,
+} from './combat-builder.engine';
+import { IN_SEASON_SET_SHARE } from './combat-periodization.engine';
 import { admitCombatExercise, HIGH_IMPACT_IDS } from './combat-selection';
 import { buildMealSchedule } from './combat-meal-schedule';
 import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
 import { annotateCombatPct } from './combat-pct';
 import { injectCombatTestWeek } from './combat-test-week';
 import { applyCombatReadiness } from './combat-readiness.engine';
+import { buildCombatWarmup } from './combat-warmup.engine';
+import { buildCombatFightSim } from './combat-fight-sim.engine';
 
 // Сессионный бюджет и приоритеты удаления вынесены в combat-trim (один канон
 // с недельным срезом тапера); старый импорт из finalize сохраняется ре-экспортом.
-import { enforceSessionBudget, taperFactLine, recomputeSessionDuration, recomputeWeekAggregates } from './combat-trim';
+import {
+  enforceSessionBudget,
+  taperFactLine,
+  recomputeSessionDuration,
+  recomputeWeekAggregates,
+  trimWeekToSets,
+} from './combat-trim';
 import { fightWeekIndex } from './combat-taper.engine';
 export { enforceSessionBudget } from './combat-trim';
 
@@ -97,9 +111,17 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
     // Делод/тапер — ЗАПЛАНИРОВАННОЕ снижение объёма: MEV-недобор тут не дефект,
     // и «доберите шею/хват» противоречило бы самому смыслу недели. Одна честная
     // строка вместо двух ложных советов; остальные проверки структуры остаются.
-    const lowWeek = !!wk.deload || !!wk.taper;
+    // G11: в сезоне (1–2 сессии) и в переходной неделе после боя объём тоже
+    // намеренно низкий — это не делод/тапер, поэтому и строка своя.
+    const lowWeek = !!wk.deload || !!wk.taper || !!wk.inSeason || !!wk.postFight;
     if (lowWeek) {
-      warnings.push(`Нед ${wk.week}: делод/тапер — объём ниже MEV намеренно, не добирайте.`);
+      warnings.push(
+        wk.inSeason
+          ? `Нед ${wk.week}: режим в сезоне — объём ниже MEV намеренно (1–2 сессии), не добирайте.`
+          : wk.postFight
+            ? `Нед ${wk.week}: переходная неделя после боя — объём ниже MEV намеренно, не добирайте.`
+            : `Нед ${wk.week}: делод/тапер — объём ниже MEV намеренно, не добирайте.`,
+      );
       if (wk.deload) continue;
     }
     const neckSets = weekGroupSets(wk.sessions, 'neck');
@@ -379,6 +401,72 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
       plan.rationale.push(
         `Готовность: ${verdict.level} (${verdict.score}) — неделя ${verdict.appliedWeek}, RIR+${verdict.rirShift}, объём ×${verdict.volumeMultiplier}, вес ×${verdict.loadMultiplier}`,
       );
+    }
+  }
+
+  // G11-review: prehab-добавка и чек-ин могли изменить сеты недели «в сезоне».
+  // Обещанный ≤40% бюджета держим по ФАКТУ (тот же trimWeekToSets, что в сборке),
+  // а факт-строку пересчитываем: чек-ин может поднять RIR выше 2, и «RIR 1-2»
+  // стало бы ложью. Идемпотентно: повторный finalize не срежет ниже структуры.
+  const seasonLineIdx = plan.rationale.findIndex((r) => r.startsWith('Режим в сезоне:'));
+  const hasInSeason = (plan.weeksData || []).some((w) => w.inSeason === true);
+  if (hasInSeason) {
+    const seasonBudget = combatWeeklySetBudget((plan.inputSnapshot ?? {}) as CombatInput);
+    const seasonTarget = Math.round(seasonBudget * IN_SEASON_SET_SHARE);
+    for (const wk of plan.weeksData || []) {
+      if (!wk.inSeason) continue;
+      const before = wk.totalSets || 0;
+      const res = trimWeekToSets(wk, seasonTarget);
+      if (res.shortfall > 0) {
+        warnings.push(
+          `Нед ${wk.week}: режим в сезоне после финализации ${before}→${res.achieved} сетов (цель ${seasonTarget}, минимум структуры)`,
+        );
+      }
+    }
+    const seasonFact = combatInSeasonRationaleLine(plan.weeksData, seasonBudget);
+    if (seasonFact && seasonLineIdx >= 0) plan.rationale[seasonLineIdx] = seasonFact;
+  }
+
+  // G5/G6: разминка сессии и техника упражнений — один проход ПОСЛЕ тестовой
+  // недели/чек-ина и ДО пересчёта агрегатов/длительностей. Разминка не входит
+  // в exercises, поэтому totalSets/tonnage/durationMin не меняются; повторная
+  // финализация видит готовые поля и ничего не дублирует.
+  for (const wk of plan.weeksData || []) {
+    for (const sess of wk?.sessions || []) {
+      for (const ex of sess?.exercises || []) {
+        // G6: канон техники. Легаси-план мог держать подсказку и в `technique`,
+        // и в начале `comment` — comment чистим даже если technique уже стоит.
+        const catalogCue = cbTechniqueFor(ex.id);
+        if (!ex.technique && catalogCue) ex.technique = catalogCue;
+        // G6-review: известные куски — каталожный cue и техника из самого плана
+        // (id мог прийти из замены/каталога без подсказки). Чистим только ТОЧНЫЙ
+        // префикс; без известного cue comment не трогаем (иначе съедим статус).
+        const cues = [catalogCue, ex.technique].filter((c): c is string => !!c);
+        for (const cue of cues) {
+          const comment = ex.comment;
+          if (!comment?.startsWith(cue)) continue;
+          const rest = comment
+            .slice(cue.length)
+            .replace(/^\s*[|·]\s*/, '')
+            .trim();
+          ex.comment = rest || undefined;
+          break;
+        }
+      }
+      if (!sess.warmup && (sess.exercises?.length || 0) > 0) {
+        sess.warmup = buildCombatWarmup(sess, plan.inputSnapshot);
+      }
+    }
+  }
+
+  // G14: структурный блок «раунды/EMOM» в кондиции — ПОСЛЕ тапера/делода и
+  // чек-ина, по ФАКТИЧЕСКОЙ длительности сессии. Только lactic/mixed и только
+  // при явном `fightSim === true` во входе; без флага сессии не получают поля
+  // (старые планы байт-в-байт). Повторная финализация пересчитывает то же самое.
+  for (const week of plan.conditioning?.sessions || []) {
+    for (const condSession of week || []) {
+      const fightSim = buildCombatFightSim(plan.inputSnapshot, condSession);
+      if (fightSim) condSession.fightSim = fightSim;
     }
   }
 

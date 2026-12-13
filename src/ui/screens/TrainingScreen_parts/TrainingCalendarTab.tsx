@@ -22,6 +22,12 @@ import { shiftIsoDate, isIsoDate } from '../../../core/local-date';
 import { getProfile } from '../../../core/profile-manager';
 import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { saveCsvApk, saveTextFileApk } from '../../../core/apk-share';
+import {
+  combatTestBatterySchedule,
+  loadCombatTestBatteryFacts,
+  type CombatTestBatteryEvent,
+} from '../../../engines/combat/combat-test-battery';
+import { loadCombatPlan } from '../../../engines/combat/combat-storage';
 
 const ACCENT = '#00e68a';
 const DIM = '#fff';
@@ -343,6 +349,29 @@ export const TrainingCalendarTab: React.FC = () => {
   const [runtimeVersion, setRuntimeVersion] = useState(0);
   useEffect(() => onPlRuntimeSaved(() => setRuntimeVersion((v) => v + 1)), []);
 
+  // G7: тест-батарея и её факты лежат в localStorage/событиях вне этого дерева:
+  // конструктор шлёт `he-combat-updated`, плеер — `he-workout-finished`, журналы
+  // тестов/хвата — `he-combat-tests-updated` после записи (storage — кросс-вкладка).
+  // Одна версия + подписки, чтобы маркеры обновлялись, пока вкладка открыта.
+  const [combatVersion, setCombatVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setCombatVersion((v) => v + 1);
+    const keys = new Set(['he_combat_plan_v1', 'he_combat_tests_v1', 'he_combat_grip_kg_v1', 'he_intelligence_cmj_v1']);
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === null || keys.has(event.key)) bump();
+    };
+    window.addEventListener('he-combat-updated', bump);
+    window.addEventListener('he-workout-finished', bump);
+    window.addEventListener('he-combat-tests-updated', bump);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('he-combat-updated', bump);
+      window.removeEventListener('he-workout-finished', bump);
+      window.removeEventListener('he-combat-tests-updated', bump);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
+
   // Даты плана считаются по графику профиля (`settings.training`), но сам
   // `he_pl_runtime` при смене графика не перезаписывается: без подписки
   // календарь держал плановый слой на старых днях недели до перезагрузки.
@@ -461,6 +490,26 @@ export const TrainingCalendarTab: React.FC = () => {
   }, []);
 
   const today = localIsoDate();
+
+  // G7: тест-батарея единоборств — плановые даты 1ПМ/хвата/CMJ/поля берём из
+  // текущего плана (`he_combat_plan_v1`), факт — из журналов замеров. Нет плана
+  // или тестовой недели — пустая карта: календарь выглядит как раньше.
+  const testBatteryByDate = useMemo(() => {
+    const map = new Map<string, CombatTestBatteryEvent[]>();
+    try {
+      const plan = loadCombatPlan();
+      if (!plan) return map;
+      const events = combatTestBatterySchedule(plan, { today, ...loadCombatTestBatteryFacts() });
+      for (const event of events) {
+        const list = map.get(event.date);
+        if (list) list.push(event);
+        else map.set(event.date, [event]);
+      }
+    } catch {
+      /* ignore */
+    }
+    return map;
+  }, [monthKey, runtimeVersion, profileVersion, combatVersion, today]);
 
   const toggleManualDone = useCallback((date: string) => {
     setFlaggedDates((prev) => {
@@ -793,6 +842,7 @@ export const TrainingCalendarTab: React.FC = () => {
                   mobDates={mobDates}
                   warmDates={warmDates}
                   coolDates={coolDates}
+                  testBatteryDates={testBatteryByDate}
                   onClick={() => {
                     setView('week');
                     setSelectedWeek(wi + 1);
@@ -1288,8 +1338,9 @@ const CalendarCell: React.FC<{
   mobDates?: Set<string>;
   warmDates?: Set<string>;
   coolDates?: Set<string>;
+  testBatteryDates?: Map<string, CombatTestBatteryEvent[]>;
   onClick: () => void;
-}> = ({ day, today, mindDates, mobDates, warmDates, coolDates, onClick }) => {
+}> = ({ day, today, mindDates, mobDates, warmDates, coolDates, testBatteryDates, onClick }) => {
   if (!day.date) {
     return <div style={{ aspectRatio: '1', borderRadius: 8 }} />;
   }
@@ -1301,6 +1352,8 @@ const CalendarCell: React.FC<{
   const hasMob = !!mobDates && mobDates.has(day.date);
   const hasWarm = !!warmDates && warmDates.has(day.date);
   const hasCool = !!coolDates && coolDates.has(day.date);
+  const testBattery = testBatteryDates?.get(day.date) || [];
+  const testKinds = testBattery.map((event) => event.kind);
 
   return (
     <div
@@ -1338,6 +1391,27 @@ const CalendarCell: React.FC<{
       <div style={{ fontSize: 10, fontWeight: isToday ? 800 : 500, color: isToday ? ACCENT : '#fff' }}>
         {day.date.slice(8)}
       </div>
+      {testKinds.length > 0 && (
+        <div
+          data-test-battery={testKinds.join('|')}
+          title={testBattery
+            .map(
+              (event) =>
+                `${event.title}: ${event.status === 'done' ? 'выполнено' : `ожидает ${event.doneCount}/${event.total}`}`,
+            )
+            .join(' · ')}
+          style={{
+            fontSize: 7,
+            fontWeight: 700,
+            color: '#a855f7',
+            lineHeight: 1,
+            marginTop: 1,
+            pointerEvents: 'none',
+          }}
+        >
+          🧪 Тест
+        </div>
+      )}
       {(hasMind || hasMob || hasWarm || hasCool) && (
         <div style={{ position: 'absolute', top: 1, right: 2, display: 'flex', gap: 1, fontSize: 7 }}>
           {hasMind && <span title="Психо-чек-ин">🧠</span>}

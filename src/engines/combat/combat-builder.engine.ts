@@ -18,6 +18,10 @@ import {
   isDeloadWeekATR,
   isTaperWeek,
   conjugateMethodForSession,
+  postFightWeekIndex,
+  clampInSeasonSessions,
+  IN_SEASON_SET_SHARE,
+  POST_FIGHT_SET_SHARE,
 } from './combat-periodization.engine';
 import {
   isTaperByFightDate,
@@ -75,7 +79,8 @@ import { filterByMobilityCB, isAxialLoadExerciseCB, isMobilityRestrictedCB } fro
 import { validateSyncCombat, sessionLimitsForCombat } from './combat-limits';
 import { applyCombatDUP } from './combat-dup';
 import { applyCombatIntensity } from './combat-intensity';
-import { weightForCombatExerciseResolved } from './combat-workmax';
+import { weightForCombatExerciseResolved, snapCombatWeightToEquipment } from './combat-workmax';
+import { CB_EQUIPMENT, cbEquipmentOf, equipmentAllows } from './combat-equipment';
 import { sparringToOutsideLoad, sparringWeeklyLoad, sparringSummary } from './combat-sparring.engine';
 import {
   teenCombatGates,
@@ -125,8 +130,11 @@ import type {
 const POOL_BY_TAG: Record<string, string[]> = {
   upper_power: [
     'bench_bar',
+    'bench_db',
     'row_bar',
+    'row_db',
     'ohp',
+    'db_press',
     'pullup',
     'neck_harness_ext',
     'neck_lateral_flex',
@@ -151,8 +159,10 @@ const POOL_BY_TAG: Record<string, string[]> = {
   ],
   lower_power: [
     'squat',
+    'goblet_squat',
     'front_squat',
     'rdl',
+    'rdl_db',
     'bulgarian_split_heavy',
     'single_leg_rdl_combat',
     'cossack_squat',
@@ -171,10 +181,15 @@ const POOL_BY_TAG: Record<string, string[]> = {
   ],
   full_power: [
     'bench_bar',
+    'bench_db',
     'row_bar',
+    'row_db',
     'squat',
+    'goblet_squat',
     'rdl',
+    'rdl_db',
     'ohp',
+    'db_press',
     'pullup',
     'neck_harness_ext',
     'neck_isometric_back',
@@ -320,6 +335,28 @@ const CB_EX_META: Record<string, { name: string; group: string; pattern: string 
   landmine_press: { name: 'Лэндмайн жим', group: 'shoulders', pattern: 'vertical_push' },
   battle_rope: { name: 'Канаты', group: 'core', pattern: 'conditioning' },
   sledge_hammer: { name: 'Кувалда по покрышке', group: 'core', pattern: 'rotation' },
+  // G8: замены того же движения из каталога (read-only ссылка на exercise-catalog).
+  // Группа — зальная группа combat (тяга/оли = legs), паттерн — каталога.
+  bench_db: { name: 'Жим гантелей лёжа', group: 'chest', pattern: 'horizontal_push' },
+  bench_floor: { name: 'Жим с пола', group: 'chest', pattern: 'horizontal_push' },
+  pushup: { name: 'Отжимания от пола', group: 'chest', pattern: 'horizontal_push' },
+  row_db: { name: 'Тяга гантели в наклоне', group: 'back', pattern: 'horizontal_pull' },
+  row_tbar: { name: 'Тяга Т-грифа', group: 'back', pattern: 'horizontal_pull' },
+  seated_row: { name: 'Тяга горизонтального блока', group: 'back', pattern: 'horizontal_pull' },
+  row_inverted: { name: 'Тяга в висе', group: 'back', pattern: 'horizontal_pull' },
+  pulldown: { name: 'Тяга верхнего блока', group: 'back', pattern: 'vertical_pull' },
+  chinup: { name: 'Подтягивания обратным хватом', group: 'back', pattern: 'vertical_pull' },
+  ohp_seated: { name: 'Армейский жим сидя', group: 'shoulders', pattern: 'vertical_push' },
+  db_press: { name: 'Жим гантелей сидя', group: 'shoulders', pattern: 'vertical_push' },
+  hack_squat: { name: 'Гакк-приседания', group: 'legs', pattern: 'squat' },
+  leg_press: { name: 'Жим ногами (45°)', group: 'legs', pattern: 'squat' },
+  squat_ssb: { name: 'Приседания ССБ', group: 'legs', pattern: 'squat' },
+  goblet_squat: { name: 'Кубковый присед', group: 'legs', pattern: 'squat' },
+  deadlift: { name: 'Становая тяга (классика)', group: 'legs', pattern: 'hinge' },
+  rdl_db: { name: 'Румынская тяга с гантелями', group: 'legs', pattern: 'hinge' },
+  cable_woodchop: { name: 'Дровосек на блоке', group: 'core', pattern: 'rotation' },
+  pallof_press: { name: 'Паллоф-пресс', group: 'core', pattern: 'anti_rotation' },
+  farmer_walk: { name: 'Фермерская прогулка', group: 'grip', pattern: 'carry' },
 };
 /** Русское имя упражнения по id (для UI: шит замены, точные веса). Фолбэк — сам id. */
 export function cbExerciseName(id: string): string {
@@ -332,6 +369,71 @@ export function resolveCombatSwapMeta(
 ): { name: string; group: string; pattern: string } {
   const m = CB_EX_META[newId];
   return m ? { name: m.name, group: m.group, pattern: m.pattern } : fallback;
+}
+
+/** Потолок списка замены: 8 строк хватает для «того же движения», дальше — шум. */
+const CB_SWAP_LIMIT = 8;
+
+/**
+ * G8-review: «семья движения» для третьего эшелона замены. Раньше хвост списка
+ * добивался любым допустимым id (жим лёжа → жим ногами в тренажёре). Теперь
+ * дальше паттерна/группы предлагаются ТОЛЬКО родственные паттерны.
+ */
+const CB_SWAP_FAMILY: Record<string, string[]> = {
+  horizontal_push: ['horizontal_push', 'vertical_push'],
+  vertical_push: ['vertical_push', 'horizontal_push'],
+  horizontal_pull: ['horizontal_pull', 'vertical_pull'],
+  vertical_pull: ['vertical_pull', 'horizontal_pull'],
+  squat: ['squat', 'lunge'],
+  lunge: ['lunge', 'squat'],
+  hinge: ['hinge'],
+  carry: ['carry'],
+  rotation: ['rotation', 'anti_rotation'],
+  anti_rotation: ['anti_rotation', 'rotation'],
+  anti_extension: ['anti_extension', 'anti_lateral'],
+  anti_lateral: ['anti_lateral', 'anti_extension'],
+  plyo: ['plyo'],
+  oly: ['oly'],
+  isolation: ['isolation'],
+  conditioning: ['conditioning'],
+};
+
+/** Паттерн движения по id (для замены/тестов; undefined — id вне канона). */
+export function cbExercisePattern(id: string): string | undefined {
+  return CB_EX_META[id]?.pattern;
+}
+
+/**
+ * G8: кандидаты замены по паттерну, а не по узкой STRICT-группе (шея/хват/ротация).
+ * Порядок: тот же паттерн+группа (`CB_EX_META.pattern`/`group`) → тот же паттерн →
+ * та же группа → только родственные паттерны (`CB_SWAP_FAMILY`). Никакого
+ * произвольного «остального» хвоста. Каждый кандидат проходит единый admit-гейт
+ * (исключения, подросток, травма, мобильность, осевая, lowImpact, оборудование).
+ * Текущий id не предлагается; неизвестный id (нет меты) — пустой список.
+ */
+export function cbSwapCandidates(id: string, ctx: CombatAdmitCtx): string[] {
+  const cur = CB_EX_META[id];
+  if (!cur) return [];
+  const family = CB_SWAP_FAMILY[cur.pattern] || [];
+  const exact: string[] = [];
+  const samePattern: string[] = [];
+  const sameGroup: string[] = [];
+  const kin: string[] = [];
+  for (const cand of Object.keys(CB_EQUIPMENT)) {
+    if (cand === id) continue;
+    const meta = CB_EX_META[cand];
+    if (!meta) continue;
+    if (meta.pattern === cur.pattern && meta.group === cur.group) exact.push(cand);
+    else if (meta.pattern === cur.pattern) samePattern.push(cand);
+    else if (meta.group === cur.group) sameGroup.push(cand);
+    else if (family.includes(meta.pattern)) kin.push(cand);
+  }
+  const out: string[] = [];
+  for (const cand of [...exact, ...samePattern, ...sameGroup, ...kin]) {
+    if (out.length >= CB_SWAP_LIMIT) break;
+    if (admitCombatExercise(cand, ctx)) out.push(cand);
+  }
+  return out;
 }
 /** RU-подписи ids для rationale/отчёта (видны пользователю в плане). */
 const CB_RU_DISC: Record<string, string> = {
@@ -473,6 +575,45 @@ function getExerciseMeta(id: string): { name: string; group: string; pattern: st
   return { ...m, technique: CB_TECHNIQUE[id] };
 }
 
+/** G6: каноническая техника упражнения по id (undefined — подсказки нет). */
+export function cbTechniqueFor(id: string): string | undefined {
+  return CB_TECHNIQUE[id];
+}
+
+/** G6: техника упражнения — явное поле, иначе канон каталога (легаси-планы без
+ *  `technique` продолжают получать подсказку). */
+export function combatCue(e: { id?: string; technique?: string } | null | undefined): string | undefined {
+  if (!e) return undefined;
+  if (e.technique) return e.technique;
+  return e.id ? CB_TECHNIQUE[e.id] : undefined;
+}
+
+/**
+ * G6: статус упражнения — `comment` без техники.
+ * Новые планы пишут статус в `comment`, а технику в `technique`. Легаси-планы
+ * (comment = `<техника>` или `<техника> | <статус>`) — снимаем префикс техники,
+ * чтобы UI/печать не показывали подсказку дважды.
+ */
+export function combatStatus(
+  e: { id?: string; comment?: string; technique?: string } | null | undefined,
+): string | undefined {
+  if (!e?.comment) return undefined;
+  if (!e.technique) {
+    const cue = combatCue(e);
+    if (cue) {
+      if (e.comment === cue) return undefined;
+      if (e.comment.startsWith(cue)) {
+        const rest = e.comment
+          .slice(cue.length)
+          .replace(/^\s*[|·]\s*/, '')
+          .trim();
+        return rest || undefined;
+      }
+    }
+  }
+  return e.comment;
+}
+
 const COMBAT_FALLBACK: Record<string, string> = {
   pallof_rotation_press: 'landmine_rotation',
   neck_bridge_wrestler: 'neck_harness_ext',
@@ -491,6 +632,27 @@ const COMBAT_FALLBACK: Record<string, string> = {
   glute_ham_raise: 'rdl',
   trap_bar_dead: 'squat',
 };
+
+/**
+ * G8-review: db-замены базовых движений, когда штанга недоступна. Раньше
+ * `equipment:['dumbbell']` просто вырезал bench_bar/row_bar/ohp/… — верхний день
+ * оставался без жима и тяги (в пулах не было гантельных баз).
+ */
+const CB_EQUIP_SUBSTITUTES: Record<string, string> = {
+  bench_bar: 'bench_db',
+  row_bar: 'row_db',
+  ohp: 'db_press',
+  squat: 'goblet_squat',
+  rdl: 'rdl_db',
+};
+/** G8-review: гантельные базы в пулах — только для залов с явным оборудованием;
+ *  при пустом списке они вырезаются, чтобы легаси-план оставался байт-в-байт. */
+const CB_EQUIP_POOL_PEERS = new Set(['bench_db', 'row_db', 'db_press', 'goblet_squat', 'rdl_db']);
+const CB_PUSH_PATTERNS = ['horizontal_push', 'vertical_push'];
+const CB_PULL_PATTERNS = ['horizontal_pull', 'vertical_pull'];
+/** Допустимые базы, если после гейта в пуле не осталось ни одного жима/тяги. */
+const CB_BASE_PUSH_PICKS = ['bench_db', 'db_press', 'pushup'];
+const CB_BASE_PULL_PICKS = ['row_db', 'row_tbar', 'row_inverted', 'pulldown', 'chinup'];
 
 /** Единый контекст допуска из входа (P0-1…4). */
 function admitCtxFor(input: CombatInput): CombatAdmitCtx {
@@ -515,15 +677,41 @@ function filterPool(ids: string[], input: CombatInput): string[] {
     const teen = teenCombatGates(input.age);
     if (teen.bannedExerciseIds.length) out = out.filter((id) => !teen.bannedExerciseIds.includes(id));
   }
-  const eq = (input.equipment || []).map((s) => String(s).toLowerCase());
-  const hasCable = eq.includes('cable') || eq.includes('other') || eq.length === 0;
-  const hasSled = eq.includes('other') || eq.includes('sled') || eq.length === 0;
-  const before = [...out];
-  out = filterByTierCB(out, input.level, hasCable, undefined, hasSled);
-  if (!hasCable)
-    for (const orig of before)
-      if (!out.includes(orig) && COMBAT_FALLBACK[orig] && !out.includes(COMBAT_FALLBACK[orig]))
-        out.push(COMBAT_FALLBACK[orig]);
+  // G8: снимаем всё, что не влезает в оборудование пользователя, ДО tier/fallback
+  // (раньше гейтились только кабель/санки), а fallback-добавки тоже проходят гейт.
+  const equipment = input.equipment || [];
+  // G8-review: гантельные базы в пулах есть только у залов с явным оборудованием
+  if (equipment.length === 0) out = out.filter((id) => !CB_EQUIP_POOL_PEERS.has(id));
+  const equipmentBefore = [...out];
+  out = out.filter((id) => equipmentAllows(id, equipment));
+  const equipmentRemoved = equipmentBefore.filter((id) => !out.includes(id));
+  out = filterByTierCB(out, input.level);
+  const equipCtx = admitCtxFor(input);
+  for (const orig of equipmentRemoved) {
+    // G8-review: сначала родственная замена базы (bench_bar→bench_db…) — день не
+    // должен потерять жим/тягу/присед вместе со снарядом
+    const sub = CB_EQUIP_SUBSTITUTES[orig];
+    if (sub && !out.includes(sub) && equipmentAllows(sub, equipment) && admitCombatExercise(sub, equipCtx)) {
+      const at = equipmentBefore.indexOf(orig);
+      out.splice(Math.min(at < 0 ? out.length : at, out.length), 0, sub);
+    }
+    const fb = COMBAT_FALLBACK[orig];
+    if (fb && !out.includes(fb) && equipmentAllows(fb, equipment)) out.push(fb);
+  }
+  // G8-review: страховка — пул был про базовый жим/тягу, а базы после гейта нет
+  // (не нашлось замены в пуле): добираем допустимого представителя семьи.
+  const wantBase = (patterns: string[]) =>
+    ids.some((id) => tierForCB(id) === 1 && patterns.includes(getExerciseMeta(id)?.pattern || ''));
+  const hasBase = (patterns: string[]) => out.some((id) => patterns.includes(getExerciseMeta(id)?.pattern || ''));
+  const ensureBase = (patterns: string[], picks: string[]) => {
+    if (!wantBase(patterns) || hasBase(patterns)) return;
+    const pick = picks.find(
+      (id) => equipmentAllows(id, equipment) && !out.includes(id) && admitCombatExercise(id, equipCtx),
+    );
+    if (pick) out.unshift(pick);
+  };
+  ensureBase(CB_PUSH_PATTERNS, CB_BASE_PUSH_PICKS);
+  ensureBase(CB_PULL_PATTERNS, CB_BASE_PULL_PICKS);
   const beforeInjury = [...out];
   out = filterByInjuryCB(out, input.injuries as any);
   if (out.length === 0 && (input.injuries || []).length > 0) {
@@ -800,6 +988,10 @@ export function weightForCombatExercise(id: string, input: CombatInput, goal: st
     'neck_band_rotation_isometric',
     'neck_eccentric_flexion',
     'neck_harness_rotation',
+    // G8: замены того же паттерна — свой вес, а не 50 кг из дефолта
+    'pushup',
+    'chinup',
+    'row_inverted',
   ]);
   if (bodyweightIds.has(id) || id.includes('pinch')) return 0;
   let w = weightForCombatExerciseResolved(id, {
@@ -824,75 +1016,11 @@ export function weightForCombatExercise(id: string, input: CombatInput, goal: st
     else if (id.includes('bench') || id.includes('ohp') || id.includes('press') || id.includes('log'))
       w = Math.round((w * 0.88) / 2.5) * 2.5;
   }
-  // equipment fallback — вес скорректирован ×0.85-0.95 (вся COMBAT_FALLBACK таблица)
-  if (w > 0) {
-    const eq = (input.equipment || []).map((s: string) => String(s).toLowerCase());
-    const hasCable = eq.includes('cable') || eq.includes('other') || eq.length === 0;
-    const hasSled = eq.includes('other') || eq.includes('sled') || eq.length === 0;
-    const FALLBACK_COEFF: Record<string, number> = {
-      landmine_rotation: 0.85,
-      neck_harness_ext: 0.95,
-      plate_pinch: 0.9,
-      pullup: 0.95,
-      row_bar: 0.9,
-      ohp: 0.9,
-      med_ball_throw: 0.85,
-      kb_swing: 0.85,
-      squat: 0.9,
-      rdl: 0.9,
-      pallof_rotation_press: 0.85,
-      band_external_rotation: 0.85,
-      band_pull_apart: 0.88,
-      sled_push: 0.88,
-      sled_pull: 0.88,
-      high_pull: 0.9,
-      hang_clean: 0.9,
-      sledge_hammer: 0.88,
-      battle_rope: 0.9,
-      rope_climb: 0.9,
-      towel_pullup: 0.9,
-      med_ball_slam: 0.88,
-      med_ball_rot_throw: 0.85,
-    };
-    // кабель-замены: pallof→landmine, rope→pullup, sled→squat/row
-    if (!hasCable) {
-      if (
-        [
-          'landmine_rotation',
-          'plate_pinch',
-          'pullup',
-          'row_bar',
-          'ohp',
-          'med_ball_throw',
-          'kb_swing',
-          'pallof_rotation_press',
-          'band_external_rotation',
-          'band_pull_apart',
-          'sledge_hammer',
-          'battle_rope',
-          'rope_climb',
-          'towel_pullup',
-          'med_ball_slam',
-          'med_ball_rot_throw',
-        ].includes(id) &&
-        FALLBACK_COEFF[id]
-      ) {
-        w = Math.round((w * FALLBACK_COEFF[id]) / 2.5) * 2.5;
-      }
-    }
-    if (!hasSled) {
-      if (
-        ['squat', 'row_bar', 'rdl', 'med_ball_throw', 'kb_swing', 'sled_push', 'sled_pull'].includes(id) &&
-        FALLBACK_COEFF[id]
-      ) {
-        if (['squat', 'rdl', 'sled_push', 'sled_pull'].includes(id))
-          w = Math.round((w * (FALLBACK_COEFF[id] || 0.9)) / 2.5) * 2.5;
-      }
-    }
-    // комментарий для замены — уже в meta technique fallback, но добавляем явный след в weightFor trace (для finalize warning)
-  }
-  // trace для UI: если была замена, вес скорректирован ×coeff
-  return w;
+  // G8: НЕ режем вес за «отсутствие кабеля/саней» — это был документированный
+  // дефект (squat/row/ohp/rdl/kb проседали ×0.85-0.9 просто из-за пустого тега).
+  // Недоступное по снаряду упражнение теперь не попадает в пул (equipmentAllows),
+  // а female/outside/injury-множители остаются выше.
+  return snapCombatWeightToEquipment(id, w, input.equipment);
 }
 
 /** Э2.2: разминочная лестница 40/60/75/85% (было 1 сет 50%). */
@@ -980,6 +1108,92 @@ function neckIsoRepsFor(id: string, level: string, w: number, phase?: string): s
   return undefined;
 }
 
+/**
+ * G11-review: недельный бюджет сетов — ОДИН расчёт на сборку и финализатор.
+ * Финализатор пересчитывает бюджет по снимку, чтобы неделя «в сезоне» держала
+ * обещанные ≤40% и после prehab/readiness (раньше это была инлайн-IIFE в
+ * `buildCombatPlan`, и финализация не могла повторить число).
+ * Формула перенесена без изменений: MAV уровня + 4 × PED × lab × outside ×
+ * recovery × nutrition × ACWR × travel.
+ */
+export function combatWeeklySetBudget(input: CombatInput): number {
+  const discipline = input.discipline || 'general';
+  const effectiveOutsideLoad: OutsideLoad | null = input.sparringLoad
+    ? sparringToOutsideLoad(input.sparringLoad as any, discipline)
+    : (input.outsideLoad as OutsideLoad) || null;
+  const outsideSessions = effectiveOutsideLoad?.sessionsPerWeek ?? 0;
+  const level = input.level || 'intermediate';
+  const goal = input.goal || (outsideSessions >= 4 ? 'maintenance' : 'power');
+  const recoveryMult = computeRecoveryMultiplier({
+    bodyFat: input.bodyFat,
+    leanMass: input.leanMass,
+    hrvMs: input.hrvMs,
+    sleepHours: input.sleepHours,
+    stressLevel: input.stressLevel,
+    hrvGrade: (input as any).hrvGrade,
+  });
+  const nutritionMult = computeNutritionMultiplier({
+    calorieSurplus: input.calorieSurplus,
+    proteinPerKg: input.proteinPerKg,
+    female: input.sex === 'female',
+  });
+  const outsideMult = outsideVolumeMultiplier(effectiveOutsideLoad as OutsideLoad) || 1;
+  const acwrMult =
+    input.acwr?.zone === 'dangerous'
+      ? 0.6
+      : input.acwr?.zone === 'caution'
+        ? 0.85
+        : input.acwr?.zone === 'undertrained'
+          ? 1.1
+          : 1;
+  const ped = adaptForPEDsCombat(
+    input.peds,
+    input.pedDoses as any,
+    input.courseIntensity,
+    discipline as any,
+    goal as any,
+  );
+  // база — сумма MAV по уровню (вместо магического 112)
+  const lm = (COMBAT_LANDMARKS as any)[level] as Record<string, { mav: number }> | undefined;
+  const baseMav = lm ? Object.values(lm).reduce((s, v) => s + (v.mav || 0), 0) : 64;
+  // + небольшой запас для core/ротации (max 5)
+  const base = Math.round((baseMav + 4) * ped.mrvMult);
+  // P1-33: NaN-гард — NaN от профиля отключал enforcement бюджета молча
+  const labRaw = Number(input.labMrvMultiplier);
+  const lab = Number.isFinite(labRaw) && labRaw > 0 ? Math.max(0.5, Math.min(1.5, labRaw)) : 1;
+  // кламп произведения чтобы не эксплодить при stacking 0.6*0.6*0.6 → 0.21
+  const effRecovery = Number.isFinite(recoveryMult) ? Math.max(0.6, Math.min(1.15, recoveryMult)) : 1;
+  const effNutrition = Number.isFinite(nutritionMult) ? Math.max(0.7, Math.min(1.1, nutritionMult)) : 1;
+  const effOutside = Number.isFinite(outsideMult) ? Math.max(0.55, Math.min(1, outsideMult)) : 1;
+  const effAcwr = Math.max(0.6, Math.min(1.1, acwrMult));
+  const effTravel = travelVolumeMult((input as any).travelMode);
+  return Math.round(base * lab * effOutside * effRecovery * effNutrition * effAcwr * effTravel);
+}
+
+/**
+ * G11: факт-строка режима «в сезоне» по неделям — один канон на сборку и
+ * финализацию. Финализатор пересчитывает её после prehab/readiness: если чек-ин
+ * поднял RIR выше 2, строка называет фактический диапазон, а не «1-2».
+ */
+export function combatInSeasonRationaleLine(weeksData: CombatWeek[], weeklyBudget: number): string | null {
+  const seasonWeeks = weeksData.filter((w) => w.inSeason);
+  if (!seasonWeeks.length) return null;
+  const sessionsN = Math.max(...seasonWeeks.map((w) => w.sessions.length));
+  const maxSets = Math.max(...seasonWeeks.map((w) => w.totalSets || 0));
+  const pctBudget = weeklyBudget > 0 ? Math.round((maxSets / weeklyBudget) * 100) : 0;
+  const heavyRir = seasonWeeks.flatMap((w) =>
+    w.sessions.flatMap((s) => s.exercises.filter((e) => e.character === 'тяж').map((e) => e.rir)),
+  );
+  // Диапазон берём по факту: цель режима 1–2, но профиль цели (maintenance/
+  // weight_cut) или чек-ин готовности могут поднять его выше — тогда называем
+  // фактический RIR, а не цель.
+  const rirMax = heavyRir.length ? Math.max(...heavyRir) : 2;
+  const rirText = rirMax <= 2 ? 'RIR 1-2' : `RIR ${Math.min(...heavyRir)}-${rirMax}`;
+  const volText = pctBudget <= 40 ? 'объём ≤40% бюджета' : `объём ${pctBudget}% бюджета (цель ≤40%, минимум структуры)`;
+  const sessWord = sessionsN === 1 ? 'сессия' : 'сессии';
+  return `Режим в сезоне: ${sessionsN} ${sessWord}, ${volText}, вес рабочих недель, ${rirText}; %1RM не заявляем`;
+}
+
 export function buildCombatPlan(input: CombatInput): CombatPlan {
   const weeks = clampWeeks(input.weeks);
   const daysPerWeek = clampDays(input.daysPerWeek);
@@ -991,6 +1205,10 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   const outsideSessions = effectiveOutsideLoad?.sessionsPerWeek ?? 0;
   const level = input.level || 'intermediate';
   const goal = input.goal || (outsideSessions >= 4 ? 'maintenance' : 'power');
+  // G11: режим «в сезоне» читается только при явном значении — без него сборка
+  // прежняя (id/снимок/недели не меняются).
+  const inSeasonMode = input.seasonMode === 'in_season';
+  const inSeasonSessionCap = clampInSeasonSessions(input.inSeasonSessions);
   // P1: градация HRV из профиля. Финализатор печатает «HRV … RIR+1» — это
   // единственный источник истины для надбавки, чтобы строка не была обещанием.
   const hrvGradeInput = (input as any).hrvGrade as string | undefined;
@@ -1036,30 +1254,7 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         : input.acwr?.zone === 'undertrained'
           ? 1.1
           : 1;
-  const weeklyBudget = (() => {
-    const ped = adaptForPEDsCombat(
-      input.peds,
-      input.pedDoses as any,
-      input.courseIntensity,
-      discipline as any,
-      goal as any,
-    );
-    // база — сумма MAV по уровню (вместо магического 112)
-    const lm = (COMBAT_LANDMARKS as any)[level] as Record<string, { mav: number }> | undefined;
-    const baseMav = lm ? Object.values(lm).reduce((s, v) => s + (v.mav || 0), 0) : 64;
-    // + небольшой запас для core/ротации (max 5)
-    const base = Math.round((baseMav + 4) * ped.mrvMult);
-    // P1-33: NaN-гард — NaN от профиля отключал enforcement бюджета молча
-    const labRaw = Number(input.labMrvMultiplier);
-    const lab = Number.isFinite(labRaw) && labRaw > 0 ? Math.max(0.5, Math.min(1.5, labRaw)) : 1;
-    // кламп произведения чтобы не эксплодить при stacking 0.6*0.6*0.6 → 0.21
-    const effRecovery = Number.isFinite(recoveryMult) ? Math.max(0.6, Math.min(1.15, recoveryMult)) : 1;
-    const effNutrition = Number.isFinite(nutritionMult) ? Math.max(0.7, Math.min(1.1, nutritionMult)) : 1;
-    const effOutside = Number.isFinite(outsideMult) ? Math.max(0.55, Math.min(1, outsideMult)) : 1;
-    const effAcwr = Math.max(0.6, Math.min(1.1, acwrMult));
-    const effTravel = travelVolumeMult((input as any).travelMode);
-    return Math.round(base * lab * effOutside * effRecovery * effNutrition * effAcwr * effTravel);
-  })();
+  const weeklyBudget = combatWeeklySetBudget(input);
 
   const periodModelEarly = input.periodizationModel || (goal === 'camp' ? 'camp_8' : weeks >= 9 ? 'atr_10' : 'linear');
   const taperCfg = input.fightDate
@@ -1069,6 +1264,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         startDate: input.startDate || null,
       } as any)
     : null;
+  // G11: переходная неделя после боя — только при валидной дате и если в плане
+  // осталось место (бой не заканчивает план). Иначе неделю не выдумываем.
+  const postFightWeek = taperCfg?.fightDate ? postFightWeekIndex(taperCfg.fightDate, taperCfg.startDate, weeks) : null;
   const wcProtocol =
     input.weightCutProtocol ||
     (goal === 'weight_cut' && input.weightCutKg
@@ -1194,6 +1392,10 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     }
   }
   if (diaryTrendMap.size) rationale.push('Дневник: тренд e1RM 28д по группам учтён (просадка >5% → вес −5%, RIR+1)');
+  // G13: дневниковый факт по упражнению — верх диапазона при RIR<=2 заменяет
+  // программную прогрессию (не суммируется); строка в rationale — один раз.
+  const factProgress: NonNullable<CombatInput['diaryFactProgress']> = input.diaryFactProgress || {};
+  const factLogged = new Set<string>();
   for (let w = 1; w <= weeks; w++) {
     // ATR/linear/conjugate — единый источник
     let phase: CombatPhase = phaseForCombatWeekATR(w, weeks, goal, periodModel as any) as CombatPhase;
@@ -1208,6 +1410,23 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     // P1-21: при дате боя флаг taper действителен ТОЛЬКО в окне тапера — иначе
     // ATR-realization вне окна обещал «объём ↓ 35-55%», а среза не было
     if (taperCfg && taper && !isTaperByFightDate(w, weeks, taperCfg)) taper = false;
+    // G11: неделя после боя — переходный делод (объём срежется до 40% пика ниже).
+    const isPostFight = postFightWeek != null && w === postFightWeek;
+    if (isPostFight) {
+      phase = 'deload';
+      deload = true;
+      taper = false;
+    }
+    // G11: в сезоне делода/тапера нет — неделя идёт рабочим профилем (RIR тяжёлых
+    // 1–2), вес остаётся весом рабочих недель (снижение не выдумываем). Окно
+    // реального тапера к назначенному бою не отменяем: иначе бой без тапера.
+    const inTaperWindow = !!taperCfg && isTaperByFightDate(w, weeks, taperCfg);
+    const inSeasonWeek = inSeasonMode && !isPostFight && !inTaperWindow;
+    if (inSeasonWeek) {
+      if (phase === 'deload' || phase === 'taper' || phase === 'realization') phase = 'power';
+      deload = false;
+      taper = false;
+    }
     // нормализуем phase для отображения: realization → taper (совместимость), accumulation→gpp etc при linear? оставляем как есть для ATR, для linear маппим
     if (periodModel === 'linear' || periodModel === 'camp_8') {
       // linear использует gpp/power/taper/deload — уже верные
@@ -1219,9 +1438,13 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         : [];
     const sessions: CombatSession[] = [];
     let conjLogged = false;
+    let trainingSlots = 0;
     for (let d = 0; d < 7; d++) {
       const slot = pattern.schedule[d];
       if (!slot || slot.kind !== 'тренировка') continue;
+      // G11: в сезоне — только первые N тренировочных слотов, паттерн и упражнения те же.
+      if (inSeasonWeek && trainingSlots >= inSeasonSessionCap) break;
+      trainingSlots++;
       const tag = slot.sessionTag || 'full_power';
       const character = slot.character as any;
       // outside конфликт: тяж ноги/плио за день до high вне зала → делаем памп (расширено: full_conditioning тоже плио)
@@ -1431,8 +1654,44 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           reps = [low, cap] as any;
         }
         // Э2.1: недельная double progression — +2% каждые 2 недели (делод/тапер/
-        // весогонка нейтральны, кап +6% за цикл; малые снаряды шагом 0.5 кг)
-        if (weight > 0 && !deload && !taper && goal !== 'weight_cut') {
+        // весогонка нейтральны, кап +6% за цикл; малые снаряды шагом 0.5 кг).
+        // G13: факт «верх диапазона при RIR<=2» ЗАМЕНЯЕТ эту прогрессию: шаг
+        // снаряда (+2.5 штанга / +2 гантели-блоки) от последнего факта, кап +6%
+        // к базе до прогрессии. Факт выше капа не откатываем.
+        const factEntry = factProgress[id];
+        const factTop = factEntry?.topOfRange === true;
+        let factApplied = false;
+        let factPreWeight = weight;
+        if (factTop) {
+          const factOk =
+            !deload &&
+            !taper &&
+            goal !== 'weight_cut' &&
+            !inSeasonWeek &&
+            gentle >= 1 &&
+            weight > 0 &&
+            isoHoldSec == null &&
+            meta.pattern !== 'plyo' &&
+            cbEquipmentOf(id) !== 'bodyweight' &&
+            !input.rtpIncomplete &&
+            input.acwr?.zone !== 'dangerous';
+          if (factOk) {
+            const pre = weight;
+            const rawLast = Number(factEntry.lastWeight);
+            // Якорь — последний факт (или база, если факта/веса нет): шаг не
+            // накапливается от предыдущего плана, successive facts двигают вес.
+            const factLast = Number.isFinite(rawLast) && rawLast > 0 ? rawLast : pre;
+            const eq = cbEquipmentOf(id);
+            const step = eq === 'dumbbell' || eq === 'machine' || eq === 'cable' ? 2 : 2.5;
+            // Без второго округления: гантель/блок живут на шаге 2 кг, штанга — 2.5;
+            // финальный snapCombatWeightToEquipment ниже остаётся единственным снапом.
+            let target = Math.min(factLast + step, roundWeightCB(pre * 1.06, pre < 20));
+            if (step !== 2) target = roundWeightCB(target, pre < 20);
+            weight = Math.max(target, pre, factLast);
+            factPreWeight = pre;
+            factApplied = true;
+          }
+        } else if (weight > 0 && !deload && !taper && goal !== 'weight_cut') {
           const progMult = Math.min(1.06, 1 + 0.02 * Math.floor((w - 1) / 2));
           if (progMult > 1) weight = roundWeightCB(weight * progMult, weight < 20);
         }
@@ -1479,6 +1738,18 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         // P1: HRV вне optimal — RIR+1 на всю неделю (одно место, после сборки
         // сессий: покрывает и автодобавки ядра/шеи). Финализатор печатает
         // «HRV … RIR+1», и обещание обязано исполняться.
+        // G8: финальный шаг снаряда. Ставим ПОСЛЕ gentle/прогрессии/дневника/VBT:
+        // 2.5-округление ниже ломало шаг гантелей (12.48 → 12.5) и гири (24 → 25).
+        // Пустой список оборудования — snap возвращает вес как есть (легаси байт-в-байт).
+        weight = snapCombatWeightToEquipment(id, weight, input.equipment);
+        // G13: строка — фактическая дельта после капа и снапа снаряда (не всегда
+        // +2.5: кап на лёгком весе даёт +0.5, гантель — +2). Считаем от веса до
+        // прогрессии, один раз на упражнение.
+        if (factApplied && weight > factPreWeight && !factLogged.has(id)) {
+          factLogged.add(id);
+          const delta = Math.round((weight - factPreWeight) * 10) / 10;
+          rationale.push(`Факт: ${id} верх диапазона при RIR<=2 → +${delta} кг`);
+        }
         const isTopSetBase = isPrimary && effectiveCharacter === 'тяж';
         const workSets = buildWorkSets(
           reps,
@@ -1537,7 +1808,14 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           })),
           // P1: ramp — у базы и у взрывной работы (power идёт первой в сессии,
           // без разминочной лестницы тяжёлое взятие/прыжки делать нельзя).
-          warmupSets: isPrimary || isPower ? buildWarmupLadder(weight, tempo) : [],
+          // G8: разминочная лестница тоже по шагу снаряда (гиря 9.5 кг не существует)
+          warmupSets:
+            isPrimary || isPower
+              ? buildWarmupLadder(weight, tempo).map((ws) => ({
+                  ...ws,
+                  weight: snapCombatWeightToEquipment(id, ws.weight, input.equipment),
+                }))
+              : [],
           tempo,
           restSeconds: rest,
           comment:
@@ -1551,7 +1829,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
                     ? 'Тапер к бою: объём ↓ 35-55%, интенсивность 90-95%, спарринг ↓'
                     : gentle < 1
                       ? 'Щадящий: снижен вес, +RIR'
-                      : (meta as any).technique || undefined,
+                      : undefined,
+          // G6: техника — отдельное поле, статус выше с подсказкой не смешивается
+          technique: meta.technique || undefined,
         };
         exercises.push(ex);
       }
@@ -1589,8 +1869,6 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         sessions[0];
       if (target && target.exercises.length < 8 && target.exercises.reduce((a, e) => a + e.sets, 0) < 22) {
         // выбираем недостающую функцию — с прогрессией уровня/фазы
-        const eq = (input.equipment || []).map((s: string) => String(s).toLowerCase());
-        const hasCable = eq.includes('cable') || eq.includes('other') || eq.length === 0;
         const needExt = !sessions
           .flatMap((s) => s.exercises)
           .some((e) => ['deadbug', 'hollow_hold', 'ab_wheel'].includes(e.id));
@@ -1610,15 +1888,13 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
         else if (needRot) prog = corePlans.find((p: any) => p.function === 'anti_rotation') || corePlans[1];
         else if (needLat) prog = corePlans.find((p: any) => p.function === 'anti_lateral') || corePlans[2];
         else prog = corePlans[0];
-        // кабель-фильтр: если нет кабеля, заменяем pallof на deadbug
+        // G8: кабель-гейт больше не отдельная ветка — pallof блокирует общий admit
+        // (equipmentAllows), альтернативу ниже ищем тем же admit-контекстом.
         const coreAdmitCtx = admitCtxFor(input);
         let coreId: string = prog.exercises[0];
-        if (!hasCable && coreId === 'pallof_rotation_press') {
-          coreId = 'deadbug';
-          prog = corePlans.find((p: any) => p.function === 'anti_extension') || prog;
-        }
         // P0-3: авто-core проходит единый admit-гейт (травма спины/исключение/
-        // мобильность) — при блокировке ищем допустимую альтернативу, иначе не добавляем
+        // мобильность/оборудование) — при блокировке ищем допустимую альтернативу,
+        // иначе не добавляем
         if (!admitCombatExercise(coreId, coreAdmitCtx)) {
           const alt = corePlans.find((p: any) =>
             (p.exercises || []).some((x: string) => admitCombatExercise(x, coreAdmitCtx)),
@@ -1839,6 +2115,10 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       totalSets,
       totalTonnage,
       outsideLoad: outsideMetrics?.weeklyLoad,
+      // G11: поля добавляются только когда режим/неделя реально есть — старые
+      // планы не получают новых ключей (байт-в-байт).
+      ...(inSeasonWeek ? { inSeason: true } : {}),
+      ...(isPostFight ? { postFight: true } : {}),
     });
   }
 
@@ -1876,7 +2156,21 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // бюджет enforcement с учётом кондиции: каждый зал-сет ≠ кондиция-мин, 12мин zone2 ≈1 сет
   // Все числа бюджета — именованные в combat-budget-constants (E1.6), чтобы
   // их смысл и источник не терялись в инлайне.
+  const warnings: string[] = [];
+  const errors: string[] = [];
   for (const wk of weeksData) {
+    // G11: неделя в сезоне — объём ≤40% недельного бюджета. Срез идёт ДО
+    // бюджет-трима, иначе enforcement/его warning спорили бы с целью сезона.
+    if (wk.inSeason) {
+      const target = Math.round(weeklyBudget * IN_SEASON_SET_SHARE);
+      const before = wk.totalSets || 0;
+      const res = trimWeekToSets(wk, target);
+      if (res.shortfall > 0) {
+        warnings.push(
+          `Нед ${wk.week}: режим в сезоне срезал ${before}→${res.achieved} сетов (цель ${target}, минимум структуры)`,
+        );
+      }
+    }
     const condForWk =
       (input as any).conditioningMode !== 'off'
         ? conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, input.conditioningMode)
@@ -1943,9 +2237,6 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     perWeek: impactPerWeek,
   };
 
-  const warnings: string[] = [];
-  const errors: string[] = [];
-
   // Тапер РЕАЛЬНО срезает объём до своей же кривой (Bosquet −41…−60%), а не только
   // помечает неделю флагом: 4-дневный сплит упирался в пол 2 сета/упражнение, и
   // бой-неделя выходила 71% пика при обещанных 45–55% — гейт ниже блокировал план.
@@ -1978,6 +2269,39 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       const fact = taperFactLine(weeksData, fw, taperPeak);
       if (fact) rationale.push(fact);
     }
+  }
+  // G11: переходная неделя после боя — делод, объём ≤40% тапер-пика, вес без
+  // снижения. Цель считается от пика (taperPeakSets), а не от соседней недели.
+  if (postFightWeek != null) {
+    const pf = weeksData.find((w) => w.week === postFightWeek);
+    if (pf && taperPeak > 0) {
+      const target = Math.round(taperPeak * POST_FIGHT_SET_SHARE);
+      const res = trimWeekToSets(pf, target);
+      const pct = Math.round(((res.achieved || 0) / taperPeak) * 100);
+      if (res.shortfall > 0) {
+        warnings.push(
+          `Нед ${pf.week}: после боя срезал до ${res.achieved} сетов (цель ${target} = 40% пика ${taperPeak}, минимум структуры)`,
+        );
+      }
+      rationale.push(
+        `После боя (нед ${pf.week}): переходная неделя — объём ${res.achieved} сетов = ${pct}% тапер-пика ${taperPeak} (цель ${target} сетов), вес без снижения (прогрессия цикла не начисляется)`,
+      );
+    } else if (pf && taperPeak <= 0) {
+      // Пик не измерим (бой в 1–2-й неделе плана): объём не нормируем и не врём про %.
+      rationale.push(
+        `После боя (нед ${pf.week}): переходная неделя — тапер-пик не измерим (нет рабочих недель до тапера), объём не нормируем`,
+      );
+    }
+  } else if (taperCfg?.fightDate && validateTaperConfig(input.fightDate, input.startDate ?? null).length === 0) {
+    // Бой заканчивает план — недели после боя нет, и выдумывать её нельзя.
+    rationale.push(
+      'После боя: в плане нет недели после боя — нужен отдельный переходный блок (объём ↓, лёгкие сессии)',
+    );
+  }
+  // G11: факт по неделям «в сезоне» — число сессий, доля бюджета, вес и RIR.
+  if (inSeasonMode) {
+    const seasonLine = combatInSeasonRationaleLine(weeksData, weeklyBudget);
+    if (seasonLine) rationale.push(seasonLine);
   }
   // P1: финальные агрегаты и длительности — ВСЕГДА и ПОСЛЕ всех мутаций
   // (DUP/интенсивы/бюджет-трим/тапер-трим). Раньше totalTonnage считался до DUP
@@ -2030,17 +2354,36 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     if (hardSpar > 0) {
       const lmNeck = (COMBAT_LANDMARKS as any)[level]?.neck;
       const mev = lmNeck?.mev ?? 6;
+      // G11-review: недели в сезоне/после боя не блокируем (объём снижен намеренно),
+      // но и не пропускаем молча: дефицит шеи при hard spar — это риск, о нём
+      // говорим warning'ом с фактическим числом сетов.
+      const lowNeckLowWeeks: Array<{ week: number; neckSets: number; kind: string }> = [];
       const badWeek = weeksData.find((wk) => {
         if (wk.deload || wk.taper) return false;
         const neckSets = wk.sessions.reduce(
           (s, sess) => s + sess.exercises.filter((e) => e.id.includes('neck')).reduce((a, e) => a + e.sets, 0),
           0,
         );
-        return neckSets < mev;
+        if (neckSets >= mev) return false;
+        if (wk.inSeason || wk.postFight) {
+          lowNeckLowWeeks.push({
+            week: wk.week,
+            neckSets,
+            kind: wk.inSeason ? 'режим в сезоне' : 'переходная неделя после боя',
+          });
+          return false;
+        }
+        return true;
       });
       if (badWeek)
         errors.push(
           `Hard spar ${hardSpar}×/нед при шее ниже MEV ${mev} (нед ${badWeek.week}) — добавьте шею или уберите hard spar`,
+        );
+      // Одна честная строка (как и error выше), а не warning на каждую неделю сезона.
+      const lowNeck = lowNeckLowWeeks[0];
+      if (lowNeck)
+        warnings.push(
+          `Нед ${lowNeck.week}: ${lowNeck.kind} — шея ${lowNeck.neckSets} < MEV ${mev} при hard spar ${hardSpar}×/нед: объём снижен намеренно, но защиту шеи доберите или уберите hard spar`,
         );
     }
   }
@@ -2084,6 +2427,9 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   if (!hasNeck) warnings.push('Шея не покрыта ни в одной сессии — добавьте neck_harness.');
   // бюджет warning с учётом кондиции
   for (const wk of weeksData) {
+    // G11: в сезоне и после боя объём снижен намеренно (≤40% бюджета/пика) —
+    // бюджетный warning тут не совет, а шум.
+    if (wk.inSeason || wk.postFight) continue;
     const condForWk =
       (input as any).conditioningMode !== 'off'
         ? conditioningSessionsForWeek(wk.week, wk.phase as any, goal, outsideSessions, input.conditioningMode)
@@ -2193,7 +2539,8 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
     const lmNeck = (COMBAT_LANDMARKS as any)[level]?.neck;
     const mevNeck = lmNeck?.mev ?? 6;
     const neckBelowMev = weeksData.some((wk) => {
-      if (wk.deload || wk.taper) return false;
+      // G11: в сезоне и после боя неделя намеренно лёгкая — MEV-недобор не дефект.
+      if (wk.deload || wk.taper || wk.inSeason || wk.postFight) return false;
       const ns = wk.sessions.reduce(
         (s, sess) => s + sess.exercises.filter((e) => e.id.includes('neck')).reduce((a, e) => a + e.sets, 0),
         0,
@@ -2298,9 +2645,23 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // сохранённую запись (квота 20 планов), а самому плану не нужны.
   delete snap.diaryTrendCB;
   delete snap.diaryLastResultIndex;
+  delete snap.diaryFactProgress;
   // PRO-6: false/undefined не должны менять снимок (и id) — поле живёт только
   // при включённом режиме, как и в combatPlanId.
   if (snap.lowImpactMode !== true) delete snap.lowImpactMode;
+  // G14: структурный бой — только при включении; false не меняет снимок/id.
+  if (snap.fightSim !== true) delete snap.fightSim;
+  // G11: режим «в сезоне» — поля живут в снимке (и id) только при включённом
+  // режиме; off/undefined — байт-в-байт прежний снимок старых планов.
+  if (snap.seasonMode !== 'in_season') {
+    delete snap.seasonMode;
+    delete snap.inSeasonSessions;
+  } else if (snap.inSeasonSessions == null) {
+    delete snap.inSeasonSessions;
+  } else {
+    // в снимок — то же число, что читает сборка и хэш id (кламп 1–2)
+    snap.inSeasonSessions = inSeasonSessionCap;
+  }
   const plan: CombatPlan = {
     id: combatPlanId({ ...snap, discipline, goal, level, weeks, patternId: pattern.id }),
     discipline,
@@ -2487,6 +2848,16 @@ export function combatPlanId(input: any): string {
     // PRO-6: ключ добавляется только при включённом режиме — id планов без него
     // (undefined/false) остаётся прежним.
     ...(input?.lowImpactMode === true ? { lowImpactMode: true } : {}),
+    // G14: структурный блок боя — ключ только при включении, id старых планов
+    // не меняется.
+    ...(input?.fightSim === true ? { fightSim: true } : {}),
+    // G11: режим «в сезоне» — ключи только при явно включённом режиме, поэтому
+    // id старых планов (без сезона) не меняется. inSeasonSessions — только если
+    // задан; дефолт 2 и явная 2 дают разные id, как и прочие optional-входы.
+    ...(input?.seasonMode === 'in_season' ? { seasonMode: 'in_season' } : {}),
+    ...(input?.seasonMode === 'in_season' && input?.inSeasonSessions != null
+      ? { inSeasonSessions: clampInSeasonSessions(input.inSeasonSessions) }
+      : {}),
     mobilityRestrictions: canonicalInputValue(input?.mobilityRestrictions || null),
     travelMode: input?.travelMode || null,
     cyclePhase: input?.cyclePhase || null,

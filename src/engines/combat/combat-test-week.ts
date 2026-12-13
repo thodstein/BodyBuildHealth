@@ -57,6 +57,13 @@ function isDeloadWeek(w: CombatWeek): boolean {
   return w?.deload === true || w?.phase === 'deload';
 }
 
+/** G11-review: неделя «в сезоне» и переходная после боя — не хозяин теста:
+ *  там объём снижен намеренно (1–2 сессии / ≤40%), и тест-сессия сломала бы
+ *  обещание режима. */
+function isSeasonOrPostFight(w: CombatWeek): boolean {
+  return w?.inSeason === true || w?.postFight === true;
+}
+
 function isTestSession(sess: CombatSession): boolean {
   return sess?.sessionTag === COMBAT_TEST_SESSION_TAG;
 }
@@ -153,9 +160,11 @@ function testExercisesForWeek(
   return out;
 }
 
-/** Ближайшая делод-неделя к цели (не тапер, не последняя). */
+/** Ближайшая делод-неделя к цели (не тапер, не последняя, не сезон/после боя). */
 function nearestDeloadWeek(weeks: CombatWeek[], target: number, lastWeek: number): CombatWeek | null {
-  const deloads = weeks.filter((w) => isDeloadWeek(w) && !isTaperWeek(w) && weekOf(w) !== lastWeek);
+  const deloads = weeks.filter(
+    (w) => isDeloadWeek(w) && !isTaperWeek(w) && !isSeasonOrPostFight(w) && weekOf(w) !== lastWeek,
+  );
   if (deloads.length === 0) return null;
   let best = deloads[0];
   for (const w of deloads) {
@@ -166,11 +175,18 @@ function nearestDeloadWeek(weeks: CombatWeek[], target: number, lastWeek: number
   return best;
 }
 
-/** Последняя рабочая неделя перед тапером (и не последняя неделя плана). */
+/** Последняя рабочая неделя перед тапером (и не последняя неделя, не сезон/после боя). */
 function lastWorkingWeekBeforeTaper(weeks: CombatWeek[], lastWeek: number): CombatWeek | null {
   const taperStart = Math.min(...weeks.filter(isTaperWeek).map(weekOf));
   const working = weeks
-    .filter((w) => !isTaperWeek(w) && !isDeloadWeek(w) && weekOf(w) !== lastWeek && weekOf(w) < taperStart)
+    .filter(
+      (w) =>
+        !isTaperWeek(w) &&
+        !isDeloadWeek(w) &&
+        !isSeasonOrPostFight(w) &&
+        weekOf(w) !== lastWeek &&
+        weekOf(w) < taperStart,
+    )
     .sort((a, b) => weekOf(a) - weekOf(b));
   return working.length ? working[working.length - 1] : null;
 }
@@ -209,11 +225,22 @@ export function injectCombatTestWeek(plan: CombatPlan, every?: number | null): C
   const lastWeek = Math.max(...plan.weeksData.map(weekOf));
   const maxTestExercises = Math.min(MAX_TEST_EXERCISES, lim.maxExercises, lim.maxSets);
   const usedHosts = new Set<number>();
+  let noHostNoted = false;
 
   for (const target of targets) {
     const host =
       nearestDeloadWeek(plan.weeksData, target, lastWeek) || lastWorkingWeekBeforeTaper(plan.weeksData, lastWeek);
-    if (!host) continue;
+    if (!host) {
+      // G11-review: сезон/после боя исключены как хозяева; если других недель нет —
+      // честно говорим, что тест не добавлен, а не молчим.
+      if (!noHostNoted) {
+        noHostNoted = true;
+        result.notes.push(
+          '🧪 Тестовая неделя не добавлена: нет подходящей недели-хозяина (делод/рабочая до тапера; недели в сезоне и после боя исключены).',
+        );
+      }
+      continue;
+    }
     const hostNo = weekOf(host);
     if (usedHosts.has(hostNo)) continue;
     usedHosts.add(hostNo);

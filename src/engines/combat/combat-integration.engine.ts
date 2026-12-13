@@ -3,7 +3,8 @@
  */
 
 import type { CombatPlan } from './combat.types';
-import { cbSessionTagName } from './combat-builder.engine';
+import { cbSessionTagName, combatCue, combatStatus } from './combat-builder.engine';
+import { formatCombatWarmup } from './combat-warmup.engine';
 import { COMBAT_PCT_MAX, COMBAT_PCT_MIN } from './combat-pct';
 import type { SparringLoad } from './combat-sparring.engine';
 import { weightCutNutritionForWeek, weightCutFiberForWeek, weightCutOrsProtocol, combatWeightCutToMealInput } from './combat-weight-cut.engine';
@@ -139,6 +140,9 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
     deload: !!w.deload,
     sessions: (w.sessions || []).map(s => {
       const tag = String(s.sessionTag || '');
+      // G5: разминка сессии — готовая строка для UserSession.warmup (поле уже
+      // существует в типе ручной программы), без отдельных блоков/сетов.
+      const warm = formatCombatWarmup(s.warmup);
       return {
         id: `cbs_${plan.id}_${w.week}_${s.day}`,
         // Имя — человекочитаемое (cbSessionTagName: upper_power → «Верх · тяж»),
@@ -147,6 +151,7 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
         focus: tag,
         character: s.character || null,
         estimatedMin: s.durationMin,
+        ...(warm ? { warmup: warm.text } : {}),
         // День недели (0=Пн…6=Вс) из 1-based `day` сессии: без него календарь
         // ставил дни подряд от startDate и терял расписание программы.
         dayOfWeek: Math.max(0, Math.min(6, (s.day || 1) - 1)),
@@ -171,6 +176,9 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
           // deadbug/лодочку/изометрии шеи, и плеер не давал завершить сессию.
           const bodyweight = sets.length > 0 && sets.every(st => Number(st.weight) <= 0);
           const warmupSets = (e.warmupSets || []).map(wu => ({ load: wu.weight, reps: wu.reps }));
+          // G6: техника и статус — в одной заметке, но из разных полей (не теряем ни то, ни другое).
+          const cue = combatCue(e);
+          const status = combatStatus(e);
           return {
             id: `cbb_${plan.id}_${w.week}_${s.day}_${ei}`,
             type: e.role === 'primary' ? 'compound' : 'accessory',
@@ -178,7 +186,7 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
             muscle: e.group,
             role: e.role,
             character: e.character,
-            note: e.comment,
+            note: [cue, status].filter(Boolean).join(' · ') || undefined,
             sets,
             ...(bodyweight ? { isBodyweight: true } : {}),
             ...(warmupSets.length > 0 ? { warmupSets } : {}),

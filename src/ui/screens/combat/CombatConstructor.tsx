@@ -9,6 +9,7 @@ import React from 'react';
 import {
   buildCombatPlan,
   cbExerciseName,
+  cbTechniqueFor,
   resolveCombatSwapMeta,
   validateCombatPlan,
   weightForCombatExercise,
@@ -66,6 +67,7 @@ import {
   printCombatPlan,
 } from '../../../engines/combat/combat-print.engine';
 import { downloadCombatXlsx } from '../../../engines/combat/combat-xlsx.engine';
+import { buildCombatWarmup } from '../../../engines/combat/combat-warmup.engine';
 import { copyOrShareText, printHtmlApk, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
 import type { CombatInput, CombatPlan } from '../../../engines/combat/combat.types';
@@ -79,7 +81,7 @@ import {
   weightClassLimitValid,
   weightClassRulesetNote,
 } from '../../../engines/combat/combat-weight-class.engine';
-import { weightForCombatExerciseResolved } from '../../../engines/combat/combat-workmax';
+import { weightForCombatExerciseResolved, snapCombatWeightToEquipment } from '../../../engines/combat/combat-workmax';
 import { tempoForCB, restForCB } from '../../../engines/combat/combat-loading';
 import {
   validateSparringLoad,
@@ -518,6 +520,11 @@ export const CombatConstructor: React.FC = () => {
    *  Локальный стейт: в план попадает только при включении (иначе undefined —
    *  прежнее поведение и id). */
   const [lowImpactMode, setLowImpactMode] = React.useState(false);
+  /** G11: режим «в сезоне» — 1–2 силовые сессии, объём ≤40% бюджета. */
+  const [seasonMode, setSeasonMode] = React.useState<'off' | 'in_season'>('off');
+  const [inSeasonSessions, setInSeasonSessions] = React.useState<1 | 2>(2);
+  /** G14: структурный блок раундов/EMOM в кондиции. */
+  const [fightSim, setFightSim] = React.useState(false);
   /** G2: введённые веса тестовой недели (id → кг). Живут между пересборками,
    *  иначе «🧪 Взять из теста» терял факт и снова просил вписать. */
   const [testWeekResults, setTestWeekResults] = React.useState<Record<string, number>>({});
@@ -556,6 +563,10 @@ export const CombatConstructor: React.FC = () => {
       setDays(tpl.daysPerWeek);
       setPatternId(tpl.patternId);
       setPeriodizationModel(tpl.periodizationModel);
+      // G11: библиотечный цикл не задаёт сезонный режим — тумблер сбрасываем,
+      // иначе «кемп» молча собирается как 1-2 сессии × 40%.
+      setSeasonMode('off');
+      setInSeasonSessions(2);
       setStep('split');
       setMsg(`✦ Цикл «${tpl.name}» применён — проверьте сплит`);
       setTimeout(() => setMsg(''), 2600);
@@ -873,8 +884,11 @@ export const CombatConstructor: React.FC = () => {
       conditioningMode: conditioningMode as any,
       fightDate: fightDate || null,
       taperWeeks: fightDate ? taperWeeks : undefined,
+      seasonMode: seasonMode === 'in_season' ? 'in_season' : undefined,
+      inSeasonSessions: seasonMode === 'in_season' ? inSeasonSessions : undefined,
       startDate,
       fightMinutes: fightMinutes > 0 ? fightMinutes : undefined,
+      fightSim: fightSim === true ? true : undefined,
       bodyweight: bodyweight > 30 ? bodyweight : undefined,
       sex,
       age,
@@ -930,12 +944,15 @@ export const CombatConstructor: React.FC = () => {
       if (trend && trend.length) (input as any).diaryTrendCB = trend;
     } catch {}
     // P6: per-exercise индекс (лучший e1RM 28д) — мезоцикл читает покрытие, веса не меняет
+    // G13: факт по упражнению (верх диапазона при RIR<=2) — вход прогрессии веса.
     try {
-      const { combatLastResultIndex, loadDiaryLogsCBAsync } =
+      const { combatLastResultIndex, combatFactProgress, loadDiaryLogsCBAsync } =
         await import('../../../engines/combat/combat-diary.engine');
       const logs = await loadDiaryLogsCBAsync();
       const idx = combatLastResultIndex(logs || []);
       if (idx && Object.keys(idx).length) (input as any).diaryLastResultIndex = idx;
+      const fact = combatFactProgress(plan, logs || []);
+      if (Object.keys(fact).length) input.diaryFactProgress = fact;
     } catch {}
     // P0-6: кросс-мезо только для «нового» мезоцикла — повторная сборка с теми же
     // входами не бампает веса заново (было: 10 пересборов = +25 кг) и не смешивает дисциплины
@@ -1136,7 +1153,7 @@ export const CombatConstructor: React.FC = () => {
         // G2: pct привязан к весу — после ручной правки он устарел; бейдж
         // «% 1ПМ» обязан исчезнуть, а не врать старым процентом.
         ex.pct = undefined;
-        ex.workSets = ex.workSets.map(({ pct: _pct, ...s }) => ({ ...s, weight: patch.weight! }));
+        ex.workSets = ex.workSets.map(({ pct: _pct, targetVelocity: _vel, ...s }) => ({ ...s, weight: patch.weight! }));
         // PRO-4 review: разминка строилась под старый вес — пересчитываем лестницу.
         const warmup = rescaleWarmup(oldWeight, patch.weight, ex.warmupSets);
         if (warmup) ex.warmupSets = warmup;
@@ -1233,6 +1250,9 @@ export const CombatConstructor: React.FC = () => {
       const ex = sess.exercises.find((e) => e.id === exId);
       if (!ex) return prev;
       ex.id = newId;
+      // G6: техника — под новое упражнение (иначе остаётся подсказка прежнего);
+      // след замены остаётся статусом в comment.
+      ex.technique = cbTechniqueFor(newId);
       ex.name = meta.name;
       ex.group = meta.group;
       ex.pattern = meta.pattern;
@@ -1259,15 +1279,35 @@ export const CombatConstructor: React.FC = () => {
             });
         ex.weight = w;
         // PRO-4 review: новое упражнение — новая лестница разминки.
-        const warmup = rescaleWarmup(oldWeight, w, ex.warmupSets);
-        if (warmup) ex.warmupSets = warmup;
+        // P2-review: свой вес/0 кг — кг-лестница прежнего снаряда не остаётся;
+        // иначе в карточке «Отжимания» висели бы 40/60/75 кг от жима лёжа.
+        if (!(w > 0)) {
+          ex.warmupSets = [];
+        } else {
+          const warmup = rescaleWarmup(oldWeight, w, ex.warmupSets);
+          if (warmup) {
+            // шаг снаряда: гантели 2 кг, гиря 8/16/24/32, штанга 2.5 (P2-review)
+            const eq = snapAny?.equipment as string[] | undefined;
+            ex.warmupSets = warmup.map((st) => ({ ...st, weight: snapCombatWeightToEquipment(newId, st.weight, eq) }));
+          }
+        }
         ex.tempo = tempoForCB(newId, ex.role === 'primary', ex.character as any);
         ex.restSeconds = restForCB(ex.role === 'primary', ex.character as any, newId);
         // P1: плеер читает per-set rest (program-runtime) — синхронизируем сеты
         // после смены веса/темпа/отдыха, иначе новый отдых остаётся только на карточке.
-        ex.workSets = ex.workSets.map((st) => ({ ...st, weight: ex.weight, restSeconds: ex.restSeconds }));
+        // G2/G15: старые %1RM/скорость относятся к другому движению — снимаем.
+        ex.pct = undefined;
+        ex.workSets = ex.workSets.map(({ pct: _pct, targetVelocity: _vel, ...st }) => ({
+          ...st,
+          weight: ex.weight,
+          restSeconds: ex.restSeconds,
+        }));
         ex.comment = `↻ Замена: ${meta.name} — проверьте вес`;
       } catch {}
+      // G5: разминка — уровень СЕССИИ: после смены упражнения блок обязан
+      // соответствовать новому движению (id/группа старого больше не входят),
+      // поэтому пересобираем его из той же сессии и снимка входа.
+      sess.warmup = buildCombatWarmup(sess, copy.inputSnapshot);
       recomputeWeekAgg(copy.weeksData[wkIdx]);
       recomputeImpactLoad(copy);
       copy.validation = validateCombatPlan(copy);
@@ -1561,6 +1601,11 @@ export const CombatConstructor: React.FC = () => {
       // PRO-7: режим «без прыжков» — часть входа плана; без восстановления
       // тумблер показывал выключено, а следующий билд возвращал прыжки.
       setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
+      // G11: сезонный режим — часть входов плана; без восстановления пересборка
+      // молча вернула бы полный объём и новый id.
+      setSeasonMode((p as any)?.inputSnapshot?.seasonMode === 'in_season' ? 'in_season' : 'off');
+      setInSeasonSessions((p as any)?.inputSnapshot?.inSeasonSessions === 1 ? 1 : 2);
+      setFightSim((p as any)?.inputSnapshot?.fightSim === true);
       go('plan');
       doMsg(`📂 План блока (нед ${b.startWeek}-${b.startWeek + b.weeks - 1}) загружен в конструктор`);
     } catch {
@@ -2417,15 +2462,17 @@ export const CombatConstructor: React.FC = () => {
             <SectionCard icon="🛡️" title="Оборудование и ограничения">
               <Field label="Доступное оборудование">
                 <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
-                  {(['barbell', 'dumbbell', 'machine', 'cable', 'sled', 'other'] as const).map((eq) => (
-                    <ChipToggle
-                      key={eq}
-                      active={equipment.includes(eq)}
-                      onClick={() => setEquipment((s) => (s.includes(eq) ? s.filter((x) => x !== eq) : [...s, eq]))}
-                    >
-                      {(EQUIP_RU as any)[eq] || eq}
-                    </ChipToggle>
-                  ))}
+                  {(['barbell', 'dumbbell', 'machine', 'cable', 'sled', 'kettlebell', 'band', 'other'] as const).map(
+                    (eq) => (
+                      <ChipToggle
+                        key={eq}
+                        active={equipment.includes(eq)}
+                        onClick={() => setEquipment((s) => (s.includes(eq) ? s.filter((x) => x !== eq) : [...s, eq]))}
+                      >
+                        {(EQUIP_RU as any)[eq] || eq}
+                      </ChipToggle>
+                    ),
+                  )}
                 </div>
                 <div style={HINT_SM}>Пусто — доступно всё. Выбор фильтрует пул упражнений.</div>
               </Field>
@@ -2555,6 +2602,36 @@ export const CombatConstructor: React.FC = () => {
                   onChange={(v) => setFightMinutes(v)}
                 />
               </Field>
+              <CbSwitch
+                checked={fightSim}
+                onChange={setFightSim}
+                label="🥊 Структурный бой (раунды/EMOM)"
+                desc="Раунды из длительности кондиции; канон 3/1, индивидуальный норматив не заявляется"
+              />
+              <Field
+                label="Режим сезона"
+                hint="В сезоне: 1-2 силовые сессии, объём ≤40% бюджета, вес рабочих недель, RIR по цели (обычно 1-2)"
+              >
+                <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                  <ChipToggle active={seasonMode === 'off'} onClick={() => setSeasonMode('off')}>
+                    Обычный
+                  </ChipToggle>
+                  <ChipToggle active={seasonMode === 'in_season'} onClick={() => setSeasonMode('in_season')}>
+                    В сезоне
+                  </ChipToggle>
+                </div>
+              </Field>
+              {seasonMode === 'in_season' ? (
+                <Field label="Силовых сессий в неделю" hint="1-2; тапер по дате боя сохраняется">
+                  <div style={{ display: 'flex', gap: 7 }}>
+                    {([1, 2] as const).map((n) => (
+                      <ChipToggle key={n} active={inSeasonSessions === n} onClick={() => setInSeasonSessions(n)}>
+                        {n}
+                      </ChipToggle>
+                    ))}
+                  </div>
+                </Field>
+              ) : null}
               <InfoBanner tone="info">
                 Тапер по Bosquet: объём 0.65 → 0.45, интенсивность 90-95%, спарринг ↓
                 {age > 15 ? ', сауна 15-20′×3/нед' : ' (сауна исключена: teen-гейт)'}
@@ -3248,6 +3325,10 @@ export const CombatConstructor: React.FC = () => {
                         setDays(c.daysPerWeek);
                         setPeriodizationModel(c.periodizationModel);
                         setPatternId(c.patternId);
+                        // G11: цикл не умеет задавать сезонный режим — иначе кемп
+                        // молча превращался в 1-2 сессии × 40% от прошлого тумблера.
+                        setSeasonMode('off');
+                        setInSeasonSessions(2);
                         buzzStep();
                         setMsg(`✦ Цикл «${c.name}» применён — жмите «Собрать PRO-план»`);
                         setTimeout(() => setMsg(''), 2600);
@@ -3667,6 +3748,10 @@ export const CombatConstructor: React.FC = () => {
                       setPlan(p);
                       // PRO-7: восстановить lowImpactMode из снимка загруженного плана
                       setLowImpactMode((p as any)?.inputSnapshot?.lowImpactMode === true);
+                      // G11: сезонный режим — часть входов плана; без восстановления пересборка
+                      // молча вернула бы полный объём и новый id.
+                      setSeasonMode((p as any)?.inputSnapshot?.seasonMode === 'in_season' ? 'in_season' : 'off');
+                      setInSeasonSessions((p as any)?.inputSnapshot?.inSeasonSessions === 1 ? 1 : 2);
                       go('plan');
                       doMsg('📂 План загружен — правьте и сохраняйте');
                     }}

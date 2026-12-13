@@ -68,7 +68,12 @@ describe('сигнал he_pl_runtime: кто сообщает и кто слуш
 
     const calendar = read('src/ui/screens/TrainingScreen_parts/TrainingCalendarTab.tsx');
     expect(calendar).toContain('onPlRuntimeSaved(');
-    expect(calendar).not.toContain("addEventListener('storage', onStorage)");
+    // G7: у календаря есть свой storage-хендлер для журналов боя/плана, но не для
+    // he_pl_runtime — этот ключ обязан идти через onPlRuntimeSaved.
+    const storageStart = calendar.indexOf('const onStorage');
+    expect(storageStart).toBeGreaterThan(-1);
+    const storageHandler = calendar.slice(storageStart, calendar.indexOf('};', storageStart));
+    expect(storageHandler).not.toContain('he_pl_runtime');
   });
 });
 

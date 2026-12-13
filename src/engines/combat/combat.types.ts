@@ -43,11 +43,25 @@ export interface CombatInput {
   /** G2: фактический вес, вписанный в тестовую сессию (id → кг). Позволяет
    *  пересобрать план, не теряя уже введённый тест. */
   testWeekResults?: Record<string, number>;
+  /** G13: дневниковый факт по упражнению (верх диапазона при RIR<=2) — вход
+   *  прогрессии; в снимок/id не попадает (как diaryTrendCB). */
+  diaryFactProgress?: Record<
+    string,
+    { lastWeight: number; lastReps: number; lastRir: number; date: string; topOfRange: boolean }
+  >;
+  /** G14: структурный блок «раунды/EMOM» в кондиции (без новых нормативов). */
+  fightSim?: boolean;
   dupMode?: 'off' | 'power_endurance' | 'heavy_light' | 'conjugate';
   intensityTech?: 'none' | 'rest_pause' | 'myo_reps' | 'cluster' | 'contrast';
   // Методика и периодизация
   methodology?: 'compound_first' | 'pre_exhaust' | 'post_exhaust';
   periodizationModel?: 'atr_10' | 'linear_12' | 'conjugate' | 'camp_8' | 'linear';
+  /** G11: режим «в сезоне» (между боями) — 1–2 зальные сессии/нед, объём ≤40%
+   *  бюджета, без делода/тапера, вес рабочих недель. Не задан/`off` — прежнее
+   *  поведение байт-в-байт. */
+  seasonMode?: 'off' | 'in_season';
+  /** G11: сколько зальных сессий оставить в неделю в сезоне (по умолчанию 2). */
+  inSeasonSessions?: 1 | 2;
   conditioningMode?: 'auto' | 'off' | 'alactic' | 'lactic' | 'aerobic';
   fightDate?: string | null; // ISO date боя — для тапера
   taperWeeks?: number; // 1 | 2
@@ -118,6 +132,29 @@ export interface CombatSet {
   /** G2: %1RM целым числом 30..110. Ставится только от РЕАЛЬНОГО якоря
    *  пользователя (workMaxByExercise/workMax); кг в `weight` остаются. */
   pct?: number;
+  /** G15: целевая скорость штанги (м/с) — только при реальном `pct` и
+   *  калибруемом движении; НЕ прескрипция по самочувствию. */
+  targetVelocity?: number;
+}
+
+/** G5: пункт сессионной разминки. Это НЕ упражнение плана: не входит в сеты,
+ *  бюджет сессии и объём, поэтому живёт отдельно от `exercises`. */
+export interface CombatWarmupItem {
+  id: string;
+  label: string;
+  sets: number;
+  reps: number;
+  note?: string;
+}
+
+/** G5: разминка сессии — уровень сессии, не список упражнений. */
+export interface CombatWarmupBlock {
+  /** Длительность блока, мин (3′ пульс + мобилити + активация). */
+  min: number;
+  /** Общая часть — фиксированный текст пульса. */
+  general: string;
+  mobility: CombatWarmupItem[];
+  activation: CombatWarmupItem[];
 }
 
 export interface CombatExercise {
@@ -135,7 +172,11 @@ export interface CombatExercise {
   warmupSets?: CombatSet[];
   tempo?: string;
   restSeconds?: number;
+  /** G6: статус упражнения (делод/тапер/весогонка/конфликт/щадящий/замена).
+   *  Техника больше не пишется сюда — см. `technique`. */
   comment?: string;
+  /** G6: техника (подсказка по выполнению) — отдельно от статуса. */
+  technique?: string;
   /** Длительность удержания (с), если упражнение изометрическое (P0-13). */
   holdSeconds?: number;
   /** G2: %1RM, общий для всех рабочих сетов (зеркало, когда pct у сетов совпадает). */
@@ -151,6 +192,8 @@ export interface CombatSession {
   character: 'тяж' | 'памп' | 'лёг';
   exercises: CombatExercise[];
   durationMin?: number;
+  /** G5: сессионная разминка (прикрепляется финализатором; в сеты/бюджет не входит). */
+  warmup?: CombatWarmupBlock;
 }
 
 export interface CombatWeek {
@@ -164,6 +207,11 @@ export interface CombatWeek {
   outsideLoad?: number;
   /** G2: в неделю вставлена тестовая сессия (флаг для UI/печати). */
   testWeek?: boolean;
+  /** G11: неделя в режиме «в сезоне» — намеренно низкий объём (1–2 сессии,
+   *  ≤40% бюджета), это не делод/тапер. */
+  inSeason?: boolean;
+  /** G11: переходная неделя после боя (делод с объёмом ≤40% тапер-пика). */
+  postFight?: boolean;
 }
 
 export interface CombatPlan {

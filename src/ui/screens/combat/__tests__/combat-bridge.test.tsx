@@ -6,6 +6,8 @@
  */
 import { describe, expect, it, beforeEach } from 'vitest';
 import React from 'react';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { render, screen, cleanup, act } from '@testing-library/react';
 import { CombatConstructor } from '../CombatConstructor';
 import { applyToPlanner, clearPlannerApply } from '../../TrainingScreen_parts/planner-bridge';
@@ -17,7 +19,11 @@ function seedBridge(kind: string, data: unknown) {
 
 describe('Мост combat_cycle → CombatConstructor', () => {
   beforeEach(() => {
-    try { localStorage.clear(); } catch { /* ignore */ }
+    try {
+      localStorage.clear();
+    } catch {
+      /* ignore */
+    }
     cleanup();
   });
 
@@ -36,18 +42,34 @@ describe('Мост combat_cycle → CombatConstructor', () => {
   });
 
   it('подхватывает цикл живьём (уже открыт)', () => {
-    try { localStorage.removeItem('he_planner_apply'); } catch { /* ignore */ }
+    try {
+      localStorage.removeItem('he_planner_apply');
+    } catch {
+      /* ignore */
+    }
     const { container } = render(<CombatConstructor />);
-    act(() => { applyToPlanner({ kind: 'combat_cycle', label: 'Base', data: { cycleId: 'cb-wrestle-base-6' } }); });
+    act(() => {
+      applyToPlanner({ kind: 'combat_cycle', label: 'Base', data: { cycleId: 'cb-wrestle-base-6' } });
+    });
     expect(container.querySelector('.cb-msg')?.textContent).toContain('база');
     clearPlannerApply();
+  });
+
+  it('библиотечный цикл сбрасывает сезонный режим (не молча 1-2 сессии)', () => {
+    const src = readFileSync(resolve(__dirname, '../CombatConstructor.tsx'), 'utf8');
+    const at = src.indexOf('const applyCombatCycle');
+    expect(at).toBeGreaterThan(-1);
+    const body = src.slice(at, at + 1400);
+    expect(body).toContain("setSeasonMode('off')");
+    expect(body).toContain('setInSeasonSessions(2)');
   });
 
   it('weakpoints с combat-полями применяется с флешем', () => {
     const { container } = render(<CombatConstructor />);
     act(() => {
       applyToPlanner({
-        kind: 'weakpoints', label: 'diag',
+        kind: 'weakpoints',
+        label: 'diag',
         data: { combatConcussion: 1, combatSparringCap: 0, combatAsymmetry: 'left' },
       });
     });
@@ -59,7 +81,8 @@ describe('Мост combat_cycle → CombatConstructor', () => {
     const { container } = render(<CombatConstructor />);
     act(() => {
       applyToPlanner({
-        kind: 'weakpoints', label: 'diag',
+        kind: 'weakpoints',
+        label: 'diag',
         data: { combatNeckLevel: 3, combatAsymmetry: 'right' },
       });
     });

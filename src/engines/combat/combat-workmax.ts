@@ -5,6 +5,8 @@
  * затем эвристика от bodyweight/дефолтов.
  */
 
+import { cbEquipmentOf } from './combat-equipment';
+
 export type CombatWorkMax = Record<string, number>;
 export type CombatWorkMaxByExercise = Record<string, number>;
 
@@ -66,6 +68,13 @@ const DEFAULTS: Record<string, number> = {
   landmine_press: 30,
   battle_rope: 0,
   sledge_hammer: 8,
+  // G8-review: гантельные базы. row_db — та же тяга одной рукой, что single_arm_row (32);
+  // goblet_squat намеренно НЕ выводится из штангового приседа (0.85×quads дал бы
+  // 80-100 кг гантель, которых не бывает). Рабочий дефолт — 24 кг; гантель
+  // округляется шагом 2 кг (см. weightForCombatExerciseResolved), поэтому
+  // двойного 24→25→26 больше нет. Правится вручную в карточке.
+  row_db: 32,
+  goblet_squat: 24,
 };
 
 // маппинг combat id → ключи workMax (групповые)
@@ -130,6 +139,26 @@ export const MUSCLE_FOR: Record<string, string> = {
   broad_jump: 'legs',
   battle_rope: 'core',
   sledge_hammer: 'core',
+  // G8: замены того же паттерна (вес считается от группового workMax, не выдуман)
+  bench_db: 'chest',
+  bench_floor: 'chest',
+  pushup: 'chest',
+  row_db: 'back',
+  row_tbar: 'back',
+  seated_row: 'back',
+  row_inverted: 'back',
+  pulldown: 'back',
+  chinup: 'back',
+  ohp_seated: 'shoulders',
+  db_press: 'shoulders',
+  hack_squat: 'quads',
+  leg_press: 'quads',
+  squat_ssb: 'quads',
+  deadlift: 'legs',
+  rdl_db: 'hamstrings',
+  cable_woodchop: 'core',
+  pallof_press: 'core',
+  farmer_walk: 'grip',
 };
 
 // bodyweight эвристики (когда нет workMax)
@@ -148,7 +177,7 @@ export function getCombatWorkMax(
   exId: string,
   workMaxByExercise?: CombatWorkMaxByExercise | null,
   workMax?: CombatWorkMax | null,
-  bodyweight?: number | null
+  bodyweight?: number | null,
 ): number | null {
   // 1) точный по упражнению
   if (workMaxByExercise) {
@@ -185,7 +214,9 @@ export function getCombatWorkMax(
       pullup: ['pullup', 'back'],
     };
     const al = alias[exId];
-    if (al) for (const k of al) if (typeof (workMax as any)[k] === 'number' && (workMax as any)[k] > 0) return (workMax as any)[k];
+    if (al)
+      for (const k of al)
+        if (typeof (workMax as any)[k] === 'number' && (workMax as any)[k] > 0) return (workMax as any)[k];
   }
   // 3) bodyweight эвристика
   if (typeof bodyweight === 'number' && Number.isFinite(bodyweight) && bodyweight > 30) {
@@ -197,9 +228,50 @@ export function getCombatWorkMax(
   return null;
 }
 
+/**
+ * G8: шаг снаряда для СГЕНЕРИРОВАННЫХ весов. Применяется только когда список
+ * оборудования задан явно; пустой/отсутствующий список — легаси-поведение
+ * (байт-в-байт те же планы).
+ *
+ *  • штанга — 2.5 кг (канон билдера, roundWeightCB);
+ *  • гантели/тренажёр/блоки — 2 кг: канона шага гантелей в репо нет, 2 кг —
+ *    реальный шаг стоек (1.25 кг — это блин на гриф, а не гантель);
+ *  • гиря — ближайшая из 8/16/24/32 кг (гирь 22.5/25 кг не бывает). Потолок
+ *    32 кг осознанный: 40 кг снапнется в 32, а не в несуществующую/недоступную
+ *    гирю (в зале по умолчанию стойка 8/16/24/32); вес выше 32 — повод вписать
+ *    точный workMax, а не ждать 40 из эвристики;
+ *  • резинки/свой вес/санки/прочее — без изменений (кг там не дробятся).
+ */
+export function snapCombatWeightToEquipment(id: string, weight: number, equipment?: string[] | null): number {
+  if (typeof weight !== 'number' || !Number.isFinite(weight) || weight <= 0) return weight;
+  if (!Array.isArray(equipment) || equipment.length === 0) return weight;
+  switch (cbEquipmentOf(id)) {
+    case 'barbell':
+      return Math.round(weight / 2.5) * 2.5;
+    case 'dumbbell':
+    case 'machine':
+    case 'cable':
+      return Math.round(weight / 2) * 2;
+    case 'kettlebell': {
+      const kbWeights = [8, 16, 24, 32];
+      let best = kbWeights[0];
+      for (const kb of kbWeights) if (Math.abs(kb - weight) < Math.abs(best - weight)) best = kb;
+      return best;
+    }
+    default:
+      return weight;
+  }
+}
+
 export function weightForCombatExerciseResolved(
   exId: string,
-  opts: { workMaxByExercise?: CombatWorkMaxByExercise | null; workMax?: CombatWorkMax | null; bodyweight?: number | null; goalMult?: number; outsideMult?: number }
+  opts: {
+    workMaxByExercise?: CombatWorkMaxByExercise | null;
+    workMax?: CombatWorkMax | null;
+    bodyweight?: number | null;
+    goalMult?: number;
+    outsideMult?: number;
+  },
 ): number {
   const bw = getCombatWorkMax(exId, opts.workMaxByExercise, opts.workMax, opts.bodyweight);
   const base = bw ?? DEFAULTS[exId] ?? 50;
@@ -213,5 +285,11 @@ export function weightForCombatExerciseResolved(
   if (exId.includes('carry') && exId !== 'suitcase_carry') {
     // carry — вес сохраняем
   }
-  return Math.round((base * gm * om) / 2.5) * 2.5;
+  const raw = base * gm * om;
+  // G8: гантель живёт на шаге 2 кг, а не на штанговых 2.5. Общий 2.5-шаг давал
+  // дефолт гоблета 24 → 25, после чего снап по оборудованию превращал 25 в 26:
+  // спортсмен получал «26 кг» там, где посчитано 24. Округляем шагом снаряда
+  // сразу (снап ниже остаётся идемпотентным).
+  if (cbEquipmentOf(exId) === 'dumbbell') return Math.round(raw / 2) * 2;
+  return Math.round(raw / 2.5) * 2.5;
 }

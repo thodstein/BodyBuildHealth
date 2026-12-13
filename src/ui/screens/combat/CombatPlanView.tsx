@@ -31,8 +31,15 @@ import { CbVariants } from './cb-variants';
 import { CbCampMeasurementsCard } from './cb-camp-measurements';
 import { CbFightWeekCard } from './cb-fight-week';
 import { CbPlanFactCard } from './cb-plan-fact';
-import { cbExerciseName } from '../../../engines/combat/combat-builder.engine';
+import {
+  cbExerciseName,
+  cbSwapCandidates,
+  combatCue,
+  combatStatus,
+} from '../../../engines/combat/combat-builder.engine';
 import { combatToNutritionPayload } from '../../../engines/combat/combat-integration.engine';
+import { formatCombatWarmup } from '../../../engines/combat/combat-warmup.engine';
+import { formatCombatFightSimLine } from '../../../engines/combat/combat-fight-sim.engine';
 import { ffmFromProfile } from '../../../engines/combat/combat-measurements.engine';
 
 /** G2: подпись %1RM по сетап (топ-сет 100 и бэкофф 90 → «90–100% 1ПМ»). */
@@ -45,16 +52,29 @@ function pctBadgeLabel(ex: { pct?: number; workSets?: Array<{ pct?: number }> })
   const hi = Math.max(...pcts);
   return lo === hi ? `${lo}% 1ПМ` : `${lo}–${hi}% 1ПМ`;
 }
+/** G15: целевая скорость — только у сетов, где есть реальный %1RM и профиль движения.
+ *  Подпись агрегирует min–max по сетам (топ-сет и бэкоффы), как `% 1ПМ`. */
+function velocityBadgeLabel(ex: { workSets?: Array<{ targetVelocity?: number }> }): string | null {
+  const velocities = (ex.workSets || [])
+    .map((s) => s.targetVelocity)
+    .filter((v): v is number => typeof v === 'number' && Number.isFinite(v));
+  if (!velocities.length) return null;
+  const lo = Math.min(...velocities);
+  const hi = Math.max(...velocities);
+  const fmt = (v: number) => v.toFixed(2);
+  return lo === hi ? `v ${fmt(lo)} м/с` : `v ${fmt(lo)}–${fmt(hi)} м/с`;
+}
 import { useProfileSection } from '../../../core/profile-manager';
 import { combatMesocycleSummary } from '../../../engines/combat/combat-mesocycle';
 import type { DiaryTrendCB } from '../../../engines/combat/combat-diary.engine';
-import { CB_STRICT_GROUPS, cbStrictGroupFor, admitCombatExercise } from '../../../engines/combat/combat-selection';
+import { admitCombatExercise } from '../../../engines/combat/combat-selection';
 import {
   buildCombatPrintHtml,
   buildCombatPlanIcs,
   downloadCombatCsv,
   downloadCombatIcs,
   printCombatPlan,
+  printCombatSessionPlan,
 } from '../../../engines/combat/combat-print.engine';
 import { downloadCombatXlsx } from '../../../engines/combat/combat-xlsx.engine';
 import { copyOrShareText, shareOutcomeLabel } from '../../../core/apk-share';
@@ -794,14 +814,34 @@ export const CombatPlanView: React.FC<Props> = ({
                 <span style={{ fontWeight: 700, color: '#fff' }}>{ruLabel(PHASE_RU, shown.weeksData[wi]?.phase)}</span>
                 <span style={{ color: TEXT_3 }}>·</span>
                 {week.length ? (
-                  week.map((s: any, si: number) => (
-                    <Highlight
-                      key={si}
-                      color={s.modality === 'alactic' ? '#a855f7' : s.modality === 'lactic' ? '#ef4444' : '#0ea5e9'}
-                    >
-                      {`${s.modality} ${s.durationMin}′ ${s.intervals || ''}`.trim()}
-                    </Highlight>
-                  ))
+                  week.map((s: any, si: number) => {
+                    // G14: формат боя — отдельной строкой ПОД интервалами сессии
+                    // (интервалы не заменяем); без блока рендер прежний.
+                    const fightSimLine = formatCombatFightSimLine(s.fightSim);
+                    return (
+                      <div key={si} style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                        <Highlight
+                          color={s.modality === 'alactic' ? '#a855f7' : s.modality === 'lactic' ? '#ef4444' : '#0ea5e9'}
+                        >
+                          {`${s.modality} ${s.durationMin}′ ${s.intervals || ''}`.trim()}
+                        </Highlight>
+                        {fightSimLine ? (
+                          <span
+                            data-cb="cond-fightsim"
+                            style={{ fontSize: 10, color: TEXT_3, fontWeight: 700 }}
+                            title={s.fightSim?.note || undefined}
+                          >
+                            {fightSimLine}
+                          </span>
+                        ) : null}
+                        {fightSimLine && s.fightSim?.note ? (
+                          <span style={{ fontSize: 9, lineHeight: 1.3, color: TEXT_3, opacity: 0.8 }}>
+                            {s.fightSim.note}
+                          </span>
+                        ) : null}
+                      </div>
+                    );
+                  })
                 ) : (
                   <span style={{ color: TEXT_3 }}>
                     {condMode === 'off'
@@ -981,7 +1021,35 @@ export const CombatPlanView: React.FC<Props> = ({
                     >
                       {ruLabel(PHASE_RU, wk.phase)}
                     </span>
-                    {wk.deload ? (
+                    {wk.inSeason ? (
+                      <span
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: 6,
+                          background: 'rgba(168,85,247,0.15)',
+                          color: '#d8b4fe',
+                          border: '1px solid rgba(168,85,247,0.3)',
+                          fontWeight: 700,
+                        }}
+                      >
+                        в сезоне
+                      </span>
+                    ) : null}
+                    {wk.postFight ? (
+                      <span
+                        style={{
+                          padding: '2px 7px',
+                          borderRadius: 6,
+                          background: 'rgba(34,197,94,0.15)',
+                          color: '#86efac',
+                          border: '1px solid rgba(34,197,94,0.3)',
+                          fontWeight: 700,
+                        }}
+                      >
+                        после боя
+                      </span>
+                    ) : null}
+                    {wk.deload && !wk.postFight ? (
                       <span
                         style={{
                           padding: '2px 7px',
@@ -1079,16 +1147,20 @@ export const CombatPlanView: React.FC<Props> = ({
                     className="cb-plan-copyweek"
                     onClick={async () => {
                       const txt = wk.sessions
-                        .map(
-                          (s) =>
+                        .map((s) => {
+                          const warm = formatCombatWarmup(s.warmup);
+                          return (
                             `${s.sessionTag} (${s.character}) д${s.day}:\n` +
+                            (warm ? `  ${warm.text}\n` : '') +
                             s.exercises
-                              .map(
-                                (e) =>
-                                  `  ${e.name} ${e.sets}x${e.reps} ${e.weight ? e.weight + 'кг' : ''} RIR${e.rir} ${e.tempo} отдых${e.restSeconds}с${e.comment ? ' // ' + e.comment : ''}`,
-                              )
-                              .join('\n'),
-                        )
+                              .map((e) => {
+                                const cue = combatCue(e);
+                                const status = combatStatus(e);
+                                return `  ${e.name} ${e.sets}x${e.reps} ${e.weight ? e.weight + 'кг' : ''} RIR${e.rir} ${e.tempo} отдых${e.restSeconds}с${cue ? ' // ' + cue : ''}${status ? ' // ' + status : ''}`;
+                              })
+                              .join('\n')
+                          );
+                        })
                         .join('\n\n');
                       const outcome = await copyOrShareText(
                         `Неделя ${wk.week} ${wk.phase}\n` + txt,
@@ -1111,6 +1183,7 @@ export const CombatPlanView: React.FC<Props> = ({
 
                 {wk.sessions.map((sess, si) => {
                   const sOpen = sessOpen(wk.week, sess.day, si);
+                  const warm = formatCombatWarmup(sess.warmup);
                   return (
                     <div
                       key={sess.day}
@@ -1260,6 +1333,50 @@ export const CombatPlanView: React.FC<Props> = ({
                           >
                             ▶ Выполнить
                           </button>
+                          {/* G12: карточка ровно этой сессии — разминка, сеты построчно,
+                              техника и отдых. Экспорт-грид не трогаем. */}
+                          <button
+                            className="cb-plan-print-sess"
+                            data-cb="cb-plan-print-sess"
+                            onClick={async () => {
+                              const ok = await printCombatSessionPlan(shown, wk.week, sess.day);
+                              doMsg(ok ? 'Печать сессии открыта' : 'Печать сессии недоступна');
+                            }}
+                            disabled={blocked}
+                            title={blocked ? blockedTitle : 'Распечатать только эту сессию'}
+                            style={{
+                              ...BTN,
+                              width: '100%',
+                              minHeight: 44,
+                              padding: '10px 14px',
+                              marginBottom: 8,
+                              fontSize: 13,
+                              borderRadius: 12,
+                              ...blockedDim,
+                            }}
+                          >
+                            🖨 Печать сессии
+                          </button>
+                          {/* G5: разминка сессии — текст без контролов; маркеры `cb-plan-*` не меняются. */}
+                          {warm && (
+                            <div
+                              className="cb-plan-warmup"
+                              data-cb="cb-plan-warmup"
+                              style={{
+                                fontSize: 11,
+                                lineHeight: 1.45,
+                                color: '#fff',
+                                opacity: 0.85,
+                                background: 'rgba(96,165,250,0.07)',
+                                borderLeft: '2px solid rgba(96,165,250,0.30)',
+                                padding: '6px 8px',
+                                borderRadius: 6,
+                                marginBottom: 8,
+                              }}
+                            >
+                              {warm.text}
+                            </div>
+                          )}
                           {sess.exercises.map((ex, exIdx) => (
                             <div
                               key={ex.id}
@@ -1374,6 +1491,22 @@ export const CombatPlanView: React.FC<Props> = ({
                                         }}
                                       >
                                         {pctBadgeLabel(ex)}
+                                      </span>
+                                    ) : null}
+                                    {velocityBadgeLabel(ex) ? (
+                                      <span
+                                        style={{
+                                          fontSize: 11,
+                                          fontWeight: 700,
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'rgba(14,165,233,0.12)',
+                                          color: '#7dd3fc',
+                                          border: '0.5px solid rgba(14,165,233,0.25)',
+                                        }}
+                                        title="Целевая скорость по профилю движения при этом %1RM"
+                                      >
+                                        {velocityBadgeLabel(ex)}
                                       </span>
                                     ) : null}
                                     <span
@@ -1544,26 +1677,48 @@ export const CombatPlanView: React.FC<Props> = ({
                                   }}
                                   options={[
                                     { id: ex.id, label: `${cbExerciseName(ex.id)} · текущий` },
-                                    ...(cbStrictGroupFor(ex.id) ? CB_STRICT_GROUPS[cbStrictGroupFor(ex.id)!] : [])
+                                    // G8: замена по паттерну движения, а не только по узкой
+                                    // STRICT-группе (шея/хват/ротация/плио). Порядок и admit —
+                                    // внутри cbSwapCandidates; фильтр ниже — второй рубеж PRO-6.
+                                    ...cbSwapCandidates(ex.id, admitCtx)
                                       .filter((id) => id !== ex.id && admitCombatExercise(id, admitCtx))
                                       .map((id) => ({ id, label: cbExerciseName(id) })),
                                   ]}
                                 />
                               </div>
 
-                              {ex.comment && (
+                              {/* G6: техника (подсказка) и статус (делод/тапер/весогонка/конфликт/щадящий)
+                                  — раздельные строки: comment больше не смешивает их. */}
+                              {combatCue(ex) && (
                                 <div
+                                  className="cb-plan-cue"
                                   style={{
                                     fontSize: 11,
-                                    color: '#fff',
-                                    background: 'rgba(168,85,247,0.06)',
-                                    borderLeft: '2px solid rgba(168,85,247,0.28)',
+                                    color: '#c4b5fd',
+                                    background: 'rgba(139,92,246,0.07)',
+                                    borderLeft: '2px solid rgba(167,139,250,0.35)',
                                     padding: '6px 8px',
                                     borderRadius: 6,
                                     marginTop: 6,
                                   }}
                                 >
-                                  {ex.comment}
+                                  🧭 {combatCue(ex)}
+                                </div>
+                              )}
+                              {combatStatus(ex) && (
+                                <div
+                                  className="cb-plan-status"
+                                  style={{
+                                    fontSize: 11,
+                                    color: '#fcd34d',
+                                    background: 'rgba(245,158,11,0.07)',
+                                    borderLeft: '2px solid rgba(245,158,11,0.32)',
+                                    padding: '6px 8px',
+                                    borderRadius: 6,
+                                    marginTop: 6,
+                                  }}
+                                >
+                                  ⚑ {combatStatus(ex)}
                                 </div>
                               )}
                               {ex.warmupSets && ex.warmupSets.length > 0 && (

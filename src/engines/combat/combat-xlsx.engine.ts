@@ -7,7 +7,16 @@ import type { CombatPlan } from './combat.types';
 import { ruCount, RU_SETS } from '../ru-plural';
 import { getCombat } from './combat-volume';
 import { weekGroupSets } from './combat-groups';
-import { cbSessionTagName, cbDisciplineName, cbAnnualPhaseName } from './combat-builder.engine';
+import {
+  cbSessionTagName,
+  cbDisciplineName,
+  cbAnnualPhaseName,
+  combatCue,
+  combatStatus,
+} from './combat-builder.engine';
+import { formatCombatWarmup } from './combat-warmup.engine';
+import { combatFightSimMetaValue } from './combat-fight-sim.engine';
+import { combatSetLines } from './combat-print.engine';
 import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
 import { buildMealSchedule, type MealSchedule } from './combat-meal-schedule';
 import { saveBlobApk, saveTextFileApk } from '../../core/apk-share';
@@ -136,10 +145,12 @@ export function buildCombatXlsxHtml(plan: CombatPlan): string {
           const exRows = s.exercises
             .map(
               (e) =>
-                `<tr><td>${escCell(e.name)}</td><td>${e.sets}×${escCell(e.reps)}</td><td>${e.weight}кг</td><td>RIR${e.rir}</td><td>${escCell(e.tempo || '')}</td><td>${e.restSeconds || ''}с</td><td style="font-size:9px;">${escCell(e.comment || '')}</td></tr>`,
+                `<tr><td>${escCell(e.name)}</td><td>${e.sets}×${escCell(e.reps)}</td><td>${e.weight}кг</td><td>RIR${e.rir}</td><td>${escCell(e.tempo || '')}</td><td>${e.restSeconds || ''}с</td><td style="font-size:9px;">${escCell(combatCue(e) || '')}</td><td style="font-size:9px;">${escCell(combatStatus(e) || '')}</td></tr>`,
             )
             .join('');
-          return `<h4 style="margin:8px 0 4px;color:${col};">День ${s.day} · ${escCell(cbSessionTagName(s.sessionTag))} · ${escCell(s.character)} · ${s.durationMin || ''}′</h4><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px;"><tr style="background:#f3f4f6;"><th>Упражнение</th><th>Сеты×Повт</th><th>Вес</th><th>RIR</th><th>Темп</th><th>Отдых</th><th>Коммент</th></tr>${exRows}</table>`;
+          // G5: разминка сессии — та же строка, что в печати (между заголовком и таблицей).
+          const warm = formatCombatWarmup(s.warmup);
+          return `<h4 style="margin:8px 0 4px;color:${col};">День ${s.day} · ${escCell(cbSessionTagName(s.sessionTag))} · ${escCell(s.character)} · ${s.durationMin || ''}′</h4>${warm ? `<p style="font-size:10px;margin:0 0 4px;color:#374151;">${escCell(warm.text)}</p>` : ''}<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px;"><tr style="background:#f3f4f6;"><th>Упражнение</th><th>Сеты×Повт</th><th>Вес</th><th>RIR</th><th>Темп</th><th>Отдых</th><th>Техника</th><th>Комментарий</th></tr>${exRows}</table>`;
         })
         .join('');
       return `<div style="border-left:4px solid ${col};background:${col}0a;padding:8px;margin:8px 0;"><h3 style="margin:0 0 6px;color:${col};">Неделя ${w.week} · ${escCell(cbAnnualPhaseName(w.phase))}${w.deload ? ' · делод' : (w as any).taper ? ' · тапер' : ''} · ${ruCount(w.totalSets || 0, RU_SETS)} ${(w as any).totalTonnage ? `· ${((w as any).totalTonnage / 1000).toFixed(1)}т` : ''}</h3>${sessHtml}</div>`;
@@ -161,6 +172,11 @@ export function buildCombatXlsxHtml(plan: CombatPlan): string {
       ? `<tr><td>Ударная нагрузка</td><td>ударных ${plan.impactLoad.jumpSets} · hard spar ${plan.impactLoad.hardSparSessions}/нед</td></tr>`
       : '',
     snap.lowImpactMode === true ? `<tr><td>Режим</td><td>меньше ударной нагрузки</td></tr>` : '',
+    (() => {
+      // G14: «Бой: …» — только если блок реально есть в кондиции плана.
+      const fight = combatFightSimMetaValue(plan.conditioning);
+      return fight ? `<tr><td>Бой</td><td>${escCell(fight)}</td></tr>` : '';
+    })(),
   ]
     .filter(Boolean)
     .join('');
@@ -185,15 +201,39 @@ export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
       'Упражнение',
       'Сеты',
       'Повторы',
+      'Подходы',
       'Вес кг',
       'RIR',
       'Темп',
       'Отдых с',
+      'Техника',
       'Коммент',
     ];
     const rows: any[][] = [header];
     for (const w of plan.weeksData) {
       for (const s of w.sessions) {
+        // G5: разминка сессии — отдельной строкой перед упражнениями дня
+        // (тот же текст, что в печати/HTML-XLSX).
+        const warm = formatCombatWarmup(s.warmup);
+        if (warm) {
+          rows.push([
+            w.week,
+            cbAnnualPhaseName(w.phase),
+            s.day,
+            cbSessionTagName(s.sessionTag),
+            s.character,
+            'Разминка',
+            '',
+            '',
+            warm.text,
+            '',
+            '',
+            '',
+            '',
+            '',
+            '',
+          ]);
+        }
         for (const e of s.exercises) {
           rows.push([
             w.week,
@@ -204,11 +244,14 @@ export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
             e.name,
             e.sets,
             e.reps,
+            // G6: по-сетовый текст — тот же helper, что в печати (P2 review)
+            combatSetLines(e).join('\n'),
             e.weight,
             e.rir,
             e.tempo || '',
             e.restSeconds || '',
-            e.comment || '',
+            combatCue(e) || '',
+            combatStatus(e) || '',
           ]);
         }
       }
@@ -223,10 +266,12 @@ export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
       { wch: 22 },
       { wch: 6 },
       { wch: 8 },
+      { wch: 46 },
       { wch: 8 },
       { wch: 6 },
       { wch: 10 },
       { wch: 8 },
+      { wch: 34 },
       { wch: 24 },
     ];
     XLSX.utils.book_append_sheet(wb, ws1, 'План');
@@ -279,6 +324,9 @@ export function buildCombatXlsxBuffer(plan: CombatPlan): Uint8Array {
         `ударных ${plan.impactLoad.jumpSets} · hard spar ${plan.impactLoad.hardSparSessions}/нед`,
       ]);
     if (snap.lowImpactMode === true) meta.push(['Режим', 'меньше ударной нагрузки']);
+    // G14: формат боя — в лист «Мета», только когда кондиция его несёт.
+    const fightMeta = combatFightSimMetaValue(plan.conditioning);
+    if (fightMeta) meta.push(['Бой', fightMeta]);
     const meal = combatMealSchedule(plan);
     if (meal) {
       for (const slot of meal.slots) {

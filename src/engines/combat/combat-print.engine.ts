@@ -2,12 +2,20 @@
  * combat-print.engine.ts — печать и экспорт плана единоборств (изолировано).
  * HTML с XSS-экранированием, CSV-строки, ICS для плана.
  */
-import type { CombatPlan } from './combat.types';
+import type { CombatExercise, CombatPlan, CombatWeek } from './combat.types';
 import { buildFightWeekProtocol } from './combat-fight-week.engine';
 import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
 import { buildMealSchedule } from './combat-meal-schedule';
 import { ruCount, RU_SETS } from '../ru-plural';
-import { cbSessionTagName, cbDisciplineName, cbAnnualPhaseName } from './combat-builder.engine';
+import {
+  cbSessionTagName,
+  cbDisciplineName,
+  cbAnnualPhaseName,
+  combatCue,
+  combatStatus,
+} from './combat-builder.engine';
+import { formatCombatWarmup } from './combat-warmup.engine';
+import { formatCombatFightSimLine } from './combat-fight-sim.engine';
 import { HIGH_IMPACT_IDS } from './combat-selection';
 import { buildCombatReport } from './combat-finalize.engine';
 import { saveCsvApk, saveTextFileApk, printHtmlApk } from '../../core/apk-share';
@@ -64,6 +72,34 @@ function escCsv(v: any): string {
   return s;
 }
 
+/**
+ * G6: по-сетовый текст упражнения — один канон для печати и XLSX:
+ * `вес×повторы RIR` + холд. Холд сета приоритетнее, но легаси-планы несут
+ * только верхнеуровневый `holdSeconds` — он и подставляется.
+ */
+export function combatSetLines(e: CombatExercise): string[] {
+  const sets = e.workSets || [];
+  if (sets.length === 0) {
+    const hold = e.holdSeconds != null ? ` холд ${e.holdSeconds}с` : '';
+    return [`${e.sets}×${e.reps}${hold}`];
+  }
+  return sets.map((ws) => {
+    const w = Number(ws.weight);
+    const weight = Number.isFinite(w) ? w : 0;
+    const holdSec = ws.holdSeconds ?? e.holdSeconds;
+    const hold = holdSec != null ? ` холд ${holdSec}с` : '';
+    return `${weight}×${ws.reps} RIR${ws.rir}${hold}`;
+  });
+}
+
+/** G6: печать по-сетово — каждый рабочий подход своей строкой в ячейке
+ *  «Сеты×Повт»; нет сетов — прежний `sets×reps` с холдом. */
+function combatSetsCell(e: CombatExercise): string {
+  return combatSetLines(e)
+    .map((line) => escHtml(line))
+    .join('<br/>');
+}
+
 /** PRO-7: раскладка КБЖУ недели 1 для печати — тот же вход, что у PlanView:
  *  ккал собирает weightCutNutritionForWeek (P*4 + C*4 + F*9), поэтому остаток
  *  калорий после белка и углей и есть жир. Нет данных — пустая строка, не нули. */
@@ -107,17 +143,17 @@ export function buildCombatPrintHtml(plan: CombatPlan): string {
         .map((s) => {
           const exRows = s.exercises
             .map((e) => {
-              // PRO-3: удержание (изометрия шеи/кора) в печати — иначе «3×1» на бумаге
-              // не читалось как «3 подхода по 20 секунд».
-              const hold = e.holdSeconds != null ? ` холд ${e.holdSeconds}с` : '';
-              return `<tr><td>${escHtml(e.name)}</td><td>${e.sets}×${escHtml(e.reps)}${hold}</td><td>${e.weight}кг</td><td>RIR${e.rir}</td><td>${escHtml(e.tempo || '')}</td><td>${e.restSeconds || ''}с</td><td>${escHtml(e.comment || '')}</td></tr>`;
+              return `<tr><td>${escHtml(e.name)}</td><td>${combatSetsCell(e)}</td><td>${e.weight}кг</td><td>RIR${e.rir}</td><td>${escHtml(e.tempo || '')}</td><td>${e.restSeconds || ''}с</td><td style="font-size:10px;">${escHtml(combatCue(e) || '')}</td><td>${escHtml(combatStatus(e) || '')}</td></tr>`;
             })
             .join('');
-          return `<h4>День ${s.day} · ${escHtml(cbSessionTagName(s.sessionTag))} · ${escHtml(s.character)} · ${s.durationMin || ''} мин</h4><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Упражнение</th><th>Сеты×Повт</th><th>Вес</th><th>RIR</th><th>Темп</th><th>Отдых</th><th>Коммент</th></tr>${exRows}</table>`;
+          // G5: разминка сессии — между заголовком дня и таблицей упражнений,
+          // текстом (без контролов), из того же блока, что и на экране.
+          const warm = formatCombatWarmup(s.warmup);
+          return `<h4>День ${s.day} · ${escHtml(cbSessionTagName(s.sessionTag))} · ${escHtml(s.character)} · ${s.durationMin || ''} мин</h4>${warm ? `<p style="font-size:11px;margin:2px 0 6px;color:#374151">${escHtml(warm.text)}</p>` : ''}<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Упражнение</th><th>Сеты×Повт</th><th>Вес</th><th>RIR</th><th>Темп</th><th>Отдых</th><th>Техника</th><th>Комментарий</th></tr>${exRows}</table>`;
         })
         .join('');
       const bg = col + '14';
-      return `<div style="background:${bg};border-left:4px solid ${col};padding:8px;margin:8px 0;border-radius:6px"><h3 style="margin:0 0 6px;color:${col}">Неделя ${w.week} · ${escHtml(cbAnnualPhaseName(w.phase))}${w.deload ? ' · делод' : ''}${(w as any).taper ? ' · тапер' : ''} · ${ruCount(w.totalSets || 0, RU_SETS)}${(w as any).totalTonnage ? ` · ${((w as any).totalTonnage / 1000).toFixed(1)}т` : ''}</h3>${sessRows}</div>`;
+      return `<div style="background:${bg};border-left:4px solid ${col};padding:8px;margin:8px 0;border-radius:6px"><h3 style="margin:0 0 6px;color:${col}">Неделя ${w.week} · ${escHtml(cbAnnualPhaseName(w.phase))}${w.deload ? ' · делод' : ''}${(w as any).taper ? ' · тапер' : ''}${(w as any).postFight ? ' · пост-бой' : ''} · ${ruCount(w.totalSets || 0, RU_SETS)}${(w as any).totalTonnage ? ` · ${((w as any).totalTonnage / 1000).toFixed(1)}т` : ''}</h3>${sessRows}</div>`;
     })
     .join('<hr/>');
   const cond = (plan as any).conditioning
@@ -126,10 +162,26 @@ export function buildCombatPrintHtml(plan: CombatPlan): string {
         const rows = c.sessions
           .map(
             (week: any[], wi: number) =>
-              `<tr><td>Нед ${wi + 1}</td><td>${week.length ? week.map((s: any) => `${escHtml(s.modality)} ${s.durationMin}′ ${escHtml(s.intervals || '')}${s.hrZone ? ` · ${escHtml(s.hrZone)}` : ''}`).join('<br/>') : '— внезал покрывает'}</td></tr>`,
+              `<tr><td>Нед ${wi + 1}</td><td>${
+                week.length
+                  ? week
+                      .map((s: any) => {
+                        const fight = formatCombatFightSimLine(s.fightSim);
+                        return `${escHtml(s.modality)} ${s.durationMin}′ ${escHtml(s.intervals || '')}${s.hrZone ? ` · ${escHtml(s.hrZone)}` : ''}${fight ? `<br/><b>${escHtml(fight)}</b>` : ''}`;
+                      })
+                      .join('<br/>')
+                  : '— внезал покрывает'
+              }</td></tr>`,
           )
           .join('');
-        return `<h3>Кондиция (3 системы)</h3><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Неделя</th><th>Сессии</th></tr>${rows}</table>`;
+        const fightNote = c.sessions
+          .flatMap((week) => week || [])
+          .map((s: any) => s?.fightSim?.note)
+          .find((n: any): n is string => typeof n === 'string' && n.length > 0);
+        const fightNoteHtml = fightNote
+          ? `<p style="font-size:10px;color:#6b7280;margin:4px 0 0">${escHtml(fightNote)}</p>`
+          : '';
+        return `<h3>Кондиция (3 системы)</h3><table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Неделя</th><th>Сессии</th></tr>${rows}</table>${fightNoteHtml}`;
       })()
     : '';
   const sparr = (plan.inputSnapshot as any)?.sparringLoad
@@ -179,7 +231,7 @@ export function buildCombatPrintHtml(plan: CombatPlan): string {
   const ganttSegs = plan.weeksData
     .map((w) => {
       const col = phaseColor[w.phase] || '#a855f7';
-      const tip = `Нед ${w.week} ${escHtml(cbAnnualPhaseName(w.phase))} ${w.deload ? 'делод' : (w as any).taper ? 'тапер' : ''} ${ruCount(w.totalSets || 0, RU_SETS)}`;
+      const tip = `Нед ${w.week} ${escHtml(cbAnnualPhaseName(w.phase))} ${w.deload ? 'делод' : (w as any).taper ? 'тапер' : ''}${(w as any).postFight ? ' пост-бой' : ''} ${ruCount(w.totalSets || 0, RU_SETS)}`;
       return `<div title="${tip}" style="flex:1;background:${col};display:flex;align-items:center;justify-content:center;color:#fff;font-size:7px;font-weight:700;border-right:0.5px solid #fff;min-width:8px">${w.week}</div>`;
     })
     .join('');
@@ -250,6 +302,7 @@ export function buildCombatCsv(plan: CombatPlan): string {
     'tempo',
     'rest',
     'comment',
+    'technique',
   ]
     .map(escCsv)
     .join(',');
@@ -269,7 +322,8 @@ export function buildCombatCsv(plan: CombatPlan): string {
           e.rir,
           e.tempo || '',
           e.restSeconds || '',
-          e.comment || '',
+          combatStatus(e) || '',
+          combatCue(e) || '',
         ]
           .map(escCsv)
           .join(','),
@@ -301,6 +355,83 @@ export async function printCombatPlan(plan: CombatPlan): Promise<boolean> {
     buildCombatPrintHtml(plan),
     `combat-plan-${plan.discipline}-${plan.weeks}w.html`,
     buildCombatReport(plan),
+  );
+  return outcome !== 'failed';
+}
+
+/** G12: бейджи недели для карточки сессии — только существующие поля (нет
+ *  поля — нет строки), без выдуманных статусов. */
+function combatSessionWeekBadges(wk: CombatWeek): string[] {
+  return [
+    wk.deload ? 'делод' : '',
+    wk.taper ? 'тапер' : '',
+    wk.postFight ? 'пост-бой' : '',
+    wk.inSeason ? 'в сезоне' : '',
+  ].filter(Boolean);
+}
+
+/**
+ * G12: карточка ОДНОЙ сессии для печати/PDF — заголовок дня, разминка (G5),
+ * таблица тех же колонок, что у плана, каждый рабочий сет — своей строкой
+ * (`combatSetLines`). Неделя/день адресуются числами плана; нет такой сессии —
+ * null, пустую карточку не печатаем.
+ */
+export function buildCombatSessionPrintHtml(plan: CombatPlan, week: number, day: number): string | null {
+  const wk = (plan?.weeksData || []).find((w) => Number(w.week) === Number(week));
+  const sess = (wk?.sessions || []).find((s) => Number(s.day) === Number(day));
+  if (!wk || !sess) return null;
+  const headParts = [`День ${sess.day}`];
+  if (sess.sessionTag) headParts.push(cbSessionTagName(sess.sessionTag));
+  if (sess.character) headParts.push(sess.character);
+  if (sess.durationMin != null && Number.isFinite(Number(sess.durationMin))) headParts.push(`${sess.durationMin} мин`);
+  const badges = combatSessionWeekBadges(wk);
+  const weekLine = `Неделя ${wk.week}${badges.length ? ` · ${badges.join(' · ')}` : ''}`;
+  const warm = formatCombatWarmup(sess.warmup);
+  const exRows = (sess.exercises || [])
+    .map((e) => {
+      const w = Number(e.weight);
+      const rir = Number(e.rir);
+      return `<tr><td>${escHtml(e.name)}</td><td>${combatSetsCell(e)}</td><td>${Number.isFinite(w) ? `${w}кг` : ''}</td><td>${Number.isFinite(rir) ? `RIR${e.rir}` : ''}</td><td>${escHtml(e.tempo || '')}</td><td>${e.restSeconds ? `${e.restSeconds}с` : ''}</td><td style="font-size:10px;">${escHtml(combatCue(e) || '')}</td><td>${escHtml(combatStatus(e) || '')}</td></tr>`;
+    })
+    .join('');
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Единоборства ${escHtml(cbDisciplineName(plan.discipline))} · ${escHtml(headParts[0])}</title><style>body{font-family:Inter,Arial,sans-serif;padding:16px;color:#111}h2{margin:0 0 4px}h3{margin:12px 0 6px}table th{background:#f3f4f6}@media print{body{padding:8px}}</style></head><body><h2>${escHtml(headParts.join(' · '))}</h2><p style="font-size:11px;color:#6b7280;margin:0 0 8px">${escHtml(weekLine)}</p>${warm ? `<p style="font-size:11px;margin:2px 0 8px;color:#374151"><b>${escHtml(warm.text)}</b></p>` : ''}<table border="1" cellpadding="4" cellspacing="0" style="border-collapse:collapse;width:100%;font-size:11px"><tr><th>Упражнение</th><th>Сеты×Повт</th><th>Вес</th><th>RIR</th><th>Темп</th><th>Отдых</th><th>Техника</th><th>Комментарий</th></tr>${exRows}</table><p style="font-size:10px;color:#6b7280;margin:8px 0 0">#combat-session · ${escHtml(cbDisciplineName(plan.discipline))} · нед ${wk.week} дн ${sess.day}</p></body></html>`;
+}
+
+/** G12: plain-text fallback карточки сессии — без HTML, если печать/попап недоступны. */
+function buildCombatSessionFallbackText(plan: CombatPlan, week: number, day: number): string {
+  const wk = (plan?.weeksData || []).find((w) => Number(w.week) === Number(week));
+  const sess = (wk?.sessions || []).find((s) => Number(s.day) === Number(day));
+  if (!wk || !sess) return '';
+  const badges = combatSessionWeekBadges(wk);
+  const lines: string[] = [
+    `Единоборства: ${cbDisciplineName(plan.discipline)} · неделя ${wk.week} · день ${sess.day} · ${cbSessionTagName(sess.sessionTag)} · ${sess.character}${sess.durationMin != null ? ` · ${sess.durationMin} мин` : ''}`,
+  ];
+  if (badges.length) lines.push(`Неделя ${wk.week}: ${badges.join(' · ')}`);
+  const warm = formatCombatWarmup(sess.warmup);
+  if (warm) lines.push(warm.text);
+  for (const e of sess.exercises || []) {
+    const w = Number(e.weight);
+    const rir = Number(e.rir);
+    const meta = [
+      Number.isFinite(w) ? `${w}кг` : '',
+      Number.isFinite(rir) ? `RIR${rir}` : '',
+      e.restSeconds ? `отдых ${e.restSeconds}с` : '',
+    ]
+      .filter(Boolean)
+      .join(' · ');
+    lines.push(`${e.name}: ${combatSetLines(e).join('; ')}${meta ? ` · ${meta}` : ''}`);
+  }
+  return lines.join('\n');
+}
+
+/** G12: печать ровно этой сессии через единый АПК-слой; boolean как printCombatPlan. */
+export async function printCombatSessionPlan(plan: CombatPlan, week: number, day: number): Promise<boolean> {
+  const html = buildCombatSessionPrintHtml(plan, week, day);
+  if (!html) return false;
+  const outcome = await printHtmlApk(
+    html,
+    `combat-session-${plan.discipline}-w${week}d${day}.html`,
+    buildCombatSessionFallbackText(plan, week, day) || undefined,
   );
   return outcome !== 'failed';
 }
