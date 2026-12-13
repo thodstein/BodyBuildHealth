@@ -321,6 +321,14 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
     setTab(t);
     setPage('tabs');
   }, []);
+  /**
+   * Переход в таймеры по кнопке внутри `ExecutionZone`. Стабильная ссылка
+   * нужна, чтобы `React.memo` зоны выполнения не сбрасывался на каждый рендер
+   * TrainingScreen (иначе зона перерисовывается вместе с плеером).
+   */
+  const goToTimers = useCallback(() => {
+    setTab('timers');
+  }, []);
   // Двусторонняя связка с ББ-авто: кнопка «🎯 ББ-диагностика» в BbAutoConstructor
   // открывает таб диагностики (обратный путь к planning-track-open из хаба).
   useEffect(() => {
@@ -772,7 +780,12 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   // Мост макроцикл -> выполнение (единый поток через SessionPlayer)
 
   // Auto-regenerate when days/sparse
-  const loadDiaryStats = async () => {
+  /**
+   * Стабильная ссылка: `SessionPlayer` обёрнут в `React.memo`, а `onSaved`
+   * приходит из этого колбэка. Пока функция создавалась на каждый рендер,
+   * мемо плеера не работало и переключение дня перерисовывало всё его дерево.
+   */
+  const loadDiaryStats = useCallback(async () => {
     try {
       const progress = await diary.getWeeklyProgress();
       setDiaryProgress(progress);
@@ -788,7 +801,7 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
       const wLogs = await diary.getWorkoutLogs();
       setHistoryWorkouts(wLogs.reverse());
     } catch {}
-  };
+  }, [diary]);
 
   // Применение композиции методик к плану (одна из каждой категории)
   const applyMethodComposition = () => {
@@ -2305,9 +2318,7 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
                 setRuntimeSetRI={setRuntimeSetRI}
                 diary={diary}
                 onRefresh={loadDiaryStats}
-                onGoToTimers={(settings) => {
-                  setTab('timers');
-                }}
+                onGoToTimers={goToTimers}
               />
             )}
 

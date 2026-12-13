@@ -30,7 +30,7 @@ import {
   restoreManualBackup,
   type ManualBackup,
 } from './manual-backup';
-import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, HINT_SM } from './ManualUI';
+import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, HINT_SM, ONE_LINE } from './ManualUI';
 
 type Status = { tone: 'ok' | 'error' | 'info'; text: string };
 
@@ -89,6 +89,9 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  // Свёрнута по умолчанию: описание бэкапа — 3 строки, а обе кнопки живут и в
+  // свёрнутой строке (⬇/⬆ 44px). Раскрытие — клик по заголовку.
+  const [open, setOpen] = useState(false);
 
   const handleDownload = async () => {
     if (busy) return;
@@ -247,32 +250,117 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
 
   return (
     <section
-      style={{ ...CARD, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}
+      style={{ ...CARD, padding: open ? 12 : '4px 10px', display: 'flex', flexDirection: 'column', gap: open ? 8 : 0, minWidth: 0 }}
       aria-labelledby="manual-backup-title"
-      data-manual-backup="1"
+      data-manual-backup={open ? 'open' : 'collapsed'}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span id="manual-backup-title" style={{ fontSize: 13, fontWeight: 850, color: '#fff' }}>
-          🗂 Бэкап планировщика
-        </span>
-        <span
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          data-manual-backup-toggle="1"
+          aria-expanded={open}
+          aria-label="Бэкап планировщика — подробности"
+          title="Один файл: программы, контрольные точки, план недели, авто-переход недель и история правок"
+          onClick={() => setOpen((v) => !v)}
           style={{
-            fontSize: 9,
-            fontWeight: 700,
-            color: ACCENT,
-            background: 'rgba(0,230,138,0.10)',
-            border: `1px solid ${ACCENT_BORDER}`,
-            borderRadius: 999,
-            padding: '2px 8px',
-            whiteSpace: 'nowrap',
+            flex: '1 1 auto',
+            minWidth: 0,
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            color: '#fff',
+            textAlign: 'left',
+            cursor: 'pointer',
           }}
         >
-          программы · чекпоинты · неделя · undo
-        </span>
-      </div>
-      <div style={HINT_SM}>
-        Один файл переносит все программы, именованные контрольные точки, план недели, авто-переход недель и историю
-        правок (undo). Восстановление перезаписывает текущие данные — перед ним скачайте свежий бэкап.
+          <span id="manual-backup-title" style={{ fontSize: 12.5, fontWeight: 850, color: '#fff', ...ONE_LINE }}>
+            🗂 Бэкап планировщика
+          </span>
+          {open && (
+            <span
+              style={{
+                fontSize: 9,
+                fontWeight: 700,
+                color: ACCENT,
+                background: 'rgba(0,230,138,0.10)',
+                border: `1px solid ${ACCENT_BORDER}`,
+                borderRadius: 999,
+                padding: '2px 8px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              программы · чекпоинты · неделя · undo
+            </span>
+          )}
+          <span aria-hidden style={{ marginLeft: 'auto', fontSize: 10, color: DIM, flexShrink: 0 }}>
+            {open ? '▴' : '▾'}
+          </span>
+        </button>
+        <div
+          style={{
+            display: 'flex',
+            gap: 8,
+            flexWrap: 'wrap',
+            flex: open ? '1 1 100%' : '0 0 auto',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Скачать бэкап планировщика"
+            onClick={() => void handleDownload()}
+            style={{
+              ...BTN_PRIMARY,
+              flex: open ? '1 1 150px' : '0 0 44px',
+              width: open ? 'auto' : 44,
+              minHeight: 44,
+              padding: open ? '10px 14px' : '10px',
+              fontSize: 12,
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              opacity: busy ? 0.6 : 1,
+              cursor: busy ? 'wait' : 'pointer',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+            }}
+          >
+            {busy ? '⏳' : open ? '⬇ Скачать бэкап' : '⬇'}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            aria-label="Восстановить бэкап планировщика"
+            onClick={() => inputRef.current?.click()}
+            style={{
+              ...BTN,
+              flex: open ? '1 1 150px' : '0 0 44px',
+              width: open ? 'auto' : 44,
+              minHeight: 44,
+              padding: open ? '10px 14px' : '10px',
+              fontSize: 12,
+              fontWeight: 800,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              gap: 8,
+              opacity: busy ? 0.6 : 1,
+              cursor: busy ? 'wait' : 'pointer',
+              whiteSpace: 'nowrap',
+              overflow: 'hidden',
+            }}
+          >
+            {busy ? '⏳' : open ? '⬆ Восстановить' : '⬆'}
+          </button>
+        </div>
       </div>
 
       <input
@@ -288,52 +376,12 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
         }}
       />
 
-      <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-        <button
-          type="button"
-          disabled={busy}
-          aria-label="Скачать бэкап планировщика"
-          onClick={() => void handleDownload()}
-          style={{
-            ...BTN_PRIMARY,
-            flex: '1 1 150px',
-            minHeight: 44,
-            padding: '10px 14px',
-            fontSize: 12,
-            fontWeight: 800,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            opacity: busy ? 0.6 : 1,
-            cursor: busy ? 'wait' : 'pointer',
-          }}
-        >
-          {busy ? '⏳ Подождите…' : '⬇ Скачать бэкап'}
-        </button>
-        <button
-          type="button"
-          disabled={busy}
-          aria-label="Восстановить бэкап планировщика"
-          onClick={() => inputRef.current?.click()}
-          style={{
-            ...BTN,
-            flex: '1 1 150px',
-            minHeight: 44,
-            padding: '10px 14px',
-            fontSize: 12,
-            fontWeight: 800,
-            display: 'inline-flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 8,
-            opacity: busy ? 0.6 : 1,
-            cursor: busy ? 'wait' : 'pointer',
-          }}
-        >
-          {busy ? '⏳ Подождите…' : '⬆ Восстановить'}
-        </button>
-      </div>
+      {open && (
+        <div style={{ ...HINT_SM, flex: '1 1 100%' }}>
+          Один файл переносит все программы, именованные контрольные точки, план недели, авто-переход недель и историю
+          правок (undo). Восстановление перезаписывает текущие данные — перед ним скачайте свежий бэкап.
+        </div>
+      )}
 
       {status && (
         <div
@@ -349,14 +397,18 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
             padding: '8px 10px',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
+            maxWidth: '100%',
           }}
         >
           {status.text}
         </div>
       )}
-      <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5 }}>
-        Файл локальный: данные не уходят в сеть. Если бэкап не влез в лимит, карточка скажет, какие ключи не вошли.
-      </div>
+
+      {open && (
+        <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+          Файл локальный: данные не уходят в сеть. Если бэкап не влез в лимит, карточка скажет, какие ключи не вошли.
+        </div>
+      )}
     </section>
   );
 };

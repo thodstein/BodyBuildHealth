@@ -826,7 +826,9 @@ html.app-native .training-subnav-card {
 }
 
 html.app-native .training-subnav button {
-  min-height: 40px !important;
+  /* 40px перебивало общую норму .tp-tabs-pill (44px) по специфичности: вкладки
+     «Проведение тренировки / Таймеры отдыха» на APK были 40 dp — меньше пальца. */
+  min-height: 44px !important;
   border-radius: 13px !important;
   font-size: 12px !important;
 }
@@ -14584,5 +14586,213 @@ html.app-native .bb-auto-action-group {
   html.app-native .bb-auto-root .bb-auto-topbar button {
     font-size: 10.5px !important;
     padding: 6px 8px !important;
+  }
+}
+
+/* ─── 121. MANUAL DENSITY PRO — компактный ручной конструктор в APK ───
+ * Первый экран ручного планировщика перестал быть вертикальной стеной текста:
+ * заголовок одной строкой, subtitle с line-clamp, онбординг свёрнут в строку,
+ * быстрые шаблоны — 2 колонки без длинного desc, действия 48/44px, строки
+ * сохранённых программ без многострочных описаний и прогресс-блоков.
+ * Хуки: .manual-head-title/.manual-head-sub/.manual-head-chips/.manual-head-more,
+ * .manual-onboard[data-manual-onboard], .manual-unified-note,
+ * .manual-quick-grid (.manual-quick-tile), .manual-actions (.manual-action-btn),
+ * .manual-prog-row (.manual-prog-head/.manual-prog-metrics/.manual-prog-actions/
+ * .manual-prog-dir/.manual-prog-title),
+ * [data-manual-import]/[data-manual-backup] ([data-...='open']).
+ * Только APK: TG/web — как было (кроме мобильного веба, см. styles.css). */
+
+/* ── Шапка: заголовок и подпись в одну строку, «?» — 44px ── */
+html.app-native .manual-constructor .manual-head {
+  padding: 10px 12px !important;
+  gap: 6px !important;
+}
+html.app-native .manual-constructor .manual-head .manual-head-title {
+  font-size: 14px !important;
+  line-height: 1.2 !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  min-width: 0 !important;
+}
+html.app-native .manual-constructor .manual-head .manual-head-sub {
+  display: -webkit-box !important;
+  -webkit-line-clamp: 1 !important;
+  -webkit-box-orient: vertical !important;
+  overflow: hidden !important;
+  font-size: 11px !important;
+  max-width: 100% !important;
+  overflow-wrap: anywhere !important;
+}
+html.app-native .manual-constructor .manual-head .manual-head-more {
+  width: 44px !important;
+  height: 44px !important;
+  min-width: 44px !important;
+  min-height: 44px !important;
+  font-size: 14px !important;
+}
+html.app-native .manual-constructor .manual-head .manual-head-chips {
+  flex-wrap: nowrap !important;
+  overflow-x: auto !important;
+  scrollbar-width: none !important;
+  max-height: 30px !important;
+}
+html.app-native .manual-constructor .manual-head .manual-head-chips::-webkit-scrollbar {
+  display: none !important;
+}
+html.app-native .manual-constructor .manual-head .manual-head-chip {
+  /* Чип «✋ Единый конструктор» — единственная точка входа к полному тексту
+     на APK: тап-норма 44px, как у «?» рядом. */
+  min-height: 44px !important;
+  font-size: 10px !important;
+}
+
+/* ── Онбординг: строка по умолчанию, 3 плитки — только в раскрытом виде ── */
+html.app-native .manual-constructor .manual-onboard {
+  padding: 4px 10px !important;
+  gap: 8px !important;
+}
+/* Свёрнутая строка обязана быть ОДНОЙ: 44 + паддинги ≈ 52 dp, а не 103 dp
+   (CTA переносился на вторую строку и съедал полэкрана). */
+html.app-native .manual-constructor .manual-onboard[data-manual-onboard='collapsed'] button {
+  min-height: 44px !important;
+}
+html.app-native .manual-constructor .manual-onboard[data-manual-onboard='collapsed'] > div {
+  flex-wrap: nowrap !important;
+}
+
+/* Плавающая «+» (FAB) висит над контентом: резервируем низ, чтобы последняя
+   строка/кнопка не оказалась под ней и была достижима прокруткой. */
+html.app-native .manual-constructor,
+html.app-native .hub-exec {
+  padding-bottom: 88px !important;
+}
+html.app-native .manual-constructor .manual-onboard[data-manual-onboard='expanded'] {
+  padding: 10px !important;
+}
+html.app-native .manual-constructor .manual-onboard button[data-manual-onboard-toggle],
+html.app-native .manual-constructor .manual-onboard button[data-manual-onboard-dismiss] {
+  min-height: 44px !important;
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  font-size: 11px !important;
+}
+html.app-native .manual-constructor .manual-onboard .manual-onboard-card {
+  padding: 8px !important;
+  border-radius: 12px !important;
+}
+
+/* ── «Единый конструктор»: подсказка по клику, а не карточка на экране ── */
+html.app-native .manual-constructor .manual-unified-note {
+  padding: 8px 10px !important;
+  border-radius: 14px !important;
+}
+
+/* ── Быстрый старт: 2 колонки, плитка = название + метрики ── */
+html.app-native .manual-constructor .manual-quick {
+  padding: 8px 10px !important;
+}
+html.app-native .manual-constructor .manual-quick-grid {
+  display: grid !important;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 6px !important;
+}
+html.app-native .manual-constructor .manual-quick-tile {
+  min-height: 52px !important;
+  padding: 7px 9px !important;
+  border-radius: 10px !important;
+  overflow: hidden !important;
+}
+html.app-native .manual-constructor .manual-quick-tile [data-quick-tpl-title] {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 11px !important;
+}
+html.app-native .manual-constructor .manual-quick-tile > span:last-child {
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+  font-size: 9.5px !important;
+}
+
+/* ── Действия: два ряда 48/44px вместо карточки на пол-экрана ── */
+html.app-native .manual-constructor .manual-actions {
+  gap: 6px !important;
+}
+html.app-native .manual-constructor .manual-actions .manual-action-btn {
+  min-height: 48px !important;
+  border-radius: 12px !important;
+  font-size: 10px !important;
+  padding: 5px 3px !important;
+}
+html.app-native .manual-constructor .manual-actions .manual-action-btn[data-manual-action='library'],
+html.app-native .manual-constructor .manual-actions .manual-action-btn[data-manual-action='cycles'],
+html.app-native .manual-constructor .manual-actions .manual-action-btn[data-manual-action='wizard'],
+html.app-native .manual-constructor .manual-actions .manual-action-btn[data-manual-action='import-json'] {
+  min-height: 44px !important;
+}
+
+/* ── Список программ: одна строка названия + чипы, действия 44×44 ── */
+html.app-native .manual-constructor .manual-prog-row {
+  padding: 8px 10px !important;
+  gap: 4px 8px !important;
+  margin-bottom: 6px !important;
+  border-radius: 14px !important;
+}
+html.app-native .manual-constructor .manual-prog-row .manual-prog-head {
+  gap: 6px !important;
+  min-width: 0 !important;
+}
+html.app-native .manual-constructor .manual-prog-row .manual-prog-dir {
+  width: 26px !important;
+  height: 26px !important;
+  font-size: 13px !important;
+}
+html.app-native .manual-constructor .manual-prog-row .manual-prog-title {
+  font-size: 12.5px !important;
+  white-space: nowrap !important;
+  overflow: hidden !important;
+  text-overflow: ellipsis !important;
+}
+html.app-native .manual-constructor .manual-prog-row .manual-prog-metrics {
+  flex-wrap: nowrap !important;
+  overflow: hidden !important;
+}
+html.app-native .manual-constructor .manual-prog-row .manual-prog-actions {
+  flex-wrap: nowrap !important;
+  justify-content: flex-end !important;
+  margin-top: 0 !important;
+}
+
+/* ── Импорт/бэкап: свёрнутая строка, в раскрытом виде — прежняя карточка ── */
+html.app-native .manual-constructor [data-manual-import],
+html.app-native .manual-constructor [data-manual-backup] {
+  padding: 4px 10px !important;
+  gap: 0 !important;
+}
+html.app-native .manual-constructor [data-manual-import='open'],
+html.app-native .manual-constructor [data-manual-backup='open'] {
+  padding: 10px !important;
+  gap: 8px !important;
+}
+html.app-native .manual-constructor [data-manual-import] button,
+html.app-native .manual-constructor [data-manual-backup] button {
+  min-height: 44px !important;
+  border-radius: 12px !important;
+}
+
+@media (max-width: 380px) {
+  html.app-native .manual-constructor .manual-quick-grid {
+    grid-template-columns: 1fr !important;
+  }
+  html.app-native .manual-constructor .manual-prog-row .manual-prog-actions {
+    gap: 2px !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html.app-native .manual-constructor .manual-quick-tile:active {
+    transform: none !important;
   }
 }

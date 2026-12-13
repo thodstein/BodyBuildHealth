@@ -423,7 +423,14 @@ export interface SessionPlayerProps {
   initialDayIndex?: number;
 }
 
-export const SessionPlayer: React.FC<SessionPlayerProps> = ({
+/**
+ * Плеер мемоизирован: без этого любой рендер родителя (ExecutionZone
+ * перерисовывается на каждое событие дневника/живой сессии) заново собирал
+ * дерево на ~400 строк JSX в фазе `ready` и ~2400 в `main` — именно это и
+ * ощущалось как «переключение дня тормозит». Пропсы стабильны: `days`
+ * мемоизируется вызывающим, `onSaved` — `useCallback` в TrainingScreen.
+ */
+const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   days,
   weekNumber,
   focus,
@@ -8788,5 +8795,8 @@ export const SessionPlayer: React.FC<SessionPlayerProps> = ({
     </div>
   );
 };
+
+export const SessionPlayer = React.memo(SessionPlayerInner);
+SessionPlayer.displayName = 'SessionPlayer';
 
 export default SessionPlayer;

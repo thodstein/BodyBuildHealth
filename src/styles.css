@@ -6801,3 +6801,89 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
     margin-top: 8px;
   }
 }
+
+/* Ручной планировщик: плотность для мобильного веба. Первый экран раньше был
+   «стеной текста»: заголовок в 2 строки, subtitle в 3, онбординг на пол-экрана,
+   карточки импорта/бэкапа с полным описанием. APK-слой дублирует это секцией 121
+   в styles-native.css (там же маркеры html.app-native). */
+@media (max-width: 480px) {
+  .manual-constructor .manual-head {
+    padding: 10px 12px !important;
+    gap: 6px !important;
+  }
+  .manual-constructor .manual-head .manual-head-title {
+    font-size: 14px;
+    line-height: 1.2;
+  }
+  .manual-constructor .manual-head .manual-head-sub {
+    display: -webkit-box;
+    -webkit-line-clamp: 1;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    max-width: 100%;
+  }
+  .manual-constructor .manual-head .manual-head-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .manual-constructor .manual-head .manual-head-chips::-webkit-scrollbar {
+    display: none;
+  }
+  .manual-constructor .manual-onboard {
+    padding: 4px 10px;
+    gap: 8px;
+  }
+  .manual-constructor .manual-onboard[data-manual-onboard='expanded'] {
+    padding: 10px;
+  }
+  .manual-constructor .manual-unified-note {
+    padding: 8px 10px;
+  }
+  .manual-constructor .manual-quick {
+    padding: 8px 10px;
+  }
+  .manual-constructor .manual-quick-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  }
+  .manual-constructor .manual-quick-tile {
+    min-height: 52px;
+    overflow: hidden;
+  }
+  .manual-constructor .manual-action-btn {
+    min-height: 48px;
+    font-size: 10px;
+    padding: 5px 3px;
+  }
+  .manual-constructor .manual-action-btn[data-manual-action='library'],
+  .manual-constructor .manual-action-btn[data-manual-action='cycles'],
+  .manual-constructor .manual-action-btn[data-manual-action='wizard'],
+  .manual-constructor .manual-action-btn[data-manual-action='import-json'] {
+    min-height: 44px;
+  }
+  .manual-constructor .manual-prog-row {
+    padding: 8px 10px;
+    gap: 4px 8px;
+  }
+  .manual-constructor .manual-prog-row .manual-prog-title {
+    font-size: 12.5px;
+  }
+  .manual-constructor .manual-prog-row .manual-prog-metrics {
+    overflow: hidden;
+  }
+  .manual-constructor .manual-prog-row .manual-prog-actions {
+    flex-wrap: nowrap !important;
+    justify-content: flex-end !important;
+    margin-top: 0 !important;
+  }
+  .manual-constructor [data-manual-import],
+  .manual-constructor [data-manual-backup] {
+    padding: 4px 10px;
+    gap: 0;
+  }
+  .manual-constructor [data-manual-import='open'],
+  .manual-constructor [data-manual-backup='open'] {
+    padding: 10px;
+    gap: 8px;
+  }
+}

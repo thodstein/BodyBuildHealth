@@ -10,7 +10,7 @@ import type { UserProgram } from '../../../engines/user-program/user-program.typ
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
 import { ruCount, RU_SETS, RU_WEEKS } from '../../../engines/ru-plural';
 import { parseProgramCsv, parseProgramXlsx } from './manual-import';
-import { ACCENT, ACCENT_BORDER, BTN_PRIMARY, CARD, DIM, HINT_SM } from './ManualUI';
+import { ACCENT, ACCENT_BORDER, BTN_PRIMARY, CARD, DIM, HINT_SM, ONE_LINE } from './ManualUI';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
@@ -20,6 +20,9 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
   const inputRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<Status | null>(null);
+  // Свёрнута по умолчанию: карточка нужна раз в жизни, а на первом экране держала
+  // ~120px описания формата. Кнопка «📂» остаётся доступной и в свёрнутой строке.
+  const [open, setOpen] = useState(false);
 
   const handleFile = async (file: File) => {
     setBusy(true);
@@ -77,32 +80,82 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
 
   return (
     <section
-      style={{ ...CARD, padding: 12, display: 'flex', flexDirection: 'column', gap: 8 }}
+      style={{ ...CARD, padding: open ? 12 : '4px 10px', display: 'flex', flexDirection: 'column', gap: open ? 8 : 0, minWidth: 0 }}
       aria-labelledby="manual-import-title"
-      data-manual-import="1"
+      data-manual-import={open ? 'open' : 'collapsed'}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-        <span id="manual-import-title" style={{ fontSize: 13, fontWeight: 850, color: '#fff' }}>
-          📥 Импорт CSV / XLSX
-        </span>
-        <span
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          data-manual-import-toggle="1"
+          aria-expanded={open}
+          aria-label="Импорт CSV или XLSX — подробности"
+          onClick={() => setOpen((v) => !v)}
+          title="Формат: одна строка = один подход (Неделя, День, Упражнение, Сеты, Повт, RIR, кг, %1RM)"
           style={{
-            fontSize: 9,
-            fontWeight: 700,
-            color: ACCENT,
-            background: 'rgba(0,230,138,0.10)',
-            border: `1px solid ${ACCENT_BORDER}`,
-            borderRadius: 999,
-            padding: '2px 8px',
-            whiteSpace: 'nowrap',
+            flex: '1 1 auto',
+            minWidth: 0,
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            color: '#fff',
+            textAlign: 'left',
+            cursor: 'pointer',
           }}
         >
-          round-trip с экспортом
-        </span>
-      </div>
-      <div style={HINT_SM}>
-        Экспортируйте программу на шаге «Итог» (CSV или XLSX) и загрузите файл сюда. Формат: одна строка = один подход
-        (Неделя, День, Упражнение, Сеты, Повт, RIR, кг, %1RM). Строки с ошибками покажут номер и колонку.
+          <span id="manual-import-title" style={{ fontSize: 12.5, fontWeight: 850, color: '#fff', ...ONE_LINE }}>
+            📥 Импорт CSV / XLSX
+          </span>
+          {open && (
+            <span
+              style={{
+                fontSize: 9,
+                fontWeight: 700,
+                color: ACCENT,
+                background: 'rgba(0,230,138,0.10)',
+                border: `1px solid ${ACCENT_BORDER}`,
+                borderRadius: 999,
+                padding: '2px 8px',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
+              }}
+            >
+              round-trip с экспортом
+            </span>
+          )}
+          <span aria-hidden style={{ marginLeft: 'auto', fontSize: 10, color: DIM, flexShrink: 0 }}>
+            {open ? '▴' : '▾'}
+          </span>
+        </button>
+        <button
+          type="button"
+          disabled={busy}
+          aria-label="Выбрать файл программы CSV или XLSX"
+          onClick={() => inputRef.current?.click()}
+          style={{
+            ...BTN_PRIMARY,
+            minHeight: 44,
+            flex: open ? '1 1 100%' : '0 0 44px',
+            width: open ? 'auto' : 44,
+            padding: open ? '10px 14px' : '10px',
+            fontSize: 12,
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            gap: 8,
+            opacity: busy ? 0.6 : 1,
+            cursor: busy ? 'wait' : 'pointer',
+            whiteSpace: 'nowrap',
+            overflow: 'hidden',
+          }}
+        >
+          {busy ? '⏳ Читаем…' : open ? '📂 Выбрать CSV или XLSX' : '📂'}
+        </button>
       </div>
 
       <input
@@ -118,27 +171,12 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
         }}
       />
 
-      <button
-        type="button"
-        disabled={busy}
-        aria-label="Выбрать файл программы CSV или XLSX"
-        onClick={() => inputRef.current?.click()}
-        style={{
-          ...BTN_PRIMARY,
-          minHeight: 44,
-          padding: '10px 14px',
-          fontSize: 12,
-          fontWeight: 800,
-          display: 'inline-flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 8,
-          opacity: busy ? 0.6 : 1,
-          cursor: busy ? 'wait' : 'pointer',
-        }}
-      >
-        {busy ? '⏳ Читаем файл…' : '📂 Выбрать CSV или XLSX'}
-      </button>
+      {open && (
+        <div style={{ ...HINT_SM, flex: '1 1 100%' }}>
+          Экспортируйте программу на шаге «Итог» (CSV или XLSX) и загрузите файл сюда. Формат: одна строка = один подход
+          (Неделя, День, Упражнение, Сеты, Повт, RIR, кг, %1RM). Строки с ошибками покажут номер и колонку.
+        </div>
+      )}
 
       {status && (
         <div
@@ -154,15 +192,19 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
             padding: '8px 10px',
             whiteSpace: 'pre-wrap',
             overflowWrap: 'anywhere',
+            maxWidth: '100%',
           }}
         >
           {status.text}
         </div>
       )}
-      <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5 }}>
-        Программа сохранится в «Мои программы». Суперсеты и тип блока в CSV/XLSX не передаются — после импорта их можно
-        проставить в редакторе.
-      </div>
+
+      {open && (
+        <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
+          Программа сохранится в «Мои программы». Суперсеты и тип блока в CSV/XLSX не передаются — после импорта их можно
+          проставить в редакторе.
+        </div>
+      )}
     </section>
   );
 };

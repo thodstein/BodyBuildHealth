@@ -131,6 +131,7 @@ import {
   ProgressBar,
   ScoreBadge,
   CARD_BTN,
+  ONE_LINE,
 } from './ManualUI';
 import { ManualLibraryGallery } from './ManualLibraryGallery';
 import { ManualImportCard } from './ManualImportCard';
@@ -357,6 +358,385 @@ const ManualStickyTop: React.FC<{ innerRef?: React.Ref<HTMLDivElement>; children
   </div>
 );
 
+/** Полный смысл карточки «Единый конструктор»: раньше это была отдельная карточка
+ *  на первом экране. Текст остался доступным, но живёт в чипе шапки. */
+const UNIFIED_CONSTRUCTOR_HINT =
+  'Все инструменты — профи + база — в одном месте. Подсказки объяснят, когда применять дроп-сеты, суперсеты, DUP и периодизацию, без калькуляторов. Без разделения standard/pro: всё доступно сразу.';
+
+/** Подсказка «Единый конструктор»: раскрывается чипом шапки, а не висит на экране. */
+const ManualUnifiedNote: React.FC<{ open: boolean }> = ({ open }) =>
+  open ? (
+    <div
+      className="manual-unified-note"
+      data-manual-unified="open"
+      style={{
+        ...CARD,
+        padding: '8px 10px',
+        display: 'flex',
+        alignItems: 'flex-start',
+        gap: 8,
+        borderLeft: '3px solid #00e68a',
+      }}
+    >
+      <span style={{ fontSize: 13, flexShrink: 0 }}>✋</span>
+      <span style={{ fontSize: 11, color: DIM, lineHeight: 1.5, minWidth: 0, flex: 1, overflowWrap: 'anywhere' }}>
+        {UNIFIED_CONSTRUCTOR_HINT}
+      </span>
+    </div>
+  ) : null;
+
+type ManualOnboardingProps = {
+  open: boolean;
+  expanded: boolean;
+  libraryCount: number;
+  cyclesLabel: string;
+  onToggle: () => void;
+  onDismiss: () => void;
+};
+
+/** Онбординг ручного конструктора: по умолчанию одна строка, 3 плитки — по клику.
+ *  Ключ прохождения (MANUAL_ONBOARDING_DONE) и текст прежние, экономится вертикаль. */
+const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
+  open,
+  expanded,
+  libraryCount,
+  cyclesLabel,
+  onToggle,
+  onDismiss,
+}) => {
+  if (!open) return null;
+  const steps = [
+    {
+      n: '1',
+      icon: '📚',
+      title: 'Выбор',
+      desc: 'Библиотека ' + libraryCount + ' + ' + cyclesLabel + ', фильтры, ⭐ рекомендовано, 1 клик',
+    },
+    { n: '2', icon: '🛠️', title: 'Редактор', desc: 'Недели → дни → упражнения, доска, live качество, пикер с поиском' },
+    { n: '3', icon: '✅', title: 'Итог', desc: 'Score 0-100, проверка MRV, ICS / JSON / PDF' },
+  ];
+  return (
+    <div
+      className="manual-onboard"
+      data-manual-onboard={expanded ? 'expanded' : 'collapsed'}
+      style={{
+        ...CARD,
+        padding: expanded ? 12 : '4px 10px',
+        borderLeft: '3px solid #00e68a',
+        background: 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(96,165,250,0.06))',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: expanded ? 8 : 0,
+      }}
+    >
+      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'nowrap' }}>
+        <button
+          type="button"
+          data-manual-onboard-toggle="1"
+          aria-expanded={expanded}
+          aria-label={expanded ? 'Свернуть инструкцию' : 'Как работает ручной конструктор — раскрыть 3 шага'}
+          title="Как работает ручной конструктор — 3 шага за 1 минуту"
+          onClick={onToggle}
+          style={{
+            flex: '1 1 auto',
+            minWidth: 0,
+            minHeight: 44,
+            display: 'flex',
+            alignItems: 'center',
+            gap: 6,
+            padding: 0,
+            border: 'none',
+            background: 'transparent',
+            color: '#fff',
+            textAlign: 'left',
+            cursor: 'pointer',
+          }}
+        >
+          <span style={{ fontSize: 16, flexShrink: 0 }}>👋</span>
+          <span style={{ fontSize: 12.5, fontWeight: 900, color: '#fff', flex: '1 1 auto', ...ONE_LINE }}>
+            Как работает ручной конструктор
+          </span>
+          <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap', flexShrink: 0 }}>3 шага · 1 мин</span>
+          <span aria-hidden style={{ fontSize: 10, color: DIM, flexShrink: 0 }}>
+            {expanded ? '▴' : '▾'}
+          </span>
+        </button>
+        <button
+          type="button"
+          data-manual-onboard-dismiss="1"
+          onClick={onDismiss}
+          style={{
+            ...BTN,
+            minHeight: 44,
+            padding: '6px 8px',
+            fontSize: 10,
+            fontWeight: 800,
+            flexShrink: 0,
+            whiteSpace: 'nowrap',
+            // На 411 dp длинная подпись уносила кнопку на вторую строку, и
+            // «свёрнутый» онбординг занимал 103 dp вместо 52.
+            maxWidth: '52%',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
+        >
+          Понятно, поехали →
+        </button>
+      </div>
+      {expanded && (
+        <>
+          <div
+            className="manual-onboard-grid"
+            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8 }}
+          >
+            {steps.map((s) => (
+              <div
+                key={s.n}
+                className="manual-onboard-card"
+                style={{
+                  padding: 8,
+                  borderRadius: 10,
+                  background: 'rgba(255,255,255,0.04)',
+                  border: '1px solid rgba(255,255,255,0.06)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 3,
+                  textAlign: 'center',
+                  minWidth: 0,
+                }}
+              >
+                <div
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 12,
+                    background: '#00e68a',
+                    color: '#06281c',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontWeight: 900,
+                    fontSize: 11,
+                    margin: '0 auto',
+                  }}
+                >
+                  {s.n}
+                </div>
+                <div style={{ fontSize: 11.5, fontWeight: 800, color: '#fff' }}>
+                  {s.icon} {s.title}
+                </div>
+                <div style={{ fontSize: 10, color: DIM, lineHeight: 1.4, overflowWrap: 'anywhere' }}>{s.desc}</div>
+              </div>
+            ))}
+          </div>
+          <div style={{ fontSize: 10, color: DIM, overflowWrap: 'anywhere' }}>
+            Подсказка: в PRO — анализ, тепловая карта и прогноз
+          </div>
+        </>
+      )}
+    </div>
+  );
+};
+
+type ManualQuickTpl = {
+  id: string;
+  title: string;
+  icon: string;
+  desc: string;
+  days: number;
+  level: string;
+  color: string;
+};
+
+/** Плитка быстрого старта: название одной строкой + метрики одной строкой.
+ *  Длинный desc не рендерится (он в title) — иначе 6 плиток снова дают стену текста. */
+const ManualQuickTile: React.FC<{
+  tpl: ManualQuickTpl;
+  recommended: boolean;
+  levelLabel: string;
+  onApply: () => void;
+}> = ({ tpl, recommended, levelLabel, onApply }) => (
+  <button
+    type="button"
+    className="editor-chip manual-quick-tile"
+    data-quick-tpl={tpl.id}
+    onClick={onApply}
+    title={tpl.title + ' · ' + tpl.desc}
+    aria-label={tpl.title + ' — ' + tpl.days + ' дн/нед, ' + levelLabel}
+    style={{
+      padding: '7px 9px',
+      borderRadius: 10,
+      cursor: 'pointer',
+      textAlign: 'left',
+      background: recommended ? tpl.color + '18' : tpl.color + '08',
+      border: recommended ? '2px solid ' + tpl.color : '1px solid ' + tpl.color + '25',
+      color: DIM_STRONG,
+      display: 'flex',
+      flexDirection: 'column',
+      gap: 2,
+      minHeight: 52,
+      minWidth: 0,
+      overflow: 'hidden',
+      boxShadow: recommended ? '0 0 0 1px ' + tpl.color + '30' : 'none',
+      position: 'relative',
+    }}
+  >
+    <span style={{ display: 'flex', alignItems: 'center', gap: 4, minWidth: 0, maxWidth: '100%' }}>
+      <span style={{ fontSize: 14, flexShrink: 0 }}>{tpl.icon}</span>
+      <span data-quick-tpl-title style={{ fontSize: 11.5, fontWeight: 800, color: tpl.color, ...ONE_LINE }}>
+        {tpl.title}
+      </span>
+      {recommended && (
+        <span
+          title="Подобрано под ваш профиль"
+          style={{ marginLeft: 'auto', fontSize: 10, fontWeight: 800, color: tpl.color, flexShrink: 0 }}
+        >
+          ★
+        </span>
+      )}
+    </span>
+    <span style={{ fontSize: 9.5, color: DIM, ...ONE_LINE }}>{tpl.days + ' дн/нед · ' + levelLabel}</span>
+  </button>
+);
+
+/** Ряд действий ручного конструктора: иконка + подпись, высота 44-48px. */
+const MANUAL_ACTION_ROW: React.CSSProperties = { display: 'flex', gap: 6, minWidth: 0, maxWidth: '100%' };
+const MANUAL_ACTION_BTN: React.CSSProperties = {
+  ...BTN,
+  flex: '1 1 0',
+  minWidth: 0,
+  minHeight: 48,
+  padding: '5px 3px',
+  display: 'inline-flex',
+  flexDirection: 'column',
+  alignItems: 'center',
+  justifyContent: 'center',
+  gap: 2,
+  fontSize: 10,
+  fontWeight: 800,
+  lineHeight: 1.15,
+  whiteSpace: 'nowrap',
+  overflow: 'hidden',
+};
+const MANUAL_ACTION_TWO_LINE: React.CSSProperties = {
+  display: 'flex',
+  alignItems: 'baseline',
+  justifyContent: 'center',
+  gap: 3,
+  lineHeight: 1,
+  maxWidth: '100%',
+  minWidth: 0,
+  overflow: 'hidden',
+};
+const MANUAL_ACTION_LABEL: React.CSSProperties = {
+  fontSize: 10.5,
+  fontWeight: 800,
+  maxWidth: '100%',
+  overflow: 'hidden',
+  textOverflow: 'ellipsis',
+  whiteSpace: 'nowrap',
+};
+const MANUAL_ACTION_SUB: React.CSSProperties = {
+  fontSize: 8.5,
+  fontWeight: 600,
+  letterSpacing: 0.2,
+  color: 'rgba(6,40,28,0.62)',
+  lineHeight: 1,
+};
+
+/** Текст только для скринридеров: иконка-кнопка сохраняет доступное имя
+ *  («Открыть», а не глиф ↗) — его же ищут тесты и озвучка. */
+const SR_ONLY: React.CSSProperties = {
+  position: 'absolute',
+  width: 1,
+  height: 1,
+  padding: 0,
+  margin: -1,
+  overflow: 'hidden',
+  clip: 'rect(0 0 0 0)',
+  whiteSpace: 'nowrap',
+  border: 0,
+};
+
+/** Четыре способа создать программу с нуля — одним рядом, без карточки на пол-экрана. */
+const ManualCreateRow: React.FC<{ onNew: (dir: 'bb' | 'pl' | 'hybrid' | 'arm') => void }> = ({ onNew }) => (
+  <div style={MANUAL_ACTION_ROW}>
+    <button
+      type="button"
+      className="manual-action-btn"
+      data-manual-action="new-bb"
+      style={MANUAL_ACTION_BTN}
+      title="Создать ББ-программу с нуля"
+      onClick={() => onNew('bb')}
+    >
+      <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>
+        💪
+      </span>
+      <span style={MANUAL_ACTION_TWO_LINE}>
+        <span style={MANUAL_ACTION_SUB}>новый</span>
+        <span style={MANUAL_ACTION_LABEL}>ББ</span>
+      </span>
+    </button>
+    <button
+      type="button"
+      className="manual-action-btn"
+      data-manual-action="new-pl"
+      style={{
+        ...MANUAL_ACTION_BTN,
+        color: '#a78bfa',
+        background: 'linear-gradient(180deg, rgba(167,139,250,0.20), rgba(167,139,250,0.10))',
+        borderColor: 'rgba(167,139,250,0.4)',
+      }}
+      title="Создать ПЛ-программу с нуля"
+      onClick={() => onNew('pl')}
+    >
+      <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>
+        🏆
+      </span>
+      <span style={MANUAL_ACTION_TWO_LINE}>
+        <span style={{ ...MANUAL_ACTION_SUB, color: 'rgba(167,139,250,0.7)' }}>новый</span>
+        <span style={MANUAL_ACTION_LABEL}>ПЛ</span>
+      </span>
+    </button>
+    <button
+      type="button"
+      className="manual-action-btn"
+      data-manual-action="new-hybrid"
+      style={{
+        ...MANUAL_ACTION_BTN,
+        color: '#3b82f6',
+        background: 'linear-gradient(180deg, rgba(59,130,246,0.20), rgba(59,130,246,0.10))',
+        borderColor: 'rgba(59,130,246,0.4)',
+      }}
+      title="Создать powerbuilder-программу (сила + масса)"
+      onClick={() => onNew('hybrid')}
+    >
+      <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>
+        ⚡
+      </span>
+      <span style={MANUAL_ACTION_LABEL}>{'Powerbuilder'}</span>
+    </button>
+    <button
+      type="button"
+      className="manual-action-btn"
+      data-manual-action="new-arm"
+      style={{
+        ...MANUAL_ACTION_BTN,
+        color: '#f59e0b',
+        background: 'linear-gradient(180deg, rgba(245,158,11,0.20), rgba(245,158,11,0.10))',
+        borderColor: 'rgba(245,158,11,0.4)',
+      }}
+      title="Создать армрестлинг-программу"
+      onClick={() => onNew('arm')}
+    >
+      <span aria-hidden style={{ fontSize: 15, lineHeight: 1 }}>
+        🦾
+      </span>
+      <span style={MANUAL_ACTION_LABEL}>ARM</span>
+    </button>
+  </div>
+);
+
 export const ProgramManagerPanel: React.FC = () => {
   const { confirm } = useConfirmDialog();
   const [programs, setPrograms] = useState<UserProgram[]>(() => loadUserPrograms());
@@ -389,6 +769,18 @@ export const ProgramManagerPanel: React.FC = () => {
       return true;
     }
   });
+  // Онбординг свёрнут по умолчанию: одна строка вместо карточки на пол-экрана.
+  const [onboardingExpanded, setOnboardingExpanded] = useState(false);
+  // «Единый конструктор» — теперь чип шапки, полный текст раскрывается по клику.
+  const [unifiedOpen, setUnifiedOpen] = useState(false);
+  const dismissOnboarding = useCallback(() => {
+    setOnboardingOpen(false);
+    try {
+      localStorage.setItem(MANUAL_STORAGE_KEYS.MANUAL_ONBOARDING_DONE, '1');
+    } catch {
+      /* приватный режим — инструкция просто скроется до перезагрузки */
+    }
+  }, []);
   const [quickTplCollapsed, setQuickTplCollapsed] = useState<boolean>(() => {
     try {
       const v = localStorage.getItem(MANUAL_STORAGE_KEYS.MANUAL_QUICK_COLLAPSED);
@@ -1856,382 +2248,159 @@ export const ProgramManagerPanel: React.FC = () => {
 
   if (programs.length === 0) {
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
         <ManualStickyTop innerRef={stickyHeadRef}>
           <ManualHeader
-            title="✋ Ручной конструктор программ"
-            subtitle={`Соберите программу с нуля, клонируйте из библиотеки ${allLibraryPrograms.length} шаблонов или подключите LMS-цикл ${plCycles.length} — сеты, RIR, вес и отдых настраиваются вручную или в 1 клик из профиля.`}
-            progress={{ current: 1, total: 3, label: 'Выбор' }}
+            title="✋ Ручной конструктор"
+            subtitle={
+              'Соберите программу с нуля, клонируйте из библиотеки ' +
+              allLibraryPrograms.length +
+              ' шаблонов или подключите LMS-цикл ' +
+              plCycles.length +
+              '.'
+            }
+            info={UNIFIED_CONSTRUCTOR_HINT}
             chips={[
-              { label: `${allLibraryPrograms.length} шаблонов`, color: '#00e68a' },
-              { label: `${ruCount(plCycles.length, RU_CYCLES)}`, color: '#a78bfa' },
+              { label: allLibraryPrograms.length + ' шаблонов', color: '#00e68a' },
+              { label: ruCount(plCycles.length, RU_CYCLES), color: '#a78bfa' },
+              {
+                label: '✋ Единый конструктор',
+                color: ACCENT,
+                title: UNIFIED_CONSTRUCTOR_HINT,
+                active: unifiedOpen,
+                ariaLabel: 'Что значит единый конструктор',
+                onClick: () => setUnifiedOpen((v) => !v),
+              },
             ]}
           />
           {renderMstepNav()}
         </ManualStickyTop>
 
-        {/* Онбординг — красивый тур 3 шага (ManualUI) */}
-        {onboardingOpen && (
-          <div
-            className="manual-onboard"
-            style={{
-              ...CARD,
-              padding: 12,
-              borderLeft: '3px solid #00e68a',
-              background: 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(96,165,250,0.06))',
-              display: 'flex',
-              flexDirection: 'column',
-              gap: 10,
-            }}
-          >
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontSize: 16 }}>👋</span>
-              <span style={{ fontSize: 13, fontWeight: 900, color: '#fff' }}>Как работает ручной конструктор</span>
-              <span
-                style={{
-                  marginLeft: 'auto',
-                  fontSize: 10,
-                  color: DIM,
-                  background: 'rgba(255,255,255,0.06)',
-                  border: '1px solid rgba(255,255,255,0.08)',
-                  borderRadius: 20,
-                  padding: '2px 8px',
-                }}
-              >
-                3 шага · 1 минута
-              </span>
-            </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-              {[
-                {
-                  n: '1',
-                  icon: '📚',
-                  title: 'Выбор',
-                  desc: `Библиотека ${allLibraryPrograms.length} + ${ruCount(plCycles.length, RU_CYCLES)}, фильтры, ⭐ рекомендовано, 1-клик`,
-                },
-                {
-                  n: '2',
-                  icon: '🛠️',
-                  title: 'Редактор',
-                  desc: 'Недели → дни → упражнения, доска, live качество, пикер с поиском',
-                },
-                { n: '3', icon: '✅', title: 'Итог', desc: 'Score 0-100, проверка MRV, 📅 ICS / 📤 JSON / 🖨 PDF' },
-              ].map((s) => (
-                <div
-                  key={s.n}
-                  className="manual-onboard-card"
-                  style={{
-                    padding: 10,
-                    borderRadius: 10,
-                    background: 'rgba(255,255,255,0.04)',
-                    border: '1px solid rgba(255,255,255,0.06)',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: 4,
-                    textAlign: 'center',
-                  }}
-                >
-                  <div
-                    style={{
-                      width: 28,
-                      height: 28,
-                      borderRadius: 14,
-                      background: '#00e68a',
-                      color: '#06281c',
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      justifyContent: 'center',
-                      fontWeight: 900,
-                      fontSize: 12,
-                      margin: '0 auto',
-                    }}
-                  >
-                    {s.n}
-                  </div>
-                  <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
-                    {s.icon} {s.title}
-                  </div>
-                  <div style={{ fontSize: 10, color: DIM, lineHeight: 1.4 }}>{s.desc}</div>
-                </div>
-              ))}
-            </div>
-            <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
-              <button
-                style={{
-                  ...BTN,
-                  padding: '8px 16px',
-                  fontSize: 12,
-                  minHeight: 44,
-                  background: 'linear-gradient(135deg,#00e68a,#00c853)',
-                  color: '#06281c',
-                  fontWeight: 800,
-                }}
-                onClick={() => {
-                  setOnboardingOpen(false);
-                  try {
-                    localStorage.setItem(MANUAL_STORAGE_KEYS.MANUAL_ONBOARDING_DONE, '1');
-                  } catch {}
-                }}
-              >
-                Понятно, поехали →
-              </button>
-              <span style={{ fontSize: 10, color: DIM }}>Подсказка: в PRO — анализ, тепловая карта и прогноз</span>
-            </div>
-          </div>
-        )}
+        <ManualOnboarding
+          open={onboardingOpen}
+          expanded={onboardingExpanded}
+          libraryCount={allLibraryPrograms.length}
+          cyclesLabel={ruCount(plCycles.length, RU_CYCLES)}
+          onToggle={() => setOnboardingExpanded((v) => !v)}
+          onDismiss={dismissOnboarding}
+        />
 
-        {/* UNIFIED: единый режим — все фичи доступны, без калькуляторов, с подсказками */}
-        <div
-          style={{
-            ...CARD,
-            padding: 10,
-            borderLeft: '3px solid #00e68a',
-            display: 'flex',
-            alignItems: 'center',
-            gap: 8,
-            flexWrap: 'wrap',
-          }}
-        >
-          <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>✋ Единый конструктор</span>
-          <span style={{ fontSize: 10, color: DIM, flex: '1 1 220px' }}>
-            Все инструменты — профи + база — в одном месте. Подсказки объяснят, когда применять дроп-сеты, суперсеты,
-            DUP и периодизацию, без калькуляторов.
-          </span>
-          <span
-            style={{
-              fontSize: 10,
-              color: '#00e68a',
-              background: 'rgba(0,230,138,0.12)',
-              border: '1px solid rgba(0,230,138,0.25)',
-              borderRadius: 20,
-              padding: '2px 8px',
-              whiteSpace: 'nowrap',
-            }}
-          >
-            без разделения standard/pro
-          </span>
-        </div>
+        <ManualUnifiedNote open={unifiedOpen} />
 
-        <div style={{ ...CARD, padding: 10, display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-            <span style={{ fontSize: 11, fontWeight: 800, color: '#fff' }}>🆕 Создать новую</span>
-            <span style={{ fontSize: 10, color: DIM }}>с нуля — выберите направление</span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 6 }}>
+        <div className="manual-actions" style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+          <span style={{ fontSize: 10, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3, fontWeight: 700 }}>
+            🆕 Создать новую
+          </span>
+          <ManualCreateRow onNew={startCreate} />
+          <div style={MANUAL_ACTION_ROW}>
             <button
-              style={{ ...BTN, minHeight: 64, flexDirection: 'column', gap: 3, padding: '10px 6px' }}
-              onClick={() => startCreate('bb')}
-            >
-              <span style={{ fontSize: 18 }}>💪</span>
-              <span style={{ fontSize: 12, fontWeight: 800 }}>ББ</span>
-              <span style={{ fontSize: 9, color: 'rgba(6,40,28,0.65)', fontWeight: 600 }}>масса · сушка</span>
-            </button>
-            <button
+              type="button"
+              className="manual-action-btn"
+              data-manual-action="wizard"
               style={{
-                ...BTN,
-                minHeight: 64,
-                flexDirection: 'column',
-                gap: 3,
-                padding: '10px 6px',
+                ...MANUAL_ACTION_BTN,
+                minHeight: 44,
+                background: 'rgba(255,255,255,0.04)',
+                border: '1px dashed rgba(167,139,250,0.35)',
                 color: '#a78bfa',
-                borderColor: 'rgba(167,139,250,0.35)',
-                background: 'linear-gradient(180deg, rgba(167,139,250,0.14), rgba(167,139,250,0.06))',
+                boxShadow: 'none',
               }}
-              onClick={() => startCreate('pl')}
-            >
-              <span style={{ fontSize: 18 }}>🏆</span>
-              <span style={{ fontSize: 12, fontWeight: 800 }}>ПЛ</span>
-              <span style={{ fontSize: 9, color: 'rgba(90,40,160,0.75)', fontWeight: 600 }}>сила · пик</span>
-            </button>
-            <button
-              style={{
-                ...BTN,
-                minHeight: 64,
-                flexDirection: 'column',
-                gap: 3,
-                padding: '10px 6px',
-                color: '#3b82f6',
-                borderColor: 'rgba(59,130,246,0.35)',
-                background: 'linear-gradient(180deg, rgba(59,130,246,0.14), rgba(59,130,246,0.06))',
-              }}
-              onClick={() => startCreate('hybrid')}
-            >
-              <span style={{ fontSize: 18 }}>⚡</span>
-              <span style={{ fontSize: 12, fontWeight: 800 }}>Гибрид</span>
-              <span style={{ fontSize: 9, color: 'rgba(30,60,140,0.75)', fontWeight: 600 }}>сила+масса</span>
-            </button>
-            <button
-              style={{
-                ...BTN,
-                minHeight: 64,
-                flexDirection: 'column',
-                gap: 3,
-                padding: '10px 6px',
-                color: '#f59e0b',
-                borderColor: 'rgba(245,158,11,0.35)',
-                background: 'linear-gradient(180deg, rgba(245,158,11,0.14), rgba(245,158,11,0.06))',
-              }}
-              onClick={() => startCreate('arm')}
-            >
-              <span style={{ fontSize: 18 }}>💪</span>
-              <span style={{ fontSize: 12, fontWeight: 800 }}>Арм</span>
-              <span style={{ fontSize: 9, color: 'rgba(120,75,10,0.85)', fontWeight: 600 }}>схват · стол</span>
-            </button>
-          </div>
-          <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            <button
-              style={{
-                flex: 1,
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 8,
-                padding: '9px 12px',
-                borderRadius: 10,
-                cursor: 'pointer',
-                background: 'rgba(255,255,255,0.03)',
-                border: '1px dashed rgba(167,139,250,0.28)',
-                color: '#a78bfa',
-                fontWeight: 700,
-                fontSize: 11,
-                minHeight: 38,
-              }}
+              title="Визард: программа по цели и уровню за 30 секунд"
               onClick={() => {
                 setWizardOpen(true);
                 setWizardStep(1);
               }}
             >
-              <span style={{ fontSize: 13 }}>🪄</span> Визард — 30 сек{' '}
-              <span style={{ fontSize: 10, color: 'rgba(167,139,250,0.60)', fontWeight: 400 }}>по цели/уровню</span>
+              <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>
+                🪄
+              </span>
+              <span style={MANUAL_ACTION_LABEL}>Визард</span>
             </button>
             <button
+              type="button"
+              className="manual-action-btn"
+              data-manual-action="import-json"
               style={{
-                flex: '0 0 auto',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                gap: 6,
-                padding: '9px 12px',
-                borderRadius: 10,
-                cursor: 'pointer',
+                ...MANUAL_ACTION_BTN,
+                minHeight: 44,
                 background: 'rgba(0,230,138,0.08)',
                 border: '1px solid rgba(0,230,138,0.22)',
                 color: '#00e68a',
-                fontWeight: 700,
-                fontSize: 11,
-                minHeight: 38,
+                boxShadow: 'none',
               }}
-              onClick={handleImportJson}
               title="Импортировать программу из JSON файла"
+              onClick={handleImportJson}
             >
-              📥 Импорт JSON
+              <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>
+                📥
+              </span>
+              <span style={MANUAL_ACTION_LABEL}>Импорт JSON</span>
             </button>
           </div>
         </div>
 
+        {/* Быстрый старт — ДО импорта/бэкапа: это главный путь «1 клик до
+            программы», а карточки импорта/бэкапа нужны раз в жизни. Раньше
+            плитки уезжали под нижнюю навигацию на 411 dp. */}
+        {(() => {
+          const prof = (() => {
+            try {
+              return loadTrainingProfile();
+            } catch {
+              return { level: 'intermediate', daysPerWeek: 4 } as any;
+            }
+          })();
+          const isRecommended = (tpl: (typeof QUICK_TEMPLATES)[0]) =>
+            tpl.days === prof.daysPerWeek && tpl.level === prof.level;
+          const visible = emptyQuickExpanded ? QUICK_TEMPLATES : QUICK_TEMPLATES.slice(0, 4);
+          return (
+            <div
+              className="manual-quick"
+              style={{
+                ...CARD,
+                padding: 10,
+                borderLeft: '3px solid #00e68a',
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 6,
+              }}
+            >
+              <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+                <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', flex: 1, minWidth: 0, ...ONE_LINE }}>
+                  🚀 Быстрый старт
+                </span>
+                <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>
+                  {QUICK_TEMPLATES.length} шаблонов
+                </span>
+                <button
+                  type="button"
+                  style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 32, flexShrink: 0 }}
+                  title="Показать все шаблоны быстрого старта"
+                  onClick={() => setEmptyQuickExpanded((v) => !v)}
+                >
+                  {emptyQuickExpanded ? 'Скрыть' : 'Ещё ' + (QUICK_TEMPLATES.length - 4)}
+                </button>
+              </div>
+              <div
+                className="manual-quick-grid"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}
+              >
+                {visible.map((tpl) => (
+                  <ManualQuickTile
+                    key={tpl.id}
+                    tpl={tpl}
+                    recommended={isRecommended(tpl)}
+                    levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
+                    onApply={() => void applyQuickTemplate(tpl)}
+                  />
+                ))}
+              </div>
+            </div>
+          );
+        })()}
+
         <ManualImportCard onImported={handleManualImport} />
         <ManualBackupCard onRestored={handleManualBackupRestored} />
-
-        {/* P15: Шаблоны быстрого старта — в обоих режимах + подсветка по профилю */}
-        {(manualMode === 'standard' || manualMode === 'pro') &&
-          (() => {
-            const prof = (() => {
-              try {
-                return loadTrainingProfile();
-              } catch {
-                return { level: 'intermediate', daysPerWeek: 4 } as any;
-              }
-            })();
-            const isRecommended = (tpl: (typeof QUICK_TEMPLATES)[0]) =>
-              tpl.days === prof.daysPerWeek && tpl.level === prof.level;
-            return (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <span
-                    style={{
-                      fontSize: 10,
-                      color: DIM,
-                      textTransform: 'uppercase',
-                      letterSpacing: 0.3,
-                      fontWeight: 700,
-                      flex: 1,
-                    }}
-                  >
-                    🚀 Быстрый старт (шаблоны){' '}
-                    <span style={{ fontWeight: 400, textTransform: 'none', letterSpacing: 0 }}>
-                      — 1 клик, подобрано под ваш профиль
-                    </span>
-                  </span>
-                  <button
-                    onClick={() => setEmptyQuickExpanded((v) => !v)}
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 700,
-                      padding: '4px 8px',
-                      borderRadius: 8,
-                      border: '1px solid rgba(255,255,255,0.10)',
-                      background: emptyQuickExpanded ? 'rgba(0,230,138,0.12)' : 'rgba(255,255,255,0.04)',
-                      color: emptyQuickExpanded ? '#00e68a' : DIM,
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {emptyQuickExpanded ? 'Скрыть ↑' : `Показать ещё ${QUICK_TEMPLATES.length - 3} ↓`}
-                  </button>
-                </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 6 }}>
-                  {(emptyQuickExpanded ? QUICK_TEMPLATES : QUICK_TEMPLATES.slice(0, 3)).map((tpl) => {
-                    const rec = isRecommended(tpl);
-                    return (
-                      <button
-                        key={tpl.id}
-                        className="editor-chip"
-                        onClick={() => applyQuickTemplate(tpl)}
-                        style={{
-                          padding: '10px 8px',
-                          borderRadius: 10,
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          background: rec ? tpl.color + '18' : tpl.color + '08',
-                          border: rec ? '2px solid ' + tpl.color : '1px solid ' + tpl.color + '25',
-                          color: DIM_STRONG,
-                          display: 'flex',
-                          flexDirection: 'column',
-                          gap: 3,
-                          minHeight: 70,
-                          boxShadow: rec ? '0 0 0 1px ' + tpl.color + '30' : 'none',
-                          position: 'relative',
-                        }}
-                      >
-                        {rec && (
-                          <span
-                            style={{
-                              // В потоке, а не absolute: на 390px бейдж накрывал заголовок
-                              // «Масса 4д/нед» / «Сила 4д/нед». Теперь он своей строкой справа.
-                              alignSelf: 'flex-end',
-                              fontSize: 9,
-                              fontWeight: 800,
-                              color: tpl.color,
-                              background: 'rgba(0,0,0,0.3)',
-                              padding: '2px 6px',
-                              borderRadius: 6,
-                              marginBottom: 1,
-                            }}
-                          >
-                            ★ Рекомендуем
-                          </span>
-                        )}
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                          <span style={{ fontSize: 16 }}>{tpl.icon}</span>
-                          <span style={{ fontSize: 12, fontWeight: 800, color: tpl.color }}>{tpl.title}</span>
-                        </div>
-                        <div style={{ fontSize: 10, color: DIM }}>{tpl.desc}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            );
-          })()}
 
         <div className="manual-load" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
           <div style={{ fontSize: 10, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3, fontWeight: 700 }}>
@@ -2343,150 +2512,54 @@ export const ProgramManagerPanel: React.FC = () => {
     <div className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <ManualStickyTop innerRef={stickyHeadRef}>
         <ManualHeader
-          title={`✋ Ручной конструктор — Мои программы (${programs.length})`}
-          subtitle="Создавайте с нуля, клонируйте из библиотеки или подключайте LMS-циклы — процентовки цикла не меняются, ваш оверлей сверху."
-          progress={{ current: 1, total: 3, label: 'Выбор' }}
+          title="✋ Ручной конструктор"
+          subtitle="Создавайте с нуля, клонируйте из библиотеки или подключайте LMS-циклы — процентовки цикла не меняются."
+          info={
+            'Создавайте с нуля, клонируйте из библиотеки или подключайте LMS-циклы — процентовки цикла не меняются, ваш оверлей сверху. ' +
+            UNIFIED_CONSTRUCTOR_HINT
+          }
           chips={[
-            { label: `${programs.length} сохранено`, color: '#00e68a' },
-            { label: 'Выбор', color: '#fff' },
+            { label: programs.length + ' сохранено', color: '#00e68a' },
+            {
+              label: '✋ Единый конструктор',
+              color: ACCENT,
+              title: UNIFIED_CONSTRUCTOR_HINT,
+              active: unifiedOpen,
+              ariaLabel: 'Что значит единый конструктор',
+              onClick: () => setUnifiedOpen((v) => !v),
+            },
           ]}
         />
         {renderMstepNav()}
       </ManualStickyTop>
 
-      {/* Онбординг — тур 3 шага (красивый) */}
-      {onboardingOpen && (
-        <div
-          className="manual-onboard"
-          style={{
-            ...CARD,
-            padding: 12,
-            borderLeft: '3px solid #00e68a',
-            background: 'linear-gradient(135deg, rgba(0,230,138,0.10), rgba(96,165,250,0.06))',
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 10,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-            <span style={{ fontSize: 16 }}>👋</span>
-            <span style={{ fontSize: 13, fontWeight: 900, color: '#fff' }}>Как работает ручной конструктор</span>
-            <span
-              style={{
-                marginLeft: 'auto',
-                fontSize: 10,
-                color: DIM,
-                background: 'rgba(255,255,255,0.06)',
-                border: '1px solid rgba(255,255,255,0.08)',
-                borderRadius: 20,
-                padding: '2px 8px',
-              }}
-            >
-              3 шага · 1 минута
-            </span>
-          </div>
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
-            {[
-              {
-                n: '1',
-                icon: '📚',
-                title: 'Выбор',
-                desc: `Библиотека ${allLibraryPrograms.length} + ${ruCount(plCycles.length, RU_CYCLES)}, ⭐ рекомендовано`,
-              },
-              { n: '2', icon: '🛠️', title: 'Редактор', desc: 'Недели → дни → упражнения, доска, live качество' },
-              { n: '3', icon: '✅', title: 'Итог', desc: 'Score 0-100, ICS / JSON / PDF' },
-            ].map((s) => (
-              <div
-                key={s.n}
-                style={{
-                  padding: 10,
-                  borderRadius: 10,
-                  background: 'rgba(255,255,255,0.04)',
-                  border: '1px solid rgba(255,255,255,0.06)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: 4,
-                  textAlign: 'center',
-                }}
-              >
-                <div
-                  style={{
-                    width: 28,
-                    height: 28,
-                    borderRadius: 14,
-                    background: '#00e68a',
-                    color: '#06281c',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 900,
-                    fontSize: 12,
-                    margin: '0 auto',
-                  }}
-                >
-                  {s.n}
-                </div>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff' }}>
-                  {s.icon} {s.title}
-                </div>
-                <div style={{ fontSize: 10, color: DIM, lineHeight: 1.4 }}>{s.desc}</div>
-              </div>
-            ))}
-          </div>
-          <button
-            style={{
-              ...BTN,
-              padding: '8px 16px',
-              fontSize: 12,
-              minHeight: 44,
-              alignSelf: 'flex-start',
-              background: 'linear-gradient(135deg,#00e68a,#00c853)',
-              color: '#06281c',
-              fontWeight: 800,
-            }}
-            onClick={() => {
-              setOnboardingOpen(false);
-              try {
-                localStorage.setItem(MANUAL_STORAGE_KEYS.MANUAL_ONBOARDING_DONE, '1');
-              } catch {}
-            }}
-          >
-            Понятно, поехали →
-          </button>
-        </div>
-      )}
+      <ManualOnboarding
+        open={onboardingOpen}
+        expanded={onboardingExpanded}
+        libraryCount={allLibraryPrograms.length}
+        cyclesLabel={ruCount(plCycles.length, RU_CYCLES)}
+        onToggle={() => setOnboardingExpanded((v) => !v)}
+        onDismiss={dismissOnboarding}
+      />
 
-      {/* UNIFIED: переключатель удалён — единый режим */}
-      <div
-        style={{
-          ...CARD,
-          padding: 10,
-          borderLeft: '3px solid #00e68a',
-          display: 'flex',
-          alignItems: 'center',
-          gap: 8,
-          flexWrap: 'wrap',
-        }}
-      >
-        <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a' }}>✋ Единый конструктор</span>
-        <span style={{ fontSize: 10, color: DIM }}>Все инструменты доступны — подсказки внутри секций</span>
-      </div>
+      <ManualUnifiedNote open={unifiedOpen} />
 
-      {/* 🚀 Быстрый старт — всегда видим и в непустом списке, свёртываемый (1 клик до качества) */}
       <div
         className="manual-quick"
-        style={{ ...CARD, padding: quickTplCollapsed ? '8px 10px' : 10, borderLeft: '3px solid #00e68a' }}
+        style={{ ...CARD, padding: quickTplCollapsed ? '6px 10px' : 10, borderLeft: '3px solid #00e68a' }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', flex: 1 }}>
-            🚀 Быстрый старт — 1 клик до качественной программы
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <span style={{ fontSize: 11, fontWeight: 800, color: '#00e68a', flex: 1, minWidth: 0, ...ONE_LINE }}>
+            🚀 Быстрый старт
           </span>
-          <span style={{ fontSize: 10, color: DIM, display: quickTplCollapsed ? 'none' : 'inline' }}>
-            {QUICK_TEMPLATES.length} шаблонов
-          </span>
+          {!quickTplCollapsed && (
+            <span style={{ fontSize: 10, color: DIM, whiteSpace: 'nowrap' }}>{QUICK_TEMPLATES.length} шаблонов</span>
+          )}
           <button
+            type="button"
+            style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 32, flexShrink: 0 }}
+            aria-expanded={!quickTplCollapsed}
             onClick={() => setQuickTplCollapsed((v) => !v)}
-            style={{ ...BTN_GHOST, padding: '4px 8px', fontSize: 10, minHeight: 28 }}
           >
             {quickTplCollapsed ? 'Показать' : 'Скрыть'}
           </button>
@@ -2504,95 +2577,65 @@ export const ProgramManagerPanel: React.FC = () => {
               tpl.days === prof.daysPerWeek && tpl.level === prof.level;
             return (
               <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))',
-                  gap: 6,
-                  marginTop: 8,
-                }}
+                className="manual-quick-grid"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6, marginTop: 6 }}
               >
-                {QUICK_TEMPLATES.map((tpl) => {
-                  const rec = isRecommended(tpl);
-                  return (
-                    <button
-                      key={tpl.id}
-                      className="editor-chip"
-                      onClick={() => applyQuickTemplate(tpl)}
-                      style={{
-                        padding: '10px 8px',
-                        borderRadius: 10,
-                        cursor: 'pointer',
-                        textAlign: 'left',
-                        background: rec ? tpl.color + '18' : tpl.color + '08',
-                        border: rec ? '2px solid ' + tpl.color : '1px solid ' + tpl.color + '25',
-                        color: DIM_STRONG,
-                        display: 'flex',
-                        flexDirection: 'column',
-                        gap: 3,
-                        minHeight: 70,
-                        boxShadow: rec ? '0 0 0 1px ' + tpl.color + '30' : 'none',
-                        position: 'relative',
-                      }}
-                    >
-                      {rec && (
-                        <span
-                          style={{
-                            // В потоке: absolute-бейдж на 390px накрывал заголовок
-                            // «Масса 4д/нед» / «Сила 4д/нед». Своя строка справа.
-                            alignSelf: 'flex-end',
-                            fontSize: 9,
-                            fontWeight: 800,
-                            color: tpl.color,
-                            background: 'rgba(0,0,0,0.3)',
-                            padding: '2px 6px',
-                            borderRadius: 6,
-                            marginBottom: 1,
-                          }}
-                        >
-                          ★ Рекомендуем
-                        </span>
-                      )}
-                      <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
-                        <span style={{ fontSize: 16 }}>{tpl.icon}</span>
-                        <span style={{ fontSize: 12, fontWeight: 800, color: tpl.color }}>{tpl.title}</span>
-                      </div>
-                      <div style={{ fontSize: 10, color: DIM }}>{tpl.desc}</div>
-                    </button>
-                  );
-                })}
+                {QUICK_TEMPLATES.map((tpl) => (
+                  <ManualQuickTile
+                    key={tpl.id}
+                    tpl={tpl}
+                    recommended={isRecommended(tpl)}
+                    levelLabel={LEVEL_OPTS.find((l) => l.id === tpl.level)?.label ?? tpl.level}
+                    onApply={() => void applyQuickTemplate(tpl)}
+                  />
+                ))}
               </div>
             );
           })()}
       </div>
 
-      {/* Actions — P2.9: иерархия кнопок (Создать / Загрузить) */}
-      <div className="manual-actions" style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button style={{ ...BTN, flex: 1, minHeight: 44 }} onClick={() => startCreate('bb')}>
-            🆕 ББ
-          </button>
-          <button style={{ ...BTN, flex: 1, minHeight: 44 }} onClick={() => startCreate('pl')}>
-            🆕 ПЛ
+      <div className="manual-actions" style={{ display: 'flex', flexDirection: 'column', gap: 6, minWidth: 0 }}>
+        <ManualCreateRow onNew={startCreate} />
+        <div style={MANUAL_ACTION_ROW}>
+          <button
+            type="button"
+            className="manual-action-btn"
+            data-manual-action="library"
+            style={{
+              ...MANUAL_ACTION_BTN,
+              minHeight: 44,
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(0,230,138,0.28)',
+              color: '#00e68a',
+              boxShadow: 'none',
+            }}
+            title="Библиотека шаблонов — клон в свою программу"
+            onClick={() => setPickerOpen('bb')}
+          >
+            <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>
+              📚
+            </span>
+            <span style={MANUAL_ACTION_LABEL}>Библиотека</span>
           </button>
           <button
-            style={{ ...BTN, flex: 1, minHeight: 44, color: '#3b82f6', borderColor: 'rgba(59,130,246,0.3)' }}
-            onClick={() => startCreate('hybrid')}
+            type="button"
+            className="manual-action-btn"
+            data-manual-action="cycles"
+            style={{
+              ...MANUAL_ACTION_BTN,
+              minHeight: 44,
+              background: 'rgba(255,255,255,0.04)',
+              border: '1px solid rgba(167,139,250,0.32)',
+              color: '#a78bfa',
+              boxShadow: 'none',
+            }}
+            title="ПЛ-циклы LMS — клон в свою программу"
+            onClick={() => setPickerOpen('pl')}
           >
-            ⚡ Powerbuilder
-          </button>
-          <button
-            style={{ ...BTN, flex: 1, minHeight: 44, color: '#f59e0b', borderColor: 'rgba(245,158,11,0.3)' }}
-            onClick={() => startCreate('arm')}
-          >
-            💪 ARM
-          </button>
-        </div>
-        <div style={{ display: 'flex', gap: 6 }}>
-          <button style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }} onClick={() => setPickerOpen('bb')}>
-            🔍 Библиотека
-          </button>
-          <button style={{ ...BTN_GHOST, flex: 1, minHeight: 44 }} onClick={() => setPickerOpen('pl')}>
-            🔍 ПЛ-циклы
+            <span aria-hidden style={{ fontSize: 14, lineHeight: 1 }}>
+              🟣
+            </span>
+            <span style={MANUAL_ACTION_LABEL}>ПЛ-циклы</span>
           </button>
         </div>
       </div>
@@ -2809,35 +2852,121 @@ export const ProgramManagerPanel: React.FC = () => {
           const dc = DIR_COLOR[p.meta.direction];
           const goalLabel = goalLabelOf(p.meta.goal);
           const levelLabel = LEVEL_OPTS.find((l) => l.id === p.meta.level)?.label ?? p.meta.level;
+          const dirIcon =
+            p.meta.direction === 'bb'
+              ? '💪'
+              : p.meta.direction === 'pl'
+                ? '🏆'
+                : p.meta.direction === 'arm'
+                  ? '🦾'
+                  : p.meta.direction === 'combat'
+                    ? '🥊'
+                    : '⚡';
           const chip: React.CSSProperties = {
-            padding: '3px 8px',
+            padding: '2px 7px',
             borderRadius: 999,
-            fontSize: 10,
+            fontSize: 9.5,
             fontWeight: 600,
             background: 'rgba(255,255,255,0.06)',
             border: '1px solid rgba(255,255,255,0.09)',
             color: '#fff',
             whiteSpace: 'nowrap',
+            flexShrink: 0,
           };
           const iconBtn: React.CSSProperties = {
             ...BTN_GHOST,
-            padding: '3px 6px',
-            fontSize: 11,
+            padding: 0,
+            fontSize: 12,
+            width: 44,
             minWidth: 44,
             minHeight: 44,
             lineHeight: 1,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            position: 'relative',
           };
+          const quality = (() => {
+            try {
+              return computePlanQualityFor(p, p.meta.level);
+            } catch {
+              return null;
+            }
+          })();
+          const qualityColor = quality
+            ? quality.score >= 75
+              ? '#22c55e'
+              : quality.score >= 50
+                ? '#f59e0b'
+                : '#ef4444'
+            : '';
+          const validation = (() => {
+            const issues = validateProgram(p);
+            const errs = issues.filter((i) => i.level === 'error').length;
+            const warns = issues.filter((i) => i.level === 'warning').length;
+            if (errs === 0 && warns === 0) return null;
+            return {
+              errs,
+              warns,
+              title: issues
+                .filter((i) => i.level === 'error' || i.level === 'warning')
+                .slice(0, 5)
+                .map((i) => i.message)
+                .join('\n'),
+            };
+          })();
+          // Заполненность дней — только процентом, полный текст в title: раньше это был
+          // двухстрочный блок «Заполнено: 3 из 12 дн.» + полоса на всю карточку.
+          const fill = (() => {
+            let total = 0;
+            let filled = 0;
+            if (p.bb?.weeks?.length) {
+              total = p.bb.weeks.reduce((s, w) => s + w.sessions.length, 0);
+              filled = p.bb.weeks.reduce(
+                (s, w) => s + w.sessions.filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
+                0,
+              );
+            } else if (p.pl?.customWeeks?.length) {
+              total = p.pl.customWeeks.reduce((s, w) => s + w.days.length, 0);
+              filled = p.pl.customWeeks.reduce(
+                (s, w) => s + w.days.filter((d) => (d.exercises ?? []).some((e) => e.name)).length,
+                0,
+              );
+            } else if (p.hybrid?.bbWeeks?.length) {
+              total = p.hybrid.bbWeeks.reduce((s, w) => s + (w.sessions ?? []).length, 0);
+              filled = p.hybrid.bbWeeks.reduce(
+                (s, w) => s + (w.sessions ?? []).filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
+                0,
+              );
+            }
+            if (total <= 0) return null;
+            const pct = Math.round((filled / total) * 100);
+            const full = filled >= total;
+            const color = full ? '#00e68a' : filled > 0 ? '#f59e0b' : '#ef4444';
+            return { filled, total, pct, full, color };
+          })();
+          const updatedTitle = p.meta.updatedAt
+            ? new Date(p.meta.updatedAt).toLocaleString('ru-RU', {
+                day: '2-digit',
+                month: '2-digit',
+                year: 'numeric',
+                hour: '2-digit',
+                minute: '2-digit',
+              })
+            : '';
           return (
             <div
               key={p.meta.id}
               className="manual-prog-row"
               data-dir={p.meta.direction}
               style={{
-                display: 'flex',
+                display: 'grid',
+                gridTemplateColumns: 'minmax(0, 1fr) auto',
+                gridTemplateAreas: '"head head" "metrics actions"',
                 alignItems: 'center',
-                gap: 10,
-                padding: '10px 12px',
-                marginBottom: 8,
+                gap: '4px 8px',
+                padding: '8px 10px',
+                marginBottom: 6,
                 borderRadius: 14,
                 background: `linear-gradient(135deg, ${dc}14, rgba(24,24,27,0.6))`,
                 border: `1px solid ${dc}30`,
@@ -2845,231 +2974,194 @@ export const ProgramManagerPanel: React.FC = () => {
               }}
             >
               <div
-                className="manual-prog-ico"
-                style={{
-                  width: 42,
-                  height: 42,
-                  borderRadius: 12,
-                  flexShrink: 0,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  fontSize: 19,
-                  background: dc + '1a',
-                  border: '1px solid ' + dc + '45',
-                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.08)',
-                }}
+                className="manual-prog-head"
+                style={{ gridArea: 'head', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
               >
-                {p.meta.direction === 'bb'
-                  ? '💪'
-                  : p.meta.direction === 'pl'
-                    ? '🏆'
-                    : p.meta.direction === 'arm'
-                      ? '🦾'
-                      : p.meta.direction === 'combat'
-                        ? '🥊'
-                        : '⚡'}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
-                  <div
+                <span
+                  aria-hidden
+                  className="manual-prog-dir"
+                  style={{
+                    width: 24,
+                    height: 24,
+                    borderRadius: 8,
+                    flexShrink: 0,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    fontSize: 13,
+                    background: dc + '1a',
+                    border: '1px solid ' + dc + '45',
+                  }}
+                >
+                  {dirIcon}
+                </span>
+                <span
+                  className="manual-prog-title"
+                  data-manual-prog-title
+                  title={p.meta.title}
+                  style={{
+                    fontSize: 12.5,
+                    fontWeight: 800,
+                    color: '#fff',
+                    flex: 1,
+                    minWidth: 0,
+                    whiteSpace: 'nowrap',
+                    overflow: 'hidden',
+                    textOverflow: 'ellipsis',
+                  }}
+                >
+                  {p.meta.title}
+                </span>
+                {fill && !fill.full && (
+                  <span
+                    title={'Заполнено ' + fill.filled + ' из ' + fill.total + ' дн.'}
                     style={{
-                      fontSize: 13,
+                      ...chip,
+                      color: fill.color,
+                      borderColor: fill.color + '55',
+                      background: fill.color + '18',
                       fontWeight: 800,
-                      color: '#fff',
-                      whiteSpace: 'nowrap',
-                      overflow: 'hidden',
-                      textOverflow: 'ellipsis',
-                      flex: 1,
                     }}
                   >
-                    {p.meta.title}
-                  </div>
-                  {(() => {
-                    try {
-                      const q = computePlanQualityFor(p, p.meta.level);
-                      const col = q.score >= 75 ? '#22c55e' : q.score >= 50 ? '#f59e0b' : '#ef4444';
-                      return (
-                        <span
-                          style={{
-                            fontSize: 10,
-                            fontWeight: 800,
-                            color: col,
-                            background: col + '14',
-                            border: `1px solid ${col}30`,
-                            borderRadius: 20,
-                            padding: '2px 6px',
-                            whiteSpace: 'nowrap',
-                          }}
-                        >
-                          {q.score} {q.grade}
-                        </span>
-                      );
-                    } catch {
-                      return null;
-                    }
-                  })()}
-                </div>
-                <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap', marginTop: 5 }}>
-                  <span style={chip}>🎯 {goalLabel}</span>
-                  <span style={chip}>📶 {levelLabel}</span>
-                  <span style={chip}>
-                    🗓 {p.meta.daysPerWeek}д × {p.meta.weeks}н
+                    {fill.pct + '%'}
                   </span>
-                  {p.meta.updatedAt && (
-                    <span
-                      style={chip}
-                      title={new Date(p.meta.updatedAt).toLocaleString('ru-RU', {
-                        day: '2-digit',
-                        month: '2-digit',
-                        year: 'numeric',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                    >
-                      🕒 {timeAgo(p.meta.updatedAt)}
-                    </span>
-                  )}
-                  {(() => {
-                    const issues = validateProgram(p);
-                    const errs = issues.filter((i) => i.level === 'error').length;
-                    const warns = issues.filter((i) => i.level === 'warning').length;
-                    if (errs === 0 && warns === 0) return null;
-                    return (
-                      <span
-                        style={{
-                          ...chip,
-                          color: errs > 0 ? '#ef4444' : '#f59e0b',
-                          borderColor: errs > 0 ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)',
-                          background: errs > 0 ? 'rgba(239,68,68,0.14)' : 'rgba(245,158,11,0.14)',
-                        }}
-                        title={issues
-                          .filter((i) => i.level === 'error' || i.level === 'warning')
-                          .slice(0, 5)
-                          .map((i) => i.message)
-                          .join('\n')}
-                      >
-                        {errs > 0 ? `🚫 ${errs} ошиб.` : `⚠ ${warns} предупр.`}
-                      </span>
-                    );
-                  })()}
-                </div>
-                {(() => {
-                  let total = 0,
-                    filled = 0;
-                  if (p.bb?.weeks?.length) {
-                    total = p.bb.weeks.reduce((s, w) => s + w.sessions.length, 0);
-                    filled = p.bb.weeks.reduce(
-                      (s, w) => s + w.sessions.filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
-                      0,
-                    );
-                  } else if (p.pl?.customWeeks?.length) {
-                    total = p.pl.customWeeks.reduce((s, w) => s + w.days.length, 0);
-                    filled = p.pl.customWeeks.reduce(
-                      (s, w) => s + w.days.filter((d) => (d.exercises ?? []).some((e) => e.name)).length,
-                      0,
-                    );
-                  } else if (p.hybrid?.bbWeeks?.length) {
-                    total = p.hybrid.bbWeeks.reduce((s, w) => s + (w.sessions ?? []).length, 0);
-                    filled = p.hybrid.bbWeeks.reduce(
-                      (s, w) =>
-                        s + (w.sessions ?? []).filter((se) => (se.blocks ?? []).some((b) => b.exerciseName)).length,
-                      0,
-                    );
+                )}
+                {quality && (
+                  <span
+                    title={'Качество плана: ' + quality.score + '/100 ' + quality.grade}
+                    style={{
+                      fontSize: 9.5,
+                      fontWeight: 800,
+                      color: qualityColor,
+                      background: qualityColor + '14',
+                      border: `1px solid ${qualityColor}30`,
+                      borderRadius: 20,
+                      padding: '1px 6px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {quality.score + ' ' + quality.grade}
+                  </span>
+                )}
+                {validation && (
+                  <span
+                    title={validation.title}
+                    style={{
+                      fontSize: 10,
+                      fontWeight: 800,
+                      color: validation.errs > 0 ? '#ef4444' : '#f59e0b',
+                      border: `1px solid ${validation.errs > 0 ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'}`,
+                      background: validation.errs > 0 ? 'rgba(239,68,68,0.14)' : 'rgba(245,158,11,0.14)',
+                      borderRadius: 20,
+                      padding: '1px 6px',
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                    }}
+                  >
+                    {validation.errs > 0 ? '🚫 ' + validation.errs : '⚠ ' + validation.warns}
+                  </span>
+                )}
+              </div>
+              <div
+                className="manual-prog-metrics"
+                style={{
+                  gridArea: 'metrics',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 4,
+                  minWidth: 0,
+                  maxWidth: '100%',
+                  overflow: 'hidden',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span
+                  style={chip}
+                  title={
+                    p.meta.weeks +
+                    ' нед · ' +
+                    p.meta.daysPerWeek +
+                    ' дн/нед · ' +
+                    levelLabel +
+                    (updatedTitle ? ' · обновлено ' + updatedTitle : '')
                   }
-                  if (total <= 0) return null;
-                  const pct = Math.round((filled / total) * 100);
-                  const full = filled >= total;
-                  const color = full ? '#00e68a' : filled > 0 ? '#f59e0b' : '#ef4444';
-                  return (
-                    <div style={{ marginTop: 6 }}>
-                      <div
-                        style={{
-                          display: 'flex',
-                          justifyContent: 'space-between',
-                          fontSize: 10,
-                          color: DIM,
-                          marginBottom: 3,
-                        }}
-                      >
-                        <span>
-                          Заполнено: {filled} из {total} дн.
-                        </span>
-                        <span style={{ color, fontWeight: 700 }}>{full ? '✓ готово' : pct + '%'}</span>
-                      </div>
-                      <div
-                        style={{ height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}
-                      >
-                        <div style={{ height: '100%', borderRadius: 2, background: color, width: pct + '%' }} />
-                      </div>
-                    </div>
-                  );
-                })()}
+                >
+                  {'🗓 ' + p.meta.weeks + 'н · ' + p.meta.daysPerWeek + 'д'}
+                </span>
+                <span style={chip}>🎯 {goalLabel}</span>
               </div>
               <div
                 className="manual-prog-actions"
-                style={{ display: 'flex', flexDirection: 'column', gap: 5, flexShrink: 0, alignItems: 'flex-end' }}
+                style={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}
               >
                 <button
-                  style={{ ...BTN, padding: '6px 16px', fontSize: 12, minHeight: 44 }}
+                  style={{ ...iconBtn, color: dc, borderColor: dc + '55' }}
                   onClick={() => openExisting(p.meta.id)}
+                  title="Открыть"
+                  aria-label="Открыть программу"
                 >
-                  Открыть
+                  <span aria-hidden>↗</span>
+                  <span style={SR_ONLY}>Открыть</span>
                 </button>
-                <div style={{ display: 'flex', gap: 3 }}>
-                  <button
-                    style={iconBtn}
-                    onClick={() => {
-                      const clone = JSON.parse(JSON.stringify(p));
-                      clone.meta.id = newId('prog');
-                      clone.meta.title = p.meta.title + ' (копия)';
-                      clone.meta.source = 'custom';
-                      clone.meta.createdAt = new Date().toISOString();
-                      clone.meta.updatedAt = new Date().toISOString();
-                      clone.meta.revisions = [{ ts: new Date().toISOString(), note: 'Клон «' + p.meta.title + '»' }];
-                      const cloned = trySaveUserProgram(clone, 'Клонирование');
-                      refresh();
-                      flash(
-                        cloned.ok ? '📋 Клонировано: ' + clone.meta.title : '⚠ Клон не сохранён: нет места в хранилище',
-                      );
-                    }}
-                    title="Клонировать"
-                  >
-                    ⧉
-                  </button>
-                  <button
-                    style={{
-                      ...iconBtn,
-                      background: compareIds.includes(p.meta.id) ? 'rgba(245,158,11,0.18)' : iconBtn.background,
-                      borderColor: compareIds.includes(p.meta.id)
-                        ? 'rgba(245,158,11,0.4)'
-                        : (iconBtn as any).borderColor,
-                      color: compareIds.includes(p.meta.id) ? '#f59e0b' : (iconBtn as any).color,
-                    }}
-                    onClick={() => {
-                      setCompareIds((prev) =>
-                        prev.includes(p.meta.id)
-                          ? prev.filter((x) => x !== p.meta.id)
-                          : prev.length < 2
-                            ? [...prev, p.meta.id]
-                            : [prev[1], p.meta.id],
-                      );
-                    }}
-                    title={compareIds.includes(p.meta.id) ? 'Убрать из сравнения' : 'Сравнить'}
-                  >
-                    ⚖
-                  </button>
-                  <button style={iconBtn} onClick={() => copyProgramToClipboard(p)} title="Скопировать в буфер">
-                    📋
-                  </button>
-                  <button
-                    style={{ ...iconBtn, color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}
-                    onClick={() => removeProgram(p.meta.id)}
-                    title="Удалить"
-                  >
-                    ✕
-                  </button>
-                </div>
+                <button
+                  style={iconBtn}
+                  onClick={() => {
+                    const clone = JSON.parse(JSON.stringify(p));
+                    clone.meta.id = newId('prog');
+                    clone.meta.title = p.meta.title + ' (копия)';
+                    clone.meta.source = 'custom';
+                    clone.meta.createdAt = new Date().toISOString();
+                    clone.meta.updatedAt = new Date().toISOString();
+                    clone.meta.revisions = [{ ts: new Date().toISOString(), note: 'Клон «' + p.meta.title + '»' }];
+                    const cloned = trySaveUserProgram(clone, 'Клонирование');
+                    refresh();
+                    flash(
+                      cloned.ok ? '📋 Клонировано: ' + clone.meta.title : '⚠ Клон не сохранён: нет места в хранилище',
+                    );
+                  }}
+                  title="Клонировать"
+                  aria-label="Клонировать программу"
+                >
+                  ⧉
+                </button>
+                <button
+                  style={{
+                    ...iconBtn,
+                    background: compareIds.includes(p.meta.id) ? 'rgba(245,158,11,0.18)' : iconBtn.background,
+                    borderColor: compareIds.includes(p.meta.id) ? 'rgba(245,158,11,0.4)' : (iconBtn as any).borderColor,
+                    color: compareIds.includes(p.meta.id) ? '#f59e0b' : (iconBtn as any).color,
+                  }}
+                  onClick={() => {
+                    setCompareIds((prev) =>
+                      prev.includes(p.meta.id)
+                        ? prev.filter((x) => x !== p.meta.id)
+                        : prev.length < 2
+                          ? [...prev, p.meta.id]
+                          : [prev[1], p.meta.id],
+                    );
+                  }}
+                  title={compareIds.includes(p.meta.id) ? 'Убрать из сравнения' : 'Сравнить'}
+                  aria-label={compareIds.includes(p.meta.id) ? 'Убрать программу из сравнения' : 'Сравнить программы'}
+                >
+                  ⚖
+                </button>
+                <button
+                  style={iconBtn}
+                  onClick={() => copyProgramToClipboard(p)}
+                  title="Скопировать в буфер"
+                  aria-label="Скопировать программу в буфер"
+                >
+                  📋
+                </button>
+                <button
+                  style={{ ...iconBtn, color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}
+                  onClick={() => removeProgram(p.meta.id)}
+                  title="Удалить"
+                  aria-label="Удалить программу"
+                >
+                  ✕
+                </button>
               </div>
             </div>
           );
