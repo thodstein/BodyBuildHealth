@@ -200,7 +200,7 @@ describe('волна: отчёт по факту и инварианты', () =>
     const p = build({ ...TA_BASE, volumeWavePct: 10 });
     const text = p.rationale.join(' ');
     expect(text).toMatch(/Волна объёма: параметр 10%/);
-    expect(text).toMatch(/фактическое снижение до −\d+%/);
+    expect(text).toMatch(/низкие недели до -\d+%/);
     // Базовая неделя паттерна — не «волна не применилась»: ложных предупреждений нет.
     expect((p.validation?.warnings || []).join(' ')).not.toMatch(/Волна объёма: нед .* не снижены/);
   });
@@ -228,14 +228,19 @@ describe('волна: отчёт по факту и инварианты', () =>
     }
   });
 
-  it('цикл: волна не применяется и об этом сказано в предупреждениях', () => {
+  it('цикл: faithful держит объём источника и предупреждает (adapt — применяет)', () => {
     const id = SS_CYCLES.find((c) => c.meta.mode === 'weightlifting')!.meta.id;
     const withWave = buildSSCyclePlan(id, { ...TA_BASE, weeks: 4, volumeWavePct: 10 } as any, {
       cycleMode: 'faithful',
     });
     const without = buildSSCyclePlan(id, { ...TA_BASE, weeks: 4 } as any, { cycleMode: 'faithful' });
     expect(withWave.weeksData.map((w) => w.totalSets)).toEqual(without.weeksData.map((w) => w.totalSets));
-    expect((withWave.validation?.warnings || []).join(' ')).toMatch(/Волна объёма 10% не применяется к циклу/);
+    expect((withWave.validation?.warnings || []).join(' ')).toMatch(/не применяется в дословном режиме/);
+    const adaptWave = buildSSCyclePlan(id, { ...TA_BASE, weeks: 4, volumeWavePct: 10 } as any, {
+      cycleMode: 'adapt',
+    });
+    const adaptNone = buildSSCyclePlan(id, { ...TA_BASE, weeks: 4 } as any, { cycleMode: 'adapt' });
+    expect(adaptWave.weeksData.map((w) => w.totalSets)).not.toEqual(adaptNone.weeksData.map((w) => w.totalSets));
   });
 
   it('масса снаряда (tire/sled) не прогрессирует между мезоциклами', () => {

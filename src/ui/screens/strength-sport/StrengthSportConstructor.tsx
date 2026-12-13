@@ -573,6 +573,15 @@ export const StrengthSportConstructor: React.FC = () => {
   // Горизонт сезона (4–52) отдельно от слайдера мезоцикла (2–16): кнопка
   // «расширить горизонт» не должна писать 26 в поле, которое обрежет builder.
   const [seasonHorizon, setSeasonHorizon] = React.useState<number | null>(initialSeason?.requestedWeeks ?? null);
+  // Фазовый режим и masters-объём — параметры пользователя (выкл/0 по умолчанию).
+  const [femalePhaseMode, setFemalePhaseMode] = React.useState<'off' | 'calendar'>('off');
+  const [femaleCycleStart, setFemaleCycleStart] = React.useState('');
+  const [femaleCycleLen, setFemaleCycleLen] = React.useState(28);
+  const [femaleLutealPct, setFemaleLutealPct] = React.useState(0);
+  const [mastersVolPct, setMastersVolPct] = React.useState(0);
+  // Заявленная категория IWF (предел в кг; 999 = «+»): приоритетнее массы тела
+  // для групповой таблицы попыток (атлет 97 кг в категории 95 — это MW).
+  const [wlCategoryKg, setWlCategoryKg] = React.useState(0);
   // Длина межсезонья/перехода сезона 2 пиков. Раньше в UI стояли readOnly-заглушки
   // «4»/«2», а сборка брала хардкод — вход выглядел живым, но не делал ничего.
   const [seasonGppWeeks, setSeasonGppWeeks] = React.useState<number>(() => {
@@ -747,6 +756,12 @@ export const StrengthSportConstructor: React.FC = () => {
         trainingYears,
         beginnerReadiness: beginnerReadiness && Object.keys(beginnerReadiness).length ? beginnerReadiness : undefined,
         femaleScreen: femaleScreen && Object.keys(femaleScreen).length ? femaleScreen : undefined,
+        femalePhaseMode,
+        femaleCycleStartDate: femaleCycleStart || undefined,
+        femaleCycleLengthDays: femaleCycleLen,
+        femaleLutealVolumePct: femaleLutealPct,
+        mastersVolumePct: mastersVolPct || undefined,
+        wlCategoryKg: wlCategoryKg || undefined,
         entryTotalKg: Number(entryTotalKg) > 0 ? Number(entryTotalKg) : undefined,
         attemptsFromForecast: attemptsFromForecast || undefined,
         hrvZone: (hrv as any)?.zone || undefined,
@@ -791,6 +806,9 @@ export const StrengthSportConstructor: React.FC = () => {
         // НЕ должен снова накручивать ПМ (+2% за клик, кумулятивно). Хэш входа
         // до прогрессии стабилен между одинаковыми сборками; смена любого
         // параметра — новый мезоцикл, прогрессия применяется один раз.
+        // ВАЖНО: volumeWavePct в хэш НЕ входит — волна меняет форму объёма
+        // внутри мезо, а не сам мезо; иначе каждое движение селектора запускало
+        // бы кросс-мезо прогрессию +2% и «съедало» вес.
         const progHash = progHashOf({
           mode,
           goal,
@@ -1627,8 +1645,9 @@ export const StrengthSportConstructor: React.FC = () => {
       mode: mode as any,
       level,
       daysPerWeek: days,
-      // Горизонт сезона: max(слайдер мезоцикла 2–16, подтверждённое расширение
-      // до 52). Иначе builder молча собрал бы 16 недель из «сезона 26».
+      // Горизонт сезона: max(слайдер мезоцикла 2–16, явный горизонт 8–52).
+      // Меньше мезоцикла сезон не строим — иначе «сезон 8» собирался бы при
+      // 16-недельном мезоцикле.
       weeks: Math.max(weeks, seasonHorizon ?? 0),
       goal,
       competitionDate: competitionDate || undefined,
@@ -1689,10 +1708,9 @@ export const StrengthSportConstructor: React.FC = () => {
   /** Рассчитать сезон (фазы → циклы) без записи — превью для пользователя. */
   const handleRecommendSeason = () => {
     try {
-      // Явный пересчёт идёт от горизонта мастера и снимает прежнее расширение:
-      // иначе после одного «до 26» все следующие рекомендации оставались ≥26.
-      const season = recommendSeasonPlan({ ...seasonInputNow, weeks });
-      setSeasonHorizon(null);
+      // Пересчёт идёт от текущего горизонта сезона (контрол 4-52 или слайдер
+      // мезоцикла); сам горизонт не сбрасываем — им управляет пользователь.
+      const season = recommendSeasonPlan(seasonInputNow);
       setSeasonPlan(season);
       const saved = saveSeasonPlan(season);
       setMsg(
@@ -1863,8 +1881,26 @@ export const StrengthSportConstructor: React.FC = () => {
     return annual;
   }, [annual, seasonPlan]);
 
-  /** Кнопка «расширить горизонт» живёт только когда сезон длиннее запрошенного (и ≤52 нед). */
-  const seasonExtendTo = seasonExtendTarget(seasonPlan);
+  /**
+   * Кнопка «расширить горизонт»: только когда сезон длиннее горизонта (≤52 нед),
+   * сигнатура сезона не устарела (иначе расширение «мылило» бы stale-баннер)
+   * и горизонт не задан календарём старта (там горизонт = недели до старта).
+   */
+  const seasonExtendTo =
+    seasonPlan &&
+    (!seasonPlan.inputSig || !seasonSigNow || seasonPlan.inputSig === seasonSigNow) &&
+    !(competitionDate && startDate)
+      ? seasonExtendTarget(seasonPlan)
+      : null;
+  /** Опции горизонта: текущее значение всегда видно, даже если оно не кратно 4. */
+  const seasonHorizonOptions = React.useMemo(() => {
+    const base = [8, 12, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52];
+    const nums = seasonHorizon != null ? Array.from(new Set([...base, seasonHorizon])).sort((a, b) => a - b) : base;
+    return [
+      { id: 'auto', label: `Авто (${weeks} нед)`, desc: 'как слайдер мезоцикла' },
+      ...nums.map((n) => ({ id: String(n), label: `${n} нед`, desc: n > 16 ? 'длинный сезон' : '' })),
+    ];
+  }, [seasonHorizon, weeks]);
 
   /** Открыть собранный блок сезона как активный план (замкнуть контур «сезон → план»). */
   const handleOpenSeasonBlock = (idx: number) => {
@@ -1944,7 +1980,7 @@ export const StrengthSportConstructor: React.FC = () => {
   );
 
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
-  const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId ? 'цикл: волна недоступна' : volumeWavePct > 0 ? `волна до −${volumeWavePct * 2}%` : 'объём ровный'}`;
+  const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
   const qualitySummary = weakPoints.length
     ? `Слабые: ${weakPoints.length}`
     : injuries.length
@@ -2327,7 +2363,7 @@ export const StrengthSportConstructor: React.FC = () => {
             collapsible
             defaultOpen={false}
             summary={methodologySummary}
-            status={dupMode !== 'off' || intensityTech !== 'none' || (!cycleId && volumeWavePct > 0) ? 'ok' : undefined}
+            status={dupMode !== 'off' || intensityTech !== 'none' || volumeWavePct > 0 ? 'ok' : undefined}
           >
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(130px,1fr))', gap: 10 }}>
               <StrengthPopupSelect
@@ -2359,24 +2395,25 @@ export const StrengthSportConstructor: React.FC = () => {
                   { id: 'cluster', label: 'Кластер 3×1', desc: 'база' },
                 ]}
               />
-              {!cycleId && (
+              {(!cycleId || cycleMode === 'adapt') && (
                 <StrengthPopupSelect
                   label="Волна объёма"
                   value={String(volumeWavePct)}
                   onChange={(v) => setVolumeWavePct(Number(v) || 0)}
                   options={[
                     { id: '0', label: 'Выкл', desc: 'объём ровный' },
-                    { id: '5', label: '5%', desc: 'недели: база / −5% / −10%' },
-                    { id: '10', label: '10%', desc: 'недели: база / −10% / −20%' },
-                    { id: '15', label: '15%', desc: 'недели: база / −15% / −30%' },
-                    { id: '20', label: '20%', desc: 'недели: база / −20% / −40%' },
+                    { id: '5', label: '5%', desc: 'недели: +5 / 0 / −5%' },
+                    { id: '10', label: '10%', desc: 'недели: +10 / 0 / −10%' },
+                    { id: '15', label: '15%', desc: 'недели: +15 / 0 / −15%' },
+                    { id: '20', label: '20%', desc: 'недели: +20 / 0 / −20%' },
                   ]}
                 />
               )}
             </div>
-            {!cycleId ? (
+            {!(cycleId && cycleMode !== 'adapt') ? (
               <div style={{ fontSize: 10.5, color: '#fff', opacity: 0.7, lineHeight: 1.4, marginTop: 8 }}>
-                волна снижает объём рабочих недель: база / −A / −2A · амплитуда — ваш параметр, не норма из литературы
+                волна: высокая / базовая / низкая неделя (+A / 0 / −A) · амплитуда — ваш параметр, не норма из
+                литературы
               </div>
             ) : (
               <div
@@ -2388,7 +2425,8 @@ export const StrengthSportConstructor: React.FC = () => {
                   borderRadius: 9,
                 }}
               >
-                Волна объёма не применяется к выбранному циклу — она для параметрической сборки.
+                В дословном режиме (faithful) объём держится по источнику — волна не применяется. Переключите цикл на
+                adapt.
               </div>
             )}
           </SectionCard>
@@ -2590,6 +2628,48 @@ export const StrengthSportConstructor: React.FC = () => {
                   ariaLabel="Менопауза"
                   title="Менопауза"
                 />
+                <StrengthPopupSelect
+                  label="Фаза цикла"
+                  value={femalePhaseMode}
+                  onChange={(v) => setFemalePhaseMode(v === 'calendar' ? 'calendar' : 'off')}
+                  options={[
+                    { id: 'off', label: 'Не учитывать', desc: 'доказательств обязательных коррекций нет' },
+                    { id: 'calendar', label: 'Календарь', desc: 'ваш старт цикла и ваш % снижения' },
+                  ]}
+                />
+                {femalePhaseMode === 'calendar' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 8 }}>
+                    <Field label="Первый день цикла">
+                      <input
+                        type="date"
+                        aria-label="Первый день цикла"
+                        value={femaleCycleStart}
+                        onChange={(e) => setFemaleCycleStart(e.target.value)}
+                        style={INPUT}
+                      />
+                    </Field>
+                    <StrengthPopupSelect
+                      label="Длина цикла"
+                      value={String(femaleCycleLen)}
+                      onChange={(v) => setFemaleCycleLen(Number(v) || 28)}
+                      options={[21, 24, 26, 28, 30, 32, 35].map((n) => ({
+                        id: String(n),
+                        label: `${n} дн`,
+                        desc: '',
+                      }))}
+                    />
+                    <StrengthPopupSelect
+                      label="Снижение в лютеиновой"
+                      value={String(femaleLutealPct)}
+                      onChange={(v) => setFemaleLutealPct(Number(v) || 0)}
+                      options={[0, 5, 10, 15, 20].map((n) => ({
+                        id: String(n),
+                        label: n ? `−${n}%` : 'Выкл',
+                        desc: 'ваш параметр',
+                      }))}
+                    />
+                  </div>
+                )}
                 {(plan?.female?.prompts || []).slice(0, 3).map((pr, i) => (
                   <div key={i} style={{ fontSize: 11, color: '#fff', opacity: 0.85 }}>
                     ♀ {pr}
@@ -2600,9 +2680,21 @@ export const StrengthSportConstructor: React.FC = () => {
             {(() => {
               const m = mastersInfo(age, sex);
               return m ? (
-                <InfoBanner tone="info">
-                  Masters {m.ageGroup} · частота ≤{m.frequencyCap}/нед
-                </InfoBanner>
+                <>
+                  <InfoBanner tone="info">
+                    Masters {m.ageGroup} · частота ≤{m.frequencyCap}/нед
+                  </InfoBanner>
+                  <StrengthPopupSelect
+                    label="Объём masters"
+                    value={String(mastersVolPct)}
+                    onChange={(v) => setMastersVolPct(Number(v) || 0)}
+                    options={[0, 5, 10, 15, 20].map((n) => ({
+                      id: String(n),
+                      label: n ? `−${n}%` : 'Без снижения',
+                      desc: n ? 'ваш параметр' : 'норм «% от молодых» в источниках нет',
+                    }))}
+                  />
+                </>
               ) : null;
             })()}
             {acwr && (
@@ -2715,6 +2807,24 @@ export const StrengthSportConstructor: React.FC = () => {
                     ? weightClassLine(bodyweight, weightClass || weightClassFor(bodyweight, sex as any), sex as any)
                     : 'Весовая категория — только для стронга (у ТА — IWF-категории)'}
                 </div>
+                {mode === 'weightlifting' && (
+                  <StrengthPopupSelect
+                    label="Категория IWF"
+                    value={String(wlCategoryKg)}
+                    onChange={(v) => setWlCategoryKg(Number(v) || 0)}
+                    options={[
+                      { id: '0', label: 'Авто (по весу)', desc: 'как считает приложение' },
+                      ...(sex === 'female'
+                        ? [49, 53, 57, 61, 69, 77, 86, 999]
+                        : [60, 65, 70, 75, 85, 95, 110, 999]
+                      ).map((n) => ({
+                        id: String(n),
+                        label: n === 999 ? `+${sex === 'female' ? 86 : 110}` : String(n),
+                        desc: '',
+                      })),
+                    ]}
+                  />
+                )}
                 {deadliftGrip === 'mixed' && (
                   <InfoBanner tone="warn">
                     Разнохват: на ≥85% — 100% разрывов бицепса на супинированной руке (PMC8237209) → hook/лямки. Камень:
@@ -4242,6 +4352,13 @@ export const StrengthSportConstructor: React.FC = () => {
                         { id: '', label: 'Авто (по цели и старту)', desc: 'планировщик выберет сам' },
                         ...seasonPresetsFor(mode).map((p) => ({ id: p.id, label: p.label, desc: p.desc })),
                       ]}
+                    />
+                    <StrengthPopupSelect
+                      label="Горизонт сезона"
+                      value={seasonHorizon == null ? 'auto' : String(seasonHorizon)}
+                      onChange={(v) => setSeasonHorizon(v === 'auto' ? null : Number(v))}
+                      strong={mode === 'strongman'}
+                      options={seasonHorizonOptions}
                     />
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                       <button

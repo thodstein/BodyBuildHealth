@@ -51,9 +51,114 @@ export const WL_ATTEMPT_SUCCESS_BANDS: Array<{
   { attempt: 3, snatch: [48, 64], cleanJerk: [44, 51] },
 ];
 
+export type WlAttemptClass = 'LW' | 'MW' | 'HW';
+
+/**
+ * Доля зачёта попыток у медалистов IWF ЧМ 2011-2023 по полу и весовой группе, %.
+ *
+ * Источник: Erdağı K., Işık B., Özbay E. Sci Rep 2024;14:28076 (PMID 39543189),
+ * Table 6. Группы из Methods статьи: муж LW 55/61/67 кг, MW 73/81/89/96, HW 102/109/+109;
+ * жен LW 45/49/55, MW 59/64/71/76, HW 81/87/+87. Это зачёт медалистов на ЧМ
+ * (элита), а не персональный прогноз конкретной попытки.
+ */
+export const WL_ATTEMPT_SUCCESS_BY_CLASS: Record<
+  'male' | 'female',
+  Record<WlAttemptClass, Array<{ attempt: 1 | 2 | 3; snatch: number; cleanJerk: number }>>
+> = {
+  male: {
+    LW: [
+      { attempt: 1, snatch: 80.0, cleanJerk: 84.0 },
+      { attempt: 2, snatch: 74.7, cleanJerk: 66.7 },
+      { attempt: 3, snatch: 48.0, cleanJerk: 43.8 },
+    ],
+    MW: [
+      { attempt: 1, snatch: 87.5, cleanJerk: 90.8 },
+      { attempt: 2, snatch: 77.5, cleanJerk: 79.2 },
+      { attempt: 3, snatch: 63.9, cleanJerk: 50.9 },
+    ],
+    HW: [
+      { attempt: 1, snatch: 89.3, cleanJerk: 92.0 },
+      { attempt: 2, snatch: 85.3, cleanJerk: 74.3 },
+      { attempt: 3, snatch: 61.3, cleanJerk: 60.0 },
+    ],
+  },
+  female: {
+    LW: [
+      { attempt: 1, snatch: 86.7, cleanJerk: 81.3 },
+      { attempt: 2, snatch: 64.0, cleanJerk: 68.0 },
+      { attempt: 3, snatch: 52.7, cleanJerk: 56.0 },
+    ],
+    MW: [
+      { attempt: 1, snatch: 83.2, cleanJerk: 88.9 },
+      { attempt: 2, snatch: 72.2, cleanJerk: 78.7 },
+      { attempt: 3, snatch: 70.4, cleanJerk: 53.8 },
+    ],
+    HW: [
+      { attempt: 1, snatch: 92.0, cleanJerk: 81.3 },
+      { attempt: 2, snatch: 77.3, cleanJerk: 81.3 },
+      { attempt: 3, snatch: 62.7, cleanJerk: 50.7 },
+    ],
+  },
+};
+
+/**
+ * Весовая группа статьи (LW/MW/HW). Приоритет — заявленная IWF-категория
+ * (предел категории в кг), иначе масса тела: атлет 97 кг в категории 95 должен
+ * попадать в MW, а не в HW.
+ */
+export function wlAttemptClassFor(
+  bodyweight?: number | null,
+  sex?: 'male' | 'female' | string,
+  categoryKg?: number | null,
+): WlAttemptClass | null {
+  const cat = Number(categoryKg);
+  const useCat = Number.isFinite(cat) && cat > 0;
+  const src = useCat ? cat : Number(bodyweight);
+  if (!Number.isFinite(src) || src <= 0) return null;
+  // Масса тела — точные границы групп статьи (MW max 96 / HW min 102 у мужчин,
+  // 76 / 81 у женщин). Заявленная категория 2026 (♂ 70-95, ♀ 57-77) — середина
+  // разрыва (99 / 78), иначе 95 кг уезжали бы в HW, а 77 — в HW у женщин.
+  const mwMax = useCat ? 99 : 96;
+  const fMwMax = useCat ? 78 : 76;
+  if (sex === 'female') return src <= 55 ? 'LW' : src <= fMwMax ? 'MW' : 'HW';
+  return src <= 67 ? 'LW' : src <= mwMax ? 'MW' : 'HW';
+}
+
+/**
+ * Строки зачёта для пола/весовой группы; без данных — null (UI покажет
+ * общий диапазон элиты, а не выдуманную персональную цифру).
+ */
+export function wlAttemptBandsFor(p: {
+  sex?: 'male' | 'female' | string;
+  bodyweight?: number | null;
+  /** Заявленная IWF-категория (предел, кг): приоритетнее массы тела. */
+  categoryKg?: number | null;
+  weightClass?: WlAttemptClass | null;
+}): { klass: WlAttemptClass | null; rows: Array<{ attempt: 1 | 2 | 3; snatch: number; cleanJerk: number }> | null } {
+  // Без пола таблицу не подставляем: «мужская» по умолчанию соврала бы
+  // половине пользователей. Тогда UI покажет общий диапазон элиты.
+  const sexKind = p.sex === 'female' ? 'female' : p.sex === 'male' ? 'male' : null;
+  if (!sexKind) return { klass: null, rows: null };
+  const klass = p.weightClass || wlAttemptClassFor(p.bodyweight, sexKind, p.categoryKg);
+  if (!klass) return { klass: null, rows: null };
+  const rows = WL_ATTEMPT_SUCCESS_BY_CLASS[sexKind][klass];
+  return { klass, rows };
+}
+
 /** Подпись-ориентир для карточки попыток: честно называет источник и «не прогноз». */
-export function wlAttemptSuccessNote(): string {
-  return 'Зачёт у медалистов IWF ЧМ 2011-2023: 1-я ~80-88% (рывок) / 84-91% (толчок), 2-я ~67-79%, 3-я ~44-64% — решают 2-я и 3-я попытки. Ориентир элиты, не прогноз (Erdağı 2024, PMID 39543189).';
+export function wlAttemptSuccessNote(args?: {
+  sex?: 'male' | 'female' | string;
+  bodyweight?: number | null;
+  categoryKg?: number | null;
+  weightClass?: WlAttemptClass | null;
+}): string {
+  const { klass, rows } = args ? wlAttemptBandsFor(args) : { klass: null, rows: null };
+  const src = 'Erdağı 2024, PMID 39543189';
+  if (klass && rows) {
+    const f = (r: (typeof rows)[number]) => `${r.attempt}-я ${r.snatch}% / ${r.cleanJerk}%`;
+    return `Зачёт у медалистов ЧМ (группа ${klass}, ваш пол/вес): ${rows.map(f).join(', ')} (рывок / толчок). Ориентир элиты, не прогноз (${src}, Table 6).`;
+  }
+  return 'Зачёт у медалистов IWF ЧМ 2011-2023: 1-я ~80-92% (рывок) / 81-92% (толчок), 2-я ~64-85% / 67-81%, 3-я ~48-70% / 44-60% — решают 2-я и 3-я попытки. Ориентир элиты, не прогноз (Erdağı 2024, PMID 39543189).';
 }
 
 export interface WLAttemptSet {

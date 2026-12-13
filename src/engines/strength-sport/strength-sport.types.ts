@@ -68,6 +68,12 @@ export interface FemaleScreenResult {
   prompts: string[];
   note: string;
   source: string;
+  /** Политика фаз менструального цикла: доказательств обязательных коррекций нет. */
+  phasePolicy?: string;
+  /** Скрининг железа (ферритин) — дозу назначает врач. */
+  ironPrompt?: string;
+  /** Контрацепция: влияние на силу/гипертрофию по мета-анализу. */
+  contraceptionNote?: string;
 }
 
 /** Предупреждение чекера соотношений лифтов (мягкое, без автокоррекции). */
@@ -115,6 +121,15 @@ export interface StrengthSportMastersInfo {
   frequencyCap: number;
   note: string;
   source: string;
+  /** Типичные сессии/нед и часы/нед по данным практики masters (Huebner). */
+  sessionsRange?: [number, number];
+  weeklyHoursRange?: [number, number];
+  /** Тейпер силовых видов: 5-9 дней, объём −40-45% (Winwood 2026, SR). */
+  taperDaysRange?: [number, number];
+  taperVolumeDropPct?: [number, number];
+  /** Ориентир доли результата от 35 лет (Huebner 2019), не цель и не потолок. */
+  expectedResultShare?: number;
+  periodizationNote?: string;
 }
 export interface StrengthSportMockMeet {
   strategy: 'conservative' | 'balanced' | 'aggressive';
@@ -140,6 +155,22 @@ export interface StrengthSportInput {
   // Готовность новичка (IWF L1) и женский скрининг — только подсказки/гейт, не диагноз.
   beginnerReadiness?: BeginnerReadinessInput;
   femaleScreen?: FemaleScreenInput;
+  /**
+   * Фазовый режим женского модуля. off (дефолт) — без коррекций (доказательств
+   * обязательности нет); calendar — пользователь задаёт старт цикла и процент,
+   * и приложение снижает объём в лютеиновых неделях. Это ПАРАМЕТР пользователя.
+   */
+  /** Заявленная IWF-категория (предел, кг): для групповой таблицы попыток. */
+  wlCategoryKg?: number;
+  femalePhaseMode?: 'off' | 'calendar';
+  /** Первый день последней менструации (ISO) — якорь календаря. */
+  femaleCycleStartDate?: string;
+  /** Длина цикла, дней (21-35, дефолт 28). */
+  femaleCycleLengthDays?: number;
+  /** Снижение объёма в лютеиновой фазе, % (0-20, дефолт 0). */
+  femaleLutealVolumePct?: number;
+  /** Пользовательское снижение объёма для masters, % (0-20; норм в литературе нет). */
+  mastersVolumePct?: number;
   // Заявленный entry total для 20-кг правила IWF (пусто = сумма ПМ).
   entryTotalKg?: number;
   /** Заявки от прогноза пика (forecast), иначе от текущего ПМ. */
@@ -197,7 +228,7 @@ export interface StrengthSportInput {
   /**
    * Амплитуда волны объёма в рабочих неделях, % (0 = выкл, 5-20 разумно).
    * Это ПАРАМЕТР пользователя, а не норма из литературы: модель приложения
-   * чередует рабочие недели база / −A / −2A, чтобы объём не был плоским.
+   * чередует рабочие недели высокая / базовая / низкая (+A / 0 / −A).
    */
   volumeWavePct?: number;
   diaryTrend?: { lift: string; changePct: number }[] | null; // P3: e1RM тренд 28д

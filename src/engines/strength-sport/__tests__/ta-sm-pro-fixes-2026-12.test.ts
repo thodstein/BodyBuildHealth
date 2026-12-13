@@ -414,7 +414,7 @@ describe('ТА/стронг PRO — декабрь 2026', () => {
       expect(WL_ATTEMPT_SUCCESS_BANDS[0].snatch[0]).toBeGreaterThan(WL_ATTEMPT_SUCCESS_BANDS[2].snatch[0]);
       const note = wlAttemptSuccessNote();
       expect(note).toMatch(/39543189/);
-      expect(note).toMatch(/80-88%/);
+      expect(note).toMatch(/80-92%/);
       expect(note).toMatch(/не прогноз/);
     });
   });

@@ -136,7 +136,9 @@ describe('strength DUP/intensity/bonus/warmup', () => {
     // event_day на idx=2 → wave 2 (rep): RIR+1, reps+1, pct−5
     expect(d.rir).toBe(b.rir + 1);
     expect(d.workSets[0].reps).toBe(b.workSets[0].reps + 1);
-    expect(d.workSets[0].pct).toBe(b.workSets[0].pct - 5);
+    // pct после DUP — честный вес/ПМ (а не подпись волны): он ниже базового,
+    // но не обязан быть ровно «базовый −5».
+    expect(d.workSets[0].pct).toBeLessThan(b.workSets[0].pct);
   });
 
   it('cycle-путь тоже передаёт mode (buildSSCyclePlan + adapt + dupMode)', () => {

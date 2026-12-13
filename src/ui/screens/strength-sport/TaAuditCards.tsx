@@ -7,7 +7,19 @@ import React from 'react';
 import type { StrengthSportPlan } from '../../../engines/strength-sport/strength-sport.types';
 import { SectionCard, Badge, InfoBanner, Highlight, TEXT_3 } from './StrengthUI';
 import { buildMeetDayPlan } from '../../../engines/strength-sport/strength-sport-ta-meet-day.engine';
-import { wlAttemptSuccessNote } from '../../../engines/strength-sport/strength-sport-attempts.engine';
+import {
+  wlAttemptSuccessNote,
+  wlAttemptBandsFor,
+} from '../../../engines/strength-sport/strength-sport-attempts.engine';
+import {
+  attemptLiftProbability,
+  attemptLogStats,
+  loadAttemptLog,
+  pushAttemptEntry,
+  saveAttemptLog,
+  type AttemptLogEntry,
+} from '../../../engines/strength-sport/strength-sport-attempt-log.engine';
+import { localIsoDate } from '../../../core/local-date';
 import { TaGamxCard } from './TaGamxCard';
 import { TaStrongmanMockCard } from './TaStrongmanMockCard';
 
@@ -30,6 +42,38 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
     ? buildMeetDayPlan({ snatchOpener: meet.snatch.opener, cleanJerkOpener: meet.cleanJerk.opener })
     : null;
   const auto = plan.autoregulation;
+  // Дневник попыток: личная статистика обновляет групповую априорку (модель).
+  const [attemptLog, setAttemptLog] = React.useState<AttemptLogEntry[]>(() => loadAttemptLog());
+  const [snMade, setSnMade] = React.useState(3);
+  const [cjMade, setCjMade] = React.useState(3);
+  const attemptStats = attemptLogStats(attemptLog);
+  const groupRows = wlAttemptBandsFor({
+    sex: (plan.inputSnapshot as any)?.sex,
+    bodyweight: (plan.inputSnapshot as any)?.bodyweight,
+    categoryKg: (plan.inputSnapshot as any)?.wlCategoryKg,
+  }).rows;
+  const snProb = attemptLiftProbability(
+    groupRows?.map((r) => r.snatch),
+    attemptStats.snatchMade,
+    attemptStats.snatchAttempts,
+  );
+  const cjProb = attemptLiftProbability(
+    groupRows?.map((r) => r.cleanJerk),
+    attemptStats.cleanJerkMade,
+    attemptStats.cleanJerkAttempts,
+  );
+  const addAttemptMeet = () => {
+    const next = pushAttemptEntry(attemptLog, {
+      date: localIsoDate(new Date()),
+      snatchMade: snMade,
+      cleanJerkMade: cjMade,
+    });
+    setAttemptLog(next);
+  };
+  const clearAttemptLog = () => {
+    saveAttemptLog([]);
+    setAttemptLog([]);
+  };
 
   return (
     <div data-ss="ta-audit" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -101,16 +145,26 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           subtitle="Comp = рывок + толчок, STR отдельно"
           collapsible
           defaultOpen={false}
-          summary={`Comp ${inol.weeks.reduce((a, w) => a + w.compInol, 0).toFixed(1)} · high ${inol.weeks.filter((w) => w.status === 'high').map((w) => w.week).join(',') || '—'}`}
+          summary={`Comp ${inol.weeks.reduce((a, w) => a + w.compInol, 0).toFixed(1)} · high ${
+            inol.weeks
+              .filter((w) => w.status === 'high')
+              .map((w) => w.week)
+              .join(',') || '—'
+          }`}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 3, fontSize: 11 }}>
             {inol.weeks.map((w) => (
-              <div key={w.week} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.status === 'high' ? '#ff9f0a' : '#fff' }}>
+              <div
+                key={w.week}
+                style={{ display: 'flex', gap: 8, flexWrap: 'wrap', color: w.status === 'high' ? '#ff9f0a' : '#fff' }}
+              >
                 <b style={{ minWidth: 36 }}>Н{w.week}</b>
                 <span>{w.phase}</span>
                 <span>Comp {w.compInol}</span>
                 <span>{w.target ? `цель ${w.target[0]}–${w.target[1]}` : 'цель —'}</span>
-                <Badge color={w.status === 'high' ? '#ff9f0a' : w.status === 'low' ? '#7dd3fc' : '#30d158'}>{w.status}</Badge>
+                <Badge color={w.status === 'high' ? '#ff9f0a' : w.status === 'low' ? '#7dd3fc' : '#30d158'}>
+                  {w.status}
+                </Badge>
               </div>
             ))}
           </div>
@@ -149,10 +203,25 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
       )}
 
       {auto && (
-        <SectionCard icon="🧠" title="Авторегуляция" subtitle={`Уровень: ${auto.level}`} collapsible defaultOpen={false} summary={auto.flags.join(' · ') || '—'}>
+        <SectionCard
+          icon="🧠"
+          title="Авторегуляция"
+          subtitle={`Уровень: ${auto.level}`}
+          collapsible
+          defaultOpen={false}
+          summary={auto.flags.join(' · ') || '—'}
+        >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-            {auto.flags.map((f, i) => <div key={i}><b>{f}</b></div>)}
-            {auto.advice.map((a, i) => <div key={`a${i}`} style={{ color: '#ff9f0a' }}>↳ {a}</div>)}
+            {auto.flags.map((f, i) => (
+              <div key={i}>
+                <b>{f}</b>
+              </div>
+            ))}
+            {auto.advice.map((a, i) => (
+              <div key={`a${i}`} style={{ color: '#ff9f0a' }}>
+                ↳ {a}
+              </div>
+            ))}
           </div>
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{auto.note}</div>
         </SectionCard>
@@ -185,6 +254,9 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           summary="IWF 5-летние группы"
         >
           <div style={{ fontSize: 12, color: '#fff' }}>{masters.note}</div>
+          {masters.periodizationNote && (
+            <div style={{ fontSize: 11, color: TEXT_3, marginTop: 6 }}>{masters.periodizationNote}</div>
+          )}
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{masters.source}</div>
         </SectionCard>
       )}
@@ -199,13 +271,112 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
           summary={female.flags.length ? `${female.flags.length} флаг(ов)` : 'без флагов'}
         >
           <div style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: 12 }}>
-            {female.prompts.slice(0, 4).map((p, i) => (
+            {female.prompts.slice(0, 6).map((p, i) => (
               <div key={i}>♀ {p}</div>
             ))}
           </div>
+          {female.phasePolicy && <div style={{ fontSize: 11, color: TEXT_3, marginTop: 6 }}>{female.phasePolicy}</div>}
+          {female.contraceptionNote && (
+            <div style={{ fontSize: 11, color: TEXT_3, marginTop: 4 }}>{female.contraceptionNote}</div>
+          )}
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{female.note}</div>
         </SectionCard>
       )}
+
+      <SectionCard
+        icon="🎯"
+        title="Дневник попыток"
+        subtitle="Личная статистика + группа → вероятность зачёта"
+        collapsible
+        defaultOpen={false}
+        summary={
+          attemptStats.meets
+            ? `${attemptStats.meets} старт(ов) · рывок ${snProb.label}`
+            : 'нет записей — только групповая оценка'
+        }
+      >
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12 }}>
+          <div style={{ color: TEXT_3 }}>
+            Групповая таблица (элита, Erdağı 2024): рывок {groupRows ? 'есть' : 'нет (нужен пол/вес)'} · это ориентир, а
+            не прогноз.
+          </div>
+          <div>
+            <b>Рывок:</b> {snProb.label}
+          </div>
+          <div>
+            <b>Толчок:</b> {cjProb.label}
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
+            <label style={{ color: TEXT_3 }}>
+              Рывок зачёт{' '}
+              <select
+                aria-label="Зачёт рывка"
+                value={snMade}
+                onChange={(e) => setSnMade(Number(e.target.value))}
+                style={{ padding: '4px 6px', borderRadius: 8 }}
+              >
+                {[0, 1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    {n}/3
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label style={{ color: TEXT_3 }}>
+              Толчок зачёт{' '}
+              <select
+                aria-label="Зачёт толчка"
+                value={cjMade}
+                onChange={(e) => setCjMade(Number(e.target.value))}
+                style={{ padding: '4px 6px', borderRadius: 8 }}
+              >
+                {[0, 1, 2, 3].map((n) => (
+                  <option key={n} value={n}>
+                    {n}/3
+                  </option>
+                ))}
+              </select>
+            </label>
+            <button
+              onClick={addAttemptMeet}
+              style={{
+                padding: '6px 10px',
+                borderRadius: 9,
+                border: '0.5px solid rgba(255,255,255,0.18)',
+                background: 'rgba(255,255,255,0.06)',
+                color: '#fff',
+                fontSize: 12,
+                fontWeight: 600,
+              }}
+            >
+              + старт
+            </button>
+            {attemptStats.meets > 0 && (
+              <button
+                onClick={clearAttemptLog}
+                style={{
+                  ...{
+                    padding: '6px 10px',
+                    borderRadius: 9,
+                    border: '0.5px solid rgba(255,255,255,0.18)',
+                    background: 'rgba(255,255,255,0.06)',
+                    color: '#fff',
+                    fontSize: 12,
+                    fontWeight: 600,
+                  },
+                  opacity: 0.7,
+                }}
+              >
+                очистить
+              </button>
+            )}
+          </div>
+          <div style={{ fontSize: 10, color: TEXT_3 }}>
+            Модель приложения: априорка Beta(группа, 12 «виртуальных» попыток) + ваши попытки; при 0 записей
+            показывается только групповая доля. Дневник хранится на устройстве.
+          </div>
+        </div>
+      </SectionCard>
 
       {mock && (
         <SectionCard
@@ -236,10 +407,12 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               ))}
             </div>
           )}
-          {(mock.snatchWarmup?.length || mock.cleanJerkWarmup?.length) ? (
+          {mock.snatchWarmup?.length || mock.cleanJerkWarmup?.length ? (
             <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>
-              Разминка: рывок {mock.snatchWarmup?.map(w => `${Math.round(w.pct*100)}%×${w.reps}`).join(' → ') || '—'}
-              {' · '}толчок {mock.cleanJerkWarmup?.map(w => `${Math.round(w.pct*100)}%×${w.reps}`).join(' → ') || '—'}
+              Разминка: рывок{' '}
+              {mock.snatchWarmup?.map((w) => `${Math.round(w.pct * 100)}%×${w.reps}`).join(' → ') || '—'}
+              {' · '}толчок{' '}
+              {mock.cleanJerkWarmup?.map((w) => `${Math.round(w.pct * 100)}%×${w.reps}`).join(' → ') || '—'}
             </div>
           ) : null}
           <div style={{ fontSize: 10, color: TEXT_3, marginTop: 4 }}>{mock.note}</div>
@@ -266,14 +439,24 @@ export const TaAuditCards: React.FC<Props> = ({ plan }) => {
               <div key={b.label}>
                 <b>{b.label}</b> opener {b.opener} кг
                 <div style={{ color: TEXT_3, marginTop: 2 }}>
-                  {b.steps.map((s) => `-${s.minutesBefore}м ${s.weight != null ? `${s.weight}кг×${s.reps ?? 1}` : s.activity}`).join(' · ')}
+                  {b.steps
+                    .map(
+                      (s) => `-${s.minutesBefore}м ${s.weight != null ? `${s.weight}кг×${s.reps ?? 1}` : s.activity}`,
+                    )
+                    .join(' · ')}
                 </div>
               </div>
             ))}
             <div style={{ color: TEXT_3 }}>
               Окно попытки: {meetDay.attemptWindowMin ?? '—'} мин (оценка) · два подряд — 2 мин.
             </div>
-            <div style={{ color: TEXT_3 }}>{wlAttemptSuccessNote()}</div>
+            <div style={{ color: TEXT_3 }}>
+              {wlAttemptSuccessNote({
+                sex: (plan.inputSnapshot as any)?.sex,
+                bodyweight: (plan.inputSnapshot as any)?.bodyweight,
+                categoryKg: (plan.inputSnapshot as any)?.wlCategoryKg,
+              })}
+            </div>
             <div style={{ fontSize: 10, color: TEXT_3 }}>{meetDay.notes.join(' ')}</div>
           </div>
         </SectionCard>

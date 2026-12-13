@@ -245,17 +245,20 @@ describe('женский скрининг', () => {
     expect(empty.flags).toEqual([]);
     expect(empty.prompts.length).toBeGreaterThanOrEqual(2);
     expect(empty.note).toContain('не диагноз');
-    expect(empty.prompts.join(' ')).toContain('не подтверждён');
+    // Политика фаз: обязательных фазовых коррекций нет (мета-анализ + RCT).
+    expect(empty.phasePolicy).toContain('Фазовых коррекций объёма по умолчанию нет');
+    expect(empty.ironPrompt).toContain('ферритин <40');
   });
 
   it('флаги тазового дна/менопаузы дают свои подсказки', () => {
     const r = femaleScreen({ pelvicFloor: true, menopause: true })!;
     expect(r.flags).toEqual(['pelvic_floor', 'menopause']);
     const text = r.prompts.join(' ');
-    expect(text).toContain('50%');
-    expect(text).toContain('9.3%');
+    // Новая опора: распространённость у тяжелоатлеток (Alves 2025), не старые 50%/9.3%.
+    expect(text).toContain('36.6-54.1%');
+    expect(text).toContain('становой');
     expect(text).toContain('Менопауза');
-    expect(r.source).toContain('39650568');
+    expect(r.source).toContain('39918585');
   });
 
   it('боль в колене включает суставную подсказку', () => {

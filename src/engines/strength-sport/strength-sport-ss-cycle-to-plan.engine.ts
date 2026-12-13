@@ -27,6 +27,8 @@ import {
 import { SS_TAG_MUSCLES } from './strength-sport-day-types';
 import { TAPER_CESSATION_DAYS, WINWOOD_TAPER, WL_TAPER } from './strength-sport-taper.engine';
 import { applyDUP } from './strength-sport-dup';
+import { applyVolumeWave, clampVolumeWaveAmp, volumeWaveFactor } from './strength-sport-volume-wave.engine';
+import { sessionLimitsFor } from './strength-sport-limits';
 import { applyIntensity } from './strength-sport-intensity';
 import { computeRecoveryMultiplier, computeNutritionMultiplier } from '../recovery-budget.engine';
 import { adaptForPEDsSS } from './strength-sport-ped-adaptation';
@@ -47,7 +49,7 @@ import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine
 import { auditInol } from './strength-sport-ta-inol.engine';
 import { forecastPeak } from './strength-sport-ta-forecast.engine';
 import { mastersInfo } from './strength-sport-ta-masters.engine';
-import { femaleScreen } from './strength-sport-ta-female.engine';
+import { femalePhasePlan, femaleScreen } from './strength-sport-ta-female.engine';
 import { buildMockMeet, mockMeetFromExplicitWeek } from './strength-sport-ta-mock.engine';
 import {
   buildStrongmanMock,
@@ -514,7 +516,8 @@ export function buildSSCyclePlan(
       ? assessBeginnerReadiness((input as any).beginnerReadiness)
       : undefined;
   const masters = mastersInfo((input as any).age, (input as any).sex);
-  const female = (input as any).sex === 'female' ? femaleScreen((input as any).femaleScreen) : null;
+  const female =
+    (input as any).sex === 'female' ? femaleScreen((((input as any).femaleScreen as any) || {}) as any) : null;
   const ssMode = t.meta.mode === 'hybrid' ? input.mode || 'hybrid' : t.meta.mode;
   const tm = t.meta.tmFactor ?? 1;
   // Неделя 1 стартует с понедельника: UI нормализует дату, но прямой вызов
@@ -522,6 +525,8 @@ export function buildSSCyclePlan(
   // считаются от понедельника, иначе «5 дней подряд» и сдвиг cessation.
   const startDateIso =
     mondayOfIso(String((input as any).startDate ?? '')) || ((input as any).startDate as string | undefined);
+  const phasePlan = femalePhasePlan(input, startDateIso, weeks);
+  const phaseWeeks = new Set(phasePlan.weeks);
   const eq = (input.equipment || []).map((s) => String(s).toLowerCase());
   const hasSpecialty = eq.includes('other') || eq.includes('specialty') || eq.length === 0;
   const sex = (opts?.sex || (input as any).sex) as 'male' | 'female' | undefined;
@@ -627,6 +632,22 @@ export function buildSSCyclePlan(
   let methodologyNoted = false;
   let dateTaperApplied = false;
   let outerTaperApplied = false;
+  // Волна объёма (параметр пользователя): в adapt раскладывается по рабочим
+  // неделям, в faithful объём держится по источнику (честное предупреждение).
+  const waveAmp = clampVolumeWaveAmp((input as any).volumeWavePct);
+  const waveLimitsBase = sessionLimitsFor(
+    input.level,
+    (input as any).trainingYears,
+    Array.isArray((input as any).peds) && (input as any).peds.length > 0,
+  );
+  let waveIdx = 0;
+  const waveReport: Array<{
+    week: number;
+    before: number;
+    after: number;
+    requested: number;
+    target: number;
+  }> = [];
   let focusWeakNoted = false;
   const dateTaperOnTemplateTaperWeeks = new Set<number>();
   const explicitMockWeekNos = new Set<number>();
@@ -1197,6 +1218,30 @@ export function buildSSCyclePlan(
     } else if (mode === 'faithful' && totalSets > budget) {
       warnings.push(`Нед ${w}: объём ${totalSets} > бюджет ${budget} — оставлен дословно (faithful)`);
     }
+    // Волна объёма — после бюджетного капа (adapt): бюджет недели остаётся
+    // пределом, поэтому финализатор не срежет волну обратно.
+    if (waveAmp > 0 && mode === 'adapt' && !isDeload && !isTaper && !weekTaperApplied && !isOuterTaper) {
+      const factor = volumeWaveFactor(waveIdx, waveAmp);
+      if (Math.abs(factor - 1) > 0.001) {
+        waveReport.push({
+          week: w,
+          ...applyVolumeWave(sessions, factor, {
+            perExerciseCap: waveLimitsBase.perExerciseCap,
+            maxSetsPerSession: waveLimitsBase.maxSets,
+            maxWeekSets: budget,
+          }),
+        });
+      }
+      waveIdx++;
+    }
+    // Фазовая коррекция по календарю пользователя (поверх волны, не в делод/тейпер).
+    if (phasePlan.pct > 0 && phaseWeeks.has(w) && !isDeload && !isTaper && !weekTaperApplied && !isOuterTaper) {
+      applyVolumeWave(sessions, 1 - phasePlan.pct / 100, {
+        perExerciseCap: waveLimitsBase.perExerciseCap,
+        maxSetsPerSession: waveLimitsBase.maxSets,
+        maxWeekSets: budget,
+      });
+    }
     // Единый пересчёт сумм из фактических сетов (тейперы/mock/кондиция/бюджет).
     const wk: StrengthSportWeek = {
       week: w,
@@ -1451,13 +1496,34 @@ export function buildSSCyclePlan(
     } else {
       rationale.push(`Masters ${masters.ageGroup}: частота ≤${masters.frequencyCap}/нед — ${masters.note}`);
     }
+    if (masters.periodizationNote) rationale.push(`Masters ${masters.ageGroup}: ${masters.periodizationNote}`);
   }
-  if (female) for (const pr of female.prompts) rationale.push(`♀ ${pr}`);
-  // Цикл идёт по данным шаблона: волна объёма из мастера к нему не применяется.
-  if (Number((input as any).volumeWavePct) > 0) {
-    warnings.push(
-      `Волна объёма ${Number((input as any).volumeWavePct)}% не применяется к циклу «${t.meta.title}» — она работает только в параметрической сборке (объём цикла задан шаблоном)`,
-    );
+  if (female) {
+    for (const pr of female.prompts) rationale.push(`♀ ${pr}`);
+    if (female.phasePolicy) rationale.push(`♀ Фазы: индивидуально (McNulty 2020; D'Souza 2026), не по календарю`);
+    if (phasePlan.note) rationale.push(phasePlan.note);
+  }
+  // Волна объёма: в adapt применена, в faithful объём держим дословно.
+  if (waveAmp > 0) {
+    if (mode === 'faithful') {
+      warnings.push(
+        `Волна объёма ${Math.round(waveAmp * 100)}% не применяется в дословном режиме (faithful держит объём источника «${t.meta.title}»)`,
+      );
+    } else if (waveReport.length) {
+      const pct = (r: { before: number; after: number }) =>
+        r.before > 0 ? Math.round(((r.after - r.before) / r.before) * 100) : 0;
+      const drops = waveReport.filter((r) => r.requested < r.before);
+      const rises = waveReport.filter((r) => r.requested > r.before && r.after > r.before);
+      const parts: string[] = [];
+      if (drops.length) parts.push(`низкие недели до ${Math.min(...drops.map(pct))}%`);
+      if (rises.length) parts.push(`высокие недели до +${Math.max(...rises.map(pct))}%`);
+      rationale.push(
+        `Волна объёма: параметр ${Math.round(waveAmp * 100)}% → недели высок/база/низк, факт ${parts.join(', ') || 'без изменений'} (целые сеты, бюджет недели — предел; до финальных ограничителей)`,
+      );
+      const flat = waveReport.filter((r) => r.requested < r.before && r.after >= r.before).map((r) => r.week);
+      if (flat.length)
+        warnings.push(`Волна объёма: нед ${flat.join(', ')} не снижены — все упражнения на минимуме сетов`);
+    }
   }
   if (plan.forecast) rationale.push(plan.forecast.note);
   plan.validation = { ok: errors.length === 0, warnings, errors };

@@ -1,0 +1,405 @@
+import { describe, expect, it } from 'vitest';
+import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
+import { finalizeStrengthSportPlan } from '../strength-sport-finalize.engine';
+import { buildSSCyclePlan } from '../strength-sport-ss-cycle-to-plan.engine';
+import { SS_CYCLES } from '../../../data/ss-cycles/ss-cycle-index';
+import {
+  wlAttemptBandsFor,
+  wlAttemptClassFor,
+  wlAttemptSuccessNote,
+  WL_ATTEMPT_SUCCESS_BY_CLASS,
+} from '../strength-sport-attempts.engine';
+import { mastersInfo } from '../strength-sport-ta-masters.engine';
+import { femaleLutealWeeks, femalePhasePlan, femaleScreen } from '../strength-sport-ta-female.engine';
+import { basePmFor, variantPmFactor } from '../strength-sport-pool.engine';
+import { applyVolumeWave } from '../strength-sport-volume-wave.engine';
+import {
+  ATTEMPT_PRIOR_STRENGTH,
+  attemptLiftProbability,
+  attemptLogStats,
+  attemptProbability,
+  loadAttemptLog,
+  pushAttemptEntry,
+  saveAttemptLog,
+} from '../strength-sport-attempt-log.engine';
+import { pmForWeek } from '../strength-sport-progression';
+import type { StrengthSportInput, StrengthSportPlan } from '../strength-sport.types';
+
+const TA: Partial<StrengthSportInput> = {
+  mode: 'weightlifting',
+  goal: 'strength',
+  level: 'intermediate',
+  weeks: 12,
+  daysPerWeek: 4,
+  startDate: '2027-01-04',
+  workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, frontSquat: 160, deadlift: 200 },
+};
+
+const build = (input: Partial<StrengthSportInput> = {}): StrengthSportPlan =>
+  finalizeStrengthSportPlan(buildStrengthSportPlan({ ...TA, ...input } as StrengthSportInput));
+
+const totals = (p: StrengthSportPlan) => p.weeksData.map((w) => Number(w.totalSets));
+
+describe('волна: высок/база/низк (средний объём сохраняется)', () => {
+  it('высокая неделя выше базовой, низкая — ниже; делод не тронут', () => {
+    const plain = build();
+    const waved = build({ volumeWavePct: 10 } as any);
+    const working = plain.weeksData.filter((w) => !w.deload && !w.taper);
+    expect(working.length).toBeGreaterThanOrEqual(6);
+    for (let i = 0; i + 2 < working.length; i += 3) {
+      const wk = (k: number) => Number(working[k]?.week);
+      const s = (n: number) => Number(waved.weeksData.find((x) => x.week === n)?.totalSets);
+      expect(s(wk(i))).toBeGreaterThanOrEqual(s(wk(i + 1)));
+      expect(s(wk(i + 1))).toBeGreaterThan(s(wk(i + 2)));
+      expect(s(wk(i))).toBeGreaterThan(s(wk(i + 2)));
+    }
+    for (const w of waved.weeksData.filter((x) => x.deload || x.taper)) {
+      expect(Number(w.totalSets)).toBe(Number(plain.weeksData.find((x) => x.week === w.week)?.totalSets));
+    }
+  });
+
+  it('sets === workSets.length и нет ложных «не снижены»', () => {
+    const p = build({ volumeWavePct: 15 } as any);
+    for (const wk of p.weeksData)
+      for (const s of wk.sessions) for (const e of s.exercises) expect(e.workSets.length).toBe(e.sets);
+    expect((p.validation?.warnings || []).join(' ')).not.toMatch(/Волна объёма: нед .* не снижены/);
+  });
+
+  it('отчёт волны печатает и высокую, и низкую недели', () => {
+    const text = build({ volumeWavePct: 10 } as any).rationale.join(' ');
+    expect(text).toMatch(/Волна объёма: параметр 10%/);
+    expect(text).toMatch(/высокие недели до \+\d+%/);
+    expect(text).toMatch(/низкие недели до -\d+%/);
+  });
+
+  it('0%/не задано — план идентичен базовому (JSON всего плана, не только тоталы)', () => {
+    const strip = (p: StrengthSportPlan) => {
+      const copy: any = JSON.parse(JSON.stringify(p));
+      delete copy.rationale;
+      delete copy.validation;
+      return JSON.stringify(copy.weeksData);
+    };
+    expect(strip(build({ volumeWavePct: 0 } as any))).toBe(strip(build()));
+    expect(strip(build({ volumeWavePct: undefined } as any))).toBe(strip(build()));
+  });
+});
+
+describe('волна в цикловом режиме', () => {
+  const cycleId = SS_CYCLES.find((c) => c.meta.mode === 'weightlifting' && c.meta.weeks >= 6)?.meta.id as string;
+
+  it('adapt: волна меняет недели, faithful — держит объём источника и предупреждает', () => {
+    const base = { ...TA, weeks: 8, workMax: TA.workMax } as any;
+    const none = buildSSCyclePlan(cycleId, base, { cycleMode: 'adapt' });
+    const wave = buildSSCyclePlan(cycleId, { ...base, volumeWavePct: 15 }, { cycleMode: 'adapt' });
+    expect(wave.weeksData.map((w) => w.totalSets)).not.toEqual(none.weeksData.map((w) => w.totalSets));
+    expect((wave.validation?.warnings || []).join(' ')).not.toMatch(/не применяется/);
+    expect(wave.rationale.join(' ')).toMatch(/Волна объёма: параметр 15%/);
+
+    const faithful = buildSSCyclePlan(cycleId, { ...base, volumeWavePct: 15 }, { cycleMode: 'faithful' });
+    const faithfulNone = buildSSCyclePlan(cycleId, base, { cycleMode: 'faithful' });
+    expect(faithful.weeksData.map((w) => w.totalSets)).toEqual(faithfulNone.weeksData.map((w) => w.totalSets));
+    expect((faithful.validation?.warnings || []).join(' ')).toMatch(/не применяется в дословном режиме/);
+  });
+});
+
+describe('волна не трогает соревновательные попытки', () => {
+  it('cycle adapt: тест-неделя ss-ta-complete-12 сохраняет 3 попытки в рывке и толчке', () => {
+    const base = { ...TA, weeks: 12, workMax: TA.workMax } as any;
+    const none = buildSSCyclePlan('ss-ta-complete-12', base, { cycleMode: 'adapt' });
+    const wave = buildSSCyclePlan('ss-ta-complete-12', { ...base, volumeWavePct: 15 }, { cycleMode: 'adapt' });
+    const last = (p: any) => p.weeksData[p.weeksData.length - 1];
+    const attemptsOf = (wk: any, id: string) =>
+      wk.sessions.flatMap((x: any) => x.exercises).find((e: any) => e.id === id);
+    const a = attemptsOf(last(wave), 'snatch');
+    const b = attemptsOf(last(none), 'snatch');
+    expect(a && b).toBeTruthy();
+    if (a && b) {
+      expect(a.sets).toBe(b.sets);
+      expect(a.workSets.every((ws: any) => Number(ws.reps) === 1)).toBe(true);
+    }
+    const c = attemptsOf(last(wave), 'clean_and_jerk');
+    const d = attemptsOf(last(none), 'clean_and_jerk');
+    if (c && d) expect(c.sets).toBe(d.sets);
+  });
+
+  it('applyVolumeWave: opener и сеты из одних попыток не режутся, обычные — режутся', () => {
+    const mk = (id: string, sets: number, reps: number) =>
+      ({
+        id,
+        name: id,
+        group: 'legs',
+        pattern: 'hinge',
+        role: 'primary',
+        character: 'тяж',
+        sets,
+        reps: String(reps),
+        rir: 2,
+        weight: 100,
+        workSets: Array.from({ length: sets }, () => ({ reps, rir: 2, weight: 100, pct: 80 })),
+        warmupSets: [],
+      }) as any;
+    const attempts = mk('snatch', 3, 1);
+    const opener = mk('clean_and_jerk', 4, 5);
+    opener.workSets[0].opener = true;
+    const normal = mk('squat', 5, 5);
+    const sessions: any[] = [
+      {
+        day: 1,
+        week: 1,
+        sessionTag: 'strength_day',
+        focus: 'x',
+        exercises: [attempts, opener, normal],
+        durationMin: 60,
+      },
+    ];
+    const res = applyVolumeWave(sessions, 0.6, { perExerciseCap: 5, maxSetsPerSession: 24, maxWeekSets: 100 });
+    expect(attempts.sets).toBe(3);
+    expect(opener.sets).toBe(4);
+    expect(normal.sets).toBeLessThan(5);
+    expect(res.after).toBeLessThan(res.before);
+    for (const ex of [attempts, opener, normal]) expect(ex.workSets.length).toBe(ex.sets);
+  });
+});
+
+describe('зачёт попыток: пол × весовая группа (Erdağı 2024, Table 6)', () => {
+  it('границы групп статьи', () => {
+    expect(wlAttemptClassFor(67, 'male')).toBe('LW');
+    expect(wlAttemptClassFor(68, 'male')).toBe('MW');
+    expect(wlAttemptClassFor(96, 'male')).toBe('MW');
+    expect(wlAttemptClassFor(97, 'male')).toBe('HW');
+    expect(wlAttemptClassFor(55, 'female')).toBe('LW');
+    expect(wlAttemptClassFor(56, 'female')).toBe('MW');
+    expect(wlAttemptClassFor(76, 'female')).toBe('MW');
+    expect(wlAttemptClassFor(77, 'female')).toBe('HW');
+    expect(wlAttemptClassFor(undefined, 'male')).toBeNull();
+  });
+
+  it('заявленная категория приоритетнее массы тела (97 кг в категории 95 — MW)', () => {
+    expect(wlAttemptClassFor(97, 'male', 95)).toBe('MW');
+    expect(wlAttemptClassFor(97, 'male')).toBe('HW');
+    expect(wlAttemptClassFor(80, 'female', 999)).toBe('HW');
+    expect(wlAttemptClassFor(80, 'female', 77)).toBe('MW');
+    expect(wlAttemptClassFor(80, 'female', 86)).toBe('HW');
+    expect(wlAttemptBandsFor({ sex: 'male', bodyweight: 97, categoryKg: 95 }).klass).toBe('MW');
+  });
+
+  it('без пола таблица не подставляется (общий диапазон, не «мужская по умолчанию»)', () => {
+    expect(wlAttemptBandsFor({ bodyweight: 85 } as any).rows).toBeNull();
+    expect(wlAttemptSuccessNote({ bodyweight: 85 } as any)).toMatch(/80-92%/);
+  });
+
+  it('цифры группы совпадают с таблицей и подпись называет группу', () => {
+    const mw = wlAttemptBandsFor({ sex: 'male', bodyweight: 85 });
+    expect(mw.klass).toBe('MW');
+    expect(mw.rows).toEqual(WL_ATTEMPT_SUCCESS_BY_CLASS.male.MW);
+    expect(mw.rows?.[0]).toEqual({ attempt: 1, snatch: 87.5, cleanJerk: 90.8 });
+    const note = wlAttemptSuccessNote({ sex: 'male', bodyweight: 85 });
+    expect(note).toMatch(/группа MW/);
+    expect(note).toMatch(/39543189/);
+    // Без пола/веса — общий диапазон элиты, не выдуманная персональная цифра.
+    expect(wlAttemptSuccessNote()).toMatch(/80-92%/);
+  });
+
+  it('женская таблица отличается от мужской (HW: 81.3 vs 92.0 в толчке 1-й)', () => {
+    expect(WL_ATTEMPT_SUCCESS_BY_CLASS.female.HW[0].cleanJerk).toBe(81.3);
+    expect(WL_ATTEMPT_SUCCESS_BY_CLASS.male.HW[0].cleanJerk).toBe(92.0);
+  });
+});
+
+describe('женский фазовый режим и masters-объём (параметры пользователя)', () => {
+  it('календарь лютеиновой фазы: недели 4 и 8 при старте цикла 01-01 и плане 01-04', () => {
+    const weeks = femaleLutealWeeks({
+      cycleStartDate: '2027-01-01',
+      planStart: '2027-01-04',
+      cycleLengthDays: 28,
+      weeks: 8,
+    });
+    expect(weeks).toEqual([3, 4, 7, 8]);
+  });
+
+  it('off по умолчанию: план не меняется, строки в rationale нет', () => {
+    const base = build({ sex: 'female', weeks: 8 } as any);
+    const off = build({ sex: 'female', weeks: 8, femalePhaseMode: 'off', femaleLutealVolumePct: 10 } as any);
+    expect(totals(off)).toEqual(totals(base));
+    expect(off.rationale.join(' ')).not.toMatch(/Фазовая коррекция/);
+  });
+
+  it('calendar + 10%: лютеиновые недели ниже, остальные те же, строка с неделями', () => {
+    const extra = {
+      sex: 'female',
+      weeks: 8,
+      startDate: '2027-01-04',
+      femaleCycleStartDate: '2027-01-01',
+      femaleCycleLengthDays: 28,
+      femalePhaseMode: 'calendar',
+      femaleLutealVolumePct: 10,
+    } as any;
+    const plain = build({ sex: 'female', weeks: 8, startDate: '2027-01-04' } as any);
+    const phased = build(extra);
+    // Недели 4 и 8 — делод: фазовая коррекция их не трогает (как и волна).
+    for (const w of [3, 7]) {
+      const a = Number(plain.weeksData.find((x) => x.week === w)?.totalSets);
+      const b = Number(phased.weeksData.find((x) => x.week === w)?.totalSets);
+      expect(b).toBeLessThan(a);
+    }
+    for (const w of [1, 2, 4, 5, 6, 8]) {
+      expect(Number(phased.weeksData.find((x) => x.week === w)?.totalSets)).toBe(
+        Number(plain.weeksData.find((x) => x.week === w)?.totalSets),
+      );
+    }
+    expect(phased.rationale.join(' ')).toMatch(/Фазовая коррекция: −10% объёма в неделях 3, 4, 7, 8/);
+  });
+
+  it('mastersVolumePct: бюджет ниже, строка «ваш параметр»', () => {
+    const base = build({ level: 'advanced', age: 50, sex: 'male', weeks: 8 } as any);
+    const cut = build({ level: 'advanced', age: 50, sex: 'male', weeks: 8, mastersVolumePct: 10 } as any);
+    const sum = (p: StrengthSportPlan) => p.weeksData.reduce((a, w) => a + Number(w.totalSets), 0);
+    expect(sum(cut)).toBeLessThan(sum(base));
+    expect(cut.rationale.join(' ')).toMatch(/Masters 50-54: объём −10% \(ваш параметр/);
+  });
+});
+
+describe('персональная вероятность попытки: дневник + групповая априорка', () => {
+  it('статистика по лифтам: 2 старта → 6 попыток на лифт', () => {
+    const st = attemptLogStats([
+      { date: '2026-01-10', snatchMade: 3, cleanJerkMade: 3 },
+      { date: '2026-03-10', snatchMade: 2, cleanJerkMade: 1 },
+    ]);
+    expect(st.meets).toBe(2);
+    expect(st.attempts).toBe(12);
+    expect(st.made).toBe(9);
+    expect(st.snatchMade).toBe(5);
+    expect(st.snatchAttempts).toBe(6);
+    expect(st.cleanJerkMade).toBe(4);
+    expect(st.rate).toBeCloseTo(0.75, 5);
+  });
+
+  it('постериор сдвигается от группы к личной статистике', () => {
+    const rows = WL_ATTEMPT_SUCCESS_BY_CLASS.male.MW;
+    const prior = (87.5 + 77.5 + 63.9) / 3 / 100;
+    const none = attemptLiftProbability(
+      rows.map((r) => r.snatch),
+      0,
+      0,
+    );
+    expect(none.p).toBeCloseTo(prior, 2);
+    const six = attemptLiftProbability(
+      rows.map((r) => r.snatch),
+      5,
+      6,
+    );
+    const expected = (5 + prior * ATTEMPT_PRIOR_STRENGTH) / (6 + ATTEMPT_PRIOR_STRENGTH);
+    expect(six.p).toBeCloseTo(expected, 3);
+    expect(six.p).toBeGreaterThan(prior); // 5/6 лучше групповых 76%
+    const bad = attemptLiftProbability(
+      rows.map((r) => r.snatch),
+      0,
+      6,
+    );
+    expect(bad.p).toBeLessThan(prior);
+    expect(bad.label).toMatch(/личные 0\/6/);
+  });
+
+  it('без личных попыток = ровно групповая доля (модель не выдумывает)', () => {
+    const res = attemptProbability(85, []);
+    expect(res.p).toBeCloseTo(0.85, 5);
+    expect(res.attempts).toBe(0);
+    expect(res.label).toMatch(/групповая оценка 85%/);
+  });
+
+  it('дневник: сохранение, клэмп 0..3, кап и чтение', () => {
+    localStorage.clear();
+    const list = pushAttemptEntry([], { date: '2026-02-02', snatchMade: 9, cleanJerkMade: -2 });
+    expect(list).toHaveLength(1);
+    expect(list[0]).toEqual({ date: '2026-02-02', snatchMade: 3, cleanJerkMade: 0 });
+    expect(loadAttemptLog()).toEqual(list);
+    const many = Array.from({ length: 40 }, (_, i) => ({
+      date: `2026-01-${String((i % 28) + 1).padStart(2, '0')}`,
+      snatchMade: 3,
+      cleanJerkMade: 3,
+    }));
+    saveAttemptLog(many);
+    expect(loadAttemptLog().length).toBe(24);
+    saveAttemptLog([]);
+    expect(loadAttemptLog()).toEqual([]);
+  });
+});
+
+describe('masters: проверяемые ориентиры, без выдуманного объёма', () => {
+  it('35-49: 3-4 сессии, 6-10 ч/нед; 60+: 3 сессии, 4-7 ч/нед', () => {
+    const y40 = mastersInfo(40, 'male')!;
+    expect(y40.frequencyCap).toBe(4);
+    expect(y40.sessionsRange).toEqual([3, 4]);
+    expect(y40.weeklyHoursRange).toEqual([6, 10]);
+    const y65 = mastersInfo(65, 'male')!;
+    expect(y65.frequencyCap).toBe(3);
+    expect(y65.weeklyHoursRange).toEqual([4, 7]);
+    expect(y65.taperDaysRange).toEqual([5, 9]);
+    expect(y65.taperVolumeDropPct).toEqual([40, 45]);
+    expect(y65.periodizationNote).toMatch(/сетов\/%1RM.*нет/);
+  });
+
+  it('доля результата по Huebner 2019: 40 и 60 лет, разница полов', () => {
+    expect(mastersInfo(40, 'male')!.expectedResultShare).toBeCloseTo(0.947, 3);
+    expect(mastersInfo(40, 'female')!.expectedResultShare).toBeCloseTo(0.952, 3);
+    expect(mastersInfo(60, 'male')!.expectedResultShare).toBeCloseTo(0.723, 3);
+    expect(mastersInfo(60, 'female')!.expectedResultShare).toBeCloseTo(0.604, 3);
+    expect(mastersInfo(34, 'male')).toBeNull();
+  });
+
+  it('план 60+ печатает ориентир практики в rationale', () => {
+    const p = build({ age: 65, sex: 'male', weeks: 8 } as any);
+    expect(p.rationale.join(' ')).toMatch(/Masters 65-69:.*3 сессий\/нед/);
+    // После 60 лет не экстраполируем: честно «на 60 лет», а не «к 65 годам».
+    expect(p.rationale.join(' ')).toMatch(/Ориентир результата на 60 лет/);
+    expect(p.rationale.join(' ')).toMatch(/тейпер 5-9 дней/);
+  });
+});
+
+describe('женский модуль: фазы — индивидуально, скрининг по источникам', () => {
+  it('phasePolicy отрицает обязательные фазовые коррекции; железо и ОК — с PMID', () => {
+    const f = femaleScreen({ pelvicFloor: true })!;
+    expect(f.phasePolicy).toMatch(/Фазовых коррекций объёма по умолчанию нет/);
+    expect(f.phasePolicy).toMatch(/32661839/);
+    expect(f.phasePolicy).toMatch(/42160459/);
+    expect(f.ironPrompt).toMatch(/ферритин <40/);
+    expect(f.ironPrompt).toMatch(/39536912/);
+    expect(f.contraceptionNote).toMatch(/37755666/);
+    expect(f.prompts.join(' ')).toMatch(/недержание у тяжелоатлеток 36\.6-54\.1%/);
+  });
+
+  it('план женщины печатает политику фаз в rationale (без чек-листа тоже)', () => {
+    const p = build({ sex: 'female', age: 30 } as any);
+    expect(p.rationale.join(' ')).toMatch(/Женский модуль: фазы — индивидуально/);
+    expect(p.female?.phasePolicy).toBeTruthy();
+    expect(p.female?.prompts.join(' ')).toMatch(/ферритин <40/);
+  });
+});
+
+describe('pct после DUP/интенсив-техники = вес/ПМ', () => {
+  it('каждый рабочий сет: pct = weight / (basePmFor × variant) × PM-фактор недели', () => {
+    const p = build({ dupMode: 'wave', weeks: 8 } as any);
+    let checked = 0;
+    for (const wk of p.weeksData) {
+      for (const sess of wk.sessions) {
+        for (const ex of sess.exercises) {
+          if (ex.id === 'tire_flip') continue;
+          const base = basePmFor(ex.id, p.workMax || {}) * variantPmFactor(ex.id);
+          const weekBase = pmForWeek(base, wk.week, p.inputSnapshot as any, ex.id);
+          if (!(weekBase > 0)) continue;
+          for (const ws of ex.workSets) {
+            if ((ws as any).opener) {
+              expect(ws.pct).toBe(90);
+              continue;
+            }
+            if (!(Number(ws.weight) > 0)) continue;
+            const expected = Math.round((Number(ws.weight) / weekBase) * 1000) / 10;
+            expect(Math.abs(Number(ws.pct) - expected)).toBeLessThanOrEqual(0.2);
+            checked++;
+          }
+        }
+      }
+    }
+    expect(checked).toBeGreaterThan(50);
+  });
+});

@@ -8,6 +8,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import React from 'react';
 import { StrengthSportConstructor, WM_LABEL_RU, seasonExtendTarget } from '../StrengthSportConstructor';
+import { TaAuditCards } from '../TaAuditCards';
 import { readFileSync } from 'fs';
 import { buildStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-builder.engine';
 import { finalizeStrengthSportPlan } from '../../../../engines/strength-sport/strength-sport-finalize.engine';
@@ -60,7 +61,7 @@ describe('конструктор: волна объёма и снаряды', ()
     fireEvent.click(screen.getByText('10%'));
 
     expect(screen.getByLabelText('Волна объёма').textContent).toContain('10%');
-    expect(container.textContent).toContain('волна до −20%');
+    expect(container.textContent).toContain('волна ±10%');
   });
 
   it('стронг: поля «Покрышка (снаряд)» и «Сани (снаряд)» отрисованы', () => {
@@ -132,5 +133,117 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(loadSeasonPlan()?.requestedWeeks).toBe(26);
     expect(loadSeasonPlan()?.totalWeeks).toBe(26);
     expect(loadSeasonPlan()?.blocks.map((b) => b.cycleId)).toEqual(seededSeason.blocks.map((b: any) => b.cycleId));
+    // Значение 26 видно в контроле (а не «Выбрать…»): опции добирают текущий горизонт.
+    expect(screen.getByLabelText('Горизонт сезона').textContent).toContain('26');
+  });
+
+  it('контрол «Горизонт сезона» 4-52: выбор 40 нед уходит в сезон, слайдер 2-16 не меняется', () => {
+    const plan = finalizeStrengthSportPlan(
+      buildStrengthSportPlan({
+        mode: 'weightlifting',
+        goal: 'strength',
+        level: 'intermediate',
+        weeks: 8,
+        daysPerWeek: 4,
+        startDate: '2027-01-04',
+        workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, frontSquat: 160, deadlift: 200 },
+      } as any),
+    );
+    expect(saveStrengthSportPlan(plan)).toBe(true);
+    render(<StrengthSportConstructor />);
+    fireEvent.click(screen.getByText(/Экспорт/));
+
+    // Слайдер мезоцикла остаётся в домене 2-16.
+    const slider = document.querySelector('input[type="range"]') as HTMLInputElement | null;
+    if (slider) {
+      expect(Number(slider.min || 2)).toBeGreaterThanOrEqual(2);
+      expect(Number(slider.max || 16)).toBeLessThanOrEqual(16);
+    }
+
+    fireEvent.click(screen.getByLabelText('Горизонт сезона'));
+    fireEvent.click(screen.getByText('40 нед'));
+    fireEvent.click(screen.getByText(/Рассчитать сезон/));
+
+    expect(loadSeasonPlan()?.requestedWeeks).toBe(40);
+  });
+
+  it('устаревший сезон не получает кнопку расширения (сигнатура не мылится)', () => {
+    const plan = finalizeStrengthSportPlan(
+      buildStrengthSportPlan({
+        mode: 'weightlifting',
+        goal: 'strength',
+        level: 'intermediate',
+        weeks: 8,
+        daysPerWeek: 4,
+        startDate: '2027-01-04',
+        workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, frontSquat: 160, deadlift: 200 },
+      } as any),
+    );
+    expect(saveStrengthSportPlan(plan)).toBe(true);
+    expect(
+      saveSeasonPlan({
+        presetId: 'year_2peak',
+        presetLabel: 'Год (2 пика)',
+        mode: 'weightlifting',
+        totalWeeks: 26,
+        requestedWeeks: 24,
+        blocks: [{ phase: 'gpp', cycleId: 'ss-ta-gpp-8', weeks: 26, title: 'GPP', targetWeeks: 26, note: '' }],
+        rationale: [],
+        warnings: [],
+        inputSig: 'stale-signature',
+      } as any),
+    ).toBe(true);
+    render(<StrengthSportConstructor />);
+    fireEvent.click(screen.getByText(/Экспорт/));
+    expect(screen.queryByText(/Расширить горизонт до 26 нед/)).toBeNull();
+  });
+
+  it('дневник попыток: старт сохраняется и сдвигает модельную вероятность', () => {
+    localStorage.clear();
+    const plan: any = {
+      inputSnapshot: { sex: 'male', bodyweight: 85 },
+      workMax: {},
+      weeksData: [],
+      ratioWarnings: [],
+      validation: { ok: true, warnings: [], errors: [] },
+    };
+    render(<TaAuditCards plan={plan} />);
+    expect(document.body.textContent).toContain('Дневник попыток');
+    expect(document.body.textContent).toContain('нет записей — только групповая оценка');
+
+    fireEvent.click(screen.getByText('Дневник попыток'));
+    fireEvent.change(screen.getByLabelText('Зачёт рывка'), { target: { value: '1' } });
+    fireEvent.change(screen.getByLabelText('Зачёт толчка'), { target: { value: '0' } });
+    fireEvent.click(screen.getByText('+ старт'));
+
+    const saved = JSON.parse(localStorage.getItem('he_ss_attempt_log_v1') || '[]');
+    expect(saved).toHaveLength(1);
+    expect(saved[0].snatchMade).toBe(1);
+    expect(saved[0].cleanJerkMade).toBe(0);
+    expect(document.body.textContent).toMatch(/личные 1\/3/);
+    expect(document.body.textContent).toMatch(/личные 0\/3/);
+    // После добавления старта подпись «нет записей» уходит.
+    expect(document.body.textContent).not.toContain('нет записей');
+  });
+
+  it('параметры фаз/masters/категории есть в конструкторе (source-guard)', () => {
+    const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
+    expect(src).toContain('label="Фаза цикла"');
+    expect(src).toContain('label="Объём masters"');
+    expect(src).toContain('label="Категория IWF"');
+    expect(src).toContain('femalePhaseMode');
+    expect(src).toContain('mastersVolumePct');
+    expect(src).toContain('wlCategoryKg');
+  });
+
+  it('progHash не содержит volumeWavePct (волна — форма объёма, не новый мезо)', () => {
+    const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
+    const start = src.indexOf('const progHash = progHashOf({');
+    expect(start).toBeGreaterThan(0);
+    const end = src.indexOf('});', start);
+    expect(end).toBeGreaterThan(start);
+    const block = src.slice(start, end);
+    expect(block).not.toContain('volumeWavePct');
+    expect(src.slice(start - 300, start)).toMatch(/volumeWavePct в хэш НЕ входит/);
   });
 });
