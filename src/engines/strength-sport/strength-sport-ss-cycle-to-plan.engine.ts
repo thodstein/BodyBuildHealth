@@ -706,6 +706,15 @@ export function buildSSCyclePlan(
       // Учебные дни (Пн/Ср/Пт), а не 5 календарных подряд.
       const sessionDate = sessionDateFor(startDateIso, w, dayNo, days.length);
       const exercises: StrengthSportExercise[] = [];
+      // Медли-слайдеры конструктора: дистанция/cap для первых двух переносок дня,
+      // как в параметрическом билдере (раньше цикловый путь их не читал).
+      const medPrevAny: any = (input as any).medleyPreview;
+      const medPrevDist = Number(medPrevAny?.distanceM);
+      const medPrevCap = Number(medPrevAny?.timeCapS);
+      const medleyPreviewIds =
+        medPrevDist > 0 || medPrevCap > 0
+          ? d.exercises.filter((e) => isCarryEvent(e.id)).slice(0, 2).map((e) => e.id)
+          : [];
       for (const espec of d.exercises) {
         // ТА-тяги без явной base падают на становую — предупреждаем (вес не меняем).
         if (
@@ -843,6 +852,10 @@ export function buildSSCyclePlan(
             if (ss.timeCapS) (ws as any).timeCapS = ss.timeCapS;
             else if ((EVENT_META as any)[espec.id]?.defaultTimeCapS)
               (ws as any).timeCapS = (EVENT_META as any)[espec.id].defaultTimeCapS;
+            if (medleyPreviewIds.includes(espec.id)) {
+              if (medPrevDist > 0) (ws as any).distanceM = Math.round(medPrevDist);
+              if (medPrevCap > 0) (ws as any).timeCapS = Math.round(medPrevCap);
+            }
             workSets.push(ws);
           }
         }

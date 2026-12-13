@@ -12,6 +12,8 @@ import { finalizeStrengthSportPlan } from './strength-sport-finalize.engine';
 import { applyMesocycleProgression } from './strength-sport-mesocycle';
 import { addDaysIso } from './strength-sport-ta-dates.engine';
 import { buildAnnualWithTaper, validateAnnualSS, type AnnualSS } from './strength-sport-annual';
+import { injectTAWeakPoints } from './strength-sport-ta-injection.engine';
+import { loadTAAnnualOverlay, type TAAnnualSync } from './strength-sport-ta-annual-bridge.engine';
 import type { StrengthSportInput, StrengthSportMode, StrengthSportPlan } from './strength-sport.types';
 
 export interface SSAnnualBuildOpts {
@@ -23,6 +25,12 @@ export interface SSAnnualBuildOpts {
   mode?: StrengthSportMode;
   competitionDate?: string;
   taperWeeks?: number;
+  /**
+   * Годовой overlay ТА из хаба спец-блока (he_ta_annual_sync_v1). Раньше хаб
+   * только писал его, а планировщик не читал. Дефолт — чтение storage; null —
+   * не применять. Недели overlay (1-индекс года) проецируются на блоки года.
+   */
+  annualOverlay?: TAAnnualSync | null;
   /** false = каждый блок со стартовыми ПМ (legacy); true (дефолт) = прогрессия между блоками */
   progressBetweenBlocks?: boolean;
 }
@@ -94,6 +102,36 @@ export function buildAnnualFromSSCycles(
       }
     }
   });
+  // Годовой overlay: фокусы спец-блока из хаба → коррекции в те недели года,
+  // которые он покрывает. Без overlay — план байт-в-байт прежний.
+  try {
+    const overlay = opts?.annualOverlay !== undefined ? opts.annualOverlay : loadTAAnnualOverlay();
+    if (overlay && Array.isArray(overlay.weeks) && overlay.weeks.length) {
+      let blockStartWeek = 1;
+      plans.forEach((plan, idx) => {
+        const blockWeeks = plan.weeks;
+        const relFocus = overlay.weeks
+          .map((w) => ({ ...w, rel: w.week - blockStartWeek }))
+          .filter((w) => w.rel >= 0 && w.rel < blockWeeks && Array.isArray(w.focus) && w.focus.length);
+        if (relFocus.length && plan.mode === 'weightlifting') {
+          const focus = [...new Set(relFocus.flatMap((w) => w.focus))];
+          const weekIdxs = [...new Set(relFocus.map((w) => w.rel))];
+          const r = injectTAWeakPoints(plans[idx], focus as any, { weekIdxs });
+          if (r.injected > 0) plans[idx] = r.plan;
+          plans[idx].rationale.push(
+            "Годовой overlay ТА: фокус " +
+              focus.join(", ") +
+              " в нед " +
+              weekIdxs.map((i) => blockStartWeek + i).join(", ") +
+              " (из хаба спец-блока)",
+          );
+        }
+        blockStartWeek += blockWeeks;
+      });
+    }
+  } catch {
+    /* overlay повреждён/недоступен — год строится без него */
+  }
   const annual = buildAnnualWithTaper(plans, {
     competitionDate: opts?.competitionDate || baseInput.competitionDate,
     taperWeeks: opts?.taperWeeks ?? 1,

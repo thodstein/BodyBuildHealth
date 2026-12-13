@@ -7,9 +7,11 @@
  *  - НО production-потребителей (годовой планировщик `annual-training/`, `MacrocyclePanel`)
  *    у этих loaders НЕТ — только собственные тесты движков.
  *
- * Поэтому UI обязан говорить «сохранено локально, планировщик пока НЕ читает».
- * Как только появится настоящий потребитель — тесты упадут, и их нужно будет переписать
- * вместе с изменением тостов (намеренный «красный» предохранитель против тихой лжи).
+ * ТА (2026-12): настоящий потребитель появился — `buildAnnualFromSSCycles`
+ * (strength-sport-ss-annual.engine.ts) читает overlay и применяет фокус-недели.
+ * Guard закрепляет РОВНО этого потребителя: любой другой файл, читающий loader,
+ * снова валит тест (защита от второго, случайного потребителя).
+ * Стронг: потребителя по-прежнему нет — тост хаба остаётся «локально».
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -62,12 +64,20 @@ const CASES = [
 
 describe('Wave-0 Э0.4: годовые оверлеи ТА/стронг — нет скрытого потребителя', () => {
   for (const c of CASES) {
-    it(`${c.label}: loader не читается ни одним production-файлом`, () => {
-      const readers = productionReaders(c.loader, c.engineFile);
+    it(`${c.label}: набор production-потребителей loader'а зафиксирован`, () => {
+      const readers = productionReaders(c.loader, c.engineFile).map((f) =>
+        f.replace(/\\/g, '/').split('/src/')[1] || f,
+      );
+      // ТА: единственный намеренный потребитель — годовой сборщик из циклов.
+      // Стронг: потребителя нет (overlay пишется, но в год не применяется).
+      const expected =
+        c.label === 'ТА'
+          ? ['engines/strength-sport/strength-sport-ss-annual.engine.ts']
+          : [];
       expect(
         readers,
-        `появился production-потребитель ${c.loader}: ${readers.join(', ')} — подключи оверлей к годовому планировщику и перепиши тосты`,
-      ).toEqual([]);
+        `набор потребителей ${c.loader} изменился: ${readers.join(', ')} — обнови guard и тост хаба`,
+      ).toEqual(expected);
     });
 
     it(`${c.label}: тост хаба честный (локальное сохранение, а не «применено в год»)`, () => {
