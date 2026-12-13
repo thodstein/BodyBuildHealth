@@ -30,9 +30,21 @@ import { CbCampCharts } from './cb-camp-charts';
 import { CbVariants } from './cb-variants';
 import { CbCampMeasurementsCard } from './cb-camp-measurements';
 import { CbFightWeekCard } from './cb-fight-week';
+import { CbPlanFactCard } from './cb-plan-fact';
 import { cbExerciseName } from '../../../engines/combat/combat-builder.engine';
 import { combatToNutritionPayload } from '../../../engines/combat/combat-integration.engine';
 import { ffmFromProfile } from '../../../engines/combat/combat-measurements.engine';
+
+/** G2: подпись %1RM по сетап (топ-сет 100 и бэкофф 90 → «90–100% 1ПМ»). */
+function pctBadgeLabel(ex: { pct?: number; workSets?: Array<{ pct?: number }> }): string | null {
+  const pcts = (ex.workSets || [])
+    .map((s) => s.pct)
+    .filter((p): p is number => typeof p === 'number' && Number.isFinite(p));
+  if (!pcts.length) return typeof ex.pct === 'number' ? `${ex.pct}% 1ПМ` : null;
+  const lo = Math.min(...pcts);
+  const hi = Math.max(...pcts);
+  return lo === hi ? `${lo}% 1ПМ` : `${lo}–${hi}% 1ПМ`;
+}
 import { useProfileSection } from '../../../core/profile-manager';
 import { combatMesocycleSummary } from '../../../engines/combat/combat-mesocycle';
 import type { DiaryTrendCB } from '../../../engines/combat/combat-diary.engine';
@@ -92,6 +104,8 @@ type Props = {
   onPrintAnnual?: () => void;
   onDownloadIcs?: () => void;
   onExportProgram?: (p?: CombatPlan) => void;
+  /** G1: запуск сессии из плана — публикация недели и открытие плеера на дне. */
+  onStartSession?: (req: { week: number; day: number; plan?: CombatPlan }) => void;
   /** Э5.2: сборка/печать/загрузка планов блоков года. */
   onBuildPlans?: () => void;
   onPrintBlock?: (block: any) => void;
@@ -328,6 +342,7 @@ export const CombatPlanView: React.FC<Props> = ({
   onPrintAnnual,
   onDownloadIcs,
   onExportProgram,
+  onStartSession,
   onBuildPlans,
   onPrintBlock,
   onLoadBlock,
@@ -847,6 +862,8 @@ export const CombatPlanView: React.FC<Props> = ({
       {/* Карта качества — Apple с Highlights */}
       <CbQualityMap plan={shown} />
 
+      <CbPlanFactCard plan={shown} />
+
       <CbCampCharts plan={shown} />
       <CbVariants
         plan={shown}
@@ -1215,6 +1232,34 @@ export const CombatPlanView: React.FC<Props> = ({
                             flexDirection: 'column',
                           }}
                         >
+                          {/* G1: «Выполнить» публикует ровно эту неделю и открывает плеер
+                              на этом дне. Без колбэка (просмотр вне конструктора) — disabled. */}
+                          <button
+                            className="cb-plan-start-sess"
+                            data-cb="cb-plan-start"
+                            onClick={() => onStartSession?.({ week: wk.week, day: sess.day, plan: shown })}
+                            disabled={!onStartSession || blocked}
+                            title={
+                              blocked
+                                ? blockedTitle
+                                : onStartSession
+                                  ? 'Открыть эту сессию в плеере'
+                                  : 'Запуск недоступен на этом экране'
+                            }
+                            style={{
+                              ...BTN_PRIMARY,
+                              width: '100%',
+                              minHeight: 44,
+                              padding: '10px 14px',
+                              marginBottom: 8,
+                              fontSize: 13,
+                              borderRadius: 12,
+                              opacity: !onStartSession || blocked ? 0.4 : 1,
+                              cursor: !onStartSession || blocked ? 'default' : 'pointer',
+                            }}
+                          >
+                            ▶ Выполнить
+                          </button>
                           {sess.exercises.map((ex, exIdx) => (
                             <div
                               key={ex.id}
@@ -1300,6 +1345,35 @@ export const CombatPlanView: React.FC<Props> = ({
                                         }}
                                       >
                                         {ex.weight} кг
+                                      </span>
+                                    ) : ex.provenanceSource === 'combat-test-week' ? (
+                                      <span
+                                        style={{
+                                          fontSize: 11,
+                                          fontWeight: 700,
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'rgba(251,191,36,0.12)',
+                                          color: '#fde68a',
+                                          border: '0.5px solid rgba(251,191,36,0.28)',
+                                        }}
+                                      >
+                                        вписать вес
+                                      </span>
+                                    ) : null}
+                                    {pctBadgeLabel(ex) ? (
+                                      <span
+                                        style={{
+                                          fontSize: 11,
+                                          fontWeight: 700,
+                                          padding: '2px 7px',
+                                          borderRadius: 5,
+                                          background: 'rgba(59,130,246,0.12)',
+                                          color: '#bfdbfe',
+                                          border: '0.5px solid rgba(59,130,246,0.25)',
+                                        }}
+                                      >
+                                        {pctBadgeLabel(ex)}
                                       </span>
                                     ) : null}
                                     <span

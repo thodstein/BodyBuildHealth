@@ -31,6 +31,18 @@ export interface CombatInput {
   // Внешняя нагрузка
   outsideLoad?: import('../outside-load.engine').OutsideLoad | null;
   sparringLoad?: import('./combat-sparring.engine').SparringLoad | null;
+  /** G3: чек-ин готовности на сегодня (структурно = CombatReadinessCheckin).
+   *  Опционально: без поля план собирается байт-в-байт как раньше. */
+  readiness?: {
+    date: string;
+    sleepHours: number;
+    soreness010: number;
+    energy010: number;
+    stress010: number;
+  };
+  /** G2: фактический вес, вписанный в тестовую сессию (id → кг). Позволяет
+   *  пересобрать план, не теряя уже введённый тест. */
+  testWeekResults?: Record<string, number>;
   dupMode?: 'off' | 'power_endurance' | 'heavy_light' | 'conjugate';
   intensityTech?: 'none' | 'rest_pause' | 'myo_reps' | 'cluster' | 'contrast';
   // Методика и периодизация
@@ -39,6 +51,9 @@ export interface CombatInput {
   conditioningMode?: 'auto' | 'off' | 'alactic' | 'lactic' | 'aerobic';
   fightDate?: string | null; // ISO date боя — для тапера
   taperWeeks?: number; // 1 | 2
+  /** G2: тестовая неделя каждые N недель (0/undefined — выключено, старые планы
+   *  остаются байт-в-байт: инъекция и разметка %1RM не запускаются). */
+  testWeekEvery?: number;
   workMax?: Record<string, number> | null; // групповой (chest/back/quads etc)
   workMaxByExercise?: Record<string, number> | null; // точный
   startDate?: string | null; // для годового
@@ -100,6 +115,9 @@ export interface CombatSet {
   restSeconds?: number;
   /** Длительность удержания (с) для изометрий/планок — reps при этом = 1 (P0-13). */
   holdSeconds?: number;
+  /** G2: %1RM целым числом 30..110. Ставится только от РЕАЛЬНОГО якоря
+   *  пользователя (workMaxByExercise/workMax); кг в `weight` остаются. */
+  pct?: number;
 }
 
 export interface CombatExercise {
@@ -120,6 +138,10 @@ export interface CombatExercise {
   comment?: string;
   /** Длительность удержания (с), если упражнение изометрическое (P0-13). */
   holdSeconds?: number;
+  /** G2: %1RM, общий для всех рабочих сетов (зеркало, когда pct у сетов совпадает). */
+  pct?: number;
+  /** G2: упражнение вставлено тестовой неделей — ждёт фактический вес, не выдуман. */
+  provenanceSource?: 'combat-test-week';
 }
 
 export interface CombatSession {
@@ -140,6 +162,8 @@ export interface CombatWeek {
   totalSets?: number;
   totalTonnage?: number;
   outsideLoad?: number;
+  /** G2: в неделю вставлена тестовая сессия (флаг для UI/печати). */
+  testWeek?: boolean;
 }
 
 export interface CombatPlan {
@@ -159,6 +183,9 @@ export interface CombatPlan {
   rationale: string[];
   report?: any;
   inputSnapshot?: CombatInput;
+  /** G3: чек-ин готовности уже применён — повторная финализация не режет план
+   *  второй раз и не дублирует строку rationale. */
+  readinessApplied?: boolean;
   version?: number;
 }
 

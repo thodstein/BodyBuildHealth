@@ -69,7 +69,7 @@ const DEFAULTS: Record<string, number> = {
 };
 
 // маппинг combat id → ключи workMax (групповые)
-const MUSCLE_FOR: Record<string, string> = {
+export const MUSCLE_FOR: Record<string, string> = {
   bench_bar: 'chest',
   row_bar: 'back',
   ohp: 'shoulders',

@@ -62,10 +62,10 @@
 
 | # | Функция | Сейчас | Что сделать | Критерий приёмки |
 |---|---|---|---|---|
-| **G1** | **Запуск сессии из плана** | Только «✦ В программу»; путь до плеера — 3 экрана, ничего не подсказывает | Кнопка «▶ Выполнить» в карточке недели/сессии → публикация недели → `SessionPlayer`; после сессии — возврат в план | DOM-тест: кнопка есть и вызывает публикацию/переход; e2e-check вручную |
-| **G2** | **%1RM / e1RM и тестовая неделя** | Вес в кг из `workMax`; `CombatSet` без `pct`; подпись UI врёт «% от ПМ» | `pctOf1RM` в сетах, resolve в кг на выполнении; тестовая неделя (CMJ/1RM-сет RIR1) → предложение `workMax` с подтверждением | Тест: план хранит `pct`; при пустом workMax тест-неделя выдаёт предложение, а не молча 0 |
-| **G3** | **Ежедневная готовность → авторегуляция** | HRV/сон/стресс только множат недельный бюджет; чек-ина нет | Чек-ин (сон/боль/энергия) → `RIR+1`, минус последний back-off, кап ±5 % веса; запись в дневник | Тест: `readiness.soreness=high` снижает RIR/объём в ближайшей сессии |
-| **G4** | **Adherence: план vs факт** | Нет сопоставления сессий плана и дневника | Соединить `he_pl_runtime` неделю с `he_workout_log_v2` по дате/упражнению; показать «сделано N/M», пропуски, замены | Тест: 2 из 3 сессий в дневнике → adherence 67 %, пропуск назван |
+| **G1** | **Запуск сессии из плана** | ✅ **PRO-9:** «▶ Выполнить» в теле сессии → публикация ровно этой недели (`he_pl_runtime` + sidecar) → выбор дня → авто-открытие плеера. Остался «возврат в план после сессии» | — | DOM-тест `combat-start-session.test.tsx` (9): клик/публикация/индекс дня; e2e — вручную |
+| **G2** | **%1RM / e1RM и тестовая неделя** | ✅ **PRO-9:** `pct` от точного `workMaxByExercise` (групповые максимумы не выдают ложный %), `pctOf1RM` в программе; тестовая неделя раз в N нед через `admitCombatExercise`, `pending` → «вписать вес», кнопка «🧪 Взять из теста» → e1RM в `workMaxByExercise`, `testWeekResults` переживает пересборку. Осталось: авто-возврат после теста | — | `combat-pct.test.ts` (10), `combat-test-week.test.ts` (18), `combat-g2-ui-guards.test.ts` (4), `combat-start-session.test.tsx` (11) |
+| **G3** | **Ежедневная готовность → авторегуляция** | ✅ **PRO-9:** чек-ин (сон/боль/энергия/стресс) в конструкторе → `he_combat_readiness_v1` на сегодня; вердикт на каноне `pl-readiness-adjust` + эскалация по энергии; применяется только к текущей/ближайшей неделе: RIR+1/+2 (кап 4), объём с конца (пол 1), вес ≤ −5%, делод/тапер не трогаются; повторная финализация идемпотентна | — | `combat-readiness.test.ts` (35), `combat-readiness-ui.test.tsx` (8) |
+| **G4** | **Adherence: план vs факт** | ✅ **PRO-9:** карточка «План vs факт» в `CombatPlanView`: плановые даты по дню недели, засчитываются только покрытые плановые дни, будущее не «пропущено», off-plan/чужие записи — `unlinked`, нет дневника → «пока нет тренировок» вместо 0% | — | `combat-plan-fact.test.ts` (20), `combat-plan-fact-card.test.tsx` (7) |
 
 ### P1 — заметно повышает качество зала
 
@@ -95,13 +95,13 @@
 ## 4. План внедрения (волны)
 
 **Волна A (P0, 1–2 недели):**
-1. G1 запуск сессии (UI + публикация + возврат).
+1. G1 запуск сессии (UI + публикация + возврат). ✅ PRO-9 (возврат — вручную).
 2. Исправить контур данных: `exerciseId` в дневнике = id плана (сейчас русское имя), `holdSeconds` end-to-end, `isBodyweight` из плана, warmup в runtime. ✅ частично в PRO-8.
-3. G2 тестовая неделя + `pct` (миграция: старые планы остаются в кг).
+3. G2 тестовая неделя + `pct` (миграция: старые планы остаются в кг). ✅ PRO-9.
 
 **Волна B (P0/P1, 2–3 недели):**
-4. G3 чек-ин готовности.
-5. G4 adherence.
+4. G3 чек-ин готовности. ✅ PRO-9.
+5. G4 adherence. ✅ PRO-9.
 6. G10 deload-триггеры.
 
 **Волна C (P1, 2–3 недели):**
@@ -129,8 +129,10 @@
 
 | Проверка | Команда | Результат |
 |---|---|---|
-| Combat + user-program + combat-UI (весь контур) | `node ./node_modules/vitest/vitest.mjs run src/engines/combat src/ui/screens/combat src/engines/user-program src/ui/screens/TrainingScreen_parts/__tests__/cycle-catalog-combat.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/manual-library-combat.test.tsx --pool=forks --poolOptions.forks.maxForks=1` | **117 файлов / 1459 тестов — passed**, 133 с |
-| Точечно по правкам (DUP-холды, зоны, изометрии, эксцентрика, автодобавка, аудит PRO-3, контракт холдов) | тот же runner по `combat-pro8-gym-rules` (13), `combat-hold-seconds` (11), `combat-pro3-audit-2026-10` (30), `combat-pro3-wave1` (16) | **70 тестов — passed** |
+| Combat + user-program + combat-UI (весь P0-контур G1–G4) | `node ./node_modules/vitest/vitest.mjs run src/engines/combat src/ui/screens/combat src/engines/user-program src/core/__tests__/pl-runtime-events.test.ts src/ui/screens/TrainingScreen_parts/__tests__/cycle-catalog-combat.test.tsx src/ui/screens/TrainingScreen_parts/__tests__/manual-library-combat.test.tsx src/ui/__tests__/training-widget-open.test.tsx --pool=forks --poolOptions.forks.maxForks=1` | **127 файлов / 1582 теста — passed**, 182 с |
+| G3/G4 точечно (готовность, план vs факт, UI-карточки, регресс PRO-8) | тот же runner по `combat-readiness` (35), `combat-readiness-ui` (8), `combat-plan-fact` (20), `combat-plan-fact-card` (7), `combat-pct` (10), `combat-test-week` (18), `combat-start-session` (11), `combat-g2-ui-guards` (4) | **113 тестов — passed** |
+| G1/G2 точечно (pct, тест-неделя, UI-guards, запуск сессии) | тот же runner по `combat-pct` (10), `combat-test-week` (12), `combat-g2-ui-guards` (4), `combat-start-session.test.tsx` (9), `combat-pro8-gym-rules` (13) | **48 тестов — passed** |
+| Точечно PRO-8 (DUP-холды, зоны, изометрии, эксцентрика, автодобавка, аудит PRO-3, контракт холдов) | тот же runner по `combat-pro8-gym-rules` (13), `combat-hold-seconds` (11), `combat-pro3-audit-2026-10` (30), `combat-pro3-wave1` (16) | **70 тестов — passed** |
 | Матрица планов (135 конфигов × 3 режима DUP = 405 планов): дубли id в сессии, reps холда, вес автодобавок | `npx tsx pro8-matrix-clean.ts` (ad-hoc, temp) | **problems=0** |
 | Изометрии в teen/травма-конфигах (9 планов) | `npx tsx probe-iso3.ts` (ad-hoc, temp) | все изометрии с `holdSeconds`, `reps=1`; эксцентрика — без холда |
 | Read-only ревью правок | субагент `reviewer` по 6 файлам зоны | 4 P2 найдены и исправлены (изометрии из пулов, дозировка альтернативы, зоны DUP, эксцентрика), P0/P1 нет |
@@ -139,6 +141,9 @@
 | Формат / whitespace | `npx prettier --check` по правленым файлам, `git diff --check` | OK / OK |
 
 Замечания:
-- 900-плановая матрица прошлого раунда проверяла медицинские гейты и инварианты недель; в этом раунде её заменила матрица выше (405 DUP-планов) плюс 1453 юнит/интеграционных теста.
+- 900-плановая матрица прошлого раунда проверяла медицинские гейты и инварианты недель; в этом раунде её заменила матрица выше (405 DUP-планов) плюс 1560 юнит/интеграционных тестов.
+- `src/core/__tests__/pl-runtime-events.test.ts` — обновлён стейл-лок: BbAutoConstructor с 12.12 пишет `he_pl_runtime` 4 раза (добавился startDate-путь), ожидание было 3; новый продюсер `combat-start-session.ts` внесён в список.
+- `npm run type-check` первый прогон поймал `isFinite(number|undefined)` в строке G3-rationale — исправлено на явную проверку `typeof === 'number'`, повторный прогон зелёный.
+- Ревью P0-контура (G1–G4) нашло 4 P1 и 9 P2; исправлено: даты G4 строятся по дню недели (старт в среду не сдвигает неделю 2), `done` = покрытые плановые даты (off-plan суббота не даёт 100%), `%1ПМ` только от точного `workMaxByExercise`, тест-неделя проходит `admitCombatExercise` (teen/травма/оборудование), `testWeekResults` переживает пересборку, `pct` сбрасывается при ручной правке веса, readiness идемпотентна и не трогает тест, sidecar/выбор дня возвращаются честно, чек-ин клампнут, двойной тап «Выполнить» заблокирован.
 - Ad-hoc зонд `combat-gym-probe.ts` из середины раунда писался с битой кодировкой (сравнения русских `character` не срабатывают), его вывод «rest-heavy/repeat-week» не является дефектом движка — в §6 он не используется как доказательство.
 - Живая проверка APK на устройстве не выполнялась (по правилам репозитория сборка — только через workflow).

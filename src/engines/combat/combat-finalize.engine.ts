@@ -12,6 +12,9 @@ import { cbRuInterference } from './combat-builder.engine';
 import { admitCombatExercise, HIGH_IMPACT_IDS } from './combat-selection';
 import { buildMealSchedule } from './combat-meal-schedule';
 import { weightCutNutritionForWeek } from './combat-weight-cut.engine';
+import { annotateCombatPct } from './combat-pct';
+import { injectCombatTestWeek } from './combat-test-week';
+import { applyCombatReadiness } from './combat-readiness.engine';
 
 // Сессионный бюджет и приоритеты удаления вынесены в combat-trim (один канон
 // с недельным срезом тапера); старый импорт из finalize сохраняется ре-экспортом.
@@ -346,6 +349,39 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
     }
   }
 
+  // G2: тестовая неделя — ТОЛЬКО при явном testWeekEvery > 0: без опции план
+  // остаётся прежним (никакой инъекции, никаких новых строк). Вставляем ДО
+  // пересчёта агрегатов/длительностей, чтобы totalSets и печать видели тест.
+  // Заметка идёт в rationale, а не в warnings: это не дефект плана.
+  const testEvery = Number(plan.inputSnapshot?.testWeekEvery);
+  if (Number.isFinite(testEvery) && testEvery > 0) {
+    const inj = injectCombatTestWeek(plan, testEvery);
+    for (const note of inj.notes) if (!plan.rationale.includes(note)) plan.rationale.push(note);
+  }
+
+  // G3: ежедневный чек-ин готовности применяется к рабочей части плана ДО
+  // пересчёта агрегатов/длительностей. Финализатор остаётся чистым: чек-ин
+  // приходит из снимка входа, localStorage здесь не читается. Вчерашняя дата
+  // не действует (проверка внутри apply), меняется только ближайшая неделя,
+  // делод/тапер не трогаются.
+  // Строка в rationale — только при реальной коррекции (зелёная зона = identity,
+  // делод/тапер = skip без appliedWeek). `readinessApplied` ставит сам apply;
+  // повторная финализация видит флаг и не режет план второй раз.
+  const readiness = plan.inputSnapshot?.readiness;
+  if (readiness && plan.readinessApplied !== true) {
+    const verdict = applyCombatReadiness(plan, readiness);
+    if (
+      verdict &&
+      verdict.level !== 'green' &&
+      typeof verdict.appliedWeek === 'number' &&
+      Number.isFinite(verdict.appliedWeek)
+    ) {
+      plan.rationale.push(
+        `Готовность: ${verdict.level} (${verdict.score}) — неделя ${verdict.appliedWeek}, RIR+${verdict.rirShift}, объём ×${verdict.volumeMultiplier}, вес ×${verdict.loadMultiplier}`,
+      );
+    }
+  }
+
   // Фактические агрегаты и длительности для КАЖДОЙ недели (в т.ч. деload/тапер) —
   // честные числа для UI/печати/XLSX/года. Срезы per-exercise cap, MRV-трим и
   // prehab-добавка уже применены выше; durationMin пересчитывается тем же проходом,
@@ -412,6 +448,9 @@ export function finalizeCombatPlan(plan: CombatPlan): CombatPlan {
   plan.validation = { ok: errors.length === 0, warnings: uniq, errors };
   const already = new Set(plan.rationale.map((r) => r.replace(/^[⚠•]\s*/, '')));
   plan.rationale = [...plan.rationale, ...uniq.filter((w) => !already.has(w)).map((w) => `⚠ ${w}`)];
+  // G2: %1RM от реального якоря — в самом конце, после инъекции теста и всех
+  // правок веса. Старые планы без workMax/workMaxByExercise остаются в кг.
+  annotateCombatPct(plan);
   return plan;
 }
 

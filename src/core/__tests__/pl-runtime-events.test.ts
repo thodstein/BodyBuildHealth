@@ -44,10 +44,14 @@ describe('сигнал he_pl_runtime: кто сообщает и кто слуш
     // записи обязан быть сигнал (bb-auto добавил третий путь сохранения плана,
     // отложенный план SRCBBScreen — второй).
     const producers: [string, number][] = [
-      ['src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx', 3],
+      // BbAutoConstructor добавил четвёртый путь (обновление startDate рантайма),
+      // каждый из четырёх setItem выше обязан звать notify — счётчик = 4.
+      ['src/ui/screens/TrainingScreen_parts/BbAutoConstructor.tsx', 4],
       ['src/ui/screens/TrainingScreen_parts/ProgramEditorView.tsx', 2],
       ['src/ui/screens/SRCBBScreen.tsx', 2],
       ['src/ui/screens/SRCBBScreen_parts/PLPlanView.tsx', 1],
+      // G1: запуск сессии из плана единоборств публикует неделю и шлёт сигнал.
+      ['src/ui/screens/combat/combat-start-session.ts', 1],
     ];
     for (const [file, expected] of producers) {
       const src = read(file);

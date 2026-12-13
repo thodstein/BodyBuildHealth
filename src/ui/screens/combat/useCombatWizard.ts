@@ -90,6 +90,8 @@ export function useCombatWizard() {
   });
   const [workMaxByExercise, setWorkMaxByExercise] = useState<Record<string, number>>({});
   const [showExactWM, setShowExactWM] = useState(false);
+  // G2: тестовая неделя каждые N недель (0 — выключено; старые планы байт-в-байт).
+  const [testWeekEvery, setTestWeekEvery] = useState(0);
   const [plan, setPlan] = useState<CombatPlan | null>(null);
   const [history, setHistory] = useState<CombatPlan[]>([]);
   const [annual, setAnnual] = useState<AnnualCB | null>(() => loadAnnualCB());
@@ -283,6 +285,8 @@ export function useCombatWizard() {
     setWorkMaxByExercise,
     showExactWM,
     setShowExactWM,
+    testWeekEvery,
+    setTestWeekEvery,
     plan,
     setPlan,
     history,

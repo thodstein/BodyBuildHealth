@@ -4,6 +4,7 @@
 
 import type { CombatPlan } from './combat.types';
 import { cbSessionTagName } from './combat-builder.engine';
+import { COMBAT_PCT_MAX, COMBAT_PCT_MIN } from './combat-pct';
 import type { SparringLoad } from './combat-sparring.engine';
 import { weightCutNutritionForWeek, weightCutFiberForWeek, weightCutOrsProtocol, combatWeightCutToMealInput } from './combat-weight-cut.engine';
 
@@ -150,14 +151,22 @@ export function combatPlanToUserProgram(plan: CombatPlan): any {
         // ставил дни подряд от startDate и терял расписание программы.
         dayOfWeek: Math.max(0, Math.min(6, (s.day || 1) - 1)),
         blocks: (s.exercises || []).map((e, ei) => {
-          const sets = (e.workSets || []).map(st => ({
-            reps: st.reps,
-            rir: st.rir,
-            weight: st.weight,
-            ...(st.tempo ? { tempo: st.tempo } : {}),
-            ...(st.restSeconds != null ? { restSec: st.restSeconds } : {}),
-            ...(st.holdSeconds != null ? { holdSeconds: st.holdSeconds } : {}),
-          }));
+          const sets = (e.workSets || []).map(st => {
+            // G2: pct из плана дублирует кг (weight остаётся). Store валидирует
+            // pctOf1RM в 0.3..1.1 — вне границ процент не публикуем, а не ломаем
+            // программу; сет всё равно несёт кг.
+            const pct = typeof st.pct === 'number' && Number.isFinite(st.pct) ? Math.round(st.pct) : null;
+            const pctValid = pct != null && pct >= COMBAT_PCT_MIN && pct <= COMBAT_PCT_MAX;
+            return {
+              reps: st.reps,
+              rir: st.rir,
+              weight: st.weight,
+              ...(st.tempo ? { tempo: st.tempo } : {}),
+              ...(st.restSeconds != null ? { restSec: st.restSeconds } : {}),
+              ...(st.holdSeconds != null ? { holdSeconds: st.holdSeconds } : {}),
+              ...(pctValid ? { pctOf1RM: (pct as number) / 100, weightMode: 'pct' as const } : {}),
+            };
+          });
           // План сам знает, где вес 0 — это своё тело: regex по имени не ловил
           // deadbug/лодочку/изометрии шеи, и плеер не давал завершить сессию.
           const bodyweight = sets.length > 0 && sets.every(st => Number(st.weight) <= 0);

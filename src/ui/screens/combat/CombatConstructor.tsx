@@ -71,6 +71,8 @@ import { trySaveUserProgram } from '../../../engines/user-program/program-store'
 import type { CombatInput, CombatPlan } from '../../../engines/combat/combat.types';
 import { getCombat } from '../../../engines/combat/combat-volume';
 import { buildWeightCutProtocol } from '../../../engines/combat/combat-weight-cut.engine';
+import { readCombatReadiness } from '../../../engines/combat/combat-readiness.engine';
+import { CombatReadinessCard } from './combat-readiness-card';
 import {
   weightClassesFor,
   weightClassLine,
@@ -91,6 +93,7 @@ import {
   combatPlanToUserProgram,
 } from '../../../engines/combat/combat-integration.engine';
 import type { CombatNutritionPayload, CombatCardioPayload } from '../../../engines/combat/combat-integration.engine';
+import { combatTestWeekSuggestion } from '../../../engines/combat/combat-test-week';
 import { getPlannerApply, subscribePlannerApply } from '../TrainingScreen_parts/planner-bridge';
 import { CB_STRICT_GROUPS, cbStrictGroupFor, admitCombatExercise } from '../../../engines/combat/combat-selection';
 import { getDiaryTrendCB, getDiaryTrendCBAsync } from '../../../engines/combat/combat-diary.engine';
@@ -165,6 +168,7 @@ import {
   plannerTitleText,
 } from '../TrainingScreen_parts/training-ui';
 import { CombatPlanView, CbQualityMap, CbMesoCard, CbDiaryCard } from './CombatPlanView';
+import { publishCombatSession, type CombatSessionRequest } from './combat-start-session';
 
 type Step = WizardStep;
 /** Подписи шагов — в формате ББ-авто: номер + текст, эмодзи у шага выдачи. */
@@ -461,6 +465,8 @@ export const CombatConstructor: React.FC = () => {
     setWorkMaxByExercise,
     showExactWM,
     setShowExactWM,
+    testWeekEvery,
+    setTestWeekEvery,
     plan,
     setPlan,
     history,
@@ -512,6 +518,11 @@ export const CombatConstructor: React.FC = () => {
    *  Локальный стейт: в план попадает только при включении (иначе undefined —
    *  прежнее поведение и id). */
   const [lowImpactMode, setLowImpactMode] = React.useState(false);
+  /** G2: введённые веса тестовой недели (id → кг). Живут между пересборками,
+   *  иначе «🧪 Взять из теста» терял факт и снова просил вписать. */
+  const [testWeekResults, setTestWeekResults] = React.useState<Record<string, number>>({});
+  /** G1: защита от двойного тапа «Выполнить» — одна публикация и одно событие. */
+  const startBusyRef = React.useRef(false);
   const [cycFilter, setCycFilter] = React.useState<string>('all');
   /** Э4.1: менеджер сохранённых планов (тик — перечитать список после удаления). */
   const [plansTick, setPlansTick] = React.useState(0);
@@ -811,7 +822,11 @@ export const CombatConstructor: React.FC = () => {
         } as any)
       : null;
 
-  const build = async () => {
+  const build = async (overrides?: {
+    workMaxByExercise?: Record<string, number>;
+    testWeekEvery?: number;
+    testWeekResults?: Record<string, number>;
+  }) => {
     const extra: any = readProfileExtra();
     // P1-27: RTP-гейт — если протокол возврата начат и не завершён, сборка ограничивает интенсивность
     try {
@@ -864,8 +879,17 @@ export const CombatConstructor: React.FC = () => {
       sex,
       age,
       workMax: workMax as any,
-      workMaxByExercise: Object.keys(workMaxByExercise).length ? (workMaxByExercise as any) : undefined,
+      workMaxByExercise: Object.keys(overrides?.workMaxByExercise ?? workMaxByExercise).length
+        ? ((overrides?.workMaxByExercise ?? workMaxByExercise) as any)
+        : undefined,
+      testWeekEvery:
+        (overrides?.testWeekEvery ?? testWeekEvery) > 0 ? (overrides?.testWeekEvery ?? testWeekEvery) : undefined,
+      testWeekResults: Object.keys(overrides?.testWeekResults ?? testWeekResults).length
+        ? (overrides?.testWeekResults ?? testWeekResults)
+        : undefined,
       acwr: acwr as any,
+      // G3: чек-ин читается в момент клика «Собрать»; вчерашний вернёт null.
+      readiness: readCombatReadiness() ?? undefined,
       outsideLoad: outsideEnabled && !sparringEnabled ? outside : null,
       sparringLoad,
       fightStyle: fightStyle as any,
@@ -937,6 +961,19 @@ export const CombatConstructor: React.FC = () => {
         input = applyCombatMesocycle(prev, input) as any;
       }
     } catch {}
+    // G2: подтверждённые из теста веса/включение тест-недели — поверх мезо-базы,
+    // иначе снапшот старого плана вернул бы прежние максимумы.
+    if (overrides?.workMaxByExercise) input.workMaxByExercise = overrides.workMaxByExercise;
+    if (overrides?.testWeekEvery !== undefined)
+      input.testWeekEvery = overrides.testWeekEvery > 0 ? overrides.testWeekEvery : undefined;
+    if (overrides?.testWeekResults) input.testWeekResults = overrides.testWeekResults;
+    // G2: хэш успешной сборки считаем по фактическим входам (после подтверждения
+    // теста/включения тест-недели), иначе следующий билд примет их за «другой план».
+    if (overrides) {
+      try {
+        mesoHash = combatMesocycleHash(input);
+      } catch {}
+    }
     let p = buildCombatPlan(input);
     p = finalizeCombatPlan(p);
     setPlan(p);
@@ -1096,7 +1133,10 @@ export const CombatConstructor: React.FC = () => {
       if (patch.weight != null) {
         const oldWeight = ex.weight;
         ex.weight = patch.weight;
-        ex.workSets = ex.workSets.map((s) => ({ ...s, weight: patch.weight! }));
+        // G2: pct привязан к весу — после ручной правки он устарел; бейдж
+        // «% 1ПМ» обязан исчезнуть, а не врать старым процентом.
+        ex.pct = undefined;
+        ex.workSets = ex.workSets.map(({ pct: _pct, ...s }) => ({ ...s, weight: patch.weight! }));
         // PRO-4 review: разминка строилась под старый вес — пересчитываем лестницу.
         const warmup = rescaleWarmup(oldWeight, patch.weight, ex.warmupSets);
         if (warmup) ex.warmupSets = warmup;
@@ -1268,6 +1308,42 @@ export const CombatConstructor: React.FC = () => {
     } catch {}
     // PRO-5: выдача JSON через единый АПК-слой (Share на native, clipboard на web)
     void copyOrShareText(JSON.stringify(prog, null, 2), 'Программа единоборств').catch(() => {});
+  };
+
+  /** G1: «▶ Выполнить» — публикация ровно этой недели и переход в плеер на этом дне.
+   *  Гейт канона — в обороне в глубину: кнопка disabled, но прямой вызов тоже блочится. */
+  const startSession = ({ week, day, plan: shownPlan }: CombatSessionRequest) => {
+    if (startBusyRef.current) return;
+    const src = shownPlan || plan;
+    if (!src) return;
+    if (isCombatPlanBlocked(src)) {
+      setMsg('⛔ Запуск заблокирован — сначала исправьте ошибки');
+      setTimeout(() => setMsg(''), 2600);
+      return;
+    }
+    startBusyRef.current = true;
+    try {
+      const res = publishCombatSession(src, week, day);
+      if (!res.ok) {
+        setMsg(res.reason);
+        setTimeout(() => setMsg(''), 2600);
+        return;
+      }
+      const warn = [!res.daySelected ? 'день не закреплён' : '', !res.sidecar ? 'авто-переход недель недоступен' : '']
+        .filter(Boolean)
+        .join(' · ');
+      setMsg(`▶ Неделя ${res.week} · день ${day} — в выполнении${warn ? ` (${warn})` : ''}`);
+      setTimeout(() => setMsg(''), 2400);
+      try {
+        window.dispatchEvent(
+          new CustomEvent('training-exit-constructor', { detail: { tab: 'runtime', openSession: true } }),
+        );
+      } catch {
+        /* среда без window — событие некому слушать */
+      }
+    } finally {
+      startBusyRef.current = false;
+    }
   };
 
   const handleBuildATR = () => {
@@ -1503,6 +1579,29 @@ export const CombatConstructor: React.FC = () => {
       return null;
     }
   }, [plan]);
+  // G2: предложение workMax по тестовой неделе — pending значит «вес не вписан»,
+  // UI обязан показать это, а не молчаливые 0 кг.
+  const testSuggestion = React.useMemo(
+    () => (plan ? combatTestWeekSuggestion(plan) : { patch: {}, pending: [], notes: [] }),
+    [plan],
+  );
+  const hasTestWeek = React.useMemo(
+    () => !!plan?.weeksData?.some((w) => w.testWeek || w.sessions.some((s) => s.sessionTag === 'test')),
+    [plan],
+  );
+  const applyTestSuggestion = () => {
+    const patch = testSuggestion.patch;
+    if (!Object.keys(patch).length) return;
+    const merged = { ...workMaxByExercise };
+    for (const [id, v] of Object.entries(patch)) merged[id] = Math.max(merged[id] || 0, Number(v) || 0);
+    // Факт теста живёт в снимке входа: пересборка не должна снова просить
+    // «впишите вес» для уже подтверждённого упражнения.
+    const results = { ...testWeekResults, ...patch };
+    setWorkMaxByExercise(merged);
+    setTestWeekResults(results);
+    doMsg(`🧪 Взято из теста: ${Object.keys(patch).length} упр. — пересобираю план`);
+    void build({ workMaxByExercise: merged, testWeekResults: results }).catch(() => {});
+  };
   const diaryTrends = React.useMemo(() => {
     try {
       return getDiaryTrendCB();
@@ -1906,7 +2005,7 @@ export const CombatConstructor: React.FC = () => {
       {step === 'athlete' && (
         <div className="cb-pane" data-pane="athlete" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
           <CbSec title="👤 Антропометрия" defaultOpen summary={athleteSummary}>
-            <SectionCard icon="👤" title="Антропометрия" subtitle="Вес и возраст — % от ПМ и тонус">
+            <SectionCard icon="👤" title="Антропометрия" subtitle="Вес и возраст — КБЖУ и фолбэк рабочего веса">
               <div
                 style={{
                   display: 'flex',
@@ -2111,6 +2210,8 @@ export const CombatConstructor: React.FC = () => {
             </SectionCard>
           </CbSec>
 
+          <CombatReadinessCard />
+
           <CbSec title="🏋️ Рабочие максимумы" summary={`${Object.values(workMax).filter((v) => v > 0).length} групп`}>
             <SectionCard icon="🏋️" title="Рабочие максимумы" subtitle="Группы → BW×коэфф. если пусто. Точные — ниже">
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))', gap: 8 }}>
@@ -2260,6 +2361,52 @@ export const CombatConstructor: React.FC = () => {
                     </div>
                   );
                 })()}
+              <Divider />
+              <Field
+                label="🧪 Тестовая неделя"
+                hint="Раз в N недель — короткая сессия синглов RIR1; вес вписывает атлет, движок не выдумывает"
+              >
+                <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>
+                  {[0, 4, 6, 8, 12].map((n) => (
+                    <ChipToggle
+                      key={n}
+                      active={testWeekEvery === n}
+                      onClick={() => {
+                        setTestWeekEvery(n);
+                        void build({ testWeekEvery: n }).catch(() => {});
+                      }}
+                    >
+                      {n === 0 ? 'Выкл' : `${n} нед`}
+                    </ChipToggle>
+                  ))}
+                </div>
+              </Field>
+              {hasTestWeek ? (
+                <div
+                  style={{
+                    ...HINT_SM,
+                    padding: '10px 12px',
+                    borderRadius: 10,
+                    background: 'rgba(168,85,247,0.08)',
+                    border: '1px solid rgba(168,85,247,0.22)',
+                  }}
+                >
+                  {testSuggestion.pending.length ? (
+                    <div>
+                      Впишите фактический вес в тестовой сессии:{' '}
+                      <b>{testSuggestion.pending.map((id) => cbExerciseName(id)).join(', ')}</b>
+                    </div>
+                  ) : null}
+                  {Object.keys(testSuggestion.patch).length ? (
+                    <button
+                      onClick={applyTestSuggestion}
+                      style={{ ...BTN_SMALL, minHeight: 44, marginTop: 8, width: '100%' }}
+                    >
+                      🧪 Взять из теста: {Object.keys(testSuggestion.patch).length} упр. → рабочие максимумы
+                    </button>
+                  ) : null}
+                </div>
+              ) : null}
             </SectionCard>
           </CbSec>
 
@@ -3230,7 +3377,7 @@ export const CombatConstructor: React.FC = () => {
           </InfoBanner>
 
           <button
-            onClick={build}
+            onClick={() => void build()}
             className="cb-build"
             style={{ ...BTN_PRIMARY, width: '100%', padding: '14px 16px', fontSize: 13, borderRadius: 14 }}
           >
@@ -3257,6 +3404,7 @@ export const CombatConstructor: React.FC = () => {
           onPrintAnnual={handlePrintAnnual}
           onDownloadIcs={handleDownloadIcs}
           onExportProgram={exportToUserProgram}
+          onStartSession={startSession}
           onBuildPlans={handleBuildAnnualPlans}
           onPrintBlock={handlePrintAnnualBlock}
           onLoadBlock={handleLoadAnnualBlock}

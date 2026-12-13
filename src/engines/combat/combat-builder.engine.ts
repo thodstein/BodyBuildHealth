@@ -373,6 +373,7 @@ const CB_RU_SESSION: Record<string, string> = {
   full_power: 'Фулбоди · тяж',
   full_conditioning: 'Фулбоди + кондиция',
   neck_grip: 'Шея + хват',
+  test: 'Тест',
 };
 export function cbSessionTagName(tag: string): string {
   return CB_RU_SESSION[tag] || tag;

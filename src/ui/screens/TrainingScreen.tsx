@@ -343,7 +343,7 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   // storage-события he_training_tab: окно «само» закрывалось задним числом.
   useEffect(() => {
     const h = (e: Event) => {
-      const d = (e as CustomEvent).detail as { tab?: string } | undefined;
+      const d = (e as CustomEvent).detail as { tab?: string; openSession?: boolean } | undefined;
       const t = (d?.tab || 'runtime') as TrainingTab;
       if (!(TAB_LABELS as Record<string, string>)[t]) return;
       setZone(zoneForTab(t));
@@ -351,7 +351,16 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
       setPage('tabs');
       // Новый план с новым якорем `startDate`: перечитываем рантайм сразу,
       // иначе при уже открытой вкладке плеер остаётся на старом плане.
-      setPlRuntime(safeParsePlRuntime(localStorage.getItem('he_pl_runtime')));
+      // Брошенное хранилище (приватный режим/сбой) не должно отменять переход:
+      // вкладка/плеер уже переключены, runtime просто остаётся прежним.
+      try {
+        setPlRuntime(safeParsePlRuntime(localStorage.getItem('he_pl_runtime')));
+      } catch {
+        setPlRuntime(null);
+      }
+      // G1: «Выполнить» из плана единоборств открывает плеер сразу на выбранном
+      // дне. Без флага (остальные выходы конструктора) экран остаётся списком.
+      if (d?.openSession === true) setPlRunOpen(true);
     };
     window.addEventListener('training-exit-constructor', h);
     return () => window.removeEventListener('training-exit-constructor', h);
