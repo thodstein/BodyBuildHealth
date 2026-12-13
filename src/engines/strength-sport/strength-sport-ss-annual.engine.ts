@@ -13,8 +13,8 @@ import { applyMesocycleProgression } from './strength-sport-mesocycle';
 import { addDaysIso } from './strength-sport-ta-dates.engine';
 import { buildAnnualWithTaper, validateAnnualSS, type AnnualSS } from './strength-sport-annual';
 import { injectTAWeakPoints } from './strength-sport-ta-injection.engine';
-import { loadTAAnnualOverlay, type TAAnnualSync } from './strength-sport-ta-annual-bridge.engine';
-import { loadSMAnnualOverlay, type SMAnnualSync } from './strength-sport-sm-annual-bridge.engine';
+import type { TAAnnualSync } from './strength-sport-ta-annual-bridge.engine';
+import type { SMAnnualSync } from './strength-sport-sm-annual-bridge.engine';
 import { injectSMWeakPoints } from './strength-sport-sm-injection.engine';
 import type { StrengthSportInput, StrengthSportMode, StrengthSportPlan } from './strength-sport.types';
 
@@ -107,10 +107,16 @@ export function buildAnnualFromSSCycles(
     }
   });
   // Годовые overlay ТА/стронга: фокусы спец-блока из хаба → коррекции в те
-  // недели года, которые он покрывает. Без overlay — план байт-в-байт прежний.
+  // недели года, которые он покрывает. Вызывающий передаёт overlay явно (storage
+  // читает UI) — иначе одинаковый вход давал бы разные годы в зависимости от localStorage.
+  // Без overlay — план байт-в-байт прежний.
   try {
-    const overlayTA = opts?.annualOverlay !== undefined ? opts.annualOverlay : loadTAAnnualOverlay();
-    const overlaySM = opts?.annualOverlaySM !== undefined ? opts.annualOverlaySM : loadSMAnnualOverlay();
+    const overlayTA = opts?.annualOverlay ?? null;
+    const overlaySM = opts?.annualOverlaySM ?? null;
+    // Стронг-коррекции — снаряды (йок/камень/мешок): без спец-снарядов overlay
+    // не применяем, иначе в зал без снарядов попадёт «камень 120 кг».
+    const eq = (((baseInput as any).equipment || []) as string[]).map((e) => String(e).toLowerCase());
+    const hasSpecialty = eq.length === 0 || eq.includes('other') || eq.includes('specialty');
     let blockStartWeek = 1;
     plans.forEach((plan, idx) => {
       const blockWeeks = plan.weeks;
@@ -119,31 +125,48 @@ export function buildAnnualFromSSCycles(
         mode: StrengthSportMode,
         label: string,
         inject: (focus: string[], weekIdxs: number[]) => { plan: StrengthSportPlan; injected: number },
+        allowed = true,
       ) => {
-        if (plan.mode !== mode || !overlay || !Array.isArray(overlay.weeks) || !overlay.weeks.length) return;
+        const modeOk = plan.mode === mode || plan.mode === 'hybrid';
+        if (!allowed || !modeOk || !overlay || !Array.isArray(overlay.weeks) || !overlay.weeks.length) return;
         const relFocus = overlay.weeks
           .map((w) => ({ ...w, rel: w.week - blockStartWeek }))
           .filter((w) => w.rel >= 0 && w.rel < blockWeeks && Array.isArray(w.focus) && w.focus.length);
         if (!relFocus.length) return;
-        const focus = [...new Set(relFocus.flatMap((w) => w.focus as string[]))];
-        const weekIdxs = [...new Set(relFocus.map((w) => w.rel))];
-        const r = inject(focus, weekIdxs);
-        if (r.injected > 0) plans[idx] = r.plan;
-        plans[idx].rationale.push(
-          "Годовой overlay " +
-            label +
-            ": фокус " +
-            focus.join(", ") +
-            " в нед " +
-            weekIdxs.map((i) => blockStartWeek + i).join(", ") +
-            " (из хаба спец-блока)",
-        );
+        // Per-week: у overlay свой фокус на неделю. Раньше фокусы склеивались в union
+        // и вставлялись во все недели сразу, а rationale печатался даже при injected=0.
+        let applied = 0;
+        const appliedWeeks: number[] = [];
+        const skippedWeeks: number[] = [];
+        for (const w of relFocus) {
+          const r = inject(w.focus as string[], [w.rel]);
+          if (r.injected > 0) {
+            plans[idx] = r.plan;
+            applied += r.injected;
+            appliedWeeks.push(blockStartWeek + w.rel);
+          } else {
+            skippedWeeks.push(blockStartWeek + w.rel);
+          }
+        }
+        if (applied > 0) {
+          plans[idx].rationale.push(
+            "Годовой overlay " + label + ": фокус применён в нед " + appliedWeeks.join(", ") + " (из хаба спец-блока)",
+          );
+        } else if (skippedWeeks.length) {
+          plans[idx].rationale.push(
+            "Годовой overlay " + label + ": не применён в нед " + skippedWeeks.join(", ") + " (дубли/бюджет/делод)",
+          );
+        }
       };
       applyOverlay(overlayTA, 'weightlifting', 'ТА', (focus, weekIdxs) =>
         injectTAWeakPoints(plans[idx], focus as any, { weekIdxs }),
       );
-      applyOverlay(overlaySM, 'strongman', 'стронга', (focus, weekIdxs) =>
-        injectSMWeakPoints(plans[idx], focus as any, { weekIdxs }),
+      applyOverlay(
+        overlaySM,
+        'strongman',
+        'стронга',
+        (focus, weekIdxs) => injectSMWeakPoints(plans[idx], focus as any, { weekIdxs }),
+        hasSpecialty,
       );
       blockStartWeek += blockWeeks;
     });

@@ -11,7 +11,7 @@
  * (strength-sport-ss-annual.engine.ts) читает overlay и применяет фокус-недели.
  * Guard закрепляет РОВНО этого потребителя: любой другой файл, читающий loader,
  * снова валит тест (защита от второго, случайного потребителя).
- * Стронг: потребителя по-прежнему нет — тост хаба остаётся «локально».
+ * Стронг: с 2026-12 тот же потребитель (buildAnnualFromSSCycles, mode strongman/hybrid).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync, statSync } from 'node:fs';
@@ -68,8 +68,10 @@ describe('Wave-0 Э0.4: годовые оверлеи ТА/стронг — не
       const readers = productionReaders(c.loader, c.engineFile).map((f) =>
         f.replace(/\\/g, '/').split('/src/')[1] || f,
       );
-      // ТА и стронг: единственный намеренный потребитель — годовой сборщик из циклов.
-      const expected = ['engines/strength-sport/strength-sport-ss-annual.engine.ts'];
+      // ТА и стронг: намеренное место одно — конструктор читает storage и передаёт
+      // overlay в движок явно (сам движок-потребитель исключён как файл-определение ниже;
+      // builder/diagnostics его не читают, поэтому одинаковый вход даёт одинаковый год).
+      const expected = ['ui/screens/strength-sport/StrengthSportConstructor.tsx'];
       expect(
         readers,
         `набор потребителей ${c.loader} изменился: ${readers.join(', ')} — обнови guard и тост хаба`,

@@ -1370,15 +1370,15 @@ export const StrongmanDiagnosticsHub: React.FC = () => {
     const weeks = buildSMAnnualOverlay(smSpec, { startWeek: parseInt(state.annualStartWeek) || 1 });
     if (!weeks) return;
     const ok = saveSMAnnualOverlay(weeks, parseInt(state.annualStartWeek) || 1);
-    // Wave-0 Э0.4 (честность): loadSMAnnualOverlay() не имеет ни одного production-потребителя —
-    // годовой планировщик оверлей НЕ читает. Раньше тост обещал «→ годовой план». Теперь говорим
-    // правду и отдельно отличаем неудачную запись от успешной.
+    // Wave-0 Э0.4 (честность): loadSMAnnualOverlay() читает годовой сборщик
+    // (buildAnnualFromSSCycles, mode strongman/hybrid) — фокус-недели применяются, если попадают
+    // в собранный год. Отдельно отличаем неудачную запись от успешной.
     if (!ok) {
       setToast('⚠ Годовой оверлей не записан (квота/хранилище)');
       setTimeout(() => setToast(''), 3000);
       return;
     }
-    setToast(`📦 Оверлей стронга сохранён локально: ${weeks.length} нед · he_sm_annual_sync_v1. Годовой план из циклов читает его: фокус-недели попадут в блоки года при сборке.`);
+    setToast(`📦 Оверлей стронга сохранён локально: ${weeks.length} нед · he_sm_annual_sync_v1. Годовой план из циклов читает его: фокус-недели применятся, если попадают в собранный год.`);
     setTimeout(() => setToast(''), 4000);
   };
 

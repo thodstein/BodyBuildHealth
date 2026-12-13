@@ -10,6 +10,11 @@ import { SM_WEAKPOINT_CORRECTION, type SMWeakPoint } from './strength-sport-sm-b
 import { SM_BIOMECH } from './strength-sport-sm-biomechanics.engine';
 import { libraryEntryForSM, protocolForSMPreferred, type SMCorrective } from './strength-sport-sm-corrective.engine';
 import { SM_FALLBACK_BY_WP } from './strength-sport-sm-correction-rank.engine';
+import { basePmFor, variantPmFactor } from './strength-sport-pool.engine';
+import { pmForWeek } from './strength-sport-progression';
+import { recomputeAllWeekTotals, refreshPctFromWeights } from './strength-sport-aggregates';
+import { auditInol } from './strength-sport-ta-inol.engine';
+import { auditVolumeAndIntensity } from './strength-sport-ta-volume-audit.engine';
 import '../../core/exercise-catalog-ta-supplement';
 
 const KNOWN_SM_CORR_IDS = new Set(Object.values(SM_FALLBACK_BY_WP));
@@ -213,6 +218,28 @@ export function injectSMWeakPoints(plan: StrengthSportPlan, weakPoints: SMWeakPo
   }
   if (injected > 0) {
     copy.rationale = [...(copy.rationale || []), `Стронг-диагностика: инъецировано ${injected} коррекций (${uniq.join(', ')})`];
+    // Паритет с ТА: после вставки недельные суммы и PRO-аудиты обязаны следовать
+    // за фактическим планом (иначе тоннаж/объём/INOL остаются от старой версии).
+    recomputeAllWeekTotals(copy.weeksData);
+    const snap: any = copy.inputSnapshot || {};
+    refreshPctFromWeights(copy.weeksData, (ex, wk) => {
+      const base = basePmFor(ex.id, snap.workMax || copy.workMax || {}) * variantPmFactor(ex.id);
+      return pmForWeek(base, wk.week, snap, ex.id);
+    });
+    for (const wk of copy.weeksData)
+      for (const sess of wk.sessions)
+        for (const ex of sess.exercises)
+          ex.workSets = (ex.workSets || []).map((ws) => ((ws as any).opener ? { ...ws, pct: 90 } : ws));
+    try {
+      copy.volumeAudit = auditVolumeAndIntensity(copy);
+    } catch {
+      /* аудит не критичен для сохранения плана */
+    }
+    try {
+      copy.inolAudit = auditInol({ weeksData: copy.weeksData });
+    } catch {
+      /* аудит не критичен для сохранения плана */
+    }
   }
   return { plan: copy, injected, skippedBudget, skippedDup, notes };
 }

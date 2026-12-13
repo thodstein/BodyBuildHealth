@@ -7,6 +7,7 @@ import { describe, it, expect } from 'vitest';
 import { buildAnnualFromSSCycles } from '../strength-sport-ss-annual.engine';
 import { buildSSCyclePlan } from '../strength-sport-ss-cycle-to-plan.engine';
 import { buildStrengthSportPlan } from '../strength-sport-builder.engine';
+import { injectSMWeakPoints } from '../strength-sport-sm-injection.engine';
 import { finalizeStrengthSportPlan } from '../strength-sport-finalize.engine';
 import type { StrengthSportInput } from '../strength-sport.types';
 
@@ -35,7 +36,9 @@ describe('годовой overlay ТА читается планировщико�
       annualOverlay: overlayFor(['snatch_pull_under'], [1, 2]) as any,
     });
     const plan = withOverlay.blocks[0].plan;
-    expect(plan.rationale.join(' | ')).toMatch(/Годовой overlay ТА: фокус snatch_pull_under в нед 1, 2/);
+    expect(plan.rationale.join(' | ')).toMatch(/Годовой overlay ТА: фокус применён в нед 1, 2/);
+    const week1 = plan.weeksData[0].sessions.flatMap((s) => s.exercises.map((e) => e.id));
+    expect(week1).toContain('high_hang_snatch');
     // эффект: в покрытые недели добавлен объём коррекции
     const baseSets = base.blocks[0].plan.weeksData[0].totalSets || 0;
     expect(plan.weeksData[0].totalSets || 0).toBeGreaterThan(baseSets);
@@ -75,15 +78,90 @@ describe('годовой overlay стронга читается планиро�
 
   it('фокус overlay стронга применяется к неделям года', () => {
     const withOverlay = buildAnnualFromSSCycles(['ss-sm-moving-8'], SM_INPUT, {
-      annualOverlaySM: overlayFor(['yoke_walk'], [1, 2]) as any,
+      annualOverlaySM: overlayFor(['log_dip'], [1, 2]) as any,
     });
     const plan = withOverlay.blocks[0].plan;
-    expect(plan.rationale.join(' | ')).toMatch(/Годовой overlay стронга: фокус yoke_walk в нед 1, 2/);
+    expect(plan.rationale.join(' | ')).toMatch(/Годовой overlay стронга: фокус применён в нед 1, 2/);
   });
 
   it('без SM-overlay — без изменений', () => {
     const base = buildAnnualFromSSCycles(['ss-sm-moving-8'], SM_INPUT, { annualOverlaySM: null });
     expect(base.blocks[0].plan.rationale.join(' | ')).not.toMatch(/Годовой overlay/);
+  });
+});
+
+describe('гибридный год читает оба overlay', () => {
+  const HY_INPUT: StrengthSportInput = {
+    mode: 'hybrid',
+    goal: 'strength',
+    level: 'intermediate',
+    weeks: 8,
+    daysPerWeek: 3,
+    workMax: { snatch: 100, cleanJerk: 125, backSquat: 200, deadlift: 200, logPress: 90, yokeWalk: 300 },
+    startDate: '2027-01-04',
+    bodyweight: 90,
+    sex: 'male',
+    equipment: ['barbell', 'other'],
+  } as StrengthSportInput;
+
+  it('hybrid-план получает и ТА, и стронг фокус-недели (с эффектом в сетах)', () => {
+    const annual = buildAnnualFromSSCycles(['ss-hb-mix-8'], HY_INPUT, {
+      mode: 'hybrid',
+      annualOverlay: overlayFor(['snatch_pull_under'], [1]) as any,
+      annualOverlaySM: overlayFor(['log_dip'], [1]) as any,
+    });
+    const plan = annual.blocks[0].plan;
+    const rationale = plan.rationale.join(' | ');
+    expect(rationale).toMatch(/Годовой overlay ТА: фокус применён в нед 1/);
+    expect(rationale).toMatch(/Годовой overlay стронга: фокус применён в нед 1/);
+    // эффект, а не только подпись: коррекции реально в неделе 1
+    const week1 = plan.weeksData[0].sessions.flatMap((s) => s.exercises.map((e) => e.id));
+    expect(week1).toContain('high_hang_snatch'); // TA: snatch_pull_under
+    expect(week1).toContain('jerk_dip'); // SM: log_dip
+  });
+
+  it('если коррекция уже есть — пишем «не применён», а не врём', () => {
+    // yoke_walk в hybrid уже покрыт sandbag_carry (SM_FALLBACK_BY_WP) → dedup.
+    const annual = buildAnnualFromSSCycles(['ss-hb-mix-8'], HY_INPUT, {
+      mode: 'hybrid',
+      annualOverlaySM: overlayFor(['yoke_walk'], [1]) as any,
+    });
+    const rationale = annual.blocks[0].plan.rationale.join(' | ');
+    expect(rationale).toMatch(/Годовой overlay стронга: не применён в нед 1 \(дубли\/бюджет\/делод\)/);
+  });
+});
+
+describe('SM-инъекция: бюджет и пересчёт аудитов', () => {
+  it('уважает недельный бюджет и пересчитывает тоннаж/аудиты', () => {
+    const input: StrengthSportInput = {
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 8,
+      daysPerWeek: 4,
+      workMax: { deadlift: 220, backSquat: 180, overheadPress: 80, logPress: 90, yokeWalk: 300, farmersWalk: 120, atlasStone: 120 },
+      startDate: '2027-01-04',
+      bodyweight: 95,
+      sex: 'male',
+      equipment: ['barbell', 'other'],
+    } as StrengthSportInput;
+    const plan = finalizeStrengthSportPlan(buildSSCyclePlan('ss-sm-moving-8', input));
+    expect(plan.weeklyBudget).toBeGreaterThan(0);
+    const tight = injectSMWeakPoints(plan, ['log_dip'] as any, { budget: 1 } as any);
+    expect(tight.skippedBudget).toBeGreaterThan(0);
+    expect(tight.injected).toBe(0);
+    const before = plan.weeksData[0].totalTonnage || 0;
+    const r = injectSMWeakPoints(plan, ['log_dip'] as any, {});
+    expect(r.injected).toBeGreaterThan(0);
+    const after = r.plan.weeksData[0];
+    expect(after.totalTonnage).toBeGreaterThan(before);
+    const sum = after.sessions.reduce(
+      (a, s) => a + s.exercises.reduce((x, e) => x + e.workSets.reduce((y, ws) => y + ws.weight * ws.reps, 0), 0),
+      0,
+    );
+    expect(after.totalTonnage).toBe(sum);
+    expect(r.plan.volumeAudit?.weeks.length).toBe(plan.weeksData.length);
+    expect(r.plan.inolAudit?.weeks.length).toBe(plan.weeksData.length);
   });
 });
 

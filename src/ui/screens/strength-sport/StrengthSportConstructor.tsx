@@ -35,6 +35,8 @@ import { WL_WEAKPOINT_LABELS } from '../../../engines/strength-sport/strength-sp
 import { CONTEST_PRESETS, type StrongmanContest } from '../../../engines/strength-sport/strength-sport-contest.types';
 import { EVENT_META, isCarry } from '../../../engines/strength-sport/strength-sport-event-types';
 import { syncStrengthAnnualToGeneral } from '../../../engines/strength-sport/strength-sport-annual-bridge';
+import { loadTAAnnualOverlay } from '../../../engines/strength-sport/strength-sport-ta-annual-bridge.engine';
+import { loadSMAnnualOverlay } from '../../../engines/strength-sport/strength-sport-sm-annual-bridge.engine';
 import {
   estimate1RMFromVelocitySS,
   velocityTypeForLift,
@@ -1550,10 +1552,21 @@ export const StrengthSportConstructor: React.FC = () => {
         contestStrategy: mode === 'strongman' ? contestStrategy : undefined,
         startDate,
       };
+      // Overlay читает UI (движок детерминирован: одинаковый вход → одинаковый год).
+      let annualOverlay = null as ReturnType<typeof loadTAAnnualOverlay> | null;
+      let annualOverlaySM = null as ReturnType<typeof loadSMAnnualOverlay> | null;
+      try {
+        annualOverlay = loadTAAnnualOverlay();
+        annualOverlaySM = loadSMAnnualOverlay();
+      } catch {
+        /* storage недоступен — год без overlay */
+      }
       const ann3 = buildAnnualFromSSCycles(picked, base, {
         cycleMode,
         competitionDate: competitionDate || undefined,
         taperWeeks,
+        annualOverlay,
+        annualOverlaySM,
       });
       const saved = annualSavedNow(ann3);
       if (!saved) {

@@ -22,13 +22,20 @@ function basePmForTA(id: string, wm: any): number {
   return basePmFor(id, wm);
 }
 
-function sessionForInjection(week: any, weakPoint: WLWeakPoint): StrengthSportSession | null {
-  const tagOrder = ['technique_day', 'clean_day', 'snatch_day', 'strength_day', 'pull_day'];
+function sessionForInjection(
+  week: any,
+  weakPoint: WLWeakPoint,
+  allowFirstFallback = true,
+): StrengthSportSession | null {
+  // oly_day — олимпийский день гибридных циклов (snatch + clean&jerk). Раньше его
+  // не было в списке, и фокус ТА падал в week.sessions[0] — при другом порядке дней
+  // коррекция уходила в ивент-день с чужим весом.
+  const tagOrder = ['technique_day', 'clean_day', 'snatch_day', 'oly_day', 'strength_day', 'pull_day'];
   for (const tag of tagOrder) {
     const s = week.sessions.find((x: any) => x.sessionTag === tag);
     if (s) return s;
   }
-  return week.sessions[0] ?? null;
+  return allowFirstFallback ? (week.sessions[0] ?? null) : null;
 }
 
 export interface TAInjectionOpts {
@@ -179,7 +186,7 @@ export function injectTAWeakPoints(plan: StrengthSportPlan, weakPoints: WLWeakPo
         const dayIdx = configuredDays[0] - 1;
         targetSession = week.sessions[dayIdx] ?? null;
       }
-      if (!targetSession) targetSession = sessionForInjection(week, wp);
+      if (!targetSession) targetSession = sessionForInjection(week, wp, (copy as any).mode !== 'hybrid');
       if (!targetSession) { notes.push(`⚠ ${wp} — нет сессии (нед ${week.week})`); continue; }
       // budget check weeklySets ЭТОЙ недели (кумулятивно с уже вставленным)
       const weeklySets = week.sessions.reduce((a: number, s: any) => a + s.exercises.reduce((aa: number, e: any) => aa + (e.sets || 0), 0), 0);
