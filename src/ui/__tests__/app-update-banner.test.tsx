@@ -12,6 +12,7 @@ vi.mock('../../core/app-updater', () => ({
   fetchLatestRelease: vi.fn(async () => ({ version: '9.9.9', apkUrl: 'https://x/app.apk' })),
   isNewerVersion: vi.fn(() => true),
   readUpdateState: vi.fn(() => ({})),
+  resolveDownloadUrls: vi.fn(async (url: string) => [url]),
   shouldCheckNow: vi.fn(() => true),
   writeUpdateState: vi.fn(),
   UPDATE_CHECK_EVENT: 'he:check-updates',
@@ -24,6 +25,7 @@ vi.mock('../../core/native-bridge', () => ({
   startApkDownload: vi.fn(),
 }));
 vi.mock('../../core/live-update', () => ({
+  deleteLiveBundle: vi.fn(async () => true),
   getLiveBundleId: vi.fn(async () => null),
   isBundleCompatible: vi.fn(() => false),
   reloadToLiveBundle: vi.fn(),

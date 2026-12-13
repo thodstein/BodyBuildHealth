@@ -2,10 +2,11 @@
  * app-updater.test.ts — движок самообновления APK.
  * Только чистые функции + stub-сеть: без DOM, без плагинов, быстрые.
  */
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   UPDATE_STATE_KEY,
   compareVersions,
+  downloadUrlVariants,
   fetchLatestRelease,
   isNewerVersion,
   parseVersionTag,
@@ -13,6 +14,7 @@ import {
   pickBundleAssetUrl,
   parseReleasePayload,
   readUpdateState,
+  resolveDownloadUrls,
   shouldCheckNow,
   writeUpdateState,
 } from '../app-updater';
@@ -139,6 +141,33 @@ describe('fetchLatestRelease', () => {
     expect(urls.length).toBe(2);
     expect(urls[0]).toContain('api.github.com');
     expect(urls[1]).toContain('ungh.cc');
+  });
+});
+
+describe('download sources (github.com недоступен → CDN/зеркала)', () => {
+  const ghUrl = 'https://github.com/thodstein/BodyBuildHealth/releases/download/v3.0.33/app-release.apk';
+
+  it('10. github-ассет: зеркала первыми, прямой URL последним', () => {
+    const variants = downloadUrlVariants(ghUrl);
+    expect(variants).toEqual([`https://gh-proxy.com/${ghUrl}`, `https://ghfast.top/${ghUrl}`, ghUrl]);
+    expect(downloadUrlVariants('https://example.com/app.apk')).toEqual(['https://example.com/app.apk']);
+    expect(downloadUrlVariants('')).toEqual([]);
+  });
+
+  it('11. резолвер ставит подписанный CDN-URL первым', async () => {
+    const cdn = 'https://release-assets.githubusercontent.com/x.apk?sig=1';
+    const stub = async () => ({ ok: true, json: async () => ({ url: cdn }) });
+    expect(await resolveDownloadUrls(ghUrl, stub)).toEqual([cdn, ...downloadUrlVariants(ghUrl)]);
+  });
+
+  it('12. сбой резолвера не блокирует обновление; не-github не резолвим', async () => {
+    const fail = async () => {
+      throw new Error('offline');
+    };
+    expect(await resolveDownloadUrls(ghUrl, fail)).toEqual(downloadUrlVariants(ghUrl));
+    const spy = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
+    expect(await resolveDownloadUrls('https://example.com/app.apk', spy)).toEqual(['https://example.com/app.apk']);
+    expect(spy).not.toHaveBeenCalled();
   });
 });
 

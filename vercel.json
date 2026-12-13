@@ -17,6 +17,10 @@
     "api/food-vision.ts": {
       "maxDuration": 60,
       "memory": 1024
+    },
+    "api/update-asset.ts": {
+      "maxDuration": 30,
+      "memory": 512
     }
   },
   "headers": [

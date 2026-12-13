@@ -99,14 +99,23 @@ export async function stageLiveBundle(
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     let handle: any = null;
     try {
-      handle = await plugin.addListener('downloadBundleProgress', (ev: { percent?: number }) => {
-        try {
-          const p = Number(ev?.percent ?? 0);
-          onProgress?.(Math.min(1, Math.max(0, p > 1 ? p / 100 : p)));
-        } catch {
-          /* ignore */
-        }
-      });
+      handle = await plugin.addListener(
+        'downloadBundleProgress',
+        (ev: { percent?: number; progress?: number; downloadedBytes?: number; totalBytes?: number }) => {
+          try {
+            // Плагин отдаёт `progress` (0..1) + байты; `percent` — на всякий случай
+            // для старых версий. Раньше читали только несуществующий percent,
+            // поэтому полоса всегда стояла на 0 %.
+            const total = Number(ev?.totalBytes ?? 0);
+            const downloaded = Number(ev?.downloadedBytes ?? 0);
+            const raw = Number(ev?.progress ?? ev?.percent ?? (total > 0 ? downloaded / total : 0));
+            const p = Number.isFinite(raw) ? raw : 0;
+            onProgress?.(Math.min(1, Math.max(0, p > 1 ? p / 100 : p)));
+          } catch {
+            /* ignore */
+          }
+        },
+      );
     } catch {
       /* прогресс опционален */
     }
@@ -121,6 +130,19 @@ export async function stageLiveBundle(
         /* ignore */
       }
     }
+  } catch {
+    return false;
+  }
+}
+
+/** Удалить скачанный бандл (перед повторной попыткой с другого зеркала:
+ *  downloadBundle падает на ERROR_BUNDLE_EXISTS, если папка уже есть). */
+export async function deleteLiveBundle(bundleId: string): Promise<boolean> {
+  try {
+    const live = await liveUpdate();
+    if (!live || !bundleId) return false;
+    await withTimeout(live.plugin.deleteBundle({ bundleId }), PLUGIN_CALL_TIMEOUT_MS, 'LiveUpdate.deleteBundle');
+    return true;
   } catch {
     return false;
   }

@@ -13,6 +13,7 @@ import {
   fetchLatestRelease,
   isNewerVersion,
   readUpdateState,
+  resolveDownloadUrls,
   shouldCheckNow,
   writeUpdateState,
   UPDATE_CHECK_EVENT,
@@ -27,7 +28,13 @@ import {
   pollApkDownload,
   startApkDownload,
 } from '../../core/native-bridge';
-import { getLiveBundleId, isBundleCompatible, reloadToLiveBundle, stageLiveBundle } from '../../core/live-update';
+import {
+  deleteLiveBundle,
+  getLiveBundleId,
+  isBundleCompatible,
+  reloadToLiveBundle,
+  stageLiveBundle,
+} from '../../core/live-update';
 
 type Phase = 'idle' | 'available' | 'downloading' | 'ready' | 'staged' | 'error';
 
@@ -122,6 +129,9 @@ export const AppUpdateBanner: React.FC = () => {
   /** Быстрый путь (OTA-бандл) доступен: есть .zip + мажор совпал + ещё не стоит. */
   const [ota, setOta] = useState(false);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  /** Очередь ссылок на APK: CDN → зеркала → прямой GitHub; индекс текущей. */
+  const apkUrlsRef = useRef<string[]>([]);
+  const apkUrlIndexRef = useRef(0);
   const en = typeof navigator !== 'undefined' && (navigator.language || '').startsWith('en');
 
   /** Явная проверка (в т.ч. из настроек): показывает результат даже без обновления. */
@@ -222,14 +232,22 @@ export const AppUpdateBanner: React.FC = () => {
     }
   };
 
-  const startDownload = async () => {
-    setFailed(false);
-    setBlocked(false);
-    setOta(false);
-    setPhase('downloading');
-    setProgress(0);
-    const id = await startApkDownload(release.apkUrl);
+  const startApkFromCurrent = async (): Promise<void> => {
+    const urls = apkUrlsRef.current;
+    const url = urls[apkUrlIndexRef.current];
+    if (!url) {
+      setFailed(true);
+      setPhase('error');
+      return;
+    }
+    const id = await startApkDownload(url);
     if (id === null) {
+      // Ссылка не принята DownloadManager'ом — сразу следующая.
+      if (apkUrlIndexRef.current + 1 < urls.length) {
+        apkUrlIndexRef.current += 1;
+        await startApkFromCurrent();
+        return;
+      }
       setFailed(true);
       setPhase('error');
       return;
@@ -242,10 +260,29 @@ export const AppUpdateBanner: React.FC = () => {
         setPhase('ready');
       } else if (st.status === 'failed') {
         stopPoll();
+        // CDN/зеркало не отдало файл — пробуем следующую ссылку, а не
+        // показываем тупик «не получилось» с первой попытки.
+        if (apkUrlIndexRef.current + 1 < apkUrlsRef.current.length) {
+          apkUrlIndexRef.current += 1;
+          setProgress(0);
+          void startApkFromCurrent();
+          return;
+        }
         setFailed(true);
         setPhase('error');
       }
     }, 1000);
+  };
+
+  const startDownload = async () => {
+    setFailed(false);
+    setBlocked(false);
+    setOta(false);
+    setPhase('downloading');
+    setProgress(0);
+    apkUrlsRef.current = await resolveDownloadUrls(release.apkUrl);
+    apkUrlIndexRef.current = 0;
+    await startApkFromCurrent();
   };
 
   const doInstall = async () => {
@@ -268,14 +305,21 @@ export const AppUpdateBanner: React.FC = () => {
     setFailed(false);
     setPhase('downloading');
     setProgress(0);
-    const ok = await stageLiveBundle(release.version, release.bundleUrl, setProgress);
-    if (ok) {
-      setProgress(1);
-      setPhase('staged');
-    } else {
-      setFailed(true);
-      setPhase('error');
+    // CDN-резолв → зеркала → прямой GitHub. После неудачи чистим бандл:
+    // иначе следующий downloadBundle упадёт на ERROR_BUNDLE_EXISTS.
+    const urls = await resolveDownloadUrls(release.bundleUrl);
+    for (const url of urls) {
+      const ok = await stageLiveBundle(release.version, url, setProgress);
+      if (ok) {
+        setProgress(1);
+        setPhase('staged');
+        return;
+      }
+      await deleteLiveBundle(release.version);
+      setProgress(0);
     }
+    setFailed(true);
+    setPhase('error');
   };
 
   return (

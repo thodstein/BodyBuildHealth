@@ -128,6 +128,76 @@ export function pickBundleAssetUrl(assets: unknown): string | null {
   return found ? assetUrl(found) : null;
 }
 
+/**
+ * Резолвер ссылки на ассет (Vercel): `github.com/.../releases/download/...`
+ * в ряде сетей недоступен по 443, хотя api.github.com отвечает. Эндпоинт
+ * превращает browser_download_url в подписанную CDN-ссылку
+ * release-assets.githubusercontent.com (см. api/update-asset.ts).
+ */
+const DEFAULT_ASSET_RESOLVER = 'https://body-build-health.vercel.app/api/update-asset';
+
+export function updateAssetResolverUrl(): string {
+  try {
+    const env = (import.meta as unknown as { env?: Record<string, string> })?.env;
+    if (env?.VITE_APP_UPDATE_ASSET_URL) return env.VITE_APP_UPDATE_ASSET_URL;
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_ASSET_RESOLVER;
+}
+
+/**
+ * Зеркала на случай, если резолвер/CDN недоступны: прокси принимают полный
+ * github-URL как путь. Не первый выбор — скорость и живучесть у CDN выше.
+ */
+const ASSET_MIRRORS = ['https://gh-proxy.com/', 'https://ghfast.top/'];
+
+/** Ссылки на ассет в порядке попыток: CDN-резолв → зеркала → прямой GitHub. */
+export function downloadUrlVariants(url: string): string[] {
+  const u = (url || '').trim();
+  if (!u) return [];
+  if (!/^https:\/\/github\.com\/.+\/releases\/download\//i.test(u)) return [u];
+  return [...ASSET_MIRRORS.map((mirror) => `${mirror}${u}`), u];
+}
+
+/**
+ * Асинхронно расширяет список ссылок: подписанный CDN-URL из резолвера идёт
+ * первым, чтобы скачивание не зависело от доступности github.com. Любой сбой
+ * резолвера не блокирует обновление — остаются зеркала и прямой URL.
+ */
+export async function resolveDownloadUrls(url: string, fetchFn?: FetchFn, timeoutMs = 8000): Promise<string[]> {
+  const variants = downloadUrlVariants(url);
+  if (variants.length === 0) return [];
+  if (variants[0] === url) return variants; // не GitHub-ассет — резолвер не нужен
+  const impl = fetchFn ?? (globalThis as unknown as { fetch?: FetchFn }).fetch;
+  if (typeof impl !== 'function') return variants;
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => {
+    try {
+      ctrl.abort();
+    } catch {
+      /* ignore */
+    }
+  }, timeoutMs);
+  try {
+    const res = await impl(`${updateAssetResolverUrl()}?url=${encodeURIComponent(url)}`, {
+      signal: ctrl.signal,
+      headers: { Accept: 'application/json' },
+    });
+    if (res?.ok) {
+      const data = (await res.json()) as { url?: unknown };
+      if (typeof data?.url === 'string' && /^https:\/\//i.test(data.url)) {
+        return [data.url, ...variants];
+      }
+    }
+  } catch {
+    /* резолвер недоступен — ниже зеркала */
+  } finally {
+    clearTimeout(timer);
+  }
+  return variants;
+}
+
 type FetchFn = (
   input: string,
   init?: Record<string, unknown>,
