@@ -70,24 +70,24 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
       {/* ── Hero Summary ── */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 6 }}>
         <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
-          <div style={{ fontSize: 7, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Сегодня</div>
+          <div style={{ fontSize: 9, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Сегодня</div>
           <div style={{ fontSize: 18, fontWeight: 800, color: adherenceColor(todayAdh), marginTop: 2 }}>{todayAdh}%</div>
-          <div style={{ fontSize: 7, color: DIM }}>{data.today?.taken ?? 0}/{data.today?.total ?? 0} принято</div>
+          <div style={{ fontSize: 9, color: DIM }}>{data.today?.taken ?? 0}/{data.today?.total ?? 0} принято</div>
         </div>
         <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
-          <div style={{ fontSize: 7, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>7 дней</div>
+          <div style={{ fontSize: 9, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>7 дней</div>
           <div style={{ fontSize: 18, fontWeight: 800, color: adherenceColor(weekAdh), marginTop: 2 }}>{weekAdh}%</div>
-          <div style={{ fontSize: 7, color: DIM }}>среднее за неделю</div>
+          <div style={{ fontSize: 9, color: DIM }}>среднее за неделю</div>
         </div>
         <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
-          <div style={{ fontSize: 7, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>30 дней</div>
+          <div style={{ fontSize: 9, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>30 дней</div>
           <div style={{ fontSize: 18, fontWeight: 800, color: adherenceColor(monthAdh), marginTop: 2 }}>{monthAdh}%</div>
-          <div style={{ fontSize: 7, color: DIM }}>среднее за месяц</div>
+          <div style={{ fontSize: 9, color: DIM }}>среднее за месяц</div>
         </div>
         <div style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
-          <div style={{ fontSize: 7, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Серия</div>
+          <div style={{ fontSize: 9, color: DIM, textTransform: 'uppercase', letterSpacing: 0.3 }}>Серия</div>
           <div style={{ fontSize: 18, fontWeight: 800, color: ACCENT, marginTop: 2 }}>{data.streak}</div>
-          <div style={{ fontSize: 7, color: DIM }}>дней подряд 100%</div>
+          <div style={{ fontSize: 9, color: DIM }}>дней подряд 100%</div>
         </div>
        </div>
 
@@ -97,7 +97,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
            <div key={i} style={{ padding: '8px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.06)', textAlign: 'center' }}>
              <div style={{ fontSize: 14, marginBottom: 2 }}>{stat.icon}</div>
              <div style={{ fontSize: 16, fontWeight: 700, color: '#e2e8f0' }}>{stat.value}</div>
-             <div style={{ fontSize: 7, color: DIM }}>{stat.label}</div>
+             <div style={{ fontSize: 9, color: DIM }}>{stat.label}</div>
            </div>
          ))}
        </div>
@@ -174,7 +174,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
               paddingBottom: 4, position: 'relative',
             }}
           >
-            <span style={{ fontSize: 7, fontWeight: 700, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.3)' }}>
+            <span style={{ fontSize: 9, fontWeight: 700, color: '#fff', textShadow: '0 1px 2px rgba(0,0,0,0.3)' }}>
               {w.overallAdherence}%
             </span>
           </div>
@@ -182,7 +182,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
       </div>
       <div style={{ display: 'flex', gap: 2, marginTop: 2 }}>
         {data.weeks.slice(-4).map((w, i) => (
-          <div key={i} style={{ flex: 1, textAlign: 'center', fontSize: 7, color: DIM }}>
+          <div key={i} style={{ flex: 1, textAlign: 'center', fontSize: 9, color: DIM }}>
             {getComplianceWeekLabel(w)}
           </div>
         ))}
@@ -193,7 +193,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
         const w = data.weeks.slice(-4)[expandedWeek];
         return (
           <div style={{ padding: '8px 10px', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.06)' }}>
-            <div style={{ fontSize: 8, fontWeight: 700, color: '#fff', marginBottom: 6 }}>
+            <div style={{ fontSize: 9, fontWeight: 700, color: '#fff', marginBottom: 6 }}>
               {getComplianceWeekLabel(w)} · Принято {w.totalTaken}/{w.totalAssigned} ({w.overallAdherence}%)
             </div>
             <div style={{ display: 'flex', gap: 3 }}>
@@ -205,13 +205,13 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
                     title={`${d.date}: ${d.adherence}% (${d.taken}/${d.total})`}
                     style={{
                       flex: 1, padding: '4px 0', borderRadius: 4, textAlign: 'center',
-                      background: col, fontSize: 7, fontWeight: 700,
+                      background: col, fontSize: 9, fontWeight: 700,
                       color: d.total === 0 ? DIM : '#fff',
                       cursor: 'default',
                     }}
                   >
                     {new Date(d.date).getDate()}
-                    <div style={{ fontSize: 6, marginTop: 1, opacity: 0.8 }}>{d.taken}/{d.total}</div>
+                    <div style={{ fontSize: 9, marginTop: 1, opacity: 0.8 }}>{d.taken}/{d.total}</div>
                   </div>
                 );
               })}
@@ -222,7 +222,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
 
       {/* ── Active substances ── */}
       <div style={{ marginTop: 4 }}>
-        <div style={{ fontSize: 8, fontWeight: 700, color: 'rgba(255,255,255,0.5)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.3 }}>
+        <div style={{ fontSize: 9, fontWeight: 700, color: 'rgba(255,255,255,0.5)', marginBottom: 4, textTransform: 'uppercase', letterSpacing: 0.3 }}>
           Активные назначения ({data.activeSubstances.length})
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 3 }}>
@@ -230,7 +230,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
             <div key={s.id} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '4px 8px', borderRadius: 6, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.05)' }}>
               <div>
                 <div style={{ fontSize: 9, fontWeight: 600, color: '#fff' }}>{s.name}</div>
-                <div style={{ fontSize: 7, color: DIM }}>{s.dose} · с {s.startedAt.split('T')[0]}</div>
+                <div style={{ fontSize: 9, color: DIM }}>{s.dose} · с {s.startedAt.split('T')[0]}</div>
               </div>
               <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                 <div style={{ width: 40, height: 4, borderRadius: 2, background: 'rgba(255,255,255,0.08)', overflow: 'hidden' }}>
@@ -268,7 +268,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
               return (
                 <g key={pct}>
                   <line x1={pad.l} y1={y} x2={pad.l + plotW} y2={y} stroke="rgba(255,255,255,0.06)" strokeWidth={0.5} />
-                  <text x={pad.l - 4} y={y} textAnchor="end" fontSize={6} fill={DIM} dominantBaseline="middle">{pct}%</text>
+                  <text x={pad.l - 4} y={y} textAnchor="end" fontSize={9} fill={DIM} dominantBaseline="middle">{pct}%</text>
                 </g>
               );
             })}
@@ -286,7 +286,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
               if (!day) return null;
               const d = new Date(day.date);
               return (
-                <text key={i} x={p.x} y={maxH - 2} textAnchor="middle" fontSize={5} fill={DIM}>
+                <text key={i} x={p.x} y={maxH - 2} textAnchor="middle" fontSize={9} fill={DIM}>
                   {d.getDate()}/{d.getMonth() + 1}
                 </text>
               );
@@ -296,7 +296,7 @@ export const SupplementComplianceCard: React.FC<{ planSubs?: string[] }> = ({ pl
       })()}
 
       {/* ── Legend ── */}
-      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', fontSize: 7, color: DIM }}>
+      <div style={{ display: 'flex', gap: 8, justifyContent: 'center', fontSize: 9, color: DIM }}>
         <span><span style={{ color: '#22c55e', fontWeight: 700 }}>90-100%</span> — отлично</span>
         <span><span style={{ color: '#f59e0b', fontWeight: 700 }}>70-89%</span> — хорошо</span>
         <span><span style={{ color: '#ef4444', fontWeight: 700 }}>&lt;70%</span> — требует улучшения</span>

@@ -1,5 +1,5 @@
 import React, { useState, useMemo } from 'react';
-import { findMeaningfulReplacement, type MeaningfulReplacement, getEvidenceGrade } from '../../../engines/biostack-clinical-v2.engine';
+import { findMeaningfulReplacement, type MeaningfulReplacement } from '../../../engines/biostack-clinical-v2.engine';
 import { SUPPORT_CATALOG_DATA } from '../../../data/support-database';
 import { formatDefaultDose } from '../../../data/dose-units';
 
@@ -24,7 +24,10 @@ const INPUT_STYLE: React.CSSProperties = {
 import type { BioStackProfile } from '../../../engines/biostack-ai.engine';
 import { getProfile } from '../../../core/profile-manager';
 import { estCost } from '../../../data/support-pricing';
+import { SupportPriceInline } from './SupportVerifiedPrices';
 import { evidenceGradeExFor, EVIDENCE_GRADE_RU } from '../../../engines/support-hub-evidence.engine';
+import { spaceOf } from '../../../engines/support-hub/spaces';
+import { readProfilePerson } from '../../../engines/support-hub/profile-bridge';
 
 export const SupportAnalogCalculator: React.FC = () => {
   const [search, setSearch] = useState('');
@@ -35,6 +38,16 @@ export const SupportAnalogCalculator: React.FC = () => {
     const arr: { id: string; name: string }[] = [];
     for (const [id, entry] of Object.entries(SUPPORT_CATALOG_DATA)) {
       const e = entry as any;
+      // Точечный помощник: замены ищем только среди БАДов. ААС/рецептурные/пептиды
+      // не получают «БАД-замену» (P0-5): для них — главный калькулятор/фарма.
+      const space = spaceOf({
+        id,
+        source: 'catalog',
+        categories: e?.category,
+        nameRu: e?.nameRu,
+        nameEn: e?.name,
+      });
+      if (space !== 'supplement') continue;
       arr.push({ id, name: e?.nameRu || e?.name || id });
     }
     return arr.sort((a, b) => a.name.localeCompare(b.name, 'ru'));
@@ -43,22 +56,18 @@ export const SupportAnalogCalculator: React.FC = () => {
   const filtered = useMemo(() => {
     if (!search.trim()) return [];
     const q = search.toLowerCase();
-    return allSubstances.filter(s => 
-      s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)
-    ).slice(0, 15);
+    return allSubstances.filter((s) => s.name.toLowerCase().includes(q) || s.id.toLowerCase().includes(q)).slice(0, 15);
   }, [search, allSubstances]);
 
   const profile: BioStackProfile = useMemo(() => {
-    // P6: профиль из Профиля (возраст/вес/пол), а не 30/80/180 по умолчанию
-    let age = 30; let weight = 80; let sex: 'male' | 'female' = 'male';
-    try {
-      const p: any = getProfile();
-      if (p?.personal?.age) age = Number(p.personal.age) || 30;
-      if (p?.personal?.weight) weight = Number(p.personal.weight) || 80;
-      if (p?.personal?.sex === 'female' || p?.personal?.sex === 'male') sex = p.personal.sex;
-    } catch { /* без профиля — дефолт как было */ }
+    // P0-7: профиль читается из settings.personal, без тихих 30/80/180.
+    const read = readProfilePerson(getProfile());
+    const v = read.values;
     return {
-      age, weight, height: 180, sex,
+      age: v.age ?? 0,
+      weight: v.weightKg ?? 0,
+      height: v.heightCm ?? 0,
+      sex: v.sex ?? 'male',
       avoidIds: excludeIds,
       avoidMeds: [],
       currentMeds: [],
@@ -83,25 +92,44 @@ export const SupportAnalogCalculator: React.FC = () => {
 
   const gradeInfo = useMemo(() => {
     if (!selectedId) return null;
-    const grade = getEvidenceGrade(selectedId);
-    const gradeColor = grade === 'A' ? '#22c55e' : grade === 'B' ? '#f59e0b' : '#6b7280';
-    const gradeLabel = grade === 'A' ? 'Высокий (A)' : grade === 'B' ? 'Умеренный (B)' : 'Низкий (C)';
+    // P1-14: один реестр грейдов на «Аналоги» и «Паспорт» — `evidenceGradeExFor`.
+    const grade = evidenceGradeExFor(selectedId);
+    const gradeColor = grade === 'A' ? '#22c55e' : grade === 'B' ? '#f59e0b' : grade === 'D' ? '#f44336' : '#6b7280';
+    const gradeLabel =
+      grade === 'A'
+        ? 'Высокий (A)'
+        : grade === 'B'
+          ? 'Умеренный (B)'
+          : grade === 'D'
+            ? 'Почти нет данных (D)'
+            : 'Низкий (C)';
     return { grade, gradeColor, gradeLabel };
   }, [selectedId]);
 
   const repGradeInfo = useMemo(() => {
     if (!replacement) return null;
-    const grade = getEvidenceGrade(replacement.replacementId);
-    const gradeColor = grade === 'A' ? '#22c55e' : grade === 'B' ? '#f59e0b' : '#6b7280';
-    const gradeLabel = grade === 'A' ? 'Высокий (A)' : grade === 'B' ? 'Умеренный (B)' : 'Низкий (C)';
-    const upgrade = replacement.gradeUpgrade;
+    const grade = evidenceGradeExFor(replacement.replacementId);
+    const gradeColor = grade === 'A' ? '#22c55e' : grade === 'B' ? '#f59e0b' : grade === 'D' ? '#f44336' : '#6b7280';
+    const gradeLabel =
+      grade === 'A'
+        ? 'Высокий (A)'
+        : grade === 'B'
+          ? 'Умеренный (B)'
+          : grade === 'D'
+            ? 'Почти нет данных (D)'
+            : 'Низкий (C)';
+    // «Улучшен» — только по тому же реестру грейдов, что и подпись.
+    const rank: Record<string, number> = { A: 3, B: 2, C: 1, D: 0 };
+    const original = selectedId ? evidenceGradeExFor(selectedId) : null;
+    const upgrade = original !== null && rank[grade] > rank[original];
     return { grade, gradeColor, gradeLabel, upgrade };
-  }, [replacement]);
+  }, [replacement, selectedId]);
 
   return (
     <div className="sup-analog" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', lineHeight: 1.5 }}>
-        Поиск клинически обоснованной замены препарата на основе механизмов действия, терапевтического класса и грейда доказательности.
+        Поиск клинически обоснованной замены препарата на основе механизмов действия, терапевтического класса и грейда
+        доказательности.
       </div>
 
       <div style={GLASS}>
@@ -111,41 +139,51 @@ export const SupportAnalogCalculator: React.FC = () => {
         <div style={{ position: 'relative' }}>
           <input
             value={search}
-            onChange={e => { setSearch(e.target.value); setSelectedId(null); }}
-            placeholder="Введите название препарата..."
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setSelectedId(null);
+            }}
+            placeholder="Введите название БАДа..."
             style={INPUT_STYLE}
           />
+          <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.5)', marginTop: 4, lineHeight: 1.4 }}>
+            Только БАД ↔ БАД. ААС и рецептурные не заменяются добавками — их доза и взаимодействия в калькуляторе
+            поддержки/фарма-калькуляторе.
+          </div>
           {filtered.length > 0 && !selectedId && (
-            <div style={{
-              position: 'absolute',
-              top: '100%',
-              left: 0,
-              right: 0,
-              background: '#18181b',
-              border: '1px solid rgba(255,255,255,0.1)',
-              borderRadius: 8,
-              marginTop: 4,
-              maxHeight: 200,
-              overflowY: 'auto',
-              zIndex: 10,
-            }}>
-              {filtered.map(s => (
+            <div
+              style={{
+                position: 'absolute',
+                top: '100%',
+                left: 0,
+                right: 0,
+                background: '#18181b',
+                border: '1px solid rgba(255,255,255,0.1)',
+                borderRadius: 8,
+                marginTop: 4,
+                maxHeight: 200,
+                overflowY: 'auto',
+                zIndex: 10,
+              }}
+            >
+              {filtered.map((s) => (
                 <div
                   key={s.id}
-                  onClick={() => { setSelectedId(s.id); setSearch(s.name); }}
+                  onClick={() => {
+                    setSelectedId(s.id);
+                    setSearch(s.name);
+                  }}
                   style={{
                     padding: '8px 12px',
                     cursor: 'pointer',
                     fontSize: 12,
                     borderBottom: '1px solid rgba(255,255,255,0.04)',
                   }}
-                  onMouseEnter={e => (e.currentTarget as HTMLDivElement).style.background = 'rgba(0,230,138,0.08)'}
-                  onMouseLeave={e => (e.currentTarget as HTMLDivElement).style.background = 'transparent'}
+                  onMouseEnter={(e) => ((e.currentTarget as HTMLDivElement).style.background = 'rgba(0,230,138,0.08)')}
+                  onMouseLeave={(e) => ((e.currentTarget as HTMLDivElement).style.background = 'transparent')}
                 >
                   {s.name}
-                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginLeft: 8 }}>
-                    ({s.id})
-                  </span>
+                  <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', marginLeft: 8 }}>({s.id})</span>
                 </div>
               ))}
             </div>
@@ -159,19 +197,24 @@ export const SupportAnalogCalculator: React.FC = () => {
                 {selectedEntry.nameRu || selectedEntry.name || selectedId}
               </span>
               {gradeInfo && (
-                <span style={{
-                  fontSize: 9,
-                  padding: '2px 6px',
-                  borderRadius: 4,
-                  background: gradeInfo.gradeColor + '22',
-                  color: gradeInfo.gradeColor,
-                  fontWeight: 600,
-                }}>
+                <span
+                  style={{
+                    fontSize: 9,
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                    background: gradeInfo.gradeColor + '22',
+                    color: gradeInfo.gradeColor,
+                    fontWeight: 600,
+                  }}
+                >
                   {gradeInfo.gradeLabel}
                 </span>
               )}
               <button
-                onClick={() => { setSelectedId(null); setSearch(''); }}
+                onClick={() => {
+                  setSelectedId(null);
+                  setSearch('');
+                }}
                 style={{
                   marginLeft: 'auto',
                   padding: '2px 8px',
@@ -189,13 +232,16 @@ export const SupportAnalogCalculator: React.FC = () => {
             {selectedEntry.mechanisms?.length > 0 && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
                 {selectedEntry.mechanisms.slice(0, 5).map((m: string) => (
-                  <span key={m} style={{
-                    fontSize: 9,
-                    padding: '2px 6px',
-                    borderRadius: 4,
-                    background: 'rgba(0,230,138,0.1)',
-                    color: '#00e68a',
-                  }}>
+                  <span
+                    key={m}
+                    style={{
+                      fontSize: 9,
+                      padding: '2px 6px',
+                      borderRadius: 4,
+                      background: 'rgba(0,230,138,0.1)',
+                      color: '#00e68a',
+                    }}
+                  >
                     {m.replace(/_/g, ' ').toLowerCase()}
                   </span>
                 ))}
@@ -211,13 +257,13 @@ export const SupportAnalogCalculator: React.FC = () => {
             🚫 Исключить из поиска (опционально)
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
-            {excludeIds.map(id => {
+            {excludeIds.map((id) => {
               const entry = SUPPORT_CATALOG_DATA[id] as any;
               const name = entry?.nameRu || entry?.name || id;
               return (
                 <span
                   key={id}
-                  onClick={() => setExcludeIds(prev => prev.filter(x => x !== id))}
+                  onClick={() => setExcludeIds((prev) => prev.filter((x) => x !== id))}
                   style={{
                     fontSize: 10,
                     padding: '4px 8px',
@@ -242,15 +288,15 @@ export const SupportAnalogCalculator: React.FC = () => {
                 background: 'transparent',
                 color: '#fff',
               }}
-              onKeyDown={e => {
+              onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   const val = (e.target as HTMLInputElement).value.trim().toLowerCase();
                   if (val && !excludeIds.includes(val)) {
-                    const match = allSubstances.find(s => s.id.toLowerCase() === val || s.name.toLowerCase() === val);
+                    const match = allSubstances.find((s) => s.id.toLowerCase() === val || s.name.toLowerCase() === val);
                     if (match) {
-                      setExcludeIds(prev => [...prev, match.id]);
+                      setExcludeIds((prev) => [...prev, match.id]);
                     } else if (SUPPORT_CATALOG_DATA[val]) {
-                      setExcludeIds(prev => [...prev, val]);
+                      setExcludeIds((prev) => [...prev, val]);
                     }
                   }
                   (e.target as HTMLInputElement).value = '';
@@ -262,78 +308,109 @@ export const SupportAnalogCalculator: React.FC = () => {
       )}
 
       {replacement && (
-        <div style={{
-          ...GLASS,
-          border: '1px solid rgba(0,230,138,0.2)',
-          background: 'rgba(0,230,138,0.05)',
-        }}>
+        <div
+          style={{
+            ...GLASS,
+            border: '1px solid rgba(0,230,138,0.2)',
+            background: 'rgba(0,230,138,0.05)',
+          }}
+        >
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
             <span style={{ fontSize: 16 }}>🔄</span>
             <div>
-              <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a' }}>
-                Рекомендуемая замена
-              </div>
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>
-                Найден клинически обоснованный аналог
-              </div>
+              <div style={{ fontSize: 12, fontWeight: 700, color: '#00e68a' }}>Рекомендуемая замена</div>
+              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)' }}>Найден клинически обоснованный аналог</div>
             </div>
           </div>
 
-          <div style={{
-            background: 'rgba(24,24,27,0.6)',
-            borderRadius: 10,
-            padding: '10px 12px',
-          }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
-                <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>
-                  {replacement.replacementName}
-                </span>
-                {repGradeInfo && (
-                  <span style={{
+          <div
+            style={{
+              background: 'rgba(24,24,27,0.6)',
+              borderRadius: 10,
+              padding: '10px 12px',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <span style={{ fontSize: 13, fontWeight: 700, color: '#fff' }}>{replacement.replacementName}</span>
+              {repGradeInfo && (
+                <span
+                  style={{
                     fontSize: 9,
                     padding: '2px 6px',
                     borderRadius: 4,
                     background: repGradeInfo.gradeColor + '22',
                     color: repGradeInfo.gradeColor,
                     fontWeight: 600,
-                  }}>
-                    {repGradeInfo.gradeLabel}
-                  </span>
-                )}
-                {repGradeInfo?.upgrade && (
-                  <span style={{
+                  }}
+                >
+                  {repGradeInfo.gradeLabel}
+                </span>
+              )}
+              {repGradeInfo?.upgrade && (
+                <span
+                  style={{
                     fontSize: 9,
                     padding: '2px 6px',
                     borderRadius: 4,
                     background: 'rgba(34,197,94,0.15)',
                     color: '#22c55e',
-                  }}>
-                    ↑ Грейд улучшен
-                  </span>
-                )}
-              </div>
-
-              {replacement.therapeuticClass && (
-                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
-                  Терапевтический класс: {replacement.therapeuticClass}
-                </div>
+                  }}
+                >
+                  ↑ Грейд улучшен
+                </span>
               )}
+            </div>
 
-              {/* P6: почему замена + цена + профиль (аддитивно) */}
-              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.75)', lineHeight: 1.5, marginBottom: 6, padding: '6px 8px', background: 'rgba(96,165,250,0.06)', borderRadius: 6 }}>
-                Почему: {replacement.therapeuticClass ? `тот же класс («${replacement.therapeuticClass}»), ` : ''}грейд {selectedId ? getEvidenceGrade(selectedId) : '?'} → {getEvidenceGrade(replacement.replacementId)} · профиль {profile.age} лет / {profile.weight} кг / {profile.sex === 'female' ? 'жен' : 'муж'} (из Профиля).
-                Цена: ~{estCost(replacement.replacementId)} ₽/мес ({selectedId ? `исходник ~${estCost(selectedId)} ₽/мес` : ''}).
+            {replacement.therapeuticClass && (
+              <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.5)', marginBottom: 4 }}>
+                Терапевтический класс: {replacement.therapeuticClass}
               </div>
-              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginBottom: 8 }}>
-                Грейд Ex: {EVIDENCE_GRADE_RU[evidenceGradeExFor(replacement.replacementId)]}.
-              </div>
+            )}
 
-              <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5, marginBottom: 8 }}>
-                {replacement.reason}
+            {/* P6: почему замена + цена + профиль (аддитивно) */}
+            <div
+              style={{
+                fontSize: 10,
+                color: 'rgba(255,255,255,0.75)',
+                lineHeight: 1.5,
+                marginBottom: 6,
+                padding: '6px 8px',
+                background: 'rgba(96,165,250,0.06)',
+                borderRadius: 6,
+              }}
+            >
+              Почему: {replacement.therapeuticClass ? `тот же класс («${replacement.therapeuticClass}»), ` : ''}грейд{' '}
+              {selectedId ? evidenceGradeExFor(selectedId) : '?'} → {evidenceGradeExFor(replacement.replacementId)} ·
+              профиль{' '}
+              {profile.age > 0 && profile.weight > 0
+                ? `${profile.age} лет / ${profile.weight} кг / ${profile.sex === 'female' ? 'жен' : 'муж'}`
+                : 'нет данных'}
+              . Цена (оценка): ~{estCost(replacement.replacementId)} ₽/мес (
+              {selectedId ? `исходник ~${estCost(selectedId)} ₽/мес` : ''}).
+            </div>
+            <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.45)', marginBottom: 4 }}>
+              Грейд: {EVIDENCE_GRADE_RU[evidenceGradeExFor(replacement.replacementId)]}.
+            </div>
+            <div data-analog-prices="1" style={{ fontSize: 9, lineHeight: 1.5, marginBottom: 8 }}>
+              <SupportPriceInline substanceId={replacement.replacementId} prefix="Упаковка" />
+              {selectedId ? (
+                <>
+                  {' · '}
+                  <SupportPriceInline substanceId={selectedId} prefix="исходник" />
+                </>
+              ) : null}
+              <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.35)', marginTop: 2 }}>
+                Цена упаковки — витрина продавца с датой проверки; «₽/мес» выше — оценка, а не счёт.
               </div>
+            </div>
 
-              {replacement.clinicalNote && (
-                <div style={{
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.8)', lineHeight: 1.5, marginBottom: 8 }}>
+              {replacement.reason}
+            </div>
+
+            {replacement.clinicalNote && (
+              <div
+                style={{
                   fontSize: 10,
                   color: 'rgba(255,255,255,0.6)',
                   fontStyle: 'italic',
@@ -341,91 +418,95 @@ export const SupportAnalogCalculator: React.FC = () => {
                   padding: '6px 8px',
                   background: 'rgba(255,255,255,0.03)',
                   borderRadius: 6,
-                }}>
-                  💡 {replacement.clinicalNote}
-                </div>
-              )}
+                }}
+              >
+                💡 {replacement.clinicalNote}
+              </div>
+            )}
 
-              {(replacement.form || replacement.doseMg || replacement.timing) && (
-                <div style={{ display: 'flex', gap: 12, rowGap: 6, marginTop: 8, flexWrap: 'wrap' }}>
-                  {replacement.form && (
-                    <div>
-                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Форма: </span>
-                      <span style={{ fontSize: 10, color: '#fff' }}>{replacement.form}</span>
-                    </div>
-                  )}
-                  {replacement.doseMg && (
-                    <div>
-                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Доза: </span>
-                      {/* `mg` в SUBSTANCE_ANALOGS — натуральная единица вещества
+            {(replacement.form || replacement.doseMg || replacement.timing) && (
+              <div style={{ display: 'flex', gap: 12, rowGap: 6, marginTop: 8, flexWrap: 'wrap' }}>
+                {replacement.form && (
+                  <div>
+                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Форма: </span>
+                    <span style={{ fontSize: 10, color: '#fff' }}>{replacement.form}</span>
+                  </div>
+                )}
+                {replacement.doseMg && (
+                  <div>
+                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Доза: </span>
+                    {/* `mg` в SUBSTANCE_ANALOGS — натуральная единица вещества
                           (D3 5000 = МЕ, селен 200 = мкг), не миллиграммы. */}
-                      <span style={{ fontSize: 10, color: '#fff' }}>{formatDefaultDose(replacement.replacementId, replacement.doseMg)}</span>
-                    </div>
-                  )}
-                  {replacement.timing && (
-                    <div>
-                      <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Тайминг: </span>
-                      <span style={{ fontSize: 10, color: '#fff' }}>{replacement.timing}</span>
-                    </div>
-                  )}
-                </div>
-              )}
+                    <span style={{ fontSize: 10, color: '#fff' }}>
+                      {formatDefaultDose(replacement.replacementId, replacement.doseMg)}
+                    </span>
+                  </div>
+                )}
+                {replacement.timing && (
+                  <div>
+                    <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)' }}>Тайминг: </span>
+                    <span style={{ fontSize: 10, color: '#fff' }}>{replacement.timing}</span>
+                  </div>
+                )}
+              </div>
+            )}
 
-              {replacement.doseWarning && (
-                <div style={{
+            {replacement.doseWarning && (
+              <div
+                style={{
                   marginTop: 8,
                   padding: '8px 10px',
                   background: 'rgba(245,158,11,0.1)',
                   borderRadius: 8,
                   borderLeft: '3px solid #f59e0b',
-                }}>
-                  <div style={{ fontSize: 10, fontWeight: 600, color: '#f59e0b', marginBottom: 2 }}>
-                    ⚠️ Внимание к дозировке
-                  </div>
-                  <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)' }}>
-                    {replacement.doseWarning}
-                  </div>
-                  {replacement.recommendedDoseMg && (
-                    <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>
-                      Рекомендуемая доза: {formatDefaultDose(replacement.replacementId, replacement.recommendedDoseMg)}
-                    </div>
-                  )}
+                }}
+              >
+                <div style={{ fontSize: 10, fontWeight: 600, color: '#f59e0b', marginBottom: 2 }}>
+                  ⚠️ Внимание к дозировке
                 </div>
-              )}
+                <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.7)' }}>{replacement.doseWarning}</div>
+                {replacement.recommendedDoseMg && (
+                  <div style={{ fontSize: 10, color: '#f59e0b', marginTop: 4 }}>
+                    Рекомендуемая доза: {formatDefaultDose(replacement.replacementId, replacement.recommendedDoseMg)}
+                  </div>
+                )}
+              </div>
+            )}
 
-              <div style={{
+            <div
+              style={{
                 marginTop: 10,
                 padding: '8px 10px',
                 background: 'rgba(34,197,94,0.08)',
                 borderRadius: 8,
-              }}>
-                <div style={{ fontSize: 10, color: '#22c55e' }}>
-                  ✓ {replacement.safetyNote}
-                </div>
-              </div>
+              }}
+            >
+              <div style={{ fontSize: 10, color: '#22c55e' }}>✓ {replacement.safetyNote}</div>
             </div>
           </div>
+        </div>
       )}
 
       {selectedId && !replacement && (
-        <div style={{
-          ...GLASS,
-          border: '1px solid rgba(239,68,68,0.2)',
-          background: 'rgba(239,68,68,0.05)',
-        }}>
-          <div style={{ fontSize: 12, color: '#ef4444', marginBottom: 6 }}>
-            ⚠️ Аналог не найден
-          </div>
+        <div
+          style={{
+            ...GLASS,
+            border: '1px solid rgba(239,68,68,0.2)',
+            background: 'rgba(239,68,68,0.05)',
+          }}
+        >
+          <div style={{ fontSize: 12, color: '#ef4444', marginBottom: 6 }}>⚠️ Аналог не найден</div>
           <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)' }}>
-            Для данного препарата не найден клинически обоснованный аналог в базе данных. 
-            Попробуйте исключить меньше веществ или выбрать другой препарат.
+            Для данного препарата не найден клинически обоснованный аналог в базе данных. Попробуйте исключить меньше
+            веществ или выбрать другой препарат.
           </div>
         </div>
       )}
 
       <div style={{ fontSize: 9, color: 'rgba(255,255,255,0.4)', lineHeight: 1.5 }}>
-        💡 Калькулятор анализирует механизмы действия, терапевтический класс и грейд доказательности для подбора наиболее подходящей замены. 
-        Грейд A — высокий уровень доказательств, B — умеренный, C — низкий (механистический).
+        💡 Калькулятор анализирует механизмы действия, терапевтический класс и грейд доказательности для подбора
+        наиболее подходящей замены. Грейд A — высокий уровень доказательств, B — умеренный, C — низкий
+        (механистический).
       </div>
     </div>
   );

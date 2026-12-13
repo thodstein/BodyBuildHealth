@@ -16,8 +16,12 @@ import { FEMALE_LAB_GROUPS } from '../supportProtocolWomenData';
 import { LFT_ULN, GGT_ULN, labUlnText } from '../../../../engines/lab-norms.engine';
 
 const ucum = UCUM_MAP as Record<string, { uln: number }>;
+// Единственная нормализация: пробел после `target:` (Prettier ставит его, тест сверяет форму записи).
 const read = (name: string) =>
-  readFileSync(resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts', name), 'utf8');
+  readFileSync(resolve(process.cwd(), 'src/ui/screens/SupportScreen_parts', name), 'utf8').replace(
+    /(target):\s+/g,
+    '$1:',
+  );
 
 const hepatic = read('supportProtocolHepatic.tsx');
 const hemato = read('supportProtocolHemato.tsx');
@@ -74,7 +78,9 @@ describe('стеатоз и предкурсовой чеклист: те же �
 
   it('предкурсовой чеклист: билирубин и ЩФ по нормам приложения', () => {
     expect(shared).toContain(`билирубин', target:`);
-    expect(shared).toContain(`билирубин', target:'АЛТ/АСТ <40 (♀ <31) · ГГТ <55 (♀ <31) · ЩФ <${ucum.ALP.uln} · бил <${ucum.BIL.uln} мкмоль/л'`);
+    expect(shared).toContain(
+      `билирубин', target:'АЛТ/АСТ <40 (♀ <31) · ГГТ <55 (♀ <31) · ЩФ <${ucum.ALP.uln} · бил <${ucum.BIL.uln} мкмоль/л'`,
+    );
     expect(shared).not.toContain('бил <21 мкмоль/л');
   });
 
@@ -88,14 +94,15 @@ describe('мониторинг веществ (LAB_MONITOR_DB): те же нор
   const unified = read('UnifiedSynergyCalculator.tsx');
 
   it('билирубин — 17.1, а не 21 мкмоль/л', () => {
-    expect(unified).toContain(`target:'<${ucum.BIL.uln} мкмоль/л'`);
+    // Цель берётся из UCUM_MAP (нормы экрана «Анализы»), а не из третьего списка литералов.
+    expect(unified).toContain(`target:\`<\${UCUM_MAP.BIL.uln} мкмоль/л\``);
     expect(unified).not.toContain("<21 мкмоль/л'");
   });
 
   it('пролактин — 320 мМЕ/л у мужчины и женский порог 800 рядом (не «общий <320»)', () => {
     expect(unified).toContain('target:`♂ <320 / ♀ ${FEMALE_HORMONE_BANDS.PRL.green} мМЕ/л`');
     // <400 у каберголина — терапевтическая цель (не переподавить PRL), это не норма.
-    expect(unified).toContain("Каберголин — мощный D2-агонист");
+    expect(unified).toContain('Каберголин — мощный D2-агонист');
   });
 });
 

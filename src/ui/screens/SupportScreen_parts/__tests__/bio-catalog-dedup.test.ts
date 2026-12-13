@@ -26,4 +26,25 @@ describe('bio catalog dedup', () => {
     expect(cat.filter((e) => e.id === overlap).length).toBe(1);
     expect(cat.find((e) => e.id === overlap)?.source).toBe('catalog');
   });
+
+  it('клоны по регистру/префиксу не дублируются (P1-15)', () => {
+    const cat = buildBioavailabilityCatalog();
+    const lower = cat.map((e) => e.id.toLowerCase());
+    expect(new Set(lower).size, 'case/prefix clones').toBe(lower.length);
+    // тот же канонический ключ, что в buildBioavailabilityCatalog
+    const canon = (id: string) =>
+      id
+        .toLowerCase()
+        .replace(/^pharma_/, '')
+        .replace(/[^a-z0-9]+/g, '')
+        .replace(/^clomi$/, 'clomiphene');
+    const keys = cat.map((e) => canon(e.id));
+    expect(new Set(keys).size, 'canonical clones').toBe(keys.length);
+  });
+
+  it('служебные агрегаты каталога не попадают в расчёт (P2-13)', () => {
+    const cat = buildBioavailabilityCatalog();
+    expect(cat.some((e) => /_drugs$/i.test(e.id))).toBe(false);
+    expect(cat.some((e) => e.id === 'pharma' || e.id === 'marker')).toBe(false);
+  });
 });

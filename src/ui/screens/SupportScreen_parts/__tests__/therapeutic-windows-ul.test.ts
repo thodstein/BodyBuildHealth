@@ -36,12 +36,27 @@ describe('THERAPEUTIC_WINDOWS: предел и оговорки', () => {
     expect(THERAPEUTIC_WINDOWS.se.note).toContain('255');
     expect(THERAPEUTIC_WINDOWS.se.note).toContain('старый IOM');
   });
+
+  it('витамин K2: окно в мкг, а не в «мг по умолчанию»', () => {
+    const w = doseWindowFor('vitamin_k2', THERAPEUTIC_WINDOWS as never, DOSE_RANGES as never);
+    expect(w.hasData).toBe(true);
+    expect(w.unit).toBe('мкг');
+    expect(w.max).toBe(200);
+  });
 });
 
 // ── Системный гард по всем окнам ──
 const KEY_TO_NUTRIENT: Record<string, string> = {
-  zn: 'zinc', mg: 'magnesium', magnesium: 'magnesium', fe: 'iron', se: 'selenium',
-  d3: 'vitamin_d', vitc: 'vitamin_c', iodine: 'iodine', copper: 'copper', ca: 'calcium',
+  zn: 'zinc',
+  mg: 'magnesium',
+  magnesium: 'magnesium',
+  fe: 'iron',
+  se: 'selenium',
+  d3: 'vitamin_d',
+  vitc: 'vitamin_c',
+  iodine: 'iodine',
+  copper: 'copper',
+  ca: 'calcium',
 };
 
 describe('THERAPEUTIC_WINDOWS: ни одно окно не молчит', () => {
@@ -100,15 +115,21 @@ describe('предел в окне дозы: тип — часть утверж�
 
   it('паспорт вещества печатает подпись предела, а не «UL null»', () => {
     const passport = buildSubstancePassport({
-      id: 'b12', nameRu: 'Витамин B12', maxBio: 0.5,
-      therapeutic: THERAPEUTIC_WINDOWS as never, ranges: DOSE_RANGES as never,
+      id: 'b12',
+      nameRu: 'Витамин B12',
+      maxBio: 0.5,
+      therapeutic: THERAPEUTIC_WINDOWS as never,
+      ranges: DOSE_RANGES as never,
       category: ['vitamin'],
     });
     expect(passport.dose.limitText).toContain('клинический ориентир');
     expect(passport.dose.limitText).not.toContain('null');
     const berberine = buildSubstancePassport({
-      id: 'berberine', nameRu: 'Берберин', maxBio: 0.3,
-      therapeutic: THERAPEUTIC_WINDOWS as never, ranges: DOSE_RANGES as never,
+      id: 'berberine',
+      nameRu: 'Берберин',
+      maxBio: 0.3,
+      therapeutic: THERAPEUTIC_WINDOWS as never,
+      ranges: DOSE_RANGES as never,
       category: ['herb'],
     });
     expect(berberine.dose.limitText).not.toMatch(/^UL /);
