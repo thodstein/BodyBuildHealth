@@ -98,6 +98,19 @@ export interface ExecSessionBlocksProps {
   missedWindowLabel?: string;
 }
 
+/**
+ * Сводка дня для блока «Сейчас»: без выдуманной длительности.
+ * `estimateMinutes(0)` давал «~5 мин» у дня без подходов — обещание работы,
+ * которой в плане нет.
+ */
+function sessionMeta(session: PlanSessionInfo): string {
+  if (session.actual?.manual) return '✓ отмечено вручную';
+  const parts = [`${session.exerciseCount} упр.`, `${session.sets} подх.`];
+  if (session.durationMin) parts.push(`${session.durationMin} мин`);
+  else if (session.sets > 0) parts.push(`~${estimateMinutes(session.sets)} мин`);
+  return parts.join(' · ');
+}
+
 export const ExecSessionBlocks = React.memo(function ExecSessionBlocks({
   buckets,
   live,
@@ -133,13 +146,7 @@ export const ExecSessionBlocks = React.memo(function ExecSessionBlocks({
             style={resetButton}
           >
             <span style={{ ...value, display: 'block' }}>{current.label}</span>
-            <span style={{ ...meta, display: 'block' }}>
-              {current.actual?.manual
-                ? '✓ отмечено вручную'
-                : `${current.exerciseCount} упр. · ${current.sets} подх. · ~${
-                    current.durationMin ?? estimateMinutes(current.sets)
-                  } мин`}
-            </span>
+            <span style={{ ...meta, display: 'block' }}>{sessionMeta(current)}</span>
           </button>
         ) : (
           <span style={{ ...meta, display: 'block' }}>

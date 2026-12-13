@@ -697,6 +697,11 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
       if (event.key === 'he_pl_runtime') setFactRev((v) => v + 1);
     };
     window.addEventListener('he-workout-live-update', onLive);
+    // Движок сам сообщает о записи/очистке живой сессии (`saveActiveSession`,
+    // `clearActiveSession`) — так сессия, стартованная с нативного виджета (без
+    // `he-workout-live-update`), тоже появляется в блоке «Сейчас» и в полосе
+    // «Идёт тренировка», а не только после перемонтирования.
+    window.addEventListener('he-active-session-changed', onLive);
     window.addEventListener('he-workout-close', onSaved);
     window.addEventListener('he-workout-finished', onSaved);
     window.addEventListener('storage', onStorage);
@@ -704,6 +709,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     const offPlan = onPlRuntimeSaved(() => setFactRev((v) => v + 1));
     return () => {
       window.removeEventListener('he-workout-live-update', onLive);
+      window.removeEventListener('he-active-session-changed', onLive);
       window.removeEventListener('he-workout-close', onSaved);
       window.removeEventListener('he-workout-finished', onSaved);
       window.removeEventListener('storage', onStorage);
@@ -808,10 +814,13 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
   )}`;
   const microDayCtaSubtitle = liveSummary
     ? `● Идёт · ${liveSummary.focus} · ${liveSummary.setsDone} подх. · ${liveSummary.progressPct}%`
-    : `${microDay?.day || `День ${safeRuntimeDay + 1}`} · ${microDayExercises.length} упр. · ${ruCount(
-        microDayTotals.sets,
-        RU_APPROACHES,
-      )} · ~${estimateMinutes(microDayTotals.sets)} мин`;
+    : [
+        microDay?.day || `День ${safeRuntimeDay + 1}`,
+        `${microDayExercises.length} упр.`,
+        ruCount(microDayTotals.sets, RU_APPROACHES),
+        // 0 подходов — не «~5 мин»: у пустого дня нет работы.
+        ...(microDayTotals.sets > 0 ? [`~${estimateMinutes(microDayTotals.sets)} мин`] : []),
+      ].join(' · ');
   return (
     <>
       {tab === 'runtime' && (
@@ -828,6 +837,43 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
               missedWindowLabel={missedWindowLabel}
             />
             {/* ── Месяц · неделя · день ── */}
+            {/* Идущая тренировка не должна «исчезать» при переходе на карту:
+                плеер живёт в панели «День», поэтому на месяце/неделе оставляем
+                явный вход обратно — иначе кажется, что сессия потерялась. */}
+            {scale !== 'day' && liveSessionActive ? (
+              <button
+                type="button"
+                data-act="back-to-session"
+                onClick={() => {
+                  // Возврат должен открывать саму тренировку, а не только менять
+                  // масштаб: иначе видна карточка старта и нужен второй тап.
+                  openSession();
+                  changeScale('day');
+                }}
+                aria-label="Вернуться к идущей тренировке"
+                style={{
+                  width: '100%',
+                  minHeight: 44,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  padding: '8px 12px',
+                  borderRadius: 12,
+                  cursor: 'pointer',
+                  textAlign: 'left',
+                  background: 'rgba(34,197,94,0.12)',
+                  border: '1px solid rgba(34,197,94,0.3)',
+                  color: EXEC_TEXT,
+                  fontSize: 11,
+                  fontWeight: 800,
+                }}
+              >
+                <span style={{ color: '#22c55e' }}>●</span>
+                {/* Цифры не дублируем: они уже в блоке «Сейчас» выше. */}
+                <span style={{ flex: 1, minWidth: 0 }}>Идёт тренировка</span>
+                <span style={{ color: 'var(--accent)', whiteSpace: 'nowrap' }}>Вернуться →</span>
+              </button>
+            ) : null}
             <ExecScaleSwitch value={scale} onChange={changeScale} />
             {scale === 'month' && monthHeat ? (
               <ExecMonthHeat heat={monthHeat} onPrev={prevMonth} onNext={nextMonth} onPickDate={pickHeatDate} />
@@ -1047,7 +1093,10 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                           </span>
                           <span style={{ fontSize: 10, color: EXEC_MUTED }}>
                             {ruCount(trainingDaysList.length, RU_TRAININGS)} · {ruCount(microDayTotals.sets, RU_SETS)} ·{' '}
-                            {microDayTotals.volume.toLocaleString()} кг
+                            {/* Вес неизвестен — «0 кг» читалось как «пустая тренировка». */}
+                            {microDaySummary.volume === null
+                              ? 'веса нет'
+                              : `${microDaySummary.volume.toLocaleString()} кг`}
                           </span>
                         </div>
                         {/* День внутри микроцикла — по метке Пн…Вс, а не по номеру

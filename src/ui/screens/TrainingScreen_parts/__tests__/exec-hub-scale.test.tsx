@@ -12,9 +12,9 @@
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import React from 'react';
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 import { ExecutionZone } from '../ExecutionZone';
-import { loadActiveSession } from '../../../../engines/workout-logger.engine';
+import { loadActiveSession, saveActiveSession } from '../../../../engines/workout-logger.engine';
 import { localIsoDate, shiftIsoDate } from '../../../../core/local-date';
 import { writePlanDaySelection } from '../../../../core/plan-day-selection';
 import { humanDate } from '../exec-hub/exec-data';
@@ -165,6 +165,114 @@ describe('ExecutionZone: масштаб месяц/неделя/день', () =>
     const { container } = render(<Harness runtime={runtime()} />);
     expect(container.querySelector('[data-scale="day"]')!.getAttribute('aria-pressed')).toBe('true');
     expect((container.querySelector('[data-scale-panel="day"]') as HTMLElement).style.display).toBe('flex');
+  });
+
+  it('идущая тренировка не теряется на карте: есть вход обратно в «День»', () => {
+    // Плеер живёт в панели «День»; на месяце он скрыт — человек не должен
+    // решать, что сессия пропала.
+    saveActiveSession(
+      {
+        sessionId: 'sess_hub_live',
+        date: TODAY,
+        startTime: '10:00',
+        endTime: '',
+        durationMin: 0,
+        focus: 'День 1 · Блок 1',
+        exercises: [
+          {
+            exerciseId: 'bench',
+            exerciseName: 'Жим штанги лёжа',
+            pattern: 'horizontal_push',
+            muscleGroup: 'chest',
+            order: 1,
+            sets: [{ setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, isPR: false, notes: '' }],
+            totalVolume: 640,
+            best1RM: 100,
+            avgRPE: 8,
+          },
+        ],
+        totalVolume: 640,
+        totalSets: 1,
+        totalReps: 8,
+        avgIntensity: 8,
+        prCount: 0,
+        notes: '',
+        weekNumber: 1,
+        mesocycleWeek: 1,
+      },
+      8,
+    );
+    const { container } = render(<Harness runtime={runtime()} />);
+    // На «Дне» подсказка не нужна — плеер и так на экране.
+    expect(container.querySelector('[data-act="back-to-session"]')).toBeNull();
+
+    fireEvent.click(container.querySelector('[data-scale="week"]') as HTMLElement);
+    const back = container.querySelector('[data-act="back-to-session"]') as HTMLElement;
+    expect(back).not.toBeNull();
+    expect(back.textContent).toContain('Идёт тренировка');
+
+    fireEvent.click(back);
+    expect(container.querySelector('[data-scale="day"]')!.getAttribute('aria-pressed')).toBe('true');
+    expect((container.querySelector('[data-scale-panel="day"]') as HTMLElement).style.display).toBe('flex');
+    expect(container.querySelector('[data-act="back-to-session"]')).toBeNull();
+    // Возврат открывает саму тренировку, а не только масштаб: иначе человек
+    // видит карточку старта и жмёт второй раз.
+    expect((container.querySelector('[data-session="player"]') as HTMLElement).style.display).toBe('block');
+  });
+
+  it('сессия, записанная движком с виджета, сразу появляется в хабе', async () => {
+    // Движок шлёт `he-active-session-changed` при saveActiveSession. Раньше хаб
+    // слушал только `he-workout-live-update`, поэтому сессия, начатая на виджете,
+    // появлялась лишь после перемонтирования экрана.
+    const { container } = render(<Harness runtime={runtime()} />);
+    fireEvent.click(container.querySelector('[data-scale="week"]') as HTMLElement);
+    expect(container.querySelector('[data-act="back-to-session"]')).toBeNull();
+
+    act(() => {
+      saveActiveSession(
+        {
+          sessionId: 'sess_widget_start',
+          date: TODAY,
+          startTime: '10:00',
+          endTime: '',
+          durationMin: 0,
+          focus: 'День 1 · Блок 1',
+          exercises: [
+            {
+              exerciseId: 'bench',
+              exerciseName: 'Жим штанги лёжа',
+              pattern: 'horizontal_push',
+              muscleGroup: 'chest',
+              order: 1,
+              sets: [{ setNumber: 1, weightKg: 80, reps: 8, rpe: 8, rir: 2, isPR: false, notes: '' }],
+              totalVolume: 640,
+              best1RM: 100,
+              avgRPE: 8,
+            },
+          ],
+          totalVolume: 640,
+          totalSets: 1,
+          totalReps: 8,
+          avgIntensity: 8,
+          prCount: 0,
+          notes: '',
+          weekNumber: 1,
+          mesocycleWeek: 1,
+        },
+        8,
+      );
+    });
+
+    await waitFor(() => expect(container.querySelector('[data-act="back-to-session"]')).not.toBeNull());
+  });
+
+  it('месяц показывает легенду интенсивности', () => {
+    const { container } = render(<Harness runtime={runtime()} />);
+    fireEvent.click(container.querySelector('[data-scale="month"]') as HTMLElement);
+    const legend = container.querySelector('[data-heat-legend]') as HTMLElement;
+    expect(legend).not.toBeNull();
+    expect(legend.textContent).toContain('без тренировки');
+    expect(legend.getAttribute('aria-label')).toContain('0 — тренировки не было');
   });
 });
 

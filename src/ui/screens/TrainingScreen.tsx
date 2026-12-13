@@ -248,7 +248,14 @@ const TrainingHeroStats: React.FC = () => {
  * программ) грузятся отдельными чанками по требованию, а не все сразу при
  * первом открытии вкладки.
  */
-export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSubTab }) => {
+export const TrainingScreen: React.FC<{
+  initialSubTab?: string;
+  /**
+   * Сообщает родителю, что глобальный FAB «＋» здесь лишний: на хабе проведения
+   * и в конструкторах он перекрывал кнопки карточек (замерено на APK 412 dp).
+   */
+  onFabHiddenChange?: (hidden: boolean) => void;
+}> = ({ initialSubTab, onFabHiddenChange }) => {
   const linked = useDataLink();
   const readiness = linked.readiness;
   const labAnalysis = linked.labAnalysis;
@@ -265,6 +272,16 @@ export const TrainingScreen: React.FC<{ initialSubTab?: string }> = ({ initialSu
   // из других окон): им нужно знать, открыто ли сейчас окно конструктора.
   const pageRef = useRef<TrainingPage>('hero');
   pageRef.current = page;
+  /**
+   * Прячем глобальный FAB «＋» вне hero: внутри модуля тренировок он висел над
+   * контентом и на APK закрывал кнопки карточек (импорт/бэкап, строки упражнений).
+   * Возвращаем при уходе с экрана — в том числе при размонтировании.
+   */
+  useEffect(() => {
+    const hidden = page !== 'hero';
+    onFabHiddenChange?.(hidden);
+    return () => onFabHiddenChange?.(false);
+  }, [page, onFabHiddenChange]);
   const [zone, setZone] = useState<TrainingZone | null>(null);
   const switchPlanningTrack = (t: PlanningTrack | PlannerMode) => {
     setPlanningTrack(t as PlanningTrack);

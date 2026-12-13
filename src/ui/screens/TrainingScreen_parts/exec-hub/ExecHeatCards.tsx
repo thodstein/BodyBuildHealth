@@ -240,6 +240,25 @@ export const ExecMonthHeat = React.memo(function ExecMonthHeat({
         </div>
       ))}
       <HeatSummary heat={heat} period="месяц" />
+      {/* Легенда: цвет ячейки = подходы относительно самого объёмного дня
+          месяца. Без неё 0 и 4 различались только на глаз. */}
+      <div
+        data-heat-legend
+        role="group"
+        aria-label="Интенсивность: 0 — тренировки не было, 4 — максимум подходов за месяц"
+        style={{ display: 'flex', alignItems: 'center', gap: 4, marginTop: 6, fontSize: 9, color: EXEC_FAINT }}
+      >
+        <span>меньше</span>
+        {EXEC_HEAT_BG.map((background, index) => (
+          <span
+            key={index}
+            aria-hidden="true"
+            style={{ width: 14, height: 10, borderRadius: 3, background, border: '1px solid rgba(255,255,255,0.10)' }}
+          />
+        ))}
+        <span>больше</span>
+        <span style={{ marginLeft: 'auto' }}>0 — без тренировки</span>
+      </div>
       {/* «Как проходит понедельник»: агрегат только по факту, план сюда не подмешиваем. */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 8 }} data-heat-weekdays>
         {heat.weekday.map((row) => (

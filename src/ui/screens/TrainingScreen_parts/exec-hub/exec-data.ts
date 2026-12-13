@@ -73,6 +73,9 @@ const MONTHS_NOMINATIVE = [
 /** «Пн, 15 дек» — так дату читают, не сверяя с календарём. Пусто — даты нет. */
 export function humanDate(iso: string | null | undefined): string {
   const raw = String(iso ?? '');
+  // `parseLocalIsoDate` молча переносит невозможную дату («2026-02-31» → 3 марта),
+  // поэтому сначала проверяем календарь: иначе UI печатает дату, которой не было.
+  if (!isIsoDate(raw)) return '';
   const date = parseLocalIsoDate(raw);
   if (!date) return '';
   return `${WEEKDAY_LABELS_RU[mondayIndex(raw)]}, ${date.getDate()} ${MONTHS_SHORT[date.getMonth()]}`;
@@ -80,7 +83,9 @@ export function humanDate(iso: string | null | undefined): string {
 
 /** «15.12» — короткая подпись внутри плотной строки. */
 export function shortDate(iso: string | null | undefined): string {
-  const date = parseLocalIsoDate(String(iso ?? ''));
+  const raw = String(iso ?? '');
+  if (!isIsoDate(raw)) return '';
+  const date = parseLocalIsoDate(raw);
   if (!date) return '';
   return `${String(date.getDate()).padStart(2, '0')}.${String(date.getMonth() + 1).padStart(2, '0')}`;
 }
@@ -148,9 +153,13 @@ export function intensityLabelRu(value: unknown): string {
  * Оценка длительности дня по подходам — та же формула, что была в карточке
  * (5 минут на вход/переходы + 1 минута на подход). Это оценка, поэтому в UI
  * она всегда с «~»; если в плане есть durationMin, показываем его.
+ *
+ * Ноль подходов → 0, а не «~5 мин»: у пустого дня нет ни входа, ни работы,
+ * и вызывающим не нужно помнить про исключение.
  */
 export function estimateMinutes(sets: number): number {
   const count = Math.max(0, Math.round(Number(sets) || 0));
+  if (count === 0) return 0;
   return Math.round((count * 60 + 300) / 60);
 }
 

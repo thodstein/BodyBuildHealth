@@ -65,6 +65,13 @@ export const NativeFab: React.FC<Props> = ({ onQuickLog, hidden = false, label }
       }
     };
   }, [open, hidden]);
+  /**
+   * Раскрытый speed-dial не должен «переживать» скрытие: иначе после возврата
+   * на экран меню снова открыто и мини-кнопки накрывают карточку.
+   */
+  useEffect(() => {
+    if (hidden) setOpen(false);
+  }, [hidden]);
   if (hidden) return null;
   const T = strings();
   const mainLabel = label ?? T.quickActions;

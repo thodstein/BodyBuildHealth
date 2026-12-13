@@ -396,6 +396,9 @@ const BOOT_START = restoredStart();
 export default function App() {
   const [tab, setTab] = useState<Tab>(BOOT_START.tab);
   const [subTab, setSubTab] = useState<string | null>(BOOT_START.subTab);
+  // Глобальный FAB «＋» прячется, когда его просит открытый экран (модуль
+  // тренировок: на APK 412 dp он перекрывал кнопки карточек).
+  const [fabHidden, setFabHidden] = useState(false);
   const [initialized, setInitialized] = useState(false);
   const [screenKey, setScreenKey] = useState(0);
   // Блок входа по биометрии — ТОЛЬКО APK (флаги he_biometry_* из BiometrySetupCard).
@@ -596,6 +599,8 @@ export default function App() {
         setTab(t);
       }
       setSubTab(st);
+      // Ушли из модуля тренировок — FAB снова нужен (экран мог не успеть снять флаг).
+      if (t !== 'training') setFabHidden(false);
       if (mainRef.current) mainRef.current.scrollTop = 0;
       window.scrollTo(0, 0);
     },
@@ -874,7 +879,7 @@ export default function App() {
         case 'support':
           return <SupportScreen key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
         case 'training':
-          return <TrainingScreen key={key} initialSubTab={subTab || undefined} />;
+          return <TrainingScreen key={key} initialSubTab={subTab || undefined} onFabHiddenChange={setFabHidden} />;
         case 'labs':
           return (
             <InfoErrorBoundary label="Лаборатория">
@@ -973,7 +978,9 @@ export default function App() {
       <KvUpdateBanner />
       {appLocked && <NativeAppLock onUnlocked={() => setAppLocked(false)} />}
       {/* FAB быстрой записи — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
-      {isNativeApp() && !appLocked && initialized && <NativeFab onQuickLog={() => go('training', 'diary')} />}
+      {isNativeApp() && !appLocked && initialized && (
+        <NativeFab hidden={fabHidden} onQuickLog={() => go('training', 'diary')} />
+      )}
       {/* Офлайн-пилюля — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
       {isNativeApp() && !appLocked && initialized && <NativeOfflinePill />}
       {/* Режим тренера: угловая кнопка «в свой профиль» — пока режим включён.

@@ -853,7 +853,7 @@ export const ProgramManagerPanel: React.FC = () => {
   }, [mstep, editing?.meta.id, programs.length]);
 
   // F3.1: Undo/Redo history через useProgramUndo hook (извлечено из inline-кода)
-  const { pushSnapshot, undo, redo } = useProgramUndo(editing, setEditing);
+  const { pushSnapshot } = useProgramUndo(editing, setEditing);
   const onEditChange = useCallback(
     (next: UserProgram) => {
       pushSnapshot(next);
