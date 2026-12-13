@@ -280,7 +280,7 @@ export const AppUpdateBanner: React.FC = () => {
     setOta(false);
     setPhase('downloading');
     setProgress(0);
-    apkUrlsRef.current = await resolveDownloadUrls(release.apkUrl);
+    apkUrlsRef.current = await resolveDownloadUrls(release.apkUrl, { assetId: release.apkAssetId });
     apkUrlIndexRef.current = 0;
     await startApkFromCurrent();
   };
@@ -307,7 +307,7 @@ export const AppUpdateBanner: React.FC = () => {
     setProgress(0);
     // CDN-резолв → зеркала → прямой GitHub. После неудачи чистим бандл:
     // иначе следующий downloadBundle упадёт на ERROR_BUNDLE_EXISTS.
-    const urls = await resolveDownloadUrls(release.bundleUrl);
+    const urls = await resolveDownloadUrls(release.bundleUrl, { assetId: release.bundleAssetId });
     for (const url of urls) {
       const ok = await stageLiveBundle(release.version, url, setProgress);
       if (ok) {

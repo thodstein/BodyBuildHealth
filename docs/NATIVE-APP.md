@@ -920,12 +920,14 @@ npm run release:apk -- --no-push    # версии и тег локально, p
 (connect timeout). Оба пути обновления качают ассет по `browser_download_url`,
 поэтому без обхода не скачивается ни APK, ни OTA-бандл.
 
-Апдейтер сначала просит `/api/update-asset` (Vercel): эндпоинт через GitHub API
-(`Accept: application/octet-stream`, 302) получает подписанную ссылку
-`release-assets.githubusercontent.com` и отдаёт её приложению. Если эндпоинт
-недоступен — пробует зеркала `gh-proxy.com`/`ghfast.top`, затем прямой GitHub.
-Ручная установка без приложения (ссылка живёт ~1 час):
-`https://body-build-health.vercel.app/api/update-asset?tag=vX.Y.Z&name=app-release.apk&redirect=1`.
+Апдейтер сначала резолвит ссылку нативно: `CapacitorHttp` делает HEAD на
+`api.github.com/.../releases/assets/<id>` с `Accept: application/octet-stream`
+и `disableRedirects`, получает 302 `Location` — подписанный
+`release-assets.githubusercontent.com` (живёт ~1 ч). Если нативный резолв
+недоступен — пробует `/api/update-asset` (Vercel), затем зеркала
+`gh-proxy.com`/`ghfast.top`, затем прямой GitHub. Ручная установка без
+приложения: `https://body-build-health.vercel.app/api/update-asset?tag=vX.Y.Z&name=app-release.apk&redirect=1`
+(каждый клик резолвит свежую CDN-ссылку).
 
 ### Ручная сборка на GitHub (Actions → android-apk → Run workflow)
 

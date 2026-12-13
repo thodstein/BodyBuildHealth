@@ -18,6 +18,8 @@
 
 export interface UpdateAsset {
   name?: string;
+  /** GitHub REST: числовой id ассета (нужен для API-редиректа на CDN). */
+  id?: number;
   browser_download_url?: string;
   /** ungh.cc отдаёт то же поле под этим именем. */
   downloadUrl?: string;
@@ -31,6 +33,9 @@ export interface UpdateRelease {
   /** Прямая ссылка на web-bundle .zip (быстрое OTA) или null. */
   bundleUrl: string | null;
   notes: string;
+  /** id ассетов из GitHub REST — для резолва CDN без github.com. */
+  apkAssetId?: number;
+  bundleAssetId?: number;
 }
 
 export const UPDATE_STATE_KEY = 'he_app_update_v1';
@@ -106,26 +111,35 @@ export function assetUrl(asset: UpdateAsset): string {
  * Выбор APK из ассетов релиза: приоритет подписанному app-release.apk,
  * иначе первый .apk. Не-APK и записи без URL отбрасываются.
  */
-export function pickApkAssetUrl(assets: unknown): string | null {
+export function pickApkAsset(assets: unknown): UpdateAsset | null {
   if (!Array.isArray(assets)) return null;
   const apks = (assets as UpdateAsset[]).filter(
     (a) => a && /\.apk($|\?)/i.test(a.name || '') && assetUrl(a).length > 0,
   );
   if (apks.length === 0) return null;
-  const signed = apks.find((a) => /release/i.test(a.name || ''));
-  return assetUrl(signed ?? apks[0]);
+  return apks.find((a) => /release/i.test(a.name || '')) ?? apks[0];
+}
+
+export function pickApkAssetUrl(assets: unknown): string | null {
+  const asset = pickApkAsset(assets);
+  return asset ? assetUrl(asset) : null;
 }
 
 /**
  * Выбор web-бандла (.zip с dist) из ассетов релиза для OTA.
  * Имя канона: web-bundle-<tag>.zip (кладёт CI, см. android-apk.yml).
  */
-export function pickBundleAssetUrl(assets: unknown): string | null {
+export function pickBundleAsset(assets: unknown): UpdateAsset | null {
   if (!Array.isArray(assets)) return null;
   const found = (assets as UpdateAsset[]).find(
     (a) => a && /\.zip($|\?)/i.test(a.name || '') && /bundle/i.test(a.name || '') && assetUrl(a).length > 0,
   );
-  return found ? assetUrl(found) : null;
+  return found ?? null;
+}
+
+export function pickBundleAssetUrl(assets: unknown): string | null {
+  const asset = pickBundleAsset(assets);
+  return asset ? assetUrl(asset) : null;
 }
 
 /**
@@ -135,6 +149,7 @@ export function pickBundleAssetUrl(assets: unknown): string | null {
  * release-assets.githubusercontent.com (см. api/update-asset.ts).
  */
 const DEFAULT_ASSET_RESOLVER = 'https://body-build-health.vercel.app/api/update-asset';
+const REPO_SLUG = 'thodstein/BodyBuildHealth';
 
 export function updateAssetResolverUrl(): string {
   try {
@@ -144,6 +159,54 @@ export function updateAssetResolverUrl(): string {
     /* ignore */
   }
   return DEFAULT_ASSET_RESOLVER;
+}
+
+/** API-URL ассета: с `Accept: application/octet-stream` отвечает 302 на CDN. */
+export function assetApiUrl(assetId: number): string {
+  return `https://api.github.com/repos/${REPO_SLUG}/releases/assets/${assetId}`;
+}
+
+interface NativeHttp {
+  request?: (opts: Record<string, unknown>) => Promise<Record<string, unknown>>;
+}
+
+/**
+ * Нативный резолв (Android/iOS): CapacitorHttp делает HEAD с заголовком
+ * `Accept: application/octet-stream` и `disableRedirects` — GitHub отвечает
+ * 302, `Location` и есть подписанный CDN-URL. Не зависит от CORS и от
+ * доступности github.com (api.github.com при этом обычно жив).
+ */
+async function resolveViaNativeApi(assetId: number): Promise<string | null> {
+  if (!Number.isFinite(assetId) || assetId <= 0) return null;
+  let http: NativeHttp | null = null;
+  try {
+    const core = await import('@capacitor/core');
+    http = (core as unknown as { CapacitorHttp?: NativeHttp }).CapacitorHttp ?? null;
+  } catch {
+    return null;
+  }
+  if (!http?.request) return null;
+  for (const method of ['HEAD', 'GET'] as const) {
+    try {
+      const res = await http.request({
+        url: assetApiUrl(assetId),
+        method,
+        headers: { Accept: 'application/octet-stream' },
+        disableRedirects: true,
+        connectTimeout: 8000,
+        readTimeout: 8000,
+      });
+      const status = Number(res?.status ?? 0);
+      if (status >= 300 && status < 400) {
+        const headers = (res?.headers ?? {}) as Record<string, string>;
+        const location = headers.location || headers.Location || '';
+        if (typeof location === 'string' && /^https:\/\//i.test(location)) return location;
+      }
+    } catch {
+      /* пробуем следующий метод/фолбэк */
+    }
+  }
+  return null;
 }
 
 /**
@@ -160,17 +223,35 @@ export function downloadUrlVariants(url: string): string[] {
   return [...ASSET_MIRRORS.map((mirror) => `${mirror}${u}`), u];
 }
 
+export interface ResolveDownloadOptions {
+  /** id ассета из GitHub REST — включает нативный 302-резолв без сервера. */
+  assetId?: number;
+  fetchFn?: FetchFn;
+  timeoutMs?: number;
+}
+
 /**
- * Асинхронно расширяет список ссылок: подписанный CDN-URL из резолвера идёт
- * первым, чтобы скачивание не зависело от доступности github.com. Любой сбой
- * резолвера не блокирует обновление — остаются зеркала и прямой URL.
+ * Асинхронно расширяет список ссылок: подписанный CDN-URL идёт первым, чтобы
+ * скачивание не зависело от доступности github.com. Порядок: нативный
+ * API-редирект → Vercel-резолвер → зеркала → прямой URL. Любой сбой не
+ * блокирует обновление.
  */
-export async function resolveDownloadUrls(url: string, fetchFn?: FetchFn, timeoutMs = 8000): Promise<string[]> {
+export async function resolveDownloadUrls(url: string, options: ResolveDownloadOptions = {}): Promise<string[]> {
   const variants = downloadUrlVariants(url);
   if (variants.length === 0) return [];
+
+  // 1) Нативный резолв: работает даже если Vercel/прокси недоступны.
+  if (options.assetId) {
+    const cdn = await resolveViaNativeApi(options.assetId);
+    if (cdn) return [cdn, ...variants.filter((v) => v !== cdn)];
+  }
+
   if (variants[0] === url) return variants; // не GitHub-ассет — резолвер не нужен
-  const impl = fetchFn ?? (globalThis as unknown as { fetch?: FetchFn }).fetch;
+
+  // 2) Серверный резолвер (Vercel) — тот же 302, но без CapacitorHttp.
+  const impl = options.fetchFn ?? (globalThis as unknown as { fetch?: FetchFn }).fetch;
   if (typeof impl !== 'function') return variants;
+  const timeoutMs = options.timeoutMs ?? 8000;
   const ctrl = new AbortController();
   const timer = setTimeout(() => {
     try {
@@ -219,10 +300,19 @@ export function parseReleasePayload(payload: unknown): UpdateRelease | null {
   const version = parseVersionTag(String(inner.tag_name ?? inner.tag ?? inner.version ?? ''));
   if (!version) return null;
   const explicit = typeof inner.apkUrl === 'string' && inner.apkUrl ? inner.apkUrl : null;
-  const apkUrl = explicit ?? pickApkAssetUrl(inner.assets);
+  const apkAsset = pickApkAsset(inner.assets);
+  const bundleAsset = pickBundleAsset(inner.assets);
+  const apkUrl = explicit ?? (apkAsset ? assetUrl(apkAsset) : null);
   if (!apkUrl) return null;
   const notes = String(inner.body ?? inner.notes ?? inner.markdown ?? '').slice(0, 2000);
-  return { version, apkUrl, bundleUrl: pickBundleAssetUrl(inner.assets), notes };
+  return {
+    version,
+    apkUrl,
+    bundleUrl: bundleAsset ? assetUrl(bundleAsset) : null,
+    notes,
+    ...(apkAsset && typeof apkAsset.id === 'number' ? { apkAssetId: apkAsset.id } : {}),
+    ...(bundleAsset && typeof bundleAsset.id === 'number' ? { bundleAssetId: bundleAsset.id } : {}),
+  };
 }
 
 /** Один фид со своим таймаутом: любая проблема сети/формы = null. */

@@ -5,6 +5,7 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import {
   UPDATE_STATE_KEY,
+  assetApiUrl,
   compareVersions,
   downloadUrlVariants,
   fetchLatestRelease,
@@ -157,17 +158,41 @@ describe('download sources (github.com недоступен → CDN/зеркал
   it('11. резолвер ставит подписанный CDN-URL первым', async () => {
     const cdn = 'https://release-assets.githubusercontent.com/x.apk?sig=1';
     const stub = async () => ({ ok: true, json: async () => ({ url: cdn }) });
-    expect(await resolveDownloadUrls(ghUrl, stub)).toEqual([cdn, ...downloadUrlVariants(ghUrl)]);
+    expect(await resolveDownloadUrls(ghUrl, { fetchFn: stub })).toEqual([cdn, ...downloadUrlVariants(ghUrl)]);
   });
 
   it('12. сбой резолвера не блокирует обновление; не-github не резолвим', async () => {
     const fail = async () => {
       throw new Error('offline');
     };
-    expect(await resolveDownloadUrls(ghUrl, fail)).toEqual(downloadUrlVariants(ghUrl));
+    expect(await resolveDownloadUrls(ghUrl, { fetchFn: fail })).toEqual(downloadUrlVariants(ghUrl));
     const spy = vi.fn(async () => ({ ok: true, json: async () => ({}) }));
-    expect(await resolveDownloadUrls('https://example.com/app.apk', spy)).toEqual(['https://example.com/app.apk']);
+    expect(await resolveDownloadUrls('https://example.com/app.apk', { fetchFn: spy })).toEqual([
+      'https://example.com/app.apk',
+    ]);
     expect(spy).not.toHaveBeenCalled();
+  });
+
+  it('13. asset id из GitHub REST → API-URL для нативного 302-резолва', () => {
+    const rel = parseReleasePayload({
+      tag_name: 'v3.0.34',
+      assets: [
+        { id: 111, name: 'app-release.apk', browser_download_url: ghUrl.replace('v3.0.33', 'v3.0.34') },
+        {
+          id: 222,
+          name: 'web-bundle-v3.0.34.zip',
+          browser_download_url: 'https://github.com/x/y/releases/download/v3.0.34/b.zip',
+        },
+      ],
+    });
+    expect(rel?.apkAssetId).toBe(111);
+    expect(rel?.bundleAssetId).toBe(222);
+    expect(assetApiUrl(111)).toBe('https://api.github.com/repos/thodstein/BodyBuildHealth/releases/assets/111');
+    // ungh-фид id не отдаёт — полей быть не должно (не ломаем старый контракт).
+    const ungh = parseReleasePayload({
+      release: { tag: 'v3.0.34', assets: [{ name: 'app-release.apk', downloadUrl: 'https://x/r.apk' }] },
+    });
+    expect(ungh?.apkAssetId).toBeUndefined();
   });
 });
 
