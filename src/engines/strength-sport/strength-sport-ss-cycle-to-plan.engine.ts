@@ -28,6 +28,7 @@ import { SS_TAG_MUSCLES } from './strength-sport-day-types';
 import { TAPER_CESSATION_DAYS, WINWOOD_TAPER, WL_TAPER } from './strength-sport-taper.engine';
 import { applyDUP } from './strength-sport-dup';
 import {
+  applyVolumeByLift,
   applyVolumePipeline,
   clampVolumeWaveAmp,
   volumeWaveFactor,
@@ -653,6 +654,15 @@ export function buildSSCyclePlan(
         ? 'accessories'
         : 'all';
   const mastersVolPct = Math.max(0, Math.min(20, Math.round(Number((input as any).mastersVolumePct) || 0)));
+  // По-лифтовая волна (если задана).
+  const byLiftCfg: Record<string, unknown> | null = (input as any).volumeWaveByLift || null;
+  const hasByLift = !!byLiftCfg && ['snatch', 'cleanJerk', 'squat', 'pull'].some((k) => Number(byLiftCfg[k]) > 0);
+  const byLiftReport: Array<{
+    week: number;
+    before: number;
+    after: number;
+    families: Array<{ family: string; factor: number; before: number; after: number }>;
+  }> = [];
   let waveIdx = 0;
   const volumeReport: Array<VolumePipelineResult & { week: number }> = [];
   const deepWeeks: number[] = [];
@@ -1230,8 +1240,25 @@ export function buildSSCyclePlan(
     // пределом, поэтому финализатор не срежет волну обратно.
     // Единый проход объёма (adapt): волна × фаза × masters за один расчёт.
     if (mode === 'adapt' && !isDeload && !isTaper && !weekTaperApplied && !isOuterTaper) {
-      const waveFactor = waveAmp > 0 ? volumeWaveFactor(waveIdx, waveAmp) : 1;
-      if (waveAmp > 0) waveIdx++;
+      let waveFactor = waveAmp > 0 ? volumeWaveFactor(waveIdx, waveAmp) : 1;
+      if (waveAmp > 0 || hasByLift) {
+        if (hasByLift && byLiftCfg) {
+          const factors = {
+            snatch: volumeWaveFactor(waveIdx, clampVolumeWaveAmp(byLiftCfg.snatch)),
+            cleanJerk: volumeWaveFactor(waveIdx, clampVolumeWaveAmp(byLiftCfg.cleanJerk)),
+            squat: volumeWaveFactor(waveIdx, clampVolumeWaveAmp(byLiftCfg.squat)),
+            pull: volumeWaveFactor(waveIdx, clampVolumeWaveAmp(byLiftCfg.pull)),
+          };
+          const res = applyVolumeByLift(sessions, factors, {
+            perExerciseCap: waveLimitsBase.perExerciseCap,
+            maxSetsPerSession: waveLimitsBase.maxSets,
+            maxWeekSets: budget,
+          });
+          if (res.families.length) byLiftReport.push({ week: w, ...res });
+          waveFactor = 1;
+        }
+        waveIdx++;
+      }
       const phasePct = phasePlan.pct > 0 && phaseWeeks.has(w) ? phasePlan.pct : 0;
       const mastersPct = masters && mastersVolPct > 0 ? mastersVolPct : 0;
       const pipeline = applyVolumePipeline(sessions, {
@@ -1518,6 +1545,14 @@ export function buildSSCyclePlan(
     for (const pr of female.prompts) rationale.push(`♀ ${pr}`);
     if (female.phasePolicy) rationale.push(`♀ Фазы: индивидуально (McNulty 2020; D'Souza 2026), не по календарю`);
     if (phasePlan.note) rationale.push(phasePlan.note);
+  }
+  if (byLiftReport.length) {
+    const names: Record<string, string> = { snatch: 'рывок', cleanJerk: 'толчок', squat: 'присед', pull: 'тяги' };
+    const last = byLiftReport[byLiftReport.length - 1];
+    const amps = last.families.map((f) => `${names[f.family] || f.family} ${Math.round((f.factor - 1) * 100)}%`);
+    rationale.push(
+      `Волна по лифтам: ${amps.join(', ')} — факт по неделям ${byLiftReport.map((r) => `Н${r.week} ${r.before}→${r.after}`).join(', ')}`,
+    );
   }
   // Объём: одна строка по факту (волна/фаза/masters) + предупреждение о глубине.
   const waveWeeks = volumeReport.filter((r) => r.sources.some((x) => x.id === 'wave'));

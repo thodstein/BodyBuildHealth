@@ -234,6 +234,13 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(src).toContain('wlCategoryKg');
   });
 
+  it('волна по лифтам: контролы режима и четырёх семейств есть (source-guard)', () => {
+    const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
+    expect(src).toContain('label="Режим волны"');
+    expect(src).toContain('Волна ${label}, %');
+    expect(src).toContain('volumeWaveByLift');
+  });
+
   it('progHash не содержит volumeWavePct (волна — форма объёма, не новый мезо)', () => {
     const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
     const start = src.indexOf('const progHash = progHashOf({');

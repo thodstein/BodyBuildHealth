@@ -28,6 +28,17 @@ export interface VolumeWaveLimits {
 
 export type VolumeScope = 'all' | 'classics' | 'accessories';
 
+/** Семейство лифта для по-лифтовой волны. */
+export type WaveFamily = 'snatch' | 'cleanJerk' | 'squat' | 'pull';
+
+export function waveFamilyOf(id: string): WaveFamily | null {
+  if (/pull/.test(id)) return 'pull';
+  if (/snatch/.test(id)) return 'snatch';
+  if (/clean|jerk/.test(id)) return 'cleanJerk';
+  if (/squat/.test(id)) return 'squat';
+  return null;
+}
+
 export interface VolumeSource {
   id: 'wave' | 'phase' | 'masters';
   label: string;
@@ -107,18 +118,27 @@ export function applyVolumeTarget(
   factor: number,
   limits: VolumeWaveLimits,
   scope: VolumeScope = 'all',
+  filter?: (ex: StrengthSportExercise) => boolean,
 ): { before: number; after: number; requested: number; target: number } {
-  const before = setsOf(sessions);
+  const inFilter = (e: StrengthSportExercise) => !filter || filter(e);
+  const sumFiltered = () =>
+    sessions.reduce((a, s) => a + s.exercises.reduce((x, e) => x + (inFilter(e) ? e.sets : 0), 0), 0);
+  const before = sumFiltered();
+  const weekTotal = setsOf(sessions);
   const requested = Math.max(0, Math.round(before * factor));
   const cap = Math.max(1, Math.floor(limits.perExerciseCap || 5));
   const weekCap = Math.max(0, Math.floor(limits.maxWeekSets || 0));
-  const goal = weekCap > 0 ? Math.min(requested, weekCap) : requested;
+  // Недельный бюджет общий: цель семьи ограничена остатком бюджета недели.
+  const headroom = weekCap > 0 ? Math.max(0, weekCap - (weekTotal - before)) : Number.POSITIVE_INFINITY;
+  const goal = Math.min(requested, headroom);
 
   if (goal < before) {
     let diff = before - goal;
     const slots: Array<{ ex: StrengthSportExercise; floor: number }> = [];
     for (const sess of sessions) {
-      const candidates = sess.exercises.filter((e) => !hasOpener(e) && !isAttemptsOnly(e) && inScope(e, scope));
+      const candidates = sess.exercises.filter(
+        (e) => !hasOpener(e) && !isAttemptsOnly(e) && inScope(e, scope) && inFilter(e),
+      );
       for (const order of ['accessory', 'primary'] as const) {
         for (const e of candidates) {
           if ((e.role === 'primary' ? 'primary' : 'accessory') !== order) continue;
@@ -149,7 +169,7 @@ export function applyVolumeTarget(
         s.exercises.filter((e) => {
           const isPrimary = e.role === 'primary';
           if (kind === 'primary' ? !isPrimary : isPrimary) return false;
-          if (hasOpener(e) || !inScope(e, scope)) return false;
+          if (hasOpener(e) || !inScope(e, scope) || !inFilter(e)) return false;
           if (e.sets >= cap) return false;
           const sessTotal = s.exercises.reduce((a, x) => a + x.sets, 0);
           return sessTotal < limits.maxSetsPerSession;
@@ -176,7 +196,30 @@ export function applyVolumeTarget(
       if (!changed) break;
     }
   }
-  return { before, after: setsOf(sessions), requested, target: goal };
+  return { before, after: sumFiltered(), requested, target: goal };
+}
+
+export interface WaveByLiftResult {
+  before: number;
+  after: number;
+  families: Array<{ family: WaveFamily; factor: number; before: number; after: number }>;
+}
+
+/** Волна по семействам лифтов: у каждого своя амплитуда, наборы не пересекаются. */
+export function applyVolumeByLift(
+  sessions: StrengthSportSession[],
+  factors: Partial<Record<WaveFamily, number>>,
+  limits: VolumeWaveLimits,
+): WaveByLiftResult {
+  const before = setsOf(sessions);
+  const families: WaveByLiftResult['families'] = [];
+  for (const family of ['snatch', 'cleanJerk', 'squat', 'pull'] as const) {
+    const f = Number(factors[family]);
+    if (!Number.isFinite(f) || Math.abs(f - 1) < 0.001) continue;
+    const res = applyVolumeTarget(sessions, f, limits, 'all', (ex) => waveFamilyOf(ex.id) === family);
+    if (res.before > 0) families.push({ family, factor: f, before: res.before, after: res.after });
+  }
+  return { before, after: setsOf(sessions), families };
 }
 
 /** Совместимость: волна без фазы/masters, вся область. */

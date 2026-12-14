@@ -580,6 +580,13 @@ export const StrengthSportConstructor: React.FC = () => {
   const [femaleLutealPct, setFemaleLutealPct] = React.useState(0);
   const [mastersVolPct, setMastersVolPct] = React.useState(0);
   const [volumeWaveScope, setVolumeWaveScope] = React.useState<'all' | 'classics' | 'accessories'>('all');
+  const [waveMode, setWaveMode] = React.useState<'all' | 'byLift'>('all');
+  const [waveByLift, setWaveByLift] = React.useState<Record<'snatch' | 'cleanJerk' | 'squat' | 'pull', number>>({
+    snatch: 0,
+    cleanJerk: 0,
+    squat: 0,
+    pull: 0,
+  });
   const [femaleSymptomPct, setFemaleSymptomPct] = React.useState(0);
   // Заявленная категория IWF (предел в кг; 999 = «+»): приоритетнее массы тела
   // для групповой таблицы попыток (атлет 97 кг в категории 95 — это MW).
@@ -764,6 +771,7 @@ export const StrengthSportConstructor: React.FC = () => {
         femaleLutealVolumePct: femaleLutealPct,
         mastersVolumePct: mastersVolPct || undefined,
         volumeWaveScope,
+        volumeWaveByLift: waveMode === 'byLift' ? waveByLift : undefined,
         femaleSymptomVolumePct: femaleSymptomPct || undefined,
         checkinScore: checkinScore ?? undefined,
         wlCategoryKg: wlCategoryKg || undefined,
@@ -1985,7 +1993,7 @@ export const StrengthSportConstructor: React.FC = () => {
   );
 
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
-  const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
+  const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : waveMode === 'byLift' ? 'волна по лифтам' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
   const qualitySummary = weakPoints.length
     ? `Слабые: ${weakPoints.length}`
     : injuries.length
@@ -2427,6 +2435,46 @@ export const StrengthSportConstructor: React.FC = () => {
                       { id: 'accessories', label: 'Только аксессуары', desc: 'не трогая классику' },
                     ]}
                   />
+                  <StrengthPopupSelect
+                    label="Режим волны"
+                    value={waveMode}
+                    onChange={(v) => setWaveMode(v === 'byLift' ? 'byLift' : 'all')}
+                    options={[
+                      { id: 'all', label: 'Общая', desc: 'одна амплитуда на неделю' },
+                      { id: 'byLift', label: 'По лифтам', desc: 'своя амплитуда на семейство' },
+                    ]}
+                  />
+                  {waveMode === 'byLift' && (
+                    <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
+                      {(
+                        [
+                          ['snatch', 'Рывок'],
+                          ['cleanJerk', 'Толчок'],
+                          ['squat', 'Присед'],
+                          ['pull', 'Тяги'],
+                        ] as const
+                      ).map(([k, label]) => (
+                        <Field key={k} label={`${label}, %`}>
+                          <input
+                            type="number"
+                            min={0}
+                            max={20}
+                            step={1}
+                            aria-label={`Волна ${label}, %`}
+                            value={waveByLift[k]}
+                            onChange={(e) => {
+                              const v = Number(e.target.value);
+                              setWaveByLift((st) => ({
+                                ...st,
+                                [k]: Number.isFinite(v) ? Math.max(0, Math.min(20, Math.round(v))) : 0,
+                              }));
+                            }}
+                            style={INPUT}
+                          />
+                        </Field>
+                      ))}
+                    </div>
+                  )}
                 </>
               )}
             </div>

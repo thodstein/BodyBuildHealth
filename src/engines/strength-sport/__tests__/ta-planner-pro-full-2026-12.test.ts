@@ -406,6 +406,23 @@ describe('покрышка фиксированной массы, сани в с
   });
 });
 
+describe('волна по лифтам', () => {
+  it('своя амплитуда на семейство: рывок высок/база/низк, толчок и присед не тронуты', () => {
+    const base = build({ weeks: 8 });
+    const p = build({ weeks: 8, volumeWaveByLift: { snatch: 10, cleanJerk: 0, squat: 0, pull: 0 } } as any);
+    const setsOf = (plan: StrengthSportPlan, week: number, id: string) =>
+      plan.weeksData
+        .find((w) => w.week === week)!
+        .sessions.flatMap((x) => x.exercises)
+        .find((e) => e.id === id)?.sets;
+    expect(setsOf(p, 1, 'snatch')).toBeGreaterThanOrEqual(setsOf(base, 1, 'snatch')!);
+    expect(setsOf(p, 3, 'snatch')).toBeLessThan(setsOf(base, 3, 'snatch')!);
+    expect(setsOf(p, 3, 'clean_and_jerk')).toBe(setsOf(base, 3, 'clean_and_jerk'));
+    expect(setsOf(p, 3, 'squat')).toBe(setsOf(base, 3, 'squat'));
+    expect(p.rationale.join(' ')).toMatch(/Волна по лифтам:.*рывок -?\d+%/);
+  });
+});
+
 describe('персональная вероятность попытки: дневник + групповая априорка', () => {
   it('статистика по лифтам: 2 старта → 6 попыток на лифт', () => {
     const st = attemptLogStats([

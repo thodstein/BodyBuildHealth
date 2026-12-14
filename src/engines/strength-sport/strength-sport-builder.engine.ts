@@ -34,6 +34,7 @@ import { warmupRampFor } from './strength-sport-warmup';
 import { applyDUP } from './strength-sport-dup';
 import { applyIntensity } from './strength-sport-intensity';
 import {
+  applyVolumeByLift,
   applyVolumePipeline,
   clampVolumeWaveAmp,
   volumeWaveFactor,
@@ -770,6 +771,15 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
       : (input as any).volumeWaveScope === 'accessories'
         ? 'accessories'
         : 'all';
+  // По-лифтовая волна (если задана): у каждого семейства своя амплитуда.
+  const byLiftCfg: Record<string, unknown> | null = (input as any).volumeWaveByLift || null;
+  const hasByLift = !!byLiftCfg && ['snatch', 'cleanJerk', 'squat', 'pull'].some((k) => Number(byLiftCfg[k]) > 0);
+  const byLiftReport: Array<{
+    week: number;
+    before: number;
+    after: number;
+    families: Array<{ family: string; factor: number; before: number; after: number }>;
+  }> = [];
   let waveWeekIdx = 0;
   const volumeReport: Array<VolumePipelineResult & { week: number }> = [];
   const deepWeeks: number[] = [];
@@ -1516,8 +1526,24 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
     // Единый проход объёма: волна × фаза × masters за ОДИН расчёт (без
     // перемножения округлений), с логом вклада и порогом суммарного снижения.
     if (waveWorking && !weekHadTaper) {
-      const waveFactor = waveAmp > 0 ? volumeWaveFactor(waveWeekIdx, waveAmp) : 1;
-      if (waveAmp > 0) waveWeekIdx++;
+      let waveFactor = waveAmp > 0 ? volumeWaveFactor(waveWeekIdx, waveAmp) : 1;
+      if (waveAmp > 0 || hasByLift) {
+        if (hasByLift && byLiftCfg) {
+          // По-лифтовая волна: один проход на семейство (наборы не пересекаются).
+          // Каждое семейство идёт по тому же паттерну высок/база/низк,
+          // но со своей амплитудой.
+          const factors = {
+            snatch: volumeWaveFactor(waveWeekIdx, clampVolumeWaveAmp(byLiftCfg.snatch)),
+            cleanJerk: volumeWaveFactor(waveWeekIdx, clampVolumeWaveAmp(byLiftCfg.cleanJerk)),
+            squat: volumeWaveFactor(waveWeekIdx, clampVolumeWaveAmp(byLiftCfg.squat)),
+            pull: volumeWaveFactor(waveWeekIdx, clampVolumeWaveAmp(byLiftCfg.pull)),
+          };
+          const res = applyVolumeByLift(sessions, factors, waveLimits);
+          if (res.families.length) byLiftReport.push({ week: w, ...res });
+          waveFactor = 1; // общая волна не дублирует по-лифтовую
+        }
+        waveWeekIdx++;
+      }
       const phasePct = phasePlan.pct > 0 && phaseWeeks.has(w) ? phasePlan.pct : 0;
       const mastersPct = masters && mastersVolPct > 0 ? mastersVolPct : 0;
       const pipeline = applyVolumePipeline(sessions, {
@@ -1561,6 +1587,14 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   }
   // Волна объёма — отчёт по факту: параметр может примениться частично
   // (минимум сетов), и об этом надо сказать, а не обещать амплитуду.
+  if (byLiftReport.length) {
+    const names: Record<string, string> = { snatch: 'рывок', cleanJerk: 'толчок', squat: 'присед', pull: 'тяги' };
+    const last = byLiftReport[byLiftReport.length - 1];
+    const amps = last.families.map((f) => `${names[f.family] || f.family} ${Math.round((f.factor - 1) * 100)}%`);
+    rationale.push(
+      `Волна по лифтам: ${amps.join(', ')} — факт по неделям ${byLiftReport.map((r) => `Н${r.week} ${r.before}→${r.after}`).join(', ')}`,
+    );
+  }
   const waveFlatWeeks: number[] = [];
   const waveWeeks = volumeReport.filter((r) => r.sources.some((x) => x.id === 'wave'));
   if (waveAmp > 0 && waveWeeks.length) {
