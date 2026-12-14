@@ -12,6 +12,7 @@ import {
 import { mastersInfo } from '../strength-sport-ta-masters.engine';
 import { femaleLutealWeeks, femalePhasePlan, femaleScreen } from '../strength-sport-ta-female.engine';
 import { simulateContest } from '../strength-sport-contest-simulator.engine';
+import { betaQuantile } from '../strength-sport-attempt-log.engine';
 import { basePmFor, variantPmFactor } from '../strength-sport-pool.engine';
 import { applyVolumeWave } from '../strength-sport-volume-wave.engine';
 import {
@@ -468,6 +469,28 @@ describe('персональная вероятность попытки: дне
     expect(loadAttemptLog().length).toBe(24);
     saveAttemptLog([]);
     expect(loadAttemptLog()).toEqual([]);
+  });
+});
+
+describe('точный Beta-интервал персональной вероятности', () => {
+  it('квантили Beta(2,2): медиана 0.5, 10-й процентиль ≈ 0.196, 90-й ≈ 0.804', () => {
+    expect(betaQuantile(0.5, 2, 2)).toBeCloseTo(0.5, 2);
+    expect(betaQuantile(0.1, 2, 2)).toBeCloseTo(0.1958, 2);
+    expect(betaQuantile(0.9, 2, 2)).toBeCloseTo(0.8042, 2);
+    // Симметрия Beta(2,2).
+    expect(betaQuantile(0.1, 2, 2) + betaQuantile(0.9, 2, 2)).toBeCloseTo(1, 2);
+  });
+
+  it('интервал сужается с ростом числа попыток и накрывает оценку', () => {
+    const rows = WL_ATTEMPT_SUCCESS_BY_CLASS.male.MW.map((r) => r.snatch);
+    const few = attemptLiftProbability(rows, 3, 6);
+    const many = attemptLiftProbability(rows, 60, 120);
+    const width = (x: typeof few) => x.ci80[1] - x.ci80[0];
+    expect(width(many)).toBeLessThan(width(few));
+    for (const x of [few, many]) {
+      expect(x.ci80[0]).toBeLessThanOrEqual(x.p);
+      expect(x.ci80[1]).toBeGreaterThanOrEqual(x.p);
+    }
   });
 });
 

@@ -110,7 +110,9 @@ describe('80% интервал вероятности лифта', () => {
       expect(x.ci80[1]).toBeGreaterThanOrEqual(x.p);
     }
 
-    // нормальное приближение к Beta-постериору: mean ± 1.2816·se
+    // Точечная оценка — среднее Beta-постериора; интервал — точные квантили,
+    // поэтому для больших a,b он близок к нормальному приближению (±1.2816·se),
+    // но не обязан совпадать до третьего знака.
     const prior = rows.reduce((a, b) => a + b, 0) / rows.length / 100;
     const k = ATTEMPT_PRIOR_STRENGTH;
     const a = 8 + prior * k;
@@ -118,8 +120,13 @@ describe('80% интервал вероятности лифта', () => {
     const mean = a / (a + b);
     const se = Math.sqrt((a * b) / ((a + b) ** 2 * (a + b + 1)));
     expect(many.p).toBeCloseTo(mean, 3);
-    expect(many.ci80[0]).toBeCloseTo(Math.max(0, mean - 1.2816 * se), 3);
-    expect(many.ci80[1]).toBeCloseTo(Math.min(1, mean + 1.2816 * se), 3);
+    expect(many.ci80[0]).toBeGreaterThan(0);
+    expect(many.ci80[1]).toBeLessThan(1);
+    expect(many.ci80[0]).toBeLessThan(mean);
+    expect(many.ci80[1]).toBeGreaterThan(mean);
+    const exactWidth = many.ci80[1] - many.ci80[0];
+    const normalWidth = 2 * 1.2816 * se;
+    expect(Math.abs(exactWidth - normalWidth)).toBeLessThan(0.03);
   });
 });
 
