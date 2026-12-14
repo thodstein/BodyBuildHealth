@@ -13,6 +13,15 @@ export type DUPMode = 'off' | 'heavy_light' | 'wave';
  * ex.weight/reps/rir/sets — из фактических сетов, иначе карточка показывает
  * старый вес/повторы, а недельный тоннаж — старую раскладку.
  */
+/** Пометить сессию DUP-волной (pct = вес/ПМ, метка — отдельно). */
+function labelSession(sess: { exercises: StrengthSportExercise[] }, label: string): void {
+  for (const ex of sess.exercises) {
+    for (const ws of ex.workSets || []) {
+      if (!(ws as any).opener) (ws as any).dupLabel = label;
+    }
+  }
+}
+
 function syncAfterDup(ex: StrengthSportExercise): void {
   const sets = Array.isArray(ex.workSets) ? ex.workSets : [];
   if (!sets.length) return;
@@ -36,6 +45,7 @@ export function applyDUP(plan: StrengthSportPlan, mode: DUPMode = 'heavy_light')
       // Strongman event_day conjugate: max / dynamic / rep ротация внутри ивента
       if (isStrongman && sess.sessionTag === 'event_day') {
         const wave = idx % 3;
+        const sessionLabel = wave === 0 ? 'max' : wave === 1 ? 'дин' : 'реп';
         for (const ex of sess.exercises) {
           const isCarry = ['yoke', 'farmers', 'carry', 'husafell', 'frame', 'zercher'].some((k) => ex.id.includes(k));
           const isStone = ['stone', 'sandbag', 'keg', 'tire'].some((k) => ex.id.includes(k));
@@ -74,11 +84,13 @@ export function applyDUP(plan: StrengthSportPlan, mode: DUPMode = 'heavy_light')
             syncAfterDup(ex);
           }
         }
+        labelSession(sess, sessionLabel);
         return;
       }
       if (mode === 'wave') {
         // wave: тяж(90%) / средн(80%) / лёгк(70%) — pct относительно исходного 75-88
         const wave = idx % 3;
+        const sessionLabel = wave === 0 ? 'тяж' : wave === 1 ? 'сред' : 'лёг';
         for (const ex of sess.exercises) {
           if (wave === 0) {
             ex.rir = Math.max(0, ex.rir - 1);
@@ -115,8 +127,10 @@ export function applyDUP(plan: StrengthSportPlan, mode: DUPMode = 'heavy_light')
             syncAfterDup(ex);
           }
         }
+        labelSession(sess, sessionLabel);
       } else {
         const isHeavy = idx % 2 === 0;
+        const sessionLabel = isHeavy ? 'тяж' : 'лёг';
         for (const ex of sess.exercises) {
           if (isHeavy) {
             ex.rir = Math.max(0, ex.rir - 1);
@@ -149,6 +163,7 @@ export function applyDUP(plan: StrengthSportPlan, mode: DUPMode = 'heavy_light')
             syncAfterDup(ex);
           }
         }
+        labelSession(sess, sessionLabel);
       }
     });
   }

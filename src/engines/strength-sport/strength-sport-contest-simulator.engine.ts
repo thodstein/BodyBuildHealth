@@ -83,9 +83,13 @@ const EVENT_WM_KEY: Record<string, keyof StrengthSportWorkMax> = {
   car_deadlift_18: 'carDeadlift',
   car_deadlift_side: 'carDeadlift',
   deadlift_max: 'deadlift',
-  // покрышка: масса снаряда = нагрузка ивента (сани/волокуши — намеренно
-  // без прогноза: в weight заявки входит машина/платформа, не только снаряд)
+  // покрышка: масса снаряда = нагрузка ивента
   tire_flip: 'tire',
+  // сани/волокуши: если атлет ввёл массу саней — прогноз считается от неё;
+  // без поля — прежнее честное «нет данных» (в weight входит машина/платформа).
+  sled_push_sprint: 'sled',
+  sled_push: 'sled',
+  sled_drag: 'sled',
 };
 
 /** Тяговые/динамические ивенты: `weight` — это вес СНАРЯДА, а не нагрузка атлета. */
@@ -152,7 +156,12 @@ export function simulateContest(
   const strategyMult = strategy === 'conservative' ? 0.97 : strategy === 'aggressive' ? 1.03 : 1;
   const simEvents: ContestSimEvent[] = events.map((ev, idx) => {
     const wm = workMaxForEvent(ev.id, workMax);
-    const target = eventTargetWeight(ev);
+    // Сани: при введённой массе снаряда вес заявки — сопоставимая нагрузка.
+    const sledTarget =
+      String(ev.id).startsWith('sled') && Number((workMax as any)?.sled) > 0 && Number(ev.weight) > 0
+        ? Number(ev.weight)
+        : null;
+    const target = sledTarget ?? eventTargetWeight(ev);
     let ratio = 0;
     let hasData = false;
     let noDataReason: string | undefined;

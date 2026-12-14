@@ -48,6 +48,12 @@ const IRON_PROMPT =
   'PMID 39536912). Проверьте ферритин; дозу и сроки назначает врач.';
 const CONTRACEPTION_NOTE =
   'Оральные контрацептивы не снижают силу и гипертрофию: ES 0.10 и 0.01 (Nolan 2024, PMID 37755666).';
+const REDS_PROMPT =
+  'RED-S (IOC 2023, PMID 37752011): резкое снижение веса, отсутствие менструаций, постоянная усталость, ' +
+  'частые переломы — повод к врачу, а не «ещё один блок».';
+const PERIMENOPAUSE_PROMPT =
+  'Перименопауза (≈40-55): приливы, сон, суставы — объём корректируется по самочувствию, а не по календарю ' +
+  '(Huebner 2023, PMID 37620827).';
 const PHASE_POLICY =
   'Фазовых коррекций объёма по умолчанию нет: мета-анализ не находит систематического влияния фазы на силу ' +
   "(ES −0.06, McNulty 2020, PMID 32661839), RCT фазовой периодизации различий не дал (D'Souza 2026, " +
@@ -153,6 +159,8 @@ export function femaleScreen(input?: FemaleScreenInput | null): FemaleScreenResu
   prompts.push(RECOVERY_PROMPT);
   if (input.menopause) prompts.push(MENOPAUSE_PROMPT);
   prompts.push(IRON_PROMPT);
+  prompts.push(REDS_PROMPT);
+  prompts.push(PERIMENOPAUSE_PROMPT);
   prompts.push(ACL_PROMPT);
 
   return {

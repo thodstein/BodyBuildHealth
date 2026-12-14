@@ -11,6 +11,7 @@ import {
 } from '../strength-sport-attempts.engine';
 import { mastersInfo } from '../strength-sport-ta-masters.engine';
 import { femaleLutealWeeks, femalePhasePlan, femaleScreen } from '../strength-sport-ta-female.engine';
+import { simulateContest } from '../strength-sport-contest-simulator.engine';
 import { basePmFor, variantPmFactor } from '../strength-sport-pool.engine';
 import { applyVolumeWave } from '../strength-sport-volume-wave.engine';
 import {
@@ -332,7 +333,75 @@ describe('единый конвейер объёма: область, метки
       mastersVolumePct: 20,
       volumeWavePct: 20,
     } as any);
-    expect((p.validation?.warnings || []).join(' ')).toMatch(/Суммарное снижение объёма > 30%/);
+    expect((p.validation?.warnings || []).join(' ')).toMatch(/ограничено −30%/);
+    // Неделя 3: запрошено 0.8×0.8×0.8 = −49%, применён предел −30%.
+    const base = build({ sex: 'female', age: 50, weeks: 8, startDate: '2027-01-04' } as any);
+    const w3 = (x: StrengthSportPlan) => Number(x.weeksData.find((w) => w.week === 3)?.totalSets);
+    expect(w3(p)).toBeGreaterThanOrEqual(Math.round(w3(base) * 0.68));
+  });
+});
+
+describe('покрышка фиксированной массы, сани в симуляторе, DUP-метки, RED-S', () => {
+  it('tireFixedMass: все подходы на массе снаряда, без поля — прогрессия от снаряда', () => {
+    const sm = {
+      mode: 'strongman',
+      goal: 'strength',
+      level: 'intermediate',
+      weeks: 6,
+      daysPerWeek: 4,
+      equipment: ['barbell', 'other'],
+      workMax: {
+        deadlift: 220,
+        backSquat: 180,
+        overheadPress: 80,
+        logPress: 90,
+        yokeWalk: 300,
+        farmersWalk: 120,
+        atlasStone: 120,
+        tire: 300,
+      },
+    } as any;
+    const fixed = build({ ...sm, tireFixedMass: true } as any);
+    const prog = build(sm);
+    const tireOf = (p: StrengthSportPlan, week: number) =>
+      p.weeksData
+        .find((w) => w.week === week)!
+        .sessions.flatMap((x) => x.exercises)
+        .find((e) => e.id === 'tire_flip');
+    const f = tireOf(fixed, 1);
+    const g = tireOf(prog, 1);
+    expect(f?.weight).toBe(300);
+    expect(f?.workSets.every((ws) => ws.weight === 300)).toBe(true);
+    expect(g?.weight).not.toBe(300);
+    expect(f?.comment).toMatch(/фиксированная масса снаряда 300 кг/);
+  });
+
+  it('симулятор: сани считаются от массы снаряда, без поля — «нет данных»', () => {
+    const contest = { name: 't', events: [{ id: 'sled_drag', format: 'max', weight: 250 }] } as any;
+    const withSled = simulateContest(contest, { sled: 250 } as any);
+    expect(withSled?.events[0]?.hasData).toBe(true);
+    const without = simulateContest(contest, {} as any);
+    expect(without?.events[0]?.hasData).toBe(false);
+  });
+
+  it('DUP-метка сохраняется отдельно от pct (вес/ПМ)', () => {
+    const p = build({ dupMode: 'wave', weeks: 8 } as any);
+    const labels = new Set(
+      p.weeksData
+        .flatMap((w) => w.sessions)
+        .flatMap((x) => x.exercises)
+        .flatMap((e) => e.workSets.map((ws) => (ws as any).dupLabel))
+        .filter(Boolean),
+    );
+    expect(labels.size).toBeGreaterThan(0);
+    for (const l of labels) expect(['тяж', 'сред', 'лёг']).toContain(l);
+  });
+
+  it('женский модуль: RED-S и перименопауза в подсказках', () => {
+    const f = femaleScreen({})!;
+    expect(f.prompts.join(' ')).toMatch(/RED-S/);
+    expect(f.prompts.join(' ')).toMatch(/37752011/);
+    expect(f.prompts.join(' ')).toMatch(/Перименопауза/);
   });
 });
 

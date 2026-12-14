@@ -175,6 +175,8 @@ export interface StrengthSportInput {
   checkinScore?: number;
   /** Область волны: вся неделя / только классика / только аксессуары. */
   volumeWaveScope?: 'all' | 'classics' | 'accessories';
+  /** Покрышка фиксированной массы: вес = масса снаряда, прогрессия в повторах. */
+  tireFixedMass?: boolean;
   /** Пользовательское снижение объёма для masters, % (0-20; норм в литературе нет). */
   mastersVolumePct?: number;
   // Заявленный entry total для 20-кг правила IWF (пусто = сумма ПМ).
@@ -268,6 +270,8 @@ export interface StrengthSportSet {
   rir: number;
   weight: number;
   pct?: number; // % от ПМ движения
+  /** Метка DUP-волны (тяж/сред/лёг или max/дин/реп) — pct теперь = вес/ПМ. */
+  dupLabel?: string;
   tempo?: string;
   restSeconds?: number;
   distanceM?: number; // для carries: дистанция

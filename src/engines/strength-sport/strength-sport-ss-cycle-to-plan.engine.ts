@@ -1538,7 +1538,7 @@ export function buildSSCyclePlan(
   }
   if (deepWeeks.length) {
     warnings.push(
-      `Суммарное снижение объёма > 30% в неделях ${deepWeeks.join(', ')} (волна + фаза + masters) — проверьте, не слишком ли глубоко`,
+      `Суммарное снижение объёма ограничено −30% в неделях ${deepWeeks.join(', ')} (волна + фаза + masters) — запрошено глубже, применён предел`,
     );
   }
   if (waveAmp > 0 && mode === 'faithful') {

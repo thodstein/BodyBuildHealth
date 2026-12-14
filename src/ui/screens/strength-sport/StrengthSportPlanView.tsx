@@ -1244,6 +1244,21 @@ export const StrengthSportPlanView: React.FC<Props> = ({
                                       >
                                         {ex.sets}×{ex.reps}
                                       </span>
+                                      {(ex.workSets?.[0] as any)?.dupLabel && (
+                                        <span
+                                          style={{
+                                            fontSize: 10,
+                                            fontWeight: 800,
+                                            padding: '2px 6px',
+                                            borderRadius: 5,
+                                            background: 'rgba(255,255,255,0.06)',
+                                            color: '#fff',
+                                            border: '0.5px solid rgba(255,255,255,0.12)',
+                                          }}
+                                        >
+                                          DUP {(ex.workSets[0] as any).dupLabel}
+                                        </span>
+                                      )}
                                       <span
                                         style={{
                                           fontSize: 11,

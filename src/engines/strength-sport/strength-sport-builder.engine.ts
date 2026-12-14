@@ -1256,6 +1256,16 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
           }
         }
         // medley hint for event_day with multiple carries
+        // Покрышка фиксированной массы: снаряд не «прогрессируется» процентами —
+        // все подходы на массе покрышки, прогрессия идёт повторами/сетами.
+        if (id === 'tire_flip' && (input as any).tireFixedMass && Number((input.workMax as any)?.tire) > 0) {
+          finalWeight = Number((input.workMax as any).tire);
+          // workSets уже собраны с прогрессией — переписываем веса на массу снаряда.
+          for (const ws of workSets) ws.weight = finalWeight;
+          techniqueNote = techniqueNote
+            ? `${techniqueNote} · фиксированная масса снаряда ${finalWeight} кг`
+            : `фиксированная масса снаряда ${finalWeight} кг`;
+        }
         const ex: StrengthSportExercise = {
           id,
           name: meta.name,
@@ -1661,7 +1671,7 @@ export function buildStrengthSportPlan(input: StrengthSportInput): StrengthSport
   }
   if (deepWeeks.length) {
     warnings.push(
-      `Суммарное снижение объёма > 30% в неделях ${deepWeeks.join(', ')} (волна + фаза + masters) — проверьте, не слишком ли глубоко`,
+      `Суммарное снижение объёма ограничено −30% в неделях ${deepWeeks.join(', ')} (волна + фаза + masters) — запрошено глубже, применён предел`,
     );
   }
   // P0-5 честность: пустой/невалидный workMax не должен молча давать «веса из воздуха».

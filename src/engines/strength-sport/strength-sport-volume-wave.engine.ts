@@ -49,6 +49,8 @@ export interface VolumePipelineResult {
   sources: VolumeSource[];
   /** Суммарное снижение > 30% — повод предупредить. */
   tooDeep: boolean;
+  /** Запрошенное снижение ограничено −30% (защита от «тройного» снижения). */
+  clamped: boolean;
 }
 
 /** Множитель недели по индексу рабочей недели: высокая → база → низкая. */
@@ -202,7 +204,9 @@ export function applyVolumePipeline(
   const wave = Number.isFinite(Number(opts.waveFactor)) ? Number(opts.waveFactor) : 1;
   const phase = Math.max(0, Math.min(20, Number(opts.phasePct) || 0)) / 100;
   const masters = Math.max(0, Math.min(20, Number(opts.mastersPct) || 0)) / 100;
-  const factor = wave * (1 - phase) * (1 - masters);
+  const requestedFactor = wave * (1 - phase) * (1 - masters);
+  // Защита от тройного снижения: больше −30% не применяем, но честно сообщаем.
+  const factor = Math.max(0.7, requestedFactor);
   const sources: VolumeSource[] = [];
   if (Math.abs(wave - 1) > 0.001) {
     sources.push({ id: 'wave', label: 'волна', factor: wave });
@@ -212,11 +216,21 @@ export function applyVolumePipeline(
 
   const before = setsOf(sessions);
   if (!sources.length) {
-    return { before, after: before, requested: before, target: before, factor: 1, pct: 0, sources, tooDeep: false };
+    return {
+      before,
+      after: before,
+      requested: before,
+      target: before,
+      factor: 1,
+      pct: 0,
+      sources,
+      tooDeep: false,
+      clamped: false,
+    };
   }
   const res = applyVolumeTarget(sessions, factor, opts.limits, opts.scope || 'all');
   const pct = res.before > 0 ? Math.round(((res.after - res.before) / res.before) * 100) : 0;
-  return { ...res, factor, pct, sources, tooDeep: pct <= -30 };
+  return { ...res, factor, pct, sources, tooDeep: requestedFactor < 0.7, clamped: requestedFactor < 0.7 };
 }
 
 /** Человекочитаемая строка для rationale (единая для builder и цикла). */
