@@ -241,6 +241,13 @@ describe('конструктор: волна объёма и снаряды', ()
     expect(src).toContain('volumeWaveByLift');
   });
 
+  it('по-блочные цели сезона: переключатель и поля есть (source-guard)', () => {
+    const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
+    expect(src).toContain('ariaLabel="Цели по блокам"');
+    expect(src).toContain('Блок ${ph.label}, нед');
+    expect(src).toContain('blockWeeks');
+  });
+
   it('progHash не содержит volumeWavePct (волна — форма объёма, не новый мезо)', () => {
     const src = readFileSync('src/ui/screens/strength-sport/StrengthSportConstructor.tsx', 'utf8');
     const start = src.indexOf('const progHash = progHashOf({');

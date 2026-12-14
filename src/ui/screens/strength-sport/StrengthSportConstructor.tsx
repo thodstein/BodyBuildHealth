@@ -93,6 +93,7 @@ import { isIsoDate, localIsoDate, mondayOfIso, parseLocalIsoDate } from '../../.
 import { buildAnnualFromSSCycles } from '../../../engines/strength-sport/strength-sport-ss-annual.engine';
 import {
   seasonPresetsFor,
+  getSeasonPreset,
   recommendSeasonPlan,
   seasonInputSignature,
   seasonExtendTarget,
@@ -573,6 +574,8 @@ export const StrengthSportConstructor: React.FC = () => {
   // Горизонт сезона (4–52) отдельно от слайдера мезоцикла (2–16): кнопка
   // «расширить горизонт» не должна писать 26 в поле, которое обрежет builder.
   const [seasonHorizon, setSeasonHorizon] = React.useState<number | null>(initialSeason?.requestedWeeks ?? null);
+  // По-блочные цели (нед на фазу пресета); null = пропорционально горизонту.
+  const [seasonBlockWeeks, setSeasonBlockWeeks] = React.useState<number[] | null>(null);
   // Фазовый режим и masters-объём — параметры пользователя (выкл/0 по умолчанию).
   const [femalePhaseMode, setFemalePhaseMode] = React.useState<'off' | 'calendar' | 'symptoms'>('off');
   const [femaleCycleStart, setFemaleCycleStart] = React.useState('');
@@ -1662,6 +1665,7 @@ export const StrengthSportConstructor: React.FC = () => {
       // Меньше мезоцикла сезон не строим — иначе «сезон 8» собирался бы при
       // 16-недельном мезоцикле.
       weeks: Math.max(weeks, seasonHorizon ?? 0),
+      blockWeeks: seasonBlockWeeks || undefined,
       goal,
       competitionDate: competitionDate || undefined,
       startDate,
@@ -1677,6 +1681,7 @@ export const StrengthSportConstructor: React.FC = () => {
       days,
       weeks,
       seasonHorizon,
+      seasonBlockWeeks,
       goal,
       competitionDate,
       equipment,
@@ -4454,6 +4459,56 @@ export const StrengthSportConstructor: React.FC = () => {
                         Авто = слайдер мезоцикла ({weeks} нед); 4-52 - вручную
                       </div>
                     </Field>
+                    {(() => {
+                      const preset = seasonPlan?.presetId ? getSeasonPreset(seasonPlan.presetId) : undefined;
+                      const phases = preset?.phases || [];
+                      if (!phases.length) return null;
+                      return (
+                        <div style={{ marginTop: 8 }}>
+                          <BbRowSwitch
+                            checked={!!seasonBlockWeeks}
+                            onChange={(v) =>
+                              setSeasonBlockWeeks(v ? phases.map((p) => Math.max(1, Math.min(12, p.weight))) : null)
+                            }
+                            icon="📐"
+                            accent="#30d158"
+                            ariaLabel="Цели по блокам"
+                            title="Цели по блокам"
+                            desc="свои недели на каждую фазу"
+                          />
+                          {seasonBlockWeeks && (
+                            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginTop: 8 }}>
+                              {phases.map((ph, i) => (
+                                <Field key={`${ph.phase}-${i}`} label={ph.label}>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={12}
+                                    step={1}
+                                    aria-label={`Блок ${ph.label}, нед`}
+                                    value={seasonBlockWeeks[i] ?? ph.weight}
+                                    onChange={(e) => {
+                                      const v = Number(e.target.value);
+                                      setSeasonBlockWeeks((prev) => {
+                                        const base = prev ? [...prev] : phases.map((p) => p.weight);
+                                        base[i] = Number.isFinite(v)
+                                          ? Math.max(1, Math.min(12, Math.round(v)))
+                                          : phases[i]?.weight || 1;
+                                        return base;
+                                      });
+                                    }}
+                                    style={INPUT}
+                                  />
+                                </Field>
+                              ))}
+                              <div style={{ gridColumn: '1 / -1', fontSize: 10, color: '#fff', opacity: 0.6 }}>
+                                Сумма задаёт горизонт; тейпер ограничен 2 нед; при датах старта цели игнорируются.
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()}
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
                       <button
                         data-ss="season-recommend"

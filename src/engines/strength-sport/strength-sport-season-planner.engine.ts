@@ -200,6 +200,11 @@ export interface SSSeasonInput {
   cycleConsent?: boolean;
   weakPoints?: string[];
   /**
+   * По-блочные цели (нед) в порядке фаз пресета. Пусто = пропорционально
+   * горизонту. При заданных датах старта игнорируется (горизонт = календарь).
+   */
+  blockWeeks?: number[];
+  /**
    * Начало плана (календарная дата). Вместе с `competitionDate` включает
    * планирование ОТ ДАТЫ СТАРТА: горизонт = недель до старта, а короткое окно
    * (4-16 нед) переключает сезон на соревновательный блок `comp_prep`.
@@ -529,8 +534,36 @@ export function recommendSeasonPlan(input: SSSeasonInput): SSSeasonPlan {
         `До старта ${dw} нед — очень короткое окно: реальный пик требует 8+ нед подготовки (сезон собран best-effort)`,
       );
   }
-  const scaled = scalePresetPhases(preset, horizon);
-  rationale.push(`🧭 Сезон: ${preset.label} · горизонт ${horizon} нед`);
+  // По-блочные цели: пользователь задаёт недели на фазу пресета. Календарь
+  // старта приоритетнее — тогда цели игнорируются с честным предупреждением.
+  const customWeeks =
+    Array.isArray(input.blockWeeks) && input.blockWeeks.length
+      ? input.blockWeeks.map((w) => {
+          const n = Math.round(Number(w) || 0);
+          return Math.max(1, Math.min(12, Number.isFinite(n) ? n : 1));
+        })
+      : null;
+  const useBlockWeeks = !!customWeeks && !useDateHorizon;
+  if (customWeeks && useDateHorizon) {
+    warnings.push('По-блочные цели игнорируются: горизонт задан датами старта/соревнования');
+  }
+  if (useBlockWeeks) {
+    horizon = customWeeks!.reduce((a, b) => a + b, 0);
+  }
+  const scaled = useBlockWeeks
+    ? preset.phases.map((p, i) => {
+        const target = customWeeks![i] ?? Math.max(1, Math.round((p.weight / presetTotal) * horizon));
+        const clamped = p.phase === 'taper' ? Math.min(2, target) : target;
+        return { ...p, targetWeeks: clamped };
+      })
+    : scalePresetPhases(preset, horizon);
+  if (useBlockWeeks) {
+    rationale.push(
+      `📐 По-блочные цели: ${scaled.map((p) => `${p.label} ${p.targetWeeks}`).join(' + ')} = ${horizon} нед`,
+    );
+  } else {
+    rationale.push(`🧭 Сезон: ${preset.label} · горизонт ${horizon} нед`);
+  }
   if (horizon > 52)
     warnings.push(`Горизонт ${horizon} нед > 52 — типичный сезон ≤52; рассмотрите два сезона или двухпиковый пресет`);
   if (input.competitionDate)

@@ -125,6 +125,49 @@ describe('снаряд: вес покрышки/саней — не прокси
   });
 });
 
+describe('сезон: по-блочные цели', () => {
+  it('blockWeeks задаёт недели на фазы, горизонт = сумма, цели в блоках', () => {
+    const p = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      weeks: 24,
+      daysPerWeek: 4,
+      presetId: 'single_peak',
+      blockWeeks: [6, 8, 6, 4, 2],
+    } as any);
+    expect(p.requestedWeeks).toBe(26);
+    expect(p.blocks.map((b) => b.targetWeeks).slice(0, 5)).toEqual([6, 8, 6, 4, 2]);
+    expect(p.rationale.join(' ')).toMatch(/По-блочные цели:.*= 26 нед/);
+  });
+
+  it('тейпер по-блочно ограничен 2 нед', () => {
+    const p = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      weeks: 24,
+      daysPerWeek: 4,
+      presetId: 'single_peak',
+      blockWeeks: [6, 8, 6, 4, 5],
+    } as any);
+    const taper = p.blocks.find((b) => b.phase === 'taper');
+    if (taper) expect(taper.targetWeeks).toBeLessThanOrEqual(2);
+  });
+
+  it('при датах старта по-блочные цели игнорируются с предупреждением', () => {
+    const p = recommendSeasonPlan({
+      mode: 'weightlifting',
+      level: 'intermediate',
+      weeks: 24,
+      daysPerWeek: 4,
+      startDate: '2027-01-04',
+      competitionDate: '2027-06-14',
+      blockWeeks: [6, 8, 6, 4, 2],
+    } as any);
+    expect(p.warnings.join(' ')).toMatch(/По-блочные цели игнорируются/);
+    expect(p.rationale.join(' ')).not.toMatch(/По-блочные цели:/);
+  });
+});
+
 describe('сезон: расширение горизонта 24 → N по кнопке', () => {
   it('seasonExtendTarget: только когда фактическая длина больше заявленной и ≤52', () => {
     expect(seasonExtendTarget({ totalWeeks: 26, requestedWeeks: 24 })).toBe(26);
