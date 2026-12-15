@@ -1806,6 +1806,8 @@ export const CombatConstructor: React.FC = () => {
         outsideLoad: outsideEnabled && !sparringEnabled ? outside : null,
         sparringLoad: yearSparringLoad,
         equipmentInventory: gymInventory || undefined,
+        testWeekEvery: testWeekEvery > 0 ? testWeekEvery : undefined,
+        fightSim: fightSim === true ? true : undefined,
         acwr: acwr as any,
         peds: extra.peds,
         pedDoses: extra.pedDoses,

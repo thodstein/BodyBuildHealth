@@ -81,6 +81,7 @@ import { applyCombatDUP } from './combat-dup';
 import { applyCombatIntensity } from './combat-intensity';
 import { weightForCombatExerciseResolved, snapCombatWeightToEquipment } from './combat-workmax';
 import { CB_EQUIPMENT, cbEquipmentOf, equipmentAllows } from './combat-equipment';
+import { hasCombatWeightData, normalizeCombatInventory } from './combat-inventory';
 import { sparringToOutsideLoad, sparringWeeklyLoad, sparringSummary } from './combat-sparring.engine';
 import {
   teenCombatGates,
@@ -1507,6 +1508,12 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
   // G13: база до мезо-бампа — кап +6% меряется от неё, а не от уже поднятого мезоциклом веса.
   const factBaseMap: NonNullable<CombatInput['diaryFactBase']> = input.diaryFactBase || {};
   const factLogged = new Set<string>();
+  // Прогрессия +2%/2нед у снарядов с шагом стойки (гантели/гиря/тренажёр/блок):
+  // если %-прибавка не переводит вес на следующий шаг, неделя честно попадает сюда.
+  const progressionBlockedByStep = new Map<string, number[]>();
+  const hasEquipmentWeightGrid =
+    (Array.isArray(input.equipment) && input.equipment.length > 0) ||
+    hasCombatWeightData(normalizeCombatInventory(input.equipmentInventory));
   for (let w = 1; w <= weeks; w++) {
     // G10: форс-делод на триггерной неделе; после неё — сдвиг фаз ATR на неделю
     // от БАЗОВОГО канона, но без второго делода и без потери реализации:
@@ -1826,7 +1833,32 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
           }
         } else if (weight > 0 && !deload && !taper && goal !== 'weight_cut') {
           const progMult = Math.min(1.06, 1 + 0.02 * Math.floor((w - 1) / 2));
-          if (progMult > 1) weight = roundWeightCB(weight * progMult, weight < 20);
+          if (progMult > 1) {
+            const eqClass = cbEquipmentOf(id);
+            const stepGear =
+              eqClass === 'dumbbell' || eqClass === 'kettlebell' || eqClass === 'machine' || eqClass === 'cable';
+            const candidate = roundWeightCB(weight * progMult, weight < 20);
+            let snapped = snapCombatWeightToEquipment(id, candidate, input.equipment, input.equipmentInventory);
+            // 2.5-округление (штанговый шаг) съедает +2%/+4% у шага 2 кг/стойки:
+            // проверяем неокруглённый кандидат по реальной сетке снаряда, прежде чем
+            // объявлять прогрессию упёршейся в шаг.
+            if (stepGear && hasEquipmentWeightGrid && !(snapped > weight)) {
+              const rawSnapped = snapCombatWeightToEquipment(
+                id,
+                weight * progMult,
+                input.equipment,
+                input.equipmentInventory,
+              );
+              if (rawSnapped > weight) snapped = rawSnapped;
+            }
+            if (snapped > weight) {
+              weight = snapped;
+            } else if (stepGear) {
+              const blockedWeeks = progressionBlockedByStep.get(id) || [];
+              if (!blockedWeeks.includes(w)) blockedWeeks.push(w);
+              progressionBlockedByStep.set(id, blockedWeeks);
+            }
+          }
         }
         // Э1.4: дневниковая авторегуляция — просадка группы e1RM >5% снижает вес и повышает RIR
         if (weight > 0 && !deload && !taper) {
@@ -2253,6 +2285,15 @@ export function buildCombatPlan(input: CombatInput): CombatPlan {
       ...(inSeasonWeek ? { inSeason: true } : {}),
       ...(isPostFight ? { postFight: true } : {}),
     });
+  }
+
+  // Одна честная строка: где плановая +2%/2нед не смогла поднять вес из-за шага
+  // снаряда (без медицинских утверждений — только факт сетки весов).
+  if (progressionBlockedByStep.size > 0) {
+    const blockedIds = [...progressionBlockedByStep.keys()].join(', ');
+    rationale.push(
+      `📈 Прогрессия упирается в шаг снаряда: ${blockedIds} — укажите точный workMax или следующий вес в инвентаре.`,
+    );
   }
 
   // conditioning (отдельно от зала, не ломает сессии)

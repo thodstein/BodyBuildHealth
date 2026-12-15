@@ -389,3 +389,70 @@ describe('G13 · идемпотентность и стабильность пл
     expect(plain.id).toBe('cb_1d87lwp');
   });
 });
+
+describe('G13 · плановая прогрессия +2%/2нед и шаг снаряда', () => {
+  const stepLines = (plan: CombatPlan) =>
+    plan.rationale.filter((r) => r.startsWith('📈 Прогрессия упирается в шаг снаряда:'));
+
+  it('24 кг гантель остаётся 24 из-за стойки [20,24,28] — rationale называет id', () => {
+    const p = build({
+      equipment: ['dumbbell'],
+      equipmentInventory: { dbSteps: [20, 24, 28] },
+    });
+    expect(exerciseOf(p, 'goblet_squat', 1)?.weight).toBe(24);
+    expect(exerciseOf(p, 'goblet_squat', 3)?.weight).toBe(24);
+    expect(exerciseOf(p, 'goblet_squat', 5)?.weight).toBe(24);
+    const lines = stepLines(p);
+    expect(lines).toHaveLength(1);
+    expect(lines[0]).toContain('goblet_squat');
+    expect(lines[0]).toContain('укажите точный workMax или следующий вес в инвентаре');
+  });
+
+  it('стойка [20,22,24,26]: при множителе 1.06 (нед 7) прогрессия доходит до 26', () => {
+    const p = build({
+      weeks: 10,
+      equipment: ['dumbbell'],
+      equipmentInventory: { dbSteps: [20, 22, 24, 26] },
+    });
+    expect(exerciseOf(p, 'goblet_squat', 3)?.weight).toBe(24);
+    expect(exerciseOf(p, 'goblet_squat', 7)?.weight).toBe(26);
+  });
+
+  it('штанга 2.5 кг идёт штатно — строки про шаг снаряда нет', () => {
+    const p = build({ equipment: ['barbell'] });
+    expect(exerciseOf(p, 'bench_bar', 3)?.weight).toBe(102.5);
+    expect(exerciseOf(p, 'bench_bar', 5)?.weight).toBe(105);
+    expect(stepLines(p)).toEqual([]);
+  });
+
+  it('weight_cut: прогрессия не применяется — строки нет', () => {
+    const p = build({
+      goal: 'weight_cut',
+      equipment: ['dumbbell'],
+      equipmentInventory: { dbSteps: [20, 24, 28] },
+    });
+    expect(stepLines(p)).toEqual([]);
+  });
+
+  it('тапер-неделя: прогрессия не применяется — строки нет', () => {
+    const p = build({
+      goal: 'camp',
+      weeks: 3,
+      equipment: ['dumbbell'],
+      equipmentInventory: { dbSteps: [20, 24, 28] },
+    });
+    expect(p.weeksData.find((w) => w.week === 3)?.taper).toBe(true);
+    expect(stepLines(p)).toEqual([]);
+  });
+
+  it('делод-неделя: прогрессия не применяется — строки нет', () => {
+    const p = build({
+      weeks: 4,
+      periodizationModel: 'conjugate',
+      equipment: ['dumbbell'],
+      equipmentInventory: { dbSteps: [20, 24, 28] },
+    } as any);
+    expect(p.weeksData.find((w) => w.week === 3)?.deload).toBe(true);
+    expect(stepLines(p)).toEqual([]);
+  });
+});

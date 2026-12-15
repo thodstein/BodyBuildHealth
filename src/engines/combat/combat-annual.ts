@@ -352,6 +352,10 @@ export interface AnnualPlanBuildOptions {
   sparringLoad?: CombatInput['sparringLoad'];
   /** G8: инвентарь зала доезжает до годовых блоков (шаг веса). */
   equipmentInventory?: CombatInput['equipmentInventory'];
+  /** G2: тестовые недели (раз в N нед) доезжают до блоков года. */
+  testWeekEvery?: CombatInput['testWeekEvery'];
+  /** G14: структурный блок боя (раунды/EMOM) доезжает до блоков года. */
+  fightSim?: CombatInput['fightSim'];
   acwr?: CombatInput['acwr'];
   peds?: CombatInput['peds'];
   pedDoses?: CombatInput['pedDoses'];
@@ -414,6 +418,8 @@ export function buildAnnualPlans(annual: AnnualCB, opts?: AnnualPlanBuildOptions
         outsideLoad: opts?.outsideLoad,
         sparringLoad: opts?.sparringLoad,
         equipmentInventory: opts?.equipmentInventory,
+        testWeekEvery: opts?.testWeekEvery,
+        fightSim: opts?.fightSim,
         acwr: opts?.acwr,
         peds: opts?.peds,
         pedDoses: opts?.pedDoses,
