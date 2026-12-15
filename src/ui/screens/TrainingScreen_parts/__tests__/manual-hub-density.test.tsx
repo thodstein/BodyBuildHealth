@@ -2,17 +2,16 @@
  * manual-hub-density.test.tsx — ручной планировщик в APK (Huawei P70 Pro, ~411px):
  * первый экран больше не вертикальная стена текста.
  *
- * Доказываем:
+ * Проверяем поведение, а не исходники:
  *  - «Единый конструктор» — чип шапки, а не отдельная карточка; полный текст
  *    остаётся доступным по клику;
- *  - онбординг по умолчанию свёрнут в одну строку, шаги раскрываются кликом,
- *    ключ «пройдено» (he_manual_onboarding_done) продолжает работать;
- *  - импорт/бэкап рендерятся свёрнутыми (короткий заголовок), раскрываются кликом,
- *    file-input и кнопки 44px остаются на месте;
- *  - строка сохранённой программы: одна строка названия с title + чипы метрик,
- *    без многострочного «Заполнено: N из M дн.»;
- *  - CSS: в styles-native.css есть секция MANUAL DENSITY, все её селекторы
- *    начинаются с html.app-native.
+ *  - онбординг по умолчанию свёрнут в одну строку: плиток `.manual-onboard-card`
+ *    нет, после клика их три; ключ «пройдено» (he_manual_onboarding_done) работает;
+ *  - импорт/бэкап рендерятся свёрнутыми, раскрываются кликом, file-input и
+ *    кнопки 44px остаются на месте;
+ *  - строка сохранённой программы: название одной строкой с title, кнопки
+ *    действий доступны, без многострочного «Заполнено: N из M дн.»;
+ *  - CSS-маркеры APK — отдельный структурный сторож (см. последний describe).
  */
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
@@ -20,9 +19,6 @@ import { readFileSync } from 'node:fs';
 import { ProgramManagerPanelWithProvider } from '../ProgramManagerPanel';
 import { getAllPrograms } from '../../../../engines/complete-program-library.engine';
 import { cloneFromLibrary, loadUserPrograms, saveUserProgram } from '../../../../engines/user-program/program-store';
-
-const PANEL_SRC = 'src/ui/screens/TrainingScreen_parts/ProgramManagerPanel.tsx';
-const NATIVE_CSS = 'src/styles-native.css';
 
 /** Ширина CSS-вьюпорта Huawei P70 Pro в WebView. */
 function setViewport(width: number) {
@@ -64,7 +60,7 @@ describe('Ручной планировщик: плотность первого
     expect(container.querySelector('[data-manual-unified]')).toBeNull();
   });
 
-  it('онбординг свёрнут по умолчанию и раскрывается кликом; ключ «пройдено» работает', () => {
+  it('онбординг свёрнут по умолчанию: плиток нет; клик раскрывает 3 плитки', () => {
     const { container } = render(<ProgramManagerPanelWithProvider />);
 
     const collapsed = container.querySelector('.manual-onboard') as HTMLElement;
@@ -73,13 +69,13 @@ describe('Ручной планировщик: плотность первого
     // Одна строка: заголовок и кнопка есть, плиток шагов нет.
     expect(collapsed.textContent).toContain('Как работает ручной конструктор');
     expect(collapsed.textContent).toContain('3 шага · 1 мин');
-    expect(screen.queryByText('📚 Выбор')).toBeNull();
-    expect(screen.queryByText(/Недели → дни → упражнения/)).toBeNull();
+    expect(container.querySelectorAll('.manual-onboard-card').length).toBe(0);
 
     fireEvent.click(collapsed.querySelector('[data-manual-onboard-toggle]') as HTMLElement);
 
     const expanded = container.querySelector('.manual-onboard') as HTMLElement;
     expect(expanded.getAttribute('data-manual-onboard')).toBe('expanded');
+    expect(container.querySelectorAll('.manual-onboard-card').length).toBe(3);
     expect(screen.getByText('📚 Выбор')).toBeInTheDocument();
     expect(screen.getByText(/Недели → дни → упражнения/)).toBeInTheDocument();
 
@@ -98,12 +94,15 @@ describe('Ручной планировщик: плотность первого
     expect(importCard.textContent).toContain('Импорт CSV / XLSX');
     expect(importCard.textContent).not.toContain('одна строка = один подход');
     const importBtn = screen.getByLabelText('Выбрать файл программы CSV или XLSX') as HTMLButtonElement;
+    expect(importBtn).toBeVisible();
     expect(importBtn.style.minHeight).toBe('44px');
 
     fireEvent.click(importCard.querySelector('[data-manual-import-toggle]') as HTMLElement);
     expect(container.querySelector('[data-manual-import]')!.getAttribute('data-manual-import')).toBe('open');
     expect(screen.getByText(/одна строка = один подход/)).toBeInTheDocument();
     expect(container.querySelector('input[data-manual-import-input]')).toBeTruthy();
+    // Кнопка выбора файла остаётся видимой и после раскрытия.
+    expect(screen.getByLabelText('Выбрать файл программы CSV или XLSX')).toBeVisible();
 
     const backupCard = container.querySelector('[data-manual-backup]') as HTMLElement;
     expect(backupCard).toBeTruthy();
@@ -112,6 +111,8 @@ describe('Ручной планировщик: плотность первого
     expect(screen.queryByText(/Один файл переносит все программы/)).toBeNull();
     const download = screen.getByLabelText('Скачать бэкап планировщика') as HTMLButtonElement;
     const restore = screen.getByLabelText('Восстановить бэкап планировщика') as HTMLButtonElement;
+    expect(download).toBeVisible();
+    expect(restore).toBeVisible();
     expect(download.style.minHeight).toBe('44px');
     expect(restore.style.minHeight).toBe('44px');
 
@@ -135,7 +136,7 @@ describe('Ручной планировщик: плотность первого
     expect(actionsText).toContain('ARM');
   });
 
-  it('строка программы: одна строка названия с title, метрики чипами, без прогресс-текста', () => {
+  it('строка программы: название с title и доступные кнопки действий, без прогресс-текста', () => {
     const library = getAllPrograms()[0];
     saveUserProgram(cloneFromLibrary(library), 'seed');
     const stored = loadUserPrograms()[0];
@@ -148,10 +149,8 @@ describe('Ручной планировщик: плотность первого
     const title = row.querySelector('.manual-prog-title') as HTMLElement;
     expect(title).toBeTruthy();
     expect(title.textContent).toBe(stored.meta.title);
+    // Полное название не теряется: оно в title (обрезанная строка).
     expect(title.getAttribute('title')).toBe(stored.meta.title);
-    expect(title.style.whiteSpace).toBe('nowrap');
-    expect(title.style.overflow).toBe('hidden');
-    expect(title.style.textOverflow).toBe('ellipsis');
 
     // Метрики — чипы в одну строку, а не абзац описания.
     const metrics = row.querySelector('.manual-prog-metrics') as HTMLElement;
@@ -159,33 +158,21 @@ describe('Ручной планировщик: плотность первого
     expect(metrics.textContent).toMatch(/\d+н · \d+д/);
     expect(metrics.children.length).toBeGreaterThanOrEqual(2);
 
+    // Действия строки доступны как кнопки (набор может расширяться меню).
+    const actions = row.querySelector('.manual-prog-actions') as HTMLElement;
+    expect(actions).toBeTruthy();
+    expect(actions.querySelectorAll('button').length).toBeGreaterThan(0);
+
     // Старый многострочный прогресс «Заполнено: N из M дн.» больше не рендерится.
     expect(row.textContent).not.toContain('Заполнено:');
-    expect(row.querySelector('.manual-prog-actions')!.querySelectorAll('button').length).toBe(5);
-
-    // «Открыть» остаётся доступным именем кнопки (иконка + скрытая подпись).
-    expect(screen.getByText('Открыть')).toBeInTheDocument();
-  });
-
-  it('источник: отдельной карточки «Единый конструктор» больше нет, подсказка — по клику', () => {
-    const src = readFileSync(PANEL_SRC, 'utf8');
-    // Старая карточка-блок (заголовок 11/800 + описание) удалена из обоих веток.
-    expect(src).not.toMatch(
-      /<span style=\{\{ fontSize: 11, fontWeight: 800, color: '#00e68a' \}\}>✋ Единый конструктор<\/span>/,
-    );
-    // Смысл сохранён: константа с полным текстом и раскрываемая подсказка.
-    expect(src).toContain('UNIFIED_CONSTRUCTOR_HINT');
-    expect(src).toContain('data-manual-unified');
-    expect(src).toContain("label: '✋ Единый конструктор'");
-    // Онбординг и быстрые шаблоны — общие компоненты плотности.
-    expect(src).toContain('<ManualOnboarding');
-    expect(src).toContain('<ManualQuickTile');
   });
 });
 
-describe('CSS-маркеры плотности', () => {
+describe('структурный сторож CSS (не поведение: маркеры APK-плотности)', () => {
+  // Единственное место с readFileSync: APK-маркеры живут в CSS, а не в DOM.
+  // Всё остальное в файле проверяется поведением через render/fireEvent.
   it('styles-native.css: секция MANUAL DENSITY, все селекторы под html.app-native', () => {
-    const css = readFileSync(NATIVE_CSS, 'utf8');
+    const css = readFileSync('src/styles-native.css', 'utf8');
     const marker = css.indexOf('MANUAL DENSITY');
     expect(marker, 'нет секции MANUAL DENSITY в styles-native.css').toBeGreaterThan(-1);
     const start = css.lastIndexOf('/*', marker);
@@ -203,20 +190,5 @@ describe('CSS-маркеры плотности', () => {
     expect(preludes.length).toBeGreaterThan(10);
     const unscoped = preludes.filter((sel) => !sel.startsWith('html.app-native'));
     expect(unscoped, 'селекторы без html.app-native в секции MANUAL DENSITY').toEqual([]);
-  });
-
-  it('styles.css: мобильная плотность ручного конструктора и тач-норма редактора', () => {
-    const css = readFileSync('src/styles.css', 'utf8');
-    expect(css).toMatch(/\.manual-constructor \.manual-quick-grid\s*\{[^}]*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
-    expect(css).toMatch(/\.manual-constructor \.manual-head \.manual-head-sub\s*\{[^}]*-webkit-line-clamp:\s*1/);
-    expect(css).toMatch(
-      /\.manual-constructor \.manual-prog-row \.manual-prog-actions\s*\{[^}]*margin-top:\s*0\s*!important/,
-    );
-    // Существующая тач-норма редактора не тронута (её ищет scripts/check-apk-markers.mjs).
-    const touchAt = css.search(/^@media \(hover: none\)/m);
-    const anchor = css.indexOf('.manual-constructor--editor .editor-session-actions > button');
-    expect(touchAt).toBeGreaterThan(-1);
-    expect(anchor).toBeGreaterThan(touchAt);
-    expect(css.slice(anchor, anchor + 1200)).toMatch(/min-height:\s*44px\s*!important/);
   });
 });

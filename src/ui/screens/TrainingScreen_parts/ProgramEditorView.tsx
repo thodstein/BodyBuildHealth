@@ -289,6 +289,95 @@ const EDITOR_STEP_INFO: Record<EditorStep, { title: string; hint: string }> = {
   tools: { title: 'Инструменты и история', hint: 'Подбор сплита, замены, ПЛ-диагностика и ревизии' },
 };
 
+/**
+ * Плотность редактора на узком экране (APK ~412dp) — добавляется к MANUAL_STYLE_TAG
+ * внутри того же <style>. До этой настройки неделя → день → упражнение → подход были
+ * вертикальной лентой: у каждой шапки 10px сверху и 8px снизу, название упражнения
+ * уходило во вторую строку, а подход занимал 3–4 ряда управления.
+ *
+ * Здесь уменьшаются только отступы и раскладка: ни одна кнопка/поле не скрываются
+ * (никакого display:none для интерактива), тач-норма 44px остаётся. !important стоит
+ * ровно там, где иначе не победить инлайн-стили шапок и уже существующие !important
+ * правила styles.css (мобильная сетка подходов).
+ *
+ * jsdom не считает @media: тест проверяет текст этих правил регэкспом.
+ */
+export const EDITOR_DENSITY_CSS = `
+@media (max-width: 520px) {
+  /* ── Карточки неделя/день/упражнение: меньше вертикальных отступов ── */
+  .manual-constructor--editor .editor-week-card > .editor-week-head { padding: 6px 8px 4px !important; }
+  .manual-constructor--editor .editor-session-heading { padding: 5px 8px 3px !important; margin: 0 0 4px; }
+  .manual-constructor--editor .editor-exercise-card { padding: 5px 8px !important; gap: 4px !important; }
+  .manual-constructor--editor .editor-week-meta { padding: 4px 8px !important; gap: 4px !important; }
+
+  /* ── Кикеры и шапка схемы подходов: без пустых отступов ── */
+  .manual-constructor--editor .editor-kicker { margin: 0; font-size: 8.5px; line-height: 1.15; }
+  .manual-constructor--editor .editor-sets-heading { padding: 0 2px; margin-bottom: 2px; }
+  .manual-constructor--editor .editor-sets-help {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    font-size: 9.5px;
+    line-height: 1.2;
+  }
+
+  /* ── Строка упражнения: название одной строкой, метрики чипами в ряд ── */
+  .manual-constructor--editor .editor-exercise-heading {
+    display: flex;
+    align-items: center;
+    flex-wrap: nowrap;
+    gap: 4px;
+    overflow: hidden;
+    margin-bottom: 4px;
+    padding: 0 2px 4px;
+  }
+  .manual-constructor--editor .editor-exercise-heading > div:first-child { min-width: 0; flex: 1 1 auto; }
+  .manual-constructor--editor .editor-exercise-card .editor-exercise-title {
+    max-width: 100%;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .manual-constructor--editor .editor-exercise-status {
+    flex: 0 0 auto;
+    padding: 2px 6px;
+    font-size: 9.5px;
+    white-space: nowrap;
+  }
+
+  /* ── Подход: «# | вес | повторы | RIR» одной сеткой, остальное — ниже ── */
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row {
+    display: grid;
+    grid-template-columns: 28px 1fr 1fr 1fr;
+    /* !important: мобильная сетка styles.css уже задала end/6px с !important. */
+    align-items: center !important;
+    gap: 4px 6px !important;
+    min-height: 40px;
+  }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > * { min-width: 0; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .editor-set-index { grid-column: 1; grid-row: 1; }
+  /* Порядок колонок как в задаче: подход | вес | повторы | RIR. */
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-field--weight { grid-column: 2; grid-row: 1; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-field[data-label='Повторы'] { grid-column: 3; grid-row: 1; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-field[data-label='RIR'] { grid-column: 4; grid-row: 1; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-field--rest { grid-column: 1; grid-row: 2; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-tempo { grid-column: 2; grid-row: 2; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-calc { grid-column: 3; grid-row: 2; justify-self: center; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-delete { grid-column: 4; grid-row: 2; justify-self: center; }
+  /* ✕/🧮 держат норму 44px: у ✕ инлайн minHeight:32, каскадом его не победить. */
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-calc,
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-delete {
+    min-width: 44px !important;
+    min-height: 44px !important;
+  }
+  /* Условные поля (проценты, блины, холд) — только когда включены, ниже основных. */
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-field--pct { grid-column: 1 / span 2; grid-row: 3; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-plates { grid-column: 3 / span 2; grid-row: 3; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-hold { grid-column: 1 / span 2; grid-row: 4; }
+  .manual-constructor--editor .editor-exercise-card .bb-set-editor .bb-set-row > .bb-set-hold-unit { grid-column: 3; grid-row: 4; align-self: center; }
+}
+`;
+
 export function escapeHtml(value: unknown): string {
   return String(value ?? '')
     .replace(/&/g, '&amp;')
@@ -1166,7 +1255,7 @@ export const ProgramEditor: React.FC<ProgramEditorProps> = ({
         ...(compactBarH > 0 ? ({ '--editor-compact-h': `${compactBarH}px` } as React.CSSProperties) : {}),
       }}
     >
-      <style>{MANUAL_STYLE_TAG}</style>
+      <style>{`${MANUAL_STYLE_TAG}${EDITOR_DENSITY_CSS}`}</style>
       {/* Компактная панель действий закреплена под шапкой конструктора
             (top = --manual-sticky-h): «Сохранить» и «⋯» всегда под рукой.
             Два ряда экспорта остаются в потоке ниже — иначе панель действий

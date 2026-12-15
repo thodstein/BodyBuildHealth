@@ -118,6 +118,7 @@ import { suggestWeightFromVelocity } from '../../../engines/manual-constructor/m
 import { getVolumeLandmarks } from '../../../engines/volume-landmarks.engine';
 import { MesoHeatmap } from './MesoHeatmap';
 import { MANUAL_STORAGE_KEYS } from '../../../engines/manual-constructor/manual-storage';
+import { useIsMobile } from './useIsMobile';
 import {
   ruCount,
   RU_APPROACHES,
@@ -1724,6 +1725,7 @@ const BBEditor: React.FC<{ body: BBProgramBody; onChange: (b: BBProgramBody) => 
           >
             {/* Header row — заголовок недели */}
             <div
+              className="editor-week-head"
               style={{
                 display: 'flex',
                 alignItems: 'center',
@@ -4343,7 +4345,10 @@ const BlockList: React.FC<{
           <div className="editor-exercise-heading">
             <div>
               <div className="editor-kicker">УПРАЖНЕНИЕ {bi + 1}</div>
-              <div className="editor-exercise-title">{b.exerciseName || 'Упражнение не выбрано'}</div>
+              {/* На узком экране название режется в одну строку — полное имя в title. */}
+              <div className="editor-exercise-title" title={b.exerciseName || 'Упражнение не выбрано'}>
+                {b.exerciseName || 'Упражнение не выбрано'}
+              </div>
             </div>
             <div className={`editor-exercise-status${b.exerciseName && b.sets.length > 0 ? ' is-ready' : ''}`}>
               {b.exerciseName && b.sets.length > 0 ? ruCount(b.sets.length, RU_APPROACHES) : 'Нужно заполнить'}
@@ -4946,6 +4951,10 @@ const SetEditor: React.FC<{
   workMax?: Record<string, number>;
 }> = ({ sets, onChange, muscle, workMax }) => {
   const { confirm } = useConfirmDialog();
+  // Узкий экран (APK 412dp): строка подхода собирается в 4-колоночную сетку
+  // (правила — в EDITOR_DENSITY_CSS, ProgramEditorView). Значение display дублируем
+  // инлайном: jsdom не считает @media, а поведение на телефоне должно совпадать с CSS.
+  const narrowEditor = useIsMobile(520);
   // Черновик строки «повторы»: набор «8-10»/«AMRAP» нельзя коммитить на каждый символ —
   // «8-» откатывался к 8, и получалось 81. В модель уходит только полное значение.
   const [repsDraft, setRepsDraft] = useState<Record<number, string>>({});
@@ -5215,9 +5224,15 @@ const SetEditor: React.FC<{
         >
           <div
             className="bb-set-row"
+            data-editor-row="set"
             data-weight-mode={weightMode}
             onKeyDown={handleEnterNext}
-            style={{ display: 'flex', alignItems: 'center', gap: 3, flexWrap: 'wrap' }}
+            style={{
+              display: narrowEditor ? 'grid' : 'flex',
+              alignItems: 'center',
+              gap: 3,
+              flexWrap: 'wrap',
+            }}
           >
             <span
               className="editor-set-index"
@@ -5571,7 +5586,9 @@ const SetEditor: React.FC<{
                   aria-label={`Удержание подхода ${i + 1} в секундах`}
                   inputMode="numeric"
                 />
-                <span style={{ fontSize: 10, color: '#22c55e', fontWeight: 700 }}>с</span>
+                <span className="bb-set-hold-unit" style={{ fontSize: 10, color: '#22c55e', fontWeight: 700 }}>
+                  с
+                </span>
               </>
             )}
             <button

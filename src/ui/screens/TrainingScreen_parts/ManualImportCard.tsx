@@ -4,17 +4,38 @@
  *
  * Парсинг — `manual-import.ts`, сохранение — `trySaveUserProgram`, чтобы не
  * показывать «сохранено», когда запись не легла (invalid / нет места).
+ *
+ * После успешного парса статус показывает ОДНУ сводку (программ, недель,
+ * сессий, подходов) и явный список потерь формата: суперсеты и тип блока в
+ * CSV/XLSX не передаются. Числа берутся только из распарсенной программы —
+ * чего парсер не сообщает (сколько в файле было суперсетов), помечается как
+ * «нет данных», а не выдумывается.
  */
 import React, { useRef, useState } from 'react';
 import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { trySaveUserProgram } from '../../../engines/user-program/program-store';
-import { ruCount, RU_SETS, RU_WEEKS } from '../../../engines/ru-plural';
+import { ruCount, RU_APPROACHES, RU_BLOCKS, RU_PROGRAMS, RU_SESSIONS, RU_WEEKS } from '../../../engines/ru-plural';
 import { parseProgramCsv, parseProgramXlsx } from './manual-import';
 import { ACCENT, ACCENT_BORDER, BTN_PRIMARY, CARD, DIM, HINT_SM, ONE_LINE } from './ManualUI';
 
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 
-type Status = { tone: 'ok' | 'error'; text: string };
+/** Сводка успешного импорта: только то, что пришло из `parseProgramCsv`/`parseProgramXlsx`. */
+interface ImportSummary {
+  title: string;
+  programs: number;
+  weeks: number;
+  sessions: number;
+  sets: number;
+}
+
+/** Потеря формата CSV/XLSX: что не переносится и почему это видно пользователю. */
+interface ImportLoss {
+  key: 'supersets' | 'block-type' | 'error-rows';
+  text: string;
+}
+
+type Status = { tone: 'ok'; summary: ImportSummary; losses: ImportLoss[] } | { tone: 'error'; text: string };
 
 export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => void }> = ({ onImported }) => {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -56,16 +77,41 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
       }
 
       const weeks = parsed.program.bb?.weeks ?? [];
+      const sessions = weeks.reduce((sum, week) => sum + week.sessions.length, 0);
+      const blocks = weeks.reduce((sum, week) => sum + week.sessions.reduce((s, ses) => s + ses.blocks.length, 0), 0);
       const sets = weeks.reduce(
         (sum, week) =>
           sum + week.sessions.reduce((s, ses) => s + ses.blocks.reduce((b, blk) => b + blk.sets.length, 0), 0),
         0,
       );
+      // Потери формата показываются одним списком; чисел не выдумываем: парсер
+      // не сообщает, сколько в файле было суперсетов, — это «нет данных».
+      const losses: ImportLoss[] = [
+        {
+          key: 'supersets',
+          text: 'Суперсеты не переносятся — связь блоков в CSV/XLSX не читается (сколько их было в файле: нет данных).',
+        },
+      ];
+      if (blocks > 0) {
+        losses.push({
+          key: 'block-type',
+          text: `Тип блока не переносится: ${ruCount(blocks, RU_BLOCKS)} → «аксессуар».`,
+        });
+      }
+      const errorRows = 0; // успешный парс ошибок строк не содержит: они отменяют импорт
+      if (errorRows > 0) {
+        losses.push({ key: 'error-rows', text: `Строки с ошибками: ${errorRows}` });
+      }
       setStatus({
         tone: 'ok',
-        text:
-          `✅ «${parsed.program.meta.title}» · ${ruCount(weeks.length, RU_WEEKS)} × ${parsed.program.meta.daysPerWeek} дн/нед · ` +
-          ruCount(sets, RU_SETS),
+        summary: {
+          title: parsed.program.meta.title,
+          programs: 1,
+          weeks: weeks.length,
+          sessions,
+          sets,
+        },
+        losses,
       });
       onImported(parsed.program);
     } catch (err) {
@@ -80,7 +126,14 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
 
   return (
     <section
-      style={{ ...CARD, padding: open ? 12 : '4px 10px', display: 'flex', flexDirection: 'column', gap: open ? 8 : 0, minWidth: 0 }}
+      style={{
+        ...CARD,
+        padding: open ? 12 : '4px 10px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: open ? 8 : 0,
+        minWidth: 0,
+      }}
       aria-labelledby="manual-import-title"
       data-manual-import={open ? 'open' : 'collapsed'}
     >
@@ -195,14 +248,37 @@ export const ManualImportCard: React.FC<{ onImported: (program: UserProgram) => 
             maxWidth: '100%',
           }}
         >
-          {status.text}
+          {status.tone === 'error' ? (
+            status.text
+          ) : (
+            <span data-import-summary style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+              <span>{`✅ «${status.summary.title}»`}</span>
+              <span>
+                {ruCount(status.summary.programs, RU_PROGRAMS)} · {ruCount(status.summary.weeks, RU_WEEKS)} ·{' '}
+                {ruCount(status.summary.sessions, RU_SESSIONS)} · {ruCount(status.summary.sets, RU_APPROACHES)}
+              </span>
+              {status.losses.length > 0 && (
+                <span
+                  data-import-losses="1"
+                  style={{ display: 'flex', flexDirection: 'column', gap: 2, marginTop: 4, color: '#fbbf24' }}
+                >
+                  {status.losses.map((loss) => (
+                    <span key={loss.key} data-import-loss={loss.key}>
+                      {'⚠ '}
+                      {loss.text}
+                    </span>
+                  ))}
+                </span>
+              )}
+            </span>
+          )}
         </div>
       )}
 
       {open && (
         <div style={{ fontSize: 10, color: DIM, lineHeight: 1.5, overflowWrap: 'anywhere' }}>
-          Программа сохранится в «Мои программы». Суперсеты и тип блока в CSV/XLSX не передаются — после импорта их можно
-          проставить в редакторе.
+          Программа сохранится в «Мои программы». Суперсеты и тип блока в CSV/XLSX не передаются — после импорта их
+          можно проставить в редакторе.
         </div>
       )}
     </section>

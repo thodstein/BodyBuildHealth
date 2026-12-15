@@ -691,7 +691,13 @@ describe('ManualBackupCard — APK-сохранение и честные ста
     Object.defineProperty(input, 'files', { value: [fake], configurable: true });
     fireEvent.change(input);
 
-    const status = await screen.findByRole('status');
+    // Новый шаг предпросмотра: файл разобран, запись — только по кнопке «Восстановить».
+    const preview = await screen.findByRole('group', { name: 'Что будет восстановлено' });
+    expect(localStorage.getItem(USER_PROGRAMS_KEY)).toBe('[]');
+    fireEvent.click(preview.querySelector('[data-manual-backup-restore]') as HTMLElement);
+
+    await waitFor(() => expect(screen.getByRole('status').textContent).toContain('Восстановлено'));
+    const status = screen.getByRole('status');
     expect(status.textContent).toContain('1 программа');
     expect(status.textContent).toContain('0 точек');
     expect(status.textContent).not.toContain('авто-переход');

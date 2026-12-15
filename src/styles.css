@@ -6834,6 +6834,27 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
     padding: 4px 10px;
     gap: 8px;
   }
+  /* Свёрнутая строка обязана быть ОДНОЙ (как в APK-секции 121): CTA с длинной
+     подписью уносил кнопку на вторую строку и онбординг занимал 104 dp.
+     Селектор с классом строки специально «тяжелее» любых общих правил wrap. */
+  .manual-constructor .manual-onboard[data-manual-onboard='collapsed'] > div.manual-onboard-row {
+    flex-wrap: nowrap !important;
+    flex-flow: row nowrap !important;
+  }
+  /* Содержимое кнопки-заголовка тоже одной строкой: иконка + текст + мета + стрелка. */
+  .manual-constructor .manual-onboard[data-manual-onboard='collapsed'] > div.manual-onboard-row > button {
+    flex-wrap: nowrap !important;
+    white-space: nowrap;
+  }
+  .manual-constructor .manual-onboard[data-manual-onboard='collapsed'] button {
+    min-height: 44px;
+  }
+  .manual-constructor .manual-onboard[data-manual-onboard='collapsed'] > div > button:last-child {
+    max-width: 52%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
   .manual-constructor .manual-onboard[data-manual-onboard='expanded'] {
     padding: 10px;
   }
@@ -6886,4 +6907,18 @@ html:not([data-theme='light']):not([data-apk-theme='light']) textarea::placehold
     padding: 10px;
     gap: 8px;
   }
+}
+
+/* ─── Клавиатурный фокус: хаб проведения и ручной планировщик ───
+ * Inline-стили не умеют :focus-visible, а без видимого кольца клавиатура и
+ * TalkBack-обзор теряют место. Правило общее для web и APK (styles.css
+ * подключается в обеих сборках). */
+.hub-exec button:focus-visible,
+.hub-exec [role='menuitem']:focus-visible,
+.manual-constructor button:focus-visible,
+.manual-constructor [role='menuitem']:focus-visible,
+.manual-constructor input:focus-visible,
+.manual-constructor textarea:focus-visible {
+  outline: 2px solid var(--accent, #00e68a);
+  outline-offset: 2px;
 }

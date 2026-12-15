@@ -163,7 +163,7 @@ import {
   GOAL_OPTS_HYBRID as CENTRAL_GOAL_HYBRID,
   goalLabelOf as centralGoalLabelOf,
 } from '../../../engines/goals';
-import { ruCount, RU_CYCLES, RU_SESSIONS } from '../../../engines/ru-plural';
+import { ruCount, RU_CYCLES, RU_PROGRAMS, RU_SESSIONS } from '../../../engines/ru-plural';
 // Центральный реестр целей — реэкспорт для совместимости
 export const GOAL_OPTS_BB = CENTRAL_GOAL_BB;
 export const GOAL_OPTS_PL = CENTRAL_GOAL_PL;
@@ -429,7 +429,10 @@ const ManualOnboarding: React.FC<ManualOnboardingProps> = ({
         gap: expanded ? 8 : 0,
       }}
     >
-      <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'nowrap' }}>
+      <div
+        className="manual-onboard-row"
+        style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, flexWrap: 'nowrap' }}
+      >
         <button
           type="button"
           data-manual-onboard-toggle="1"
@@ -658,6 +661,9 @@ const SR_ONLY: React.CSSProperties = {
   border: 0,
 };
 
+/** Долгое нажатие на строку программы (мс) до открытия контекстного меню. */
+const PROG_MENU_LONG_PRESS_MS = 500;
+
 /** Четыре способа создать программу с нуля — одним рядом, без карточки на пол-экрана. */
 const ManualCreateRow: React.FC<{ onNew: (dir: 'bb' | 'pl' | 'hybrid' | 'arm') => void }> = ({ onNew }) => (
   <div style={MANUAL_ACTION_ROW}>
@@ -781,6 +787,17 @@ export const ProgramManagerPanel: React.FC = () => {
       /* приватный режим — инструкция просто скроется до перезагрузки */
     }
   }, []);
+  /** «?» в шапке: инструкция доступна и после «Понятно, поехали →» — сбрасываем
+   *  флаг прохождения и раскрываем онбординг заново. */
+  const reopenOnboarding = useCallback(() => {
+    setOnboardingOpen(true);
+    setOnboardingExpanded(true);
+    try {
+      localStorage.removeItem(MANUAL_STORAGE_KEYS.MANUAL_ONBOARDING_DONE);
+    } catch {
+      /* приватный режим — флаг не сохранён, инструкция уже показана */
+    }
+  }, []);
   const [quickTplCollapsed, setQuickTplCollapsed] = useState<boolean>(() => {
     try {
       const v = localStorage.getItem(MANUAL_STORAGE_KEYS.MANUAL_QUICK_COLLAPSED);
@@ -872,6 +889,19 @@ export const ProgramManagerPanel: React.FC = () => {
   const [sortBy, setSortBy] = useState<'updated' | 'title' | 'days'>('updated');
   // P2-5: сравнение двух программ
   const [compareIds, setCompareIds] = useState<string[]>([]);
+  // bulk-selection:start — режим выбора: массовое удаление/экспорт и выбранные id.
+  // Чекбоксы — кнопки с aria-pressed: `<input type="checkbox">` в APK запрещён.
+  const [bulkMode, setBulkMode] = useState(false);
+  const [bulkSelected, setBulkSelected] = useState<string[]>([]);
+  // Выбранные id живут, пока программа есть в списке (удаление, восстановление бэкапа).
+  useEffect(() => {
+    setBulkSelected((prev) => {
+      const alive = new Set(programs.map((p) => p.meta.id));
+      const next = prev.filter((id) => alive.has(id));
+      return next.length === prev.length ? prev : next;
+    });
+  }, [programs]);
+  // bulk-selection:end
 
   const refresh = useCallback(() => setPrograms(loadUserPrograms()), []);
   const flash = useCallback((m: string) => {
@@ -894,6 +924,49 @@ export const ProgramManagerPanel: React.FC = () => {
     setMstep('choose');
     refresh();
   }, [refresh]);
+
+  // ── Контекстное меню строки программы ──────────────────────────────────────
+  // Открывается шевроном (⋯) или долгим нажатием на строку: 5 иконок-действий
+  // остаются, но на узком экране их можно не искать по одной. Никаких window.confirm
+  // и <select>: удаление идёт через useConfirmDialog, как и раньше.
+  const [progMenuId, setProgMenuId] = useState<string | null>(null);
+  const progPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelProgLongPress = useCallback(() => {
+    if (progPressTimer.current) {
+      clearTimeout(progPressTimer.current);
+      progPressTimer.current = null;
+    }
+  }, []);
+  const startProgLongPress = useCallback(
+    (id: string) => {
+      cancelProgLongPress();
+      progPressTimer.current = setTimeout(() => {
+        progPressTimer.current = null;
+        setProgMenuId(id);
+      }, PROG_MENU_LONG_PRESS_MS);
+    },
+    [cancelProgLongPress],
+  );
+  // Тап мимо строки и Escape закрывают меню — иначе оно «залипает» над списком.
+  useEffect(() => {
+    if (!progMenuId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setProgMenuId(null);
+    };
+    const onPointerDown = (e: PointerEvent) => {
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('.manual-prog-row')) return;
+      setProgMenuId(null);
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [progMenuId]);
+  // Размонтирование панели не должно оставлять висящий таймер долгого нажатия.
+  useEffect(() => () => cancelProgLongPress(), [cancelProgLongPress]);
 
   // P2.1: визард создания ББ-программы (5 шагов: направление → цель → уровень → дни/нед → preview → save)
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -1193,6 +1266,27 @@ export const ProgramManagerPanel: React.FC = () => {
     setEditing(p);
   };
 
+  /** Клон программы: новый id, «(копия)» в названии, запись в «Клонирование». */
+  const cloneProgram = (p: UserProgram) => {
+    const clone = JSON.parse(JSON.stringify(p));
+    clone.meta.id = newId('prog');
+    clone.meta.title = p.meta.title + ' (копия)';
+    clone.meta.source = 'custom';
+    clone.meta.createdAt = new Date().toISOString();
+    clone.meta.updatedAt = new Date().toISOString();
+    clone.meta.revisions = [{ ts: new Date().toISOString(), note: 'Клон «' + p.meta.title + '»' }];
+    const cloned = trySaveUserProgram(clone, 'Клонирование');
+    refresh();
+    flash(cloned.ok ? '📋 Клонировано: ' + clone.meta.title : '⚠ Клон не сохранён: нет места в хранилище');
+  };
+
+  /** Сравнение двух программ: третий выбор вытесняет самый старый из пары. */
+  const toggleCompareProgram = (id: string) => {
+    setCompareIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length < 2 ? [...prev, id] : [prev[1], id],
+    );
+  };
+
   const removeProgram = async (id: string) => {
     // F4: ConfirmDialog вместо window.confirm
     const ok = await confirm({
@@ -1341,6 +1435,80 @@ export const ProgramManagerPanel: React.FC = () => {
     else if (sortBy === 'days') sorted.sort((a, b) => a.meta.daysPerWeek - b.meta.daysPerWeek);
     return sorted;
   }, [programs, search, filterDir, sortBy]);
+
+  // bulk-selection:start — действия пачкой над выбранными программами.
+  const toggleBulkProgram = useCallback((id: string) => {
+    setBulkSelected((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  }, []);
+  const exitBulkMode = useCallback(() => {
+    setBulkMode(false);
+    setBulkSelected([]);
+  }, []);
+  /** «Выбрать все» — только видимые (после поиска/фильтра) программы. */
+  const toggleBulkAll = useCallback(() => {
+    const visible = filteredPrograms().map((p) => p.meta.id);
+    setBulkSelected((prev) => (visible.length > 0 && visible.every((id) => prev.includes(id)) ? [] : visible));
+  }, [filteredPrograms]);
+
+  /** Массовое удаление: тот же путь, что у одиночного (чекпоинты и undo-история
+   *  удаляются только после того, как запись реально ушла из хранилища). */
+  const removeSelectedPrograms = async () => {
+    const targets = programs.filter((p) => bulkSelected.includes(p.meta.id));
+    if (!targets.length) return;
+    const ok = await confirm({
+      title: `Удалить ${ruCount(targets.length, RU_PROGRAMS)} безвозвратно?`,
+      message: 'Контрольные точки и история правок этих программ тоже удалятся. Это действие нельзя отменить.',
+      confirmLabel: 'Удалить',
+      danger: true,
+    });
+    if (!ok) return;
+    const failed: string[] = [];
+    let removed = 0;
+    for (const target of targets) {
+      const remaining = deleteUserProgram(target.meta.id);
+      if (programStillExists(remaining, target.meta.id)) {
+        failed.push(target.meta.id);
+        continue;
+      }
+      removeCheckpointsForProgram(target.meta.id);
+      try {
+        clearHistoryFor(target.meta.id, localStorage);
+      } catch {
+        /* приватный режим — чистить нечего */
+      }
+      removed += 1;
+    }
+    setBulkSelected(failed);
+    refresh();
+    if (failed.length > 0) {
+      flash(`⚠ Удалено ${removed}, не удалось ${failed.length}: хранилище недоступно`);
+    } else {
+      setBulkMode(false);
+      flash(`🗑 Удалено ${ruCount(removed, RU_PROGRAMS)}`);
+    }
+  };
+
+  /** Экспорт выбранных — тот же формат и путь сохранения, что у «Экспорт всех». */
+  const exportSelectedPrograms = async () => {
+    if (exportBusy) return;
+    const selected = programs.filter((p) => bulkSelected.includes(p.meta.id));
+    if (!selected.length) return;
+    setExportBusy('selected');
+    try {
+      const json = JSON.stringify(selected, null, 2);
+      const outcome = await saveTextFileApk(
+        'bodybuildhealth-programs-selected-' + localIsoDate() + '.json',
+        json,
+        'application/json;charset=utf-8',
+      );
+      reportExport(outcome, `📤 Экспортировано ${ruCount(selected.length, RU_PROGRAMS)}`);
+    } catch {
+      flash('⚠ Не удалось экспортировать выбранные программы');
+    } finally {
+      setExportBusy(null);
+    }
+  };
+  // bulk-selection:end
 
   // ── Шаг 3 «Итог»: сводка, валидация, метрики и финальное сохранение ──
   const renderFinalStep = () => {
@@ -2273,7 +2441,32 @@ export const ProgramManagerPanel: React.FC = () => {
               },
             ]}
           />
-          {renderMstepNav()}
+          <div className="manual-head-tools" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+            <div style={{ flex: '1 1 auto', minWidth: 0 }}>{renderMstepNav()}</div>
+            <button
+              type="button"
+              data-manual-onboard-reopen="1"
+              aria-label="Показать инструкцию снова"
+              title="Показать инструкцию снова"
+              onClick={reopenOnboarding}
+              style={{
+                ...BTN_GHOST,
+                flex: '0 0 44px',
+                width: 44,
+                minWidth: 44,
+                minHeight: 44,
+                padding: 0,
+                fontSize: 16,
+                fontWeight: 900,
+                lineHeight: 1,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              ?
+            </button>
+          </div>
         </ManualStickyTop>
 
         <ManualOnboarding
@@ -2508,6 +2701,12 @@ export const ProgramManagerPanel: React.FC = () => {
     );
   }
 
+  // bulk-selection:start — счётчики режима выбора для шапки списка.
+  const visiblePrograms = filteredPrograms();
+  const allVisibleSelected =
+    visiblePrograms.length > 0 && visiblePrograms.every((p) => bulkSelected.includes(p.meta.id));
+  // bulk-selection:end
+
   return (
     <div className="manual-constructor" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
       <ManualStickyTop innerRef={stickyHeadRef}>
@@ -2530,7 +2729,32 @@ export const ProgramManagerPanel: React.FC = () => {
             },
           ]}
         />
-        {renderMstepNav()}
+        <div className="manual-head-tools" style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}>
+          <div style={{ flex: '1 1 auto', minWidth: 0 }}>{renderMstepNav()}</div>
+          <button
+            type="button"
+            data-manual-onboard-reopen="1"
+            aria-label="Показать инструкцию снова"
+            title="Показать инструкцию снова"
+            onClick={reopenOnboarding}
+            style={{
+              ...BTN_GHOST,
+              flex: '0 0 44px',
+              width: 44,
+              minWidth: 44,
+              minHeight: 44,
+              padding: 0,
+              fontSize: 16,
+              fontWeight: 900,
+              lineHeight: 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            ?
+          </button>
+        </div>
       </ManualStickyTop>
 
       <ManualOnboarding
@@ -2659,6 +2883,25 @@ export const ProgramManagerPanel: React.FC = () => {
             Сохранённые ({filteredPrograms().length}
             {filteredPrograms().length !== programs.length ? ` из ${programs.length}` : ''})
           </span>
+          {/* bulk-selection:start — вход в режим выбора (чекбоксы у строк). */}
+          <button
+            type="button"
+            data-prog-bulk-toggle="1"
+            aria-pressed={bulkMode}
+            aria-label={bulkMode ? 'Выйти из режима выбора программ' : 'Выбрать программы для массовых действий'}
+            title="Режим выбора: массовое удаление и экспорт"
+            onClick={() => (bulkMode ? exitBulkMode() : setBulkMode(true))}
+            style={{
+              ...BTN_GHOST,
+              padding: '3px 8px',
+              fontSize: 10,
+              minHeight: 44,
+              ...(bulkMode ? { borderColor: 'rgba(0,230,138,0.45)', color: ACCENT } : {}),
+            }}
+          >
+            {bulkMode ? '✕ Выбор' : '☑ Выбрать'}
+          </button>
+          {/* bulk-selection:end */}
           {/* P1-6: JSON экспорт/импорт — иконки исправлены: 📤 экспорт, 📥 импорт */}
           <button
             style={{ ...BTN_GHOST, padding: '3px 8px', fontSize: 10, minHeight: 44 }}
@@ -2815,6 +3058,86 @@ export const ProgramManagerPanel: React.FC = () => {
             buttonStyle={{ flex: 1, minWidth: 70 }}
           />
         </div>
+        {/* bulk-selection:start — панель массовых действий. Без выбранных она
+            скрыта: «Выбрать все» остаётся доступной, чтобы выбор начать. */}
+        {bulkMode && (
+          <div
+            className="manual-prog-bulk"
+            data-prog-bulk="open"
+            style={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 6,
+              marginBottom: 8,
+              padding: '8px 10px',
+              borderRadius: 12,
+              background: 'rgba(0,230,138,0.06)',
+              border: '1px solid rgba(0,230,138,0.18)',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                data-prog-bulk-all="1"
+                aria-pressed={allVisibleSelected}
+                aria-label={allVisibleSelected ? 'Снять выбор со всех программ' : 'Выбрать все программы в списке'}
+                onClick={toggleBulkAll}
+                style={{ ...BTN_GHOST, minHeight: 44, padding: '6px 10px', fontSize: 11, fontWeight: 700 }}
+              >
+                {allVisibleSelected ? 'Снять выбор' : 'Выбрать все'}
+              </button>
+              <span style={{ fontSize: 11, color: DIM_STRONG }}>Выбрано: {bulkSelected.length}</span>
+              <button
+                type="button"
+                data-prog-bulk-exit="1"
+                aria-label="Выйти из режима выбора"
+                onClick={exitBulkMode}
+                style={{ ...BTN_GHOST, minHeight: 44, padding: '6px 10px', fontSize: 11, marginLeft: 'auto' }}
+              >
+                Готово
+              </button>
+            </div>
+            {bulkSelected.length > 0 && (
+              <div
+                data-prog-bulk-actions="open"
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 6 }}
+              >
+                <button
+                  type="button"
+                  data-prog-bulk-export="1"
+                  disabled={exportBusy !== null}
+                  onClick={() => void exportSelectedPrograms()}
+                  style={{
+                    ...BTN,
+                    minHeight: 44,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    opacity: exportBusy !== null ? 0.6 : 1,
+                  }}
+                >
+                  📤 Экспорт выбранных
+                </button>
+                <button
+                  type="button"
+                  data-prog-bulk-delete="1"
+                  onClick={() => void removeSelectedPrograms()}
+                  style={{
+                    ...BTN,
+                    minHeight: 44,
+                    fontSize: 11,
+                    fontWeight: 800,
+                    background: 'rgba(239,68,68,0.11)',
+                    border: '1px solid rgba(239,68,68,0.32)',
+                    color: '#f87171',
+                  }}
+                >
+                  🗑 Удалить выбранные
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+        {/* bulk-selection:end */}
         {programs.length === 0 && (
           <div className="programs-empty" style={{ padding: '24px 12px', textAlign: 'center' }}>
             {isNativeApp() ? (
@@ -2848,6 +3171,8 @@ export const ProgramManagerPanel: React.FC = () => {
             </button>
           </div>
         )}
+        {/* bulk-selection:start — чекбокс-кнопка (aria-pressed, без input[checkbox])
+            у каждой строки; сама строка manual-prog-row не меняется. */}
         {filteredPrograms().map((p) => {
           const dc = DIR_COLOR[p.meta.direction];
           const goalLabel = goalLabelOf(p.meta.goal);
@@ -2885,6 +3210,23 @@ export const ProgramManagerPanel: React.FC = () => {
             alignItems: 'center',
             justifyContent: 'center',
             position: 'relative',
+          };
+          // Пункт контекстного меню: 44px высоты, текст слева (тап-норма APK).
+          const menuItem: React.CSSProperties = {
+            display: 'flex',
+            alignItems: 'center',
+            gap: 8,
+            width: '100%',
+            minHeight: 44,
+            padding: '6px 10px',
+            borderRadius: 10,
+            border: 'none',
+            background: 'transparent',
+            color: '#fff',
+            fontSize: 11.5,
+            fontWeight: 700,
+            textAlign: 'left',
+            cursor: 'pointer',
           };
           const quality = (() => {
             try {
@@ -2954,218 +3296,371 @@ export const ProgramManagerPanel: React.FC = () => {
                 minute: '2-digit',
               })
             : '';
+          // Пункты контекстного меню строки — те же действия, что у пяти иконок:
+          // порядок и формулировки совпадают, чтобы меню не стало «вторым UI».
+          const progMenuActions: Array<{
+            key: string;
+            icon: string;
+            label: string;
+            danger?: boolean;
+            onClick: () => void;
+          }> = [
+            { key: 'open', icon: '↗', label: 'Открыть', onClick: () => openExisting(p.meta.id) },
+            { key: 'clone', icon: '⧉', label: 'Клон', onClick: () => cloneProgram(p) },
+            { key: 'compare', icon: '⚖', label: 'Сравнить', onClick: () => toggleCompareProgram(p.meta.id) },
+            { key: 'export', icon: '📋', label: 'Экспорт', onClick: () => copyProgramToClipboard(p) },
+            {
+              key: 'delete',
+              icon: '✕',
+              label: 'Удалить',
+              danger: true,
+              onClick: () => {
+                void removeProgram(p.meta.id);
+              },
+            },
+          ];
           return (
             <div
               key={p.meta.id}
-              className="manual-prog-row"
-              data-dir={p.meta.direction}
+              className="manual-prog-pick"
+              data-prog-pick-row={bulkMode ? 'on' : 'off'}
               style={{
                 display: 'grid',
-                gridTemplateColumns: 'minmax(0, 1fr) auto',
-                gridTemplateAreas: '"head head" "metrics actions"',
+                gridTemplateColumns: bulkMode ? '44px minmax(0, 1fr)' : 'minmax(0, 1fr)',
+                gap: bulkMode ? 6 : 0,
                 alignItems: 'center',
-                gap: '4px 8px',
-                padding: '8px 10px',
-                marginBottom: 6,
-                borderRadius: 14,
-                background: `linear-gradient(135deg, ${dc}14, rgba(24,24,27,0.6))`,
-                border: `1px solid ${dc}30`,
-                boxShadow: '0 2px 10px rgba(0,0,0,0.15)',
               }}
             >
-              <div
-                className="manual-prog-head"
-                style={{ gridArea: 'head', display: 'flex', alignItems: 'center', gap: 6, minWidth: 0 }}
-              >
-                <span
-                  aria-hidden
-                  className="manual-prog-dir"
+              {bulkMode && (
+                <button
+                  type="button"
+                  data-prog-pick={p.meta.id}
+                  aria-pressed={bulkSelected.includes(p.meta.id)}
+                  aria-label={
+                    (bulkSelected.includes(p.meta.id) ? 'Снять выбор: ' : 'Выбрать программу: ') + p.meta.title
+                  }
+                  title={bulkSelected.includes(p.meta.id) ? 'Убрать из выбранных' : 'Добавить в выбранные'}
+                  onClick={() => toggleBulkProgram(p.meta.id)}
                   style={{
-                    width: 24,
-                    height: 24,
-                    borderRadius: 8,
-                    flexShrink: 0,
+                    width: 44,
+                    height: 44,
+                    minWidth: 44,
+                    minHeight: 44,
+                    padding: 0,
+                    borderRadius: 12,
+                    border: `1px solid ${
+                      bulkSelected.includes(p.meta.id) ? 'rgba(0,230,138,0.55)' : 'rgba(255,255,255,0.18)'
+                    }`,
+                    background: bulkSelected.includes(p.meta.id) ? 'rgba(0,230,138,0.18)' : 'rgba(255,255,255,0.04)',
+                    color: bulkSelected.includes(p.meta.id) ? ACCENT : DIM_STRONG,
+                    fontSize: 18,
+                    fontWeight: 900,
+                    lineHeight: 1,
                     display: 'inline-flex',
                     alignItems: 'center',
                     justifyContent: 'center',
-                    fontSize: 13,
-                    background: dc + '1a',
-                    border: '1px solid ' + dc + '45',
+                    cursor: 'pointer',
                   }}
                 >
-                  {dirIcon}
-                </span>
-                <span
-                  className="manual-prog-title"
-                  data-manual-prog-title
-                  title={p.meta.title}
-                  style={{
-                    fontSize: 12.5,
-                    fontWeight: 800,
-                    color: '#fff',
-                    flex: 1,
-                    minWidth: 0,
-                    whiteSpace: 'nowrap',
-                    overflow: 'hidden',
-                    textOverflow: 'ellipsis',
-                  }}
-                >
-                  {p.meta.title}
-                </span>
-                {fill && !fill.full && (
-                  <span
-                    title={'Заполнено ' + fill.filled + ' из ' + fill.total + ' дн.'}
-                    style={{
-                      ...chip,
-                      color: fill.color,
-                      borderColor: fill.color + '55',
-                      background: fill.color + '18',
-                      fontWeight: 800,
-                    }}
-                  >
-                    {fill.pct + '%'}
-                  </span>
-                )}
-                {quality && (
-                  <span
-                    title={'Качество плана: ' + quality.score + '/100 ' + quality.grade}
-                    style={{
-                      fontSize: 9.5,
-                      fontWeight: 800,
-                      color: qualityColor,
-                      background: qualityColor + '14',
-                      border: `1px solid ${qualityColor}30`,
-                      borderRadius: 20,
-                      padding: '1px 6px',
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {quality.score + ' ' + quality.grade}
-                  </span>
-                )}
-                {validation && (
-                  <span
-                    title={validation.title}
-                    style={{
-                      fontSize: 10,
-                      fontWeight: 800,
-                      color: validation.errs > 0 ? '#ef4444' : '#f59e0b',
-                      border: `1px solid ${validation.errs > 0 ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'}`,
-                      background: validation.errs > 0 ? 'rgba(239,68,68,0.14)' : 'rgba(245,158,11,0.14)',
-                      borderRadius: 20,
-                      padding: '1px 6px',
-                      whiteSpace: 'nowrap',
-                      flexShrink: 0,
-                    }}
-                  >
-                    {validation.errs > 0 ? '🚫 ' + validation.errs : '⚠ ' + validation.warns}
-                  </span>
-                )}
-              </div>
+                  {bulkSelected.includes(p.meta.id) ? '✓' : ''}
+                </button>
+              )}
               <div
-                className="manual-prog-metrics"
+                className="manual-prog-row"
+                data-dir={p.meta.direction}
+                onPointerDown={(e) => {
+                  // Кнопки строки живут своей жизнью: долгий тап на них не перехватываем.
+                  if ((e.target as HTMLElement).closest('button')) return;
+                  startProgLongPress(p.meta.id);
+                }}
+                onPointerUp={cancelProgLongPress}
+                onPointerCancel={cancelProgLongPress}
+                onPointerLeave={cancelProgLongPress}
+                onPointerMove={cancelProgLongPress}
+                onContextMenu={(e) => e.preventDefault()}
                 style={{
-                  gridArea: 'metrics',
-                  display: 'flex',
+                  display: 'grid',
+                  gridTemplateColumns: 'minmax(0, 1fr) auto',
+                  gridTemplateAreas: '"head head" "metrics actions"',
                   alignItems: 'center',
-                  gap: 4,
-                  minWidth: 0,
-                  maxWidth: '100%',
-                  overflow: 'hidden',
-                  whiteSpace: 'nowrap',
+                  gap: '4px 8px',
+                  padding: '8px 10px',
+                  marginBottom: 6,
+                  borderRadius: 14,
+                  background: `linear-gradient(135deg, ${dc}14, rgba(24,24,27,0.6))`,
+                  border: `1px solid ${dc}30`,
+                  boxShadow: '0 2px 10px rgba(0,0,0,0.15)',
                 }}
               >
-                <span
-                  style={chip}
-                  title={
-                    p.meta.weeks +
-                    ' нед · ' +
-                    p.meta.daysPerWeek +
-                    ' дн/нед · ' +
-                    levelLabel +
-                    (updatedTitle ? ' · обновлено ' + updatedTitle : '')
-                  }
-                >
-                  {'🗓 ' + p.meta.weeks + 'н · ' + p.meta.daysPerWeek + 'д'}
-                </span>
-                <span style={chip}>🎯 {goalLabel}</span>
-              </div>
-              <div
-                className="manual-prog-actions"
-                style={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}
-              >
-                <button
-                  style={{ ...iconBtn, color: dc, borderColor: dc + '55' }}
-                  onClick={() => openExisting(p.meta.id)}
-                  title="Открыть"
-                  aria-label="Открыть программу"
-                >
-                  <span aria-hidden>↗</span>
-                  <span style={SR_ONLY}>Открыть</span>
-                </button>
-                <button
-                  style={iconBtn}
-                  onClick={() => {
-                    const clone = JSON.parse(JSON.stringify(p));
-                    clone.meta.id = newId('prog');
-                    clone.meta.title = p.meta.title + ' (копия)';
-                    clone.meta.source = 'custom';
-                    clone.meta.createdAt = new Date().toISOString();
-                    clone.meta.updatedAt = new Date().toISOString();
-                    clone.meta.revisions = [{ ts: new Date().toISOString(), note: 'Клон «' + p.meta.title + '»' }];
-                    const cloned = trySaveUserProgram(clone, 'Клонирование');
-                    refresh();
-                    flash(
-                      cloned.ok ? '📋 Клонировано: ' + clone.meta.title : '⚠ Клон не сохранён: нет места в хранилище',
-                    );
-                  }}
-                  title="Клонировать"
-                  aria-label="Клонировать программу"
-                >
-                  ⧉
-                </button>
-                <button
+                <div
+                  className="manual-prog-head"
                   style={{
-                    ...iconBtn,
-                    background: compareIds.includes(p.meta.id) ? 'rgba(245,158,11,0.18)' : iconBtn.background,
-                    borderColor: compareIds.includes(p.meta.id) ? 'rgba(245,158,11,0.4)' : (iconBtn as any).borderColor,
-                    color: compareIds.includes(p.meta.id) ? '#f59e0b' : (iconBtn as any).color,
+                    gridArea: 'head',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    minWidth: 0,
+                    // Долгое нажатие открывает меню, а не выделяет название.
+                    userSelect: 'none',
+                    WebkitUserSelect: 'none',
+                    WebkitTouchCallout: 'none',
                   }}
-                  onClick={() => {
-                    setCompareIds((prev) =>
-                      prev.includes(p.meta.id)
-                        ? prev.filter((x) => x !== p.meta.id)
-                        : prev.length < 2
-                          ? [...prev, p.meta.id]
-                          : [prev[1], p.meta.id],
-                    );
+                >
+                  {/* Класс .manual-prog-ico — тап-контейнер 44×44 из секции 101
+                      styles-native.css: без него правило оставалось мёртвым. */}
+                  <span
+                    aria-hidden
+                    className="manual-prog-ico"
+                    style={{
+                      width: 44,
+                      height: 44,
+                      flexShrink: 0,
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <span
+                      className="manual-prog-dir"
+                      style={{
+                        width: 24,
+                        height: 24,
+                        borderRadius: 8,
+                        flexShrink: 0,
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        fontSize: 13,
+                        background: dc + '1a',
+                        border: '1px solid ' + dc + '45',
+                      }}
+                    >
+                      {dirIcon}
+                    </span>
+                  </span>
+                  <span
+                    className="manual-prog-title"
+                    data-manual-prog-title
+                    title={p.meta.title}
+                    style={{
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      color: '#fff',
+                      flex: 1,
+                      minWidth: 0,
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
+                    {p.meta.title}
+                  </span>
+                  {fill && !fill.full && (
+                    <span
+                      title={'Заполнено ' + fill.filled + ' из ' + fill.total + ' дн.'}
+                      style={{
+                        ...chip,
+                        color: fill.color,
+                        borderColor: fill.color + '55',
+                        background: fill.color + '18',
+                        fontWeight: 800,
+                      }}
+                    >
+                      {fill.pct + '%'}
+                    </span>
+                  )}
+                  {quality && (
+                    <span
+                      title={'Качество плана: ' + quality.score + '/100 ' + quality.grade}
+                      style={{
+                        fontSize: 9.5,
+                        fontWeight: 800,
+                        color: qualityColor,
+                        background: qualityColor + '14',
+                        border: `1px solid ${qualityColor}30`,
+                        borderRadius: 20,
+                        padding: '1px 6px',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {quality.score + ' ' + quality.grade}
+                    </span>
+                  )}
+                  {validation && (
+                    <span
+                      title={validation.title}
+                      style={{
+                        fontSize: 10,
+                        fontWeight: 800,
+                        color: validation.errs > 0 ? '#ef4444' : '#f59e0b',
+                        border: `1px solid ${validation.errs > 0 ? 'rgba(239,68,68,0.4)' : 'rgba(245,158,11,0.4)'}`,
+                        background: validation.errs > 0 ? 'rgba(239,68,68,0.14)' : 'rgba(245,158,11,0.14)',
+                        borderRadius: 20,
+                        padding: '1px 6px',
+                        whiteSpace: 'nowrap',
+                        flexShrink: 0,
+                      }}
+                    >
+                      {validation.errs > 0 ? '🚫 ' + validation.errs : '⚠ ' + validation.warns}
+                    </span>
+                  )}
+                  {/* Шеврон меню: 44×44, aria-haspopup/expanded — меню дублирует иконки,
+                      поэтому на телефоне действия не нужно искать по одной. */}
+                  <button
+                    type="button"
+                    className="manual-prog-menu-btn"
+                    data-manual-prog-menu={p.meta.id}
+                    aria-haspopup="menu"
+                    aria-expanded={progMenuId === p.meta.id}
+                    aria-controls={`prog-menu-${p.meta.id}`}
+                    aria-label={`Действия с программой «${p.meta.title}»`}
+                    title="Действия"
+                    onClick={() => setProgMenuId((cur) => (cur === p.meta.id ? null : p.meta.id))}
+                    style={{
+                      ...iconBtn,
+                      width: 36,
+                      height: 36,
+                      minWidth: 44,
+                      minHeight: 44,
+                      padding: 0,
+                      marginLeft: 2,
+                      flexShrink: 0,
+                      color: 'rgba(255,255,255,0.65)',
+                      borderColor: 'rgba(255,255,255,0.10)',
+                      background: 'rgba(255,255,255,0.04)',
+                    }}
+                  >
+                    <span aria-hidden>⋯</span>
+                  </button>
+                </div>
+                <div
+                  className="manual-prog-metrics"
+                  style={{
+                    gridArea: 'metrics',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 4,
+                    minWidth: 0,
+                    maxWidth: '100%',
+                    overflow: 'hidden',
+                    whiteSpace: 'nowrap',
                   }}
-                  title={compareIds.includes(p.meta.id) ? 'Убрать из сравнения' : 'Сравнить'}
-                  aria-label={compareIds.includes(p.meta.id) ? 'Убрать программу из сравнения' : 'Сравнить программы'}
                 >
-                  ⚖
-                </button>
-                <button
-                  style={iconBtn}
-                  onClick={() => copyProgramToClipboard(p)}
-                  title="Скопировать в буфер"
-                  aria-label="Скопировать программу в буфер"
+                  <span
+                    style={chip}
+                    title={
+                      p.meta.weeks +
+                      ' нед · ' +
+                      p.meta.daysPerWeek +
+                      ' дн/нед · ' +
+                      levelLabel +
+                      (updatedTitle ? ' · обновлено ' + updatedTitle : '')
+                    }
+                  >
+                    {'🗓 ' + p.meta.weeks + 'н · ' + p.meta.daysPerWeek + 'д'}
+                  </span>
+                  <span style={chip}>🎯 {goalLabel}</span>
+                </div>
+                <div
+                  className="manual-prog-actions"
+                  style={{ gridArea: 'actions', display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}
                 >
-                  📋
-                </button>
-                <button
-                  style={{ ...iconBtn, color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}
-                  onClick={() => removeProgram(p.meta.id)}
-                  title="Удалить"
-                  aria-label="Удалить программу"
-                >
-                  ✕
-                </button>
+                  <button
+                    style={{ ...iconBtn, color: dc, borderColor: dc + '55' }}
+                    onClick={() => openExisting(p.meta.id)}
+                    title="Открыть"
+                    aria-label="Открыть программу"
+                  >
+                    <span aria-hidden>↗</span>
+                    <span style={SR_ONLY}>Открыть</span>
+                  </button>
+                  <button
+                    style={iconBtn}
+                    onClick={() => cloneProgram(p)}
+                    title="Клонировать"
+                    aria-label="Клонировать программу"
+                  >
+                    ⧉
+                  </button>
+                  <button
+                    style={{
+                      ...iconBtn,
+                      background: compareIds.includes(p.meta.id) ? 'rgba(245,158,11,0.18)' : iconBtn.background,
+                      borderColor: compareIds.includes(p.meta.id)
+                        ? 'rgba(245,158,11,0.4)'
+                        : (iconBtn as any).borderColor,
+                      color: compareIds.includes(p.meta.id) ? '#f59e0b' : (iconBtn as any).color,
+                    }}
+                    onClick={() => toggleCompareProgram(p.meta.id)}
+                    title={compareIds.includes(p.meta.id) ? 'Убрать из сравнения' : 'Сравнить'}
+                    aria-label={compareIds.includes(p.meta.id) ? 'Убрать программу из сравнения' : 'Сравнить программы'}
+                  >
+                    ⚖
+                  </button>
+                  <button
+                    style={iconBtn}
+                    onClick={() => copyProgramToClipboard(p)}
+                    title="Скопировать в буфер"
+                    aria-label="Скопировать программу в буфер"
+                  >
+                    📋
+                  </button>
+                  <button
+                    style={{ ...iconBtn, color: '#ef4444', borderColor: 'rgba(239,68,68,0.3)' }}
+                    onClick={() => removeProgram(p.meta.id)}
+                    title="Удалить"
+                    aria-label="Удалить программу"
+                  >
+                    ✕
+                  </button>
+                </div>
+                {/* Контекстное меню: те же 5 действий, что у иконок, но одной панелью.
+                    Рендерится в строке (grid-column: 1 / -1), клики закрывают его. */}
+                {progMenuId === p.meta.id && (
+                  <div
+                    id={`prog-menu-${p.meta.id}`}
+                    className="manual-prog-menu"
+                    role="menu"
+                    aria-label={`Действия с программой «${p.meta.title}»`}
+                    data-manual-prog-menu-panel={p.meta.id}
+                    style={{
+                      gridColumn: '1 / -1',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: 2,
+                      marginTop: 2,
+                      padding: 4,
+                      borderRadius: 12,
+                      background: 'rgba(0,0,0,0.28)',
+                      border: '1px solid rgba(255,255,255,0.08)',
+                    }}
+                  >
+                    {progMenuActions.map((item) => (
+                      <button
+                        key={item.key}
+                        type="button"
+                        role="menuitem"
+                        data-manual-prog-action={item.key}
+                        onClick={() => {
+                          setProgMenuId(null);
+                          item.onClick();
+                        }}
+                        style={{ ...menuItem, ...(item.danger ? { color: '#ef4444' } : {}) }}
+                      >
+                        <span aria-hidden style={{ width: 18, textAlign: 'center', fontSize: 13 }}>
+                          {item.icon}
+                        </span>
+                        {item.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           );
         })}
+        {/* bulk-selection:end */}
       </div>
 
       {/* P2-5: панель сравнения двух программ */}

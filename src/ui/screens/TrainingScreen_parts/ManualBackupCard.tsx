@@ -7,15 +7,17 @@
  *
  * Экспорт — `saveTextFileApk` (APK: Documents + Share, web: обычный файл; `<a download>`
  * в WebView файла не создаёт). Импорт — только через `parseManualBackup`
- * (allowlist + лимиты в UTF-16 байтах + `isUserProgramShape` + `isCheckpoint`),
- * подтверждение перезаписи — `useConfirmDialog`, сообщения — `role="status"`/`alert`
- * без ложного успеха.
+ * (allowlist + лимиты в UTF-16 байтах + `isUserProgramShape` + `isCheckpoint`):
+ * сначала предпросмотр «что восстановится / что перезапишется», затем
+ * подтверждение `useConfirmDialog` и только потом `restoreManualBackup`; сообщения —
+ * `role="status"`/`alert` без ложного успеха.
  */
 import React, { useRef, useState } from 'react';
 import { saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
 import { localIsoDate } from '../../../core/local-date';
 import { RU_POINTS, RU_PROGRAMS, ruCount } from '../../../engines/ru-plural';
 import { isUserProgramShape } from '../../../engines/user-program/program-store';
+import type { UserProgram } from '../../../engines/user-program/user-program.types';
 import { isCheckpoint, parseCheckpoint } from './checkpoints';
 import { useConfirmDialog } from './ConfirmDialog';
 import {
@@ -30,7 +32,7 @@ import {
   restoreManualBackup,
   type ManualBackup,
 } from './manual-backup';
-import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, HINT_SM, ONE_LINE } from './ManualUI';
+import { ACCENT, ACCENT_BORDER, BTN, BTN_PRIMARY, CARD, DIM, DIM_STRONG, HINT_SM, ONE_LINE } from './ManualUI';
 
 type Status = { tone: 'ok' | 'error' | 'info'; text: string };
 
@@ -46,13 +48,63 @@ function localStore(): Storage | null {
 }
 
 /** Только валидные программы: битые записи в статусе не считаем. */
-function countPrograms(backup: ManualBackup): number {
+function validPrograms(backup: ManualBackup): UserProgram[] {
   try {
     const parsed = JSON.parse(backup.keys[USER_PROGRAMS_KEY] ?? '[]');
-    return Array.isArray(parsed) ? parsed.filter((item) => isUserProgramShape(item)).length : 0;
+    return Array.isArray(parsed) ? parsed.filter((item) => isUserProgramShape(item)) : [];
   } catch {
-    return 0;
+    return [];
   }
+}
+
+function countPrograms(backup: ManualBackup): number {
+  return validPrograms(backup).length;
+}
+
+/** id и названия программ, которые уже лежат в хранилище. */
+function storedPrograms(storage: Storage): Array<{ id: string; title: string }> {
+  try {
+    const parsed = JSON.parse(storage.getItem(USER_PROGRAMS_KEY) ?? '[]');
+    return Array.isArray(parsed)
+      ? parsed
+          .filter((item) => isUserProgramShape(item))
+          .map((item) => ({ id: String(item.meta.id), title: String(item.meta.title || 'Без названия') }))
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Программы, которых нет в файле: `restoreManualBackup` пишет массив
+ * `he_user_programs` целиком, поэтому такие программы будут УДАЛЕНЫ.
+ */
+function removedPrograms(backup: ManualBackup, storage: Storage): Array<{ id: string; title: string }> {
+  const incoming = new Set(validPrograms(backup).map((program) => String(program.meta.id)));
+  return storedPrograms(storage).filter((program) => !incoming.has(program.id));
+}
+
+/** Дата бэкапа для предпросмотра; пустая/битая — честное «не указана». */
+function backupCreatedLabel(backup: ManualBackup): string {
+  if (!backup.createdAt) return 'дата не указана';
+  const time = new Date(backup.createdAt);
+  if (Number.isNaN(time.getTime())) return 'дата не распознана';
+  return time.toLocaleString('ru-RU', {
+    day: '2-digit',
+    month: '2-digit',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+}
+
+/** Короткая дата программы (обновление) для компактной строки предпросмотра. */
+function programDateLabel(program: UserProgram): string {
+  const iso = program.meta.updatedAt || program.meta.createdAt;
+  if (!iso) return '';
+  const time = new Date(iso);
+  if (Number.isNaN(time.getTime())) return '';
+  return time.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit', year: 'numeric' });
 }
 
 /** Только валидные контрольные точки (`isCheckpoint` + json разбирается в UserProgram). */
@@ -92,6 +144,8 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
   // Свёрнута по умолчанию: описание бэкапа — 3 строки, а обе кнопки живут и в
   // свёрнутой строке (⬇/⬆ 44px). Раскрытие — клик по заголовку.
   const [open, setOpen] = useState(false);
+  // Предпросмотр: файл разобран, но НЕ записан — восстановление только по кнопке.
+  const [preview, setPreview] = useState<ManualBackup | null>(null);
 
   const handleDownload = async () => {
     if (busy) return;
@@ -173,6 +227,7 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
     if (busy) return;
     setBusy(true);
     setStatus(null);
+    setPreview(null);
     try {
       if (file.size > MANUAL_BACKUP_FILE_MAX_BYTES) {
         setStatus({
@@ -194,19 +249,53 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
         return;
       }
 
-      const ok = await confirm({
-        title: 'Восстановить бэкап?',
-        message:
-          'Текущие программы, контрольные точки, план недели, авто-переход недель и история правок будут перезаписаны данными из файла. Это действие нельзя отменить.',
-        confirmLabel: 'Восстановить',
-        danger: true,
+      // Файл только разобран: показываем, что и что перезапишет, и ждём кнопку
+      // «Восстановить». `restoreManualBackup` здесь не вызывается.
+      setPreview(parsed.backup);
+      setStatus({ tone: 'info', text: 'Файл разобран. Проверьте, что будет восстановлено, и нажмите «Восстановить».' });
+    } catch (err) {
+      setStatus({
+        tone: 'error',
+        text: `⚠ Не удалось прочитать файл: ${errorText(err, 'неизвестная ошибка')}`,
       });
-      if (!ok) {
-        setStatus({ tone: 'info', text: 'Восстановление отменено — текущие данные не изменены.' });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cancelRestore = () => {
+    if (busy) return;
+    setPreview(null);
+    if (inputRef.current) inputRef.current.value = '';
+    setStatus({ tone: 'info', text: 'Восстановление отменено — текущие данные не изменены.' });
+  };
+
+  const handleRestore = async () => {
+    const backup = preview;
+    if (!backup || busy) return;
+    const confirmStorage = localStore();
+    const confirmRemoved = confirmStorage ? removedPrograms(backup, confirmStorage).length : 0;
+    const removeNote = confirmRemoved > 0 ? ` Программы, которых нет в файле (${confirmRemoved}), будут удалены.` : '';
+    const ok = await confirm({
+      title: 'Восстановить бэкап?',
+      message: `Текущие программы, контрольные точки, план недели, авто-переход недель и история правок будут перезаписаны данными из файла.${removeNote} Это действие нельзя отменить.`,
+      confirmLabel: 'Восстановить',
+      danger: true,
+    });
+    if (!ok) {
+      setStatus({ tone: 'info', text: 'Восстановление отменено — текущие данные не изменены.' });
+      return;
+    }
+    setBusy(true);
+    setStatus(null);
+    try {
+      const storage = localStore();
+      if (!storage) {
+        setStatus({ tone: 'error', text: '⚠ Локальное хранилище недоступно — восстановление отменено.' });
         return;
       }
 
-      const result = restoreManualBackup(parsed.backup, storage);
+      const result = restoreManualBackup(backup, storage);
       const skippedNote = result.skipped.length
         ? `\nНе записано: ${result.skipped.map(manualBackupKeyLabel).join(', ')}.`
         : '';
@@ -221,7 +310,7 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
       }
       setStatus({
         tone: 'ok',
-        text: `✅ Восстановлено: ${describeBackupKeys(parsed.backup, result.restored)}.${skippedNote}${checkpointNote}`,
+        text: `✅ Восстановлено: ${describeBackupKeys(backup, result.restored)}.${skippedNote}${checkpointNote}`,
       });
       onRestored(true);
     } catch (err) {
@@ -230,6 +319,7 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
         text: `⚠ Не удалось прочитать файл: ${errorText(err, 'неизвестная ошибка')}`,
       });
     } finally {
+      setPreview(null);
       setBusy(false);
     }
   };
@@ -250,7 +340,14 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
 
   return (
     <section
-      style={{ ...CARD, padding: open ? 12 : '4px 10px', display: 'flex', flexDirection: 'column', gap: open ? 8 : 0, minWidth: 0 }}
+      style={{
+        ...CARD,
+        padding: open ? 12 : '4px 10px',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: open ? 8 : 0,
+        minWidth: 0,
+      }}
       aria-labelledby="manual-backup-title"
       data-manual-backup={open ? 'open' : 'collapsed'}
     >
@@ -375,6 +472,127 @@ export const ManualBackupCard: React.FC<{ onRestored: (ok: boolean) => void }> =
           if (file) void handleFile(file);
         }}
       />
+
+      {/* Предпросмотр: что именно ляжет в хранилище и что будет перезаписано.
+          Файл уже разобран `parseManualBackup`, записи ещё не было. */}
+      {preview &&
+        (() => {
+          const programs = validPrograms(preview);
+          const storage = localStore();
+          const existing = new Set(storage ? storedPrograms(storage).map((program) => program.id) : []);
+          const overwrites = programs.filter((program) => existing.has(program.meta.id));
+          const removed = storage ? removedPrograms(preview, storage) : [];
+          return (
+            <div
+              data-manual-backup-preview="open"
+              role="group"
+              aria-label="Что будет восстановлено"
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 4,
+                padding: '8px 10px',
+                borderRadius: 10,
+                border: `1px solid ${ACCENT_BORDER}`,
+                background: 'rgba(0,230,138,0.06)',
+                fontSize: 11,
+                lineHeight: 1.5,
+                minWidth: 0,
+              }}
+            >
+              <span style={{ fontWeight: 800, color: ACCENT }}>
+                📦 Восстановить: {ruCount(programs.length, RU_PROGRAMS)}
+              </span>
+              <span style={{ fontSize: 10, color: DIM }}>
+                Версия {preview.version} · создан {backupCreatedLabel(preview)}
+              </span>
+              <span style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
+                {programs.slice(0, 6).map((program) => (
+                  <span
+                    key={program.meta.id}
+                    data-manual-backup-preview-program="1"
+                    style={{ display: 'flex', alignItems: 'baseline', gap: 6, minWidth: 0 }}
+                  >
+                    <span style={{ color: '#fff', flex: '1 1 auto', ...ONE_LINE }} title={program.meta.title}>
+                      {program.meta.title}
+                    </span>
+                    {programDateLabel(program) && (
+                      <span style={{ fontSize: 10, color: DIM, flexShrink: 0 }}>{programDateLabel(program)}</span>
+                    )}
+                    {existing.has(program.meta.id) && (
+                      <span
+                        data-manual-backup-overwrite="1"
+                        style={{ fontSize: 9.5, fontWeight: 800, color: '#fbbf24', flexShrink: 0 }}
+                      >
+                        перезапишется
+                      </span>
+                    )}
+                  </span>
+                ))}
+                {programs.length > 6 && <span style={{ fontSize: 10, color: DIM }}>…и ещё {programs.length - 6}</span>}
+              </span>
+              <span style={{ fontSize: 10, color: DIM_STRONG, overflowWrap: 'anywhere' }}>
+                В файле: {describeBackupKeys(preview, Object.keys(preview.keys))}.
+              </span>
+              {overwrites.length > 0 && (
+                <span data-manual-backup-overwrite-count="1" style={{ fontSize: 10, color: '#fbbf24' }}>
+                  Перезапишется {ruCount(overwrites.length, RU_PROGRAMS)} — id уже есть в хранилище.
+                </span>
+              )}
+              {/* Восстановление пишет `he_user_programs` целиком: программы,
+                  которых нет в файле, исчезнут — предупреждаем ДО кнопки. */}
+              {removed.length > 0 && (
+                <span data-manual-backup-remove-count="1" style={{ fontSize: 10, color: '#fca5a5' }}>
+                  Удалится {ruCount(removed.length, RU_PROGRAMS)}, которых нет в файле:{' '}
+                  {removed
+                    .slice(0, 3)
+                    .map((program) => program.title)
+                    .join(', ')}
+                  {removed.length > 3 ? ` …и ещё ${removed.length - 3}` : ''}.
+                </span>
+              )}
+              <span style={{ display: 'flex', gap: 6, marginTop: 2 }}>
+                <button
+                  type="button"
+                  data-manual-backup-restore="1"
+                  disabled={busy}
+                  onClick={() => void handleRestore()}
+                  style={{
+                    ...BTN_PRIMARY,
+                    flex: '1 1 auto',
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    opacity: busy ? 0.6 : 1,
+                    cursor: busy ? 'wait' : 'pointer',
+                  }}
+                >
+                  ⬆ Восстановить
+                </button>
+                <button
+                  type="button"
+                  data-manual-backup-cancel="1"
+                  disabled={busy}
+                  aria-label="Отменить восстановление бэкапа"
+                  onClick={cancelRestore}
+                  style={{
+                    ...BTN,
+                    flex: '0 0 auto',
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    opacity: busy ? 0.6 : 1,
+                    cursor: busy ? 'wait' : 'pointer',
+                  }}
+                >
+                  Отмена
+                </button>
+              </span>
+            </div>
+          );
+        })()}
 
       {open && (
         <div style={{ ...HINT_SM, flex: '1 1 100%' }}>
