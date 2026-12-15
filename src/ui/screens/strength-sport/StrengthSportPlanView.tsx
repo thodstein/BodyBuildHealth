@@ -2018,10 +2018,10 @@ export const StrengthSportPlanView: React.FC<Props> = ({
         <SectionCard
           icon="📤"
           title="Экспорт и шаринг"
-          subtitle="Печать · CSV/XLS · ICS · дайджест · в программу"
+          subtitle="Печать · CSV/XLSX · ICS · дайджест · в программу"
           collapsible
           defaultOpen={false}
-          summary="CSV · XLS · ICS · печать"
+          summary="CSV · XLSX · ICS · печать"
         >
           <GroupHeading icon="⎙" text="Копировать и печать" desc="Быстрый обмен и печать" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 10 }}>
@@ -2063,7 +2063,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             </button>
           </div>
           <Divider />
-          <GroupHeading icon="📊" text="Файлы" desc="CSV / XLS для Excel · ICS для календаря" />
+          <GroupHeading icon="📊" text="Файлы" desc="CSV / XLSX для Excel · ICS для календаря" />
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(140px,1fr))', gap: 10 }}>
             <button
               onClick={() => {
@@ -2076,8 +2076,8 @@ export const StrengthSportPlanView: React.FC<Props> = ({
             </button>
             <button
               onClick={() => {
-                downloadStrengthXlsx(plan);
-                setMsg('XLS');
+                const kind = downloadStrengthXlsx(plan);
+                setMsg(kind === 'xlsx' ? 'XLSX' : kind === 'xls' ? 'XLS (HTML)' : 'XLSX не удалось');
               }}
               style={{
                 ...BTN,
@@ -2115,7 +2115,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               lineHeight: 1.5,
             }}
           >
-            <Highlight>Экспорт</Highlight> — библиотека программ · печать · шаринг в ТГ · ICS · CSV/XLS
+            <Highlight>Экспорт</Highlight> — библиотека программ · печать · шаринг в ТГ · ICS · CSV/XLSX
           </div>
         </SectionCard>
       </div>

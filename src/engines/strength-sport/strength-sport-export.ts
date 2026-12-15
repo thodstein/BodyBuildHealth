@@ -1,6 +1,6 @@
 /**
  * strength-sport-export.ts — экспорт плана Стронг+ТА (порт pl-export, изолированно)
- * CSV/HTML печать + текстовый отчёт. Без xlsx зависимости — CSV совместим с Excel.
+ * CSV/HTML печать + текстовый отчёт + бинарный XLSX (SheetJS) с HTML-XLS фолбэком.
  */
 import type { StrengthSportPlan, StrengthSportSession, StrengthSportWeek } from './strength-sport.types';
 import { buildWLMeetPlan } from './strength-sport-attempts.engine';
@@ -11,6 +11,8 @@ import { isIsoDate, localIsoDate, parseLocalIsoDate } from '../../core/local-dat
 import { sessionDateFor } from './strength-sport-ta-dates.engine';
 import { exerciseWhy } from './strength-sport-exercise-why';
 import { taMethodologyRows, type TaMethodologyMode } from './strength-sport-ta-methodology';
+import * as XLSXNS from 'xlsx';
+const XLSX: any = (XLSXNS as any).default || XLSXNS;
 
 function escHtml(s: string): string {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -25,6 +27,13 @@ function escCsv(s: string | number): string {
   if (CSV_FORMULA.test(v)) v = `'${v}`;
   v = v.replace(/"/g, '""');
   return /[",\n;]/.test(v) ? `"${v}"` : v;
+}
+// Та же защита от формул для строковых ячеек бинарного XLSX: префикс `'`
+// гасит исполнение в Excel/Sheets, числа остаются числами.
+function escXlsxCell(v: unknown): string | number {
+  if (typeof v === 'number') return v;
+  const s = String(v ?? '');
+  return CSV_FORMULA.test(s) ? `'${s}` : s;
 }
 
 export interface StrengthExportRow {
@@ -88,7 +97,7 @@ export function strengthExportRows(plan: StrengthSportPlan): StrengthExportRow[]
     for (const sess of wk.sessions) {
       for (const ex of sess.exercises) {
         const ws0: any = ex.workSets[0];
-        // Planner PRO: посетовые маркеры в комментарий строки (видны в CSV/печати/XLS разом).
+        // Planner PRO: посетовые маркеры в комментарий строки (видны в CSV/печати/XLSX/XLS разом).
         // Дедуп: builder уже пишет opener/grip-предупреждения в comment — добавляем только недостающее.
         let comment = ex.comment || '';
         try {
@@ -558,7 +567,166 @@ export function buildStrengthXlsxHtml(plan: StrengthSportPlan): string {
   // Excel-compatible HTML with BOM, meta, column widths and header styles (proper Excel header)
   return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" xmlns="http://www.w3.org/TR/REC-html40"><head><meta charset="utf-8"><!--[if gte mso 9]><xml><x:ExcelWorkbook><x:ExcelWorksheets><x:ExcelWorksheet><x:Name>Strength</x:Name><x:WorksheetOptions><x:DisplayGridlines/><x:Print><x:ValidPrinterInfo/><x:PaperSizeIndex>9</x:PaperSizeIndex></x:Print></x:WorksheetOptions></x:ExcelWorksheet></x:ExcelWorksheets></x:ExcelWorkbook></xml><![endif]--><style>table{border-collapse:collapse} th{background:#0A84FF;color:#fff} td{vertical-align:top}</style></head><body><h2 style="font-family:Arial">${title}</h2><table border="1"><colgroup><col width="50"><col width="80"><col width="50"><col width="90"><col width="60"><col width="180"><col width="40"><col width="60"><col width="60"><col width="50"><col width="40"><col width="80"><col width="60"><col width="50"><col width="60"><col width="220"></colgroup><tr>${th}</tr>${tr}</table><p style="font-size:9px;color:#6b7280">BodyBuildHealth · ${esc(plan.patternId)} · ${plan.weeksData.length} нед · ${rows.length} строк</p></body></html>`;
 }
-export function downloadStrengthXlsx(plan: StrengthSportPlan): void {
+/**
+ * Бинарный XLSX (SheetJS, как в combat/bb): листы «План» (16 колонок, те же
+ * значения, что CSV/HTML-XLS), «Упражнения» (что/зачем/почему, дедуп по id)
+ * и «Методика» (по режиму плана). Строковые ячейки проходят формульную защиту.
+ */
+export function buildStrengthXlsxBuffer(plan: StrengthSportPlan): Uint8Array {
+  try {
+    const wb = XLSX.utils.book_new();
+    // Лист 1: План
+    const header = [
+      'Неделя',
+      'Фаза',
+      'День',
+      'Тренировка',
+      'Характер',
+      'Упражнение',
+      'Сеты',
+      'Повторы',
+      'Вес',
+      '%ПМ',
+      'RIR',
+      'Темп',
+      'Отдыхс',
+      'Дист',
+      'ВремяCap',
+      'Комментарий',
+    ];
+    const rows: any[][] = [header.map(escXlsxCell)];
+    for (const r of strengthExportRows(plan)) {
+      rows.push([
+        escXlsxCell(r.week),
+        escXlsxCell(r.phase),
+        escXlsxCell(r.day),
+        escXlsxCell(r.tag),
+        escXlsxCell(r.character),
+        escXlsxCell(r.exercise),
+        escXlsxCell(r.sets),
+        escXlsxCell(r.reps),
+        escXlsxCell(r.weight),
+        escXlsxCell(r.pct),
+        escXlsxCell(r.rir),
+        escXlsxCell(r.tempo),
+        escXlsxCell(r.rest),
+        escXlsxCell(r.distanceM || ''),
+        escXlsxCell(r.timeCapS || ''),
+        escXlsxCell(r.comment),
+      ]);
+    }
+    const ws1 = XLSX.utils.aoa_to_sheet(rows);
+    ws1['!cols'] = [
+      { wch: 8 },
+      { wch: 14 },
+      { wch: 6 },
+      { wch: 14 },
+      { wch: 10 },
+      { wch: 24 },
+      { wch: 6 },
+      { wch: 8 },
+      { wch: 8 },
+      { wch: 6 },
+      { wch: 6 },
+      { wch: 10 },
+      { wch: 8 },
+      { wch: 8 },
+      { wch: 9 },
+      { wch: 34 },
+    ];
+    XLSX.utils.book_append_sheet(wb, ws1, 'План');
+    // Лист 2: Упражнения — уникальные по id, порядок первого появления
+    const exHeader = [
+      'Упражнение',
+      'ID',
+      'Семейство',
+      'Что развивает',
+      'Зачем в плане',
+      'Техника',
+      'Ошибка',
+      'Порядок в сессии',
+      'Прогрессия',
+      'Источник',
+    ];
+    const exRows: any[][] = [exHeader.map(escXlsxCell)];
+    const seen = new Set<string>();
+    for (const wk of plan.weeksData || []) {
+      for (const sess of wk.sessions || []) {
+        for (const ex of sess.exercises || []) {
+          const id = String(ex?.id || '').trim();
+          if (!id || seen.has(id)) continue;
+          seen.add(id);
+          const w = exerciseWhy(id);
+          if (!w) continue;
+          exRows.push([
+            escXlsxCell(ex.name || w.name),
+            escXlsxCell(w.id),
+            escXlsxCell(w.familyLabel),
+            escXlsxCell(w.what),
+            escXlsxCell(w.why),
+            escXlsxCell(w.technique),
+            escXlsxCell(w.mistakes),
+            escXlsxCell(w.order),
+            escXlsxCell(w.progression),
+            escXlsxCell(w.source),
+          ]);
+        }
+      }
+    }
+    const ws2 = XLSX.utils.aoa_to_sheet(exRows);
+    ws2['!cols'] = [
+      { wch: 26 },
+      { wch: 20 },
+      { wch: 18 },
+      { wch: 40 },
+      { wch: 44 },
+      { wch: 42 },
+      { wch: 36 },
+      { wch: 34 },
+      { wch: 38 },
+      { wch: 46 },
+    ];
+    XLSX.utils.book_append_sheet(wb, ws2, 'Упражнения');
+    // Лист 3: Методика — по режиму плана
+    const methRows: any[][] = [['Тема', 'Что и почему', 'Источник'].map(escXlsxCell)];
+    for (const r of taMethodologyRows(plan.mode as TaMethodologyMode)) {
+      methRows.push([escXlsxCell(r.title), escXlsxCell(r.body), escXlsxCell(r.source)]);
+    }
+    const ws3 = XLSX.utils.aoa_to_sheet(methRows);
+    ws3['!cols'] = [{ wch: 28 }, { wch: 80 }, { wch: 60 }];
+    XLSX.utils.book_append_sheet(wb, ws3, 'Методика');
+    const out: any = XLSX.write(wb, { type: 'array', bookType: 'xlsx' });
+    if (out instanceof ArrayBuffer) return new Uint8Array(out);
+    if (out instanceof Uint8Array) return out;
+    if (Array.isArray(out)) return new Uint8Array(out as number[]);
+    if (out && typeof out.byteLength === 'number') return new Uint8Array(out as ArrayBuffer);
+    if (out && typeof out.length === 'number') return new Uint8Array(out);
+    throw new Error('xlsx write returned unexpected');
+  } catch (e) {
+    throw e instanceof Error ? e : new Error('xlsx write failed');
+  }
+}
+
+export function downloadStrengthXlsx(plan: StrengthSportPlan): 'xlsx' | 'xls' | false {
+  try {
+    const buf = buildStrengthXlsxBuffer(plan);
+    const blob = new Blob([buf as any], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `strength_${plan.mode}_${plan.weeks}w.xlsx`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => {
+      URL.revokeObjectURL(url);
+      a.remove();
+    }, 1000);
+    return 'xlsx';
+  } catch {
+    /* буфер не собрался — честный фолбэк на HTML-XLS ниже */
+  }
   try {
     const html = buildStrengthXlsxHtml(plan);
     const blob = new Blob(['\uFEFF' + html], { type: 'application/vnd.ms-excel;charset=utf-8;' });
@@ -572,7 +740,10 @@ export function downloadStrengthXlsx(plan: StrengthSportPlan): void {
       URL.revokeObjectURL(url);
       a.remove();
     }, 1000);
-  } catch {}
+    return 'xls';
+  } catch {
+    return false;
+  }
 }
 
 export function shareStrengthDigest(plan: StrengthSportPlan): string {

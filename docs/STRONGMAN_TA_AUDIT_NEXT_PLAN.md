@@ -109,7 +109,7 @@
 - **P2-4 Engine purity:** `diaryEngine/he_vbt_ss_v1` inject через `StrengthSportInput.velocityHistory/acwr` (уже) — убрать `localStorage.getItem` из `diary.engine.ts`, сделать pure `buildDiaryTrendSS(logs)` only arg.
 - **P2-5 Selection single source:** `SS_EX_META` + `POOL_BY_TAG + ANGLE_CLASSES + STRICT_GROUPS + EVENT_META + FALLBACK_COEFF` → один `strength-sport-registry.ts` (как `bb-specialization-registry`).
 - **P2-6 Mobile perf:** `StrengthSportConstructor` lazy step `params/outside/split/plan` `React.lazy` + `StrengthUI` токены → 600с inline сократить (как `CardioUI`).
-- **P2-7 Offline PWA + XLS polish:** `exceljs` XLS форматирование (сейчас HTML-XLS), `bridge MANUAL taper 2 блока` уже — довести 85%→100% `annual-training` hybrid `composeAnnualProgram strength+combat`.
+- **P2-7 Offline PWA + XLS polish:** `exceljs` XLS форматирование (сейчас HTML-XLS) — XLS-часть закрыта 2026-12-16: бинарный `.xlsx` через SheetJS (`xlsx`), HTML-XLS — фолбэк; остальное по пункту (offline PWA, `bridge MANUAL taper 2 блока` уже, довести 85%→100% `annual-training` hybrid `composeAnnualProgram strength+combat`) — открыто.
 - **P2-8 Tests 192→384:** дублировать `strength-sport-matrix 192` для `strongman` parity `WL 192 + SM 192 = 384` (ensure 0 overflow для обоих).
 
 ### P3 — опционально / будущее
@@ -123,7 +123,7 @@
 
 **Спринт 3 (нед 5-6) — P1-2/3/4 + P1-7/8:** `carry physics Legg` + `stone moment` + `grip tri-modal` + `block editor Gantt DnD` + `scoreBase`. DoD: `distanceM` dynamic 18-22м vs 20 static ±10%, stone moment +15% for 178 vs 190, grip 2″ vs 4″ diff, Gantt moveBlock persist, `scoreTA==scoreSM base` branch.
 
-**Спринт 4 (нед 7-8) — P2 polish:** `jerk dip ms + MPV/PEAK badge + mixed grip + purity + single registry + mobile lazy + XLS + 384 matrix`. DoD: `vitest 500+` (384 matrix + 192 TA), `tsc 0`, `vite build 43с`, hubs CSV/HTML + `buildStrongmanPoints` points preview last non-deload, `he_lv_profile_ss_v1` shared to `WLDiagnosticsHub FvR2`.
+**Спринт 4 (нед 7-8) — P2 polish:** `jerk dip ms + MPV/PEAK badge + mixed grip + purity + single registry + mobile lazy + XLSX (SheetJS, 2026-12-16; HTML-XLS — фолбэк) + 384 matrix`. DoD: `vitest 500+` (384 matrix + 192 TA), `tsc 0`, `vite build 43с`, hubs CSV/HTML + `buildStrongmanPoints` points preview last non-deload, `he_lv_profile_ss_v1` shared to `WLDiagnosticsHub FvR2`.
 
 **Вне спринтов — P3 бэклог:** EMG, RPE, Type3 female, AR, AI — по сигналам пользователей.
 

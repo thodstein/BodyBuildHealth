@@ -411,6 +411,24 @@ RCT фазовой периодизации различий не дал (D'Souz
   wiring-guard `ss-wiring.test.ts`; SSR-смок `ss-smoke.test.tsx`.
   Подробный контент-анализ — `docs/TA-CONTENT-METHODOLOGY-2026-12.md`; план — `docs/TA-PLANNER-BB-AUTO-PARITY-2026-12.md`.
 
+## 9з. Бинарный XLSX и сквозные e2e-тесты (2026-12-16)
+
+- **XLSX** — `strength-sport-export.ts`: `buildStrengthXlsxBuffer(plan)` через SheetJS `xlsx` (уже в
+  devDependencies, как в combat/bb): листы «План» (16 колонок = `strengthExportRows`), «Упражнения»
+  (уникальные по id: семейство, что/зачем/техника/ошибка/порядок/прогрессия/источник) и «Методика»
+  (`taMethodologyRows(plan.mode)`); формульная защита `= + - @` префиксом `'` для строк (числа, включая
+  отрицательные, остаются числами), ширины колонок; `downloadStrengthXlsx` возвращает `'xlsx' | 'xls' | false`:
+  пишет `.xlsx` (MIME spreadsheetml), при сбое — прежний HTML-XLS `.xls`; `buildStrengthXlsxHtml` сохранён;
+  UI-тост честный («XLSX» / «XLS (HTML)» / «XLSX не удалось»). Тест `ta-xlsx-export-2026-12.test.ts` парсит
+  книгу и проверяет листы/значения/дедуп/Дист/ВремяCap/формульную защиту `= + - @`, скачивание `.xlsx`
+  (Blob MIME + имя) и фолбэк `.xls` (мок падения `book_new`) и `false` при отказе Blob-URL. UI-подписи
+  «CSV/XLS» → «CSV/XLSX»; e2e проверяет MIME/имя скачиваемых Blob.
+- **E2E** — `ss-e2e-profile-plan-export-2026-12.test.tsx` (5 тестов: профиль ПМ/цикл → план → сохранение;
+  правка сета → хранилище → ремаунт; экспорт: печать/clipboard/дайджест; CSV/XLSX/ICS Blob-скачивание;
+  ремаунт и очистка хранилища) и `ss-e2e-season-strongman-2026-12.test.tsx` (3 теста: сезон → год → UI
+  плана → ремаунт; «Год из циклов»; стронг-план: методика/why/печать). Итого в зоне: 145 engine-модулей,
+  124 engine-теста, 32 UI-теста.
+
 ## 10. Источники
 
 - IWF TCRR 2025 (§§1.1.2, 1.2, 6.4, 6.6), категории с 01.08.2026, Sinclair 2025-2028 — уже зафиксированы в

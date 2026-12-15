@@ -4328,8 +4328,8 @@ export const StrengthSportConstructor: React.FC = () => {
                       </button>
                       <button
                         onClick={() => {
-                          downloadStrengthXlsx(plan);
-                          setMsg('XLS');
+                          const kind = downloadStrengthXlsx(plan);
+                          setMsg(kind === 'xlsx' ? 'XLSX' : kind === 'xls' ? 'XLS (HTML)' : 'XLSX не удалось');
                         }}
                         style={{
                           ...BTN,

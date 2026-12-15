@@ -8,8 +8,8 @@
 | Метрика | BB-Auto | ТА/стронг |
 |---|---|---|
 | Engine-модулей (.ts) | 154 | 145 (+2: exercise-why, ta-methodology) |
-| Engine-тестов (файлов) | 340 | 123 (+1: ta-content-methodology) |
-| UI-тестов TrainingScreen_parts (файлов) | 264 | 30 (в strength-sport; было 24) |
+| Engine-тестов (файлов) | 340 | 124 (+1: ta-content-methodology, +1: ta-xlsx-export) |
+| UI-тестов TrainingScreen_parts (файлов) | 264 | 32 (в strength-sport; было 24; +2 e2e) |
 | Доков-аудитов | 27 (BB-AUTO-*, BB-*) | 10 TA-* + STRONG_TA_* (было 3) |
 | APK-controls guard | `bb-auto-apk-controls.test.ts` | не было → добавлен `ss-apk-controls.test.ts` |
 
@@ -24,8 +24,8 @@
 3. **Нет APK-controls guard для ТА/стронга.** Добавлен `ss-apk-controls.test.ts`:
    запрет голых `<select>`/`type="checkbox"` во всех UI-файлах strength-sport, проверка
    kit-контролов, a11y-атрибутов, `BTN_SMALL.minHeight: 44` и `CHIP` (padding 11×18).
-4. **Разрыв в объёме тестов.** BB-Auto: 340 engine-файлов и 264 UI-файла; SS: 123 и 30
-   (было 122 и 24). По модулям покрытие плотное (123 engine-файла на 145 модулей; ключевые инварианты —
+4. **Разрыв в объёме тестов.** BB-Auto: 340 engine-файлов и 264 UI-файла; SS: 124 и 32
+   (было 122 и 24). По модулям покрытие плотное (124 engine-файла на 145 модулей; ключевые инварианты —
    `sets === workSets.length`, детерминизм, делод/тейпер, бюджет — покрыты), но
    fixture-heavy UI-тестов и wiring-guard'ов меньше. Это главный долг по «уровню BB-Auto».
 5. **Wiring-guard конструктора.** BB-Auto держит guard на пост-обработку (`revalidateEditedPlan`,
@@ -53,13 +53,25 @@
 - [x] P2: a11y попапов (Escape + возврат фокуса на триггер, фокус в диалог Select), guard
   `ss-a11y-dialogs.test.ts` и поведенческий jsdom-тест `ss-popup-a11y.test.tsx`.
 - [x] P2: wiring-guard `ss-wiring.test.ts` и SSR-смок `ss-smoke.test.tsx`.
+- [x] P2: сквозные fixture-heavy e2e-тесты с моками браузерных API/хранилища:
+  `ss-e2e-profile-plan-export-2026-12.test.tsx` (5 тестов: профиль/ПМ/цикл → план → правка сета →
+  ремаунт → экспорт: печать/clipboard/дайджест/CSV/XLSX/ICS) и
+  `ss-e2e-season-strongman-2026-12.test.tsx` (3 теста: сезон → год → UI плана → ремаунт;
+  «Год из циклов»; стронг-ветка: методика/why/печать).
+- [x] P3: настоящий бинарный XLSX (SheetJS `xlsx` из devDependencies — как в combat/bb):
+  `buildStrengthXlsxBuffer` — листы «План» (16 колонок), «Упражнения» (что/зачем/почему),
+  «Методика» (по режиму), формульная защита `= + - @` (числа остаются числами), ширины колонок;
+  `downloadStrengthXlsx` возвращает `'xlsx' | 'xls' | false`: пишет `.xlsx` (MIME spreadsheetml),
+  при сбое — HTML-XLS `.xls`, UI-тост честный («XLSX» / «XLS (HTML)» / «XLSX не удалось»);
+  тест `ta-xlsx-export-2026-12.test.ts` парсит книгу, проверяет формульную защиту (`= + - @`,
+  отрицательные числа), Дист/ВремяCap, скачивание `.xlsx` и фолбэк `.xls`; UI-подписи
+  «CSV/XLS» → «CSV/XLSX», e2e проверяет MIME/имя Blob.
 
 Остаётся (следующие итерации):
-- [ ] P2: нарастить fixture-heavy UI-тесты до плотности BB-Auto (264 UI-файла):
-  сквозной «профиль → план → сезон → экспорт» с моками хранилища по всем шагам.
+- [ ] P2: дальнейшее наращивание fixture-heavy UI-тестов до плотности BB-Auto (32 против 264 UI-файлов).
 - [ ] P3: видео-анализ и облако — вне планировщика (медиа/бэкенд); официальные таблицы очков
   федераций — открытых данных нет.
-- [ ] P3: exceljs-XLS (сейчас HTML-XLS); APK-визуал новых контролов — нужен CI-APK.
+- [ ] P3: APK-визуал новых контролов/карточек — нужен CI-APK (локальной сборки нет).
 
 ## 4. Источники
 
