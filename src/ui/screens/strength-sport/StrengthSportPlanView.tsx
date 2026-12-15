@@ -156,9 +156,19 @@ export const StrengthSportPlanView: React.FC<Props> = ({
   onBuildSeason,
   onBuildAnnualFromCycles,
 }) => {
+  // Тост-таймер: один активный, чистим при unmount (иначе колбэк после teardown
+  // среды/закрытия экрана дёргает setMsg у размонтированного родителя).
+  const msgTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
+  React.useEffect(
+    () => () => {
+      if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+    },
+    [],
+  );
   const doMsg = (m: string, ms = 1800) => {
     setMsg?.(m);
-    setTimeout(() => setMsg?.(''), ms);
+    if (msgTimerRef.current) clearTimeout(msgTimerRef.current);
+    msgTimerRef.current = setTimeout(() => setMsg?.(''), ms);
   };
   /** Раскрытие дней/упражнений — как в ББ-плане: по умолчанию всё открыто. */
   const [collapsedDays, setCollapsedDays] = React.useState<Set<string>>(new Set());
@@ -2029,8 +2039,7 @@ export const StrengthSportPlanView: React.FC<Props> = ({
               onClick={() => {
                 const txt = buildStrengthSportReport(plan);
                 navigator.clipboard?.writeText(txt);
-                setMsg('Скопировано');
-                setTimeout(() => setMsg(''), 1800);
+                doMsg('Скопировано');
               }}
               style={BTN}
             >

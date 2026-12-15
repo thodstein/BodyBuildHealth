@@ -8,8 +8,8 @@
 | Метрика | BB-Auto | ТА/стронг |
 |---|---|---|
 | Engine-модулей (.ts) | 154 | 145 (+2: exercise-why, ta-methodology) |
-| Engine-тестов (файлов) | 340 | 124 (+1: ta-content-methodology, +1: ta-xlsx-export) |
-| UI-тестов TrainingScreen_parts (файлов) | 264 | 32 (в strength-sport; было 24; +2 e2e) |
+| Engine-тестов (файлов) | 340 | 125 (+1: ta-content-methodology, +1: ta-xlsx-export, +1: ta-annual-immutable) |
+| UI-тестов TrainingScreen_parts (файлов) | 264 | 36 (в strength-sport; было 24) |
 | Доков-аудитов | 27 (BB-AUTO-*, BB-*) | 10 TA-* + STRONG_TA_* (было 3) |
 | APK-controls guard | `bb-auto-apk-controls.test.ts` | не было → добавлен `ss-apk-controls.test.ts` |
 
@@ -24,8 +24,8 @@
 3. **Нет APK-controls guard для ТА/стронга.** Добавлен `ss-apk-controls.test.ts`:
    запрет голых `<select>`/`type="checkbox"` во всех UI-файлах strength-sport, проверка
    kit-контролов, a11y-атрибутов, `BTN_SMALL.minHeight: 44` и `CHIP` (padding 11×18).
-4. **Разрыв в объёме тестов.** BB-Auto: 340 engine-файлов и 264 UI-файла; SS: 124 и 32
-   (было 122 и 24). По модулям покрытие плотное (124 engine-файла на 145 модулей; ключевые инварианты —
+4. **Разрыв в объёме тестов.** BB-Auto: 340 engine-файлов и 264 UI-файла; SS: 125 и 36
+   (было 122 и 24). По модулям покрытие плотное (125 engine-файлов на 145 модулей; ключевые инварианты —
    `sets === workSets.length`, детерминизм, делод/тейпер, бюджет — покрыты), но
    fixture-heavy UI-тестов и wiring-guard'ов меньше. Это главный долг по «уровню BB-Auto».
 5. **Wiring-guard конструктора.** BB-Auto держит guard на пост-обработку (`revalidateEditedPlan`,
@@ -58,6 +58,17 @@
   ремаунт → экспорт: печать/clipboard/дайджест/CSV/XLSX/ICS) и
   `ss-e2e-season-strongman-2026-12.test.tsx` (3 теста: сезон → год → UI плана → ремаунт;
   «Год из циклов»; стронг-ветка: методика/why/печать).
+- [x] P2: ещё три fixture-heavy e2e: `ss-e2e-plan-editing-hybrid-2026-12.test.tsx` (7 тестов:
+  правка упражнения/сета, перемещение ↑/↓, сворачивание дня/недели, гибрид + печать),
+  `ss-e2e-quality-athlete-effects-2026-12.test.tsx` (6 тестов: слабые точки кап 2, оборудование,
+  травма/щадящий, чек-ин, женщина 47 / Masters, дата пика → тейпер), `ss-e2e-strongman-contest-annual-2026-12.test.tsx`
+  (6 тестов: пресет USS → ивенты → вес → план → печать, «Год из циклов», перемещение блока года с ремаунтом).
+- [x] P2: по ходу e2e исправлены три реальных дефекта: (1) `moveAnnualBlock`/`updateAnnualBlockWeeks`/
+  `removeAnnualBlock` больше не мутируют `startWeek` у общих объектов входного `AnnualSS`, `updateAnnualBlockWeeks`
+  отклоняет `NaN`/0/17 (тест `ta-annual-immutable-2026-12.test.ts`); (2) `SectionCard` показывает `summary`
+  и у несворачиваемых карточек (и при `hideDupTitle`) — «Выбрано: N/2» у «Слабых точек» и др.
+  (тест `ss-section-summary-2026-12.test.tsx`); (3) тост-таймеры конструктора/PlanView чистятся при unmount
+  (`clearMsgLater`/`msgTimersRef`) — ушёл unhandled `window is not defined` после teardown тестовой среды.
 - [x] P3: настоящий бинарный XLSX (SheetJS `xlsx` из devDependencies — как в combat/bb):
   `buildStrengthXlsxBuffer` — листы «План» (16 колонок), «Упражнения» (что/зачем/почему),
   «Методика» (по режиму), формульная защита `= + - @` (числа остаются числами), ширины колонок;
@@ -68,7 +79,7 @@
   «CSV/XLS» → «CSV/XLSX», e2e проверяет MIME/имя Blob.
 
 Остаётся (следующие итерации):
-- [ ] P2: дальнейшее наращивание fixture-heavy UI-тестов до плотности BB-Auto (32 против 264 UI-файлов).
+- [ ] P2: дальнейшее наращивание fixture-heavy UI-тестов до плотности BB-Auto (36 против 264 UI-файлов).
 - [ ] P3: видео-анализ и облако — вне планировщика (медиа/бэкенд); официальные таблицы очков
   федераций — открытых данных нет.
 - [ ] P3: APK-визуал новых контролов/карточек — нужен CI-APK (локальной сборки нет).

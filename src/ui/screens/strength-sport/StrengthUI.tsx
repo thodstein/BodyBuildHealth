@@ -197,6 +197,7 @@ export const SectionCard: React.FC<{
         <div style={{ ...bbCardTitle, display: 'flex', alignItems: 'center', gap: 6 }}>{dot}{title}</div>
         {(!collapsible || open) && subtitle && <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: 2 }}>{subtitle}</div>}
         {collapsible && !open && summary != null && <div className="ss-sec-sum" style={{ fontSize: 10.5, color: '#fff', marginTop: 2, lineHeight: 1.45, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', fontVariantNumeric: 'tabular-nums' }}>{summary}</div>}
+        {!collapsible && summary != null && <div className="ss-sec-sum" style={{ fontSize: 10.5, color: '#fff', marginTop: 2, lineHeight: 1.45, fontVariantNumeric: 'tabular-nums' }}>{summary}</div>}
       </div>
       {!collapsible && right}
     </div>
@@ -222,6 +223,9 @@ export const SectionCard: React.FC<{
       {hideDupTitle && subtitle ? (
         <div style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: hasHead ? 6 : 0, marginBottom: 8 }}>{subtitle}</div>
       ) : null}
+      {hideDupTitle && summary != null && (
+        <div className="ss-sec-sum" style={{ fontSize: 10.5, color: '#fff', lineHeight: 1.45, marginTop: hasHead ? 6 : 0, marginBottom: 8, fontVariantNumeric: 'tabular-nums' }}>{summary}</div>
+      )}
       <div className="ss-sec-body" data-open={open} style={collapsible ? { display: 'grid', gridTemplateRows: open ? '1fr' : '0fr', opacity: open ? 1 : 0, transition: 'grid-template-rows 0.28s ease, opacity 0.2s ease', marginTop: open && hasHead ? 8 : 0 } : { marginTop: hasHead ? 8 : 0 }}>
         <div style={collapsible ? { minHeight: 0, overflow: 'hidden' } : undefined}>
           <PlannerNestedCardContext.Provider value={ownTitle || parentTitle || ''}>

@@ -361,20 +361,22 @@ export function moveAnnualBlock(annual: AnnualSS, fromIdx: number, toIdx: number
   const blocks = [...annual.blocks];
   const [moved] = blocks.splice(fromIdx, 1);
   blocks.splice(toIdx, 0, moved);
-  // пересчитать startWeek последовательно
+  // пересчитать startWeek последовательно (новые объекты — без мутации входного annual)
   let w = 1;
-  for (const b of blocks) {
-    b.startWeek = w;
+  const nextBlocks = blocks.map((b) => {
+    const copy = { ...b, startWeek: w };
     w += b.weeks;
-  }
-  return { ...annual, blocks, totalWeeks: w - 1, updatedAt: new Date().toISOString() };
+    return copy;
+  });
+  return { ...annual, blocks: nextBlocks, totalWeeks: w - 1, updatedAt: new Date().toISOString() };
 }
 
 export function updateAnnualBlockWeeks(annual: AnnualSS, blockId: string, weeks: number): AnnualSS | null {
-  if (!annual || weeks < 1 || weeks > 16) return null;
-  const blocks = annual.blocks.map((b) =>
-    b.id === blockId ? { ...b, weeks: Math.max(1, Math.min(16, Math.round(weeks))) } : b,
-  );
+  if (!annual || !Number.isFinite(weeks) || weeks < 1 || weeks > 16) return null;
+  const blocks = annual.blocks.map((b) => ({
+    ...b,
+    ...(b.id === blockId ? { weeks: Math.max(1, Math.min(16, Math.round(weeks))) } : {}),
+  }));
   let w = 1;
   for (const b of blocks) {
     b.startWeek = w;
@@ -385,13 +387,14 @@ export function updateAnnualBlockWeeks(annual: AnnualSS, blockId: string, weeks:
 
 export function removeAnnualBlock(annual: AnnualSS, blockId: string): AnnualSS | null {
   if (!annual) return null;
-  const blocks = annual.blocks.filter((b) => b.id !== blockId);
-  if (blocks.length === annual.blocks.length) return null;
+  const kept = annual.blocks.filter((b) => b.id !== blockId);
+  if (kept.length === annual.blocks.length) return null;
   let w = 1;
-  for (const b of blocks) {
-    b.startWeek = w;
+  const blocks = kept.map((b) => {
+    const copy = { ...b, startWeek: w };
     w += b.weeks;
-  }
+    return copy;
+  });
   return { ...annual, blocks, totalWeeks: w - 1, updatedAt: new Date().toISOString() };
 }
 

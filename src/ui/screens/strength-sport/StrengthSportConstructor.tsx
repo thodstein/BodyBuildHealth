@@ -412,6 +412,20 @@ export const StrengthSportConstructor: React.FC = () => {
     rankedCycles,
   } = useStrengthSportWizard();
   usePlannerStepScroll('ss', [step]);
+  // Тост-таймеры: чистим при unmount, иначе колбэк после teardown среды (тесты)
+  // или закрытия экрана дёргает setMsg у размонтированного компонента.
+  const msgTimersRef = React.useRef<ReturnType<typeof setTimeout>[]>([]);
+  React.useEffect(
+    () => () => {
+      for (const t of msgTimersRef.current) clearTimeout(t);
+      msgTimersRef.current = [];
+    },
+    [],
+  );
+  const clearMsgLater = (ms: number) => {
+    const t = setTimeout(() => setMsg(''), ms);
+    msgTimersRef.current.push(t);
+  };
   // ROUND-11: сохранённый план должен быть виден при повторном входе. Раньше
   // конструктор читал `he_strength_sport_plan_v1` только при новой сборке, а шаг
   // «План» на свежем маунте оставался пустым, хотя план лежал в хранилище.
@@ -537,7 +551,7 @@ export const StrengthSportConstructor: React.FC = () => {
     const ok = saveStrengthSportPlan(plan);
     if (!ok) {
       setMsg('⚠ Правка не сохранена — в хранилище нет места (пропадёт при перезагрузке)');
-      setTimeout(() => setMsg(''), 3000);
+      clearMsgLater(3000);
     }
   }, [plan]);
   // SM-C5: откат волны СМ-коррекции (свой снапшот SM_INJECT_PREV_KEY).
@@ -648,7 +662,7 @@ export const StrengthSportConstructor: React.FC = () => {
       if (sport.includes('weightlifting') || sport.includes('та')) setOutside(defaultOutsideLoadFor('weightlifting'));
       else if (sport.includes('strongman') || sport.includes('стронг')) setOutside(defaultOutsideLoadFor('strongman'));
       setMsg('✦ Профиль подтянут');
-      setTimeout(() => setMsg(''), 2200);
+      clearMsgLater(2200);
     } catch {}
   };
 
@@ -1133,13 +1147,10 @@ export const StrengthSportConstructor: React.FC = () => {
           : annualSyncNote;
       if (saved) {
         setMsg(`✦ План собран${annualNote}`);
-        setTimeout(
-          () => setMsg(''),
-          annualFailed || annualSaveFailed || annualSyncNote.startsWith(' · ⚠') ? 4500 : 2200,
-        );
+        clearMsgLater(annualFailed || annualSaveFailed || annualSyncNote.startsWith(' · ⚠') ? 4500 : 2200);
       } else {
         setMsg(`⚠ План собран, но НЕ сохранён (нет места в хранилище) — после перезагрузки пропадёт${annualNote}`);
-        setTimeout(() => setMsg(''), 4500);
+        clearMsgLater(4500);
       }
       setStep('plan');
       setHasSpecPrev(false); // новый id плана — старый снапшот stale, откат его честно отклонит
@@ -1155,7 +1166,7 @@ export const StrengthSportConstructor: React.FC = () => {
         console.warn('[SS build]', msg);
       } catch {}
       setMsg(`⛔ ${msg}`);
-      setTimeout(() => setMsg(''), 4600);
+      clearMsgLater(4600);
     } finally {
       setBuilding(false);
     }
@@ -1167,7 +1178,7 @@ export const StrengthSportConstructor: React.FC = () => {
   const handleApplySpecBlock = () => {
     if (!plan || !weakPoints.length || !taBridge.specTargets?.length) {
       setMsg('Спец-блок не из чего строить — нужен план + слабые фазы + недели хаба');
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
       return;
     }
     try {
@@ -1189,12 +1200,12 @@ export const StrengthSportConstructor: React.FC = () => {
       });
     } catch {
       setMsg('Ошибка вставки спец-блока — план не тронут');
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
       return;
     }
     if (!r.injected) {
       setMsg(`⊘ Спец-блок не вставлен (бюджет-скип: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
-      setTimeout(() => setMsg(''), 3000);
+      clearMsgLater(3000);
       return;
     }
     let ok = false;
@@ -1211,7 +1222,7 @@ export const StrengthSportConstructor: React.FC = () => {
         ? `✓ Спец-блок встроен: коррекций ${r.injected} (нед: ${r.plan.weeksData.length})`
         : '⚠ Спец-блок встроен, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке',
     );
-    setTimeout(() => setMsg(''), 3000);
+    clearMsgLater(3000);
   };
 
   // SM-C5: волна СМ-коррекции во все недели (opt-in, по клику — авто-сборка шьёт только нед 1).
@@ -1220,7 +1231,7 @@ export const StrengthSportConstructor: React.FC = () => {
     const smTb = taBridge as any;
     if (!plan || !weakPoints.length) {
       setMsg('Волну не из чего строить — нужен план + слабые фазы из СМ-хаба');
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
       return;
     }
     try {
@@ -1267,12 +1278,12 @@ export const StrengthSportConstructor: React.FC = () => {
       );
     } catch {
       setMsg('Ошибка вставки волны — план не тронут');
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
       return;
     }
     if (!r.injected) {
       setMsg(`⊘ Волна не вставлена (бюджет-скип: ${r.skippedBudget}, дубли: ${r.skippedDup})`);
-      setTimeout(() => setMsg(''), 3000);
+      clearMsgLater(3000);
       return;
     }
     let ok = false;
@@ -1289,7 +1300,7 @@ export const StrengthSportConstructor: React.FC = () => {
         ? `✓ Волна коррекции встроена: ${r.injected} (нед: ${r.plan.weeksData.length})`
         : '⚠ Волна коррекции встроена, но НЕ сохранена (нет места в хранилище) — пропадёт при перезагрузке',
     );
-    setTimeout(() => setMsg(''), 3000);
+    clearMsgLater(3000);
   };
 
   // Откат волны СМ-коррекции (тот же снапшот; id сверяется — пересборка инвалидирует).
@@ -1303,7 +1314,7 @@ export const StrengthSportConstructor: React.FC = () => {
     if (!raw) {
       setHasSMSpecPrev(false);
       setMsg('Откатывать нечего — волны не было');
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
       return;
     }
     let ok = false;
@@ -1316,7 +1327,7 @@ export const StrengthSportConstructor: React.FC = () => {
         } catch {}
         setHasSMSpecPrev(false);
         setMsg('План пересобран после вставки — откат отклонён');
-        setTimeout(() => setMsg(''), 2500);
+        clearMsgLater(2500);
         return;
       }
       const p2 = rollbackSMPlanInject(snap.plan);
@@ -1327,12 +1338,12 @@ export const StrengthSportConstructor: React.FC = () => {
       } catch {}
     } catch {
       setMsg('Ошибка отката — план не тронут');
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
       return;
     }
     setHasSMSpecPrev(false);
     setMsg(ok ? '↩ Волна коррекции откачена' : '⚠ Откат применён, но НЕ сохранён (нет места в хранилище)');
-    setTimeout(() => setMsg(''), 2500);
+    clearMsgLater(2500);
   };
 
   // Откат вставки спец-блока (тот же снапшот, что снимает handleApplySpecBlock и хаб).
@@ -1346,7 +1357,7 @@ export const StrengthSportConstructor: React.FC = () => {
     if (!ok) {
       setHasSpecPrev(false);
       setMsg('Откатывать нечего или план пересобран после вставки');
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
       return;
     }
     try {
@@ -1357,7 +1368,7 @@ export const StrengthSportConstructor: React.FC = () => {
     }
     setHasSpecPrev(false);
     setMsg('↩ Спец-блок откачен');
-    setTimeout(() => setMsg(''), 2500);
+    clearMsgLater(2500);
   };
 
   const updateEx = (
@@ -1370,12 +1381,12 @@ export const StrengthSportConstructor: React.FC = () => {
     // (никаких setState/сообщений внутри неё).
     if (patch.weight != null && (patch.weight < 0 || patch.weight > 500)) {
       setMsg('Вес 0–500');
-      setTimeout(() => setMsg(''), 1800);
+      clearMsgLater(1800);
       return;
     }
     if (patch.rir != null && (patch.rir < 0 || patch.rir > 5)) {
       setMsg('RIR 0–5');
-      setTimeout(() => setMsg(''), 1800);
+      clearMsgLater(1800);
       return;
     }
     planEditDirty.current = true;
@@ -1493,7 +1504,7 @@ export const StrengthSportConstructor: React.FC = () => {
     const prog = buildUserProgramFromStrengthPlan(plan);
     if (!prog) {
       setMsg('⚠ В плане нет тренировочных дней — сохранять нечего');
-      setTimeout(() => setMsg(''), 2600);
+      clearMsgLater(2600);
       return;
     }
     const saved = trySaveUserProgram(prog);
@@ -1503,10 +1514,10 @@ export const StrengthSportConstructor: React.FC = () => {
           ? '⚠ Не сохранено: программа в неверном формате'
           : '⚠ Не сохранено: нет места в хранилище',
       );
-      setTimeout(() => setMsg(''), 2500);
+      clearMsgLater(2500);
     } else {
       setMsg('✦ Экспортировано в библиотеку');
-      setTimeout(() => setMsg(''), 2200);
+      clearMsgLater(2200);
     }
     try {
       localStorage.setItem('he_last_strength_program', JSON.stringify(prog));
@@ -1538,7 +1549,7 @@ export const StrengthSportConstructor: React.FC = () => {
     try {
       if (!plan) {
         setMsg('⛔ Сначала соберите план — сезон строится от текущего блока');
-        setTimeout(() => setMsg(''), 2400);
+        clearMsgLater(2400);
         return;
       }
       const p2 = buildStrengthSportPlan({
@@ -1568,14 +1579,14 @@ export const StrengthSportConstructor: React.FC = () => {
           ? `✦ Сезон 2 пика собран (GPP ${seasonGppWeeks}н · переход ${seasonTransWeeks}н)`
           : `⚠ Сезон 2 пика собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке`,
       );
-      setTimeout(() => setMsg(''), saved ? 2400 : 4200);
+      clearMsgLater(saved ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       try {
         console.warn('[SS season]', m);
       } catch {}
       setMsg(`⛔ Сезон не собран: ${m}`);
-      setTimeout(() => setMsg(''), 3400);
+      clearMsgLater(3400);
     }
   };
 
@@ -1588,7 +1599,7 @@ export const StrengthSportConstructor: React.FC = () => {
           : avail.slice(0, 3).map((r) => r.cycle.meta.id);
       if (!picked.length) {
         setMsg('Нет доступных циклов');
-        setTimeout(() => setMsg(''), 1800);
+        clearMsgLater(1800);
         return;
       }
       const base: any = {
@@ -1632,7 +1643,7 @@ export const StrengthSportConstructor: React.FC = () => {
       const saved = annualSavedNow(ann3);
       if (!saved) {
         setMsg('⚠ Год из циклов собран, но НЕ сохранён (нет места в хранилище) — пропадёт при перезагрузке');
-        setTimeout(() => setMsg(''), 4600);
+        clearMsgLater(4600);
         return;
       }
       setAnnual(ann3);
@@ -1642,14 +1653,14 @@ export const StrengthSportConstructor: React.FC = () => {
           ? `✦ Год из циклов: ${ruCount(picked.length, RU_BLOCKS)} (${ann3.totalWeeks}нед)${sync.note ? ` · ${sync.note}` : ''}`
           : `⚠ Год собран, но не синхронизирован с общим планом: ${sync.note || 'неизвестно'}`,
       );
-      setTimeout(() => setMsg(''), sync.ok ? 2200 : 3800);
+      clearMsgLater(sync.ok ? 2200 : 3800);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       try {
         console.warn('[SS annual-from-cycles]', m);
       } catch {}
       setMsg(`⛔ ${m}`);
-      setTimeout(() => setMsg(''), 4600);
+      clearMsgLater(4600);
     }
   };
 
@@ -1736,11 +1747,11 @@ export const StrengthSportConstructor: React.FC = () => {
           ? `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед`
           : `🧭 Сезон рассчитан: ${ruCount(season.blocks.length, RU_BLOCKS)} · ${season.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
       );
-      setTimeout(() => setMsg(''), saved ? 2400 : 4200);
+      clearMsgLater(saved ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       setMsg(`⛔ ${m}`);
-      setTimeout(() => setMsg(''), 4600);
+      clearMsgLater(4600);
     }
   };
 
@@ -1770,11 +1781,11 @@ export const StrengthSportConstructor: React.FC = () => {
           ? `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед`
           : `🧭 Горизонт расширен: ${prevHorizon} → ${next.totalWeeks} нед · ⚠ НЕ сохранён (нет места в хранилище)`,
       );
-      setTimeout(() => setMsg(''), saved ? 2400 : 4200);
+      clearMsgLater(saved ? 2400 : 4200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       setMsg(`⛔ ${m}`);
-      setTimeout(() => setMsg(''), 4600);
+      clearMsgLater(4600);
     }
   };
 
@@ -1803,14 +1814,14 @@ export const StrengthSportConstructor: React.FC = () => {
       setMsg(
         `✦ Сезон собран: ${ruCount(ann.blocks.length, RU_BLOCKS)} · ${ann.totalWeeks} нед${v.warnings.length ? ` · ⚠ ${v.warnings.length}` : ''}${sync.ok ? (sync.note ? ` · ${sync.note}` : '') : ` · ⚠ ${sync.note || 'не синхронизирован с общим планом'}`}${saveNote}`,
       );
-      setTimeout(() => setMsg(''), !sync.ok || v.warnings.length || saveProblems.length ? 4200 : 3200);
+      clearMsgLater(!sync.ok || v.warnings.length || saveProblems.length ? 4200 : 3200);
     } catch (e) {
       const m = e instanceof Error ? e.message : String(e);
       try {
         console.warn('[SS season-pro]', m);
       } catch {}
       setMsg(`⛔ ${m}`);
-      setTimeout(() => setMsg(''), 4600);
+      clearMsgLater(4600);
     }
   };
 
@@ -1827,7 +1838,7 @@ export const StrengthSportConstructor: React.FC = () => {
     } catch {
       setMsg('⚠ Не удалось скопировать');
     }
-    setTimeout(() => setMsg(''), 2000);
+    clearMsgLater(2000);
   };
 
   /** Печать сводки сезона (HTML, XSS-esc внутри движка). */
@@ -1848,7 +1859,7 @@ export const StrengthSportConstructor: React.FC = () => {
     } catch {
       setMsg('⚠ Не удалось открыть печать');
     }
-    setTimeout(() => setMsg(''), 2400);
+    clearMsgLater(2400);
   };
 
   /** Календарь сезона .ics (блоки + соревнование). */
@@ -1862,7 +1873,7 @@ export const StrengthSportConstructor: React.FC = () => {
       });
       if (!ics) {
         setMsg('⚠ Нет даты старта для календаря');
-        setTimeout(() => setMsg(''), 2400);
+        clearMsgLater(2400);
         return;
       }
       const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
@@ -1884,7 +1895,7 @@ export const StrengthSportConstructor: React.FC = () => {
     } catch {
       setMsg('⚠ Не удалось выгрузить календарь');
     }
-    setTimeout(() => setMsg(''), 2400);
+    clearMsgLater(2400);
   };
 
   /** Год, собранный ИМЕННО из текущего плана сезона (сверка по циклам блоков) —
@@ -1926,7 +1937,7 @@ export const StrengthSportConstructor: React.FC = () => {
       const blk = seasonAnnual?.blocks?.[idx];
       if (!blk?.plan) {
         setMsg('⚠ Блок не собран — нажмите «Собрать сезон»');
-        setTimeout(() => setMsg(''), 2400);
+        clearMsgLater(2400);
         return;
       }
       setPlan(blk.plan);
@@ -1940,7 +1951,7 @@ export const StrengthSportConstructor: React.FC = () => {
     } catch {
       setMsg('⚠ Не удалось открыть блок');
     }
-    setTimeout(() => setMsg(''), 2800);
+    clearMsgLater(2800);
   };
 
   const stepList: Step[] = ['params', 'athlete', 'outside', 'split', 'plan', 'quality', 'export'];
@@ -1999,13 +2010,6 @@ export const StrengthSportConstructor: React.FC = () => {
 
   const athleteSummary = `${sex === 'male' ? 'М' : 'Ж'} · ${bodyweight}кг · ${age} лет${acwr ? ` · ACWR ${acwr.ratio}` : ''}`;
   const methodologySummary = `${methodology === 'compound_first' ? 'База первой' : methodology === 'pre_exhaust' ? 'Предутомление' : 'Постутомление'} · ${dupMode === 'off' ? 'DUP выкл' : dupMode === 'heavy_light' ? 'Тяж/лёг' : 'Волна'} · ${intensityTech === 'none' ? 'чисто' : 'кластер'} · ${cycleId && cycleMode !== 'adapt' ? 'цикл faithful: волна выкл' : waveMode === 'byLift' ? 'волна по лифтам' : volumeWavePct > 0 ? `волна ±${volumeWavePct}%` : 'объём ровный'}`;
-  const qualitySummary = weakPoints.length
-    ? `Слабые: ${weakPoints.length}`
-    : injuries.length
-      ? `Травмы: ${injuries.length}`
-      : equipment.length
-        ? `Инвентарь: ${equipment.length}`
-        : 'проверки по плану';
 
   return (
     /* Корень — 1-в-1 с ББ-авто: без своих отступов и maxWidth, их даёт
@@ -3050,10 +3054,10 @@ export const StrengthSportConstructor: React.FC = () => {
                       saveLVPProfile(res);
                       setLvpResult(res);
                       setMsg(`✦ LVP ${lvpLift} r² ${res.r2} ${res.valid ? '✅' : '⚠️'}`);
-                      setTimeout(() => setMsg(''), 2000);
+                      clearMsgLater(2000);
                     } else {
                       setMsg('⚠ Need ≥3 точки с покрытием 20%');
-                      setTimeout(() => setMsg(''), 2000);
+                      clearMsgLater(2000);
                     }
                   }}
                   style={{ ...BTN_PRIMARY, flex: 1 }}
@@ -3064,7 +3068,7 @@ export const StrengthSportConstructor: React.FC = () => {
                   onClick={() => {
                     const all = loadLVPProfiles();
                     setMsg(`LVP профилей: ${Object.keys(all).join(', ') || '—'}`);
-                    setTimeout(() => setMsg(''), 2000);
+                    clearMsgLater(2000);
                   }}
                   style={BTN}
                 >
@@ -4148,7 +4152,7 @@ export const StrengthSportConstructor: React.FC = () => {
                       onClick={() => {
                         setAutoDeload(true);
                         setMsg('✦ Делоды 4/7/11 включены');
-                        setTimeout(() => setMsg(''), 2200);
+                        clearMsgLater(2200);
                       }}
                       style={{ ...BTN_SMALL, marginLeft: 6 }}
                     >
@@ -4167,7 +4171,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 try {
                   saveCheckins(pushCheckin(loadCheckins(), checkin));
                   setMsg('✦ Чек-ин сохранён');
-                  setTimeout(() => setMsg(''), 1800);
+                  clearMsgLater(1800);
                 } catch {}
               }}
               style={BTN_SMALL}
@@ -4220,7 +4224,7 @@ export const StrengthSportConstructor: React.FC = () => {
                     .filter(Boolean);
                   setInjuries(parts.map((p) => ({ location: p, type: 'joint' })));
                   setMsg(parts.length ? '✦ Травмы применены' : 'Список очищен');
-                  setTimeout(() => setMsg(''), 1800);
+                  clearMsgLater(1800);
                 }}
                 style={BTN_SMALL}
               >
@@ -4270,7 +4274,7 @@ export const StrengthSportConstructor: React.FC = () => {
                 icon="📤"
                 title="Экспорт и шаринг"
                 subtitle={plan ? `${plan.weeks}нед · ${plan.patternId}` : `${(annual as any)?.totalWeeks ?? 0}нед год`}
-                summary={qualitySummary}
+                summary={plan ? 'CSV · XLSX · ICS · печать' : 'Год · сезон · ICS'}
               >
                 {plan && (
                   <>
@@ -4282,7 +4286,7 @@ export const StrengthSportConstructor: React.FC = () => {
                           const txt = buildStrengthSportReport(plan);
                           navigator.clipboard?.writeText(txt);
                           setMsg('Скопировано');
-                          setTimeout(() => setMsg(''), 1800);
+                          clearMsgLater(1800);
                         }}
                         style={BTN}
                       >
@@ -4357,7 +4361,7 @@ export const StrengthSportConstructor: React.FC = () => {
                           } catch {
                             setMsg('☁ Недоступно вне TG');
                           }
-                          setTimeout(() => setMsg(''), 1800);
+                          clearMsgLater(1800);
                         }}
                         style={BTN}
                       >
@@ -4679,7 +4683,7 @@ export const StrengthSportConstructor: React.FC = () => {
                                 /* noop */
                               }
                               setMsg('Сезон сброшен');
-                              setTimeout(() => setMsg(''), 1600);
+                              clearMsgLater(1600);
                             }}
                             style={{ ...BTN_SMALL, flex: 0.7, minWidth: 90 }}
                           >
@@ -4742,7 +4746,7 @@ export const StrengthSportConstructor: React.FC = () => {
             onAnnualChange={(ann) => {
               if (!annualSavedNow(ann)) {
                 setMsg('⚠ Год не сохранён — нет места в хранилище (изменение пропадёт при перезагрузке)');
-                setTimeout(() => setMsg(''), 3600);
+                clearMsgLater(3600);
               }
               setAnnual(ann);
             }}

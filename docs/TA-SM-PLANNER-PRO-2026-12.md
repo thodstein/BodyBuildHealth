@@ -426,8 +426,33 @@ RCT фазовой периодизации различий не дал (D'Souz
 - **E2E** — `ss-e2e-profile-plan-export-2026-12.test.tsx` (5 тестов: профиль ПМ/цикл → план → сохранение;
   правка сета → хранилище → ремаунт; экспорт: печать/clipboard/дайджест; CSV/XLSX/ICS Blob-скачивание;
   ремаунт и очистка хранилища) и `ss-e2e-season-strongman-2026-12.test.tsx` (3 теста: сезон → год → UI
-  плана → ремаунт; «Год из циклов»; стронг-план: методика/why/печать). Итого в зоне: 145 engine-модулей,
-  124 engine-теста, 32 UI-теста.
+  плана → ремаунт; «Год из циклов»; стронг-план: методика/why/печать). На момент прохода 9з: 145 engine-модулей,
+  124 engine-теста, 32 UI-теста (итог — §9и).
+
+## 9и. Ещё e2e-покрытие и три найденных дефекта (2026-12-16)
+
+- **E2E** — `ss-e2e-plan-editing-hybrid-2026-12.test.tsx` (7 тестов: правка веса/повторов/RIR упражнения и
+  сета, перемещение упражнения ↑/↓ с ремаунтом, сворачивание дня/недели, гибридный режим `mode='hybrid'` +
+  методика «ТА и стронга»/`methodology-strongman`, печать ТА/гибрида); `ss-e2e-quality-athlete-effects-2026-12.test.tsx`
+  (6 тестов: слабые точки до 2 → `inputSnapshot.weakPoints` + rationale «объём ×1.15», оборудование →
+  `inputSnapshot.equipment`, травма «колено» → щадящий режим, чек-ин недели → `he_ss_checkin_v1` +
+  делод-подсказка, женщина 47 → `Masters 45-49` + женский модуль, дата пика → тейпер/`taper: true`);
+  `ss-e2e-strongman-contest-annual-2026-12.test.tsx` (6 тестов: пресет USS → ивенты → вес ивента → план/печать,
+  «Год из циклов», перемещение блока года с тостом и ремаунтом).
+- **Дефект 1 (мутация года):** `moveAnnualBlock`/`updateAnnualBlockWeeks`/`removeAnnualBlock`
+  (`strength-sport-annual.ts`) меняли `startWeek` у общих объектов блоков входного `AnnualSS` (поверхностная
+  копия массива) — теперь возвращают новые объекты блоков, входной год не меняется; тест
+  `ta-annual-immutable-2026-12.test.ts` (6 тестов, включая `NaN`/0/17 и `updatedAt`).
+- **Дефект 2 (потерянный summary):** `SectionCard` (`StrengthUI.tsx`) рендерил `summary` только при
+  `collapsible && !open` — у несворачиваемых карточек он терялся (например, «Выбрано: 2/2» у «Слабых точек»,
+  `athleteSummary` и др.); теперь `summary` выводится и у несворачиваемых карточек (включая fallback при
+  `hideDupTitle`); `qualitySummary`-на-экспорте заменён на экспортный текст; тест
+  `ss-section-summary-2026-12.test.tsx` (3 теста: счётчик вхождений, collapsible closed/open, nested).
+- **Дефект 3 (тост-таймеры):** `setTimeout(() => setMsg(''), …)` в `StrengthSportConstructor` (53 места)
+  и `doMsg` в `StrengthSportPlanView` не чистились при unmount — после teardown тестовой среды Vitest ловил
+  unhandled `ReferenceError: window is not defined` (React setState после размонтирования); добавлены
+  `msgTimersRef` + `clearMsgLater` (Конструктор) и один активный таймер с cleanup (PlanView).
+- Итого в зоне: 145 engine-модулей, 125 engine-тестов, 36 UI-тестов.
 
 ## 10. Источники
 
