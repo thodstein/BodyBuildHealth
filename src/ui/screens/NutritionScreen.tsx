@@ -5188,6 +5188,18 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
         window.setTimeout(() => {
           window.dispatchEvent(new Event('he-nutrition-label-camera'));
         }, 500);
+      } else if (want === 'add') {
+        // «Записать приём пищи» (FAB «＋» / быстрый переход профиля): дневник
+        // сразу открывается на вкладке «Добавить». Флаг читает NutritionDiary
+        // при монтаже, событие — если дневник уже смонтирован.
+        try {
+          sessionStorage.setItem('he:nut-diary-tab', 'add');
+        } catch {
+          /* ignore */
+        }
+        window.setTimeout(() => {
+          window.dispatchEvent(new Event('he-nutrition-diary-tab'));
+        }, 120);
       } else {
         setScanOpen(true);
       }

@@ -46,6 +46,9 @@ import {
   type SuppTimingMeal,
 } from '../../ui/screens/NutritionScreen_parts/IndividualPlan/planner-supplement-timing.engine';
 import { generateLabSchedule } from '../labs-schedule.engine';
+import { PHARMA_DB } from '../../core/pharma-database';
+import { PEPTIDE_DB } from '../peptide-calculator.engine';
+import type { CourseEntry } from '../../core/types';
 
 export const AGENDA_SOURCES_KEY = 'he_coach_planner_sources';
 /** Правки времени авто-событий: id события → HH:MM (планёр только хранит). */
@@ -505,7 +508,11 @@ function buildContext(storage: AgendaStorage | null | undefined, today: string):
   const runtime = isRecord(runtimeRaw) ? runtimeRaw : null;
   const runtimeDays = asArray(runtime?.days).filter((day) => isRecord(day) && Array.isArray(day.exercises));
 
-  const foodDiaryRaw = readJson(storage, 'he_diary_v2');
+  // Дневник питания живёт в nutrition_diary_v2 (README diary-storage-v2);
+  // he_diary_v2 — старый ключ, оставляем только как запасной для миграции.
+  const v2Diary = readJson(storage, 'nutrition_diary_v2');
+  const legacyDiary = isRecord(v2Diary) ? null : readJson(storage, 'he_diary_v2');
+  const foodDiaryRaw = isRecord(v2Diary) ? v2Diary : legacyDiary;
 
   return {
     today,
@@ -781,13 +788,45 @@ function mealsForDate(ctx: AgendaContext, iso: string): { meals: SuppTimingMeal[
   return { meals, day };
 }
 
-function mealLogged(ctx: AgendaContext, iso: string, type: string): boolean {
+const MEAL_TYPE_ALIASES: Record<string, readonly string[]> = {
+  breakfast: ['breakfast', 'завтрак'],
+  lunch: ['lunch', 'обед'],
+  dinner: ['dinner', 'ужин'],
+  snack: ['snack', 'snacks', 'перекус', 'снек'],
+  presleep: ['presleep', 'pre_sleep', 'перед сном', 'на ночь'],
+  preworkout: ['preworkout', 'pre_workout', 'перед тренировкой'],
+  postworkout: ['postworkout', 'post_workout', 'после тренировки'],
+  intra: ['intra', 'во время тренировки'],
+};
+
+function normalizeMealKey(value: unknown): string {
+  return text(value, 60).toLowerCase().replace(/ё/g, 'е').replace(/\s+/g, ' ');
+}
+
+/**
+ * План хранит тип приёма по-английски (`breakfast`), а дневник — русскими
+ * подписями («Завтрак», «Перекус») или своим названием приёма. Сверяем и по
+ * типу с синонимами, и по подписи, и по точному имени (trim/lowercase).
+ */
+function mealKeyMatches(mealType: string, mealLabel: string, diaryKey: string): boolean {
+  const key = normalizeMealKey(diaryKey);
+  if (!key) return false;
+  const type = normalizeMealKey(mealType);
+  const label = normalizeMealKey(mealLabel);
+  if ((type && key === type) || (label && key === label)) return true;
+  const aliases = MEAL_TYPE_ALIASES[type];
+  return !!aliases && aliases.some((alias) => normalizeMealKey(alias) === key);
+}
+
+function mealLogged(ctx: AgendaContext, iso: string, type: string, label: string): boolean {
   if (!ctx.foodDiary) return false;
   const day = ctx.foodDiary[iso];
   if (!isRecord(day) || !isRecord(day.meals)) return false;
-  const key = type || 'meal';
-  const items = day.meals[key];
-  return Array.isArray(items) && items.length > 0;
+  for (const [key, items] of Object.entries(day.meals)) {
+    if (!Array.isArray(items) || items.length === 0) continue;
+    if (mealKeyMatches(type, label, key)) return true;
+  }
+  return false;
 }
 
 function mealEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
@@ -812,7 +851,7 @@ function mealEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEv
         time: meal.time,
         title: meal.label,
         detail: detailParts.filter(Boolean).join(' · '),
-        done: mealLogged(ctx, iso, meal.type),
+        done: mealLogged(ctx, iso, meal.type, meal.label),
       });
     });
   });
@@ -1050,7 +1089,13 @@ function isPharmaCartItem(item: JsonRecord): boolean {
   const category = text(item.category, 20).toLowerCase();
   if (category === 'pharma') return true;
   if (category === 'supplement' || category === 'vitamin') return false;
-  const id = text(item.id, 80).toLowerCase();
+  const rawId = text(item.id, 80);
+  if (!rawId) return false;
+  // Реальные экраны фармы/пептидов кладут в supportCart только {id,name,dose,timing}
+  // без category — узнаём вещество по боевому каталогу (PHARMA_DB / PEPTIDE_DB).
+  if (Object.prototype.hasOwnProperty.call(PHARMA_DB, rawId)) return true;
+  if (Object.prototype.hasOwnProperty.call(PEPTIDE_DB, rawId)) return true;
+  const id = rawId.toLowerCase();
   return id.startsWith('pharma_') || id.includes('injection');
 }
 
@@ -1138,14 +1183,46 @@ function pharmaCourseEvents(ctx: AgendaContext, from: string, to: string): Coach
   return out;
 }
 
+/**
+ * `profile.pharma.currentSubstances` (зеркало course_log) → `CourseEntry[]`,
+ * чтобы триггеры препаратов в расписании анализов реально срабатывали.
+ * Поддерживаем и новый формат (id/doseMg/unit/startWeek/endWeek), и старые
+ * имена полей (substanceId/doseValue/doseMgWeek).
+ */
+function readCurrentCourseEntries(pharma: JsonRecord | null): CourseEntry[] {
+  const out: CourseEntry[] = [];
+  for (const [idx, row] of asArray(pharma?.currentSubstances).entries()) {
+    if (!isRecord(row)) continue;
+    const substanceId = text(row.substanceId ?? row.id, 80);
+    if (!substanceId) continue;
+    const frequencyRaw = row.frequency ?? row.freq;
+    const frequency =
+      typeof frequencyRaw === 'number' && Number.isFinite(frequencyRaw)
+        ? frequencyRaw
+        : text(frequencyRaw, 20) || 'weekly';
+    out.push({
+      id: text(row.id, 80) || `${substanceId}_${idx + 1}`,
+      substanceId,
+      doseValue: num(row.doseValue ?? row.doseMg ?? row.doseMgWeek ?? row.weeklyDose),
+      doseUnit: text(row.doseUnit ?? row.unit, 20) || 'mg',
+      frequency,
+      startWeek: clampInt(row.startWeek, 0, 520, 0),
+      endWeek: clampInt(row.endWeek, 0, 520, 12),
+    });
+  }
+  return out;
+}
+
 function labEvents(ctx: AgendaContext, from: string, to: string): CoachAgendaEvent[] {
   const pharma = ctx.profile?.pharma;
   const start = validIso(pharma?.courseStartDate);
   if (!start) return [];
   const phase = text(pharma?.phase, 20) || 'baseline';
+  const courseEntries = readCurrentCourseEntries(pharma ?? null);
+  const currentWeek = Math.max(0, Math.floor(daysBetween(start, ctx.today) / 7));
   let schedule;
   try {
-    schedule = generateLabSchedule({ phase, courseStartDate: start, courseEntries: [] });
+    schedule = generateLabSchedule({ phase, courseStartDate: start, courseEntries, currentWeek });
   } catch {
     return [];
   }

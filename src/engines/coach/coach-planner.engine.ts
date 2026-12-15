@@ -1739,8 +1739,12 @@ export interface CoachTaskGroup {
 
 const PRIORITY_GROUP_ORDER: CoachTaskPriority[] = ['high', 'medium', 'low', 'none'];
 
-/** Группировка карточек: по списку, приоритету, тегу или дню. */
-export function groupCoachTasks(items: readonly CoachTask[], by: CoachGroupBy): CoachTaskGroup[] {
+/**
+ * Группировка карточек: по списку, приоритету, тегу или дню.
+ * `sortBy` применяется внутри каждой группы (если не задан — канонический
+ * дневной порядок), чтобы выбранная сортировка не терялась при группировке.
+ */
+export function groupCoachTasks(items: readonly CoachTask[], by: CoachGroupBy, sortBy?: CoachSortBy): CoachTaskGroup[] {
   if (by === 'none') return [{ key: 'all', label: 'Все', items: [...items] }];
   const map = new Map<string, CoachTask[]>();
   // Тег в группе показываем так, как его ввели (а не в нижнем регистре ключа).
@@ -1788,7 +1792,7 @@ export function groupCoachTasks(items: readonly CoachTask[], by: CoachGroupBy): 
               ? 'Без тегов'
               : formatCoachTag(tagLabels.get(key) ?? key.slice(4));
     const groupItems = map.get(key) ?? [];
-    return { key, label, items: sortCoachTasks(groupItems) };
+    return { key, label, items: sortBy ? sortCoachTasksBy(groupItems, sortBy) : sortCoachTasks(groupItems) };
   });
 }
 

@@ -28,13 +28,41 @@ export interface DoseResult {
 }
 export type Route = 'oral' | 'sc' | 'intranasal' | 'im' | 'iv' | 'topical';
 
-export interface MechanismWeight { name: string; weight: number; }
-export interface OrganWeight { name: string; weight: number; }
-export interface RiskWeight { name: string; weight: number; }
-export interface SynergyFactor { effect: string; factor: number; }
-export interface AntagonistFactor { effect: string; factor: number; }
-export interface Duration { onset: Onset; peak: string; halfLife: string; decay: Decay; }
-export interface PKPD { emax: number; ec50: number; doseResponse: DoseResponse; tissueDistribution: Record<string, number>; receptorAffinity: Record<string, number>; metabolism: string[]; elimination: string[]; }
+export interface MechanismWeight {
+  name: string;
+  weight: number;
+}
+export interface OrganWeight {
+  name: string;
+  weight: number;
+}
+export interface RiskWeight {
+  name: string;
+  weight: number;
+}
+export interface SynergyFactor {
+  effect: string;
+  factor: number;
+}
+export interface AntagonistFactor {
+  effect: string;
+  factor: number;
+}
+export interface Duration {
+  onset: Onset;
+  peak: string;
+  halfLife: string;
+  decay: Decay;
+}
+export interface PKPD {
+  emax: number;
+  ec50: number;
+  doseResponse: DoseResponse;
+  tissueDistribution: Record<string, number>;
+  receptorAffinity: Record<string, number>;
+  metabolism: string[];
+  elimination: string[];
+}
 
 export interface EffectEntry {
   id: string;
@@ -84,7 +112,15 @@ export interface GoalProfile {
 export interface StackTemplate {
   id: string;
   description: string;
-  rules: { minSubstances: number; maxSubstances: number; minEffects: number; maxEffects: number; allowConflicts: boolean; synergyMin: number; preferred_groups_boost?: number };
+  rules: {
+    minSubstances: number;
+    maxSubstances: number;
+    minEffects: number;
+    maxEffects: number;
+    allowConflicts: boolean;
+    synergyMin: number;
+    preferred_groups_boost?: number;
+  };
 }
 export interface StackEntry {
   id: string;
@@ -188,8 +224,12 @@ export interface NutritionTargets {
   micros: Record<string, number>;
 }
 
-export interface AliasMap { [key: string]: string; }
-export interface GroupMap { [key: string]: string[]; }
+export interface AliasMap {
+  [key: string]: string;
+}
+export interface GroupMap {
+  [key: string]: string[];
+}
 
 export interface MasterDB {
   effects: EffectEntry[];
@@ -234,7 +274,6 @@ export interface PD {
   hct_impact: number;
   neuro_toxicity: number;
 }
-
 
 export interface FertilityInput {
   volumeMl: number;
@@ -316,7 +355,6 @@ export interface ProgressPhoto {
   bodyFatPct?: number;
 }
 
-
 export interface GamificationState {
   diaryFillRate: number;
   nutritionAdherence: number;
@@ -367,7 +405,7 @@ export interface PharmaSubstance {
   risks?: string[];
   description?: string;
   class: string;
-      esters?: string[];
+  esters?: string[];
   pk: PK;
   pd: PD;
   ec50: number;
@@ -425,18 +463,18 @@ export interface RiskResult {
 }
 
 export interface RiskInput {
-   genetics?: Record<string, string>;
-   nutritionFactor?: number;
-   trainingFactor?: number;
-   activeDrugs?: Record<string, { dosePerWeek: number }>;
-   supportCoverage?: Record<string, number>;
-   // MRR/HGI/RIR fields for enhanced risk calculation
-   biomarkerValues?: Record<string, number>;      // Current biomarker values normalized to optimal=1.0
-   hgiMarkers?: Record<string, number>;         // Hemostasis/Immune function markers
-   interventionResponse?: number;               // 0-1 scale of intervention effectiveness
-   overallBiomarkerValue?: number;              // Overall biomarker composite
-   overallHgiMarkers?: Record<string, number>;  // Overall HGI markers
-   overallInterventionResponse?: number;        // Overall intervention response
+  genetics?: Record<string, string>;
+  nutritionFactor?: number;
+  trainingFactor?: number;
+  activeDrugs?: Record<string, { dosePerWeek: number }>;
+  supportCoverage?: Record<string, number>;
+  // MRR/HGI/RIR fields for enhanced risk calculation
+  biomarkerValues?: Record<string, number>; // Current biomarker values normalized to optimal=1.0
+  hgiMarkers?: Record<string, number>; // Hemostasis/Immune function markers
+  interventionResponse?: number; // 0-1 scale of intervention effectiveness
+  overallBiomarkerValue?: number; // Overall biomarker composite
+  overallHgiMarkers?: Record<string, number>; // Overall HGI markers
+  overallInterventionResponse?: number; // Overall intervention response
 }
 export interface LabPoint {
   id: string;
@@ -485,10 +523,10 @@ export interface UnifiedSettings {
   personal: {
     age: number;
     sex: 'male' | 'female';
-    height: number;           // см
-    weight: number;           // кг — один для всех модулей
-    bodyFat: number;          // % — один для тренировок/питания/рисков
-    bloodType: string;        // I+, I-, II+, II-, III+, III-, IV+, IV-
+    height: number; // см
+    weight: number; // кг — один для всех модулей
+    bodyFat: number; // % — один для тренировок/питания/рисков
+    bloodType: string; // I+, I-, II+, II-, III+, III-, IV+, IV-
     ethnicity?: string;
     emergencyName?: string;
     emergencyPhone?: string;
@@ -501,10 +539,10 @@ export interface UnifiedSettings {
     thighCm?: number;
     forearmCm?: number;
     /** Антропометрия для геометрии техники (жим: длинные руки → уже хват; короткие → шире) */
-    armSpanCm?: number;       // размах рук
+    armSpanCm?: number; // размах рук
     shoulderWidthCm?: number; // ширина плеч (биакром.)
-    femurLengthCm?: number;   // длина бедра (для приседа/тяги)
-    torsoLengthCm?: number;   // длина торса
+    femurLengthCm?: number; // длина бедра (для приседа/тяги)
+    torsoLengthCm?: number; // длина торса
     /** Предпочтения геометрии жима (перекрывают автоподсказку): 'auto' | 'narrow' | 'wide' etc. */
     benchGeometryPrefs?: {
       gripWidth?: 'auto' | 'narrow' | 'medium' | 'wide';
@@ -516,7 +554,7 @@ export interface UnifiedSettings {
   // ─────────── 2. ТРЕНИРОВКИ ───────────
   training: {
     sportType: 'bodybuilding' | 'powerlifting' | 'crossfit' | 'fitness' | 'other';
-    experience: number;           // лет стажа
+    experience: number; // лет стажа
     level: 'beginner' | 'intermediate' | 'advanced' | 'enhanced';
     daysPerWeek: number;
     minutesPerSession: number;
@@ -528,21 +566,22 @@ export interface UnifiedSettings {
      */
     trainType?: 'strength' | 'cardio' | 'mixed' | 'hiit';
     primaryGoal: 'bulk' | 'cut' | 'maintenance' | 'strength' | 'hypertrophy' | 'rehab' | 'recomposition' | 'health';
-    weakPoints: string[];         // отстающие группы мышц
-    pmSquat: number;              // 1RM присед
-    pmBench: number;              // 1RM жим
-    pmDeadlift: number;           // 1RM становая
-    workMax: Record<string, number>;  // рабочие ПМ по группам (производное из workMaxByExercise)
-    workMaxByExercise?: Record<string, number>;  // рабочие ПМ по конкретным упражнениям (id из EXERCISE_CATALOG)
-    equipment: string[];          // доступный инвентарь
-    recovery: number;             // 1-10
-    motivation: number;           // 1-10
-    doms: number;                 // 1-10
+    weakPoints: string[]; // отстающие группы мышц
+    pmSquat: number; // 1RM присед
+    pmBench: number; // 1RM жим
+    pmDeadlift: number; // 1RM становая
+    workMax: Record<string, number>; // рабочие ПМ по группам (производное из workMaxByExercise)
+    workMaxByExercise?: Record<string, number>; // рабочие ПМ по конкретным упражнениям (id из EXERCISE_CATALOG)
+    equipment: string[]; // доступный инвентарь
+    recovery: number; // 1-10
+    motivation: number; // 1-10
+    doms: number; // 1-10
     favoriteExercises?: string[]; // любимые упражнения (id из EXERCISE_CATALOG)
     excludedExercises?: string[]; // исключённые упражнения (id из EXERCISE_CATALOG)
-    avoidAxialLoad?: boolean;     // избегать осевой нагрузки на позвоночник
-    loadStrategy?: string;        // стратегия прогрессии весов
-    bodyweightCapability?: {      // способность к bodyweight-упражнениям
+    avoidAxialLoad?: boolean; // избегать осевой нагрузки на позвоночник
+    loadStrategy?: string; // стратегия прогрессии весов
+    bodyweightCapability?: {
+      // способность к bodyweight-упражнениям
       pullUpsStrict?: number;
       chinUpsStrict?: number;
       dipsStrict?: number;
@@ -553,10 +592,10 @@ export interface UnifiedSettings {
     // График тренировок для привязки рациона к тренировке (планировщик питания).
     // 'weekly' — фиксированные дни недели; 'eod' — через день; 'pattern' — цикл work/off.
     schedule?: {
-      enabled: boolean;           // привязать рацион к тренировке
-      startTime: string;          // 'HH:MM' начало тренировки
-      endTime: string;            // 'HH:MM' конец тренировки
-      weeklyDays: boolean[];      // 7 элементов (Пн..Вс) для 'weekly'
+      enabled: boolean; // привязать рацион к тренировке
+      startTime: string; // 'HH:MM' начало тренировки
+      endTime: string; // 'HH:MM' конец тренировки
+      weeklyDays: boolean[]; // 7 элементов (Пн..Вс) для 'weekly'
       scheduleType: 'weekly' | 'eod' | 'pattern';
       pattern: { work: number; off: number }; // для 'pattern' (например 2+1)
     };
@@ -565,7 +604,7 @@ export interface UnifiedSettings {
   // ─────────── 3. ФАРМА / КУРС ───────────
   pharma: {
     phase: 'baseline' | 'course' | 'bridge' | 'pct' | 'post_pct' | 'fertility';
-    courseStartDate: string;      // YYYY-MM-DD
+    courseStartDate: string; // YYYY-MM-DD
     experience: 'none' | 'beginner' | 'intermediate' | 'advanced';
     totalCycles: number;
     yearsOnGear: number;
@@ -586,11 +625,11 @@ export interface UnifiedSettings {
     hasSARMs?: boolean;
     hasMGF?: boolean;
     hasGLP1?: boolean;
-    ghIU?: number;            // МЕ/день
-    insulinIU?: number;       // МЕ/день
-    igfMcg?: number;          // мкг/день
-    clenMcg?: number;         // мкг/день
-    t3Mcg?: number;           // мкг/день
+    ghIU?: number; // МЕ/день
+    insulinIU?: number; // МЕ/день
+    igfMcg?: number; // мкг/день
+    clenMcg?: number; // мкг/день
+    t3Mcg?: number; // мкг/день
   };
 
   // ─────────── 4. ЗДОРОВЬЕ ───────────
@@ -598,9 +637,15 @@ export interface UnifiedSettings {
     // Хронические
     chronicConditions: string[];
     contraindications: {
-      diabetes: boolean; cvd: boolean; thrombophilia: boolean;
-      liverDisease: boolean; kidneyDisease: boolean; giDisease: boolean;
-      prostateIssues: boolean; epilepsy: boolean; mentalIllness: boolean;
+      diabetes: boolean;
+      cvd: boolean;
+      thrombophilia: boolean;
+      liverDisease: boolean;
+      kidneyDisease: boolean;
+      giDisease: boolean;
+      prostateIssues: boolean;
+      epilepsy: boolean;
+      mentalIllness: boolean;
     };
     // Генетика (SNP)
     genetics: Record<string, string>;
@@ -616,13 +661,17 @@ export interface UnifiedSettings {
     familyCVD: boolean;
     triglycerides: 'normal' | 'elevated' | 'high';
     // ЖКТ
-    bloating: boolean; heartburn: boolean; constipation: boolean;
-    diarrhea: boolean; diagnosedIBS: boolean;
-    enzymeSupport: boolean; probioticUse: boolean;
+    bloating: boolean;
+    heartburn: boolean;
+    constipation: boolean;
+    diarrhea: boolean;
+    diagnosedIBS: boolean;
+    enzymeSupport: boolean;
+    probioticUse: boolean;
     // Неврология
-    dopamineScore: number;        // 1-5
-    serotoninScore: number;       // 1-5
-    aggressionScore: number;      // 1-5
+    dopamineScore: number; // 1-5
+    serotoninScore: number; // 1-5
+    aggressionScore: number; // 1-5
     memoryIssues: boolean;
     focusIssues: boolean;
     slowThinking: boolean;
@@ -633,9 +682,9 @@ export interface UnifiedSettings {
     coordinationIssues?: boolean;
     sleepQuality?: 'good' | 'fair' | 'poor';
     // Психология
-    fearOfLoss: number;           // 1-5
-    mirrorObsession: number;      // 1-5
-    apathyOffCycle: number;       // 1-5
+    fearOfLoss: number; // 1-5
+    mirrorObsession: number; // 1-5
+    apathyOffCycle: number; // 1-5
     // ОДА
     jointPain: boolean;
     ligamentIssues: boolean;
@@ -658,8 +707,8 @@ export interface UnifiedSettings {
     // Аллергии
     drugAllergies: string;
     // Исключения
-    excludedSupplements: string[];  // id БАДов
-    excludedMeds: string[];         // id лекарств
+    excludedSupplements: string[]; // id БАДов
+    excludedMeds: string[]; // id лекарств
   };
 
   // ─────────── 5. ПИТАНИЕ ───────────
@@ -673,19 +722,20 @@ export interface UnifiedSettings {
      */
     dietTypes?: Array<'omnivore' | 'vegetarian' | 'vegan' | 'pescatarian' | 'keto' | 'paleo' | 'mediterranean'>;
     mealsPerDay: number;
-    cookingSkill: 'none' | 'basic' | 'intermediate' | 'advanced';
+    /** basic/medium/advanced — канон планировщика; none/intermediate — легаси-значения. */
+    cookingSkill: 'none' | 'basic' | 'intermediate' | 'medium' | 'advanced';
     foodAllergies: string[];
     foodIntolerances: string[];
     excludedFoods: string[];
     preferredFoods: string[];
     preferredByMeal?: Record<string, string[]>;
     histamineSensitive: boolean;
-    proteinPerKg: number;         // г/кг
-    fiberG: number;               // г/день
-    omega3G: number;              // г/день
-    sodiumG: number;              // г/день
-    potassiumG: number;           // г/день
-    alcoholPerWeek: number;       // стандартных дринков
+    proteinPerKg: number; // г/кг
+    fiberG: number; // г/день
+    omega3G: number; // г/день
+    sodiumG: number; // г/день
+    potassiumG: number; // г/день
+    alcoholPerWeek: number; // стандартных дринков
     /** КБЖУ: режим выбора целей (auto = по профилю, manual = ручные цифры) */
     kbjuMode?: 'auto' | 'manual' | 'profile';
     /** Ручные цели КБЖУ (если kbjuMode='manual') */
@@ -724,14 +774,14 @@ export interface UnifiedSettings {
   /** Консолидированные цели: тренировочная + цикл-курс (из he_autocalc_state.goals) + BioStack */
   goals: {
     primaryGoal: 'bulk' | 'cut' | 'maintenance' | 'strength' | 'hypertrophy' | 'rehab' | 'recomposition' | 'health';
-    cycleGoal?: string;            // цель курса (масса/сушка/сила/рельеф)
-    cycleWeeks?: number;           // длительность курса
-    previousCycles?: number;       // сколько курсов было
+    cycleGoal?: string; // цель курса (масса/сушка/сила/рельеф)
+    cycleWeeks?: number; // длительность курса
+    previousCycles?: number; // сколько курсов было
     timeSinceLastCycle?: 'none' | '1-3mo' | '3-6mo' | '6-12mo' | '1y+';
-    secondaryGoals?: string[];     // доп. цели
-    targetWeight?: number;         // кг
-    targetBodyFat?: number;        // %
-    goalTimelineWeeks?: number;    // срок достижения
+    secondaryGoals?: string[]; // доп. цели
+    targetWeight?: number; // кг
+    targetBodyFat?: number; // %
+    goalTimelineWeeks?: number; // срок достижения
     /** Категория ББ (например, Men's Physique) */
     bbCategory?: string;
     /** Peak week (да/нет) */
@@ -753,8 +803,8 @@ export interface UnifiedSettings {
   // ─────────── 9. АНАЛИЗЫ (зеркало сводки из IndexedDB labs_log) ───────────
   /** Не храним историю — только сводку последнего ввода для карточки в Профиле */
   labs: {
-    lastEnteredDate?: string;      // YYYY-MM-DD последнего ввода
-    enteredCount?: number;         // число введённых маркеров
+    lastEnteredDate?: string; // YYYY-MM-DD последнего ввода
+    enteredCount?: number; // число введённых маркеров
     status: 'none' | 'partial' | 'complete';
     summary: Record<string, { value: number; date: string; unit?: string }>;
   };
@@ -762,34 +812,34 @@ export interface UnifiedSettings {
   // ─────────── 10. СИМПТОМЫ (зеркало сводки из he_symptom_diary) ───────────
   symptoms: {
     lastEntryDate?: string;
-    activeCount?: number;          // число активных (severity>0) симптомов
+    activeCount?: number; // число активных (severity>0) симптомов
     recent: Record<string, { score: number; date: string }>;
   };
 
   // ─────────── 6. ОБРАЗ ЖИЗНИ ───────────
   lifestyle: {
-    sleepHours: number;           // часов — один для readiness/восстановления/рисков
+    sleepHours: number; // часов — один для readiness/восстановления/рисков
     sleepQuality: 'good' | 'fair' | 'poor';
     chronotype: 'lark' | 'owl' | 'mixed';
-    stressLevel: number;          // 1-10 — один
-    fatigueLevel: number;         // 1-10 — один
+    stressLevel: number; // 1-10 — один
+    fatigueLevel: number; // 1-10 — один
     baselineHrvRatio: number;
     dailySteps: number;
     dailyWaterLiters: number;
     smoke: boolean;
-    activityLevel: number;        // 1-10
+    activityLevel: number; // 1-10
     morningHRV: number;
     restingHR: number;
     bedtime?: string;
     wakeTime?: string;
     nightAwakenings: number;
-    lastPeriodStart?: string;      // YYYY-MM-DD — дата последней менструации
-    cycleLengthDays?: number;      // длина цикла 21-35 (default 28)
+    lastPeriodStart?: string; // YYYY-MM-DD — дата последней менструации
+    cycleLengthDays?: number; // длина цикла 21-35 (default 28)
   };
 
   // ─────────── 7. СИСТЕМНЫЕ ───────────
   system: {
-    mcRuns: number;               // Monte Carlo runs
+    mcRuns: number; // Monte Carlo runs
     forceNoLabsPenalty: boolean;
     preferredUnits: 'metric' | 'imperial';
     notificationsEnabled: boolean;
@@ -816,87 +866,192 @@ export interface PharmaSubstanceEntry {
 export function getDefaultSettings(): UnifiedSettings {
   return {
     personal: {
-      age: 30, sex: 'male', height: 175, weight: 70, bodyFat: 15,
-      bloodType: 'I+', ethnicity: undefined, emergencyName: undefined, emergencyPhone: undefined,
+      age: 30,
+      sex: 'male',
+      height: 175,
+      weight: 70,
+      bodyFat: 15,
+      bloodType: 'I+',
+      ethnicity: undefined,
+      emergencyName: undefined,
+      emergencyPhone: undefined,
     },
     training: {
-      sportType: 'bodybuilding', experience: 3, level: 'intermediate',
-      daysPerWeek: 3, minutesPerSession: 60, primaryGoal: 'hypertrophy',
-      weakPoints: [], pmSquat: 120, pmBench: 100, pmDeadlift: 140,
+      sportType: 'bodybuilding',
+      experience: 3,
+      level: 'intermediate',
+      daysPerWeek: 3,
+      minutesPerSession: 60,
+      primaryGoal: 'hypertrophy',
+      weakPoints: [],
+      pmSquat: 120,
+      pmBench: 100,
+      pmDeadlift: 140,
       workMax: { chest: 100, back: 110, legs: 140, shoulders: 60, arms: 50, core: 60 },
       equipment: ['barbell', 'dumbbell', 'machine', 'cable', 'bodyweight'],
-      recovery: 7, motivation: 7, doms: 3,
-      favoriteExercises: [], excludedExercises: [], avoidAxialLoad: false,
+      recovery: 7,
+      motivation: 7,
+      doms: 3,
+      favoriteExercises: [],
+      excludedExercises: [],
+      avoidAxialLoad: false,
       loadStrategy: 'double_progression',
     },
     pharma: {
-      phase: 'baseline', courseStartDate: localIsoDate(),
-      experience: 'none', totalCycles: 0, yearsOnGear: 0, monthsSinceLastCourse: 0,
-      hcgEnabled: false, aiEnabled: false,
-      trainingCycleType: 'mass', trainingCycleWeeks: 12, previousCycles: 0,
-      timeSinceLastCycle: 'none', currentSubstances: [],
+      phase: 'baseline',
+      courseStartDate: localIsoDate(),
+      experience: 'none',
+      totalCycles: 0,
+      yearsOnGear: 0,
+      monthsSinceLastCourse: 0,
+      hcgEnabled: false,
+      aiEnabled: false,
+      trainingCycleType: 'mass',
+      trainingCycleWeeks: 12,
+      previousCycles: 0,
+      timeSinceLastCycle: 'none',
+      currentSubstances: [],
     },
     health: {
       chronicConditions: [],
       contraindications: {
-        diabetes: false, cvd: false, thrombophilia: false,
-        liverDisease: false, kidneyDisease: false, giDisease: false,
-        prostateIssues: false, epilepsy: false, mentalIllness: false,
+        diabetes: false,
+        cvd: false,
+        thrombophilia: false,
+        liverDisease: false,
+        kidneyDisease: false,
+        giDisease: false,
+        prostateIssues: false,
+        epilepsy: false,
+        mentalIllness: false,
       },
       genetics: {},
       injuries: [],
-      bpStage: 'normal', hctElevation: 'none', heartRate: 72,
-      ldlElevation: '', hdlLow: false, previousCVD: false, familyCVD: false,
+      bpStage: 'normal',
+      hctElevation: 'none',
+      heartRate: 72,
+      ldlElevation: '',
+      hdlLow: false,
+      previousCVD: false,
+      familyCVD: false,
       triglycerides: 'normal',
-      bloating: false, heartburn: false, constipation: false,
-      diarrhea: false, diagnosedIBS: false, enzymeSupport: false, probioticUse: false,
-      dopamineScore: 3, serotoninScore: 3, aggressionScore: 3,
-      memoryIssues: false, focusIssues: false, slowThinking: false,
-      headaches: false, weatherDependent: false,
-      fearOfLoss: 1, mirrorObsession: 1, apathyOffCycle: 1,
-      jointPain: false, ligamentIssues: false, backPain: false,
-      bleedingGums: false, looseTeeth: false, cramps: false,
-      pastGyno: false, pastLibidoDrop: false, pastHctSpike: false,
-      pastLiverIssues: false, pastKidneyIssues: false,
-      hazardousWork: false, regularNSAIDs: false,
-      drugAllergies: '', excludedSupplements: [], excludedMeds: [],
+      bloating: false,
+      heartburn: false,
+      constipation: false,
+      diarrhea: false,
+      diagnosedIBS: false,
+      enzymeSupport: false,
+      probioticUse: false,
+      dopamineScore: 3,
+      serotoninScore: 3,
+      aggressionScore: 3,
+      memoryIssues: false,
+      focusIssues: false,
+      slowThinking: false,
+      headaches: false,
+      weatherDependent: false,
+      fearOfLoss: 1,
+      mirrorObsession: 1,
+      apathyOffCycle: 1,
+      jointPain: false,
+      ligamentIssues: false,
+      backPain: false,
+      bleedingGums: false,
+      looseTeeth: false,
+      cramps: false,
+      pastGyno: false,
+      pastLibidoDrop: false,
+      pastHctSpike: false,
+      pastLiverIssues: false,
+      pastKidneyIssues: false,
+      hazardousWork: false,
+      regularNSAIDs: false,
+      drugAllergies: '',
+      excludedSupplements: [],
+      excludedMeds: [],
     },
     nutrition: {
-      dietType: 'omnivore', mealsPerDay: 3, cookingSkill: 'basic',
-      foodAllergies: [], foodIntolerances: [], excludedFoods: [], preferredFoods: [],
-      preferredByMeal: undefined, histamineSensitive: false,
-      proteinPerKg: 1.8, fiberG: 25, omega3G: 1.5, sodiumG: 3.5, potassiumG: 3.0,
+      dietType: 'omnivore',
+      mealsPerDay: 3,
+      cookingSkill: 'basic',
+      foodAllergies: [],
+      foodIntolerances: [],
+      excludedFoods: [],
+      preferredFoods: [],
+      preferredByMeal: undefined,
+      histamineSensitive: false,
+      proteinPerKg: 1.8,
+      fiberG: 25,
+      omega3G: 1.5,
+      sodiumG: 3.5,
+      potassiumG: 3.0,
       alcoholPerWeek: 0,
-      kbjuMode: 'auto', manualTargets: undefined, manualGPerKg: undefined,
-      eveningLowCarb: false, surplusPct: 10,
-      varietyStrictness: 'medium', specificity: 'specific',
-      tasteProfile: [], excludedCategories: [], lockedFoods: [], dietNotes: undefined,
-      currentSupplements: [], currentMedications: [], supplementStack: undefined,
+      kbjuMode: 'auto',
+      manualTargets: undefined,
+      manualGPerKg: undefined,
+      eveningLowCarb: false,
+      surplusPct: 10,
+      varietyStrictness: 'medium',
+      specificity: 'specific',
+      tasteProfile: [],
+      excludedCategories: [],
+      lockedFoods: [],
+      dietNotes: undefined,
+      currentSupplements: [],
+      currentMedications: [],
+      supplementStack: undefined,
     },
     lifestyle: {
-      sleepHours: 7, sleepQuality: 'fair', chronotype: 'mixed',
-      stressLevel: 3, fatigueLevel: 3, baselineHrvRatio: 1.0,
-      dailySteps: 6000, dailyWaterLiters: 2, smoke: false,
-      activityLevel: 5, morningHRV: 0, restingHR: 0,
-      bedtime: undefined, wakeTime: undefined, nightAwakenings: 1,
+      sleepHours: 7,
+      sleepQuality: 'fair',
+      chronotype: 'mixed',
+      stressLevel: 3,
+      fatigueLevel: 3,
+      baselineHrvRatio: 1.0,
+      dailySteps: 6000,
+      dailyWaterLiters: 2,
+      smoke: false,
+      activityLevel: 5,
+      morningHRV: 0,
+      restingHR: 0,
+      bedtime: undefined,
+      wakeTime: undefined,
+      nightAwakenings: 1,
     },
     system: {
-      mcRuns: 0, forceNoLabsPenalty: false,
-      preferredUnits: 'metric', notificationsEnabled: false,
-      privacyLevel: 'private', nutritionFactor: 1, trainingFactor: 1,
-      hasHIIT: false, volumeTonnes: 0, lissMinutesPerWeek: 0,
+      mcRuns: 0,
+      forceNoLabsPenalty: false,
+      preferredUnits: 'metric',
+      notificationsEnabled: false,
+      privacyLevel: 'private',
+      nutritionFactor: 1,
+      trainingFactor: 1,
+      hasHIIT: false,
+      volumeTonnes: 0,
+      lissMinutesPerWeek: 0,
       email: undefined,
     },
     goals: {
-      primaryGoal: 'hypertrophy', cycleGoal: undefined, cycleWeeks: undefined,
-      previousCycles: undefined, timeSinceLastCycle: undefined, secondaryGoals: undefined,
-      targetWeight: undefined, targetBodyFat: undefined, goalTimelineWeeks: undefined,
+      primaryGoal: 'hypertrophy',
+      cycleGoal: undefined,
+      cycleWeeks: undefined,
+      previousCycles: undefined,
+      timeSinceLastCycle: undefined,
+      secondaryGoals: undefined,
+      targetWeight: undefined,
+      targetBodyFat: undefined,
+      goalTimelineWeeks: undefined,
     },
     labs: {
-      lastEnteredDate: undefined, enteredCount: 0, status: 'none', summary: {},
+      lastEnteredDate: undefined,
+      enteredCount: 0,
+      status: 'none',
+      summary: {},
     },
     symptoms: {
-      lastEntryDate: undefined, activeCount: 0, recent: {},
+      lastEntryDate: undefined,
+      activeCount: 0,
+      recent: {},
     },
   };
 }
@@ -955,9 +1110,6 @@ export interface DiagnosticEntry {
   findings?: string;
   keyMetrics?: Record<string, number>;
 }
-
-
-
 
 export interface BandEntry {
   id: string;
@@ -1271,7 +1423,22 @@ export interface StrengthLogEntry {
   date: string;
   exerciseId: string;
   exerciseName: string;
-  sets: { weight: number; reps: number; rir: number; rpe?: number; techniqueScore?: number; plannedWeight?: number; plannedReps?: number; plannedRir?: number; plannedTempo?: string; actualTempo?: string; velocity?: number; /** G9: секунды удержания изометрии (1..600). */ holdSec?: number; /** Пауза на груди (жим) — IPF-стиль, без отбива. */ pause?: boolean; /** RIR не вводили: `rir: 0` — заполнитель, а не «до отказа». */ rirMissing?: boolean }[];
+  sets: {
+    weight: number;
+    reps: number;
+    rir: number;
+    rpe?: number;
+    techniqueScore?: number;
+    plannedWeight?: number;
+    plannedReps?: number;
+    plannedRir?: number;
+    plannedTempo?: string;
+    actualTempo?: string;
+    velocity?: number;
+    /** G9: секунды удержания изометрии (1..600). */ holdSec?: number;
+    /** Пауза на груди (жим) — IPF-стиль, без отбива. */ pause?: boolean;
+    /** RIR не вводили: `rir: 0` — заполнитель, а не «до отказа». */ rirMissing?: boolean;
+  }[];
   totalVolume: number;
   estimated1RM: number;
   isCompound: boolean;
@@ -1308,13 +1475,30 @@ export interface WorkoutLog {
 // ══ Training Domain — New Types (ULTRA) ══
 
 export type MovementPattern =
-  | 'squat' | 'hinge' | 'horizontal_push' | 'horizontal_pull'
-  | 'vertical_push' | 'vertical_pull' | 'lunge' | 'carry'
-  | 'rotation' | 'anti_rotation' | 'core'
-  | 'incline_push' | 'dip_push' | 'decline_push'
-  | 'isolation_chest' | 'isolation_shoulders' | 'isolation_back'
-  | 'isolation_arms' | 'isolation_legs_quad' | 'isolation_legs_ham'
-  | 'isolation_calves' | 'isolation_glutes' | 'glute_squat' | 'adduction';
+  | 'squat'
+  | 'hinge'
+  | 'horizontal_push'
+  | 'horizontal_pull'
+  | 'vertical_push'
+  | 'vertical_pull'
+  | 'lunge'
+  | 'carry'
+  | 'rotation'
+  | 'anti_rotation'
+  | 'core'
+  | 'incline_push'
+  | 'dip_push'
+  | 'decline_push'
+  | 'isolation_chest'
+  | 'isolation_shoulders'
+  | 'isolation_back'
+  | 'isolation_arms'
+  | 'isolation_legs_quad'
+  | 'isolation_legs_ham'
+  | 'isolation_calves'
+  | 'isolation_glutes'
+  | 'glute_squat'
+  | 'adduction';
 
 export type ExerciseSlotRole = 'main' | 'secondary' | 'accessory' | 'rehab' | 'warmup';
 
@@ -1350,8 +1534,7 @@ export interface TempoProfile {
 }
 
 export type SetSchemeType =
-  | 'straight' | 'pyramid' | 'reverse_pyramid' | 'top_backoff'
-  | 'wave' | 'cluster' | 'emom' | 'density' | 'myo_rep';
+  'straight' | 'pyramid' | 'reverse_pyramid' | 'top_backoff' | 'wave' | 'cluster' | 'emom' | 'density' | 'myo_rep';
 
 export interface SetScheme {
   schemeType: SetSchemeType;
@@ -1390,7 +1573,16 @@ export interface NutritionDiaryEntry {
   id: string;
   date: string;
   mealType: 'breakfast' | 'lunch' | 'dinner' | 'snack';
-  items: { foodId: string; name: string; weight: number; kcal: number; p: number; f: number; c: number; fiber?: number }[];
+  items: {
+    foodId: string;
+    name: string;
+    weight: number;
+    kcal: number;
+    p: number;
+    f: number;
+    c: number;
+    fiber?: number;
+  }[];
   totalKcal: number;
   totalProtein: number;
   totalFat: number;

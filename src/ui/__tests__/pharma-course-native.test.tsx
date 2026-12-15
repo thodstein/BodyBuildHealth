@@ -95,6 +95,11 @@ describe('pharma-reminders (чистая логика)', () => {
 });
 
 describe('PharmaCourseScreen напоминания (волна 7)', () => {
+  beforeEach(() => {
+    // Общий мастер уведомлений включён — иначе карточка курса честно не ставит пуши.
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { notificationsEnabled: true } } }));
+  });
+
   it('native → карточка с тогглом, днями и временем', async () => {
     setCapacitorNative();
     await resetPlatform();
@@ -120,6 +125,18 @@ describe('PharmaCourseScreen напоминания (волна 7)', () => {
     expect(await screen.findByText(/Поставлено|недоступны|Не удалось/)).not.toBeNull();
   });
 
+  it('мастер уведомлений выключен — карточка курса не включает напоминания', async () => {
+    setCapacitorNative();
+    await resetPlatform();
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { notificationsEnabled: false } } }));
+    const { RemindCard } = await import('../screens/PharmaCourseScreen');
+    render(<RemindCard />);
+    fireEvent.click(screen.getByRole('switch', { name: 'Напоминания о днях инъекций' }));
+    expect(await screen.findByText(/выключены в настройках/i)).not.toBeNull();
+    expect(screen.queryByLabelText('Время напоминания')).toBeNull();
+    expect(loadRemindPrefs().enabled).toBe(false);
+  });
+
   it('мост пушей вне native — тихий no-op (0), jsDay-маппинг', async () => {
     await resetPlatform();
     const { scheduleWeeklyReminders, cancelScheduledReminders } = await import('../../core/native-bridge');
@@ -134,10 +151,7 @@ describe('волна 15: пустое расписание без эмодзи',
   it('native-гейт: исходник ведёт пустое расписание на SVG-арт', async () => {
     const fs = await import('fs');
     const path = await import('path');
-    const src = fs.readFileSync(
-      path.join(process.cwd(), 'src', 'ui', 'screens', 'PharmaCourseScreen.tsx'),
-      'utf-8',
-    );
+    const src = fs.readFileSync(path.join(process.cwd(), 'src', 'ui', 'screens', 'PharmaCourseScreen.tsx'), 'utf-8');
     // Импорт кита + гейт рядом с пустым расписанием (защита от молчаливого отката).
     expect(src).toContain("from '../native/NativeEmpty'");
     const emptyIdx = src.indexOf('Нет препаратов');

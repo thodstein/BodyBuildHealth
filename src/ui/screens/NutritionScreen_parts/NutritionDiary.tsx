@@ -66,7 +66,30 @@ export const NutritionDiary: React.FC<{
   const sex = s || 'male';
   // Дневник открывается на «Дне»: пользователь приходит смотреть, что съел,
   // а не сразу в поиск. Добавление — вкладка «Добавить» / «＋» в приёмах.
-  const [tab, setTab] = useState<'add' | 'day' | 'week'>('day');
+  // Флаг he:nut-diary-tab='add' (FAB «＋» → приём пищи) открывает сразу «Добавить».
+  const [tab, setTab] = useState<'add' | 'day' | 'week'>(() => {
+    try {
+      if (sessionStorage.getItem('he:nut-diary-tab') === 'add') {
+        sessionStorage.removeItem('he:nut-diary-tab');
+        return 'add';
+      }
+    } catch {
+      /* ignore */
+    }
+    return 'day';
+  });
+  React.useEffect(() => {
+    const openAdd = () => {
+      try {
+        sessionStorage.removeItem('he:nut-diary-tab');
+      } catch {
+        /* ignore */
+      }
+      setTab('add');
+    };
+    window.addEventListener('he-nutrition-diary-tab', openAdd);
+    return () => window.removeEventListener('he-nutrition-diary-tab', openAdd);
+  }, []);
   const [showOCR, setShowOCR] = useState(false);
   const [showBarcode, setShowBarcode] = useState(false);
 

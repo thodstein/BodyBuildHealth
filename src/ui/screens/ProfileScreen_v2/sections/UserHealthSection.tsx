@@ -36,11 +36,43 @@ const SNP_LIST = [
   { id: 'SRD5A2', label: 'SRD5A2' },
   { id: 'CYP3A4', label: 'CYP3A4' },
 ];
-const SNP_GENOTYPES = [
-  { id: '++', label: '++ (гомозигота)' },
-  { id: '+-', label: '+− (гетерозигота)' },
-  { id: '--', label: '−− (гомозигота)' },
-];
+/** Генотипы строго в нотации risk-engine-v7-matrix (GENETIC_TABLE). */
+export const SNP_GENOTYPE_OPTIONS: Record<string, { id: string; label: string }[]> = {
+  COMT: [
+    { id: 'Met/Met', label: 'Met/Met (гомозигота Met)' },
+    { id: 'Val/Met', label: 'Val/Met (гетерозигота)' },
+    { id: 'Val/Val', label: 'Val/Val (гомозигота Val)' },
+  ],
+  MTHFR: [
+    { id: 'TT', label: 'TT (гомозигота T)' },
+    { id: 'CT', label: 'CT (гетерозигота)' },
+    { id: 'CC', label: 'CC (гомозигота C)' },
+  ],
+  ESR1: [
+    { id: 'PvuII+', label: 'PvuII+' },
+    { id: 'PvuII-', label: 'PvuII−' },
+  ],
+  AGTR1: [
+    { id: 'CC', label: 'CC (гомозигота C)' },
+    { id: 'AC', label: 'AC (гетерозигота)' },
+    { id: 'AA', label: 'AA (гомозигота A)' },
+  ],
+  NOS3: [
+    { id: 'TT', label: 'TT (гомозигота T)' },
+    { id: 'GT', label: 'GT (гетерозигота)' },
+    { id: 'GG', label: 'GG (гомозигота G)' },
+  ],
+  SRD5A2: [
+    { id: 'LL', label: 'LL (гомозигота L)' },
+    { id: 'LV', label: 'LV (гетерозигота)' },
+    { id: 'VV', label: 'VV (гомозигота V)' },
+  ],
+  CYP3A4: [
+    { id: '*22', label: '*22' },
+    { id: '*1/*22', label: '*1/*22' },
+    { id: '*1/*1', label: '*1/*1' },
+  ],
+};
 
 const LDL_OPTIONS = [
   { id: 'low', label: 'Низкий' },
@@ -103,7 +135,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
               label={snp.label}
               value={health.genetics?.[snp.id]}
               type="select"
-              options={SNP_GENOTYPES}
+              options={SNP_GENOTYPE_OPTIONS[snp.id] || []}
               onChange={v => updateHealth({ genetics: { ...(health.genetics || {}), [snp.id]: v } })}
               placeholder="—"
             />
@@ -137,7 +169,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             unit="уд/мин"
             type="number"
             min={30} max={150}
-            onChange={v => updateHealth({ heartRate: v ?? 0 })}
+            onChange={v => updateHealth({ heartRate: v ?? undefined })}
             placeholder="—"
           />
           <PopupValueEditor
@@ -250,6 +282,7 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
             { k: 'jointPain', l: 'Суставы' },
             { k: 'ligamentIssues', l: 'Связки' },
             { k: 'backPain', l: 'Поясница' },
+            { k: 'cramps', l: 'Мышечные судороги' },
           ].map(o => (
             <BoolChip
               key={o.k}
@@ -321,7 +354,6 @@ export const UserHealthSection: React.FC = React.memo(function UserHealthSection
           {[
             { k: 'bleedingGums', l: 'Кровоточат дёсны' },
             { k: 'looseTeeth', l: 'Шатаются зубы' },
-            { k: 'cramps', l: 'Судороги' },
           ].map(o => (
             <BoolChip
               key={o.k}

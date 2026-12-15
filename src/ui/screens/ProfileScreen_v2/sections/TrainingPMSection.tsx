@@ -74,7 +74,7 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
           unit="кг"
           type="number"
           min={0} max={500} step={2.5}
-          onChange={v => updateTraining({ pmSquat: v ?? 0 })}
+          onChange={v => updateTraining({ pmSquat: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -83,7 +83,7 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
           unit="кг"
           type="number"
           min={0} max={300} step={2.5}
-          onChange={v => updateTraining({ pmBench: v ?? 0 })}
+          onChange={v => updateTraining({ pmBench: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -92,7 +92,7 @@ export const TrainingPMSection: React.FC = React.memo(function TrainingPMSection
           unit="кг"
           type="number"
           min={0} max={400} step={2.5}
-          onChange={v => updateTraining({ pmDeadlift: v ?? 0 })}
+          onChange={v => updateTraining({ pmDeadlift: v ?? undefined })}
           placeholder="—"
         />
       </FieldRow>

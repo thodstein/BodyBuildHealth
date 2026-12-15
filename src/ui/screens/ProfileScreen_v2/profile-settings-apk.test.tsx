@@ -20,6 +20,8 @@ vi.mock('../../../core/native-bridge', () => ({
   scheduleDailyReminders: vi.fn(async () => 0),
   scheduleWeeklyReminders: vi.fn(async () => 0),
   cancelScheduledReminders: vi.fn(async () => {}),
+  openRestAlarmSettings: vi.fn(async () => true),
+  jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,
 }));
 
 import { resetAppPlatformCache } from '../../../core/app-platform';
@@ -51,14 +53,15 @@ describe('ProfileSettingsTab §4.4 (APK)', () => {
     } catch {}
   });
 
-  it('web/TG: секции 4.4 нет', async () => {
+  it('web/TG: секции 4.4 нет, «Уведомления» есть', async () => {
     try {
       delete (window as any).Capacitor;
       resetAppPlatformCache();
     } catch {}
-    const { queryByText } = render(<ProfileSettingsTab />);
+    const { queryByText, getByText } = render(<ProfileSettingsTab />);
     expect(queryByText(/Телефон · APK/)).toBeNull();
     expect(queryByText(/Оформление/)).toBeNull();
+    expect(getByText('Уведомления')).not.toBeNull();
     cleanup();
     try {
       (window as any).Capacitor = { isNativePlatform: () => true };

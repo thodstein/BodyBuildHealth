@@ -9,32 +9,67 @@ import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 export type DiaryEntryLike = { id?: string; date: string; fields: { label: string; value: string; unit: string }[] };
 
 export type DiaryKey =
-  | 'sleep' | 'bp' | 'weight' | 'measurements'
-   | 'injection' | 'health' | 'symptoms' | 'pain' | 'neuro' | 'acne' | 'hemato' | 'cardio';
+  | 'sleep'
+  | 'bp'
+  | 'weight'
+  | 'measurements'
+  | 'injection'
+  | 'health'
+  | 'symptoms'
+  | 'pain'
+  | 'neuro'
+  | 'acne'
+  | 'hemato'
+  | 'cardio';
 
 export const PAIN_ZONE_LIST = [
-  { id: 'neck', label: 'Шея' }, { id: 'shoulders', label: 'Плечи' }, { id: 'elbows', label: 'Локти' },
-  { id: 'wrists', label: 'Запястья' }, { id: 'upper_back', label: 'Грудной отдел' }, { id: 'lower_back', label: 'Поясница' },
-  { id: 'hips', label: 'ТБС' }, { id: 'knees', label: 'Колени' },
+  { id: 'neck', label: 'Шея' },
+  { id: 'shoulders', label: 'Плечи' },
+  { id: 'elbows', label: 'Локти' },
+  { id: 'wrists', label: 'Запястья' },
+  { id: 'upper_back', label: 'Грудной отдел' },
+  { id: 'lower_back', label: 'Поясница' },
+  { id: 'hips', label: 'ТБС' },
+  { id: 'knees', label: 'Колени' },
   { id: 'ankles', label: 'Голеностоп' },
 ] as const;
 
-export interface PainZoneStat { zoneId: string; label: string; avg: number; last: number; trend: 'up' | 'down' | 'same'; }
+export interface PainZoneStat {
+  zoneId: string;
+  label: string;
+  avg: number;
+  last: number;
+  trend: 'up' | 'down' | 'same';
+}
 
-export const computeZoneBreakdown = (entries: Array<{ zones?: Record<string, number> }>): PainZoneStat[] => PAIN_ZONE_LIST.map(zone => {
-  const values = entries.map(e => e.zones?.[zone.id]).filter((v): v is number => Number.isFinite(v));
-  const last = values.at(-1) ?? 0;
-  const previous = values.at(-2) ?? last;
-  return { zoneId: zone.id, label: zone.label, avg: values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0, last, trend: last > previous + 0.3 ? 'up' : last < previous - 0.3 ? 'down' : 'same' };
-});
+export const computeZoneBreakdown = (entries: Array<{ zones?: Record<string, number> }>): PainZoneStat[] =>
+  PAIN_ZONE_LIST.map((zone) => {
+    const values = entries.map((e) => e.zones?.[zone.id]).filter((v): v is number => Number.isFinite(v));
+    const last = values.at(-1) ?? 0;
+    const previous = values.at(-2) ?? last;
+    return {
+      zoneId: zone.id,
+      label: zone.label,
+      avg: values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0,
+      last,
+      trend: last > previous + 0.3 ? 'up' : last < previous - 0.3 ? 'down' : 'same',
+    };
+  });
 
-export const getMostPainfulZone = (entries: Array<{ zones?: Record<string, number> }>): { label: string; score: number } | null => {
+export const getMostPainfulZone = (
+  entries: Array<{ zones?: Record<string, number> }>,
+): { label: string; score: number } | null => {
   const stats = computeZoneBreakdown(entries);
-  const worst = stats.reduce<PainZoneStat | null>((best, current) => !best || current.avg > best.avg ? current : best, null);
+  const worst = stats.reduce<PainZoneStat | null>(
+    (best, current) => (!best || current.avg > best.avg ? current : best),
+    null,
+  );
   return worst && worst.avg > 0 ? { label: worst.label, score: Math.round(worst.avg * 10) / 10 } : null;
 };
 
-export const computePainImprovementStreak = (entries: Array<{ totalScore: number }>): { streak: number; trend: 'improving' | 'stable' | 'worsening' } => {
+export const computePainImprovementStreak = (
+  entries: Array<{ totalScore: number }>,
+): { streak: number; trend: 'improving' | 'stable' | 'worsening' } => {
   if (entries.length < 2) return { streak: entries.length, trend: 'stable' };
   let streak = 1;
   let direction: 'improving' | 'worsening' | 'stable' = 'stable';
@@ -50,26 +85,54 @@ export const computePainImprovementStreak = (entries: Array<{ totalScore: number
 
 export const computeTimeOfDayBreakdown = (entries: Array<{ timeOfDay?: string; totalScore: number }>) => {
   const groups = new Map<string, number[]>();
-  entries.forEach(e => { if (e.timeOfDay) groups.set(e.timeOfDay, [...(groups.get(e.timeOfDay) || []), e.totalScore]); });
-  return [...groups].map(([label, values]) => ({ label, avgScore: values.reduce((s, v) => s + v, 0) / values.length, count: values.length })).sort((a, b) => b.avgScore - a.avgScore);
+  entries.forEach((e) => {
+    if (e.timeOfDay) groups.set(e.timeOfDay, [...(groups.get(e.timeOfDay) || []), e.totalScore]);
+  });
+  return [...groups]
+    .map(([label, values]) => ({
+      label,
+      avgScore: values.reduce((s, v) => s + v, 0) / values.length,
+      count: values.length,
+    }))
+    .sort((a, b) => b.avgScore - a.avgScore);
 };
 
 export const computeTriggerFrequency = (entries: Array<{ triggers?: string[] }>) => {
-  const total = entries.length || 1; const counts = new Map<string, number>();
-  entries.flatMap(e => e.triggers || []).forEach(t => counts.set(t, (counts.get(t) || 0) + 1));
-  return [...counts].map(([trigger, count]) => ({ trigger, count, pct: Math.round(count / total * 100) })).sort((a, b) => b.count - a.count);
+  const total = entries.length || 1;
+  const counts = new Map<string, number>();
+  entries.flatMap((e) => e.triggers || []).forEach((t) => counts.set(t, (counts.get(t) || 0) + 1));
+  return [...counts]
+    .map(([trigger, count]) => ({ trigger, count, pct: Math.round((count / total) * 100) }))
+    .sort((a, b) => b.count - a.count);
 };
 
 export const computePainTypeDistribution = (entries: Array<{ painType?: string; totalScore: number }>) => {
   const groups = new Map<string, number[]>();
-  entries.forEach(e => { if (e.painType) groups.set(e.painType, [...(groups.get(e.painType) || []), e.totalScore]); });
-  return [...groups].map(([type, values]) => ({ type, count: values.length, avgScore: values.reduce((s, v) => s + v, 0) / values.length })).sort((a, b) => b.count - a.count);
+  entries.forEach((e) => {
+    if (e.painType) groups.set(e.painType, [...(groups.get(e.painType) || []), e.totalScore]);
+  });
+  return [...groups]
+    .map(([type, values]) => ({
+      type,
+      count: values.length,
+      avgScore: values.reduce((s, v) => s + v, 0) / values.length,
+    }))
+    .sort((a, b) => b.count - a.count);
 };
 
 export const computeReliefEffectiveness = (entries: Array<{ relief?: string[]; totalScore: number }>) => {
   const groups = new Map<string, number[]>();
-  entries.forEach(e => (e.relief || []).forEach(method => groups.set(method, [...(groups.get(method) || []), e.totalScore])));
-  return [...groups].map(([method, values]) => ({ method, count: values.length, avgScore: values.reduce((s, v) => s + v, 0) / values.length, pctWithRelief: Math.round(values.filter(v => v <= 3).length / values.length * 100) })).sort((a, b) => b.pctWithRelief - a.pctWithRelief);
+  entries.forEach((e) =>
+    (e.relief || []).forEach((method) => groups.set(method, [...(groups.get(method) || []), e.totalScore])),
+  );
+  return [...groups]
+    .map(([method, values]) => ({
+      method,
+      count: values.length,
+      avgScore: values.reduce((s, v) => s + v, 0) / values.length,
+      pctWithRelief: Math.round((values.filter((v) => v <= 3).length / values.length) * 100),
+    }))
+    .sort((a, b) => b.pctWithRelief - a.pctWithRelief);
 };
 
 /**
@@ -84,11 +147,9 @@ const localDateKey = (d: Date): string => localIsoDate(d);
 /** Локальный ISO-ключ даты (YYYY-MM-DD). Экспортирован для компонентов, группирующих по неделям. */
 export const toLocalIso = (d: Date): string => localDateKey(d);
 
-export const computeStreak = (
-  entries: { date: string }[]
-): { current: number; best: number; totalDays: number } => {
+export const computeStreak = (entries: { date: string }[]): { current: number; best: number; totalDays: number } => {
   if (entries.length === 0) return { current: 0, best: 0, totalDays: 0 };
-  const sorted = [...entries].map(e => e.date).sort();
+  const sorted = [...entries].map((e) => e.date).sort();
   const unique = Array.from(new Set(sorted));
   const uniqSet = new Set(unique);
   const todayMs = Date.now();
@@ -106,7 +167,7 @@ export const computeStreak = (
     const lastMs = Date.parse(last);
     if (Number.isFinite(lastMs)) {
       const diffDays = Math.floor((todayMs - lastMs) / dayMs);
-       if (diffDays <= 1) {
+      if (diffDays <= 1) {
         const lastDate = new Date(lastMs);
         lastDate.setHours(0, 0, 0, 0);
         cursor = new Date(lastDate);
@@ -134,39 +195,36 @@ export const computeStreak = (
   return { current, best, totalDays: unique.length };
 };
 
-const extractValue = (
-  key: DiaryKey,
-  e: DiaryEntryLike
-): number | null => {
+const extractValue = (key: DiaryKey, e: DiaryEntryLike): number | null => {
   if (key === 'sleep') {
-    const f = e.fields.find(x => x.label === 'Часы');
+    const f = e.fields.find((x) => x.label === 'Часы');
     if (!f) return null;
     const v = parseFloat(f.value);
     return Number.isFinite(v) ? v : null;
   }
   if (key === 'weight') {
-    const f = e.fields.find(x => x.label === 'Вес');
+    const f = e.fields.find((x) => x.label === 'Вес');
     if (!f) return null;
     const v = parseFloat(f.value);
     return Number.isFinite(v) ? v : null;
   }
   if (key === 'pain' || key === 'acne') {
     // HealthDiary v2 использует label «Боль»/«Акне», legacy — «Суммарно»
-    const f = e.fields.find(x => x.label === 'Суммарно' || x.label === 'Боль' || x.label === 'Акне');
+    const f = e.fields.find((x) => x.label === 'Суммарно' || x.label === 'Боль' || x.label === 'Акне');
     if (!f) return null;
     const v = parseFloat(f.value);
     return Number.isFinite(v) ? v : null;
   }
   if (key === 'neuro' || key === 'hemato') {
     // HealthDiary v2 использует label «Нейро»/«Гемат», legacy — «Симптомов»
-    const f = e.fields.find(x => x.label === 'Симптомов' || x.label === 'Нейро' || x.label === 'Гемат');
+    const f = e.fields.find((x) => x.label === 'Симптомов' || x.label === 'Нейро' || x.label === 'Гемат');
     if (!f) return null;
     const v = parseFloat(f.value);
     return Number.isFinite(v) ? v : null;
   }
   if (key === 'bp') {
-    const sys = e.fields.find(x => x.label === 'Систола');
-    const dia = e.fields.find(x => x.label === 'Диастола');
+    const sys = e.fields.find((x) => x.label === 'Систола');
+    const dia = e.fields.find((x) => x.label === 'Диастола');
     if (!sys || !dia) return null;
     const s = parseFloat(sys.value);
     const d = parseFloat(dia.value);
@@ -178,7 +236,7 @@ const extractValue = (
 
 export const computePeriodDelta = (
   key: DiaryKey,
-  entries: DiaryEntryLike[]
+  entries: DiaryEntryLike[],
 ): { label: string; value: string; delta: number; color: string } | null => {
   if (entries.length < 4) return null;
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
@@ -186,7 +244,7 @@ export const computePeriodDelta = (
   const earlier = sorted.slice(0, half);
   const recent = sorted.slice(half);
   const avg = (arr: DiaryEntryLike[]) => {
-    const vals = arr.map(e => extractValue(key, e)).filter((v): v is number => v !== null);
+    const vals = arr.map((e) => extractValue(key, e)).filter((v): v is number => v !== null);
     return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
   };
   const avgEarlier = avg(earlier);
@@ -197,9 +255,7 @@ export const computePeriodDelta = (
   const isPositiveWhenRising = key === 'sleep';
   const isImprovement = isPositiveWhenRising ? delta > 0 : delta < 0;
   const isNeutral = key === 'weight' || key === 'bp';
-  const trendColor = Math.abs(delta) < 0.05
-    ? '#ffffff'
-    : (isNeutral ? '#60a5fa' : (isImprovement ? '#22c55e' : '#ef4444'));
+  const trendColor = Math.abs(delta) < 0.05 ? '#ffffff' : isNeutral ? '#60a5fa' : isImprovement ? '#22c55e' : '#ef4444';
   return {
     label: `Тренд ${half} vs ${sorted.length - half}`,
     value: `${direction} ${Math.abs(delta).toFixed(1)}`,
@@ -210,9 +266,12 @@ export const computePeriodDelta = (
 
 export const computeExtremes = (
   key: DiaryKey,
-  entries: DiaryEntryLike[]
+  entries: DiaryEntryLike[],
 ): { min: { date: string; value: number } | null; max: { date: string; value: number } | null } => {
-  const result: { min: { date: string; value: number } | null; max: { date: string; value: number } | null } = { min: null, max: null };
+  const result: { min: { date: string; value: number } | null; max: { date: string; value: number } | null } = {
+    min: null,
+    max: null,
+  };
   if (entries.length === 0) return result;
   for (const e of entries) {
     const v = extractValue(key, e);
@@ -223,9 +282,7 @@ export const computeExtremes = (
   return result;
 };
 
-export const groupEntriesByPeriod = (
-  entries: DiaryEntryLike[]
-): { label: string; entries: DiaryEntryLike[] }[] => {
+export const groupEntriesByPeriod = (entries: DiaryEntryLike[]): { label: string; entries: DiaryEntryLike[] }[] => {
   if (entries.length === 0) return [];
   const groups: Record<string, DiaryEntryLike[]> = {};
   const order: string[] = [];
@@ -237,10 +294,13 @@ export const groupEntriesByPeriod = (
     const dow = d.getDay() === 0 ? 6 : d.getDay() - 1;
     startOfWeek.setDate(d.getDate() - dow);
     const key = localDateKey(startOfWeek);
-    if (!groups[key]) { groups[key] = []; order.push(key); }
+    if (!groups[key]) {
+      groups[key] = [];
+      order.push(key);
+    }
     groups[key].push(e);
   }
-  return order.reverse().map(k => {
+  return order.reverse().map((k) => {
     const start = new Date(k);
     const end = new Date(start);
     end.setDate(start.getDate() + 6);
@@ -252,10 +312,7 @@ export const groupEntriesByPeriod = (
   });
 };
 
-export const buildSparkline = (
-  key: DiaryKey,
-  entries: DiaryEntryLike[]
-): { date: string; value: number }[] => {
+export const buildSparkline = (key: DiaryKey, entries: DiaryEntryLike[]): { date: string; value: number }[] => {
   const out: { date: string; value: number }[] = [];
   for (const e of entries) {
     const v = extractValue(key, e);
@@ -264,81 +321,117 @@ export const buildSparkline = (
   return out;
 };
 
-export interface DiaryGoals { sleepHours: number; weightKg: number; systolicTarget: number; }
+export interface DiaryGoals {
+  sleepHours: number;
+  weightKg: number;
+  systolicTarget: number;
+}
 
 export const defaultGoals = (): DiaryGoals => ({ sleepHours: 0, weightKg: 0, systolicTarget: 0 });
 
 export const computeSummary = (
   key: DiaryKey,
-  entries: DiaryEntryLike[]
+  entries: DiaryEntryLike[],
 ): { label: string; value: string; color: string }[] | null => {
   if (entries.length === 0) return null;
   const out: { label: string; value: string; color: string }[] = [];
   if (key === 'sleep') {
-    const hours = entries.map(e => extractValue('sleep', e)).filter((v): v is number => v !== null);
+    const hours = entries.map((e) => extractValue('sleep', e)).filter((v): v is number => v !== null);
     if (hours.length) {
       const avg = hours.reduce((s, v) => s + v, 0) / hours.length;
       out.push({ label: 'Записей', value: String(hours.length), color: '#a78bfa' });
       out.push({ label: 'Среднее', value: `${avg.toFixed(1)} ч`, color: '#a78bfa' });
-      out.push({ label: 'Мин/Макс', value: `${Math.min(...hours).toFixed(1)} / ${Math.max(...hours).toFixed(1)}`, color: '#a78bfa' });
+      out.push({
+        label: 'Мин/Макс',
+        value: `${Math.min(...hours).toFixed(1)} / ${Math.max(...hours).toFixed(1)}`,
+        color: '#a78bfa',
+      });
     }
   } else if (key === 'bp') {
-    const sys = entries.map(e => parseFloat(e.fields.find(x => x.label === 'Систола')?.value || 'NaN')).filter(Number.isFinite);
-    const dia = entries.map(e => parseFloat(e.fields.find(x => x.label === 'Диастола')?.value || 'NaN')).filter(Number.isFinite);
+    const sys = entries
+      .map((e) => parseFloat(e.fields.find((x) => x.label === 'Систола')?.value || 'NaN'))
+      .filter(Number.isFinite);
+    const dia = entries
+      .map((e) => parseFloat(e.fields.find((x) => x.label === 'Диастола')?.value || 'NaN'))
+      .filter(Number.isFinite);
     if (sys.length) {
       out.push({ label: 'Записей', value: String(sys.length), color: '#ef4444' });
-      out.push({ label: 'Ср. сист.', value: `${(sys.reduce((s, v) => s + v, 0) / sys.length).toFixed(0)}`, color: '#ef4444' });
+      out.push({
+        label: 'Ср. сист.',
+        value: `${(sys.reduce((s, v) => s + v, 0) / sys.length).toFixed(0)}`,
+        color: '#ef4444',
+      });
     }
     if (dia.length) {
-      out.push({ label: 'Ср. диаст.', value: `${(dia.reduce((s, v) => s + v, 0) / dia.length).toFixed(0)}`, color: '#ef4444' });
+      out.push({
+        label: 'Ср. диаст.',
+        value: `${(dia.reduce((s, v) => s + v, 0) / dia.length).toFixed(0)}`,
+        color: '#ef4444',
+      });
     }
   } else if (key === 'weight') {
-    const w = entries.map(e => extractValue('weight', e)).filter((v): v is number => v !== null);
+    const w = entries.map((e) => extractValue('weight', e)).filter((v): v is number => v !== null);
     if (w.length) {
       const first = w[w.length - 1];
       const last = w[0];
       const delta = last - first;
       out.push({ label: 'Записей', value: String(w.length), color: '#22c55e' });
       out.push({ label: 'Текущий', value: `${last.toFixed(1)} кг`, color: '#22c55e' });
-      out.push({ label: 'Δ за период', value: `${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг`, color: delta > 0 ? '#22c55e' : delta < 0 ? '#ef4444' : '#22c55e' });
+      out.push({
+        label: 'Δ за период',
+        value: `${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг`,
+        color: delta > 0 ? '#22c55e' : delta < 0 ? '#ef4444' : '#22c55e',
+      });
 
       // Body fat analysis
       const bfEntries = entries
-        .map(e => e.fields.find(f => f.label === '% жира'))
+        .map((e) => e.fields.find((f) => f.label === '% жира'))
         .filter((f): f is { label: string; value: string; unit: string } => !!f && Number.isFinite(parseFloat(f.value)))
-        .map(f => parseFloat(f.value));
+        .map((f) => parseFloat(f.value));
       if (bfEntries.length) {
         const lastBf = bfEntries[0];
         const firstBf = bfEntries[bfEntries.length - 1];
         const bfDelta = lastBf - firstBf;
         out.push({ label: '% жира (текущий)', value: `${lastBf.toFixed(1)}%`, color: '#f59e0b' });
-        out.push({ label: 'Δ % жира', value: `${bfDelta > 0 ? '+' : ''}${bfDelta.toFixed(1)}%`, color: bfDelta < 0 ? '#22c55e' : bfDelta > 0 ? '#ef4444' : '#f59e0b' });
+        out.push({
+          label: 'Δ % жира',
+          value: `${bfDelta > 0 ? '+' : ''}${bfDelta.toFixed(1)}%`,
+          color: bfDelta < 0 ? '#22c55e' : bfDelta > 0 ? '#ef4444' : '#f59e0b',
+        });
       }
 
       // Lean mass analysis
       const lmEntries = entries
-        .map(e => e.fields.find(f => f.label === 'Мышечная масса'))
+        .map((e) => e.fields.find((f) => f.label === 'Мышечная масса'))
         .filter((f): f is { label: string; value: string; unit: string } => !!f && Number.isFinite(parseFloat(f.value)))
-        .map(f => parseFloat(f.value));
+        .map((f) => parseFloat(f.value));
       if (lmEntries.length) {
         const lastLm = lmEntries[0];
         const firstLm = lmEntries[lmEntries.length - 1];
         const lmDelta = lastLm - firstLm;
         out.push({ label: 'Мышечная масса', value: `${lastLm.toFixed(1)} кг`, color: '#3b82f6' });
-        out.push({ label: 'Δ мышц', value: `${lmDelta > 0 ? '+' : ''}${lmDelta.toFixed(1)} кг`, color: lmDelta > 0 ? '#22c55e' : lmDelta < 0 ? '#ef4444' : '#3b82f6' });
+        out.push({
+          label: 'Δ мышц',
+          value: `${lmDelta > 0 ? '+' : ''}${lmDelta.toFixed(1)} кг`,
+          color: lmDelta > 0 ? '#22c55e' : lmDelta < 0 ? '#ef4444' : '#3b82f6',
+        });
       }
 
       // Waist analysis
       const waistEntries = entries
-        .map(e => e.fields.find(f => f.label === 'Талия'))
+        .map((e) => e.fields.find((f) => f.label === 'Талия'))
         .filter((f): f is { label: string; value: string; unit: string } => !!f && Number.isFinite(parseFloat(f.value)))
-        .map(f => parseFloat(f.value));
+        .map((f) => parseFloat(f.value));
       if (waistEntries.length) {
         const lastWaist = waistEntries[0];
         const firstWaist = waistEntries[waistEntries.length - 1];
         const waistDelta = lastWaist - firstWaist;
         out.push({ label: 'Талия', value: `${lastWaist.toFixed(1)} см`, color: '#8b5cf6' });
-        out.push({ label: 'Δ талия', value: `${waistDelta > 0 ? '+' : ''}${waistDelta.toFixed(1)} см`, color: waistDelta < 0 ? '#22c55e' : waistDelta > 0 ? '#ef4444' : '#8b5cf6' });
+        out.push({
+          label: 'Δ талия',
+          value: `${waistDelta > 0 ? '+' : ''}${waistDelta.toFixed(1)} см`,
+          color: waistDelta < 0 ? '#22c55e' : waistDelta > 0 ? '#ef4444' : '#8b5cf6',
+        });
       }
 
       // Weekly rate of change
@@ -347,25 +440,37 @@ export const computeSummary = (
         const daysDiff = (Date.parse(sorted[sorted.length - 1].date) - Date.parse(sorted[0].date)) / 86400000;
         if (daysDiff > 0) {
           const weeklyRate = (delta / daysDiff) * 7;
-          out.push({ label: 'Темп/нед', value: `${weeklyRate > 0 ? '+' : ''}${weeklyRate.toFixed(2)} кг/нед`, color: weeklyRate > 0.5 ? '#ef4444' : weeklyRate < -0.5 ? '#f59e0b' : '#22c55e' });
+          out.push({
+            label: 'Темп/нед',
+            value: `${weeklyRate > 0 ? '+' : ''}${weeklyRate.toFixed(2)} кг/нед`,
+            color: weeklyRate > 0.5 ? '#ef4444' : weeklyRate < -0.5 ? '#f59e0b' : '#22c55e',
+          });
         }
       }
     }
   } else if (key === 'injection' || key === 'symptoms') {
     out.push({ label: 'Записей', value: String(entries.length), color: '#f59e0b' });
-    if (entries[0]) out.push({ label: 'Последняя', value: new Date(entries[0].date).toLocaleDateString('ru-RU'), color: '#f59e0b' });
+    if (entries[0])
+      out.push({ label: 'Последняя', value: new Date(entries[0].date).toLocaleDateString('ru-RU'), color: '#f59e0b' });
   } else if (key === 'pain' || key === 'acne') {
-    const totals = entries.map(e => extractValue(key, e)).filter((v): v is number => v !== null);
+    const totals = entries.map((e) => extractValue(key, e)).filter((v): v is number => v !== null);
     if (totals.length) {
       const avg = totals.reduce((s, v) => s + v, 0) / totals.length;
-      const colorByLevel = avg < (key === 'pain' ? 20 : 4) ? '#22c55e' : avg < (key === 'pain' ? 40 : 7) ? '#f59e0b' : avg < (key === 'pain' ? 60 : 9) ? '#f97316' : '#ef4444';
+      const colorByLevel =
+        avg < (key === 'pain' ? 20 : 4)
+          ? '#22c55e'
+          : avg < (key === 'pain' ? 40 : 7)
+            ? '#f59e0b'
+            : avg < (key === 'pain' ? 60 : 9)
+              ? '#f97316'
+              : '#ef4444';
       const max = key === 'pain' ? 70 : 12;
       out.push({ label: 'Записей', value: String(totals.length), color: colorByLevel });
       out.push({ label: 'Ср. Σ', value: `${avg.toFixed(1)}/${max}`, color: colorByLevel });
       out.push({ label: 'Макс Σ', value: `${Math.max(...totals).toFixed(0)}/${max}`, color: colorByLevel });
     }
   } else if (key === 'neuro' || key === 'hemato') {
-    const scores = entries.map(e => extractValue(key, e)).filter((v): v is number => v !== null);
+    const scores = entries.map((e) => extractValue(key, e)).filter((v): v is number => v !== null);
     if (scores.length) {
       const avg = scores.reduce((s, v) => s + v, 0) / scores.length;
       const max = key === 'neuro' ? 10 : 8;
@@ -383,7 +488,7 @@ export const computeSummary = (
 export const targetHit = (
   key: DiaryKey,
   entries: DiaryEntryLike[],
-  goals: DiaryGoals
+  goals: DiaryGoals,
 ): { onTarget: boolean; details: string } | null => {
   const last = entries[0];
   if (!last) return null;
@@ -398,10 +503,13 @@ export const targetHit = (
     if (w === null) return null;
     const diff = w - goals.weightKg;
     const onTarget = Math.abs(diff) <= 0.5;
-    return { onTarget, details: `${w.toFixed(1)} кг / цель ${goals.weightKg} кг (Δ ${diff > 0 ? '+' : ''}${diff.toFixed(1)})` };
+    return {
+      onTarget,
+      details: `${w.toFixed(1)} кг / цель ${goals.weightKg} кг (Δ ${diff > 0 ? '+' : ''}${diff.toFixed(1)})`,
+    };
   }
   if (key === 'bp' && goals.systolicTarget > 0) {
-    const sys = last.fields.find(x => x.label === 'Систола')?.value;
+    const sys = last.fields.find((x) => x.label === 'Систола')?.value;
     if (!sys) return null;
     const n = parseFloat(sys);
     if (!Number.isFinite(n)) return null;
@@ -412,7 +520,7 @@ export const targetHit = (
 
 export const detectAnomalies = (
   key: DiaryKey,
-  entries: DiaryEntryLike[]
+  entries: DiaryEntryLike[],
 ): { date: string; severity: 'warn' | 'danger'; message: string }[] => {
   const issues: { date: string; severity: 'warn' | 'danger'; message: string }[] = [];
   if (entries.length === 0) return issues;
@@ -433,70 +541,97 @@ export const detectAnomalies = (
       const delta = vals[i].w - vals[i - 1].w;
       const pct = vals[i - 1].w > 0 ? (Math.abs(delta) / vals[i - 1].w) * 100 : 0;
       if (pct >= 5 || Math.abs(delta) >= 5) {
-        issues.push({ date: vals[i].date, severity: 'danger', message: `Скачок веса ${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг за день` });
+        issues.push({
+          date: vals[i].date,
+          severity: 'danger',
+          message: `Скачок веса ${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг за день`,
+        });
       } else if (pct >= 2 || Math.abs(delta) >= 2) {
-        issues.push({ date: vals[i].date, severity: 'warn', message: `Скачок веса ${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг за день` });
+        issues.push({
+          date: vals[i].date,
+          severity: 'warn',
+          message: `Скачок веса ${delta > 0 ? '+' : ''}${delta.toFixed(1)} кг за день`,
+        });
       }
     }
     for (const e of sorted) {
       const w = extractValue('weight', e);
       if (w !== null && (w < 25 || w > 350)) {
-        issues.push({ date: e.date, severity: 'warn', message: `Вес ${w.toFixed(1)} кг вне правдоподобного диапазона (25–350)` });
+        issues.push({
+          date: e.date,
+          severity: 'warn',
+          message: `Вес ${w.toFixed(1)} кг вне правдоподобного диапазона (25–350)`,
+        });
       }
     }
     return issues;
   }
   for (const e of entries) {
     if (key === 'bp') {
-      const sys = parseFloat(e.fields.find(x => x.label === 'Систола')?.value || 'NaN');
-      const dia = parseFloat(e.fields.find(x => x.label === 'Диастола')?.value || 'NaN');
-      const pulse = parseFloat(e.fields.find(x => x.label === 'Пульс')?.value || 'NaN');
-      if (Number.isFinite(sys) && sys >= 160) issues.push({ date: e.date, severity: 'danger', message: `АД ${sys.toFixed(0)} (высокая систола)` });
-      else if (Number.isFinite(sys) && sys >= 140) issues.push({ date: e.date, severity: 'warn', message: `АД ${sys.toFixed(0)} (умеренно повышено)` });
-      if (Number.isFinite(dia) && dia >= 100) issues.push({ date: e.date, severity: 'danger', message: `Диастола ${dia.toFixed(0)} (высокая)` });
-      else if (Number.isFinite(dia) && dia >= 90) issues.push({ date: e.date, severity: 'warn', message: `Диастола ${dia.toFixed(0)} (умеренно повышено)` });
-      if (Number.isFinite(pulse) && pulse >= 100) issues.push({ date: e.date, severity: 'warn', message: `Пульс ${pulse.toFixed(0)} (тахикардия)` });
-      if (Number.isFinite(pulse) && pulse < 50 && pulse > 0) issues.push({ date: e.date, severity: 'warn', message: `Пульс ${pulse.toFixed(0)} (брадикардия)` });
+      const sys = parseFloat(e.fields.find((x) => x.label === 'Систола')?.value || 'NaN');
+      const dia = parseFloat(e.fields.find((x) => x.label === 'Диастола')?.value || 'NaN');
+      const pulse = parseFloat(e.fields.find((x) => x.label === 'Пульс')?.value || 'NaN');
+      if (Number.isFinite(sys) && sys >= 160)
+        issues.push({ date: e.date, severity: 'danger', message: `АД ${sys.toFixed(0)} (высокая систола)` });
+      else if (Number.isFinite(sys) && sys >= 140)
+        issues.push({ date: e.date, severity: 'warn', message: `АД ${sys.toFixed(0)} (умеренно повышено)` });
+      if (Number.isFinite(dia) && dia >= 100)
+        issues.push({ date: e.date, severity: 'danger', message: `Диастола ${dia.toFixed(0)} (высокая)` });
+      else if (Number.isFinite(dia) && dia >= 90)
+        issues.push({ date: e.date, severity: 'warn', message: `Диастола ${dia.toFixed(0)} (умеренно повышено)` });
+      if (Number.isFinite(pulse) && pulse >= 100)
+        issues.push({ date: e.date, severity: 'warn', message: `Пульс ${pulse.toFixed(0)} (тахикардия)` });
+      if (Number.isFinite(pulse) && pulse < 50 && pulse > 0)
+        issues.push({ date: e.date, severity: 'warn', message: `Пульс ${pulse.toFixed(0)} (брадикардия)` });
     } else if (key === 'sleep') {
-      const hours = parseFloat(e.fields.find(x => x.label === 'Часы')?.value || 'NaN');
-      const quality = parseFloat(e.fields.find(x => x.label === 'Качество')?.value || 'NaN');
-      const latency = parseFloat(e.fields.find(x => x.label === 'Латентность')?.value || 'NaN');
-      const alcohol = e.fields.find(x => x.label === 'Алкоголь')?.value === 'да';
-      if (Number.isFinite(hours) && hours < 5) issues.push({ date: e.date, severity: 'danger', message: `Сон ${hours.toFixed(1)} ч (очень мало)` });
-      else if (Number.isFinite(hours) && hours < 6) issues.push({ date: e.date, severity: 'warn', message: `Сон ${hours.toFixed(1)} ч (мало)` });
-      if (Number.isFinite(quality) && quality <= 1) issues.push({ date: e.date, severity: 'danger', message: 'Качество сна 1/5 (критично низкое)' });
-      else if (Number.isFinite(quality) && quality === 2) issues.push({ date: e.date, severity: 'warn', message: 'Качество сна 2/5 (низкое)' });
-      if (Number.isFinite(latency) && latency > 45) issues.push({ date: e.date, severity: 'warn', message: `Засыпание ${latency.toFixed(0)} мин (долгое)` });
+      const hours = parseFloat(e.fields.find((x) => x.label === 'Часы')?.value || 'NaN');
+      const quality = parseFloat(e.fields.find((x) => x.label === 'Качество')?.value || 'NaN');
+      const latency = parseFloat(e.fields.find((x) => x.label === 'Латентность')?.value || 'NaN');
+      const alcohol = e.fields.find((x) => x.label === 'Алкоголь')?.value === 'да';
+      if (Number.isFinite(hours) && hours < 5)
+        issues.push({ date: e.date, severity: 'danger', message: `Сон ${hours.toFixed(1)} ч (очень мало)` });
+      else if (Number.isFinite(hours) && hours < 6)
+        issues.push({ date: e.date, severity: 'warn', message: `Сон ${hours.toFixed(1)} ч (мало)` });
+      if (Number.isFinite(quality) && quality <= 1)
+        issues.push({ date: e.date, severity: 'danger', message: 'Качество сна 1/5 (критично низкое)' });
+      else if (Number.isFinite(quality) && quality === 2)
+        issues.push({ date: e.date, severity: 'warn', message: 'Качество сна 2/5 (низкое)' });
+      if (Number.isFinite(latency) && latency > 45)
+        issues.push({ date: e.date, severity: 'warn', message: `Засыпание ${latency.toFixed(0)} мин (долгое)` });
       if (alcohol && Number.isFinite(quality) && quality <= 2)
         issues.push({ date: e.date, severity: 'warn', message: 'Алкоголь + плохое качество сна' });
     } else if (key === 'pain') {
       const total = extractValue('pain', e);
       const painMax = PAIN_ZONE_LIST.length * 10;
-      if (total !== null && total >= 60) issues.push({ date: e.date, severity: 'danger', message: `Боль Σ=${total.toFixed(0)}/${painMax} (критично)` });
-      else if (total !== null && total >= 40) issues.push({ date: e.date, severity: 'warn', message: `Боль Σ=${total.toFixed(0)}/${painMax} (выражено)` });
+      if (total !== null && total >= 60)
+        issues.push({ date: e.date, severity: 'danger', message: `Боль Σ=${total.toFixed(0)}/${painMax} (критично)` });
+      else if (total !== null && total >= 40)
+        issues.push({ date: e.date, severity: 'warn', message: `Боль Σ=${total.toFixed(0)}/${painMax} (выражено)` });
     } else if (key === 'neuro') {
       const sc = extractValue('neuro', e);
-      if (sc !== null && sc >= 6) issues.push({ date: e.date, severity: 'danger', message: `Нейро Σ=${sc.toFixed(0)}/10 (тяжёлое)` });
-      else if (sc !== null && sc >= 4) issues.push({ date: e.date, severity: 'warn', message: `Нейро Σ=${sc.toFixed(0)}/10 (умеренно)` });
+      if (sc !== null && sc >= 6)
+        issues.push({ date: e.date, severity: 'danger', message: `Нейро Σ=${sc.toFixed(0)}/10 (тяжёлое)` });
+      else if (sc !== null && sc >= 4)
+        issues.push({ date: e.date, severity: 'warn', message: `Нейро Σ=${sc.toFixed(0)}/10 (умеренно)` });
     } else if (key === 'acne') {
       const total = extractValue('acne', e);
-      if (total !== null && total >= 9) issues.push({ date: e.date, severity: 'danger', message: `Акне Σ=${total.toFixed(0)}/12 (тяжёлое)` });
-      else if (total !== null && total >= 7) issues.push({ date: e.date, severity: 'warn', message: `Акне Σ=${total.toFixed(0)}/12 (выражено)` });
+      if (total !== null && total >= 9)
+        issues.push({ date: e.date, severity: 'danger', message: `Акне Σ=${total.toFixed(0)}/12 (тяжёлое)` });
+      else if (total !== null && total >= 7)
+        issues.push({ date: e.date, severity: 'warn', message: `Акне Σ=${total.toFixed(0)}/12 (выражено)` });
     } else if (key === 'hemato') {
       const sc = extractValue('hemato', e);
-      if (sc !== null && sc >= 3) issues.push({ date: e.date, severity: 'danger', message: `Гемат Σ=${sc.toFixed(0)}/8 (требуется ОАК)` });
+      if (sc !== null && sc >= 3)
+        issues.push({ date: e.date, severity: 'danger', message: `Гемат Σ=${sc.toFixed(0)}/8 (требуется ОАК)` });
     }
   }
   return issues;
 };
 
-export const filterByRange = (
-  entries: DiaryEntryLike[],
-  rangeDays: 'all' | '7' | '30' | '90'
-): DiaryEntryLike[] => {
+export const filterByRange = (entries: DiaryEntryLike[], rangeDays: 'all' | '7' | '30' | '90'): DiaryEntryLike[] => {
   if (rangeDays === 'all') return entries;
   const cutoff = Date.now() - Number(rangeDays) * 86400000;
-  return entries.filter(e => {
+  return entries.filter((e) => {
     const d = Date.parse(e.date);
     if (Number.isNaN(d)) return true;
     return d >= cutoff;
@@ -506,8 +641,14 @@ export const filterByRange = (
 // ─── Сравнение с прошлой неделей ──────────────────────────────────────────
 
 export const compareWithLastWeek = (
-  entries: { date: string; value: number }[]
-): { thisWeek: { mean: number; count: number } | null; lastWeek: { mean: number; count: number } | null; delta: number | null; pct: number | null; better: 'up' | 'down' | 'same' | null } => {
+  entries: { date: string; value: number }[],
+): {
+  thisWeek: { mean: number; count: number } | null;
+  lastWeek: { mean: number; count: number } | null;
+  delta: number | null;
+  pct: number | null;
+  better: 'up' | 'down' | 'same' | null;
+} => {
   if (entries.length < 2) return { thisWeek: null, lastWeek: null, delta: null, pct: null, better: null };
   const now = Date.now();
   const weekAgoStart = now - 7 * 86400000;
@@ -523,7 +664,7 @@ export const compareWithLastWeek = (
   if (thisWeekValues.length === 0 && lastWeekValues.length === 0) {
     return { thisWeek: null, lastWeek: null, delta: null, pct: null, better: null };
   }
-  const avg = (arr: number[]) => arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null;
+  const avg = (arr: number[]) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null);
   const thisMean = avg(thisWeekValues);
   const lastMean = avg(lastWeekValues);
   const delta = thisMean !== null && lastMean !== null ? thisMean - lastMean : null;
@@ -543,27 +684,30 @@ export const compareWithLastWeek = (
 // ─── Сортировка и пагинация для таблицы ──────────────────────────────────
 
 export type SortDir = 'asc' | 'desc';
-export interface SortState { key: string; dir: SortDir; }
+export interface SortState {
+  key: string;
+  dir: SortDir;
+}
 
-export const sortEntries = (
-  entries: DiaryEntryLike[],
-  sort: SortState
-): DiaryEntryLike[] => {
+export const sortEntries = (entries: DiaryEntryLike[], sort: SortState): DiaryEntryLike[] => {
   const sorted = [...entries];
   sorted.sort((a, b) => {
     let av: number | string = a.date;
     let bv: number | string = b.date;
     if (sort.key === 'date') {
-      av = a.date; bv = b.date;
+      av = a.date;
+      bv = b.date;
     } else {
-      const af = a.fields.find(f => f.label === sort.key);
-      const bf = b.fields.find(f => f.label === sort.key);
+      const af = a.fields.find((f) => f.label === sort.key);
+      const bf = b.fields.find((f) => f.label === sort.key);
       const an = af ? parseFloat(af.value) : NaN;
       const bn = bf ? parseFloat(bf.value) : NaN;
       if (Number.isFinite(an) && Number.isFinite(bn)) {
-        av = an; bv = bn;
+        av = an;
+        bv = bn;
       } else {
-        av = af?.value || ''; bv = bf?.value || '';
+        av = af?.value || '';
+        bv = bf?.value || '';
       }
     }
     if (av < bv) return sort.dir === 'asc' ? -1 : 1;
@@ -573,7 +717,11 @@ export const sortEntries = (
   return sorted;
 };
 
-export const paginate = <T,>(items: T[], page: number, pageSize: number): { pageItems: T[]; totalPages: number; pageStart: number; pageEnd: number; total: number } => {
+export const paginate = <T>(
+  items: T[],
+  page: number,
+  pageSize: number,
+): { pageItems: T[]; totalPages: number; pageStart: number; pageEnd: number; total: number } => {
   const total = items.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
   const safePage = Math.min(Math.max(1, page), totalPages);
@@ -591,7 +739,9 @@ export const pearsonCorrelation = (x: number[], y: number[]): { r: number; n: nu
   const ys = y.slice(0, n);
   const xm = xs.reduce((s, v) => s + v, 0) / n;
   const ym = ys.reduce((s, v) => s + v, 0) / n;
-  let num = 0, dx = 0, dy = 0;
+  let num = 0,
+    dx = 0,
+    dy = 0;
   for (let i = 0; i < n; i++) {
     const a = xs[i] - xm;
     const b = ys[i] - ym;
@@ -607,9 +757,9 @@ export const pearsonCorrelation = (x: number[], y: number[]): { r: number; n: nu
 /** Корреляция между двумя дневниками по датам (только совпадающие даты). */
 export const crossCorrelation = (
   a: { date: string; value: number }[],
-  b: { date: string; value: number }[]
+  b: { date: string; value: number }[],
 ): { r: number; n: number; positive: boolean; strength: 'weak' | 'moderate' | 'strong' } | null => {
-  const map = new Map(a.map(p => [p.date, p.value]));
+  const map = new Map(a.map((p) => [p.date, p.value]));
   const pairs: { x: number; y: number }[] = [];
   for (const p of b) {
     const av = map.get(p.date);
@@ -618,8 +768,8 @@ export const crossCorrelation = (
     }
   }
   if (pairs.length < 3) return null;
-  const xs = pairs.map(p => p.x);
-  const ys = pairs.map(p => p.y);
+  const xs = pairs.map((p) => p.x);
+  const ys = pairs.map((p) => p.y);
   const res = pearsonCorrelation(xs, ys);
   if (!res) return null;
   const ar = Math.abs(res.r);
@@ -631,9 +781,9 @@ export const crossCorrelation = (
 export const laggedCorrelation = (
   a: { date: string; value: number }[],
   b: { date: string; value: number }[],
-  lagDays: number
+  lagDays: number,
 ): { r: number; n: number; positive: boolean; strength: 'weak' | 'moderate' | 'strong' } | null => {
-  const aMap = new Map(a.map(p => [p.date, p.value]));
+  const aMap = new Map(a.map((p) => [p.date, p.value]));
   const xs: number[] = [];
   const ys: number[] = [];
   for (const p of b) {
@@ -671,21 +821,41 @@ export const CORRELATION_PAIRS: { a: DiaryKey; b: DiaryKey; label: string; descr
   { a: 'sleep', b: 'weight', label: 'Сон ↔ Вес', description: 'Недосып повышает кортизол → удержание воды/аппетит' },
   { a: 'sleep', b: 'bp', label: 'Сон ↔ АД', description: 'Мало сна → повышение систолического/диастолического' },
   { a: 'sleep', b: 'bp', label: 'Сон ↔ Пульс', description: 'Дефицит сна → повышение пульса в покое (HRV ↓)' },
-  { a: 'sleep', b: 'pain', label: 'Сон ↔ Боль', description: 'Плохой сон → снижение порога боли / хроническая боль → бессонница' },
+  {
+    a: 'sleep',
+    b: 'pain',
+    label: 'Сон ↔ Боль',
+    description: 'Плохой сон → снижение порога боли / хроническая боль → бессонница',
+  },
   { a: 'sleep', b: 'neuro', label: 'Сон ↔ Нейро', description: 'Качество сна ↔ когнитивная нагрузка / настроение' },
   { a: 'weight', b: 'bp', label: 'Вес ↔ АД', description: 'Избыточный вес → гипертензия; потеря веса → нормализация' },
   { a: 'weight', b: 'cardio', label: 'Вес ↔ Кардио', description: 'Кардио облегчает дефицит калорий → потеря веса' },
   { a: 'bp', b: 'cardio', label: 'АД ↔ Кардио', description: 'Регулярное кардио → снижение АД (пост-эффект)' },
-  { a: 'sleep', b: 'cardio', label: 'Сон ↔ Кардио', description: 'Кардио улучшает качество сна; но позднее — может мешать' },
+  {
+    a: 'sleep',
+    b: 'cardio',
+    label: 'Сон ↔ Кардио',
+    description: 'Кардио улучшает качество сна; но позднее — может мешать',
+  },
   { a: 'weight', b: 'pain', label: 'Вес ↔ Боль', description: 'Избыточный вес → нагрузка на суставы/поясницу' },
-  { a: 'injection', b: 'pain', label: 'Инъекции ↔ Боль', description: 'Частые уколы в одной зоне → локальная воспаленность/боль' },
-  { a: 'injection', b: 'health', label: 'Инъекции ↔ Здоровье', description: 'Побочные эффекты препаратов → симптомы здоровья' },
+  {
+    a: 'injection',
+    b: 'pain',
+    label: 'Инъекции ↔ Боль',
+    description: 'Частые уколы в одной зоне → локальная воспаленность/боль',
+  },
+  {
+    a: 'injection',
+    b: 'health',
+    label: 'Инъекции ↔ Здоровье',
+    description: 'Побочные эффекты препаратов → симптомы здоровья',
+  },
 ];
 
 /** Вычисляет все заданные корреляции между дневниками. */
 export const computeAllCorrelations = (
   diaries: Record<DiaryKey, { date: string; value: number }[]>,
-  pairs: { a: DiaryKey; b: DiaryKey; label: string; description: string }[] = CORRELATION_PAIRS
+  pairs: { a: DiaryKey; b: DiaryKey; label: string; description: string }[] = CORRELATION_PAIRS,
 ): CrossCorrResult[] => {
   return pairs
     .map(({ a, b, label, description }) => {
@@ -695,8 +865,10 @@ export const computeAllCorrelations = (
       const corr = crossCorrelation(dataA, dataB);
       if (!corr) return null;
       let interpretation = description;
-      if (corr.strength === 'strong') interpretation += '. ' + (corr.positive ? 'Прямая связь' : 'Обратная связь') + ' (сильная)';
-      else if (corr.strength === 'moderate') interpretation += '. ' + (corr.positive ? 'Прямая' : 'Обратная') + ' связь (умеренная)';
+      if (corr.strength === 'strong')
+        interpretation += '. ' + (corr.positive ? 'Прямая связь' : 'Обратная связь') + ' (сильная)';
+      else if (corr.strength === 'moderate')
+        interpretation += '. ' + (corr.positive ? 'Прямая' : 'Обратная') + ' связь (умеренная)';
       else interpretation += '. Связь слабая / незначительна';
       return { ...corr, aKey: a, bKey: b, label, interpretation };
     })
@@ -704,32 +876,34 @@ export const computeAllCorrelations = (
 };
 
 /** Группирует корреляции по силе для удобного отображения. */
-export const groupCorrelationsByStrength = (corrs: CrossCorrResult[]): Record<'strong' | 'moderate' | 'weak', CrossCorrResult[]> => ({
-  strong: corrs.filter(c => c.strength === 'strong'),
-  moderate: corrs.filter(c => c.strength === 'moderate'),
-  weak: corrs.filter(c => c.strength === 'weak'),
+export const groupCorrelationsByStrength = (
+  corrs: CrossCorrResult[],
+): Record<'strong' | 'moderate' | 'weak', CrossCorrResult[]> => ({
+  strong: corrs.filter((c) => c.strength === 'strong'),
+  moderate: corrs.filter((c) => c.strength === 'moderate'),
+  weak: corrs.filter((c) => c.strength === 'weak'),
 });
 
 // ─── Заполненность дневников за сегодня ──────────────────────────────────
 
 export const dailyCompletion = (
-  keys: { key: DiaryKey; hasEntry: boolean; lastDate?: string }[]
+  keys: { key: DiaryKey; hasEntry: boolean; lastDate?: string }[],
 ): { filled: number; total: number; pct: number; missing: DiaryKey[] } => {
   // Проход 173: «сегодня» — канон календаря. Прежний второй ключ был UTC-датой
   // (`toISOString`) и путал заполненность утром; теперь день один, и вторая
   // проверка была бы дублем того же значения — убрана.
   const today = todayIso();
   const isToday = (date?: string) => date === today;
-  const filled = keys.filter(k => k.hasEntry && isToday(k.lastDate)).length;
-  const missing = keys.filter(k => !k.hasEntry || !isToday(k.lastDate)).map(k => k.key);
+  const filled = keys.filter((k) => k.hasEntry && isToday(k.lastDate)).length;
+  const missing = keys.filter((k) => !k.hasEntry || !isToday(k.lastDate)).map((k) => k.key);
   return { filled, total: keys.length, pct: keys.length > 0 ? Math.round((filled / keys.length) * 100) : 0, missing };
 };
 
 // ─── Темп-цели: «спать ≥7ч минимум 5 дней из 7 последних» ─────────────
 
 export interface PaceTarget {
-  weeklyDays: number;   // сколько дней за неделю (1..7)
-  windowDays: number;   // сколько дней рассматриваем (обычно 7)
+  weeklyDays: number; // сколько дней за неделю (1..7)
+  windowDays: number; // сколько дней рассматриваем (обычно 7)
 }
 
 export const PACE_TARGETS: Partial<Record<DiaryKey, PaceTarget>> = {
@@ -744,18 +918,18 @@ export const PACE_TARGETS: Partial<Record<DiaryKey, PaceTarget>> = {
 
 export const computePace = (
   key: DiaryKey,
-  entries: { date: string }[]
+  entries: { date: string }[],
 ): { target: PaceTarget | null; achieved: number; needed: number; pct: number; ok: boolean } | null => {
   const t = PACE_TARGETS[key];
   if (!t) return null;
   const now = Date.now();
   const cutoff = now - t.windowDays * 86400000;
-  const inWindow = entries.filter(e => {
+  const inWindow = entries.filter((e) => {
     const d = Date.parse(e.date);
     return Number.isFinite(d) && d >= cutoff;
   });
   // Считаем уникальные дни
-  const uniqDays = new Set(inWindow.map(e => e.date));
+  const uniqDays = new Set(inWindow.map((e) => e.date));
   return {
     target: t,
     achieved: uniqDays.size,
@@ -784,7 +958,7 @@ export interface DistributionStats {
 }
 
 export const computeDistribution = (values: number[]): DistributionStats | null => {
-  const v = values.filter(x => Number.isFinite(x));
+  const v = values.filter((x) => Number.isFinite(x));
   if (v.length < 2) return null;
   const sorted = [...v].sort((a, b) => a - b);
   const min = sorted[0];
@@ -820,9 +994,23 @@ export interface NormalRange {
 const PAIN_MAX = PAIN_ZONE_LIST.length * 10;
 const NORMAL_RANGES: Partial<Record<DiaryKey, NormalRange>> = {
   sleep: { low: 7, high: 9, warnLow: 6, warnHigh: 10, unit: 'ч', description: 'Норма сна для взрослого: 7–9 ч' },
-  bp: { low: 90, high: 120, warnLow: 80, warnHigh: 140, unit: 'мм рт.ст.', description: 'Норма систолического АД: 90–120' },
+  bp: {
+    low: 90,
+    high: 120,
+    warnLow: 80,
+    warnHigh: 140,
+    unit: 'мм рт.ст.',
+    description: 'Норма систолического АД: 90–120',
+  },
   weight: { low: 50, high: 120, unit: 'кг', description: 'Вес в пределах нормы ИМТ' },
-  pain: { low: 0, high: 20, warnLow: 0, warnHigh: 40, unit: `/${PAIN_MAX}`, description: `Боль в суставах: ≤20 из ${PAIN_MAX}` },
+  pain: {
+    low: 0,
+    high: 20,
+    warnLow: 0,
+    warnHigh: 40,
+    unit: `/${PAIN_MAX}`,
+    description: `Боль в суставах: ≤20 из ${PAIN_MAX}`,
+  },
   neuro: { low: 0, high: 1, warnLow: 0, warnHigh: 4, unit: '/10', description: 'Нейросимптомы: ≤1 из 10' },
   acne: { low: 0, high: 3, warnLow: 0, warnHigh: 7, unit: '/12', description: 'Акне: ≤3 из 12' },
   hemato: { low: 0, high: 1, warnLow: 0, warnHigh: 2, unit: '/8', description: 'Гематологические симптомы: ≤1 из 8' },
@@ -861,7 +1049,7 @@ export interface WeeklyHistogramEntry {
 
 export const buildWeeklyHistogram = (
   values: { date: string; value: number }[],
-  goals?: WeeklyHistogramGoal[]
+  goals?: WeeklyHistogramGoal[],
 ): WeeklyHistogramEntry[] => {
   if (values.length === 0) return [];
   const groups: Record<string, number[]> = {};
@@ -881,7 +1069,7 @@ export const buildWeeklyHistogram = (
     const arr = groups[k];
     if (arr.length === 0) continue;
     const mean = arr.reduce((s, v) => s + v, 0) / arr.length;
-    const goal = goals?.find(g => g.key === 'weight' || g.key === 'sleep' || g.key === 'bp' || g.key === 'cardio');
+    const goal = goals?.find((g) => g.key === 'weight' || g.key === 'sleep' || g.key === 'bp' || g.key === 'cardio');
     let goalStatus: WeeklyHistogramEntry['goalStatus'] = undefined;
     if (goal && Number.isFinite(mean)) {
       if (mean >= goal.target * 1.1) goalStatus = 'exceeded';
@@ -932,15 +1120,25 @@ export const exportSvgAsPng = (svgEl: SVGSVGElement, filename: string) => {
     canvas.width = w * scale;
     canvas.height = h * scale;
     const ctx = canvas.getContext('2d');
-    if (!ctx) { URL.revokeObjectURL(url); return; }
+    if (!ctx) {
+      URL.revokeObjectURL(url);
+      return;
+    }
     ctx.fillStyle = '#0a0a0a';
     ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     canvas.toBlob((pngBlob) => {
-      if (!pngBlob) { URL.revokeObjectURL(url); return; }
-      void import('../../../core/apk-share').then(({ saveBlobApk }) => saveBlobApk(filename, pngBlob)).then(() => {
-        setTimeout(() => { URL.revokeObjectURL(url); }, 500);
-      });
+      if (!pngBlob) {
+        URL.revokeObjectURL(url);
+        return;
+      }
+      void import('../../../core/apk-share')
+        .then(({ saveBlobApk }) => saveBlobApk(filename, pngBlob))
+        .then(() => {
+          setTimeout(() => {
+            URL.revokeObjectURL(url);
+          }, 500);
+        });
     }, 'image/png');
   };
   img.onerror = () => URL.revokeObjectURL(url);
@@ -960,23 +1158,36 @@ export const exportSvgAsFile = (svgEl: SVGSVGElement, filename: string) => {
 
 // ─── Сводный балл сна (0-100) ────────────────────────────────────────────
 
-export interface SleepScoreBreakdown { label: string; pct: number; ok: boolean; detail: string; }
-export interface SleepScore { score: number; breakdown: SleepScoreBreakdown[]; }
-export interface SleepScoreGoals { targetHours: number; targetQuality: number; targetLatency: number; targetAwakenings: number; }
+export interface SleepScoreBreakdown {
+  label: string;
+  pct: number;
+  ok: boolean;
+  detail: string;
+}
+export interface SleepScore {
+  score: number;
+  breakdown: SleepScoreBreakdown[];
+}
+export interface SleepScoreGoals {
+  targetHours: number;
+  targetQuality: number;
+  targetLatency: number;
+  targetAwakenings: number;
+}
 
 export const computeSleepScore = (entries: DiaryEntryLike[], goals: SleepScoreGoals): SleepScore | null => {
   if (entries.length === 0) return null;
   const avg = (arr: number[]) => arr.reduce((s, v) => s + v, 0) / arr.length;
-  const hoursVals = entries.map(e => extractValue('sleep', e)).filter((v): v is number => v !== null);
+  const hoursVals = entries.map((e) => extractValue('sleep', e)).filter((v): v is number => v !== null);
   if (hoursVals.length === 0) return null;
   const qualityVals = entries
-    .map(e => parseFloat(e.fields.find(f => f.label === 'Качество')?.value || 'NaN'))
+    .map((e) => parseFloat(e.fields.find((f) => f.label === 'Качество')?.value || 'NaN'))
     .filter(Number.isFinite);
   const latencyVals = entries
-    .map(e => parseFloat(e.fields.find(f => f.label === 'Латентность')?.value || 'NaN'))
+    .map((e) => parseFloat(e.fields.find((f) => f.label === 'Латентность')?.value || 'NaN'))
     .filter(Number.isFinite);
   const awakeningVals = entries
-    .map(e => parseFloat(e.fields.find(f => f.label === 'Пробуждений')?.value || 'NaN'))
+    .map((e) => parseFloat(e.fields.find((f) => f.label === 'Пробуждений')?.value || 'NaN'))
     .filter(Number.isFinite);
   const avgHours = avg(hoursVals);
   const avgQuality = qualityVals.length ? avg(qualityVals) : 0;
@@ -988,17 +1199,43 @@ export const computeSleepScore = (entries: DiaryEntryLike[], goals: SleepScoreGo
   const latencyPct = clamp((goals.targetLatency / Math.max(1, avgLatency)) * 100);
   const awakeningsPct = clamp((goals.targetAwakenings / Math.max(0.1, avgAwakenings)) * 100);
   const breakdown: SleepScoreBreakdown[] = [
-    { label: 'Часы', pct: hoursPct, ok: avgHours >= goals.targetHours, detail: `${avgHours.toFixed(1)} / ${goals.targetHours} ч` },
-    { label: 'Качество', pct: qualityPct, ok: avgQuality >= goals.targetQuality, detail: `${avgQuality.toFixed(1)} / ${goals.targetQuality}` },
-    { label: 'Засыпание', pct: latencyPct, ok: avgLatency <= goals.targetLatency, detail: `${avgLatency.toFixed(0)} / ≤ ${goals.targetLatency} мин` },
-    { label: 'Пробуждения', pct: awakeningsPct, ok: avgAwakenings <= goals.targetAwakenings, detail: `${avgAwakenings.toFixed(1)} / ≤ ${goals.targetAwakenings}` },
+    {
+      label: 'Часы',
+      pct: hoursPct,
+      ok: avgHours >= goals.targetHours,
+      detail: `${avgHours.toFixed(1)} / ${goals.targetHours} ч`,
+    },
+    {
+      label: 'Качество',
+      pct: qualityPct,
+      ok: avgQuality >= goals.targetQuality,
+      detail: `${avgQuality.toFixed(1)} / ${goals.targetQuality}`,
+    },
+    {
+      label: 'Засыпание',
+      pct: latencyPct,
+      ok: avgLatency <= goals.targetLatency,
+      detail: `${avgLatency.toFixed(0)} / ≤ ${goals.targetLatency} мин`,
+    },
+    {
+      label: 'Пробуждения',
+      pct: awakeningsPct,
+      ok: avgAwakenings <= goals.targetAwakenings,
+      detail: `${avgAwakenings.toFixed(1)} / ≤ ${goals.targetAwakenings}`,
+    },
   ];
   return { score: Math.round(breakdown.reduce((s, b) => s + b.pct, 0) / 4), breakdown };
 };
 
 // ─── Средние по дням недели ──────────────────────────────────────────────
 
-export interface WeekdayAvg { dayName: string; idx: number; avgHours: number | null; avgQuality: number | null; count: number; }
+export interface WeekdayAvg {
+  dayName: string;
+  idx: number;
+  avgHours: number | null;
+  avgQuality: number | null;
+  count: number;
+}
 
 export const computeWeekdayAverages = (entries: DiaryEntryLike[]): WeekdayAvg[] => {
   const days: { dayName: string; idx: number; hours: number[]; quality: number[] }[] = [
@@ -1013,14 +1250,14 @@ export const computeWeekdayAverages = (entries: DiaryEntryLike[]): WeekdayAvg[] 
   for (const e of entries) {
     const d = new Date(e.date);
     if (isNaN(d.getTime())) continue;
-    const day = days.find(x => x.idx === d.getDay());
+    const day = days.find((x) => x.idx === d.getDay());
     if (!day) continue;
     const h = extractValue('sleep', e);
-    const q = parseFloat(e.fields.find(f => f.label === 'Качество')?.value || 'NaN');
+    const q = parseFloat(e.fields.find((f) => f.label === 'Качество')?.value || 'NaN');
     if (h !== null) day.hours.push(h);
     if (Number.isFinite(q)) day.quality.push(q);
   }
-  return days.map(d => ({
+  return days.map((d) => ({
     dayName: d.dayName,
     idx: d.idx,
     avgHours: d.hours.length ? d.hours.reduce((s, v) => s + v, 0) / d.hours.length : null,
@@ -1031,7 +1268,11 @@ export const computeWeekdayAverages = (entries: DiaryEntryLike[]): WeekdayAvg[] 
 
 // ─── Календарь-хитмап сна ────────────────────────────────────────────────
 
-export interface CalendarCell { date: string; hours: number | null; quality: number | null; }
+export interface CalendarCell {
+  date: string;
+  hours: number | null;
+  quality: number | null;
+}
 
 export const buildSleepCalendar = (entries: DiaryEntryLike[], days: number): CalendarCell[] => {
   const out: CalendarCell[] = [];
@@ -1048,7 +1289,7 @@ export const buildSleepCalendar = (entries: DiaryEntryLike[], days: number): Cal
     let quality: number | null = null;
     if (e) {
       hours = extractValue('sleep', e);
-      const q = parseFloat(e.fields.find(f => f.label === 'Качество')?.value || 'NaN');
+      const q = parseFloat(e.fields.find((f) => f.label === 'Качество')?.value || 'NaN');
       quality = Number.isFinite(q) ? q : null;
     }
     out.push({ date: key, hours, quality });
@@ -1068,7 +1309,13 @@ export const sleepCellLevel = (hours: number | null, quality: number | null): Sl
 
 // ─── Тренды метрик: эта неделя vs прошлая ────────────────────────────────
 
-export interface MetricTrend { label: string; thisWeek: number | null; lastWeek: number | null; delta: number | null; betterWhenUp: boolean; }
+export interface MetricTrend {
+  label: string;
+  thisWeek: number | null;
+  lastWeek: number | null;
+  delta: number | null;
+  betterWhenUp: boolean;
+}
 
 export const computeSleepTrends = (entries: DiaryEntryLike[]): MetricTrend[] => {
   const metrics = ['Часы', 'Качество', 'Латентность', 'Пробуждений'] as const;
@@ -1076,13 +1323,13 @@ export const computeSleepTrends = (entries: DiaryEntryLike[]): MetricTrend[] => 
   const weekAgo = now - 7 * 86400000;
   const twoWeeks = now - 14 * 86400000;
   const avg = (arr: number[]) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null);
-  return metrics.map(label => {
+  return metrics.map((label) => {
     const thisVals: number[] = [];
     const lastVals: number[] = [];
     for (const e of entries) {
       const t = Date.parse(e.date);
       if (!Number.isFinite(t)) continue;
-      const f = e.fields.find(x => x.label === label);
+      const f = e.fields.find((x) => x.label === label);
       if (!f) continue;
       const v = parseFloat(f.value);
       if (!Number.isFinite(v)) continue;
@@ -1099,7 +1346,10 @@ export const computeSleepTrends = (entries: DiaryEntryLike[]): MetricTrend[] => 
 
 /* ── Тренды веса: скользящее среднее и линейная регрессия (чистые функции) ── */
 
-export interface TrendPoint { date: string; value: number }
+export interface TrendPoint {
+  date: string;
+  value: number;
+}
 
 /** Скользящее среднее по окну (trailing). Возвращает [] если точек < window. */
 export function movingAverage(points: TrendPoint[], window: number): TrendPoint[] {
@@ -1115,22 +1365,26 @@ export function movingAverage(points: TrendPoint[], window: number): TrendPoint[
 }
 
 /** Линейная регрессия по датам (X в днях от первой точки). */
-export function fitLinearTrend(points: TrendPoint[]): { slopePerDay: number; intercept: number; r2: number; startX: number; startY: number } | null {
+export function fitLinearTrend(
+  points: TrendPoint[],
+): { slopePerDay: number; intercept: number; r2: number; startX: number; startY: number } | null {
   const sorted = [...points].sort((a, b) => a.date.localeCompare(b.date));
   if (sorted.length < 2) return null;
   const x0 = +new Date(sorted[0].date) / 86400000;
-  const days = sorted.map(p => +new Date(p.date) / 86400000 - x0);
+  const days = sorted.map((p) => +new Date(p.date) / 86400000 - x0);
   const n = days.length;
   const meanX = days.reduce((s, v) => s + v, 0) / n;
   const meanY = sorted.reduce((s, p) => s + p.value, 0) / n;
-  let num = 0, den = 0;
+  let num = 0,
+    den = 0;
   for (let i = 0; i < n; i++) {
     num += (days[i] - meanX) * (sorted[i].value - meanY);
     den += (days[i] - meanX) * (days[i] - meanX);
   }
   const slope = den === 0 ? 0 : num / den;
   const intercept = meanY - slope * meanX;
-  let ssRes = 0, ssTot = 0;
+  let ssRes = 0,
+    ssTot = 0;
   for (let i = 0; i < n; i++) {
     const pred = intercept + slope * days[i];
     ssRes += (sorted[i].value - pred) ** 2;
@@ -1141,13 +1395,20 @@ export function fitLinearTrend(points: TrendPoint[]): { slopePerDay: number; int
 }
 
 /** Прогноз значения на абсолютную дату (X = дни от эпохи). */
-export function projectToDate(fit: { slopePerDay: number; intercept: number; startX: number }, dateIso: string): number {
+export function projectToDate(
+  fit: { slopePerDay: number; intercept: number; startX: number },
+  dateIso: string,
+): number {
   const x = +new Date(dateIso) / 86400000;
   return fit.intercept + fit.slopePerDay * (x - fit.startX);
 }
 
 /** Количество дней до достижения target (null если тренд не в ту сторону). */
-export function daysToTarget(fit: { slopePerDay: number; intercept: number; startX: number }, todayIsoStr: string, target: number): number | null {
+export function daysToTarget(
+  fit: { slopePerDay: number; intercept: number; startX: number },
+  todayIsoStr: string,
+  target: number,
+): number | null {
   if (Math.abs(fit.slopePerDay) < 1e-9) return null;
   const xToday = +new Date(todayIsoStr) / 86400000;
   const targetX = (target - fit.intercept) / fit.slopePerDay + fit.startX;
@@ -1236,7 +1497,7 @@ export function monthlySummaries(entries: { date: string; weight: number }[], mo
 export function paceToTarget(
   currentKg: number,
   targetKg: number,
-  targetDate: string
+  targetDate: string,
 ): { kgPerWeek: number; kgTotal: number; days: number } | null {
   const days = Math.ceil((+new Date(targetDate + 'T00:00:00') - Date.now()) / 86400000);
   if (!Number.isFinite(days) || days <= 0) return null;
@@ -1253,7 +1514,7 @@ export interface HeatmapCell {
 /** Календарная сетка веса: weeks × 7 дней (Пн..Вс), null = нет записи. */
 export function weightHeatmap(
   entries: { date: string; weight: number }[],
-  weeks = 12
+  weeks = 12,
 ): { cells: (HeatmapCell | null)[][]; min: number; max: number } | null {
   const byDate = new Map<string, number>();
   for (const e of entries) {
@@ -1276,7 +1537,10 @@ export function weightHeatmap(
       const day = new Date(thisMonday);
       day.setDate(thisMonday.getDate() - (weeks - 1 - w) * 7 + d);
       const iso = localIso(day);
-      if (iso > todayIsoLoc) { row.push(null); continue; }
+      if (iso > todayIsoLoc) {
+        row.push(null);
+        continue;
+      }
       const value = byDate.get(iso);
       row.push(value !== undefined ? { date: iso, value, pct: span === 0 ? 0.5 : (value - min) / span } : null);
     }
@@ -1294,7 +1558,7 @@ export interface DiaryExportData {
 }
 
 const escHtml = (v: unknown): string => {
-  const map: Record<string, string> = { '&': '&', '<': '<', '>': '>', '"': '"', "'": "'" };
+  const map: Record<string, string> = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
   return String(v ?? '').replace(/[&<>"']/g, (x) => map[x] || x);
 };
 
@@ -1311,7 +1575,7 @@ const entryToHtmlTable = (entries: DiaryEntryLike[], title: string): string => {
             const val = e.fields.find((x) => x.label === f)?.value ?? '—';
             return `<td>${escHtml(val)}</td>`;
           })
-          .join('')}</tr>`
+          .join('')}</tr>`,
     )
     .join('');
   return `
@@ -1325,8 +1589,8 @@ const entryToHtmlTable = (entries: DiaryEntryLike[], title: string): string => {
   `;
 };
 
-/** Экспорт всех дневников в один PDF через window.print() */
-export const exportAllDiariesPdf = (diaries: DiaryExportData[], filename = 'diaries-all.pdf'): void => {
+/** Собирает HTML для экспорта всех дневников в PDF (печать — через printHtmlApk у вызывающего). */
+export const exportAllDiariesPdf = (diaries: DiaryExportData[], filename = 'diaries-all.pdf'): string => {
   const html = `
 <!doctype html>
 <html>
@@ -1364,13 +1628,11 @@ export const exportAllDiariesPdf = (diaries: DiaryExportData[], filename = 'diar
 </body>
 </html>
   `;
-  const w = window.open('', '_blank');
-  if (!w) return;
-  w.document.write(html);
-  w.document.close();
-  w.focus();
-  setTimeout(() => w.print(), 100);
+  return html;
 };
 
 export const escapeHtml = (v: unknown): string =>
-  String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c);
+  String(v ?? '').replace(
+    /[&<>"']/g,
+    (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c] || c,
+  );

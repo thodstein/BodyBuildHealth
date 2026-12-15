@@ -22,16 +22,23 @@ import {
   addCoachLogEntry,
   bestSetFor,
   bodyweightTrend,
+  emptyCoachLog,
   entriesForAthlete,
   exercisesForAthlete,
   logSummaryFor,
   readCoachLog,
   removeCoachLogEntry,
-  writeCoachLog,
+  updateCoachLogEntry,
+  writeCoachLogChecked,
+  type CoachLogEntry,
+  type CoachLogInput,
   type CoachLogStore,
 } from '../../../engines/coach/coach-athlete-log.engine';
 
 const VIOLET = '#a78bfa';
+/** Сколько записей показываем за раз: «Показать ещё» долистывает остальные. */
+const LOG_PAGE_SIZE = 50;
+const LOG_STORAGE_FAIL = 'Не хватило места в хранилище — изменение не сохранено. Освободите место и повторите.';
 
 const ls = (): Storage | null => {
   try {
@@ -111,7 +118,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
   const athletes = useMemo(() => readCoachState(ls()).athletes, []);
   const [store, setStore] = useState<CoachLogStore>(() => readCoachLog(ls()));
   const [athleteId, setAthleteId] = useState<string>(() => {
-    if (initialAthleteId && athletes.some(a => a.id === initialAthleteId)) return initialAthleteId;
+    if (initialAthleteId && athletes.some((a) => a.id === initialAthleteId)) return initialAthleteId;
     return athletes[0]?.id ?? '';
   });
   const [kind, setKind] = useState<'lift' | 'bodyweight'>('lift');
@@ -124,28 +131,25 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
   const [note, setNote] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  /** id редактируемой записи; null — форма создаёт новую. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+  /** Сколько записей списка показано (пагинация «Показать ещё»). */
+  const [visibleCount, setVisibleCount] = useState(LOG_PAGE_SIZE);
 
-  const apply = (next: CoachLogStore) => {
-    writeCoachLog(ls(), next);
+  const apply = (next: CoachLogStore): boolean => {
+    if (!writeCoachLogChecked(ls(), next)) {
+      setError(LOG_STORAGE_FAIL);
+      return false;
+    }
     setStore(next);
+    setError((prev) => (prev === LOG_STORAGE_FAIL ? null : prev));
+    return true;
   };
 
-  const entries = useMemo(
-    () => (athleteId ? entriesForAthlete(store, athleteId) : []),
-    [store, athleteId],
-  );
-  const exercises = useMemo(
-    () => (athleteId ? exercisesForAthlete(store, athleteId) : []),
-    [store, athleteId],
-  );
-  const summary = useMemo(
-    () => (athleteId ? logSummaryFor(store, athleteId) : null),
-    [store, athleteId],
-  );
-  const trend = useMemo(
-    () => (athleteId ? bodyweightTrend(store, athleteId) : null),
-    [store, athleteId],
-  );
+  const entries = useMemo(() => (athleteId ? entriesForAthlete(store, athleteId) : []), [store, athleteId]);
+  const exercises = useMemo(() => (athleteId ? exercisesForAthlete(store, athleteId) : []), [store, athleteId]);
+  const summary = useMemo(() => (athleteId ? logSummaryFor(store, athleteId) : null), [store, athleteId]);
+  const trend = useMemo(() => (athleteId ? bodyweightTrend(store, athleteId) : null), [store, athleteId]);
 
   // Лучший подход по упражнению, выбранному в форме (или по первому известному).
   const bestExercise = exercise.trim() || exercises[0] || '';
@@ -154,29 +158,83 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
     [store, athleteId, bestExercise],
   );
 
+  const buildInput = (): CoachLogInput =>
+    kind === 'bodyweight'
+      ? { athleteId, kind, date, weightKg: weight, note }
+      : { athleteId, kind, date, exercise, sets, reps, weightKg: weight, rpe, note };
+
+  const clearFormAfterSave = () => {
+    setNote('');
+    setWeight('');
+    if (kind === 'lift') {
+      setRpe('');
+    }
+  };
+
   const save = () => {
-    const res = kind === 'bodyweight'
-      ? addCoachLogEntry(store, { athleteId, kind, date, weightKg: weight, note })
-      : addCoachLogEntry(store, { athleteId, kind, date, exercise, sets, reps, weightKg: weight, rpe, note });
+    const input = buildInput();
+    if (editingId) {
+      // updateCoachLogEntry не возвращает код ошибки — валидируем тем же движком.
+      const probe = addCoachLogEntry(emptyCoachLog(), input, { id: 'probe' });
+      if (probe.error) {
+        setError(ERROR_TEXT[probe.error] ?? 'Не удалось сохранить запись.');
+        return;
+      }
+      const next = updateCoachLogEntry(store, editingId, input);
+      if (next === store) {
+        setError('Не удалось изменить запись — проверьте поля.');
+        return;
+      }
+      if (!apply(next)) return;
+      setEditingId(null);
+      setError(null);
+      setConfirmDeleteId(null);
+      clearFormAfterSave();
+      return;
+    }
+    const res = addCoachLogEntry(store, input);
     if (res.error) {
       setError(ERROR_TEXT[res.error] ?? 'Не удалось сохранить запись.');
       return;
     }
-    apply(res.store);
+    if (!apply(res.store)) return;
     setError(null);
-    setNote('');
-    if (kind === 'lift') {
-      setWeight('');
-      setRpe('');
-    } else {
-      setWeight('');
-    }
+    clearFormAfterSave();
+  };
+
+  const startEdit = (e: CoachLogEntry) => {
+    setEditingId(e.id);
+    setKind(e.kind);
+    setDate(e.date);
+    setExercise(e.exercise);
+    setSets(e.kind === 'lift' ? String(e.sets) : '3');
+    setReps(e.kind === 'lift' ? String(e.reps) : '5');
+    setWeight(e.weightKg !== null ? String(e.weightKg) : '');
+    setRpe(e.rpe !== null ? String(e.rpe) : '');
+    setNote(e.note);
+    setError(null);
+    setConfirmDeleteId(null);
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setError(null);
+    clearFormAfterSave();
   };
 
   const askDelete = (id: string) => {
     if (confirmDeleteId === id) {
-      apply(removeCoachLogEntry(store, id));
+      const next = removeCoachLogEntry(store, id);
+      if (next === store) {
+        setConfirmDeleteId(null);
+        return;
+      }
+      const ok = apply(next);
       setConfirmDeleteId(null);
+      if (ok && editingId === id) {
+        setEditingId(null);
+        clearFormAfterSave();
+      }
       return;
     }
     setConfirmDeleteId(id);
@@ -185,13 +243,14 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
   if (athletes.length === 0) {
     return (
       <div data-log="no-athletes" style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.55 }}>
-        В режиме тренера пока нет атлетов. Добавьте карточку во вкладке «Тренер» — журнал ведётся по атлетам,
-        а не «в воздух».
+        В режиме тренера пока нет атлетов. Добавьте карточку в «Режим тренера» — журнал ведётся по атлетам, а не «в
+        воздух».
       </div>
     );
   }
 
-  const athleteName = athletes.find(a => a.id === athleteId)?.name ?? '';
+  const athleteName = athletes.find((a) => a.id === athleteId)?.name ?? '';
+  const shownEntries = entries.slice(0, visibleCount);
 
   return (
     <div className="pf-log" data-log="root" style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
@@ -203,33 +262,50 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
           </span>
           <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Журнал атлета</div>
         </div>
-        <label style={label('Атлет')} htmlFor="log-athlete">Атлет</label>
+        <label style={label('Атлет')} htmlFor="log-athlete">
+          Атлет
+        </label>
         <select
           id="log-athlete"
           value={athleteId}
-          onChange={e => { setAthleteId(e.target.value); setConfirmDeleteId(null); setError(null); }}
+          onChange={(e) => {
+            setAthleteId(e.target.value);
+            setConfirmDeleteId(null);
+            setError(null);
+            setEditingId(null);
+            setVisibleCount(LOG_PAGE_SIZE);
+          }}
           aria-label="Атлет журнала"
           data-log="athlete"
           style={inputStyle}
         >
-          {athletes.map(a => (
-            <option key={a.id} value={a.id}>{a.name}</option>
+          {athletes.map((a) => (
+            <option key={a.id} value={a.id}>
+              {a.name}
+            </option>
           ))}
         </select>
 
         {summary && (
           <div
             data-log="summary"
-            style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))', gap: 8, marginTop: 12 }}
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))',
+              gap: 8,
+              marginTop: 12,
+            }}
           >
             {[
               { k: 'Записей', v: String(summary.entries) },
               { k: 'Тоннаж 30 дн.', v: summary.tonnage30 > 0 ? fmtKg(summary.tonnage30) : '—' },
               {
                 k: 'Вес тела',
-                v: trend ? `${trend.to.weightKg} кг · ${trend.deltaKg > 0 ? '+' : ''}${trend.deltaKg} кг` : 'мало данных',
+                v: trend
+                  ? `${trend.to.weightKg} кг · ${trend.deltaKg > 0 ? '+' : ''}${trend.deltaKg} кг`
+                  : 'мало данных',
               },
-            ].map(cell => (
+            ].map((cell) => (
               <div
                 key={cell.k}
                 style={{
@@ -240,7 +316,15 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
                 }}
               >
                 <div style={{ fontSize: 10.5, color: colors.textSubtle, fontWeight: 700 }}>{cell.k}</div>
-                <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    fontSize: 13,
+                    fontWeight: 800,
+                    color: '#fff',
+                    marginTop: 3,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {cell.v}
                 </div>
               </div>
@@ -254,23 +338,36 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
         )}
         {best && (
           <div data-log="best" style={{ marginTop: 10, fontSize: 12, color: 'rgba(255,255,255,0.75)' }}>
-            Лучший записанный подход · {bestExercise}: <strong>{best.weightKg} кг</strong> ×{' '}
-            {best.entry.reps} ({fmtDate(best.entry.date)}) — это максимум среди записей, не расчётный максимум.
+            Лучший записанный подход · {bestExercise}: <strong>{best.weightKg} кг</strong> × {best.entry.reps} (
+            {fmtDate(best.entry.date)}) — это максимум среди записей, не расчётный максимум.
           </div>
         )}
       </div>
 
-      {/* Новая запись */}
+      {/* Новая запись / правка записи */}
       <div style={cardStyle} data-log="form">
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
+          <div data-log="form-title" style={{ flex: 1, fontSize: 13, fontWeight: 800, color: '#fff' }}>
+            {editingId ? 'Правка записи' : 'Новая запись'}
+          </div>
+          {editingId && (
+            <button type="button" onClick={cancelEdit} data-log="cancel-edit" style={btn('ghost')}>
+              Отмена
+            </button>
+          )}
+        </div>
         <div style={{ display: 'flex', gap: 8, marginBottom: 10 }}>
-          {(['lift', 'bodyweight'] as const).map(k => (
+          {(['lift', 'bodyweight'] as const).map((k) => (
             <button
               key={k}
               type="button"
               aria-pressed={kind === k}
               data-log="kind"
               data-kind={k}
-              onClick={() => { setKind(k); setError(null); }}
+              onClick={() => {
+                setKind(k);
+                setError(null);
+              }}
               style={{
                 flex: 1,
                 minHeight: 44,
@@ -290,12 +387,14 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
 
         <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(110px, 1fr))' }}>
           <div style={{ gridColumn: '1 / -1' }}>
-            <label style={label('Дата')} htmlFor="log-date">Дата</label>
+            <label style={label('Дата')} htmlFor="log-date">
+              Дата
+            </label>
             <input
               id="log-date"
               type="date"
               value={date}
-              onChange={e => setDate(e.target.value)}
+              onChange={(e) => setDate(e.target.value)}
               data-log="date"
               style={inputStyle}
             />
@@ -304,61 +403,73 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
           {kind === 'lift' ? (
             <>
               <div style={{ gridColumn: '1 / -1' }}>
-                <label style={label('Упражнение')} htmlFor="log-exercise">Упражнение</label>
+                <label style={label('Упражнение')} htmlFor="log-exercise">
+                  Упражнение
+                </label>
                 <input
                   id="log-exercise"
                   value={exercise}
-                  onChange={e => setExercise(e.target.value)}
+                  onChange={(e) => setExercise(e.target.value)}
                   list="log-exercises"
                   placeholder="Присед, жим лёжа, тяга…"
                   data-log="exercise"
                   style={inputStyle}
                 />
                 <datalist id="log-exercises">
-                  {exercises.map(x => <option key={x} value={x} />)}
+                  {exercises.map((x) => (
+                    <option key={x} value={x} />
+                  ))}
                 </datalist>
               </div>
               <div>
-                <label style={label('Подходы')} htmlFor="log-sets">Подходы</label>
+                <label style={label('Подходы')} htmlFor="log-sets">
+                  Подходы
+                </label>
                 <input
                   id="log-sets"
                   inputMode="numeric"
                   value={sets}
-                  onChange={e => setSets(e.target.value)}
+                  onChange={(e) => setSets(e.target.value)}
                   data-log="sets"
                   style={inputStyle}
                 />
               </div>
               <div>
-                <label style={label('Повторы')} htmlFor="log-reps">Повторы</label>
+                <label style={label('Повторы')} htmlFor="log-reps">
+                  Повторы
+                </label>
                 <input
                   id="log-reps"
                   inputMode="numeric"
                   value={reps}
-                  onChange={e => setReps(e.target.value)}
+                  onChange={(e) => setReps(e.target.value)}
                   data-log="reps"
                   style={inputStyle}
                 />
               </div>
               <div>
-                <label style={label('Вес, кг')} htmlFor="log-weight">Вес, кг</label>
+                <label style={label('Вес, кг')} htmlFor="log-weight">
+                  Вес, кг
+                </label>
                 <input
                   id="log-weight"
                   inputMode="decimal"
                   value={weight}
-                  onChange={e => setWeight(e.target.value)}
+                  onChange={(e) => setWeight(e.target.value)}
                   placeholder="—"
                   data-log="weight"
                   style={inputStyle}
                 />
               </div>
               <div>
-                <label style={label('RPE')} htmlFor="log-rpe">RPE (1–10)</label>
+                <label style={label('RPE')} htmlFor="log-rpe">
+                  RPE (1–10)
+                </label>
                 <input
                   id="log-rpe"
                   inputMode="decimal"
                   value={rpe}
-                  onChange={e => setRpe(e.target.value)}
+                  onChange={(e) => setRpe(e.target.value)}
                   placeholder="—"
                   data-log="rpe"
                   style={inputStyle}
@@ -367,12 +478,14 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
             </>
           ) : (
             <div style={{ gridColumn: '1 / -1' }}>
-              <label style={label('Вес тела, кг')} htmlFor="log-bw">Вес тела, кг</label>
+              <label style={label('Вес тела, кг')} htmlFor="log-bw">
+                Вес тела, кг
+              </label>
               <input
                 id="log-bw"
                 inputMode="decimal"
                 value={weight}
-                onChange={e => setWeight(e.target.value)}
+                onChange={(e) => setWeight(e.target.value)}
                 placeholder="82.5"
                 data-log="weight"
                 style={inputStyle}
@@ -381,11 +494,13 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
           )}
 
           <div style={{ gridColumn: '1 / -1' }}>
-            <label style={label('Заметка')} htmlFor="log-note">Заметка</label>
+            <label style={label('Заметка')} htmlFor="log-note">
+              Заметка
+            </label>
             <input
               id="log-note"
               value={note}
-              onChange={e => setNote(e.target.value)}
+              onChange={(e) => setNote(e.target.value)}
               placeholder="Самочувствие, техника, замечания"
               data-log="note"
               style={inputStyle}
@@ -400,7 +515,7 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
         )}
         <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
           <button type="button" onClick={save} data-log="save" style={btn('primary')}>
-            + Записать
+            {editingId ? 'Сохранить изменения' : '+ Записать'}
           </button>
         </div>
       </div>
@@ -412,12 +527,13 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
             Записей нет. Первая запись — например, текущий вес тела или рабочий подход.
           </div>
         )}
-        {entries.slice(0, 50).map(e => (
+        {shownEntries.map((e) => (
           <div
             key={e.id}
             data-log="item"
             data-entry-id={e.id}
             data-kind={e.kind}
+            data-editing={editingId === e.id ? 'true' : undefined}
             style={{ ...cardStyle, padding: 12 }}
           >
             <div style={{ display: 'flex', alignItems: 'flex-start', gap: 10 }}>
@@ -425,49 +541,91 @@ export const ProfileAthleteLogTab: React.FC<{ initialAthleteId?: string }> = ({ 
                 <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', wordBreak: 'break-word' }}>
                   {e.kind === 'bodyweight' ? 'Вес тела' : e.exercise}
                 </div>
-                <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.78)', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
+                <div
+                  style={{
+                    fontSize: 12.5,
+                    color: 'rgba(255,255,255,0.78)',
+                    marginTop: 3,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
                   {e.kind === 'bodyweight'
                     ? `${e.weightKg} кг`
                     : `${e.sets}×${e.reps}${e.weightKg !== null ? ` × ${e.weightKg} кг` : ''}${e.rpe !== null ? ` · RPE ${e.rpe}` : ''}`}
                 </div>
-                {e.note && (
-                  <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4 }}>{e.note}</div>
-                )}
+                {e.note && <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 4 }}>{e.note}</div>}
                 <div style={{ fontSize: 10.5, color: colors.textSubtle, marginTop: 5 }}>{fmtDate(e.date)}</div>
               </div>
-              <button
-                type="button"
-                onClick={() => askDelete(e.id)}
-                aria-label="Удалить запись"
-                data-log="delete"
-                style={{
-                  flexShrink: 0,
-                  minHeight: 32,
-                  padding: '4px 9px',
-                  borderRadius: 9,
-                  cursor: 'pointer',
-                  fontSize: 11,
-                  fontWeight: 800,
-                  border: `1px solid ${confirmDeleteId === e.id ? 'rgba(239,68,68,0.6)' : 'rgba(255,255,255,0.12)'}`,
-                  background: confirmDeleteId === e.id ? 'rgba(239,68,68,0.2)' : 'transparent',
-                  color: confirmDeleteId === e.id ? '#fecaca' : colors.textMuted,
-                }}
-              >
-                {confirmDeleteId === e.id ? 'Точно?' : '✕'}
-              </button>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flexShrink: 0 }}>
+                <button
+                  type="button"
+                  onClick={() => startEdit(e)}
+                  aria-label="Изменить запись"
+                  data-log="edit"
+                  style={{
+                    minHeight: 44,
+                    minWidth: 44,
+                    padding: '4px 9px',
+                    borderRadius: 9,
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    border: '1px solid rgba(255,255,255,0.12)',
+                    background: editingId === e.id ? withAlpha(VIOLET, '26') : 'transparent',
+                    color: editingId === e.id ? '#fff' : colors.textMuted,
+                  }}
+                >
+                  ✎
+                </button>
+                <button
+                  type="button"
+                  onClick={() => askDelete(e.id)}
+                  aria-label="Удалить запись"
+                  data-log="delete"
+                  style={{
+                    minHeight: 44,
+                    minWidth: 44,
+                    padding: '4px 9px',
+                    borderRadius: 9,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 800,
+                    border: `1px solid ${confirmDeleteId === e.id ? 'rgba(239,68,68,0.6)' : 'rgba(255,255,255,0.12)'}`,
+                    background: confirmDeleteId === e.id ? 'rgba(239,68,68,0.2)' : 'transparent',
+                    color: confirmDeleteId === e.id ? '#fecaca' : colors.textMuted,
+                  }}
+                >
+                  {confirmDeleteId === e.id ? 'Точно?' : '✕'}
+                </button>
+              </div>
             </div>
           </div>
         ))}
-        {entries.length > 50 && (
+        {entries.length > shownEntries.length && (
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
+            <button
+              type="button"
+              data-log="more"
+              onClick={() => setVisibleCount((n) => n + LOG_PAGE_SIZE)}
+              style={btn('ghost')}
+            >
+              Показать ещё ({Math.min(LOG_PAGE_SIZE, entries.length - shownEntries.length)})
+            </button>
+            <div style={{ fontSize: 11.5, color: colors.textSubtle, textAlign: 'center' }}>
+              Показаны {shownEntries.length} из {entries.length}. Старые записи не удалены — они участвуют в тоннаже.
+            </div>
+          </div>
+        )}
+        {entries.length > LOG_PAGE_SIZE && entries.length <= shownEntries.length && (
           <div style={{ fontSize: 11.5, color: colors.textSubtle, textAlign: 'center' }}>
-            Показаны 50 последних из {entries.length}. Старые записи не удалены — они участвуют в тоннаже.
+            Показаны все {entries.length} записей. Старые записи не удалены — они участвуют в тоннаже.
           </div>
         )}
       </div>
 
       <div style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.55, padding: '0 4px' }}>
-        Тоннаж = подходы × повторы × вес по вашим записям за 30 дней. Записи без веса в тоннаж не входят.
-        Нормативов, процентов от максимума и прогнозов приложение не считает.
+        Тоннаж = подходы × повторы × вес по вашим записям за 30 дней. Записи без веса в тоннаж не входят. Нормативов,
+        процентов от максимума и прогнозов приложение не считает.
       </div>
     </div>
   );

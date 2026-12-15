@@ -9,6 +9,7 @@ import { isNativeApp } from '../../core/app-platform';
 import { NativeIcon, type NativeIconName } from '../native/NativeIcons';
 import { NativeEmptyArt } from '../native/NativeEmpty';
 import { scheduleWeeklyReminders, cancelScheduledReminders } from '../../core/native-bridge';
+import { isMasterNotificationsEnabled } from '../../core/notifications';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../core/apk-share';
 import { localIsoDate } from '../../core/local-date';
 import {
@@ -138,6 +139,11 @@ export const RemindCard: React.FC = () => {
   const [busy, setBusy] = useState(false);
 
   const apply = async (next: RemindPrefs) => {
+    if (next.enabled && !isMasterNotificationsEnabled()) {
+      // Мастер-переключатель уведомлений в профиле — общий для всех напоминаний.
+      setStatus('Уведомления выключены в настройках профиля — включите мастер-переключатель.');
+      return;
+    }
     setPrefs(next);
     saveRemindPrefs(next);
     setBusy(true);

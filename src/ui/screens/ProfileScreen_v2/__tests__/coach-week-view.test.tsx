@@ -88,10 +88,12 @@ const adherence = (): AdherenceResult => ({
   attention: 'план недели не выполнен: 1 из 3',
 });
 
-const makeWeek = (over: {
-  tasks?: CoachTask[];
-  athletes?: Parameters<typeof buildCoachWeek>[0]['athletes'];
-} = {}) =>
+const makeWeek = (
+  over: {
+    tasks?: CoachTask[];
+    athletes?: Parameters<typeof buildCoachWeek>[0]['athletes'];
+  } = {},
+) =>
   buildCoachWeek({
     today: TODAY,
     weekStart: WEEK_START,
@@ -101,14 +103,25 @@ const makeWeek = (over: {
   });
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+    // Мастер-переключатель уведомлений включён: без него напоминания тренера
+    // честно не ставятся (общий гейт в core/notifications).
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { notificationsEnabled: true } } }));
+  } catch {
+    /* ignore */
+  }
   bridge.scheduled = [];
   bridge.cancelled = [];
   bridge.result = 2;
 });
 afterEach(() => {
   cleanup();
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 
 describe('неделя: дни и задачи', () => {
@@ -199,7 +212,9 @@ describe('напоминания: только по нажатию', () => {
 
     fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
     await waitFor(() =>
-      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('Поставлено напоминаний: 2'),
+      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain(
+        'Поставлено напоминаний: 2',
+      ),
     );
     expect(readCoachReminderSettings(localStorage).enabled).toBe(true);
     const sent = bridge.scheduled[0] as Array<Record<string, unknown>>;
@@ -207,9 +222,14 @@ describe('напоминания: только по нажатию', () => {
     // 04.11 — среда (Mon0 = 2) → Capacitor 4; 05.11 — четверг → 5.
     expect(sent[0]).toMatchObject({ weekday: 4, hour: 18, minute: 0, body: 'Созвон' });
     expect(sent[1]).toMatchObject({ weekday: 5, hour: 7, minute: 30, body: 'Присед' });
+    // Перед постановкой снимается весь фиксированный диапазон id, а не только 2 текущих.
+    const cancelled = bridge.cancelled[0];
+    expect(cancelled).toHaveLength(50);
+    expect(cancelled).toContain(730_000);
+    expect(cancelled).toContain(730_049);
   });
 
-  it('выключение снимает поставленные напоминания', async () => {
+  it('выключение снимает поставленные напоминания (весь диапазон id)', async () => {
     const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
     const w = makeWeek({ tasks });
     const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
@@ -219,10 +239,14 @@ describe('напоминания: только по нажатию', () => {
     fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
     await waitFor(() => expect(readCoachReminderSettings(localStorage).enabled).toBe(false));
     expect(bridge.cancelled.length).toBeGreaterThan(0);
+    const last = bridge.cancelled[bridge.cancelled.length - 1];
+    expect(last).toHaveLength(50);
+    expect(last).toContain(730_000);
+    expect(last).toContain(730_049);
     expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('выключены');
   });
 
-  it('задачи без времени — нечего напоминать, это сказано текстом', async () => {
+  it('задачи без времени — нечего напоминать, настройка остаётся выключенной', async () => {
     const tasks = [task({ title: 'Без времени', date: TODAY })];
     const w = makeWeek({ tasks });
     const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
@@ -231,6 +255,11 @@ describe('напоминания: только по нажатию', () => {
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('нет времени'),
     );
     expect(bridge.scheduled).toHaveLength(0);
+    // Не обещаем включённые напоминания, которых нет.
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
+    const toggle = container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement;
+    expect(toggle.getAttribute('aria-pressed')).toBe('false');
+    expect(toggle.textContent).toContain('Напоминать о задачах');
   });
 
   it('устройство не приняло напоминания — честно, задачи остаются', async () => {
@@ -242,5 +271,19 @@ describe('напоминания: только по нажатию', () => {
     await waitFor(() =>
       expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('Ничего не потеряно'),
     );
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
+  });
+
+  it('мастер уведомлений выключен — напоминания тренера не ставятся', async () => {
+    localStorage.setItem('he_profile_v2', JSON.stringify({ settings: { system: { notificationsEnabled: false } } }));
+    const tasks = [task({ title: 'Созвон', date: TODAY, time: '18:00' })];
+    const w = makeWeek({ tasks });
+    const { container } = render(<CoachWeekView week={w} tasks={tasks} />);
+    fireEvent.click(container.querySelector('[data-coach="reminders-toggle"]') as HTMLElement);
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="reminders-status"]')?.textContent).toContain('выключены'),
+    );
+    expect(bridge.scheduled).toHaveLength(0);
+    expect(readCoachReminderSettings(localStorage).enabled).toBe(false);
   });
 });

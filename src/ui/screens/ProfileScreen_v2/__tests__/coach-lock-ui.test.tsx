@@ -9,7 +9,7 @@
  *  • действия пишутся в журнал без имён и текстов.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 
 vi.mock('../../../../core/db', () => ({
   readSpaceStores: vi.fn(async () => ({})),
@@ -116,6 +116,58 @@ describe('PIN по желанию', () => {
     expect(container.querySelector('[data-coach="lock-disable-open"]')).not.toBeNull();
   });
 
+  it('после включения PIN сессия не блокируется при активности, а без неё — блокируется', async () => {
+    seedAthletes(1);
+    // Подменяем только Date и интервалы: PBKDF2 и waitFor работают на настоящих таймерах.
+    vi.useFakeTimers({
+      toFake: ['Date', 'setInterval', 'clearInterval'],
+      now: new Date('2026-11-05T10:00:00.000Z'),
+    });
+    try {
+      const { container } = render(<ProfileCoachTab />);
+      fireEvent.click(container.querySelector('[data-coach="lock-enable-open"]') as HTMLElement);
+      fireEvent.change(container.querySelector('[data-coach="lock-pin"]') as HTMLElement, {
+        target: { value: '2468' },
+      });
+      fireEvent.change(container.querySelector('[data-coach="lock-pin-confirm"]') as HTMLElement, {
+        target: { value: '2468' },
+      });
+      fireEvent.click(container.querySelector('[data-coach="lock-enable-save"]') as HTMLElement);
+      await waitFor(() => expect(readCoachLock(localStorage).enabled).toBe(true), { timeout: 10_000 });
+      expect(sessionStorage.getItem(COACH_UNLOCK_KEY)).toBeTruthy();
+      expect(container.querySelector('[data-coach="locked"]')).toBeNull();
+
+      // Автовыход через минуту: интервал проверяет сессию каждые 30 с.
+      fireEvent.change(container.querySelector('[data-coach="lock-auto"]') as HTMLElement, {
+        target: { value: '1' },
+      });
+      expect(readCoachLock(localStorage).autoLockMin).toBe(1);
+
+      // Без действий 30 с — сессия ещё открыта (раньше таймер локировал сразу).
+      act(() => {
+        vi.advanceTimersByTime(30_000);
+      });
+      expect(container.querySelector('[data-coach="locked"]')).toBeNull();
+
+      // Активность чаще интервала автовыхода держит сессию открытой.
+      for (let i = 0; i < 4; i++) {
+        act(() => {
+          vi.advanceTimersByTime(25_000);
+          window.dispatchEvent(new Event('pointerdown'));
+        });
+        expect(container.querySelector('[data-coach="locked"]')).toBeNull();
+      }
+
+      // А без активности дольше минуты — замок закрывается.
+      act(() => {
+        vi.advanceTimersByTime(100_000);
+      });
+      expect(container.querySelector('[data-coach="locked"]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('несовпадающее подтверждение не включает PIN', async () => {
     seedAthletes(1);
     const { container } = render(<ProfileCoachTab />);
@@ -220,6 +272,8 @@ describe('PIN по желанию', () => {
 
     // Пространство ещё не переключено: диалог, а не перезагрузка в чужой профиль.
     expect(container.querySelector('[data-coach="pin-dialog"]')).not.toBeNull();
+    // Диалог выше угловой кнопки тренера (1180) и плавающих инструментов App (1000).
+    expect((container.querySelector('[data-coach="pin-dialog"]') as HTMLElement).style.zIndex).toBe('1300');
     expect(container.querySelector('[data-coach="pin-dialog"]')?.textContent).toContain('чужое пространство');
     fireEvent.click(container.querySelector('[data-coach="pin-dialog-cancel"]') as HTMLElement);
     expect(container.querySelector('[data-coach="pin-dialog"]')).toBeNull();

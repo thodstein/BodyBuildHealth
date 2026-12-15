@@ -61,11 +61,7 @@ export const DEVICE_SALT_KEY = 'health-engine-v2-salt';
  * Данные устройства: не переключаются вместе с атлетом.
  * Тема/язык/онбординг/сессия/шифрование/синк/сам режим тренера.
  */
-const DEVICE_LEVEL_PREFIXES: readonly string[] = [
-  'he_coach_',
-  'he_sync_',
-  'he_data_space_',
-];
+const DEVICE_LEVEL_PREFIXES: readonly string[] = ['he_coach_', 'he_sync_', 'he_data_space_'];
 
 const DEVICE_LEVEL_KEYS: ReadonlySet<string> = new Set([
   // Соль для ключа шифрования IndexedDB (`core/db-encryption.ts`). Это свойство
@@ -86,6 +82,16 @@ const DEVICE_LEVEL_KEYS: ReadonlySet<string> = new Set([
   'he_manual_onboarding_done',
   'he_lift_master_onboard_v1',
   'he_sync_tg_token_v1',
+  // Напоминания ставятся на конкретном устройстве (локальные уведомления Android
+  // и префы напоминаний), а не отдельным атлетам; ключ шифрования медиа заметок —
+  // свойство устройства, как и he_crypto_key.
+  'he_reminders_v1',
+  'he_pharma_remind_v1',
+  'he_note_media_key_v1',
+  // Настройки уведомлений и трекинг запланированных id — тоже устройство:
+  // иначе при переходе в пространство атлета старые id «теряются» и не отменяются.
+  'he_notify_prefs_v1',
+  'he_notify_due_ids_v1',
   // Замок по биометрии — свойство ТЕЛЕФОНА. Если оставить эти ключи в
   // пространстве, при входе в данные атлета проверка блокировки (App.tsx)
   // находит пустые флаги и тихо открывает приложение без замка — ровно в тот
@@ -220,7 +226,10 @@ export function emptyRegistry(): DataSpaceRegistry {
   };
 }
 
-const clean = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
+const clean = (v: unknown, max: number): string =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 
 /** Положительное число из ввода; мусор, минус и абсурд → undefined (не «норматив»). */
 function cleanPositive(v: unknown, max: number): number | undefined {
@@ -293,7 +302,7 @@ export function parseRegistry(raw: string | null | undefined): DataSpaceRegistry
     if (spaces.length > MAX_REGISTRY_SPACES) break;
   }
   const activeWanted = clean(obj.active, 80) || HOME_SPACE_ID;
-  const active = spaces.some(s => s.id === activeWanted) ? activeWanted : HOME_SPACE_ID;
+  const active = spaces.some((s) => s.id === activeWanted) ? activeWanted : HOME_SPACE_ID;
   return { version: 1, active, spaces };
 }
 
@@ -317,13 +326,11 @@ export function upsertSpace(
     return { registry: reg, error: 'invalid' };
   }
   const incomingSeed = cleanSeed(rec.seed);
-  const existing = reg.spaces.find(s => s.id === id);
+  const existing = reg.spaces.find((s) => s.id === id);
   if (existing) {
     const merged: AthleteProfileSeed | undefined =
-      incomingSeed || existing.seed
-        ? cleanSeed({ ...(existing.seed ?? {}), ...(incomingSeed ?? {}) })
-        : undefined;
-    const spaces = reg.spaces.map(s =>
+      incomingSeed || existing.seed ? cleanSeed({ ...(existing.seed ?? {}), ...(incomingSeed ?? {}) }) : undefined;
+    const spaces = reg.spaces.map((s) =>
       s.id === id
         ? {
             ...s,
@@ -347,23 +354,23 @@ export function upsertSpace(
 
 export function removeSpace(reg: DataSpaceRegistry, spaceId: string): DataSpaceRegistry {
   if (!spaceId || spaceId === HOME_SPACE_ID) return reg;
-  const spaces = reg.spaces.filter(s => s.id !== spaceId);
+  const spaces = reg.spaces.filter((s) => s.id !== spaceId);
   if (spaces.length === reg.spaces.length) return reg;
   return { version: 1, active: reg.active === spaceId ? HOME_SPACE_ID : reg.active, spaces };
 }
 
 export function setActiveSpace(reg: DataSpaceRegistry, spaceId: string): DataSpaceRegistry {
-  const known = reg.spaces.some(s => s.id === spaceId);
+  const known = reg.spaces.some((s) => s.id === spaceId);
   return { ...reg, active: known ? spaceId : HOME_SPACE_ID };
 }
 
 export function findSpace(reg: DataSpaceRegistry, spaceId: string): DataSpaceRecord | null {
-  return reg.spaces.find(s => s.id === spaceId) ?? null;
+  return reg.spaces.find((s) => s.id === spaceId) ?? null;
 }
 
 export function spaceForAthlete(reg: DataSpaceRegistry, athleteId: string): DataSpaceRecord | null {
   const id = athleteSpaceId(athleteId);
-  return reg.spaces.find(s => s.id === id) ?? null;
+  return reg.spaces.find((s) => s.id === id) ?? null;
 }
 
 /* ------------------------------------------------------------------ */
@@ -583,8 +590,7 @@ export function clearAllSessionStorage(): number {
 export function clearAllDeviceStorage(storage?: Storage | null): number {
   const raw: RawStorageLike | null = storage
     ? (storage as unknown as RawStorageLike)
-    : (installedRaw ??
-      (typeof localStorage !== 'undefined' ? (localStorage as unknown as RawStorageLike) : null));
+    : (installedRaw ?? (typeof localStorage !== 'undefined' ? (localStorage as unknown as RawStorageLike) : null));
   if (!raw) return 0;
   let removed = 0;
   for (const k of rawKeys(raw)) {
@@ -756,7 +762,9 @@ function snapshotStorage(target: Storage): RawStorageLike | null {
     }
 
     return {
-      get length() { return len(); },
+      get length() {
+        return len();
+      },
       key: (i: number) => key(i),
       getItem: (k: string) => get(k),
       setItem: (k: string, v: string) => set(k, v),
@@ -1024,10 +1032,10 @@ export function touchSpaceOpened(
   now: string = new Date().toISOString(),
 ): DataSpaceRegistry {
   if (!spaceId || spaceId === HOME_SPACE_ID) return reg;
-  if (!reg.spaces.some(s => s.id === spaceId)) return reg;
+  if (!reg.spaces.some((s) => s.id === spaceId)) return reg;
   return {
     ...reg,
-    spaces: reg.spaces.map(s => (s.id === spaceId ? { ...s, lastOpenedAt: now } : s)),
+    spaces: reg.spaces.map((s) => (s.id === spaceId ? { ...s, lastOpenedAt: now } : s)),
   };
 }
 
@@ -1061,7 +1069,7 @@ export function activateSpaceById(spaceId: string): { id: string | null; error: 
     markSpaceSwitchReturn();
     return { id: HOME_SPACE_ID, error: null };
   }
-  const known = reg.spaces.some(s => s.id === spaceId);
+  const known = reg.spaces.some((s) => s.id === spaceId);
   if (!known) return { id: null, error: 'unknown' };
   writeRegistryToStorage(setActiveSpace(touchSpaceOpened(reg, spaceId), spaceId));
   markSpaceSwitchReturn();
@@ -1073,7 +1081,7 @@ export function activateSpaceById(spaceId: string): { id: string | null; error: 
  * (старые записи) — в конце, в порядке добавления.
  */
 export function athleteSpacesByRecent(reg: DataSpaceRegistry): DataSpaceRecord[] {
-  const list = reg.spaces.filter(s => s.id !== HOME_SPACE_ID);
+  const list = reg.spaces.filter((s) => s.id !== HOME_SPACE_ID);
   return list.slice().sort((a, b) => {
     const at = a.lastOpenedAt ?? '';
     const bt = b.lastOpenedAt ?? '';

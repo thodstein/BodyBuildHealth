@@ -268,6 +268,31 @@ describe('группировка и сортировка', () => {
     expect(groupCoachTasks(s.items, 'tag')[0].label).toBe('#Здоровье');
   });
 
+  it('группировка применяет выбранную сортировку внутри групп', () => {
+    let s = addCoachTask(
+      emptyCoachPlanner(),
+      { title: 'Яблоко', date: TODAY, time: '09:00', priority: 'high' },
+      { id: 'a', now: NOW },
+    ).store;
+    s = addCoachTask(
+      s,
+      { title: 'Апельсин', date: TODAY, time: '10:00', priority: 'high' },
+      { id: 'b', now: NOW },
+    ).store;
+    s = addCoachTask(s, { title: 'Банан', date: TODAY, time: '11:00', priority: 'low' }, { id: 'c', now: NOW }).store;
+    // Без sortBy внутри группы канонический порядок по времени.
+    expect(groupCoachTasks(s.items, 'priority').find((g) => g.key === 'high')?.items.map((t) => t.title)).toEqual([
+      'Яблоко',
+      'Апельсин',
+    ]);
+    // sortBy=title пересортировывает и внутри группы, а не только снаружи.
+    expect(
+      groupCoachTasks(s.items, 'priority', 'title')
+        .find((g) => g.key === 'high')
+        ?.items.map((t) => t.title),
+    ).toEqual(['Апельсин', 'Яблоко']);
+  });
+
   it('сортировка по названию/приоритету/ручному порядку', () => {
     const s = store();
     expect(sortCoachTasksBy(s.items, 'title').map(t => t.title)).toEqual(['А', 'Б', 'В']);

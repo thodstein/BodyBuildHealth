@@ -79,13 +79,8 @@ import {
   describeAthleteCopy,
   normalizeAthleteCopy,
 } from '../../../engines/coach/coach-athlete-copy.engine';
-import {
-  buildCoachInbox,
-  inboxSummary,
-} from '../../../engines/coach/coach-inbox.engine';
-import {
-  buildCoachWeek,
-} from '../../../engines/coach/coach-week.engine';
+import { buildCoachInbox, inboxSummary } from '../../../engines/coach/coach-inbox.engine';
+import { buildCoachWeek } from '../../../engines/coach/coach-week.engine';
 import { CoachWeekView } from './CoachWeekView';
 import { CoachReportSheet } from './CoachReportSheet';
 import { CoachLockSettingsCard } from './CoachLockSettingsCard';
@@ -117,6 +112,7 @@ import {
   emptyCoachNotes,
   filterCoachNotes,
   readCoachNotes,
+  updateCoachNote,
   weekNoteFor,
   writeCoachNotesChecked,
   type CoachNotesStore,
@@ -134,6 +130,8 @@ import {
   writeCoachLog,
   type CoachLogStore,
 } from '../../../engines/coach/coach-athlete-log.engine';
+import { emptyCoachLabOrders, writeCoachLabOrders } from '../../../engines/coach/coach-lab-order.engine';
+import { listLiveSpaceTokens, removeSpaceToken } from '../../../core/space-tokens';
 import {
   HOME_SPACE_ID,
   activateAthleteSpace,
@@ -193,7 +191,7 @@ const fmtBytes = (bytes: number): string => {
 
 /** Свободное имя в библиотеке: «Иван · 05.11.26», при совпадении «(2)». */
 const uniqueProgramName = (base: string, existing: CoachProgramTemplate[]): string => {
-  const taken = new Set(existing.map(t => t.name.toLowerCase()));
+  const taken = new Set(existing.map((t) => t.name.toLowerCase()));
   if (!taken.has(base.toLowerCase())) return base;
   for (let i = 2; i < 100; i++) {
     const next = `${base} (${i})`;
@@ -404,6 +402,14 @@ export const ProfileCoachTab: React.FC<{
     if (!next.enabled) {
       writeUnlockedAt(ss(), null);
       setUnlocked(true);
+    } else {
+      // PIN включили (или поменяли его настройки) в уже открытой сессии: человек
+      // только что ввёл код. Без отметки времени таймер автовыхода через 30 с
+      // увидел бы «отметки нет» и заблокировал открытый экран, хотя активности
+      // не было никакой — сессию надо честно считать разблокированной сейчас.
+      writeUnlockedAt(ss(), new Date().toISOString());
+      setUnlocked(true);
+      lastBumpRef.current = 0;
     }
   };
 
@@ -426,7 +432,7 @@ export const ProfileCoachTab: React.FC<{
       return;
     }
     let alive = true;
-    void isBiometricAvailable().then(ok => {
+    void isBiometricAvailable().then((ok) => {
       if (alive) setBioAvailable(ok);
     });
     return () => {
@@ -458,7 +464,9 @@ export const ProfileCoachTab: React.FC<{
     if (!lock.enabled || !unlocked) return;
     const bump = () => {
       const now = Date.now();
-      if (now - lastBumpRef.current < 20_000) return;
+      // `lastBumpRef.current > 0` — чтобы первое же действие после включения PIN
+      // (когда метки ещё не было) точно продлило сессию, даже если часы стартуют с нуля.
+      if (lastBumpRef.current > 0 && now - lastBumpRef.current < 20_000) return;
       lastBumpRef.current = now;
       if (isCoachUnlocked(lock, readUnlockedAt(ss()), now)) writeUnlockedAt(ss(), new Date(now).toISOString());
     };
@@ -503,10 +511,7 @@ export const ProfileCoachTab: React.FC<{
   const { planner, log } = useMemo<{
     planner: CoachPlannerStore;
     log: CoachLogStore;
-  }>(
-    () => ({ planner: readCoachPlanner(ls()), log: readCoachLog(ls()) }),
-    [state],
-  );
+  }>(() => ({ planner: readCoachPlanner(ls()), log: readCoachLog(ls()) }), [state]);
 
   // Одна проходка по журналу вместо «на каждого атлета заново»: 20 карточек × 5000
   // записей — это 100k итераций на рендер, если считать в лоб.
@@ -546,7 +551,7 @@ export const ProfileCoachTab: React.FC<{
   }, [state, spaceActiveId, registryRev]);
   const usageOf = (athleteId: string) => usage.get(athleteSpaceId(athleteId)) ?? { keys: 0, bytes: 0 };
   const lastOpenedOf = (athleteId: string) =>
-    spaceRegistry.spaces.find(s => s.id === athleteSpaceId(athleteId))?.lastOpenedAt ?? null;
+    spaceRegistry.spaces.find((s) => s.id === athleteSpaceId(athleteId))?.lastOpenedAt ?? null;
 
   const active = coachActiveAthlete(state);
 
@@ -554,7 +559,7 @@ export const ProfileCoachTab: React.FC<{
    * Кого показываем в строке быстрого переключения: архив — не рабочий список,
    * он живёт отдельным фильтром в карточках.
    */
-  const switchableAthletes = state.athletes.filter(a => a.status !== 'archived');
+  const switchableAthletes = state.athletes.filter((a) => a.status !== 'archived');
 
   /**
    * Пространства, у которых нет карточки атлета.
@@ -572,17 +577,14 @@ export const ProfileCoachTab: React.FC<{
    * карточке «Телефон атлета».
    */
   const orphanSpaces = useMemo(() => {
-    const known = new Set(state.athletes.map(a => a.id));
+    const known = new Set(state.athletes.map((a) => a.id));
     return spaceRegistry.spaces.filter(
-      s =>
-        s.id !== HOME_SPACE_ID &&
-        !(s.athleteId && known.has(s.athleteId)) &&
-        !isJoinedSpace(s.id),
+      (s) => s.id !== HOME_SPACE_ID && !(s.athleteId && known.has(s.athleteId)) && !isJoinedSpace(s.id),
     );
   }, [spaceRegistry, state.athletes, registryRev]);
   /** Пространства атлетов ЭТОГО тренера (подключённые к чужому — не считаем). */
   const athleteSpaces = useMemo(
-    () => spaceRegistry.spaces.filter(s => s.id !== HOME_SPACE_ID && !isJoinedSpace(s.id)),
+    () => spaceRegistry.spaces.filter((s) => s.id !== HOME_SPACE_ID && !isJoinedSpace(s.id)),
     [spaceRegistry, registryRev],
   );
   /**
@@ -591,7 +593,7 @@ export const ProfileCoachTab: React.FC<{
    * единого способа отключиться.
    */
   const joinedSpaces = useMemo(
-    () => spaceRegistry.spaces.filter(s => s.id !== HOME_SPACE_ID && isJoinedSpace(s.id)),
+    () => spaceRegistry.spaces.filter((s) => s.id !== HOME_SPACE_ID && isJoinedSpace(s.id)),
     [spaceRegistry, registryRev],
   );
   const [confirmOrphanId, setConfirmOrphanId] = useState<string | null>(null);
@@ -610,8 +612,8 @@ export const ProfileCoachTab: React.FC<{
    */
   const dbOnlySpaces = useMemo(() => {
     if (!diskScan) return [];
-    const known = new Set(spaceRegistry.spaces.map(s => s.id));
-    return diskScan.ids.filter(id => id !== HOME_SPACE_ID && !known.has(id));
+    const known = new Set(spaceRegistry.spaces.map((s) => s.id));
+    return diskScan.ids.filter((id) => id !== HOME_SPACE_ID && !known.has(id));
   }, [diskScan, spaceRegistry]);
   // Итог «забыли всех» показываем, только пока действительно никого не осталось:
   // как только появился новый атлет, блок снова предлагает действие, а не итог.
@@ -622,19 +624,16 @@ export const ProfileCoachTab: React.FC<{
    * поэтому: по одному атлету, с отменой при размонтировании, без блокировки
    * первого рендера. Ошибка чтения одного атлета не рушит остальные.
    */
-  const athletesFingerprint = useMemo(
-    () => state.athletes.map(a => `${a.id}:${a.name}`).join('|'),
-    [state.athletes],
-  );
+  const athletesFingerprint = useMemo(() => state.athletes.map((a) => `${a.id}:${a.name}`).join('|'), [state.athletes]);
 
   useEffect(() => {
     const list = state.athletes;
-    setSnapshots(prev => {
+    setSnapshots((prev) => {
       const next: Record<string, AthleteSnapshot> = {};
       for (const a of list) if (prev[a.id]) next[a.id] = prev[a.id];
       return next;
     });
-    setAdherence(prev => {
+    setAdherence((prev) => {
       const next: Record<string, AdherenceResult> = {};
       for (const a of list) if (prev[a.id]) next[a.id] = prev[a.id];
       return next;
@@ -679,7 +678,7 @@ export const ProfileCoachTab: React.FC<{
         };
         const snap = buildAthleteSnapshot({ spaceId: sid, stores, readKey, today: coachToday() });
         if (cancelled) return;
-        setSnapshots(prev => ({ ...prev, [a.id]: snap }));
+        setSnapshots((prev) => ({ ...prev, [a.id]: snap }));
         // Выполнение недели считается по тем же датам: отдельного чтения базы не
         // нужно, а план берём из рантайма тренировок этого пространства.
         const adh = computeAdherence({
@@ -688,7 +687,7 @@ export const ProfileCoachTab: React.FC<{
           today: coachToday(),
         });
         if (cancelled) return;
-        setAdherence(prev => ({ ...prev, [a.id]: adh }));
+        setAdherence((prev) => ({ ...prev, [a.id]: adh }));
       }
       if (!cancelled) {
         setSnapshotsBusy(false);
@@ -716,7 +715,7 @@ export const ProfileCoachTab: React.FC<{
       }
       if (!wasHidden) return;
       wasHidden = false;
-      setSnapshotsRev(v => v + 1);
+      setSnapshotsRev((v) => v + 1);
     };
     document.addEventListener('visibilitychange', onVis);
     return () => document.removeEventListener('visibilitychange', onVis);
@@ -791,7 +790,7 @@ export const ProfileCoachTab: React.FC<{
   };
 
   const toggleIssuePick = (id: string) => {
-    setIssuePick(prev => {
+    setIssuePick((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
       else next.add(id);
@@ -809,7 +808,7 @@ export const ProfileCoachTab: React.FC<{
   const doIssue = () => {
     const storage = ls();
     if (!storage || !issue) return;
-    const chosen = state.athletes.filter(a => issuePick.has(a.id));
+    const chosen = state.athletes.filter((a) => issuePick.has(a.id));
     if (!chosen.length) return;
     let ok = 0;
     let failed = 0;
@@ -828,7 +827,7 @@ export const ProfileCoachTab: React.FC<{
     }
     if (nextReg !== reg) {
       writeRegistryToStorage(nextReg);
-      setRegistryRev(v => v + 1);
+      setRegistryRev((v) => v + 1);
     }
     if (issue.templateId && ok > 0) {
       const next = markCoachProgramIssued(programs, issue.templateId);
@@ -837,8 +836,10 @@ export const ProfileCoachTab: React.FC<{
     }
     setIssueConfirm(false);
     const names =
-      chosen.slice(0, 3).map(a => a.name).join(', ') +
-      (chosen.length > 3 ? ` и ещё ${chosen.length - 3}` : '');
+      chosen
+        .slice(0, 3)
+        .map((a) => a.name)
+        .join(', ') + (chosen.length > 3 ? ` и ещё ${chosen.length - 3}` : '');
     if (failed) {
       setIssueDone(
         `Выдано: ${ok ? names : 'никому'} · не удалось: ${failed}. Повторите для неудавшихся — данные не тронуты.`,
@@ -880,14 +881,15 @@ export const ProfileCoachTab: React.FC<{
     setProgramError(null);
     setProgramFileBusy(true);
     try {
-      const text = typeof file.text === 'function'
-        ? await file.text()
-        : await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result ?? ''));
-            reader.onerror = () => reject(reader.error);
-            reader.readAsText(file);
-          });
+      const text =
+        typeof file.text === 'function'
+          ? await file.text()
+          : await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result ?? ''));
+              reader.onerror = () => reject(reader.error);
+              reader.readAsText(file);
+            });
       let parsed: unknown;
       try {
         parsed = JSON.parse(text) as unknown;
@@ -986,14 +988,15 @@ export const ProfileCoachTab: React.FC<{
     }
     setCopyBusy(true);
     try {
-      const text = typeof file.text === 'function'
-        ? await file.text()
-        : await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onload = () => resolve(String(reader.result ?? ''));
-            reader.onerror = () => reject(reader.error);
-            reader.readAsText(file);
-          });
+      const text =
+        typeof file.text === 'function'
+          ? await file.text()
+          : await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result ?? ''));
+              reader.onerror = () => reject(reader.error);
+              reader.readAsText(file);
+            });
       let parsed: unknown;
       try {
         parsed = JSON.parse(text) as unknown;
@@ -1007,7 +1010,9 @@ export const ProfileCoachTab: React.FC<{
         return;
       }
       const copy = norm.copy;
-      const baseName = (copy.label || file.name.replace(/\.coach-athlete\.json$/i, '').replace(/\.json$/i, '')).trim() || 'Атлет из копии';
+      const baseName =
+        (copy.label || file.name.replace(/\.coach-athlete\.json$/i, '').replace(/\.json$/i, '')).trim() ||
+        'Атлет из копии';
       const created = addCoachAthlete(state, {
         name: `${baseName} (копия)`,
         direction: '',
@@ -1029,9 +1034,12 @@ export const ProfileCoachTab: React.FC<{
       } catch {
         /* настройки уже записаны; честно скажем про базу ниже */
       }
-      writeRegistryToStorage(upsertSpace(readRegistryFromStorage(), { id: sid, athleteId: created.athlete.id, label: created.athlete.name }).registry);
-      setRegistryRev(v => v + 1);
-      setSnapshotsRev(v => v + 1);
+      writeRegistryToStorage(
+        upsertSpace(readRegistryFromStorage(), { id: sid, athleteId: created.athlete.id, label: created.athlete.name })
+          .registry,
+      );
+      setRegistryRev((v) => v + 1);
+      setSnapshotsRev((v) => v + 1);
       setCopyNotice(
         `Восстановлено в нового атлета «${created.athlete.name}»: ${written} ${plural(written, 'ключ', 'ключа', 'ключей')}` +
           (records ? `, ${records} ${plural(records, 'запись', 'записи', 'записей')} в базе` : ', записей базы нет') +
@@ -1045,7 +1053,8 @@ export const ProfileCoachTab: React.FC<{
     }
   };
 
-  const saveProgramRename = (id: string) => {    const storage = ls();
+  const saveProgramRename = (id: string) => {
+    const storage = ls();
     if (!storage) return;
     const res = renameCoachProgram(programs, id, renameValue);
     if (res.error) {
@@ -1073,9 +1082,23 @@ export const ProfileCoachTab: React.FC<{
     setProgramNotice('Программа удалена из библиотеки. У атлетов, кому её уже выдали, она осталась.');
   };
 
+  /**
+   * Разделы задаются глобально, но карточка каждого атлета хранит свою копию
+   * списка. Синхронизируем её сразу: иначе выбор тренера менял бы только
+   * счётчик, а у атлетов оставался прежний набор (и новые разделы не
+   * применялись бы к тем, кого уже ведут).
+   */
+  const applySections = (next: CoachState, sections: CoachSectionId[]) => {
+    apply({
+      ...next,
+      sections,
+      athletes: next.athletes.map((a) => ({ ...a, sections: [...sections] })),
+    });
+  };
+
   const toggleEnabled = () => {
     const next = setCoachEnabled(state, !state.enabled);
-    apply(next);
+    applySections(next, next.sections);
     // Выключили режим, находясь в данных атлета — оставаться там нельзя: полоса
     // «Данные атлета» пропадает, и чужие данные выглядят как свои. Возвращаем
     // в домашнее пространство, как и любое другое переключение.
@@ -1086,7 +1109,8 @@ export const ProfileCoachTab: React.FC<{
   };
 
   const toggleSection = (id: CoachSectionId) => {
-    apply(toggleCoachSection(state, id));
+    const next = toggleCoachSection(state, id);
+    applySections(next, next.sections);
   };
 
   const allSelected = state.sections.length === COACH_SECTIONS.length;
@@ -1172,7 +1196,7 @@ export const ProfileCoachTab: React.FC<{
   const syncSpaceLabel = (athleteId: string, label: string) => {
     const sid = athleteSpaceId(athleteId);
     const reg = readRegistryFromStorage();
-    if (!reg.spaces.some(s => s.id === sid)) return;
+    if (!reg.spaces.some((s) => s.id === sid)) return;
     const next = upsertSpace(reg, { id: sid, athleteId, label });
     if (!next.error) {
       writeRegistryToStorage(next.registry);
@@ -1194,10 +1218,10 @@ export const ProfileCoachTab: React.FC<{
     try {
       const { spaceDbRecordCount } = await loadDb();
       const records = await spaceDbRecordCount(athleteSpaceId(id));
-      setSpaceDbRecords(prev => ({ ...prev, [id]: records }));
+      setSpaceDbRecords((prev) => ({ ...prev, [id]: records }));
       return records;
     } catch {
-      setSpaceDbRecords(prev => ({ ...prev, [id]: null }));
+      setSpaceDbRecords((prev) => ({ ...prev, [id]: null }));
       return null;
     }
   };
@@ -1237,9 +1261,9 @@ export const ProfileCoachTab: React.FC<{
     if (records === undefined) records = await loadSpaceDbCount(id);
     if (records !== 0) return;
     const reg = readRegistryFromStorage();
-    if (!reg.spaces.some(s => s.id === sid)) return;
+    if (!reg.spaces.some((s) => s.id === sid)) return;
     writeRegistryToStorage(removeSpace(reg, sid));
-    setRegistryRev(v => v + 1);
+    setRegistryRev((v) => v + 1);
     if (spaceActiveId === sid) {
       activateHomeSpace();
       reloadToApplySpace();
@@ -1307,10 +1331,10 @@ export const ProfileCoachTab: React.FC<{
     clearSessionSpaceData(spaceId);
     writeRegistryToStorage(removeSpace(readRegistryFromStorage(), spaceId));
     requestSpacePurge([spaceId]);
-    setRegistryRev(v => v + 1);
+    setRegistryRev((v) => v + 1);
     setConfirmOrphanId(null);
     // Найденная база больше не «есть на диске» — из результата проверки её убираем.
-    setDiskScan(prev => (prev ? { ...prev, ids: prev.ids.filter(id => id !== spaceId) } : prev));
+    setDiskScan((prev) => (prev ? { ...prev, ids: prev.ids.filter((id) => id !== spaceId) } : prev));
     dropSpaceDatabase(spaceId);
     if (spaceActiveId === spaceId) {
       activateHomeSpace();
@@ -1377,15 +1401,42 @@ export const ProfileCoachTab: React.FC<{
         // Заметки остались — их файлы трогать нельзя, иначе живые заметки
         // ссылались бы на удалённые байты.
         setForgetBusy(false);
-        setForgetError(
-          'Не хватило места в хранилище: заметки и их вложения не тронуты. Освободите место и повторите.',
-        );
+        setForgetError('Не хватило места в хранилище: заметки и их вложения не тронуты. Освободите место и повторите.');
         return;
       }
       // Заметки стёрты — их фото/аудио тоже не должны остаться на телефоне.
       await deleteAllNoteMedia();
       writeCoachPlanner(storage, emptyCoachPlanner());
       writeCoachLog(storage, emptyCoachLog());
+      // Назначения анализов привязаны к карточкам атлетов, а токены удалённых
+      // пространств — к их облачным копиям: после «забыли всех» они не должны
+      // оставаться живыми. Токены подключённых к тренеру пространств сохраняем.
+      writeCoachLabOrders(storage, emptyCoachLabOrders());
+      // Пишущие функции проглатывают квоту: проверяем факт чтением, иначе UI
+      // отчитается об удалении, а задачи/журнал/анализы останутся на устройстве.
+      const leftovers: string[] = [];
+      try {
+        if (readCoachPlanner(storage).items.length > 0) leftovers.push('задачи');
+        if (readCoachLog(storage).items.length > 0) leftovers.push('журнал');
+        const rawOrders = storage?.getItem('he_coach_lab_orders');
+        if (rawOrders) {
+          const parsed = JSON.parse(rawOrders) as { items?: unknown[] };
+          if (Array.isArray(parsed?.items) && parsed.items.length > 0) leftovers.push('назначения анализов');
+        }
+      } catch {
+        leftovers.push('часть данных');
+      }
+      if (leftovers.length > 0) {
+        setForgetBusy(false);
+        setForgetError(
+          `Не хватило места в хранилище: не удалены ${leftovers.join(', ')}. Освободите место и повторите.`,
+        );
+        return;
+      }
+      const remainingSpaceIds = new Set(readRegistryFromStorage().spaces.map((s) => s.id));
+      for (const rec of listLiveSpaceTokens()) {
+        if (!remainingSpaceIds.has(rec.spaceId)) removeSpaceToken(rec.spaceId);
+      }
       apply({ ...state, athletes: [], activeAthleteId: null });
       setSpaceDbRecords({});
       setConfirmOrphanId(null);
@@ -1395,7 +1446,7 @@ export const ProfileCoachTab: React.FC<{
       // последней карточкой, и человек не видит, что операция состоялась.
       setForgetDone(true);
       auditEvent('athletes-forgotten');
-      setRegistryRev(v => v + 1);
+      setRegistryRev((v) => v + 1);
       // Если открыты данные атлета — в памяти остались его дневники:
       // возвращаемся домой, как при любом переключении.
       if (wasInAthleteSpace) {
@@ -1455,7 +1506,7 @@ export const ProfileCoachTab: React.FC<{
   };
 
   const attentionCount = state.athletes.filter(
-    a => a.status !== 'archived' && snapshots[a.id]?.needsAttention,
+    (a) => a.status !== 'archived' && snapshots[a.id]?.needsAttention,
   ).length;
 
   /** Фильтр статуса: архив скрыт по умолчанию, но данные с ним не удаляются. */
@@ -1464,11 +1515,11 @@ export const ProfileCoachTab: React.FC<{
   const visibleAthletes = useMemo(() => {
     const q = query.trim().toLowerCase();
     let list = state.athletes;
-    if (statusFilter === 'live') list = list.filter(a => a.status !== 'archived');
-    else if (statusFilter !== 'all') list = list.filter(a => a.status === statusFilter);
-    if (attentionOnly) list = list.filter(a => snapshots[a.id]?.needsAttention);
+    if (statusFilter === 'live') list = list.filter((a) => a.status !== 'archived');
+    else if (statusFilter !== 'all') list = list.filter((a) => a.status === statusFilter);
+    if (attentionOnly) list = list.filter((a) => snapshots[a.id]?.needsAttention);
     if (q) {
-      list = list.filter(a =>
+      list = list.filter((a) =>
         `${a.name} ${a.direction} ${a.goal} ${a.note} ${a.group} ${a.tags.join(' ')} ${a.contact}`
           .toLowerCase()
           .includes(q),
@@ -1498,7 +1549,7 @@ export const ProfileCoachTab: React.FC<{
   const inbox = useMemo(
     () =>
       buildCoachInbox(
-        state.athletes.map(a => ({
+        state.athletes.map((a) => ({
           athlete: a,
           snapshot: snapshots[a.id],
           adherence: adherence[a.id],
@@ -1514,7 +1565,7 @@ export const ProfileCoachTab: React.FC<{
         today: coachToday(),
         weekStart: weekStartOf(coachToday()),
         tasks: planner.items,
-        athletes: state.athletes.map(a => ({
+        athletes: state.athletes.map((a) => ({
           athlete: a,
           snapshot: snapshots[a.id],
           adherence: adherence[a.id],
@@ -1548,23 +1599,28 @@ export const ProfileCoachTab: React.FC<{
       setWeekError('Пустой комментарий не сохраняем.');
       return;
     }
-    const res = addCoachNote(notes, { athleteId: a.id, week: weekStart, body });
-    if (res.error) {
-      setWeekError(res.error === 'limit' ? 'Лимит заметок — удалите старые в разделе «Заметки».' : 'Не удалось сохранить.');
+    // Повторное сохранение того же комментария обновляет существующую заметку,
+    // а не плодит дубли: недельный комментарий один на атлета и неделю.
+    const existing = weekNoteFor(notes, a.id, weekStart);
+    const added = existing ? null : addCoachNote(notes, { athleteId: a.id, week: weekStart, body });
+    if (added?.error) {
+      setWeekError(
+        added.error === 'limit' ? 'Лимит заметок — удалите старые в разделе «Заметки».' : 'Не удалось сохранить.',
+      );
       return;
     }
+    const res = existing ? { store: updateCoachNote(notes, existing.id, { body }), error: null } : added!;
     if (!writeCoachNotesChecked(ls(), res.store)) {
       setWeekError('Не хватило места в хранилище — комментарий не сохранён. Освободите место и повторите.');
       return;
     }
-    setNotesRev(v => v + 1);
+    setNotesRev((v) => v + 1);
     setWeekCommentFor(null);
     setWeekDraft('');
     setWeekError(null);
   };
 
-  const sectionLabel = (id: CoachSectionId): string =>
-    COACH_SECTIONS.find(s => s.id === id)?.label ?? id;
+  const sectionLabel = (id: CoachSectionId): string => COACH_SECTIONS.find((s) => s.id === id)?.label ?? id;
 
   // Замок: если включён PIN и сессия не разблокирована, наружу показываем
   // ТОЛЬКО экран входа. Никакого «частично видно» — иначе PIN бессмысленен.
@@ -1592,8 +1648,8 @@ export const ProfileCoachTab: React.FC<{
           value={pinAttempt}
           aria-label="PIN"
           data-coach="lock-unlock-pin"
-          onChange={e => setPinAttempt(e.target.value.replace(/\D/g, ''))}
-          onKeyDown={e => {
+          onChange={(e) => setPinAttempt(e.target.value.replace(/\D/g, ''))}
+          onKeyDown={(e) => {
             if (e.key === 'Enter') void tryUnlock();
           }}
           style={{ ...inputStyle, letterSpacing: 3, fontSize: 16, textAlign: 'center' }}
@@ -1641,7 +1697,9 @@ export const ProfileCoachTab: React.FC<{
       <div style={{ ...cardStyle, borderColor: withAlpha(ACCENT, state.enabled ? '66' : '1f') }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
           <div style={{ flex: 1, minWidth: 0 }}>
-            <div style={{ fontSize: 14.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div
+              style={{ fontSize: 14.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}
+            >
               <span aria-hidden="true" style={{ display: 'inline-flex', color: ACCENT }}>
                 <NativeIcon name="award" size={15} />
               </span>
@@ -1665,9 +1723,7 @@ export const ProfileCoachTab: React.FC<{
               borderRadius: 999,
               cursor: 'pointer',
               border: `1px solid ${state.enabled ? withAlpha(ACCENT, '99') : 'rgba(255,255,255,0.14)'}`,
-              background: state.enabled
-                ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)`
-                : 'rgba(255,255,255,0.08)',
+              background: state.enabled ? `linear-gradient(135deg, ${ACCENT}, #0ea5e9)` : 'rgba(255,255,255,0.08)',
               position: 'relative',
               transition: 'background 0.18s ease, border 0.18s ease',
             }}
@@ -1742,7 +1798,7 @@ export const ProfileCoachTab: React.FC<{
                 WebkitOverflowScrolling: 'touch',
               }}
             >
-              {switchableAthletes.map(a => {
+              {switchableAthletes.map((a) => {
                 const isActive = state.activeAthleteId === a.id;
                 const isOpen = spaceActiveId === athleteSpaceId(a.id);
                 return (
@@ -1799,15 +1855,12 @@ export const ProfileCoachTab: React.FC<{
           </div>
         )}
         {state.enabled && onOpenTool && (
-          <div
-            data-coach="tool-links"
-            style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}
-          >
+          <div data-coach="tool-links" style={{ marginTop: 10, display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             {(
               [
                 ['log', 'Журнал', log.items.length],
                 ['notes', 'Заметки', countLiveCoachNotes(notes)],
-                ['planner', 'Планер', planner.items.filter(t => !t.done).length],
+                ['planner', 'Планер', planner.items.filter((t) => !t.done).length],
               ] as const
             ).map(([id, label, count]) => (
               <button
@@ -1830,8 +1883,8 @@ export const ProfileCoachTab: React.FC<{
             data-coach="corner-hint"
             style={{ marginTop: 10, fontSize: 11, color: colors.textSubtle, lineHeight: 1.45 }}
           >
-            Журнал, заметки и планер — внутри этого раздела. Кнопка «Мой профиль» в углу
-            экрана вернёт сюда из любого раздела приложения.
+            Журнал, заметки и календарь открываются отдельными экранами — кнопками выше или через «＋» на главной.
+            Кнопка «Режим тренера» в углу вернёт сюда из любого раздела приложения.
           </div>
         )}
       </div>
@@ -1839,9 +1892,9 @@ export const ProfileCoachTab: React.FC<{
       {!state.enabled ? (
         <>
           <div style={{ ...cardStyle, fontSize: 12.5, color: colors.textMuted, lineHeight: 1.55 }}>
-            Включите режим, чтобы вести карточки атлетов, выбрать разделы, которые вы у них
-            контролируете, и открыть инструменты тренера: журнал, заметки и планер. Они входят
-            в «Режим тренера» и не смешиваются с вашими дневниками.
+            Включите режим, чтобы вести карточки атлетов, выбрать разделы, которые вы у них контролируете, и открыть
+            инструменты тренера: журнал, заметки и планер. Они входят в «Режим тренера» и не смешиваются с вашими
+            дневниками.
           </div>
           {/* Режим выключен, но телефон подключён к тренеру: без этой карточки
               отключиться было бы негде — режим тренера выключен, а данные чужие. */}
@@ -1850,8 +1903,8 @@ export const ProfileCoachTab: React.FC<{
               <CoachDeviceInviteCard
                 coachEnabled={false}
                 spaces={spaceRegistry.spaces}
-                onAudit={() => {}}
-                onChanged={() => setRegistryRev(v => v + 1)}
+                onAudit={(kind, athleteId) => auditEvent(kind, athleteId)}
+                onChanged={() => setRegistryRev((v) => v + 1)}
               />
             </div>
           )}
@@ -1867,7 +1920,7 @@ export const ProfileCoachTab: React.FC<{
               </div>
             </div>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 10 }}>
-              {COACH_SECTIONS.map(s => {
+              {COACH_SECTIONS.map((s) => {
                 const on = state.sections.includes(s.id);
                 return (
                   <button
@@ -1902,7 +1955,10 @@ export const ProfileCoachTab: React.FC<{
               <button
                 type="button"
                 data-coach="select-all"
-                onClick={() => apply(selectAllCoachSections(state))}
+                onClick={() => {
+                  const next = selectAllCoachSections(state);
+                  applySections(next, next.sections);
+                }}
                 disabled={allSelected}
                 style={{ ...btn('ghost'), opacity: allSelected ? 0.55 : 1 }}
               >
@@ -1911,7 +1967,7 @@ export const ProfileCoachTab: React.FC<{
               <button
                 type="button"
                 data-coach="select-none"
-                onClick={() => apply({ ...state, sections: [] })}
+                onClick={() => applySections({ ...state, sections: [] }, [])}
                 disabled={state.sections.length === 0}
                 style={{ ...btn('ghost'), opacity: state.sections.length === 0 ? 0.55 : 1 }}
               >
@@ -1923,14 +1979,14 @@ export const ProfileCoachTab: React.FC<{
                 Разделы не выбраны — тренеру нечего контролировать. Выберите хотя бы один.
               </div>
             )}
-            {state.sections.length > 0 && (
+            {state.sections.length > 0 && onNavigate && (
               <>
                 <div style={{ marginTop: 14, fontSize: 11.5, color: colors.textMuted, fontWeight: 700 }}>
                   Быстрый переход
                 </div>
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-                  {state.sections.map(id => {
-                    const def = COACH_SECTIONS.find(s => s.id === id);
+                  {state.sections.map((id) => {
+                    const def = COACH_SECTIONS.find((s) => s.id === id);
                     if (!def) return null;
                     return (
                       <button
@@ -1951,24 +2007,20 @@ export const ProfileCoachTab: React.FC<{
 
           {/* Назначения: рацион, БАДы, анализы и лист назначения. Выдача — как
               у тренировки: объект + библиотека, а не «зайди в его профиль». */}
-          <CoachAssignmentsCard
-            athletes={state.athletes}
-            activeAthleteId={active?.id ?? null}
-            onAudit={auditEvent}
-          />
+          <CoachAssignmentsCard athletes={state.athletes} activeAthleteId={active?.id ?? null} onAudit={auditEvent} />
 
           <CoachLockSettingsCard
             settings={lock}
             audit={audit}
             onChange={applyLock}
-            onEvent={kind => auditEvent(kind)}
+            onEvent={(kind) => auditEvent(kind)}
           />
 
           {/* Телефон атлета: отдельный код на пространство и подключение по коду. */}
           <CoachDeviceInviteCard
             spaces={spaceRegistry.spaces}
             onAudit={(kind, athleteId) => auditEvent(kind, athleteId)}
-            onChanged={() => setRegistryRev(v => v + 1)}
+            onChanged={() => setRegistryRev((v) => v + 1)}
           />
 
           {pinFor && (
@@ -1988,7 +2040,7 @@ export const ProfileCoachTab: React.FC<{
           <CoachWeekView
             week={week}
             tasks={planner.items}
-            onAudit={kind => auditEvent(kind)}
+            onAudit={(kind) => auditEvent(kind)}
             onSelectAthlete={(_id, name) => {
               setQuery(name);
               setStatusFilter('all');
@@ -2010,7 +2062,7 @@ export const ProfileCoachTab: React.FC<{
               <input
                 type="search"
                 value={query}
-                onChange={e => setQuery(e.target.value)}
+                onChange={(e) => setQuery(e.target.value)}
                 placeholder="Поиск атлета"
                 aria-label="Поиск атлета"
                 data-coach="search"
@@ -2035,7 +2087,7 @@ export const ProfileCoachTab: React.FC<{
                   accept=".json,application/json"
                   data-coach="athlete-copy-import"
                   disabled={copyBusy}
-                  onChange={e => {
+                  onChange={(e) => {
                     const file = e.target.files?.[0] ?? null;
                     e.target.value = '';
                     void importAthleteCopy(file);
@@ -2069,7 +2121,7 @@ export const ProfileCoachTab: React.FC<{
                 type="button"
                 data-coach="attention-filter"
                 aria-pressed={attentionOnly}
-                onClick={() => setAttentionOnly(v => !v)}
+                onClick={() => setAttentionOnly((v) => !v)}
                 style={{ ...btn(attentionOnly ? 'primary' : 'ghost'), fontSize: 12 }}
               >
                 Требуют внимания ({attentionCount})
@@ -2078,7 +2130,7 @@ export const ProfileCoachTab: React.FC<{
                 aria-label="Сортировка атлетов"
                 data-coach="athlete-sort"
                 value={sortMode}
-                onChange={e => setSortMode(e.target.value as 'default' | 'name' | 'inactive')}
+                onChange={(e) => setSortMode(e.target.value as 'default' | 'name' | 'inactive')}
                 style={{ ...inputStyle, width: 'auto', flex: '0 1 auto' }}
               >
                 <option value="default">Как добавлены</option>
@@ -2088,7 +2140,7 @@ export const ProfileCoachTab: React.FC<{
               <button
                 type="button"
                 data-coach="snapshots-refresh"
-                onClick={() => setSnapshotsRev(v => v + 1)}
+                onClick={() => setSnapshotsRev((v) => v + 1)}
                 disabled={snapshotsBusy}
                 style={{ ...btn('ghost'), fontSize: 12, opacity: snapshotsBusy ? 0.6 : 1 }}
               >
@@ -2109,10 +2161,7 @@ export const ProfileCoachTab: React.FC<{
               оставался рабочим, но переключатель рядом, и данные архивных
               атлетов никуда не деваются (удаление — отдельное действие).
             */}
-            <div
-              data-coach="status-filter"
-              style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}
-            >
+            <div data-coach="status-filter" style={{ display: 'flex', gap: 6, marginTop: 8, flexWrap: 'wrap' }}>
               {(
                 [
                   ['live', `В работе (${statusCounts.active + statusCounts.paused})`],
@@ -2154,7 +2203,7 @@ export const ProfileCoachTab: React.FC<{
                   Требуют внимания · {inboxSummary(inbox)}
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-                  {inbox.slice(0, 8).map(item => (
+                  {inbox.slice(0, 8).map((item) => (
                     <button
                       key={item.key}
                       type="button"
@@ -2204,180 +2253,206 @@ export const ProfileCoachTab: React.FC<{
               }}
               data-coach="form"
             >
-                <div style={{ fontSize: 12, fontWeight: 800, color: colors.textMuted, marginBottom: 10 }}>
-                  {editingId ? 'Правка карточки' : 'Новый атлет'}
+              <div style={{ fontSize: 12, fontWeight: 800, color: colors.textMuted, marginBottom: 10 }}>
+                {editingId ? 'Правка карточки' : 'Новый атлет'}
+              </div>
+              <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={labelStyle} htmlFor="coach-name">
+                    Имя *
+                  </label>
+                  <input
+                    id="coach-name"
+                    value={form.name}
+                    onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+                    placeholder="Как зовут атлета"
+                    style={inputStyle}
+                    data-coach="name"
+                  />
                 </div>
-                <div style={{ display: 'grid', gap: 10, gridTemplateColumns: 'repeat(auto-fit, minmax(140px, 1fr))' }}>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={labelStyle} htmlFor="coach-name">Имя *</label>
-                    <input
-                      id="coach-name"
-                      value={form.name}
-                      onChange={e => setForm(f => ({ ...f, name: e.target.value }))}
-                      placeholder="Как зовут атлета"
-                      style={inputStyle}
-                      data-coach="name"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-sex">Пол</label>
-                    <select
-                      id="coach-sex"
-                      value={form.sex}
-                      onChange={e => setForm(f => ({ ...f, sex: e.target.value as CoachSex }))}
-                      style={inputStyle}
-                      data-coach="sex"
-                    >
-                      <option value="unspecified">Не указан</option>
-                      <option value="male">Мужской</option>
-                      <option value="female">Женский</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-age">Возраст, лет</label>
-                    <input
-                      id="coach-age"
-                      inputMode="numeric"
-                      value={form.age}
-                      onChange={e => setForm(f => ({ ...f, age: e.target.value }))}
-                      placeholder="—"
-                      style={inputStyle}
-                      data-coach="age"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-weight">Вес, кг</label>
-                    <input
-                      id="coach-weight"
-                      inputMode="decimal"
-                      value={form.weightKg}
-                      onChange={e => setForm(f => ({ ...f, weightKg: e.target.value }))}
-                      placeholder="—"
-                      style={inputStyle}
-                      data-coach="weight"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-height">Рост, см</label>
-                    <input
-                      id="coach-height"
-                      inputMode="numeric"
-                      value={form.heightCm}
-                      onChange={e => setForm(f => ({ ...f, heightCm: e.target.value }))}
-                      placeholder="—"
-                      style={inputStyle}
-                      data-coach="height"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-direction">Направление</label>
-                    <input
-                      id="coach-direction"
-                      value={form.direction}
-                      onChange={e => setForm(f => ({ ...f, direction: e.target.value }))}
-                      placeholder="Пауэрлифтинг, ББ, армреслинг…"
-                      style={inputStyle}
-                      data-coach="direction"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-goal">Цель</label>
-                    <input
-                      id="coach-goal"
-                      value={form.goal}
-                      onChange={e => setForm(f => ({ ...f, goal: e.target.value }))}
-                      placeholder="Присед 200, сушка до 82…"
-                      style={inputStyle}
-                      data-coach="goal"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-group">Группа</label>
-                    <input
-                      id="coach-group"
-                      value={form.group}
-                      onChange={e => setForm(f => ({ ...f, group: e.target.value }))}
-                      placeholder="Вечерняя, сборная…"
-                      style={inputStyle}
-                      data-coach="group"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-started">Веду с</label>
-                    <input
-                      id="coach-started"
-                      type="date"
-                      value={form.startedAt}
-                      onChange={e => setForm(f => ({ ...f, startedAt: e.target.value }))}
-                      style={inputStyle}
-                      data-coach="started-at"
-                    />
-                  </div>
-                  <div>
-                    <label style={labelStyle} htmlFor="coach-status">Статус</label>
-                    <select
-                      id="coach-status"
-                      value={form.status}
-                      onChange={e => setForm(f => ({ ...f, status: e.target.value as CoachAthleteStatus }))}
-                      style={{ ...inputStyle, appearance: 'none' }}
-                      data-coach="status"
-                    >
-                      <option value="active">Активен</option>
-                      <option value="paused">Пауза</option>
-                      <option value="archived">Архив</option>
-                    </select>
-                  </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={labelStyle} htmlFor="coach-contact">Контакт</label>
-                    <input
-                      id="coach-contact"
-                      value={form.contact}
-                      onChange={e => setForm(f => ({ ...f, contact: e.target.value }))}
-                      placeholder="Телефон или ник в мессенджере — приложение ему не пишет"
-                      style={inputStyle}
-                      data-coach="contact"
-                    />
-                  </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={labelStyle} htmlFor="coach-tags">Метки</label>
-                    <input
-                      id="coach-tags"
-                      value={form.tags}
-                      onChange={e => setForm(f => ({ ...f, tags: e.target.value }))}
-                      placeholder="сила, спина, новичок — через запятую"
-                      style={inputStyle}
-                      data-coach="tags"
-                    />
-                  </div>
-                  <div style={{ gridColumn: '1 / -1' }}>
-                    <label style={labelStyle} htmlFor="coach-note">Пометка тренера</label>
-                    <textarea
-                      id="coach-note"
-                      value={form.note}
-                      onChange={e => setForm(f => ({ ...f, note: e.target.value }))}
-                      rows={2}
-                      placeholder="Травмы, ограничения, договорённости"
-                      style={{ ...inputStyle, minHeight: 64, resize: 'vertical' }}
-                      data-coach="note"
-                    />
-                  </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-sex">
+                    Пол
+                  </label>
+                  <select
+                    id="coach-sex"
+                    value={form.sex}
+                    onChange={(e) => setForm((f) => ({ ...f, sex: e.target.value as CoachSex }))}
+                    style={inputStyle}
+                    data-coach="sex"
+                  >
+                    <option value="unspecified">Не указан</option>
+                    <option value="male">Мужской</option>
+                    <option value="female">Женский</option>
+                  </select>
                 </div>
-                {formError && (
-                  <div role="alert" data-coach="error" style={{ marginTop: 8, fontSize: 12, color: colors.danger }}>
-                    {formError}
-                  </div>
-                )}
-                <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-                  <button type="button" onClick={save} data-coach="save" style={btn('primary')}>
-                    {editingId ? 'Сохранить' : 'Добавить атлета'}
-                  </button>
-                  {editingId && (
-                    <button type="button" onClick={cancelEdit} data-coach="cancel" style={btn('ghost')}>
-                      Отмена
-                    </button>
-                  )}
+                <div>
+                  <label style={labelStyle} htmlFor="coach-age">
+                    Возраст, лет
+                  </label>
+                  <input
+                    id="coach-age"
+                    inputMode="numeric"
+                    value={form.age}
+                    onChange={(e) => setForm((f) => ({ ...f, age: e.target.value }))}
+                    placeholder="—"
+                    style={inputStyle}
+                    data-coach="age"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-weight">
+                    Вес, кг
+                  </label>
+                  <input
+                    id="coach-weight"
+                    inputMode="decimal"
+                    value={form.weightKg}
+                    onChange={(e) => setForm((f) => ({ ...f, weightKg: e.target.value }))}
+                    placeholder="—"
+                    style={inputStyle}
+                    data-coach="weight"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-height">
+                    Рост, см
+                  </label>
+                  <input
+                    id="coach-height"
+                    inputMode="numeric"
+                    value={form.heightCm}
+                    onChange={(e) => setForm((f) => ({ ...f, heightCm: e.target.value }))}
+                    placeholder="—"
+                    style={inputStyle}
+                    data-coach="height"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-direction">
+                    Направление
+                  </label>
+                  <input
+                    id="coach-direction"
+                    value={form.direction}
+                    onChange={(e) => setForm((f) => ({ ...f, direction: e.target.value }))}
+                    placeholder="Пауэрлифтинг, ББ, армреслинг…"
+                    style={inputStyle}
+                    data-coach="direction"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-goal">
+                    Цель
+                  </label>
+                  <input
+                    id="coach-goal"
+                    value={form.goal}
+                    onChange={(e) => setForm((f) => ({ ...f, goal: e.target.value }))}
+                    placeholder="Присед 200, сушка до 82…"
+                    style={inputStyle}
+                    data-coach="goal"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-group">
+                    Группа
+                  </label>
+                  <input
+                    id="coach-group"
+                    value={form.group}
+                    onChange={(e) => setForm((f) => ({ ...f, group: e.target.value }))}
+                    placeholder="Вечерняя, сборная…"
+                    style={inputStyle}
+                    data-coach="group"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-started">
+                    Веду с
+                  </label>
+                  <input
+                    id="coach-started"
+                    type="date"
+                    value={form.startedAt}
+                    onChange={(e) => setForm((f) => ({ ...f, startedAt: e.target.value }))}
+                    style={inputStyle}
+                    data-coach="started-at"
+                  />
+                </div>
+                <div>
+                  <label style={labelStyle} htmlFor="coach-status">
+                    Статус
+                  </label>
+                  <select
+                    id="coach-status"
+                    value={form.status}
+                    onChange={(e) => setForm((f) => ({ ...f, status: e.target.value as CoachAthleteStatus }))}
+                    style={{ ...inputStyle, appearance: 'none' }}
+                    data-coach="status"
+                  >
+                    <option value="active">Активен</option>
+                    <option value="paused">Пауза</option>
+                    <option value="archived">Архив</option>
+                  </select>
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={labelStyle} htmlFor="coach-contact">
+                    Контакт
+                  </label>
+                  <input
+                    id="coach-contact"
+                    value={form.contact}
+                    onChange={(e) => setForm((f) => ({ ...f, contact: e.target.value }))}
+                    placeholder="Телефон или ник в мессенджере — приложение ему не пишет"
+                    style={inputStyle}
+                    data-coach="contact"
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={labelStyle} htmlFor="coach-tags">
+                    Метки
+                  </label>
+                  <input
+                    id="coach-tags"
+                    value={form.tags}
+                    onChange={(e) => setForm((f) => ({ ...f, tags: e.target.value }))}
+                    placeholder="сила, спина, новичок — через запятую"
+                    style={inputStyle}
+                    data-coach="tags"
+                  />
+                </div>
+                <div style={{ gridColumn: '1 / -1' }}>
+                  <label style={labelStyle} htmlFor="coach-note">
+                    Пометка тренера
+                  </label>
+                  <textarea
+                    id="coach-note"
+                    value={form.note}
+                    onChange={(e) => setForm((f) => ({ ...f, note: e.target.value }))}
+                    rows={2}
+                    placeholder="Травмы, ограничения, договорённости"
+                    style={{ ...inputStyle, minHeight: 64, resize: 'vertical' }}
+                    data-coach="note"
+                  />
                 </div>
               </div>
+              {formError && (
+                <div role="alert" data-coach="error" style={{ marginTop: 8, fontSize: 12, color: colors.danger }}>
+                  {formError}
+                </div>
+              )}
+              <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
+                <button type="button" onClick={save} data-coach="save" style={btn('primary')}>
+                  {editingId ? 'Сохранить' : 'Добавить атлета'}
+                </button>
+                {editingId && (
+                  <button type="button" onClick={cancelEdit} data-coach="cancel" style={btn('ghost')}>
+                    Отмена
+                  </button>
+                )}
+              </div>
+            </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10, marginTop: 12 }}>
               {visibleAthletes.length === 0 && (
@@ -2389,10 +2464,10 @@ export const ProfileCoachTab: React.FC<{
                       : 'По фильтру никого не найдено.'}
                 </div>
               )}
-              {visibleAthletes.map(a => {
+              {visibleAthletes.map((a) => {
                 const isActive = state.activeAthleteId === a.id;
                 const noteCount = countNotesForAthlete(notes, a.id);
-                const openTaskCount = planner.items.filter(t => t.athleteId === a.id && !t.done).length;
+                const openTaskCount = planner.items.filter((t) => t.athleteId === a.id && !t.done).length;
                 const logStat = logStats.get(a.id);
                 const meta = [
                   SEX_LABEL[a.sex],
@@ -2445,9 +2520,7 @@ export const ProfileCoachTab: React.FC<{
                           {COACH_STATUS_LABELS[a.status]}
                         </span>
                       )}
-                      {a.group && (
-                        <span style={{ fontSize: 10.5, color: colors.textMuted }}>группа: {a.group}</span>
-                      )}
+                      {a.group && <span style={{ fontSize: 10.5, color: colors.textMuted }}>группа: {a.group}</span>}
                     </div>
                     <div style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 3 }}>{meta.join(' · ')}</div>
                     {(a.direction || a.goal) && (
@@ -2473,7 +2546,7 @@ export const ProfileCoachTab: React.FC<{
                       </div>
                     )}
                     <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 7 }}>
-                      {a.sections.map(id => (
+                      {a.sections.map((id) => (
                         <span
                           key={id}
                           style={{
@@ -2488,7 +2561,7 @@ export const ProfileCoachTab: React.FC<{
                           {sectionLabel(id)}
                         </span>
                       ))}
-                      {a.tags.map(tag => (
+                      {a.tags.map((tag) => (
                         <span
                           key={`tag:${tag}`}
                           data-coach="athlete-tag"
@@ -2515,7 +2588,10 @@ export const ProfileCoachTab: React.FC<{
                         </span>
                       )}
                       {logStat && logStat.count > 0 && (
-                        <span data-coach="log-count" style={{ fontSize: 10.5, color: colors.textMuted, alignSelf: 'center' }}>
+                        <span
+                          data-coach="log-count"
+                          style={{ fontSize: 10.5, color: colors.textMuted, alignSelf: 'center' }}
+                        >
                           записей: {logStat.count}
                           {logStat.last && ` · последняя ${fmtShort(logStat.last)}`}
                         </span>
@@ -2572,7 +2648,7 @@ export const ProfileCoachTab: React.FC<{
                         <textarea
                           id={`week-comment-${a.id}`}
                           value={weekDraft}
-                          onChange={e => setWeekDraft(e.target.value)}
+                          onChange={(e) => setWeekDraft(e.target.value)}
                           rows={2}
                           placeholder="Что важно помнить по этой неделе: сон, боль, просьбы"
                           style={{ ...inputStyle, minHeight: 58, resize: 'vertical' }}
@@ -2663,7 +2739,7 @@ export const ProfileCoachTab: React.FC<{
                       <button
                         type="button"
                         data-coach="report-open"
-                        onClick={() => setReportFor(prev => (prev === a.id ? null : a.id))}
+                        onClick={() => setReportFor((prev) => (prev === a.id ? null : a.id))}
                         style={{ ...btn('ghost'), fontSize: 12 }}
                         title="Отчёт за неделю или 30 дней: объём, вес, выполнение, заметки"
                       >
@@ -2720,9 +2796,7 @@ export const ProfileCoachTab: React.FC<{
                           <button
                             type="button"
                             data-coach={a.status === 'paused' ? 'resume' : 'pause'}
-                            onClick={() =>
-                              changeStatus(a, a.status === 'paused' ? 'active' : 'paused')
-                            }
+                            onClick={() => changeStatus(a, a.status === 'paused' ? 'active' : 'paused')}
                             style={{ ...btn('ghost'), fontSize: 12 }}
                             title={
                               a.status === 'paused'
@@ -2795,31 +2869,32 @@ export const ProfileCoachTab: React.FC<{
                           Оставить
                         </button>
                       )}
-                      {confirmDeleteId === a.id && (() => {
-                        // Показываем кнопку, пока не доказано, что данных нет:
-                        // у атлета могут быть записи только в базе IndexedDB.
-                        const knownEmpty = usageOf(a.id).keys === 0 && spaceDbRecords[a.id] === 0;
-                        if (knownEmpty) return null;
-                        return (
-                          <button
-                            type="button"
-                            data-coach="delete-with-data"
-                            onClick={() => deleteWithData(a)}
-                            style={{ ...btn('danger'), fontSize: 12 }}
-                          >
-                            Удалить и его данные
-                          </button>
-                        );
-                      })()}
+                      {confirmDeleteId === a.id &&
+                        (() => {
+                          // Показываем кнопку, пока не доказано, что данных нет:
+                          // у атлета могут быть записи только в базе IndexedDB.
+                          const knownEmpty = usageOf(a.id).keys === 0 && spaceDbRecords[a.id] === 0;
+                          if (knownEmpty) return null;
+                          return (
+                            <button
+                              type="button"
+                              data-coach="delete-with-data"
+                              onClick={() => deleteWithData(a)}
+                              style={{ ...btn('danger'), fontSize: 12 }}
+                            >
+                              Удалить и его данные
+                            </button>
+                          );
+                        })()}
                     </div>
                     {confirmDeleteId === a.id && (
                       <div
                         data-coach="delete-hint"
                         style={{ marginTop: 8, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}
                       >
-                        «Точно удалить» убирает только карточку: заметки, задачи и записи журнала этого
-                        атлета останутся. Если атлет уже входил в приложение, у него есть собственные
-                        профиль, дневники и планы — их удаляет отдельная кнопка «Удалить и его данные»
+                        «Точно удалить» убирает только карточку: заметки, задачи и записи журнала этого атлета
+                        останутся. Если атлет уже входил в приложение, у него есть собственные профиль, дневники и планы
+                        — их удаляет отдельная кнопка «Удалить и его данные»
                         {(() => {
                           const u = usageOf(a.id);
                           const rec = spaceDbRecords[a.id];
@@ -2838,9 +2913,8 @@ export const ProfileCoachTab: React.FC<{
                         data-coach="delete-cloud-hint"
                         style={{ marginTop: 4, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.45 }}
                       >
-                        «Удалить и его данные» уносит их и из облака: телефон атлета, подключённый по
-                        коду, потеряет к ним доступ. Если связи нет прямо сейчас, уборка произойдёт при
-                        следующей синхронизации.
+                        «Удалить и его данные» уносит их и из облака: телефон атлета, подключённый по коду, потеряет к
+                        ним доступ. Если связи нет прямо сейчас, уборка произойдёт при следующей синхронизации.
                       </div>
                     )}
                     {reportFor === a.id && (
@@ -2848,7 +2922,7 @@ export const ProfileCoachTab: React.FC<{
                         athlete={a}
                         spaceId={athleteSpaceId(a.id)}
                         notes={filterCoachNotes(notes, { athleteId: a.id })}
-                        coachLog={log.items.filter(e => e.athleteId === a.id)}
+                        coachLog={log.items.filter((e) => e.athleteId === a.id)}
                         adherenceLine={adherence[a.id] ? adherenceLine(adherence[a.id]) : null}
                         onClose={() => setReportFor(null)}
                       />
@@ -2889,7 +2963,7 @@ export const ProfileCoachTab: React.FC<{
                   accept=".json,application/json"
                   data-coach="program-import"
                   disabled={programFileBusy}
-                  onChange={e => {
+                  onChange={(e) => {
                     const file = e.target.files?.[0] ?? null;
                     // Сбрасываем input: иначе повторный выбор того же файла не сработает.
                     e.target.value = '';
@@ -2921,7 +2995,7 @@ export const ProfileCoachTab: React.FC<{
 
             {programs.items.length > 0 && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginTop: 10 }}>
-                {programs.items.map(t => {
+                {programs.items.map((t) => {
                   const d = describeProgramBundle(t.bundle);
                   return (
                     <div
@@ -2939,7 +3013,7 @@ export const ProfileCoachTab: React.FC<{
                           <input
                             autoFocus
                             value={renameValue}
-                            onChange={e => setRenameValue(e.target.value)}
+                            onChange={(e) => setRenameValue(e.target.value)}
                             aria-label="Новое название программы"
                             data-coach="program-rename-input"
                             style={{ ...inputStyle, flex: '1 1 160px' }}
@@ -2968,8 +3042,7 @@ export const ProfileCoachTab: React.FC<{
                         <>
                           <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff' }}>{t.name}</div>
                           <div style={{ fontSize: 11, color: colors.textMuted, marginTop: 3, lineHeight: 1.45 }}>
-                            {d.keys} {plural(d.keys, 'план', 'плана', 'планов')} ·{' '}
-                            {d.parts.slice(0, 3).join(', ')}
+                            {d.keys} {plural(d.keys, 'план', 'плана', 'планов')} · {d.parts.slice(0, 3).join(', ')}
                             {d.parts.length > 3 ? ` +${d.parts.length - 3}` : ''}
                             {t.issuedCount > 0
                               ? ` · выдана ${t.issuedCount} ${plural(t.issuedCount, 'раз', 'раза', 'раз')}`
@@ -3065,7 +3138,7 @@ export const ProfileCoachTab: React.FC<{
                   </div>
                 ) : (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 4, marginTop: 8 }}>
-                    {state.athletes.map(a => (
+                    {state.athletes.map((a) => (
                       <label
                         key={a.id}
                         style={{
@@ -3123,8 +3196,8 @@ export const ProfileCoachTab: React.FC<{
                       role="alert"
                       style={{ marginTop: 10, fontSize: 11.5, color: colors.warning, lineHeight: 1.45 }}
                     >
-                      Точно заменить программу у выбранных ({issuePick.size})? Отменить это будет нельзя —
-                      старую программу придётся собирать заново.
+                      Точно заменить программу у выбранных ({issuePick.size})? Отменить это будет нельзя — старую
+                      программу придётся собирать заново.
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
                       <button
@@ -3162,11 +3235,17 @@ export const ProfileCoachTab: React.FC<{
 
           {/* Данные, у которых больше нет карточки: не даём им потеряться */}
           {orphanSpaces.length > 0 && (
-            <div
-              style={{ ...cardStyle, borderColor: 'rgba(251,191,36,0.35)' }}
-              data-coach="orphans"
-            >
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ ...cardStyle, borderColor: 'rgba(251,191,36,0.35)' }} data-coach="orphans">
+              <div
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: 800,
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
                 <span aria-hidden="true" style={{ display: 'inline-flex', color: '#fbbf24' }}>
                   <NativeIcon name="alertTriangle" size={14} />
                 </span>
@@ -3176,11 +3255,11 @@ export const ProfileCoachTab: React.FC<{
                 data-coach="orphans-hint"
                 style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
               >
-                Карточку удалили, а данные остались на устройстве — так и задумано, стереть их
-                случайно нельзя. Но если добавить атлета с тем же именем заново, это будет{' '}
-                <strong>новое</strong> пространство: старые дневники и анализы останутся здесь.
+                Карточку удалили, а данные остались на устройстве — так и задумано, стереть их случайно нельзя. Но если
+                добавить атлета с тем же именем заново, это будет <strong>новое</strong> пространство: старые дневники и
+                анализы останутся здесь.
               </div>
-              {orphanSpaces.map(s => {
+              {orphanSpaces.map((s) => {
                 const u = usage.get(s.id) ?? { keys: 0, bytes: 0 };
                 return (
                   <div
@@ -3202,9 +3281,7 @@ export const ProfileCoachTab: React.FC<{
                       data-coach="orphan-facts"
                       style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}
                     >
-                      {u.keys > 0
-                        ? 'свои данные: есть'
-                        : 'ключей в настройках нет — записи могли быть только в базе'}
+                      {u.keys > 0 ? 'свои данные: есть' : 'ключей в настройках нет — записи могли быть только в базе'}
                       {s.lastOpenedAt ? ` · открывался ${fmtShort(s.lastOpenedAt.slice(0, 10))}` : ''}
                     </div>
                     <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
@@ -3254,7 +3331,16 @@ export const ProfileCoachTab: React.FC<{
           {/* Проверка диска: база может остаться без записи в реестре */}
           {state.athletes.length > 0 && (
             <div style={cardStyle} data-coach="disk-scan">
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+              <div
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: 800,
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
                 <span aria-hidden="true" style={{ display: 'inline-flex', color: colors.textMuted }}>
                   <NativeIcon name="search" size={14} />
                 </span>
@@ -3264,9 +3350,9 @@ export const ProfileCoachTab: React.FC<{
                 data-coach="disk-scan-hint"
                 style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
               >
-                Проверка, нет ли на устройстве базы дневников и анализов, которая не привязана ни к одной
-                карточке. Такое могло остаться после старых версий приложения — и тогда чужие данные лежат
-                на телефоне, но нигде не видны.
+                Проверка, нет ли на устройстве базы дневников и анализов, которая не привязана ни к одной карточке.
+                Такое могло остаться после старых версий приложения — и тогда чужие данные лежат на телефоне, но нигде
+                не видны.
               </div>
               <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                 <button
@@ -3295,7 +3381,7 @@ export const ProfileCoachTab: React.FC<{
                   Баз без карточки нет — всё, что лежит на диске, привязано к людям в списке.
                 </div>
               )}
-              {dbOnlySpaces.map(id => (
+              {dbOnlySpaces.map((id) => (
                 <div
                   key={id}
                   data-coach="disk-orphan"
@@ -3308,9 +3394,7 @@ export const ProfileCoachTab: React.FC<{
                     background: 'rgba(239,68,68,0.06)',
                   }}
                 >
-                  <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', wordBreak: 'break-all' }}>
-                    {id}
-                  </div>
+                  <div style={{ fontSize: 12.5, fontWeight: 700, color: '#fff', wordBreak: 'break-all' }}>{id}</div>
                   <div style={{ fontSize: 10.5, color: colors.textMuted, marginTop: 4, lineHeight: 1.45 }}>
                     база есть, записи в реестре нет
                   </div>
@@ -3351,11 +3435,17 @@ export const ProfileCoachTab: React.FC<{
 
           {/* Забыть всех: человек закончил с группой или отдаёт телефон */}
           {(showForgetDone || state.athletes.length > 0 || athleteSpaces.length > 0) && (
-            <div
-              style={{ ...cardStyle, borderColor: 'rgba(239,68,68,0.32)' }}
-              data-coach="forget-all-card"
-            >
-              <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', display: 'flex', alignItems: 'center', gap: 8 }}>
+            <div style={{ ...cardStyle, borderColor: 'rgba(239,68,68,0.32)' }} data-coach="forget-all-card">
+              <div
+                style={{
+                  fontSize: 13.5,
+                  fontWeight: 800,
+                  color: '#fff',
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                }}
+              >
                 <span aria-hidden="true" style={{ display: 'inline-flex', color: colors.danger }}>
                   <NativeIcon name="alertTriangle" size={14} />
                 </span>
@@ -3366,8 +3456,8 @@ export const ProfileCoachTab: React.FC<{
                   data-coach="forget-all-done"
                   style={{ fontSize: 12, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
                 >
-                  Данные атлетов удалены: пространства, базы, карточки, заметки, задачи и журнал.
-                  Ваши собственные данные на месте.
+                  Данные атлетов удалены: пространства, базы, карточки, заметки, задачи и журнал. Ваши собственные
+                  данные на месте.
                 </div>
               ) : (
                 <>
@@ -3376,9 +3466,9 @@ export const ProfileCoachTab: React.FC<{
                     style={{ fontSize: 11.5, color: colors.textMuted, marginTop: 6, lineHeight: 1.5 }}
                   >
                     Удалит данные атлетов ({athleteSpaces.length}{' '}
-                    {plural(athleteSpaces.length, 'пространство', 'пространства', 'пространств')}: профили,
-                    дневники, планы, анализы, фото веса) вместе с карточками, заметками, задачами и журналом.
-                    Ваши собственные данные останутся. Отменить это нельзя.
+                    {plural(athleteSpaces.length, 'пространство', 'пространства', 'пространств')}: профили, дневники,
+                    планы, анализы, фото веса) вместе с карточками, заметками, задачами и журналом. Ваши собственные
+                    данные останутся. Отменить это нельзя.
                   </div>
                   <div style={{ display: 'flex', gap: 8, marginTop: 10, flexWrap: 'wrap' }}>
                     <button
@@ -3388,11 +3478,7 @@ export const ProfileCoachTab: React.FC<{
                       disabled={forgetBusy}
                       style={{ ...btn('danger'), fontSize: 12, opacity: forgetBusy ? 0.6 : 1 }}
                     >
-                      {forgetBusy
-                        ? 'Удаляем…'
-                        : confirmForgetAll
-                          ? 'Точно забыть всех'
-                          : 'Забыть всех атлетов'}
+                      {forgetBusy ? 'Удаляем…' : confirmForgetAll ? 'Точно забыть всех' : 'Забыть всех атлетов'}
                     </button>
                     {confirmForgetAll && !forgetBusy && (
                       <button
@@ -3406,7 +3492,11 @@ export const ProfileCoachTab: React.FC<{
                     )}
                   </div>
                   {forgetError && (
-                    <div role="alert" data-coach="forget-all-error" style={{ marginTop: 8, fontSize: 12, color: colors.danger }}>
+                    <div
+                      role="alert"
+                      data-coach="forget-all-error"
+                      style={{ marginTop: 8, fontSize: 12, color: colors.danger }}
+                    >
                       {forgetError}
                     </div>
                   )}
@@ -3420,16 +3510,14 @@ export const ProfileCoachTab: React.FC<{
             data-coach="boundary"
             style={{ fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.55, padding: '0 4px' }}
           >
-            «Войти в его данные» переключает всё приложение в профиль этого атлета: у него свои
-            профиль, дневники, планы, анализы и даже недописанные черновики — отдельное хранилище и
-            отдельная база IndexedDB. Пока открыты данные атлета, сверху висит полоса с кнопкой
-            возврата: это не украшение, а защита от правки чужого профиля по ошибке. Заметки, задачи и
-            журнал тренера остаются общими для всех атлетов — как и сама вкладка: пока телефон в
-            данных атлета, её видит тот, кто держит телефон, поэтому передавайте его, вернувшись к
-            своим данным. Атлет может открыть свои данные и на своём телефоне — по коду из карточки
-            «Телефон атлета»: он увидит только своё пространство, а ваши заметки, журнал и других
-            людей — нет. Отдельных аккаунтов по-прежнему нет: код открывает одно пространство в вашей
-            синхронизации.
+            «Войти в его данные» переключает всё приложение в профиль этого атлета: у него свои профиль, дневники,
+            планы, анализы и даже недописанные черновики — отдельное хранилище и отдельная база IndexedDB. Пока открыты
+            данные атлета, сверху висит полоса с кнопкой возврата: это не украшение, а защита от правки чужого профиля
+            по ошибке. Заметки, задачи и журнал тренера остаются общими для всех атлетов — как и сама вкладка: пока
+            телефон в данных атлета, её видит тот, кто держит телефон, поэтому передавайте его, вернувшись к своим
+            данным. Атлет может открыть свои данные и на своём телефоне — по коду из карточки «Телефон атлета»: он
+            увидит только своё пространство, а ваши заметки, журнал и других людей — нет. Отдельных аккаунтов
+            по-прежнему нет: код открывает одно пространство в вашей синхронизации.
           </div>
         </>
       )}

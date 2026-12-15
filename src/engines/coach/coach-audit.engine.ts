@@ -36,6 +36,9 @@ export type CoachAuditKind =
   | 'program-imported'
   | 'program-exported'
   | 'assignment-saved'
+  | 'assignment-exported'
+  | 'assignment-imported'
+  | 'assignment-deleted'
   | 'nutrition-issued'
   | 'supplements-issued'
   | 'course-issued'
@@ -80,6 +83,9 @@ const KINDS: readonly CoachAuditKind[] = [
   'program-imported',
   'program-exported',
   'assignment-saved',
+  'assignment-exported',
+  'assignment-imported',
+  'assignment-deleted',
   'nutrition-issued',
   'supplements-issued',
   'course-issued',
@@ -129,7 +135,9 @@ export function serializeCoachAudit(store: CoachAuditStore): string {
   return JSON.stringify(store);
 }
 
-export function readCoachAudit(storage: { getItem?: (k: string) => string | null } | null | undefined): CoachAuditStore {
+export function readCoachAudit(
+  storage: { getItem?: (k: string) => string | null } | null | undefined,
+): CoachAuditStore {
   if (!storage || typeof storage.getItem !== 'function') return emptyCoachAudit();
   try {
     return parseCoachAudit(storage.getItem(COACH_AUDIT_KEY));
@@ -178,10 +186,7 @@ export function addCoachAuditEvent(
  * телефона затирали бы события друг друга по принципу «кто последний записал».
  * Здесь объединяем без потерь, сортируем по времени и держим тот же потолок.
  */
-export function mergeCoachAudit(
-  a: string | null | undefined,
-  b: string | null | undefined,
-): CoachAuditStore {
+export function mergeCoachAudit(a: string | null | undefined, b: string | null | undefined): CoachAuditStore {
   const byId = new Map<string, CoachAuditEvent>();
   for (const store of [parseCoachAudit(a), parseCoachAudit(b)]) {
     for (const event of store.items) {
@@ -240,6 +245,12 @@ export function auditLabel(kind: CoachAuditKind): string {
       return 'программа выгружена файлом';
     case 'assignment-saved':
       return 'назначение снято в библиотеку';
+    case 'assignment-exported':
+      return 'назначение выгружено файлом';
+    case 'assignment-imported':
+      return 'назначение импортировано из файла';
+    case 'assignment-deleted':
+      return 'назначение удалено из библиотеки';
     case 'nutrition-issued':
       return 'рацион выдан';
     case 'supplements-issued':

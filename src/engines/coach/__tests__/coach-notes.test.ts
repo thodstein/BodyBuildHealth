@@ -44,7 +44,7 @@ describe('создание', () => {
   it('новая заметка сверху, привязка к атлету сохраняется', () => {
     let s = addCoachNote(emptyCoachNotes(), { title: 'A' }, { id: 'n1', now: NOW }).store;
     s = addCoachNote(s, { title: 'B', athleteId: 'a1' }, { id: 'n2', now: NOW }).store;
-    expect(s.items.map(n => n.id)).toEqual(['n2', 'n1']);
+    expect(s.items.map((n) => n.id)).toEqual(['n2', 'n1']);
     expect(s.items[0].athleteId).toBe('a1');
     expect(countNotesForAthlete(s, 'a1')).toBe(1);
   });
@@ -80,40 +80,57 @@ describe('правка', () => {
     let s = addCoachNote(emptyCoachNotes(), { title: 'A' }, { id: 'n1', now: NOW }).store;
     s = addCoachNote(s, { title: 'B' }, { id: 'n2', now: NOW }).store;
     s = toggleCoachNotePin(s, 'n1');
-    expect(s.items.find(n => n.id === 'n1')?.pinned).toBe(true);
+    expect(s.items.find((n) => n.id === 'n1')?.pinned).toBe(true);
     s = removeCoachNote(s, 'n1');
-    expect(s.items.map(n => n.id)).toEqual(['n2']);
+    expect(s.items.map((n) => n.id)).toEqual(['n2']);
   });
 });
 
 describe('сортилка и фильтры', () => {
   const store = (() => {
-    let s = addCoachNote(emptyCoachNotes(), { title: 'Колено', body: 'не грузить', athleteId: 'a1' }, { id: 'n1', now: '2026-11-01T10:00:00.000Z' }).store;
-    s = addCoachNote(s, { title: 'Ферритин', body: 'пересдать после курса', pinned: true }, { id: 'n2', now: '2026-11-02T10:00:00.000Z' }).store;
-    s = addCoachNote(s, { title: 'ОБЩАЯ', body: 'список снарядов', athleteId: 'a2' }, { id: 'n3', now: '2026-11-03T10:00:00.000Z' }).store;
+    let s = addCoachNote(
+      emptyCoachNotes(),
+      { title: 'Колено', body: 'не грузить', athleteId: 'a1' },
+      { id: 'n1', now: '2026-11-01T10:00:00.000Z' },
+    ).store;
+    s = addCoachNote(
+      s,
+      { title: 'Ферритин', body: 'пересдать после курса', pinned: true },
+      { id: 'n2', now: '2026-11-02T10:00:00.000Z' },
+    ).store;
+    s = addCoachNote(
+      s,
+      { title: 'ОБЩАЯ', body: 'список снарядов', athleteId: 'a2' },
+      { id: 'n3', now: '2026-11-03T10:00:00.000Z' },
+    ).store;
     return s;
   })();
 
   it('закреплённые сверху, внутри — свежие сначала', () => {
-    expect(sortCoachNotes(store.items).map(n => n.id)).toEqual(['n2', 'n3', 'n1']);
+    expect(sortCoachNotes(store.items).map((n) => n.id)).toEqual(['n2', 'n3', 'n1']);
   });
 
   it('поиск регистронезависим и ищет в тексте, а не только в заголовке', () => {
-    expect(filterCoachNotes(store, { query: 'ФЕРРИТИН' }).map(n => n.id)).toEqual(['n2']);
-    expect(filterCoachNotes(store, { query: 'после курса' }).map(n => n.id)).toEqual(['n2']);
+    expect(filterCoachNotes(store, { query: 'ФЕРРИТИН' }).map((n) => n.id)).toEqual(['n2']);
+    expect(filterCoachNotes(store, { query: 'после курса' }).map((n) => n.id)).toEqual(['n2']);
     expect(filterCoachNotes(store, { query: 'нет такого' })).toEqual([]);
   });
 
   it('фильтр по атлету и «только общие»', () => {
-    expect(filterCoachNotes(store, { athleteId: 'a1' }).map(n => n.id)).toEqual(['n1']);
-    expect(filterCoachNotes(store, { athleteId: 'none' }).map(n => n.id)).toEqual(['n2']);
+    expect(filterCoachNotes(store, { athleteId: 'a1' }).map((n) => n.id)).toEqual(['n1']);
+    expect(filterCoachNotes(store, { athleteId: 'none' }).map((n) => n.id)).toEqual(['n2']);
   });
 });
 
 describe('хранение и терпимость', () => {
   it('roundtrip через хранилище', () => {
     const map = new Map<string, string>();
-    const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
     const s = addCoachNote(emptyCoachNotes(), { title: 'A', body: 'B' }, { id: 'n1', now: NOW }).store;
     writeCoachNotes(storage, s);
     expect(readCoachNotes(storage).items[0].title).toBe('A');
@@ -133,12 +150,28 @@ describe('хранение и терпимость', () => {
         'мусор',
       ],
     });
-    expect(parseCoachNotes(raw).items.map(n => n.title)).toEqual(['A']);
+    expect(parseCoachNotes(raw).items.map((n) => n.title)).toEqual(['A']);
   });
 
   it('сериализация не теряет флаг закрепления', () => {
     const s = addCoachNote(emptyCoachNotes(), { title: 'A', pinned: true }, { id: 'n1', now: NOW }).store;
     expect(parseCoachNotes(serializeCoachNotes(s)).items[0].pinned).toBe(true);
+  });
+
+  it('id по умолчанию не сталкивается после удаления и заметка переживает разбор', () => {
+    const now = '2026-11-04T10:00:00.000Z';
+    let s = addCoachNote(emptyCoachNotes(), { title: 'A' }, { now }).store;
+    const firstId = s.items[0].id;
+    s = addCoachNote(s, { title: 'B' }, { now }).store;
+    const secondId = s.items[0].id;
+    expect(secondId).not.toBe(firstId);
+    s = removeCoachNote(s, firstId);
+    const added = addCoachNote(s, { title: 'C' }, { now });
+    const allIds = added.store.items.map((n) => n.id);
+    expect(allIds).toHaveLength(2);
+    expect(new Set(allIds).size).toBe(2);
+    const parsed = parseCoachNotes(serializeCoachNotes(added.store));
+    expect(parsed.items.map((n) => n.id)).toEqual(allIds);
   });
 });
 describe('комментарий к неделе', () => {
@@ -171,8 +204,37 @@ describe('комментарий к неделе', () => {
   });
 
   it('неделю можно снять патчем', () => {
-    const s = addCoachNote(emptyCoachNotes(), { body: 'X', athleteId: 'a1', week: '2026-11-02' }, { id: 'n1', now: NOW }).store;
+    const s = addCoachNote(
+      emptyCoachNotes(),
+      { body: 'X', athleteId: 'a1', week: '2026-11-02' },
+      { id: 'n1', now: NOW },
+    ).store;
     const upd = updateCoachNote(s, 'n1', { week: null }, { now: NOW });
     expect(upd.items[0].week).toBeNull();
+  });
+
+  it('несуществующая дата недели отклоняется, а не хранится мусором', () => {
+    const month13 = addCoachNote(
+      emptyCoachNotes(),
+      { body: 'X', athleteId: 'a1', week: '2026-13-01' },
+      { id: 'n1', now: NOW },
+    );
+    expect(month13.note?.week).toBeNull();
+    const feb31 = addCoachNote(
+      emptyCoachNotes(),
+      { body: 'X', athleteId: 'a1', week: '2026-02-31' },
+      { id: 'n2', now: NOW },
+    );
+    expect(feb31.note?.week).toBeNull();
+  });
+
+  it('закреплённый комментарий недели всё равно находится по атлету и неделе', () => {
+    const r = addCoachNote(
+      emptyCoachNotes(),
+      { body: 'Неделя тяжёлая', athleteId: 'a1', week: '2026-11-02', pinned: true },
+      { id: 'n1', now: NOW },
+    );
+    expect(r.note?.pinned).toBe(true);
+    expect(weekNoteFor(r.store, 'a1', '2026-11-02')?.id).toBe('n1');
   });
 });

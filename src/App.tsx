@@ -43,6 +43,11 @@ const SCREEN_LOADERS = {
   marketplace: () => import('./ui/screens/MarketplaceScreen'),
   profile: () => import('./ui/screens/ProfileScreen_v2/ProfileScreen_v2'),
   articles: () => import('./ui/screens/ArticlesScreen'),
+  // Самостоятельные экраны, вынесенные из профиля:
+  coach: () => import('./ui/screens/CoachScreen'),
+  calendar: () => import('./ui/screens/CalendarScreen'),
+  notes: () => import('./ui/screens/NotesScreen'),
+  journal: () => import('./ui/screens/JournalScreen'),
 } as const;
 
 type LazyTab = keyof typeof SCREEN_LOADERS;
@@ -56,6 +61,10 @@ const NutritionScreen = lazyScreen(SCREEN_LOADERS.nutrition, 'NutritionScreen');
 const MarketplaceScreen = lazyScreen(SCREEN_LOADERS.marketplace, 'MarketplaceScreen');
 const ProfileScreen_v2 = lazyScreen(SCREEN_LOADERS.profile, 'ProfileScreen_v2');
 const ArticlesScreen = lazyScreen(SCREEN_LOADERS.articles, 'ArticlesScreen');
+const CoachScreen = lazyScreen(SCREEN_LOADERS.coach, 'CoachScreen');
+const CalendarScreen = lazyScreen(SCREEN_LOADERS.calendar, 'CalendarScreen');
+const NotesScreen = lazyScreen(SCREEN_LOADERS.notes, 'NotesScreen');
+const JournalScreen = lazyScreen(SCREEN_LOADERS.journal, 'JournalScreen');
 
 const prefetchScreen = (tab: string) => {
   const loader = (SCREEN_LOADERS as Record<string, (() => Promise<any>) | undefined>)[tab];
@@ -146,7 +155,20 @@ function NativeAppLock({ onUnlocked }: { onUnlocked: () => void }) {
 }
 
 type Tab =
-  'home' | 'pharma' | 'training' | 'labs' | 'risks' | 'support' | 'nutrition' | 'profile' | 'articles' | 'marketplace';
+  | 'home'
+  | 'pharma'
+  | 'training'
+  | 'labs'
+  | 'risks'
+  | 'support'
+  | 'nutrition'
+  | 'profile'
+  | 'articles'
+  | 'marketplace'
+  | 'coach'
+  | 'calendar'
+  | 'notes'
+  | 'journal';
 
 const KNOWN_TABS: readonly Tab[] = [
   'home',
@@ -159,6 +181,10 @@ const KNOWN_TABS: readonly Tab[] = [
   'profile',
   'articles',
   'marketplace',
+  'coach',
+  'calendar',
+  'notes',
+  'journal',
 ];
 
 /** Возврат после смены пространства: только настоящая вкладка, иначе главная. */
@@ -333,8 +359,10 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   labs: { tab: 'labs' },
   risks: { tab: 'risks' },
   nutrition: { tab: 'nutrition' },
-  calendar: { tab: 'profile', subTab: 'planner' },
+  calendar: { tab: 'calendar' },
   profile: { tab: 'profile' },
+  'add-meal': { tab: 'nutrition', subTab: 'diary' },
+  notifications: { tab: 'profile', subTab: 'notifications' },
   course: { tab: 'training' },
   plan: { tab: 'training' },
   substances: { tab: 'support' },
@@ -370,13 +398,13 @@ export const NAV_TARGETS: Record<string, NavTarget> = {
   'support-reports': { tab: 'support', subTab: 'reports' },
   'custom-report': { tab: 'profile', subTab: 'custom-report' },
   'profile-reports': { tab: 'profile', subTab: 'reports' },
-  // Режим тренера и его инструменты (общий слой профиля)
-  coach: { tab: 'profile', subTab: 'coach' },
-  'coach-mode': { tab: 'profile', subTab: 'coach' },
-  notes: { tab: 'profile', subTab: 'notes' },
-  planner: { tab: 'profile', subTab: 'planner' },
-  'athlete-log': { tab: 'profile', subTab: 'log' },
-  'coach-log': { tab: 'profile', subTab: 'log' },
+  // Самостоятельные экраны (вынесены из профиля): тренер, календарь, заметки, журнал
+  coach: { tab: 'coach' },
+  'coach-mode': { tab: 'coach' },
+  notes: { tab: 'notes' },
+  planner: { tab: 'calendar' },
+  'athlete-log': { tab: 'journal' },
+  'coach-log': { tab: 'journal' },
 
   // Встроенные дневники — открываем профильный дневник
   'profile-diary-sleep': { tab: 'profile', subTab: 'sleep' },
@@ -567,10 +595,15 @@ export default function App() {
     };
   }, [initialized]);
 
+  // Предыдущая вкладка — для кнопки «назад» на самостоятельных экранах
+  // (Календарь, Заметки, Журнал, Режим тренера).
+  const prevTabRef = useRef<Tab>('home');
+
   const go = useCallback(
     (t: Tab, st: string | null = null) => {
       // Чанк экрана тянем заранее: к моменту рендера он уже в памяти.
       prefetchScreen(t);
+      if (tab !== t) prevTabRef.current = tab;
       // Нижний дашборд: тап по разделу без subTab — всегда возврат на главную
       // раздела. SupportScreen персистит позицию в he_sup_nav_v1 и при ремаунте
       // восстанавливает глубокий каталог — чистим ключ, иначе кнопка «БАДы»
@@ -629,10 +662,25 @@ export default function App() {
     onSwipeRight: () => swipeTo('right'),
   });
 
+  // Назад с самостоятельного экрана: возвращает на вкладку, откуда пришли.
+  const goBack = useCallback(() => {
+    const back = prevTabRef.current;
+    go(back && back !== tab ? back : 'home');
+  }, [go, tab]);
+
   // handleNavigate: каждая цель указывает tab + subTab (конкретный дневник/отчёт).
   // subTab пробрасывается в конкретный экран через props.
   const handleNavigate = useCallback(
     (screen: string) => {
+      if (screen === 'add-meal') {
+        // «Записать приём пищи»: открываем дневник питания сразу на вкладке
+        // «Добавить». Флаг переживает поздний монтаж ленивого экрана.
+        try {
+          sessionStorage.setItem('he:nut-open', 'add');
+        } catch {
+          /* приватный режим */
+        }
+      }
       const target = NAV_TARGETS[screen] || { tab: 'home' as Tab };
       go(target.tab, target.subTab ?? null);
     },
@@ -896,6 +944,32 @@ export default function App() {
           return <ProfileScreen_v2 key={key} onNavigate={handleNavigate} initialSubTab={subTab || undefined} />;
         case 'articles':
           return <ArticlesScreen key={key} />;
+        case 'coach': {
+          const goTool = (tool: 'log' | 'notes' | 'planner') => {
+            if (tool === 'log') go('journal');
+            else if (tool === 'notes') go('notes');
+            else go('calendar');
+          };
+          return (
+            <CoachScreen
+              key={key}
+              initialSubTab={subTab || undefined}
+              onBack={goBack}
+              onNavigate={handleNavigate}
+              onOpenAthleteSection={(athleteId: string, target: 'log' | 'notes' | 'planner') => {
+                const tool = target === 'log' ? 'journal' : target === 'notes' ? 'notes' : 'calendar';
+                go(tool, `athlete:${athleteId}`);
+              }}
+              onOpenTool={goTool}
+            />
+          );
+        }
+        case 'calendar':
+          return <CalendarScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />;
+        case 'notes':
+          return <NotesScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />;
+        case 'journal':
+          return <JournalScreen key={key} initialSubTab={subTab || undefined} onBack={goBack} />;
         default:
           return <DashboardScreen key={key} onNavigate={handleNavigate} />;
       }
@@ -977,18 +1051,27 @@ export default function App() {
       <ToastContainer />
       <KvUpdateBanner />
       {appLocked && <NativeAppLock onUnlocked={() => setAppLocked(false)} />}
-      {/* FAB быстрой записи — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
-      {isNativeApp() && !appLocked && initialized && (
-        <NativeFab hidden={fabHidden} onQuickLog={() => go('training', 'diary')} />
+      {/* FAB быстрой записи «＋»: вода, тренировка, приём пищи, Календарь,
+          Заметки, Журнал. Доступен на обеих платформах (стили — в styles-native
+          для APK и в styles.css для web/TG). */}
+      {!appLocked && initialized && (
+        <NativeFab
+          hidden={fabHidden}
+          onQuickLog={() => go('training', 'diary')}
+          onQuickMeal={() => handleNavigate('add-meal')}
+          onQuickCalendar={() => go('calendar')}
+          onQuickNotes={() => go('notes')}
+          onQuickJournal={() => go('journal')}
+        />
       )}
       {/* Офлайн-пилюля — ТОЛЬКО APK (в TG/web ветка не монтируется). */}
       {isNativeApp() && !appLocked && initialized && <NativeOfflinePill />}
       {/* Режим тренера: угловая кнопка «в свой профиль» — пока режим включён.
-          На самой вкладке тренера (и на hero профиля) она не нужна. */}
+          На самом экране тренера (и на hero профиля) она не нужна. */}
       {!appLocked && initialized && (
         <CoachCornerButton
-          hidden={tab === 'profile' && (subTab == null || ['coach', 'log', 'notes', 'planner'].includes(subTab))}
-          onOpenCoach={() => go('profile', 'coach')}
+          hidden={tab === 'coach' || (tab === 'profile' && subTab == null)}
+          onOpenCoach={() => go('coach')}
         />
       )}
       <nav className="tabs" aria-label="Основная навигация">

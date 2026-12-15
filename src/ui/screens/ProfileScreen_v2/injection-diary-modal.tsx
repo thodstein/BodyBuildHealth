@@ -55,7 +55,14 @@ const REACTION_LABELS: Record<string, string> = {
   fever: 'Температура',
 };
 
-type InjRec = { date?: string; zone?: string; side?: string; substance?: string; dose?: string | number; [k: string]: unknown };
+type InjRec = {
+  date?: string;
+  zone?: string;
+  side?: string;
+  substance?: string;
+  dose?: string | number;
+  [k: string]: unknown;
+};
 interface InjectionDraft {
   date: string;
   substance: string;
@@ -79,7 +86,7 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
 }) => {
   const initial = (): InjectionDraft => {
     const last = lastEntryOf(readDiaryEntries<InjRec>('he_injection_diary'));
-    const lastSide = last?.side === 'right' ? 'right' as const : 'left' as const;
+    const lastSide = last?.side === 'right' ? ('right' as const) : ('left' as const);
     return {
       date: todayIso(),
       substance: '',
@@ -104,16 +111,16 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
     const out: string[] = [];
     for (const e of allInjections) {
       const s = typeof e?.substance === 'string' ? e.substance.trim() : '';
-      if (s && !seen.has(s)) { seen.add(s); out.push(s); }
+      if (s && !seen.has(s)) {
+        seen.add(s);
+        out.push(s);
+      }
     }
     return out.slice(0, 8);
   }, [allInjections]);
   const lastRec = useMemo(() => lastEntryOf(allInjections), [allInjections]);
 
-  const rotation = useMemo(
-    () => getSuggestedZoneSide(allInjections as any[]),
-    [allInjections],
-  );
+  const rotation = useMemo(() => getSuggestedZoneSide(allInjections as any[]), [allInjections]);
 
   const compatIssues = useMemo(
     () => getZoneCompatibilityIssues(draft.zone, draft.technique, Number(draft.volumeMl) || 0),
@@ -132,7 +139,7 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
 
   const fillFromLast = () => {
     if (!lastRec) return;
-    const side = lastRec.side === 'right' ? 'right' as const : 'left' as const;
+    const side = lastRec.side === 'right' ? ('right' as const) : ('left' as const);
     setDraft((p) => ({
       ...p,
       substance: typeof lastRec.substance === 'string' ? lastRec.substance : p.substance,
@@ -148,50 +155,36 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
   const substanceInvalid = !draft.substance.trim();
   const doseInvalid = !draft.dose.trim();
 
+  const buildEntry = () => ({
+    id: `inj_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    date: draft.date,
+    substance: draft.substance.trim(),
+    dose: draft.dose.trim(),
+    zone: draft.zone,
+    side: draft.side,
+    volumeMl: Number(draft.volumeMl) || 0,
+    needleGauge: draft.needleGauge,
+    technique: draft.technique,
+    painLevel: Number(draft.painLevel) || 0,
+    pipLevel: Number(draft.pipLevel) || 0,
+    swelling: Number(draft.swelling) || 0,
+    redness: !!draft.reactions.redness,
+    lump: !!draft.reactions.lump,
+    bruise: !!draft.reactions.bruise,
+    fever: !!draft.reactions.fever,
+    notes: draft.notes.trim() || undefined,
+  });
+
   const save = () => {
     if (!draft.date || substanceInvalid || doseInvalid) return;
-    onSave({
-      date: draft.date,
-      substance: draft.substance.trim(),
-      dose: draft.dose.trim(),
-      zone: draft.zone,
-      side: draft.side,
-      volumeMl: Number(draft.volumeMl) || 0,
-      needleGauge: draft.needleGauge,
-      technique: draft.technique,
-      painLevel: Number(draft.painLevel) || 0,
-      pipLevel: Number(draft.pipLevel) || 0,
-      swelling: Number(draft.swelling) || 0,
-      redness: !!draft.reactions.redness,
-      lump: !!draft.reactions.lump,
-      bruise: !!draft.reactions.bruise,
-      fever: !!draft.reactions.fever,
-      notes: draft.notes.trim() || undefined,
-    });
+    onSave(buildEntry());
     resetDraft();
     onClose();
   };
 
   const saveAndContinue = () => {
     if (!draft.date || substanceInvalid || doseInvalid) return;
-    onSave({
-      date: draft.date,
-      substance: draft.substance.trim(),
-      dose: draft.dose.trim(),
-      zone: draft.zone,
-      side: draft.side,
-      volumeMl: Number(draft.volumeMl) || 0,
-      needleGauge: draft.needleGauge,
-      technique: draft.technique,
-      painLevel: Number(draft.painLevel) || 0,
-      pipLevel: Number(draft.pipLevel) || 0,
-      swelling: Number(draft.swelling) || 0,
-      redness: !!draft.reactions.redness,
-      lump: !!draft.reactions.lump,
-      bruise: !!draft.reactions.bruise,
-      fever: !!draft.reactions.fever,
-      notes: draft.notes.trim() || undefined,
-    });
+    onSave(buildEntry());
     resetDraft();
   };
 
@@ -224,12 +217,23 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
       spark={{ data: spark, color: '#fbbf24' }}
       stale={lastRec ? { days: daysSince(lastRec.date) ?? 0 } : null}
       footer={
-        <div style={{ display: 'flex', gap: 10, padding: '16px 20px 20px', borderTop: '1px solid rgba(245,158,11,0.14)', flexShrink: 0, background: 'rgba(0,0,0,0.2)' }}>
+        <div
+          style={{
+            display: 'flex',
+            gap: 10,
+            padding: '16px 20px 20px',
+            borderTop: '1px solid rgba(245,158,11,0.14)',
+            flexShrink: 0,
+            background: 'rgba(0,0,0,0.2)',
+          }}
+        >
           <div
             title={`Заполнено ${5 + (substanceInvalid ? 0 : 1) + (doseInvalid ? 0 : 1)}/7`}
             style={{ display: 'flex', alignItems: 'center', gap: 7, flex: 1, minWidth: 0, marginRight: 4 }}
           >
-            <div style={{ flex: 1, height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+            <div
+              style={{ flex: 1, height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}
+            >
               <div
                 style={{
                   height: '100%',
@@ -264,7 +268,12 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
     >
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
-          <TextField label="Дата" value={draft.date} onChange={(v) => setDraft((p) => ({ ...p, date: v }))} type="date" />
+          <TextField
+            label="Дата"
+            value={draft.date}
+            onChange={(v) => setDraft((p) => ({ ...p, date: v }))}
+            type="date"
+          />
         </div>
         <TodayChip date={draft.date} onToday={() => setDraft((p) => ({ ...p, date: todayIso() }))} />
       </div>
@@ -273,7 +282,14 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
       {!substanceInvalid && doseInvalid && <FormBanner tone="error">Укажите дозу (например, «250 мг»)</FormBanner>}
       {existing && (
         <FormBanner tone="warning">
-          Запись за {existing.date} уже есть: {typeof existing.substance === 'string' && existing.substance ? existing.substance : 'инъекция'}{typeof existing.dose === 'string' && existing.dose ? ` ${existing.dose}` : typeof existing.dose === 'number' ? ` ${existing.dose}` : ''} — при сохранении будет заменена
+          Запись за {existing.date} уже есть:{' '}
+          {typeof existing.substance === 'string' && existing.substance ? existing.substance : 'инъекция'}
+          {typeof existing.dose === 'string' && existing.dose
+            ? ` ${existing.dose}`
+            : typeof existing.dose === 'number'
+              ? ` ${existing.dose}`
+              : ''}{' '}
+          — при сохранении будет заменена
         </FormBanner>
       )}
 
@@ -305,13 +321,18 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
             boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
             transition: 'all 0.15s',
           }}
-          onMouseEnter={(e) => { e.currentTarget.style.background = 'rgba(245,158,11,0.18)'; }}
-          onMouseLeave={(e) => { e.currentTarget.style.background = 'rgba(245,158,11,0.10)'; }}
+          onMouseEnter={(e) => {
+            e.currentTarget.style.background = 'rgba(245,158,11,0.18)';
+          }}
+          onMouseLeave={(e) => {
+            e.currentTarget.style.background = 'rgba(245,158,11,0.10)';
+          }}
         >
           <span>💡</span>
           <span style={{ flex: 1 }}>
             Следующий укол: {zoneLabel(rotation.zone)}, {rotation.side === 'left' ? 'левая' : 'правая'}
-            {rotation.days >= 0 ? ` · не использовалась ${rotation.days} дн.` : ' · ещё не использовалась'} — нажмите, чтобы применить
+            {rotation.days >= 0 ? ` · не использовалась ${rotation.days} дн.` : ' · ещё не использовалась'} — нажмите,
+            чтобы применить
           </span>
         </button>
       )}
@@ -373,7 +394,17 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
         />
         <div>
           <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-            <span style={{ fontSize: 12, color: colors.textMuted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Сторона</span>
+            <span
+              style={{
+                fontSize: 12,
+                color: colors.textMuted,
+                fontWeight: 700,
+                textTransform: 'uppercase',
+                letterSpacing: 0.5,
+              }}
+            >
+              Сторона
+            </span>
             <div style={{ display: 'flex', gap: 4 }}>
               {(['left', 'right'] as const).map((s) => (
                 <button
@@ -400,7 +431,15 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
             </div>
           </label>
         </div>
-        <TextField label="Объём (мл)" value={draft.volumeMl} onChange={(v) => setDraft((p) => ({ ...p, volumeMl: v }))} type="number" min={0} step={0.1} unit="мл" />
+        <TextField
+          label="Объём (мл)"
+          value={draft.volumeMl}
+          onChange={(v) => setDraft((p) => ({ ...p, volumeMl: v }))}
+          type="number"
+          min={0}
+          step={0.1}
+          unit="мл"
+        />
         <TextField
           label="Игла"
           value={draft.needleGauge}
@@ -417,13 +456,28 @@ export const AddInjectionModal: React.FC<{ open: boolean; onClose: () => void; o
         />
       </div>
 
-      <SectionCard icon={<NativeIcon name="pin" size={16} />} title="Боль в месте укола" color="#ef4444" badge={draft.painLevel !== '0' ? `${draft.painLevel}/10` : undefined}>
+      <SectionCard
+        icon={<NativeIcon name="pin" size={16} />}
+        title="Боль в месте укола"
+        color="#ef4444"
+        badge={draft.painLevel !== '0' ? `${draft.painLevel}/10` : undefined}
+      >
         <ScalePicker value={Number(draft.painLevel) || 0} onChange={setScale('painLevel')} max={10} dense />
       </SectionCard>
-      <SectionCard icon={<NativeIcon name="zap" size={16} />} title="PIP (постинъекционная боль)" color="#f97316" badge={draft.pipLevel !== '0' ? `${draft.pipLevel}/10` : undefined}>
+      <SectionCard
+        icon={<NativeIcon name="zap" size={16} />}
+        title="PIP (постинъекционная боль)"
+        color="#f97316"
+        badge={draft.pipLevel !== '0' ? `${draft.pipLevel}/10` : undefined}
+      >
         <ScalePicker value={Number(draft.pipLevel) || 0} onChange={setScale('pipLevel')} max={10} dense />
       </SectionCard>
-      <SectionCard icon={<NativeIcon name="droplet" size={16} />} title="Отёк" color="#f59e0b" badge={draft.swelling !== '0' ? `${draft.swelling}/10` : undefined}>
+      <SectionCard
+        icon={<NativeIcon name="droplet" size={16} />}
+        title="Отёк"
+        color="#f59e0b"
+        badge={draft.swelling !== '0' ? `${draft.swelling}/10` : undefined}
+      >
         <ScalePicker value={Number(draft.swelling) || 0} onChange={setScale('swelling')} max={10} dense />
       </SectionCard>
 

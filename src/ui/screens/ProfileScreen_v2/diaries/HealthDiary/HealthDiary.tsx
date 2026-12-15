@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { colors, withAlpha } from '../../ui';
 import { NativeIcon } from '../../../../native/NativeIcons';
-import { AddHealthModal } from '../../health-diary-modal';
+import { AddHealthModal, PAIN_TRIGGERS } from '../../health-diary-modal';
 import {
   btnBase,
   btnPrimary,
@@ -64,7 +64,14 @@ import {
   type DiaryEntryLike,
   type SortState,
 } from '../../diary-helpers';
-import { PAIN_ZONES, NEURO_SYMPTOMS, ACNE_AREAS, HEMATO_SYMPTOMS, painZoneColor, readDiaryEntries } from '../../diary-modals';
+import {
+  PAIN_ZONES,
+  NEURO_SYMPTOMS,
+  ACNE_AREAS,
+  HEMATO_SYMPTOMS,
+  painZoneColor,
+  readDiaryEntries,
+} from '../../diary-modals';
 import { PainZone3D } from './PainZone3D';
 import { getProfile } from '../../../../../core/profile-manager';
 import type { UnifiedSettings } from '../../../../../core/types';
@@ -125,7 +132,8 @@ function entryFields(entry: UnifiedHealthEntry): DiaryEntryLike {
   ];
   if (entry.pain?.timeOfDay) fields.push({ label: 'Время', value: entry.pain.timeOfDay, unit: '' });
   if (entry.pain?.painType) fields.push({ label: 'Тип', value: entry.pain.painType, unit: '' });
-  if (entry.pain?.triggers && entry.pain.triggers.length > 0) fields.push({ label: 'Триггеры', value: String(entry.pain.triggers.length), unit: '' });
+  if (entry.pain?.triggers && entry.pain.triggers.length > 0)
+    fields.push({ label: 'Триггеры', value: String(entry.pain.triggers.length), unit: '' });
   if (entry.pain?.linkedExercise) fields.push({ label: 'Упр.', value: entry.pain.linkedExercise, unit: '' });
   if (entry.notes) fields.push({ label: 'Заметка', value: entry.notes, unit: '' });
   return { date: entry.date, fields };
@@ -133,15 +141,17 @@ function entryFields(entry: UnifiedHealthEntry): DiaryEntryLike {
 
 function downloadText(name: string, text: string, type: string) {
   // АПК: <a download> в WebView не сохраняет — Documents + Share, web — как было.
-  void import('../../../../../core/apk-share').then(({ saveTextFileApk }) =>
-    saveTextFileApk(name, text, type),
-  );
+  void import('../../../../../core/apk-share').then(({ saveTextFileApk }) => saveTextFileApk(name, text, type));
 }
 
 /** Индекс здоровья из реальных данных (профиль v2, дневники, labs, тренировки) с безопасными фолбэками. */
 function computeRealHealthScore(): HealthScoreOutput {
   let settings: UnifiedSettings | null = null;
-  try { settings = getProfile().settings; } catch { settings = null; }
+  try {
+    settings = getProfile().settings;
+  } catch {
+    settings = null;
+  }
 
   let pharmaRisk = 0;
   try {
@@ -150,19 +160,27 @@ function computeRealHealthScore(): HealthScoreOutput {
       const r = calculateRiskScore(ids);
       pharmaRisk = Math.min(100, Math.max(0, 100 - r.score));
     }
-  } catch { pharmaRisk = 0; }
+  } catch {
+    pharmaRisk = 0;
+  }
 
   let weeksSinceLab = 52;
   try {
-    const dates = getLabDiary().map((d) => Date.parse(d.date)).filter(Number.isFinite);
+    const dates = getLabDiary()
+      .map((d) => Date.parse(d.date))
+      .filter(Number.isFinite);
     if (dates.length > 0) weeksSinceLab = Math.max(0, (Date.now() - Math.max(...dates)) / (7 * 86400000));
-  } catch { weeksSinceLab = 52; }
+  } catch {
+    weeksSinceLab = 52;
+  }
 
   let sleepScore = 70;
   try {
     const hours = readDiaryEntries<{ hours?: number }>('he_sleep_diary')
-      .map((r) => Number(r.hours)).filter((v) => Number.isFinite(v) && v > 0);
-    if (hours.length > 0) sleepScore = Math.round(Math.min(100, ((hours.reduce((s, v) => s + v, 0) / hours.length) / 8) * 100));
+      .map((r) => Number(r.hours))
+      .filter((v) => Number.isFinite(v) && v > 0);
+    if (hours.length > 0)
+      sleepScore = Math.round(Math.min(100, (hours.reduce((s, v) => s + v, 0) / hours.length / 8) * 100));
   } catch {}
 
   let hrvScore = 50;
@@ -172,9 +190,11 @@ function computeRealHealthScore(): HealthScoreOutput {
     const hrv = Number(settings?.lifestyle?.morningHRV) || 0;
     if (hrv > 0) hrvScore = Math.round(Math.min(100, (hrv / 65) * 100));
     const stressRaw = Number(settings?.lifestyle?.stressLevel);
-    if (Number.isFinite(stressRaw) && stressRaw > 0) subjectiveStress = Math.max(1, Math.min(5, Math.round(stressRaw / 2)));
+    if (Number.isFinite(stressRaw) && stressRaw > 0)
+      subjectiveStress = Math.max(1, Math.min(5, Math.round(stressRaw / 2)));
     const fatigueRaw = Number(settings?.lifestyle?.fatigueLevel);
-    if (Number.isFinite(fatigueRaw) && fatigueRaw > 0) subjectiveEnergy = Math.max(1, Math.min(5, 6 - Math.round(fatigueRaw / 2)));
+    if (Number.isFinite(fatigueRaw) && fatigueRaw > 0)
+      subjectiveEnergy = Math.max(1, Math.min(5, 6 - Math.round(fatigueRaw / 2)));
   } catch {}
 
   let weightTrend = 0;
@@ -338,10 +358,14 @@ const EntryEditor: React.FC<{
     } catch {}
   }, [editDraftKey]);
   useEffect(() => {
-    try { localStorage.setItem(editDraftKey, JSON.stringify(draft)); } catch {}
+    try {
+      localStorage.setItem(editDraftKey, JSON.stringify(draft));
+    } catch {}
   }, [draft, editDraftKey]);
   const clearEditDraft = () => {
-    try { localStorage.removeItem(editDraftKey); } catch {}
+    try {
+      localStorage.removeItem(editDraftKey);
+    } catch {}
   };
   const painZones = draft.pain?.zones || {};
   const neuroValues = draft.neuro?.symptoms || {};
@@ -460,11 +484,27 @@ const EntryEditor: React.FC<{
                 );
               })}
             </div>
-            <div style={{ marginTop: 8, fontSize: 11 }}>Σ {score(painZones)}/{PAIN_MAX}</div>
+            <div style={{ marginTop: 8, fontSize: 11 }}>
+              Σ {score(painZones)}/{PAIN_MAX}
+            </div>
           </FieldGroup>
-          <div style={{ ...card, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.65)', marginBottom: 8 }}>Нажмите на часть тела — VAS 0–10</div>
-            <PainZone3D zones={painZones} onChange={(zones) => setPain({ zones, totalScore: score(zones) })} height={300} />
+          <div
+            style={{
+              ...card,
+              display: 'flex',
+              flexDirection: 'column',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <div style={{ fontSize: 11.5, fontWeight: 700, color: 'rgba(255,255,255,0.65)', marginBottom: 8 }}>
+              Нажмите на часть тела — VAS 0–10
+            </div>
+            <PainZone3D
+              zones={painZones}
+              onChange={(zones) => setPain({ zones, totalScore: score(zones) })}
+              height={300}
+            />
           </div>
         </div>
         {draft.pain && (
@@ -553,12 +593,33 @@ const EntryEditor: React.FC<{
             </button>
           </div>
           {draft.symptoms.map((s) => (
-            <div key={s.id} style={{ display: 'flex', gap: 10, alignItems: 'center', padding: '9px 12px', fontSize: 12.5, background: 'rgba(255,255,255,0.03)', border: '1px solid rgba(255,255,255,0.07)', borderRadius: 12, marginBottom: 6, fontVariantNumeric: 'tabular-nums' }}>
+            <div
+              key={s.id}
+              style={{
+                display: 'flex',
+                gap: 10,
+                alignItems: 'center',
+                padding: '9px 12px',
+                fontSize: 12.5,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px solid rgba(255,255,255,0.07)',
+                borderRadius: 12,
+                marginBottom: 6,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
               <span style={{ flex: 1 }}>{s.name}</span>
               <b>{s.severity}/5</b>
               <span style={{ color: 'rgba(255,255,255,0.6)' }}>{s.duration || ''}</span>
               <button
-                style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px', color: '#fca5a5', borderColor: 'rgba(239,68,68,0.35)' }}
+                style={{
+                  ...button,
+                  minHeight: 44,
+                  minWidth: 44,
+                  padding: '6px 10px',
+                  color: '#fca5a5',
+                  borderColor: 'rgba(239,68,68,0.35)',
+                }}
                 onClick={() => setDraft((d) => ({ ...d, symptoms: d.symptoms.filter((x) => x.id !== s.id) }))}
                 aria-label="Удалить симптом"
               >
@@ -581,21 +642,21 @@ const EntryEditor: React.FC<{
             {ACNE_AREAS.map((a) => (
               <div key={a.id} style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
                 <span style={{ width: 80, fontSize: 11 }}>{a.label}</span>
-                 {[0, 1, 2, 3].map((n) => (
-                   <button
-                     key={n}
-                     style={{
-                       ...button,
-                       flex: 1,
-                       minHeight: 44,
-                       padding: '4px 0',
-                       color: (acneAreas[a.id] || 0) === n ? '#f97316' : colors.textMuted,
-                     }}
-                     onClick={() => updateAcne(a.id, n)}
-                   >
-                     {n}
-                   </button>
-                 ))}
+                {[0, 1, 2, 3].map((n) => (
+                  <button
+                    key={n}
+                    style={{
+                      ...button,
+                      flex: 1,
+                      minHeight: 44,
+                      padding: '4px 0',
+                      color: (acneAreas[a.id] || 0) === n ? '#f97316' : colors.textMuted,
+                    }}
+                    onClick={() => updateAcne(a.id, n)}
+                  >
+                    {n}
+                  </button>
+                ))}
               </div>
             ))}
           </div>
@@ -611,7 +672,13 @@ const EntryEditor: React.FC<{
           <div style={{ marginTop: 7, fontSize: 11 }}>Отмечено: {score(hematoValues)}/8</div>
         </FieldGroup>
         <div style={{ display: 'flex', gap: 8 }}>
-          <button style={{ ...button, flex: 1 }} onClick={() => { clearEditDraft(); onCancel(); }}>
+          <button
+            style={{ ...button, flex: 1 }}
+            onClick={() => {
+              clearEditDraft();
+              onCancel();
+            }}
+          >
             Отмена
           </button>
           <button
@@ -622,7 +689,12 @@ const EntryEditor: React.FC<{
               background: valid ? colors.primary : 'rgba(255,255,255,0.08)',
               color: valid ? '#07130d' : '#ffffff',
             }}
-            onClick={() => { if (valid) { clearEditDraft(); onSave(draft); } }}
+            onClick={() => {
+              if (valid) {
+                clearEditDraft();
+                onSave(draft);
+              }
+            }}
           >
             Сохранить
           </button>
@@ -643,16 +715,16 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
   const [undo, setUndo] = useState<UnifiedHealthEntry[] | null>(null);
   const [subTab, setSubTab] = useState<'overview' | 'painmap'>('overview');
   const [mapZones, setMapZones] = useState<Record<string, number>>({});
+  const [mapDirty, setMapDirty] = useState(false);
   const svgRef = useRef<SVGSVGElement>(null);
   useEffect(() => {
     if (open) setRows(getUnifiedHealthEntries());
   }, [open]);
   useEffect(() => {
-    if (open) {
-      const last = rows[0]?.pain?.zones || {};
-      setMapZones(prev => (Object.keys(prev).length ? prev : last));
-    }
-  }, [open]);
+    if (!open || rows.length === 0) return;
+    const last = rows[0]?.pain?.zones || {};
+    setMapZones((prev) => (Object.keys(prev).length ? prev : last));
+  }, [open, rows]);
   const commit = (next: UnifiedHealthEntry[], remember = true) => {
     const ordered = [...next].sort((a, b) => b.date.localeCompare(a.date));
     if (remember) setUndo(clone(rows));
@@ -675,12 +747,12 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
           createdAt: current.createdAt,
           updatedAt: new Date().toISOString(),
         }
-      : {
+      : ({
           ...clone(draft),
           id: '',
           createdAt: new Date().toISOString(),
           updatedAt: new Date().toISOString(),
-        } as UnifiedHealthEntry;
+        } as UnifiedHealthEntry);
     // Пустая дата недопустима: движок (sanitize) подставил бы «сегодня» молча — делаем явно.
     if (!merged.date) merged.date = todayIso();
     if (current && merged.date === current.date) {
@@ -700,6 +772,11 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     const today = todayIso();
     const totalScore = score(mapZones);
     const existing = rows.find((r) => r.date === today);
+    // Не затираем реальную боль нулями, если пользователь не редактировал карту.
+    if (existing?.pain && existing.pain.totalScore > 0 && totalScore === 0 && !mapDirty) {
+      (window as any).showToast?.('⚠️ Нет отмеченных зон — существующая боль сохранена');
+      return;
+    }
     const draft: EntryDraft = {
       date: today,
       pain: { zones: mapZones, totalScore },
@@ -769,7 +846,9 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
   // planCtx пересчитывается при изменении записей — план строится на свежих
   // соседних дневниках (сон/АД/вес), а не на данных момента монтирования.
   const planCtx = useMemo(buildPlanCtx, [rows]);
-  const [plan, setPlan] = useState<HealthPlanType>(() => loadHealthPlan() ?? generateHealthPlan(analyzeHealthProfile(rows, planCtx)));
+  const [plan, setPlan] = useState<HealthPlanType>(
+    () => loadHealthPlan() ?? generateHealthPlan(analyzeHealthProfile(rows, planCtx)),
+  );
   useEffect(() => {
     if (rows.length === 0) return;
     const fresh = generateHealthPlan(analyzeHealthProfile(rows, planCtx));
@@ -780,7 +859,11 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     saveHealthPlan(fresh);
   }, [rows, planCtx, plan]);
   const [planDone, setPlanDone] = useState<string[]>(() => {
-    try { return loadPlanDone(); } catch { return []; }
+    try {
+      return loadPlanDone();
+    } catch {
+      return [];
+    }
   });
   /** Сводный анализ зон боли по истории дневника (для 3D-карты). */
   const zoneAnalysis = useMemo(() => {
@@ -794,7 +877,10 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
         }
       }
     }
-    const out: Record<string, { last?: number; avg30?: number; count?: number; trend?: 'up' | 'down' | 'stable' | null }> = {};
+    const out: Record<
+      string,
+      { last?: number; avg30?: number; count?: number; trend?: 'up' | 'down' | 'stable' | null }
+    > = {};
     const now = Date.now();
     const cutoff30 = now - 30 * 86400000;
     const cutoff14 = now - 14 * 86400000;
@@ -830,7 +916,9 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
       }
       out[base] = {
         last: sorted[sorted.length - 1].v,
-        avg30: recent30.length ? Math.round((recent30.reduce((s, x) => s + x.v, 0) / recent30.length) * 10) / 10 : undefined,
+        avg30: recent30.length
+          ? Math.round((recent30.reduce((s, x) => s + x.v, 0) / recent30.length) * 10) / 10
+          : undefined,
         count: sorted.length,
         trend,
       };
@@ -848,11 +936,19 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     saveHealthPlan(fresh);
   };
   const exportPlan = () => {
-    downloadText(`health-plan-${todayIso()}.txt`, exportHealthPlanText(plan, analyzeHealthProfile(rows, planCtx)), 'text/plain;charset=utf-8');
+    downloadText(
+      `health-plan-${todayIso()}.txt`,
+      exportHealthPlanText(plan, analyzeHealthProfile(rows, planCtx)),
+      'text/plain;charset=utf-8',
+    );
     (window as any).showToast?.('📄 План улучшений экспортирован');
   };
   const exportReport = () => {
-    downloadText(`health-report-${todayIso()}.txt`, exportHealthReportText(analyzeHealthProfile(rows, planCtx), plan), 'text/plain;charset=utf-8');
+    downloadText(
+      `health-report-${todayIso()}.txt`,
+      exportHealthReportText(analyzeHealthProfile(rows, planCtx), plan),
+      'text/plain;charset=utf-8',
+    );
     (window as any).showToast?.('📄 Отчёт по здоровью сохранён');
   };
   const doneCount = plan.recommendations.filter((r) => planDone.includes(r.id)).length;
@@ -889,7 +985,9 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
     };
     const body = rows.map((e) => {
       const zones = PAIN_ZONES.map((z) => e.pain?.zones[z.id] || 0);
-      const symptoms = e.symptoms.map((s) => `${s.name} ${s.severity}/5${s.duration ? ` (${s.duration})` : ''}`).join('; ');
+      const symptoms = e.symptoms
+        .map((s) => `${s.name} ${s.severity}/5${s.duration ? ` (${s.duration})` : ''}`)
+        .join('; ');
       return [
         e.date,
         e.pain?.totalScore || 0,
@@ -903,48 +1001,78 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
         .map(csvCell)
         .join(',');
     });
-    downloadText(`health-${todayIso()}.csv`, `\ufeff${header.map(csvCell).join(',')}\n${body.join('\n')}`, 'text/csv;charset=utf-8');
+    downloadText(
+      `health-${todayIso()}.csv`,
+      `\ufeff${header.map(csvCell).join(',')}\n${body.join('\n')}`,
+      'text/csv;charset=utf-8',
+    );
     (window as any).showToast?.('📥 CSV экспортирован');
   };
   const printPdf = () => {
     const zoneCols = PAIN_ZONES.map((z) => `<th>${escapeHtml(z.label)}</th>`).join('');
-    const rowsHtml = rows.map((e) => {
-      const zones = PAIN_ZONES.map((z) => `<td>${e.pain?.zones[z.id] || 0}</td>`).join('');
-      const symptoms = e.symptoms.map((s) => `${escapeHtml(s.name)} ${s.severity}/5`).join('<br>');
-      return `<tr><td>${escapeHtml(e.date)}</td><td>${e.pain?.totalScore || 0}/${PAIN_MAX}</td>${zones}<td>${symptoms}</td><td>${e.neuro?.totalScore || 0}/10</td><td>${e.acne?.totalScore || 0}/12</td><td>${e.hemato?.totalScore || 0}/8</td><td>${escapeHtml(e.notes || '')}</td></tr>`;
-    }).join('');
-    const html =
-      `<!doctype html><html><head><meta charset="utf-8"><title>Дневник здоровья</title><style>body{font:12px Arial;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>Дневник здоровья</h1><p>Сформирован ${new Date().toLocaleString('ru-RU')}</p><table><tr><th>Дата</th><th>Боль</th>${zoneCols}<th>Симптомы</th><th>Нейро</th><th>Акне</th><th>Гемат</th><th>Заметка</th></tr>${rowsHtml}</table></body></html>`;
+    const rowsHtml = rows
+      .map((e) => {
+        const zones = PAIN_ZONES.map((z) => `<td>${e.pain?.zones[z.id] || 0}</td>`).join('');
+        const symptoms = e.symptoms.map((s) => `${escapeHtml(s.name)} ${s.severity}/5`).join('<br>');
+        return `<tr><td>${escapeHtml(e.date)}</td><td>${e.pain?.totalScore || 0}/${PAIN_MAX}</td>${zones}<td>${symptoms}</td><td>${e.neuro?.totalScore || 0}/10</td><td>${e.acne?.totalScore || 0}/12</td><td>${e.hemato?.totalScore || 0}/8</td><td>${escapeHtml(e.notes || '')}</td></tr>`;
+      })
+      .join('');
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>Дневник здоровья</title><style>body{font:12px Arial;padding:20px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ddd;padding:5px;text-align:left}th{background:#eee}@media print{button{display:none}}</style></head><body><h1>Дневник здоровья</h1><p>Сформирован ${new Date().toLocaleString('ru-RU')}</p><table><tr><th>Дата</th><th>Боль</th>${zoneCols}<th>Симптомы</th><th>Нейро</th><th>Акне</th><th>Гемат</th><th>Заметка</th></tr>${rowsHtml}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void import('../../../../../core/apk-share').then(({ printHtmlApk }) =>
       printHtmlApk(html, `health-${todayIso()}.html`),
     );
   };
   const symptomSeries = useMemo(
-    () =>
-      rangeRows.map((e) => ({ date: e.date, value: e.symptoms.reduce((s, x) => s + x.severity, 0) })),
+    () => rangeRows.map((e) => ({ date: e.date, value: e.symptoms.reduce((s, x) => s + x.severity, 0) })),
     [rangeRows],
   );
   const correlation = crossCorrelation(allPoints, symptomSeries);
   const healthLagCorrelation = laggedCorrelation(allPoints, symptomSeries, 1);
   const recent30 = rows.slice(0, 30);
   const avgPain30 = recent30.length ? recent30.reduce((s, e) => s + (e.pain?.totalScore || 0), 0) / recent30.length : 0;
-  const avgNeuro30 = recent30.filter((e) => e.neuro).length ? recent30.filter((e) => e.neuro).reduce((s, e) => s + e.neuro!.totalScore, 0) / recent30.filter((e) => e.neuro).length : 0;
-  const avgAcne30 = recent30.filter((e) => e.acne).length ? recent30.filter((e) => e.acne).reduce((s, e) => s + e.acne!.totalScore, 0) / recent30.filter((e) => e.acne).length : 0;
-  const avgHemato30 = recent30.filter((e) => e.hemato).length ? recent30.filter((e) => e.hemato).reduce((s, e) => s + e.hemato!.totalScore, 0) / recent30.filter((e) => e.hemato).length : 0;
+  const avgNeuro30 = recent30.filter((e) => e.neuro).length
+    ? recent30.filter((e) => e.neuro).reduce((s, e) => s + e.neuro!.totalScore, 0) /
+      recent30.filter((e) => e.neuro).length
+    : 0;
+  const avgAcne30 = recent30.filter((e) => e.acne).length
+    ? recent30.filter((e) => e.acne).reduce((s, e) => s + e.acne!.totalScore, 0) / recent30.filter((e) => e.acne).length
+    : 0;
+  const avgHemato30 = recent30.filter((e) => e.hemato).length
+    ? recent30.filter((e) => e.hemato).reduce((s, e) => s + e.hemato!.totalScore, 0) /
+      recent30.filter((e) => e.hemato).length
+    : 0;
   const healthScore = useMemo(computeRealHealthScore, [rows]);
-  const scoreColor = healthScore.overallScore >= 70 ? colors.green : healthScore.overallScore >= 45 ? colors.warning : colors.danger;
-  const scoreDim = healthScore.overallScore >= 70 ? colors.greenDim : healthScore.overallScore >= 45 ? colors.warningDim : colors.dangerDim;
-  const diaryScore = Math.round(Math.max(0, 100 - (avgPain30 / 70) * 100 - (avgNeuro30 / 10) * 20 - (avgAcne30 / 12) * 15 - (avgHemato30 / 8) * 15));
+  const scoreColor =
+    healthScore.overallScore >= 70 ? colors.green : healthScore.overallScore >= 45 ? colors.warning : colors.danger;
+  const scoreDim =
+    healthScore.overallScore >= 70
+      ? colors.greenDim
+      : healthScore.overallScore >= 45
+        ? colors.warningDim
+        : colors.dangerDim;
+  const diaryScore = Math.round(
+    Math.max(0, 100 - (avgPain30 / 70) * 100 - (avgNeuro30 / 10) * 20 - (avgAcne30 / 12) * 15 - (avgHemato30 / 8) * 15),
+  );
   if (!open) return null;
   return (
     <div
       className="health-window diary-scrollbar"
       style={{
-        position: 'fixed', inset: 0, top: 0, left: 0, right: 0, bottom: 0, zIndex: 2000,
+        position: 'fixed',
+        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 2000,
         background:
           'radial-gradient(1000px 560px at 14% -12%, rgba(236,72,153,0.14), transparent 64%), radial-gradient(760px 460px at 100% -6%, rgba(236,72,153,0.08), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
-        color: colors.text, overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
+        color: colors.text,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        WebkitOverflowScrolling: 'touch',
+        overscrollBehavior: 'contain',
       }}
     >
       <style>{`
@@ -962,27 +1090,39 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
       `}</style>
       <DiaryHeader
         accent={ACCENT}
-        title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><NativeIcon name="cross" size={18} /> Здоровье</span>}
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <NativeIcon name="cross" size={18} /> Здоровье
+          </span>
+        }
         count={rows.length}
         onClose={onClose}
         onAdd={() => setAddOpen(true)}
         addLabel="+ Добавить"
         onToday={() => setAddOpen(true)}
         undoActive={!!undo}
-        onUndo={() => { if (undo) { commit(undo, false); setUndo(null); } }}
+        onUndo={() => {
+          if (undo) {
+            commit(undo, false);
+            setUndo(null);
+          }
+        }}
         badge={
-          <div style={{
-            padding: '5px 12px',
-            borderRadius: 999,
-            background: scoreDim,
-            border: `1px solid ${scoreColor}`,
-            color: '#fff',
-            fontSize: 12.5,
-            fontWeight: 800,
-            whiteSpace: 'nowrap',
-            fontVariantNumeric: 'tabular-nums',
-            boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
-          }} title={`${healthScore.label}: ${healthScore.overallScore}/100 · Дневник ${diaryScore}/100${healthScore.topIssues.length ? ' · ' + healthScore.topIssues.join(', ') : ''}`}>
+          <div
+            style={{
+              padding: '5px 12px',
+              borderRadius: 999,
+              background: scoreDim,
+              border: `1px solid ${scoreColor}`,
+              color: '#fff',
+              fontSize: 12.5,
+              fontWeight: 800,
+              whiteSpace: 'nowrap',
+              fontVariantNumeric: 'tabular-nums',
+              boxShadow: '0 2px 10px rgba(0,0,0,0.3)',
+            }}
+            title={`${healthScore.label}: ${healthScore.overallScore}/100 · Дневник ${diaryScore}/100${healthScore.topIssues.length ? ' · ' + healthScore.topIssues.join(', ') : ''}`}
+          >
             💚 {healthScore.overallScore}
           </div>
         }
@@ -990,9 +1130,30 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
           { label: '📥 CSV-файл', onClick: exportCsv },
           { label: '🖨 Печать / PDF', onClick: printPdf },
           { label: '📄 Отчёт TXT', onClick: exportReport },
-          { label: '📈 График SVG', onClick: () => { if (svgRef.current) exportSvgAsFile(svgRef.current, `health-${todayIso()}.svg`); (window as any).showToast?.('📈 График SVG сохранён'); } },
-          { label: '🖼 График PNG', onClick: () => { if (svgRef.current) exportSvgAsPng(svgRef.current, `health-${todayIso()}.png`); (window as any).showToast?.('🖼 График PNG сохранён'); } },
-          { label: '🗑 Очистить дневник', onClick: () => { if (confirm('Очистить единый дневник здоровья?')) { commit([]); (window as any).showToast?.('🗑 Дневник очищен (можно отменить)'); } }, danger: true },
+          {
+            label: '📈 График SVG',
+            onClick: () => {
+              if (svgRef.current) exportSvgAsFile(svgRef.current, `health-${todayIso()}.svg`);
+              (window as any).showToast?.('📈 График SVG сохранён');
+            },
+          },
+          {
+            label: '🖼 График PNG',
+            onClick: () => {
+              if (svgRef.current) exportSvgAsPng(svgRef.current, `health-${todayIso()}.png`);
+              (window as any).showToast?.('🖼 График PNG сохранён');
+            },
+          },
+          {
+            label: '🗑 Очистить дневник',
+            onClick: () => {
+              if (confirm('Очистить единый дневник здоровья?')) {
+                commit([]);
+                (window as any).showToast?.('🗑 Дневник очищен (можно отменить)');
+              }
+            },
+            danger: true,
+          },
         ]}
       />
       <main style={{ ...pageMain, maxWidth: 1150, paddingBottom: 72 }}>
@@ -1004,491 +1165,808 @@ export const HealthDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDataC
               ['painmap', '🗺 Карта зон боли'],
             ] as const
           ).map(([id, label]) => (
-            <button key={id} style={subTab === id ? chipActive(ACCENT) : chip(ACCENT)} onClick={() => setSubTab(id)} aria-pressed={subTab === id}>
+            <button
+              key={id}
+              style={subTab === id ? chipActive(ACCENT) : chip(ACCENT)}
+              onClick={() => setSubTab(id)}
+              aria-pressed={subTab === id}
+            >
               {label}
             </button>
           ))}
         </div>
         <div style={{ display: subTab === 'painmap' ? 'none' : undefined }}>
-        {status && (
-          <div role="status" style={{ ...card, marginBottom: 10, color: status.color, borderColor: status.color }}>
-            ⚠ {status.message}
-          </div>
-        )}
-        {rows.length > 0 && (
-          <section style={{ ...card, marginBottom: 12, borderColor: '#8b5cf655' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-              <b>🧭 План улучшений · {new Date(plan.generatedAt).toLocaleDateString('ru-RU')}</b>
-              <span style={{ color: colors.textMuted, fontSize: 11 }}>{plan.summary.verdict}</span>
-            </div>
-            {plan.recommendations.length > 0 && (
-              <div style={{ marginBottom: 10 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(255,255,255,0.65)', marginBottom: 5, fontVariantNumeric: 'tabular-nums' }}>
-                  <span>✅ Выполнено: {doneCount} из {plan.recommendations.length}</span>
-                  <span><b style={{ color: '#fff' }}>{planProgressPct}%</b></span>
-                </div>
-                <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)' }}>
-                  <div style={{ height: '100%', width: `${planProgressPct}%`, background: 'linear-gradient(90deg,#8b5cf6,#a78bfa)', borderRadius: 999, transition: 'width 0.3s' }} />
-                </div>
-              </div>
-            )}
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, alignItems: 'center' }}>
-              {(
-                [
-                  ['critical', '🔴', '#ef4444'],
-                  ['high', '🟠', '#f97316'],
-                  ['medium', '🟡', '#f59e0b'],
-                  ['low', '🟢', '#22c55e'],
-                ] as const
-              ).map(([label, icon, c]) => (
-                <span key={label} style={{ fontSize: 11, fontWeight: 800, color: '#fff', background: `${c}26`, borderRadius: 999, padding: '4px 11px', border: `1px solid ${c}45`, fontVariantNumeric: 'tabular-nums' }}>
-                  {icon} {plan.summary[label]}
-                </span>
-              ))}
-              <button style={button} onClick={exportPlan}>📄 Экспорт плана</button>
-              <button style={button} onClick={regeneratePlan}>🔄 Перегенерировать</button>
-            </div>
-            {plan.recommendations.length === 0 ? (
-              <p style={{ color: colors.textMuted, fontSize: 12 }}>Данных недостаточно — добавьте записи в дневник.</p>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-                {plan.recommendations.map((r) => {
-                  const done = planDone.includes(r.id);
-                  const c = r.priority === 'critical' ? '#ef4444' : r.priority === 'high' ? '#f97316' : r.priority === 'medium' ? '#f59e0b' : '#22c55e';
-                  const supportable = onNavigate && (r.domain === 'pain' || r.domain === 'neuro' || r.domain === 'hemato' || r.domain === 'acne');
-                  return (
-                    <div key={r.id} style={{ padding: '7px 10px', borderRadius: 10, background: 'rgba(255,255,255,0.03)', border: `1px solid ${c}44`, opacity: done ? 0.6 : 1 }}>
-                      <label style={{ display: 'flex', gap: 9, alignItems: 'center', cursor: 'pointer', fontSize: 12, minHeight: 40 }}>
-                        <input
-                          type="checkbox"
-                          checked={done}
-                          onChange={() => togglePlanItem(r.id)}
-                          style={{ width: 20, height: 20, accentColor: c, flexShrink: 0, cursor: 'pointer' }}
-                          aria-label={`Выполнено: ${r.title}`}
-                        />
-                        <span style={{ flex: 1, minWidth: 0 }}>
-                          <span style={{ display: 'block', lineHeight: 1.35 }}>
-                            <b style={{ color: c }}>{r.title}</b>
-                            <span style={{ color: colors.text, marginLeft: 6 }}>— {r.action}</span>
-                          </span>
-                          <span style={{ display: 'block', color: colors.textMuted, marginTop: 2, fontSize: 11, lineHeight: 1.3 }}>
-                            {r.rationale}
-                          </span>
-                        </span>
-                      </label>
-                      {supportable && (
-                        <div style={{ marginTop: 3, paddingLeft: 29 }}>
-                          <button style={{ ...button, minHeight: 44, padding: '10px 14px', fontSize: 12.5, fontWeight: 800 }} onClick={() => onNavigate('support')}>🛡 Протокол поддержки</button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </section>
-        )}
-        <section
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))',
-            gap: 7,
-            marginBottom: 12,
-          }}
-        >
-          {[
-            ['Записей', rows.length, '#60a5fa'],
-            ['Боль', stats.pain ? `${stats.pain.avg}/${PAIN_MAX}` : '—', '#22c55e'],
-            ['Нейро', stats.neuro ? `${stats.neuro.avg}/10` : '—', '#ef4444'],
-            ['Акне', stats.acne ? `${stats.acne.avg}/12` : '—', '#f97316'],
-            ['Гемат', stats.hemato ? `${stats.hemato.avg}/8` : '—', '#3b82f6'],
-            ['Симптомы', symptomStats?.total || 0, '#ec4899'],
-            ['Серия', streak.current, '#f59e0b'],
-          ].map(([label, value, color]) => (
-            <div key={String(label)} className="diary-card" style={{ ...statCard, border: `1px solid ${String(color)}35`, background: `linear-gradient(135deg, ${String(color)}16, transparent 70%), rgba(24,24,30,0.8)`, borderLeft: `2px solid ${String(color)}88`, position: 'relative', overflow: 'hidden' }}>
-              <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `radial-gradient(360px 80px at 14% 0%, ${String(color)}14, transparent 62%)`, pointerEvents: 'none' }} />
-              <small style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', position: 'relative' }}>{label}</small>
-              <strong style={{ display: 'block', color: '#fff', fontSize: 22, fontWeight: 800, position: 'relative', letterSpacing: '-0.3px', marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>{value}</strong>
-            </div>
-          ))}
-        </section>
-        <section style={{ ...card, marginBottom: 12, padding: '12px 14px' }}>
-          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}>
-            <b style={{ color: 'rgba(255,255,255,0.7)', marginRight: 2 }}>🧬 Индекс здоровья: {healthScore.overallScore}/100 · {healthScore.label}</b>
-            {(
-              [
-                ['Фарма', healthScore.breakdown.pharma.score],
-                ['Лабы', healthScore.breakdown.labs.score],
-                ['Питание', healthScore.breakdown.nutrition.score],
-                ['Тренировки', healthScore.breakdown.training.score],
-                ['Восст.', healthScore.breakdown.recovery.score],
-                ['Композ.', healthScore.breakdown.bodyComp.score],
-              ] as const
-            ).map(([label, v]) => (
-              <span key={label} title={label} style={{ fontWeight: 800, color: '#fff', background: v >= 70 ? 'rgba(34,197,94,0.16)' : v >= 45 ? 'rgba(245,158,11,0.16)' : 'rgba(239,68,68,0.16)', borderRadius: 999, padding: '4px 11px', border: `1px solid ${v >= 70 ? 'rgba(34,197,94,0.3)' : v >= 45 ? 'rgba(245,158,11,0.3)' : 'rgba(239,68,68,0.3)'}`, fontVariantNumeric: 'tabular-nums' }}>
-                {label} {v}
-              </span>
-            ))}
-          </div>
-        </section>
-        <section style={{ ...card, marginBottom: 12 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-            <b>📈 Боль по датам</b>
-            <span style={{ color: colors.textMuted, fontSize: 11 }}>Норма ≤ {normal?.high}/${PAIN_MAX}</span>
-          </div>
-          <svg
-            ref={svgRef}
-            viewBox="0 0 600 230"
-            width="100%"
-            height="210"
-            role="img"
-            aria-label="График суставной боли"
-          >
-            <line x1="40" y1="190" x2="580" y2="190" stroke="#ffffff" />
-            <line x1="40" y1="30" x2="40" y2="190" stroke="#ffffff" />
-            {[0, 10, 20, 30, 40, 50, 60, 70].map((value) => (
-              <g key={value}>
-                <line x1="40" y1={190 - value * 2.25} x2="580" y2={190 - value * 2.25} stroke="#ffffff12" />
-                <text x="34" y={194 - value * 2.25} textAnchor="end" fill="#ffffff" fontSize="8">
-                  {value}
-                </text>
-              </g>
-            ))}
-            <rect
-              x="40"
-              y={190 - (normal?.high || 20) * 2.25}
-              width="540"
-              height={((normal?.high || 20) - (normal?.low || 0)) * 2.25}
-              fill="#22c55e12"
-            />
-            <line
-              x1="40"
-              y1={190 - (normal?.high || 20) * 2.25}
-              x2="580"
-              y2={190 - (normal?.high || 20) * 2.25}
-              stroke="#22c55e"
-              strokeDasharray="5 4"
-            />
-            <polyline points={line} fill="none" stroke="#22c55e" strokeWidth="3" />
-            {allPoints.map((p, i) => (
-              <circle
-                key={`${p.date}-${i}`}
-                cx={40 + (i * 540) / Math.max(1, allPoints.length - 1)}
-                cy={190 - Math.min(160, p.value * 2.25)}
-                r="3"
-                fill="#22c55e"
-              >
-                <title>
-                  {p.date}: {p.value}/${PAIN_MAX}
-                </title>
-              </circle>
-            ))}
-          </svg>
-          {painForecast && (
-            <div style={{ marginTop: 4, fontSize: 11, color: painForecast.rising ? colors.warning : colors.green }}>
-              🔮 Прогноз боли через 7 дней: {painForecast.value}/${PAIN_MAX} ({painForecast.rising ? '↑ рост' : 'стабильно/↓ снижение'}, r²={painForecast.r2.toFixed(2)})
+          {status && (
+            <div role="status" style={{ ...card, marginBottom: 10, color: status.color, borderColor: status.color }}>
+              ⚠ {status.message}
             </div>
           )}
-        </section>
-        {(() => {
-          const renderMiniChart = (title: string, color: string, maxVal: number, points: { date: string; value: number }[], normalHigh?: number) => {
-            const visiblePoints = points.filter((p) => rangeDateSet.has(p.date));
-            if (visiblePoints.length === 0) return null;
-            const sorted = visiblePoints.sort((a, b) => a.date.localeCompare(b.date));
-            const line = sorted.map((p, i) => `${20 + (i * 560) / Math.max(1, sorted.length - 1)},${190 - Math.min(160, p.value * (180 / maxVal))}`).join(' ');
-            return (
-              <section key={title} style={{ ...card, marginBottom: 12 }}>
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
-                  <b>{title}</b>
-                  <span style={{ color: colors.textMuted, fontSize: 11 }}>Норма ≤ {normalHigh ?? maxVal}/{maxVal}</span>
-                </div>
-                <svg viewBox="0 0 600 230" width="100%" height="210" role="img" aria-label={title}>
-                  <line x1="40" y1="190" x2="580" y2="190" stroke="#ffffff" />
-                  <line x1="40" y1="30" x2="40" y2="190" stroke="#ffffff" />
-                  {Array.from({ length: 5 }, (_, i) => {
-                    const v = Math.round((maxVal / 4) * i);
-                    return (
-                      <g key={v}>
-                        <line x1="40" y1={190 - v * (180 / maxVal)} x2="580" y2={190 - v * (180 / maxVal)} stroke="#ffffff12" />
-                        <text x="34" y={194 - v * (180 / maxVal)} textAnchor="end" fill="#ffffff" fontSize="8">{v}</text>
-                      </g>
-                    );
-                  })}
-                  {normalHigh !== undefined && (
-                    <>
-                      <rect x="40" y={190 - normalHigh * (180 / maxVal)} width="540" height={normalHigh * (180 / maxVal)} fill={`${color}12`} />
-                      <line x1="40" y1={190 - normalHigh * (180 / maxVal)} x2="580" y2={190 - normalHigh * (180 / maxVal)} stroke={color} strokeDasharray="5 4" />
-                    </>
-                  )}
-                  <polyline points={line} fill="none" stroke={color} strokeWidth="3" />
-                  {sorted.map((p, i) => (
-                    <circle key={`${p.date}-${i}`} cx={40 + (i * 540) / Math.max(1, sorted.length - 1)} cy={190 - Math.min(160, p.value * (180 / maxVal))} r="3" fill={color}>
-                      <title>{p.date}: {p.value}/{maxVal}</title>
-                    </circle>
-                  ))}
-                </svg>
-              </section>
-            );
-          };
-          const neuroPoints = rows.filter((e) => e.neuro && e.neuro.totalScore > 0).map((e) => ({ date: e.date, value: e.neuro!.totalScore }));
-          const acnePoints = rows.filter((e) => e.acne && e.acne.totalScore > 0).map((e) => ({ date: e.date, value: e.acne!.totalScore }));
-          const hematoPoints = rows.filter((e) => e.hemato && e.hemato.totalScore > 0).map((e) => ({ date: e.date, value: e.hemato!.totalScore }));
-          return (
-            <>
-              {renderMiniChart('🧠 Нейросимптомы', '#ef4444', 10, neuroPoints, 4)}
-              {renderMiniChart('🔴 Акне', '#f97316', 12, acnePoints, 7)}
-              {renderMiniChart('🩸 Гематология', '#3b82f6', 8, hematoPoints, 2)}
-            </>
-          );
-        })()}
-        {(correlation || healthLagCorrelation) && (
-          <section style={{ ...card, marginBottom: 12 }}>
-            <b>🔗 Связь боли и симптомов</b>
-            <div>
-              Тот же день: {correlation ? `r=${correlation.r.toFixed(2)} · n=${correlation.n}` : 'нет данных'} · Лаг 1
-              день:{' '}
-              {healthLagCorrelation
-                ? `r=${healthLagCorrelation.r.toFixed(2)} · n=${healthLagCorrelation.n}`
-                : 'нет данных'}
-            </div>
-          </section>
-        )}
-        <section
-          style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))',
-            gap: 10,
-            marginBottom: 12,
-          }}
-        >
-          <div style={card}>
-            <b>📊 Распределение</b>
-            {distribution ? (
-              <div style={{ marginTop: 7, fontSize: 12 }}>
-                Среднее {distribution.mean.toFixed(1)} · медиана {distribution.median.toFixed(1)}
-                <br />
-                SD {distribution.stdDev.toFixed(1)} · P25/P75 {distribution.p25.toFixed(1)}/
-                {distribution.p75.toFixed(1)}
-                <br />
-                Мин/макс {distribution.min.toFixed(0)}/{distribution.max.toFixed(0)}
-                {extremes.min && extremes.max && (
-                  <>
-                    <br />
-                    <span style={{ color: colors.textMuted, fontSize: 11 }}>
-                      Мин {extremes.min.date}: {extremes.min.value}/${PAIN_MAX} · Макс {extremes.max.date}: {extremes.max.value}/${PAIN_MAX}
-                    </span>
-                  </>
-                )}
+          {rows.length > 0 && (
+            <section style={{ ...card, marginBottom: 12, borderColor: '#8b5cf655' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  justifyContent: 'space-between',
+                  alignItems: 'center',
+                  marginBottom: 8,
+                  flexWrap: 'wrap',
+                  gap: 6,
+                }}
+              >
+                <b>🧭 План улучшений · {new Date(plan.generatedAt).toLocaleDateString('ru-RU')}</b>
+                <span style={{ color: colors.textMuted, fontSize: 11 }}>{plan.summary.verdict}</span>
               </div>
-            ) : (
-              <p style={{ color: colors.textMuted }}>Нужно минимум 2 записи</p>
-            )}
-          </div>
-          <div style={card}>
-            <b>📆 Сравнение недели</b>
-            <div style={{ marginTop: 7, fontSize: 12 }}>
-              {compare.thisWeek && compare.lastWeek
-                ? `Эта ${compare.thisWeek.mean.toFixed(1)} · прошлая ${compare.lastWeek.mean.toFixed(1)} · Δ ${compare.delta?.toFixed(1)}`
-                : 'Недостаточно данных'}
-            </div>
-          </div>
-          <div style={card}>
-            <b>🔗 Корреляция боли и симптомов</b>
-            <div style={{ marginTop: 7, fontSize: 12 }}>
-              {correlation
-                ? `r=${correlation.r.toFixed(2)} · n=${correlation.n} · ${correlation.strength}`
-                : 'Нужно минимум 3 совпадающие даты'}
-            </div>
-          </div>
-        </section>
-        {weekly.length > 0 && (
-          <section style={{ ...card, marginBottom: 12 }}>
-            <b>📅 Недели</b>
-            <div style={{ display: 'flex', gap: 5, alignItems: 'end', height: 100, marginTop: 8 }}>
-              {weekly.map((w) => (
-                <div
-                  key={w.weekStart}
-                  title={`${w.weekStart}: ${w.mean.toFixed(1)}`}
-                  style={{ flex: 1, textAlign: 'center', fontSize: 9 }}
-                >
+              {plan.recommendations.length > 0 && (
+                <div style={{ marginBottom: 10 }}>
                   <div
                     style={{
-                      height: Math.max(8, Math.min(75, w.mean * 2)),
-                      background: '#22c55e99',
-                      borderRadius: '4px 4px 0 0',
+                      display: 'flex',
+                      justifyContent: 'space-between',
+                      fontSize: 11.5,
+                      color: 'rgba(255,255,255,0.65)',
+                      marginBottom: 5,
+                      fontVariantNumeric: 'tabular-nums',
                     }}
-                  />
-                  <span>{w.weekStart.slice(5)}</span>
+                  >
+                    <span>
+                      ✅ Выполнено: {doneCount} из {plan.recommendations.length}
+                    </span>
+                    <span>
+                      <b style={{ color: '#fff' }}>{planProgressPct}%</b>
+                    </span>
+                  </div>
+                  <div
+                    style={{
+                      height: 8,
+                      borderRadius: 999,
+                      background: 'rgba(255,255,255,0.08)',
+                      overflow: 'hidden',
+                      boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${planProgressPct}%`,
+                        background: 'linear-gradient(90deg,#8b5cf6,#a78bfa)',
+                        borderRadius: 999,
+                        transition: 'width 0.3s',
+                      }}
+                    />
+                  </div>
                 </div>
+              )}
+              <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 10, alignItems: 'center' }}>
+                {(
+                  [
+                    ['critical', '🔴', '#ef4444'],
+                    ['high', '🟠', '#f97316'],
+                    ['medium', '🟡', '#f59e0b'],
+                    ['low', '🟢', '#22c55e'],
+                  ] as const
+                ).map(([label, icon, c]) => (
+                  <span
+                    key={label}
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#fff',
+                      background: `${c}26`,
+                      borderRadius: 999,
+                      padding: '4px 11px',
+                      border: `1px solid ${c}45`,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    {icon} {plan.summary[label]}
+                  </span>
+                ))}
+                <button style={button} onClick={exportPlan}>
+                  📄 Экспорт плана
+                </button>
+                <button style={button} onClick={regeneratePlan}>
+                  🔄 Перегенерировать
+                </button>
+              </div>
+              {plan.recommendations.length === 0 ? (
+                <p style={{ color: colors.textMuted, fontSize: 12 }}>
+                  Данных недостаточно — добавьте записи в дневник.
+                </p>
+              ) : (
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+                  {plan.recommendations.map((r) => {
+                    const done = planDone.includes(r.id);
+                    const c =
+                      r.priority === 'critical'
+                        ? '#ef4444'
+                        : r.priority === 'high'
+                          ? '#f97316'
+                          : r.priority === 'medium'
+                            ? '#f59e0b'
+                            : '#22c55e';
+                    const supportable =
+                      onNavigate &&
+                      (r.domain === 'pain' || r.domain === 'neuro' || r.domain === 'hemato' || r.domain === 'acne');
+                    return (
+                      <div
+                        key={r.id}
+                        style={{
+                          padding: '7px 10px',
+                          borderRadius: 10,
+                          background: 'rgba(255,255,255,0.03)',
+                          border: `1px solid ${c}44`,
+                          opacity: done ? 0.6 : 1,
+                        }}
+                      >
+                        <label
+                          style={{
+                            display: 'flex',
+                            gap: 9,
+                            alignItems: 'center',
+                            cursor: 'pointer',
+                            fontSize: 12,
+                            minHeight: 40,
+                          }}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={done}
+                            onChange={() => togglePlanItem(r.id)}
+                            style={{ width: 20, height: 20, accentColor: c, flexShrink: 0, cursor: 'pointer' }}
+                            aria-label={`Выполнено: ${r.title}`}
+                          />
+                          <span style={{ flex: 1, minWidth: 0 }}>
+                            <span style={{ display: 'block', lineHeight: 1.35 }}>
+                              <b style={{ color: c }}>{r.title}</b>
+                              <span style={{ color: colors.text, marginLeft: 6 }}>— {r.action}</span>
+                            </span>
+                            <span
+                              style={{
+                                display: 'block',
+                                color: colors.textMuted,
+                                marginTop: 2,
+                                fontSize: 11,
+                                lineHeight: 1.3,
+                              }}
+                            >
+                              {r.rationale}
+                            </span>
+                          </span>
+                        </label>
+                        {supportable && (
+                          <div style={{ marginTop: 3, paddingLeft: 29 }}>
+                            <button
+                              style={{
+                                ...button,
+                                minHeight: 44,
+                                padding: '10px 14px',
+                                fontSize: 12.5,
+                                fontWeight: 800,
+                              }}
+                              onClick={() => onNavigate('support')}
+                            >
+                              🛡 Протокол поддержки
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+          <section
+            style={{
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit,minmax(105px,1fr))',
+              gap: 7,
+              marginBottom: 12,
+            }}
+          >
+            {[
+              ['Записей', rows.length, '#60a5fa'],
+              ['Боль', stats.pain ? `${stats.pain.avg}/${PAIN_MAX}` : '—', '#22c55e'],
+              ['Нейро', stats.neuro ? `${stats.neuro.avg}/10` : '—', '#ef4444'],
+              ['Акне', stats.acne ? `${stats.acne.avg}/12` : '—', '#f97316'],
+              ['Гемат', stats.hemato ? `${stats.hemato.avg}/8` : '—', '#3b82f6'],
+              ['Симптомы', symptomStats?.total || 0, '#ec4899'],
+              ['Серия', streak.current, '#f59e0b'],
+            ].map(([label, value, color]) => (
+              <div
+                key={String(label)}
+                className="diary-card"
+                style={{
+                  ...statCard,
+                  border: `1px solid ${String(color)}35`,
+                  background: `linear-gradient(135deg, ${String(color)}16, transparent 70%), rgba(24,24,30,0.8)`,
+                  borderLeft: `2px solid ${String(color)}88`,
+                  position: 'relative',
+                  overflow: 'hidden',
+                }}
+              >
+                <div
+                  aria-hidden="true"
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    background: `radial-gradient(360px 80px at 14% 0%, ${String(color)}14, transparent 62%)`,
+                    pointerEvents: 'none',
+                  }}
+                />
+                <small
+                  style={{
+                    fontSize: 11,
+                    color: 'rgba(255,255,255,0.55)',
+                    fontWeight: 800,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.8px',
+                    position: 'relative',
+                  }}
+                >
+                  {label}
+                </small>
+                <strong
+                  style={{
+                    display: 'block',
+                    color: '#fff',
+                    fontSize: 22,
+                    fontWeight: 800,
+                    position: 'relative',
+                    letterSpacing: '-0.3px',
+                    marginTop: 3,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {value}
+                </strong>
+              </div>
+            ))}
+          </section>
+          <section style={{ ...card, marginBottom: 12, padding: '12px 14px' }}>
+            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center', fontSize: 11 }}>
+              <b style={{ color: 'rgba(255,255,255,0.7)', marginRight: 2 }}>
+                🧬 Индекс здоровья: {healthScore.overallScore}/100 · {healthScore.label}
+              </b>
+              {(
+                [
+                  ['Фарма', healthScore.breakdown.pharma.score],
+                  ['Лабы', healthScore.breakdown.labs.score],
+                  ['Питание', healthScore.breakdown.nutrition.score],
+                  ['Тренировки', healthScore.breakdown.training.score],
+                  ['Восст.', healthScore.breakdown.recovery.score],
+                  ['Композ.', healthScore.breakdown.bodyComp.score],
+                ] as const
+              ).map(([label, v]) => (
+                <span
+                  key={label}
+                  title={label}
+                  style={{
+                    fontWeight: 800,
+                    color: '#fff',
+                    background:
+                      v >= 70 ? 'rgba(34,197,94,0.16)' : v >= 45 ? 'rgba(245,158,11,0.16)' : 'rgba(239,68,68,0.16)',
+                    borderRadius: 999,
+                    padding: '4px 11px',
+                    border: `1px solid ${v >= 70 ? 'rgba(34,197,94,0.3)' : v >= 45 ? 'rgba(245,158,11,0.3)' : 'rgba(239,68,68,0.3)'}`,
+                    fontVariantNumeric: 'tabular-nums',
+                  }}
+                >
+                  {label} {v}
+                </span>
               ))}
             </div>
           </section>
-        )}
-        <section style={{ ...card, marginBottom: 12 }}>
-          <b>💡 Инсайты и аномалии</b>
-          {[
-            ...painInsights.insights.map((x) => `${x.title}: ${x.description}`),
-            ...symptomSummary.slice(0, 5).map((x) => `${x.symptomName}: ${x.currentSeverity}/5 (${x.trend})`),
-            ...anomalies.map((x) => x.message),
-          ]
-            .slice(0, 12)
-            .map((x, i) => (
-              <div
-                key={i}
-                style={{
-                  marginTop: 6,
-                  fontSize: 12,
-                  color: i < painInsights.insights.length ? '#f59e0b' : colors.textMuted,
-                }}
-              >
-                • {x}
-              </div>
-            ))}
-          {!painInsights.insights.length && !symptomSummary.length && !anomalies.length && (
-            <p style={{ color: '#22c55e' }}>Предупреждений нет</p>
-          )}
-        </section>
-        <section style={{ ...card, marginBottom: 12 }}>
-          <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' }}>
-            {(['all', '7', '30', '90'] as const).map((r) => (
-              <button
-                key={r}
-                style={range === r ? chipActive(ACCENT) : chip(ACCENT)}
-                onClick={() => {
-                  setRange(r);
-                  setPage(1);
-                }}
-              >
-                {r === 'all' ? 'Всё время' : `${r} дней`}
-              </button>
-            ))}
-            <div style={{ position: 'relative', flex: 1, minWidth: 180, display: 'flex', alignItems: 'center' }}>
-              <input
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setPage(1);
-                }}
-                placeholder="🔍 Поиск по дате/показателю"
-                style={{ ...input, flex: 1, paddingRight: query ? 38 : undefined }}
-              />
-              {query && (
-                <button onClick={() => { setQuery(''); setPage(1); }} aria-label="Очистить поиск" style={{ position: 'absolute', right: 7, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, color: colors.textMuted, cursor: 'pointer', width: 30, height: 30, minWidth: 30, minHeight: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>✕</button>
-              )}
+          <section style={{ ...card, marginBottom: 12 }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+              <b>📈 Боль по датам</b>
+              <span style={{ color: colors.textMuted, fontSize: 11 }}>
+                Норма ≤ {normal?.high}/${PAIN_MAX}
+              </span>
             </div>
-            <button style={chip(ACCENT)} onClick={() => setSort({ key: 'date', dir: sort.dir === 'asc' ? 'desc' : 'asc' })}>
-              ↕ Дата
-            </button>
-          </div>
-        </section>
-        <section style={{ ...card, overflowX: 'auto' }}>
-          <h3 style={{ marginTop: 0 }}>Последние записи ({pageData.total})</h3>
-          <table style={{ width: '100%', borderCollapse: 'collapse' }}>
-            <thead>
-              <tr>
-                {['Дата', 'Боль', 'Нейро', 'Акне', 'Гемат', 'Симптомы', 'Время', 'Тип', 'Триггеры', 'Упр.', 'Заметка', 'Действия'].map((h) => (
-                  <th key={h} style={tableTh}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {pageData.pageItems.map((e) => {
-                const row = rows.find((r) => r.date === e.date);
-                if (!row) return null;
-                return (
-                  <tr key={row.id}>
-                    <td style={tableTd}>{row.date}</td>
-                    <td style={tableTd}>{row.pain?.totalScore || 0}/${PAIN_MAX}</td>
-                    <td style={tableTd}>{row.neuro?.totalScore || 0}/10</td>
-                    <td style={tableTd}>{row.acne?.totalScore || 0}/12</td>
-                    <td style={tableTd}>{row.hemato?.totalScore || 0}/8</td>
-                    <td style={tableTd}>{row.symptoms.length}</td>
-                    <td style={tableTd}>{row.pain?.timeOfDay || ''}</td>
-                    <td style={tableTd}>{row.pain?.painType || ''}</td>
-                    <td style={tableTd}>{(row.pain?.triggers || []).join(', ')}</td>
-                    <td style={tableTd}>{row.pain?.linkedExercise || ''}</td>
-                    <td style={tableTd}>{row.notes ? (row.notes.length > 20 ? row.notes.slice(0, 20) + '…' : row.notes) : ''}</td>
-                    <td style={tableTd}>
-                      <button style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }} onClick={() => setEdit(row)} aria-label="Редактировать запись">
-                        ✏️
-                      </button>{' '}
-                      <button
-                        style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px', color: '#fca5a5', borderColor: 'rgba(239,68,68,0.35)' }}
-                        onClick={() => {
-                          if (confirm(`Удалить запись ${row.date}?`)) {
-                            commit(deleteUnifiedHealthEntry(row.date));
-                            (window as any).showToast?.('🗑 Запись удалена');
-                          }
-                        }}
+            <svg
+              ref={svgRef}
+              viewBox="0 0 600 230"
+              width="100%"
+              height="210"
+              role="img"
+              aria-label="График суставной боли"
+            >
+              <line x1="40" y1="190" x2="580" y2="190" stroke="#ffffff" />
+              <line x1="40" y1="30" x2="40" y2="190" stroke="#ffffff" />
+              {[0, 10, 20, 30, 40, 50, 60, 70].map((value) => (
+                <g key={value}>
+                  <line x1="40" y1={190 - value * 2.25} x2="580" y2={190 - value * 2.25} stroke="#ffffff12" />
+                  <text x="34" y={194 - value * 2.25} textAnchor="end" fill="#ffffff" fontSize="8">
+                    {value}
+                  </text>
+                </g>
+              ))}
+              <rect
+                x="40"
+                y={190 - (normal?.high || 20) * 2.25}
+                width="540"
+                height={((normal?.high || 20) - (normal?.low || 0)) * 2.25}
+                fill="#22c55e12"
+              />
+              <line
+                x1="40"
+                y1={190 - (normal?.high || 20) * 2.25}
+                x2="580"
+                y2={190 - (normal?.high || 20) * 2.25}
+                stroke="#22c55e"
+                strokeDasharray="5 4"
+              />
+              <polyline points={line} fill="none" stroke="#22c55e" strokeWidth="3" />
+              {allPoints.map((p, i) => (
+                <circle
+                  key={`${p.date}-${i}`}
+                  cx={40 + (i * 540) / Math.max(1, allPoints.length - 1)}
+                  cy={190 - Math.min(160, p.value * 2.25)}
+                  r="3"
+                  fill="#22c55e"
+                >
+                  <title>
+                    {p.date}: {p.value}/${PAIN_MAX}
+                  </title>
+                </circle>
+              ))}
+            </svg>
+            {painForecast && (
+              <div style={{ marginTop: 4, fontSize: 11, color: painForecast.rising ? colors.warning : colors.green }}>
+                🔮 Прогноз боли через 7 дней: {painForecast.value}/${PAIN_MAX} (
+                {painForecast.rising ? '↑ рост' : 'стабильно/↓ снижение'}, r²={painForecast.r2.toFixed(2)})
+              </div>
+            )}
+          </section>
+          {(() => {
+            const renderMiniChart = (
+              title: string,
+              color: string,
+              maxVal: number,
+              points: { date: string; value: number }[],
+              normalHigh?: number,
+            ) => {
+              const visiblePoints = points.filter((p) => rangeDateSet.has(p.date));
+              if (visiblePoints.length === 0) return null;
+              const sorted = visiblePoints.sort((a, b) => a.date.localeCompare(b.date));
+              const line = sorted
+                .map(
+                  (p, i) =>
+                    `${20 + (i * 560) / Math.max(1, sorted.length - 1)},${190 - Math.min(160, p.value * (180 / maxVal))}`,
+                )
+                .join(' ');
+              return (
+                <section key={title} style={{ ...card, marginBottom: 12 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 6 }}>
+                    <b>{title}</b>
+                    <span style={{ color: colors.textMuted, fontSize: 11 }}>
+                      Норма ≤ {normalHigh ?? maxVal}/{maxVal}
+                    </span>
+                  </div>
+                  <svg viewBox="0 0 600 230" width="100%" height="210" role="img" aria-label={title}>
+                    <line x1="40" y1="190" x2="580" y2="190" stroke="#ffffff" />
+                    <line x1="40" y1="30" x2="40" y2="190" stroke="#ffffff" />
+                    {Array.from({ length: 5 }, (_, i) => {
+                      const v = Math.round((maxVal / 4) * i);
+                      return (
+                        <g key={v}>
+                          <line
+                            x1="40"
+                            y1={190 - v * (180 / maxVal)}
+                            x2="580"
+                            y2={190 - v * (180 / maxVal)}
+                            stroke="#ffffff12"
+                          />
+                          <text x="34" y={194 - v * (180 / maxVal)} textAnchor="end" fill="#ffffff" fontSize="8">
+                            {v}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    {normalHigh !== undefined && (
+                      <>
+                        <rect
+                          x="40"
+                          y={190 - normalHigh * (180 / maxVal)}
+                          width="540"
+                          height={normalHigh * (180 / maxVal)}
+                          fill={`${color}12`}
+                        />
+                        <line
+                          x1="40"
+                          y1={190 - normalHigh * (180 / maxVal)}
+                          x2="580"
+                          y2={190 - normalHigh * (180 / maxVal)}
+                          stroke={color}
+                          strokeDasharray="5 4"
+                        />
+                      </>
+                    )}
+                    <polyline points={line} fill="none" stroke={color} strokeWidth="3" />
+                    {sorted.map((p, i) => (
+                      <circle
+                        key={`${p.date}-${i}`}
+                        cx={40 + (i * 540) / Math.max(1, sorted.length - 1)}
+                        cy={190 - Math.min(160, p.value * (180 / maxVal))}
+                        r="3"
+                        fill={color}
                       >
-                        🗑
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <div
+                        <title>
+                          {p.date}: {p.value}/{maxVal}
+                        </title>
+                      </circle>
+                    ))}
+                  </svg>
+                </section>
+              );
+            };
+            const neuroPoints = rows
+              .filter((e) => e.neuro && e.neuro.totalScore > 0)
+              .map((e) => ({ date: e.date, value: e.neuro!.totalScore }));
+            const acnePoints = rows
+              .filter((e) => e.acne && e.acne.totalScore > 0)
+              .map((e) => ({ date: e.date, value: e.acne!.totalScore }));
+            const hematoPoints = rows
+              .filter((e) => e.hemato && e.hemato.totalScore > 0)
+              .map((e) => ({ date: e.date, value: e.hemato!.totalScore }));
+            return (
+              <>
+                {renderMiniChart('🧠 Нейросимптомы', '#ef4444', 10, neuroPoints, 4)}
+                {renderMiniChart('🔴 Акне', '#f97316', 12, acnePoints, 7)}
+                {renderMiniChart('🩸 Гематология', '#3b82f6', 8, hematoPoints, 2)}
+              </>
+            );
+          })()}
+          {(correlation || healthLagCorrelation) && (
+            <section style={{ ...card, marginBottom: 12 }}>
+              <b>🔗 Связь боли и симптомов</b>
+              <div>
+                Тот же день: {correlation ? `r=${correlation.r.toFixed(2)} · n=${correlation.n}` : 'нет данных'} · Лаг 1
+                день:{' '}
+                {healthLagCorrelation
+                  ? `r=${healthLagCorrelation.r.toFixed(2)} · n=${healthLagCorrelation.n}`
+                  : 'нет данных'}
+              </div>
+            </section>
+          )}
+          <section
             style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginTop: 9,
-              fontSize: 11,
+              display: 'grid',
+              gridTemplateColumns: 'repeat(auto-fit,minmax(220px,1fr))',
+              gap: 10,
+              marginBottom: 12,
             }}
           >
-            <span>
-              {pageData.total ? `${pageData.pageStart + 1}–${pageData.pageEnd} из ${pageData.total}` : 'Нет записей'}
-            </span>
-            <span>
-              <button style={button} onClick={() => setPage(Math.max(1, page - 1))}>
-                ‹
-              </button>{' '}
-              {page}/{pageData.totalPages}{' '}
-              <button style={button} onClick={() => setPage(Math.min(pageData.totalPages, page + 1))}>
-                ›
-              </button>
-            </span>
-          </div>
-        </section>
-        {rows.length > 0 && (
-          <section style={{ ...card, marginTop: 12 }}>
-            <b>🕘 Последние записи</b>
-            {rows.slice(0, 3).map((row) => (
-              <div key={`latest-${row.id}`} style={{ marginTop: 7, fontSize: 12, color: colors.textMuted }}>
-                {row.date}: боль {row.pain?.totalScore || 0}/${PAIN_MAX} · симптомов {row.symptoms.length} · нейро{' '}
-                {row.neuro?.totalScore || 0}/10
+            <div style={card}>
+              <b>📊 Распределение</b>
+              {distribution ? (
+                <div style={{ marginTop: 7, fontSize: 12 }}>
+                  Среднее {distribution.mean.toFixed(1)} · медиана {distribution.median.toFixed(1)}
+                  <br />
+                  SD {distribution.stdDev.toFixed(1)} · P25/P75 {distribution.p25.toFixed(1)}/
+                  {distribution.p75.toFixed(1)}
+                  <br />
+                  Мин/макс {distribution.min.toFixed(0)}/{distribution.max.toFixed(0)}
+                  {extremes.min && extremes.max && (
+                    <>
+                      <br />
+                      <span style={{ color: colors.textMuted, fontSize: 11 }}>
+                        Мин {extremes.min.date}: {extremes.min.value}/${PAIN_MAX} · Макс {extremes.max.date}:{' '}
+                        {extremes.max.value}/${PAIN_MAX}
+                      </span>
+                    </>
+                  )}
+                </div>
+              ) : (
+                <p style={{ color: colors.textMuted }}>Нужно минимум 2 записи</p>
+              )}
+            </div>
+            <div style={card}>
+              <b>📆 Сравнение недели</b>
+              <div style={{ marginTop: 7, fontSize: 12 }}>
+                {compare.thisWeek && compare.lastWeek
+                  ? `Эта ${compare.thisWeek.mean.toFixed(1)} · прошлая ${compare.lastWeek.mean.toFixed(1)} · Δ ${compare.delta?.toFixed(1)}`
+                  : 'Недостаточно данных'}
               </div>
-            ))}
+            </div>
+            <div style={card}>
+              <b>🔗 Корреляция боли и симптомов</b>
+              <div style={{ marginTop: 7, fontSize: 12 }}>
+                {correlation
+                  ? `r=${correlation.r.toFixed(2)} · n=${correlation.n} · ${correlation.strength}`
+                  : 'Нужно минимум 3 совпадающие даты'}
+              </div>
+            </div>
           </section>
-        )}
+          {weekly.length > 0 && (
+            <section style={{ ...card, marginBottom: 12 }}>
+              <b>📅 Недели</b>
+              <div style={{ display: 'flex', gap: 5, alignItems: 'end', height: 100, marginTop: 8 }}>
+                {weekly.map((w) => (
+                  <div
+                    key={w.weekStart}
+                    title={`${w.weekStart}: ${w.mean.toFixed(1)}`}
+                    style={{ flex: 1, textAlign: 'center', fontSize: 9 }}
+                  >
+                    <div
+                      style={{
+                        height: Math.max(8, Math.min(75, w.mean * 2)),
+                        background: '#22c55e99',
+                        borderRadius: '4px 4px 0 0',
+                      }}
+                    />
+                    <span>{w.weekStart.slice(5)}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          <section style={{ ...card, marginBottom: 12 }}>
+            <b>💡 Инсайты и аномалии</b>
+            {[
+              ...painInsights.insights.map((x) => `${x.title}: ${x.description}`),
+              ...symptomSummary.slice(0, 5).map((x) => `${x.symptomName}: ${x.currentSeverity}/5 (${x.trend})`),
+              ...anomalies.map((x) => x.message),
+            ]
+              .slice(0, 12)
+              .map((x, i) => (
+                <div
+                  key={i}
+                  style={{
+                    marginTop: 6,
+                    fontSize: 12,
+                    color: i < painInsights.insights.length ? '#f59e0b' : colors.textMuted,
+                  }}
+                >
+                  • {x}
+                </div>
+              ))}
+            {!painInsights.insights.length && !symptomSummary.length && !anomalies.length && (
+              <p style={{ color: '#22c55e' }}>Предупреждений нет</p>
+            )}
+          </section>
+          <section style={{ ...card, marginBottom: 12 }}>
+            <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', alignItems: 'center' }}>
+              {(['all', '7', '30', '90'] as const).map((r) => (
+                <button
+                  key={r}
+                  style={range === r ? chipActive(ACCENT) : chip(ACCENT)}
+                  onClick={() => {
+                    setRange(r);
+                    setPage(1);
+                  }}
+                >
+                  {r === 'all' ? 'Всё время' : `${r} дней`}
+                </button>
+              ))}
+              <div style={{ position: 'relative', flex: 1, minWidth: 180, display: 'flex', alignItems: 'center' }}>
+                <input
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setPage(1);
+                  }}
+                  placeholder="🔍 Поиск по дате/показателю"
+                  style={{ ...input, flex: 1, paddingRight: query ? 38 : undefined }}
+                />
+                {query && (
+                  <button
+                    onClick={() => {
+                      setQuery('');
+                      setPage(1);
+                    }}
+                    aria-label="Очистить поиск"
+                    style={{
+                      position: 'absolute',
+                      right: 7,
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: 10,
+                      color: colors.textMuted,
+                      cursor: 'pointer',
+                      width: 30,
+                      height: 30,
+                      minWidth: 30,
+                      minHeight: 30,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 12,
+                    }}
+                  >
+                    ✕
+                  </button>
+                )}
+              </div>
+              <button
+                style={chip(ACCENT)}
+                onClick={() => setSort({ key: 'date', dir: sort.dir === 'asc' ? 'desc' : 'asc' })}
+              >
+                ↕ Дата
+              </button>
+            </div>
+          </section>
+          <section style={{ ...card, overflowX: 'auto' }}>
+            <h3 style={{ marginTop: 0 }}>Последние записи ({pageData.total})</h3>
+            <table style={{ width: '100%', borderCollapse: 'collapse' }}>
+              <thead>
+                <tr>
+                  {[
+                    'Дата',
+                    'Боль',
+                    'Нейро',
+                    'Акне',
+                    'Гемат',
+                    'Симптомы',
+                    'Время',
+                    'Тип',
+                    'Триггеры',
+                    'Упр.',
+                    'Заметка',
+                    'Действия',
+                  ].map((h) => (
+                    <th key={h} style={tableTh}>
+                      {h}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {pageData.pageItems.map((e) => {
+                  const row = rows.find((r) => r.date === e.date);
+                  if (!row) return null;
+                  return (
+                    <tr key={row.id}>
+                      <td style={tableTd}>{row.date}</td>
+                      <td style={tableTd}>
+                        {row.pain?.totalScore || 0}/${PAIN_MAX}
+                      </td>
+                      <td style={tableTd}>{row.neuro?.totalScore || 0}/10</td>
+                      <td style={tableTd}>{row.acne?.totalScore || 0}/12</td>
+                      <td style={tableTd}>{row.hemato?.totalScore || 0}/8</td>
+                      <td style={tableTd}>{row.symptoms.length}</td>
+                      <td style={tableTd}>{row.pain?.timeOfDay || ''}</td>
+                      <td style={tableTd}>{row.pain?.painType || ''}</td>
+                      <td style={tableTd}>
+                        {(row.pain?.triggers || [])
+                          .map((id) => PAIN_TRIGGERS.find((t) => t.id === id)?.label || id)
+                          .join(', ')}
+                      </td>
+                      <td style={tableTd}>{row.pain?.linkedExercise || ''}</td>
+                      <td style={tableTd}>
+                        {row.notes ? (row.notes.length > 20 ? row.notes.slice(0, 20) + '…' : row.notes) : ''}
+                      </td>
+                      <td style={tableTd}>
+                        <button
+                          style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
+                          onClick={() => setEdit(row)}
+                          aria-label="Редактировать запись"
+                        >
+                          ✏️
+                        </button>{' '}
+                        <button
+                          style={{
+                            ...button,
+                            minHeight: 44,
+                            minWidth: 44,
+                            padding: '6px 10px',
+                            color: '#fca5a5',
+                            borderColor: 'rgba(239,68,68,0.35)',
+                          }}
+                          onClick={() => {
+                            if (confirm(`Удалить запись ${row.date}?`)) {
+                              commit(deleteUnifiedHealthEntry(row.date));
+                              (window as any).showToast?.('🗑 Запись удалена');
+                            }
+                          }}
+                        >
+                          🗑
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginTop: 9,
+                fontSize: 11,
+              }}
+            >
+              <span>
+                {pageData.total ? `${pageData.pageStart + 1}–${pageData.pageEnd} из ${pageData.total}` : 'Нет записей'}
+              </span>
+              <span>
+                <button style={button} onClick={() => setPage(Math.max(1, page - 1))}>
+                  ‹
+                </button>{' '}
+                {page}/{pageData.totalPages}{' '}
+                <button style={button} onClick={() => setPage(Math.min(pageData.totalPages, page + 1))}>
+                  ›
+                </button>
+              </span>
+            </div>
+          </section>
+          {rows.length > 0 && (
+            <section style={{ ...card, marginTop: 12 }}>
+              <b>🕘 Последние записи</b>
+              {rows.slice(0, 3).map((row) => (
+                <div key={`latest-${row.id}`} style={{ marginTop: 7, fontSize: 12, color: colors.textMuted }}>
+                  {row.date}: боль {row.pain?.totalScore || 0}/${PAIN_MAX} · симптомов {row.symptoms.length} · нейро{' '}
+                  {row.neuro?.totalScore || 0}/10
+                </div>
+              ))}
+            </section>
+          )}
         </div>
 
         {/* ── Sub-tab: 3D карта зон боли ── */}
         {subTab === 'painmap' && (
           <section style={{ ...card, marginBottom: 12, borderColor: '#ec489955' }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, flexWrap: 'wrap', gap: 6 }}>
-              <b style={{ display:'inline-flex', alignItems:'center', gap:6 }}><NativeIcon name="target" size={13} /> Карта зон боли · 3D</b>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                marginBottom: 8,
+                flexWrap: 'wrap',
+                gap: 6,
+              }}
+            >
+              <b style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+                <NativeIcon name="target" size={13} /> Карта зон боли · 3D
+              </b>
               <span style={{ color: colors.textMuted, fontSize: 11 }}>
-                Клик по части тела — анализ зоны · Вращайте модель · Σ {score(mapZones)}/${PAIN_MAX}
+                Клик по части тела — анализ зоны · Вращайте модель · Σ {score(mapZones)}/{PAIN_MAX}
               </span>
             </div>
-            <PainZone3D zones={mapZones} onChange={setMapZones} height={460} analysisFor={(base) => zoneAnalysis[base] || null} />
+            <PainZone3D
+              zones={mapZones}
+              onChange={(zones) => {
+                setMapDirty(true);
+                setMapZones(zones);
+              }}
+              height={460}
+              analysisFor={(base) => zoneAnalysis[base] || null}
+            />
             <div style={{ display: 'flex', gap: 6, marginTop: 10, flexWrap: 'wrap' }}>
-              <button style={{ ...button, background: '#ec4899', borderColor: '#ec4899', color: '#fff', display:'inline-flex', alignItems:'center', gap:6 }} onClick={savePainZones}>
+              <button
+                style={{
+                  ...button,
+                  background: '#ec4899',
+                  borderColor: '#ec4899',
+                  color: '#fff',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: 6,
+                }}
+                onClick={savePainZones}
+              >
                 <NativeIcon name="check" size={13} /> Сохранить в запись за сегодня
               </button>
-              <button style={{ ...button, display:'inline-flex', alignItems:'center', gap:6 }} onClick={() => {
-                const cleared: Record<string, number> = {};
-                for (const z of PAIN_ZONES) cleared[z.id] = 0;
-                setMapZones(cleared);
-              }}>
+              <button
+                style={{ ...button, display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                onClick={() => {
+                  const cleared: Record<string, number> = {};
+                  for (const z of PAIN_ZONES) cleared[z.id] = 0;
+                  setMapDirty(true);
+                  setMapZones(cleared);
+                }}
+              >
                 <NativeIcon name="trash" size={13} /> Очистить
               </button>
-              <button style={button} onClick={() => setMapZones(rows[0]?.pain?.zones || {})}>
+              <button
+                style={button}
+                onClick={() => {
+                  setMapDirty(false);
+                  setMapZones(rows[0]?.pain?.zones || {});
+                }}
+              >
                 📋 Из последней записи
               </button>
             </div>

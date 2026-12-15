@@ -17,12 +17,20 @@ const DIET_TYPES = [
   { id: 'paleo', label: 'Палео' },
   { id: 'mediterranean', label: 'Средиземноморская' },
 ];
-const COOKING_SKILLS = [
-  { id: 'none', label: 'Не готовлю' },
+/** Планировщик (IndividualPlanContext/recipe-engine) понимает только basic|medium|advanced. */
+export const COOKING_SKILLS = [
   { id: 'basic', label: 'Базовый' },
-  { id: 'intermediate', label: 'Средний' },
+  { id: 'medium', label: 'Средний' },
   { id: 'advanced', label: 'Продвинутый' },
 ];
+
+/** Легаси-значения профиля ('none'/'intermediate') показываем как актуальные. */
+export function normalizeCookingSkill(v: unknown): string | undefined {
+  if (typeof v !== 'string' || v === '') return undefined;
+  if (v === 'none') return 'basic';
+  if (v === 'intermediate') return 'medium';
+  return v;
+}
 
 export const UserDietSection: React.FC = React.memo(function UserDietSection() {
   const [nutrition, updateNutrition] = useSectionState('nutrition');
@@ -64,7 +72,7 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
         </div>
         <PopupValueEditor
           label="Навык готовки"
-          value={nutrition.cookingSkill}
+          value={normalizeCookingSkill(nutrition.cookingSkill)}
           type="select"
           options={COOKING_SKILLS}
           onChange={v => updateNutrition({ cookingSkill: v as any })}
@@ -154,7 +162,7 @@ export const UserDietSection: React.FC = React.memo(function UserDietSection() {
           unit="порций"
           type="number"
           min={0} max={30}
-          onChange={v => updateNutrition({ alcoholPerWeek: v ?? 0 })}
+          onChange={v => updateNutrition({ alcoholPerWeek: v ?? undefined })}
           placeholder="—"
         />
       </FieldRow>

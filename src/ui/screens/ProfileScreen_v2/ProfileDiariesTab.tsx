@@ -33,7 +33,7 @@ import { InjectionDiary } from './diaries/InjectionDiary/InjectionDiary';
 import { HealthDiary } from './diaries/HealthDiary/HealthDiary';
 import { CardioDiary } from './diaries/CardioDiary/CardioDiary';
 import {
-AddSleepModal,
+  AddSleepModal,
   AddBPModal,
   AddBodyMeasurementsModal,
   AddInjectionModal,
@@ -60,19 +60,27 @@ AddSleepModal,
 import {
   getUnifiedHealthEntries,
   saveUnifiedHealthEntries,
-  mergeHealthEntry,
   type UnifiedHealthEntry,
 } from '../../../engines/health-diary.engine';
-import {
-  commitBpEntries,
-  getBpEntries,
-  generateEntryId,
-  type BPEntry as CoreBPEntry,
-} from '../../../core/bp-hr-data';
-import { loadCardioLog, saveCardioLogEntry, type CardioLogEntry } from '../../../engines/lms/cardio-diary.engine';
+import { commitBpEntries, getBpEntries, generateEntryId, type BPEntry as CoreBPEntry } from '../../../core/bp-hr-data';
+import { loadCardioLog, replaceCardioLog, type CardioLogEntry } from '../../../engines/lms/cardio-diary.engine';
 import { type WeightEntry } from '../../../engines/profile-store';
 
-const isWeightDiaryKey = (_k: string) => false;
+/** Карта deep-link `initialView` → открытый дневник. Неизвестное значение → список. */
+const INITIAL_DIARY_VIEWS: Record<string, DiaryKey> = {
+  sleep: 'sleep',
+  bp: 'bp',
+  weight: 'weight',
+  measurements: 'measurements',
+  injection: 'injection',
+  health: 'health',
+  cardio: 'cardio',
+};
+
+function resolveInitialDiaryView(view?: string): DiaryKey | null {
+  if (!view || view === 'diary') return null;
+  return INITIAL_DIARY_VIEWS[view] ?? null;
+}
 
 /* ── Типы для встроенных дневников ── */
 
@@ -175,8 +183,11 @@ function saveDiary<T>(key: string, data: T[]): void {
 }
 
 function latestDiaryDate(arr: { date: string; timestamp?: number }[]): string {
-  return [...arr]
-    .sort((a, b) => (b.timestamp ?? new Date(b.date).getTime()) - (a.timestamp ?? new Date(a.date).getTime()))[0]?.date || '';
+  return (
+    [...arr].sort(
+      (a, b) => (b.timestamp ?? new Date(b.date).getTime()) - (a.timestamp ?? new Date(a.date).getTime()),
+    )[0]?.date || ''
+  );
 }
 
 let undoTimer: ReturnType<typeof setTimeout> | null = null;
@@ -275,14 +286,14 @@ const Snackbar: React.FC<{ action: UndoAction | null; onUndo: () => void; onDism
           overflow: 'hidden',
         }}
       >
-<div
-            style={{
-              height: '100%',
-              borderRadius: 999,
-              background: 'linear-gradient(90deg, #34d399, #3b82f6)',
-              animation: `snackbar-shrink ${Math.max(200, remaining)}ms linear forwards`,
-            }}
-          />
+        <div
+          style={{
+            height: '100%',
+            borderRadius: 999,
+            background: 'linear-gradient(90deg, #34d399, #3b82f6)',
+            animation: `snackbar-shrink ${Math.max(200, remaining)}ms linear forwards`,
+          }}
+        />
       </div>
     </div>
   );
@@ -376,7 +387,11 @@ export const QUICK_REPORT_LINKS: QuickLink[] = [
 
 /* ── QuickLinkRow (вынесен из тела компонента для предотвращения ре-маунта) ── */
 
-const QuickLinkRow: React.FC<{ links: QuickLink[]; ariaLabel: string; onNavigate?: (s: string) => void }> = ({ links, ariaLabel, onNavigate }) => (
+const QuickLinkRow: React.FC<{ links: QuickLink[]; ariaLabel: string; onNavigate?: (s: string) => void }> = ({
+  links,
+  ariaLabel,
+  onNavigate,
+}) => (
   <div
     role="navigation"
     aria-label={ariaLabel}
@@ -434,10 +449,30 @@ const QuickLinkRow: React.FC<{ links: QuickLink[]; ariaLabel: string; onNavigate
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>{link.label}</div>
           {link.desc && (
-            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>{link.desc}</div>
+            <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
+              {link.desc}
+            </div>
           )}
         </div>
-        <span aria-hidden="true" style={{ width: 30, height: 30, borderRadius: 10, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${link.color}16`, border: `1px solid ${link.color}30`, color: '#fff', fontSize: 14, fontWeight: 800 }}>→</span>
+        <span
+          aria-hidden="true"
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 10,
+            flexShrink: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            background: `${link.color}16`,
+            border: `1px solid ${link.color}30`,
+            color: '#fff',
+            fontSize: 14,
+            fontWeight: 800,
+          }}
+        >
+          →
+        </span>
       </button>
     ))}
   </div>
@@ -448,29 +483,13 @@ const QuickLinkRow: React.FC<{ links: QuickLink[]; ariaLabel: string; onNavigate
 export const ProfileDiariesTab: React.FC<{
   onNavigate?: (screen: string) => void;
   initialView?: string;
-}> = ({ onNavigate }) => {
-  const profile = useProfileRefresh();
-  const pharmaPhase = (profile.settings as any)?.pharma?.phase as
-    'baseline' | 'course' | 'bridge' | 'pct' | 'post_pct' | 'fertility' | undefined;
-  const courseStartDate = (profile.settings as any)?.pharma?.courseStartDate as string | undefined;
-  const PHASE_LABELS: Record<string, { label: string; color: string }> = {
-    baseline: { label: 'Базовая линия', color: '#ffffff' },
-    course: { label: 'Курс', color: '#f59e0b' },
-    bridge: { label: 'Мост', color: '#a78bfa' },
-    pct: { label: 'ПКТ', color: '#8b5cf6' },
-    post_pct: { label: 'После ПКТ', color: '#3b82f6' },
-    fertility: { label: 'Фертильность', color: '#ec4899' },
-  };
-  const currentPhase = pharmaPhase ? PHASE_LABELS[pharmaPhase] : null;
-  const courseWeek = (() => {
-    if (pharmaPhase !== 'course' || !courseStartDate) return null;
-    const start = new Date(courseStartDate);
-    if (isNaN(start.getTime())) return null;
-    const now = new Date();
-    const diffMs = now.getTime() - start.getTime();
-    return Math.max(1, Math.floor(diffMs / (7 * 86400000)) + 1);
-  })();
-  const [activeDiary, setActiveDiary] = useState<DiaryKey | null>(null);
+}> = ({ onNavigate, initialView }) => {
+  useProfileRefresh();
+  const [activeDiary, setActiveDiary] = useState<DiaryKey | null>(() => resolveInitialDiaryView(initialView));
+
+  useEffect(() => {
+    setActiveDiary(resolveInitialDiaryView(initialView));
+  }, [initialView]);
 
   useEffect(() => {
     if (!activeDiary) return;
@@ -606,24 +625,34 @@ export const ProfileDiariesTab: React.FC<{
 
   const refresh = () => {
     try {
+      const raw = JSON.parse(localStorage.getItem(GOALS_KEY) || '{}');
+      setGoals({
+        sleepHours: Number(raw.sleepHours) || 0,
+        weightKg: Number(raw.weightKg) || 0,
+        systolicTarget: Number(raw.systolicTarget) || 0,
+      });
+    } catch {}
+    try {
       setSleepEntries(loadDiary<SleepEntry>(SLEEP_DIARY_KEY));
     } catch {}
     try {
-      setBpEntries(getBpEntries().map((entry): BPEntry => ({
-        id: entry.id,
-        date: entry.date,
-        timestamp: entry.timestamp,
-        systolic: entry.systolic,
-        diastolic: entry.diastolic,
-        hr: entry.hr,
-        pulse: entry.hr,
-        timeOfDay: entry.timeOfDay,
-        arm: entry.arm,
-        position: entry.position,
-        symptoms: entry.symptoms,
-        medicationTaken: entry.medicationTaken,
-        notes: entry.notes,
-      })));
+      setBpEntries(
+        getBpEntries().map((entry): BPEntry => ({
+          id: entry.id,
+          date: entry.date,
+          timestamp: entry.timestamp,
+          systolic: entry.systolic,
+          diastolic: entry.diastolic,
+          hr: entry.hr,
+          pulse: entry.hr,
+          timeOfDay: entry.timeOfDay,
+          arm: entry.arm,
+          position: entry.position,
+          symptoms: entry.symptoms,
+          medicationTaken: entry.medicationTaken,
+          notes: entry.notes,
+        })),
+      );
     } catch {}
     try {
       setInjectionEntries(loadDiary<InjectionEntry>(INJECTION_DIARY_KEY));
@@ -691,67 +720,6 @@ export const ProfileDiariesTab: React.FC<{
     return latestDiaryDate(arr) === todayIso();
   };
 
-  const buildTodayOverview = () => {
-    const today = todayIso();
-    const overview: { label: string; value: string; color: string }[] = [];
-    if (sleepEntries.length) {
-      const e = [...sleepEntries].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0];
-      if (e.date === today) overview.push({ label: 'Сон', value: `${e.hours} ч`, color: '#a78bfa' });
-    }
-    if (bpEntries.length) {
-      const e = [...bpEntries].sort((a, b) => (b.timestamp ?? new Date(b.date).getTime()) - (a.timestamp ?? new Date(a.date).getTime()))[0];
-      if (e.date === today) overview.push({ label: 'АД', value: `${e.systolic}/${e.diastolic}`, color: '#ef4444' });
-      // ЧСС ведётся в записях АД (поле «Пульс»): утро/вечер отдельными замерами.
-      const todayBp = bpEntries.filter((x) => x.date === today);
-      const morningPulse = todayBp.find((x) => x.timeOfDay === 'morning' && (x.hr ?? x.pulse ?? 0) > 0);
-      const eveningPulse = todayBp.find((x) => x.timeOfDay === 'evening' && (x.hr ?? x.pulse ?? 0) > 0);
-      if (morningPulse) overview.push({ label: 'ЧСС утро', value: `${morningPulse.hr ?? morningPulse.pulse} уд/мин`, color: '#f472b6' });
-      if (eveningPulse) overview.push({ label: 'ЧСС вечер', value: `${eveningPulse.hr ?? eveningPulse.pulse} уд/мин`, color: '#f472b6' });
-    }
-    if (weights.length) {
-      const e = [...weights].sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (e.date === today) overview.push({ label: 'Вес', value: `${e.weight} кг`, color: '#22c55e' });
-    }
-    if (painEntries.length) {
-      const e = [...painEntries].sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (e.date === today)
-        overview.push({
-          label: 'Суставы Σ',
-          value: `${e.totalScore}/70`,
-          color: e.totalScore < 20 ? '#22c55e' : e.totalScore < 40 ? '#f59e0b' : '#ef4444',
-        });
-    }
-    if (neuroEntries.length) {
-      const e = [...neuroEntries].sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (e.date === today)
-        overview.push({
-          label: 'Нейро',
-          value: `${e.totalScore}/10`,
-          color: e.totalScore >= 4 ? '#ef4444' : e.totalScore >= 2 ? '#f59e0b' : '#22c55e',
-        });
-    }
-    if (acneEntries.length) {
-      const e = [...acneEntries].sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (e.date === today)
-        overview.push({
-          label: 'Акне Σ',
-          value: `${e.totalScore}/12`,
-          color: e.totalScore >= 7 ? '#ef4444' : e.totalScore >= 4 ? '#f59e0b' : '#22c55e',
-        });
-    }
-    if (hematoEntries.length) {
-      const e = [...hematoEntries].sort((a, b) => b.date.localeCompare(a.date))[0];
-      if (e.date === today)
-        overview.push({ label: 'Гемат', value: `${e.totalScore}/8`, color: e.totalScore >= 2 ? '#ef4444' : '#22c55e' });
-    }
-    if (cardioLog.length) {
-      const e = cardioLog[0];
-      if (e.date === today) overview.push({ label: 'Кардио', value: `${e.durationMin} мин`, color: '#4ade80' });
-    }
-    return overview;
-  };
-  const todayOverview = buildTodayOverview();
-
   const builtInDiaries: BuiltInDiaryRow[] = [
     { key: 'sleep', count: sleepEntries.length, last: lastDate(sleepEntries) },
     {
@@ -759,7 +727,9 @@ export const ProfileDiariesTab: React.FC<{
       count: bpEntries.length,
       last: (() => {
         if (!bpEntries.length) return '';
-        const latest = [...bpEntries].sort((a, b) => (b.timestamp ?? new Date(b.date).getTime()) - (a.timestamp ?? new Date(a.date).getTime()))[0];
+        const latest = [...bpEntries].sort(
+          (a, b) => (b.timestamp ?? new Date(b.date).getTime()) - (a.timestamp ?? new Date(a.date).getTime()),
+        )[0];
         return `${latest.systolic}/${latest.diastolic}`;
       })(),
     },
@@ -794,7 +764,7 @@ export const ProfileDiariesTab: React.FC<{
     if ((window as any).showToast) (window as any).showToast('📦 Все дневники экспортированы в JSON');
   };
 
-const exportAllDiariesPdf = () => {
+  const exportAllDiariesPdf = () => {
     const html = buildDiariesExportHtml({
       sleepEntries,
       bpEntries,
@@ -807,18 +777,29 @@ const exportAllDiariesPdf = () => {
     void printHtmlApk(html, `diaries-${localIsoDate()}.html`);
   };
 
-
   /** Валидация структуры импортируемых дневников — защита от битых данных. */
-  const validateDiaryImport = (data: unknown): { valid: boolean; diaries: Record<string, unknown[]>; goals?: Record<string, unknown>; error?: string } => {
+  const validateDiaryImport = (
+    data: unknown,
+  ): { valid: boolean; diaries: Record<string, unknown[]>; goals?: Record<string, unknown>; error?: string } => {
     if (!data || typeof data !== 'object') return { valid: false, diaries: {}, error: 'Корень не объект' };
     const d = data as Record<string, unknown>;
-    if (!d.diaries || typeof d.diaries !== 'object') return { valid: false, diaries: {}, error: 'Отсутствует поле diaries' };
+    if (!d.diaries || typeof d.diaries !== 'object')
+      return { valid: false, diaries: {}, error: 'Отсутствует поле diaries' };
     const diaries = d.diaries as Record<string, unknown>;
     const validated: Record<string, unknown[]> = {};
     const arrayKeys = [
-      SLEEP_DIARY_KEY, BP_DIARY_KEY, INJECTION_DIARY_KEY, HEALTH_DIARY_KEY,
-      SYMPTOMS_DIARY_KEY, PAIN_DIARY_KEY, NEURO_DIARY_KEY, ACNE_DIARY_KEY,
-      HEMATO_DIARY_KEY, WEIGHT_LOG_KEY, 'he_cardio_sessions', 'he_injection_schedule'
+      SLEEP_DIARY_KEY,
+      BP_DIARY_KEY,
+      INJECTION_DIARY_KEY,
+      HEALTH_DIARY_KEY,
+      SYMPTOMS_DIARY_KEY,
+      PAIN_DIARY_KEY,
+      NEURO_DIARY_KEY,
+      ACNE_DIARY_KEY,
+      HEMATO_DIARY_KEY,
+      WEIGHT_LOG_KEY,
+      'he_cardio_sessions',
+      'he_injection_schedule',
     ];
     for (const key of arrayKeys) {
       const val = diaries[key];
@@ -828,7 +809,8 @@ const exportAllDiariesPdf = () => {
       }
     }
     if (diaries['he_sleep_goals'] !== undefined && diaries['he_sleep_goals'] !== null) {
-      if (typeof diaries['he_sleep_goals'] !== 'object') return { valid: false, diaries: {}, error: 'he_sleep_goals должен быть объектом' };
+      if (typeof diaries['he_sleep_goals'] !== 'object')
+        return { valid: false, diaries: {}, error: 'he_sleep_goals должен быть объектом' };
       validated['he_sleep_goals'] = [diaries['he_sleep_goals'] as unknown] as unknown as unknown[];
     }
     let goals: Record<string, unknown> | undefined;
@@ -863,7 +845,9 @@ const exportAllDiariesPdf = () => {
         if (diaries[HEALTH_DIARY_KEY] && Array.isArray(diaries[HEALTH_DIARY_KEY])) {
           saveUnifiedHealthEntries(diaries[HEALTH_DIARY_KEY] as UnifiedHealthEntry[]);
           setHealthEntries(
-            [...(diaries[HEALTH_DIARY_KEY] as UnifiedHealthEntry[])].sort((a, b) => String(b.date).localeCompare(String(a.date))),
+            [...(diaries[HEALTH_DIARY_KEY] as UnifiedHealthEntry[])].sort((a, b) =>
+              String(b.date).localeCompare(String(a.date)),
+            ),
           );
         }
         if (diaries[SYMPTOMS_DIARY_KEY] && Array.isArray(diaries[SYMPTOMS_DIARY_KEY])) {
@@ -891,22 +875,35 @@ const exportAllDiariesPdf = () => {
           setWeights(diaries[WEIGHT_LOG_KEY] as WeightEntry[]);
         }
         if (diaries['he_cardio_sessions'] && Array.isArray(diaries['he_cardio_sessions'])) {
-          try { localStorage.setItem('he_cardio_sessions', JSON.stringify(diaries['he_cardio_sessions'].slice(0, 500))); } catch {}
+          try {
+            localStorage.setItem('he_cardio_sessions', JSON.stringify(diaries['he_cardio_sessions'].slice(0, 500)));
+          } catch {}
           setCardioLog(diaries['he_cardio_sessions'] as CardioLogEntry[]);
         }
         if (diaries['he_injection_schedule'] && Array.isArray(diaries['he_injection_schedule'])) {
-          try { localStorage.setItem('he_injection_schedule', JSON.stringify(diaries['he_injection_schedule'])); } catch {}
+          try {
+            localStorage.setItem('he_injection_schedule', JSON.stringify(diaries['he_injection_schedule']));
+          } catch {}
         }
-        if (diaries['he_sleep_goals'] && Array.isArray(diaries['he_sleep_goals']) && diaries['he_sleep_goals'].length > 0) {
-          try { localStorage.setItem('he_sleep_goals', JSON.stringify(diaries['he_sleep_goals'][0])); } catch {}
+        if (
+          diaries['he_sleep_goals'] &&
+          Array.isArray(diaries['he_sleep_goals']) &&
+          diaries['he_sleep_goals'].length > 0
+        ) {
+          try {
+            localStorage.setItem('he_sleep_goals', JSON.stringify(diaries['he_sleep_goals'][0]));
+          } catch {}
         }
         if (importedGoals && typeof importedGoals === 'object') {
-          const merge = window.confirm('Объединить цели с импортированными?\n• OK = объединить (сохранить свои, добавить недостающие)\n• Отмена = полностью заменить на импортированные');
+          const merge = window.confirm(
+            'Объединить цели с импортированными?\n• OK = объединить (сохранить свои, добавить недостающие)\n• Отмена = полностью заменить на импортированные',
+          );
           const base = merge ? goals : { sleepHours: 8, weightKg: 80, systolicTarget: 120 };
           const newGoals = {
             sleepHours: typeof importedGoals.sleepHours === 'number' ? importedGoals.sleepHours : base.sleepHours,
             weightKg: typeof importedGoals.weightKg === 'number' ? importedGoals.weightKg : base.weightKg,
-            systolicTarget: typeof importedGoals.systolicTarget === 'number' ? importedGoals.systolicTarget : base.systolicTarget,
+            systolicTarget:
+              typeof importedGoals.systolicTarget === 'number' ? importedGoals.systolicTarget : base.systolicTarget,
           };
           setGoals(newGoals);
           localStorage.setItem(GOALS_KEY, JSON.stringify(newGoals));
@@ -929,11 +926,31 @@ const exportAllDiariesPdf = () => {
       ) : activeDiary === 'weight' || activeDiary === 'measurements' ? (
         <WeightDiary open onClose={() => setActiveDiary(null)} goals={goals} onDataChange={refresh} diaryKey="weight" />
       ) : activeDiary === 'injection' ? (
-        <InjectionDiary open onClose={() => setActiveDiary(null)} diaryKey="injection" goals={goals} onDataChange={refresh} />
+        <InjectionDiary
+          open
+          onClose={() => setActiveDiary(null)}
+          diaryKey="injection"
+          goals={goals}
+          onDataChange={refresh}
+        />
       ) : activeDiary === 'health' ? (
-        <HealthDiary open onClose={() => setActiveDiary(null)} goals={goals} diaryKey="health" onDataChange={refresh} onNavigate={onNavigate} />
+        <HealthDiary
+          open
+          onClose={() => setActiveDiary(null)}
+          goals={goals}
+          diaryKey="health"
+          onDataChange={refresh}
+          onNavigate={onNavigate}
+        />
       ) : activeDiary === 'cardio' ? (
-        <CardioDiary open onClose={() => setActiveDiary(null)} goals={goals} diaryKey="cardio" onDataChange={refresh} onNavigate={onNavigate} />
+        <CardioDiary
+          open
+          onClose={() => setActiveDiary(null)}
+          goals={goals}
+          diaryKey="cardio"
+          onDataChange={refresh}
+          onNavigate={onNavigate}
+        />
       ) : (
         <>
           {/* Виджет «Сегодня заполнено» */}
@@ -972,7 +989,12 @@ const exportAllDiariesPdf = () => {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
                   <div style={{ position: 'relative', width: 64, height: 64, flexShrink: 0 }}>
-                    <svg viewBox="0 0 64 64" width="64" height="64" style={{ filter: `drop-shadow(0 0 6px ${ringColor}55)` }}>
+                    <svg
+                      viewBox="0 0 64 64"
+                      width="64"
+                      height="64"
+                      style={{ filter: `drop-shadow(0 0 6px ${ringColor}55)` }}
+                    >
                       <circle cx="32" cy="32" r="28" fill="none" stroke="rgba(255,255,255,0.1)" strokeWidth="6" />
                       <circle
                         cx="32"
@@ -1019,24 +1041,77 @@ const exportAllDiariesPdf = () => {
                     {/* Enhanced Today metrics */}
                     <div style={{ display: 'flex', gap: 12, marginTop: 8, flexWrap: 'wrap', fontSize: 12 }}>
                       {(() => {
-                        const bp = bpEntries.find(e => e.date === todayIso());
-                        if (bp) return <span style={{ color: bp.systolic >= 140 || bp.diastolic >= 90 ? '#ef4444' : '#22c55e', display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="heart" size={12} /> {bp.systolic}/{bp.diastolic} · {bp.hr} уд/мин</span>;
-                        return <span style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="heart" size={12} /> АД: —</span>;
+                        const bp = bpEntries.find((e) => e.date === todayIso());
+                        if (bp)
+                          return (
+                            <span
+                              style={{
+                                color: bp.systolic >= 140 || bp.diastolic >= 90 ? '#ef4444' : '#22c55e',
+                                display: 'inline-flex',
+                                alignItems: 'center',
+                                gap: 4,
+                              }}
+                            >
+                              <NativeIcon name="heart" size={12} /> {bp.systolic}/{bp.diastolic} · {bp.hr} уд/мин
+                            </span>
+                          );
+                        return (
+                          <span
+                            style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <NativeIcon name="heart" size={12} /> АД: —
+                          </span>
+                        );
                       })()}
                       {(() => {
-                        const w = weights.find(e => e.date === todayIso());
-                        if (w) return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="kettlebell" size={13} /> {w.weight} кг{w.bodyFat ? ` · {w.bodyFat}%` : ''}</span>;
-                        return <span style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="kettlebell" size={13} /> Вес: —</span>;
+                        const w = weights.find((e) => e.date === todayIso());
+                        if (w)
+                          return (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <NativeIcon name="kettlebell" size={13} /> {w.weight} кг
+                              {w.bodyFat ? ` · {w.bodyFat}%` : ''}
+                            </span>
+                          );
+                        return (
+                          <span
+                            style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <NativeIcon name="kettlebell" size={13} /> Вес: —
+                          </span>
+                        );
                       })()}
                       {(() => {
-                        const s = sleepEntries.find(e => e.date === todayIso());
-                        if (s) return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="moon" size={12} /> {s.hours}ч · {s.quality}/5</span>;
-                        return <span style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="moon" size={12} /> Сон: —</span>;
+                        const s = sleepEntries.find((e) => e.date === todayIso());
+                        if (s)
+                          return (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <NativeIcon name="moon" size={12} /> {s.hours}ч · {s.quality}/5
+                            </span>
+                          );
+                        return (
+                          <span
+                            style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <NativeIcon name="moon" size={12} /> Сон: —
+                          </span>
+                        );
                       })()}
                       {(() => {
-                        const c = cardioLog.filter(e => e.date === todayIso() && e.completed);
-                        if (c.length) return <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="activity" size={12} /> Кардио: {c.length} ({c.reduce((a,b)=>a+b.durationMin,0)} мин)</span>;
-                        return <span style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}><NativeIcon name="activity" size={12} /> Кардио: —</span>;
+                        const c = cardioLog.filter((e) => e.date === todayIso() && e.completed);
+                        if (c.length)
+                          return (
+                            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                              <NativeIcon name="activity" size={12} /> Кардио: {c.length} (
+                              {c.reduce((a, b) => a + b.durationMin, 0)} мин)
+                            </span>
+                          );
+                        return (
+                          <span
+                            style={{ color: colors.textMuted, display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                          >
+                            <NativeIcon name="activity" size={12} /> Кардио: —
+                          </span>
+                        );
                       })()}
                     </div>
                     {completion.missing.length > 0 && (
@@ -1062,23 +1137,37 @@ const exportAllDiariesPdf = () => {
                         role="button"
                         tabIndex={0}
                         aria-label={DIARY_META[k.key].title}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            setAddXxxOpenForKey(k.key);
+                          }
+                        }}
                         style={{
-                          width: 40,
-                          height: 40,
+                          width: 44,
+                          height: 44,
+                          minWidth: 44,
+                          minHeight: 44,
                           borderRadius: 13,
                           cursor: 'pointer',
-                          background: filled ? `linear-gradient(135deg, ${DIARY_META[k.key].color}40, ${DIARY_META[k.key].color}14)` : 'rgba(255,255,255,0.04)',
+                          background: filled
+                            ? `linear-gradient(135deg, ${DIARY_META[k.key].color}40, ${DIARY_META[k.key].color}14)`
+                            : 'rgba(255,255,255,0.04)',
                           border: `1px solid ${filled ? DIARY_META[k.key].color : 'rgba(255,255,255,0.1)'}`,
-                          boxShadow: filled ? `0 4px 14px ${DIARY_META[k.key].color}30, inset 0 1px 0 rgba(255,255,255,0.1)` : 'none',
+                          boxShadow: filled
+                            ? `0 4px 14px ${DIARY_META[k.key].color}30, inset 0 1px 0 rgba(255,255,255,0.1)`
+                            : 'none',
                           display: 'flex',
                           alignItems: 'center',
                           justifyContent: 'center',
-                          fontSize: isWeightDiaryKey(k.key) ? 18 : 14,
+                          fontSize: 14,
                           lineHeight: 1,
                           color: filled ? '#fff' : 'rgba(255,255,255,0.7)',
                         }}
                       >
-                        <span style={isWeightDiaryKey(k.key) ? { transform: 'scale(1.18)', display: 'inline-block' } : undefined}><NativeIcon name={DIARY_META[k.key].icon} size={16} /></span>
+                        <span>
+                          <NativeIcon name={DIARY_META[k.key].icon} size={16} />
+                        </span>
                       </div>
                     );
                   })}
@@ -1098,9 +1187,19 @@ const exportAllDiariesPdf = () => {
                     }}
                   >
                     <span style={{ fontSize: 12, fontWeight: 800, color: '#fff', whiteSpace: 'nowrap' }}>
-                      {routine.kind === 'morning' ? '🌅' : '🌆'} {ROUTINE_KIND_LABELS[routine.kind]} · {ROUTINE_STEP_LABELS[routine.step]} ({routineIdx + 1}/{routineTotal})
+                      {routine.kind === 'morning' ? '🌅' : '🌆'} {ROUTINE_KIND_LABELS[routine.kind]} ·{' '}
+                      {ROUTINE_STEP_LABELS[routine.step]} ({routineIdx + 1}/{routineTotal})
                     </span>
-                    <div style={{ flex: 1, height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.1)', overflow: 'hidden', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)' }}>
+                    <div
+                      style={{
+                        flex: 1,
+                        height: 6,
+                        borderRadius: 99,
+                        background: 'rgba(255,255,255,0.1)',
+                        overflow: 'hidden',
+                        boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)',
+                      }}
+                    >
                       <div
                         style={{
                           width: `${((routineIdx + 1) / routineTotal) * 100}%`,
@@ -1278,7 +1377,9 @@ const exportAllDiariesPdf = () => {
                         }}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                          <span style={{ display: 'inline-flex', lineHeight: 1, color: it.color }}><NativeIcon name={it.icon} size={13} /></span>
+                          <span style={{ display: 'inline-flex', lineHeight: 1, color: it.color }}>
+                            <NativeIcon name={it.icon} size={13} />
+                          </span>
                           <span
                             style={{
                               fontSize: 9.5,
@@ -1292,13 +1393,27 @@ const exportAllDiariesPdf = () => {
                           </span>
                         </div>
                         {it.streak > 0 && (
-                          <div style={{ fontSize: 12.5, color: '#fff', fontWeight: 800, marginTop: 5, fontVariantNumeric: 'tabular-nums' }}>
+                          <div
+                            style={{
+                              fontSize: 12.5,
+                              color: '#fff',
+                              fontWeight: 800,
+                              marginTop: 5,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
                             🔥 {it.streak} дн.
                           </div>
                         )}
                         {it.pace && (
                           <div style={{ marginTop: 6 }}>
-                            <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.6)', fontVariantNumeric: 'tabular-nums' }}>
+                            <div
+                              style={{
+                                fontSize: 10.5,
+                                color: 'rgba(255,255,255,0.6)',
+                                fontVariantNumeric: 'tabular-nums',
+                              }}
+                            >
                               Темп: {it.pace.achieved}/{it.pace.needed} дн.
                             </div>
                             <div
@@ -1316,7 +1431,9 @@ const exportAllDiariesPdf = () => {
                                   height: '100%',
                                   width: `${Math.min(100, it.pace.pct)}%`,
                                   borderRadius: 99,
-                                  background: it.pace.ok ? 'linear-gradient(90deg,#22c55e,#4ade80)' : `linear-gradient(90deg, ${it.color}88, ${it.color})`,
+                                  background: it.pace.ok
+                                    ? 'linear-gradient(90deg,#22c55e,#4ade80)'
+                                    : `linear-gradient(90deg, ${it.color}88, ${it.color})`,
                                 }}
                               />
                             </div>
@@ -1331,82 +1448,236 @@ const exportAllDiariesPdf = () => {
           })()}
           {/* 🔗 Кросс-дневниковая сводка — недельный объём + корреляции r≥0.4 + тренд-прогноз */}
           {(() => {
-            const sleepPoints = sleepEntries.map(e => ({ date: e.date, value: Number(e.hours) })).filter(p => Number.isFinite(p.value));
-            const bpPoints = bpEntries.map(e => ({ date: e.date, value: Number(e.systolic) })).filter(p => Number.isFinite(p.value));
-            const weightPoints = weights.map(e => ({ date: e.date, value: Number(e.weight) })).filter(p => Number.isFinite(p.value));
-            const cardioPoints = (() => { try { const v = JSON.parse(localStorage.getItem('he_cardio_sessions')||'[]'); return Array.isArray(v)? v.map((e:any)=>({date:String(e.date), value:Number(e.durationMin)})).filter((p:any)=>Number.isFinite(p.value)):[];} catch{ return [];} })();
+            const sleepPoints = sleepEntries
+              .map((e) => ({ date: e.date, value: Number(e.hours) }))
+              .filter((p) => Number.isFinite(p.value));
+            const bpPoints = bpEntries
+              .map((e) => ({ date: e.date, value: Number(e.systolic) }))
+              .filter((p) => Number.isFinite(p.value));
+            const weightPoints = weights
+              .map((e) => ({ date: e.date, value: Number(e.weight) }))
+              .filter((p) => Number.isFinite(p.value));
+            const cardioPoints = (() => {
+              try {
+                const v = JSON.parse(localStorage.getItem('he_cardio_sessions') || '[]');
+                return Array.isArray(v)
+                  ? v
+                      .map((e: any) => ({ date: String(e.date), value: Number(e.durationMin) }))
+                      .filter((p: any) => Number.isFinite(p.value))
+                  : [];
+              } catch {
+                return [];
+              }
+            })();
             // Полная карта для CORRELATION_PAIRS (sleep/bp/weight/pain/cardio)
-            const diariesMap: Record<string, {date:string; value:number}[]> = {
-              sleep: sleepPoints, bp: bpPoints, weight: weightPoints,
-              pain: healthEntries.map(e => ({ date: e.date, value: Number(e.pain?.totalScore ?? 0) })).filter(p => p.value > 0),
+            const diariesMap: Record<string, { date: string; value: number }[]> = {
+              sleep: sleepPoints,
+              bp: bpPoints,
+              weight: weightPoints,
+              pain: healthEntries
+                .filter((e) => e.pain)
+                .map((e) => ({ date: e.date, value: Number(e.pain?.totalScore ?? 0) }))
+                .filter((p) => p.value > 0),
               cardio: cardioPoints,
-              neuro: healthEntries.map(e => ({ date: e.date, value: Number(e.neuro?.totalScore ?? 0) })).filter(p => p.value >= 0 && Number.isFinite(p.value)),
-              hemato: healthEntries.map(e => ({ date: e.date, value: Number(e.hemato?.totalScore ?? 0) })).filter(p => Number.isFinite(p.value)),
+              neuro: healthEntries
+                .filter((e) => e.neuro)
+                .map((e) => ({ date: e.date, value: Number(e.neuro?.totalScore ?? 0) }))
+                .filter((p) => Number.isFinite(p.value)),
+              hemato: healthEntries
+                .filter((e) => e.hemato)
+                .map((e) => ({ date: e.date, value: Number(e.hemato?.totalScore ?? 0) }))
+                .filter((p) => Number.isFinite(p.value)),
             } as any;
             const allCorrs = computeAllCorrelations(diariesMap as any);
-            const strongCorrs = allCorrs.filter(c => Math.abs(c.r) >= 0.4).slice(0, 6);
-            const weakCorrs = allCorrs.filter(c => Math.abs(c.r) < 0.4).slice(0, 2);
-            const sleepGoal: WeeklyHistogramGoal = { key: 'sleep', target: 8, label: 'Сон ≥ 8ч', color: '#a78bfa' };
+            const strongCorrs = allCorrs.filter((c) => Math.abs(c.r) >= 0.4).slice(0, 6);
+            const weakCorrs = allCorrs.filter((c) => Math.abs(c.r) < 0.4).slice(0, 2);
+            const sleepTarget = goals.sleepHours > 0 ? goals.sleepHours : 8;
+            const sleepGoal: WeeklyHistogramGoal = {
+              key: 'sleep',
+              target: sleepTarget,
+              label: `Сон ≥ ${sleepTarget}ч`,
+              color: '#a78bfa',
+            };
             const hist = buildWeeklyHistogram(sleepPoints, [sleepGoal]);
             // Тренд-прогноз АД (систола) и веса (7д)
-            const bpTrend = (()=>{ try{ return bpEntries.length>=4 ? calculateTrend(bpEntries as any, 'systolic') : null; }catch{return null;}})();
-            const weightTrend = (()=>{ try{
-              if (weightPoints.length<4) return null;
-              const sorted = [...weightPoints].sort((a,b)=>a.date.localeCompare(b.date));
-              const last = sorted[sorted.length-1].value, first = sorted[0].value;
-              const days = (Date.parse(sorted[sorted.length-1].date)-Date.parse(sorted[0].date))/86400000;
-              const slope = days>0 ? (last-first)/days : 0;
-              return { slopePerDay: slope, last, first };
-            }catch{return null;}})();
+            const bpTrend = (() => {
+              try {
+                return bpEntries.length >= 4 ? calculateTrend(bpEntries as any, 'systolic') : null;
+              } catch {
+                return null;
+              }
+            })();
+            const weightTrend = (() => {
+              try {
+                if (weightPoints.length < 2) return null;
+                const sorted = [...weightPoints].sort((a, b) => a.date.localeCompare(b.date));
+                const cutoff = localIsoDate(new Date(Date.now() - 7 * 86400000));
+                const recent = sorted.filter((p) => p.date >= cutoff);
+                if (recent.length < 2) return null;
+                const last = recent[recent.length - 1].value,
+                  first = recent[0].value;
+                const days = (Date.parse(recent[recent.length - 1].date) - Date.parse(recent[0].date)) / 86400000;
+                if (!(days > 0)) return null;
+                const slope = (last - first) / days;
+                return { slopePerDay: slope, last, first };
+              } catch {
+                return null;
+              }
+            })();
             const hasData = sleepPoints.length + bpPoints.length + weightPoints.length > 0;
             if (!hasData) return null;
             return (
-              <div style={{ marginTop: 12, padding: 15, borderRadius: 18, background: 'linear-gradient(180deg, rgba(30,30,36,0.9), rgba(18,18,22,0.9))', border: '1px solid rgba(255,255,255,0.09)', boxShadow: '0 10px 28px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)' }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: 0.8, marginBottom: 10 }}>🔗 Кросс-аналитика + тренд (r≥0.4)</div>
-                {hist.length > 0 && (() => {
-                  const maxMean = Math.max(...hist.map(x => x.mean), 1);
-                  return (
-                    <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 10, alignItems: 'flex-end' }}>
-                      {hist.slice(-6).map(h => (
-                        <div key={h.weekStart} title={`${h.weekStart}: ${h.mean.toFixed(1)} ч, ${h.count}д${h.goal ? ` (цель ${h.goal.target}ч)` : ''}`} style={{ flex: '1 1 64px', textAlign: 'center', padding: 7, borderRadius: 12, background: 'linear-gradient(180deg, rgba(167,139,250,0.12), rgba(167,139,250,0.03))', border: '1px solid rgba(167,139,250,0.2)', fontSize: 11, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end', minHeight: 62, fontVariantNumeric: 'tabular-nums' }}>
-                          <div style={{
-                            height: `${Math.max(8, (h.mean / maxMean) * 30)}px`,
-                            background: h.goalStatus === 'met' ? 'linear-gradient(180deg, #22c55e, #16a34a)' :
-                                      h.goalStatus === 'exceeded' ? 'linear-gradient(180deg, #4ade80, #22c55e)' :
-                                      h.goalStatus === 'below' ? 'linear-gradient(180deg, #f59e0b, #d97706)' :
-                                      'linear-gradient(180deg, #a78bfa, #7c3aed)',
-                            borderRadius: 5, marginBottom: 5, opacity: 0.92, transition: 'height 0.3s' }} />
-                          {h.goal && <div style={{ fontSize: 9, color: h.goalStatus === 'met' || h.goalStatus === 'exceeded' ? '#4ade80' : '#fbbf24', marginBottom: 3, fontWeight: 800 }}>🎯 {h.goal.target}ч</div>}
-                          <div style={{ color: 'rgba(255,255,255,0.55)' }}>{h.weekStart.slice(5)}</div>
-                          <div style={{ fontWeight: 800, color: '#fff', fontSize: 12 }}>{h.mean.toFixed(1)}</div>
-                          <div style={{ color: 'rgba(255,255,255,0.55)' }}>{h.count}д</div>
-                        </div>
-                      ))}
-                    </div>
-                  );
-                })()}
+              <div
+                style={{
+                  marginTop: 12,
+                  padding: 15,
+                  borderRadius: 18,
+                  background: 'linear-gradient(180deg, rgba(30,30,36,0.9), rgba(18,18,22,0.9))',
+                  border: '1px solid rgba(255,255,255,0.09)',
+                  boxShadow: '0 10px 28px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)',
+                }}
+              >
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#fff',
+                    textTransform: 'uppercase',
+                    letterSpacing: 0.8,
+                    marginBottom: 10,
+                  }}
+                >
+                  🔗 Кросс-аналитика + тренд (r≥0.4)
+                </div>
+                {hist.length > 0 &&
+                  (() => {
+                    const maxMean = Math.max(...hist.map((x) => x.mean), 1);
+                    return (
+                      <div
+                        style={{ display: 'flex', gap: 7, flexWrap: 'wrap', marginBottom: 10, alignItems: 'flex-end' }}
+                      >
+                        {hist.slice(-6).map((h) => (
+                          <div
+                            key={h.weekStart}
+                            title={`${h.weekStart}: ${h.mean.toFixed(1)} ч, ${h.count}д${h.goal ? ` (цель ${h.goal.target}ч)` : ''}`}
+                            style={{
+                              flex: '1 1 64px',
+                              textAlign: 'center',
+                              padding: 7,
+                              borderRadius: 12,
+                              background: 'linear-gradient(180deg, rgba(167,139,250,0.12), rgba(167,139,250,0.03))',
+                              border: '1px solid rgba(167,139,250,0.2)',
+                              fontSize: 11,
+                              display: 'flex',
+                              flexDirection: 'column',
+                              justifyContent: 'flex-end',
+                              minHeight: 62,
+                              fontVariantNumeric: 'tabular-nums',
+                            }}
+                          >
+                            <div
+                              style={{
+                                height: `${Math.max(8, (h.mean / maxMean) * 30)}px`,
+                                background:
+                                  h.goalStatus === 'met'
+                                    ? 'linear-gradient(180deg, #22c55e, #16a34a)'
+                                    : h.goalStatus === 'exceeded'
+                                      ? 'linear-gradient(180deg, #4ade80, #22c55e)'
+                                      : h.goalStatus === 'below'
+                                        ? 'linear-gradient(180deg, #f59e0b, #d97706)'
+                                        : 'linear-gradient(180deg, #a78bfa, #7c3aed)',
+                                borderRadius: 5,
+                                marginBottom: 5,
+                                opacity: 0.92,
+                                transition: 'height 0.3s',
+                              }}
+                            />
+                            {h.goal && (
+                              <div
+                                style={{
+                                  fontSize: 9,
+                                  color: h.goalStatus === 'met' || h.goalStatus === 'exceeded' ? '#4ade80' : '#fbbf24',
+                                  marginBottom: 3,
+                                  fontWeight: 800,
+                                }}
+                              >
+                                🎯 {h.goal.target}ч
+                              </div>
+                            )}
+                            <div style={{ color: 'rgba(255,255,255,0.55)' }}>{h.weekStart.slice(5)}</div>
+                            <div style={{ fontWeight: 800, color: '#fff', fontSize: 12 }}>{h.mean.toFixed(1)}</div>
+                            <div style={{ color: 'rgba(255,255,255,0.55)' }}>{h.count}д</div>
+                          </div>
+                        ))}
+                      </div>
+                    );
+                  })()}
                 {strongCorrs.length > 0 ? (
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 8 }}>
-                    {strongCorrs.map(c => (
-                      <span key={c.label} title={c.interpretation} style={{ padding: '6px 12px', borderRadius: 999, fontSize: 11.5, fontWeight: 800, background: c.strength==='strong'? 'linear-gradient(135deg, rgba(245,158,11,0.24), rgba(245,158,11,0.08))' : 'linear-gradient(135deg, rgba(96,165,250,0.2), rgba(96,165,250,0.06))', border: `1px solid ${c.strength==='strong'? 'rgba(245,158,11,0.4)' : 'rgba(96,165,250,0.3)'}`, color: '#fff', fontVariantNumeric: 'tabular-nums' }}>
-                        {c.label}: r={c.r.toFixed(2)} · n={c.n} {c.positive? '↗' : '↘'} {c.strength==='strong'? 'сильная' : 'умеренная'}
+                    {strongCorrs.map((c) => (
+                      <span
+                        key={c.label}
+                        title={c.interpretation}
+                        style={{
+                          padding: '6px 12px',
+                          borderRadius: 999,
+                          fontSize: 11.5,
+                          fontWeight: 800,
+                          background:
+                            c.strength === 'strong'
+                              ? 'linear-gradient(135deg, rgba(245,158,11,0.24), rgba(245,158,11,0.08))'
+                              : 'linear-gradient(135deg, rgba(96,165,250,0.2), rgba(96,165,250,0.06))',
+                          border: `1px solid ${c.strength === 'strong' ? 'rgba(245,158,11,0.4)' : 'rgba(96,165,250,0.3)'}`,
+                          color: '#fff',
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
+                        {c.label}: r={c.r.toFixed(2)} · n={c.n} {c.positive ? '↗' : '↘'}{' '}
+                        {c.strength === 'strong' ? 'сильная' : 'умеренная'}
                       </span>
                     ))}
                   </div>
                 ) : weakCorrs.length > 0 ? (
-                  <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.5 }}>Слабые связи: {weakCorrs.map(c=>`${c.label} r=${c.r.toFixed(2)}`).join(' · ')} — нужно больше парных дней.</div>
+                  <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.5 }}>
+                    Слабые связи: {weakCorrs.map((c) => `${c.label} r=${c.r.toFixed(2)}`).join(' · ')} — нужно больше
+                    парных дней.
+                  </div>
                 ) : (
-                  <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.5 }}>Недостаточно парных дат для корреляций (нужно ≥3 общих дня).</div>
+                  <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 8, lineHeight: 1.5 }}>
+                    Недостаточно парных дат для корреляций (нужно ≥3 общих дня).
+                  </div>
                 )}
                 {(bpTrend || weightTrend) && (
-                  <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', fontSize: 11.5, color: 'rgba(255,255,255,0.65)', borderTop: '1px solid rgba(255,255,255,0.08)', paddingTop: 8, fontVariantNumeric: 'tabular-nums' }}>
+                  <div
+                    style={{
+                      display: 'flex',
+                      gap: 8,
+                      flexWrap: 'wrap',
+                      fontSize: 11.5,
+                      color: 'rgba(255,255,255,0.65)',
+                      borderTop: '1px solid rgba(255,255,255,0.08)',
+                      paddingTop: 8,
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {bpTrend && typeof bpTrend === 'object' && 'slope' in (bpTrend as any) && (
-                      <span>АД тренд: <b style={{ color: '#fff' }}>{(bpTrend as any).slope > 0 ? '↗' : (bpTrend as any).slope < 0 ? '↘' : '→'} {(bpTrend as any).slope?.toFixed?.(2) ?? ''}</b></span>
+                      <span>
+                        АД тренд:{' '}
+                        <b style={{ color: '#fff' }}>
+                          {(bpTrend as any).slope > 0 ? '↗' : (bpTrend as any).slope < 0 ? '↘' : '→'}{' '}
+                          {(bpTrend as any).slope?.toFixed?.(2) ?? ''}
+                        </b>
+                      </span>
                     )}
                     {weightTrend && (
-                      <span>Вес Δ {((weightTrend.slopePerDay*7).toFixed(2))} кг/нед {weightTrend.slopePerDay>0.05? '↗' : weightTrend.slopePerDay<-0.05? '↘' : '→'}</span>
+                      <span>
+                        Вес Δ {(weightTrend.slopePerDay * 7).toFixed(2)} кг/нед{' '}
+                        {weightTrend.slopePerDay > 0.05 ? '↗' : weightTrend.slopePerDay < -0.05 ? '↘' : '→'}
+                      </span>
                     )}
-                    <span style={{ marginLeft: 'auto', fontSize: 10.5, opacity: 0.7 }}>r≥0.4 — порог умеренной связи</span>
+                    <span style={{ marginLeft: 'auto', fontSize: 10.5, opacity: 0.7 }}>
+                      r≥0.4 — порог умеренной связи
+                    </span>
                   </div>
                 )}
               </div>
@@ -1422,16 +1693,16 @@ const exportAllDiariesPdf = () => {
           >
             {/* Sticky quick-jump navigation */}
             <div
-                className="pf-djump"
-                style={{
-                  position: 'sticky',
-                  top: -8,
-                  zIndex: 10,
-                  display: 'flex',
-                  gap: 7,
-                  flexWrap: 'nowrap',
-                  overflowX: 'auto',
-                  scrollbarWidth: 'none',
+              className="pf-djump"
+              style={{
+                position: 'sticky',
+                top: -8,
+                zIndex: 10,
+                display: 'flex',
+                gap: 7,
+                flexWrap: 'nowrap',
+                overflowX: 'auto',
+                scrollbarWidth: 'none',
                 padding: '10px 2px 8px',
                 margin: '-12px -16px 10px',
                 background: 'linear-gradient(180deg, rgba(16,16,20,0.96), rgba(16,16,20,0.75) 80%, transparent)',
@@ -1476,7 +1747,9 @@ const exportAllDiariesPdf = () => {
                     gap: 6,
                   }}
                 >
-                  <span style={{ display: 'inline-flex', lineHeight: 1, color: DIARY_META[d.key].color }}><NativeIcon name={DIARY_META[d.key].icon} size={14} /></span>
+                  <span style={{ display: 'inline-flex', lineHeight: 1, color: DIARY_META[d.key].color }}>
+                    <NativeIcon name={DIARY_META[d.key].icon} size={14} />
+                  </span>
                   <span>{DIARY_META[d.key].title}</span>
                 </button>
               ))}
@@ -1493,7 +1766,7 @@ const exportAllDiariesPdf = () => {
                   background: 'rgba(0,0,0,0.32)',
                   border: `1px solid ${colors.border}`,
                   borderRadius: 14,
-                  padding: '12px 40px 12px 14px',
+                  padding: '12px 52px 12px 14px',
                   color: colors.text,
                   fontSize: 16,
                   outline: 'none',
@@ -1517,8 +1790,10 @@ const exportAllDiariesPdf = () => {
                     borderRadius: 6,
                     color: colors.textMuted,
                     cursor: 'pointer',
-                    width: 30,
-                    height: 30,
+                    width: 44,
+                    height: 44,
+                    minWidth: 44,
+                    minHeight: 44,
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -1558,7 +1833,8 @@ const exportAllDiariesPdf = () => {
                             const e = healthEntries[0];
                             const parts: string[] = [];
                             if (e.pain && e.pain.totalScore > 0) parts.push(`${e.pain.totalScore}/70 · боль`);
-                            if (Array.isArray(e.symptoms) && e.symptoms.length) parts.push(`${e.symptoms.length} · симпт.`);
+                            if (Array.isArray(e.symptoms) && e.symptoms.length)
+                              parts.push(`${e.symptoms.length} · симпт.`);
                             if (e.neuro && e.neuro.totalScore > 0) parts.push(`${e.neuro.totalScore}/10 · нейро`);
                             if (e.acne && e.acne.totalScore > 0) parts.push(`${e.acne.totalScore}/12 · акне`);
                             if (e.hemato && e.hemato.totalScore > 0) parts.push(`${e.hemato.totalScore}/8 · кровь`);
@@ -1589,11 +1865,47 @@ const exportAllDiariesPdf = () => {
             {searchQuery.trim() &&
               builtInDiaries.filter((d) => DIARY_META[d.key].title.toLowerCase().includes(searchQuery.toLowerCase()))
                 .length === 0 && (
-                <div style={{ marginTop: 12, padding: 24, borderRadius: 18, background: 'linear-gradient(180deg, rgba(30,30,36,0.9), rgba(18,18,22,0.9))', border: '1px dashed rgba(255,255,255,0.14)', textAlign: 'center' }}>
-                  <div style={{ marginBottom: 8, color: 'rgba(255,255,255,0.5)', display: 'flex', justifyContent: 'center' }}><NativeIcon name="search" size={30} /></div>
+                <div
+                  style={{
+                    marginTop: 12,
+                    padding: 24,
+                    borderRadius: 18,
+                    background: 'linear-gradient(180deg, rgba(30,30,36,0.9), rgba(18,18,22,0.9))',
+                    border: '1px dashed rgba(255,255,255,0.14)',
+                    textAlign: 'center',
+                  }}
+                >
+                  <div
+                    style={{
+                      marginBottom: 8,
+                      color: 'rgba(255,255,255,0.5)',
+                      display: 'flex',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <NativeIcon name="search" size={30} />
+                  </div>
                   <div style={{ fontSize: 14, fontWeight: 800, color: '#fff' }}>Ничего не найдено</div>
-                  <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 5 }}>По запросу «{searchQuery}» дневников нет</div>
-                  <button onClick={() => setSearchQuery('')} style={{ marginTop: 12, padding: '9px 18px', borderRadius: 999, background: 'rgba(255,255,255,0.07)', border: '1px solid rgba(255,255,255,0.13)', color: '#fff', cursor: 'pointer', fontSize: 12.5, fontWeight: 800, minHeight: 44 }}>Сбросить поиск</button>
+                  <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 5 }}>
+                    По запросу «{searchQuery}» дневников нет
+                  </div>
+                  <button
+                    onClick={() => setSearchQuery('')}
+                    style={{
+                      marginTop: 12,
+                      padding: '9px 18px',
+                      borderRadius: 999,
+                      background: 'rgba(255,255,255,0.07)',
+                      border: '1px solid rgba(255,255,255,0.13)',
+                      color: '#fff',
+                      cursor: 'pointer',
+                      fontSize: 12.5,
+                      fontWeight: 800,
+                      minHeight: 44,
+                    }}
+                  >
+                    Сбросить поиск
+                  </button>
                 </div>
               )}
           </AccordionSection>
@@ -1695,6 +2007,7 @@ const exportAllDiariesPdf = () => {
                     [HEALTH_DIARY_KEY]: [...healthEntries] as any[],
                     [WEIGHT_LOG_KEY]: [...weights] as any[],
                     he_cardio_sessions: [...cardioLog] as any[],
+                    he_injection_schedule: [...loadDiary<any>('he_injection_schedule')],
                   };
                   const total = Object.values(snap).reduce((s, a) => s + a.length, 0);
                   [
@@ -1709,6 +2022,7 @@ const exportAllDiariesPdf = () => {
                     HEALTH_DIARY_KEY,
                     WEIGHT_LOG_KEY,
                     'he_cardio_sessions',
+                    'he_injection_schedule',
                   ].forEach((k) => saveDiary(k, []));
                   setSleepEntries([]);
                   setBpEntries([]);
@@ -1734,6 +2048,7 @@ const exportAllDiariesPdf = () => {
                     setWeights(snap[WEIGHT_LOG_KEY] as ReturnType<typeof getWeightLog>);
                     setCardioLog(snap['he_cardio_sessions'] as ReturnType<typeof loadCardioLog>);
                     Object.entries(snap).forEach(([k, v]) => saveDiary(k, v as any[]));
+                    setCardioLog(loadCardioLog());
                   });
                 }}
                 className="pf-data-btn"
@@ -1752,7 +2067,7 @@ const exportAllDiariesPdf = () => {
                   gap: 8,
                   boxShadow: '0 4px 16px rgba(239,68,68,0.14)',
                 }}
-                >
+              >
                 <NativeIcon name="trash" size={14} /> Сбросить всё
               </button>
             </div>
@@ -1772,215 +2087,246 @@ const exportAllDiariesPdf = () => {
               рендерились (даже скрытые) и пересобирали разметку на каждый рендер
               вкладки. Открывается — монтируется, закрылась — снимается. */}
           {addSleepOpen && (
-          <AddSleepModal
-            open={addSleepOpen}
-            onClose={() => setAddSleepOpen(false)}
-            onSave={(e) => {
-              const prev = sleepEntries;
-              const replaced = prev.some((x) => x.date === e.date);
-              const updated = [...sleepEntries.filter((x) => x.date !== e.date), e].sort((a, b) =>
-                a.date.localeCompare(b.date),
-              );
-              saveDiary(SLEEP_DIARY_KEY, updated);
-              setSleepEntries(updated);
-              pushUndo(routineUndoLabel(replaced ? 'запись обновлена' : 'запись добавлена'), () => {
-                saveDiary(SLEEP_DIARY_KEY, prev);
-                setSleepEntries(prev);
-              });
-              if (routine?.step === 'sleep') advanceRoutine();
-            }}
-          />)}
+            <AddSleepModal
+              open={addSleepOpen}
+              onClose={() => setAddSleepOpen(false)}
+              onSave={(e) => {
+                const prev = sleepEntries;
+                const replaced = prev.some((x) => x.date === e.date);
+                const updated = [...sleepEntries.filter((x) => x.date !== e.date), e].sort((a, b) =>
+                  a.date.localeCompare(b.date),
+                );
+                saveDiary(SLEEP_DIARY_KEY, updated);
+                setSleepEntries(updated);
+                pushUndo(routineUndoLabel(replaced ? 'запись обновлена' : 'запись добавлена'), () => {
+                  saveDiary(SLEEP_DIARY_KEY, prev);
+                  setSleepEntries(prev);
+                });
+                if (routine?.step === 'sleep') advanceRoutine();
+              }}
+            />
+          )}
           {addBPOpen && (
-          <AddBPModal
-            open={addBPOpen}
-            presetTimeOfDay={routine?.step === 'bp' ? (routine.kind === 'evening' ? 'evening' : 'morning') : undefined}
-            onClose={() => setAddBPOpen(false)}
-            onSave={(e) => {
-              const entry: CoreBPEntry = {
-                id: e.id || generateEntryId(),
-                date: e.date,
-                timestamp: e.timestamp || Date.now(),
-                systolic: Number(e.systolic),
-                diastolic: Number(e.diastolic),
-                hr: Number(e.hr ?? e.pulse),
-                timeOfDay: e.timeOfDay,
-                arm: e.arm,
-                position: e.position,
-                symptoms: Array.isArray(e.symptoms) ? e.symptoms : undefined,
-                medicationTaken: !!e.medicationTaken,
-                notes: e.notes,
-              };
-              const prev = getBpEntries();
-              const existing = prev.filter((x) => x.id !== entry.id);
-              const updated = commitBpEntries([...existing, entry]);
-              setBpEntries(updated.map((x) => ({ ...x, pulse: x.hr })));
-              pushUndo(routineUndoLabel('давление записано'), () => {
-                const restored = commitBpEntries(prev);
-                setBpEntries(restored.map((x) => ({ ...x, pulse: x.hr })));
-              });
-              if (routine?.step === 'bp') advanceRoutine();
-            }}
-          />)}
+            <AddBPModal
+              open={addBPOpen}
+              presetTimeOfDay={
+                routine?.step === 'bp' ? (routine.kind === 'evening' ? 'evening' : 'morning') : undefined
+              }
+              onClose={() => setAddBPOpen(false)}
+              onSave={(e) => {
+                const entry: CoreBPEntry = {
+                  id: e.id || generateEntryId(),
+                  date: e.date,
+                  timestamp: e.timestamp || Date.now(),
+                  systolic: Number(e.systolic),
+                  diastolic: Number(e.diastolic),
+                  hr: Number(e.hr ?? e.pulse),
+                  timeOfDay: e.timeOfDay,
+                  arm: e.arm,
+                  position: e.position,
+                  symptoms: Array.isArray(e.symptoms) ? e.symptoms : undefined,
+                  medicationTaken: !!e.medicationTaken,
+                  notes: e.notes,
+                };
+                const prev = getBpEntries();
+                const existing = prev.filter((x) => x.id !== entry.id);
+                const updated = commitBpEntries([...existing, entry]);
+                setBpEntries(updated.map((x) => ({ ...x, pulse: x.hr })));
+                pushUndo(routineUndoLabel('давление записано'), () => {
+                  const restored = commitBpEntries(prev);
+                  setBpEntries(restored.map((x) => ({ ...x, pulse: x.hr })));
+                });
+                if (routine?.step === 'bp') advanceRoutine();
+              }}
+            />
+          )}
           {addBodyMeasurementsOpen && (
-          <AddBodyMeasurementsModal
-            open={addBodyMeasurementsOpen}
-            onClose={() => setAddBodyMeasurementsOpen(false)}
-            onSave={(e) => {
-              const prev = getWeightLog() || [];
-              const replaced = prev.some((x) => x.date === e.date);
-              const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
-                a.date.localeCompare(b.date),
-              );
-              saveWeightLog(updated);
-              setWeights(updated);
-              pushUndo(
-                routine?.step === 'weight'
-                  ? routineUndoLabel('вес записан')
-                  : replaced
-                    ? 'Запись веса обновлена'
-                    : 'Запись веса добавлена',
-                () => {
-                  saveWeightLog(prev);
-                  setWeights(prev);
-                },
-              );
-              if (routine?.step === 'weight') advanceRoutine();
-            }}
-          />)}
+            <AddBodyMeasurementsModal
+              open={addBodyMeasurementsOpen}
+              onClose={() => setAddBodyMeasurementsOpen(false)}
+              onSave={(e) => {
+                const prev = getWeightLog() || [];
+                const replaced = prev.some((x) => x.date === e.date);
+                const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
+                  a.date.localeCompare(b.date),
+                );
+                saveWeightLog(updated);
+                setWeights(updated);
+                pushUndo(
+                  routine?.step === 'weight'
+                    ? routineUndoLabel('вес записан')
+                    : replaced
+                      ? 'Запись веса обновлена'
+                      : 'Запись веса добавлена',
+                  () => {
+                    saveWeightLog(prev);
+                    setWeights(prev);
+                  },
+                );
+                if (routine?.step === 'weight') advanceRoutine();
+              }}
+            />
+          )}
           {addWeightOpen && (
-          <AddWeightModal
-            open={addWeightOpen}
-            onClose={() => setAddWeightOpen(false)}
-            onSave={(e) => {
-              const prev = getWeightLog() || [];
-              const replaced = prev.some((x) => x.date === e.date);
-              const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
-                a.date.localeCompare(b.date),
-              );
-              saveWeightLog(updated);
-              setWeights(updated);
-              pushUndo(
-                routine?.step === 'weight'
-                  ? routineUndoLabel('вес записан')
-                  : replaced
-                    ? 'Запись веса обновлена'
-                    : 'Запись веса добавлена',
-                () => {
-                  saveWeightLog(prev);
-                  setWeights(prev);
-                },
-              );
-              if (routine?.step === 'weight') advanceRoutine();
-            }}
-          />)}
+            <AddWeightModal
+              open={addWeightOpen}
+              onClose={() => setAddWeightOpen(false)}
+              onSave={(e) => {
+                const prev = getWeightLog() || [];
+                const replaced = prev.some((x) => x.date === e.date);
+                const updated = [...prev.filter((x) => x.date !== e.date), e].sort((a, b) =>
+                  a.date.localeCompare(b.date),
+                );
+                saveWeightLog(updated);
+                setWeights(updated);
+                pushUndo(
+                  routine?.step === 'weight'
+                    ? routineUndoLabel('вес записан')
+                    : replaced
+                      ? 'Запись веса обновлена'
+                      : 'Запись веса добавлена',
+                  () => {
+                    saveWeightLog(prev);
+                    setWeights(prev);
+                  },
+                );
+                if (routine?.step === 'weight') advanceRoutine();
+              }}
+            />
+          )}
           {addInjectionOpen && (
-          <AddInjectionModal
-            open={addInjectionOpen}
-            onClose={() => setAddInjectionOpen(false)}
-            onSave={(e) => {
-              const prev = injectionEntries;
-              const sub = (x: { substance?: unknown }) => String(x.substance ?? '').trim().toLowerCase();
-              const replaced = prev.some((x) => x.date === e.date && sub(x) === sub(e));
-              const updated = [...injectionEntries.filter((x) => !(x.date === e.date && sub(x) === sub(e))), e].sort((a, b) =>
-                a.date.localeCompare(b.date),
-              );
-              saveDiary(INJECTION_DIARY_KEY, updated);
-              setInjectionEntries(updated);
-              pushUndo(replaced ? 'Запись инъекции обновлена' : 'Запись инъекции добавлена', () => {
-                saveDiary(INJECTION_DIARY_KEY, prev);
-                setInjectionEntries(prev);
-              });
-            }}
-          />)}
+            <AddInjectionModal
+              open={addInjectionOpen}
+              onClose={() => setAddInjectionOpen(false)}
+              onSave={(e) => {
+                const prev = injectionEntries;
+                const sub = (x: { substance?: unknown }) =>
+                  String(x.substance ?? '')
+                    .trim()
+                    .toLowerCase();
+                const replaced = prev.some((x) => x.date === e.date && sub(x) === sub(e));
+                const updated = [...injectionEntries.filter((x) => !(x.date === e.date && sub(x) === sub(e))), e].sort(
+                  (a, b) => a.date.localeCompare(b.date),
+                );
+                saveDiary(INJECTION_DIARY_KEY, updated);
+                setInjectionEntries(updated);
+                pushUndo(replaced ? 'Запись инъекции обновлена' : 'Запись инъекции добавлена', () => {
+                  saveDiary(INJECTION_DIARY_KEY, prev);
+                  setInjectionEntries(prev);
+                });
+              }}
+            />
+          )}
           {addHealthOpen && (
-          <AddHealthModal
-            open={addHealthOpen}
-            onClose={() => setAddHealthOpen(false)}
-            onSave={(e) => {
-              const prevUnified = healthEntries;
-              const prevPain = painEntries;
-              const prevNeuro = neuroEntries;
-              const prevAcne = acneEntries;
-              const prevHemato = hematoEntries;
-              const prevSymptoms = symptomEntries;
-              const existingForDate = healthEntries.find((x) => x.date === e.date);
-              // МЕРЖ вместо замены: сохраняем разделы, которые не заполнены в новой записи
-              // (например, боль с 3D-карты при добавлении нейро через quick-add).
-              const mergedEntry = mergeHealthEntry(existingForDate, e);
-              const replacedHealth = !!existingForDate;
-              const updated = [...healthEntries.filter((x) => x.date !== e.date), mergedEntry].sort((a, b) =>
-                b.date.localeCompare(a.date),
-              );
-              saveUnifiedHealthEntries(updated);
-              setHealthEntries(updated);
-              if (e.pain) {
-                const p = [...painEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.pain }].sort((a, b) =>
-                  a.date.localeCompare(b.date),
+            <AddHealthModal
+              open={addHealthOpen}
+              onClose={() => setAddHealthOpen(false)}
+              onSave={(e) => {
+                const prevUnified = healthEntries;
+                const prevPain = painEntries;
+                const prevNeuro = neuroEntries;
+                const prevAcne = acneEntries;
+                const prevHemato = hematoEntries;
+                const prevSymptoms = symptomEntries;
+                const existingForDate = healthEntries.find((x) => x.date === e.date);
+                // AddHealthModal уже сливает запись с существующей за дату
+                // (mergeHealthEntry внутри модалки) — второй merge здесь дублировал
+                // заметки и разделы («A · A · B»). Берём запись как есть.
+                const mergedEntry = e;
+                const replacedHealth = !!existingForDate;
+                const updated = [...healthEntries.filter((x) => x.date !== e.date), mergedEntry].sort((a, b) =>
+                  b.date.localeCompare(a.date),
                 );
-                saveDiary(PAIN_DIARY_KEY, p);
-                setPainEntries(p);
-              }
-              if (e.neuro) {
-                const n = [...neuroEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.neuro }].sort(
-                  (a, b) => a.date.localeCompare(b.date),
-                );
-                saveDiary(NEURO_DIARY_KEY, n);
-                setNeuroEntries(n);
-              }
-              if (e.acne) {
-                const a = [...acneEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.acne }].sort((a, b) =>
-                  a.date.localeCompare(b.date),
-                );
-                saveDiary(ACNE_DIARY_KEY, a);
-                setAcneEntries(a);
-              }
-              if (e.hemato) {
-                const h = [...hematoEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.hemato }].sort(
-                  (a, b) => a.date.localeCompare(b.date),
-                );
-                saveDiary(HEMATO_DIARY_KEY, h);
-                setHematoEntries(h);
-              }
-              if (e.symptoms && e.symptoms.length > 0) {
-                const s = [
-                  ...symptomEntries.filter((x) => x.date !== e.date),
-                  ...e.symptoms.map((s: any) => ({ date: e.date, ...s })),
-                ].sort((a, b) => a.date.localeCompare(b.date));
-                saveDiary(SYMPTOMS_DIARY_KEY, s);
-                setSymptomEntries(s);
-              }
-              pushUndo(routineUndoLabel(replacedHealth ? 'запись обновлена' : 'запись добавлена'), () => {
-                saveUnifiedHealthEntries(prevUnified);
-                setHealthEntries(prevUnified);
-                if (e.pain) { saveDiary(PAIN_DIARY_KEY, prevPain); setPainEntries(prevPain); }
-                if (e.neuro) { saveDiary(NEURO_DIARY_KEY, prevNeuro); setNeuroEntries(prevNeuro); }
-                if (e.acne) { saveDiary(ACNE_DIARY_KEY, prevAcne); setAcneEntries(prevAcne); }
-                if (e.hemato) { saveDiary(HEMATO_DIARY_KEY, prevHemato); setHematoEntries(prevHemato); }
-                if (e.symptoms && e.symptoms.length > 0) { saveDiary(SYMPTOMS_DIARY_KEY, prevSymptoms); setSymptomEntries(prevSymptoms); }
-              });
-              if (routine?.step === 'health') advanceRoutine();
-            }}
-          />)}
+                saveUnifiedHealthEntries(updated);
+                setHealthEntries(updated);
+                if (e.pain) {
+                  const p = [...painEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.pain }].sort(
+                    (a, b) => a.date.localeCompare(b.date),
+                  );
+                  saveDiary(PAIN_DIARY_KEY, p);
+                  setPainEntries(p);
+                }
+                if (e.neuro) {
+                  const n = [...neuroEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.neuro }].sort(
+                    (a, b) => a.date.localeCompare(b.date),
+                  );
+                  saveDiary(NEURO_DIARY_KEY, n);
+                  setNeuroEntries(n);
+                }
+                if (e.acne) {
+                  const a = [...acneEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.acne }].sort(
+                    (a, b) => a.date.localeCompare(b.date),
+                  );
+                  saveDiary(ACNE_DIARY_KEY, a);
+                  setAcneEntries(a);
+                }
+                if (e.hemato) {
+                  const h = [...hematoEntries.filter((x) => x.date !== e.date), { date: e.date, ...e.hemato }].sort(
+                    (a, b) => a.date.localeCompare(b.date),
+                  );
+                  saveDiary(HEMATO_DIARY_KEY, h);
+                  setHematoEntries(h);
+                }
+                if (e.symptoms && e.symptoms.length > 0) {
+                  const s = [
+                    ...symptomEntries.filter((x) => x.date !== e.date),
+                    ...e.symptoms.map((s: any) => ({ date: e.date, ...s })),
+                  ].sort((a, b) => a.date.localeCompare(b.date));
+                  saveDiary(SYMPTOMS_DIARY_KEY, s);
+                  setSymptomEntries(s);
+                }
+                pushUndo(routineUndoLabel(replacedHealth ? 'запись обновлена' : 'запись добавлена'), () => {
+                  saveUnifiedHealthEntries(prevUnified);
+                  setHealthEntries(prevUnified);
+                  if (e.pain) {
+                    saveDiary(PAIN_DIARY_KEY, prevPain);
+                    setPainEntries(prevPain);
+                  }
+                  if (e.neuro) {
+                    saveDiary(NEURO_DIARY_KEY, prevNeuro);
+                    setNeuroEntries(prevNeuro);
+                  }
+                  if (e.acne) {
+                    saveDiary(ACNE_DIARY_KEY, prevAcne);
+                    setAcneEntries(prevAcne);
+                  }
+                  if (e.hemato) {
+                    saveDiary(HEMATO_DIARY_KEY, prevHemato);
+                    setHematoEntries(prevHemato);
+                  }
+                  if (e.symptoms && e.symptoms.length > 0) {
+                    saveDiary(SYMPTOMS_DIARY_KEY, prevSymptoms);
+                    setSymptomEntries(prevSymptoms);
+                  }
+                });
+                if (routine?.step === 'health') advanceRoutine();
+              }}
+            />
+          )}
           {addCardioOpen && (
-          <AddCardioModal
-            open={addCardioOpen}
-            onClose={() => setAddCardioOpen(false)}
-            onSave={(e: any) => {
-              const prev = loadCardioLog() || [];
-              const updated = [...prev.filter((x: any) => x.date !== e.date), e].sort((a: any, b: any) =>
-                a.date.localeCompare(b.date),
-              );
-              saveCardioLogEntry(e);
-              setCardioLog(updated);
-              pushUndo(
-                routine?.step === 'weight' ? routineUndoLabel('кардио записана') : 'Кардио-сессия добавлена',
-                () => {
-                  localStorage.setItem('he_cardio_sessions', JSON.stringify(prev));
-                  setCardioLog(prev);
-                },
-              );
-            }}
-          />)}
+            <AddCardioModal
+              open={addCardioOpen}
+              onClose={() => setAddCardioOpen(false)}
+              onSave={(e: any) => {
+                const prev = loadCardioLog() || [];
+                const updated = [...prev.filter((x: any) => x.date !== e.date), e].sort((a: any, b: any) =>
+                  a.date.localeCompare(b.date),
+                );
+                // Заменяем запись за ту же дату в хранилище (не только в UI):
+                // saveCardioLogEntry дедуплицирует по id и оставлял старую
+                // сессию за эту дату, которая всплывала после перезагрузки.
+                replaceCardioLog(updated);
+                setCardioLog(updated);
+                pushUndo(
+                  routine?.step === 'weight' ? routineUndoLabel('кардио записана') : 'Кардио-сессия добавлена',
+                  () => {
+                    localStorage.setItem('he_cardio_sessions', JSON.stringify(prev));
+                    setCardioLog(prev);
+                  },
+                );
+              }}
+            />
+          )}
         </>
       )}
 
@@ -2004,24 +2350,81 @@ const exportAllDiariesPdf = () => {
         }
       `}</style>
       {fabOpen && !activeDiary && (
-        <div
-          onClick={() => setFabOpen(false)}
-          style={{ position: 'fixed', inset: 0, zIndex: 49 }}
-          aria-hidden="true"
-        />
+        <div onClick={() => setFabOpen(false)} style={{ position: 'fixed', inset: 0, zIndex: 49 }} aria-hidden="true" />
       )}
       {!activeDiary && (
-        <div style={{ position: 'fixed', right: 16, bottom: 88, zIndex: 50, display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 8 }}>
+        <div
+          style={{
+            position: 'fixed',
+            right: 16,
+            bottom: 88,
+            zIndex: 50,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-end',
+            gap: 8,
+          }}
+        >
           {fabOpen && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 7, padding: 10, borderRadius: 18, background: 'rgba(20,20,25,0.97)', border: '1px solid rgba(255,255,255,0.13)', boxShadow: '0 14px 36px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)', minWidth: 176 }}>
-              {([
-                [{ icon: 'moon', label: 'Сон' }, () => { setFabOpen(false); setAddSleepOpen(true); }],
-                [{ icon: 'heart', label: 'Давление' }, () => { setFabOpen(false); setAddBPOpen(true); }],
-                [{ icon: 'kettlebell', label: 'Вес' }, () => { setFabOpen(false); setAddWeightOpen(true); }],
-                [{ icon: 'syringe', label: 'Инъекция' }, () => { setFabOpen(false); setAddInjectionOpen(true); }],
-                [{ icon: 'cross', label: 'Здоровье' }, () => { setFabOpen(false); setAddHealthOpen(true); }],
-                [{ icon: 'activity', label: 'Кардио' }, () => { setFabOpen(false); setAddCardioOpen(true); }],
-              ] as const).map(([{ icon, label }, onClick], index) => (
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 7,
+                padding: 10,
+                borderRadius: 18,
+                background: 'rgba(20,20,25,0.97)',
+                border: '1px solid rgba(255,255,255,0.13)',
+                boxShadow: '0 14px 36px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.06)',
+                minWidth: 176,
+              }}
+            >
+              {(
+                [
+                  [
+                    { icon: 'moon', label: 'Сон' },
+                    () => {
+                      setFabOpen(false);
+                      setAddSleepOpen(true);
+                    },
+                  ],
+                  [
+                    { icon: 'heart', label: 'Давление' },
+                    () => {
+                      setFabOpen(false);
+                      setAddBPOpen(true);
+                    },
+                  ],
+                  [
+                    { icon: 'kettlebell', label: 'Вес' },
+                    () => {
+                      setFabOpen(false);
+                      setAddWeightOpen(true);
+                    },
+                  ],
+                  [
+                    { icon: 'syringe', label: 'Инъекция' },
+                    () => {
+                      setFabOpen(false);
+                      setAddInjectionOpen(true);
+                    },
+                  ],
+                  [
+                    { icon: 'cross', label: 'Здоровье' },
+                    () => {
+                      setFabOpen(false);
+                      setAddHealthOpen(true);
+                    },
+                  ],
+                  [
+                    { icon: 'activity', label: 'Кардио' },
+                    () => {
+                      setFabOpen(false);
+                      setAddCardioOpen(true);
+                    },
+                  ],
+                ] as const
+              ).map(([{ icon, label }, onClick], index) => (
                 <button
                   key={label}
                   onClick={onClick}
@@ -2053,7 +2456,7 @@ const exportAllDiariesPdf = () => {
             </div>
           )}
           <button
-            onClick={() => setFabOpen(v => !v)}
+            onClick={() => setFabOpen((v) => !v)}
             aria-label={fabOpen ? 'Закрыть меню' : 'Быстро добавить запись'}
             style={{
               width: 56,
@@ -2065,7 +2468,8 @@ const exportAllDiariesPdf = () => {
               fontSize: 28,
               fontWeight: 800,
               cursor: 'pointer',
-              boxShadow: '0 10px 26px rgba(52,211,153,0.35), 0 2px 8px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.3)',
+              boxShadow:
+                '0 10px 26px rgba(52,211,153,0.35), 0 2px 8px rgba(0,0,0,0.25), inset 0 1px 0 rgba(255,255,255,0.3)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',

@@ -53,7 +53,7 @@ vi.mock('../../../../core/apk-share', () => ({
 
 /** Удаление базы пространства: «отключиться» обязано унести и её, а не только ключи. */
 const dbCalls = vi.hoisted(() => ({ deleted: [] as string[][] }));
-vi.mock('../../../../core/db', async importOriginal => {
+vi.mock('../../../../core/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/db')>();
   return {
     ...actual,
@@ -93,7 +93,10 @@ const stubReload = () => {
   return {
     reload,
     restore: () =>
-      Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload: original } }),
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...window.location, reload: original },
+      }),
   };
 };
 
@@ -125,10 +128,15 @@ afterEach(() => {
 describe('тренер: код для телефона атлета', () => {
   it('без пространств объясняет, что делать, и не даёт создать код', () => {
     const { container } = render(
-      <CoachDeviceInviteCard spaces={[{ id: 'home', athleteId: null, label: 'Мои данные', createdAt: '' }]} onAudit={() => {}} />,
+      <CoachDeviceInviteCard
+        spaces={[{ id: 'home', athleteId: null, label: 'Мои данные', createdAt: '' }]}
+        onAudit={() => {}}
+      />,
     );
     expect(container.querySelector('[data-coach="device-invite-create"]')).toBeNull();
-    expect(container.querySelector('[data-coach="device-invite-empty"]')?.textContent).toContain('нет ни одного пространства');
+    expect(container.querySelector('[data-coach="device-invite-empty"]')?.textContent).toContain(
+      'нет ни одного пространства',
+    );
   });
 
   it('создаёт код, переносит данные и пишет событие', async () => {
@@ -152,7 +160,9 @@ describe('тренер: код для телефона атлета', () => {
     const { container } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
     fireEvent.click(container.querySelector('[data-coach="device-invite-create"]') as HTMLElement);
     await waitFor(() =>
-      expect(container.querySelector('[data-coach="device-invite-error"]')?.textContent).toContain('Не удалось перенести'),
+      expect(container.querySelector('[data-coach="device-invite-error"]')?.textContent).toContain(
+        'Не удалось перенести',
+      ),
     );
     // токен мог появиться, но migratedAt нет → код не показан
     expect(container.querySelector('[data-coach="device-invite-code"]')).toBeNull();
@@ -184,6 +194,24 @@ describe('тренер: код для телефона атлета', () => {
     fireEvent.click(revoke());
     await waitFor(() => expect(kv.purge).toHaveBeenCalledWith([SID]));
     await waitFor(() => expect(container.querySelector('[data-coach="device-invite-code"]')).toBeNull());
+  });
+
+  it('удалённое пространство не оставляет пустой выбор в списке', () => {
+    const SID2 = athleteSpaceId('petrov');
+    let reg = upsertSpace(emptyRegistry(), { id: SID, athleteId: 'ivanov', label: 'Иван' }).registry;
+    reg = upsertSpace(reg, { id: SID2, athleteId: 'petrov', label: 'Пётр' }).registry;
+    writeRegistryToStorage(setActiveSpace(reg, 'home'));
+    _resetDataSpaceCache();
+    const spaces = readRegistryFromStorage().spaces;
+
+    const { container, rerender } = render(<CoachDeviceInviteCard spaces={spaces} onAudit={() => {}} />);
+    const select = () => container.querySelector('[data-coach="device-invite-space"]') as HTMLSelectElement;
+    fireEvent.change(select(), { target: { value: SID2 } });
+    expect(select().value).toBe(SID2);
+
+    // Пётра убрали из реестра — выбор обязан вернуться на существующее пространство.
+    rerender(<CoachDeviceInviteCard spaces={spaces.filter((s) => s.id !== SID2)} onAudit={() => {}} />);
+    expect(select().value).toBe(SID);
   });
 });
 
@@ -257,7 +285,8 @@ describe('атлет: подключение по коду', () => {
     expect(container.textContent).toContain('Отключиться');
   });
 
-  it('атлету сразу сказано, что его прошлые записи не переезжают к тренеру', () => {    const { container } = render(
+  it('атлету сразу сказано, что его прошлые записи не переезжают к тренеру', () => {
+    const { container } = render(
       <CoachDeviceInviteCard
         spaces={[{ id: 'home', athleteId: null, label: 'Мои данные', createdAt: '' }]}
         onAudit={() => {}}

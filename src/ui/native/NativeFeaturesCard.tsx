@@ -5,7 +5,8 @@
 
 import React, { useState } from 'react';
 import { NativeIcon } from './NativeIcons';
-import { notifyLocal, pickPhoto, shareText } from '../../core/native-bridge';
+import { pickPhoto, shareText } from '../../core/native-bridge';
+import { sendTestNotification } from '../../core/notifications';
 import { getLocale } from '../../data/interactions-labels';
 
 function strings() {
@@ -23,8 +24,7 @@ function strings() {
       check: 'Check',
       failPermissions: 'Failed — check the app permissions in Android settings',
       pushOk: '✅ Notification sent — if it never arrives, allow notifications for the app',
-      pushFail:
-        'Failed — allow notifications: Settings → Apps → Health Engine → Notifications',
+      pushFail: 'Failed — allow notifications: Settings → Apps → Health Engine → Notifications',
       cameraCancel: 'Cancelled. When picking “Camera”, allow camera access once',
       cameraOk: (format: string) => `✅ Photo received (${format}) — camera and gallery work`,
       shareOk: '✅ Share dialog opened',
@@ -51,8 +51,7 @@ function strings() {
     check: 'Проверить',
     failPermissions: 'Не получилось — проверьте разрешения приложения в настройках Android',
     pushOk: '✅ Уведомление отправлено — если не пришло, разрешите уведомления для приложения',
-    pushFail:
-      'Не получилось — разрешите уведомления: Настройки → Приложения → Health Engine → Уведомления',
+    pushFail: 'Не получилось — разрешите уведомления: Настройки → Приложения → Health Engine → Уведомления',
     cameraCancel: 'Отменено. При выборе «Камера» разрешите доступ к камере один раз',
     cameraOk: (format: string) => `✅ Фото получено (${format}) — камера и галерея работают`,
     shareOk: '✅ Диалог шаринга открыт',
@@ -86,7 +85,7 @@ export const NativeFeaturesCard: React.FC = () => {
 
   const testPush = () =>
     run('push', async () => {
-      const ok = await notifyLocal(T.pushTitle, T.pushBody);
+      const ok = await sendTestNotification(T.pushTitle, T.pushBody);
       return ok ? T.pushOk : T.pushFail;
     });
 
@@ -106,7 +105,9 @@ export const NativeFeaturesCard: React.FC = () => {
   return (
     <div className="native-feature-card" aria-label={T.cardLabel}>
       <div className="native-feature-head">
-        <span className="native-feature-icon" style={{ color: 'var(--accent-contrast)' }}><NativeIcon name="zap" size={20} /></span>
+        <span className="native-feature-icon" style={{ color: 'var(--accent-contrast)' }}>
+          <NativeIcon name="zap" size={20} />
+        </span>
         <div>
           <div className="native-feature-title">{T.title}</div>
           <div className="native-feature-sub">{T.sub}</div>
@@ -114,7 +115,9 @@ export const NativeFeaturesCard: React.FC = () => {
       </div>
       <div className="native-feature-list">
         <div className="native-feature-row">
-          <span className="native-feature-row-icon"><NativeIcon name="bell" size={15} /></span>
+          <span className="native-feature-row-icon">
+            <NativeIcon name="bell" size={15} />
+          </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">{T.notifName}</div>
             <div className="native-feature-row-desc">{T.notifDesc}</div>
@@ -124,7 +127,9 @@ export const NativeFeaturesCard: React.FC = () => {
           </button>
         </div>
         <div className="native-feature-row">
-          <span className="native-feature-row-icon"><NativeIcon name="camera" size={15} /></span>
+          <span className="native-feature-row-icon">
+            <NativeIcon name="camera" size={15} />
+          </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">{T.cameraName}</div>
             <div className="native-feature-row-desc">{T.cameraDesc}</div>
@@ -134,7 +139,9 @@ export const NativeFeaturesCard: React.FC = () => {
           </button>
         </div>
         <div className="native-feature-row">
-          <span className="native-feature-row-icon"><NativeIcon name="share" size={15} /></span>
+          <span className="native-feature-row-icon">
+            <NativeIcon name="share" size={15} />
+          </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">{T.shareName}</div>
             <div className="native-feature-row-desc">{T.shareDesc}</div>

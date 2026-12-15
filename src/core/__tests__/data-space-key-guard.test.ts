@@ -42,6 +42,11 @@ const KNOWN_DEVICE_LITERALS = new Set<string>([
   'he_lift_master_onboard_v1',
   'he_biometry_enabled',
   'he_biometry_lock',
+  'he_reminders_v1',
+  'he_pharma_remind_v1',
+  'he_note_media_key_v1',
+  'he_notify_prefs_v1',
+  'he_notify_due_ids_v1',
 ]);
 
 /**
@@ -108,7 +113,7 @@ describe('страж изоляции ключей', () => {
   });
 
   it('ключи данных атлета никогда не устройственные', () => {
-    const leaked = MUST_BE_SPACE_KEYS.filter(k => isDeviceLevelKey(k));
+    const leaked = MUST_BE_SPACE_KEYS.filter((k) => isDeviceLevelKey(k));
     expect(leaked).toEqual([]);
   });
 });

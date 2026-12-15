@@ -472,6 +472,33 @@ describe('виды и группировка', () => {
         .sort(),
     ).toEqual(['high', 'none']);
   });
+
+  it('sortBy применяется внутри групп (priority + title)', () => {
+    let s = emptyCoachPlanner();
+    s = addCoachTask(s, { title: 'Яблоко', date: today, time: '09:00', priority: 'high' }, { id: 'a' }).store;
+    s = addCoachTask(s, { title: 'Апельсин', date: today, time: '10:00', priority: 'high' }, { id: 'b' }).store;
+    s = addCoachTask(s, { title: 'Банан', date: today, time: '11:00', priority: 'low' }, { id: 'c' }).store;
+    seed(s);
+
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.change(container.querySelector('[data-planner="group-by"]') as HTMLSelectElement, {
+      target: { value: 'priority' },
+    });
+    const highGroup = (): HTMLElement =>
+      container.querySelector('[data-planner="group"][data-group="high"]') as HTMLElement;
+    expect(Array.from(highGroup().querySelectorAll('[data-planner="item"]')).map((el) => el.textContent)).toEqual([
+      expect.stringContaining('Яблоко'),
+      expect.stringContaining('Апельсин'),
+    ]);
+
+    fireEvent.change(container.querySelector('[data-planner="sort-by"]') as HTMLSelectElement, {
+      target: { value: 'title' },
+    });
+    expect(Array.from(highGroup().querySelectorAll('[data-planner="item"]')).map((el) => el.textContent)).toEqual([
+      expect.stringContaining('Апельсин'),
+      expect.stringContaining('Яблоко'),
+    ]);
+  });
 });
 
 describe('видимость новой задачи', () => {
@@ -677,7 +704,28 @@ describe('просроченное', () => {
   });
 });
 
-describe('серия, залипшие фильтры и клавиатура', () => {
+describe('серия, залипшие фильтры, быстрый ввод и клавиатура', () => {
+  it('после добавления повтор/приоритет/список не залипают на следующей задаче', () => {
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.change(container.querySelector('[data-planner="repeat"]') as HTMLSelectElement, {
+      target: { value: 'daily' },
+    });
+    fireEvent.change(container.querySelector('[data-planner="priority"]') as HTMLSelectElement, {
+      target: { value: 'high' },
+    });
+    fireEvent.change(container.querySelector('[data-planner="list"]') as HTMLSelectElement, {
+      target: { value: 'training' },
+    });
+    addTask(container, 'Первая');
+    expect((container.querySelector('[data-planner="repeat"]') as HTMLSelectElement).value).toBe('none');
+    expect((container.querySelector('[data-planner="priority"]') as HTMLSelectElement).value).toBe('none');
+    expect((container.querySelector('[data-planner="list"]') as HTMLSelectElement).value).toBe('inbox');
+
+    addTask(container, 'Вторая');
+    const second = readCoachPlanner(localStorage).items.find((t) => t.title === 'Вторая');
+    expect(second).toMatchObject({ repeat: 'none', priority: 'none', list: 'inbox' });
+  });
+
   it('«следующее вхождение» сдвигает серию, показывает новый день и начинает чеклист заново', () => {
     let s = addCoachTask(emptyCoachPlanner(), { title: 'Зарядка', date: today, repeat: 'daily' }, { id: 'r' }).store;
     s = addCoachSubtask(s, 'r', 'Разминка', { id: 's1' });
@@ -699,6 +747,47 @@ describe('серия, залипшие фильтры и клавиатура', 
     );
     expect(items(container)).toHaveLength(1);
     expect(items(container)[0].textContent).toContain('Зарядка');
+  });
+
+  it('«следующее вхождение» сохраняет несохранённые правки карточки', () => {
+    seed(
+      addCoachTask(
+        emptyCoachPlanner(),
+        { title: 'Зарядка', date: today, note: 'старая заметка', repeat: 'daily' },
+        { id: 'r' },
+      ).store,
+    );
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-planner="detail-title"]') as HTMLInputElement, {
+      target: { value: 'Новая зарядка' },
+    });
+    fireEvent.change(container.querySelector('[data-planner="detail-note"]') as HTMLTextAreaElement, {
+      target: { value: 'новая заметка' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-skip"]') as HTMLElement);
+
+    const moved = readCoachPlanner(localStorage).items[0];
+    expect(moved).toMatchObject({
+      title: 'Новая зарядка',
+      note: 'новая заметка',
+      date: shiftIsoDate(today, 1),
+      done: false,
+    });
+  });
+
+  it('«следующее вхождение» с пустым названием не двигает задачу и показывает ошибку', () => {
+    seed(addCoachTask(emptyCoachPlanner(), { title: 'Зарядка', date: today, repeat: 'daily' }, { id: 'r' }).store);
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-planner="detail-title"]') as HTMLInputElement, {
+      target: { value: '   ' },
+    });
+    fireEvent.click(container.querySelector('[data-planner="detail-skip"]') as HTMLElement);
+    expect(container.querySelector('[data-planner="detail-error"]')?.textContent).toContain('Название задачи пустое');
+    const task = readCoachPlanner(localStorage).items[0];
+    expect(task.title).toBe('Зарядка');
+    expect(task.date).toBe(today);
   });
 
   it('активный тег не теряется при смене дня и сбрасывается кнопкой', () => {
@@ -735,6 +824,22 @@ describe('серия, залипшие фильтры и клавиатура', 
     expect(container.querySelector('[data-planner="detail"]')).not.toBeNull();
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(container.querySelector('[data-planner="detail"]')).toBeNull();
+  });
+
+  it('«Точно?» сбрасывается при выборе другого дня и не удаляет со второго случайного клика', () => {
+    seed(addCoachTask(emptyCoachPlanner(), { title: 'Задача', date: today }, { id: 'a' }).store);
+    const { container } = render(<ProfilePlannerTab />);
+    const del = (): HTMLElement => container.querySelector('[data-planner="delete"]') as HTMLElement;
+    fireEvent.click(del());
+    expect(del().textContent).toContain('Точно?');
+
+    fireEvent.click(container.querySelector(`[data-planner="cell"][data-date="${tomorrow}"]`) as HTMLElement);
+    fireEvent.click(container.querySelector(`[data-planner="cell"][data-date="${today}"]`) as HTMLElement);
+    expect(del().textContent).not.toContain('Точно?');
+
+    fireEvent.click(del());
+    expect(readCoachPlanner(localStorage).items).toHaveLength(1);
+    expect(del().textContent).toContain('Точно?');
   });
 
   it('удаление можно отменить кнопкой «Вернуть»', () => {

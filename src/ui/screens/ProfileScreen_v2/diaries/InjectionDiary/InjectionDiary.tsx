@@ -116,9 +116,39 @@ const Metric: React.FC<{ label: string; value: React.ReactNode; tone?: string }>
   value,
   tone = colors.primary,
 }) => (
-    <div className="diary-card" style={{ ...card, minWidth: 138, flex: '1 1 138px', background: `linear-gradient(135deg, ${withAlpha(tone, '14')}, transparent 70%), rgba(28,28,32,0.72)`, borderLeft: `2px solid ${withAlpha(tone, '88')}`, position: 'relative', overflow: 'hidden' }}>
-    <div aria-hidden="true" style={{ position: 'absolute', inset: 0, background: `radial-gradient(360px 80px at 14% 0%, ${withAlpha(tone, '12')}, transparent 62%)`, pointerEvents: 'none' }} />
-    <div style={{ ...labelStyle, marginBottom: 6, position: 'relative', color: 'rgba(255,255,255,0.44)', fontWeight: 700, letterSpacing: '0.5px' }}>{label}</div>
+  <div
+    className="diary-card"
+    style={{
+      ...card,
+      minWidth: 138,
+      flex: '1 1 138px',
+      background: `linear-gradient(135deg, ${withAlpha(tone, '14')}, transparent 70%), rgba(28,28,32,0.72)`,
+      borderLeft: `2px solid ${withAlpha(tone, '88')}`,
+      position: 'relative',
+      overflow: 'hidden',
+    }}
+  >
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        background: `radial-gradient(360px 80px at 14% 0%, ${withAlpha(tone, '12')}, transparent 62%)`,
+        pointerEvents: 'none',
+      }}
+    />
+    <div
+      style={{
+        ...labelStyle,
+        marginBottom: 6,
+        position: 'relative',
+        color: 'rgba(255,255,255,0.44)',
+        fontWeight: 700,
+        letterSpacing: '0.5px',
+      }}
+    >
+      {label}
+    </div>
     <strong style={{ fontSize: 21, color: tone, position: 'relative', letterSpacing: '-0.3px' }}>{value}</strong>
   </div>
 );
@@ -167,8 +197,12 @@ const ZoneMap: React.FC<{
                 cursor: 'pointer',
                 fontSize: 12.5,
                 fontWeight: isSelected ? 800 : 600,
-                background: isSelected ? c.bg.replace('.15', '.25').replace('.12', '.2').replace('.10', '.18').replace('.10', '.18') : c.bg,
-                border: missed ? `2px dashed ${isSelected ? '#fff' : '#fca5a5'}` : `1px solid ${isSelected ? c.text : c.border}`,
+                background: isSelected
+                  ? c.bg.replace('.15', '.25').replace('.12', '.2').replace('.10', '.18').replace('.10', '.18')
+                  : c.bg,
+                border: missed
+                  ? `2px dashed ${isSelected ? '#fff' : '#fca5a5'}`
+                  : `1px solid ${isSelected ? c.text : c.border}`,
                 boxShadow: isSelected ? `0 4px 14px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.1)` : 'none',
                 color: isSelected ? '#fff' : c.text,
                 transition: 'all 0.15s',
@@ -190,12 +224,69 @@ const ZoneMap: React.FC<{
           );
         })}
       </div>
-      <div style={{ display: 'flex', gap: 12, marginTop: 10, fontSize: 11, color: 'rgba(255,255,255,0.6)', flexWrap: 'wrap', lineHeight: 1.5 }}>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 12, height: 12, borderRadius: 4, background: 'rgba(0,230,138,.2)', border: '1px solid rgba(0,230,138,.3)' }} /> Свежая (&lt;3д)</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 12, height: 12, borderRadius: 4, background: 'rgba(59,130,246,.15)', border: '1px solid rgba(59,130,246,.25)' }} /> 3-7д</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 12, height: 12, borderRadius: 4, background: 'rgba(245,158,11,.15)', border: '1px solid rgba(245,158,11,.3)' }} /> 7-14д</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 12, height: 12, borderRadius: 4, background: 'rgba(239,68,68,.15)', border: '1px solid rgba(239,68,68,.3)' }} /> ≥14д</span>
-        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}><span style={{ width: 12, height: 12, borderRadius: 4, border: '2px dashed #fca5a5' }} /> ⏭ пропущена по расписанию</span>
+      <div
+        style={{
+          display: 'flex',
+          gap: 12,
+          marginTop: 10,
+          fontSize: 11,
+          color: 'rgba(255,255,255,0.6)',
+          flexWrap: 'wrap',
+          lineHeight: 1.5,
+        }}
+      >
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 4,
+              background: 'rgba(0,230,138,.2)',
+              border: '1px solid rgba(0,230,138,.3)',
+            }}
+          />{' '}
+          Свежая (&lt;3д)
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 4,
+              background: 'rgba(59,130,246,.15)',
+              border: '1px solid rgba(59,130,246,.25)',
+            }}
+          />{' '}
+          3-7д
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 4,
+              background: 'rgba(245,158,11,.15)',
+              border: '1px solid rgba(245,158,11,.3)',
+            }}
+          />{' '}
+          7-14д
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <span
+            style={{
+              width: 12,
+              height: 12,
+              borderRadius: 4,
+              background: 'rgba(239,68,68,.15)',
+              border: '1px solid rgba(239,68,68,.3)',
+            }}
+          />{' '}
+          ≥14д
+        </span>
+        <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <span style={{ width: 12, height: 12, borderRadius: 4, border: '2px dashed #fca5a5' }} /> ⏭ пропущена по
+          расписанию
+        </span>
       </div>
     </div>
   );
@@ -231,11 +322,14 @@ const InjectionEditor: React.FC<{
   });
   const advice = getZoneTechniqueAdvice(draft.zone);
   const overVolume = advice ? draft.volumeMl > advice.maxVolumeMl : false;
-  const waterConflict = advice?.solutionType === 'водный' && (draft.technique === 'im' || draft.technique === 'subq_oil');
+  const waterConflict =
+    advice?.solutionType === 'водный' && (draft.technique === 'im' || draft.technique === 'subq_oil');
   const valid = () => !!draft.date && !!draft.substance.trim() && !!draft.dose.trim() && !overVolume;
   const confirmIfWaterConflict = (): boolean => {
     if (!waterConflict) return true;
-    return window.confirm(`Зона «${advice ? zoneLabel(draft.zone) : draft.zone}» — только водные растворы. Масляный в/м не рекомендуется. Всё равно сохранить?`);
+    return window.confirm(
+      `Зона «${advice ? zoneLabel(draft.zone) : draft.zone}» — только водные растворы. Масляный в/м не рекомендуется. Всё равно сохранить?`,
+    );
   };
   const save = () => {
     if (!valid()) return;
@@ -329,7 +423,8 @@ const InjectionEditor: React.FC<{
               const over = draft.volumeMl > advice.maxVolumeMl;
               return (
                 <small style={{ display: 'block', marginTop: 3, color: over ? '#fca5a5' : colors.textMuted }}>
-                  💡 {over ? '⚠ ' : ''}Макс. объём зоны: {advice.maxVolumeMl} мл · игла {advice.needleGauge} × {advice.needleLength} · {advice.angle}
+                  💡 {over ? '⚠ ' : ''}Макс. объём зоны: {advice.maxVolumeMl} мл · игла {advice.needleGauge} ×{' '}
+                  {advice.needleLength} · {advice.angle}
                 </small>
               );
             })()}
@@ -450,7 +545,12 @@ const InjectionEditor: React.FC<{
           </button>
           {onSaveMore && (
             <button
-              style={{ ...button, background: colors.primaryDim, color: colors.primary, opacity: overVolume ? 0.45 : 1 }}
+              style={{
+                ...button,
+                background: colors.primaryDim,
+                color: colors.primary,
+                opacity: overVolume ? 0.45 : 1,
+              }}
               onClick={saveAndMore}
               disabled={!draft.date || !draft.substance.trim() || !draft.dose.trim() || overVolume}
               title={overVolume ? `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны` : undefined}
@@ -459,10 +559,22 @@ const InjectionEditor: React.FC<{
             </button>
           )}
           <button
-            style={{ ...button, background: colors.primary, color: '#07130e', fontWeight: 800, opacity: overVolume ? 0.45 : 1, display:'inline-flex', alignItems:'center', gap:6, justifyContent:'center' }}
+            style={{
+              ...button,
+              background: colors.primary,
+              color: '#07130e',
+              fontWeight: 800,
+              opacity: overVolume ? 0.45 : 1,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 6,
+              justifyContent: 'center',
+            }}
             onClick={save}
             disabled={!draft.date || !draft.substance.trim() || !draft.dose.trim() || overVolume}
-            title={overVolume ? `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны — уменьшите объём` : undefined}
+            title={
+              overVolume ? `Объём превышает максимум ${advice?.maxVolumeMl} мл для зоны — уменьшите объём` : undefined
+            }
           >
             <NativeIcon name="check" size={13} /> Сохранить
           </button>
@@ -504,23 +616,45 @@ const ScheduleItemEditor: React.FC<{
   const valid = () => !!item.substance.trim() && !!item.dose.trim() && item.daysOfWeek.length > 0;
   return (
     <div style={{ ...card, marginBottom: 12, borderColor: 'rgba(245,158,11,.4)' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 10 }}>
+      <div
+        style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12, gap: 10 }}
+      >
         <h3 style={{ margin: 0, fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
           {initial ? '✎ Редактировать пункт расписания' : '➕ Новый пункт расписания'}
         </h3>
-        <button style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }} onClick={onClose} aria-label="Закрыть редактор расписания">
+        <button
+          style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
+          onClick={onClose}
+          aria-label="Закрыть редактор расписания"
+        >
           ✕
         </button>
       </div>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginBottom: 8 }}>
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(150px,1fr))', gap: 8, marginBottom: 8 }}
+      >
         <Field label="Препарат">
-          <input value={item.substance} onChange={(e) => setItem((c) => ({ ...c, substance: e.target.value }))} placeholder="Тестостерон энантат" style={inputStyle} />
+          <input
+            value={item.substance}
+            onChange={(e) => setItem((c) => ({ ...c, substance: e.target.value }))}
+            placeholder="Тестостерон энантат"
+            style={inputStyle}
+          />
         </Field>
         <Field label="Доза">
-          <input value={item.dose} onChange={(e) => setItem((c) => ({ ...c, dose: e.target.value }))} placeholder="250 мг" style={inputStyle} />
+          <input
+            value={item.dose}
+            onChange={(e) => setItem((c) => ({ ...c, dose: e.target.value }))}
+            placeholder="250 мг"
+            style={inputStyle}
+          />
         </Field>
         <Field label="Зона">
-          <select value={item.zone || 'glute_dorsal'} onChange={(e) => setItem((c) => ({ ...c, zone: e.target.value }))} style={selectStyle}>
+          <select
+            value={item.zone || 'glute_dorsal'}
+            onChange={(e) => setItem((c) => ({ ...c, zone: e.target.value }))}
+            style={selectStyle}
+          >
             {INJECTION_ZONES.map((z) => (
               <option key={z.id} value={z.id}>
                 {z.label}
@@ -529,7 +663,11 @@ const ScheduleItemEditor: React.FC<{
           </select>
         </Field>
         <Field label="Техника">
-          <select value={item.technique || 'im'} onChange={(e) => setItem((c) => ({ ...c, technique: e.target.value }))} style={selectStyle}>
+          <select
+            value={item.technique || 'im'}
+            onChange={(e) => setItem((c) => ({ ...c, technique: e.target.value }))}
+            style={selectStyle}
+          >
             {TECHNIQUES.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.label}
@@ -569,7 +707,16 @@ const ScheduleItemEditor: React.FC<{
           Отмена
         </button>
         <button
-          style={{ ...button, background: colors.primary, color: '#07130e', fontWeight: 800, display:'inline-flex', alignItems:'center', gap:6, justifyContent:'center' }}
+          style={{
+            ...button,
+            background: colors.primary,
+            color: '#07130e',
+            fontWeight: 800,
+            display: 'inline-flex',
+            alignItems: 'center',
+            gap: 6,
+            justifyContent: 'center',
+          }}
           onClick={() => valid() && onSave(item)}
           disabled={!valid()}
         >
@@ -597,7 +744,9 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
   const [trendDays, setTrendDays] = useState(7);
   const [doseRangeDays, setDoseRangeDays] = useState(7);
   const [schedule, setSchedule] = useState<InjectionScheduleItem[]>([]);
-  const [scheduleEditor, setScheduleEditor] = useState<{ open: boolean; item?: InjectionScheduleItem }>({ open: false });
+  const [scheduleEditor, setScheduleEditor] = useState<{ open: boolean; item?: InjectionScheduleItem }>({
+    open: false,
+  });
   const [adviceSubstance, setAdviceSubstance] = useState('');
   const chartRef = useRef<SVGSVGElement>(null);
 
@@ -626,7 +775,10 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
   const zoneTechniqueMatrix = useMemo(() => getZoneTechniqueMatrix(entries), [entries]);
   const repeatLast = useMemo(() => getLastInjection(entries), [entries]);
   const zoneAdvice = useMemo(() => getZoneTechniqueAdvice(selectedZone), [selectedZone]);
-  const uniqueSubstances = useMemo(() => [...new Set(entries.map((e) => e.substance.trim()).filter(Boolean))], [entries]);
+  const uniqueSubstances = useMemo(
+    () => [...new Set(entries.map((e) => e.substance.trim()).filter(Boolean))],
+    [entries],
+  );
   useEffect(() => {
     if (!adviceSubstance && uniqueSubstances.length) setAdviceSubstance(uniqueSubstances[0]);
   }, [uniqueSubstances, adviceSubstance]);
@@ -758,12 +910,15 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
     );
     // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM внутри строки).
     void import('../../../../../core/apk-share').then(({ saveTextFileApk }) =>
-      saveTextFileApk(`injection-diary-${todayLocalStr()}.csv`, `\ufeff${head.map(cell).join(',')}\n${body.join('\n')}`, 'text/csv;charset=utf-8'),
+      saveTextFileApk(
+        `injection-diary-${todayLocalStr()}.csv`,
+        `\ufeff${head.map(cell).join(',')}\n${body.join('\n')}`,
+        'text/csv;charset=utf-8',
+      ),
     );
   };
   const print = () => {
-    const html =
-      `<html><head><title>Дневник инъекций</title><style>body{font:12px Arial;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}h1{color:#111}</style></head><body><h1>Дневник инъекций</h1><p>Всего: ${stats.totalInjections}; средняя боль: ${stats.avgPain ?? '—'}; PIP: ${stats.avgPip ?? '—'}</p><table><tr><th>Дата</th><th>Препарат</th><th>Доза</th><th>Зона</th><th>PIP</th><th>Боль</th><th>Осложнения</th></tr>${entries.map((entry) => `<tr><td>${escapeHtml(entry.date)}</td><td>${escapeHtml(entry.substance)}</td><td>${escapeHtml(entry.dose)}</td><td>${escapeHtml(zoneLabel(entry.zone))}</td><td>${entry.pipLevel}/10</td><td>${entry.painLevel}/10</td><td>${escapeHtml([entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура'].filter(Boolean).join(', ') || '—')}</td></tr>`).join('')}</table></body></html>`;
+    const html = `<html><head><title>Дневник инъекций</title><style>body{font:12px Arial;color:#111}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:5px}h1{color:#111}</style></head><body><h1>Дневник инъекций</h1><p>Всего: ${stats.totalInjections}; средняя боль: ${stats.avgPain ?? '—'}; PIP: ${stats.avgPip ?? '—'}</p><table><tr><th>Дата</th><th>Препарат</th><th>Доза</th><th>Зона</th><th>PIP</th><th>Боль</th><th>Осложнения</th></tr>${entries.map((entry) => `<tr><td>${escapeHtml(entry.date)}</td><td>${escapeHtml(entry.substance)}</td><td>${escapeHtml(entry.dose)}</td><td>${escapeHtml(zoneLabel(entry.zone))}</td><td>${entry.pipLevel}/10</td><td>${entry.painLevel}/10</td><td>${escapeHtml([entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура'].filter(Boolean).join(', ') || '—')}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void import('../../../../../core/apk-share').then(({ printHtmlApk }) =>
       printHtmlApk(html, `injection-diary-${todayLocalStr()}.html`),
@@ -805,10 +960,20 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
     <div
       className="injection-window diary-scrollbar"
       style={{
-        position: 'fixed', inset: 0, top: 0, left: 0, right: 0, bottom: 0, zIndex: 2000,
+        position: 'fixed',
+        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 2000,
         background:
           'radial-gradient(1000px 560px at 14% -12%, rgba(245,158,11,0.13), transparent 64%), radial-gradient(780px 460px at 100% -6%, rgba(245,158,11,0.07), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
-        color: colors.text, overflowY: 'auto', overflowX: 'hidden', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
+        color: colors.text,
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        WebkitOverflowScrolling: 'touch',
+        overscrollBehavior: 'contain',
       }}
     >
       <style>{`
@@ -826,34 +991,40 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
       `}</style>
       <DiaryHeader
         accent={ACCENT}
-        title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><NativeIcon name="syringe" size={18} /> Инъекции</span>}
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <NativeIcon name="syringe" size={18} /> Инъекции
+          </span>
+        }
         count={entries.length}
         onClose={onClose}
         onAdd={() => setEditor({ open: true })}
         addLabel="＋ Добавить"
-        onToday={repeatLast
-          ? () => {
-              const last = entries[entries.length - 1];
-              setRepeatDraft({
-                date: todayLocalStr(),
-                substance: last.substance,
-                dose: last.dose,
-                zone: last.zone,
-                side: last.side,
-                volumeMl: last.volumeMl,
-                needleGauge: last.needleGauge,
-                technique: last.technique,
-                painLevel: 0,
-                pipLevel: 0,
-                swelling: 0,
-                redness: false,
-                lump: false,
-                bruise: false,
-                notes: '',
-              });
-              setEditor({ open: true });
-            }
-          : undefined}
+        onToday={
+          repeatLast
+            ? () => {
+                const last = entries[entries.length - 1];
+                setRepeatDraft({
+                  date: todayLocalStr(),
+                  substance: last.substance,
+                  dose: last.dose,
+                  zone: last.zone,
+                  side: last.side,
+                  volumeMl: last.volumeMl,
+                  needleGauge: last.needleGauge,
+                  technique: last.technique,
+                  painLevel: 0,
+                  pipLevel: 0,
+                  swelling: 0,
+                  redness: false,
+                  lump: false,
+                  bruise: false,
+                  notes: '',
+                });
+                setEditor({ open: true });
+              }
+            : undefined
+        }
         todayLabel="↻ Повторить"
         undoActive={!!undo}
         onUndo={restore}
@@ -873,7 +1044,13 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
               style={mode === value ? chipActive(ACCENT) : chip(ACCENT)}
               onClick={() => setMode(value)}
             >
-              {value === 'journal' ? '📋 Журнал' : value === 'stats' ? '📊 Статистика' : value === 'chart' ? '📈 График боли / PIP' : '📅 Расписание'}
+              {value === 'journal'
+                ? '📋 Журнал'
+                : value === 'stats'
+                  ? '📊 Статистика'
+                  : value === 'chart'
+                    ? '📈 График боли / PIP'
+                    : '📅 Расписание'}
             </button>
           ))}
         </div>
@@ -882,20 +1059,25 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
             style={{
               ...card,
               marginBottom: 12,
-              background: anomalies.some(a => a.severity === 'danger') ? 'rgba(239,68,68,.08)' : 'rgba(245,158,11,.08)',
-              border: `1px solid ${anomalies.some(a => a.severity === 'danger') ? 'rgba(239,68,68,.25)' : 'rgba(245,158,11,.25)'}`,
+              background: anomalies.some((a) => a.severity === 'danger')
+                ? 'rgba(239,68,68,.08)'
+                : 'rgba(245,158,11,.08)',
+              border: `1px solid ${anomalies.some((a) => a.severity === 'danger') ? 'rgba(239,68,68,.25)' : 'rgba(245,158,11,.25)'}`,
             }}
           >
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
               <span style={{ fontSize: 18 }}>⚠️</span>
               <div style={{ flex: 1, minWidth: 180 }}>
-                <strong style={{ color: anomalies.some(a => a.severity === 'danger') ? '#fca5a5' : '#fcd34d' }}>
-                  {anomalies.filter(a => a.severity === 'danger').length > 0
-                    ? `Критических аномалий: ${anomalies.filter(a => a.severity === 'danger').length}`
+                <strong style={{ color: anomalies.some((a) => a.severity === 'danger') ? '#fca5a5' : '#fcd34d' }}>
+                  {anomalies.filter((a) => a.severity === 'danger').length > 0
+                    ? `Критических аномалий: ${anomalies.filter((a) => a.severity === 'danger').length}`
                     : `Предупреждений: ${anomalies.length}`}
                 </strong>
                 <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.65)', marginTop: 3, lineHeight: 1.5 }}>
-                  {anomalies.slice(0, 3).map(a => a.message).join(' · ')}
+                  {anomalies
+                    .slice(0, 3)
+                    .map((a) => a.message)
+                    .join(' · ')}
                   {anomalies.length > 3 && ` · ещё ${anomalies.length - 3}`}
                 </div>
               </div>
@@ -908,10 +1090,15 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
             </div>
           </div>
         )}
-        <ZoneMap entries={entries} selectedZone={selectedZone} onSelectZone={(zoneId) => {
-          setSelectedZone(zoneId);
-          setEditor({ open: true });
-        }} missedZones={missedZones} />
+        <ZoneMap
+          entries={entries}
+          selectedZone={selectedZone}
+          onSelectZone={(zoneId) => {
+            setSelectedZone(zoneId);
+            setEditor({ open: true });
+          }}
+          missedZones={missedZones}
+        />
         <section style={{ display: 'flex', gap: 9, flexWrap: 'wrap', marginBottom: 12 }}>
           <Metric label="Всего" value={stats.totalInjections} />
           <Metric
@@ -947,7 +1134,32 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                   style={{ ...inputStyle, flex: 1, fontSize: 16, minHeight: 44, paddingRight: query ? 38 : undefined }}
                 />
                 {query && (
-                  <button onClick={() => { setQuery(''); setPage(1); }} aria-label="Очистить поиск" style={{ position: 'absolute', right: 7, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, color: colors.textMuted, cursor: 'pointer', width: 30, height: 30, minWidth: 30, minHeight: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>✕</button>
+                  <button
+                    onClick={() => {
+                      setQuery('');
+                      setPage(1);
+                    }}
+                    aria-label="Очистить поиск"
+                    style={{
+                      position: 'absolute',
+                      right: 7,
+                      background: 'rgba(255,255,255,0.08)',
+                      border: '1px solid rgba(255,255,255,0.12)',
+                      borderRadius: 10,
+                      color: colors.textMuted,
+                      cursor: 'pointer',
+                      width: 30,
+                      height: 30,
+                      minWidth: 30,
+                      minHeight: 30,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      fontSize: 12,
+                    }}
+                  >
+                    ✕
+                  </button>
                 )}
               </div>
               {(['all', '7', '30', '90'] as Range[]).map((value) => (
@@ -1025,7 +1237,9 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                 <tbody>
                   {current.map((entry) => (
                     <tr key={entry.id}>
-                      <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>{entry.date}</td>
+                      <td data-label="Дата" style={{ padding: 8, whiteSpace: 'nowrap' }}>
+                        {entry.date}
+                      </td>
                       <td data-label="Препарат" style={{ padding: 8 }}>
                         <strong>{entry.substance}</strong>
                         <br />
@@ -1046,7 +1260,9 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                         <br />
                         {entry.needleGauge}
                       </td>
-                      <td data-label="Объём" style={{ padding: 8 }}>{entry.volumeMl} мл</td>
+                      <td data-label="Объём" style={{ padding: 8 }}>
+                        {entry.volumeMl} мл
+                      </td>
                       <td data-label="PIP / Боль / Отёк" style={{ padding: 8 }}>
                         {entry.painLevel} / {entry.pipLevel} / {entry.swelling}
                       </td>
@@ -1057,7 +1273,12 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                           color: entry.redness || entry.lump || entry.bruise ? colors.warning : colors.textMuted,
                         }}
                       >
-                        {[entry.redness && 'краснота', entry.lump && 'уплотнение', entry.bruise && 'гематома', entry.fever && 'температура']
+                        {[
+                          entry.redness && 'краснота',
+                          entry.lump && 'уплотнение',
+                          entry.bruise && 'гематома',
+                          entry.fever && 'температура',
+                        ]
                           .filter(Boolean)
                           .join(', ') || '—'}
                       </td>
@@ -1159,7 +1380,8 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
               <div style={{ ...card, marginTop: 12, background: 'rgba(59,130,246,.07)' }}>
                 <b style={{ color: colors.blue }}>📊 Последние 7 дней</b>
                 <div style={{ marginTop: 5, color: colors.textMuted }}>
-                  {ruCount(stats.last7.count, RU_INJECTIONS)} · средняя боль {stats.last7.avgPain} · средний PIP {stats.last7.avgPip}
+                  {ruCount(stats.last7.count, RU_INJECTIONS)} · средняя боль {stats.last7.avgPain} · средний PIP{' '}
+                  {stats.last7.avgPip}
                 </div>
               </div>
             )}
@@ -1223,10 +1445,19 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                     style={{
                       fontSize: 12,
                       fontWeight: 700,
-                      color: trend.direction === 'up' ? colors.danger : trend.direction === 'down' ? colors.green : colors.textMuted,
+                      color:
+                        trend.direction === 'up'
+                          ? colors.danger
+                          : trend.direction === 'down'
+                            ? colors.green
+                            : colors.textMuted,
                     }}
                   >
-                    {trend.direction === 'up' ? '↑ Ухудшение' : trend.direction === 'down' ? '↓ Улучшение' : '→ Стабильно'}
+                    {trend.direction === 'up'
+                      ? '↑ Ухудшение'
+                      : trend.direction === 'down'
+                        ? '↓ Улучшение'
+                        : '→ Стабильно'}
                   </span>
                 </div>
                 <div style={{ display: 'flex', gap: 16, marginTop: 8, flexWrap: 'wrap' }}>
@@ -1249,11 +1480,56 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
                       <tr>
-                        <th style={{ textAlign: 'left', padding: 6, color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>Зона</th>
-                        <th style={{ textAlign: 'left', padding: 6, color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>Техника</th>
-                        <th style={{ textAlign: 'right', padding: 6, color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>N</th>
-                        <th style={{ textAlign: 'right', padding: 6, color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>PIP</th>
-                        <th style={{ textAlign: 'right', padding: 6, color: colors.textMuted, borderBottom: `1px solid ${colors.border}` }}>Боль</th>
+                        <th
+                          style={{
+                            textAlign: 'left',
+                            padding: 6,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          Зона
+                        </th>
+                        <th
+                          style={{
+                            textAlign: 'left',
+                            padding: 6,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          Техника
+                        </th>
+                        <th
+                          style={{
+                            textAlign: 'right',
+                            padding: 6,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          N
+                        </th>
+                        <th
+                          style={{
+                            textAlign: 'right',
+                            padding: 6,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          PIP
+                        </th>
+                        <th
+                          style={{
+                            textAlign: 'right',
+                            padding: 6,
+                            color: colors.textMuted,
+                            borderBottom: `1px solid ${colors.border}`,
+                          }}
+                        >
+                          Боль
+                        </th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1262,7 +1538,9 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                           <td style={{ padding: 6 }}>{zoneLabel(item.zone)}</td>
                           <td style={{ padding: 6, color: colors.textMuted }}>{techniqueLabel(item.technique)}</td>
                           <td style={{ textAlign: 'right', padding: 6 }}>{item.count}</td>
-                          <td style={{ textAlign: 'right', padding: 6, color: scoreTone(item.avgPip ?? 0) }}>{item.avgPip ?? '—'}/10</td>
+                          <td style={{ textAlign: 'right', padding: 6, color: scoreTone(item.avgPip ?? 0) }}>
+                            {item.avgPip ?? '—'}/10
+                          </td>
                           <td style={{ textAlign: 'right', padding: 6 }}>{item.avgPain ?? '—'}/10</td>
                         </tr>
                       ))}
@@ -1272,7 +1550,9 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
               </div>
             )}
             <section style={{ ...card, marginTop: 12 }}>
-              <h3 style={{ margin: '0 0 10px', fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>🚨 Осложнения и аномалии ({anomalies.length})</h3>
+              <h3 style={{ margin: '0 0 10px', fontSize: 14.5, fontWeight: 800, letterSpacing: '-0.2px' }}>
+                🚨 Осложнения и аномалии ({anomalies.length})
+              </h3>
               {anomalies.length ? (
                 anomalies.slice(0, 20).map((item, index) => (
                   <div
@@ -1323,22 +1603,22 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
             <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
               <h3 style={{ margin: 0 }}>📈 Динамика боли и PIP</h3>
               <div>
-                  <button
-                    style={{
-                      ...button,
-                      minHeight: 44,
-                      background: chartMetric === 'pain' ? colors.primaryDim : undefined,
-                    }}
-                    onClick={() => setChartMetric('pain')}
-                  >
-                    Боль
-                  </button>{' '}
-                  <button
-                    style={{
-                      ...button,
-                      minHeight: 44,
-                      background: chartMetric === 'pip' ? colors.primaryDim : undefined,
-                    }}
+                <button
+                  style={{
+                    ...button,
+                    minHeight: 44,
+                    background: chartMetric === 'pain' ? colors.primaryDim : undefined,
+                  }}
+                  onClick={() => setChartMetric('pain')}
+                >
+                  Боль
+                </button>{' '}
+                <button
+                  style={{
+                    ...button,
+                    minHeight: 44,
+                    background: chartMetric === 'pip' ? colors.primaryDim : undefined,
+                  }}
                   onClick={() => setChartMetric('pip')}
                 >
                   PIP
@@ -1396,7 +1676,14 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                     const y = 190 - ((chartMetric === 'pain' ? entry.painLevel : entry.pipLevel) / chartMax) * 155;
                     return (
                       <g key={entry.id}>
-                        <circle cx={30 + index * 44} cy={y} r="4" fill={chartMetric === 'pain' ? '#f97316' : '#ef4444'} stroke="#09090b" strokeWidth="1.5" />
+                        <circle
+                          cx={30 + index * 44}
+                          cy={y}
+                          r="4"
+                          fill={chartMetric === 'pain' ? '#f97316' : '#ef4444'}
+                          stroke="#09090b"
+                          strokeWidth="1.5"
+                        />
                         <text x={30 + index * 44} y="215" fill="#ffffff" fontSize="8" textAnchor="middle">
                           {entry.date.slice(5)}
                         </text>
@@ -1420,7 +1707,16 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
         {/* ========== SCHEDULE TAB ========== */}
         {mode === 'schedule' && (
           <section style={card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+                marginBottom: 10,
+              }}
+            >
               <h3 style={{ margin: 0 }}>📅 Расписание инъекций</h3>
               <button
                 style={{ ...button, background: colors.primaryDim, color: colors.primary }}
@@ -1454,7 +1750,15 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                   {dueToday.map((s) => `${s.substance} ${s.dose}`).join(' · ')}
                 </div>
                 <button
-                  style={{ ...button, minHeight: 44, padding: '9px 16px', background: 'linear-gradient(135deg, rgba(245,158,11,.28), rgba(245,158,11,.12))', color: '#fff', borderColor: 'rgba(245,158,11,0.5)', fontWeight: 800 }}
+                  style={{
+                    ...button,
+                    minHeight: 44,
+                    padding: '9px 16px',
+                    background: 'linear-gradient(135deg, rgba(245,158,11,.28), rgba(245,158,11,.12))',
+                    color: '#fff',
+                    borderColor: 'rgba(245,158,11,0.5)',
+                    fontWeight: 800,
+                  }}
                   onClick={() => {
                     const item = dueToday[0];
                     setRepeatDraft({
@@ -1516,7 +1820,9 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                               padding: '3px 8px',
                               borderRadius: 999,
                               color: row.item.daysOfWeek.includes(day) ? '#fff' : 'rgba(255,255,255,0.4)',
-                              background: row.item.daysOfWeek.includes(day) ? 'rgba(245,158,11,.22)' : 'rgba(255,255,255,.03)',
+                              background: row.item.daysOfWeek.includes(day)
+                                ? 'rgba(245,158,11,.22)'
+                                : 'rgba(255,255,255,.03)',
                               border: `1px solid ${row.item.daysOfWeek.includes(day) ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.07)'}`,
                               fontVariantNumeric: 'tabular-nums',
                             }}
@@ -1527,13 +1833,28 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                       </div>
                     </div>
                     <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(255,255,255,0.65)', marginBottom: 5, fontVariantNumeric: 'tabular-nums' }}>
+                      <div
+                        style={{
+                          display: 'flex',
+                          justifyContent: 'space-between',
+                          fontSize: 11.5,
+                          color: 'rgba(255,255,255,0.65)',
+                          marginBottom: 5,
+                          fontVariantNumeric: 'tabular-nums',
+                        }}
+                      >
                         <span>Соблюдение · {row.planned} по плану</span>
-                        <b style={{ color: '#fff' }}>
-                          {row.pct !== null ? `${row.pct}%` : '—'}
-                        </b>
+                        <b style={{ color: '#fff' }}>{row.pct !== null ? `${row.pct}%` : '—'}</b>
                       </div>
-                      <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)' }}>
+                      <div
+                        style={{
+                          height: 8,
+                          borderRadius: 999,
+                          background: 'rgba(255,255,255,0.08)',
+                          overflow: 'hidden',
+                          boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)',
+                        }}
+                      >
                         <div
                           style={{
                             height: '100%',
@@ -1558,7 +1879,15 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                         ✎
                       </button>
                       <button
-                        style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px', background: 'rgba(239,68,68,0.12)', color: '#fca5a5', borderColor: 'rgba(239,68,68,0.35)' }}
+                        style={{
+                          ...button,
+                          minHeight: 44,
+                          minWidth: 44,
+                          padding: '6px 10px',
+                          background: 'rgba(239,68,68,0.12)',
+                          color: '#fca5a5',
+                          borderColor: 'rgba(239,68,68,0.35)',
+                        }}
                         onClick={() => {
                           if (window.confirm(`Удалить пункт расписания «${row.item.substance}»?`)) {
                             setSchedule(removeScheduleItem(row.item.id));
@@ -1578,170 +1907,23 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                 Инъекций по расписанию нет за последние 7 дней.
               </div>
             )}
+            {scheduleEditor.open && (
+              <ScheduleItemEditor
+                initial={scheduleEditor.item}
+                onClose={() => setScheduleEditor({ open: false })}
+                onSave={(item) => {
+                  if (item.id) {
+                    setSchedule(updateScheduleItem(item.id, item));
+                  } else {
+                    setSchedule(addScheduleItem(item));
+                  }
+                  setScheduleEditor({ open: false });
+                }}
+              />
+            )}
           </section>
         )}
 
-        <section style={{ ...card, marginTop: 12 }}>
-          {dueToday.length > 0 && (
-            <div
-              style={{
-                marginBottom: 10,
-                padding: '9px 12px',
-                borderRadius: 10,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                flexWrap: 'wrap',
-                background: 'rgba(245,158,11,0.10)',
-                border: '1px solid rgba(245,158,11,0.3)',
-              }}
-            >
-              <span style={{ fontSize: 15 }}>📌</span>
-              <div style={{ flex: 1, minWidth: 160, fontSize: 12.5 }}>
-                <b style={{ color: '#fbbf24' }}>Сегодня по плану:</b>{' '}
-                {dueToday.map((s) => `${s.substance} ${s.dose}`).join(' · ')}
-              </div>
-              <button
-                style={{ ...button, minHeight: 44, padding: '9px 16px', background: 'linear-gradient(135deg, rgba(245,158,11,.28), rgba(245,158,11,.12))', color: '#fff', borderColor: 'rgba(245,158,11,0.5)', fontWeight: 800 }}
-                onClick={() => {
-                  const item = dueToday[0];
-                  setRepeatDraft({
-                    date: todayLocalStr(),
-                    substance: item.substance,
-                    dose: item.dose,
-                    zone: item.zone || 'glute_dorsal',
-                    side: item.side || 'left',
-                    volumeMl: item.volumeMl ?? 1,
-                    needleGauge: item.needleGauge || '23G',
-                    technique: item.technique || 'im',
-                    painLevel: 0,
-                    pipLevel: 0,
-                    swelling: 0,
-                    redness: false,
-                    lump: false,
-                    bruise: false,
-                    fever: false,
-                    notes: '',
-                  });
-                  setEditor({ open: true });
-                }}
-              >
-                ✍ Записать
-              </button>
-            </div>
-          )}
-          {missed.length > 0 && (
-            <div
-              style={{
-                marginBottom: 10,
-                padding: '11px 14px',
-                borderRadius: 14,
-                fontSize: 12.5,
-                lineHeight: 1.5,
-                color: '#fecaca',
-                background: 'linear-gradient(135deg, rgba(239,68,68,0.12), rgba(239,68,68,0.04))',
-                border: '1px solid rgba(239,68,68,0.28)',
-              }}
-            >
-              ⏭ Пропущено за 7 дней: {missed.map((m) => `${m.item.substance} (${m.date})`).join(', ')}
-            </div>
-          )}
-          {adherence.length > 0 && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
-              {adherence.map((row) => (
-                <div key={row.item.id} style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
-                  <div style={{ flex: '1 1 220px', minWidth: 0 }}>
-                    <div style={{ fontSize: 13.5, fontWeight: 800, letterSpacing: '-0.1px' }}>
-                      {row.item.substance}{' '}
-                      <span style={{ color: 'rgba(255,255,255,0.6)', fontWeight: 600 }}>{row.item.dose}</span>
-                    </div>
-                    <div style={{ display: 'flex', gap: 4, marginTop: 5, flexWrap: 'wrap' }}>
-                      {SCHEDULE_WEEKDAYS.map((label, day) => (
-                        <span
-                          key={label}
-                          style={{
-                            fontSize: 10.5,
-                            fontWeight: 800,
-                            padding: '3px 8px',
-                            borderRadius: 999,
-                            color: row.item.daysOfWeek.includes(day) ? '#fff' : 'rgba(255,255,255,0.4)',
-                            background: row.item.daysOfWeek.includes(day) ? 'rgba(245,158,11,.22)' : 'rgba(255,255,255,.03)',
-                            border: `1px solid ${row.item.daysOfWeek.includes(day) ? 'rgba(245,158,11,0.4)' : 'rgba(255,255,255,0.07)'}`,
-                          }}
-                        >
-                          {label}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                  <div style={{ flex: '1 1 160px', minWidth: 0 }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11.5, color: 'rgba(255,255,255,0.65)', marginBottom: 5, fontVariantNumeric: 'tabular-nums' }}>
-                      <span>Соблюдение · {row.planned} по плану</span>
-                      <b style={{ color: '#fff' }}>
-                        {row.pct !== null ? `${row.pct}%` : '—'}
-                      </b>
-                    </div>
-                    <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)' }}>
-                      <div
-                        style={{
-                          height: '100%',
-                          width: `${row.pct ?? 0}%`,
-                          borderRadius: 999,
-                          background:
-                            row.pct !== null && row.pct < 60
-                              ? 'linear-gradient(90deg,#ef4444,#f87171)'
-                              : row.pct !== null && row.pct < 85
-                                ? 'linear-gradient(90deg,#f59e0b,#fbbf24)'
-                                : 'linear-gradient(90deg,#22c55e,#4ade80)',
-                        }}
-                      />
-                    </div>
-                  </div>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <button
-                      style={{ ...button, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
-                      onClick={() => setScheduleEditor({ open: true, item: row.item })}
-                      aria-label="Редактировать пункт расписания"
-                    >
-                      ✎
-                    </button>
-                    <button
-                      style={{ ...dangerButton, minHeight: 44, minWidth: 44, padding: '6px 10px' }}
-                      onClick={() => {
-                        if (window.confirm(`Удалить пункт расписания «${row.item.substance}»?`)) {
-                          setSchedule(removeScheduleItem(row.item.id));
-                        }
-                      }}
-                      aria-label="Удалить пункт расписания"
-                    >
-                      🗑
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-          {adherence.length === 0 && !scheduleEditor.open && (
-            <div style={{ color: colors.textMuted, fontSize: 12 }}>
-              Нет активного расписания. Добавьте план (препарат + дни недели) — будет считаться соблюдение и
-              напоминания о пропущенных инъекциях.
-            </div>
-          )}
-          {scheduleEditor.open && (
-            <ScheduleItemEditor
-              initial={scheduleEditor.item}
-              onClose={() => setScheduleEditor({ open: false })}
-              onSave={(item) => {
-                if (item.id) {
-                  setSchedule(updateScheduleItem(item.id, item));
-                } else {
-                  setSchedule(addScheduleItem(item));
-                }
-                setScheduleEditor({ open: false });
-              }}
-            />
-          )}
-        </section>
 
         <section
           style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(280px,1fr))', gap: 12, marginTop: 12 }}
@@ -1798,39 +1980,103 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                 onChange={(e) => setSelectedZone(e.target.value)}
                 style={{ ...selectStyle, width: 220, fontSize: 12 }}
               >
-                {INJECTION_ZONES.map(z => (
-                  <option key={z.id} value={z.id}>{zoneLabel(z.id)}</option>
+                {INJECTION_ZONES.map((z) => (
+                  <option key={z.id} value={z.id}>
+                    {zoneLabel(z.id)}
+                  </option>
                 ))}
               </select>
             </div>
             {zoneAdvice && (
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))', gap: 8, marginBottom: 10 }}>
-                <div style={{ padding: '10px 13px', borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.6px', color: 'rgba(255,255,255,0.55)' }}>ИГЛА</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{zoneAdvice.needleGauge} × {zoneAdvice.needleLength}</div>
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fit,minmax(180px,1fr))',
+                  gap: 8,
+                  marginBottom: 10,
+                }}
+              >
+                <div
+                  style={{
+                    padding: '10px 13px',
+                    borderRadius: 14,
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.09)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+                  }}
+                >
+                  <div
+                    style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.6px', color: 'rgba(255,255,255,0.55)' }}
+                  >
+                    ИГЛА
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                    {zoneAdvice.needleGauge} × {zoneAdvice.needleLength}
+                  </div>
                 </div>
-                <div style={{ padding: '10px 13px', borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.6px', color: 'rgba(255,255,255,0.55)' }}>УГОЛ / МАКС. ОБЪЁМ</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>{zoneAdvice.angle} / {zoneAdvice.maxVolumeMl} мл</div>
+                <div
+                  style={{
+                    padding: '10px 13px',
+                    borderRadius: 14,
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.09)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+                  }}
+                >
+                  <div
+                    style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.6px', color: 'rgba(255,255,255,0.55)' }}
+                  >
+                    УГОЛ / МАКС. ОБЪЁМ
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2, fontVariantNumeric: 'tabular-nums' }}>
+                    {zoneAdvice.angle} / {zoneAdvice.maxVolumeMl} мл
+                  </div>
                 </div>
-                <div style={{ padding: '10px 13px', borderRadius: 14, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-                  <div style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.6px', color: 'rgba(255,255,255,0.55)' }}>РАСТВОР / РИСК</div>
-                  <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2 }}>{zoneAdvice.solutionType} · {zoneAdvice.risk}</div>
+                <div
+                  style={{
+                    padding: '10px 13px',
+                    borderRadius: 14,
+                    background: 'rgba(255,255,255,0.04)',
+                    border: '1px solid rgba(255,255,255,0.09)',
+                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+                  }}
+                >
+                  <div
+                    style={{ fontSize: 10.5, fontWeight: 800, letterSpacing: '0.6px', color: 'rgba(255,255,255,0.55)' }}
+                  >
+                    РАСТВОР / РИСК
+                  </div>
+                  <div style={{ fontSize: 14, fontWeight: 800, marginTop: 2 }}>
+                    {zoneAdvice.solutionType} · {zoneAdvice.risk}
+                  </div>
                 </div>
               </div>
             )}
             {zoneAdvice && (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 5, marginBottom: 10 }}>
                 {zoneAdvice.warnings.map((w, i) => (
-                  <div key={i} style={{ fontSize: 12.5, color: '#fca5a5', lineHeight: 1.5 }}>⚠ {w}</div>
+                  <div key={i} style={{ fontSize: 12.5, color: '#fca5a5', lineHeight: 1.5 }}>
+                    ⚠ {w}
+                  </div>
                 ))}
                 {zoneAdvice.tips.map((t, i) => (
-                  <div key={i} style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>→ {t}</div>
+                  <div key={i} style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.7)', lineHeight: 1.5 }}>
+                    → {t}
+                  </div>
                 ))}
               </div>
             )}
             {substanceAdvice && (
-              <div style={{ padding: '12px 14px', borderRadius: 15, background: 'linear-gradient(135deg, rgba(59,130,246,0.12), rgba(59,130,246,0.04))', border: '1px solid rgba(59,130,246,0.25)', marginBottom: 10, boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)' }}>
+              <div
+                style={{
+                  padding: '12px 14px',
+                  borderRadius: 15,
+                  background: 'linear-gradient(135deg, rgba(59,130,246,0.12), rgba(59,130,246,0.04))',
+                  border: '1px solid rgba(59,130,246,0.25)',
+                  marginBottom: 10,
+                  boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+                }}
+              >
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 2, flexWrap: 'wrap' }}>
                   <div style={{ fontSize: 12, fontWeight: 700, color: colors.blue }}>Рекомендации для препарата</div>
                   <select
@@ -1845,13 +2091,19 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
                     ))}
                   </select>
                 </div>
-                <div style={{ fontSize: 12, color: colors.text }}><b>Техника:</b> {substanceAdvice.technique}</div>
-                <div style={{ fontSize: 12, color: colors.text }}><b>Игла:</b> {substanceAdvice.needle}</div>
+                <div style={{ fontSize: 12, color: colors.text }}>
+                  <b>Техника:</b> {substanceAdvice.technique}
+                </div>
+                <div style={{ fontSize: 12, color: colors.text }}>
+                  <b>Игла:</b> {substanceAdvice.needle}
+                </div>
                 <div style={{ fontSize: 12, color: colors.textMuted, marginTop: 2 }}>{substanceAdvice.notes}</div>
               </div>
             )}
             {!zoneAdvice && (
-              <div style={{ color: colors.textMuted, fontSize: 12 }}>Выберите зону для просмотра параметров инъекции</div>
+              <div style={{ color: colors.textMuted, fontSize: 12 }}>
+                Выберите зону для просмотра параметров инъекции
+              </div>
             )}
           </div>
           <div style={card}>
@@ -1860,24 +2112,41 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
               <div style={{ color: colors.textMuted }}>Нет рекомендаций</div>
             ) : (
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {summary.recommendations.map((rec: import('../../../../../engines/injection-diary.engine').InjectionRecommendation, idx: number) => (
-                  <div key={idx} style={{
-                    padding: '11px 14px',
-                    borderRadius: 14,
-                    background: rec.priority === 'high' ? 'linear-gradient(135deg, rgba(239,68,68,0.16), rgba(239,68,68,0.05))' : rec.priority === 'medium' ? 'linear-gradient(135deg, rgba(249,115,22,0.14), rgba(249,115,22,0.05))' : 'rgba(255,255,255,0.04)',
-                    border: `1px solid ${rec.priority === 'high' ? 'rgba(239,68,68,0.35)' : rec.priority === 'medium' ? 'rgba(249,115,22,0.35)' : 'rgba(255,255,255,0.09)'}`,
-                    boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
-                  }}>
-                    <div style={{ fontSize: 13, fontWeight: 600, marginBottom: rec.action ? 4 : 0, color: rec.priority === 'high' ? '#fca5a5' : rec.priority === 'medium' ? '#fdba74' : colors.text }}>
-                      {rec.message}
-                    </div>
-                    {rec.action && (
-                      <div style={{ fontSize: 12, color: colors.textMuted }}>
-                        → {rec.action}
+                {summary.recommendations.map(
+                  (
+                    rec: import('../../../../../engines/injection-diary.engine').InjectionRecommendation,
+                    idx: number,
+                  ) => (
+                    <div
+                      key={idx}
+                      style={{
+                        padding: '11px 14px',
+                        borderRadius: 14,
+                        background:
+                          rec.priority === 'high'
+                            ? 'linear-gradient(135deg, rgba(239,68,68,0.16), rgba(239,68,68,0.05))'
+                            : rec.priority === 'medium'
+                              ? 'linear-gradient(135deg, rgba(249,115,22,0.14), rgba(249,115,22,0.05))'
+                              : 'rgba(255,255,255,0.04)',
+                        border: `1px solid ${rec.priority === 'high' ? 'rgba(239,68,68,0.35)' : rec.priority === 'medium' ? 'rgba(249,115,22,0.35)' : 'rgba(255,255,255,0.09)'}`,
+                        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 13,
+                          fontWeight: 600,
+                          marginBottom: rec.action ? 4 : 0,
+                          color:
+                            rec.priority === 'high' ? '#fca5a5' : rec.priority === 'medium' ? '#fdba74' : colors.text,
+                        }}
+                      >
+                        {rec.message}
                       </div>
-                    )}
-                  </div>
-                ))}
+                      {rec.action && <div style={{ fontSize: 12, color: colors.textMuted }}>→ {rec.action}</div>}
+                    </div>
+                  ),
+                )}
               </div>
             )}
           </div>
@@ -1886,7 +2155,10 @@ export const InjectionDiary: React.FC<DiaryWindowProps> = ({ open, onClose, onDa
       <InjectionEditor
         open={editor.open}
         editing={Boolean(editor.entry)}
-        initial={repeatDraft || (editor.entry ? { ...editor.entry, notes: editor.entry.notes || '' } : emptyDraft(selectedZone))}
+        initial={
+          repeatDraft ||
+          (editor.entry ? { ...editor.entry, notes: editor.entry.notes || '' } : emptyDraft(selectedZone))
+        }
         suggestedZone={suggestedZone}
         onClose={() => {
           setEditor({ open: false });

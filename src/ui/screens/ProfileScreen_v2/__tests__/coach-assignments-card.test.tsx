@@ -20,6 +20,7 @@ import { readCoachLabOrders } from '../../../../engines/coach/coach-lab-order.en
 const share = vi.hoisted(() => ({
   saved: [] as string[],
   printed: [] as string[],
+  copied: [] as string[],
 }));
 
 vi.mock('../../../../core/apk-share', () => ({
@@ -30,6 +31,10 @@ vi.mock('../../../../core/apk-share', () => ({
   printHtmlApk: vi.fn(async (html: string, name: string) => {
     share.printed.push(`${name}\n${html}`);
     return 'saved';
+  }),
+  copyOrShareText: vi.fn(async (text: string) => {
+    share.copied.push(text);
+    return 'copied';
   }),
   shareOutcomeLabel: (o: string) => `[${o}]`,
 }));
@@ -82,6 +87,7 @@ const planJson = JSON.stringify([
 beforeEach(() => {
   share.saved.length = 0;
   share.printed.length = 0;
+  share.copied.length = 0;
   courseStore.rows.clear();
   courseStore.writes.length = 0;
   try {
@@ -346,6 +352,47 @@ describe('курс', () => {
   });
 });
 
+describe('библиотека назначений: файл и журнал', () => {
+  it('выгрузка, импорт и удаление пишут свои события журнала', async () => {
+    const list = athletes();
+    const from = athleteSpaceId('a1');
+    localStorage.setItem(toPhysicalKey(from, PLANS), planJson);
+    const onAudit = vi.fn();
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" onAudit={onAudit} />);
+    fireEvent.click(container.querySelector('[data-coach="assign-take"]') as HTMLElement);
+    expect(onAudit.mock.calls).toContainEqual(['assignment-saved', 'a1']);
+
+    const exportBtn = Array.from(container.querySelectorAll('[data-coach="assign-template"] button')).find(
+      (b) => b.textContent === 'Файл',
+    ) as HTMLElement;
+    fireEvent.click(exportBtn);
+    await waitFor(() => expect(share.saved).toHaveLength(1));
+    expect(onAudit.mock.calls).toContainEqual(['assignment-exported']);
+
+    const bundle = {
+      app: 'bodybuildhealth',
+      kind: 'coach-assignment',
+      version: 1,
+      assignmentKind: 'nutrition',
+      createdAt: '2026-11-01T10:00:00.000Z',
+      name: 'Импорт',
+      keys: { he_saved_nutrition_plans: planJson },
+    };
+    const file = new File([JSON.stringify(bundle)], 'imp.coach-assignment.json', { type: 'application/json' });
+    fireEvent.change(container.querySelector('[data-coach="assign-import"]') as HTMLElement, {
+      target: { files: [file] },
+    });
+    await waitFor(() => expect(onAudit.mock.calls).toContainEqual(['assignment-imported']));
+    expect(container.querySelectorAll('[data-coach="assign-template"]')).toHaveLength(2);
+
+    const deleteBtn = Array.from(container.querySelectorAll('[data-coach="assign-template"] button')).find((b) =>
+      (b.getAttribute('aria-label') ?? '').startsWith('Удалить шаблон'),
+    ) as HTMLElement;
+    fireEvent.click(deleteBtn);
+    expect(onAudit.mock.calls).toContainEqual(['assignment-deleted']);
+  });
+});
+
 describe('лист назначения', () => {
   it('собирается по данным атлета и печатается как PDF', async () => {
     const list = athletes();
@@ -372,5 +419,23 @@ describe('лист назначения', () => {
     expect(share.printed[0]).toContain('Лист назначения');
     expect(share.printed[0]).toContain('assignment-Иван-');
     expect(onAudit).toHaveBeenCalledWith('sheet-printed', 'a1');
+  });
+
+  it('копирование листа идёт через общий слой и честно говорит исход', async () => {
+    const list = athletes();
+    localStorage.setItem(toPhysicalKey(athleteSpaceId('a1'), PLANS), planJson);
+    const { container } = render(<CoachAssignmentsCard athletes={list} activeAthleteId="a1" />);
+    fireEvent.click(container.querySelector('[data-tab="sheet"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="assign-sheet-text"]')).not.toBeNull());
+
+    const copyBtn = Array.from(container.querySelectorAll('button')).find(
+      (b) => b.textContent === 'Копировать',
+    ) as HTMLElement;
+    fireEvent.click(copyBtn);
+    await waitFor(() => expect(share.copied).toHaveLength(1));
+    expect(share.copied[0]).toContain('ЛИСТ НАЗНАЧЕНИЯ');
+    await waitFor(() =>
+      expect(container.querySelector('[data-coach="assign-notice"]')?.textContent).toContain('[copied]'),
+    );
   });
 });

@@ -29,7 +29,11 @@ import { NativeIcon, type NativeIconName } from '../../native/NativeIcons';
 
 /* ── Модалка веса и замеров ── */
 
-const MEASURE_GROUPS: { title: string; icon: NativeIconName; fields: { key: string; label: string; unit: string }[] }[] = [
+const MEASURE_GROUPS: {
+  title: string;
+  icon: NativeIconName;
+  fields: { key: string; label: string; unit: string }[];
+}[] = [
   {
     title: 'Торс',
     icon: 'user',
@@ -74,9 +78,14 @@ const MEASURE_GROUPS: { title: string; icon: NativeIconName; fields: { key: stri
 
 /* ── Пресеты замеров: быстрые наборы полей ── */
 const MEASURE_PRESETS: { id: string; label: string; icon: NativeIconName; fields: string[] }[] = [
-  { id: 'full', label: 'Полный', icon: 'grid', fields: MEASURE_GROUPS.flatMap(g => g.fields.map(f => f.key)) },
+  { id: 'full', label: 'Полный', icon: 'grid', fields: MEASURE_GROUPS.flatMap((g) => g.fields.map((f) => f.key)) },
   { id: 'torso', label: 'Торс', icon: 'user', fields: ['waistCm', 'chestCm', 'hipCm', 'shoulderCm', 'neckCm'] },
-  { id: 'arms', label: 'Руки', icon: 'dumbbell', fields: ['bicepLeftCm', 'bicepRightCm', 'forearmLeftCm', 'forearmRightCm'] },
+  {
+    id: 'arms',
+    label: 'Руки',
+    icon: 'dumbbell',
+    fields: ['bicepLeftCm', 'bicepRightCm', 'forearmLeftCm', 'forearmRightCm'],
+  },
   { id: 'legs', label: 'Ноги', icon: 'move', fields: ['thighLeftCm', 'thighRightCm', 'calfLeftCm', 'calfRightCm'] },
   { id: 'bodycomp', label: 'Состав', icon: 'layers', fields: ['bodyFat', 'muscleMass', 'waterMass'] },
   { id: 'quick', label: 'Минимум', icon: 'zap', fields: ['waistCm', 'chestCm', 'bodyFat'] },
@@ -102,13 +111,22 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
       const raw = localStorage.getItem('he_profile_v2');
       if (raw) {
         const profile = JSON.parse(raw);
-        const pw = Number(profile?.personal?.weight);
+        // Канон хранения — { settings: { personal: … } }; плоский personal — legacy.
+        const personal = profile?.settings?.personal ?? profile?.personal;
+        const pw = Number(personal?.weight);
         if (Number.isFinite(pw) && pw > 0) fallbackWeight = String(pw);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return {
       date: todayIso(),
-      values: { weight: last && typeof (last as Record<string, unknown>).weight === 'number' ? String((last as Record<string, unknown>).weight) : fallbackWeight },
+      values: {
+        weight:
+          last && typeof (last as Record<string, unknown>).weight === 'number'
+            ? String((last as Record<string, unknown>).weight)
+            : fallbackWeight,
+      },
       notes: '',
       photos: [],
       timeOfDay: 'morning',
@@ -124,14 +142,8 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
   };
 
   const applyPreset = (presetId: string) => {
-    const preset = MEASURE_PRESETS.find(p => p.id === presetId);
-    if (!preset) return;
-    setDraft(d => ({
-      ...d,
-      values: Object.fromEntries(
-        Object.entries(d.values).filter(([k]) => !preset.fields.includes(k))
-      ),
-    }));
+    if (!MEASURE_PRESETS.some((p) => p.id === presetId)) return;
+    // Пресет меняет только видимый набор полей — уже введённые значения не стираем.
     setActivePreset(presetId);
   };
 
@@ -167,9 +179,7 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
     }
     const toProcess = files.slice(0, remaining);
     try {
-      const compressed = await Promise.all(
-        toProcess.map((file) => compressImage(file, 800, 0.7)),
-      );
+      const compressed = await Promise.all(toProcess.map((file) => compressImage(file, 800, 0.7)));
       setDraft((p) => ({ ...p, photos: [...p.photos, ...compressed].slice(0, MAX_PHOTOS) }));
     } catch (err) {
       notify(err instanceof Error ? err.message : 'Не удалось сжать фото');
@@ -198,7 +208,12 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
 
   const save = () => {
     if (!draft.date || weightInvalid) return;
-    const entry: Record<string, unknown> = { date: draft.date, notes: draft.notes.trim() || undefined, photos: draft.photos.length ? draft.photos : undefined, timeOfDay: draft.timeOfDay };
+    const entry: Record<string, unknown> = {
+      date: draft.date,
+      notes: draft.notes.trim() || undefined,
+      photos: draft.photos.length ? draft.photos : undefined,
+      timeOfDay: draft.timeOfDay,
+    };
     for (const group of MEASURE_GROUPS) {
       for (const f of group.fields) {
         const v = draft.values[f.key];
@@ -213,15 +228,15 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
   };
 
   const spark = useMemo(
-    () => getWeightLog().slice(-7).map((e) => (typeof e.weight === 'number' ? e.weight : null)),
+    () =>
+      getWeightLog()
+        .slice(-7)
+        .map((e) => (typeof e.weight === 'number' ? e.weight : null)),
     [open],
   );
 
   const lastDate = prev?.date ? String(prev.date) : undefined;
-  const existing = useMemo(
-    () => findByDate(getWeightLog() as { date?: string }[], draft.date),
-    [open, draft.date],
-  );
+  const existing = useMemo(() => findByDate(getWeightLog() as { date?: string }[], draft.date), [open, draft.date]);
 
   return (
     <DiaryModalShell
@@ -239,7 +254,12 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
     >
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
-          <TextField label="Дата" value={draft.date} onChange={(v) => setDraft((p) => ({ ...p, date: v }))} type="date" />
+          <TextField
+            label="Дата"
+            value={draft.date}
+            onChange={(v) => setDraft((p) => ({ ...p, date: v }))}
+            type="date"
+          />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <span style={{ ...fieldLabel, marginBottom: 4 }}>Время</span>
@@ -260,6 +280,7 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
                   fontSize: 11,
                   lineHeight: 1,
                   fontWeight: 700,
+                  minHeight: 44,
                 }}
               >
                 {t === 'morning' ? '🌅 Утро' : '🌙 Вечер'}
@@ -269,69 +290,103 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
         </div>
       </div>
 
-    {/* ── Пресеты замеров ── */}
-    <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-      <span style={{ ...fieldLabel, fontSize: 11 }}>Набор:</span>
-      {MEASURE_PRESETS.map(p => (
-        <button
-          key={p.id}
-          type="button"
-          onClick={() => applyPreset(p.id)}
-          aria-pressed={activePreset === p.id}
-          style={{
-            border: `1px solid ${activePreset === p.id ? '#22c55e' : 'rgba(255,255,255,0.12)'}`,
-            background: activePreset === p.id ? 'linear-gradient(135deg, rgba(34,197,94,0.26), rgba(34,197,94,0.1))' : 'rgba(255,255,255,0.04)',
-            boxShadow: activePreset === p.id ? '0 4px 14px rgba(34,197,94,0.22)' : 'none',
-            color: activePreset === p.id ? '#fff' : '#ffffff',
-            borderRadius: 999,
-            padding: '7px 13px',
-            cursor: 'pointer',
-            fontSize: 11.5,
-            lineHeight: 1.2,
-            fontWeight: activePreset === p.id ? 800 : 600,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            minHeight: 44,
-          }}
-          title={p.label}
-        >
-          {p.icon && <span style={{ display: 'inline-flex' }}><NativeIcon name={p.icon} size={12} /></span>} {p.label}
-        </button>
-      ))}
-    </div>
+      {/* ── Пресеты замеров ── */}
+      <div style={{ marginTop: 8, display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+        <span style={{ ...fieldLabel, fontSize: 11 }}>Набор:</span>
+        {MEASURE_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            onClick={() => applyPreset(p.id)}
+            aria-pressed={activePreset === p.id}
+            style={{
+              border: `1px solid ${activePreset === p.id ? '#22c55e' : 'rgba(255,255,255,0.12)'}`,
+              background:
+                activePreset === p.id
+                  ? 'linear-gradient(135deg, rgba(34,197,94,0.26), rgba(34,197,94,0.1))'
+                  : 'rgba(255,255,255,0.04)',
+              boxShadow: activePreset === p.id ? '0 4px 14px rgba(34,197,94,0.22)' : 'none',
+              color: activePreset === p.id ? '#fff' : '#ffffff',
+              borderRadius: 999,
+              padding: '7px 13px',
+              cursor: 'pointer',
+              fontSize: 11.5,
+              lineHeight: 1.2,
+              fontWeight: activePreset === p.id ? 800 : 600,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: 5,
+              minHeight: 44,
+            }}
+            title={p.label}
+          >
+            {p.icon && (
+              <span style={{ display: 'inline-flex' }}>
+                <NativeIcon name={p.icon} size={12} />
+              </span>
+            )}{' '}
+            {p.label}
+          </button>
+        ))}
+      </div>
 
-    {weightInvalid && <FormBanner tone="error">Вес обязателен — введите число больше 0</FormBanner>}
-    {existing && (
-      <FormBanner tone="warning">
-        Запись за {existing.date} уже есть: {typeof (existing as Record<string, unknown>).weight === 'number' ? `${(existing as Record<string, unknown>).weight} кг` : 'замеры'} — при сохранении будет заменена
-      </FormBanner>
-    )}
+      {weightInvalid && <FormBanner tone="error">Вес обязателен — введите число больше 0</FormBanner>}
+      {existing && (
+        <FormBanner tone="warning">
+          Запись за {existing.date} уже есть:{' '}
+          {typeof (existing as Record<string, unknown>).weight === 'number'
+            ? `${(existing as Record<string, unknown>).weight} кг`
+            : 'замеры'}{' '}
+          — при сохранении будет заменена
+        </FormBanner>
+      )}
 
-    {prev && (
+      {prev && (
         <div style={{ marginBottom: 10 }}>
           <RepeatLastChip label={`Повторить прошлые замеры (${String(prev.date || '')})`} onClick={fillFromLast} />
         </div>
       )}
 
-      <SectionCard icon={<NativeIcon name="kettlebell" size={16} />} title="Вес" color="#22c55e" badge={weightDelta !== null ? `${weightDelta >= 0 ? '+' : ''}${weightDelta.toFixed(1)} кг` : undefined}>
-        <StepperInput value={draft.values.weight || ''} onChange={(v) => setValue('weight', v)} step={0.1} min={20} max={400} unit="кг" large invalid={weightInvalid} />
+      <SectionCard
+        icon={<NativeIcon name="kettlebell" size={16} />}
+        title="Вес"
+        color="#22c55e"
+        badge={weightDelta !== null ? `${weightDelta >= 0 ? '+' : ''}${weightDelta.toFixed(1)} кг` : undefined}
+      >
+        <StepperInput
+          value={draft.values.weight || ''}
+          onChange={(v) => setValue('weight', v)}
+          step={0.1}
+          min={20}
+          max={400}
+          unit="кг"
+          large
+          invalid={weightInvalid}
+        />
         {prevWeight !== null && (
-          <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 8, textAlign: 'center', fontVariantNumeric: 'tabular-nums' }}>
+          <div
+            style={{
+              fontSize: 11,
+              color: 'rgba(255,255,255,0.6)',
+              marginTop: 8,
+              textAlign: 'center',
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
             Прошлый вес: {prevWeight} кг · {prev && prev.date ? String(prev.date) : ''}
           </div>
         )}
       </SectionCard>
 
       {MEASURE_GROUPS.map((g) => {
-        const activeFields = MEASURE_PRESETS.find(p => p.id === activePreset)?.fields || [];
-        const visibleFields = g.fields.filter(f => activeFields.includes(f.key));
+        const activeFields = MEASURE_PRESETS.find((p) => p.id === activePreset)?.fields || [];
+        const visibleFields = g.fields.filter((f) => activeFields.includes(f.key));
         if (!visibleFields.length) return null;
         return (
           <SectionCard key={g.title} icon={<NativeIcon name={g.icon} size={16} />} title={g.title} color="#22c55e">
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
               {visibleFields.map((f) => {
-                const prevVal = typeof prev?.[f.key] === 'number' ? prev[f.key] as number : null;
+                const prevVal = typeof prev?.[f.key] === 'number' ? (prev[f.key] as number) : null;
                 return (
                   <div key={f.key}>
                     <TextField
@@ -360,7 +415,9 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
           placeholder="Заметка"
         />
         <div style={{ marginTop: 10 }}>
-          <label style={fieldLabel}>📷 Фото ({draft.photos.length}/{MAX_PHOTOS}, до {MAX_SIZE_MB}Мб каждое)</label>
+          <label style={fieldLabel}>
+            📷 Фото ({draft.photos.length}/{MAX_PHOTOS}, до {MAX_SIZE_MB}Мб каждое)
+          </label>
           <input
             type="file"
             accept="image/*"
@@ -371,16 +428,45 @@ export const AddBodyMeasurementsModal: React.FC<{ open: boolean; onClose: () => 
           {draft.photos.length > 0 && (
             <div style={{ display: 'flex', gap: 8, marginTop: 8, flexWrap: 'wrap' }}>
               {draft.photos.map((src, i) => (
-                <div key={i} style={{ position: 'relative', width: 84, height: 84, borderRadius: 14, overflow: 'hidden', border: '1px solid rgba(255,255,255,0.16)', boxShadow: '0 4px 14px rgba(0,0,0,0.35)' }}>
-                  <img src={src} alt="" decoding="async" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <div
+                  key={i}
+                  style={{
+                    position: 'relative',
+                    width: 84,
+                    height: 84,
+                    borderRadius: 14,
+                    overflow: 'hidden',
+                    border: '1px solid rgba(255,255,255,0.16)',
+                    boxShadow: '0 4px 14px rgba(0,0,0,0.35)',
+                  }}
+                >
+                  <img
+                    src={src}
+                    alt=""
+                    decoding="async"
+                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                  />
                   <button
                     type="button"
                     onClick={() => removePhoto(i)}
                     aria-label="Удалить фото"
                     style={{
-                      position: 'absolute', top: 4, right: 4, background: 'rgba(239,68,68,0.85)', color: '#fff',
-                      border: '1px solid rgba(255,255,255,0.25)', borderRadius: 10, width: 40, height: 40, minWidth: 40, minHeight: 40, cursor: 'pointer', fontSize: 14,
-                      display: 'flex', alignItems: 'center', justifyContent: 'center',
+                      position: 'absolute',
+                      top: 4,
+                      right: 4,
+                      background: 'rgba(239,68,68,0.85)',
+                      color: '#fff',
+                      border: '1px solid rgba(255,255,255,0.25)',
+                      borderRadius: 10,
+                      width: 40,
+                      height: 40,
+                      minWidth: 40,
+                      minHeight: 40,
+                      cursor: 'pointer',
+                      fontSize: 14,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
                     }}
                   >
                     ×
@@ -408,13 +494,22 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
       const raw = localStorage.getItem('he_profile_v2');
       if (raw) {
         const profile = JSON.parse(raw);
-        const pw = Number(profile?.personal?.weight);
+        // Канон хранения — { settings: { personal: … } }; плоский personal — legacy.
+        const personal = profile?.settings?.personal ?? profile?.personal;
+        const pw = Number(personal?.weight);
         if (Number.isFinite(pw) && pw > 0) fallbackWeight = String(pw);
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return {
       date: todayIso(),
-      values: { weight: last && typeof (last as Record<string, unknown>).weight === 'number' ? String((last as Record<string, unknown>).weight) : fallbackWeight },
+      values: {
+        weight:
+          last && typeof (last as Record<string, unknown>).weight === 'number'
+            ? String((last as Record<string, unknown>).weight)
+            : fallbackWeight,
+      },
       notes: '',
       photos: [],
       timeOfDay: 'morning',
@@ -447,15 +542,15 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
   };
 
   const spark = useMemo(
-    () => getWeightLog().slice(-7).map((e) => (typeof e.weight === 'number' ? e.weight : null)),
+    () =>
+      getWeightLog()
+        .slice(-7)
+        .map((e) => (typeof e.weight === 'number' ? e.weight : null)),
     [open],
   );
 
   const lastDate = prev?.date ? String(prev.date) : undefined;
-  const existing = useMemo(
-    () => findByDate(getWeightLog() as { date?: string }[], draft.date),
-    [open, draft.date],
-  );
+  const existing = useMemo(() => findByDate(getWeightLog() as { date?: string }[], draft.date), [open, draft.date]);
 
   return (
     <DiaryModalShell
@@ -473,7 +568,12 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
     >
       <div style={{ display: 'flex', gap: 6, marginBottom: 12, alignItems: 'stretch' }}>
         <div style={{ flex: 1 }}>
-          <TextField label="Дата" value={draft.date} onChange={(v) => setDraft((p) => ({ ...p, date: v }))} type="date" />
+          <TextField
+            label="Дата"
+            value={draft.date}
+            onChange={(v) => setDraft((p) => ({ ...p, date: v }))}
+            type="date"
+          />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
           <span style={{ ...fieldLabel, marginBottom: 4 }}>Время</span>
@@ -494,6 +594,7 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
                   fontSize: 11,
                   lineHeight: 1,
                   fontWeight: 700,
+                  minHeight: 44,
                 }}
               >
                 {t === 'morning' ? '🌅 Утро' : '🌙 Вечер'}
@@ -516,8 +617,15 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
       {weightInvalid && <FormBanner tone="error">Вес обязателен — введите число больше 0</FormBanner>}
 
       {weightDelta !== null && (
-        <div style={{ marginTop: 8, fontSize: 12, color: weightDelta > 0 ? '#ef4444' : weightDelta < 0 ? '#22c55e' : '#ffffff' }}>
-          {weightDelta > 0 ? '+' : ''}{weightDelta.toFixed(1)} кг от прошлого замера
+        <div
+          style={{
+            marginTop: 8,
+            fontSize: 12,
+            color: weightDelta > 0 ? '#ef4444' : weightDelta < 0 ? '#22c55e' : '#ffffff',
+          }}
+        >
+          {weightDelta > 0 ? '+' : ''}
+          {weightDelta.toFixed(1)} кг от прошлого замера
         </div>
       )}
 
@@ -529,8 +637,12 @@ export const AddWeightModal: React.FC<{ open: boolean; onClose: () => void; onSa
       />
 
       <div style={{ display: 'flex', gap: 6, marginTop: 10 }}>
-        <button type="submit" style={{ ...btnPrimary('#22c55e'), flex: 1 }}>Сохранить</button>
-        <button type="button" onClick={onClose} style={{ ...btnGhost, flex: 1 }}>Отмена</button>
+        <button type="submit" style={{ ...btnPrimary('#22c55e'), flex: 1 }}>
+          Сохранить
+        </button>
+        <button type="button" onClick={onClose} style={{ ...btnGhost, flex: 1 }}>
+          Отмена
+        </button>
       </div>
     </DiaryModalShell>
   );
@@ -553,7 +665,10 @@ const compressImage = (file: File, maxDim = 800, quality = 0.7): Promise<string>
         canvas.width = w;
         canvas.height = h;
         const ctx = canvas.getContext('2d');
-        if (!ctx) { reject(new Error('No canvas')); return; }
+        if (!ctx) {
+          reject(new Error('No canvas'));
+          return;
+        }
         ctx.drawImage(img, 0, 0, w, h);
         resolve(canvas.toDataURL('image/jpeg', quality));
       };

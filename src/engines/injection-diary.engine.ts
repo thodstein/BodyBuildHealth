@@ -64,7 +64,13 @@ export interface InjectionStats {
   bruiseCount: number;
   rednessCount: number;
   complicationRate: number;
-  zoneStats: { zone: string; count: number; avgPain: number | null; avgPip: number | null; daysSinceLast: number | null }[];
+  zoneStats: {
+    zone: string;
+    count: number;
+    avgPain: number | null;
+    avgPip: number | null;
+    daysSinceLast: number | null;
+  }[];
   substanceStats: { substance: string; count: number; avgPain: number | null }[];
   last7: { count: number; avgPain: number | null; avgPip: number | null } | null;
 }
@@ -93,7 +99,9 @@ function readRawStorage(): any[] {
     if (!raw) return [];
     const parsed = JSON.parse(raw);
     return Array.isArray(parsed) ? parsed : [];
-  } catch { return []; }
+  } catch {
+    return [];
+  }
 }
 
 function readStorage(): InjectionEntry[] {
@@ -102,6 +110,29 @@ function readStorage(): InjectionEntry[] {
     if (typeof e.painLevel !== 'number' || typeof e.pipLevel !== 'number') return false;
     return true;
   });
+}
+
+function generateInjectionId(): string {
+  return `inj_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/** Гарантирует непустой уникальный id: legacy-записи без id получают стабильный id. */
+function withIds(entries: any[]): { entries: InjectionEntry[]; changed: boolean } {
+  let changed = false;
+  const seen = new Set<string>();
+  const out = entries
+    .filter((e: any): e is InjectionEntry => !!e?.date && !!e?.substance && !!e?.zone)
+    .map((e) => {
+      let id = typeof e.id === 'string' && e.id.trim() ? e.id : '';
+      if (!id || seen.has(id)) {
+        id = generateInjectionId();
+        changed = true;
+      }
+      seen.add(id);
+      if (id !== e.id) changed = true;
+      return id === e.id ? e : { ...e, id };
+    });
+  return { entries: out, changed };
 }
 
 function writeStorage(data: InjectionEntry[]): void {
@@ -125,14 +156,17 @@ function writeStorage(data: InjectionEntry[]): void {
 /* ── CRUD ── */
 
 export function getInjectionDiary(): InjectionEntry[] {
-  return readStorage();
+  const raw = readStorage();
+  const { entries, changed } = withIds(raw);
+  if (changed) writeStorage(entries);
+  return entries;
 }
 
 export function addInjection(entry: Omit<InjectionEntry, 'id'>): InjectionEntry[] {
-  const diary = readStorage();
+  const diary = getInjectionDiary();
   const newEntry: InjectionEntry = {
     ...entry,
-    id: `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+    id: generateInjectionId(),
   };
   const updated = [...diary, newEntry].sort((a, b) => a.date.localeCompare(b.date));
   writeStorage(updated);
@@ -140,16 +174,21 @@ export function addInjection(entry: Omit<InjectionEntry, 'id'>): InjectionEntry[
 }
 
 export function updateInjection(id: string, patch: Partial<InjectionEntry>): InjectionEntry[] {
-  const diary = readStorage();
-  const updated = diary.map(e => e.id === id ? { ...e, ...patch } : e)
+  const diary = getInjectionDiary();
+  // Защита от id-less legacy-записей: не патчим все записи с пустым id.
+  if (!id) return diary;
+  const updated = diary
+    .map((e) => (e.id === id ? { ...e, ...patch, id: e.id } : e))
     .sort((a, b) => a.date.localeCompare(b.date));
   writeStorage(updated);
   return updated;
 }
 
 export function deleteInjection(id: string): InjectionEntry[] {
-  const diary = readStorage();
-  const updated = diary.filter(e => e.id !== id);
+  const diary = getInjectionDiary();
+  // Защита от id-less legacy-записей: пустой id не должен удалять чужие записи.
+  if (!id) return diary;
+  const updated = diary.filter((e) => e.id !== id);
   writeStorage(updated);
   return updated;
 }
@@ -161,7 +200,7 @@ export function clearInjectionDiary(): InjectionEntry[] {
 
 /** Полная замена дневника с сохранением id (используется для undo/импорта). */
 export function replaceInjectionDiary(entries: InjectionEntry[]): InjectionEntry[] {
-  const valid = entries.filter((e): e is InjectionEntry => !!e?.date && !!e?.substance && !!e?.zone);
+  const valid = withIds(Array.isArray(entries) ? entries : []).entries;
   writeStorage(valid);
   return valid;
 }
@@ -174,11 +213,11 @@ export function todayLocalStr(): string {
 }
 
 export function zoneLabel(zoneId: string): string {
-  return INJECTION_ZONES.find(z => z.id === zoneId)?.label || zoneId;
+  return INJECTION_ZONES.find((z) => z.id === zoneId)?.label || zoneId;
 }
 
 export function techniqueLabel(techId: string): string {
-  return TECHNIQUES.find(t => t.id === techId)?.label || techId;
+  return TECHNIQUES.find((t) => t.id === techId)?.label || techId;
 }
 
 function daysBetween(dateA: string, dateB: string): number {
@@ -188,7 +227,7 @@ function daysBetween(dateA: string, dateB: string): number {
 }
 
 export function getEntriesForZone(zoneId: string, entries: InjectionEntry[]): InjectionEntry[] {
-  return entries.filter(e => e.zone === zoneId).sort((a, b) => b.date.localeCompare(a.date));
+  return entries.filter((e) => e.zone === zoneId).sort((a, b) => b.date.localeCompare(a.date));
 }
 
 export function getDaysSinceLastInjection(zoneId: string, entries: InjectionEntry[], fromDate?: string): number | null {
@@ -219,14 +258,14 @@ export function getRotationWarnings(entries: InjectionEntry[], restDays: number 
 
 export function getSuggestedZone(currentEntries: InjectionEntry[]): string {
   const today = todayLocalStr();
-  const usedToday = new Set(currentEntries.filter(e => e.date === today).map(e => e.zone));
+  const usedToday = new Set(currentEntries.filter((e) => e.date === today).map((e) => e.zone));
   for (const zone of INJECTION_ZONES) {
     if (usedToday.has(zone.id)) continue;
     const daysSince = getDaysSinceLastInjection(zone.id, currentEntries, today);
     if (daysSince === null || daysSince >= 7) return zone.id;
   }
   const sortedByRest = [...INJECTION_ZONES]
-    .map(z => ({ zone: z.id, days: getDaysSinceLastInjection(z.id, currentEntries, today) ?? -1 }))
+    .map((z) => ({ zone: z.id, days: getDaysSinceLastInjection(z.id, currentEntries, today) ?? -1 }))
     .sort((a, b) => b.days - a.days);
   return sortedByRest[0]?.zone || INJECTION_ZONES[0].id;
 }
@@ -242,9 +281,9 @@ export function getSuggestedZoneSide(
   entries: InjectionEntry[],
 ): { zone: string; side: 'left' | 'right'; days: number } | null {
   const today = todayLocalStr();
-  const usedToday = new Set(entries.filter(e => e.date === today).map(e => `${e.zone}_${e.side}`));
+  const usedToday = new Set(entries.filter((e) => e.date === today).map((e) => `${e.zone}_${e.side}`));
   const daysFor = (zoneId: string, side: 'left' | 'right'): number | null => {
-    const pair = entries.filter(e => e.zone === zoneId && e.side === side);
+    const pair = entries.filter((e) => e.zone === zoneId && e.side === side);
     if (pair.length === 0) return null;
     const last = [...pair].sort((a, b) => b.date.localeCompare(a.date))[0];
     if (last.date > today) return 0;
@@ -300,15 +339,28 @@ export function getZoneCompatibilityIssues(zoneId: string, technique: string, vo
 export function computeInjectionStats(entries: InjectionEntry[]): InjectionStats {
   const total = entries.length;
   if (total === 0) {
-    return { totalInjections: 0, avgPain: null, avgPip: null, lumpCount: 0, bruiseCount: 0, rednessCount: 0, complicationRate: 0, zoneStats: [], substanceStats: [], last7: null };
+    return {
+      totalInjections: 0,
+      avgPain: null,
+      avgPip: null,
+      lumpCount: 0,
+      bruiseCount: 0,
+      rednessCount: 0,
+      complicationRate: 0,
+      zoneStats: [],
+      substanceStats: [],
+      last7: null,
+    };
   }
 
   const avgPain = entries.reduce((s, e) => s + e.painLevel, 0) / total;
   const avgPip = entries.reduce((s, e) => s + e.pipLevel, 0) / total;
-  const lumpCount = entries.filter(e => e.lump).length;
-  const bruiseCount = entries.filter(e => e.bruise).length;
-  const rednessCount = entries.filter(e => e.redness).length;
-  const complications = entries.filter(e => e.lump || e.bruise || e.redness || e.pipLevel >= 4 || e.swelling >= 4).length;
+  const lumpCount = entries.filter((e) => e.lump).length;
+  const bruiseCount = entries.filter((e) => e.bruise).length;
+  const rednessCount = entries.filter((e) => e.redness).length;
+  const complications = entries.filter(
+    (e) => e.lump || e.bruise || e.redness || e.pipLevel >= 4 || e.swelling >= 4,
+  ).length;
 
   const zoneMap = new Map<string, { count: number; painSum: number; pipSum: number }>();
   const substanceMap = new Map<string, { count: number; painSum: number }>();
@@ -343,14 +395,15 @@ export function computeInjectionStats(entries: InjectionEntry[]): InjectionStats
     .sort((a, b) => b.count - a.count);
 
   const weekAgo = localDateDaysAgo(7);
-  const last7Entries = entries.filter(e => e.date >= weekAgo);
-  const last7 = last7Entries.length > 0
-    ? {
-        count: last7Entries.length,
-        avgPain: +(last7Entries.reduce((s, e) => s + e.painLevel, 0) / last7Entries.length).toFixed(1),
-        avgPip: +(last7Entries.reduce((s, e) => s + e.pipLevel, 0) / last7Entries.length).toFixed(1),
-      }
-    : null;
+  const last7Entries = entries.filter((e) => e.date >= weekAgo);
+  const last7 =
+    last7Entries.length > 0
+      ? {
+          count: last7Entries.length,
+          avgPain: +(last7Entries.reduce((s, e) => s + e.painLevel, 0) / last7Entries.length).toFixed(1),
+          avgPip: +(last7Entries.reduce((s, e) => s + e.pipLevel, 0) / last7Entries.length).toFixed(1),
+        }
+      : null;
 
   return {
     totalInjections: total,
@@ -359,7 +412,7 @@ export function computeInjectionStats(entries: InjectionEntry[]): InjectionStats
     lumpCount,
     bruiseCount,
     rednessCount,
-    complicationRate: +(complications / total * 100).toFixed(0),
+    complicationRate: +((complications / total) * 100).toFixed(0),
     zoneStats,
     substanceStats,
     last7,
@@ -376,35 +429,101 @@ export function detectInjectionAnomalies(entries: InjectionEntry[]): InjectionAn
 
   for (const e of entries) {
     if (e.pipLevel >= 7) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'danger', message: `PIP ${e.pipLevel}/10 в зоне ${zoneLabel(e.zone)} (тяжёлый)`, category: 'pip' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'danger',
+        message: `PIP ${e.pipLevel}/10 в зоне ${zoneLabel(e.zone)} (тяжёлый)`,
+        category: 'pip',
+      });
     } else if (e.pipLevel >= 4) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'warn', message: `PIP ${e.pipLevel}/10 в зоне ${zoneLabel(e.zone)}`, category: 'pip' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'warn',
+        message: `PIP ${e.pipLevel}/10 в зоне ${zoneLabel(e.zone)}`,
+        category: 'pip',
+      });
     }
 
     if (e.swelling >= 7) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'danger', message: `Отёк ${e.swelling}/10 в зоне ${zoneLabel(e.zone)}`, category: 'swelling' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'danger',
+        message: `Отёк ${e.swelling}/10 в зоне ${zoneLabel(e.zone)}`,
+        category: 'swelling',
+      });
     } else if (e.swelling >= 4) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'warn', message: `Отёк ${e.swelling}/10 в зоне ${zoneLabel(e.zone)}`, category: 'swelling' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'warn',
+        message: `Отёк ${e.swelling}/10 в зоне ${zoneLabel(e.zone)}`,
+        category: 'swelling',
+      });
     }
 
     if (e.painLevel >= 7) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'danger', message: `Боль при введении ${e.painLevel}/10`, category: 'pain' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'danger',
+        message: `Боль при введении ${e.painLevel}/10`,
+        category: 'pain',
+      });
     } else if (e.painLevel >= 4) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'warn', message: `Боль при введении ${e.painLevel}/10`, category: 'pain' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'warn',
+        message: `Боль при введении ${e.painLevel}/10`,
+        category: 'pain',
+      });
     }
 
     if (e.fever && (e.redness || e.lump)) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'danger', message: `Температура + ${e.redness && e.lump ? 'покраснение и уплотнение' : e.redness ? 'покраснение' : 'уплотнение'} в ${zoneLabel(e.zone)} — высокая вероятность инфицирования`, category: 'infection' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'danger',
+        message: `Температура + ${e.redness && e.lump ? 'покраснение и уплотнение' : e.redness ? 'покраснение' : 'уплотнение'} в ${zoneLabel(e.zone)} — высокая вероятность инфицирования`,
+        category: 'infection',
+      });
     } else if (e.fever) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'warn', message: `Отмечена повышенная температура после инъекции в ${zoneLabel(e.zone)} — следите за симптомами`, category: 'infection' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'warn',
+        message: `Отмечена повышенная температура после инъекции в ${zoneLabel(e.zone)} — следите за симптомами`,
+        category: 'infection',
+      });
     }
 
     if (e.redness && e.lump) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'danger', message: `Покраснение + уплотнение в ${zoneLabel(e.zone)} — возможно инфицирование`, category: 'infection' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'danger',
+        message: `Покраснение + уплотнение в ${zoneLabel(e.zone)} — возможно инфицирование`,
+        category: 'infection',
+      });
     } else if (e.redness && e.bruise) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'warn', message: `Покраснение + гематома в ${zoneLabel(e.zone)}`, category: 'infection' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'warn',
+        message: `Покраснение + гематома в ${zoneLabel(e.zone)}`,
+        category: 'infection',
+      });
     } else if (e.lump && e.pipLevel >= 4) {
-      issues.push({ date: e.date, zone: e.zone, severity: 'warn', message: `Уплотнение + PIP ≥4 в ${zoneLabel(e.zone)}`, category: 'infection' });
+      issues.push({
+        date: e.date,
+        zone: e.zone,
+        severity: 'warn',
+        message: `Уплотнение + PIP ≥4 в ${zoneLabel(e.zone)}`,
+        category: 'infection',
+      });
     }
   }
 
@@ -422,7 +541,7 @@ export function detectInjectionAnomalies(entries: InjectionEntry[]): InjectionAn
 
   const zoneFreq = new Map<string, number>();
   const weekAgo = localDateDaysAgo(7);
-  for (const e of entries.filter(e => e.date >= weekAgo)) {
+  for (const e of entries.filter((e) => e.date >= weekAgo)) {
     zoneFreq.set(e.zone, (zoneFreq.get(e.zone) || 0) + 1);
   }
   for (const [zone, count] of zoneFreq) {
@@ -455,7 +574,7 @@ export function getWeeklyFrequency(entries: InjectionEntry[], weeks: number = 4)
     weekStart.setDate(weekStart.getDate() - 6);
     const startStr = localDateKey(weekStart);
     const endStr = localDateKey(weekEnd);
-    const count = entries.filter(e => e.date >= startStr && e.date <= endStr).length;
+    const count = entries.filter((e) => e.date >= startStr && e.date <= endStr).length;
     const label = `${weekStart.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })} – ${weekEnd.toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}`;
     result.push({ week: label, count });
   }
@@ -560,8 +679,8 @@ export interface RepeatLastSuggestion {
 
 export function getInjectionTrend(entries: InjectionEntry[], days: number = 7): InjectionTrend | null {
   if (entries.length < 2) return null;
-  const recent = entries.filter(e => e.date >= localDateDaysAgo(days));
-  const previous = entries.filter(e => {
+  const recent = entries.filter((e) => e.date >= localDateDaysAgo(days));
+  const previous = entries.filter((e) => {
     const end = localDateDaysAgo(days);
     const start = localDateDaysAgo(days * 2);
     return e.date >= start && e.date < end;
@@ -571,7 +690,7 @@ export function getInjectionTrend(entries: InjectionEntry[], days: number = 7): 
   const delta = recentAvgPip - prevAvgPip;
   return {
     period: `${days}дн`,
-    avgPain: recent.length ? +((recent.reduce((s, e) => s + e.painLevel, 0) / recent.length).toFixed(1)) : null,
+    avgPain: recent.length ? +(recent.reduce((s, e) => s + e.painLevel, 0) / recent.length).toFixed(1) : null,
     avgPip: recent.length ? +recentAvgPip.toFixed(1) : null,
     count: recent.length,
     direction: delta > 0.5 ? 'up' : delta < -0.5 ? 'down' : 'stable',
@@ -627,7 +746,7 @@ export interface RotationRecommendation {
 export function getRotationRecommendations(entries: InjectionEntry[], restDays: number = 7): RotationRecommendation[] {
   const recommendations: RotationRecommendation[] = [];
   const today = todayLocalStr();
-  const usedToday = new Set(entries.filter(e => e.date === today).map(e => e.zone));
+  const usedToday = new Set(entries.filter((e) => e.date === today).map((e) => e.zone));
   const zoneEntriesMap = new Map<string, InjectionEntry[]>();
   for (const e of entries) {
     const list = zoneEntriesMap.get(e.zone) || [];
@@ -642,51 +761,53 @@ export function getRotationRecommendations(entries: InjectionEntry[], restDays: 
     if (daysSince === null) continue;
 
     if (daysSince >= 14) {
-      const available = INJECTION_ZONES.filter(z => z.id !== zone.id && !usedToday.has(z.id));
+      const available = INJECTION_ZONES.filter((z) => z.id !== zone.id && !usedToday.has(z.id));
       recommendations.push({
         zone: zone.id,
         reason: 'rest',
         message: `Зона ${zoneLabel(zone.id)} отдыхала ${ruCount(daysSince, RU_DAYS)} — риск фиброза/липома`,
-        suggestedZones: available.slice(0, 3).map(z => z.id),
+        suggestedZones: available.slice(0, 3).map((z) => z.id),
       });
     } else if (daysSince < restDays) {
-      const recentPip = zoneEntries.filter(e => e.date >= localDateDaysAgo(7));
+      const recentPip = zoneEntries.filter((e) => e.date >= localDateDaysAgo(7));
       const avgPip = recentPip.length ? recentPip.reduce((s, e) => s + e.pipLevel, 0) / recentPip.length : 0;
       if (avgPip >= 5) {
-        const available = INJECTION_ZONES.filter(z => z.id !== zone.id && !usedToday.has(z.id));
+        const available = INJECTION_ZONES.filter((z) => z.id !== zone.id && !usedToday.has(z.id));
         recommendations.push({
           zone: zone.id,
           reason: 'pip_risk',
           message: `Высокий PIP в ${zoneLabel(zone.id)} (${avgPip.toFixed(1)}/10) — рекомендую смену зоны`,
-          suggestedZones: available.slice(0, 3).map(z => z.id),
+          suggestedZones: available.slice(0, 3).map((z) => z.id),
         });
       }
     }
 
-    const recentInfections = zoneEntries.filter(e => e.date >= localDateDaysAgo(14) && e.redness && e.lump);
+    const recentInfections = zoneEntries.filter((e) => e.date >= localDateDaysAgo(14) && e.redness && e.lump);
     if (recentInfections.length >= 1) {
       recommendations.push({
         zone: zone.id,
         reason: 'infection_risk',
         message: `Признаки инфицирования в ${zoneLabel(zone.id)} — временно избегать`,
-        suggestedZones: INJECTION_ZONES.filter(z => z.id !== zone.id && !usedToday.has(z.id)).slice(0, 3).map(z => z.id),
+        suggestedZones: INJECTION_ZONES.filter((z) => z.id !== zone.id && !usedToday.has(z.id))
+          .slice(0, 3)
+          .map((z) => z.id),
       });
     }
   }
 
   const weekAgo = localDateDaysAgo(7);
   const zoneFreq = new Map<string, number>();
-  for (const e of entries.filter(e => e.date >= weekAgo)) {
+  for (const e of entries.filter((e) => e.date >= weekAgo)) {
     zoneFreq.set(e.zone, (zoneFreq.get(e.zone) || 0) + 1);
   }
   for (const [zone, count] of zoneFreq) {
     if (count >= 3) {
-      const available = INJECTION_ZONES.filter(z => z.id !== zone && !usedToday.has(z.id));
+      const available = INJECTION_ZONES.filter((z) => z.id !== zone && !usedToday.has(z.id));
       recommendations.push({
         zone,
         reason: 'overuse',
         message: `${ruCount(count, RU_INJECTIONS)} в ${zoneLabel(zone)} за 7 дней — требуется ротация`,
-        suggestedZones: available.slice(0, 3).map(z => z.id),
+        suggestedZones: available.slice(0, 3).map((z) => z.id),
       });
     }
   }
@@ -698,11 +819,13 @@ export function getRotationRecommendations(entries: InjectionEntry[], restDays: 
 }
 
 export function suggestBetterTechnique(zone: string, technique: string, entries: InjectionEntry[]): string | null {
-  const matrix = getZoneTechniqueMatrix(entries).filter(m => m.zone === zone);
+  const matrix = getZoneTechniqueMatrix(entries).filter((m) => m.zone === zone);
   if (matrix.length <= 1) return null;
-  const current = matrix.find(m => m.technique === technique);
+  const current = matrix.find((m) => m.technique === technique);
   if (!current || current.count < 2) return null;
-  const alternatives = matrix.filter(m => m.technique !== technique && m.count >= 2 && (m.avgPip ?? 10) < (current.avgPip ?? 0));
+  const alternatives = matrix.filter(
+    (m) => m.technique !== technique && m.count >= 2 && (m.avgPip ?? 10) < (current.avgPip ?? 0),
+  );
   if (alternatives.length === 0) return null;
   alternatives.sort((a, b) => (a.avgPip ?? 10) - (b.avgPip ?? 10));
   return alternatives[0].technique;
@@ -718,7 +841,12 @@ export interface InjectionRecommendation {
 export function getInjectionRecommendations(entries: InjectionEntry[]): InjectionRecommendation[] {
   const recs: InjectionRecommendation[] = [];
   if (!entries.length) {
-    recs.push({ priority: 'low', category: 'general', message: 'Начните вести дневник инъекций для персональных рекомендаций', action: 'Добавьте первую запись' });
+    recs.push({
+      priority: 'low',
+      category: 'general',
+      message: 'Начните вести дневник инъекций для персональных рекомендаций',
+      action: 'Добавьте первую запись',
+    });
     return recs;
   }
 
@@ -746,28 +874,61 @@ export function getInjectionRecommendations(entries: InjectionEntry[]): Injectio
   }
 
   if (infectionZones.size > 0) {
-    recs.push({ priority: 'high', category: 'safety', message: `Признаки инфицирования в ${[...infectionZones].map(z => zoneLabel(z)).join(', ')}`, action: 'Обратитесь к врачу, временно избегайте этих зон' });
+    recs.push({
+      priority: 'high',
+      category: 'safety',
+      message: `Признаки инфицирования в ${[...infectionZones].map((z) => zoneLabel(z)).join(', ')}`,
+      action: 'Обратитесь к врачу, временно избегайте этих зон',
+    });
   }
 
   if (stats.complicationRate >= 20) {
-    recs.push({ priority: 'high', category: 'safety', message: `Высокий процент осложнений: ${stats.complicationRate}%`, action: 'Проверьте асептику, длину иглы и технику введения' });
+    recs.push({
+      priority: 'high',
+      category: 'safety',
+      message: `Высокий процент осложнений: ${stats.complicationRate}%`,
+      action: 'Проверьте асептику, длину иглы и технику введения',
+    });
   }
 
   if (highPipZones.size > 0) {
-    const zones = [...highPipZones].filter(z => z !== 'general').map(z => zoneLabel(z)).join(', ');
-    recs.push({ priority: 'high', category: 'technique', message: `Высокий PIP в зонах: ${zones || 'несколько зон'}`, action: 'Смените зону, используйте более тонкую иглу, рассмотрите subq' });
+    const zones = [...highPipZones]
+      .filter((z) => z !== 'general')
+      .map((z) => zoneLabel(z))
+      .join(', ');
+    recs.push({
+      priority: 'high',
+      category: 'technique',
+      message: `Высокий PIP в зонах: ${zones || 'несколько зон'}`,
+      action: 'Смените зону, используйте более тонкую иглу, рассмотрите subq',
+    });
   }
 
   if (longRestZones.size > 0) {
-    recs.push({ priority: 'medium', category: 'rotation', message: `${longRestZones.size} зон не использовались ≥14 дней`, action: 'Верните эти зоны в ротацию для предотвращения фиброза' });
+    recs.push({
+      priority: 'medium',
+      category: 'rotation',
+      message: `${longRestZones.size} зон не использовались ≥14 дней`,
+      action: 'Верните эти зоны в ротацию для предотвращения фиброза',
+    });
   }
 
   if (overusedZones.size > 0) {
-    recs.push({ priority: 'medium', category: 'rotation', message: `${overusedZones.size} зон переиспользуются (>3 инъекций/нед)`, action: 'Распределите нагрузку на реже используемые зоны' });
+    recs.push({
+      priority: 'medium',
+      category: 'rotation',
+      message: `${overusedZones.size} зон переиспользуются (>3 инъекций/нед)`,
+      action: 'Распределите нагрузку на реже используемые зоны',
+    });
   }
 
   if (trend && trend.direction === 'up' && (trend.avgPip ?? 0) > 3) {
-    recs.push({ priority: 'medium', category: 'technique', message: 'Тренд PIP растёт', action: 'Пересмотрите длину/калибр иглы, скорость введения, расположение' });
+    recs.push({
+      priority: 'medium',
+      category: 'technique',
+      message: 'Тренд PIP растёт',
+      action: 'Пересмотрите длину/калибр иглы, скорость введения, расположение',
+    });
   }
 
   const zoneEntriesMap = new Map<string, InjectionEntry[]>();
@@ -782,28 +943,53 @@ export function getInjectionRecommendations(entries: InjectionEntry[]): Injectio
     if (zoneEntries.length < 2) continue;
     const better = suggestBetterTechnique(zone.id, zoneEntries[0].technique, entries);
     if (better) {
-      recs.push({ priority: 'low', category: 'technique', message: `В ${zoneLabel(zone.id)} техника ${techniqueLabel(zoneEntries[0].technique)} даёт высокий PIP`, action: `Попробуйте ${techniqueLabel(better)}` });
+      recs.push({
+        priority: 'low',
+        category: 'technique',
+        message: `В ${zoneLabel(zone.id)} техника ${techniqueLabel(zoneEntries[0].technique)} даёт высокий PIP`,
+        action: `Попробуйте ${techniqueLabel(better)}`,
+      });
     }
   }
 
-  const todayEntries = entries.filter(e => e.date === today);
+  const todayEntries = entries.filter((e) => e.date === today);
   if (todayEntries.length >= 3) {
-    recs.push({ priority: 'medium', category: 'schedule', message: `${ruCount(todayEntries.length, RU_INJECTIONS)} сегодня — высокая нагрузка`, action: 'Рассмотрите распределение по нескольким дням' });
+    recs.push({
+      priority: 'medium',
+      category: 'schedule',
+      message: `${ruCount(todayEntries.length, RU_INJECTIONS)} сегодня — высокая нагрузка`,
+      action: 'Рассмотрите распределение по нескольким дням',
+    });
   }
 
   if (entries.length >= 30) {
-    const uniqueZones = new Set(entries.map(e => e.zone)).size;
+    const uniqueZones = new Set(entries.map((e) => e.zone)).size;
     if (uniqueZones < 4) {
-      recs.push({ priority: 'low', category: 'rotation', message: `Используются только ${uniqueZones} зон из ${INJECTION_ZONES.length}`, action: 'Расширьте ротацию для равномерной нагрузки' });
+      recs.push({
+        priority: 'low',
+        category: 'rotation',
+        message: `Используются только ${uniqueZones} зон из ${INJECTION_ZONES.length}`,
+        action: 'Расширьте ротацию для равномерной нагрузки',
+      });
     }
   }
 
   if (stats.avgPain && stats.avgPain >= 4) {
-    recs.push({ priority: 'medium', category: 'technique', message: `Средняя боль при введении: ${stats.avgPain}/10`, action: 'Используйте более тонкую иглу, вводите медленнее, рассмотрите подкожный способ' });
+    recs.push({
+      priority: 'medium',
+      category: 'technique',
+      message: `Средняя боль при введении: ${stats.avgPain}/10`,
+      action: 'Используйте более тонкую иглу, вводите медленнее, рассмотрите подкожный способ',
+    });
   }
 
   if (recs.length === 0) {
-    recs.push({ priority: 'low', category: 'general', message: 'Осложнений не выявлено, техника инъекций адекватная', action: 'Продолжайте следить за ротацией зон' });
+    recs.push({
+      priority: 'low',
+      category: 'general',
+      message: 'Осложнений не выявлено, техника инъекций адекватная',
+      action: 'Продолжайте следить за ротацией зон',
+    });
   }
 
   return recs.sort((a, b) => {
@@ -814,9 +1000,16 @@ export function getInjectionRecommendations(entries: InjectionEntry[]): Injectio
 
 /* ── Migration: old 5-field → new full entry ── */
 
-export function migrateLegacyEntry(legacy: { date: string; substance: string; dose: string; site: string; notes?: string }): InjectionEntry {
-  const normalizedSite = INJECTION_ZONES.find(z => z.label === legacy.site || z.id === legacy.site)?.id || 'glute_dorsal';
-  const zoneData = INJECTION_ZONES.find(z => z.id === normalizedSite);
+export function migrateLegacyEntry(legacy: {
+  date: string;
+  substance: string;
+  dose: string;
+  site: string;
+  notes?: string;
+}): InjectionEntry {
+  const normalizedSite =
+    INJECTION_ZONES.find((z) => z.label === legacy.site || z.id === legacy.site)?.id || 'glute_dorsal';
+  const zoneData = INJECTION_ZONES.find((z) => z.id === normalizedSite);
   return {
     id: `legacy_${legacy.date}_${legacy.substance}_${Math.random().toString(36).slice(2, 6)}`,
     date: legacy.date,
@@ -844,19 +1037,23 @@ export function migrateAllLegacyEntries(): InjectionEntry[] {
     const rawJson = localStorage.getItem(STORAGE_KEY);
     raw = rawJson ? JSON.parse(rawJson) : [];
     if (!Array.isArray(raw)) raw = [];
-  } catch { raw = []; }
+  } catch {
+    raw = [];
+  }
   const migrated: InjectionEntry[] = [];
   for (const entry of raw) {
     if ((entry as any).zone && (entry as any).painLevel !== undefined) {
-      migrated.push(entry as InjectionEntry);
+      const hasId = typeof (entry as any).id === 'string' && (entry as any).id.trim().length > 0;
+      migrated.push(hasId ? (entry as InjectionEntry) : { ...(entry as InjectionEntry), id: generateInjectionId() });
     } else {
       migrated.push(migrateLegacyEntry(entry as any));
     }
   }
-  if (migrated.some((e, i) => e !== raw[i])) {
-    writeStorage(migrated);
+  const { entries: ensured, changed } = withIds(migrated);
+  if (changed || ensured.some((e, i) => e !== raw[i])) {
+    writeStorage(ensured);
   }
-  return migrated;
+  return ensured;
 }
 
 export interface InjectionTechniqueAdvice {
@@ -954,7 +1151,12 @@ const ZONE_TECHNIQUE: Record<string, InjectionTechniqueAdvice> = {
     solutionType: 'водный',
     difficulty: '⭐⭐',
     risk: 'Высокий',
-    warnings: ['Только верхне-наружная часть', 'Не нижняя треть (гинекомастия)', 'Не средняя линия (сердце)', 'Не глубже 1.5 см'],
+    warnings: [
+      'Только верхне-наружная часть',
+      'Не нижняя треть (гинекомастия)',
+      'Не средняя линия (сердце)',
+      'Не глубже 1.5 см',
+    ],
     tips: ['Только водные растворы', 'Локальная инъекция, не для системных курсов', 'Высокий риск гематом'],
   },
   pectoral_r: {
@@ -966,7 +1168,12 @@ const ZONE_TECHNIQUE: Record<string, InjectionTechniqueAdvice> = {
     solutionType: 'водный',
     difficulty: '⭐⭐',
     risk: 'Высокий',
-    warnings: ['Только верхне-наружная часть', 'Не нижняя треть (гинекомастия)', 'Не средняя линия (сердце)', 'Не глубже 1.5 см'],
+    warnings: [
+      'Только верхне-наружная часть',
+      'Не нижняя треть (гинекомастия)',
+      'Не средняя линия (сердце)',
+      'Не глубже 1.5 см',
+    ],
     tips: ['Только водные растворы', 'Локальная инъекция, не для системных курсов', 'Высокий риск гематом'],
   },
   triceps_l: {
@@ -1027,7 +1234,11 @@ const ZONE_TECHNIQUE: Record<string, InjectionTechniqueAdvice> = {
     difficulty: '⭐⭐⭐',
     risk: 'Очень высокий',
     warnings: ['Самая болезненная зона', 'Масляные растворы ВЫЗЫВАЮТ СИЛЬНУЮ БОЛЬ', 'Риск компартмент-синдрома'],
-    tips: ['ТОЛЬКО водные препараты', 'При нарастающей боли — немедленно к врачу', 'Никогда не используйте масляные в икры'],
+    tips: [
+      'ТОЛЬКО водные препараты',
+      'При нарастающей боли — немедленно к врачу',
+      'Никогда не используйте масляные в икры',
+    ],
   },
   calves_r: {
     zoneId: 'calves_r',
@@ -1039,7 +1250,11 @@ const ZONE_TECHNIQUE: Record<string, InjectionTechniqueAdvice> = {
     difficulty: '⭐⭐⭐',
     risk: 'Очень высокий',
     warnings: ['Самая болезненная зона', 'Масляные растворы ВЫЗЫВАЮТ СИЛЬНУЮ БОЛЬ', 'Риск компартмент-синдрома'],
-    tips: ['ТОЛЬКО водные препараты', 'При нарастающей боли — немедленно к врачу', 'Никогда не используйте масляные в икры'],
+    tips: [
+      'ТОЛЬКО водные препараты',
+      'При нарастающей боли — немедленно к врачу',
+      'Никогда не используйте масляные в икры',
+    ],
   },
   abdominal: {
     zoneId: 'abdominal',
@@ -1059,25 +1274,62 @@ export function getZoneTechniqueAdvice(zoneId: string): InjectionTechniqueAdvice
   return ZONE_TECHNIQUE[zoneId] || null;
 }
 
-export function getSubstanceInjectionAdvice(substance: string): { technique: string; needle: string; notes: string } | null {
+export function getSubstanceInjectionAdvice(
+  substance: string,
+): { technique: string; needle: string; notes: string } | null {
   const s = substance.toLowerCase();
-  if (s.includes('bpc') || s.includes('tb-500') || s.includes('tb500') || s.includes('ghrp') || s.includes('ipamorelin') || s.includes('cjc') || s.includes('tesamorelin') || s.includes('sermorelin') || s.includes('грип') || s.includes('грипа')) {
-    return { technique: 'п/к', needle: '29-31G × 5/16"-1/2" (8-13 мм)', notes: 'Пептиды/GHRP — подкожно. Живот или бедро. 45° угол или 90° с короткой иглой.' };
+  if (
+    s.includes('bpc') ||
+    s.includes('tb-500') ||
+    s.includes('tb500') ||
+    s.includes('ghrp') ||
+    s.includes('ipamorelin') ||
+    s.includes('cjc') ||
+    s.includes('tesamorelin') ||
+    s.includes('sermorelin') ||
+    s.includes('грип') ||
+    s.includes('грипа')
+  ) {
+    return {
+      technique: 'п/к',
+      needle: '29-31G × 5/16"-1/2" (8-13 мм)',
+      notes: 'Пептиды/GHRP — подкожно. Живот или бедро. 45° угол или 90° с короткой иглой.',
+    };
   }
   if (s.includes('somatropin') || s.includes('гормон роста') || s.includes('gh ') || s.includes('hgh')) {
-    return { technique: 'п/к или в/м', needle: '29-31G × 5/16"-1/2"', notes: 'GH — подкожно или внутримышечно. Утро натощак или перед сном. Разделить на 2 инъекции при >3 МЕ.' };
+    return {
+      technique: 'п/к или в/м',
+      needle: '29-31G × 5/16"-1/2"',
+      notes: 'GH — подкожно или внутримышечно. Утро натощак или перед сном. Разделить на 2 инъекции при >3 МЕ.',
+    };
   }
   if (s.includes('hcgon') || s.includes('hcg')) {
-    return { technique: 'п/к или в/м', needle: '25-27G × 5/8"', notes: 'HCG — подкожно или внутримышечно. 2×/нед во время ПКТ или на курсе.' };
+    return {
+      technique: 'п/к или в/м',
+      needle: '25-27G × 5/8"',
+      notes: 'HCG — подкожно или внутримышечно. 2×/нед во время ПКТ или на курсе.',
+    };
   }
   if (s.includes('igf') || s.includes('лр3') || s.includes('lr3')) {
-    return { technique: 'п/к или в/м', needle: '29-31G × 5/16"-1/2"', notes: 'IGF-1 LR3 — подкожно или внутримышечно. 2-3 инъекции в день. Контроль глюкозы!' };
+    return {
+      technique: 'п/к или в/м',
+      needle: '29-31G × 5/16"-1/2"',
+      notes: 'IGF-1 LR3 — подкожно или внутримышечно. 2-3 инъекции в день. Контроль глюкозы!',
+    };
   }
   if (s.includes('peg-mgf') || s.includes('мгф')) {
-    return { technique: 'в/м', needle: '25-27G × 5/8"', notes: 'PEG-MGF — внутримышечно. 1-2×/нед. После тренировки в целевую мышцу.' };
+    return {
+      technique: 'в/м',
+      needle: '25-27G × 5/8"',
+      notes: 'PEG-MGF — внутримышечно. 1-2×/нед. После тренировки в целевую мышцу.',
+    };
   }
   if (s.includes('cerebrolysin') || s.includes('церебролизин')) {
-    return { technique: 'в/в капельно', needle: 'по назначению врача', notes: 'Только в стационаре. 10-30 мл в/в капельно 10-20 дней.' };
+    return {
+      technique: 'в/в капельно',
+      needle: 'по назначению врача',
+      notes: 'Только в стационаре. 10-30 мл в/в капельно 10-20 дней.',
+    };
   }
   if (s.includes('pinealon') || s.includes('пинеалон')) {
     return { technique: 'в/м', needle: '27-29G × 1/2"', notes: '1-2 мл в/м ×10 дней. Курс 10-20 дней.' };
@@ -1089,13 +1341,25 @@ export function getSubstanceInjectionAdvice(substance: string): { technique: str
     return { technique: 'в/м', needle: '27-29G × 1/2"', notes: '5-10 мг в/м 5-10 дней. 1-2×/год.' };
   }
   if (s.includes('ta-1') || s.includes('та-1') || s.includes('thymosin')) {
-    return { technique: 'п/к', needle: '29-31G × 5/16"-1/2"', notes: '1.6 мг п/к 2-4 нед. Противовирусный + противоопухолевый.' };
+    return {
+      technique: 'п/к',
+      needle: '29-31G × 5/16"-1/2"',
+      notes: '1.6 мг п/к 2-4 нед. Противовирусный + противоопухолевый.',
+    };
   }
   if (s.includes('semax') || s.includes('семакс')) {
-    return { technique: 'интраназально', needle: 'капли', notes: '200-600 мкг интраназально 1-2/сут. Курс 10-14 дней.' };
+    return {
+      technique: 'интраназально',
+      needle: 'капли',
+      notes: '200-600 мкг интраназально 1-2/сут. Курс 10-14 дней.',
+    };
   }
   if (s.includes('адреналин') || s.includes('epinephrine')) {
-    return { technique: 'в/м', needle: 'по назначению', notes: '0.3-0.5 мг в/м (1:1000) в передне-боковую поверхность бедра. Через одежду. При анафилаксии.' };
+    return {
+      technique: 'в/м',
+      needle: 'по назначению',
+      notes: '0.3-0.5 мг в/м (1:1000) в передне-боковую поверхность бедра. Через одежду. При анафилаксии.',
+    };
   }
   if (s.includes('глюкагон')) {
     return { technique: 'в/м', needle: 'по назначению', notes: '1 мг в/м. При гипогликемии без сознания.' };
@@ -1107,7 +1371,11 @@ export function getSubstanceInjectionAdvice(substance: string): { technique: str
     return { technique: 'в/в', needle: 'по назначению', notes: '400-800 мг/день в/в. Курс 14-21 день. При холестазе.' };
   }
   if (s.includes('витамин c') || s.includes('аскорбат')) {
-    return { technique: 'в/в капельно', needle: 'по назначению', notes: '10-15 г в/в капельно. При пневмонии/тяжёлой инфекции.' };
+    return {
+      technique: 'в/в капельно',
+      needle: 'по назначению',
+      notes: '10-15 г в/в капельно. При пневмонии/тяжёлой инфекции.',
+    };
   }
   if (s.includes('магний') && (s.includes('в/в') || s.includes('infusion') || s.includes('капельно'))) {
     return { technique: 'в/в', needle: 'по назначению', notes: 'MgSO₄ в/в. При гипомагниемии <0.65 ммоль/л.' };
@@ -1124,11 +1392,26 @@ export function getSubstanceInjectionAdvice(substance: string): { technique: str
   if (s.includes('триамцинолон') || s.includes('кеналог')) {
     return { technique: 'внутриочагово', needle: 'по назначению', notes: 'Только дерматолог. В кисты/узлы акне.' };
   }
-  if (s.includes('семаглутид') || s.includes('семagl') || s.includes('лираглутид') || s.includes('оземпик') || s.includes('виктоза') || s.includes('саксенда')) {
-    return { technique: 'п/к', needle: '29-31G × 5/16"-1/2"', notes: 'GLP-1 агонисты — подкожно. Живот или бедро. 1×/нед или ежедневно.' };
+  if (
+    s.includes('семаглутид') ||
+    s.includes('семagl') ||
+    s.includes('лираглутид') ||
+    s.includes('оземпик') ||
+    s.includes('виктоза') ||
+    s.includes('саксенда')
+  ) {
+    return {
+      technique: 'п/к',
+      needle: '29-31G × 5/16"-1/2"',
+      notes: 'GLP-1 агонисты — подкожно. Живот или бедро. 1×/нед или ежедневно.',
+    };
   }
   if (s.includes('инсулин')) {
-    return { technique: 'п/к', needle: '29-31G × 5/16"-1/2"', notes: 'Подкожно. Живот, бедро, плечо. Ротация критична. 45° или 90° с короткой иглой.' };
+    return {
+      technique: 'п/к',
+      needle: '29-31G × 5/16"-1/2"',
+      notes: 'Подкожно. Живот, бедро, плечо. Ротация критична. 45° или 90° с короткой иглой.',
+    };
   }
   return null;
 }

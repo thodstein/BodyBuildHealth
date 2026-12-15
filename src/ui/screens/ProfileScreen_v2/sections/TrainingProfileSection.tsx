@@ -34,6 +34,7 @@ const GOAL_OPTIONS = [
 
 export const TrainingProfileSection: React.FC = React.memo(function TrainingProfileSection() {
   const [training, updateTraining] = useSectionState('training');
+  const [, updateGoals] = useSectionState('goals');
 
   return (
     <AccordionSection
@@ -49,7 +50,10 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
           value={training.primaryGoal}
           type="select"
           options={GOAL_OPTIONS}
-          onChange={v => updateTraining({ primaryGoal: v as any })}
+          onChange={v => {
+            updateTraining({ primaryGoal: v as any });
+            updateGoals({ primaryGoal: v as any });
+          }}
           placeholder="—"
         />
         <PopupValueEditor
@@ -74,7 +78,7 @@ export const TrainingProfileSection: React.FC = React.memo(function TrainingProf
           unit="лет"
           type="number"
           min={0} max={50} step={0.5}
-          onChange={v => updateTraining({ experience: v ?? 0 })}
+          onChange={v => updateTraining({ experience: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor

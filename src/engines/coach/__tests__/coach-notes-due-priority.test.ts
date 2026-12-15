@@ -61,9 +61,20 @@ describe('dueAt/priority в add', () => {
     expect(noValue.note?.dueAt).toBeNull();
 
     const month13 = addCoachNote(emptyCoachNotes(), { title: 'Т', dueAt: '2026-13-01' }, { id: 'n4' });
-    // parseDueAt — канонический префикс `^\d{4}-\d{2}-\d{2}`; месяц 13 не проверяется —
-    // '2026-13-01' сохраняется как есть. Битый формат (garbage) выше даёт null.
-    expect(month13.note?.dueAt).toBe('2026-13-01');
+    // Несуществующие календарные даты отклоняются, а не превращаются в другой день.
+    expect(month13.note?.dueAt).toBeNull();
+
+    const feb31 = addCoachNote(emptyCoachNotes(), { title: 'Т', dueAt: '2026-02-31' }, { id: 'n4b' });
+    expect(feb31.note?.dueAt).toBeNull();
+
+    const apr31 = addCoachNote(emptyCoachNotes(), { title: 'Т', dueAt: '2026-04-31' }, { id: 'n4c' });
+    expect(apr31.note?.dueAt).toBeNull();
+
+    const feb29NonLeap = addCoachNote(emptyCoachNotes(), { title: 'Т', dueAt: '2026-02-29' }, { id: 'n4d' });
+    expect(feb29NonLeap.note?.dueAt).toBeNull();
+
+    const feb29Leap = addCoachNote(emptyCoachNotes(), { title: 'Т', dueAt: '2024-02-29' }, { id: 'n4e' });
+    expect(feb29Leap.note?.dueAt).toBe('2024-02-29');
 
     const withTime = addCoachNote(emptyCoachNotes(), { title: 'Т', dueAt: '2026-11-23T10:00' }, { id: 'n5' });
     expect(withTime.note?.dueAt).toBe('2026-11-23');
@@ -120,6 +131,14 @@ describe('parseCoachNotes: round-trip', () => {
     );
     expect(dirty.items[0].dueAt).toBeNull();
     expect(dirty.items[0].priority).toBe('normal');
+
+    const impossible = parseCoachNotes(
+      JSON.stringify({
+        version: 1,
+        items: [note({ id: 'n3', title: 'Д', dueAt: '2026-02-31' })],
+      }),
+    );
+    expect(impossible.items[0].dueAt).toBeNull();
   });
 });
 

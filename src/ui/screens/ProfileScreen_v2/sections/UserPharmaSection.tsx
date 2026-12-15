@@ -110,7 +110,7 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.totalCycles}
           type="number"
           min={0} max={50}
-          onChange={v => updatePharma({ totalCycles: v ?? 0 })}
+          onChange={v => updatePharma({ totalCycles: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
@@ -118,7 +118,7 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.yearsOnGear}
           type="number"
           min={0} max={30} step={0.5}
-          onChange={v => updatePharma({ yearsOnGear: v ?? 0 })}
+          onChange={v => updatePharma({ yearsOnGear: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
@@ -126,7 +126,7 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.monthsSinceLastCourse}
           type="number"
           min={0} max={120}
-          onChange={v => updatePharma({ monthsSinceLastCourse: v ?? 0 })}
+          onChange={v => updatePharma({ monthsSinceLastCourse: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
@@ -177,7 +177,7 @@ export const UserPharmaSection: React.FC = React.memo(function UserPharmaSection
           value={pharma.previousCycles}
           type="number"
           min={0} max={50}
-          onChange={v => updatePharma({ previousCycles: v ?? 0 })}
+          onChange={v => updatePharma({ previousCycles: v ?? undefined } as any)}
           placeholder="—"
         />
       </div>

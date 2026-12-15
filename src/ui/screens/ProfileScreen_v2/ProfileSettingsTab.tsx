@@ -5,7 +5,7 @@
 import React, { useState } from 'react';
 import { useProfileRefresh, updateProfile, clearSnapshots } from '../../../core/profile-manager';
 import type { UnifiedSettings } from '../../../core/types';
-import { AccordionSection, FieldRow, PopupValueEditor, BoolChip, colors } from './ui';
+import { AccordionSection, FieldRow, PopupValueEditor, colors } from './ui';
 import { NativeIcon } from '../../native/NativeIcons';
 import { isNativeApp } from '../../../core/app-platform';
 import { ruCount, RU_ENTRIES, RU_SETTINGS } from '../../../engines/ru-plural';
@@ -18,16 +18,8 @@ import { UpdateCheckCard } from '../../../ui/native/UpdateCheckCard';
 import { RemindersCard } from '../../../ui/native/RemindersCard';
 import { SyncLinkSection } from './SyncLinkSection';
 import { copyOrShareText, saveTextFileApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { allReminderIds } from '../../../core/reminders';
 
-const PRIVACY = [
-  { id: 'private', label: 'Только я' },
-  { id: 'friends', label: 'Друзья' },
-  { id: 'public', label: 'Публичные' },
-];
-const UNITS = [
-  { id: 'metric', label: 'Метрические (кг, см)' },
-  { id: 'imperial', label: 'Имперские (фунты, дюймы)' },
-];
 const MC_RUNS = [
   { id: '500', label: '500' },
   { id: '1000', label: '1000' },
@@ -35,17 +27,29 @@ const MC_RUNS = [
   { id: '10000', label: '10000' },
 ];
 
-export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => void }> = ({ onNavigate }) => {
+export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => void; initialSection?: string }> = ({
+  onNavigate,
+  initialSection,
+}) => {
   const profile = useProfileRefresh();
   const settings = (profile.settings || {}) as any;
-  const [system, setSystem] = useState<UnifiedSettings['system']>(settings.system || {
-    mcRuns: 0, forceNoLabsPenalty: false, preferredUnits: 'metric', notificationsEnabled: false,
-    privacyLevel: 'private', nutritionFactor: 1, trainingFactor: 1,
-    hasHIIT: false, volumeTonnes: 0, lissMinutesPerWeek: 0,
-  });
+  const [system, setSystem] = useState<UnifiedSettings['system']>(
+    settings.system || {
+      mcRuns: 0,
+      forceNoLabsPenalty: false,
+      preferredUnits: 'metric',
+      notificationsEnabled: false,
+      privacyLevel: 'private',
+      nutritionFactor: 1,
+      trainingFactor: 1,
+      hasHIIT: false,
+      volumeTonnes: 0,
+      lissMinutesPerWeek: 0,
+    },
+  );
 
   React.useEffect(() => {
-    setSystem(prev => ({ ...prev, ...(settings.system || {}) }));
+    setSystem((prev) => ({ ...prev, ...(settings.system || {}) }));
   }, [settings.system]);
 
   const update = (patch: Partial<UnifiedSettings['system']>) => {
@@ -57,14 +61,18 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
   };
 
   const toast = (msg: string) => {
-    try { (window as any).showToast?.(msg); } catch {}
+    try {
+      (window as any).showToast?.(msg);
+    } catch {}
   };
 
   const handleExport = () => {
     try {
       const data = JSON.stringify(profile, null, 2);
       // АПК: <a download> в WebView не сохраняет — Documents + Share.
-      void saveTextFileApk(`profile_backup_${localIsoDate()}.json`, data, 'application/json;charset=utf-8').then(o => toast(shareOutcomeLabel(o)));
+      void saveTextFileApk(`profile_backup_${localIsoDate()}.json`, data, 'application/json;charset=utf-8').then((o) =>
+        toast(shareOutcomeLabel(o)),
+      );
     } catch (e) {
       toast('Ошибка экспорта: ' + (e as Error).message);
     }
@@ -79,7 +87,7 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
       const file = target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = ev => {
+      reader.onload = (ev) => {
         try {
           const data = JSON.parse(String(ev.target?.result || '{}'));
           if (!data.settings) {
@@ -103,7 +111,7 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
     try {
       const data = JSON.stringify(profile, null, 2);
       // АПК: clipboard в WebView ненадёжен — Share-диалог как основной путь.
-      void copyOrShareText(data, 'Профиль').then(o => toast(shareOutcomeLabel(o)));
+      void copyOrShareText(data, 'Профиль').then((o) => toast(shareOutcomeLabel(o)));
     } catch (e) {
       toast('Ошибка: ' + (e as Error).message);
     }
@@ -166,7 +174,7 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         return;
       }
       const reader = new FileReader();
-      reader.onload = ev => {
+      reader.onload = (ev) => {
         void (async () => {
           const { describeBackup, importBackup, parseBackup } = await import('../../../core/data-backup');
           let parsed;
@@ -192,7 +200,11 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
           const ok = confirm(
             `Копия от ${date}: ${spaces}, ${ruCount(info.records, RU_ENTRIES)} в базе, ${ruCount(info.keys, RU_SETTINGS)}.\n\n` +
               'Восстановление ЗАМЕНИТ все данные на этом устройстве — профиль, дневники, анализы и ' +
-              'данные всех атлетов. ' + photos + ' ' + noteFiles + ' ' +
+              'данные всех атлетов. ' +
+              photos +
+              ' ' +
+              noteFiles +
+              ' ' +
               'Черновики в файл не входят и останутся как есть. ' +
               'Отменить это нельзя.\n\nПродолжить?',
           );
@@ -218,9 +230,47 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
   const handleClearDiaries = () => {
     if (!confirm('Удалить все дневниковые записи (сон, АД, инъекции, замеры)?')) return;
     try {
-      const DIARY_KEYS = ['he_weight_log', 'he_bp_diary', 'he_sleep_diary', 'he_injection_diary'];
+      const DIARY_KEYS = [
+        'he_weight_log',
+        'he_bp_diary',
+        'he_sleep_diary',
+        'he_injection_diary',
+        'he_injection_schedule',
+        'he_health_diary',
+        'he_cardio_sessions',
+        'he_symptoms_diary',
+        'he_pain_diary',
+        'he_neuro_diary',
+        'he_acne_diary',
+        'he_hemato_diary',
+        'he_sleep_goals',
+        'he_diary_goals',
+        'he_bp_alerts_dismissed',
+        // Настройки напоминаний снимаем вместе с дневниками — иначе остались бы
+        // напоминания о взвешивании/еде/инъекциях без самих записей.
+        'he_reminders_v1',
+        'he_pharma_remind_v1',
+      ];
       for (const k of DIARY_KEYS) localStorage.removeItem(k);
-      alert('✅ Дневники очищены');
+      // Черновики дневников лежат в sessionStorage (и иногда в localStorage) — чистим оба.
+      for (const storage of [localStorage, sessionStorage]) {
+        try {
+          for (let i = storage.length - 1; i >= 0; i--) {
+            const k = storage.key(i);
+            if (k && k.startsWith('he_draft_')) storage.removeItem(k);
+          }
+        } catch {
+          /* хранилище недоступно — пропускаем */
+        }
+      }
+      // Снимаем запланированные локальные напоминания (вне APK — тихий no-op).
+      void import('../../../core/native-bridge')
+        .then((bridge) => {
+          const ids = [...allReminderIds(), ...Array.from({ length: 7 }, (_, i) => 41000 + i)];
+          return bridge.cancelScheduledReminders(ids);
+        })
+        .catch(() => {});
+      alert('✅ Дневники и черновики очищены, напоминания о параметрах отключены');
     } catch (e) {
       alert('Ошибка: ' + (e as Error).message);
     }
@@ -229,58 +279,39 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
   return (
     <div className="profile-settings" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <AccordionSection
+        title="Уведомления"
+        subtitle="Напоминания о взвешивании, еде, тренировках, заметках и задачах"
+        icon={<NativeIcon name="bell" size={20} />}
+        color={colors.blue}
+        id="notifications"
+        defaultOpen={initialSection === 'notifications'}
+      >
+        <RemindersCard />
+      </AccordionSection>
+
+      <AccordionSection
         title="4.1 Системные"
-        subtitle="Единицы, уведомления, приватность"
+        subtitle="Имя пользователя и параметры расчётов"
         icon={<NativeIcon name="sliders" size={20} />}
         color={colors.blue}
       >
         <FieldRow cols={2}>
           <PopupValueEditor
-            label="Единицы измерения"
-            value={system.preferredUnits}
-            type="select"
-            options={UNITS}
-            onChange={v => update({ preferredUnits: v as any })}
-            placeholder="—"
-          />
-          <PopupValueEditor
-            label="Приватность"
-            value={system.privacyLevel}
-            type="select"
-            options={PRIVACY}
-            onChange={v => update({ privacyLevel: v as any })}
-            placeholder="—"
-          />
-          <PopupValueEditor
             label="Monte Carlo прогонов"
             value={system.mcRuns ? String(system.mcRuns) : undefined}
             type="select"
             options={MC_RUNS}
-            onChange={v => update({ mcRuns: Number(v) })}
+            onChange={(v) => update({ mcRuns: Number(v) })}
             placeholder="—"
           />
           <PopupValueEditor
             label="Имя пользователя"
             value={profile.name}
             type="text"
-            onChange={v => updateProfile({ name: v })}
+            onChange={(v) => updateProfile({ name: v })}
             placeholder="Имя"
           />
         </FieldRow>
-        <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
-          <BoolChip
-            label="Уведомления"
-            checked={system.notificationsEnabled}
-            onChange={v => update({ notificationsEnabled: v })}
-            color={colors.primary}
-          />
-          <BoolChip
-            label="Игнорировать штраф без анализов"
-            checked={system.forceNoLabsPenalty}
-            onChange={v => update({ forceNoLabsPenalty: v })}
-            color={colors.warning}
-          />
-        </div>
       </AccordionSection>
 
       <AccordionSection
@@ -290,53 +321,170 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         color={colors.primary}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-          <button onClick={handleExport} className="pf-set-btn" style={{
-            ...btnStyle, borderColor: 'rgba(52,211,153,0.4)', color: '#fff', background: 'linear-gradient(135deg, rgba(52,211,153,0.22), rgba(52,211,153,0.07))',
-          }}><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(52,211,153,0.18)', border:'1px solid rgba(52,211,153,0.35)', flexShrink:0 }}><NativeIcon name="share" size={14} /></span>Экспорт в файл</button>
-          <button onClick={handleImport} className="pf-set-btn" style={{
-            ...btnStyle, borderColor: 'rgba(59,130,246,0.4)', color: '#fff', background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
-          }}><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(59,130,246,0.18)', border:'1px solid rgba(59,130,246,0.35)', flexShrink:0 }}><NativeIcon name="inbox" size={14} /></span>Импорт из файла</button>
-          <button onClick={handleCopy} className="pf-set-btn" style={{
-            ...btnStyle, borderColor: 'rgba(139,92,246,0.4)', color: '#fff', background: 'linear-gradient(135deg, rgba(139,92,246,0.22), rgba(139,92,246,0.07))',
-          }}><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(139,92,246,0.18)', border:'1px solid rgba(139,92,246,0.35)', flexShrink:0 }}><NativeIcon name="file" size={14} /></span>Копировать в буфер</button>
+          <button
+            onClick={handleExport}
+            className="pf-set-btn"
+            style={{
+              ...btnStyle,
+              borderColor: 'rgba(52,211,153,0.4)',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(52,211,153,0.22), rgba(52,211,153,0.07))',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(52,211,153,0.18)',
+                border: '1px solid rgba(52,211,153,0.35)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="share" size={14} />
+            </span>
+            Экспорт в файл
+          </button>
+          <button
+            onClick={handleImport}
+            className="pf-set-btn"
+            style={{
+              ...btnStyle,
+              borderColor: 'rgba(59,130,246,0.4)',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(59,130,246,0.18)',
+                border: '1px solid rgba(59,130,246,0.35)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="inbox" size={14} />
+            </span>
+            Импорт из файла
+          </button>
+          <button
+            onClick={handleCopy}
+            className="pf-set-btn"
+            style={{
+              ...btnStyle,
+              borderColor: 'rgba(139,92,246,0.4)',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(139,92,246,0.22), rgba(139,92,246,0.07))',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(139,92,246,0.18)',
+                border: '1px solid rgba(139,92,246,0.35)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="file" size={14} />
+            </span>
+            Копировать в буфер
+          </button>
         </div>
 
         {/* Полная копия — отдельный ряд: профиль без дневников и анализов не
             спасает после смены телефона, а человек читает «экспорт» как «всё». */}
         <div style={{ marginTop: 10, fontSize: 11.5, color: colors.textMuted, lineHeight: 1.5 }}>
-          Копия профиля выше несёт только профиль. Ниже — копия <strong>всех</strong> данных:
-          дневники, планы, анализы и пространства атлетов.
+          Копия профиля выше несёт только профиль. Ниже — копия <strong>всех</strong> данных: дневники, планы, анализы и
+          пространства атлетов.
         </div>
         <div
-          style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10, marginTop: 8 }}
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))',
+            gap: 10,
+            marginTop: 8,
+          }}
           data-backup="row"
         >
           <button
-            onClick={() => { void handleFullExport(); }}
+            onClick={() => {
+              void handleFullExport();
+            }}
             disabled={backupBusy}
             data-backup="export"
             className="pf-set-btn"
             style={{
               ...btnStyle,
               opacity: backupBusy ? 0.6 : 1,
-              borderColor: 'rgba(34,211,238,0.4)', color: '#fff', background: 'linear-gradient(135deg, rgba(34,211,238,0.22), rgba(34,211,238,0.07))',
+              borderColor: 'rgba(34,211,238,0.4)',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(34,211,238,0.22), rgba(34,211,238,0.07))',
             }}
-          ><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(34,211,238,0.18)', border:'1px solid rgba(34,211,238,0.35)', flexShrink:0 }}><NativeIcon name="share" size={14} /></span>{backupBusy ? 'Собираем копию…' : 'Полная копия данных'}</button>
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(34,211,238,0.18)',
+                border: '1px solid rgba(34,211,238,0.35)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="share" size={14} />
+            </span>
+            {backupBusy ? 'Собираем копию…' : 'Полная копия данных'}
+          </button>
           <button
             onClick={handleFullImport}
             data-backup="import"
             className="pf-set-btn"
             style={{
-              ...btnStyle, borderColor: 'rgba(59,130,246,0.4)', color: '#fff', background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
+              ...btnStyle,
+              borderColor: 'rgba(59,130,246,0.4)',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(59,130,246,0.22), rgba(59,130,246,0.07))',
             }}
-          ><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(59,130,246,0.18)', border:'1px solid rgba(59,130,246,0.35)', flexShrink:0 }}><NativeIcon name="inbox" size={14} /></span>Восстановить всё из файла</button>
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(59,130,246,0.18)',
+                border: '1px solid rgba(59,130,246,0.35)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="inbox" size={14} />
+            </span>
+            Восстановить всё из файла
+          </button>
         </div>
         <div style={{ marginTop: 8, fontSize: 11.5, color: colors.textSubtle, lineHeight: 1.5 }} data-backup="note">
-          В копию входят все пространства: ваши данные и данные всех атлетов, включая фотографии веса,
-          а также фото и голос из заметок — пока они влезают в лимит копии (иначе файл прямо скажет,
-          что вложения не вошли).
-          Чего в файле нет: недописанных черновиков — они остаются на устройстве.
-          Внутри лежит ключ шифрования базы, поэтому файл стоит хранить как пароль.
+          В копию входят все пространства: ваши данные и данные всех атлетов, включая фотографии веса, а также фото и
+          голос из заметок — пока они влезают в лимит копии (иначе файл прямо скажет, что вложения не вошли). Чего в
+          файле нет: недописанных черновиков — они остаются на устройстве. Внутри лежит ключ шифрования базы, поэтому
+          файл стоит хранить как пароль.
         </div>
       </AccordionSection>
 
@@ -347,18 +495,90 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
         color={colors.danger}
       >
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 10 }}>
-          <button onClick={handleClearDiaries} className="pf-set-btn" style={{
-            ...btnStyle, borderColor: 'rgba(245,158,11,0.4)', color: '#fff', background: 'linear-gradient(135deg, rgba(245,158,11,0.20), rgba(245,158,11,0.06))',
-          }}><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(245,158,11,0.16)', border:'1px solid rgba(245,158,11,0.35)', flexShrink:0 }}><NativeIcon name="trash" size={14} /></span>Очистить дневники</button>
-          <button onClick={() => {
-            clearSnapshots();
-            alert('✅ Снимки истории очищены');
-          }} className="pf-set-btn" style={{
-            ...btnStyle, borderColor: 'rgba(255,255,255,0.14)', color: 'rgba(255,255,255,0.8)', background: 'rgba(255,255,255,0.04)',
-          }}><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(255,255,255,0.06)', border:'1px solid rgba(255,255,255,0.12)', flexShrink:0 }}><NativeIcon name="clock" size={14} /></span>Очистить историю</button>
-          <button onClick={handleReset} className="pf-set-btn pf-set-danger" style={{
-            ...btnStyle, borderColor: 'rgba(239,68,68,0.45)', color: '#fff', background: 'linear-gradient(135deg, rgba(239,68,68,0.22), rgba(239,68,68,0.07))',
-          }}><span style={{ display:'inline-flex', width:30, height:30, borderRadius:10, alignItems:'center', justifyContent:'center', background:'rgba(239,68,68,0.16)', border:'1px solid rgba(239,68,68,0.4)', flexShrink:0 }}><NativeIcon name="alertTriangle" size={14} /></span>Сбросить профиль</button>
+          <button
+            onClick={handleClearDiaries}
+            className="pf-set-btn"
+            style={{
+              ...btnStyle,
+              borderColor: 'rgba(245,158,11,0.4)',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(245,158,11,0.20), rgba(245,158,11,0.06))',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(245,158,11,0.16)',
+                border: '1px solid rgba(245,158,11,0.35)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="trash" size={14} />
+            </span>
+            Очистить дневники
+          </button>
+          <button
+            onClick={() => {
+              clearSnapshots();
+              alert('✅ Снимки истории очищены');
+            }}
+            className="pf-set-btn"
+            style={{
+              ...btnStyle,
+              borderColor: 'rgba(255,255,255,0.14)',
+              color: 'rgba(255,255,255,0.8)',
+              background: 'rgba(255,255,255,0.04)',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(255,255,255,0.06)',
+                border: '1px solid rgba(255,255,255,0.12)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="clock" size={14} />
+            </span>
+            Очистить историю
+          </button>
+          <button
+            onClick={handleReset}
+            className="pf-set-btn pf-set-danger"
+            style={{
+              ...btnStyle,
+              borderColor: 'rgba(239,68,68,0.45)',
+              color: '#fff',
+              background: 'linear-gradient(135deg, rgba(239,68,68,0.22), rgba(239,68,68,0.07))',
+            }}
+          >
+            <span
+              style={{
+                display: 'inline-flex',
+                width: 30,
+                height: 30,
+                borderRadius: 10,
+                alignItems: 'center',
+                justifyContent: 'center',
+                background: 'rgba(239,68,68,0.16)',
+                border: '1px solid rgba(239,68,68,0.4)',
+                flexShrink: 0,
+              }}
+            >
+              <NativeIcon name="alertTriangle" size={14} />
+            </span>
+            Сбросить профиль
+          </button>
         </div>
       </AccordionSection>
 
@@ -378,7 +598,7 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
       {isNativeApp() && (
         <AccordionSection
           title="4.4 Телефон · APK"
-          subtitle="Виджеты рабочего стола, биометрия, уведомления и камера"
+          subtitle="Виджеты рабочего стола, биометрия и камера"
           icon={<NativeIcon name="phone" size={20} />}
           color={colors.primary}
           id="phone-apk"
@@ -387,7 +607,6 @@ export const ProfileSettingsTab: React.FC<{ onNavigate?: (screen: string) => voi
             <AppearanceSetupCard />
             <WidgetsSetupCard />
             <BiometrySetupCard />
-            <RemindersCard />
             <NativeFeaturesCard />
             <UpdateCheckCard />
           </div>

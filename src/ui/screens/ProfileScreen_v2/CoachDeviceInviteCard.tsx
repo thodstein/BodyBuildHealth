@@ -20,19 +20,14 @@
 import React, { useMemo, useState } from 'react';
 import { colors } from './ui';
 import type { DataSpaceRecord } from '../../../core/data-space';
-import { HOME_SPACE_ID, activateSpaceById, readRegistryFromStorage, reloadToApplySpace } from '../../../core/data-space';
 import {
-  encodeSpaceInvite,
-  ensureSpaceToken,
-  listLiveSpaceTokens,
-  spaceTokenRecord,
-} from '../../../core/space-tokens';
-import {
-  joinErrorText,
-  joinSpaceByInvite,
-  joinedSpaceIds,
-  leaveJoinedSpace,
-} from '../../../core/space-invite';
+  HOME_SPACE_ID,
+  activateSpaceById,
+  readRegistryFromStorage,
+  reloadToApplySpace,
+} from '../../../core/data-space';
+import { encodeSpaceInvite, ensureSpaceToken, listLiveSpaceTokens, spaceTokenRecord } from '../../../core/space-tokens';
+import { joinErrorText, joinSpaceByInvite, joinedSpaceIds, leaveJoinedSpace } from '../../../core/space-invite';
 import type { CoachAuditKind } from '../../../engines/coach/coach-audit.engine';
 
 const ACCENT = '#22d3ee';
@@ -42,9 +37,7 @@ const ACCENT = '#22d3ee';
  * вкладка профиля не должна тянуть движок синхронизации в статический граф.
  * Реальный статус (запущен ли синк) проверяется в момент действия.
  */
-const CLOUD_CONFIGURED = !!(
-  import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY
-);
+const CLOUD_CONFIGURED = !!(import.meta.env.VITE_SUPABASE_URL && import.meta.env.VITE_SUPABASE_ANON_KEY);
 
 interface Props {
   /** Пространства-атлеты из реестра (home не передаётся). */
@@ -77,7 +70,7 @@ const inputStyle: React.CSSProperties = {
 };
 
 const btn = (tone: 'primary' | 'ghost' | 'danger'): React.CSSProperties => ({
-  minHeight: 40,
+  minHeight: 44,
   padding: '8px 12px',
   borderRadius: 10,
   fontSize: 12,
@@ -131,7 +124,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
 
   const athleteSpaces = useMemo(() => {
     void rev;
-    return spaces.filter(s => {
+    return spaces.filter((s) => {
       if (s.id === HOME_SPACE_ID) return false;
       const rec = spaceTokenRecord(s.id);
       // Пространство, к которому ЭТОТ телефон подключился по чужому коду, — не
@@ -141,8 +134,10 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
     });
   }, [spaces, rev]);
 
-  const spaceId = selected || athleteSpaces[0]?.id || '';
-  const space = athleteSpaces.find(s => s.id === spaceId) ?? null;
+  // Удалённое пространство могло остаться в `selected`: тогда select показывал
+  // бы пустое значение. Сбрасываемся на первое доступное, а не на «дыру».
+  const spaceId = athleteSpaces.some((s) => s.id === selected) ? selected : (athleteSpaces[0]?.id ?? '');
+  const space = athleteSpaces.find((s) => s.id === spaceId) ?? null;
   const tokens = useMemo(() => {
     // `rev` — чтобы перечитать после create/rotate/revoke.
     void rev;
@@ -153,7 +148,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
     // Читаем реестр, а не prop: после подключения родитель может ещё не успеть
     // перерисоваться, а карточка обязана сразу показать «вы подключены».
     const ids = new Set(joinedSpaceIds());
-    return readRegistryFromStorage().spaces.filter(s => ids.has(s.id) && s.id !== HOME_SPACE_ID);
+    return readRegistryFromStorage().spaces.filter((s) => ids.has(s.id) && s.id !== HOME_SPACE_ID);
   }, [rev]);
   const rawRecord = athleteSpaces.length ? spaceTokenRecord(spaceId) : null;
   // Отозванный токен — то же, что отсутствие: код по нему больше не работает.
@@ -162,7 +157,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
   const migrated = !!record?.migratedAt;
   const hasTokenCount = tokens.length;
 
-  const bump = () => setRev(v => v + 1);
+  const bump = () => setRev((v) => v + 1);
   const clearMessages = () => {
     setError(null);
     setNotice(null);
@@ -244,7 +239,9 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         return;
       }
       onAudit('invite-rotated', space.athleteId);
-      setNotice('Код сменён. Телефон, который был подключён по старому коду, при следующем открытии очистит эти данные.');
+      setNotice(
+        'Код сменён. Телефон, который был подключён по старому коду, при следующем открытии очистит эти данные.',
+      );
       bump();
     } finally {
       setBusy(false);
@@ -276,7 +273,9 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         return;
       }
       onAudit('invite-revoked', space.athleteId);
-      setNotice('Телефон отключён. Его данные этого пространства удалены и на телефоне при следующем открытии. У вас данные остаются.');
+      setNotice(
+        'Телефон отключён. Его данные этого пространства удалены и на телефоне при следующем открытии. У вас данные остаются.',
+      );
       bump();
     } finally {
       setBusy(false);
@@ -351,100 +350,106 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
         </span>
       </div>
 
-      {coachEnabled && (athleteSpaces.length === 0 ? (
-        <div data-coach="device-invite-empty" style={{ ...hint, marginTop: 10 }}>
-          {joined.length > 0
-            ? 'Этот телефон подключён к данным тренера — кодов вы не выдаёте. Управление доступом у тренера.'
-            : 'Пока нет ни одного пространства атлета. Добавьте атлета и откройте его данные — после этого можно выдать код.'}
-        </div>
-      ) : (
-        <>
-          <div style={{ marginTop: 10 }}>
-            <label htmlFor="coach-invite-space" style={{ ...hint, display: 'block', marginBottom: 4 }}>
-              Пространство атлета
-            </label>
-            <select
-              id="coach-invite-space"
-              data-coach="device-invite-space"
-              value={spaceId}
-              onChange={e => {
-                setSelected(e.target.value);
-                clearMessages();
-              }}
-              style={{ ...inputStyle, fontSize: 12.5, appearance: 'none' }}
-            >
-              {athleteSpaces.map(s => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                  {s.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}
-                </option>
-              ))}
-            </select>
+      {coachEnabled &&
+        (athleteSpaces.length === 0 ? (
+          <div data-coach="device-invite-empty" style={{ ...hint, marginTop: 10 }}>
+            {joined.length > 0
+              ? 'Этот телефон подключён к данным тренера — кодов вы не выдаёте. Управление доступом у тренера.'
+              : 'Пока нет ни одного пространства атлета. Добавьте атлета и откройте его данные — после этого можно выдать код.'}
           </div>
+        ) : (
+          <>
+            <div style={{ marginTop: 10 }}>
+              <label htmlFor="coach-invite-space" style={{ ...hint, display: 'block', marginBottom: 4 }}>
+                Пространство атлета
+              </label>
+              <select
+                id="coach-invite-space"
+                data-coach="device-invite-space"
+                value={spaceId}
+                onChange={(e) => {
+                  setSelected(e.target.value);
+                  clearMessages();
+                }}
+                style={{ ...inputStyle, fontSize: 12.5, appearance: 'none' }}
+              >
+                {athleteSpaces.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                    {s.lastOpenedAt ? ' · открывался' : ' · ещё не открывался'}
+                  </option>
+                ))}
+              </select>
+            </div>
 
-          {!record || !migrated ? (
-            <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button
-                  type="button"
-                  data-coach="device-invite-create"
-                  onClick={() => void createCode()}
-                  disabled={busy || !CLOUD_CONFIGURED}
-                  style={{ ...btn('primary'), opacity: busy || !CLOUD_CONFIGURED ? 0.6 : 1 }}
-                >
-                  {busy ? 'Готовим…' : record ? 'Повторить перенос' : 'Создать код'}
-                </button>
-              </div>
-              {record && !migrated && (
-                // Код НЕ показываем, пока данные не перенесены: иначе телефон
-                // атлета подключится к пустому пространству и решит, что данных нет.
-                <div data-coach="device-invite-migrated" style={{ ...hint, color: colors.warning }}>
-                  Данные ещё не перенесены в облако: нажмите «Повторить перенос» после восстановления связи. Код
-                  пока не выдавайте.
+            {!record || !migrated ? (
+              <div style={{ marginTop: 8, display: 'grid', gap: 6 }}>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-coach="device-invite-create"
+                    onClick={() => void createCode()}
+                    disabled={busy || !CLOUD_CONFIGURED}
+                    style={{ ...btn('primary'), opacity: busy || !CLOUD_CONFIGURED ? 0.6 : 1 }}
+                  >
+                    {busy ? 'Готовим…' : record ? 'Повторить перенос' : 'Создать код'}
+                  </button>
                 </div>
-              )}
-            </div>
-          ) : (
-            <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>
-              <textarea
-                readOnly
-                data-coach="device-invite-code"
-                value={code}
-                spellCheck={false}
-                aria-label="Код для телефона атлета"
-                onFocus={e => e.currentTarget.select()}
-                style={codeStyle}
-              />
-              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                <button type="button" data-coach="device-invite-copy" onClick={() => void copy(code)} style={btn('primary')}>
-                  Скопировать
-                </button>
-                <button
-                  type="button"
-                  data-coach="device-invite-rotate"
-                  onClick={() => void rotate()}
-                  disabled={busy}
-                  style={{ ...btn(confirmRotate ? 'danger' : 'ghost'), opacity: busy ? 0.6 : 1 }}
-                >
-                  {confirmRotate ? 'Точно сменить код?' : 'Новый код'}
-                </button>
-                <button
-                  type="button"
-                  data-coach="device-invite-revoke"
-                  onClick={() => void revokePhone()}
-                  disabled={busy}
-                  style={{ ...btn(confirmRevoke ? 'danger' : 'ghost'), opacity: busy ? 0.6 : 1 }}
-                >
-                  {confirmRevoke ? 'Точно отключить?' : 'Отключить телефон'}
-                </button>
+                {record && !migrated && (
+                  // Код НЕ показываем, пока данные не перенесены: иначе телефон
+                  // атлета подключится к пустому пространству и решит, что данных нет.
+                  <div data-coach="device-invite-migrated" style={{ ...hint, color: colors.warning }}>
+                    Данные ещё не перенесены в облако: нажмите «Повторить перенос» после восстановления связи. Код пока
+                    не выдавайте.
+                  </div>
+                )}
               </div>
-              <div data-coach="device-invite-migrated" style={{ ...hint, color: colors.textSubtle }}>
-                {`Данные перенесены в облако${record?.createdAt ? ` · код от ${record.createdAt.slice(8, 10)}.${record.createdAt.slice(5, 7)}.${record.createdAt.slice(2, 4)}` : ''}`}
+            ) : (
+              <div style={{ marginTop: 8, display: 'grid', gap: 8 }}>
+                <textarea
+                  readOnly
+                  data-coach="device-invite-code"
+                  value={code}
+                  spellCheck={false}
+                  aria-label="Код для телефона атлета"
+                  onFocus={(e) => e.currentTarget.select()}
+                  style={codeStyle}
+                />
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    data-coach="device-invite-copy"
+                    onClick={() => void copy(code)}
+                    style={btn('primary')}
+                  >
+                    Скопировать
+                  </button>
+                  <button
+                    type="button"
+                    data-coach="device-invite-rotate"
+                    onClick={() => void rotate()}
+                    disabled={busy}
+                    style={{ ...btn(confirmRotate ? 'danger' : 'ghost'), opacity: busy ? 0.6 : 1 }}
+                  >
+                    {confirmRotate ? 'Точно сменить код?' : 'Новый код'}
+                  </button>
+                  <button
+                    type="button"
+                    data-coach="device-invite-revoke"
+                    onClick={() => void revokePhone()}
+                    disabled={busy}
+                    style={{ ...btn(confirmRevoke ? 'danger' : 'ghost'), opacity: busy ? 0.6 : 1 }}
+                  >
+                    {confirmRevoke ? 'Точно отключить?' : 'Отключить телефон'}
+                  </button>
+                </div>
+                <div data-coach="device-invite-migrated" style={{ ...hint, color: colors.textSubtle }}>
+                  {`Данные перенесены в облако${record?.createdAt ? ` · код от ${record.createdAt.slice(8, 10)}.${record.createdAt.slice(5, 7)}.${record.createdAt.slice(2, 4)}` : ''}`}
+                </div>
               </div>
-            </div>
-          )}
-        </>
-      ))}
+            )}
+          </>
+        ))}
 
       <div style={{ marginTop: 12, paddingTop: 10, borderTop: '1px solid rgba(255,255,255,0.08)' }}>
         <div style={sectionTitle}>Подключиться к тренеру</div>
@@ -452,14 +457,13 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
           Для атлета: вставьте код, который прислал тренер. Этот телефон получит только своё пространство.
         </div>
         <div data-coach="device-join-home-hint" style={{ ...hint, marginTop: 4, color: colors.textSubtle }}>
-          Записи, сделанные на этом телефоне раньше, никуда не денутся и в пространство тренера не
-          переедут: они остаются в домашнем профиле, и вернуться к ним можно в любой момент — кнопкой
-          возврата к своим данным.
+          Записи, сделанные на этом телефоне раньше, никуда не денутся и в пространство тренера не переедут: они
+          остаются в домашнем профиле, и вернуться к ним можно в любой момент — кнопкой возврата к своим данным.
         </div>
 
         {joined.length > 0 && (
           <div data-coach="device-joined" style={{ marginTop: 8, display: 'grid', gap: 6 }}>
-            {joined.map(s => (
+            {joined.map((s) => (
               <div
                 key={s.id}
                 style={{
@@ -472,14 +476,12 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
                   background: 'rgba(34,211,238,0.06)',
                 }}
               >
-                <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'rgba(255,255,255,0.88)' }}>
-                  {s.label}
-                </div>
+                <div style={{ flex: 1, minWidth: 0, fontSize: 12, color: 'rgba(255,255,255,0.88)' }}>{s.label}</div>
                 <button
                   type="button"
                   data-coach="device-leave"
                   onClick={() => leave(s.id)}
-                  style={{ ...btn('ghost'), minHeight: 34, fontSize: 11 }}
+                  style={{ ...btn('ghost'), minHeight: 44, fontSize: 11 }}
                 >
                   Отключиться
                 </button>
@@ -492,7 +494,7 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
           <textarea
             data-coach="device-join-code"
             value={joinCode}
-            onChange={e => setJoinCode(e.target.value)}
+            onChange={(e) => setJoinCode(e.target.value)}
             placeholder="BBA1.asp_… .tk_… .a.Имя"
             spellCheck={false}
             aria-label="Код приглашения от тренера"
@@ -508,10 +510,16 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
             >
               {joinBusy ? 'Подключаем…' : 'Подключиться'}
             </button>
-            {!CLOUD_CONFIGURED && <span style={{ ...hint, color: colors.warning }}>Синхронизация выключена — код не сработает.</span>}
+            {!CLOUD_CONFIGURED && (
+              <span style={{ ...hint, color: colors.warning }}>Синхронизация выключена — код не сработает.</span>
+            )}
           </div>
           {joinError && (
-            <div data-coach="device-join-error" role="alert" style={{ fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}>
+            <div
+              data-coach="device-join-error"
+              role="alert"
+              style={{ fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+            >
               {joinError}
             </div>
           )}
@@ -519,12 +527,19 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
       </div>
 
       {error && (
-        <div data-coach="device-invite-error" role="alert" style={{ marginTop: 8, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}>
+        <div
+          data-coach="device-invite-error"
+          role="alert"
+          style={{ marginTop: 8, fontSize: 11.5, color: colors.danger, lineHeight: 1.45 }}
+        >
           {error}
         </div>
       )}
       {notice && (
-        <div data-coach="device-invite-notice" style={{ marginTop: 8, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}>
+        <div
+          data-coach="device-invite-notice"
+          style={{ marginTop: 8, fontSize: 11, color: colors.textMuted, lineHeight: 1.45 }}
+        >
           {notice}
         </div>
       )}
@@ -532,16 +547,15 @@ export function CoachDeviceInviteCard({ spaces, onAudit, onChanged, coachEnabled
       <div style={{ marginTop: 10, ...hint, fontSize: 10.5 }}>
         {coachEnabled ? (
           <>
-            Код — это ключ доступа к данным выбранного пространства: кто его знает, тот их видит. Новый код
-            отключает старый телефон. Фото веса в облако не уходят. Телефон получает изменения, когда приложение
-            открыто или снова на экране.
+            Код — это ключ доступа к данным выбранного пространства: кто его знает, тот их видит. Новый код отключает
+            старый телефон. Фото веса в облако не уходят. Телефон получает изменения, когда приложение открыто или снова
+            на экране.
             {hasTokenCount === 0 ? ' Пока ни одному устройству доступ не выдан.' : ''}
           </>
         ) : (
           <>
-            Телефон получает изменения от тренера, когда приложение открыто или снова на экране. Фото
-            веса в облако не уходят. «Отключиться» убирает данные тренера с этого телефона — у самого
-            тренера они остаются.
+            Телефон получает изменения от тренера, когда приложение открыто или снова на экране. Фото веса в облако не
+            уходят. «Отключиться» убирает данные тренера с этого телефона — у самого тренера они остаются.
           </>
         )}
       </div>

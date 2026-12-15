@@ -12,6 +12,8 @@
 import { describe, expect, it } from 'vitest';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import {
+  COACH_LOG_DAMAGED_KEY,
+  COACH_LOG_KEY,
   COACH_LOG_MAX,
   addCoachLogEntry,
   bestSetFor,
@@ -28,6 +30,7 @@ import {
   tonnageInRange,
   updateCoachLogEntry,
   writeCoachLog,
+  writeCoachLogChecked,
 } from '../coach-athlete-log.engine';
 
 const NOW = '2026-11-04T10:00:00.000Z';
@@ -54,14 +57,26 @@ describe('добавление записи о подходе', () => {
       { id: 'l1' },
     );
     expect(r.error).toBe('exercise');
-    expect(addCoachLogEntry(emptyCoachLog(), { athleteId: A, exercise: 'X', sets: 0, reps: 5 }, { id: 'l2' }).error).toBe('sets');
-    expect(addCoachLogEntry(emptyCoachLog(), { athleteId: A, exercise: 'X', sets: 3, reps: 0 }, { id: 'l3' }).error).toBe('reps');
+    expect(
+      addCoachLogEntry(emptyCoachLog(), { athleteId: A, exercise: 'X', sets: 0, reps: 5 }, { id: 'l2' }).error,
+    ).toBe('sets');
+    expect(
+      addCoachLogEntry(emptyCoachLog(), { athleteId: A, exercise: 'X', sets: 3, reps: 0 }, { id: 'l3' }).error,
+    ).toBe('reps');
   });
 
   it('запись сохраняется, вес с запятой нормализуется, RPE округляется до 0.5', () => {
     const r = lift({ weightKg: '122,5', rpe: 8.3, note: '  легко  ' });
     expect(r.error).toBeNull();
-    expect(r.entry).toMatchObject({ athleteId: A, exercise: 'Присед', sets: 3, reps: 5, weightKg: 122.5, rpe: 8.5, note: 'легко' });
+    expect(r.entry).toMatchObject({
+      athleteId: A,
+      exercise: 'Присед',
+      sets: 3,
+      reps: 5,
+      weightKg: 122.5,
+      rpe: 8.5,
+      note: 'легко',
+    });
   });
 
   it('без веса подход допустим (своё тело/резинка), мусор в весе → null, а не 0', () => {
@@ -71,12 +86,20 @@ describe('добавление записи о подходе', () => {
   });
 
   it('без даты ставим сегодня по локальному канону', () => {
-    const r = addCoachLogEntry(emptyCoachLog(), { athleteId: A, exercise: 'Жим', sets: 3, reps: 5 }, { id: 'l1', now: NOW });
+    const r = addCoachLogEntry(
+      emptyCoachLog(),
+      { athleteId: A, exercise: 'Жим', sets: 3, reps: 5 },
+      { id: 'l1', now: NOW },
+    );
     expect(r.entry?.date).toBe(localIsoDate());
   });
 
   it('несуществующая дата отклоняется', () => {
-    const r = addCoachLogEntry(emptyCoachLog(), { athleteId: A, date: '2026-02-31', exercise: 'Жим', sets: 3, reps: 5 }, { id: 'l1' });
+    const r = addCoachLogEntry(
+      emptyCoachLog(),
+      { athleteId: A, date: '2026-02-31', exercise: 'Жим', sets: 3, reps: 5 },
+      { id: 'l1' },
+    );
     expect(r.error).toBe('date');
   });
 
@@ -96,7 +119,11 @@ describe('добавление записи о подходе', () => {
       updatedAt: NOW,
     }));
     const full = { version: 1 as const, items };
-    const r = addCoachLogEntry(full, { athleteId: A, exercise: 'Жим', sets: 3, reps: 5, weightKg: 80 }, { id: 'extra' });
+    const r = addCoachLogEntry(
+      full,
+      { athleteId: A, exercise: 'Жим', sets: 3, reps: 5, weightKg: 80 },
+      { id: 'extra' },
+    );
     expect(r.error).toBe('limit');
     expect(r.store).toBe(full);
   });
@@ -149,14 +176,26 @@ describe('арифметика по записям', () => {
     for (const r of rows) {
       s = addCoachLogEntry(s, { athleteId: A, ...r }, { id: r.id, now: NOW }).store;
     }
-    s = addCoachLogEntry(s, { athleteId: 'a2', date: '2026-11-02', exercise: 'Присед', sets: 1, reps: 1, weightKg: 300 }, { id: 'x1', now: NOW }).store;
-    s = addCoachLogEntry(s, { athleteId: A, kind: 'bodyweight', weightKg: 84, date: '2026-10-10' }, { id: 'b1', now: NOW }).store;
-    s = addCoachLogEntry(s, { athleteId: A, kind: 'bodyweight', weightKg: 82, date: '2026-11-03' }, { id: 'b2', now: NOW }).store;
+    s = addCoachLogEntry(
+      s,
+      { athleteId: 'a2', date: '2026-11-02', exercise: 'Присед', sets: 1, reps: 1, weightKg: 300 },
+      { id: 'x1', now: NOW },
+    ).store;
+    s = addCoachLogEntry(
+      s,
+      { athleteId: A, kind: 'bodyweight', weightKg: 84, date: '2026-10-10' },
+      { id: 'b1', now: NOW },
+    ).store;
+    s = addCoachLogEntry(
+      s,
+      { athleteId: A, kind: 'bodyweight', weightKg: 82, date: '2026-11-03' },
+      { id: 'b2', now: NOW },
+    ).store;
     return s;
   })();
 
   it('записи атлета — свежие сверху и только его', () => {
-    const ids = entriesForAthlete(store, A).map(e => e.id);
+    const ids = entriesForAthlete(store, A).map((e) => e.id);
     expect(ids).toEqual(['b2', 'l5', 'l3', 'l4', 'l2', 'b1', 'l1']);
     expect(ids).not.toContain('x1');
   });
@@ -187,10 +226,15 @@ describe('арифметика по записям', () => {
 
   it('тренд веса: меньше двух записей — молчим, две — считаем дельту', () => {
     let one = emptyCoachLog();
-    one = addCoachLogEntry(one, { athleteId: A, kind: 'bodyweight', weightKg: 82, date: '2026-11-01' }, { id: 'b1', now: NOW }).store;
+    one = addCoachLogEntry(
+      one,
+      { athleteId: A, kind: 'bodyweight', weightKg: 82, date: '2026-11-01' },
+      { id: 'b1', now: NOW },
+    ).store;
     expect(bodyweightTrend(one, A, '2026-11-04')).toBeNull();
 
-    const trend = bodyweightTrend(store, A, '2026-11-04', 30);    expect(trend?.deltaKg).toBe(-2);
+    const trend = bodyweightTrend(store, A, '2026-11-04', 30);
+    expect(trend?.deltaKg).toBe(-2);
     expect(trend?.from.weightKg).toBe(84);
     expect(trend?.to.weightKg).toBe(82);
     // окно 7 дней: октябрьская запись не попадает → данных мало
@@ -211,12 +255,24 @@ describe('арифметика по записям', () => {
 describe('хранение и терпимость', () => {
   it('roundtrip; недоступное/падающее хранилище не роняет', () => {
     const map = new Map<string, string>();
-    const storage = { getItem: (k: string) => map.get(k) ?? null, setItem: (k: string, v: string) => { map.set(k, v); } };
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
     const s = lift().store;
     writeCoachLog(storage, s);
     expect(readCoachLog(storage).items[0].exercise).toBe('Присед');
     expect(readCoachLog(null).items).toEqual([]);
-    const throwing = { getItem: () => { throw new Error('boom'); }, setItem: () => { throw new Error('quota'); } };
+    const throwing = {
+      getItem: () => {
+        throw new Error('boom');
+      },
+      setItem: () => {
+        throw new Error('quota');
+      },
+    };
     expect(readCoachLog(throwing).items).toEqual([]);
     expect(() => writeCoachLog(throwing, s)).not.toThrow();
   });
@@ -227,8 +283,26 @@ describe('хранение и терпимость', () => {
     const raw = JSON.stringify({
       version: 1,
       items: [
-        { id: 'l1', athleteId: 'a1', date: '2026-11-04', kind: 'lift', exercise: 'Присед', sets: 3, reps: 5, weightKg: 100 },
-        { id: 'l1', athleteId: 'a1', date: '2026-11-04', kind: 'lift', exercise: 'Дубль', sets: 3, reps: 5, weightKg: 100 },
+        {
+          id: 'l1',
+          athleteId: 'a1',
+          date: '2026-11-04',
+          kind: 'lift',
+          exercise: 'Присед',
+          sets: 3,
+          reps: 5,
+          weightKg: 100,
+        },
+        {
+          id: 'l1',
+          athleteId: 'a1',
+          date: '2026-11-04',
+          kind: 'lift',
+          exercise: 'Дубль',
+          sets: 3,
+          reps: 5,
+          weightKg: 100,
+        },
         { id: 'l2', athleteId: '', date: '2026-11-04', kind: 'lift', exercise: 'X', sets: 3, reps: 5 },
         { id: 'l3', athleteId: 'a1', date: '2026-11-04', kind: 'lift', exercise: '  ', sets: 3, reps: 5 },
         { id: 'b1', athleteId: 'a1', date: '2026-11-04', kind: 'bodyweight', weightKg: null },
@@ -236,7 +310,7 @@ describe('хранение и терпимость', () => {
         'мусор',
       ],
     });
-    expect(parseCoachLog(raw).items.map(e => e.id)).toEqual(['l1']);
+    expect(parseCoachLog(raw).items.map((e) => e.id)).toEqual(['l1']);
   });
 
   it('сериализация сохраняет вид записи, RPE и заметку', () => {
@@ -249,5 +323,74 @@ describe('хранение и терпимость', () => {
     expect(isValidLogDate('2026-02-29')).toBe(false);
     expect(isValidLogDate(shiftIsoDate(localIsoDate(), -1))).toBe(true);
     expect(isValidLogDate('04.11.2026')).toBe(false);
+  });
+
+  it('id по умолчанию не сталкивается после удаления и запись переживает разбор', () => {
+    const now = '2026-11-04T10:00:00.000Z';
+    let s = addCoachLogEntry(
+      emptyCoachLog(),
+      { athleteId: A, date: '2026-11-04', exercise: 'Присед', sets: 3, reps: 5, weightKg: 100 },
+      { now },
+    ).store;
+    const firstId = s.items[0].id;
+    s = addCoachLogEntry(
+      s,
+      { athleteId: A, date: '2026-11-04', exercise: 'Жим', sets: 3, reps: 5, weightKg: 80 },
+      { now },
+    ).store;
+    expect(new Set(s.items.map((e) => e.id)).size).toBe(2);
+    s = removeCoachLogEntry(s, firstId);
+    const added = addCoachLogEntry(
+      s,
+      { athleteId: A, date: '2026-11-04', exercise: 'Тяга', sets: 3, reps: 5, weightKg: 120 },
+      { now },
+    );
+    const allIds = added.store.items.map((e) => e.id);
+    expect(allIds).toHaveLength(2);
+    expect(new Set(allIds).size).toBe(2);
+    const parsed = parseCoachLog(serializeCoachLog(added.store));
+    expect(parsed.items.map((e) => e.id)).toEqual(allIds);
+  });
+
+  it('writeCoachLogChecked честно возвращает false при отказе квоты и сохраняет повреждённые данные в копию', () => {
+    const map = new Map<string, string>();
+    const storage = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        map.set(k, v);
+      },
+    };
+    const s = lift().store;
+    expect(writeCoachLogChecked(storage, s)).toBe(true);
+    expect(readCoachLog(storage).items[0].exercise).toBe('Присед');
+
+    const corrupt = '{ это не json';
+    map.set(COACH_LOG_KEY, corrupt);
+    expect(writeCoachLogChecked(storage, s)).toBe(true);
+    expect(map.get(COACH_LOG_DAMAGED_KEY)).toBe(corrupt);
+    expect(readCoachLog(storage).items[0].exercise).toBe('Присед');
+
+    const refusing = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string) => {
+        if (k === COACH_LOG_KEY) throw new Error('QuotaExceededError');
+        map.set(k, '');
+      },
+    };
+    expect(writeCoachLogChecked(refusing, s)).toBe(false);
+  });
+
+  it('writeCoachLogChecked не затирает повреждённые данные, если копию не удалось сохранить', () => {
+    const corrupt = '{ битые данные';
+    const map = new Map<string, string>([[COACH_LOG_KEY, corrupt]]);
+    const refusingBackup = {
+      getItem: (k: string) => map.get(k) ?? null,
+      setItem: (k: string, v: string) => {
+        if (k === COACH_LOG_DAMAGED_KEY) throw new Error('QuotaExceededError');
+        map.set(k, v);
+      },
+    };
+    expect(writeCoachLogChecked(refusingBackup, lift().store)).toBe(false);
+    expect(map.get(COACH_LOG_KEY)).toBe(corrupt);
   });
 });

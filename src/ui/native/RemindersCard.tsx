@@ -1,11 +1,14 @@
 /**
- * RemindersCard — ежедневные напоминания в АПК (взвешивание, еда, тренировка).
+ * RemindersCard — напоминания и уведомления (взвешивание, еда, тренировка,
+ * заметки со сроком, задачи календаря).
  *
- * Всё локально: Capacitor LocalNotifications, без Firebase и интернета.
- * Настройки применяются сразу (как в напоминаниях курса) — отдельной
- * кнопки «Сохранить» нет, чтобы не забыть её нажать.
+ * Видна на всех платформах: настройки сохраняются везде, но честно показываем,
+ * что фоновые локальные уведомления умеет только APK, а web/TG работают, пока
+ * приложение открыто. Мастер-переключатель — profile.settings.system.notificationsEnabled.
+ * Настройки применяются сразу (как в напоминаниях курса) — отдельной кнопки
+ * «Сохранить» нет, чтобы не забыть её нажать.
  */
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { NativeIcon } from './NativeIcons';
 import {
   cancelScheduledReminders,
@@ -24,11 +27,23 @@ import {
   weeklySlots,
   type ReminderPrefs,
 } from '../../core/reminders';
+import { getProfile, updateProfile, useProfileRefresh } from '../../core/profile-manager';
+import {
+  cancelAllUserNotifications,
+  getNotifyCapability,
+  loadFeatureNotifyPrefs,
+  requestNotifyPermission,
+  saveFeatureNotifyPrefs,
+  sendTestNotification,
+  syncDueNotifications,
+  type FeatureNotifyPrefs,
+  type NotifyCapability,
+} from '../../core/notifications';
 
 const MEAL_TITLES = ['Завтрак', 'Обед', 'Ужин'];
 
 const timeStyle: React.CSSProperties = {
-  minHeight: 36,
+  minHeight: 44,
   borderRadius: 10,
   border: '1px solid rgba(255,255,255,0.18)',
   background: 'rgba(0,0,0,0.28)',
@@ -38,19 +53,168 @@ const timeStyle: React.CSSProperties = {
   fontVariantNumeric: 'tabular-nums',
 };
 
-export const RemindersCard: React.FC = () => {
-  const [prefs, setPrefs] = useState<ReminderPrefs>(() => {
-    const p = loadReminderPrefs();
-    return p || defaultReminderPrefs();
-  });
-  const [status, setStatus] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
+const actionBtnStyle: React.CSSProperties = {
+  minHeight: 44,
+  padding: '0 14px',
+  borderRadius: 12,
+  border: '1px solid rgba(255,255,255,0.18)',
+  background: 'rgba(255,255,255,0.08)',
+  color: '#fff',
+  fontSize: 12.5,
+  fontWeight: 800,
+  cursor: 'pointer',
+};
 
-  const apply = async (next: ReminderPrefs) => {
-    setPrefs(next);
-    saveReminderPrefs(next);
-    setBusy(true);
-    setStatus(null);
+const Switch: React.FC<{
+  checked: boolean;
+  onChange: (v: boolean) => void;
+  label: string;
+  disabled?: boolean;
+}> = ({ checked, onChange, label, disabled }) => (
+  <button
+    type="button"
+    role="switch"
+    aria-checked={checked}
+    aria-label={label}
+    disabled={disabled}
+    onClick={() => onChange(!checked)}
+    style={{
+      minWidth: 56,
+      minHeight: 44,
+      padding: 0,
+      border: 'none',
+      background: 'transparent',
+      cursor: disabled ? 'default' : 'pointer',
+      display: 'inline-flex',
+      alignItems: 'center',
+      justifyContent: 'center',
+      flexShrink: 0,
+      opacity: disabled ? 0.6 : 1,
+    }}
+  >
+    <span
+      aria-hidden="true"
+      style={{
+        width: 48,
+        height: 28,
+        borderRadius: 999,
+        background: checked ? 'var(--accent)' : 'rgba(255,255,255,0.16)',
+        position: 'relative',
+        display: 'inline-block',
+        transition: 'background 0.18s',
+      }}
+    >
+      <span
+        style={{
+          position: 'absolute',
+          top: 3,
+          left: checked ? 23 : 3,
+          width: 22,
+          height: 22,
+          borderRadius: '50%',
+          background: '#fff',
+          transition: 'left 0.18s',
+        }}
+      />
+    </span>
+  </button>
+);
+
+function masterEnabledNow(): boolean {
+  try {
+    const p = getProfile() as any;
+    return p?.settings?.system?.notificationsEnabled === true;
+  } catch {
+    return false;
+  }
+}
+
+export const RemindersCard: React.FC = () => {
+  const profile = useProfileRefresh();
+  const masterOn = (profile.settings as any)?.system?.notificationsEnabled === true;
+
+  const [prefs, setPrefsState] = useState<ReminderPrefs>(() => loadReminderPrefs() || defaultReminderPrefs());
+  const prefsRef = useRef(prefs);
+  const [featurePrefs, setFeaturePrefsState] = useState<FeatureNotifyPrefs>(() => loadFeatureNotifyPrefs());
+  const featureRef = useRef(featurePrefs);
+  const [capability, setCapability] = useState<NotifyCapability | null>(null);
+  const [status, setStatus] = useState<string | null>(null);
+  const [featureStatus, setFeatureStatus] = useState<string | null>(null);
+  const [testStatus, setTestStatus] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [testBusy, setTestBusy] = useState(false);
+
+  const mountedRef = useRef(true);
+  const busyRef = useRef(false);
+  const pendingRef = useRef<ReminderPrefs | null>(null);
+  const featureChainRef = useRef<Promise<void>>(Promise.resolve());
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const setPrefs = (next: ReminderPrefs) => {
+    prefsRef.current = next;
+    setPrefsState(next);
+  };
+
+  const refreshCapability = async (): Promise<NotifyCapability | null> => {
+    try {
+      const c = await getNotifyCapability();
+      if (mountedRef.current) setCapability(c);
+      return c;
+    } catch {
+      return null;
+    }
+  };
+
+  useEffect(() => {
+    void refreshCapability();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const applyPrefs = async (next: ReminderPrefs) => {
+    if (!masterEnabledNow()) {
+      try {
+        await cancelAllUserNotifications();
+      } catch {
+        /* ignore */
+      }
+      if (mountedRef.current) setStatus('Уведомления выключены');
+      return;
+    }
+
+    let cap = await refreshCapability();
+    if (!cap) {
+      if (mountedRef.current) setStatus('Не удалось проверить доступность уведомлений');
+      return;
+    }
+    if (!cap.supported) {
+      // Текст «браузер не поддерживает уведомления» уже показан в строке статуса возможностей.
+      if (mountedRef.current) setStatus(null);
+      return;
+    }
+    if (cap.permission !== 'granted') {
+      const perm = await requestNotifyPermission();
+      cap = { ...cap, permission: perm };
+      if (mountedRef.current) setCapability(cap);
+    }
+    if (cap.permission !== 'granted') {
+      try {
+        await cancelScheduledReminders(allReminderIds());
+      } catch {
+        /* ignore */
+      }
+      if (mountedRef.current) {
+        // «разрешите в настройках» уже показано в блоке разрешений — не дублируем.
+        setStatus('Напоминания не поставлены — нет разрешения');
+      }
+      return;
+    }
+
     try {
       await cancelScheduledReminders(allReminderIds());
       const daily: DailyReminder[] = dailySlots(next).map((s) =>
@@ -78,36 +242,203 @@ export const RemindersCard: React.FC = () => {
         title: 'Тренировка',
         body: 'Плановая тренировка — не пропустите',
       }));
-      if (daily.length + weekly.length === 0) {
-        setStatus('Все напоминания выключены');
-        return;
+      const total = daily.length + weekly.length;
+      const fromDaily = daily.length > 0 ? await scheduleDailyReminders(daily) : 0;
+      const fromWeekly = weekly.length > 0 ? await scheduleWeeklyReminders(weekly) : 0;
+      const put = fromDaily + fromWeekly;
+      if (!mountedRef.current) return;
+      if (total === 0) {
+        setStatus('Напоминания о параметрах выключены');
+      } else if (put > 0) {
+        setStatus(`Поставлено напоминаний: ${put}`);
+      } else {
+        setStatus(
+          cap.platform === 'native'
+            ? 'Напоминания не поставлены — разрешите уведомления в настройках Android'
+            : 'В браузере фоновые напоминания недоступны — они работают в APK',
+        );
       }
-      const put = (await scheduleDailyReminders(daily)) + (await scheduleWeeklyReminders(weekly));
-      setStatus(
-        put > 0
-          ? `Поставлено напоминаний: ${put}`
-          : 'Уведомления недоступны — разрешите их в настройках Android',
-      );
     } catch {
-      setStatus('Не удалось поставить напоминания');
+      if (mountedRef.current) setStatus('Не удалось поставить напоминания');
+    }
+  };
+
+  async function runApply(next: ReminderPrefs): Promise<void> {
+    if (busyRef.current) {
+      pendingRef.current = next;
+      return;
+    }
+    busyRef.current = true;
+    if (mountedRef.current) setBusy(true);
+    try {
+      await applyPrefs(next);
     } finally {
-      setBusy(false);
+      busyRef.current = false;
+      if (mountedRef.current) setBusy(false);
+      const pending = pendingRef.current;
+      pendingRef.current = null;
+      if (pending) void runApply(pending);
+    }
+  }
+
+  const scheduleApply = (next: ReminderPrefs) => {
+    saveReminderPrefs(next);
+    setPrefs(next);
+    void runApply(next);
+  };
+
+  const toggleMaster = () => {
+    const next = !masterOn;
+    try {
+      // Как в ProfileSettingsTab: берём свежие настройки из getProfile, чтобы не было stale closure.
+      const cur = getProfile() as any;
+      const settings = (cur.settings || {}) as any;
+      const system = { ...(settings.system || {}), notificationsEnabled: next };
+      updateProfile({ settings: { ...settings, system } });
+    } catch {
+      if (mountedRef.current) setStatus('Не удалось сохранить настройку');
+      return;
+    }
+    setTestStatus(null);
+    setStatus(next ? null : 'Уведомления выключены');
+    if (!next) {
+      setFeatureStatus(null);
+      // Мастер выключен — снимаем и напоминания курса/тренера, и разовые заметки/задачи.
+      void cancelAllUserNotifications().catch(() => {});
+    }
+    void runApply(prefsRef.current);
+    if (next) {
+      // Включили мастер: ранее выбранные напоминания заметок/задач должны
+      // пересобраться сразу, а не ждать следующей правки заметки/задачи.
+      void syncDueNotifications()
+        .then((res) => {
+          if (!mountedRef.current) return;
+          if (res.permission !== 'granted') setFeatureStatus('Напоминания не поставлены — нет разрешения');
+          else if (res.scheduled > 0) {
+            setFeatureStatus(
+              res.platform === 'web'
+                ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
+                : `Запланировано напоминаний: ${res.scheduled}`,
+            );
+          }
+        })
+        .catch(() => {});
+    }
+  };
+
+  const askPermission = async () => {
+    try {
+      const perm = await requestNotifyPermission();
+      const c = await refreshCapability();
+      if (c && mountedRef.current) setCapability({ ...c, permission: perm });
+      if (perm === 'granted') {
+        void runApply(prefsRef.current);
+      } else if (mountedRef.current) {
+        setStatus('Напоминания не поставлены — нет разрешения');
+      }
+    } catch {
+      if (mountedRef.current) setStatus('Не удалось запросить разрешение');
+    }
+  };
+
+  const openSettings = async () => {
+    try {
+      const bridge = await import('../../core/native-bridge');
+      const fn = (bridge as unknown as { openRestAlarmSettings?: () => Promise<boolean> }).openRestAlarmSettings;
+      if (typeof fn === 'function') {
+        const ok = await fn();
+        if (!ok && mountedRef.current) {
+          setStatus('Не удалось открыть настройки — откройте настройки приложения вручную');
+        }
+      } else if (mountedRef.current) {
+        setStatus('Не удалось открыть настройки — откройте настройки приложения вручную');
+      }
+    } catch {
+      if (mountedRef.current) {
+        setStatus('Не удалось открыть настройки — откройте настройки приложения вручную');
+      }
+    }
+  };
+
+  const toggleFeature = (key: 'notes' | 'tasks', value: boolean) => {
+    const cur = loadFeatureNotifyPrefs();
+    const saved = saveFeatureNotifyPrefs({ ...cur, [key]: value });
+    featureRef.current = saved;
+    setFeaturePrefsState(saved);
+    setFeatureStatus(null);
+    featureChainRef.current = featureChainRef.current.then(async () => {
+      try {
+        const res = await syncDueNotifications();
+        if (!mountedRef.current) return;
+        const latest = featureRef.current;
+        if (!masterEnabledNow()) {
+          setFeatureStatus('Напоминания о заметках и задачах не ставятся — мастер-переключатель выключен');
+        } else if (res && res.permission !== 'granted') {
+          setFeatureStatus('Напоминания не поставлены — нет разрешения');
+        } else if (res && res.scheduled > 0) {
+          setFeatureStatus(
+            res.platform === 'web'
+              ? `Запланировано напоминаний: ${res.scheduled} (пока приложение открыто)`
+              : `Запланировано напоминаний: ${res.scheduled}`,
+          );
+        } else if (latest.notes || latest.tasks) {
+          setFeatureStatus(
+            res?.platform === 'web'
+              ? 'Ближайших напоминаний нет — в браузере работают только ближайшие 24 ч, пока приложение открыто'
+              : 'Ближайших напоминаний нет',
+          );
+        } else {
+          setFeatureStatus('Напоминания о заметках и задачах выключены');
+        }
+      } catch {
+        if (mountedRef.current) setFeatureStatus('Не удалось пересчитать напоминания');
+      }
+    });
+  };
+
+  const testNotification = async () => {
+    setTestBusy(true);
+    setTestStatus(null);
+    try {
+      const ok = await sendTestNotification('Health Engine', 'Проверка уведомлений Health Engine');
+      if (!mountedRef.current) return;
+      setTestStatus(ok ? 'Тестовое уведомление отправлено' : 'Уведомление не показано — разрешите уведомления');
+      await refreshCapability();
+    } catch {
+      if (mountedRef.current) setTestStatus('Не удалось отправить уведомление');
+    } finally {
+      if (mountedRef.current) setTestBusy(false);
     }
   };
 
   const toggleDay = (d: number) => {
-    const days = prefs.workout.days.includes(d)
-      ? prefs.workout.days.filter((x) => x !== d)
-      : [...prefs.workout.days, d].sort((a, b) => a - b);
-    void apply({ ...prefs, workout: { ...prefs.workout, days } });
+    const cur = prefsRef.current;
+    const days = cur.workout.days.includes(d)
+      ? cur.workout.days.filter((x) => x !== d)
+      : [...cur.workout.days, d].sort((a, b) => a - b);
+    scheduleApply({ ...cur, workout: { ...cur.workout, days } });
   };
 
   const setMealTime = (i: number, time: string) => {
-    const times = prefs.meals.times.slice(0, 3);
+    if (!time) return;
+    const cur = prefsRef.current;
+    const times = cur.meals.times.slice(0, 3);
     while (times.length < 3) times.push('12:00');
     times[i] = time;
-    void apply({ ...prefs, meals: { ...prefs.meals, times } });
+    scheduleApply({ ...cur, meals: { ...cur.meals, times } });
   };
+
+  const capabilityText = !capability
+    ? 'проверяю доступность уведомлений…'
+    : !capability.supported
+      ? capability.platform === 'native'
+        ? 'уведомления недоступны на этом устройстве'
+        : 'браузер не поддерживает уведомления'
+      : capability.platform === 'native'
+        ? 'уведомления приходят в фоне — APK'
+        : 'работают, пока приложение открыто; фон — в APK';
+
+  const permissionBlocked = masterOn && capability?.supported === true && capability.permission !== 'granted';
 
   return (
     <div className="native-feature-card" aria-label="Напоминания">
@@ -117,15 +448,62 @@ export const RemindersCard: React.FC = () => {
         </span>
         <div>
           <div className="native-feature-title">Напоминания</div>
-          <div className="native-feature-sub">
-            Локальные уведомления · работают без интернета и без Firebase
-          </div>
+          <div className="native-feature-sub">Взвешивание, приёмы пищи, тренировка, заметки и задачи</div>
         </div>
       </div>
 
       <div className="native-feature-list">
         <div className="native-feature-row">
-          <span className="native-feature-row-icon"><NativeIcon name="activity" size={15} /></span>
+          <span className="native-feature-row-icon">
+            <NativeIcon name="bell" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Уведомления</div>
+            <div className="native-feature-row-desc">Мастер-переключатель всех напоминаний и уведомлений</div>
+          </div>
+          <Switch checked={masterOn} onChange={toggleMaster} label="Уведомления" />
+        </div>
+
+        {!masterOn ? (
+          <div className="native-feature-msg" role="status">
+            Уведомления выключены
+          </div>
+        ) : (
+          <>
+            <div className="native-feature-msg" role="status">
+              {capabilityText}
+            </div>
+            {permissionBlocked && capability && (
+              <div style={{ padding: '4px 0 8px' }}>
+                <div className="native-feature-row-desc" style={{ marginBottom: 8 }}>
+                  {capability.permission === 'denied'
+                    ? 'разрешите в настройках — уведомления запрещены'
+                    : 'разрешение не выдано — нажмите «Разрешить»'}
+                </div>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <button type="button" onClick={() => void askPermission()} style={actionBtnStyle}>
+                    Разрешить
+                  </button>
+                  {capability.platform === 'native' && (
+                    <button type="button" onClick={() => void openSettings()} style={actionBtnStyle}>
+                      Открыть настройки
+                    </button>
+                  )}
+                </div>
+              </div>
+            )}
+            {(status || busy) && (
+              <div className="native-feature-msg" role="status">
+                {busy ? 'Применяю…' : status}
+              </div>
+            )}
+          </>
+        )}
+
+        <div className="native-feature-row">
+          <span className="native-feature-row-icon">
+            <NativeIcon name="activity" size={15} />
+          </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">Взвешивание утром</div>
             <div className="native-feature-row-desc">Каждый день в выбранное время</div>
@@ -134,28 +512,35 @@ export const RemindersCard: React.FC = () => {
             <input
               type="time"
               value={prefs.weigh.time}
-              onChange={(e) => void apply({ ...prefs, weigh: { ...prefs.weigh, time: e.target.value } })}
+              onChange={(e) => {
+                const time = e.target.value;
+                if (time) scheduleApply({ ...prefsRef.current, weigh: { ...prefsRef.current.weigh, time } });
+              }}
               aria-label="Время напоминания о взвешивании"
               style={timeStyle}
             />
-            <input
-              type="checkbox"
+            <Switch
               checked={prefs.weigh.enabled}
-              onChange={(e) => void apply({ ...prefs, weigh: { ...prefs.weigh, enabled: e.target.checked } })}
-              aria-label="Включить напоминание о взвешивании"
+              onChange={(v) => scheduleApply({ ...prefsRef.current, weigh: { ...prefsRef.current.weigh, enabled: v } })}
+              label="Включить напоминание о взвешивании"
             />
           </div>
         </div>
 
         <div className="native-feature-row" style={{ alignItems: 'flex-start' }}>
-          <span className="native-feature-row-icon"><NativeIcon name="bowl" size={15} /></span>
+          <span className="native-feature-row-icon">
+            <NativeIcon name="bowl" size={15} />
+          </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">Приёмы пищи</div>
             <div className="native-feature-row-desc">Завтрак, обед и ужин по своему времени</div>
             {prefs.meals.enabled && (
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
                 {MEAL_TITLES.map((label, i) => (
-                  <label key={label} style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, opacity: 0.85 }}>
+                  <label
+                    key={label}
+                    style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11.5, opacity: 0.85 }}
+                  >
                     <span>{label}</span>
                     <input
                       type="time"
@@ -169,21 +554,22 @@ export const RemindersCard: React.FC = () => {
               </div>
             )}
           </div>
-          <input
-            type="checkbox"
+          <Switch
             checked={prefs.meals.enabled}
-            onChange={(e) => void apply({ ...prefs, meals: { ...prefs.meals, enabled: e.target.checked } })}
-            aria-label="Включить напоминания о приёмах пищи"
+            onChange={(v) => scheduleApply({ ...prefsRef.current, meals: { ...prefsRef.current.meals, enabled: v } })}
+            label="Включить напоминания о приёмах пищи"
           />
         </div>
 
         <div className="native-feature-row" style={{ alignItems: 'flex-start' }}>
-          <span className="native-feature-row-icon"><NativeIcon name="dumbbell" size={15} /></span>
+          <span className="native-feature-row-icon">
+            <NativeIcon name="dumbbell" size={15} />
+          </span>
           <div className="native-feature-row-body">
             <div className="native-feature-row-name">Тренировка</div>
             <div className="native-feature-row-desc">В выбранные дни недели</div>
             {prefs.workout.enabled && (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8 }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 8, alignItems: 'center' }}>
                 {REMINDER_DAYS_RU.map((label, d) => {
                   const on = prefs.workout.days.includes(d);
                   return (
@@ -194,13 +580,13 @@ export const RemindersCard: React.FC = () => {
                       aria-pressed={on}
                       aria-label={`Тренировка в ${label}`}
                       style={{
-                        minWidth: 38,
-                        minHeight: 32,
+                        minWidth: 44,
+                        minHeight: 44,
                         borderRadius: 999,
                         fontSize: 11.5,
                         fontWeight: 700,
                         cursor: 'pointer',
-                        color: on ? '#1b1033' : '#fff',
+                        color: on ? 'var(--accent-contrast)' : '#fff',
                         background: on ? 'var(--accent)' : 'rgba(255,255,255,0.08)',
                         border: on ? '1px solid var(--accent)' : '1px solid rgba(255,255,255,0.18)',
                       }}
@@ -212,25 +598,76 @@ export const RemindersCard: React.FC = () => {
                 <input
                   type="time"
                   value={prefs.workout.time}
-                  onChange={(e) => void apply({ ...prefs, workout: { ...prefs.workout, time: e.target.value } })}
+                  onChange={(e) => {
+                    const time = e.target.value;
+                    if (time) scheduleApply({ ...prefsRef.current, workout: { ...prefsRef.current.workout, time } });
+                  }}
                   aria-label="Время напоминания о тренировке"
                   style={{ ...timeStyle, marginLeft: 4 }}
                 />
               </div>
             )}
           </div>
-          <input
-            type="checkbox"
+          <Switch
             checked={prefs.workout.enabled}
-            onChange={(e) => void apply({ ...prefs, workout: { ...prefs.workout, enabled: e.target.checked } })}
-            aria-label="Включить напоминания о тренировках"
+            onChange={(v) =>
+              scheduleApply({ ...prefsRef.current, workout: { ...prefsRef.current.workout, enabled: v } })
+            }
+            label="Включить напоминания о тренировках"
           />
+        </div>
+
+        <div className="native-feature-row">
+          <span className="native-feature-row-icon">
+            <NativeIcon name="notebook" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Заметки со сроком</div>
+            <div className="native-feature-row-desc">Напомнить в 09:00 в день срока заметки</div>
+          </div>
+          <Switch checked={featurePrefs.notes} onChange={(v) => toggleFeature('notes', v)} label="Заметки со сроком" />
+        </div>
+
+        <div className="native-feature-row">
+          <span className="native-feature-row-icon">
+            <NativeIcon name="clock" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Задачи календаря</div>
+            <div className="native-feature-row-desc">Напомнить в дату и время задачи планера</div>
+          </div>
+          <Switch checked={featurePrefs.tasks} onChange={(v) => toggleFeature('tasks', v)} label="Задачи календаря" />
+        </div>
+
+        {featureStatus && (
+          <div className="native-feature-msg" role="status">
+            {featureStatus}
+          </div>
+        )}
+
+        <div className="native-feature-row">
+          <span className="native-feature-row-icon">
+            <NativeIcon name="zap" size={15} />
+          </span>
+          <div className="native-feature-row-body">
+            <div className="native-feature-row-name">Проверка уведомлений</div>
+            <div className="native-feature-row-desc">Показать тестовое уведомление сейчас</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => void testNotification()}
+            disabled={testBusy}
+            aria-label="Проверить уведомление"
+            style={{ ...actionBtnStyle, opacity: testBusy ? 0.6 : 1 }}
+          >
+            {testBusy ? '…' : 'Проверить уведомление'}
+          </button>
         </div>
       </div>
 
-      {status && (
+      {testStatus && (
         <div className="native-feature-msg" role="status">
-          {busy ? 'Применяю…' : status}
+          {testStatus}
         </div>
       )}
     </div>

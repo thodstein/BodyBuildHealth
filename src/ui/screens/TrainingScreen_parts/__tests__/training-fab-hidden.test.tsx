@@ -63,7 +63,7 @@ describe('модуль тренировок и глобальный FAB', () => 
     // накрывают карточку (баг из ревью).
     const { container, rerender } = render(<NativeFab />);
     fireEvent.click(container.querySelector('.native-fab') as HTMLElement);
-    expect(container.querySelectorAll('.native-fab-mini')).toHaveLength(2);
+    expect(container.querySelectorAll('.native-fab-mini')).toHaveLength(6);
 
     rerender(<NativeFab hidden />);
     rerender(<NativeFab />);

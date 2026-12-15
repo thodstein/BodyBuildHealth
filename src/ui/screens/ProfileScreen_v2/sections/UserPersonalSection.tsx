@@ -45,7 +45,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
           unit="лет"
           type="number"
           min={10} max={120}
-          onChange={v => updatePersonal({ age: v ?? 0 })}
+          onChange={v => updatePersonal({ age: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -70,7 +70,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
           unit="см"
           type="number"
           min={100} max={250}
-          onChange={v => updatePersonal({ height: v ?? 0 })}
+          onChange={v => updatePersonal({ height: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -79,7 +79,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
           unit="кг"
           type="number"
           min={30} max={250} step={0.1}
-          onChange={v => updatePersonal({ weight: v ?? 0 })}
+          onChange={v => updatePersonal({ weight: v ?? undefined })}
           placeholder="—"
         />
         <PopupValueEditor
@@ -88,7 +88,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
           unit="%"
           type="number"
           min={3} max={60} step={0.1}
-          onChange={v => updatePersonal({ bodyFat: v ?? 0 })}
+          onChange={v => updatePersonal({ bodyFat: v ?? undefined })}
           placeholder="—"
         />
       </FieldRow>
@@ -97,7 +97,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
 
       <div style={{ borderRadius: 16, padding: 13, background: 'rgba(139,92,246,0.06)', border: '1px solid rgba(139,92,246,0.18)' }}>
       <div style={{ fontSize: 12.5, fontWeight: 800, color: '#fff', marginBottom: 3, letterSpacing: '-0.1px' }}>📐 Антропометрия для техники</div>
-      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 11, lineHeight: 1.45 }}>Размах рук → ширина хвата в жиме, длина бедра → постановка в приседе/тяге. Используется в мастере «Жим — единый инструмент».</div>
+      <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginBottom: 11, lineHeight: 1.45 }}>Размах рук и ширина плеч → подсказка по хвату в мастере «Жим — единый инструмент»; длина бедра и торса → ортопедический калькулятор JSI.</div>
       <FieldRow cols={4}>
         <PopupValueEditor
           label="Размах рук"
@@ -162,6 +162,7 @@ export const UserPersonalSection: React.FC = React.memo(function UserPersonalSec
           placeholder="—"
         />
       </FieldRow>
+      <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.5)', marginTop: 8, lineHeight: 1.45 }}>Хват, локти и мост — заметки о технике жима; в расчётах пока не используются.</div>
       {typeof personal.armSpanCm === 'number' && typeof personal.height === 'number' && personal.height>0 && (
         <div style={{ marginTop:10, padding:'10px 12px', borderRadius:12, background:'rgba(167,139,250,0.10)', border:'1px solid rgba(167,139,250,0.25)', fontSize:11.5, color:'#c4b5fd', lineHeight:1.45 }}>
           {personal.armSpanCm - personal.height > 5 ? `🦴 Длинные руки +${Math.round(personal.armSpanCm-personal.height)} см → рекомендуем узкий хват (1.0×) + прижатые локти` : personal.armSpanCm - personal.height < -5 ? `🦴 Короткие руки ${Math.round(personal.armSpanCm-personal.height)} см → шире хват + разведённые локти` : '🦴 Пропорциональное сложение — баланс 45–60°'}

@@ -64,8 +64,7 @@ export const routineNextStep = (kind: RoutineKind, step: RoutineStepId): Routine
   return steps[idx + 1];
 };
 
-export const routineStepIndex = (kind: RoutineKind, step: RoutineStepId): number =>
-  ROUTINE_STEPS[kind].indexOf(step);
+export const routineStepIndex = (kind: RoutineKind, step: RoutineStepId): number => ROUTINE_STEPS[kind].indexOf(step);
 
 export const ROUTINE_STEP_LABELS: Record<RoutineStepId, string> = {
   sleep: 'Сон',
@@ -193,10 +192,16 @@ export function findByDateAndSubstance<T extends { date?: string; substance?: st
   date: string,
   substance: string,
 ): T | undefined {
-  const sub = String(substance || '').trim().toLowerCase();
+  const sub = String(substance || '')
+    .trim()
+    .toLowerCase();
   if (!sub) return undefined;
   return entries.find(
-    (e) => e.date === date && String(e.substance ?? '').trim().toLowerCase() === sub,
+    (e) =>
+      e.date === date &&
+      String(e.substance ?? '')
+        .trim()
+        .toLowerCase() === sub,
   );
 }
 
@@ -359,13 +364,20 @@ export const SectionCard: React.FC<{
           {icon}
         </span>
       )}
-      <span style={{ fontSize: 11, fontWeight: 800, color, textTransform: 'uppercase', letterSpacing: 0.9 }}>{title}</span>
+      <span style={{ fontSize: 11, fontWeight: 800, color, textTransform: 'uppercase', letterSpacing: 0.9 }}>
+        {title}
+      </span>
       {badge && (
         <span
           style={{
-        fontSize: 11, fontWeight: 800, color, background: `${withAlpha(color, '2c')}`,
-        padding: '3px 10px', borderRadius: 999, marginLeft: 'auto',
-        border: `1px solid ${withAlpha(color, '50')}`,
+            fontSize: 11,
+            fontWeight: 800,
+            color,
+            background: `${withAlpha(color, '2c')}`,
+            padding: '3px 10px',
+            borderRadius: 999,
+            marginLeft: 'auto',
+            border: `1px solid ${withAlpha(color, '50')}`,
           }}
         >
           {badge}
@@ -378,14 +390,23 @@ export const SectionCard: React.FC<{
 );
 
 /** Живой бейдж-индикатор (категория АД, дельта веса и т.п.) */
-export const LiveBadge: React.FC<{ color: string; icon?: React.ReactNode; children: React.ReactNode }> = ({ color, icon, children }) => (
+export const LiveBadge: React.FC<{ color: string; icon?: React.ReactNode; children: React.ReactNode }> = ({
+  color,
+  icon,
+  children,
+}) => (
   <div
     style={{
-      display: 'inline-flex', alignItems: 'center', gap: 7,
-      fontSize: 12, fontWeight: 800, color,
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 7,
+      fontSize: 12,
+      fontWeight: 800,
+      color,
       background: `linear-gradient(135deg, ${withAlpha(color, '2c')}, ${withAlpha(color, '12')})`,
       border: `1px solid ${withAlpha(color, '5c')}`,
-      borderRadius: 999, padding: '7px 16px',
+      borderRadius: 999,
+      padding: '7px 16px',
       boxShadow: `0 4px 14px ${withAlpha(color, '2e')}, inset 0 1px 0 rgba(255,255,255,0.12)`,
       animation: 'diary-badge-in 0.25s ease-out',
     }}
@@ -396,7 +417,10 @@ export const LiveBadge: React.FC<{ color: string; icon?: React.ReactNode; childr
 );
 
 /** Баннер валидации / подсказки */
-export const FormBanner: React.FC<{ tone: 'error' | 'warning' | 'info'; children: React.ReactNode }> = ({ tone, children }) => {
+export const FormBanner: React.FC<{ tone: 'error' | 'warning' | 'info'; children: React.ReactNode }> = ({
+  tone,
+  children,
+}) => {
   const map = {
     error: { color: '#ef4444', bg: 'rgba(239,68,68,0.12)', icon: '⛔' },
     warning: { color: '#f59e0b', bg: 'rgba(245,158,11,0.10)', icon: '⚠️' },
@@ -446,7 +470,13 @@ export const Sparkline: React.FC<{ data: (number | null)[]; color: string; width
   const path = pts.map((v, i) => `${i === 0 ? 'M' : 'L'}${x(i)},${y(v)}`).join(' ');
   const area = `${path} L${x(pts.length - 1)},${height - 1} L${x(0)},${height - 1} Z`;
   return (
-    <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} style={{ opacity: 0.95, flexShrink: 0 }} aria-hidden="true">
+    <svg
+      width={width}
+      height={height}
+      viewBox={`0 0 ${width} ${height}`}
+      style={{ opacity: 0.95, flexShrink: 0 }}
+      aria-hidden="true"
+    >
       <defs>
         <linearGradient id={gid} x1="0" y1="0" x2="0" y2="1">
           <stop offset="0%" stopColor={color} stopOpacity="0.30" />
@@ -473,10 +503,12 @@ export const ScalePicker: React.FC<{
 }> = ({ value, onChange, min = 0, max, labels, toneFn, dense, height }) => {
   const steps: number[] = [];
   for (let v = min; v <= max; v++) steps.push(v);
-  const tone = toneFn || ((v: number) => {
-    const pct = max <= min ? 1 : (v - min) / (max - min);
-    return pct <= 0.25 ? '#22c55e' : pct <= 0.5 ? '#f59e0b' : pct <= 0.75 ? '#f97316' : '#ef4444';
-  });
+  const tone =
+    toneFn ||
+    ((v: number) => {
+      const pct = max <= min ? 1 : (v - min) / (max - min);
+      return pct <= 0.25 ? '#22c55e' : pct <= 0.5 ? '#f59e0b' : pct <= 0.75 ? '#f97316' : '#ef4444';
+    });
   const clamp = (v: number) => Math.max(min, Math.min(max, v));
   const onKeyDown = (e: React.KeyboardEvent) => {
     let next: number | null = null;
@@ -549,7 +581,10 @@ export const StepperInput: React.FC<{
   useEffect(() => {
     valueRef.current = value;
   }, [value]);
-  const timerRef = useRef<{ timeout: ReturnType<typeof setTimeout> | null; interval: ReturnType<typeof setInterval> | null }>({
+  const timerRef = useRef<{
+    timeout: ReturnType<typeof setTimeout> | null;
+    interval: ReturnType<typeof setInterval> | null;
+  }>({
     timeout: null,
     interval: null,
   });
@@ -601,10 +636,16 @@ export const StepperInput: React.FC<{
     onPointerUp: stopRepeat,
     onPointerLeave: stopRepeat,
     onPointerCancel: stopRepeat,
+    // Клавиатура/скринридер: click без pointerdown (detail === 0) применяет шаг.
+    onClick: (e: React.MouseEvent) => {
+      if (e.detail === 0) apply(dir);
+    },
   });
   return (
     <div style={{ display: 'flex', alignItems: 'stretch', gap: 6 }}>
-      <button type="button" style={btn} {...holdProps(-1)} aria-label="Уменьшить">−</button>
+      <button type="button" style={btn} {...holdProps(-1)} aria-label="Уменьшить">
+        −
+      </button>
       <div style={{ position: 'relative', flex: 1 }}>
         <input
           type="number"
@@ -628,15 +669,24 @@ export const StepperInput: React.FC<{
           }}
         />
         {unit && (
-          <span style={{
-            position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-            fontSize: 13, color: colors.textSubtle, pointerEvents: 'none',
-          }}>
+          <span
+            style={{
+              position: 'absolute',
+              right: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              fontSize: 13,
+              color: colors.textSubtle,
+              pointerEvents: 'none',
+            }}
+          >
             {invalid ? '⚠' : unit}
           </span>
         )}
       </div>
-      <button type="button" style={btn} {...holdProps(1)} aria-label="Увеличить">+</button>
+      <button type="button" style={btn} {...holdProps(1)} aria-label="Увеличить">
+        +
+      </button>
     </div>
   );
 };
@@ -652,7 +702,10 @@ export const ChipGroup: React.FC<{
 }> = ({ options, selected, onChange, color, columns = 2, single }) => {
   const c = color || colors.primary;
   const toggle = (id: string) => {
-    if (single) { onChange([id]); return; }
+    if (single) {
+      onChange([id]);
+      return;
+    }
     onChange(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
   };
   return (
@@ -679,7 +732,8 @@ export const ChipGroup: React.FC<{
               transition: 'all 0.15s',
             }}
           >
-            {on ? '✓ ' : ''}{o.label}
+            {on ? '✓ ' : ''}
+            {o.label}
           </button>
         );
       })}
@@ -702,9 +756,27 @@ export const TextField: React.FC<{
   hint?: string;
   accent?: string;
   invalid?: boolean;
-}> = ({ label, value, onChange, type = 'text', placeholder, unit, min, max, step, options, hint, accent, invalid }) => (
+  list?: string;
+}> = ({
+  label,
+  value,
+  onChange,
+  type = 'text',
+  placeholder,
+  unit,
+  min,
+  max,
+  step,
+  options,
+  hint,
+  accent,
+  invalid,
+  list,
+}) => (
   <label style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
-    <span style={{ fontSize: 11, color: colors.textMuted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+    <span
+      style={{ fontSize: 11, color: colors.textMuted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}
+    >
       {label}
     </span>
     {type === 'select' && options ? (
@@ -719,7 +791,9 @@ export const TextField: React.FC<{
         }}
       >
         {options.map((o) => (
-          <option key={o.id} value={o.id} style={{ background: '#1c1c20' }}>{o.label}</option>
+          <option key={o.id} value={o.id} style={{ background: '#1c1c20' }}>
+            {o.label}
+          </option>
         ))}
       </select>
     ) : (
@@ -732,6 +806,7 @@ export const TextField: React.FC<{
           max={max}
           step={step}
           placeholder={placeholder}
+          list={list}
           aria-invalid={invalid || undefined}
           onChange={(e) => onChange(e.target.value)}
           style={{
@@ -743,10 +818,17 @@ export const TextField: React.FC<{
           }}
         />
         {(unit || invalid) && (
-          <span style={{
-            position: 'absolute', right: 12, top: '50%', transform: 'translateY(-50%)',
-            fontSize: 12, color: invalid ? '#ef4444' : colors.textSubtle, pointerEvents: 'none',
-          }}>
+          <span
+            style={{
+              position: 'absolute',
+              right: 12,
+              top: '50%',
+              transform: 'translateY(-50%)',
+              fontSize: 12,
+              color: invalid ? '#ef4444' : colors.textSubtle,
+              pointerEvents: 'none',
+            }}
+          >
             {invalid ? '⚠' : unit}
           </span>
         )}
@@ -881,8 +963,7 @@ export const DiaryModalShell: React.FC<{
             width: `min(${width}px, 94vw)`,
             overflow: 'hidden',
             margin: 'auto',
-            background:
-              'linear-gradient(165deg, rgba(36,36,48,0.98), rgba(19,19,26,0.98) 55%, rgba(13,13,18,0.99))',
+            background: 'linear-gradient(165deg, rgba(36,36,48,0.98), rgba(19,19,26,0.98) 55%, rgba(13,13,18,0.99))',
             border: `1px solid ${withAlpha(color, '42')}`,
             borderRadius: 26,
             padding: 0,
@@ -892,7 +973,10 @@ export const DiaryModalShell: React.FC<{
           }}
         >
           <form
-            onSubmit={(e) => { e.preventDefault(); onSubmit(); }}
+            onSubmit={(e) => {
+              e.preventDefault();
+              onSubmit();
+            }}
             style={{ display: 'flex', flexDirection: 'column', position: 'relative' }}
           >
             <div
@@ -970,7 +1054,11 @@ export const DiaryModalShell: React.FC<{
               </div>
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontSize: 19, fontWeight: 800, color: '#fff', letterSpacing: -0.3 }}>{title}</div>
-                {subtitle && <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.45 }}>{subtitle}</div>}
+                {subtitle && (
+                  <div style={{ fontSize: 12.5, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.45 }}>
+                    {subtitle}
+                  </div>
+                )}
               </div>
               {spark && <Sparkline data={spark.data} color={spark.color || color} />}
               {stale && staleColor && (
@@ -988,7 +1076,10 @@ export const DiaryModalShell: React.FC<{
                   }}
                   title="Давность последней записи"
                 >
-                  <span style={{ display: 'inline-flex', verticalAlign: '-2px', marginRight: 5 }}><NativeIcon name="clock" size={11} /></span>{daysAgoLabel(stale.days)}
+                  <span style={{ display: 'inline-flex', verticalAlign: '-2px', marginRight: 5 }}>
+                    <NativeIcon name="clock" size={11} />
+                  </span>
+                  {daysAgoLabel(stale.days)}
                 </span>
               )}
               <button
@@ -1018,17 +1109,51 @@ export const DiaryModalShell: React.FC<{
                 ✕
               </button>
             </div>
-            <div className="dm-body" style={{ padding: '20px 20px 8px', overflowY: 'auto', flex: 1, minHeight: 0, WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>{children}</div>
+            <div
+              className="dm-body"
+              style={{
+                padding: '20px 20px 8px',
+                overflowY: 'auto',
+                flex: 1,
+                minHeight: 0,
+                WebkitOverflowScrolling: 'touch',
+                overscrollBehavior: 'contain',
+              }}
+            >
+              {children}
+            </div>
             {footer ?? (
-              <div style={{ display: 'flex', gap: 10, padding: '14px 20px 20px', borderTop: `1px solid ${withAlpha(color, '24')}`, flexShrink: 0, background: 'rgba(0,0,0,0.22)' }}>
+              <div
+                style={{
+                  display: 'flex',
+                  gap: 10,
+                  padding: '14px 20px 20px',
+                  borderTop: `1px solid ${withAlpha(color, '24')}`,
+                  flexShrink: 0,
+                  background: 'rgba(0,0,0,0.22)',
+                }}
+              >
                 {fill && fill.total > 0 && (
                   <div
                     title={`Заполнено ${fill.current}/${fill.total}`}
                     style={{
-                      display: 'flex', alignItems: 'center', gap: 7, flex: 1, minWidth: 0, marginRight: 4,
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 7,
+                      flex: 1,
+                      minWidth: 0,
+                      marginRight: 4,
                     }}
                   >
-                    <div style={{ flex: 1, height: 6, borderRadius: 999, background: 'rgba(255,255,255,0.1)', overflow: 'hidden' }}>
+                    <div
+                      style={{
+                        flex: 1,
+                        height: 6,
+                        borderRadius: 999,
+                        background: 'rgba(255,255,255,0.1)',
+                        overflow: 'hidden',
+                      }}
+                    >
                       <div
                         style={{
                           height: '100%',
@@ -1044,9 +1169,14 @@ export const DiaryModalShell: React.FC<{
                     </span>
                   </div>
                 )}
-                <button type="button" className="dm-ghost-btn" onClick={onClose} style={btnGhost}>Отмена</button>
+                <button type="button" className="dm-ghost-btn" onClick={onClose} style={btnGhost}>
+                  Отмена
+                </button>
                 <button type="submit" className="dm-primary-btn" style={btnPrimary(color)}>
-                  💾 Сохранить <span className="dm-save-arrow" style={{ display: 'inline-block', transition: 'transform 0.15s' }}>→</span>
+                  💾 Сохранить{' '}
+                  <span className="dm-save-arrow" style={{ display: 'inline-block', transition: 'transform 0.15s' }}>
+                    →
+                  </span>
                 </button>
               </div>
             )}
@@ -1064,7 +1194,14 @@ export const Modal: React.FC<{ open: boolean; onClose: () => void; title: string
   title,
   children,
 }) => (
-  <DiaryModalShell open={open} onClose={onClose} title={title} icon={<NativeIcon name="notebook" size={28} />} color={colors.primary} onSubmit={onClose}>
+  <DiaryModalShell
+    open={open}
+    onClose={onClose}
+    title={title}
+    icon={<NativeIcon name="notebook" size={28} />}
+    color={colors.primary}
+    onSubmit={onClose}
+  >
     {children}
   </DiaryModalShell>
 );
@@ -1116,23 +1253,23 @@ export const RepeatLastChip: React.FC<{ label: string; onClick: () => void }> = 
     type="button"
     onClick={onClick}
     className="dm-repeat"
-      style={{
-        display: 'inline-flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '9px 16px',
-        borderRadius: 999,
-        fontSize: 12.5,
-        fontWeight: 800,
-        cursor: 'pointer',
-        border: '1px solid rgba(255,255,255,0.14)',
-        background: 'linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))',
-        color: '#fff',
-        marginBottom: 12,
-        minHeight: 44,
-        transition: 'all 0.15s',
-        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
-      }}
+    style={{
+      display: 'inline-flex',
+      alignItems: 'center',
+      gap: 8,
+      padding: '9px 16px',
+      borderRadius: 999,
+      fontSize: 12.5,
+      fontWeight: 800,
+      cursor: 'pointer',
+      border: '1px solid rgba(255,255,255,0.14)',
+      background: 'linear-gradient(180deg, rgba(255,255,255,0.06), rgba(255,255,255,0.02))',
+      color: '#fff',
+      marginBottom: 12,
+      minHeight: 44,
+      transition: 'all 0.15s',
+      boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.06)',
+    }}
   >
     ↩ {label}
   </button>

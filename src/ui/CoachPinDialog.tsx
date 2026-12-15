@@ -14,11 +14,7 @@
 import React, { useState } from 'react';
 import { colors } from './screens/ProfileScreen_v2/ui';
 import { HOME_SPACE_ID } from '../core/data-space';
-import {
-  readCoachLock,
-  verifyCoachPin,
-  type CoachLockSettings,
-} from '../engines/coach/coach-lock.engine';
+import { readCoachLock, verifyCoachPin, type CoachLockSettings } from '../engines/coach/coach-lock.engine';
 import { authenticateWithBiometrics, isBiometricAvailable } from '../core/native-bridge';
 
 const ACCENT = '#22d3ee';
@@ -54,7 +50,7 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
   React.useEffect(() => {
     if (!actual.biometry) return;
     let alive = true;
-    void isBiometricAvailable().then(ok => {
+    void isBiometricAvailable().then((ok) => {
       if (alive) setBioAvailable(ok);
     });
     return () => {
@@ -102,7 +98,9 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 60,
+        // Выше угловой кнопки тренера (1180) и плавающих инструментов App (1000):
+        // диалог подтверждения обязан перекрывать их, а не прятаться под ними.
+        zIndex: 1300,
         display: 'flex',
         alignItems: 'center',
         justifyContent: 'center',
@@ -136,8 +134,8 @@ export function CoachPinDialog({ purpose, onConfirm, onCancel, settings }: Props
           value={pin}
           aria-label="PIN"
           data-coach="pin-dialog-input"
-          onChange={e => setPin(e.target.value.replace(/\D/g, ''))}
-          onKeyDown={e => {
+          onChange={(e) => setPin(e.target.value.replace(/\D/g, ''))}
+          onKeyDown={(e) => {
             if (e.key === 'Enter') void submit();
             if (e.key === 'Escape') onCancel();
           }}

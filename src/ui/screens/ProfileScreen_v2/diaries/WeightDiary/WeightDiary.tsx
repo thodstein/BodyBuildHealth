@@ -5,7 +5,15 @@ import { DiaryHeader } from '../DiaryHeader';
 import { saveCsvApk, printHtmlApk } from '../../../../../core/apk-share';
 import { localIsoDate } from '../../../../../core/local-date';
 import { AddBodyMeasurementsModal } from '../../diary-modals';
-import { getWeightLog, saveWeightLog, migrateWeightLogLegacy, getWeightLogArchived, getWeightLogWithPhotos, normalizeWeightEntry, type WeightEntry } from '../../../../../engines/profile-store';
+import {
+  getWeightLog,
+  saveWeightLog,
+  migrateWeightLogLegacy,
+  getWeightLogArchived,
+  getWeightLogWithPhotos,
+  normalizeWeightEntry,
+  type WeightEntry,
+} from '../../../../../engines/profile-store';
 import { migrateWeightPhotosFromLocalStorage } from '../../../../../engines/weight-photo-store';
 import { updateSection } from '../../../../../core/profile-manager';
 import { strengthDiary } from '../../../../../engines/strength-diary.engine';
@@ -42,7 +50,14 @@ import {
 import { exportAllDiariesPdf, type DiaryExportData } from '../../diary-helpers';
 import type { DiaryWindowProps } from '../../DiaryWindow';
 import { WeightDiaryVisuals } from './WeightDiary.visuals';
-import { OverlayChart, ChartLegend, FIELD_COLORS, FIELD_LABELS, PERCENT_FIELDS, type OverlayChartProps } from './WeightChart';
+import {
+  OverlayChart,
+  ChartLegend,
+  FIELD_COLORS,
+  FIELD_LABELS,
+  PERCENT_FIELDS,
+  type OverlayChartProps,
+} from './WeightChart';
 import { AnimatedCounter } from '@/ui/components/AnimatedCounter';
 import {
   c,
@@ -74,8 +89,9 @@ import {
   type RangeKey,
 } from './weight-insights';
 
-const style = document.createElement('style');
-style.textContent = `
+if (typeof document !== 'undefined') {
+  const style = document.createElement('style');
+  style.textContent = `
   @keyframes wd-fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
   @keyframes wd-slide { from { opacity: 0; transform: translateX(-8px); } to { opacity: 1; transform: translateX(0); } }
   @keyframes wd-pop { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
@@ -101,12 +117,20 @@ style.textContent = `
     .wd-table-wrap td[data-label="Заметка"] { flex-direction: column; align-items: flex-start; }
   }
 `;
-if (typeof document !== 'undefined') document.head.appendChild(style);
+  document.head.appendChild(style);
+}
 
 /* ── Мини-спарклайн тренда в таблице ── */
 
-const TrendSpark: React.FC<{ row: WeightEntry; rows: WeightEntry[]; goalDir: 1 | -1 | 0 }> = ({ row, rows, goalDir }) => {
-  const win = rows.filter((r) => r.date <= row.date).slice(0, 7).reverse();
+const TrendSpark: React.FC<{ row: WeightEntry; rows: WeightEntry[]; goalDir: 1 | -1 | 0 }> = ({
+  row,
+  rows,
+  goalDir,
+}) => {
+  const win = rows
+    .filter((r) => r.date <= row.date)
+    .slice(0, 7)
+    .reverse();
   if (win.length < 2) return <span style={{ color: c.text3, fontSize: 11 }}>—</span>;
   const min = Math.min(...win.map((w) => w.weight));
   const max = Math.max(...win.map((w) => w.weight));
@@ -115,7 +139,7 @@ const TrendSpark: React.FC<{ row: WeightEntry; rows: WeightEntry[]; goalDir: 1 |
   const path = pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
   const trend = win[win.length - 1].weight - win[0].weight;
   const up = trend >= 0;
-  const stroke = goalDir === 0 ? c.blue : up === (goalDir > 0) ? c.green : c.red;
+  const stroke = goalDir === 0 ? c.blue : up === goalDir > 0 ? c.green : c.red;
   return (
     <svg width="66" height="18" aria-label="тренд веса">
       <path d={path} fill="none" stroke={stroke} strokeWidth="1.5" />
@@ -322,45 +346,47 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
           if (valid.length) return valid;
         }
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
     return [...DEFAULT_VISIBLE];
   });
   const [units, setUnits] = useState<'kg' | 'lbs'>(() => {
-    try { return localStorage.getItem('he_wd_units_v1') === 'lbs' ? 'lbs' : 'kg'; } catch { return 'kg'; }
+    try {
+      return localStorage.getItem('he_wd_units_v1') === 'lbs' ? 'lbs' : 'kg';
+    } catch {
+      return 'kg';
+    }
   });
   useEffect(() => {
-    try { localStorage.setItem('he_wd_units_v1', units); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('he_wd_units_v1', units);
+    } catch {
+      /* ignore */
+    }
   }, [units]);
   const KG_IN_LB = 0.45359237;
   const isLbs = units === 'lbs';
   const dispW = (kg: number | undefined | null): number | null =>
-    kg === undefined || kg === null || !Number.isFinite(kg) ? null : (isLbs ? kg / KG_IN_LB : kg);
+    kg === undefined || kg === null || !Number.isFinite(kg) ? null : isLbs ? kg / KG_IN_LB : kg;
   const wUnit = isLbs ? 'lbs' : 'кг';
   const fmtW = (kg: number | undefined | null, digits = 1): string => {
     const v = dispW(kg);
     return v === null ? '—' : `${v.toFixed(digits)} ${wUnit}`;
   };
   useEffect(() => {
-    try { localStorage.setItem('he_wd_cols_v1', JSON.stringify(visibleCols)); } catch { /* ignore */ }
+    try {
+      localStorage.setItem('he_wd_cols_v1', JSON.stringify(visibleCols));
+    } catch {
+      /* ignore */
+    }
   }, [visibleCols]);
   const svgName = `weight-${todayIso()}`;
   const toggleChartField = (f: Field) =>
-    setActiveChartFields(prev =>
-      prev.includes(f) ? prev.filter(x => x !== f) : [...prev, f]
-    );
+    setActiveChartFields((prev) => (prev.includes(f) ? prev.filter((x) => x !== f) : [...prev, f]));
   useEffect(() => {
     if (!open) return;
     let mounted = true;
-    (async () => {
-      await migrateWeightLogLegacy();
-      await migrateWeightPhotosFromLocalStorage();
-      if (!mounted) return;
-      const rows = await getWeightLogWithPhotos();
-      rows.sort((a, b) => b.date.localeCompare(a.date));
-      setRows(rows);
-      setArchiveRows(getWeightLogArchived());
-    })();
-    return () => { mounted = false; };
     try {
       const stored = Number(JSON.parse(localStorage.getItem('he_diary_goals') || '{}').weightKg);
       setGoal(Number.isFinite(stored) && stored > 0 ? stored : goals?.weightKg || 0);
@@ -374,11 +400,14 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       let sex: 'male' | 'female' | undefined;
       if (unifiedRaw) {
         const unified = JSON.parse(unifiedRaw as string);
-        const h = unified?.personal?.height;
+        // Канон хранения — { settings: { personal: … } }; плоский personal
+        // оставлен для старых/ручных копий профиля.
+        const personal = unified?.settings?.personal ?? unified?.personal;
+        const h = personal?.height;
         const hNum = typeof h === 'number' ? h : typeof h === 'string' ? Number(h) : NaN;
         if (Number.isFinite(hNum) && hNum > 0) height = hNum;
-        const s = unified?.personal?.sex;
-        if (typeof s === 'string') sex = s === 'female' ? 'female' : 'male';
+        const s = personal?.sex;
+        if (s === 'female' || s === 'male') sex = s;
       }
       if (!height) {
         const raw = localStorage.getItem('he_training_profile');
@@ -388,7 +417,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
           const h2Num = typeof h2 === 'number' ? h2 : typeof h2 === 'string' ? Number(h2) : NaN;
           if (Number.isFinite(h2Num)) height = h2Num;
           const s2 = profile.sex;
-          if (typeof s2 === 'string') sex = s2;
+          if (s2 === 'female' || s2 === 'male') sex = s2;
         }
       }
       if (height) setProfileHeight(height);
@@ -396,6 +425,18 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     } catch {
       /* ignore */
     }
+    (async () => {
+      await migrateWeightLogLegacy();
+      await migrateWeightPhotosFromLocalStorage();
+      if (!mounted) return;
+      const rows = await getWeightLogWithPhotos();
+      rows.sort((a, b) => b.date.localeCompare(a.date));
+      setRows(rows);
+      setArchiveRows(getWeightLogArchived());
+    })();
+    return () => {
+      mounted = false;
+    };
   }, [open, goals?.weightKg]);
   useEffect(() => {
     if (goal > 0) {
@@ -512,17 +553,17 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   }, [rows, archiveRows, range]);
   const chartSeries = useMemo<OverlayChartProps['series']>(() => {
     if (activeChartFields.length === 0) return [];
-    const series: OverlayChartProps['series'] = activeChartFields.map(f => ({
+    const series: OverlayChartProps['series'] = activeChartFields.map((f) => ({
       field: f,
       points: pointsFor(chartRows, f),
       color: FIELD_COLORS[f] || '#ffffff',
       useRightAxis: PERCENT_FIELDS.has(f),
     }));
-    if (profileHeight && chartRows.some(r => r.bodyFat !== undefined)) {
+    if (profileHeight && chartRows.some((r) => r.bodyFat !== undefined)) {
       const sorted = [...chartRows].sort((a, b) => a.date.localeCompare(b.date));
       const ffmiPoints = sorted
-        .filter(r => r.bodyFat !== undefined && Number.isFinite(r.bodyFat))
-        .map(r => {
+        .filter((r) => r.bodyFat !== undefined && Number.isFinite(r.bodyFat))
+        .map((r) => {
           const bf = r.bodyFat as number;
           const ffmi = calcFFMI(r.weight, profileHeight, bf);
           return { date: r.date, value: ffmi };
@@ -540,11 +581,11 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   }, [chartRows, activeChartFields, profileHeight]);
   const ma7 = useMemo(() => movingAverage(pointsFor(chartRows, 'weight'), 7), [chartRows]);
   const photoPairs = useMemo(() => {
-    const withPhotos = rows.filter(r => r.photos && r.photos.length > 0);
+    const withPhotos = rows.filter((r) => r.photos && r.photos.length > 0);
     if (withPhotos.length < 2) return null;
     const first = withPhotos[withPhotos.length - 1];
     const last = withPhotos[0];
-    return { before: first, after: last, beforeDates: withPhotos.map(r => r.date) };
+    return { before: first, after: last, beforeDates: withPhotos.map((r) => r.date) };
   }, [rows]);
   /* Тренд/цель считаются по утренним замерам, когда их достаточно
      (≥60% записей и ≥3) — меньше шума от «еда и вода» вечером. */
@@ -562,7 +603,10 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       const iso = localIsoDate(d);
       const val = projectToDate(weightFit, iso);
       const reached = weightFit.slopePerDay > 0 ? val >= goal : weightFit.slopePerDay < 0 ? val <= goal : false;
-      if (reached) { out.push({ date: iso, value: goal }); break; }
+      if (reached) {
+        out.push({ date: iso, value: goal });
+        break;
+      }
       out.push({ date: iso, value: val });
     }
     return out;
@@ -585,19 +629,24 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   }, [trendRows, goal]);
   const deltaMap = useMemo(() => deltaVsPrev(rows), [rows]);
   const todInsight = useMemo(() => timeOfDayBreakdown(rows), [rows]);
-  const chartNotes = useMemo(() => chartRows.filter(r => r.notes).map(r => ({ date: r.date, text: r.notes! })), [chartRows]);
+  const chartNotes = useMemo(
+    () => chartRows.filter((r) => r.notes).map((r) => ({ date: r.date, text: r.notes! })),
+    [chartRows],
+  );
   const rightAxis = useMemo(() => {
-    const rightFields = activeChartFields.filter(f => PERCENT_FIELDS.has(f));
+    const rightFields = activeChartFields.filter((f) => PERCENT_FIELDS.has(f));
     const rightValues: number[] = [];
-    rightFields.forEach(f => {
+    rightFields.forEach((f) => {
       const pts = pointsFor(chartRows, f);
-      rightValues.push(...pts.map(p => p.value));
+      rightValues.push(...pts.map((p) => p.value));
     });
-    if (profileHeight && chartRows.some(r => r.bodyFat !== undefined)) {
+    if (profileHeight && chartRows.some((r) => r.bodyFat !== undefined)) {
       const sorted = [...chartRows].sort((a, b) => a.date.localeCompare(b.date));
-      sorted.filter(r => r.bodyFat !== undefined && Number.isFinite(r.bodyFat)).forEach(r => {
-        rightValues.push(calcFFMI(r.weight, profileHeight, r.bodyFat as number));
-      });
+      sorted
+        .filter((r) => r.bodyFat !== undefined && Number.isFinite(r.bodyFat))
+        .forEach((r) => {
+          rightValues.push(calcFFMI(r.weight, profileHeight, r.bodyFat as number));
+        });
     }
     if (rightValues.length === 0) return undefined;
     const min = Math.min(...rightValues);
@@ -624,30 +673,53 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       cutoff.setDate(cutoff.getDate() - n);
       // Проход 173: граница «N дней назад» — местная, как и сам сдвиг.
       const iso = localIsoDate(cutoff);
-      const hit = baseRows.find(r => r.date <= iso);
+      const hit = baseRows.find((r) => r.date <= iso);
       return hit ? baseLatest.weight - hit.weight : null;
     };
     return {
       latest,
-      bmi: profileHeight && profileHeight > 0 && latest.weight > 0 ? latest.weight / ((profileHeight / 100) ** 2) : null,
+      bmi: profileHeight && profileHeight > 0 && latest.weight > 0 ? latest.weight / (profileHeight / 100) ** 2 : null,
       weightDelta: first ? baseLatest.weight - first.weight : 0,
       delta30: daysAgo(30),
       delta90: daysAgo(90),
-      fatDelta: baseLatest.bodyFat !== undefined && first?.bodyFat !== undefined ? baseLatest.bodyFat - first.bodyFat : null,
+      fatDelta:
+        baseLatest.bodyFat !== undefined && first?.bodyFat !== undefined ? baseLatest.bodyFat - first.bodyFat : null,
       leanDelta:
         baseLatest.muscleMass !== undefined && first?.muscleMass !== undefined
           ? baseLatest.muscleMass - first.muscleMass
           : null,
-      waistDelta: baseLatest.waistCm !== undefined && first?.waistCm !== undefined ? baseLatest.waistCm - first.waistCm : null,
+      waistDelta:
+        baseLatest.waistCm !== undefined && first?.waistCm !== undefined ? baseLatest.waistCm - first.waistCm : null,
     };
   }, [rows, trendRows, trendNormalized, profileHeight]);
 
-  const weekSummaries = useMemo(() => weeklySummaries(rows.map((r) => ({ date: r.date, weight: r.weight })), 12), [rows]);
-  const monthSummaries = useMemo(() => monthlySummaries(rows.map((r) => ({ date: r.date, weight: r.weight })), 6), [rows]);
-  const heatmap = useMemo(() => weightHeatmap(rows.map((r) => ({ date: r.date, weight: r.weight })), 12), [rows]);
+  const weekSummaries = useMemo(
+    () =>
+      weeklySummaries(
+        rows.map((r) => ({ date: r.date, weight: r.weight })),
+        12,
+      ),
+    [rows],
+  );
+  const monthSummaries = useMemo(
+    () =>
+      monthlySummaries(
+        rows.map((r) => ({ date: r.date, weight: r.weight })),
+        6,
+      ),
+    [rows],
+  );
+  const heatmap = useMemo(
+    () =>
+      weightHeatmap(
+        rows.map((r) => ({ date: r.date, weight: r.weight })),
+        12,
+      ),
+    [rows],
+  );
   const pace = useMemo(
     () => (goalDate && goal > 0 && body ? paceToTarget(body.latest.weight, goal, goalDate) : null),
-    [goalDate, goal, body]
+    [goalDate, goal, body],
   );
   const syncFromProfile = () => {
     setGoal(goals?.weightKg || 0);
@@ -658,11 +730,17 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         if (Number(unified?.personal?.height) > 0) setProfileHeight(Number(unified.personal.height));
         if (unified?.personal?.sex) setProfileSex(unified.personal.sex === 'female' ? 'female' : 'male');
       }
-    } catch { /* ignore */ }
+    } catch {
+      /* ignore */
+    }
   };
   const syncToProfile = () => {
     if (!body) return;
-    try { updateSection('personal', { weight: body.latest.weight }); } catch { /* ignore */ }
+    try {
+      updateSection('personal', { weight: body.latest.weight });
+    } catch {
+      /* ignore */
+    }
   };
 
   const interpretWeight = (delta: number, goal: number): string => {
@@ -718,33 +796,39 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
   );
   const doExportCsv = () => {
     const cols = ['date', ...FIELDS, 'timeOfDay', 'notes'];
-    const csv =
-      [cols.join(','), ...rows.map((r) => cols.map((c) => csvEscape((r as any)[c])).join(','))].join('\n');
+    const csv = [cols.join(','), ...rows.map((r) => cols.map((c) => csvEscape((r as any)[c])).join(','))].join('\n');
     // АПК: <a download> в WebView не сохраняет — Documents + Share (BOM добавит хелпер).
     void saveCsvApk(`${svgName}.csv`, csv);
   };
   const exportArchiveCsv = () => {
     const cols = ['date', 'weight', 'bodyFat', 'notes'];
-    const csv = [cols.join(','), ...archiveRows.map((r) => cols.map((c) => csvEscape((r as any)[c])).join(','))].join('\n');
+    const csv = [cols.join(','), ...archiveRows.map((r) => cols.map((c) => csvEscape((r as any)[c])).join(','))].join(
+      '\n',
+    );
     void saveCsvApk(`${svgName}-archive.csv`, csv);
   };
   const doPrint = () => {
-    const html =
-      `<!doctype html><html><head><title>Вес и замеры</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}</style></head><body><h1>Вес и замеры</h1><table><tr>${['Дата', ...FIELDS.map((f) => LABELS[f]), 'Заметка'].map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr><td>${esc(r.date)}</td>${FIELDS.map((f) => `<td>${esc(r[f])}</td>`).join('')}<td>${esc(r.notes)}</td></tr>`).join('')}</table></body></html>`;
+    const html = `<!doctype html><html><head><title>Вес и замеры</title><style>body{font:12px sans-serif}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:4px}</style></head><body><h1>Вес и замеры</h1><table><tr>${['Дата', ...FIELDS.map((f) => LABELS[f]), 'Заметка'].map((x) => `<th>${esc(x)}</th>`).join('')}</tr>${rows.map((r) => `<tr><td>${esc(r.date)}</td>${FIELDS.map((f) => `<td>${esc(r[f])}</td>`).join('')}<td>${esc(r.notes)}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, 'weight-diary.html');
   };
   const exportAllDiaries = () => {
-    exportAllDiariesPdf([{
-      title: 'Вес и замеры',
-      entries: rows.map((r) => ({
-        date: r.date,
-        fields: [
-          { label: 'Вес', value: String(r.weight ?? ''), unit: 'кг' },
-          ...(r.notes ? [{ label: 'Заметки', value: r.notes, unit: '' }] : []),
-        ],
-      })),
-    }]);
+    const html = exportAllDiariesPdf(
+      [
+        {
+          title: 'Вес и замеры',
+          entries: rows.map((r) => ({
+            date: r.date,
+            fields: [
+              { label: 'Вес', value: String(r.weight ?? ''), unit: 'кг' },
+              ...(r.notes ? [{ label: 'Заметки', value: r.notes, unit: '' }] : []),
+            ],
+          })),
+        },
+      ],
+      'weight-diary',
+    );
+    void printHtmlApk(html, `weight-diary-${localIsoDate()}.html`);
   };
   const importInputRef = useRef<HTMLInputElement>(null);
   const handleImportCsv = async (file: File) => {
@@ -762,17 +846,28 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         for (let i = 0; i < line.length; i++) {
           const ch = line[i];
           if (ch === '"') {
-            if (inQ && line[i + 1] === '"') { cur += '"'; i++; }
-            else inQ = !inQ;
-          } else if (ch === ',' && !inQ) { out.push(cur); cur = ''; }
-          else cur += ch;
+            if (inQ && line[i + 1] === '"') {
+              cur += '"';
+              i++;
+            } else inQ = !inQ;
+          } else if (ch === ',' && !inQ) {
+            out.push(cur);
+            cur = '';
+          } else cur += ch;
         }
         out.push(cur);
         return out.map((s) => s.trim().replace(/^'?(.*?)'?$/, '$1'));
       };
-      const header = parseLine(lines[0]).map((h) => h.toLowerCase().replace(/^\uFEFF/, '').trim());
+      const header = parseLine(lines[0]).map((h) =>
+        h
+          .toLowerCase()
+          .replace(/^\uFEFF/, '')
+          .trim(),
+      );
       const idx: Record<string, number> = {};
-      header.forEach((h, i) => { idx[h] = i; });
+      header.forEach((h, i) => {
+        idx[h] = i;
+      });
       const findIdx = (...names: string[]) => {
         for (const n of names) if (idx[n] !== undefined) return idx[n];
         return -1;
@@ -907,7 +1002,12 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         const rightKey = `${field.slice(0, -2)}RightCm` as keyof WeightEntry;
         const left = row[leftKey];
         const right = row[rightKey];
-        if (left !== undefined && right !== undefined && Number.isFinite(left as number) && Number.isFinite(right as number)) {
+        if (
+          left !== undefined &&
+          right !== undefined &&
+          Number.isFinite(left as number) &&
+          Number.isFinite(right as number)
+        ) {
           const diff = Math.abs((left as number) - (right as number));
           if (diff > 1) return <span style={badge('red')}>Δ {diff.toFixed(1)}</span>;
           if (diff > 0.5) return <span style={badge('orange')}>Δ {diff.toFixed(1)}</span>;
@@ -926,7 +1026,8 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     fontSize: 10.5,
     fontWeight: 800,
     letterSpacing: '0.4px',
-    background: color === 'green' ? '#30d15826' : color === 'red' ? '#ff453a26' : color === 'orange' ? '#ff9f0a26' : '#0a84ff26',
+    background:
+      color === 'green' ? '#30d15826' : color === 'red' ? '#ff453a26' : color === 'orange' ? '#ff9f0a26' : '#0a84ff26',
     border: `1px solid ${color === 'green' ? '#30d15855' : color === 'red' ? '#ff453a55' : color === 'orange' ? '#ff9f0a55' : '#0a84ff55'}`,
     color: '#fff',
     lineHeight: '16px',
@@ -938,12 +1039,16 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         style={{ ...input, minWidth: 70, padding: 5 }}
         type="number"
         step="0.1"
-        value={field === 'weight' && draft.weight !== undefined ? (dispW(draft.weight) as number).toFixed(1) : draft[field] ?? ''}
+        value={
+          field === 'weight' && draft.weight !== undefined
+            ? (dispW(draft.weight) as number).toFixed(1)
+            : (draft[field] ?? '')
+        }
         onChange={(e) => {
           const v = e.target.value;
           if (field === 'weight') {
             const n = Number(v);
-            setDraft({ ...draft, weight: v === '' ? undefined : (isLbs ? n * KG_IN_LB : n) });
+            setDraft({ ...draft, weight: v === '' ? undefined : isLbs ? n * KG_IN_LB : n });
           } else {
             setDraft({ ...draft, [field]: v === '' ? undefined : Number(v) });
           }
@@ -954,7 +1059,7 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         <span style={tnum}>
           {field === 'weight' && row.weight !== undefined
             ? (dispW(row.weight) as number).toFixed(1)
-            : row[field] ?? '—'}
+            : (row[field] ?? '—')}
         </span>
         {badgeFor(field, row[field] as number | undefined, row)}
       </span>
@@ -968,27 +1073,58 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
     const dv = dispW(d);
     if (d === undefined || dv === null) return { color: c.text3, text: '—' };
     if (Math.abs(dv) < 0.05) return { color: c.text3, text: '±0.0' };
-    const good = goalDir === 0 ? null : d > 0 === (goalDir > 0);
+    const good = goalDir === 0 ? null : d > 0 === goalDir > 0;
     const color = good === null ? c.text2 : good ? c.green : c.red;
     return { color, text: fmtSigned(dv) };
   };
-  const bmiLabel = body?.bmi == null ? '' : body.bmi >= 30 ? 'Ожирение' : body.bmi >= 25 ? 'Избыточный вес' : body.bmi < 18.5 ? 'Дефицит' : 'Норма';
-  const bmiColor = body?.bmi == null ? undefined : body.bmi >= 30 ? c.red : body.bmi >= 25 ? c.orange : body.bmi < 18.5 ? c.orange : c.green;
+  const bmiLabel =
+    body?.bmi == null
+      ? ''
+      : body.bmi >= 30
+        ? 'Ожирение'
+        : body.bmi >= 25
+          ? 'Избыточный вес'
+          : body.bmi < 18.5
+            ? 'Дефицит'
+            : 'Норма';
+  const bmiColor =
+    body?.bmi == null
+      ? undefined
+      : body.bmi >= 30
+        ? c.red
+        : body.bmi >= 25
+          ? c.orange
+          : body.bmi < 18.5
+            ? c.orange
+            : c.green;
 
   return (
-    <div className="wd-diary diary-scrollbar"
+    <div
+      className="wd-diary diary-scrollbar"
       style={{
-        position: 'fixed', inset: 0, top: 0, left: 0, right: 0, bottom: 0, zIndex: 2000,
+        position: 'fixed',
+        inset: 0,
+        top: 0,
+        left: 0,
+        right: 0,
+        bottom: 0,
+        zIndex: 2000,
         background:
           'radial-gradient(1000px 560px at 14% -12%, rgba(52,199,89,0.14), transparent 64%), radial-gradient(820px 480px at 100% -6%, rgba(52,199,89,0.07), transparent 58%), radial-gradient(900px 520px at 50% 118%, rgba(255,255,255,0.04), transparent 62%), #08080a',
         color: c.text,
-        overflowY: 'auto', overflowX: 'hidden',
-        WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain',
+        overflowY: 'auto',
+        overflowX: 'hidden',
+        WebkitOverflowScrolling: 'touch',
+        overscrollBehavior: 'contain',
       }}
     >
       <DiaryHeader
         accent="#34c759"
-        title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><NativeIcon name="kettlebell" size={18} /> Вес и замеры</span>}
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <NativeIcon name="kettlebell" size={18} /> Вес и замеры
+          </span>
+        }
         count={rows.length}
         countLabel="записей"
         onClose={onClose}
@@ -996,7 +1132,12 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         addLabel="+ Добавить"
         onToday={() => setModal(true)}
         undoActive={!!undo}
-        onUndo={() => { if (undo) { commit(undo, false); setUndo(null); } }}
+        onUndo={() => {
+          if (undo) {
+            commit(undo, false);
+            setUndo(null);
+          }
+        }}
         exportActions={[
           { label: '📥 CSV-файл', onClick: doExportCsv },
           { label: '📤 Импорт CSV', onClick: () => importInputRef.current?.click() },
@@ -1007,7 +1148,13 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
           { label: '🖼 Сбросить фото', onClick: clearAllPhotos, danger: true },
           { label: '📋 Из профиля', onClick: syncFromProfile },
           { label: '💾 В профиль', onClick: syncToProfile },
-          { label: '🗑 Очистить дневник', onClick: () => { if (rows.length && confirm('Очистить весь дневник?')) commit([]); }, danger: true },
+          {
+            label: '🗑 Очистить дневник',
+            onClick: () => {
+              if (rows.length && confirm('Очистить весь дневник?')) commit([]);
+            },
+            danger: true,
+          },
         ]}
       />
       <input
@@ -1030,7 +1177,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               <p style={{ color: c.text3, fontSize: 12, margin: '6px 0 16px' }}>
                 Добавьте первую запись — через «+ Добавить» или быстрый ввод ниже
               </p>
-              <button style={btnPrimary} onClick={() => setModal(true)}>+ Добавить запись</button>
+              <button style={btnPrimary} onClick={() => setModal(true)}>
+                + Добавить запись
+              </button>
             </div>
           </div>
         )}
@@ -1042,9 +1191,18 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11, transition: 'transform 0.2s' }}>▾</span>
             </summary>
             <div style={{ display: 'flex', gap: 8, margin: '10px 0' }}>
-              <button style={btn} onClick={exportArchiveCsv}>CSV архива</button>
+              <button style={btn} onClick={exportArchiveCsv}>
+                CSV архива
+              </button>
             </div>
-            <div style={{ maxHeight: 320, overflowY: 'auto', border: '1px solid rgba(255,255,255,0.06)', borderRadius: 12 }}>
+            <div
+              style={{
+                maxHeight: 320,
+                overflowY: 'auto',
+                border: '1px solid rgba(255,255,255,0.06)',
+                borderRadius: 12,
+              }}
+            >
               <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                 <thead>
                   <tr>
@@ -1076,22 +1234,55 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               <button
                 key={r}
                 style={segBtn(range === r)}
-                onClick={() => { setRange(r); setPage(1); }}
+                onClick={() => {
+                  setRange(r);
+                  setPage(1);
+                }}
               >
                 {r === 'all' ? 'Всё' : `${r}д`}
               </button>
             ))}
           </div>
-          <div style={{ position: 'relative', flex: '1 1 140px', minWidth: 120, display: 'flex', alignItems: 'center' }}>
+          <div
+            style={{ position: 'relative', flex: '1 1 140px', minWidth: 120, display: 'flex', alignItems: 'center' }}
+          >
             <input
               style={{ ...input, flex: 1, paddingRight: query ? 30 : undefined }}
               placeholder="Поиск"
               value={query}
-              onChange={(e) => { setQuery(e.target.value); setPage(1); }}
+              onChange={(e) => {
+                setQuery(e.target.value);
+                setPage(1);
+              }}
               aria-label="Поиск по дате и полям"
             />
             {query && (
-              <button onClick={() => { setQuery(''); setPage(1); }} aria-label="Очистить поиск" style={{ position: 'absolute', right: 7, background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 10, color: c.text3, cursor: 'pointer', width: 30, height: 30, minWidth: 30, minHeight: 30, display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 12 }}>✕</button>
+              <button
+                onClick={() => {
+                  setQuery('');
+                  setPage(1);
+                }}
+                aria-label="Очистить поиск"
+                style={{
+                  position: 'absolute',
+                  right: 7,
+                  background: 'rgba(255,255,255,0.08)',
+                  border: '1px solid rgba(255,255,255,0.12)',
+                  borderRadius: 10,
+                  color: c.text3,
+                  cursor: 'pointer',
+                  width: 30,
+                  height: 30,
+                  minWidth: 30,
+                  minHeight: 30,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  fontSize: 12,
+                }}
+              >
+                ✕
+              </button>
             )}
           </div>
           <div style={segWrap} role="radiogroup" aria-label="Единицы измерения">
@@ -1107,11 +1298,22 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               </button>
             ))}
           </div>
-          <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontSize: 11, color: c.text3, whiteSpace: 'nowrap' }}>
+          <label
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: 6,
+              fontSize: 11,
+              color: c.text3,
+              whiteSpace: 'nowrap',
+            }}
+          >
             Цель
             <input
               style={{ ...input, width: 74 }}
-              type="number" step="0.1" min={0}
+              type="number"
+              step="0.1"
+              min={0}
               value={goal > 0 ? (dispW(goal) as number).toFixed(1) : ''}
               onChange={(e) => {
                 const v = Number(e.target.value);
@@ -1124,20 +1326,44 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         </section>
 
         {/* ── Быстрый ввод — премиум ── */}
-        <section style={{ ...card, background: 'linear-gradient(135deg, rgba(52,199,89,0.10), transparent 68%), rgba(28,28,32,0.72)', border: '1px solid rgba(52,199,89,0.18)', boxShadow: '0 8px 28px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.06)' } as React.CSSProperties & {}}>
+        <section
+          style={
+            {
+              ...card,
+              background: 'linear-gradient(135deg, rgba(52,199,89,0.10), transparent 68%), rgba(28,28,32,0.72)',
+              border: '1px solid rgba(52,199,89,0.18)',
+              boxShadow: '0 8px 28px rgba(0,0,0,0.24), inset 0 1px 0 rgba(255,255,255,0.06)',
+            } as React.CSSProperties & {}
+          }
+        >
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
             <span style={{ ...metricLabel, marginBottom: 0, color: '#34c759', fontWeight: 800 }}>⚡ Быстрый ввод</span>
             <input
               className="wt-quick-input"
               style={{ ...input, width: 96, minHeight: 44, fontSize: 16 }}
-              type="number" step="0.1" min={isLbs ? 44 : 20} max={isLbs ? 880 : 400}
+              type="number"
+              step="0.1"
+              min={isLbs ? 44 : 20}
+              max={isLbs ? 880 : 400}
               placeholder={`Вес, ${wUnit}`}
               value={quickW}
               onChange={(e) => setQuickW(e.target.value)}
-              onKeyDown={(e) => { if (e.key === 'Enter') quickAdd(); }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') quickAdd();
+              }}
               aria-label="Быстрый ввод веса"
             />
-            <div style={{ display: 'inline-flex', borderRadius: 10, overflow: 'hidden', border: `1px solid ${colors.border}`, flexShrink: 0 }} role="radiogroup" aria-label="Время суток">
+            <div
+              style={{
+                display: 'inline-flex',
+                borderRadius: 10,
+                overflow: 'hidden',
+                border: `1px solid ${colors.border}`,
+                flexShrink: 0,
+              }}
+              role="radiogroup"
+              aria-label="Время суток"
+            >
               {(['morning', 'evening'] as const).map((t) => (
                 <button
                   key={t}
@@ -1181,7 +1407,15 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         {/* ── Сводка: герой + плитки ── */}
         {body && (
           <section style={{ ...card, padding: 18 }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 12, flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'flex-start',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
               <div>
                 <span style={metricLabel}>Текущий вес</span>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginTop: 2 }}>
@@ -1190,7 +1424,15 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                     decimals={1}
                     duration={400}
                     suffix={` ${wUnit}`}
-                    style={{ fontSize: 34, fontWeight: 700, letterSpacing: '-0.8px', fontVariantNumeric: 'tabular-nums', color: c.text, fontFamily: FONT, lineHeight: 1.1 }}
+                    style={{
+                      fontSize: 34,
+                      fontWeight: 700,
+                      letterSpacing: '-0.8px',
+                      fontVariantNumeric: 'tabular-nums',
+                      color: c.text,
+                      fontFamily: FONT,
+                      lineHeight: 1.1,
+                    }}
                   />
                 </div>
                 <div style={metricDelta}>
@@ -1200,11 +1442,20 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               </div>
               <div style={{ textAlign: 'right' }}>
                 <span style={metricLabel}>BMI</span>
-                <div style={{ ...metricValue, fontSize: 22, color: bmiColor || c.text, marginTop: 2 }}>{body.bmi?.toFixed(1) ?? '—'}</div>
+                <div style={{ ...metricValue, fontSize: 22, color: bmiColor || c.text, marginTop: 2 }}>
+                  {body.bmi?.toFixed(1) ?? '—'}
+                </div>
                 <div style={metricDelta}>{bmiLabel || 'укажите рост в профиле'}</div>
               </div>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginTop: 14 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                gap: 8,
+                marginTop: 14,
+              }}
+            >
               {[
                 ['Δ вес', dispW(body.weightDelta), wUnit, interpretWeight(body.weightDelta, goal)],
                 ['% жира', body.latest.bodyFat, '%', interpretFat(body.fatDelta)],
@@ -1215,12 +1466,15 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               ].map(([k, val, unit, insight]) => {
                 const numVal = typeof val === 'number' && Number.isFinite(val) ? val : null;
                 const isDelta = String(k).startsWith('Δ');
-                const deltaColor = isDelta && numVal !== null ? (numVal < 0 ? c.green : numVal > 0 ? c.red : c.text3) : undefined;
+                const deltaColor =
+                  isDelta && numVal !== null ? (numVal < 0 ? c.green : numVal > 0 ? c.red : c.text3) : undefined;
                 return (
                   <div key={String(k)} style={tile}>
                     <span style={metricLabel}>{k}</span>
                     <div style={{ ...metricValue, color: deltaColor || c.text, marginTop: 1 }}>
-                      {numVal === null ? '—' : (
+                      {numVal === null ? (
+                        '—'
+                      ) : (
                         <AnimatedCounter
                           value={Math.abs(numVal)}
                           decimals={unit === 'кг' || unit === 'см' ? 1 : 0}
@@ -1236,11 +1490,24 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                 );
               })}
             </div>
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 12, paddingTop: 12, borderTop: '0.5px solid rgba(255,255,255,0.07)' }}>
+            <div
+              style={{
+                display: 'flex',
+                gap: 6,
+                flexWrap: 'wrap',
+                marginTop: 12,
+                paddingTop: 12,
+                borderTop: '0.5px solid rgba(255,255,255,0.07)',
+              }}
+            >
               {[
                 ['Среднее', dispW(distribution?.mean), wUnit],
                 ['Медиана', dispW(distribution?.median), wUnit],
-                ['Мин/макс', extremes.min && extremes.max ? [dispW(extremes.min.value), dispW(extremes.max.value)] : null, ''],
+                [
+                  'Мин/макс',
+                  extremes.min && extremes.max ? [dispW(extremes.min.value), dispW(extremes.max.value)] : null,
+                  '',
+                ],
                 ['Серия', streak.current, 'дн'],
                 ['Δ нед.', dispW(comparison.delta), wUnit],
                 ['Δ 30д', dispW(body.delta30 ?? null), wUnit],
@@ -1249,19 +1516,37 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               ].map(([k, v, u]) => {
                 let content: React.ReactNode = '—';
                 if (Array.isArray(v)) {
-                  content = <b style={tnum}>{v[0] !== null ? v[0].toFixed(1) : '—'}/{v[1] !== null ? v[1].toFixed(1) : '—'}</b>;
+                  content = (
+                    <b style={tnum}>
+                      {v[0] !== null ? v[0].toFixed(1) : '—'}/{v[1] !== null ? v[1].toFixed(1) : '—'}
+                    </b>
+                  );
                 } else if (typeof v === 'number' && Number.isFinite(v)) {
                   const decimals = u === 'дн' ? 0 : 1;
                   const isDelta = String(k).startsWith('Δ');
                   const color = isDelta ? (v < 0 ? c.green : v > 0 ? c.red : c.text3) : undefined;
                   content = (
                     <b style={{ color, ...tnum }}>
-                      {v < 0 ? '−' : ''}{Math.abs(v).toFixed(decimals)} {u}
+                      {v < 0 ? '−' : ''}
+                      {Math.abs(v).toFixed(decimals)} {u}
                     </b>
                   );
                 }
                 return (
-                  <span key={String(k)} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, padding: '5px 10px', borderRadius: 999, background: c.row, border: `1px solid ${c.cardBorder}`, fontSize: 11, color: c.text2 }}>
+                  <span
+                    key={String(k)}
+                    style={{
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: 6,
+                      padding: '5px 10px',
+                      borderRadius: 999,
+                      background: c.row,
+                      border: `1px solid ${c.cardBorder}`,
+                      fontSize: 11,
+                      color: c.text2,
+                    }}
+                  >
                     <span style={{ color: c.text3, fontSize: 10 }}>{k}</span> {content}
                   </span>
                 );
@@ -1273,7 +1558,15 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         {/* ── Прогресс к цели ── */}
         {goalProgress && (
           <section style={card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
               <b style={{ fontSize: 14, letterSpacing: '-0.2px' }}>Цель {fmtW(goal, 1)}</b>
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                 <label style={{ fontSize: 11, color: c.text3 }}>
@@ -1287,31 +1580,51 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                 </label>
                 {eta ? (
                   <small style={{ color: c.orange, fontSize: 11 }}>
-                    {(weightFit ? (weightFit.slopePerDay * 7 >= 0 ? '+' : '') + (dispW(weightFit.slopePerDay * 7) as number).toFixed(2) : '')} {wUnit}/нед · ETA ≈ {eta.weeks} нед
+                    {weightFit
+                      ? (weightFit.slopePerDay * 7 >= 0 ? '+' : '') +
+                        (dispW(weightFit.slopePerDay * 7) as number).toFixed(2)
+                      : ''}{' '}
+                    {wUnit}/нед · ETA ≈ {eta.weeks} нед
                   </small>
                 ) : (
                   <small style={{ color: c.text3, fontSize: 11 }}>Тренд не направлен к цели</small>
                 )}
                 {pace && (
                   <small style={{ color: Math.abs(pace.kgPerWeek) >= 0.25 ? c.orange : c.green, fontSize: 11 }}>
-                    Нужно {pace.kgPerWeek > 0 ? '+' : ''}{(dispW(pace.kgPerWeek) as number).toFixed(2)} {wUnit}/нед · {pace.days} дн.
+                    Нужно {pace.kgPerWeek > 0 ? '+' : ''}
+                    {(dispW(pace.kgPerWeek) as number).toFixed(2)} {wUnit}/нед · {pace.days} дн.
                   </small>
                 )}
               </div>
             </div>
-            <div style={{ height: 8, borderRadius: 999, background: 'rgba(255,255,255,0.08)', marginTop: 12, overflow: 'hidden' }}>
+            <div
+              style={{
+                height: 8,
+                borderRadius: 999,
+                background: 'rgba(255,255,255,0.08)',
+                marginTop: 12,
+                overflow: 'hidden',
+              }}
+            >
               <div
                 style={{
                   height: '100%',
                   width: (goalProgress.pct === null ? 0 : Math.max(0, Math.min(100, goalProgress.pct))) + '%',
                   borderRadius: 999,
                   transition: 'width 0.5s ease',
-                  background: goalProgress.done ? c.green : goalProgress.pct === null ? c.purple : goalProgress.pct < 0 ? c.red : 'linear-gradient(90deg,#248a3d,#30d158)',
+                  background: goalProgress.done
+                    ? c.green
+                    : goalProgress.pct === null
+                      ? c.purple
+                      : goalProgress.pct < 0
+                        ? c.red
+                        : 'linear-gradient(90deg,#248a3d,#30d158)',
                 }}
               />
             </div>
             <small style={{ display: 'block', marginTop: 6, color: c.text3, fontSize: 11 }}>
-              {fmtW(goalProgress.start)} → {fmtW(goalProgress.cur)} · прогресс {goalProgress.pct === null ? '—' : goalProgress.pct + '%'}
+              {fmtW(goalProgress.start)} → {fmtW(goalProgress.cur)} · прогресс{' '}
+              {goalProgress.pct === null ? '—' : goalProgress.pct + '%'}
               {!goalProgress.done && ` · осталось ${fmtW(Math.abs(goal - goalProgress.cur))}`}
             </small>
           </section>
@@ -1321,15 +1634,11 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         <h2 style={sectionHeader}>График{range !== 'all' ? ` · последние ${range} дн` : ''}</h2>
         <section style={card}>
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center', marginBottom: 10 }}>
-            <button
-              style={chip(showMA, c.green)}
-              onClick={() => setShowMA(v => !v)}
-              aria-pressed={showMA}
-            >
+            <button style={chip(showMA, c.green)} onClick={() => setShowMA((v) => !v)} aria-pressed={showMA}>
               MA 7д
             </button>
             <span style={{ width: 1, height: 18, background: c.hairline }} />
-            {FIELDS.map(f => (
+            {FIELDS.map((f) => (
               <button
                 key={f}
                 style={chip(activeChartFields.includes(f), FIELD_COLORS[f] || c.green)}
@@ -1353,8 +1662,8 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               onPng={(x) => exportSvgAsPng(x, `${svgName}.png`)}
               onSwipeField={(field) => {
                 const f = field as Field;
-                if (activeChartFields.includes(f)) setActiveChartFields(prev => prev.filter(x => x !== f));
-                else setActiveChartFields(prev => [...prev, f]);
+                if (activeChartFields.includes(f)) setActiveChartFields((prev) => prev.filter((x) => x !== f));
+                else setActiveChartFields((prev) => [...prev, f]);
               }}
             />
           </div>
@@ -1364,21 +1673,36 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         {(todInsight.morning || todInsight.evening) && (
           <section style={card}>
             <b style={{ fontSize: 13, letterSpacing: '-0.1px' }}>🌅 Утро vs 🌙 Вечер</b>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))', gap: 8, marginTop: 10 }}>
+            <div
+              style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fit, minmax(120px, 1fr))',
+                gap: 8,
+                marginTop: 10,
+              }}
+            >
               {[
                 ['Утро (среднее)', todInsight.morning?.avg, todInsight.morning?.count],
                 ['Вечер (среднее)', todInsight.evening?.avg, todInsight.evening?.count],
               ].map(([k, v, n]) => (
                 <div key={String(k)} style={tile}>
                   <span style={metricLabel}>{k}</span>
-                  <div style={metricValue}>{typeof v === 'number' ? (dispW(v) as number).toFixed(1) + ' ' + wUnit : '—'}</div>
+                  <div style={metricValue}>
+                    {typeof v === 'number' ? (dispW(v) as number).toFixed(1) + ' ' + wUnit : '—'}
+                  </div>
                   {typeof n === 'number' && <span style={metricDelta}>{n} записей</span>}
                 </div>
               ))}
               {todInsight.swing !== null && (
                 <div style={tile}>
                   <span style={metricLabel}>Разброс</span>
-                  <div style={{ ...metricValue, fontSize: 15, color: Math.abs(todInsight.swing) >= 0.3 ? c.blue : c.text3 }}>
+                  <div
+                    style={{
+                      ...metricValue,
+                      fontSize: 15,
+                      color: Math.abs(todInsight.swing) >= 0.3 ? c.blue : c.text3,
+                    }}
+                  >
                     {fmtSigned(dispW(todInsight.swing) || 0)} {wUnit}
                   </div>
                   <span style={metricDelta}>
@@ -1397,40 +1721,120 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
 
         {photoPairs && (
           <section style={card}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                flexWrap: 'wrap',
+                gap: 8,
+              }}
+            >
               <b style={{ fontSize: 13, letterSpacing: '-0.1px' }}>До / После</b>
-              <small style={{ color: c.text3, fontSize: 11 }}>{photoPairs.before.date} → {photoPairs.after.date}</small>
+              <small style={{ color: c.text3, fontSize: 11 }}>
+                {photoPairs.before.date} → {photoPairs.after.date}
+              </small>
             </div>
             <div
               style={{
-                position: 'relative', marginTop: 12, borderRadius: 14, overflow: 'hidden',
-                aspectRatio: '3/4', maxHeight: 340, width: '100%', background: '#0c0c0e',
+                position: 'relative',
+                marginTop: 12,
+                borderRadius: 14,
+                overflow: 'hidden',
+                aspectRatio: '3/4',
+                maxHeight: 340,
+                width: '100%',
+                background: '#0c0c0e',
               }}
             >
-              <img src={photoPairs.after.photos![0]} alt="после" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
+              <img
+                src={photoPairs.after.photos![0]}
+                alt="после"
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }}
+              />
               <img
                 src={photoPairs.before.photos![0]}
                 alt="до"
                 style={{
-                  position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover',
+                  position: 'absolute',
+                  inset: 0,
+                  width: '100%',
+                  height: '100%',
+                  objectFit: 'cover',
                   clipPath: 'inset(0 ' + (100 - comparePos) + '% 0 0)',
                   transition: 'clip-path 0.1s linear',
                 }}
               />
-              <div style={{ position: 'absolute', top: 0, bottom: 0, left: comparePos + '%', width: 2, background: '#fff', opacity: 0.85, pointerEvents: 'none' }}>
-                <div style={{ position: 'absolute', top: '50%', left: -11, width: 22, height: 22, borderRadius: '50%', background: '#fff', transform: 'translateY(-50%)', boxShadow: '0 2px 8px rgba(0,0,0,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
+              <div
+                style={{
+                  position: 'absolute',
+                  top: 0,
+                  bottom: 0,
+                  left: comparePos + '%',
+                  width: 2,
+                  background: '#fff',
+                  opacity: 0.85,
+                  pointerEvents: 'none',
+                }}
+              >
+                <div
+                  style={{
+                    position: 'absolute',
+                    top: '50%',
+                    left: -11,
+                    width: 22,
+                    height: 22,
+                    borderRadius: '50%',
+                    background: '#fff',
+                    transform: 'translateY(-50%)',
+                    boxShadow: '0 2px 8px rgba(0,0,0,0.4)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    pointerEvents: 'none',
+                  }}
+                >
                   <span style={{ color: '#111', fontSize: 10 }}>⇔</span>
                 </div>
               </div>
-              <span style={{ position: 'absolute', left: 8, top: 8, padding: '4px 11px', borderRadius: 999, background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(255,255,255,0.16)', fontSize: 11, fontWeight: 700, color: '#fff' }}>
+              <span
+                style={{
+                  position: 'absolute',
+                  left: 8,
+                  top: 8,
+                  padding: '4px 11px',
+                  borderRadius: 999,
+                  background: 'rgba(0,0,0,0.65)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: '#fff',
+                }}
+              >
                 До ({photoPairs.before.date.slice(5)})
               </span>
-              <span style={{ position: 'absolute', right: 8, top: 8, padding: '4px 11px', borderRadius: 999, background: 'rgba(0,0,0,0.65)', border: '1px solid rgba(255,255,255,0.16)', fontSize: 11, fontWeight: 700, color: '#fff' }}>
+              <span
+                style={{
+                  position: 'absolute',
+                  right: 8,
+                  top: 8,
+                  padding: '4px 11px',
+                  borderRadius: 999,
+                  background: 'rgba(0,0,0,0.65)',
+                  border: '1px solid rgba(255,255,255,0.16)',
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: '#fff',
+                }}
+              >
                 После ({photoPairs.after.date.slice(5)})
               </span>
             </div>
             <input
-              type="range" min={0} max={100} value={comparePos}
+              type="range"
+              min={0}
+              max={100}
+              value={comparePos}
               onChange={(e) => setComparePos(Number(e.target.value))}
               aria-label="Позиция разделителя до/после"
               style={{ width: '100%', marginTop: 10, accentColor: c.green }}
@@ -1446,19 +1850,38 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
             </summary>
             <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 4, marginTop: 10 }}>
               {['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс'].map((d) => (
-                <small key={d} style={{ textAlign: 'center', color: c.text3, fontSize: 10, fontWeight: 700 }}>{d}</small>
+                <small key={d} style={{ textAlign: 'center', color: c.text3, fontSize: 10, fontWeight: 700 }}>
+                  {d}
+                </small>
               ))}
               {heatmap.cells.flat().map((cell, i) =>
                 cell ? (
                   <div
                     key={i}
                     title={`${cell.date}: ${fmtW(cell.value)}`}
-                    style={{ aspectRatio: '1', borderRadius: 8, background: `rgba(48,209,88,${(0.12 + cell.pct * 0.85).toFixed(2)})`, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+                    style={{
+                      aspectRatio: '1',
+                      borderRadius: 8,
+                      background: `rgba(48,209,88,${(0.12 + cell.pct * 0.85).toFixed(2)})`,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
                   >
-                    <small style={{ fontSize: 9, fontWeight: 700, color: '#ffffff' }}>{(dispW(cell.value) as number).toFixed(0)}</small>
+                    <small style={{ fontSize: 9, fontWeight: 700, color: '#ffffff' }}>
+                      {(dispW(cell.value) as number).toFixed(0)}
+                    </small>
                   </div>
                 ) : (
-                  <div key={i} style={{ aspectRatio: '1', borderRadius: 8, background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.07)' }} />
+                  <div
+                    key={i}
+                    style={{
+                      aspectRatio: '1',
+                      borderRadius: 8,
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px dashed rgba(255,255,255,0.07)',
+                    }}
+                  />
                 ),
               )}
             </div>
@@ -1476,12 +1899,25 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
             </summary>
             {weekSummaries.length > 0 && (
               <>
-                <b style={{ fontSize: 11, color: c.text3, textTransform: 'uppercase', letterSpacing: '0.4px' }}>Недели</b>
-                <div style={{ maxHeight: 260, overflowY: 'auto', marginTop: 6, border: '1px solid rgba(255,255,255,0.05)', borderRadius: 12 }}>
+                <b style={{ fontSize: 11, color: c.text3, textTransform: 'uppercase', letterSpacing: '0.4px' }}>
+                  Недели
+                </b>
+                <div
+                  style={{
+                    maxHeight: 260,
+                    overflowY: 'auto',
+                    marginTop: 6,
+                    border: '1px solid rgba(255,255,255,0.05)',
+                    borderRadius: 12,
+                  }}
+                >
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
                       <tr>
-                        <th style={thStyle}>Неделя</th><th style={thStyle}>Записей</th><th style={thStyle}>Средняя</th><th style={thStyle}>Δ</th>
+                        <th style={thStyle}>Неделя</th>
+                        <th style={thStyle}>Записей</th>
+                        <th style={thStyle}>Средняя</th>
+                        <th style={thStyle}>Δ</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1489,7 +1925,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                         <tr key={w.weekStart} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                           <td style={{ padding: 6 }}>{w.weekStart}</td>
                           <td style={{ padding: 6 }}>{w.count}</td>
-                          <td style={{ padding: 6 }}>{(dispW(w.mean) as number).toFixed(1)} {wUnit}</td>
+                          <td style={{ padding: 6 }}>
+                            {(dispW(w.mean) as number).toFixed(1)} {wUnit}
+                          </td>
                           <td style={{ padding: 6, color: w.delta === null ? c.text3 : w.delta < 0 ? c.green : c.red }}>
                             {w.delta === null ? '—' : (w.delta > 0 ? '+' : '') + (dispW(w.delta) as number).toFixed(1)}
                           </td>
@@ -1502,12 +1940,34 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
             )}
             {monthSummaries.length > 0 && (
               <>
-                <b style={{ fontSize: 11, color: c.text3, textTransform: 'uppercase', letterSpacing: '0.4px', display: 'block', marginTop: 10 }}>Месяцы</b>
-                <div style={{ maxHeight: 220, overflowY: 'auto', marginTop: 6, border: '1px solid rgba(255,255,255,0.05)', borderRadius: 12 }}>
+                <b
+                  style={{
+                    fontSize: 11,
+                    color: c.text3,
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.4px',
+                    display: 'block',
+                    marginTop: 10,
+                  }}
+                >
+                  Месяцы
+                </b>
+                <div
+                  style={{
+                    maxHeight: 220,
+                    overflowY: 'auto',
+                    marginTop: 6,
+                    border: '1px solid rgba(255,255,255,0.05)',
+                    borderRadius: 12,
+                  }}
+                >
                   <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 12 }}>
                     <thead>
                       <tr>
-                        <th style={thStyle}>Месяц</th><th style={thStyle}>Записей</th><th style={thStyle}>Средняя</th><th style={thStyle}>Δ</th>
+                        <th style={thStyle}>Месяц</th>
+                        <th style={thStyle}>Записей</th>
+                        <th style={thStyle}>Средняя</th>
+                        <th style={thStyle}>Δ</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1515,7 +1975,9 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                         <tr key={m.month} style={{ borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
                           <td style={{ padding: 6 }}>{m.month}</td>
                           <td style={{ padding: 6 }}>{m.count}</td>
-                          <td style={{ padding: 6 }}>{(dispW(m.mean) as number).toFixed(1)} {wUnit}</td>
+                          <td style={{ padding: 6 }}>
+                            {(dispW(m.mean) as number).toFixed(1)} {wUnit}
+                          </td>
                           <td style={{ padding: 6, color: m.delta === null ? c.text3 : m.delta < 0 ? c.green : c.red }}>
                             {m.delta === null ? '—' : (m.delta > 0 ? '+' : '') + (dispW(m.delta) as number).toFixed(1)}
                           </td>
@@ -1540,8 +2002,18 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
             </summary>
             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 10 }}>
               {bodyCorrelations.map((item) => (
-                <span key={item.field} style={{ padding: '5px 12px', borderRadius: 999, background: item.r >= 0 ? 'rgba(48,209,88,0.12)' : 'rgba(255,69,58,0.12)', fontSize: 11, color: c.text2 }}>
-                  {LABELS[item.field]}: {item.r > 0 ? '+' : ''}{item.r.toFixed(2)} · n={item.n}
+                <span
+                  key={item.field}
+                  style={{
+                    padding: '5px 12px',
+                    borderRadius: 999,
+                    background: item.r >= 0 ? 'rgba(48,209,88,0.12)' : 'rgba(255,69,58,0.12)',
+                    fontSize: 11,
+                    color: c.text2,
+                  }}
+                >
+                  {LABELS[item.field]}: {item.r > 0 ? '+' : ''}
+                  {item.r.toFixed(2)} · n={item.n}
                 </span>
               ))}
             </div>
@@ -1555,7 +2027,19 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
             </summary>
             {anomalies.slice(-5).map((a, i) => (
-              <div key={`${a.date}-${i}`} style={{ padding: '8px 11px', borderRadius: 10, background: 'rgba(249,115,22,0.07)', border: '1px solid rgba(249,115,22,0.18)', marginBottom: 6, fontSize: 12.5, color: c.text2, lineHeight: 1.5 }}>
+              <div
+                key={`${a.date}-${i}`}
+                style={{
+                  padding: '8px 11px',
+                  borderRadius: 10,
+                  background: 'rgba(249,115,22,0.07)',
+                  border: '1px solid rgba(249,115,22,0.18)',
+                  marginBottom: 6,
+                  fontSize: 12.5,
+                  color: c.text2,
+                  lineHeight: 1.5,
+                }}
+              >
                 <b style={{ fontVariantNumeric: 'tabular-nums' }}>{a.date}</b>: {a.message}
               </div>
             ))}
@@ -1568,19 +2052,42 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
               <span>🏋️</span> Сила и инсайты
               <span style={{ marginLeft: 'auto', color: c.text3, fontSize: 11 }}>▾</span>
             </summary>
-            <div style={{ fontSize: 12.5, marginTop: 8, color: c.text2, lineHeight: 1.6, fontVariantNumeric: 'tabular-nums' }}>
+            <div
+              style={{
+                fontSize: 12.5,
+                marginTop: 8,
+                color: c.text2,
+                lineHeight: 1.6,
+                fontVariantNumeric: 'tabular-nums',
+              }}
+            >
               Последний объём: <b style={{ color: c.text }}>{Math.round(training.volume)}</b>
               {correlation && (
-                <span> · связь вес/объём: <b style={{ color: c.text }}>{correlation.r.toFixed(2)}</b> ({correlation.n} пар)</span>
+                <span>
+                  {' '}
+                  · связь вес/объём: <b style={{ color: c.text }}>{correlation.r.toFixed(2)}</b> ({correlation.n} пар)
+                </span>
               )}
             </div>
             {training.progress.slice(-4).map((x) => (
-              <div key={x.week} style={{ fontSize: 12.5, padding: '6px 0', color: c.text2, borderBottom: '1px solid rgba(255,255,255,0.05)', fontVariantNumeric: 'tabular-nums' }}>
-                Неделя {x.week}: объём {Math.round(x.totalVolume)} · тренировок {x.workoutCount} · 1RM {Math.round(x.total1RM)}
+              <div
+                key={x.week}
+                style={{
+                  fontSize: 12.5,
+                  padding: '6px 0',
+                  color: c.text2,
+                  borderBottom: '1px solid rgba(255,255,255,0.05)',
+                  fontVariantNumeric: 'tabular-nums',
+                }}
+              >
+                Неделя {x.week}: объём {Math.round(x.totalVolume)} · тренировок {x.workoutCount} · 1RM{' '}
+                {Math.round(x.total1RM)}
               </div>
             ))}
             {[...training.alerts, ...training.insights].map((x, i) => (
-              <div key={i} style={{ color: c.orange, fontSize: 12, padding: '3px 0' }}>• {x}</div>
+              <div key={i} style={{ color: c.orange, fontSize: 12, padding: '3px 0' }}>
+                • {x}
+              </div>
             ))}
           </details>
         )}
@@ -1588,58 +2095,128 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
         {/* ── Таблица записей ── */}
         <h2 style={sectionHeader}>Журнал</h2>
         <section style={card}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 10, gap: 8, flexWrap: 'wrap' }}>
-            <span style={{ fontSize: 11, color: c.text3 }}>
-              Записей: {pageData.total}
-            </span>
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'center',
+              marginBottom: 10,
+              gap: 8,
+              flexWrap: 'wrap',
+            }}
+          >
+            <span style={{ fontSize: 11, color: c.text3 }}>Записей: {pageData.total}</span>
             <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
-              <button style={btn} onClick={() => setShowCols(v => !v)} aria-expanded={showCols}>
+              <button style={btn} onClick={() => setShowCols((v) => !v)} aria-expanded={showCols}>
                 Колонки ({visibleCols.length})
               </button>
-              <button style={btn} onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1}>←</button>
-              <span style={{ fontSize: 11, color: c.text3, ...tnum }}>{page}/{pageData.totalPages}</span>
-              <button style={btn} onClick={() => setPage(Math.min(pageData.totalPages, page + 1))} disabled={page >= pageData.totalPages}>→</button>
+              <button style={btn} onClick={() => setPage(Math.max(1, page - 1))} disabled={page <= 1}>
+                ←
+              </button>
+              <span style={{ fontSize: 11, color: c.text3, ...tnum }}>
+                {page}/{pageData.totalPages}
+              </span>
+              <button
+                style={btn}
+                onClick={() => setPage(Math.min(pageData.totalPages, page + 1))}
+                disabled={page >= pageData.totalPages}
+              >
+                →
+              </button>
             </div>
           </div>
           {showCols && (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8, padding: 10, borderRadius: 12, background: c.row, border: `1px solid ${c.cardBorder}`, marginBottom: 10 }}>
+            <div
+              style={{
+                display: 'flex',
+                flexDirection: 'column',
+                gap: 8,
+                padding: 10,
+                borderRadius: 12,
+                background: c.row,
+                border: `1px solid ${c.cardBorder}`,
+                marginBottom: 10,
+              }}
+            >
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                {([
-                  { label: 'Вес+состав', cols: ['weight', 'bodyFat', 'muscleMass', 'waterMass', 'waistCm'] as Field[] },
-                  { label: 'Обхваты', cols: ['weight', 'chestCm', 'waistCm', 'hipCm', 'shoulderCm', 'bicepCm', 'thighCm', 'calfCm', 'neckCm'] as Field[] },
-                  { label: 'Все', cols: [...FIELDS] as Field[] },
-                  { label: 'Сброс', cols: [...DEFAULT_VISIBLE] as Field[] },
-                ] as const).map(p => (
-                  <button key={p.label} style={{ ...btn, minHeight: 44, padding: '10px 14px', fontSize: 12 }} onClick={() => setVisibleCols([...p.cols])}>
+                {(
+                  [
+                    {
+                      label: 'Вес+состав',
+                      cols: ['weight', 'bodyFat', 'muscleMass', 'waterMass', 'waistCm'] as Field[],
+                    },
+                    {
+                      label: 'Обхваты',
+                      cols: [
+                        'weight',
+                        'chestCm',
+                        'waistCm',
+                        'hipCm',
+                        'shoulderCm',
+                        'bicepCm',
+                        'thighCm',
+                        'calfCm',
+                        'neckCm',
+                      ] as Field[],
+                    },
+                    { label: 'Все', cols: [...FIELDS] as Field[] },
+                    { label: 'Сброс', cols: [...DEFAULT_VISIBLE] as Field[] },
+                  ] as const
+                ).map((p) => (
+                  <button
+                    key={p.label}
+                    style={{ ...btn, minHeight: 44, padding: '10px 14px', fontSize: 12 }}
+                    onClick={() => setVisibleCols([...p.cols])}
+                  >
                     {p.label}
                   </button>
                 ))}
               </div>
               <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {FIELDS.map(f => {
-                const on = visibleCols.includes(f);
-                return (
-                  <button
-                    key={f}
-                    style={chip(on, FIELD_COLORS[f] || c.green)}
-                    onClick={() => setVisibleCols(prev => (on ? prev.filter(x => x !== f) : [...prev, f]))}
-                    aria-pressed={on}
-                  >
-                    {LABELS[f]}
-                  </button>
-                );
-              })}
+                {FIELDS.map((f) => {
+                  const on = visibleCols.includes(f);
+                  return (
+                    <button
+                      key={f}
+                      style={chip(on, FIELD_COLORS[f] || c.green)}
+                      onClick={() => setVisibleCols((prev) => (on ? prev.filter((x) => x !== f) : [...prev, f]))}
+                      aria-pressed={on}
+                    >
+                      {LABELS[f]}
+                    </button>
+                  );
+                })}
               </div>
             </div>
           )}
           <div className="wd-table-wrap" style={{ overflowX: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: Math.max(720, 260 + visibleCols.length * 56), fontSize: 12.5 }}>
+            <table
+              style={{
+                width: '100%',
+                borderCollapse: 'collapse',
+                minWidth: Math.max(720, 260 + visibleCols.length * 56),
+                fontSize: 12.5,
+              }}
+            >
               <thead>
                 <tr>
                   <th style={thStyle}>
                     <button
-                      style={{ background: 'none', border: 'none', color: sort.key === 'date' ? c.green : c.text3, cursor: 'pointer', padding: 6, fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', minHeight: 32 }}
-                      onClick={() => setSort({ key: 'date', dir: sort.key === 'date' && sort.dir === 'asc' ? 'desc' : 'asc' })}
+                      style={{
+                        background: 'none',
+                        border: 'none',
+                        color: sort.key === 'date' ? c.green : c.text3,
+                        cursor: 'pointer',
+                        padding: 6,
+                        fontSize: 11,
+                        fontWeight: 800,
+                        textTransform: 'uppercase',
+                        letterSpacing: '0.6px',
+                        minHeight: 32,
+                      }}
+                      onClick={() =>
+                        setSort({ key: 'date', dir: sort.key === 'date' && sort.dir === 'asc' ? 'desc' : 'asc' })
+                      }
                     >
                       Дата{sort.key === 'date' ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                     </button>
@@ -1648,10 +2225,27 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                   {visibleCols.map((f) => (
                     <th key={f} style={thStyle}>
                       <button
-                        style={{ background: 'none', border: 'none', color: sort.key === LABELS[f] ? c.green : c.text3, cursor: 'pointer', padding: 6, fontSize: 11, fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.6px', minHeight: 32 }}
-                        onClick={() => setSort({ key: LABELS[f], dir: sort.key === LABELS[f] && sort.dir === 'asc' ? 'desc' : 'asc' })}
+                        style={{
+                          background: 'none',
+                          border: 'none',
+                          color: sort.key === LABELS[f] ? c.green : c.text3,
+                          cursor: 'pointer',
+                          padding: 6,
+                          fontSize: 11,
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.6px',
+                          minHeight: 32,
+                        }}
+                        onClick={() =>
+                          setSort({
+                            key: LABELS[f],
+                            dir: sort.key === LABELS[f] && sort.dir === 'asc' ? 'desc' : 'asc',
+                          })
+                        }
                       >
-                        {LABELS[f]}{sort.key === LABELS[f] ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
+                        {LABELS[f]}
+                        {sort.key === LABELS[f] ? (sort.dir === 'asc' ? ' ▲' : ' ▼') : ''}
                       </button>
                     </th>
                   ))}
@@ -1671,7 +2265,12 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                     <tr key={row.date} style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
                       <td data-label="Дата" style={{ whiteSpace: 'nowrap', color: c.text2 }}>
                         {editing === row.date ? (
-                          <input style={input} type="date" value={String(draft.date || row.date)} onChange={(x) => setDraft({ ...draft, date: x.target.value })} />
+                          <input
+                            style={input}
+                            type="date"
+                            value={String(draft.date || row.date)}
+                            onChange={(x) => setDraft({ ...draft, date: x.target.value })}
+                          />
                         ) : (
                           row.date
                         )}
@@ -1680,19 +2279,36 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                         {dRow.text}
                       </td>
                       {visibleCols.map((f) => (
-                        <td data-label={LABELS[f]} key={f}>{fieldCell(row, f)}</td>
+                        <td data-label={LABELS[f]} key={f}>
+                          {fieldCell(row, f)}
+                        </td>
                       ))}
                       <td data-label="Время" style={{ whiteSpace: 'nowrap' }}>
                         {editing === row.date ? (
-                          <select style={input} value={draft.timeOfDay || 'morning'} onChange={(e) => setDraft({ ...draft, timeOfDay: e.target.value as 'morning' | 'evening' })} aria-label="Время суток">
+                          <select
+                            style={input}
+                            value={draft.timeOfDay || 'morning'}
+                            onChange={(e) => setDraft({ ...draft, timeOfDay: e.target.value as 'morning' | 'evening' })}
+                            aria-label="Время суток"
+                          >
                             <option value="morning">🌅 Утро</option>
                             <option value="evening">🌙 Вечер</option>
                           </select>
-                        ) : row.timeOfDay === 'morning' ? '🌅 Утро' : row.timeOfDay === 'evening' ? '🌙 Вечер' : '—'}
+                        ) : row.timeOfDay === 'morning' ? (
+                          '🌅 Утро'
+                        ) : row.timeOfDay === 'evening' ? (
+                          '🌙 Вечер'
+                        ) : (
+                          '—'
+                        )}
                       </td>
                       <td data-label="Заметка">
                         {editing === row.date ? (
-                          <input style={input} value={draft.notes || ''} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+                          <input
+                            style={input}
+                            value={draft.notes || ''}
+                            onChange={(e) => setDraft({ ...draft, notes: e.target.value })}
+                          />
                         ) : (
                           row.notes || '—'
                         )}
@@ -1701,7 +2317,22 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                         {row.photos && row.photos.length > 0 ? (
                           <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
                             {row.photos.map((src, i) => (
-                              <img key={i} src={src} alt="" loading="lazy" decoding="async" style={{ width: 36, height: 36, borderRadius: 10, objectFit: 'cover', cursor: 'pointer', border: '1px solid rgba(255,255,255,0.1)' }} onClick={() => setViewPhoto({ src, date: row.date })} />
+                              <img
+                                key={i}
+                                src={src}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                style={{
+                                  width: 36,
+                                  height: 36,
+                                  borderRadius: 10,
+                                  objectFit: 'cover',
+                                  cursor: 'pointer',
+                                  border: '1px solid rgba(255,255,255,0.1)',
+                                }}
+                                onClick={() => setViewPhoto({ src, date: row.date })}
+                              />
                             ))}
                           </div>
                         ) : (
@@ -1714,13 +2345,30 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
                       <td data-label="Действия" style={{ whiteSpace: 'nowrap' }}>
                         {editing === row.date ? (
                           <>
-                            <button style={btn} onClick={saveEdit}>Сохранить</button>{' '}
-                            <button style={btn} onClick={() => { setDraft({}); setEditing(null); }}>Отмена</button>
+                            <button style={btn} onClick={saveEdit}>
+                              Сохранить
+                            </button>{' '}
+                            <button
+                              style={btn}
+                              onClick={() => {
+                                setDraft({});
+                                setEditing(null);
+                              }}
+                            >
+                              Отмена
+                            </button>
                           </>
                         ) : (
                           <>
-                            <button style={btn} onClick={() => beginEdit(row)}>Изменить</button>{' '}
-                            <button style={{ ...btn, color: c.red }} onClick={() => commit(rows.filter((r) => r.date !== row.date))}>Удалить</button>
+                            <button style={btn} onClick={() => beginEdit(row)}>
+                              Изменить
+                            </button>{' '}
+                            <button
+                              style={{ ...btn, color: c.red }}
+                              onClick={() => commit(rows.filter((r) => r.date !== row.date))}
+                            >
+                              Удалить
+                            </button>
                           </>
                         )}
                       </td>
@@ -1741,25 +2389,65 @@ export const WeightDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals, 
       {viewPhoto && (
         <div
           style={{
-            position: 'fixed', inset: 0, zIndex: 3000, background: 'rgba(0,0,0,0.92)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer',
+            position: 'fixed',
+            inset: 0,
+            zIndex: 3000,
+            background: 'rgba(0,0,0,0.92)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            cursor: 'pointer',
           }}
           onClick={() => setViewPhoto(null)}
         >
           <button
-            style={{ position: 'absolute', top: 16, right: 16, background: 'rgba(44,44,46,0.9)', border: '1px solid rgba(255,255,255,0.2)', color: '#fff', width: 44, height: 44, minWidth: 44, minHeight: 44, borderRadius: 14, cursor: 'pointer', fontSize: 18, zIndex: 1, display: 'flex', alignItems: 'center', justifyContent: 'center' }}
+            style={{
+              position: 'absolute',
+              top: 16,
+              right: 16,
+              background: 'rgba(44,44,46,0.9)',
+              border: '1px solid rgba(255,255,255,0.2)',
+              color: '#fff',
+              width: 44,
+              height: 44,
+              minWidth: 44,
+              minHeight: 44,
+              borderRadius: 14,
+              cursor: 'pointer',
+              fontSize: 18,
+              zIndex: 1,
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
             onClick={() => setViewPhoto(null)}
             aria-label="Закрыть просмотр фото"
           >
             ×
           </button>
-          <img src={viewPhoto.src} alt="" style={{ maxWidth: '90vw', maxHeight: '85vh', borderRadius: 18, boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }} />
-          <div style={{ position: 'absolute', bottom: 16, background: 'rgba(0,0,0,0.82)', padding: '7px 15px', borderRadius: 999, border: '1px solid rgba(255,255,255,0.14)', color: '#ffffff', fontSize: 12.5, fontWeight: 700, fontVariantNumeric: 'tabular-nums' }}>
+          <img
+            src={viewPhoto.src}
+            alt=""
+            style={{ maxWidth: '90vw', maxHeight: '85vh', borderRadius: 18, boxShadow: '0 12px 40px rgba(0,0,0,0.6)' }}
+          />
+          <div
+            style={{
+              position: 'absolute',
+              bottom: 16,
+              background: 'rgba(0,0,0,0.82)',
+              padding: '7px 15px',
+              borderRadius: 999,
+              border: '1px solid rgba(255,255,255,0.14)',
+              color: '#ffffff',
+              fontSize: 12.5,
+              fontWeight: 700,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
             {viewPhoto.date}
           </div>
         </div>
       )}
     </div>
-
   );
 };

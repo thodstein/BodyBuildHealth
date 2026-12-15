@@ -16,6 +16,7 @@
  *    Иначе одно фото в base64 раздуло бы localStorage и убило все заметки;
  *  • парсер терпимый, чужая версия/битый JSON → пусто, без исключений.
  */
+import { isIsoDate } from '../../core/local-date';
 
 export const COACH_NOTES_KEY = 'he_coach_notes';
 export const COACH_NOTES_MAX = 500;
@@ -117,11 +118,13 @@ const text = (v: unknown, max: number): string =>
     .trim()
     .slice(0, max);
 
-/** Неделя — только календарный день `YYYY-MM-DD`; всё остальное → null. */
+/** Неделя — только настоящий календарный день `YYYY-MM-DD`; всё остальное → null. */
 const weekDay = (v: unknown): string | null => {
   if (typeof v !== 'string') return null;
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v.trim());
-  return m ? `${m[1]}-${m[2]}-${m[3]}` : null;
+  if (!m) return null;
+  const day = `${m[1]}-${m[2]}-${m[3]}`;
+  return isIsoDate(day) ? day : null;
 };
 
 /**
@@ -178,11 +181,13 @@ export function normalizeChecklist(raw: unknown): CoachNoteChecklistItem[] {
   return out;
 }
 
-/** Срок заметки: календарный день `YYYY-MM-DD`; битые/чужие значения → null. */
+/** Срок заметки: настоящий календарный день `YYYY-MM-DD`; битые/чужие значения → null. */
 const parseDueAt = (v: unknown): string | null => {
   if (typeof v !== 'string') return null;
   const t = text(v, 40);
-  return /^\d{4}-\d{2}-\d{2}/.test(t) ? t.slice(0, 10) : null;
+  if (!/^\d{4}-\d{2}-\d{2}/.test(t)) return null;
+  const day = t.slice(0, 10);
+  return isIsoDate(day) ? day : null;
 };
 
 /** Приоритет заметки: только `low`/`high`; всё остальное → `normal`. */
@@ -465,8 +470,17 @@ export function addCoachNote(
   // лимит считает только живые заметки: корзина не мешает добавить новую
   if (countLiveCoachNotes(store) >= COACH_NOTES_MAX) return { store, note: null, error: 'limit' };
   const now = opts.now ?? nowIso();
+  const stamp = now.replace(/[^0-9]/g, '').slice(0, 14);
+  let id = opts.id ?? `n_${stamp}_${store.items.length + 1}`;
+  if (!opts.id) {
+    // После удаления длина стора уменьшается, и тот же timestamp дал бы id,
+    // который уже занят: чтение выбросило бы заметку как дубль.
+    for (let k = 2; store.items.some((x) => x.id === id); k++) {
+      id = `n_${stamp}_${store.items.length + k}`;
+    }
+  }
   const note: CoachNote = {
-    id: opts.id ?? `n_${now.replace(/[^0-9]/g, '').slice(0, 14)}_${store.items.length + 1}`,
+    id,
     title,
     body,
     athleteId: text(input.athleteId, 80) || null,
@@ -611,9 +625,7 @@ export function removeCoachNote(store: CoachNotesStore, id: string): CoachNotesS
 export function weekNoteFor(store: CoachNotesStore, athleteId: string, week: string): CoachNote | null {
   const day = weekDay(week);
   if (!day) return null;
-  return (
-    store.items.find((n) => n.athleteId === athleteId && n.week === day && !n.pinned && !isCoachNoteDeleted(n)) ?? null
-  );
+  return store.items.find((n) => n.athleteId === athleteId && n.week === day && !isCoachNoteDeleted(n)) ?? null;
 }
 
 export function toggleCoachNotePin(store: CoachNotesStore, id: string): CoachNotesStore {

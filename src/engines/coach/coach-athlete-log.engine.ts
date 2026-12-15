@@ -21,6 +21,7 @@ import { parseLocalIsoDate, shiftIsoDate, localIsoDate } from '../../core/local-
 import { isValidCoachDate } from './coach-planner.engine';
 
 export const COACH_LOG_KEY = 'he_coach_athlete_log';
+export const COACH_LOG_DAMAGED_KEY = 'he_coach_athlete_log_damaged';
 export const COACH_LOG_MAX = 5000;
 const EXERCISE_MAX = 80;
 const NOTE_MAX = 300;
@@ -71,7 +72,10 @@ export function emptyCoachLog(): CoachLogStore {
 }
 
 const nowIso = (): string => new Date().toISOString();
-const text = (v: unknown, max: number): string => String(v ?? '').trim().slice(0, max);
+const text = (v: unknown, max: number): string =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 
 const intInRange = (v: unknown, min: number, max: number): number | null => {
   const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v);
@@ -160,17 +164,66 @@ export function readCoachLog(storage: { getItem: (k: string) => string | null } 
   }
 }
 
+/** Сырые строки значения хранилища: `-1` — значение не разобрать. */
+function rawLogRows(raw: string): number {
+  try {
+    const parsed = JSON.parse(raw) as { version?: unknown; items?: unknown };
+    return parsed && parsed.version === 1 && Array.isArray(parsed.items) ? parsed.items.length : -1;
+  } catch {
+    return -1;
+  }
+}
+
+/**
+ * Повреждено ли сырое значение: не разобрать (битый JSON, другая версия) либо
+ * нормализация потеряла строки. Такое значение нельзя затирать без резервной копии.
+ */
+function isDamagedLogRaw(raw: string): boolean {
+  const rows = rawLogRows(raw);
+  if (rows < 0) return true;
+  return rows > 0 && parseCoachLog(raw).items.length < rows;
+}
+
+/** Последнее записанное нами значение: повторно его не разбираем. */
+let lastHealthyLogRaw: string | null = null;
+
+/**
+ * Запись с честным результатом: `false` — localStorage не принял данные
+ * (квота/приватный режим) или не удалось сохранить копию повреждённого значения.
+ * Вызывающий не должен делать вид, что запись сохранена.
+ */
+export function writeCoachLogChecked(
+  storage: { getItem?: (k: string) => string | null; setItem?: (k: string, v: string) => void } | null | undefined,
+  store: CoachLogStore,
+): boolean {
+  if (!storage || typeof storage.setItem !== 'function') return false;
+  try {
+    if (typeof storage.getItem === 'function') {
+      const raw = storage.getItem(COACH_LOG_KEY);
+      if (raw && raw.trim() && raw !== lastHealthyLogRaw && isDamagedLogRaw(raw)) {
+        try {
+          storage.setItem(COACH_LOG_DAMAGED_KEY, raw);
+        } catch {
+          // Копию не положили — затирать повреждённое значение нельзя.
+          return false;
+        }
+      }
+    }
+    const payload = serializeCoachLog(store);
+    storage.setItem(COACH_LOG_KEY, payload);
+    lastHealthyLogRaw = payload;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 export function writeCoachLog(
   storage: { setItem?: (k: string, v: string) => void } | null | undefined,
   store: CoachLogStore,
 ): CoachLogStore {
-  if (storage && typeof storage.setItem === 'function') {
-    try {
-      storage.setItem(COACH_LOG_KEY, serializeCoachLog(store));
-    } catch {
-      /* ignore quota */
-    }
-  }
+  // Совместимая обёртка: старые вызовы получают store и не знают про квоту.
+  writeCoachLogChecked(storage, store);
   return store;
 }
 
@@ -206,7 +259,15 @@ export function addCoachLogEntry(
   if (store.items.length >= COACH_LOG_MAX) return { store, entry: null, error: 'limit' };
   const kind: CoachLogKind = input.kind === 'bodyweight' ? 'bodyweight' : 'lift';
   const now = opts.now ?? nowIso();
-  const id = opts.id ?? `l_${now.replace(/[^0-9]/g, '').slice(0, 14)}_${store.items.length + 1}`;
+  const stamp = now.replace(/[^0-9]/g, '').slice(0, 14);
+  let id = opts.id ?? `l_${stamp}_${store.items.length + 1}`;
+  if (!opts.id) {
+    // После удаления длина стора уменьшается, и тот же timestamp дал бы id,
+    // который уже занят: чтение выбросило бы запись как дубль.
+    for (let k = 2; store.items.some((e) => e.id === id); k++) {
+      id = `l_${stamp}_${store.items.length + k}`;
+    }
+  }
 
   let entry: CoachLogEntry;
   if (kind === 'bodyweight') {
@@ -257,7 +318,7 @@ export function updateCoachLogEntry(
   patch: CoachLogInput,
   opts: { now?: string } = {},
 ): CoachLogStore {
-  const idx = store.items.findIndex(e => e.id === id);
+  const idx = store.items.findIndex((e) => e.id === id);
   if (idx < 0) return store;
   const prev = store.items[idx];
   const merged = normalizeEntry({
@@ -279,7 +340,7 @@ export function updateCoachLogEntry(
 }
 
 export function removeCoachLogEntry(store: CoachLogStore, id: string): CoachLogStore {
-  const items = store.items.filter(e => e.id !== id);
+  const items = store.items.filter((e) => e.id !== id);
   return items.length === store.items.length ? store : { version: 1, items };
 }
 
@@ -292,7 +353,7 @@ const dateDesc = (a: CoachLogEntry, b: CoachLogEntry): number =>
 
 /** Записи атлета, свежие сверху. */
 export function entriesForAthlete(store: CoachLogStore, athleteId: string): CoachLogEntry[] {
-  return store.items.filter(e => e.athleteId === athleteId).sort(dateDesc);
+  return store.items.filter((e) => e.athleteId === athleteId).sort(dateDesc);
 }
 
 /** Все упражнения атлета (по алфавиту, без повторов). */
@@ -318,7 +379,7 @@ export interface CoachBestSet {
 export function bestSetFor(store: CoachLogStore, athleteId: string, exercise: string): CoachBestSet | null {
   const target = exercise.trim().toLowerCase();
   const rows = store.items.filter(
-    e => e.athleteId === athleteId && e.kind === 'lift' && e.exercise.toLowerCase() === target && e.weightKg !== null,
+    (e) => e.athleteId === athleteId && e.kind === 'lift' && e.exercise.toLowerCase() === target && e.weightKg !== null,
   );
   if (rows.length === 0) return null;
   let best = rows[0];
@@ -365,7 +426,7 @@ export function bodyweightTrend(
 ): CoachWeightTrend | null {
   const from = shiftIsoDate(today, -Math.max(1, Math.trunc(days)));
   const rows = store.items
-    .filter(e => e.athleteId === athleteId && e.kind === 'bodyweight' && e.date >= from && e.date <= today)
+    .filter((e) => e.athleteId === athleteId && e.kind === 'bodyweight' && e.date >= from && e.date <= today)
     .sort((a, b) => a.date.localeCompare(b.date) || a.createdAt.localeCompare(b.createdAt));
   if (rows.length < 2) return null;
   const first = rows[0];
@@ -384,14 +445,14 @@ export interface CoachLogSummary {
 }
 
 export function logSummaryFor(store: CoachLogStore, athleteId: string, today = localIsoDate()): CoachLogSummary {
-  const rows = store.items.filter(e => e.athleteId === athleteId);
+  const rows = store.items.filter((e) => e.athleteId === athleteId);
   const from = shiftIsoDate(today, -30);
   return {
     entries: rows.length,
-    lifts: rows.filter(e => e.kind === 'lift').length,
-    bodyweights: rows.filter(e => e.kind === 'bodyweight').length,
+    lifts: rows.filter((e) => e.kind === 'lift').length,
+    bodyweights: rows.filter((e) => e.kind === 'bodyweight').length,
     tonnage30: tonnageInRange(store, athleteId, from, today),
-    lastDate: rows.length ? rows.map(e => e.date).sort((a, b) => b.localeCompare(a))[0] : null,
+    lastDate: rows.length ? rows.map((e) => e.date).sort((a, b) => b.localeCompare(a))[0] : null,
   };
 }
 

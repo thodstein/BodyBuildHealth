@@ -112,6 +112,7 @@ import {
   type NoteMediaRecord,
 } from '../../../engines/note-media-store';
 import { copyOrShareText, saveBlobApk, shareOutcomeLabel } from '../../../core/apk-share';
+import { syncDueNotifications } from '../../../core/notifications';
 
 const AMBER = '#f59e0b';
 
@@ -419,6 +420,8 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
 
   /* ── Медиа, загруженное из IndexedDB (для списка) ─────────────────── */
   const [media, setMedia] = useState<Record<string, MediaView>>({});
+  /** Тик перезагрузки медиа после копирования байтов (кэш уже сброшен). */
+  const [mediaReload, setMediaReload] = useState(0);
   const [viewer, setViewer] = useState<ViewerState | null>(null);
 
   /* ── Запись голоса ───────────────────────────────────────────────── */
@@ -477,6 +480,9 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     // Прошлые отказы больше не актуальны: запись состоялась.
     setError((prev) => (prev === QUOTA_FAIL ? null : prev));
     setNotice((prev) => (prev === QUOTA_FAIL || prev === DAMAGED_NOTICE ? null : prev));
+    // Сроки заметок поменялись — пересобираем расписание напоминаний.
+    // Заметки без срока ничего не планируют; гейты прав/мастера — внутри.
+    void syncDueNotifications().catch(() => {});
     return true;
   };
 
@@ -574,7 +580,10 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   /**
    * Копия заметки: движок копирует поля и метаданные вложений, а байты файлов
    * живут в IndexedDB и без явного копирования остались бы под id оригинала —
-   * в копии было бы «файл не найден». Поэтому сначала новый id, затем байты.
+   * в копии было бы «файл не найден». Новый id и метаданные применяются сразу
+   * (чтобы список не мигал), затем байты переезжают под новые id, а кэш медиа
+   * для них сбрасывается и перечитывается. Если исходных байтов нет — ссылки
+   * в пустоту из копии убираем и говорим об этом.
    */
   const duplicateNote = (id: string) => {
     const prev = storeRef.current;
@@ -609,13 +618,29 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
           blob: payload,
         });
       }
-      if (records.length === 0) return;
+      if (records.length === 0) {
+        // Исходных байтов нет — не оставляем в копии битые ссылки на файлы.
+        const cleared = updateCoachNote(storeRef.current, copy.id, { attachments: [] });
+        if (cleared !== storeRef.current && !apply(cleared)) return;
+        setNotice('Копия создана без файлов: исходные файлы не найдены в хранилище.');
+        return;
+      }
       if (!(await saveNoteMediaMany(records))) {
         // Копия без файлов честнее ссылок на байты, которых нет.
-        apply(updateCoachNote(storeRef.current, copy.id, { attachments: [] }));
+        const cleared = updateCoachNote(storeRef.current, copy.id, { attachments: [] });
+        if (cleared !== storeRef.current) apply(cleared);
         setNotice('Копия создана без файлов: в хранилище нет места.');
         return;
       }
+      if (records.length < pairs.length) {
+        // Часть исходников отсутствовала — оставляем только реально скопированное.
+        const copiedIds = new Set(records.map((r) => r.id));
+        const kept = noteAttachments(copy).filter((a) => copiedIds.has(a.id));
+        const trimmed = updateCoachNote(storeRef.current, copy.id, { attachments: kept });
+        if (trimmed !== storeRef.current) apply(trimmed);
+        setNotice('Создана копия заметки, но часть файлов не нашлась в хранилище.');
+      }
+      invalidateMedia(records.map((r) => r.id));
       refreshMediaTotal();
     })();
   };
@@ -656,6 +681,33 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
   // любой заметки пересоздавало бы blob-URL всех вложений и обрывало звук,
   // который сейчас играет.
   const mediaCacheRef = useRef<Map<string, MediaView>>(new Map());
+
+  /**
+   * Сбросить кэш и перечитать файлы по id (после копирования байтов):
+   * иначе в кэше останется «не найдено», прочитанное до записи.
+   */
+  const invalidateMedia = (ids: string[]): void => {
+    const cache = mediaCacheRef.current;
+    const gone = new Set(ids);
+    for (const id of ids) {
+      const view = cache.get(id);
+      if (!view) continue;
+      revokeBlobUrl(view.src ?? '');
+      cache.delete(id);
+    }
+    setMedia((prev) => {
+      let changed = false;
+      const next: Record<string, MediaView> = { ...prev };
+      for (const id of gone) {
+        if (id in next) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+    setMediaReload((n) => n + 1);
+  };
 
   useEffect(() => {
     let alive = true;
@@ -702,7 +754,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
     return () => {
       alive = false;
     };
-  }, [store]);
+  }, [store, mediaReload]);
 
   /* ── Освобождение blob-URL при размонтировании ───────────────────── */
   useEffect(
@@ -1989,7 +2041,7 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                   onClick={() => setEditor((s) => (s ? { ...s, priority: v } : s))}
                   style={{
                     ...btn('ghost'),
-                    minWidth: 42,
+                    minWidth: 44,
                     padding: '2px 10px',
                     fontSize: 13,
                     fontWeight: 800,
@@ -2777,45 +2829,48 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                         <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                           {photos.map((a) => {
                             const view = media[a.id];
-                            return view?.src ? (
-                              <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 88 }}>
-                                <button
-                                  type="button"
-                                  data-notes="photo"
-                                  aria-label={a.name ? `Открыть фото: ${a.name}` : 'Открыть фото заметки'}
-                                  onClick={() =>
-                                    setViewer({ attachmentId: a.id, url: view.src as string, kind: 'photo' })
-                                  }
-                                  style={{
-                                    padding: 0,
-                                    width: 88,
-                                    height: 88,
-                                    border: '1px solid rgba(255,255,255,0.14)',
-                                    borderRadius: 12,
-                                    background: 'transparent',
-                                    cursor: 'pointer',
-                                    overflow: 'hidden',
-                                  }}
-                                >
-                                  <img
-                                    src={view.src}
-                                    alt={a.name ?? 'Фото заметки'}
-                                    style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
-                                  />
-                                </button>
-                                {/* ⤓ не оверлеем: 44px-хитбокс съедал четверть превью и уводил
-                                    случайный тап «открыть фото» в системный шаринг. */}
-                                <button
-                                  type="button"
-                                  data-notes="share"
-                                  aria-label="Поделиться фото"
-                                  onClick={() => shareAttachment(a)}
-                                  style={{ ...btn('ghost'), minHeight: 44, padding: '4px 6px', fontSize: 11 }}
-                                >
-                                  ⤓ Сохранить
-                                </button>
-                              </div>
-                            ) : (
+                            if (view?.src) {
+                              return (
+                                <div key={a.id} style={{ display: 'flex', flexDirection: 'column', gap: 4, width: 88 }}>
+                                  <button
+                                    type="button"
+                                    data-notes="photo"
+                                    aria-label={a.name ? `Открыть фото: ${a.name}` : 'Открыть фото заметки'}
+                                    onClick={() =>
+                                      setViewer({ attachmentId: a.id, url: view.src as string, kind: 'photo' })
+                                    }
+                                    style={{
+                                      padding: 0,
+                                      width: 88,
+                                      height: 88,
+                                      border: '1px solid rgba(255,255,255,0.14)',
+                                      borderRadius: 12,
+                                      background: 'transparent',
+                                      cursor: 'pointer',
+                                      overflow: 'hidden',
+                                    }}
+                                  >
+                                    <img
+                                      src={view.src}
+                                      alt={a.name ?? 'Фото заметки'}
+                                      style={{ width: '100%', height: '100%', objectFit: 'cover', display: 'block' }}
+                                    />
+                                  </button>
+                                  {/* ⤓ не оверлеем: 44px-хитбокс съедал четверть превью и уводил
+                                      случайный тап «открыть фото» в системный шаринг. */}
+                                  <button
+                                    type="button"
+                                    data-notes="share"
+                                    aria-label="Поделиться фото"
+                                    onClick={() => shareAttachment(a)}
+                                    style={{ ...btn('ghost'), minHeight: 44, padding: '4px 6px', fontSize: 11 }}
+                                  >
+                                    ⤓ Сохранить
+                                  </button>
+                                </div>
+                              );
+                            }
+                            return view?.missing ? (
                               <div
                                 key={a.id}
                                 data-notes="media-missing"
@@ -2829,32 +2884,49 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                               >
                                 Фото не найдено в хранилище
                               </div>
+                            ) : (
+                              <div
+                                key={a.id}
+                                data-notes="media-loading"
+                                style={{
+                                  fontSize: 11,
+                                  color: colors.textSubtle,
+                                  border: '1px dashed rgba(255,255,255,0.18)',
+                                  borderRadius: 10,
+                                  padding: '10px 12px',
+                                }}
+                              >
+                                Фото загружается…
+                              </div>
                             );
                           })}
                         </div>
                       )}
                       {audios.map((a) => {
                         const view = media[a.id];
-                        return view?.src ? (
-                          <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                            <audio
-                              data-notes="audio-player"
-                              src={view.src}
-                              controls
-                              preload="metadata"
-                              style={{ flex: '1 1 220px', maxWidth: 320, height: 36 }}
-                            />
-                            <button
-                              type="button"
-                              data-notes="share"
-                              aria-label="Поделиться аудио"
-                              onClick={() => shareAttachment(a)}
-                              style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
-                            >
-                              ⤓ Сохранить
-                            </button>
-                          </div>
-                        ) : (
+                        if (view?.src) {
+                          return (
+                            <div key={a.id} style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                              <audio
+                                data-notes="audio-player"
+                                src={view.src}
+                                controls
+                                preload="metadata"
+                                style={{ flex: '1 1 220px', maxWidth: 320, height: 36 }}
+                              />
+                              <button
+                                type="button"
+                                data-notes="share"
+                                aria-label="Поделиться аудио"
+                                onClick={() => shareAttachment(a)}
+                                style={{ ...btn('ghost'), minHeight: 44, padding: '4px 10px', fontSize: 11.5 }}
+                              >
+                                ⤓ Сохранить
+                              </button>
+                            </div>
+                          );
+                        }
+                        return view?.missing ? (
                           <div
                             key={a.id}
                             data-notes="media-missing"
@@ -2867,6 +2939,20 @@ export const ProfileNotesTab: React.FC<{ initialAthleteId?: string }> = ({ initi
                             }}
                           >
                             Аудио не найдено в хранилище (файл удалён)
+                          </div>
+                        ) : (
+                          <div
+                            key={a.id}
+                            data-notes="media-loading"
+                            style={{
+                              fontSize: 11,
+                              color: colors.textSubtle,
+                              border: '1px dashed rgba(255,255,255,0.18)',
+                              borderRadius: 10,
+                              padding: '8px 12px',
+                            }}
+                          >
+                            Аудио загружается…
                           </div>
                         );
                       })}

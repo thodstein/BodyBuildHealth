@@ -34,11 +34,11 @@ export const REPORT_SOURCES: ReportSource[] = [
     desc: 'Анализ силы, прогрессии, объёма, восстановления',
   },
   {
-    current: 'he_nutrition_report_current',
+    current: 'he_nutrition_report_current_ui',
     label: 'Отчёт по питанию',
     icon: 'leaf',
     target: 'nutrition-reports',
-    archiveKeys: ['he_nutrition_report_archive'],
+    archiveKeys: ['he_nutrition_report_archive', 'he_nutrition_report_current'],
     color: colors.green,
     desc: 'КБЖУ за день/неделю/месяц, микронутриенты',
   },
@@ -96,18 +96,82 @@ export interface StoredReport {
   [key: string]: unknown;
 }
 
-/** Собрать ВСЕ сохранённые отчёты источника (текущий + архив). */
+/**
+ * Календарная дата записи отчёта (YYYY-MM-DD): date → generatedAt → timestamp.
+ * Архивы разных модулей хранят дату в разных полях; без fallback строка
+ * «Архивный отчёт» показывалась даже у свежих записей.
+ */
+export function reportDateIso(rep: StoredReport): string {
+  const candidates: unknown[] = [rep.date, rep.generatedAt, rep.timestamp];
+  for (const raw of candidates) {
+    if (raw === undefined || raw === null) continue;
+    if (typeof raw === 'number') {
+      if (!Number.isFinite(raw)) continue;
+      const d = new Date(raw);
+      if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+      continue;
+    }
+    if (typeof raw !== 'string') continue;
+    const s = raw.trim();
+    if (!s) continue;
+    const iso = /^(\d{4}-\d{2}-\d{2})/.exec(s);
+    if (iso) return iso[1];
+    const d = /^\d{10,}$/.test(s) ? new Date(Number(s)) : new Date(s);
+    if (!Number.isNaN(d.getTime())) return d.toISOString().slice(0, 10);
+  }
+  return '';
+}
+
+function formatReportDate(rep: StoredReport): string {
+  const iso = reportDateIso(rep);
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso);
+  if (m) return `${m[3]}.${m[2]}.${m[1]}`;
+  return '';
+}
+
+/** Идентичность записи для дедупликации одного и того же отчёта из разных ключей. */
+function reportEntryIdentity(rep: StoredReport): string {
+  const id = rep.id;
+  if ((typeof id === 'string' && id) || (typeof id === 'number' && Number.isFinite(id))) return `id:${id}`;
+  const ts = rep.timestamp;
+  if (typeof ts === 'number' && Number.isFinite(ts)) return `ts:${ts}`;
+  if (typeof ts === 'string' && ts) return `ts:${ts}`;
+  const gen = rep.generatedAt;
+  if (typeof gen === 'string' && gen) return `gen:${gen}`;
+  try {
+    return `json:${JSON.stringify(rep)}`;
+  } catch {
+    return '';
+  }
+}
+
+/** Собрать ВСЕ сохранённые отчёты источника (текущий + архив), новые сверху. */
 export function readReportEntries(src: ReportSource): StoredReport[] {
   const list: StoredReport[] = [];
+  const seenKeys = new Set<string>();
+  const seenEntries = new Set<string>();
   const push = (raw: string | null) => {
     try {
       const parsed = raw ? JSON.parse(raw) : null;
-      if (Array.isArray(parsed)) list.push(...parsed);
-      else if (parsed) list.push(parsed);
+      const arr = Array.isArray(parsed) ? parsed : parsed ? [parsed] : [];
+      for (const item of arr) {
+        if (!item || typeof item !== 'object') continue;
+        const entry = item as StoredReport;
+        const identity = reportEntryIdentity(entry);
+        if (identity) {
+          if (seenEntries.has(identity)) continue;
+          seenEntries.add(identity);
+        }
+        list.push(entry);
+      }
     } catch {}
   };
-  push(localStorage.getItem(src.current));
-  for (const key of src.archiveKeys) push(localStorage.getItem(key));
+  for (const key of [src.current, ...src.archiveKeys]) {
+    if (!key || seenKeys.has(key)) continue;
+    seenKeys.add(key);
+    push(localStorage.getItem(key));
+  }
+  list.sort((a, b) => reportDateIso(b).localeCompare(reportDateIso(a)));
   return list;
 }
 
@@ -129,9 +193,30 @@ export const ProfileReportsTab: React.FC<{
     if (initialView) setView(initialView);
   }, [initialView]);
 
+  const archiveEntries =
+    view === 'archive'
+      ? REPORT_SOURCES.flatMap((src) =>
+          readReportEntries(src).map((rep, i) => ({ src, rep, key: `${src.target}-${i}` })),
+        ).sort((a, b) => reportDateIso(b.rep).localeCompare(reportDateIso(a.rep)))
+      : [];
+
   return (
     <div className="profile-reports pf-reports" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <div className="profile-reports-tabs pf-rep-tabs" style={{ display: 'flex', gap: 8, flexWrap: 'nowrap', overflowX: 'auto', scrollbarWidth: 'none', padding: 4, margin: -4, borderRadius: 16 }} role="tablist" aria-label="Разделы отчётов">
+      <div
+        className="profile-reports-tabs pf-rep-tabs"
+        style={{
+          display: 'flex',
+          gap: 8,
+          flexWrap: 'nowrap',
+          overflowX: 'auto',
+          scrollbarWidth: 'none',
+          padding: 4,
+          margin: -4,
+          borderRadius: 16,
+        }}
+        role="tablist"
+        aria-label="Разделы отчётов"
+      >
         {VIEW_TABS.map((t) => (
           <button
             key={t.id}
@@ -150,15 +235,24 @@ export const ProfileReportsTab: React.FC<{
               flexShrink: 0,
               whiteSpace: 'nowrap',
               border: `1px solid ${view === t.id ? colors.primary : 'rgba(255,255,255,0.10)'}`,
-              background: view === t.id ? 'linear-gradient(135deg, rgba(52,211,153,0.28), rgba(52,211,153,0.10))' : 'rgba(255,255,255,0.04)',
+              background:
+                view === t.id
+                  ? 'linear-gradient(135deg, rgba(52,211,153,0.28), rgba(52,211,153,0.10))'
+                  : 'rgba(255,255,255,0.04)',
               color: view === t.id ? '#fff' : 'rgba(255,255,255,0.65)',
               display: 'inline-flex',
               alignItems: 'center',
               gap: 7,
-              boxShadow: view === t.id ? '0 4px 16px rgba(52,211,153,0.25), inset 0 1px 0 rgba(255,255,255,0.12)' : 'none',
+              boxShadow:
+                view === t.id ? '0 4px 16px rgba(52,211,153,0.25), inset 0 1px 0 rgba(255,255,255,0.12)' : 'none',
             }}
           >
-            <span aria-hidden="true" style={{ display: 'inline-flex', color: view === t.id ? colors.primary : 'rgba(255,255,255,0.5)' }}><NativeIcon name={t.icon} size={13} /></span>
+            <span
+              aria-hidden="true"
+              style={{ display: 'inline-flex', color: view === t.id ? colors.primary : 'rgba(255,255,255,0.5)' }}
+            >
+              <NativeIcon name={t.icon} size={13} />
+            </span>
             {t.label}
           </button>
         ))}
@@ -172,14 +266,36 @@ export const ProfileReportsTab: React.FC<{
 
       {view === 'blocks' && (
         <div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 3, display: 'flex', alignItems: 'center', gap: 8, letterSpacing: '-0.2px' }}><span style={{ display: 'inline-flex', color: colors.teal }}><NativeIcon name="grid" size={15} /></span> Отчёты по блокам</div>
-          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 12, lineHeight: 1.5 }}>
-            Переход к страницам отчётов модулей: откроется именно отчёт с кнопкой генерации, а не главная страница блока.
+          <div
+            style={{
+              fontSize: 14,
+              fontWeight: 800,
+              color: '#fff',
+              marginBottom: 3,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              letterSpacing: '-0.2px',
+            }}
+          >
+            <span style={{ display: 'inline-flex', color: colors.teal }}>
+              <NativeIcon name="grid" size={15} />
+            </span>{' '}
+            Отчёты по блокам
           </div>
-          <div role="list" className="profile-reports-list" style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 12, lineHeight: 1.5 }}>
+            Переход к страницам отчётов модулей: откроется именно отчёт с кнопкой генерации, а не главная страница
+            блока.
+          </div>
+          <div
+            role="list"
+            className="profile-reports-list"
+            style={{ display: 'flex', flexDirection: 'column', gap: 10 }}
+          >
             {REPORT_SOURCES.map((src) => {
               const list = readReportEntries(src);
               const last = list[0];
+              const lastDate = last ? formatReportDate(last) : '';
               return (
                 <button
                   key={src.target}
@@ -208,7 +324,8 @@ export const ProfileReportsTab: React.FC<{
                   }}
                   onMouseLeave={(e) => {
                     e.currentTarget.style.transform = 'translateY(0)';
-                    e.currentTarget.style.boxShadow = '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)';
+                    e.currentTarget.style.boxShadow =
+                      '0 8px 24px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.06)';
                   }}
                 >
                   <div
@@ -233,14 +350,41 @@ export const ProfileReportsTab: React.FC<{
                     <div style={{ fontSize: 13.5, fontWeight: 800, color: '#fff', letterSpacing: '-0.1px' }}>
                       {src.label}
                     </div>
-                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>{src.desc}</div>
-                    <div style={{ fontSize: 10, color: 'rgba(255,255,255,0.45)', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', marginTop: 3, lineHeight: 1.4 }}>
+                      {src.desc}
+                    </div>
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: 'rgba(255,255,255,0.45)',
+                        marginTop: 4,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
                       {list.length === 0
                         ? 'Нет отчётов'
-                        : `${list.length} ${list.length === 1 ? 'отчёт' : list.length < 5 ? 'отчёта' : 'отчётов'}${last?.date ? ` · последний ${new Date(last.date).toLocaleDateString('ru-RU')}` : ''}`}
+                        : `${list.length} ${list.length === 1 ? 'отчёт' : list.length < 5 ? 'отчёта' : 'отчётов'}${lastDate ? ` · последний ${lastDate}` : ''}`}
                     </div>
                   </div>
-                  <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 11, flexShrink: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${src.color}1a`, border: `1px solid ${src.color}35`, color: '#fff', fontSize: 14, fontWeight: 800 }}>→</span>
+                  <span
+                    aria-hidden="true"
+                    style={{
+                      width: 32,
+                      height: 32,
+                      borderRadius: 11,
+                      flexShrink: 0,
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      background: `${src.color}1a`,
+                      border: `1px solid ${src.color}35`,
+                      color: '#fff',
+                      fontSize: 14,
+                      fontWeight: 800,
+                    }}
+                  >
+                    →
+                  </span>
                 </button>
               );
             })}
@@ -250,39 +394,76 @@ export const ProfileReportsTab: React.FC<{
 
       {view === 'archive' && (
         <div>
-          <div style={{ fontSize: 14, fontWeight: 800, color: '#fff', marginBottom: 3, display: 'flex', alignItems: 'center', gap: 8, letterSpacing: '-0.2px' }}><span style={{ display: 'inline-flex', color: colors.orange }}><NativeIcon name="inbox" size={15} /></span> Архив отчётов</div>
+          <div
+            style={{
+              fontSize: 14,
+              fontWeight: 800,
+              color: '#fff',
+              marginBottom: 3,
+              display: 'flex',
+              alignItems: 'center',
+              gap: 8,
+              letterSpacing: '-0.2px',
+            }}
+          >
+            <span style={{ display: 'inline-flex', color: colors.orange }}>
+              <NativeIcon name="inbox" size={15} />
+            </span>{' '}
+            Архив отчётов
+          </div>
           <div style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.6)', marginBottom: 12, lineHeight: 1.5 }}>
             Сохранённые отчёты всех блоков. Каждый пункт ведёт к странице отчёта своего модуля.
           </div>
-          {REPORT_SOURCES.every((src) => readReportEntries(src).length === 0) ? (
-            <div style={{ color: 'rgba(255,255,255,0.6)', fontSize: 12.5, padding: 16, textAlign: 'center', borderRadius: 16, background: 'rgba(255,255,255,0.03)', border: '1px dashed rgba(255,255,255,0.14)' }}>📭 Архив отчётов пуст.</div>
+          {archiveEntries.length === 0 ? (
+            <div
+              style={{
+                color: 'rgba(255,255,255,0.6)',
+                fontSize: 12.5,
+                padding: 16,
+                textAlign: 'center',
+                borderRadius: 16,
+                background: 'rgba(255,255,255,0.03)',
+                border: '1px dashed rgba(255,255,255,0.14)',
+              }}
+            >
+              📭 Архив отчётов пуст.
+            </div>
           ) : (
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-              {REPORT_SOURCES.flatMap((src) =>
-                readReportEntries(src).map((rep, i) => ({ src, rep, key: `${src.target}-${i}` })),
-              ).map(({ src, rep, key }) => (
-                <button
-                  key={key}
-                  onClick={() => onNavigate?.(src.target)}
-                  aria-label={`Открыть архив: ${src.label}`}
-                  className="profile-reports-item"
-                  style={{
-                    padding: '12px 14px',
-                    borderRadius: 15,
-                    textAlign: 'left',
-                    cursor: 'pointer',
-                    background: 'rgba(255,255,255,0.03)',
-                    border: '1px solid rgba(255,255,255,0.09)',
-                    color: colors.text,
-                    minHeight: 56,
-                  }}
-                >
-                  <div style={{ color: '#fff', fontWeight: 800, fontSize: 12.5 }}>{src.label}</div>
-                  <div style={{ color: 'rgba(255,255,255,0.55)', fontSize: 11, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
-                    {rep.date ? new Date(rep.date).toLocaleString('ru-RU') : 'Архивный отчёт'}
-                  </div>
-                </button>
-              ))}
+            <div role="list" style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+              {archiveEntries.map(({ src, rep, key }) => {
+                const dateLabel = formatReportDate(rep);
+                return (
+                  <button
+                    key={key}
+                    role="listitem"
+                    onClick={() => onNavigate?.(src.target)}
+                    aria-label={`Открыть архив: ${src.label}`}
+                    className="profile-reports-item"
+                    style={{
+                      padding: '12px 14px',
+                      borderRadius: 15,
+                      textAlign: 'left',
+                      cursor: 'pointer',
+                      background: 'rgba(255,255,255,0.03)',
+                      border: '1px solid rgba(255,255,255,0.09)',
+                      color: colors.text,
+                      minHeight: 56,
+                    }}
+                  >
+                    <div style={{ color: '#fff', fontWeight: 800, fontSize: 12.5 }}>{src.label}</div>
+                    <div
+                      style={{
+                        color: 'rgba(255,255,255,0.55)',
+                        fontSize: 11,
+                        marginTop: 3,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {dateLabel || 'Архивный отчёт'}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           )}
         </div>

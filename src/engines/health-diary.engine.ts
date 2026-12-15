@@ -114,7 +114,7 @@ function safeParse<T>(key: string, fallback: T): T {
     const raw = localStorage.getItem(key);
     if (!raw) return fallback;
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed as T : fallback;
+    return Array.isArray(parsed) ? (parsed as T) : fallback;
   } catch {
     return fallback;
   }
@@ -220,7 +220,10 @@ function migrateLegacyEntries(): UnifiedHealthEntry[] {
   }
 
   // he_symptom_diary (SymptomDiaryDay[]: { date, entries: [{ symptomId, severity 0-10, note }] })
-  const symptomDays: Array<{ date?: string; entries?: Array<{ symptomId?: string; severity?: number }> }> = safeParse('he_symptom_diary', []);
+  const symptomDays: Array<{ date?: string; entries?: Array<{ symptomId?: string; severity?: number }> }> = safeParse(
+    'he_symptom_diary',
+    [],
+  );
   for (const day of symptomDays) {
     if (!day || typeof day.date !== 'string' || !Array.isArray(day.entries)) continue;
     const syms = day.entries;
@@ -229,7 +232,7 @@ function migrateLegacyEntries(): UnifiedHealthEntry[] {
         if (!s || typeof s.symptomId !== 'string' || !(Number(s.severity) > 0)) continue;
         const sev = Math.max(1, Math.min(5, Math.round(Number(s.severity) / 2))) as 1 | 2 | 3 | 4 | 5;
         const name = findSymptomById(s.symptomId)?.symptom || s.symptomId;
-        if (e.symptoms.some(x => x.name.toLowerCase() === name.toLowerCase())) continue;
+        if (e.symptoms.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
         e.symptoms.push({ id: generateId(), name, severity: sev });
       }
     });
@@ -242,18 +245,28 @@ function migrateLegacyEntries(): UnifiedHealthEntry[] {
 
 /** Однократно слить legacy he_symptom_diary в существующий unified-дневник (для уже мигрировавших). */
 function mergeSymptomDiary(entries: UnifiedHealthEntry[]): UnifiedHealthEntry[] {
-  const symptomDays: Array<{ date?: string; entries?: Array<{ symptomId?: string; severity?: number }> }> = safeParse('he_symptom_diary', []);
+  const symptomDays: Array<{ date?: string; entries?: Array<{ symptomId?: string; severity?: number }> }> = safeParse(
+    'he_symptom_diary',
+    [],
+  );
   if (symptomDays.length === 0) return entries;
-  const byDate = new Map<string, UnifiedHealthEntry>(entries.map(e => [e.date, e]));
+  const byDate = new Map<string, UnifiedHealthEntry>(entries.map((e) => [e.date, e]));
   let changed = false;
   for (const day of symptomDays) {
     if (!day || typeof day.date !== 'string' || !Array.isArray(day.entries) || day.entries.length === 0) continue;
     let entry = byDate.get(day.date);
     if (!entry) {
       entry = {
-        id: generateId(), date: day.date, pain: null, symptoms: [],
-        neuro: null, acne: null, hemato: null, notes: '',
-        createdAt: new Date().toISOString(), updatedAt: new Date().toISOString(),
+        id: generateId(),
+        date: day.date,
+        pain: null,
+        symptoms: [],
+        neuro: null,
+        acne: null,
+        hemato: null,
+        notes: '',
+        createdAt: new Date().toISOString(),
+        updatedAt: new Date().toISOString(),
       };
       byDate.set(day.date, entry);
       changed = true;
@@ -262,7 +275,7 @@ function mergeSymptomDiary(entries: UnifiedHealthEntry[]): UnifiedHealthEntry[] 
       if (!s || typeof s.symptomId !== 'string' || !(Number(s.severity) > 0)) continue;
       const sev = Math.max(1, Math.min(5, Math.round(Number(s.severity) / 2))) as 1 | 2 | 3 | 4 | 5;
       const name = findSymptomById(s.symptomId)?.symptom || s.symptomId;
-      if (entry.symptoms.some(x => x.name.toLowerCase() === name.toLowerCase())) continue;
+      if (entry.symptoms.some((x) => x.name.toLowerCase() === name.toLowerCase())) continue;
       entry.symptoms.push({ id: generateId(), name, severity: sev });
       changed = true;
     }
@@ -290,7 +303,9 @@ export function getUnifiedHealthEntries(): UnifiedHealthEntry[] {
     if (JSON.stringify(merged) !== before) {
       saveUnifiedHealthEntries(merged);
     }
-    try { localStorage.setItem(SYMPTOMS_MERGED_FLAG, '1'); } catch {}
+    try {
+      localStorage.setItem(SYMPTOMS_MERGED_FLAG, '1');
+    } catch {}
     entries = merged;
   }
   // Единый порядок: DESC (новейшая первая). Защита от ASC-записей из quick-add путей.
@@ -301,7 +316,7 @@ export function saveUnifiedHealthEntries(entries: UnifiedHealthEntry[]): void {
   try {
     // Единый порядок DESC; кап 365 — оставляем САМЫЕ НОВЫЕ (не хвост массива).
     const ordered = [...entries]
-      .filter(e => e && typeof e.date === 'string')
+      .filter((e) => e && typeof e.date === 'string')
       .sort((a, b) => b.date.localeCompare(a.date));
     localStorage.setItem(UNIFIED_KEY, JSON.stringify(ordered.slice(0, 365)));
   } catch {}
@@ -309,53 +324,61 @@ export function saveUnifiedHealthEntries(entries: UnifiedHealthEntry[]): void {
 
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
-function sanitizeUnifiedHealthEntry(entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>): Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'> {
+function sanitizeUnifiedHealthEntry(
+  entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>,
+): Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'> {
   const date = typeof entry.date === 'string' && DATE_RE.test(entry.date) ? entry.date : todayIso();
   const maxPain = PAIN_ZONE_LIST.length * 10;
-  const pain = entry.pain ? {
-    ...entry.pain,
-    totalScore: Math.max(0, Math.min(maxPain, Number(entry.pain.totalScore) || 0)),
-    zones: Object.fromEntries(
-      Object.entries(entry.pain.zones || {}).map(([k, v]) => [k, Math.max(0, Math.min(10, Number(v) || 0))])
-    ),
-  } : null;
+  const pain = entry.pain
+    ? {
+        ...entry.pain,
+        totalScore: Math.max(0, Math.min(maxPain, Number(entry.pain.totalScore) || 0)),
+        zones: Object.fromEntries(
+          Object.entries(entry.pain.zones || {}).map(([k, v]) => [k, Math.max(0, Math.min(10, Number(v) || 0))]),
+        ),
+      }
+    : null;
   const symptoms = Array.isArray(entry.symptoms)
     ? entry.symptoms
-        .filter(s => s && typeof s.name === 'string' && s.name.trim().length > 0)
-        .map(s => ({
+        .filter((s) => s && typeof s.name === 'string' && s.name.trim().length > 0)
+        .map((s) => ({
           id: s.id || generateId(),
           name: s.name.trim(),
-          severity: Math.max(1, Math.min(5, Number(s.severity) || 1)) as 1|2|3|4|5,
+          severity: Math.max(1, Math.min(5, Number(s.severity) || 1)) as 1 | 2 | 3 | 4 | 5,
           duration: s.duration || undefined,
         }))
     : [];
-  const neuro = entry.neuro ? {
-    symptoms: Object.fromEntries(
-      Object.entries(entry.neuro.symptoms || {}).map(([k, v]) => [k, !!v])
-    ),
-    totalScore: Math.max(0, Math.min(10, Number(entry.neuro.totalScore) || 0)),
-  } : null;
-  const acne = entry.acne ? {
-    areas: Object.fromEntries(
-      Object.entries(entry.acne.areas || {}).map(([k, v]) => [k, Math.max(0, Math.min(3, Number(v) || 0))])
-    ),
-    totalScore: Math.max(0, Math.min(12, Number(entry.acne.totalScore) || 0)),
-  } : null;
-  const hemato = entry.hemato ? {
-    symptoms: Object.fromEntries(
-      Object.entries(entry.hemato.symptoms || {}).map(([k, v]) => [k, !!v])
-    ),
-    totalScore: Math.max(0, Math.min(8, Number(entry.hemato.totalScore) || 0)),
-  } : null;
+  const neuro = entry.neuro
+    ? {
+        symptoms: Object.fromEntries(Object.entries(entry.neuro.symptoms || {}).map(([k, v]) => [k, !!v])),
+        totalScore: Math.max(0, Math.min(10, Number(entry.neuro.totalScore) || 0)),
+      }
+    : null;
+  const acne = entry.acne
+    ? {
+        areas: Object.fromEntries(
+          Object.entries(entry.acne.areas || {}).map(([k, v]) => [k, Math.max(0, Math.min(3, Number(v) || 0))]),
+        ),
+        totalScore: Math.max(0, Math.min(12, Number(entry.acne.totalScore) || 0)),
+      }
+    : null;
+  const hemato = entry.hemato
+    ? {
+        symptoms: Object.fromEntries(Object.entries(entry.hemato.symptoms || {}).map(([k, v]) => [k, !!v])),
+        totalScore: Math.max(0, Math.min(8, Number(entry.hemato.totalScore) || 0)),
+      }
+    : null;
   return { ...entry, date, pain, symptoms, neuro, acne, hemato };
 }
 
-export function addUnifiedHealthEntry(entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>): UnifiedHealthEntry[] {
+export function addUnifiedHealthEntry(
+  entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>,
+): UnifiedHealthEntry[] {
   const clean = sanitizeUnifiedHealthEntry(entry);
   const entries = getUnifiedHealthEntries();
-  const existingIdx = entries.findIndex(e => e.date === clean.date);
+  const existingIdx = entries.findIndex((e) => e.date === clean.date);
   const now = new Date().toISOString();
-  
+
   const newEntry: UnifiedHealthEntry = {
     ...clean,
     id: existingIdx >= 0 ? entries[existingIdx].id : generateId(),
@@ -376,9 +399,9 @@ export function addUnifiedHealthEntry(entry: Omit<UnifiedHealthEntry, 'id' | 'cr
 
 export function updateUnifiedHealthEntry(date: string, updater: (e: UnifiedHealthEntry) => void): UnifiedHealthEntry[] {
   const entries = getUnifiedHealthEntries();
-  const idx = entries.findIndex(e => e.date === date);
+  const idx = entries.findIndex((e) => e.date === date);
   if (idx < 0) return entries;
-  
+
   updater(entries[idx]);
   const cleaned = sanitizeUnifiedHealthEntry(entries[idx]);
   Object.assign(entries[idx], cleaned, { updatedAt: new Date().toISOString() });
@@ -387,13 +410,13 @@ export function updateUnifiedHealthEntry(date: string, updater: (e: UnifiedHealt
 }
 
 export function deleteUnifiedHealthEntry(date: string): UnifiedHealthEntry[] {
-  const entries = getUnifiedHealthEntries().filter(e => e.date !== date);
+  const entries = getUnifiedHealthEntries().filter((e) => e.date !== date);
   saveUnifiedHealthEntries(entries);
   return entries;
 }
 
 export function getUnifiedEntryByDate(date: string): UnifiedHealthEntry | null {
-  return getUnifiedHealthEntries().find(e => e.date === date) || null;
+  return getUnifiedHealthEntries().find((e) => e.date === date) || null;
 }
 
 export function getTodayUnifiedEntry(): UnifiedHealthEntry | null {
@@ -409,8 +432,9 @@ export function mergeHealthEntry(
   existing: UnifiedHealthEntry | null | undefined,
   incoming: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'>,
 ): UnifiedHealthEntry {
+  const now = new Date().toISOString();
   if (!existing) {
-    return { ...incoming, id: '', createdAt: new Date().toISOString(), updatedAt: new Date().toISOString() };
+    return { ...incoming, id: generateId(), createdAt: now, updatedAt: now };
   }
   const mergedPain = incoming.pain
     ? (() => {
@@ -431,9 +455,9 @@ export function mergeHealthEntry(
   return {
     ...existing,
     ...incoming,
-    id: existing.id,
-    createdAt: existing.createdAt,
-    updatedAt: new Date().toISOString(),
+    id: existing.id || generateId(),
+    createdAt: existing.createdAt || now,
+    updatedAt: now,
     pain: mergedPain,
     symptoms: mergedSymptoms,
     neuro: incoming.neuro !== undefined && incoming.neuro !== null ? incoming.neuro : existing.neuro,
@@ -454,12 +478,12 @@ export function resetUnifiedHealthDiary(): void {
 // ─── Stats helpers ──────────────────────────────────────────────────
 
 export function getUnifiedPainStats(entries: UnifiedHealthEntry[]) {
-  const painEntries = entries.filter(e => e.pain && e.pain.totalScore > 0);
+  const painEntries = entries.filter((e) => e.pain && e.pain.totalScore > 0);
   if (painEntries.length === 0) return null;
   // Нормализуем к возрастанию даты: "последнее" значение = самая свежая запись.
   const sorted = [...painEntries].sort((a, b) => a.date.localeCompare(b.date));
 
-  const scores = sorted.map(e => e.pain!.totalScore);
+  const scores = sorted.map((e) => e.pain!.totalScore);
   const avg = scores.reduce((s, v) => s + v, 0) / scores.length;
   const max = scores.length > 0 ? Math.max(...scores) : 0;
 
@@ -471,8 +495,8 @@ export function getUnifiedPainStats(entries: UnifiedHealthEntry[]) {
       if (Number.isFinite(v)) zoneValues[z.id].push(v);
     }
   }
-  
-  const zoneStats = PAIN_ZONE_LIST.map(z => {
+
+  const zoneStats = PAIN_ZONE_LIST.map((z) => {
     const vals = zoneValues[z.id];
     const last = vals.length > 0 ? vals[vals.length - 1] : 0;
     const prev = vals.length > 1 ? vals[vals.length - 2] : last;
@@ -490,19 +514,23 @@ export function getUnifiedPainStats(entries: UnifiedHealthEntry[]) {
 }
 
 export function getUnifiedSymptomsStats(entries: UnifiedHealthEntry[]) {
-  const allSymptoms = entries.flatMap(e => e.symptoms);
+  const allSymptoms = entries.flatMap((e) => e.symptoms);
   if (allSymptoms.length === 0) return null;
-  
+
   const byName = new Map<string, { count: number; totalSeverity: number }>();
   for (const s of allSymptoms) {
     const existing = byName.get(s.name) || { count: 0, totalSeverity: 0 };
     byName.set(s.name, { count: existing.count + 1, totalSeverity: existing.totalSeverity + s.severity });
   }
-  
+
   const top = Array.from(byName.entries())
-    .map(([name, data]) => ({ name, count: data.count, avgSeverity: Math.round((data.totalSeverity / data.count) * 10) / 10 }))
+    .map(([name, data]) => ({
+      name,
+      count: data.count,
+      avgSeverity: Math.round((data.totalSeverity / data.count) * 10) / 10,
+    }))
     .sort((a, b) => b.count - a.count);
-  
+
   return {
     total: allSymptoms.length,
     uniqueNames: byName.size,
@@ -559,12 +587,12 @@ export function getUnifiedSymptomSummary(entries: UnifiedHealthEntry[], days = 3
 }
 
 export function getUnifiedNeuroStats(entries: UnifiedHealthEntry[]) {
-  const neuroEntries = entries.filter(e => e.neuro && e.neuro.totalScore > 0);
+  const neuroEntries = entries.filter((e) => e.neuro && e.neuro.totalScore > 0);
   if (neuroEntries.length === 0) return null;
-  
-  const scores = neuroEntries.map(e => e.neuro!.totalScore);
+
+  const scores = neuroEntries.map((e) => e.neuro!.totalScore);
   const avg = scores.reduce((s, v) => s + v, 0) / scores.length;
-  
+
   return {
     count: neuroEntries.length,
     avg: Math.round(avg * 10) / 10,
@@ -573,12 +601,12 @@ export function getUnifiedNeuroStats(entries: UnifiedHealthEntry[]) {
 }
 
 export function getUnifiedAcneStats(entries: UnifiedHealthEntry[]) {
-  const acneEntries = entries.filter(e => e.acne && e.acne.totalScore > 0);
+  const acneEntries = entries.filter((e) => e.acne && e.acne.totalScore > 0);
   if (acneEntries.length === 0) return null;
-  
-  const scores = acneEntries.map(e => e.acne!.totalScore);
+
+  const scores = acneEntries.map((e) => e.acne!.totalScore);
   const avg = scores.reduce((s, v) => s + v, 0) / scores.length;
-  
+
   return {
     count: acneEntries.length,
     avg: Math.round(avg * 10) / 10,
@@ -587,12 +615,12 @@ export function getUnifiedAcneStats(entries: UnifiedHealthEntry[]) {
 }
 
 export function getUnifiedHematoStats(entries: UnifiedHealthEntry[]) {
-  const hematoEntries = entries.filter(e => e.hemato && e.hemato.totalScore > 0);
+  const hematoEntries = entries.filter((e) => e.hemato && e.hemato.totalScore > 0);
   if (hematoEntries.length === 0) return null;
-  
-  const scores = hematoEntries.map(e => e.hemato!.totalScore);
+
+  const scores = hematoEntries.map((e) => e.hemato!.totalScore);
   const avg = scores.reduce((s, v) => s + v, 0) / scores.length;
-  
+
   return {
     count: hematoEntries.length,
     avg: Math.round(avg * 10) / 10,
@@ -600,23 +628,33 @@ export function getUnifiedHematoStats(entries: UnifiedHealthEntry[]) {
   };
 }
 
-export function getUnifiedTodayStatus(entries: UnifiedHealthEntry[]): { status: 'ok' | 'watch' | 'alert'; message: string; color: string } | null {
+export function getUnifiedTodayStatus(
+  entries: UnifiedHealthEntry[],
+): { status: 'ok' | 'watch' | 'alert'; message: string; color: string } | null {
   const today = todayIso();
-  const todayEntry = entries.find(e => e.date === today);
+  const todayEntry = entries.find((e) => e.date === today);
   if (!todayEntry) return null;
 
   const issues: string[] = [];
   let maxSeverity: 'ok' | 'watch' | 'alert' = 'ok';
 
   if (todayEntry.pain) {
-    const maxZone = Math.max(...Object.values(todayEntry.pain.zones).filter(v => Number.isFinite(v)));
-    if (maxZone >= 7) { issues.push(`Боль ${maxZone}/10`); maxSeverity = 'alert'; }
-    else if (maxZone >= 4) { issues.push(`Боль ${maxZone}/10`); maxSeverity = 'watch'; }
+    const maxZone = Math.max(...Object.values(todayEntry.pain.zones).filter((v) => Number.isFinite(v)));
+    if (maxZone >= 7) {
+      issues.push(`Боль ${maxZone}/10`);
+      maxSeverity = 'alert';
+    } else if (maxZone >= 4) {
+      issues.push(`Боль ${maxZone}/10`);
+      maxSeverity = 'watch';
+    }
   }
 
   if (todayEntry.symptoms.length > 0) {
-    const maxSym = Math.max(...todayEntry.symptoms.map(s => s.severity));
-    if (maxSym >= 4) { issues.push(`Симптом ${maxSym}/5`); maxSeverity = maxSeverity === 'alert' ? 'alert' : 'watch'; }
+    const maxSym = Math.max(...todayEntry.symptoms.map((s) => s.severity));
+    if (maxSym >= 4) {
+      issues.push(`Симптом ${maxSym}/5`);
+      maxSeverity = maxSeverity === 'alert' ? 'alert' : 'watch';
+    }
   }
 
   if (todayEntry.neuro && todayEntry.neuro.totalScore >= 4) {

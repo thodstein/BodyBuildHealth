@@ -230,6 +230,67 @@ describe('пришли из карточки атлета', () => {
     expect(select.value).toBe('ghost');
     expect(select.textContent).toContain('атлет удалён');
   });
+
+  it('удалённого атлета можно снять даже без списка атлетов', () => {
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Созвон', date: today, athleteId: 'ghost' }, { id: 't' }).store,
+    );
+    const { container } = render(<ProfilePlannerTab />);
+    fireEvent.click(container.querySelector('[data-planner="open"]') as HTMLElement);
+    const select = container.querySelector('[data-planner="detail-athlete"]') as HTMLSelectElement;
+    expect(select).not.toBeNull();
+    expect(select.value).toBe('ghost');
+    expect(select.textContent).toContain('атлет удалён');
+    fireEvent.change(select, { target: { value: '' } });
+    fireEvent.click(container.querySelector('[data-planner="detail-save"]') as HTMLElement);
+    expect(readCoachPlanner(localStorage).items[0].athleteId).toBeNull();
+  });
+
+  it('initialAthleteId синхронизируется при смене пропа', () => {
+    let coach = setCoachEnabled(emptyCoachState(), true);
+    coach = addCoachAthlete(coach, { name: 'Иван' }, { id: 'a1' }).state;
+    coach = addCoachAthlete(coach, { name: 'Пётр' }, { id: 'a2' }).state;
+    writeCoachState(localStorage, coach);
+    const { container, rerender } = render(<ProfilePlannerTab initialAthleteId="a1" />);
+    expect((container.querySelector('[data-planner="athlete"]') as HTMLSelectElement).value).toBe('a1');
+    rerender(<ProfilePlannerTab initialAthleteId="a2" />);
+    expect((container.querySelector('[data-planner="athlete"]') as HTMLSelectElement).value).toBe('a2');
+  });
+});
+
+describe('синхронизация с виджетом и фокусом', () => {
+  it('фокус перечитывает he_coach_planner, записанный виджетом, а добавление не стирает его', () => {
+    const { container } = render(<ProfilePlannerTab />);
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Задача виджета', date: today }, { id: 'widget' }).store,
+    );
+    // Виджет пишет в том же окне без storage-события.
+    expect(items(container)).toHaveLength(0);
+    fireEvent(window, new Event('focus'));
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('Задача виджета');
+
+    addTask(container, 'Задача из планёра');
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved.map((t) => t.title)).toEqual(expect.arrayContaining(['Задача виджета', 'Задача из планёра']));
+    expect(saved).toHaveLength(2);
+  });
+
+  it('правка из устаревшего состояния не затирает задачу, добавленную виджетом', () => {
+    const { container } = render(<ProfilePlannerTab />);
+    // Виджет успел записать задачу, а React ещё не перечитывал хранилище.
+    writeCoachPlanner(
+      localStorage,
+      addCoachTask(emptyCoachPlanner(), { title: 'Новая из виджета', date: today }, { id: 'widget' }).store,
+    );
+    addTask(container, 'Добавлена в приложении');
+    const saved = readCoachPlanner(localStorage).items;
+    expect(saved).toHaveLength(2);
+    expect(saved.map((t) => t.title)).toEqual(expect.arrayContaining(['Новая из виджета', 'Добавлена в приложении']));
+    expect(items(container)).toHaveLength(2);
+  });
 });
 
 describe('авто-события из приложения', () => {

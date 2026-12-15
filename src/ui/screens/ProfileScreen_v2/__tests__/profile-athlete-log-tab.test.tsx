@@ -5,7 +5,7 @@
  * сводка считает только арифметику (без веса — не в тоннаже), «лучший подход»
  * подписан как максимум среди записей, удаление — через подтверждение.
  */
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { ProfileAthleteLogTab } from '../ProfileAthleteLogTab';
 import { localIsoDate } from '../../../../core/local-date';
@@ -15,14 +15,28 @@ import {
   setCoachEnabled,
   writeCoachState,
 } from '../../../../engines/coach/coach-mode.engine';
-import { readCoachLog, writeCoachLog, emptyCoachLog } from '../../../../engines/coach/coach-athlete-log.engine';
+import {
+  COACH_LOG_DAMAGED_KEY,
+  COACH_LOG_KEY,
+  readCoachLog,
+  writeCoachLog,
+  emptyCoachLog,
+} from '../../../../engines/coach/coach-athlete-log.engine';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 afterEach(() => {
   cleanup();
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
 });
 
 const seedAthletes = () => {
@@ -51,6 +65,8 @@ describe('пустые состояния', () => {
     const { container } = render(<ProfileAthleteLogTab />);
     expect(container.querySelector('[data-log="no-athletes"]')).not.toBeNull();
     expect(container.querySelector('[data-log="form"]')).toBeNull();
+    expect(container.querySelector('[data-log="no-athletes"]')?.textContent).toContain('Режим тренера');
+    expect(container.querySelector('[data-log="no-athletes"]')?.textContent).not.toContain('во вкладке «Тренер»');
   });
 
   it('у атлета без записей — подсказка, а не пустой экран', () => {
@@ -169,12 +185,32 @@ describe('список и удаление', () => {
       version: 1,
       items: [
         {
-          id: 'l1', athleteId: 'a1', date: '2026-11-04', kind: 'lift', exercise: 'Присед',
-          sets: 3, reps: 5, weightKg: 100, rpe: null, note: '', createdAt: 'x', updatedAt: 'x',
+          id: 'l1',
+          athleteId: 'a1',
+          date: '2026-11-04',
+          kind: 'lift',
+          exercise: 'Присед',
+          sets: 3,
+          reps: 5,
+          weightKg: 100,
+          rpe: null,
+          note: '',
+          createdAt: 'x',
+          updatedAt: 'x',
         },
         {
-          id: 'l2', athleteId: 'a2', date: '2026-11-04', kind: 'lift', exercise: 'Жим',
-          sets: 3, reps: 5, weightKg: 80, rpe: null, note: '', createdAt: 'x', updatedAt: 'x',
+          id: 'l2',
+          athleteId: 'a2',
+          date: '2026-11-04',
+          kind: 'lift',
+          exercise: 'Жим',
+          sets: 3,
+          reps: 5,
+          weightKg: 80,
+          rpe: null,
+          note: '',
+          createdAt: 'x',
+          updatedAt: 'x',
         },
       ],
     };
@@ -196,5 +232,101 @@ describe('список и удаление', () => {
     cleanup();
     const { container: ghost } = render(<ProfileAthleteLogTab initialAthleteId="ghost" />);
     expect((ghost.querySelector('[data-log="athlete"]') as HTMLSelectElement).value).toBe('a1');
+  });
+
+  it('кнопка удаления — тап-таргет не меньше 44px', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    addLift(container, 'Присед', '3', '5', '100');
+    const del = container.querySelector('[data-log="delete"]') as HTMLElement;
+    expect(del.style.minHeight).toBe('44px');
+  });
+
+  it('старые записи доступны по «Показать ещё», а не обрезаны на 50 навсегда', () => {
+    seedAthletes();
+    const rows = Array.from({ length: 60 }, (_, i) => ({
+      id: `l${i}`,
+      athleteId: 'a1',
+      date: `2026-11-${String((i % 28) + 1).padStart(2, '0')}`,
+      kind: 'lift' as const,
+      exercise: `Упражнение ${i}`,
+      sets: 3,
+      reps: 5,
+      weightKg: 100,
+      rpe: null,
+      note: '',
+      createdAt: `2026-11-01T00:00:${String(i).padStart(2, '0')}.000Z`,
+      updatedAt: '2026-11-01T00:00:00.000Z',
+    }));
+    writeCoachLog(localStorage, { version: 1, items: rows });
+    const { container } = render(<ProfileAthleteLogTab />);
+    expect(items(container)).toHaveLength(50);
+    const more = container.querySelector('[data-log="more"]') as HTMLElement;
+    expect(more.textContent).toContain('Показать ещё');
+    fireEvent.click(more);
+    expect(items(container)).toHaveLength(60);
+    expect(container.querySelector('[data-log="more"]')).toBeNull();
+  });
+
+  it('правка записи заполняет форму и обновляет запись, а не добавляет вторую', () => {
+    seedAthletes();
+    const { container } = render(<ProfileAthleteLogTab />);
+    addLift(container, 'Присед', '3', '5', '120', '8');
+    fireEvent.click(container.querySelector('[data-log="edit"]') as HTMLElement);
+    expect(container.querySelector('[data-log="form-title"]')?.textContent).toContain('Правка записи');
+    expect((container.querySelector('[data-log="exercise"]') as HTMLInputElement).value).toBe('Присед');
+    expect((container.querySelector('[data-log="weight"]') as HTMLInputElement).value).toBe('120');
+    set(container, 'reps', '3');
+    set(container, 'weight', '130');
+    set(container, 'note', 'полегче');
+    fireEvent.click(container.querySelector('[data-log="save"]') as HTMLElement);
+
+    expect(items(container)).toHaveLength(1);
+    expect(items(container)[0].textContent).toContain('3×3 × 130 кг');
+    expect(items(container)[0].textContent).toContain('полегче');
+    const saved = readCoachLog(localStorage);
+    expect(saved.items).toHaveLength(1);
+    expect(saved.items[0]).toMatchObject({ reps: 3, weightKg: 130, note: 'полегче' });
+    expect((container.querySelector('[data-log="form-title"]') as HTMLElement).textContent).toContain('Новая запись');
+  });
+});
+
+describe('хранение и честные ошибки', () => {
+  it('отказ квоты объясняется и не меняет список записей', () => {
+    seedAthletes();
+    const real = window.localStorage;
+    const fake = {
+      getItem: (key: string) => real.getItem(key),
+      setItem: (key: string, value: string) => {
+        if (key === COACH_LOG_KEY) throw new Error('QuotaExceededError');
+        real.setItem(key, value);
+      },
+      removeItem: (key: string) => real.removeItem(key),
+      clear: () => real.clear(),
+      key: (i: number) => real.key(i),
+      get length() {
+        return real.length;
+      },
+    } as unknown as Storage;
+    const spy = vi.spyOn(globalThis, 'localStorage', 'get').mockReturnValue(fake);
+    try {
+      const { container } = render(<ProfileAthleteLogTab />);
+      addLift(container, 'Присед', '3', '5', '100');
+      expect(container.querySelector('[data-log="error"]')?.textContent).toContain('не сохранено');
+      expect(items(container)).toHaveLength(0);
+    } finally {
+      spy.mockRestore();
+    }
+    expect(readCoachLog(localStorage).items).toHaveLength(0);
+  });
+
+  it('повреждённый стор не затирается молча: сырое значение копируется перед записью', () => {
+    seedAthletes();
+    const corrupt = '{ это не json';
+    localStorage.setItem(COACH_LOG_KEY, corrupt);
+    const { container } = render(<ProfileAthleteLogTab />);
+    addLift(container, 'Присед', '3', '5', '100');
+    expect(localStorage.getItem(COACH_LOG_DAMAGED_KEY)).toBe(corrupt);
+    expect(readCoachLog(localStorage).items).toHaveLength(1);
   });
 });

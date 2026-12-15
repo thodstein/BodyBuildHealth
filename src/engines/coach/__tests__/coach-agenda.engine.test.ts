@@ -519,3 +519,129 @@ describe('сбор событий', () => {
     });
   });
 });
+
+describe('отметка еды из настоящего дневника питания', () => {
+  const plan = (meals: unknown[]) => ({
+    date: MON,
+    dayPlan: { meals },
+  });
+
+  it('читает nutrition_diary_v2 и сопоставляет breakfast → «Завтрак»', () => {
+    const storage = mem({
+      he_nutrition_active_plan_v1: plan([
+        { type: 'breakfast', label: 'Завтрак', time: '08:00', items: [{ id: 'oats', name: 'Овсянка' }] },
+      ]),
+      nutrition_diary_v2: {
+        __version: 2,
+        [MON]: { meals: { Завтрак: [{ name: 'Овсянка', kcal: 300, p: 10, f: 5, c: 40 }] } },
+      },
+    });
+    const rows = collectAgenda(storage, { from: MON, to: MON, today: MON, sources: ['meals'] });
+    expect(rows).toHaveLength(1);
+    expect(rows[0].done).toBe(true);
+  });
+
+  it('сопоставляет lunch/dinner/snack и подписи без учёта регистра', () => {
+    const storage = mem({
+      he_nutrition_active_plan_v1: plan([
+        { type: 'lunch', label: 'Обед', time: '13:00', items: [{ id: 'rice', name: 'Рис' }] },
+        { type: 'dinner', label: 'Ужин', time: '19:00', items: [{ id: 'fish', name: 'Рыба' }] },
+        { type: 'snack', label: 'Перекус', time: '16:00', items: [{ id: 'nut', name: 'Орехи' }] },
+        { type: 'custom_meal', label: 'Мой приём', time: '12:00', items: [{ id: 'egg', name: 'Яйца' }] },
+      ]),
+      nutrition_diary_v2: {
+        [MON]: {
+          meals: {
+            ' обед ': [{ name: 'Рис', kcal: 200, p: 5, f: 1, c: 40 }],
+            УЖИН: [{ name: 'Рыба', kcal: 250, p: 30, f: 12, c: 0 }],
+            Перекус: [{ name: 'Орехи', kcal: 150, p: 5, f: 12, c: 5 }],
+            ' мой   приём ': [{ name: 'Яйца', kcal: 140, p: 12, f: 10, c: 1 }],
+          },
+        },
+      },
+    });
+    const rows = collectAgenda(storage, { from: MON, to: MON, today: MON, sources: ['meals'] });
+    expect(rows).toHaveLength(4);
+    expect(rows.every((r) => r.done)).toBe(true);
+  });
+
+  it('старый ключ he_diary_v2 остаётся запасным и английские ключи еще читаются', () => {
+    const storage = mem({
+      he_nutrition_active_plan_v1: plan([
+        { type: 'breakfast', label: 'Завтрак', time: '08:00', items: [{ id: 'oats', name: 'Овсянка' }] },
+      ]),
+      he_diary_v2: { [MON]: { meals: { breakfast: [{ name: 'Овсянка', kcal: 300 }] } } },
+    });
+    const rows = collectAgenda(storage, { from: MON, to: MON, today: MON, sources: ['meals'] });
+    expect(rows[0].done).toBe(true);
+  });
+});
+
+describe('корзина фармы и БАДов из реальных экранов', () => {
+  it('реальные id фармы без category попадают в pharma_shop, БАДы — в supp_shop', () => {
+    const storage = mem({
+      supportCart: [
+        { id: 'test_enan', name: 'Тестостерон энантат', dose: '250 мг', timing: 'daily' },
+        { id: 'methand', name: 'Метандиенон', dose: '30 мг', timing: 'daily' },
+        { id: 'creatine', name: 'Креатин', dose: '5 г', timing: 'daily' },
+        { id: 'whey', name: 'Протеин', dose: '30 г', timing: 'daily' },
+      ],
+    });
+    const rows = collectAgenda(storage, {
+      from: MON,
+      to: '2026-11-09',
+      today: '2026-11-06',
+      sources: ['supp_shop', 'pharma_shop'],
+    });
+    const pharmaCart = rows.find((r) => r.source === 'pharma_shop' && r.id.includes(':cart'));
+    const suppCart = rows.find((r) => r.source === 'supp_shop');
+    expect(pharmaCart?.title).toContain('2 поз.');
+    expect(pharmaCart?.detail).toContain('Тестостерон');
+    expect(pharmaCart?.detail).toContain('Метандиенон');
+    expect(pharmaCart?.detail).not.toContain('Креатин');
+    expect(suppCart?.title).toContain('2 поз.');
+    expect(suppCart?.detail).toContain('Креатин');
+    expect(suppCart?.detail).toContain('Протеин');
+    expect(suppCart?.detail).not.toContain('Тестостерон');
+  });
+});
+
+describe('анализы учитывают препараты из профиля', () => {
+  it('оральный препарат из currentSubstances включает триггер-контроль', () => {
+    const storage = mem({
+      he_profile_v2: {
+        settings: {
+          pharma: {
+            courseStartDate: '2026-11-09',
+            phase: 'on_cycle',
+            currentSubstances: [
+              { id: 'methand', name: 'Метандиенон', doseMg: 30, unit: 'mg', route: 'oral', startWeek: 0, endWeek: 6 },
+            ],
+          },
+        },
+      },
+    });
+    const rows = collectAgenda(storage, {
+      from: '2026-11-09',
+      to: '2026-12-14',
+      today: '2026-11-09',
+      sources: ['labs'],
+    });
+    const trigger = rows.find((r) => r.title.includes('Препарат-триггер'));
+    expect(trigger).toBeTruthy();
+    expect(trigger?.date).toBe('2026-11-23'); // 2-я неделя курса
+    expect(trigger?.detail).toContain('ALT');
+
+    const empty = collectAgenda(
+      mem({
+        he_profile_v2: {
+          settings: {
+            pharma: { courseStartDate: '2026-11-09', phase: 'on_cycle', currentSubstances: [] },
+          },
+        },
+      }),
+      { from: '2026-11-09', to: '2026-12-14', today: '2026-11-09', sources: ['labs'] },
+    );
+    expect(empty.some((r) => r.title.includes('Препарат-триггер'))).toBe(false);
+  });
+});

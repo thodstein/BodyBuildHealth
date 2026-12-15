@@ -14,15 +14,18 @@ import {
   FormBanner,
   fieldInput,
   fieldLabel,
-  btnPrimary,
-  btnGhost,
   useDiaryDraft,
   TodayChip,
   lastEntryOf,
   findByDate,
   daysSince,
 } from './diary-modals';
-import { validateCardioLogFields, sanitizeCardioSport, CARDIO_SPORTS, CARDIO_SPORT_RU } from '../../../engines/lms/cardio-diary.engine';
+import {
+  validateCardioLogFields,
+  sanitizeCardioSport,
+  CARDIO_SPORTS,
+  CARDIO_SPORT_RU,
+} from '../../../engines/lms/cardio-diary.engine';
 
 const CARDIO_TYPES = [
   { id: 'zone2', label: 'Zone 2', color: '#4ade80' },
@@ -52,7 +55,17 @@ interface AddCardioModalProps {
 }
 
 const initialDraft = (): CardioDraft => {
-  const last = lastEntryOf(loadCardioLog() as { date?: string; type?: string; durationMin?: number; rpe?: number; avgHr?: number; distanceKm?: number; sport?: string }[]);
+  const last = lastEntryOf(
+    loadCardioLog() as {
+      date?: string;
+      type?: string;
+      durationMin?: number;
+      rpe?: number;
+      avgHr?: number;
+      distanceKm?: number;
+      sport?: string;
+    }[],
+  );
   return {
     date: todayIso(),
     type: last?.type || 'zone2',
@@ -67,11 +80,7 @@ const initialDraft = (): CardioDraft => {
   };
 };
 
-export const AddCardioModal: React.FC<AddCardioModalProps> = ({
-  open,
-  onClose,
-  onSave,
-}) => {
+export const AddCardioModal: React.FC<AddCardioModalProps> = ({ open, onClose, onSave }) => {
   const [draft, setDraft, resetDraft] = useDiaryDraft<CardioDraft>(CARDIO_DRAFT_KEY, initialDraft);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,23 +100,28 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({
     }
   }, [open]);
 
-  const existing = useMemo(
-    () => {
+  const existing = useMemo(() => {
+    try {
       const raw = localStorage.getItem('he_cardio_sessions');
       if (!raw) return null;
       const log = JSON.parse(raw);
       if (!Array.isArray(log)) return null;
       return log.find((e: any) => e.date === draft.date);
-    },
-    [draft.date],
-  );
+    } catch {
+      return null;
+    }
+  }, [draft.date]);
 
-  const warnings = useMemo(() => validateCardioLogFields({ rpe: draft.rpe, hr: draft.hr, km: draft.km, minutes: draft.durationMin }), [draft.rpe, draft.hr, draft.km, draft.durationMin]);
+  const warnings = useMemo(
+    () => validateCardioLogFields({ rpe: draft.rpe, hr: draft.hr, km: draft.km, minutes: draft.durationMin }),
+    [draft.rpe, draft.hr, draft.km, draft.durationMin],
+  );
   const hasWarnings = Object.keys(warnings).length > 0;
 
   const handleSave = () => {
-    const dur = Math.max(5, Math.min(180, Number(draft.durationMin) || 30));
+    const dur = Math.max(1, Math.min(600, Math.round(Number(draft.durationMin) || 30)));
     const entry = {
+      id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
       date: draft.date,
       type: draft.type,
       durationMin: dur,
@@ -138,26 +152,46 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({
       subtitle={existing ? `Запись за ${existing.date} будет заменена` : 'Тип, минуты, ЧСС, RPE, км'}
       width={420}
       onSubmit={handleSave}
-      fill={{ current: (draft.type && draft.durationMin ? 2 : 0) + (draft.rpe ? 1 : 0) + (draft.hr ? 1 : 0) + (draft.km ? 1 : 0), total: 5 }}
+      fill={{
+        current:
+          (draft.type && draft.durationMin ? 2 : 0) + (draft.rpe ? 1 : 0) + (draft.hr ? 1 : 0) + (draft.km ? 1 : 0),
+        total: 5,
+      }}
     >
       {hasWarnings && <FormBanner tone="warning">{Object.values(warnings).join(' · ')}</FormBanner>}
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, marginBottom: 8 }}>
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(160px,1fr))', gap: 8, marginBottom: 8 }}
+      >
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
           Дата
-          <input style={{ ...fieldInput, width: '100%' }} type="date" value={draft.date} onChange={(e) => setDraft((p) => ({ ...p, date: e.target.value }))} />
+          <input
+            style={{ ...fieldInput, width: '100%' }}
+            type="date"
+            value={draft.date}
+            onChange={(e) => setDraft((p) => ({ ...p, date: e.target.value }))}
+          />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
           Тип
-          <select style={{ ...fieldInput, width: '100%' }} value={draft.type} onChange={(e) => setDraft((p) => ({ ...p, type: e.target.value }))}>
+          <select
+            style={{ ...fieldInput, width: '100%' }}
+            value={draft.type}
+            onChange={(e) => setDraft((p) => ({ ...p, type: e.target.value }))}
+          >
             {CARDIO_TYPES.map((t) => (
-              <option key={t.id} value={t.id}>{t.label}</option>
+              <option key={t.id} value={t.id}>
+                {t.label}
+              </option>
             ))}
           </select>
         </label>
       </div>
 
-      <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }} data-cardio="modal-sport">
+      <div
+        style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center', marginBottom: 8 }}
+        data-cardio="modal-sport"
+      >
         <span style={{ fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>Дисциплина:</span>
         {CARDIO_SPORTS.map((s) => (
           <button
@@ -168,45 +202,86 @@ export const AddCardioModal: React.FC<AddCardioModalProps> = ({
             aria-pressed={sanitizeCardioSport(draft.sport) === s}
             aria-label={`Дисциплина: ${CARDIO_SPORT_RU[s]}`}
             style={{
-              minHeight: 44, padding: '0 12px', borderRadius: 12, fontSize: 12, fontWeight: 600,
-              color: '#fff', cursor: 'pointer',
+              minHeight: 44,
+              padding: '0 12px',
+              borderRadius: 12,
+              fontSize: 12,
+              fontWeight: 600,
+              color: '#fff',
+              cursor: 'pointer',
               background: sanitizeCardioSport(draft.sport) === s ? 'rgba(74,222,128,0.16)' : 'rgba(255,255,255,0.05)',
               border: `1px solid ${sanitizeCardioSport(draft.sport) === s ? 'rgba(74,222,128,0.45)' : 'rgba(255,255,255,0.14)'}`,
             }}
           >
-            {sanitizeCardioSport(draft.sport) === s ? '✓ ' : ''}{CARDIO_SPORT_RU[s]}
+            {sanitizeCardioSport(draft.sport) === s ? '✓ ' : ''}
+            {CARDIO_SPORT_RU[s]}
           </button>
         ))}
       </div>
 
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(100px,1fr))', gap: 8, marginBottom: 8 }}>
+      <div
+        style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(100px,1fr))', gap: 8, marginBottom: 8 }}
+      >
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
           Минуты
-          <input style={{ ...fieldInput, width: '100%' }} type="number" min="1" max="300" value={draft.durationMin} onChange={(e) => setDraft((p) => ({ ...p, durationMin: e.target.value }))} placeholder="30" />
+          <input
+            style={{ ...fieldInput, width: '100%' }}
+            type="number"
+            min="1"
+            max="600"
+            value={draft.durationMin}
+            onChange={(e) => setDraft((p) => ({ ...p, durationMin: e.target.value }))}
+            placeholder="30"
+          />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
           RPE (1–10)
-          <input style={{ ...fieldInput, width: '100%' }} type="number" min="1" max="10" value={draft.rpe} onChange={(e) => setDraft((p) => ({ ...p, rpe: e.target.value }))} placeholder="7" />
+          <input
+            style={{ ...fieldInput, width: '100%' }}
+            type="number"
+            min="1"
+            max="10"
+            value={draft.rpe}
+            onChange={(e) => setDraft((p) => ({ ...p, rpe: e.target.value }))}
+            placeholder="7"
+          />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
           ЧСС
-          <input style={{ ...fieldInput, width: '100%' }} type="number" min="50" max="220" value={draft.hr} onChange={(e) => setDraft((p) => ({ ...p, hr: e.target.value }))} placeholder="140" />
+          <input
+            style={{ ...fieldInput, width: '100%' }}
+            type="number"
+            min="50"
+            max="220"
+            value={draft.hr}
+            onChange={(e) => setDraft((p) => ({ ...p, hr: e.target.value }))}
+            placeholder="140"
+          />
         </label>
         <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
           Км
-          <input style={{ ...fieldInput, width: '100%' }} type="number" step="0.1" min="0" max="100" value={draft.km} onChange={(e) => setDraft((p) => ({ ...p, km: e.target.value }))} placeholder="5" />
+          <input
+            style={{ ...fieldInput, width: '100%' }}
+            type="number"
+            step="0.1"
+            min="0"
+            max="100"
+            value={draft.km}
+            onChange={(e) => setDraft((p) => ({ ...p, km: e.target.value }))}
+            placeholder="5"
+          />
         </label>
       </div>
 
       <label style={{ display: 'grid', gap: 4, fontSize: 11, color: colors.textMuted, fontWeight: 600, marginTop: 4 }}>
         Заметка
-        <textarea style={{ ...fieldInput, width: '100%', minHeight: 50, resize: 'vertical' }} value={draft.notes} onChange={(e) => setDraft((p) => ({ ...p, notes: e.target.value }))} placeholder="Ощущения, маршрут, темп..." />
+        <textarea
+          style={{ ...fieldInput, width: '100%', minHeight: 50, resize: 'vertical' }}
+          value={draft.notes}
+          onChange={(e) => setDraft((p) => ({ ...p, notes: e.target.value }))}
+          placeholder="Ощущения, маршрут, темп..."
+        />
       </label>
-
-      <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-        <button type="submit" style={{ ...btnPrimary('#4ade80'), flex: 1 }}>Сохранить</button>
-        <button type="button" onClick={onClose} style={{ ...btnGhost, flex: 1 }}>Отмена</button>
-      </div>
     </DiaryModalShell>
   );
 };

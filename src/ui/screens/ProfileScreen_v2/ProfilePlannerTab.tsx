@@ -15,8 +15,9 @@
  * Чего сознательно НЕТ, чтобы не обещать лишнего:
  *  • фантомных будущих вхождений: серия появляется после закрытия задачи и
  *    только по выбранному правилу (день/через день/дни недели/интервал);
- *  • пушей и локальных уведомлений: «напоминание» — это время-подсказка в
- *    карточке, планёр ничего не отправляет;
+ *  • собственного планировщика уведомлений: после правок планёр вызывает
+ *    syncDueNotifications, но реальные пуши ставятся только при включённых
+ *    уведомлениях/разрешении в общем слое core/notifications;
  *  • автопереноса просроченных: задача остаётся в своём дне, пока её не закроют,
  *    и показывается отдельным блоком — «сгоревших» задач не бывает.
  *
@@ -33,6 +34,7 @@ import { NativeIcon } from '../../native/NativeIcons';
 import { colors, withAlpha } from './ui';
 import { localIsoDate, shiftIsoDate } from '../../../core/local-date';
 import { readCoachState } from '../../../engines/coach/coach-mode.engine';
+import { syncDueNotifications } from '../../../core/notifications';
 import {
   COACH_MONTH_LABELS,
   COACH_PLANNER_MAX,
@@ -244,11 +246,50 @@ const fmtHuman = (iso: string): string => {
   return d.toLocaleDateString('ru-RU', { weekday: 'short', day: 'numeric', month: 'long' });
 };
 
+/**
+ * Переносит правку пользователя (base → next) на свежее хранилище (current).
+ * Нужно, когда виджет успел записать задачу в he_coach_planner без события
+ * storage: добавления виджета сохраняются, чужие правки нетронутых задач не
+ * затираются, а действие пользователя (включая удаление) остаётся в силе.
+ */
+const rebasePlannerChange = (
+  base: CoachPlannerStore,
+  next: CoachPlannerStore,
+  current: CoachPlannerStore,
+): CoachPlannerStore => {
+  const baseById = new Map(base.items.map((t) => [t.id, t]));
+  const currentById = new Map(current.items.map((t) => [t.id, t]));
+  const out: CoachTask[] = [];
+  const seen = new Set<string>();
+  for (const task of next.items) {
+    if (seen.has(task.id)) continue;
+    const prev = baseById.get(task.id);
+    const fresh = currentById.get(task.id);
+    if (!prev) {
+      out.push(task);
+    } else if (JSON.stringify(prev) === JSON.stringify(task)) {
+      // Пользователь эту задачу не менял — оставляем свежую версию из хранилища.
+      if (fresh) out.push(fresh);
+    } else {
+      // Пользователь изменил задачу — его правка приоритетнее.
+      out.push(task);
+    }
+    seen.add(task.id);
+  }
+  // Внешние добавления сохраняем; удалённые пользователем не воскрешаем.
+  for (const task of current.items) {
+    if (seen.has(task.id) || baseById.has(task.id)) continue;
+    out.push(task);
+    seen.add(task.id);
+  }
+  return { version: 1, items: out };
+};
+
 export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ initialAthleteId }) => {
   // Не мемоизируем: приложение может жить открытым через полночь — «сегодня»
   // должно пересчитываться на следующем рендере, а не застывать на дате входа.
   const today = localIsoDate();
-  const athletes = useMemo(() => readCoachState(ls()).athletes, []);
+  const [athletes, setAthletes] = useState(() => readCoachState(ls()).athletes);
   const [store, setStore] = useState<CoachPlannerStore>(() => readCoachPlanner(ls()));
   const [cursor, setCursor] = useState<{ year: number; month: number }>(() => {
     const d = new Date(`${today}T00:00:00`);
@@ -306,6 +347,9 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     // сами задачи с фильтрами, иначе вкладки расходятся.
     const bump = (reloadPlanner: boolean) => {
       if (reloadPlanner) {
+        // Виджет пишет he_coach_planner в этом же окне и не шлёт storage —
+        // перечитываем хранилище при возврате фокуса/видимости.
+        setAthletes(readCoachState(ls()).athletes);
         setStore(readCoachPlanner(ls()));
         setFilters(readCoachFilters(ls()));
         setSources(readAgendaSources(ls()));
@@ -313,10 +357,10 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       setTimeOverrides(readAgendaTimeOverrides(ls()));
       setRefreshTick((t) => t + 1);
     };
-    const onFocus = () => bump(false);
+    const onFocus = () => bump(true);
     const onStorage = () => bump(true);
     const onVisible = () => {
-      if (typeof document !== 'undefined' && document.visibilityState === 'visible') bump(false);
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') bump(true);
     };
     window.addEventListener('focus', onFocus);
     window.addEventListener('storage', onStorage);
@@ -327,6 +371,23 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       document.removeEventListener('visibilitychange', onVisible);
     };
   }, []);
+
+  // Карточка/черновик могли прийти с другим initialAthleteId — синхронизируем
+  // выбор, но фантомного (удалённого) атлета не подставляем.
+  useEffect(() => {
+    if (!initialAthleteId) return;
+    setAthleteId(athletes.some((a) => a.id === initialAthleteId) ? initialAthleteId : '');
+  }, [initialAthleteId, athletes]);
+
+  // «Точно?» не должно жить вечно: спустя время подтверждение сбрасывается,
+  // иначе случайное нажатие ✕ гораздо позже удалит задачу без второго клика.
+  useEffect(() => {
+    if (!confirmDeleteId) return;
+    const timer = setTimeout(() => {
+      setConfirmDeleteId((current) => (current === confirmDeleteId ? null : current));
+    }, 4000);
+    return () => clearTimeout(timer);
+  }, [confirmDeleteId]);
 
   // Esc закрывает карточку или отменяет «Точно?» — не только мышью.
   useEffect(() => {
@@ -350,8 +411,15 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   const nameOf = (id: string | null): string => (id ? (athletes.find((a) => a.id === id)?.name ?? 'атлет удалён') : '');
 
   const apply = (next: CoachPlannerStore) => {
-    writeCoachPlanner(ls(), next);
-    setStore(next);
+    const storage = ls();
+    const current = readCoachPlanner(storage);
+    // Если хранилище изменилось в обход React (виджет/другая вкладка) — не
+    // перезаписываем чужие добавления, а переносим на них правку пользователя.
+    const merged = JSON.stringify(current) === JSON.stringify(store) ? next : rebasePlannerChange(store, next, current);
+    writeCoachPlanner(storage, merged);
+    setStore(merged);
+    // Напоминания задач пересобираются после любой успешной правки планера.
+    void syncDueNotifications().catch(() => {});
   };
 
   const grid = useMemo(() => buildCoachMonthGrid(cursor.year, cursor.month, today), [cursor, today]);
@@ -630,6 +698,14 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
       const visible = filterTags.some((tag) => added.includes(tag.toLowerCase()));
       if (!visible) setFilterTags([]);
     }
+    // Следующая задача не должна молча унаследовать повтор/приоритет/список
+    // предыдущей; атлет возвращается к контексту карточки, если он задан.
+    setPriority('none');
+    setList('inbox');
+    setRepeat('none');
+    setRepeatDays([]);
+    setRepeatInterval(COACH_REPEAT_INTERVAL_DEFAULT);
+    setAthleteId(initialAthleteId && athletes.some((a) => a.id === initialAthleteId) ? initialAthleteId : '');
   };
 
   const askDelete = (id: string) => {
@@ -666,17 +742,20 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setCursor({ year: d.getFullYear(), month: d.getMonth() });
     setSelected(today);
     setSmart('all');
+    setConfirmDeleteId(null);
   };
 
   const selectIso = (iso: string) => {
     setSelected(iso);
     setSmart('all');
+    setConfirmDeleteId(null);
     const d = new Date(`${iso}T00:00:00`);
     if (!Number.isNaN(d.getTime())) setCursor({ year: d.getFullYear(), month: d.getMonth() });
   };
 
   const selectSmart = (id: CoachSmartListId) => {
     setSmart(id);
+    setConfirmDeleteId(null);
     if (id === 'done') setShowDone(true);
   };
 
@@ -770,6 +849,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
   };
 
   const openDetails = (t: CoachTask) => {
+    setConfirmDeleteId(null);
     if (detailId === t.id) {
       setDetailId(null);
       setDraft(null);
@@ -790,12 +870,29 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
     setDetailError(null);
   };
 
-  /** Увести текущее вхождение серии на следующую дату, не закрывая задачу. */
+  /**
+   * Увести текущее вхождение серии на следующую дату, не закрывая задачу.
+   * Несохранённые правки карточки сначала применяются — как в «Дублировать»:
+   * иначе введённое имя/заметка/время молча терялись бы.
+   */
   const skipOccurrence = () => {
-    if (!detailTask) return;
-    const nextStore = skipCoachRepeat(store, detailTask.id);
-    if (nextStore === store) return;
-    const moved = nextStore.items.find((t) => t.id === detailTask.id);
+    if (!detailId || !draft || !detailTask) return;
+    if (!draft.title.trim()) {
+      setDetailError('Название задачи пустое — напишите, что нужно сделать.');
+      return;
+    }
+    const updated = updateCoachTask(store, detailId, patchFromDraft(draft));
+    if (updated === store) {
+      setDetailError('Проверьте дату — такая не существует.');
+      return;
+    }
+    const nextStore = skipCoachRepeat(updated, detailId);
+    if (nextStore === updated) {
+      // Сдвинуть нечего (например, повтор снят в черновике) — сохраняем правки.
+      apply(updated);
+      return;
+    }
+    const moved = nextStore.items.find((t) => t.id === detailId);
     apply(nextStore);
     closeDetails();
     // Задача не должна «исчезнуть»: показываем день, куда она уехала.
@@ -1061,7 +1158,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               {t.reminder && (
                 <span
                   data-planner="task-reminder"
-                  title="Время-подсказка в карточке: планёр не отправляет уведомления"
+                  title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
                   style={{
                     fontSize: 10,
                     padding: '2px 7px',
@@ -1897,7 +1994,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                     : 'На этот день задач нет.'}
               </div>
             )}
-            {groupCoachTasks(scopeTasks, groupBy).map((group) => (
+            {groupCoachTasks(scopeTasks, groupBy, sortBy).map((group) => (
               <div key={group.key} data-planner="group" data-group={group.key} style={{ marginTop: 10 }}>
                 <div
                   style={{
@@ -2100,8 +2197,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 type="time"
                 value={draft.reminder}
                 onChange={(e) => setDraft((d) => (d ? { ...d, reminder: e.target.value } : d))}
-                aria-label="Время-подсказка задачи"
-                title="Время-подсказка в карточке: планёр не отправляет уведомления"
+                aria-label="Время напоминания задачи"
+                title="Время напоминания: уведомление ставится при включённых уведомлениях и разрешении"
                 data-planner="detail-reminder"
                 style={{ ...inputStyle, minWidth: 108 }}
               />
@@ -2131,26 +2228,24 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                   </option>
                 ))}
               </select>
-              {athletes.length > 0 && (
-                <select
-                  value={draft.athleteId}
-                  onChange={(e) => setDraft((d) => (d ? { ...d, athleteId: e.target.value } : d))}
-                  aria-label="Атлет задачи в карточке"
-                  data-planner="detail-athlete"
-                  style={{ ...inputStyle, flex: '0 1 auto' }}
-                >
-                  <option value="">Без атлета</option>
-                  {/* Удалённого атлета показываем, чтобы привязка не «врала» пустым полем. */}
-                  {draft.athleteId && !athletes.some((a) => a.id === draft.athleteId) && (
-                    <option value={draft.athleteId}>{nameOf(draft.athleteId)}</option>
-                  )}
-                  {athletes.map((a) => (
-                    <option key={a.id} value={a.id}>
-                      {a.name}
-                    </option>
-                  ))}
-                </select>
-              )}
+              <select
+                value={draft.athleteId}
+                onChange={(e) => setDraft((d) => (d ? { ...d, athleteId: e.target.value } : d))}
+                aria-label="Атлет задачи в карточке"
+                data-planner="detail-athlete"
+                style={{ ...inputStyle, flex: '0 1 auto' }}
+              >
+                <option value="">Без атлета</option>
+                {/* Удалённого атлета показываем, чтобы привязка не «врала» пустым полем, и её можно снять. */}
+                {draft.athleteId && !athletes.some((a) => a.id === draft.athleteId) && (
+                  <option value={draft.athleteId}>{nameOf(draft.athleteId)}</option>
+                )}
+                {athletes.map((a) => (
+                  <option key={a.id} value={a.id}>
+                    {a.name}
+                  </option>
+                ))}
+              </select>
               <select
                 value={draft.repeat}
                 onChange={(e) => {
@@ -2282,8 +2377,8 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
               style={{ ...inputStyle, width: '100%' }}
             />
             <div style={{ fontSize: 10.5, color: colors.textSubtle, lineHeight: 1.45 }}>
-              Теги — через запятую, до 10 штук. Второе поле времени — «время-подсказка»: это бейдж в карточке, пуши и
-              локальные уведомления планёр не отправляет.
+              Теги — через запятую, до 10 штук. Второе поле времени — время напоминания: после сохранения планёр
+              пересобирает расписание уведомлений, если уведомления и напоминания задач включены в «Напоминаниях».
             </div>
 
             <div data-planner="subtasks">
@@ -2763,22 +2858,23 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
                 дн.
               </label>
             )}
-            {athletes.length > 0 && (
-              <select
-                value={athleteId}
-                onChange={(e) => setAthleteId(e.target.value)}
-                aria-label="Атлет задачи"
-                data-planner="athlete"
-                style={{ ...inputStyle, flex: '1 1 140px' }}
-              >
-                <option value="">Без атлета</option>
-                {athletes.map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
-              </select>
-            )}
+            <select
+              value={athleteId}
+              onChange={(e) => setAthleteId(e.target.value)}
+              aria-label="Атлет задачи"
+              data-planner="athlete"
+              style={{ ...inputStyle, flex: '1 1 140px' }}
+            >
+              <option value="">Без атлета</option>
+              {athleteId && !athletes.some((a) => a.id === athleteId) && (
+                <option value={athleteId}>{nameOf(athleteId)}</option>
+              )}
+              {athletes.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
             <button type="button" onClick={add} data-planner="add" style={btn('primary')}>
               + Задача
             </button>
@@ -2946,7 +3042,7 @@ export const ProfilePlannerTab: React.FC<{ initialAthleteId?: string }> = ({ ini
         </span>
         <span>
           Планёр — это ваш распорядок: события из разделов подтягиваются на просмотр, время можно поправить только
-          здесь, планёр не меняет чужие планы и не отправляет уведомления.
+          здесь, планёр не меняет чужие планы; напоминания задач ставятся через общий слой уведомлений.
         </span>
       </div>
     </div>

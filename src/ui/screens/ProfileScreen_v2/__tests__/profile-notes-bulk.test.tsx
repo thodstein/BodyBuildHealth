@@ -227,4 +227,75 @@ describe('дублирование заметки', () => {
     // Оригинал не тронут.
     expect(await getNoteMedia(PHOTO.id)).not.toBeNull();
   });
+
+  it('«Дублировать» показывает фото и аудио копии без перемонтирования (не «не найдено»)', async () => {
+    const AUDIO = {
+      id: 'a2',
+      kind: 'audio',
+      mime: 'audio/webm',
+      size: 4,
+      name: 'voice.webm',
+      durationMs: 1200,
+      createdAt: '2026-11-01T10:00:00.000Z',
+    } as const;
+    let s = emptyCoachNotes();
+    s = addCoachNote(
+      s,
+      { title: 'Медиа', body: 'с файлами', attachments: [PHOTO, AUDIO] },
+      { id: 'n1', now: '2026-11-01T10:00:00.000Z' },
+    ).store;
+    writeCoachNotes(localStorage, s);
+    await saveNoteMedia({
+      id: PHOTO.id,
+      noteId: 'n1',
+      kind: PHOTO.kind,
+      mime: PHOTO.mime,
+      size: PHOTO.size,
+      name: PHOTO.name,
+      createdAt: 1,
+      blob: new Blob(['abc'], { type: PHOTO.mime }),
+    });
+    await saveNoteMedia({
+      id: AUDIO.id,
+      noteId: 'n1',
+      kind: AUDIO.kind,
+      mime: AUDIO.mime,
+      size: AUDIO.size,
+      name: AUDIO.name,
+      createdAt: 1,
+      blob: new Blob(['abcd'], { type: AUDIO.mime }),
+    });
+
+    const { container } = render(<ProfileNotesTab />);
+    await waitFor(() => expect(container.querySelector('[data-note-id="n1"] [data-notes="photo"]')).not.toBeNull());
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="note-duplicate"]') as HTMLElement);
+    await waitFor(() => expect(itemIds(container)).toHaveLength(2));
+    const copyId = itemIds(container).find((id) => id !== 'n1') as string;
+    const copy = () => container.querySelector(`[data-note-id="${copyId}"]`) as HTMLElement;
+    await waitFor(() => expect(copy().querySelector('[data-notes="photo"]')).not.toBeNull());
+    await waitFor(() => expect(copy().querySelector('[data-notes="audio-player"]')).not.toBeNull());
+    expect(copy().querySelector('[data-notes="media-missing"]')).toBeNull();
+    expect(copy().textContent).not.toContain('не найдено');
+  });
+
+  it('если исходных файлов нет, копия не остаётся со ссылками в пустоту', async () => {
+    let s = emptyCoachNotes();
+    s = addCoachNote(
+      s,
+      { title: 'Без байтов', body: 'ссылки есть', attachments: [PHOTO] },
+      { id: 'n1', now: '2026-11-01T10:00:00.000Z' },
+    ).store;
+    writeCoachNotes(localStorage, s);
+
+    const { container } = render(<ProfileNotesTab />);
+    fireEvent.click(container.querySelector('[data-note-id="n1"] [data-notes="note-duplicate"]') as HTMLElement);
+
+    await waitFor(() => {
+      const store = readCoachNotesResult(localStorage).store;
+      const copy = store.items.find((n) => n.id !== 'n1');
+      expect(copy).toBeTruthy();
+      expect(copy?.attachments ?? []).toHaveLength(0);
+    });
+    expect(container.querySelector('[data-notes="notice"]')?.textContent).toContain('без файлов');
+  });
 });

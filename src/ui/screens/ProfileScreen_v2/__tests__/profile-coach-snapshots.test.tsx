@@ -60,18 +60,18 @@ import {
   setCoachEnabled,
   writeCoachState,
 } from '../../../../engines/coach/coach-mode.engine';
-import {
-  _resetDataSpaceCache,
-  athleteSpaceId,
-  toPhysicalKey,
-} from '../../../../core/data-space';
+import { _resetDataSpaceCache, athleteSpaceId, toPhysicalKey } from '../../../../core/data-space';
 import { readCoachNotes } from '../../../../engines/coach/coach-notes.engine';
 import { readCoachPrograms } from '../../../../engines/coach/coach-program-library.engine';
 import { readCoachState } from '../../../../engines/coach/coach-mode.engine';
 import { weekStartOf } from '../../../../engines/coach/coach-adherence.engine';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
   spaceStores.bySpace = {};
   spaceStores.failFor = new Set();
   dbWrites.written = [];
@@ -82,7 +82,11 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
   _resetDataSpaceCache();
 });
 
@@ -108,14 +112,17 @@ describe('сводка из данных атлета', () => {
     const sid1 = athleteSpaceId('a1');
     spaceStores.bySpace[sid1] = {
       training_log: [
-        { id: 'l1', date: coachToday(), exerciseId: 'squat', exerciseName: 'Присед', sets: [{ weight: 100, reps: 5, rir: 2 }] },
+        {
+          id: 'l1',
+          date: coachToday(),
+          exerciseId: 'squat',
+          exerciseName: 'Присед',
+          sets: [{ weight: 100, reps: 5, rir: 2 }],
+        },
       ],
     };
     localStorage.setItem(toPhysicalKey(sid1, 'he_pl_macro'), JSON.stringify({ v: 7, b: ['присед'], t: 12 }));
-    localStorage.setItem(
-      toPhysicalKey(sid1, 'he_weight_log'),
-      JSON.stringify([{ date: coachToday(), weight: 82.5 }]),
-    );
+    localStorage.setItem(toPhysicalKey(sid1, 'he_weight_log'), JSON.stringify([{ date: coachToday(), weight: 82.5 }]));
 
     const { container } = render(<ProfileCoachTab />);
 
@@ -200,7 +207,7 @@ describe('фильтр и сортировка', () => {
       target: { value: 'inactive' },
     });
     await waitFor(() => {
-      const names = Array.from(cards(container)).map(c => c.textContent ?? '');
+      const names = Array.from(cards(container)).map((c) => c.textContent ?? '');
       // без данных — наверх (Пётр и Анна), затем Иван
       expect(names[2]).toContain('Иван');
     });
@@ -260,10 +267,7 @@ describe('выполнение недели, инбокс и комментар�
     spaceStores.bySpace[sid] = {
       training_log: [{ date: coachToday(), sets: [{ weight: 100, reps: 5 }] }],
     };
-    localStorage.setItem(
-      toPhysicalKey(sid, 'he_pl_macro'),
-      JSON.stringify({ v: 7, b: [], t: 12 }),
-    );
+    localStorage.setItem(toPhysicalKey(sid, 'he_pl_macro'), JSON.stringify({ v: 7, b: [], t: 12 }));
     localStorage.setItem(
       toPhysicalKey(sid, 'he_pl_runtime'),
       JSON.stringify({
@@ -296,7 +300,7 @@ describe('выполнение недели, инбокс и комментар�
     expect(inboxText).toContain('Пётр');
     expect(inboxText).toContain('нет сохранённой программы');
 
-    const item = Array.from(container.querySelectorAll('[data-coach="inbox-item"]')).find(el =>
+    const item = Array.from(container.querySelectorAll('[data-coach="inbox-item"]')).find((el) =>
       el.textContent?.includes('Пётр'),
     ) as HTMLElement;
     fireEvent.click(item);
@@ -317,10 +321,35 @@ describe('выполнение недели, инбокс и комментар�
     });
     fireEvent.click(container.querySelector('[data-coach="week-comment-save"]') as HTMLElement);
 
-    const note = readCoachNotes(localStorage).items.find(n => n.athleteId === 'a1');
+    const note = readCoachNotes(localStorage).items.find((n) => n.athleteId === 'a1');
     expect(note?.body).toContain('Сон 6 ч');
     expect(note?.week).toBe(weekStartOf(coachToday()));
     expect(container.querySelector('[data-coach="week-comment-has"]')).not.toBeNull();
+  });
+
+  it('повторное сохранение комментария обновляет заметку, а не плодит дубли', async () => {
+    seed(['Иван']);
+    const { container } = render(<ProfileCoachTab />);
+    await waitFor(() => expect(container.querySelector('[data-coach="week-comment-open"]')).not.toBeNull());
+
+    fireEvent.click(container.querySelector('[data-coach="week-comment-open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-coach="week-comment-input"]') as HTMLElement, {
+      target: { value: 'Первый вариант' },
+    });
+    fireEvent.click(container.querySelector('[data-coach="week-comment-save"]') as HTMLElement);
+    const first = readCoachNotes(localStorage).items.find((n) => n.athleteId === 'a1');
+    expect(first?.body).toBe('Первый вариант');
+
+    fireEvent.click(container.querySelector('[data-coach="week-comment-open"]') as HTMLElement);
+    fireEvent.change(container.querySelector('[data-coach="week-comment-input"]') as HTMLElement, {
+      target: { value: 'Второй вариант' },
+    });
+    fireEvent.click(container.querySelector('[data-coach="week-comment-save"]') as HTMLElement);
+
+    const notes = readCoachNotes(localStorage).items.filter((n) => n.athleteId === 'a1');
+    expect(notes).toHaveLength(1);
+    expect(notes[0].id).toBe(first?.id);
+    expect(notes[0].body).toBe('Второй вариант');
   });
 
   it('пустой комментарий не сохраняется и объясняет почему', async () => {
@@ -352,10 +381,7 @@ describe('отчёт и обмен программой файлом', () => {
         },
       ],
     };
-    localStorage.setItem(
-      toPhysicalKey(sid, 'he_weight_log'),
-      JSON.stringify([{ date: coachToday(), weight: 82.5 }]),
-    );
+    localStorage.setItem(toPhysicalKey(sid, 'he_weight_log'), JSON.stringify([{ date: coachToday(), weight: 82.5 }]));
 
     const { container } = render(<ProfileCoachTab />);
     await waitFor(() => expect(container.querySelector('[data-coach="report-open"]')).not.toBeNull());
@@ -462,7 +488,9 @@ describe('копия одного атлета', () => {
     expect(parsed.stores.training_log[0].sets[0].weight).toBe(100);
 
     await waitFor(() =>
-      expect(container.querySelector('[data-coach="copy-notice"]')?.textContent).toContain('Фото веса в копию не входят'),
+      expect(container.querySelector('[data-coach="copy-notice"]')?.textContent).toContain(
+        'Фото веса в копию не входят',
+      ),
     );
   });
 
@@ -488,7 +516,7 @@ describe('копия одного атлета', () => {
       expect(container.querySelector('[data-coach="copy-notice"]')?.textContent).toContain('Сергей (копия)'),
     );
     const after = readCoachState(localStorage);
-    const created = after.athletes.find(a => a.name === 'Сергей (копия)');
+    const created = after.athletes.find((a) => a.name === 'Сергей (копия)');
     expect(created).toBeTruthy();
 
     const sid = athleteSpaceId(created!.id);
@@ -497,7 +525,7 @@ describe('копия одного атлета', () => {
     expect(dbWrites.written[0].sid).toBe(sid);
     expect(dbWrites.written[0].stores.training_log).toHaveLength(1);
     // Никакой «тихой замены»: прежние атлеты на месте.
-    expect(after.athletes.map(a => a.name)).toContain('Иван');
+    expect(after.athletes.map((a) => a.name)).toContain('Иван');
   });
 
   it('чужой файл отклоняется и ничего не создаёт', async () => {

@@ -25,6 +25,8 @@ vi.mock('../../core/native-bridge', () => ({
   scheduleDailyReminders: vi.fn(async () => 0),
   scheduleWeeklyReminders: vi.fn(async () => 0),
   cancelScheduledReminders: vi.fn(async () => {}),
+  openRestAlarmSettings: vi.fn(async () => true),
+  jsDayToCapacitorWeekday: (d: number) => ((d + 1) % 7) + 1,
 }));
 
 import { ProfileSettingsTab } from '../screens/ProfileScreen_v2/ProfileSettingsTab';
@@ -81,14 +83,29 @@ describe('ProfileSettingsTab phone section', () => {
     expect(screen.getByText('Как добавить вручную')).not.toBeNull();
   });
 
-  it('3. web/Telegram → раздела нет, классика нетронута (4.1–4.3)', async () => {
+  it('3. web/Telegram → раздела 4.4 нет, классика и «Уведомления» на месте', async () => {
     await resetPlatform();
     const { container } = render(<ProfileSettingsTab />);
     expect(screen.queryByText('4.4 Телефон · APK')).toBeNull();
+    // Секция «Уведомления» есть на всех платформах, но свёрнута — карточек APK нет.
+    expect(screen.getByText('Уведомления')).not.toBeNull();
     expect(container.querySelector('.native-feature-card')).toBeNull();
     expect(screen.getByText('4.1 Системные')).not.toBeNull();
     expect(screen.getByText('4.2 Экспорт / Импорт')).not.toBeNull();
     expect(screen.getByText('4.3 Сброс')).not.toBeNull();
+    // В 4.1 больше нет мёртвых контролов без читателей.
+    fireEvent.click(screen.getByRole('button', { name: /4\.1 Системные/ }));
+    expect(screen.queryByText('Единицы измерения')).toBeNull();
+    expect(screen.queryByText('Приватность')).toBeNull();
+    expect(screen.queryByText('Игнорировать штраф без анализов')).toBeNull();
+  });
+
+  it('9. web/Telegram → «Уведомления» раскрываются с мастер-переключателем', async () => {
+    await resetPlatform();
+    render(<ProfileSettingsTab initialSection="notifications" />);
+    expect(screen.getByRole('switch', { name: 'Уведомления' })).not.toBeNull();
+    expect(screen.getByText('Уведомления выключены')).not.toBeNull();
+    expect(document.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
   it('4. native → биометрия показывает проверку доступности', async () => {

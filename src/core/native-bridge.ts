@@ -63,11 +63,18 @@ export async function notifyLocal(title: string, body: string): Promise<boolean>
   if (isCapacitorNative()) {
     try {
       const { LocalNotifications } = await import('@capacitor/local-notifications');
+      let perm: { display?: string } | null = null;
       try {
-        await LocalNotifications.requestPermissions();
+        perm = await LocalNotifications.requestPermissions();
       } catch {
-        /* ignore */
+        try {
+          perm = await LocalNotifications.checkPermissions();
+        } catch {
+          return false;
+        }
       }
+      // Отказ в разрешении не должен выглядеть как «уведомление отправлено».
+      if (perm?.display !== 'granted') return false;
       await LocalNotifications.schedule({
         notifications: [
           {
@@ -85,8 +92,7 @@ export async function notifyLocal(title: string, body: string): Promise<boolean>
   }
   try {
     const { triggerLocalPush } = await import('./push-manager');
-    await triggerLocalPush(title, body);
-    return true;
+    return await triggerLocalPush(title, body);
   } catch {
     return false;
   }
@@ -271,11 +277,18 @@ export async function scheduleWeeklyReminders(items: WeeklyReminder[]): Promise<
   if (!isCapacitorNative() || items.length === 0) return 0;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
+    let perm: { display?: string } | null = null;
     try {
-      await LocalNotifications.requestPermissions();
+      perm = await LocalNotifications.requestPermissions();
     } catch {
-      /* ignore */
+      try {
+        perm = await LocalNotifications.checkPermissions();
+      } catch {
+        return 0;
+      }
     }
+    // Без разрешения не ставим расписание — иначе UI соврал бы «поставлено».
+    if (perm?.display !== 'granted') return 0;
     await LocalNotifications.schedule({
       notifications: items.map((r) => ({
         id: r.id,
@@ -317,11 +330,18 @@ export async function scheduleDailyReminders(items: DailyReminder[]): Promise<nu
   if (!isCapacitorNative() || items.length === 0) return 0;
   try {
     const { LocalNotifications } = await import('@capacitor/local-notifications');
+    let perm: { display?: string } | null = null;
     try {
-      await LocalNotifications.requestPermissions();
+      perm = await LocalNotifications.requestPermissions();
     } catch {
-      /* ignore */
+      try {
+        perm = await LocalNotifications.checkPermissions();
+      } catch {
+        return 0;
+      }
     }
+    // Без разрешения не ставим расписание — иначе UI соврал бы «поставлено».
+    if (perm?.display !== 'granted') return 0;
     await LocalNotifications.schedule({
       notifications: items.map((r) => ({
         id: r.id,

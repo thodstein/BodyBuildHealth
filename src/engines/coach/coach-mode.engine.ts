@@ -18,6 +18,7 @@
  *    профиль, а невалидные атлеты просто не загружаются.
  */
 import { localIsoDate } from '../../core/local-date';
+import { ruCount, RU_SECTIONS } from '../ru-plural';
 
 export const COACH_STORE_KEY = 'he_coach_mode';
 /**
@@ -55,7 +56,7 @@ export const COACH_SECTIONS: readonly CoachSectionDef[] = [
   { id: 'supplements', label: 'БАДы', hint: 'Добавки и симптомы', nav: 'support' },
 ];
 
-const SECTION_IDS: CoachSectionId[] = COACH_SECTIONS.map(s => s.id);
+const SECTION_IDS: CoachSectionId[] = COACH_SECTIONS.map((s) => s.id);
 
 export type CoachSex = 'male' | 'female' | 'unspecified';
 
@@ -117,7 +118,10 @@ export function emptyCoachState(): CoachState {
 }
 
 const nowIso = (): string => new Date().toISOString();
-const clampText = (v: unknown, max = MAX_TEXT_CHARS): string => String(v ?? '').trim().slice(0, max);
+const clampText = (v: unknown, max = MAX_TEXT_CHARS): string =>
+  String(v ?? '')
+    .trim()
+    .slice(0, max);
 const numOrNull = (v: unknown, min: number, max: number): number | null => {
   const n = typeof v === 'string' ? Number(v.replace(',', '.')) : Number(v);
   if (!Number.isFinite(n)) return null;
@@ -131,7 +135,7 @@ const isSectionId = (v: unknown): v is CoachSectionId => SECTION_IDS.includes(v 
 export function normalizeCoachSections(raw: unknown): CoachSectionId[] {
   if (!Array.isArray(raw)) return [];
   const set = new Set(raw.filter(isSectionId));
-  return SECTION_IDS.filter(id => set.has(id));
+  return SECTION_IDS.filter((id) => set.has(id));
 }
 
 /** Все разделы — «выбрать все» одним действием. */
@@ -155,16 +159,12 @@ const isoDayOf = (v: unknown): string | null => {
 
 /** Группа/метки: строка «a, b» или массив; мусор отбрасывается. */
 export function normalizeCoachTags(raw: unknown): string[] {
-  const list = Array.isArray(raw)
-    ? raw
-    : typeof raw === 'string'
-      ? raw.split(',')
-      : [];
+  const list = Array.isArray(raw) ? raw : typeof raw === 'string' ? raw.split(',') : [];
   const out: string[] = [];
   for (const item of list) {
     const t = typeof item === 'string' ? item.replace(/\s+/g, ' ').trim().slice(0, 24) : '';
     if (!t) continue;
-    if (out.some(x => x.toLowerCase() === t.toLowerCase())) continue;
+    if (out.some((x) => x.toLowerCase() === t.toLowerCase())) continue;
     out.push(t);
     if (out.length >= 8) break;
   }
@@ -293,7 +293,7 @@ export function setCoachEnabled(state: CoachState, enabled: boolean): CoachState
 export function toggleCoachSection(state: CoachState, id: CoachSectionId): CoachState {
   if (!isSectionId(id)) return state;
   const has = state.sections.includes(id);
-  const sections = has ? state.sections.filter(s => s !== id) : normalizeCoachSections([...state.sections, id]);
+  const sections = has ? state.sections.filter((s) => s !== id) : normalizeCoachSections([...state.sections, id]);
   return { ...state, sections };
 }
 
@@ -339,7 +339,7 @@ function nextAthleteId(existing: CoachAthlete[], now: string): string {
   const base = `a_${now.replace(/[^0-9]/g, '').slice(0, 14)}`;
   let id = base;
   let i = 1;
-  while (existing.some(a => a.id === id)) id = `${base}_${++i}`;
+  while (existing.some((a) => a.id === id)) id = `${base}_${++i}`;
   return id;
 }
 
@@ -388,7 +388,7 @@ export function updateCoachAthlete(
   patch: CoachAthletePatch,
   opts: { now?: string } = {},
 ): CoachState {
-  const idx = state.athletes.findIndex(a => a.id === id);
+  const idx = state.athletes.findIndex((a) => a.id === id);
   if (idx < 0) return state;
   const prev = state.athletes[idx];
   const merged = normalizeAthlete({
@@ -436,7 +436,7 @@ export function coachStatusCounts(state: CoachState): Record<CoachAthleteStatus,
 }
 
 export function removeCoachAthlete(state: CoachState, id: string): CoachState {
-  const athletes = state.athletes.filter(a => a.id !== id);
+  const athletes = state.athletes.filter((a) => a.id !== id);
   if (athletes.length === state.athletes.length) return state;
   return {
     ...state,
@@ -447,19 +447,19 @@ export function removeCoachAthlete(state: CoachState, id: string): CoachState {
 
 export function setActiveCoachAthlete(state: CoachState, id: string | null): CoachState {
   if (id === null) return { ...state, activeAthleteId: null };
-  if (!state.athletes.some(a => a.id === id)) return state;
+  if (!state.athletes.some((a) => a.id === id)) return state;
   return { ...state, activeAthleteId: id };
 }
 
 export function coachActiveAthlete(state: CoachState): CoachAthlete | null {
   if (!state.activeAthleteId) return null;
-  return state.athletes.find(a => a.id === state.activeAthleteId) ?? null;
+  return state.athletes.find((a) => a.id === state.activeAthleteId) ?? null;
 }
 
 /** Короткая подпись для карточки профиля. */
 export function coachSummary(state: CoachState): string {
   if (!state.enabled) return 'Выключен · карточки атлетов, разделы и активный атлет';
-  const parts = [`Атлетов: ${state.athletes.length}`, `${state.sections.length} разделов`];
+  const parts = [`Атлетов: ${state.athletes.length}`, ruCount(state.sections.length, RU_SECTIONS)];
   const active = coachActiveAthlete(state);
   if (active) parts.push(`активный: ${active.name}`);
   return parts.join(' · ');

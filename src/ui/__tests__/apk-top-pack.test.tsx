@@ -147,7 +147,7 @@ describe('APK TOP pack', () => {
     fireEvent.click(btn!);
     expect(btn?.getAttribute('aria-expanded')).toBe('true');
     const minis = container.querySelectorAll('.native-fab-mini');
-    expect(minis.length).toBe(2);
+    expect(minis.length).toBe(6);
     fireEvent.click(minis[1]);
     expect(called).toBe(1);
     expect(container.querySelector('.native-fab-mini'), 'collapsed after').toBeNull();
@@ -182,13 +182,31 @@ describe('APK TOP pack', () => {
     const { container } = render(<NativeFab />);
     fireEvent.click(container.querySelector('.native-fab')!);
     const minis = container.querySelectorAll('.native-fab-mini');
-    expect(minis.length).toBe(2);
+    expect(minis.length).toBe(6);
     for (const m of Array.from(minis)) {
       const svg = m.querySelector('svg');
       expect(svg, m.getAttribute('aria-label')).not.toBeNull();
       expect(svg?.getAttribute('viewBox')).toBe('0 0 24 24');
       expect(m.textContent ?? '').not.toMatch(/\p{Extended_Pictographic}/u);
     }
+  });
+
+  it('NativeFab: приём пищи, Календарь, Заметки и Журнал вызывают свои переходы', () => {
+    const calls: string[] = [];
+    const { container } = render(
+      <NativeFab
+        onQuickMeal={() => calls.push('meal')}
+        onQuickCalendar={() => calls.push('calendar')}
+        onQuickNotes={() => calls.push('notes')}
+        onQuickJournal={() => calls.push('journal')}
+      />,
+    );
+    fireEvent.click(container.querySelector('.native-fab')!);
+    for (const key of ['meal', 'calendar', 'notes', 'journal']) {
+      fireEvent.click(container.querySelector(`[data-fab="${key}"]`) as HTMLElement);
+      if (key !== 'journal') fireEvent.click(container.querySelector('.native-fab')!);
+    }
+    expect(calls).toEqual(['meal', 'calendar', 'notes', 'journal']);
   });
 
   it('волна 23: мобильная посадка — safe-area сверху, скролл hero', () => {
@@ -529,6 +547,10 @@ describe('APK TOP pack', () => {
       expect(fab.container.querySelector('.native-fab')?.getAttribute('aria-label')).toBe('Quick actions');
       expect(fab.container.querySelectorAll('.native-fab-mini')[0]?.getAttribute('aria-label')).toBe(
         'Log 250 ml of water',
+      );
+      expect(fab.container.querySelector('[data-fab="meal"]')?.getAttribute('aria-label')).toBe('Log a meal');
+      expect(fab.container.querySelector('[data-fab="calendar"]')?.getAttribute('aria-label')).toBe(
+        'Calendar and planner',
       );
       fab.unmount();
       let cb: ((online: boolean) => void) | null = null;

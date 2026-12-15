@@ -1,9 +1,14 @@
 export async function requestPushPermission(): Promise<boolean> {
-  if (!('Notification' in window)) return false;
-  if (Notification.permission === 'granted') return true;
-  if (Notification.permission === 'denied') return false;
-  const perm = await Notification.requestPermission();
-  return perm === 'granted';
+  try {
+    if (typeof Notification === 'undefined') return false;
+    if (Notification.permission === 'granted') return true;
+    if (Notification.permission === 'denied') return false;
+    if (typeof Notification.requestPermission !== 'function') return false;
+    const perm = await Notification.requestPermission();
+    return perm === 'granted';
+  } catch {
+    return false;
+  }
 }
 
 export function scheduleOverdueReminder(checkpointType: string, dueDate: string) {
@@ -12,22 +17,43 @@ export function scheduleOverdueReminder(checkpointType: string, dueDate: string)
     type: 'lab_reminder',
     checkpoint: checkpointType,
     due: dueDate,
-    id: `rem_${checkpointType}_${Date.now()}`
+    id: `rem_${checkpointType}_${Date.now()}`,
   };
   localStorage.setItem('pending_reminders', JSON.stringify([...getPendingReminders(), reminder]));
 }
 
 function getPendingReminders(): any[] {
-  try { return JSON.parse(localStorage.getItem('pending_reminders') || '[]'); }
-  catch { return []; }
+  try {
+    return JSON.parse(localStorage.getItem('pending_reminders') || '[]');
+  } catch {
+    return [];
+  }
 }
 
-export async function triggerLocalPush(title: string, body: string) {
-  if (Notification.permission === 'granted') {
-    await navigator.serviceWorker.ready;
-    const registration = await navigator.serviceWorker.getRegistration();
-    registration?.showNotification(title, { body, icon: '/icon.png', tag: 'health-engine' });
-  } else {
-    console.warn('⚠️ Push permission denied');
+/**
+ * Локальное web-уведомление. Возвращает true только если оно реально показано.
+ * `navigator.serviceWorker.ready` намеренно НЕ ждём: public/sw.js самоуничтожается,
+ * и ready мог бы висеть вечно — берём уже зарегистрированный SW, иначе new Notification.
+ */
+export async function triggerLocalPush(title: string, body: string): Promise<boolean> {
+  try {
+    if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+    const options = { body, icon: '/icon.png', tag: 'health-engine' };
+    try {
+      const sw = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined;
+      if (sw && typeof sw.getRegistration === 'function') {
+        const registration = await sw.getRegistration().catch(() => null);
+        if (registration && typeof registration.showNotification === 'function') {
+          await registration.showNotification(title, options);
+          return true;
+        }
+      }
+    } catch {
+      /* ServiceWorker недоступен — пробуем Notification напрямую */
+    }
+    new Notification(title, options);
+    return true;
+  } catch {
+    return false;
   }
 }

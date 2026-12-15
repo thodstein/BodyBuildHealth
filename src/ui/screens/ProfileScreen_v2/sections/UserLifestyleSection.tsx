@@ -62,7 +62,7 @@ export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleS
           value={lifestyle.nightAwakenings}
           type="number"
           min={0} max={10}
-          onChange={v => updateLifestyle({ nightAwakenings: v ?? 0 })}
+          onChange={v => updateLifestyle({ nightAwakenings: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
@@ -112,7 +112,7 @@ export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleS
           value={lifestyle.dailySteps}
           type="number"
           min={0} max={50000} step={500}
-          onChange={v => updateLifestyle({ dailySteps: v ?? 0 })}
+          onChange={v => updateLifestyle({ dailySteps: v ?? undefined } as any)}
           placeholder="—"
         />
         <PopupValueEditor
@@ -130,7 +130,7 @@ export const UserLifestyleSection: React.FC = React.memo(function UserLifestyleS
           unit="мс"
           type="number"
           min={0} max={200}
-          onChange={v => updateLifestyle({ morningHRV: v ?? 0 })}
+          onChange={v => updateLifestyle({ morningHRV: v ?? undefined } as any)}
           placeholder="—"
         />
       </FieldRow>

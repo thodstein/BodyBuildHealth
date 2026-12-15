@@ -20,7 +20,7 @@ const dbCounts = vi.hoisted(() => ({
   counts: {} as Record<string, number | null>,
   disks: null as string[] | null,
 }));
-vi.mock('../../../../core/db', async importOriginal => {
+vi.mock('../../../../core/db', async (importOriginal) => {
   const actual = await importOriginal<typeof import('../../../../core/db')>();
   return {
     ...actual,
@@ -41,10 +41,7 @@ import {
   writeCoachState,
   type CoachAthlete,
 } from '../../../../engines/coach/coach-mode.engine';
-import {
-  COACH_NOTES_KEY,
-  readCoachNotes,
-} from '../../../../engines/coach/coach-notes.engine';
+import { COACH_NOTES_KEY, readCoachNotes } from '../../../../engines/coach/coach-notes.engine';
 import {
   ATHLETE_SPACE_PREFIX,
   DATA_SPACE_KEY,
@@ -58,10 +55,15 @@ import {
   upsertSpace,
   writeRegistryToStorage,
 } from '../../../../core/data-space';
-import { _resetSpaceTokensCache, ensureSpaceToken } from '../../../../core/space-tokens';
+import { _resetSpaceTokensCache, ensureSpaceToken, spaceTokenRecord } from '../../../../core/space-tokens';
+import { readCoachLabOrders, writeCoachLabOrders } from '../../../../engines/coach/coach-lab-order.engine';
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
   dbCounts.counts = {};
   dbCounts.disks = null;
   _resetDataSpaceCache();
@@ -70,7 +72,11 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   setSpacePurgeHandler(null);
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
   _resetDataSpaceCache();
   _resetSpaceTokensCache();
 });
@@ -84,8 +90,7 @@ const seed = (athletes: number) => {
   return s;
 };
 
-const athleteCards = (c: HTMLElement): NodeListOf<HTMLElement> =>
-  c.querySelectorAll('[data-coach="athlete"]');
+const athleteCards = (c: HTMLElement): NodeListOf<HTMLElement> => c.querySelectorAll('[data-coach="athlete"]');
 
 describe('переключатель', () => {
   it('по умолчанию выключен; включение показывает разделы и список атлетов', () => {
@@ -154,7 +159,9 @@ describe('разделы', () => {
     expect(chip.getAttribute('data-on')).toBe('true');
     fireEvent.click(chip);
     expect(chip.getAttribute('data-on')).toBe('false');
-    expect(container.querySelector('[data-coach="sections"]')?.textContent).toContain(`${COACH_SECTIONS.length - 1} из ${COACH_SECTIONS.length}`);
+    expect(container.querySelector('[data-coach="sections"]')?.textContent).toContain(
+      `${COACH_SECTIONS.length - 1} из ${COACH_SECTIONS.length}`,
+    );
     fireEvent.click(chip);
     expect(chip.getAttribute('data-on')).toBe('true');
   });
@@ -169,6 +176,13 @@ describe('разделы', () => {
     expect(container.querySelectorAll('[data-coach="section"][data-on="true"]')).toHaveLength(COACH_SECTIONS.length);
   });
 
+  it('без обработчика навигации быстрые переходы не показываются (не мёртвые кнопки)', () => {
+    seed(0);
+    const { container } = render(<ProfileCoachTab />);
+    expect(container.querySelector('[data-coach="section-link"]')).toBeNull();
+    expect(container.querySelector('[data-coach="sections"]')?.textContent).not.toContain('Быстрый переход');
+  });
+
   it('быстрый переход зовёт навигацию с реальным ключом раздела', () => {
     seed(0);
     const onNavigate = vi.fn();
@@ -176,13 +190,41 @@ describe('разделы', () => {
     fireEvent.click(container.querySelector('[data-coach="section-link"]') as HTMLElement);
     expect(onNavigate).toHaveBeenCalledWith('training');
   });
+
+  it('выбор разделов применяется и к уже существующим атлетам', () => {
+    seed(2);
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="section"][data-section="nutrition"]') as HTMLElement);
+    for (const a of readCoachState(localStorage).athletes) {
+      expect(a.sections).not.toContain('nutrition');
+      expect(a.sections).toHaveLength(COACH_SECTIONS.length - 1);
+    }
+    expect(athleteCards(container)[0].textContent).not.toContain('Питание');
+
+    fireEvent.click(container.querySelector('[data-coach="select-none"]') as HTMLElement);
+    expect(readCoachState(localStorage).athletes.every((a) => a.sections.length === 0)).toBe(true);
+
+    fireEvent.click(container.querySelector('[data-coach="select-all"]') as HTMLElement);
+    expect(readCoachState(localStorage).athletes.every((a) => a.sections.length === COACH_SECTIONS.length)).toBe(true);
+    expect(athleteCards(container)[0].textContent).toContain('Питание');
+  });
+
+  it('подсказка говорит, что инструменты открываются отдельными экранами', () => {
+    seed(0);
+    const { container } = render(<ProfileCoachTab />);
+    const hint = container.querySelector('[data-coach="corner-hint"]')?.textContent ?? '';
+    expect(hint).toContain('отдельными экранами');
+    expect(hint).not.toContain('внутри этого раздела');
+  });
 });
 
 describe('атлеты', () => {
   it('добавление: карточка появляется, атлет становится активным, данные сохраняются', () => {
     seed(0);
     const { container } = render(<ProfileCoachTab />);
-    fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, { target: { value: '  Иван  ' } });
+    fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, {
+      target: { value: '  Иван  ' },
+    });
     fireEvent.change(container.querySelector('[data-coach="age"]') as HTMLInputElement, { target: { value: '28' } });
     fireEvent.click(container.querySelector('[data-coach="save"]') as HTMLElement);
 
@@ -220,7 +262,9 @@ describe('атлеты', () => {
     s = addCoachAthlete(s, { name: 'Пётр' }, { id: 'a2' }).state;
     writeCoachState(localStorage, s);
     const { container } = render(<ProfileCoachTab />);
-    fireEvent.change(container.querySelector('[data-coach="search"]') as HTMLInputElement, { target: { value: 'пётр' } });
+    fireEvent.change(container.querySelector('[data-coach="search"]') as HTMLInputElement, {
+      target: { value: 'пётр' },
+    });
     const cards = athleteCards(container);
     expect(cards).toHaveLength(1);
     expect(cards[0].textContent).toContain('Пётр');
@@ -235,7 +279,9 @@ describe('атлеты', () => {
     expect(readCoachState(localStorage).activeAthleteId).toBe('a2');
     const activeAfter = container.querySelector('[data-coach="athlete"][data-athlete-id="a2"]') as HTMLElement;
     expect(activeAfter.getAttribute('data-active')).toBe('true');
-    expect(container.querySelector('[data-coach="athlete"][data-athlete-id="a1"]')?.getAttribute('data-active')).toBe('false');
+    expect(container.querySelector('[data-coach="athlete"][data-athlete-id="a1"]')?.getAttribute('data-active')).toBe(
+      'false',
+    );
   });
 
   it('удаление требует подтверждения и сбрасывает активного', () => {
@@ -261,12 +307,14 @@ describe('атлеты', () => {
 
     const { container } = render(<ProfileCoachTab />);
     fireEvent.click(container.querySelector('[data-coach="edit"]') as HTMLElement);
-    fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, { target: { value: 'Иван П.' } });
+    fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, {
+      target: { value: 'Иван П.' },
+    });
     fireEvent.click(container.querySelector('[data-coach="save"]') as HTMLElement);
     expect((readCoachState(localStorage).athletes[0] as CoachAthlete).name).toBe('Иван П.');
     expect(container.textContent).toContain('Иван П.');
     // иначе полоса «Данные атлета» и «Сменить» показывали бы старое имя
-    const space = readRegistryFromStorage().spaces.find(s => s.id === sid);
+    const space = readRegistryFromStorage().spaces.find((s) => s.id === sid);
     expect(space?.label).toBe('Иван П.');
     _resetDataSpaceCache();
   });
@@ -281,7 +329,9 @@ describe('атлеты', () => {
     const { container } = render(<ProfileCoachTab />);
     expect(container.querySelector('[data-coach="active"]')?.textContent).toContain('Атлет 1');
     fireEvent.click(container.querySelector('[data-coach="edit"]') as HTMLElement);
-    fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, { target: { value: 'Иван П.' } });
+    fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, {
+      target: { value: 'Иван П.' },
+    });
     fireEvent.click(container.querySelector('[data-coach="save"]') as HTMLElement);
     const text = container.querySelector('[data-coach="active"]')?.textContent ?? '';
     expect(text).toContain('Иван П.');
@@ -296,7 +346,7 @@ describe('атлеты', () => {
     fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLInputElement, { target: { value: 'Пётр' } });
     fireEvent.click(container.querySelector('[data-coach="save"]') as HTMLElement);
     // запись пространства = «его данные существуют»: выдумывать её нельзя
-    expect(readRegistryFromStorage().spaces.filter(s => s.id !== HOME_SPACE_ID)).toHaveLength(0);
+    expect(readRegistryFromStorage().spaces.filter((s) => s.id !== HOME_SPACE_ID)).toHaveLength(0);
   });
 
   it('в подтверждении удаления сказано, что заметки/задачи/журнал остаются, а данные — отдельная кнопка', () => {
@@ -320,7 +370,8 @@ describe('атлеты', () => {
     expect(hint).toContain('следующей синхронизации');
   });
 
-  it('подтверждение показывает измеренный объём, а не выдуманный', () => {    seed(1);
+  it('подтверждение показывает измеренный объём, а не выдуманный', () => {
+    seed(1);
     const sid = athleteSpaceId('a1');
     localStorage.setItem(`${ATHLETE_SPACE_PREFIX}${sid}__he_profile_v2`, 'x'.repeat(2048));
     const { container } = render(<ProfileCoachTab />);
@@ -338,9 +389,7 @@ describe('атлеты', () => {
     // Пока объём неизвестен, кнопка видна: у атлета могут быть записи ТОЛЬКО
     // в базе IndexedDB (дневники тренировок, анализы), и спрятать кнопку значит
     // сделать эти данные неудаляемыми. Как только выяснили, что пусто — убираем.
-    await waitFor(() =>
-      expect(first.container.querySelector('[data-coach="delete-with-data"]')).toBeNull(),
-    );
+    await waitFor(() => expect(first.container.querySelector('[data-coach="delete-with-data"]')).toBeNull());
     cleanup();
 
     // имитируем «атлет вошёл»: его пространство содержит собственный профиль
@@ -362,7 +411,9 @@ describe('атлеты', () => {
     localStorage.setItem(`${ATHLETE_SPACE_PREFIX}${sid}__he_profile_v2`, '{"name":"Иван"}');
     // синхронизация зарегистрирована — удаление должно унести и облачную копию
     const purged: string[][] = [];
-    setSpacePurgeHandler(ids => { purged.push([...ids]); });
+    setSpacePurgeHandler((ids) => {
+      purged.push([...ids]);
+    });
 
     const { container } = render(<ProfileCoachTab />);
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
@@ -383,7 +434,7 @@ describe('атлеты', () => {
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
     // запись уходит только после того, как доказано, что пусто и в базе тоже
-    await waitFor(() => expect(readRegistryFromStorage().spaces.some(s => s.id === sid)).toBe(false));
+    await waitFor(() => expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(false));
   });
 
   it('атлет с записями ТОЛЬКО в базе сохраняет запись пространства и попадает в «Данные без карточки»', async () => {
@@ -403,13 +454,14 @@ describe('атлеты', () => {
     await waitFor(() => expect(readCoachState(localStorage).athletes).toHaveLength(0));
 
     // карточки нет, но запись реестра обязана остаться: иначе база осиротеет
-    expect(readRegistryFromStorage().spaces.some(s => s.id === sid)).toBe(true);
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
     // и данные видны как висящие, а не «потерялись»
     await waitFor(() => expect(container.querySelector('[data-coach="orphan"]')).not.toBeNull());
     delete dbCounts.counts[sid];
   });
 
-  it('обычное удаление НЕ выбрасывает запись пространства, в котором есть данные', () => {    seed(1);
+  it('обычное удаление НЕ выбрасывает запись пространства, в котором есть данные', () => {
+    seed(1);
     const sid = athleteSpaceId('a1');
     writeRegistryToStorage(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Атлет 1' }).registry);
     localStorage.setItem(`${ATHLETE_SPACE_PREFIX}${sid}__he_profile_v2`, '{"name":"Иван"}');
@@ -417,7 +469,7 @@ describe('атлеты', () => {
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="delete"]') as HTMLElement);
     // данные остались — значит запись должна остаться, иначе до них не добраться
-    expect(readRegistryFromStorage().spaces.some(s => s.id === sid)).toBe(true);
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
     expect(localStorage.getItem(`${ATHLETE_SPACE_PREFIX}${sid}__he_profile_v2`)).toBe('{"name":"Иван"}');
   });
 
@@ -596,7 +648,9 @@ describe('забыть всех атлетов', () => {
 
     // синхронизация: облачные копии всех атлетов тоже должны уйти
     const purged: string[][] = [];
-    setSpacePurgeHandler(ids => { purged.push([...ids]); });
+    setSpacePurgeHandler((ids) => {
+      purged.push([...ids]);
+    });
 
     const { container } = render(<ProfileCoachTab />);
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
@@ -605,7 +659,7 @@ describe('забыть всех атлетов', () => {
     await waitFor(() => expect(readCoachState(localStorage).athletes).toHaveLength(0));
     // данные атлета и запись его пространства ушли
     expect(localStorage.getItem(toPhysicalKey(sid, 'he_profile_v2'))).toBeNull();
-    expect(readRegistryFromStorage().spaces.filter(s => s.id !== HOME_SPACE_ID)).toHaveLength(0);
+    expect(readRegistryFromStorage().spaces.filter((s) => s.id !== HOME_SPACE_ID)).toHaveLength(0);
     expect(purged.flat()).toContain(sid);
     // заметки и журнал относились к людям, которых больше нет
     expect(readCoachNotes(localStorage).items).toHaveLength(0);
@@ -625,7 +679,42 @@ describe('забыть всех атлетов', () => {
     fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="forget-all-cancel"]') as HTMLElement);
     expect(readCoachState(localStorage).athletes).toHaveLength(1);
-    expect(readRegistryFromStorage().spaces.some(s => s.id === sid)).toBe(true);
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
+  });
+
+  it('чистит назначения анализов и отзывает токены удалённых пространств', async () => {
+    seed(1);
+    const sid = athleteSpaceId('a1');
+    writeRegistryToStorage(upsertSpace(emptyRegistry(), { id: sid, athleteId: 'a1', label: 'Атлет 1' }).registry);
+    ensureSpaceToken(sid, {
+      token: 'tk_' + '7'.repeat(48),
+      role: 'coach',
+      migratedAt: '2026-11-06T10:00:00.000Z',
+    });
+    writeCoachLabOrders(localStorage, {
+      version: 1,
+      items: [
+        {
+          id: 'l1',
+          athleteId: 'a1',
+          markers: [{ code: 'ALT', name: 'АЛТ' }],
+          dueDate: '',
+          comment: '',
+          createdAt: '2026-11-05T10:00:00.000Z',
+          updatedAt: '2026-11-05T10:00:00.000Z',
+          doneAt: null,
+        },
+      ],
+    });
+    expect(readCoachLabOrders(localStorage).items).toHaveLength(1);
+    expect(spaceTokenRecord(sid)?.revokedAt).toBeFalsy();
+
+    const { container } = render(<ProfileCoachTab />);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    fireEvent.click(container.querySelector('[data-coach="forget-all"]') as HTMLElement);
+    await waitFor(() => expect(container.querySelector('[data-coach="forget-all-done"]')).not.toBeNull());
+    expect(readCoachLabOrders(localStorage).items).toHaveLength(0);
+    expect(spaceTokenRecord(sid)?.revokedAt).toBeTruthy();
   });
 });
 
@@ -720,11 +809,11 @@ describe('данные без карточки', () => {
     fireEvent.click(container.querySelector('[data-coach="orphan-delete"]') as HTMLElement);
     // первый клик только спрашивает: данные атлета стереть случайно нельзя
     expect(container.querySelector('[data-coach="orphan-delete-confirm"]')).not.toBeNull();
-    expect(readRegistryFromStorage().spaces.some(s => s.id === sid)).toBe(true);
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
     expect(localStorage.getItem(toPhysicalKey(sid, 'he_profile_v2'))).not.toBeNull();
 
     fireEvent.click(container.querySelector('[data-coach="orphan-delete-confirm"]') as HTMLElement);
-    expect(readRegistryFromStorage().spaces.some(s => s.id === sid)).toBe(false);
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(false);
     expect(localStorage.getItem(toPhysicalKey(sid, 'he_profile_v2'))).toBeNull();
     expect(container.querySelector('[data-coach="orphans"]')).toBeNull();
   });
@@ -736,7 +825,7 @@ describe('данные без карточки', () => {
     fireEvent.click(container.querySelector('[data-coach="orphan-delete"]') as HTMLElement);
     fireEvent.click(container.querySelector('[data-coach="orphan-delete-cancel"]') as HTMLElement);
     expect(container.querySelector('[data-coach="orphan-delete-confirm"]')).toBeNull();
-    expect(readRegistryFromStorage().spaces.some(s => s.id === sid)).toBe(true);
+    expect(readRegistryFromStorage().spaces.some((s) => s.id === sid)).toBe(true);
   });
 });
 
@@ -813,7 +902,7 @@ describe('карточка v2: статусы, группа, метки, кон�
 
     // «Вернуть из архива» — данные и программа остаются, меняется только статус.
     fireEvent.click(container.querySelector('[data-coach="unarchive"]') as HTMLElement);
-    expect(readCoachState(localStorage).athletes.find(a => a.id === 'a2')?.status).toBe('active');
+    expect(readCoachState(localStorage).athletes.find((a) => a.id === 'a2')?.status).toBe('active');
     expect(container.querySelector('[data-coach="status-archived"]')?.textContent).toContain('Архив (0)');
   });
 
@@ -836,9 +925,13 @@ describe('карточка v2: статусы, группа, метки, кон�
 
     fireEvent.change(container.querySelector('[data-coach="name"]') as HTMLElement, { target: { value: 'Иван' } });
     fireEvent.change(container.querySelector('[data-coach="group"]') as HTMLElement, { target: { value: 'Вечерняя' } });
-    fireEvent.change(container.querySelector('[data-coach="tags"]') as HTMLElement, { target: { value: 'сила, спина' } });
+    fireEvent.change(container.querySelector('[data-coach="tags"]') as HTMLElement, {
+      target: { value: 'сила, спина' },
+    });
     fireEvent.change(container.querySelector('[data-coach="contact"]') as HTMLElement, { target: { value: '@ivan' } });
-    fireEvent.change(container.querySelector('[data-coach="started-at"]') as HTMLElement, { target: { value: '2026-09-01' } });
+    fireEvent.change(container.querySelector('[data-coach="started-at"]') as HTMLElement, {
+      target: { value: '2026-09-01' },
+    });
     fireEvent.click(container.querySelector('[data-coach="save"]') as HTMLElement);
 
     const a = readCoachState(localStorage).athletes[0];
@@ -950,14 +1043,14 @@ describe('быстрое переключение атлета', () => {
     writeRegistryToStorage({ ...readRegistryFromStorage(), active: sidA });
     _resetDataSpaceCache();
 
-    withReloadSpy(reload => {
+    withReloadSpy((reload) => {
       const { container } = render(<ProfileCoachTab />);
       expect(container.querySelector('[data-coach="switch"]')).not.toBeNull();
 
       const list = chips(container);
       expect(list).toHaveLength(2);
       // data-space-id — тот же id, что у пространства в реестре (а не выдуманный)
-      expect(list.map(chip => chip.getAttribute('data-space-id'))).toEqual([sidA, athleteSpaceId('a2')]);
+      expect(list.map((chip) => chip.getAttribute('data-space-id'))).toEqual([sidA, athleteSpaceId('a2')]);
 
       const a = container.querySelector('[data-coach="switch-athlete"][data-athlete-id="a1"]') as HTMLElement;
       const b = container.querySelector('[data-coach="switch-athlete"][data-athlete-id="a2"]') as HTMLElement;
@@ -996,7 +1089,7 @@ describe('быстрое переключение атлета', () => {
     writeCoachState(localStorage, { ...readCoachState(localStorage), activeAthleteId: 'a2' });
     const registryBefore = localStorage.getItem(DATA_SPACE_KEY);
 
-    withReloadSpy(reload => {
+    withReloadSpy((reload) => {
       const { container } = render(<ProfileCoachTab />);
       const a = container.querySelector('[data-coach="switch-athlete"][data-athlete-id="a1"]') as HTMLElement;
       expect(a.getAttribute('data-open')).toBe('true');
@@ -1021,6 +1114,6 @@ describe('быстрое переключение атлета', () => {
     writeCoachState(localStorage, s);
 
     const { container } = render(<ProfileCoachTab />);
-    expect(chips(container).map(chip => chip.getAttribute('data-athlete-id'))).toEqual(['a1', 'a3']);
+    expect(chips(container).map((chip) => chip.getAttribute('data-athlete-id'))).toEqual(['a1', 'a3']);
   });
 });

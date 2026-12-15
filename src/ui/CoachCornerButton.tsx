@@ -6,27 +6,19 @@
  * Четыре шага на каждый переход — это не рабочий день тренера. Кнопка живёт в
  * углу экрана (слева, над нижней навигацией) ровно пока режим включён:
  *
- *  • в домашнем пространстве — «Режим тренера»: открывает карточки атлетов;
+ *  • в домашнем пространстве — «Режим тренера»: открывает отдельный экран
+ *    тренера (`CoachScreen`, не вкладку профиля);
  *  • в данных атлета — «Мой профиль»: СНАЧАЛА возвращает свои данные (иначе
- *    профиль открылся бы в чужом пространстве), и после перезагрузки App
- *    возвращает в «Режим тренера» (`core/space-return`).
+ *    экран открылся бы в чужом пространстве), и после перезагрузки App
+ *    возвращает на экран «Режим тренера» (`core/space-return`, tab 'coach').
  *
  * Кнопка не дублирует полосу «Данные атлета»: полоса предупреждает, кнопка —
  * быстрый выход и один понятный вход обратно.
  */
 import React, { useEffect, useMemo, useState } from 'react';
 import { NativeIcon } from './native/NativeIcons';
-import {
-  coachActiveAthlete,
-  readCoachState,
-  type CoachState,
-} from '../engines/coach/coach-mode.engine';
-import {
-  HOME_SPACE_ID,
-  activateHomeSpace,
-  activeSpaceRecord,
-  reloadToApplySpace,
-} from '../core/data-space';
+import { coachActiveAthlete, readCoachState, type CoachState } from '../engines/coach/coach-mode.engine';
+import { HOME_SPACE_ID, activateHomeSpace, activeSpaceRecord, reloadToApplySpace } from '../core/data-space';
 import { rememberScreen } from '../core/space-return';
 
 const ls = (): Storage | null => {
@@ -38,7 +30,7 @@ const ls = (): Storage | null => {
 };
 
 export const CoachCornerButton: React.FC<{
-  /** Перейти в профиль → «Режим тренера» (домашнее пространство). */
+  /** Перейти на экран «Режим тренера» (домашнее пространство). */
   onOpenCoach: () => void;
   /** Скрыть: например, тренер уже на вкладке тренера. */
   hidden?: boolean;
@@ -83,9 +75,9 @@ export const CoachCornerButton: React.FC<{
 
   const open = () => {
     if (inAthleteSpace) {
-      // Возврат точки после reload: профиль → режим тренера. Порядок важен:
+      // Возврат точки после reload: экран «Режим тренера». Порядок важен:
       // activateHomeSpace сам фиксирует текущий экран как точку возврата.
-      rememberScreen('profile', 'coach');
+      rememberScreen('coach', null);
       activateHomeSpace();
       reloadToApplySpace();
       return;

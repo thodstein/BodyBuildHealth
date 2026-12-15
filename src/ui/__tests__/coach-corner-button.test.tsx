@@ -3,15 +3,20 @@
  *
  * Проверяем ровно то, ради чего она сделана:
  *  1) пока режим выключен — кнопки нет (обычный пользователь её не видит);
- *  2) в домашнем пространстве она открывает профиль → «Режим тренера»;
- *  3) в данных атлета она сначала возвращает СВОИ данные (иначе профиль открылся
- *     бы в чужом пространстве), и точка возврата после reload — режим тренера;
+ *  2) в домашнем пространстве она открывает экран «Режим тренера»;
+ *  3) в данных атлета она сначала возвращает СВОИ данные (иначе экран открылся
+ *     бы в чужом пространстве), и точка возврата после reload — экран тренера;
  *  4) на самой вкладке тренера кнопка скрыта.
  */
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, fireEvent, cleanup } from '@testing-library/react';
 import { CoachCornerButton } from '../CoachCornerButton';
-import { addCoachAthlete, emptyCoachState, setCoachEnabled, writeCoachState } from '../../engines/coach/coach-mode.engine';
+import {
+  addCoachAthlete,
+  emptyCoachState,
+  setCoachEnabled,
+  writeCoachState,
+} from '../../engines/coach/coach-mode.engine';
 import {
   HOME_SPACE_ID,
   _resetDataSpaceCache,
@@ -32,7 +37,10 @@ const stubReload = () => {
   return {
     reload,
     restore: () =>
-      Object.defineProperty(window, 'location', { configurable: true, value: { ...window.location, reload: original } }),
+      Object.defineProperty(window, 'location', {
+        configurable: true,
+        value: { ...window.location, reload: original },
+      }),
   };
 };
 
@@ -43,14 +51,22 @@ const seedCoach = (enabled = true, athletes = true) => {
 };
 
 beforeEach(() => {
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
   _resetDataSpaceCache();
   writeRegistryToStorage(emptyRegistry());
 });
 
 afterEach(() => {
   cleanup();
-  try { localStorage.clear(); } catch { /* ignore */ }
+  try {
+    localStorage.clear();
+  } catch {
+    /* ignore */
+  }
   _resetDataSpaceCache();
 });
 
@@ -97,12 +113,12 @@ describe('CoachCornerButton', () => {
       expect(readRegistryFromStorage().active).toBe(HOME_SPACE_ID);
       expect(stub.reload).toHaveBeenCalledTimes(1);
       expect(open).not.toHaveBeenCalled();
-      // После перезагрузки App вернёт в профиль → «Режим тренера».
+      // После перезагрузки App вернёт на отдельный экран «Режим тренера».
       const raw = localStorage.getItem(SPACE_RETURN_KEY);
       expect(raw).toBeTruthy();
       const target = JSON.parse(String(raw)) as { tab: string; subTab: string | null };
-      expect(target.tab).toBe('profile');
-      expect(target.subTab).toBe('coach');
+      expect(target.tab).toBe('coach');
+      expect(target.subTab).toBeNull();
     } finally {
       stub.restore();
     }

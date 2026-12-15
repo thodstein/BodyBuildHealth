@@ -37,9 +37,21 @@ import {
 const DRAFT_KEY = 'he_draft_health';
 
 const SYMPTOM_PRESETS = [
-  'Головная боль', 'Тошнота', 'Бессонница', 'Боль в суставах', 'Отёки',
-  'Сыпь', 'Акне', 'Потливость', 'Раздражительность', 'Снижение либидо',
-  'Сердцебиение', 'Головокружение', 'Слабость', 'Боль в пояснице', 'Судороги',
+  'Головная боль',
+  'Тошнота',
+  'Бессонница',
+  'Боль в суставах',
+  'Отёки',
+  'Сыпь',
+  'Акне',
+  'Потливость',
+  'Раздражительность',
+  'Снижение либидо',
+  'Сердцебиение',
+  'Головокружение',
+  'Слабость',
+  'Боль в пояснице',
+  'Судороги',
 ];
 
 const PAIN_TIMES = [
@@ -49,12 +61,20 @@ const PAIN_TIMES = [
   { id: 'night', label: '🌙 Ночь' },
 ];
 
-const PAIN_TRIGGERS = [
+export const PAIN_TRIGGERS = [
   { id: 'load', label: 'Физ. нагрузка' },
   { id: 'stress', label: 'Стресс' },
   { id: 'weather', label: 'Погода' },
   { id: 'after_training', label: 'После тренировки' },
   { id: 'sitting', label: 'Долгое сидение' },
+];
+
+export const PAIN_RELIEF = [
+  { id: 'rest', label: 'Отдых' },
+  { id: 'ice', label: 'Холод' },
+  { id: 'heat', label: 'Тепло' },
+  { id: 'massage', label: 'Массаж' },
+  { id: 'stretch', label: 'Растяжка' },
 ];
 
 const SEVERITY_TONE = (v: number) =>
@@ -82,9 +102,11 @@ export const AddHealthModal: React.FC<{
   const [recentExercises, setRecentExercises] = useState<string[]>([]);
 
   // General symptoms
-  const [symptoms, setSymptoms] = useState<Array<{ id: string; name: string; severity: 1|2|3|4|5; duration?: string }>>([]);
+  const [symptoms, setSymptoms] = useState<
+    Array<{ id: string; name: string; severity: 1 | 2 | 3 | 4 | 5; duration?: string }>
+  >([]);
   const [newSymptomName, setNewSymptomName] = useState('');
-  const [newSymptomSeverity, setNewSymptomSeverity] = useState<1|2|3|4|5>(2);
+  const [newSymptomSeverity, setNewSymptomSeverity] = useState<1 | 2 | 3 | 4 | 5>(2);
   const [newSymptomDuration, setNewSymptomDuration] = useState('');
 
   // Neuro
@@ -105,11 +127,16 @@ export const AddHealthModal: React.FC<{
       for (const s of sessions.slice(0, 20)) {
         for (const ex of s.exercises || []) {
           const name = (ex as WorkoutExercise).exerciseName;
-          if (name && !seen.has(name)) { seen.add(name); exercises.push(name); }
+          if (name && !seen.has(name)) {
+            seen.add(name);
+            exercises.push(name);
+          }
         }
       }
       setRecentExercises(exercises.slice(0, 30));
-    } catch { setRecentExercises([]); }
+    } catch {
+      setRecentExercises([]);
+    }
   }, [open]);
 
   const savedRef = useRef(false);
@@ -127,27 +154,49 @@ export const AddHealthModal: React.FC<{
       if (typeof d.painTimeOfDay === 'string') setPainTimeOfDay(d.painTimeOfDay);
       if (typeof d.painType === 'string') setPainType(d.painType);
       if (Array.isArray(d.painTriggers)) setPainTriggers(d.painTriggers as string[]);
+      if (Array.isArray(d.painRelief)) setPainRelief(d.painRelief as string[]);
       if (typeof d.painDuration === 'string') setPainDuration(d.painDuration);
       if (typeof d.linkedExercise === 'string') setLinkedExercise(d.linkedExercise);
       if (Array.isArray(d.symptoms)) setSymptoms(d.symptoms as typeof symptoms);
       if (typeof d.newSymptomName === 'string') setNewSymptomName(d.newSymptomName);
-      if (typeof d.newSymptomSeverity === 'number') setNewSymptomSeverity(d.newSymptomSeverity as 1|2|3|4|5);
+      if (typeof d.newSymptomSeverity === 'number') setNewSymptomSeverity(d.newSymptomSeverity as 1 | 2 | 3 | 4 | 5);
       if (typeof d.newSymptomDuration === 'string') setNewSymptomDuration(d.newSymptomDuration);
-      if (d.neuroSymptoms && typeof d.neuroSymptoms === 'object') setNeuroSymptoms(d.neuroSymptoms as Record<string, boolean>);
+      if (d.neuroSymptoms && typeof d.neuroSymptoms === 'object')
+        setNeuroSymptoms(d.neuroSymptoms as Record<string, boolean>);
       if (d.acneAreas && typeof d.acneAreas === 'object') setAcneAreas(d.acneAreas as Record<string, number>);
-      if (d.hematoSymptoms && typeof d.hematoSymptoms === 'object') setHematoSymptoms(d.hematoSymptoms as Record<string, boolean>);
+      if (d.hematoSymptoms && typeof d.hematoSymptoms === 'object')
+        setHematoSymptoms(d.hematoSymptoms as Record<string, boolean>);
     } catch {}
   }, []);
 
   // Сохранение черновика при каждом изменении (кроме сброса после сохранения)
   useEffect(() => {
-    if (savedRef.current) { savedRef.current = false; return; }
+    if (savedRef.current) {
+      savedRef.current = false;
+      return;
+    }
     try {
-      sessionStorage.setItem(DRAFT_KEY, JSON.stringify({
-        date, notes, painZones, painTimeOfDay, painType, painTriggers, painDuration,
-        linkedExercise, symptoms, newSymptomName, newSymptomSeverity, newSymptomDuration,
-        neuroSymptoms, acneAreas, hematoSymptoms,
-      }));
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          date,
+          notes,
+          painZones,
+          painTimeOfDay,
+          painType,
+          painTriggers,
+          painRelief,
+          painDuration,
+          linkedExercise,
+          symptoms,
+          newSymptomName,
+          newSymptomSeverity,
+          newSymptomDuration,
+          neuroSymptoms,
+          acneAreas,
+          hematoSymptoms,
+        }),
+      );
     } catch {}
   });
 
@@ -156,58 +205,76 @@ export const AddHealthModal: React.FC<{
   const acneTotal = Object.values(acneAreas).reduce((s, v) => s + (v || 0), 0);
   const hematoTotal = Object.values(hematoSymptoms).filter(Boolean).length;
 
-  const hasAnyData = painTotal > 0 || symptoms.length > 0 || neuroTotal > 0 || acneTotal > 0 || hematoTotal > 0 || notes.trim().length > 0;
+  const hasAnyData =
+    painTotal > 0 ||
+    symptoms.length > 0 ||
+    neuroTotal > 0 ||
+    acneTotal > 0 ||
+    hematoTotal > 0 ||
+    notes.trim().length > 0;
 
-  const toggleArr = (arr: string[], v: string) => arr.includes(v) ? arr.filter(x => x !== v) : [...arr, v];
+  const toggleArr = (arr: string[], v: string) => (arr.includes(v) ? arr.filter((x) => x !== v) : [...arr, v]);
 
   const submit = () => {
     if (!date || !hasAnyData) return;
 
     const entry: Omit<UnifiedHealthEntry, 'id' | 'createdAt' | 'updatedAt'> = {
       date,
-      pain: painTotal > 0 ? {
-        zones: painZones,
-        totalScore: painTotal,
-        timeOfDay: painTimeOfDay,
-        painType: painType || undefined,
-        triggers: painTriggers.length ? painTriggers : undefined,
-        relief: painRelief.length ? painRelief : undefined,
-        duration: painDuration || undefined,
-        linkedExercise: linkedExercise || undefined,
-      } : null,
-      symptoms: symptoms.length > 0 ? symptoms.map(s => ({
-        id: s.id,
-        name: s.name,
-        severity: s.severity,
-        duration: s.duration,
-      })) : [],
-      neuro: neuroTotal > 0 ? {
-        symptoms: neuroSymptoms,
-        totalScore: neuroTotal,
-      } : null,
-      acne: acneTotal > 0 ? {
-        areas: acneAreas,
-        totalScore: acneTotal,
-      } : null,
-      hemato: hematoTotal > 0 ? {
-        symptoms: hematoSymptoms,
-        totalScore: hematoTotal,
-      } : null,
+      pain:
+        painTotal > 0
+          ? {
+              zones: painZones,
+              totalScore: painTotal,
+              timeOfDay: painTimeOfDay,
+              painType: painType || undefined,
+              triggers: painTriggers.length ? painTriggers : undefined,
+              relief: painRelief.length ? painRelief : undefined,
+              duration: painDuration || undefined,
+              linkedExercise: linkedExercise || undefined,
+            }
+          : null,
+      symptoms:
+        symptoms.length > 0
+          ? symptoms.map((s) => ({
+              id: s.id,
+              name: s.name,
+              severity: s.severity,
+              duration: s.duration,
+            }))
+          : [],
+      neuro:
+        neuroTotal > 0
+          ? {
+              symptoms: neuroSymptoms,
+              totalScore: neuroTotal,
+            }
+          : null,
+      acne:
+        acneTotal > 0
+          ? {
+              areas: acneAreas,
+              totalScore: acneTotal,
+            }
+          : null,
+      hemato:
+        hematoTotal > 0
+          ? {
+              symptoms: hematoSymptoms,
+              totalScore: hematoTotal,
+            }
+          : null,
       notes: notes.trim() || undefined,
     };
 
-    // Merge with existing entry for the same date
+    // Merge with existing entry for the same date (id/createdAt/updatedAt — реальные, не пустые)
     const merged = mergeHealthEntry(existingHealth as any, entry);
 
-    onSave({
-      ...merged,
-      id: '',
-      createdAt: '',
-      updatedAt: '',
-    } as any);
+    onSave({ ...merged, updatedAt: new Date().toISOString() } as any);
 
     savedRef.current = true;
-    try { sessionStorage.removeItem(DRAFT_KEY); } catch {}
+    try {
+      sessionStorage.removeItem(DRAFT_KEY);
+    } catch {}
 
     // Reset
     setPainZones({});
@@ -231,34 +298,46 @@ export const AddHealthModal: React.FC<{
 
   const addSymptom = () => {
     if (!newSymptomName.trim()) return;
-    setSymptoms(p => [...p, {
-      id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
-      name: newSymptomName.trim(),
-      severity: newSymptomSeverity,
-      duration: newSymptomDuration.trim() || undefined,
-    }]);
+    setSymptoms((p) => [
+      ...p,
+      {
+        id: `${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: newSymptomName.trim(),
+        severity: newSymptomSeverity,
+        duration: newSymptomDuration.trim() || undefined,
+      },
+    ]);
     setNewSymptomName('');
     setNewSymptomSeverity(2);
     setNewSymptomDuration('');
   };
 
   const removeSymptom = (id: string) => {
-    setSymptoms(p => p.filter(s => s.id !== id));
+    setSymptoms((p) => p.filter((s) => s.id !== id));
   };
 
   const TABS: { id: TabId; icon: NativeIconName; label: string; badge?: string; color: string }[] = [
     { id: 'pain', icon: 'zap', label: 'Боль', badge: painTotal > 0 ? `${painTotal}` : undefined, color: '#22c55e' },
-    { id: 'symptoms', icon: 'eye', label: 'Симптомы', badge: symptoms.length > 0 ? `${symptoms.length}` : undefined, color: '#ec4899' },
+    {
+      id: 'symptoms',
+      icon: 'eye',
+      label: 'Симптомы',
+      badge: symptoms.length > 0 ? `${symptoms.length}` : undefined,
+      color: '#ec4899',
+    },
     { id: 'neuro', icon: 'cpu', label: 'Нейро', badge: neuroTotal > 0 ? `${neuroTotal}` : undefined, color: '#ef4444' },
     { id: 'acne', icon: 'dot', label: 'Акне', badge: acneTotal > 0 ? `${acneTotal}` : undefined, color: '#f97316' },
-    { id: 'hemato', icon: 'droplet', label: 'Кровь', badge: hematoTotal > 0 ? `${hematoTotal}` : undefined, color: '#3b82f6' },
+    {
+      id: 'hemato',
+      icon: 'droplet',
+      label: 'Кровь',
+      badge: hematoTotal > 0 ? `${hematoTotal}` : undefined,
+      color: '#3b82f6',
+    },
   ];
 
-  const lastHealth = useMemo(
-    () => lastEntryOf(readDiaryEntries<{ date?: string }>('he_health_diary')),
-    [open],
-  );
-  const healthStale = lastHealth?.date ? daysSince(lastHealth.date) ?? 0 : null;
+  const lastHealth = useMemo(() => lastEntryOf(readDiaryEntries<{ date?: string }>('he_health_diary')), [open]);
+  const healthStale = lastHealth?.date ? (daysSince(lastHealth.date) ?? 0) : null;
   const existingHealth = useMemo(
     () => findByDate<{ date?: string }>(readDiaryEntries('he_health_diary'), date),
     [open, date],
@@ -276,12 +355,20 @@ export const AddHealthModal: React.FC<{
       onSubmit={submit}
       stale={healthStale !== null ? { days: healthStale } : null}
       fill={{
-        current: (painTotal > 0 ? 1 : 0) + (symptoms.length > 0 ? 1 : 0) + (neuroTotal > 0 ? 1 : 0) + (acneTotal > 0 ? 1 : 0) + (hematoTotal > 0 ? 1 : 0) + (notes.trim() ? 1 : 0),
+        current:
+          (painTotal > 0 ? 1 : 0) +
+          (symptoms.length > 0 ? 1 : 0) +
+          (neuroTotal > 0 ? 1 : 0) +
+          (acneTotal > 0 ? 1 : 0) +
+          (hematoTotal > 0 ? 1 : 0) +
+          (notes.trim() ? 1 : 0),
         total: 6,
       }}
       footer={
         <div style={{ display: 'flex', gap: 8, padding: '12px 18px 16px', borderTop: `1px solid ${colors.border}` }}>
-          <button type="button" onClick={onClose} style={btnGhost}>Отмена</button>
+          <button type="button" onClick={onClose} style={btnGhost}>
+            Отмена
+          </button>
           <button
             type="submit"
             disabled={!hasAnyData}
@@ -309,12 +396,21 @@ export const AddHealthModal: React.FC<{
           <TextField label="Дата" value={date} onChange={setDate} type="date" />
         </div>
         <div style={{ flex: '2 1 200px' }}>
-          <TextField label="Заметка (необязательно)" value={notes} onChange={setNotes} placeholder="Триггеры, лечение, наблюдения…" />
+          <TextField
+            label="Заметка (необязательно)"
+            value={notes}
+            onChange={setNotes}
+            placeholder="Триггеры, лечение, наблюдения…"
+          />
         </div>
       </div>
 
       {/* Табы */}
-      <div style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 12 }} role="tablist" aria-label="Разделы здоровья">
+      <div
+        style={{ display: 'flex', gap: 5, flexWrap: 'wrap', marginBottom: 12 }}
+        role="tablist"
+        aria-label="Разделы здоровья"
+      >
         {TABS.map((t) => {
           const active = tab === t.id;
           return (
@@ -344,7 +440,9 @@ export const AddHealthModal: React.FC<{
                 transition: 'all 0.15s',
               }}
             >
-              <span style={{ display: 'inline-flex' }}><NativeIcon name={t.icon} size={14} /></span>
+              <span style={{ display: 'inline-flex' }}>
+                <NativeIcon name={t.icon} size={14} />
+              </span>
               {t.label}
               {t.badge && (
                 <span
@@ -370,17 +468,25 @@ export const AddHealthModal: React.FC<{
       {/* ── Боль ── */}
       {tab === 'pain' && (
         <>
-          <SectionCard icon={<NativeIcon name="zap" size={16} />} title="Боль в суставах (VAS 0–10)" color="#22c55e" badge={painTotal > 0 ? `Σ ${painTotal}` : undefined} hint="0 — нет боли, 10 — невыносимая">
+          <SectionCard
+            icon={<NativeIcon name="zap" size={16} />}
+            title="Боль в суставах (VAS 0–10)"
+            color="#22c55e"
+            badge={painTotal > 0 ? `Σ ${painTotal}` : undefined}
+            hint="0 — нет боли, 10 — невыносимая"
+          >
             {PAIN_ZONES.map((z) => {
               const v = painZones[z.id] || 0;
               const c = painZoneColor(v);
               return (
                 <div key={z.id} style={{ marginBottom: 7, display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ fontSize: 11, fontWeight: 700, color: colors.text, width: 78, flexShrink: 0 }}>{z.label}</span>
+                  <span style={{ fontSize: 11, fontWeight: 700, color: colors.text, width: 78, flexShrink: 0 }}>
+                    {z.label}
+                  </span>
                   <div style={{ flex: 1 }}>
                     <ScalePicker
                       value={v}
-                      onChange={(n) => setPainZones(p => ({ ...p, [z.id]: n }))}
+                      onChange={(n) => setPainZones((p) => ({ ...p, [z.id]: n }))}
                       max={10}
                       dense
                       height={32}
@@ -394,7 +500,17 @@ export const AddHealthModal: React.FC<{
 
           <SectionCard icon={<NativeIcon name="notebook" size={16} />} title="Детали боли" color="#22c55e">
             <div style={{ marginBottom: 8 }}>
-              <span style={{ fontSize: 12, color: colors.textMuted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Когда</span>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: colors.textMuted,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.5,
+                }}
+              >
+                Когда
+              </span>
               <div style={{ marginTop: 6 }}>
                 <ChipGroup
                   options={PAIN_TIMES}
@@ -407,7 +523,17 @@ export const AddHealthModal: React.FC<{
               </div>
             </div>
             <div style={{ marginBottom: 8 }}>
-              <span style={{ fontSize: 12, color: colors.textMuted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5 }}>Триггеры</span>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: colors.textMuted,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.5,
+                }}
+              >
+                Триггеры
+              </span>
               <div style={{ marginTop: 6 }}>
                 <ChipGroup
                   options={PAIN_TRIGGERS}
@@ -418,9 +544,36 @@ export const AddHealthModal: React.FC<{
                 />
               </div>
             </div>
+            <div style={{ marginBottom: 8 }}>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: colors.textMuted,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.5,
+                }}
+              >
+                Что облегчает
+              </span>
+              <div style={{ marginTop: 6 }}>
+                <ChipGroup
+                  options={PAIN_RELIEF}
+                  selected={painRelief}
+                  onChange={setPainRelief}
+                  color="#22c55e"
+                  columns={2}
+                />
+              </div>
+            </div>
             <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
               <TextField label="Тип боли" value={painType || ''} onChange={setPainType} placeholder="напр. ноющая" />
-              <TextField label="Длительность" value={painDuration} onChange={setPainDuration} placeholder="напр. 2 часа" />
+              <TextField
+                label="Длительность"
+                value={painDuration}
+                onChange={setPainDuration}
+                placeholder="напр. 2 часа"
+              />
             </div>
             {recentExercises.length > 0 && (
               <TextField
@@ -437,7 +590,12 @@ export const AddHealthModal: React.FC<{
 
       {/* ── Симптомы ── */}
       {tab === 'symptoms' && (
-        <SectionCard icon={<NativeIcon name="eye" size={16} />} title="Симптомы" color="#ec4899" badge={symptoms.length > 0 ? `${symptoms.length}` : undefined}>
+        <SectionCard
+          icon={<NativeIcon name="eye" size={16} />}
+          title="Симптомы"
+          color="#ec4899"
+          badge={symptoms.length > 0 ? `${symptoms.length}` : undefined}
+        >
           <div style={{ display: 'flex', gap: 6, marginBottom: 8, flexWrap: 'wrap', alignItems: 'flex-end' }}>
             <div style={{ flex: '1 1 140px' }}>
               <TextField
@@ -446,14 +604,31 @@ export const AddHealthModal: React.FC<{
                 onChange={setNewSymptomName}
                 placeholder="Симптом…"
                 hint="Список подскажет варианты"
+                list="he-symptom-presets"
               />
             </div>
-            <datalist id="he-symptom-presets">{SYMPTOM_PRESETS.map((s) => <option key={s} value={s} />)}</datalist>
+            <datalist id="he-symptom-presets">
+              {SYMPTOM_PRESETS.map((s) => (
+                <option key={s} value={s} />
+              ))}
+            </datalist>
             <div style={{ flex: '1 1 130px' }}>
-              <span style={{ fontSize: 12, color: colors.textMuted, fontWeight: 700, textTransform: 'uppercase', letterSpacing: 0.5, display: 'block', marginBottom: 4 }}>Тяжесть</span>
+              <span
+                style={{
+                  fontSize: 12,
+                  color: colors.textMuted,
+                  fontWeight: 700,
+                  textTransform: 'uppercase',
+                  letterSpacing: 0.5,
+                  display: 'block',
+                  marginBottom: 4,
+                }}
+              >
+                Тяжесть
+              </span>
               <ScalePicker
                 value={newSymptomSeverity}
-                onChange={(v) => setNewSymptomSeverity(v as 1|2|3|4|5)}
+                onChange={(v) => setNewSymptomSeverity(v as 1 | 2 | 3 | 4 | 5)}
                 min={1}
                 max={5}
                 dense
@@ -461,7 +636,12 @@ export const AddHealthModal: React.FC<{
               />
             </div>
             <div style={{ flex: '1 1 100px' }}>
-              <TextField label="Длительность" value={newSymptomDuration} onChange={setNewSymptomDuration} placeholder="напр. 3 дня" />
+              <TextField
+                label="Длительность"
+                value={newSymptomDuration}
+                onChange={setNewSymptomDuration}
+                placeholder="напр. 3 дня"
+              />
             </div>
             <button
               type="button"
@@ -484,16 +664,25 @@ export const AddHealthModal: React.FC<{
                 <div
                   key={s.id}
                   style={{
-                    display: 'flex', alignItems: 'center', gap: 9, padding: '9px 12px', borderRadius: 13,
-                    background: 'linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))', border: '1px solid rgba(255,255,255,0.08)',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 9,
+                    padding: '9px 12px',
+                    borderRadius: 13,
+                    background: 'linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.015))',
+                    border: '1px solid rgba(255,255,255,0.08)',
                     boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.04)',
                   }}
                 >
                   <span style={{ flex: 1, fontSize: 12.5, fontWeight: 600, color: colors.text }}>{s.name}</span>
                   <span
                     style={{
-                      fontSize: 11, fontWeight: 800, color: '#fff',
-                      background: `${SEVERITY_TONE(s.severity)}2e`, borderRadius: 999, padding: '3px 10px',
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#fff',
+                      background: `${SEVERITY_TONE(s.severity)}2e`,
+                      borderRadius: 999,
+                      padding: '3px 10px',
                       border: `1px solid ${SEVERITY_TONE(s.severity)}45`,
                       fontVariantNumeric: 'tabular-nums',
                     }}
@@ -506,8 +695,15 @@ export const AddHealthModal: React.FC<{
                     onClick={() => removeSymptom(s.id)}
                     aria-label={`Удалить симптом ${s.name}`}
                     style={{
-                      background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)', color: '#fca5a5', cursor: 'pointer',
-                      fontSize: 15, padding: '4px 8px', minWidth: 40, minHeight: 40, borderRadius: 12,
+                      background: 'rgba(239,68,68,0.08)',
+                      border: '1px solid rgba(239,68,68,0.25)',
+                      color: '#fca5a5',
+                      cursor: 'pointer',
+                      fontSize: 15,
+                      padding: '4px 8px',
+                      minWidth: 40,
+                      minHeight: 40,
+                      borderRadius: 12,
                     }}
                   >
                     ×
@@ -521,13 +717,22 @@ export const AddHealthModal: React.FC<{
 
       {/* ── Нейро ── */}
       {tab === 'neuro' && (
-        <SectionCard icon={<NativeIcon name="cpu" size={16} />} title="Нейросимптомы" color="#ef4444" badge={neuroTotal > 0 ? `${neuroTotal}/10` : undefined}>
+        <SectionCard
+          icon={<NativeIcon name="cpu" size={16} />}
+          title="Нейросимптомы"
+          color="#ef4444"
+          badge={neuroTotal > 0 ? `${neuroTotal}/10` : undefined}
+        >
           <ChipGroup
             options={NEURO_SYMPTOMS}
-            selected={Object.entries(neuroSymptoms).filter(([, on]) => on).map(([id]) => id)}
+            selected={Object.entries(neuroSymptoms)
+              .filter(([, on]) => on)
+              .map(([id]) => id)}
             onChange={(ids) => {
               const next: Record<string, boolean> = {};
-              NEURO_SYMPTOMS.forEach((s) => { next[s.id] = ids.includes(s.id); });
+              NEURO_SYMPTOMS.forEach((s) => {
+                next[s.id] = ids.includes(s.id);
+              });
               setNeuroSymptoms(next);
             }}
             color="#ef4444"
@@ -538,16 +743,23 @@ export const AddHealthModal: React.FC<{
 
       {/* ── Акне ── */}
       {tab === 'acne' && (
-        <SectionCard icon={<NativeIcon name="dot" size={16} />} title="Акне (0–3)" color="#f97316" badge={acneTotal > 0 ? `Σ ${acneTotal}/12` : undefined}>
+        <SectionCard
+          icon={<NativeIcon name="dot" size={16} />}
+          title="Акне (0–3)"
+          color="#f97316"
+          badge={acneTotal > 0 ? `Σ ${acneTotal}/12` : undefined}
+        >
           {ACNE_AREAS.map((a) => {
             const v = acneAreas[a.id] || 0;
             return (
               <div key={a.id} style={{ marginBottom: 7, display: 'flex', alignItems: 'center', gap: 6 }}>
-                <span style={{ fontSize: 11, fontWeight: 700, color: colors.text, width: 60, flexShrink: 0 }}>{a.label}</span>
+                <span style={{ fontSize: 11, fontWeight: 700, color: colors.text, width: 60, flexShrink: 0 }}>
+                  {a.label}
+                </span>
                 <div style={{ flex: 1 }}>
                   <ScalePicker
                     value={v}
-                    onChange={(n) => setAcneAreas(p => ({ ...p, [a.id]: n }))}
+                    onChange={(n) => setAcneAreas((p) => ({ ...p, [a.id]: n }))}
                     max={3}
                     dense
                     height={32}
@@ -563,13 +775,22 @@ export const AddHealthModal: React.FC<{
 
       {/* ── Гематология ── */}
       {tab === 'hemato' && (
-        <SectionCard icon={<NativeIcon name="droplet" size={16} />} title="Гематологические симптомы" color="#3b82f6" badge={hematoTotal > 0 ? `${hematoTotal}/8` : undefined}>
+        <SectionCard
+          icon={<NativeIcon name="droplet" size={16} />}
+          title="Гематологические симптомы"
+          color="#3b82f6"
+          badge={hematoTotal > 0 ? `${hematoTotal}/8` : undefined}
+        >
           <ChipGroup
             options={HEMATO_SYMPTOMS}
-            selected={Object.entries(hematoSymptoms).filter(([, on]) => on).map(([id]) => id)}
+            selected={Object.entries(hematoSymptoms)
+              .filter(([, on]) => on)
+              .map(([id]) => id)}
             onChange={(ids) => {
               const next: Record<string, boolean> = {};
-              HEMATO_SYMPTOMS.forEach((s) => { next[s.id] = ids.includes(s.id); });
+              HEMATO_SYMPTOMS.forEach((s) => {
+                next[s.id] = ids.includes(s.id);
+              });
               setHematoSymptoms(next);
             }}
             color="#3b82f6"

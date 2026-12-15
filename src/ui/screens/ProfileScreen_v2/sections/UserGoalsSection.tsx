@@ -45,7 +45,8 @@ const LIFE_STAGES = [
 
 export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection() {
   const [goals, updateGoals] = useSectionState('goals');
-  const [training, updateTraining] = useProfileSection('training');
+  const [training, updateTraining] = useSectionState('training');
+  const [, updatePharma] = useSectionState('pharma');
   const [personal] = useProfileSection('personal');
 
   const delta = goals.targetWeight && personal.weight && personal.weight > 0
@@ -86,7 +87,11 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
           unit="нед"
           type="number"
           min={1} max={52}
-          onChange={v => updateGoals({ cycleWeeks: v })}
+          onChange={v => {
+            const weeks = typeof v === 'number' && Number.isFinite(v) ? v : undefined;
+            updateGoals({ cycleWeeks: weeks });
+            updatePharma({ trainingCycleWeeks: weeks } as any);
+          }}
           placeholder="—"
         />
         <PopupValueEditor
@@ -136,7 +141,10 @@ export const UserGoalsSection: React.FC = React.memo(function UserGoalsSection()
           label="Дата шоу"
           value={goals.peakShowDay}
           type="text"
-          onChange={v => updateGoals({ peakShowDay: v })}
+          onChange={v => {
+            const day = typeof v === 'string' ? v.trim() : '';
+            updateGoals(day ? { peakShowDay: day, peakWeek: true } : { peakShowDay: undefined, peakWeek: false });
+          }}
           placeholder="YYYY-MM-DD (peak week)"
         />
       </FieldRow>

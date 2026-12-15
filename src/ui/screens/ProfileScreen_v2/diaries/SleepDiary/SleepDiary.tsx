@@ -114,7 +114,11 @@ const btnPrimary: React.CSSProperties = {
   fontWeight: 800,
   boxShadow: '0 6px 22px rgba(167,139,250,0.35), inset 0 1px 0 rgba(255,255,255,0.22)',
 };
-const btnGhost: React.CSSProperties = { ...btnBase, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.09)' };
+const btnGhost: React.CSSProperties = {
+  ...btnBase,
+  background: 'rgba(255,255,255,0.04)',
+  border: '1px solid rgba(255,255,255,0.09)',
+};
 const menuItem: React.CSSProperties = {
   ...btnGhost,
   justifyContent: 'flex-start',
@@ -186,7 +190,8 @@ const safeSet = (key: string, value: unknown, fallbackMsg: string) => {
 };
 const save = (entries: RichSleepEntry[]) => {
   const ok = saveDiaryEntries<RichSleepEntry>(KEY, entries, 365);
-  if (!ok && (window as any).showToast) (window as any).showToast('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
+  if (!ok && (window as any).showToast)
+    (window as any).showToast('⚠️ Не удалось сохранить дневник (хранилище переполнено)');
 };
 const escapeHtml = (value: unknown) =>
   String(value ?? '').replace(
@@ -256,9 +261,7 @@ const Stars: React.FC<{ value: number; onChange?: (v: number) => void; size?: nu
         ★
       </button>
     ))}
-    <span style={{ fontSize: 12, color: colors.textMuted, marginLeft: 6, minWidth: 26 }}>
-      {value}/5
-    </span>
+    <span style={{ fontSize: 12, color: colors.textMuted, marginLeft: 6, minWidth: 26 }}>{value}/5</span>
   </div>
 );
 
@@ -269,7 +272,7 @@ const SLEEP_FORM_DRAFT_KEY = 'he_draft_sleep_inline';
 const SleepForm: React.FC<{
   value: RichSleepEntry;
   onCancel: () => void;
-  onSave: (entry: RichSleepEntry) => void;
+  onSave: (entry: RichSleepEntry) => boolean | void;
   targetHours?: number;
 }> = ({ value, onCancel, onSave, targetHours = 8 }) => {
   // Персистентный черновик: введённое переживает закрытие формы и переключение вкладок.
@@ -279,7 +282,13 @@ const SleepForm: React.FC<{
     setDraft((prev) => ({ ...prev, [key]: val }));
 
   const timeRe = /^\d{2}:\d{2}$/;
-  const isValidTime = (t: unknown) => typeof t === 'string' && timeRe.test(t) && (() => { const [hh, mm] = t.split(':').map(Number); return hh >= 0 && hh < 24 && mm >= 0 && mm < 60; })();
+  const isValidTime = (t: unknown) =>
+    typeof t === 'string' &&
+    timeRe.test(t) &&
+    (() => {
+      const [hh, mm] = t.split(':').map(Number);
+      return hh >= 0 && hh < 24 && mm >= 0 && mm < 60;
+    })();
   const submit = () => {
     const h = Number(draft.hours);
     if (!draft.date) return setError('Укажите дату');
@@ -299,7 +308,7 @@ const SleepForm: React.FC<{
     if (draft.bedtime && !isValidTime(draft.bedtime)) return setError('Легли: формат ЧЧ:ММ');
     if (draft.wakeTime && !isValidTime(draft.wakeTime)) return setError('Подъём: формат ЧЧ:ММ');
     setError(null);
-    onSave({
+    const saved = onSave({
       ...draft,
       hours: h,
       quality: Number(draft.quality),
@@ -309,7 +318,8 @@ const SleepForm: React.FC<{
       stressLevel: Math.min(10, Math.max(1, Number(draft.stressLevel) || 5)),
       notes: draft.notes?.trim() || '',
     });
-    resetDraft();
+    // Отмена подтверждения перезаписи не должна стирать черновик.
+    if (saved !== false) resetDraft();
   };
 
   const numField = (label: string, key: keyof RichSleepEntry, extra: Record<string, string> = {}) => (
@@ -356,7 +366,17 @@ const SleepForm: React.FC<{
             {numField('Пробуждений', 'awakenings', { min: '0' })}
             <label style={{ display: 'grid', gap: 6, fontSize: 12, color: '#fff', fontWeight: 700 }}>
               Качество
-              <div style={{ minHeight: 48, display: 'flex', alignItems: 'center', padding: '0 14px', borderRadius: 14, background: 'rgba(255,255,255,0.06)', border: '1px solid rgba(255,255,255,0.11)' }}>
+              <div
+                style={{
+                  minHeight: 48,
+                  display: 'flex',
+                  alignItems: 'center',
+                  padding: '0 14px',
+                  borderRadius: 14,
+                  background: 'rgba(255,255,255,0.06)',
+                  border: '1px solid rgba(255,255,255,0.11)',
+                }}
+              >
                 <Stars value={Number(draft.quality) || 0} onChange={(v) => set('quality', v)} size={28} />
               </div>
             </label>
@@ -387,7 +407,12 @@ const SleepForm: React.FC<{
               />
             </label>
             <div style={{ display: 'flex', alignItems: 'flex-end', paddingBottom: 4 }}>
-              <BoolChip checked={!!draft.alcohol} onChange={(v) => set('alcohol', v)} label="Алкоголь" color="#f87171" />
+              <BoolChip
+                checked={!!draft.alcohol}
+                onChange={(v) => set('alcohol', v)}
+                label="Алкоголь"
+                color="#f87171"
+              />
             </div>
           </div>
           <div style={{ marginTop: 12, maxWidth: 420 }}>
@@ -451,14 +476,22 @@ const SleepForm: React.FC<{
             💤 {Number(draft.hours) || '—'} ч
           </span>
           <span>⭐ {Number(draft.quality) || '—'}/5</span>
-          {draft.bedtime && draft.wakeTime && <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><NativeIcon name="moon" size={12} /> {draft.bedtime}–{draft.wakeTime}</span>}
-          {Number(draft.latency) > 0 && <span style={{ display:'inline-flex', alignItems:'center', gap:4 }}><NativeIcon name="clock" size={12} /> {Number(draft.latency)} мин</span>}
+          {draft.bedtime && draft.wakeTime && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <NativeIcon name="moon" size={12} /> {draft.bedtime}–{draft.wakeTime}
+            </span>
+          )}
+          {Number(draft.latency) > 0 && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+              <NativeIcon name="clock" size={12} /> {Number(draft.latency)} мин
+            </span>
+          )}
           {draft.alcohol && <span style={{ color: '#f87171' }}>🍷 алкоголь</span>}
           {Number(draft.stressLevel) >= 7 && <span style={{ color: '#f87171' }}>😣 стресс {draft.stressLevel}/10</span>}
         </div>
 
         <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-          <button style={{ ...btnPrimary, display:'inline-flex', alignItems:'center', gap:6 }} onClick={submit}>
+          <button style={{ ...btnPrimary, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={submit}>
             <NativeIcon name="check" size={13} /> Сохранить
           </button>
           <button style={btnGhost} onClick={onCancel}>
@@ -505,12 +538,39 @@ const StatCard: React.FC<{ icon: NativeIconName; label: string; value: string; c
         pointerEvents: 'none',
       }}
     />
-    <div style={{ color, position: 'relative' }}><NativeIcon name={icon} size={16} /></div>
-    <small style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.8px', position: 'relative' }}>
+    <div style={{ color, position: 'relative' }}>
+      <NativeIcon name={icon} size={16} />
+    </div>
+    <small
+      style={{
+        fontSize: 11,
+        color: 'rgba(255,255,255,0.55)',
+        fontWeight: 800,
+        textTransform: 'uppercase',
+        letterSpacing: '0.8px',
+        position: 'relative',
+      }}
+    >
       {label}
     </small>
-    <strong style={{ fontSize: 23, fontWeight: 800, color, lineHeight: 1.1, letterSpacing: '-0.3px', position: 'relative', fontVariantNumeric: 'tabular-nums' }}>{value}</strong>
-    {hint && <small style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', position: 'relative', lineHeight: 1.4 }}>{hint}</small>}
+    <strong
+      style={{
+        fontSize: 23,
+        fontWeight: 800,
+        color,
+        lineHeight: 1.1,
+        letterSpacing: '-0.3px',
+        position: 'relative',
+        fontVariantNumeric: 'tabular-nums',
+      }}
+    >
+      {value}
+    </strong>
+    {hint && (
+      <small style={{ fontSize: 11, color: 'rgba(255,255,255,0.55)', position: 'relative', lineHeight: 1.4 }}>
+        {hint}
+      </small>
+    )}
   </div>
 );
 
@@ -587,7 +647,7 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
       /* профиль-синк не должен ронять дневник */
     }
   }, [rows, open]);
-  const add = (entry: RichSleepEntry) => {
+  const add = (entry: RichSleepEntry): boolean => {
     const existing = rows.find((r) => r.date === entry.date);
     if (existing) {
       const same =
@@ -599,10 +659,13 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
         existing.notes === entry.notes &&
         existing.latency === entry.latency &&
         existing.alcohol === entry.alcohol;
-      if (!same && !window.confirm(`Запись от ${entry.date} уже существует (${existing.hours} ч). Заменить её?`)) return;
+      if (!same && !window.confirm(`Запись от ${entry.date} уже существует (${existing.hours} ч). Заменить её?`)) {
+        return false;
+      }
     }
     commit([entry, ...rows.filter((r) => r.date !== entry.date)]);
     setForm(null);
+    return true;
   };
 
   const entries = useMemo(() => rows.map(fieldsOf), [rows]);
@@ -637,9 +700,10 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
           ? raw
               .map((entry) => {
                 // UnifiedHealthEntry хранит боль вложенно (pain.totalScore), legacy — на корне
-                const value = key === 'he_health_diary'
-                  ? Number((entry as any)?.pain?.totalScore ?? (entry as any)?.totalScore)
-                  : Number(entry[valueKey]);
+                const value =
+                  key === 'he_health_diary'
+                    ? Number((entry as any)?.pain?.totalScore ?? (entry as any)?.totalScore)
+                    : Number(entry[valueKey]);
                 return { date: String(entry.date || ''), value };
               })
               .filter((p) => p.date && Number.isFinite(p.value))
@@ -672,25 +736,46 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
   const recent = useMemo(() => rows.slice(0, 7), [rows]);
   const debtCalc = useMemo(() => cumulativeSleepDebt(rows, goals.targetHours, 7), [rows, goals.targetHours]);
   const debt = debtCalc.debt;
-  const avgQuality = useMemo(() => recent.length ? recent.reduce((n, r) => n + r.quality, 0) / recent.length : 0, [recent]);
+  const avgQuality = useMemo(
+    () => (recent.length ? recent.reduce((n, r) => n + r.quality, 0) / recent.length : 0),
+    [recent],
+  );
   const efficiency = useMemo(() => avgSleepEfficiency(rows, 30), [rows]);
   const regularity = useMemo(() => computeSleepRegularity(rows, 14), [rows]);
   const lastWake = rows[0]?.wakeTime;
-  const bedtimeRec = useMemo(() => lastWake ? recommendedBedtime(lastWake, goals.targetHours) : null, [lastWake, goals.targetHours]);
+  const bedtimeRec = useMemo(
+    () => (lastWake ? recommendedBedtime(lastWake, goals.targetHours) : null),
+    [lastWake, goals.targetHours],
+  );
 
-  const correlations = useMemo(() => analyzeAllSleepCorrelations({
-    sleepDiary: rows,
-    trainingDates: getTrainingDatesFromStorage(90),
-    supplementIntake: getSupplementIntakeFromStorage(90),
-  }), [rows]);
+  const correlations = useMemo(
+    () =>
+      analyzeAllSleepCorrelations({
+        sleepDiary: rows,
+        trainingDates: getTrainingDatesFromStorage(90),
+        supplementIntake: getSupplementIntakeFromStorage(90),
+      }),
+    [rows],
+  );
   const recommendations = useMemo(() => generateCorrelationRecommendations(correlations), [correlations]);
   const hygiene = useMemo(() => generateSleepHygieneNotifications(rows), [rows]);
   const ped = useMemo(() => analyzePEDImpactOnSleep(rows, getSupplementIntakeFromStorage(90)), [rows]);
 
   const exportCsv = () => {
     const headers = [
-      'Дата', 'Часы', 'Качество', 'Пробуждений', 'Легли', 'Подъём', 'Латентность', 'Кофеин',
-      'Алкоголь', 'Экран', 'Стресс', 'Тренировка', 'Заметки',
+      'Дата',
+      'Часы',
+      'Качество',
+      'Пробуждений',
+      'Легли',
+      'Подъём',
+      'Латентность',
+      'Кофеин',
+      'Алкоголь',
+      'Экран',
+      'Стресс',
+      'Тренировка',
+      'Заметки',
     ];
     // Защита от формульной инъекции (Excel): префикс «'» для полей, начинающихся с = + - @.
     const csvCell = (v: unknown) => {
@@ -701,9 +786,19 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
     const csv = [
       headers,
       ...rows.map((r) => [
-        r.date, r.hours, r.quality, r.awakenings, r.bedtime, r.wakeTime, r.latency ?? '',
-        r.caffeineCutoff || '', r.alcohol ? 'да' : 'нет', r.screenTime ?? '', r.stressLevel ?? '',
-        r.exerciseTiming || '', r.notes || '',
+        r.date,
+        r.hours,
+        r.quality,
+        r.awakenings,
+        r.bedtime,
+        r.wakeTime,
+        r.latency ?? '',
+        r.caffeineCutoff || '',
+        r.alcohol ? 'да' : 'нет',
+        r.screenTime ?? '',
+        r.stressLevel ?? '',
+        r.exerciseTiming || '',
+        r.notes || '',
       ]),
     ]
       .map((row) => row.map(csvCell).join(','))
@@ -713,8 +808,7 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
   };
   const print = () => {
     const report = generateSleepReport(rows, { targetHours: goals.targetHours, targetQuality: goals.targetQuality });
-    const html =
-      `<html><head><title>Дневник сна</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h1>💤 Дневник сна</h1><pre>${escapeHtml(report)}</pre><table><tr><th>Дата</th><th>Часы</th><th>Качество</th><th>Проб.</th><th>Латентность</th><th>Стресс</th><th>Заметки</th></tr>${rows.map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${r.hours}</td><td>${r.quality}</td><td>${r.awakenings}</td><td>${r.latency ?? ''}</td><td>${r.stressLevel ?? ''}</td><td>${escapeHtml(r.notes)}</td></tr>`).join('')}</table></body></html>`;
+    const html = `<html><head><title>Дневник сна</title><style>body{font-family:Arial;padding:24px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #ccc;padding:5px;text-align:left}</style></head><body><h1>💤 Дневник сна</h1><pre>${escapeHtml(report)}</pre><table><tr><th>Дата</th><th>Часы</th><th>Качество</th><th>Проб.</th><th>Латентность</th><th>Стресс</th><th>Заметки</th></tr>${rows.map((r) => `<tr><td>${escapeHtml(r.date)}</td><td>${r.hours}</td><td>${r.quality}</td><td>${r.awakenings}</td><td>${r.latency ?? ''}</td><td>${r.stressLevel ?? ''}</td><td>${escapeHtml(r.notes)}</td></tr>`).join('')}</table></body></html>`;
     // АПК: window.open().print() заблокирован в WebView — html в файл + Share.
     void printHtmlApk(html, `sleep-${todayIso()}.html`, report);
   };
@@ -733,7 +827,9 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
   const x = (i: number) => G.padL + (sortedPoints.length > 1 ? (i * innerW) / (sortedPoints.length - 1) : innerW / 2);
   const yH = (v: number) => G.padT + innerH - (Math.min(v, yMaxH) / yMaxH) * innerH;
   const yQ = (v: number) => G.padT + innerH - ((v - 1) / 4) * innerH;
-  const hoursPath = sortedPoints.map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${yH(p.value).toFixed(1)}`).join(' ');
+  const hoursPath = sortedPoints
+    .map((p, i) => `${i === 0 ? 'M' : 'L'}${x(i).toFixed(1)},${yH(p.value).toFixed(1)}`)
+    .join(' ');
   const areaPath =
     sortedPoints.length >= 2
       ? `${hoursPath} L${x(sortedPoints.length - 1).toFixed(1)},${yH(0).toFixed(1)} L${x(0).toFixed(1)},${yH(0).toFixed(1)} Z`
@@ -811,7 +907,11 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
 
       <DiaryHeader
         accent={ACCENT}
-        title={<span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}><NativeIcon name="moon" size={18} /> Сон</span>}
+        title={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8 }}>
+            <NativeIcon name="moon" size={18} /> Сон
+          </span>
+        }
         count={rows.length}
         onClose={onClose}
         onAdd={() => openSleepForm(blankEntry(), false)}
@@ -821,13 +921,33 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
           openSleepForm(existing ? { ...existing } : blankEntry(), !!existing);
         }}
         undoActive={!!undo}
-        onUndo={() => { if (!undo) return; commit(undo, false); setUndo(null); }}
+        onUndo={() => {
+          if (!undo) return;
+          commit(undo, false);
+          setUndo(null);
+        }}
         exportActions={[
           { label: '📥 CSV-файл', onClick: exportCsv },
           { label: '🖨 Печать / PDF', onClick: print },
-          { label: '📈 График SVG', onClick: () => { if (svgRef.current) exportSvgAsFile(svgRef.current, `sleep-${todayIso()}.svg`); } },
-          { label: '🖼 График PNG', onClick: () => { if (svgRef.current) exportSvgAsPng(svgRef.current, `sleep-${todayIso()}.png`); } },
-          { label: '🗑 Очистить дневник', onClick: () => { if (window.confirm('Очистить дневник сна? Это действие нельзя отменить.')) commit([]); }, danger: true },
+          {
+            label: '📈 График SVG',
+            onClick: () => {
+              if (svgRef.current) exportSvgAsFile(svgRef.current, `sleep-${todayIso()}.svg`);
+            },
+          },
+          {
+            label: '🖼 График PNG',
+            onClick: () => {
+              if (svgRef.current) exportSvgAsPng(svgRef.current, `sleep-${todayIso()}.png`);
+            },
+          },
+          {
+            label: '🗑 Очистить дневник',
+            onClick: () => {
+              if (window.confirm('Очистить дневник сна? Можно будет отменить кнопкой «Отменить».')) commit([]);
+            },
+            danger: true,
+          },
         ]}
       />
 
@@ -861,7 +981,10 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
             />
             {query && (
               <button
-                onClick={() => { setQuery(''); setPage(1); }}
+                onClick={() => {
+                  setQuery('');
+                  setPage(1);
+                }}
                 aria-label="Очистить поиск"
                 style={{
                   position: 'absolute',
@@ -904,10 +1027,20 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 key={label as string}
                 style={{ ...chip, fontSize: 12.5 }}
                 onClick={() => {
-                  const id = label === 'График' ? 'sleep-chart' : label === 'Хитмап' ? 'sleep-calendar' : label === 'Тренды' ? 'sleep-trends' : label === 'Инсайты' ? 'sleep-insights' : 'sleep-table';
+                  const id =
+                    label === 'График'
+                      ? 'sleep-chart'
+                      : label === 'Хитмап'
+                        ? 'sleep-calendar'
+                        : label === 'Тренды'
+                          ? 'sleep-trends'
+                          : label === 'Инсайты'
+                            ? 'sleep-insights'
+                            : 'sleep-table';
                   try {
                     const el = document.getElementById(id);
-                    if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                    if (el && typeof el.scrollIntoView === 'function')
+                      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
                   } catch {}
                 }}
               >
@@ -921,7 +1054,13 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
         {(() => {
           const today = todayIso();
           const todays = rows.find((r) => r.date === today);
-          const hColor = todays ? (todays.hours >= goals.targetHours ? '#34d399' : todays.hours >= 6 ? '#fbbf24' : '#f87171') : colors.textMuted;
+          const hColor = todays
+            ? todays.hours >= goals.targetHours
+              ? '#34d399'
+              : todays.hours >= 6
+                ? '#fbbf24'
+                : '#f87171'
+            : colors.textMuted;
           return (
             <section
               style={{
@@ -937,17 +1076,31 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 boxShadow: '0 12px 32px rgba(0,0,0,0.32), inset 0 1px 0 rgba(255,255,255,0.07)',
               }}
             >
-              <div style={{ fontSize: 38, lineHeight: 1, filter: 'drop-shadow(0 4px 12px rgba(167,139,250,0.4))' }}>🌙</div>
+              <div style={{ fontSize: 38, lineHeight: 1, filter: 'drop-shadow(0 4px 12px rgba(167,139,250,0.4))' }}>
+                🌙
+              </div>
               <div style={{ flex: 1, minWidth: 180 }}>
-                <div style={{ fontSize: 12, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.9px' }}>
+                <div
+                  style={{
+                    fontSize: 12,
+                    fontWeight: 800,
+                    color: '#fff',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.9px',
+                  }}
+                >
                   Сегодня
                 </div>
                 {todays ? (
                   <>
                     <div style={{ display: 'flex', gap: 12, alignItems: 'center', flexWrap: 'wrap', marginTop: 4 }}>
-                      <b style={{ fontSize: 28, fontWeight: 800, color: hColor, fontVariantNumeric: 'tabular-nums' }}>{todays.hours} ч</b>
+                      <b style={{ fontSize: 28, fontWeight: 800, color: hColor, fontVariantNumeric: 'tabular-nums' }}>
+                        {todays.hours} ч
+                      </b>
                       <Stars value={todays.quality} size={15} />
-                      <span style={{ color: colors.textMuted, fontSize: 13 }}>🛌 {todays.bedtime}–{todays.wakeTime}</span>
+                      <span style={{ color: colors.textMuted, fontSize: 13 }}>
+                        🛌 {todays.bedtime}–{todays.wakeTime}
+                      </span>
                       {todays.latency !== undefined && (
                         <span style={{ color: colors.textMuted, fontSize: 13 }}>🕐 {todays.latency} мин</span>
                       )}
@@ -979,7 +1132,10 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                   </>
                 )}
               </div>
-              <button style={todays ? btnBase : btnPrimary} onClick={() => openSleepForm(todays ? { ...todays } : blankEntry(), !!todays)}>
+              <button
+                style={todays ? btnBase : btnPrimary}
+                onClick={() => openSleepForm(todays ? { ...todays } : blankEntry(), !!todays)}
+              >
                 {todays ? '✏️ Изменить' : '+ Записать сегодня'}
               </button>
             </section>
@@ -987,11 +1143,42 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
         })()}
 
         {/* Статистика */}
-        <div className="sleep-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8, marginBottom: 12 }}>
-          <StatCard icon="moon" label="Среднее" value={dist ? `${dist.mean.toFixed(1)} ч` : '—'} color={meanStatColor} hint={`медиана ${dist ? dist.median.toFixed(1) : '—'} ч`} />
-          <StatCard icon="trendingDown" label="Мин / Макс" value={extremes.min && extremes.max ? `${extremes.min.value}/${extremes.max.value} ч` : '—'} color={colors.purple} />
-          <StatCard icon="zap" label="Серия" value={`${streak.current} дн.`} color={streak.current >= 7 ? '#34d399' : '#fbbf24'} hint={`лучшая ${streak.best} дн.`} />
-          <StatCard icon="clock" label="Долг за 7д" value={`${debt.toFixed(1)} ч`} color={debt > 2 ? '#f87171' : debt > 0 ? '#fbbf24' : '#34d399'} hint={`записано ${debtCalc.recordedDays} дн.`} />
+        <div
+          className="sleep-stats"
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))',
+            gap: 8,
+            marginBottom: 12,
+          }}
+        >
+          <StatCard
+            icon="moon"
+            label="Среднее"
+            value={dist ? `${dist.mean.toFixed(1)} ч` : '—'}
+            color={meanStatColor}
+            hint={`медиана ${dist ? dist.median.toFixed(1) : '—'} ч`}
+          />
+          <StatCard
+            icon="trendingDown"
+            label="Мин / Макс"
+            value={extremes.min && extremes.max ? `${extremes.min.value}/${extremes.max.value} ч` : '—'}
+            color={colors.purple}
+          />
+          <StatCard
+            icon="zap"
+            label="Серия"
+            value={`${streak.current} дн.`}
+            color={streak.current >= 7 ? '#34d399' : '#fbbf24'}
+            hint={`лучшая ${streak.best} дн.`}
+          />
+          <StatCard
+            icon="clock"
+            label="Долг за 7д"
+            value={`${debt.toFixed(1)} ч`}
+            color={debt > 2 ? '#f87171' : debt > 0 ? '#fbbf24' : '#34d399'}
+            hint={`записано ${debtCalc.recordedDays} дн.`}
+          />
           {efficiency !== null && (
             <StatCard
               icon="target"
@@ -1001,28 +1188,54 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
               hint={efficiency >= 85 ? 'норма ≥85%' : efficiency >= 75 ? 'пограничная' : 'маркер инсомнии'}
             />
           )}
-          <StatCard icon="star" label="Качество (7д)" value={recent.length ? `${avgQuality.toFixed(1)}/5` : '—'} color={avgQuality >= 4 ? '#34d399' : avgQuality >= 3 ? '#fbbf24' : '#f87171'} />
-          <StatCard icon="alertTriangle" label="Аномалии" value={String(anomalies.length)} color={anomalies.length ? '#f87171' : '#34d399'} hint={anomalies.length ? 'требуют внимания' : 'всё в порядке'} />
+          <StatCard
+            icon="star"
+            label="Качество (7д)"
+            value={recent.length ? `${avgQuality.toFixed(1)}/5` : '—'}
+            color={avgQuality >= 4 ? '#34d399' : avgQuality >= 3 ? '#fbbf24' : '#f87171'}
+          />
+          <StatCard
+            icon="alertTriangle"
+            label="Аномалии"
+            value={String(anomalies.length)}
+            color={anomalies.length ? '#f87171' : '#34d399'}
+            hint={anomalies.length ? 'требуют внимания' : 'всё в порядке'}
+          />
         </div>
 
         {/* Регулярность режима */}
         {regularity && regularity.samples >= 2 && (
           <section style={{ ...glassCard, marginBottom: 12 }}>
-            <b style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}><NativeIcon name="clock" size={13} /> Регулярность режима (14 дней)</b>
-            <div className="sleep-stats" style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8 }}>
+            <b style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 10 }}>
+              <NativeIcon name="clock" size={13} /> Регулярность режима (14 дней)
+            </b>
+            <div
+              className="sleep-stats"
+              style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(140px,1fr))', gap: 8 }}
+            >
               <StatCard
                 icon="moon"
                 label="Разброс отбоя (σ)"
                 value={`±${regularity.bedtimeStdMin} мин`}
-                color={regularity.bedtimeStdMin <= 30 ? '#34d399' : regularity.bedtimeStdMin <= 60 ? '#fbbf24' : '#f87171'}
-                hint={regularity.bedtimeStdMin <= 30 ? 'стабильно' : regularity.bedtimeStdMin <= 60 ? 'плавает' : 'нестабильно'}
+                color={
+                  regularity.bedtimeStdMin <= 30 ? '#34d399' : regularity.bedtimeStdMin <= 60 ? '#fbbf24' : '#f87171'
+                }
+                hint={
+                  regularity.bedtimeStdMin <= 30
+                    ? 'стабильно'
+                    : regularity.bedtimeStdMin <= 60
+                      ? 'плавает'
+                      : 'нестабильно'
+                }
               />
               <StatCard
                 icon="sun"
                 label="Разброс подъёма (σ)"
                 value={`±${regularity.wakeStdMin} мин`}
                 color={regularity.wakeStdMin <= 30 ? '#34d399' : regularity.wakeStdMin <= 60 ? '#fbbf24' : '#f87171'}
-                hint={regularity.wakeStdMin <= 30 ? 'стабильно' : regularity.wakeStdMin <= 60 ? 'плавает' : 'нестабильно'}
+                hint={
+                  regularity.wakeStdMin <= 30 ? 'стабильно' : regularity.wakeStdMin <= 60 ? 'плавает' : 'нестабильно'
+                }
               />
               {regularity.jetlagMin !== null && (
                 <StatCard
@@ -1033,7 +1246,13 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                   hint="сдвиг середины сна в выходные"
                 />
               )}
-              <StatCard icon="chart" label="Записей" value={`${regularity.samples}`} color={colors.textMuted} hint="в окне 14 дней" />
+              <StatCard
+                icon="chart"
+                label="Записей"
+                value={`${regularity.samples}`}
+                color={colors.textMuted}
+                hint="в окне 14 дней"
+              />
             </div>
           </section>
         )}
@@ -1041,13 +1260,20 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
         {/* Балл сна */}
         {score && (
           <section style={{ ...glassCard, marginBottom: 12 }}>
-            <div className="sleep-score-wrap" style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}>
+            <div
+              className="sleep-score-wrap"
+              style={{ display: 'flex', gap: 24, alignItems: 'center', flexWrap: 'wrap' }}
+            >
               <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
                 <ScoreRing score={score.score} label="балл" />
                 <div>
                   <div style={{ fontSize: 12, color: colors.textMuted, fontWeight: 600 }}>Сводный балл сна</div>
                   <div style={{ fontSize: 13, marginTop: 2 }}>
-                    {score.score >= 80 ? '🟢 Отличное восстановление' : score.score >= 60 ? '🟡 Можно лучше' : '🔴 Требует внимания'}
+                    {score.score >= 80
+                      ? '🟢 Отличное восстановление'
+                      : score.score >= 60
+                        ? '🟡 Можно лучше'
+                        : '🔴 Требует внимания'}
                   </div>
                   <div style={{ fontSize: 11, color: colors.textSubtle, marginTop: 2 }}>за выбранный период</div>
                 </div>
@@ -1061,7 +1287,9 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                         {b.ok ? '✓' : '✗'} {b.detail}
                       </span>
                     </div>
-                    <div style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}>
+                    <div
+                      style={{ height: 6, borderRadius: 3, background: 'rgba(255,255,255,0.06)', overflow: 'hidden' }}
+                    >
                       <div
                         style={{
                           height: '100%',
@@ -1106,7 +1334,10 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                   ['Алкоголь дней', 'alcoholDaysPerWeek'],
                 ] as const
               ).map(([label, key]) => (
-                <label key={key} style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}>
+                <label
+                  key={key}
+                  style={{ display: 'grid', gap: 5, fontSize: 11, color: colors.textMuted, fontWeight: 600 }}
+                >
                   {label}
                   <input
                     style={inputStyle}
@@ -1120,7 +1351,10 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                       if (key === 'targetHours') {
                         try {
                           const hubRaw = JSON.parse(localStorage.getItem('he_diary_goals') || '{}');
-                          localStorage.setItem('he_diary_goals', JSON.stringify({ ...hubRaw, sleepHours: Number(e.target.value) }));
+                          localStorage.setItem(
+                            'he_diary_goals',
+                            JSON.stringify({ ...hubRaw, sleepHours: Number(e.target.value) }),
+                          );
                         } catch {}
                       }
                     }}
@@ -1169,16 +1403,44 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 height={Math.abs(yH(normal?.high ?? 9) - yH(normal?.low ?? 7))}
                 fill="rgba(34,197,94,0.09)"
               />
-              <line x1={G.padL} y1={yH(goals.targetHours)} x2={G.w - G.padR} y2={yH(goals.targetHours)} stroke="#22c55e" strokeDasharray="5 4" />
-              <text x={G.w - G.padR} y={yH(goals.targetHours) - 4} textAnchor="end" fill="rgba(34,197,94,0.8)" fontSize="9">
+              <line
+                x1={G.padL}
+                y1={yH(goals.targetHours)}
+                x2={G.w - G.padR}
+                y2={yH(goals.targetHours)}
+                stroke="#22c55e"
+                strokeDasharray="5 4"
+              />
+              <text
+                x={G.w - G.padR}
+                y={yH(goals.targetHours) - 4}
+                textAnchor="end"
+                fill="rgba(34,197,94,0.8)"
+                fontSize="9"
+              >
                 цель {goals.targetHours} ч
               </text>
               {/* Область и линия часов */}
               {areaPath && <path d={areaPath} fill="url(#sleepArea)" />}
-              <path d={hoursPath} fill="none" stroke={ACCENT} strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" />
+              <path
+                d={hoursPath}
+                fill="none"
+                stroke={ACCENT}
+                strokeWidth="2.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
               {/* Линия качества */}
               {qualityPath && (
-                <path d={qualityPath} fill="none" stroke="#38bdf8" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" strokeDasharray="5 4" />
+                <path
+                  d={qualityPath}
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  strokeDasharray="5 4"
+                />
               )}
               {/* Точки */}
               {sortedPoints.map((p, i) => {
@@ -1201,7 +1463,14 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 <>
                   {sortedPoints.map((p, i) =>
                     sortedPoints.length <= 14 || i % Math.ceil(sortedPoints.length / 14) === 0 ? (
-                      <text key={p.date} x={x(i)} y={G.h - 8} textAnchor="middle" fill="rgba(255,255,255,0.35)" fontSize="9">
+                      <text
+                        key={p.date}
+                        x={x(i)}
+                        y={G.h - 8}
+                        textAnchor="middle"
+                        fill="rgba(255,255,255,0.35)"
+                        fontSize="9"
+                      >
                         {p.date.slice(5)}
                       </text>
                     ) : null,
@@ -1209,7 +1478,16 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 </>
               )}
             </svg>
-            <div style={{ display: 'flex', gap: 14, fontSize: 11, color: colors.textMuted, marginTop: 6, flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                gap: 14,
+                fontSize: 11,
+                color: colors.textMuted,
+                marginTop: 6,
+                flexWrap: 'wrap',
+              }}
+            >
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <span style={{ width: 14, height: 3, borderRadius: 2, background: ACCENT }} /> Часы
               </span>
@@ -1217,7 +1495,8 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 <span style={{ width: 14, height: 0, borderTop: '2px dashed #38bdf8' }} /> Качество (правая шкала)
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-                <span style={{ width: 14, height: 8, borderRadius: 2, background: 'rgba(34,197,94,0.25)' }} /> Норма 7–9 ч
+                <span style={{ width: 14, height: 8, borderRadius: 2, background: 'rgba(34,197,94,0.25)' }} /> Норма 7–9
+                ч
               </span>
               <span style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
                 <span style={{ width: 14, height: 0, borderTop: '2px dashed #22c55e' }} /> Цель {goals.targetHours} ч
@@ -1235,21 +1514,50 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 const ok = w.mean >= goals.targetHours;
                 return (
                   <div key={w.weekStart} style={{ minWidth: 120, flex: '1 1 120px' }}>
-                    <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, color: colors.textSubtle, marginBottom: 5, fontVariantNumeric: 'tabular-nums' }}>
+                    <div
+                      style={{
+                        display: 'flex',
+                        justifyContent: 'space-between',
+                        fontSize: 11,
+                        color: colors.textSubtle,
+                        marginBottom: 5,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
                       <span>{w.weekStart.slice(5)}</span>
                       <span>{w.count} дн.</span>
                     </div>
-                    <div style={{ height: 10, borderRadius: 99, background: 'rgba(255,255,255,0.07)', overflow: 'hidden', boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)' }}>
+                    <div
+                      style={{
+                        height: 10,
+                        borderRadius: 99,
+                        background: 'rgba(255,255,255,0.07)',
+                        overflow: 'hidden',
+                        boxShadow: 'inset 0 1px 2px rgba(0,0,0,0.3)',
+                      }}
+                    >
                       <div
                         style={{
                           height: '100%',
                           width: `${Math.min(100, (w.mean / Math.max(0.1, goals.targetHours)) * 100)}%`,
                           borderRadius: 99,
-                          background: ok ? 'linear-gradient(90deg,#34d399,#4ade80)' : w.mean < 6 ? 'linear-gradient(90deg,#f87171,#ef4444)' : 'linear-gradient(90deg,#fbbf24,#f59e0b)',
+                          background: ok
+                            ? 'linear-gradient(90deg,#34d399,#4ade80)'
+                            : w.mean < 6
+                              ? 'linear-gradient(90deg,#f87171,#ef4444)'
+                              : 'linear-gradient(90deg,#fbbf24,#f59e0b)',
                         }}
                       />
                     </div>
-                    <div style={{ fontSize: 12.5, fontWeight: 800, color: ok ? '#34d399' : '#fbbf24', marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>
+                    <div
+                      style={{
+                        fontSize: 12.5,
+                        fontWeight: 800,
+                        color: ok ? '#34d399' : '#fbbf24',
+                        marginTop: 4,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
                       {w.mean.toFixed(1)} ч
                     </div>
                   </div>
@@ -1267,7 +1575,17 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
               <div style={{ display: 'flex', gap: 6, fontSize: 11, color: colors.textSubtle, alignItems: 'center' }}>
                 <span>нет</span>
                 {(['bad', 'low', 'good', 'great', 'high'] as const).map((l) => (
-                  <span key={l} title={l} style={{ width: 14, height: 14, borderRadius: 4, background: cellColor[l], display: 'inline-block' }} />
+                  <span
+                    key={l}
+                    title={l}
+                    style={{
+                      width: 14,
+                      height: 14,
+                      borderRadius: 4,
+                      background: cellColor[l],
+                      display: 'inline-block',
+                    }}
+                  />
                 ))}
               </div>
             </div>
@@ -1302,11 +1620,18 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                           alignItems: 'center',
                           justifyContent: 'center',
                           fontSize: 10,
-                          color: c.hours !== null && (level === 'bad' || level === 'low' || level === 'high') ? '#fff' : 'rgba(255,255,255,0.55)',
+                          color:
+                            c.hours !== null && (level === 'bad' || level === 'low' || level === 'high')
+                              ? '#fff'
+                              : 'rgba(255,255,255,0.55)',
                           fontWeight: 800,
                           fontVariantNumeric: 'tabular-nums',
                         }}
-                        title={c.hours !== null ? `${c.date}: ${c.hours.toFixed(1)} ч · качество ${c.quality ?? '—'}/5` : c.date}
+                        title={
+                          c.hours !== null
+                            ? `${c.date}: ${c.hours.toFixed(1)} ч · качество ${c.quality ?? '—'}/5`
+                            : c.date
+                        }
                       >
                         {c.hours !== null ? Number(c.date.slice(8)) : ''}
                       </div>
@@ -1329,15 +1654,41 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                   const better = changed && (t.betterWhenUp ? t.delta! > 0 : t.delta! < 0);
                   const worse = changed && !better;
                   return (
-                    <div key={t.label} style={{ padding: 12, borderRadius: 14, background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))', border: '1px solid rgba(255,255,255,0.09)', boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)' }}>
-                      <div style={{ fontSize: 10.5, color: 'rgba(255,255,255,0.55)', fontWeight: 800, textTransform: 'uppercase', letterSpacing: '0.7px' }}>
+                    <div
+                      key={t.label}
+                      style={{
+                        padding: 12,
+                        borderRadius: 14,
+                        background: 'linear-gradient(180deg, rgba(255,255,255,0.045), rgba(255,255,255,0.015))',
+                        border: '1px solid rgba(255,255,255,0.09)',
+                        boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.05)',
+                      }}
+                    >
+                      <div
+                        style={{
+                          fontSize: 10.5,
+                          color: 'rgba(255,255,255,0.55)',
+                          fontWeight: 800,
+                          textTransform: 'uppercase',
+                          letterSpacing: '0.7px',
+                        }}
+                      >
                         {t.label}
                       </div>
                       <div style={{ fontSize: 19, fontWeight: 800, marginTop: 3, fontVariantNumeric: 'tabular-nums' }}>
                         {t.thisWeek !== null ? t.thisWeek.toFixed(1) : '—'}
-                        <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}> vs {t.lastWeek !== null ? t.lastWeek.toFixed(1) : '—'}</span>
+                        <span style={{ fontSize: 11.5, color: 'rgba(255,255,255,0.5)', fontWeight: 600 }}>
+                          {' '}
+                          vs {t.lastWeek !== null ? t.lastWeek.toFixed(1) : '—'}
+                        </span>
                       </div>
-                      <div style={{ fontSize: 12, fontWeight: 700, color: better ? '#34d399' : worse ? '#f87171' : 'rgba(255,255,255,0.4)' }}>
+                      <div
+                        style={{
+                          fontSize: 12,
+                          fontWeight: 700,
+                          color: better ? '#34d399' : worse ? '#f87171' : 'rgba(255,255,255,0.4)',
+                        }}
+                      >
                         {changed ? `${t.delta! > 0 ? '↑ +' : '↓ '}${Math.abs(t.delta!).toFixed(1)}` : '— стабильно'}
                       </div>
                     </div>
@@ -1347,7 +1698,8 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
             </>
           ) : (
             <div style={{ color: colors.textMuted, fontSize: 12 }}>
-              📊 Тренды появятся при наличии записей за 2 недели: сравнение текущей и прошлой недели по часам, качеству, латентности и пробуждениям.
+              📊 Тренды появятся при наличии записей за 2 недели: сравнение текущей и прошлой недели по часам, качеству,
+              латентности и пробуждениям.
             </div>
           )}
         </section>
@@ -1364,31 +1716,89 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                     textAlign: 'center',
                     padding: '10px 3px',
                     borderRadius: 13,
-                    background: d.count ? 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015))' : 'transparent',
+                    background: d.count
+                      ? 'linear-gradient(180deg, rgba(255,255,255,0.05), rgba(255,255,255,0.015))'
+                      : 'transparent',
                     border: d.count ? '1px solid rgba(255,255,255,0.1)' : '1px solid transparent',
                     boxShadow: d.count ? 'inset 0 1px 0 rgba(255,255,255,0.05)' : 'none',
                   }}
                 >
-                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontWeight: 800, letterSpacing: '0.5px' }}>{d.dayName}</div>
-                  <div style={{ fontSize: 17, fontWeight: 800, marginTop: 2, color: d.avgHours === null ? colors.textSubtle : d.avgHours >= goals.targetHours ? '#34d399' : d.avgHours >= 6 ? '#fbbf24' : '#f87171', fontVariantNumeric: 'tabular-nums' }}>
+                  <div
+                    style={{ fontSize: 11, color: 'rgba(255,255,255,0.6)', fontWeight: 800, letterSpacing: '0.5px' }}
+                  >
+                    {d.dayName}
+                  </div>
+                  <div
+                    style={{
+                      fontSize: 17,
+                      fontWeight: 800,
+                      marginTop: 2,
+                      color:
+                        d.avgHours === null
+                          ? colors.textSubtle
+                          : d.avgHours >= goals.targetHours
+                            ? '#34d399'
+                            : d.avgHours >= 6
+                              ? '#fbbf24'
+                              : '#f87171',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
                     {d.avgHours === null ? '—' : `${d.avgHours.toFixed(1)}ч`}
                   </div>
-                  <div style={{ fontSize: 11.5, marginTop: 1, color: d.avgQuality === null ? colors.textSubtle : d.avgQuality >= 4 ? '#34d399' : d.avgQuality >= 3 ? '#fbbf24' : '#f87171' }}>
+                  <div
+                    style={{
+                      fontSize: 11.5,
+                      marginTop: 1,
+                      color:
+                        d.avgQuality === null
+                          ? colors.textSubtle
+                          : d.avgQuality >= 4
+                            ? '#34d399'
+                            : d.avgQuality >= 3
+                              ? '#fbbf24'
+                              : '#f87171',
+                    }}
+                  >
                     {d.avgQuality === null ? '' : `★${d.avgQuality.toFixed(1)}`}
                   </div>
                   {d.avgHours !== null && (
-                    <div style={{ height: 6, borderRadius: 99, background: 'rgba(255,255,255,0.08)', overflow: 'hidden', marginTop: 5 }}>
+                    <div
+                      style={{
+                        height: 6,
+                        borderRadius: 99,
+                        background: 'rgba(255,255,255,0.08)',
+                        overflow: 'hidden',
+                        marginTop: 5,
+                      }}
+                    >
                       <div
                         style={{
                           height: '100%',
                           width: `${Math.min(100, (d.avgHours / Math.max(0.1, goals.targetHours)) * 100)}%`,
                           borderRadius: 99,
-                          background: d.avgHours >= goals.targetHours ? 'linear-gradient(90deg,#34d399,#4ade80)' : d.avgHours >= 6 ? 'linear-gradient(90deg,#fbbf24,#f59e0b)' : 'linear-gradient(90deg,#f87171,#ef4444)',
+                          background:
+                            d.avgHours >= goals.targetHours
+                              ? 'linear-gradient(90deg,#34d399,#4ade80)'
+                              : d.avgHours >= 6
+                                ? 'linear-gradient(90deg,#fbbf24,#f59e0b)'
+                                : 'linear-gradient(90deg,#f87171,#ef4444)',
                         }}
                       />
                     </div>
                   )}
-                  {d.count > 0 && <div style={{ fontSize: 10, color: colors.textSubtle, marginTop: 4, fontVariantNumeric: 'tabular-nums' }}>{d.count} дн.</div>}
+                  {d.count > 0 && (
+                    <div
+                      style={{
+                        fontSize: 10,
+                        color: colors.textSubtle,
+                        marginTop: 4,
+                        fontVariantNumeric: 'tabular-nums',
+                      }}
+                    >
+                      {d.count} дн.
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -1411,57 +1821,101 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
             <>
               <b style={{ display: 'block', marginBottom: 10, fontSize: 14 }}>🧠 Инсайты и рекомендации</b>
               {hygiene.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '8px 0 4px' }}>
-                  Гигиена сна
-                </div>
-                {hygiene.map((x, i) => (
-                  <div key={`h${i}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '4px 0', fontSize: 13 }}>
-                    <span>💡</span>
-                    <span style={{ color: colors.text }}>{x}</span>
+                <>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#fff',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.8px',
+                      margin: '8px 0 4px',
+                    }}
+                  >
+                    Гигиена сна
                   </div>
-                ))}
-              </>
-            )}
-            {recommendations.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '8px 0 4px' }}>
-                  Корреляции
-                </div>
-                {recommendations.map((x, i) => (
-                  <div key={`r${i}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '4px 0', fontSize: 13 }}>
-                    <span>🔗</span>
-                    <span style={{ color: colors.text }}>{x}</span>
+                  {hygiene.map((x, i) => (
+                    <div
+                      key={`h${i}`}
+                      style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '4px 0', fontSize: 13 }}
+                    >
+                      <span>💡</span>
+                      <span style={{ color: colors.text }}>{x}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+              {recommendations.length > 0 && (
+                <>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#fff',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.8px',
+                      margin: '8px 0 4px',
+                    }}
+                  >
+                    Корреляции
                   </div>
-                ))}
-              </>
-            )}
-            {ped.length > 0 && (
-              <>
-                <div style={{ fontSize: 11, fontWeight: 800, color: '#fff', textTransform: 'uppercase', letterSpacing: '0.8px', margin: '8px 0 4px' }}>
-                  Влияние добавок
-                </div>
-                {ped.map((x, i) => (
-                  <div key={`p${i}`} style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '4px 0', fontSize: 13, color: '#fbbf24' }}>
-                    <span>💊</span>
-                    <span>
-                      {x.substance}: качество {x.avgQualityChange >= 0 ? '+' : ''}
-                      {x.avgQualityChange}, латентность {x.avgLatencyChange >= 0 ? '+' : ''}
-                      {x.avgLatencyChange} мин
-                    </span>
+                  {recommendations.map((x, i) => (
+                    <div
+                      key={`r${i}`}
+                      style={{ display: 'flex', gap: 8, alignItems: 'flex-start', margin: '4px 0', fontSize: 13 }}
+                    >
+                      <span>🔗</span>
+                      <span style={{ color: colors.text }}>{x}</span>
+                    </div>
+                  ))}
+                </>
+              )}
+              {ped.length > 0 && (
+                <>
+                  <div
+                    style={{
+                      fontSize: 11,
+                      fontWeight: 800,
+                      color: '#fff',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.8px',
+                      margin: '8px 0 4px',
+                    }}
+                  >
+                    Влияние добавок
                   </div>
-                ))}
-              </>
-            )}
-            {correlations.map((c) => (
-              <div key={c.factor} style={{ fontSize: 12, marginTop: 5, color: colors.textMuted }}>
-                {c.factor}: <b style={{ color: colors.text }}>{c.description}</b> · {c.strength}
-              </div>
-            ))}
+                  {ped.map((x, i) => (
+                    <div
+                      key={`p${i}`}
+                      style={{
+                        display: 'flex',
+                        gap: 8,
+                        alignItems: 'flex-start',
+                        margin: '4px 0',
+                        fontSize: 13,
+                        color: '#fbbf24',
+                      }}
+                    >
+                      <span>💊</span>
+                      <span>
+                        {x.substance}: качество {x.avgQualityChange >= 0 ? '+' : ''}
+                        {x.avgQualityChange}, латентность {x.avgLatencyChange >= 0 ? '+' : ''}
+                        {x.avgLatencyChange} мин
+                      </span>
+                    </div>
+                  ))}
+                </>
+              )}
+              {correlations.map((c) => (
+                <div key={c.factor} style={{ fontSize: 12, marginTop: 5, color: colors.textMuted }}>
+                  {c.factor}: <b style={{ color: colors.text }}>{c.description}</b> · {c.strength}
+                </div>
+              ))}
             </>
           ) : (
             <div style={{ color: colors.textMuted, fontSize: 12 }}>
-              🧠 Инсайты появятся с данными: заполняйте качество, засыпание, стресс и факторы (кофеин, алкоголь, экран) — алгоритм найдёт корреляции с тренировками и добавками.
+              🧠 Инсайты появятся с данными: заполняйте качество, засыпание, стресс и факторы (кофеин, алкоголь, экран)
+              — алгоритм найдёт корреляции с тренировками и добавками.
             </div>
           )}
         </section>
@@ -1483,7 +1937,18 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
           <table className="sleep-table">
             <thead>
               <tr>
-                {['Дата', 'Часы', 'Качество', 'Пробуждений', 'Латентность', 'Кофеин до', 'Экран', 'Стресс', 'Алкоголь', 'Заметки'].map((h) => (
+                {[
+                  'Дата',
+                  'Часы',
+                  'Качество',
+                  'Пробуждений',
+                  'Латентность',
+                  'Кофеин до',
+                  'Экран',
+                  'Стресс',
+                  'Алкоголь',
+                  'Заметки',
+                ].map((h) => (
                   <th key={h} onClick={() => changeSort(h === 'Дата' ? 'date' : h)}>
                     {h}
                   </th>
@@ -1498,7 +1963,12 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                 return (
                   <tr key={r.date}>
                     <td style={{ whiteSpace: 'nowrap', color: colors.textMuted }}>{r.date}</td>
-                    <td style={{ fontWeight: 800, color: r.hours >= goals.targetHours ? '#34d399' : r.hours >= 6 ? '#fbbf24' : '#f87171' }}>
+                    <td
+                      style={{
+                        fontWeight: 800,
+                        color: r.hours >= goals.targetHours ? '#34d399' : r.hours >= 6 ? '#fbbf24' : '#f87171',
+                      }}
+                    >
                       {r.hours} ч
                     </td>
                     <td style={{ fontWeight: 700, color: qColor }}>{r.quality}/5</td>
@@ -1506,12 +1976,16 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                     <td>{r.latency ?? '—'} мин</td>
                     <td style={{ whiteSpace: 'nowrap', color: colors.textMuted }}>
                       {r.caffeineCutoff ? (
-                        <span style={{ color: r.caffeineCutoff > '12:00' ? '#fbbf24' : '#34d399', fontWeight: 700 }}>{r.caffeineCutoff}</span>
+                        <span style={{ color: r.caffeineCutoff > '12:00' ? '#fbbf24' : '#34d399', fontWeight: 700 }}>
+                          {r.caffeineCutoff}
+                        </span>
                       ) : (
                         '—'
                       )}
                     </td>
-                    <td style={{ color: colors.textMuted }}>{r.screenTime !== undefined ? `${r.screenTime} мин` : '—'}</td>
+                    <td style={{ color: colors.textMuted }}>
+                      {r.screenTime !== undefined ? `${r.screenTime} мин` : '—'}
+                    </td>
                     <td>
                       <span
                         style={{
@@ -1519,23 +1993,47 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
                           borderRadius: 10,
                           fontSize: 11,
                           fontWeight: 700,
-                          background: (r.stressLevel ?? 0) >= 7 ? 'rgba(239,68,68,0.18)' : (r.stressLevel ?? 0) >= 5 ? 'rgba(245,158,11,0.16)' : 'rgba(34,197,94,0.14)',
-                          color: (r.stressLevel ?? 0) >= 7 ? '#f87171' : (r.stressLevel ?? 0) >= 5 ? '#fbbf24' : '#34d399',
+                          background:
+                            (r.stressLevel ?? 0) >= 7
+                              ? 'rgba(239,68,68,0.18)'
+                              : (r.stressLevel ?? 0) >= 5
+                                ? 'rgba(245,158,11,0.16)'
+                                : 'rgba(34,197,94,0.14)',
+                          color:
+                            (r.stressLevel ?? 0) >= 7 ? '#f87171' : (r.stressLevel ?? 0) >= 5 ? '#fbbf24' : '#34d399',
                         }}
                       >
                         {r.stressLevel ?? '—'}
                       </span>
                     </td>
                     <td>
-                      <span style={{ fontSize: 11, fontWeight: 700, color: r.alcohol ? '#f87171' : 'rgba(255,255,255,0.35)' }}>
+                      <span
+                        style={{
+                          fontSize: 11,
+                          fontWeight: 700,
+                          color: r.alcohol ? '#f87171' : 'rgba(255,255,255,0.35)',
+                        }}
+                      >
                         {r.alcohol ? 'да' : 'нет'}
                       </span>
                     </td>
-                    <td style={{ maxWidth: 180, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', color: colors.textMuted }}>
+                    <td
+                      style={{
+                        maxWidth: 180,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        color: colors.textMuted,
+                      }}
+                    >
                       {r.notes || '—'}
                     </td>
                     <td style={{ whiteSpace: 'nowrap' }}>
-                      <button style={{ ...btnBase, minHeight: 44, minWidth: 44, padding: '10px 12px' }} onClick={() => openSleepForm(r, true)} aria-label="Редактировать запись">
+                      <button
+                        style={{ ...btnBase, minHeight: 44, minWidth: 44, padding: '10px 12px' }}
+                        onClick={() => openSleepForm(r, true)}
+                        aria-label="Редактировать запись"
+                      >
                         ✏️
                       </button>{' '}
                       <button
@@ -1571,10 +2069,26 @@ export const SleepDiary: React.FC<DiaryWindowProps> = ({ open, onClose, goals: p
           <div style={{ marginTop: 8 }}>
             <h3 style={{ margin: '0 0 8px', fontSize: 15 }}>Последние записи</h3>
             {rows.slice(0, 3).map((r) => (
-              <div key={r.date} style={{ ...glassCard, padding: 12, marginBottom: 6, display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
+              <div
+                key={r.date}
+                style={{
+                  ...glassCard,
+                  padding: 12,
+                  marginBottom: 6,
+                  display: 'flex',
+                  gap: 10,
+                  alignItems: 'center',
+                  flexWrap: 'wrap',
+                }}
+              >
                 <span style={{ fontWeight: 700, color: ACCENT }}>{r.date}</span>
                 <span style={{ fontWeight: 800 }}>💤 {r.hours} ч</span>
-                <span style={{ color: r.quality >= 4 ? '#34d399' : r.quality >= 3 ? '#fbbf24' : '#f87171', fontWeight: 700 }}>
+                <span
+                  style={{
+                    color: r.quality >= 4 ? '#34d399' : r.quality >= 3 ? '#fbbf24' : '#f87171',
+                    fontWeight: 700,
+                  }}
+                >
                   ⭐ {r.quality}/5
                 </span>
                 <span style={{ color: colors.textMuted }}>
