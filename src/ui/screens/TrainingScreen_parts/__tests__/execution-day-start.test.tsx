@@ -286,6 +286,41 @@ describe('паритет с виджетом: тот же день, что resol
   });
 });
 
+describe('ExecutionZone: план дня', () => {
+  beforeEach(() => {
+    localStorage.clear();
+  });
+  afterEach(() => {
+    cleanup();
+    localStorage.clear();
+  });
+
+  it('G5/G14: до старта показывает разминку и формат боя дня (неинтерактивно)', () => {
+    const runtime = mkRuntime([
+      {
+        ...day('День 1 · Грудь', 'Жим штанги лёжа'),
+        warmup: '3 мин пульс + мобилити плеч',
+        fightSim: { line: 'Раунды: 6×3 мин / 1 мин' },
+      },
+    ]);
+    const { container } = render(<Harness runtime={runtime} />);
+
+    expect(container.querySelector('[data-pl="exec-warmup"]')?.textContent || '').toContain(
+      '3 мин пульс + мобилити плеч',
+    );
+    expect(container.querySelector('[data-pl="exec-fightsim"]')?.textContent || '').toContain(
+      'Раунды: 6×3 мин / 1 мин',
+    );
+  });
+
+  it('G5/G14: без разминки/боя в плане блок не рисуется (ничего не досочиняем)', () => {
+    const { container } = render(<Harness runtime={RUNTIME()} />);
+
+    expect(container.querySelector('[data-pl="exec-warmup"]')).toBeNull();
+    expect(container.querySelector('[data-pl="exec-fightsim"]')).toBeNull();
+  });
+});
+
 describe('PLPlanView: «Начать работу по циклу» открывает карточку проведения', () => {
   it('шлёт he-workout-open, который TrainingScreen превращает в plRunOpen', () => {
     const plPlan = readFileSync('src/ui/screens/SRCBBScreen_parts/PLPlanView.tsx', 'utf8');

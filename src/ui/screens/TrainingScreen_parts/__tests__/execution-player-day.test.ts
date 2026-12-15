@@ -38,6 +38,19 @@ describe('playerDayFromMicro', () => {
     expect(bench.targetSets).toHaveLength(25);
   });
 
+  it('не досочиняет разминку/заметку/технику, которых нет в микроцикле', () => {
+    const out = playerDayFromMicro({
+      day: 'День 1',
+      exercises: [{ name: 'Жим', muscleGroup: 'chest', sets: 1, weight: 80, reps: 8, rir: 2 }],
+    });
+
+    expect(out.warmup).toBeUndefined();
+    expect(out.note).toBeUndefined();
+    expect(out.fightSim).toBeUndefined();
+    expect(out.exercises[0].technique).toBeUndefined();
+    expect(out.exercises[0].targetSets[0]).toEqual({ weight: 80, reps: 8, rir: 2 });
+  });
+
   it('диапазон повторов строкой → нижняя граница, а restSeconds плана → restSec', () => {
     // Микроцикл пишет «8-12» и `restSeconds`: Number('8-12') || 0 открывал плеер
     // с нулём повторов, а отсутствие restSec молча давало дефолтные 90 с.
@@ -55,5 +68,17 @@ describe('playerDayFromMicro', () => {
     expect(row.targetSets[0].reps).toBe(6);
     // Нулевой отдых в плане — «не задан», а не 20 с.
     expect(row.restSec).toBeUndefined();
+  });
+
+  it('переносит разминку и заметку дня, если микроцикл их знает (G5)', () => {
+    const out = playerDayFromMicro({
+      day: 'День 1',
+      warmup: '3 мин пульс + мобилити',
+      note: 'делод',
+      exercises: [{ name: 'Жим', muscleGroup: 'chest', sets: 1, weight: 80, reps: 8, rir: 2 }],
+    });
+
+    expect(out.warmup).toBe('3 мин пульс + мобилити');
+    expect(out.note).toBe('делод');
   });
 });

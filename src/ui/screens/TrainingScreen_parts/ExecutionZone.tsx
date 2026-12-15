@@ -41,10 +41,13 @@ import {
   writePlanDaySelection,
 } from '../../../core/plan-day-selection';
 import { isIsoDate, localIsoDate, mondayOfIso, shiftIsoDate } from '../../../core/local-date';
+import { readActivePlanDay } from '../../../core/active-plan-day';
+import { readPlanRuntimeSource } from '../../../engines/user-program/plan-auto-advance';
 import { onPlRuntimeSaved } from '../../../core/pl-runtime-events';
 import { onAnyProfileChangeCrossTab } from '../../../core/profile-events';
 import { ruCount, RU_APPROACHES, RU_SESSIONS, RU_SETS, RU_TRAININGS, RU_WEEKS } from '../../../engines/ru-plural';
 import { BbClosedLoopBanner } from './BbClosedLoopBanner';
+import { applyToPlanner } from './planner-bridge';
 import {
   actualByDateFromWorkouts,
   buildMonthHeat,
@@ -124,10 +127,27 @@ export const playerDayFromMicro = (day: any): PlayerDay => {
         : {}),
     };
   });
-  return { label: String(day?.day || day?.label || 'День'), exercises };
+  // G5/G14: день микроцикла может нести разминку/заметку — не теряем их по дороге.
+  // Нет данных — полей нет (плеер ничего не досочиняет).
+  const warmup = typeof day?.warmup === 'string' ? day.warmup.trim() : '';
+  const note = typeof day?.note === 'string' ? day.note.trim() : '';
+  return {
+    label: String(day?.day || day?.label || 'День'),
+    exercises,
+    ...(warmup ? { warmup } : {}),
+    ...(note ? { note } : {}),
+  };
 };
 
 type PlRuntime = { days: PlayerDay[]; focus: string; week: number; track: string; startDate?: string };
+
+/** G1: куда вернуть после боевой сессии — id программы/A/B-варианта и день. */
+interface CombatReturnTarget {
+  planId: string;
+  week: number;
+  dayIndex: number;
+  dayLabel: string;
+}
 
 /** Пустой объект прогрева со стабильной identity — без расчёта и без лишних рендеров. */
 interface WarmupEntry {
@@ -295,6 +315,59 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
   React.useEffect(() => {
     planDayRef.current = planDay;
   }, [planDay]);
+  /**
+   * G1: после боевой сессии — вернуть человека в тот же план/вариант. Точку
+   * возврата запоминаем в onSaved: SessionPlayer снимает `he_active_plan_day_v1`
+   * сразу после него, позже день уже не восстановить. Только track==='combat':
+   * у ПЛ/ББ отдельного «плана» для возврата нет.
+   */
+  const [combatReturn, setCombatReturn] = React.useState<CombatReturnTarget | null>(null);
+  const captureCombatReturn = React.useCallback(() => {
+    if (plRuntime?.track !== 'combat') return;
+    try {
+      const source = readPlanRuntimeSource();
+      const planId = source?.programId || '';
+      if (!planId) return;
+      const active = loadActiveSession();
+      const dayIndex = readActivePlanDay(active?.sessionId)?.dayIndex ?? planDayRef.current;
+      const dayLabel = planDays[dayIndex]?.label || `День ${dayIndex + 1}`;
+      setCombatReturn({ planId, week: source?.week ?? plRuntime?.week ?? 0, dayIndex, dayLabel });
+    } catch {
+      /* баннер не критичен: тренировка уже записана */
+    }
+  }, [plRuntime, planDays]);
+  const handlePlanSaved = React.useCallback(() => {
+    captureCombatReturn();
+    loadDiaryStats();
+  }, [captureCombatReturn, loadDiaryStats]);
+  // Новая сессия или смена трека — прежний возврат больше не актуален.
+  React.useEffect(() => {
+    if (plRunOpen) setCombatReturn(null);
+  }, [plRunOpen]);
+  React.useEffect(() => {
+    setCombatReturn(null);
+  }, [plRuntime?.track]);
+  /** G1: «← В план» — трек combat + одноразовый мост к конструктору. */
+  const returnToCombatPlan = React.useCallback(() => {
+    const target = combatReturn;
+    if (!target) return;
+    try {
+      localStorage.setItem('he_training_planning_track', 'combat');
+    } catch {
+      /* приватный режим — трек всё равно откроем событием */
+    }
+    applyToPlanner({
+      kind: 'combat_plan',
+      label: '↩ Вернуться к плану единоборств',
+      data: { planId: target.planId },
+    });
+    try {
+      window.dispatchEvent(new CustomEvent('planning-track-open', { detail: 'combat' }));
+    } catch {
+      /* среда без window — событие некому слушать */
+    }
+    setCombatReturn(null);
+  }, [combatReturn]);
   React.useEffect(() => {
     const sync = () => {
       const selected = selectedPlanDayFor(todayPlanDate(), planDays.length);
@@ -574,6 +647,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
     () => (planDays.length === 0 ? readCardioPlanSummary(todayIso) : null),
     [planDays.length, todayIso, factRev],
   );
+  const hasOtherPlan = !!combatPlan || !!cardioPlan;
   // Карты считаются только для выбранного масштаба: месяц — это ~40 ячеек.
   // Диапазон вхождений берём ровно по карте: иначе при листании месяцев план
   // «пропадал» бы за пределами окна блоков.
@@ -1032,6 +1106,66 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
               </button>
             ) : null}
             <ExecScaleSwitch value={scale} onChange={changeScale} />
+            {/* G1: сессия записана, плеер закрыт — возврат в тот же план/вариант. */}
+            {!plRunOpen && combatReturn ? (
+              <div
+                data-pl="combat-return"
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 8,
+                  flexWrap: 'wrap',
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  background: 'rgba(168,85,247,0.10)',
+                  border: '0.5px solid rgba(168,85,247,0.28)',
+                  color: EXEC_TEXT,
+                }}
+              >
+                <span style={{ flex: '1 1 180px', fontSize: 11, fontWeight: 700, lineHeight: 1.35 }}>
+                  ✅ Сессия записана · {combatReturn.dayLabel}
+                  {combatReturn.week > 0 ? ` · неделя ${combatReturn.week}` : ''}
+                </span>
+                <button
+                  type="button"
+                  data-act="combat-return-plan"
+                  onClick={returnToCombatPlan}
+                  aria-label="Вернуться к плану единоборств"
+                  style={{
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    border: 'none',
+                    cursor: 'pointer',
+                    fontSize: 12,
+                    fontWeight: 800,
+                    background: 'linear-gradient(135deg, var(--accent), var(--accent-2, #00c853))',
+                    color: 'var(--accent-contrast, #000)',
+                  }}
+                >
+                  ← В план
+                </button>
+                <button
+                  type="button"
+                  data-act="combat-return-hide"
+                  onClick={() => setCombatReturn(null)}
+                  aria-label="Скрыть возврат к плану единоборств"
+                  style={{
+                    minHeight: 44,
+                    padding: '8px 12px',
+                    borderRadius: 10,
+                    cursor: 'pointer',
+                    fontSize: 11,
+                    fontWeight: 700,
+                    background: 'rgba(255,255,255,0.05)',
+                    border: '1px solid rgba(255,255,255,0.10)',
+                    color: EXEC_TEXT,
+                  }}
+                >
+                  Скрыть
+                </button>
+              </div>
+            ) : null}
             {scale === 'month' && monthHeat ? (
               <ExecMonthHeat
                 heat={monthHeat}
@@ -1124,6 +1258,45 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                         </span>
                         <span style={{ fontSize: 17, opacity: 0.65, flexShrink: 0 }}>→</span>
                       </button>
+                      {/* G5/G14: до старта — что день несёт (неинтерактивно): разминка и
+                          формат боя недели. Нет данных — блока нет, ничего не выдумываем. */}
+                      {(() => {
+                        const dayBrief = planDays[planDay];
+                        const warmup = typeof dayBrief?.warmup === 'string' ? dayBrief.warmup.trim() : '';
+                        const fightSim =
+                          typeof dayBrief?.fightSim?.line === 'string' ? dayBrief.fightSim.line.trim() : '';
+                        if (!warmup && !fightSim) return null;
+                        return (
+                          <div
+                            style={{
+                              marginTop: 8,
+                              padding: '8px 10px',
+                              borderRadius: 10,
+                              background: 'rgba(255,255,255,0.03)',
+                              border: '1px solid rgba(255,255,255,0.07)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 4,
+                              fontSize: 10,
+                              color: EXEC_TEXT,
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {warmup && (
+                              <div data-pl="exec-warmup">
+                                <span style={{ color: '#fb923c', fontWeight: 800 }}>🔥 Разминка:</span>{' '}
+                                {warmup.slice(0, 240)}
+                              </div>
+                            )}
+                            {fightSim && (
+                              <div data-pl="exec-fightsim">
+                                <span style={{ color: '#f87171', fontWeight: 800 }}>🥊 Формат боя недели:</span>{' '}
+                                {fightSim}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                       {/* Список упражнений виден СРАЗУ: раньше в карточке плана его не было
                           вовсе, и человек видел только кнопку старта. */}
                       <div style={planHeader}>
@@ -1221,7 +1394,7 @@ const ExecutionZoneInner: React.FC<Props> = (p) => {
                           weekNumber={plRuntime?.week ?? selectedWeek}
                           focus={plRuntime?.focus ?? ''}
                           initialDayIndex={initialPlanDay}
-                          onSaved={loadDiaryStats}
+                          onSaved={handlePlanSaved}
                         />
                       )}
                     </div>

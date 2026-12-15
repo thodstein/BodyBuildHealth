@@ -23,14 +23,11 @@ import {
   localIsoDate,
   saveActiveSession,
   loadActiveSession,
-  isActiveSessionWorthSaving,
   MAX_SESSION_DURATION_MIN,
   clearActiveSession,
   archiveActiveSession,
   summarizeActiveSession,
   loadSessions,
-  recomputeExerciseTotals,
-  recomputeSessionTotals,
   type ActiveSession,
   type ActiveSessionSummary,
 } from '../../../engines/workout-logger.engine';
@@ -56,7 +53,6 @@ import { computeSessionMetrics } from './sessionMetrics';
 import { hapticImpact, hapticNotify } from '../../../core/telegram';
 import { useNativeWakeLock } from '../../native/useWakeLock';
 import { velocityLoss, velocityLossZone, type VBTIntent } from '../../../engines/pro/vbt.engine';
-import { calculatePlates } from '../../../engines/gym-competition.engine';
 import { isBodyweightExercise } from '../../../engines/movement-pattern';
 import { widgetTimerCommand } from '../../../core/widget-bridge';
 import { saveSRPESession } from '../../../engines/pro/srpe-store';
@@ -149,64 +145,28 @@ import {
   scheduleLocalNotificationAt,
 } from '../../../core/native-bridge';
 import { RestAlarmBanner, type RestAlarmIssue } from './session-player/RestAlarmBanner';
+import {
+  ARCHIVE_FAIL_MESSAGE,
+  AUTOSAVE_FAIL_MESSAGE,
+  PLAYER_SURFACE,
+  REST_NOTIFICATION_BODY,
+  REST_NOTIFICATION_ID,
+  REST_NOTIFICATION_TITLE,
+  timerAnimationStyle,
+} from './session-player/player-constants';
+import { formatPlates, tempoText } from './session-player/player-format';
+import { planIsBodyweight } from './session-player/plan-guards';
+import { clearRestTimerKeyFor, loadResumeDraft } from './session-player/resume-draft';
+import { withoutSetNumber } from './session-player/session-totals';
+
+// Публичный реэкспорт: чистый пересчёт живёт в session-player/session-totals.ts,
+// имя сохранено ради внешних импортов (`pl-session-logging-2026-11.test.ts`).
+export { withoutSetNumber };
 
 // Фаза 3: карточки/кнопки/поля — из единого кита training-ui.
 const CARD = TRAIN_CARD;
 const ACCENT = '#00e68a';
 
-/** Автосейв подхода не лёг: живая копия осталась в памяти, дневник её не получил. */
-const AUTOSAVE_FAIL_MESSAGE =
-  'Не удалось сохранить подходы: хранилище недоступно (квота или приватный режим). Живая копия в памяти — не закрывайте тренировку.';
-/** Архив незавершённой тренировки не лёг: карточку/панель не убираем, живая копия — единственная. */
-const ARCHIVE_FAIL_MESSAGE =
-  'Не удалось сохранить незавершённую тренировку в дневник: живая копия осталась в приложении — не закрывайте её. Попробуйте позже.';
-/** Id локального уведомления об окончании отдыха: по нему перезапись/отмена. */
-const REST_NOTIFICATION_ID = 8801;
-/** Тексты уведомления — одни и те же на старте отдыха, «+15» и возобновлении после паузы. */
-const REST_NOTIFICATION_TITLE = 'Отдых закончен';
-const REST_NOTIFICATION_BODY = 'Можно приступать к следующему подходу';
-
-// CSS анимация для таймера
-const timerAnimationStyle = `
-    @keyframes pulse {
-      0%, 100% { opacity: 1; }
-      50% { opacity: 0.6; }
-    }
-    @keyframes slideIn {
-      from { transform: translateY(-10px); opacity: 0; }
-      to { transform: translateY(0); opacity: 1; }
-    }
-  `;
-
-function isDumbbellExercise(name?: string): boolean {
-  const n = (name || '').toLowerCase();
-  return n.includes('гантел') || n.includes('dumbbell');
-}
-function isKettlebellExercise(name?: string): boolean {
-  const n = (name || '').toLowerCase();
-  return n.includes('гир');
-}
-function formatPlates(targetW: number, exerciseName?: string): string {
-  if (targetW <= 0) return '';
-  const isDB = isDumbbellExercise(exerciseName);
-  const isKB = isKettlebellExercise(exerciseName);
-  if (isKB) return `гиря ${targetW} кг`;
-  if (isDB) {
-    // вес гантели — за одну гантель; разборная рукоять ~2 кг
-    const handle = 2;
-    if (targetW <= handle) return `гантель ${targetW} кг`;
-    const perSide = (targetW - handle) / 2;
-    const r = calculatePlates(targetW, handle);
-    if (r.platesPerSide.length === 0) return `2×${targetW} кг гантели`;
-    const platesStr = r.platesPerSide.map((p) => `${p.count}×${p.plate}`).join(' + ');
-    return `2×${targetW} кг → ${platesStr} на гантель ${handle}кг (по ${perSide.toFixed(1)}кг/сторона)`;
-  }
-  const r = calculatePlates(targetW);
-  if (r.platesPerSide.length > 0) {
-    return r.platesPerSide.map((p) => `${p.count * 2}x${p.plate}`).join(' + ') + ` на гриф ${r.barWeight} кг`;
-  }
-  return `гриф ${r.barWeight} кг`;
-}
 const BTN = TRAIN_BTN;
 const BTN_GHOST = TRAIN_BTN_GHOST;
 
@@ -289,9 +249,13 @@ export interface PlayerSet {
   technique?: string;
   /** Плановый отдых конкретного подхода (сек) из he_pl_runtime v2. */
   restSeconds?: number;
+  /** G9: секунды удержания изометрии (1..600) — поле «секунды удержания» в плеере. */
+  holdSec?: number;
+  /** G15: целевая скорость штанги (м/с) — бейдж у цели, факт вводится отдельно. */
+  targetVelocity?: number;
+  /** G2: цель в % от 1RM (целое) — бейдж у цели, кг не пересчитываем. */
+  pct?: number;
 }
-const tempoText = (tempo: PlayerSet['tempo']): string | undefined =>
-  tempo ? (typeof tempo === 'string' ? tempo : formatTempo(tempo)) : undefined;
 export interface PlayerExercise {
   name: string;
   muscleGroup: string;
@@ -301,6 +265,8 @@ export interface PlayerExercise {
   restSec?: number; // целевой отдых между подходами (сек), из presc
   /** Тренерская заметка / комментарий к упражнению (P1-22). */
   notes?: string;
+  /** G6: техника выполнения из плана — своей строкой, отдельно от заметки. */
+  technique?: string;
   /** Разминочный активатор — не считается в рабочие подходы/дневник (P1-22). */
   warmupActivator?: boolean;
   /** Плановые разминочные подходы. */
@@ -327,52 +293,14 @@ export interface PlayerDay {
   label: string;
   /** Реальный номер недели из плана (P1-22: вместо захардкоженного week: 1). */
   weekNumber?: number;
+  /** G5: разминка сессии одной строкой (не подходы) — показывается до старта. */
+  warmup?: string;
+  /** Заметка к тренировке из плана. */
+  note?: string;
+  /** G14: формат боя (канон раундов/EMOM) — кондиция недели. */
+  fightSim?: { line: string };
   exercises: PlayerExercise[];
 }
-
-/**
- * Плановый вес 0 — это «свой вес», только если упражнение действительно без отягощения
- * (турник, брусья, отжимания). Если план молча отдал 0 для штанги, подход без введённого
- * веса должен упасть с видимой ошибкой, а не записаться как BW с тоннажем 0.
- */
-const planIsBodyweight = (ex: PlayerExercise, planWeight: number): boolean =>
-  ex.isBodyweight === true || (Number(planWeight) <= 0 && isBodyweightExercise({ name: ex.name }));
-
-/**
- * Черновик для кнопки «Продолжить»: пустой черновик прошлого дня не продолжаем —
- * иначе сегодняшняя работа уйдёт в дневник вчерашней датой. Свой пустой вчерашний
- * черновик снимаем по id, чтобы он не висел в ключе.
- */
-/**
- * Снять rest-ключ только если он принадлежит этой сессии. Безусловное удаление
- * стирало отдых второй вкладки/виджет-сессии, которая ещё идёт.
- */
-function clearRestTimerKeyFor(sessionId?: string | null): void {
-  if (!sessionId) return;
-  try {
-    const raw = localStorage.getItem('he_workout_rest_timer_v1');
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as { sessionId?: unknown } | null;
-    if (parsed && parsed.sessionId === sessionId) localStorage.removeItem('he_workout_rest_timer_v1');
-  } catch {
-    /* битый/недоступный ключ */
-  }
-}
-
-const loadResumeDraft = (): ActiveSession | null => {
-  try {
-    const s = loadActiveSession();
-    if (!s) return null;
-    if (isActiveSessionWorthSaving(s) || s.date === localIsoDate()) return s;
-    clearActiveSession(s.sessionId);
-    clearActivePlanDay(s.sessionId);
-    clearSessionClock(s.sessionId);
-    clearRestClock(s.sessionId);
-    return null;
-  } catch {
-    return null;
-  }
-};
 
 /** Значения подхода в редакторе плеера: вес/повторы/RPE/RIR/темп.
  *  `rirMissing` — RIR не вводили (пришёл с виджета нулём): печатаем «RIR —», не «RIR 0». */
@@ -387,27 +315,25 @@ export type SessionSetValue = {
   techniqueScore?: number;
   /** Заметка к подходу (до 200 символов). */
   notes?: string;
+  /** G9: фактические секунды удержания изометрии (1..600); `null` — поле очищено. */
+  holdSec?: number | null;
 };
 
 /**
- * Убрать из сессии подход с указанным `setNumber` (перед повторной записью того же сета).
- *
- * `logSet` всегда добавляет подход в конец, а кнопка «✓» в плеере в залогированном
- * состоянии означает ПРАВКУ (вес/повторы поменяли → записать заново). Без этой чистки
- * повторное нажатие удваивало подход: объём, e1RM и PR считались по двум записям.
+ * G9: секунды удержания — целые 1..600. Пусто/0/мусор значит «холда нет»:
+ * ноль как «удержание 0 секунд» в дневник не пишется.
  */
-export function withoutSetNumber(session: WorkoutSession, exerciseIndex: number, setNumber: number): WorkoutSession {
-  if (!session || !Array.isArray(session.exercises)) return session;
-  const exercises = session.exercises.map((e, i) => {
-    if (i !== exerciseIndex) return e;
-    const sets = (e.sets || []).filter((st) => st.setNumber !== setNumber);
-    // Производные поля упражнения пересчитываем по остатку — теми же формулами,
-    // что `logSet`/`removeLastSet`: иначе после удаления подхода 1ПМ (Epley),
-    // avgRPE и prCount упражнения оставались от удалённого подхода.
-    return recomputeExerciseTotals({ ...e, sets });
-  });
-  return recomputeSessionTotals(session, exercises);
-}
+const normalizeHoldSec = (value: unknown): number | undefined => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n < 1) return undefined;
+  return Math.round(Math.min(600, n));
+};
+
+/** Видимое значение холда: явная очистка (`null`) главнее прескрипции плана. */
+const resolveSetHold = (value: { holdSec?: number | null } | null | undefined, fallback?: number): number | null => {
+  if (value && Object.prototype.hasOwnProperty.call(value, 'holdSec')) return normalizeHoldSec(value.holdSec) ?? null;
+  return normalizeHoldSec(fallback) ?? null;
+};
 
 export interface SessionPlayerProps {
   days: PlayerDay[];
@@ -580,6 +506,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         rpe?: number | null;
         rir?: number | null;
         velocity?: number | null;
+        /** G9: секунды удержания — набраны, но blur ещё не случился. */
+        holdSec?: number | null;
         /** Заметка к подходу: набрана, но blur ещё не случился. */
         notes?: string;
       }
@@ -2265,6 +2193,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       reps: repsFor(ex) || 10,
       rir: rirFor(ex) ?? 2,
       tempo: undefined as string | undefined,
+      // План может задавать холд (G9): в fallback его нет — читаем как «не задан».
+      holdSec: undefined as number | undefined,
     };
     const plannedTempo = tempoText(t.tempo);
     const drafts = setDraftsRef.current[keyFor(ei, si)];
@@ -2350,6 +2280,16 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
     const ovNote = ov && Object.prototype.hasOwnProperty.call(ov, 'notes') ? (ov.notes ?? '') : undefined;
     const actualNote = typeof enteredVal?.notes === 'string' ? enteredVal.notes : undefined;
     const notes = String(ovNote ?? draftNote ?? actualNote ?? existingSet?.notes ?? '').slice(0, 200);
+    // G9: секунды удержания. Приоритет — набранное в поле (черновик), затем уже
+    // записанный подход, затем прескрипция плана: правка веса не теряет холд,
+    // а «⚡ Быстро» пишет плановый.
+    const draftHold = !!drafts && Object.prototype.hasOwnProperty.call(drafts, 'holdSec');
+    const actualHasHold = !!enteredVal && Object.prototype.hasOwnProperty.call(enteredVal, 'holdSec');
+    const holdSec = draftHold
+      ? normalizeHoldSec(drafts!.holdSec)
+      : actualHasHold
+        ? normalizeHoldSec(enteredVal!.holdSec)
+        : normalizeHoldSec(existingSet?.holdSec ?? t.holdSec);
     const a = {
       weight: a0.weight,
       reps: a0.reps,
@@ -2358,6 +2298,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
       tempo: a0.tempo,
       techniqueScore,
       notes,
+      // Явное `null` = «холда не было»: очистка поля не должна возвращать прескрипцию плана.
+      holdSec: holdSec ?? null,
     };
     const previousBestWeight = getCachedProgressForExercise(shownName)?.bestWeight || undefined;
     // Повторное «✓» по тому же сету = ПРАВКА подхода, а не второй подход:
@@ -2384,6 +2326,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         // чтобы отчёты «план vs факт» считали потерю скорости ПО ФАКТУ. Набранное
         // до blur значение берём из черновика (иначе OK писал прошлый замер).
         velocityMs: draftVelocity ? (drafts!.velocity ?? undefined) : vel[keyFor(ei, si)],
+        // G9: изометрия — секунды удержания пишутся в дневник вместе с подходом.
+        holdSec,
         notes,
         techniqueScore,
         plannedWeight: t.weight,
@@ -2435,8 +2379,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
   // logOne объявлен ниже обработчика хоткеев — держим актуальную версию в ref.
   logOneRef.current = logOne;
 
-  /** Черновик необязательного поля (RIR/RPE/скорость) — только ref, без setState. */
-  const setOptionalDraft = (k: string, field: 'rpe' | 'rir' | 'velocity', value: number | null) => {
+  /** Черновик необязательного поля (RIR/RPE/скорость/холд) — только ref, без setState. */
+  const setOptionalDraft = (k: string, field: 'rpe' | 'rir' | 'velocity' | 'holdSec', value: number | null) => {
     const d = setDraftsRef.current[k] || {};
     d[field] = value;
     setDraftsRef.current[k] = d;
@@ -2694,6 +2638,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         plannedTempo: st.plannedTempo,
         actualTempo: st.actualTempo,
         velocityMs: st.velocityMs,
+        holdSec: st.holdSec,
         pause: st.pause,
         bodyweight: st.bodyweight,
       });
@@ -2708,6 +2653,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         rirMissing: st.rirMissing === true,
         techniqueScore: st.techniqueScore,
         notes: st.notes || '',
+        ...(normalizeHoldSec(st.holdSec) != null ? { holdSec: normalizeHoldSec(st.holdSec) } : {}),
       };
     };
     planDay.exercises.forEach((dex, ei) => {
@@ -3119,6 +3065,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           ? (ex.targetSets?.[Math.min(nextNum - 1, Math.max(0, (ex.targetSets?.length || 1) - 1))] ??
             ex.targetSets?.[0])
           : undefined;
+      // G9: виджет может прислать фактические секунды удержания; иначе — прескрипция плана.
+      const relayHoldSec = normalizeHoldSec((d as { holdSec?: number }).holdSec ?? planSet?.holdSec);
       const planWeight = planSet ? Number(planSet.weight) || 0 : 0;
       // Нативная строка знает bodyweight по снапшоту, даже если упражнения нет в
       // плане дня (off-plan строка): флаг авторитетен, иначе logSet отклонит 0 кг,
@@ -3136,6 +3084,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
         rirMissing,
         notes: String(d.notes ?? '').slice(0, 200),
         techniqueScore,
+        holdSec: relayHoldSec,
         pause: d.pause === true,
         plannedWeight: planWeight || undefined,
         plannedReps: planSet && planSet.reps > 0 ? planSet.reps : undefined,
@@ -3176,6 +3125,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             tempo: undefined,
             rirMissing,
             techniqueScore,
+            ...(relayHoldSec != null ? { holdSec: relayHoldSec } : {}),
             // Заметка с виджета должна сразу показываться в строке подхода.
             notes: String(d.notes ?? '').slice(0, 200),
           },
@@ -3324,6 +3274,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             typeof entered?.techniqueScore === 'number' && entered.techniqueScore >= 3 && entered.techniqueScore <= 5
               ? entered.techniqueScore
               : undefined,
+          // G9: массовый пропуск пишет плановый холд (введённый — приоритетнее).
+          holdSec: normalizeHoldSec(draft?.holdSec ?? entered?.holdSec ?? t.holdSec),
         };
         // Массовый пропуск тоже уважает валидацию движка: сет, который он отверг
         // (вес 0 / сверх лимита), не помечается выполненным.
@@ -3337,6 +3289,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
           rirMissing: a.rirMissing,
           notes: a.notes,
           techniqueScore: a.techniqueScore,
+          holdSec: a.holdSec,
           plannedWeight: t.weight,
           plannedReps: t.reps,
           plannedRir: t.rir,
@@ -3827,8 +3780,8 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   borderRadius: 14,
                   cursor: locked && !active ? 'not-allowed' : 'pointer',
                   background: active
-                    ? 'linear-gradient(135deg, rgba(0,230,138,0.16), rgba(16,185,129,0.08))'
-                    : 'rgba(255,255,255,0.04)',
+                    ? `linear-gradient(135deg, rgba(0,230,138,0.18), rgba(16,185,129,0.10)), ${PLAYER_SURFACE}`
+                    : 'rgba(255,255,255,0.06)',
                   border: active ? '1px solid rgba(0,230,138,0.32)' : '1px solid rgba(255,255,255,0.08)',
                   borderLeft: `3px solid ${active ? '#00e68a' : 'rgba(255,255,255,0.12)'}`,
                   boxShadow: active
@@ -3836,8 +3789,7 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                     : '0 2px 10px rgba(0,0,0,0.12)',
                   opacity: locked && !active ? 0.42 : 1,
                   transition: 'all 0.22s ease',
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
+                  // Без backdrop-filter: плотный фон той же палитры (blur — дорогой композитинг при скролле).
                 }}
               >
                 <div
@@ -4106,6 +4058,48 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
             </span>
             <span style={{ fontSize: 18, opacity: 0.7 }}>→</span>
           </button>
+          {/* G5/G14: что несёт день плана — разминка, формат боя, заметка тренера.
+              Компактно и только когда план это реально передал. */}
+          {(() => {
+            const warmup = typeof day?.warmup === 'string' ? day.warmup.trim() : '';
+            const fightSim = typeof day?.fightSim?.line === 'string' ? day.fightSim.line.trim() : '';
+            const dayNote = typeof day?.note === 'string' ? day.note.trim() : '';
+            if (!warmup && !fightSim && !dayNote) return null;
+            return (
+              <div
+                data-session="day-brief"
+                style={{
+                  marginTop: 8,
+                  padding: '8px 10px',
+                  borderRadius: 12,
+                  background: 'rgba(255,255,255,0.03)',
+                  border: '1px solid rgba(255,255,255,0.07)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 4,
+                  fontSize: 10,
+                  color: '#fff',
+                  lineHeight: 1.4,
+                }}
+              >
+                {warmup && (
+                  <div data-pl="day-warmup">
+                    <span style={{ color: '#fb923c', fontWeight: 800 }}>🔥 Разминка:</span> {warmup.slice(0, 240)}
+                  </div>
+                )}
+                {fightSim && (
+                  <div data-pl="day-fightsim">
+                    <span style={{ color: '#f87171', fontWeight: 800 }}>🥊 Формат боя недели:</span> {fightSim}
+                  </div>
+                )}
+                {dayNote && (
+                  <div data-pl="day-note" style={{ color: '#e4e4e7' }}>
+                    📝 {dayNote.slice(0, 240)}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           {/* ── Продолжение автосохранённой тренировки (после закрытия приложения) ── */}
           {resumeFrom &&
             (() => {
@@ -4437,11 +4431,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   borderRadius: 16,
                   padding: '14px 14px 12px',
                   background: isDone
-                    ? 'linear-gradient(135deg, rgba(34,197,94,0.16), rgba(16,185,129,0.08))'
-                    : 'linear-gradient(135deg, rgba(249,115,22,0.14), rgba(251,146,60,0.07), rgba(167,139,250,0.07))',
+                    ? `linear-gradient(135deg, rgba(34,197,94,0.20), rgba(16,185,129,0.12)), ${PLAYER_SURFACE}`
+                    : `linear-gradient(135deg, rgba(249,115,22,0.20), rgba(251,146,60,0.12), rgba(167,139,250,0.12)), ${PLAYER_SURFACE}`,
                   border: `1px solid ${isDone ? 'rgba(34,197,94,0.28)' : 'rgba(249,115,22,0.22)'}`,
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
                   boxShadow: isDone ? '0 4px 20px rgba(34,197,94,0.18)' : '0 4px 20px rgba(249,115,22,0.12)',
                 }}
               >
@@ -4777,11 +4769,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   overflow: 'hidden',
                   borderRadius: 14,
                   padding: '10px 10px 8px',
-                  background: allDone ? 'rgba(34,197,94,0.06)' : 'var(--glass-bg)',
+                  background: allDone ? 'rgba(34,197,94,0.10)' : PLAYER_SURFACE,
                   border: `1px solid ${allDone ? 'rgba(34,197,94,0.22)' : meta.border}`,
                   borderLeft: `3px solid ${allDone ? '#22c55e' : meta.color}`,
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
                   boxShadow: allDone ? '0 2px 14px rgba(34,197,94,0.10)' : '0 2px 14px rgba(0,0,0,0.14)',
                 }}
               >
@@ -5103,10 +5093,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                                       fontWeight: 700,
                                       cursor: 'pointer',
                                       border: '1px solid rgba(255,255,255,0.10)',
-                                      background: 'rgba(255,255,255,0.05)',
+                                      background: 'rgba(255,255,255,0.08)',
                                       color: '#fff',
                                       flexShrink: 0,
-                                      backdropFilter: 'blur(8px)',
                                     }}
                                     aria-label={`Таймер 30с для ${label}`}
                                   >
@@ -5910,6 +5899,21 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           ↔ Слабая: {ex.side === 'left' ? 'левая' : 'правая'} первой
                         </span>
                       )}
+                      {/* G6: техника плана — своей строкой, отдельно от заметки/статуса. */}
+                      {ex.technique && (
+                        <div
+                          data-pl="ex-technique"
+                          style={{
+                            fontSize: 10,
+                            color: '#38bdf8',
+                            fontWeight: 600,
+                            marginTop: 2,
+                            lineHeight: 1.35,
+                          }}
+                        >
+                          🎯 {ex.technique.slice(0, 200)}
+                        </div>
+                      )}
                       {(ex.progressionRule || ex.notes) && (
                         <div
                           style={{
@@ -5922,7 +5926,14 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                         >
                           {ex.progressionRule ? <span>📈 {ex.progressionRule}</span> : null}
                           {ex.progressionRule && ex.notes ? ' · ' : null}
-                          {ex.notes ? <span>{ex.notes.slice(0, 180)}</span> : null}
+                          {ex.notes ? (
+                            <span>
+                              {(ex.technique && ex.notes.startsWith(ex.technique)
+                                ? ex.notes.slice(ex.technique.length).replace(/^\s*[·|]\s*/, '')
+                                : ex.notes
+                              ).slice(0, 180)}
+                            </span>
+                          ) : null}
                         </div>
                       )}
                       <button
@@ -6235,6 +6246,18 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                           {a.weight} кг × {a.reps}
                           {rirText}
                           {a.rpe ? ` · RPE ${a.rpe}` : ''}
+                          {(() => {
+                            const hold = resolveSetHold(a, storedSet?.holdSec ?? t.holdSec);
+                            return hold != null ? (
+                              <span
+                                data-pl="set-hold-logged"
+                                title="Секунды удержания изометрии"
+                                style={{ marginLeft: 4, color: '#38bdf8', fontWeight: 700 }}
+                              >
+                                ⏱ {hold}с
+                              </span>
+                            ) : null;
+                          })()}
                           {setNote && (
                             <span
                               data-pl="set-note"
@@ -6298,6 +6321,25 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                       <span style={{ color: '#fff', fontSize: 11, width: 90 }}>
                         цель {t.weight}кг×{t.reps}@RIR{t.rir}
                       </span>
+                      {/* G2: %1RM — цель плана, кг не пересчитываем; G15: целевая скорость (не факт). */}
+                      {t.pct != null && (
+                        <span
+                          data-pl="set-pct"
+                          title="Цель плана в % от 1RM"
+                          style={{ fontSize: 10, color: '#60a5fa', fontWeight: 700 }}
+                        >
+                          🎯 {t.pct}% 1RM
+                        </span>
+                      )}
+                      {t.targetVelocity != null && (
+                        <span
+                          data-pl="set-target-velocity"
+                          title="Целевая скорость штанги (VBT) — ориентир, не измерение"
+                          style={{ fontSize: 10, color: '#a78bfa', fontWeight: 700 }}
+                        >
+                          ≈ {t.targetVelocity} м/с
+                        </span>
+                      )}
                       {t.technique && (
                         <span
                           style={{ fontSize: 10, color: '#f87171', fontWeight: 700 }}
@@ -6669,6 +6711,34 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                               })
                             }
                           />
+                          {/* G9: изометрия — секунды удержания. Поле есть только у сета с
+                            плановым холдом; очистка = «холда не было», а не 0 с. */}
+                          {t.holdSec != null && t.holdSec > 0 && (
+                            <div
+                              data-pl="set-hold"
+                              style={{ display: 'flex', alignItems: 'center', gap: 4 }}
+                              title="Секунды удержания изометрии"
+                            >
+                              <span style={{ fontSize: 10, color: '#38bdf8', fontWeight: 700 }}>⏱</span>
+                              <SetOptionalNumberField
+                                style={{ ...IN, width: 64, textAlign: 'center', padding: '6px 4px', fontSize: 11 }}
+                                type="text"
+                                inputMode="numeric"
+                                min={1}
+                                max={600}
+                                placeholder="секунды удержания"
+                                value={resolveSetHold(a, t.holdSec)}
+                                ariaLabel="секунды удержания"
+                                onDraft={(v) => setOptionalDraft(k, 'holdSec', v)}
+                                onCommit={(v) =>
+                                  setActual((p) => ({
+                                    ...p,
+                                    [k]: { ...a, holdSec: v == null ? null : (normalizeHoldSec(v) ?? null) },
+                                  }))
+                                }
+                              />
+                            </div>
+                          )}
                           <PLSetVideoButton
                             date={localIsoDate()}
                             exercise={ex.name}
@@ -7721,11 +7791,9 @@ const SessionPlayerInner: React.FC<SessionPlayerProps> = ({
                   borderRadius: 14,
                   padding: '10px 10px 8px',
                   marginBottom: 8,
-                  background: cAllDone ? 'rgba(34,197,94,0.06)' : 'var(--glass-bg)',
+                  background: cAllDone ? 'rgba(34,197,94,0.10)' : PLAYER_SURFACE,
                   border: `1px solid ${cAllDone ? 'rgba(34,197,94,0.22)' : cMeta.border}`,
                   borderLeft: `3px solid ${cAllDone ? '#22c55e' : cMeta.color}`,
-                  backdropFilter: 'blur(10px)',
-                  WebkitBackdropFilter: 'blur(10px)',
                   boxShadow: cAllDone ? '0 2px 14px rgba(34,197,94,0.10)' : '0 2px 14px rgba(0,0,0,0.14)',
                 }}
               >

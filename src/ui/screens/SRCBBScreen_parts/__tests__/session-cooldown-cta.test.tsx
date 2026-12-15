@@ -61,6 +61,14 @@ describe('SessionPlayer: заминка → итоги', () => {
       fireEvent.click(finishBtn!);
     });
 
+    // «Завершить» сначала спрашивает подтверждение (шторка exit-confirm):
+    // без него заминка не начинается. Тест обязан пройти тот же путь, что человек.
+    const saveExit = container.querySelector('[data-act="exit-save"]') as HTMLElement | null;
+    expect(saveExit, 'шторка подтверждения завершения').not.toBeNull();
+    act(() => {
+      fireEvent.click(saveExit!);
+    });
+
     const cta = container.querySelector('[data-act="cooldown-to-done"]') as HTMLElement | null;
     expect(cta).not.toBeNull();
 
