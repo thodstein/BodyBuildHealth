@@ -33,17 +33,29 @@ import {
 import {
   IndividualPlan,
   NutritionPlanScope,
-  PlanReportTab,
-  NutritionPeriodizationTab,
 } from './NutritionScreen_parts/IndividualPlan';
-import { OrganLoadCalculator } from './NutritionScreen_parts/IndividualPlan/OrganLoadCalculator';
-import { PeakWeekTab } from './NutritionScreen_parts/IndividualPlan/PeakWeekTab';
+const PlanReportTab = lazy(() =>
+  import('./NutritionScreen_parts/IndividualPlan').then((m) => ({ default: m.PlanReportTab })),
+);
+const NutritionPeriodizationTab = lazy(() =>
+  import('./NutritionScreen_parts/IndividualPlan').then((m) => ({ default: m.NutritionPeriodizationTab })),
+);
+const OrganLoadCalculator = lazy(() =>
+  import('./NutritionScreen_parts/IndividualPlan/OrganLoadCalculator').then((m) => ({
+    default: m.OrganLoadCalculator,
+  })),
+);
+const PeakWeekTab = lazy(() =>
+  import('./NutritionScreen_parts/IndividualPlan/PeakWeekTab').then((m) => ({ default: m.PeakWeekTab })),
+);
 import {
   readPlanTargets,
   PLAN_TARGETS_EVENT,
   type PlanKbjuTargets,
 } from './NutritionScreen_parts/IndividualPlan/plan-targets-bridge';
-import { NutritionReference } from './NutritionScreen_parts/NutritionReference';
+const NutritionReference = lazy(() =>
+  import('./NutritionScreen_parts/NutritionReference').then((m) => ({ default: m.NutritionReference })),
+);
 import {
   addToCart,
   getCarts,
@@ -910,7 +922,9 @@ const ReferenceTab: React.FC = () => (
       ]}
     />
     <div style={{ ...modernCardBg, padding: 12 }}>
-      <NutritionReference />
+      <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+        <NutritionReference />
+      </Suspense>
     </div>
   </div>
 );
@@ -5678,25 +5692,33 @@ export const NutritionScreen: React.FC<{ initialSubTab?: string }> = ({ initialS
       case 'planreport':
         return (
           <InfoErrorBoundary label="Отчёт плана">
-            <PlanReportTab />
+            <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+              <PlanReportTab />
+            </Suspense>
           </InfoErrorBoundary>
         );
       case 'organload':
         return (
           <InfoErrorBoundary label="Нагрузка БЖУ">
-            <OrganLoadCalculator />
+            <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+              <OrganLoadCalculator />
+            </Suspense>
           </InfoErrorBoundary>
         );
       case 'periodization':
         return (
           <InfoErrorBoundary label="Периодизация питания">
-            <NutritionPeriodizationTab />
+            <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+              <NutritionPeriodizationTab />
+            </Suspense>
           </InfoErrorBoundary>
         );
       case 'peak':
         return (
           <InfoErrorBoundary label="Тапер ББ">
-            <PeakWeekTab />
+            <Suspense fallback={<div style={{ padding: 16, fontSize: 11, opacity: 0.7 }}>Загрузка…</div>}>
+              <PeakWeekTab />
+            </Suspense>
           </InfoErrorBoundary>
         );
       default:

@@ -197,11 +197,13 @@ describe('§8.143 п. 10.7 (ревью-2): сгенерированный пла
 
   it('replaceFoodItem: кэш na считается от нового продукта, не наследуется', () => {
     const src = read('IndividualPlanContext.tsx');
-    expect(src).toContain(
-      'const _replNa = itemSodiumMg({ id: newFood.id, amount: grams, na: (newFood as any).na } as any);',
+    expect(src).toContain('applySmartSwapAndRebalance(');
+    const swapSrc = read('planner-smart-swap.ts');
+    expect(swapSrc).toContain(
+      'const replNa = itemSodiumMg({ id: newFood.id, amount: swappedGrams, na: newFood.na } as any);',
     );
-    expect(src).toContain('if (_replNa > 0) (replacement as any).na = _replNa;');
-    expect(src).toContain('else delete (replacement as any).na;');
+    expect(swapSrc).toContain('if (replNa > 0) replacement.na = replNa;');
+    expect(swapSrc).toContain('else delete replacement.na;');
   });
 
   it('MealComposer: сумма плана через sumPlanDaysTotals, своей сборки не осталось', () => {

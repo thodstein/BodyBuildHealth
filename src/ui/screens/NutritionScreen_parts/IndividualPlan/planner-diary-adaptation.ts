@@ -201,13 +201,19 @@ export function computeRollingCompensation(
   refDateISO?: string,
 ): CompensationResult {
   const refDate = refDateISO && /^\d{4}-\d{2}-\d{2}$/.test(refDateISO) ? refDateISO : isoToday();
-  const yesterday = getDiaryDaySummary(isoAddDays(refDate, -1));
+  const minCompleteKcal = Math.max(400, target.kcal * 0.35);
+  const isCompleteDay = (s: DiaryDaySummary | null): s is DiaryDaySummary =>
+    Boolean(s && s.entries > 0 && s.kcal >= minCompleteKcal);
+
+  const rawYesterday = getDiaryDaySummary(isoAddDays(refDate, -1));
+  const yesterday = isCompleteDay(rawYesterday) ? rawYesterday : null;
   const diary = readDiaryV2();
   const summaries: { day: number; s: DiaryDaySummary | null }[] = [];
   for (let i = 1; i <= daysBack; i++) {
     const iso = isoAddDays(refDate, -i);
     const day = diary?.[iso];
-    summaries.push({ day: i, s: day?.meals ? getDiaryDaySummary(iso) : null });
+    const summary = day?.meals ? getDiaryDaySummary(iso) : null;
+    summaries.push({ day: i, s: isCompleteDay(summary) ? summary : null });
   }
   const empty: CompensationResult = {
     applied: false, yesterday, target,
@@ -227,12 +233,10 @@ export function computeRollingCompensation(
   const olderDeficit = { kcal: 0, p: 0, f: 0, c: 0 };
   for (const { day, s } of summaries) {
     if (day === 1 || !s || s.entries === 0) continue;
-    // #15: алкоголь — «пустые» ккал не компенсируем белком. Если в дне много ккал
-    // при низком белке/жире/углеводах — вероятен алкоголь; корректируем kcal-дефицит.
-    const macroKcal = s.p * 4 + s.f * 9 + s.c * 4;
-    const alcoholKcal = Math.max(0, s.kcal - macroKcal);
-    const effKcal = s.kcal - alcoholKcal; // не считаем алкоголь against макро-цели
-    olderDeficit.kcal += target.kcal - effKcal;
+    // Алкоголь даёт реальную энергию (~7 ккал/г), поэтому для kcal-баланса считаем
+    // полный фактический калораж s.kcal (не вычитаем alcoholKcal как мнимый «дефицит»).
+    // Дефицит белка при этом считается независимо от алкоголя (target.p - s.p).
+    olderDeficit.kcal += target.kcal - s.kcal;
     olderDeficit.p += target.p - s.p;
     olderDeficit.f += target.f - s.f;
     olderDeficit.c += target.c - s.c;

@@ -88,8 +88,17 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  * `mealCarbCapacityG('intra')` в `meal-plan-engine`. Дублируется осознанно:
  * карточка не тянет движок в бандл, но числа обязаны совпадать.
  */
-export function intraWindowCapacityG(durationMin: number): number {
-  return Math.round(Math.max(30, Math.min(90, (40 * (durationMin || 75)) / 60)));
+export function intraWindowCapacityG(
+  durationMin: number,
+  opts?: { sportMode?: 'strength' | 'endurance' | 'hybrid'; gutTrainingWeeks?: number },
+): number {
+  const dur = durationMin || 75;
+  if (opts?.sportMode === 'endurance' || opts?.sportMode === 'hybrid') {
+    const gutWeeks = Math.max(0, Number(opts.gutTrainingWeeks) || 0);
+    const rate = gutWeeks >= 6 ? 120 : gutWeeks >= 2 ? 90 : 60;
+    return Math.round(Math.max(30, (rate * dur) / 60));
+  }
+  return Math.round(Math.max(30, Math.min(90, (40 * dur) / 60)));
 }
 
 function normalizeState(raw: any): PeriSyncState | null {
@@ -189,6 +198,10 @@ export function subscribePeriSync(cb: () => void): () => void {
 export interface ResolvePeriBudgetArgs {
   bodyWeight: number;
   goal?: string;
+  sportMode?: 'strength' | 'endurance' | 'hybrid';
+  gutTrainingWeeks?: number;
+  sweatRateLPerHr?: number;
+  twoADay?: boolean;
   ped?: { hasInsulin?: boolean; hasGH?: boolean; hasIGF?: boolean; insulinIU?: number; ghIU?: number };
   stored?: PeriSyncState | null;
   /** если синка нет — можно посчитать от последней сессии (карточка передаёт) */
@@ -234,6 +247,10 @@ export function resolvePeriBudget(args: ResolvePeriBudgetArgs): PeriBudget | nul
     bodyWeight: args.bodyWeight,
     goal: args.goal,
     intensity: src.intensity,
+    sportMode: args.sportMode,
+    gutTrainingWeeks: args.gutTrainingWeeks,
+    sweatRateLPerHr: args.sweatRateLPerHr,
+    twoADay: args.twoADay,
     ped: args.ped,
   });
 
@@ -241,7 +258,10 @@ export function resolvePeriBudget(args: ResolvePeriBudgetArgs): PeriBudget | nul
   const postCarbG = Math.min(plan.post.carbsG, PERI_CAP_POST_CARB_G);
   const postProteinG = clamp(Math.round(plan.post.proteinG), PERI_MIN_POST_PROTEIN_G, PERI_CAP_POST_PROTEIN_G);
   const _durMin = src.durationMin || 60;
-  const intraCapG = intraWindowCapacityG(_durMin);
+  const intraCapG = intraWindowCapacityG(_durMin, {
+    sportMode: args.sportMode,
+    gutTrainingWeeks: args.gutTrainingWeeks,
+  });
   const intraWantG = Math.round((plan.intra.carbsGPerH * _durMin) / 60);
   const intraCarbG = Math.min(intraWantG, intraCapG);
   const capped =

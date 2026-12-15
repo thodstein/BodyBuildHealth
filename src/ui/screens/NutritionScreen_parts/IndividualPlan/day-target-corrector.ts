@@ -43,6 +43,7 @@ import {
   isLowFiberComposition,
 } from './food-availability';
 import { afAllows } from './planner-meal-affinity';
+import { filterByIntolerance, type Intolerances } from './planner-preferences';
 import { MPS_CEIL_LBM_G_PER_KG, FIBER_HARD_CAP_G, fiberHvStepCapG, isUltraPProtein } from './planner-day-limits';
 import { itemSodiumMg, naAfterResize } from './planner-meal-sodium';
 // Порошок — не больше скупа (60 г) в одном пункте, иначе «изолят 186 г в перекусе».
@@ -385,6 +386,67 @@ function allergenOkCorr(f: { id: string; allergens?: string[] }, allergenTags?: 
   return ![...allergenTags].some((t) => tags.includes(t));
 }
 
+export type IntolerancesInput = Intolerances | string[] | null | undefined;
+
+function normalizeIntolerancesCorr(raw: IntolerancesInput): Intolerances | null {
+  if (!raw) return null;
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) return null;
+    const out: Intolerances = {};
+    for (const s of raw) {
+      const k = String(s || '').toLowerCase();
+      if (k === 'lowfodmap' || k === 'fodmap') out.lowFODMAP = true;
+      else if (k === 'lowhistamine' || k === 'histamine') out.lowHistamine = true;
+      else if (k === 'lowoxalate' || k === 'oxalate') out.lowOxalate = true;
+    }
+    return out.lowFODMAP || out.lowHistamine || out.lowOxalate ? out : null;
+  }
+  if (typeof raw === 'object' && (raw.lowFODMAP || raw.lowHistamine || raw.lowOxalate)) {
+    return raw;
+  }
+  return null;
+}
+
+function intoleranceOkCorr(f: FoodItem, intolerances?: Intolerances | null): boolean {
+  if (!intolerances) return true;
+  return filterByIntolerance(f, intolerances);
+}
+
+const LOW_BUDGET_EXCLUDE_CORR = [
+  'salmon',
+  'trout',
+  'shrimp',
+  'tuna_steak',
+  'tuna_fresh',
+  'red_fish',
+  'sea_bass',
+  'halibut',
+  'swordfish',
+  'almond',
+  'cashew',
+  'pistachio',
+  'pecan',
+  'hazelnut',
+  'walnut',
+  'brazil_nut',
+  'macadamia',
+  'whey_isolate',
+  'casein_micellar',
+  'avocado',
+  'chia',
+  'quinoa',
+  'edamame',
+  'beef_tenderloin',
+  'beef_ribeye',
+  'beef_steak',
+  'pork_tenderloin',
+];
+function budgetOkCorr(f: { id: string }, budget?: string): boolean {
+  if (budget !== 'low') return true;
+  const lid = String(f.id || '').toLowerCase();
+  return !LOW_BUDGET_EXCLUDE_CORR.some((k) => lid.includes(k));
+}
+
 function poolFor(
   macro: 'p' | 'c' | 'f',
   excludedIds?: Set<string>,
@@ -396,6 +458,8 @@ function poolFor(
   weekIndex?: number,
   fiberCapG?: number,
   lowFiberComposition?: boolean,
+  intolerances?: Intolerances | null,
+  budget?: string,
 ): FoodItem[] {
   let ids = macro === 'p' ? TOPUP_PROTEIN_IDS : macro === 'c' ? TOPUP_CARB_IDS : TOPUP_FAT_IDS;
   // P1-7 (план разнообразия): недельная субротация топапов — сдвиг порядка по
@@ -406,7 +470,12 @@ function poolFor(
     .map((id) => FOOD_DB.find((f) => f.id === id))
     .filter(
       (f): f is FoodItem =>
-        !!f && !(excludedIds && excludedIds.has(f.id)) && foodAvailableForPlan(f) && allergenOkCorr(f, allergenTags),
+        !!f &&
+        !(excludedIds && excludedIds.has(f.id)) &&
+        foodAvailableForPlan(f) &&
+        allergenOkCorr(f, allergenTags) &&
+        intoleranceOkCorr(f, intolerances) &&
+        budgetOkCorr(f, budget),
     );
   // P2 (variety): хлеб как топ-ап носитель каждый день давал bread в 7/7 днях —
   // ротация по дню: каждый 3-й день хлебные топ-апы отключены (семейство ≤5/7).
@@ -438,7 +507,8 @@ function poolFor(
     !(excludedIds && excludedIds.has('corn_flakes'))
   ) {
     const cf = FOOD_DB.find((f) => f.id === 'corn_flakes');
-    if (cf && foodAvailableForPlan(cf)) pool = [...pool, cf];
+    if (cf && foodAvailableForPlan(cf) && allergenOkCorr(cf, allergenTags) && intoleranceOkCorr(cf, intolerances))
+      pool = [...pool, cf];
   }
   // HV-бан централизованно (перловка/гречка/киноа/батат/крахмал/мука — объём/ЖКТ).
   if (macro === 'c' && highCarb)
@@ -451,7 +521,8 @@ function poolFor(
     for (const pid of HV_PRACTICAL_CARB_IDS) {
       if (!pool.some((p) => p.id === pid) && !(excludedIds && excludedIds.has(pid))) {
         const pf = FOOD_DB.find((f) => f.id === pid);
-        if (pf && foodAvailableForPlan(pf) && allergenOkCorr(pf, allergenTags)) pool = [...pool, pf];
+        if (pf && foodAvailableForPlan(pf) && allergenOkCorr(pf, allergenTags) && intoleranceOkCorr(pf, intolerances))
+          pool = [...pool, pf];
       }
     }
   }
@@ -462,7 +533,8 @@ function poolFor(
       for (const hid of ['pryaniki', 'jam']) {
         if (!pool.some((p) => p.id === hid) && !(excludedIds && excludedIds.has(hid))) {
           const hf = FOOD_DB.find((f) => f.id === hid);
-          if (hf && foodAvailableForPlan(hf)) pool.push(hf);
+          if (hf && foodAvailableForPlan(hf) && allergenOkCorr(hf, allergenTags) && intoleranceOkCorr(hf, intolerances))
+            pool.push(hf);
         }
       }
       const lowFiber = pool.filter((f) => (f.fiber || 0) <= 3);
@@ -565,6 +637,7 @@ export function correctDayToTargets(
     refeedDay?: boolean;
     budget?: string;
     allergenTags?: Set<string>;
+    intolerances?: Intolerances | string[];
     daySalt?: number;
     weekIndex?: number;
     fiberCapG?: number;
@@ -580,6 +653,7 @@ export function correctDayToTargets(
   const maxIter = opts?.maxIter ?? 80;
   const _tolPct = opts?.tolPct ?? PLANNER_CONVERGENCE_PCT;
   const weightKg = opts?.weightKg ?? 80;
+  const _normInto = normalizeIntolerancesCorr(opts?.intolerances);
   const conv = opts?.convenientCarbs === true;
   const hv = opts?.highCarb === true;
   // P1a: якоря дня (primary-гарниры lunch/dinner) — своп их не заменяет (масштабировать можно).
@@ -761,6 +835,8 @@ export function correctDayToTargets(
           opts?.weekIndex,
           opts?.fiberCapG,
           opts?.lowFiberComposition,
+          _normInto,
+          opts?.budget,
         ).filter((f) => needFor(f) > 0);
         if (underPool.length > 0) {
           // Углеводы в convenient-режиме: удобство первым (низкая клетчатка) — иначе swap тащит батат.
@@ -1000,6 +1076,8 @@ export function correctDayToTargets(
           opts?.weekIndex,
           opts?.fiberCapG,
           opts?.lowFiberComposition,
+          _normInto,
+          opts?.budget,
         ).filter((f) => (f.carbs || 0) >= 45);
         if (_pool.length > 0) {
           let _vMi = -1,
@@ -1595,6 +1673,8 @@ export function correctDayToTargets(
         opts?.weekIndex,
         opts?.fiberCapG,
         opts?.lowFiberComposition,
+        _normInto,
+        opts?.budget,
       );
       // Сахарный потолок дня — скользящий: 15% база, 20% при ≥1000У, 25% при ≥1300У.
       // Интернет-практика высокоуровневых дней (рис/крем + мёд/джем/финики/сок):
@@ -2230,7 +2310,8 @@ export function correctDayToTargets(
           const f = FOOD_DB.find((x) => x.id === id);
           if (!f || !foodAvailableForPlan(f)) return undefined;
           if (opts?.excludedIds && opts.excludedIds.has(id)) return undefined;
-          if (!allergenOkCorr(f, opts?.allergenTags)) return undefined;
+          if (!allergenOkCorr(f, opts?.allergenTags) || !intoleranceOkCorr(f, _normInto) || !budgetOkCorr(f, opts?.budget))
+            return undefined;
           return f;
         };
         const _ckFamUses = (id: string): number => {

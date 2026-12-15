@@ -26,6 +26,7 @@ import { categoriesForSex } from './planner-categories';
 import { PopupNumber, PopupSelect, PopupText } from '../../../components/PopupXxx';
 import { plannerWeightAdjustAdvice } from './planner-targets';
 import { recommendMealCount, planMealStructure } from './planner-meal-count';
+import { QuickStartOnboardingCard } from './QuickStartOnboardingCard';
 
 /**
  * Поиск по FOOD_DB без повторных toLowerCase на каждый рендер.
@@ -681,6 +682,19 @@ export const IndividualPlanSettings: React.FC = () => {
     }
   };
   const [hematAdv, setHematAdv] = React.useState<any>(null);
+  const [onboardingDismissed, setOnboardingDismissed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('he_planner_onboarding_done') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const dismissOnboarding = () => {
+    setOnboardingDismissed(true);
+    try {
+      localStorage.setItem('he_planner_onboarding_done', '1');
+    } catch {}
+  };
   React.useEffect(() => {
     try {
       const raw = localStorage.getItem('he_hematology_advice');
@@ -1243,6 +1257,21 @@ export const IndividualPlanSettings: React.FC = () => {
 
   return (
     <>
+      {!onboardingDismissed && (
+        <QuickStartOnboardingCard
+          goal={goal}
+          setGoal={setGoal}
+          weight={weight}
+          setWeight={setWeight}
+          mealsCount={mealsCount}
+          budget={budget}
+          setBudget={setBudget}
+          excludedFoods={excludedFoods}
+          onGenerate={() => void generatePlan(1)}
+          onSwitchToPro={() => setPlannerMode('pro')}
+          onDismiss={dismissOnboarding}
+        />
+      )}
       {plannerMode !== 'pro' && (
         <div
           data-planner-mode-note="1"

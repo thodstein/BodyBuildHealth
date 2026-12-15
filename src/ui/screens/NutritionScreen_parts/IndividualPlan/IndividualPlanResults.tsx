@@ -11,6 +11,7 @@ import { sumDayTotals, totalsAfterGramChange } from './planner-recipe-mode';
 import { itemSodiumMg, sumKnownNa } from './planner-meal-sodium';
 import { localIsoDate } from './planner-date-utils';
 import { getReportMicroFromFood } from './planner-micro-reader';
+import { summarizeSmartGrocery, filterCartExportItems } from './planner-grocery-smart';
 import { buildTrainSchedule, isTrainingDayFor, todayDowBase } from './planner-training-schedule';
 import { NutritionPeriodizationCard } from './NutritionPeriodizationCard';
 import { SupplementTimingCard } from './SupplementTimingCard';
@@ -295,6 +296,10 @@ export const IndividualPlanResults: React.FC = () => {
     undoStack,
     setUndoStack,
     undoLast,
+    canUndo,
+    redoStack,
+    redoLast,
+    canRedo,
     saveCurrentPlan,
     savedPlans,
     setSavedPlans,
@@ -338,6 +343,8 @@ export const IndividualPlanResults: React.FC = () => {
     setSpecialMealReplaceTarget,
     cravingMode,
     setCravingMode,
+    calorieBankEventDay,
+    setCalorieBankEventDay,
     lazyDayMode,
     setLazyDayMode,
     cravingDays,
@@ -4194,25 +4201,49 @@ export const IndividualPlanResults: React.FC = () => {
         </div>
       )}
 
-      {generated && undoStack.length > 0 && (
-        <button
-          onClick={() => undoLast()}
-          className="plan-actbtn"
-          style={{
-            width: '100%',
-            padding: '10px 8px',
-            minHeight: 44,
-            borderRadius: 10,
-            cursor: 'pointer',
-            border: '1px solid rgba(96,165,250,0.2)',
-            background: 'rgba(96,165,250,0.06)',
-            color: '#60a5fa',
-            fontSize: 11,
-            fontWeight: 700,
-          }}
-        >
-          ↩ Отменить ({undoStack.length})
-        </button>
+      {generated && ((canUndo ?? undoStack.length > 0) || (canRedo ?? (redoStack?.length ?? 0) > 0)) && (
+        <div style={{ display: 'flex', gap: 8 }}>
+          <button
+            onClick={() => undoLast()}
+            disabled={!(canUndo ?? undoStack.length > 0)}
+            className="plan-actbtn"
+            style={{
+              flex: 1,
+              padding: '10px 8px',
+              minHeight: 44,
+              borderRadius: 10,
+              cursor: (canUndo ?? undoStack.length > 0) ? 'pointer' : 'not-allowed',
+              opacity: (canUndo ?? undoStack.length > 0) ? 1 : 0.45,
+              border: '1px solid rgba(96,165,250,0.2)',
+              background: 'rgba(96,165,250,0.06)',
+              color: '#60a5fa',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            ↩ Отменить ({undoStack.length})
+          </button>
+          <button
+            onClick={() => redoLast?.()}
+            disabled={!(canRedo ?? (redoStack?.length ?? 0) > 0)}
+            className="plan-actbtn"
+            style={{
+              flex: 1,
+              padding: '10px 8px',
+              minHeight: 44,
+              borderRadius: 10,
+              cursor: (canRedo ?? (redoStack?.length ?? 0) > 0) ? 'pointer' : 'not-allowed',
+              opacity: (canRedo ?? (redoStack?.length ?? 0) > 0) ? 1 : 0.45,
+              border: '1px solid rgba(96,165,250,0.2)',
+              background: 'rgba(96,165,250,0.06)',
+              color: '#60a5fa',
+              fontSize: 11,
+              fontWeight: 700,
+            }}
+          >
+            ↪ Повтор{redoStack?.length ? ` (${redoStack.length})` : ''}
+          </button>
+        </div>
       )}
 
       {generated && (
@@ -4242,10 +4273,8 @@ export const IndividualPlanResults: React.FC = () => {
                   res.added > 0
                     ? `📒 ${scope} → дневник${res.skipped > 0 ? ` (+${res.skipped} уже было)` : ''}`
                     : `📒 ${scope} уже в дневнике — дублей не создано`;
-                // @ts-ignore
                 if (typeof (window as any).showToast === 'function')
                   (window as any).showToast(msg, res.added > 0 ? 'success' : 'info');
-                else alert(msg);
               }
             }}
             style={{
@@ -4618,32 +4647,45 @@ export const IndividualPlanResults: React.FC = () => {
           style={{ border: '1px solid rgba(249,115,22,0.15)' }}
         >
           {(() => {
-            const CAT_RU: Record<string, string> = {
-              protein: '🥩 Мясо/Рыба/Яйца',
-              dairy: '🥛 Молочные продукты',
-              grain: '🌾 Крупы/Хлеб',
-              carb: '🥔 Овощи/Корнеплоды',
-              veg_fruit: '🥦 Овощи/Фрукты',
-              fat: '🥑 Жиры/Масла/Орехи',
-              supplement: '💊 Спортпит',
-              fast_food: '🍔 Фастфуд',
-              other: '📦 Прочее',
-            };
-            const groups: Record<string, any[]> = {};
+            const byId = new Map<string, any>();
             shoppingList.forEach((item: any) => {
-              const cat = CAT_RU[item.catLabel || item.category] || item.catLabel || item.category || '📦 Прочее';
-              if (!groups[cat]) groups[cat] = [];
-              const existing = groups[cat].find((g: any) => g.id === item.id);
+              const key = String(item.id || item.name);
+              const existing = byId.get(key);
               if (existing) {
                 existing.amount += item.amount || 0;
+                if (item.buyAmount) existing.buyAmount = (existing.buyAmount || existing.amount) + item.buyAmount;
                 existing.packs = (existing.packs || 1) + 1;
-              } else groups[cat].push({ ...item, packs: 1 });
+              } else {
+                byId.set(key, { ...item, packs: 1 });
+              }
             });
-            const allItems = Object.values(groups).flat() as any[];
+            const allItems = Array.from(byId.values());
+            const checkedNames = new Set<string>(
+              allItems.filter((i: any) => checked.has(i.id)).map((i: any) => String(i.name || '')),
+            );
+            const smart = summarizeSmartGrocery(
+              allItems.map((i: any) => ({
+                id: i.id,
+                name: i.name,
+                grams: Number(i.buyAmount || i.amount) || 0,
+                category: i.catLabel || i.category || '',
+                checked: checked.has(i.id),
+              })),
+              checkedNames,
+            );
+            const groups: Record<string, any[]> = {};
+            const metaByKey = new Map<string, any>();
+            smart.items.forEach((sv, idx) => {
+              const orig = allItems[idx];
+              if (!orig) return;
+              const merged = { ...orig, aisle: sv.aisle, estPriceRub: sv.estPriceRub, unitHint: sv.unitHint };
+              metaByKey.set(String(orig.id || orig.name), merged);
+              if (!groups[sv.aisle]) groups[sv.aisle] = [];
+              groups[sv.aisle].push(merged);
+            });
+            const toExportItems = filterCartExportItems(allItems, checkedNames);
             const totalItems = allItems.length;
-            const totalGrams = allItems.reduce((s: number, i: any) => s + (i.amount || 0), 0);
-            const pricePerKg: Record<string, number> = { low: 4, medium: 7, max: 12, enhanced: 18 };
-            const estCost = Math.round((totalGrams / 1000) * (pricePerKg[budget] || 7));
+            const estCost = smart.totalCostRub;
             const exportText = allItems
               .map(
                 (i: any) =>
@@ -4705,7 +4747,7 @@ export const IndividualPlanResults: React.FC = () => {
                 <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
                   <button
                     onClick={() => {
-                      allItems.forEach((i: any) =>
+                      toExportItems.forEach((i: any) =>
                         addToCart({
                           name: i.name,
                           kcal: i.kcal || 0,
@@ -4728,7 +4770,8 @@ export const IndividualPlanResults: React.FC = () => {
                       fontWeight: 700,
                     }}
                   >
-                    🛒 В корзину ({totalItems})
+                    🛒 В корзину ({toExportItems.length}
+                    {checkedCount > 0 ? ` / дома ${checkedCount}` : ''})
                   </button>
                   <div
                     style={{
@@ -4748,7 +4791,7 @@ export const IndividualPlanResults: React.FC = () => {
                       gap: 4,
                     }}
                   >
-                    💰 ~{estCost * 100}₽
+                    💰 ~{estCost}₽
                   </div>
                   <button
                     aria-label="Скопировать список покупок"
@@ -4873,23 +4916,62 @@ export const IndividualPlanResults: React.FC = () => {
                           }}
                         >
                           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={isChecked}
+                              onClick={() => toggleChecked(data.id)}
+                              aria-label={`Есть дома: ${data.name}`}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: 6,
+                                cursor: 'pointer',
+                                background: 'transparent',
+                                border: 'none',
+                                padding: 0,
+                                color: 'inherit',
+                                textDecoration: 'inherit',
+                                font: 'inherit',
+                                textAlign: 'left',
+                              }}
+                            >
                               <span
-                                onClick={() => toggleChecked(data.id)}
+                                aria-hidden="true"
                                 style={{
-                                  cursor: 'pointer',
+                                  width: 18,
+                                  height: 18,
+                                  borderRadius: 5,
+                                  border: isChecked
+                                    ? '1.5px solid #22c55e'
+                                    : '1.5px solid rgba(255,255,255,0.28)',
+                                  background: isChecked ? 'rgba(34,197,94,0.22)' : 'rgba(255,255,255,0.03)',
+                                  color: '#4ade80',
+                                  display: 'inline-flex',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
                                   fontSize: 11,
-                                  color: isChecked ? '#22c55e' : 'rgba(255,255,255,0.2)',
-                                  userSelect: 'none',
-                                  width: 16,
-                                  textAlign: 'center',
+                                  fontWeight: 800,
+                                  flexShrink: 0,
                                 }}
                               >
-                                {isChecked ? '☑' : '☐'}
+                                {isChecked ? '✓' : ''}
                               </span>
-                              <span>{data.name}</span>
-                            </span>
+                              <span>
+                                {data.name}
+                                {data.unitHint ? (
+                                  <span style={{ fontSize: 7.5, color: 'rgba(255,255,255,0.55)', marginLeft: 4 }}>
+                                    ({data.unitHint})
+                                  </span>
+                                ) : null}
+                              </span>
+                            </button>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
+                              {data.estPriceRub > 0 && (
+                                <span style={{ fontSize: 7, color: 'rgba(0,230,138,0.75)', fontWeight: 600 }}>
+                                  ~{data.estPriceRub}₽
+                                </span>
+                              )}
                               {packEstimate && (
                                 <span style={{ fontSize: 7, color: 'rgba(255,255,255,0.4)', fontWeight: 600 }}>
                                   {packEstimate}
@@ -6227,6 +6309,51 @@ export const IndividualPlanResults: React.FC = () => {
             </div>
           </div>
         </div>
+        <div
+          data-calorie-banking-bar="1"
+          style={{
+            marginTop: 8,
+            padding: '8px 10px',
+            borderRadius: 10,
+            background: 'rgba(24,24,27,0.65)',
+            border: '1px solid rgba(255,255,255,0.06)',
+            display: 'flex',
+            flexWrap: 'wrap',
+            alignItems: 'center',
+            gap: 6,
+          }}
+        >
+          <span style={{ fontSize: 10, fontWeight: 700, color: '#fbbf24' }}>🏦 Ресторан / Банк калорий:</span>
+          {['Выкл', 'Пт', 'Сб', 'Вс'].map((lbl, idx) => {
+            const val = idx === 0 ? null : idx === 1 ? 4 : idx === 2 ? 5 : 6;
+            const active = calorieBankEventDay === val;
+            return (
+              <button
+                key={lbl}
+                type="button"
+                onClick={() => setCalorieBankEventDay(val)}
+                style={{
+                  minHeight: 32,
+                  padding: '3px 9px',
+                  borderRadius: 8,
+                  cursor: 'pointer',
+                  fontSize: 10,
+                  fontWeight: 700,
+                  background: active ? 'rgba(251,191,36,0.16)' : '#18181b',
+                  border: active ? '1px solid #fbbf24' : '1px solid rgba(255,255,255,0.08)',
+                  color: active ? '#fbbf24' : 'rgba(255,255,255,0.75)',
+                }}
+              >
+                {lbl}
+              </button>
+            );
+          })}
+          {calorieBankEventDay !== null && (
+            <span style={{ fontSize: 9, color: 'rgba(255,255,255,0.65)' }}>
+              Резерв +25% под событие при сохранении недельной нормы (пересоберите 7-дн план)
+            </span>
+          )}
+        </div>
       </div>
 
       {cravingPlan && (
@@ -7205,9 +7332,34 @@ export const IndividualPlanResults: React.FC = () => {
               marginBottom: 6,
             }}
           >
-            <span>⏱ {mealPrepPlan.totalTime} мин</span>
+            <span>
+              ⏱ {(mealPrepPlan as any).parallelTimeMin ?? mealPrepPlan.totalTime} мин
+              {(mealPrepPlan as any).parallelTimeMin &&
+              (mealPrepPlan as any).parallelTimeMin < mealPrepPlan.totalTime
+                ? ` (линейно ${mealPrepPlan.totalTime})`
+                : ''}
+            </span>
             <span>📦 {mealPrepPlan.containers} контейнеров</span>
           </div>
+          {Array.isArray((mealPrepPlan as any).batches) && (mealPrepPlan as any).batches.length > 0 && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: 8 }}>
+              {(mealPrepPlan as any).batches.slice(0, 6).map((b: any, bi: number) => (
+                <span
+                  key={bi}
+                  style={{
+                    fontSize: 8.5,
+                    padding: '2px 6px',
+                    borderRadius: 6,
+                    background: 'rgba(6,182,212,0.08)',
+                    border: '1px solid rgba(6,182,212,0.2)',
+                    color: '#a5f3fc',
+                  }}
+                >
+                  {b.name}: {Math.round(b.totalGrams)} г ({b.daysCount} дн)
+                </span>
+              ))}
+            </div>
+          )}
           {mealPrepPlan.steps.map((st: any, i: number) => (
             <div
               key={i}

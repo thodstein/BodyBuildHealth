@@ -192,3 +192,119 @@ export function recipeMeasureLint(ingredientIds: string[] | undefined, portions?
   }
   return [];
 }
+
+/**
+ * Кулинарный выход при термообработке белков и крахмалистых (сырой вес → готовый вес).
+ * Используется для подсказок на кухне без вмешательства в per100-математику плана.
+ */
+export const RAW_TO_COOKED_PROTEIN: Record<string, number> = {
+  chicken_breast: 0.72,
+  chicken_thigh: 0.72,
+  chicken_fillet: 0.72,
+  turkey_breast: 0.74,
+  beef_lean: 0.70,
+  steak: 0.72,
+  salmon: 0.80,
+  cod: 0.75,
+  tilapia: 0.75,
+  shrimp: 0.75,
+  potato: 0.85,
+  sweet_potato: 0.85,
+};
+
+const RAW_PROTEIN_PATTERNS: Array<{ test: RegExp; factor: number }> = [
+  { test: /sweet_potato|батат/, factor: 0.85 },
+  { test: /potato|картоф/, factor: 0.85 },
+  { test: /turkey|индейк/, factor: 0.74 },
+  { test: /steak|стейк/, factor: 0.72 },
+  { test: /chicken|куриц/, factor: 0.72 },
+  { test: /beef|говядин|телят/, factor: 0.70 },
+  { test: /salmon|лосос|форел|trout/, factor: 0.80 },
+  { test: /cod|треск|tilapia|тилап|shrimp|кревет|pollock|минтай/, factor: 0.75 },
+];
+
+/**
+ * Рассчитывает ориентировочный готовый вес после термообработки для мяса, птицы, рыбы и картофеля.
+ * Для неподходящих продуктов возвращает исходный вес с factor = 1.
+ */
+export function cookedProteinYield(
+  foodId: string,
+  rawGrams: number,
+): { cookedGrams: number; factor: number; label?: string } {
+  const safeGrams = Number.isFinite(rawGrams) && rawGrams > 0 ? rawGrams : 0;
+  const id = (foodId || '').toLowerCase().trim();
+  if (!id || safeGrams <= 0) {
+    return { cookedGrams: safeGrams, factor: 1 };
+  }
+
+  let factor = RAW_TO_COOKED_PROTEIN[id];
+  if (!factor) {
+    for (const rule of RAW_PROTEIN_PATTERNS) {
+      if (rule.test.test(id)) {
+        factor = rule.factor;
+        break;
+      }
+    }
+  }
+
+  if (!factor || factor === 1) {
+    return { cookedGrams: safeGrams, factor: 1 };
+  }
+
+  const cookedGrams = Math.round(safeGrams * factor);
+  return {
+    cookedGrams,
+    factor,
+    label: `~${cookedGrams} г гот. (${Math.round(factor * 100)}%)`,
+  };
+}
+
+function formatQuarterOrHalf(value: number, step: 0.25 | 0.5): string {
+  const rounded = Math.max(step, Math.round(value / step) * step);
+  return Number.isInteger(rounded) ? String(rounded) : String(Number(rounded.toFixed(2)));
+}
+
+/**
+ * Переводит граммы в бытовые кухонные меры (шт, ст.л., ч.л., скуп, ломтик, хлебец, стак.).
+ * Возвращает null для продуктов без устойчивой бытовой единицы.
+ */
+export function formatHouseholdUnit(foodId: string, grams: number): string | null {
+  if (!foodId || !Number.isFinite(grams) || grams <= 0) return null;
+  const id = foodId.toLowerCase().trim();
+
+  if (/egg_white|яичн.*бел|белок_яич/.test(id)) {
+    return `~${formatQuarterOrHalf(grams / 33, 0.5)} шт`;
+  }
+  if (/egg_whole|^egg$|egg_boiled|яйц/.test(id) && !/noodle|лапш|eggplant|баклаж/.test(id)) {
+    return `~${formatQuarterOrHalf(grams / 55, 0.5)} шт`;
+  }
+  if ((/olive_oil|^oil_|_oil$|flaxseed_oil|coconut_oil|sunflower_oil|avocado_oil|масл/.test(id)) && !/butter|сливоч|boiled|peanut|арахис/.test(id)) {
+    if (grams < 10) {
+      return `~${formatQuarterOrHalf(grams / 5, 0.5)} ч.л.`;
+    }
+    return `~${formatQuarterOrHalf(grams / 13.5, 0.5)} ст.л.`;
+  }
+  if (/whey|casein|isolate|protein_powder|протеин|изолят|казеин/.test(id) && !/bread|bar|батонч|хлеб/.test(id)) {
+    return `~${formatQuarterOrHalf(grams / 30, 0.5)} скуп`;
+  }
+  if (/banana|банан/.test(id)) {
+    return `~${formatQuarterOrHalf(grams / 120, 0.5)} шт`;
+  }
+  if (/apple|яблок/.test(id) && !/juice|сок|vinegar|уксус/.test(id)) {
+    return `~${formatQuarterOrHalf(grams / 160, 0.5)} шт`;
+  }
+  if (/rice_cake|хлебец|хлебц/.test(id)) {
+    return `~${formatQuarterOrHalf(grams / 10, 0.5)} хлебец`;
+  }
+  if (/bread|toast|хлеб|тост/.test(id) && !/breaded|паниров|хлебец/.test(id)) {
+    return `~${formatQuarterOrHalf(grams / 30, 0.5)} ломтик`;
+  }
+  if (/oatmeal|^oats|rolled_oats|oat_flakes|овсян|геркулес/.test(id) && !/milk|молок|bran|отруб|cookie|печен/.test(id)) {
+    const cups = grams >= 15
+      ? formatQuarterOrHalf(grams / 80, 0.25)
+      : String(Math.max(0.1, Math.round((grams / 80) * 10) / 10));
+    return `~${cups} стак.`;
+  }
+
+  return null;
+}

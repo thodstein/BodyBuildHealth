@@ -24,11 +24,38 @@ export interface NutritionV2Output {
   kcal: number;
   trendKgPerWeek: number;
   metabolicAdaptation: number;
+  metaKcal?: number;
+  weightTrendApplied?: boolean;
   refeedRecommended: boolean;
   bmrMethod: string; // FullBMRMethod from metabolic-constants (includes Harris/Henry/Livingston)
   lbm: number;
   proteinGPerKgLbm: number;
   carbFloorG: number;
+}
+
+/** 7700 kcal/kg / 7 days = 1100 kcal/day per 1.0 kg/week weight change. */
+export const KCAL_PER_DAY_PER_KG_WEEK = 1100;
+
+/**
+ * Compute daily TDEE adjustment (kcal/day) from observed weekly weight trend.
+ * Positive adjustment raises target TDEE; negative adjustment lowers target TDEE.
+ */
+export function computeWeightTrendAdjustment(
+  goal: NutritionV2Input['goal'],
+  trendKgPerWeek: number,
+): number {
+  if (!Number.isFinite(trendKgPerWeek) || Math.abs(trendKgPerWeek) <= 0.05) return 0;
+  if (goal === 'deficit' || goal === 'mini_cut' || goal === 'cut') {
+    const expectedLoss = goal === 'mini_cut' ? -0.7 : -0.5;
+    const diff = expectedLoss - trendKgPerWeek;
+    return Math.max(-500, Math.min(500, Math.round(diff * KCAL_PER_DAY_PER_KG_WEEK)));
+  }
+  if (goal === 'bulk') {
+    const expectedGain = 0.25;
+    const diff = expectedGain - trendKgPerWeek;
+    return Math.max(-300, Math.min(300, Math.round(diff * KCAL_PER_DAY_PER_KG_WEEK)));
+  }
+  return 0;
 }
 
 export function calcNutritionV2(input: NutritionV2Input): NutritionV2Output {
@@ -50,23 +77,11 @@ export function calcNutritionV2(input: NutritionV2Input): NutritionV2Output {
   const pal = Math.max(1.15, Math.min(2.4, input.pal || 1.55));
   const baseTDEE = Math.round(bmr * pal);
 
-  // 4. Weight trend adjustment (B6: coefficient 770 instead of 700)
+  // 4. Weight trend adjustment (7700 kcal/kg / 7 days = 1100 kcal/day per 1 kg/wk)
   const trend = calcTrend(v2);
-  let adjustment = 0;
-  if (v2.weightHistory.length >= 3 && Math.abs(trend) > 0.05) {
-    // Д-16: 'cut' is the caller's mapping for fat_loss/cutting — treat as a deficit for adaptive features.
-    if (input.goal === 'deficit' || input.goal === 'mini_cut' || input.goal === 'cut') {
-      const expectedLoss = input.goal === 'mini_cut' ? -0.7 : -0.5;
-      const diff = trend - expectedLoss;
-      adjustment = Math.round(diff * 770);  // B6: 1kg fat ≈ 7700 kcal → 770 kcal / 0.1 kg/нед
-      adjustment = Math.max(-500, Math.min(500, adjustment));
-    } else if (input.goal === 'bulk') {
-      const expectedGain = 0.25;
-      const diff = trend - expectedGain;
-      adjustment = Math.round(diff * 770);
-      adjustment = Math.max(-300, Math.min(300, adjustment));
-    }
-  }
+  const weightTrendEvaluated =
+    v2.weightHistory.length >= 3 && Math.abs(trend) > 0.05 && (isDeficit || input.goal === 'bulk');
+  const adjustment = weightTrendEvaluated ? computeWeightTrendAdjustment(input.goal, trend) : 0;
 
   // 5. Metabolic adaptation — continuous, not stepped (B5 fix)
   const dietWeeks = v2.dietWeeks;
@@ -77,8 +92,8 @@ export function calcNutritionV2(input: NutritionV2Input): NutritionV2Output {
   }
   const metaKcal = Math.round(baseTDEE * metaAdapt);
 
-  // 6. Maintenance TDEE — pure metabolic rate (B2+B3 fix)
-  const tdee = baseTDEE + adjustment - metaKcal;
+  // 6. Maintenance TDEE — pure metabolic rate with safe floor >= bmr * 1.05
+  const tdee = Math.max(Math.ceil(bmr * 1.05), baseTDEE + adjustment - metaKcal);
 
   // Target kcal = maintenance TDEE × goal multiplier (B2+B3 fix: single penalty, not double)
   const goalMult = input.goal === 'deficit' ? 0.85
@@ -159,6 +174,8 @@ const refeedRecommended = dietWeeks > 4 && (input.goal === 'deficit' || input.go
     kcal,
     trendKgPerWeek: trend,
     metabolicAdaptation: metaAdapt,
+    metaKcal,
+    weightTrendApplied: weightTrendEvaluated,
     refeedRecommended,
     bmrMethod,
     lbm: Math.round(lbm),

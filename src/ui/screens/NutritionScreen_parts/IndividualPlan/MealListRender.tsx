@@ -14,7 +14,7 @@ import { PROTEIN_PRESETS } from './types';
 import { OrganLoadBadgeGroup } from './OrganLoadBadges';
 import { readDiaryV2, writeDiaryV2 } from '../diary-storage-v2';
 import { kbjuFormulaDeviationPct, RECIPE_PRESETS, recipeMatchesPreset } from './planner-recipe-mode';
-import { displayAmount, displayFoodName } from './planner-weight-mode';
+import { cookedProteinYield, displayAmount, displayFoodName, formatHouseholdUnit } from './planner-weight-mode';
 import {
   mealSodiumMg,
   sodiumToSaltG,
@@ -1616,7 +1616,10 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                   >
                     {mealKcal} ккал
                   </span>
-                  <span
+                  <button
+                    type="button"
+                    aria-label="Цель приёма (Б/Ж/У слота)"
+                    title="Цель приёма (Б/Ж/У слота)"
                     onClick={() => {
                       const ov = readMealTarget(m.label);
                       setMealTargetEditor({
@@ -1644,11 +1647,12 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                       cursor: 'pointer',
                       fontWeight: 600,
                     }}
-                    title="Цель приёма (Б/Ж/У слота)"
                   >
-                    🎯
-                  </span>
-                  <span
+                    <span aria-hidden="true">🎯</span>
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Изменить время приёма"
                     onClick={() => timeEdit.open(mi, d, dayIdx)}
                     className="plan-mact"
                     style={{
@@ -1670,8 +1674,10 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     title="Изменить время приёма"
                   >
                     🕒
-                  </span>
-                  <span
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Выбрать рецепт для приёма"
                     onClick={() => setRecipePickerMeal({ dayIdx, mealIdx: mi, label: m.label })}
                     className="plan-mact"
                     style={{
@@ -1692,8 +1698,10 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     }}
                   >
                     🍳
-                  </span>
-                  <span
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Добавить продукт в приём"
                     onClick={() => {
                       setQuickAddMealIdx(mi);
                       setQuickAddSearch('');
@@ -1717,8 +1725,10 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     }}
                   >
                     +
-                  </span>
-                  <span
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Добавить приём в дневник"
                     onClick={() => {
                       try {
                         // FIX button-audit (ревью-2): дата берётся из ДНЯ ПЛАНА, а не «сегодня» —
@@ -1735,21 +1745,28 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                         const _list = data[_iso].meals[label] as any[];
                         let _added = 0;
                         (m.items || []).forEach((it: any) => {
-                          // Дедуп: повторный клик не должен удваивать приём.
+                          const grams = it.amount || 100;
+                          const foodKey = it.id || it.foodId || it.name;
+                          const planTag = `plan:${_iso}:${label}:${foodKey}:${grams}`;
+                          // Дедуп: по каноническому planTag (совпадает с mergePlanDayIntoDiary) и по name+qty.
                           const _dup = _list.some(
-                            (x: any) => x?.name === it.name && Number(x?.qty) === Number(it.amount) * 1,
+                            (x: any) =>
+                              x &&
+                              (x.planTag === planTag ||
+                                (x.name === it.name && Number(x?.qty) === Number(grams))),
                           );
                           if (_dup) return;
                           _list.push({
                             name: it.name,
-                            qty: Number(it.amount) || 100,
+                            qty: Number(grams) || 100,
                             kcal: Math.round(it.kcal || 0),
                             p: Math.round((it.p || 0) * 10) / 10,
                             f: Math.round((it.f || 0) * 10) / 10,
                             c: Math.round((it.c || 0) * 10) / 10,
                             category: it.category,
-                            foodId: it.id,
+                            foodId: it.id || it.foodId,
                             micros: it.micros,
+                            planTag,
                           });
                           _added++;
                         });
@@ -1788,8 +1805,10 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     title="Добавить приём в дневник"
                   >
                     📒
-                  </span>
-                  <span
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Дублировать приём"
                     onClick={() => {
                       /* E2: единый ctx-хелпер — синк в weekPlan/threeDayPlan (B8: с адресацией дня) */ (
                         ctx as any
@@ -1814,8 +1833,10 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     }}
                   >
                     📋
-                  </span>
-                  <span
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Пропустить приём"
                     onClick={() => removeMealRebalanced(dayIdx, mi)}
                     title="Пропустить приём — день пересоберётся без него"
                     className="plan-mact"
@@ -1837,7 +1858,7 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                     }}
                   >
                     ✕
-                  </span>
+                  </button>
                 </div>
               </div>
               <div style={{ padding: '6px 10px 8px', background: '#18181b' }}>
@@ -1946,7 +1967,13 @@ export function useRenderMealList(ctx: Omit<PlanCtx, 'renderMealList'>) {
                                   return `${it.amount}г (${sTxt})`;
                                 }
                                 const _wm = displayAmount(it.id, it.amount, _weightMode);
-                                return _wm.suffix ? `${_wm.grams}г ${_wm.suffix}` : `${it.amount}г`;
+                                const _baseStr = _wm.suffix ? `${_wm.grams}г ${_wm.suffix}` : `${it.amount}г`;
+                                const _hh = formatHouseholdUnit(it.id, it.amount);
+                                const _protY = _weightMode === 'raw' ? cookedProteinYield(it.id, it.amount) : null;
+                                const _extras: string[] = [];
+                                if (_hh) _extras.push(_hh);
+                                if (_protY && _protY.factor < 1 && _protY.label) _extras.push(_protY.label);
+                                return _extras.length > 0 ? `${_baseStr} (${_extras.join(' · ')})` : _baseStr;
                               })()}
                             </span>
                             {(() => {

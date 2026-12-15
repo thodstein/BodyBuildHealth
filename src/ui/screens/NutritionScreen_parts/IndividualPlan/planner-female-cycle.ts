@@ -110,9 +110,12 @@ export const MENSTRUAL_PHASE_NUTRITION: Record<Exclude<MenstrualPhase, 'none'>, 
   },
 };
 
-/** Получить нутрицию по фазе (null если none). */
-export function getMenstrualPhaseNutrition(phase: MenstrualPhase): MenstrualPhaseNutrition | null {
-  if (phase === 'none') return null;
+/** Получить нутрицию по фазе (null если none или при нерегулярном цикле / СПКЯ / КОК). */
+export function getMenstrualPhaseNutrition(
+  phase: MenstrualPhase,
+  opts?: { irregularCycleOrOcp?: boolean },
+): MenstrualPhaseNutrition | null {
+  if (phase === 'none' || opts?.irregularCycleOrOcp) return null;
   return MENSTRUAL_PHASE_NUTRITION[phase] || null;
 }
 
@@ -212,7 +215,14 @@ export function getFemaleSupplementRules(cyclePhase: MenstrualPhase): FemaleSupp
 }
 
 // ── #10 Жизненные этапы / контрацепция ───────────────────────────────
-export type LifeStage = 'none' | 'pregnancy' | 'lactation' | 'menopause' | 'contraception';
+export type LifeStage = 'none' | 'reproductive' | 'pregnancy' | 'lactation' | 'perimenopause' | 'menopause' | 'contraception';
+
+/** Рекомендуемый минимум белка за основной приём с учётом анаболической резистентности в перименопаузе/менопаузе. */
+export function perimenopauseProteinFloorG(weightKg?: number, stage?: string): number {
+  const isPeriOrMeno = stage === 'perimenopause' || stage === 'menopause';
+  const w = Math.max(40, Number(weightKg) || 65);
+  return isPeriOrMeno ? Math.max(35, Math.min(45, Math.round(w * 0.55))) : Math.max(20, Math.round(w * 0.3));
+}
 
 export function getLifeStageNote(stage: LifeStage): string | null {
   switch (stage) {
@@ -220,8 +230,10 @@ export function getLifeStageNote(stage: LifeStage): string | null {
       return '👶 Беременность: НЕТ сушке и ААС! Цели = поддержание +340 ккал (II триместр; в III нужно +452 — добавьте вручную), белок 1.1 г/кг, фолат 600мкг, Fe 27мг, Ca 1000мг, DHA 200мг, избегать вит A/кафеин/сырые мяса/рыбу с ртутью.';
     case 'lactation':
       return '🤱 Лактация: цели = поддержание +500 ккал, белок 1.3 г/кг, вода +700мл, Ca 1000мг, Fe 9мг, DHA 300мг. Без дефицита — безопасная потеря веса ~0.5кг/нед.';
+    case 'perimenopause':
+      return '🌿 Перименопауза: повышенный порог лейцина (~35–40 г белка за приём против анаболической резистентности), Ca 1200 мг + VitD + K2, фокус на инсулиночувствительность и силовые.';
     case 'menopause':
-      return '🌳 Менопауза: автоматического снижения калорий нет — цели считаются по TDEE; Ca 1500мг + VitD 2000-4000МЕ + K2, силовые тренировки (кости/мышцы), омега-3, Mg для приливов.';
+      return '🌳 Менопауза: автоматического снижения калорий нет — цели считаются по TDEE; ~35–40 г белка за приём (лейциновый стимул), Ca 1200–1500 мг + VitD 2000–4000 МЕ + K2, силовые тренировки, омега-3, Mg.';
     case 'contraception':
       return '💬 Контрацепция: деплеция B6/фолата/цинка/магния — добавьте B-комплекс, Zn 15мг, Mg 400мг, фолат 400мкг. Возможна задержка жидкости — калий/магний, меньше соли. Толеранс углеводов может снижаться.';
     default:

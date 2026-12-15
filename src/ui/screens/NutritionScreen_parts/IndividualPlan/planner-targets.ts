@@ -25,6 +25,8 @@ import { calcNutrition } from '../../../../engines/nutrition.engine';
 import { calcNutritionV2 } from '../../../../engines/nutrition-v2.engine';
 import { computePalFull, pregnancyTDEEAdd } from '../../../../core/metabolic-constants';
 import { reconcileDayTargets } from './planner-target-reconciler';
+import { computeEA, minSafeKcalForEA } from './planner-ea.engine';
+import { perimenopauseProteinFloorG } from './planner-female-cycle';
 
 export interface PlannerTargetInput {
   weightKg: number;
@@ -52,11 +54,17 @@ export interface PlannerTargetInput {
   manualGPerKg: { protein: number; fat: number; carbs: number };
   /** P0-фикс: режим КБЖУ. manualGPerKg применяется ТОЛЬКО при 'manual' (иначе загрязнял auto-калории). */
   kbjuMode?: string;
-  /** Жизненный этап (аудит PLN-01): беременность/лактация меняют цели, а не только ноту. */
+  /** Жизненный этап (аудит PLN-01): беременность/лактация/перименопауза/менопауза. */
   lifeStage?: string;
   isEnhanced?: boolean;
   trimester?: 1 | 2 | 3;
   lactatingType?: 'exclusive' | 'mixed' | null;
+  /** Клинический режим GLP-1 (семаглутид/тирзепатид/ретатрутид/рибелсус/саксенда). */
+  glp1Mode?: boolean;
+  /** Снимает предохранитель RED-S при осознанном предсоревновательном пике (Peak Week). */
+  contestPrepPeakOverride?: boolean;
+  /** Нерегулярный цикл / СПКЯ / КОК — отключает жёсткий модульный расчёт фазы. */
+  irregularCycleOrOcp?: boolean;
 }
 
 export interface PlannerTargets {
@@ -363,40 +371,6 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
 
   const engineGoal = GOAL_MAP[goal] || 'maintenance';
 
-  // weight-adapt factor (computed from weight log)
-  // P0-fix: weeklyAvgLoss = total_loss / days_span * 7 (single division).
-  // Previous formula divided by (n-1) TWICE → understated loss rate by (n-1)x,
-  // causing insufficient kcal correction during real weight loss.
-  // weightLogWeek holds point measurements; span between first and last = (n-1) intervals.
-  // Each interval is assumed to be 1 day (caller passes daily weights); for a weekly log
-  // the caller should pass 7-8 points. If intervals are >1 day, the rate is still
-  // approximately correct because we scale by the ratio 7/(n-1).
-  let weightAdj = 1.0;
-  // P2-фикс: loss-коррекция веса применяется только к дефицит-целям (cut/recomp) — на масс/
-  // поддержании «недобор потери» ложно резал калораж набора.
-  const _lossGoal = engineGoal === 'cut' || engineGoal === 'recomp';
-  if (weightAdaptMode && _lossGoal && weightLogWeek.length >= 2) {
-    // FIX input-audit: фильтруем 0/отрицательные записи — они давали ложный «сброс веса»
-    // (80 → 0 = «потеря 80кг») и молча поднимали калораж до +20%
-    const validW = weightLogWeek.filter((w) => Number.isFinite(w) && w > 0);
-    if (validW.length >= 2) {
-      const actualLoss = validW[0] - validW[validW.length - 1];
-      // P1-фикс: период лога. Раньше интервал всегда = 1 день → недельный лог (2 точки)
-      // давал rate ×7 и уводил weightAdj в кламп ±20%. Теперь daysPerPoint из weightLogPeriod.
-      const daysPerPoint =
-        weightLogPeriod === 'weekly' ? 7 : weightLogPeriod === 'every3' ? 3 : weightLogPeriod === 'every2' ? 2 : 1;
-      const intervals = Math.max(1, (validW.length - 1) * daysPerPoint);
-      // kg per week = (total loss / intervals) * 7
-      const weeklyAvgLoss = actualLoss > 0 ? (actualLoss / intervals) * 7 : 0;
-      if (expectedLossKgWeek > 0 && weeklyAvgLoss < expectedLossKgWeek * 0.7) {
-        weightAdj = 1 - ((expectedLossKgWeek - Math.max(0, weeklyAvgLoss)) * 2) / Math.max(1, weight);
-      } else if (weeklyAvgLoss > expectedLossKgWeek * 1.3) {
-        weightAdj = 1 + ((weeklyAvgLoss - expectedLossKgWeek) * 2) / Math.max(1, weight);
-      }
-      weightAdj = Math.max(0.8, Math.min(1.2, weightAdj));
-    }
-  }
-
   const targetsV2 = (() => {
     try {
       return calcNutritionV2({
@@ -422,6 +396,43 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
       return null;
     }
   })();
+
+  // Prevent triple-stacking: if calcNutritionV2 already applied its own weight-trend adjustment
+  // or metabolic adaptation on top of baseTDEE, skip the duplicate planner-level modifiers.
+  const v2AppliedWeightTrend = Boolean(
+    targetsV2 && (targetsV2.adjustment !== 0 || targetsV2.weightTrendApplied),
+  );
+  const v2AppliedMetaAdapt = Boolean(
+    targetsV2 && (targetsV2.metabolicAdaptation > 0 || (targetsV2.metaKcal ?? 0) > 0),
+  );
+
+  // weight-adapt factor (computed from weight log — fallback when V2 did not apply weight trend)
+  // P0-fix: weeklyAvgLoss = total_loss / days_span * 7 (single division).
+  let weightAdj = 1.0;
+  // P2-фикс: loss-коррекция веса применяется только к дефицит-целям (cut/recomp) — на масс/
+  // поддержании «недобор потери» ложно резал калораж набора.
+  const _lossGoal = engineGoal === 'cut' || engineGoal === 'recomp';
+  if (!v2AppliedWeightTrend && weightAdaptMode && _lossGoal && weightLogWeek.length >= 2) {
+    // FIX input-audit: фильтруем 0/отрицательные записи — они давали ложный «сброс веса»
+    // (80 → 0 = «потеря 80кг») и молча поднимали калораж до +20%
+    const validW = weightLogWeek.filter((w) => Number.isFinite(w) && w > 0);
+    if (validW.length >= 2) {
+      const actualLoss = validW[0] - validW[validW.length - 1];
+      // P1-фикс: период лога. Раньше интервал всегда = 1 день → недельный лог (2 точки)
+      // давал rate ×7 и уводил weightAdj в кламп ±20%. Теперь daysPerPoint из weightLogPeriod.
+      const daysPerPoint =
+        weightLogPeriod === 'weekly' ? 7 : weightLogPeriod === 'every3' ? 3 : weightLogPeriod === 'every2' ? 2 : 1;
+      const intervals = Math.max(1, (validW.length - 1) * daysPerPoint);
+      // kg per week = (total loss / intervals) * 7
+      const weeklyAvgLoss = actualLoss > 0 ? (actualLoss / intervals) * 7 : 0;
+      if (expectedLossKgWeek > 0 && weeklyAvgLoss < expectedLossKgWeek * 0.7) {
+        weightAdj = 1 - ((expectedLossKgWeek - Math.max(0, weeklyAvgLoss)) * 2) / Math.max(1, weight);
+      } else if (weeklyAvgLoss > expectedLossKgWeek * 1.3) {
+        weightAdj = 1 + ((weeklyAvgLoss - expectedLossKgWeek) * 2) / Math.max(1, weight);
+      }
+      weightAdj = Math.max(0.8, Math.min(1.2, weightAdj));
+    }
+  }
 
   const baseTdeeV2 = targetsV2?.baseTdee || 0;
   const adjV2 = targetsV2?.adjustment || 0;
@@ -495,9 +506,13 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
     (i) => isInsulin(i.type) && !!i.esterType && i.esterType !== 'long' && i.esterType !== 'none',
   );
   const hasInsulin = injections.some((i) => isInsulin(i.type));
-  const hasGLP = injections.some((i) =>
-    /семаглутид|тирзепатид|ретатрутид|glp/i.test(String(i.type || '')),
-  );
+  const hasGLP =
+    Boolean(input.glp1Mode) ||
+    injections.some((i) =>
+      /семаглутид|тирзепатид|ретатрутид|рибелсус|саксенда|лираглутид|rybelsus|saxenda|ozempic|wegovy|mounjaro|glp/i.test(
+        String(i.type || ''),
+      ),
+    );
 
   if (hasAAS) {
     targets.protein = Math.round(targets.protein + weight * 0.3);
@@ -518,15 +533,29 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
     targets.kcal = targets.protein * 4 + targets.fats * 9 + targets.carbs * 4;
   }
   if (hasGLP) {
-    targets.fats = Math.min(targets.fats, Math.round(weight * 0.4));
-    targets.protein = Math.round(targets.protein + weight * 0.2);
+    const glp1FatCap = Math.round(weight * 0.4);
+    const hormonalMinFat = Math.min(glp1FatCap, sex === 'female' ? 30 : 33);
+    targets.fats = Math.max(hormonalMinFat, Math.min(targets.fats, glp1FatCap));
+    // Белок считаем от LBM / скорректированной массы при высоком % жира (не завышая на ожирении)
+    const lbmOrAdjBw =
+      bodyFatPct > 3 && bodyFatPct < 60
+        ? bodyFatPct >= 28
+          ? weight * (1 - bodyFatPct / 100) * 1.15
+          : weight * (1 - bodyFatPct / 100)
+        : weight * 0.8;
+    targets.protein = Math.round(Math.max(targets.protein, lbmOrAdjBw * 2.0) + lbmOrAdjBw * 0.2);
     targets.kcal = targets.protein * 4 + targets.fats * 9 + targets.carbs * 4;
+    warnings.push(
+      '💉 GLP-1 терапия: приоритет малых объёмов с высокой плотностью белка (от LBM/скорректированного веса) и гормональным полом жиров ≥30–35 г; контролируйте гидратацию и клетчатку.',
+    );
   }
 
   // 8. Weight adapt (пропорционально по ккал/жирам/углям; белок не режем в дефиците)
-  const _glpMaxF = hasGLP ? Math.round(weight * 0.4) : hasInsulin ? Math.round(weight * 0.5) : undefined;
-  const _safeMinF = _glpMaxF !== undefined ? Math.min(Math.round(weight * 0.4), _glpMaxF) : Math.round(weight * 0.5);
-  if (weightAdj !== 1.0) {
+  const _glpCapF = Math.round(weight * 0.4);
+  const _glpMinF = hasGLP ? Math.min(_glpCapF, sex === 'female' ? 30 : 33) : 0;
+  const _glpMaxF = hasGLP ? _glpCapF : hasInsulin ? Math.round(weight * 0.5) : undefined;
+  const _safeMinF = _glpMaxF !== undefined ? Math.max(_glpMinF, Math.min(_glpCapF, _glpMaxF)) : Math.round(weight * 0.5);
+  if (!v2AppliedWeightTrend && weightAdj !== 1.0) {
     const scaleRem = weightAdj < 1 ? Math.max(0.5, weightAdj) : weightAdj;
     targets.kcal = Math.round(targets.kcal * weightAdj);
     targets.fats = Math.max(_safeMinF, Math.round(targets.fats * scaleRem));
@@ -548,7 +577,8 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
   // 9. Metabolic adaptation
   // P2-фикс: адаптация метаболизма применяется к дефицит-целям/поддержанию, но не к набору
   // (на массе снижение калорий противоречит цели). Белок в дефиците не урезаем.
-  if (metabolicAdaptEnabled && metabolicAdaptPct > 0 && engineGoal !== 'bulk') {
+  // Не дублируем адаптацию, если calcNutritionV2 уже применил её через metaKcal.
+  if (!v2AppliedMetaAdapt && metabolicAdaptEnabled && metabolicAdaptPct > 0 && engineGoal !== 'bulk') {
     const adaptFactor = 1 - metabolicAdaptPct / 100;
     targets.kcal = Math.round(targets.kcal * adaptFactor);
     targets.fats = Math.max(_safeMinF, Math.round(targets.fats * adaptFactor));
@@ -619,6 +649,41 @@ export function computePlannerTargets(input: PlannerTargetInput): PlannerTargets
         ? `🤰 Беременность: цели — поддержание +${_add} ккал (триместр ${trimester || 2}) и белок ≥1.1 г/кг. Источник: IOM DRI 2002/2005; Kominiarek & Rajan 2016 (PMID 27745590). Дефицит/сушка недоступны.`
         : `🤱 Лактация: цели — поддержание +${_add} ккал и белок ≥1.3 г/кг. Источник: Kominiarek & Rajan 2016 (PMID 27745590). Дефицит/сушка недоступны.`,
     );
+  }
+
+  if (sex === 'female' && (lifeStage === 'perimenopause' || lifeStage === 'menopause')) {
+    const _lbmMeno = bodyFatPct > 3 && bodyFatPct < 60 ? weight * (1 - bodyFatPct / 100) : weight * 0.72;
+    const _mealProtMin = perimenopauseProteinFloorG(weight, lifeStage);
+    targets.protein = Math.max(targets.protein, Math.round(_lbmMeno * 1.8));
+    warnings.push(
+      `🌿 ${lifeStage === 'perimenopause' ? 'Перименопауза' : 'Менопауза'}: повышенный порог лейцина — ориентир ≥${_mealProtMin} г белка за основной приём, кальций ≥1200 мг + VitD/K2 и силовой тренинг.`,
+    );
+  }
+
+  // Активный предохранитель RED-S (IOC 2023): не опускаем калораж в критическую EA-зону (<15 M / <20 F),
+  // кроме ручного режима или явного пикового протокола contestPrepPeakOverride.
+  if (kbjuMode !== 'manual' && !input.contestPrepPeakOverride && targets.kcal > 0) {
+    const _lbmEa = bodyFatPct > 3 && bodyFatPct < 60 ? weight * (1 - bodyFatPct / 100) : weight * 0.85;
+    const _dailyTrainMin = (wpw * Math.max(20, awm)) / 7;
+    const _eaCheck = computeEA({
+      intakeKcal: targets.kcal,
+      weightKg: weight,
+      lbmKg: _lbmEa,
+      isTrainingDay: wpw > 0,
+      trainDurationMin: _dailyTrainMin,
+      trainIntensity: (trainIntensity as any) || 'medium',
+      sex: sex || 'female',
+    });
+    if (_eaCheck.status === 'severe') {
+      const _safeFloorKcal = minSafeKcalForEA(_lbmEa, _eaCheck.eee, sex || 'female');
+      if (targets.kcal < _safeFloorKcal) {
+        targets.kcal = _safeFloorKcal;
+        targets.carbs = Math.max(0, Math.round((targets.kcal - targets.protein * 4 - targets.fats * 9) / 4));
+        warnings.push(
+          `⛔ RED-S предохранитель: доступность энергии опускалась до ${_eaCheck.ea} ккал/кг FFM — цель поднята до безопасного минимума ${_safeFloorKcal} ккал.`,
+        );
+      }
+    }
   }
 
   // Финальная синхронизация Atwater (инвариант |kcal - (4P+9F+4C)|/kcal ≤ 0.5%)

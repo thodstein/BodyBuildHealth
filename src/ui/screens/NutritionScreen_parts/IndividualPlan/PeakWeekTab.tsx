@@ -624,7 +624,38 @@ export const PeakWeekTab: React.FC = () => {
           </div>
 
           {/* PRO-4: монитор пик-недели (ежедневные чек-ины → тренд-советы) */}
-          <PeakWeekMonitorCard planId={existingPlan?.id ?? ''} peakDays={result.peakWeek} plan={existingPlan ?? null} />
+          <PeakWeekMonitorCard
+            planId={existingPlan?.id ?? ''}
+            peakDays={result.peakWeek}
+            plan={existingPlan ?? null}
+            onVisualSync={(visual, deltaCarbsG) => {
+              try {
+                const waterDeltaMl = visual === 'spill' ? -500 : 0;
+                const sodiumDeltaMg = visual === 'spill' ? -400 : visual === 'flat' ? 250 : 0;
+                const payload = {
+                  visual,
+                  deltaCarbsG,
+                  waterDeltaMl,
+                  sodiumDeltaMg,
+                  date: isoToday(),
+                  planId: existingPlan?.id ?? '',
+                  at: new Date().toISOString(),
+                };
+                try {
+                  localStorage.setItem('he_peak_visual_sync_v1', JSON.stringify(payload));
+                } catch {}
+                try {
+                  window.dispatchEvent(new CustomEvent('he-peak-visual-sync', { detail: payload }));
+                } catch {}
+                if (typeof (window as any).showToast === 'function') {
+                  (window as any).showToast(
+                    `👁 Визуал (${visual}) синхронизирован: угли ${deltaCarbsG >= 0 ? '+' : ''}${deltaCarbsG}г`,
+                    'success',
+                  );
+                }
+              } catch {}
+            }}
+          />
 
           {/* PRO-4: коуч-проверка (scoreBBShowPrep + безопасный патч конфига) */}
           {/* FIX button-audit: «Применить патч» правит только ЧЕРНОВИК конфига, но `flash()`

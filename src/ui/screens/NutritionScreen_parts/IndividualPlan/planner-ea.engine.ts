@@ -86,3 +86,13 @@ export function computeEA(input: EAInput): EAResult {
   }
   return { ea, ffm: Math.round(ffm), eee, status, note, zoneLabel };
 }
+
+/**
+ * Безопасный порог калорийности для предотвращения тяжёлого RED-S (<15 M / <20 F ккал/кг FFM).
+ * Держит запас +5 ккал/кг FFM поверх жёсткого клинического порога IOC REDs 2023.
+ */
+export function minSafeKcalForEA(lbmKg: number, eeeKcal: number, sex?: 'male' | 'female' | string): number {
+  const ffm = Math.max(25, Number(lbmKg) || 55);
+  const severeCut = sex === 'male' ? 15 : 20;
+  return Math.round(ffm * (severeCut + 5) + Math.max(0, Number(eeeKcal) || 0));
+}

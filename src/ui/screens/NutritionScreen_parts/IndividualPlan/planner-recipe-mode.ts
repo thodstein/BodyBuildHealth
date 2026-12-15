@@ -53,6 +53,7 @@ import {
 } from './meal-plan-engine';
 import { correctDayToTargets, polishDayBilateral, PLANNER_CONVERGENCE_PCT } from './day-target-corrector';
 import { matchesSelectedAllergen } from './planner-restrictions';
+import { filterByIntolerance, type Intolerances } from './planner-preferences';
 import { FIBER_HARD_CAP_G } from './planner-day-limits';
 import { itemSodiumMg, naAfterResize } from './planner-meal-sodium';
 import { toRawPurchaseAmount } from './planner-weight-mode';
@@ -1545,10 +1546,32 @@ export function weekRotateTopups(ids: string[], weekIndex?: number): string[] {
   return w === 0 ? ids : [...ids.slice(w), ...ids.slice(0, w)];
 }
 
-function topupFoods(ids: string[], excludedIds?: Set<string>): FoodItem[] {
+function normalizeIntolerancesRecipe(raw?: Intolerances | string[] | null): Intolerances | null {
+  if (!raw) return null;
+  if (Array.isArray(raw)) {
+    if (raw.length === 0) return null;
+    const out: Intolerances = {};
+    for (const s of raw) {
+      const k = String(s || '').toLowerCase();
+      if (k === 'lowfodmap' || k === 'fodmap') out.lowFODMAP = true;
+      else if (k === 'lowhistamine' || k === 'histamine') out.lowHistamine = true;
+      else if (k === 'lowoxalate' || k === 'oxalate') out.lowOxalate = true;
+    }
+    return out.lowFODMAP || out.lowHistamine || out.lowOxalate ? out : null;
+  }
+  if (typeof raw === 'object' && (raw.lowFODMAP || raw.lowHistamine || raw.lowOxalate)) {
+    return raw;
+  }
+  return null;
+}
+
+function topupFoods(ids: string[], excludedIds?: Set<string>, intolerances?: Intolerances | null): FoodItem[] {
   return ids
     .map((id) => FOOD_DB.find((f) => f.id === id))
-    .filter((f): f is FoodItem => !!f && !(excludedIds && excludedIds.has(f.id)));
+    .filter(
+      (f): f is FoodItem =>
+        !!f && !(excludedIds && excludedIds.has(f.id)) && (!intolerances || filterByIntolerance(f, intolerances)),
+    );
 }
 
 function flexMealIndex(meals: PlanMealLike[], excludePresleep = false): number {
@@ -1647,8 +1670,18 @@ export function rebalanceDayAfterRecipes(
     /** §8.135: канон дня по пути (ручной 2 %, авто PLANNER_CONVERGENCE_PCT) —
      *  флаг «в допуске» обязан судиться тем же каноном, под который день собирался. */
     canonPct?: number;
+    intolerances?: Intolerances | string[];
   },
 ): RebalanceResult {
+  const _normInto = normalizeIntolerancesRecipe(opts?.intolerances);
+  const _effectiveExcluded = (() => {
+    if (!_normInto) return opts?.excludedIds;
+    const s = new Set<string>(opts?.excludedIds || []);
+    for (const f of FOOD_DB) {
+      if (!filterByIntolerance(f, _normInto)) s.add(f.id);
+    }
+    return s;
+  })();
   const _canonPct = opts?.canonPct ?? PLANNER_CONVERGENCE_PCT;
   const notes: string[] = [];
   // Экстрим углей (≥1300): больше итераций ребаланса (24 не хватает: 15 приёмов,
@@ -1749,7 +1782,7 @@ export function rebalanceDayAfterRecipes(
       // съедобной на 1500У: 80 г пряников = 60 г углей без 300 г каши сверху).
       let rolePool: FoodItem[];
       if (chosenRole === 'p') {
-        rolePool = topupFoods(_sub(TOPUP_PROTEIN_IDS), opts?.excludedIds);
+        rolePool = topupFoods(_sub(TOPUP_PROTEIN_IDS), _effectiveExcluded, _normInto);
       } else if (chosenRole === 'c') {
         // P1-6 (HV-стиль practical/mixed): плотные носители (крем/хлопья/сухофрукты)
         // расширяют HV-топапы — 1500У без 3 кг каши. Квоты/сахарный потолок целы.
@@ -1758,7 +1791,7 @@ export function rebalanceDayAfterRecipes(
           : hvStyleWidensTopups(opts?.hvStyle)
             ? ['banana', 'dates', 'raisins', 'dried_apricots']
             : [];
-        rolePool = topupFoods([..._sub(TOPUP_CARB_IDS), ..._hvExtra], opts?.excludedIds).filter(
+        rolePool = topupFoods([..._sub(TOPUP_CARB_IDS), ..._hvExtra], _effectiveExcluded, _normInto).filter(
           (f) => _hv || f.id !== 'cream_of_rice',
         );
         // Жидкие peri-носители — никогда не добивка обычных приёмов (только postw/intra/окна).
@@ -1816,7 +1849,7 @@ export function rebalanceDayAfterRecipes(
           }
         }
       } else {
-        rolePool = topupFoods(_sub(TOPUP_FAT_IDS), opts?.excludedIds);
+        rolePool = topupFoods(_sub(TOPUP_FAT_IDS), _effectiveExcluded, _normInto);
       }
       // v3 portable: в рабочее окно — только портативное (иначе суп/каша в офис).
       if (_pw(work[fi]) && rolePool.length > 0) {
@@ -1972,7 +2005,7 @@ export function rebalanceDayAfterRecipes(
             wi = ii;
           }
         });
-        const pfPool = topupFoods(_sub(TOPUP_PROTEIN_IDS), opts?.excludedIds).sort(
+        const pfPool = topupFoods(_sub(TOPUP_PROTEIN_IDS), _effectiveExcluded, _normInto).sort(
           (a, b) => (b.protein || 0) / Math.max(1, b.kcal || 1) - (a.protein || 0) / Math.max(1, a.kcal || 1),
         );
         const pf = pfPool[0];
@@ -2037,7 +2070,7 @@ export function rebalanceDayAfterRecipes(
           const dMacro = role === 'p' ? dP : role === 'c' ? dC : dF;
           const ids =
             role === 'p' ? _sub(TOPUP_PROTEIN_IDS) : role === 'c' ? _sub(TOPUP_CARB_IDS) : _sub(TOPUP_FAT_IDS);
-          const poolFit = topupFoods(ids, opts?.excludedIds);
+          const poolFit = topupFoods(ids, _effectiveExcluded, _normInto);
           const macroOf = (f: FoodItem) => (role === 'p' ? f.protein || 0 : role === 'c' ? f.carbs || 0 : f.fat || 0);
           const fitPool = poolFit.filter((f) => macroOf(f) > 0 && (f.kcal || 0) > 0);
           const bestFood = fitPool.sort(
@@ -2221,7 +2254,7 @@ export function rebalanceDayAfterRecipes(
   // («чиа 18 г» / «арония + орехи» при цели Б15/У41), а добив ушёл в основные приёмы.
   // Пустой приём = сорванный MPS-интервал. Заполняем белково-фруктовой парой в комнате ккал.
   {
-    const _topupOk = (f: FoodItem) => !opts?.excludedIds?.has(f.id);
+    const _topupOk = (f: FoodItem) => !(_effectiveExcluded && _effectiveExcluded.has(f.id));
     for (const m of work) {
       const l = m?.label || '';
       if (!/Перекус|Полдник|Второй завтрак/i.test(l)) continue;
@@ -2234,7 +2267,7 @@ export function rebalanceDayAfterRecipes(
       const roomK = tk - ak;
       const added: string[] = [];
       // 1) белковый пункт (до ~25 г белка или комнаты ккал)
-      const prot = topupFoods(_sub(TOPUP_PROTEIN_IDS), opts?.excludedIds)
+      const prot = topupFoods(_sub(TOPUP_PROTEIN_IDS), _effectiveExcluded, _normInto)
         .filter(_topupOk)
         .sort((a, b) => (b.protein || 0) - (a.protein || 0))[0];
       if (prot && (prot.protein || 0) > 0 && !m.items?.some((it) => it.id === prot.id)) {
@@ -2267,7 +2300,7 @@ export function rebalanceDayAfterRecipes(
       const roomK2 = tk - ak2;
       if (roomK2 > 120) {
         const fruit =
-          topupFoods(_sub(TOPUP_CARB_IDS), opts?.excludedIds)
+          topupFoods(_sub(TOPUP_CARB_IDS), _effectiveExcluded, _normInto)
             .filter((f) => _topupOk(f) && f.category === 'veg_fruit' && (f.carbs || 0) >= 10)
             .sort((a, b) => (b.carbs || 0) - (a.carbs || 0))[0] ||
           // Чистка-2026: топап-пул карбов — крупы; фрукт берём из FOOD_DB напрямую
@@ -2307,7 +2340,7 @@ export function rebalanceDayAfterRecipes(
       const roomK3 = tk - ak3;
       if (roomK3 > 180) {
         const _inMeal = new Set((m.items || []).map((i) => i.id));
-        const carb = topupFoods(_sub(TOPUP_CARB_IDS), opts?.excludedIds)
+        const carb = topupFoods(_sub(TOPUP_CARB_IDS), _effectiveExcluded, _normInto)
           .filter(
             (f) =>
               _topupOk(f) &&
@@ -2981,6 +3014,8 @@ export interface AssembleRecipeDayArgs {
   excludedIds: Set<string>;
   /** Теги выбранных аллергенов — рецепт с ними отбраковывается даже если id не попал в excludedIds */
   allergenTags?: Set<string>;
+  /** Пищевые непереносимости (lowFODMAP / lowHistamine / lowOxalate) — защита кандидатов/рецептов/добивок */
+  intolerances?: Intolerances | string[];
   /** Имена исключённых рецептов (маркеры `__recipe__`/`__user_recipe__` в he_excluded_foods) */
   excludedRecipeNames?: Set<string>;
   cookProfile?: CookProfile;
@@ -3250,8 +3285,18 @@ export function trimQuotaOverflowForDay(
 
 export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDayResult {
   const { meals, pool: _poolRaw, targets, excludedIds, cookProfile, usedNamesAcrossDays } = args;
+  const _normInto = normalizeIntolerancesRecipe(args.intolerances);
+  const _effectiveExcluded = (() => {
+    if (!_normInto) return excludedIds;
+    const s = new Set<string>(excludedIds);
+    for (const f of FOOD_DB) {
+      if (!filterByIntolerance(f, _normInto)) s.add(f.id);
+    }
+    return s;
+  })();
   const _foodAllowedForArgs = (f: FoodItem): boolean => {
-    if (excludedIds.has(f.id)) return false;
+    if (_effectiveExcluded.has(f.id)) return false;
+    if (_normInto && !filterByIntolerance(f, _normInto)) return false;
     if (args.allergenTags && args.allergenTags.size > 0) {
       for (const tag of args.allergenTags) {
         if (matchesSelectedAllergen(f, tag, FOOD_DB)) return false;
@@ -3267,6 +3312,16 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     }
     return true;
   };
+  const _recipePassesIntolerance = (r: Recipe): boolean => {
+    if (!_normInto) return true;
+    const ids = Array.isArray((r as any).ingredientIds) ? ((r as any).ingredientIds as string[]) : [];
+    for (const fid of ids) {
+      const food = FOOD_DB.find((x) => x.id === fid);
+      if (food && !filterByIntolerance(food, _normInto)) return false;
+    }
+    return true;
+  };
+  const _poolFilteredInto = _normInto ? _poolRaw.filter(_recipePassesIntolerance) : _poolRaw;
   // §8.140: имена, занятые ПРОШЛЫМИ днями, — снимок ДО посадки сегодняшних. Свап ядра видит
   // живой набор (в нём к концу дня лежат и сегодняшние имена) и не должен считать их «чужими».
   const _prevUsedNames = new Set<string>(usedNamesAcrossDays || []);
@@ -3289,14 +3344,14 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     // «Только любимые»: если любимых рецептов достаточно и они проходят полосовой
     // фильтр, рецептурный пул сужается до них; иначе полный пул + нота ниже.
     if (args.favoritesOnly && args.favoriteRecipeNames && args.favoriteRecipeNames.size > 0) {
-      const _favPool = _poolRaw.filter((r) => args.favoriteRecipeNames!.has(r.name));
+      const _favPool = _poolFilteredInto.filter((r) => args.favoriteRecipeNames!.has(r.name));
       const _favBand = filterRecipePoolForBand(_favPool, targets?.c || 0, targets?.p || 0, args.athleteWeightKg ?? 80);
       if (_favBand.length >= 3) {
         _favPoolUsed = true;
         return _favBand;
       }
     }
-    return filterRecipePoolForBand(_poolRaw, targets?.c || 0, targets?.p || 0, args.athleteWeightKg ?? 80);
+    return filterRecipePoolForBand(_poolFilteredInto, targets?.c || 0, targets?.p || 0, args.athleteWeightKg ?? 80);
   })();
   // §3I: микро-плотная добавка продукт-дня (fixed veg: морковь/семечки) — снимаем её с входа:
   // рецептурный путь добьёт VitA/VitE САМ в конце, а во входе она сдвигала targetKcal мейнов
@@ -3495,7 +3550,7 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
       targetProteinG: tgt.p || 30,
       targetCarbsG: tgt.c || 40,
       targetFatG: tgt.f || 15,
-      excludedIds,
+      excludedIds: _effectiveExcluded,
       allergenTags: args.allergenTags,
       excludedRecipeNames: args.excludedRecipeNames,
       cookProfile,
@@ -4255,7 +4310,8 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
   // Ребаланс дня: недобор закрываем топ-апом в перекус, перебор режем по гибким слотам
   // (выбранные рецепты не трогаются). Цель — дневные КБЖУ в ±3%. C5: субротация пулов.
   const rb = rebalanceDayAfterRecipes(meals, targets, {
-    excludedIds,
+    excludedIds: _effectiveExcluded,
+    intolerances: args.intolerances,
     seed: args.seed,
     highCarb: _dayHighCarb,
     hvStyle: args.hvStyle,
@@ -4369,7 +4425,9 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
     const corr = correctDayToTargets(rb.meals as any, targets as any, {
       // §8.135: и остановка итераций, и флаг — тем же каноном, что судит день.
       tolPct: _canonPct,
-      excludedIds,
+      excludedIds: _effectiveExcluded,
+      intolerances: args.intolerances,
+      allergenTags: args.allergenTags,
       allowCoreScale: true,
       maxIter: 80,
       weightKg: args.athleteWeightKg ?? 80,
@@ -4459,8 +4517,8 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         _skippedSnacks.push(m.label);
         continue;
       }
-      const prot = topupFoods(TOPUP_PROTEIN_IDS, excludedIds)
-        .filter((f) => !excludedIds?.has(f.id) && (f.protein || 0) > 0 && (f.protein || 0) < 20)
+      const prot = topupFoods(TOPUP_PROTEIN_IDS, _effectiveExcluded, _normInto)
+        .filter((f) => _foodAllowedForArgs(f) && (f.protein || 0) > 0 && (f.protein || 0) < 20)
         // FIX button-audit: добор белка в снеки шёл мимо вегетарианства — в вег-дне
         // появлялось мясо птицы из TOPUP_PROTEIN_IDS.
         .filter((f) => !args.isVegetarian || (f as any).isVegetarian !== false)
@@ -4533,10 +4591,9 @@ export function assembleRecipeDay(args: AssembleRecipeDayArgs): AssembleRecipeDa
         );
         if (_victims.length === 0) continue;
         // Низкобелковый носитель с максимальной углеводной плотностью (мясные блюда не лезут).
-        const carb = topupFoods(weekRotateTopups(TOPUP_CARB_IDS, args.weekIndex), excludedIds)
+        const carb = topupFoods(weekRotateTopups(TOPUP_CARB_IDS, args.weekIndex), _effectiveExcluded, _normInto)
           .filter(
-            (f) =>
-              !excludedIds?.has(f.id) && (f.protein || 0) < 5 && (f.carbs || 0) >= 15 && f.category !== 'veg_fruit',
+            (f) => _foodAllowedForArgs(f) && (f.protein || 0) < 5 && (f.carbs || 0) >= 15 && f.category !== 'veg_fruit',
           )
           .sort((a, b) => (b.carbs || 0) / Math.max(1, b.kcal || 1) - (a.carbs || 0) / Math.max(1, a.kcal || 1))[0];
         if (!carb) continue;

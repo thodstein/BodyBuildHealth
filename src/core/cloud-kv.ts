@@ -527,6 +527,83 @@ export function pickConflict(localMtimeMs: number, remoteTsMs: number): 'local' 
   return 'none';
 }
 
+const DIARY_V2_KEY = 'nutrition_diary_v2';
+
+function diaryEntrySignature(entry: any): string {
+  if (!entry || typeof entry !== 'object') return '';
+  if (typeof entry.planTag === 'string' && entry.planTag) return `tag:${entry.planTag}`;
+  const id = String(entry.id || entry.foodId || entry.name || '').trim().toLowerCase();
+  const qty = Number(entry.qty ?? entry.amount ?? 0);
+  const kcal = Math.round(Number(entry.kcal) || 0);
+  return `sig:${id}|${qty}|${kcal}`;
+}
+
+/**
+ * Per-date / per-meal union merge for `nutrition_diary_v2`.
+ * Preserves entries logged offline on different devices instead of destructive whole-key LWW.
+ */
+export function mergeNutritionDiaryV2(
+  localRaw: string | null,
+  remoteRaw: string | null,
+): { text: string; changedFromRemote: boolean } {
+  const safeParse = (raw: string | null): Record<string, any> => {
+    if (!raw) return {};
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  };
+  const localObj = safeParse(localRaw);
+  const remoteObj = safeParse(remoteRaw);
+  const allDates = new Set<string>([...Object.keys(remoteObj), ...Object.keys(localObj)]);
+  const merged: Record<string, any> = {};
+  let changedFromRemote = false;
+
+  for (const date of Array.from(allDates).sort()) {
+    const rDay = remoteObj[date];
+    const lDay = localObj[date];
+    if (!rDay) {
+      merged[date] = lDay;
+      changedFromRemote = true;
+      continue;
+    }
+    if (!lDay) {
+      merged[date] = rDay;
+      continue;
+    }
+    const rMeals = rDay.meals && typeof rDay.meals === 'object' ? rDay.meals : {};
+    const lMeals = lDay.meals && typeof lDay.meals === 'object' ? lDay.meals : {};
+    const mealKeys = new Set<string>([...Object.keys(rMeals), ...Object.keys(lMeals)]);
+    const mergedMeals: Record<string, any[]> = {};
+
+    for (const mKey of mealKeys) {
+      const rArr = Array.isArray(rMeals[mKey]) ? rMeals[mKey] : [];
+      const lArr = Array.isArray(lMeals[mKey]) ? lMeals[mKey] : [];
+      const seen = new Set<string>();
+      const combined: any[] = [];
+      for (const item of rArr) {
+        const sig = diaryEntrySignature(item);
+        if (sig && !seen.has(sig)) seen.add(sig);
+        combined.push(item);
+      }
+      for (const item of lArr) {
+        const sig = diaryEntrySignature(item);
+        if (sig && seen.has(sig)) continue;
+        if (sig) seen.add(sig);
+        combined.push(item);
+        changedFromRemote = true;
+      }
+      mergedMeals[mKey] = combined;
+    }
+
+    merged[date] = { ...lDay, ...rDay, meals: mergedMeals };
+  }
+
+  return { text: JSON.stringify(merged), changedFromRemote };
+}
+
 /** Sync-токен: tk_<sha256(VITE_CRYPTO_KEY + ':' + tgId)>. Детерминированный. */
 export async function deriveSyncToken(tgId: string): Promise<string> {
   const secret = import.meta.env.VITE_CRYPTO_KEY || 'he-cloud-kv-fallback-key';
@@ -1074,11 +1151,12 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
       const value = joinChunks(chunks);
       const remoteTs = Math.max(...keyRows.map(r => Date.parse(r.updated_at) || 0));
       const localMtime = mtimes.get(k) || 0;
-      const isRegistry = toLogicalKey(k) === SPACE_TOKENS_KEY;
-      // Реестр токенов объединяем ВСЕГДА, а не только когда «победило» облако:
-      // токен мог быть создан на другом устройстве в ту же секунду, и LWW
-      // потерял бы его целиком (в реестре лежат токены всех пространств).
-      const winner = isRegistry
+      const logicalKey = toLogicalKey(k);
+      const isRegistry = logicalKey === SPACE_TOKENS_KEY;
+      const isDiary = logicalKey === DIARY_V2_KEY;
+      // Реестр токенов и дневник питания объединяем ВСЕГДА per-date/per-entry:
+      // правки на втором устройстве офлайн не должны затираться грубым LWW.
+      const winner = isRegistry || isDiary
         ? 'merge'
         : dirtyDuringPull.has(k)
           ? 'local'
@@ -1086,17 +1164,30 @@ async function pull(opts?: { reload?: boolean }): Promise<number> {
       if (winner === 'merge') {
         let localRaw: string | null = null;
         try { localRaw = localStorage.getItem(k); } catch { localRaw = null; }
-        const merged = mergeSpaceTokens(localRaw, value);
-        if (merged.text !== localRaw) localStorage.setItem(k, merged.text);
-        mtimes.set(k, remoteTs);
-        dirty.delete(k);
-        if (merged.changed) {
-          // Объединённое отличается от облачного — поднимаем наверх.
-          mtimes.set(k, serverNowMs());
-          dirty.add(k);
-          scheduleFlush();
+        if (isDiary) {
+          const mergedDiary = mergeNutritionDiaryV2(localRaw, value);
+          if (mergedDiary.text !== localRaw) localStorage.setItem(k, mergedDiary.text);
+          mtimes.set(k, remoteTs);
+          dirty.delete(k);
+          if (mergedDiary.changedFromRemote) {
+            mtimes.set(k, serverNowMs());
+            dirty.add(k);
+            scheduleFlush();
+          }
+          applied++;
+        } else {
+          const merged = mergeSpaceTokens(localRaw, value);
+          if (merged.text !== localRaw) localStorage.setItem(k, merged.text);
+          mtimes.set(k, remoteTs);
+          dirty.delete(k);
+          if (merged.changed) {
+            // Объединённое отличается от облачного — поднимаем наверх.
+            mtimes.set(k, serverNowMs());
+            dirty.add(k);
+            scheduleFlush();
+          }
+          applied++;
         }
-        applied++;
       } else if (winner === 'remote') {
         // Журнал тренера — объединяем, а не затираем: два устройства пишут
         // события независимо, и «последний записавший» не должен съедать чужие.

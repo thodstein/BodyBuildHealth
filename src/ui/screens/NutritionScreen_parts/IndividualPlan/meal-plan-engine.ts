@@ -394,6 +394,8 @@ export interface MealPlanInput {
   calciumTargetOverride?: number;
   // #4 Peak-week sodium manipulation.
   sodiumTargetOverride?: number;
+  // #4 Peak-week potassium target override (mg).
+  potassiumTargetOverride?: number;
   // #1 Female menstrual phase note (surfaced in plan notes).
   menstrualPhaseNote?: string;
   // #5 Menstrual carb GI preference ('low' = strict low-GI in luteal/menstrual).
@@ -3587,6 +3589,64 @@ const isPremiumOrExotic = (id: string): boolean => {
   return PREMIUM_OR_EXOTIC.some((k) => lid.includes(k)) || lid === 'lamb' || lid.startsWith('lamb_');
 };
 
+const LOW_BUDGET_EXCLUDE = [
+  'salmon',
+  'trout',
+  'shrimp',
+  'tuna_steak',
+  'tuna_fresh',
+  'red_fish',
+  'sea_bass',
+  'halibut',
+  'swordfish',
+  'shark_steak',
+  'monkfish',
+  'turbot',
+  'snapper',
+  'grouper',
+  'eel_smoked',
+  'fish_eel',
+  'prawn',
+  'seafood_',
+  'beef_tenderloin',
+  'beef_ribeye',
+  'beef_steak',
+  'pork_tenderloin',
+  'sirloin',
+  'wagyu',
+  'exotic_',
+  'almond',
+  'cashew',
+  'pistachio',
+  'pecan',
+  'hazelnut',
+  'walnut',
+  'brazil_nut',
+  'nut_brazil',
+  'nut_pecan',
+  'nut_macadamia',
+  'nut_hazelnut',
+  'nut_pistachio',
+  'whey_isolate',
+  'supp_beef_protein_iso',
+  'supp_pea_protein_iso',
+  'supp_soy_isolate',
+  'collagen_hydrolysate',
+  'casein_micellar',
+  'supp_bone_broth_protein',
+  'supp_goat_whey',
+  'avocado',
+  'chia',
+  'quinoa',
+  'edamame',
+  'asparagus',
+  'artichoke',
+];
+const isLowBudgetExcluded = (id: string): boolean => {
+  const lid = id.toLowerCase();
+  return isPremiumOrExotic(lid) || LOW_BUDGET_EXCLUDE.some((k) => lid.includes(k));
+};
+
 // D-28 (жалоба «еда на работе пулит всё подряд»): портативная еда — то, что можно взять
 // Portable-предикат — единый из food-availability (isPortableFood): движок, корректор и
 // ребаланс используют одну точку, иначе добивки кладут суп/кашу в рабочее окно.
@@ -5183,7 +5243,9 @@ function buildFoodPools(
     return [...opts.allergenTags].some((t) => tags.includes(t));
   };
   let _baseFiltered =
-    budget === 'max' || budget === 'enhanced' ? basePoolRaw : basePoolRaw.filter((f) => !isPremiumOrExotic(f.id));
+    budget === 'max' || budget === 'enhanced'
+      ? basePoolRaw
+      : basePoolRaw.filter((f) => !(budget === 'low' ? isLowBudgetExcluded(f.id) : isPremiumOrExotic(f.id)));
 
   // D-28+: apply intolerance, category-exclusion filters (specificity удалён — орфан)
   const _into = opts?.intolerances;
@@ -5197,11 +5259,14 @@ function buildFoodPools(
   if (_cpref) _baseFiltered = _baseFiltered.filter((f) => matchesCategoryPref(f, _cpref));
   const basePool = _baseFiltered;
   const byBudget = <T extends FoodItem>(arr: T[]): T[] => {
-    if (_pickCtx.qualityMode === 'basic') return arr.filter((f) => !isPremiumOrExotic(f.id));
+    const isLocked = (id: string) => !!opts?.lockedIds?.has(id);
+    if (_pickCtx.qualityMode === 'basic')
+      return arr.filter((f) => isLocked(f.id) || !(budget === 'low' ? isLowBudgetExcluded(f.id) : isPremiumOrExotic(f.id)));
     if (budget === 'max' || budget === 'enhanced') return arr.filter((f) => (f.bb_quality_score ?? 5) >= 7);
-    // Д-3: 'low' budget = affordable quality AND not premium/exotic (abalone, game, macadamia, etc.)
-    if (budget === 'low') return arr.filter((f) => (f.bb_quality_score ?? 5) <= 7 && !isPremiumOrExotic(f.id));
-    return arr.filter((f) => !isPremiumOrExotic(f.id));
+    // Low budget: keep affordable nutrient-dense staples (eggs, chicken, oats, buckwheat, rice, potatoes, dairy, seasonal veg/fruit)
+    // and exclude expensive specialty cuts/nuts/seafood/isolates/exotics without rejecting high bb_quality_score staples.
+    if (budget === 'low') return arr.filter((f) => isLocked(f.id) || !isLowBudgetExcluded(f.id));
+    return arr.filter((f) => isLocked(f.id) || !isPremiumOrExotic(f.id));
   };
   const pSolid = byBudget(
     basePool.filter(
@@ -5296,6 +5361,7 @@ function buildFoodPools(
         (f) =>
           !excludedIds.has(f.id) &&
           !matchesAllergenTags(f) &&
+          !(budget === 'low' && isLowBudgetExcluded(f.id)) &&
           (f.id === 'whey_isolate' || f.id === 'whey_protein' || f.id === 'egg_white'),
       ),
       (f) => f.category === 'protein' || f.category === 'supplement',
@@ -5305,6 +5371,7 @@ function buildFoodPools(
         (f) =>
           !excludedIds.has(f.id) &&
           !matchesAllergenTags(f) &&
+          !(budget === 'low' && isLowBudgetExcluded(f.id)) &&
           (f.id === 'casein' || f.id === 'cottage_cheese_5' || f.id === 'yogurt_greek'),
       ),
       (f) => f.category === 'protein' || f.category === 'dairy' || f.category === 'supplement',
@@ -5353,7 +5420,9 @@ function buildFoodPools(
         (f) =>
           !f.id.startsWith('pickled_') &&
           f.id !== 'sauerkraut' &&
-          (budget === 'max' || budget === 'enhanced' || !isPremiumOrExotic(f.id)) &&
+          (budget === 'max' ||
+            budget === 'enhanced' ||
+            (budget === 'low' ? !isLowBudgetExcluded(f.id) : !isPremiumOrExotic(f.id))) &&
           f.category === 'veg_fruit' &&
           [
             'broccoli',
@@ -5387,7 +5456,9 @@ function buildFoodPools(
         (f) =>
           !f.id.startsWith('pickled_') &&
           f.id !== 'sauerkraut' &&
-          (budget === 'max' || budget === 'enhanced' || !isPremiumOrExotic(f.id)) &&
+          (budget === 'max' ||
+            budget === 'enhanced' ||
+            (budget === 'low' ? !isLowBudgetExcluded(f.id) : !isPremiumOrExotic(f.id))) &&
           f.category === 'veg_fruit' &&
           [
             'tomato',
@@ -5421,7 +5492,9 @@ function buildFoodPools(
     // P2-fix: на max/enhanced не режем премиум (вегану нужен выбор).
     vegProteinExtra: basePool.filter(
       (f) =>
-        (budget === 'max' || budget === 'enhanced' || !isPremiumOrExotic(f.id)) &&
+        (budget === 'max' ||
+          budget === 'enhanced' ||
+          (budget === 'low' ? !isLowBudgetExcluded(f.id) : !isPremiumOrExotic(f.id))) &&
         ((f.category === 'protein' && (f.protein || 0) >= 8) ||
           f.id === 'tofu' ||
           f.id === 'tempeh' ||
@@ -7948,6 +8021,51 @@ const bucketsOf122 = (plan: DayPlanV2): number =>
  */
 const isRealVeg122 = (x: any): boolean => isRealVegItem(x);
 
+function analyzeMicroWithOverrides(
+  microTotals: Record<string, number>,
+  input: MealPlanInput,
+  opts?: { lifeStage?: string; age?: number; includeExtended?: boolean },
+) {
+  const res = analyzeMicroCoverage(
+    microTotals,
+    (input.sex || 'male') as any,
+    input.weightKg,
+    input.cyclePhase as any,
+    !!input.isTrainingDay,
+    input.calciumTargetOverride,
+    input.sodiumTargetOverride,
+    opts,
+  );
+  const kOverride = Number(input.potassiumTargetOverride);
+  if (Number.isFinite(kOverride) && kOverride > 0 && Array.isArray(res.coverage)) {
+    const kTarget = Math.round(kOverride);
+    const kEntry = res.coverage.find((c) => c.nutrient === 'K');
+    if (kEntry) {
+      kEntry.target = kTarget;
+      kEntry.pct = kEntry.known ? Math.round((kEntry.actual / Math.max(0.1, kTarget)) * 100) : 0;
+      kEntry.status = !kEntry.known ? 'unknown' : kEntry.pct < 70 ? 'deficit' : kEntry.pct < 90 ? 'low' : 'ok';
+    }
+    const kDefIdx = res.deficits.findIndex((d) => d.includes('Калий:'));
+    if (kDefIdx >= 0) res.deficits.splice(kDefIdx, 1);
+    if (kEntry && kEntry.known && kEntry.status === 'deficit') {
+      const gap = Math.round(kTarget - kEntry.actual);
+      res.deficits.push(
+        `⚠ Калий: ${kEntry.actual}${kEntry.unit} / ${kTarget}${kEntry.unit} (${kEntry.pct}%) — дефицит −${gap}${kEntry.unit}`,
+      );
+    }
+    let topDeficitNutrient: string | null = null;
+    let worstPct = 100;
+    for (const c of res.coverage) {
+      if (c.status === 'deficit' && c.pct < worstPct) {
+        worstPct = c.pct;
+        topDeficitNutrient = c.nutrient;
+      }
+    }
+    res.topDeficitNutrient = topDeficitNutrient;
+  }
+  return res;
+}
+
 const vegGramsOf122 = (plan: DayPlanV2): number =>
   (plan.meals || [])
     .flatMap((m: any) => (m.items || []).filter((x: any) => isRealVeg122(x)))
@@ -7997,15 +8115,7 @@ export const preferVegPlan122 = (veg: DayPlanV2, plain: DayPlanV2, input: MealPl
     // Гейт `_pickCtx.qualityMode` здесь снят: `preferVegPlan122` вызывается только из
     // `buildDayPlan` ПОСЛЕ ядер, а те к этому моменту уже выставили `qualityMode = 'full'`
     // (finally ядра). Условие было мёртвым и вводило в заблуждение («микро только при full»).
-    const _cov: any = analyzeMicroCoverage(
-      sumMicros(_items, FOOD_DB as any),
-      input.sex || 'male',
-      input.weightKg,
-      input.cyclePhase as any,
-      !!input.isTrainingDay,
-      input.calciumTargetOverride,
-      input.sodiumTargetOverride,
-    );
+    const _cov: any = analyzeMicroWithOverrides(sumMicros(_items, FOOD_DB as any), input);
     const _n = Array.isArray(_cov?.coverage) ? _cov.coverage.length : 0;
     const _low = _n > 0 ? lowCountForScore(_cov.coverage as any) : 0;
     const _s = scoreDayQuality((p.meals || []) as any[], {
@@ -12118,15 +12228,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     const _microItems = meals.flatMap((m) => m.items.map((it) => ({ id: it.id, amount: it.amount })));
     const _microRes =
       _pickCtx.qualityMode === 'full'
-        ? analyzeMicroCoverage(
-            sumMicros(_microItems, FOOD_DB as any),
-            input.sex || 'male',
-            input.weightKg,
-            input.cyclePhase as any,
-            !!input.isTrainingDay,
-            input.calciumTargetOverride,
-            input.sodiumTargetOverride,
-          )
+        ? analyzeMicroWithOverrides(sumMicros(_microItems, FOOD_DB as any), input)
         : { coverage: [], topDeficitNutrient: null, surpluses: [], totals: {} };
     // D-28 fix (жалоба «при дефиците нутриентов изотоник не включается»):
     // изотоник добавлялся ТОЛЬКО в intra-workout длинных сессий (≥75 мин). Теперь при
@@ -12194,7 +12296,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       if (_deferMicroAE && (c.nutrient === 'VitA' || c.nutrient === 'VitE')) continue;
       if (c.status === 'low') {
         notes.push(`🟡 ${c.nutrient}: ${c.actual}${c.unit}/${c.target}${c.unit} (${c.pct}%) — близко к дефициту`);
-      } else if (c.status === 'deficit' && !_existingMicroKeys.has(c.nutrient)) {
+      } else if (c.status === 'deficit' && (!_existingMicroKeys.has(c.nutrient) || (c.nutrient === 'K' && input.potassiumTargetOverride !== undefined))) {
         notes.push(`⚠ ${c.nutrient}: ${c.actual}${c.unit}/${c.target}${c.unit} (${c.pct}%) — дефицит`);
       }
     }
@@ -12206,6 +12308,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       const totals = _microRes.totals as Record<string, number>;
       const na = totals['Na'] || 0;
       const k = totals['K'] || 0;
+      const kOv = Number(input.potassiumTargetOverride);
+      if (Number.isFinite(kOv) && kOv > 0) {
+        const kTarget = Math.round(kOv);
+        const kPct = Math.round((k / Math.max(1, kTarget)) * 100);
+        if (kPct >= 90) {
+          notes.push(`⚡ Калий (пик-неделя): ${Math.round(k)}мг / цель ${kTarget}мг (${kPct}%) — в норме`);
+        }
+      }
       const naTarget = input.isTrainingDay ? Math.max(3000, Math.round(3000 + input.weightKg * 5)) : 2300;
       if (na < 1500 && input.sodiumTargetOverride === undefined) {
         // peak-week управляет Na намеренно
@@ -13791,6 +13901,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         refeedDay: !!(input as any).refeedDay,
         budget: input.budget,
         allergenTags: input.allergenTags,
+        intolerances: input.intolerances,
         daySalt: input.dayOffset ?? 0,
         hvStyle: input.hvStyle,
         weekIndex: Math.floor((input.dayOffset || 0) / 7),
@@ -17171,17 +17282,12 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         totals.kcal = Math.round(totals.p * 4 + totals.c * 4 + totals.f * 9);
       }
       // Честные ноты покрытия VitA/VitE ПОСЛЕ добавки (ранние подавлены выше).
-      const _aeRes = analyzeMicroCoverage(
+      const _aeRes = analyzeMicroWithOverrides(
         sumMicros(
           meals.flatMap((m) => m.items.map((it) => ({ id: it.id, amount: it.amount }))),
           FOOD_DB as any,
         ),
-        (input.sex || 'male') as any,
-        input.weightKg,
-        input.cyclePhase as any,
-        !!input.isTrainingDay,
-        input.calciumTargetOverride,
-        input.sodiumTargetOverride,
+        input,
       );
       for (const c of _aeRes.coverage) {
         if (c.nutrient !== 'VitA' && c.nutrient !== 'VitE') continue;
@@ -20891,19 +20997,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         const _q12 = () => {
           const cov =
             _pickCtx.qualityMode === 'full'
-              ? analyzeMicroCoverage(
+              ? analyzeMicroWithOverrides(
                   sumMicros(
                     (meals as any[]).flatMap((m: any) =>
                       (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                     ),
                     FOOD_DB as any,
                   ),
-                  (input.sex || 'male') as any,
-                  input.weightKg,
-                  input.cyclePhase as any,
-                  !!input.isTrainingDay,
-                  input.calciumTargetOverride,
-                  input.sodiumTargetOverride,
+                  input,
                 ).coverage
               : [];
           const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -21119,19 +21220,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         const _q13 = () => {
           const cov =
             _pickCtx.qualityMode === 'full'
-              ? analyzeMicroCoverage(
+              ? analyzeMicroWithOverrides(
                   sumMicros(
                     (meals as any[]).flatMap((m: any) =>
                       (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                     ),
                     FOOD_DB as any,
                   ),
-                  (input.sex || 'male') as any,
-                  input.weightKg,
-                  input.cyclePhase as any,
-                  !!input.isTrainingDay,
-                  input.calciumTargetOverride,
-                  input.sodiumTargetOverride,
+                  input,
                 ).coverage
               : [];
           const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -21408,19 +21504,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _q14 = () => {
             const cov =
               _pickCtx.qualityMode === 'full'
-                ? analyzeMicroCoverage(
+                ? analyzeMicroWithOverrides(
                     sumMicros(
                       (meals as any[]).flatMap((m: any) =>
                         (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                       ),
                       FOOD_DB as any,
                     ),
-                    (input.sex || 'male') as any,
-                    input.weightKg,
-                    input.cyclePhase as any,
-                    !!input.isTrainingDay,
-                    input.calciumTargetOverride,
-                    input.sodiumTargetOverride,
+                    input,
                   ).coverage
                 : [];
             const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -21629,19 +21720,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _q15 = () => {
             const cov =
               _pickCtx.qualityMode === 'full'
-                ? analyzeMicroCoverage(
+                ? analyzeMicroWithOverrides(
                     sumMicros(
                       (meals as any[]).flatMap((m: any) =>
                         (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                       ),
                       FOOD_DB as any,
                     ),
-                    (input.sex || 'male') as any,
-                    input.weightKg,
-                    input.cyclePhase as any,
-                    !!input.isTrainingDay,
-                    input.calciumTargetOverride,
-                    input.sodiumTargetOverride,
+                    input,
                   ).coverage
                 : [];
             const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -21827,19 +21913,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _q17 = () => {
             const cov =
               _pickCtx.qualityMode === 'full'
-                ? analyzeMicroCoverage(
+                ? analyzeMicroWithOverrides(
                     sumMicros(
                       (meals as any[]).flatMap((m: any) =>
                         (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                       ),
                       FOOD_DB as any,
                     ),
-                    (input.sex || 'male') as any,
-                    input.weightKg,
-                    input.cyclePhase as any,
-                    !!input.isTrainingDay,
-                    input.calciumTargetOverride,
-                    input.sodiumTargetOverride,
+                    input,
                   ).coverage
                 : [];
             const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -22126,19 +22207,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _q18 = () => {
             const cov =
               _pickCtx.qualityMode === 'full'
-                ? analyzeMicroCoverage(
+                ? analyzeMicroWithOverrides(
                     sumMicros(
                       (meals as any[]).flatMap((m: any) =>
                         (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                       ),
                       FOOD_DB as any,
                     ),
-                    (input.sex || 'male') as any,
-                    input.weightKg,
-                    input.cyclePhase as any,
-                    !!input.isTrainingDay,
-                    input.calciumTargetOverride,
-                    input.sodiumTargetOverride,
+                    input,
                   ).coverage
                 : [];
             const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -22411,19 +22487,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _q19 = () => {
             const cov =
               _pickCtx.qualityMode === 'full'
-                ? analyzeMicroCoverage(
+                ? analyzeMicroWithOverrides(
                     sumMicros(
                       (meals as any[]).flatMap((m: any) =>
                         (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                       ),
                       FOOD_DB as any,
                     ),
-                    (input.sex || 'male') as any,
-                    input.weightKg,
-                    input.cyclePhase as any,
-                    !!input.isTrainingDay,
-                    input.calciumTargetOverride,
-                    input.sodiumTargetOverride,
+                    input,
                   ).coverage
                 : [];
             const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -22647,19 +22718,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
           const _q20 = () => {
             const cov =
               _pickCtx.qualityMode === 'full'
-                ? analyzeMicroCoverage(
+                ? analyzeMicroWithOverrides(
                     sumMicros(
                       (meals as any[]).flatMap((m: any) =>
                         (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                       ),
                       FOOD_DB as any,
                     ),
-                    (input.sex || 'male') as any,
-                    input.weightKg,
-                    input.cyclePhase as any,
-                    !!input.isTrainingDay,
-                    input.calciumTargetOverride,
-                    input.sodiumTargetOverride,
+                    input,
                   ).coverage
                 : [];
             const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -23721,6 +23787,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         refeedDay: !!(input as any).refeedDay,
         budget: input.budget,
         allergenTags: input.allergenTags,
+        intolerances: input.intolerances,
         daySalt: input.dayOffset ?? 0,
         hvStyle: input.hvStyle,
         weekIndex: Math.floor((input.dayOffset || 0) / 7),
@@ -24051,17 +24118,12 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
       (input as any).kbjuMode !== 'manual'
     ) {
       const _q28 = () => {
-        const cov = analyzeMicroCoverage(
+        const cov = analyzeMicroWithOverrides(
           sumMicros(
             (meals as any[]).flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
             FOOD_DB as any,
           ),
-          (input.sex || 'male') as any,
-          input.weightKg,
-          input.cyclePhase as any,
-          !!input.isTrainingDay,
-          input.calciumTargetOverride,
-          input.sodiumTargetOverride,
+          input,
         ).coverage;
         const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
         return scoreDayQuality(meals as any[], {
@@ -24157,19 +24219,14 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
         const _q34 = () => {
           const cov =
             _pickCtx.qualityMode === 'full'
-              ? analyzeMicroCoverage(
+              ? analyzeMicroWithOverrides(
                   sumMicros(
                     (meals as any[]).flatMap((m: any) =>
                       (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount })),
                     ),
                     FOOD_DB as any,
                   ),
-                  (input.sex || 'male') as any,
-                  input.weightKg,
-                  input.cyclePhase as any,
-                  !!input.isTrainingDay,
-                  input.calciumTargetOverride,
-                  input.sodiumTargetOverride,
+                  input,
                 ).coverage
               : [];
           const lowN = cov.filter((c: any) => (c.pct || 0) < 70).length;
@@ -24401,31 +24458,18 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     );
     let _finalMicro =
       _pickCtx.qualityMode === 'full'
-        ? analyzeMicroCoverage(
-            _finalMicroTotals,
-            input.sex || 'male',
-            input.weightKg,
-            input.cyclePhase as any,
-            !!input.isTrainingDay,
-            input.calciumTargetOverride,
-            input.sodiumTargetOverride,
-          )
+        ? analyzeMicroWithOverrides(_finalMicroTotals, input)
         : { coverage: [], topDeficitNutrient: null as string | null };
     // Общие помощники финала (используются §8.68-срезкой и §8.71-обменом): микро и
     // оценка по ТЕКУЩИМ тарелкам + честность витрины mpsSummary (C5-fix).
     const _microNow = () =>
       _pickCtx.qualityMode === 'full'
-        ? analyzeMicroCoverage(
+        ? analyzeMicroWithOverrides(
             sumMicros(
               meals.flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
               FOOD_DB as any,
             ),
-            input.sex || 'male',
-            input.weightKg,
-            input.cyclePhase as any,
-            !!input.isTrainingDay,
-            input.calciumTargetOverride,
-            input.sodiumTargetOverride,
+            input,
           )
         : null;
     const _qNow = (cov: any) => {
@@ -24579,7 +24623,11 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             .map((id) => FOOD_DB.find((f: any) => f.id === id))
             .filter(
               (f: any) =>
-                f && !combinedExcluded.has(String(f.id)) && foodPassesCtxAllergens(f) && (Number(f.protein) || 0) > 5,
+                f &&
+                !combinedExcluded.has(String(f.id)) &&
+                foodPassesCtxAllergens(f) &&
+                !(input.budget === 'low' && isLowBudgetExcluded(String(f.id))) &&
+                (Number(f.protein) || 0) > 5,
             );
           let accepted = false;
           for (const donor of donors) {
@@ -26153,6 +26201,7 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
             refeedDay: !!(input as any).refeedDay,
             budget: input.budget,
             allergenTags: input.allergenTags,
+            intolerances: input.intolerances,
             daySalt: input.dayOffset ?? 0,
             hvStyle: input.hvStyle,
             weekIndex: Math.floor((input.dayOffset || 0) / 7),
@@ -29651,17 +29700,12 @@ function buildDayPlanCore(input: MealPlanInput): DayPlanV2 {
     let _reportCovFinal: ReturnType<typeof analyzeMicroCoverage> | null = null;
     if (Array.isArray(_finalMicro.coverage) && _finalMicro.coverage.length > 0) {
       try {
-        _reportCovFinal = analyzeMicroCoverage(
+        _reportCovFinal = analyzeMicroWithOverrides(
           sumMicrosForReport(
             meals.flatMap((m: any) => (m.items || []).map((it: any) => ({ id: it.id, amount: it.amount }))),
             FOOD_DB as any,
           ),
-          input.sex || 'male',
-          input.weightKg,
-          input.cyclePhase as any,
-          !!input.isTrainingDay,
-          (input as any).calciumTargetOverride,
-          (input as any).sodiumTargetOverride,
+          input,
         );
       } catch {
         _reportCovFinal = null;

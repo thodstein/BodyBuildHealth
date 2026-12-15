@@ -108,7 +108,7 @@ describe('food interactions (#3) + cooking (#9)', () => {
     expect(w.some(x => x.type === 'conflict' && x.text.includes('Оксалаты'))).toBe(true);
   });
   it('vitC + plant-iron synergy detected', () => {
-    const w = detectMealInteractions([{ id: 'pepper' }, { id: 'lentils' }]);
+    const w = detectMealInteractions([{ id: 'bell_pepper' }, { id: 'lentils' }]);
     expect(w.some(x => x.type === 'synergy')).toBe(true);
   });
   it('tea does NOT false-match steak (token matching)', () => {

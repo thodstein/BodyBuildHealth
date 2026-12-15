@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useEffect, useRef, createContext, useContext, useCallback } from 'react';
 import { applyBBNutritionToTargets } from './planner-bb-nutrition';
+import { buildDayPlanAsync } from './meal-plan-worker-client';
 import { addToCart } from '../../../../core/nutrition-utils';
 import {
   FOOD_DB,
@@ -54,6 +55,7 @@ import { applyMealTargetOverrides } from './planner-meal-targets';
 import { publishPlanTargets } from './plan-targets-bridge';
 import { readActivePlan, rotateActivePlan, publishPlanTargetsFor } from './planner-plan-archive';
 import { correctDayToTargets, plannerCanonPct } from './day-target-corrector';
+import { applySmartSwapAndRebalance } from './planner-smart-swap';
 import { safeWriteJSON, migratePlannerStorage } from './planner-storage';
 import { readPlannerPrefs, writePlannerPrefsPatch } from './planner-prefs';
 import {
@@ -73,6 +75,7 @@ import { localIsoDate, stepLocalIsoDate } from './planner-date-utils';
 import { loadVarietyLedger, saveVarietyLedger, LEDGER_WEEK_FAMILIES_CAP } from './planner-variety-ledger';
 // P1-7: чистые функции отчётов вынесены в planner-report-state.ts (Хвост-1)
 import { buildMealPrep } from './planner-mealprep'; // P1-7: generateMealPrep вынесен
+import { buildCalorieBankingSchedule } from './planner-calorie-banking';
 import { useRenderMealList } from './MealListRender'; // P1-7: renderMealList вынесен
 import { usePlannerReportState } from './planner-report-state'; // Хвост-1: состояние отчётов вынесено в под-хук
 import { usePlannerDerivedSync } from './planner-derived-sync'; // G2: единый конвергер закупок/готовки/рекомендаций
@@ -248,6 +251,9 @@ export interface PlanCtx {
   setBatchCooking: (v: boolean) => void;
   cravingMode: boolean;
   setCravingMode: (v: boolean) => void;
+  calorieBankEventDay: number | null;
+  setCalorieBankEventDay: (v: number | null) => void;
+  buildDayPlanAsync: typeof buildDayPlanAsync;
   cravingDays: number;
   setCravingDays: (v: number) => void;
   lazyDayMode: boolean;
@@ -512,6 +518,10 @@ export interface PlanCtx {
   undoStack: any[];
   setUndoStack: (v: any) => void;
   undoLast: () => void;
+  canUndo: boolean;
+  redoStack: any[];
+  redoLast: () => void;
+  canRedo: boolean;
   weekEditDay: number | null;
   /** B8: индекс дня, открытого для правки в 3-дневном плане (null — не открыт). */
   threeEditDay: number | null;
@@ -634,7 +644,10 @@ export interface PlanCtx {
   /** B3: возвращает не только «успех», но и сколько реально добавлено/пропущено
    *  (пропущено = уже было в дневнике на эту дату). Нужно, чтобы UI мог честно
    *  сказать «уже в дневнике», а не «добавлено» при повторном нажатии. */
-  addPlanToDiary: (dateISO?: string) => { ok: boolean; added: number; skipped: number };
+  addPlanToDiary: (
+    dateISO?: string,
+    opts?: { onlyCurrentDay?: boolean; targetDateISO?: string },
+  ) => { ok: boolean; added: number; skipped: number };
   generateMealPrep: () => void;
   mealPrepPlan: any;
   setMealPrepPlan: (v: any) => void;
@@ -709,8 +722,10 @@ export interface PlanCtx {
   bbPrepPlan: BBContestPrepPlan | null;
   /** Сохранить конфиг в профиль и перегенерировать план питания с оверлеем. */
   applyBBPeakToPlan: (cfg: BBContestPrepConfig | null) => void;
-  /** E20: применить коррекцию недельного разбора (±150 ккал) — ручной режим КБЖУ. */
+  /** E20: применить коррекцию недельного разбора (±150 ккал) — без слома авто-режима (adaptiveKcalOffset). */
   applyKcalAdjust: (delta: number) => void;
+  adaptiveKcalOffset: number;
+  setAdaptiveKcalOffset: (v: number) => void;
   /** E22: добавки из калькулятора поддержки (mirror) + привязка к приёму для строки «💊 К приёму». */
   supportStackSupplements: { id: string; name: string; dose: string }[];
   supplementsForMeal: (mealType: string) => { name: string; dose: string }[];
@@ -751,11 +766,18 @@ const _DEFAULT_CTX: any = {
   effectiveP: 160,
   effectiveF: 70,
   effectiveC: 300,
+  adaptiveKcalOffset: 0,
+  setAdaptiveKcalOffset: () => {},
   weight: 80,
   height: 180,
   age: 30,
   sex: 'male' as const,
   annualPhase: null,
+  undoStack: [],
+  canUndo: false,
+  redoStack: [],
+  redoLast: () => {},
+  canRedo: false,
 };
 const PlanContext = createContext<PlanCtx>(_DEFAULT_CTX as PlanCtx);
 export const usePlanCtx = (): PlanCtx => useContext(PlanContext);
@@ -897,6 +919,23 @@ export const IndividualPlanProvider: React.FC<{
         : 'daily',
   );
   const [batchCooking, setBatchCooking] = useState<boolean>(!!(_pf as any).batchCooking);
+  const [calorieBankEventDay, _setCalorieBankEventDay] = useState<number | null>(() => {
+    try {
+      const raw = localStorage.getItem('he_calorie_bank_event_day');
+      if (raw !== null && raw !== '') {
+        const n = Number(raw);
+        if (Number.isInteger(n) && n >= 0 && n <= 6) return n;
+      }
+    } catch {}
+    return null;
+  });
+  const setCalorieBankEventDay = (v: number | null) => {
+    _setCalorieBankEventDay(v);
+    try {
+      if (v === null) localStorage.removeItem('he_calorie_bank_event_day');
+      else localStorage.setItem('he_calorie_bank_event_day', String(v));
+    } catch {}
+  };
   const [cravingMode, setCravingMode] = useState<boolean>(!!_pf.cravingMode);
   const [cravingDays, setCravingDays] = useState<number>(typeof _pf.cravingDays === 'number' ? _pf.cravingDays : 1);
   const [lazyDayMode, setLazyDayMode] = useState<boolean>(!!_pf.lazyDayMode);
@@ -1845,6 +1884,54 @@ export const IndividualPlanProvider: React.FC<{
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
+  // T1-B: адаптивная поправка калоража (±500 ккал) для авто-режима без переключения в manual
+  const [adaptiveKcalOffset, setAdaptiveKcalOffsetState] = useState<number>(() => {
+    try {
+      const raw = localStorage.getItem('he_adaptive_kcal_offset');
+      const n = Number(raw);
+      return Number.isFinite(n) ? Math.max(-500, Math.min(500, Math.round(n))) : 0;
+    } catch {
+      return 0;
+    }
+  });
+  const adaptiveKcalOffsetRef = useRef(adaptiveKcalOffset);
+  useEffect(() => {
+    adaptiveKcalOffsetRef.current = adaptiveKcalOffset;
+  }, [adaptiveKcalOffset]);
+  const setAdaptiveKcalOffset = useCallback((v: number) => {
+    const clamped = Math.max(-500, Math.min(500, Math.round(Number(v) || 0)));
+    adaptiveKcalOffsetRef.current = clamped;
+    setAdaptiveKcalOffsetState(clamped);
+    try {
+      localStorage.setItem('he_adaptive_kcal_offset', String(clamped));
+    } catch {}
+  }, []);
+
+  type PeakVisualSyncState = {
+    visual: 'flat' | 'spill' | 'full';
+    deltaCarbsG: number;
+    waterDeltaMl: number;
+    sodiumDeltaMg: number;
+    date: string;
+    planId?: string;
+    at?: string;
+  };
+  const readPeakVisualSync = (): PeakVisualSyncState | null => {
+    try {
+      const raw = localStorage.getItem('he_peak_visual_sync_v1');
+      if (!raw) return null;
+      const j = JSON.parse(raw);
+      return j && typeof j === 'object' && typeof j.date === 'string' ? (j as PeakVisualSyncState) : null;
+    } catch {
+      return null;
+    }
+  };
+  const [peakVisualSync, setPeakVisualSync] = useState<PeakVisualSyncState | null>(() => readPeakVisualSync());
+  const peakVisualSyncRef = useRef<PeakVisualSyncState | null>(peakVisualSync);
+  useEffect(() => {
+    peakVisualSyncRef.current = peakVisualSync;
+  }, [peakVisualSync]);
+
   // Эпик A (NUTRITION-PLANNER-QUALITY-PLAN): фактические цели дня — единая чистая функция
   // buildDayTargets (planner-day-targets.ts). Наука (TDEE→surplus→фаза→фарма→weight-adapt→
   // metabolic→female gate) задаёт КАЛОРАЖ, пресет белка — оверрайд, угли — остаток до цели.
@@ -1921,36 +2008,50 @@ export const IndividualPlanProvider: React.FC<{
       return 0;
     }
   })();
+  const buildTargetsForOffset = (offsetKcal: number) => {
+    const _effOffset = kbjuMode === 'auto' ? Math.max(-500, Math.min(500, Math.round(Number(offsetKcal) || 0))) : 0;
+    const _adjCalcTargets =
+      _effOffset !== 0
+        ? { ...calcTargets, kcal: Math.max(1200, Math.round((calcTargets.kcal || 0) + _effOffset)) }
+        : calcTargets;
+    const res = buildDayTargets({
+      weightKg: weight,
+      // FIX (аудит PLN-25, ревью): пресет белка — Pro-карточка; вне Pro
+      // используем нейтральные 1.8 г/кг, а не скрытый выбор пользователя.
+      presetGPerKg: plannerMode === 'pro' ? _proteinGPerKg : 1.8,
+      fatFloorGPerKg: 0.8,
+      kbjuMode,
+      manual: {
+        kcal: manualKcal,
+        p: manualP,
+        f: manualF,
+        c: manualC,
+        gPerKg: { protein: manualGPerKg.protein || 0, fat: manualGPerKg.fat || 0, carbs: manualGPerKg.carbs || 0 },
+      },
+      calcTargets: _adjCalcTargets,
+      profileTargets,
+      goal,
+      trainingVolumeMinPerWeek: _trainVolMin,
+      budget: plannerMode === 'minimal' ? 'low' : plannerMode === 'simple' ? 'medium' : budget,
+      insulinTotalUnits: plannerMode === 'pro' ? _insulinUnits : 0,
+      dietStyle: plannerMode === 'pro' ? planType : 'classic',
+      // P1-9 «Снять потолок»: кнопка в UI меняла только подпись — цель дня считалась
+      // с потолком г/кг. 0 = без потолка (контракт computeDieteticCarbTarget).
+      carbCapGPerKg: carbCapOverride ? 0 : undefined,
+      pharmaProteinBoostG: _pharmaProteinBoostG,
+      lifeStage: sex === 'female' ? lifeStage : 'none',
+      glpFatCap: _hasGLPFatCap,
+    });
+    if (_effOffset !== 0) {
+      res.breakdown = [
+        ...res.breakdown,
+        `Адаптация калоража: ${_effOffset > 0 ? '+' : ''}${_effOffset} ккал/день (авто-режим)`,
+      ];
+    }
+    return res;
+  };
   const dayTargets = useMemo(
-    () =>
-      buildDayTargets({
-        weightKg: weight,
-        // FIX (аудит PLN-25, ревью): пресет белка — Pro-карточка; вне Pro
-        // используем нейтральные 1.8 г/кг, а не скрытый выбор пользователя.
-        presetGPerKg: plannerMode === 'pro' ? _proteinGPerKg : 1.8,
-        fatFloorGPerKg: 0.8,
-        kbjuMode,
-        manual: {
-          kcal: manualKcal,
-          p: manualP,
-          f: manualF,
-          c: manualC,
-          gPerKg: { protein: manualGPerKg.protein || 0, fat: manualGPerKg.fat || 0, carbs: manualGPerKg.carbs || 0 },
-        },
-        calcTargets,
-        profileTargets,
-        goal,
-        trainingVolumeMinPerWeek: _trainVolMin,
-        budget: plannerMode === 'minimal' ? 'low' : plannerMode === 'simple' ? 'medium' : budget,
-        insulinTotalUnits: plannerMode === 'pro' ? _insulinUnits : 0,
-        dietStyle: plannerMode === 'pro' ? planType : 'classic',
-        // P1-9 «Снять потолок»: кнопка в UI меняла только подпись — цель дня считалась
-        // с потолком г/кг. 0 = без потолка (контракт computeDieteticCarbTarget).
-        carbCapGPerKg: carbCapOverride ? 0 : undefined,
-        pharmaProteinBoostG: _pharmaProteinBoostG,
-        lifeStage: sex === 'female' ? lifeStage : 'none',
-        glpFatCap: _hasGLPFatCap,
-      }),
+    () => buildTargetsForOffset(adaptiveKcalOffset),
     [
       weight,
       _proteinGPerKg,
@@ -1974,6 +2075,7 @@ export const IndividualPlanProvider: React.FC<{
       sex,
       planType,
       carbCapOverride,
+      adaptiveKcalOffset,
     ],
   );
   const dayTargetsBreakdown: string[] = [...dayTargets.breakdown];
@@ -2109,7 +2211,9 @@ export const IndividualPlanProvider: React.FC<{
 
   // E20/E23: применить коррекцию недельного разбора (±150 ккал).
   //  - режим НАБОРА (bulk) и НЕ manual → правим профицит %, план остаётся авто (без manual);
-  //  - иначе → ручной режим КБЖУ (белок держим, жиры/углеводы масштабируем).
+  //  - profile → no-op с подсказкой;
+  //  - manual (только при явном выборе manual) → ручной пересчёт БЖУ;
+  //  - auto (не-bulk) → сохраняем adaptiveKcalOffset (±500 ккал) без переключения в manual.
   const applyKcalAdjust = async (delta: number) => {
     try {
       const d = Math.round(Number(delta) || 0);
@@ -2151,6 +2255,37 @@ export const IndividualPlanProvider: React.FC<{
         } catch {}
         return;
       }
+      if (kbjuMode !== 'manual') {
+        const prevOffset = adaptiveKcalOffsetRef.current;
+        const nextOffset = Math.max(-500, Math.min(500, prevOffset + d));
+        if (nextOffset === prevOffset) {
+          try {
+            (window as any).showToast?.(
+              `Адаптивная поправка уже на пределе (${prevOffset > 0 ? '+' : ''}${prevOffset} ккал, лимит ±500 ккал).`,
+              'warning',
+            );
+          } catch {}
+          return;
+        }
+        setAdaptiveKcalOffset(nextOffset);
+        const nextTargets = buildTargetsForOffset(nextOffset);
+        let _ok = true;
+        try {
+          _ok =
+            (await generatePlan(planDays as 1 | 3 | 7, undefined, selectedDayIndex, {
+              overrides: { adaptiveKcalOffset: nextOffset },
+            })) !== false;
+        } catch {}
+        try {
+          (window as any).showToast?.(
+            _ok
+              ? `Адаптивная поправка ${nextOffset > 0 ? '+' : ''}${nextOffset} ккал → ${nextTargets.kcal} ккал/день (авто-режим) — план пересобран`
+              : `Адаптивная поправка ${nextOffset > 0 ? '+' : ''}${nextOffset} ккал сохранена, но план пересобрать не удалось — нажмите ✨`,
+            _ok ? 'success' : 'warning',
+          );
+        } catch {}
+        return;
+      }
       const next = Math.max(1200, Math.round((base + d) / 10) * 10);
       const scale = next / base;
       const _mtAdj = {
@@ -2163,7 +2298,6 @@ export const IndividualPlanProvider: React.FC<{
       setManualP(_mtAdj.protein);
       setManualF(_mtAdj.fat);
       setManualC(_mtAdj.carbs);
-      setKbjuMode('manual');
       // FIX button-audit: тост «план пересобран» ждёт РЕЗУЛЬТАТ пересборки (generatePlan
       // асинхронна для 3/7 дней и может вернуть false) — иначе успех объявлялся до записи.
       let _ok = true;
@@ -2403,6 +2537,7 @@ export const IndividualPlanProvider: React.FC<{
       cookingSkill,
       cookingFrequency,
       batchCooking,
+      calorieBankEventDay,
       // FIX button-audit (J): персональные/лайфстайл-поля планировщика раньше сохранялись
       // ТОЛЬКО кнопкой «Сохранить в профиль» — правка веса/сна/стресса терялась при
       // перезагрузке. Пишем их merge-patch'ем вместе с остальными настройками (песочница
@@ -3031,6 +3166,7 @@ export const IndividualPlanProvider: React.FC<{
   const [draggedItem, setDraggedItem] = useState<any>(null);
   const [dropTarget, setDropTarget] = useState<number | null>(null);
   const [undoStack, setUndoStack] = useState<any[]>([]);
+  const [redoStack, setRedoStack] = useState<any[]>([]);
   const [userRecipes, setUserRecipes] = useState<any[]>(() => {
     // Обе базы (Кухня + планировщик): рецепт, созданный в Кухне, сразу
     // участвует в подборе плана, а не только после создания в планировщике.
@@ -3328,21 +3464,31 @@ export const IndividualPlanProvider: React.FC<{
     } catch {}
   }, [weekPlan]);
 
-  const saveUndo = () => {
+  const UNDO_REDO_MAX = 15;
+  const _cloneSnapVal = <T,>(v: T): T => {
+    if (v === undefined || v === null) return v;
+    if (typeof structuredClone === 'function') {
+      try {
+        return structuredClone(v);
+      } catch {}
+    }
+    return JSON.parse(JSON.stringify(v));
+  };
+  const _capturePlanSnapshot = (): any | null => {
     const snap: any = {};
-    if (dayPlan) snap.dayPlan = JSON.parse(JSON.stringify(dayPlan));
-    if (threeDayPlan) snap.threeDayPlan = JSON.parse(JSON.stringify(threeDayPlan));
-    if (weekPlan) snap.weekPlan = JSON.parse(JSON.stringify(weekPlan));
+    if (dayPlan) snap.dayPlan = _cloneSnapVal(dayPlan);
+    if (threeDayPlan) snap.threeDayPlan = _cloneSnapVal(threeDayPlan);
+    if (weekPlan) snap.weekPlan = _cloneSnapVal(weekPlan);
     // FIX button-audit: пустой снапшот (первая генерация, плана ещё нет) не кладём —
     // иначе «↩ Отменить (1)» появлялась и ничего не делала.
-    if (Object.keys(snap).length === 0 && !shoppingList && !waterCalc && !mealPrepPlan && !recommendations) return;
+    if (Object.keys(snap).length === 0 && !shoppingList && !waterCalc && !mealPrepPlan && !recommendations) return null;
     // P1-fix: включаем shoppingList/waterCalc/recommendations в снапшот,
     // чтобы undo не рассинхронизировал план со списком покупок и водным балансом.
-    if (shoppingList) snap.shoppingList = JSON.parse(JSON.stringify(shoppingList));
-    if (waterCalc) snap.waterCalc = JSON.parse(JSON.stringify(waterCalc));
+    if (shoppingList) snap.shoppingList = _cloneSnapVal(shoppingList);
+    if (waterCalc) snap.waterCalc = _cloneSnapVal(waterCalc);
     // P5 (HIGH-VOLUME): туда же mealPrepPlan — иначе отмена правит план, а готовка врёт.
-    if (mealPrepPlan) snap.mealPrepPlan = JSON.parse(JSON.stringify(mealPrepPlan));
-    if (recommendations) snap.recommendations = JSON.parse(JSON.stringify(recommendations));
+    if (mealPrepPlan) snap.mealPrepPlan = _cloneSnapVal(mealPrepPlan);
+    if (recommendations) snap.recommendations = _cloneSnapVal(recommendations);
     snap.planDays = planDays;
     // FIX (аудит PLN-31): отмена возвращает и флаг «план построен», иначе
     // после undo карточки результата/отчёты оставались скрытыми.
@@ -3350,21 +3496,14 @@ export const IndividualPlanProvider: React.FC<{
     // FIX (аудит PLN-22): месяц — часть состояния плана; без него undo после
     // «Перегенерировать месяц» не возвращал ручные правки. Пустой месяц тоже
     // снимаем флагом hasMonthPlan, иначе первая генерация не отменялась.
-    snap.monthPlan = Array.isArray(monthPlan) ? JSON.parse(JSON.stringify(monthPlan)) : [];
+    snap.monthPlan = Array.isArray(monthPlan) ? _cloneSnapVal(monthPlan) : [];
     snap.hasMonthPlan = true;
     snap.monthPlanMode = monthPlanMode;
     snap.selectedWeek = selectedWeek;
-    setUndoStack((prev) => [snap, ...prev].slice(0, 5));
+    return snap;
   };
-
-  // FIX button-audit: единая реализация undo — восстанавливает ВСЕ части снапшота
-  // (раньше recommendations не восстанавливались, а setState вызывался внутри updater).
-  const _undoRef = useRef(undoStack);
-  _undoRef.current = undoStack;
-  const undoLast = () => {
-    const stack = _undoRef.current;
-    if (!Array.isArray(stack) || stack.length === 0) return;
-    const snap = stack[0];
+  const _applyPlanSnapshot = (snap: any) => {
+    if (!snap) return;
     // FIX button-audit: восстанавливаем ВСЕ ключи явно, включая отсутствующие в снапшоте —
     // иначе после «1 день → 3 дня» отмена оставляла новый недельный план рядом со старым днём.
     setDayPlan(snap.dayPlan ?? null);
@@ -3379,8 +3518,45 @@ export const IndividualPlanProvider: React.FC<{
     if (snap.hasMonthPlan) setMonthPlan(Array.isArray(snap.monthPlan) ? snap.monthPlan : []);
     if (typeof snap.monthPlanMode === 'boolean') setMonthPlanMode(snap.monthPlanMode);
     if (typeof snap.selectedWeek === 'number') setSelectedWeek(snap.selectedWeek);
-    setUndoStack((prev) => prev.slice(1));
   };
+
+  const saveUndo = () => {
+    const snap = _capturePlanSnapshot();
+    if (!snap) return;
+    setUndoStack((prev) => [snap, ...prev].slice(0, UNDO_REDO_MAX));
+    setRedoStack([]);
+  };
+
+  // FIX button-audit: единая реализация undo — восстанавливает ВСЕ части снапшота
+  // (раньше recommendations не восстанавливались, а setState вызывался внутри updater).
+  const _undoRef = useRef(undoStack);
+  _undoRef.current = undoStack;
+  const _redoRef = useRef(redoStack);
+  _redoRef.current = redoStack;
+  const undoLast = () => {
+    const stack = _undoRef.current;
+    if (!Array.isArray(stack) || stack.length === 0) return;
+    const snap = stack[0];
+    const currentSnap = _capturePlanSnapshot();
+    _applyPlanSnapshot(snap);
+    setUndoStack((prev) => prev.slice(1));
+    if (currentSnap) {
+      setRedoStack((prev) => [currentSnap, ...prev].slice(0, UNDO_REDO_MAX));
+    }
+  };
+  const redoLast = () => {
+    const stack = _redoRef.current;
+    if (!Array.isArray(stack) || stack.length === 0) return;
+    const snap = stack[0];
+    const currentSnap = _capturePlanSnapshot();
+    _applyPlanSnapshot(snap);
+    setRedoStack((prev) => prev.slice(1));
+    if (currentSnap) {
+      setUndoStack((prev) => [currentSnap, ...prev].slice(0, UNDO_REDO_MAX));
+    }
+  };
+  const canUndo = undoStack.length > 0;
+  const canRedo = redoStack.length > 0;
 
   const withoutSecondRecipe = (meal: any) => {
     const { recipeApplied2: _recipeApplied2, recipeAppliedData2: _recipeAppliedData2, ...rest } = meal || {};
@@ -3973,69 +4149,46 @@ export const IndividualPlanProvider: React.FC<{
     try {
       if (old?.id && newFood.id && old.id !== newFood.id) recordReplacement(old.id);
     } catch {}
-    // per100 invariant: сохраняем граммы старого приёма (не servingSize нового), пересчитываем КБЖУ честно per100
-    let grams = old.amount || 100;
-    if (newFood.category === 'other' && grams > 10) grams = 10;
-    if (newFood.id && String(newFood.id).startsWith('spice_') && grams > 10) grams = 10;
-    const ratio = grams / 100;
-    const leuPer100 =
-      (newFood as any).amino_acid_profile_100g?.leucine_mg ??
-      (newFood.micros?.Leucine != null ? (newFood.micros.Leucine as number) : Math.round((newFood.protein || 0) * 75));
-    const replacement = {
-      ...old,
-      name: newFood.name,
-      id: newFood.id,
-      amount: grams,
-      kcal: (() => {
-        const p = Math.round((newFood.protein || 0) * ratio * 10) / 10,
-          f = Math.round((newFood.fat || 0) * ratio * 10) / 10,
-          c = Math.round((newFood.carbs || 0) * ratio * 10) / 10;
-        return Math.round(4 * p + 9 * f + 4 * c);
-      })(),
-      p: Math.round((newFood.protein || 0) * ratio * 10) / 10,
-      f: Math.round((newFood.fat || 0) * ratio * 10) / 10,
-      c: Math.round((newFood.carbs || 0) * ratio * 10) / 10,
-      fiber: Math.round((newFood.fiber || 0) * ratio * 10) / 10,
-      leucine_mg: Math.round(leuPer100 * ratio),
+    // Smart Swap + авто-доводка дня: масштабируем новый продукт по ведущему макросу (Б/У/Ж/ккал)
+    // в разумных порционных рамках и балансируем день через polishDayBilateral.
+    const _dayT = (dayData as any)?.dayTargets;
+    const _swapTargets = {
+      kcal: Number(_dayT?.kcal) || Number(effectiveKcal) || 0,
+      p: Number(_dayT?.p) || Number(effectiveP) || 0,
+      f: Number(_dayT?.f) || Number(effectiveF) || 0,
+      c: Number(_dayT?.c) || Number(effectiveC) || 0,
     };
-    // §8.143 п. 10.7 (ревью-2): `...old` тащил кэш `na` ПРЕЖНЕГО продукта. У 950 из 1354
-    // продуктов плотности в `micros.Na` нет (§10.4), поэтому читатель (FOOD_DB → кэш) отдавал
-    // соль старой тарелки: замена 40 г сыра на 40 г риса показывала 200 мг Na. Кэш нового
-    // продукта считаем из его id и сохранённых граммов; данных нет — поля нет (не наследуем).
-    const _replNa = itemSodiumMg({ id: newFood.id, amount: grams, na: (newFood as any).na } as any);
-    if (_replNa > 0) (replacement as any).na = _replNa;
-    else delete (replacement as any).na;
+    const _swapRes = applySmartSwapAndRebalance(dayData.meals, mealIdx, itemIdx, newFood, _swapTargets, {
+      weightKg: weight,
+      budget,
+      fiberCapG: typeof _dayT?.fiberCapG === 'number' ? _dayT.fiberCapG : undefined,
+    });
+    const _stripReplacedRecipe = (day: any) => {
+      if (!day?.meals) return day;
+      return {
+        ...day,
+        meals: _swapRes.meals,
+        totals: calcMealTotals(_swapRes.meals),
+      };
+    };
     if (resolved.plan === 'day') {
-      _applyDayPlanMealUpdate(
-        mealIdx,
-        (items) => {
-          items[itemIdx] = replacement;
-          return items;
-        },
-        { compositionChange: true },
-      );
+      setDayPlan((prev: any) => (prev ? _withFreshMicro(_stripReplacedRecipe(prev)) : prev));
+      if (weekEditDay !== null && weekPlan?.days?.[weekEditDay]) {
+        _writeMealsToPlanDay('week', weekEditDay, () => _swapRes.meals);
+      }
+      if (threeEditDay !== null && threeDayPlan?.days?.[threeEditDay]) {
+        _writeMealsToPlanDay('three', threeEditDay, () => _swapRes.meals);
+      }
     } else if (resolved.plan === 'three') {
-      updateMultiDayPlan(
-        threeDayPlan,
-        resolved.day,
-        mealIdx,
-        (items) => {
-          items[itemIdx] = replacement;
-          return items;
-        },
-        true,
-      );
+      _writeMealsToPlanDay('three', resolved.day, () => _swapRes.meals);
+      if (_shouldMirrorToDayPlan('three', resolved.day)) {
+        setDayPlan((prev: any) => (prev ? _withFreshMicro(_stripReplacedRecipe(prev)) : prev));
+      }
     } else if (resolved.plan === 'week') {
-      updateMultiDayPlan(
-        weekPlan,
-        resolved.day,
-        mealIdx,
-        (items) => {
-          items[itemIdx] = replacement;
-          return items;
-        },
-        true,
-      );
+      _writeMealsToPlanDay('week', resolved.day, () => _swapRes.meals);
+      if (_shouldMirrorToDayPlan('week', resolved.day)) {
+        setDayPlan((prev: any) => (prev ? _withFreshMicro(_stripReplacedRecipe(prev)) : prev));
+      }
     }
   };
 
@@ -6249,6 +6402,7 @@ export const IndividualPlanProvider: React.FC<{
       overrides?: {
         mealsCount?: number;
         manualTargets?: { kcal?: number; protein?: number; fat?: number; carbs?: number };
+        adaptiveKcalOffset?: number;
       };
     },
   ) => {
@@ -6317,8 +6471,7 @@ export const IndividualPlanProvider: React.FC<{
       setThreeEditDay(null); // B8: и редактирование 3-дневного дня тоже
 
       // v6: V2 — единственный движок (classic удалён). simple/minimal — пресеты pro (quality:'basic' + variety/budget).
-      if (true) {
-        try {
+      try {
           const toMin = (t: string) =>
             t?.includes(':') ? parseInt(t.split(':')[0]) * 60 + parseInt(t.split(':')[1]) : 0;
           const bfPct = bodyFatPct > 3 ? bodyFatPct : sex === 'male' ? 15 : 22;
@@ -6507,10 +6660,29 @@ export const IndividualPlanProvider: React.FC<{
             }
             return set;
           })();
-          const baseGoalKcal = Math.max(MANUAL_GOAL_FLOORS.kcal, _ovKcal ?? (effectiveKcal || weight * 30 || 2500));
-          const baseGoalP = Math.max(MANUAL_GOAL_FLOORS.protein, _ovP ?? (effectiveP || weight * 2 || 160));
-          const baseGoalF = Math.max(MANUAL_GOAL_FLOORS.fat, _ovF ?? (effectiveF || weight * 0.8 || 70));
-          const baseGoalC = Math.max(MANUAL_GOAL_FLOORS.carbs, _ovC ?? (effectiveC || weight * 3.5 || 300));
+          const _effAdaptiveOffset =
+            opts?.overrides?.adaptiveKcalOffset !== undefined
+              ? opts.overrides.adaptiveKcalOffset
+              : adaptiveKcalOffsetRef.current;
+          const _effDayTargets =
+            !_manualRun && kbjuMode === 'auto' && _effAdaptiveOffset !== adaptiveKcalOffset
+              ? buildTargetsForOffset(_effAdaptiveOffset)
+              : dayTargets;
+          const _effApplied =
+            _effDayTargets !== dayTargets
+              ? applyBBNutritionToTargets({
+                  protein: _effDayTargets.protein,
+                  fats: _effDayTargets.fats,
+                  carbs: _effDayTargets.carbs,
+                  kcal: _effDayTargets.kcal,
+                  bbNote: bbNutritionNote,
+                  locked: kbjuMode === 'manual',
+                })
+              : { kcal: effectiveKcal, protein: effectiveP, fats: effectiveF, carbs: effectiveC };
+          const baseGoalKcal = Math.max(MANUAL_GOAL_FLOORS.kcal, _ovKcal ?? (_effApplied.kcal || weight * 30 || 2500));
+          const baseGoalP = Math.max(MANUAL_GOAL_FLOORS.protein, _ovP ?? (_effApplied.protein || weight * 2 || 160));
+          const baseGoalF = Math.max(MANUAL_GOAL_FLOORS.fat, _ovF ?? (_effApplied.fats || weight * 0.8 || 70));
+          const baseGoalC = Math.max(MANUAL_GOAL_FLOORS.carbs, _ovC ?? (_effApplied.carbs || weight * 3.5 || 300));
           // FIX button-audit: движок поднимает цели до физиологических минимумов (1200 ккал /
           // 80 Б / 30 Ж / 50 У), а плитки показывают введённые числа — пользователь видел одно,
           // готовилось другое. Теперь расхождение явно названо в заметках дня.
@@ -6567,10 +6739,10 @@ export const IndividualPlanProvider: React.FC<{
             const _dayDow = (((new Date().getDay() || 7) - 1 + offset) % 7) + 1;
             const _dayBb = bbNutritionNote
               ? applyBBNutritionToTargets({
-                  protein: dayTargets.protein,
-                  fats: dayTargets.fats,
-                  carbs: dayTargets.carbs,
-                  kcal: dayTargets.kcal,
+                  protein: _effDayTargets.protein,
+                  fats: _effDayTargets.fats,
+                  carbs: _effDayTargets.carbs,
+                  kcal: _effDayTargets.kcal,
                   bbNote: bbNutritionNote,
                   todayDow: _dayDow,
                   locked: _manualRun,
@@ -6817,29 +6989,12 @@ export const IndividualPlanProvider: React.FC<{
                 `🔁 Волна карб-периодизации ограничена физиологическим пределом ${CARB_WAVE_HARD_CAP_G_PER_KG} г/кг (${Math.round(weight * CARB_WAVE_HARD_CAP_G_PER_KG)} г): выше этого уровня углеводы не дают дополнительного гликогена.`,
               );
             }
-            const _peakTargets =
-              _bbPrepPlan && _inPrepWindow
-                ? nutritionTargetsForPrepDate(
-                    _prepDate,
-                    _bbPrepPlan,
-                    {
-                      kcal: Math.round(
-                        Math.max(1200, dayBaseGoalKcal * dayKcalMod) +
-                          (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
-                      ),
-                      proteinG: Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0)),
-                      fatG: Math.round(
-                        Math.max(30, dayBaseGoalF * (isRefeedDay ? 0.5 : 1)) + (_diaryActive ? diaryComp.delta.f : 0),
-                      ),
-                      carbsG: Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0)),
-                      waterMl: 3000,
-                      sodiumMg: PREP_SODIUM_BASE_MG,
-                    },
-                    { isHeavyTrainDay: isTrainDay(offset) },
-                  )
-                : _bbPrepConfig
-                  ? computePeakWeekNutritionTargets(
+            const _peakTargets = (() => {
+              let pt =
+                _bbPrepPlan && _inPrepWindow
+                  ? nutritionTargetsForPrepDate(
                       _prepDate,
+                      _bbPrepPlan,
                       {
                         kcal: Math.round(
                           Math.max(1200, dayBaseGoalKcal * dayKcalMod) +
@@ -6853,9 +7008,51 @@ export const IndividualPlanProvider: React.FC<{
                         waterMl: 3000,
                         sodiumMg: PREP_SODIUM_BASE_MG,
                       },
-                      _bbPrepConfig,
+                      { isHeavyTrainDay: isTrainDay(offset) },
                     )
-                  : null;
+                  : _bbPrepConfig
+                    ? computePeakWeekNutritionTargets(
+                        _prepDate,
+                        {
+                          kcal: Math.round(
+                            Math.max(1200, dayBaseGoalKcal * dayKcalMod) +
+                              (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
+                          ),
+                          proteinG: Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0)),
+                          fatG: Math.round(
+                            Math.max(30, dayBaseGoalF * (isRefeedDay ? 0.5 : 1)) +
+                              (_diaryActive ? diaryComp.delta.f : 0),
+                          ),
+                          carbsG: Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0)),
+                          waterMl: 3000,
+                          sodiumMg: PREP_SODIUM_BASE_MG,
+                        },
+                        _bbPrepConfig,
+                      )
+                    : null;
+              const _visSync = peakVisualSyncRef.current;
+              if (pt && (pt.phase || _inPrepWindow) && _visSync && _visSync.date === _prepDate) {
+                const dC = Number(_visSync.deltaCarbsG) || 0;
+                const dW = Number(_visSync.waterDeltaMl) || 0;
+                const dNa = Number(_visSync.sodiumDeltaMg) || 0;
+                if (dC !== 0 || dW !== 0 || dNa !== 0) {
+                  const nextCarbs = Math.max(20, Math.round((pt.carbsG || 0) + dC));
+                  const actualDC = nextCarbs - (pt.carbsG || 0);
+                  const nextKcal = Math.max(1200, Math.round((pt.kcal || 0) + actualDC * 4));
+                  const nextWater = Math.max(500, Math.round((pt.waterMl || 3000) + dW));
+                  const nextSodium = Math.max(300, Math.round((pt.sodiumMg || PREP_SODIUM_BASE_MG) + dNa));
+                  pt = {
+                    ...pt,
+                    carbsG: nextCarbs,
+                    kcal: nextKcal,
+                    waterMl: nextWater,
+                    sodiumMg: nextSodium,
+                    note: `${pt.note ? pt.note + ' · ' : ''}👁 Визуал (${_visSync.visual}): У ${actualDC >= 0 ? '+' : ''}${actualDC}г, 💧 ${dW >= 0 ? '+' : ''}${dW}мл, 🧂 ${dNa >= 0 ? '+' : ''}${dNa}мг`,
+                  };
+                }
+              }
+              return pt;
+            })();
             if (_peakTargets?.phase) _peakNote = _peakTargets.note;
             else if (_bbPrepPlan && _peakTargets?.note) _peakNote = _peakTargets.note;
             else if (
@@ -6870,14 +7067,36 @@ export const IndividualPlanProvider: React.FC<{
                 '🏁 Годовой план: эта неделя — contest prep, но prep-план не собран. Соберите «🏁 Contest prep» в ББ-авто (или включите «🎭 Пик-неделю» у блока в Годовом плане) — иначе цели подготовки не применяются.';
             }
             const _applyPrepTargets = !!(_peakTargets && (_peakTargets.phase || _inPrepWindow));
+            const _bankSched =
+              days >= 3 && calorieBankEventDay !== null && !_manualRun && !_applyPrepTargets
+                ? buildCalorieBankingSchedule({
+                    baseDailyKcal: Math.max(1200, Math.round(dayBaseGoalKcal * dayKcalMod)),
+                    daysCount: days >= 7 ? 7 : 3,
+                    eventDayOffset: calorieBankEventDay,
+                    eventBoostPct: 0.25,
+                    weightKg: weight,
+                    proteinG: dayBaseGoalP,
+                    fatG: dayBaseGoalF,
+                  })
+                : null;
+            const _bankAdj = _bankSched ? _bankSched[offset % _bankSched.length] : null;
+            if (_bankAdj && _bankAdj.deltaKcal !== 0) {
+              _specialNotes.push(`🏦 ${_bankAdj.note}`);
+            }
             const _rawDayKcal = Math.round(
-              Math.max(1200, dayBaseGoalKcal * dayKcalMod) + (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
+              Math.max(1200, dayBaseGoalKcal * dayKcalMod + (_bankAdj ? _bankAdj.deltaKcal : 0)) +
+                (_diaryActive ? diaryComp.delta.kcal * _dampK : 0),
             );
             const _rawDayP = Math.round(Math.max(80, dayBaseGoalP) + (_diaryActive ? diaryComp.delta.p : 0));
             const _rawDayF = Math.round(
-              Math.max(30, dayBaseGoalF * (isRefeedDay ? 0.5 : 1)) + (_diaryActive ? diaryComp.delta.f : 0),
+              Math.max(30, (_bankAdj && _bankAdj.deltaKcal !== 0 ? _bankAdj.f : dayBaseGoalF * (isRefeedDay ? 0.5 : 1))) +
+                (_diaryActive ? diaryComp.delta.f : 0),
             );
-            const _rawDayC = Math.round(_waveC.carbsG + (_diaryActive ? diaryComp.delta.c * _dampC : 0));
+            const _rawDayC = Math.round(
+              (_bankAdj && _bankAdj.deltaKcal !== 0
+                ? _bankAdj.c
+                : _waveC.carbsG) + (_diaryActive ? diaryComp.delta.c * _dampC : 0),
+            );
             const _dayGoalRec =
               !_applyPrepTargets && !_manualRun
                 ? reconcileDayTargets({
@@ -7090,6 +7309,7 @@ export const IndividualPlanProvider: React.FC<{
               calciumTargetOverride: _caInfo ? _caInfo.target : undefined,
               // PRO-3 Э6: Na-цель — во ВСЕ фазы препа (не только пик), единый источник (PREP_SODIUM_BASE_MG).
               sodiumTargetOverride: _peakTargets ? _peakTargets.sodiumMg : undefined,
+              potassiumTargetOverride: _peakTargets ? _peakTargets.potassiumMg : undefined,
               menstrualPhaseNote: _mp ? _mp.note : undefined,
               carbGiPref: _mp ? _mp.carbGiPref : undefined,
               quality: _isProMode ? 'full' : 'basic',
@@ -7418,6 +7638,7 @@ export const IndividualPlanProvider: React.FC<{
                 fiberCapG: input.fiberCapG,
                 excludedIds,
                 allergenTags: selectedAllergenTags(allergens || [], dietPrefs || []),
+                intolerances,
                 // P1-04: исключённые рецепты (маркеры __recipe__/__user_recipe__ в he_excluded_foods).
                 excludedRecipeNames: (() => {
                   const _s = new Set<string>();
@@ -7601,11 +7822,15 @@ export const IndividualPlanProvider: React.FC<{
               );
             }
             // Smart 7-day variety: collect this day's foods so subsequent days see them (soft + hard window).
+            // При batchCooking ("готовлю на 2 дня") на каждом втором дне (offset % 2 === 1) не накладываем
+            // свежий анти-повторный штраф, чтобы пара соседних дней естественно делила заготовки.
             const _dayFoodIds = collectDayFoods({ meals });
-            _dayFoodIds.forEach((id: string) => recentFoodIds.add(id));
-            hardWindow.push(_dayFoodIds);
-            if (hardWindow.length > 2) hardWindow.shift();
-            // D (Эпик D): леджер хранит окно последних 2 дней — стык недель месяца не повторяет стейплы.
+            const _skipBatchPenalty = !!(batchCooking && days >= 3 && offset % 2 === 1);
+            if (!_skipBatchPenalty) {
+              _dayFoodIds.forEach((id: string) => recentFoodIds.add(id));
+              hardWindow.push(_dayFoodIds);
+              if (hardWindow.length > 2) hardWindow.shift();
+            }
             varietyLedgerRef.current.recent = hardWindow.slice();
             // P1-3: семейства дня → недельный ledger («одна крупа ≤2 дней недели»,
             // гейт weekStapleFamilies в движке). P1-1/P1-4: весь леджер персистится
@@ -7975,7 +8200,6 @@ export const IndividualPlanProvider: React.FC<{
           } catch {}
           return false;
         }
-      }
       // v6: classic-движок удалён (buildDay ~700 строк). simple/minimal — пресеты pro.
       // classic fully removed (v6)
     } catch (e: any) {
@@ -7998,6 +8222,43 @@ export const IndividualPlanProvider: React.FC<{
     if (isAsync) setPlanBusy(false);
     return true;
   };
+
+  const generatePlanRef = useRef(generatePlan);
+  generatePlanRef.current = generatePlan;
+  const generatedRef = useRef(generated);
+  generatedRef.current = generated;
+  const planDaysRef = useRef(planDays);
+  planDaysRef.current = planDays;
+  const selectedDayIndexRef = useRef(selectedDayIndex);
+  selectedDayIndexRef.current = selectedDayIndex;
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const applySync = (rawDetail?: any) => {
+      const next = rawDetail && typeof rawDetail === 'object' ? rawDetail : readPeakVisualSync();
+      peakVisualSyncRef.current = next;
+      setPeakVisualSync(next);
+      if ((bbPrepPlanRef.current || bbPrepConfigRef.current) && generatedRef.current) {
+        try {
+          void generatePlanRef.current(
+            planDaysRef.current as 1 | 3 | 7,
+            undefined,
+            selectedDayIndexRef.current,
+            { skipUndo: true },
+          );
+        } catch {}
+      }
+    };
+    const onVisualSync = (e: Event) => applySync((e as CustomEvent)?.detail);
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === 'he_peak_visual_sync_v1') applySync();
+    };
+    window.addEventListener('he-peak-visual-sync', onVisualSync);
+    window.addEventListener('storage', onStorage);
+    return () => {
+      window.removeEventListener('he-peak-visual-sync', onVisualSync);
+      window.removeEventListener('storage', onStorage);
+    };
+  }, []);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [planTab, setPlanTab] = useState<string>(() => {
@@ -8206,6 +8467,7 @@ export const IndividualPlanProvider: React.FC<{
         maxIter: 60,
         excludedIds: _corrExcluded,
         allergenTags: selectedAllergenTags(allergens || [], dietPrefs || []),
+        intolerances,
         fiberCapG: typeof _pt?.fiberCapG === 'number' ? _pt.fiberCapG : undefined,
       });
       // §8.143 п. 10: корректор только что посчитал `na` приёмов (`recalcMealTotals`),
@@ -8407,7 +8669,7 @@ export const IndividualPlanProvider: React.FC<{
       }
     } catch {}
     recipeCookingActiveRef.current = false;
-    const _r = buildMealPrep({ mealPrepDays, dayPlan, threeDayPlan, weekPlan });
+    const _r = buildMealPrep({ mealPrepDays, dayPlan, threeDayPlan, weekPlan, batchCooking });
     if (!_r) {
       generatePlan(mealPrepDays as 1 | 3 | 7);
       return;
@@ -8457,13 +8719,15 @@ export const IndividualPlanProvider: React.FC<{
   // помечается стабильным `planTag`, и повторная вставка того же продукта в тот же
   // приём на ту же дату пропускается.
   const addPlanToDiary = useCallback(
-    (dateISO?: string): { ok: boolean; added: number; skipped: number } => {
+    (
+      dateISO?: string,
+      opts?: { onlyCurrentDay?: boolean; targetDateISO?: string },
+    ): { ok: boolean; added: number; skipped: number } => {
       try {
         // E7: локальная дата (UTC-сдвиг уезжал на завтра вечером в UTC+3..+12)
         const _now = new Date();
-        const baseDate =
-          dateISO ||
-          `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
+        const fallbackToday = `${_now.getFullYear()}-${String(_now.getMonth() + 1).padStart(2, '0')}-${String(_now.getDate()).padStart(2, '0')}`;
+        const baseDate = opts?.targetDateISO || dateISO || fallbackToday;
         const data = readDiaryV2();
         const addDay = (src: any, dateStr: string) => {
           // B3: идемпотентное слияние — стабильный planTag, повтор не плодит дубли.
@@ -8472,14 +8736,14 @@ export const IndividualPlanProvider: React.FC<{
         };
         let totalAdded = 0,
           totalSkipped = 0;
-        if (planDays === 7 && weekPlan?.days) {
+        if (!opts?.onlyCurrentDay && planDays === 7 && weekPlan?.days) {
           weekPlan.days.forEach((d: any, i: number) => {
             const iso = stepLocalIsoDate(baseDate, i);
             const r = addDay(d, iso);
             totalAdded += r.added;
             totalSkipped += r.skipped;
           });
-        } else if (planDays === 3 && threeDayPlan?.days) {
+        } else if (!opts?.onlyCurrentDay && planDays === 3 && threeDayPlan?.days) {
           threeDayPlan.days.forEach((d: any, i: number) => {
             const iso = stepLocalIsoDate(baseDate, i);
             const r = addDay(d, iso);
@@ -8488,7 +8752,15 @@ export const IndividualPlanProvider: React.FC<{
           });
         } else {
           let source: any = null;
-          if (planDays === 1) source = dayPlan;
+          if (opts?.onlyCurrentDay)
+            source =
+              dayPlan ||
+              (planDays === 3
+                ? threeDayPlan?.days?.[selectedDayIndex]
+                : planDays === 7
+                  ? weekPlan?.days?.[selectedDayIndex]
+                  : null);
+          else if (planDays === 1) source = dayPlan;
           else if (planDays === 3) source = threeDayPlan?.days?.[selectedDayIndex] || dayPlan;
           else if (planDays === 7) source = weekPlan?.days?.[selectedDayIndex] || dayPlan;
           else source = dayPlan;
@@ -8504,7 +8776,12 @@ export const IndividualPlanProvider: React.FC<{
           setErrorMsg('Нет сгенерированного плана для добавления в дневник');
           return { ok: false, added: 0, skipped: 0 };
         }
-        if (totalAdded > 0) writeDiaryV2(data); // без изменений не перезаписываем дневник
+        if (totalAdded > 0) {
+          writeDiaryV2(data); // без изменений не перезаписываем дневник
+          try {
+            if (typeof window !== 'undefined') window.dispatchEvent(new Event('he-diary-updated'));
+          } catch {}
+        }
         setErrorMsg(null);
         return { ok: true, added: totalAdded, skipped: totalSkipped };
       } catch (e: any) {
@@ -8712,6 +8989,9 @@ export const IndividualPlanProvider: React.FC<{
       setCookingFrequency,
       batchCooking,
       setBatchCooking,
+      calorieBankEventDay,
+      setCalorieBankEventDay,
+      buildDayPlanAsync,
       cravingMode,
       setCravingMode,
       cravingDays,
@@ -8841,6 +9121,8 @@ export const IndividualPlanProvider: React.FC<{
       bbPrepPlan,
       applyBBPeakToPlan,
       applyKcalAdjust,
+      adaptiveKcalOffset,
+      setAdaptiveKcalOffset,
       supportStackSupplements: supportStack,
       supplementsForMeal,
       applyCombatNutrition,
@@ -8961,6 +9243,9 @@ export const IndividualPlanProvider: React.FC<{
       setDropTarget,
       undoStack,
       setUndoStack,
+      canUndo,
+      redoStack,
+      canRedo,
       userRecipes,
       setUserRecipes,
       showRecipeCreator,
@@ -9019,6 +9304,7 @@ export const IndividualPlanProvider: React.FC<{
       addFoodToMeal,
       addSnackComboToMeal,
       undoLast,
+      redoLast,
       toggleAllergen,
       toggleHealthIssue,
       loadSavedPlan,
@@ -9123,6 +9409,7 @@ export const IndividualPlanProvider: React.FC<{
       cookingSkill,
       cookingFrequency,
       batchCooking,
+      calorieBankEventDay,
       cravingMode,
       cravingDays,
       lazyDayMode,
@@ -9226,6 +9513,7 @@ export const IndividualPlanProvider: React.FC<{
       draggedItem,
       dropTarget,
       undoStack,
+      redoStack,
       userRecipes,
       showRecipeCreator,
       showAddDrug,
@@ -9271,6 +9559,8 @@ export const IndividualPlanProvider: React.FC<{
       bbPrepConfig,
       bbPrepPlan,
       applyKcalAdjust,
+      adaptiveKcalOffset,
+      setAdaptiveKcalOffset,
       supportStack,
       autoGoal,
       injectDrugTypes,

@@ -12,13 +12,24 @@ export interface WeeklyReviewDay {
   proteinG: number;
 }
 
+export interface WeeklyReviewWeightEntry {
+  date: string;
+  weightKg: number;
+  isWaterSpikeFlagged?: boolean;
+  isRefeed?: boolean;
+  isLuteal?: boolean;
+}
+
 export interface WeeklyReviewInput {
   days: WeeklyReviewDay[];
   targetKcal: number;
   targetProteinG: number;
-  weightLog: { date: string; weightKg: number }[];
+  weightLog: WeeklyReviewWeightEntry[];
   goal: string;
   windowDays?: number;
+  formulaPriorTdee?: number;
+  customTargetRatePctPerWeek?: number;
+  flaggedDates?: string[];
 }
 
 export type WeeklyVerdict = 'on_track' | 'too_slow' | 'too_fast' | 'plateau' | 'no_data';
@@ -39,23 +50,28 @@ export interface WeeklyReview {
   plateau: boolean;
   targetRatePctPerWeek: number;
   verdict: WeeklyVerdict;
-  /** Рекомендуемая правка калорий (±150, 0 — держать). */
+  /** Рекомендуемая правка калорий (±250 при адаптивном окне ≥7 дн., ±150 на малом окне; 0 — держать). */
   kcalAdjust: number;
   recommendation: string;
+  /** Непрерывная адаптивная оценка TDEE и EWMA-тренда веса. */
+  adaptiveTdee?: AdaptiveTdeeEstimate;
 }
 
+export type WeeklyReviewResult = WeeklyReview;
+
 import { shiftIsoDate } from '../../../../core/local-date';
+import {
+  estimateAdaptiveTdee,
+  targetWeeklyRatePct,
+  type AdaptiveTdeeEstimate,
+} from './planner-adaptive-tdee.engine';
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 const round1 = (v: number): number => Math.round(v * 10) / 10;
 
 /** Целевой темп веса (%/нед) по цели атлета. */
-export function targetRatePctPerWeek(goal: string): number {
-  const g = String(goal || '').toLowerCase();
-  if (g === 'cutting' || g === 'fat_loss') return -0.5;
-  if (g === 'mass') return 0.25;
-  if (g === 'strength') return 0.15;
-  return 0; // recomp / maintenance / health / rehab / post_cut
+export function targetRatePctPerWeek(goal: string, customTargetRatePctPerWeek?: number): number {
+  return targetWeeklyRatePct(goal, customTargetRatePctPerWeek);
 }
 
 const _daysBetween = (a: string, b: string): number => {
@@ -66,33 +82,74 @@ const _daysBetween = (a: string, b: string): number => {
 
 /** Недельный разбор: приверженность + тренд веса + одна рекомендация. */
 export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
-  const windowDays = clamp(Math.round(input.windowDays || 7), 3, 28);
+  const allNonNegDays = (Array.isArray(input.days) ? input.days : []).filter(
+    (d) => d && typeof d.date === 'string' && Number.isFinite(d.kcal) && d.kcal >= 0,
+  );
+  const allPositiveDays = allNonNegDays.filter((d) => d.kcal > 0);
+  const windowDays =
+    input.windowDays != null
+      ? clamp(Math.round(input.windowDays), 3, 28)
+      : clamp(Math.max(7, allPositiveDays.length), 7, 28);
   const targetKcal = Math.max(1, Number(input.targetKcal) || 0);
   const targetProteinG = Math.max(1, Number(input.targetProteinG) || 0);
-  const targetRate = targetRatePctPerWeek(input.goal);
+  const targetRate = targetRatePctPerWeek(input.goal, input.customTargetRatePctPerWeek);
 
-  const days = (Array.isArray(input.days) ? input.days : [])
-    .filter(d => d && typeof d.date === 'string' && Number.isFinite(d.kcal) && d.kcal > 0)
-    .slice(-windowDays);
+  const days = allPositiveDays.slice(-windowDays);
   const loggedDays = days.length;
 
-  const avgKcal = loggedDays > 0 ? Math.round(days.reduce((s, d) => s + d.kcal, 0) / loggedDays) : 0;
+  let avgKcal = loggedDays > 0 ? Math.round(days.reduce((s, d) => s + d.kcal, 0) / loggedDays) : 0;
   const avgProteinG = loggedDays > 0 ? Math.round(days.reduce((s, d) => s + (d.proteinG || 0), 0) / loggedDays) : 0;
-  const adhered = days.filter(d => Math.abs(d.kcal - targetKcal) / targetKcal <= 0.05).length;
+  const adhered = days.filter((d) => Math.abs(d.kcal - targetKcal) / targetKcal <= 0.05).length;
   const adherencePct = loggedDays > 0 ? Math.round((adhered / loggedDays) * 100) : 0;
 
   // Тренд веса в окне.
-  const dates = days.map(d => d.date).sort();
+  const dates = days.map((d) => d.date).sort();
   const from = dates[0] || '';
   const to = dates[dates.length - 1] || '';
+  const daysSpan = from && to ? Math.max(0, _daysBetween(from, to)) : 0;
+
+  const hasAnyWeight = Array.isArray(input.weightLog) && input.weightLog.length > 0;
+  const adaptiveTdee =
+    allNonNegDays.length > 0 || hasAnyWeight
+      ? estimateAdaptiveTdee({
+          weightLog: input.weightLog,
+          intakeDays: allNonNegDays,
+          expectedTargetKcal: targetKcal,
+          formulaPriorTdee: input.formulaPriorTdee,
+          goal: input.goal,
+          customTargetRatePctPerWeek: input.customTargetRatePctPerWeek,
+          windowDays: Math.max(windowDays, 14),
+          windowEndDate: to || undefined,
+          flaggedDates: input.flaggedDates,
+        })
+      : undefined;
+
+  const useAdaptiveTrend = Boolean(
+    adaptiveTdee &&
+      adaptiveTdee.hasEnoughData &&
+      adaptiveTdee.startTrendKg != null &&
+      adaptiveTdee.trendWeightKg != null &&
+      adaptiveTdee.actualRatePctPerWeek != null &&
+      (daysSpan >= 7 || windowDays >= 8),
+  );
+
+  if (useAdaptiveTrend && adaptiveTdee && adaptiveTdee.excludedPartialDays > 0) {
+    avgKcal = adaptiveTdee.smoothedIntakeKcal;
+  }
+
   const wlog = (Array.isArray(input.weightLog) ? input.weightLog : [])
-    .filter(w => w && typeof w.date === 'string' && Number.isFinite(w.weightKg) && w.weightKg > 0 && (!from || w.date >= from) && (!to || w.date <= to))
+    .filter((w) => w && typeof w.date === 'string' && Number.isFinite(w.weightKg) && w.weightKg > 0 && (!from || w.date >= from) && (!to || w.date <= to))
     .sort((a, b) => a.date.localeCompare(b.date));
   let weightStartKg: number | null = null;
   let weightEndKg: number | null = null;
   let weightDeltaKg: number | null = null;
   let weightRatePctPerWeek: number | null = null;
-  if (wlog.length >= 2) {
+  if (useAdaptiveTrend && adaptiveTdee) {
+    weightStartKg = round1(adaptiveTdee.startTrendKg!);
+    weightEndKg = round1(adaptiveTdee.trendWeightKg!);
+    weightDeltaKg = round1(adaptiveTdee.trendWeightKg! - adaptiveTdee.startTrendKg!);
+    weightRatePctPerWeek = round1(adaptiveTdee.actualRatePctPerWeek!);
+  } else if (wlog.length >= 2) {
     const _rawStart = wlog[0].weightKg;
     const _rawEnd = wlog[wlog.length - 1].weightKg;
     weightStartKg = round1(_rawStart);
@@ -109,7 +166,7 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
   if (_today) {
     const _longFrom = shiftIsoDate(_today, -27);
     const _llog = (Array.isArray(input.weightLog) ? input.weightLog : [])
-      .filter(w => w && typeof w.date === 'string' && Number.isFinite(w.weightKg) && w.weightKg > 0 && w.date >= _longFrom && w.date <= _today)
+      .filter((w) => w && typeof w.date === 'string' && Number.isFinite(w.weightKg) && w.weightKg > 0 && w.date >= _longFrom && w.date <= _today)
       .sort((a, b) => a.date.localeCompare(b.date));
     if (_llog.length >= 2) {
       _longSpan = Math.max(1, _daysBetween(_llog[0].date, _llog[_llog.length - 1].date));
@@ -125,7 +182,9 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
   let kcalAdjust = 0;
   let recommendation = '📭 Мало данных: записывайте рацион и вес ≥4 дней в неделю — тогда разбор станет точным.';
 
-  if (loggedDays >= 4) {
+  const effectiveLoggedDays = useAdaptiveTrend && adaptiveTdee ? adaptiveTdee.validLogDays : loggedDays;
+
+  if (effectiveLoggedDays >= 4) {
     if (weightRatePctPerWeek == null) {
       recommendation = `Приверженность ${adherencePct}%. Взвешивайтесь утром 3–4 раза/нед (натощак, после туалета) — без тренда веса коррекцию не делаем.`;
     } else {
@@ -133,23 +192,73 @@ export function buildWeeklyReview(input: WeeklyReviewInput): WeeklyReview {
       if (targetRate < 0) {
         // Сушка.
         if (plateau) { verdict = 'plateau'; kcalAdjust = 0; recommendation = `Плато: недельный ${weightRatePctPerWeek}%/нед и 28-дневный ${longWeightRatePctPerWeek}%/нед — метаболическая адаптация (не «мало еды»). Запланируйте РЕФИД (1 день, углеводы ×2) или ДИЕТ-БРЕЙК (1 неделя на поддержании), затем продолжите дефицит — «сломайте» плато восстановлением, а не ещё большим дефицитом.`; }
-        else if (diff > 0.25) { verdict = 'too_slow'; kcalAdjust = -150; recommendation = `Темп ${weightRatePctPerWeek}%/нед — медленнее цели ${targetRate}%/нед. Уберите ~150 ккал (жиры/углеводы) ИЛИ добавьте кардио — одна переменная.`; }
-        else if (diff < -0.25) { verdict = 'too_fast'; kcalAdjust = 150; recommendation = `Темп ${weightRatePctPerWeek}%/нед — быстрее цели (риск мышц/гормонов). Добавьте ~150 ккал, белок не режьте.`; }
+        else if (diff > 0.25) {
+          verdict = 'too_slow';
+          kcalAdjust = useAdaptiveTrend && adaptiveTdee ? adaptiveTdee.recommendedDeltaKcal : -150;
+          const stepAbs = Math.abs(kcalAdjust);
+          recommendation = stepAbs > 0
+            ? `Темп ${weightRatePctPerWeek}%/нед — медленнее цели ${targetRate}%/нед. Уберите ~${stepAbs} ккал (жиры/углеводы) ИЛИ добавьте кардио — одна переменная.`
+            : `Темп ${weightRatePctPerWeek}%/нед — медленнее цели ${targetRate}%/нед, но расчётный TDEE (~${adaptiveTdee?.estimatedTdee} ккал) соответствует цели — выровняйте соблюдение плана.`;
+        }
+        else if (diff < -0.25) {
+          verdict = 'too_fast';
+          kcalAdjust = useAdaptiveTrend && adaptiveTdee ? adaptiveTdee.recommendedDeltaKcal : 150;
+          const stepAbs = Math.abs(kcalAdjust);
+          recommendation = stepAbs > 0
+            ? `Темп ${weightRatePctPerWeek}%/нед — быстрее цели (риск мышц/гормонов). Добавьте ~${stepAbs} ккал, белок не режьте.`
+            : `Темп ${weightRatePctPerWeek}%/нед — быстрее цели, но по приёму/TDEE (~${adaptiveTdee?.estimatedTdee} ккал) цель сохраняем без резких сдвигов.`;
+        }
         else { verdict = 'on_track'; recommendation = `✅ На курсе: темп ${weightRatePctPerWeek}%/нед в цели. Ничего не меняем.`; }
       } else if (targetRate > 0) {
         // Набор/сила.
-        if (diff < -0.1) { verdict = 'too_slow'; kcalAdjust = 150; recommendation = `Темп ${weightRatePctPerWeek}%/нед — набор медленнее цели ${targetRate}%/нед. Добавьте ~150 ккал (углеводы).`; }
-        else if (diff > 0.3) { verdict = 'too_fast'; kcalAdjust = -150; recommendation = `Темп ${weightRatePctPerWeek}%/нед — быстрый набор (лишний жир). Уберите ~150 ккал.`; }
+        if (diff < -0.1) {
+          verdict = 'too_slow';
+          kcalAdjust = useAdaptiveTrend && adaptiveTdee ? adaptiveTdee.recommendedDeltaKcal : 150;
+          const stepAbs = Math.abs(kcalAdjust);
+          recommendation = stepAbs > 0
+            ? `Темп ${weightRatePctPerWeek}%/нед — набор медленнее цели ${targetRate}%/нед. Добавьте ~${stepAbs} ккал (углеводы).`
+            : `Темп ${weightRatePctPerWeek}%/нед — медленнее цели, но расчётный TDEE (~${adaptiveTdee?.estimatedTdee} ккал) соответствует текущей цели.`;
+        }
+        else if (diff > 0.3) {
+          verdict = 'too_fast';
+          kcalAdjust = useAdaptiveTrend && adaptiveTdee ? adaptiveTdee.recommendedDeltaKcal : -150;
+          const stepAbs = Math.abs(kcalAdjust);
+          recommendation = stepAbs > 0
+            ? `Темп ${weightRatePctPerWeek}%/нед — быстрый набор (лишний жир). Уберите ~${stepAbs} ккал.`
+            : `Темп ${weightRatePctPerWeek}%/нед — быстрый набор, проверьте соблюдение плана при расчётном TDEE ~${adaptiveTdee?.estimatedTdee} ккал.`;
+        }
         else { verdict = 'on_track'; recommendation = `✅ Набор идёт: ${weightRatePctPerWeek}%/нед. Держим.`; }
       } else {
         // Рекомпозиция/поддержание.
-        if (Math.abs(weightRatePctPerWeek) > 0.35) { verdict = 'too_fast'; kcalAdjust = weightRatePctPerWeek > 0 ? -150 : 150; recommendation = `Поддержание/рекомп: вес плывёт ${weightRatePctPerWeek}%/нед — скорректируйте ~150 ккал к стабильности.`; }
+        if (Math.abs(weightRatePctPerWeek) > 0.35) {
+          verdict = 'too_fast';
+          kcalAdjust = useAdaptiveTrend && adaptiveTdee ? adaptiveTdee.recommendedDeltaKcal : (weightRatePctPerWeek > 0 ? -150 : 150);
+          const stepAbs = Math.abs(kcalAdjust) || 150;
+          recommendation = `Поддержание/рекомп: вес плывёт ${weightRatePctPerWeek}%/нед — скорректируйте ~${stepAbs} ккал к стабильности.`;
+        }
         else { verdict = 'on_track'; recommendation = `✅ Вес стабилен (${weightRatePctPerWeek}%/нед) — для рекомпа/поддержания норма.`; }
       }
     }
   }
-  if (loggedDays >= 4 && adherencePct < 70 && verdict !== 'no_data') {
+  if (effectiveLoggedDays >= 4 && adherencePct < 70 && verdict !== 'no_data') {
     recommendation += ` ⚠ Приверженность ${adherencePct}% — сначала выровняйте выполнение, потом меняйте ккал.`;
   }
-  return { windowDays, loggedDays, avgKcal, avgProteinG, adherencePct, weightStartKg, weightEndKg, weightDeltaKg, weightRatePctPerWeek, longWeightRatePctPerWeek, plateau, targetRatePctPerWeek: targetRate, verdict, kcalAdjust, recommendation };
+  return {
+    windowDays,
+    loggedDays,
+    avgKcal,
+    avgProteinG,
+    adherencePct,
+    weightStartKg,
+    weightEndKg,
+    weightDeltaKg,
+    weightRatePctPerWeek,
+    longWeightRatePctPerWeek,
+    plateau,
+    targetRatePctPerWeek: targetRate,
+    verdict,
+    kcalAdjust,
+    recommendation,
+    adaptiveTdee,
+  };
 }

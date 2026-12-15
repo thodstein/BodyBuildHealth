@@ -20,7 +20,7 @@
  *   - лецитин × омега-3                (яйцо + рыба/льняное)
  */
 
-export interface FoodItemLike { id: string; name?: string; category?: string; }
+export interface FoodItemLike { id: string; name?: string; category?: string; amount?: number; }
 
 export interface InteractionWarning {
   type: 'conflict' | 'synergy';
@@ -32,15 +32,25 @@ export interface InteractionWarning {
 const OXALATE_FOODS = ['spinach', 'beetroot', 'beet', 'rhubarb', 'chard', 'sorrel', 'cocoa', 'dark_chocolate', 'almond', 'cashew', 'green_tea'];
 const TANNIN_FOODS = ['tea', 'coffee', 'wine', 'cocoa', 'dark_chocolate', 'pomegranate', 'persimmon', 'quince'];
 const PHYTATE_FOODS = ['wheat_bran', 'oat_bran', 'rice_bran', 'whole_grain', 'bran', 'soy_textured', 'seitan'];
-const HIGH_CALCIUM = ['milk', 'cheese', 'yogurt', 'kefir', 'cottage_cheese', 'sardines', 'tofu', 'sesame', 'chia', 'almond', 'kale'];
+const HIGH_CALCIUM = ['milk', 'cheese', 'yogurt', 'kefir', 'cottage_cheese', 'sardines', 'tofu', 'sesame', 'chia', 'kale'];
 const HEME_IRON = ['beef_liver', 'beef_lean', 'red_meat', 'liver', 'rabbit', 'turkey_leg', 'venison', 'lamb'];
 const PLANT_IRON = ['lentils', 'spinach', 'chickpeas', 'beans', 'tofu', 'pumpkin_seeds', 'quinoa', 'oats', 'buckwheat'];
-const VITC_FOODS = ['pepper', 'citrus', 'kiwi', 'strawberry', 'broccoli', 'kale', 'papaya', 'pineapple', 'berries', 'cranberry', 'lemon', 'orange'];
+const VITC_FOODS = ['bell_pepper', 'sweet_pepper', 'citrus', 'kiwi', 'strawberry', 'broccoli', 'kale', 'papaya', 'pineapple', 'berries', 'cranberry', 'lemon', 'orange'];
 const FAT_SOURCE = ['olive_oil', 'avocado', 'butter', 'nuts', 'almond', 'walnut', 'peanut', 'flaxseed', 'chia', 'coconut', 'oil_'];
 const ADEK_FOODS = ['carrot', 'sweet_potato', 'spinach', 'kale', 'egg_whole', 'egg_yolk', 'salmon', 'mackerel', 'liver', 'pumpkin'];
 const CURCUMIN = ['turmeric', 'curcumin'];
 const BLACK_PEPPER = ['black_pepper', 'pepper_black'];
 const VITD_FOODS = ['salmon', 'mackerel', 'sardines', 'egg_yolk', 'tuna', 'red_fish', 'mushroom_uv'];
+const HIGH_ZINC = ['oysters', 'beef_liver'];
+const HIGH_COPPER = ['cocoa', 'dark_chocolate', 'cashew', 'sesame'];
+const DAIRY_CALCIUM = ['milk', 'cheese', 'yogurt', 'kefir', 'cottage_cheese'];
+const MG_ZN_NUTS_SEEDS = ['pumpkin_seeds', 'almond', 'cashew'];
+
+const DEFAULT_MIN_DOSE_G = 40;
+const CONCENTRATE_MIN_DOSE_G = 0.5;
+const FAT_MIN_DOSE_G = 5;
+const NUT_SEED_COCOA_MIN_DOSE_G = 20;
+const DAIRY_MIN_DOSE_G = 80;
 
 // Token-based matching: key must be a full underscore-delimited token of the id,
 // OR (for keys >=4 chars) a substring. This avoids false positives like 'tea' matching 'steak'.
@@ -53,9 +63,20 @@ function matchesAny(id: string, list: string[]): boolean {
   });
 }
 
-function anyPair(items: FoodItemLike[], listA: string[], listB: string[]): [FoodItemLike, FoodItemLike] | null {
-  const a = items.filter(it => matchesAny(it.id, listA));
-  const b = items.filter(it => matchesAny(it.id, listB));
+function meetsDose(it: FoodItemLike, minAmountG: number): boolean {
+  if (typeof it.amount !== 'number' || !Number.isFinite(it.amount)) return true;
+  return it.amount >= minAmountG;
+}
+
+function anyPair(
+  items: FoodItemLike[],
+  listA: string[],
+  listB: string[],
+  minAmountA = DEFAULT_MIN_DOSE_G,
+  minAmountB = DEFAULT_MIN_DOSE_G,
+): [FoodItemLike, FoodItemLike] | null {
+  const a = items.filter(it => matchesAny(it.id, listA) && meetsDose(it, minAmountA));
+  const b = items.filter(it => matchesAny(it.id, listB) && meetsDose(it, minAmountB));
   if (a.length === 0 || b.length === 0) return null;
   // убедимся, что это разные продукты
   for (const xa of a) for (const xb of b) if (xa.id !== xb.id) return [xa, xb];
@@ -85,14 +106,20 @@ export function detectMealInteractions(items: FoodItemLike[]): InteractionWarnin
   const calFe = anyPair(items, HIGH_CALCIUM, HEME_IRON);
   if (calFe) out.push({ type: 'conflict', severity: 'low', text: `Кальций × железо: ${calFe[0].name||calFe[0].id} + ${calFe[1].name||calFe[1].id} → высокая доза Ca тормозит абсорбцию Fe (≥300мг Ca за раз).` });
 
+  const znCu = anyPair(items, HIGH_ZINC, HIGH_COPPER, DEFAULT_MIN_DOSE_G, NUT_SEED_COCOA_MIN_DOSE_G);
+  if (znCu) out.push({ type: 'conflict', severity: 'low', text: `Цинк × медь: ${znCu[0].name||znCu[0].id} + ${znCu[1].name||znCu[1].id} → высокая доза Zn конкурирует с Cu за абсорбцию (металлотионеин). Разнесите по приёмам.` });
+
+  const caMgZn = anyPair(items, DAIRY_CALCIUM, MG_ZN_NUTS_SEEDS, DAIRY_MIN_DOSE_G, NUT_SEED_COCOA_MIN_DOSE_G);
+  if (caMgZn) out.push({ type: 'conflict', severity: 'low', text: `Кальций × магний/цинк: ${caMgZn[0].name||caMgZn[0].id} + ${caMgZn[1].name||caMgZn[1].id} → высокая доза молочного Ca (≥80г) снижает усвоение Mg/Zn.` });
+
   // ── Синергии ──
   const vitCPlantFe = anyPair(items, VITC_FOODS, PLANT_IRON);
   if (vitCPlantFe) out.push({ type: 'synergy', severity: 'low', text: `✨ Синергия: витамин C (${vitCPlantFe[0].name||vitCPlantFe[0].id}) × растительное железо (${vitCPlantFe[1].name||vitCPlantFe[1].id}) → +3-6× абсорбция Fe²⁺.` });
 
-  const fatAdek = anyPair(items, FAT_SOURCE, ADEK_FOODS);
+  const fatAdek = anyPair(items, FAT_SOURCE, ADEK_FOODS, FAT_MIN_DOSE_G, DEFAULT_MIN_DOSE_G);
   if (fatAdek) out.push({ type: 'synergy', severity: 'low', text: `✨ Синергия: жиры (${fatAdek[0].name||fatAdek[0].id}) × A/D/E/K (${fatAdek[1].name||fatAdek[1].id}) → жирорастворимые витамины усваиваются.` });
 
-  const pepCur = anyPair(items, BLACK_PEPPER, CURCUMIN);
+  const pepCur = anyPair(items, BLACK_PEPPER, CURCUMIN, CONCENTRATE_MIN_DOSE_G, CONCENTRATE_MIN_DOSE_G);
   if (pepCur) out.push({ type: 'synergy', severity: 'low', text: `✨ Синергия: пиперин (${pepCur[0].name||pepCur[0].id}) × куркумин (${pepCur[1].name||pepCur[1].id}) → +2000% биодоступность куркумина.` });
 
   const vitDCa = anyPair(items, VITD_FOODS, HIGH_CALCIUM);
